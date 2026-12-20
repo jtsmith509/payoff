@@ -24022,6 +24022,119 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await ctx.close();
     demoSite = false;
   }
+  // 393. Recovery (Review 36): export the live edit, preview and cancel, then play the earlier week on its own key.
+  for (const promotion of [false, true]) {
+    const { ctx, page, errors } = await fresh(browser);
+    const mode = promotion ? 'Promotion' : 'Story';
+    if (promotion) await scratchRun(page);
+    else { await newRun(page); await page.waitForSelector('#confirm-owner', { timeout: 60000 }); }
+    const previous = await saved(page);
+    await page.click('#delegate-run');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#confirm-owner');
+    await lineup(page);
+    const bout = (await plainBouts(page))[0], input = '#loop-' + bout + '-minutes';
+    const minutes = g => g.draft.value.loop.matches.find(m => m.id === bout).minutes;
+    await page.fill(input, '11');
+    const original = await saved(page);
+    const key = await page.evaluate(() => localStorage.getItem('payoff-last'));
+    const raw = k => page.evaluate(k => localStorage.getItem(k), k);
+    const data = () => page.evaluate(() => JSON.stringify(Object.entries(localStorage).sort()));
+    const before = await data();
+    await page.evaluate(key => {
+      const write = Storage.prototype.setItem;
+      window.noRoom = true;
+      Storage.prototype.setItem = function (k, value) {
+        if (k === key) throw new window.DOMException('blocked', 'SecurityError');
+        if (window.noRoom && k.startsWith('payoff-promo-copy-')) throw new window.DOMException('full', 'QuotaExceededError');
+        return write.call(this, k, value);
+      };
+      window.allowWrites = () => { Storage.prototype.setItem = write; };
+    }, key);
+    await page.fill(input, '12');
+    const ready = !!await page.raw.$('#export-unsaved') && !!await page.raw.$('#recovery-options');
+    check(ready, mode + ' offers export and a recovery preview beside a failed save');
+    if (!ready) { await ctx.close(); continue; }
+    const [file] = await Promise.all([page.waitForEvent('download'), page.raw.click('#export-unsaved')]);
+    const exported = JSON.parse(fs.readFileSync(await file.path(), 'utf8'));
+    check(minutes(exported) === 12 && minutes(await saved(page)) === 11 && exported.run.id === original.run.id
+      && JSON.stringify(exported.introductions) === JSON.stringify(original.introductions) && await data() === before
+      && !!await page.raw.$('#retry-save'), mode + ' exports the in-memory card without writing it or dismissing the failure');
+    await page.raw.click('#recovery-options');
+    const preview = await page.textContent('#recovery-dialog');
+    await page.raw.click('#recovery-close');
+    check(/Current game/.test(preview) && /Earlier week/.test(preview) && await data() === before
+      && await page.inputValue(input) === '12' && await page.evaluate(() => document.activeElement.id === 'recovery-options'),
+    mode + ' compares the two weeks and Cancel keeps the edit, keyboard focus and every local copy');
+    await page.raw.click('#recovery-options');
+    await page.raw.click('#recovery-create');
+    const failed = await page.textContent('#recovery-message');
+    check(/room/i.test(failed) && await data() === before, mode + ' refuses a full store without evicting the original or backups');
+    await page.evaluate(() => { window.noRoom = false; });
+    await page.raw.click('#recovery-create');
+    const copies = await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('payoff-promo-copy-')));
+    const copy = copies[0], created = await page.textContent('#recovery-message');
+    await page.raw.click('#recovery-close');
+    const added = await page.evaluate(k => JSON.stringify(Object.entries(localStorage).filter(([s]) => s !== k).sort()), copy);
+    check(copies.length === 1 && /Load Game/.test(created) && added === before && await page.inputValue(input) === '12'
+      && !!await page.raw.$('#retry-save'), mode + ' creates only the requested career and leaves the unsaved draft open');
+    if (copies.length !== 1) { await ctx.close(); continue; }
+    await page.evaluate(() => window.allowWrites());
+    await page.raw.click('#retry-save');
+    const now = await raw(key);
+    await page.click('#to-menu');
+    const load = async k => {
+      await page.raw.click('#load-game');
+      const row = k.startsWith('payoff-promo-') ? k.slice('payoff-'.length) : 'auto';
+      await page.raw.click('#pick-' + row);
+      await page.raw.click('#load-' + row);
+      await page.raw.waitForSelector('#save-state');
+    };
+    await load(copy);
+    await page.reload();
+    await continueRun(page);
+    const branch = await saved(page);
+    const origin = JSON.parse((await raw(copy)).split('\n')[0]).recovery;
+    check(await raw('payoff-last') === copy && await raw(key) === now && branch.world.week === previous.world.week
+      && branch.run.id !== original.run.id && !branch.stamp && !branch.award
+      && (promotion ? branch.promo.id !== original.promo.id : !branch.promo)
+      && JSON.stringify(branch.world.promotion.roster) === JSON.stringify(previous.world.promotion.roster),
+    mode + ' reopens the separate earlier career with its own identity and roster, without another award');
+    await page.click('#delegate-run');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const ahead = await saved(page), protectedOriginal = await raw(key) === now;
+    await page.click('#to-menu');
+    const keep = await raw(copy);
+    await load(key);
+    await page.reload();
+    await continueRun(page);
+    const resumed = await saved(page);
+    const keptOrigin = JSON.parse((await raw(copy)).split('\n')[0]).recovery;
+    check(origin && JSON.stringify(origin) === JSON.stringify(keptOrigin), mode + ' keeps the recovery date and starting week through the next save and reload');
+    // The original now has a custom card. Hand it to the office for review and run that week.
+    await page.click('#accept-rest');
+    await page.click('#run-week');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const later = await saved(page);
+    check(protectedOriginal && ahead.world.week === branch.world.week + 1 && await raw(copy) === keep
+      && await raw('payoff-last') === key && minutes(resumed) === 12 && later.world.week === original.world.week + 1
+      && later.run.id === original.run.id && !errors.length,
+    mode + ' advances each career independently after reloading both (' + errors + ')');
+    if (!promotion) {
+      await page.reload();
+      await continueRun(page);
+      await page.raw.click('#menu-open');
+      await page.raw.click('#recovery-menu');
+      await page.raw.waitForSelector('#recovery-create');
+      // Simulate a change that sent no storage event while the preview was open.
+      await page.evaluate(k => localStorage.setItem(k, JSON.stringify({ ...JSON.parse(localStorage.getItem(k)), newer: true })), key);
+      const moved = await data();
+      await page.raw.click('#recovery-create');
+      await page.raw.waitForSelector('#reload-tab');
+      check(await data() === moved && !errors.length, 'A changed autosave stops recovery before anything is copied or overwritten');
+    }
+    await ctx.close();
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

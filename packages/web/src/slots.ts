@@ -10,8 +10,8 @@
  * write is tried again; a slot the player named is never dropped to make room.
  */
 import { promotionName } from './port-quinlan';
-import { calendarWeek } from '@payoff/engine';
-import { civilYear } from './civil';
+import { calendarWeek, WEEKS_PER_YEAR } from '@payoff/engine';
+import { civilYear, CIVIL_START_YEAR } from './civil';
 import { gameKey } from './load-list';
 import { isPacked, packText, unpackText } from './packText';
 import { PROMOTION, SANDBOX } from './scenarios';
@@ -230,18 +230,34 @@ export function writeAuto(data: string, keep: ReadonlySet<string> = new Set(), m
 // ---- promotions (Promotion Mode, Task 5) -------------------------------------------------------------------------
 
 /** What Load Game lists for a promotion: read from the first line of its key, so a list never opens a whole save. */
-export interface PromoMeta { id: string; name: string; year: number; week: number; savedAt: number; scenarioId: string }
+export interface PromoMeta {
+  id: string; name: string; year: number; week: number; savedAt: number; scenarioId: string;
+  /** Where this separate career began. Local description only, retained through later writes. */
+  recovery?: { year: number; week: number; at: number };
+}
 const plainMeta = (id: string): PromoMeta => ({ id, name: 'Promotion', year: 0, week: 0, savedAt: 0, scenarioId: '' });
 const validPromoMeta = (m: unknown, id: string): m is PromoMeta => {
   const x = m as PromoMeta | null;
   return !!x && typeof x === 'object' && x.id === id && typeof x.name === 'string' && Number.isFinite(x.year) && Number.isFinite(x.week) && Number.isFinite(x.savedAt) && typeof x.scenarioId === 'string';
 };
+const copyKey = /^copy-[a-f0-9]{32}$/;
+/** The description is optional. A damaged origin must not make the save itself unreadable. */
+function promoDescription(m: PromoMeta): PromoMeta {
+  const { recovery: r, ...rest } = m;
+  const meta: PromoMeta = { ...rest, name: promotionName(m.name) };
+  if (copyKey.test(m.id) && r && Number.isSafeInteger(r.week) && r.week >= 1 && r.week <= WEEKS_PER_YEAR
+    && Number.isSafeInteger(r.year) && r.year >= CIVIL_START_YEAR && r.year <= 9999
+    && Number.isSafeInteger(r.at) && r.at > 0 && Number.isFinite(new Date(r.at).getTime())) {
+    meta.recovery = { year: r.year, week: r.week, at: r.at };
+  }
+  return meta;
+}
 /** A promotion key's description and save text; a value with no description line is the save alone, described plainly. */
 function decodePromo(id: string, value: string): { meta: PromoMeta; data: () => string } {
   // The body is opened only when `data()` is called: a list reads the description line and nothing else.
   const nl = value.indexOf('\n');
   if (nl > 0) {
-    try { const m = JSON.parse(value.slice(0, nl)) as unknown; if (validPromoMeta(m, id)) return { meta: { ...m, name: promotionName(m.name) }, data: () => safeUnpack(value.slice(nl + 1)) }; } catch { /* not a description line */ }
+    try { const m = JSON.parse(value.slice(0, nl)) as unknown; if (validPromoMeta(m, id)) return { meta: promoDescription(m), data: () => safeUnpack(value.slice(nl + 1)) }; } catch { /* not a description line */ }
   }
   return { meta: plainMeta(id), data: () => safeUnpack(value) };
 }
@@ -268,6 +284,25 @@ export function listPromotions(): PromoMeta[] {
 export function readPromotion(id: string): string | null {
   try { const v = store()?.getItem(PROMO_PREFIX + id); return v == null ? null : decodePromo(id, v).data(); } catch { return null; }
 }
+/** Both kinds of recovered career use their own packed key and backup rotation. The story itself stays a story. */
+export const copyId = (run: string): string => 'copy-' + run;
+
+/** Create one new key. Never change Continue, retry with eviction, or replace a source that moved during preview. */
+export function createRecovery(meta: PromoMeta, data: string, source: { key: string; current: string | null; backup: string; text: string }):
+  'created' | 'stale' | 'changed' | 'full' | 'blocked' {
+  const st = store();
+  if (!st || inTest() || !copyKey.test(meta.id)) return 'blocked';
+  const target = PROMO_PREFIX + meta.id;
+  try {
+    const value = JSON.stringify(meta) + '\n' + packText(data);
+    if (readSlot(source.backup) !== source.text) return 'changed';
+    if (autoKey !== source.key || autoData(source.key, st.getItem(source.key)) !== source.current) return 'stale';
+    if (st.getItem(target) !== null) return 'blocked';
+    st.setItem(target, value);
+    return 'created';
+  } catch (e) { return (e as { name?: string } | null)?.name === 'QuotaExceededError' ? 'full' : 'blocked'; }
+}
+
 /** Write a promotion, its description with it. Backups go first when it doesn't fit; a promotion is never dropped. */
 export function writePromotion(meta: PromoMeta, data: string): boolean {
   return writeKey(PROMO_PREFIX + meta.id, `${JSON.stringify(meta)}\n${packText(data)}`, new Set());
@@ -339,10 +374,12 @@ export function migrateSandboxAutosave(now: number): string | null {
  */
 export function loadKeyFor(s: { promo?: { id: string }; scenario: { id: string }; world: { career?: unknown }; run?: unknown }, o: { from?: string; current?: { key: string; game: string | null }; newId: () => string }): string {
   if (s.promo) return PROMO_PREFIX + s.promo.id;
+  // A backup or named save of an independent story belongs to that story's key, not the original autosave.
+  const run = gameKey(s);
+  if (run && /^[a-f0-9]{32}$/.test(run) && (o.from === copyId(run) || o.current?.key === PROMO_PREFIX + copyId(run))) return PROMO_PREFIX + copyId(run);
   if (s.scenario.id !== SANDBOX.id || s.world.career !== undefined) return AUTO_KEY;
   if (o.from && /^[A-Za-z0-9_-]+$/.test(o.from)) return PROMO_PREFIX + o.from;
-  const game = gameKey(s);
-  if (o.current && o.current.key.startsWith(PROMO_PREFIX) && game !== null && o.current.game === game) return o.current.key;
+  if (o.current && o.current.key.startsWith(PROMO_PREFIX) && run !== null && o.current.game === run) return o.current.key;
   return PROMO_PREFIX + o.newId();
 }
 

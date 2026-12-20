@@ -77,7 +77,7 @@ import { BIDS_PLANS, bidsAdvice, bidsBroadcast, bidsFiguresOf, marketToday, reco
 import { SATURDAYS_PLANS, saturdaysAdvice, saturdaysFiguresOf, type SaturdaysAdvice, type SaturdaysBout, type SaturdaysFigures, type SaturdaysPlanAdvice, type SaturdaysPlanId } from '@payoff/engine';
 import { FEUD_ROUTES, pickRoute, routeBeats, routeLead, type FeudRoute, type RoutePick, type RouteWeek } from '@payoff/engine';
 import { officeReportRows } from './office-report';
-import { civilYear, dateFull, dateLong, dateShort, dayDate, dayName, fromIsoDay, isoDay, morningAfter, nightDate, nightLabel, saturdayOf, weekSpan, yearName } from './civil';
+import { civilYear, dateFull, dateLong, dateLongLocal, dateShort, dayDate, dayName, fromIsoDay, isoDay, morningAfter, nightDate, nightLabel, saturdayOf, weekSpan, yearName } from './civil';
 import { closeLines } from './career-close';
 import { featureRows, FEATURE_FOOTER } from './feature-list';
 import { awardRun, earnedFeatures, settleLoad, grantWin, progressFile, readWins, storyGate, stripStamp, type PlayerRecord, type Win } from './wins';
@@ -123,13 +123,14 @@ import { closeYear, closesYear, compactReports, recordWeek, reviewDue, type Year
 import { estimatedHeadline, filePotential, potentialOf, potentialSortKey, potentialText, type Level, type Potential } from './potential';
 import { bookingBelt, canBeTitleBout, carriesTitle, keepTitleLegal, legacyDqLine, setTitleBout, titleNote, titleOf, withTitleMatch } from './title';
 import { buildingOf, companyOf, townPrefix } from './places';
-import { bestMatches, biggestCrowds, newRecords, peakStars, premiseFeudNote, premiseFeuds, recordSeasons, runWeek, sampleStars, seasonOfWeek, startRun, validRunRecord, type RunRecord } from './records';
+import { bestMatches, biggestCrowds, newRecords, newRunId, peakStars, premiseFeudNote, premiseFeuds, recordSeasons, runWeek, sampleStars, seasonOfWeek, startRun, validRunRecord, type RunRecord } from './records';
 import { PROMOTION, ROAD, SANDBOX, SCENARIOS, VACANT, menuListed, nextTentpole, runIdentity, scenarioDef, scenarioIds, yearEnd, type Drafted, type ScenarioDef } from './scenarios';
 import { activePlans, applyEdits, departedOf, feudEndOf, headlinerOut, unavailableConflict, pairKey, planConflicts, planText, replanScript, scriptActive, scriptBeats, scriptConflicts, settlePlans, settleScripts, validPlans, withScriptConflicts, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
 import { gameKey, groupSaves, playedWhen } from './load-list';
 import { campaignLength, careerSaves, continueLine, keptName, tabStep } from './front';
+import { recoveryWeek, separateCareer } from './recovery';
 import { beginSave, finishSave, saveStatus, type SaveStatus } from './save-status';
-import { AUTO_KEY, BACKUPS_PROMO, LAST_KEY as LAST_GAME_KEY, clearReturn, inTest, readReturn, setReturn, PROMO_PREFIX, PROMO_ROOM, autoData, autosaveKey, backUp, BACKUPS, clearAuto, clearTest, deletePromotion, deleteSlot, exportSave, inPromotion, lastKey, listPromotions, listSlots, loadKeyFor, migrateSandboxAutosave, newPromotionId, newSlotId, packsSlot, readAuto, readAutoSnapshot, readPromotion, readSlot, readStory, readTest, roomFor, safeFileName, setLast, useAutosave, useKey, usePromotion, useStory, writeAuto, writeSlot, type PromoMeta, type SlotMeta } from './slots';
+import { AUTO_KEY, BACKUPS_PROMO, LAST_KEY as LAST_GAME_KEY, clearReturn, inTest, readReturn, setReturn, PROMO_PREFIX, PROMO_ROOM, autoData, autosaveKey, backUp, BACKUPS, clearAuto, clearTest, copyId, createRecovery, deletePromotion, deleteSlot, exportSave, inPromotion, lastKey, listPromotions, listSlots, loadKeyFor, migrateSandboxAutosave, newPromotionId, newSlotId, packsSlot, readAuto, readAutoSnapshot, readPromotion, readSlot, readStory, readTest, roomFor, safeFileName, setLast, useAutosave, useKey, usePromotion, useStory, writeAuto, writeSlot, type PromoMeta, type SlotMeta } from './slots';
 import { POSITIONS, positionFor, type Position } from './positions';
 import { pinnedPath, type Assignment } from './assignments';
 import { bigNightOf, ringMoment, ringRevealKey, type RingMoment } from './moment';
@@ -1571,6 +1572,13 @@ let pendingBackup: string | null = null;
 let retryField: string | null = null;
 const stopped = () => localSave?.state === 'failed' && localSave.reason === 'other-tab';
 
+function stopTab(): void {
+  if (!game || !localSave || stopped()) return;
+  localSave = beginSave(localSave, bookingText(game), { error: 'other-tab' });
+  document.querySelector<HTMLDialogElement>('#recovery-dialog[open]')?.close();
+  render();
+}
+
 function openAutosave(text: string | null, savedAt: number | null = null, resumed?: string): void {
   const key = autosaveKey();
   const same = localSave?.key === key && localSave.confirmed?.text === text ? localSave.confirmed : null;
@@ -1589,8 +1597,7 @@ try {
     if (!game && (screen === 'title' || screen === 'load') && (e.key === null || e.key === AUTO_KEY || e.key === LAST_GAME_KEY || e.key.startsWith(PROMO_PREFIX))) { render(); return; }
     if (e.key !== null && e.key !== autosaveKey()) return;
     if (!game || !localSave || stopped() || autoData(autosaveKey(), e.newValue) === (localSave.confirmed?.text ?? null)) return;
-    localSave = beginSave(localSave, bookingText(game), { error: 'other-tab' });
-    render();
+    stopTab();
   });
 } catch { /* no storage events */ }
 
@@ -1695,7 +1702,99 @@ function saveWarning(): HTMLElement | null {
       const target = ok && field ? document.getElementById(field) : null;
       (target ?? document.getElementById(ok ? 'save-state' : 'retry-save'))?.focus();
       if (ok) announce('Saved in this browser.');
-    } }, 'Retry save'));
+    } }, 'Retry save'),
+    h('button', { id: 'export-unsaved', style: 'min-height: 44px', onclick: (e: Event) => {
+      if (!game || stopped()) return;
+      const text = bookingText(game);
+      const say = (m: string) => { const note = document.getElementById('export-unsaved-note'); if (note) note.textContent = m; };
+      say('');
+      runExport(e.currentTarget as HTMLButtonElement, text, fileName(infoOf(JSON.parse(text))), say);
+    } }, 'Export current game'),
+    !inTest() ? h('button', { id: 'recovery-options', style: 'min-height: 44px', onclick: () => recoveryPreview('recovery-options') }, 'Recovery options') : null,
+    h('span', { class: 'note', id: 'export-unsaved-note', role: 'status' }));
+}
+
+/** Recovery is read-only until Create. Keep the current page and its focused booking fields mounted underneath. */
+function recoveryPreview(back: string): void {
+  if (!game || !localSave || stopped() || inTest()) return;
+  const active = game, key = autosaveKey(), current = localSave.confirmed?.text ?? null;
+  const promo = inPromotion() ? key.slice(PROMO_PREFIX.length) : undefined;
+  const options: { backup: string; text: string; week: number; details: string }[] = [];
+  const details = (g: Save): string => {
+    const p = g.world.promotion;
+    const work = g.build || g.heldCards || g.draft?.key === 'cards' ? 'Card in progress' : g.answers.cards ? 'Cards approved'
+      : g.draft ? 'Decision in progress' : g.answers.owner ? 'Office done' : 'At the Office';
+    return p ? [work, dollars(p.cash) + ' cash', p.roster.length + ' wrestlers'].join(' · ') : 'Promotion closed';
+  };
+  const when = (week: number) => 'Week ' + calendarWeek(week).weekOfYear + ' · ' + spanOf(week);
+  let blocked = false;
+  const snapshot = readAutoSnapshot();
+  if ('error' in snapshot) blocked = true;
+  else if (snapshot.text !== current) { stopTab(); return; }
+  else {
+    try {
+      for (const slot of listSlots()) {
+        if (slot.kind !== 'backup' || slot.promo !== promo) continue;
+        const text = readSlot(slot.id);
+        if (!text) continue;
+        const earlier = recoveryWeek(active, text, SAVE_ID);
+        if (earlier) options.push({ backup: slot.id, text, week: earlier.world.week + 1, details: details(earlier) });
+      }
+    } catch { blocked = true; }
+  }
+  const title = h('h2', { id: 'recovery-title', tabindex: -1 }, 'Recover an earlier week');
+  const notice = h('p', { id: 'recovery-message', class: 'note', role: 'status' });
+  const cancel = h('button', { id: 'recovery-close', class: 'ghost', style: 'min-height: 44px', onclick: () => dialog.close() }, 'Cancel');
+  const choice = h('select', { id: 'recovery-week', 'aria-label': 'Earlier week', style: 'min-height: 44px; width: 100%' },
+    ...options.map(o => h('option', {}, 'Week ' + calendarWeek(o.week).weekOfYear + ', ' + yearName(calendarWeek(o.week).year)))) as HTMLSelectElement;
+  const facts = h('div', { class: 'stack', 'aria-live': 'polite' });
+  const show = () => {
+    const o = options[choice.selectedIndex]!;
+    facts.replaceChildren(h('b', {}, options.length === 1 ? when(o.week) : spanOf(o.week)), h('p', { class: 'note' }, o.details));
+    notice.textContent = '';
+  };
+  choice.onchange = show;
+  if (options.length) show();
+  const create = h('button', { class: 'primary', id: 'recovery-create', style: 'min-height: 44px', onclick: () => {
+    if (!dialog.open || game !== active || stopped()) return;
+    const source = options[choice.selectedIndex]!;
+    const earlier = recoveryWeek(active, source.text, SAVE_ID);
+    if (!earlier) { notice.textContent = 'This backup cannot be opened. Your current game is unchanged.'; return; }
+    const at = Date.now(), run = newRunId(), c = calendarWeek(source.week);
+    const fork = separateCareer(earlier, run, at);
+    const meta = { id: copyId(run), name: fork.world.promotion!.name, scenarioId: fork.scenario.id,
+      savedAt: at, year: civilYear(c.year), week: c.weekOfYear, recovery: { year: civilYear(c.year), week: c.weekOfYear, at } };
+    const result = createRecovery(meta, saveText(fork), { key, current, backup: source.backup, text: source.text });
+    if (result === 'stale') { stopTab(); return; }
+    if (result === 'created') {
+      create.hidden = true;
+      choice.disabled = true;
+      cancel.textContent = 'Done';
+      notice.textContent = 'Separate career created. Find it under Recovered careers in Load Game. Your current game is still open.';
+      cancel.focus();
+    } else {
+      notice.textContent = (result === 'full' ? 'There is no room in this browser.' : result === 'changed'
+        ? 'The backup changed. Close this preview and choose again.' : 'This browser could not create a separate career.')
+        + ' Your current game is unchanged.';
+    }
+  } }, 'Create separate career');
+  const dialog = h('dialog', { id: 'recovery-dialog', class: 'file-dialog', 'aria-labelledby': 'recovery-title', onclose: () => {
+    dialog.remove();
+    if (!stopped()) (document.getElementById(back) ?? document.getElementById(phoneNow() ? 'more-open' : 'menu-open'))?.focus();
+  } },
+    h('span', { class: 'label' }, profile().shortName + ' · ' + scenarioTitle(active.scenario.id)), title,
+    h('section', { class: 'stack' }, h('h3', {}, storageWarning ? 'Current game · Unsaved changes' : 'Current game'),
+      h('b', {}, when(active.verdict ? active.world.week : active.world.week + 1)), h('p', { class: 'note' }, details(active))),
+    blocked ? h('p', { class: 'msg bad', role: 'alert' }, 'This browser could not read the backups. Your game is still open.')
+      : options.length ? [h('section', { class: 'stack' }, h('h3', {}, 'Earlier week'), options.length > 1 ? choice : null, facts),
+        h('p', {}, 'The copy starts here with its own saves. Your current game stays open.'),
+        h('p', { class: 'note' }, 'The copy cannot earn campaign wins or unlocks.')] :
+        h('p', {}, 'No earlier weekly backup of this career can be opened here.'),
+    notice, h('div', { class: 'row' }, !blocked && options.length ? create : null, cancel)) as HTMLDialogElement;
+  // A phone rotation rebuilds #app. Keep the preview and the selected week on screen.
+  document.body.append(dialog);
+  dialog.showModal();
+  title.focus();
 }
 
 /** A stale tab can export its own unfinished work, never write over the other tab. */
@@ -3540,6 +3639,7 @@ function loadScreen(): HTMLElement[] {
           h('dt', {}, 'Difficulty'), h('dd', {}, p.difficulty),
           i.territory !== null ? [h('dt', {}, 'Territory'), h('dd', { class: 'num' }, String(i.territory))] : null,
           i.stage ? [h('dt', {}, 'Where you left it'), h('dd', {}, i.stage)] : null,
+          r.meta?.recovery ? [h('dt', {}, 'Recovered from'), h('dd', {}, 'Week ' + r.meta.recovery.week + ', ' + r.meta.recovery.year + ' · ' + dateLongLocal(r.meta.recovery.at))] : null,
           begunOf(r.parsed) ? [h('dt', {}, 'Begun'), h('dd', {}, begunOf(r.parsed)!)] : null,
           h('dt', {}, 'Last played'), h('dd', {}, playedWhen(r.savedAt, now))),
         status ? h('p', { class: 'note sp-status' }, status) : null,
@@ -3571,7 +3671,12 @@ function loadScreen(): HTMLElement[] {
   };
   const byId = new Map(full.map((r) => [r.id, r]));
   const items: HTMLElement[] = [];
-  const promoRows = full.filter((r) => r.kind === 'promo');
+  const recovered = full.filter((r) => r.kind === 'promo' && r.meta?.recovery);
+  if (recovered.length) {
+    items.push(h('li', { class: 'load-group load-group-top', role: 'presentation' }, h('h3', {}, 'Recovered careers')));
+    for (const r of recovered) items.push(row(r));
+  }
+  const promoRows = full.filter((r) => r.kind === 'promo' && !r.meta?.recovery);
   if (promoRows.length) { items.push(h('li', { class: 'load-group load-group-top', role: 'presentation' }, h('h3', {}, 'Promotions'))); for (const r of promoRows) items.push(row(r)); }
   let others = false;
   for (const g of groups) {
@@ -4240,6 +4345,7 @@ function frameBrand(): FrameBrand {
         runStyle() ? h('span', { class: 'note mast-style', id: 'mast-style', title: styleSentence(runStyle()!) }, styleLabel(runStyle()!)) : null),
       h('span', { class: 'note', id: 'save-time' }, lastSaveLine()),
       h('button', { class: 'link', id: 'save-as', onclick: openSaveAs }, 'Save as…'),
+      ...(!inTest() ? [h('button', { class: 'link', id: 'recovery-menu', onclick: () => recoveryPreview(back()) }, 'Recovery options')] : []),
       h('button', { class: 'link', id: 'feedback-open', onclick: () => openFeedback(back()) }, 'Feedback'),
       h('button', { class: 'link to-menu', id: 'to-menu', title: storageWarning ? 'Your game isn\'t saved: you\'ll be asked first' : 'Your game is saved', onclick: () => leaveFinale(() => goTitle('continue')) }, ic('home'), 'Main menu')],
   };
