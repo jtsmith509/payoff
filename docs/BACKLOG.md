@@ -939,7 +939,7 @@ ideas below led to the match show and the later additions in I356, I357 and I372
 
 **Status:** Raised 2026-12-20. Forty-one items for individual review. No implementation has been assigned.
 
-**Open:** Reviews 00–15 have decisions recorded. Next up is Review 16 on the stages of a feud. Keep the Review 00–40 numbers even if the list changes order. For each, record the decision to accept, modify, defer or reject it. Retire any part the current game already covers. The order here does not change the release plan.
+**Open:** Reviews 00–16 have decisions recorded. Next up is Review 17 on long-term booking plans. Keep the Review 00–40 numbers even if the list changes order. For each, record the decision to accept, modify, defer or reject it. Retire any part the current game already covers. The order here does not change the release plan.
 
 Use **117 / Review 01**, for example, to distinguish a review number from the earlier Parking lot numbers. The references below point to related work in this file or [Decisions](DECISIONS.md). Compare the latest build with the proposed check before drafting a spec. Where two changes touch the same screen or rule, agree on the order before editing it.
 
@@ -1201,11 +1201,19 @@ Give both divisions the same depth. Match generated backgrounds to age, era, exp
 
 ### Review 16. Give feuds identifiable stages of development
 
-**Status:** Raised. See 56 and I309. Coordinate with Reviews 15 and 19.
+**Status:** Accepted. Keep the current simulation and payoff eligibility rules. Add Stan's assessment of how each rivalry is developing, informed by recent events and audience demand. Implementation is pending. See 56 and I309. Coordinate with Reviews 15, 17, 19, 23 and 28.
 
-Consider descriptive stages such as developing, building momentum, nearing a peak, ready to settle, going stale and concluded. Use heat, encounters, audience reaction, repetition and recent developments. Let Stan explain the assessment on request and suggest a next step. Keep the player free to end a feud early.
+1. **Separate timing from judgment.** Keep the current number of completed weeks, availability, eligibility and next possible payoff date visible. Show Stan's assessment alongside them. A feud may qualify for a payoff while still gaining interest. A hot rivalry may still need more weeks before a formal payoff is available. Let the promoter continue, change direction, settle where eligible or drop a feud early.
+2. **Describe the current stage.** Use emerging, establishing, building, heating up, approaching its peak, ready for the payoff, losing momentum and stale as useful descriptions. Allow changes in either direction and skipped stages. Mark an interruption as on hold when appropriate. Record whether a feud concluded or was abandoned and preserve the actual reason it ended. Recognise an organically growing pairing without declaring a formal feud on the player's behalf.
+3. **Explain the evidence.** Distinguish current heat from its recent direction, freshness, progress on the original premise and eligibility. Use recorded encounters, finishes, promos, audience reactions, title stakes, prior meetings and earlier settlements where supported. A sudden surge between two established draws and a gradual build between newcomers can follow different paths. Avoid inferring a cause from attendance alone. Give the assessment no independent effect on heat, ratings, demand or availability.
+4. **Show Stan's reasoning on request.** Give one brief observation, the events behind it and a legal next step where the difficulty permits. For example, two rivals may still draw well but another identical disqualification could disappoint a town that has already seen it twice. Identify the town, explain the local evidence and keep that warning separate from the territory-wide assessment. Let Stan's knowledge and ability limit his judgment.
+5. **Preserve the history.** Mark significant changes on the Review 15 timeline with the date, the assessment made then and the supporting match or report. Keep one heat reading per week across a tour. Do not rewrite earlier judgments with later results or fill gaps in an older save with invented reactions.
 
-**Open:** Decide what evidence moves a feud between stages. Compare two feuds with similar heat and different recent histories. Avoid giving the stage its own second scoring bonus.
+**Difficulty.** Easy explains stages, numerical trends and suggested actions. Normal shows descriptive stages, visible trends and Stan's assessment. Hard relies on observed results and audience reactions with limited, fallible advice. Keep confirmed rules and dates clear on every difficulty.
+
+**Separate balance review.** Revisit the four completed weeks required for a formal payoff and the current staleness threshold after ten built weeks. Test how a well-booked rivalry might sustain interest over six months or a year alongside shorter feuds. Preserve both thresholds for this work. No new limits or bonuses have been agreed.
+
+**Open:** Compare two eligible feuds at the same heat, one gaining interest after a new development and one losing it after repeated finishes. Test an early surge, a stalled premise, recovery, a local warning, an unavailable wrestler, a dropped feud and a completed payoff. Check the four-week and ten-week boundaries, all difficulties and a reload. Confirm that the assessment leaves the underlying simulation, available dates and outcomes unchanged.
 
 ### Review 17. Expand long-term booking plans
 
