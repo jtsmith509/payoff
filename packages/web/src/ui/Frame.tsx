@@ -169,18 +169,18 @@ function TopBar(p: FrameProps & { phone: boolean }) {
       {!p.phone && p.brand.nextShow ? <div class="tb-next"><Legacy nodes={[p.brand.nextShow]} /></div> : null}
       <div class="tb-stats">
         <Stat stat="cash" id="mast-cash" label="Cash" value={p.frame.cash} />
-        {p.phone ? null : p.onGoals ?
-          <button type="button" class="goals-button" id="goals-open" aria-haspopup="dialog" onClick={e => p.onGoals?.(e.currentTarget)}>
-            <Countdown frame={p.frame} /><span class="goals-label">Goals</span>
-          </button> : <Countdown frame={p.frame} />}
+        {p.phone || p.onGoals ? null : <Countdown frame={p.frame} />}
         <Stat stat="prestige" id="mast-prestige" label="Prestige" value={p.frame.prestige.replace(/^Prestige /, '')} />
       </div>
-      {/* The week button comes first after the brand in the tab order (spec §9), so the menu sits after it, at the end;
-          the two wrap together when the bar runs to two rows. */}
+      {/* The week button comes first after the brand in the tab order (spec §9), so Goals and the menu follow it;
+          the actions wrap together when the bar runs to two rows. */}
       {p.phone ? null : (
         <div class="tb-act">
           {p.order ? <Legacy nodes={[p.order]} /> : null}
           {p.week ? <WeekButton week={p.week} onWeek={p.onWeek} guard={p.guard} /> : null}
+          {p.onGoals ? <button type="button" class="goals-button" id="goals-open" aria-label="Goals" aria-describedby={p.frame.countdown?.id} aria-haspopup="dialog" onClick={e => p.onGoals?.(e.currentTarget)}>
+            <Countdown frame={p.frame} /><span class="goals-label">Goals</span>
+          </button> : null}
           <Sheet id="tb-menu" buttonId="menu-open" sheetId="menu-sheet" label="Menu" summary={<><span aria-hidden="true">☰</span><span class="tb-menu-word">Menu</span></>}>
             <Legacy nodes={p.brand.menu} />
           </Sheet>

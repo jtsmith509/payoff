@@ -7303,7 +7303,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && /championship is announced this week/.test(stop1) && office.on === true && office.name === 'Heavyweight Championship' && office.dates.length >= 2 && office.dates.some((d) => /week 21$/.test(d)) && office.when === '21' && office.prio === 'commission'
       && /no first defense/.test(warn) && /announced the Heavyweight Championship/.test(announced) && cands.length >= 2
       && /first champion is crowned this Saturday/.test(stop2) && prio2 === 'crowning' && titled === 'For the vacant Heavyweight Championship' && champ.length > 0 && /on a table at ringside/.test(inside) && /First Champion to Be Crowned/i.test(bill) && ring.kind === 'belt' && ring.label === 'A first champion' && ring.head.startsWith(`${champ}, `) && lineageNight
-      && crowned.goals.length === 3 && crowned.goals[0].done && crowned.goals[0].text === `✓The first champion: ${champ}, crowned Week 21 · Sat. May 24` && !crowned.goals[1].done && crowned.goals[1].text.includes('3 official stars') && crowned.dates.endsWith(`${champ} defending`)
+      && crowned.goals.length === 3 && crowned.goals[0].done && crowned.goals[0].text.startsWith(`✓The first champion: ${champ}, crowned Week 21 · Sat. May 24Confirmed`) && !crowned.goals[1].done && crowned.goals[1].text.includes('3 official stars') && crowned.dates.endsWith(`${champ} defending`)
       && /Week 25 · Defend · Sat\. June 21.*3 official stars needed/.test(crowned.tile) && !/Crown the first/.test(crowned.tile)
       && /^(You won .+ became Port Quinlan’s first champion\.|You lost (The defense earned [\d.]+ stars?\. You needed [\d.]+|No title defense in June|The office broke even|The office lost \$[\d,.]+)\.)$/.test(end.heading) && end.pic.includes(champ) && end.goals.length === 3 && /^✓Crown the first champion/.test(end.goals[0]) && /%/.test(end.crown) && /%/.test(end.defense) && errors.length === 0,
       `the First Champion: announced at the April Saturday, crowned by the player's pairing on crowning night, judged at the third Saturday (${JSON.stringify({ start, crowned, bare, stop1, office, warn, announced: announced.slice(0, 120), cands: cands.length, wall0, wall1, inside, bill: /First Champion to Be Crowned/i.test(bill), ring, lineageNight, stop2, prio2, pair, titled, champ, end, errors })})`);
@@ -9084,7 +9084,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#intro-see-terms');
     const seeTerms = await page.evaluate(() => document.activeElement?.id ?? '');
     const champ = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); const c = s.scenario.champion; return !!c && s.world.promotion.roster.includes(c); });
-    // One endings function: the opening's lines are the goals' lines, short of each goal's progress in parentheses.
+    // One endings function: the opening's lines are the goals' lines, without the progress, status and record link.
     const sameEndings = start.endingTexts.length === 3 && start.endingTexts.every((t, i) => start.goalBases[i] === t);
     if (await page.$('#intro-close')) await page.click('#intro-close');
     // The booking slip (TEXT-PLAN §2): the live issue's action and deadline, one click to his terms.
@@ -20722,6 +20722,17 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
           !result.replay.includes('territory ' + g.world.identity.seed) || !result.replay.includes(g.difficulty === 'hard' ? 'Hard' : 'Normal'))) bad.push([g.scenario.id, result.buttons, result.replay]);
       return result;
     };
+    const compareSheet = async () => {
+      await page.raw.click('#goals-open');
+      await page.raw.waitForSelector('#campaign-goals[open] .goal', { timeout: 8000 });
+      const rows = await page.evaluate(() => [...document.querySelectorAll('#campaign-goals .goal')].map(e => ({
+        key: e.dataset.goal, text: e.textContent, mark: e.querySelector('i').textContent,
+        verdict: document.querySelector('#end-goals [data-goal="' + e.dataset.goal + '"] i')?.textContent,
+      })));
+      if (!rows.length || rows.some(r => r.mark !== r.verdict)) bad.push(rows);
+      await page.keyboard.press('Escape');
+      return Object.fromEntries(rows.map(r => [r.key, r.text]));
+    };
     const goal = (id, met, detail = '') => ({ id, met, label: id, detail });
     const champ = fixture('three-saturdays-0.57.0');
     champ.difficulty = 'hard';
@@ -20736,6 +20747,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     champ.verdict = { finished: true, won: true, goals: [goal('crowned', true), goal('defense', true, '3.5★, 4,000 of 4,000'), goal('cash', true)] };
     champ.world.promotion.cash = champ.scenario.startCash + 1;
     const won = await read(champ);
+    await compareSheet();
     if (won.heading !== 'You won ' + first + ' became Port Quinlan’s first champion.' || !won.photo.includes(holder + ' holds it now.') ||
         !won.goals.includes('+$0.01') || !await page.raw.$('#end-champion svg')) bad.push(won);
     for (const width of [320, 390, 430]) for (const colorScheme of ['light', 'dark']) {
@@ -20764,6 +20776,18 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     if (short.heading !== 'You lost The Classic fell 1 seat short.' || !stats.includes('3,999 of 4,000') || !stats.includes('4★ target') ||
         !short.goals.includes('3,999 of 4,000') || /100%/.test(short.goals + stats)) bad.push([short, stats]);
 
+    await compareSheet();
+    road.world.feuds = { version: 1 };
+    road.difficulty = 'hard';
+    classic.attendance = 4000;
+    classic.matches = classic.matches.map((m, i) => ({ ...m, official: i === 0 ? 2.25 : 3.75 }));
+    road.world.promotion.cash = road.scenario.startCash;
+    road.verdict.goals = [goal('blowoff', false, 'best blowoff: 2.25★'), goal('house', true), goal('cash', false)];
+    const separate = await read(road);
+    const sheet = await compareSheet();
+    if (!separate.heading.includes('2.25 stars') || !sheet.blowoff.includes('2.25★ official') || sheet.blowoff.includes('3.75')
+      || !sheet.blowoff.includes('3.25 official stars') || !sheet.cash.includes('$0.01 needed') || !sheet.house.includes('4,000 paid')) bad.push([separate, sheet]);
+
     // Three profitable home dates and a local who headlined the return. The town route wasn't needed.
     const tour = fixture('three-saturdays-0.57.0');
     tour.difficulty = 'standard';
@@ -20785,6 +20809,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     july.nights.push(final);
     tour.verdict = { finished: true, won: true, goals: [goal('money', true), goal('star', true), goal('town', false)] };
     const both = await read(tour);
+    await compareSheet();
     const marks = await page.evaluate(() => [...document.querySelectorAll('#end-goals .goal')].map(e => e.className + e.querySelector('i').textContent));
     if (both.heading !== 'You won Bell headlined for 3,100.' || both.route !== 'Won through the money and a local star' ||
         marks.join() !== 'goal met✓,goal met✓,goal other·' || !both.goals.includes('Bell · +12 Star Power') || !both.goals.includes('No tour date in Millbrook.')) bad.push([both, marks]);
@@ -20798,6 +20823,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     last.nights.push({ ...last.nights[0], day: 'Sat', kind: 'tentpole', gate: bids.scenario.classicLine - 1, matches: [] });
     bids.verdict = { finished: true, won: false, goals: ['money', 'face', 'market', 'house'].map(id => goal(id, false)) };
     const blocked = await read(bids);
+    await compareSheet();
     if (blocked.heading !== 'You lost The Classic fell $0.01 short.' || !blocked.miss || blocked.route || !blocked.goals.includes('Target met')) bad.push(blocked);
     // Every other renderer, including the legacy sandbox and the promotion close, on a fold before the first show.
     const fold = fixture('sandbox-year-0.68.0');
@@ -23476,6 +23502,83 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         && document.querySelector('#panel-body')?.scrollTop === top && window.draftFinish === document.querySelector('#finish-draw[aria-pressed="true"]'), before);
     }
     check(ready && kept && !errors.length, `Goals returns to the unfinished draw on ${touch ? 'phone' : 'desktop'} with the same scroll and focus (${JSON.stringify({ ready, kept, errors })})`);
+    await ctx.close();
+  }
+  // 383. Any campaign tab opens Goals. Full-house arithmetic is conditional, cash is to the cent, and Hard keeps only facts.
+  {
+    const bad = [];
+    for (const difficulty of ['easy', 'standard', 'hard']) {
+      const { ctx, page, errors } = await fresh(browser);
+      const r = page.raw;
+      await page.click('#new-game');
+      await page.click('#scenario-road-to-december');
+      await page.click('label[for="difficulty-' + difficulty + '"]');
+      await page.click('#start-scenario, #start-promotion');
+      await r.waitForSelector('#home .big-panel', { timeout: 60000 });
+      if (await r.$('#intro-close')) await r.click('#intro-close');
+      for (const tab of difficulty === 'standard' ? ['home', 'card', 'roster', 'feuds', 'circuit', 'books', 'inbox', 'office'] : ['home']) {
+        if (tab !== 'home') await r.click('#tab-' + tab);
+        await page.focus('#goals-open');
+        await page.keyboard.press('Enter');
+        await r.waitForSelector('#campaign-goals[open] #road-goals', { timeout: 8000 });
+        const state = await page.evaluate(() => {
+          const sheet = document.querySelector('#campaign-goals');
+          return { text: sheet.textContent, note: sheet.querySelector('.goal-note')?.textContent, links: sheet.querySelectorAll('.goal-link').length,
+            settled: !!sheet.querySelector('.done'), pending: sheet.querySelectorAll('[data-state="pending"]').length, focus: document.activeElement.id };
+        });
+        if (!/12 weeks left.*Week 51.*Sat\. Dec\. 20/.test(state.text) || !state.text.includes('4,000 paid needed') || !state.text.includes('3.25 official stars')
+          || !state.text.includes('$0.01 needed') || state.links !== 3 || state.settled || state.pending !== 3 || state.focus !== 'campaign-title'
+          || (difficulty === 'hard' ? state.note || /forecast|would gross|estimate|~|odds|pick a pair/i.test(state.text)
+            : !state.text.includes('a sellout would gross') || !state.note?.includes(difficulty === 'easy' ? 'Pick a pair' : 'crowd can cool'))) bad.push([difficulty, tab, state]);
+        await page.keyboard.press('Escape');
+        await r.waitForSelector('#campaign-goals', { state: 'detached' });
+        if (!await page.evaluate(t => document.activeElement.id === 'goals-open' && document.querySelector('#tab-' + t)?.getAttribute('aria-pressed') === 'true', tab)) bad.push([tab, 'return']);
+      }
+      if (difficulty === 'standard') {
+        for (const width of [1280, 800, 430, 390, 320]) {
+          await page.setViewportSize({ width, height: 700 });
+          await page.emulateMedia({ colorScheme: width === 320 || width === 430 ? 'dark' : 'light' });
+          await page.waitForTimeout(150);
+          await r.click('#goals-open');
+          await r.waitForSelector('#campaign-goals[open]');
+          const fit = await page.evaluate(() => [document.documentElement, document.querySelector('#campaign-body'), document.querySelector('#road-goals')].every(e => e.scrollWidth <= e.clientWidth + 1)
+            && [...document.querySelectorAll('#campaign-goals button, #goals-open, nav.bottombar > button, #more-open')].every(e => e.offsetHeight >= 44 && e.offsetWidth >= 44));
+          if (!fit) bad.push([width, 'size']);
+          await r.click('#campaign-close');
+        }
+        await r.click('#goals-open');
+        await r.click('#campaign-goals [data-goal="cash"] .goal-link');
+        if (!await r.$('#view-books') || await r.$('#campaign-goals')) bad.push('Books');
+      }
+      if (errors.length) bad.push([difficulty, errors]);
+      await ctx.close();
+    }
+    check(!bad.length, 'Goals is one action away on every tab, fits the phone, keeps a possible sellout pending and protects Hard (' + JSON.stringify(bad).slice(0, 1600) + ')');
+  }
+  // 384. The same run can slip from ahead to even to behind. No live cash figure earns a tick.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 2);
+    await page.raw.waitForSelector('#home .big-panel', { timeout: 60000 });
+    const run = await saved(page), readings = [];
+    for (const delta of [1, 0, -1]) {
+      run.world.promotion.cash = run.scenario.startCash + delta;
+      await page.evaluate(g => localStorage.setItem('payoff-road-to-december', JSON.stringify(g)), run);
+      await page.reload();
+      await continueRun(page);
+      await page.raw.waitForSelector('#home .big-panel', { timeout: 60000 });
+      if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
+      await page.raw.click('#goals-open');
+      await page.raw.waitForSelector('#campaign-goals[open] #road-goals');
+      readings.push(await page.evaluate(() => {
+        const goal = document.querySelector('#campaign-goals [data-goal="cash"]');
+        return [goal.dataset.state, goal.querySelector('.goal-progress').textContent.trim(), goal.querySelector('i').textContent];
+      }));
+      await page.keyboard.press('Escape');
+    }
+    check(readings.map(r => r[0]).join() === 'ahead,pending,pending' && readings.every((r, i) => r[2] === '·'
+      && r[1].endsWith(['$0.01 ahead', '$0.01 needed', '$0.02 needed'][i])) && !errors.length,
+      'The cash lead disappears at the saved opening balance and the margin stays exact (' + JSON.stringify({ readings, errors }) + ')');
     await ctx.close();
   }
   await browser.close();

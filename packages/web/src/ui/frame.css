@@ -323,6 +323,7 @@ dialog.panel::backdrop { background: rgba(5, 8, 15, .5); }
 @media (min-width: 761px) { #saturday-order [data-bout] { grid-template-columns: 1fr auto auto; } }
 
 /* The countdown doubles as the way into the scorecard. The phone keeps the week's full-width action. */
+header.topbar:has(.goals-button) .tb-stats { gap: 12px; }
 .goals-button { position: relative; flex: none; border: 1px solid var(--p-gold); border-radius: 0; color: var(--p-on-band); background: transparent; min-height: 44px; min-width: 56px; padding: 3px 8px; text-align: left; }
 .goals-button:hover:not(:disabled) { border-color: var(--p-on-band); background: #ffffff16; color: var(--p-on-band); }
 .goals-button:focus-visible { outline: 2px solid #f2c46b; outline-offset: 2px; }
@@ -335,3 +336,15 @@ dialog.panel::backdrop { background: rgba(5, 8, 15, .5); }
   nav.bottombar:has(.goals-button) > .tab, nav.bottombar:has(.goals-button) .frame-sheet > summary, nav.bottombar .goals-button { min-width: 44px; padding-inline: 2px; }
   nav.bottombar .goals-button { font-size: 14px; border: 0; }
 }
+.campaign-sheet { gap: 8px; overflow-wrap: anywhere; }
+.campaign-sheet h3, .campaign-sheet h4 { margin: 0; font: 800 23px/1.2 var(--display); text-transform: uppercase; letter-spacing: .035em; }
+.campaign-sheet h4 { margin-block: 6px; font-size: 19px; }
+.goal-deadline { margin: 0; font-size: 15px; }
+.campaign-sheet .goals { gap: 0; font-size: 15px; line-height: 1.4; }
+.campaign-sheet .goal { border-top: 1px solid var(--p-ink); padding-top: 10px; row-gap: 0; }
+.campaign-sheet .goal:first-child { border-top: 3px double var(--p-ink); }
+.campaign-sheet .goal > span { font-weight: 600; }
+.campaign-sheet .goal-progress { display: block; margin-top: 3px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.goal-foot { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px; min-height: 34px; font-size: 14px; }
+.goal-link { min-height: 44px; border: 0; background: transparent; padding: 0 4px; text-decoration: underline; text-underline-offset: 3px; color: var(--p-ink); font: inherit; }
+.goal-note { margin: 0; padding: 10px 0; border-top: 2px solid var(--p-ink); font-size: 15px; }
