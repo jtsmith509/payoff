@@ -100,7 +100,7 @@ function legacyMeta(id: string): SlotMeta | null {
  * A stored slot's description and save text; a slot from D132 K1 (the save alone) is described from the old index. The
  * text is opened only when `data()` is called, so listing slots or choosing a backup to drop never inflates a packed one.
  */
-function decode(id: string, value: string): { meta: SlotMeta; data: () => string } {
+function decode(id: string, value: string): { meta: SlotMeta; data: () => string; inferred?: boolean } {
   const nl = value.indexOf('\n');
   if (nl > 0) {
     try {
@@ -108,22 +108,29 @@ function decode(id: string, value: string): { meta: SlotMeta; data: () => string
       if (m && m.id === id && (m.kind === 'slot' || m.kind === 'backup') && typeof m.name === 'string' && typeof m.savedAt === 'number') return { meta: typeof m.promo === 'string' ? m : (({ promo: _p, ...rest }) => rest)(m), data: () => safeUnpack(value.slice(nl + 1)) };
     } catch { /* not a description line: read as a K1 slot */ }
   }
-  const backup = id.startsWith('backup-');
-  return { meta: legacyMeta(id) ?? { id, kind: backup ? 'backup' : 'slot', name: backup ? 'Backup' : 'Saved game', savedAt: 0 }, data: () => value };
+  const backup = id.startsWith('backup-'), legacy = legacyMeta(id);
+  // A guessed kind helps list an unknown save but never authorises a quota eviction.
+  return { meta: legacy ?? { id, kind: backup ? 'backup' : 'slot', name: backup ? 'Backup' : 'Saved game', savedAt: 0 }, data: () => value, inferred: !legacy };
+}
+
+/** Read each description once, without inflating a packed body. */
+function* storedSlots(st: Storage) {
+  const count = st.length;
+  for (let i = 0; i < count; i++) {
+    const key = st.key(i);
+    if (!key?.startsWith(PREFIX)) continue;
+    const value = st.getItem(key);
+    if (value === null) continue;
+    const { meta, inferred } = decode(key.slice(PREFIX.length), value);
+    yield { key, value, meta, inferred };
+  }
 }
 
 /** Every stored slot and backup, newest first. */
 export function listSlots(): SlotMeta[] {
   const st = store();
   if (!st) return [];
-  const out: SlotMeta[] = [];
-  for (let i = 0; i < st.length; i++) {
-    const k = st.key(i);
-    if (!k || !k.startsWith(PREFIX)) continue;
-    const v = st.getItem(k);
-    if (v !== null) out.push(decode(k.slice(PREFIX.length), v).meta);
-  }
-  return out.sort((a, b) => b.savedAt - a.savedAt);
+  return Array.from(storedSlots(st), (s) => s.meta).sort((a, b) => b.savedAt - a.savedAt);
 }
 
 /** The save text of a slot, or null. */
@@ -147,20 +154,32 @@ export function autoData(key: string, value: string | null): string | null {
   return value !== null && key.startsWith(PROMO_PREFIX) ? decodePromo(key.slice(PROMO_PREFIX.length), value).data() : value;
 }
 
-/** Drop the oldest backup that isn't in `keep`; false if there is none to drop. */
-function evictOldestBackup(keep: ReadonlySet<string>): boolean {
-  const oldest = listSlots().filter((m) => m.kind === 'backup' && !keep.has(m.id)).at(-1);
-  if (!oldest) return false;
-  deleteSlot(oldest.id);
-  return true;
-}
-/** Write one key; when it doesn't fit, drop the oldest backups not in `keep`, one at a time, and try again. */
+/** Retry only a confirmed quota failure, at most once per originally eligible backup (Review 36). */
 function writeKey(key: string, value: string, keep: ReadonlySet<string>): boolean {
   const st = store();
   if (!st) return false;
-  for (;;) {
-    try { st.setItem(key, value); return true; } catch { if (!evictOldestBackup(keep)) return false; }
-  }
+  const write = () => {
+    try { st.setItem(key, value); return true; }
+    catch (error) {
+      if ((error as { name?: string } | null)?.name === 'QuotaExceededError') return false;
+      throw error;
+    }
+  };
+  try {
+    const original = st.getItem(key);
+    if (write()) return true;
+    const backups = Array.from(storedSlots(st))
+      .filter(({ meta, inferred }) => !inferred && meta.kind === 'backup' && !keep.has(meta.id))
+      .sort((a, b) => b.meta.savedAt - a.meta.savedAt);
+    for (const backup of backups.reverse()) {
+      // Another tab may have replaced either copy since the list was read.
+      if (st.getItem(key) !== original || st.getItem(backup.key) !== backup.value) return false;
+      st.removeItem(backup.key);
+      if (st.getItem(backup.key) !== null || st.getItem(key) !== original) return false;
+      if (write()) return true;
+    }
+  } catch { return false; }
+  return false;
 }
 
 /**
@@ -191,8 +210,10 @@ export function saveStep(stored: string | null, lastWritten: string | null, data
 export function writeAuto(data: string, keep: ReadonlySet<string> = new Set(), meta?: PromoMeta): boolean {
   if (!autoKey.startsWith(PROMO_PREFIX)) return writeKey(autoKey, data, keep);
   const id = autoKey.slice(PROMO_PREFIX.length);
+  const st = store();
+  if (!st) return false;
   let was: PromoMeta | null = null;
-  try { const v = store()?.getItem(autoKey); if (v != null) was = decodePromo(id, v).meta; } catch { /* described afresh */ }
+  try { const v = st.getItem(autoKey); if (v !== null) was = decodePromo(id, v).meta; } catch { return false; }
   const m: PromoMeta = { ...(was ?? plainMeta(id)), ...(meta ?? {}), id };
   return writeKey(autoKey, `${JSON.stringify(m)}\n${packText(data)}`, keep);
 }
