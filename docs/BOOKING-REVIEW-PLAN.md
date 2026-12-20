@@ -14,10 +14,10 @@ All four original assignments started from [Version 251 on main](https://github.
 
 | Assignment | Reviews and responsibility | Evidence and next step |
 |---|---|---|
-| A · Saves | 36 · recovery | `round3/36-recovery` · In progress. Export unsaved work, preview a recovery and restore an earlier week separately. |
-| B · Design | 35 · booking controls | `round3/35-booking-touch` · In progress. Check nine undersized booking controls at landscape and tablet widths. |
-| C · Regression | 00 · custom names in older saves | `round3/00-legacy-names` · In progress. Reproduce the altered wrestler name and verify genuine place names still convert. |
-| D · Verdicts | 31 · campaign results | `round3/31-verdicts` · In progress. Show the exact evidence for the saved verdict, including close losses and alternate routes. |
+| A · Saves | 36 · recovery | `round3/36-recovery` · The first ten recovery cases failed on the starting build. A is adding preview and a separate copy that cannot evict an older backup. |
+| B · Design | 35 · booking controls | `round3/35-booking-touch` · All nine failures reproduced at 667, 768, 844 and 1024 px in both themes. The warning links also overlapped on narrow phones. |
+| C · Regression | 00 · custom names in older saves | `round3/00-legacy-names` · Two new cases failed before the fix, including text that mixes a personal name and an actual venue on one line. |
+| D · Verdicts | 31 · campaign results | `round3/31-verdicts` · D is applying the existing verdict matrix to the released Goals evidence. Check the qualifying finish and one-cent boundaries. |
 | Opening | 02 · separate assignment | Design first. Keep the existing demo entry and coordinate unfinished bookings with A. |
 | Introductions | 03 · released separately | [Version 253](https://github.com/jtsmith509/payoff/commit/f87e687909d338ff4cd259481a1fb4a38ab9ae27) includes checks 385–388. Preserve the optional career record when an edit is retried. Use the program profile for 07. |
 | Biographies | 07 · separate assignment | [Review 07](https://github.com/jtsmith509/payoff/commit/02db7ce81089f40c55831a9526923821c2ca13d9) uses checks 389–392. Recheck overlaps in saves, the booking sheet and Talent Files. |
@@ -25,7 +25,7 @@ All four original assignments started from [Version 251 on main](https://github.
 
 **Round 2 release tests · fb691218e.** The full `pnpm test:web` suite is running on `review/117-save-status-and-books` with Version 253, the save changes, the booking row and the Books fixes. Run `VITEST_MAX_WORKERS=1 pnpm check` when Chromium exits. Keep the release time limits unchanged. The earlier 762 browser assertions and 3,409 unit tests cover the original two repairs only.
 
-**Round 3 integration.** Each branch uses its own checkout. A owns recovery and the save controls. B owns the booking sheet. C owns conversion of old place names. D owns the final scorecard. Check new browser numbers against 07 and coordinate changes to shared files before combining. Keep the simulation and judge unchanged.
+**Round 3 integration.** Each branch has its own checkout based on `fb691218e`. The coordinator combines changes in `review/117-round-3`. A owns recovery and the save controls, B the booking sheet, C the name reader and D the scorecard. Preserve the separate biography work and check new browser numbers against 389–392. Leave the simulation and judge unchanged.
 
 **Round 2 handoffs.** A added status, retry and backup cleanup on `review/36-save-safety` at `91899a1a7`, with 123 focused unit tests passing. B fixed Books on `review/40-design-guide` at `4c3a579f`. All 40 links passed in 22 cases. See the compatibility and release results below.
 

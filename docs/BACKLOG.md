@@ -951,7 +951,7 @@ Replace the default city “Harbor City” with “Port Quinlan”, the promotio
 
 Apply the city name consistently in Port Quinlan Memorial Hall, The Port Quinlan Courier, championship and event names, scenario text, posters and public copy. Check artwork for old lettering. Use the Tidewater Circuit as approved in I383. Preserve internal identifiers, unrelated geographic references and player-created names.
 
-**Round 3 · C.** C is repairing the archived wording in a copy of the Road 0.63.0 save. Preserve the custom wrestler name in the memo and after export and reload. Keep the source file intact.
+**Round 3 · C.** C reproduced the contract, subject, headline and body mismatch. Restrict the fix to the identity reader. Check export, reload and the original backup in check 379.
 
 **Open:** C reproduced a narrow wording error in a customised older import. Use a copy of the Road 0.63.0 fixture with the wrestler name “Harbor City Jack”. The roster and bout still say “Harbor City Jack”, but an archived contract changes the name to “Port Quinlan Jack”. In the [name reader](https://github.com/jtsmith509/payoff/blob/27283e39f3ef70c523ba309eb71a8ae66a7946b6/packages/web/src/port-quinlan.ts#L12-L40), preserve player names inside prose while still translating actual house names. Check the memo, headline, body, bout, export and reload, and leave the source backup intact. Retain 378–379. The broader rename has shipped. Millbrook stays under 111.
 
@@ -1564,7 +1564,7 @@ Give both divisions the same depth. Match generated backgrounds to age, era, exp
 
 **Touch and tablet checks.** Check the Office, headliner, Forecast, warnings and booking controls at 667, 768, 844 and 1024 px. Nine controls missed part of a 44 × 44 hit area at those widths. At 768 px the Circuit returns table needs 735 px in a 668 px space. Keep the forecast readable at first view. Four Books jump links measure 25 px high at 768, 844 and 1024 px. Give each a 44 px hit area without obscuring its destination. Repeat the checks at larger text sizes and on a physical device.
 
-**Round 3 · B.** B is revisiting the nine measured touch failures at 667, 768, 844 and 1024 px. Keep 44 × 44 px targets and keyboard focus without overlapping adjacent links or changing desktop density.
+**Round 3 · B.** The failure starts at 641 px. Office and headliner measured 18 px high and Forecast details 19 px. Two warning hit areas also overlapped by 2 px on smaller phones. B is extending check 312 and scoping the layout to the booking sheet.
 
 **Open:** Run the full route on the agreed sizes and document remaining failures by device. Verify a short landscape screen, an enlarged-text phone with the keyboard open, a tablet rotating during booking, a deep archive visit and a phone locked immediately before and after week approval. Compare fresh and mature saves. Report automated coverage separately from physical-device results and the five-player exercise.
 
@@ -1607,7 +1607,7 @@ Give both divisions the same depth. Match generated backgrounds to age, era, exp
 
 **Save status and retry · verified locally.** A denied write shows the last known save beside the unsaved draft. Retry saved a 12-minute bout without altering the week, cash or log and restored focus to the minutes field. On reload the promotion retained its timestamp. Stories have no stored timestamp, so the time stays unknown until the next successful write. In two tabs, the stopped tab exported a 13-minute draft while the other tab’s 14-minute save stayed intact. Repeated attempts after a failed weekly write kept the same backup ID and advanced the week and log once. A successful backup still returns its ID if cleanup cannot list older backups. A refused write still fails. Keep the existing save format and retest with 02.
 
-**Round 3 · A.** A is implementing export from memory, a cancellable preview and a separate recovered career. Verify the original and its active draft remain available, including under storage pressure and in a second tab.
+**Round 3 · A.** A is adding export from memory and a comparison that can be cancelled without writing. A new career must use a fresh identity and leave the original draft, backups and rewards intact, even when there is no room.
 
 **Open:** Fail a write midway through booking and show the last confirmed save beside the unsaved work. Export the current position, cancel a restore, recover the earlier week as a separate career and advance each independently. Verify the original survives a failed conversion, a second tab, a full device and backup rotation. Test a return from phone to desktop, an interrupted import, a cancelled download and a separate progress file. Verify the last good save remains usable and that no import, repair or alternate career grants an unearned victory.
 
