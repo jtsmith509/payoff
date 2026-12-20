@@ -7,6 +7,7 @@ export function incidentCase():TrialCase {
       item('bill','schedule',{host:'A',assignment:'big',week:21,docs:['discarded','final']}),
       item('cancel','schedule',{host:'B',assignment:'big',week:21,canceled:true}),
       item('pair','attitude',{from:'Jade',to:'Rain',value:-7}),
+      ...[49,51].map(w=>item('advice'+w,'advice',{private:w,band:'Doubts',method:'Old-Schooler',action:'threaten'})),
       item('tour','dates',['contest','removed','omitted','omitted','omitted']),
       item('absence','terms',{inherited:8,added:2,blocked:true}),
       item('lineage','runs',{feuds:['f1','f2'],reigns:['t1',null,'t2']})
