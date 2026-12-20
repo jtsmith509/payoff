@@ -1,0 +1,45 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Payoff storage trial</title>
+<script>
+let worker;
+let worst = 0, last = performance.now();
+setInterval(() => {
+  const now = performance.now();
+  worst = Math.max(worst, now - last - 20);
+  last = now;
+}, 20);
+window.call = async ([op, arg]) => {
+  if (op === 'lag') {
+    const result = worst;
+    worst = 0;
+    return result;
+  }
+  if (op === 'permission') {
+    const storage = navigator.storage;
+    return {
+      secure: isSecureContext, isolated: crossOriginIsolated, opfs: !!storage?.getDirectory,
+      persisted: await storage?.persisted?.(),
+      requested: await Promise.race([storage?.persist?.().catch(()=>false), new Promise(r=>setTimeout(()=>r('unanswered'),1500))]),
+      estimate: await storage?.estimate?.()
+    };
+  }
+  if (op === 'erase') {
+    const root = await navigator.storage.getDirectory();
+    return root.removeEntry('trial-'+arg,{recursive:true});
+  }
+  if (op === 'open') worker = new Worker('/worker.js', {type:'module'});
+  if (op === 'kill') return worker.terminate();
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(()=>reject(Error('worker timeout')),120000);
+    worker.onerror = e => {clearTimeout(timer);reject(Error(e.message));};
+    worker.onmessage = ({data}) => {
+      clearTimeout(timer);
+      if (data.cut || op === 'close' || (data.error && op === 'open')) worker.terminate();
+      if (data.error || data.cut) reject(Error(data.error || 'cut '+data.cut));
+      else resolve(data.value);
+    };
+    worker.postMessage({op,arg});
+  });
+};
+</script>
