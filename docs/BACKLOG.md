@@ -939,7 +939,7 @@ ideas below led to the match show and the later additions in I356, I357 and I372
 
 **Status:** Raised 2026-12-20. Forty-one items for individual review. No implementation has been assigned.
 
-**Open:** Reviews 00–14 have decisions recorded. Next up is Review 15 on visual feud history. Keep the Review 00–40 numbers even if the list changes order. For each, record the decision to accept, modify, defer or reject it. Retire any part the current game already covers. The order here does not change the release plan.
+**Open:** Reviews 00–15 have decisions recorded. Next up is Review 16 on the stages of a feud. Keep the Review 00–40 numbers even if the list changes order. For each, record the decision to accept, modify, defer or reject it. Retire any part the current game already covers. The order here does not change the release plan.
 
 Use **117 / Review 01**, for example, to distinguish a review number from the earlier Parking lot numbers. The references below point to related work in this file or [Decisions](DECISIONS.md). Compare the latest build with the proposed check before drafting a spec. Where two changes touch the same screen or rule, agree on the order before editing it.
 
@@ -1187,11 +1187,17 @@ Give both divisions the same depth. Match generated backgrounds to age, era, exp
 
 ### Review 15. Create a visual feud history
 
-**Status:** Raised. See 56, I251 and I309.
+**Status:** Accepted. Build the feud archive as the first part of the interconnected Territory Record Book. Extend it progressively through later reviews. Implementation is pending. See 56, I251 and I309. Coordinate with Reviews 07, 14, 16, 19, 22 and 34.
 
-Build a chronological view of matches, finishes, promos, turning points and recorded heat changes. Show who won, whether the issue was settled and how the audience responded. Link to the original bout or show report. Keep the timeline available after the feud ends.
+1. **Give every feud a permanent file.** Open it from Feuds or either wrestler's profile. Record the premise, how it began, dates, duration, matches, victories for each wrestler, draws, title contests, average and best ratings, biggest crowd and how it ended. Keep the file after the recent Ended filter expires, after either wrestler leaves or retires and when the pair starts another feud.
+2. **Separate one feud from the complete rivalry.** Give each run its own identity under the same pair of wrestlers. Switch between that run and their career head-to-head record, including bouts outside a formal feud. Preserve distinct starts and endings. Taking over a running feud continues the same file.
+3. **Tell the story in order.** Date the matches, finishes, promos, announcements, turning points, title changes and unexpected developments. Show what actually happened when a plan changed. Distinguish an announced match from its eventual result. Expand a timeline entry to open its bout, full card, show report or newspaper coverage where available. Keep private backstage information out of the public record.
+4. **Chart weekly heat.** Plot recorded estimates of audience interest alongside the timeline, with a dated table for the same information. Mark significant changes and link to the week's events. Show heat once per week even on a five-night tour. Respect difficulty limits and gaps in older saves. Describe audience reactions and causes only where supported by the record.
+5. **Make the match ledger searchable.** Include date, event, town, venue, participants, match type, title stakes, winner, finish, duration, rating and show attendance. Support sorting and filtering by those fields. Group a tour into one expandable row. Keep each night's actual participants, result and report accessible and count every bout once regardless of how the rows are displayed.
+6. **Review the outcome.** Let Stan look back at peak interest, match quality, the wrestlers' changes in Star Power, championships, timing and whether the ending delivered the advertised payoff. Distinguish a decisive conclusion from a feud dropped, lapsed, faded or interrupted by a departure. Attribute the house and gate to the whole show. Let players browse long, hot, highly rated, frequently contested, championship, large-crowd and unfinished rivalries.
+7. **Connect the record books.** Use stable links between wrestlers, opponents, feuds, matches, championships, full cards, venues, towns and dates. Open the same underlying event from either participant. Preserve filters, expanded rows and scroll position on return. Follow Review 14's ProFightDB homage through connected records, original PAYOFF wording and 1952 office ledgers, almanacs and clippings. Use the player's own simulated history throughout.
 
-**Open:** Reconstruct an active and a completed feud. Make a five-night tour easy to scan while keeping individual town reports accessible. Verify dates, order and links after loading a save.
+**Open:** Follow one pairing through two separate feuds and a match between them. Check the totals for each feud and the complete rivalry. Expand a five-night tour with a substitution and verify each town, result and the single weekly heat reading. Follow a match from both files to the same full card, browse earlier shows at the venue and return to the original row. Test a declared and a naturally grown feud, an abandoned ending, an older save with missing data, a retired participant, Play Ahead and a reload well beyond the cooling period.
 
 ### Review 16. Give feuds identifiable stages of development
 
