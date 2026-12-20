@@ -385,7 +385,8 @@ details.more-details > p { margin: 2px 0; }
 @container lineup (max-width: 840px) {
   .lineup-head { display: none; }
   .bout, .lineup.loop .bout { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) 72px; grid-template-areas: "slot slot edit" "match match match" "win fin min" "blow blow blow" "err err err" "warns warns warns" "extra extra extra"; gap: 6px 8px; padding: 10px 0; }
-  .bout .c-slot { grid-area: slot; } .bout .c-match { grid-area: match; } .bout .c-win { grid-area: win; } .bout .c-fin { grid-area: fin; } .bout .c-min { grid-area: min; } .bout .c-blow { grid-area: blow; } .bout .c-edit { grid-area: edit; } .bout .err { grid-area: err; } .bout .extra { grid-area: extra; margin-top: 0; }
+  /* The running-order button has its own grid. Only direct cells belong to the named slot and match areas. */
+  .bout > .c-slot { grid-area: slot; } .bout > .c-match { grid-area: match; } .bout .c-win { grid-area: win; } .bout .c-fin { grid-area: fin; } .bout .c-min { grid-area: min; } .bout .c-blow { grid-area: blow; } .bout .c-edit { grid-area: edit; } .bout .err { grid-area: err; } .bout .extra { grid-area: extra; margin-top: 0; }
   .bout .warns { grid-area: warns; }
   .bout .cell-label { display: block; font-size: 11.5px; color: var(--muted); margin-bottom: 2px; }
   .lineup.loop .bout .c-blow { display: none; }
@@ -3162,6 +3163,8 @@ button.link:hover, a:hover { text-decoration-thickness: 2px; }
   .promo-row .promo-acts { flex-basis: 100%; }
   /* On a phone the pair takes its line and the result the next; the open controls stack under them. */
   .bout-row { grid-template-columns: minmax(0, 1fr); gap: 2px; padding-right: 4px; }
+  /* Leave room for both lines of display type when the second billed name wraps below the first. */
+  .lineup .bout.main .versus { line-height: 1.25; }
   .bout-row .c-result { white-space: normal; }
   .bout-body, .lineup .bout .err, .lineup .bout .bout-says { padding-left: 10px; padding-right: 8px; }
   .bout-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 72px; }

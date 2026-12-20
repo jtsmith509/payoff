@@ -16841,6 +16841,63 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.waitForTimeout(400);
       out.e.fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
       const ok5 = out.e.semi === 'true' && out.e.fits && out.e.taps.length >= 4 && out.e.small.length === 0;
+      // Review 35: a full-size button can still print the slot over a wrestler and the finish one word per line.
+      // Check real text fragments, including the long billed names and time-limit draws on this card.
+      const main = page.locator(`#loop-${mainId}-row`);
+      await main.click({ position: { x: 8, y: 10 } });
+      const finish = page.locator(`#loop-${mainId}-finish`);
+      const changed = await finish.inputValue() === 'dirty' ? 'clean' : 'dirty';
+      await finish.selectOption(changed);
+      const bad = [];
+      const measure = (open, large = false) => page.evaluate(async ({ open, large, changed }) => {
+        // The frame switches between desktop and phone on the next animation frame.
+        await new Promise((resolve) => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)));
+        await document.fonts.ready;
+        const board = document.querySelector('#loop-card .lineup');
+        const rows = [...board.querySelectorAll('.bout-row')];
+        const first = rows[0];
+        if (first?.getAttribute('aria-expanded') !== String(open) || !first.querySelector('.c-result').textContent.toLowerCase().includes(changed)) return 'edit lost';
+        // Stress the final 320 px sample with a longer opponent name and 150% type without changing the save.
+        if (large) first.querySelectorAll('.versus .name')[1].textContent = '“The Stonecutter” Sylvester Wainwright';
+        const rects = (el) => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          return [...range.getClientRects()].filter((r) => r.width && r.height);
+        };
+        for (const row of rows) {
+          const cells = [...row.querySelectorAll('.c-slot, .versus .name, .c-result')];
+          if (cells.length !== 4 || !/ · \d+ min$/.test(cells[3].textContent)) return row.id + ' missing text';
+          if (large) for (const cell of cells) cell.style.fontSize = 1.5 * parseFloat(getComputedStyle(cell).fontSize) + 'px';
+          const parts = cells.map(rects), [slot, a, b, result] = parts, lines = parts.flat();
+          const box = row.getBoundingClientRect();
+          if (row.disabled || box.height < 44 || box.width < row.parentElement.clientWidth - 1) return row.id + ' target';
+          const outside = (r) => r.left < box.left - 1 || r.right > box.right + 1 || r.top < box.top - 1 || r.bottom > box.bottom + 1;
+          if (parts.some((part) => !part.length) || lines.some(outside)) return row.id + ' clipped';
+          const overlaps = (r, s) => r.left < s.right && s.left < r.right && r.top < s.bottom && s.top < r.bottom;
+          if (lines.some((r, i) => lines.slice(i + 1).some((s) => overlaps(r, s)))) return row.id + ' overlap';
+          if (board.clientWidth <= 840 && [...a, ...b].some((r) => r.top < slot.at(-1).bottom || r.bottom > result[0].top)) return row.id + ' order';
+          if (result.length > (large ? 2 : 1)) return row.id + ' stacked finish';
+        }
+        return document.documentElement.scrollWidth > window.innerWidth ? 'page overflow' : null;
+      }, { open, large, changed });
+      for (const open of [true, false]) {
+        if (!open) {
+          await finish.focus();
+          await page.keyboard.press('Escape');
+          if (!await main.evaluate((b) => b === document.activeElement)) bad.push('Escape lost the row');
+        }
+        for (const colorScheme of ['light', 'dark']) {
+          await page.emulateMedia({ colorScheme });
+          for (const [width, height] of [[320, 568], [360, 800], [390, 844], [430, 932], [667, 375], [844, 390], [768, 1024], [1024, 768], [1280, 720]]) {
+            await page.setViewportSize({ width, height });
+            const reason = await measure(open);
+            if (reason) bad.push([colorScheme, width, open, reason]);
+          }
+        }
+      }
+      await page.setViewportSize({ width: 320, height: 568 });
+      const enlarged = await measure(false, true);
+      check(!bad.length && !enlarged, `The full running-order row opens and keeps the slot, both names, changed finish and minutes readable in both themes and at larger type (${JSON.stringify({ bad, enlarged })})`);
       out.errors = errors;
       await ctx.close();
       out.oks = [ok1, ok2, ok3, ok5];
