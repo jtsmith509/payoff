@@ -14,10 +14,10 @@ All four original assignments started from [Version 251 on main](https://github.
 
 | Assignment | Reviews and responsibility | Evidence and next step |
 |---|---|---|
-| A · Saves | 36 · recovery | `round3/36-recovery` · The first ten recovery cases failed on the starting build. A is adding preview and a separate copy that cannot evict an older backup. |
-| B · Design | 35 · booking controls | `round3/35-booking-touch` · All nine failures reproduced at 667, 768, 844 and 1024 px in both themes. The warning links also overlapped on narrow phones. |
-| C · Regression | 00 · custom names in older saves | `round3/00-legacy-names` · Two new cases failed before the fix, including text that mixes a personal name and an actual venue on one line. |
-| D · Verdicts | 31 · campaign results | `round3/31-verdicts` · D is applying the existing verdict matrix to the released Goals evidence. Check the qualifying finish and one-cent boundaries. |
+| A · Saves | 36 · recovery | `round3/36-recovery` · All ten storage and recovery cases pass. Both career types failed the new browser check before the controls were added. Test independent play and reload next. |
+| B · Design | 35 · booking controls | `round3/35-booking-touch` · Check 312 found 72 undersized cases across nine controls. Opening More at 320 px and Delegate in landscape also hid choices. |
+| C · Regression | 00 · custom names in older saves | `round3/00-legacy-names` · All seven name tests pass. The 14 reference saves still match their expected migrations. The export and import check is running. |
+| D · Verdicts | 31 · campaign results | `round3/31-verdicts` · Reproduced a Hard loss where the poster pushed the deciding result down the page. D is extending check 322 and the verdict matrix. |
 | Opening | 02 · separate assignment | Design first. Keep the existing demo entry and coordinate unfinished bookings with A. |
 | Introductions | 03 · released separately | [Version 253](https://github.com/jtsmith509/payoff/commit/f87e687909d338ff4cd259481a1fb4a38ab9ae27) includes checks 385–388. Preserve the optional career record when an edit is retried. Use the program profile for 07. |
 | Biographies | 07 · separate assignment | [Review 07](https://github.com/jtsmith509/payoff/commit/02db7ce81089f40c55831a9526923821c2ca13d9) uses checks 389–392. Recheck overlaps in saves, the booking sheet and Talent Files. |

@@ -951,7 +951,7 @@ Replace the default city “Harbor City” with “Port Quinlan”, the promotio
 
 Apply the city name consistently in Port Quinlan Memorial Hall, The Port Quinlan Courier, championship and event names, scenario text, posters and public copy. Check artwork for old lettering. Use the Tidewater Circuit as approved in I383. Preserve internal identifiers, unrelated geographic references and player-created names.
 
-**Round 3 · C.** C reproduced the contract, subject, headline and body mismatch. Restrict the fix to the identity reader. Check export, reload and the original backup in check 379.
+**Round 3 · C.** The reader preserves a personal name in letters and headlines while updating the actual venue on that line. Seven tests pass, including a short name that could be mistaken for the start of Memorial Hall. Check 379 covers the file transfer and original backup.
 
 **Open:** C reproduced a narrow wording error in a customised older import. Use a copy of the Road 0.63.0 fixture with the wrestler name “Harbor City Jack”. The roster and bout still say “Harbor City Jack”, but an archived contract changes the name to “Port Quinlan Jack”. In the [name reader](https://github.com/jtsmith509/payoff/blob/27283e39f3ef70c523ba309eb71a8ae66a7946b6/packages/web/src/port-quinlan.ts#L12-L40), preserve player names inside prose while still translating actual house names. Check the memo, headline, body, bout, export and reload, and leave the source backup intact. Retain 378–379. The broader rename has shipped. Millbrook stays under 111.
 
@@ -1480,7 +1480,7 @@ Give both divisions the same depth. Match generated backgrounds to age, era, exp
 
 **Delivery order.** Standardise the verdict and scorecard first. Add detailed explanations and supporting records, then the optional review, accomplishments and Stan's assessment. Integrate permanent campaign history and replay comparisons last.
 
-**Round 3 · D.** D is integrating the Review 05 facts into the final screen. Identify the qualifying bout, exact attendance and financial margins. Preserve the judge, campaign difficulty, unknown values and the saved result.
+**Round 3 · D.** The 3.75★ headliner did not satisfy the goal. The deciding bout rated 2.25★ against 3.25★ required. D is moving the result above the poster and linking the bout. Check exact cash and attendance boundaries against the released Goals evidence.
 
 **Open:** Reproduce the delegated Road to December loss. Sam Calder against The Weasel earned 3.75 official stars in the main event. The Phantom Terror against Rocky Oakes was the only qualifying payoff and earned 2.25 official stars, one short of 3.25. The sellout of 4,000 and cash gain of $33,045.34 both passed. Compare the winning 4-star Condor–Radford main event that also settled their feud. Test multiple qualifying matches, a tie, none, an unrated payoff, an exact threshold, cash equal to opening cash, one-cent and one-admission margins, alternative routes, a missed shared requirement, folding, full delegation, old saves and reload. Verify identical verdicts and unlocks before and after the presentation changes.
 
@@ -1564,7 +1564,7 @@ Give both divisions the same depth. Match generated backgrounds to age, era, exp
 
 **Touch and tablet checks.** Check the Office, headliner, Forecast, warnings and booking controls at 667, 768, 844 and 1024 px. Nine controls missed part of a 44 × 44 hit area at those widths. At 768 px the Circuit returns table needs 735 px in a 668 px space. Keep the forecast readable at first view. Four Books jump links measure 25 px high at 768, 844 and 1024 px. Give each a 44 px hit area without obscuring its destination. Repeat the checks at larger text sizes and on a physical device.
 
-**Round 3 · B.** The failure starts at 641 px. Office and headliner measured 18 px high and Forecast details 19 px. Two warning hit areas also overlapped by 2 px on smaller phones. B is extending check 312 and scoping the layout to the booking sheet.
+**Round 3 · B.** B reproduced 72 failures in two themes at 667, 768, 844 and 1024 px. Office and the headliner measured 18 px high and Forecast details 19 px. Warning links overlapped on narrow phones. Check screen edges and the sticky header with More and Delegate open.
 
 **Open:** Run the full route on the agreed sizes and document remaining failures by device. Verify a short landscape screen, an enlarged-text phone with the keyboard open, a tablet rotating during booking, a deep archive visit and a phone locked immediately before and after week approval. Compare fresh and mature saves. Report automated coverage separately from physical-device results and the five-player exercise.
 
@@ -1607,7 +1607,7 @@ Give both divisions the same depth. Match generated backgrounds to age, era, exp
 
 **Save status and retry · verified locally.** A denied write shows the last known save beside the unsaved draft. Retry saved a 12-minute bout without altering the week, cash or log and restored focus to the minutes field. On reload the promotion retained its timestamp. Stories have no stored timestamp, so the time stays unknown until the next successful write. In two tabs, the stopped tab exported a 13-minute draft while the other tab’s 14-minute save stayed intact. Repeated attempts after a failed weekly write kept the same backup ID and advanced the week and log once. A successful backup still returns its ID if cleanup cannot list older backups. A refused write still fails. Keep the existing save format and retest with 02.
 
-**Round 3 · A.** A is adding export from memory and a comparison that can be cancelled without writing. A new career must use a fresh identity and leave the original draft, backups and rewards intact, even when there is no room.
+**Round 3 · A.** The ten recovery tests cover full or blocked storage, malformed saves, a Week 415 card and optional introductions. Check 393 is testing export from memory, cancellation, and opening and advancing both the original and its copy.
 
 **Open:** Fail a write midway through booking and show the last confirmed save beside the unsaved work. Export the current position, cancel a restore, recover the earlier week as a separate career and advance each independently. Verify the original survives a failed conversion, a second tab, a full device and backup rotation. Test a return from phone to desktop, an interrupted import, a cancelled download and a separate progress file. Verify the last good save remains usable and that no import, repair or alternate career grants an unearned victory.
 
