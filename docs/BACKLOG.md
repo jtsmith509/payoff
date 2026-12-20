@@ -939,7 +939,7 @@ ideas below led to the match show and the later additions in I356, I357 and I372
 
 **Status:** Raised 2026-12-20. Forty-one items for individual review. No implementation has been assigned.
 
-**Open:** Reviews 00–02 have decisions recorded. Next up is the opening wrestler introductions in Review 03. Keep the Review 00–40 numbers even if the list changes order. For each, record the decision to accept, modify, defer or reject it. Retire any part the current game already covers. The order here does not change the release plan.
+**Open:** Reviews 00–03 have decisions recorded. Next up is the opening strategy in Review 04. Keep the Review 00–40 numbers even if the list changes order. For each, record the decision to accept, modify, defer or reject it. Retire any part the current game already covers. The order here does not change the release plan.
 
 Use **117 / Review 01**, for example, to distinguish a review number from the earlier Parking lot numbers. The references below point to related work in this file or [Decisions](DECISIONS.md). Compare the latest build with the proposed check before drafting a spec. Where two changes touch the same screen or rule, agree on the order before editing it.
 
@@ -993,13 +993,17 @@ The first-week guide controls the amount of coaching only. Both guide settings u
 
 **Open:** Play fresh demos with the guide on and off, delegate or edit the undercard, adjust prices, and save and resume midweek. Confirm that the guide never changes the choices or result, and that a reload preserves the pending decisions. Compare with a New Game run using the same territory, difficulty and decisions. Expect the same card, one budget charge and the same results and closing balance. Preserve the existing financial rules, roster approvals and simulation.
 
-### Review 03. Introduce the opening wrestlers through their personal histories
+### Review 03. Introduce each wrestler at first booking and revisit significant changes
 
-**Status:** Raised. See 56, I243 and I244.
+**Status:** Accepted as a recurring feature throughout the game. Implementation is pending. See 56, I243 and I244. Coordinate with Reviews 02, 07, 14 and 15.
 
-Give each participant in the first suggested main event a short introduction. Draw on current standing, recent encounters and the feud's premise to explain why this pairing matters and what each wrestler risks. Put longer histories in the wrestler files.
+At the first booking of each wrestler in a campaign or promotion, show a brief introduction on the booking screen. Use the same feature for the demo's suggested main event, later signings and other modes, with the guide on or off. Introduce only the unfamiliar participant when the player already knows the opponent. Let the player proceed straight to booking or open either wrestler's full profile.
 
-**Open:** Try the opening in two territories and change the pairing. Verify the names, stakes and recent results follow the actual participants, including a pair with no prior meeting.
+Keep a short, permanent biography in the wrestler file. Draw the booking introduction from that background, current standing, experience and recent results. Give Stan one or two sentences about what each wrestler stands to gain or lose. Use the actual pairing, previous encounters and the feud's premise where available. When there is no shared history, use the contrast between the wrestlers. Leave out unsupported backstory.
+
+On later bookings, show a shorter update only when something significant has changed since the last introduction or update. Examples include winning a title, a breakthrough victory, a major change in drawing power or a turning point in the rivalry. Explain how that development affects today's decision. Keep routine bookings clear. Track what the player has seen by wrestler and campaign so reopening a card or loading a save does not repeat it.
+
+**Open:** Test a first pairing, an unchanged rematch, a changed opponent and a new signing in two territories. Verify that a significant result triggers one relevant update and that an ordinary repeat produces none. Check skipped introductions, direct profile access, a save and reload, an older save and a separate new career. Keep all advice consistent with the office's knowledge and the selected difficulty.
 
 ### Review 04. Give new players a recommended opening strategy
 
