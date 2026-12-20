@@ -939,7 +939,7 @@ ideas below led to the match show and the later additions in I356, I357 and I372
 
 **Status:** Raised 2026-12-20. Forty-one items for individual review. No implementation has been assigned.
 
-**Open:** Reviews 00–09 have decisions recorded. Next up is wrestler negotiations in Review 10. Keep the Review 00–40 numbers even if the list changes order. For each, record the decision to accept, modify, defer or reject it. Retire any part the current game already covers. The order here does not change the release plan.
+**Open:** Reviews 00–10 have decisions recorded. Next up is resistance to booking decisions in Review 11. Keep the Review 00–40 numbers even if the list changes order. For each, record the decision to accept, modify, defer or reject it. Retire any part the current game already covers. The order here does not change the release plan.
 
 Use **117 / Review 01**, for example, to distinguish a review number from the earlier Parking lot numbers. The references below point to related work in this file or [Decisions](DECISIONS.md). Compare the latest build with the proposed check before drafting a spec. Where two changes touch the same screen or rule, agree on the order before editing it.
 
@@ -1109,11 +1109,18 @@ Give both divisions the same depth. Match generated backgrounds to age, era, exp
 
 ### Review 10. Expand wrestler negotiations
 
-**Status:** Raised. See 109, 114 and I377–I379.
+**Status:** Accepted. Keep routine transactions quick and allow several rounds of bargaining when the stakes or disagreements warrant them. Implementation is pending. See 109, 114 and I377–I379. Coordinate with Reviews 08, 09 and 11. Track the separate salary overhaul, including lockstep starting pay, in [item 118](BACKLOG.md#118-overhaul-wrestler-pay-and-vary-starting-salaries).
 
-Build on the existing raises and renewals. Consider counters involving compensation, guaranteed appearances, opportunities or time off. Use each wrestler's priorities and limits. Show payroll and scheduling consequences before acceptance, then carry agreed terms into the roster, schedule and subsequent satisfaction checks.
+1. **Keep straightforward deals quick.** Preserve grouped raises, renewals, signings and releases. Let the promoter accept reasonable terms immediately. Open a longer exchange for an important renewal, a sought-after free agent, a dissatisfied wrestler or a significant disagreement over money or booking. Keep the other decisions and the player's place in the group.
+2. **Trade specific terms.** Offer a weekly guarantee, gate points and contract length alongside a minimum number of appearances, main events, a title opportunity, protection from a particular defeat, scheduled time off or fewer road dates. Specify the dates, counts and conditions. For example, a wrestler asking for $100 a week and 2.5 points might settle for $90 and 2 points with a Saturday main event within eight weeks.
+3. **Give each wrestler priorities and limits.** Use drawing power, perceived worth, loyalty, personality, career stage, ambitions and the promoter's record. Consider other employment when the game supports it. A prospect may trade pay for regular work, a veteran may value a lighter road schedule and a wrestler who needs money may insist on the guarantee. Respect existing agreements.
+4. **Allow both sides to counter.** A wrestler may accept, explain a sticking point, propose revised terms or walk away. Let the promoter agree, revise or end talks. Repeated low offers can exhaust patience and an insulting offer may end talks immediately. Keep the same response to the same offer in the same circumstances after a reload.
+5. **Show the cost before signing.** Compare current terms, the request and the latest offer. Show weekly guarantees, total points and room under the applicable limit, estimated pay at different gates and workloads, dates owed, clashes with other commitments and any championship consequences of a departure. Refresh the group totals after each agreement.
+6. **Apply accepted terms once.** Carry pay and effective dates into the roster and payroll. Put agreed time off and appearance obligations on the schedule and register each booking commitment once in Review 09. Use those records for later satisfaction checks. Unaccepted offers create no obligations. If a renewal fails, honour the expiring deal through its existing end date and show when the wrestler leaves.
 
-**Open:** Decide which concessions to support first. Verify that a rejected offer leaves current terms intact and that accepting one agreement in a group affects only its participants.
+**Difficulty.** Easy gives clear priorities, estimated chances and suggested offers. Normal gives Stan's assessment, an approximate willingness to compromise and financial projections. Hard shows stated demands, observable behaviour and financial facts with limited advice. Keep private limits hidden.
+
+**Open:** Compare a routine group renewal, a prospect seeking dates, a veteran seeking time off and a star who walks away. Check a revised package against payroll, the points limit and an already promised main event. Test rejection, acceptance, editing another deal, Play Ahead and reloading mid-negotiation. Verify that only the agreed participants are bound and that a promised appearance is recorded and settled once.
 
 ### Review 11. Expand resistance to booking decisions
 
@@ -1354,6 +1361,16 @@ Plan a public landing page with the premise, authentic screenshots, campaigns, s
 Review the title screen, typography, illustrations, posters, newspapers, interface, website and promotional material together. Document reusable colors, type, visual treatments, terminology and period writing conventions. Use Payoff Wrestling consistently in public materials. Establish the 1952 territory setting while leaving room for future eras.
 
 **Open:** Compare representative screens, a downloadable poster and public copy against existing guidance. Record specific inconsistencies and which conventions belong to the game as a whole or to a particular era.
+
+## 118. Overhaul wrestler pay and vary starting salaries
+
+**Status:** Raised for a separate design review. The owner wants to break the lockstep pattern in starting salaries and revisit the whole salary system. No replacement formula or implementation date has been agreed. See 88, 108, 109, 114, 117 / Review 10, the [salary plan](SALARY-PLAN.md) and I379.
+
+Start with opening contracts. The current personal deals vary by wrestler, but the opening roster starts at each wrestler's calculated worth. Examine how existing pay, present market value and the terms a wrestler will accept could differ. Compare two similarly rated wrestlers, such as a prospect still on an inexpensive early deal and a veteran who signed at the height of a drawing run. Consider how much each values guaranteed money versus a share of the gate.
+
+Review the full pay cycle from the opening roster and free-agent asks through nightly payouts, raises, renewals, underpayment and departures. Check how guarantees, gate points, roster limits and market changes affect the promoter's ability to hire and retain talent. Keep this work open independently of the negotiation changes in Review 10.
+
+**Open:** Compare opening payrolls and first-year outcomes across several territories and roster sizes. Look for meaningful bargains and expensive commitments, understandable differences in pay, sustainable finances and stable contract terms across reloads. Decide how to handle existing careers before changing any pay rules.
 
 ## Shipped
 
