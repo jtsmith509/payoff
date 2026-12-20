@@ -9,6 +9,7 @@ import { check, same, plans, play, type Lane } from './scenarios';
 import { pins, type Observed } from './observe';
 import { history } from './history';
 import { challenges } from './challenges';
+import { qualify, checkPacket, type SourceWeek } from './source';
 
 const config = { layout: 'detail', interval: 1 } as const;
 
@@ -33,9 +34,12 @@ const families = [
   'title',
   'belt',
 ];
-export function pack(groups: Observed[][]) {
+function prepare(groups: Observed[][]) {
+  const sources: SourceWeek[] = [];
+  check(groups.length && new Set(groups.map((g) => g[0]?.lane)).size === groups.length, 'B01 scenario inventory');
   const out: TrialRequest[] = [];
   for (const frames of groups) {
+    sources.push(...qualify(frames));
     const rows = history(frames);
     for (const [i, x] of frames.entries()) {
       const { lane, week, before, decisions, invalid, answers, trace, result } = x;
@@ -75,7 +79,10 @@ export function pack(groups: Observed[][]) {
       out.push(request(out.length + 1, week, items, { key, version: 'creative/1', pins, inventory }));
     }
   }
-  return out;
+  return { requests: out, sources };
+}
+export function pack(groups: Observed[][]) {
+  return prepare(groups).requests;
 }
 export function admit(expected: TrialRequest, actual: TrialRequest) {
   same(actual.items.length, expected.items.length, 'evidence size');
@@ -139,7 +146,7 @@ export async function read(path: string, lanes: Lane[]) {
   }
 }
 export async function archive(dir: string, groups: Observed[][]) {
-  const requests = pack(groups);
+  const { requests, sources } = prepare(groups);
   const failures: { address: string; path: string; title: string; reason: string }[] = [];
   const locator = join(dir, 'study.sqlite');
   let inspect = () => {};
@@ -194,7 +201,9 @@ export async function archive(dir: string, groups: Observed[][]) {
         await db.inspect(r.prior, requests);
         writeFileSync(join(dir, 'pending.sqlite'), await db.exportSnapshot(), { flag: 'wx', mode: 0o600 });
       }
+      inspect = () => checkPacket(sources[r.prior]!, r);
       const receipt = await db.commit(r);
+      inspect = () => {};
       same(receipt, { head: r.generation, id: r.id }, 'receipt');
       if (r.state.key === 'crown/21' || r === requests.at(-1)) {
         await db.close();
@@ -218,7 +227,7 @@ export async function archive(dir: string, groups: Observed[][]) {
     groups.map((g) => g[0]!.lane),
   );
   same(restored, groups, 'restored controls');
-  return { failures, rows: requests.reduce((n, r) => n + r.items.length, 0), restored };
+  return { failures, rows: requests.reduce((n, r) => n + r.items.length, 0), restored, sources };
 }
 
 // Replay the scheduled contest and remaining weeks from the detached week 20 snapshot.

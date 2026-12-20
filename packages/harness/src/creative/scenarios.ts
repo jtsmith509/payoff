@@ -27,7 +27,7 @@ export function check(b: unknown, where: string): asserts b {
 export function same(actual: unknown, expected: unknown, where: string) {
   check(isDeepStrictEqual(actual, expected), where);
 }
-export const plans = {
+const creativePlans = {
   crown: 25,
   vacant: 25,
   skip: 25,
@@ -50,8 +50,10 @@ export const plans = {
   men: 4,
   open: 4,
 } as const;
+// Keep the published Creative cohort unchanged. B01 adds two isolated weeks.
+export const plans = { ...creativePlans, replacement: 14, incident: 21 } as const;
 export type Lane = keyof typeof plans;
-export const lanes = Object.keys(plans) as Lane[];
+export const lanes = Object.keys(creativePlans) as Lane[];
 type Owner = NonNullable<WeekAnswers['owner']>;
 type Pause = { key: string; kind: Decision['kind']; issue: unknown; after: WeekAnswers; attempt: number };
 export type Frame = {
@@ -70,8 +72,12 @@ function opening(lane: Lane) {
     const pool = generateDraftPool(FIRST.start(2, C).world.identity, C, { recipe: 3 });
     return createDraftWorld(pool, officeDraft(pool, 'booker'), C, { title: false });
   }
+  if (lane === 'replacement' || lane === 'incident') {
+    const seed = lane === 'replacement' ? 19693 : 19688;
+    return warmUp(PROMOTION.start(seed, C, undefined, settings).world, plans[lane] - 1, false);
+  }
   const promotion = ['locked', 'earned', 'turn', 'still'].includes(lane);
-  let w = promotion
+  const w = promotion
     ? PROMOTION.start(2, C, undefined, { ...settings, moves: true, career: lane === 'locked' ? [] : ['championships'] })
         .world
     : FIRST.start(2, C, undefined, lane === 'off' ? {} : { moves: true }).world;
@@ -84,6 +90,9 @@ function opening(lane: Lane) {
         : ['vacant', 'skip', 'retain', 'release'].includes(lane)
           ? 20
           : 16;
+  return warmUp(w, cut, true);
+}
+function warmUp(w: World, cut: number, commission: boolean) {
   while (w.week < cut) {
     let a: WeekAnswers = {};
     for (;;) {
@@ -94,7 +103,7 @@ function opening(lane: Lane) {
       }
       check(s.kind === 'decision', 'warm-up');
       a = takeProposal(a, s.decision);
-      if (s.decision.kind === 'owner' && w.week === 16)
+      if (commission && s.decision.kind === 'owner' && w.week === 16)
         a = { ...a, owner: { ...a.owner!, commission: firstChampionCommission() } };
     }
   }
