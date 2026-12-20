@@ -133,6 +133,7 @@ import { bigNightOf, ringMoment, ringRevealKey, type RingMoment } from './moment
 import { HIT, LENGTH, lookOf, ringShotSvg } from './ringshot';
 import { parlorFor, parlorSvg } from './parlor';
 import { arenaInsideSvg, buildingSvg, championPhotoSvg, wallPlaceSvg, marqueeSwapSvg, type MarqueeSide, roadSceneSvg, classicPosterSvg, classicSkylineSvg, clippingPhotoSvg, courierPhotoSvg, harborVenueSvg, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, paintedBust, portraitSvg, setPaintedSource, trayArt, sceneOf, setSceneSource, smallHallSvg, TALL_TITLE_QUERY, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
+import { showGoals } from './ui/Panel';
 import { mountApp, type FrameBrand, type FrameProps } from './ui/mount';
 import { callOpenId, type BigAct, type HomeNodes, type HomeProps } from './ui/Home';
 import type { Call, Fighter, FrameFacts, HubFacts, NextAction, OfficeReason, PanelKey, StepKind, View, WeekFacts } from './hub/facts';
@@ -4830,6 +4831,12 @@ function frameProps(): FrameProps {
     order: saturdayReview(week),
     onWeek: () => { if (week) runNext(week); },
     onTab: (v) => openFile(v),
+    onGoals: scorecard() ? undefined : opener => {
+      const sheet = goalsPanel();
+      // The headliner panel already carries a copy below the shortlist.
+      if (panel === 'headliner') sheet.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+      showGoals(opener, sheet);
+    },
     banners: finale ? [] : banners(),
     steps: deskOnScreen() ? weekSteps() : null,
     guard: guardBar,

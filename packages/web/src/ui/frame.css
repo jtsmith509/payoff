@@ -321,3 +321,17 @@ dialog.panel::backdrop { background: rgba(5, 8, 15, .5); }
 #saturday-order button { min-height: 44px; }
 #saturday-order [data-bout] { display: grid; width: 100%; gap: 4px 12px; align-items: center; text-align: left; padding: 10px; margin-bottom: 4px; }
 @media (min-width: 761px) { #saturday-order [data-bout] { grid-template-columns: 1fr auto auto; } }
+
+/* The countdown doubles as the way into the scorecard. The phone keeps the week's full-width action. */
+.goals-button { position: relative; flex: none; border: 1px solid var(--p-gold); border-radius: 0; color: var(--p-on-band); background: transparent; min-height: 44px; min-width: 56px; padding: 3px 8px; text-align: left; }
+.goals-button:hover:not(:disabled) { border-color: var(--p-on-band); background: #ffffff16; color: var(--p-on-band); }
+.goals-button:focus-visible { outline: 2px solid #f2c46b; outline-offset: 2px; }
+.goals-label, #panel-goals, nav.bottombar .goals-button { font: 700 16px/1.1 var(--display); text-transform: uppercase; letter-spacing: .05em; text-align: center; }
+.goals-button .tb-stat { min-width: 100px; font: 400 13px var(--body); }
+.goals-button .tb-stat + .goals-label { position: absolute; bottom: 5px; right: 8px; text-decoration: underline; text-underline-offset: 3px; }
+#panel-goals { margin-left: auto; }
+@media (min-width: 761px) { dialog#campaign-goals { width: min(560px, calc(100vw - 48px)); } }
+@media (max-width: 760px) {
+  nav.bottombar:has(.goals-button) > .tab, nav.bottombar:has(.goals-button) .frame-sheet > summary, nav.bottombar .goals-button { min-width: 44px; padding-inline: 2px; }
+  nav.bottombar .goals-button { font-size: 14px; border: 0; }
+}

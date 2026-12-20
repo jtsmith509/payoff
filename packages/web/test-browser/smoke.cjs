@@ -13058,7 +13058,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await ctx.close();
   }
   // 191. The frame on a phone (hub T4, spec §1): at 390 px the top bar keeps the crest, the week, cash and Prestige; the
-  // bottom bar holds Home, Card, Roster, Feuds and More, the week button full width just above it; More opens a sheet
+  // bottom bar holds Home, Card, Roster, Feuds, Goals and More, the week button full width just above it; More opens a sheet
   // with Circuit, Books, Inbox, Office and the menu's items; every bottom-bar target is a thumb's size; nothing scrolls
   // sideways.
   {
@@ -13084,7 +13084,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.waitForTimeout(250);
     const more = await page.evaluate(() => ['#tab-circuit', '#tab-books', '#tab-inbox', '#tab-office', '#save-as', '#feedback-open', '#to-menu']
       .filter((s) => document.querySelector(`#more-sheet ${s}`)?.checkVisibility()));
-    check(!!before && before.shown.length === 4 && before.hidden.length === 4 && before.tabs.join() === 'Home,Card,Roster,Feuds,More' && before.above && before.width >= 390 - 2 * 16 - 2
+    check(!!before && before.shown.length === 4 && before.hidden.length === 4 && before.tabs.join() === 'Home,Card,Roster,Feuds,Goals,More' && before.above && before.width >= 390 - 2 * 16 - 2
       && before.small === 0 && before.page <= 390 && more.length === 7 && errors.length === 0,
       `the frame on a phone: the top bar's four, the bottom bar and More, the week button above it (${JSON.stringify({ before, more, errors })})`);
     await ctx.close();
@@ -23441,6 +23441,42 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       'Play starts beside a promotion and a draft, protects a story even when Continue points to a promotion, and leaves the draft playable');
     await ctx.close();
     demoSite = false;
+  }
+  // 382. Check the requirements without leaving an unfinished call or losing its scroll, focus or chosen finish.
+  for (const touch of [false, true]) {
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch });
+    const r = page.raw;
+    await newRun(page, 2);
+    await r.waitForSelector('#home .big-panel', { timeout: 60000 });
+    if (await r.$('#intro-close')) await r.click('#intro-close');
+    await r.click('[data-week-button]');
+    await r.click('dialog.panel[open] #confirm-owner');
+    await r.waitForSelector('dialog.panel[open]', { state: 'detached', timeout: 60000 });
+    await r.click('[data-week-button]');
+    await r.waitForSelector('dialog.panel[open] #step-winner');
+    if (await r.$('#call-keep')) await r.click('#call-keep');
+    await r.click('#finish-draw');
+    await r.waitForSelector('#finish-draw[aria-pressed="true"]');
+    const opener = '#panel-goals';
+    const ready = !!(await r.$(opener));
+    let kept = false;
+    if (ready) {
+      const before = await page.evaluate(() => {
+        const body = document.querySelector('#panel-body');
+        body.scrollTop = 160;
+        window.draftFinish = document.querySelector('#finish-draw');
+        return [window.scrollY, body.scrollTop];
+      });
+      await r.click(opener);
+      await r.waitForSelector('#campaign-goals[open] #road-goals');
+      if (touch) await r.click('#campaign-close');
+      else await page.keyboard.press('Escape');
+      await r.waitForSelector('#campaign-goals', { state: 'detached' });
+      kept = await page.evaluate(([y, top]) => document.activeElement.id === 'panel-goals' && window.scrollY === y
+        && document.querySelector('#panel-body')?.scrollTop === top && window.draftFinish === document.querySelector('#finish-draw[aria-pressed="true"]'), before);
+    }
+    check(ready && kept && !errors.length, `Goals returns to the unfinished draw on ${touch ? 'phone' : 'desktop'} with the same scroll and focus (${JSON.stringify({ ready, kept, errors })})`);
+    await ctx.close();
   }
   await browser.close();
   server.close();
