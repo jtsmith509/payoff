@@ -19,6 +19,12 @@ describe('meeting the wrestlers in a booking', () => {
     expect(visit({ seen, pair: [a, c] })?.lines.map(x => x.id)).toEqual(['c']);
     expect(visit()).toEqual(first);
   });
+  it('contrasts an untested newcomer with a veteran and respects a reigning champion', () => {
+    expect(visit()?.stan).toMatch(/veteran/);
+    expect(visit({ title: { holder: 'a', lineage: [{ won: 9, holder: 'a' }] } })?.stan).toMatch(/champion/);
+    const rematch = visit({ premise: { kind: 'lastWord', favoured: 'a' }, reports: [report(11)] });
+    expect(rematch?.stan).toMatch(/Kit won.*last word/);
+  });
   it('uses the billed results even after a rename and gives a premise its own stakes', () => {
     const reports = [report(11)];
     const brief = visit({ reports, premise: { kind: 'oldGuard', favoured: 'a' } })!;

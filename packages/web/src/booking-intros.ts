@@ -1,5 +1,5 @@
 /** Review 03. Only billing, the booking office's public record and results already on the books. */
-import type { BookerRosterEntry, ProgramPremise, TitleReign } from '@payoff/engine';
+import { experienceBand, type BookerRosterEntry, type ProgramPremise, type TitleReign } from '@payoff/engine';
 import type { MatchLine } from './report';
 
 export type Introductions = Record<string, { week: number; power: number }>;
@@ -53,7 +53,7 @@ function lastResult(r: Result): string {
 }
 
 type Change = 'title' | 'upset' | 'rise' | 'fall' | 'reunion';
-function stakes({ pair: [a, b], premise }: IntroContext, last?: Result, change?: Change, subject = a): string {
+function stakes({ pair: [a, b], premise, title }: IntroContext, last?: Result, change?: Change, subject = a): string {
   const x = label(subject), y = label(subject === a ? b : a);
   const winner = last?.won ? label(a) : label(b), loser = last?.won ? label(b) : label(a);
   const history = !last ? '' : last.bout.winner === null ? 'They went to a draw last time. '
@@ -66,14 +66,23 @@ function stakes({ pair: [a, b], premise }: IntroContext, last?: Result, change?:
   }
   switch (change) {
     case 'title': return history + `${x} has to look the part of a champion now, and beating one could put ${y} on top of the bill.`;
-    case 'upset': return history + `A win for ${x} makes that upset look less like a fluke, but ${y} can stop the run here.`;
+    case 'upset': return history + `${x} can prove that upset was no fluke, or ${y} can take the shine off it.`;
     case 'rise': return history + `${x} can keep climbing, but now there's more in it for ${y} to stop that rise.`;
     case 'fall': return history + `${x} needs a win to get back in the picture, and ${y} can shut the door.`;
     case 'reunion': return `${loser} has a score to settle, but one more win for ${winner} could close the book on it.`;
   }
+  const champion = [a, b].find(w => title?.holder === w.id);
+  if (champion) {
+    const challenger = champion === a ? b : a;
+    return history + `${label(champion)} carries the belt, but ${label(challenger)} can make a name by beating the champion.`;
+  }
   if (last) return history + (last.bout.winner === null
-    ? `One clean fall gives ${label(a)} or ${label(b)} the edge.`
+    ? `A clear win gives ${label(a)} or ${label(b)} the edge.`
     : `${loser} can get even, or ${winner} can put some distance between them.`);
+  const [veteran, newcomer] = a.careerMatches > b.careerMatches ? [a, b] : [b, a];
+  if (experienceBand(veteran.careerMatches) === 'veteran' && experienceBand(newcomer.careerMatches) === 'newcomer') {
+    return `${label(newcomer)} could earn a better spot by beating a veteran. ${label(veteran)} has a reputation to protect.`;
+  }
   const [big, small] = a.starPower >= b.starPower ? [a, b] : [b, a];
   if (Math.round(big.starPower) !== Math.round(small.starPower)) {
     return `${label(big)} is the bigger draw. ${label(small)} could take some of that shine with a clean win.`;
@@ -98,7 +107,7 @@ export function bookingBrief(ctx: IntroContext): BookingBrief | null {
     const champ = title?.holder === w.id;
     if (!before) {
       const text = [w.background, `${w.careerMatches.toLocaleString('en-US')} ${w.careerMatches === 1 ? 'bout' : 'bouts'}`,
-        champ ? 'Champion' : '', `Star Power ${power}`, recent ? lastResult(recent) : ''].filter(Boolean).join(' · ');
+        champ ? 'Champion' : '', `Star Power ${power}`, recent ? `Last time out, ${lastResult(recent)}` : ''].filter(Boolean).join(' · ');
       lines.push({ id: w.id, first: true, text });
       mark(w);
       continue;
