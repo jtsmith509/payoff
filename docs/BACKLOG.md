@@ -1480,7 +1480,7 @@ Give both divisions the same depth. Match generated backgrounds to age, era, exp
 
 **Delivery order.** Standardise the verdict and scorecard first. Add detailed explanations and supporting records, then the optional review, accomplishments and Stan's assessment. Integrate permanent campaign history and replay comparisons last.
 
-**Round 3 · D.** The 3.75★ headliner did not satisfy the goal. The deciding bout rated 2.25★ against 3.25★ required. D is moving the result above the poster and linking the bout. Check exact cash and attendance boundaries against the released Goals evidence.
+**Round 3 · D.** The delegated Hard loss shows which bout earned 2.25★ against the required 3.25★, separate from the 3.75★ headliner. In the phone test, all three objectives came before the poster. Check the return from Open bout, exact cash and attendance boundaries and the Three Saturdays routes.
 
 **Open:** Reproduce the delegated Road to December loss. Sam Calder against The Weasel earned 3.75 official stars in the main event. The Phantom Terror against Rocky Oakes was the only qualifying payoff and earned 2.25 official stars, one short of 3.25. The sellout of 4,000 and cash gain of $33,045.34 both passed. Compare the winning 4-star Condor–Radford main event that also settled their feud. Test multiple qualifying matches, a tie, none, an unrated payoff, an exact threshold, cash equal to opening cash, one-cent and one-admission margins, alternative routes, a missed shared requirement, folding, full delegation, old saves and reload. Verify identical verdicts and unlocks before and after the presentation changes.
 
@@ -1564,7 +1564,7 @@ Give both divisions the same depth. Match generated backgrounds to age, era, exp
 
 **Touch and tablet checks.** Check the Office, headliner, Forecast, warnings and booking controls at 667, 768, 844 and 1024 px. Nine controls missed part of a 44 × 44 hit area at those widths. At 768 px the Circuit returns table needs 735 px in a 668 px space. Keep the forecast readable at first view. Four Books jump links measure 25 px high at 768, 844 and 1024 px. Give each a 44 px hit area without obscuring its destination. Repeat the checks at larger text sizes and on a physical device.
 
-**Round 3 · B.** B reproduced 72 failures in two themes at 667, 768, 844 and 1024 px. Office and the headliner measured 18 px high and Forecast details 19 px. Warning links overlapped on narrow phones. Check screen edges and the sticky header with More and Delegate open.
+**Round 3 · B.** The nine booking controls pass a 25-point tap test in 31 layouts, including larger type. More and Delegate stay on screen at 320, 667 and 844 px. Closing a warning returns to the correct bout. Check the headliner link separately. Escape currently lands on Home instead of returning to the card.
 
 **Open:** Run the full route on the agreed sizes and document remaining failures by device. Verify a short landscape screen, an enlarged-text phone with the keyboard open, a tablet rotating during booking, a deep archive visit and a phone locked immediately before and after week approval. Compare fresh and mature saves. Report automated coverage separately from physical-device results and the five-player exercise.
 
@@ -1607,7 +1607,7 @@ Give both divisions the same depth. Match generated backgrounds to age, era, exp
 
 **Save status and retry · verified locally.** A denied write shows the last known save beside the unsaved draft. Retry saved a 12-minute bout without altering the week, cash or log and restored focus to the minutes field. On reload the promotion retained its timestamp. Stories have no stored timestamp, so the time stays unknown until the next successful write. In two tabs, the stopped tab exported a 13-minute draft while the other tab’s 14-minute save stayed intact. Repeated attempts after a failed weekly write kept the same backup ID and advanced the week and log once. A successful backup still returns its ID if cleanup cannot list older backups. A refused write still fails. Keep the existing save format and retest with 02.
 
-**Round 3 · A.** The ten recovery tests cover full or blocked storage, malformed saves, a Week 415 card and optional introductions. Check 393 is testing export from memory, cancellation, and opening and advancing both the original and its copy.
+**Round 3 · A.** The export kept the unsaved 12-minute draft while the browser still held 11 minutes. Cancellation returned focus. Creating a copy refused a full store without deleting anything. In both a story and a promotion, each career advanced a week while the inactive one stayed byte-for-byte unchanged. Copies carry no award eligibility.
 
 **Open:** Fail a write midway through booking and show the last confirmed save beside the unsaved work. Export the current position, cancel a restore, recover the earlier week as a separate career and advance each independently. Verify the original survives a failed conversion, a second tab, a full device and backup rotation. Test a return from phone to desktop, an interrupted import, a cancelled download and a separate progress file. Verify the last good save remains usable and that no import, repair or alternate career grants an unearned victory.
 

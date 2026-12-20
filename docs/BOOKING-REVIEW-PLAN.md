@@ -14,16 +14,16 @@ All four original assignments started from [Version 251 on main](https://github.
 
 | Assignment | Reviews and responsibility | Evidence and next step |
 |---|---|---|
-| A · Saves | 36 · recovery | `round3/36-recovery` · Story export captured 12 minutes with 11 saved. Cancel restored focus and a full store kept all copies. Check both paths through the following week. |
-| B · Design | 35 · booking controls | `round3/35-booking-touch` · The first CSS fix cleared all 72 undersized cases. Six opened menus still failed at 320, 667 and 844 px across the two themes. Retest the adjusted positions. |
+| A · Saves | 36 · recovery | `round3/36-recovery` · Both careers advanced independently after reloading the original and the copy. All 160 focused tests passed. A is checking the narrow date and named saves. |
+| B · Design | 35 · booking controls | `round3/35-booking-touch` · All 31 measured layouts and all six menu cases now pass. B is checking focus when a player closes Choose a headliner. |
 | C · Regression | 00 · custom names in older saves | `round3/00-legacy-names` · Returned at `1b6ceaa1a`. All 175 focused tests and four browser assertions passed. The original 14 fixtures stayed intact. |
-| D · Verdicts | 31 · campaign results | `round3/31-verdicts` · Reproduced a Hard loss where the poster pushed the deciding result down the page. D is extending check 322 and the verdict matrix. |
+| D · Verdicts | 31 · campaign results | `round3/31-verdicts` · The three goals now precede the poster on a 390 px phone. Both themes fit at four widths. Verify the bout link, focus return and alternative winning routes. |
 | Opening | 02 · separate assignment | Design first. Keep the existing demo entry and coordinate unfinished bookings with A. |
 | Introductions | 03 · released separately | [Version 253](https://github.com/jtsmith509/payoff/commit/f87e687909d338ff4cd259481a1fb4a38ab9ae27) includes checks 385–388. Preserve the optional career record when an edit is retried. Use the program profile for 07. |
 | Biographies | 07 · separate assignment | [Review 07](https://github.com/jtsmith509/payoff/commit/02db7ce81089f40c55831a9526923821c2ca13d9) uses checks 389–392. Recheck overlaps in saves, the booking sheet and Talent Files. |
 | Goals | 05 · released separately | [Version 252](https://github.com/jtsmith509/payoff/commit/b32b3689e23ed027f2445a0ad5877932f6bdd96c) includes checks 382–384. Reuse [campaign-goals.ts](https://github.com/jtsmith509/payoff/blob/b32b3689e23ed027f2445a0ad5877932f6bdd96c/packages/web/src/campaign-goals.ts) for 04 and 31. Retain the phone dock and the ability to return to the same edit. |
 
-**Round 2 release tests · fb691218e.** The full `pnpm test:web` suite is running on `review/117-save-status-and-books` with Version 253, the save changes, the booking row and the Books fixes. Run `VITEST_MAX_WORKERS=1 pnpm check` when Chromium exits. Keep the release time limits unchanged. The earlier 762 browser assertions and 3,409 unit tests cover the original two repairs only.
+**Round 2 release tests · fb691218e.** The full `pnpm test:web` suite is running on the combined Version 253 checkout. The interrupted booking checks passed for stories and promotions, including one weekly advance after repeated retries. Run `VITEST_MAX_WORKERS=1 pnpm check` after Chromium closes. The earlier 762 browser assertions and 3,409 unit tests belong to the original two repairs.
 
 **Round 3 integration.** The coordinator applied C to `review/117-round-3` at `e88c0d0eb`. Its tree matches C’s handoff, and it applies cleanly alongside the separate biography work. Keep checks 389–392 available for biographies. A, B and D continue in separate checkouts.
 
