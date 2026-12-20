@@ -939,7 +939,7 @@ ideas below led to the match show and the later additions in I356, I357 and I372
 
 **Status:** All 42 decisions recorded. Reviews 00, 01, 05 and 03 shipped in Versions 250 through 253 respectively. The [assignment register](BOOKING-REVIEW-PLAN.md#assignment-register) records the work under way and the evidence needed to close it. Keep the original numbers 00–40 and 35A.
 
-**Open:** The original save retry and locked booking row passed both full suites on `3cf70cb1`. A completed save status and manual retry in 36. B completed the Books forecasts and links in 35. The combined follow-ups at `fb691218e` passed 135 focused tests and 44 browser assertions with Version 253, including introductions in 03 and Goals in 05. Coordinate unfinished bookings with 02. Run both full suites on the final integrated revision before release. Check the register before assigning work. E and F remain unassigned. Apply Reviews 35 and 40 to every visible change. Keep public discovery under 39 a separate decision.
+**Open:** Full release testing is under way for Round 2 at `fb691218e`. A–D are working in parallel on recovery, booking controls, name preservation and verdicts. These changes are separate from the release build. Coordinate unfinished bookings with 02. Check the [assignment register](BOOKING-REVIEW-PLAN.md#assignment-register) before editing shared files. E and F remain unassigned. Apply Reviews 35 and 40 to every visible change. Keep public discovery under 39 a separate decision.
 
 Use **117 / Review 01**, for example, to distinguish a review number from the earlier Parking lot numbers. The references below point to related work in this file or [Decisions](DECISIONS.md). Compare the latest build with the proposed check before drafting a spec. Where two changes touch the same screen or rule, agree on the order before editing it.
 
@@ -950,6 +950,8 @@ Use **117 / Review 01**, for example, to distinguish a review number from the ea
 Replace the default city “Harbor City” with “Port Quinlan”, the promotion “Harbor City Wrestling” with “Port Quinlan Wrestling” and the abbreviation “HCW” with “PQW”. Keep **Payoff Wrestling** as the game's title. Retain the 1952 waterfront setting. Use the approved names when working from later review items that still refer to the old setting.
 
 Apply the city name consistently in Port Quinlan Memorial Hall, The Port Quinlan Courier, championship and event names, scenario text, posters and public copy. Check artwork for old lettering. Use the Tidewater Circuit as approved in I383. Preserve internal identifiers, unrelated geographic references and player-created names.
+
+**Round 3 · C.** C is repairing the archived wording in a copy of the Road 0.63.0 save. Preserve the custom wrestler name in the memo and after export and reload. Keep the source file intact.
 
 **Open:** C reproduced a narrow wording error in a customised older import. Use a copy of the Road 0.63.0 fixture with the wrestler name “Harbor City Jack”. The roster and bout still say “Harbor City Jack”, but an archived contract changes the name to “Port Quinlan Jack”. In the [name reader](https://github.com/jtsmith509/payoff/blob/27283e39f3ef70c523ba309eb71a8ae66a7946b6/packages/web/src/port-quinlan.ts#L12-L40), preserve player names inside prose while still translating actual house names. Check the memo, headline, body, bout, export and reload, and leave the source backup intact. Retain 378–379. The broader rename has shipped. Millbrook stays under 111.
 
@@ -1066,7 +1068,7 @@ Keep the guide optional. Put each short lesson beside the decision it explains, 
 
 ### Review 07. Expand individual wrestler biographies
 
-**Status:** Accepted. Use individually written backgrounds for established characters, generate consistent backgrounds for new wrestlers and let individual stories emerge from play. Implementation is pending. See 41, I196 and I370. Coordinate with Reviews 03, 08, 14 and 34.
+**Status:** Accepted. Use individually written backgrounds for established characters, generate consistent backgrounds for new wrestlers and let individual stories emerge from play. A separate [biography branch](https://github.com/jtsmith509/payoff/commit/02db7ce81089f40c55831a9526923821c2ca13d9) is prepared for Version 254. Check main before editing Talent Files. See 41, I196 and I370. Coordinate with Reviews 03, 08, 14 and 34.
 
 Give each wrestler a full profile with four sections. Use the same material for the brief booking introductions and significant updates in Review 03.
 
@@ -1464,7 +1466,7 @@ Give both divisions the same depth. Match generated backgrounds to age, era, exp
 
 ### Review 31. Clarify campaign victory and defeat explanations
 
-**Status:** Accepted. Lead with the verdict and objective scorecard, then offer an optional campaign review, Stan's assessment, turning points, accomplishments and a permanent comparison of attempts. D prepared a verdict matrix and tested the recorded result. Integration depends on the 05 handoff. Preserve scoring, difficulty, campaign balance and unlock requirements. See 32, 91, 99, I369 and the Progress over time design. Coordinate with Reviews 05, 15, 17, 22, 29, 30 and 33.
+**Status:** Accepted. Lead with the verdict and objective scorecard, then offer an optional campaign review, Stan's assessment, turning points, accomplishments and a permanent comparison of attempts. D prepared a verdict matrix and tested the recorded result. Use the evidence from Review 05 in Version 252. Preserve scoring, difficulty, campaign balance and unlock requirements. See 32, 91, 99, I369 and the Progress over time design. Coordinate with Reviews 05, 15, 17, 22, 29, 30 and 33.
 
 1. **Put the reason before the poster.** Show the outcome, decisive reason and scorecard ahead of the commemorative artwork. Make the verdict understandable in a few seconds on desktop and phone. Keep the detailed review optional. If the promotion folded, give the date and financial reason first. Preserve the save warning, export and exit controls.
 2. **Use the same objectives as Goals.** For every campaign show the requirement, actual result, margin, status and link to the decisive record. Read thresholds and comparison rules from the current save and use the game's official verdict. Keep exact cents, paid admissions and official ratings when they decide the outcome. Distinguish meeting a minimum from needing to exceed it. Show every required condition, lead with a winning alternative when any route suffices and keep shared requirements separate. An unused route is not a failed objective. Show an achieved route even if a mandatory condition blocked victory.
@@ -1477,6 +1479,8 @@ Give both divisions the same depth. Match generated backgrounds to age, era, exp
 **Difficulty.** Explain the full factual result and exact margins at every level. Easy adds detailed opportunities and replay suggestions. Normal adds turning points, Stan's assessment and broad strategic observations. Hard keeps the evidence and limited commentary without prescribing a solution or revealing hidden forecasts.
 
 **Delivery order.** Standardise the verdict and scorecard first. Add detailed explanations and supporting records, then the optional review, accomplishments and Stan's assessment. Integrate permanent campaign history and replay comparisons last.
+
+**Round 3 · D.** D is integrating the Review 05 facts into the final screen. Identify the qualifying bout, exact attendance and financial margins. Preserve the judge, campaign difficulty, unknown values and the saved result.
 
 **Open:** Reproduce the delegated Road to December loss. Sam Calder against The Weasel earned 3.75 official stars in the main event. The Phantom Terror against Rocky Oakes was the only qualifying payoff and earned 2.25 official stars, one short of 3.25. The sellout of 4,000 and cash gain of $33,045.34 both passed. Compare the winning 4-star Condor–Radford main event that also settled their feud. Test multiple qualifying matches, a tie, none, an unrated payoff, an exact threshold, cash equal to opening cash, one-cent and one-admission margins, alternative routes, a missed shared requirement, folding, full delegation, old saves and reload. Verify identical verdicts and unlocks before and after the presentation changes.
 
@@ -1560,6 +1564,8 @@ Give both divisions the same depth. Match generated backgrounds to age, era, exp
 
 **Touch and tablet checks.** Check the Office, headliner, Forecast, warnings and booking controls at 667, 768, 844 and 1024 px. Nine controls missed part of a 44 × 44 hit area at those widths. At 768 px the Circuit returns table needs 735 px in a 668 px space. Keep the forecast readable at first view. Four Books jump links measure 25 px high at 768, 844 and 1024 px. Give each a 44 px hit area without obscuring its destination. Repeat the checks at larger text sizes and on a physical device.
 
+**Round 3 · B.** B is revisiting the nine measured touch failures at 667, 768, 844 and 1024 px. Keep 44 × 44 px targets and keyboard focus without overlapping adjacent links or changing desktop density.
+
 **Open:** Run the full route on the agreed sizes and document remaining failures by device. Verify a short landscape screen, an enlarged-text phone with the keyboard open, a tablet rotating during booking, a deep archive visit and a phone locked immediately before and after week approval. Compare fresh and mature saves. Report automated coverage separately from physical-device results and the five-player exercise.
 
 ### Review 35A. Platform architecture and distribution strategy
@@ -1600,6 +1606,8 @@ Give both divisions the same depth. Match generated backgrounds to age, era, exp
 **First repair · blocked storage.** When writes and removals were denied, the [Version 251 writer](https://github.com/jtsmith509/payoff/blob/27283e39f3ef70c523ba309eb71a8ae66a7946b6/packages/web/src/slots.ts#L151-L164) tried the same backup repeatedly. The bounded probe stopped it after five writes and four failed deletions. A’s fix returned after one denied write with zero deletions. The writer retries only on a quota error, oldest eligible rolling backup first. It checks that the save and candidate are unchanged, verifies removal and limits attempts to the initial candidates. If space still runs out, eligible copies may have been consumed. Named saves and protected copies stay out of that pool. In the combined browser test the last save and backup stayed intact through a denied edit. The draft stayed on screen, and a later edit survived reload after access returned. Keep the 16 new regression cases when integrating with 02.
 
 **Save status and retry · verified locally.** A denied write shows the last known save beside the unsaved draft. Retry saved a 12-minute bout without altering the week, cash or log and restored focus to the minutes field. On reload the promotion retained its timestamp. Stories have no stored timestamp, so the time stays unknown until the next successful write. In two tabs, the stopped tab exported a 13-minute draft while the other tab’s 14-minute save stayed intact. Repeated attempts after a failed weekly write kept the same backup ID and advanced the week and log once. A successful backup still returns its ID if cleanup cannot list older backups. A refused write still fails. Keep the existing save format and retest with 02.
+
+**Round 3 · A.** A is implementing export from memory, a cancellable preview and a separate recovered career. Verify the original and its active draft remain available, including under storage pressure and in a second tab.
 
 **Open:** Fail a write midway through booking and show the last confirmed save beside the unsaved work. Export the current position, cancel a restore, recover the earlier week as a separate career and advance each independently. Verify the original survives a failed conversion, a second tab, a full device and backup rotation. Test a return from phone to desktop, an interrupted import, a cancelled download and a separate progress file. Verify the last good save remains usable and that no import, repair or alternate career grants an unearned victory.
 
