@@ -4,6 +4,12 @@ Every development idea not yet built lives here, in one list. Each entry has a s
 
 **December 18 playtest** — See items 101–115 below and the [proposed release order](superpowers/plans/2026-12-18-playtest-releases.md). The sound review belongs to 89 and 100.
 
+**Booking review 117 / 01** — [Play Road to December from the cover](superpowers/specs/2026-12-20-demo-title-design.md)
+
+**Status:** Implemented in Version 250 (I383). The public cover introduces the campaign and keeps the demo available alongside Continue. An active story gets a replacement prompt and a backup. Promotions and drafts stay separate.
+
+**Open:** None for the cover. The name follows the standard territory in Review 00. The opening booking decision belongs to Review 02.
+
 ## 1. Era attributes as letter grades (raised 2026-11-28)
 
 **Status:** raised — an idea; nothing planned or built
