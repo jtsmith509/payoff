@@ -173,4 +173,8 @@ for (const [name, dir, ext] of [['finishes', 'art/finishes/derived', '.webp'], [
   const { count, bytes } = ship(name, join(here, dir), ext);
   console.log(`${name}: ${count} files, ${(bytes / 1048576).toFixed(1)} MB`);
 }
+// The optional matching cels share the finish cache. Only the packed copies ship.
+for (const file of readdirSync(join(here, 'art/poses/derived')).filter(f => f.endsWith('.webp'))) {
+  for (const dir of [siteDir, join(here, 'dist')]) copyFileSync(join(here, 'art/poses/derived', file), join(dir, 'finishes', file));
+}
 console.log(`wrote dist/payoff.html (${Math.round(page.length / 1024)} KB), dist/payoff-preview.html and dist/site/${pinned.length ? ` with ${pinned.length} pinned build${pinned.length === 1 ? '' : 's'}` : ''}`);
