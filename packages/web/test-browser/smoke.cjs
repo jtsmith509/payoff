@@ -24507,7 +24507,190 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     check(lives.size === 2 && !errors.length, 'Both divisions start with personal histories, public programs and a booker waiting to see the first bout (' + errors + ')');
     await ctx.close();
   }
-  // 398. Recovery (Review 36): export the live edit, preview and cancel, then play the earlier week on its own key.
+  // 398. The demo explains the live selection, the actual Office proposal and the final call, even after a change.
+  {
+    demoSite = true;
+    const { ctx, page, errors } = await fresh(browser, undefined, { newcomer: true });
+    const r = page.raw;
+    await page.check('#guide-on');
+    await r.click('#play-demo');
+    await r.waitForSelector('#call', { timeout: 60000 });
+    await r.click('#step-winner .step-opt');
+    await r.click('#finish-clean');
+    await page.focus('#guide-finish summary');
+    await page.keyboard.press('Enter');
+    const clean = await page.innerText('#guide-finish');
+    await r.click('#finish-draw');
+    const draw = await page.innerText('#guide-finish');
+    check(/Stan.*clean win.*gain about [0-9.]+ Star Power.*heat/.test(clean) && /draw moves no Star Power.*return.*heat/.test(draw)
+      && !draw.includes('gain about'), 'Stan explains how a clean fall builds a name and how a draw can keep the same pair in demand');
+    for (const width of [320, 390, 430]) {
+      await page.setViewportSize({ width, height: 840 });
+      await page.emulateMedia({ colorScheme: width === 390 ? 'light' : 'dark' });
+      const fits = await page.$eval('#guide-finish', d => d.scrollWidth <= d.clientWidth && d.querySelector('summary').offsetHeight >= 44 && document.documentElement.scrollWidth <= window.innerWidth);
+      check(fits, 'The open explanation fits with a full tap target at ' + width + 'px');
+    }
+    await r.click('#call-lock');
+    await r.waitForSelector('#demo-review');
+    await r.click('#guide-office-review summary');
+    const office = await page.innerText('#guide-office-review');
+    const proposal = (await saved(page)).answers.owner;
+    const dollars = n => '$' + Math.round(n / 100).toLocaleString('en-US');
+    const budget = proposal.eventBudget;
+    check(office.includes('$' + (proposal.ticketPrice / 100).toFixed(2)) && office.includes(dollars(budget.production + budget.promotion))
+      && /gate.*concessions.*payroll.*net profit.*December/.test(office) && /booker.*locked bouts.*approval/i.test(await page.textContent('#guide-card')),
+      'The review explains the proposed price and December spending, the undercard and what remains editable');
+    await r.click('#approve-run');
+    await r.waitForSelector('#guide-done', { timeout: 60000 });
+    await r.click('#guide-results summary');
+    const review = await page.textContent('#guide-results');
+    const call = (await saved(page)).reports.at(-1).call;
+    check(/You called a draw.*Forecast.*they drew.*heat.*Star power this week.*return/.test(review) && call.lead.every(x => review.includes(x)),
+      'The first results compare the final call with the approved forecast, paid houses and the pair’s weekly change');
+    await r.click('#guide-done');
+    check(!await r.$('#guide-coach') && !(await saved(page)).guide, 'The four steps end with the first results');
+    await page.click('#to-menu');
+    await r.click('#title-info');
+    await r.click('#guide-library summary');
+    check(await page.locator('#guide-library h4').count() === 10 && await page.getAttribute('#tips-toggle', 'aria-checked') === 'true' && !errors.length,
+      'All four lessons and six later situations remain in Settings after the guide ends (' + errors + ')');
+    await ctx.close();
+    demoSite = false;
+  }
+  // 399. New Game begins at the Office. Normal has ranges and Hard has rules and confirmed outcomes.
+  for (const difficulty of ['standard', 'hard']) {
+    const { ctx, page, errors } = await fresh(browser);
+    const r = page.raw, hard = difficulty === 'hard';
+    await page.click('#new-game');
+    await page.click('#scenario-road-to-december');
+    await page.click('label[for="difficulty-' + difficulty + '"]');
+    await page.click('#advanced summary');
+    await page.check('#guide-on');
+    await page.fill('#seed', '2');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await r.click('#guide-price-help summary');
+    const before = await page.textContent('#guide-price-help');
+    await page.click('#price-up');
+    const after = await page.textContent('#guide-price-help');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#call #step-winner', { timeout: 60000 });
+    await r.click('#step-winner .step-opt');
+    await r.click('#finish-clean');
+    const finish = await page.textContent('#guide-finish');
+    await r.click('#call-lock');
+    await r.waitForSelector('#approve-run');
+    await r.click('#approve-run');
+    await r.waitForSelector('#guide-done', { timeout: 60000 });
+    const review = await page.textContent('#guide-results');
+    check(before !== after && /admission.*concessions.*payroll.*December/.test(after) && /attendance at [\d,]+–/.test(after) !== hard
+      && /clean win.*crowd.*Star Power/.test(finish) && !/I’d|gain about/.test(finish) && review.includes('You called')
+      && review.includes('Forecast') !== hard && !errors.length, 'The Office updates and the finish and results respect ' + (hard ? 'Hard' : 'Normal') + ' (' + errors + ')');
+    await ctx.close();
+  }
+  // 400. Play Ahead needs no replies to tips. Acknowledging one and switching the rest off survive reloads.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const r = page.raw;
+    await r.click('#title-info');
+    await r.click('#tips-toggle');
+    await r.click('#settings-back');
+    await sandboxRun(page);
+    check(!await r.$('.later-tip'), 'With tips on, the first Office still has no later notes');
+    await page.click('#play-ahead summary');
+    await page.click('#play-go');
+    await page.waitForSelector('#recap', { timeout: 120000 });
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#call #step-winner', { timeout: 60000 });
+    const shown = await page.isVisible('#tip-major') && await page.isVisible('#tip-title');
+    check(shown && !await r.$('#tip-injury, #tip-feud, #tip-refusal, #tip-contract'), 'Play Ahead reaches Saturday with just the major show and championship notes beside the call');
+    if (shown) {
+      await r.click('#tip-major button');
+      await page.reload();
+      await continueRun(page);
+      await page.waitForSelector('#call #step-winner', { timeout: 60000 });
+      check(!await r.$('#tip-major') && await page.isVisible('#tip-title'), 'Reloading keeps the acknowledged note closed and the other one available');
+      await page.click('#to-menu');
+      await r.click('#title-info');
+      await r.click('#tips-toggle');
+      await r.click('#guide-library summary');
+      check(await page.isVisible('#guide-library h4') && /A major show/.test(await page.innerText('#guide-library')), 'Settings still explains a dismissed tip with later tips off');
+      await page.reload();
+      await continueRun(page);
+      await page.waitForSelector('#call #step-winner', { timeout: 60000 });
+      check(!await r.$('.later-tip') && !errors.length, 'The switch stays off and the call remains playable (' + errors + ')');
+    }
+    await ctx.close();
+  }
+  // 401. A delegated opening has results of its own. Notes on the next decisions never answer a letter.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const r = page.raw;
+    await newRun(page, 2, { guide: true });
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#delegate-run');
+    await page.waitForSelector('#guide-done', { timeout: 60000 });
+    const report = await page.textContent('#guide-results');
+    check(!report.includes('You called') && /Critic .*★.*The office expected.*The house was.*Cash.*official stars/.test(report),
+      'Delegation explains a real result, house, cash and December goal without crediting the player with the call');
+    await r.click('#guide-done');
+    await r.click('#business [data-kind="underpaid"]');
+    const pay = '.reply-slip [data-tip="contract"]:visible';
+    check(await page.isVisible(pay) && !await page.isVisible('#tip-refusal'), 'The pay dispute is explained beside the unanswered letter');
+    await r.click(pay + ' button');
+    check(!await r.$('[data-tip="contract"]') && await page.evaluate(() => document.activeElement.matches('.reply-slip')),
+      'Acknowledging the explanation puts focus back on the reply slip');
+    await page.reload();
+    await continueRun(page);
+    for (let k = 0; k < 2; k++) {
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      await page.click('#delegate-run');
+    }
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#card-tab-loop');
+    await bookLoopMain(page, 'C0004', 'C0011', 'dq');
+    await runCards(page);
+    await page.waitForSelector('#refusal-change_finish', { timeout: 60000 });
+    check(await page.isVisible('#refusal #tip-refusal') && !await r.$('[data-tip="contract"]'), 'The refusal has its own note and the pay tip stays closed');
+    const before = (await saved(page)).answers;
+    await r.click('#tip-refusal button');
+    check(await page.isVisible('#refusal-change_finish') && JSON.stringify(before) === JSON.stringify((await saved(page)).answers)
+      && !errors.length, 'Dismissing the refusal tip leaves every decision intact (' + errors + ')');
+    await ctx.close();
+  }
+  // 402. The later report explains an injury or an ended feud only on the evidence of that week.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const r = page.raw;
+    await r.click('#title-info');
+    await r.click('#tips-toggle');
+    await r.click('#settings-back');
+    await newRun(page, 2);
+    for (let k = 0; k < 2; k++) {
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      await page.click('#delegate-run');
+    }
+    await r.waitForSelector('#front-page', { timeout: 60000 });
+    const g = await saved(page), week = g.reports.at(-1);
+    const load = async () => {
+      await page.evaluate(x => localStorage.setItem('payoff-road-to-december', JSON.stringify(x)), g);
+      await page.reload();
+      await continueRun(page);
+      await r.waitForSelector('#front-page', { timeout: 60000 });
+    };
+    check(!await r.$('#tip-injury, #tip-feud, #guide-coach'), 'An ordinary second week has no injury, feud or first-week lesson');
+    week.injured = 'Sam Hale';
+    week.feudsEnded = [{ a: 'Kit', b: 'Dale', how: 'lapsed' }];
+    await load();
+    check(await page.isVisible('#tip-injury') && await page.isVisible('#tip-feud'), 'Injury and feud notes accompany those events in the results');
+    await r.click('#tip-injury button');
+    await load();
+    check(!await r.$('#tip-injury') && await page.isVisible('#tip-feud') && !errors.length, 'Reading the old report again respects independent dismissals (' + errors + ')');
+    await ctx.close();
+  }
+  // 403. Recovery (Review 36): export the live edit, preview and cancel, then play the earlier week on its own key.
   for (const promotion of [false, true]) {
     const { ctx, page, errors } = await fresh(browser);
     const mode = promotion ? 'Promotion' : 'Story';

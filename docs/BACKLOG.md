@@ -1417,3 +1417,11 @@ Use Port Quinlan Memorial Hall, The Port Quinlan Courier and Port Quinlan Lampli
 **Open:** None for the four sections. Leave changing ambitions to Review 08, wider development and comparisons to Reviews 14 and 34, and a possible background editor to Create a Wrestler. Keep the source of a personal history separate from the displayed program and the record earned in play.
 
 **Checks:** `biography.test.ts`, `career-file.test.ts`, `save.test.ts` and browser checks 394–397 cover the cast, generated names, masks, sparse records, both divisions, a title change, signings, release, return, retirement and older saves.
+
+### Review 06. Explain the consequences of the first week's decisions
+
+**Status:** Shipped in Version 256 (I389). The optional guide follows the chosen finish, Office proposal, undercard and actual results. Six later tips appear alongside the relevant events. Settings keeps the lesson book and the switch for later tips. See the [design](superpowers/specs/2026-12-20-first-week-coaching-design.md).
+
+**Open:** None for Review 06. Keep the existing information limits on each difficulty when revising forecasts and results.
+
+**Checks:** `coaching.test.ts` and browser checks 38, 40, 199, 320, 390 and 398–402 cover both openings, guide choices, change of finish, delegation, difficulty, results, all six later tips, dismissal, Play Ahead, Settings and reload.
