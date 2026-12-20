@@ -939,7 +939,7 @@ ideas below led to the match show and the later additions in I356, I357 and I372
 
 **Status:** Raised 2026-12-20. Forty-one items for individual review. No implementation has been assigned.
 
-**Open:** Reviews 00–18 have decisions recorded. Next up is Review 19 on when repeated booking hurts interest. Keep the Review 00–40 numbers even if the list changes order. For each, record the decision to accept, modify, defer or reject it. Retire any part the current game already covers. The order here does not change the release plan.
+**Open:** Reviews 00–19 have decisions recorded. Next up is Review 20 on match psychology. Keep the Review 00–40 numbers even if the list changes order. For each, record the decision to accept, modify, defer or reject it. Retire any part the current game already covers. The order here does not change the release plan.
 
 Use **117 / Review 01**, for example, to distinguish a review number from the earlier Parking lot numbers. The references below point to related work in this file or [Decisions](DECISIONS.md). Compare the latest build with the proposed check before drafting a spec. Where two changes touch the same screen or rule, agree on the order before editing it.
 
@@ -1248,11 +1248,20 @@ Give both divisions the same depth. Match generated backgrounds to age, era, exp
 
 ### Review 19. Explain when repeated booking hurts interest
 
-**Status:** Raised. See 11, 115, I252, I261 and I375.
+**Status:** Accepted. Improve the accuracy and visibility of existing repetition rules first. Show the history behind a warning, recognise worthwhile rematches and offer creative alternatives. Implementation is pending. See 11, 115, I252, I261 and I375. Coordinate with Reviews 15, 16, 18, 23 and 28.
 
-Extend the existing matchup warnings where a town-specific cause is missing. Distinguish a repeated pairing, finish, card position or appearance pattern from a rivalry that has stopped progressing. Use the simulation's actual memory and exceptions, including rematches that still have demand.
+1. **Show the pair's history at selection.** Give the last meeting, recent dates and results, wins and draws over a stated period, repeated finishes and the direction of the rivalry. Link to the complete head-to-head record in the Territory Record Book. Update the guidance as the player chooses the card position, winner, finish and stipulation. A familiar pairing alone is no reason to warn.
+2. **Identify the towns affected.** For each town on the proposed card, show what its audience last saw, the number of successive visits with that result and whether the proposed booking repeats it. Summarise the strongest warning and let the player expand the full circuit. Use the save's actual rules. The current town memory covers featured bouts in the main event or semi-main within eight weeks. An undercard result does not add to that streak.
+3. **Correct the finish advice.** The town remembers the winner and the kind of victory. If Keller won dirty in Millbrook, giving Keller a disqualification win there counts as another escape. Show that before confirmation. A different winner or a switch between a clean win and an escape starts a new pattern. A draw, no contest or relevant interview between the pair in that town can clear the old one. A booked blowoff clears the pair's town memory. Preview only legal options and recalculate the affected towns after an edit.
+4. **Explain what each effect costs.** Separate local repetitions that cool the feud from a clean feud conclusion that temporarily reduces the pairing's drawing appeal across the territory. Keep both separate from a storyline losing momentum. When the settlement rules apply, show when the reduction expires and how a turn or a change of champion involving the pair can reopen the issue. Under the current defaults, the drawing penalty starts at 50% the following week and disappears 26 weeks after the clean blowoff. Read the active rules before quoting figures. Convert any projected heat loss to the scale shown to the player and keep the internal exponent private.
+5. **Recognise a return worth booking.** Use evidence such as an unresolved draw, a disputed decision, rising interest or new title stakes. Let Stan explain why another meeting could work and where. Offer options such as a decisive finish, a relevant interview, another opponent, time apart or settling the feud. Say which changes actually clear a warning and which are creative suggestions. Do not promise demand or infer it from attendance alone.
+6. **Preserve the promoter's choices.** Keep Hide matchups with warnings and Show all, including recovery when every choice is hidden. Keep legal rematches selectable. Offer filters for fresh pairings, previous opponents, credible return matches, recently settled pairs, local repetition and pairings with no known repetition cost. Keep the chosen wrestler, search and unrelated bookings intact.
 
-**Open:** Compare an anticipated return with a recently settled feud. Verify which town objects, when the warning expires and whether the existing option to show hidden matchups still works.
+**Difficulty.** Easy includes detailed local history, supported numerical effects, recovery dates and alternatives. Normal uses results, descriptive warnings and Stan's assessment. Hard keeps the historical record, observed reactions and limited qualitative advice. Avoid revealing hidden values on any difficulty.
+
+**Separate balance review.** Examine individual overexposure, repeated headliners, predictable winners, recurring formats and regional or era differences in tolerance. Check existing stipulation and town rules first. Preserve the viability of successful return matches on a 1952 circuit. No new penalties or tuning changes are approved in this review.
+
+**Open:** Compare a disputed finish with a clean feud conclusion, then book the same pair in two towns with different histories. Test dirty-to-DQ with the same winner, a new winner, an interview in only one town, a move to the undercard and expiry at the town and settlement boundaries. Verify a turn and a qualifying title change. Check the planner, bout editor and results agree, Show all restores filtered choices and an older save without the relevant rules gets no spurious warning.
 
 ### Review 20. Expand match psychology options
 
