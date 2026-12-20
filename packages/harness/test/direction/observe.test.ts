@@ -27,6 +27,6 @@ it('matches every untouched tick and keeps resolver order even when an event lab
       .map((b) => b.event),
   );
   const bad = structuredClone(at(24));
-  bad.result.world.rng = at(25).result.world.rng;
+  bad.result = { ...bad.result, world: { ...bad.result.world, rng: at(25).result.world.rng } };
   expect(() => verifyFrame(bad, at(24))).toThrow(/result/);
 }, 20000);

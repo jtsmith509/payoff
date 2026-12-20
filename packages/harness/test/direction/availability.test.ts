@@ -70,6 +70,7 @@ it('refuses a crossed same-person case or a missing clock observation', () => {
   [a[0]!.incident, a[1]!.incident] = [a[1]!.incident, a[0]!.incident];
   expect(() => availability(x)).toThrow(/case/);
   const y = structuredClone(sample('import'));
-  y[2]!.trace.clock.suspendedWeeksLeft++;
+  const clock = y[2]!.trace.clock;
+  y[2]!.trace.clock = { ...clock, suspendedWeeksLeft: clock.suspendedWeeksLeft + 1 };
   expect(() => availability(y)).toThrow(/clock/);
 });
