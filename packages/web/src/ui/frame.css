@@ -134,6 +134,7 @@ html:has(.action-bar) { scroll-padding-bottom: calc(var(--dock-h, 0px) + 16px); 
   .more-menu button.link { min-height: 44px; font-size: 15px; }
   .delegate-menu .dm-panel { bottom: calc(var(--dock-h, 0px) + 8px); }
 }
+.week-dock[hidden] { display: none; }
 @media (min-width: 761px) { .week-dock { display: none; } }
 @keyframes sheet-up { from { transform: translateY(100%); } }
 @media (prefers-reduced-motion: reduce) { .sheet-body { animation: none !important; } }

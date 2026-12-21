@@ -250,7 +250,7 @@ ul.plain.underpaid { list-style: none; padding-left: 0; gap: 6px; }
 .view-panel { display: grid; gap: 22px; align-content: start; min-width: 0; padding-bottom: 32px; }
 .view-panel .feud-list, .view-panel .calendar { max-width: 940px; }
 .view-feuds .map-figure { max-width: 560px; }
-#desk-title, [id^="tab-"], #books-visits { scroll-margin-top: 56px; }
+#desk-title, [id^="tab-"] { scroll-margin-top: 56px; }
 @media (max-width: 860px) {
   .masthead { gap: 4px 18px; }
   .ticker { gap: 2px 16px; }
@@ -1182,58 +1182,7 @@ button.crest:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
 }
 .planner-profiles { display: flex; flex-wrap: wrap; gap: 8px 18px; flex-basis: 100%; }
 .planner-profile { display: inline-flex; align-items: center; gap: 8px; }
-.fb { display: flex; flex-direction: column; gap: 12px; padding: 12px; background: var(--sunken); border-radius: 6px; }
-.fb-pinned { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
-.fb-pinned-name { font-family: var(--display); font-weight: 800; text-transform: uppercase; font-size: 22px; line-height: 1; letter-spacing: .02em; }
-.fb-recs { display: flex; flex-direction: column; gap: 6px; }
-.fb-rec { display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
-.fb-rec > .stack { flex: 1; min-width: 0; }
-.fb-context { margin: 0; }
-.fb-read { min-width: 200px; }
-#fb-pairs td.fb-act { width: 1%; min-width: 0; white-space: nowrap; }
-#fb-pairs td.fb-pair { min-width: 260px; }
-#fb-pairs td.fb-payoff { min-width: 170px; }
-/* A pair with history (the review after I218): a restart or a rematch, said under the names; a payoff that differs from the header's. */
-.fb-past { display: inline-flex; gap: 4px; align-items: center; font-size: 12.5px; font-weight: 600; color: var(--accent-text); }
-.fb-past svg { flex: none; }
-#fb-pairs .fb-differs .fb-show { font-weight: 600; }
-#fb-pairs .fb-same { color: var(--muted); }
-#fb-pairs th .fb-payoff-head, #fb-pairs th .fb-payoff-head * { white-space: normal; }
-#fb-pairs th #fb-payoff-common { display: block; max-width: 170px; font-weight: 400; text-transform: none; letter-spacing: 0; }
-/* On a phone each pairing is one block: the pair and its button, then the numbers, then the booker's read. */
-@media (max-width: 600px) {
-  #fb-pairs .scroll { overflow: visible; }
-  #fb-pairs .sim-table, #fb-pairs .sim-table tbody { display: block; width: 100%; }
-  #fb-pairs .sim-table thead { display: none; }
-  #fb-pairs .sim-table tr { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; grid-template-areas: "pair pair pair act" "stars heat payoff payoff" "read read read read"; gap: 4px 14px; padding: 10px 0; border-bottom: 1px solid var(--line); }
-  #fb-pairs .sim-table td, #fb-pairs td.fb-pair, #fb-pairs td.fb-payoff { padding: 0; border: 0; min-width: 0; text-align: left; font-size: 12.5px; white-space: normal; }
-  #fb-pairs td.fb-pair { grid-area: pair; font-size: 13.5px; }
-  #fb-pairs td.fb-pair > .row, #fb-pairs td.fb-pair .stack { min-width: 0; }
-  #fb-pairs td.fb-pair, #fb-pairs td.fb-pair * { white-space: normal; }
-  #fb-pairs td.fb-pair .row .row { flex-wrap: wrap; }
-  #fb-pairs td.fb-pair b { overflow-wrap: anywhere; }
-  #fb-pairs td.fb-act { grid-area: act; align-self: start; justify-self: end; width: auto; }
-  #fb-pairs td.fb-stars { grid-area: stars; white-space: nowrap; }
-  #fb-pairs td.fb-heat { grid-area: heat; white-space: nowrap; }
-  #fb-pairs td.fb-heat::before { content: 'Heat '; color: var(--muted); }
-  #fb-pairs td.fb-payoff { grid-area: payoff; }
-  #fb-pairs td.fb-payoff * { white-space: normal; }
-  #fb-pairs td.fb-read { grid-area: read; min-width: 0; }
-}
-.fb-opp-name { min-width: 190px; }
-.fb-who { display: inline-flex; align-items: center; gap: 8px; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; color: inherit; font: inherit; }
-.fb-preview { display: flex; flex-direction: column; gap: 8px; }
-.fb-preview h3 { font-family: var(--display); font-weight: 800; text-transform: uppercase; font-size: 24px; line-height: 1.05; }
-.fb-preview p { margin: 0; }
-.fb-handoff { gap: 10px; }
-.fb-plan { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line-2); border-radius: 6px; background: var(--surface); }
-.fb-plan h4 { margin: 0; }
-.fb-plan p { margin: 0; }
-.fb-plan .field { max-width: 440px; }
-.fb-held { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 /* Feud premises (D178): the Premise step's three cards, the cards panel and the bout marks. */
-.fb-premise { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px; }
-.fb-premise h4 { margin: 0; font-family: var(--display); text-transform: uppercase; letter-spacing: .02em; }
 .premise-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
 .premise-card { display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--line); border-radius: 8px; padding: 10px; background: var(--surface); }
 .premise-card.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
@@ -1252,7 +1201,6 @@ button.crest:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
 .rec-rank.premise-mark, .premise-weeks .premise-mark { display: inline-block; }
 .premise-desk { display: flex; flex-direction: column; gap: 6px; }
 .premise-desk .row { gap: 8px; align-items: center; flex-wrap: wrap; }
-.fb-held p { margin: 0; }
 .event-banner { display: block; line-height: 0; border-radius: 6px; overflow: hidden; margin-bottom: 4px; }
 .event-banner svg { display: block; width: 100%; height: clamp(118px, 12vw, 160px); }
 .event-banner.loop svg { height: 40px; }
@@ -1631,6 +1579,7 @@ dialog.talent-sheet.drawer::backdrop { background: rgba(0, 0, 0, .18); }
 .books-jump button.link:focus-visible { outline-offset: -2px; }
 .ledger-sec { scroll-margin-top: var(--books-stick, 8px); }
 @media (max-width: 760px) {
+  .books .ledger-sec :focus { scroll-margin-top: var(--books-stick, 8px); }
   .books-jump { position: sticky; top: var(--books-jump-top, 0px); z-index: 8; margin: 0 -14px; padding: 0 14px; background: #ede3cf; box-shadow: 0 6px 10px -10px rgba(0, 0, 0, .45); }
 }
 /* The Books' long lists (Version 228): pickers above, a count and Show all below; phone-only lines carry what the hidden columns said. */
@@ -1804,6 +1753,9 @@ details.night > .scroll { padding: 0 0 8px 14px; }
 .file-dialog { border: 1px solid var(--line-2); border-radius: 6px; background: var(--surface); color: var(--ink); padding: 18px 20px; width: min(620px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow: auto; display: grid; gap: 12px; box-shadow: 0 20px 50px rgba(0, 0, 0, .25); }
 .file-dialog::backdrop { background: rgba(10, 12, 18, .5); }
 .file-dialog:not([open]) { display: none; }
+.file-dialog:has(.books-return) { padding-top: 0; }
+.books-return { position: sticky; top: 0; z-index: 2; padding: 8px 0; background: var(--surface); border-bottom: 1px solid var(--line); }
+.books-return #dialog-close { min-width: 44px; min-height: 44px; }
 .replace { width: min(460px, calc(100vw - 32px)); }
 button.primary.danger { background: var(--bad); border-color: var(--bad); color: var(--accent-ink); }
 
@@ -2116,6 +2068,16 @@ body:has(.settings) { background: #142337; }
 .feud-toggle[aria-expanded="true"]::after { content: ' ▴'; }
 .feud-toggle[aria-expanded="false"]::after { content: ' ▾'; }
 .feud-labels .badge { font-size: 11px; }
+/* At less than the board's natural width the two columns share a line under their pair. */
+#fb-pairs.compact .fb-detail { display: none; }
+#fb-pairs.compact :is(td, th) { padding-inline: 5px; }
+#fb-pairs.compact .bar-cell { flex-wrap: wrap; max-width: 98px; }
+#fb-pairs.compact .bar { flex-basis: 100%; }
+#fb-pairs.compact .pin-act { box-shadow: none; }
+#fb-pairs.compact .feud-fold { max-width: 100%; }
+.fb-line { margin-top: 5px; gap: 4px 10px; }
+.fb-line .cell-stack { display: inline; }
+.fb-line .stars { margin-right: 5px; }
 .feud-start { border: 1px solid var(--line-2); border-radius: 6px; padding: 12px 14px; margin: 0 0 14px; }
 .feud-start-form { display: grid; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line-2); margin-bottom: 8px; }
 .feud-choices select { max-width: 100%; }

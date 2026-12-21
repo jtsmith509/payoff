@@ -1178,7 +1178,7 @@ async function auditPhone(browser, width, height, colorScheme = 'light') {
   };
   const settle = () => page.evaluate(async () => {
     await document.fonts.ready;
-    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    await new Promise(resolve => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)));
   });
   const road = async () => {
     await tap('#new-game', '#scenario-road-to-december', '#start-scenario', '#intro-close');
@@ -13446,8 +13446,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   }
   // 193. An owed call in a panel (hub T5, spec §2, §3): a new game's week 1 has the Office's Opening prices as Your
   // decision, the big panel's Open the Office › (audit pass 3), and the Home tab's count is 1. The week button opens it in a panel over Home, the desk's
-  // head and Confirm inside, the focus on the panel's title, no id on the page twice. Escape closes the panel onto its
-  // call's button; Confirm closes it Home, the commit line said, the week button on to the call. A wrestler's card opened
+  // head and Confirm inside, the focus on the panel's title, no id on the page twice. Escape returns to the
+  // week button; Confirm closes it Home, the commit line said, the week button on to the call. A wrestler's card opened
   // from a panel (the call's) stacks above it and closes back into it. On a phone, a double tap on the week button opens the panel
   // once: the second tap, 120 ms on, lands on nothing in it (the 600 ms guard, A3c), and the draft is untouched.
   {
@@ -13509,7 +13509,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const ok1 = office?.stamp === 'owed' && office.title === 'Opening prices' && office.says === 'Open the Office ›' && office.open === 'home-first' && badge === '1' && wb0?.label === 'Answer Opening prices';
     const ok2 = opened.title && opened.confirm && opened.focus === 'panel-title' && opened.dup.length === 0;
     const ok3 = file.name && file.shown && file.panel && file.inside;
-    const ok4 = !escaped.panel && escaped.focus === 'home-first';
+    const ok4 = !escaped.panel && escaped.focus === 'week-answer';
     const ok5 = !answered.panel && answered.home && answered.said.length > 0 && answered.line.includes(answered.said.trim()) && answered.wb?.label === 'Call the main event' && answered.focus === 'home-title';
     const ok6 = file.tap?.panel && file.tap.same && file.tap.sheet?.width === 390 && file.tap.sheet.bottom === 844;
     check(ok1 && ok2 && ok3 && ok4 && ok5 && ok6 && errors.length === 0,
@@ -25233,7 +25233,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       }
       await settle();
       const clear = await search.evaluate((field, value) => {
-        const r = field.getBoundingClientRect(), v = visualViewport;
+        const r = field.getBoundingClientRect(), v = window.visualViewport;
         return field === document.activeElement && field.value === value && r.top >= v.offsetTop && r.bottom <= v.offsetTop + v.height
           && r.left >= v.offsetLeft && r.right <= v.offsetLeft + v.width && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === field;
       }, height === 145 ? 'Logan' : 'Loga');
@@ -25260,12 +25260,12 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.fill('#roster-board-search', 'Logan');
     const name = page.locator('#roster-board-body button.name').filter({ hasText: 'Lefty Logan' }).first();
     await name.evaluate(el => el.scrollIntoView({ block: 'center' }));
-    const y = await page.evaluate(() => scrollY);
+    const y = await page.evaluate(() => window.scrollY);
     await name.tap();
     await page.waitForSelector('#file-dialog[open]');
     await page.goBack();
     await settle();
-    check(page.url() === PAGE && await page.evaluate(y => !document.querySelector('dialog[open]') && scrollY === y
+    check(page.url() === PAGE && await page.evaluate(y => !document.querySelector('dialog[open]') && window.scrollY === y
       && document.querySelector('#roster-board-search')?.value === 'Logan' && document.activeElement.matches('#roster-board-body button.name')
       && document.activeElement.textContent === 'Lefty Logan', y), 'Back returns to Lefty Logan in the same filtered row');
     await page.goBack();
@@ -25314,7 +25314,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const id = (await page.locator('#slot-list .save-row').first().getAttribute('id')).slice(5);
     await tap('#pick-' + id, '#load-' + id, '#more-open', '#tab-books', '#jump-books-records');
     await settle();
-    const y = await page.evaluate(() => scrollY);
+    const y = await page.evaluate(() => window.scrollY);
     for (const method of ['Escape', 'Back']) {
       await tap('#rec-match-0-show');
       await page.waitForSelector('#file-dialog details.night[open]');
@@ -25323,12 +25323,12 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         const dlg = document.querySelector('#file-dialog'), button = dlg.querySelector('#dialog-close');
         const r = button.getBoundingClientRect(), night = dlg.querySelector('details.night[open] summary').getBoundingClientRect();
         return dlg.scrollTop > 0 && button.textContent.trim() === 'Back to the Books' && r.top >= 0 && r.width >= 44 && r.height >= 44
-          && r.bottom <= night.top && night.top < innerHeight && button.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+          && r.bottom <= night.top && night.top < window.innerHeight && button.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
       }), 'The 44 px return button stays visible above the selected night');
       if (method === 'Escape') await page.keyboard.press('Escape');
       else await page.goBack();
       await settle();
-      check(y > 0 && await page.evaluate(y => scrollY === y && document.activeElement.id === 'rec-match-0-show'
+      check(y > 0 && await page.evaluate(y => window.scrollY === y && document.activeElement.id === 'rec-match-0-show'
         && !document.querySelector('dialog[open]'), y) && !errors.length, method + ' restores the Records date without moving the ledger');
     }
     await ctx.close();
@@ -25372,12 +25372,12 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     check(await page.evaluate(() => document.activeElement.id === 'home-first'), 'Escape returns to Open the Office');
     for (let i = 0; i < 24 && !await page.evaluate(() => document.activeElement.id === 'week-answer'); i++) await page.keyboard.press('Tab');
     await settle();
-    const y = await page.evaluate(() => scrollY);
+    const y = await page.evaluate(() => window.scrollY);
     await page.keyboard.press('Enter');
     await page.waitForSelector('#panel-title');
     await page.keyboard.press('Escape');
     await settle();
-    check(y > 0 && await page.evaluate(y => document.activeElement.id === 'week-answer' && scrollY === y, y) && !errors.length,
+    check(y > 0 && await page.evaluate(y => document.activeElement.id === 'week-answer' && window.scrollY === y, y) && !errors.length,
       'Escape returns to Answer opening prices in the dock without moving the page');
     await ctx.close();
   }
@@ -25390,7 +25390,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     for (const [width, height] of [[768, 1024], [844, 390], [1024, 768], [1280, 800]]) {
       await page.setViewportSize({ width, height });
       await settle();
-      const fits = await page.locator('#feuds-board-body .scroll').first().evaluate(box => box.scrollWidth <= box.clientWidth);
+      const fits = await page.locator('#feuds-board-body .scroll').first().evaluate(box => box.id === 'fb-pairs' && box.scrollWidth <= box.clientWidth);
       const together = await rows.evaluateAll((rows, wide) => rows.length > 0 && rows.every(row => {
         const pair = row.querySelector('.feud-toggle'), action = row.querySelector('[id^="feud-book-"]');
         const heat = row.querySelector('.heat + .num'), name = pair.innerText, box = row.closest('.scroll').getBoundingClientRect();
@@ -25399,8 +25399,11 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
           return r.width && r.height && r.left >= box.left && r.right <= box.right && el.scrollWidth <= el.clientWidth + 1;
         };
         const details = wide ? [row.cells[4], row.cells[5]] : [row.cells[0]];
+        const result = details.at(-1).querySelector('.stars + .note');
         return [pair, heat, action, ...details].every(visible) && action.innerText === 'Book this feud'
           && action.id === pair.id.replace('toggle', 'book') && details[0].innerText.includes('Stale by December')
+          && (name.includes('The Weasel') ? details.at(-1).innerText.includes('—') : result && visible(result)
+            && name.split(' vs ').some(wrestler => result.innerText.includes(wrestler)))
           && (!name.includes('Lefty Logan') || (name.includes('Otto Rourke') && heat.innerText === '2.32'
             && details.at(-1).innerText.includes('Lefty Logan won two falls to one')));
       }) && rows.some(r => r.innerText.includes('Lefty Logan vs Otto Rourke')), width >= 1280);
