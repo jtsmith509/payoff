@@ -6,6 +6,7 @@ import { join } from 'node:path';
 /** Each art budget covers one copy of that folder. The two title paintings count against the page. */
 export const PORTRAIT_BUDGET = 3_670_016;
 export const SCENE_BUDGET = 1_310_720;
+export const INTRO_BUDGET = 1_048_576;
 export const PAGE_BUDGET = 3_145_728;
 
 export function checkPortraitBudget(bytes: number): void {
@@ -14,6 +15,10 @@ export function checkPortraitBudget(bytes: number): void {
 
 export function checkSceneBudget(bytes: number): void {
   if (bytes > SCENE_BUDGET) throw new Error(`scene files total ${bytes} bytes, over the 1.25 MiB folder budget (${SCENE_BUDGET})`);
+}
+
+export function checkIntroBudget(bytes: number): void {
+  if (bytes > INTRO_BUDGET) throw new Error(`intro files total ${bytes} bytes, over the 1 MiB folder budget (${INTRO_BUDGET})`);
 }
 
 export function checkPageBudget(page: string): void {

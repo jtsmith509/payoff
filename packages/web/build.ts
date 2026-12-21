@@ -10,7 +10,7 @@ import { copyFileSync, existsSync, statSync, mkdirSync, readFileSync, readdirSyn
 import { execSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkPageBudget, checkPortraitBudget, checkSceneBudget, packPortraits, packScenes } from './art/pack';
+import { checkIntroBudget, checkPageBudget, checkPortraitBudget, checkSceneBudget, packPortraits, packScenes } from './art/pack';
 
 const here = dirname(fileURLToPath(import.meta.url));
 /** The commit this build is made from (D176): Workers Builds names it; locally, git does. Shown on the title and sent with reports. */
@@ -198,7 +198,8 @@ checkPortraitBudget(ship('portraits', portraits.files));
 checkSceneBudget(ship('scenes', scenes.files));
 for (const [name, dir, ext] of [['finishes', 'art/finishes/derived', '.webp'], ['flashes', 'art/flashes/derived', '.webp'], ['sounds', 'art/sounds/b', '.mp3'], ['intro', 'art/intro/derived', '.webp']] as const) {
   const src = join(here, dir);
-  ship(name, readdirSync(src).filter(f => f.endsWith(ext)).map(f => ({ src: join(src, f), name: f })));
+  const bytes = ship(name, readdirSync(src).filter(f => f.endsWith(ext)).map(f => ({ src: join(src, f), name: f })));
+  if (name === 'intro') checkIntroBudget(bytes);
 }
 // The optional matching cels share the finish cache. Only the packed copies ship.
 for (const file of readdirSync(join(here, 'art/poses/derived')).filter(f => f.endsWith('.webp'))) {
