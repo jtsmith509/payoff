@@ -25,18 +25,21 @@ This is the order the V4.2 roadmap already sets out (P2 records play in parallel
 
 ## What is in flight
 
-Checked against GitHub on 20 December 2026. `main` is Version 255 at `bc902dd`.
+Checked against GitHub on 21 December 2026. `main` is Version 256.
 
-| Work | Branch and head | State | Notes |
+| Work | Branch | State | Notes |
 |---|---|---|---|
-| Release candidate: Reviews 00, 06, 31, 35, 36 | `review/117-coaching-check` · `2708b9d` on `bc902dd` | Full test run pending | Contains all of Review 06, the Round 2 save-header fix and Round 3 A–D. Recovery moved to browser check 403. |
-| Review 04 · Stan's reports | `review/04-booker-reports` · `0e9ce16` on `bc902dd` | Browser suite running | Adds optional `bookerMail` to saves. Claimed checks 398–403, Version 256 and I389, all superseded below. |
-| Review 06 · first-week coaching | `review/06-first-week-coaching` · `4daf2f8` | Contained in the release candidate | Do not merge separately. |
-| Round 2 save header | `fix/117-save-header` · `dfac457` | Contained in the release candidate | Do not merge separately. |
-| Round 3 combined | `review/117-biographies-and-opening` · `6bada58` | Contained, except its font-packaging commit | Do not merge separately. |
-| Booking review records | `docs/booking-review-backlog` · `8918b3e` | Documents only | Folded into the release candidate (see Track 1). |
-| World history studies | `study/angle-p2` · `996b1fb` on Version 247 | Ready for review | Isolated study code in `packages/harness/` and the V2–V4.2 design documents. Touches no game file. |
-| Stroud vs. Slade art | `art/stroud-slade-match` · `47f344a` | In progress | 16 paintings in `design/stroud-slade/Frames`. No shared files, no numbers. |
+| Review 04 · Stan's reports | `review/04-booker-reports` · `0e9ce16` | Next: Version 257 | Its chat merges `main` in, renumbers checks to 404–409, drops its font change and writes I390. The release owner merges. |
+| World history reference | `docs/world-history-reference` | Merging after 256 | Track 2 step 1. Documents only. |
+| World history study on 255 | `study/history-on-255` | In progress (Codex) | Track 2 step 3 and the Review 35A mapping. `packages/harness/` and docs only; adds two dev-only harness packages to `pnpm-lock.yaml`. |
+| Design review 40 | `design/review-40` | In progress (Codex) | Spec and real-size examples only. |
+| Phone and tablet audit 35 | `audit/phone-35` | In progress (Codex) | Findings report, screenshots and a standalone audit script only. |
+| CI browser shards | `ci/browser-shards` | Assigned (Codex) | Splits GitHub's 50–60 minute `browser` job without editing `smoke.cjs`. |
+| Review 17 design | `design/review-17` | Assigned (Codex) | Spec only. Build waits until `main.ts` is free after 257. |
+| Stroud vs. Slade art | `art/stroud-slade-match` · `28413b7` | Merging after 256 | 84 paintings and ringside sound in `design/stroud-slade/`, about 40 MB. Needs a version number only when wired into the game. |
+| World history studies (earlier) | `study/angle-p2`, `study/opener-p2` | Reference | Superseded by `study/history-on-255` for new work. |
+
+Shipped in Version 256 and safe to delete: `review/117-coaching-check`, `review/06-first-week-coaching`, `fix/117-save-header`, `review/117-biographies-and-opening` and `docs/booking-review-backlog`. Also finished: `ci/branch-build-check` and `ci/worker-previews`. The owner deletes branches; coordinator sessions cannot.
 
 ## Track 1 · Releases
 
@@ -93,7 +96,7 @@ The release owner edits this table. Everyone else reads it.
 
 | Item | Version | Decision | Browser checks |
 |---|---:|---|---|
-| Release candidate: 00, 06, 31, 35, 36 | 256 | I389 | 398–403 (06: 398–402, recovery: 403) |
+| Release candidate: 00, 06, 31, 35, 36 · **shipped** | 256 | I389 | 398–403 (06: 398–402, recovery: 403) |
 | Review 04 | 257 | I390 | 404–409 |
 | Next free | 258 | I391 | 410 |
 
@@ -111,6 +114,8 @@ The release owner edits this table. Everyone else reads it.
 
 ## Open items
 
-- **Cloudflare branch builds.** <a id="cloudflare-branch-builds"></a>Cause found on 20 December 2026. Every non-`main` push has failed on both Workers since about 15 December, including documents-only and art-only branches. The failures were not caused by Reviews 04 or 06. Both Workers had moved to Cloudflare's Worker Previews, whose branch command `npx wrangler preview` stops with ``Your Wrangler configuration is missing a `previews` block``. Setting `npx wrangler versions upload` instead didn't take (checked 21 December on `ci/branch-build-check`): Worker Previews accepts only commands that call `wrangler preview`. The fix is the `previews` block in both Wrangler files (branch `ci/worker-previews`) and the demo's Preview command `npx wrangler preview -c wrangler.demo.jsonc`, as [HOSTING.md](HOSTING.md) now says. Branches will then get preview links. Until a branch has both, ignore red Cloudflare checks on branches. They never gated a merge, because `main` runs `npx wrangler deploy`.
+- **Cloudflare branch builds.** <a id="cloudflare-branch-builds"></a>Cause found on 20 December 2026. Every non-`main` push has failed on both Workers since about 15 December, including documents-only and art-only branches. The failures were not caused by Reviews 04 or 06. Both Workers had moved to Cloudflare's Worker Previews, whose branch command `npx wrangler preview` stops with ``Your Wrangler configuration is missing a `previews` block``. Setting `npx wrangler versions upload` instead didn't take (checked 21 December on `ci/branch-build-check`): Worker Previews accepts only commands that call `wrangler preview`. The fix is the `previews` block in both Wrangler files (branch `ci/worker-previews`) and the demo's Preview command `npx wrangler preview -c wrangler.demo.jsonc`, as [HOSTING.md](HOSTING.md) now says. Branches will then get preview links. Until a branch has both, ignore red Cloudflare checks on branches. They never gated a merge, because `main` runs `npx wrangler deploy`. **Fixed 21 December 2026:** both branch builds pass on `ci/worker-previews`, and `main` deploys again since each Worker's production Deploy command went back to `npx wrangler deploy` (HOSTING.md, Notes).
 - **The world-history study's base** is Version 247, eight releases behind. Step 3 of Track 2 must happen before any capture work in game code.
 - **Owner decisions.** None outstanding. V4.2 settled the database questions. Backlog 118 (salary) and 119 (match scripting) stay deferred.
+- **A browser check that fails only in some containers.** Check 373 (the first draft pick fits above the running costs at 320×568) fails in a Claude Code cloud container on both Version 255 and 256, by 7.5 px, and passes in GitHub's `browser` job. The fonts render taller there. Treat a lone 373 failure at 320 px as environmental when GitHub's run on the same commit passes, and say so in the release record.
+
