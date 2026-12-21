@@ -12,6 +12,16 @@ This proposal covers the first playable part of [Review 17](https://github.com/j
 
 Recommendations below are provisional. Take these calls one at a time before building.
 
+**Owner decisions, 21 December 2026.** The owner approved all five recommendations below as written, one at a time:
+
+1. **How far ahead.** The next 52 playable weeks in a continuing game, across New Year, stopping at the last turn of a career or story.
+2. **What Reserve promises.** One level of authority: every field the promoter sets is protected. A date asks for review, an empty position waits for the promoter and a named bout leaves unspecified details to Stan.
+3. **Running a reserved week unattended.** Play Ahead pauses before every reserved week, even with the refusal pause off. One-week delegation is allowed after reviewing the protected choices. Automatic passage of clean named bookings waits for playtesting.
+4. **A town change.** A changed town or itinerary needs approval, with the original and proposed stops shown together.
+5. **How much detail ships.** In stages: dates, positions and pairings first, then a title and planned finish, then an interview, using existing rules. The original and revisions are kept privately. Check storage on a long career before expanding the record.
+
+The build releases below still wait for Version 257, a coordinator window outside P2 capture and the release owner's numbering.
+
 | Owner call | Recommendation | Consequence |
 | --- | --- | --- |
 | How far ahead? | Offer the next 52 playable weeks in a continuing game, across New Year. Stop at the last turn of a career or story. | A December player can plan January. Play Ahead still stops for the annual review. |
