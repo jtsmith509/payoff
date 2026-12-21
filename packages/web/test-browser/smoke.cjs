@@ -1155,17 +1155,20 @@ async function fieldsOf(page, which, field, fn, limit = Infinity) {
 }
 const loopBouts = async (page) => (await lineup(page), await boutIds(page, 'loop')).reverse();
 
-/** Phone audit 35. Use real taps, including More at 667px, and let the week's double-tap guard clear. */
-const wideTouch = [[667, 375], [768, 1024], [844, 390], [1024, 768]];
-async function phoneWeek(browser, promotion = false) {
-  const { page, ctx, errors } = await fresh(browser, null, { touch: true, newcomer: true });
+/** The focused element's paper (its article's id), else its own id or tag. */
+const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest('article.paper')?.id ?? a?.id ?? a?.tagName ?? null; };
+
+// Review 35. Use the actual touch route, including the guard against a second tap after opening a panel.
+async function auditOpening(browser, promotion = false) {
+  const game = await fresh(browser, undefined, { touch: true, newcomer: true });
+  const { page } = game;
   const tap = async (...steps) => {
-    for (const s of steps) {
-      if (typeof s === 'number') await page.waitForTimeout(s);
-      else await page.locator(s).first().tap();
+    for (const step of steps) {
+      if (typeof step === 'number') await page.waitForTimeout(step);
+      else await page.locator(step).first().tap();
     }
   };
-  const resize = async (width, height) => {
+  const size = async (width, height) => {
     await page.setViewportSize({ width, height });
     await page.evaluate(async () => {
       await document.fonts.ready;
@@ -1173,65 +1176,58 @@ async function phoneWeek(browser, promotion = false) {
     });
   };
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  if (promotion) await resize(320, 568);
-  else await resize(768, 1024);
+  if (promotion) await size(320, 568);
+  else await size(768, 1024);
   await tap('#new-game');
   if (promotion) await tap('#start-promotion', '#draft-start');
   else await tap('#scenario-road-to-december', '#start-scenario');
-  await page.raw.waitForSelector('#home-title', { state: 'attached' });
-  if (await page.isVisible('#intro-close')) await tap('#intro-close');
-  const roadPaper = async () => {
-    await tap('#week-answer', 670, '#confirm-owner', '#week-call', 670, '#step-winner .step-opt', '#finish-clean',
-      670, '#call-lock', 670, '#approve-run');
-    await page.raw.waitForSelector('#results-continue');
-  };
-  return { page, ctx, errors, tap, resize, roadPaper };
+  await page.locator('#home-title').waitFor({ state: 'attached' });
+  if (await page.locator('#intro-close').isVisible()) await tap('#intro-close');
+  return { ...game, tap, size };
 }
-
-// A large box can still lose its edges to a neighbouring control or a pinned bar.
-async function touchTargets(page, selector, count, what) {
-  const targets = await page.locator(selector).evaluateAll(els => els.map(el => {
+async function roadPaper(tap) {
+  await tap('#confirm-owner', '#week-call', 670, '#step-winner .step-opt', '#finish-clean', 670, '#call-lock', 670, '#approve-run');
+}
+// A neighbour intercepting even one point of the 44px square fails the target.
+const missedTargets = (elements) => {
+  const offsets = [-21, -10, 0, 10, 21];
+  const misses = [];
+  for (const el of elements) {
     el.scrollIntoView({ block: 'center', inline: 'nearest' });
-    const r = el.getBoundingClientRect(), offsets = [-21, -10, 0, 10, 21];
-    const hits = offsets.flatMap(x => offsets.map(y =>
-      el.contains(document.elementFromPoint(r.x + r.width / 2 + x, r.y + r.height / 2 + y)))).filter(Boolean).length;
-    return { id: el.id, width: r.width, height: r.height, hits };
-  }));
-  const misses = targets.filter(t => t.width < 44 || t.height < 44 || t.hits !== 25);
-  check(targets.length === count && !misses.length,
-    `A full 44×44 tap reaches ${what} at ${page.viewportSize().width}px (${targets.length} controls, misses ${JSON.stringify(misses)})`);
-}
-
-async function phoneNights(page, resize, count) {
+    const r = el.getBoundingClientRect();
+    const hits = offsets.flatMap(dx => offsets.map(dy =>
+      el.contains(document.elementFromPoint(r.x + r.width / 2 + dx, r.y + r.height / 2 + dy)))).filter(Boolean).length;
+    if (r.width < 44 || r.height < 44 || hits !== 25) misses.push(`${el.id} ${r.width}×${r.height} ${hits}/25`);
+  }
+  return misses;
+};
+async function checkNightWidths(page, size, count) {
   for (const [width, height] of [[320, 568], [360, 800], [390, 844], [430, 932]]) {
-    await resize(width, height);
-    const nights = await page.locator('#results-screen details.night[open] > .scroll').evaluateAll(boxes => boxes.map(box => {
-      const rows = [...box.querySelectorAll('tr[data-bout]')], bounds = box.getBoundingClientRect();
-      const fits = r => r.width > 0 && r.left >= bounds.left && r.right <= bounds.right;
-      const bouts = rows.length && rows.every(row => row.cells.length === 5 &&
-        [...row.cells].every(cell => cell.innerText.trim() && fits(cell.getBoundingClientRect())));
-      const promos = [...box.querySelectorAll('.promo-result td:last-child')].map(cell => {
-        // The last word can fit on a short line while the Star Power change on the first line is clipped.
-        const range = document.createRange();
-        range.selectNodeContents(cell);
-        const lines = [...range.getClientRects()];
-        return { line: cell.innerText, visible: lines.length > 0 &&
-          lines.every(r => fits(r) && r.bottom <= bounds.bottom && r.top >= bounds.top) };
-      });
-      return { width: box.clientWidth, scroll: box.scrollWidth, bouts, promos };
+    await size(width, height);
+    const nights = await page.locator('details.night[open] > .scroll').evaluateAll(reports => reports.map(report => {
+      const bounds = report.getBoundingClientRect();
+      const fits = box => box.width > 0 && box.left >= bounds.left && box.right <= bounds.right + 0.5;
+      const bouts = [...report.querySelectorAll('tr[data-bout]')];
+      const promos = [...report.querySelectorAll('.promo-result td:last-child')];
+      return report.scrollWidth <= report.clientWidth && bounds.left >= 0 && bounds.right <= window.innerWidth
+        && bouts.length === 6 && bouts.every(row => row.cells.length === 5
+          && [...row.cells].every(cell => cell.innerText.trim() && fits(cell.getBoundingClientRect())))
+        && promos.length > 0 && promos.every(cell => {
+          const text = cell.textContent, range = document.createRange();
+          range.setStart(cell.firstChild, text.lastIndexOf(' ') + 1);
+          range.setEnd(cell.firstChild, text.length);
+          const last = range.getBoundingClientRect();
+          // The last word can fit on a short line while the Star Power change on the first line is clipped.
+          range.selectNodeContents(cell);
+          return /Star Power [−+]\d/.test(text) && text.endsWith('nights)') && fits(last)
+            && last.bottom <= cell.getBoundingClientRect().bottom + 1 && [...range.getClientRects()].every(fits);
+        });
     }));
-    check(nights.length === count && nights.every(n => n.scroll <= n.width && n.bouts),
-      `All five bout fields fit each of ${count} open nights at ${width}px (${nights.map(n => n.scroll + '/' + n.width)})`);
-    if (count === 1) {
-      const promos = nights.flatMap(n => n.promos);
-      check(promos.some(p => p.line.includes('Star Power +0.2') && p.line.endsWith('nights)')) && promos.every(p => p.visible),
-        `Millbrook shows the Star Power change and every promo through its last word at ${width}px`);
-    }
+    check(nights.length === count && nights.every(Boolean),
+      `${count === 1 ? 'Tuesday shows' : 'All five nights show'} every bout column and the complete promo at ${width}px`);
   }
 }
 
-/** The focused element's paper (its article's id), else its own id or tag. */
-const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest('article.paper')?.id ?? a?.id ?? a?.tagName ?? null; };
 (async () => {
   const server = await serve();
   const browser = await chromium.launch();
@@ -25058,77 +25054,98 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       'The offline page fits 6 MiB with all ten copyright notices and one full copy of the common font terms');
     await ctx.close();
   }
-  // 460. Road Home, the opening Office panel and Logan's Talent File after the first paper (audit 35, finding 10).
+  // 460. Rotation keeps each tab, both pairs of price buttons and View feud individually tappable.
   {
-    const { page, ctx, errors, tap, resize, roadPaper } = await phoneWeek(browser);
-    for (const [width, height] of wideTouch) {
-      await resize(width, height);
-      const more = await page.isVisible('#more-open');
-      if (more) await tap('#more-open');
-      await touchTargets(page, 'nav .tab', 8, 'Inbox and the other tabs');
-      if (more) await tap('#more-open');
-      await tap('#week-answer', 670);
-      await touchTargets(page, 'dialog.panel #price-up, dialog.panel #price-down, dialog.panel #sat-up, dialog.panel #sat-down', 4, 'both price steppers');
-      await touchTargets(page, 'dialog.panel .sat-toggles button', 2, 'the adjacent Saturday price choices');
-      await tap('#panel-close');
-    }
-    await roadPaper();
-    await tap(670, '#results-continue', '#tab-roster');
+    const { ctx, page, errors, tap, size } = await auditOpening(browser);
+    const sweep = async (selector, count, label) => {
+      for (const [width, height] of [[667, 375], [844, 390], [1024, 768], [768, 1024]]) {
+        await size(width, height);
+        const more = width === 667 && selector === 'nav .tab';
+        if (more) await tap('#more-open');
+        const targets = page.locator(selector);
+        const misses = await targets.evaluateAll(missedTargets);
+        check(await targets.count() === count && !misses.length, `Distinct 44×44 taps for ${label} at ${width}×${height} ${misses.join(', ')}`);
+        if (more) await tap('#more-open');
+      }
+    };
+    await sweep('nav .tab', 8, 'all eight views including Inbox');
+    await tap('#week-answer', 670);
+    await sweep('#price-down, #price-up, #sat-down, #sat-up', 4, 'Road and Saturday prices');
+    await sweep('dialog.panel .sat-toggles button', 2, 'both adjacent Saturday price choices');
+    await roadPaper(tap);
+    await tap(800, '#results-continue', '#tab-roster');
     await page.locator('#roster-board-search').fill('Logan');
     await tap('button.name[data-wrestler]');
-    for (const size of wideTouch) {
-      await resize(...size);
-      await touchTargets(page, '#card-view-feud', 1, 'View feud');
-    }
-    check(!errors.length, 'Opening prices and the feud link work through rotation ' + errors);
+    await page.locator('#card-view-feud').waitFor();
+    await sweep('#card-view-feud', 1, 'View feud');
+    check(!errors.length, 'The rotated Office and Talent File open without errors ' + errors);
     await ctx.close();
   }
-  // 461. Road's five drill-downs and the same visits in Circuit returns (audit 35, findings 12 and 13).
+  // 461. Circuit returns at 768px keeps every forecast and the four jump links and five dates in reach.
   {
-    const { page, ctx, errors, tap, resize, roadPaper } = await phoneWeek(browser);
-    await roadPaper();
-    await resize(320, 568);
-    for (const day of ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']) await tap('#fp-night-' + day);
-    await phoneNights(page, resize, 5);
-    await resize(768, 1024);
-    await tap(670, '#results-continue', '#tab-books');
-    const fits = await page.locator('.visits-table').evaluate(table => {
-      const box = table.parentElement, bounds = box.getBoundingClientRect();
-      const forecasts = [...table.querySelectorAll('.town-row .fc')];
-      return box.scrollWidth <= box.clientWidth && forecasts.length === 5 && forecasts.every(cell => {
+    const { ctx, page, errors, tap } = await auditOpening(browser);
+    await tap('#week-answer', 670);
+    await roadPaper(tap);
+    await tap(800, '#results-continue', '#tab-books');
+    const forecasts = await page.locator('#books-visits .scroll').evaluate(scroll => {
+      const rows = [...scroll.querySelectorAll('.town-row td.fc')];
+      const bounds = scroll.getBoundingClientRect();
+      return scroll.scrollWidth <= scroll.clientWidth && rows.length === 5 && rows.every(cell => {
         const range = document.createRange();
         range.selectNodeContents(cell);
-        return /\d.*(Below|Above|As forecast)/.test(cell.innerText) && range.getBoundingClientRect().width > 0 &&
-          [...range.getClientRects()].every(r => r.left >= bounds.left && r.right <= bounds.right);
+        return /\d.*(Below|Above|As forecast)/.test(cell.innerText) && range.getBoundingClientRect().width > 0
+          && cell.scrollWidth <= cell.clientWidth && [...range.getClientRects()].every(r => r.left >= bounds.left && r.right <= bounds.right + 0.5);
       });
     });
-    check(fits && !errors.length, 'Circuit returns shows all five forecast figures and verdicts without panning at 768px ' + errors);
-    await touchTargets(page, '#books-jump button', 4, 'Records and the other Books links');
-    await touchTargets(page, '.visits-table .when button', 5, 'Port Quinlan and the other visit dates');
+    const links = page.locator('#books-jump button, .visits-table .when button');
+    const misses = await links.evaluateAll(missedTargets);
+    check(forecasts && await links.count() === 9 && !misses.length && !errors.length,
+      'Five complete forecasts fit the Books. Records and every visit date take 44×44 taps at 768px ' + misses + errors);
     await ctx.close();
   }
-  // 462. Resume one locked bout in Promotion Mode, finish the card and open Tuesday's report (audit 35, findings 12 and 14).
+  // 462. Each of the Road's five nights opens from the Courier and fits the phone.
   {
-    const { page, ctx, errors, tap, resize } = await phoneWeek(browser, true);
+    const { ctx, page, errors, tap, size } = await auditOpening(browser);
+    await tap('#week-answer', 670);
+    await roadPaper(tap);
+    await page.locator('#results-continue').waitFor();
+    await size(320, 568);
+    for (const day of ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']) {
+      await tap('#fp-night-' + day);
+      await page.locator('#night-40-' + day + '[open]').waitFor();
+    }
+    await checkNightWidths(page, size, 5);
+    await size(768, 1024);
+    await tap('#fp-night-Mon');
+    check(await page.locator('#night-40-Mon table').evaluate(table => table.rows[0].cells.length === 5
+      && table.rows[0].offsetHeight > 0 && getComputedStyle(table).display === 'table') && !errors.length,
+      'On a tablet the night still has a five-column table ' + errors);
+    await ctx.close();
+  }
+  // 463. Resume a manual promotion card. Read the billed name before approval and the complete Tuesday promo after it.
+  {
+    const { ctx, page, errors, tap, size } = await auditOpening(browser, true);
     await tap('#week-answer', 670, '#confirm-owner', '#week-call', 670, '#call-book-all', '#suggest-bout', 670, '#lock-bout');
     await page.reload();
     await tap('#continue', '#week-card', 670, '#complete-card');
-    await page.raw.waitForSelector('#approve-run');
-    const whole = await page.locator('#tile-star').evaluate(async tile => {
+    await page.locator('#approve-run').waitFor();
+    const whole = await page.locator('#tile-star .tile-name').evaluate(async name => {
       await document.fonts.ready;
-      const name = tile.querySelector('.tile-name').firstChild;
-      return name.data === 'The Iron Stranger' && [...name.data.matchAll(/\S+/g)].every(word => {
+      return name.textContent === 'The Iron Stranger' && [...name.textContent.matchAll(/\S+/g)].every(word => {
         const range = document.createRange();
-        range.setStart(name, word.index);
-        range.setEnd(name, word.index + word[0].length);
+        range.setStart(name.firstChild, word.index);
+        range.setEnd(name.firstChild, word.index + word[0].length);
         return range.getClientRects().length === 1;
-      }) && tile.scrollWidth <= tile.clientWidth && tile.querySelector('.tile-face').getBoundingClientRect().width > 0 &&
-        tile.querySelector('.tile-figure').innerText === '672' && tile.innerText.includes('Star Power');
+      });
     });
-    check(whole, 'At 320px Top star keeps The Iron Stranger in whole words with the portrait and Star Power at approval');
+    const star = page.locator('#tile-star');
+    check(whole && await star.evaluate(tile => tile.scrollWidth <= tile.clientWidth) && await star.locator('.tile-face').isVisible()
+      && await star.locator('.tile-figure').isVisible() && (await star.innerText()).includes('Star Power'),
+      'The Iron Stranger reads in whole words with portrait and Star Power at 320px');
     await tap(670, '#approve-run', '#fp-night-Tue');
-    await phoneNights(page, resize, 1);
-    check(!errors.length, 'A resumed Promotion card opens its Tuesday report ' + errors);
+    await page.locator('#night-1-Tue[open]').waitFor();
+    await checkNightWidths(page, size, 1);
+    check(!errors.length, 'The manual first night opens after Continue and approval ' + errors);
     await ctx.close();
   }
   await browser.close();

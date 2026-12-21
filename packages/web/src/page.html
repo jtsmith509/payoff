@@ -1071,7 +1071,7 @@ button.pay-open { font-variant-numeric: tabular-nums; }
 #card-history summary { min-height: 44px; }
 @media (min-width: 620px) { .tf-history li { grid-template-columns: 10em 1fr; } }
 .tf-blurb { margin: 0; font-family: var(--serif); font-size: 16.5px; font-style: italic; line-height: 1.5; }
-.talent-file .tf-btn { display: inline-flex; align-items: center; min-height: 44px; gap: 6px; padding: 5px 12px; border: 1.5px solid var(--tf-ink); border-radius: 3px; background: transparent; color: var(--tf-ink); font-size: 13px; font-weight: 650; }
+.talent-file .tf-btn { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border: 1.5px solid var(--tf-ink); border-radius: 3px; background: transparent; color: var(--tf-ink); font-size: 13px; font-weight: 650; }
 .talent-file .tf-btn:hover:not(:disabled) { background: var(--tf-ink); color: var(--tf-paper); }
 .tf-ledger { margin: 0; padding: 0; list-style: none; }
 .tf-row { border-bottom: 1px solid var(--tf-rule); }
@@ -1752,19 +1752,6 @@ details.night > summary { display: grid; grid-template-columns: minmax(0, 1fr) a
 details.night > summary .num { font-size: 13px; color: var(--ink-2); }
 details.night > .scroll { padding: 0 0 8px 14px; }
 .report td.res { min-width: 11rem; }
-/* One bout at a time on narrow paper. The final report also has Official before Critic. */
-@media (max-width: 420px) {
-  .night > .scroll table { display: block; }
-  .night > .scroll tr:has(th) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .night > .scroll tr { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; padding: 6px 0; border-bottom: 1px solid var(--line); }
-  .night > .scroll td { min-width: 0; padding: 0; border: 0; overflow-wrap: anywhere; }
-  .night > .scroll td:first-child { font-weight: 700; color: var(--ink); }
-  .night > .scroll td:nth-child(2) { width: 100%; }
-  .night > .scroll td:nth-child(3)::before { content: "Finish "; }
-  .night > .scroll td:nth-child(4)::after { content: " min"; }
-  .night > .scroll td.stars::before { content: "Official "; }
-  .night > .scroll td.stars:last-child::before { content: "Critic "; }
-}
 @media (max-width: 640px) {
   details.night > summary { grid-template-columns: minmax(0, 1fr) auto; }
   details.night > summary > :first-child { grid-column: 1 / -1; }
@@ -2266,13 +2253,19 @@ button, summary, .tab, .running-order, .slots, .slot-row, .lineup, .price-steppe
 .bout-file th.r, .bout-file td.r { text-align: right; }
 @media (max-width: 640px) {
   #file-dialog:has(.bout-file) #dialog-close { min-width: 44px; min-height: 44px; }
-  .bout-file .bout-nights, .bout-file .bout-nights tbody { display: block; }
-  .bout-file .bout-nights tr { display: flex; flex-wrap: wrap; gap: 4px 12px; padding-block: 8px; border-top: 1px solid var(--line); }
-  .bout-file .bout-nights tr:has(th) { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
-  .bout-file .bout-nights td { border: 0; padding: 0; min-width: 0; max-width: 100%; overflow-wrap: anywhere; white-space: normal; }
-  .bout-nights td:first-child { font-weight: 700; }
-  .bout-nights td:nth-child(3) { flex-basis: 100%; }
+  /* The bout file and the night report share a single column. Keep the table headings for readers. */
+  .bout-file .bout-nights, .bout-file .bout-nights tbody, .night > .scroll > table { display: block; }
+  :is(.bout-file .bout-nights, .night > .scroll) tr { display: flex; flex-wrap: wrap; gap: 4px 12px; padding-block: 8px; border-top: 1px solid var(--line); }
+  :is(.bout-file .bout-nights, .night > .scroll) tr:has(th) { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  :is(.bout-file .bout-nights, .night > .scroll) td { border: 0; padding: 0; min-width: 0; max-width: 100%; overflow-wrap: anywhere; white-space: normal; }
+  .bout-nights td:first-child, .night td:first-child { font-weight: 700; }
+  .bout-nights td:nth-child(3), .night td:nth-child(2) { flex-basis: 100%; }
   .bout-nights td[data-label]::before { content: attr(data-label) " "; color: var(--muted); }
+  .night > .scroll tr { justify-content: space-between; gap: 2px 12px; padding-block: 6px; }
+  .night td.res + td::before { content: "Finish "; }
+  .night td.r:not(.stars)::after { content: " min"; }
+  .night td.stars::before { content: "Official "; }
+  .night td.stars:last-child::before { content: "Critic "; }
 }
 .bout-file .bg-total td { font-weight: 600; border-bottom: 0; }
 .fresh.feud-next { white-space: normal; }
@@ -3293,7 +3286,7 @@ select, input[type="number"], input[type="search"], #seed { box-shadow: var(--fi
 .price-stepper { display: inline-flex; align-items: center; gap: 6px; }
 .price-stepper .price-value { min-width: 3.6em; padding: 2px 8px; text-align: center; font-size: 28px; line-height: 1.1; color: var(--ink); border-bottom: 2px solid var(--ink-line); cursor: default; }
 .price-stepper .price-value:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-#price-row .price-control button, #sat-row .price-control button { flex: 0 0 auto; width: 44px; height: 44px; border-radius: 0; padding: 0; justify-content: center; font-size: 17px; line-height: 1; }
+#price-row .price-control button, #sat-row .price-control button { flex: 0 0 auto; width: 36px; height: 36px; min-height: 36px; padding: 0; justify-content: center; font-size: 17px; line-height: 1; }
 #price-row #price-attendance { color: var(--ink); font-weight: 600; }
 #price-row .price-more, #sat-row .price-more { grid-column: 2 / -1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 #price-row .price-more p, #sat-row .price-more p { margin: 0; }
@@ -3301,7 +3294,7 @@ select, input[type="number"], input[type="search"], #seed { box-shadow: var(--fi
    output, the range or the assumption in one Forecast details beside it. */
 #sat-row .sat-control { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
 #sat-row .sat-toggles { display: inline-flex; flex-wrap: wrap; gap: 6px; }
-#sat-row .sat-toggles button { min-height: 44px; padding: 0 12px; }
+#sat-row .sat-toggles button { min-height: 36px; padding: 0 12px; }
 #sat-row #sat-details { display: inline-block; margin-left: 10px; vertical-align: top; }
 #sat-row #sat-details[open] { display: block; margin: 4px 0 0; }
 #sat-row #sat-details p { margin: 4px 0 0; }
@@ -3359,6 +3352,12 @@ select, input[type="number"], input[type="search"], #seed { box-shadow: var(--fi
   /* Joined, the status runs to three lines at 390px: each part keeps its own line (TEXT-PLAN §3, the builder's call). */
   .office-status .sep { display: none; }
   .office-status .sp, .office-status #payroll-receipt { display: block; }
+}
+/* Keep both sets of price controls the same height when a tablet uses the wide layout. */
+@media (max-width: 1024px), (pointer: coarse) {
+  #price-row .price-control button, #sat-row .price-control button { width: 44px; height: 44px; min-height: 44px; border-radius: 0; }
+  #sat-row .sat-toggles button { min-height: 44px; }
+  #card-view-feud { min-height: 44px; min-width: 44px; }
 }
 /* ---- the mail on 1952 paper (Parking lot 73) ----
  * Each sender on his own stock: the station's letterhead typed on a typewriter, the booker's Courier memo, the
