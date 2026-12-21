@@ -2123,9 +2123,9 @@ The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game s
 
 ## 113. A short opening sequence (raised 2026-12-18)
 
-**Status:** idea from the owner. Try the rhythm of a late 1980s or early 1990s game opening on the title screen, with the sights and sounds of 1952. See 89, 92 and 101.
+**Status:** built on `build/opening-sequence`, awaiting release. A "Press any key" screen on the title painting, then a 16.4-second montage of the game's paintings and ringside sounds that ends on the title screen. It plays once per page load, any key skips it, and it follows the Sound and Motion settings. See the [design](superpowers/specs/2026-12-21-opening-sequence-design.md), 89, 92 and 101.
 
-**Open:** Try a few cuts from the dark hall to the lights, bell, action and PAYOFF. Keep the menu usable immediately, allow a skip, respect sound and motion settings and avoid rapid flashes. Decide the timing and when it should replay after seeing it in motion.
+**Open:** It can't ship before the portraits move out of the page (Version 260), because the page has about 4 KB left under its 6 MiB limit. Follow-up art: larger renders of the lock-up, the front row and the slam, which replace only the masters in `packages/web/art/derive-intro.ts`.
 
 ## 114. Handle several decisions without losing your place (raised 2026-12-18)
 

@@ -36,6 +36,7 @@ Checked against GitHub on 21 December 2026. `main` is Version 257.
 | Page size audit | `docs/page-size-audit` | In progress (Codex 12) | Report only. |
 | Review 17 screens | `design/review-17-screens` · `c7db948` | Pushed (Codex 13) | Proposed screens and the copy spec. Design files only. |
 | Portraits as files | `build/portrait-files` | Starts after 257 (Codex 14) | Platform plan step A1. Version 260, I393, checks from 430. |
+| Opening sequence | `build/opening-sequence` | Built, waiting for 260 | BACKLOG 113. Needs the room Version 260 frees under the 6 MiB page limit. Version 261 provisional, I394, check 450. |
 | Phone and tablet audit 35 | `audit/phone-35` · `f353b6b` | Done, fixes waiting | 14 findings; 1–4 are lost draft work. Most fixes touch `main.ts`, now free. |
 | World history study on 255 | `study/history-on-255` · `88d93e9` | Reference | Track 2 step 3 and the Review 35A mapping. Stays off `main`. |
 | World history studies (earlier) | `study/angle-p2`, `study/opener-p2` | Reference | Superseded by `study/history-on-255`. |
@@ -104,7 +105,8 @@ The release owner edits this table. Everyone else reads it.
 | Classic lettering (Codex 7) | 258 | I391 | none |
 | Draft safety (Codex 9) | 259 | I392 | 410–429 |
 | Portraits as files (Codex 14, platform A1) | 260 | I393 | 430 onward |
-| Next free | 261 | I394 | after Codex 14's last check |
+| Opening sequence (BACKLOG 113) | 261 provisional | I394 | 450 (re-number at release if Codex 14 runs past 449) |
+| Next free | 262 | I395 | after Codex 14's last check |
 
 ## Shared files
 

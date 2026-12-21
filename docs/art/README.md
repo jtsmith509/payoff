@@ -67,3 +67,7 @@ Use the [portrait](PORTRAIT-BRIEF.md), [scene](SCENE-BRIEF.md), [finish](FINISH-
 [flash](FLASH-BRIEF.md) briefs for dimensions, layers, naming and delivery. The paintings above govern the
 look. Keep these references outside the game assets. Adapting a picture for play, changing how faces are
 assembled or replacing a set belongs to its own design and review.
+
+The opening sequence's paintings come from the masters listed in `packages/web/art/derive-intro.ts`. Run
+`pnpm art:intro` beside `pnpm art:flashes` after changing a master. It writes hashed WebP copies to
+`packages/web/art/intro/derived/`, and the build ships them in `intro/` next to the page.
