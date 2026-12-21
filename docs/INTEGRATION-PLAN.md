@@ -25,13 +25,10 @@ This is the order the V4.2 roadmap already sets out (P2 records play in parallel
 
 ## What is in flight
 
-Checked against GitHub on 21 December 2026. `main` is Version 257.
+Checked against GitHub on 21 December 2026. `main` is Version 258.
 
 | Work | Branch | State | Notes |
 |---|---|---|---|
-| Review 17 stage 0 · calendar reader | `build/booking-calendar` · `a0d31b7` | Ready to merge (Codex 6) | One new page module and its tests. No `main.ts`, save or browser check. Merges after 257. |
-| Classic lettering | `build/classic-lettering` · `897e8a3` | Ready to merge (Codex 7) | `art.ts`, its tests and proofs in `design/review-40/build/`. Lowest contrast 5.63∶1. The stacked bill waits for `main.ts`. Merges after 257. |
-| Reservations | `build/reservations` · `33b7845` | Checking (Codex 11) | Unwired code only. Merges without a version once GitHub is green. |
 | Draft safety | `fix/draft-safety` | Starts after 257 (Codex 9) | Audit 35 findings 1–4. Version 259, I392, checks 410–429. |
 | Page size audit | `docs/page-size-audit` | In progress (Codex 12) | Report only. |
 | Review 17 screens | `design/review-17-screens` · `c7db948` | Pushed (Codex 13) | Proposed screens and the copy spec. Design files only. |
@@ -40,9 +37,9 @@ Checked against GitHub on 21 December 2026. `main` is Version 257.
 | World history study on 255 | `study/history-on-255` · `88d93e9` | Reference | Track 2 step 3 and the Review 35A mapping. Stays off `main`. |
 | World history studies (earlier) | `study/angle-p2`, `study/opener-p2` | Reference | Superseded by `study/history-on-255`. |
 
-Merged to `main` since 256: the Stroud vs. Slade art, the world history reference, GitHub's five browser shards, Design review 40, Review 17's design, the card advice wording, each with the owner's decisions, the card advice text builders (Codex 10, not wired) and the platform plan (`docs/PLATFORM-PLAN.md`). Version 257 then shipped Review 04.
+Merged to `main` since 256: the Stroud vs. Slade art, the world history reference, GitHub's five browser shards, Design review 40, Review 17's design, the card advice wording, each with the owner's decisions, the card advice text builders (Codex 10, not wired) and the platform plan (`docs/PLATFORM-PLAN.md`). Version 257 then shipped Review 04. Version 258 shipped Classic lettering (Codex 7), the two draw fixes (engine 0.69.2 and 0.69.3), the booker's reasons without his or him, and the unwired calendar reader (Codex 6) and reservations store (Codex 11).
 
-Shipped in Version 256 and safe to delete: `review/117-coaching-check`, `review/06-first-week-coaching`, `fix/117-save-header`, `review/117-biographies-and-opening` and `docs/booking-review-backlog`. Also finished: `ci/branch-build-check`, `ci/worker-previews`, `ci/browser-shards`, `design/review-40`, `design/review-17`, `copy/card-advice`, `docs/world-history-reference`, `art/stroud-slade-match`, `docs/platform-plan`, `build/card-advice-text` and, once 257 is on `main`, `review/04-booker-reports`. The owner deletes branches; coordinator sessions cannot.
+Shipped in Version 256 and safe to delete: `review/117-coaching-check`, `review/06-first-week-coaching`, `fix/117-save-header`, `review/117-biographies-and-opening` and `docs/booking-review-backlog`. Also finished: `ci/branch-build-check`, `ci/worker-previews`, `ci/browser-shards`, `design/review-40`, `design/review-17`, `copy/card-advice`, `docs/world-history-reference`, `art/stroud-slade-match`, `docs/platform-plan`, `build/card-advice-text`, `review/04-booker-reports` and, once 258 is on `main`, `release-257`, `release-258`, `build/classic-lettering`, `build/booking-calendar`, `build/reservations`, `fix/draw-no-loser`, `claude/eager-darwin-oib3od` and `claude/zealous-lamport-qllv0g`. The owner deletes branches; coordinator sessions cannot.
 
 ## Track 1 · Releases
 
@@ -101,7 +98,7 @@ The release owner edits this table. Everyone else reads it.
 |---|---:|---|---|
 | Release candidate: 00, 06, 31, 35, 36 · **shipped** | 256 | I389 | 398–403 (06: 398–402, recovery: 403) |
 | Review 04 · **shipped** | 257 | I390 | 404–409 |
-| Classic lettering (Codex 7) | 258 | I391 | none |
+| Classic lettering and three small fixes · **shipped** | 258 | I391 | none |
 | Draft safety (Codex 9) | 259 | I392 | 410–429 |
 | Portraits as files (Codex 14, platform A1) | 260 | I393 | 430 onward |
 | Next free | 261 | I394 | after Codex 14's last check |
@@ -110,7 +107,7 @@ The release owner edits this table. Everyone else reads it.
 
 | Area | Owner now |
 |---|---|
-| `packages/web/src/main.ts`, `page.html`, `ui/*`, `packages/web/test-browser/smoke.cjs` | Release owner, for the releases after 257 in turn. P2 capture gets a reserved window. |
+| `packages/web/src/main.ts`, `page.html`, `ui/*`, `packages/web/test-browser/smoke.cjs` | Release owner, for the releases after 258 in turn. P2 capture gets a reserved window. |
 | `packages/web/src/save.ts`, `slots.ts`, migration and backups | Saves (Review 36) until V4.2 P3 takes over. |
 | `packages/web/build.ts` and page packaging | Release owner. |
 | `packages/engine/src/sim/*`, `play/session.ts`, `packages/engine/src/version.ts`, `packages/constants/constants.json` | World history, for P2 capture only. Rule changes wait for P5. |
