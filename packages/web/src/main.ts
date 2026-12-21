@@ -51,6 +51,8 @@ import { planShow } from './show-plan';
 import { playShow, type PlayOpts } from './show-play';
 import { browserSwitch } from './browser-switch';
 import { SOUND_SETTING_TEXT, firstForWeek, makeMixer, playDesk, sound, soundBase, type Mixer } from './show-sound';
+import { introBase, introDue, readIntroIndex } from './intro';
+import { mountIntro } from './intro-view';
 import { guardedPlay, guardedShow, showDue } from './show-after';
 import { poseFiles } from './ringside-poses';
 import { drawPainting } from './finish-draw';
@@ -17846,6 +17848,26 @@ try {
   });
 } catch { /* no keyboard */ }
 
+/** Whether the opening has played in this page life: once per load, so returning to the title doesn't replay it. */
+let introPlayed = false;
+/**
+ * The opening (BACKLOG 113, intro-view.ts): "Press any key" on the title painting, then the montage, over the title the
+ * page opens on. The whole app root is inert under it, so a redraw of the title (the beta's tester line) stays covered.
+ * An unpainted build has no painting to press on, and skips it.
+ */
+function startIntro(): void {
+  try {
+    const off = ((): boolean => { try { return localStorage.getItem('payoff-intro') === 'off'; } catch { return false; } })();
+    if (!introDue({ firstScreen: screen, off, played: introPlayed, fromDisk: location.protocol === 'file:' })) return;
+    const painting = sceneOf('title-tall')?.base ?? sceneOf('title')?.base;
+    const app = document.getElementById('app');
+    if (!painting || !app) return;
+    introPlayed = true;
+    const touch = ((): boolean => { try { return matchMedia('(hover: none) and (pointer: coarse)').matches; } catch { return false; } })();
+    mountIntro({ painting, index: () => readIntroIndex(document), base: introBase(location), mixer: showMixer, soundOn: sound.on, motion: motionOn, touch, titleRoot: app, onDone: () => {} });
+  } catch { /* the title stands as it is */ }
+}
+
 // ---- boot -----------------------------------------------------------------------------------
 
 
@@ -17854,6 +17876,7 @@ migrateSandboxAutosave(Date.now());
 selectLast();
 render();
 void loadMe();
+startIntro();
 
 // ---- the Television Bids (D197, docs/TV-BIDS-PLAN.md step 3) ---------------------------------------------------------
 

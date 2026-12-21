@@ -74,9 +74,9 @@ function serve() {
       else answer();
       return;
     }
-    // Portraits and the match show's art and sounds are served as the finishes are. `globalThis.__flashBlock`
+    // Portraits, the match show's art and sounds, and the opening's paintings are served as the finishes are. `globalThis.__flashBlock`
     // is the test hook, from Node: 'block' answers every /flashes/ file 404.
-    const beside = /^\/(portraits|flashes|sounds)\//.exec(req.url);
+    const beside = /^\/(portraits|flashes|sounds|intro)\//.exec(req.url);
     if (beside) {
       const dir = beside[1], name = safeDecode(req.url.slice(beside[0].length).split('?')[0]);
       const file = path.join(site, dir, name ?? '');
@@ -403,9 +403,9 @@ const flatRoster = page => page.$$eval(rosterPortraits, faces => faces.length >=
   faces.every(s => s.querySelector('path') && !s.hasAttribute('data-portrait') && !s.querySelector('image')));
 
 async function fresh(browser, init, opts = {}) {
-  // opts.touch: a 390px phone with touch, for checks that tap (the UI polish pass). opts.coarse: a 1024px touch screen
+  // opts.intro: the opening plays, as for a visitor (check 450). opts.touch: a 390px phone with touch, for checks that tap (the UI polish pass). opts.coarse: a 1024px touch screen
   // that isn't a phone, so `(pointer: coarse)` holds at a desktop width (Version 227).
-  const ctx = await browser.newContext(opts.touch ? { viewport: { width: 390, height: 844 }, hasTouch: true } : opts.coarse ? { viewport: { width: 1024, height: 768 }, hasTouch: true, isMobile: false } : { viewport: { width: 1100, height: 900 } });
+  const ctx = await browser.newContext({ intro: !!opts.intro, ...(opts.touch ? { viewport: { width: 390, height: 844 }, hasTouch: true } : opts.coarse ? { viewport: { width: 1024, height: 768 }, hasTouch: true, isMobile: false } : { viewport: { width: 1100, height: 900 } }) });
   // A returning player: the first-week guide and the blowoff note are already done (D132 K2), unless a check asks for a newcomer.
   if (init) await ctx.addInitScript(init);
   // The match show is off in every check but its own ({ show: true }), as a player's Run would otherwise open it first.
@@ -1265,6 +1265,13 @@ async function checkNightWidths(page, size, count) {
 (async () => {
   const server = await serve();
   const browser = await chromium.launch();
+  // The opening (BACKLOG 113) is off in every context but its own check's ({ intro: true }): a check opens on the title's menu.
+  const openContext = browser.newContext.bind(browser);
+  browser.newContext = async ({ intro = false, ...o } = {}) => {
+    const ctx = await openContext(o);
+    if (!intro) await ctx.addInitScript(() => { try { localStorage.setItem('payoff-intro', 'off'); } catch { /* none */ } });
+    return ctx;
+  };
 
   // 1. Territory 1: $3,000 production, then let the office decide every week. One click on Confirm must do it. (It was
   // territory 2 until the touring giant joined Road, opening 3; territory 2's blowoff now rates 3.75★, a quarter short.)
@@ -22552,6 +22559,14 @@ async function checkNightWidths(page, size, count) {
       const p = await ctx.newPage();
       p.on('pageerror', e => issues.push([blocked, String(e)]));
       await p.goto(PAGE);
+      // With the getter blocked, nothing can store the opening's off switch: it plays, as for that visitor. Start it, skip it.
+      if (await p.$('#intro-overlay')) {
+        await p.keyboard.press('Enter');
+        await p.waitForTimeout(450);
+        await p.keyboard.press('Enter');
+        await p.waitForFunction(() => !document.getElementById('intro-overlay'));
+        await p.waitForTimeout(400); // the title takes input once the skip's own second press has passed (check 450, 7)
+      }
       await p.click('#title-info');
       if (!await p.isVisible('#settings')) issues.push([blocked, 'Settings did not open']);
       else {
@@ -25291,6 +25306,103 @@ async function checkNightWidths(page, size, count) {
     }
     await ctx.close();
   }
+  // 450. The opening: the press screen on the title painting, the montage, a skip to the title, Sound off and Motion off.
+  {
+    const open = (init) => fresh(browser, init, { intro: true });
+    const phase = (page) => page.evaluate(() => document.getElementById('intro-overlay')?.dataset.phase ?? null);
+    const gone = (page) => page.waitForFunction(() => !document.getElementById('intro-overlay'), null, { timeout: 500 }).then(() => true, () => false);
+    // 1. The press screen draws with the page, on the packed painting, over a title that can't take focus.
+    const a = await open(() => { window.__soundLog = []; });
+    const press = await a.page.evaluate(() => {
+      const intro = document.getElementById('intro-overlay'), btn = document.getElementById('intro-press');
+      const first = document.querySelector('.title-screen nav.menu button');
+      first?.focus();
+      return { visible: !!intro && intro.getClientRects().length > 0 && getComputedStyle(intro).visibility !== 'hidden', phase: intro?.dataset.phase,
+        name: btn?.getAttribute('aria-label'), text: btn?.textContent ?? '', bg: btn ? getComputedStyle(btn).backgroundImage.slice(0, 10) : '',
+        titleFocused: !!first && document.activeElement === first, inert: !!first?.closest('[inert]'), focus: document.activeElement?.id };
+    });
+    check(press.visible && press.phase === 'press' && press.name === 'Press any key to start' && press.text.includes('PRESS ANY KEY')
+      && press.bg === 'url("data:' && !press.titleFocused && press.inert,
+      `The opening's press screen shows on load on the packed title painting, named "Press any key to start", over an inert title (${JSON.stringify(press)})`);
+    // 2. A modifier alone does nothing; Enter starts; a second press at once doesn't skip; the armory shows, with its sound,
+    // once the files have arrived (a player looking at the press screen a moment).
+    await a.page.waitForLoadState('networkidle');
+    await a.page.waitForTimeout(300);
+    await a.page.keyboard.press('Shift');
+    const afterShift = await phase(a.page);
+    await a.page.keyboard.press('Enter');
+    const started = await phase(a.page);
+    await a.page.keyboard.press('Space');
+    const afterSpace = await phase(a.page);
+    const beat = await a.page.waitForFunction(() => { const b = document.querySelector('.intro-shot[data-beat]')?.getAttribute('data-beat'); return b === 'armory' ? b : null; }, null, { timeout: 3500 }).then((h) => h.jsonValue(), () => null);
+    const heard = await a.page.waitForFunction(() => window.__soundLog.some((x) => x.id === 'murmur'), null, { timeout: 3500 }).then(() => true, () => false);
+    const live = await a.page.evaluate(() => ({ said: document.querySelector('#intro-overlay [aria-live]')?.textContent ?? '', skip: document.getElementById('intro-skip')?.textContent ?? '' }));
+    check(afterShift === 'press' && started === 'playing' && afterSpace === 'playing' && !!beat && heard
+      && live.said === 'Opening. Press any key to skip.' && live.skip === 'Any key · skip',
+      `Shift does nothing, Enter starts the opening, a second press at once doesn't skip it, and the armory shows with its murmur (${JSON.stringify({ afterShift, started, afterSpace, beat, heard, live })})`);
+    // 3. Any key skips to the title: the menu takes focus, nothing is inert, and the title doesn't replay the opening.
+    await a.page.waitForTimeout(600);
+    await a.page.keyboard.press('x');
+    const skipped = await gone(a.page);
+    await a.page.waitForTimeout(400); // the skip's own second press passes before the title takes input (7)
+    const after = await a.page.evaluate(() => { const first = document.querySelector('.title-screen nav.menu button'); return { focus: !!first && document.activeElement === first, inert: !!document.querySelector('.title-screen')?.closest('[inert]') || !!document.querySelector('[inert]') }; });
+    await titleInfo(a.page);
+    await settingsBack(a.page);
+    const again = await a.page.$('#intro-overlay');
+    check(skipped && after.focus && !after.inert && !again && !a.errors.length,
+      `A key skips the opening to the title with the menu's first button focused, nothing left inert, and Settings and back doesn't replay it (${JSON.stringify({ skipped, ...after, again: !!again, errors: a.errors })})`);
+    await a.ctx.close();
+    // 4. Sound off: the opening is silent.
+    const s = await open(() => { window.__soundLog = []; try { localStorage.setItem('payoff-sound', 'off'); } catch { /* none */ } });
+    await s.page.keyboard.press('Enter');
+    await s.page.waitForTimeout(2000);
+    const silent = await s.page.evaluate(() => ({ log: window.__soundLog.map((x) => x.id), phase: document.getElementById('intro-overlay')?.dataset.phase }));
+    check(silent.phase === 'playing' && silent.log.length === 0, `With Sound off the opening plays without a sound (${JSON.stringify(silent)})`);
+    await s.ctx.close();
+    // 5. Motion off: every beat is a plain cross-fade, with no moving painting.
+    const m = await open(() => { try { localStorage.setItem('payoff-motion', 'off'); } catch { /* none */ } });
+    await m.page.keyboard.press('Enter');
+    await m.page.waitForSelector('.intro-shot[data-beat]', { timeout: 3500 }).catch(() => {});
+    const still = await m.page.evaluate(() => { const shot = document.querySelector('.intro-shot[data-beat]'); return { motion: document.getElementById('intro-overlay')?.dataset.motion, anim: shot ? getComputedStyle(shot).animationName : null, cls: shot?.className }; });
+    check(still.motion === 'off' && still.anim === 'none', `With Motion off the opening's paintings don't move (${JSON.stringify(still)})`);
+    await m.ctx.close();
+    // 6. Leaving the tab skips to the title.
+    const v = await open();
+    await v.page.keyboard.press('Enter');
+    await v.page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+      document.dispatchEvent(new window.Event('visibilitychange'));
+    });
+    const hid = await gone(v.page);
+    check(hid, 'Hiding the tab during the opening skips it to the title');
+    await v.ctx.close();
+    // 7. A double press or a double click to skip only skips: the second doesn't press the title's first button, with
+    // Motion on (the overlay fades) or off (it goes at once).
+    const doubles = [];
+    for (const [how, still] of [['Enter', false], ['Enter', true], ['click', false], ['click', true]]) {
+      const d = await open(still ? () => { try { localStorage.setItem('payoff-motion', 'off'); } catch { /* none */ } } : undefined);
+      await d.page.keyboard.press('Enter');
+      await d.page.waitForTimeout(600);
+      if (how === 'Enter') {
+        await d.page.keyboard.press('Enter');
+        await d.page.waitForTimeout(120);
+        await d.page.keyboard.press('Enter');
+      } else {
+        const box = await d.page.locator('.title-screen nav.menu button').first().boundingBox();
+        const mouse = d.page.mouse;
+        await mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+        await d.page.waitForTimeout(120);
+        await mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      }
+      await d.page.waitForTimeout(700);
+      const after = await d.page.evaluate(() => ({ title: !!document.querySelector('.title-screen'), dialog: !!document.querySelector('dialog[open]'), overlay: !!document.getElementById('intro-overlay') }));
+      doubles.push({ how, still, ...after, errors: d.errors.length });
+      await d.ctx.close();
+    }
+    check(doubles.every((x) => x.title && !x.dialog && !x.overlay && !x.errors),
+      `A double press or double click to skip the opening leaves the title as it is, Motion on or off (${JSON.stringify(doubles)})`);
+  }
   // 430. A fresh game preloads roster heads and Stan, then displays the paintings on the roster and Home.
   {
     const { ctx, page, errors } = await fresh(browser);
@@ -25349,12 +25461,12 @@ async function checkNightWidths(page, size, count) {
       'Slow roster pictures switch from drawn to painted in place without moving focus or scroll');
     await ctx.close();
   }
-  // 433. The published page alone plays from disk, without its portrait folder.
+  // 433. The published page alone plays from disk, without its portrait folder, and opens on the title with no opening.
   {
     const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'payoff-lite-'));
     const file = path.join(dir, 'payoff.html');
     fs.copyFileSync(path.join(__dirname, '../dist/payoff.html'), file);
-    const ctx = await browser.newContext();
+    const ctx = await browser.newContext({ intro: true });
     const page = shimResults(await ctx.newPage());
     const errors = [];
     try {
@@ -25363,6 +25475,10 @@ async function checkNightWidths(page, size, count) {
         if (m.type() === 'error' && !m.location().url.includes('/portraits/')) errors.push(m.location().url + ' ' + m.text());
       });
       await page.goto(require('node:url').pathToFileURL(file).href);
+      await page.raw.waitForSelector('#new-game');
+      await new Promise((r) => setTimeout(r, 300));
+      const opening = await page.raw.$('#intro-overlay');
+      check(!opening, 'The lite page from disk opens on the title with no opening sequence');
       await openPortraitGame(page);
       await page.raw.click('#tab-roster');
       const flat = await flatRoster(page);

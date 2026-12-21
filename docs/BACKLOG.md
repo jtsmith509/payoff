@@ -2123,9 +2123,9 @@ The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game s
 
 ## 113. A short opening sequence (raised 2026-12-18)
 
-**Status:** idea from the owner. Try the rhythm of a late 1980s or early 1990s game opening on the title screen, with the sights and sounds of 1952. See 89, 92 and 101.
+**Status:** shipped in Version 262 (I394). A "Press any key" screen on the title painting, then a 16.4-second montage of the game's paintings and ringside sounds that ends on the title screen. It plays once per page load, any key skips it, and it follows the Sound and Motion settings. See the [design](superpowers/specs/2026-12-21-opening-sequence-design.md), 89, 92 and 101.
 
-**Open:** Try a few cuts from the dark hall to the lights, bell, action and PAYOFF. Keep the menu usable immediately, allow a skip, respect sound and motion settings and avoid rapid flashes. Decide the timing and when it should replay after seeing it in motion.
+**Open:** The final review's eight minor findings are Version 265 (Codex 21): the roar cut before the closing bell, "Tap · skip" on touch screens, safe-area insets, two phone crops, a stronger sound check, the build enforcing the 1 MiB cap, focus on a skip button, and no audio context before the first press. Version 260 moved the portraits out of the page, so the opening fits under the interim 4.5 MiB limit. The lock-up, the front row and the slam use Codex 15's 2000 × 1200 paintings in `design/opening/`; the nine paintings come to 1.0 MB, under the opening's 1 MiB cap.
 
 ## 114. Handle several decisions without losing your place (raised 2026-12-18)
 
