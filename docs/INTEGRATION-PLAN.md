@@ -25,23 +25,23 @@ This is the order the V4.2 roadmap already sets out (P2 records play in parallel
 
 ## What is in flight
 
-Checked against GitHub on 21 December 2026. `main` is Version 259.
+Checked against GitHub on 21 December 2026. `main` is Version 261.
 
 | Work | Branch | State | Notes |
 |---|---|---|---|
 | Page size audit | `docs/page-size-audit` | In progress (Codex 12) | Report only. |
-| Portraits as files | `build/portrait-files` | Starts after 257 (Codex 14) | Platform plan step A1. Version 260, I393, checks from 430. |
-| Opening sequence | `build/opening-sequence` | Built, waiting for 260 | BACKLOG 113. Needs the room Version 260 frees under the 6 MiB page limit. Version 261 provisional, I394, check 450. |
+| Opening sequence | `build/opening-sequence` | Built, final review next | BACKLOG 113. Version 260's page is 4.01 MB, under the interim 4.5 MiB limit (I393); the opening's paintings load beside the page. Version 262, I394, check 450. |
 | Opening paintings | `art/opening-frames` | Wired into `build/opening-sequence` (Codex 15) | Lock-up, front row and slam. Ships with the opening. |
-| Phone layout fixes | `fix/phone-layout-35` | In progress (Codex 16) | Audit 35 findings 10, 12, 13 and 14. Version 262, I395, checks 460–479. Merges after 260. |
-| Phone and tablet audit 35 | `audit/phone-35` · `f353b6b` | Done, fixes waiting | 14 findings. 1–4 shipped in 259; 10, 12, 13 and 14 are Codex 16. Findings 5–9 and 11 follow 262 (Codex 19, Version 263, I396, checks from 480). |
+| Phone and tablet audit 35 | `audit/phone-35` · `f353b6b` | Done, fixes waiting | 14 findings. 1–4 shipped in 259; 10, 12, 13 and 14 in 261 (Codex 16). Findings 5–9 and 11 are Codex 19. |
+| Phone audit fixes, part 2 | `fix/phone-audit-35b` | In progress (Codex 19) | Audit 35 findings 5–9 and 11. Version 263, I396, checks 480–499. |
+| Scenes as files (platform A2) | `build/scene-files` | In progress (Codex 20) | Scenes except the two titles move beside the page; page budget to 3 MiB if it fits. Version 264, I397, checks 500–519. Codex 17's New Game paintings follow it. |
 | Opening salary study | `study/opening-pay` | In progress (Codex 18) | BACKLOG 118. Harness and report only; no engine change. |
 | World history study on 255 | `study/history-on-255` · `88d93e9` | Reference | Track 2 step 3 and the Review 35A mapping. Stays off `main`. |
 | World history studies (earlier) | `study/angle-p2`, `study/opener-p2` | Reference | Superseded by `study/history-on-255`. |
 
-Merged to `main` since 256: the Stroud vs. Slade art, the world history reference, GitHub's five browser shards, Design review 40, Review 17's design, the card advice wording, each with the owner's decisions, the card advice text builders (Codex 10, not wired) and the platform plan (`docs/PLATFORM-PLAN.md`). Version 257 then shipped Review 04. Version 258 shipped Classic lettering (Codex 7), the two draw fixes (engine 0.69.2 and 0.69.3), the booker's reasons without his or him, and the unwired calendar reader (Codex 6) and reservations store (Codex 11). Version 259 shipped draft safety (Codex 9, audit 35 findings 1–4). Then Review 17's screens and copy deck (Codex 13, `80e7aed`), with the owner's approval of all five wording calls. Then Codex 17's seven New Game paintings (`design/new-game/`, BACKLOG 112, art only, not yet wired into the page).
+Merged to `main` since 256: the Stroud vs. Slade art, the world history reference, GitHub's five browser shards, Design review 40, Review 17's design, the card advice wording, each with the owner's decisions, the card advice text builders (Codex 10, not wired) and the platform plan (`docs/PLATFORM-PLAN.md`). Version 257 then shipped Review 04. Version 258 shipped Classic lettering (Codex 7), the two draw fixes (engine 0.69.2 and 0.69.3), the booker's reasons without his or him, and the unwired calendar reader (Codex 6) and reservations store (Codex 11). Version 259 shipped draft safety (Codex 9, audit 35 findings 1–4). Then Review 17's screens and copy deck (Codex 13, `80e7aed`), with the owner's approval of all five wording calls. Then Codex 17's seven New Game paintings (`design/new-game/`, BACKLOG 112, art only, not yet wired into the page). Version 260 then moved the painted portraits into files beside the page (Codex 14, platform A1, I393). Version 261 shipped the phone layout fixes ahead of the opening, on the owner's call (Codex 16, audit 35 findings 10 and 12–14, I395).
 
-Shipped in Version 256 and safe to delete: `review/117-coaching-check`, `review/06-first-week-coaching`, `fix/117-save-header`, `review/117-biographies-and-opening` and `docs/booking-review-backlog`. Also finished: `ci/branch-build-check`, `ci/worker-previews`, `ci/browser-shards`, `design/review-40`, `design/review-17`, `copy/card-advice`, `docs/world-history-reference`, `art/stroud-slade-match`, `docs/platform-plan`, `build/card-advice-text`, `review/04-booker-reports` and, once 258 is on `main`, `release-257`, `release-258`, `build/classic-lettering`, `build/booking-calendar`, `build/reservations`, `fix/draw-no-loser`, `claude/eager-darwin-oib3od`, `claude/zealous-lamport-qllv0g` and, once 259 is on `main`, `release-259` and `fix/draft-safety`. Also `design/review-17-screens`, `art/new-game-pictures` and `claude/diag-398-1797840582`. The owner deletes branches; coordinator sessions cannot.
+Shipped in Version 256 and safe to delete: `review/117-coaching-check`, `review/06-first-week-coaching`, `fix/117-save-header`, `review/117-biographies-and-opening` and `docs/booking-review-backlog`. Also finished: `ci/branch-build-check`, `ci/worker-previews`, `ci/browser-shards`, `design/review-40`, `design/review-17`, `copy/card-advice`, `docs/world-history-reference`, `art/stroud-slade-match`, `docs/platform-plan`, `build/card-advice-text`, `review/04-booker-reports` and, once 258 is on `main`, `release-257`, `release-258`, `build/classic-lettering`, `build/booking-calendar`, `build/reservations`, `fix/draw-no-loser`, `claude/eager-darwin-oib3od`, `claude/zealous-lamport-qllv0g` and, once 259 is on `main`, `release-259` and `fix/draft-safety`. Also `design/review-17-screens`, `art/new-game-pictures`, `claude/diag-398-1797840582` and, once 260 is on `main`, `release-260` and `build/portrait-files` and, once 261 is on `main`, `release-261` and `fix/phone-layout-35`. The owner deletes branches; coordinator sessions cannot.
 
 ## Track 1 · Releases
 
@@ -102,16 +102,18 @@ The release owner edits this table. Everyone else reads it.
 | Review 04 · **shipped** | 257 | I390 | 404–409 |
 | Classic lettering and three small fixes · **shipped** | 258 | I391 | none |
 | Draft safety (Codex 9) · **shipped** | 259 | I392 | 410–413 |
-| Portraits as files (Codex 14, platform A1) | 260 | I393 | 430 onward |
-| Opening sequence (BACKLOG 113) | 261 provisional | I394 | 450 (re-number at release if Codex 14 runs past 449) |
-| Phone layout fixes (Codex 16) | 262 | I395 | 460–479 |
-| Next free | 263 | I396 | 480 onward |
+| Portraits as files (Codex 14, platform A1) · **shipped** | 260 | I393 | 430–433 |
+| Phone layout fixes (Codex 16) · **shipped** | 261 | I395 | 460–479 |
+| Opening sequence (BACKLOG 113) | 262 | I394 | 450 |
+| Phone audit fixes, part 2 (Codex 19) | 263 | I396 | 480–499 |
+| Scenes as files (Codex 20, platform A2) | 264 | I397 | 500–519 |
+| Next free | 265 | I398 | 520 onward |
 
 ## Shared files
 
 | Area | Owner now |
 |---|---|
-| `packages/web/src/main.ts`, `page.html`, `ui/*`, `packages/web/test-browser/smoke.cjs` | Release owner, for the releases after 259 in turn. P2 capture gets a reserved window. |
+| `packages/web/src/main.ts`, `page.html`, `ui/*`, `packages/web/test-browser/smoke.cjs` | Release owner, for the releases after 261 in turn. P2 capture gets a reserved window. |
 | `packages/web/src/save.ts`, `slots.ts`, migration and backups | Saves (Review 36) until V4.2 P3 takes over. |
 | `packages/web/build.ts` and page packaging | Release owner. |
 | `packages/engine/src/sim/*`, `play/session.ts`, `packages/engine/src/version.ts`, `packages/constants/constants.json` | World history, for P2 capture only. Rule changes wait for P5. |
