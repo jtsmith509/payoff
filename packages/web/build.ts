@@ -62,9 +62,19 @@ const shell = readFileSync(join(here, 'src/page.html'), 'utf8');
 if (!shell.includes('/* FONTS */')) throw new Error('page.html has no /* FONTS */ marker');
 if (!shell.includes('/* UI */')) throw new Error('page.html has no /* UI */ marker');
 const uiCss = readFileSync(join(here, 'src/ui/frame.css'), 'utf8');
-// Each typeface's copyright notice and licence travel with it, as the OFL asks: inert text at the end of the page.
+// Keep every font's notice and declaration. Print byte-identical OFL terms once per group.
+// A changed or unfamiliar licence stays complete even if it shares no text with another font.
+const notices = new Map<string, string[]>();
+for (const { pkg, family } of FONTS) {
+  const text = readFileSync(join(fontDir(pkg), 'LICENSE'), 'utf8').trim();
+  const start = text.indexOf('SIL OPEN FONT LICENSE Version 1.1');
+  const terms = start < 0 ? text : text.slice(start);
+  const group = notices.get(terms) ?? [];
+  group.push(start < 0 ? family : `${family}\n\n${text.slice(0, start).trimEnd()}`);
+  notices.set(terms, group);
+}
 const licences = [
-  ...FONTS.map(({ pkg, family }) => `${family}\n\n${readFileSync(join(fontDir(pkg), 'LICENSE'), 'utf8').trim()}`),
+  ...Array.from(notices, ([terms, group]) => [...group, terms].join('\n\n')),
   // Preact (MIT) is bundled into the script: its licence travels with the page too.
   `Preact\n\n${readFileSync(join(here, '../../third-party/preact/LICENSE'), 'utf8').trim()}`,
   // fflate (MIT) packs a promotion's save: its deflate and inflate are bundled into the script, so its licence travels too.

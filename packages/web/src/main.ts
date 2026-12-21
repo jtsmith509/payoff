@@ -3,6 +3,7 @@
  * cards to approve or edit, refusals and broken finishes, then the week's shows. The engine runs in the page; the player
  * sees what an owner would: his own books, the office's estimates, the inbox, attributed advice, and a ringside critic.
  */
+import { basics, finishLesson, later as situations, officeLesson, reviewLesson, tipsFor, type Tip } from './coaching';
 import { biography } from './biography';
 import { careerFile } from './career-file';
 import { bookingBrief, readIntroductions, type BookingBrief } from './booking-intros';
@@ -79,12 +80,12 @@ import { BIDS_PLANS, bidsAdvice, bidsBroadcast, bidsFiguresOf, marketToday, reco
 import { SATURDAYS_PLANS, saturdaysAdvice, saturdaysFiguresOf, type SaturdaysAdvice, type SaturdaysBout, type SaturdaysFigures, type SaturdaysPlanAdvice, type SaturdaysPlanId } from '@payoff/engine';
 import { FEUD_ROUTES, pickRoute, routeBeats, routeLead, type FeudRoute, type RoutePick, type RouteWeek } from '@payoff/engine';
 import { officeReportRows } from './office-report';
-import { civilYear, dateFull, dateLong, dateShort, dayDate, dayName, fromIsoDay, isoDay, morningAfter, nightDate, nightLabel, saturdayOf, weekSpan, yearName } from './civil';
+import { civilYear, dateFull, dateLong, dateLongLocal, dateShort, dayDate, dayName, fromIsoDay, isoDay, morningAfter, nightDate, nightLabel, saturdayOf, weekSpan, yearName } from './civil';
 import { closeLines } from './career-close';
 import { featureRows, FEATURE_FOOTER } from './feature-list';
 import { awardRun, earnedFeatures, settleLoad, grantWin, progressFile, readWins, storyGate, stripStamp, type PlayerRecord, type Win } from './wins';
 import { verdictBand } from './verdict-band';
-import { amount, beltHeading, bidsHeading, cashCell, championHeading, moneyResult, tourHeadliner, tourResult, tvHeading } from './ending-copy';
+import { amount, beltHeading, bidsHeading, cashCell, championHeading, moneyResult, points, resultMargin, tourHeadliner, tourResult, tvHeading } from './ending-copy';
 import { FEATURE_ORDER, FEATURE_WORDS, ROSTER_ORDER, ROSTER_WORDS, crowdField, crowdHeard, crowdLine, crowdSay, posterSlogan, styleDrawText, styleLabel, styleSentence, type StyleWords } from './styles';
 import { cardFrontSvg, championCard, guestCard, nextCard, openingSeries, seriesInk, sponsorLine, CARD_CREAM, type CardNight, type CardSubject, type PictureCard } from './cards';
 import { admission, billChanges, billFromReport, billOf, type BillBout, type BillChange, type BillSource, type ShowBill, venueOf } from './bill';
@@ -125,12 +126,14 @@ import { closeYear, closesYear, compactReports, recordWeek, reviewDue, type Year
 import { estimatedHeadline, filePotential, potentialOf, potentialSortKey, potentialText, type Level, type Potential } from './potential';
 import { bookingBelt, canBeTitleBout, carriesTitle, keepTitleLegal, legacyDqLine, setTitleBout, titleNote, titleOf, withTitleMatch } from './title';
 import { buildingOf, companyOf, townPrefix } from './places';
-import { bestMatches, biggestCrowds, newRecords, peakStars, premiseFeudNote, premiseFeuds, recordSeasons, runWeek, sampleStars, seasonOfWeek, startRun, validRunRecord, type RunRecord } from './records';
+import { bestMatches, biggestCrowds, newRecords, newRunId, peakStars, premiseFeudNote, premiseFeuds, recordSeasons, runWeek, sampleStars, seasonOfWeek, startRun, validRunRecord, type RunRecord } from './records';
 import { PROMOTION, ROAD, SANDBOX, SCENARIOS, VACANT, menuListed, nextTentpole, runIdentity, scenarioDef, scenarioIds, yearEnd, type Drafted, type ScenarioDef } from './scenarios';
 import { activePlans, applyEdits, departedOf, feudEndOf, headlinerOut, unavailableConflict, pairKey, planConflicts, planText, replanScript, scriptActive, scriptBeats, scriptConflicts, settlePlans, settleScripts, validPlans, withScriptConflicts, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
 import { gameKey, groupSaves, playedWhen } from './load-list';
 import { campaignLength, careerSaves, continueLine, keptName, tabStep } from './front';
-import { AUTO_KEY, BACKUPS_PROMO, LAST_KEY as LAST_GAME_KEY, clearReturn, inTest, readReturn, setReturn, PROMO_PREFIX, PROMO_ROOM, autoData, autosaveKey, backUp, BACKUPS, clearAuto, clearTest, deletePromotion, deleteSlot, exportSave, inPromotion, lastKey, listPromotions, listSlots, loadKeyFor, migrateSandboxAutosave, newPromotionId, newSlotId, packsSlot, readAuto, readPromotion, readSlot, readStory, readTest, roomFor, safeFileName, saveStep, setLast, useAutosave, useKey, usePromotion, useStory, writeAuto, writeSlot, type PromoMeta, type SlotMeta } from './slots';
+import { recoveryWeek, separateCareer } from './recovery';
+import { beginSave, finishSave, saveStatus, type SaveStatus } from './save-status';
+import { AUTO_KEY, BACKUPS_PROMO, LAST_KEY as LAST_GAME_KEY, clearReturn, inTest, readReturn, setReturn, PROMO_PREFIX, PROMO_ROOM, autoData, autosaveKey, backUp, BACKUPS, clearAuto, clearTest, copyId, createRecovery, deletePromotion, deleteSlot, exportSave, inPromotion, lastKey, listPromotions, listSlots, loadKeyFor, migrateSandboxAutosave, newPromotionId, newSlotId, packsSlot, readAuto, readAutoSnapshot, readPromotion, readSlot, readStory, readTest, roomFor, safeFileName, setLast, useAutosave, useKey, usePromotion, useStory, writeAuto, writeSlot, type PromoMeta, type SlotMeta } from './slots';
 import { POSITIONS, positionFor, type Position } from './positions';
 import { pinnedPath, type Assignment } from './assignments';
 import { bigNightOf, ringMoment, ringRevealKey, type RingMoment } from './moment';
@@ -329,6 +332,19 @@ const DIFFICULTIES: readonly DifficultyEntry[] = [
 /** The New Game choices, kept for the session: Back and a failed takeover keep them (D120). */
 const GUIDE_KEY = 'payoff-guide-done', BLOWOFF_KEY = 'payoff-seen-blowoff';
 const flag = (k: string) => { try { return localStorage.getItem(k) === '1'; } catch { return false; } };
+// Lessons follow the reader across saves in this browser, like the first blowoff definition.
+const TIPS_KEY = 'payoff-later-tips';
+let tipsOn: boolean | undefined;
+let temporaryTips = false;
+try {
+  const choice = localStorage.getItem(TIPS_KEY);
+  if (choice !== null) tipsOn = choice === '1';
+} catch { temporaryTips = true; }
+function setTips(on: boolean): void {
+  tipsOn = on;
+  try { localStorage.setItem(TIPS_KEY, on ? '1' : '0'); } catch { temporaryTips = true; }
+}
+const dismissedTips = new Set<Tip>();
 const warningFilterKey = 'payoff-hide-matchup-warnings';
 let hideMatchupWarnings = flag(warningFilterKey);
 const setFlag = (k: string) => { try { localStorage.setItem(k, '1'); } catch { /* a convenience only */ } };
@@ -1571,16 +1587,29 @@ const pairFaces = (a: string, b: string, size = 26) => h('span', { class: 'pair-
 
 // ---- saving ------------------------------------------------------------------
 
-/**
- * Another tab saved over this game (I141): this one stops writing, so an older tab can't overwrite newer progress, and
- * says so until it's reloaded.
- */
-let otherTab = false;
-/**
- * The autosave as this tab expects to find it: what it last wrote, or what it found when it took the game over. Every
- * write checks the stored autosave still holds it, so a tab that missed another's save can't write over it (Codex R8).
- */
-let lastWritten: string | null = null;
+/** One destination at a time. Story writes have no persisted timestamp before a reload. */
+let localSave: SaveStatus | null = null;
+/** Until the main write succeeds, protect this copy and never rotate it out by retrying the same week. */
+let pendingBackup: string | null = null;
+let retryField: string | null = null;
+const stopped = () => localSave?.state === 'failed' && localSave.reason === 'other-tab';
+
+function stopTab(): void {
+  if (!game || !localSave || stopped()) return;
+  localSave = beginSave(localSave, bookingText(game), { error: 'other-tab' });
+  document.querySelector<HTMLDialogElement>('#recovery-dialog[open]')?.close();
+  render();
+}
+
+function openAutosave(text: string | null, savedAt: number | null = null, resumed?: string): void {
+  const key = autosaveKey();
+  const same = localSave?.key === key && localSave.confirmed?.text === text ? localSave.confirmed : null;
+  const local = text === null ? undefined : { text, savedAt: savedAt ?? same?.savedAt, resumed };
+  localSave = saveStatus(key, resumed ?? text ?? '', local);
+  pendingBackup = null;
+  retryField = null;
+  storageWarning = '';
+}
 /** The backup made when this session switched games (New Game, Load, a rebuild): never dropped to make room this session. */
 let heldBackups = new Set<string>();
 try {
@@ -1588,23 +1617,20 @@ try {
     // The title and Load Game describe the saves as they are now, never as they were when they were drawn (Codex R8):
     // the story autosave, any promotion, and the key that names the game last played.
     if (!game && (screen === 'title' || screen === 'load') && (e.key === null || e.key === AUTO_KEY || e.key === LAST_GAME_KEY || e.key.startsWith(PROMO_PREFIX))) { render(); return; }
-    if (e.key !== autosaveKey()) return;
-    if (!game || otherTab || autoData(e.key, e.newValue) === lastWritten) return;
-    otherTab = true;
-    render();
+    if (e.key !== null && e.key !== autosaveKey()) return;
+    if (!game || !localSave || stopped() || autoData(autosaveKey(), e.newValue) === (localSave.confirmed?.text ?? null)) return;
+    stopTab();
   });
 } catch { /* no storage events */ }
 
 /** A promotion's description line for its key (Load Game's list): its name, the calendar year and week it stands at, and what it is. */
-function promoMeta(g: Save): PromoMeta {
+function promoMeta(g: Save, savedAt: number): PromoMeta {
   const c = calendarWeek(g.verdict ? Math.max(1, g.world.week) : g.world.week + 1);
-  return { id: autosaveKey().slice(PROMO_PREFIX.length), name: g.world.promotion?.name ?? 'Promotion', year: civilYear(c.year), week: c.weekOfYear, savedAt: Date.now(), scenarioId: g.scenario.id };
+  return { id: autosaveKey().slice(PROMO_PREFIX.length), name: g.world.promotion?.name ?? 'Promotion', year: civilYear(c.year), week: c.weekOfYear, savedAt, scenarioId: g.scenario.id };
 }
 
-/** Write the game to the autosave. `keep` names backups that mustn't be dropped to make room. False if it wasn't saved. */
-function save(keep: ReadonlySet<string> = new Set()): boolean {
-  if (!game) return false;
-  if (otherTab) return false;
+/** Include the live card and its held edits even if this tab cannot write. */
+function bookingText(game: Save): string {
   const live = builds.week === game.world.week + 1 && (builds.loop || builds.big || builds.started || builds.keep?.length || builds.promos);
   const kept = (b: Build) => ({ slots: b.slots, active: b.active, pick: b.pick, ...(b.typed ? { typed: b.typed } : {}), ...(b.choose ? { choose: true } : {}), ...(b.resized ? { resized: true } : {}), ...(b.suggested?.length ? { suggested: b.suggested } : {}), ...(b.call ? { call: true as const } : {}) });
   game.build = live ? { week: builds.week, tab: cardTab, ...(builds.started ? { started: true } : {}), ...(builds.keep?.length ? { keep: [...builds.keep] } : {}), ...(builds.promos ? { promos: structuredClone(builds.promos) } : {}), ...(builds.loop ? { loop: kept(builds.loop) } : {}), ...(builds.big ? { big: kept(builds.big) } : {}) } : undefined;
@@ -1613,21 +1639,210 @@ function save(keep: ReadonlySet<string> = new Set()): boolean {
     const { loop, big, ...rest } = heldCards;
     game.heldCards = { ...rest, ...(loop ? { loop: kept(loop) } : {}), ...(big ? { big: kept(big) } : {}) };
   } else delete game.heldCards;
-  const data = saveText(game!);
-  // Another tab saved since this one last did, whether or not it heard about it: stop rather than write over it (Codex R8).
-  const prev = readAuto();
-  const next = saveStep(prev, lastWritten, data);
-  if (next === 'other-tab') { otherTab = true; return false; }
-  // The autosave already holds this text (Suggest this bout and Not yet save twice; a load of the autosave itself): it
-  // stands as written, with no second deflate (F3).
-  if (next === 'unchanged') { savedWeek = game.world.week; storageWarning = ''; if (testId === null) setLast(autosaveKey()); return true; }
-  // The first save of a new week keeps the last week's autosave as a backup; the marker moves only once the write lands,
-  // so a failed write is backed up and tried again next time (Codex, I141).
-  const extra = new Set([...keep, ...heldBackups]);
-  if (savedWeek !== null && savedWeek !== game.world.week && prev && prev !== data) { const b = backUp(prev, extra); if (b) extra.add(b); }
-  if (writeAuto(data, extra, inPromotion() ? promoMeta(game) : undefined)) { savedWeek = game.world.week; lastWritten = data; storageWarning = ''; if (testId === null) setLast(autosaveKey()); return true; }
-  storageWarning = 'This browser isn\'t keeping a save (its storage is full or blocked), so refreshing or closing the page will lose your progress since the last save. Export the game, or delete old saves from Load Game.';
-  return false;
+  return saveText(game);
+}
+
+/** A retry only writes the latest snapshot. Running the week and charging the Office happen elsewhere. */
+function save(keep: ReadonlySet<string> = new Set()): boolean {
+  if (!game || !localSave || stopped()) return false;
+  const data = bookingText(game);
+  const pending = beginSave(localSave, data, readAutoSnapshot());
+  localSave = pending;
+  if (pending.state === 'saving') {
+    const extra = new Set([...keep, ...heldBackups]);
+    const prev = pending.confirmed?.text;
+    let backup: 'saved' | 'failed' | undefined;
+    if (savedWeek !== null && savedWeek !== game.world.week && prev) {
+      try {
+        if (!pendingBackup || (!inTest() && readSlot(pendingBackup) !== prev)) pendingBackup = backUp(prev, extra);
+        backup = pendingBackup ? 'saved' : 'failed';
+      } catch { backup = 'failed'; }
+      if (pendingBackup) extra.add(pendingBackup);
+    }
+    const savedAt = Date.now();
+    const ok = writeAuto(data, extra, inPromotion() ? promoMeta(game, savedAt) : undefined);
+    localSave = finishSave(pending, ok ? { savedAt } : { error: 'storage' }, backup);
+  }
+  queueMicrotask(refreshSaveFrame);
+  if (localSave.state === 'failed') {
+    if (!stopped()) {
+      const field = document.activeElement;
+      if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement || field instanceof HTMLSelectElement) retryField = field.id;
+      storageWarning = "This browser isn't keeping a save. Closing this tab will lose your unsaved changes.";
+    }
+    return false;
+  }
+  savedWeek = game.world.week;
+  pendingBackup = null;
+  retryField = null;
+  storageWarning = '';
+  if (testId === null) setLast(autosaveKey());
+  return true;
+}
+
+/** Inline edits may skip render(). Only refresh the frame if the caller left it out of date. */
+function refreshSaveFrame(): void {
+  if (!game || !localSave || (screen !== 'play' && screen !== 'end')) return;
+  if (stopped()) {
+    if (!document.getElementById('stale-title')) render();
+    return;
+  }
+  const badge = document.getElementById('save-state');
+  if (!badge) return;
+  if (badge.dataset.savedAt !== localSave.confirmed?.savedAt?.toString()
+    || Boolean(storageWarning) !== Boolean(document.getElementById('save-warning'))
+    || localSave.backupFailed !== Boolean(document.getElementById('backup-warning'))) refreshFrame();
+}
+
+const localTime = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'medium' });
+function lastSaveLine(): string {
+  const copy = localSave?.confirmed;
+  if (!copy) return 'No local save yet.';
+  return 'Last saved in this browser · ' + (copy.savedAt === null ? 'Time unknown' : localTime.format(copy.savedAt));
+}
+
+function saveIndicator(): HTMLElement {
+  const state = localSave?.state;
+  const label = state === 'failed' ? 'Save failed' : state === 'saving' ? 'Saving' : state === 'unsaved' ? 'Unsaved' : 'Saved';
+  return h('span', { class: 'tb-when', id: 'save-state', tabindex: -1, title: lastSaveLine(), 'data-saved-at': localSave?.confirmed?.savedAt }, label);
+}
+
+/** Keep the last successful time in view while newer work is only in memory. */
+function saveWarning(): HTMLElement | null {
+  if (!storageWarning || !game) return null;
+  const work = game.build || game.heldCards || game.draft?.key === 'cards' ? 'Card in progress' : game.draft ? 'Decision in progress' : 'Current game';
+  return h('div', { class: 'msg bad row', id: 'save-warning', role: 'alert' },
+    h('div', { style: 'flex: 1 1 24ch' },
+      h('strong', {}, 'Unsaved changes · ', work),
+      h('div', {}, localSave?.confirmed ? lastSaveLine() : "This browser isn't keeping a save."),
+      h('div', {}, 'Keep this tab open until you save.')),
+    h('button', { id: 'retry-save', style: 'min-height: 44px', onclick: () => {
+      const field = retryField;
+      const ok = save();
+      if (stopped()) { render(); return; }
+      refreshFrame();
+      const target = ok && field ? document.getElementById(field) : null;
+      (target ?? document.getElementById(ok ? 'save-state' : 'retry-save'))?.focus();
+      if (ok) announce('Saved in this browser.');
+    } }, 'Retry save'),
+    h('button', { id: 'export-unsaved', style: 'min-height: 44px', onclick: (e: Event) => {
+      if (!game || stopped()) return;
+      const text = bookingText(game);
+      const say = (m: string) => { const note = document.getElementById('export-unsaved-note'); if (note) note.textContent = m; };
+      say('');
+      runExport(e.currentTarget as HTMLButtonElement, text, fileName(infoOf(JSON.parse(text))), say);
+    } }, 'Export current game'),
+    !inTest() ? h('button', { id: 'recovery-options', style: 'min-height: 44px', onclick: () => recoveryPreview('recovery-options') }, 'Recovery options') : null,
+    h('span', { class: 'note', id: 'export-unsaved-note', role: 'status' }));
+}
+
+/** Recovery is read-only until Create. Keep the current page and its focused booking fields mounted underneath. */
+function recoveryPreview(back: string): void {
+  if (!game || !localSave || stopped() || inTest()) return;
+  const active = game, key = autosaveKey(), current = localSave.confirmed?.text ?? null;
+  const promo = inPromotion() ? key.slice(PROMO_PREFIX.length) : undefined;
+  const options: { backup: string; text: string; week: number; details: string }[] = [];
+  const details = (g: Save): string => {
+    const p = g.world.promotion;
+    const work = g.build || g.heldCards || g.draft?.key === 'cards' ? 'Card in progress' : g.answers.cards ? 'Cards approved'
+      : g.draft ? 'Decision in progress' : g.answers.owner ? 'Office done' : 'At the Office';
+    return p ? [work, dollars(p.cash) + ' cash', p.roster.length + ' wrestlers'].join(' · ') : 'Promotion closed';
+  };
+  const when = (week: number) => 'Week ' + calendarWeek(week).weekOfYear + ' · ' + spanOf(week);
+  let blocked = false;
+  const snapshot = readAutoSnapshot();
+  if ('error' in snapshot) blocked = true;
+  else if (snapshot.text !== current) { stopTab(); return; }
+  else {
+    try {
+      for (const slot of listSlots()) {
+        if (slot.kind !== 'backup' || slot.promo !== promo) continue;
+        const text = readSlot(slot.id);
+        if (!text) continue;
+        const earlier = recoveryWeek(active, text, SAVE_ID);
+        if (earlier) options.push({ backup: slot.id, text, week: earlier.world.week + 1, details: details(earlier) });
+      }
+    } catch { blocked = true; }
+  }
+  const title = h('h2', { id: 'recovery-title', tabindex: -1 }, 'Recover an earlier week');
+  const notice = h('p', { id: 'recovery-message', class: 'note', role: 'status' });
+  const cancel = h('button', { id: 'recovery-close', class: 'ghost', style: 'min-height: 44px', onclick: () => dialog.close() }, 'Cancel');
+  const choice = h('select', { id: 'recovery-week', 'aria-label': 'Earlier week', style: 'min-height: 44px; width: 100%' },
+    ...options.map(o => h('option', {}, 'Week ' + calendarWeek(o.week).weekOfYear + ', ' + yearName(calendarWeek(o.week).year)))) as HTMLSelectElement;
+  const facts = h('div', { class: 'stack', 'aria-live': 'polite' });
+  const show = () => {
+    const o = options[choice.selectedIndex]!;
+    facts.replaceChildren(h('b', {}, options.length === 1 ? when(o.week) : spanOf(o.week)), h('p', { class: 'note' }, o.details));
+    notice.textContent = '';
+  };
+  choice.onchange = show;
+  if (options.length) show();
+  const create = h('button', { class: 'primary', id: 'recovery-create', style: 'min-height: 44px', onclick: () => {
+    if (!dialog.open || game !== active || stopped()) return;
+    const source = options[choice.selectedIndex]!;
+    const earlier = recoveryWeek(active, source.text, SAVE_ID);
+    if (!earlier) { notice.textContent = 'This backup cannot be opened. Your current game is unchanged.'; return; }
+    const at = Date.now(), run = newRunId(), c = calendarWeek(source.week);
+    const fork = separateCareer(earlier, run, at);
+    const meta = { id: copyId(run), name: fork.world.promotion!.name, scenarioId: fork.scenario.id,
+      savedAt: at, year: civilYear(c.year), week: c.weekOfYear, recovery: { year: civilYear(c.year), week: c.weekOfYear, at } };
+    const result = createRecovery(meta, saveText(fork), { key, current, backup: source.backup, text: source.text });
+    if (result === 'stale') { stopTab(); return; }
+    if (result === 'created') {
+      create.hidden = true;
+      choice.disabled = true;
+      cancel.textContent = 'Done';
+      notice.textContent = 'Separate career created. Find it under Recovered careers in Load Game. Your current game is still open.';
+      cancel.focus();
+    } else {
+      notice.textContent = (result === 'full' ? 'There is no room in this browser.' : result === 'changed'
+        ? 'The backup changed. Close this preview and choose again.' : 'This browser could not create a separate career.')
+        + ' Your current game is unchanged.';
+    }
+  } }, 'Create separate career');
+  const dialog = h('dialog', { id: 'recovery-dialog', class: 'file-dialog', 'aria-labelledby': 'recovery-title', onclose: () => {
+    dialog.remove();
+    if (!stopped()) (document.getElementById(back) ?? document.getElementById(phoneNow() ? 'more-open' : 'menu-open'))?.focus();
+  } },
+    h('span', { class: 'label' }, profile().shortName + ' · ' + scenarioTitle(active.scenario.id)), title,
+    h('section', { class: 'stack' }, h('h3', {}, storageWarning ? 'Current game · Unsaved changes' : 'Current game'),
+      h('b', {}, when(active.verdict ? active.world.week : active.world.week + 1)), h('p', { class: 'note' }, details(active))),
+    blocked ? h('p', { class: 'msg bad', role: 'alert' }, 'This browser could not read the backups. Your game is still open.')
+      : options.length ? [h('section', { class: 'stack' }, h('h3', {}, 'Earlier week'), options.length > 1 ? choice : null, facts),
+        h('p', {}, 'The copy starts here with its own saves. Your current game stays open.'),
+        h('p', { class: 'note' }, 'The copy cannot earn campaign wins or unlocks.')] :
+        h('p', {}, 'No earlier weekly backup of this career can be opened here.'),
+    notice, h('div', { class: 'row' }, !blocked && options.length ? create : null, cancel)) as HTMLDialogElement;
+  // A phone rotation rebuilds #app. Keep the preview and the selected week on screen.
+  document.body.append(dialog);
+  dialog.showModal();
+  title.focus();
+}
+
+/** A stale tab can export its own unfinished work, never write over the other tab. */
+function stoppedScreen(status: SaveStatus): HTMLElement {
+  const atRisk = status.current !== status.confirmed?.text && status.current !== status.confirmed?.resumed;
+  const reload = () => window.location.reload();
+  const ask = h('div', { id: 'reload-confirm', hidden: true },
+    h('p', {}, 'Reload and lose the unsaved changes in this tab?'),
+    h('div', { class: 'row' }, h('button', { id: 'keep-stopped', onclick: () => {
+      ask.hidden = true;
+      document.getElementById('reload-tab')?.focus();
+    } }, 'Keep this tab open'), h('button', { class: 'danger', id: 'discard-stopped', onclick: reload }, 'Discard and reload')));
+  const note = h('p', { role: 'status', class: 'note' });
+  return h('section', { class: 'panel desk stale-tab', 'aria-labelledby': 'stale-title' },
+    h('h2', { id: 'stale-title', tabindex: -1 }, 'This game is open in another tab'),
+    h('p', {}, 'The local save changed in another tab. This tab has stopped saving.'),
+    atRisk ? h('p', { role: 'alert', class: 'msg bad' }, 'Your unsaved changes are still in this tab. Export them before you reload.') : null,
+    h('div', { class: 'row' },
+      atRisk ? h('button', { id: 'export-stopped', class: 'primary', onclick: (e: Event) => {
+        runExport(e.currentTarget as HTMLButtonElement, status.current, fileName(infoOf(JSON.parse(status.current))), (m) => { note.textContent = m; });
+      } }, 'Export current game') : null,
+      h('button', { class: atRisk ? 'secondary' : 'primary', id: 'reload-tab', onclick: () => {
+        if (!atRisk) { reload(); return; }
+        ask.hidden = false;
+        document.getElementById('keep-stopped')?.focus();
+      } }, 'Reload')), ask, note);
 }
 
 /**
@@ -2090,8 +2305,7 @@ function newGame(seed: number, drafted?: Drafted, inherit?: RunRules, started?: 
       if (promoId) game.promo = { id: promoId, begun: Date.now() };
       game.stars = sampleStars(undefined, world, world.week);
       savedWeek = null;
-      otherTab = false;
-      lastWritten = old;
+      openAutosave(old);
       if (testId === null) try { localStorage.setItem(LAST_KEY, String(seed)); } catch { /* a convenience only */ }
       rejectedSave = null;
       resetViews();
@@ -2720,7 +2934,10 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekR
   // Its result is the first week's: a later week played (Play ahead, the Office's Delegate) ends the guide (the 0.64.0
   // playtest: it lingered to the Classic unless dismissed).
   if (g.guide?.step === 'result') { delete g.guide; setFlag(GUIDE_KEY); setup.guide = false; }
-  else if (g.guide) g.guide = { step: 'result' };
+  else if (g.guide) {
+    g.guide = { step: 'result' };
+    if (!rebuilding && tipsOn === undefined) setTips(true);
+  }
   const forecast = g.forecast?.week === g.world.week + 1 ? g.forecast.value : undefined;
   delete g.forecast;
   const rep = weekReport(g.world, result, rebuilding ? 'rebuild' : 'live', {
@@ -2871,7 +3088,7 @@ let frameContent: readonly Node[] | null = null;
 function refreshFrame(): void {
   const app = document.getElementById('app');
   // Only the frame's root in #app: no dialog beside it, and not the stale-tab screen in its place.
-  if (!app || !frameContent || !game || otherTab || (screen !== 'play' && screen !== 'end') || app.childElementCount !== 1 || app.firstElementChild?.id !== 'frame-root') return;
+  if (!app || !frameContent || !game || stopped() || (screen !== 'play' && screen !== 'end') || app.childElementCount !== 1 || app.firstElementChild?.id !== 'frame-root') return;
   const frame = frameProps();
   mountApp(app, { inGame: true, content: frameContent, ...frame });
   // Editing a time in place can turn Approve into Fix the card, or back again.
@@ -2893,11 +3110,8 @@ function renderScreen(): void {
   const newDecision = focusDesk;
   focusDesk = false;
   // A tab whose game was moved on in another tab stops here: nothing it does would be kept (I141).
-  if (otherTab && game && (screen === 'play' || screen === 'end')) {
-    app.replaceChildren(h('section', { class: 'panel desk stale-tab', 'aria-labelledby': 'stale-title' },
-      h('h2', { id: 'stale-title', tabindex: -1 }, 'This game is open in another tab'),
-      h('p', {}, 'It was saved from another tab after this one, so this tab has stopped: anything done here wouldn\'t be kept. Reload to pick up where the other tab left off.'),
-      h('div', { class: 'row' }, h('button', { class: 'primary', id: 'reload-tab', onclick: () => window.location.reload() }, 'Reload'))));
+  if (stopped() && game && (screen === 'play' || screen === 'end')) {
+    app.replaceChildren(stoppedScreen(localSave!));
     document.getElementById('stale-title')?.focus();
     return;
   }
@@ -3183,7 +3397,10 @@ function settingsScreen(): HTMLElement[] {
       showAudio?.mixer.mute(!on);
     }),
     sw('motion-toggle', 'Motion', motionOn(), motionOn() ? 'Scenes play once, then hold still.' : 'Scenes are drawn still.', () => setMotion(!motionOn())),
-    h('p', { class: 'note', role: 'status' }, sound.temporary() || motion.temporary() ? 'Changes last until you reload.' : 'Saved in this browser.')]
+    sw('tips-toggle', 'Later tips', !!tipsOn, 'Show short explanations after the first week. Dismissed tips stay in the lesson book.', () => setTips(!tipsOn)),
+    detailsBox('guide-library', 'Lesson book', [...Object.values(basics), ...Object.values(situations)].map(([title, text]) =>
+      h('div', {}, h('h4', {}, title), h('p', {}, text)))),
+    h('p', { class: 'note', role: 'status' }, temporaryTips || sound.temporary() || motion.temporary() ? 'Changes last until you reload.' : 'Saved in this browser.')]
     : settingsTab === 'about' ? [h('div', { class: 'title-foot', id: 'title-foot' },
       h('p', { class: 'num', id: 'build-stamp' }, `Build ${BUILD_STAMP}`),
       h('p', { id: 'privacy-note' }, betaMe
@@ -3313,7 +3530,10 @@ function loadRaw(text: string, fromAuto = false, from?: string): void {
   // promotions (`from`: the promotion its slot names), never the story's, where the next boot would move it again as a
   // duplicate (F9); else the story's. The autosave being resumed is already under its own.
   if (testId === null && !fromAuto) useKey(loadKeyFor(s, { from, current: { key: autosaveKey(), game: game ? gameKey(game) : null }, newId: newPromotionId }));
-  const cur = readAuto();
+  const snapshot = readAutoSnapshot();
+  if ('error' in snapshot) { fail("This browser can't read the current save. Nothing was replaced."); return; }
+  const cur = snapshot.text;
+  if (fromAuto && cur !== text) { fail('The autosave changed in another tab. Open it again to continue.'); return; }
   const keep = new Set<string>();
   // Rebuilt by this load (not a save that was rebuilt once and kept: `rebuilt` is where it came from, Codex R8).
   const migrating = infoOf(parsed).status === 'rebuild';
@@ -3329,8 +3549,10 @@ function loadRaw(text: string, fromAuto = false, from?: string): void {
     keep.add(b);
   }
   rejectedSave = null;
-  otherTab = false;
-  lastWritten = cur;
+  // Validation may reorder fields. Keep the original text for stale-tab checks and the untouched
+  // validated position for comparison, before settling any award or accepting a repair.
+  const resumed = fromAuto && !migrating && !s.dropped ? saveText(s) : undefined;
+  openAutosave(cur, snapshot.savedAt, resumed);
   heldBackups = keep;
   resume(s);
   save();
@@ -3367,7 +3589,7 @@ function deleteRow(id: string): void {
   if (!id.startsWith('promo-')) { deleteSlot(id); return; }
   const pid = id.slice(6);
   deletePromotion(pid);
-  if (autosaveKey() === PROMO_PREFIX + pid) { game = null; savedWeek = null; lastWritten = null; selectLast(); }
+  if (autosaveKey() === PROMO_PREFIX + pid) { game = null; savedWeek = null; localSave = null; selectLast(); }
 }
 /** A save's text with the name it's exported under, so an import comes back under the same name (D133). */
 function withName(text: string, name: string | null): string {
@@ -3466,6 +3688,7 @@ function loadScreen(): HTMLElement[] {
           h('dt', {}, 'Difficulty'), h('dd', {}, p.difficulty),
           i.territory !== null ? [h('dt', {}, 'Territory'), h('dd', { class: 'num' }, String(i.territory))] : null,
           i.stage ? [h('dt', {}, 'Where you left it'), h('dd', {}, i.stage)] : null,
+          r.meta?.recovery ? [h('dt', {}, 'Recovered from'), h('dd', {}, 'Week ' + r.meta.recovery.week + ', ' + r.meta.recovery.year + ' · ' + dateLongLocal(r.meta.recovery.at))] : null,
           begunOf(r.parsed) ? [h('dt', {}, 'Begun'), h('dd', {}, begunOf(r.parsed)!)] : null,
           h('dt', {}, 'Last played'), h('dd', {}, playedWhen(r.savedAt, now))),
         status ? h('p', { class: 'note sp-status' }, status) : null,
@@ -3497,7 +3720,12 @@ function loadScreen(): HTMLElement[] {
   };
   const byId = new Map(full.map((r) => [r.id, r]));
   const items: HTMLElement[] = [];
-  const promoRows = full.filter((r) => r.kind === 'promo');
+  const recovered = full.filter((r) => r.kind === 'promo' && r.meta?.recovery);
+  if (recovered.length) {
+    items.push(h('li', { class: 'load-group load-group-top', role: 'presentation' }, h('h3', {}, 'Recovered careers')));
+    for (const r of recovered) items.push(row(r));
+  }
+  const promoRows = full.filter((r) => r.kind === 'promo' && !r.meta?.recovery);
   if (promoRows.length) { items.push(h('li', { class: 'load-group load-group-top', role: 'presentation' }, h('h3', {}, 'Promotions'))); for (const r of promoRows) items.push(row(r)); }
   let others = false;
   for (const g of groups) {
@@ -4157,13 +4385,16 @@ function frameBrand(): FrameBrand {
     dates: h('div', { class: 'tb-title' }, h('span', { class: 'promo' }, p?.name ?? 'Out of business'),
       h('span', { class: 'tb-when' }, h('span', { class: 'tb-week' }, 'Week ', h('b', { id: 'mast-week' }, `${c.weekOfYear}`)), ' ',
         h('span', { id: 'mast-dates' }, `${spanOf(c.week).replace(/, \d{4}$/, '')}, ${yearName(c.year)}${c.isTentpole ? ` · ${classicShort()}` : c.isBigShowWeek ? ' · big show week' : ''}`)),
+      saveIndicator(),
       // A standalone story opened from a promotion carries the way back (Promotion Mode §5.4).
       ((rp) => (rp && !inPromotion() ? h('button', { class: 'link quiet', id: 'back-to-promotion', onclick: () => backToPromotion(rp) }, `Back to ${rp.name} · Week ${rp.week}`) : null))(returnPoint())),
     nextShow: screen === 'play' ? nextShowLink(shown) : null,
     menu: [
       h('p', { class: 'menu-facts' }, h('span', { class: 'note', id: 'mast-level' }, `Territory ${w.identity.seed}${level() === 'standard' ? '' : ` · ${level() === 'easy' ? 'Easy' : 'Hard'}`}`),
         runStyle() ? h('span', { class: 'note mast-style', id: 'mast-style', title: styleSentence(runStyle()!) }, styleLabel(runStyle()!)) : null),
+      h('span', { class: 'note', id: 'save-time' }, lastSaveLine()),
       h('button', { class: 'link', id: 'save-as', onclick: openSaveAs }, 'Save as…'),
+      ...(!inTest() ? [h('button', { class: 'link', id: 'recovery-menu', onclick: () => recoveryPreview(back()) }, 'Recovery options')] : []),
       h('button', { class: 'link', id: 'feedback-open', onclick: () => openFeedback(back()) }, 'Feedback'),
       h('button', { class: 'link to-menu', id: 'to-menu', title: storageWarning ? 'Your game isn\'t saved: you\'ll be asked first' : 'Your game is saved', onclick: () => leaveFinale(() => goTitle('continue')) }, ic('home'), 'Main menu')],
   };
@@ -4245,7 +4476,8 @@ function openingPair(d: CardsDecision, [a, b]: readonly [string, string]): HTMLE
 // A compact read of the live decisions, always edited and approved through the regular desks.
 function openingReview(d: CardsDecision): HTMLElement {
   const o = game!.answers.owner!, budget = o.eventBudget;
-  const { matches } = cardsRules(d).latest().loop;
+  const card = cardsRules(d).latest().loop;
+  const { matches } = card;
   return h('section', { id: 'demo-review', class: 'stack', 'aria-labelledby': 'home-title' },
     h('header', {}, h('p', { class: 'label' }, circuitWord(), ' · ', spanOf(d.view.calendar.week)),
       h('h2', { id: 'home-title', tabindex: -1 }, 'Review the week')),
@@ -4255,6 +4487,10 @@ function openingReview(d: CardsDecision): HTMLElement {
         h('div', {}, h('h3', {}, 'The Office'), h('p', { class: 'num' }, officeLine(o)),
           budget ? h('p', { class: 'note num' }, dollars(budget.production), ' production · ', dollars(budget.promotion), ' promotion') : null),
         h('button', { class: 'secondary tap44', id: 'change-office', onclick: reopenOffice }, 'Edit the Office')),
+      game!.guide ? lesson('guide-office-review', 'What the Office figures mean', [officeLesson(level(), {
+        price: o.ticketPrice ?? game!.world.promotion!.ticketPrice, commitment: budget ? budget.production + budget.promotion : undefined,
+        crowd: cardForecasts(d, card)?.fMine?.crowd,
+      })]) : null,
       h('div', { class: 'demo-deal' }, h('h3', {}, 'Monday to Friday'),
         h('button', { class: 'secondary tap44', id: 'demo-edit', onclick: toCard }, 'Edit the card')),
       h('ol', { class: 'plain' }, [...matches].reverse().map((m, i) => {
@@ -4290,7 +4526,8 @@ function playScreen(): HTMLElement[] {
 }
 /** What stands above the page in the frame: the storage warning, an unsaved finale, the playtest banner, the start notice. */
 function banners(): HTMLElement[] {
-  return [storageWarning ? h('p', { class: 'msg bad', role: 'alert' }, storageWarning) : null,
+  return [saveWarning(),
+    localSave?.backupFailed ? h('p', { class: 'msg warn', role: 'alert', id: 'backup-warning' }, 'The last weekly backup could not be kept.') : null,
     unsavedPanel(),
     testBanner(),
     game ? noticeLine() : null].filter((x): x is HTMLElement => x !== null);
@@ -4514,7 +4751,7 @@ const atCardsStep = (): boolean => step?.kind === 'decision' && step.decision.ki
 /** The panel's state gone, with nothing rendered: an answer, a tab, or the builder took its place. */
 function dropPanel(): void { panel = null; panelOpener = null; panelCall = null; }
 /**
- * Open a panel over Home (spec §3): `opener` is where focus goes back when it closes without an answer, `call` the call
+ * Open a panel (spec §3): `opener` is where focus goes back when it closes without an answer, `call` the call
  * it answers (it closes once that call is gone). The builder never goes in a panel (A2): at the cards step a request
  * for the step's desk goes to the Card tab; at the run, the Ready desk is Home's.
  */
@@ -4526,7 +4763,9 @@ function openPanel(k: PanelKey, opener: string, call: Call | null = null, focus 
   if (k === 'step' && step?.kind === 'done') { dropPanel(); view = 'home'; dialogFor = null; focusDesk = true; render(); return; }
   panel = k; panelOpener = opener; panelSerial++; panelWeek = game?.world.week ?? -1;
   panelCall = call ? { key: call.key, stamp: call.stamp, title: call.title } : null;
-  view = 'home';
+  // Keep the Card's headliner link and the bout being edited behind the shortlist.
+  const fromCard = view === 'card' && k === 'headliner' && opener === 'plan-december';
+  if (!fromCard) view = 'home';
   dialogFor = null;
   focusAfter = focus;
   render();
@@ -4536,12 +4775,13 @@ function openPanel(k: PanelKey, opener: string, call: Call | null = null, focus 
  * headliner's panel, the belt's and the station's in the goals' (the date tile's own choice, `hubModel`).
  */
 const SECTION_PANEL: Record<'headliner' | 'champion' | 'station', PanelKey> = { headliner: 'headliner', champion: 'goals', station: 'goals' };
-/** A link to one of those sections (an Office priority): its panel over Home, the focus on the section; closed, back to `opener`. */
+/** A link to one of those sections (an Office priority): focus on the section, then back to `opener` on close. */
 function toSection(id: keyof typeof SECTION_PANEL, opener: string): void { openPanel(SECTION_PANEL[id], opener, null, id); }
 /** ✕ or Escape: the panel closes without an answer, and focus goes back to the call that opened it (spec §3, §9). */
 function closePanel(): void {
   if (!panel) return;
-  const back = panelOpener;
+  // Once the pair is chosen the Card no longer offers Choose a headliner.
+  const back = view === 'card' && panelOpener === 'plan-december' && headlinerPlan() ? 'desk-title' : panelOpener;
   dropPanel();
   focusAfter = back;
   render();
@@ -8768,7 +9008,7 @@ function beginDetour(): void {
   const id = g.promo!.id;
   const ok = save();
   const back = readPromotion(id);
-  if (!ok || back === null || back !== lastWritten) { fail(); return; }
+  if (!ok || back === null || back !== localSave?.confirmed?.text) { fail(); return; }
   setReturn({ id, name: g.world.promotion?.name ?? 'Promotion', week });
   detourSet = true;
   detourAsk = { kind: 'confirm', week };
@@ -8948,7 +9188,10 @@ function replySlip(l: DeskLetter): HTMLElement {
   // The week's own step answered on its letter keeps the week's Delegate… beside the reply (the desk isn't drawn for it),
   // so handing the week to the office and playing ahead stay a tap away.
   const menu = d && (l.kind === 'renewal' || l.kind === 'refusal') && d.kind === l.kind && d.key === l.key && !l.stamp ? h('div', { class: 'row end reply-delegate' }, delegateMenu(`${game!.world.week}:${d.key}`)) : null;
-  return h('section', { class: `reply-slip${l.stamp ? ' answered' : ''}`, ...(l.waiting ? { id: l.kind === 'underpaid' ? `reply-${domId(l.key)}` : `reply-${l.kind}` } : {}), 'aria-label': 'Your reply' }, stamp, l.kind === 'renewal' ? renewalGroup(l.key) : null, body, menu);
+  return h('section', { class: `reply-slip${l.stamp ? ' answered' : ''}`, ...(l.waiting ? { id: l.kind === 'underpaid' ? `reply-${domId(l.key)}` : `reply-${l.kind}` } : {}), 'aria-label': 'Your reply' }, stamp,
+    !l.stamp && l.kind === 'underpaid' ? laterTip('contract', domId(l.key)) : null,
+    l.waiting && !l.stamp && (l.kind === 'belt' || l.kind === 'proposal') ? laterTip('title', domId(l.key)) : null,
+    l.kind === 'renewal' ? renewalGroup(l.key) : null, body, menu);
 }
 /** The dressing room's reply is local to the open letter. Only Apply changes the week's Office. */
 function groupPaySlip(people: ReturnType<typeof payWriters>): HTMLElement {
@@ -11444,14 +11687,39 @@ function refreshCoach(coach: HTMLElement | null): void {
   document.getElementById('guide-coach')?.replaceWith(coach);
   outlineGuide();
 }
-function priceCoach(price: number): HTMLElement | null {
-  if (game?.guide?.step !== 'price') return null;
-  return guideCoach(game.demoOpening ? 'Office' : 'Step 1 of 4 · Office', guidePrice(price), 'price',
-    h('details', { class: 'note', id: 'guide-price-help' }, h('summary', {}, 'How price affects the gate'),
-      h('p', {}, 'A higher price earns more a seat but draws fewer people.')));
+function lesson(id: string, title: string, lines: string[]): HTMLElement {
+  return detailsBox(id, title, lines.map(line => h('p', {}, line)));
+}
+
+/** Only on the relevant screen. No extra decision, week stop or change to a saved career. */
+function laterTip(key: Tip, suffix?: string): HTMLElement | null {
+  const id = 'tip-' + key + (suffix ? '-' + suffix : ''), storage = 'payoff-tip-' + key;
+  if (!tipsOn || !game || game.guide || !game.reports.length || dismissedTips.has(key) || flag(storage)) return null;
+  const [title, text, advice] = situations[key];
+  const dismiss = (e: Event) => {
+    dismissedTips.add(key);
+    setFlag(storage);
+    const box = (e.currentTarget as HTMLElement).closest('aside')!;
+    const parent = box.parentElement!;
+    document.querySelectorAll(`[data-tip="${key}"]`).forEach(node => node.remove());
+    if (!parent.hasAttribute('tabindex')) parent.tabIndex = -1;
+    parent.focus({ preventScroll: true });
+  };
+  return h('aside', { class: 'coach later-tip', id, 'data-tip': key, 'aria-label': title },
+    h('div', { class: 'row coach-head' }, h('b', {}, title), h('button', { class: 'link tap44', 'aria-label': `Got it · ${title}`, onclick: dismiss }, 'Got it')),
+    h('p', {}, text), level() === 'easy' ? h('p', {}, h('b', {}, Cap(bookerName())), ` says, “${advice}”`) : null);
+}
+function priceCoach(v: OwnerView, o: OwnerDraft): HTMLElement | null {
+  if (!game?.guide || (game.guide.step !== 'price' && !game.demoOpening)) return null;
+  return guideCoach(game.demoOpening ? 'Office' : 'Step 1 of 4 · Office', guidePrice(o.price), 'price',
+    lesson('guide-price-help', 'How price affects the gate', [priceLesson(v, o)]));
+}
+function priceLesson(v: OwnerView, o: OwnerDraft): string {
+  return officeLesson(level(), { price: o.price, crowd: roadForecast(v, o.price).f?.crowd,
+    commitment: isEventBudgetWeek(v.calendar, C) ? ownerTotal(o) * 100 : undefined });
 }
 // A discarded or reopened main event returns to step 2 even if the save records a previous lock.
-function boutCoach(why: LockWhy | null): HTMLElement | null {
+function boutCoach(why: LockWhy | null, effect?: string): HTMLElement | null {
   const b = builds[cardTab];
   if (!game?.guide || b?.active !== 0) return null;
   const key = why?.key ?? null;
@@ -11463,32 +11731,44 @@ function boutCoach(why: LockWhy | null): HTMLElement | null {
     : to ?? (b.call ? 'call-lock' : 'lock-bout');
   const title = !game.demoOpening ? 'Step 2 of 4 · Main event'
     : key === 'winner' || key === 'pick-pair' || key === 'pick-one' ? 'Step 1 of 4 · Main event' : 'Step 2 of 4 · Finish';
+  const pick = b.slots[0];
+  const detail = effect ?? finishLesson(pick?.finish, level());
   return guideCoach(title,
-    game.demoOpening && b.call && !key ? 'Review the week before you run it.' : guideBout(key), target);
+    game.demoOpening && b.call && !key ? 'Review the week before you run it.' : guideBout(key), target,
+    lesson('guide-finish', 'What the finish changes', [`${Cap(bookerName())} says, “${detail}”`]));
 }
 function cardCoach(action?: NextAction | null): HTMLElement | null {
   if (!game?.guide || game.guide.step === 'result' || !step || (step.kind !== 'done' && !atCardsStep())) return null;
   const title = !game.demoOpening ? 'Step 3 of 4 · Undercard'
     : builds.loop ? 'Undercard' : 'Step 3 of 4 · Review';
   const b = builds[cardTab];
+  const help = lesson('guide-card', 'Who books the rest?', [basics.card[1],
+    ...(level() === 'easy' ? [`${Cap(bookerName())} says, “I’d give a newcomer a spot early and save a visiting star’s dates for a big house.”`] : []),
+    b ? `${b.slots.filter(s => s?.locked).length} of ${b.slots.length} bouts locked on this card. You can still edit before approval.`
+      : 'The running order is filled in. You can still change it before you run the week.']);
   if (b) {
     if (b.active === 0) return null;
     const open = b.slots.filter(s => !s?.locked).length;
-    if (!open) return guideCoach(title, handoffLabel(0, b.slots.length, bookerName()), 'complete-card');
-    return guideCoach(title, guideCard({ open, booker: Cap(bookerShort(bookerName())) }), 'complete-card');
+    if (!open) return guideCoach(title, handoffLabel(0, b.slots.length, bookerName()), 'complete-card', help);
+    return guideCoach(title, guideCard({ open, booker: Cap(bookerShort(bookerName())) }), 'complete-card', help);
   }
   if (builds.loop || builds.big) return null;
   if (action === undefined) {
     const wf = weekFacts();
     action = weekAction(wf, callsFor(wf));
   }
-  return action ? guideCoach(title, guideCard(action), action.id) : null;
+  return action ? guideCoach(title, guideCard(action), action.id, help) : null;
 }
 function resultCoach(): HTMLElement | null {
   const line = guideResult(game!.scenario.id, titleOf(game!.world)?.crowning, !!headlinerPlan());
-  if (!line) return null;
+  const r = game!.reports.at(-1);
+  if (!r) return null;
+  const lines = reviewLesson(r, level());
+  const goal = goalLine();
+  if (goal) lines.push(goal);
   return h('aside', { class: 'coach coach-line', id: 'guide-coach', 'aria-label': 'Guide', 'data-target': 'week-headline' },
-    h('p', {}, h('b', {}, 'Step 4 of 4 · Results. '), line, ' ', h('button', { class: 'secondary tap44', id: 'guide-done', onclick: guideEnd }, 'Done')));
+    h('p', {}, h('b', {}, 'Step 4 of 4 · Results. '), line ?? 'Review the week in the Books.', ' ', h('button', { class: 'secondary tap44', id: 'guide-done', onclick: guideEnd }, 'Done')),
+    lesson('guide-results', 'What changed this week?', lines));
 }
 
 const NO_PLAN: RecoveryPlan = { storyAngle: false, suspendWeeks: 0, makeItRight: false, fire: false };
@@ -12108,6 +12388,7 @@ function commissionSection(v: OwnerView, o: OwnerDraft, p: OwnerDecisions, set: 
   const pick = o.commission ?? { name: FIRST_CHAMPION.name, crowning: career ? (dates.includes(SUGGESTED_CROWNING) ? SUGGESTED_CROWNING : dates[0] ?? now + 1) : dates.find((wk) => wk >= FIRST_CHAMPION.crownWeek) ?? dates[0] ?? now + 1 };
   const last = !career && pick.crowning >= FIRST_CHAMPION.endWeek;
   return h('div', { class: 'form-sub', id: 'commission' }, h('h3', {}, 'The championship'),
+    dates.length ? laterTip('title') : null,
     career ? h('p', { class: 'note', id: 'commission-note' }, proposalNow(game!.world) === 'quiet'
       ? 'Stan\'s proposal for a championship is on the desk again: name the belt and pick its crowning night, or say Not yet once more.'
       : game?.promo?.proposal === 'later' ? 'Put off for now: Stan\'s proposal is filed under Letters and comes back at each month\'s show. Tick the box to announce it after all.'
@@ -12277,6 +12558,8 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
   /** Typing in a budget field updates the figures in place, so the Confirm button stays put for the next click. */
   const refreshBudget = () => {
     const lift = document.getElementById('lift'), sum = document.getElementById('budget-total'), btn = document.getElementById('confirm-owner') as HTMLButtonElement | null;
+    const note = document.querySelector('#guide-price-help p');
+    if (note) note.textContent = priceLesson(v, o);
     if (lift) lift.textContent = liftText(o.production);
     if (sum) { sum.textContent = totalLine(); sum.title = totalLine(); sum.className = `form-total form-value num ${over() ? 'error' : ''}`; }
     if (btn) btn.disabled = ownerOver(d, o) || unanswered();
@@ -12345,7 +12628,7 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
   return h('div', { class: 'stack' },
     officeStatus(v, gate4),
     h('div', { class: 'form sheet', id: 'office-sheet' },
-      priceCoach(o.price),
+      priceCoach(v, o),
       // The road price and what it does on one line (the text pilot, TEXT-PLAN §3): the control, then the consequence;
       // what the consequence rests on, and the rent, one click away.
       ((gl, rows, warns, assume, road, change, strips) => h('div', { class: 'form-row', id: 'price-row' },
@@ -13192,6 +13475,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     };
     return h('div', { class: 'stack', id: `${which}-card`, hidden: which !== active },
       builds.loop || builds.big ? ((main) => showArt(card.kind, main ? main.wrestlers : null))(ms[ms.length - 1]) : null,
+      big && !calling() ? [laterTip('major'), belt ? laterTip('title') : null] : null,
       h('div', { class: 'card-head' },
         h('div', { class: 'stack', style: 'gap: 2px' },
           h('div', { class: 'row', style: 'gap: 12px; align-items: baseline' },
@@ -13371,6 +13655,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       h('button', { class: 'primary', id: 'ideas-lock', disabled: w !== null, ...(w ? { 'aria-describedby': 'why-ideas-lock' } : {}), onclick: lock, title: `${lastOpen ? 'Lock & finish card' : 'Lock & next'} (${LOCK_KEY_LONG})` }, ic('lock', 14), lastOpen ? 'Lock & finish card' : 'Lock & next'),
       w ? whyNote('ideas-lock', w.text.replace(/\.$/, ''), nextTo(w) ?? undefined) : null];
     const over = otherMin + minNow() > hardRoom;
+    // A length edit keeps the chosen finish and updates its heat estimate without replacing the input.
+    let finishHelp: (() => string) | undefined;
     /** Typing a length updates the time and the lock button in place, so the field keeps what's typed. */
     const refreshBout = () => {
       const t = document.getElementById(`${which}-time`), w = whyNot(), y = document.getElementById('lock-why'), btn = document.getElementById('lock-bout') as HTMLButtonElement | null;
@@ -13379,7 +13665,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       if (ts) { ts.textContent = `${otherMin + minNow()}/${room} min`; ts.className = `runtime-short ${otherMin + minNow() > hardRoom ? 'error' : 'note'}`; }
       if (y) { y.textContent = ` · ${w?.text ?? readyLine()}`; y.className = whyClass(w); }
       if (btn) btn.disabled = w !== null;
-      refreshCoach(boutCoach(w));
+      refreshCoach(boutCoach(w, finishHelp?.()));
       document.getElementById('ideas-lock-wrap')?.replaceChildren(...ideasLock(w).filter((x): x is HTMLElement => x !== null));
       document.getElementById('goto-next-wrap')?.replaceChildren(...(nextLink(w) ?? []));
       const forecast = activeForecast(), warnings = document.getElementById('bout-warnings');
@@ -13792,10 +14078,18 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         h('summary', {}, h('span', { class: 'step-n' }, '2'), 'Stipulation ', h('span', { class: 'note' }, s.stip !== undefined ? `· ${stipName(s.stip)}` : `· the booker's call: ${stipName(stipCall?.stip)}`)),
         h('div', { class: 'step-options', style: `--cols: ${stipOpts.length}` }, stipOpts),
         ((u) => (u ? whyNote('step-stip', u[0], u[1]) : null))(sopts.map((o) => (o.enabled || !o.why || (base.kind === 'loop' && o.kind !== 'falls') ? null : unlock(o.why, 'stip'))).find(Boolean) ?? null)) : null;
+      if (game!.guide && b.active === 0) {
+        finishHelp = () => finishLesson(s.finish, level(), {
+          winner: s.plannedWinner ? name(s.plannedWinner) : undefined,
+          gain: easy && s.plannedWinner && s.finish && s.finish !== 'draw' ? swing(s.plannedWinner, s.finish) : undefined,
+          canDraw: fopts.some(o => o.finish === 'draw' && o.enabled),
+          heat: s.finish && !blind() ? pairHeat(s.blowoff === true, s.finish) : null,
+        });
+      }
       return [
         // Direct controls (D146): all three always open, any order; the chosen option stays pressed in place.
         prem && !blind() ? h('p', { class: 'note premise-bout', id: 'premise-bout' }, h('b', {}, `Sold as ${PREMISE_TITLE[prem.premise.kind]}. `), premLine!.replace(/^Sold as [^:]+: /, '').replace(/^./, (c) => c.toUpperCase())) : null,
-        boutCoach(lockWhy),
+        boutCoach(lockWhy, finishHelp?.()),
         step(1, 'step-winner', 'Winner', s.finish !== 'draw', 'None: a draw goes to the time limit with both still standing.', winnerOpts, winWhy),
         stipStep,
         note ? h('p', { class: 'note pick-note', id: 'pick-note', role: 'status' }, note) : null,
@@ -14138,6 +14432,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
           h('p', { class: 'note num', id: 'call-format' }, format),
           blowoff),
         bookingIntro(d, latest(), pair[0], pair[1], which + '-call'),
+        show ? [laterTip('major'), bookingBelt(titleOf(game!.world), d.view) ? laterTip('title') : null] : null,
         ...steps,
         // His warnings on the main event and his crowd note, as his running order shows them (the 0.64.0 playtest).
         ...warnNodes(cardWarnings(which, warnMain).get(cardOf(which).matches.length - 1)),
@@ -16070,7 +16365,7 @@ function refusalSlip(d: Extract<Decision, { kind: 'refusal' }>): HTMLElement {
     ['call_bluff', `Call ${x.his} bluff`, `Keep the finish. ${x.He} may double-cross you in the ring.`],
   ];
   // The slip from the switchboard says who called (audit pass 2): the reply says where, and what each answer does.
-  return h('div', { class: 'stack', id: 'refusal' },
+  return h('div', { class: 'stack', id: 'refusal' }, laterTip('refusal'),
     h('p', { class: 'note', id: 'refusal-where' }, where, blowoff ? ' · a feud\'s blowoff' : ''),
     affected,
     h('blockquote', { class: 'advice' }, bookerFace(), h('p', {}, `“${plainName(advice.reason)}”`), h('p', { class: 'note' }, `${bookerName()}, your booker`)),
@@ -16617,7 +16912,7 @@ function resultsScreen(r: WeekReport): HTMLElement {
     ringScene(r),
     titleWall(r),
     frontPage(r),
-    game?.guide?.step === 'result' ? resultCoach() : null,
+    game?.guide?.step === 'result' ? resultCoach() : r.week > game!.scenario.startWeek ? tipsFor(r).map(key => laterTip(key)) : null,
     weekReview(r, null, { headline: false }),
     weekReportPanel(r, false, 'night', true),
     actionBar({ where: 'results', status: resultsNextOf(r).kind === 'week' ? [h('p', { class: 'ab-next', id: 'results-next' }, weekLabel(game!.world.week + 1).replace(/^Year \d+ · /, ''))] : [], actions: [
@@ -16740,13 +17035,86 @@ function lastShow(week: number, classicOnly = false) {
   return report ? report.nights.find(n => classicOnly ? n.kind === 'tentpole' : n.kind !== 'loop') ?? null : undefined;
 }
 
-function finalGoals(v: ScenarioVerdict, folded: boolean, gained: number, detail: (goal: GoalResult) => string = g => g.detail): HTMLElement {
+function foldReason(folded: boolean): HTMLElement | null {
+  return folded ? h('p', {}, `${tentpoleWords(weekLabel(game!.world.week))} · The office ran out of money.`) : null;
+}
+
+/** Keep the saved mark. A missing report can hide a measurement but can't reverse the decision. */
+function verdictRow(goal: GoalResult, body: Child, link?: Child, id?: string, role?: RouteRole) {
+  const other = role === 'other', met = role === 'met' || goal.met;
+  return h('div', { id, 'data-goal': goal.id, class: `goal ${other ? 'other' : met ? 'met' : 'miss'}` },
+    h('i', { role: 'img', 'aria-label': other ? 'Other route' : met ? 'Met' : 'Missed' }, other ? '·' : met ? '✓' : '✗'),
+    h('div', {}, body), link);
+}
+
+/** Supporting accounts and reports stay on this page. A link to a bout opens the existing file. */
+function verdictLink(label: string, selector: string) {
+  return h('button', { class: 'link', onclick: () => {
+    const el = document.querySelector<HTMLElement>(selector);
+    if (!el) return;
+    if (el instanceof HTMLDetailsElement) { showNight(el.id); return; }
+    el.tabIndex = -1;
+    el.focus();
+    el.scrollIntoView({ block: 'center' });
+  } }, label);
+}
+
+function finalCard(show: Night | null | undefined) {
+  const g = game!, last = g.reports.at(-1);
+  return show && last?.week === g.scenario.endWeek ? verdictLink('Show card', `#${nightId(last, show.day)}`) : null;
+}
+
+function cashVerdict(goal: GoalResult) {
+  const g = game!, opening = g.scenario.startCash;
+  const report = g.reports.find(r => r.week === g.world.week);
+  const balance = g.world.promotion?.cash ?? report?.cashAfter;
+  const result = balance === undefined ? null : cashProgress(balance, opening);
+  return verdictRow(goal, [h('strong', {}, `Cash above ${goalMoney(opening)}`),
+    result && balance !== undefined ? h('div', { class: 'num' }, `${goalMoney(balance)} at close · ${cashCell(result.gained).text}`,
+      result.gained <= 0 ? ` · ${result.margin}` : '') : ' · Balance unavailable.'],
+    report ? verdictLink('See last week', '.panel.report') : null);
+}
+
+function ratingMargin(gap: number | undefined, target: number) {
+  if (gap === undefined) return `${target}★ needed`;
+  const how = gap > 0 ? `${starText(gap)} short of` : gap < 0 ? `${starText(-gap)} over` : 'Right on';
+  return `${how} the ${target}★ target`;
+}
+
+function finalGoals(v: ScenarioVerdict, folded: boolean, detail: (goal: GoalResult) => Child, link: (goal: GoalResult) => Child): HTMLElement {
   return h('div', { class: 'goals', id: 'end-goals' }, v.goals.map(g => {
-    const status = g.met ? 'passed' : 'missed';
-    const line = g.id === 'cash' ? `Cash ${status} · ${cashCell(gained, g.met).text} against opening cash`
-      : g.id === 'defense' ? `Defense ${status} · ${g.label}: ${detail(g)}` : `${tentpoleWords(g.label)}: ${detail(g)}`;
-    return h('div', { 'data-goal': g.id, class: `goal ${g.met ? 'met' : 'miss'}` }, h('i', {}, g.met ? '✓' : '✗'), h('span', {},
-      folded && !g.met ? `${tentpoleWords(g.label)}: promotion folded` : line));
+    if (g.id === 'cash') return cashVerdict(g);
+    return verdictRow(g, [`${tentpoleWords(g.label)}: `, folded && !g.met ? 'promotion folded' : detail(g)], folded ? null : link(g));
+  }));
+}
+
+function roadScorecard(v: ScenarioVerdict, big: Night | null | undefined, facts: ReturnType<typeof roadEvidence<MatchLine>>) {
+  const { judged, target, starGap, needed, capacity, paid, seatGap } = facts;
+  const billed = big?.matches.at(-1), more = big?.matches.filter(m => m.blowoff && m !== judged) ?? [];
+  const absent = big === null ? 'The Classic didn’t run.' : 'Classic record unavailable.';
+  const count = (n: number) => n.toLocaleString('en-US');
+  const pair = (m: MatchLine) => `${m.a} vs ${m.b}`;
+  return h('div', { class: 'goals', id: 'end-goals' }, v.goals.map(g => {
+    if (g.id === 'cash') return cashVerdict(g);
+    if (g.id === 'house') {
+      const margin = !seatGap ? 'Right on target' : `${count(Math.abs(seatGap))} seat${Math.abs(seatGap) === 1 ? '' : 's'} ${seatGap > 0 ? 'short' : 'over'}`;
+      return verdictRow(g, [h('strong', {}, `The house · ${facts.share >= 1 ? 'Sell out' : 'Fill at least ' + Math.round(100 * facts.share) + '%'}`),
+        h('div', { class: 'num' }, paid === undefined ? absent
+          : `${count(paid)} of ${count(capacity)} paid${needed === capacity ? '' : ` · ${count(needed)} needed`} · ${margin}`)], finalCard(big));
+    }
+    const title = judged && judged === billed ? 'Main event and feud payoff' : more.length ? 'Best feud payoff' : 'The feud payoff';
+    const record = judged?.id && big ? boutLink(game!.scenario.endWeek, judged.id, 'end-payoff', 'Open bout', big.day)
+      : judged ? finalCard(big) : null;
+    return verdictRow(g, [
+      h('div', { class: 'label' }, `${title} · ${g.met ? 'Met' : 'Missed'}`),
+      judged ? [h('b', {}, pair(judged)),
+        h('div', {}, h('strong', {}, `${starText(judged.official)} official`), ` · ${ratingMargin(starGap, target)}`),
+        h('div', { class: 'note' }, `Critic · ${starText(judged.critic)}`)]
+        : h('div', {}, `${big ? 'No feud payoff booked.' : absent} ${target}★ needed.`),
+      billed && !billed.blowoff ? h('p', { class: 'note' }, `The main event didn’t settle a feud. ${pair(billed)} · ${starText(billed.official)} official.`) : null,
+      more.length ? h('details', {}, h('summary', {}, `Other feud payoff${more.length === 1 ? '' : 's'} (${more.length})`),
+        more.map(m => h('div', {}, `${pair(m)} · ${starText(m.official)} official${m === billed ? ' · Main event' : ''}`))) : null,
+    ], record, 'judged-match');
   }));
 }
 
@@ -16770,7 +17138,7 @@ function replayControls(sandbox = false): HTMLElement[] {
   ];
 }
 
-/** The end (D119 item 14): the deciding match, the house and the money first, then the goals and the tentpole week. */
+/** The deciding match, the house and the money come before the poster and the final week. */
 function endScreen(): HTMLElement[] {
   if (promoRun()) return closeEnd();
   if (scorecard()) return sandboxEnd();
@@ -16783,17 +17151,10 @@ function endScreen(): HTMLElement[] {
   const folded = g.world.status === 'folded' || !g.world.promotion;
   const last = g.reports.at(-1);
   const big = lastShow(g.scenario.endWeek, true);
-  const { judged, target, share, needed } = roadEvidence(g.world, 0, big);
-  const seats = big && `${big.attendance.toLocaleString('en-US')} of ${big.capacity.toLocaleString('en-US')}`;
-  const blowoffs = big ? big.matches.filter(m => m.blowoff) : [];
-  const deciding = judged ?? big?.matches.at(-1);
+  const facts = roadEvidence(g.world, 0, big), { judged, target, share } = facts;
   const billed = big?.matches.at(-1);
   const seasonPlans = (g.plans ?? []).filter((p) => p.made <= g.world.week);
-  const howClose = !judged ? 'No feud payoff booked.'
-    : judged.official === null ? 'The match went unrated.'
-    : judged.official >= target ? `${judged.official > target ? `${starText(judged.official - target)} over` : 'Right on'} the ${target}★ target.`
-    : `${starText(target - judged.official)} short of the ${target}★ target.`;
-  const cash = g.world.promotion?.cash ?? last?.cashAfter ?? 0, { gained } = cashProgress(cash, g.scenario.startCash);
+  const { gained } = cashProgress(g.world.promotion?.cash ?? g.scenario.startCash, g.scenario.startCash);
   const met = (id: string) => v.goals.some(x => x.id === id && x.met);
   const heading = seasonHead({ won: v.won, folded, house: met('house'), payoff: met('blowoff'), cash: met('cash'),
     show: big, judged, target, share, gained });
@@ -16804,20 +17165,14 @@ function endScreen(): HTMLElement[] {
     storageWarning && !finaleLeave ? h('p', { class: 'note', id: 'finale-export-status', role: 'status' }) : null,
     h('section', { class: 'panel desk', 'aria-labelledby': 'desk-title' },
     storyTitle(v.won, folded, heading),
+    foldReason(folded),
     !folded && big ? h('p', { class: 'event-title', id: 'end-event' }, `${classic()}${big.town && !classic().startsWith(big.town) ? ` · ${big.town}` : ''} · ${g.world.promotion?.name ?? ''}`) : null,
-    folded ? h('p', {}, `It ran out of money in ${last ? weekLabel(last.week, false) : 'the autumn'}.`) : null,
-    // The poster bills the night's actual main event and its real result (D133 L3); the judged blowoff stands beside the goals.
+    roadScorecard(v, big, facts),
+    // Only the actual headliner belongs on the poster, even if another bout settled the verdict.
     !folded && billed && big?.kind === 'tentpole' ? raw(classicPosterSvg(posterInfo([billed.a, billed.b], { line: worded(billed) ? `${billed.winner ?? `${billed.a} and ${billed.b}`} ${worded(billed)!.short}` : billed.winner === null ? `${billed.a} and ${billed.b}: no contest` : `${billed.winner} beat ${billed.winner === billed.a ? billed.b : billed.a}${billed.finish === 'clean' ? '' : billed.finish === 'dq' ? ' by DQ' : ', dirty'}`, stars: `${starText(billed.official)} official` }, billOfWeek(last!.week)), 'tall'), 'event-poster tall') : null,
-    !folded && big ? h('div', { class: 'headline-stats' },
-      deciding ? h('div', { id: 'judged-match' }, h('span', { class: 'label' }, judged ? (blowoffs.length > 1 ? 'The best blowoff, as judged' : 'The blowoff, as judged') : 'The main event'), h('b', {}, `${deciding.a} vs ${deciding.b}`),
-        h('span', {}, h('span', { class: 'stars' }, `${starText(deciding.official)} official`), h('span', { class: 'note' }, ` · ${starText(deciding.critic)} critic`)),
-        h('span', { class: `note ${judged && judged.official !== null && judged.official >= target ? 'good' : 'bad'}` }, howClose)) : null,
-      h('div', {}, h('span', { class: 'label' }, 'The house'), h('b', { class: 'num' }, seats), h('span', { class: 'note num' }, `${needed.toLocaleString('en-US')} needed`)),
-      h('div', {}, h('span', { class: 'label' }, 'Cash'), cashFigure(gained, v.goals), h('span', { class: 'note num' }, `${moneyResult(cash)} from ${amount(g.scenario.startCash)}`))) : null,
     seasonPlans.length ? h('div', { class: 'season-plans', id: 'season-plans' }, h('span', { class: 'label' }, 'Your plans this season'),
       h('ul', { class: 'plain' }, seasonPlans.map((p) => h('li', { class: p.result?.met ? 'met' : p.result ? 'miss' : '' },
         h('i', {}, p.result ? (p.result.met ? '✓' : '✗') : '·'), ' ', planText(p, { name: nameOf }, showName), p.result ? h('span', { class: 'note' }, ` · ${p.result.why}`) : h('span', { class: 'note' }, ' · not settled'))))) : null,
-    finalGoals(v, folded, gained, goal => goal.id === 'house' ? seats ?? goal.detail.replace(/ \(\d+%\)$/, '') : goal.detail),
     // Leaving tries the save again; if it still can't be kept, the campaign stays up with Export or an explicit leave (Codex R8).
     unsavedPanel(),
       replayControls()),
@@ -16882,9 +17237,15 @@ function championEnd(): HTMLElement[] {
     storageWarning && !finaleLeave ? h('p', { class: 'note', id: 'finale-export-status', role: 'status' }) : null,
     h('section', { class: 'panel desk', 'aria-labelledby': 'desk-title' },
       storyTitle(v.won, folded, heading),
+      foldReason(folded),
       awardBand(),
       t ? h('p', { class: 'event-title', id: 'end-event' }, `${t.name} · ${g.world.promotion?.name ?? ''}`) : null,
-      folded ? h('p', {}, `It ran out of money in ${last ? weekLabel(last.week, false) : 'the spring'}.`) : null,
+      finalGoals(v, folded, goal => {
+        if (goal.id === 'crowned' && first) return `${nameOf(first.holder)} · ${nightLabel(first.won, first.day)}`;
+        if (goal.id === 'defense' && defense) return `${defense.a} vs ${defense.b} · ${starText(defense.official)} official · ${ratingMargin(defense.official === null ? undefined : target - defense.official, target)}`;
+        return goal.detail;
+      }, goal => goal.id === 'crowned' ? first && verdictLink('Champion', '#end-champion')
+        : defense?.id && defenseHouse ? boutLink(FIRST_CHAMPION.defenseWeek, defense.id, 'end-title-bout', 'Open bout', defenseHouse.day) : finalCard(defenseHouse)),
       first ? h('figure', { class: 'title-wall', id: 'end-champion' }, h('div', wallAttrs(), championPhoto(first, false, 'tw-new')),
         h('figcaption', { class: 'tw-copy' }, h('span', { class: 'label' }, 'The first photograph on the office wall'), h('b', {}, `${nameOf(first.holder)}, the first champion`), h('span', {}, wonLine(first)),
           t!.holder && t!.holder !== first.holder ? h('span', { class: 'note' }, `${nameOf(t!.holder)} holds it now.`) : !t!.holder ? h('span', { class: 'note' }, 'It\'s vacant now.') : null)) : null,
@@ -16892,11 +17253,6 @@ function championEnd(): HTMLElement[] {
         h('div', { id: 'end-crowning' }, h('span', { class: 'label' }, 'The crowning'), crownHouse ? [h('b', { class: 'num' }, pct(crownHouse)), h('span', { class: 'note num' }, `${crownHouse.attendance.toLocaleString('en-US')} of ${crownHouse.capacity.toLocaleString('en-US')}`)] : h('span', { class: 'note' }, first ? 'House unavailable' : 'No champion crowned')),
         h('div', { id: 'end-defense' }, h('span', { class: 'label' }, nightLabel(FIRST_CHAMPION.defenseWeek, 'Sat')), defenseHouse ? [h('b', { class: 'num' }, pct(defenseHouse)), h('span', { class: 'note num' }, `${defenseHouse.attendance.toLocaleString('en-US')} of ${defenseHouse.capacity.toLocaleString('en-US')}`)] : h('span', { class: 'note' }, lastShow(FIRST_CHAMPION.defenseWeek) === null ? 'The show didn’t run' : 'House unavailable')),
         h('div', {}, h('span', { class: 'label' }, 'Cash'), cashFigure(gained, v.goals), h('span', { class: 'note num' }, `${moneyResult(cash)} from ${amount(g.scenario.startCash)}`))) : null,
-      finalGoals(v, folded, gained, goal => {
-        if (goal.id === 'crowned' && first) return `${nameOf(first.holder)} · ${nightLabel(first.won, first.day)}`;
-        if (goal.id === 'defense' && defense) return `${starText(defense.official)} official`;
-        return goal.detail;
-      }),
       unsavedPanel(),
       replayControls()),
     last ? weekReportPanel(last, true) : null].filter((x): x is HTMLElement => x !== null);
@@ -16925,21 +17281,25 @@ function beltEnd(): HTMLElement[] {
     storageWarning && !finaleLeave ? h('p', { class: 'note', id: 'finale-export-status', role: 'status' }) : null,
     h('section', { class: 'panel desk', 'aria-labelledby': 'desk-title' },
       storyTitle(v.won, folded, heading),
+      foldReason(folded),
       h('p', { class: 'event-title', id: 'end-event' }, `${t?.name ?? VACANT_BELT.title} · ${g.world.promotion?.name ?? ''}`),
-      folded ? h('p', {}, `It ran out of money in ${last ? weekLabel(last.week, false) : 'the spring'}.`) : null,
+      finalGoals(v, folded, goal => {
+        if (goal.id === 'gate') return may ? `${amount(may.gate)} from ${may.attendance.toLocaleString('en-US')} paid · ${resultMargin(may.gate, VACANT_BELT.houseGate)}`
+          : may === null ? 'The show didn’t run.' : 'Gate unavailable.';
+        if (goal.id === 'star' && holder && spRaw !== undefined) {
+          const target = VACANT_BELT.starPower, margin = resultMargin(spRaw, target, points);
+          return `${nameOf(holder)} · ${spRaw < target && Number(points(spRaw)) === target ? sp : `${points(spRaw)} · ${margin}`}`;
+        }
+        if (goal.id === 'crowned' && t && holder) return t.lineage.filter(r => r.won >= sc.startWeek)
+          .map(r => `${nameOf(r.holder)} · ${nightLabel(r.won, r.day)}`).join(' → ') || nameOf(holder);
+        return goal.detail;
+      }, goal => goal.id === 'gate' ? finalCard(may) : goal.id === 'star' ? verdictLink('Star Power', '#end-star') : reign && verdictLink('Champion', '#end-champion')),
       reign && !folded ? h('figure', { class: 'title-wall', id: 'end-champion' }, h('div', wallAttrs(), championPhoto(reign, false, 'tw-new')),
         h('figcaption', { class: 'tw-copy' }, h('span', { class: 'label' }, 'The newest photograph on the office wall'), h('b', {}, `${nameOf(reign.holder)}, champion${who ? `: ${who}` : ''}`), h('span', {}, wonLine(reign)))) : null,
       !folded ? h('div', { class: 'headline-stats' },
         h('div', { id: 'end-house' }, h('span', { class: 'label' }, 'May\'s Saturday'), may ? [h('b', { class: `num ${met('gate') ? 'good' : 'bad'}` }, amount(may.gate)), h('span', { class: 'note num' }, `${may.attendance.toLocaleString('en-US')} of ${may.capacity.toLocaleString('en-US')}${before ? ` · March's: ${dollars(before.gate)}` : ''}`)] : h('span', { class: 'note' }, may === null ? 'The show didn’t run' : 'Gate unavailable')),
         h('div', { id: 'end-star' }, h('span', { class: 'label' }, 'The champion\'s Star Power'), sp !== null ? [h('b', { class: `num ${met('star') ? 'good' : 'bad'}` }, String(sp)), h('span', { class: 'note num' }, `against ${VACANT_BELT.starPower}`)] : h('span', { class: 'note' }, 'no champion')),
         h('div', {}, h('span', { class: 'label' }, 'Cash'), cashFigure(gained, v.goals), h('span', { class: 'note num' }, `${moneyResult(cash)} from ${amount(sc.startCash)}`))) : null,
-      finalGoals(v, folded, gained, goal => {
-        if (goal.id === 'gate' && may) return `${amount(may.gate)} from ${may.attendance.toLocaleString('en-US')} paid`;
-        if (goal.id === 'star' && holder && sp !== null) return `${nameOf(holder)} · ${sp}`;
-        if (goal.id === 'crowned' && t && holder) return t.lineage.filter(r => r.won >= sc.startWeek)
-          .map(r => `${nameOf(r.holder)} · ${nightLabel(r.won, r.day)}`).join(' → ') || nameOf(holder);
-        return goal.detail;
-      }),
       unsavedPanel(),
       replayControls()),
     last ? weekReportPanel(last, true) : null].filter((x): x is HTMLElement => x !== null);
@@ -16949,13 +17309,14 @@ function beltEnd(): HTMLElement[] {
  * An ending with routes (Version 229): the goal every ending needs first, apart; then each route as won (✓), another route
  * a win didn't need (·), or missed (✗) in a loss. `text` gives a goal's line; `names` the route a win came through.
  */
-function routeGoals(v: ScenarioVerdict, routes: readonly string[], common: readonly string[], text: (y: GoalResult) => string, names: (id: string) => string, reached: readonly string[] = []): { goals: HTMLElement; route: HTMLElement | null } {
+function routeGoals(v: ScenarioVerdict, routes: readonly string[], common: readonly string[], text: (y: GoalResult) => string,
+  names: (id: string) => string, link: (id: string) => Child, reached: readonly string[] = []): { goals: HTMLElement; route: HTMLElement | null } {
   const r = routeRows(v, routes, common, reached);
-  const mark: Record<RouteRole, [string, string]> = { won: ['met', '✓'], met: ['met', '✓'], other: ['other', '·'], missed: ['miss', '✗'] };
   return {
     goals: h('div', { class: 'goals', id: 'end-goals' },
-      r.common.map((y) => h('div', { 'data-goal': y.id, class: `goal ${y.met ? 'met' : 'miss'}`, id: 'end-common' }, h('i', {}, y.met ? '✓' : '✗'), h('span', {}, `Every ending needs: ${text({ ...y, label: y.label.replace(/ \(every ending needs it\)$/, '') })}`))),
-      r.rows.map(({ goal, role }) => h('div', { 'data-goal': goal.id, class: `goal ${mark[role][0]}` }, h('i', {}, mark[role][1]), h('span', {}, role === 'other' ? `Another route: ${text(goal)}` : role === 'met' ? `Target met · ${text(goal)}` : text(goal))))),
+      r.common.map(y => verdictRow(y, `Every ending needs: ${text({ ...y, label: y.label.replace(/ \(every ending needs it\)$/, '') })}`, link(y.id), 'end-common')),
+      r.rows.map(({ goal, role }) => verdictRow(goal,
+        role === 'other' ? `Another route: ${text(goal)}` : role === 'met' ? `Target met · ${text(goal)}` : text(goal), link(goal.id), undefined, role))),
     route: v.won && r.won.length ? h('p', { class: 'end-route', id: 'end-route' }, wonThrough(r.won.map((y) => names(y.id)))) : null,
   };
 }
@@ -16997,16 +17358,18 @@ function satEnd(): HTMLElement[] {
   const ends = routeGoals(v, ['money', 'star', 'town'], [], y => {
     const id = y.id as keyof typeof rows;
     return `${labels[id]}: ${folded ? 'promotion folded' : rows[id]}`;
-  }, id => id === 'money' ? 'the money' : id === 'star' ? 'a local star' : town);
+  }, id => id === 'money' ? 'the money' : id === 'star' ? 'a local star' : town,
+    id => id === 'money' ? dates.length > 0 && verdictLink('Tour dates', '#end-dates-title') : finalCard(final));
   return [
     storageWarning ? h('div', { class: 'msg bad row', role: 'alert', id: 'finale-warning' }, h('span', {}, storageWarning),
       h('button', { id: 'finale-warning-export', onclick: (e: Event) => exportFinale(e.currentTarget as HTMLButtonElement) }, 'Export it')) : null,
     storageWarning && !finaleLeave ? h('p', { class: 'note', id: 'finale-export-status', role: 'status' }) : null,
     h('section', { class: 'panel desk', 'aria-labelledby': 'desk-title' },
       storyTitle(v.won, folded, heading),
+      foldReason(folded),
       ends.route,
       h('p', { class: 'event-title', id: 'end-event' }, `${x.title} · ${nameOf(sc.visitor)} · ${g.world.promotion?.name ?? ''}`),
-      folded ? h('p', {}, `It ran out of money in ${last ? weekLabel(last.week, false) : 'the summer'}.`) : null,
+      ends.goals,
       !folded ? h('div', { class: 'headline-stats' },
         h('div', { id: 'end-money' }, h('span', { class: 'label' }, 'After the visitor’s cut, before production and travel'),
           over != null ? [h('b', { class: `num ${met('money') ? 'good' : ''}` }, cashCell(over).text), h('span', { class: 'note num' }, `against three sellouts · ${amount(x.money)} wanted`)] : h('span', { class: 'note' }, rows.money)),
@@ -17020,7 +17383,6 @@ function satEnd(): HTMLElement[] {
           h('td', { class: 'r num' }, dollars(d.gate)), h('td', { class: 'r num' }, dollars(d.fee)), h('td', { class: `r num ${d.net >= 0 ? '' : 'bad'}` }, `${d.net < 0 ? '−' : ''}${dollars(Math.abs(d.net))}`))),
         ((t) => h('tr', { class: 'total', id: 'end-dates-total' }, h('th', { scope: 'row' }, 'Tour'), h('td', {}, ''), h('td', { class: 'r num' }, t.attendance.toLocaleString('en-US')), h('td', { class: 'r num' }, dollars(t.gate)), h('td', { class: 'r num' }, dollars(t.fee)),
           h('td', { class: `r num ${t.net >= 0 ? '' : 'bad'}` }, `${t.net < 0 ? '−' : ''}${dollars(Math.abs(t.net))}`)))(dates.reduce((a, d) => ({ attendance: a.attendance + d.attendance, gate: a.gate + d.gate, fee: a.fee + d.fee, net: a.net + d.net }), { attendance: 0, gate: 0, fee: 0, net: 0 })))) : null,
-      ends.goals,
       unsavedPanel(),
       replayControls()),
     last ? weekReportPanel(last, true) : null].filter((y): y is HTMLElement => y !== null);
@@ -17046,17 +17408,18 @@ function tvEnd(): HTMLElement[] {
     storageWarning && !finaleLeave ? h('p', { class: 'note', id: 'finale-export-status', role: 'status' }) : null,
     h('section', { class: 'panel desk', 'aria-labelledby': 'desk-title' },
       storyTitle(v.won, folded, heading),
+      foldReason(folded),
       h('p', { class: 'event-title', id: 'end-event' }, `${CHANNEL_SIX.title} · ${g.world.promotion?.name ?? ''}`),
-      folded ? h('p', {}, `It ran out of money in ${last ? weekLabel(last.week, false) : 'the year'}.`) : null,
+      finalGoals(v, folded, goal => {
+        if (goal.id === 'renewed') return renewal ? `${goal.detail} · ${resultMargin(renewal.score, renewal.bar, score2)}` : station;
+        if (goal.id === 'house') return show ? `${amount(show.gate)} · ${resultMargin(show.gate, target)}`
+          : show === null ? 'The show didn’t run.' : 'Gate unavailable.';
+        return goal.detail;
+      }, goal => goal.id === 'renewed' ? verdictLink('Station', '#end-station') : finalCard(show)),
       !folded ? h('div', { class: 'headline-stats' },
         h('div', { id: 'end-station' }, h('span', { class: 'label' }, 'The station'), h('b', {}, station), h('span', { class: 'note num' }, score)),
         h('div', { id: 'end-house' }, h('span', { class: 'label' }, 'September\'s big show'), show ? [h('b', { class: 'num' }, amount(show.gate)), h('span', { class: 'note num' }, `${show.attendance.toLocaleString('en-US')} of ${show.capacity.toLocaleString('en-US')}`)] : h('span', { class: 'note' }, show === null ? 'The show didn’t run' : 'Gate unavailable')),
         h('div', {}, h('span', { class: 'label' }, 'Cash'), cashFigure(gained, v.goals), h('span', { class: 'note num' }, `${moneyResult(cash)} from ${amount(g.scenario.startCash)}`))) : null,
-      finalGoals(v, folded, gained, goal => {
-        if (goal.id === 'renewed' && !renewal) return station;
-        if (goal.id === 'house' && show) return `${amount(show.gate)}${show.gate < target ? ` · ${amount(target - show.gate)} short` : ''}`;
-        return goal.detail;
-      }),
       tv && tv.episodes.length ? h('p', { class: 'note', id: 'end-broadcasts' }, `${tv.episodes.length} broadcasts aired; the best drew ${Math.max(...tv.episodes.map((e) => e.audience)).toFixed(1)}.`) : null,
       unsavedPanel(),
       replayControls()),
@@ -17137,7 +17500,7 @@ let finaleLeave: (() => void) | null = null;
 /** Leave the finale: save first; if that fails, stay and offer Export or Leave without saving (Codex R8). */
 function leaveFinale(go: () => void): void {
   if (save()) { finaleLeave = null; go(); return; }
-  if (otherTab) { render(); return; }
+  if (stopped()) { render(); return; }
   finaleLeave = go;
   focusAfter = 'finale-unsaved';
   render();
@@ -17726,28 +18089,32 @@ function bidsEnd(): HTMLElement[] {
     market: met('market') && market && w.market ? { town: w.market.name, attendance: market.attendance } : undefined,
     money: met('money'), net });
   const ends = routeGoals(v, ['money', 'face', 'market'], ['house'], y => {
-    const label = y.id === 'face' ? faceGoalName() : y.label;
+    const label = y.id === 'face' ? faceGoalName() : y.id === 'house' ? `The Classic grosses ${amount(floor)} or more` : y.label;
     let detail = y.detail;
-    if (y.id === 'face') detail = faceGoalLine();
-    if (y.id === 'money') detail = `${moneyResult(net)}${net < x.money ? ` · ${amount(x.money - net)} short` : ''}`;
-    if (y.id === 'house' && classicNight) detail = `${amount(classicNight.gate)} at the Classic`;
-    if (y.id === 'market' && market && market.attendance < x.marketHouse) detail += ` · ${(x.marketHouse - market.attendance).toLocaleString('en-US')} short`;
+    if (y.id === 'face') detail = w.tv?.recognition
+      ? `${faceGoalLine()} ${resultMargin(face.towns.length, x.faceTowns, n => `${n} town${n === 1 ? '' : 's'}`)}`
+      : 'Recognition record unavailable.';
+    if (y.id === 'money') detail = `${moneyResult(net)} · ${resultMargin(net, x.money)}`;
+    if (y.id === 'house') detail = classicNight ? `${amount(classicNight.gate)} at the Classic · ${resultMargin(classicNight.gate, floor)}`
+      : classicNight === null ? 'The Classic didn’t run.' : 'Gate unavailable.';
+    if (y.id === 'market' && market) detail = `${market.attendance.toLocaleString('en-US')} paid · ${resultMargin(market.attendance, x.marketHouse, n => n.toLocaleString('en-US'))}`;
     return `${label}: ${folded ? 'promotion folded' : detail}`;
-  }, id => id === 'money' ? 'the money' : id === 'face' ? 'a face across the towns' : w.market?.name ?? 'the new market', reached);
+  }, id => id === 'money' ? 'the money' : id === 'face' ? 'a face across the towns' : w.market?.name ?? 'the new market',
+    id => folded ? null : id === 'house' ? finalCard(classicNight) : b && verdictLink('Deal report', '#end-accountant'), reached);
   return [
     storageWarning ? h('div', { class: 'msg bad row', role: 'alert', id: 'finale-warning' }, h('span', {}, storageWarning),
       h('button', { id: 'finale-warning-export', onclick: (e: Event) => exportFinale(e.currentTarget as HTMLButtonElement) }, 'Export it')) : null,
     storageWarning && !finaleLeave ? h('p', { class: 'note', id: 'finale-export-status', role: 'status' }) : null,
     h('section', { class: 'panel desk', 'aria-labelledby': 'desk-title' },
       storyTitle(v.won, folded, heading),
+      foldReason(folded),
       ends.route,
       h('p', { class: 'event-title', id: 'end-event' }, `${x.title} · ${Cap(deal)} · ${w.promotion?.name ?? ''}`),
-      folded ? h('p', {}, `It ran out of money in ${last ? weekLabel(last.week, false) : 'the autumn'}.`) : null,
+      ends.goals,
       !folded ? h('div', { class: 'headline-stats' },
         h('div', { id: 'end-classic' }, h('span', { class: 'label' }, 'The Classic'), classicNight ? [h('b', { class: `num ${met('house') ? 'good' : 'bad'}` }, amount(classicNight.gate)), h('span', { class: 'note num' }, `${classicNight.attendance.toLocaleString('en-US')} of ${classicNight.capacity.toLocaleString('en-US')} · required ${amount(floor)}`)] : h('span', { class: 'note' }, classicNight === null ? 'Not run' : 'Gate unavailable')),
         h('div', { id: 'end-money' }, h('span', { class: 'label' }, 'The money'), h('b', { class: `num ${met('money') || reached.includes('money') ? 'good' : ''}` }, cashCell(net).text), h('span', { class: 'note num' }, `${cashCell(run).text} over the run${after.weeks ? `, ${cashCell(after.net).text} from ${after.weeks} guaranteed week${after.weeks === 1 ? '' : 's'}` : ''} · ${amount(x.money)} wanted`)),
         h('div', { id: 'end-deal' }, h('span', { class: 'label' }, 'The deal'), h('b', {}, Cap(deal)), h('span', { class: 'note' }, b?.counter ? `countered for ${termName(b.counter.offer, b.counter.term)}: ${b.counter.agreed ? 'agreed' : 'refused'}` : 'no counter'))) : null,
-      ends.goals,
       !folded ? h('div', { class: 'bids-paper' }, accountantReport(), listingsClip('end-listings', x.endWeek)) : null,
       unsavedPanel(),
       replayControls()),
