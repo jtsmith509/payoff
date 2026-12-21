@@ -1281,6 +1281,131 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     check(/isn't keeping a save/.test(alert), 'blocked storage shows a lasting warning on the play screen');
     await ctx.close();
   }
+  // A failed in-place edit must be retryable without accepting the card or running the week.
+  for (const promotion of [false, true]) {
+    const { ctx, page, errors } = await fresh(browser);
+    if (promotion) { await scratchRun(page); await page.click('#confirm-owner'); await lineup(page); }
+    else await toCards(page);
+    const bout = (await plainBouts(page))[0], field = `#loop-${bout}-minutes`;
+    await page.fill(field, '11');
+    const readStatus = () => page.evaluate(() => {
+      const key = localStorage.getItem('payoff-last'), el = document.getElementById('save-state');
+      return { key, raw: localStorage.getItem(key), time: el?.dataset.savedAt, state: el?.innerText,
+        retry: !!document.getElementById('retry-save'), warning: document.getElementById('save-warning')?.innerText };
+    });
+    const good = await readStatus();
+    const before = await saved(page);
+    const interrupt = () => page.evaluate(key => {
+      const original = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (k, v) {
+        if (k === key) throw new window.DOMException('blocked', 'SecurityError');
+        return original.call(this, k, v);
+      };
+      window.restoreWrites = () => { Storage.prototype.setItem = original; };
+    }, good.key);
+    await interrupt();
+    await page.fill(field, '12');
+    const blocked = await readStatus();
+    const editing = () => page.evaluate(sel => document.activeElement === document.querySelector(sel), field);
+    const focused = await editing();
+    if (blocked.retry) await page.raw.click('#retry-save');
+    const failedAgain = await readStatus();
+    await page.evaluate(() => window.restoreWrites());
+    if (failedAgain.retry) await page.raw.click('#retry-save');
+    const retried = await readStatus(), after = await saved(page);
+    const restoredFocus = await editing();
+    const length = g => g.draft.value.loop.matches.find(m => m.id === bout).minutes;
+    const same = before.world.week === after.world.week && before.world.promotion.cash === after.world.promotion.cash && before.log.length === after.log.length;
+    check(good.time > 0 && good.state === 'Saved' && blocked.retry && /Unsaved changes/.test(blocked.warning)
+      && blocked.time === good.time && blocked.raw === good.raw && failedAgain.time === good.time && failedAgain.raw === good.raw
+      && !retried.retry && retried.state === 'Saved' && Number(retried.time) > Number(good.time)
+      && length(before) === 11 && length(after) === 12 && same && focused && restoredFocus && !errors.length,
+    `${promotion ? 'A promotion' : 'A story'} keeps the last confirmed time and saves an interrupted edit on retry without running a week`);
+    await page.reload();
+    await continueRun(page);
+    const resumed = await readStatus();
+    check(resumed.raw === retried.raw && (promotion ? resumed.time === retried.time : !resumed.time)
+      && length(await saved(page)) === 12 && !errors.length, `${promotion ? 'A promotion' : 'A story'} resumes the same booking without inventing a new write time`);
+    if (promotion) {
+      // A removal in this window sends no storage event. The edit must catch it before writing the key back.
+      await page.evaluate(key => localStorage.removeItem(key), good.key);
+      await page.fill(field, '15');
+      await page.raw.waitForSelector('#reload-tab');
+      check(!!(await page.raw.$('#export-stopped')) && (await readStatus()).raw === null && !errors.length,
+        'An inline edit catches a deleted promotion even without a storage event and leaves it deleted');
+    } else {
+      await interrupt();
+      await page.fill(field, '13');
+      const risk = await readStatus();
+      await page.evaluate(() => window.restoreWrites());
+      await page.fill(field, '12');
+      const automatic = await readStatus();
+      check(risk.retry && !automatic.retry && automatic.state === 'Saved' && automatic.raw === resumed.raw && !automatic.time && await editing(),
+        'Reverting to the confirmed booking clears the warning without dating an old save or losing focus');
+      await interrupt();
+      await page.fill(field, '13');
+      await page.evaluate(() => window.restoreWrites());
+      await page.fill(field, '10');
+      const changed = await readStatus();
+      check(!changed.retry && changed.state === 'Saved' && changed.time > 0 && length(await saved(page)) === 10 && await editing(),
+        'A later edit saves automatically, clears the warning and keeps the minutes field focused');
+      // A second tab saved a different length. Cancelling Reload still leaves this tab's edit exportable.
+      await interrupt();
+      await page.fill(field, '13');
+      const other = await ctx.newPage();
+      await other.goto(PAGE);
+      const written = await other.evaluate(({ key, id }) => {
+        const game = JSON.parse(localStorage.getItem(key));
+        game.draft.value.loop.matches.find(m => m.id === id).minutes = 14;
+        const text = JSON.stringify(game);
+        localStorage.setItem(key, text);
+        return text;
+      }, { key: good.key, id: bout });
+      await page.raw.waitForSelector('#reload-tab');
+      const staleFocus = await page.evaluate(() => document.activeElement.id);
+      let recovered = false;
+      if (await page.raw.$('#export-stopped')) {
+        await page.raw.click('#reload-tab');
+        await page.raw.click('#keep-stopped');
+        const back = await page.evaluate(() => document.activeElement.id);
+        const [file] = await Promise.all([page.waitForEvent('download'), page.click('#export-stopped')]);
+        recovered = staleFocus === 'stale-title' && back === 'reload-tab' && length(JSON.parse(fs.readFileSync(await file.path(), 'utf8'))) === 13;
+      }
+      check(recovered && (await readStatus()).raw === written && !errors.length,
+        'The stopped tab can cancel Reload and export its unfinished card without replacing the other tab’s save');
+    }
+    await ctx.close();
+  }
+
+  // Repeated attempts to save a completed week must neither run it again nor rotate the same backup away.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner');
+    const initial = await saved(page);
+    await page.evaluate(() => {
+      const original = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, value) {
+        if (key === 'payoff-road-to-december') throw new window.DOMException('blocked', 'SecurityError');
+        return original.call(this, key, value);
+      };
+      window.restoreWrites = () => { Storage.prototype.setItem = original; };
+    });
+    await page.click('#delegate-run');
+    await page.raw.waitForSelector('#retry-save');
+    const copies = () => page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('payoff-save-backup-')));
+    const first = await copies();
+    await page.raw.click('#retry-save');
+    await page.raw.click('#retry-save');
+    const still = await saved(page);
+    await page.evaluate(() => window.restoreWrites());
+    await page.raw.click('#retry-save');
+    const settled = await saved(page), final = await copies();
+    check(first.length === 1 && final.length === 1 && first[0] === final[0] && still.world.week === initial.world.week
+      && settled.world.week === initial.world.week + 1 && settled.log.length === initial.log.length + 1 && !errors.length,
+      'Retrying a completed week keeps one backup of the original and settles the week exactly once');
+    await ctx.close();
+  }
 
   // 5. Several edits across the card all reach the saved draft, survive a refresh, and are what gets approved.
   {
@@ -1620,11 +1745,11 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.click('#delegate-run');
     await page.waitForSelector('.verdict', { timeout: 60000 });
     const end = await page.textContent('.panel.desk');
-    check(/The (best blowoff|blowoff|main event)/.test(end) && /The house/.test(end) && /Cash/.test(end) && !!(await page.$('#replay')) && !!(await page.$('#main-menu')), 'the end leads with the deciding match, the house and the cash, and offers Replay');
+    check(/(The feud payoff|Best feud payoff|Main event and feud payoff)/.test(end) && /The house/.test(end) && /Cash/.test(end) && !!(await page.$('#replay')) && !!(await page.$('#main-menu')), 'the end leads with the deciding match, the house and the cash, and offers Replay');
     // The featured match is the one the goal judged, by its official grade, with how close it came (D126 F3). Road's
     // blowoff bar is 3.25★ under the feud rules every new game has (D209; 4★ before).
     const judged = await page.textContent('#judged-match');
-    const goal = (await page.textContent('.goals')).match(/best blowoff: ([\d.]+)★/);
+    const goal = (await saved(page)).verdict.goals.find(g => g.id === 'blowoff').detail.match(/best blowoff: ([\d.]+)★/);
     check(!goal || (new RegExp(`${goal[1].replace('.', '\\.')}★ official`).test(judged) && /(short of|over|Right on) the 3\.25★ target/.test(judged)), `the end features the match the goal judged, and how close it came (${judged.trim()} | ${goal?.[0]})`);
     await page.click('#replay');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -7490,7 +7615,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && /With \w+ programs on the air/.test(review) && /your trial programs have averaged an audience of \d+\.\d\d.*we judge the six programs from the week of .+ through the week of .+, and renew if they average 20\.50 or better/.test(review)
       && judged.length > 0 && judged.every((j) => (!j.mean || /^\d+\.\d\d$/.test(j.mean)) && /average/i.test(j.need))
       // One renewal count (D184): the Office's goal and the Books say the same "N of 6 counted", and the earlier episodes are auditions.
-      && judged.every((j) => { const m = j.need.match(/^\d of 6 counted · Average (?:—|\d+\.\d\d) · Need 20\.50/); return m ? j.goal.includes(m[0]) && j.auditions > 1 : /^Trial broadcast \d+ · Ratings count from Week 21\./.test(j.need); }) && /an audience of \d+\.\d\d over weeks 21–26 against \d+\.\d\d$/.test(end.goals[0]) && /\d+\.\d\d against \d+\.\d\d/.test(end.station)
+      && judged.every((j) => { const m = j.need.match(/^\d of 6 counted · Average (?:—|\d+\.\d\d) · Need 20\.50/); return m ? j.goal.includes(m[0]) && j.auditions > 1 : /^Trial broadcast \d+ · Ratings count from Week 21\./.test(j.need); }) && /an audience of \d+\.\d\d over weeks 21–26 against \d+\.\d\d · (\d+\.\d\d (short|over)|Right on target)/.test(end.goals[0]) && /\d+\.\d\d against \d+\.\d\d/.test(end.station)
       && /^(You won Wrestling stays on Channel 6|You lost (Channel 6 passed|Channel 6 renewed\. September’s gate fell \$[\d,.]+ short|The office broke even|The office lost \$[\d,.]+))\.$/.test(end.heading) && end.goals.length === 3 && /Channel 6's renewal/.test(end.goals[0]) && /(Renewed|Passed)/.test(end.station) && /\$/.test(end.house) && errors.length === 0,
       `Wrestling on Channel 6: the offer, the first broadcast at the desk with the owner's pick, the rundown and the Books, then the station's decision and September's verdict (${JSON.stringify({ start, stop1, letter: letter.slice(0, 160), station, stop2, prio, desk: { ...desk, words: (desk.words.match(/.{0,60}(\btap(e|es|ed|ing)\b|audition|pilot fee|\bepisodes?\b).{0,60}/gi) ?? []) }, mine, receipt: receipt.slice(0, 300), rundown, books: { ...books, words: (books.words.match(/.{0,60}(\btap(e|es|ed|ing)\b|audition|pilot fee|\bepisodes?\b).{0,60}/gi) ?? []) }, stops, judged, review: review.slice(0, 600), kept, end, errors })})`);
   }
@@ -14376,6 +14501,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         const there = !!(await page.raw.$(sel));
         if (there) { await page.raw.click(sel); await page.waitForTimeout(400); }
         r[where] = { there, ...(await landed(page)) };
+        if (where === 'panel') r.fromHome = !!(await page.raw.$('#tab-home[aria-pressed="true"]'));
       }
       return r;
     });
@@ -14389,7 +14515,31 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       for (const st of ['finish', 'stip', 'minutes']) if (await page.raw.$(`#view-card #step-${st} .step-opt:has(.booker-call)`) && !(await page.raw.$(`#view-card #step-${st} .step-opt[aria-pressed="true"]`))) await page.raw.click(`#view-card #step-${st} .step-opt:has(.booker-call)`);
       await page.raw.click('#view-card #call-lock');
       await page.waitForTimeout(400);
-      return { called: !!(await saved(page)).called, ...(await home(page)) };
+      const locked = { called: !!(await saved(page)).called, ...(await home(page)) };
+      // Keep the edited row. Dismissing the shortlist returns to its link. Choosing a pair retires that link.
+      await page.setViewportSize({ width: 768, height: 1024 });
+      await page.raw.click('#tab-card');
+      const row = page.locator('#loop-card .bout.main .bout-row');
+      await row.click();
+      const finish = page.locator('#loop-card .bout.main select[id$="-finish"]');
+      const changed = await finish.inputValue() === 'dirty' ? 'clean' : 'dirty';
+      await finish.selectOption(changed);
+      const returns = [];
+      for (const key of ['Escape', 'Close', 'Choose']) {
+        await page.raw.click('#view-card #plan-december');
+        await page.raw.waitForSelector('dialog.panel[open] #headliner');
+        if (key === 'Choose') {
+          await page.raw.click('dialog.panel[open] #headliner-list button[id^="headline-"]');
+          await page.raw.waitForSelector('dialog.panel[open] #headliner-change');
+        }
+        if (key === 'Escape') await page.keyboard.press(key); else await page.raw.click('#panel-close');
+        await page.raw.waitForSelector('dialog.panel[open]', { state: 'detached' });
+        const focus = await page.evaluate(() => document.activeElement?.id);
+        const kept = await finish.isVisible() && await finish.inputValue() === changed;
+        returns.push({ key, focus, kept });
+        if (!kept) break;
+      }
+      return { ...locked, returns };
     });
     await part('build', async (page) => {
       await R0(page);
@@ -14405,7 +14555,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     });
     const { link: l, lock: k, build: b } = out;
     const lands = (x) => !!x?.there && x.panel === 'headliner' && x.inPanel && x.inHeadliner && x.focus === 'headliner' && x.headliners === 1;
-    const ok1 = lands(l?.panel) && lands(l?.card);
+    const ok1 = lands(l?.panel) && lands(l?.card) && l.fromHome;
+    check(k?.returns?.length === 3 && k.returns.every((r) => r.focus === (r.key === 'Choose' ? 'desk-title' : 'plan-december') && r.kept),
+      `Closing Choose a headliner returns to its Card link or, after choosing, the Card heading with the edited finish still open (${JSON.stringify(k?.returns ?? k)})`);
     const homed = (x, line) => !!x && x.tab && !x.card && !x.panel && line.test(x.commit) && !!x.wb && x.focus === x.wb.id;
     const ok2 = !!k?.called && homed(k, /You called the main event/) && /^(Run week|Approve & run) ▶$/.test(k.wb.label);
     const ok3 = homed(b, /bouts set/);
@@ -16841,6 +16993,63 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.waitForTimeout(400);
       out.e.fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
       const ok5 = out.e.semi === 'true' && out.e.fits && out.e.taps.length >= 4 && out.e.small.length === 0;
+      // Review 35: a full-size button can still print the slot over a wrestler and the finish one word per line.
+      // Check real text fragments, including the long billed names and time-limit draws on this card.
+      const main = page.locator(`#loop-${mainId}-row`);
+      await main.click({ position: { x: 8, y: 10 } });
+      const finish = page.locator(`#loop-${mainId}-finish`);
+      const changed = await finish.inputValue() === 'dirty' ? 'clean' : 'dirty';
+      await finish.selectOption(changed);
+      const bad = [];
+      const measure = (open, large = false) => page.evaluate(async ({ open, large, changed }) => {
+        // The frame switches between desktop and phone on the next animation frame.
+        await new Promise((resolve) => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)));
+        await document.fonts.ready;
+        const board = document.querySelector('#loop-card .lineup');
+        const rows = [...board.querySelectorAll('.bout-row')];
+        const first = rows[0];
+        if (first?.getAttribute('aria-expanded') !== String(open) || !first.querySelector('.c-result').textContent.toLowerCase().includes(changed)) return 'edit lost';
+        // Stress the final 320 px sample with a longer opponent name and 150% type without changing the save.
+        if (large) first.querySelectorAll('.versus .name')[1].textContent = '“The Stonecutter” Sylvester Wainwright';
+        const rects = (el) => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          return [...range.getClientRects()].filter((r) => r.width && r.height);
+        };
+        for (const row of rows) {
+          const cells = [...row.querySelectorAll('.c-slot, .versus .name, .c-result')];
+          if (cells.length !== 4 || !/ · \d+ min$/.test(cells[3].textContent)) return row.id + ' missing text';
+          if (large) for (const cell of cells) cell.style.fontSize = 1.5 * parseFloat(getComputedStyle(cell).fontSize) + 'px';
+          const parts = cells.map(rects), [slot, a, b, result] = parts, lines = parts.flat();
+          const box = row.getBoundingClientRect();
+          if (row.disabled || box.height < 44 || box.width < row.parentElement.clientWidth - 1) return row.id + ' target';
+          const outside = (r) => r.left < box.left - 1 || r.right > box.right + 1 || r.top < box.top - 1 || r.bottom > box.bottom + 1;
+          if (parts.some((part) => !part.length) || lines.some(outside)) return row.id + ' clipped';
+          const overlaps = (r, s) => r.left < s.right && s.left < r.right && r.top < s.bottom && s.top < r.bottom;
+          if (lines.some((r, i) => lines.slice(i + 1).some((s) => overlaps(r, s)))) return row.id + ' overlap';
+          if (board.clientWidth <= 840 && [...a, ...b].some((r) => r.top < slot.at(-1).bottom || r.bottom > result[0].top)) return row.id + ' order';
+          if (result.length > (large ? 2 : 1)) return row.id + ' stacked finish';
+        }
+        return document.documentElement.scrollWidth > window.innerWidth ? 'page overflow' : null;
+      }, { open, large, changed });
+      for (const open of [true, false]) {
+        if (!open) {
+          await finish.focus();
+          await page.keyboard.press('Escape');
+          if (!await main.evaluate((b) => b === document.activeElement)) bad.push('Escape lost the row');
+        }
+        for (const colorScheme of ['light', 'dark']) {
+          await page.emulateMedia({ colorScheme });
+          for (const [width, height] of [[320, 568], [360, 800], [390, 844], [430, 932], [667, 375], [844, 390], [768, 1024], [1024, 768], [1280, 720]]) {
+            await page.setViewportSize({ width, height });
+            const reason = await measure(open);
+            if (reason) bad.push([colorScheme, width, open, reason]);
+          }
+        }
+      }
+      await page.setViewportSize({ width: 320, height: 568 });
+      const enlarged = await measure(false, true);
+      check(!bad.length && !enlarged, `The full running-order row opens and keeps the slot, both names, changed finish and minutes readable in both themes and at larger type (${JSON.stringify({ bad, enlarged })})`);
       out.errors = errors;
       await ctx.close();
       out.oks = [ok1, ok2, ok3, ok5];
@@ -18504,7 +18713,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     check(ok, `the TV ledgers sort and show the latest 10 broadcasts (${JSON.stringify(out)})`);
   }
   // 294. Every Books ledger fits from 320 px (Version 228). On Road at the year's end (a town's history open, the
-  // occupancy table open) and on Channel 6 at week 38 (Who draws where, the TV tables), at 320, 360, 375, 390 and 430 px
+  // occupancy table open) and on Channel 6 at week 38 (Who draws where, the TV tables), from phones through tablets
   // every table under the Books fits its box and the page, and nothing in a cell runs out of it. At 390 px the Circuit
   // returns put the ticket under the house strip, the forecast under the night, and (with no main event shared) the main
   // event on a row of its own; at 1440 px they keep their columns, the payroll its three and the draws table its four.
@@ -18519,6 +18728,24 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         const shown = (e) => e.getClientRects().length > 0;
         const bad = [];
         const tables = [...document.querySelectorAll('#view-books ' + sel.split(', ').join(', #view-books '))].filter(shown);
+        // A fitting page can still hide the forecast inside its own scroll box. Each night prints it once.
+        for (const fc of document.querySelectorAll('.visits-table td.fc')) {
+          const printed = [...fc.parentElement.querySelectorAll('td.fc, .fc-line')].filter(shown);
+          if (printed.length !== 1 || printed[0].textContent !== fc.textContent
+            || !inside(printed[0].getBoundingClientRect(), fc.closest('.scroll').getBoundingClientRect())) bad.push('forecast: ' + fc.textContent);
+        }
+        // Check the centre and edges of the target, including the short names in the sideways jump row.
+        if (window.matchMedia('(max-width: 760px), (pointer: coarse)').matches) {
+          for (const link of document.querySelectorAll('.books :is(button.link, button.name)')) {
+            if (!link.checkVisibility({ visibilityProperty: true })) continue;
+            link.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+            const b = link.getBoundingClientRect();
+            const x = b.left + b.width / 2, y = b.top + b.height / 2;
+            const hit = (dx, dy) => link.contains(document.elementFromPoint(x + dx, y + dy));
+            if (b.width < 44 || b.height < 44 || !hit(0, 0) || !hit(0, -21) || !hit(0, 21) || !hit(-21, 0) || !hit(21, 0))
+              bad.push(`${link.id}: ${Math.round(b.width)}×${Math.round(b.height)}`);
+          }
+        }
         for (const t of tables) {
           const name = t.id || t.className.split(' ')[0], box = t.closest('.scroll') ?? t.parentElement;
           if (t.scrollWidth > t.clientWidth + 1 || box.scrollWidth > box.clientWidth + 1) bad.push(`${name}:wide ${t.scrollWidth}/${box.clientWidth}`);
@@ -18533,10 +18760,10 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         return { n: tables.length, names: tables.map((t) => t.id || t.className.split(' ')[0]), bad: [...new Set(bad)].slice(0, 12), page: document.documentElement.scrollWidth <= window.innerWidth };
       }, TABLES);
     };
-    const sweep = async (page) => { const r = {}; for (const w of [320, 360, 375, 390, 430]) r[w] = await fitAll(page, w); return r; };
-    // Road at the year's end.
+    const sweep = async (page) => { const r = {}; for (const w of [320, 360, 375, 390, 430, 760, 761, 768, 844, 1024]) r[w] = await fitAll(page, w); return r; };
+    // Road at the year's end on a touch screen, including tablets where the jump row isn't pinned.
     {
-      const { ctx, page, errors } = await fresh(browser);
+      const { ctx, page, errors } = await fresh(browser, null, { touch: true });
       await page.setViewportSize({ width: 390, height: 844 });
       await booksAtYearEnd(page);
       const toggle = await page.raw.$('.visits-table .town-toggle');
@@ -18574,6 +18801,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.waitForSelector('#test-banner', { timeout: 240000 });
       await page.click('#tab-books');
       await page.waitForSelector('#view-books', { timeout: 10000 });
+      if (await page.raw.$('#occupancy-table:not([open]) summary')) await page.click('#occupancy-table summary');
       out.c6.fit = await sweep(page);
       // Where the nights don't share a main event, on a phone each visit has a row of its own for it; where they do, none.
       await page.setViewportSize({ width: 390, height: 844 });
@@ -18597,7 +18825,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       && /^Town,Night,House,Ticket(,Office forecast)?(,Main event)?$/.test(out.road.wide.heads) && out.road.wide.phRows === 0 && out.road.wide.payroll === 3 && out.c6.draws === 4
       && out.c6.ph.rows > 0 && (/,Main event$/.test(out.c6.wide.heads) ? out.c6.ph.ok : out.c6.ph.none) && out.c6.wide.phRows === 0
       && out.road.errors.length === 0 && out.c6.errors.length === 0;
-    check(ok, `every Books ledger fits from 320 px (${JSON.stringify(out)})`);
+    check(ok, `every Books ledger fits from 320 px, with forecasts in view and 44 px links on touch screens (${JSON.stringify(out)})`);
   }
 
   // 295. The Books scroll freely above 760 px, and the TV archive stays open (Version 228's final review). Where the jump
@@ -20043,9 +20271,9 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       const out = [], seen = new Set();
       for (const s of scopes) for (const root of document.querySelectorAll(s)) for (const el of [root, ...root.querySelectorAll(sel)]) {
         if (!el.matches(sel) || seen.has(el)) continue;
-        seen.add(el);
         if (el.disabled || el.closest('.visually-hidden, .sr-only') || !el.checkVisibility({ visibilityProperty: true })) continue;
         if (el.getBoundingClientRect().width === 0) continue;
+        seen.add(el);
         el.scrollIntoView({ block: 'center', inline: 'nearest' });
         const r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
         const x0 = Math.max(0, cx - 21), x1 = Math.min(window.innerWidth - 1, cx + 21), y0 = Math.max(0, cy - 21), y1 = Math.min(window.innerHeight - 1, cy + 21);
@@ -20137,6 +20365,37 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     };
     await sweepOn(page2, 'road-office', ['dialog.panel[open]']);
     await page2.click('#confirm-owner');
+    // Review 35: the locked card has its own controls. Try them between the phone and desktop breakpoints too.
+    await lineup(page2);
+    const locked = ['#change-office', '#plan-december', '#loop-details > summary', '#loop-warn-0-0', '#loop-warn-0-1',
+      '#loop-add-promo', '#cards-more > summary', '#book-main', '#delegate-summary'];
+    for (const colorScheme of ['dark', 'light']) {
+      await page2.emulateMedia({ colorScheme });
+      const sizes = {};
+      states['locked-' + colorScheme] = sizes;
+      for (const [width, height] of [[320, 568], [390, 844], [430, 932], [667, 375], [768, 1024], [844, 390], [1024, 768]]) {
+        await page2.setViewportSize({ width, height });
+        await page2.evaluate(() => new Promise((done) => window.requestAnimationFrame(() => window.requestAnimationFrame(done))));
+        const result = await page2.evaluate(TAPS, locked);
+        if (result.n !== locked.length) result.out.push('missing booking control');
+        sizes[width] = result;
+        // Open the narrow More menu and the two short-screen Delegate menus. Check where they land before any scroll.
+        if ([320, 667, 844].includes(width)) {
+          const summary = width === 320 ? '#cards-more > summary' : '#delegate-summary';
+          const trigger = page2.locator(summary);
+          await trigger.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+          await trigger.tap({ position: { x: 12, y: 4 } });
+          const reachable = await page2.evaluate((sel) => {
+            const el = document.querySelector(sel), r = el.getBoundingClientRect();
+            return r.width >= 44 && r.height >= 44 && r.left >= 0 && r.right <= window.innerWidth
+              && [r.top + 2, r.bottom - 2].every((y) => el.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+          }, width === 320 ? '#approve-cards' : '#delegate-run');
+          if (!reachable) result.out.push(summary + ' opened out of reach');
+          if (width === 320) await trigger.tap(); else await page2.keyboard.press('Escape');
+        }
+      }
+    }
+    await page2.setViewportSize({ width: 430, height: 932 });
     await runCards(page2);
     // The week's results, where Your calls carries the Open bout links (the final review's I3).
     await page2.raw.waitForSelector('#results-continue', { timeout: 120000 });
@@ -20150,7 +20409,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const fails = Object.entries(states).flatMap(([s, ws]) => Object.entries(ws).flatMap(([w, x]) => [...x.out.map((o) => `${s}@${w}: ${o}`), ...(x.scroll > 0 ? [`${s}@${w}: scrolls ${x.scroll}px`] : [])]));
     const seen = Object.fromEntries(Object.entries(states).map(([s, ws]) => [s, ws[390].n]));
     const cardShown = Object.values(seen).every((n) => n > 0) && pauseShown;
-    check(fails.length === 0 && cardShown && errors.length === 0, `every control on Home, the Office panel and the card answers a 44×44 tap at 320, 390 and 430 px, with no sideways scroll (${JSON.stringify({ fails, seen, pauseShown, bouts, errors })})`);
+    check(fails.length === 0 && cardShown && errors.length === 0, `Home, the Office and the card answer 44×44 taps on phones, including the locked card in landscape and on tablets in both themes, without sideways scroll (${JSON.stringify({ fails, seen, pauseShown, bouts, errors })})`);
 
     // The desk: focus rings, 200% zoom, focus handed back.
     const d = await fresh(browser);
@@ -20723,8 +20982,11 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
           mail: !!document.querySelector('#end-feedback,#feedback-end') || /How did that feel/.test(document.body.innerText) };
       });
       if (result.mail) bad.push(g.scenario.id + ' feedback');
+      if (g.scenario.id === 'road-to-december' && !await page.evaluate(v =>
+        JSON.stringify(JSON.parse(localStorage.getItem('payoff-road-to-december')).verdict) === JSON.stringify(v) &&
+        !localStorage.getItem('payoff-wins'), g.verdict)) bad.push('opening the verdict changed the result or awards');
       if (g.scenario.id !== 'promotion-1952' && (result.buttons.join() !== 'Replay,Save or export,Main menu' ||
-          !result.replay.includes('territory ' + g.world.identity.seed) || !result.replay.includes(g.difficulty === 'hard' ? 'Hard' : 'Normal'))) bad.push([g.scenario.id, result.buttons, result.replay]);
+          !result.replay.includes('territory ' + g.world.identity.seed) || !result.replay.includes(g.difficulty === 'hard' ? 'Hard' : g.difficulty === 'easy' ? 'Easy' : 'Normal'))) bad.push([g.scenario.id, result.buttons, result.replay]);
       return result;
     };
     const compareSheet = async () => {
@@ -20777,9 +21039,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     road.world.promotion.cash = road.scenario.startCash + 100;
     road.verdict = { finished: true, won: false, goals: [goal('blowoff', true, 'best blowoff: 4★'), goal('house', false, '3,999 of 4,000 (100%)'), goal('cash', true)] };
     const short = await read(road);
-    const stats = await page.textContent('.headline-stats');
-    if (short.heading !== 'You lost The Classic fell 1 seat short.' || !stats.includes('3,999 of 4,000') || !stats.includes('4★ target') ||
-        !short.goals.includes('3,999 of 4,000') || /100%/.test(short.goals + stats)) bad.push([short, stats]);
+    if (short.heading !== 'You lost The Classic fell 1 seat short.' || !short.goals.includes('1 seat short') || !short.goals.includes('4★ target') ||
+        !short.goals.includes('3,999 of 4,000') || /100%/.test(short.goals)) bad.push(short);
 
     await compareSheet();
     road.world.feuds = { version: 1 };
@@ -20792,6 +21053,62 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const sheet = await compareSheet();
     if (!separate.heading.includes('2.25 stars') || !sheet.blowoff.includes('2.25★ official') || sheet.blowoff.includes('3.75')
       || !sheet.blowoff.includes('3.25 official stars') || !sheet.cash.includes('$0.01 needed') || !sheet.house.includes('4,000 paid')) bad.push([separate, sheet]);
+
+    // A higher-rated headline bout doesn't qualify. Confirm the original record and the way back.
+    const payoff = classic.matches[0], main = classic.matches.at(-1);
+    if (![payoff.a, payoff.b, '2.25★ official', '1★ short of the 3.25★ target', main.a, main.b, '3.75★ official',
+          'didn’t settle a feud', 'Broke even', '$0.01 needed'].every(t => separate.goals.includes(t))) bad.push(separate);
+    for (const width of [320, 390, 430, 1280]) for (const colorScheme of ['light', 'dark']) {
+      await page.emulateMedia({ colorScheme });
+      await page.setViewportSize({ width, height: 850 });
+      if (!await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth &&
+        document.querySelector('#end-goals').getBoundingClientRect().bottom <= document.querySelector('.panel.desk .event-poster').getBoundingClientRect().top &&
+        [...document.querySelectorAll('#end-goals button')].every(b => b.offsetWidth >= 44 && b.offsetHeight >= 44))) bad.push([width, colorScheme]);
+    }
+    const link = '#judged-match .open-bout';
+    if (!await page.raw.$(link)) bad.push('missing payoff record');
+    else {
+      await page.raw.click(link);
+      await page.raw.waitForSelector('#file-dialog[open] #bout-file', { timeout: 5000 });
+      const text = await page.textContent('#bout-file');
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(s => document.activeElement?.matches(s), link, { timeout: 5000 });
+      if (!text.includes(payoff.a) || !text.includes('2.25★')) bad.push(text);
+      await page.raw.click('#end-goals [data-goal="house"] button');
+      if (!await page.raw.$('#night-51-Sat[open] > summary:focus')) bad.push('card focus');
+      await page.raw.click('#end-goals [data-goal="cash"] button');
+      if (!await page.raw.$('.panel.report:focus')) bad.push('accounts focus');
+    }
+    road.world.promotion.cash += 3304534;
+    road.verdict.goals[2].met = true;
+    const profit = await read(road);
+    if (!['+$33,045.34', '$178,853.08', '$211,898.42'].every(t => profit.goals.includes(t))) bad.push(profit);
+    // An exact tie stays in card order. A better headliner that also settled a feud earns both credits just once.
+    road.verdict.won = road.verdict.goals[0].met = true;
+    main.blowoff = true;
+    main.official = payoff.official = 3.25;
+    const tied = await read(road);
+    if (!tied.heading.includes(payoff.a) || !tied.goals.includes('Right on the 3.25★ target') ||
+        !tied.goals.includes(main.a) || !await page.raw.$('#judged-match details')) bad.push(tied);
+    main.official = 4;
+    road.difficulty = 'easy';
+    const dual = await read(road);
+    await compareSheet();
+    if (!dual.heading.includes(main.a) || dual.goals.split(main.a).length !== 2 || !dual.goals.includes('0.75★ over') ||
+        !/main event/i.test(dual.goals) || !dual.goals.includes(payoff.a)) bad.push(dual);
+    road.verdict.won = road.verdict.goals[0].met = false;
+    main.blowoff = false;
+    payoff.official = null;
+    if (!(await read(road)).goals.includes('unrated')) bad.push('unrated payoff');
+    payoff.blowoff = false;
+    if (!(await read(road)).goals.includes('No feud payoff')) bad.push('no payoff');
+    december.nights.pop();
+    road.verdict.goals[1].met = false;
+    if (!(await read(road)).goals.includes('didn’t run')) bad.push('cancelled');
+    road.reports.pop();
+    road.verdict.won = road.verdict.goals[0].met = road.verdict.goals[1].met = true;
+    const missing = await read(road);
+    if (!missing.heading.startsWith('You won') || !missing.goals.includes('unavailable') || /didn’t run|No feud payoff|0 paid/.test(missing.goals)) bad.push(missing);
 
     // Three profitable home dates and a local who headlined the return. The town route wasn't needed.
     const tour = fixture('three-saturdays-0.57.0');
@@ -20829,7 +21146,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     bids.verdict = { finished: true, won: false, goals: ['money', 'face', 'market', 'house'].map(id => goal(id, false)) };
     const blocked = await read(bids);
     await compareSheet();
-    if (blocked.heading !== 'You lost The Classic fell $0.01 short.' || !blocked.miss || blocked.route || !blocked.goals.includes('Target met')) bad.push(blocked);
+    if (blocked.heading !== 'You lost The Classic fell $0.01 short.' || !blocked.miss.includes('$0.01 short') || blocked.route || !blocked.goals.includes('Target met')) bad.push(blocked);
     // Every other renderer, including the legacy sandbox and the promotion close, on a fold before the first show.
     const fold = fixture('sandbox-year-0.68.0');
     fold.world.status = 'folded';
@@ -23376,6 +23693,34 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     'An export imports under its original label and the old backup resumes the same career in Port Quinlan');
     await ctx.close();
   }
+  // An earlier contract and the bout it names keep the same wrestler, even when the name includes the old town.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const ring = 'Harbor City Jack';
+    const old = fs.readFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'road-0.63.0.json'), 'utf8').replaceAll('The Weasel', ring);
+    const backup = JSON.stringify({ id: 'backup-ring', kind: 'backup', name: 'Backup', savedAt: Date.now() }) + '\n' + old;
+    await page.evaluate(data => localStorage.setItem('payoff-save-backup-ring', data), backup);
+    await page.click('#load-game');
+    await page.click('#pick-backup-ring');
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#export-backup-ring')]);
+    const exported = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
+    await page.setInputFiles('#import-file', { name: 'Jack.json', mimeType: 'application/json', buffer: require('buffer').Buffer.from(old) });
+    await page.waitForSelector('#load-notice');
+    const id = await pickSave(page, /Jack/);
+    await page.click('#load-' + id);
+    await page.waitForSelector('#to-menu');
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#to-menu');
+    const intact = await page.evaluate(() => localStorage.getItem('payoff-save-backup-ring')) === backup;
+    check(intact && !errors.length && [exported, await saved(page)].every(g => {
+      const report = g.reports[1], mail = report.items[0], subject = ring + "'s contract";
+      return report.nights[0].town === 'Port Quinlan' && report.nights[0].matches[1].a === ring && g.world.wrestlers.C0004.ringName === ring
+        && mail.paper.office === 'Port Quinlan Wrestling' && mail.paper.subject === subject && mail.paper.re === subject
+        && mail.headline === 'Re: ' + subject && mail.body.startsWith(subject) && mail.paper.paragraphs[0].startsWith(subject);
+    }), 'An old contract keeps the wrestler’s ring name on export, import and reload, leaving the backup intact');
+    await ctx.close();
+  }
 
   // 380. The public cover fits on a phone. Starting over protects the story and Continue resumes it directly.
   {
@@ -24160,6 +24505,302 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await page.keyboard.press('Escape');
     }
     check(lives.size === 2 && !errors.length, 'Both divisions start with personal histories, public programs and a booker waiting to see the first bout (' + errors + ')');
+    await ctx.close();
+  }
+  // 398. The demo explains the live selection, the actual Office proposal and the final call, even after a change.
+  {
+    demoSite = true;
+    const { ctx, page, errors } = await fresh(browser, undefined, { newcomer: true });
+    const r = page.raw;
+    await page.check('#guide-on');
+    await r.click('#play-demo');
+    await r.waitForSelector('#call', { timeout: 60000 });
+    await r.click('#step-winner .step-opt');
+    await r.click('#finish-clean');
+    await page.focus('#guide-finish summary');
+    await page.keyboard.press('Enter');
+    const clean = await page.innerText('#guide-finish');
+    await r.click('#finish-draw');
+    const draw = await page.innerText('#guide-finish');
+    check(/Stan.*clean win.*gain about [0-9.]+ Star Power.*heat/.test(clean) && /draw moves no Star Power.*return.*heat/.test(draw)
+      && !draw.includes('gain about'), 'Stan explains how a clean fall builds a name and how a draw can keep the same pair in demand');
+    for (const width of [320, 390, 430]) {
+      await page.setViewportSize({ width, height: 840 });
+      await page.emulateMedia({ colorScheme: width === 390 ? 'light' : 'dark' });
+      const fits = await page.$eval('#guide-finish', d => d.scrollWidth <= d.clientWidth && d.querySelector('summary').offsetHeight >= 44 && document.documentElement.scrollWidth <= window.innerWidth);
+      check(fits, 'The open explanation fits with a full tap target at ' + width + 'px');
+    }
+    await r.click('#call-lock');
+    await r.waitForSelector('#demo-review');
+    await r.click('#guide-office-review summary');
+    const office = await page.innerText('#guide-office-review');
+    const proposal = (await saved(page)).answers.owner;
+    const dollars = n => '$' + Math.round(n / 100).toLocaleString('en-US');
+    const budget = proposal.eventBudget;
+    check(office.includes('$' + (proposal.ticketPrice / 100).toFixed(2)) && office.includes(dollars(budget.production + budget.promotion))
+      && /gate.*concessions.*payroll.*net profit.*December/.test(office) && /booker.*locked bouts.*approval/i.test(await page.textContent('#guide-card')),
+      'The review explains the proposed price and December spending, the undercard and what remains editable');
+    await r.click('#approve-run');
+    await r.waitForSelector('#guide-done', { timeout: 60000 });
+    await r.click('#guide-results summary');
+    const review = await page.textContent('#guide-results');
+    const call = (await saved(page)).reports.at(-1).call;
+    check(/You called a draw.*Forecast.*they drew.*heat.*Star power this week.*return/.test(review) && call.lead.every(x => review.includes(x)),
+      'The first results compare the final call with the approved forecast, paid houses and the pair’s weekly change');
+    await r.click('#guide-done');
+    check(!await r.$('#guide-coach') && !(await saved(page)).guide, 'The four steps end with the first results');
+    await page.click('#to-menu');
+    await r.click('#title-info');
+    await r.click('#guide-library summary');
+    check(await page.locator('#guide-library h4').count() === 10 && await page.getAttribute('#tips-toggle', 'aria-checked') === 'true' && !errors.length,
+      'All four lessons and six later situations remain in Settings after the guide ends (' + errors + ')');
+    await ctx.close();
+    demoSite = false;
+  }
+  // 399. New Game begins at the Office. Normal has ranges and Hard has rules and confirmed outcomes.
+  for (const difficulty of ['standard', 'hard']) {
+    const { ctx, page, errors } = await fresh(browser);
+    const r = page.raw, hard = difficulty === 'hard';
+    await page.click('#new-game');
+    await page.click('#scenario-road-to-december');
+    await page.click('label[for="difficulty-' + difficulty + '"]');
+    await page.click('#advanced summary');
+    await page.check('#guide-on');
+    await page.fill('#seed', '2');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await r.click('#guide-price-help summary');
+    const before = await page.textContent('#guide-price-help');
+    await page.click('#price-up');
+    const after = await page.textContent('#guide-price-help');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#call #step-winner', { timeout: 60000 });
+    await r.click('#step-winner .step-opt');
+    await r.click('#finish-clean');
+    const finish = await page.textContent('#guide-finish');
+    await r.click('#call-lock');
+    await r.waitForSelector('#approve-run');
+    await r.click('#approve-run');
+    await r.waitForSelector('#guide-done', { timeout: 60000 });
+    const review = await page.textContent('#guide-results');
+    check(before !== after && /admission.*concessions.*payroll.*December/.test(after) && /attendance at [\d,]+–/.test(after) !== hard
+      && /clean win.*crowd.*Star Power/.test(finish) && !/I’d|gain about/.test(finish) && review.includes('You called')
+      && review.includes('Forecast') !== hard && !errors.length, 'The Office updates and the finish and results respect ' + (hard ? 'Hard' : 'Normal') + ' (' + errors + ')');
+    await ctx.close();
+  }
+  // 400. Play Ahead needs no replies to tips. Acknowledging one and switching the rest off survive reloads.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const r = page.raw;
+    await r.click('#title-info');
+    await r.click('#tips-toggle');
+    await r.click('#settings-back');
+    await sandboxRun(page);
+    check(!await r.$('.later-tip'), 'With tips on, the first Office still has no later notes');
+    await page.click('#play-ahead summary');
+    await page.click('#play-go');
+    await page.waitForSelector('#recap', { timeout: 120000 });
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#call #step-winner', { timeout: 60000 });
+    const shown = await page.isVisible('#tip-major') && await page.isVisible('#tip-title');
+    check(shown && !await r.$('#tip-injury, #tip-feud, #tip-refusal, #tip-contract'), 'Play Ahead reaches Saturday with just the major show and championship notes beside the call');
+    if (shown) {
+      await r.click('#tip-major button');
+      await page.reload();
+      await continueRun(page);
+      await page.waitForSelector('#call #step-winner', { timeout: 60000 });
+      check(!await r.$('#tip-major') && await page.isVisible('#tip-title'), 'Reloading keeps the acknowledged note closed and the other one available');
+      await page.click('#to-menu');
+      await r.click('#title-info');
+      await r.click('#tips-toggle');
+      await r.click('#guide-library summary');
+      check(await page.isVisible('#guide-library h4') && /A major show/.test(await page.innerText('#guide-library')), 'Settings still explains a dismissed tip with later tips off');
+      await page.reload();
+      await continueRun(page);
+      await page.waitForSelector('#call #step-winner', { timeout: 60000 });
+      check(!await r.$('.later-tip') && !errors.length, 'The switch stays off and the call remains playable (' + errors + ')');
+    }
+    await ctx.close();
+  }
+  // 401. A delegated opening has results of its own. Notes on the next decisions never answer a letter.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const r = page.raw;
+    await newRun(page, 2, { guide: true });
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#delegate-run');
+    await page.waitForSelector('#guide-done', { timeout: 60000 });
+    const report = await page.textContent('#guide-results');
+    check(!report.includes('You called') && /Critic .*★.*The office expected.*The house was.*Cash.*official stars/.test(report),
+      'Delegation explains a real result, house, cash and December goal without crediting the player with the call');
+    await r.click('#guide-done');
+    await r.click('#business [data-kind="underpaid"]');
+    const pay = '.reply-slip [data-tip="contract"]:visible';
+    check(await page.isVisible(pay) && !await page.isVisible('#tip-refusal'), 'The pay dispute is explained beside the unanswered letter');
+    await r.click(pay + ' button');
+    check(!await r.$('[data-tip="contract"]') && await page.evaluate(() => document.activeElement.matches('.reply-slip')),
+      'Acknowledging the explanation puts focus back on the reply slip');
+    await page.reload();
+    await continueRun(page);
+    for (let k = 0; k < 2; k++) {
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      await page.click('#delegate-run');
+    }
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#card-tab-loop');
+    await bookLoopMain(page, 'C0004', 'C0011', 'dq');
+    await runCards(page);
+    await page.waitForSelector('#refusal-change_finish', { timeout: 60000 });
+    check(await page.isVisible('#refusal #tip-refusal') && !await r.$('[data-tip="contract"]'), 'The refusal has its own note and the pay tip stays closed');
+    const before = (await saved(page)).answers;
+    await r.click('#tip-refusal button');
+    check(await page.isVisible('#refusal-change_finish') && JSON.stringify(before) === JSON.stringify((await saved(page)).answers)
+      && !errors.length, 'Dismissing the refusal tip leaves every decision intact (' + errors + ')');
+    await ctx.close();
+  }
+  // 402. The later report explains an injury or an ended feud only on the evidence of that week.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const r = page.raw;
+    await r.click('#title-info');
+    await r.click('#tips-toggle');
+    await r.click('#settings-back');
+    await newRun(page, 2);
+    for (let k = 0; k < 2; k++) {
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      await page.click('#delegate-run');
+    }
+    await r.waitForSelector('#front-page', { timeout: 60000 });
+    const g = await saved(page), week = g.reports.at(-1);
+    const load = async () => {
+      await page.evaluate(x => localStorage.setItem('payoff-road-to-december', JSON.stringify(x)), g);
+      await page.reload();
+      await continueRun(page);
+      await r.waitForSelector('#front-page', { timeout: 60000 });
+    };
+    check(!await r.$('#tip-injury, #tip-feud, #guide-coach'), 'An ordinary second week has no injury, feud or first-week lesson');
+    week.injured = 'Sam Hale';
+    week.feudsEnded = [{ a: 'Kit', b: 'Dale', how: 'lapsed' }];
+    await load();
+    check(await page.isVisible('#tip-injury') && await page.isVisible('#tip-feud'), 'Injury and feud notes accompany those events in the results');
+    await r.click('#tip-injury button');
+    await load();
+    check(!await r.$('#tip-injury') && await page.isVisible('#tip-feud') && !errors.length, 'Reading the old report again respects independent dismissals (' + errors + ')');
+    await ctx.close();
+  }
+  // 403. Recovery (Review 36): export the live edit, preview and cancel, then play the earlier week on its own key.
+  for (const promotion of [false, true]) {
+    const { ctx, page, errors } = await fresh(browser);
+    const mode = promotion ? 'Promotion' : 'Story';
+    if (promotion) await scratchRun(page);
+    else { await newRun(page); await page.waitForSelector('#confirm-owner', { timeout: 60000 }); }
+    const previous = await saved(page);
+    await page.click('#delegate-run');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#confirm-owner');
+    await lineup(page);
+    const bout = (await plainBouts(page))[0], input = '#loop-' + bout + '-minutes';
+    const minutes = g => g.draft.value.loop.matches.find(m => m.id === bout).minutes;
+    await page.fill(input, '11');
+    const original = await saved(page);
+    const key = await page.evaluate(() => localStorage.getItem('payoff-last'));
+    const raw = k => page.evaluate(k => localStorage.getItem(k), k);
+    const data = () => page.evaluate(() => JSON.stringify(Object.entries(localStorage).sort()));
+    const before = await data();
+    await page.evaluate(key => {
+      const write = Storage.prototype.setItem;
+      window.noRoom = true;
+      Storage.prototype.setItem = function (k, value) {
+        if (k === key) throw new window.DOMException('blocked', 'SecurityError');
+        if (window.noRoom && k.startsWith('payoff-promo-copy-')) throw new window.DOMException('full', 'QuotaExceededError');
+        return write.call(this, k, value);
+      };
+      window.allowWrites = () => { Storage.prototype.setItem = write; };
+    }, key);
+    await page.fill(input, '12');
+    const ready = !!await page.raw.$('#export-unsaved') && !!await page.raw.$('#recovery-options');
+    check(ready, mode + ' offers export and a recovery preview beside a failed save');
+    if (!ready) { await ctx.close(); continue; }
+    const [file] = await Promise.all([page.waitForEvent('download'), page.raw.click('#export-unsaved')]);
+    const exported = JSON.parse(fs.readFileSync(await file.path(), 'utf8'));
+    check(minutes(exported) === 12 && minutes(await saved(page)) === 11 && exported.run.id === original.run.id
+      && JSON.stringify(exported.introductions) === JSON.stringify(original.introductions) && await data() === before
+      && !!await page.raw.$('#retry-save'), mode + ' exports the in-memory card without writing it or dismissing the failure');
+    await page.raw.click('#recovery-options');
+    const preview = await page.textContent('#recovery-dialog');
+    await page.raw.click('#recovery-close');
+    check(/Current game/.test(preview) && /Earlier week/.test(preview) && await data() === before
+      && await page.inputValue(input) === '12' && await page.evaluate(() => document.activeElement.id === 'recovery-options'),
+    mode + ' compares the two weeks and Cancel keeps the edit, keyboard focus and every local copy');
+    await page.raw.click('#recovery-options');
+    await page.raw.click('#recovery-create');
+    const failed = await page.textContent('#recovery-message');
+    check(/room/i.test(failed) && await data() === before, mode + ' refuses a full store without evicting the original or backups');
+    await page.evaluate(() => { window.noRoom = false; });
+    await page.raw.click('#recovery-create');
+    const copies = await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('payoff-promo-copy-')));
+    const copy = copies[0], created = await page.textContent('#recovery-message');
+    await page.raw.click('#recovery-close');
+    const added = await page.evaluate(k => JSON.stringify(Object.entries(localStorage).filter(([s]) => s !== k).sort()), copy);
+    check(copies.length === 1 && /Load Game/.test(created) && added === before && await page.inputValue(input) === '12'
+      && !!await page.raw.$('#retry-save'), mode + ' creates only the requested career and leaves the unsaved draft open');
+    if (copies.length !== 1) { await ctx.close(); continue; }
+    await page.evaluate(() => window.allowWrites());
+    await page.raw.click('#retry-save');
+    const now = await raw(key);
+    await page.click('#to-menu');
+    const load = async k => {
+      await page.raw.click('#load-game');
+      const row = k.startsWith('payoff-promo-') ? k.slice('payoff-'.length) : 'auto';
+      await page.raw.click('#pick-' + row);
+      await page.raw.click('#load-' + row);
+      await page.raw.waitForSelector('#save-state');
+    };
+    await load(copy);
+    await page.reload();
+    await continueRun(page);
+    const branch = await saved(page);
+    const origin = JSON.parse((await raw(copy)).split('\n')[0]).recovery;
+    check(await raw('payoff-last') === copy && await raw(key) === now && branch.world.week === previous.world.week
+      && branch.run.id !== original.run.id && !branch.stamp && !branch.award
+      && (promotion ? branch.promo.id !== original.promo.id : !branch.promo)
+      && JSON.stringify(branch.world.promotion.roster) === JSON.stringify(previous.world.promotion.roster),
+    mode + ' reopens the separate earlier career with its own identity and roster, without another award');
+    await page.click('#delegate-run');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const ahead = await saved(page), protectedOriginal = await raw(key) === now;
+    await page.click('#to-menu');
+    const keep = await raw(copy);
+    await load(key);
+    await page.reload();
+    await continueRun(page);
+    const resumed = await saved(page);
+    const keptOrigin = JSON.parse((await raw(copy)).split('\n')[0]).recovery;
+    check(origin && JSON.stringify(origin) === JSON.stringify(keptOrigin), mode + ' keeps the recovery date and starting week through the next save and reload');
+    // The original now has a custom card. Hand it to the office for review and run that week.
+    await page.click('#accept-rest');
+    await page.click('#run-week');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const later = await saved(page);
+    check(protectedOriginal && ahead.world.week === branch.world.week + 1 && await raw(copy) === keep
+      && await raw('payoff-last') === key && minutes(resumed) === 12 && later.world.week === original.world.week + 1
+      && later.run.id === original.run.id && !errors.length,
+    mode + ' advances each career independently after reloading both (' + errors + ')');
+    if (!promotion) {
+      await page.reload();
+      await continueRun(page);
+      await page.raw.click('#menu-open');
+      await page.raw.click('#recovery-menu');
+      await page.raw.waitForSelector('#recovery-create');
+      // Simulate a change that sent no storage event while the preview was open.
+      await page.evaluate(k => localStorage.setItem(k, JSON.stringify({ ...JSON.parse(localStorage.getItem(k)), newer: true })), key);
+      const moved = await data();
+      await page.raw.click('#recovery-create');
+      await page.raw.waitForSelector('#reload-tab');
+      check(await data() === moved && !errors.length, 'A changed autosave stops recovery before anything is copied or overwritten');
+    }
     await ctx.close();
   }
   // 404. A private report leaves the public opening call in the player's hands.

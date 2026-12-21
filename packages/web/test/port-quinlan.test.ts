@@ -1,8 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import { ENGINE_VERSION, ROAD_TO_DECEMBER, RULESET_VERSION, STANDARD_SCENARIO, startRoadToDecember } from '@payoff/engine';
 import { paperName } from '@payoff/media';
-import { checkSave, saveInfo, saveText } from '../src/save';
+import { checkSave, COMPATIBLE_ENGINES, saveInfo, saveText, type Save } from '../src/save';
 import { homeNames } from '../src/port-quinlan';
 import { venueOf } from '../src/bill';
 
@@ -43,6 +44,41 @@ describe('Port Quinlan on the Tidewater Circuit', () => {
     expect(saveText(g)).not.toMatch(/Harbor City|HCW|Harbor Circuit/);
     expect(checkSave(JSON.parse(saveText(g)), id)).toEqual(g);
     expect(JSON.stringify(raw)).toBe(before);
+  });
+
+  it('keeps the billed wrestler in the 0.63.0 contract memo through direct export, import and reload', () => {
+    const ring = 'Harbor City Jack';
+    const source = readFileSync(new URL('./fixtures/road-0.63.0.json', import.meta.url), 'utf8').replaceAll('The Weasel', ring);
+    const raw = JSON.parse(source) as Save & Record<string, unknown>;
+    const before = JSON.stringify(raw);
+    const original = raw.reports[1]!.items[0]!;
+    expect(original.paper?.subject).toBe(`${ring}'s contract`);
+    const expected = { ...original, paper: { ...original.paper, office: 'Port Quinlan Wrestling' } };
+    const read = (input: unknown) => {
+      const game = checkSave(input, { ...id, compatible: COMPATIBLE_ENGINES });
+      if (typeof game === 'string') throw new Error(game);
+      return game;
+    };
+    const direct = homeNames(raw);
+    const imported = read(raw);
+    for (const game of [read(direct), imported, read(JSON.parse(saveText(imported)))]) {
+      expect(game.world.wrestlers.C0004?.ringName).toBe(ring);
+      expect(game.reports[1]!.nights[0]!).toMatchObject({ town: 'Port Quinlan', townId: 'T-A' });
+      expect(game.reports[1]!.nights[0]!.matches[1]!.a).toBe(ring);
+      expect(game.reports[1]!.items[0]).toEqual(expected);
+    }
+    expect(JSON.stringify(raw)).toBe(before);
+  });
+
+  it('keeps personal names in the same line as a town, venue, event and promotion', () => {
+    const raw = old();
+    const world = { ...raw.world, characters: { owner: { name: 'Ray (HCW) Smith' } }, inbox: [{ names: { former: 'The Harbor Circuit Kid' } }] };
+    const names = ['Harbor City Jack', 'Harbor City M']; // The second is also a prefix of Memorial Hall.
+    const story = 'Ray (HCW) Smith saw Harbor City Jack fight The Harbor Circuit Kid in Harbor City. HCW filled Harbor City Memorial Hall for the Harbor City Winter Classic.';
+    const migrated = homeNames({ ...raw, world, reports: [{ names, items: [{ body: story }] }] });
+    expect(migrated.reports).toEqual([{ names, items: [{
+      body: 'Ray (HCW) Smith saw Harbor City Jack fight The Harbor Circuit Kid in Port Quinlan. PQW filled Port Quinlan Memorial Hall for the Port Quinlan Lamplight Classic.',
+    }] }]);
   });
 
   it('keeps the crowd forecast keyed to the home town and the selected belt on the books', () => {

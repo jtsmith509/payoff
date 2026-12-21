@@ -385,7 +385,8 @@ details.more-details > p { margin: 2px 0; }
 @container lineup (max-width: 840px) {
   .lineup-head { display: none; }
   .bout, .lineup.loop .bout { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) 72px; grid-template-areas: "slot slot edit" "match match match" "win fin min" "blow blow blow" "err err err" "warns warns warns" "extra extra extra"; gap: 6px 8px; padding: 10px 0; }
-  .bout .c-slot { grid-area: slot; } .bout .c-match { grid-area: match; } .bout .c-win { grid-area: win; } .bout .c-fin { grid-area: fin; } .bout .c-min { grid-area: min; } .bout .c-blow { grid-area: blow; } .bout .c-edit { grid-area: edit; } .bout .err { grid-area: err; } .bout .extra { grid-area: extra; margin-top: 0; }
+  /* The running-order button has its own grid. Only direct cells belong to the named slot and match areas. */
+  .bout > .c-slot { grid-area: slot; } .bout > .c-match { grid-area: match; } .bout .c-win { grid-area: win; } .bout .c-fin { grid-area: fin; } .bout .c-min { grid-area: min; } .bout .c-blow { grid-area: blow; } .bout .c-edit { grid-area: edit; } .bout .err { grid-area: err; } .bout .extra { grid-area: extra; margin-top: 0; }
   .bout .warns { grid-area: warns; }
   .bout .cell-label { display: block; font-size: 11.5px; color: var(--muted); margin-bottom: 2px; }
   .lineup.loop .bout .c-blow { display: none; }
@@ -439,6 +440,12 @@ details.more-details > p { margin: 2px 0; }
 /* ---- the first-week guide (D132 K2) ---- */
 .coach { display: grid; gap: 6px; padding: 12px 14px; border-radius: 6px; background: var(--surface); border-left: 4px solid var(--brand-b, #7a2430); box-shadow: var(--shadow); }
 .coach p { margin: 0; }
+.coach .more-details, #guide-office-review, #guide-library { font-size: 14px; max-width: 65ch; overflow-wrap: anywhere; }
+.coach .more-details > summary, #guide-office-review > summary, #guide-library > summary { min-height: 44px; max-width: 100%; padding: 11px 0; margin: 0; }
+.coach .more-details p, #guide-office-review p, #guide-library p { margin: 0 0 8px; line-height: 1.45; }
+#guide-library h4 { margin: 10px 0 4px; }
+.later-tip .coach-head { flex-wrap: wrap; }
+.later-tip .coach-head .link { min-width: 44px; min-height: 44px; }
 .coach-head { justify-content: space-between; gap: 8px; }
 .coach-head .link { font-size: 12.5px; }
 .check-row.guide-setting { min-height: 44px; align-items: center; }
@@ -1612,17 +1619,19 @@ dialog.talent-sheet.drawer::backdrop { background: rgba(0, 0, 0, .18); }
 .ledger-table td.num, .ledger-table td.when, .ledger-table td.fc { white-space: nowrap; }
 .visits-table td.main { min-width: 11em; }
 .visits-table tr.history td { background: var(--sunken); font-size: 13.5px; }
-.visits-table .town { font-weight: 600; white-space: nowrap; }
+.visits-table .town { font-weight: 600; }
+/* Keep the Office forecast on the sheet. Where space runs short the count can sit below its house strip. */
+.visits-table .fill-strip { flex-wrap: wrap; }
 .books-weeks { max-width: 720px; }
 /* The Books' jump row (Version 228): one name a section, in page order; pinned under the top bar on a phone, where each
    section stops just below it (--books-stick, set by fitBooksJump). The one sideways scroll the Books allow. */
 .books-jump { display: flex; gap: 4px 14px; align-items: center; overflow-x: auto; scrollbar-width: none; padding: 2px 0; border-bottom: 1px solid var(--line-2); }
 .books-jump button.link { flex: none; white-space: nowrap; font-family: var(--display); font-weight: 700; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); padding: 4px 2px; }
 .books-jump button.link[aria-current="true"] { color: var(--accent-text); text-decoration-color: var(--accent); text-decoration-thickness: 2px; }
+.books-jump button.link:focus-visible { outline-offset: -2px; }
 .ledger-sec { scroll-margin-top: var(--books-stick, 8px); }
 @media (max-width: 760px) {
   .books-jump { position: sticky; top: var(--books-jump-top, 0px); z-index: 8; margin: 0 -14px; padding: 0 14px; background: #ede3cf; box-shadow: 0 6px 10px -10px rgba(0, 0, 0, .45); }
-  .books-jump button.link { min-height: 44px; }
 }
 /* The Books' long lists (Version 228): pickers above, a count and Show all below; phone-only lines carry what the hidden columns said. */
 .ledger-tools { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: end; }
@@ -1634,17 +1643,17 @@ dialog.talent-sheet.drawer::backdrop { background: rgba(0, 0, 0, .18); }
 .ledger-list td.tv-aired { white-space: normal; overflow-wrap: anywhere; }
 .ledger .ph-only { display: none; }
 .ledger tr.ph-row { display: none; }
-@media (pointer: coarse) { .ledger-pick select { min-height: 44px; } }
-@media (max-width: 760px) {
+@media (max-width: 760px), (pointer: coarse) {
+  .books :is(button.link, button.name) { min-width: 44px; min-height: 44px; }
   .ledger-pick select { min-height: 44px; }
+}
+@media (max-width: 760px) {
   .ledger .ph-only { display: block; }
   .ledger .wide-only { display: none; }
   .ledger tr.ph-row { display: table-row; }
-  .ledger-list button.link { min-height: 44px; }
   .occ-table td:nth-child(n+2) { white-space: normal; }
   .visits-table td.when { white-space: normal; }
   .visits-table td.house .ph-only { margin-top: 2px; }
-  .visits-table .town { white-space: normal; }
   .visits-table .fill-strip svg { width: 88px; height: auto; }
   #payroll-table th, #payroll-table td:not(.num) { white-space: normal; overflow-wrap: anywhere; }
   #payroll-table td.num { white-space: nowrap; }
@@ -1757,6 +1766,18 @@ details.night > .scroll { padding: 0 0 8px 14px; }
 .verdict.won { color: var(--ok); } .verdict.lost { color: var(--bad); }
 .verdict.headed .season-head { display: block; color: var(--ink); font-size: clamp(28px, 5vw, 46px); line-height: 1; }
 .verdict.headed .verdict-line { display: block; font-size: 16px; letter-spacing: .05em; margin-bottom: 8px; }
+#end-goals { border-block: 2px solid var(--ink); gap: 0; font-size: 14px; line-height: 1.35; }
+#end-goals .goal { grid-template-columns: 16px minmax(0,1fr) auto; align-items: center; padding: 7px 0; gap: 0 8px; overflow-wrap: anywhere; }
+#end-goals .goal + .goal { border-top: 1px solid var(--line); }
+#end-goals .goal i { font-size: 16px; align-self: start; font-weight: 700; }
+#end-goals .link, #end-goals summary { min-width: 44px; min-height: 44px; }
+#end-goals summary { line-height: 44px; }
+#end-goals #judged-match b { display: block; font-size: 17px; }
+#end-goals p.note { margin-top: 4px; }
+@media (max-width: 480px) {
+  #end-goals .goal { grid-template-columns: 16px minmax(0,1fr); }
+  #end-goals .link { grid-column: 2; justify-self: start; }
+}
 .row.end-buttons button { min-height: 44px; }
 .headline-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .headline-stats > div { display: grid; gap: 2px; padding: 10px 14px 10px 0; }
@@ -3170,10 +3191,14 @@ button.link:hover, a:hover { text-decoration-thickness: 2px; }
 .lineup .bout .extra { margin-top: 0; }
 .card-warnings { display: grid; gap: 4px; margin: 0 0 6px; }
 .card-warnings .warn-on .link { font-size: inherit; padding: 0 2px; min-height: 24px; }
-/* On a phone every tap on the running order is at least 44px (final review of audit pass 3). */
-@media (max-width: 640px) {
+/* The running order stays touchable when a phone rotates or a tablet uses the desktop frame. */
+@media (max-width: 760px), (pointer: coarse) {
+  #view-card :is(.show-line, .office-priority, .card-head, .ab-actions) :is(button, summary),
   .bout-acts button, .promo-add.top .link, .promo-editor > .promo-acts button { min-height: 44px; min-width: 44px; }
+  #view-card :is(.card-head, .ab-actions) summary { align-content: center; }
   .card-warnings .warn-on .link { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; justify-content: center; }
+  /* Adjacent warning links already have full targets. The phone's extra inline hit areas would overlap. */
+  #view-card .card-warnings button.link::after { content: none; }
 }
 .promo-row > .promo-words { flex: 1 1 100%; min-height: 44px; padding: 6px 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .promo-row > .promo-words:hover { color: var(--ink); }
@@ -3183,6 +3208,8 @@ button.link:hover, a:hover { text-decoration-thickness: 2px; }
   .promo-row .promo-acts { flex-basis: 100%; }
   /* On a phone the pair takes its line and the result the next; the open controls stack under them. */
   .bout-row { grid-template-columns: minmax(0, 1fr); gap: 2px; padding-right: 4px; }
+  /* Leave room for both lines of display type when the second billed name wraps below the first. */
+  .lineup .bout.main .versus { line-height: 1.25; }
   .bout-row .c-result { white-space: normal; }
   .bout-body, .lineup .bout .err, .lineup .bout .bout-says { padding-left: 10px; padding-right: 8px; }
   .bout-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 72px; }
@@ -3213,6 +3240,20 @@ button.link:hover, a:hover { text-decoration-thickness: 2px; }
   background: var(--surface); border: 1px solid var(--line-2); border-radius: 6px; box-shadow: 0 12px 32px -12px rgba(0, 0, 0, .35); padding: 12px 14px; }
 .delegate-menu .delegate { margin: 0; padding: 0; background: transparent; border: 0; border-radius: 0; }
 @media (max-width: 640px) { .delegate-menu .dm-panel { position: fixed; left: 16px; right: 16px; width: auto; bottom: calc(var(--bar-h, 120px) + 8px); } }
+/* On a narrow card More can wrap to the far right. Pin its menu to the action row instead of the word. */
+@media (max-width: 640px) {
+  #view-card .ab-actions { position: relative; }
+  #view-card .bar-more { position: static; }
+  #view-card .bar-more .bm-panel { left: auto; right: 0; max-width: 100%; }
+}
+/* On a short screen Delegate opens beside its trigger, clear of the header or the phone dock. */
+@media (min-width: 641px) and (max-height: 520px) {
+  #view-card .delegate-menu .dm-panel {
+    position: fixed; right: 10rem; bottom: calc(var(--dock-h, 0px) + 8px);
+    max-width: calc(100vw - 10rem - 16px);
+    max-height: calc(100dvh - max(var(--top-h, 0px), var(--dock-h, 0px)) - 16px);
+  }
+}
 /* ---- three degrees of depth (the text pilot, TEXT-PLAN §6): figures flat, controls raised, fields sunk; copper only moves the week ---- */
 :root { --edge-top: rgba(255, 255, 255, .75); --edge-bottom: rgba(20, 16, 10, .28); --field-inset: inset 0 1px 2px rgba(20, 16, 10, .14); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --edge-top: rgba(255, 255, 255, .09); --edge-bottom: rgba(0, 0, 0, .6); --field-inset: inset 0 1px 3px rgba(0, 0, 0, .55); } }

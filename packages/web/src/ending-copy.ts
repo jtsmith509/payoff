@@ -3,12 +3,20 @@ import { goalMoney } from './story-goals';
 
 export const FOLDED = 'The promotion went out of business';
 const count = (n: number) => n.toLocaleString('en-US');
-const more = (n: number) => `${count(n)} more ticket${n === 1 ? '' : 's'}`;
+const ticketMargin = (house: number, target: number) => house < target
+  ? `${count(target - house)} more ticket${target - house === 1 ? '' : 's'} needed`
+  : resultMargin(house, target, n => `${count(n)} ticket${n === 1 ? '' : 's'}`);
 /** Keep fractional points without floating point noise or a gap that rounds to zero. */
-const points = (n: number) => n > 0 && n < 0.01 ? 'less than 0.01' : String(Number(n.toFixed(2))).replace('-', '−');
+export const points = (n: number) => n > 0 && n < 0.01 ? 'less than 0.01' : String(Number(n.toFixed(2))).replace('-', '−');
 
 export const amount = (cents: number) => goalMoney(Math.abs(cents));
 export const moneyResult = goalMoney;
+
+/** Equality reaches a minimum. Opening cash uses cashProgress instead because a gain is required. */
+export function resultMargin(actual: number, minimum: number, format: (n: number) => string = amount) {
+  if (actual === minimum) return 'Right on target';
+  return `${format(Math.abs(actual - minimum))} ${actual < minimum ? 'short' : 'over'}`;
+}
 
 export function cashCell(gained: number, met?: boolean): { text: string; tone: 'good' | 'bad' | 'even' } {
   const text = gained === 0 ? 'Broke even' : `${gained > 0 ? '+' : '−'}${amount(gained)}`;
@@ -101,14 +109,14 @@ export function tourResult(x: Tour) {
   const missing = 'Record unavailable.';
   const noShow = final === null ? 'The return didn’t run.' : missing;
   const money = over === undefined ? missing : over === null ? 'No tour dates.'
-    : `${cashCell(over).text} against three sellouts${over < x.target ? ` · ${amount(x.target - over)} short` : ''}`;
+    : `${cashCell(over).text} against three sellouts · ${resultMargin(over, x.target)}`;
   const star = house === undefined ? noShow : local === undefined ? missing : local === null ? 'No headliner faced the visitor.'
     : [`${local.name} · ${local.gain > 0 ? '+' : ''}${points(local.gain)} Star Power · ${count(house)} paid`,
-      local.gain < x.starGain ? `${points(x.starGain - local.gain)} more Star Power needed` : '',
-      house < x.starHouse ? `${more(x.starHouse - house)} needed` : ''].filter(Boolean).join(' · ');
+      local.gain < x.starGain ? `${points(x.starGain - local.gain)} more Star Power needed` : resultMargin(local.gain, x.starGain, n => `${points(n)} Star Power`),
+      ticketMargin(house, x.starHouse)].join(' · ');
   const town = x.visited === undefined ? missing : !x.visited ? `No tour date in ${x.place}.`
     : !final ? noShow : final.town !== x.place ? `The return was in ${final.town}.`
-    : `${count(final.attendance)} in ${x.place}${final.attendance < x.townHouse ? ` · ${more(x.townHouse - final.attendance)} needed` : ''}`;
+    : `${count(final.attendance)} in ${x.place} · ${ticketMargin(final.attendance, x.townHouse)}`;
   return { heading, rows: { money, star, town } };
 }
 

@@ -1,0 +1,571 @@
+{
+  "title": "Stroud vs. Slade",
+  "venue": "Port Quinlan Memorial Hall, 1952",
+  "fps": 24,
+  "frames": 1008,
+  "frameSize": [
+    800,
+    480
+  ],
+  "audio": "Sound/Ringside.wav",
+  "sequence": [
+    {
+      "file": "Frames/01-lock-1.webp",
+      "start": 0,
+      "duration": 25,
+      "cue": "01-lock-1"
+    },
+    {
+      "file": "Frames/01-lock-2.webp",
+      "start": 25,
+      "duration": 8,
+      "cue": "01-lock-2"
+    },
+    {
+      "file": "Frames/01-lock-3.webp",
+      "start": 33,
+      "duration": 10,
+      "cue": "01-lock-3"
+    },
+    {
+      "file": "Frames/01-lock-4.webp",
+      "start": 43,
+      "duration": 11,
+      "cue": "01-lock-4"
+    },
+    {
+      "file": "Frames/01a-drive-1.webp",
+      "start": 54,
+      "duration": 17,
+      "cue": "01a-drive-1"
+    },
+    {
+      "file": "Frames/01a-drive-2.webp",
+      "start": 71,
+      "duration": 9,
+      "cue": "01a-drive-2"
+    },
+    {
+      "file": "Frames/01a-drive-3.webp",
+      "start": 80,
+      "duration": 8,
+      "cue": "01a-drive-3"
+    },
+    {
+      "file": "Frames/01a-drive-4.webp",
+      "start": 88,
+      "duration": 6,
+      "cue": "01a-drive-4"
+    },
+    {
+      "file": "Frames/02-chop-1.webp",
+      "start": 94,
+      "duration": 13,
+      "cue": "02-chop-1"
+    },
+    {
+      "file": "Frames/02-chop-2.webp",
+      "start": 107,
+      "duration": 11,
+      "cue": "02-chop-2"
+    },
+    {
+      "file": "Frames/02-chop-3.webp",
+      "start": 118,
+      "duration": 5,
+      "cue": "02-chop-3"
+    },
+    {
+      "file": "Frames/02-chop-4.webp",
+      "start": 123,
+      "duration": 8,
+      "cue": "02-chop-4"
+    },
+    {
+      "file": "Frames/02a-wheel-1.webp",
+      "start": 131,
+      "duration": 4,
+      "cue": "02a-wheel-1"
+    },
+    {
+      "file": "Frames/02a-wheel-2.webp",
+      "start": 135,
+      "duration": 7,
+      "cue": "02a-wheel-2"
+    },
+    {
+      "file": "Frames/02a-wheel-3.webp",
+      "start": 142,
+      "duration": 7,
+      "cue": "02a-wheel-3"
+    },
+    {
+      "file": "Frames/02a-wheel-4.webp",
+      "start": 149,
+      "duration": 5,
+      "cue": "02a-wheel-4"
+    },
+    {
+      "file": "Frames/03-cheat-1.webp",
+      "start": 154,
+      "duration": 13,
+      "cue": "03-cheat-1"
+    },
+    {
+      "file": "Frames/03-cheat-2.webp",
+      "start": 167,
+      "duration": 10,
+      "cue": "03-cheat-2"
+    },
+    {
+      "file": "Frames/03-cheat-3.webp",
+      "start": 177,
+      "duration": 16,
+      "cue": "03-cheat-3"
+    },
+    {
+      "file": "Frames/03-cheat-4.webp",
+      "start": 193,
+      "duration": 13,
+      "cue": "03-cheat-4"
+    },
+    {
+      "file": "Frames/04-protest-1.webp",
+      "start": 206,
+      "duration": 11,
+      "cue": "04-protest-1"
+    },
+    {
+      "file": "Frames/04-protest-2.webp",
+      "start": 217,
+      "duration": 6,
+      "cue": "04-protest-2"
+    },
+    {
+      "file": "Frames/04-protest-3.webp",
+      "start": 223,
+      "duration": 17,
+      "cue": "04-protest-3"
+    },
+    {
+      "file": "Frames/04-protest-4.webp",
+      "start": 240,
+      "duration": 16,
+      "cue": "04-protest-4"
+    },
+    {
+      "file": "Frames/05-break-1.webp",
+      "start": 256,
+      "duration": 15,
+      "cue": "05-break-1"
+    },
+    {
+      "file": "Frames/05-break-2.webp",
+      "start": 271,
+      "duration": 24,
+      "cue": "05-break-2"
+    },
+    {
+      "file": "Frames/05-break-3.webp",
+      "start": 295,
+      "duration": 18,
+      "cue": "05-break-3"
+    },
+    {
+      "file": "Frames/05a-clap-1.webp",
+      "start": 313,
+      "duration": 12,
+      "cue": "05a-clap-1"
+    },
+    {
+      "file": "Frames/05a-clap-2.webp",
+      "start": 325,
+      "duration": 8,
+      "cue": "05a-clap-2"
+    },
+    {
+      "file": "Frames/05a-clap-3.webp",
+      "start": 333,
+      "duration": 6,
+      "cue": "05a-clap-3"
+    },
+    {
+      "file": "Frames/05a-clap-4.webp",
+      "start": 339,
+      "duration": 6,
+      "cue": "05a-clap-4"
+    },
+    {
+      "file": "Frames/05a-clap-3.webp",
+      "start": 345,
+      "duration": 7,
+      "cue": "join"
+    },
+    {
+      "file": "Frames/05a-clap-4.webp",
+      "start": 352,
+      "duration": 7,
+      "cue": "clap"
+    },
+    {
+      "file": "Frames/05-break-4.webp",
+      "start": 359,
+      "duration": 23,
+      "cue": "05-break-4"
+    },
+    {
+      "file": "Frames/06-rally-1.webp",
+      "start": 382,
+      "duration": 10,
+      "cue": "06-rally-1"
+    },
+    {
+      "file": "Frames/06-rally-2.webp",
+      "start": 392,
+      "duration": 3,
+      "cue": "06-rally-2"
+    },
+    {
+      "file": "Frames/06-rally-3.webp",
+      "start": 395,
+      "duration": 4,
+      "cue": "06-rally-3"
+    },
+    {
+      "file": "Frames/06-rally-4.webp",
+      "start": 399,
+      "duration": 5,
+      "cue": "06-rally-4"
+    },
+    {
+      "file": "Frames/07-fall-1.webp",
+      "start": 404,
+      "duration": 4,
+      "cue": "07-fall-1"
+    },
+    {
+      "file": "Frames/07-fall-2.webp",
+      "start": 408,
+      "duration": 8,
+      "cue": "07-fall-2"
+    },
+    {
+      "file": "Frames/07-fall-3.webp",
+      "start": 416,
+      "duration": 8,
+      "cue": "07-fall-3"
+    },
+    {
+      "file": "Frames/07-fall-4.webp",
+      "start": 424,
+      "duration": 13,
+      "cue": "07-fall-4"
+    },
+    {
+      "file": "Frames/07a-nearfall-1.webp",
+      "start": 437,
+      "duration": 25,
+      "cue": "07a-nearfall-1"
+    },
+    {
+      "file": "Frames/07a-nearfall-2.webp",
+      "start": 462,
+      "duration": 15,
+      "cue": "07a-nearfall-2"
+    },
+    {
+      "file": "Frames/07a-nearfall-3.webp",
+      "start": 477,
+      "duration": 39,
+      "cue": "07a-nearfall-3"
+    },
+    {
+      "file": "Frames/07a-nearfall-4.webp",
+      "start": 516,
+      "duration": 41,
+      "cue": "07a-nearfall-4"
+    },
+    {
+      "file": "Frames/08-secondwind-1.webp",
+      "start": 557,
+      "duration": 21,
+      "cue": "08-secondwind-1"
+    },
+    {
+      "file": "Frames/08-secondwind-2.webp",
+      "start": 578,
+      "duration": 12,
+      "cue": "08-secondwind-2"
+    },
+    {
+      "file": "Frames/08a-feint-1.webp",
+      "start": 590,
+      "duration": 17,
+      "cue": "08a-feint-1"
+    },
+    {
+      "file": "Frames/08a-feint-2.webp",
+      "start": 607,
+      "duration": 13,
+      "cue": "08a-feint-2"
+    },
+    {
+      "file": "Frames/08a-feint-3.webp",
+      "start": 620,
+      "duration": 9,
+      "cue": "08a-feint-3"
+    },
+    {
+      "file": "Frames/08a-feint-4.webp",
+      "start": 629,
+      "duration": 4,
+      "cue": "08a-feint-4"
+    },
+    {
+      "file": "Frames/08-secondwind-3.webp",
+      "start": 633,
+      "duration": 5,
+      "cue": "08-secondwind-3"
+    },
+    {
+      "file": "Frames/08-secondwind-4.webp",
+      "start": 638,
+      "duration": 7,
+      "cue": "08-secondwind-4"
+    },
+    {
+      "file": "Frames/09-slam-1.webp",
+      "start": 645,
+      "duration": 8,
+      "cue": "09-slam-1"
+    },
+    {
+      "file": "Frames/09-slam-2.webp",
+      "start": 653,
+      "duration": 13,
+      "cue": "09-slam-2"
+    },
+    {
+      "file": "Frames/09a-turn-1.webp",
+      "start": 666,
+      "duration": 4,
+      "cue": "09a-turn-1"
+    },
+    {
+      "file": "Frames/09a-turn-2.webp",
+      "start": 670,
+      "duration": 3,
+      "cue": "09a-turn-2"
+    },
+    {
+      "file": "Frames/09b-roll-1.webp",
+      "start": 673,
+      "duration": 2,
+      "cue": "09b-roll-1"
+    },
+    {
+      "file": "Frames/09b-roll-2.webp",
+      "start": 675,
+      "duration": 2,
+      "cue": "09b-roll-2"
+    },
+    {
+      "file": "Frames/09b-roll-3.webp",
+      "start": 677,
+      "duration": 2,
+      "cue": "09b-roll-3"
+    },
+    {
+      "file": "Frames/09a-turn-3.webp",
+      "start": 679,
+      "duration": 1,
+      "cue": "09a-turn-3"
+    },
+    {
+      "file": "Frames/09b-roll-4.webp",
+      "start": 680,
+      "duration": 2,
+      "cue": "09b-roll-4"
+    },
+    {
+      "file": "Frames/09a-turn-4.webp",
+      "start": 682,
+      "duration": 2,
+      "cue": "09a-turn-4"
+    },
+    {
+      "file": "Frames/09-slam-3.webp",
+      "start": 684,
+      "duration": 2,
+      "cue": "09-slam-3"
+    },
+    {
+      "file": "Frames/09-slam-4.webp",
+      "start": 686,
+      "duration": 10,
+      "cue": "09-slam-4"
+    },
+    {
+      "file": "Frames/10-cover-1.webp",
+      "start": 696,
+      "duration": 5,
+      "cue": "10-cover-1"
+    },
+    {
+      "file": "Frames/10-cover-2.webp",
+      "start": 701,
+      "duration": 7,
+      "cue": "10-cover-2"
+    },
+    {
+      "file": "Frames/10-cover-3.webp",
+      "start": 708,
+      "duration": 15,
+      "cue": "10-cover-3"
+    },
+    {
+      "file": "Frames/11-count-1.webp",
+      "start": 723,
+      "duration": 7,
+      "cue": "up1"
+    },
+    {
+      "file": "Frames/11-count-2.webp",
+      "start": 730,
+      "duration": 2,
+      "cue": "down1"
+    },
+    {
+      "file": "Frames/11-count-3.webp",
+      "start": 732,
+      "duration": 3,
+      "cue": "slap1"
+    },
+    {
+      "file": "Frames/11-count-4.webp",
+      "start": 735,
+      "duration": 3,
+      "cue": "rebound1"
+    },
+    {
+      "file": "Frames/10-cover-4.webp",
+      "start": 738,
+      "duration": 8,
+      "cue": "10-cover-4"
+    },
+    {
+      "file": "Frames/11-count-1.webp",
+      "start": 746,
+      "duration": 3,
+      "cue": "up2"
+    },
+    {
+      "file": "Frames/11-count-2.webp",
+      "start": 749,
+      "duration": 2,
+      "cue": "down2"
+    },
+    {
+      "file": "Frames/11-count-3.webp",
+      "start": 751,
+      "duration": 3,
+      "cue": "slap2"
+    },
+    {
+      "file": "Frames/11-count-4.webp",
+      "start": 754,
+      "duration": 3,
+      "cue": "rebound2"
+    },
+    {
+      "file": "Frames/12-cheer-1.webp",
+      "start": 757,
+      "duration": 9,
+      "cue": "12-cheer-1"
+    },
+    {
+      "file": "Frames/11-count-1.webp",
+      "start": 766,
+      "duration": 2,
+      "cue": "up3"
+    },
+    {
+      "file": "Frames/11-count-2.webp",
+      "start": 768,
+      "duration": 2,
+      "cue": "down3"
+    },
+    {
+      "file": "Frames/11-count-3.webp",
+      "start": 770,
+      "duration": 6,
+      "cue": "slap3"
+    },
+    {
+      "file": "Frames/13-rise-1.webp",
+      "start": 776,
+      "duration": 14,
+      "cue": "13-rise-1"
+    },
+    {
+      "file": "Frames/12-cheer-2.webp",
+      "start": 790,
+      "duration": 16,
+      "cue": "12-cheer-2"
+    },
+    {
+      "file": "Frames/13-rise-2.webp",
+      "start": 806,
+      "duration": 16,
+      "cue": "13-rise-2"
+    },
+    {
+      "file": "Frames/13-rise-3.webp",
+      "start": 822,
+      "duration": 11,
+      "cue": "13-rise-3"
+    },
+    {
+      "file": "Frames/13-rise-4.webp",
+      "start": 833,
+      "duration": 10,
+      "cue": "13-rise-4"
+    },
+    {
+      "file": "Frames/12-cheer-3.webp",
+      "start": 843,
+      "duration": 26,
+      "cue": "12-cheer-3"
+    },
+    {
+      "file": "Frames/14-victory-1.webp",
+      "start": 869,
+      "duration": 10,
+      "cue": "14-victory-1"
+    },
+    {
+      "file": "Frames/14-victory-2.webp",
+      "start": 879,
+      "duration": 6,
+      "cue": "14-victory-2"
+    },
+    {
+      "file": "Frames/14-victory-3.webp",
+      "start": 885,
+      "duration": 36,
+      "cue": "14-victory-3"
+    },
+    {
+      "file": "Frames/12-cheer-4.webp",
+      "start": 921,
+      "duration": 32,
+      "cue": "12-cheer-4"
+    },
+    {
+      "file": "Frames/14-victory-4.webp",
+      "start": 953,
+      "duration": 55,
+      "cue": "14-victory-4"
+    }
+  ]
+}
