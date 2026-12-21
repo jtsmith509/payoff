@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PAYOFF · Review 17 · Static studies</title>
+<link rel="stylesheet" href="desk.css">
+<body>
+
+<!-- One sheet per capture. These are examples of the printed states, with no game or storage. -->
+<template id="calendar">
+  <div class="mast split">
+    <h1>Booking calendar</h1>
+    <button class="link">Back to Feuds</button>
+  </div>
+  <div class="month-bar split">
+    <div class="paging">
+      <button class="square" aria-label="Previous month">‹</button>
+      <h2>October 1952</h2>
+      <button class="square" aria-label="Next month">›</button>
+    </div>
+    <div class="filters split">
+      <button class="link">This week</button>
+      <button class="check" role="checkbox" aria-checked="false">Reserved only</button>
+    </div>
+  </div>
+  <div class="calendar-body">
+    <table class="month" aria-label="October 1952"></table>
+    <div class="agenda"></div>
+    <aside class="day-sheet">
+      <div class="smallcaps">Saturday · 2 reservations</div>
+      <h2>Port Quinlan</h2>
+      <p class="date">Sat. Oct. 25, 1952</p>
+      <p>Port Quinlan Memorial Hall</p>
+      <div class="rule">
+        <div class="slot">Main event · Reserved</div>
+        <div class="billing">Lefty Logan <span>vs</span> Otto Rourke</div>
+        <p class="note">Finish open</p>
+      </div>
+      <div class="rule">
+        <div class="slot">Semi-main · Reserved</div>
+        <b>Waiting for you</b>
+        <p class="note">Choose a pairing</p>
+      </div>
+      <button class="link">View reserved card</button>
+      <div class="rule">
+        <h3>Also this week</h3>
+        <button class="link">Tues. Oct. 21 · Millbrook · Date held</button>
+      </div>
+    </aside>
+  </div>
+</template>
+
+<template id="reserve">
+  <div class="mast split">
+    <h1>Reserve a date</h1>
+    <button class="link">Cancel</button>
+  </div>
+  <div class="two">
+    <section>
+      <div class="date">Tues. Oct. 21, 1952</div>
+      <h2>Millbrook Armory</h2>
+      <div class="subhead split"><h3>Road · 4 nights</h3><span class="note">One card</span></div>
+      <table class="stops" aria-label="Road stops">
+        <tr class="marked"><th>Tues. Oct. 21</th><td>Millbrook Armory</td></tr>
+        <tr><th>Wed. Oct. 22</th><td>Fairview Sports Arena</td></tr>
+        <tr><th>Thurs. Oct. 23</th><td>Cedar Falls Legion Hall</td></tr>
+        <tr><th>Fri. Oct. 24</th><td>Lone Pine Grange Hall</td></tr>
+      </table>
+    </section>
+    <section>
+      <h3 class="subhead plain">What to reserve</h3>
+      <div class="choices" role="radiogroup" aria-label="What to reserve">
+        <button role="radio" aria-checked="true">
+          <span><b>Hold this date</b><small>Millbrook only. Review the week before it runs.</small></span>
+        </button>
+        <button role="radio" aria-checked="false">
+          <span><b>Hold a position</b><small>Leave a place for me on all four nights.</small></span>
+        </button>
+        <button role="radio" aria-checked="false">
+          <span><b>Reserve a pairing</b><small>Book the same two on all four nights.</small></span>
+        </button>
+        <button role="radio" aria-checked="false">
+          <span><b>Reserve an interview</b><small>Keep the speaker on all four nights.</small></span>
+        </button>
+      </div>
+      <div class="split"><b>Private · No charge</b><button class="link">Why</button></div>
+    </section>
+  </div>
+  <div class="unchanged">
+    <h3>Unchanged</h3>
+    <button class="link lower">Unchanged · 3 reservations</button>
+    <div class="split"><span>Tues. Oct. 7 · Millbrook</span><b>Date held</b></div>
+    <div class="split"><span>Sat. Oct. 25 · Port Quinlan</span><b>Main event and semi-main</b></div>
+  </div>
+</template>
+
+<template id="card">
+  <div class="mast split"><h1>Tidewater Circuit</h1><span class="date">Oct. 20–25, 1952</span></div>
+  <div class="split prices">
+    <button class="link">Saturday admission $2.00 · Road $2.25</button>
+    <button class="link">Card notes</button>
+  </div>
+  <div class="plans split">
+    <h3>Plans</h3>
+    <button class="link">Tues. Oct. 21 · Millbrook · Date held</button>
+    <span class="note">Sat. Oct. 25 · 2 reservations</span>
+  </div>
+  <div class="tabs">
+    <button aria-pressed="false">Road · 4 nights</button>
+    <button aria-pressed="true">Saturday</button>
+  </div>
+  <div class="split venue"><h2>Port Quinlan Memorial Hall</h2><span class="date">Sat. Oct. 25, 1952</span></div>
+  <div class="split time"><b>Your draft</b><span class="date">97 of 130 min</span></div>
+  <div class="warning split">
+    <b>⚠︎ Semi-main · Waiting for you</b>
+    <button class="link">Review reservation</button>
+  </div>
+  <div class="order"></div>
+</template>
+
+<template id="review">
+  <div class="mast split">
+    <h1>Review this week</h1>
+    <button class="link">Back to Card</button>
+  </div>
+  <div class="split deck"><span class="date">Oct. 20–25, 1952</span><b>3 reservations</b></div>
+  <div class="split subhead"><h3>Road · 4 nights</h3><button class="link">View road card</button></div>
+  <div class="date-check split">
+    <div><span class="slot">Date held</span><p><b>Tues. Oct. 21 · Millbrook Armory</b></p></div>
+    <button class="check" role="checkbox" aria-checked="true">I’ve reviewed this date</button>
+  </div>
+  <div class="split subhead"><h3>Saturday · Port Quinlan</h3><span class="date">127 of 130 min</span></div>
+  <div class="split preview"><b>Sat. Oct. 25 · Filled card</b><span class="note">2 pairings reserved</span></div>
+  <div class="order"></div>
+  <section class="handoff">
+    <div class="split"><h3>One week only</h3><button class="link">Why</button></div>
+    <p>Stan runs both cards. You’re back <b>Mon. Oct. 27.</b></p>
+  </section>
+</template>
+
+<template id="town">
+  <div class="mast split"><h1>Town changed</h1><button class="link">Back to Office</button></div>
+  <div class="split deck"><span class="date">June 23–28, 1952</span><b>2 reservations affected</b></div>
+  <div class="warning"><b>⚠︎ Saturday moves to Millbrook</b><p>Monday returns. Tuesday comes off the road card.</p></div>
+  <div class="two">
+    <section>
+      <table class="change" aria-label="Stops for June 23–28">
+        <thead><tr><th>June</th><th>Original</th><th>Proposed</th></tr></thead>
+        <tbody>
+          <tr class="changed"><th>Sat. 28</th><td>Port Quinlan</td><td>Millbrook</td></tr>
+          <tr class="changed"><th>Mon. 23</th><td>No show</td><td>Port Quinlan</td></tr>
+          <tr class="changed"><th>Tues. 24</th><td>Millbrook</td><td>No show</td></tr>
+          <tr><th>Wed. 25</th><td>Fairview</td><td>Fairview</td></tr>
+          <tr><th>Thurs. 26</th><td>Cedar Falls</td><td>Cedar Falls</td></tr>
+          <tr><th>Fri. 27</th><td>Lone Pine</td><td>Lone Pine</td></tr>
+        </tbody>
+      </table>
+    </section>
+    <section>
+      <div class="tabs">
+        <button aria-pressed="true">Road · 4 nights</button>
+        <button aria-pressed="false">Saturday</button>
+      </div>
+      <div class="affected">
+        <div class="split"><div class="slot">Opener · Reserved</div><div class="edits"><button class="link">Move</button><button class="link">Release</button></div></div>
+        <b>The Phantom Terror vs Rocky Oakes</b>
+        <p>Accept for the road card only.</p>
+      </div>
+      <div class="split other"><b>Saturday still needs review.</b><button class="link">Review Saturday</button></div>
+
+    </section>
+  </div>
+</template>
+
+<template id="pause">
+  <div class="mast split"><h1>Play Ahead paused</h1><button class="link">Dismiss</button></div>
+  <div class="split deck"><span class="date">Oct. 20–25, 1952</span><b>Week 43</b></div>
+  <div class="warning"><b>⚠︎ Reserved week · Waiting for review</b><p>Play Ahead stops before every reserved week.</p></div>
+  <div class="two">
+    <section>
+      <h3 class="subhead plain">Plans</h3>
+      <div class="reason">
+        <span class="date">Tues. Oct. 21 · Millbrook</span>
+        <p><b>Date held</b></p>
+      </div>
+      <div class="reason">
+        <span class="date">Sat. Oct. 25 · Port Quinlan</span>
+        <div class="slot">Main event · Reserved</div>
+        <div class="billing">Lefty Logan <span>vs</span> Otto Rourke</div>
+        <p><b>Semi-main · Waiting for you</b></p>
+      </div>
+    </section>
+    <section>
+      <h3 class="subhead plain">Played 1 week</h3>
+      <div class="ledger">
+        <div class="split"><button class="link">Oct. 13–18, 1952</button><span>5 nights</span></div>
+        <div class="split"><span>Gate</span><span class="date">$16,227</span></div>
+        <div class="split"><b>Net</b><b class="date">+$2,822</b></div>
+      </div>
+      <div class="settings">
+        <div class="split"><span>Play to</span><b>Nov. 17–22, 1952</b></div>
+        <div class="split"><span>Pause for refusals and broken finishes</span><b>Off</b></div>
+      </div>
+    </section>
+  </div>
+  <p class="resume">Resume Play Ahead next week · <b>Oct. 27</b></p>
+</template>
+
+<script>
+  const query = new URLSearchParams(location.search)
+  const views = {
+    calendar: ['Feuds', 'Reserve a date', 40],
+    reserve: ['Feuds', 'Reserve', 40],
+    card: ['Card', 'Choose pairing', 43],
+    review: ['Card', 'Delegate this week', 43],
+    town: ['Office', 'Accept new stops', 23],
+    pause: ['Home', 'Review this week', 43]
+  }
+  const view = Object.hasOwn(views, query.get('view')) ? query.get('view') : 'calendar'
+  const [tab, action, week] = views[view]
+  const [span, cash, prestige, next] = {
+    40: ['Sept. 29–Oct. 4', '$178,853', '562', 'Sat. Oct. 25'],
+    43: ['Oct. 20–25', '$184,218', '593', 'Sat. Oct. 25'],
+    23: ['June 2–7', '$131,395', '325', 'Sat. June 21']
+  }[week]
+  const nav = names => names.map(name => `<button aria-pressed="${tab === name}">${name}</button>`).join('')
+  const primary = `<button class="primary">${action}</button>`
+  document.body.className = view
+  document.body.insertAdjacentHTML('beforeend', `
+    <header>
+      <button class="crest">PQW</button>
+      <div class="brand">
+        <strong>Port Quinlan Wrestling</strong>
+        <div>Week <b>${week}</b><span> · ${span}, 1952</span></div>
+      </div>
+      <button class="next"><small>Next big show</small><u>${next} · Port Quinlan</u></button>
+      <div class="stat"><small>Cash</small><strong>${cash}</strong></div>
+      <div class="stat"><small>Prestige</small><strong>${prestige}</strong></div>
+      ${primary}
+      <button class="menu">☰ &nbsp; Menu</button>
+    </header>
+    <nav class="folders">${nav(['Home','Card','Roster','Feuds','Circuit','Books','Inbox','Office'])}</nav>
+    <div class="paper"><main>${document.getElementById(view).innerHTML}</main></div>
+    <footer>${primary}<nav>${nav(['Home','Card','Roster','Feuds','Goals','More'])}</nav></footer>`)
+  document.title += ' · ' + document.querySelector('h1').textContent
+
+  if (view === 'calendar') {
+    // October in Road to December. Week 43 trades Monday for Saturday.
+    const towns = ['Port Quinlan','Millbrook','Fairview','Cedar Falls','Lone Pine','Port Quinlan']
+    const days = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday']
+    const spans = ['Sept. 29–Oct. 4','Oct. 6–11','Oct. 13–18','Oct. 20–25','Oct. 27–Nov. 1']
+    const held = {7:'Date held', 21:'Date held', 25:'2 reserved'}
+    let grid = '<thead><tr>' + days.map(d => `<th>${d}</th>`).join('') + '</tr></thead><tbody>'
+    let agenda = ''
+    const only = query.get('list') !== 'all'
+    for (let row = 0; row < 5; row++) {
+      let list = ''
+      grid += `<tr class="${row === 0 ? 'now' : ''}">`
+      for (let d = 0; d < 7; d++) {
+        const n = row * 7 + d - 1
+        if (n < 1 || n > 31) { grid += '<td></td>'; continue }
+        if (n === 20 || (d > 4 && n !== 25)) { grid += `<td class="off">${n}</td>`; continue }
+        const card = n === 25 ? 'Saturday' : n > 20 && n < 25 ? 'Road · 4 nights' : 'Road · 5 nights'
+        const state = held[n] || (row === 0 ? 'This week' : 'Open')
+        const attrs = `class="day ${held[n] ? 'held' : ''}" aria-label="${days[d]}, October ${n}, 1952 · ${towns[d]} · ${card} · ${state}"`
+        const numeral = `<span class="numeral">${n}</span>`
+        grid += `<td><button ${attrs} aria-pressed="${n === 25}">${numeral}
+          <b>${towns[d]}</b><span class="status">${state}</span></button></td>`
+        if (!only || held[n]) {
+          const detail = n === 25
+            ? '<b>Saturday · Port Quinlan</b><small><strong>2 reserved</strong> · Main event and semi-main</small>'
+            : `<b>${days[d]} · ${towns[d]}</b><small>${card} · <strong>${state}</strong></small>`
+          list += `<button ${attrs}>${numeral}<span>${detail}</span></button>`
+        }
+      }
+      if (list) agenda += `<div class="week"><h3>${spans[row]}</h3>${list}</div>`
+      grid += '</tr>'
+    }
+    document.querySelector('.month').innerHTML = grid + '</tbody>'
+    document.querySelector('.agenda').innerHTML = agenda
+    const narrow = matchMedia('(max-width: 1119px)')
+    const filter = () => document.querySelector('.check').setAttribute('aria-checked', only && narrow.matches)
+    narrow.addEventListener('change', filter)
+    filter()
+  }
+
+  if (view === 'card' || view === 'review') {
+    const review = view === 'review'
+    const rows = [
+      ['Main event','Lefty Logan','Otto Rourke','Logan · DQ · 15 min'],
+      ['Semi-main','Sid Tully','The Midnight Condor','Draw · 30 min'],
+      ['Third','"Flash" Earl Radford','Professor Kruger','Radford · Clean · 15 min'],
+      ['Fourth','"Sunny" Sam Hale','"Red" Gil Boyle','Hale · Dirty · 17 min'],
+      ['Fifth','The Weasel','"Steady" Sam Calder','Draw · 20 min'],
+      ['Opener','The Phantom Terror','Rocky Oakes','Draw · 30 min']
+    ]
+    document.querySelector('.order').innerHTML = rows.map(([slot, a, b, finish], i) => {
+      const empty = !review && i === 1
+      return `<button class="bout-row ${i === 0 ? 'main-event' : ''} ${empty ? 'empty' : ''}">
+        <span class="slot">${slot}</span>
+        <span class="names">${empty ? 'Waiting for you' : `${a} <span>vs</span> ${b}`}</span>
+        ${i < 2 ? `<span class="state">${empty ? 'Position reserved' : 'Pairing reserved · Finish by Stan'}</span>` : ''}
+        <span class="finish">${empty ? '<u>Choose pairing</u>' : finish}</span>
+      </button>`
+    }).join('')
+    if (review) document.querySelector('.order').insertAdjacentHTML('beforeend', '<button class="link lower">View all 6 bouts</button>')
+  }
+</script>
+</html>
