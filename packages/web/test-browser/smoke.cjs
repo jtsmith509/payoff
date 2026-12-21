@@ -74,9 +74,9 @@ function serve() {
       else answer();
       return;
     }
-    // The match show's art and sounds (the match-show plan, Task 7): served as the finishes are. `globalThis.__flashBlock`
+    // Portraits and the match show's art and sounds are served as the finishes are. `globalThis.__flashBlock`
     // is the test hook, from Node: 'block' answers every /flashes/ file 404.
-    const beside = /^\/(flashes|sounds)\//.exec(req.url);
+    const beside = /^\/(portraits|flashes|sounds)\//.exec(req.url);
     if (beside) {
       const dir = beside[1], name = safeDecode(req.url.slice(beside[0].length).split('?')[0]);
       const file = path.join(site, dir, name ?? '');
@@ -377,6 +377,31 @@ function shimResults(page) {
   }
   return page;
 }
+/** Wait for the pictures themselves, including those inside a closed note or sheet. */
+async function waitForPortraits(page, selector) {
+  return page.waitForFunction(sel => {
+    const faces = [...document.querySelectorAll(sel)];
+    return faces.length > 0 && faces.every(s => s.hasAttribute('data-portrait') && s.querySelector('image'));
+  }, selector, { timeout: 5000 }).then(() => true, () => false);
+}
+
+async function openPortraitGame(page) {
+  await newRun(page);
+  await page.raw.waitForSelector('#home .big-panel', { timeout: 60000 });
+  if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
+}
+
+async function openFaceOff(page) {
+  await page.raw.click('#tab-home');
+  await page.raw.click('[data-week-button]');
+  await page.raw.click('dialog.panel[open] #confirm-owner');
+  await page.raw.waitForSelector('#home .face-off');
+}
+
+const rosterPortraits = '#view-roster .pt svg';
+const flatRoster = page => page.$$eval(rosterPortraits, faces => faces.length >= 10 &&
+  faces.every(s => s.querySelector('path') && !s.hasAttribute('data-portrait') && !s.querySelector('image')));
+
 async function fresh(browser, init, opts = {}) {
   // opts.touch: a 390px phone with touch, for checks that tap (the UI polish pass). opts.coarse: a 1024px touch screen
   // that isn't a phone, so `(pointer: coarse)` holds at a desktop width (Version 227).
@@ -6797,6 +6822,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       return { focus: document.activeElement?.id, tab: q('#card-tab'), head: q('#dialog-title'), status: q('#sf-status'), word: q('.sf-word'), when: q('.sf-when'), where: q('.sf-where'),
         main: q('#sf-main .sf-names'), foot: q('.sf-foot'), semi: !!document.querySelector('.sf-semi'), pressed: document.querySelector('#sf-poster-tab')?.getAttribute('aria-pressed') };
     });
+    await waitForPortraits(page, '#sf-poster .sf-face svg');
     const sfFaces = await page.$$eval('#sf-poster .sf-face svg', (ss) => ss.map((x) => x.getAttribute('data-portrait')));
     check(sfFaces.length > 0 && sfFaces.every(Boolean), `the wall poster's faces are painted portraits (${JSON.stringify(sfFaces)})`);
     await page.click('#sf-handbill-tab');
@@ -11740,14 +11766,18 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const { ctx, page, errors } = await fresh(browser);
     const probe = async () => {
       await page.click('#tab-roster');
+      await waitForPortraits(page, rosterPortraits);
       const roster = await page.evaluate(() => {
         const svgs = [...document.querySelectorAll('#view-roster .pt svg')];
         const data = JSON.parse(document.querySelector('#portrait-data')?.textContent ?? '{}');
-        return { faces: svgs.length, painted: svgs.filter((s) => s.hasAttribute('data-portrait')).length, pool: data.pool?.length ?? 0 };
+        const files = [...data.named, ...data.pool, ...data.staff].every(e => ['head', 'bust'].every(part =>
+          e[part].startsWith(e.key + '.' + part + '.') && /\.[0-9a-f]{8}\.webp$/.test(e[part])));
+        return { faces: svgs.length, files, painted: svgs.filter((s) => s.hasAttribute('data-portrait')).length, pool: data.pool?.length ?? 0 };
       });
       await page.fill('#roster-board-search', '');
       await page.click('#roster-board button.name[data-wrestler="C0004"]');
       await page.waitForSelector('#file-dialog.talent-file[open]');
+      await waitForPortraits(page, '#file-dialog .tf-photo svg');
       const weasel = await page.$eval('#file-dialog .tf-photo svg', (s) => s.getAttribute('data-portrait')).catch(() => null);
       const decoded = await page.evaluate(async () => {
         const hrefs = [...new Set([...document.querySelectorAll('svg image')].map((i) => i.getAttribute('href')))];
@@ -11782,11 +11812,12 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await sat.page.click('#scenario-three-saturdays');
     await sat.page.click('#start-scenario, #start-promotion');
     await sat.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await waitForPortraits(sat.page, '#intro-booker .advice-face svg');
     const stan = await sat.page.$eval('#intro-booker .advice-face svg', (x) => x.getAttribute('data-portrait')).catch(() => null);
     const stanBox = await sat.page.$eval('#intro-booker', (b) => { const f = b.querySelector('.advice-face').getBoundingClientRect(), q = b.querySelector('p').getBoundingClientRect(); return { faceW: Math.round(f.width), beside: q.left >= f.right }; }).catch(() => null);
     errors.push(...sat.errors);
     await sat.ctx.close();
-    const good = (r) => r.roster.faces >= 10 && r.roster.pool > 0 && r.roster.painted === r.roster.faces && r.weasel === 'weasel' && r.decoded.n > 0 && r.decoded.bad === 0 && r.sw <= 390;
+    const good = (r) => r.roster.faces >= 10 && r.roster.files && r.roster.pool > 0 && r.roster.painted === r.roster.faces && r.weasel === 'weasel' && r.decoded.n > 0 && r.decoded.bad === 0 && r.sw <= 390;
     check(stan === 'stan-colter' && stanBox?.faceW === 48 && stanBox.beside && good(fresh1) && good(old) && errors.length === 0,
       `painted portraits: Stan's note carries his face, every roster face is painted, the Weasel's file shows his own, every image decodes, 390 px fits, new game and 0.63.0 save alike (${JSON.stringify({ stan, stanBox, fresh1, old, errors })})`);
   }
@@ -24995,8 +25026,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       return at > 0 && text.includes(file.slice(0, at).split('-----')[0].trim()) && text.includes(file.slice(at));
     });
     check(complete && (text.match(/SIL OPEN FONT LICENSE/g) ?? []).length === 1
-      && fs.statSync(path.join(__dirname, '../dist/payoff.html')).size <= 6 * 1024 * 1024,
-      'The offline page fits 6 MiB with all ten copyright notices and one full copy of the common font terms');
+      && fs.statSync(path.join(__dirname, '../dist/payoff.html')).size <= 4.5 * 1024 * 1024,
+      'The offline page fits 4.5 MiB with all ten copyright notices and one full copy of the common font terms');
     await ctx.close();
   }
   // 410. Two editors, including a tab that missed the storage event while it was away.
@@ -25188,6 +25219,89 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       }
     }
     await ctx.close();
+  }
+  // 430. A fresh game preloads roster heads and Stan, then displays the paintings on the roster and Home.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const requests = new Set(), cache = new Set();
+    page.on('response', res => { if (res.url().includes('/portraits/')) cache.add(res.headers()['cache-control']); });
+    page.on('request', req => { if (req.url().includes('/portraits/')) requests.add(req.url().split('/').pop()); });
+    await openPortraitGame(page);
+    const early = new Set(requests);
+    await page.raw.click('#tab-roster');
+    const painted = await waitForPortraits(page, rosterPortraits);
+    const heads = await page.$$eval(rosterPortraits, faces => faces.map(s => s.querySelector('image')?.getAttribute('href')?.split('/').pop()));
+    await openFaceOff(page);
+    const busts = await page.waitForFunction(() => {
+      const imgs = [...document.querySelectorAll('#home .face-off .fo-bust img')];
+      return imgs.length === 2 && imgs.every(i => i.naturalWidth === 300 && /\/portraits\/.+\.bust\.[a-f0-9]{8}\.webp$/.test(i.src));
+    }, null, { timeout: 5000 }).then(() => true, () => false);
+    const stan = ['head', 'bust'].every(part => [...early].some(f => f.startsWith('stan-colter.' + part + '.')));
+    check(stan && painted && heads.length >= 10 && heads.every(f => early.has(f)) && busts && !errors.length
+      && cache.size === 1 && cache.has('public, max-age=31536000, immutable'),
+      'Roster heads and both booker pictures load on opening, and the roster and both face-off paintings appear');
+    await ctx.close();
+  }
+  // 431. A blocked portrait folder leaves drawn faces and a playable Office and face-off.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const blocked = [];
+    await page.route('**/portraits/*', route => { blocked.push(route.request().url()); return route.abort(); });
+    await openPortraitGame(page);
+    await page.raw.click('#tab-roster');
+    const flat = await flatRoster(page);
+    await openFaceOff(page);
+    const busts = await page.locator('#home .face-off .fo-bust svg:has(path)').count();
+    await page.raw.click('#home-call');
+    await page.raw.waitForSelector('dialog.panel[open] #call');
+    const plain = await page.evaluate(() => !document.querySelector('[data-portrait], .fo-bust img, image[href*="portraits/"]'));
+    check(flat && busts === 2 && plain && blocked.length >= 10 && new Set(blocked).size === blocked.length && !errors.length,
+      'With portrait files blocked every face stays drawn, the Office and call still work, and missing files are tried only once');
+    await ctx.close();
+  }
+  // 432. While the pictures are in flight, the player can focus the roster search and scroll.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    let release;
+    const hold = new Promise(resolve => { release = resolve; });
+    await page.route('**/portraits/*', async route => { await hold; await route.continue(); });
+    await openPortraitGame(page);
+    await page.raw.click('#tab-roster');
+    const flat = await flatRoster(page);
+    await page.focus('#roster-board-search');
+    const input = await page.$('#roster-board-search');
+    const top = await page.evaluate(() => { window.scrollTo(0, 100); return window.scrollY; });
+    release();
+    const painted = await waitForPortraits(page, rosterPortraits);
+    const steady = await input.evaluate((el, y) => document.activeElement === el && window.scrollY === y, top);
+    check(flat && painted && steady && top > 0 && !errors.length,
+      'Slow roster pictures switch from drawn to painted in place without moving focus or scroll');
+    await ctx.close();
+  }
+  // 433. The published page alone plays from disk, without its portrait folder.
+  {
+    const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'payoff-lite-'));
+    const file = path.join(dir, 'payoff.html');
+    fs.copyFileSync(path.join(__dirname, '../dist/payoff.html'), file);
+    const ctx = await browser.newContext();
+    const page = shimResults(await ctx.newPage());
+    const errors = [];
+    try {
+      page.on('pageerror', e => errors.push(String(e)));
+      page.on('console', m => {
+        if (m.type() === 'error' && !m.location().url.includes('/portraits/')) errors.push(m.location().url + ' ' + m.text());
+      });
+      await page.goto(require('node:url').pathToFileURL(file).href);
+      await openPortraitGame(page);
+      await page.raw.click('#tab-roster');
+      const flat = await flatRoster(page);
+      await openFaceOff(page);
+      check(flat && await page.locator('#home .face-off .fo-bust svg').count() === 2 && !errors.length,
+        'The lite page from disk plays with drawn roster and face-off portraits and no script errors (' + errors.join(', ') + ')');
+    } finally {
+      await ctx.close();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   }
   await browser.close();
   server.close();
