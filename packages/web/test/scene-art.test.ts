@@ -10,7 +10,8 @@ import { join } from 'node:path';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { SCENE_IDS, SCENE_SCALE } from '../art/derive-scenes';
-import { readSceneData } from '../src/scenes';
+import { SCENARIOS } from '../src/scenarios';
+import { NEW_GAME_SCENES, readSceneData } from '../src/scenes';
 import { checkSceneBudget, packScenes, SCENE_BUDGET } from '../art/pack';
 
 const ROOT = join(__dirname, '../art/scenes');
@@ -28,10 +29,11 @@ const index = existsSync(join(DERIVED, 'index.json'))
 const entry = (id: string) => index?.scenes.find((s) => s.id === id);
 
 describe('the scene copies', () => {
-  it('packs the twenty scenes of batches 1–4 and the Regulars, sorted', () => {
+  it('packs batches 1–4, the Regulars and the New Game paintings, sorted', () => {
     expect([...SCENE_IDS].sort()).toEqual(['arena-inside', 'bld-cedar-falls-legion', 'bld-fairview-arena', 'bld-lone-pine-grange',
       'bld-millbrook-armory', 'card-stock', 'champion-frame', 'classic-sheet', 'classic-skyline', 'clipping-apron', 'courier-ring',
-      'harbor-venue', 'marquee-close', 'road', 'small-hall', 'title', 'title-tall', 'tv-parlor', 'wall-bare', 'wallpaper']);
+      'harbor-venue', 'marquee-close', 'ng-channel-6', 'ng-first-champion', 'ng-promotion', 'ng-road-to-december',
+      'ng-television-bids', 'ng-three-saturdays', 'ng-vacant-belt', 'road', 'small-hall', 'title', 'title-tall', 'tv-parlor', 'wall-bare', 'wallpaper']);
     expect(index?.version).toBe(1);
     expect(index?.scenes.map((s) => s.id)).toEqual([...SCENE_IDS].sort());
   });
@@ -52,6 +54,33 @@ describe('the scene copies', () => {
     expect(await dims('harbor-venue')).toEqual([1200, 270]);
     expect(await dims('title')).toEqual([1360, 360]);
     expect(await dims('road')).toEqual([600, 144]);
+  });
+
+  it('gives each New Game choice its painting and accessible name, keeping the old sandbox hall', () => {
+    expect(SCENARIOS.map(({ id }) => [id, NEW_GAME_SCENES[id]?.id, NEW_GAME_SCENES[id]?.alt])).toEqual([
+      ['promotion-1952', 'ng-promotion', 'A green desk lamp lights an empty ledger beneath a road map with one town marked by a red pin.'],
+      ['road-to-december', 'ng-road-to-december', 'Fans wait in the snow as the clerk passes a ticket through the arena’s lighted box office window.'],
+      ['first-champion', 'ng-first-champion', 'A new championship belt rests on red velvet, its brass nameplate still blank beneath the crown.'],
+      ['channel-6', 'ng-channel-6', 'A wrestler in a red robe leans toward the interviewer’s microphone as a television camera rolls at ringside.'],
+      ['vacant-belt', 'ng-vacant-belt', 'The championship belt hangs over a ring post while two fans sit among rows of empty wooden chairs.'],
+      ['three-saturdays', 'ng-three-saturdays', 'A visiting star steps off the train with a suitcase and grins for the local photographer.'],
+      ['tv-bids', 'ng-television-bids', 'Two men talk between rival television trucks as cables run through the arena’s side door.'],
+      ['sandbox-year', 'small-hall', 'A small cinder-block hall at dusk, one window lit, a board out front saying Opening Night'],
+    ]);
+  });
+
+  it('delivers seven 1600 × 800 frames and just three matching transparent layers', async () => {
+    const frames = index!.scenes.filter(s => s.id.startsWith('ng-'));
+    expect(frames).toHaveLength(7);
+    expect(frames.flatMap(s => Object.keys(s.layers).map(layer => [s.id, layer]))).toEqual([
+      ['ng-road-to-december', 'snow'], ['ng-television-bids', 'leaves'], ['ng-three-saturdays', 'steam'],
+    ]);
+    for (const frame of frames) {
+      for (const file of [frame.base, ...Object.values(frame.layers).map(l => l.file)]) {
+        const { width, height, hasAlpha } = await sharp(join(DERIVED, file)).metadata();
+        expect([width, height, hasAlpha]).toEqual([1600, 800, file !== frame.base]);
+      }
+    }
   });
 
   it('keeps the boxes in game units', () => {
@@ -131,9 +160,9 @@ describe('the scene index and files', () => {
     expect(() => checkSceneBudget(bytes)).not.toThrow();
   });
 
-  it('allows 1.25 MiB in one scenes folder and rejects one byte more', () => {
-    expect(() => checkSceneBudget(1_310_720)).not.toThrow();
-    expect(() => checkSceneBudget(1_310_721)).toThrow(/scene.*1\.25 MiB/);
+  it('allows 1.5 MiB in one scenes folder and rejects one byte more', () => {
+    expect(() => checkSceneBudget(1_572_864)).not.toThrow();
+    expect(() => checkSceneBudget(1_572_865)).toThrow(/scene.*1\.5 MiB/);
   });
 });
 

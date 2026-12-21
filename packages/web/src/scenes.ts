@@ -7,6 +7,18 @@
 import { esc } from './art';
 import { artBase } from './finish-load';
 
+// The original sandbox can still return from an old roster draft.
+export const NEW_GAME_SCENES: Readonly<Record<string, { id: string; alt: string }>> = {
+  'promotion-1952': { id: 'ng-promotion', alt: 'A green desk lamp lights an empty ledger beneath a road map with one town marked by a red pin.' },
+  'road-to-december': { id: 'ng-road-to-december', alt: 'Fans wait in the snow as the clerk passes a ticket through the arena’s lighted box office window.' },
+  'first-champion': { id: 'ng-first-champion', alt: 'A new championship belt rests on red velvet, its brass nameplate still blank beneath the crown.' },
+  'channel-6': { id: 'ng-channel-6', alt: 'A wrestler in a red robe leans toward the interviewer’s microphone as a television camera rolls at ringside.' },
+  'vacant-belt': { id: 'ng-vacant-belt', alt: 'The championship belt hangs over a ring post while two fans sit among rows of empty wooden chairs.' },
+  'three-saturdays': { id: 'ng-three-saturdays', alt: 'A visiting star steps off the train with a suitcase and grins for the local photographer.' },
+  'tv-bids': { id: 'ng-television-bids', alt: 'Two men talk between rival television trucks as cables run through the arena’s side door.' },
+  'sandbox-year': { id: 'small-hall', alt: 'A small cinder-block hall at dusk, one window lit, a board out front saying Opening Night' },
+};
+
 export interface SceneTextBox { box: readonly [number, number, number, number]; ink: string; ground: string; vertical?: boolean }
 export interface SceneEntry {
   id: string;
