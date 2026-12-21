@@ -1,12 +1,12 @@
 # PAYOFF · Platform plan: lift the page limit, then desktop and Steam
 
-**Draft for the owner · 21 December 2026**
+**Approved by the owner · 21 December 2026** (decisions under [Owner calls](#owner-calls))
 
 [Where we are](#where-we-are) · [Track A · Lift the page limit](#track-a--lift-the-page-limit) · [Track B · Saves](#track-b--saves) · [Track C · Desktop and Steam](#track-c--desktop-and-steam) · [Not doing](#not-doing) · [Owner calls](#owner-calls)
 
 ## The short version
 
-The 6 MiB ceiling is our own rule for one file, not a limit of the browser. Moving the portraits and painted scenes out of that file frees more than half of it, and the hosted site already serves finish art, flashes and sounds this way. Do that first. A desktop and Steam version is a later **packaging** track built from the same code, timed for when saves live in the world-history database and there's enough game to sell. No engine rewrite.
+The 6 MiB ceiling is our own rule for one file, not a limit of the browser. Moving the portraits and painted scenes out of that file frees more than half of it, and the hosted site already serves finish art, flashes and sounds this way. Do that first. A desktop and Steam version stays written down as a later **packaging** track built from the same code, but it is not scheduled. No engine rewrite.
 
 ## Where we are
 
@@ -29,7 +29,7 @@ Measured on the Version 257 build.
 
 ## Track A · Lift the page limit
 
-Three releases, numbered by the release owner in the [integration plan](INTEGRATION-PLAN.md). Codex 12's page size audit (`docs/page-size-audit`) supplies the measurements and the before/after proofs first.
+Three releases, numbered by the release owner in the [integration plan](INTEGRATION-PLAN.md). **Work on A1 starts as soon as Version 257 is on `main`.** Classic lettering (258) and draft safety (259) keep the numbers already handed out because their branches are ready or under way; A1 takes the next free number when it passes the gate. Codex 12's page size audit (`docs/page-size-audit`) supplies the measurements and the before/after proofs.
 
 | Release | What moves | Page after | Fallback while a file loads or is missing |
 | --- | --- | ---: | --- |
@@ -43,7 +43,7 @@ Rules for all three:
 - **Same pictures, same look.** Moving a file must not re-encode it unless the audit's proofs were approved. Browser checks compare that each face and scene still appears, and that the fallback appears when a file is blocked.
 - **Saves are untouched.** No save field, no engine change, no rules change.
 - **Both sites.** The beta (`payoff`) and the demo (`payoff-demo`) build from the same folder; the Access gate covers the new files on the beta automatically.
-- **The downloadable single file.** `dist/payoff.html` today is the whole game with nothing outside it. After A1 it would show drawn portraits instead of painted ones. See [Owner calls](#owner-calls).
+- **The downloadable single file.** `dist/payoff.html` today is the whole game with nothing outside it. It stays, as a **lite** offline copy: after A1 and A2 it plays fully from disk with the flat drawn portraits and scenes. It is not held to the art budgets and needs no new size check.
 
 What this unlocks: room for the card advice wording, Review 17's screens and the phone fixes without trimming, and a path for art like Stroud vs. Slade as separate files (Codex 12 prices the options).
 
@@ -57,7 +57,7 @@ Already planned, not new work here.
 
 ## Track C · Desktop and Steam
 
-**When:** after Track A ships and V4.2 P3 qualifies, and when the owner judges the game ready for a store page. Nothing in Track C blocks or changes Tracks A and B; it reuses their output.
+**When:** not scheduled. The owner opens it when they decide to sell the game. The plan's earliest sensible point remains after A3 and V4.2 P3, so that the shell wraps a page that already plays offline with sturdy saves. Nothing in Track C blocks or changes Tracks A and B; it reuses their output.
 
 **How:** wrap the existing web build in a desktop shell.
 
@@ -90,10 +90,12 @@ Costs and obligations to accept before opening the track:
 
 ## Owner calls
 
-| Question | Recommendation |
+Decided by the owner on 21 December 2026, one at a time:
+
+| Question | Decision |
 | --- | --- |
-| Approve Track A as the next platform work, after Version 259 (draft safety)? | Yes. Start A1 once Codex 12's audit is in. |
-| Keep the downloadable single file `dist/payoff.html`? | Keep it as a **lite** offline copy with drawn portraits and scenes, clearly named, and treat the hosted site as the full game. Retire it only if nobody uses it. |
-| Retarget the page budget to 3 MiB plus per-folder art budgets? | Yes, so the page can't fill up again unnoticed. |
-| Open Track C now or later? | Later: after A3 and V4.2 P3, with a content check before paying the store fees. |
-| Electron or Tauri when it opens? | Electron. |
+| When does Track A start? | **Right after Version 257.** Work on A1 begins once 257 is on `main`; Classic lettering (258) and draft safety (259) keep their numbers and A1 takes the next free one. |
+| Keep the downloadable single file `dist/payoff.html`? | **Yes, as a lite copy** with drawn portraits and scenes; the hosted sites are the full game. |
+| New page budget? | **3 MiB** for code, fonts, styles and the title painting, plus a budget per art folder. |
+| When does Track C start? | **Not planned yet.** It stays written down, unscheduled, until the owner decides to sell the game. |
+| Which desktop shell, when it opens? | **Electron.** |
