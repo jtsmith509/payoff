@@ -7,8 +7,10 @@ import { createProbe, type BrowserName } from '../../src/history-trial/probe';
 import { exerciseRecovery } from '../../src/history-trial/faults';
 import { roundTrip, damage, profileTest } from '../../src/history-trial/transfer';
 
-const dir = mkdtempSync(join(tmpdir(), 'payoff-faults-'));
+// Each transfer matrix reuses the same deterministic filenames. Give each its own native store.
+const freshStore = () => mkdtempSync(join(tmpdir(), 'payoff-faults-'));
 it('crashMatrixIsAtomic', async () => {
+  const dir = freshStore();
   for (const variant of variants) {
     expect(await exerciseRecovery({ dir, variant })).toHaveLength(7);
     await damage(dir, variant);
@@ -21,6 +23,7 @@ const host = process.env.TRIAL_BROWSER as BrowserName | undefined;
 it.skipIf(!host)(
   'interrupts a real worker and moves careers in both directions',
   async () => {
+    const dir = freshStore();
     const probe = await createProbe(host!);
     try {
       for (const variant of variants) {
@@ -42,6 +45,6 @@ it('a pending win in a playable draft stays inert on its return to a registered 
     openBrowser: (cfg: Parameters<typeof openNative>[0]) => openNative({ ...cfg, locator: join(copies, cfg.locator) }),
     erase: async () => {},
   };
-  const transfers = await roundTrip({ dir, variant: variants[2]!, probe });
+  const transfers = await roundTrip({ dir: freshStore(), variant: variants[2]!, probe });
   expect(transfers.filter((t) => t.playablePending && t.continued && t.localGrants === 1)).toHaveLength(2);
 });
