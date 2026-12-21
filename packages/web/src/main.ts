@@ -57,7 +57,7 @@ import { guardedPlay, guardedShow, showDue } from './show-after';
 import { poseFiles } from './ringside-poses';
 import { drawPainting } from './finish-draw';
 import { anyFailed, finishBase, loadedImages, loadImages, prefetch, retryFailed, WAIT_MS } from './finish-load';
-import { readSceneData } from './scenes';
+import { NEW_GAME_SCENES, readSceneData } from './scenes';
 import { sceneLoader } from './scene-load';
 import { admissionText, coverNeed, saturdayForecast } from './saturday';
 import { priceCompare, rentWarning, roadConsequence, satMode, stepPrice, type HallRow, outputUnits } from './price-row';
@@ -145,7 +145,7 @@ import { pinnedPath, type Assignment } from './assignments';
 import { bigNightOf, ringMoment, ringRevealKey, type RingMoment } from './moment';
 import { HIT, LENGTH, lookOf, ringShotSvg } from './ringshot';
 import { parlorFor, parlorSvg } from './parlor';
-import { arenaInsideSvg, buildingSvg, championPhotoSvg, wallPlaceSvg, marqueeSwapSvg, type MarqueeSide, roadSceneSvg, classicPosterSvg, classicSkylineSvg, clippingPhotoSvg, courierPhotoSvg, harborVenueSvg, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, portraitSvg, setPaintedSource, trayArt, sceneOf, setSceneSource, smallHallSvg, TALL_TITLE_QUERY, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
+import { arenaInsideSvg, buildingSvg, championPhotoSvg, wallPlaceSvg, marqueeSwapSvg, type MarqueeSide, roadSceneSvg, classicPosterSvg, classicSkylineSvg, clippingPhotoSvg, courierPhotoSvg, drawnVenueSvg, harborVenueSvg, newGamePainting, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, portraitSvg, setPaintedSource, trayArt, sceneOf, setSceneSource, smallHallSvg, TALL_TITLE_QUERY, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
 import { showGoals } from './ui/Panel';
 import { mountApp, type FrameBrand, type FrameProps } from './ui/mount';
 import { callOpenId, type BigAct, type HomeNodes, type HomeProps } from './ui/Home';
@@ -4408,7 +4408,8 @@ function campaignCatalog(sc: ScenarioDef, detail: HTMLElement): HTMLElement {
     h('span', { class: 't' }, x.title),
     h('span', { class: 'cg-len' }, campaignLength(x.firstWeek, x.lastWeek)),
     gate ? h('span', { class: 'pitch' }, gate) : null); };
-  const order = SCENARIOS.filter(menuListed);
+  // Back from a legacy draft needs a row to hold its detail. New campaigns still list only the seven current choices.
+  const order = SCENARIOS.filter(x => menuListed(x) || x === sc);
   const items: HTMLElement[] = [];
   order.forEach((x, i) => {
     if (i === 1) items.push(h('p', { class: 'label cg-sub' }, 'Storylines'));
@@ -4458,11 +4459,9 @@ function setupScreen(): HTMLElement[] {
     setup.seedText = setup.rolled = String(n); setupError = ''; focusAfter = 'random-territory'; render();
   };
   const keepOpen = (k: string) => (e: Event) => { if ((e.target as HTMLDetailsElement).open) setup.open.add(k); else setup.open.delete(k); };
-  const detail = h('div', { class: `detail feature ${sc.drafts ? 'ft-hall' : 'ft-arena'}`, id: 'campaign-detail', 'aria-labelledby': 'scenario-title' },
-    // One scene with the title over its open sky (D154): the arena on the Classic's night, or an empty hall.
+  const detail = h('div', { class: 'detail feature', id: 'campaign-detail', 'aria-labelledby': 'scenario-title' },
     h('div', { class: 'feature-stage' },
-      // The bulbs come up and a short snowfall settles, the first time each scene is drawn this session (D154).
-      sceneSvg(() => scenarioScene(sc), `feature-art${firstReveal(`newgame:${sc.id}`) ? ' pv-anim' : ''}`),
+      scenarioArt(sc),
       h('div', { class: 'feature-copy' },
         h('p', { class: 'label', id: 'scenario-badge' }, sc.era),
         h('h3', { class: 'event-title', id: 'scenario-title', tabindex: -1 }, sc.title))),
@@ -4521,16 +4520,28 @@ function setupScreen(): HTMLElement[] {
  */
 const VENUE_W = 200;
 
-/** A scenario's scene on New Game (D154): the Port Quinlan arena with the Classic on its marquee, or an empty small hall. Snow on both. */
+function scenarioArt(sc: ScenarioDef): HTMLElement {
+  return sceneSvg(() => scenarioScene(sc), 'feature-art');
+}
+
+/** Only spend the first reveal when the chosen painting and its layer are actually on screen. */
 function scenarioScene(sc: ScenarioDef): string {
-  if (sc.id === CHANNEL_SIX.id) return harborVenueSvg({ key: sc.id, state: 'before', fill: 0, top: 'ON THE AIR', bill: 'CHANNEL 6', sign: true, width: 400, label: 'The Port Quinlan arena on a spring evening, its marquee announcing wrestling on Channel 6' });
-  if (sc.id === VACANT_BELT.id) return harborVenueSvg({ key: sc.id, state: 'before', fill: 0, top: 'TITLE VACANT', bill: 'WHO WILL WEAR IT', sign: true, width: 400, label: 'The Port Quinlan arena on a spring evening, its marquee asking who will wear the vacant title' });
-  if (sc.id === TV_BIDS.id) return harborVenueSvg({ key: sc.id, state: 'before', fill: 0, top: 'ON THE NETWORK?', bill: 'TWO OFFERS', sign: true, width: 400, label: 'The Port Quinlan arena on an autumn evening, its marquee asking whether the show goes to a network' });
-  if (sc.id === THREE_SATURDAYS.id) return harborVenueSvg({ key: sc.id, state: 'before', fill: 0, top: 'IN PERSON', bill: 'THREE SATURDAYS', sign: true, width: 400, label: 'The Port Quinlan arena on a summer evening, its marquee billing a national star in person for three Saturdays' });
-  if (sc.id === FIRST_CHAMPION.id) return harborVenueSvg({ key: sc.id, state: 'before', fill: 0, top: 'TITLE NIGHT', bill: 'CHAMPION CROWNED', sign: true, width: 400, label: 'The Port Quinlan arena on a spring evening, its marquee promising a champion crowned' });
+  const picture = NEW_GAME_SCENES[sc.id];
+  const disk = location.protocol === 'file:';
+  if (picture?.id === 'small-hall') return smallHallSvg({ key: sc.id, width: 400, snow: true, label: picture.alt, drawnOnly: disk });
+  if (picture && !disk) {
+    const painting = newGamePainting(picture.id, picture.alt, motionOn(), () => firstReveal(`newgame:${sc.id}`));
+    if (painting) return painting;
+  }
+  // The drawing needs no files, even when the old venue paintings are already cached.
+  if (sc.id === CHANNEL_SIX.id) return drawnVenueSvg({ key: sc.id, state: 'before', fill: 0, top: 'ON THE AIR', bill: 'CHANNEL 6', sign: true, width: 400, label: 'The Port Quinlan arena on a spring evening, its marquee announcing wrestling on Channel 6' });
+  if (sc.id === VACANT_BELT.id) return drawnVenueSvg({ key: sc.id, state: 'before', fill: 0, top: 'TITLE VACANT', bill: 'WHO WILL WEAR IT', sign: true, width: 400, label: 'The Port Quinlan arena on a spring evening, its marquee asking who will wear the vacant title' });
+  if (sc.id === TV_BIDS.id) return drawnVenueSvg({ key: sc.id, state: 'before', fill: 0, top: 'ON THE NETWORK?', bill: 'TWO OFFERS', sign: true, width: 400, label: 'The Port Quinlan arena on an autumn evening, its marquee asking whether the show goes to a network' });
+  if (sc.id === THREE_SATURDAYS.id) return drawnVenueSvg({ key: sc.id, state: 'before', fill: 0, top: 'IN PERSON', bill: 'THREE SATURDAYS', sign: true, width: 400, label: 'The Port Quinlan arena on a summer evening, its marquee billing a national star in person for three Saturdays' });
+  if (sc.id === FIRST_CHAMPION.id) return drawnVenueSvg({ key: sc.id, state: 'before', fill: 0, top: 'TITLE NIGHT', bill: 'CHAMPION CROWNED', sign: true, width: 400, label: 'The Port Quinlan arena on a spring evening, its marquee promising a champion crowned' });
   return sc.drafts
-    ? smallHallSvg({ key: sc.id, width: 400, snow: true, label: 'A small cinder-block hall at dusk, one window lit, a board out front saying Opening Night' })
-    : harborVenueSvg({ key: sc.id, state: 'before', fill: 0, top: 'LAMPLIGHT', bill: 'CLASSIC', sign: true, width: 400, snow: true, label: 'The Port Quinlan arena on a snowy night, the Lamplight Classic on its marquee' });
+    ? smallHallSvg({ key: sc.id, width: 400, snow: true, drawnOnly: true, label: NEW_GAME_SCENES[SANDBOX.id]!.alt })
+    : drawnVenueSvg({ key: sc.id, state: 'before', fill: 0, top: 'LAMPLIGHT', bill: 'CLASSIC', sign: true, width: 400, snow: true, label: 'The Port Quinlan arena on a snowy night, the Lamplight Classic on its marquee' });
 }
 
 /**
@@ -6953,7 +6964,13 @@ const motion = browserSwitch('payoff-motion', () => {
 const motionOn = motion.on;
 function applyMotion(): void { document.documentElement.dataset.motion = motionOn() ? 'on' : 'off'; }
 function setMotion(on: boolean): void { motion.set(on); applyMotion(); }
-try { matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', applyMotion); } catch { /* no media queries */ }
+try {
+  matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => {
+    applyMotion();
+    // Remove or restore just the layer, leaving the chosen radio and setup controls alone.
+    document.querySelector('.feature-art')?.replaceWith(scenarioArt(scenarioDef(setup.scenarioId)!));
+  });
+} catch { /* no media queries */ }
 /** A scene's reveal is skipped by a click on it, or Escape anywhere: it goes straight to its still. */
 const skipReveal = (root: ParentNode = document) => {
   root.querySelectorAll('.night-scene .pv-anim, .ring-moment .pv-anim, .marquee-change .pv-anim, .title-wall .pv-anim, .arena-preview .pv-anim, .week-turn.pv-anim, .week-turn .pv-anim').forEach((e) => e.classList.remove('pv-anim'));
