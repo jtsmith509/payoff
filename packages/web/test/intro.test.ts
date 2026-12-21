@@ -47,6 +47,13 @@ describe('introDue', () => {
 });
 
 describe('introInput', () => {
+  it('leaves browser shortcuts alone: a key with Ctrl, Meta or Alt held, and the function keys', () => {
+    for (const phase of ['press', 'playing'] as const) {
+      expect(introInput({ phase, sinceStartMs: 5000, key: 'r', chord: true })).toBe('ignore');
+      for (const key of ['F5', 'F11', 'F12']) expect(introInput({ phase, sinceStartMs: 5000, key })).toBe('ignore');
+    }
+    expect(introInput({ phase: 'press', sinceStartMs: 0, key: 'F' })).toBe('start');
+  });
   it('starts on any key, a click or a tap, but not on a modifier or Tab', () => {
     for (const key of ['Enter', 'a', ' ', 'Escape', undefined]) expect(introInput({ phase: 'press', sinceStartMs: 0, key })).toBe('start');
     for (const key of ['Shift', 'Control', 'Alt', 'Meta', 'Tab']) expect(introInput({ phase: 'press', sinceStartMs: 0, key })).toBe('ignore');

@@ -45,9 +45,13 @@ const INERT_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'Tab', 'CapsLock'
 /** A skip this soon after the start is the same double press or tap that started it. */
 export const SKIP_GUARD_MS = 400;
 
-/** What a key (`key` set) or a click or tap (`key` absent) does. */
-export function introInput(o: { phase: 'press' | 'playing' | 'done'; sinceStartMs: number; key?: string; repeat?: boolean }): 'start' | 'skip' | 'ignore' {
-  if (o.phase === 'done' || o.repeat || (o.key !== undefined && INERT_KEYS.has(o.key))) return 'ignore';
+/**
+ * What a key (`key` set) or a click or tap (`key` absent) does. `chord`: Ctrl, Meta or Alt was held, a browser's shortcut,
+ * left alone like the function keys.
+ */
+export function introInput(o: { phase: 'press' | 'playing' | 'done'; sinceStartMs: number; key?: string; repeat?: boolean; chord?: boolean }): 'start' | 'skip' | 'ignore' {
+  if (o.phase === 'done' || o.repeat || o.chord) return 'ignore';
+  if (o.key !== undefined && (INERT_KEYS.has(o.key) || /^F\d{1,2}$/.test(o.key))) return 'ignore';
   if (o.phase === 'press') return 'start';
   return o.sinceStartMs >= SKIP_GUARD_MS ? 'skip' : 'ignore';
 }
