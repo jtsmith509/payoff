@@ -1199,7 +1199,7 @@ async function touchTargets(page, selector, count, what) {
   }));
   const misses = targets.filter(t => t.width < 44 || t.height < 44 || t.hits !== 25);
   check(targets.length === count && !misses.length,
-    `${what} accept the full 44×44 tap at ${page.viewportSize().width}px (${targets.length} controls, misses ${JSON.stringify(misses)})`);
+    `A full 44×44 tap reaches ${what} at ${page.viewportSize().width}px (${targets.length} controls, misses ${JSON.stringify(misses)})`);
 }
 
 async function phoneNights(page, resize, count) {
@@ -25063,11 +25063,12 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     const { page, ctx, errors, tap, resize, roadPaper } = await phoneWeek(browser);
     for (const [width, height] of wideTouch) {
       await resize(width, height);
-      if (width === 667) await tap('#more-open');
+      const more = await page.isVisible('#more-open');
+      if (more) await tap('#more-open');
       await touchTargets(page, 'nav .tab', 8, 'Inbox and the other tabs');
-      if (width === 667) await tap('#more-open');
+      if (more) await tap('#more-open');
       await tap('#week-answer', 670);
-      await touchTargets(page, 'dialog.panel #price-up, dialog.panel #price-down, dialog.panel #sat-up, dialog.panel #sat-down', 4, 'Both price steppers');
+      await touchTargets(page, 'dialog.panel #price-up, dialog.panel #price-down, dialog.panel #sat-up, dialog.panel #sat-down', 4, 'both price steppers');
       await tap('#panel-close');
     }
     await roadPaper();
@@ -25076,7 +25077,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await tap('button.name[data-wrestler]');
     for (const size of wideTouch) {
       await resize(...size);
-      await touchTargets(page, '#card-view-feud', 1, 'View feud taps');
+      await touchTargets(page, '#card-view-feud', 1, 'View feud');
     }
     check(!errors.length, 'Opening prices and the feud link work through rotation ' + errors);
     await ctx.close();
@@ -25120,7 +25121,8 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
         range.setStart(name, word.index);
         range.setEnd(name, word.index + word[0].length);
         return range.getClientRects().length === 1;
-      }) && tile.querySelector('.tile-face').checkVisibility() && tile.querySelector('.tile-figure').innerText === '672';
+      }) && tile.scrollWidth <= tile.clientWidth && tile.querySelector('.tile-face').getBoundingClientRect().width > 0 &&
+        tile.querySelector('.tile-figure').innerText === '672' && tile.innerText.includes('Star Power');
     });
     check(whole, 'At 320px Top star keeps The Iron Stranger in whole words with the portrait and Star Power at approval');
     await tap(670, '#approve-run', '#fp-night-Tue');

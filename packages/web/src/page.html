@@ -1071,7 +1071,7 @@ button.pay-open { font-variant-numeric: tabular-nums; }
 #card-history summary { min-height: 44px; }
 @media (min-width: 620px) { .tf-history li { grid-template-columns: 10em 1fr; } }
 .tf-blurb { margin: 0; font-family: var(--serif); font-size: 16.5px; font-style: italic; line-height: 1.5; }
-.talent-file .tf-btn { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border: 1.5px solid var(--tf-ink); border-radius: 3px; background: transparent; color: var(--tf-ink); font-size: 13px; font-weight: 650; }
+.talent-file .tf-btn { display: inline-flex; align-items: center; min-height: 44px; gap: 6px; padding: 5px 12px; border: 1.5px solid var(--tf-ink); border-radius: 3px; background: transparent; color: var(--tf-ink); font-size: 13px; font-weight: 650; }
 .talent-file .tf-btn:hover:not(:disabled) { background: var(--tf-ink); color: var(--tf-paper); }
 .tf-ledger { margin: 0; padding: 0; list-style: none; }
 .tf-row { border-bottom: 1px solid var(--tf-rule); }
@@ -1752,6 +1752,19 @@ details.night > summary { display: grid; grid-template-columns: minmax(0, 1fr) a
 details.night > summary .num { font-size: 13px; color: var(--ink-2); }
 details.night > .scroll { padding: 0 0 8px 14px; }
 .report td.res { min-width: 11rem; }
+/* One bout at a time on narrow paper. The final report also has Official before Critic. */
+@media (max-width: 420px) {
+  .night > .scroll table { display: block; }
+  .night > .scroll tr:has(th) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .night > .scroll tr { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .night > .scroll td { min-width: 0; padding: 0; border: 0; overflow-wrap: anywhere; }
+  .night > .scroll td:first-child { font-weight: 700; color: var(--ink); }
+  .night > .scroll td:nth-child(2) { width: 100%; }
+  .night > .scroll td:nth-child(3)::before { content: "Finish "; }
+  .night > .scroll td:nth-child(4)::after { content: " min"; }
+  .night > .scroll td.stars::before { content: "Official "; }
+  .night > .scroll td.stars:last-child::before { content: "Critic "; }
+}
 @media (max-width: 640px) {
   details.night > summary { grid-template-columns: minmax(0, 1fr) auto; }
   details.night > summary > :first-child { grid-column: 1 / -1; }
@@ -3280,7 +3293,7 @@ select, input[type="number"], input[type="search"], #seed { box-shadow: var(--fi
 .price-stepper { display: inline-flex; align-items: center; gap: 6px; }
 .price-stepper .price-value { min-width: 3.6em; padding: 2px 8px; text-align: center; font-size: 28px; line-height: 1.1; color: var(--ink); border-bottom: 2px solid var(--ink-line); cursor: default; }
 .price-stepper .price-value:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-#price-row .price-control button, #sat-row .price-control button { flex: 0 0 auto; width: 36px; height: 36px; min-height: 36px; padding: 0; justify-content: center; font-size: 17px; line-height: 1; }
+#price-row .price-control button, #sat-row .price-control button { flex: 0 0 auto; width: 44px; height: 44px; border-radius: 0; padding: 0; justify-content: center; font-size: 17px; line-height: 1; }
 #price-row #price-attendance { color: var(--ink); font-weight: 600; }
 #price-row .price-more, #sat-row .price-more { grid-column: 2 / -1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 #price-row .price-more p, #sat-row .price-more p { margin: 0; }
@@ -3346,7 +3359,6 @@ select, input[type="number"], input[type="search"], #seed { box-shadow: var(--fi
   /* Joined, the status runs to three lines at 390px: each part keeps its own line (TEXT-PLAN §3, the builder's call). */
   .office-status .sep { display: none; }
   .office-status .sp, .office-status #payroll-receipt { display: block; }
-  #price-row .price-control button, #sat-row .price-control button { width: 44px; height: 44px; min-height: 44px; }
   #sat-row .sat-toggles button { min-height: 44px; }
 }
 /* ---- the mail on 1952 paper (Parking lot 73) ----
