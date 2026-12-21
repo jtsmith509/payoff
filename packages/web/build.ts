@@ -10,7 +10,6 @@ import { copyFileSync, existsSync, statSync, mkdirSync, readFileSync, readdirSyn
 import { execSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fontLicences } from './scripts/font-licences';
 import { packPortraits, packScenes, PAGE_BUDGET, SCENE_BUDGET } from './art/pack';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -63,9 +62,19 @@ const shell = readFileSync(join(here, 'src/page.html'), 'utf8');
 if (!shell.includes('/* FONTS */')) throw new Error('page.html has no /* FONTS */ marker');
 if (!shell.includes('/* UI */')) throw new Error('page.html has no /* UI */ marker');
 const uiCss = readFileSync(join(here, 'src/ui/frame.css'), 'utf8');
-// Each typeface's copyright notice and licence travel with it, as the OFL asks: inert text at the end of the page.
+// Keep every font's notice and declaration. Print byte-identical OFL terms once per group.
+// A changed or unfamiliar licence stays complete even if it shares no text with another font.
+const notices = new Map<string, string[]>();
+for (const { pkg, family } of FONTS) {
+  const text = readFileSync(join(fontDir(pkg), 'LICENSE'), 'utf8').trim();
+  const start = text.indexOf('SIL OPEN FONT LICENSE Version 1.1');
+  const terms = start < 0 ? text : text.slice(start);
+  const group = notices.get(terms) ?? [];
+  group.push(start < 0 ? family : `${family}\n\n${text.slice(0, start).trimEnd()}`);
+  notices.set(terms, group);
+}
 const licences = [
-  fontLicences(FONTS.map(({ pkg, family }) => `${family}\n\n${readFileSync(join(fontDir(pkg), 'LICENSE'), 'utf8').trim()}`)),
+  ...Array.from(notices, ([terms, group]) => [...group, terms].join('\n\n')),
   // Preact (MIT) is bundled into the script: its licence travels with the page too.
   `Preact\n\n${readFileSync(join(here, '../../third-party/preact/LICENSE'), 'utf8').trim()}`,
   // fflate (MIT) packs a promotion's save: its deflate and inflate are bundled into the script, so its licence travels too.
@@ -86,8 +95,7 @@ const page = styled.replace('<!-- SCRIPT -->', () => `<script type="application/
   + `<script type="application/json" id="finish-data">${JSON.stringify(JSON.parse(readFileSync(join(here, 'art/finishes/derived/index.json'), 'utf8')))}</script>\n`
   // The match show's flashes: the same, an index inside the page and the hashed files beside it (flashes/).
   + `<script type="application/json" id="flash-data">${JSON.stringify(JSON.parse(readFileSync(join(here, 'art/flashes/derived/index.json'), 'utf8')))}</script>\n`;
-const pageBytes = Buffer.byteLength(page);
-if (pageBytes > PAGE_BUDGET) throw new Error(`page is ${pageBytes} bytes, over the 6 MiB budget (${PAGE_BUDGET})`);
+if (page.length > PAGE_BUDGET) throw new Error(`page is ${page.length} bytes, over the 6 MiB budget (${PAGE_BUDGET})`);
 mkdirSync(join(here, 'dist'), { recursive: true });
 writeFileSync(join(here, 'dist/payoff.html'), page);
 // A standalone copy for opening the build locally: the publisher adds the document skeleton and viewport; this does the same.
@@ -179,4 +187,4 @@ for (const [name, dir, ext] of [['finishes', 'art/finishes/derived', '.webp'], [
 for (const file of readdirSync(join(here, 'art/poses/derived')).filter(f => f.endsWith('.webp'))) {
   for (const dir of [siteDir, join(here, 'dist')]) copyFileSync(join(here, 'art/poses/derived', file), join(dir, 'finishes', file));
 }
-console.log(`wrote dist/payoff.html (${Math.round(pageBytes / 1024)} KB), dist/payoff-preview.html and dist/site/${pinned.length ? ` with ${pinned.length} pinned build${pinned.length === 1 ? '' : 's'}` : ''}`);
+console.log(`wrote dist/payoff.html (${Math.round(page.length / 1024)} KB), dist/payoff-preview.html and dist/site/${pinned.length ? ` with ${pinned.length} pinned build${pinned.length === 1 ? '' : 's'}` : ''}`);

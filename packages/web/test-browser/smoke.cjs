@@ -24162,7 +24162,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     check(lives.size === 2 && !errors.length, 'Both divisions start with personal histories, public programs and a booker waiting to see the first bout (' + errors + ')');
     await ctx.close();
   }
-  // 398. A private report leaves the public opening call in the player's hands.
+  // 404. A private report leaves the public opening call in the player's hands.
   {
     demoSite = true;
     for (const guide of [false, true]) {
@@ -24210,7 +24210,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     }
     demoSite = false;
   }
-  // 399. Play Ahead files both intervening months, and the original private letter stays on file.
+  // 405. Play Ahead files both intervening months, and the original private letter stays on file.
   {
     const { ctx, page, errors } = await fresh(browser);
     await newRun(page, 2);
@@ -24236,7 +24236,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     } else check(false, 'Takeover files a permanent private letter for later months');
     await ctx.close();
   }
-  // 400. A lost headliner gets one urgent note. Replacing the plan retires the action.
+  // 406. A lost headliner gets one urgent note. Replacing the plan retires the action.
   {
     const { ctx, page, errors } = await fresh(browser);
     await newRun(page, 2);
@@ -24276,7 +24276,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     } else check(false, 'A lost headliner brings a private warning to Home');
     await ctx.close();
   }
-  // 401. Staff can name the draw before the first scouting report. A released pick has no live file link.
+  // 407. Staff can name the draw before the first scouting report. A released pick has no live file link.
   {
     for (const [story, level] of [['channel-6','hard'], ['road-to-december','standard']]) {
       const { ctx, page, errors } = await fresh(browser);
@@ -24308,7 +24308,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       await ctx.close();
     }
   }
-  // 402. The first promotion letter outlives the full weekly reports.
+  // 408. The first promotion letter outlives the full weekly reports.
   {
     const { ctx, page, errors } = await fresh(browser);
     await scratchRun(page);
@@ -24325,7 +24325,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       'The opening report and the three following months survive a quarter of Promotion Mode and Continue');
     await ctx.close();
   }
-  // 403. The single-file game carries every font's own notice and the full shared terms.
+  // 409. The single-file game carries every font's own notice and the full shared terms.
   {
     const { ctx, page } = await fresh(browser);
     const text = await page.textContent('#font-licences');

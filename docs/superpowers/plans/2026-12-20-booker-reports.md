@@ -14,10 +14,9 @@ See the [approved design](../specs/2026-12-20-booker-reports-design.md) for BACK
 - [ ] Connect main.ts at the first decision and the common week transition. Keep the optional history on a rebuild. Reuse available advice, plan and financial evidence. Keep ordinary replies first and route only current links to their decisions. Use page.html for the letter and small screens.
 - [ ] Verify phone widths and both palettes, quiet and urgent notes, dismissal, an interrupted call, older mail after compaction and the existing Inbox and demo checks. Commit the passing changes.
 
-## 3. Release
+## 3. Release as Version 257 (I390)
 
-- [ ] Run pnpm check and pnpm test:web on the integrated branch. Keep October 25 checks 313, 316 and 341. Check the 6 MiB page limit. Record I389 and update 117 in docs/DECISIONS.md and docs/BACKLOG.md. Recheck main for parallel releases before the no-ff merge. Push main and confirm both Workers builds and the public hash.
-
-## Integration with Version 255
-
-Wrestler biographies shipped first in Version 255 (I388). Keep their 394–397 and give the report checks 398–402. Release the reports as Version 256. Combining both changes put the single-file page over budget. Keep each typeface’s notice with one full copy of each distinct set of license terms. Count the actual UTF-8 bytes. Cover the offline page with font-licences.test.ts and browser check 403.
+- [ ] Merge current main into `review/04-booker-reports`. Use Version 256’s font packaging. Keep its coaching and recovery checks intact.
+- [ ] Record I390 and update BACKLOG 117. Cover the reports with browser checks 404–408 and the offline page’s font notices, shared terms and 6 MiB byte limit with check 409.
+- [ ] Run `VITEST_MAX_WORKERS=1 pnpm check`, the focused checks and their neighbours, then `pnpm test:web`. Keep October 25 checks 313, 316 and 341.
+- [ ] Push the review branch. The coordinator merges it and confirms both Cloudflare builds on main.

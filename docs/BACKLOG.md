@@ -1364,9 +1364,9 @@ The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game s
 
 ## 117. Booking review
 
-**Status:** Review 00 shipped in Version 250 (I383), Review 01 in Version 251 (I384), Review 05 in Version 252 (I385), Review 03 in Version 253 (I386) and Review 02 in Version 254 (I387). Keep the review numbers when referring to individual items.
+**Status:** Review 00 shipped in Version 250 (I383), Review 01 in Version 251 (I384), Review 05 in Version 252 (I385), Review 03 in Version 253 (I386) and Review 02 in Version 254 (I387). Review 04 is ready for Version 257 (I390). Keep the review numbers when referring to individual items.
 
-**Open:** See [Reviews 04, 06–40 and 35A](https://github.com/jtsmith509/payoff/blob/e7f71f1768d5c1d54836c3f257dc7385095a3dad/docs/BACKLOG.md#117-booking-review) and the [booking review plan](https://github.com/jtsmith509/payoff/blob/e7f71f1768d5c1d54836c3f257dc7385095a3dad/docs/BOOKING-REVIEW-PLAN.md) for the other decisions. Use the names below for later work, including Reviews 23, 24, 32, 37, 39 and 40.
+**Open:** See [Reviews 06–40 and 35A](https://github.com/jtsmith509/payoff/blob/e7f71f1768d5c1d54836c3f257dc7385095a3dad/docs/BACKLOG.md#117-booking-review) and the [booking review plan](https://github.com/jtsmith509/payoff/blob/e7f71f1768d5c1d54836c3f257dc7385095a3dad/docs/BOOKING-REVIEW-PLAN.md) for the other decisions. Use the names below for later work, including Reviews 23, 24, 32, 37, 39 and 40.
 
 ### Review 00. Replace Harbor City and Harbor City Wrestling
 
@@ -1401,6 +1401,14 @@ Use Port Quinlan Memorial Hall, The Port Quinlan Courier and Port Quinlan Lampli
 **Open:** None for the introductions. Review 02 uses the same call. Use the permanent program profile for Review 07. Keep the optional introductions record through Review 36.
 
 **Checks:** `booking-intros.test.ts`, `save.test.ts` and browser checks 385–388 cover the demo, two territories, a free agent, a rematch, a breakthrough, guide choices, profiles, skipping, old and current saves, separate careers and Promotion Mode.
+
+### Review 04. Give new players a recommended opening strategy
+
+**Status:** Prepared for Version 257 (I390). Stan’s optional takeover letter and monthly reports cover the draw, the next bill, the books and campaign goals. Home flags a threatened headliner. The Inbox keeps each original letter. See the [design](superpowers/specs/2026-12-20-booker-reports-design.md).
+
+**Open:** None for the reports. Leave Ask Stan, personal follow-ups and preferences to Review 29.
+
+**Checks:** `booker-reports.test.ts`, `save.test.ts` and browser checks 153, 252 and 404–409 cover delivery, difficulty, older saves, the unfinished call, Play Ahead, urgent mail, expired links, the archive and the offline page limit.
 
 ### Review 05. Make campaign victory conditions permanently accessible
 
