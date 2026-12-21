@@ -101,6 +101,9 @@ html:has(.action-bar) { scroll-padding-bottom: calc(var(--dock-h, 0px) + 16px); 
 /* ---- the phone (the frame's 760 px rule; the old pages keep their 640 px ones): the bar shrinks; the week button and the tabs dock at the bottom ---- */
 @media (max-width: 760px) {
   html { scroll-padding-top: 0; scroll-padding-bottom: calc(var(--dock-h, 0px) + 12px); }
+  /* The focused field can scroll before ResizeObserver reports that the dock is gone. */
+  html:has(.week-dock[hidden]) { scroll-padding-bottom: 12px; }
+  .week-dock[hidden] { display: none; }
   #app:has(.week-dock) { padding-bottom: calc(var(--dock-h, 0px) + 24px); }
   header.topbar { gap: 8px 12px; padding: 10px 0; margin-bottom: 8px; flex-wrap: nowrap; }
   /* Until the frame re-renders for the new width (a media change is heard at the next frame), the desktop's own pieces keep out of the way. */
@@ -138,7 +141,6 @@ html:has(.action-bar) { scroll-padding-bottom: calc(var(--dock-h, 0px) + 16px); 
   .more-menu button.link { min-height: 44px; font-size: 15px; }
   .delegate-menu .dm-panel { bottom: calc(var(--dock-h, 0px) + 8px); }
 }
-.week-dock[hidden] { display: none; }
 @media (min-width: 761px) { .week-dock { display: none; } }
 @keyframes sheet-up { from { transform: translateY(100%); } }
 @media (prefers-reduced-motion: reduce) { .sheet-body { animation: none !important; } }

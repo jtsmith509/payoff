@@ -23705,9 +23705,13 @@ async function checkNightWidths(page, size, count) {
     const issues = [];
     for (const width of [320, 430, 1280, 390]) {
       await page.setViewportSize({ width, height: 844 });
+      // The media query hides the outgoing button before the frame mounts its replacement.
+      const action = page.locator(width > 760 ? 'header.topbar [data-week-button]' : '.week-dock [data-week-button]');
+      await action.waitFor({ state: 'visible' });
       const wb = await weekButton(page);
+      const size = await action.evaluate(b => ({ scroll: b.scrollWidth, client: b.clientWidth, height: b.getBoundingClientRect().height }));
       if (wb?.label !== 'Run the booker’s card ▶' || wb.sub || wb.id !== 'approve-run'
-          || !await page.$eval('#approve-run', b => b.scrollWidth <= b.clientWidth + 1 && b.getBoundingClientRect().height >= 44)) issues.push([width, wb]);
+          || size.scroll > size.client + 1 || size.height < 44) issues.push([width, wb, size]);
     }
     const order = await page.innerText('.ot-text');
     await page.raw.click('#approve-run');
@@ -25512,12 +25516,20 @@ async function checkNightWidths(page, size, count) {
         await page.keyboard.press('Backspace');
       }
       await settle();
-      const clear = await search.evaluate((field, value) => {
+      const state = await search.evaluate(field => {
         const r = field.getBoundingClientRect(), v = window.visualViewport;
-        return field === document.activeElement && field.value === value && r.top >= v.offsetTop && r.bottom <= v.offsetTop + v.height
-          && r.left >= v.offsetLeft && r.right <= v.offsetLeft + v.width && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === field;
-      }, height === 145 ? 'Logan' : 'Loga');
-      check(clear && !await page.isVisible('.week-dock'), 'Search stays fully visible with the dock hidden at 667 × ' + height);
+        const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+        return {
+          focused: document.activeElement === field, value: field.value, onTop: hit === field, hit: hit?.id || hit?.tagName,
+          inside: r.top >= v.offsetTop && r.bottom <= v.offsetTop + v.height && r.left >= v.offsetLeft && r.right <= v.offsetLeft + v.width,
+          field: [r.left, r.top, r.right, r.bottom], viewport: [v.offsetLeft, v.offsetTop, v.width, v.height],
+        };
+      });
+      const at = ' at 667 × ' + height;
+      check(state.focused && state.value === (height === 145 ? 'Logan' : 'Loga'), 'Search keeps focus and the edit' + at);
+      check(!await page.isVisible('.week-dock'), 'The dock hides while editing' + at);
+      check(state.inside, 'All of Search fits the visible viewport' + at + ' ' + JSON.stringify(state));
+      check(state.onTop, 'Search receives the centre tap' + at + ' (hit ' + state.hit + ')');
       await search.blur();
       await settle();
       check(await page.isVisible('#week-answer'), 'Leaving Search restores the dock at 667 × ' + height);
