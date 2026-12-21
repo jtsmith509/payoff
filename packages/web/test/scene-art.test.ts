@@ -3,13 +3,15 @@
  * `art/scenes/derived/` at its scale, listed in the index with its boxes in game units (master px ÷ 4), and nothing
  * stale or unlisted beside them.
  */
+import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { SCENE_IDS, SCENE_SCALE } from '../art/derive-scenes';
-import { packScenes, SCENE_BUDGET } from '../art/pack';
+import { readSceneData } from '../src/scenes';
+import { checkSceneBudget, packScenes, SCENE_BUDGET } from '../art/pack';
 
 const ROOT = join(__dirname, '../art/scenes');
 const DERIVED = join(ROOT, 'derived');
@@ -91,36 +93,57 @@ describe('the scene copies', () => {
   });
 });
 
-describe('the packed scenes (the page carries them)', () => {
+describe('the scene index and files', () => {
   it('is the empty set when nothing has been derived', () => {
-    expect(packScenes(mkdtempSync(join(tmpdir(), 'scenes-')))).toBe('{"version":1,"scenes":[]}');
+    expect(packScenes(mkdtempSync(join(tmpdir(), 'scenes-')))).toEqual({ json: '{"version":1,"scenes":[]}', files: [] });
   });
-  it('holds the twenty scenes as WebP data URLs, inside the scene budget', () => {
-    expect(SCENE_BUDGET).toBe(1_310_720);
-    const json = packScenes(DERIVED);
-    expect(json.length).toBeLessThanOrEqual(SCENE_BUDGET);
+
+  it('keeps only the titles inline and pairs each indexed image with its original bytes', () => {
+    const { json, files } = packScenes(DERIVED);
+    expect(json).toBeDefined();
     expect(json).not.toContain('</');
-    const d = JSON.parse(json) as { version: number; scenes: { id: string; base: string; variants: Record<string, string>; layers: Record<string, { href: string; bounds: Box }>; text: Record<string, unknown> }[] };
-    expect(d.version).toBe(1);
-    expect(d.scenes).toHaveLength(20);
-    const webp = /^data:image\/webp;base64,[A-Za-z0-9+/=]+$/;
-    for (const s of d.scenes) {
-      expect(s.base).toMatch(webp);
-      for (const v of Object.values(s.variants)) expect(v).toMatch(webp);
-      for (const l of Object.values(s.layers)) { expect(l.href).toMatch(webp); expect(l.bounds).toHaveLength(4); }
+    const scenes = readSceneData({ getElementById: () => ({ textContent: json }) });
+    expect([...scenes.keys()]).toEqual(index!.scenes.map(s => s.id));
+    const shipped = new Map(files.map(f => [f.name, f.src]));
+    const used = new Set<string>();
+    for (const s of index!.scenes) {
+      const url = (file: string) => {
+        const src = join(DERIVED, file);
+        const data = readFileSync(src);
+        if (s.id === 'title' || s.id === 'title-tall') return 'data:image/webp;base64,' + data.toString('base64');
+        const hash = createHash('sha256').update(data).digest('hex').slice(0, 8);
+        const name = file.replace(/\.webp$/, '.' + hash + '.webp');
+        expect(shipped.get(name)).toBe(src);
+        used.add(name);
+        return 'scenes/' + name;
+      };
+      expect(scenes.get(s.id)).toEqual({
+        ...s, base: url(s.base),
+        variants: Object.fromEntries(Object.entries(s.variants).map(([k, v]) => [k, url(v)])),
+        layers: Object.fromEntries(Object.entries(s.layers).map(([k, l]) => [k, { href: url(l.file), bounds: l.bounds }])),
+      });
     }
-    expect(d.scenes.find((s) => s.id === 'road')!.text).toEqual(entry('road')!.text);
+    expect(shipped.size).toBe(files.length);
+    expect(used).toEqual(new Set(shipped.keys()));
+    expect(files.length).toBe(readdirSync(DERIVED).filter(f => f.endsWith('.webp')).length - 2);
+    const bytes = files.reduce((n, f) => n + readFileSync(f.src).length, 0);
+    expect(bytes).toBeLessThanOrEqual(SCENE_BUDGET);
+    expect(() => checkSceneBudget(bytes)).not.toThrow();
+  });
+
+  it('allows 1.25 MiB in one scenes folder and rejects one byte more', () => {
+    expect(() => checkSceneBudget(1_310_720)).not.toThrow();
+    expect(() => checkSceneBudget(1_310_721)).toThrow(/scene.*1\.25 MiB/);
   });
 });
 
 describe('the Regulars\' scenes', () => {
-  it('packs title-tall and tv-parlor within the budget', () => {
+  it('packs title-tall and tv-parlor at their intended scales', () => {
     expect(SCENE_SCALE('title-tall')).toBe(0.5);
     expect(SCENE_SCALE('tv-parlor')).toBe(0.75);
-    const d = JSON.parse(packScenes(DERIVED)) as { scenes: { id: string; window?: Box }[] };
+    const d = JSON.parse(packScenes(DERIVED).json) as { scenes: { id: string; window?: Box }[] };
     expect(d.scenes.map((s) => s.id)).toEqual(expect.arrayContaining(['title-tall', 'tv-parlor']));
     expect((entry('tv-parlor') as Indexed & { window?: Box }).window).toEqual([681 / 4, 207 / 4, 549 / 4, 422 / 4]);
     expect(entry('title-tall')!.units).toEqual([680, 510]);
-    expect(packScenes(DERIVED).length).toBeLessThanOrEqual(SCENE_BUDGET);
   });
 });

@@ -117,7 +117,7 @@ export interface HomeNodes {
   receipt: Node | null;
   /** A plan stop's ask when the Ready desk doesn't carry it; null otherwise. */
   planAsk: Node | null;
-  /** The arena painting behind the big panel (a data URL), or null for the plain poster. */
+  /** The scene behind the big panel (a CSS image), or null for the plain poster. */
   art: string | null;
   /** The two busts of the face-off. */
   busts: readonly [Node, Node] | null;
@@ -181,7 +181,7 @@ function BigActions({ state, phone, nodes, canChange, decision, onBig }: { state
 function BigPanel({ model, nodes, phone, canChange, decision, onBig }: { model: HubModel['big']; nodes: HomeNodes; phone: boolean; canChange: boolean; decision: Call | null; onBig: (a: BigAct) => void }) {
   const [a, b] = model.pair ?? [null, null];
   return (
-    <section class={`big-panel big-${model.state}`} aria-labelledby="big-night" style={nodes.art ? { '--big-art': `url("${nodes.art}")` } : undefined}>
+    <section class={`big-panel big-${model.state}`} aria-labelledby="big-night" style={nodes.art ? { '--big-art': nodes.art } : undefined}>
       <p class="big-night" id="big-night">{model.night}</p>
       {a && b && nodes.busts ? (
         <div class="face-off" role="group" aria-label={`${a.name} against ${b.name}`} data-a={a.id} data-b={b.id}>

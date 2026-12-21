@@ -55,7 +55,8 @@ import { guardedPlay, guardedShow, showDue } from './show-after';
 import { poseFiles } from './ringside-poses';
 import { drawPainting } from './finish-draw';
 import { anyFailed, finishBase, loadedImages, loadImages, prefetch, retryFailed, WAIT_MS } from './finish-load';
-import { readSceneData, type SceneEntry } from './scenes';
+import { readSceneData } from './scenes';
+import { sceneLoader } from './scene-load';
 import { admissionText, coverNeed, saturdayForecast } from './saturday';
 import { priceCompare, rentWarning, roadConsequence, satMode, stepPrice, type HallRow, outputUnits } from './price-row';
 import { classicChips, forecastGap } from './crowd-scope';
@@ -1572,23 +1573,29 @@ function prefetchPortraits(): void {
   loadPortrait(booker, 'head');
   loadPortrait(booker, 'bust');
 }
-/** The painted scenes packed into the page (BACKLOG 76), read once; a scene missing from them draws as the pixel art. */
-let sceneData: ReadonlyMap<string, SceneEntry> | null = null;
-const scenesOnPage = () => (sceneData ??= readSceneData(document));
-setSceneSource((id) => scenesOnPage().get(id) ?? null);
-/** The poster's paper (spec 7): the painted card stock the page already carries, multiplied over the paper colour. */
-{
-  const stock = scenesOnPage().get('card-stock')?.base;
-  if (stock) document.documentElement.style.setProperty('--p-stock', `url("${stock}")`);
+// The index and both titles precede this script. All other scene files load on demand (I397).
+const scenes = readSceneData(document, location);
+const backgrounds = new Map<string, string>();
+const { ready: sceneReady, svg: sceneSvg } = sceneLoader(() => {
+  for (const [property, url] of backgrounds) {
+    if (sceneReady(url)) {
+      document.documentElement.style.setProperty(property, `url("${url}")`);
+      backgrounds.delete(property);
+    }
+  }
+});
+setSceneSource(id => scenes.get(id) ?? null, sceneReady);
+
+/** A stable CSS reference while the file loads. A late arrival cannot put the road on a Saturday poster. */
+function sceneBackground(id: string, property = `--scene-${id}`): string {
+  const url = sceneOf(id)?.base;
+  if (!url) return 'none';
+  if (sceneReady(url)) document.documentElement.style.setProperty(property, `url("${url}")`);
+  else backgrounds.set(property, url);
+  return `var(${property}, none)`;
 }
-/**
- * The office wall's pictures, papered (BACKLOG 76, scenes batch 4): the painted wallpaper tiled behind them at the
- * pictures' own scale (a 128-unit tile on a 100-unit picture 112px wide), so the wall runs past the frames.
- */
-const wallAttrs = (): Record<string, string> => {
-  const wp = scenesOnPage().get('wallpaper');
-  return wp ? { class: 'tw-wall papered', style: `background-image: url("${wp.base}")` } : { class: 'tw-wall' };
-};
+sceneBackground('card-stock', '--p-stock');
+const wallAttrs = () => ({ class: 'tw-wall papered', style: `background-image: ${sceneBackground('wallpaper')}` });
 /** The booker beside his notes, drawn until his head loads. */
 function bookerFace(): HTMLElement | null {
   const id = game?.world.promotion?.staff.booker.id;
@@ -3704,9 +3711,9 @@ function loadScreen(): HTMLElement[] {
     const bix = backups.indexOf(r.id);
     const backupNote = r.kind !== 'backup' ? null : heldBackups.has(r.id) ? 'Kept when you switched games, so it isn\'t dropped while this page is open.'
       : bix >= BACKUPS ? 'The oldest backup: it\'s dropped when the next new week is saved.' : 'The game as it stood when a new week began.';
-    const art = scenesOnPage().get('arena-inside')?.base ?? null;
+    const art = sceneBackground('arena-inside');
     return h('div', { class: 'save-poster', id: 'save-poster', role: 'region', 'aria-label': what },
-      h('div', { class: 'sp-art', style: art ? `background-image: url("${art}")` : '' },
+      h('div', { class: 'sp-art', style: `background-image: ${art}` },
         h('span', { class: 'crest big', style: `--brand-a: ${prof.brand.primary}; --brand-b: ${prof.brand.secondary}` }, prof.shortName),
         h('p', { class: 'sp-promo' }, p.promotion)),
       h('div', { class: 'sp-body' },
@@ -4412,7 +4419,7 @@ function setupScreen(): HTMLElement[] {
     // One scene with the title over its open sky (D154): the arena on the Classic's night, or an empty hall.
     h('div', { class: 'feature-stage' },
       // The bulbs come up and a short snowfall settles, the first time each scene is drawn this session (D154).
-      raw(scenarioScene(sc), `feature-art${firstReveal(`newgame:${sc.id}`) ? ' pv-anim' : ''}`),
+      sceneSvg(() => scenarioScene(sc), `feature-art${firstReveal(`newgame:${sc.id}`) ? ' pv-anim' : ''}`),
       h('div', { class: 'feature-copy' },
         h('p', { class: 'label', id: 'scenario-badge' }, sc.era),
         h('h3', { class: 'event-title', id: 'scenario-title', tabindex: -1 }, sc.title))),
@@ -5427,7 +5434,7 @@ function bustOf(id: string): Node {
 }
 /** The big panel's arena (spec §2): the hall's painting on a Saturday or the Classic, the road's on a loop week. */
 function homeArt(big: boolean): string | null {
-  return scenesOnPage().get(big ? 'arena-inside' : 'road')?.base ?? null;
+  return sceneBackground(big ? 'arena-inside' : 'road');
 }
 /** The home screen's props (spec §2): the view model, today's parts it hosts, and what its buttons and tiles do. */
 function homeProps(): HomeProps {
@@ -5984,10 +5991,10 @@ function weekTurn(): HTMLElement | null {
   // The painted road sign (Ringside A06): the day, the town and the hall on the sign, one caption under it, never folded.
   const day = dayName(nightDate(t.week, stop.day));
   const label = `On the road: ${day} in ${stop.town}, ${stop.venue}`;
-  const svg = roadSceneSvg({ key: `w${t.week}`, day, town: stop.town, hall: stop.venue, label, snow: nightDate(t.week, stop.day).getUTCMonth() === 11 });
+  const svg = () => roadSceneSvg({ key: `w${t.week}`, day, town: stop.town, hall: stop.venue, label, snow: nightDate(t.week, stop.day).getUTCMonth() === 11 });
   const days = loopNightDays(calendarWeek(t.week));
   return h('figure', { class: `week-turn turn-road`, id: 'week-turn', 'data-kind': 'road', onclick: (e: Event) => skipReveal(e.currentTarget as HTMLElement) },
-    raw(svg, `venue-pic${anim}`),
+    sceneSvg(svg, `venue-pic${anim}`),
     h('figcaption', {},
       h('span', { class: 'label' }, roadLine(calendarWeek(t.week).weekOfYear, days, days.length)),
       // The first night in words too (spec: the caption gives day, town and hall): the painted sign is small on a phone,
@@ -6887,7 +6894,7 @@ function arenaPreview(): HTMLElement {
     h('h2', { id: 'ap-title' }, 'The house you drew'),
     h('p', { class: 'note' }, 'The same shot of the Port Quinlan arena with three houses. Which is the sellout? (Each is labelled for a screen reader.)'),
     h('div', { class: 'ap-row' }, houses.map(([k, f]) => h('figure', { id: `ap-${k}`, 'data-fill': String(f) },
-      raw(arenaInsideSvg({ key: `preview-${k}`, attendance: Math.round(cap * f), capacity: cap, label: `House ${k.toUpperCase()}: ${Math.round(f * 100)}% full` }), 'venue-pic pv-anim'),
+      sceneSvg(() => arenaInsideSvg({ key: `preview-${k}`, attendance: Math.round(cap * f), capacity: cap, label: `House ${k.toUpperCase()}: ${Math.round(f * 100)}% full` }), 'venue-pic pv-anim'),
       h('figcaption', { class: 'note' }, `House ${k.toUpperCase()}`)))),
     h('div', { class: 'row' }, h('button', { id: 'ap-replay', onclick: () => render() }, 'Play again'),
       h('button', { class: 'ghost', id: 'ap-motion', 'aria-pressed': String(motionOn()), onclick: () => { setMotion(!motionOn()); render(); } }, `Motion: ${motionOn() ? 'on' : 'off'}`)));
@@ -6904,14 +6911,14 @@ const marqueeLines = (a?: string, b?: string) => ({ top: `${profile().shortName}
 /** The home arena before the show (D152): the lights on, the bill on the marquee, the window about to open. */
 function venueBefore(week: number, town: string, names?: readonly [string, string]): HTMLElement {
   const key = `before:${week}`;
-  const svg = harborVenueSvg({ key: `w${week}`, state: 'before', fill: 0, width: VENUE_W, ...marqueeLines(names?.[0], names?.[1]), label: `The ${town} arena before the show, the marquee billing ${names ? `${names[0]} against ${names[1]}` : 'a main event to be announced'}` });
-  return raw(svg, `venue-pic${firstReveal(key) ? ' pv-anim' : ''}`);
+  const svg = () => harborVenueSvg({ key: `w${week}`, state: 'before', fill: 0, width: VENUE_W, ...marqueeLines(names?.[0], names?.[1]), label: `The ${town} arena before the show, the marquee billing ${names ? `${names[0]} against ${names[1]}` : 'a main event to be announced'}` });
+  return sceneSvg(svg, `venue-pic${firstReveal(key) ? ' pv-anim' : ''}`);
 }
 /** The Lamplight Classic's poster at a size (wide on the booking screen, tall on the result), or a Saturday's bill with the home arena beside it. */
 function showArt(kind: Card['kind'], main: readonly [string, string] | null, where: 'card' | 'builder' | 'week' = 'card'): HTMLElement | null {
   if (kind === 'loop') return null;
   const names = main ? [nameOf(main[0]), nameOf(main[1])] as const : undefined;
-  if (kind === 'tentpole') return h('div', { class: 'stack sb-wrap' }, raw(classicPosterSvg(posterInfo(names, undefined, billOfWeek(game!.world.week + 1)), 'wide'), 'event-poster'), viewBillLink());
+  if (kind === 'tentpole') return h('div', { class: 'stack sb-wrap' }, sceneSvg(() => classicPosterSvg(posterInfo(names, undefined, billOfWeek(game!.world.week + 1)), 'wide'), 'event-poster'), viewBillLink());
   const c = calendarWeek(game!.world.week + 1), town = townAtIndex(game!.world, weekNights(c).find((x) => x.card === 'big')?.townIndex ?? 0);
   const atHome = !!town && town.id === profile().homeTownId;
   const face = (id: string) => raw(inkPortraitSvg(id, 64, portraitOpts(id), '#1f3a5f', '#efe6d2'), 'sb-face');
@@ -6948,10 +6955,10 @@ function nightScene(r: WeekReport): HTMLElement | null {
   // Inside the arena (D167 slice 1): the house it drew, seat for seat against the hall; the outside stays the pre-show picture.
   const t = titleOf(game?.world);
   const crowning = !!t && (t.crowning === r.week || t.lineage.some((x) => x.won === r.week && x.from === null));
-  const svg = arenaInsideSvg({ key: `w${r.week}`, attendance: big.attendance, capacity: big.capacity, ...(crowning ? { belt: true } : {}),
+  const svg = () => arenaInsideSvg({ key: `w${r.week}`, attendance: big.attendance, capacity: big.capacity, ...(crowning ? { belt: true } : {}),
     label: `Inside the ${big.town} arena on the night${main ? `, ${main.a} against ${main.b} in the ring` : ''}${crowning ? `, the ${t!.name} on a table at ringside` : ''}: ${what.toLowerCase()}, ${big.attendance.toLocaleString('en-US')} of ${big.capacity.toLocaleString('en-US')}` });
   return h('figure', { class: `night-scene ns-${state}${tall ? '' : ' ns-strip'}`, id: 'night-scene', 'data-state': state, 'data-size': tall ? 'tall' : 'strip', onclick: (e: Event) => skipReveal(e.currentTarget as HTMLElement) },
-    raw(svg, `venue-pic${firstReveal(`inside:${r.week}`) ? ' pv-anim' : ''}`),
+    sceneSvg(svg, `venue-pic${firstReveal(`inside:${r.week}`) ? ' pv-anim' : ''}`),
     h('figcaption', { class: 'ns-stats' },
       h('span', { class: 'label' }, title),
       h('b', { class: 'num ns-house' }, `${big.attendance.toLocaleString('en-US')} / ${big.capacity.toLocaleString('en-US')}`),
@@ -7427,6 +7434,10 @@ function featuredBout(big: Night): { m: Night['matches'][number]; stole: boolean
   const best = big.matches.reduce((x, m) => (score(m) > score(x) ? m : x), main);
   return best !== main && score(best) >= score(main) + 0.5 ? { m: best, stole: true } : { m: main, stole: false };
 }
+function courierPicture(a: string, b: string, label: string, cls: string): HTMLElement {
+  const pair = [a, b].map(id => ({ id, ...portraitOpts(id) }));
+  return sceneSvg(() => courierPhotoSvg(pair, label), cls);
+}
 /** The Courier's photograph of the big night's featured bout, with a dated caption. */
 function courierPhoto(r: WeekReport): HTMLElement | null {
   const big = r.nights.find((n) => n.kind !== 'loop');
@@ -7439,7 +7450,7 @@ function courierPhoto(r: WeekReport): HTMLElement | null {
     ? `${f.m.a} and ${f.m.b} stole the show on the undercard${f.m.critic !== null ? `, ${starText(f.m.critic)} by our critic` : ''}. ${day} in ${big.town}, ${dateLong(nightDate(r.week, big.day as Weekday))}.`
     : `${f.m.a} and ${f.m.b}${big.kind === 'tentpole' ? `, ${classicShort()}'s main event` : ', the main event'}. ${day} in ${big.town}, ${dateLong(nightDate(r.week, big.day as Weekday))}.`;
   return h('figure', { class: `fp-photo${f.stole ? ' stole' : ''}${firstReveal(`photo:${r.week}`) ? ' settle' : ''}`, id: 'fp-photo' },
-    raw(courierPhotoSvg([{ id: ids[0], ...portraitOpts(ids[0]) }, { id: ids[1], ...portraitOpts(ids[1]) }], `Photograph: ${f.m.a} and ${f.m.b}`), 'fp-photo-pic'),
+    courierPicture(ids[0], ids[1], `Photograph: ${f.m.a} and ${f.m.b}`, 'fp-photo-pic'),
     h('figcaption', {}, caption));
 }
 
@@ -8832,8 +8843,11 @@ function payControls(r: OwnerRosterEntry, where: 'row' | 'fold' | 'office'): HTM
 }
 
 /** A clipping's photo of its subjects, for a sports-page item (D124). */
-const clipPhoto = (it: { id?: string; channel?: string; subjects?: readonly string[] }) => it.channel === 'sports_page' && it.subjects && it.subjects.length >= 2
-  ? raw(clippingPhotoSvg(it.id ?? it.subjects.join('|'), it.subjects.slice(0, 2).map((s) => ({ id: s, ...portraitOpts(s) }))), 'clip-photo-wrap') : null;
+function clipPhoto({ id, channel, subjects }: { id?: string; channel?: string; subjects?: readonly string[] }) {
+  if (channel !== 'sports_page' || !subjects || subjects.length < 2) return null;
+  const pair = subjects.slice(0, 2).map(s => ({ id: s, ...portraitOpts(s) }));
+  return sceneSvg(() => clippingPhotoSvg(id ?? subjects.join('|'), pair), 'clip-photo-wrap');
+}
 /** The open paper in the Inbox's pile (Parking lot 73): its item's key, or null for the newest. */
 let inboxOpen: string | null = null;
 /** Set while showInboxItem opens the Inbox, so opening it keeps the paper it asked for. */
@@ -10081,7 +10095,7 @@ const wonLine = (x: Reign): string => `Won it ${nightLabel(x.won, x.day)} in ${t
  */
 function championPhoto(x: Reign, anim: boolean, cls: string): HTMLElement {
   const t = titleOf(game?.world);
-  return raw(championPhotoSvg(x.holder, { masked: isMaskedRingName(nameOf(x.holder)) }, `Photograph: ${nameOf(x.holder)}${t ? `, ${t.name}` : ''}, from ${nightLabel(x.won, x.day)}`, nameOf(x.holder)), `champ-pic ${cls}${anim ? ' pv-anim' : ''}`);
+  return sceneSvg(() => championPhotoSvg(x.holder, { masked: isMaskedRingName(nameOf(x.holder)) }, `Photograph: ${nameOf(x.holder)}${t ? `, ${t.name}` : ''}, from ${nightLabel(x.won, x.day)}`, nameOf(x.holder)), `champ-pic ${cls}${anim ? ' pv-anim' : ''}`);
 }
 /** The Books' championship section, landed on from the wall. */
 function openLineage(): void {
@@ -10878,7 +10892,7 @@ function championPanel(): HTMLElement | null {
   const g = game!, now = g.world.week + 1, t = titleOf(g.world);
   if (screen !== 'play' || now > horizon()) return null;
   if (!t) return h('section', { class: 'headliner', id: 'champion', tabindex: -1, 'aria-labelledby': 'champion-title' },
-    h('figure', { class: 'title-wall', id: 'champion-wall' }, h('div', wallAttrs(), raw(wallPlaceSvg(false, 'A bare place on the office wall, with a nail and a paler patch where a photograph would hang'), 'champ-pic tw-new')),
+    h('figure', { class: 'title-wall', id: 'champion-wall' }, h('div', wallAttrs(), sceneSvg(() => wallPlaceSvg(false, 'A bare place on the office wall, with a nail and a paler patch where a photograph would hang'), 'champ-pic tw-new')),
       h('figcaption', { class: 'tw-copy' }, h('span', { class: 'label' }, 'On the office wall'), h('b', { id: 'champion-title' }, 'No champion, ever'),
         h('span', { id: 'champion-none' }, `There's a bare place where a champion's photograph would hang. Announce the belt at the Office${now < FIRST_CHAMPION.announceWeek ? ` by week ${wkNo(FIRST_CHAMPION.announceWeek)}` : ''}, and the men who could be its first champion are listed here.`))));
   const holder = t.holder;
@@ -10908,7 +10922,7 @@ function championPanel(): HTMLElement | null {
   // While it waits for its first champion, the belt hangs on the office wall's nail (D168).
   const waiting = !holder && !t.lineage.length;
   return h('section', { class: 'headliner', id: 'champion', tabindex: -1, 'aria-labelledby': 'champion-title' },
-    waiting ? h('figure', { class: 'title-wall', id: 'champion-wall' }, h('div', wallAttrs(), raw(wallPlaceSvg(true, `The ${t.name} hanging by its strap from the nail on the office wall, where its first champion's photograph will go`), 'champ-pic tw-new')),
+    waiting ? h('figure', { class: 'title-wall', id: 'champion-wall' }, h('div', wallAttrs(), sceneSvg(() => wallPlaceSvg(true, `The ${t.name} hanging by its strap from the nail on the office wall, where its first champion's photograph will go`), 'champ-pic tw-new')),
       h('figcaption', { class: 'tw-copy' }, h('span', { class: 'label' }, `On the office wall · ${t.name}`), h('b', { id: 'champion-title' }, head), h('span', { id: 'champion-lead', class: failed ? 'warn-line' : '' }, lead)))
       : [h('div', { class: 'fp-head' }, holder ? face(holder, 26) : ic('trophy', 16), h('b', { id: 'champion-title' }, head)),
         h('p', { class: failed ? 'warn-line' : 'note', id: 'champion-lead' }, lead)],
@@ -11032,7 +11046,7 @@ function tvWithParlor(r: WeekReport, prefix: string): HTMLElement | null {
   const figure = withBust(ids.length === 1 ? ids[0] : undefined, portrait => {
     const shown = portrait ? p.guest : null;
     return h('figure', { class: 'tv-parlor-fig', id: `${prefix}-parlor`, 'aria-label': `At home, a couple watch ${p.station} on the set: ${shown ? `${shown}.` : 'the station\'s card.'}` },
-      raw(parlorSvg({ scene, station: p.station, portrait }), 'tv-parlor-art'),
+      sceneSvg(() => parlorSvg({ scene: sceneReady(scene.base) ? scene : { ...scene, base: '' }, station: p.station, portrait }), 'tv-parlor-art'),
       h('figcaption', { 'aria-hidden': 'true' }, shown ? `${shown} on ${p.station}` : p.station));
   });
   return h('div', { class: 'tv-parlor-row' }, figure, line);
@@ -15404,12 +15418,12 @@ function venueCard(townId: string): HTMLElement {
   const fill = nights.length ? Math.round((100 * nights.reduce((a, x) => a + x.n.attendance / Math.max(1, x.n.capacity), 0)) / nights.length) : null;
   const best = biggestCrowds(g.reports.map((r) => ({ ...r, nights: r.nights.filter((n) => (n.townId ?? (n.town === t.name ? t.id : null)) === t.id) })), 'all', 1)[0];
   const next = nextNightIn(t.id), usual = weekNights(calendarOf({}, 1)).find((n) => n.townIndex === k);
-  const art = t.id === 'T-A' || k === 0
+  const art = () => t.id === 'T-A' || k === 0
     ? harborVenueSvg({ key: `card:${t.id}`, state: 'before', fill: 0, top: `${profile().shortName} PRESENTS`, bill: 'WRESTLING', width: 280, label: `${v.name}, ${t.name}, at dusk` })
     : buildingSvg(t.id, `${v.name}, ${t.name}, at dusk`, 280);
   const SHOWN = 4;
   return h('div', { class: 'tf-sheet wc-sheet', id: 'venue-card' },
-    h('figure', { class: 'wc-building', id: 'venue-art' }, raw(art, 'wc-pic'), h('figcaption', { class: 'tf-note' }, b.detail)),
+    h('figure', { class: 'wc-building', id: 'venue-art' }, sceneSvg(art, 'wc-pic'), h('figcaption', { class: 'tf-note' }, b.detail)),
     h('header', { class: 'wc-booking' },
       h('div', {}, h('h3', { id: 'dialog-title', class: 'tf-name', tabindex: -1 }, v.name), h('p', { class: 'wc-tagline', id: 'venue-where' }, `${t.name} · ${v.street}`),
         h('dl', { class: 'tf-fields', id: 'venue-fields' },
@@ -15623,8 +15637,11 @@ const cardsOfWeek = (week: number): PictureCard[] => (game?.cards ?? []).filter(
 const cardsOf = (id: string): PictureCard[] => (game?.cards ?? []).filter((c) => c.id === id);
 const cardLabel = (c: PictureCard): string => `Picture card No. ${c.no}: ${c.name}, ${c.kind === 'champion' ? `champion, ${c.line}` : c.kind === 'guest' ? 'guest star' : c.line}`;
 /** A card's front, drawn from what was printed: the portrait as it was then, in its series' ink. */
-const cardFront = (c: PictureCard, cls = 'pc-card'): HTMLElement =>
-  raw(cardFrontSvg(c, inkPortraitSvg(c.id, 112, c.portrait, seriesInk(c.series), CARD_CREAM), cardLabel(c), scenesOnPage().get('card-stock')?.base), cls);
+function cardFront(c: PictureCard, cls = 'pc-card'): HTMLElement {
+  const stock = sceneOf('card-stock')?.base;
+  return sceneSvg(() => cardFrontSvg(c, inkPortraitSvg(c.id, 112, c.portrait, seriesInk(c.series), CARD_CREAM),
+    cardLabel(c), stock && sceneReady(stock) ? stock : undefined), cls);
+}
 /** A card's back, in the promotion's public voice: the billing, the pitch, the issue and the sponsor. */
 function cardBack(c: PictureCard): HTMLElement {
   const g = game!;
@@ -15751,7 +15768,7 @@ function deluxeSheet(b: ShowBill): HTMLElement {
     h('footer', { class: 'sf-foot' },
       h('p', {}, h('b', { class: 'sf-price' }, `Admission ${admission(b.price)}`), ` · Doors open ${b.venue.doors} · First bout ${b.venue.bell}`),
       h('p', { class: 'sf-change' }, 'Card subject to change')),
-    raw(classicSkylineSvg(), 'sf-d-skyline'));
+    sceneSvg(classicSkylineSvg, 'sf-d-skyline'));
 }
 /** The handbill (I202): the same bill reflowed for a hand, in one ink: the date and hall, the card in order, the foot. */
 function handbillSheet(b: ShowBill): HTMLElement {
@@ -15853,7 +15870,7 @@ function programSheet(b: ShowBill): HTMLElement {
       h('p', { class: 'sf-p-where' }, `${b.venue.name} · ${b.town}`),
       b.crew ? h('p', { class: 'sf-p-crew' }, crewLine(b.crew)) : null,
       h('p', { class: 'sf-p-price', id: 'sf-p-price' }, classicNight ? '25¢' : '10¢'),
-      classicNight ? raw(classicSkylineSvg(), 'sf-d-skyline') : null),
+      classicNight ? sceneSvg(classicSkylineSvg, 'sf-d-skyline') : null),
     h('div', { class: 'sf-p-spread' },
       h('section', { class: 'sf-p-page sf-p-card', id: 'sf-p-card', 'aria-labelledby': 'sf-p-card-h' },
         h('h3', { class: 'sf-p-h', id: 'sf-p-card-h' }, 'Tonight\'s card'),
@@ -15898,7 +15915,7 @@ function adSheet(b: ShowBill): HTMLElement {
       classicNight
         ? [h('p', { class: 'sf-ad-presents' }, `${b.promotion} presents`), h('p', { class: 'sf-ad-band' }, b.event ?? classic()),
           h('div', { class: 'sf-ad-cols' }, h('div', { class: 'sf-ad-col' }, ...night, foot), h('div', { class: 'sf-ad-col' }, ...card)),
-          raw(classicSkylineSvg(), 'sf-ad-skyline')]
+          sceneSvg(classicSkylineSvg, 'sf-ad-skyline')]
         : [h('p', { class: 'sf-ad-word' }, 'Wrestling'), ...night, h('hr'), ...card, h('hr'), foot, h('p', { class: 'sf-ad-sign' }, b.promotion)]));
 }
 /** One change of bill on the night (I202): who came in for whom, by slot. */
@@ -15932,9 +15949,9 @@ function marqueeSwapArt(r: WeekReport, still: boolean, cls = ''): HTMLElement | 
   const x = mainSwap(r);
   if (!x) return null;
   const anim = !still && firstReveal(`marquee:${r.week}`);
-  const svg = marqueeSwapSvg({ key: `w${r.week}`, top: marqueeLines().top, left: x.left, right: x.right,
+  const svg = () => marqueeSwapSvg({ key: `w${r.week}`, top: marqueeLines().top, left: x.left, right: x.right,
     label: `The ${x.big.town} marquee after a change of bill: ${changeLine(x.bill, x.change)}` });
-  return raw(svg, `venue-pic${cls ? ` ${cls}` : ''}${anim ? ' pv-anim' : ''}`);
+  return sceneSvg(svg, `venue-pic${cls ? ` ${cls}` : ''}${anim ? ' pv-anim' : ''}`);
 }
 /** On the results of a home Saturday with a substitute in the main event: the name changed on the marquee, once. */
 function marqueeChange(r: WeekReport): HTMLElement | null {
@@ -16055,7 +16072,7 @@ function clipping(r: WeekReport, night: Night): HTMLElement {
     h('p', { class: 'sf-clip-mast' }, paperName(game!.world.towns[0]?.name ?? HOME_TOWN), h('span', {}, `${dayName(sun)}, ${dateFull(sun)}`)),
     h('p', { class: 'sf-clip-head' }, frontHeadline(r)),
     ((x) => (x ? h('p', { class: 'sf-clip-kick', id: 'sf-clip-visitor' }, x) : null))(visitorCourier(r.week, night.town, night.attendance)),
-    ids?.[0] && ids[1] ? raw(courierPhotoSvg([{ id: ids[0], ...portraitOpts(ids[0]) }, { id: ids[1], ...portraitOpts(ids[1]) }], `Photograph: ${f!.m.a} and ${f!.m.b}`), 'sf-clip-pic') : null,
+    ids?.[0] && ids[1] ? courierPicture(ids[0], ids[1], `Photograph: ${f!.m.a} and ${f!.m.b}`, 'sf-clip-pic') : null,
     h('figcaption', {}, night.crew && f ? officialResult(f.m, 'press') : weekHeadline(r)),
     night.crew && f?.stole ? h('p', {}, 'Main event · ', officialResult(night.matches.at(-1)!, 'press')) : null);
 }
@@ -17445,7 +17462,7 @@ function endScreen(): HTMLElement[] {
     !folded && big ? h('p', { class: 'event-title', id: 'end-event' }, `${classic()}${big.town && !classic().startsWith(big.town) ? ` · ${big.town}` : ''} · ${g.world.promotion?.name ?? ''}`) : null,
     roadScorecard(v, big, facts),
     // Only the actual headliner belongs on the poster, even if another bout settled the verdict.
-    !folded && billed && big?.kind === 'tentpole' ? raw(classicPosterSvg(posterInfo([billed.a, billed.b], { line: worded(billed) ? `${billed.winner ?? `${billed.a} and ${billed.b}`} ${worded(billed)!.short}` : billed.winner === null ? `${billed.a} and ${billed.b}: no contest` : `${billed.winner} beat ${billed.winner === billed.a ? billed.b : billed.a}${billed.finish === 'clean' ? '' : billed.finish === 'dq' ? ' by DQ' : ', dirty'}`, stars: `${starText(billed.official)} official` }, billOfWeek(last!.week)), 'tall'), 'event-poster tall') : null,
+    !folded && billed && big?.kind === 'tentpole' ? sceneSvg(() => classicPosterSvg(posterInfo([billed.a, billed.b], { line: worded(billed) ? `${billed.winner ?? `${billed.a} and ${billed.b}`} ${worded(billed)!.short}` : billed.winner === null ? `${billed.a} and ${billed.b}: no contest` : `${billed.winner} beat ${billed.winner === billed.a ? billed.b : billed.a}${billed.finish === 'clean' ? '' : billed.finish === 'dq' ? ' by DQ' : ', dirty'}`, stars: `${starText(billed.official)} official` }, billOfWeek(last!.week)), 'tall'), 'event-poster tall') : null,
     seasonPlans.length ? h('div', { class: 'season-plans', id: 'season-plans' }, h('span', { class: 'label' }, 'Your plans this season'),
       h('ul', { class: 'plain' }, seasonPlans.map((p) => h('li', { class: p.result?.met ? 'met' : p.result ? 'miss' : '' },
         h('i', {}, p.result ? (p.result.met ? '✓' : '✗') : '·'), ' ', planText(p, { name: nameOf }, showName), p.result ? h('span', { class: 'note' }, ` · ${p.result.why}`) : h('span', { class: 'note' }, ' · not settled'))))) : null,

@@ -1,19 +1,24 @@
-/** The portrait index and its files (I393), and the painted scenes packed into the page. */
+/** The portrait and scene indexes and their files (I393, I397). */
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-/** One copy of the portrait folder, and the interim page ceiling until the scenes move in A2. */
+/** Each art budget covers one copy of that folder. The two title paintings count against the page. */
 export const PORTRAIT_BUDGET = 3_670_016;
-export const PAGE_BUDGET = 4_718_592;
+export const SCENE_BUDGET = 1_310_720;
+export const PAGE_BUDGET = 3_145_728;
 
 export function checkPortraitBudget(bytes: number): void {
   if (bytes > PORTRAIT_BUDGET) throw new Error(`portrait files total ${bytes} bytes, over the 3.5 MiB folder budget (${PORTRAIT_BUDGET})`);
 }
 
+export function checkSceneBudget(bytes: number): void {
+  if (bytes > SCENE_BUDGET) throw new Error(`scene files total ${bytes} bytes, over the 1.25 MiB folder budget (${SCENE_BUDGET})`);
+}
+
 export function checkPageBudget(page: string): void {
   const bytes = Buffer.byteLength(page);
-  if (bytes > PAGE_BUDGET) throw new Error(`page is ${bytes} bytes, over the interim 4.5 MiB budget (${PAGE_BUDGET})`);
+  if (bytes > PAGE_BUDGET) throw new Error(`page is ${bytes} bytes, over the 3 MiB budget (${PAGE_BUDGET})`);
 }
 
 type Entry = Record<string, unknown> & { key: string; head: string; bust: string };
@@ -36,26 +41,34 @@ export function packPortraits(derivedDir: string) {
   return { json, files };
 }
 
-/** The packed scenes' ceiling, 1.25 MiB (the scenes design's budget), inside the page's. */
-export const SCENE_BUDGET = 1_310_720;
-
 type Box = [number, number, number, number];
 interface SceneIndex {
   version: 1;
-  scenes: (Record<string, unknown> & { base: string; variants: Record<string, string>; layers: Record<string, { file: string; bounds: Box }> })[];
+  scenes: (Record<string, unknown> & { id: string; base: string; variants: Record<string, string>; layers: Record<string, { file: string; bounds: Box }> })[];
 }
 
-/** The painted scenes (`derive-scenes.ts`) with every image as a WebP data URL; the empty set when nothing has been derived. */
-export function packScenes(derivedDir: string): string {
+/** Only the two first-render paintings stay inline. Keep all geometry and sign boxes in the index. */
+export function packScenes(derivedDir: string) {
   const path = join(derivedDir, 'index.json');
-  if (!existsSync(path)) return JSON.stringify({ version: 1, scenes: [] });
-  const index = JSON.parse(readFileSync(path, 'utf8')) as SceneIndex;
-  const url = (file: string) => `data:image/webp;base64,${readFileSync(join(derivedDir, file)).toString('base64')}`;
-  const scenes = index.scenes.map((s) => ({
-    ...s,
-    base: url(s.base),
-    variants: Object.fromEntries(Object.entries(s.variants).map(([k, f]) => [k, url(f)])),
-    layers: Object.fromEntries(Object.entries(s.layers).map(([k, l]) => [k, { href: url(l.file), bounds: l.bounds }])),
-  }));
-  return JSON.stringify({ version: 1, scenes }).replace(/<\//g, '<\\/');
+  const index: SceneIndex = existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : { version: 1, scenes: [] };
+  const files = new Map<string, string>();
+  const scenes = index.scenes.map(s => {
+    const url = (file: string) => {
+      const src = join(derivedDir, file);
+      const bytes = readFileSync(src);
+      if (s.id === 'title' || s.id === 'title-tall') return `data:image/webp;base64,${bytes.toString('base64')}`;
+      const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 8);
+      const name = file.replace(/\.webp$/, `.${hash}.webp`);
+      files.set(name, src);
+      return `scenes/${name}`;
+    };
+    return {
+      ...s,
+      base: url(s.base),
+      variants: Object.fromEntries(Object.entries(s.variants).map(([k, f]) => [k, url(f)])),
+      layers: Object.fromEntries(Object.entries(s.layers).map(([k, l]) => [k, { href: url(l.file), bounds: l.bounds }])),
+    };
+  });
+  const json = JSON.stringify({ version: 1, scenes }).replace(/<\//g, '<\\/');
+  return { json, files: Array.from(files, ([name, src]) => ({ name, src })) };
 }

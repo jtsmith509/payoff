@@ -40,8 +40,9 @@ export function parlorSvg(o: { scene: SceneEntry; station: string; portrait: str
     + '<path d="M700 405H839M1072 405H1210M745 436H839M1072 436H1165" stroke="#1f272e" stroke-width="6"/>'
     + '<circle cx="955" cy="418" r="95" fill="none" stroke="#1f272e" stroke-width="7"/></g>';
   const guest = o.portrait ? `<image class="tv-guest" href="${esc(o.portrait)}" x="675" y="196" width="560" height="444" preserveAspectRatio="xMidYMid slice"/>` : card;
-  return `<svg class="tv-parlor painted" viewBox="0 0 ${w} ${h}" aria-hidden="true" focusable="false">`
-    + `<image href="${esc(o.scene.base)}" x="0" y="0" width="${w}" height="${h}" preserveAspectRatio="none"/>`
+  return `<svg class="tv-parlor${o.scene.base ? ' painted' : ''}" viewBox="0 0 ${w} ${h}" aria-hidden="true" focusable="false">`
+    + (o.scene.base ? `<image href="${esc(o.scene.base)}" x="0" y="0" width="${w}" height="${h}" preserveAspectRatio="none"/>`
+      : `<rect width="${w}" height="${h}" fill="#293339"/>`)
     + `<g transform="scale(${k})"><defs>`
     + `<clipPath id="${id}"><path d="M956 207C1050 207 1149 214 1182 237Q1211 254 1220 312Q1230 366 1230 427Q1230 533 1203 572C1179 614 1109 629 955 629C808 629 739 613 712 572Q681 530 681 408Q681 300 708 259C737 215 837 207 956 207Z"/></clipPath>`
     + `<radialGradient id="${id}-ph"><stop stop-color="#fdf6e4"/><stop offset=".82" stop-color="#ebdfc5"/><stop offset="1" stop-color="#c1b69d"/></radialGradient>`

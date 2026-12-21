@@ -18,6 +18,21 @@ describe('readSceneData', () => {
     expect(readSceneData(doc('{"version":2}')).size).toBe(0);
     expect(readSceneData(doc('{"version":1,"scenes":"no"}')).size).toBe(0);
   });
+  it('roots file paths for the game hosts and pinned pages while keeping local and inline images intact', () => {
+    const scene = { id: 'road', base: 'scenes/road.12345678.webp', variants: { snow: 'scenes/snow.12345678.webp' },
+      layers: { car: { href: 'scenes/car.12345678.webp', bounds: [1, 2, 3, 4] } } };
+    const title = { id: 'title', base: 'data:image/webp;base64,AAA=', variants: {}, layers: {} };
+    const page = doc(JSON.stringify({ version: 1, scenes: [scene, title] }));
+    for (const loc of [{ hostname: 'beta.payoffwrestling.com' }, { hostname: 'test', pathname: '/b/012abcd/' }]) {
+      const map = readSceneData(page, loc);
+      expect(map.get('road')?.base).toBe('/scenes/road.12345678.webp');
+      expect(map.get('road')?.variants.snow).toBe('/scenes/snow.12345678.webp');
+      expect(map.get('road')?.layers.car?.href).toBe('/scenes/car.12345678.webp');
+      expect(map.get('title')).toEqual(title);
+    }
+    expect(readSceneData(page, { hostname: '', pathname: '/dir/payoff.html' }).get('road')).toEqual(scene);
+  });
+
   it('maps each scene by its id', () => {
     const scene = { id: 'road', units: [200, 48], base: 'data:a', variants: {}, layers: {}, text: {} };
     const map = readSceneData(doc(JSON.stringify({ version: 1, scenes: [scene] })));

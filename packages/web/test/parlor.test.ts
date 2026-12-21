@@ -41,6 +41,14 @@ describe('the couple at home (the Regulars, spec §2)', () => {
     expect(parlorFor([wk(10, episode(null))], 11)).toBeNull();
   });
 
+  it('keeps the station on a flat set without an image while the painting is unavailable', () => {
+    const scene = { ...fakeSource('tv-parlor')!, base: '' };
+    const card = parlorSvg({ scene, station: 'Channel 6', portrait: null });
+    expect(card).toContain('>Channel 6</text>');
+    expect(card).not.toContain('<image');
+    expect(card).not.toContain('tv-parlor painted');
+  });
+
   it('draw the station card in the tube without a portrait, the guest with one, and nothing remote or out of its time', () => {
     const scene = fakeSource('tv-parlor')!;
     const card = parlorSvg({ scene, station: 'Channel 6', portrait: null });
