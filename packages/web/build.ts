@@ -94,7 +94,9 @@ const page = styled.replace('<!-- SCRIPT -->', () => `<script type="application/
   // The painted finishes: only the small index goes inside the page; the hashed files ship beside it (finishes/).
   + `<script type="application/json" id="finish-data">${JSON.stringify(JSON.parse(readFileSync(join(here, 'art/finishes/derived/index.json'), 'utf8')))}</script>\n`
   // The match show's flashes: the same, an index inside the page and the hashed files beside it (flashes/).
-  + `<script type="application/json" id="flash-data">${JSON.stringify(JSON.parse(readFileSync(join(here, 'art/flashes/derived/index.json'), 'utf8')))}</script>\n`;
+  + `<script type="application/json" id="flash-data">${JSON.stringify(JSON.parse(readFileSync(join(here, 'art/flashes/derived/index.json'), 'utf8')))}</script>\n`
+  // The opening sequence (BACKLOG 113): the same, an index inside the page and the hashed paintings beside it (intro/).
+  + `<script type="application/json" id="intro-data">${JSON.stringify(JSON.parse(readFileSync(join(here, 'art/intro/derived/index.json'), 'utf8')))}</script>\n`;
 if (page.length > PAGE_BUDGET) throw new Error(`page is ${page.length} bytes, over the 6 MiB budget (${PAGE_BUDGET})`);
 mkdirSync(join(here, 'dist'), { recursive: true });
 writeFileSync(join(here, 'dist/payoff.html'), page);
@@ -168,8 +170,11 @@ writeFileSync(join(siteDir, '_headers'), `/*
 
 /sounds/*
   Cache-Control: public, max-age=31536000, immutable
+
+/intro/*
+  Cache-Control: public, max-age=31536000, immutable
 `);
-// The painted finish and flash files and the show's sounds, beside the page: dist/site/<name>/ (hosted) and dist/<name>/ (the published page's folder).
+// The painted finish and flash files, the show's sounds and the opening's paintings, beside the page: dist/site/<name>/ (hosted) and dist/<name>/ (the published page's folder).
 function ship(name: string, srcDir: string, ext: string): { count: number; bytes: number } {
   const files = readdirSync(srcDir).filter((f) => f.endsWith(ext));
   for (const dir of [join(siteDir, name), join(here, 'dist', name)]) {
@@ -179,7 +184,7 @@ function ship(name: string, srcDir: string, ext: string): { count: number; bytes
   }
   return { count: files.length, bytes: files.reduce((n, f) => n + statSync(join(srcDir, f)).size, 0) };
 }
-for (const [name, dir, ext] of [['finishes', 'art/finishes/derived', '.webp'], ['flashes', 'art/flashes/derived', '.webp'], ['sounds', 'art/sounds/b', '.mp3']] as const) {
+for (const [name, dir, ext] of [['finishes', 'art/finishes/derived', '.webp'], ['flashes', 'art/flashes/derived', '.webp'], ['sounds', 'art/sounds/b', '.mp3'], ['intro', 'art/intro/derived', '.webp']] as const) {
   const { count, bytes } = ship(name, join(here, dir), ext);
   console.log(`${name}: ${count} files, ${(bytes / 1048576).toFixed(1)} MB`);
 }
