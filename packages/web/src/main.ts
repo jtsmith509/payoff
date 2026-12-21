@@ -39,6 +39,7 @@ import { h, type Child } from './dom';
 import { profilePanel, reviewAverages, yearAverages } from './roster-profile';
 import { averages, closingReading, measureName, measures, officeReading, readingText, recordRosterWeek, startHistory } from './roster-history';
 import { draftRow, draftScroll, draftSides } from './draft-controls';
+import { draftChange } from './draft-store';
 import { coverLine, draftOpeningPay, openingEconomy, womenWarning } from './scenarios';
 import { buildOf, paintedRef, readPortraitData, type PortraitData } from './portraits';
 import { drawnKey, fightersOf, planFinish, readFinishIndex, type Build as PaintedBuild, type Fighter as PaintedFighter, type FinishIndex, type FinishInput, type Layer, type PaintingPlan } from './finish-plan';
@@ -2300,7 +2301,12 @@ function newGame(seed: number, drafted?: Drafted, inherit?: RunRules, started?: 
         render();
         return;
       }
-      if (drafting) dropDraft();
+      if (drafting && !dropDraft()) {
+        useKey(prevKey);
+        screen = 'draft';
+        render();
+        return;
+      }
       drafting = null;
       game = { v: 2, engine: ENGINE_VERSION, difficulty: setup.difficulty, log: [], ...(setup.guide && def.guide ? { guide: { step: 'price' as const } } : {}), ...(drafted ? { drafted } : {}), world, scenario, answers: {}, answersWeek: world.week + 1, reports: [], verdict: null, draft: null };
       if (fromCover) game.demoOpening = scenario.startWeek;
@@ -3342,7 +3348,7 @@ function titleScreen(): HTMLElement[] {
         h('button', { id: 'autosave-export', onclick: (e: Event) => runExport(e.currentTarget as HTMLButtonElement, withName(old.text, null), fileName(old.info), (m) => { titleNotice = m; render(); }) }, 'Export original'),
         old.info.territory !== null ? h('button', { id: 'autosave-restart', onclick: () => startOver(old.info, old.parsed) }, startOverLabel(old.info)) : null),
       titleNotice ? h('p', { class: 'msg', role: 'status', id: 'title-notice' }, titleNotice) : null) : null,
-    !draft && draftNotice ? h('p', { class: 'msg', role: 'status', id: 'draft-notice' }, draftNotice) : null,
+    draftNotice ? h('p', { class: 'msg', role: 'status', id: 'draft-notice' }, draftNotice) : null,
     discardStuck !== null ? discardStuckPanel(discardStuck)
       : why ? h('div', { class: 'stack', role: 'alert', style: 'justify-items: center' }, h('p', { class: 'error' }, `Your saved game couldn't be loaded: ${why}.`),
         h('button', { id: 'discard-save', onclick: () => { discardAuto(); render(); } }, 'Discard it (a backup is kept in Load Game)')) : null,
@@ -3908,8 +3914,7 @@ function startScenario(): void {
   roomShort = false;
   // The First Champion chosen while a promotion is open is the detour (Promotion Mode §5.4): the promotion is saved and checked first.
   if (setup.scenarioId === FIRST_CHAMPION.id && promotionOpen()) { beginDetour(); return; }
-  // A promotion is a new game of its own beside the others: nothing is replaced, so nothing is asked. A storyline
-  // replaces the story autosave (kept as a backup first), whichever game was played last.
+  // Promotions share the unfinished roster slot, checked by openDraft. Only a storyline replaces the story autosave.
   if (setup.scenarioId === PROMOTION.id) {
     if (testId === null && !roomFor(PROMO_ROOM)) { roomShort = true; focusAfter = 'no-room'; render(); return; }
     begin(n);
@@ -3953,7 +3958,22 @@ function replaceDialog(): HTMLElement {
 
 type DraftSort = 'tier' | 'name' | 'side' | 'sp' | 'ring' | 'talk' | 'look' | 'pot' | 'age';
 /** The draft in progress: the territory, its frozen pool, the picks, and how the table is sorted. */
-let drafting: { seed: number; /** The pool's recipe, kept so a resumed draft opens the same pool. */ recipe: DraftRecipe; pool: DraftPool; picks: Set<string>; sort: DraftSort; desc: boolean; rules: RunRules; contracts?: DraftContracts } | null = null;
+interface LiveDraft {
+  seed: number;
+  /** The pool's recipe, kept so a resumed draft opens the same pool. */
+  recipe: DraftRecipe;
+  pool: DraftPool;
+  picks: Set<string>;
+  sort: DraftSort;
+  desc: boolean;
+  rules: RunRules;
+  contracts?: DraftContracts;
+  saved: string | null;
+  /** Until the first successful write, the saved copy belongs to the previous roster. */
+  replacing?: boolean;
+  status: 'saved' | 'unsaved' | 'conflict';
+}
+let drafting: LiveDraft | null = null;
 
 /**
  * The draft in progress, kept apart from any campaign until the run starts (save test, 0.46.0): every pick, sort and
@@ -3974,19 +3994,51 @@ function draftRoom(left: number, points: boolean): string {
   const n = Math.abs(left);
   return `${points ? `${(n / 100).toFixed(2)} points` : dollars(n)} ${left < 0 ? 'over' : 'left'}`;
 }
-function keepDraft(): void {
-  if (testId !== null || !drafting) return;
-  const d = drafting, picks = [...d.picks].sort();
+function readDraft(): string | null | undefined {
+  if (testId !== null) return null;
+  try { return localStorage.getItem(DRAFT_KEY); } catch { return undefined; }
+}
+
+// Listen for an immediate stop, but check the revision at every write too. A suspended tab can miss the event.
+if (typeof window !== 'undefined') window.addEventListener('storage', e => {
+  if (testId !== null || (e.key !== DRAFT_KEY && e.key !== null)) return;
+  if (screen === 'draft' && drafting) {
+    if (draftChange(drafting.saved, readDraft(), drafting.saved) === 'conflict') {
+      drafting.status = 'conflict';
+      render();
+    }
+  } else if (screen === 'title' && !game) render();
+});
+
+function changeDraft(d: LiveDraft, next: string | null): boolean {
+  if (testId !== null) { d.status = 'saved'; return true; }
+  if (d.status === 'conflict') return false;
+  const change = draftChange(d.saved, readDraft(), next);
+  if (change === 'conflict') { d.status = 'conflict'; return false; }
+  try {
+    if (change === 'write' && next !== null) localStorage.setItem(DRAFT_KEY, next);
+    if (change === 'remove') localStorage.removeItem(DRAFT_KEY);
+    if (change !== 'unavailable') {
+      d.saved = next;
+      d.replacing = false;
+      d.status = 'saved';
+      return true;
+    }
+  } catch { /* Leave the revision at the last good copy for Retry. */ }
+  if (next !== null) d.status = 'unsaved';
+  else { setupError = 'The saved draft couldn’t be removed. Try again.'; focusAfter = 'draft-error'; }
+  return false;
+}
+function keepDraft(): boolean {
+  const d = drafting!, picks = [...d.picks].sort();
   const out: StoredDraft = { v: 2, seed: d.seed, recipe: d.recipe, picks, left: draftBudget(d.pool, picks, d.contracts).left, sort: d.sort, desc: d.desc, rules: d.rules,
     setup: { scenarioId: setup.scenarioId, difficulty: setup.difficulty, guide: setup.guide, style: setup.style } };
-  try { localStorage.setItem(DRAFT_KEY, JSON.stringify(out)); } catch { /* storage full or blocked: the draft lives only on this page */ }
+  return changeDraft(d, JSON.stringify(out));
 }
-function dropDraft(): void { try { localStorage.removeItem(DRAFT_KEY); } catch { /* nothing kept */ } }
+function dropDraft(): boolean { return changeDraft(drafting!, null); }
 /** The kept draft, if it is one this version can open. */
-function storedDraft(): StoredDraft | null {
-  if (testId !== null) return null;
+function storedDraft(raw = readDraft()): StoredDraft | null {
   try {
-    const raw = localStorage.getItem(DRAFT_KEY);
     if (!raw) return null;
     const d = JSON.parse(raw) as StoredDraft;
     return d && (d.v === 1 || (d.v === 2 && d.rules)) && Number.isSafeInteger(d.seed) && Array.isArray(d.picks) && isDraftRecipe(d.recipe) && d.setup && typeof d.setup.scenarioId === 'string' && scenarioDef(d.setup.scenarioId)?.drafts ? d : null;
@@ -3994,51 +4046,81 @@ function storedDraft(): StoredDraft | null {
 }
 /** Resume roster draft: the same territory, pool and picks, with the setup it was opened with. */
 function resumeDraft(): void {
-  const d = storedDraft();
-  if (!d) { focusAfter = 'new-game'; render(); return; }
+  const saved = readDraft();
+  const d = saved && storedDraft(saved);
+  if (!saved || !d) { drafting = null; goTitle('new-game'); return; }
   setup.scenarioId = d.setup.scenarioId; setup.difficulty = d.setup.difficulty; setup.guide = d.setup.guide; setup.style = d.setup.style;
   setup.seedText = String(d.seed);
-  screen = 'busy';
+  prepareDraft(d.seed, saved, d.rules, d);
+}
+
+function leaveDraft(): void {
+  drafting = null;
   setupError = '';
+  screen = 'setup';
+  focusAfter = storedDraft() ? 'resume-draft' : startId();
   render();
-  setTimeout(() => {
-    try {
-      const pool = generateDraftPool(runIdentity(d.seed, C), C, { recipe: d.recipe });
-      const picks = d.picks.filter((id) => Object.hasOwn(pool.wrestlers, id));
-      const rules = d.rules ?? openingRules(scenarioDef(d.setup.scenarioId)!, true);
-      drafting = { seed: d.seed, recipe: d.recipe, pool, picks: new Set(picks), sort: d.sort, desc: d.desc, rules, contracts: draftContracts(pool, C, rules.economy) };
-      openDetails.delete('draft-help');
-      screen = 'draft';
-      focusAfter = 'draft-title';
-    } catch (e) {
-      dropDraft();
-      screen = 'title';
-      draftNotice = `The roster draft for territory ${d.seed} couldn't be reopened (${e instanceof Error ? e.message : String(e)}), so it was cleared.`;
-      focusAfter = 'new-game';
-    }
-    render();
-  }, 30);
+}
+
+/** Escape takes the same safe action as Cancel. */
+function draftDialog(replace?: () => void): void {
+  const keep = () => {
+    if (replace) { screen = 'setup'; focusAfter = startId(); render(); return; }
+    // Keep must not leave the only copy of a failed edit behind on this page.
+    if (drafting?.status === 'unsaved' && !keepDraft()) { focusAfter = 'draft-retry'; render(); return; }
+    leaveDraft();
+  };
+  const discard = () => {
+    if (drafting?.replacing || dropDraft()) leaveDraft();
+    else render();
+  };
+  const dialog = h('dialog', { class: 'file-dialog replace', id: 'draft-dialog', 'aria-labelledby': 'draft-question', 'aria-describedby': 'draft-detail',
+    oncancel: (e: Event) => { e.preventDefault(); keep(); } },
+    h('h3', { id: 'draft-question' }, replace ? 'Replace your roster draft?' : 'Keep your roster draft?'),
+    h('p', { id: 'draft-detail' }, replace ? 'A new roster will replace your saved picks.'
+      : drafting?.replacing ? 'Discarding these picks keeps the previous draft.'
+        : 'Keep to resume later. Discard removes all your picks.'),
+    replace ? null : h('button', { id: 'draft-keep', class: 'primary', onclick: keep }, 'Keep draft'),
+    h('button', { id: 'draft-cancel', class: 'ghost', onclick: keep }, 'Cancel'),
+    h('button', { id: replace ? 'draft-replace' : 'draft-discard', class: 'danger', onclick: replace ?? discard }, replace ? 'Replace draft' : 'Discard draft')) as HTMLDialogElement;
+  document.getElementById('app')!.append(dialog);
+  dialog.showModal();
 }
 
 function openDraft(seed: number, inherit?: RunRules): void {
+  // Approval covers exactly what was there when we asked, even if another tab edits during setup.
+  const saved = readDraft() ?? null;
+  const open = () => prepareDraft(seed, saved, inherit);
+  if (saved !== null) draftDialog(open);
+  else open();
+}
+
+function prepareDraft(seed: number, saved: string | null, inherit?: RunRules, resume?: StoredDraft): void {
+  drafting = null;
   screen = 'busy';
+  draftNotice = '';
   setupError = '';
   render();
   setTimeout(() => {
     try {
-      const recipe = draftRecipe();
+      const recipe = resume?.recipe ?? draftRecipe();
       const pool = generateDraftPool(runIdentity(seed, C), C, { recipe });
-      const rules = inherit ?? openingRules(scenarioDef(setup.scenarioId)!);
+      const rules = inherit ?? openingRules(scenarioDef(setup.scenarioId)!, !!resume);
       const contracts = draftContracts(pool, C, rules.economy);
-      drafting = { seed, recipe, pool, picks: new Set(officeDraft(pool, 'booker', contracts)), sort: 'tier', desc: false, rules, contracts };
-      keepDraft();
+      const picks = resume ? resume.picks.filter(id => Object.hasOwn(pool.wrestlers, id)) : officeDraft(pool, 'booker', contracts);
+      drafting = { seed, recipe, pool, picks: new Set(picks), sort: resume?.sort ?? 'tier', desc: resume?.desc ?? false, rules, contracts,
+        saved, replacing: !resume && saved !== null, status: 'saved' };
+      // Recheck after building the pool. Resuming must leave the original text (including old rules) alone.
+      if (!resume) keepDraft();
+      else if (draftChange(saved, readDraft(), saved) === 'conflict') drafting.status = 'conflict';
       openDetails.delete('draft-help');
       screen = 'draft';
       focusAfter = 'draft-title';
     } catch (e) {
-      screen = 'setup';
-      setupError = `Territory ${seed}'s draft couldn't be set up (${e instanceof Error ? e.message : String(e)}). Try another number.`;
-      focusAfter = 'seed';
+      drafting = null;
+      const message = `Territory ${seed}'s draft couldn't be opened (${e instanceof Error ? e.message : String(e)}).`;
+      if (resume) { screen = 'title'; draftNotice = message; focusAfter = 'new-game'; }
+      else { screen = 'setup'; setupError = message + ' Try another number.'; focusAfter = 'seed'; }
     }
     render();
   }, 30);
@@ -4069,6 +4151,14 @@ const draftDivision = (pool: DraftPool, id: string) => divisionOf(pool.character
 
 function draftScreen(): HTMLElement[] {
   const d = drafting!, pool = d.pool, picks = [...d.picks].sort();
+  if (d.status === 'conflict') {
+    const newer = storedDraft();
+    focusAfter = 'draft-conflict';
+    return [h('section', { class: 'draft' },
+      h('h2', { id: 'draft-conflict', tabindex: -1, role: 'alert' }, newer ? 'Another tab changed this roster draft.' : 'Another tab closed this roster draft.'),
+      newer ? h('button', { id: 'draft-load', class: 'primary', onclick: resumeDraft }, 'Load newer draft') : null,
+      h('button', { id: 'draft-setup', onclick: leaveDraft }, 'Back to setup'))];
+  }
   const drafter = pool.characters.find((c) => c.id === pool.staff.booker.id);
   const mixed = isMixed(pool);
   const contracts = d.contracts;
@@ -4187,6 +4277,9 @@ function draftScreen(): HTMLElement[] {
       }))),
     h('p', { class: 'note' }, `Ring, Talk and Look are what the territory knows of each ${mixed ? 'wrestler' : 'man'}'s work; your booker's own read starts once they're signed. Star power is drawing power: the crowds a name brings. Potential is your booker's guess at how good each can become, and progress how close each is now (100: at the peak); the guess sharpens with each bout worked for you.`),
     h('div', { class: 'row draft-foot' },
+      d.status === 'unsaved' ? h('div', { class: 'row', id: 'draft-unsaved', role: 'alert' },
+        h('b', { class: 'bad' }, 'Unsaved picks. Changes are only in this tab.'),
+        h('button', { id: 'draft-retry', onclick: () => { focusAfter = keepDraft() ? 'draft-back' : 'draft-retry'; render(); } }, 'Retry')) : null,
       h('div', { class: 'note num draft-status', id: 'draft-status', role: 'status' },
         h('b', {}, `${n} picked · ${balance}`), ' · ', h('span', { class: left < 0 ? 'bad' : '' }, room), ' · ', h('span', { class: 'draft-weekly' }, cost),
         sample ? h('span', { class: sample.net < 0 ? 'warn' : '' }, ` · Est. ${signedDollars(sample.net)} a week`) : null,
@@ -4195,8 +4288,8 @@ function draftScreen(): HTMLElement[] {
             measures.map(k => h('div', {}, h('dt', {}, measureName[k]), h('dd', {}, readingText(profile, k, setup.difficulty)))))),
         problem ? h('p', { class: 'bad' }, `${Cap(problem)}.`) : null,
         warnings.length ? h('p', { class: 'warn' }, warnings.map((w) => w.split(':')[0]).join(' · ')) : null),
-      h('button', { class: 'ghost', id: 'draft-back', onclick: () => { drafting = null; dropDraft(); screen = 'setup'; focusAfter = startId(); render(); } }, ic('back', 14), 'Back'),
-      h('button', { class: 'primary', id: 'draft-start', disabled: problem !== null, 'aria-describedby': problem ? 'draft-problem' : undefined,
+      h('button', { class: 'ghost', id: 'draft-back', 'aria-haspopup': 'dialog', onclick: () => draftDialog() }, ic('back', 14), 'Back'),
+      h('button', { class: 'primary', id: 'draft-start', disabled: problem !== null || d.status === 'unsaved', 'aria-describedby': d.status === 'unsaved' ? 'draft-unsaved' : problem ? 'draft-problem' : undefined,
         onclick: () => { const dd = drafting!, picked = [...dd.picks].sort(); const booker = officeDraft(dd.pool, 'booker', dd.contracts); newGame(dd.seed, { picks: picked, poolVersion: dd.pool.version, fingerprint: dd.pool.fingerprint, title: true, ...(JSON.stringify(picked) !== JSON.stringify(booker) ? { mine: true as const } : {}) }, dd.rules); } }, 'Start the year', ic('forward'))))];
 }
 /** A candidate's age in whole years at week 0. */
@@ -4355,6 +4448,7 @@ function setupScreen(): HTMLElement[] {
     h('div', { class: 'setup-head' },
       h('span', { class: 'wordmark' }, 'Payoff'), h('h2', { id: 'setup-title', tabindex: -1 }, 'New game'),
       h('button', { class: 'link quiet', id: 'back-to-title', onclick: () => goTitle('new-game') }, ic('back'), 'Back')),
+    sc.drafts && storedDraft() ? h('button', { id: 'resume-draft', onclick: resumeDraft }, 'Resume roster draft') : null,
     campaignCatalog(sc, detail))];
 }
 
