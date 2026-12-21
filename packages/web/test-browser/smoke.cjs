@@ -25054,7 +25054,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await v.page.evaluate(() => {
       Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
       Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
-      document.dispatchEvent(new Event('visibilitychange'));
+      document.dispatchEvent(new window.Event('visibilitychange'));
     });
     const hid = await gone(v.page);
     check(hid, 'Hiding the tab during the opening skips it to the title');
