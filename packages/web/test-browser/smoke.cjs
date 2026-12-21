@@ -1169,7 +1169,7 @@ async function phoneWeek(browser, promotion = false) {
     await page.setViewportSize({ width, height });
     await page.evaluate(async () => {
       await document.fonts.ready;
-      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      await new Promise(resolve => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)));
     });
   };
   await page.emulateMedia({ reducedMotion: 'reduce' });
