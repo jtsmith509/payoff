@@ -28,5 +28,6 @@ session stops for a `cards` decision when they are missing, `play/session.ts`), 
 never asks the booker again. Only a new proposal changes, and only in a world with the promo ends (D218) whose opener
 is a feud bout booked as a draw, with a match-focused heat promo by the side the draw stored as the loser: the place
 after the bout now reads 0 rather than the after-loss heat, so the booker may open the show with that promo. The forecasts
-read a world and change none. The calibration world has no promo ends, so its measures cannot change; the report keeps
-its 0.69.1 stamp.
+read a world and change none. The calibration world has no promo ends, so its measures cannot change: the rerun harness
+(100 seeds × 30 years, 20 fixed-price runs, the `LENGTH_RULE=0` rerun) reproduced every measure, and only the stamp
+and the timing line of the report moved.

@@ -1,6 +1,6 @@
 # Payoff M1a — calibration report
 
-Scenario `standard-1950s`, engine 0.69.1, ruleset formula-spec-0.3, constants `99408f5a38e9723b240788aa6605c141249971d8307ef23e61347930fec240a3`.
+Scenario `standard-1950s`, engine 0.69.2, ruleset formula-spec-0.3, constants `99408f5a38e9723b240788aa6605c141249971d8307ef23e61347930fec240a3`.
 100 seeds × 30 years on the real AI (owner pricing), 2699 territory-years; 20 fixed-price runs; controlled reruns on 100 seeds each. Fixed staff (spec §2.4).
 
 **Summary:** 21 measures meet their target, 2 miss, 11 are reported without a numeric target, 1 are unavailable (each with its reason). Meeting the targets is not part of M1a's definition of done (brief §10): this report is the starting point for tuning with the designer.
@@ -106,4 +106,4 @@ Each rerun changes the constants listed, on the same seeds, everything else equa
 
 ## Benchmark
 
-220 runs on 2 worker threads in 689 s wall time; median 6.46 s per 30-year world per worker, summary mode (AMD EPYC 9V74 80-Core Processor, 5 cores, Node v22.24.0). Target: 1–2 s per 30-year world (brief §7).
+220 runs on 4 worker threads in 206 s wall time; median 4.12 s per 30-year world per worker, summary mode (Intel(R) Xeon(R) Processor @ 2.30GHz, 4 cores, Node v22.23.5). Target: 1–2 s per 30-year world (brief §7).
