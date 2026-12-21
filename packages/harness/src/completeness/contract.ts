@@ -1,10 +1,11 @@
+import { referenceVersion } from '../history-trial/baseline';
 import { createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { isDeepStrictEqual } from 'node:util';
 import pins from './pins.json' with { type: 'json' };
 export type Key = keyof typeof pins;
 export const keys = Object.keys(pins) as Key[];
-export const contract = 'wh01/247.1';
+export const contract = `wh01/${referenceVersion}.1`;
 export type Row = {
   n: number;
   pos: number;

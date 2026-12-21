@@ -1,3 +1,4 @@
+import { referenceRevision } from './baseline';
 import { loadPinnedConstants } from '@payoff/constants';
 import { stepWeek, takeProposal, type WeekAnswers } from '@payoff/engine';
 import { NEW_GAME, PROMOTION } from '../../../web/src/scenarios';
@@ -60,7 +61,7 @@ export function referenceCase(
   }
   return {
     offer,
-    workload: { name, requests, origin: '471fe82 / Promotion ' + seed },
+    workload: { name, requests, origin: referenceRevision.slice(0, 7) + ' / Promotion ' + seed },
     expected: expected(name, requests, { public: publicPage.slice(0, 25) }),
   };
 }

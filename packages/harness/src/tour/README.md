@@ -4,7 +4,7 @@ This is an isolated native WH04 experiment against V4.2 Part 1 `1.7 and Part 3 `
 
 ## Repeat the study
 
-Use Node 22.23.5 and pnpm 10.28.0. The pinned game is Version 247 at `471fe82`. The study follows the earlier isolated Shadow branch at `95bd15f`. Run from the repository root.
+Use Node 22.23.5 and pnpm 10.28.0. The pinned game is Version 255 at `bc902dd`. The study follows the earlier isolated Shadow branch at `95bd15f`. Run from the repository root.
 
 ```sh
 pnpm install --frozen-lockfile

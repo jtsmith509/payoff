@@ -5,7 +5,7 @@ import { check, equal } from './observe';
 
 // These are hypothetical obligation books, isolated from every native result.
 // The second-only trial supplies a verified single debit and two distinct cases.
-// Version 247 creates no outstanding obligation A in that trial.
+// Version 255 creates no outstanding obligation A in that trial.
 export const routes = ['link', 'cleared', 'blocked', 'reverse'] as const;
 export type Route = (typeof routes)[number];
 type Account = 'A' | 'B';

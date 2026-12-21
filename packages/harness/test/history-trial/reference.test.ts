@@ -20,6 +20,10 @@ it('shadowHasOneMovement', () => {
 });
 it('reproduces the pinned weekly streams and tour', () => {
   const ref = referenceCase(19688, 416);
+  expect(ref.workload.origin).toBe('bc902dd / Promotion 19688');
+  expect(ref.workload.requests[0]!.state).toMatchObject({
+    world: { identity: { engineVersion: '0.69.1' }, promotion: { name: 'Port Quinlan Wrestling' } },
+  });
   for (const [weeks, counts] of [
     [52, [3219, 2678, 4686, 1315]],
     [416, [27493, 22796, 40582, 11819]],

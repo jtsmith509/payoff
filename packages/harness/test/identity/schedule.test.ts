@@ -4,6 +4,7 @@ import { Scheduler, calendarTrial, validateSchedule } from '../../src/identity/s
 it('reopens the original assignment, keeps host identities apart and gives pre-issue forks distinct sources', () => {
   const s = new Scheduler();
   const a = s.issue('main', 'A', 4, 'big');
+  expect(a.calendarVersion).toBe('255');
   const b = s.issue('main', 'B', 4, 'big');
   expect(a.identity).not.toBe(b.identity);
   expect(a.dates.map((d) => d.day)).toEqual(b.dates.map((d) => d.day));

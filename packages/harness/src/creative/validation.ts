@@ -13,7 +13,7 @@ const dir = mkdtempSync(join(folder, 'run-'));
 const file = (name: string) => join(dir, name);
 const save = (name: string, data: unknown) =>
   writeFileSync(file(name), JSON.stringify(data) + '\n', { flag: 'wx', mode: 0o600 });
-const previous = '9a72ba0bb61ed108683dcf6210de0458c37617b6c8a9c2a43814004642fe839b';
+const previous = 'a2b5a83530cde0a4654060bbdd8f0dfc96012f5cf40c0bb56ad12d9f88ecf403';
 const observe = await observer();
 const paths: Lane[] = [...lanes, 'replacement', 'incident'];
 const groups = paths.map((l) => observe(l));

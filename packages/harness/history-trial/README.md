@@ -2,6 +2,8 @@
 
 This disposable P0 and P1 study runs separately from the game. It uses trusted generated inputs only. Never load a player save, serve the probe publicly or copy its storage policy into production. The probe uses fresh profiles with a local HTTPS certificate and a loopback-only server. Its ephemeral port stays fixed throughout a given session.
 
+See [Version 255 sources and verified pins](SOURCES-255.md) for the current study baseline and the changes since Version 247.
+
 ## Reproduce
 
 Use Node 22.23.5, pnpm 10.28.0, OpenSSL and the workspace lockfile. Install the Playwright browser binaries and their host libraries for the engines being evaluated. Run from the repository root.

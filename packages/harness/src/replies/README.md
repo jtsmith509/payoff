@@ -1,6 +1,6 @@
 # Payoff · WH06 · Player replies and delegation
 
-**Decision.** Keep explicit authorship and reply context. The bounded recorder passed the Chromium comparison. WH06 remains open for the legacy policy discrepancy and future gameplay qualification. Payoff Version 247, its save system and the frozen V4.2 design are unchanged.
+**Decision.** Keep explicit authorship and reply context. The bounded recorder passed the Chromium comparison. WH06 remains open for the legacy policy discrepancy and future gameplay qualification. Payoff Version 255, its save system and the frozen V4.2 design are unchanged.
 
 Run from the worktree root with Node 22.23.5, pnpm 10.28.0 and the pinned dependencies. The study CLI needs the Chromium build for the root Playwright version.
 

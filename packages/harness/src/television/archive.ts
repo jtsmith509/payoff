@@ -1,3 +1,4 @@
+import { referenceVersion } from '../history-trial/baseline';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -76,7 +77,7 @@ export function pack(groups: Observed[][]) {
         return { kind, keys: group.map((v) => v.key), digest: hash([key, kind, group]) };
       });
       same(inventory.flatMap((i) => i.keys).length, items.length, 'unmapped source');
-      out.push(request(out.length + 1, week, items, { key, version: 'television/247.1', pins, inventory }));
+      out.push(request(out.length + 1, week, items, { key, version: `television/${referenceVersion}.1`, pins, inventory }));
     }
   }
   return out;

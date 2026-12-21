@@ -82,7 +82,7 @@ HAVING count(*)<>1 OR count(p.address)<>1 OR count(d.address)<>1 OR count(a.addr
  OR p.body->>'$.line.party' IS NOT q.body->>'party' OR p.body->>'$.line.account' IS NOT q.body->>'account'
  OR p.body->>'host' IS NOT q.body->>'issuer' OR p.body->>'currency' IS NOT q.body->>'currency';
 
--- 7. Check the version 247 queue order against the preserved producer links.
+-- 7. Check the version 255 queue order against the preserved producer links.
 -- This is an independent check only. Never construct a missing link from order.
 WITH uses AS (
  SELECT n,address,body->>'use' AS token,

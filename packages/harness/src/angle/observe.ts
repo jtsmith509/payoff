@@ -19,7 +19,7 @@ export const pins = {
   'sim/talent.ts': '1936d092edfb5fe76baf88613fa67f1c09109dce242a81ddb48345a0942b4cab',
   'sim/title.ts': 'ec5c2a7b8a5090ef61e1df4d115e5faaa08d967c1c9d22c103690f69d1dcb9ce',
   'econ/payroll.ts': '83dcc4ff7c6e549dd08087be271c42ede16428793a4647fa802f51a74651d268',
-  'ai/owner.ts': '7cd5d5632f1a3c440f5c956be528c3db0a35af6b1baf44241b98f4d190ff2035',
+  'ai/owner.ts': 'c48d82d8c02f1bc7abaf592682fdeb7899b64f4c40ca0e86874bae8610f9c36d',
   'play/session.ts': '0d972e627561b7e50a6ccc8518201f8df5c3a1a0e6ffff1a128c98f7e6348b51',
   'info/channels.ts': '73912087361711088e79f12acbf2c617ed31aba7d39470f2b543c2efd75f98f4',
   'core/rng.ts': '84730d476ab96899cfde340dd14427d2da1558dbf5626fcd6d0acf41f3c500fd',

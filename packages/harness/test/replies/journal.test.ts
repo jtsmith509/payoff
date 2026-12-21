@@ -50,6 +50,7 @@ function manual(): Session {
 it('binds the actual issue only and distinguishes choice, recommendation, controller and use', () => {
   const x = manual(),
     b = bind(x);
+  expect(x.offer.terms.rules).toBe(255);
   expect(b.submission).toMatchObject({
     controller: 'Player',
     method: 'manual',

@@ -2,6 +2,7 @@
  * Run from the repository root. Everything written is under a new trial directory
  * or isolated browser profile. No production writer, origin or player file.
  */
+import { referenceRevision, referenceVersion } from './baseline';
 import { mkdtempSync, mkdirSync, writeFileSync, statSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
@@ -30,7 +31,8 @@ const rows = catalog();
 const info = {
   node: process.version,
   commit: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
-  base: '471fe8227b5873c68ac1e6a175260e787cae377d',
+  base: referenceRevision,
+  referenceVersion,
   settings,
   seed: 19688,
   mode,

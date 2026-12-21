@@ -8,7 +8,7 @@ import { check, same, play, open, type Frame, type Lane } from './scenarios';
 export const pins = {
   'sim/tick.ts': '46ca41c0de8825e8fcb7d9546dbd398c7c27b2c959d81fbabf72cf4c4d5b3cb2',
   'sim/tv.ts': '3d62a3ae63cbfd70a668964d3515d5e0b08f042aa6d4b986edcf72ccbcd81e51',
-  'sim/bids.ts': '8cf9fdc0aa04b9959d7a75148e7f9bc86e83a7de076b16a0faf2a38037f5025f',
+  'sim/bids.ts': '9d5ec29b21d0b35c8d1d5c72144507517cfae0ac51b833836731db0fadb391f8',
   'play/session.ts': '0d972e627561b7e50a6ccc8518201f8df5c3a1a0e6ffff1a128c98f7e6348b51',
 };
 export type Trace = {

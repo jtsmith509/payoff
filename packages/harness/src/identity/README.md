@@ -1,6 +1,6 @@
 # Payoff · P2 · WH02 schedule and booking identity
 
-**Result** — Five paired Version 247 simulations agreed with recording off and on. The harness also tested pre-booking schedule changes and host collisions. This qualifies the bounded experiment only. The existing save system stays authoritative. No engine, web, constants, gameplay rules or V4.2 design changes.
+**Result** — Five paired Version 255 simulations agreed with recording off and on. The harness also tested pre-booking schedule changes and host collisions. This qualifies the bounded experiment only. The existing save system stays authoritative. No engine, web, constants, gameplay rules or V4.2 design changes.
 
 ## Run from the repository root
 

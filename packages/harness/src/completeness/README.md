@@ -1,6 +1,6 @@
 # WH01 · Could an apparently correct week be missing its cause?
 
-Isolated P2 parallel recording study against the frozen V4.2 completeness rule (`1.5, `1.8, Part 2 and the WH01 acceptance row). Based on game revision `471fe82` and the six earlier experiments through `53ed2bb`. The existing game and player save path have no dependency on this harness. Nothing in this study can authorize official progression. Treat every export as **private developer evidence**. It contains hidden state and choices.
+Isolated P2 parallel recording study against the frozen V4.2 completeness rule (§1.5, §1.8, Part 2 and the WH01 acceptance row). Based on game revision `bc902dd` and the six earlier experiments through `53ed2bb`. The existing game and player save path have no dependency on this harness. Nothing in this study can authorize official progression. Treat every export as **private developer evidence**. It contains hidden state and choices.
 
 ## Run from the repository root
 

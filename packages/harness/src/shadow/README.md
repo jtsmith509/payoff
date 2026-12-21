@@ -4,7 +4,7 @@ This is a disposable experiment against the V4.2 worked proof in Part 3, `3.3 an
 
 ## Reproduce from the repository root
 
-Use Node 22.23.5 and pnpm 10.28.0 with the P0/P1 dependencies installed. The engine, web and constants reference is `471fe8227b5873c68ac1e6a175260e787cae377d`. The study builds on `c232cbdf6f7011756a6ab0395cecd1d5684a9677`.
+Use Node 22.23.5 and pnpm 10.28.0 with the P0/P1 dependencies installed. The engine, web and constants reference is `bc902dd6454fd76b47c91e4cca91b49788c3afff`. The study builds on `c232cbdf6f7011756a6ab0395cecd1d5684a9677`.
 
 ```sh
 pnpm install --frozen-lockfile

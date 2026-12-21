@@ -1,6 +1,6 @@
 {
   "identity": {
-    "root": "15f6ca9ede5798a108fb0aa0535dd6c48a30708f263d5260eccc8a092d4ae0c3",
+    "root": "673a37360fc6de88d7a3d776addc2fb4646bf8d3439a013ce3c49c603c443af7",
     "batches": 13,
     "rows": 1475,
     "families": [
@@ -19,7 +19,7 @@
     ]
   },
   "shadow": {
-    "root": "a1badac660e9adee3a2c324e236a227e63e3c83b3f26755bb0d565038506e715",
+    "root": "2081bd39508dd611d7dcab540d461dd96c9717c07d1a93e86864e17039618d6e",
     "batches": 26,
     "rows": 5415,
     "families": [
@@ -34,7 +34,7 @@
     ]
   },
   "tour-carry": {
-    "root": "5937491c030a94e27ec304b139085561912f7bd818bfc083579581c5dfa1acc8",
+    "root": "414943165d256d03a7f9e98c203c1ece677712f2feec8403be2af7c6b5d905e8",
     "batches": 1,
     "rows": 210,
     "families": [
@@ -53,7 +53,7 @@
     ]
   },
   "tour-double": {
-    "root": "fc3ed42b942779f52c3e8c474e3f566cbc877cf35b39c21a5e0728b96b821870",
+    "root": "35dafc54d504102157adf2e8dbaa80be02780e45da0b11264df68ccf3d0d9763",
     "batches": 1,
     "rows": 217,
     "families": [
@@ -72,7 +72,7 @@
     ]
   },
   "tour-reference": {
-    "root": "f57d1cd37359c01dd8926ad0e1a6ba70b26330fd5c36d5d3a04cc52c4f95ad39",
+    "root": "bc76cfd2b1142de0db5acceb78724acd26a0d79556ab4c034bfb9b2d6f62a264",
     "batches": 1,
     "rows": 245,
     "families": [
@@ -91,7 +91,7 @@
     ]
   },
   "tour-release": {
-    "root": "b8d6c6aa106de68fed8aff003612642a20b1d8aebd2004d870cb378d38f8bf9a",
+    "root": "7227016fc8ba5692719149f52f4876872d51b36687cdcd6d69d43b029e7f1bc2",
     "batches": 1,
     "rows": 209,
     "families": [
@@ -110,7 +110,7 @@
     ]
   },
   "tour-stop": {
-    "root": "e4ae7a3f0e65ee905da70ac7c83fb8ec3442b83d6b24e370eed459e4b6a6bfbc",
+    "root": "a31b85c9f96b31980d196062fc22e49faabd5d827f88b94c3ed4e773cd96db0f",
     "batches": 1,
     "rows": 241,
     "families": [
@@ -129,7 +129,7 @@
     ]
   },
   "cash": {
-    "root": "5e876f691c03a8ffcfe2a03cb1747cbfac92058977f5c7f09d9529af47c8931f",
+    "root": "7451d29ccccc656fd3a66e3cb018740ca23551de084858697c4558930a957d65",
     "batches": 13,
     "rows": 2799,
     "families": [
@@ -151,7 +151,7 @@
     ]
   },
   "replies": {
-    "root": "6ecf60762ecf653e33cd7509b085d16dac0b14f2aceaeee5e09187d3e8405d5a",
+    "root": "87888372add1d1ef6c45eb5906fd11f9eec42eca9f7fdf23e37580018391e2a1",
     "batches": 7,
     "rows": 89,
     "families": [
@@ -174,7 +174,7 @@
     ]
   },
   "direction": {
-    "root": "b4600cf6c80d6d5c7794527acd974e58e4504e6d5d4258fe7981631d9cf2973d",
+    "root": "7720c68961b8035551673fb29d03ecb5f3a73ea1c54e4b1d855d0258db74430c",
     "batches": 22,
     "rows": 6229,
     "families": [

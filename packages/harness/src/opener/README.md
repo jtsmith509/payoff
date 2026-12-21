@@ -1,6 +1,6 @@
 # P2 · Opening promo effects
 
-Private parallel recording experiment based on the story-angle study at `996b1fb` (game Version 247). The game never imports this harness. Only `packages/harness/{src,test}/opener` changes. No production schema, save field, migration, game rule, release number, decision ID or browser check number is introduced. V4.2 stays frozen. Keep the generated worlds, choices, samples and calculations private.
+Private opening-promo experiment from `2af7bfb`, following the story-angle study at `996b1fb`. Both now run against Version 255. The game never imports this harness. No production schema, save field, migration, game rule, release number, decision ID or browser check number is introduced. V4.2 stays frozen. Keep the generated worlds, choices, samples and calculations private.
 
 ## Run the study
 
@@ -56,4 +56,4 @@ The study rejects 18 intentionally altered source cases, including a contradicto
 
 **Unresolved identity collision.** The native engine accepts two distinct speakers with the same segment ID on one card. It combines ten speeches into a single effect on a five-date loop. `collision()` demonstrates the ambiguity outside the accepted paths. The study refuses to certify the card. Future capture must preserve unambiguous identity or explicitly flag the gap. A repeated ID on different cards remains valid. No engine policy changed.
 
-This result covers selected Version 247 fixtures. It does not qualify browser storage, production saves, general identity coverage or the whole P2 gate. Follow the approved integration plan before live capture. The release owner merges the documents-only reference branch. Rebuild against the current release, inventory source changes, replace the pins and reserve the game files before any production capture work.
+This result covers selected Version 255 fixtures. It does not qualify browser storage, production saves, general identity coverage or the whole P2 gate. Follow the approved integration plan before live capture. See the [source changes](../../history-trial/SOURCES-255.md). Recheck later releases and wait for the release owner to reserve the game files before production capture.

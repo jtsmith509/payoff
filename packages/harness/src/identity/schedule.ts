@@ -1,3 +1,4 @@
+import { referenceVersion } from '../history-trial/baseline';
 import { isDeepStrictEqual } from 'node:util';
 import { calendarOf, weekNights, type NightPlan } from '@payoff/engine';
 
@@ -25,6 +26,7 @@ export type Case = (typeof cases)[number];
 export function scope(x: { branch: Branch; host: Host; week: number }) {
   return x.branch + '/' + hosts[x.host].key + '/w' + x.week;
 }
+const calendarVersion = `${referenceVersion}` as const;
 type Change = 'cancel' | 'reinstate' | 'relocate';
 export type Assignment = {
   branch: Branch;
@@ -37,7 +39,7 @@ export type Assignment = {
   id: string;
   revision: number;
   previous: string | null;
-  calendarVersion: '247';
+  calendarVersion: typeof calendarVersion;
   status: 'planned' | 'canceled';
   action: 'schedule_assignment' | Change;
   relocation: number | null;
@@ -89,7 +91,7 @@ function assign(
     revision,
     previous: prior?.id ?? null,
     action,
-    calendarVersion: '247',
+    calendarVersion,
     status: action === 'cancel' ? 'canceled' : 'planned',
     relocation,
     dates,

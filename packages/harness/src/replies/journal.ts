@@ -1,3 +1,4 @@
+import { referenceVersion } from '../history-trial/baseline';
 import { createHash } from 'node:crypto';
 
 import type { RefusalResponse, TickResult, WeekAnswers } from '@payoff/engine';
@@ -16,7 +17,7 @@ export function version(id: string, p: Opening, manual = true) {
     week: p.world.week + 1,
     host: p.world.promotion!.id,
     difficulty: 'standard',
-    rules: 247,
+    rules: referenceVersion,
     advice: manual ? p.advice : null,
     booking: p.answers.cards!.loop.matches.at(-1)!,
   };
@@ -125,7 +126,7 @@ export function bind(x: Session) {
         from: 'Player',
         to: actor.id,
         policy: 'old_schooler',
-        rules: 247,
+        rules: referenceVersion,
         scope: mode === 'delegate' ? 'rest-of-week' : 'until-week-24',
         pause: mode === 'pause',
         button: button.id,

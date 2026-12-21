@@ -4,7 +4,7 @@
 
 ## Reproduce
 
-From the Payoff Version 247 study worktree with Node 22.23.5, pnpm 10.28.0 and the pinned dependencies installed, run
+From the Payoff Version 255 study worktree with Node 22.23.5, pnpm 10.28.0 and the pinned dependencies installed, run
 
 ```sh
 pnpm exec vitest run packages/harness/test/cash
@@ -39,11 +39,11 @@ Each row has a control and an in-memory instrumented counterpart. `capture.ts` r
 
 `audit.ts` independently builds expected charges from submitted responses and native event evidence. Pay uses the four prior weekly payments. Make-it-right uses the original crew, venue capacity, hall terms, owner grade and production dial. Each assessed payment must match its issuer, period, use, account, currency, sign, amount, town or party and discharge. Direct lines reference a separate source item. These trials exercise gate, concessions, deal points, rent, travel, production, guarantees, staff pay, promotion and overhead. The audit checks live recipient and payroll inputs against the published lineup and boundary terms, recalculates with pinned finance functions, then verifies every balance and all 45 night and nine week settlements. Unsupported additional paths fail the pinned inventory. An assessment is never counted as cash.
 
-The SQL queries show the actions, equal receipts, week closes, original and amended readings, and the separate control reversal. Queries 6 and 7 should return no rows. The last check tests Version 247 ordering against recorded links. It cannot reconstruct a missing producer token.
+The SQL queries show the actions, equal receipts, week closes, original and amended readings, and the separate control reversal. Queries 6 and 7 should return no rows. The last check tests Version 255 ordering against recorded links. It cannot reconstruct a missing producer token.
 
 ## Four hypothetical books
 
-`amend.ts` uses the verified debit in operation 7 as a reference. Each hypothetical book is separate and has two controlled obligations A and B. A is the first case and B the second. A declined remedy creates no real debt in Version 247. The extra obligation, wrong links, simulated controller authorizations, and refund exist only in the controls. There is no production amendment or refund action.
+`amend.ts` uses the verified debit in operation 7 as a reference. Each hypothetical book is separate and has two controlled obligations A and B. A is the first case and B the second. A declined remedy creates no real debt in Version 255. The extra obligation, wrong links, simulated controller authorizations, and refund exist only in the controls. There is no production amendment or refund action.
 
 | Route | Before | Resolution |
 | --- | --- | --- |
