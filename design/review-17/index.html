@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PAYOFF · Review 17 · Reservations</title>
+<style>
+  * { box-sizing:border-box }
+  body { margin:0; background:#d8d6ce; color:#1c2742; font:600 14px/1.4 system-ui,sans-serif }
+  header,nav,div,figcaption { display:flex; align-items:center; flex-wrap:wrap }
+  header { background:#faf8f0; padding:12px clamp(12px,2vw,40px); border-bottom:1px solid; gap:12px; justify-content:space-between }
+  h1 { margin:0; font:bold 22px/1.2 Georgia,serif }
+  h1 span { color:#902c26; margin-right:12px; font:800 16px/1 system-ui,sans-serif; letter-spacing:.05em }
+  nav { gap:8px 16px }
+  button,select,a { color:inherit; font:inherit; background:transparent; min-height:44px; min-width:44px }
+  button,select { padding:6px 12px; border:1px solid #66707d; cursor:pointer }
+  select { max-width:100% }
+  button + button { margin-left:-1px }
+  button[aria-pressed=true] { color:#faf8f0; background:#1c2742 }
+  :focus-visible { outline:2px solid #a2312a; outline-offset:2px; z-index:1 }
+  main { padding:16px }
+  figure { margin:auto; width:max-content }
+  .fit figure { max-width:100% }
+  figcaption { gap:0 16px; justify-content:space-between; border-top:2px solid }
+  a { display:inline-flex; align-items:center; text-underline-offset:3px }
+  img { display:block; max-width:100%; height:auto; box-shadow:0 1px 7px #1c27423d }
+  p { max-width:72ch; margin:0 auto 20px; padding:0 16px; font-weight:400 }
+  @media(prefers-color-scheme:dark) {
+    body { background:#141b2e; color:#f1e8d4; color-scheme:dark }
+    header,select { background:#1c2640 }
+    button,select { border-color:#aeb4c4 }
+    button[aria-pressed=true] { background:#f1e8d4; color:#141b2e }
+    h1 span { color:#ef8478 }
+    :focus-visible { outline-color:#ef8478 }
+  }
+</style>
+<header>
+  <h1><span>PAYOFF</span>Review 17</h1>
+  <nav aria-label="Mockups">
+    <select aria-label="Screen">
+      <option value="calendar">Feuds · Booking calendar</option>
+      <option value="reserve">Reserve a date</option>
+      <option value="card">Card · Waiting for you</option>
+      <option value="review">Review · Delegate this week</option>
+      <option value="town">Town changed</option>
+      <option value="pause">Play Ahead paused</option>
+    </select>
+    <div id="size" role="group" aria-label="Viewport">
+      <button value="desktop" aria-pressed="true">Desktop</button><button value="phone" aria-pressed="false">Phone</button>
+    </div>
+    <div id="theme" role="group" aria-label="Paper">
+      <button value="light" aria-pressed="true">Light</button><button value="dark" aria-pressed="false">Dark</button>
+    </div>
+    <div id="scale" role="group" aria-label="Image scale">
+      <button value="fit" aria-pressed="true">Fit</button><button value="actual" aria-pressed="false">1∶1</button>
+    </div>
+  </nav>
+</header>
+<main aria-live="polite">
+  <figure>
+    <figcaption><b></b><a></a></figcaption>
+    <img alt="">
+  </figure>
+</main>
+<p>Static studies for the <a href="../../docs/superpowers/specs/2026-12-21-review-17-copy.md">Review 17 copy deck</a>. Choose 1∶1 for the original size.</p>
+<script>
+  const select = document.querySelector('select')
+  const current = group => document.querySelector('#' + group + ' [aria-pressed=true]').value
+  function render() {
+    const size = current('size'), theme = current('theme')
+    const label = select.selectedOptions[0].textContent
+    const img = document.querySelector('img')
+    const link = document.querySelector('figcaption a')
+    document.querySelector('main').className = current('scale')
+    document.querySelector('figcaption b').textContent = label
+    img.alt = [label, size, theme].join(' · ')
+    img.src = ['proposed/' + select.value, size, theme].join('-') + '.png'
+    link.href = img.src
+    link.textContent = (size === 'phone' ? '390 × 844' : '1280 × 960') + ' PNG'
+  }
+  select.onchange = render
+  for (const button of document.querySelectorAll('button')) {
+    button.onclick = () => {
+      for (const sibling of button.parentElement.children) sibling.setAttribute('aria-pressed', sibling === button)
+      render()
+    }
+  }
+  if (matchMedia('(max-width:760px)').matches) document.querySelector('[value=phone]').click()
+  else render()
+</script>
+</html>
