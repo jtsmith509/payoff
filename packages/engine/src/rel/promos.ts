@@ -18,7 +18,7 @@
  * set them (docs/PROMOS-REPORT.md).
  */
 import type { Constants } from '@payoff/constants';
-import type { Alignment, Card, Division, MatchBooking, SegmentBooking } from '../model/types';
+import type { Alignment, Card, Division, FinishType, MatchBooking, SegmentBooking } from '../model/types';
 import type { World } from '../model/world';
 import { sameDivision } from '../sim/card';
 import { starsFrom } from '../match/quality';
@@ -102,17 +102,18 @@ export function placeOf(s: Pick<SegmentBooking, 'at'>): { readonly matchId: stri
 /**
  * What one promo adds to its pair's heat chapter this week (D211), as the editor and the bout row both forecast it:
  * `term` (a self push adds nothing, a match push counts in full, more after his own loss with heat) and `showUp` (a self
- * push at a rival he's feuding with shows him up). `rival`: the pair has a running program.
+ * push at a rival he's feuding with shows him up). `rival`: the pair has a running program. A drawn bout has no loser,
+ * whatever winner it stores, as in the tick.
  */
 export function promoHeatPart(
   s: Pick<SegmentBooking, 'wrestlerId' | 'focus' | 'tone' | 'at'>,
-  matches: readonly { readonly id: string; readonly wrestlers: readonly string[]; readonly plannedWinner?: string }[],
+  matches: readonly { readonly id: string; readonly wrestlers: readonly string[]; readonly plannedWinner?: string; readonly finish?: FinishType }[],
   side: Alignment,
   rival: boolean,
 ): { term: number; showUp: number } {
   const focus = focusOf(s), tone = toneOf(s, side), p = placeOf(s);
   const anchor = p?.when === 'after' ? matches.find((m) => m.id === p.matchId && m.wrestlers.includes(s.wrestlerId)) : undefined;
-  const afterLoss = anchor !== undefined && anchor.plannedWinner !== s.wrestlerId;
+  const afterLoss = anchor !== undefined && anchor.finish !== 'draw' && anchor.plannedWinner !== s.wrestlerId;
   return { term: promoTerm({ focus, afterLoss, tone }), showUp: focus === 'self' && rival ? 1 : 0 };
 }
 

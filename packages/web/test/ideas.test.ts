@@ -52,3 +52,13 @@ describe('the escape evidence (the copy deck §5)', () => {
     expect(r).not.toMatch(/three|twice|\d/);
   });
 });
+
+describe('the reasons that name both wrestlers (the women\'s division)', () => {
+  const reason = (w: IdeaWhy, finish: BoutIdea['finish'] = 'clean') => ideaReason(w, finish, name, () => SHE, 'standard');
+  it('names them in the feud-turn, prospect and repeat reasons, with no pronoun for either', () => {
+    expect(reason(why({ code: 'build_turn', escapes: 2 }), 'dirty')).toBe('That\'s twice she\'s slipped away; The Midnight Condor finally wins, with a dirty finish, and the feud turns.');
+    expect(reason(why({ code: 'build_turn', escapes: 1 }), 'dirty')).toBe('The Midnight Condor wins with a dirty finish: the feud turns, and Sid Tully has something to answer.');
+    expect(reason(why({ code: 'over_better' }))).toBe('The Midnight Condor is the better prospect, worth building with a decisive win.');
+    expect(reason(why({ code: 'over_again' }))).toBe('The Midnight Condor beat Sid Tully last week and does it again.');
+  });
+});

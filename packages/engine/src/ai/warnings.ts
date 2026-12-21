@@ -76,9 +76,9 @@ export function bookingWarnings(view: BookerView, kind: CardKind, bouts: readonl
           : `Nobody to ${crowd}. I’d put a ${other} across the ring.`,
       });
     }
-    const loser = b.plannedWinner === a ? y : b.plannedWinner === bb ? x : undefined;
-    // Draws can carry a stored winner. Preserve the old warnings, but there is no loss to advise on.
-    const onLoss = (lines: Pick<BookingWarning, 'short' | 'why' | 'stan'>) => b.finish === 'draw' ? {} : lines;
+    // A draw can still carry the winner stored before its finish changed; it has no loser (D150), as the sim treats it.
+    const drawn = b.finish === 'draw';
+    const loser = drawn ? undefined : b.plannedWinner === a ? y : b.plannedWinner === bb ? x : undefined;
     const bigMatch = kind !== 'loop' || k === 0;
     // The player sees the public record as a band (D86, O89), never the number.
     if (loser && bigMatch && reliabilityBand(loser.doBusiness, c) === 'trouble') {
@@ -91,10 +91,8 @@ export function bookingWarnings(view: BookerView, kind: CardKind, bouts: readonl
       out.push({
         index: k, kind: 'refusal-risk',
         text: `${loser.name}'s record says trouble about doing business. Booked to lose ${kind === 'loop' ? 'the main event' : 'on a big show'}, ${p.he} may refuse${dq ? ' even on a DQ, though it lowers the stakes' : `; a DQ lowers the stakes, or have ${p.him} win`}.`,
-        ...onLoss({
-          short: `${loser.name} may refuse ${dq && !barred ? 'even a DQ' : 'the loss'}`,
-          stan: `The record says trouble. ${advice}`,
-        }),
+        short: `${loser.name} may refuse ${dq && !barred ? 'even a DQ' : 'the loss'}`,
+        stan: `The record says trouble. ${advice}`,
       });
     }
     // A stale stipulation (D150): it ran recently, so its lift has faded. Falls on the loop doesn't fade (D207).
@@ -116,22 +114,19 @@ export function bookingWarnings(view: BookerView, kind: CardKind, bouts: readonl
       out.push({
         index: k, kind: 'llt-headliner',
         text: `Loser leaves town would send ${name} away for ${LLT_AWAY_WEEKS} weeks, past your December headliner. Have ${him} win, or choose another stipulation.`,
-        ...onLoss({
-          short: `Loser leaves town · ${name} would miss ${h.classic ?? 'your December headliner'}${h.night ? ` · ${h.night}` : ''}`,
-          why: `Away for ${LLT_AWAY_WEEKS} weeks`,
-          stan: `We need ${name} for the main event. Put ${him} over or change the stipulation.`,
-        }),
+        short: `Loser leaves town · ${name} would miss ${h.classic ?? 'your December headliner'}${h.night ? ` · ${h.night}` : ''}`,
+        why: `Away for ${LLT_AWAY_WEEKS} weeks`,
+        stan: `We need ${name} for the main event. Put ${him} over or change the stipulation.`,
       });
     }
-    if (b.blowoff && (b.finish ?? 'clean') !== 'clean') {
+    // A draw can't blow off a feud (the card's problems say so); it is no soft one.
+    if (b.blowoff && !drawn && (b.finish ?? 'clean') !== 'clean') {
       const dq = b.finish === 'dq', pct = Math.round(100 * finishFactor(b.finish!));
       out.push({
         index: k, kind: 'soft-blowoff',
         text: `Ending the feud on a ${dq ? 'DQ' : 'dirty finish'} pays off only ${pct}% of what a clean one would: the feud still ends.`,
-        ...onLoss({
-          short: `${dq ? 'DQ' : 'Dirty finish'} ends the feud · Smaller payoff`, why: `Payoff · ${pct}% of a clean finish`,
-          stan: 'That’s the end of the feud either way. I’d give them a clean fall.',
-        }),
+        short: `${dq ? 'DQ' : 'Dirty finish'} ends the feud · Smaller payoff`, why: `Payoff · ${pct}% of a clean finish`,
+        stan: 'That’s the end of the feud either way. I’d give them a clean fall.',
       });
     }
   });
