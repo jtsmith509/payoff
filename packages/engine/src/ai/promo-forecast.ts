@@ -55,10 +55,11 @@ export function promoForecast(view: BookerView, card: Pick<Card, 'kind' | 'match
   const n = card.matches.length;
   const k = card.matches.findIndex((m) => m.wrestlers.includes(who));
   const wPos = positionWeight(k < 0 || n === 0 ? 'opener' : positionLabel(k, n), c);
-  // Placed after his own bout: the winner's self push pays more (the loser's heat promo is in promoHeatPart).
+  // Placed after his own bout: the winner's self push pays more (the loser's heat promo is in promoHeatPart). A draw
+  // has no winner, whatever it stores.
   const p = placeOf(s);
   const anchor = p?.when === 'after' ? card.matches.find((m) => m.id === p.matchId && m.wrestlers.includes(who)) : undefined;
-  const afterWin = anchor !== undefined && anchor.plannedWinner === who;
+  const afterWin = anchor !== undefined && anchor.finish !== 'draw' && anchor.plannedWinner === who;
   const persona = me?.est.persona ?? 50;
   const past = me?.selfPromos ?? 0;
   const starPower = segmentExposure(persona, 50, attendance, wPos) * promoExposureMult({ focus, streak: past, afterWin }) * nights;
