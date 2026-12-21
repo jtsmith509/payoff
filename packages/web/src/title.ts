@@ -71,6 +71,9 @@ export function titleLine(w: World, e: SimEvent): string | null {
         ? `${name(p.to)} won the vacant ${p.title ?? 'championship'}, beating ${name(loser(p.to!))} ${HOW[p.finish ?? ''] ?? ''}${where}: a new champion.`.replace(/ {2,}/g, ' ')
         : `${name(p.to)} beat ${name(p.from)} ${HOW[p.finish ?? ''] ?? ''}${where} and won ${belt}: a new champion.`.replace(/ {2,}/g, ' ');
     case 'title_defense':
+      if (p.finish === 'draw') return p.holder == null
+        ? `The match ended in a draw${where}. ${Cap(belt)} is still vacant.`
+        : `${name(p.holder)} and ${name(p.challenger)} went to a draw${where}. ${name(p.holder)} is still champion.`;
       if (p.holder == null) return `${Cap(belt)} is still vacant: the match ended ${HOW[p.finish ?? ''] ?? p.finish}, and a title is only won on a clean or a dirty win.`;
       // The night's winner is in the event from 0.19.1 (Codex R11); before that, don't guess who won the DQ.
       if (p.finish === 'dq') {
@@ -109,4 +112,16 @@ export function legacyDqLine(r: WeekReport, line: string): string {
   if (bouts.length && bouts.every((x) => x.winner === holder)) return `${holder} kept the championship, beating ${challenger} by disqualification${where}.`;
   if (bouts.length && bouts.every((x) => x.winner === challenger)) return line;
   return `${holder} vs ${challenger}${where} ended in a disqualification, and a title doesn't change hands on a DQ: ${holder} is still champion.`;
+}
+
+/**
+ * What a title bout does to the belt, for a card's preview (BACKLOG 95): a decisive win (clean or dirty) by anyone but
+ * the champion changes hands, or crowns a first champion while it's vacant; anything else is only a title match.
+ */
+export function titleNote(m: Pick<MatchBooking, 'title' | 'finish'> & { plannedWinner?: string }, holder: string | null | undefined, hadChampion = false): string {
+  if (!m.title) return '';
+  const decisive = (m.finish === 'clean' || m.finish === 'dirty') && !!m.plannedWinner;
+  if (decisive && holder === null) return hadChampion ? ' · title match: a new champion' : ' · title match: a first champion';
+  if (decisive && holder !== undefined && m.plannedWinner !== holder) return ' · title match: the title changes hands';
+  return ' · title match';
 }

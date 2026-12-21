@@ -23,6 +23,12 @@ describe('cardFaultWords: a refused card in names, not ids (the 0.66.0 iPad play
     expect(t).toBe("Captain Mike Abbott's promo is placed after The Masked Defender vs Tiger Doyle, a bout Captain Mike Abbott isn't in. Otto Rourke has two promos on one card");
     expect(t).not.toMatch(/C\d|C5-L|illegal card/i);
   });
+  it('a planned winner no longer in the bout is named too (Version 232 suite, check 207 refused)', () => {
+    const card = { id: 'C5-L', matches: [{ id: 'C5-L-1', wrestlers: ['C0002', 'C0003'], plannedWinner: 'C0004' }] } as never;
+    const t = cardFaultWords('tick: illegal card C5-L: C5-L-1: planned winner C0004 is not in the match', [card], name);
+    expect(t).toBe('The Masked Defender vs Tiger Doyle: planned winner Otto Rourke is not in the match');
+    expect(t).not.toMatch(/C\d/);
+  });
   it('an id it doesn\'t know is left as plainRejection would', () => {
     expect(cardFaultWords('tick: C9-B-1: too long', [loop], name)).toBe('Too long');
   });

@@ -2,7 +2,8 @@
  * The week's report as the owner sees it (D113, D114): crowds, gates, results and the ringside critic's stars, named from
  * the world as it stands after the week (so a wrestler signed this week has his name). Pure: no DOM, tested directly.
  */
-import { JUDGED_EPISODES, pronounsOf, PACED_STAMINA, PREMISE_KINDS, calendarWeek, firstFallOf, pacedMatch, type FallScore, type FinishType, type StipulationKind, visitorDates, deliveredByStartOf, divisionOf, pairKey, type InboxItem, type PremiseKind, type PromoEffect, type PremiseVerdict, type ProgramPremise, type SimEvent, type TickResult, type World } from '@payoff/engine';
+import type { Constants } from '@payoff/constants';
+import { HOME_TOWN, HOME_PROMOTION, beatKind, JUDGED_EPISODES, pronounsOf, PACED_STAMINA, PREMISE_KINDS, calendarWeek, firstFallOf, pacedMatch, townFinishCost, type NightSummary, type WeekSummary, type FallScore, type FinishType, type StipulationKind, visitorDates, deliveredByStartOf, divisionOf, pairKey, type InboxItem, type PremiseKind, type PromoEffect, type PremiseVerdict, type ProgramPremise, type SimEvent, type TickResult, type Weekday, type World } from '@payoff/engine';
 import { RENDERED_CLAIMS, legacyPaper, letterFrom, paperName, paperText, renderItem, type Directory, type Paper } from '@payoff/media';
 import { premiseHeadline } from './premise';
 import { feudEndOf, type FeudEndHow } from './plans';
@@ -12,10 +13,23 @@ import { bidsEventLine } from './bids';
 import { dateFull, dateShort, morningAfter, nightDate, weekSpan } from './civil';
 import { venueOf } from './bill';
 import { promoResultLine } from './promos';
+import { airSlot } from './broadcast-copy';
+import { crowdHeard } from './styles';
 import type { Difficulty } from './save';
 
-export interface MatchLine { /** The match's ID on its card (from 0.15.0 saves made after I125). */ id?: string; slot: string; a: string; b: string; winner: string | null; finish: string; minutes: number; blowoff: boolean; critic: number | null; official: number | null; broken: boolean; /** The two wrestlers' IDs, for their portraits (D152; absent in older saves). */ ids?: [string, string]; /** Minutes the pair could work before tiring, when the bout ran past it (D126 F4). */ tiredAfter?: number; /** The winner came in the smaller name: his public Star Power before the week under UPSET_SHARE of the loser's (D182; absent in older saves). */ upset?: true; /** The winner took the deciding fall with his signature move, this one (D196). */ fall?: string; /** The winner's ID as the result recorded it (the 0.57.0 review; absent in older reports, read from the billed names then). */ winnerId?: string; /** The stipulation (D207; absent on a plain bout and in older reports). */ stip?: StipulationKind; /** A falls match's score as it went (D207). */ falls?: FallScore; /** Who took the first fall of a falls match, by billed name (D207). */ firstFall?: string }
+import { rosterEvents } from './career-file';
+import { ringside, type Scene, type BeltResult } from './official';
+
+export interface MatchLine {
+  /** On the pair's last appearance only. Heat is the booker's estimate for the whole week. */
+  weekly?: { heat?: [number, number]; ended?: true; note?: string };
+  scene?: Scene;
+  belt?: BeltResult;
+  /** The match's ID on its card (from 0.15.0 saves made after I125). */ id?: string; slot: string; a: string; b: string; winner: string | null; finish: string; minutes: number; blowoff: boolean; critic: number | null; official: number | null; broken: boolean; /** The two wrestlers' IDs, for their portraits (D152; absent in older saves). */ ids?: [string, string]; /** Minutes the pair could work before tiring, when the bout ran past it (D126 F4). */ tiredAfter?: number; /** The winner came in the smaller name: his public Star Power before the week under UPSET_SHARE of the loser's (D182; absent in older saves). */ upset?: true; /** The winner took the deciding fall with his signature move, this one (D196). */ fall?: string; /** The winner's ID as the result recorded it (the 0.57.0 review; absent in older reports, read from the billed names then). */ winnerId?: string; /** The stipulation (D207; absent on a plain bout and in older reports). */ stip?: StipulationKind; /** A falls match's score as it went (D207). */ falls?: FallScore; /** Who took the first fall of a falls match, by billed name (D207). */ firstFall?: string }
 export interface NightLine {
+  crew?: 1;
+  /** B08. The town's week and whether its finishes cost buzz, only when known at the time. */
+  buzz?: { trend: 'up' | 'down' | 'steady', finishes: boolean };
   day: string; town: string; /** The town's ID (D162; absent in older saves), beside its name as it was that night. */ townId?: string; kind: string; attendance: number; capacity: number; gate: number; matches: MatchLine[];
   /** The night as the books settled it (the 0.53.0 review; absent in older saves): cents. */
   money?: NightMoney;
@@ -24,6 +38,16 @@ export interface NightLine {
   /** The promo ends (D218): the share a closing promo on the town's last show added to this night's crowd (absent when none did). */
   closerLift?: number;
 }
+/** Read just what this night kept, even after the owner has learned more about the town. */
+export function buzzLine(n: NightLine, level: Difficulty): string | null {
+  if (!n.buzz || level === 'hard') return null;
+  const { trend, finishes } = n.buzz;
+  if (!finishes) return `Interest in ${n.town} ${trend === 'up' ? 'rose' : trend === 'down' ? 'fell' : 'held steady'} this week.`;
+  if (trend === 'up') return `The finishes cost ${n.town} some buzz, but interest still rose for the week.`;
+  if (trend === 'down') return `The finishes hurt, and ${n.town} lost ground this week.`;
+  return `The finishes hurt, but interest in ${n.town} held steady this week.`;
+}
+
 /**
  * A promo on a night (D211): what it did over the week (the engine sums a promo over the nights it ran), whether it went
  * on that night, and its speaker's and target's names as they were.
@@ -71,7 +95,7 @@ export interface MailItem { id?: string; channel?: string; subjects?: string[]; 
 export const asMail = (id: string | undefined, channel: string, subjects: readonly string[], paper: Paper): MailItem =>
   ({ ...(id !== undefined ? { id } : {}), channel, subjects: [...subjects], paper, ...paperText(paper) });
 /** The paper to draw a report's item on: its own, or (an older report's) its text on its channel's paper, dated by the report's week. */
-export const mailPaper = (it: MailItem, reportWeek: number): Paper => it.paper ?? legacyPaper(it, dateFull(nightDate(reportWeek, 'Mon')));
+export const mailPaper = (it: MailItem, reportWeek: number, firstNight: Weekday = 'Mon'): Paper => it.paper ?? legacyPaper(it, dateFull(nightDate(reportWeek, firstNight)));
 /**
  * The pile's order (Parking lot 73: newest first, the newest lying open): by each paper's date, newest first. Two papers
  * of one day keep the order they arrived in, the later first; a paper whose date doesn't read takes the date of the one
@@ -87,10 +111,16 @@ export function newestFirst<T extends { paper: { date: string } }>(mail: readonl
 }
 
 export interface WeekReport {
+  /** Dated personnel notices for the private Talent File. Earlier reports may have no notices. */
+  rosterEvents?: ReturnType<typeof rosterEvents>;
+  /** Public injury in the ring serious enough to interrupt the run. Older papers have no such record. */
+  injured?: string;
   week: number; label: string; nights: NightLine[]; cancelled: string[]; cashBefore: number; cashAfter: number;
   budget: { production: number; promotion: number; /** The week changed a committed budget (D127 G4); the figures are the new totals. */ adjusted?: boolean } | null; folded: boolean;
   /** The inbox items delivered this week; `id` (from 0.15.0 saves on) lets a broken finish's evidence link to its item. */
   items: MailItem[];
+  /** The writers of each pay letter as grouped on the desk and the raises actually made. Inbox only. */
+  payLetters?: Array<Array<{ id: string; name: string; raised: boolean }>>;
   /** Feuds that ended this week: blown off, or ended because the pair stopped working together (I111). */
   feudsEnded: Array<{ a: string; b: string; how: FeudEndHow; /** The premise it was sold on (D178), and whether its blowoff was the payoff the crowd wanted. */ premise?: PremiseKind; paidOff?: boolean }>;
   /** The week's premise feuds (D178): how each week went against its premise, by name. */
@@ -109,7 +139,7 @@ export interface WeekReport {
   /** The week's last change to the championship, as a fact (Codex R12): a new champion (by name) or a vacancy. */
   champ?: { kind: 'new' | 'vacant'; name: string | null; title: string };
   /** The Courier's lead when the owner called the main event (BACKLOG 78): the call against what happened, and next week's decision. */
-  call?: { lead: string[]; next: string | null };
+  call?: { lead: string[]; next: string | null; heatPair?: string };
   /**
    * Each time a belt changed hands this week, as the title result settled it (absent in older saves and archived weeks):
    * the bout by its match ID and night, the new holder and the one he beat by wrestler ID (null: it was vacant). Only a
@@ -141,7 +171,10 @@ export interface WeekTv {
   station: string;
   /** Aired on a network deal (D197): no station's bar to meet. */
   network?: boolean;
+  /** The Saturday slot the week's broadcast aired in (the TV audit): a network's, or in the Television Bids the home station's; filmed on the loop card's night. */
+  slot?: string;
   episode?: {
+    commentator?: string;
     day: string; town: string; pickedBy: 'owner' | 'booker';
     bout: { a: string; b: string; winner: string | null; finish: string; stars: number | null; decisive: boolean } | null;
     /** A network hour's second bout (D197); absent on a one-bout episode. */
@@ -195,8 +228,8 @@ export const townIn = (w: World, id: string): string => w.towns.find((t) => t.id
  * big show"; without the year where the year is plain. Always worked out from the week, so a report saved before the
  * civil calendar reads the same as a new one.
  */
-export const weekLabel = (week: number, withYear = true): string => {
-  const cal = calendarWeek(week), span = weekSpan(week);
+export const weekLabel = (week: number, withYear = true, quietMonday?: boolean): string => {
+  const cal = calendarWeek(week), span = weekSpan(week, quietMonday);
   return `Week ${cal.weekOfYear} · ${withYear ? span : span.replace(/, \d{4}$/, '')}${cal.isTentpole ? ' · the tentpole' : cal.isBigShowWeek ? ' · big show' : ''}`;
 };
 /** What the inbox's prose needs from the world; a mixed world gives each wrestler's division for the pronouns (backlog 34). */
@@ -213,7 +246,7 @@ export const directory = (w: World): Directory => {
   const d: Directory = {
     townName: (id) => townIn(w, id), officeOf: (id) => w.contacts.find((x) => x.id === id)?.office,
     ...(w.divisions ? { divisionOf: (id: string) => divisionOf(w.characters[id]) } : {}),
-    office: { name: w.promotion?.name ?? 'Harbor City Wrestling', town: home?.name ?? '', building: home ? venueOf(home.id, home.name).name : '' },
+    office: { name: w.promotion?.name ?? HOME_PROMOTION, town: home?.name ?? '', building: home ? venueOf(home.id, home.name).name : '' },
     buildingOf: (id) => venueOf(id, townIn(w, id)).name,
     taken,
     gameTowns: new Set([...w.towns.map((t) => t.name), ...(w.market ? [w.market.name] : [])]),
@@ -301,7 +334,6 @@ export const ownsMail = (it: InboxItem, wk: number, had?: ReadonlySet<string>): 
   return own === wk;
 };
 
-/** The report of a played week. `before` is the world the week started from (its seed); names come from the world after. */
 /** A night's promos (D211): its segment events joined to the week's effects for its card; none without the rules. */
 function promosOn(after: World, r: TickResult, day: string, cardId: unknown): PromoNight[] {
   const effects = r.events.filter((e) => e.type === 'promo_effect' && e.payload.cardId === cardId).map((e) => e.payload as unknown as PromoEffect);
@@ -312,18 +344,93 @@ function promosOn(after: World, r: TickResult, day: string, cardId: unknown): Pr
       ...(x.closed ? { closedTowns: x.closed.towns.map((t) => townIn(after, t)) } : {}) }];
   });
 }
-export function weekReport(before: World, r: TickResult): WeekReport {
+
+interface CrowdReport {
+  estimate?: (world: World, key: string) => number | undefined;
+  difficulty: Difficulty;
+  priorNights: (townId: string) => number;
+  constants: Constants;
+}
+
+/** Read the pair's settlement once. A sound, an empty seat or a critic's rating is no evidence of a reaction. */
+function recordPairWeeks(nights: NightLine[], before: World, r: TickResult, estimate: CrowdReport['estimate']): void {
+  const last = new Map<string, MatchLine>();
+  for (const n of nights) for (const m of n.matches) if (m.ids) last.set(pairKey(...m.ids), m);
+  for (const e of r.events) {
+    if (e.type !== 'heat' || e.participants.length !== 2) continue;
+    const key = pairKey(e.participants[0]!, e.participants[1]!);
+    const match = last.get(key);
+    if (!match) continue;
+    const week: NonNullable<MatchLine['weekly']> = {};
+    const end = r.events.find(x => feudEndOf(x) && x.participants.length === 2 && pairKey(x.participants[0]!, x.participants[1]!) === key);
+    if (end?.type === 'blowoff') {
+      week.ended = true;
+      if (typeof e.payload.paidOff === 'boolean') week.note = e.payload.paidOff
+        ? 'The crowd got the finish it wanted.' : 'The crowd wanted a different finish.';
+    } else if (!end) {
+      const from = estimate?.(before, key), to = estimate?.(r.world, key);
+      if (from !== undefined && to !== undefined) week.heat = [from, to];
+      // The town remembers only featured bouts, with dirty wins and DQs both counting as escapes.
+      const repeats = e.payload.townRepeats as { townId: string; winner: string; kind: string; count: number }[] | undefined;
+      for (const t of repeats ?? []) {
+        const night = nights.find(n => n.townId === t.townId && n.matches.some(m => m.ids && pairKey(...m.ids) === key
+          && (m.slot === 'main' || m.slot === 'semi') && m.winnerId === t.winner && beatKind(m.finish as FinishType) === t.kind));
+        if (!night || t.count < 2) continue;
+        const what = t.kind === 'escape' ? 'escape' : 'win clean';
+        week.note = `${night.town} has seen ${nameIn(r.world, t.winner)} ${what} ${t.count === 2 ? 'twice' : t.count + ' times'}.`;
+        break;
+      }
+      if (!week.note && e.payload.stale === true) week.note = 'This feud is wearing thin.';
+    }
+    if (week.heat || week.note || week.ended) match.weekly = week;
+  }
+}
+
+/** Buzz settles once per town, after the house has paid. Count this completed visit toward Normal's read. */
+function nightBuzz(before: World, week: WeekSummary, n: NightSummary, results: readonly SimEvent[], crowd: CrowdReport): NightLine['buzz'] {
+  if (crowd.difficulty === 'hard') return;
+  if (crowd.difficulty === 'standard' && !crowdHeard(crowd.difficulty, crowd.priorNights(n.townId) + 1)) return;
+  const [local, other] = week.towns.filter(t => t.townId === n.townId);
+  if (!local || other || week.nights.filter(x => x.townId === n.townId).length !== 1) return;
+  const { buzzBefore, buzzAfter } = local;
+  if (!Number.isFinite(buzzBefore) || !Number.isFinite(buzzAfter)) return;
+  const trend = buzzAfter > buzzBefore ? 'up' : buzzAfter < buzzBefore ? 'down' : 'steady';
+
+  // Only a complete set of actual decisions supports a reason. At the limits the final clamp can mask the cost.
+  const town = before.towns.find(t => t.id === n.townId);
+  const dc = before.promotion?.staff.announcer.grades.damageControl;
+  const finishes = results.map(e => e.payload.finish);
+  const complete = results.length === n.matches
+    && results.every(({ payload: p }, i) => p.townId === n.townId && p.cardId === n.cardId && p.index === i);
+  if (!complete || !town || dc === undefined || Math.abs(buzzAfter) >= 1
+    || !finishes.every((f): f is FinishType | 'no_contest' => f === 'clean' || f === 'dirty' || f === 'draw' || f === 'dq' || f === 'no_contest')) {
+    return { trend, finishes: false };
+  }
+  return { trend, finishes: townFinishCost(finishes, dc, before.style ? town.smart : undefined, crowd.constants) < 0 };
+}
+
+/** The report of a played week. Names come from the world after. Rebuilding leaves later presentation facts out. */
+export function weekReport(before: World, r: TickResult, mode: 'live' | 'rebuild' = 'live', crowd?: CrowdReport): WeekReport {
   const after = r.world, seed = before.identity.seed;
   const nights: NightLine[] = r.summary.nights.map((n) => {
     const show = r.events.find((e) => e.type === 'show' && e.day === n.day);
     const results = r.events.filter((e) => e.type === 'match_result' && e.day === n.day).sort((x, y) => (x.payload.index as number) - (y.payload.index as number));
+    const buzz = mode === 'live' && crowd ? nightBuzz(before, r.summary, n, results, crowd) : undefined;
     return {
       day: n.day, town: townIn(after, n.townId), townId: n.townId, kind: String(show?.payload.kind ?? 'loop'), attendance: n.attendance, capacity: Number(show?.payload.capacity ?? 0), gate: n.gate, money: nightMoney(n),
-      matches: results.map((e) => matchLine(after, e, seed, before)),
+      ...(mode === 'live' ? { crew: 1 as const } : {}),
+      ...(buzz ? { buzz } : {}),
+      matches: results.map((e) => {
+        const m = matchLine(after, e, seed, before);
+        if (mode === 'rebuild' || !show || show.payload.kind === 'loop') return m;
+        const belt = r.events.find((x) => x.day === n.day && x.payload.matchId === m.id && (x.type === 'title_change' || x.type === 'title_defense'));
+        return ringside(m, belt, (id) => nameIn(after, id), after.promotion?.title?.lineage.length === 1);
+      }),
       ...((ps) => (ps.length ? { promos: ps } : {}))(promosOn(after, r, n.day, show?.payload.cardId)),
       ...(typeof show?.payload.closerLift === 'number' ? { closerLift: show.payload.closerLift } : {}),
     };
   });
+  if (mode === 'live') recordPairWeeks(nights, before, r, crowd?.estimate);
   const cancelled = r.events.filter((e) => e.type === 'show_cancelled').map((e) => `${e.day ?? ''} · ${townIn(after, String(e.payload.townId))}`);
   const budget = r.events.find((e) => e.type === 'event_budget');
   // The week's mail: what arrived during it, what's on the desk the next morning (a Saturday's clipping, Codex R13), and
@@ -347,7 +454,7 @@ export function weekReport(before: World, r: TickResult): WeekReport {
   // The Television Bids (D197): the counter, the answers and the new market's Saturday, in the order they happened.
   const offerOf = (id: string) => after.bids?.offers.find((o) => o.id === id);
   const bids = r.events.filter((e) => e.type.startsWith('tv_bid_')).map((e) => bidsEventLine(e.type, e.payload, (id) => offerOf(id)?.name ?? id,
-    (offer, term) => offerOf(offer)?.counters.find((c) => c.id === term)?.label ?? term, after.market?.name ?? 'the new market', (wk) => `week ${calendarWeek(wk).weekOfYear}`)).filter((x): x is string => !!x);
+    (offer, term) => offerOf(offer)?.counters.find((c) => c.id === term)?.label ?? term, after.market?.name ?? 'the new market', (wk) => `week ${calendarWeek(wk).weekOfYear}`, after.bids?.deadline)).filter((x): x is string => !!x);
   const last = r.events.filter((e) => e.type === 'title_change' || e.type === 'title_vacated').at(-1);
   const champ = !last ? undefined : { kind: last.type === 'title_change' ? 'new' as const : 'vacant' as const, name: last.type === 'title_change' ? nameIn(after, String(last.payload.to)) : null, title: String(last.payload.title ?? 'championship') };
   const titleChanges: TitleChange[] = r.events.filter((e) => e.type === 'title_change' && typeof e.payload.to === 'string' && e.payload.matchId !== undefined)
@@ -370,8 +477,13 @@ export function weekReport(before: World, r: TickResult): WeekReport {
       return [];
     }),
   } : undefined;
-  const tv = tvOf(after, r.events);
+  const tv = tvOf(after, r.events, mode);
+  const changes = rosterEvents(r.events);
+  // Only the name goes to print. A minor knock or a change of opponents alone is no injury story.
+  const injury = r.events.find(e => e.type === 'injury' && e.participants[0] && e.payload.unavailableRestOfWeek === true);
   return {
+    ...(injury ? { injured: nameIn(after, injury.participants[0]) } : {}),
+    ...(changes.length ? { rosterEvents: changes } : {}),
     ...(title.length ? { title } : {}),
     ...(visitor.length ? { visitor } : {}),
     ...(bids.length ? { bids } : {}),
@@ -381,7 +493,7 @@ export function weekReport(before: World, r: TickResult): WeekReport {
     ...(champ ? { champ } : {}),
     ...(titleChanges.length ? { titleChanges } : {}),
     ...(prem.lines.length ? { premises: prem.lines } : {}),
-    week: r.summary.calendar.week, label: weekLabel(r.summary.calendar.week), nights, cancelled, cashBefore: r.summary.openingCash, cashAfter: r.summary.closingCash,
+    week: r.summary.calendar.week, label: weekLabel(r.summary.calendar.week, true, r.summary.calendar.quietMonday), nights, cancelled, cashBefore: r.summary.openingCash, cashAfter: r.summary.closingCash,
     budget: budget ? { production: Number(budget.payload.production), promotion: Number(budget.payload.promotion), ...(budget.payload.change ? { adjusted: true } : {}) } : null, folded: after.status === 'folded' || !after.promotion, items: [...(tv?.letters ?? []), ...prem.clips, ...items], feudsEnded,
   };
 }
@@ -393,7 +505,7 @@ export function weekReport(before: World, r: TickResult): WeekReport {
  */
 export function premisesOf(before: World, events: readonly SimEvent[], after: World): { lines: PremiseLine[]; clips: WeekReport['items'] } {
   const lines: PremiseLine[] = [], clips: WeekReport['items'] = [];
-  const masthead = paperName(after.towns[0]?.name ?? 'Harbor City');
+  const masthead = paperName(after.towns[0]?.name ?? HOME_TOWN);
   for (const e of events) {
     if (e.type !== 'heat' || typeof e.payload.premise !== 'string' || !(PREMISE_KINDS as readonly unknown[]).includes(e.payload.premise) || e.participants.length !== 2) continue;
     const [a, b] = [e.participants[0]!, e.participants[1]!], k = pairKey(a, b);
@@ -439,7 +551,7 @@ export const FINISH_TEXT: Record<string, string> = { clean: 'clean', dirty: 'dir
  * The week's television (D166, D172), from its events: the rundown of the episode, the station's judgement, and its
  * letters to the owner (the offer, the halfway review, the renewal), filed in the Inbox like the rest of the mail.
  */
-export function tvOf(after: World, events: readonly SimEvent[]): { week: WeekTv; letters: WeekReport['items'] } | null {
+export function tvOf(after: World, events: readonly SimEvent[], mode: 'live' | 'rebuild' = 'live'): { week: WeekTv; letters: WeekReport['items'] } | null {
   const offer = events.find((e) => e.type === 'tv_offer'), ep = events.find((e) => e.type === 'tv_episode');
   const judged = events.find((e) => e.type === 'tv_review' || e.type === 'tv_renewal');
   const answer = events.find((e) => e.type === 'tv_answer'), off = events.find((e) => e.type === 'tv_cancelled');
@@ -457,7 +569,9 @@ export function tvOf(after: World, events: readonly SimEvent[]): { week: WeekTv;
     date: dateFull(nightDate(week, 'Mon')), subject, paragraphs, taken: dir.taken,
   }));
   const letters: MailItem[] = [];
-  const week: WeekTv = { station, ...(network ? { network: true } : {}) };
+  // The slot it aired in: a network's; in the Television Bids the home station's Saturday half-hour (the bug release's review).
+  const slot = airSlot(network ? after.tv!.network!.slot.label : null, !!after.bids);
+  const week: WeekTv = { station, ...(network ? { network: true } : {}), ...(slot ? { slot } : {}) };
   if (offer) {
     const p = offer.payload as { reach: Record<string, number>; offered?: number; from: number; review: number; decide: number; until: number; production: number; pilotFee: number; fee: number };
     const towns = Object.entries(p.reach).filter(([, r]) => r > 0).sort((a, b) => b[1] - a[1]).map(([id]) => townIn(after, id));
@@ -477,6 +591,7 @@ export function tvOf(after: World, events: readonly SimEvent[]): { week: WeekTv;
       second?: { wrestlers: [string, string]; winnerId: string | null; finish: string; starsRaw: number | null; decisive: boolean } | null };
     const boutOf = (x: NonNullable<typeof p.bout>) => ({ a: nameIn(after, x.wrestlers[0]), b: nameIn(after, x.wrestlers[1]), winner: x.winnerId ? nameIn(after, x.winnerId) : null, finish: x.finish, stars: x.starsRaw, decisive: x.decisive });
     week.episode = {
+      ...(mode === 'live' && after.promotion ? { commentator: nameIn(after, after.promotion.staff.announcer.id) } : {}),
       day: p.day, town: townIn(after, p.townId), pickedBy: p.pickedBy, audience: p.audience, production: p.production, rights: p.rights,
       bout: p.bout ? boutOf(p.bout) : null,
       ...(p.second !== undefined ? { second: p.second ? boutOf(p.second) : null } : {}),

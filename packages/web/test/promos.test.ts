@@ -98,7 +98,7 @@ describe('the words', () => {
   it('a promo row reads speaker, target, focus, tone, minutes and place', () => {
     const p: PromoDraft = { id: 'p', wrestlerId: 'c', targetId: 'd', focus: 'match', tone: 'heat', at: { after: 'm1' } };
     expect(promoRowWords(p, nameOf, boutName, C)).toBe('Promo · The Weasel on Sunny Sam Hale · sells the match · heat · 3 min · after Graves–Radford');
-    expect(promoRowWords({ id: 'q', wrestlerId: 'g', focus: 'self', tone: 'over', at: { before: 'm3' } }, nameOf, boutName, C)).toBe('Promo · Moody · sells himself · gets over · 3 min · before Kane–Lusk');
+    expect(promoRowWords({ id: 'q', wrestlerId: 'g', focus: 'self', tone: 'over', at: { before: 'm3' } }, nameOf, boutName, C)).toBe('Promo · Moody · a self-promo · gets over · 3 min · before Kane–Lusk');
     expect(promoRowWords({ id: 'r' }, nameOf, boutName, C)).toBe('Promo · no speaker yet · 3 min');
   });
   const effect = (x: Partial<PromoEffect>): PromoEffect => ({
@@ -106,14 +106,14 @@ describe('the words', () => {
     starPower: 2.2, targetStarPower: -1.1, feud: 'cooled', face: 0, heel: 0.3, ...x,
   });
   it('a result line says what it did to the speaker, the feud and the target', () => {
-    expect(promoResultLine(effect({}), nameOf, 'standard')).toBe('The Weasel\'s promo: his Star Power +2; the feud cooled; Sunny Sam Hale −1 Star Power');
-    expect(promoResultLine(effect({ focus: 'match', starPower: 0.4, targetStarPower: 0, feud: 'built' }), nameOf, 'easy')).toBe('The Weasel\'s promo: his Star Power +0.4; the feud built');
-    expect(promoResultLine(effect({ targetId: null, targetStarPower: 0, feud: 'none' }), nameOf, 'standard')).toBe('The Weasel\'s promo: his Star Power +2');
+    expect(promoResultLine(effect({}), nameOf, 'standard')).toBe('The Weasel\'s promo: Star Power +2; the feud cooled; Sunny Sam Hale −1 Star Power');
+    expect(promoResultLine(effect({ focus: 'match', starPower: 0.4, targetStarPower: 0, feud: 'built' }), nameOf, 'easy')).toBe('The Weasel\'s promo: Star Power +0.4; the feud built');
+    expect(promoResultLine(effect({ targetId: null, targetStarPower: 0, feud: 'none' }), nameOf, 'standard')).toBe('The Weasel\'s promo: Star Power +2');
   });
   it('on Hard the numbers become words', () => {
-    expect(promoResultLine(effect({}), nameOf, 'hard')).toBe('The Weasel\'s promo: his Star Power up a little; the feud cooled; Sunny Sam Hale down a little');
-    expect(promoResultLine(effect({ starPower: 6, targetStarPower: 0, feud: 'none' }), nameOf, 'hard')).toBe('The Weasel\'s promo: his Star Power up a lot');
-    expect(promoResultLine(effect({ starPower: 0.01, targetStarPower: 0, feud: 'none' }), nameOf, 'hard')).toBe('The Weasel\'s promo: his Star Power unchanged');
+    expect(promoResultLine(effect({}), nameOf, 'hard')).toBe('The Weasel\'s promo: Star Power up a little; the feud cooled; Sunny Sam Hale down a little');
+    expect(promoResultLine(effect({ starPower: 6, targetStarPower: 0, feud: 'none' }), nameOf, 'hard')).toBe('The Weasel\'s promo: Star Power up a lot');
+    expect(promoResultLine(effect({ starPower: 0.01, targetStarPower: 0, feud: 'none' }), nameOf, 'hard')).toBe('The Weasel\'s promo: Star Power unchanged');
     expect(starPowerText(0.26)).toBe('+0.3');
     expect(starPowerText(-1.6)).toBe('−2');
     expect(starPowerText(0.02)).toBe('+0');
@@ -128,7 +128,7 @@ describe('the promo ends on the page (D218)', () => {
     segmentId: 's', cardId: 'c', wrestlerId: 'c', targetId: 'd', focus: 'match', tone: 'heat', at: 'after', anchorId: 'm3', placed: true, ran: true, nights: 3,
     starPower: 0.4, targetStarPower: 0, feud: 'built', face: 0, heel: 0.3, ...x,
   });
-  const towns: Record<string, string> = { t1: 'Millbrook', t2: 'Eastport', t3: 'Harbor City' };
+  const towns: Record<string, string> = { t1: 'Millbrook', t2: 'Eastport', t3: 'Port Quinlan' };
   const townOf = (id: string) => towns[id] ?? id;
   it('the editor\'s line: Normal the numbers, Easy the range, Hard the words', () => {
     const o = { opener: { low: 0.031, mid: 0.062, high: 0.094 }, closer: 0.02, towns: ['Millbrook'] };
@@ -139,7 +139,7 @@ describe('the promo ends on the page (D218)', () => {
     expect(spotLine('closes', 'easy', o)).toBe('Closes the show: next crowd in Millbrook +0% to +2%');
     expect(spotLine('closes', 'hard', o)).toBe('Closes the show: sends the crowd home wanting the next show');
     // The loop's closer lifts every town the card plays.
-    expect(spotLine('closes', 'standard', { ...o, towns: ['Millbrook', 'Eastport', 'Harbor City'] })).toBe('Closes the show: next crowd in Millbrook, Eastport and Harbor City +2%');
+    expect(spotLine('closes', 'standard', { ...o, towns: ['Millbrook', 'Eastport', 'Port Quinlan'] })).toBe('Closes the show: next crowd in Millbrook, Eastport and Port Quinlan +2%');
     // No forecast for the first bout: the words.
     expect(spotLine('opens', 'standard', { ...o, opener: null })).toBe('Opens the show: warms the house for the first bout');
     // At an end but not counting there (D211's rule: the speaker, or before a bout his target, is in it): what it needs.
@@ -161,13 +161,13 @@ describe('the promo ends on the page (D218)', () => {
   });
   it('the result line names the lift where it landed', () => {
     expect(promoResultLine(effect({ at: 'before', anchorId: 'm1', opened: 0.0214 }), nameOf, 'standard', townOf))
-      .toBe('The Weasel\'s promo: his Star Power +0.4; the feud built; opened the show, first bout +0.02★');
+      .toBe('The Weasel\'s promo: Star Power +0.4; the feud built; opened the show, first bout +0.02★');
     expect(promoResultLine(effect({ closed: { lift: 0.02, towns: ['t1', 't2'] } }), nameOf, 'easy', townOf))
-      .toBe('The Weasel\'s promo: his Star Power +0.4; the feud built; closed the show, next crowd +2% in Millbrook and Eastport');
+      .toBe('The Weasel\'s promo: Star Power +0.4; the feud built; closed the show, next crowd +2% in Millbrook and Eastport');
     expect(promoResultLine(effect({ at: 'before', anchorId: 'm1', opened: 0.0214 }), nameOf, 'hard', townOf))
-      .toBe('The Weasel\'s promo: his Star Power up a little; the feud built; opened the show, warmed the house for the first bout');
+      .toBe('The Weasel\'s promo: Star Power up a little; the feud built; opened the show, warmed the house for the first bout');
     expect(promoResultLine(effect({ closed: { lift: 0.02, towns: ['t3'] } }), nameOf, 'hard', townOf))
-      .toBe('The Weasel\'s promo: his Star Power up a little; the feud built; closed the show, sent the crowd home wanting the next show');
+      .toBe('The Weasel\'s promo: Star Power up a little; the feud built; closed the show, sent the crowd home wanting the next show');
     // Without a town namer the IDs stand; a promo that didn't go on lifted nothing.
     expect(promoResultLine(effect({ closed: { lift: 0.02, towns: ['t3'] } }), nameOf, 'standard')).toMatch(/next crowd \+2% in t3$/);
     expect(promoResultLine(effect({ ran: false, nights: 0, starPower: 0, feud: 'none', opened: 0 }), nameOf, 'standard')).toBe('The Weasel\'s promo didn\'t go on: The Weasel wasn\'t there');
@@ -227,10 +227,11 @@ describe('the drafts and the card (Task 7)', () => {
       { id: 'p2', wrestlerId: 'g', focus: 'self', tone: 'heat' },
     ]);
   });
-  it('a rebuilt card carries each promo to its pairing\'s new bout; a pairing gone leaves it unplaced', () => {
-    const to = [{ id: 'n1', wrestlers: ['c', 'd'] }, { id: 'n2', wrestlers: ['a', 'g'] }];
+  it('a rebuilt card carries each promo to its pairing\'s new bout; a pairing gone leaves it unplaced, marked as its bout having left', () => {
+    const to = [{ id: 'n1', wrestlers: ['c', 'd'] }, { id: 'm1', wrestlers: ['a', 'g'] }];
     const out = remapPromos([{ id: 'p1', wrestlerId: 'c', at: { before: 'm2' } }, { id: 'p2', wrestlerId: 'a', at: { after: 'm1' } }], bouts, to);
-    expect(out).toEqual([{ id: 'p1', wrestlerId: 'c', at: { before: 'n1' } }, { id: 'p2', wrestlerId: 'a' }]);
+    expect(out).toEqual([{ id: 'p1', wrestlerId: 'c', at: { before: 'n1' } }, { id: 'p2', wrestlerId: 'a', left: true }]);
+    expect(remapPromos([{ id: 'p3', wrestlerId: 'c', left: true, at: { after: 'm2' } }], bouts, to)).toEqual([{ id: 'p3', wrestlerId: 'c', at: { after: 'n1' } }]);
   });
   it('a target who left the card is dropped, and named', () => {
     const r = fitTargets([{ id: 'p1', wrestlerId: 'a', targetId: 'g' }, { id: 'p2', wrestlerId: 'g', targetId: 'c' }, { id: 'p3', wrestlerId: 'e', targetId: 'g' }], new Set(['a', 'b', 'c', 'd']));

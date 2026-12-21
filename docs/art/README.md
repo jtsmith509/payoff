@@ -1,0 +1,69 @@
+# Payoff art direction
+
+**Approved by the owner on December 18, 2026 · D237 · Backlog 101**
+
+Paint Port Quinlan Wrestling as a **1952 American sports magazine with the expression and movement of hand-painted
+animation**. The people should look as though they could work this circuit. You should be able to see the brush.
+
+Use all four paintings below for every new piece and revision, from a portrait or ticket to a moving sequence.
+Look at them before drawing and compare the result at playing size. Use the closest scene as the starting point.
+The four full-size PNGs here are the approved references. Earlier sketches and the art currently in the game
+give way to these pictures wherever the visual direction differs.
+
+## Millbrook Armory
+
+![People crossing a slushy street toward the lit doors of the brick armory, with a bridge and mills beyond.](references/millbrook-armory.png)
+
+**Place, light and colour.** The wet street, turned-up collars and shift of light at the door tell us what the
+night feels like. The bridge and mills tell us where we are. Keep the winter greys, worn brick and dark coats
+quiet enough for two bulbs to lead the eye. Give each town its own landmarks, weather and viewpoint. A summer
+matinee can have its own colours and still use light this selectively.
+
+## Bill Stroud and Jake Slade · fist to the chest
+
+![Stroud watches Slade as the fist meets the chest. Slade leans away with one hand coming up.](references/stroud-slade-chest-strike.png)
+
+**Expression and contact.** Follow the line from the shoulder to the fist. The space between the two heads,
+the raised hand and the bend of the back sell the impact. Stroud's concentration comes through in the eyes
+and closed mouth. Keep the natural jaw and spare marks around the brow. Avoid a jutting chin, clenched rows
+of teeth and comic bursts.
+
+## Bill Stroud and Jake Slade · forearm strike
+
+![Stroud closes the distance. The forearm crosses Slade's upper chest and the fist clears the shoulder.](references/stroud-slade-forearm-strike.png)
+
+**Likeness through movement.** The same two wrestlers are recognizable at close quarters. Draw the head, neck
+and shoulders together under one light, with the eyes turned into the action. Match skin, edges and shadows
+across any layers. Keep the point of contact clear. A referee needs a convincing place to stand and a view of
+the action. Both of these tight shots leave the referee out of frame.
+
+## Wrestling on Channel 6
+
+![Beside a television camera marked 6, the interviewer raises an eyebrow as the wrestler leans into the microphone.](references/wrestling-on-channel-6.png)
+
+**Character and storytelling.** The camera, microphone and rope identify the story even with the title covered.
+The lifted brow and half-smile give the exchange its timing. Paint hair in groups and faces in a few broad
+planes of light and shade. Let expression come from eye contact, posture and the shape of a mouth. Keep the
+subdued red robe and tally light as accents. Avoid glassy eyes, pore detail, plastic shine and exaggerated features.
+
+## Applying the direction
+
+- **Draw a specific moment.** Vary the subject, distance and angle across the title, storylines and venues.
+  Use period photographs to check details of clothing, equipment and streets. Keep the people and venues fictional.
+- **Keep the paint simple.** Use opaque gouache, visible strokes, matte surfaces and selective colour. Let skin
+  tones stay distinct under the same light. Check that darker skin and hair separate from the stands. Avoid
+  blanket brown washes, electric highlights, glowing edges and uniform artificial wear.
+- **Carry it into print.** A publicity portrait can still use two inks and a ticket can be letterpress.
+  Preserve the same drawing, light and character when changing the printing process. Keep variable names,
+  prices, dates and results in the game's type. Preserve interface contrast in both palettes.
+- **Check the actual frame.** Compare the crop on a laptop and phone. A face should read at roster size,
+  a move should read in silhouette and a story should read before the title appears. For motion, check both
+  full speed and a paused frame. Follow the gaze, neck, hands, masks and rope overlaps through the movement.
+  Keep a strong still for Motion off.
+
+## Production briefs
+
+Use the [portrait](PORTRAIT-BRIEF.md), [scene](SCENE-BRIEF.md), [finish](FINISH-BRIEF.md) and
+[flash](FLASH-BRIEF.md) briefs for dimensions, layers, naming and delivery. The paintings above govern the
+look. Keep these references outside the game assets. Adapting a picture for play, changing how faces are
+assembled or replacing a set belongs to its own design and review.

@@ -1,3 +1,4 @@
+import { withPose, type Pose } from './ringside-poses';
 /**
  * The painted finish's plan (pure): from a ring moment's two wrestlers and the shipped index, the files to load and the
  * draw steps for the moment painting and the result painting, or the reason to fall back to the pixel shot. The steps
@@ -28,9 +29,9 @@ export type DrawStep =
   | { op: 'layer'; layer: Layer; fadeAt?: number }
   | { op: 'tint'; layer: Layer; colour: string }
   | { op: 'head'; head: Head; place: FigureBuild['head'] };
-export interface PaintingPlan { id: string; steps: DrawStep[] }
+export interface PaintingPlan { id: string; steps: DrawStep[]; pose?: Pose }
 /** What a painting shows, as a string: the reveal key with the two plans' draw steps (fighters, heads, trunks, house, cage), so two bouts that share a reveal key but not a picture never share a cache entry. */
-export const drawnKey = (key: string, plans: readonly PaintingPlan[]): string => `${key}|${JSON.stringify(plans.map((p) => [p.id, p.steps]))}`;
+export const drawnKey = (key: string, plans: readonly PaintingPlan[]): string => `${key}|${JSON.stringify(plans.map((p) => [p.id, p.steps, p.pose]))}`;
 export type FinishPlan = { ok: true; files: string[]; moment: PaintingPlan; result: PaintingPlan } | { ok: false; reason: string };
 
 const WOMEN: readonly Build[] = ['lean', 'strong'];
@@ -76,7 +77,7 @@ function paint(r: Resolved, input: FinishInput, who: { a: Dressed; b: Dressed },
   }
   steps.push({ op: 'layer', layer: p.ropes });
   if (input.cage && p.cage) steps.push({ op: 'layer', layer: p.cage });
-  return { id: p.id, steps };
+  return withPose({ id: p.id, steps }, who.a, who.b, input.house === 'light', input.cage ? p.cage : undefined);
 }
 
 const filesOf = (steps: DrawStep[], into: Set<string>) => {

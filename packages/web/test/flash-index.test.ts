@@ -11,7 +11,7 @@ const ART = join(__dirname, '../art/flashes');
 const DIR = join(ART, 'derived');
 const idx = JSON.parse(readFileSync(join(DIR, 'index.json'), 'utf8')) as FlashIndex;
 const manifest = JSON.parse(readFileSync(join(ART, 'manifest.json'), 'utf8')) as { flashes: { id: string; kind: string; sound: string }[] };
-const IDS: FlashId[] = ['lockup', 'strike', 'hold', 'nearfall', 'comeback', 'cheat', 'bell', 'chop', 'mat', 'count', 'crowd'];
+const IDS: FlashId[] = ['lockup', 'strike', 'hold', 'nearfall', 'comeback', 'cheat', 'bell', 'chop', 'mat', 'count', 'crowd', 'crowd-hush', 'crowd-two'];
 const BUILDS = ['light', 'heavy', 'giant', 'lean', 'strong'];
 const doc = (text: string | null) => ({ getElementById: (id: string) => (id === 'flash-data' && text !== null ? { textContent: text } : null) });
 
@@ -36,7 +36,7 @@ describe('flashBase', () => {
 describe('the committed derived index', () => {
   const frames = IDS.map((id) => [id, idx.frames[id]] as const);
 
-  it('is 720 x 432 and holds all eleven frames, each with its manifest sound and kind', () => {
+  it('is 720 x 432 and holds all thirteen frames, each with its manifest sound and kind', () => {
     expect(idx.size).toEqual([720, 432]);
     expect(Object.keys(idx.frames).sort()).toEqual([...IDS].sort());
     for (const m of manifest.flashes) {
@@ -52,6 +52,14 @@ describe('the committed derived index', () => {
       expect(f.figures && f.ref && f.order).toBeTruthy();
       for (const side of ['a', 'b'] as const) expect(Object.keys(f.figures![side]).sort()).toEqual([...BUILDS].sort());
     }
+  });
+
+  it('holds the Regulars\' two crowd inserts, each with a thin version', () => {
+    expect(idx.frames['crowd-hush']).toMatchObject({ kind: 'insert', sound: 'hush' });
+    expect(idx.frames['crowd-hush'].thin).toBeTruthy();
+    expect(idx.frames['crowd-two']).toMatchObject({ kind: 'insert', sound: 'groan' });
+    expect(idx.frames['crowd-two'].thin).toBeTruthy();
+    expect(idx.frames.crowd.sound).toBe('pop');
   });
 
   it('has the women\'s inserts for the chop and the mat', () => {

@@ -1,6 +1,6 @@
 /**
  * The civil calendar under the simulation's weeks (I202). The simulation counts 52 weeks a year in months of 4, 4 and 5
- * weeks; the printed pieces and the desk give each night a real date. Year 1 is 1952 in both scenarios (Harbor City
+ * weeks; the printed pieces and the desk give each night a real date. Year 1 is 1952 in both scenarios (Port Quinlan
  * Wrestling was founded in 1946), and each simulation year opens on the Monday on or before January 1 that year, so
  * every week keeps its weekday and every big Saturday (the fourth week of its month) falls in the month the game calls
  * it, in every year (any opening Monday from December 11 to January 3 would; this one keeps New Year's in week 1). The
@@ -52,9 +52,11 @@ export const dateFull = (d: Date): string => `${MONTH_LONG[d.getUTCMonth()]} ${d
 export const dayDate = (d: Date): string => `${DAY_SHORT[dow(d)]} ${dateShort(d)}`;
 /** "Saturday" */
 export const dayName = (d: Date): string => DAY_LONG[dow(d)]!;
+/** The night a week opens on: Monday, or Tuesday in a career's quiet first week. */
+export const firstNightOf = (_week: number, quietMonday?: boolean): Weekday => (quietMonday ? 'Tue' : 'Mon');
 /** A week's nights, Monday to Saturday: "Nov. 17–22, 1952", or "Oct. 27–Nov. 1, 1952" across a month. */
-export function weekSpan(week: number): string {
-  const a = nightDate(week, 'Mon'), b = nightDate(week, 'Sat');
+export function weekSpan(week: number, quietMonday?: boolean): string {
+  const a = nightDate(week, firstNightOf(week, quietMonday)), b = nightDate(week, 'Sat');
   const end = a.getUTCMonth() === b.getUTCMonth() ? String(b.getUTCDate()) : dateShort(b);
   return a.getUTCFullYear() === b.getUTCFullYear() ? `${dateShort(a)}–${end}, ${b.getUTCFullYear()}` : `${dateLong(a)}–${dateLong(b)}`;
 }

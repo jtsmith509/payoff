@@ -5,7 +5,7 @@
  * attractions, never results, finishes or forecasts. A substitution on the night leaves the bill as it was and shows as
  * a change of bill beside it. Pure: no DOM or storage, tested directly.
  */
-import { STIPULATION_RULES, type MatchBooking } from '@payoff/engine';
+import { HOME_TOWN, STIPULATION_RULES, type MatchBooking } from '@payoff/engine';
 import type { WeekReport } from './report';
 import { isoDay, saturdayOf } from './civil';
 
@@ -13,11 +13,11 @@ import { isoDay, saturdayOf } from './civil';
 export interface Venue { name: string; street: string; bell: string; doors: string }
 
 /**
- * The Harbor Circuit's five buildings (I202): the town's one venue, with the street a fan would look for and when the
+ * The Tidewater Circuit's five buildings (I202): the town's one venue, with the street a fan would look for and when the
  * doors open and the first bout starts. Any other town gets a plain auditorium on Main Street.
  */
 export const VENUES: Readonly<Record<string, Venue>> = Object.freeze({
-  'T-A': { name: 'Harbor City Memorial Hall', street: 'Water Street at Pier Road', bell: '8:30 P.M.', doors: '7:30' },
+  'T-A': { name: `${HOME_TOWN} Memorial Hall`, street: 'Water Street at Pier Road', bell: '8:30 P.M.', doors: '7:30' },
   'T-B': { name: 'Millbrook Armory', street: 'Mill Street and Canal', bell: '8:30 P.M.', doors: '7:30' },
   'T-C': { name: 'Fairview Sports Arena', street: 'Route 9, east of the fairgrounds', bell: '8:30 P.M.', doors: '7:30' },
   'T-D': { name: 'Cedar Falls Legion Hall', street: 'Main and Third', bell: '8:15 P.M.', doors: '7:15' },
@@ -30,7 +30,7 @@ export interface BillBout {
   /** The card's match ID, to set the night's actual bout beside it. */
   id: string;
   a: string; b: string; ids: [string, string];
-  /** "FOR THE HARBOR CITY HEAVYWEIGHT CHAMPIONSHIP" */
+  /** "FOR THE PORT QUINLAN HEAVYWEIGHT CHAMPIONSHIP" */
   title?: string;
   /** "STEEL CAGE" */
   stip?: string;
@@ -43,6 +43,7 @@ export interface BillBout {
 }
 /** A Saturday's bill as the promotion put it out. */
 export interface ShowBill {
+  crew?: 1;
   v: 1;
   week: number;
   kind: 'big' | 'tentpole';
@@ -87,7 +88,7 @@ export interface BillSource {
 export function billOf(matches: readonly Pick<MatchBooking, 'id' | 'wrestlers' | 'title' | 'stip'>[], src: BillSource, advertised = true): ShowBill {
   const used = new Set<string>();
   return {
-    v: 1, week: src.week, kind: src.kind, date: isoDay(saturdayOf(src.week)), townId: src.townId, town: src.town, venue: venueOf(src.townId, src.town), capacity: src.capacity,
+    v: 1, crew: 1, week: src.week, kind: src.kind, date: isoDay(saturdayOf(src.week)), townId: src.townId, town: src.town, venue: venueOf(src.townId, src.town), capacity: src.capacity,
     price: src.price, promotion: src.promotion, short: src.short, ...(src.event ? { event: src.event } : {}), ...(src.slogan ? { slogan: src.slogan } : {}), advertised,
     bouts: matches.slice().reverse().map((m) => {
       const title = src.title(m as MatchBooking), premise = src.premise?.(m.wrestlers[0], m.wrestlers[1])?.find((l) => !used.has(l));
@@ -112,10 +113,12 @@ export interface BillChange { id: string; was: [string, string]; now: [string, s
 export function billChanges(bill: ShowBill, rep: WeekReport | undefined): BillChange[] {
   const night = rep?.nights.find((n) => n.kind !== 'loop');
   if (!night || !bill.advertised) return [];
+  // Older packed reports kept the wrestlers but dropped bout IDs. A missing ID cannot prove a cancellation.
+  const keyed = night.matches.every(m => !!m.id);
   const out: BillChange[] = [];
   for (const b of bill.bouts) {
     const ran = night.matches.find((m) => m.id === b.id);
-    if (!ran) { out.push({ id: b.id, was: [b.a, b.b], now: null }); continue; }
+    if (!ran) { if (keyed) out.push({ id: b.id, was: [b.a, b.b], now: null }); continue; }
     const same = ran.ids ? ran.ids.every((x) => b.ids.includes(x)) : ran.a === b.a && ran.b === b.b || ran.a === b.b && ran.b === b.a;
     if (!same) out.push({ id: b.id, was: [b.a, b.b], now: [ran.a, ran.b] });
   }
@@ -132,7 +135,7 @@ export function billFromReport(rep: WeekReport, base: Omit<ShowBill, 'v' | 'week
   const townId = night.townId ?? '';
   return {
     v: 1, week: rep.week, kind: night.kind === 'tentpole' ? 'tentpole' : 'big', townId, town: night.town, venue: venueOf(townId, night.town), capacity: night.capacity,
-    ...base, advertised: false,
+    ...base, ...(night.crew ? { crew: night.crew } : {}), advertised: false,
     bouts: night.matches.slice().reverse().map((m, k) => ({ id: m.id ?? `m${k}`, a: m.a, b: m.b, ids: m.ids ?? ['', ''] })),
   };
 }
@@ -141,7 +144,7 @@ const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object
 const isStr = (x: unknown): x is string => typeof x === 'string';
 /** A saved bill, kept only if whole. */
 export function validShowBill(x: unknown): x is ShowBill {
-  if (!isObj(x) || x.v !== 1 || !Number.isInteger(x.week) || (x.kind !== 'big' && x.kind !== 'tentpole') || !isStr(x.date) || !/^\d{4}-\d{2}-\d{2}$/.test(x.date)) return false;
+  if (!isObj(x) || x.v !== 1 || (x.crew !== undefined && x.crew !== 1) || !Number.isInteger(x.week) || (x.kind !== 'big' && x.kind !== 'tentpole') || !isStr(x.date) || !/^\d{4}-\d{2}-\d{2}$/.test(x.date)) return false;
   if (!isStr(x.townId) || !isStr(x.town) || !Number.isInteger(x.capacity) || !Number.isInteger(x.price) || !isStr(x.promotion) || !isStr(x.short) || typeof x.advertised !== 'boolean') return false;
   const v = x.venue;
   if (!isObj(v) || !isStr(v.name) || !isStr(v.street) || !isStr(v.bell) || !isStr(v.doors)) return false;

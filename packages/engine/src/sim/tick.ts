@@ -4,9 +4,9 @@ import { BAND_EDGES } from '../core/grades';
 import { cents, type Cents } from '../core/money';
 import { assertFinite, clamp } from '../core/numeric';
 import { RngStream, openStreams, seedIndexedStream, snapshotStreams } from '../core/rng';
-import { counterDraw, counterChance, counterGap, counterPoints, counterProblem, dealFor, isShort, jumpedForMoney, jumpOffice, marketOf, moodOf, nextSigning, payrollOf, shortfall, underpayPull, worthOf, type RenewalAnswer } from '../econ/payroll';
-import { RAISE_CLEAR_WEEKS, nextSaturdayHouses, renewalPolicy, seedSaturdayHouses } from '../ai/owner';
-import { showRevenue, payoffDialForArchetype, payoffPool, splitPayoffs, rent, hallFee, travel, production, retainer, staffSalaries, promotionSpend, overhead, isValidPrice, payoffPct as payoffPctOf } from '../econ/settlement';
+import { committedPoints, offerablePoints, counterDraw, counterChance, counterGap, counterPoints, counterProblem, dealFor, isShort, jumpedForMoney, jumpOffice, marketOf, moodOf, nextSigning, payrollOf, shortfall, underpayPull, worthOf, type RenewalAnswer } from '../econ/payroll';
+import { RAISE_CLEAR_WEEKS, nextSaturdayHouses, renewalPolicy, renewalRoom, seedSaturdayHouses } from '../ai/owner';
+import { showRevenue, payoffDialForArchetype, payoffPool, splitPayoffs, gatePayoff, type PayoffRecipient, rent, hallFee, travel, production, retainer, staffSalaries, promotionSpend, overhead, isValidPrice, payoffPct as payoffPctOf } from '../econ/settlement';
 import { MEETINGS_KEPT, divisionOf } from '../model/types';
 import type { AllocationShare, Card, Division, SegmentBooking, EventBudget, FinishType, MatchBooking, MatchOutcome, Character, PastProspect, PhaseChoices, PoolEntry, Promotion, Relationship, ShowRecord, Town, WeekCards, Weekday, WeekRecord, WrestlerState, WrestlerStatus, YearRecord, YearToDate } from '../model/types';
 import { affinityMatchDelta, coopPrivate, heatValue, heatWeek, pairKey, affinityDrift, type PairWeek, type PairWeekMatch } from '../rel/relationships';
@@ -284,10 +284,11 @@ export function tick(world: World, ctx: TickContext): TickResult {
     if ((x.awayWeeksLeft ?? 0) > 0) x.awayWeeksLeft = (x.awayWeeksLeft ?? 0) - 1;
     else { x.status = 'active'; delete x.awayWeeksLeft; x.returnedWeek = cal.week; emit('returned', null, [id], {}); }
   }
-  // Deals (D156, D157), economy-1 worlds only: the market this week, from the books so far.
-  const payroll = world.economy ? payrollOf(world.economy) : null;
+  // Personal deals (D156, D157). Economy 2 commits points against the gate instead of weighting a pool.
+  const pointLimit = world.economy?.version === 2 ? c.CONTRACT_POINT_CAP : undefined;
+  const payroll = world.economy ? payrollOf(world.economy, c) : null;
   const market = payroll ? marketOf(world, payroll) : 1;
-  if (payroll) for (const id of roster) if (!w(id).deal && !w(id).attraction?.deal) throw new Error(`tick: ${id} is on an economy-1 roster without a deal`);
+  if (payroll) for (const id of roster) if (!w(id).deal && !w(id).attraction?.deal) throw new Error(`tick: ${id} is on a personal-deal roster without a deal`);
   let rosterPrecedent = promo0.rosterPrecedent;
   /** Do Business events (§4.12–4.13), applied after the week's per-match updates and shocks (§6.3 order). */
   const dbEvents = new Map<string, number>();
@@ -380,12 +381,13 @@ export function tick(world: World, ctx: TickContext): TickResult {
   }
   talentPool = talentPool.filter((e) => cal.week - e.arrivedWeek < c.UNSIGNED_WEEKS);
 
-  // Owner decisions (§7.1): price, then at most one roster move, from his view (brief §3.9).
+  // Owner decisions (§7.1): price, then roster changes, from the office view (brief §3.9).
   const ownerId = promo0.staff.owner.id;
   const ownerSkill = promo0.staff.owner.grades.talentEvaluation / 100;
   const ownerEntry = (id: string): OwnerRosterEntry => {
     const x = w(id);
     const g = x.grades;
+    const terms = payroll && characters[id] && (x.deal || !x.attraction?.deal) ? worthOf(world.identity.seed, x, characters[id]!, market, payroll) : null;
     return Object.freeze({
       id, name: x.ringName ?? x.name, ...(x.ringName && x.ringName !== x.name ? { legalName: x.name } : {}), starPower: x.starPower, status: x.status,
       ...(mixed ? { division: divisionOf(characters[id]) } : {}),
@@ -404,9 +406,10 @@ export function tick(world: World, ctx: TickContext): TickResult {
         book.peek(promo0.staff.booker.id, id, 'face', g.face.value, promo0.staff.booker.grades.talentEvaluation / 100),
         book.peek(promo0.staff.booker.id, id, 'heel', g.heel.value, promo0.staff.booker.grades.talentEvaluation / 100)),
       ...(x.turnedWeek !== undefined ? { turnedWeek: x.turnedWeek, turnShare: turnShare(x.turnedWeek, cal.week, c) } : {}),
-      ...(x.deal && payroll ? { deal: Object.freeze({ guarantee: x.deal.guarantee, points: x.deal.points, endsWeek: x.deal.endsWeek, worth: worthOf(world.identity.seed, x, characters[id]!, market, payroll).guarantee, weeksShort: x.weeksShort ?? 0 }) } : {}),
+      ...(x.deal && terms ? { deal: Object.freeze({ guarantee: x.deal.guarantee, points: x.deal.points, endsWeek: x.deal.endsWeek, worth: terms.guarantee, weeksShort: x.weeksShort ?? 0 }) } : {}),
+      ...(x.deal && terms && pointLimit !== undefined ? { raisePoints: terms.points } : {}),
       // A prospect's ask (D157): the deal he'd sign for this week, shown before you sign him.
-      ...(!x.deal && !x.attraction?.deal && payroll && characters[id] ? { ask: Object.freeze((({ guarantee, points }) => ({ guarantee, points }))(worthOf(world.identity.seed, x, characters[id]!, market, payroll))) } : {}),
+      ...(!x.deal && terms ? { ask: Object.freeze(terms) } : {}),
       ...(payroll && x.pendingDeparture && x.leaving === 'not_renewed' ? { leaving: true as const } : {}),
     });
   };
@@ -415,6 +418,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const ownerView: OwnerView = Object.freeze({
     calendar: cal, cash: promo0.cash, ticketPrice: promo0.ticketPrice, archetype: promo0.staff.owner.archetype, owner: promo0.staff.owner.grades,
     payoffPct: payoffPctOf(payoffDialForArchetype(promo0.staff.owner.archetype), c),
+    ...(pointLimit !== undefined ? { pointLimit } : {}),
     roster: Object.freeze(roster.map(ownerEntry)),
     pool: Object.freeze(talentPool.map((e) => ownerEntry(e.id))),
     history: world.history,
@@ -559,7 +563,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     decidedAny = true;
   }
   let ownerViewNow: OwnerView = decidedAny ? Object.freeze({ ...ownerView, roster: Object.freeze(roster.map(ownerEntry)) }) : ownerView;
-  // Renewals (D156, D157), economy-1 worlds only: each deal that ends this week, settled before the owner's other
+  // Renewals (D156, D157), under personal deals: each deal that ends this week, settled before the owner's other
   // decisions and before booking, in deal-key order. He asks for his worth now (it can be less than he has). The owner
   // accepts, counters or lets him go; a counter is taken by one draw keyed by the expiring deal, so the same counter gets
   // the same answer on a reload. Accepted guarantees are committed as they're signed, so the next renewal sees them. A
@@ -584,14 +588,18 @@ export function tick(world: World, ctx: TickContext): TickResult {
       const situation = Object.freeze({ wrestlerId: id, deal: from, ask: Object.freeze({ guarantee: ask.guarantee, points: ask.points }), holdsTitle: promo0.title?.holder === id, committed, mood: moodOf(x.promoterLoyalty) });
       const a: RenewalAnswer = hooks.renewalDecision ? hooks.renewalDecision({ constants: c, view: ownerViewNow, situation }) : renewalPolicy(ownerViewNow, situation, c, payroll);
       const base = { key: from.key, signedWeek: from.signedWeek, ask: ask.guarantee, askPoints: ask.points, from: from.guarantee, fromPoints: from.points };
+      const room = renewalRoom(ownerViewNow, id);
       if (a.kind === 'accept') {
+        if (ask.points > room) throw new DecisionRejected('renewal', key, `tick: the new deal exceeds the point limit. Up to ${room} points are available.`);
         x.deal = ask;
         committed += ask.guarantee - from.guarantee;
         emit('deal', null, [ownerId, id], { kind: 'renewed', how: 'accepted', ...base, newKey: ask.key, guarantee: ask.guarantee, points: ask.points, endsWeek: ask.endsWeek });
       } else if (a.kind === 'counter') {
         const problem = counterProblem(ask, a);
         if (problem) throw new DecisionRejected('renewal', key, `tick: the counter to ${id}: ${problem}`);
+        if (pointLimit !== undefined && offerablePoints(a.points) !== a.points) throw new DecisionRejected('renewal', key, 'tick: offer points to the nearest hundredth');
         const points = counterPoints(ask, a.points);
+        if (points > room) throw new DecisionRejected('renewal', key, `tick: the counter exceeds the point limit. Up to ${room} points are available.`);
         const p = counterChance({ promoterLoyalty: x.promoterLoyalty, loyalty: traitValue(characters[id]!, 'loyalty'), gap: counterGap(ask, { guarantee: a.guarantee, points }, payroll) }, payroll);
         const offer = { guarantee: a.guarantee, points: a.points };
         if (counterDraw(world.identity.seed, from.key) < p) {
@@ -627,16 +635,23 @@ export function tick(world: World, ctx: TickContext): TickResult {
     saturdayBy = decisions.saturdayBy ?? 'owner';
   }
   if (saturdayPrice !== promo0.saturdayPrice && world.admission) emit('price_change', null, [ownerId], { saturday: true, from: promo0.saturdayPrice ?? null, to: saturdayPrice ?? null });
-  if (decisions.release !== null) {
-    const id = decisions.release;
+  // All releases precede signings. Check the combined commitments only once, after raises replace old deals.
+  const rosterChanges = (first: string | null, rest: readonly string[] = []): string[] => {
+    if (rest.length && (first === null || pointLimit === undefined)) throw new DecisionRejected('owner', 'owner', 'tick: additional roster changes need a first move and the new contract rules');
+    return first === null ? [] : [first, ...rest];
+  };
+  const releases = rosterChanges(decisions.release, decisions.extraReleases);
+  const hires = rosterChanges(decisions.hire, decisions.extraHires);
+  if (new Set([...releases, ...hires]).size !== releases.length + hires.length) throw new DecisionRejected('owner', 'owner', 'tick: the same wrestler appears twice in the roster changes');
+  for (const id of releases) {
     if (!roster.includes(id) || w(id).status !== 'active') throw new DecisionRejected('owner', 'owner', `tick: the owner can't release ${id}: not an active roster wrestler`);
+    if (pointLimit !== undefined && (w(id).leaving || !w(id).deal)) throw new DecisionRejected('owner', 'owner', `tick: the owner can't release ${id} from a visiting or departing contract`);
     w(id).status = 'released';
     roster = roster.filter((x) => x !== id);
     gone.add(id);
     emit('release', null, [ownerId, id], { wrestlerId: id });
   }
-  if (decisions.hire !== null) {
-    const id = decisions.hire;
+  for (const id of hires) {
     if (!talentPool.some((e) => e.id === id) || !wrestlers[id]) throw new DecisionRejected('owner', 'owner', `tick: the owner can't hire ${id}: not in the talent pool`);
     // While the opening allowance lasts (D135), a signing draws its tier's charge from it, and can't overdraw it.
     const charge = allowance ? chargeFor(w(id), allowance) : null;
@@ -684,7 +699,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
       emit('move_change', null, [ownerId, sw.id], { wrestlerId: sw.id, from: m0.id, to: sw.move });
     }
   }
-  // Raises mid-term (D163), economy 1 only: re-signed at his worth now for a new term, his weeks short cleared. The
+  // Raises mid-term (D163), under personal deals: re-signed at his worth now for a new term, his weeks short cleared. The
   // grievance already taken from his loyalty fades as it does; the raise stops the pull.
   const raises = decisions.raises ?? [];
   if (raises.length && !payroll) throw new DecisionRejected('owner', 'owner', 'tick: raises need personal deals');
@@ -699,6 +714,10 @@ export function tick(world: World, ctx: TickContext): TickResult {
     x.deal = ask;
     delete x.weeksShort;
     emit('deal', null, [ownerId, id], { kind: 'renewed', how: 'raised', key: from.key, signedWeek: from.signedWeek, ask: ask.guarantee, askPoints: ask.points, from: from.guarantee, fromPoints: from.points, newKey: ask.key, guarantee: ask.guarantee, points: ask.points, endsWeek: ask.endsWeek });
+  }
+  if (pointLimit !== undefined) {
+    const points = committedPoints(roster.map(w));
+    if (points > pointLimit) throw new DecisionRejected('owner', 'owner', `tick: the roster commits ${points} points, over the ${pointLimit} point limit`);
   }
   // The December event budget (D98, D109) [override O103]: committed in the first build week, paid at once, at most the cash on hand.
   let eventBudget: EventBudget | null = promo0.eventBudget && promo0.eventBudget.year === cal.year ? promo0.eventBudget : null;
@@ -743,7 +762,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   }
   // The first championship (D168): commissioned by the owner, vacant until its crowning night.
   if (decisions.commission) {
-    const problems = commissionProblems(decisions.commission, cal.week, title);
+    const problems = commissionProblems(decisions.commission, cal.week, title, world.career);
     if (problems.length) throw new DecisionRejected('owner', 'owner', `tick: the owner can't commission that championship: ${problems[0]}`);
     title = commissionTitle(decisions.commission);
     emit('title_commissioned', null, [ownerId], { titleId: titleIdOf(title), title: title.name, crowning: title.crowning });
@@ -1175,7 +1194,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     const onCard = new Set(card.flatMap((m) => m.wrestlers));
     const townHere: Town = town;
     const slotOf = new Map(card.flatMap((m, k) => m.wrestlers.map((id) => [id, k] as const)));
-    const recipients: Array<{ id: string; wPos: number; starPower: number }> = [];
+    const recipients: PayoffRecipient[] = [];
     /** Promos placed after a bout (D211), run once its result is in; and tonight's heat lift on the bouts a promo sells. */
     const afterBout = new Map<string, SegmentBooking[]>();
     const lift = new Map<string, number>();
@@ -1249,7 +1268,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
       const tw = toneWeek.get(who) ?? { face: 0, heel: 0 };
       toneWeek.set(who, { face: tw.face + d.face, heel: tw.heel + d.heel });
       // Paid for the night as the opener, under his own deal's points; a visiting star is paid his own terms (D192).
-      if (slot === undefined && !onCard.has(who) && !locked.matches.some((m) => m.wrestlers.includes(who)) && !w(who).attraction?.deal) {
+      if (slot === undefined && !onCard.has(who) && !w(who).attraction?.deal &&
+        (pointLimit !== undefined ? !recipients.some((r) => r.id === who) : !locked.matches.some((m) => m.wrestlers.includes(who)))) {
         const x = w(who);
         recipients.push({ id: who, wPos, starPower: frozen.wrestlers[who]?.starPower ?? x.starPower, ...(payroll ? { points: x.deal!.points } : {}) });
       }
@@ -1419,8 +1439,11 @@ export function tick(world: World, ctx: TickContext): TickResult {
     const rev = showRevenue({ attendance, ticketPrice: price }, c);
     post('gate', rev.gate, night.day, town.id);
     post('concessions', rev.concessions, night.day, town.id);
-    const pool = payoffPool(rev.gate, payoffDial, c, promo0.staff.owner.grades.negotiation);
-    for (const p of splitPayoffs(pool, recipients)) post('payoff', cents(-p.amount), night.day, town.id, p.id);
+    const payments = pointLimit === undefined
+      ? splitPayoffs(payoffPool(rev.gate, payoffDial, c, promo0.staff.owner.grades.negotiation), recipients)
+      : recipients.sort((a, b) => byId(a.id, b.id)).map((r) => ({ id: r.id, amount: gatePayoff(rev.gate, r.points!) }));
+    const pool = cents(payments.reduce((sum, p) => sum + p.amount, 0));
+    for (const p of payments) post('payoff', cents(-p.amount), night.day, town.id, p.id);
     const rentC = rent(rev.gate, c, hallFee(world.halls, town.capacity));
     const travelC = travel(recipients.length + 2, promo0.staff.owner.grades.financialMgmt, c);
     const prodC = production(promo0.dials.production, c);
@@ -1868,7 +1891,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     const pay: Record<string, number> = {};
     for (const e of ledger) if (e.party && (e.account === 'payoff' || e.account === 'retainer' || e.account === 'guarantee' || e.account === 'attraction_fee')) pay[e.party] = (pay[e.party] ?? 0) - e.amount;
     const payRank = rankPercentile(roster.map((id) => ({ id, v: pay[id] ?? 0 })));
-    // Underpay (D157), economy-1 worlds only: how far his guarantee is under his worth this week; past the grace period
+    // Underpay (D157), under personal deals: how far his guarantee is under his worth this week; past the grace period
     // it pulls his Promoter Loyalty in place of the pay-rank term, and the pay-caused share of the loss is kept (fading
     // with §6.6's reversion) so a departure can be told apart as a jump for money.
     const pull: Record<string, number> = {};
@@ -1954,7 +1977,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     // The event budget's movements, gross (Codex, I138): a refund is neither negative spending nor recurring income.
     oneTime: cents(-ledger.filter((e) => e.account === 'event_budget').reduce((a, e) => a + Math.min(0, e.amount), 0)),
     ...((x) => (x > 0 ? { oneTimeIn: cents(x) } : {}))(ledger.filter((e) => e.account === 'event_budget').reduce((a, e) => a + Math.max(0, e.amount), 0)),
-    // In an economy-1 world (D156), the guarantees inside `pay`, so the office's payroll receipt splits it exactly.
+    // Under personal deals (D156), the guarantees inside `pay`, so the office's payroll receipt splits it exactly.
     ...(payroll ? { guarantees: cents(-ledger.filter((e) => e.account === 'guarantee').reduce((a, e) => a + e.amount, 0)) } : {}),
   });
   // The office's Saturday record (the 0.54.0 review), under the admission rules only: each town's last two Saturdays.

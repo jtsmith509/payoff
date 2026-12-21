@@ -134,6 +134,8 @@ export function portraitParts(id: string, o: PortraitOptions = {}) {
 /** A flat head-and-shoulders portrait (viewBox 64×64). */
 let paintedSource: ((id: string) => PaintedRef | null) | null = null;
 /** Where painted portraits come from (BACKLOG 76): the page sets it once a game is open; null draws every face. */
+/** A wrestler's painted bust as the page's own picture (a data URI), or null without one: for pictures set inside a scene (the Regulars' set). */
+export function paintedBust(id: string): string | null { return paintedSource?.(id)?.bust ?? null; }
 export function setPaintedSource(fn: ((id: string) => PaintedRef | null) | null): void {
   paintedSource = fn;
 }
@@ -292,8 +294,25 @@ export function mapSvg(key: string, towns: readonly MapTown[]): string {
 
 // ---- title, scenario, venue and clipping art -----------------------------------------------
 
-/** The title's backdrop: a lit ring under the lights, flat and quiet behind the wordmark. */
-export function titleArtSvg(): string {
+/**
+ * Where the title draws its tall painting (the Regulars, spec §3, BACKLOG 92): landscape screens from 4:3 through 16:9
+ * (width ÷ height ≤ 1.8), and only where the menu sits on the painting (880px and wider, D222), so a small landscape
+ * screen keeps the strip with its menu in view.
+ */
+export const TALL_TITLE_QUERY = '(orientation: landscape) and (max-aspect-ratio: 9/5) and (min-width: 880px)';
+
+/**
+ * The title's backdrop: a lit ring under the lights, flat and quiet behind the wordmark. `'tall'` is the 4:3 painting for
+ * screens nearer square (BACKLOG 92), its own 680 × 510 units covered and left-aligned, so the steps and the lights stay
+ * and its right 42% is the menu's; without that painting it is the strip.
+ */
+export function titleArtSvg(variant: 'strip' | 'tall' = 'strip'): string {
+  const tall = variant === 'tall' ? sceneOf('title-tall') : null;
+  if (tall) {
+    // The slice is centred (YMid is 50%); cutting the top 8 units centres it near 53% on 4:3 to 16:9 boxes, the steps kept.
+    return `<svg class="title-art painted tall" viewBox="0 8 680 502" preserveAspectRatio="xMinYMid slice" aria-hidden="true" focusable="false">`
+      + `<image href="${tall.base}" x="0" y="0" width="680" height="510" preserveAspectRatio="none"/></svg>`;
+  }
   const sc = sceneOf('title');
   if (sc) {
     // The whole painting, its right 42% left quiet for the wordmark the title screen lays over it (SCENE-BRIEF; the
@@ -344,10 +363,10 @@ export function clippingPhotoSvg(_key: string, subjects: ReadonlyArray<{ id: str
 // ---- the Lamplight Classic's show art (D131 J5) ---------------------------------------------------
 
 export interface PosterInfo {
-  /** "HARBOR CITY WRESTLING" and the crest's initials. */
+  /** "PORT QUINLAN WRESTLING" and the crest's initials. */
   promotion: string;
   short: string;
-  /** "Harbor City", "Lamplight Classic" (the event's name split at the home town). */
+  /** "Port Quinlan", "Lamplight Classic" (the event's name split at the home town). */
   town: string;
   event: string;
   /** "Saturday, December · week 51" and "4,000 seats". */
@@ -362,7 +381,7 @@ export interface PosterInfo {
 /** The Lamplight Classic's colours (D151): cream type and the skyline, aged gold for the bands and rules, on oxblood. */
 const P_INK = '#f1e6cf', P_RED = '#c6a15b', P_PAPER = '#582a33';
 
-/** Harbor City's skyline and harbour, flat, in two colours, across `w` at baseline `y`. */
+/** Port Quinlan's skyline and harbour, flat, in two colours, across `w` at baseline `y`. */
 function skyline(w: number, y: number, scale: number): string {
   const r = seeded('harbor-skyline');
   let x = 0, out = '';
@@ -386,7 +405,7 @@ const halftone = (id: string) => `<defs><pattern id="${id}" width="7" height="7"
 const F = 'font-family="Big Shoulders Display, Arial Narrow, sans-serif" font-weight="800"';
 
 /**
- * The foot of the Classic's deluxe bill (Show File slice 3): Harbor City's skyline and harbour in cream and gold, on the
+ * The foot of the Classic's deluxe bill (Show File slice 3): Port Quinlan's skyline and harbour in cream and gold, on the
  * sheet's own oxblood (viewBox 600×104). Decoration: the bill above it carries every fact.
  */
 export function classicSkylineSvg(): string {
@@ -404,7 +423,7 @@ function paintedSkyline(href: string, x0: number, x1: number, bottom: number, h:
 
 /**
  * The Lamplight Classic's poster (D131 J5, D151): a two-colour letterpress fight poster in cream and aged gold on oxblood, the
- * main event set in type, Harbor City's skyline and harbour, no faces. `wide` for the booking screen's header, `tall`
+ * main event set in type, Port Quinlan's skyline and harbour, no faces. `wide` for the booking screen's header, `tall`
  * for the result (with a RESULT stamp when `result` is given), `tile` for a calendar cell.
  */
 /**
@@ -474,7 +493,7 @@ export function classicPosterSvg(p: PosterInfo, variant: 'wide' | 'tall' | 'tile
   return `${s}</svg>`;
 }
 
-// ---- Harbor City on a Saturday night (D152): the world in pixels --------------------------------------------------
+// ---- Port Quinlan on a Saturday night (D152): the world in pixels --------------------------------------------------
 
 /**
  * A 3×5 pixel font for signs in the pixel world (D152): capitals, digits and a little punctuation. Each glyph is five
@@ -547,7 +566,7 @@ function signText(text: string, x: number, y: number, fill: string): string {
 /** A marquee's name for a wrestler: the last word of the ring name, without its quotes, in capitals ("STEADY" SAM CALDER → CALDER). */
 export const marqueeName = (name: string): string => (name.replace(/["“”]/g, '').trim().split(/\s+/).at(-1) ?? name).toUpperCase();
 
-/** How a Saturday night at the Harbor City arena looks: the promise before it, or the crowd it drew against the hall. */
+/** How a Saturday night at the Port Quinlan arena looks: the promise before it, or the crowd it drew against the hall. */
 export type VenueState = 'before' | 'light' | 'strong' | 'sellout';
 /**
  * The crowd's state from the hall's own capacity (D152): a sellout only on the actual result, a strong crowd from two
@@ -623,7 +642,7 @@ function pixelSnow(r: () => number, w: number, h: number, n: number): string {
 }
 
 /**
- * The Harbor City arena before the show, painted (BACKLOG 76, scenes): the same frame and crop as the pixels (the
+ * The Port Quinlan arena before the show, painted (BACKLOG 76, scenes): the same frame and crop as the pixels (the
  * building in the left 160 units), the snow variant in December, the marquee's bulbs and two walkers as layers the page
  * animates as before, and the bill set on the marquee and ARENA down the blade. Every state draws the same painting: the
  * game shows only the night before.
@@ -639,7 +658,7 @@ function paintedVenue(sc: SceneEntry, v: VenueSceneInfo): string {
 }
 
 /**
- * The Harbor City arena on a Saturday night (D152), in pixels (viewBox 160×90, drawn at whole pixels): a narrow brick
+ * The Port Quinlan arena on a Saturday night (D152), in pixels (viewBox 160×90, drawn at whole pixels): a narrow brick
  * front, a tall vertical sign, the marquee with the bill, and a ticket booth set off to the left. Always the same angle, so
  * it's recognisable at thumbnail size. The state changes the street: before the show the lights are on and the window's
  * ready; a light crowd leaves stretches of empty sidewalk; a strong one queues at the booth and the doors open on a warm
@@ -784,7 +803,7 @@ export interface ArenaInsideInfo {
   belt?: boolean;
 }
 /**
- * The Harbor City arena from inside on the night (D167 slice 1), in pixels (viewBox 200×90): one fixed shot from the
+ * The Port Quinlan arena from inside on the night (D167 slice 1), in pixels (viewBox 200×90): one fixed shot from the
  * back corner, the ring lit in the middle, ringside rows in front of it, a raked side stand on the left and the far stand
  * across the back. The house filled is the night's attendance over the hall's capacity, seat for seat in a stable order
  * (ringside, the side stand front to back, the far stand from the floor up), so a light house leaves the back rows red
@@ -921,6 +940,8 @@ export interface RoadSceneInfo {
   /** The route sign's two lines, in capitals the pixel font draws: the day, and the town. */
   day: string;
   town: string;
+  /** The hall, the painted sign's third line (Ringside A06); the pixel sign keeps its two lines. */
+  hall?: string;
   /** What a screen reader hears. */
   label: string;
   /** Snow on the ground and falling (December). */
@@ -936,14 +957,14 @@ export function roadSceneSvg(v: RoadSceneInfo): string {
   const sc = sceneOf('road');
   if (sc) {
     // painted (BACKLOG 76, scenes): the car and its beam drive in together, as the pixels' `rd-car` group does
-    return `<svg class="venue-scene road-scene painted" viewBox="0 0 ${sc.units[0]} ${sc.units[1]}" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${esc(v.label)}">`
+    return `<svg class="venue-scene road-scene painted" viewBox="0 0 ${sc.units[0]} ${sc.units[1]}" preserveAspectRatio="xMaxYMid slice" role="img" aria-label="${esc(v.label)}">`
       + sceneImage(v.snow ? sc.variants.snow ?? sc.base : sc.base, sc)
       + `<g class="rd-car">${sceneLayer(sc, 'beam', 'rd-beam')}${sceneLayer(sc, 'car')}</g>`
-      + `${sceneWords(sc, 'route', [v.day, v.town])}</svg>`;
+      + `${sceneWords(sc, 'route', v.hall ? [v.day, v.town, v.hall] : [v.day, v.town])}</svg>`;
   }
   const r = seeded(`road:${v.key}`);
   const W = 200, H = 48;
-  let s = `<svg class="venue-scene road-scene" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" shape-rendering="crispEdges" role="img" aria-label="${esc(v.label)}">`;
+  let s = `<svg class="venue-scene road-scene" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMaxYMid slice" shape-rendering="crispEdges" role="img" aria-label="${esc(v.label)}">`;
   s += `<rect width="${W}" height="${H}" fill="${RD.sky[0]}"/><rect y="12" width="${W}" height="10" fill="${RD.sky[1]}"/><rect y="22" width="${W}" height="10" fill="${RD.sky[2]}"/>`;
   for (let k = 0; k < 18; k++) s += `<rect x="${Math.floor(r() * W)}" y="${Math.floor(r() * 20)}" width="1" height="1" fill="${RD.star}" opacity="${(0.35 + r() * 0.65).toFixed(2)}"/>`;
   s += `<rect x="24" y="5" width="4" height="4" fill="${RD.moon}"/><rect x="23" y="6" width="1" height="2" fill="${RD.moon}"/><rect x="28" y="6" width="1" height="2" fill="${RD.moon}"/><rect x="25" y="5" width="2" height="1" fill="${RD.sky[0]}"/>`;
@@ -981,7 +1002,7 @@ export interface MarqueeSide { was: string; now?: string }
 export interface MarqueeSwapInfo {
   /** Seeds the brickwork's stars and the crate's letters. */
   key: string;
-  /** The marquee's top line ("HCW WRESTLING"), and the main event's two sides, left and right of VS. */
+  /** The marquee's top line ("PQW WRESTLING"), and the main event's two sides, left and right of VS. */
   top: string;
   left: MarqueeSide;
   right: MarqueeSide;
@@ -989,7 +1010,7 @@ export interface MarqueeSwapInfo {
   label: string;
 }
 /**
- * The marquee substitution (D167 slice 3), a close-up of the Harbor City marquee in pixels (viewBox 150×60): the main
+ * The marquee substitution (D167 slice 3), a close-up of the Port Quinlan marquee in pixels (viewBox 150×60): the main
  * event as it stands after a change of bill, with a ladder against the marquee and the billed name's letters down in a
  * crate on the sidewalk. Each side of VS is set from the middle outward, so a change on one side never moves the other.
  * For the reveal, the page animates `mq-old` (the billed letters, coming down), `mq-hand` (an arm with a letter, from
@@ -1110,7 +1131,7 @@ const SH = {
 /**
  * An empty small-town hall at dusk (D154), for the sandbox: a squat cinder-block hall with a striped awning, CIVIC HALL
  * over the door, one window lit and a letter board out front saying OPENING NIGHT. Nobody's there yet. Cooler and plainer
- * than the Harbor City arena, and drawn in the same pixels, so it can be a second venue later.
+ * than the Port Quinlan arena, and drawn in the same pixels, so it can be a second venue later.
  */
 export function smallHallSvg(v: { key: string; label: string; width?: number; snow?: boolean }): string {
   const W = v.width ?? 160;
@@ -1295,7 +1316,7 @@ const BD = {
   clap: '#c9c2b2', clapLo: '#a39c8c', white: '#e4e0d4', whiteLo: '#bdb8aa', shingle: '#4a3a32', red: '#9c3b30', blue: '#2f4a6e',
   smoke: '#9aa5b4', lamp: '#ffe3a3',
 };
-/** The sky, the far hills and firs, the lot and the road behind every building but Harbor City's (as the small hall's). */
+/** The sky, the far hills and firs, the lot and the road behind every building but Port Quinlan's (as the small hall's). */
 function duskStreet(r: () => number, W: number): string {
   let s = `<rect width="${W}" height="90" fill="${SH.sky[0]}"/><rect y="26" width="${W}" height="20" fill="${SH.sky[1]}"/><rect y="46" width="${W}" height="26" fill="${SH.sky[2]}"/>`;
   for (let k = 0; k < Math.round((8 * W) / 160); k++) s += `<rect x="${Math.floor(r() * W)}" y="${Math.floor(r() * 24)}" width="1" height="1" fill="${SH.star}" opacity="${(0.3 + r() * 0.4).toFixed(2)}"/>`;
@@ -1324,7 +1345,7 @@ const PAINTED_BUILDINGS: Readonly<Record<string, { scene: string; words: Readonl
  * One of the circuit's buildings at dusk (D161 world cards), in the pixel world's frame (viewBox 160×90): each a
  * different silhouette and one detail to remember. The Millbrook Armory's crenellated towers and its drill-hall arch;
  * the Fairview Sports Arena's Quonset roof and its roller-skating board; the Cedar Falls Legion Hall's long low siding
- * and the flag out front; the Lone Pine Grange Hall's gable and the wood stove's smoke. Harbor City's arena has its own
+ * and the flag out front; the Lone Pine Grange Hall's gable and the wood stove's smoke. Port Quinlan's arena has its own
  * scene (`harborVenueSvg`); any other town gets the small hall.
  */
 export function buildingSvg(townId: string, label: string, width = 160): string {
@@ -1412,4 +1433,14 @@ export function buildingSvg(townId: string, label: string, width = 160): string 
   const px = W - 8;
   s += `</g><rect x="${px}" y="18" width="2" height="54" fill="${SH.pole}"/><rect x="${px - 4}" y="20" width="10" height="1" fill="${SH.pole}"/><path d="M0 26Q${Math.round(W / 2)} 34 ${px + 1} 20.5" stroke="${SH.pole}" stroke-width=".6" fill="none" shape-rendering="auto"/>`;
   return `${s}</svg>`;
+}
+
+/** An empty wire letter tray on the desk (audit pass 2): the Inbox with nothing in it. Decorative. */
+export function trayArt(): string {
+  return '<svg viewBox="0 0 160 72" width="160" height="72" aria-hidden="true" focusable="false">'
+    + '<path d="M14 30 L30 62 H130 L146 30" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/>'
+    + '<path d="M30 62 L36 68 H124 L130 62" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" opacity=".6"/>'
+    + '<g stroke="currentColor" stroke-width="1.4" opacity=".45">'
+    + [42, 58, 74, 90, 106, 122].map((x) => `<line x1="${x - 8}" y1="34" x2="${x - 2}" y2="60"/>`).join('')
+    + '</g><line x1="8" y1="30" x2="152" y2="30" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>';
 }

@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { Relationship, WeekCards } from '@payoff/engine';
-import { blockedStarts, blockedWords, bookedDeclarations, endedPairs, feudBlockers, feudDeskCards, feudOrigin, foldLines, labelsOf, offScriptWeek, startCandidates, validFeudDesk } from '../src/feud-table';
+import { classicField, classicNotice, needsEveryWeek, blockedStarts, startedThisWeek, blockedWords, bookedDeclarations, endedPairs, feudBlockers, feudDeskCards, feudOrigin, feudsEmpty, foldLines, labelsOf, offScriptWeek, startCandidates, statusWords, validFeudDesk } from '../src/feud-table';
 import type { FeudScript } from '../src/plans';
 
 const rel = (a: string, b: string, o: Partial<Relationship> = {}): Relationship => ({
@@ -178,13 +178,13 @@ describe('blockedStarts', () => {
   const script = (a: string, b: string, start: number, end: number, o: Partial<FeudScript> = {}): FeudScript => ({ id: `${a}-${b}-${end}`, who: [a, b], start, end, beats: {}, ...o });
   const rels = [rel('c', 't', { program: prog({ how: 'declared', by: 'booker' }) }), rel('c', 'r')];
   it("a storyline whose start has come, not yet running, that one feud each keeps from starting", () => {
-    expect(blockedStarts([script('c', 'r', 41, 51, { headliner: true })], rels, [], 41)).toEqual([{ a: 'c', b: 'r', headliner: true, blockers: [{ who: 'c', a: 'c', b: 't' }] }]);
+    expect(blockedStarts([script('c', 'r', 41, 51, { headliner: true })], rels, [], 41, 4)).toEqual([{ a: 'c', b: 'r', headliner: true, blockers: [{ who: 'c', a: 'c', b: 't' }], lastStart: 47 }]);
   });
   it('not before its start, nor once missed, nor once running, nor when the block is dropped this week', () => {
-    expect(blockedStarts([script('c', 'r', 43, 51)], rels, [], 41)).toEqual([]);
-    expect(blockedStarts([script('c', 'r', 41, 51, { state: 'missed' } as Partial<FeudScript>)], rels, [], 41)).toEqual([]);
-    expect(blockedStarts([script('c', 't', 41, 51)], rels, [], 41)).toEqual([]);
-    expect(blockedStarts([script('c', 'r', 41, 51)], rels, [{ a: 'c', b: 't' }], 41)).toEqual([]);
+    expect(blockedStarts([script('c', 'r', 43, 51)], rels, [], 41, 4)).toEqual([]);
+    expect(blockedStarts([script('c', 'r', 41, 51, { state: 'missed' } as Partial<FeudScript>)], rels, [], 41, 4)).toEqual([]);
+    expect(blockedStarts([script('c', 't', 41, 51)], rels, [], 41, 4)).toEqual([]);
+    expect(blockedStarts([script('c', 'r', 41, 51)], rels, [{ a: 'c', b: 't' }], 41, 4)).toEqual([]);
   });
 });
 
@@ -195,5 +195,65 @@ describe('blockedWords', () => {
   });
   it('both of them in the way', () => {
     expect(blockedWords([{ who: 'c', a: 'c', b: 't' }, { who: 'r', a: 'r', b: 'x' }], nm)).toEqual({ why: 'Condor is still feuding with Tully, and Radford with Kane', act: 'End both feuds' });
+  });
+});
+
+describe('the Feuds screen when it has little to show (audit pass 2)', () => {
+  it('nothing running: Start a feud, or the reason nobody can, or the ended ones', () => {
+    expect(feudsEmpty({ running: 0, ended: 0, candidates: 3 })).toBe('none-start');
+    expect(feudsEmpty({ running: 0, ended: 0, candidates: 0 })).toBe('none-blocked');
+    expect(feudsEmpty({ running: 0, ended: 2, candidates: 3 })).toBe('ended-only');
+    expect(feudsEmpty({ running: 1, ended: 0, candidates: 0 })).toBe('table');
+  });
+  const date = (wk: number) => wk === 43 ? 'Oct. 25' : 'Dec. 20';
+  it('names the first eligible show once, including the Classic, and distinguishes a feud ready today', () => {
+    expect(statusWords('december', 43, 51, date, 'by December')).toEqual(['First eligible Oct. 25', 'fresh-ok']);
+    expect(statusWords('december', 51, 51, date, 'by December')).toEqual(['First eligible Dec. 20', 'fresh-ok']);
+    expect(statusWords('now', 43, 51, date, 'by December')).toEqual(['Ready now · Next show Oct. 25', 'ready']);
+  });
+  it('gives holds, blocks and missed dates priority and invents no show', () => {
+    expect(statusWords('hold', 43, 51, date, 'by December')).toEqual(['On hold', 'peaking']);
+    expect(statusWords('blocked', 43, 51, date, 'by December')).toEqual(["Can't start yet", 'stale']);
+    expect(statusWords('late', 43, 51, date, 'by December')).toEqual(['Not eligible by December', 'stale']);
+    expect(statusWords('december', null, 51, date, 'by December')).toEqual(['Eligible by December', 'fresh-ok']);
+    expect(statusWords('now', null, 51, date, 'by December')).toEqual(['Ready now', 'ready']);
+    expect(statusWords('now', 51, 43, date, 'by the last show')).toEqual(['Ready now', 'ready']);
+  });
+});
+
+describe('the Classic shortlist', () => {
+  it('judges freshness at the show, ignoring a held or ineligible pair, an earlier show and a missing projection', () => {
+    const row = (stale: boolean, canEnd = true, status = 'now') => ({ status, path: [
+      { week: 47, canEnd: true, stale: false }, { week: 51, canEnd, stale },
+    ] });
+    const hot = row(false), late = row(true);
+    expect(classicField([hot, late, row(false, false), row(false, true, 'hold'), { status: 'now', path: [] }], 51))
+      .toEqual({ eligible: [hot, late], fresh: [hot], stale: [late] });
+  });
+  it('offers a start through its last possible week, only with a free pair, and dates the deadline from the minimum', () => {
+    const line = (now: number, minWeeks: number, canStart = true, fresh = 0) =>
+      classicNotice({ now, end: 51, minWeeks, canStart, fresh }, (wk) => `Week ${wk}`);
+    const none = 'No eligible feud will be fresh in December.';
+    expect(line(47, 4)).toBe(`${none} Start one by Week 47.`);
+    expect(line(47, 3)).toBe(`${none} Start one by Week 48.`);
+    expect(line(47, 4, false)).toBe(none);
+    expect(line(48, 4)).toBe(`${none} Too late to start a new feud for the Classic.`);
+    expect(line(48, 4, false, 1)).toBeNull();
+  });
+  it('asks for weekly booking only if qualification needs every remaining week', () => {
+    expect(needsEveryWeek({ start: 47, end: 51, built: 0, minWeeks: 4 })).toBe(true);
+    expect(needsEveryWeek({ start: 46, end: 51, built: 0, minWeeks: 4 })).toBe(false);
+    expect(needsEveryWeek({ start: 50, end: 51, built: 3, minWeeks: 4 })).toBe(true);
+    expect(needsEveryWeek({ start: 50, end: 51, built: 4, minWeeks: 4 })).toBe(false);
+    expect(needsEveryWeek({ start: 50, end: 51, built: 2, minWeeks: 4 })).toBe(false);
+  });
+});
+
+describe('startedThisWeek (Version 229 review)', () => {
+  it('reads the feuds a played week started as its declarations, so a plan check after the run sees them', () => {
+    const before = [rel('a', 'b'), rel('c', 'd', { program: prog() })];
+    const after = [rel('a', 'b', { program: prog({ startWeek: 40, weeks: 0, how: 'declared', by: 'owner' }) }), rel('c', 'd', { program: prog() }), rel('e', 'f', { program: prog({ startWeek: 40, weeks: 0 }) })];
+    expect(startedThisWeek(before, after)).toEqual([{ a: 'a', b: 'b', by: 'owner' }, { a: 'e', b: 'f', by: 'owner' }]);
+    expect(startedThisWeek(after, after)).toEqual([]);
   });
 });

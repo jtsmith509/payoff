@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { loadPinnedConstants } from '@payoff/constants';
 import { DEFAULT_HOOKS, newTitle, resolveTitleMatch, tick, type Card, type MatchBooking, type SimEvent, type World } from '@payoff/engine';
 import { SANDBOX } from '../src/scenarios';
-import { bookingBelt, canBeTitleBout, carriesTitle, keepTitleLegal, legacyDqLine, setTitleBout, titleLine, withTitleMatch } from '../src/title';
+import { bookingBelt, canBeTitleBout, carriesTitle, keepTitleLegal, legacyDqLine, setTitleBout, titleLine, titleNote, withTitleMatch } from '../src/title';
 import { weekReport, type MatchLine, type WeekReport } from '../src/report';
 import { closeYear, packWeek, recordWeek, unpackWeek, validReviews } from '../src/year';
 
@@ -122,6 +122,7 @@ describe('the results and the review', () => {
     expect(titleLine(world, at('title_defense', { holder: 'A', challenger: 'B', winnerId: 'A', finish: 'dq' }))).toMatch(/kept the Heavyweight Championship, beating .+ by disqualification/);
     // a 0.19.0 event without the winner doesn't guess
     expect(titleLine(world, at('title_defense', { holder: 'A', challenger: 'B', finish: 'dq' }))).toMatch(/ended in a disqualification, and a title doesn't change hands on a DQ/);
+    expect(titleLine(world, at('title_defense', { holder: 'A', challenger: 'B', finish: 'draw' }))).toMatch(/draw.*still champion/);
     expect(titleLine(world, at('title_defense', { holder: 'A', challenger: 'B', finish: 'no_contest' }))).toMatch(/ended in a no contest: .+ is still champion/);
     expect(titleLine(world, at('title_defense', { holder: null, challenger: null, finish: 'dq' }))).toMatch(/^The Heavyweight Championship is still vacant/);
     expect(titleLine(world, at('title_vacated', { holder: 'A', reason: 'departed' }, ['A']))).toMatch(/left the promotion: the Heavyweight Championship is vacant/);
@@ -136,5 +137,29 @@ describe('the results and the review', () => {
     expect(validReviews([{ ...review, title: { ...review.title!, changes: 'two' } }])).toBe(false);
     const { title: _t, ...old } = review;
     expect(validReviews([old])).toBe(true);
+  });
+});
+
+// The playtest's High (BACKLOG 95): an assisted card put the title on an undercard bout whose finish changes hands, and
+// the preview said only "title match".
+describe('the preview names what a title bout does to the belt', () => {
+  const m = (plannedWinner: string, finish: MatchBooking['finish'], title = true) => ({ plannedWinner, finish, ...(title ? { title: 't' } : {}) });
+  it('says when the planned result changes hands', () => {
+    expect(titleNote(m('B', 'clean'), 'A')).toBe(' · title match: the title changes hands');
+    expect(titleNote(m('B', 'dirty'), 'A')).toBe(' · title match: the title changes hands');
+  });
+  it('says when it crowns a first champion', () => {
+    expect(titleNote(m('B', 'clean'), null)).toBe(' · title match: a first champion');
+  });
+  it('says a new champion when the empty belt has had one before (the Promotion Mode audit)', () => {
+    expect(titleNote(m('B', 'clean'), null, true)).toBe(' · title match: a new champion');
+  });
+  it("says only 'title match' when the champion keeps it or the finish settles nothing", () => {
+    expect(titleNote(m('A', 'clean'), 'A')).toBe(' · title match');
+    expect(titleNote(m('B', 'dq'), 'A')).toBe(' · title match');
+    expect(titleNote(m('B', 'draw'), null)).toBe(' · title match');
+  });
+  it('says nothing for a bout without the title', () => {
+    expect(titleNote(m('B', 'clean', false), 'A')).toBe('');
   });
 });

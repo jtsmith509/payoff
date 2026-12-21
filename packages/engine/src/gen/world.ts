@@ -1,5 +1,5 @@
 import { withEconomy } from '../econ/payroll';
-import { HARBOR_CITY_PROFILE } from './identity';
+import { HARBOR_CITY_PROFILE, HOME_PROMOTION } from './identity';
 import type { Constants } from '@payoff/constants';
 import { defineEntry } from '../registry/types';
 import { EstimateBook } from '../core/belief';
@@ -154,7 +154,7 @@ export function generateWorld(identity: RunIdentity, c: Constants, opts: Generat
   // 6. promotion
   const promotion: Promotion = {
     id: 'P1',
-    name: `${STANDARD_LOOP[0]!.name} Wrestling`,
+    name: HOME_PROMOTION,
     staff: {
       owner: { id: ownerCh.id, archetype, yearsInBusiness: years[0], grades: deriveOwner(ownerCh, years[0]) },
       booker: { id: bookerCh.id, yearsInBusiness: years[1], grades: deriveBooker(bookerCh, years[1]) },

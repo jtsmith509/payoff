@@ -91,10 +91,10 @@ describe('planFlash', () => {
     expect(i.some((x) => x.op === 'layer' && x.layer === cage)).toBe(false);
   });
 
-  it('returns the burst apart, lists each file once, and keeps heads out of files', () => {
+  it('omits the painted burst, lists each file once, and keeps heads out of files', () => {
     const f = flashes.frames.strike;
     const r = ok(planFlash(f, m1, m2, heads, o));
-    expect(r.burst).toEqual(f.burst);
+    expect(r.burst).toBeNull();
     expect(r.plan.steps.some((x) => x.op === 'layer' && x.layer === f.burst)).toBe(false);
     expect(new Set(r.files).size).toBe(r.files.length);
     expect(r.files).toContain(f.burst!.file);

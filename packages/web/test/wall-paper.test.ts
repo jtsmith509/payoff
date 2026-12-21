@@ -10,7 +10,7 @@ import { fakeSource } from './scene-fixture';
 
 afterEach(() => setSceneSource(null));
 
-const poster: PosterInfo = { promotion: 'Harbor City Wrestling', short: 'HCW', town: 'Harbor City', event: 'Lamplight Classic', date: 'Saturday, December 20', hall: '4,000 seats', main: ['Lefty Logan', 'Bob Tully'] };
+const poster: PosterInfo = { promotion: 'Port Quinlan Wrestling', short: 'PQW', town: 'Port Quinlan', event: 'Lamplight Classic', date: 'Saturday, December 20', hall: '4,000 seats', main: ['Lefty Logan', 'Bob Tully'] };
 
 describe('the office wall', () => {
   it('is the painted bare place, and the belt hanging from the nail once it is announced', () => {
@@ -124,7 +124,7 @@ describe('the Lamplight Classic\'s paper', () => {
 describe('the picture cards', () => {
   it('print on the painted stock when the page passes it, and on plain cream when it doesn\'t', () => {
     const subject: CardSubject = { id: 'a', name: 'Lefty Logan', line: 'Technician', from: 'Pittsburgh, Pennsylvania', height: '6 ft 1 in', weight: '228 lb', pitch: ['One.', 'Two.'], portrait: { alignment: 'face', masked: false, age: 29 } };
-    const [c] = openingSeries([], { week: 17, series: 1, date: '1952-04-26', venue: 'Harbor City Armory', town: 'Harbor City' }, [subject], []);
+    const [c] = openingSeries([], { week: 17, series: 1, date: '1952-04-26', venue: 'Port Quinlan Armory', town: 'Port Quinlan' }, [subject], []);
     const plain = cardFrontSvg(c!, '<g/>', 'Card');
     expect(plain).not.toContain('<image');
     const stock = cardFrontSvg(c!, '<g/>', 'Card', 'data:stock');

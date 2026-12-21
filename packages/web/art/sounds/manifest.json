@@ -836,6 +836,236 @@
           "blob": "ff8459af71ae27d1d789e6d017528fff5e27d2dc"
         }
       ]
+    },
+    {
+      "id": "count-1",
+      "version": "B",
+      "file": "b/count-1.mp3",
+      "master": "b/count-1.wav",
+      "seconds": 0.975,
+      "loop": false,
+      "channels": 1,
+      "made": "The owner's Regulars pack: art/regulars/sound/make_cues.py, cues in art/regulars/sound/cues.json"
+    },
+    {
+      "id": "count-2",
+      "version": "B",
+      "file": "b/count-2.mp3",
+      "master": "b/count-2.wav",
+      "seconds": 1.775,
+      "loop": false,
+      "channels": 1,
+      "made": "The owner's Regulars pack: art/regulars/sound/make_cues.py, cues in art/regulars/sound/cues.json"
+    },
+    {
+      "id": "pencil-tick",
+      "version": "B",
+      "file": "b/pencil-tick.mp3",
+      "master": "b/pencil-tick.wav",
+      "seconds": 0.61,
+      "loop": false,
+      "channels": 1,
+      "made": "The owner's Regulars pack: art/regulars/sound/make_cues.py, cues in art/regulars/sound/cues.json"
+    },
+    {
+      "id": "turnstile",
+      "version": "B",
+      "file": "b/turnstile.mp3",
+      "master": "b/turnstile.wav",
+      "seconds": 1.08,
+      "loop": false,
+      "channels": 1,
+      "made": "The owner's Regulars pack: art/regulars/sound/make_cues.py, cues in art/regulars/sound/cues.json"
+    },
+    {
+      "id": "wire-desk",
+      "version": "B",
+      "file": "b/wire-desk.mp3",
+      "master": "b/wire-desk.wav",
+      "seconds": 2.1,
+      "loop": false,
+      "channels": 1,
+      "made": "The owner's Regulars pack: art/regulars/sound/make_cues.py, cues in art/regulars/sound/cues.json"
+    },
+    {
+      "id": "pop-2",
+      "version": "B",
+      "file": "b/pop-2.mp3",
+      "master": "b/pop-2.wav",
+      "seconds": 2.45,
+      "loop": false,
+      "channels": 2,
+      "made": "make_ringside.py. B pop with new wordless voices and room returns."
+    },
+    {
+      "id": "boos-2",
+      "version": "B",
+      "file": "b/boos-2.mp3",
+      "master": "b/boos-2.wav",
+      "seconds": 2.45,
+      "loop": false,
+      "channels": 2,
+      "made": "make_ringside.py. B boos with new wordless voices and room returns."
+    },
+    {
+      "id": "groan-2",
+      "version": "B",
+      "file": "b/groan-2.mp3",
+      "master": "b/groan-2.wav",
+      "seconds": 2.45,
+      "loop": false,
+      "channels": 2,
+      "made": "make_ringside.py. B groan with new wordless voices and room returns."
+    },
+    {
+      "id": "bump-2",
+      "version": "B",
+      "file": "b/bump-2.mp3",
+      "master": "b/bump-2.wav",
+      "seconds": 1.1904791666666668,
+      "loop": false,
+      "channels": 1,
+      "made": "make_ringside.py. B bump at 84% with a second canvas impact from B bump."
+    },
+    {
+      "id": "chop-2",
+      "version": "B",
+      "file": "b/chop-2.mp3",
+      "master": "b/chop-2.wav",
+      "seconds": 0.43104166666666666,
+      "loop": false,
+      "channels": 1,
+      "made": "make_ringside.py. B chop at 116% with a second canvas impact from B bump."
+    },
+    {
+      "id": "pop-3",
+      "version": "B",
+      "file": "b/pop-3.mp3",
+      "master": "b/pop-3.wav",
+      "seconds": 1.94,
+      "loop": false,
+      "channels": 2,
+      "made": "make_ringside.py. B pop with new wordless voices and room returns."
+    },
+    {
+      "id": "boos-3",
+      "version": "B",
+      "file": "b/boos-3.mp3",
+      "master": "b/boos-3.wav",
+      "seconds": 1.94,
+      "loop": false,
+      "channels": 2,
+      "made": "make_ringside.py. B boos with new wordless voices and room returns."
+    },
+    {
+      "id": "groan-3",
+      "version": "B",
+      "file": "b/groan-3.mp3",
+      "master": "b/groan-3.wav",
+      "seconds": 1.94,
+      "loop": false,
+      "channels": 2,
+      "made": "make_ringside.py. B groan with new wordless voices and room returns."
+    },
+    {
+      "id": "bump-3",
+      "version": "B",
+      "file": "b/bump-3.mp3",
+      "master": "b/bump-3.wav",
+      "seconds": 0.8772083333333334,
+      "loop": false,
+      "channels": 1,
+      "made": "make_ringside.py. B bump at 114% with a second canvas impact from B bump."
+    },
+    {
+      "id": "chop-3",
+      "version": "B",
+      "file": "b/chop-3.mp3",
+      "master": "b/chop-3.wav",
+      "seconds": 0.5618125,
+      "loop": false,
+      "channels": 1,
+      "made": "make_ringside.py. B chop at 89% with a second canvas impact from B bump."
+    },
+    {
+      "id": "protest",
+      "version": "B",
+      "file": "b/protest.mp3",
+      "master": "b/protest.wav",
+      "seconds": 2.33,
+      "loop": false,
+      "channels": 2,
+      "made": "make_ringside.py. B boos and bump under short wordless shouts."
+    },
+    {
+      "id": "effort",
+      "version": "B",
+      "file": "b/effort.mp3",
+      "master": "b/effort.wav",
+      "seconds": 0.48,
+      "loop": false,
+      "channels": 1,
+      "made": "make_ringside.py. Synthesized breath and strain."
+    },
+    {
+      "id": "rope",
+      "version": "B",
+      "file": "b/rope.mp3",
+      "master": "b/rope.wav",
+      "seconds": 0.84,
+      "loop": false,
+      "channels": 1,
+      "made": "make_ringside.py. Synthesized cables, friction and post with B bump."
+    },
+    {
+      "id": "protest-2",
+      "version": "B",
+      "file": "b/protest-2.mp3",
+      "master": "b/protest-2.wav",
+      "seconds": 2.33,
+      "loop": false,
+      "channels": 2,
+      "made": "make_ringside.py. B boos and bump under short wordless shouts."
+    },
+    {
+      "id": "effort-2",
+      "version": "B",
+      "file": "b/effort-2.mp3",
+      "master": "b/effort-2.wav",
+      "seconds": 0.6,
+      "loop": false,
+      "channels": 1,
+      "made": "make_ringside.py. Synthesized breath and strain."
+    },
+    {
+      "id": "rope-2",
+      "version": "B",
+      "file": "b/rope-2.mp3",
+      "master": "b/rope-2.wav",
+      "seconds": 0.84,
+      "loop": false,
+      "channels": 1,
+      "made": "make_ringside.py. Synthesized cables, friction and post with B bump."
+    },
+    {
+      "id": "murmur",
+      "version": "B",
+      "file": "b/murmur.mp3",
+      "master": "b/murmur.wav",
+      "seconds": 2.0,
+      "loop": false,
+      "channels": 2,
+      "made": "make_ringside.py. B house-strong, seats stirring over B groan."
+    },
+    {
+      "id": "count-fast",
+      "version": "B",
+      "file": "b/count-fast.mp3",
+      "master": "b/count-fast.wav",
+      "seconds": 1.2,
+      "loop": false,
+      "channels": 1,
+      "made": "make_ringside.py. B count, three contacts at 98, 503 and 908 ms."
     }
   ],
   "sequences": [
@@ -1444,6 +1674,7 @@
     "A": "Seeded synthesis. No samples or networks.",
     "B": "Only CC0 acoustic recordings. The audience is constructed foley from time-varied, filtered reed and cloth fragments, with handclaps, shoes and flute fragments where credited. No speech, live events, music beds or synthesized A layers. All B sources are converted to mono at 48 kHz before editing, with stereo placement for the crowd, room reflections and final level matching. The blob is the Git SHA-1 of the downloaded WAV. Save each original as its input name for an optional offline rebuild.",
     "masters": "48 kHz, 16-bit PCM. The six sequence prints are MP3. To export their stereo WAVs from the committed masters, run python3 make_sounds.py --mix-wav /tmp/payoff-mixes.",
-    "timing": "Contact times in seconds are 4.00, 7.38, 9.97, 12.49, 13.47, 14.27 and 15.07. The third slap, pop and first finish strike share the final contact."
+    "timing": "Contact times in seconds are 4.00, 7.38, 9.97, 12.49, 13.47, 14.27 and 15.07. The third slap, pop and first finish strike share the final contact.",
+    "ringside": "The Version 239 B additions use original synthesis and the cleared B masters listed in each recipe. The B source credits above apply to the original masters."
   }
 }

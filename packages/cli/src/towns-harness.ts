@@ -2,7 +2,7 @@
  * `sim towns` (D182 release 2, docs/VARIETY-PLAN.md): a town remembers a feud, on matched seeds. Each seed is played six
  * ways from the same start: the three layouts of `sim routes` (the booker alone, the planner's old layout, the booker's
  * routes), each without the town rules and with them. Two worlds, as `sim routes`: Road to December from the takeover to
- * the Classic, judged as the scenario is, and the stock world for a year (premise rules and Harbor City's style in both).
+ * the Classic, judged as the scenario is, and the stock world for a year (premise rules and Port Quinlan's style in both).
  *
  * Read from the events, beside `sim routes`' measures: the town rules' cost (repeated town visits, and the heat exponent
  * they took), and the heat going into each blowoff.

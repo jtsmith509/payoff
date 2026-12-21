@@ -6,7 +6,7 @@ import type { TownInput } from '../model/types';
  * the largest). Fictional names.
  */
 export const STANDARD_LOOP: readonly TownInput[] = Object.freeze([
-  { id: 'T-A', name: 'Harbor City', population: 400_000, capacity: 4_000 },
+  { id: 'T-A', name: 'Port Quinlan', population: 400_000, capacity: 4_000 },
   { id: 'T-B', name: 'Millbrook', population: 150_000, capacity: 2_500 },
   { id: 'T-C', name: 'Fairview', population: 90_000, capacity: 1_800 },
   { id: 'T-D', name: 'Cedar Falls', population: 50_000, capacity: 1_200 },

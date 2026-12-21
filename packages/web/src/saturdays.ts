@@ -3,6 +3,7 @@
  * ask, and the lines that say his terms and his manager's answer. Pure, so it can be tested on its own.
  */
 import { attractionDatesLeft, attractionFee, calendarWeek, lossAgreedFor, managerAnswer, managerProblems, type Attraction, type AttractionDeal, type ManagerAnswer, type VisitorAsk } from '@payoff/engine';
+import { goalMoney } from './story-goals';
 
 /** The Office's draft of the owner's word: a town per Saturday moved (week → town index), the counter, a loss asked. */
 export interface VisitorDraft { towns?: Record<string, number>; counter?: boolean; loss?: string }
@@ -45,8 +46,14 @@ export const visitorDraftOf = (ask: VisitorAsk): VisitorDraft => ({
   ...(ask.counter ? { counter: true } : {}), ...(ask.loss ? { loss: ask.loss.local } : {}),
 });
 
-/** His terms in one line: "$1,000 a date, plus 15% of each gate over $7,000". */
-export const termsText = (d: AttractionDeal): string => `${dollars(d.guarantee)} a date, plus ${Math.round(d.share * 100)}% of each gate over ${dollars(d.over)}`;
+export const termsText = (d: AttractionDeal, counter = false): string =>
+  `${dollars(d.guarantee)} a date plus ${Math.round(d.share * 100)}%${counter ? '' : ' of each gate'} above ${dollars(d.over)}`;
+
+/** The Cards see the Office's answer before the world records it, including on the first date itself. */
+export function bookingTerms(a: Attraction, takeCounter: boolean): string {
+  const changed = takeCounter && counterOpen(a);
+  return termsText(changed ? a.counter! : a.deal!, changed || a.countered);
+}
 
 /** What a gate pays him under these terms. */
 export const feeFor = (d: AttractionDeal, gate: number): number => attractionFee(d, gate as never);
@@ -97,7 +104,7 @@ export function visitorEventLine(p: { wrestlerId?: string; towns?: readonly Sat[
   const who = name(p.wrestlerId ?? '');
   const out: string[] = [];
   for (const t of p.towns ?? []) out.push(`Week ${calendarWeek(t.week).weekOfYear}'s Saturday moved to ${town(t.townIndex)}.`);
-  if (p.counter && p.deal) out.push(`The office took ${who}'s counteroffer: ${termsText(p.deal)}.`);
+  if (p.counter && p.deal) out.push(`The office took ${who}'s counteroffer: ${termsText(p.deal, true)}.`);
   if (p.local !== undefined) out.push(p.agreed ? `${who}'s manager agreed to put ${name(p.local)} over, for ${dollars(p.fee ?? 0)}.` : `${who}'s manager wouldn't put ${name(p.local)} over.`);
   return out.join(' ');
 }
@@ -107,8 +114,22 @@ export function visitorEventLine(p: { wrestlerId?: string; towns?: readonly Sat[
 export const visitorDateLine = (who: string, d: { townName: string; attendance: number; gate: number; fee: number; net: number }, his: string): string =>
   `${who} in ${d.townName}: ${n(d.attendance)} paid ${dollars(d.gate)}; ${his} cut ${dollars(d.fee)}, and the office kept ${d.net < 0 ? '−' : ''}${dollars(Math.abs(d.net))} before production and travel.`;
 
-/** A Star Power gain as the page says it: whole points, signed ("+4", "−16"); a gain that rounds to nothing is "+0". */
-export const gainWords = (gain: number): string => { const g = Math.round(gain); return `${g < 0 ? '−' : '+'}${Math.abs(g)}`; };
+/** Rank raw gains, breaking ties by wrestler ID as the final Saturday does. */
+export function leadingLocal(ids: readonly string[], gain: (id: string) => number): { id: string; gain: number } | undefined {
+  return ids.map((id) => ({ id, gain: gain(id) })).sort((a, b) => b.gain - a.gain || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))[0];
+}
+
+/** Keep whole signed points except when rounding would turn a miss into a qualifying gain. */
+export function gainWords(gain: number, target?: number): string {
+  const whole = Math.round(gain);
+  if (target !== undefined && gain < target && whole >= target) {
+    const tenth = Math.round(gain * 10) / 10;
+    return tenth < target ? `+${tenth}` : `under +${target}`;
+  }
+  return `${whole < 0 ? '−' : '+'}${Math.abs(whole)}`;
+}
+
+export const tourSurplus = (net: number, without: number): string => `${net < without ? '' : '+'}${goalMoney(net - without)}`;
 
 /** One line of the accountant's settlement: money in is positive, money out negative. */
 export interface SettlementRow { readonly key: string; readonly label: string; readonly cents: number }
@@ -136,20 +157,22 @@ export function settlementRows(show: { gate: number; concessions: number; payoff
 
 const ORDINAL = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'];
 const COUNT = ['no', 'one', 'two', 'three', 'four', 'five', 'six'];
-/** The Courier on one of his dates: "Jack Vane drew 4,000 to Harbor City, the second of his three Saturdays here." */
+/** The Courier on one of his dates: "Jack Vane drew 4,000 to Port Quinlan, the second of three Saturdays on the tour." */
 export const courierVisitorLine = (who: string, k: number, of: number, town: string, attendance: number): string =>
-  `${who} drew ${n(attendance)} to ${town}, the ${ORDINAL[k] ?? `${k + 1}th`} of ${COUNT[of] ?? of} Saturdays here.`;
+  `${who} drew ${n(attendance)} to ${town}, the ${ORDINAL[k] ?? `${k + 1}th`} of ${COUNT[of] ?? of} Saturdays on the tour.`;
 /** The Courier on the first Saturday after he left: the house without him, against his average. */
 export const courierAfterLine = (who: string, town: string, attendance: number, withHim: number): string =>
   `The first house without ${who}: ${n(attendance)} in ${town}, against ${n(withHim)} a Saturday during the tour.`;
 
-/** The facts the three endings are written from (the text pilot): money in cents, the date as the calendar says it. */
-export interface SatEndingFacts { money: number; hall: string; without3: number; endDate: string; starGain: number; starHouse: number; town: string; townHouse: number }
+/** Both money and the takeover price are in cents. Older saves can lack the original ticket price. */
+export interface SatEndingFacts { money: number; hall: string; without3: number | undefined; originalPrice: number | undefined; starGain: number; starHouse: number; town: string; townHouse: number }
+const originalHouses = (f: SatEndingFacts): string => f.without3 === undefined ? ''
+  : ` Three full houses${f.originalPrice ? ` at $${(f.originalPrice / 100).toFixed(2)}` : ''} net ${goalMoney(f.without3)}.`;
 /** The three endings, written once for the opening and for Goals (TEXT-PLAN §1): title, then the condition. */
 export const satEndings = (f: SatEndingFacts): Array<{ id: 'money' | 'star' | 'town'; title: string; text: string }> => [
-  { id: 'money', title: 'The money', text: `${dollars(f.money)} over three full ${f.hall} houses without the star (${dollars(f.without3)})` },
-  { id: 'star', title: 'A local star', text: `a local who faced the star headlines ${f.endDate}, Star Power +${f.starGain}, before ${n(f.starHouse)}` },
-  { id: 'town', title: f.town, text: `one of the star's dates there, then ${f.endDate} there, ${n(f.townHouse)} or more` },
+  { id: 'money', title: 'The money', text: `After the visitor’s cut, beat three full ${f.hall} houses at the original price by at least ${goalMoney(f.money)}.${originalHouses(f)}` },
+  { id: 'star', title: 'A local star', text: `Have a local who faced the visitor gain at least ${f.starGain} Star Power since takeover and headline the return before ${n(f.starHouse)} or more.` },
+  { id: 'town', title: f.town, text: `Run one of the visitor’s dates in ${f.town} and draw at least ${n(f.townHouse)} there on the return.` },
 ];
 
 /**
@@ -172,3 +195,22 @@ export function satSlip(o: { now: number; dates: readonly [number, number, numbe
   if (o.dates.includes(o.now)) return { action: 'Review the dates', when: o.lossOpen ? 'The manager hears a loss ask this week' : `The star works Sat. ${o.words(o.now)}` };
   return null;
 }
+
+type SatEndingId = 'money' | 'star' | 'town';
+const SAT_ENDING_IDS: SatEndingId[] = ['money', 'star', 'town'];
+/**
+ * Which ending the call's goal line names (BACKLOG 95): the pinned route while it's open, at any level; on Easy the
+ * recommended route, then the first open one; else every ending still open (`open` null: not known, on Hard).
+ */
+export function satGoalPick(o: { easy: boolean; chosen: SatEndingId | null; recommended: SatEndingId | null; open: Record<SatEndingId, boolean> | null }): { one: SatEndingId } | { all: SatEndingId[] } {
+  const live = o.open ? SAT_ENDING_IDS.filter((id) => o.open![id]) : SAT_ENDING_IDS;
+  if (o.chosen && live.includes(o.chosen)) return { one: o.chosen };
+  if (live.length === 1) return { one: live[0]! };
+  if (o.easy && live.length) return { one: o.recommended && live.includes(o.recommended) ? o.recommended : live[0]! };
+  return { all: live.length ? live : SAT_ENDING_IDS };
+}
+/** The endings still open, in one line. */
+export const satGoalsLine = (titles: string[]): string => `Any one wins: ${titles.join(' · ')}`;
+/** What a full house pays the star, at the hall of his next date (BACKLOG 95); nothing once his dates are done. */
+export const fullHouseLine = (o: { left: number; hall: string; price: string; fee: string }): string =>
+  o.left > 0 ? ` A full ${o.hall} house at ${o.price} pays the star ${o.fee}.` : '';

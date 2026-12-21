@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { loadPinnedConstants } from '@payoff/constants';
 import { TV_BIDS, offerTerms, type Television } from '@payoff/engine';
 import { BIDS } from '../src/scenarios';
-import { afterRun, bidsAskOf, bidsDraftOf, bidsEventLine, bidsOpen, broadcastsBefore, broadcastsWord, counterOpen, givenAway, givenList, marketFloorLine, marketOpen, marketReachText, marketWeeks, moneyText, reachOf, reachText, reachWord } from '../src/bids';
+import { counterLabel, offerSummary, classicLoss, classicRules, afterRun, bidsAskOf, bidsDraftOf, bidsEventLine, bidsOpen, broadcastsBefore, broadcastsWord, counterOpen, givenAway, givenList, marketFloorLine, marketOpen, marketReachText, marketWeeks, moneyText, reachOf, reachText, reachWord } from '../src/bids';
 
 const C = loadPinnedConstants();
 const { world, scenario } = BIDS.start(3, C, undefined, { economy: { version: 1 }, style: BIDS.style!, presence: true, moves: true });
@@ -63,10 +63,38 @@ describe('The Television Bids at the Office', () => {
     expect(marketFloorLine(market.capacity, 150, 50_000, C).text).not.toContain('a loss');
   });
 
+  it('keeps the network and the changed term short enough for a phone picker', () => {
+    expect(bids.offers.flatMap(o => o.counters.map(c => counterLabel(o, c)))).toEqual([
+      'Keystone · Cedar Falls', 'Keystone · $1,350/week', 'Meridian · 10–10:30 p.m.', 'Meridian · 26 weeks',
+    ]);
+  });
+
+  it('compares the current offers, changing only an agreed term', () => {
+    const h = offerSummary(offerTerms(bids, 'challenger'), market);
+    const late = offerSummary(offerTerms(bids, 'network'), market);
+    expect(h).toEqual({ name: 'Keystone', slot: '7–8 p.m.', limit: 'Two bouts and one interview', reach: '3 stations', weeks: '26 weeks', fee: '$1,100' });
+    expect(late).toEqual({ name: 'Meridian', slot: '11–11:30 p.m.', limit: 'One bout and one interview', reach: '12 stations, including Port Adair', weeks: '13 weeks', fee: '$1,400' });
+    const counter = { offer: 'network', term: 'slot', week: 40, bar: 22.5 } as const;
+    const yes = { ...bids, counter: { ...counter, agreed: true } };
+    expect(offerSummary(offerTerms(yes, 'network'), market)).toEqual({ ...late, slot: '10–10:30 p.m.' });
+    expect(offerSummary(offerTerms(yes, 'challenger'), market)).toEqual(h);
+    expect(offerSummary(offerTerms({ ...bids, counter: { ...counter, agreed: false } }, 'network'), market)).toEqual(late);
+    expect(offerSummary(offerTerms({ ...bids, counter: { ...counter, offer: 'challenger', term: 'station', agreed: true } }, 'challenger'), market)).toEqual({ ...h, reach: '4 stations' });
+  });
+  it('shows the affected pairing’s cumulative loss at home, capped before the station’s reach', () => {
+    expect(classicLoss(0, 'dirty', 0.85)).toBe('6.375% less draw at the Classic');
+    expect(classicLoss(0.15, 'clean', 0.9)).toBe('13.5% → 27% less draw at the Classic');
+    expect(classicLoss(0.525, 'clean', 0.9)).toBe('47.25% → 54% less draw at the Classic');
+    expect(classicLoss(0.60, 'dirty', 0.9)).toBe('54% less draw at the Classic (at the cap)');
+    expect(classicLoss(0, 'dq', 0.9)).toBeNull();
+    expect(classicLoss(0.15, 'draw', 0.9)).toBeNull();
+    expect(classicLoss(0, 'clean', 0)).toBeNull();
+    expect(classicRules(0.9)).toMatch(/15%.*7.5%.*60%.*90%.*54%/);
+  });
   it('says each letter\'s reach and money', () => {
     const ch = offerTerms(bids, 'challenger'), nw = offerTerms(bids, 'network');
     expect(reachWord(0.9)).toBe('strong');
-    expect(reachText(reachOf(ch), world.towns)).toMatch(/^Harbor City strong, Millbrook strong, Fairview strong/);
+    expect(reachText(reachOf(ch), world.towns)).toMatch(/^Port Quinlan strong, Millbrook strong, Fairview strong/);
     expect(reachText(reachOf(nw), [...world.towns, market])).toContain(`${market.name} strong`);
     // The new market apart from the circuit (backlog 67): the late half-hour reaches it, so its Saturday; the hour doesn't.
     expect(reachText(reachOf(nw), world.towns)).not.toContain(market.name);
@@ -91,7 +119,9 @@ describe('The Television Bids at the Office', () => {
     const wk = (n: number) => `week ${n}`;
     expect(bidsEventLine('tv_bid_counter', { offer: 'network', term: 'slot' }, name, term, 'Port Adair', wk)).toBe('The office countered the Meridian Broadcasting Company, asking for the earlier slot.');
     expect(bidsEventLine('tv_bid_counter', { offer: 'network', term: 'slot' }, name, () => 'the earlier slot, Saturday 10:00–10:30 p.m.', 'Port Adair', wk)).toBe('The office countered the Meridian Broadcasting Company, asking for the earlier slot, Saturday 10:00–10:30 p.m.');
+    expect(bidsEventLine('tv_bid_answer', { offer: 'network', term: 'slot', score: 22.5, bar: 22.5, agreed: true }, name, term, 'Port Adair', wk)).toContain('22.50, matching the 22.5');
     expect(bidsEventLine('tv_bid_answer', { offer: 'network', term: 'slot', score: 23.1, bar: 22.5, agreed: true }, name, term, 'Port Adair', wk)).toMatch(/^The Meridian Broadcasting Company agreed to the earlier slot: .* averaged 23\.10, over the 22\.5/);
+    expect(bidsEventLine('tv_bid_answer', { offer: 'network', term: 'slot', score: 22, bar: 22.5, agreed: false }, name, term, 'Port Adair', wk, 41)).toContain('The original offer stands through Week 41.');
     expect(bidsEventLine('tv_bid_choice', { offer: 'local', answered: false }, name, term, 'Port Adair', wk)).toBe('The deadline passed without an answer: the office stays with Channel 6.');
     expect(bidsEventLine('tv_bid_choice', { offer: 'network', answered: true, from: 42 }, name, term, 'Port Adair', wk)).toContain('its first broadcast is week 42');
     expect(bidsEventLine('tv_bid_market', { week: 46 }, name, term, 'Port Adair', wk)).toBe('The office booked a Saturday in Port Adair, week 46.');

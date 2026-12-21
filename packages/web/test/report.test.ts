@@ -4,8 +4,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
-import { DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, startChannelSix, startRoadToDecember, stepWeek, takeProposal, type InboxItem, type SimEvent, type SimHooks, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
-import { UPSET_SHARE, criticStars, mailPaper, newestFirst, matchLine, nameIn, ownsMail, recoverTv, tvOf, weekReport, type WeekReport } from '../src/report';
+import { DEFAULT_HOOKS, ENGINE_VERSION, HARBOR_STYLE, RULESET_VERSION, STANDARD_SCENARIO, startChannelSix, startRoadToDecember, stepWeek, takeProposal, withStyle, type InboxItem, type SimEvent, type SimHooks, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
+import { UPSET_SHARE, buzzLine, criticStars, mailPaper, newestFirst, matchLine, nameIn, ownsMail, recoverTv, tvOf, weekReport, type WeekReport } from '../src/report';
 import type { LetterPaper } from '@payoff/media';
 import { dateFull, dateShort, nightDate } from '../src/civil';
 import { compactReports, packReports, tvOk, unpackReports } from '../src/year';
@@ -153,6 +153,85 @@ describe('the week\'s report', () => {
   });
 });
 
+describe('the town after the show (Ringside B08)', () => {
+  const played = play(start);
+  const easy = { difficulty: 'easy' as const, priorNights: () => 0, constants: C };
+  // The same bill in two towns. Only Tuesday's actual decisions cost buzz.
+  const loop: TickResult = {
+    ...played,
+    summary: { ...played.summary, towns: [...played.summary.towns].reverse().map(t => ({
+      ...t, buzzBefore: 0.2, buzzAfter: t.townId === 'T-B' ? 0.21 : 0.19,
+    })) },
+    events: played.events.map(e => e.type !== 'match_result' ? e : { ...e, payload: {
+      ...e.payload, finish: e.day === 'Tue' ? 'dq' : 'clean', booked: { finish: e.day === 'Tue' ? 'clean' : 'dq' },
+    } }),
+  };
+  const paper = (r: TickResult) => weekReport(start, r, 'live', easy);
+  const millbrook = (r: TickResult) => paper(r).nights.find(n => n.townId === 'T-B')!;
+
+  it('separates the cost of the decisions from the whole week, by town even on a shared loop', () => {
+    const [mon, tue] = paper(loop).nights;
+    expect(mon).toMatchObject({ town: 'Port Quinlan', buzz: { trend: 'down', finishes: false } });
+    expect(tue).toMatchObject({ town: 'Millbrook', buzz: { trend: 'up', finishes: true } });
+    expect(weekReport(start, loop, 'rebuild', easy).nights.every(n => !n.buzz)).toBe(true);
+  });
+
+  it.each(['draw', 'no_contest', 'dirty'])('uses the actual %s even if the rest of the card was clean', finish => {
+    const events = loop.events.map(e => e.type !== 'match_result' ? e : { ...e, payload: {
+      ...e.payload, finish: e.payload.index === 0 ? finish : 'clean',
+    } });
+    expect(millbrook({ ...loop, events }).buzz).toEqual({ trend: 'up', finishes: true });
+  });
+
+  it('leaves out an unsupported reason or a cost that the limit could hide', () => {
+    const events = loop.events.filter(e => !(e.type === 'match_result' && e.day === 'Tue' && e.payload.index === 0));
+    expect(millbrook({ ...loop, events }).buzz).toEqual({ trend: 'up', finishes: false });
+    for (const buzzAfter of [-1, 1, 0.2]) {
+      const towns = loop.summary.towns.map(t => ({ ...t, buzzAfter }));
+      const n = millbrook({ ...loop, summary: { ...loop.summary, towns } });
+      expect(n.buzz).toEqual({ trend: buzzAfter === 0.2 ? 'steady' : buzzAfter === 1 ? 'up' : 'down', finishes: buzzAfter === 0.2 });
+    }
+  });
+
+  it('names a cost only when the town actually pays one under the rules in force', () => {
+    const graded = { ...withStyle(start, HARBOR_STYLE), towns: start.towns.map(t => ({ ...t, smart: 0 })) };
+    const read = (w: World) => weekReport(w, loop, 'live', easy).nights.find(n => n.townId === 'T-B')!.buzz;
+    expect(read(graded)).toEqual({ trend: 'up', finishes: false });
+    expect(read({ ...graded, style: undefined })).toEqual({ trend: 'up', finishes: true });
+  });
+
+  it('cannot assign a different town’s figures to a night without a unique record', () => {
+    const town = loop.summary.towns.find(t => t.townId === 'T-B')!;
+    for (const towns of [loop.summary.towns.filter(t => t !== town), [...loop.summary.towns, town]]) {
+      const report = paper({ ...loop, summary: { ...loop.summary, towns } });
+      expect(report.nights.find(n => n.townId === 'T-B')!.buzz).toBeUndefined();
+      expect(report.nights.find(n => n.townId === 'T-A')!.buzz?.trend).toBe('down');
+    }
+    const nights = [...loop.summary.nights, loop.summary.nights.find(n => n.townId === 'T-B')!];
+    expect(millbrook({ ...loop, summary: { ...loop.summary, nights } }).buzz).toBeUndefined();
+  });
+
+  it('reads a town on the fourth completed night on Normal and leaves Hard to the booker', () => {
+    const priorNights = (id: string) => id === 'T-B' ? 3 : 2;
+    const normal = weekReport(start, loop, 'live', { ...easy, difficulty: 'standard', priorNights });
+    expect(normal.nights.filter(n => n.buzz).map(n => n.town)).toEqual(['Millbrook']);
+    const hard = weekReport(start, loop, 'live', { ...easy, difficulty: 'hard', priorNights: () => 40 });
+    expect(hard.nights.some(n => n.buzz)).toBe(false);
+  });
+
+  it('reports only the local outcome, distinguishing a finish cost from a loss on the week', () => {
+    const n = millbrook(loop);
+    expect(buzzLine(n, 'easy')).toBe('The finishes cost Millbrook some buzz, but interest still rose for the week.');
+    expect(buzzLine(n, 'hard')).toBeNull();
+    expect(buzzLine({ ...n, buzz: undefined }, 'easy')).toBeNull();
+    expect(buzzLine({ ...n, buzz: { trend: 'down', finishes: true } }, 'standard')).toBe('The finishes hurt, and Millbrook lost ground this week.');
+    expect(buzzLine({ ...n, buzz: { trend: 'steady', finishes: true } }, 'easy')).toBe('The finishes hurt, but interest in Millbrook held steady this week.');
+    for (const [trend, word] of [['steady', 'held steady'], ['up', 'rose'], ['down', 'fell']] as const) {
+      expect(buzzLine({ ...n, buzz: { trend, finishes: false } }, 'easy')).toBe(`Interest in Millbrook ${word} this week.`);
+    }
+  });
+});
+
 describe('Channel 6 in the week report (D172)', () => {
   it('files the station\'s offer, review and renewal as letters, and a rundown for each episode', () => {
     let { world } = startChannelSix({ seed: 3, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(C) }, C);
@@ -164,6 +243,8 @@ describe('Channel 6 in the week report (D172)', () => {
       for (const it of rep.items) if (it.channel === 'tv_letter') { letters[it.id!] = rep.week; bodies[it.id!] = it.body ?? ''; papers[it.id!] = it.paper as LetterPaper; }
       if (rep.tv?.episode) {
         aired.push(rep.week);
+        expect(weekReport(world, r, 'rebuild').tv!.episode!.commentator).toBeUndefined();
+        expect(rep.tv.episode.commentator).toBe(nameIn(world, world.promotion!.staff.announcer.id));
         expect(rep.tv.episode.audience).toBeGreaterThan(0);
         expect(rep.tv.episode.pickedBy).toBe('booker');
         expect(rep.tv.episode.town).not.toMatch(/^town/);
@@ -202,6 +283,7 @@ describe('the station\'s offer on paper (Parking lot 73)', () => {
     const reach = Object.fromEntries(world.towns.slice(0, 3).map((t, k) => [t.id, 0.5 - k * 0.1]));
     const ev = { type: 'tv_offer', week: 12, payload: { station: 'Channel 6', reach, offered: 12, from: 14, review: 20, decide: 26, until: 26, production: 60_000, pilotFee: 30_000, fee: 90_000 } } as unknown as SimEvent;
     const t = tvOf(world, [ev])!;
+    expect(t.week.episode).toBeUndefined();
     const p = t.letters[0]!.paper as LetterPaper;
     expect(p.kind).toBe('letter');
     const text = p.paragraphs.join(' ');
@@ -233,6 +315,31 @@ describe('Channel 6 in a saved run (Codex, channel-6 review)', () => {
   const id = { engine: ENGINE_VERSION, compatible: [] as string[], constantsHash: constantsHash(C), rulesetVersion: RULESET_VERSION, scenarioIds: [CHANNEL_SIX.id as string] };
   const saveOf = (rs: WeekReport[]): Save => ({ v: 2, engine: ENGINE_VERSION, world, scenario, answers: {}, answersWeek: world.week + 1, reports: rs, verdict: null, draft: null });
 
+  it('keeps a weekly read in packed results and rejects a damaged estimate', () => {
+    const rs = compactReports(structuredClone(reports));
+    const m = rs[0]!.nights[0]!.matches[0]!;
+    m.weekly = { heat: [1.1, 1.25], note: 'This feud is wearing thin.' };
+    const loaded = checkSave(JSON.parse(saveText(saveOf(rs))), id);
+    if (typeof loaded === 'string') throw new Error(loaded);
+    expect(loaded.reports[0]!.nights[0]!.matches[0]!.weekly).toEqual(m.weekly);
+    Object.assign(m.weekly, { heat: [null, 1.25] });
+    expect(checkSave(JSON.parse(saveText(saveOf(rs))), id)).toMatch(/weekly/);
+  });
+
+  it('keeps the local result through a packed season, allows absent facts and rejects a damaged observation', () => {
+    const rs = compactReports(structuredClone(reports));
+    const n = rs[0]!.nights[0]!;
+    n.buzz = { trend: 'steady', finishes: false };
+    const loaded = checkSave(JSON.parse(saveText(saveOf(rs))), id);
+    if (typeof loaded === 'string') throw new Error(loaded);
+    expect(loaded.reports[0]!.nights[0]!.buzz).toEqual(n.buzz);
+    expect(loaded.reports[0]!.nights[1]!.buzz).toBeUndefined();
+    for (const bad of [{ trend: 'sellout', finishes: true }, { trend: 'down', finishes: 'false' }]) {
+      Object.assign(n, { buzz: bad });
+      expect(checkSave(JSON.parse(saveText(saveOf(rs))), id)).toMatch(/buzz/);
+    }
+  });
+
   it('keeps every aired episode, its money and the station\'s review through packing and a reload', () => {
     const all = money(reports);
     expect(all.n).toBe(11);
@@ -262,7 +369,8 @@ describe('Channel 6 in a saved run (Codex, channel-6 review)', () => {
     expect(recovered.length).toBe(11 - money(old).n);
     for (const r of recovered) {
       const was = reports.find((x) => x.week === r.week)!.tv!.episode!;
-      expect(r.tv!.episode).toEqual({ ...was, recovered: true });
+      expect(r.tv!.episode).toEqual({ ...was, commentator: undefined, recovered: true });
+      expect(r.tv!.episode!.commentator).toBeUndefined();
     }
     // The review in week 20 comes back too; a week that kept its own is left alone.
     expect(loaded.reports.find((r) => r.week === 20)?.tv?.review).toEqual(reports.find((r) => r.week === 20)?.tv?.review);
@@ -281,7 +389,7 @@ describe('Channel 6 in a saved run (Codex, channel-6 review)', () => {
   });
 
   it('turns away a damaged broadcast', () => {
-    expect(tvOk({ station: 'Channel 6', episode: { day: 'Mon', town: 'Harbor City', pickedBy: 'owner', audience: 'x', production: 1, rights: 1, bout: null, interview: null } })).toBe(false);
+    expect(tvOk({ station: 'Channel 6', episode: { day: 'Mon', town: 'Port Quinlan', pickedBy: 'owner', audience: 'x', production: 1, rights: 1, bout: null, interview: null } })).toBe(false);
     expect(tvOk({ station: 'Channel 6', review: { kind: 'renewal', score: 20.48, bar: 20.5, ok: false, episodes: 13, early: 18, late: 20.48 } })).toBe(true);
   });
 });
@@ -340,8 +448,8 @@ describe('the promo ends in the week report (D218)', () => {
     expect(n.closerLift).toBe(0.02);
     const p1 = n.promos!.find((p) => p.segmentId === 'P1')!, p2 = n.promos!.find((p) => p.segmentId === 'P2')!;
     expect(p1.closedTowns).toEqual([townIn(r.world, town)]);
-    expect(promoNightLine(p1, 'standard')).toBe(`${nameIn(r.world, x)}'s promo: his Star Power +1; closed the show, next crowd +2% in ${townIn(r.world, town)}`);
-    expect(promoNightLine(p2, 'standard')).toBe(`${nameIn(r.world, y)}'s promo: his Star Power +1; opened the show, first bout +0.03★`);
+    expect(promoNightLine(p1, 'standard')).toBe(`${nameIn(r.world, x)}'s promo: Star Power +1; closed the show, next crowd +2% in ${townIn(r.world, town)}`);
+    expect(promoNightLine(p2, 'standard')).toBe(`${nameIn(r.world, y)}'s promo: Star Power +1; opened the show, first bout +0.03★`);
     // A week without the ends has neither.
     const plain = weekReport(start, r).nights.find((m) => m.day === n0.day)!;
     expect(plain.closerLift).toBeUndefined();
@@ -371,12 +479,86 @@ describe('promos in the week report (D211)', () => {
     expect(rows[k2 - 1]).toEqual({ kind: 'bout', m: n.matches[0] });
     expect(rows.filter((row) => row.kind === 'bout').length).toBe(n.matches.length);
     const p1 = (rows[k1] as { p: Parameters<typeof promoNightLine>[0] }).p, p2 = (rows[k2] as { p: Parameters<typeof promoNightLine>[0] }).p;
-    expect(promoNightLine(p1, 'standard')).toBe(`${nameIn(r.world, x)}'s promo: his Star Power +1; the feud built`);
+    expect(promoNightLine(p1, 'standard')).toBe(`${nameIn(r.world, x)}'s promo: Star Power +1; the feud built`);
     expect(promoNightLine(p2, 'standard')).toBe(`${nameIn(r.world, z)}'s promo didn't go on: ${nameIn(r.world, z)} wasn't there`);
     // The week's biggest promo is one that went on.
     expect(biggestPromo(weekReport(start, r2))?.segmentId).toBe('P1');
     // A week without promo rules has none.
     expect(weekReport(start, r).nights.every((m) => !m.promos?.length)).toBe(true);
     expect(biggestPromo(weekReport(start, r))).toBeNull();
+  });
+});
+
+it('rebuilding a logged Saturday keeps its DQ without staging a new offense or supplying a house crew', () => {
+  let world = start;
+  for (let i = 0; i < 8; i++) {
+    const r = play(world);
+    const big = r.events.find((e) => e.type === 'show' && e.payload.kind !== 'loop');
+    if (big) {
+      const events = r.events.map((e) => e.type === 'match_result' && e.day === big.day ?
+        { ...e, payload: { ...e.payload, finish: 'dq', winnerId: e.participants[0], offenders: [] } } : e);
+      const old = weekReport(world, { ...r, events }, 'rebuild').nights.find((n) => n.day === big.day)!;
+      expect(old.matches[0]!.finish).toBe('dq');
+      expect(old.matches[0]!.scene).toBeUndefined();
+      expect(old.crew).toBeUndefined();
+      return;
+    }
+    world = r.world;
+  }
+  throw new Error('Expected a big Saturday');
+});
+
+describe('the Courier injury lead', () => {
+  it('retains only the public name on a consequential injury, including in an archived report', () => {
+    const result = play(start);
+    const m = result.events.find(e => e.type === 'match_result')!;
+    const report = (out: boolean) => weekReport(start, { ...result, events: [...result.events,
+      { ...m, participants: [m.participants[0]!], type: 'injury', payload: { matchId: m.payload.matchId, unavailableRestOfWeek: out } }] });
+    const hurt = report(true);
+    expect(hurt.injured).toBe(nameIn(result.world, m.participants[0]));
+    expect(report(false).injured).toBeUndefined();
+    expect(unpackReports(packReports([{ ...hurt, archived: true }]))[0]).toMatchObject({ injured: hurt.injured });
+  });
+});
+
+describe('a pair’s week in the Courier', () => {
+  const played = play(start);
+  const bout = played.events.find(e => e.type === 'match_result' && e.day === 'Tue' && e.payload.position === 'main')!;
+  const [a, b] = bout.participants;
+  const read = { difficulty: 'easy' as const, priorNights: () => 0, constants: C, estimate: (world: World) => world === start ? 1.1 : 1.25 };
+  const heat: SimEvent = { ...bout, day: null, type: 'heat', participants: [b!, a!], payload: { townRepeats: [{ townId: 'T-B', winner: a, kind: 'escape', count: 2 }] } };
+  const bill = played.events.filter(e => e.type !== 'heat').map(e => e === bout ? { ...e, payload: { ...e.payload, winnerId: a, finish: 'dq' } } : e);
+  const issued = (events: SimEvent[], mode: 'live' | 'rebuild' = 'live') => weekReport(start, { ...played, events: [...bill, ...events] }, mode, read);
+  const notes = (r: WeekReport) => r.nights.flatMap(n => n.matches.flatMap(m => m.weekly ? [m.weekly] : []));
+  it('recognizes the actual repeat, even when the pair gained heat, only once for the week', () => {
+    expect(notes(issued([heat]))).toEqual([{ heat: [1.1, 1.25], note: `Millbrook has seen ${nameIn(played.world, a!)} escape twice.` }]);
+    expect(notes(issued([{ ...heat, payload: { stale: true } }]))[0]?.note).toBe('This feud is wearing thin.');
+    expect(notes(issued([], 'live'))).toEqual([]);
+    expect(notes(issued([heat], 'rebuild'))).toEqual([]);
+    expect(notes(issued([{ ...heat, payload: { townRepeats: [{ townId: 'absent', winner: a, kind: 'escape', count: 3 }] } }]))[0]?.note).toBeUndefined();
+  });
+  it('prints one weekly estimate on Saturday when the same pair worked the road as well', () => {
+    const stop = played.summary.nights[0]!;
+    const show = played.events.find(e => e.type === 'show' && e.day === stop.day)!;
+    const result = weekReport(start, {
+      ...played,
+      summary: { ...played.summary, nights: [...played.summary.nights, { ...stop, day: 'Sat' }] },
+      events: [...bill,
+        { ...show, day: 'Sat', payload: { ...show.payload, kind: 'big' } },
+        { ...bout, day: 'Sat', payload: { ...bout.payload, matchId: 'S6', winnerId: b, finish: 'clean' } }, heat],
+    }, 'live', read);
+    expect(result.nights.slice(0, -1).some(n => n.matches.some(m => m.weekly))).toBe(false);
+    const saturday = result.nights.at(-1)!.matches[0]!;
+    expect(saturday.winnerId).toBe(b);
+    expect(saturday.weekly?.heat).toEqual([1.1, 1.25]);
+    expect(saturday.weekly?.note).toBe(`Millbrook has seen ${nameIn(played.world, a!)} escape twice.`);
+    expect(notes(result)).toHaveLength(1);
+  });
+  it('uses the recorded payoff instead of calling a reset a loss of interest', () => {
+    const settled: SimEvent = { ...heat, type: 'blowoff', payload: {} };
+    for (const paidOff of [true, false]) {
+      expect(notes(issued([{ ...heat, payload: { paidOff } }, settled]))).toEqual([{ ended: true,
+        note: paidOff ? 'The crowd got the finish it wanted.' : 'The crowd wanted a different finish.' }]);
+    }
   });
 });

@@ -163,6 +163,34 @@ describe('the Classic headliner (D133 L1)', () => {
     // a running feud left off the cards still ends: flagged every week
     expect(planConflicts([plan('end', ['x', 'y'], 51, { headliner: true })], cards, 44, { ...notRunning, running: () => true })[0]?.text).toMatch(/so their feud ends/);
   });
+  it('under the feud rules a booked pairing must be declared to start, and the warning comes on the last week it can start', () => {
+    const rules: PlanContext = { ...notRunning, feudRules: true };
+    const head = [plan('end', ['x', 'y'], 51, { headliner: true })];
+    const booked: WeekCards = { ...cards, loop: card('loop', [m('l1', 'x', 'y')]) };
+    const all = planConflicts(head, booked, 47, rules);
+    expect(all).toHaveLength(1);
+    expect(all[0]!.text).toMatch(/haven't started their feud, and this is the last week it can start/);
+    expect(all[0]!.text).toMatch(/the Classic loses its headliner/);
+    expect(all[0]!.fix).toEqual({ label: 'Book this pairing', book: ['x', 'y'], start: true });
+    expect(planConflicts(head, { ...booked, feuds: { declare: [{ a: 'x', b: 'y', by: 'owner' }] } }, 47, rules)).toEqual([]);
+    const late = planConflicts(head, cards, 48, rules)[0]!;
+    expect(late.text).toMatch(/can no longer be ready/);
+    expect(late.text).not.toMatch(/last week it can start/);
+    expect(planConflicts(head, cards, 46, rules)).toEqual([]);
+    // the old rules: booking the pair together starts it
+    expect(planConflicts(head, booked, 47, notRunning)).toEqual([]);
+  });
+  it('under the feud rules a pairing blocked by another feud gets no start fix, only the reason (Version 229 review)', () => {
+    const rules: PlanContext = { ...notRunning, feudRules: true, blocked: (a, b) => (a === 'x' || b === 'x' ? 'X is still feuding with Z' : null) };
+    const [c] = planConflicts([plan('end', ['x', 'y'], 51, { headliner: true })], cards, 47, rules);
+    expect(c?.text).toMatch(/last week it can start/);
+    expect(c?.text).toMatch(/X is still feuding with Z: end that feud first\./);
+    expect(c?.fix).toBeUndefined();
+    // unblocked, the fix stays
+    expect(planConflicts([plan('end', ['x', 'y'], 51, { headliner: true })], cards, 47, { ...rules, blocked: () => null })[0]?.fix).toEqual({ label: 'Book this pairing', book: ['x', 'y'], start: true });
+    // the old rules don't declare, so a block doesn't matter there
+    expect(planConflicts([plan('end', ['x', 'y'], 51, { headliner: true })], cards, 47, { ...notRunning, blocked: rules.blocked })[0]?.fix).toEqual({ label: 'Book this pairing', book: ['x', 'y'], start: true });
+  });
   it('keeps the headliner flag through validation', () => {
     expect(validPlans([plan('end', ['a', 'b'], 51, { headliner: true })])).toBe(true);
     expect(validPlans([{ ...plan('end', ['a', 'b'], 51), headliner: 'yes' }])).toBe(false);
@@ -205,6 +233,10 @@ describe('feud scripts (D134 M2)', () => {
     expect(fixed(c!.fix, cards({ plannedWinner: 'b', finish: 'clean' })).loop.matches[1]).toMatchObject({ plannedWinner: 'h', finish: 'dirty', blowoff: false });
     const [d] = scriptConflicts([script()], [companion], { loop: card('loop', [m('l1', 'c', 'd')]) }, 44, ctx);
     expect(d).toMatchObject({ text: 'B and H aren\'t booked: this week\'s script has H beat B, dirty.', fix: { label: 'Book this pairing', book: ['b', 'h'], start: true } });
+    // under the feud rules a pair still in another feud gets the reason, not a start fix the engine would refuse (Version 229 review)
+    const [e] = scriptConflicts([script()], [companion], { loop: card('loop', [m('l1', 'c', 'd')]) }, 44, { ...ctx, feudRules: true, blocked: () => 'B is still feuding with C' });
+    expect(e?.text).toBe('B and H aren\'t booked: this week\'s script has H beat B, dirty. B is still feuding with C: end that feud first.');
+    expect(e?.fix).toBeUndefined();
     // the last week is the blowoff: the companion End plan checks it, not the script
     expect(scriptConflicts([script()], [companion], cards(), 46, ctx)).toEqual([]);
     // without its End plan (settled or unpinned) a script asks nothing
@@ -300,6 +332,15 @@ describe('a wrestler who can\'t work (Codex R10)', () => {
 
 // The 0.66.0 playtest (proposal A): "Headliner chosen" stood over a plan whose wrestler had left; a week out hurt is
 // still the headliner, so only a departure says so.
+describe('departedOf', () => {
+  it('names only those who have left or are leaving, never one out for the week (final review M4)', async () => {
+    const { departedOf } = await import('../src/plans');
+    const why = (m: Record<string, string>) => (id: string) => m[id] ?? null;
+    expect(departedOf(['b', 'h'], why({ b: 'has left the promotion', h: 'isn\'t fit to work this week' }))).toEqual(['b']);
+    expect(departedOf(['b', 'h'], why({ b: 'has left the promotion', h: 'has retired' }))).toEqual(['b', 'h']);
+    expect(departedOf(['b', 'h'], why({ h: 'is suspended' }))).toEqual([]);
+  });
+});
 describe('headlinerOut', () => {
   it('a departure, done or under way, names the wrestler; a week out names no one', async () => {
     const { headlinerOut } = await import('../src/plans');

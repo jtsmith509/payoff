@@ -4,6 +4,7 @@
  * before.
  */
 import { describe, expect, it } from 'vitest';
+import { earlierWorldHash } from './fixtures/earlier-world';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, createDraftWorld, generateDraftPool, greedyBooker,
@@ -117,7 +118,7 @@ describe('feuds in the week', () => {
     let w = draft(7);
     for (let k = 0; k < 10; k++) w = step(w).world;
     const { identity: _i, ...x } = w;
-    expect(worldHash(x as World)).toBe('e18ef020167fd2a6267ffddac78850a2ecb6bc4e4e8d485f41e597911886d2cd');
+    expect(earlierWorldHash(x)).toBe('e18ef020167fd2a6267ffddac78850a2ecb6bc4e4e8d485f41e597911886d2cd');
   });
 
   it('a week one of them is hurt out for the week does not count toward the lapse', () => {

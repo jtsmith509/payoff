@@ -102,6 +102,12 @@ export const payoffPoolEntry = defineEntry<{ gate: Cents; dial: DialLevel; negot
   ],
 });
 
+/** One percent of the gate per point (economy 2), rounded once per deal. Points are stored to the hundredth. */
+export function gatePayoff(gate: Cents, points: number): Cents {
+  const share = BigInt(Math.round(points * 100));
+  return cents(Number((BigInt(gate) * share + 5_000n) / 10_000n));
+}
+
 /** One appearance in the night's split. `points`, set in an economy-1 world (D156), replaces the Star Power term. */
 export interface PayoffRecipient { readonly id: string; readonly wPos: number; readonly starPower: number; readonly points?: number }
 

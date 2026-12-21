@@ -4,7 +4,7 @@
  * cleared of them when it loads.
  */
 import { describe, expect, it } from 'vitest';
-import { clearEchoedPicks, officeTalentAdvice } from '../src/office-draft';
+import { clearEchoedPicks, officeEdited, officeTalentAdvice } from '../src/office-draft';
 
 const name = (id: string) => ({ H1: 'Sam Hale', R1: 'Rocco Marsh', H2: 'Al Dunn' } as Record<string, string>)[id] ?? id;
 
@@ -37,4 +37,32 @@ describe('the office\'s talent advice', () => {
   it('still names the office\'s release when the owner signed someone else', () => {
     expect(officeTalentAdvice({ hire: 'H1', release: 'R1' }, { hire: 'H2', release: null }, name)).toBe('The office would sign Sam Hale and release Rocco Marsh.');
   });
+});
+
+describe('an Office answer the owner changed', () => {
+  // Built in the same key order the page's answer builder uses, so equal answers print the same.
+  const base = { ticketPrice: 150, hire: null, release: null };
+  const belt = { name: 'Port Quinlan Heavyweight Championship', crowning: 21 };
+  it('counts a belt chosen at the Office as an edit', () => {
+    expect(officeEdited({ ...base, commission: belt }, { ...base }, false)).toBe(true);
+  });
+  it('counts a renamed belt as an edit', () => {
+    expect(officeEdited({ ...base, commission: belt }, { ...base, commission: { ...belt, name: 'Port Quinlan Championship' } }, false)).toBe(true);
+  });
+  it('counts the Saturday price, the visitor and the bids as edits', () => {
+    expect(officeEdited({ ...base, saturdayPrice: 200 }, { ...base, saturdayPrice: 150 }, false)).toBe(true);
+    expect(officeEdited({ ...base, visitor: { answer: 'counter', guarantee: 50000 } }, { ...base }, false)).toBe(true);
+    expect(officeEdited({ ...base, bids: { station: 'WHBC', answer: 'accept' } }, { ...base }, false)).toBe(true);
+  });
+  it('is not an edit when the answers are the same', () => {
+    expect(officeEdited({ ...base, commission: belt }, { ...base, commission: { ...belt } }, false)).toBe(false);
+  });
+  it('always counts a television answer as an edit', () => {
+    expect(officeEdited({ ...base }, { ...base }, true)).toBe(true);
+  });
+});
+
+it('recognises a second signing and release when the office suggests them', () => {
+  const mine = { hire: 'H2', extraHires: ['H1'], release: 'R2', extraReleases: ['R1'] };
+  expect(officeTalentAdvice({ hire: 'H1', release: 'R1' }, mine, name)).toBeNull();
 });

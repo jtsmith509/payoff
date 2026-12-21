@@ -1,34 +1,38 @@
-/**
- * The finale's headline from the whole season (the 0.64.0 playtest): what went right first (a record night, the house,
- * the money), then the miss, so a record match on a short night doesn't read as plain failure.
- */
 import { describe, expect, it } from 'vitest';
-import { seasonHead, type SeasonFacts } from '../src/season-head';
+import { bestPayoff, seasonHead } from '../src/season-head';
 
-const all: SeasonFacts = { recordNight: false, sellout: false, blowoff: 'met', house: true, cash: true };
+const bout = { blowoff: true, a: 'Reed', b: 'Bell', official: 3.25, critic: 1.5 };
+const show = { attendance: 4000, capacity: 4000 };
+const all = { folded: false, won: true, house: true, payoff: true, cash: true, show, judged: bout, target: 3.25, share: 1, gained: 1 };
 
-describe('the season headline', () => {
-  it('leads with the record night, then names the unfinished score', () => {
-    expect(seasonHead({ ...all, recordNight: true, blowoff: 'short', house: false, cash: false })).toBe('A record night, an unfinished score');
+describe('Road’s season headline', () => {
+  it('credits the judged official payoff even with a better headliner and a different critic pick', () => {
+    const judged = bestPayoff([{ ...bout, a: 'West', official: 3, critic: 5 }, bout, { ...bout, a: 'Hale', blowoff: false, official: 5 }]);
+    expect(seasonHead({ ...all, judged })).toBe('Reed and Bell settled it at the Classic.');
   });
-  it('joins two things that went right with "and", then "but" the miss', () => {
-    expect(seasonHead({ ...all, recordNight: true, sellout: true, blowoff: 'short' })).toBe('A record night and a full house, but an unfinished score');
+  it('keeps the first official tie and never promotes a non-payoff or an unrated bout', () => {
+    expect(bestPayoff([bout, { ...bout, a: 'Ward' }])).toEqual(bout);
+    expect(bestPayoff([{ ...bout, official: null }, bout])).toEqual(bout);
+    expect(bestPayoff([{ ...bout, blowoff: false }])).toBeUndefined();
   });
-  it('orders the good news record, house, score, money; a goal house short of a sellout is a strong house', () => {
-    expect(seasonHead({ ...all, blowoff: 'short', cash: false })).toBe('A strong house, an unfinished score');
-    expect(seasonHead({ ...all, house: false, blowoff: 'met' })).toBe('The score settled and money in the bank, but empty seats');
+  it('uses the saved house share, even for the last seat', () => {
+    const lost = { ...all, won: false, house: false, cash: false, share: 0.85 };
+    expect(seasonHead({ ...lost, show: { ...show, attendance: 3399 } })).toBe('The Classic fell 1 seat short.');
+    expect(seasonHead({ ...lost, show: { ...show, attendance: 2100 } })).toBe('The Classic fell 1,300 seats short.');
   });
-  it('names the worst miss first: the payoff, then the house, then the money', () => {
-    expect(seasonHead({ ...all, house: false, cash: false, blowoff: 'none' })).toBe('No payoff and empty seats');
-    expect(seasonHead({ ...all, house: false, cash: false, blowoff: 'met' })).toBe('The score settled, empty seats');
-    expect(seasonHead({ ...all, cash: false, house: false, blowoff: 'short' })).toBe('An unfinished score and empty seats');
+  it('tells no payoff, unrated, an older 4-star miss, and no Classic apart', () => {
+    const lost = { ...all, won: false, payoff: false, cash: false, target: 4 };
+    expect(seasonHead({ ...lost, judged: undefined })).toBe('No feud payoff booked.');
+    expect(seasonHead({ ...lost, judged: { ...bout, official: null } })).toBe('The feud payoff went unrated.');
+    expect(seasonHead(lost)).toBe('The feud payoff earned 3.25 stars. You needed 4.');
+    expect(seasonHead({ ...lost, show: null, house: false })).toBe('The Classic didn’t run.');
   });
-  it('with every goal met, names the two best things', () => {
-    expect(seasonHead({ ...all, sellout: true })).toBe('A full house and the score settled');
-    expect(seasonHead({ ...all, recordNight: true, sellout: true })).toBe('A record night and a full house');
+  it('reports the actual cash-only miss and never calls a tie a loss of money', () => {
+    expect(seasonHead({ ...all, won: false, cash: false, gained: 0 })).toBe('The office broke even.');
+    expect(seasonHead({ ...all, won: false, cash: false, gained: -1 })).toBe('The office lost $0.01.');
   });
-  it('red ink comes last, after the good news', () => {
-    expect(seasonHead({ ...all, cash: false })).toBe('A strong house and the score settled, but red ink');
-    expect(seasonHead({ recordNight: false, sellout: false, blowoff: 'none', house: true, cash: false })).toBe('A strong house, no payoff');
+  it('a fold takes precedence, and an absent report never supplies a pairing', () => {
+    expect(seasonHead({ ...all, folded: true })).toBe('The promotion went out of business');
+    expect(seasonHead({ ...all, show: undefined, judged: undefined })).toBe('');
   });
 });

@@ -7,16 +7,43 @@ import { ALLOWANCE_RULE, ROOM_WEEKS } from './allowance-copy';
 /** One titled paragraph of a help card. */
 export interface HelpSection { readonly title: string; readonly text: string }
 
+/** Star Power is part of the office record. The grades are scouting estimates. */
+export function fileHelp(name: string): HelpSection[] {
+  return [
+    { title: 'Star Power', text: `Star Power measures how much the crowd cares about ${name} today.` },
+    { title: 'Potential', text: 'The booker estimates how good a wrestler can become. Progress measures how close they are to that peak, with 100 at the peak.' },
+  ];
+}
+
 /** The Talent screen's card: signing, the money for it (the allowance while open, else the room to hire), grades, turns, record. */
-export function talentHelp(o: { allowanceUntil: string | null; room: boolean; turn: { start: number; ramp: number; cooldown: number } }): HelpSection[] {
+export function talentHelp(o: { pointLimit?: number | undefined; allowanceUntil: string | null; room: boolean; turn: { start: number; ramp: number; cooldown: number } }): HelpSection[] {
   const money: HelpSection[] = o.allowanceUntil
     ? [{ title: 'The hiring allowance', text: `Through ${o.allowanceUntil} a signing's charge comes out of the opening allowance, not the bank, and nobody can be signed for more than is left. ${ALLOWANCE_RULE}` }]
     : o.room ? [{ title: 'Room to hire', text: `The weekly gate less the weekly payroll, averaged over the last ${ROOM_WEEKS} weeks. Rent and the other costs still come out of it.` }] : [];
   return [
-    { title: 'Signing and releasing', text: 'One signing and one release a week. They take effect when you confirm the office. A wrestler can\'t be turned and released in the same week.' },
+    { title: 'Signing and releasing', text: o.pointLimit ? `Choose any number of signings and releases, then review them together. Confirm in the Office to change the roster. Each point pays 1% of the ticket gate on a night worked. All deals count toward ${o.pointLimit} points, even on the bench.` : 'One signing and one release a week. They take effect when you confirm the office. A wrestler can\'t be turned and released in the same week.' },
     ...money,
-    { title: 'The grades', text: 'Ring work, talk and look are your office\'s estimates, not the truth. Face and Heel are the booker\'s read of each side; the side a wrestler works now is in bold. A ? is a grade nobody has read yet.' },
+    { title: 'The grades', text: 'Ring work, talk and look are your office\'s estimates. Face and Heel are the booker\'s read of each side. The current side is in bold. A ? is a grade nobody has read yet.' },
     { title: 'Turns', text: `A turn counts on this week's cards. A turned wrestler starts the new side at ${Math.round(100 * o.turn.start)}% of it, comes round over ${o.turn.ramp} weeks, and can't turn again for ${o.turn.cooldown} weeks.` },
     { title: 'Record', text: 'A wrestler\'s reputation for doing business as booked: Reliable, Mixed or Trouble.' },
   ];
+}
+
+/** The Feuds screen's card (audit pass 2): heat, eligibility, the payoff date and going stale, said once here. */
+export function feudsHelp(o: { minWeeks: number; staleWeeks: number }): HelpSection[] {
+  return [
+    { title: 'Heat, stars and payoffs', text: `Heat helps sell tickets. Stars measure the match. A payoff needs ${o.minWeeks} completed weeks.` },
+    { title: 'Heat', text: 'Heat is the booker\'s estimate of how much the crowd cares; its change is since last week\'s cards.' },
+    { title: 'First eligible', text: 'The next big show where the feud can pay off if you book the pair together every week.' },
+    { title: 'Going stale', text: `A feud goes stale past ${o.staleWeeks} weeks: the crowd stops believing it.` },
+    { title: 'How a feud starts and ends', text: 'A feud is declared, by you or the booker, or grows from the matches. It ends at its payoff, when it\'s dropped, or when it goes unbooked too long.' },
+  ];
+}
+
+/**
+ * The forecast's help card (the copy deck §5): whose estimate the stars are, and, in a run with a star goal, what decides
+ * it. `starGoal` is true in Road to December and The First Champion.
+ */
+export function forecastHelp(booker: string, starGoal: boolean): HelpSection[] {
+  return [{ title: 'The forecast', text: `${booker} estimates the match. The critic's score can differ.${starGoal ? ' Official stars decide the goal.' : ''}` }];
 }

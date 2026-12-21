@@ -2,7 +2,7 @@
  * The feud table (D209), pure: who started each feud, the Ended filter's pairs, Start a feud's candidates, a row's fold
  * (the next weeks' results and the payoff), the off-script flag and the Feud column's labels.
  */
-import { cooling, FEUD_COOL_WEEKS, pairKey, type FeudEndReason, type Relationship, type WeekCards } from '@payoff/engine';
+import { cooling, FEUD_COOL_WEEKS, pairKey, type FeudEndReason, type HeatPathWeek, type Relationship, type WeekCards } from '@payoff/engine';
 import { scriptActive, type FeudScript } from './plans';
 
 /** Who started a feud: the owner, the booker, the pair's heat, or (the old rule) a program. */
@@ -96,6 +96,14 @@ export function validFeudDesk(x: unknown): x is FeudDesk {
 }
 
 /**
+ * The feuds a played week started (Version 229 review): pairs running after it that weren't before, as declarations. The
+ * cards rebuilt from a week's bouts carry no feud calls, so a plan check after the run reads its starts from here.
+ */
+export function startedThisWeek(before: readonly Relationship[], after: readonly Relationship[]): Array<{ a: string; b: string; by: 'owner' | 'booker' }> {
+  const was = new Set(before.filter((r) => r.program).map((r) => pairKey(r.a, r.b)));
+  return after.filter((r) => r.program && !was.has(pairKey(r.a, r.b))).map((r) => ({ a: r.a, b: r.b, by: r.program!.by === 'booker' ? 'booker' as const : 'owner' as const }));
+}
+/**
  * The week's cards with every booker declaration whose pair they don't book against each other taken out (D209): the
  * booker declares only a pair he books, so when the owner rebuilds or edits a card that split them, his call goes with
  * the bout. The owner's declarations stand; they needn't be booked this week.
@@ -150,13 +158,14 @@ export function feudBlockers(rels: readonly Relationship[], drops: ReadonlyArray
  * The owner's storylines due to start by `week` that can't (D209): active, started, not yet running, and blocked by
  * another feud of one of the pair. The page says so on the row and Play ahead stops for it.
  */
-export function blockedStarts(scripts: readonly FeudScript[], rels: readonly Relationship[], drops: ReadonlyArray<{ a: string; b: string }>, week: number): Array<{ a: string; b: string; headliner?: true; blockers: FeudBlocker[] }> {
+export function blockedStarts(scripts: readonly FeudScript[], rels: readonly Relationship[], drops: ReadonlyArray<{ a: string; b: string }>, week: number, minWeeks: number): Array<{ a: string; b: string; headliner?: true; blockers: FeudBlocker[]; lastStart: number }> {
   const running = new Set(rels.filter((r) => r.program).map((r) => pairKey(r.a, r.b)));
   return scripts.flatMap((s) => {
     const [a, b] = s.who;
     if (!scriptActive(s) || s.start > week || s.end < week || running.has(pairKey(a, b))) return [];
     const blockers = feudBlockers(rels, drops, a, b);
-    return blockers.length ? [{ a, b, ...(s.headliner ? { headliner: true as const } : {}), blockers }] : [];
+    // The last week it can start and still be built long enough to end at its show.
+    return blockers.length ? [{ a, b, ...(s.headliner ? { headliner: true as const } : {}), blockers, lastStart: s.end - minWeeks }] : [];
   });
 }
 
@@ -166,4 +175,49 @@ export function blockedWords(blockers: readonly FeudBlocker[], nameOf: (id: stri
   if (!x) return { why: '', act: '' };
   const why = `${nameOf(x.who)} is still feuding with ${nameOf(x.b)}${y ? `, and ${nameOf(y.who)} with ${nameOf(y.b)}` : ''}`;
   return { why, act: y ? 'End both feuds' : `End ${nameOf(x.a)} vs ${nameOf(x.b)}` };
+}
+
+/** What the Feuds screen shows (audit pass 2): the table, or with nothing running, a start, the reason there's none, or the ended feuds. */
+export type FeudsEmpty = 'table' | 'none-start' | 'none-blocked' | 'ended-only';
+export function feudsEmpty(x: { running: number; ended: number; candidates: number }): FeudsEmpty {
+  if (x.running > 0) return 'table';
+  if (x.ended > 0) return 'ended-only';
+  return x.candidates > 0 ? 'none-start' : 'none-blocked';
+}
+/** One date per feud. A qualified feud is ready even if the next big show is weeks away. */
+export function statusWords(status: 'now' | 'december' | 'late' | 'hold' | 'blocked', next: number | null, end: number, date: (wk: number) => string, byEnd: string): [string, string] {
+  const dated = next !== null && next <= end;
+  switch (status) {
+    case 'now': return [dated ? `Ready now · Next show ${date(next)}` : 'Ready now', 'ready'];
+    case 'december': return [dated ? `First eligible ${date(next)}` : `Eligible ${byEnd}`, 'fresh-ok'];
+    case 'late': return [`Not eligible ${byEnd}`, 'stale'];
+    case 'hold': return ['On hold', 'peaking'];
+    case 'blocked': return ["Can't start yet", 'stale'];
+  }
+}
+
+/** A feud may be eligible at an earlier show yet already stale at the Classic. Read both facts at the Classic. */
+export function classicField<T extends { status: string; path: readonly Pick<HeatPathWeek, 'week' | 'canEnd' | 'stale'>[] }>(rows: readonly T[], end: number) {
+  const eligible: T[] = [], fresh: T[] = [], stale: T[] = [];
+  for (const r of rows) {
+    const show = r.path.find((p) => p.week === end);
+    if (r.status === 'hold' || !show?.canEnd) continue;
+    eligible.push(r);
+    (show.stale ? stale : fresh).push(r);
+  }
+  return { eligible, fresh, stale };
+}
+
+/** A free pair can still start in the last week that leaves the minimum completed weeks before the show. */
+export function classicNotice(x: { now: number; end: number; minWeeks: number; canStart: boolean; fresh: number }, week: (wk: number) => string): string | null {
+  if (x.fresh) return null;
+  const none = 'No eligible feud will be fresh in December.';
+  const last = x.end - x.minWeeks;
+  if (x.now > last) return `${none} Too late to start a new feud for the Classic.`;
+  return x.canStart ? `${none} Start one by ${week(last)}.` : none;
+}
+
+/** The payoff week itself cannot complete a missing week of the build. */
+export function needsEveryWeek(x: { start: number; end: number; built: number; minWeeks: number }): boolean {
+  return x.built < x.minWeeks && x.minWeeks - x.built === x.end - x.start;
 }

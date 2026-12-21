@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RAISE_HELP, fixLine, raiseCostLine, underpayFix } from '../src/underpay-copy';
+import { RAISE_HELP, fixLine, raiseCostLine, replaceRaises, underpayFix, weeklyRaiseCost, raiseRange } from '../src/underpay-copy';
 
 const dollars = (c: number) => `$${Math.round(c / 100).toLocaleString('en-US')}`;
 const base = { atOffice: true, canRaise: true, active: true, leaving: false, endsWeek: 40, week: 10, clearWeeks: 4, payAbove: true };
@@ -17,6 +17,13 @@ describe('which fix the Underpaid mark offers', () => {
     expect(underpayFix({ ...base, atOffice: false, endsWeek: 16 })).toBe('next-week');
     expect(underpayFix({ ...base, endsWeek: 15 })).toBe('raise');
   });
+  it('a closed Office can reopen even on the last possible week for a raise', () => {
+    expect(underpayFix({ ...base, atOffice: false, canReopen: true, endsWeek: 15 })).toBe('raise');
+    expect(underpayFix({ ...base, atOffice: false, beforeOffice: true, endsWeek: 15 })).toBe('before-office');
+    expect(underpayFix({ ...base, atOffice: false, canReopen: true, endsWeek: 14 })).toBe('renewal');
+    expect(underpayFix({ ...base, atOffice: false, canReopen: true, leaving: true, raising: true })).toBeNull();
+    expect(underpayFix({ ...base, endsWeek: 10 })).toBeNull(); // today's renewal has its own memo
+  });
   it('no promise when the Office can\'t raise him now', () => {
     expect(underpayFix({ ...base, canRaise: false })).toBeNull();
   });
@@ -25,7 +32,7 @@ describe('which fix the Underpaid mark offers', () => {
     expect(underpayFix({ ...base, atOffice: false, payAbove: false })).toBeNull();
   });
   it('raising once the Office has gone in with his raise', () => {
-    expect(underpayFix({ ...base, atOffice: false, canRaise: false, raising: true })).toBe('raising');
+    expect(underpayFix({ ...base, atOffice: false, canRaise: false, raising: true })).toBe('raised');
   });
   it('nothing for a wrestler away or leaving', () => {
     expect(underpayFix({ ...base, active: false, canRaise: false })).toBeNull();
@@ -41,9 +48,12 @@ describe('what a raise adds to the payroll', () => {
 });
 
 describe('the fix line when there is no button', () => {
-  it('raising', () => expect(fixLine('raising', { him: 'him', His: 'His' }, 30)).toBe('Raising him this week: the new deal starts when the week runs.'));
-  it('next week', () => expect(fixLine('next-week', { him: 'him', His: 'His' }, 30)).toBe('You can raise him at the Office, at the start of next week.'));
-  it('the renewal', () => expect(fixLine('renewal', { him: 'him', His: 'His' }, 30)).toBe('His deal comes up in week 30: settle it at the renewal.'));
+  it('keeps approval, waiting and the civil renewal date distinct', () => {
+    expect(fixLine('raised', '')).toBe('Raise approved · Starts when the week runs');
+    expect(fixLine('next-week', '')).toBe('Revisit next week');
+    expect(fixLine('before-office', '')).toBe('At the Office after the first decisions');
+    expect(fixLine('renewal', '45 · Mon. Nov. 3')).toBe('Renewal in Week 45 · Mon. Nov. 3');
+  });
 });
 
 it('the help card explains a raise', () => {
@@ -51,4 +61,32 @@ it('the help card explains a raise', () => {
   expect(RAISE_HELP.text).toMatch(/year/);
   expect(RAISE_HELP.text).toMatch(/settles/);
   expect(RAISE_HELP.text).not.toMatch(/\$/);
+});
+
+describe('a dressing room letter', () => {
+  const offers = [{ worth: 10000, guarantee: 7500 }, { worth: 8500, guarantee: 6500 }, { worth: 9200, guarantee: 5000 }];
+  it('carries the same raise amounts into a roster estimate without giving away the cost', () => {
+    expect(raiseRange('standard', offers)).toEqual({ low: 4500, high: 13000 });
+    expect(raiseRange('easy', offers)).toEqual({ low: 8700, high: 8700 });
+    expect(raiseRange('hard', offers)).toBeNull();
+    expect(raiseRange('hard', [])).toEqual({ low: 0, high: 0 });
+  });
+  it('totals only the names still selected', () => {
+    expect(weeklyRaiseCost('easy', offers, dollars)).toBe('+$87 a week');
+    expect(weeklyRaiseCost('easy', [offers[0]!, offers[2]!], dollars)).toBe('+$67 a week');
+    expect(weeklyRaiseCost('easy', [], dollars)).toBe('');
+  });
+  it('adds the displayed estimates after rounding and flooring each increase', () => {
+    // $10–40, $5–35, $30–55 and $0–16.
+    expect(weeklyRaiseCost('standard', [...offers, { worth: 10000, guarantee: 9900 }], dollars)).toBe('+$45–$146 a week');
+  });
+  it('keeps the exact payroll out of Hard', () => {
+    expect(weeklyRaiseCost('hard', offers, dollars)).toBe('');
+  });
+  it('edits only eligible names, even when every selected raise is withdrawn', () => {
+    const existing = ['champ', 'tully'], eligible = ['terror', 'tully', 'yates'];
+    expect(replaceRaises(existing, eligible, new Set(['yates', 'terror', 'waiting']))).toEqual(['champ', 'terror', 'yates']);
+    expect(replaceRaises(existing, eligible, new Set())).toEqual(['champ']);
+    expect(replaceRaises(existing, eligible, new Set(['tully']))).toEqual(existing);
+  });
 });

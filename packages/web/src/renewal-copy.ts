@@ -15,7 +15,7 @@ type Proposal = { kind: 'accept' } | { kind: 'let_go' } | { kind: 'counter'; gua
 export function renewalAdvice(p: Proposal, x: Pronouns, dollars: (cents: number) => string, points: (p: number) => string): string {
   if (p.kind === 'accept') return `Sign ${x.him}. We can carry it.`;
   if (p.kind === 'let_go') return `Let ${x.him} go. We're losing money, and for what ${x.he} costs ${x.he} draws less than most of the roster.`;
-  return `Offer ${x.him} less: ${dollars(p.guarantee)} a week and ${points(p.points)} points.`;
+  return `Offer ${dollars(p.guarantee)}/week and ${points(p.points)} points.`;
 }
 
 const weekly = (cents: number, dollars: (cents: number) => string) => (cents === 0 ? 'no change' : `${dollars(Math.abs(cents))} a week ${cents < 0 ? 'less' : 'more'}`);

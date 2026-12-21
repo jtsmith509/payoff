@@ -15,6 +15,8 @@ export interface PromoDraft {
   focus?: 'self' | 'match';
   tone?: 'over' | 'heat';
   at?: { before: string } | { after: string };
+  /** Its pairing left a rebuilt card, so it lost its place (the row says so until it has one again). */
+  left?: true;
 }
 
 /** A row of the running order: a bout by its slot, or a promo by its id. */
@@ -123,7 +125,7 @@ export function promoRowWords(p: PromoDraft, nameOf: (id: string) => string, bou
   const who = p.wrestlerId ? `${nameOf(p.wrestlerId)}${p.targetId ? ` on ${nameOf(p.targetId)}` : ''}` : 'no speaker yet';
   const a = anchorOf(p.at);
   return ['Promo', who,
-    ...(p.focus ? [p.focus === 'self' ? 'sells himself' : 'sells the match'] : []),
+    ...(p.focus ? [p.focus === 'self' ? 'a self-promo' : 'sells the match'] : []),
     ...(p.tone ? [p.tone === 'over' ? 'gets over' : 'heat'] : []),
     `${c.PROMO_MINUTES} min`,
     ...(a && p.wrestlerId ? [`${a.when} ${boutName(a.id)}`] : []),
@@ -143,14 +145,14 @@ const signed = starPowerText;
 const muchly = (x: number): string => (Math.abs(x) < 0.05 ? 'unchanged' : `${x < 0 ? 'down' : 'up'} ${Math.abs(x) >= 3 ? 'a lot' : 'a little'}`);
 
 /**
- * What a promo did, for the results: "The Weasel's promo: his Star Power +2; the feud cooled; Sunny Sam Hale −1 Star
+ * What a promo did, for the results: "The Weasel's promo: Star Power +2; the feud cooled; Sunny Sam Hale −1 Star
  * Power". On Hard the numbers are words ("up a little", "down a lot").
  */
 export function promoResultLine(e: PromoEffect, nameOf: (id: string) => string, level: Difficulty, townOf: (id: string) => string = (id) => id): string {
   const who = nameOf(e.wrestlerId);
   if (!e.ran) return `${who}'s promo didn't go on: ${who} wasn't there`;
   const hard = level === 'hard';
-  const parts = [`his Star Power ${hard ? muchly(e.starPower) : signed(e.starPower)}`];
+  const parts = [`Star Power ${hard ? muchly(e.starPower) : signed(e.starPower)}`];
   if (e.feud !== 'none') parts.push(`the feud ${e.feud}`);
   if (e.targetId && e.targetStarPower !== 0) parts.push(`${nameOf(e.targetId)} ${hard ? muchly(e.targetStarPower) : `${signed(e.targetStarPower)} Star Power`}`);
   // The promo ends (D218): the lift where it landed.
@@ -254,15 +256,18 @@ export function segmentsOf(drafts: readonly PromoDraft[], bouts: readonly BoutRe
 
 const pairOf = (b: BoutRef | undefined) => (b?.wrestlers ? [...b.wrestlers].sort().join('|') : null);
 
-/** A card rebuilt with new bout ids: each promo goes to its pairing's new bout, the same side of it; a pairing gone leaves it unplaced. */
+/**
+ * A card rebuilt with new bout ids: each promo goes to its pairing's new bout, the same side of it; a pairing gone leaves
+ * it unplaced and marked `left` (not anchored to the old id, which the new card may give another bout).
+ */
 export function remapPromos(drafts: readonly PromoDraft[], from: readonly BoutRef[], to: readonly BoutRef[]): PromoDraft[] {
   return drafts.map((p) => {
     const a = anchorOf(p.at);
     if (!a) return p;
     const key = pairOf(from.find((b) => b.id === a.id));
     const next = key ? to.find((b) => pairOf(b) === key) : undefined;
-    const { at: _at, ...rest } = p;
-    return next ? { ...rest, at: a.when === 'after' ? { after: next.id } : { before: next.id } } : rest;
+    const { at: _at, left: _left, ...rest } = p;
+    return next ? { ...rest, at: a.when === 'after' ? { after: next.id } : { before: next.id } } : { ...rest, left: true };
   });
 }
 

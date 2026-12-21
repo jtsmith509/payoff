@@ -254,7 +254,7 @@ describe('the figures from a world', () => {
     expect(saturdaysAdvice(f).recommended).toBe('star');
   });
 
-  it('an older run without the takeover\'s price reads it from Harbor City\'s last Saturday before the takeover', () => {
+  it('an older run without the takeover\'s price reads it from Port Quinlan\'s last Saturday before the takeover', () => {
     const { world, scenario } = startThreeSaturdays(ident(3), C, { economy: { version: 1 } });
     const { takeoverPrice: _drop, ...old } = scenario;
     const f = saturdaysFiguresOf(world, C, old)!;

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { TASTE_READ_NIGHTS, crowdField, crowdHeard, crowdLine, crowdSay, finishWords, tasteOf, type TasteNight } from '../src/styles';
 
 const millbrook: TasteNight = { town: 'Millbrook', smart: 75, card: 'Loop', finishes: ['dirty', 'dirty', 'dq'], cost: 0.018, plain: 0.012 };
-const harbor: TasteNight = { town: 'Harbor City', smart: 35, card: 'Saturday', finishes: ['dirty'], cost: 0.0021, plain: 0.003 };
+const harbor: TasteNight = { town: 'Port Quinlan', smart: 35, card: 'Saturday', finishes: ['dirty'], cost: 0.0021, plain: 0.003 };
 
 describe('a crowd\'s taste', () => {
   it('reads a grade as smart, mark-leaning or ordinary', () => {
@@ -16,7 +16,7 @@ describe('a crowd\'s taste', () => {
   });
   it('gives Easy the grade and what the finishes do to demand against an ordinary town', () => {
     expect(crowdLine(millbrook, 'easy', 0)).toBe('Millbrook (Smart 75, smart): two dirty finishes and a DQ on the loop card lower demand there by about 1.8%, against 1.2% in an ordinary town.');
-    expect(crowdLine(harbor, 'easy', 0)).toBe('Harbor City (Smart 35, mark-leaning): a dirty finish on the Saturday card lowers demand there by about 0.2%, against 0.3% in an ordinary town.');
+    expect(crowdLine(harbor, 'easy', 0)).toBe('Port Quinlan (Smart 35, mark-leaning): a dirty finish on the Saturday card lowers demand there by about 0.2%, against 0.3% in an ordinary town.');
   });
   it('gives Normal what the crowd wants, in words, only once the promotion has run there enough', () => {
     expect(crowdLine(millbrook, 'standard', TASTE_READ_NIGHTS - 1)).toBeNull();
@@ -28,9 +28,14 @@ describe('a crowd\'s taste', () => {
     expect(crowdHeard('hard', 0)).toBe(true);
   });
   it('puts the booker\'s judgment in a short line a town', () => {
-    expect(crowdSay('Millbrook', 75, ['dirty', 'dq'])).toBe('Millbrook\'s tired of finishes that settle nothing. It won\'t stand for a DQ.');
-    expect(crowdSay('Millbrook', 75, ['dirty'])).toBe('Millbrook\'s tired of finishes that settle nothing. It wants a decision.');
-    expect(crowdSay('Harbor City', 35, ['dq'])).toBe('Harbor City will forgive one on the way to the rematch.');
+    // The copy deck §5 and audit A05: a mark town takes one screwy finish by name, two or more on its patience.
+    expect(crowdSay('Port Quinlan', 35, ['dq'])).toBe('Port Quinlan\'ll take a DQ.');
+    expect(crowdSay('Port Quinlan', 35, ['dirty'])).toBe('Port Quinlan\'ll take a dirty finish.');
+    expect(crowdSay('Port Quinlan', 35, ['draw'])).toBe('Port Quinlan\'ll take a draw.');
+    expect(crowdSay('Port Quinlan', 35, ['dirty', 'dq'])).toBe('Port Quinlan usually gives us some leeway.');
+    expect(crowdSay('Port Quinlan', 35, ['dirty', 'dirty'])).toBe('Port Quinlan usually gives us some leeway.');
+    expect(crowdSay('Millbrook', 75, ['dirty', 'dq'])).toBe('Millbrook\'s had enough.');
+    expect(crowdSay('Millbrook', 75, ['dirty'])).toBe('Millbrook\'s had enough.');
     expect(crowdSay('Ashford', 50, ['dq'])).toBeNull();
     expect(crowdSay('Millbrook', 75, [])).toBeNull();
   });

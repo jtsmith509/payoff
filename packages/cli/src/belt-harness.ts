@@ -1,6 +1,6 @@
 /**
  * `sim belt` (D177, docs/STYLE-PLAN.md step 5b): The Vacant Belt's thresholds, and whether its two strategies give the
- * owner different reasons to take a risk. Each seed starts the scenario as the page does (economy 1, Harbor City's
+ * owner different reasons to take a risk. Each seed starts the scenario as the page does (economy 1, Port Quinlan's
  * Feud-first and Mixed, or the policy's own roster philosophy) and plays weeks 14–21 with a policy:
  *
  * - `office`: every proposal as made.

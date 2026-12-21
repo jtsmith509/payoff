@@ -14,7 +14,7 @@ export interface StyleWords {
 }
 
 export const FEATURE_WORDS: Readonly<Record<FeatureStyle, StyleWords>> = {
-  balanced: { name: 'Balanced', what: 'The booker books on his own judgment, with no thumb on the scale.', poster: null },
+  balanced: { name: 'Booker’s choice', what: '', poster: null },
   ring: { name: 'Ring-first', what: 'In a close call the featured spot goes to the pair who should have the best match.', poster: 'Scientific wrestling at its finest' },
   feud: { name: 'Feud-first', what: 'In a close call a running feud gets the main event and the microphone, and a hot one can run another week before its blowoff.', poster: 'Every grudge settled in the ring' },
   attraction: { name: 'Attraction-led', what: 'In a close call Saturday\'s top of the bill goes to the biggest name, against someone who can carry the match.', poster: 'See the stars in person' },
@@ -102,8 +102,10 @@ export interface TasteNight {
 export function crowdSay(town: string, smart: number | undefined, finishes: readonly FinishType[]): string | null {
   const taste = tasteOf(smart);
   if (taste === 'ordinary' || !finishes.length) return null;
-  if (taste === 'mark') return `${town} will forgive one on the way to the rematch.`;
-  return `${town}'s tired of finishes that settle nothing. ${finishes.includes('dq') ? 'It won\'t stand for a DQ.' : 'It wants a decision.'}`;
+  // The copy deck §5 and audit A05: a mark town takes one screwy finish by name, and two or more on its patience.
+  if (taste === 'mark') return finishes.length > 1 ? `${town} usually gives us some leeway.`
+    : `${town}'ll take ${finishes[0] === 'dq' ? 'a DQ' : finishes[0] === 'draw' ? 'a draw' : 'a dirty finish'}.`;
+  return `${town}'s had enough.`;
 }
 
 /** Whether the booker speaks for a town at this level: Normal only once the promotion has run there TASTE_READ_NIGHTS times. */

@@ -1,4 +1,4 @@
-import { withEconomy } from '../econ/payroll';
+import { marketFactor, payrollOf, sumPoints, withEconomy, worthOf, type Worth } from '../econ/payroll';
 import { withFinishes } from '../sim/stipulation';
 import { withFeuds } from '../rel/feuds';
 import { withPromoEnds, withPromos } from '../rel/promos';
@@ -23,8 +23,8 @@ import { withStyleFit } from '../match/fit';
  *  6. tiers by card rank across the pool: the top DRAFT.STARS are stars, the next DRAFT.REGULARS regulars, the rest
  *     prospects; each tier has a fixed charge against the opening allowance.
  *
- * The world (`createDraftWorld`): the picks (validated: in the pool, no repeats, DRAFT.MIN–DRAFT.MAX of them, within
- * the allowance) are the roster; the rest go to the talent pool, leaving one by one from DRAFT.LEAVE_FROM to
+ * The world (`createDraftWorld`): at least DRAFT.MIN distinct picks, within the contract points limit (or the old
+ * allowance and size limits). The rest go to the talent pool, leaving one by one from DRAFT.LEAVE_FROM to
  * DRAFT.LEAVE_TO, best first, as other offices sign them. Relationships among everyone employed (relationship), the
  * outside offices and the veterans' ties (info), and the booker's estimates of the roster and its pairs (belief), so
  * the booker's view is full before the first week runs.
@@ -40,7 +40,7 @@ import { chargeFor, tierOf, type DraftTier } from '../econ/allowance';
 import { divisionOf, type Alignment, type Allowance, type Character, type Division, type PoolEntry, type Promotion, type WrestlerState } from '../model/types';
 import type { EstimateEntry } from '../core/belief';
 import type { RunIdentity } from '../model/run-identity';
-import { createWorld, type Divisions, type Economy, type World } from '../model/world';
+import { createWorld, type CareerOpening, type Divisions, type Economy, type World } from '../model/world';
 import { ageAt, characterId, generateCharacter, uniform } from './character';
 import { deriveAnnouncer, deriveBooker, deriveOwner, deriveWrestler } from './derive';
 import { drawName, drawWomanName } from './names';
@@ -335,7 +335,7 @@ export function generateDraftPool(identity: RunIdentity, c: Constants, opts: Dra
   const wrestlers0 = Object.fromEntries(list.map((x) => [x.id, x]));
   const g = opts.typicalWeeklyGain ?? measureTypicalWeeklyGain(assemble(identity, c, {
     staff, characters, wrestlers: wrestlers0, estimates: mixed ? estimates0 : book.snapshot(), rng: snapshot, nextCharacterSeq: seq, allowance,
-  }, reference, false), c, opts.observeWarmup);
+  }, reference), c, opts.observeWarmup);
   if (!Number.isFinite(g) || g < 0) throw new Error(`generateDraftPool: typicalWeeklyGain must be ≥ 0, got ${g}`);
   const pct = rankPercentiles(list.map((w) => ({ id: w.id, score: cardRankScore(w) })));
   const wrestlers = Object.freeze(Object.fromEntries(list.map((w) => [w.id, Object.freeze({ ...w, starPower: 200 * g * (pct[w.id] ?? 0) })])));
@@ -469,13 +469,39 @@ function drawWomen(seed: number, c: Constants, men: readonly WrestlerState[], se
   return { out, fallbacks: out.length - banded };
 }
 
-/** Why a draft can't be used, or null if it can: picks in the pool, no repeats, MIN–MAX of them, within the allowance. */
-export function draftProblem(pool: Pick<DraftPool, 'candidates' | 'allowance'>, picks: readonly string[]): string | null {
+/** Opening deals use the same market as withEconomy: no shows and zero Prestige, whoever is picked. */
+export function draftTerms(pool: DraftPool, economy: Economy, c?: Constants): Readonly<Record<string, Worth>> {
+  const t = payrollOf(economy, c), market = marketFactor(null, 0, t);
+  const chars = new Map(pool.characters.map(ch => [ch.id, ch]));
+  return Object.freeze(Object.fromEntries(pool.candidates.map(({ id }) =>
+    [id, worthOf(pool.identity.seed, pool.wrestlers[id]!, chars.get(id)!, market, t)])));
+}
+
+/** Economy 2 counts all contracts, including the bench, against one limit. */
+export interface DraftContracts {
+  readonly terms: Readonly<Record<string, Worth>>;
+  readonly limit: number;
+}
+
+export function draftContracts(pool: DraftPool, c: Constants, economy?: Economy | null): DraftContracts | undefined {
+  return economy?.version === 2 ? { terms: draftTerms(pool, economy, c), limit: c.CONTRACT_POINT_CAP } : undefined;
+}
+
+export function draftPoints(contracts: DraftContracts, picks: readonly string[]): number {
+  return sumPoints(picks.map(id => contracts.terms[id]!.points));
+}
+
+/** Why a draft can't be used, or null if it can. Older drafts still use the opening allowance and size ceiling. */
+export function draftProblem(pool: Pick<DraftPool, 'candidates' | 'allowance'>, picks: readonly string[], contracts?: DraftContracts): string | null {
   const byId = new Map(pool.candidates.map((x) => [x.id, x]));
   const stranger = picks.find((id) => !byId.has(id));
-  if (stranger) return `${stranger} isn't in the draft pool`;
+  if (stranger !== undefined) return `${stranger} isn't in the draft pool`;
   if (new Set(picks).size !== picks.length) return 'a wrestler is picked twice';
   if (picks.length < DRAFT.MIN) return `a roster needs at least ${DRAFT.MIN}`;
+  if (contracts) {
+    const points = draftPoints(contracts, picks);
+    return points > contracts.limit ? `the picks commit ${points.toFixed(2)} points, over the limit of ${contracts.limit}` : null;
+  }
   if (picks.length > DRAFT.MAX) return `a roster holds at most ${DRAFT.MAX}`;
   const spent = picks.reduce((s, id) => s + byId.get(id)!.charge, 0);
   if (spent > pool.allowance.left) return `the picks charge $${(spent / 100).toLocaleString('en-US')}, over the $${(pool.allowance.left / 100).toLocaleString('en-US')} allowance`;
@@ -489,17 +515,18 @@ export function draftSpend(pool: Pick<DraftPool, 'candidates' | 'allowance'>, pi
   return { spent: cents(spent), left: cents(pool.allowance.left - spent) };
 }
 
-/** The world a draft starts: the picks are the roster, the allowance is what they left, the rest are the talent pool. */
 /**
  * The sandbox's world from the pool and the picks. It opens with a vacant championship (D138) unless `title` is false:
  * runs drafted before titles (engine 0.18.0) rebuild without one.
  */
-export function createDraftWorld(pool: DraftPool, picks: readonly string[], c: Constants, opts: { title?: boolean; economy?: Economy; style?: StyleChoice; premises?: boolean; presence?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean | SettledTune; moves?: boolean; halls?: boolean | HallRate; admission?: boolean; finishes?: boolean; feuds?: boolean; promos?: boolean; promoEnds?: boolean } = {}): World {
-  const problem = draftProblem(pool, picks);
+export function createDraftWorld(pool: DraftPool, picks: readonly string[], c: Constants, opts: { title?: boolean; economy?: Economy; style?: StyleChoice; premises?: boolean; presence?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean | SettledTune; moves?: boolean; halls?: boolean | HallRate; admission?: boolean; finishes?: boolean; feuds?: boolean; promos?: boolean; promoEnds?: boolean; career?: CareerOpening } = {}): World {
+  const contracts = draftContracts(pool, c, opts.economy);
+  const problem = draftProblem(pool, picks, contracts);
   if (problem) throw new Error(`createDraftWorld: ${problem}`);
   if (!isDraftRecipe(pool.version)) throw new Error(`createDraftWorld: the pool is version ${pool.version}, this engine makes ${DRAFT_RECIPES.join(' and ')}`);
   if (draftFingerprint(pool, pool.version) !== pool.fingerprint) throw new Error('createDraftWorld: the pool doesn\'t match its fingerprint');
-  const world = withStyle(withEconomy(assemble(pool.identity, c, pool, [...picks].sort(), true, opts.title ?? true), opts.economy), opts.style);
+  const start = assemble(pool.identity, c, pool, [...picks].sort(), { title: opts.career ? false : opts.title ?? true, allowance: !contracts });
+  const world = withStyle(withEconomy(start, opts.economy, c), opts.style);
   // The premise rules (D178), with the style rules; the Presence rules (slice 2) for the station that may come.
   const premised0 = opts.premises ? withPremises(world) : world;
   // The town rules (D182 release 2), with them.
@@ -510,7 +537,8 @@ export function createDraftWorld(pool: DraftPool, picks: readonly string[], c: C
   // The move rules (D196), with them.
   const premised4 = opts.moves ? withMoves(premised3) : premised3;
   // The hall rules (D198), with them (a rate: the harness's), and the smaller bank a year from scratch opens with.
-  const premised5 = opts.halls ? withHalls(withOpening(premised4, HALL_OPENING_CASH), opts.halls === true ? undefined : opts.halls) : premised4;
+  const opened = opts.halls || contracts ? withOpening(premised4, HALL_OPENING_CASH) : premised4;
+  const premised5 = opts.halls ? withHalls(opened, opts.halls === true ? undefined : opts.halls) : opened;
   // The admission rules (D199), with them.
   const premised6 = opts.admission ? withAdmission(premised5) : premised5;
   // The finishes rules (D207), with them.
@@ -521,26 +549,27 @@ export function createDraftWorld(pool: DraftPool, picks: readonly string[], c: C
   const premised9 = opts.promos ? withPromos(premised8) : premised8;
   // The promo ends (D218), with them.
   const premised = opts.promoEnds ? withPromoEnds(premised9) : premised9;
-  return opts.presence ? withPresence(premised) : premised;
+  const presented = opts.presence ? withPresence(premised) : premised;
+  return opts.career ? Object.freeze({ ...presented, career: opts.career }) : presented;
 }
 
 /**
- * A draft world from the pool's parts and a roster. `real` adds the undrafted to the talent pool on their schedule,
- * the allowance left after the picks, and the booker's estimates; the warm-up's reference world needs none of them.
+ * A draft world from the pool's parts and a roster. The opening adds the undrafted on their schedule, the booker's
+ * estimates and any title or allowance. The warm-up's reference world needs none of them.
  */
-function assemble(identity: RunIdentity, c: Constants, p: Pick<DraftPool, 'staff' | 'characters' | 'wrestlers' | 'estimates' | 'rng' | 'nextCharacterSeq' | 'allowance'> & { candidates?: readonly DraftCandidate[]; divisions?: Divisions }, roster: readonly string[], real: boolean, title = false): World {
+function assemble(identity: RunIdentity, c: Constants, p: Pick<DraftPool, 'staff' | 'characters' | 'wrestlers' | 'estimates' | 'rng' | 'nextCharacterSeq' | 'allowance'> & { candidates?: readonly DraftCandidate[]; divisions?: Divisions }, roster: readonly string[], opening?: { title: boolean; allowance: boolean }): World {
   const week = 0;
   const rng = openStreams(p.rng);
   const picked = new Set(roster);
   const wrestlers = Object.values(p.wrestlers).map((w) => ({ ...w, status: picked.has(w.id) ? 'active' as const : 'prospect' as const }));
   const rosterW = wrestlers.filter((w) => picked.has(w.id));
-  const spent = roster.reduce((s, id) => s + chargeFor(p.wrestlers[id]!, p.allowance), 0);
+  const spent = opening?.allowance ? roster.reduce((s, id) => s + chargeFor(p.wrestlers[id]!, p.allowance), 0) : 0;
   const promotion: Promotion = {
     id: 'P1', name: `${STANDARD_LOOP[0]!.name} Wrestling`, staff: p.staff, roster: [...roster].sort(),
     cash: toCents(c.STARTING_CASH), dials: { production: 'normal', promotion: 'normal' }, ticketPrice: cents(toCents(c.PRICE_REF)),
     prestige: 0, rosterPrecedent: 0, eventBudget: null, lastTentpole: null, profile: HARBOR_CITY_PROFILE,
-    ...(real ? { allowance: Object.freeze({ ...p.allowance, left: cents(p.allowance.left - spent), charged: Object.freeze(Object.fromEntries(roster.map((id) => [id, chargeFor(p.wrestlers[id]!, p.allowance)]))) }) } : {}),
-    ...(real && title ? { title: newTitle() } : {}),
+    ...(opening?.allowance ? { allowance: Object.freeze({ ...p.allowance, left: cents(p.allowance.left - spent), charged: Object.freeze(Object.fromEntries(roster.map((id) => [id, chargeFor(p.wrestlers[id]!, p.allowance)]))) }) } : {}),
+    ...(opening?.title ? { title: newTitle() } : {}),
   };
 
   // Relationships among everyone employed (§3.1), as generateWorld.
@@ -555,7 +584,7 @@ function assemble(identity: RunIdentity, c: Constants, p: Pick<DraftPool, 'staff
 
   // The booker's read of the roster and its pairs, drawn now (belief), so his view is full before the first week (D135).
   const book = new EstimateBook(p.estimates, rng.belief);
-  if (real) {
+  if (opening) {
     const bk = p.staff.booker, skill = bk.grades.talentEvaluation / 100;
     for (const w of [...rosterW].sort((a, b) => (a.id < b.id ? -1 : 1))) estimateGrades(book, bk.id, w, skill);
     for (const r of relationships) if (r.heat && picked.has(r.a) && picked.has(r.b)) estimateHeatBase(book, bk.id, r, bk.grades.matchMaking);
@@ -565,7 +594,7 @@ function assemble(identity: RunIdentity, c: Constants, p: Pick<DraftPool, 'staff
   // arrivedWeek + UNSIGNED_WEEKS, the pool's own rule).
   const order = (p.candidates ?? []).filter((x) => !picked.has(x.id)).map((x) => x.id);
   const span = DRAFT.LEAVE_TO - DRAFT.LEAVE_FROM;
-  const talentPool: PoolEntry[] = real ? order.map((id, k) => ({ id, arrivedWeek: DRAFT.LEAVE_FROM + (order.length > 1 ? Math.round((k * span) / (order.length - 1)) : 0) - c.UNSIGNED_WEEKS })) : [];
+  const talentPool: PoolEntry[] = opening ? order.map((id, k) => ({ id, arrivedWeek: DRAFT.LEAVE_FROM + (order.length > 1 ? Math.round((k * span) / (order.length - 1)) : 0) - c.UNSIGNED_WEEKS })) : [];
   const inWorld = new Set([...roster, ...talentPool.map((e) => e.id)]);
 
   return createWorld(identity, {
@@ -573,7 +602,7 @@ function assemble(identity: RunIdentity, c: Constants, p: Pick<DraftPool, 'staff
     characters: p.characters.filter((ch) => ch.source === 'staff' || inWorld.has(ch.id)),
     wrestlers: wrestlers.filter((w) => inWorld.has(w.id)),
     promotion, talentPool, estimates: book.snapshot(), relationships, rng: snapshotStreams(rng), nextCharacterSeq: p.nextCharacterSeq,
-    ...(real && p.divisions ? { divisions: p.divisions } : {}),
+    ...(opening && p.divisions ? { divisions: p.divisions } : {}),
   });
 }
 
@@ -585,9 +614,23 @@ export type DraftStrategy = 'booker' | 'stars' | 'depth' | 'weak';
  * - `stars`: as many stars as the allowance allows, then the cheapest roster up to DRAFT.MIN–12;
  * - `depth`: one star, then regulars, to 16;
  * - `weak`: the cheapest DRAFT.MIN, prospects only.
- * Each fits the allowance by construction; `draftProblem` confirms it.
+ * Economy 2 keeps the same mix where possible. Swap the dearest pick for the best cheaper candidate until it fits.
  */
-export function officeDraft(pool: Pick<DraftPool, 'candidates' | 'allowance' | 'wrestlers'>, strategy: DraftStrategy): string[] {
+export function officeDraft(pool: Pick<DraftPool, 'candidates' | 'allowance' | 'wrestlers'>, strategy: DraftStrategy, contracts?: DraftContracts): string[] {
+  const picks = preferredDraft(pool, strategy);
+  if (!contracts) return picks;
+  const cost = (id: string) => contracts.terms[id]!.points;
+  while (draftPoints(contracts, picks) > contracts.limit) {
+    const dear = picks.reduce((a, b) => cost(a) > cost(b) ? a : b);
+    const cheaper = pool.candidates.find(x => !picks.includes(x.id) && cost(x.id) < cost(dear));
+    if (cheaper) picks[picks.indexOf(dear)] = cheaper.id;
+    else if (picks.length > DRAFT.MIN) picks.splice(picks.indexOf(dear), 1);
+    else throw new Error('The contract points cannot cover a minimum roster');
+  }
+  return picks.sort();
+}
+
+function preferredDraft(pool: Pick<DraftPool, 'candidates' | 'allowance' | 'wrestlers'>, strategy: DraftStrategy): string[] {
   const of = (t: DraftTier) => pool.candidates.filter((x) => x.tier === t);
   const budget = pool.allowance.left;
   const out: DraftCandidate[] = [];

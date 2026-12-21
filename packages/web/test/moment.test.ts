@@ -18,7 +18,7 @@ import { arenaInsideSvg } from '../src/art';
 
 const C = loadPinnedConstants();
 const bout = (o: Partial<MatchLine> = {}): MatchLine => ({ id: 'M3', slot: 'main', a: 'Ace', b: 'Brute', winner: 'Ace', finish: 'clean', minutes: 14, blowoff: false, critic: 3, official: 3, broken: false, ids: ['a', 'b'], ...o });
-const night = (matches: MatchLine[], o: Partial<NightLine> = {}): NightLine => ({ day: 'Sat', town: 'Harbor City', townId: 'T-A', kind: 'big', attendance: 3000, capacity: 4000, gate: 0, matches, ...o });
+const night = (matches: MatchLine[], o: Partial<NightLine> = {}): NightLine => ({ day: 'Sat', town: 'Port Quinlan', townId: 'T-A', kind: 'big', attendance: 3000, capacity: 4000, gate: 0, matches, ...o });
 const week = (nights: NightLine[], o: Partial<WeekReport> = {}): WeekReport => ({ week: 9, label: 'w', nights, cancelled: [], cashBefore: 0, cashAfter: 0, budget: null, folded: false, items: [], feudsEnded: [], ...o });
 const change = { matchId: 'M3', day: 'Sat', to: 'a', from: 'b', finish: 'clean', title: 'Heavyweight Championship' };
 const loop = night([bout({ id: 'L1' })], { day: 'Tue', kind: 'loop' });
@@ -42,6 +42,14 @@ describe('which nights raise a belt', () => {
     expect(m.title!.from).toBeNull();
     expect(m.loser).toBe('b');
     expect(m.house).toBe('sellout');
+    expect(m.title!.first).toBe(true);
+  });
+  // The Promotion Mode audit: the Vacant Belt's April winner was "A first champion" beside a lineage of reigns.
+  it('a vacant title with a past is a new champion, not the first', () => {
+    const r = week([night([bout()], { attendance: 4000 })], { titleChanges: [{ ...change, from: null }] });
+    expect(ringMoment(r, [{ holder: 'x', won: 3, day: 'Sat', from: null }])!.title!.first).toBe(false);
+    expect(ringMoment(r, [{ holder: 'a', won: 9, day: 'Sat', from: null }])!.title!.first).toBe(true);
+    expect(ringMoment(r, [])!.title!.first).toBe(true);
   });
   it('a substitute who wins it is the one raised: by the IDs of the men who wrestled', () => {
     const m = ringMoment(week([night([bout({ a: 'Sub', ids: ['s', 'b'], winner: 'Sub' })])], { titleChanges: [{ ...change, to: 's' }] }))!;

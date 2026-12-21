@@ -13,37 +13,67 @@ function resultsAction(r: WeekFacts['resultsNext']): NextAction {
   }
 }
 
+/** The refused step, named on the week button (copy pass release 1): Fix the card, Fix the office, Fix the offer… */
+export function faultLabel(key: string): string {
+  if (key === 'owner') return 'Fix the office';
+  if (key === 'cards') return 'Fix the card';
+  if (key.startsWith('refusal')) return 'Fix the refusal';
+  if (key.startsWith('renewal')) return 'Fix the offer';
+  if (key === 'broadcast') return 'Fix the broadcast';
+  if (key === 'error') return 'Fix the week';
+  return 'Fix the broken finish';
+}
+
+/**
+ * The week button's words for an owed call: "Answer {name}" for a wrestler, a verb for the calls with no one to name
+ * (the final review: never "Answer Recovery"), else "Answer" and its title with a leading "The" in lower case.
+ */
+const answerLabel = (c: Call, f: WeekFacts): string => {
+  if (c.who) return `Answer ${c.who}`;
+  if (c.kind === 'renewal') return 'Answer the renewals';
+  if (c.kind === 'refusal') return 'Answer the refusal';
+  if (c.kind === 'recovery') return 'Settle the broken finish';
+  if (c.kind === 'office' && f.office === 'changing') return 'Confirm office changes';
+  return `Answer ${c.title.replace(/^The /, 'the ')}`;
+};
+
 /**
  * The week button (spec §4): its label, the line under it saying what pressing does or where it stops, and what it does,
  * in the engine's step order. The main event's own call is not counted as an owed answer; it has its own rows (Call the
- * main event, Finish the card, Approve the card, Run the week). No state leaves it disabled: a blocked card says why
+ * main event, Finish card, Approve card, Run week). No state leaves it disabled: a blocked card says why
  * and goes there.
  */
 export function nextAction(f: WeekFacts, calls: readonly Call[]): NextAction | null {
   if (f.results) return resultsAction(f.resultsNext);
   if (f.finished) return null;
-  if (f.review) return { label: 'On to the new year ▶', sub: null, id: 'review-continue', act: 'review' };
+  if (f.review) return { label: f.closing ? 'On to the close ▶' : 'On to the new year ▶', sub: null, id: 'review-continue', act: 'review' };
 
-  if (f.fault) return { label: 'Answer: That won\'t work', sub: f.fault.message, id: 'week-answer', act: 'panel', panel: 'step' };
+  if (f.fault) return { label: faultLabel(f.fault.key), sub: f.fault.message, id: 'week-answer', act: 'panel', panel: 'step' };
 
   // A plan stop's owed row (the 0.66.0 playtest (proposal A)) is worded by the planAsk branch below, as the button always
   // said it. Stopgap: proposal B's plan check replaces this.
   const owed = calls.filter((c) => c.stamp === 'owed' && c.kind !== 'call' && c.kind !== 'plans');
   const [first] = owed;
   if (first) {
+    // A question someone put to the promoter opens its letter in the Inbox (audit pass 2).
+    const go = first.letter ? { act: 'letter' as const, letter: first.letter } : { act: 'panel' as const, panel: first.panel };
     return owed.length === 1
-      ? { label: `Answer: ${first.title}`, sub: first.line, id: 'week-answer', act: 'panel', panel: first.panel }
-      : { label: `Answer ${owed.length} calls`, sub: `First: ${first.title}`, id: 'week-answer', act: 'panel', panel: first.panel };
+      ? { label: answerLabel(first, f), sub: first.line, id: 'week-answer', ...go }
+      : { label: answerLabel(first, f), sub: `${owed.length} calls waiting`, id: 'week-answer', ...go };
   }
 
   if (f.planAsk && (f.step === 'run' || f.step === 'cards')) {
-    return { label: 'Answer: Your plans', sub: 'A plan needs your answer before the week runs', id: 'week-answer', act: 'panel', panel: 'plans' };
+    return f.planConflict
+      ? { label: 'Review conflict', sub: f.planConflict, id: 'week-answer', act: 'panel', panel: 'plans' }
+      : { label: 'Review plan', sub: null, id: 'week-answer', act: 'panel', panel: 'plans' };
   }
-  if (f.step === 'run') return { label: 'Run the week ▶', sub: 'The week runs to its results', id: 'run-week', act: 'run' };
+  if (f.step === 'run') return { label: 'Run week ▶', sub: null, id: 'run-week', act: 'run' };
   if (f.cardsBlocked) return { label: 'Fix the card', sub: f.cardsBlocked.reason, id: 'week-card', act: 'card', focus: f.cardsBlocked.focus };
   if (f.call === 'open') return { label: 'Call the main event', sub: 'Pick the finish, or book every bout', id: 'week-call', act: 'panel', panel: 'call' };
-  if (f.call === 'building') return { label: 'Finish the card', sub: 'Card in progress', id: 'week-card', act: 'card' };
+  if (f.call === 'building') return { label: 'Finish card', sub: null, id: 'week-card', act: 'card' };
+  // A shortlist or filter can be open while the whole proposal still belongs to the booker.
+  const proposal = f.call === 'booker';
   return f.broadcastLater
-    ? { label: 'Approve the card ▶', sub: 'then the broadcast pick', id: 'approve-run', act: 'approve' }
-    : { label: 'Run the week ▶', sub: 'Approves the card and runs the week', id: 'approve-run', act: 'approve' };
+    ? { label: proposal ? 'Approve the booker’s card ▶' : 'Approve card ▶', sub: 'Broadcast next', id: 'approve-run', act: 'approve' }
+    : { label: proposal ? 'Run the booker’s card ▶' : 'Approve & run ▶', sub: null, id: 'approve-run', act: 'approve' };
 }

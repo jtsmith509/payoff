@@ -9,12 +9,57 @@ import { checkBuild, checkSave, COMPATIBLE_ENGINES, draftValueOk, draftedOf, dro
 const C = loadPinnedConstants();
 const id = { engine: ENGINE_VERSION, compatible: [] as string[], constantsHash: constantsHash(C), rulesetVersion: RULESET_VERSION, scenarioIds: [ROAD_TO_DECEMBER.id as string] };
 const { world, scenario } = startRoadToDecember({ seed: 2, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: id.constantsHash }, C);
-const report = { week: 40, label: 'Year 1 · Oct, week 1', nights: [{ day: 'Mon', town: 'Harbor City', kind: 'loop', attendance: 3000, capacity: 4000, gate: 450_000, matches: [{ slot: 'main', a: 'A', b: 'B', winner: 'A', finish: 'clean', minutes: 20, blowoff: false, critic: 3, official: 3, broken: false }] }], cancelled: [], cashBefore: 1, cashAfter: 2, budget: null, folded: false, items: [], feudsEnded: [] };
+const report = { week: 40, label: 'Year 1 · Oct, week 1', nights: [{ day: 'Mon', town: 'Port Quinlan', kind: 'loop', attendance: 3000, capacity: 4000, gate: 450_000, matches: [{ slot: 'main', a: 'A', b: 'B', winner: 'A', finish: 'clean', minutes: 20, blowoff: false, critic: 3, official: 3, broken: false }] }], cancelled: [], cashBefore: 1, cashAfter: 2, budget: null, folded: false, items: [], feudsEnded: [] };
 /** A whole unsaved edit of the cards. */
 const cardsVal = { loop: { id: 'c1', kind: 'loop', matches: [{ id: 'm1', wrestlers: ['a', 'b'], plannedWinner: 'a', finish: 'clean', minutes: null }] } };
 const whole = () => JSON.parse(JSON.stringify({ v: 2, engine: ENGINE_VERSION, world, scenario, answers: {}, answersWeek: world.week + 1, reports: [report], verdict: null, draft: null }));
 
 describe('checking a save', () => {
+  it('loads weeks with or without roster notices and checks the notices on a new report', () => {
+    const r = whole();
+    const rosterEvents = [{ id: 'C0008', kind: 'release' }];
+    expect(checkSave(r, id)).not.toHaveProperty('reports.0.rosterEvents');
+    r.reports[0].rosterEvents = rosterEvents;
+    expect(checkSave(r, id)).toHaveProperty('reports.0.rosterEvents', rosterEvents);
+    r.reports[0].rosterEvents = [{ kind: 'missing' }];
+    expect(checkSave(r, id)).toMatch(/roster notices/);
+  });
+  it('keeps valid booking introductions and welcomes saves from before the introductions', () => {
+    const r = whole(), wrestler = Object.keys(world.wrestlers)[0]!;
+    expect(checkSave(r, id)).not.toHaveProperty('introductions');
+    const record = { [wrestler]: { week: world.week, power: 150 } };
+    r.introductions = { ...record, unknown: { week: 7, power: 36 } };
+    expect(checkSave(r, id)).toHaveProperty('introductions', record);
+  });
+  it('resumes a demo call held in the Office only for the opening week of Road', () => {
+    const r = whole(), week = r.answersWeek;
+    r.reports = [];
+    r.demoOpening = week;
+    r.officeOpen = week;
+    r.heldCards = {
+      week, proposal: cardsVal,
+      loop: { call: true, slots: [{ wrestlers: ['a', 'b'], plannedWinner: 'b', finish: 'dirty', minutes: 16 }], active: 0, pick: 'feuds' },
+    };
+    expect(checkSave(r, id)).toMatchObject({ demoOpening: week, heldCards: r.heldCards });
+    for (const change of [{ demoOpening: undefined }, { demoOpening: week - 1 }, { reports: [report] },
+      { answersWeek: week - 1 }, { scenario: { ...r.scenario, startWeek: week - 1 } }]) {
+      const loaded = checkSave({ ...r, ...change }, id);
+      expect(loaded).toBeTypeOf('object');
+      expect(loaded).not.toHaveProperty('demoOpening');
+      expect(loaded).not.toHaveProperty('heldCards');
+    }
+    expect(checkSave({ ...r, officeOpen: undefined }, id)).not.toHaveProperty('heldCards');
+  });
+  it('keeps pre-points careers on their own economy and rejects the old fingerprint on new deals', () => {
+    const r = whole();
+    r.engine = '0.68.0';
+    r.world.identity.engineVersion = '0.68.0';
+    r.world.identity.constantsHash = '4708c1cd355c8ddace685328da55d711e6468293992c9d071ccf8c7416eba926';
+    const now = { ...id, compatible: COMPATIBLE_ENGINES };
+    expect(typeof checkSave(r, now)).toBe('object');
+    r.world.economy = { version: 2 };
+    expect(checkSave(r, now)).toMatch(/different rules/);
+  });
   it('a save stuck on the held-Cards promos loads with each promo beside its speaker (the 0.66.0 iPad playtest, I340)', () => {
     const stuck = { loop: { id: 'c1', kind: 'loop', matches: [{ id: 'm1', wrestlers: ['a', 'b'], plannedWinner: 'a', finish: 'clean', minutes: null }, { id: 'm2', wrestlers: ['c', 'd'], plannedWinner: 'c', finish: 'clean', minutes: null }], segments: [{ id: 'c1-S1', wrestlerId: 'a', focus: 'match', tone: 'over', at: { after: 'm2' } }] } };
     const r = whole();
@@ -25,6 +70,42 @@ describe('checking a save', () => {
     expect(s.draft.value.loop.segments[0]!.at).toEqual({ after: 'm1' });
     expect(s.answers.cards.loop.matches).toEqual(stuck.loop.matches);
   });
+  it('drops a finish change attached to a different bout without losing the draft', () => {
+    const r = whole(), week = world.week + 1;
+    const bout = { ...cardsVal.loop.matches[0], id: 'S1', minutes: 16 };
+    const value = { ...cardsVal, big: { kind: 'big', id: 'S', matches: [bout] } };
+    r.draft = { key: 'cards', week, value, finishEdit: { week, id: 'S1', from: 'dq', clean: JSON.stringify({ ...bout, minutes: 17 }) } };
+    expect((checkSave(r, id) as { draft: unknown }).draft).toEqual({ key: 'cards', week, value });
+  });
+  it('keeps held edits, promo rows and an unfinished build only while this week’s Office is reopened', () => {
+    const r = whole(), week = r.answersWeek;
+    r.world.economy = { version: 2 };
+    r.officeOpen = week;
+    r.draft = { key: 'owner', week, value: { price: 200, hire: 'x', release: 'y', production: 0, promotion: 0 } };
+    const proposal = { ...cardsVal, big: { ...cardsVal.loop, id: 'c2', kind: 'big' } };
+    r.heldCards = {
+      week, proposal, draft: { ...proposal, loop: { ...cardsVal.loop, matches: [{ ...cardsVal.loop.matches[0], finish: 'dq', minutes: 10 }] } },
+      big: { slots: [{ wrestlers: ['a', 'b'], locked: true }, null], active: 1, pick: 'feuds' },
+      promos: { loop: [{ id: 'P1', wrestlerId: 'z', tone: 'heat' }] },
+    };
+    expect(checkSave(r, id)).toMatchObject({ heldCards: r.heldCards, draft: r.draft });
+    for (const change of [{ officeOpen: undefined }, { answers: { owner: {} } }, { answersWeek: week - 1 },
+      { heldCards: { ...r.heldCards, week: week - 1 } }, { world: { ...r.world, economy: { version: 1 } } }]) {
+      expect(checkSave({ ...r, ...change }, id)).not.toHaveProperty('heldCards');
+    }
+    r.heldCards.big.slots = ['broken'];
+    const repaired = checkSave(r, id);
+    expect(repaired).toMatchObject({ draft: r.draft, heldCards: { draft: r.heldCards.draft }, dropped: { build: true } });
+    expect(repaired).not.toHaveProperty('heldCards.big');
+    r.heldCards.proposal = { loop: {} };
+    const damaged = checkSave(r, id);
+    expect(damaged).not.toHaveProperty('heldCards');
+    expect(damaged).toMatchObject({ draft: r.draft, dropped: { build: true } });
+  });
+  it('keeps a seen belt letter', () => {
+    const r = whole(); r.promo = { id: 'p-a1', begun: 1, letter: 'seen' };
+    expect((checkSave(r, id) as { promo?: { letter?: string } }).promo?.letter).toBe('seen');
+  });
   it('loads a whole save', () => {
     const s = checkSave(whole(), id);
     expect(typeof s).toBe('object');
@@ -34,6 +115,13 @@ describe('checking a save', () => {
     expect((checkSave(r, id) as { feudDesk?: unknown }).feudDesk).toEqual({ week: 9, declare: [{ a: 'x', b: 'y' }], drop: [] });
     const bad = whole(); bad.feudDesk = { week: 9, declare: [{ a: 'x' }], drop: [] };
     expect((checkSave(bad, id) as { feudDesk?: unknown }).feudDesk).toBeUndefined();
+  });
+  it('accepts dated pay correspondence from a closed week and rejects a damaged writer', () => {
+    const r = whole();
+    r.reports[0].payLetters = [[{ id: 'w', name: 'The Weasel', raised: true }]];
+    expect(typeof checkSave(r, id)).not.toBe('string');
+    r.reports[0].payLetters[0][0].name = null;
+    expect(checkSave(r, id)).toMatch(/pay letter/);
   });
   it('turns away a damaged report or verdict with a reason', () => {
     const r = whole(); r.reports = [{}];
@@ -61,7 +149,7 @@ describe('checking a save', () => {
     expect(checkSave(lifted('some'), id)).toMatch(/closing promo/);
   });
   it('takes a report item\'s paper only when it is a whole paper (Parking lot 73)', () => {
-    const memo = { kind: 'memo', date: 'March 3, 1952', subject: 'X', from: 'Stan', office: 'HCW', to: 'The Boss', fromName: 'Stan', re: 'X', paragraphs: ['B.'], initial: 'S' };
+    const memo = { kind: 'memo', date: 'March 3, 1952', subject: 'X', from: 'Stan', office: 'PQW', to: 'The Boss', fromName: 'Stan', re: 'X', paragraphs: ['B.'], initial: 'S' };
     const withItem = (it: unknown) => { const r = whole(); r.reports[0].items = [it]; return r; };
     expect(typeof checkSave(withItem({ masthead: 'M', headline: 'H', body: 'B' }), id)).toBe('object');
     expect(typeof checkSave(withItem({ masthead: 'M', headline: 'H', body: 'B', paper: memo }), id)).toBe('object');
@@ -268,7 +356,7 @@ describe('save info for Load Game (D132 K1)', () => {
   it('describes a loadable save: promotion, scenario, difficulty, week', () => {
     const r = whole(); r.difficulty = 'hard'; r.log = [{ week: 40, answers: {} }];
     const i = saveInfo(r, id, woy);
-    expect(i).toMatchObject({ status: 'ok', promotion: 'Harbor City Wrestling', scenarioId: ROAD_TO_DECEMBER.id, territory: 2, difficulty: 'hard', year: 1, week: 40 });
+    expect(i).toMatchObject({ status: 'ok', promotion: 'Port Quinlan Wrestling', scenarioId: ROAD_TO_DECEMBER.id, territory: 2, difficulty: 'hard', year: 1, week: 40 });
     expect((checkSave(r, id) as { log?: unknown }).log).toHaveLength(1);
   });
   it('says where a save past the Office resumes: the card, its locks and the bout being edited (save test, 0.46.0)', () => {
@@ -350,6 +438,40 @@ describe('save info for Load Game (D132 K1)', () => {
     expect(saveInfo(f, id, woy).paperDue).toBe(false);
     const g = whole(); g.reports = [{ week: g.world.week }]; g.resultsDue = g.world.week;
     expect(saveInfo(g, id, woy).paperDue).toBe(false);
+  });
+  it('a promotion resumes at the last unread paper, the review, then the close, in that order', () => {
+    const f = whole();
+    f.scenario.id = 'promotion-1952';
+    f.world.week = 416;
+    f.verdict = { finished: true, won: true, goals: [] };
+    f.reports = [{ week: 416 }];
+    f.reviews = [{ year: 8, weeks: 52, first: 365, last: 416, cashStart: 0, cashEnd: 0, gate: 0, blowoffs: 0,
+      apart: 0, folded: false, best: null, crowd: null, classic: null, plans: [], profit: null, prestige: null }];
+    f.lastReviewedYear = 7;
+    f.resultsDue = 416;
+    const info = () => saveInfo(f, { ...id, scenarioIds: [f.scenario.id] }, woy);
+    expect(info().stage).toBe('Final paper unread');
+    expect(info().closeDate).toBeUndefined();
+    delete f.resultsDue;
+    expect(info()).toMatchObject({ stage: '1959 review pending', reviewYear: 8 });
+    expect(info().closeDate).toBeUndefined();
+    f.lastReviewedYear = 8;
+    expect(info()).toMatchObject({ stage: 'Promotion closed', closeDate: 'January 1, 1960', week: 52 });
+    f.scenario.id = ROAD_TO_DECEMBER.id;
+    expect(info().closeDate).toBeUndefined();
+    expect(info().stage).toBe('Classic finished');
+  });
+  it('a promotion that folded uses the last Saturday, including if the promotion has gone', () => {
+    const f = whole();
+    f.scenario.id = 'promotion-1952';
+    f.world.week = 1;
+    f.reports = [{ week: 1 }];
+    f.verdict = { finished: false, won: false, goals: [] };
+    f.world.status = 'folded';
+    const info = () => saveInfo(f, { ...id, scenarioIds: [f.scenario.id] }, woy);
+    expect(info()).toMatchObject({ stage: 'Promotion folded', closeDate: 'January 5, 1952' });
+    delete f.world.promotion;
+    expect(info().closeDate).toBe('January 5, 1952');
   });
   it('plans about wrestlers the world doesn\'t know are dropped on load (Codex, I141)', () => {
     const r = whole();

@@ -9,7 +9,7 @@ import { dateFull, dateShort, nightDate } from '../src/civil';
 /** The old assertions read a paper as text. */
 const renderItem = (it: InboxItem, d: Directory) => paperText(renderPaper(it, d));
 
-const dir: Directory = { townName: (id) => ({ 'T-A': 'Millbrook' } as Record<string, string>)[id] ?? id, officeOf: (id) => (id === 'X1' ? 'the Lakeshore office' : undefined), office: { name: 'Harbor City Wrestling', town: 'Harbor City', building: 'the Armory' }, taken: new Set() };
+const dir: Directory = { townName: (id) => ({ 'T-A': 'Millbrook' } as Record<string, string>)[id] ?? id, officeOf: (id) => (id === 'X1' ? 'the Lakeshore office' : undefined), office: { name: 'Port Quinlan Wrestling', town: 'Port Quinlan', building: 'the Armory' }, taken: new Set() };
 const item = (o: Partial<InboxItem>): InboxItem => ({
   id: 'IE1.0@O', seq: 10, channel: 'office_memo', recipient: 'O', sender: 'B', factRef: 'E1.0', eventRef: 'E1', correctsRef: null, claim: 'finish_deviation', subjects: [], incident: 'W23-Wed/C23-L-6',
   occurredWeek: 23, occurredDay: 'Wed', publishedWeek: 23, publishedDay: 'Wed', deliveredWeek: 23, deliveredDay: 'Wed', deliveredPhase: 'night',

@@ -295,7 +295,7 @@ export interface StyleChoice {
 }
 export const FEATURE_STYLES: readonly FeatureStyle[] = ['balanced', 'ring', 'feud', 'attraction'];
 export const ROSTER_STYLES: readonly RosterStyle[] = ['mixed', 'veteran', 'develop'];
-/** Harbor City Wrestling under the style rules (D158): Feud-first, matching "long-running grudges and big Saturday rematches", with a mixed roster. */
+/** Port Quinlan Wrestling under the style rules (D158): Feud-first, matching "long-running grudges and big Saturday rematches", with a mixed roster. */
 export const HARBOR_STYLE: StyleChoice = Object.freeze({ featureStyle: 'feud', rosterStyle: 'mixed' });
 
 /**
@@ -315,8 +315,8 @@ export function withStyle(world: World, choice: StyleChoice | undefined): World 
 }
 
 /**
- * The Harbor circuit's crowds (D158, the style plan's step 4): Millbrook's hall is smart and tired of finishes that settle
- * nothing; Harbor City's Saturday crowd is mark-leaning and forgives a screwy finish on the way to the rematch. The other
+ * The Tidewater circuit's crowds (D158, the style plan's step 4): Millbrook's hall is smart and tired of finishes that settle
+ * nothing; Port Quinlan's Saturday crowd is mark-leaning and forgives a screwy finish on the way to the rematch. The other
  * three towns are ordinary (50). Set with the style rules, as part of the circuit.
  */
 export const CIRCUIT_TASTE: Readonly<Record<string, number>> = Object.freeze({ 'T-A': 35, 'T-B': 75 });

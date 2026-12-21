@@ -85,12 +85,17 @@ function traitsOf(seed: number, p: Person): Traits {
 const tie = (seed: number, id: string, key: string) => seeded(`pool:${seed}:${id}:${key}`)();
 const order = (id: string) => Number(id.replace(/\D/g, '')) || 0;
 
-/** The person's named pick: his own portrait, the drawn face when the data lacks it, or null when he is not one of the cast. */
+/** A cast identity follows the original person across scenarios, even without the optional image data. */
+export function castKey(seed: number, ch: Pick<Character, 'id' | 'name'>, masked: boolean): string | undefined {
+  const n = NAMED_PORTRAITS.find(x => x.seed === seed && x.id === ch.id && x.legal === ch.name);
+  return n && masked === MASKED_NAMED.has(n.key) ? n.key : undefined;
+}
+
+/** The person's own portrait, the drawn face when the data lacks it, or null outside the cast. */
 function namedPick(world: World, p: Person, data: PortraitData): PortraitPick | null {
-  const n = NAMED_PORTRAITS.find((x) => x.seed === world.identity.seed && x.id === p.ch.id && x.legal === p.ch.name);
-  if (!n) return null;
-  if (isMaskedRingName(p.w?.ringName ?? p.ch.name) !== MASKED_NAMED.has(n.key)) return null;
-  return data.named.some((e) => e.key === n.key) ? { kind: 'named', key: n.key } : { kind: 'drawn' };
+  const key = castKey(world.identity.seed, p.ch, isMaskedRingName(p.w?.ringName ?? p.ch.name));
+  if (!key) return null;
+  return data.named.some(e => e.key === key) ? { kind: 'named', key } : { kind: 'drawn' };
 }
 
 const AGES = ['u30', '30s', '37p'];

@@ -50,9 +50,9 @@ describe("the engine's endings", () => {
   });
   it("the week's line says how each ended", () => {
     expect(feudEndLine([{ a: 'Conley', b: 'Novak', how: 'blowoff' }, { a: 'Wilder', b: 'Wade', how: 'lapsed' }, { a: 'Ross', b: 'Kane', how: 'dropped' }]))
-      .toBe('Conley–Novak was blown off. Wilder–Wade is over: they went 3 weeks without a match. Ross–Kane is over: it was dropped.');
-    expect(feudEndLine([{ a: 'A', b: 'B', how: 'faded' }, { a: 'C', b: 'D', how: 'faded' }])).toBe('A–B and C–D are over: the heat ran out.');
-    expect(feudEndLine([{ a: 'A', b: 'B', how: 'left' }])).toBe('A–B is over: one of them left the roster.');
+      .toBe('Conley and Novak settled their feud. Wilder and Wade went 3 weeks without a match. The office dropped the feud between Ross and Kane.');
+    expect(feudEndLine([{ a: 'A', b: 'B', how: 'faded' }, { a: 'C', b: 'D', how: 'faded' }])).toBe('The heat ran out between A and B. The heat ran out between C and D.');
+    expect(feudEndLine([{ a: 'A', b: 'B', how: 'left' }])).toBe('A and B ended their feud when one of them left the roster.');
   });
 });
 

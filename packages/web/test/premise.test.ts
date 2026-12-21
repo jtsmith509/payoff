@@ -159,7 +159,7 @@ describe('a played run under the premise rules', () => {
 
 describe('the bill', () => {
   it('carries the tagline for a premise feud, and keeps it on reload', () => {
-    const src: BillSource = { week: 10, kind: 'big', townId: 'T-A', town: 'Harbor City', capacity: 4000, price: 150, promotion: 'P', short: 'P', name, title: () => undefined, attraction: () => false,
+    const src: BillSource = { week: 10, kind: 'big', townId: 'T-A', town: 'Port Quinlan', capacity: 4000, price: 150, promotion: 'P', short: 'P', name, title: () => undefined, attraction: () => false,
       premise: (a, b) => (a === 'G' || b === 'G' ? ['Can anyone cut the Giant down to size?'] : undefined) };
     const bill = billOf([{ id: 'm1', wrestlers: ['A', 'B'] }, { id: 'm2', wrestlers: ['G', 'K'] }], src);
     expect(bill.bouts[0]).toMatchObject({ a: 'the Giant', premise: 'Can anyone cut the Giant down to size?' });
@@ -169,7 +169,7 @@ describe('the bill', () => {
   });
   it('never prints the same line twice on one bill: each bout takes its first line not yet used, or none', () => {
     const lines = ['Line one?', 'Line two?'];
-    const src: BillSource = { week: 10, kind: 'big', townId: 'T-A', town: 'Harbor City', capacity: 4000, price: 150, promotion: 'P', short: 'P', name, title: () => undefined, attraction: () => false,
+    const src: BillSource = { week: 10, kind: 'big', townId: 'T-A', town: 'Port Quinlan', capacity: 4000, price: 150, promotion: 'P', short: 'P', name, title: () => undefined, attraction: () => false,
       premise: () => lines };
     const bill = billOf([{ id: 'm1', wrestlers: ['A', 'B'] }, { id: 'm2', wrestlers: ['C', 'D'] }, { id: 'm3', wrestlers: ['G', 'K'] }], src);
     // main event first: it gets the first line, the semi-main the second, the opener none

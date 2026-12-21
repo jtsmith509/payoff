@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
+import { earlierWorldJSON } from './fixtures/earlier-world';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, STIPULATION_RULES, SWEEP_STARS, SWEEP_TRANSFER,
@@ -216,7 +217,7 @@ describe('the rules on every new game', () => {
 
 describe('without the rules', () => {
   // Recorded on 0.62.1 before the rules existed: twenty weeks of the sandbox and of Road to December, the identity left out.
-  const hash = ({ identity: _i, ...x }: World) => createHash('sha256').update(JSON.stringify(x)).digest('hex');
+  const hash = ({ identity: _i, ...x }: World) => createHash('sha256').update(earlierWorldJSON(x)).digest('hex');
   it('a sandbox and Road to December play exactly as 0.62.1 did', () => {
     const pool = generateDraftPool(id(3), c);
     let w: World = createDraftWorld(pool, officeDraft(pool, 'booker'), c, { title: true, halls: true, admission: true, moves: true });

@@ -13,9 +13,14 @@ describe('the booker\'s advice on a renewal', () => {
   it('lets him go for the office\'s reason: losing money, and he draws less for his pay than most', () => {
     expect(renewalAdvice({ kind: 'let_go' }, he, dollars, points)).toBe('Let him go. We\'re losing money, and for what he costs he draws less than most of the roster.');
   });
+  it('names zero points and uses the wrestler’s pronouns when signing', () => {
+    const x = { he: 'she', him: 'her', his: 'her', He: 'She' };
+    expect(renewalAdvice({ kind: 'accept' }, x, dollars, points)).toBe('Sign her. We can carry it.');
+    expect(renewalAdvice({ kind: 'counter', guarantee: 7100, points: 0 }, x, dollars, points)).toBe('Offer $71/week and 0.00 points.');
+  });
   it('signs him, or names the counter', () => {
     expect(renewalAdvice({ kind: 'accept' }, he, dollars, points)).toBe('Sign him. We can carry it.');
-    expect(renewalAdvice({ kind: 'counter', guarantee: 7100, points: 1.65 }, he, dollars, points)).toBe('Offer him less: $71 a week and 1.65 points.');
+    expect(renewalAdvice({ kind: 'counter', guarantee: 7100, points: 1.65 }, he, dollars, points)).toBe('Offer $71/week and 1.65 points.');
   });
 });
 

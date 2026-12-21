@@ -4,39 +4,64 @@
  */
 import type { HelpSection } from './help-copy';
 
-export type UnderpayFix = 'raise' | 'raising' | 'next-week' | 'renewal' | null;
+export type UnderpayFix = 'raise' | 'raised' | 'next-week' | 'before-office' | 'renewal' | null;
 
-/**
- * The mark's fix: raising once the Office went in with his raise (its new deal starts when the week runs); nothing for
- * a wrestler away or leaving, or one whose worth is no longer above his pay; the renewal when his deal ends within the
- * raise's clear weeks of the Office that could raise him (this week's at the Office; outside it, `week` is the week
- * whose Office has passed, so next week's); at the Office, a Raise when he can be raised and nothing otherwise;
- * outside it, the Office next week.
- */
-export function underpayFix(o: { atOffice: boolean; canRaise: boolean; active: boolean; leaving: boolean; payAbove: boolean; endsWeek: number; week: number; clearWeeks: number; raising?: boolean }): UnderpayFix {
-  if (o.raising) return 'raising';
-  if (!o.active || o.leaving || !o.payAbove) return null;
-  const office = o.atOffice ? o.week : o.week + 1;
+/** An answered Office that can reopen still counts as this week's, even on the last chance to raise someone.
+ * Today's renewal has its own memo. A release takes precedence over an earlier draft of a raise. */
+export function underpayFix(o: { atOffice: boolean; canReopen?: boolean; beforeOffice?: boolean; canRaise: boolean; active: boolean; leaving: boolean; payAbove: boolean; endsWeek: number; week: number; clearWeeks: number; raising?: boolean }): UnderpayFix {
+  if (!o.active || o.leaving || !o.payAbove || o.endsWeek <= o.week) return null;
+  if (o.raising) return 'raised';
+  const thisWeek = o.atOffice || o.canReopen || o.beforeOffice;
+  const office = thisWeek ? o.week : o.week + 1;
   if (o.endsWeek <= office + o.clearWeeks) return 'renewal';
-  if (o.atOffice) return o.canRaise ? 'raise' : null;
-  return 'next-week';
+  if (!thisWeek) return 'next-week';
+  if (o.beforeOffice) return 'before-office';
+  return o.canRaise ? 'raise' : null;
 }
 
-/** What a raise adds to the weekly payroll, by level (D157): Easy a figure, Normal a range as `worthText` rounds it, Hard none. */
-export function raiseCostLine(level: 'easy' | 'standard' | 'hard', worth: number, guarantee: number, dollars: (c: number) => string): string {
-  const up = (x: number) => Math.max(0, x - guarantee);
-  if (level === 'easy') return `+${dollars(up(worth))} a week on the payroll, for a year`;
-  if (level === 'standard') {
-    const lo = Math.max(100, Math.round((worth * 0.85) / 500) * 500), hi = Math.round((worth * 1.15) / 500) * 500;
-    return `+${dollars(up(lo))}–${dollars(up(hi))} a week on the payroll, for a year`;
+type PayLevel = 'easy' | 'standard' | 'hard';
+interface Offer { worth: number; guarantee: number }
+
+/** Add the figures the player can see. On Normal, round each estimate and floor each increase before adding. */
+export function raiseRange(level: PayLevel, deals: readonly Offer[]) {
+  if (level === 'hard' && deals.length) return null;
+  let low = 0, high = 0;
+  for (const { worth, guarantee } of deals) {
+    const lo = level === 'easy' ? worth : Math.max(100, Math.round((worth * 0.85) / 500) * 500);
+    const hi = level === 'easy' ? worth : Math.round((worth * 1.15) / 500) * 500;
+    low += Math.max(0, lo - guarantee);
+    high += Math.max(0, hi - guarantee);
   }
-  return 'More on the payroll, for a year';
+  return { low, high };
 }
 
-/** The mark's line when there's no button to press. */
-export function fixLine(fix: 'raising' | 'next-week' | 'renewal', x: { him: string; His: string }, endsWeekNo: number | string): string {
-  if (fix === 'raising') return `Raising ${x.him} this week: the new deal starts when the week runs.`;
-  return fix === 'renewal' ? `${x.His} deal comes up in week ${endsWeekNo}: settle it at the renewal.` : `You can raise ${x.him} at the Office, at the start of next week.`;
+export function weeklyRaiseCost(level: PayLevel, deals: readonly Offer[], dollars: (c: number) => string): string {
+  const range = raiseRange(level, deals);
+  if (!range || !deals.length) return '';
+  const { low, high } = range;
+  return `+${dollars(low)}${level === 'standard' ? '–' + dollars(high) : ''} a week`;
+}
+
+export function raiseCostLine(level: PayLevel, worth: number, guarantee: number, dollars: (c: number) => string): string {
+  const cost = weeklyRaiseCost(level, [{ worth, guarantee }], dollars);
+  return cost ? `${cost} on the payroll, for a year` : 'More on the payroll, for a year';
+}
+
+/** A separate letter (for example the champion's) keeps its own answer. */
+export function replaceRaises(existing: readonly string[], eligible: readonly string[], selected: ReadonlySet<string>): string[] {
+  const next = new Set(existing);
+  for (const id of eligible) {
+    if (selected.has(id)) next.add(id);
+    else next.delete(id);
+  }
+  return [...next].sort();
+}
+
+export function fixLine(fix: Exclude<UnderpayFix, 'raise' | null>, renewalWeek?: string): string {
+  if (fix === 'raised') return 'Raise approved · Starts when the week runs';
+  if (fix === 'before-office') return 'At the Office after the first decisions';
+  if (fix === 'next-week') return 'Revisit next week';
+  return renewalWeek ? `Renewal in Week ${renewalWeek}` : 'At renewal';
 }
 
 export const RAISE_HELP: HelpSection = {

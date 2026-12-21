@@ -15,6 +15,7 @@
     "@payoff/constants": "workspace:*",
     "@payoff/engine": "workspace:*",
     "@payoff/media": "workspace:*",
+    "fflate": "0.8.2",
     "preact": "11.2.0"
   },
   "devDependencies": {

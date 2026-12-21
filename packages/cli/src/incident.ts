@@ -81,7 +81,7 @@ export async function runIncident(o: IncidentOptions): Promise<IncidentResult> {
   while (w.week < o.week && w.status === 'running') w = step(w).world;
   const dir: Directory = {
     townName: (id) => w.towns.find((t) => t.id === id)?.name ?? id, officeOf: (id) => w.contacts.find((x) => x.id === id)?.office,
-    office: { name: w.promotion?.name ?? 'Harbor City Wrestling', town: w.towns[0]?.name ?? '', building: '' },
+    office: { name: w.promotion?.name ?? 'Port Quinlan Wrestling', town: w.towns[0]?.name ?? '', building: '' },
     taken: new Set([...Object.values(w.characters).map((x) => x.name), ...w.contacts.map((x) => x.name ?? '').filter(Boolean)]),
   };
   const nameNow = (id: string) => w.characters[id]?.name ?? id;

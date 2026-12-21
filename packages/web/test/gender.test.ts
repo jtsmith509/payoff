@@ -8,6 +8,7 @@ import { bookerRecoveryAdvice, bookerRefusalAdvice, divisionOf, pronouns, type C
 import { paperText, renderItem as renderPaper, type Directory } from '@payoff/media';
 import { potentialText, type Potential } from '../src/potential';
 import { settlePlans, type Plan } from '../src/plans';
+import { QUOTES } from '../src/promo-slip';
 
 const C = loadPinnedConstants();
 /** A mixed world's characters by ID: W is a woman, M a man, and U was signed before divisions (none on file). */
@@ -47,7 +48,7 @@ describe('where a wrestler is described', () => {
   });
 
   it('the booker\'s memos and the dressing room, in a mixed world only', () => {
-    const base: Directory = { townName: (id) => id, officeOf: () => undefined, office: { name: 'Harbor City Wrestling', town: 'Harbor City', building: 'the Armory' }, taken: new Set() };
+    const base: Directory = { townName: (id) => id, officeOf: () => undefined, office: { name: 'Port Quinlan Wrestling', town: 'Port Quinlan', building: 'the Armory' }, taken: new Set() };
     const renderItem = (it: Parameters<typeof renderPaper>[0], d: Directory) => paperText(renderPaper(it, d));
     const mixed: Directory = { ...base, divisionOf: (id) => divisionOf(characters[id]) };
     const item = (o: Partial<InboxItem>): InboxItem => ({
@@ -67,5 +68,13 @@ describe('where a wrestler is described', () => {
     const ctx = { name: (id: string) => id, pronouns: (id: string) => pronouns(divisionOf(characters[id])) };
     expect(settlePlans([plan], 2, [], [], () => true, ctx).settled[0]!.result!.why).toBe('W didn\'t get her clean win.');
     expect(settlePlans([{ ...plan, who: ['M'] }], 2, [], [], () => true, ctx).settled[0]!.result!.why).toBe('M didn\'t get his clean win.');
+  });
+});
+
+describe('the promo slip\'s lines (audit pass 3)', () => {
+  it('quote a speaker of either division without he, she, his or her', () => {
+    const lines = Object.values(QUOTES).flatMap((byTone) => Object.values(byTone).flatMap((byAim) => Object.values(byAim).flat()));
+    expect(lines.length).toBeGreaterThanOrEqual(48);
+    for (const line of lines) expect(line).not.toMatch(/\b(his|her|him|himself|herself|she|he)\b/i);
   });
 });

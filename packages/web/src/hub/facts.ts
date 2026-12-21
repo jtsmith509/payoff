@@ -1,4 +1,5 @@
 /** Plain types the game hub's frame reads. No logic: main.ts gathers these, the view models in this folder decide from them. */
+import type { UnderpayFix } from '../underpay-copy';
 import type { RoadCrowd } from '../crowd-scope';
 
 export type View = 'home' | 'card' | 'roster' | 'feuds' | 'circuit' | 'books' | 'inbox' | 'office';
@@ -15,33 +16,50 @@ export interface WeekFacts {
   /** The main event at the cards step and after it; 'mine' = the player's own card (a draft or answer that differs from the proposal, or bouts of their own) without a call. */
   call: 'open' | 'building' | 'called' | 'mine' | 'booker';
   broadcastLater: boolean;              // a broadcast pick follows this week (at the cards and refusal steps, and before them)
-  results: boolean; review: boolean; finished: boolean;
+  results: boolean; review: boolean; finished: boolean; /** The run is over (a promotion's last review still leads to its close): the year's review reads On to the close. */ closing?: boolean;
   /** What the results page continues to (continueLabel's branches); name = the next week, short ("Week 12"), or the year. */
   resultsNext: { kind: 'week' | 'review' | 'verdict' | 'ended' | 'back'; name: string } | null;
   planAsk: boolean;                     // a plan stop is waiting for an answer (#plan-ask)
+  /** The first plan the stop conflicts with, in the plans strip's words, or null (Review plan). */
+  planConflict: string | null;
   cardsBlocked: { reason: string; focus: string } | null; // the card rules refuse the card: #card-status's text, the blocking row's id
   fault: { key: string; message: string } | null; // the engine refused an answer (or the week hit a fault): the desk's plain words, no ids
   officeNext: OfficeReason | null;      // at renewal/recovery: the Office will be owed next (any reason but 'held')
   /** Who is short on pay (`sore`: past the grace weeks, Loyalty slipping), the champion marked. */
-  underpaid: ReadonlyArray<{ id: string; name: string; sore: boolean; champ: boolean }>;
+  /**
+   * The underpaid, each with what can be done about it now (copy audit §1, Version 231), as the Inbox letter's slip says it:
+   * a raise now, an approved raise, the next Office or renewal, or nothing. Absent
+   * reads as a raise.
+   */
+  underpaid: ReadonlyArray<{ id: string; name: string; sore: boolean; champ: boolean; state?: NonNullable<UnderpayFix> | 'none'; renewalWeek?: string }>;
   pricesDiffer: boolean;                // the office's suggested price differs from last week's
-  headliner: boolean;                   // week 40+ and no headliner plan yet
+  pricesKept: boolean;                  // the promoter answered the price letter with Keep: no call for it (final review)
+  /** The Classic's headliner row: week 40+ with no plan, or the plan's wrestler out (`out`, their name). */
+  headliner: { label: string; weeks: number; out: string | null } | null;
   planWarnings: number;                 // plans with a warning or a fix
   officeAnswered: boolean;
   bookerName: string;
+  /** The renewal's and the refusal's decision keys while those steps are the step: their Inbox letters' keys. */
+  renewalKey: string | null;
+  refusalKey: string | null;
 }
 
 export type CallKind = 'renewal' | 'recovery' | 'office' | 'call' | 'broadcast' | 'refusal' | 'underpaid' | 'prices' | 'headliner' | 'plans' | 'fault';
-/** One call on the week's list; `tab` opens that tab rather than a panel (the card in progress opens the Card tab). */
-export interface Call { key: string; kind: CallKind; stamp: 'owed' | 'waiting' | 'optional'; title: string; line: string; panel: PanelKey; who?: string; tab?: View }
+/**
+ * One call on the week's list; `tab` opens that tab rather than a panel (the card in progress opens the Card tab);
+ * `letter` opens that Inbox letter (audit pass 2: a question someone put to the promoter is answered on its letter).
+ */
+export interface Call { key: string; kind: CallKind; stamp: 'owed' | 'waiting' | 'optional'; title: string; line: string; panel: PanelKey; who?: string; tab?: View; letter?: string; /** What a waiting row waits on: Home's link goes to that row. */ after?: 'office' | 'deals' | 'recovery' | 'refusal' | 'card'; /** The row's own action, where the kind's word would promise more than the letter can do (the underpaid). */ act?: string }
 
 export interface NextAction {
   label: string;
   /** The second line: what pressing does, or where it stops. */
   sub: string | null;
   id: 'week-answer' | 'week-call' | 'week-card' | 'approve-run' | 'run-week' | 'results-continue' | 'review-continue';
-  act: 'panel' | 'card' | 'approve' | 'run' | 'continue' | 'review';
+  act: 'panel' | 'card' | 'approve' | 'run' | 'continue' | 'review' | 'letter';
   panel?: PanelKey;
+  /** The Inbox letter it opens (act 'letter'). */
+  letter?: string;
   /** The element the Card tab focuses (Fix the card). */
   focus?: string;
 }
@@ -80,6 +98,9 @@ export interface HubFacts {
   night: NightFacts | null;
   /** The main event's pair, from the cards step on. */
   pair: readonly [Fighter, Fighter] | null;
+  /** Where the pair comes from (copy audit §1, Version 231): the booker's proposed bout, the player's draft in the editor,
+   * or a bout the player locked in a build. Null once the card is called or the player's own. */
+  pairBy?: 'booker' | 'editing' | 'locked' | null;
   /** The chips under the face-off: the pair's feud heat, the ticket price, the road's crowd at the player's level. */
   heat: HeatShown | null;
   price: string | null;
@@ -103,7 +124,7 @@ export interface HubFacts {
   star: { id: string; name: string; power: number } | null;
   feud: { aId: string; bId: string; aName: string; bName: string; heat: HeatShown } | null;
   /** The gate lately, in cents, as the Office's status line has it, and recent weeks' gates for the columns. */
-  gate: { lately: number; weeks: readonly number[] } | null;
+  gate: { lately: number; weeks: readonly number[]; /** Weeks averaged into `lately`. */ n: number } | null;
   /** The Classic (with its headliner and the feuds that could carry it) or the next big show, and the weeks to it. */
   /** The big date: the Classic, or the next big show (`where` its night and town, as the top bar's next show says it).
    * `headlinerOut`: why the headliner plan can't run ("Hale has left"), so it isn't "chosen" (the 0.66.0 playtest
@@ -111,4 +132,6 @@ export interface HubFacts {
   date: { label: string; weeks: number; classic: boolean; headliner: boolean; headlinerOut: string | null; carry: number; where: string | null } | null;
   /** Last week's paper, when there is one. */
   courier: boolean;
+  /** The belt letter while it is unopened (Ringside A04): it takes the Hottest feud tile's place. */
+  letter: { from: string; heading: string } | null;
 }

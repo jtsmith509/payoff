@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PAYOFF • Harbor City, 1951 — offline audition prints, not game code.
+"""PAYOFF • Port Quinlan, 1951 — offline audition prints, not game code.
 
 Browser route: pre-render these files, decode once into AudioBuffers, then
 use buffer sources (loop exact PCM frames) and gain nodes on one audio clock.

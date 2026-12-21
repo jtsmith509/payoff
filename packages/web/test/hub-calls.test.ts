@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { callsFor } from '../src/hub/calls';
+import { callAction } from '../src/hub/model';
 import type { OfficeReason, WeekFacts } from '../src/hub/facts';
 
 const base: WeekFacts = {
   step: 'cards', office: null, who: null, call: 'open', broadcastLater: false,
   results: false, review: false, finished: false, resultsNext: null, planAsk: false, cardsBlocked: null, fault: null, officeNext: null,
-  underpaid: [], pricesDiffer: false, headliner: false, planWarnings: 0, officeAnswered: true, bookerName: 'Stan',
+  underpaid: [], pricesDiffer: false, pricesKept: false, headliner: null, planWarnings: 0, officeAnswered: true, bookerName: 'Stan',
+  renewalKey: null, refusalKey: null, planConflict: null,
 };
 const f = (o: Partial<WeekFacts>): WeekFacts => ({ ...base, ...o });
 
@@ -13,7 +15,7 @@ describe('callsFor', () => {
   it('renewal step: one owed renewal call titled with the wrestler', () => {
     const c = callsFor(f({ step: 'renewal', who: 'Sid Tully' }));
     expect(c).toHaveLength(2);
-    expect(c[0]).toMatchObject({ kind: 'renewal', stamp: 'owed', title: 'Renewal — Sid Tully', panel: 'step' });
+    expect(c[0]).toMatchObject({ kind: 'renewal', stamp: 'owed', title: 'Sid Tully · Contract up this week', panel: 'step' });
     expect(c[1]).toMatchObject({ kind: 'call', stamp: 'waiting', line: 'After the deals' });
   });
 
@@ -52,10 +54,10 @@ describe('callsFor', () => {
     expect(c.find((x) => x.kind === 'call')).toMatchObject({ stamp: 'waiting', line: 'After the office' });
   });
 
-  it('building: the call card reads Card in progress with panel step', () => {
+  it('building: the call card reads Finish card with panel step', () => {
     const c = callsFor(f({ call: 'building' }));
     expect(c).toHaveLength(1);
-    expect(c[0]).toMatchObject({ kind: 'call', title: 'Card in progress', panel: 'step' });
+    expect(c[0]).toMatchObject({ kind: 'call', title: 'Finish card', line: 'The card is started', panel: 'step' });
   });
 
   it('called: no owed call', () => {
@@ -85,8 +87,8 @@ describe('callsFor', () => {
     const p = (id: string, sore = false, champ = false) => ({ id, name: id.toUpperCase(), sore, champ });
     const c = callsFor(f({ step: 'run', call: 'called', underpaid: [p('a', true), p('b'), p('c'), p('d', true), p('e'), p('f'), p('g', false, true)] }));
     expect(c.filter((x) => x.kind === 'underpaid').map((x) => [x.key, x.title, x.line])).toEqual([
-      ['underpaid:g', 'Underpaid — G', 'The champion is short on pay'],
-      ['underpaid', 'Six wrestlers want more money', 'Two are sore about it, four are short on pay'],
+      ['underpaid:g', 'G wants a raise', 'The champion is short on pay'],
+      ['underpaid', 'Six wrestlers below market rate', 'Two are sore about it, four are short on pay'],
     ]);
     expect(c.find((x) => x.key === 'underpaid')).toMatchObject({ panel: 'office', stamp: 'optional' });
     expect(c.find((x) => x.key === 'underpaid')!.who).toBeUndefined();
@@ -95,11 +97,30 @@ describe('callsFor', () => {
     const c = callsFor(f({ step: 'run', call: 'called', underpaid: [{ id: 'a', name: 'Ann', sore: true, champ: false }] }));
     expect(c.filter((x) => x.kind === 'underpaid').map((x) => [x.key, x.line])).toEqual([['underpaid:a', 'Sore about the pay']]);
   });
+  it('an underpaid row says what can be done now (copy audit §1, Version 231)', () => {
+    const one = (state: 'raise' | 'raised' | 'renewal' | 'before-office' | 'next-week' | 'none') => callsFor(f({ step: 'run', call: 'called', underpaid: [{ id: 'w', name: 'The Weasel', sore: false, champ: false, state, renewalWeek: '45 · Mon. Nov. 3' }] })).filter((x) => x.kind === 'underpaid');
+    expect(one('renewal').map((x) => [x.title, x.line, callAction(x)])).toEqual([['The Weasel wants a raise', 'Renewal in Week 45 · Mon. Nov. 3', 'Read letter']]);
+    expect(one('raise').map((x) => [x.title, x.line, callAction(x)])).toEqual([['The Weasel wants a raise', 'Short on pay', 'Offer raise']]);
+    expect(one('raised').map((x) => [x.title, x.line, callAction(x)])).toEqual([['The Weasel', 'Raise approved · Starts when the week runs', 'Read letter']]);
+    expect(one('next-week')[0]).toMatchObject({ line: 'Revisit next week', act: 'Read letter', letter: 'underpaid:w' });
+    expect(one('before-office')[0]).toMatchObject({ line: 'At the Office after the first decisions', act: 'Read letter' });
+    expect(one('none')).toEqual([]);
+  });
+  it('a group of underpaid offers raises only when one can be given now', () => {
+    const p = (id: string, state: 'raise' | 'renewal' | 'raised' | 'none') => ({ id, name: id.toUpperCase(), sore: false, champ: false, state, renewalWeek: '45 · Mon. Nov. 3' });
+    const grp = (...ps: ReturnType<typeof p>[]) => callsFor(f({ step: 'run', call: 'called', underpaid: ps })).filter((x) => x.kind === 'underpaid');
+    expect(grp(p('a', 'raise'), p('b', 'renewal')).map((x) => [x.key, callAction(x)])).toEqual([['underpaid', 'Offer raises']]);
+    expect(grp(p('a', 'renewal'), p('b', 'renewal')).map((x) => [x.key, callAction(x)])).toEqual([['underpaid', 'Read letter']]);
+    expect(grp(p('a', 'renewal'), p('b', 'renewal'))[0]!.line).toBe('Renewal in Week 45 · Mon. Nov. 3');
+    expect(grp(p('a', 'raised'), p('b', 'raise'))[0]!.line).toBe('One raise approved');
+    expect(grp(p('a', 'none'), p('b', 'raise'))[0]).toMatchObject({ title: 'B · Below market rate', act: 'Offer raise', letter: 'underpaid' });
+    expect(grp(p('a', 'none'), p('b', 'none'))).toEqual([]);
+  });
   it('optional cards show only while their condition holds', () => {
     const c = callsFor(f({
       step: 'run', call: 'called',
       underpaid: [{ id: 'a', name: 'Ann', sore: false, champ: false }],
-      pricesDiffer: true, headliner: true, planWarnings: 2,
+      pricesDiffer: true, headliner: { label: 'Lamplight Classic', weeks: 11, out: null }, planWarnings: 2,
     }));
     expect(c.map((x) => x.key)).toEqual(['underpaid:a', 'prices', 'headliner', 'plans']);
     expect(c.every((x) => x.stamp === 'optional')).toBe(true);
@@ -164,7 +185,53 @@ describe('callsFor', () => {
     expect(c.find((x) => x.kind === 'broadcast')).toMatchObject({ stamp: 'waiting' });
   });
 
+  it('waiting rows carry what they wait on', () => {
+    expect(callsFor(f({ step: 'renewal', call: 'open' })).find((x) => x.kind === 'call')).toMatchObject({ stamp: 'waiting', after: 'deals' });
+    expect(callsFor(f({ step: 'owner', office: 'opening', call: 'open' })).find((x) => x.kind === 'call')).toMatchObject({ stamp: 'waiting', after: 'office' });
+    expect(callsFor(f({ step: 'recovery', call: 'open' })).find((x) => x.kind === 'call')).toMatchObject({ stamp: 'waiting', after: 'recovery' });
+    expect(callsFor(f({ step: 'renewal', officeNext: 'budget' })).find((x) => x.kind === 'office')).toMatchObject({ stamp: 'waiting', after: 'deals' });
+    expect(callsFor(f({ step: 'recovery', officeNext: 'budget' })).find((x) => x.kind === 'office')).toMatchObject({ stamp: 'waiting', after: 'recovery' });
+    expect(callsFor(f({ step: 'cards', broadcastLater: true })).find((x) => x.kind === 'broadcast')).toMatchObject({ stamp: 'waiting', after: 'card' });
+    expect(callsFor(f({ step: 'refusal', broadcastLater: true })).find((x) => x.kind === 'broadcast')).toMatchObject({ stamp: 'waiting', after: 'refusal' });
+  });
+
+  it('the headliner row: the Classic, the weeks to it, and what to do', () => {
+    const row = (h: WeekFacts['headliner']) => callsFor(f({ headliner: h })).find((x) => x.kind === 'headliner')!;
+    expect(row({ label: 'Lamplight Classic', weeks: 11, out: null })).toMatchObject({ title: 'Lamplight Classic', line: '11 weeks away', act: 'Choose headliner' });
+    expect(row({ label: 'Lamplight Classic', weeks: 1, out: null }).line).toBe('1 week away');
+    expect(row({ label: 'Lamplight Classic', weeks: 0, out: null }).line).toBe('This week');
+    expect(row({ label: 'Lamplight Classic', weeks: 6, out: 'Hale' })).toMatchObject({ line: 'Hale is out', act: 'Replace headliner' });
+  });
+
   it('nothing at run with no optional: empty list', () => {
     expect(callsFor(f({ step: 'run', call: 'called' }))).toEqual([]);
+  });
+
+  it('a renewal step carries its letter', () => {
+    expect(callsFor(f({ step: 'renewal', who: 'Sid Tully', renewalKey: 'renewal:k1' }))[0]).toMatchObject({ kind: 'renewal', letter: 'renewal:k1' });
+  });
+  it('a refusal carries its letter', () => {
+    const c = callsFor(f({ step: 'refusal', who: 'Rocky Oakes', refusalKey: 'refusal:r1', call: 'called' }));
+    expect(c.find((x) => x.kind === 'refusal')).toMatchObject({ letter: 'refusal:r1' });
+  });
+  it('the underpaid and prices carry their letters', () => {
+    const p = (id: string, champ = false) => ({ id, name: id.toUpperCase(), sore: false, champ });
+    const c = callsFor(f({ step: 'run', call: 'called', pricesDiffer: true, underpaid: [p('a'), p('b'), p('g', true)] }));
+    expect(c.filter((x) => x.kind === 'underpaid' || x.kind === 'prices').map((x) => [x.key, x.letter])).toEqual([
+      ['underpaid:g', 'underpaid:g'], ['underpaid', 'underpaid'], ['prices', 'prices'],
+    ]);
+    const one = callsFor(f({ step: 'run', call: 'called', underpaid: [p('a')] }));
+    expect(one.find((x) => x.kind === 'underpaid')).toMatchObject({ letter: 'underpaid:a' });
+  });
+  it('a kept price drops the Ticket prices call (final review: Home kept it after Keep)', () => {
+    expect(callsFor(f({ step: 'run', call: 'called', pricesDiffer: true, pricesKept: true })).some((x) => x.kind === 'prices')).toBe(false);
+    expect(callsFor(f({ step: 'run', call: 'called', pricesDiffer: true, pricesKept: false })).some((x) => x.kind === 'prices')).toBe(true);
+  });
+  it('recovery, office and broadcast calls have no letter', () => {
+    const c = [
+      ...callsFor(f({ step: 'recovery' })), ...callsFor(f({ step: 'owner', office: 'budget' })), ...callsFor(f({ step: 'broadcast', call: 'called' })),
+    ].filter((x) => x.kind === 'recovery' || x.kind === 'office' || x.kind === 'broadcast');
+    expect(c.length).toBe(3);
+    for (const x of c) expect(x.letter).toBeUndefined();
   });
 });
