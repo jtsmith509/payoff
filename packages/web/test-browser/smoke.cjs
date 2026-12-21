@@ -819,6 +819,15 @@ async function championFinish(page) {
   }
   await page.waitForSelector('.verdict', { timeout: 120000 });
 }
+const draftText = page => page.evaluate(() => localStorage.getItem('payoff-roster-draft'));
+const draftDialogFits = page => page.$eval('#draft-dialog', dialog => {
+  const r = dialog.getBoundingClientRect();
+  return r.left >= 0 && r.right <= window.innerWidth && r.top >= 0 && r.bottom <= window.innerHeight &&
+    dialog.scrollWidth <= dialog.clientWidth && [...dialog.querySelectorAll('button')].every(b => {
+      const box = b.getBoundingClientRect();
+      return box.height >= 44 && box.width >= 44 && box.bottom <= r.bottom;
+    });
+});
 /** The Version 245 draft in progress on territory 2. The booker's picks used the whole allowance.
  * A fresh draft then stored no rules. Resume it through the title so the page selects the old economy. */
 async function resumeDraft245(page) {
@@ -4505,6 +4514,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await t.page.waitForSelector('#draft-table', { timeout: 60000 });
     const draftWidth = await t.page.evaluate(() => document.documentElement.scrollWidth);
     await t.page.click('#draft-back');
+    await t.page.click('#draft-discard');
     const back = !!(await t.page.$('#start-scenario, #start-promotion')) && /Promotion Mode/.test(await t.page.textContent('.detail'));
     await t.page.click('#start-scenario, #start-promotion');
     await t.page.waitForSelector('#draft-start', { timeout: 60000 });
@@ -6290,16 +6300,17 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
   // mark opens its why on a tap, on a phone.
   {
     const { ctx, page, errors } = await fresh(browser);
-    const draftCost = async (url) => {
+    const draftCost = async (url, replace = false) => {
       await page.goto(url);
       await page.click('#new-game');
       await page.click('#scenario-promotion-1952');
       await page.click('#start-scenario, #start-promotion');
+      if (replace) await page.click('#draft-replace');
       await page.waitForSelector('#draft-start', { timeout: 60000 });
       return { cost: await page.textContent('#draft-cost'), note: await page.textContent('#draft-cost + .note'), n: Number(await page.textContent('#draft-count')) };
     };
     const legacy = await draftCost(PAGE + '?legacy');
-    const pay = await draftCost(PAGE);
+    const pay = await draftCost(PAGE, true);
     await page.click('#draft-start');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
@@ -20730,6 +20741,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     await page.waitForSelector('#draft-booker', { timeout: 60000 });
     if ((await page.textContent('#draft-booker')).trim() !== 'Otto’s picks') bad.push('draft booker');
     await page.click('#draft-back');
+    await page.click('#draft-discard');
     await page.click('#seed-clear');
     if (!/Stan’s picks/.test(await page.innerText('.feature-body .lead'))) bad.push('standard booker');
     for (const [id, copy] of [['easy', 'Easy · Full forecasts and costs'], ['hard', 'Hard · Grades and advice only'], ['standard', 'Normal · Staff estimates in ranges']]) {
@@ -24542,7 +24554,11 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     for (const width of [320, 390, 430]) {
       await page.setViewportSize({ width, height: 840 });
       await page.emulateMedia({ colorScheme: width === 390 ? 'light' : 'dark' });
-      const fits = await page.$eval('#guide-finish', d => d.scrollWidth <= d.clientWidth && d.querySelector('summary').offsetHeight >= 44 && document.documentElement.scrollWidth <= window.innerWidth);
+      // Measured once the resize and theme change have settled: a single read right after them failed on CI and passed on the rerun.
+      const fits = await page.waitForFunction(() => {
+        const d = document.getElementById('guide-finish');
+        return d.scrollWidth <= d.clientWidth && d.querySelector('summary').offsetHeight >= 44 && document.documentElement.scrollWidth <= window.innerWidth;
+      }, null, { timeout: 2000 }).then(() => true, () => false);
       check(fits, 'The open explanation fits with a full tap target at ' + width + 'px');
     }
     await r.click('#call-lock');
@@ -24995,6 +25011,196 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     check(complete && (text.match(/SIL OPEN FONT LICENSE/g) ?? []).length === 1
       && fs.statSync(path.join(__dirname, '../dist/payoff.html')).size <= 6 * 1024 * 1024,
       'The offline page fits 6 MiB with all ten copyright notices and one full copy of the common font terms');
+    await ctx.close();
+  }
+  // 410. Two editors, including a tab that missed the storage event while it was away.
+  {
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
+    await page.tap('#new-game');
+    await page.tap('#start-promotion');
+    await page.waitForSelector('#draft-table');
+    const other = await ctx.newPage();
+    other.on('pageerror', e => errors.push(String(e)));
+    await other.addInitScript(() => window.addEventListener('storage', e => {
+      if (e.key === 'payoff-roster-draft') e.stopImmediatePropagation();
+    }, true));
+    await other.goto(PAGE);
+    await other.tap('#resume-draft');
+    await other.waitForSelector('#draft-table');
+    await page.tap('#draft-pick-C0004');
+    const edited = await draftText(page);
+    await other.tap('#draft-pick-C0028');
+    const stopped = await other.isVisible('#draft-load');
+    check(stopped && !await other.isVisible('#draft-table') && await draftText(other) === edited &&
+      JSON.parse(edited).picks.includes('C0004'), 'A stale pick stops the editor before it can erase Brick Tolliver');
+    if (stopped) {
+      await other.tap('#draft-load');
+      await other.waitForSelector('#draft-table');
+      check(await other.isChecked('#draft-pick-C0004') && await other.isChecked('#draft-pick-C0028'),
+        'Loading the newer draft restores both Brick Tolliver and The Iron Stranger');
+      await other.tap('#draft-back');
+      await page.tap('#draft-pick-C0028');
+      const changed = await draftText(page);
+      await other.tap('#draft-discard');
+      check(changed !== edited && await draftText(page) === changed && await other.isVisible('#draft-load'),
+        'A discard confirmed after another pick cannot delete that pick');
+      await other.tap('#draft-load');
+      await other.waitForSelector('#draft-table');
+      await page.tap('#draft-booker');
+      const booker = await draftText(page);
+      await other.tap('#draft-start');
+      await other.waitForSelector('#draft-load, #confirm-owner');
+      check(booker !== changed && await draftText(page) === booker && await other.isVisible('#draft-load') &&
+        await other.evaluate(() => !localStorage.getItem('payoff-last')), 'Starting a stale roster cannot remove a newer draft or start a career');
+      await other.tap('#draft-load');
+      await other.tap('#draft-clear');
+      await page.waitForSelector('#draft-load');
+      check(!await page.isVisible('#draft-start') && /another tab/i.test(await page.innerText('#draft-conflict')) &&
+        !errors.length, 'A storage event stops the other tab before it can start the year');
+    }
+    await ctx.close();
+  }
+  // 411. Fail only the roster write. Reload the good copy, then retry a new edit without losing the live picks.
+  {
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.tap('#new-game');
+    await page.tap('#start-promotion');
+    await page.waitForSelector('#draft-table');
+    const good = await draftText(page);
+    const failWrites = () => page.evaluate(() => {
+      const write = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (k, v) {
+        if (k === 'payoff-roster-draft') throw new window.DOMException('No room', 'QuotaExceededError');
+        return write.call(this, k, v);
+      };
+      window.restoreWrites = () => { Storage.prototype.setItem = write; };
+    });
+    await failWrites();
+    await page.tap('#draft-clear');
+    await page.tap('#draft-pick-C0004');
+    const warning = await page.isVisible('#draft-retry');
+    check(warning && await draftText(page) === good && await page.isChecked('#draft-pick-C0004') &&
+      await page.$eval('#draft-unsaved', el => el.getAttribute('role') === 'alert' && /unsaved/i.test(el.innerText) &&
+        el.getBoundingClientRect().bottom <= window.innerHeight && el.querySelector('button').offsetHeight >= 44),
+    'An unsaved pick stays in view with a warning and Retry above the phone edge');
+    await page.reload();
+    await page.tap('#resume-draft');
+    await page.waitForSelector('#draft-table');
+    check(await draftText(page) === good && await page.locator('#draft-table input:checked').count() === 14 &&
+      !await page.isChecked('#draft-pick-C0004'), 'After a quota failure, reload resumes all 14 last saved picks');
+    if (warning) {
+      await failWrites();
+      await page.tap('#draft-clear');
+      await page.tap('#draft-pick-C0004');
+      await page.tap('#draft-back');
+      await page.tap('#draft-keep');
+      check(await page.isVisible('#draft-retry') && await draftText(page) === good,
+        'Keep stays with the unsaved picks when the browser still has no room');
+      await page.evaluate(() => window.restoreWrites());
+      await page.tap('#draft-retry');
+      const saved = !await page.isVisible('#draft-unsaved') && JSON.parse(await draftText(page)).picks.join() === 'C0004';
+      await page.reload();
+      await page.tap('#resume-draft');
+      await page.waitForSelector('#draft-table');
+      check(saved && await page.locator('#draft-table input:checked').count() === 1 &&
+        await page.isChecked('#draft-pick-C0004') && !errors.length, 'Retry saves the live one-pick draft through a reload');
+      const last = await draftText(page);
+      await page.reload();
+      await page.tap('#new-game');
+      await page.tap('#start-promotion');
+      await failWrites();
+      await page.tap('#draft-replace');
+      await page.waitForSelector('#draft-retry');
+      await page.tap('#draft-back');
+      await page.tap('#draft-discard');
+      check(await draftText(page) === last && await page.isVisible('#resume-draft') && !errors.length,
+        'Abandoning a replacement that never saved leaves the previous roster available');
+    }
+    await ctx.close();
+  }
+  // 412. The unfinished roster and a story have independent replacement decisions.
+  {
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const story = () => page.evaluate(() => localStorage.getItem('payoff-road-to-december'));
+    const original = await story();
+    await page.reload();
+    await page.tap('#new-game');
+    await page.tap('#start-promotion');
+    await page.tap('#draft-clear');
+    await page.tap('#draft-pick-C0028');
+    const one = await draftText(page);
+    await page.reload();
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.tap('#new-game');
+    await page.tap('#start-promotion');
+    await page.waitForSelector('#draft-dialog[open], #draft-table');
+    const asked = await page.isVisible('#draft-dialog');
+    check(asked && await draftDialogFits(page) && await draftText(page) === one && await page.evaluate(() =>
+      document.activeElement.id === 'draft-cancel'), 'Go to the draft asks first, with Cancel focused at 320 px');
+    if (asked) {
+      await page.tap('#draft-cancel');
+      const cancelled = await draftText(page) === one && await page.evaluate(() => document.activeElement.id === 'start-promotion');
+      await page.tap('#resume-draft');
+      await page.waitForSelector('#draft-table');
+      check(cancelled && await page.locator('#draft-table input:checked').count() === 1 && await page.isChecked('#draft-pick-C0028'),
+        'Cancel returns to setup with the same one-pick roster ready to resume');
+      const other = await ctx.newPage();
+      await other.goto(PAGE);
+      await other.tap('#new-game');
+      await other.tap('#start-promotion');
+      await page.tap('#draft-pick-C0004');
+      const two = await draftText(page);
+      await other.tap('#draft-replace');
+      await other.waitForSelector('#draft-load, #draft-table');
+      check(two !== one && await draftText(page) === two && await other.isVisible('#draft-load'),
+        'An earlier replacement question cannot authorize replacing newer picks');
+      await other.close();
+      await page.reload();
+      await page.tap('#new-game');
+      await page.tap('#start-promotion');
+      await page.tap('#draft-replace');
+      await page.waitForSelector('#draft-table');
+      check(JSON.parse(await draftText(page)).picks.length === 14 && original && await story() === original && !errors.length,
+        'Explicit replacement opens the booker’s 14 and leaves the story untouched');
+    }
+    await ctx.close();
+  }
+  // 413. Keep is the default on Back, including Escape and Cancel. Only Discard abandons the picks.
+  {
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
+    await page.tap('#new-game');
+    await page.tap('#start-promotion');
+    await page.tap('#draft-clear');
+    await page.tap('#draft-pick-C0028');
+    const one = await draftText(page);
+    for (const [width, height, action] of [[320, 568, 'keep'], [390, 844, 'Escape'], [430, 932, 'cancel'], [320, 568, 'discard']]) {
+      await page.setViewportSize({ width, height });
+      await page.emulateMedia({ colorScheme: width === 390 ? 'dark' : 'light' });
+      await page.tap('#draft-back');
+      const asked = await page.isVisible('#draft-dialog');
+      check(asked && await draftText(page) === one && await draftDialogFits(page) &&
+        await page.evaluate(() => document.activeElement.id === 'draft-keep'),
+        'Back offers Keep draft first and fits the phone at ' + width + ' px');
+      if (!asked) break;
+      if (action === 'Escape') await page.keyboard.press(action);
+      else await page.tap('#draft-' + action);
+      await page.waitForSelector('#start-promotion');
+      if (action === 'discard') {
+        const gone = await draftText(page) === null && !await page.isVisible('#resume-draft');
+        await page.reload();
+        check(gone && !await page.isVisible('#resume-draft') && !errors.length, 'Discard removes the draft from setup and the title through reload');
+      } else {
+        const kept = await draftText(page) === one && await page.isVisible('#resume-draft');
+        if (action === 'keep') await page.reload();
+        await page.tap('#resume-draft');
+        await page.waitForSelector('#draft-table');
+        check(kept && await page.isChecked('#draft-pick-C0028') && await page.locator('#draft-table input:checked').count() === 1,
+          action + ' returns to setup and preserves the one-pick draft');
+      }
+    }
     await ctx.close();
   }
   // 450. The opening: the press screen on the title painting, the montage, a skip to the title, Sound off and Motion off.
