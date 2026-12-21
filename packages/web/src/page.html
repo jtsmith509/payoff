@@ -1060,6 +1060,7 @@ button.pay-open { font-variant-numeric: tabular-nums; }
 .tf-note { margin: 0; font-size: 12.5px; color: var(--tf-muted); }
 .tf-program { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .tf-program p { margin: 0; font-size: 15px; }
+#card-view-feud { min-height: 44px; min-width: 44px; }
 .tf-bio { margin: 0; font: 16px/1.5 var(--serif); }
 #card-move { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
 #card-move .tf-h { padding: 0; border: 0; }
@@ -2253,13 +2254,18 @@ button, summary, .tab, .running-order, .slots, .slot-row, .lineup, .price-steppe
 .bout-file th.r, .bout-file td.r { text-align: right; }
 @media (max-width: 640px) {
   #file-dialog:has(.bout-file) #dialog-close { min-width: 44px; min-height: 44px; }
-  .bout-file .bout-nights, .bout-file .bout-nights tbody { display: block; }
-  .bout-file .bout-nights tr { display: flex; flex-wrap: wrap; gap: 4px 12px; padding-block: 8px; border-top: 1px solid var(--line); }
-  .bout-file .bout-nights tr:has(th) { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
-  .bout-file .bout-nights td { border: 0; padding: 0; min-width: 0; max-width: 100%; overflow-wrap: anywhere; white-space: normal; }
-  .bout-nights td:first-child { font-weight: 700; }
-  .bout-nights td:nth-child(3) { flex-basis: 100%; }
+  /* The bout file and the night report share a single column. Keep the table headings for readers. */
+  .bout-file .bout-nights, .bout-file .bout-nights tbody, .night > .scroll > table { display: block; }
+  :is(.bout-file .bout-nights, .night > .scroll) tr { display: flex; flex-wrap: wrap; gap: 4px 12px; padding-block: 8px; border-top: 1px solid var(--line); }
+  :is(.bout-file .bout-nights, .night > .scroll) tr:has(th) { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  :is(.bout-file .bout-nights, .night > .scroll) td { border: 0; padding: 0; min-width: 0; max-width: 100%; overflow-wrap: anywhere; white-space: normal; }
+  .bout-nights td:first-child, .night td:first-child { font-weight: 700; }
+  .bout-nights td:nth-child(3), .night td:nth-child(2) { flex-basis: 100%; }
   .bout-nights td[data-label]::before { content: attr(data-label) " "; color: var(--muted); }
+  .night td.res + td::before { content: "Finish "; }
+  .night td.r::before { content: "Min "; color: var(--muted); font-weight: 400; }
+  .night td.stars::before { content: "Official "; }
+  .night td.stars:last-child::before { content: "Critic "; }
 }
 .bout-file .bg-total td { font-weight: 600; border-bottom: 0; }
 .fresh.feud-next { white-space: normal; }
@@ -3280,7 +3286,7 @@ select, input[type="number"], input[type="search"], #seed { box-shadow: var(--fi
 .price-stepper { display: inline-flex; align-items: center; gap: 6px; }
 .price-stepper .price-value { min-width: 3.6em; padding: 2px 8px; text-align: center; font-size: 28px; line-height: 1.1; color: var(--ink); border-bottom: 2px solid var(--ink-line); cursor: default; }
 .price-stepper .price-value:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-#price-row .price-control button, #sat-row .price-control button { flex: 0 0 auto; width: 36px; height: 36px; min-height: 36px; padding: 0; justify-content: center; font-size: 17px; line-height: 1; }
+#price-row .price-control button, #sat-row .price-control button { flex: 0 0 auto; width: 44px; height: 44px; padding: 0; border-radius: 0; justify-content: center; font-size: 17px; line-height: 1; }
 #price-row #price-attendance { color: var(--ink); font-weight: 600; }
 #price-row .price-more, #sat-row .price-more { grid-column: 2 / -1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 #price-row .price-more p, #sat-row .price-more p { margin: 0; }
@@ -3346,7 +3352,6 @@ select, input[type="number"], input[type="search"], #seed { box-shadow: var(--fi
   /* Joined, the status runs to three lines at 390px: each part keeps its own line (TEXT-PLAN §3, the builder's call). */
   .office-status .sep { display: none; }
   .office-status .sp, .office-status #payroll-receipt { display: block; }
-  #price-row .price-control button, #sat-row .price-control button { width: 44px; height: 44px; min-height: 44px; }
   #sat-row .sat-toggles button { min-height: 44px; }
 }
 /* ---- the mail on 1952 paper (Parking lot 73) ----
