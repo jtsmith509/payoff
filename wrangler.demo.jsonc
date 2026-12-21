@@ -15,5 +15,10 @@
   "assets": {
     "directory": "./packages/web/dist/site",
     "not_found_handling": "single-page-application"
-  }
+  },
+  // Branch builds (docs/HOSTING.md, step 5.3): every push to a branch other than main runs
+  // `npx wrangler preview -c wrangler.demo.jsonc`, which makes a public Preview of that branch's demo with its own
+  // workers.dev link (Cloudflare marks those links noindex). The demo has no bindings or vars, so the block is empty.
+  "preview_urls": true,
+  "previews": {}
 }
