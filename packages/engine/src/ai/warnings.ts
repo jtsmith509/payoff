@@ -51,7 +51,9 @@ export function bookingWarnings(view: BookerView, kind: CardKind, bouts: readonl
     if (x.alignment === y.alignment) {
       out.push({ index: k, kind: 'same-side', text: `Two ${x.alignment === 'face' ? 'faces' : 'heels'} in the ${title(k)}: with nobody to ${x.alignment === 'face' ? 'boo' : 'cheer'}, the crowd holds back (×0.85). Put a face against a heel to give them a side.` });
     }
-    const loser = b.plannedWinner === a ? y : b.plannedWinner === bb ? x : undefined;
+    // A draw can still carry the winner stored before its finish changed; it has no loser (D150), as the sim treats it.
+    const drawn = b.finish === 'draw';
+    const loser = drawn ? undefined : b.plannedWinner === a ? y : b.plannedWinner === bb ? x : undefined;
     const bigMatch = kind !== 'loop' || k === 0;
     // The player sees the public record as a band (D86, O89), never the number.
     if (loser && bigMatch && reliabilityBand(loser.doBusiness, c) === 'trouble') {
@@ -66,11 +68,12 @@ export function bookingWarnings(view: BookerView, kind: CardKind, bouts: readonl
     }
     // Loser leaves town on the owner's December headliner: away LLT_AWAY_WEEKS, he'd miss the night.
     const h = opts.headliner;
-    const lltLoser = b.stip === 'llt' ? (b.plannedWinner === a ? y : b.plannedWinner === bb ? x : undefined) : undefined;
+    const lltLoser = b.stip === 'llt' ? loser : undefined;
     if (h && lltLoser && h.who.includes(lltLoser.id) && view.calendar.week < h.week && view.calendar.week + LLT_AWAY_WEEKS >= h.week) {
       out.push({ index: k, kind: 'llt-headliner', text: `Loser leaves town would send ${lltLoser.name} away for ${LLT_AWAY_WEEKS} weeks, past your December headliner. Have ${pronouns(lltLoser.division).him} win, or choose another stipulation.` });
     }
-    if (b.blowoff && (b.finish ?? 'clean') !== 'clean') {
+    // A draw can't blow off a feud (the card's problems say so); it is no soft one.
+    if (b.blowoff && !drawn && (b.finish ?? 'clean') !== 'clean') {
       out.push({ index: k, kind: 'soft-blowoff', text: `Ending the feud on a ${b.finish === 'dq' ? 'DQ' : 'dirty finish'} pays off only ${Math.round(100 * finishFactor(b.finish!))}% of what a clean one would: the feud still ends.` });
     }
   });

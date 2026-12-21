@@ -86,4 +86,29 @@ describe('the booker\'s booking warnings', () => {
       expect(bookingWarnings(rules, 'big', [llt], C).map((x) => x.kind)).not.toContain('llt-headliner');
     });
   });
+  // A draw keeps whatever winner was stored before the finish changed (a MatchBooking always has one), but the sim gives
+  // it no winner and no loser (D150): nobody refuses it, nobody leaves town, and it ends no feud.
+  describe('a time-limit draw has no loser', () => {
+    const [face, heel] = fh(0);
+    const trouble = { ...view, finishes: { version: 1 as const }, roster: view.roster.map((r) => (r.id === heel ? { ...r, doBusiness: C.RELIABILITY_BAND_LOW - 10 } : r)) };
+    const drawn: CheckedBout = { wrestlers: [face, heel], plannedWinner: face, finish: 'draw', minutes: 30 };
+    const kinds = (v: BookerView, kind: 'loop' | 'big' | 'tentpole', b: CheckedBout, opts = {}) => bookingWarnings(v, kind, [b], C, opts).map((w) => w.kind);
+    it('raises no refusal risk for the stored winner\'s opponent, on a big show or the loop main event', () => {
+      // The same bout with a clean finish does warn, so the draw is what stops it.
+      expect(kinds(trouble, 'big', { ...drawn, finish: 'clean' })).toContain('refusal-risk');
+      expect(kinds(trouble, 'big', drawn)).not.toContain('refusal-risk');
+      expect(kinds(trouble, 'tentpole', drawn)).not.toContain('refusal-risk');
+      expect(kinds(trouble, 'loop', drawn)).not.toContain('refusal-risk');
+    });
+    it('raises no loser leaves town warning about the December headliner', () => {
+      const llt: CheckedBout = { ...drawn, stip: 'llt' };
+      const near = { headliner: { who: [heel, fh(1)[0]] as const, week: trouble.calendar.week + 6 } };
+      expect(kinds(trouble, 'big', { ...llt, finish: 'clean' }, near)).toContain('llt-headliner');
+      expect(kinds(trouble, 'big', llt, near)).not.toContain('llt-headliner');
+    });
+    it('raises no soft blowoff warning: a draw ends no feud', () => {
+      expect(kinds(trouble, 'big', { ...drawn, finish: 'dirty', blowoff: true })).toContain('soft-blowoff');
+      expect(kinds(trouble, 'big', { ...drawn, blowoff: true })).not.toContain('soft-blowoff');
+    });
+  });
 });
