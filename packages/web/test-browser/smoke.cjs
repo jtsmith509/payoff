@@ -1189,6 +1189,35 @@ async function fieldsOf(page, which, field, fn, limit = Infinity) {
 }
 const loopBouts = async (page) => (await lineup(page), await boutIds(page, 'loop')).reverse();
 
+// Review 35 uses an actual touch viewport and the normal controls, without the desk shortcuts in shimResults.
+async function auditPhone(browser, width, height, colorScheme = 'light') {
+  const ctx = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true, reducedMotion: 'reduce', colorScheme });
+  const errors = [];
+  ctx.on('weberror', e => errors.push(String(e.error())));
+  const page = await ctx.newPage();
+  const tap = async (...steps) => {
+    for (const s of steps) {
+      if (typeof s === 'number') await page.waitForTimeout(s); // stray-tap guard
+      else await page.locator(s).first().tap();
+    }
+  };
+  const settle = () => page.evaluate(async () => {
+    await document.fonts.ready;
+    await new Promise(resolve => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)));
+  });
+  const road = async () => {
+    await tap('#new-game', '#scenario-road-to-december', '#start-scenario', '#intro-close');
+    await settle();
+  };
+  const play = async () => {
+    await road();
+    await tap('#week-answer', 670, '#confirm-owner', '#week-call', 670, '#step-winner .step-opt', '#finish-clean',
+      670, '#call-lock', 670, '#approve-run', 800, '#results-continue');
+  };
+  await page.goto(PAGE);
+  return { ctx, page, errors, tap, road, play, settle };
+}
+
 /** The focused element's paper (its article's id), else its own id or tag. */
 const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest('article.paper')?.id ?? a?.id ?? a?.tagName ?? null; };
 
@@ -13526,8 +13555,8 @@ async function checkNightWidths(page, size, count) {
   }
   // 193. An owed call in a panel (hub T5, spec §2, §3): a new game's week 1 has the Office's Opening prices as Your
   // decision, the big panel's Open the Office › (audit pass 3), and the Home tab's count is 1. The week button opens it in a panel over Home, the desk's
-  // head and Confirm inside, the focus on the panel's title, no id on the page twice. Escape closes the panel onto its
-  // call's button; Confirm closes it Home, the commit line said, the week button on to the call. A wrestler's card opened
+  // head and Confirm inside, the focus on the panel's title, no id on the page twice. Escape returns to the
+  // week button; Confirm closes it Home, the commit line said, the week button on to the call. A wrestler's card opened
   // from a panel (the call's) stacks above it and closes back into it. On a phone, a double tap on the week button opens the panel
   // once: the second tap, 120 ms on, lands on nothing in it (the 600 ms guard, A3c), and the draft is untouched.
   {
@@ -13589,7 +13618,7 @@ async function checkNightWidths(page, size, count) {
     const ok1 = office?.stamp === 'owed' && office.title === 'Opening prices' && office.says === 'Open the Office ›' && office.open === 'home-first' && badge === '1' && wb0?.label === 'Answer Opening prices';
     const ok2 = opened.title && opened.confirm && opened.focus === 'panel-title' && opened.dup.length === 0;
     const ok3 = file.name && file.shown && file.panel && file.inside;
-    const ok4 = !escaped.panel && escaped.focus === 'home-first';
+    const ok4 = !escaped.panel && escaped.focus === 'week-answer';
     const ok5 = !answered.panel && answered.home && answered.said.length > 0 && answered.line.includes(answered.said.trim()) && answered.wb?.label === 'Call the main event' && answered.focus === 'home-title';
     const ok6 = file.tap?.panel && file.tap.same && file.tap.sheet?.width === 390 && file.tap.sheet.bottom === 844;
     check(ok1 && ok2 && ok3 && ok4 && ok5 && ok6 && errors.length === 0,
@@ -23691,9 +23720,13 @@ async function checkNightWidths(page, size, count) {
     const issues = [];
     for (const width of [320, 430, 1280, 390]) {
       await page.setViewportSize({ width, height: 844 });
+      // The media query hides the outgoing button before the frame mounts its replacement.
+      const action = page.locator(width > 760 ? 'header.topbar [data-week-button]' : '.week-dock [data-week-button]');
+      await action.waitFor({ state: 'visible' });
       const wb = await weekButton(page);
+      const size = await action.evaluate(b => ({ scroll: b.scrollWidth, client: b.clientWidth, height: b.getBoundingClientRect().height }));
       if (wb?.label !== 'Run the booker’s card ▶' || wb.sub || wb.id !== 'approve-run'
-          || !await page.$eval('#approve-run', b => b.scrollWidth <= b.clientWidth + 1 && b.getBoundingClientRect().height >= 44)) issues.push([width, wb]);
+          || size.scroll > size.client + 1 || size.height < 44) issues.push([width, wb, size]);
     }
     const order = await page.innerText('.ot-text');
     await page.raw.click('#approve-run');
@@ -25582,6 +25615,235 @@ async function checkNightWidths(page, size, count) {
     await page.locator('#night-1-Tue[open]').waitFor();
     await checkNightWidths(page, size, 1);
     check(!errors.length, 'The manual first night opens after Continue and approval ' + errors);
+    await ctx.close();
+  }
+
+  // 480. A landscape keyboard leaves the whole active search field usable even at 150% enlargement.
+  {
+    const { ctx, page, errors, tap, road, settle } = await auditPhone(browser, 667, 375);
+    await road();
+    await tap('#tab-roster', '#roster-board-search');
+    const search = page.locator('#roster-board-search');
+    for (const height of [145, 175]) {
+      await page.setViewportSize({ width: 667, height });
+      if (height === 145) await page.keyboard.type('Logan');
+      else {
+        await page.evaluate(() => { document.body.style.zoom = '1.5'; });
+        await page.keyboard.press('Backspace');
+      }
+      await settle();
+      const state = await search.evaluate(field => {
+        const r = field.getBoundingClientRect(), v = window.visualViewport;
+        const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+        return {
+          focused: document.activeElement === field, value: field.value, onTop: hit === field, hit: hit?.id || hit?.tagName,
+          inside: r.top >= v.offsetTop && r.bottom <= v.offsetTop + v.height && r.left >= v.offsetLeft && r.right <= v.offsetLeft + v.width,
+          field: [r.left, r.top, r.right, r.bottom], viewport: [v.offsetLeft, v.offsetTop, v.width, v.height],
+        };
+      });
+      const at = ' at 667 × ' + height;
+      check(state.focused && state.value === (height === 145 ? 'Logan' : 'Loga'), 'Search keeps focus and the edit' + at);
+      check(!await page.isVisible('.week-dock'), 'The dock hides while editing' + at);
+      check(state.inside, 'All of Search fits the visible viewport' + at + ' ' + JSON.stringify(state));
+      check(state.onTop, 'Search receives the centre tap' + at + ' (hit ' + state.hit + ')');
+      await search.blur();
+      await settle();
+      check(await page.isVisible('#week-answer'), 'Leaving Search restores the dock at 667 × ' + height);
+      await search.focus();
+    }
+    await page.setViewportSize({ width: 667, height: 300 });
+    await settle();
+    check(await page.isVisible('#week-answer') && !errors.length, 'At 300 px the dock returns even with Search focused');
+    await ctx.close();
+  }
+  // 481. Back closes just Lefty Logan’s file, keeping the search, row and scroll. The next Back leaves the game.
+  {
+    const { ctx, page, errors, road, tap, settle } = await auditPhone(browser, 390, 844, 'dark');
+    const cover = PAGE + '?cover';
+    demoSite = true;
+    try { await page.goto(cover); } finally { demoSite = false; }
+    await page.goto(PAGE);
+    await road();
+    await tap('#tab-roster');
+    await page.fill('#roster-board-search', 'Logan');
+    const name = page.locator('#roster-board-body button.name').filter({ hasText: 'Lefty Logan' }).first();
+    await name.evaluate(el => el.scrollIntoView({ block: 'center' }));
+    const y = await page.evaluate(() => window.scrollY);
+    await name.tap();
+    await page.waitForSelector('#file-dialog[open]');
+    await page.goBack();
+    await settle();
+    check(page.url() === PAGE && await page.evaluate(y => !document.querySelector('dialog[open]') && window.scrollY === y
+      && document.querySelector('#roster-board-search')?.value === 'Logan' && document.activeElement.matches('#roster-board-body button.name')
+      && document.activeElement.textContent === 'Lefty Logan', y), 'Back returns to Lefty Logan in the same filtered row');
+    await page.goBack();
+    check(page.url() === cover && !errors.length, 'A second Back leaves the game for the cover');
+    await ctx.close();
+  }
+  // 482. An open file has one history step even over a Roster sheet. Close, Escape and reload leave no open file.
+  {
+    const { ctx, page, errors, road, tap, settle } = await auditPhone(browser, 390, 844);
+    await road();
+    await tap('#tab-roster');
+    await page.fill('#roster-board-search', 'Logan');
+    const row = await page.locator('#roster-board-body .phone-row').first().getAttribute('id');
+    await tap('#' + row + ' .pr-line', '#talent-open-file');
+    await page.goBack();
+    await settle();
+    const sheet = await page.isVisible('#talent-sheet[open]');
+    check(sheet && !await page.isVisible('#file-dialog') && await page.evaluate(() => document.activeElement.id === 'talent-open-file'),
+      'Back from the file leaves its Roster sheet open and focuses Open Talent File');
+    if (sheet) {
+      await page.goBack();
+      await settle();
+      check(await page.evaluate(id => document.activeElement.id === id && !document.querySelector('dialog[open]'), row),
+        'Back from the sheet returns to the selected row');
+      for (const close of ['Close', 'Escape']) {
+        await tap('#roster-board-body button.name');
+        await page.waitForSelector('#file-dialog[open]');
+        if (close === 'Close') await tap('#dialog-close');
+        else await page.keyboard.press('Escape');
+        await settle();
+        check(!await page.isVisible('#file-dialog') && await page.evaluate(() => document.activeElement.matches('button.name')),
+          close + ' restores the filtered row');
+      }
+      await tap('#roster-board-body button.name');
+      await page.reload();
+      check(!await page.isVisible('dialog[open]') && await page.isVisible('#continue') && !errors.length, 'Reload starts clean after a file');
+    }
+    await ctx.close();
+  }
+  // 483. A Records date in a long ledger keeps Back to the Books above the night and returns to the same link.
+  {
+    const { ctx, page, errors, tap, settle } = await auditPhone(browser, 360, 800);
+    await tap('#load-game');
+    await page.setInputFiles('#import-file', path.join(__dirname, 'fixtures/promo-w415.json'));
+    await page.waitForSelector('#load-notice', { timeout: 60000 });
+    const id = (await page.locator('#slot-list .save-row').first().getAttribute('id')).slice(5);
+    await tap('#pick-' + id, '#load-' + id, '#more-open', '#tab-books', '#jump-books-records');
+    await settle();
+    const y = await page.evaluate(() => window.scrollY);
+    for (const method of ['Escape', 'Back']) {
+      await tap('#rec-match-0-show');
+      await page.waitForSelector('#file-dialog details.night[open]');
+      await settle();
+      check(await page.evaluate(() => {
+        const dlg = document.querySelector('#file-dialog'), button = dlg.querySelector('#dialog-close');
+        const r = button.getBoundingClientRect(), night = dlg.querySelector('details.night[open] summary').getBoundingClientRect();
+        return dlg.scrollTop > 0 && button.textContent.trim() === 'Back to the Books' && r.top >= 0 && r.width >= 44 && r.height >= 44
+          && r.bottom <= night.top && night.top < window.innerHeight && button.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+      }), 'The 44 px return button stays visible above the selected night');
+      if (method === 'Escape') await page.keyboard.press('Escape');
+      else await page.goBack();
+      await settle();
+      check(y > 0 && await page.evaluate(y => window.scrollY === y && document.activeElement.id === 'rec-match-0-show'
+        && !document.querySelector('dialog[open]'), y) && !errors.length, method + ' restores the Records date without moving the ledger');
+    }
+    await ctx.close();
+  }
+  // 484. Tab in both directions through every Records control, including after the jump links grow.
+  {
+    const { ctx, page, errors, tap, play, settle } = await auditPhone(browser, 667, 375);
+    await play();
+    await tap('#more-open', '#tab-books');
+    for (const tall of [false, true]) {
+      if (tall) await page.locator('#books-jump button').first().evaluate(el => { el.style.minHeight = '64px'; });
+      await settle();
+      await tap('#jump-books-records');
+      const ids = await page.locator('#books-records :is(button, input, a[href], select, summary):visible').evaluateAll(els => els.map(e => e.id));
+      const hidden = [];
+      for (const [key, stops] of [['Tab', ids], ['Shift+Tab', ids.slice(0, -1).reverse()]]) {
+        for (const id of stops) {
+          await page.keyboard.press(key);
+          await settle();
+          const visible = await page.evaluate(id => {
+            const el = document.activeElement, r = el.getBoundingClientRect();
+            return el.id === id && r.top >= document.querySelector('#books-jump').getBoundingClientRect().bottom
+              && r.bottom <= document.querySelector('.week-dock').getBoundingClientRect().top
+              && el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+          }, id);
+          if (!visible) hidden.push(key + ' ' + id);
+        }
+      }
+      check(ids.includes('rec-match-1-b') && !hidden.length && !errors.length,
+        'Every Records stop clears the ' + (tall ? 'enlarged' : 'normal') + ' jump row and dock ' + hidden.join(', '));
+    }
+    await ctx.close();
+  }
+  // 485. Escape from opening prices returns to the control actually used, without scrolling Home.
+  {
+    const { ctx, page, errors, road, tap, settle } = await auditPhone(browser, 390, 844, 'dark');
+    await road();
+    await tap('#home-first');
+    await page.keyboard.press('Escape');
+    await settle();
+    check(await page.evaluate(() => document.activeElement.id === 'home-first'), 'Escape returns to Open the Office');
+    for (let i = 0; i < 24 && !await page.evaluate(() => document.activeElement.id === 'week-answer'); i++) await page.keyboard.press('Tab');
+    await settle();
+    const y = await page.evaluate(() => window.scrollY);
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('#panel-title');
+    await page.keyboard.press('Escape');
+    await settle();
+    check(y > 0 && await page.evaluate(y => document.activeElement.id === 'week-answer' && window.scrollY === y, y) && !errors.length,
+      'Escape returns to Answer opening prices in the dock without moving the page');
+    await ctx.close();
+  }
+  // 486. Rotate Feuds after the first Road paper. Match each visible outlook, result and booking action to its pair.
+  {
+    const { ctx, page, errors, tap, play, settle } = await auditPhone(browser, 768, 1024);
+    await play();
+    await tap('#tab-feuds');
+    const rows = page.locator('#feuds-board-body tbody tr[id^="feud-row-"]');
+    for (const [width, height] of [[768, 1024], [844, 390], [1024, 768], [1280, 800]]) {
+      await page.setViewportSize({ width, height });
+      await settle();
+      const fits = await page.locator('#feuds-board-body .scroll').first().evaluate(box => box.id === 'fb-pairs' && box.scrollWidth <= box.clientWidth);
+      const together = await rows.evaluateAll((rows, wide) => rows.length > 0 && rows.every(row => {
+        const pair = row.querySelector('.feud-toggle'), action = row.querySelector('[id^="feud-book-"]');
+        const heat = row.querySelector('.heat + .num'), name = pair.innerText, box = row.closest('.scroll').getBoundingClientRect();
+        const visible = el => {
+          const r = el.getBoundingClientRect();
+          return r.width && r.height && r.left >= box.left && r.right <= box.right && el.scrollWidth <= el.clientWidth + 1;
+        };
+        const details = wide ? [row.cells[4], row.cells[5]] : [row.cells[0]];
+        const result = details.at(-1).querySelector('.stars + .note');
+        return [pair, heat, action, ...details].every(visible) && action.innerText === 'Book this feud'
+          && action.id === pair.id.replace('toggle', 'book') && details[0].innerText.includes('Stale by December')
+          && (name.includes('The Weasel') ? details.at(-1).innerText.includes('—') : result && visible(result)
+            && name.split(' vs ').some(wrestler => result.innerText.includes(wrestler)))
+          && (!name.includes('Lefty Logan') || (name.includes('Otto Rourke') && heat.innerText === '2.32'
+            && details.at(-1).innerText.includes('Lefty Logan won two falls to one')));
+      }) && rows.some(r => r.innerText.includes('Lefty Logan vs Otto Rourke')), width >= 1280);
+      check(fits && together && !errors.length, 'Feuds shows each pair with Heat, December, last result and action without panning at ' + width);
+    }
+    await ctx.close();
+  }
+  // 487. In-game Close and Escape both consume the history step. Browser Back also dismisses a panel.
+  {
+    const { ctx, page, errors, road, tap, settle } = await auditPhone(browser, 390, 844);
+    const previous = PAGE + '?previous';
+    await page.goto(previous);
+    await page.goto(PAGE);
+    await road();
+    await tap('#week-answer', 670, '#price-up');
+    await page.goBack();
+    await settle();
+    check(page.url() === PAGE && !await page.isVisible('dialog[open]') && await page.evaluate(() => document.activeElement.id === 'week-answer'),
+      'Back closes the Office in one step even after a price edit');
+    if (page.url() === PAGE) {
+      await tap('#tab-roster');
+      await page.fill('#roster-board-search', 'Logan');
+      for (const key of ['Close', 'Escape']) {
+        await tap('#roster-board-body button.name');
+        await page.waitForSelector('#file-dialog[open]');
+        if (key === 'Close') await tap('#dialog-close');
+        else await page.keyboard.press('Escape');
+        await settle();
+      }
+      await page.goBack();
+      check(page.url() === previous && !errors.length, 'After Close and Escape, Back goes straight to the previous page');
+    }
     await ctx.close();
   }
   await browser.close();
