@@ -22445,6 +22445,13 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       const p = await ctx.newPage();
       p.on('pageerror', e => issues.push([blocked, String(e)]));
       await p.goto(PAGE);
+      // With the getter blocked, nothing can store the opening's off switch: it plays, as for that visitor. Start it, skip it.
+      if (await p.$('#intro-overlay')) {
+        await p.keyboard.press('Enter');
+        await p.waitForTimeout(450);
+        await p.keyboard.press('Enter');
+        await p.waitForFunction(() => !document.getElementById('intro-overlay'));
+      }
       await p.click('#title-info');
       if (!await p.isVisible('#settings')) issues.push([blocked, 'Settings did not open']);
       else {
