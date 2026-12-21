@@ -11,6 +11,7 @@
  * strings out; no DOM, so it can be tested directly.
  */
 
+import { HOME_PROMOTION } from '@payoff/engine';
 import { letterTiles, sceneText, tileCentres, type SceneEntry } from './scenes';
 
 // ---- a seeded picker ---------------------------------------------------------------
@@ -447,6 +448,7 @@ export function classicPosterSvg(p: PosterInfo, variant: 'wide' | 'tall' | 'tile
     ? `<defs><pattern id="${sid}" width="256" height="256" patternUnits="userSpaceOnUse"><image href="${sheet.base}" x="0" y="0" width="256" height="256" preserveAspectRatio="none"/></pattern></defs><rect width="${W}" height="${H}" fill="url(#${sid})"/>`
     : `${halftone(id)}<rect width="${W}" height="${H}" fill="${P_PAPER}"/><rect width="${W}" height="${H}" fill="url(#${id})"/>`;
   let s = `<svg class="poster-svg${sheet ? ' painted' : ''}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(`${p.town} ${p.event} poster${p.main ? `: ${p.main[0]} vs ${p.main[1]}` : ''}${p.result ? `. Result: ${p.result.line}` : ''}`)}" focusable="false">${paper}`
+    + (sheet && !tall ? `<rect width="${W}" height="${H}" fill="${P_PAPER}" opacity=".25"/>` : '')
     + `<rect x="8" y="8" width="${W - 16}" height="${H - 16}" fill="none" stroke="${P_INK}" stroke-width="3"/><rect x="14" y="14" width="${W - 28}" height="${H - 28}" fill="none" stroke="${P_RED}" stroke-width="1.2"/>`;
   if (tall) {
     s += `<rect x="14" y="14" width="${W - 28}" height="44" fill="${P_RED}"/>`
@@ -473,22 +475,26 @@ export function classicPosterSvg(p: PosterInfo, variant: 'wide' | 'tall' | 'tile
         + `<text x="${W / 2}" y="724" text-anchor="middle" ${F} font-size="20" fill="${P_RED}" letter-spacing="2">${esc(p.result.stars.toUpperCase())}</text></g>`;
     }
   } else {
-    s += `<rect x="14" y="14" width="30" height="${H - 28}" fill="${P_RED}"/>`
-      + `<text transform="translate(35 ${H / 2}) rotate(-90)" text-anchor="middle" ${F} font-size="16" fill="${P_PAPER}" letter-spacing="4">${esc(p.short)} PRESENTS</text>`
-      // Two columns that never meet (Codex, I141): the title block on the left, the main event on the right.
-      + `<text class="poster-title" x="68" y="70" ${F} font-size="34" fill="${P_INK}" letter-spacing="3"${fit(p.town, 34, 488)}>${esc(p.town.toUpperCase())}</text>`
-      + `<text class="poster-title" x="66" y="150" ${F} font-size="84" fill="${P_RED}" letter-spacing="1"${fit(p.event, 84, 490)}>${esc(p.event.toUpperCase())}</text>`
-      + `<text class="poster-title" x="68" y="186" ${F} font-size="20" fill="${P_INK}" letter-spacing="4"${fit(`${p.date} · ${p.hall}`, 20, 488)}>${esc(`${p.date} · ${p.hall}`.toUpperCase())}</text>`;
-    if (p.main) {
-      s += `<text class="poster-main" x="${W - 60}" y="62" text-anchor="end" ${F} font-size="16" fill="${P_RED}" letter-spacing="5">MAIN EVENT</text>`
-        + `<text class="poster-main" x="${W - 60}" y="104" text-anchor="end" ${F} font-size="36" fill="${P_INK}"${fit(p.main[0], 36, 340)}>${esc(p.main[0].toUpperCase())}</text>`
-        + `<text class="poster-main" x="${W - 60}" y="134" text-anchor="end" ${F} font-size="22" fill="${P_RED}" letter-spacing="3">VS</text>`
-        + `<text class="poster-main" x="${W - 60}" y="170" text-anchor="end" ${F} font-size="36" fill="${P_INK}"${fit(p.main[1], 36, 340)}>${esc(p.main[1].toUpperCase())}</text>`;
-    } else {
-      s += `<text x="${W - 60}" y="120" text-anchor="end" ${F} font-size="24" fill="${P_RED}" letter-spacing="4">MAIN EVENT TO BE ANNOUNCED</text>`;
-    }
     s += sky ? paintedSkyline(sky.base, 44, W - 14, H - 14, 96)
       : skyline(W - 74, H - 48, 0.62).replace('<g ', '<g transform="translate(44 0)" ') + water(W, H - 48, 0.6);
+    // Keep the house initials on the spine. A custom promotion signs its own bill.
+    const name = p.promotion.toUpperCase();
+    const imprint = `${name === HOME_PROMOTION.toUpperCase() ? p.short : name} PRESENTS`;
+    s += `<rect x="14" y="14" width="30" height="${H - 28}" fill="${P_PAPER}" stroke="${P_RED}" stroke-width="1.2"/>`
+      + `<path d="M68 75H556 M602 68H940 M602 182H940" stroke="${P_RED}" stroke-width="1.5"/>`
+      + `<text transform="translate(35 ${H / 2}) rotate(-90)" text-anchor="middle" ${F} font-size="16" fill="${P_INK}" letter-spacing="4"${imprint.length > 16 ? ' textLength="240" lengthAdjust="spacingAndGlyphs"' : ''}>${esc(imprint)}</text>`
+      // Two columns that never meet (Codex, I141): the title block on the left, the main event on the right.
+      + `<text class="poster-title" x="68" y="65" ${F} font-size="34" fill="${P_INK}" letter-spacing="3"${fit(p.town, 34, 488)}>${esc(p.town.toUpperCase())}</text>`
+      + `<text class="poster-title" x="66" y="150" ${F} font-size="84" fill="${P_INK}" letter-spacing="1"${fit(p.event, 84, 490)}>${esc(p.event.toUpperCase())}</text>`
+      + `<text class="poster-title" x="68" y="186" ${F} font-size="20" fill="${P_INK}" letter-spacing="4"${fit(`${p.date} · ${p.hall}`, 20, 488)}>${esc(`${p.date} · ${p.hall}`.toUpperCase())}</text>`;
+    if (p.main) {
+      s += `<text class="poster-main" x="${W - 60}" y="62" text-anchor="end" ${F} font-size="16" fill="${P_INK}" letter-spacing="5">MAIN EVENT</text>`
+        + `<text class="poster-main" x="${W - 60}" y="104" text-anchor="end" ${F} font-size="36" fill="${P_INK}"${fit(p.main[0], 36, 340)}>${esc(p.main[0].toUpperCase())}</text>`
+        + `<text class="poster-main" x="${W - 60}" y="134" text-anchor="end" ${F} font-size="22" fill="${P_INK}" letter-spacing="3">VS</text>`
+        + `<text class="poster-main" x="${W - 60}" y="170" text-anchor="end" ${F} font-size="36" fill="${P_INK}"${fit(p.main[1], 36, 340)}>${esc(p.main[1].toUpperCase())}</text>`;
+    } else {
+      s += `<text x="${W - 60}" y="120" text-anchor="end" ${F} font-size="24" fill="${P_INK}" letter-spacing="4">MAIN EVENT TO BE ANNOUNCED</text>`;
+    }
   }
   return `${s}</svg>`;
 }

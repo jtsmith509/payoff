@@ -2,7 +2,7 @@
  * Port Quinlan on a Saturday night (D152): the arena's crowd states, its pixel signs and the two-ink portraits.
  */
 import { afterEach, describe, expect, it } from 'vitest';
-import { arenaInsideSvg, roadSceneSvg, courierPhotoSvg, harborVenueSvg, marqueeSwapSvg, sectionShares, setSceneSource, titleArtSvg, portraitSvg, setPaintedSource, signLetters, signWidth, smallHallSvg, inkPortraitSvg, marqueeName, pixelText, pixelWidth, STRONG_HOUSE, venueCrowd, venueState, type VenueState } from '../src/art';
+import { arenaInsideSvg, classicPosterSvg, roadSceneSvg, courierPhotoSvg, harborVenueSvg, marqueeSwapSvg, sectionShares, setSceneSource, titleArtSvg, portraitSvg, setPaintedSource, signLetters, signWidth, smallHallSvg, inkPortraitSvg, marqueeName, pixelText, pixelWidth, STRONG_HOUSE, venueCrowd, venueState, type PosterInfo, type VenueState } from '../src/art';
 import { archiveWeek } from '../src/year';
 import { fakeSource } from './scene-fixture';
 import type { WeekReport } from '../src/report';
@@ -62,6 +62,63 @@ describe('the print objects', () => {
     const photo = courierPhotoSvg([{ id: 'w1' }, { id: 'w2' }], 'Photograph: A and B');
     expect(photo.match(/<filter /g)).toHaveLength(2);
     expect(photo).toContain('aria-label="Photograph: A and B"');
+  });
+});
+
+describe('the Lamplight Classic bill', () => {
+  afterEach(() => setSceneSource(null));
+  const bill: PosterInfo = {
+    promotion: 'Port Quinlan Wrestling', short: 'PQW', town: 'Port Quinlan', event: 'Lamplight Classic',
+    date: 'Saturday, December 20', hall: 'Port Quinlan Memorial Hall',
+  };
+  const booked = { ...bill, main: ['The Weasel', 'Sam Calder'] as const };
+
+  it.each(['painted', 'flat'])('prints every wide line in cream on the %s sheet, even before booking', (stock) => {
+    if (stock === 'painted') setSceneSource(fakeSource);
+    for (const info of [bill, booked]) {
+      const svg = classicPosterSvg(info, 'wide');
+      const lines = [...svg.matchAll(/<text ([^>]*)>([^<]*)<\/text>/g)];
+      expect(lines.map(m => m[2])).toEqual([
+        'PQW PRESENTS', 'PORT QUINLAN', 'LAMPLIGHT CLASSIC', 'SATURDAY, DECEMBER 20 · PORT QUINLAN MEMORIAL HALL',
+        ...(info.main ? ['MAIN EVENT', 'THE WEASEL', 'VS', 'SAM CALDER'] : ['MAIN EVENT TO BE ANNOUNCED']),
+      ]);
+      for (const [, attrs, line] of lines) expect(attrs, line).toContain('fill="#f1e6cf"');
+      expect(svg).not.toContain('fill="#c6a15b"');
+      expect(svg).toMatch(/<path [^>]*stroke="#c6a15b"/);
+    }
+  });
+
+  it('washes the painted sheet in oxblood beneath the wide lettering and harbour, leaving the flat paper alone', () => {
+    const flat = classicPosterSvg(booked, 'wide');
+    expect(flat).toContain('<rect width="1000" height="300" fill="#582a33"/>');
+    expect(flat).toContain('stroke-dasharray');
+    const wash = '<rect width="1000" height="300" fill="#582a33" opacity=".25"/>';
+    expect(flat).not.toContain(wash);
+    setSceneSource(fakeSource);
+    const svg = classicPosterSvg(booked, 'wide');
+    const start = svg.indexOf(wash);
+    expect(start).toBeGreaterThan(svg.indexOf('fill="url(#cs-wide-'));
+    expect(start).toBeLessThan(svg.indexOf('<text '));
+    expect(start).toBeLessThan(svg.indexOf('class="poster-skyline"'));
+  });
+
+  it('prints a custom promotion’s own name on the wide bill', () => {
+    const svg = classicPosterSvg({ ...booked, promotion: 'Cove & Pier Wrestling', short: 'CPW' }, 'wide');
+    expect(svg).toContain('>COVE &amp; PIER WRESTLING PRESENTS</text>');
+    expect(svg).not.toContain('PQW');
+  });
+
+  it('keeps the gold title and stamp on the tall result and the oxblood initials on the calendar tile', () => {
+    setSceneSource(fakeSource);
+    const tall = classicPosterSvg({ ...booked, result: { line: 'The Weasel wins', stars: '★★★' } }, 'tall');
+    expect(tall).toContain('viewBox="0 0 600 800"');
+    expect(tall).not.toContain('fill="#582a33" opacity=".25"');
+    for (const word of ['LAMPLIGHT', 'MAIN EVENT', 'RESULT']) {
+      expect(tall).toMatch(new RegExp('<text [^>]*fill="#c6a15b"[^>]*>' + word + '</text>'));
+    }
+    const tile = classicPosterSvg(booked, 'tile');
+    expect(tile).toContain('viewBox="0 0 60 44"');
+    expect(tile).toMatch(/<text [^>]*fill="#582a33"[^>]*>PQW<\/text>/);
   });
 });
 
