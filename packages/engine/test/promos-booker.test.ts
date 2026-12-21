@@ -123,6 +123,21 @@ describe('the promo forecast', () => {
     expect(side === 'face' ? g.face : g.heel).toBeGreaterThan(0);
   });
 
+  it('a self push after a drawn bout earns no winner’s bonus, whoever the draw stored as winner', () => {
+    const who = s2.wrestlerId;
+    const bout = loop.matches.find((m) => m.wrestlers.includes(who))!;
+    const other = bout.wrestlers.find((x) => x !== who)!;
+    const after = (winner: string, finish: MatchBooking['finish']): Card => ({
+      ...loop,
+      matches: loop.matches.map((m) => (m.id === bout.id ? { ...m, plannedWinner: winner, finish } : m)),
+      segments: loop.segments!.map((s) => (s.id === s2.id ? { ...s, focus: 'self', at: { after: bout.id } } : s)),
+    });
+    const won = promoForecast(v, after(who, 'clean'), s2.id, C).starPower;
+    const lost = promoForecast(v, after(other, 'clean'), s2.id, C).starPower;
+    expect(won).toBeGreaterThan(lost);
+    expect(promoForecast(v, after(who, 'draw'), s2.id, C).starPower).toBeCloseTo(lost, 12);
+  });
+
   it('counts the self-push streak', () => {
     const roster = v.roster.map((r) => (r.id === s2.wrestlerId ? { ...r, selfPromos: 2 } : r));
     const f = promoForecast({ ...v, roster }, as({ focus: 'self' }), s2.id, C);
@@ -190,6 +205,11 @@ describe('the booker at the ends of the card (D218)', () => {
     const lost = openingWorth(v(), card(0, false), { ...seg, tone: 'heat' }, C);
     expect(lost.after).toBeGreaterThan(0);
     expect(openingWorth(v(), card(0, false), { ...seg, tone: 'over' }, C).after).toBe(0);
+  });
+
+  it('openingWorth: a heat promo after a drawn opener reads nothing after the bout, whoever the draw stored as winner', () => {
+    const drawn = card(0, false).map((m, j) => (j === 0 ? { ...m, finish: 'draw' as const, minutes: 20 } : m));
+    expect(openingWorth(v(), drawn, { ...seg, tone: 'heat' }, C).after).toBe(0);
   });
 
   it('a feud in the opener opens the show when the spot reads worth more', () => {

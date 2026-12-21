@@ -152,6 +152,10 @@ describe('promoHeatPart: what one promo adds to its pair’s heat chapter (final
     expect(promoHeatPart({ wrestlerId: 'a' }, matches, 'face', true)).toEqual({ term: 1, showUp: 0 });
     expect(promoHeatPart({ wrestlerId: 'a', tone: 'heat', at: { after: 'm1' } }, matches, 'face', true)).toEqual({ term: 1 + PROMO_AFTER_LOSS_TERM, showUp: 0 });
   });
+  it('a heat promo after a drawn bout is no loser’s: the stored winner of a draw is ignored', () => {
+    const drawn = [{ ...matches[0]!, finish: 'draw' as const }];
+    expect(promoHeatPart({ wrestlerId: 'a', tone: 'heat', at: { after: 'm1' } }, drawn, 'face', true)).toEqual({ term: 1, showUp: 0 });
+  });
 });
 
 describe('the promo ends (D218)', () => {

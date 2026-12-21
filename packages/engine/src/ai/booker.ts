@@ -363,7 +363,8 @@ export function promoPlan(view: BookerView, matches: readonly MatchBooking[], se
  * a share of the bout's match value by the booker's read (`matchValue` is quality × alignment × heat, so a lift on the
  * heat multiplier is that share of it): before the opener, tonight's lift on its heat (PROMO_BEFORE_LIFT) and its rating
  * (the opener's lift); after it, a loser's heat promo's extra heat (PROMO_AFTER_LOSS_TERM) on the pair's heat multiplier
- * after the week, by his heat forecast at an average night's stars. Anything else after the bout reads nothing more.
+ * after the week, by his heat forecast at an average night's stars. Anything else after the bout reads nothing more, and
+ * a drawn bout has no loser, whatever winner it stores.
  */
 export function openingWorth(view: BookerView, matches: readonly MatchBooking[], s: SegmentBooking, c: Constants): { opening: number; after: number } {
   const lift = view.promoEnds?.opener ?? 1;
@@ -371,7 +372,7 @@ export function openingWorth(view: BookerView, matches: readonly MatchBooking[],
   const m = matches[0];
   const t = s.targetId;
   const tone = s.tone ?? sideTone(view.roster.find((r) => r.id === s.wrestlerId)?.alignment ?? 'face');
-  if (!m || t === undefined || focusOf(s) !== 'match' || tone !== 'heat' || m.plannedWinner === s.wrestlerId || !m.wrestlers.includes(s.wrestlerId) || !m.wrestlers.includes(t)) return { opening, after: 0 };
+  if (!m || t === undefined || focusOf(s) !== 'match' || tone !== 'heat' || m.finish === 'draw' || m.plannedWinner === s.wrestlerId || !m.wrestlers.includes(s.wrestlerId) || !m.wrestlers.includes(t)) return { opening, after: 0 };
   const nights = weekNights(view.calendar).filter((n) => n.card === 'loop').length;
   const bookings = Array.from({ length: nights }, (_, j) => ({ stars: PROMO_FORECAST_STARS, finish: m.finish === 'draw' ? 'draw' as const : m.finish, blowoff: m.blowoff === true, townId: `town-${j}` }));
   const plain = heatForecast(view, s.wrestlerId, t, bookings, true, c, s.wrestlerId, { term: 1, showUp: 0 });
