@@ -15,6 +15,10 @@ jobs:
   # The playable owner page in Chromium (I111): kept apart so `pnpm check` stays fast and needs no browser download.
   browser:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -24,4 +28,5 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm test:web
+      - run: pnpm build:web
+      - run: node packages/web/test-browser/shard.cjs ${{ matrix.shard }}/${{ strategy.job-total }}
