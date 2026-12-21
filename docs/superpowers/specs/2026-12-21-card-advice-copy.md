@@ -46,6 +46,18 @@ From the [current phone example](../../../design/review-40/current/card-phone-li
 | How to describe a missed week | Use **No bout or promo · Feud at risk** under today’s feud rules. Keep **Feud ends** for the older rule that ends it at once. Name both blocking feuds if there are two. |
 | How to label the house | Use Home’s **Forecast for {n} nights · {range} paid**. Keep every missing town in sight and the comparison with Stan in **Card notes**. |
 
+**Owner decisions, 21 December 2026.** The owner approved all seven recommendations above as written, one at a time:
+
+1. **The warning.** A short line with links to the affected bouts, e.g. **Two faces · The crowd holds back** · **Main event** · **Opener** · **Why**. The ×0.85 factor and Stan’s advice sit inside **Why**.
+2. **Stan’s own feud bookings.** Stan’s line “I’m keeping this feud on the bill” appears only on bouts he proposed in a running feud, even when other bouts draw the same warning.
+3. **An extra promo.** **+ Add a promo · {P} min · Would run {extra} min over**, not “costs a match”.
+4. **Urgent attraction notes.** A last date, the final week, a date Stan would save, a short roster, a visiting star’s terms or a barred booking show above the bouts. The ordinary tour note goes in **Card notes**.
+5. **The headliner’s date.** **{Stan} would start {pair} next week for {Classic}.** **Last start** only at the real cutoff, with **Choose a headliner** in sight.
+6. **A missed week.** **No bout or promo · Feud at risk** under today’s lapse rule. **Feud ends** only under the older rule.
+7. **The house.** Home’s **Forecast for {n} nights · {range} paid**, with missing towns in view and the comparison with Stan in **Card notes**.
+
+The wording is built in the Design review 40 releases after Version 257, under the release owner’s numbering.
+
 ## Reading the deck
 
 - **Today** gives the current wording. Shared openings and endings are shown once. Braces stand for live text. Square brackets mark optional pieces. A slash between alternatives means choose the applicable one. A dash means no line or link there. A heading applies to every row beneath it.
