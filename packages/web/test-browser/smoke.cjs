@@ -25406,6 +25406,9 @@ async function checkNightWidths(page, size, count) {
     const beat = await a.page.waitForFunction(() => { const b = document.querySelector('.intro-shot[data-beat]')?.getAttribute('data-beat'); return b === 'armory' ? b : null; }, null, { timeout: 3500 }).then((h) => h.jsonValue(), () => null);
     const heard = await a.page.waitForFunction(() => window.__soundLog.some((x) => x.id === 'murmur'), null, { timeout: 3500 }).then(() => true, () => false);
     const live = await a.page.evaluate(() => ({ said: document.querySelector('#intro-overlay [aria-live]')?.textContent ?? '', skip: document.getElementById('intro-skip')?.textContent ?? '' }));
+    const skipButton = a.page.getByRole('button', { name: 'Skip opening', exact: true });
+    check(await skipButton.isVisible() && await skipButton.evaluate(b => b === document.activeElement && b.tagName === 'BUTTON'),
+      'The opening puts focus on the Skip opening button as the montage starts');
     check(afterShift === 'press' && started === 'playing' && afterSpace === 'playing' && !!beat && heard
       && live.said === 'Opening. Press any key to skip.' && live.skip === 'Any key · skip',
       `Shift does nothing, Enter starts the opening, a second press at once doesn't skip it, and the armory shows with its murmur (${JSON.stringify({ afterShift, started, afterSpace, beat, heard, live })})`);
@@ -25449,14 +25452,14 @@ async function checkNightWidths(page, size, count) {
     // 7. A double press or a double click to skip only skips: the second doesn't press the title's first button, with
     // Motion on (the overlay fades) or off (it goes at once).
     const doubles = [];
-    for (const [how, still] of [['Enter', false], ['Enter', true], ['click', false], ['click', true]]) {
+    for (const [how, still] of [['Enter', false], ['Enter', true], ['Space', false], ['Space', true], ['click', false], ['click', true]]) {
       const d = await open(still ? () => { try { localStorage.setItem('payoff-motion', 'off'); } catch { /* none */ } } : undefined);
       await d.page.keyboard.press('Enter');
       await d.page.waitForTimeout(600);
-      if (how === 'Enter') {
-        await d.page.keyboard.press('Enter');
+      if (how !== 'click') {
+        await d.page.keyboard.press(how);
         await d.page.waitForTimeout(120);
-        await d.page.keyboard.press('Enter');
+        await d.page.keyboard.press(how);
       } else {
         const box = await d.page.locator('.title-screen nav.menu button').first().boundingBox();
         const mouse = d.page.mouse;
@@ -25471,6 +25474,78 @@ async function checkNightWidths(page, size, count) {
     }
     check(doubles.every((x) => x.title && !x.dialog && !x.overlay && !x.errors),
       `A double press or double click to skip the opening leaves the title as it is, Motion on or off (${JSON.stringify(doubles)})`);
+    // 8. Repeat the armory beat with no sound files. A request to play a missing sound mustn't count as hearing it.
+    const blocked = await browser.newContext({ intro: true });
+    let refused = false;
+    await blocked.route('**/sounds/**', route => {
+      if (route.request().url().endsWith('/murmur.mp3')) refused = true;
+      return route.fulfill({ status: 404 });
+    });
+    const quiet = await blocked.newPage();
+    await quiet.addInitScript(() => { window.__soundLog = []; });
+    await quiet.goto(PAGE, { waitUntil: 'networkidle' });
+    await quiet.keyboard.press('Enter');
+    const armory = await quiet.locator('.intro-shot[data-beat="armory"]').count();
+    await quiet.waitForSelector('.intro-shot[data-beat="hall"]');
+    const log = await quiet.evaluate(() => window.__soundLog.map(x => x.id));
+    check(refused && armory === 1 && !log.includes('murmur'),
+      `With sound files missing the armory still shows and no murmur plays (${JSON.stringify(log)})`);
+    await blocked.close();
+  }
+  // 520. Touch instructions follow the press screen and the skip button clears the phone's safe areas.
+  {
+    const { ctx, page } = await fresh(browser, undefined, { intro: true, touch: true });
+    const session = await ctx.newCDPSession(page);
+    await session.send('Emulation.setSafeAreaInsetsOverride', { insets: { right: 47, bottom: 34 } });
+    const prompt = await page.textContent('#intro-press .intro-line');
+    await page.tap('#intro-press');
+    const skip = page.locator('#intro-skip');
+    const label = await skip.textContent();
+    const said = await page.textContent('#intro-overlay [aria-live]');
+    check(prompt === 'TAP TO START' && label === 'Tap · skip' && said === 'Opening. Tap to skip.',
+      `Touch players see and hear how to tap to skip (${prompt}, ${label}, ${said})`);
+    const inset = await skip.evaluate(b => {
+      const r = b.getBoundingClientRect();
+      return { right: window.innerWidth - r.right, bottom: window.innerHeight - r.bottom, height: r.height };
+    });
+    check(inset.right >= 47 && inset.bottom >= 34 && inset.height >= 44,
+      `The skip button clears the phone's safe areas and takes a 44px tap (${JSON.stringify(inset)})`);
+    await page.waitForTimeout(500);
+    await skip.tap();
+    await page.waitForSelector('#intro-overlay', { state: 'detached' });
+    check(await page.locator('.title-screen nav.menu button').first().evaluate(b => b === document.activeElement),
+      'Tapping Skip opening lands on the first title button');
+    await ctx.close();
+  }
+  // 521. Sound files arrive on the press screen. Audio starts with the player and the roar fades under the closing bell.
+  {
+    const ctx = await browser.newContext({ intro: true });
+    const page = await ctx.newPage();
+    const warnings = [], sounds = [];
+    page.on('console', m => { if (/AudioContext.*not allowed/i.test(m.text())) warnings.push(m.text()); });
+    page.on('request', req => { if (req.url().includes('/sounds/')) sounds.push(req.url()); });
+    await page.addInitScript(() => {
+      window.__soundLog = [];
+      window.__ramps = [];
+      window.AudioContext = class extends window.AudioContext {
+        constructor(...args) { super(...args); window.__audio = this; }
+      };
+      const ramp = window.AudioParam.prototype.linearRampToValueAtTime;
+      window.AudioParam.prototype.linearRampToValueAtTime = function (value, end) {
+        if (value === 0) window.__ramps.push(end - window.__audio.currentTime);
+        return ramp.call(this, value, end);
+      };
+    });
+    await page.goto(PAGE, { waitUntil: 'networkidle' });
+    const early = await page.evaluate(() => !!window.__audio);
+    check(!early && !warnings.length && sounds.some(url => url.endsWith('/murmur.mp3')),
+      `A fresh press screen fetches sound without creating an AudioContext or warning (${warnings.join(', ')})`);
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('#intro-overlay', { state: 'detached', timeout: 22000 });
+    const end = await page.evaluate(() => ({ sounds: window.__soundLog.map(x => x.id), ramps: window.__ramps }));
+    check(end.sounds.slice(-3).join() === 'pop,house-sellout,bell-finish' && end.ramps.some(t => Math.abs(t - .6) < .02),
+      `On a full opening the roar fades for 600 ms under the closing bell (${JSON.stringify(end)})`);
+    await ctx.close();
   }
   // 430. A fresh game preloads roster heads and Stan, then displays the paintings on the roster and Home.
   {

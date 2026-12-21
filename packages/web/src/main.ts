@@ -7199,9 +7199,8 @@ function planFinishOf(m: RingMoment): FinishReady | { ok: false; reason: string 
 let flashIdx: FlashIndex | null | undefined;
 const flashIndex = (): FlashIndex | null => (flashIdx === undefined ? (flashIdx = readFlashIndex(document)) : flashIdx);
 /**
- * The show's sound for this page: one context, made in the first big Run's click (null where the browser has none or
- * refuses one: the show plays silent), and one mixer over it, so the sounds decode once. A later Run's click wakes the
- * context if the browser has suspended it since.
+ * The opening, desk and show share one context and mixer, created on the first gesture that needs sound. A later
+ * gesture wakes the context if the browser has suspended it since. Without a context the game plays silently.
  */
 let showAudio: { ctx: AudioContext | null; mixer: Mixer } | null = null;
 function showMixer(): Mixer {

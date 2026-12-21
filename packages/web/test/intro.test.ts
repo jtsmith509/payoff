@@ -31,6 +31,12 @@ describe('INTRO_BEATS', () => {
     expect(beat('hall').pos).toBe('15% 62%');
     for (const b of INTRO_BEATS.filter((x) => x.id !== 'hall')) expect(b.file).toBe(b.id);
   });
+  it('frames the chest contact and the top of the lift on phones without moving the desktop shots', () => {
+    expect(beat('chest').phonePos).toBe('77% 35%');
+    expect(beat('slam').phonePos).toBe('50% 0%');
+    expect(beat('chest').pos).toBeUndefined();
+    expect(beat('slam').pos).toBeUndefined();
+  });
   it('names only sounds the game ships', () => {
     const dir = join(__dirname, '../art/sounds/b');
     for (const id of [...new Set(INTRO_BEATS.flatMap((b) => b.sounds)), 'bell-finish']) expect(existsSync(join(dir, `${id}.mp3`)), id).toBe(true);

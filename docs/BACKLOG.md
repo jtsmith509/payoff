@@ -2127,6 +2127,8 @@ The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game s
 
 **Open:** The final review's eight minor findings are Version 265 (Codex 21): the roar cut before the closing bell, "Tap · skip" on touch screens, safe-area insets, two phone crops, a stronger sound check, the build enforcing the 1 MiB cap, focus on a skip button, and no audio context before the first press. Version 260 moved the portraits out of the page, so the opening fits under the interim 4.5 MiB limit. The lock-up, the front row and the slam use Codex 15's 2000 × 1200 paintings in `design/opening/`; the nine paintings come to 1.0 MB, under the opening's 1 MiB cap.
 
+All eight minor findings from the opening's final review are fixed in Version 265.
+
 ## 114. Handle several decisions without losing your place (raised 2026-12-18)
 
 **Status:** Shipped in Versions 244 (I377), 245 (I378) and 246 (I379). “About our pay” keeps several raises on one letter. Contracts due keeps the terms and answers together. The roster review handles several signings and releases for new promotions and one of each on the older rules. See the [design](superpowers/specs/2026-12-19-contracts-design.md), I352, I370 and 109.
