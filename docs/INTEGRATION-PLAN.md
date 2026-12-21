@@ -32,7 +32,9 @@ Checked against GitHub on 21 December 2026. `main` is Version 261.
 | Page size audit | `docs/page-size-audit` | In progress (Codex 12) | Report only. |
 | Opening sequence | `build/opening-sequence` | Built, final review next | BACKLOG 113. Version 260's page is 4.01 MB, under the interim 4.5 MiB limit (I393); the opening's paintings load beside the page. Version 262, I394, check 450. |
 | Opening paintings | `art/opening-frames` | Wired into `build/opening-sequence` (Codex 15) | Lock-up, front row and slam. Ships with the opening. |
-| Phone and tablet audit 35 | `audit/phone-35` · `f353b6b` | Done, fixes waiting | 14 findings. 1–4 shipped in 259; 10, 12, 13 and 14 in 261 (Codex 16). Findings 5–9 and 11 follow 262 (Codex 19, Version 263, I396, checks from 480). |
+| Phone and tablet audit 35 | `audit/phone-35` · `f353b6b` | Done, fixes waiting | 14 findings. 1–4 shipped in 259; 10, 12, 13 and 14 in 261 (Codex 16). Findings 5–9 and 11 are Codex 19. |
+| Phone audit fixes, part 2 | `fix/phone-audit-35b` | In progress (Codex 19) | Audit 35 findings 5–9 and 11. Version 263, I396, checks 480–499. |
+| Scenes as files (platform A2) | `build/scene-files` | In progress (Codex 20) | Scenes except the two titles move beside the page; page budget to 3 MiB if it fits. Version 264, I397, checks 500–519. Codex 17's New Game paintings follow it. |
 | Opening salary study | `study/opening-pay` | In progress (Codex 18) | BACKLOG 118. Harness and report only; no engine change. |
 | World history study on 255 | `study/history-on-255` · `88d93e9` | Reference | Track 2 step 3 and the Review 35A mapping. Stays off `main`. |
 | World history studies (earlier) | `study/angle-p2`, `study/opener-p2` | Reference | Superseded by `study/history-on-255`. |
@@ -103,7 +105,9 @@ The release owner edits this table. Everyone else reads it.
 | Portraits as files (Codex 14, platform A1) · **shipped** | 260 | I393 | 430–433 |
 | Phone layout fixes (Codex 16) · **shipped** | 261 | I395 | 460–479 |
 | Opening sequence (BACKLOG 113) | 262 | I394 | 450 |
-| Next free | 263 | I396 | 480 onward |
+| Phone audit fixes, part 2 (Codex 19) | 263 | I396 | 480–499 |
+| Scenes as files (Codex 20, platform A2) | 264 | I397 | 500–519 |
+| Next free | 265 | I398 | 520 onward |
 
 ## Shared files
 
