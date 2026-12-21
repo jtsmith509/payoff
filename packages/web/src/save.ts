@@ -7,6 +7,7 @@ import { constantsHash, sha256Hex } from '@payoff/constants';
 import { homeNames, promotionName } from './port-quinlan';
 import { isPaper } from '@payoff/media';
 import { validRosterEvents } from './career-file';
+import { readBookerMail, type Issue } from './booker-reports';
 import { readIntroductions, type Introductions } from './booking-intros';
 import { readRosterHistory, type RosterHistory } from './roster-history';
 import { yearName } from './civil';
@@ -61,6 +62,7 @@ export interface Save { v: 2; engine: string; /** Fixed for the run; absent on o
   rosterHistory?: RosterHistory;
   /** Last booking introduction or update shown for each wrestler in this career. */
   introductions?: Introductions;
+  bookerMail?: Issue[];
   /** This year's facts so far (D135 S1), recorded as each week commits. */
   year?: YearFacts;
   /** Closed years, oldest first (D135 S1): the year-end checkpoints. */
@@ -462,6 +464,7 @@ export function checkSave(input: unknown, id: SaveIdentity): (Save & { dropped?:
     // This week's answers and draft count only for the week they were made in (I114): from another week, they're dropped.
     const thisWeek = (w.week as number) + 1;
     const rosterHistory = readRosterHistory(raw.rosterHistory, thisWeek - 1, sc.startWeek, raw.difficulty === 'easy' || raw.difficulty === 'hard' ? raw.difficulty : 'standard');
+    const bookerMail = readBookerMail(raw.bookerMail, thisWeek);
     const introductions = readIntroductions(raw.introductions, { week: thisWeek - 1, wrestlers: w.wrestlers as object });
     const answersFit = raw.answersWeek === thisWeek;
     const draftFits = answersFit && isObj(draft) && draft.week === thisWeek;
@@ -484,6 +487,7 @@ export function checkSave(input: unknown, id: SaveIdentity): (Save & { dropped?:
       ...(raw.difficulty === 'easy' || raw.difficulty === 'hard' ? { difficulty: raw.difficulty } : {}),
       ...(rosterHistory ? { rosterHistory } : {}),
       ...(introductions ? { introductions } : {}),
+      ...(bookerMail ? { bookerMail } : {}),
       ...(validLog(raw.log) ? { log: raw.log as WeekLog[] } : {}),
       // A plan about someone this world doesn't know is dropped (Codex, I141).
       ...(validDesk(raw.premiseDesk) ? { premiseDesk: raw.premiseDesk } : {}),

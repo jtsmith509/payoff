@@ -1013,7 +1013,7 @@ On later bookings, show a shorter update only when something significant has cha
 
 ### Review 04. Give new players a recommended opening strategy
 
-**Status:** Accepted. Stan Colter sends a Booker's Report at takeover and at the start of each subsequent calendar month, with urgent correspondence between reports when a significant development needs immediate attention. Implementation is pending. See 91 and I283. Coordinate with Reviews 02, 05 and 29.
+**Status:** Prepared for Version 257 (I390). Stan’s optional takeover letter and monthly reports cover the draw, the next bill, the books and campaign goals. Home flags a threatened headliner. The Inbox keeps each original letter. See the [design](superpowers/specs/2026-12-20-booker-reports-design.md).
 
 Use a dated note from Stan in the existing correspondence system. Keep it available from Home and in the Inbox for later reading. Let the player dismiss it and go straight to booking. In the demo, the opening report must leave the main-event finish as the first decision. A takeover at the beginning of a month counts as that month's report.
 
@@ -1021,13 +1021,15 @@ At takeover, draw three to five brief observations from the actual promotion. Co
 
 At each new month, summarize what changed and what deserves attention next. Keep quiet months short. Send an urgent letter only when waiting until the next report could cost the player an opportunity or jeopardize a plan, such as a headliner becoming unavailable before a major show. Use an existing letter for the same issue where possible. Avoid repeated warnings unless the facts change. Retain dated reports as history, retire resolved advice and disable obsolete actions.
 
-**Difficulty proposal for review.** Keep the schedule and important deadlines consistent. Vary how much help Stan gives within the game's existing information rules.
+**Difficulty.** Keep the schedule and important deadlines consistent. Vary how much help Stan gives within the game's existing information rules.
 
 - **Easy** — Recommend a specific action, explain the tradeoff and show available forecasts and costs.
 - **Normal** — Describe the options and risks using staff estimates and ranges. Let the player weigh the alternatives.
 - **Hard** — Give a brief judgment grounded in known events, grades and observations. Leave the solution to the player and keep hidden forecasts and estimates private.
 
-**Open:** Confirm the level of guidance on each difficulty. Test takeover on and between month boundaries, a quiet month, Play Ahead across a month change, an urgent development and saving and reloading. Verify that reports arrive once, that no alert delays the opening booking decision and that replacing a headliner or releasing a suggested wrestler leaves no stale action.
+**Open:** None for the reports. Leave Ask Stan, personal follow-ups and preferences to Review 29.
+
+**Checks:** `booker-reports.test.ts`, `save.test.ts` and browser checks 153, 252 and 404–409 cover delivery, difficulty, older saves, the unfinished call, Play Ahead, urgent mail, expired links, the archive and the offline page limit.
 
 ### Review 05. Make campaign victory conditions permanently accessible
 
@@ -2151,9 +2153,9 @@ The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game s
 
 ## 117. Booking review
 
-**Status:** Review 00 shipped in Version 250 (I383), Review 01 in Version 251 (I384), Review 05 in Version 252 (I385), Review 03 in Version 253 (I386) and Review 02 in Version 254 (I387). Keep the review numbers when referring to individual items.
+**Status:** Review 00 shipped in Version 250 (I383), Review 01 in Version 251 (I384), Review 05 in Version 252 (I385), Review 03 in Version 253 (I386) and Review 02 in Version 254 (I387). Review 04 is prepared for Version 257 (I390). Keep the review numbers when referring to individual items.
 
-**Open:** See [Reviews 04, 06–40 and 35A](https://github.com/jtsmith509/payoff/blob/e7f71f1768d5c1d54836c3f257dc7385095a3dad/docs/BACKLOG.md#117-booking-review) and the [booking review plan](https://github.com/jtsmith509/payoff/blob/e7f71f1768d5c1d54836c3f257dc7385095a3dad/docs/BOOKING-REVIEW-PLAN.md) for the other decisions. Use the names below for later work, including Reviews 23, 24, 32, 37, 39 and 40.
+**Open:** See [Reviews 06–40 and 35A](https://github.com/jtsmith509/payoff/blob/e7f71f1768d5c1d54836c3f257dc7385095a3dad/docs/BACKLOG.md#117-booking-review) and the [booking review plan](https://github.com/jtsmith509/payoff/blob/e7f71f1768d5c1d54836c3f257dc7385095a3dad/docs/BOOKING-REVIEW-PLAN.md) for the other decisions. Use the names below for later work, including Reviews 23, 24, 32, 37, 39 and 40.
 
 ### Review 00. Replace Harbor City and Harbor City Wrestling
 

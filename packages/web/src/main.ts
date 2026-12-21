@@ -6,6 +6,7 @@
 import { basics, finishLesson, later as situations, officeLesson, reviewLesson, tipsFor, type Tip } from './coaching';
 import { biography } from './biography';
 import { careerFile } from './career-file';
+import { availableAtOpening, reportPick, issueReport, planThreat, reportDue, watchPlans, readBookerMail, activeNote, type Issue, type ReportNote } from './booker-reports';
 import { bookingBrief, readIntroductions, type BookingBrief } from './booking-intros';
 import { cardFaultWords, handoffAlert, plainRejection } from './rejection';
 import { renewalRoom, sumPoints } from '@payoff/engine';
@@ -1645,6 +1646,7 @@ function bookingText(game: Save): string {
 /** A retry only writes the latest snapshot. Running the week and charging the Office happen elsewhere. */
 function save(keep: ReadonlySet<string> = new Set()): boolean {
   if (!game || !localSave || stopped()) return false;
+  checkHeadlinerMail();
   const data = bookingText(game);
   const pending = beginSave(localSave, data, readAutoSnapshot());
   localSave = pending;
@@ -2083,6 +2085,8 @@ function rebuildSave(raw: Record<string, unknown>): (Save & { dropped?: Dropped 
     const filled = Object.keys(filledBouts).length || Object.keys(ownedBouts).length ? { filled: { week: thisWeek, bouts: filledBouts, ...(Object.keys(ownedBouts).length ? { owned: ownedBouts } : {}) } } : {};
     const turnsLog = Array.isArray(raw.turns) ? { turns: (raw.turns as unknown[]).filter(validTurn).slice(-12) as NonNullable<Save['turns']> } : {};
     const reveals = Array.isArray(raw.revealed) ? { revealed: (raw.revealed as unknown[]).filter((x): x is string => typeof x === 'string').slice(-REVEALS_KEPT) } : {};
+    const mail = readBookerMail(raw.bookerMail, thisWeek);
+    if (mail) game.bookerMail = mail;
     const introductions = readIntroductions(raw.introductions, game.world);
     if (introductions) game.introductions = introductions;
     const out: Save & { dropped?: Dropped } = { ...game, ...seen, ...due, ...reveals, ...turnsLog, answers, answersWeek: thisWeek, ...draft, ...build, ...mine, ...officeAuto, ...called, ...filled, ...(built.damaged || editDamaged ? { dropped: { answers: false, draft: false, keptAnswers: kept > 0, ...(built.damaged ? { build: true } : {}), ...(editDamaged ? { edit: true } : {}) } } : {}), rebuilt: { from: String(raw.engine ?? 'an older version'), fallbacks, ...(kept ? { kept } : {}), ...(reentry.length ? { reentry: [...new Set(reentry)] } : {}) } };
@@ -2120,6 +2124,8 @@ function resume(saved: Save & { dropped?: Dropped }): void {
     if (held && held.week === saved.world.week + 1) heldCards = { ...held, loop: restored(held.loop), big: restored(held.big) };
     screen = saved.verdict ? 'end' : 'play';
     afterChange();
+    fileReport();
+    checkHeadlinerMail();
     // A restored build must fit this week's card and roster (I121); one that doesn't is dropped, and the game goes on.
     if (step?.kind === 'decision' && step.decision.kind === 'cards') {
       const d = step.decision;
@@ -2310,6 +2316,7 @@ function newGame(seed: number, drafted?: Drafted, inherit?: RunRules, started?: 
       rejectedSave = null;
       resetViews();
       afterChange();
+      fileReport();
       screen = 'play';
       heldBackups = kept ? new Set([kept]) : new Set();
       save();
@@ -3017,6 +3024,8 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekR
     awardWin(g);
     screen = 'end';
   }
+  fileReport();
+  checkHeadlinerMail();
   return rep;
 }
 
@@ -4515,7 +4524,7 @@ function playScreen(): HTMLElement[] {
     if (d.kind === 'cards' || d.kind === 'owner') {
       const body = d.kind === 'owner' || (builds.loop && !builds.loop.call) ? desk()
         : builds.loop?.call ? desk('call') : openingReview(d);
-      return [h('main', { id: 'home', class: 'demo-week' }, body)];
+      return [h('main', { id: 'home', class: 'demo-week' }, reportEntry(), body)];
     }
   }
   if (view === 'home' && !(last && resultsDueNow()) && !dueReview()) { frameHome = homeProps(); return []; }
@@ -4783,6 +4792,7 @@ function closePanel(): void {
   // Once the pair is chosen the Card no longer offers Choose a headliner.
   const back = view === 'card' && panelOpener === 'plan-december' && headlinerPlan() ? 'desk-title' : panelOpener;
   dropPanel();
+  if (back === 'report-archive') view = 'inbox';
   focusAfter = back;
   render();
   if (!document.activeElement || document.activeElement === document.body) document.getElementById('home-title')?.focus();
@@ -5330,7 +5340,7 @@ function homeProps(): HomeProps {
     strips: [!introDismissed && !g.reports.length ? introPanel() : null, recap ? recapPanel(recap) : null,
       // While the first-week guide shows how it went, the full review is on Home (D140); otherwise the Courier has it.
       ...(guideReview ? [weekReview(last, recap), resultCoach()] : []),
-      g.guide && d && !panel && !builds.loop && !builds.big ? cardCoach(weekAction(wf, calls)) : null, homeCommit()].filter((x): x is HTMLElement => x !== null),
+      g.guide && d && !panel && !builds.loop && !builds.big ? cardCoach(weekAction(wf, calls)) : null, homeCommit(), reportEntry()].filter((x): x is HTMLElement => x !== null),
     // The Ready desk at the run (spec §2): the receipt, its Change links and Start the week over, so the week button runs
     // straight from Home; a plan stop's ask is in its plans strip.
     receipt: s?.kind === 'done' ? desk() : null,
@@ -8824,11 +8834,11 @@ function inboxFile(): HTMLElement {
   const { waiting, invites, earlier } = inboxGroups(mail, letters);
   const asEntry = (x: InboxEntry | DeskLetter): InboxEntry => ('kind' in x && 'waiting' in x ? { key: x.key, paper: x.paper, letter: x } : x as InboxEntry);
   const top: InboxEntry[] = waiting.map(asEntry), inv: InboxEntry[] = invites.map(asEntry), rest: InboxEntry[] = earlier.map(asEntry), all = [...top, ...inv, ...rest];
-  const mast = inboxMasthead();
+  const mast = [inboxMasthead(), reportEntry(true)];
   if (!all.length) {
     const sat = g.reports.length ? nightDate(g.world.week, 'Sat') : null;
     return h('div', { class: 'stack inbox-desk' }, mast,
-      h('div', { class: 'inbox-empty', id: 'inbox-empty' }, raw(trayArt(), 'tray-art'), h('p', {}, emptyDeskLine(sat ? `${dayName(sat)}, ${dateFull(sat).replace(/, \d{4}$/, '')}` : null))));
+      h('div', { class: 'inbox-empty', id: 'inbox-empty' }, raw(trayArt(), 'tray-art'), h('p', {}, !sat && g.bookerMail?.length ? 'No other mail.' : emptyDeskLine(sat ? `${dayName(sat)}, ${dateFull(sat).replace(/, \d{4}$/, '')}` : null))));
   }
   const open = all.find((m) => m.key === inboxOpen) ?? top[0] ?? inv[0] ?? all[0]!;
   inboxOpen = open.key;
@@ -8878,6 +8888,166 @@ const domId = (key: string): string => key.replace(/[^\w-]/g, '_');
 /** One row on the desk: a piece of mail, or one of the week's letters. */
 interface InboxEntry { key: string; paper: Paper; it?: MailItem; letter?: DeskLetter; payStamp?: string }
 /** The Inbox's masthead: the promotion, the promoter's office, the week's Monday. */
+/** A filed report is a reading of the office on that morning. Never rebuild one while drawing a page. */
+function fileReport(): void {
+  const g = game!, w = g.world, p = w.promotion, week = w.week + 1;
+  if (rebuilding || g.verdict || !p) return;
+  const takeover = week === g.scenario.startWeek;
+  if (!reportDue(g.bookerMail ?? [], week, takeover)) return;
+  const previous = g.bookerMail?.findLast(r => !r.alert);
+  const v = bookerOf(w), available = reportRoster();
+  // Channel 6 opens before the first scouting estimates. Billing, sides and Star Power are already public.
+  const roster = [...available].flatMap(id => {
+    const x = w.wrestlers[id];
+    if (!x) return [];
+    return [{ id, name: nameIn(w, id), division: divOfId(id), alignment: x.alignment, starPower: x.starPower }];
+  }).sort((a, b) => b.starPower - a.starPower);
+  const best = roster[0];
+  const byId = new Map(roster.map(x => [x.id, x]));
+  const pick = [...(v?.pairs.values() ?? [])].filter(x => {
+    const a = byId.get(x.a), b = byId.get(x.b);
+    return a && b && a.division === b.division && !x.cooling && !x.settledCost && (x.program || a.alignment !== b.alignment);
+  }).sort((a, b) => Number(!!b.program) - Number(!!a.program) || (blind() ? b.exponent - a.exponent : b.estHeat - a.estHeat))[0];
+  const a = pick ? byId.get(pick.a) : best;
+  const b = pick ? byId.get(pick.b) : roster.find(x => x.division === a?.division && x.alignment !== a?.alignment
+    && a && !v?.pairs.has(pairKeyOf(a.id, x.id)));
+  const met = pick?.recent?.at(-1);
+  const last = met?.winner ? nameOf(met.winner) + ' won ' + CALL_FINISH[met.finish] + ' last time.'
+    : met ? (met.finish === 'draw' ? 'They drew last time.' : 'Their last bout ended in a no contest.') : undefined;
+  const f = !blind() && v && a && b && [a, b].every(r => v.roster.some(x => x.id === r.id)) ? boutForecast(v, { kind: 'loop', wrestlers: [a.id, b.id],
+    label: positionLabel(4, 6), minutes: 15, matchCount: 6 }, C) : null;
+  const next = nextBigShow(week), end = g.scenario.endWeek;
+  const hall = (wk: number) => townAtIndex(w, weekNights(calendarWeek(wk)).find(n => n.card === 'big')?.townIndex ?? 0);
+  const town = next <= horizon() ? hall(next)?.name : undefined;
+  const road = g.scenario.id === ROAD.id ? roadEvidence(w, hall(end)?.capacity ?? 0, undefined) : null;
+  const objective = road || scorecard() ? undefined : tvRun() ? tvGateText(week, false) : satRun() ? nextTourDate() : goalLine();
+  const r = issueReport({ week, office: p.name, from: bookerName(), level: level(), takeover,
+    star: best && { id: best.id, name: best.name, power: Math.round(best.starPower) },
+    newDraw: best?.id !== previous?.draw,
+    pair: a && b ? { ids: [a.id, b.id], names: [a.name, b.name], weeks: pick?.program?.weeks ?? 0, last,
+      forecast: f ? starRange(f) : undefined } : undefined,
+    newFeud: !!(a && b && pick?.program && previous?.rivals !== JSON.stringify([a.id, b.id].sort())),
+    show: town ? { week: next, town } : undefined,
+    cash: p.cash, costs: weeklyCost(w.history), change: previous?.balance === undefined ? undefined : p.cash - previous.balance,
+    classic: road ? { name: classic(), needed: road.needed, target: road.target, week: end,
+      margin: cashProgress(p.cash, g.scenario.startCash).margin } : undefined,
+    objective: objective ?? undefined });
+  (g.bookerMail ??= []).push(r);
+}
+
+function reportRoster(): Set<string> {
+  const w = game!.world;
+  const desk = deskRoster();
+  const ids = new Set([...(desk?.available ?? w.promotion?.roster ?? [])].filter(id => {
+    const x = w.wrestlers[id];
+    return desk ? attractionOpen(x?.attraction, w.week + 1) : x && availableAtOpening(x, w.week + 1);
+  }));
+  for (const id of namesFor(game!.answers.owner, 'release')) ids.delete(id);
+  return ids;
+}
+
+/** Reuse the desk's distinction between a departure and a wrestler out for the week. */
+function checkHeadlinerMail(): void {
+  const g = game!, w = g.world, week = w.week + 1;
+  const open = g.bookerMail?.findLast(r => r.alert && !r.closed);
+  const plan = headlinerPlan() ?? g.plans?.findLast(p => p.headliner && p.until >= week && p.result && (p.result.week === w.week || open));
+  if (rebuilding || g.verdict || !w.promotion || (!plan && !open)) return;
+  const ids = reportRoster();
+  const why = (id: string) => unavailableWhy(id, ids);
+  const built = plan && w.relationships.find(r => r.key === pairKeyOf(plan.who[0]!, plan.who[1]!))?.program?.weeks;
+  const threat = plan && planThreat(plan, week, id => {
+    const x = w.wrestlers[id];
+    if (ids.has(id)) return;
+    if (x?.pendingDeparture || x?.pendingRetirement) return { gone: true, reason: nameOf(id) + ' is leaving the promotion.' };
+    const status = why(id);
+    if (!status) return;
+    const gone = departedOf([id], why).length > 0;
+    const returns = x?.status === 'away' ? backWeek(x, w.week) ?? undefined
+      : x?.status === 'suspended' ? week + x.suspendedWeeksLeft : undefined;
+    const line = returns && returns <= plan.until ? 'will miss the last chance to build the feud' : 'can’t work the show';
+    return { gone, returns, reason: nameOf(id) + ' ' + (gone ? status : line) + '.' };
+  }, { openKey: open?.alert, minimum: C.BLOWOFF_MIN_WEEKS, built: built ?? 0 });
+  const mail = watchPlans(g.bookerMail ?? [], { week, from: bookerName(), office: w.promotion.name,
+    level: level(), minimum: C.BLOWOFF_MIN_WEEKS }, threat ? [threat] : []);
+  if (mail.length) g.bookerMail = mail;
+}
+
+function reportEntry(archive = false): HTMLElement | null {
+  const mail = game!.bookerMail;
+  if (!mail?.length) return null;
+  const issue = reportPick(mail)!;
+  const urgent = issue.alert && !issue.closed && !issue.dismissed;
+  const id = archive ? 'report-archive' : 'report-home';
+  const read = h('button', { id, class: 'link' + (urgent ? ' urgent' : ''), 'aria-haspopup': 'dialog',
+    onclick: () => showReport(read, mail, issue) },
+    urgent ? 'Urgent · ' : '', archive ? 'Booker’s reports (' + mail.length + ')' :
+      issue.dismissed || issue.closed ? 'Booker’s reports' : 'Booker’s report · ' + dayDate(openDate(issue.week)));
+  return h('div', { class: 'report-entry' }, read, archive || issue.dismissed || issue.closed ? null :
+    h('button', { class: 'ghost', id: 'report-dismiss', 'aria-label': 'Dismiss report', onclick: () => {
+      issue.dismissed = true;
+      save();
+      const entry = reportEntry()!;
+      read.parentElement?.replaceWith(entry);
+      entry.querySelector('button')?.focus({ preventScroll: true });
+    } }, 'Dismiss'));
+}
+
+function followReport(n: ReportNote, opener: HTMLElement): void {
+  switch (n.to) {
+    case 'plans': toSection('headliner', opener.id); break;
+    case 'goals': showGoals(opener, goalsPanel()); break;
+    case 'books': openFile('books'); break;
+    case 'card': openFile('card'); break;
+    case 'file': dialogFor = { kind: 'wrestler', id: n.who![0]!, back: opener.id }; render(); break;
+    case 'feud': {
+      const target = 'feud-toggle-' + n.who!.join('-');
+      feudOpen = pairKey(n.who![0]!, n.who![1]!);
+      openFile('feuds');
+      if (!document.getElementById(target)) {
+        // A search or filter can hide the very pair the letter named. Keep the stored board preferences.
+        const board = listStateOf('feuds-board', 'heat', -1);
+        board.q = '';
+        board.on = [];
+        render();
+      }
+      (document.getElementById('feud-sheet-title') ?? document.getElementById(target))?.focus();
+      break;
+    }
+  }
+}
+
+/** One page at a time, including in an eight-year career. Keep the booking underneath intact. */
+function showReport(opener: HTMLElement, mail: Issue[], initial: Issue): void {
+  const dialog = h('dialog', { class: 'file-dialog', id: 'booker-paper', 'aria-label': 'Booker’s reports' }) as HTMLDialogElement;
+  const dates = h('select', { id: 'report-date', 'aria-label': 'Report date' }, mail.map((r, i) =>
+    h('option', { value: i, selected: r === initial }, dateFull(openDate(r.week)), r.alert ? r.closed ? ' · Filed' : ' · Urgent' : '')).reverse()) as HTMLSelectElement;
+  const page = h('div', { 'aria-live': 'polite' });
+  const trigger = () => document.getElementById(opener.id) ?? opener;
+  const finish = () => { dialog.close(); dialog.remove(); trigger().focus({ preventScroll: true }); };
+  const labels = { file: 'Open Talent File', card: 'Open the card', feud: 'Open the feud', books: 'Open the Books', goals: 'Check goals', plans: 'Review the headliner' };
+  const turn = (r: Issue) => {
+    const current = !r.closed && (r.alert || r === mail.findLast(x => !x.alert));
+    const paper = paperEl({ kind: 'letter', from: r.from, subject: 'Booker’s report', date: dateFull(openDate(r.week)),
+      letterhead: { name: r.office, sub: r.alert ? 'Private · Urgent' : 'Private · Booker’s report', address: '' },
+      inside: [], salutation: 'Boss,', paragraphs: [], close: '', signature: r.from, signer: '', title: '', initials: '' });
+    const body = paper.querySelector('.body')!, ids = reportRoster();
+    for (const n of r.notes) {
+      const live = current && activeNote(n, game!.world.week + 1, ids, headlinerPlan()?.who)
+        && (n.to !== 'feud' || (!droppedNow(n.who![0]!, n.who![1]!) && planCtx().running?.(n.who![0]!, n.who![1]!)));
+      body.append(h('section', {}, h('strong', {}, n.title), h('p', {}, n.text),
+        live ? h('button', { class: 'link', onclick: () => { finish(); followReport(n, trigger()); } }, labels[n.to]) : null));
+    }
+    page.replaceChildren(paper);
+    dialog.scrollTop = 0;
+  };
+  dates.onchange = () => turn(mail[Number(dates.value)]!);
+  dialog.append(h('div', { class: 'report-bar' }, dates, h('button', { class: 'ghost', onclick: finish }, '× Close')), page);
+  dialog.oncancel = e => { e.preventDefault(); finish(); };
+  turn(initial);
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
 function inboxMasthead(): HTMLElement {
   const g = game!, wk = g.world.week + 1;
   return h('header', { class: 'inbox-mast', id: 'inbox-masthead' },

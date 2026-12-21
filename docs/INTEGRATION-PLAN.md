@@ -25,21 +25,24 @@ This is the order the V4.2 roadmap already sets out (P2 records play in parallel
 
 ## What is in flight
 
-Checked against GitHub on 21 December 2026. `main` is Version 256.
+Checked against GitHub on 21 December 2026. `main` is Version 257.
 
 | Work | Branch | State | Notes |
 |---|---|---|---|
-| Review 04 · Stan's reports | `review/04-booker-reports` · `0e9ce16` | Next: Version 257 | Its chat merges `main` in, renumbers checks to 404–409, drops its font change and writes I390. The release owner merges. |
-| World history reference | `docs/world-history-reference` | Merging after 256 | Track 2 step 1. Documents only. |
-| World history study on 255 | `study/history-on-255` | In progress (Codex) | Track 2 step 3 and the Review 35A mapping. `packages/harness/` and docs only; adds two dev-only harness packages to `pnpm-lock.yaml`. |
-| Design review 40 | `design/review-40` | In progress (Codex) | Spec and real-size examples only. |
-| Phone and tablet audit 35 | `audit/phone-35` | In progress (Codex) | Findings report, screenshots and a standalone audit script only. |
-| CI browser shards | `ci/browser-shards` | Assigned (Codex) | Splits GitHub's 50–60 minute `browser` job without editing `smoke.cjs`. |
-| Review 17 design | `design/review-17` | Assigned (Codex) | Spec only. Build waits until `main.ts` is free after 257. |
-| Stroud vs. Slade art | `art/stroud-slade-match` · `28413b7` | Merging after 256 | 84 paintings and ringside sound in `design/stroud-slade/`, about 40 MB. Needs a version number only when wired into the game. |
-| World history studies (earlier) | `study/angle-p2`, `study/opener-p2` | Reference | Superseded by `study/history-on-255` for new work. |
+| Review 17 stage 0 · calendar reader | `build/booking-calendar` · `a0d31b7` | Ready to merge (Codex 6) | One new page module and its tests. No `main.ts`, save or browser check. Merges after 257. |
+| Classic lettering | `build/classic-lettering` · `897e8a3` | Ready to merge (Codex 7) | `art.ts`, its tests and proofs in `design/review-40/build/`. Lowest contrast 5.63∶1. The stacked bill waits for `main.ts`. Merges after 257. |
+| Reservations | `build/reservations` · `33b7845` | Checking (Codex 11) | Unwired code only. Merges without a version once GitHub is green. |
+| Draft safety | `fix/draft-safety` | Starts after 257 (Codex 9) | Audit 35 findings 1–4. Version 259, I392, checks 410–429. |
+| Page size audit | `docs/page-size-audit` | In progress (Codex 12) | Report only. |
+| Review 17 screens | `design/review-17-screens` · `c7db948` | Pushed (Codex 13) | Proposed screens and the copy spec. Design files only. |
+| Portraits as files | `build/portrait-files` | Starts after 257 (Codex 14) | Platform plan step A1. Version 260, I393, checks from 430. |
+| Phone and tablet audit 35 | `audit/phone-35` · `f353b6b` | Done, fixes waiting | 14 findings; 1–4 are lost draft work. Most fixes touch `main.ts`, now free. |
+| World history study on 255 | `study/history-on-255` · `88d93e9` | Reference | Track 2 step 3 and the Review 35A mapping. Stays off `main`. |
+| World history studies (earlier) | `study/angle-p2`, `study/opener-p2` | Reference | Superseded by `study/history-on-255`. |
 
-Shipped in Version 256 and safe to delete: `review/117-coaching-check`, `review/06-first-week-coaching`, `fix/117-save-header`, `review/117-biographies-and-opening` and `docs/booking-review-backlog`. Also finished: `ci/branch-build-check` and `ci/worker-previews`. The owner deletes branches; coordinator sessions cannot.
+Merged to `main` since 256: the Stroud vs. Slade art, the world history reference, GitHub's five browser shards, Design review 40, Review 17's design, the card advice wording, each with the owner's decisions, the card advice text builders (Codex 10, not wired) and the platform plan (`docs/PLATFORM-PLAN.md`). Version 257 then shipped Review 04.
+
+Shipped in Version 256 and safe to delete: `review/117-coaching-check`, `review/06-first-week-coaching`, `fix/117-save-header`, `review/117-biographies-and-opening` and `docs/booking-review-backlog`. Also finished: `ci/branch-build-check`, `ci/worker-previews`, `ci/browser-shards`, `design/review-40`, `design/review-17`, `copy/card-advice`, `docs/world-history-reference`, `art/stroud-slade-match`, `docs/platform-plan`, `build/card-advice-text` and, once 257 is on `main`, `review/04-booker-reports`. The owner deletes branches; coordinator sessions cannot.
 
 ## Track 1 · Releases
 
@@ -56,7 +59,7 @@ The coordinator chat is the **release owner**. It merges, numbers, publishes and
 
 ### Version 257 · Review 04
 
-`review/04-booker-reports` ships next, as Version 257, decision I390.
+`review/04-booker-reports` shipped as Version 257, decision I390.
 
 1. Rebase onto Version 256.
 2. Renumber its browser checks from 398–403 to 404–409.
@@ -97,14 +100,17 @@ The release owner edits this table. Everyone else reads it.
 | Item | Version | Decision | Browser checks |
 |---|---:|---|---|
 | Release candidate: 00, 06, 31, 35, 36 · **shipped** | 256 | I389 | 398–403 (06: 398–402, recovery: 403) |
-| Review 04 | 257 | I390 | 404–409 |
-| Next free | 258 | I391 | 410 |
+| Review 04 · **shipped** | 257 | I390 | 404–409 |
+| Classic lettering (Codex 7) | 258 | I391 | none |
+| Draft safety (Codex 9) | 259 | I392 | 410–429 |
+| Portraits as files (Codex 14, platform A1) | 260 | I393 | 430 onward |
+| Next free | 261 | I394 | after Codex 14's last check |
 
 ## Shared files
 
 | Area | Owner now |
 |---|---|
-| `packages/web/src/main.ts`, `page.html`, `ui/*`, `packages/web/test-browser/smoke.cjs` | Release owner, for 256 then 257. P2 capture gets a reserved window. |
+| `packages/web/src/main.ts`, `page.html`, `ui/*`, `packages/web/test-browser/smoke.cjs` | Release owner, for the releases after 257 in turn. P2 capture gets a reserved window. |
 | `packages/web/src/save.ts`, `slots.ts`, migration and backups | Saves (Review 36) until V4.2 P3 takes over. |
 | `packages/web/build.ts` and page packaging | Release owner. |
 | `packages/engine/src/sim/*`, `play/session.ts`, `packages/engine/src/version.ts`, `packages/constants/constants.json` | World history, for P2 capture only. Rule changes wait for P5. |
