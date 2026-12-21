@@ -1157,6 +1157,75 @@ const loopBouts = async (page) => (await lineup(page), await boutIds(page, 'loop
 
 /** The focused element's paper (its article's id), else its own id or tag. */
 const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest('article.paper')?.id ?? a?.id ?? a?.tagName ?? null; };
+
+// Review 35. Use the actual touch route, including the guard against a second tap after opening a panel.
+async function auditOpening(browser, promotion = false) {
+  const game = await fresh(browser, undefined, { touch: true, newcomer: true });
+  const { page } = game;
+  const tap = async (...steps) => {
+    for (const step of steps) {
+      if (typeof step === 'number') await page.waitForTimeout(step);
+      else await page.locator(step).first().tap();
+    }
+  };
+  const size = async (width, height) => {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+      await new Promise(resolve => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)));
+    });
+  };
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  if (promotion) await size(320, 568);
+  else await size(768, 1024);
+  await tap('#new-game');
+  if (promotion) await tap('#start-promotion', '#draft-start');
+  else await tap('#scenario-road-to-december', '#start-scenario');
+  await page.locator('#home-title').waitFor({ state: 'attached' });
+  if (await page.locator('#intro-close').isVisible()) await tap('#intro-close');
+  return { ...game, tap, size };
+}
+async function roadPaper(tap) {
+  await tap('#confirm-owner', '#week-call', 670, '#step-winner .step-opt', '#finish-clean', 670, '#call-lock', 670, '#approve-run');
+}
+// A neighbour intercepting even one point of the 44px square fails the target.
+const missedTargets = (elements) => {
+  const offsets = [-21, -10, 0, 10, 21];
+  const misses = [];
+  for (const el of elements) {
+    el.scrollIntoView({ block: 'center', inline: 'nearest' });
+    const r = el.getBoundingClientRect();
+    const hits = offsets.flatMap(dx => offsets.map(dy =>
+      el.contains(document.elementFromPoint(r.x + r.width / 2 + dx, r.y + r.height / 2 + dy)))).filter(Boolean).length;
+    if (r.width < 44 || r.height < 44 || hits !== 25) misses.push(`${el.id} ${r.width}×${r.height} ${hits}/25`);
+  }
+  return misses;
+};
+async function checkNightWidths(page, size, count) {
+  for (const [width, height] of [[320, 568], [360, 800], [390, 844], [430, 932]]) {
+    await size(width, height);
+    const nights = await page.locator('details.night[open] > .scroll').evaluateAll(reports => reports.map(report => {
+      const bounds = report.getBoundingClientRect();
+      const fits = box => box.width > 0 && box.left >= bounds.left && box.right <= bounds.right + 0.5;
+      const bouts = [...report.querySelectorAll('tr[data-bout]')];
+      const promos = [...report.querySelectorAll('.promo-result td:last-child')];
+      return report.scrollWidth <= report.clientWidth && bounds.left >= 0 && bounds.right <= window.innerWidth
+        && bouts.length === 6 && bouts.every(row => row.cells.length === 5
+          && [...row.cells].every(cell => cell.innerText.trim() && fits(cell.getBoundingClientRect())))
+        && promos.length > 0 && promos.every(cell => {
+          const text = cell.textContent, range = document.createRange();
+          range.setStart(cell.firstChild, text.lastIndexOf(' ') + 1);
+          range.setEnd(cell.firstChild, text.length);
+          const last = range.getBoundingClientRect();
+          return /Star Power [−+]\d/.test(text) && text.endsWith('nights)') && fits(last)
+            && last.bottom <= cell.getBoundingClientRect().bottom + 1;
+        });
+    }));
+    check(nights.length === count && nights.every(Boolean),
+      `${count === 1 ? 'Tuesday shows' : 'All five nights show'} every bout column and the complete promo at ${width}px`);
+  }
+}
+
 (async () => {
   const server = await serve();
   const browser = await chromium.launch();
@@ -24981,6 +25050,93 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
     check(complete && (text.match(/SIL OPEN FONT LICENSE/g) ?? []).length === 1
       && fs.statSync(path.join(__dirname, '../dist/payoff.html')).size <= 6 * 1024 * 1024,
       'The offline page fits 6 MiB with all ten copyright notices and one full copy of the common font terms');
+    await ctx.close();
+  }
+  // 460. Rotation keeps each tab, both pairs of price buttons and View feud individually tappable.
+  {
+    const { ctx, page, errors, tap, size } = await auditOpening(browser);
+    const sweep = async (selector, count, label) => {
+      for (const [width, height] of [[667, 375], [844, 390], [1024, 768], [768, 1024]]) {
+        await size(width, height);
+        const more = width === 667 && selector === 'nav .tab';
+        if (more) await tap('#more-open');
+        const targets = page.locator(selector);
+        const misses = await targets.evaluateAll(missedTargets);
+        check(await targets.count() === count && !misses.length, `Distinct 44×44 taps for ${label} at ${width}×${height} ${misses.join(', ')}`);
+        if (more) await tap('#more-open');
+      }
+    };
+    await sweep('nav .tab', 8, 'all eight views including Inbox');
+    await tap('#week-answer', 670);
+    await sweep('#price-down, #price-up, #sat-down, #sat-up', 4, 'Road and Saturday prices');
+    await roadPaper(tap);
+    await tap(800, '#results-continue', '#tab-roster');
+    await page.locator('#roster-board-search').fill('Logan');
+    await tap('button.name[data-wrestler]');
+    await page.locator('#card-view-feud').waitFor();
+    await sweep('#card-view-feud', 1, 'View feud');
+    check(!errors.length, 'The rotated Office and Talent File open without errors ' + errors);
+    await ctx.close();
+  }
+  // 461. Circuit returns at 768px keeps every forecast and the four jump links and five dates in reach.
+  {
+    const { ctx, page, errors, tap } = await auditOpening(browser);
+    await tap('#week-answer', 670);
+    await roadPaper(tap);
+    await tap(800, '#results-continue', '#tab-books');
+    const forecasts = await page.locator('#books-visits .scroll').evaluate(scroll => {
+      const rows = [...scroll.querySelectorAll('.town-row td.fc')];
+      return scroll.scrollWidth <= scroll.clientWidth && rows.length === 5 && rows.every(cell =>
+        /\d.*(Below|Above|As forecast)/.test(cell.innerText) && cell.clientWidth > 0 && cell.scrollWidth <= cell.clientWidth
+        && cell.getBoundingClientRect().right <= scroll.getBoundingClientRect().right + 0.5);
+    });
+    const links = page.locator('#books-jump button, .visits-table .when button');
+    const misses = await links.evaluateAll(missedTargets);
+    check(forecasts && await links.count() === 9 && !misses.length && !errors.length,
+      'Five complete forecasts fit the Books. Records and every visit date take 44×44 taps at 768px ' + misses + errors);
+    await ctx.close();
+  }
+  // 462. Each of the Road's five nights opens from the Courier and fits the phone.
+  {
+    const { ctx, page, errors, tap, size } = await auditOpening(browser);
+    await tap('#week-answer', 670);
+    await roadPaper(tap);
+    await page.locator('#results-continue').waitFor();
+    await size(320, 568);
+    for (const day of ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']) {
+      await tap('#fp-night-' + day);
+      await page.locator('#night-40-' + day + '[open]').waitFor();
+    }
+    await checkNightWidths(page, size, 5);
+    await size(768, 1024);
+    await tap('#fp-night-Mon');
+    check(await page.locator('#night-40-Mon table').evaluate(table => table.rows[0].cells.length === 5
+      && table.rows[0].offsetHeight > 0 && getComputedStyle(table).display === 'table') && !errors.length,
+      'On a tablet the night still has a five-column table ' + errors);
+    await ctx.close();
+  }
+  // 463. Resume a manual promotion card. Read the billed name before approval and the complete Tuesday promo after it.
+  {
+    const { ctx, page, errors, tap, size } = await auditOpening(browser, true);
+    await tap('#week-answer', 670, '#confirm-owner', '#week-call', 670, '#call-book-all', '#suggest-bout', 670, '#lock-bout');
+    await page.reload();
+    await tap('#continue', '#week-card', 670, '#complete-card');
+    await page.locator('#approve-run').waitFor();
+    const whole = await page.locator('#tile-star .tile-name').evaluate(async name => {
+      await document.fonts.ready;
+      return name.textContent === 'The Iron Stranger' && [...name.textContent.matchAll(/\S+/g)].every(word => {
+        const range = document.createRange();
+        range.setStart(name.firstChild, word.index);
+        range.setEnd(name.firstChild, word.index + word[0].length);
+        return range.getClientRects().length === 1;
+      });
+    });
+    check(whole && await page.locator('#tile-star .tile-face').isVisible() && await page.locator('#tile-star .tile-figure').isVisible(),
+      'The Iron Stranger reads in whole words with portrait and Star Power at 320px');
+    await tap(670, '#approve-run', '#fp-night-Tue');
+    await page.locator('#night-1-Tue[open]').waitFor();
+    await checkNightWidths(page, size, 1);
+    check(!errors.length, 'The manual first night opens after Continue and approval ' + errors);
     await ctx.close();
   }
   await browser.close();
