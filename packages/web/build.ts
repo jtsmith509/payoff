@@ -93,7 +93,9 @@ const page = styled.replace('<!-- SCRIPT -->', () => `<script type="application/
   // The painted finishes: only the small index goes inside the page; the hashed files ship beside it (finishes/).
   + `<script type="application/json" id="finish-data">${JSON.stringify(JSON.parse(readFileSync(join(here, 'art/finishes/derived/index.json'), 'utf8')))}</script>\n`
   // The match show's flashes: the same, an index inside the page and the hashed files beside it (flashes/).
-  + `<script type="application/json" id="flash-data">${JSON.stringify(JSON.parse(readFileSync(join(here, 'art/flashes/derived/index.json'), 'utf8')))}</script>\n`;
+  + `<script type="application/json" id="flash-data">${JSON.stringify(JSON.parse(readFileSync(join(here, 'art/flashes/derived/index.json'), 'utf8')))}</script>\n`
+  // The opening sequence (BACKLOG 113): the same, an index inside the page and the hashed paintings beside it (intro/).
+  + `<script type="application/json" id="intro-data">${JSON.stringify(JSON.parse(readFileSync(join(here, 'art/intro/derived/index.json'), 'utf8')))}</script>\n`;
 // From disk the lite copy has no publisher or HTTP header to declare its encoding.
 const lite = '<meta charset="utf-8">\n' + page;
 checkPageBudget(lite);
@@ -177,8 +179,11 @@ writeFileSync(join(siteDir, '_headers'), `/*
 
 /sounds/*
   Cache-Control: public, max-age=31536000, immutable
+
+/intro/*
+  Cache-Control: public, max-age=31536000, immutable
 `);
-// Ship the same files beside both copies. Clear last build's hashes first.
+// Ship the same files beside both copies (the opening's paintings among them). Clear last build's hashes first.
 function ship(name: string, files: { src: string; name: string }[]): number {
   const bytes = files.reduce((n, f) => n + statSync(f.src).size, 0);
   for (const dir of [join(siteDir, name), join(here, 'dist', name)]) {
@@ -191,7 +196,7 @@ function ship(name: string, files: { src: string; name: string }[]): number {
 }
 checkPortraitBudget(ship('portraits', portraits.files));
 checkSceneBudget(ship('scenes', scenes.files));
-for (const [name, dir, ext] of [['finishes', 'art/finishes/derived', '.webp'], ['flashes', 'art/flashes/derived', '.webp'], ['sounds', 'art/sounds/b', '.mp3']] as const) {
+for (const [name, dir, ext] of [['finishes', 'art/finishes/derived', '.webp'], ['flashes', 'art/flashes/derived', '.webp'], ['sounds', 'art/sounds/b', '.mp3'], ['intro', 'art/intro/derived', '.webp']] as const) {
   const src = join(here, dir);
   ship(name, readdirSync(src).filter(f => f.endsWith(ext)).map(f => ({ src: join(src, f), name: f })));
 }

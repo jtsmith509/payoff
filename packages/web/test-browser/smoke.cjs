@@ -74,9 +74,9 @@ function serve() {
       else answer();
       return;
     }
-    // Portraits, scenes and the match show's art and sounds are served as the finishes are. `globalThis.__flashBlock`
-    // is the test hook, from Node: 'block' answers every /flashes/ file 404.
-    const beside = /^\/(portraits|scenes|flashes|sounds)\//.exec(req.url);
+    // Portraits, scenes, the match show's art and sounds, and the opening's paintings are served as the finishes are.
+    // `globalThis.__flashBlock` is the test hook, from Node: 'block' answers every /flashes/ file 404.
+    const beside = /^\/(portraits|scenes|flashes|sounds|intro)\//.exec(req.url);
     if (beside) {
       const dir = beside[1], name = safeDecode(req.url.slice(beside[0].length).split('?')[0]);
       const file = path.join(site, dir, name ?? '');
@@ -385,11 +385,11 @@ async function waitForPortraits(page, selector) {
   }, selector, { timeout: 5000 }).then(() => true, () => false);
 }
 
-async function withLitePage(browser, play) {
+async function withLitePage(browser, play, contextOptions = {}) {
   const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'payoff-lite-'));
   const file = path.join(dir, 'payoff.html');
   fs.copyFileSync(path.join(__dirname, '../dist/payoff.html'), file);
-  const ctx = await browser.newContext();
+  const ctx = await browser.newContext(contextOptions);
   const page = shimResults(await ctx.newPage());
   const errors = [];
   try {
@@ -423,9 +423,9 @@ const flatRoster = page => page.$$eval(rosterPortraits, faces => faces.length >=
   faces.every(s => s.querySelector('path') && !s.hasAttribute('data-portrait') && !s.querySelector('image')));
 
 async function fresh(browser, init, opts = {}) {
-  // opts.touch: a 390px phone with touch, for checks that tap (the UI polish pass). opts.coarse: a 1024px touch screen
+  // opts.intro: the opening plays, as for a visitor (check 450). opts.touch: a 390px phone with touch, for checks that tap (the UI polish pass). opts.coarse: a 1024px touch screen
   // that isn't a phone, so `(pointer: coarse)` holds at a desktop width (Version 227).
-  const ctx = await browser.newContext(opts.touch ? { viewport: { width: 390, height: 844 }, hasTouch: true } : opts.coarse ? { viewport: { width: 1024, height: 768 }, hasTouch: true, isMobile: false } : { viewport: { width: 1100, height: 900 } });
+  const ctx = await browser.newContext({ intro: !!opts.intro, ...(opts.touch ? { viewport: { width: 390, height: 844 }, hasTouch: true } : opts.coarse ? { viewport: { width: 1024, height: 768 }, hasTouch: true, isMobile: false } : { viewport: { width: 1100, height: 900 } }) });
   // A returning player: the first-week guide and the blowoff note are already done (D132 K2), unless a check asks for a newcomer.
   if (init) await ctx.addInitScript(init);
   // The match show is off in every check but its own ({ show: true }), as a player's Run would otherwise open it first.
@@ -1209,6 +1209,35 @@ async function fieldsOf(page, which, field, fn, limit = Infinity) {
 }
 const loopBouts = async (page) => (await lineup(page), await boutIds(page, 'loop')).reverse();
 
+// Review 35 uses an actual touch viewport and the normal controls, without the desk shortcuts in shimResults.
+async function auditPhone(browser, width, height, colorScheme = 'light') {
+  const ctx = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true, reducedMotion: 'reduce', colorScheme });
+  const errors = [];
+  ctx.on('weberror', e => errors.push(String(e.error())));
+  const page = await ctx.newPage();
+  const tap = async (...steps) => {
+    for (const s of steps) {
+      if (typeof s === 'number') await page.waitForTimeout(s); // stray-tap guard
+      else await page.locator(s).first().tap();
+    }
+  };
+  const settle = () => page.evaluate(async () => {
+    await document.fonts.ready;
+    await new Promise(resolve => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)));
+  });
+  const road = async () => {
+    await tap('#new-game', '#scenario-road-to-december', '#start-scenario', '#intro-close');
+    await settle();
+  };
+  const play = async () => {
+    await road();
+    await tap('#week-answer', 670, '#confirm-owner', '#week-call', 670, '#step-winner .step-opt', '#finish-clean',
+      670, '#call-lock', 670, '#approve-run', 800, '#results-continue');
+  };
+  await page.goto(PAGE);
+  return { ctx, page, errors, tap, road, play, settle };
+}
+
 /** The focused element's paper (its article's id), else its own id or tag. */
 const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest('article.paper')?.id ?? a?.id ?? a?.tagName ?? null; };
 
@@ -1285,6 +1314,13 @@ async function checkNightWidths(page, size, count) {
 (async () => {
   const server = await serve();
   const browser = await chromium.launch();
+  // The opening (BACKLOG 113) is off in every context but its own check's ({ intro: true }): a check opens on the title's menu.
+  const openContext = browser.newContext.bind(browser);
+  browser.newContext = async ({ intro = false, ...o } = {}) => {
+    const ctx = await openContext(o);
+    if (!intro) await ctx.addInitScript(() => { try { localStorage.setItem('payoff-intro', 'off'); } catch { /* none */ } });
+    return ctx;
+  };
 
   // 1. Territory 1: $3,000 production, then let the office decide every week. One click on Confirm must do it. (It was
   // territory 2 until the touring giant joined Road, opening 3; territory 2's blowoff now rates 3.75★, a quarter short.)
@@ -13553,8 +13589,8 @@ async function checkNightWidths(page, size, count) {
   }
   // 193. An owed call in a panel (hub T5, spec §2, §3): a new game's week 1 has the Office's Opening prices as Your
   // decision, the big panel's Open the Office › (audit pass 3), and the Home tab's count is 1. The week button opens it in a panel over Home, the desk's
-  // head and Confirm inside, the focus on the panel's title, no id on the page twice. Escape closes the panel onto its
-  // call's button; Confirm closes it Home, the commit line said, the week button on to the call. A wrestler's card opened
+  // head and Confirm inside, the focus on the panel's title, no id on the page twice. Escape returns to the
+  // week button; Confirm closes it Home, the commit line said, the week button on to the call. A wrestler's card opened
   // from a panel (the call's) stacks above it and closes back into it. On a phone, a double tap on the week button opens the panel
   // once: the second tap, 120 ms on, lands on nothing in it (the 600 ms guard, A3c), and the draft is untouched.
   {
@@ -13616,7 +13652,7 @@ async function checkNightWidths(page, size, count) {
     const ok1 = office?.stamp === 'owed' && office.title === 'Opening prices' && office.says === 'Open the Office ›' && office.open === 'home-first' && badge === '1' && wb0?.label === 'Answer Opening prices';
     const ok2 = opened.title && opened.confirm && opened.focus === 'panel-title' && opened.dup.length === 0;
     const ok3 = file.name && file.shown && file.panel && file.inside;
-    const ok4 = !escaped.panel && escaped.focus === 'home-first';
+    const ok4 = !escaped.panel && escaped.focus === 'week-answer';
     const ok5 = !answered.panel && answered.home && answered.said.length > 0 && answered.line.includes(answered.said.trim()) && answered.wb?.label === 'Call the main event' && answered.focus === 'home-title';
     const ok6 = file.tap?.panel && file.tap.same && file.tap.sheet?.width === 390 && file.tap.sheet.bottom === 844;
     check(ok1 && ok2 && ok3 && ok4 && ok5 && ok6 && errors.length === 0,
@@ -22588,6 +22624,14 @@ async function checkNightWidths(page, size, count) {
       const p = await ctx.newPage();
       p.on('pageerror', e => issues.push([blocked, String(e)]));
       await p.goto(PAGE);
+      // With the getter blocked, nothing can store the opening's off switch: it plays, as for that visitor. Start it, skip it.
+      if (await p.$('#intro-overlay')) {
+        await p.keyboard.press('Enter');
+        await p.waitForTimeout(450);
+        await p.keyboard.press('Enter');
+        await p.waitForFunction(() => !document.getElementById('intro-overlay'));
+        await p.waitForTimeout(400); // the title takes input once the skip's own second press has passed (check 450, 7)
+      }
       await p.click('#title-info');
       if (!await p.isVisible('#settings')) issues.push([blocked, 'Settings did not open']);
       else {
@@ -23712,9 +23756,13 @@ async function checkNightWidths(page, size, count) {
     const issues = [];
     for (const width of [320, 430, 1280, 390]) {
       await page.setViewportSize({ width, height: 844 });
+      // The media query hides the outgoing button before the frame mounts its replacement.
+      const action = page.locator(width > 760 ? 'header.topbar [data-week-button]' : '.week-dock [data-week-button]');
+      await action.waitFor({ state: 'visible' });
       const wb = await weekButton(page);
+      const size = await action.evaluate(b => ({ scroll: b.scrollWidth, client: b.clientWidth, height: b.getBoundingClientRect().height }));
       if (wb?.label !== 'Run the booker’s card ▶' || wb.sub || wb.id !== 'approve-run'
-          || !await page.$eval('#approve-run', b => b.scrollWidth <= b.clientWidth + 1 && b.getBoundingClientRect().height >= 44)) issues.push([width, wb]);
+          || size.scroll > size.client + 1 || size.height < 44) issues.push([width, wb, size]);
     }
     const order = await page.innerText('.ot-text');
     await page.raw.click('#approve-run');
@@ -25327,6 +25375,103 @@ async function checkNightWidths(page, size, count) {
     }
     await ctx.close();
   }
+  // 450. The opening: the press screen on the title painting, the montage, a skip to the title, Sound off and Motion off.
+  {
+    const open = (init) => fresh(browser, init, { intro: true });
+    const phase = (page) => page.evaluate(() => document.getElementById('intro-overlay')?.dataset.phase ?? null);
+    const gone = (page) => page.waitForFunction(() => !document.getElementById('intro-overlay'), null, { timeout: 500 }).then(() => true, () => false);
+    // 1. The press screen draws with the page, on the packed painting, over a title that can't take focus.
+    const a = await open(() => { window.__soundLog = []; });
+    const press = await a.page.evaluate(() => {
+      const intro = document.getElementById('intro-overlay'), btn = document.getElementById('intro-press');
+      const first = document.querySelector('.title-screen nav.menu button');
+      first?.focus();
+      return { visible: !!intro && intro.getClientRects().length > 0 && getComputedStyle(intro).visibility !== 'hidden', phase: intro?.dataset.phase,
+        name: btn?.getAttribute('aria-label'), text: btn?.textContent ?? '', bg: btn ? getComputedStyle(btn).backgroundImage.slice(0, 10) : '',
+        titleFocused: !!first && document.activeElement === first, inert: !!first?.closest('[inert]'), focus: document.activeElement?.id };
+    });
+    check(press.visible && press.phase === 'press' && press.name === 'Press any key to start' && press.text.includes('PRESS ANY KEY')
+      && press.bg === 'url("data:' && !press.titleFocused && press.inert,
+      `The opening's press screen shows on load on the packed title painting, named "Press any key to start", over an inert title (${JSON.stringify(press)})`);
+    // 2. A modifier alone does nothing; Enter starts; a second press at once doesn't skip; the armory shows, with its sound,
+    // once the files have arrived (a player looking at the press screen a moment).
+    await a.page.waitForLoadState('networkidle');
+    await a.page.waitForTimeout(300);
+    await a.page.keyboard.press('Shift');
+    const afterShift = await phase(a.page);
+    await a.page.keyboard.press('Enter');
+    const started = await phase(a.page);
+    await a.page.keyboard.press('Space');
+    const afterSpace = await phase(a.page);
+    const beat = await a.page.waitForFunction(() => { const b = document.querySelector('.intro-shot[data-beat]')?.getAttribute('data-beat'); return b === 'armory' ? b : null; }, null, { timeout: 3500 }).then((h) => h.jsonValue(), () => null);
+    const heard = await a.page.waitForFunction(() => window.__soundLog.some((x) => x.id === 'murmur'), null, { timeout: 3500 }).then(() => true, () => false);
+    const live = await a.page.evaluate(() => ({ said: document.querySelector('#intro-overlay [aria-live]')?.textContent ?? '', skip: document.getElementById('intro-skip')?.textContent ?? '' }));
+    check(afterShift === 'press' && started === 'playing' && afterSpace === 'playing' && !!beat && heard
+      && live.said === 'Opening. Press any key to skip.' && live.skip === 'Any key · skip',
+      `Shift does nothing, Enter starts the opening, a second press at once doesn't skip it, and the armory shows with its murmur (${JSON.stringify({ afterShift, started, afterSpace, beat, heard, live })})`);
+    // 3. Any key skips to the title: the menu takes focus, nothing is inert, and the title doesn't replay the opening.
+    await a.page.waitForTimeout(600);
+    await a.page.keyboard.press('x');
+    const skipped = await gone(a.page);
+    await a.page.waitForTimeout(400); // the skip's own second press passes before the title takes input (7)
+    const after = await a.page.evaluate(() => { const first = document.querySelector('.title-screen nav.menu button'); return { focus: !!first && document.activeElement === first, inert: !!document.querySelector('.title-screen')?.closest('[inert]') || !!document.querySelector('[inert]') }; });
+    await titleInfo(a.page);
+    await settingsBack(a.page);
+    const again = await a.page.$('#intro-overlay');
+    check(skipped && after.focus && !after.inert && !again && !a.errors.length,
+      `A key skips the opening to the title with the menu's first button focused, nothing left inert, and Settings and back doesn't replay it (${JSON.stringify({ skipped, ...after, again: !!again, errors: a.errors })})`);
+    await a.ctx.close();
+    // 4. Sound off: the opening is silent.
+    const s = await open(() => { window.__soundLog = []; try { localStorage.setItem('payoff-sound', 'off'); } catch { /* none */ } });
+    await s.page.keyboard.press('Enter');
+    await s.page.waitForTimeout(2000);
+    const silent = await s.page.evaluate(() => ({ log: window.__soundLog.map((x) => x.id), phase: document.getElementById('intro-overlay')?.dataset.phase }));
+    check(silent.phase === 'playing' && silent.log.length === 0, `With Sound off the opening plays without a sound (${JSON.stringify(silent)})`);
+    await s.ctx.close();
+    // 5. Motion off: every beat is a plain cross-fade, with no moving painting.
+    const m = await open(() => { try { localStorage.setItem('payoff-motion', 'off'); } catch { /* none */ } });
+    await m.page.keyboard.press('Enter');
+    await m.page.waitForSelector('.intro-shot[data-beat]', { timeout: 3500 }).catch(() => {});
+    const still = await m.page.evaluate(() => { const shot = document.querySelector('.intro-shot[data-beat]'); return { motion: document.getElementById('intro-overlay')?.dataset.motion, anim: shot ? getComputedStyle(shot).animationName : null, cls: shot?.className }; });
+    check(still.motion === 'off' && still.anim === 'none', `With Motion off the opening's paintings don't move (${JSON.stringify(still)})`);
+    await m.ctx.close();
+    // 6. Leaving the tab skips to the title.
+    const v = await open();
+    await v.page.keyboard.press('Enter');
+    await v.page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+      document.dispatchEvent(new window.Event('visibilitychange'));
+    });
+    const hid = await gone(v.page);
+    check(hid, 'Hiding the tab during the opening skips it to the title');
+    await v.ctx.close();
+    // 7. A double press or a double click to skip only skips: the second doesn't press the title's first button, with
+    // Motion on (the overlay fades) or off (it goes at once).
+    const doubles = [];
+    for (const [how, still] of [['Enter', false], ['Enter', true], ['click', false], ['click', true]]) {
+      const d = await open(still ? () => { try { localStorage.setItem('payoff-motion', 'off'); } catch { /* none */ } } : undefined);
+      await d.page.keyboard.press('Enter');
+      await d.page.waitForTimeout(600);
+      if (how === 'Enter') {
+        await d.page.keyboard.press('Enter');
+        await d.page.waitForTimeout(120);
+        await d.page.keyboard.press('Enter');
+      } else {
+        const box = await d.page.locator('.title-screen nav.menu button').first().boundingBox();
+        const mouse = d.page.mouse;
+        await mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+        await d.page.waitForTimeout(120);
+        await mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      }
+      await d.page.waitForTimeout(700);
+      const after = await d.page.evaluate(() => ({ title: !!document.querySelector('.title-screen'), dialog: !!document.querySelector('dialog[open]'), overlay: !!document.getElementById('intro-overlay') }));
+      doubles.push({ how, still, ...after, errors: d.errors.length });
+      await d.ctx.close();
+    }
+    check(doubles.every((x) => x.title && !x.dialog && !x.overlay && !x.errors),
+      `A double press or double click to skip the opening leaves the title as it is, Motion on or off (${JSON.stringify(doubles)})`);
+  }
   // 430. A fresh game preloads roster heads and Stan, then displays the paintings on the roster and Home.
   {
     const { ctx, page, errors } = await fresh(browser);
@@ -25385,15 +25530,18 @@ async function checkNightWidths(page, size, count) {
       'Slow roster pictures switch from drawn to painted in place without moving focus or scroll');
     await ctx.close();
   }
-  // 433. The published page alone plays from disk, without its portrait folder.
+  // 433. The published page alone plays from disk, without its portrait folder, and opens on the title with no opening.
   await withLitePage(browser, async (page, errors) => {
+    await page.raw.waitForSelector('#new-game');
+    await new Promise((r) => setTimeout(r, 300));
+    check(!(await page.raw.$('#intro-overlay')), 'The lite page from disk opens on the title with no opening sequence');
     await openPortraitGame(page);
     await page.raw.click('#tab-roster');
     const flat = await flatRoster(page);
     await openFaceOff(page);
     check(flat && await page.locator('#home .face-off .fo-bust svg').count() === 2 && !errors.length,
       'The lite page from disk plays with drawn roster and face-off portraits and no script errors (' + errors.join(', ') + ')');
-  });
+  }, { intro: true });
   // 500. The index links the same WebPs beside the lite and hosted pages. Only the title pair travels inside.
   {
     const { ctx, page, errors } = await fresh(browser);
@@ -25645,6 +25793,235 @@ async function checkNightWidths(page, size, count) {
     await page.locator('#night-1-Tue[open]').waitFor();
     await checkNightWidths(page, size, 1);
     check(!errors.length, 'The manual first night opens after Continue and approval ' + errors);
+    await ctx.close();
+  }
+
+  // 480. A landscape keyboard leaves the whole active search field usable even at 150% enlargement.
+  {
+    const { ctx, page, errors, tap, road, settle } = await auditPhone(browser, 667, 375);
+    await road();
+    await tap('#tab-roster', '#roster-board-search');
+    const search = page.locator('#roster-board-search');
+    for (const height of [145, 175]) {
+      await page.setViewportSize({ width: 667, height });
+      if (height === 145) await page.keyboard.type('Logan');
+      else {
+        await page.evaluate(() => { document.body.style.zoom = '1.5'; });
+        await page.keyboard.press('Backspace');
+      }
+      await settle();
+      const state = await search.evaluate(field => {
+        const r = field.getBoundingClientRect(), v = window.visualViewport;
+        const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+        return {
+          focused: document.activeElement === field, value: field.value, onTop: hit === field, hit: hit?.id || hit?.tagName,
+          inside: r.top >= v.offsetTop && r.bottom <= v.offsetTop + v.height && r.left >= v.offsetLeft && r.right <= v.offsetLeft + v.width,
+          field: [r.left, r.top, r.right, r.bottom], viewport: [v.offsetLeft, v.offsetTop, v.width, v.height],
+        };
+      });
+      const at = ' at 667 × ' + height;
+      check(state.focused && state.value === (height === 145 ? 'Logan' : 'Loga'), 'Search keeps focus and the edit' + at);
+      check(!await page.isVisible('.week-dock'), 'The dock hides while editing' + at);
+      check(state.inside, 'All of Search fits the visible viewport' + at + ' ' + JSON.stringify(state));
+      check(state.onTop, 'Search receives the centre tap' + at + ' (hit ' + state.hit + ')');
+      await search.blur();
+      await settle();
+      check(await page.isVisible('#week-answer'), 'Leaving Search restores the dock at 667 × ' + height);
+      await search.focus();
+    }
+    await page.setViewportSize({ width: 667, height: 300 });
+    await settle();
+    check(await page.isVisible('#week-answer') && !errors.length, 'At 300 px the dock returns even with Search focused');
+    await ctx.close();
+  }
+  // 481. Back closes just Lefty Logan’s file, keeping the search, row and scroll. The next Back leaves the game.
+  {
+    const { ctx, page, errors, road, tap, settle } = await auditPhone(browser, 390, 844, 'dark');
+    const cover = PAGE + '?cover';
+    demoSite = true;
+    try { await page.goto(cover); } finally { demoSite = false; }
+    await page.goto(PAGE);
+    await road();
+    await tap('#tab-roster');
+    await page.fill('#roster-board-search', 'Logan');
+    const name = page.locator('#roster-board-body button.name').filter({ hasText: 'Lefty Logan' }).first();
+    await name.evaluate(el => el.scrollIntoView({ block: 'center' }));
+    const y = await page.evaluate(() => window.scrollY);
+    await name.tap();
+    await page.waitForSelector('#file-dialog[open]');
+    await page.goBack();
+    await settle();
+    check(page.url() === PAGE && await page.evaluate(y => !document.querySelector('dialog[open]') && window.scrollY === y
+      && document.querySelector('#roster-board-search')?.value === 'Logan' && document.activeElement.matches('#roster-board-body button.name')
+      && document.activeElement.textContent === 'Lefty Logan', y), 'Back returns to Lefty Logan in the same filtered row');
+    await page.goBack();
+    check(page.url() === cover && !errors.length, 'A second Back leaves the game for the cover');
+    await ctx.close();
+  }
+  // 482. An open file has one history step even over a Roster sheet. Close, Escape and reload leave no open file.
+  {
+    const { ctx, page, errors, road, tap, settle } = await auditPhone(browser, 390, 844);
+    await road();
+    await tap('#tab-roster');
+    await page.fill('#roster-board-search', 'Logan');
+    const row = await page.locator('#roster-board-body .phone-row').first().getAttribute('id');
+    await tap('#' + row + ' .pr-line', '#talent-open-file');
+    await page.goBack();
+    await settle();
+    const sheet = await page.isVisible('#talent-sheet[open]');
+    check(sheet && !await page.isVisible('#file-dialog') && await page.evaluate(() => document.activeElement.id === 'talent-open-file'),
+      'Back from the file leaves its Roster sheet open and focuses Open Talent File');
+    if (sheet) {
+      await page.goBack();
+      await settle();
+      check(await page.evaluate(id => document.activeElement.id === id && !document.querySelector('dialog[open]'), row),
+        'Back from the sheet returns to the selected row');
+      for (const close of ['Close', 'Escape']) {
+        await tap('#roster-board-body button.name');
+        await page.waitForSelector('#file-dialog[open]');
+        if (close === 'Close') await tap('#dialog-close');
+        else await page.keyboard.press('Escape');
+        await settle();
+        check(!await page.isVisible('#file-dialog') && await page.evaluate(() => document.activeElement.matches('button.name')),
+          close + ' restores the filtered row');
+      }
+      await tap('#roster-board-body button.name');
+      await page.reload();
+      check(!await page.isVisible('dialog[open]') && await page.isVisible('#continue') && !errors.length, 'Reload starts clean after a file');
+    }
+    await ctx.close();
+  }
+  // 483. A Records date in a long ledger keeps Back to the Books above the night and returns to the same link.
+  {
+    const { ctx, page, errors, tap, settle } = await auditPhone(browser, 360, 800);
+    await tap('#load-game');
+    await page.setInputFiles('#import-file', path.join(__dirname, 'fixtures/promo-w415.json'));
+    await page.waitForSelector('#load-notice', { timeout: 60000 });
+    const id = (await page.locator('#slot-list .save-row').first().getAttribute('id')).slice(5);
+    await tap('#pick-' + id, '#load-' + id, '#more-open', '#tab-books', '#jump-books-records');
+    await settle();
+    const y = await page.evaluate(() => window.scrollY);
+    for (const method of ['Escape', 'Back']) {
+      await tap('#rec-match-0-show');
+      await page.waitForSelector('#file-dialog details.night[open]');
+      await settle();
+      check(await page.evaluate(() => {
+        const dlg = document.querySelector('#file-dialog'), button = dlg.querySelector('#dialog-close');
+        const r = button.getBoundingClientRect(), night = dlg.querySelector('details.night[open] summary').getBoundingClientRect();
+        return dlg.scrollTop > 0 && button.textContent.trim() === 'Back to the Books' && r.top >= 0 && r.width >= 44 && r.height >= 44
+          && r.bottom <= night.top && night.top < window.innerHeight && button.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+      }), 'The 44 px return button stays visible above the selected night');
+      if (method === 'Escape') await page.keyboard.press('Escape');
+      else await page.goBack();
+      await settle();
+      check(y > 0 && await page.evaluate(y => window.scrollY === y && document.activeElement.id === 'rec-match-0-show'
+        && !document.querySelector('dialog[open]'), y) && !errors.length, method + ' restores the Records date without moving the ledger');
+    }
+    await ctx.close();
+  }
+  // 484. Tab in both directions through every Records control, including after the jump links grow.
+  {
+    const { ctx, page, errors, tap, play, settle } = await auditPhone(browser, 667, 375);
+    await play();
+    await tap('#more-open', '#tab-books');
+    for (const tall of [false, true]) {
+      if (tall) await page.locator('#books-jump button').first().evaluate(el => { el.style.minHeight = '64px'; });
+      await settle();
+      await tap('#jump-books-records');
+      const ids = await page.locator('#books-records :is(button, input, a[href], select, summary):visible').evaluateAll(els => els.map(e => e.id));
+      const hidden = [];
+      for (const [key, stops] of [['Tab', ids], ['Shift+Tab', ids.slice(0, -1).reverse()]]) {
+        for (const id of stops) {
+          await page.keyboard.press(key);
+          await settle();
+          const visible = await page.evaluate(id => {
+            const el = document.activeElement, r = el.getBoundingClientRect();
+            return el.id === id && r.top >= document.querySelector('#books-jump').getBoundingClientRect().bottom
+              && r.bottom <= document.querySelector('.week-dock').getBoundingClientRect().top
+              && el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+          }, id);
+          if (!visible) hidden.push(key + ' ' + id);
+        }
+      }
+      check(ids.includes('rec-match-1-b') && !hidden.length && !errors.length,
+        'Every Records stop clears the ' + (tall ? 'enlarged' : 'normal') + ' jump row and dock ' + hidden.join(', '));
+    }
+    await ctx.close();
+  }
+  // 485. Escape from opening prices returns to the control actually used, without scrolling Home.
+  {
+    const { ctx, page, errors, road, tap, settle } = await auditPhone(browser, 390, 844, 'dark');
+    await road();
+    await tap('#home-first');
+    await page.keyboard.press('Escape');
+    await settle();
+    check(await page.evaluate(() => document.activeElement.id === 'home-first'), 'Escape returns to Open the Office');
+    for (let i = 0; i < 24 && !await page.evaluate(() => document.activeElement.id === 'week-answer'); i++) await page.keyboard.press('Tab');
+    await settle();
+    const y = await page.evaluate(() => window.scrollY);
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('#panel-title');
+    await page.keyboard.press('Escape');
+    await settle();
+    check(y > 0 && await page.evaluate(y => document.activeElement.id === 'week-answer' && window.scrollY === y, y) && !errors.length,
+      'Escape returns to Answer opening prices in the dock without moving the page');
+    await ctx.close();
+  }
+  // 486. Rotate Feuds after the first Road paper. Match each visible outlook, result and booking action to its pair.
+  {
+    const { ctx, page, errors, tap, play, settle } = await auditPhone(browser, 768, 1024);
+    await play();
+    await tap('#tab-feuds');
+    const rows = page.locator('#feuds-board-body tbody tr[id^="feud-row-"]');
+    for (const [width, height] of [[768, 1024], [844, 390], [1024, 768], [1280, 800]]) {
+      await page.setViewportSize({ width, height });
+      await settle();
+      const fits = await page.locator('#feuds-board-body .scroll').first().evaluate(box => box.id === 'fb-pairs' && box.scrollWidth <= box.clientWidth);
+      const together = await rows.evaluateAll((rows, wide) => rows.length > 0 && rows.every(row => {
+        const pair = row.querySelector('.feud-toggle'), action = row.querySelector('[id^="feud-book-"]');
+        const heat = row.querySelector('.heat + .num'), name = pair.innerText, box = row.closest('.scroll').getBoundingClientRect();
+        const visible = el => {
+          const r = el.getBoundingClientRect();
+          return r.width && r.height && r.left >= box.left && r.right <= box.right && el.scrollWidth <= el.clientWidth + 1;
+        };
+        const details = wide ? [row.cells[4], row.cells[5]] : [row.cells[0]];
+        const result = details.at(-1).querySelector('.stars + .note');
+        return [pair, heat, action, ...details].every(visible) && action.innerText === 'Book this feud'
+          && action.id === pair.id.replace('toggle', 'book') && details[0].innerText.includes('Stale by December')
+          && (name.includes('The Weasel') ? details.at(-1).innerText.includes('—') : result && visible(result)
+            && name.split(' vs ').some(wrestler => result.innerText.includes(wrestler)))
+          && (!name.includes('Lefty Logan') || (name.includes('Otto Rourke') && heat.innerText === '2.32'
+            && details.at(-1).innerText.includes('Lefty Logan won two falls to one')));
+      }) && rows.some(r => r.innerText.includes('Lefty Logan vs Otto Rourke')), width >= 1280);
+      check(fits && together && !errors.length, 'Feuds shows each pair with Heat, December, last result and action without panning at ' + width);
+    }
+    await ctx.close();
+  }
+  // 487. In-game Close and Escape both consume the history step. Browser Back also dismisses a panel.
+  {
+    const { ctx, page, errors, road, tap, settle } = await auditPhone(browser, 390, 844);
+    const previous = PAGE + '?previous';
+    await page.goto(previous);
+    await page.goto(PAGE);
+    await road();
+    await tap('#week-answer', 670, '#price-up');
+    await page.goBack();
+    await settle();
+    check(page.url() === PAGE && !await page.isVisible('dialog[open]') && await page.evaluate(() => document.activeElement.id === 'week-answer'),
+      'Back closes the Office in one step even after a price edit');
+    if (page.url() === PAGE) {
+      await tap('#tab-roster');
+      await page.fill('#roster-board-search', 'Logan');
+      for (const key of ['Close', 'Escape']) {
+        await tap('#roster-board-body button.name');
+        await page.waitForSelector('#file-dialog[open]');
+        if (key === 'Close') await tap('#dialog-close');
+        else await page.keyboard.press('Escape');
+        await settle();
+      }
+      await page.goBack();
+      check(page.url() === previous && !errors.length, 'After Close and Escape, Back goes straight to the previous page');
+    }
     await ctx.close();
   }
   await browser.close();

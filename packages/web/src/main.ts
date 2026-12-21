@@ -51,6 +51,8 @@ import { planShow } from './show-plan';
 import { playShow, type PlayOpts } from './show-play';
 import { browserSwitch } from './browser-switch';
 import { SOUND_SETTING_TEXT, firstForWeek, makeMixer, playDesk, sound, soundBase, type Mixer } from './show-sound';
+import { introBase, introDue, readIntroIndex } from './intro';
+import { mountIntro } from './intro-view';
 import { guardedPlay, guardedShow, showDue } from './show-after';
 import { poseFiles } from './ringside-poses';
 import { drawPainting } from './finish-draw';
@@ -3130,9 +3132,47 @@ function refreshFrame(): void {
   if (game.guide) refreshCoach(cardCoach(frame.week));
 }
 
+// Only the number of in-game layers belongs in history. Files, filters and edits stay in the live page.
+// A redraw may replace every dialog node without opening another layer.
+function gameDialogs(): HTMLDialogElement[] {
+  if (screen !== 'play' && screen !== 'end') return [];
+  return [...document.querySelectorAll<HTMLDialogElement>('dialog[open]:is(.panel, .file-dialog, #talent-sheet, #feud-sheet, #roster-sheet)')];
+}
+let returning = false;
+function syncDialogHistory(): void {
+  if (returning) return;
+  const depth = gameDialogs().length;
+  const current = history.state?.payoffDepth ?? 0;
+  if (depth < current) {
+    // Close, Escape, a completed action or a reload. Wait for the traversal before adding another entry.
+    returning = true;
+    history.go(depth - current);
+  } else {
+    for (let i = current; i < depth; i++) history.pushState({ payoffDepth: i + 1 }, '');
+  }
+}
+window.addEventListener('popstate', () => {
+  if (returning) {
+    returning = false;
+    syncDialogHistory();
+    return;
+  }
+  const dialogs = gameDialogs();
+  if (dialogs.length <= (history.state?.payoffDepth ?? 0)) return;
+  // Run the same cancel/close handlers as Escape, including the sheet underneath a file.
+  const top = dialogs.at(-1)!;
+  if (top.dispatchEvent(new Event('cancel', { cancelable: true }))) top.close();
+});
+// Native files can close without a render. Goals and the booker's report can also mount separately.
+document.addEventListener('close', syncDialogHistory, true);
+document.addEventListener('beforetoggle', e => {
+  if (e.target instanceof HTMLDialogElement) queueMicrotask(syncDialogHistory);
+}, true);
+
 /** Draw the screen, then mark any export still waiting on the file-save service (`runExport`) on its rebuilt button. */
 function render(): void {
   renderScreen();
+  syncDialogHistory();
   rememberIntro();
   for (const id of exporting) { const b = document.getElementById(id) as HTMLButtonElement | null; if (b) { b.disabled = true; b.textContent = 'Preparing…'; } }
 }
@@ -3238,6 +3278,7 @@ function renderScreen(): void {
   }
   if (dialogFor && game && (screen === 'play' || screen === 'end')) {
     const back = dialogFor.kind === 'order' || dialogFor.kind === 'week' || dialogFor.kind === 'wrestler' || dialogFor.kind === 'show' || dialogFor.kind === 'pay' || dialogFor.kind === 'bout' || isWorldCard(dialogFor) ? dialogFor.back : undefined;
+    const nightBack = dialogFor.kind === 'week' && dialogFor.night && back;
     const file = dialogFor.kind === 'wrestler' ? dialogFor : null, show = dialogFor.kind === 'show' ? dialogFor : null, world = isWorldCard(dialogFor) ? dialogFor : null, pay = dialogFor.kind === 'pay' ? dialogFor : null;
     const dlg = h('dialog', { class: file ? 'file-dialog talent-file' : show ? 'file-dialog show-file' : pay ? 'file-dialog show-file pay-file' : world ? `file-dialog talent-file world-card wc-${world.kind}` : 'file-dialog', id: 'file-dialog', 'aria-labelledby': 'dialog-title', onclose: () => {
       dialogFor = null;
@@ -3253,16 +3294,16 @@ function renderScreen(): void {
       // After the dialog hands focus back to whatever opened it (a chart cell can't hold it).
       // The results' heading is not the top of the results: the night scene and the finish picture sit above it. So that target
       // scrolls to the top of the page (below nothing but the sticky header), the finish in view, and takes focus unscrolled (proposal A).
-      if (to) setTimeout(() => {
+      if (to) {
         if (to.id === 'results-title') window.scrollTo({ top: 0 });
-        else to.scrollIntoView({ block: 'nearest' });
+        else if (nightBack && to.id.startsWith('books-week-')) to.scrollIntoView({ block: 'nearest' });
         to.focus({ preventScroll: true });
-      }, 0);
+      }
     } },
       file || show || world || pay ? h('div', { class: 'tf-tabs' }, h('span', { class: 'tf-tab label', id: 'card-tab' }, `${profile().shortName} · ${show ? 'Show File' : world ? WORLD_TABS[world.kind] : pay ? 'Pay Envelope' : 'Talent File'}`),
         h('button', { class: 'tf-close', id: 'dialog-close', onclick: () => (document.getElementById('file-dialog') as HTMLDialogElement).close() }, ic('close', 18), 'Close')) :
-      h('div', { class: 'row', style: 'justify-content: space-between' }, h('span', { class: 'label' }, dialogFor.kind === 'order' ? 'Private booking sheet' : dialogFor.kind === 'save' ? 'Your saves' : dialogFor.kind === 'detour' ? 'The First Champion' : dialogFor.kind === 'plan' ? 'Your plans' : dialogFor.kind === 'bout' ? 'Bout record' : 'Your books'),
-        h('button', { class: 'ghost', id: 'dialog-close', onclick: () => (document.getElementById('file-dialog') as HTMLDialogElement).close() }, dialogFor.kind === 'week' && dialogFor.back ? [ic('back', 14), 'Back to the Books'] : dialogFor.kind === 'bout' && dialogFor.back?.startsWith('open-bout') ? 'Back to the results' : 'Close')),
+      h('div', { class: nightBack ? 'row books-return' : 'row', style: 'justify-content: space-between' }, h('span', { class: 'label' }, dialogFor.kind === 'order' ? 'Private booking sheet' : dialogFor.kind === 'save' ? 'Your saves' : dialogFor.kind === 'detour' ? 'The First Champion' : dialogFor.kind === 'plan' ? 'Your plans' : dialogFor.kind === 'bout' ? 'Bout record' : 'Your books'),
+        h('button', { class: 'ghost', id: 'dialog-close', onclick: () => (document.getElementById('file-dialog') as HTMLDialogElement).close() }, nightBack ? [ic('back', 14), 'Back to the Books'] : dialogFor.kind === 'bout' && dialogFor.back?.startsWith('open-bout') ? 'Back to the results' : 'Close')),
       dialogFor.kind === 'order' ? saturdayOrder() : dialogFor.kind === 'save' ? saveAsDialog() : dialogFor.kind === 'detour' ? detourDialog() : dialogFor.kind === 'plan' ? planDialog(dialogFor.who) : dialogFor.kind === 'wrestler' ? wrestlerFile(dialogFor.id) : dialogFor.kind === 'show' ? showFile(dialogFor.week) : dialogFor.kind === 'pay' ? payFile(dialogFor.id, dialogFor.week) : world ? worldCard(world) : dialogFor.kind === 'week' ? weekFile(dialogFor.week) : dialogFor.kind === 'bout' ? boutFile(dialogFor.week, dialogFor.id, dialogFor.day) : null) as HTMLDialogElement;
     // Consume Escape here, before the underlying screen's shortcuts. A help card above the file gets first refusal.
     if (file || show || world || pay) dlg.addEventListener('keydown', (e) => {
@@ -3277,6 +3318,8 @@ function renderScreen(): void {
     // A talent file opens on its heading, so nothing on the sheet is outlined before it's read (I201).
     else if (file || show || world || pay || dialogFor.kind === 'order') document.getElementById('dialog-title')?.focus();
     if (dialogFor.kind === 'week' && dialogFor.night) {
+      const head = dlg.querySelector<HTMLElement>('.books-return');
+      if (head) dlg.style.scrollPaddingTop = `${head.offsetHeight + 8}px`;
       const n = document.getElementById(`past-${dialogFor.week}-${dialogFor.night}`) as HTMLDetailsElement | null;
       if (n) { n.open = true; n.scrollIntoView({ block: 'start' }); n.querySelector('summary')?.focus({ preventScroll: true }); n.classList.add('flash'); }
     }
@@ -4905,11 +4948,19 @@ function closePanel(): void {
   if (!panel) return;
   // Once the pair is chosen the Card no longer offers Choose a headliner.
   const back = view === 'card' && panelOpener === 'plan-december' && headlinerPlan() ? 'desk-title' : panelOpener;
+  const call = panelCall;
+  const y = window.scrollY;
   dropPanel();
   if (back === 'report-archive') view = 'inbox';
-  focusAfter = back;
   render();
-  if (!document.activeElement || document.activeElement === document.body) document.getElementById('home-title')?.focus();
+  let target = back && document.getElementById(back);
+  if (!target && call) {
+    const c = callsFor(weekFacts()).find(c => c.key === call.key);
+    if (c) target = document.getElementById(callButtonId(c));
+  }
+  if (target && target.id.startsWith('take-')) target.closest<HTMLDetailsElement>('#week-details')?.setAttribute('open', '');
+  (target || document.getElementById('home-title'))?.focus({ preventScroll: true });
+  window.scrollTo({ top: y, behavior: 'instant' });
 }
 /**
  * The panel's lifecycle (A3): one whose call is gone (the call locked in it, a build finished, December's plan made, a
@@ -5016,14 +5067,14 @@ function callButtonId(c: Call): string {
   return main?.dataset.key === c.key ? main.querySelector<HTMLElement>('.big-acts > .big-act')?.id ?? id : id;
 }
 /** A call's row or the big panel's button (spec §2, audit pass 3): its panel, or the Card tab for the card in progress. */
-function openCallCard(c: Call): void {
+function openCallCard(c: Call, opener = callButtonId(c)): void {
   if (c.tab === 'card') { toCard(); return; }
   if (c.letter) { openLetter(c.letter); return; }
   // The underpaid and the prices are the Office's: its desk while the Office is the step, else the Office as answered.
   const k: PanelKey = c.panel === 'office' && step?.kind === 'decision' && step.decision.kind === 'owner' ? 'step' : c.panel;
   if (k === 'call' && view === 'card' && atCardsStep()) { toCard(); return; }
   // The call's panel opens on the call's own heading, as Call the finish and a reload's Continue once did (hub T6).
-  openPanel(k, callButtonId(c), c, k === 'call' ? 'call-title' : 'panel-title');
+  openPanel(k, opener, c, k === 'call' ? 'call-title' : 'panel-title');
 }
 /**
  * The Office as answered (spec §3's off-step views), in a panel or on the Office tab: the Weekly Office Report (audit
@@ -5129,14 +5180,14 @@ function runNext(a: NextAction): void {
     if (game?.demoOpening) { goHome(); return; }
     if (view === 'card') { toCard(); return; }
     // The call's next pick, or Lock once the picks are made (spec §6: the one primary does the step).
-    openPanel('call', c ? callButtonId(c) : a.id, c, 'call-title');
+    openPanel('call', a.id, c, 'call-title');
     const at = document.querySelector<HTMLElement>('dialog.panel #call-lock:not(:disabled)') ?? document.querySelector<HTMLElement>('dialog.panel fieldset.bout-step:not(.waiting):not(:has([aria-pressed="true"]))');
     const el = at && at.matches('fieldset') ? at.querySelector<HTMLElement>('button:not([disabled]), input:not([disabled])') ?? at : at;
     if (at && el) { at.scrollIntoView({ block: 'center' }); el.focus({ preventScroll: true }); }
     return;
   }
   const c = firstOwed(calls);
-  if (c) { openCallCard(c); return; }
+  if (c) { openCallCard(c, a.id); return; }
   toStepDesk();
 }
 /** The optional private order belongs beside the shared approval, including on Home after a fill. */
@@ -6696,6 +6747,32 @@ function feudSheet(x: BoardRow, fold: HTMLElement, origin: string | null): HTMLE
     h('div', { class: 'fs-body' }, fold));
   return dlg;
 }
+/** Keep the original cells and sort controls. Measure the full table again when the available width changes. */
+function fitFeudPairs(box: HTMLElement): void {
+  box.id = 'fb-pairs';
+  const columns = [...box.querySelectorAll<HTMLTableCellElement>('.fb-detail')].map(cell => ({
+    cell, pair: cell.parentElement!.firstElementChild!, contents: [...cell.childNodes],
+  }));
+  let width = 0;
+  const observer = new ResizeObserver(() => {
+    if (!box.isConnected) { observer.disconnect(); return; }
+    if (width === box.clientWidth) return;
+    width = box.clientWidth;
+    if (box.classList.contains('compact')) {
+      box.classList.remove('compact');
+      for (const { cell, contents } of columns) cell.append(...contents);
+      box.querySelectorAll('.fb-line').forEach(line => line.remove());
+    }
+    if (phoneNow() || window.innerWidth >= 1280 || box.scrollWidth <= width) return;
+    box.classList.add('compact');
+    for (const { pair, contents } of columns) {
+      let line = pair.querySelector('.fb-line');
+      if (!line) { line = h('span', { class: 'row fb-line' }); pair.append(line); }
+      line.append(...contents);
+    }
+  });
+  observer.observe(box);
+}
 function feudsBoard(): HTMLElement {
   const { rows } = feudRows();
   const g = game!, now = g.world.week + 1, tags = feudTags(rows);
@@ -6762,12 +6839,12 @@ function feudsBoard(): HTMLElement {
       builtCol,
       { key: 'status', label: 'Status', sort: (x, y) => rank(y) - rank(x) || (run(x) && run(y) ? ['hold', 'late', 'december', 'now'].indexOf(run(x)!.status) - ['hold', 'late', 'december', 'now'].indexOf(run(y)!.status) || (run(y)!.timing.next ?? 999) - (run(x)!.timing.next ?? 999) : 0),
         cell: statusCol },
-      ...(noClassic() ? [] : [{ key: 'december', label: 'December', title: 'Fresh or stale at the Classic, for a feud eligible by then', cell: (x: BoardRow) => ((d) => (d ? h('span', { class: `fresh ${d[1]}` }, d[0]) : h('span', { class: 'note' }, '—')))(x.kind === 'run' ? decemberWords(x.r) : null) }]),
-      { key: 'last', label: 'Last result', sort: (x, y) => (run(x)?.last?.stars ?? -1) - (run(y)?.last?.stars ?? -1), cell: (x) => (x.kind === 'run' && x.r.last ? h('span', { class: 'cell-stack', title: x.r.last.text }, h('span', { class: 'stars' }, starText(x.r.last.stars)), h('span', { class: 'note' }, x.r.last.short)) : h('span', { class: 'note' }, '—')) },
+      ...(noClassic() ? [] : [{ key: 'december', cls: 'fb-detail', label: 'December', title: 'Fresh or stale at the Classic, for a feud eligible by then', cell: (x: BoardRow) => ((d) => (d ? h('span', { class: `fresh ${d[1]}` }, d[0]) : h('span', { class: 'note' }, '—')))(x.kind === 'run' ? decemberWords(x.r) : null) }]),
+      { key: 'last', cls: 'fb-detail', label: 'Last result', sort: (x, y) => (run(x)?.last?.stars ?? -1) - (run(y)?.last?.stars ?? -1), cell: (x) => (x.kind === 'run' && x.r.last ? h('span', { class: 'cell-stack', title: x.r.last.text }, h('span', { class: 'stars' }, starText(x.r.last.stars)), h('span', { class: 'note' }, x.r.last.short)) : h('span', { class: 'note' }, '—')) },
       { key: 'slot', label: 'This week', cell: (x) => (x.kind === 'ended' ? h('span', { class: 'note' }, '—') : ((sl) => (sl ? h('span', {}, sl) : h('span', { class: 'note' }, 'not booked')))(slotsThisWeek().get(x.key)?.join(', ') ?? null)) },
       { key: 'act', label: '', cls: 'pin-act', cell: (x) => (x.kind === 'ended' ? null : feudActCell(x)) },
     ], {
-      sort: 'heat', caption: 'Feuds', empty: 'No feuds match.', noMatch: 'No feud matches this search or these filters.',
+      fitTable: fitFeudPairs, sort: 'heat', caption: 'Feuds', empty: 'No feuds match.', noMatch: 'No feud matches this search or these filters.',
       search: (x) => `${nameOf(x.a)} ${nameOf(x.b)}`,
       rowId: (x) => `feud-row-${x.a}-${x.b}`,
       fold: (x) => (phone ? null : fold(x)),
@@ -7925,7 +8002,7 @@ interface SimPhone<T> { key: (r: T) => string; name: (r: T) => string; title: (r
  * A sortable, filterable table (D125 E4), shared by the boards: click a header to sort (again to reverse), filter chips,
  * an optional search box, and a count ("7 of 10"). Re-renders its own body in place, so the search box keeps its caret.
  */
-function simTable<T>(id: string, rows: readonly T[], allCols: ReadonlyArray<SimCol<T>>, opts: { filters?: ReadonlyArray<SimFilter<T>>; search?: (r: T) => string; sort: string; dir?: 1 | -1; empty: string; caption: string; /** Rows shown before Show more (search and filters cover them all). */ page?: number; /** Filters on when the list is first opened. */ defaultOn?: string[]; /** A row's id. */ rowId?: (r: T) => string; /** A row opened under it, across the table (D209). */ fold?: (r: T) => HTMLElement | null; /** Rows shown only while this filter is on (the Feuds table's Ended, D209). */ only?: { key: string; test: (r: T) => boolean }; /** Two-line rows on a phone (D227). */ phone?: SimPhone<T>; /** Rows that select (audit pass 3): a click, Enter or Space picks the row. */ select?: SimSelect<T>; /** After a filter chip changes (Talent's Underpaid opens Contracts). */ onFilters?: (on: readonly string[]) => void; /** The columns the table shows (Talent's views); phone Rows, which the views don't cover, still sort by every column. */ view?: (key: string) => boolean; /** The column view shown, which keeps its own sort (Version 226), and each view's first sort. */ sortView?: string; sortDefaults?: Readonly<Record<string, ViewSort>>; /** Equal rows in this order (name, then ID). */ tie?: (r: T) => string; /** What an empty result says while a search or filter is on, beside Clear filters (Version 226). */ noMatch?: string }): HTMLElement {
+function simTable<T>(id: string, rows: readonly T[], allCols: ReadonlyArray<SimCol<T>>, opts: { fitTable?: (box: HTMLElement) => void; filters?: ReadonlyArray<SimFilter<T>>; search?: (r: T) => string; sort: string; dir?: 1 | -1; empty: string; caption: string; /** Rows shown before Show more (search and filters cover them all). */ page?: number; /** Filters on when the list is first opened. */ defaultOn?: string[]; /** A row's id. */ rowId?: (r: T) => string; /** A row opened under it, across the table (D209). */ fold?: (r: T) => HTMLElement | null; /** Rows shown only while this filter is on (the Feuds table's Ended, D209). */ only?: { key: string; test: (r: T) => boolean }; /** Two-line rows on a phone (D227). */ phone?: SimPhone<T>; /** Rows that select (audit pass 3): a click, Enter or Space picks the row. */ select?: SimSelect<T>; /** After a filter chip changes (Talent's Underpaid opens Contracts). */ onFilters?: (on: readonly string[]) => void; /** The columns the table shows (Talent's views); phone Rows, which the views don't cover, still sort by every column. */ view?: (key: string) => boolean; /** The column view shown, which keeps its own sort (Version 226), and each view's first sort. */ sortView?: string; sortDefaults?: Readonly<Record<string, ViewSort>>; /** Equal rows in this order (name, then ID). */ tie?: (r: T) => string; /** What an empty result says while a search or filter is on, beside Clear filters (Version 226). */ noMatch?: string }): HTMLElement {
   const st = listStateOf(id, opts.sort, opts.dir ?? -1, opts.defaultOn);
   const limit = () => st.shown ?? opts.page ?? Infinity;
   const phone = opts.phone && phoneNow() ? opts.phone : null;
@@ -8025,6 +8102,7 @@ function simTable<T>(id: string, rows: readonly T[], allCols: ReadonlyArray<SimC
         ((f) => (f ? h('tr', { class: 'fold-row' }, h('td', { colspan: cols.length }, f)) : null))(opts.fold?.(r) ?? null)])))) : rows.length && (q || on.length)
       ? h('div', { class: 'row sim-none' }, h('p', { class: 'note' }, opts.noMatch ?? opts.empty), h('button', { class: 'secondary', id: `${id}-clear`, onclick: clearFilters }, 'Clear filters'))
       : h('p', { class: 'note' }, opts.empty));
+    if (shown.length) opts.fitTable?.(body.firstElementChild as HTMLElement);
   };
   const chips = (opts.filters ?? []).map((f) => h('button', { class: 'chip', id: `${id}-chip-${f.key}`, 'aria-pressed': String(st.on.includes(f.key)), onclick: (e: Event) => {
     st.on = st.on.includes(f.key) ? st.on.filter((k) => k !== f.key) : [...st.on, f.key];
@@ -9669,8 +9747,8 @@ function columnChart(id: string, title: string, rows: ReadonlyArray<{ label: str
   return h('figure', { class: `trend-chart tone-${tone}`, id }, h('figcaption', { class: 'label' }, title), raw(svg, 'tc-svg'));
 }
 /** Open a week's report at one night, from the Books (D159, flow pass 2); Back returns to that week in the Books. */
-function openWeekNight(week: number, day: string): void {
-  dialogFor = { kind: 'week', week, night: day, back: `books-week-${week}` };
+function openWeekNight(week: number, day: string, back = `books-week-${week}`): void {
+  dialogFor = { kind: 'week', week, night: day, back };
   render();
 }
 /** The Books' long lists (Version 228): each list's sort, for the session. */
@@ -9763,7 +9841,7 @@ function occupancyGrid(reports: readonly WeekReport[]): HTMLElement | null {
       group: { label: 'Town', all: 'All towns' },
       head: () => h('tr', {}, h('th', {}, 'Town'), h('th', { class: 'wide-only' }, 'Week'), h('th', { class: 'r' }, 'Seats filled'), h('th', { class: 'r wide-only' }, 'Full')),
       row: (x) => h('tr', { class: 'occ-row', 'data-group': x.group, 'data-week': String(x.week), 'data-fill': String(x.values.fullest), 'data-seats': String(x.att) },
-        h('td', {}, h('button', { class: 'link', id: `occ-${x.week}-${x.day}`, onclick: () => openWeekNight(x.week, x.day) }, x.label), h('span', { class: 'ph-only note' }, trendLabel(x.week))),
+        h('td', {}, h('button', { class: 'link', id: `occ-${x.week}-${x.day}`, onclick: (e: Event) => openWeekNight(x.week, x.day, (e.currentTarget as HTMLElement).id) }, x.label), h('span', { class: 'ph-only note' }, trendLabel(x.week))),
         h('td', { class: 'wide-only' }, trendLabel(x.week)),
         h('td', { class: 'r num' }, `${x.att.toLocaleString('en-US')} of ${x.cap.toLocaleString('en-US')}`, h('span', { class: 'ph-only note' }, `${x.values.fullest}% full`)),
         h('td', { class: 'r num wide-only' }, `${x.values.fullest}%`)),
@@ -9820,7 +9898,7 @@ function circuitReturns(towns: readonly string[], picked: boolean): HTMLElement 
     // the nights don't share one, goes on a row of its own under the visit (mainRow).
     const fc = () => f ? [f.floorOnly ? `${f.low.toLocaleString('en-US')}+` : countRange(f.low, f.high), ' · ', h('span', { class: v === 'below' ? 'bad' : v === 'above' ? 'good' : '' }, v === 'below' ? 'Below' : v === 'above' ? 'Above' : 'As forecast')] : '—';
     return [
-      h('td', { class: 'when' }, h('button', { class: 'link', id: `visit-${r.week}-${n.day}-${slug(t)}`, onclick: () => openWeekNight(r.week, n.day) }, nightLabel(r.week, n.day as Weekday)),
+      h('td', { class: 'when' }, h('button', { class: 'link', id: `visit-${r.week}-${n.day}-${slug(t)}`, onclick: (e: Event) => openWeekNight(r.week, n.day, (e.currentTarget as HTMLElement).id) }, nightLabel(r.week, n.day as Weekday)),
         forecasts ? h('span', { class: 'ph-only note fc-line' }, fc()) : null),
       // The house as a strip (spec §4): the actual fill, the office's range for it as the bracket where the level shows one.
       h('td', { class: 'house' }, fillStrip(n.capacity, n.attendance, f ? [f.low, f.floorOnly ? n.capacity : f.high] : null, stripLabel(n.attendance, n.capacity), r.week),
@@ -9914,7 +9992,7 @@ function booksFile(): HTMLElement {
     yearReports.slice().reverse().map((r) => {
       const net = r.cashAfter - r.cashBefore;
       return h('tr', {},
-        h('td', {}, h('button', { class: 'link', id: `books-week-${r.week}`, onclick: () => { dialogFor = { kind: 'week', week: r.week }; render(); } }, weekLabel(r.week, false)),
+        h('td', {}, h('button', { class: 'link', id: `books-week-${r.week}`, onclick: () => { dialogFor = { kind: 'week', week: r.week, back: `books-week-${r.week}` }; render(); } }, weekLabel(r.week, false)),
           r.nights.some((n) => n.kind !== 'loop') ? h('button', { class: 'link books-bill', id: `books-bill-${r.week}`, 'aria-label': `Show File, ${weekLabel(r.week, false)}`, onclick: () => openShow(r.week, `books-bill-${r.week}`) }, ic('ticket', 12), 'Show File') : null),
         h('td', { class: 'r num' }, weekCrowd(r).toLocaleString('en-US')),
         h('td', { class: 'r num' }, dollars(weekGate(r))), h('td', { class: `r num ${net >= 0 ? 'up' : 'down'}` }, signedDollars(net)));
@@ -9964,15 +10042,22 @@ function booksJump(ids: readonly string[]): HTMLElement {
       markJump();
     } }, name(id))));
 }
-/** Pins the jump row just under whatever bars are pinned at the top, and sets how far a section's heading stops below it. */
+let booksJumpObserver: ResizeObserver | undefined;
+/** Keep both section jumps and keyboard focus below the pinned row as its links resize. */
 function fitBooksJump(): void {
+  booksJumpObserver?.disconnect();
   const row = document.getElementById('books-jump'), books = row?.closest<HTMLElement>('.books');
   if (!row || !books) return;
   const bars = [...document.querySelectorAll<HTMLElement>('.masthead, .views')].filter((e) => e.getClientRects().length && /sticky|fixed/.test(getComputedStyle(e).position));
   const top = Math.max(0, ...bars.map((e) => e.offsetHeight + (parseFloat(getComputedStyle(e).top) || 0)));
   books.style.setProperty('--books-jump-top', `${top}px`);
-  books.style.setProperty('--books-stick', `${(getComputedStyle(row).position === 'sticky' ? top + row.offsetHeight : 0) + 8}px`);
-  markJump();
+  const measure = () => {
+    books.style.setProperty('--books-stick', `${(getComputedStyle(row).position === 'sticky' ? top + row.offsetHeight : 0) + 8}px`);
+    markJump();
+  };
+  measure();
+  booksJumpObserver = new ResizeObserver(measure);
+  booksJumpObserver.observe(row);
 }
 /** Marks the section being read in the jump row: the last whose top is above the line just under the row. */
 function markJump(): void {
@@ -17863,6 +17948,26 @@ try {
   });
 } catch { /* no keyboard */ }
 
+/** Whether the opening has played in this page life: once per load, so returning to the title doesn't replay it. */
+let introPlayed = false;
+/**
+ * The opening (BACKLOG 113, intro-view.ts): "Press any key" on the title painting, then the montage, over the title the
+ * page opens on. The whole app root is inert under it, so a redraw of the title (the beta's tester line) stays covered.
+ * An unpainted build has no painting to press on, and skips it.
+ */
+function startIntro(): void {
+  try {
+    const off = ((): boolean => { try { return localStorage.getItem('payoff-intro') === 'off'; } catch { return false; } })();
+    if (!introDue({ firstScreen: screen, off, played: introPlayed, fromDisk: location.protocol === 'file:' })) return;
+    const painting = sceneOf('title-tall')?.base ?? sceneOf('title')?.base;
+    const app = document.getElementById('app');
+    if (!painting || !app) return;
+    introPlayed = true;
+    const touch = ((): boolean => { try { return matchMedia('(hover: none) and (pointer: coarse)').matches; } catch { return false; } })();
+    mountIntro({ painting, index: () => readIntroIndex(document), base: introBase(location), mixer: showMixer, soundOn: sound.on, motion: motionOn, touch, titleRoot: app, onDone: () => {} });
+  } catch { /* the title stands as it is */ }
+}
+
 // ---- boot -----------------------------------------------------------------------------------
 
 
@@ -17871,6 +17976,7 @@ migrateSandboxAutosave(Date.now());
 selectLast();
 render();
 void loadMe();
+startIntro();
 
 // ---- the Television Bids (D197, docs/TV-BIDS-PLAN.md step 3) ---------------------------------------------------------
 

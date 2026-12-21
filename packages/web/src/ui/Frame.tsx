@@ -197,6 +197,35 @@ function Tabs({ frame, onTab }: { frame: FrameModel; onTab: (v: View) => void })
 /** On a phone (spec §1): the week button full width over a bottom bar of Home, Card, Roster, Feuds, campaign Goals and More. */
 function BottomBar(p: FrameProps) {
   const dock = useHeightVar<HTMLDivElement>('--dock-h');
+  useLayoutEffect(() => {
+    const bar = dock.current, viewport = window.visualViewport;
+    if (!bar) return;
+    let frame = 0;
+    const fit = () => {
+      const field = document.activeElement;
+      const height = viewport?.height ?? window.innerHeight;
+      bar.hidden = height < 300 && !!field?.matches('textarea, input:not([type=checkbox], [type=radio], [type=range], [type=button]), [contenteditable=true]');
+      if (!bar.hidden || !field) return;
+      const r = field.getBoundingClientRect(), top = viewport?.offsetTop ?? 0;
+      if (r.top < top || r.bottom > top + height) field.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+    };
+    // Wait for the keyboard and any reflow from editing the filtered list.
+    const schedule = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(fit);
+    };
+    const events = ['focusin', 'focusout', 'input', 'resize'];
+    for (const event of events) window.addEventListener(event, schedule);
+    viewport?.addEventListener('resize', schedule);
+    viewport?.addEventListener('scroll', schedule);
+    fit();
+    return () => {
+      cancelAnimationFrame(frame);
+      for (const event of events) window.removeEventListener(event, schedule);
+      viewport?.removeEventListener('resize', schedule);
+      viewport?.removeEventListener('scroll', schedule);
+    };
+  }, [dock]);
   const tab = (v: View) => p.frame.tabs.find((t) => t.view === v)!;
   // More carries no count: the Inbox has none, and the answers owed are on Home.
   const more = p.frame.more.map(tab);
