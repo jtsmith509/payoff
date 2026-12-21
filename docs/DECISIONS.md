@@ -5923,3 +5923,11 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
   - *Checks.* `promos.test.ts`: a heat promo after a drawn bout gets no after-loss term. `promos-booker.test.ts`: a self push after a draw the speaker is stored as winning forecasts the same Star Power as after a loss, and `openingWorth` reads nothing after a drawn opener. No browser check was added or migrated.
 - *The booker's reasons name the wrestlers.* The feud-turn, better-prospect and repeat-win reasons on the Office's booked card no longer say "his" or "him"; the visiting star's manager uses the star's own pronouns. `ideas.test.ts` pins the reasons with a woman in each role, and browser check 92 fails if the old phrasing returns.
 - *Unwired groundwork, no version of its own.* Review 17 stage 0's calendar reader (`booking-calendar.ts`, Codex 6) and the reservations store (`reservations.ts`, Codex 11), each with unit tests. Nothing on the page calls them yet.
+
+**I395 (2026-12-21). Phone layout fixes (Version 262, audit 35 findings 10, 12–14).** Page only. The engine, saves, booking rules and figures are unchanged. [Screenshots](../design/phone-audit-35/after/).
+
+- *10. Touch targets.* The Road and Saturday price buttons, view tabs and View feud each take a full 44 × 44 tap. At 667 px the dock still opens Inbox through More.
+- *12. Night reports.* At 640 px and below the Courier and archived nights use the bout file's single-column layout. Each slot keeps its result, finish, minutes, critic's mark and any final official mark. The full promo wraps below its heading. Each date still opens its own night. Wider screens keep the table.
+- *13. Circuit returns.* Version 258 already passed the 768 × 1024 retest. All five forecasts fit in 668 px. All four jump links and five dates took 25 of 25 taps each. Only the regression check was needed.
+- *14. Top star.* When the name and Star Power need more room they move below the portrait. The Iron Stranger reads in whole words at 320 px with Approve & run in reach.
+- *Checks.* Browser 460 covers the 25-point touch grid at 667, 768, 844 and 1024 px. 461 checks Circuit returns. 462 opens all five Road nights and checks the wider table. 463 resumes a manual Promotion Mode card, measures each word on Home and opens Tuesday in Millbrook. Both report checks cover 320, 360, 390 and 430 px.
