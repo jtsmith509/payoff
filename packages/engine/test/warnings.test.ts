@@ -62,6 +62,114 @@ describe('the booker\'s booking warnings', () => {
     expect(bookingWarnings(view, 'big', [{ ...bout, finish: 'dq' }], C).find((w) => w.kind === 'refusal-risk')!.text).toMatch(/even on a DQ/);
     expect(bookingWarnings(view, 'big', [{ ...bout, plannedWinner: risky.id }], C).map((w) => w.kind)).not.toContain('refusal-risk');
   });
+  describe('copy for the card and Why', () => {
+    const est = { ...faces[0]!.est, storytelling: 60, physicality: 60, persona: 60 };
+    const a = { ...faces[0]!, name: 'Vale', est, doBusiness: 100 };
+    const b = { ...heels[0]!, name: 'Red', est, doBusiness: 0, division: 'women' as const };
+    const roster = [a, b];
+    const bout = { wrestlers: [a.id, b.id], plannedWinner: a.id } as const;
+
+    it('keeps the factor out of the short line and changes sides for two heels', () => {
+      const [w] = bookingWarnings(view, 'loop', [{ wrestlers: [heels[0]!.id, heels[1]!.id] }], C);
+      expect(w).toEqual({
+        kind: 'same-side', index: 0,
+        text: 'Two heels in the main event: with nobody to cheer, the crowd holds back (×0.85). Put a face against a heel to give them a side.',
+        short: 'Two heels · The crowd holds back', why: 'Same side · ×0.85',
+        stan: 'Nobody to cheer. I’d put a face across the ring.',
+      });
+    });
+
+    it('counts only proposed running feuds of the same side, even after reordering', () => {
+      const roster = 'abcdefgh'.split('').map(id => ({ ...a, id }));
+      const pairs = new Map(['a|b', 'c|d', 'e|f'].map(key => [key, {
+        a: key[0]!, b: key[2]!, estBase: 1, exponent: 1, estHeat: 1, program: { startWeek: 49, weeks: 2 },
+      }]));
+      const bouts = [['b', 'a'], ['c', 'd'], ['e', 'f'], ['g', 'h']].map(([x, y]) => ({ wrestlers: [x!, y!] as const }));
+      const proposed = [bouts[3]!, { wrestlers: ['a', 'b'] as const }];
+      const warnings = bookingWarnings({ ...view, roster, pairs }, 'loop', bouts, C, { proposed });
+      expect(warnings[0]).toMatchObject({
+        short: 'Two faces · The crowd holds back', why: 'Same side · ×0.85',
+        stan: 'Nobody to boo. I’d usually put a heel across the ring. I’m keeping this feud on the bill.',
+      });
+      const ordinary = 'Nobody to boo. I’d put a heel across the ring.';
+      expect(warnings.slice(1).map(w => w.stan)).toEqual([ordinary, ordinary, ordinary]);
+      const several = bookingWarnings({ ...view, roster, pairs }, 'loop', bouts, C, { proposed: [...proposed, bouts[1]!] });
+      const grouped = 'Nobody to boo. I’d usually put a heel across the ring. I’m keeping those feuds on the bill.';
+      expect(several.map(w => w.stan)).toEqual([grouped, grouped, ordinary, ordinary]);
+      expect(several.map(w => w.text)).toEqual(warnings.map(w => w.text));
+    });
+
+    it('uses the pair’s rounded range or the longest other slot under the alternate rule', () => {
+      const bouts = [{ ...bout, minutes: 12 }, { minutes: 27 }, { minutes: 20 }];
+      const main = (rule: number) => bookingWarnings({ ...view, roster }, 'big', bouts, { ...C, LENGTH_RULE: rule }).find(w => w.kind === 'main-short');
+      expect(main(1)).toMatchObject({
+        index: 0, short: 'Short main event · Rating suffers', why: 'Booked · 12 min',
+        stan: 'I’d give Vale and Red 14–22 minutes. They need time to get the match over.',
+      });
+      expect(main(0)).toMatchObject({
+        index: 0, short: 'Semi runs longer than the main event', why: 'Main event · 12 min. Semi · 27 min',
+        stan: 'I’d give the main event about 20 minutes.',
+        text: "The main event (12 min) runs shorter than the semi-main (27 min); a main event plays best near 20 (the slot's ladder, LENGTH_RULE 0).",
+      });
+    });
+
+    it('distinguishes a possible DQ from a booked DQ and respects the loser’s pronouns', () => {
+      const risk = (finish: 'clean' | 'dq', division: 'women' | 'men') =>
+        bookingWarnings({ ...view, roster: [a, { ...b, division }] }, 'loop', [{ ...bout, finish }], C)[0]!;
+      expect(risk('clean', 'women')).toMatchObject({
+        short: 'Red may refuse the loss', stan: 'The record says trouble. A DQ asks less of Red. Or put her over.',
+      });
+      expect(risk('clean', 'men').stan).toContain('Or put him over.');
+      expect(risk('dq', 'women')).toMatchObject({
+        short: 'Red may refuse even a DQ', stan: 'The record says trouble. A DQ asks less, but I’d put Red over to avoid the argument.',
+      });
+      expect(risk('dq', 'women').why).toBeUndefined();
+    });
+
+    it('does not word a stored winner as a loss or a dirty payoff on a draw', () => {
+      const headliner = { who: [b.id], week: view.calendar.week + 1 };
+      for (const draft of [{}, { blowoff: true, stip: 'llt' as const }]) {
+        const ws = bookingWarnings({ ...view, roster }, 'big', [{ ...bout, finish: 'draw', ...draft }], C, { headliner });
+        // The old text still fires on the stored winner, even on a draw.
+        expect(ws.find(w => w.kind === 'refusal-risk')?.text).toContain('may refuse');
+        for (const w of ws) expect([w.short, w.why, w.stan]).toEqual([undefined, undefined, undefined]);
+      }
+    });
+
+    it.each(['nodq', 'cage', 'llt'] as const)('never suggests a DQ under %s', stip => {
+      const [w] = bookingWarnings({ ...view, roster }, 'big', [{ ...bout, stip }], C);
+      expect(w).toMatchObject({
+        short: 'Red may refuse the loss', stan: 'The record says trouble. I’d put Red over.',
+        text: "Red's record says trouble about doing business. Booked to lose on a big show, she may refuse; a DQ lowers the stakes, or have her win.",
+      });
+    });
+
+    it.each([['dq', 'DQ', 30], ['dirty', 'Dirty finish', 60]] as const)('uses the %s payoff before stipulation adjustments', (finish, label, pct) => {
+      const ws = bookingWarnings({ ...view, roster }, 'big', [{ ...bout, finish, blowoff: true, stip: 'falls' }], C);
+      expect(ws.find(w => w.kind === 'soft-blowoff')).toMatchObject({
+        short: `${label} ends the feud · Smaller payoff`, why: `Payoff · ${pct}% of a clean finish`,
+        stan: 'That’s the end of the feud either way. I’d give them a clean fall.',
+      });
+    });
+
+    it('rounds the remaining lift and uses the live stipulation name', () => {
+      const ws = bookingWarnings({ ...view, roster, stipFresh: { falls: 0.376 } }, 'big', [{ ...bout, stip: 'falls' }], C);
+      expect(ws.find(w => w.kind === 'stale-stip')).toMatchObject({
+        short: 'Two out of three falls again · Smaller lift', why: '38% of the usual lift remains',
+        stan: 'They’ve seen it lately. I’d give them a different stipulation.',
+      });
+    });
+
+    it('names the Classic and night on the last week covered by the absence', () => {
+      const headliner = { who: [b.id], week: view.calendar.week + 12, classic: 'the Harbor Classic', night: 'Sat. Dec. 20' };
+      const ws = bookingWarnings({ ...view, roster }, 'big', [{ ...bout, stip: 'llt' }], C, { headliner });
+      expect(ws.find(w => w.kind === 'llt-headliner')).toMatchObject({
+        short: 'Loser leaves town · Red would miss the Harbor Classic · Sat. Dec. 20', why: 'Away for 12 weeks',
+        stan: 'We need Red for the main event. Put her over or change the stipulation.',
+      });
+    });
+  });
+
   describe('under the finishes rules (D207)', () => {
     const rules = { ...view, finishes: { version: 1 as const }, stipFresh: { falls: 1, nodq: 1, cage: 0.4, llt: 1 } };
     const bout = (x: Partial<CheckedBout>): CheckedBout => ({ wrestlers: fh(0), plannedWinner: fh(0)[0], finish: 'clean', minutes: 20, blowoff: true, ...x });
