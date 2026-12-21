@@ -85,6 +85,9 @@ pnpm build:web      # builds packages/web/dist
 pnpm test:web       # builds, then runs the whole browser suite
 ```
 
+To run one browser shard locally, run `pnpm build:web` once, then `node packages/web/test-browser/shard.cjs 2/5`
+for the second of CI's five shards. Change the first number (1–5) to run another shard against the same build.
+
 - Write the failing test first (a unit test, or a browser check in `smoke.cjs`), watch it fail, then make it pass.
 - A new browser check gets the next free number, a `  // N. ` heading comment, and a `check(cond, message)` whose message
   says what the player gets.
