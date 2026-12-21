@@ -16,6 +16,17 @@ Repair the phone running order independently of the art direction. On the curren
 
 The existing wordmark, paintings, vocabulary and controls stand. These choices need the owner’s approval before implementation. Take them one at a time.
 
+**Owner decisions, 21 December 2026.** The owner approved all six recommendations below as written, one at a time, after comparing the current screens with the mockups:
+
+1. **Type.** Old Standard TT for the Books and Courier names, IBM Plex Mono for money columns, Big Shoulders kept for billing and section heads. No font bytes added.
+2. **Home.** The dated work sheet, the larger road scene and ruled statistics. The weekly gate may fall below the fold on phones.
+3. **Advice above the bouts.** Costs, urgent dates, conflicts and a short warning with links to both bouts stay in view. The explanation moves behind **Why**, routine details behind **Card notes**. The wording still needs approval against the copy deck.
+4. **Documents at night.** The ledger and newspaper stay light sheets and the Classic bill stays oxblood. The desk and private report go dark. Check glare on a real phone before extending light paper to another sheet.
+5. **The verdict.** The public story leads. A marked **Private** Office report sits beside it on desktop and directly below the lead on phones.
+6. **The Classic.** Cream lettering and gold rules, and the stacked bill below 750 px of available width.
+
+The build releases below still wait for Version 257 and the release owner's numbering.
+
 | Call | Recommendation and cost |
 | --- | --- |
 | Which type belongs to the promotion? | Keep condensed billing. Set the Books and Courier names in Old Standard TT and the columns in IBM Plex Mono. Both ship today. The wider figures need a deliberate phone layout. |
