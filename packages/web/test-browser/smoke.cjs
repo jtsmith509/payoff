@@ -74,9 +74,9 @@ function serve() {
       else answer();
       return;
     }
-    // Portraits, the match show's art and sounds, and the opening's paintings are served as the finishes are. `globalThis.__flashBlock`
-    // is the test hook, from Node: 'block' answers every /flashes/ file 404.
-    const beside = /^\/(portraits|flashes|sounds|intro)\//.exec(req.url);
+    // Portraits, scenes, the match show's art and sounds, and the opening's paintings are served as the finishes are.
+    // `globalThis.__flashBlock` is the test hook, from Node: 'block' answers every /flashes/ file 404.
+    const beside = /^\/(portraits|scenes|flashes|sounds|intro)\//.exec(req.url);
     if (beside) {
       const dir = beside[1], name = safeDecode(req.url.slice(beside[0].length).split('?')[0]);
       const file = path.join(site, dir, name ?? '');
@@ -383,6 +383,26 @@ async function waitForPortraits(page, selector) {
     const faces = [...document.querySelectorAll(sel)];
     return faces.length > 0 && faces.every(s => s.hasAttribute('data-portrait') && s.querySelector('image'));
   }, selector, { timeout: 5000 }).then(() => true, () => false);
+}
+
+async function withLitePage(browser, play, contextOptions = {}) {
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'payoff-lite-'));
+  const file = path.join(dir, 'payoff.html');
+  fs.copyFileSync(path.join(__dirname, '../dist/payoff.html'), file);
+  const ctx = await browser.newContext(contextOptions);
+  const page = shimResults(await ctx.newPage());
+  const errors = [];
+  try {
+    page.on('pageerror', e => errors.push(String(e)));
+    page.on('console', m => {
+      if (m.type() === 'error' && !/\/(portraits|scenes)\//.test(m.location().url)) errors.push(m.location().url + ' ' + m.text());
+    });
+    await page.goto(require('node:url').pathToFileURL(file).href);
+    await play(page, errors);
+  } finally {
+    await ctx.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 async function openPortraitGame(page) {
@@ -5968,6 +5988,7 @@ async function checkNightWidths(page, size, count) {
     const before = { scene: !!(await page.$('.show-stage .venue-pic svg.vs-before')), scale: await page.$eval('.show-stage .venue-pic svg', (v) => v.getBoundingClientRect().width / v.viewBox.baseVal.width), faces: await page.$$eval('#show-bill .sb-face svg', (s) => s.length) };
     await page.click('#delegate-run');
     await page.waitForSelector('#night-scene', { timeout: 120000 });
+    await page.raw.waitForSelector('#night-scene .arena-inside.painted');
     const night = await page.$eval('#night-scene', (e) => ({ state: e.dataset.state, text: e.textContent, label: e.querySelector('svg').getAttribute('aria-label'), anim: e.querySelector('.venue-pic').classList.contains('pv-anim'),
       inside: !!e.querySelector('svg.arena-inside.ai-sellout .ai-sro'), shares: [...e.querySelectorAll('svg.arena-inside [data-share]')].map((x) => x.dataset.share),
       ring: window.getComputedStyle(e.querySelector('.ai-ring')).animationName, scale: e.querySelector('svg').getBoundingClientRect().width / e.querySelector('svg').viewBox.baseVal.width }));
@@ -6034,8 +6055,10 @@ async function checkNightWidths(page, size, count) {
     const contrast = async () => ({ title: await worstContrast(page, tag === 'phone' ? '.campaign.selected .t' : '#scenario-title'),
       premise: await worstContrast(page, '.feature-body .lead'), badge: await worstContrast(page, tag === 'phone' ? '.campaign.selected .cg-len' : '#scenario-badge') });
     // The sandbox is what New Game opens on (D225): its scene is the one revealed first.
+    await page.waitForSelector('.detail .feature-art svg.painted');
     const sandbox0 = { ...(await look()), contrast: await contrast() };
     await page.click('#scenario-road-to-december');
+    await page.waitForSelector('.detail .feature-art svg.painted');
     const road = { ...(await look()), contrast: await contrast(), bulbs: await page.$eval('.feature .pv-bulbs', (e) => window.getComputedStyle(e).animationName) };
     await page.click('.victory summary');
     await page.click('#difficulty-hard');
@@ -7307,7 +7330,7 @@ async function checkNightWidths(page, size, count) {
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.goto(`${PAGE}?arena`);
-    await page.waitForSelector('#arena-preview');
+    await page.waitForFunction(() => document.querySelectorAll('#arena-preview .arena-inside.painted').length === 3);
     // The painted house (BACKLOG 76): each stand's crowd is a layer revealed to its share of the seats (data-share).
     const houses = await page.$$eval('#arena-preview figure', (fs) => fs.map((f) => {
       const share = (c) => Number(f.querySelector(`.${c}`)?.dataset.share ?? 0);
@@ -7329,7 +7352,7 @@ async function checkNightWidths(page, size, count) {
     await titleInfo(page);
     const off = { motion: await page.evaluate(() => document.documentElement.dataset.motion), text: await page.getAttribute('#motion-toggle', 'aria-checked'), pressed: await page.getAttribute('#motion-toggle', 'aria-checked') };
     await page.goto(`${PAGE}?arena`);
-    await page.waitForSelector('#arena-preview');
+    await page.waitForSelector('#ap-c .arena-inside.painted');
     const stillAnim = await page.$eval('#ap-c .ai-g3', (e) => window.getComputedStyle(e).animationName);
     await ctx.close();
     const [light, , sold] = houses;
@@ -7399,6 +7422,7 @@ async function checkNightWidths(page, size, count) {
     await page.reload();
     await continueRun(page);
     await page.waitForSelector('#marquee-change', { timeout: 30000 });
+    await page.raw.waitForSelector('#marquee-change .marquee-swap.painted');
     const mc = await page.evaluate(() => ({
       anim: !!document.querySelector('#marquee-change .pv-anim'), line: document.querySelector('#mc-line')?.textContent ?? '', label: document.querySelector('#marquee-change svg')?.getAttribute('aria-label') ?? '',
       fresh: document.querySelectorAll('#marquee-change .mq-new').length, crate: !!document.querySelector('#marquee-change .mq-crate'), before: !!document.querySelector('#marquee-change + #night-scene'),
@@ -12092,7 +12116,7 @@ async function checkNightWidths(page, size, count) {
       `the promo editor on Normal and Hard: booked before the main event and after the opener, in reading order; flipped and back; needs a place when its bout leaves; costs a match; run, in the results and the Talent file; Hard without numbers; a 0.63.0 save keeps the old line (${JSON.stringify({ normal, hard, old })})`);
   }
   // 171. The painted scenes (BACKLOG 76): the title and the New Game's feature venue draw as the paintings (WebP images
-  // packed in the page), with the scenario's words on the marquee as type; every painted image decodes; at a phone width the
+  // inline for the title and served beside the page for the venue), with the scenario's words on the marquee as type; every painted image decodes; at a phone width the
   // words stay inside the frame; a new game's Fairview building on its world card is painted.
   {
     const { ctx, page, errors } = await fresh(browser);
@@ -12100,7 +12124,8 @@ async function checkNightWidths(page, size, count) {
     const title = await page.evaluate(() => { const s = document.querySelector('.title-art-wrap svg'); return { painted: !!s?.classList.contains('painted'), webp: !!s?.querySelector('image[href^="data:image/webp"]') }; });
     await page.click('#new-game');
     await page.click('#scenario-road-to-december');
-    const desk = await page.evaluate(() => { const s = document.querySelector('.detail .feature-art svg'); return { painted: s.classList.contains('painted'), webp: !!s.querySelector('image[href^="data:image/webp"]'), words: [...s.querySelectorAll('.scene-words')].map((t) => t.textContent).join(' ') }; });
+    await page.waitForSelector('.detail .feature-art svg.painted');
+    const desk = await page.evaluate(() => { const s = document.querySelector('.detail .feature-art svg'); return { painted: s.classList.contains('painted'), webp: !!s.querySelector('image[href*="scenes/"]'), words: [...s.querySelectorAll('.scene-words')].map((t) => t.textContent).join(' ') }; });
     const decoded = await page.evaluate(async () => {
       const hrefs = [...new Set([...document.querySelectorAll('svg.painted image')].map((i) => i.getAttribute('href')))];
       const ok = await Promise.all(hrefs.map((src) => new Promise((done) => { const im = new window.Image(); im.onload = () => done(im.naturalWidth > 0); im.onerror = () => done(false); im.src = src; })));
@@ -12125,7 +12150,8 @@ async function checkNightWidths(page, size, count) {
     await page.waitForSelector('#circuit-card');
     await page.click('#circuit-T-C-venue');
     await page.waitForSelector('#venue-card');
-    const fairview = await page.evaluate(() => { const s = document.querySelector('#venue-art svg'); return { painted: !!s?.classList.contains('painted'), webp: !!s?.querySelector('image[href^="data:image/webp"]'), words: [...(s?.querySelectorAll('.scene-words') ?? [])].map((t) => t.textContent).join(' ') }; });
+    await page.waitForSelector('#venue-art svg.painted');
+    const fairview = await page.evaluate(() => { const s = document.querySelector('#venue-art svg'); return { painted: !!s?.classList.contains('painted'), webp: !!s?.querySelector('image[href*="scenes/"]'), words: [...(s?.querySelectorAll('.scene-words') ?? [])].map((t) => t.textContent).join(' ') }; });
     await ctx.close();
     check(title.painted && title.webp && desk.painted && desk.webp && /LAMPLIGHT/.test(desk.words) && /CLASSIC/.test(desk.words) && decoded.n >= 2 && decoded.bad === 0
       && phone.n >= 2 && phone.inside && phone.width <= 390 && fairview.painted && fairview.webp && /SPORTS ARENA/.test(fairview.words) && errors.length === 0,
@@ -12265,7 +12291,7 @@ async function checkNightWidths(page, size, count) {
   {
     const decodeAll = (page) => page.evaluate(async () => {
       const papers = [...document.querySelectorAll('.tw-wall.papered')].map((w) => (window.getComputedStyle(w).backgroundImage.match(/url\("(.*)"\)/) ?? [])[1]);
-      const hrefs = [...new Set([...document.querySelectorAll('svg image')].map((i) => i.getAttribute('href')).concat(papers).filter((h) => h?.startsWith('data:image/webp')))];
+      const hrefs = [...new Set([...document.querySelectorAll('svg image')].map((i) => i.getAttribute('href')).concat(papers).filter((h) => h?.includes('scenes/')))];
       const ok = await Promise.all(hrefs.map((src) => new Promise((done) => { const im = new window.Image(); im.onload = () => done(im.naturalWidth > 0); im.onerror = () => done(false); im.src = src; })));
       return { n: hrefs.length, bad: ok.filter((x) => !x).length };
     });
@@ -12277,9 +12303,13 @@ async function checkNightWidths(page, size, count) {
     if (await a.page.$('#intro-close')) await a.page.click('#intro-close');
     await toWeek(a.page);
     await a.page.toStep('#champion-wall');
+    await a.page.waitForFunction(() => {
+      const wall = document.querySelector('#champion-wall .tw-wall');
+      return wall?.querySelector('.wall-place.painted') && getComputedStyle(wall).backgroundImage.includes('/scenes/wallpaper.');
+    });
     const bare = await a.page.evaluate(() => {
       const w = document.querySelector('#champion-wall .tw-wall'), s = document.querySelector('#champion-wall svg.wall-place');
-      return { papered: !!w?.classList.contains('papered'), bg: /url\("data:image\/webp/.test(w?.getAttribute('style') ?? ''), painted: !!s?.classList.contains('painted'), webp: !!s?.querySelector('image[href^="data:image/webp"]') };
+      return { papered: !!w?.classList.contains('papered'), bg: getComputedStyle(w).backgroundImage.includes('/scenes/wallpaper.'), painted: !!s?.classList.contains('painted'), webp: !!s?.querySelector('image[href*="scenes/"]') };
     });
     const bareDecode = await decodeAll(a.page);
     // at a phone width the papered wall stays the picture's width, so no tiled paper shows beside the painted place
@@ -12303,9 +12333,13 @@ async function checkNightWidths(page, size, count) {
     await runCards(page);
     await page.waitForSelector('#title-wall', { timeout: 120000 });
     await page.keyboard.press('Escape');
+    await page.waitForFunction(() => {
+      const wall = document.querySelector('#title-wall .tw-wall');
+      return wall?.querySelector('.tw-new .champion-photo.painted') && getComputedStyle(wall).backgroundImage.includes('/scenes/wallpaper.');
+    });
     const photo = await page.evaluate(() => {
       const w = document.querySelector('#title-wall .tw-wall'), s = document.querySelector('#title-wall .tw-new svg.champion-photo');
-      return { papered: !!w?.classList.contains('papered'), painted: !!s?.classList.contains('painted'), frame: !!s?.querySelector('image[href^="data:image/webp"]'),
+      return { papered: !!w?.classList.contains('papered'), painted: !!s?.classList.contains('painted'), frame: !!s?.querySelector('image[href*="scenes/"]'),
         swing: !!s?.querySelector('.ch-frame'), plate: [...(s?.querySelectorAll('.scene-words') ?? [])].map((t) => t.textContent).join(' '), name: document.querySelector('#tw-name')?.textContent ?? '' };
     });
     const photoDecode = await decodeAll(page);
@@ -12316,7 +12350,7 @@ async function checkNightWidths(page, size, count) {
     await page.waitForSelector('#file-dialog.show-file[open] #sf-cards');
     const card = await page.evaluate(() => {
       const s = document.querySelector('.pc-item svg.pc-front'), pat = s?.querySelector('pattern[id^="pcs"]');
-      return { stock: !!pat?.querySelector('image[href^="data:image/webp"]'), filled: !!pat && !!s.querySelector(`rect[fill="url(#${pat.id})"]`) };
+      return { stock: !!pat?.querySelector('image[href*="scenes/"]'), filled: !!pat && !!s.querySelector(`rect[fill="url(#${pat.id})"]`) };
     });
     const cardDecode = await decodeAll(page);
     await ctx.close();
@@ -17666,6 +17700,7 @@ async function checkNightWidths(page, size, count) {
     await toWeek(page);
     await ahead();
     await broadcastWeek('first');
+    await page.raw.waitForSelector('.tv-parlor.painted image[href*="scenes/tv-parlor."]', { state: 'attached' });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(200);
     const first = await page.evaluate(() => {
@@ -20379,6 +20414,7 @@ async function checkNightWidths(page, size, count) {
       await toWeek(page);
       kind = await page.$eval('#week-turn', (e) => e.dataset.kind).catch(() => null);
     }
+    await page.raw.waitForSelector('#week-turn .road-scene.painted');
     const look = () => page.evaluate(() => {
       const turn = document.getElementById('week-turn'), svg = turn?.querySelector('svg.road-scene');
       if (!turn || !svg) return null;
@@ -25145,8 +25181,8 @@ async function checkNightWidths(page, size, count) {
       return at > 0 && text.includes(file.slice(0, at).split('-----')[0].trim()) && text.includes(file.slice(at));
     });
     check(complete && (text.match(/SIL OPEN FONT LICENSE/g) ?? []).length === 1
-      && fs.statSync(path.join(__dirname, '../dist/payoff.html')).size <= 4.5 * 1024 * 1024,
-      'The offline page fits 4.5 MiB with all ten copyright notices and one full copy of the common font terms');
+      && fs.statSync(path.join(__dirname, '../dist/payoff.html')).size <= 3 * 1024 * 1024,
+      'The offline page fits 3 MiB with all ten copyright notices and one full copy of the common font terms');
     await ctx.close();
   }
   // 410. Two editors, including a tab that missed the storage event while it was away.
@@ -25495,33 +25531,175 @@ async function checkNightWidths(page, size, count) {
     await ctx.close();
   }
   // 433. The published page alone plays from disk, without its portrait folder, and opens on the title with no opening.
+  await withLitePage(browser, async (page, errors) => {
+    await page.raw.waitForSelector('#new-game');
+    await new Promise((r) => setTimeout(r, 300));
+    check(!(await page.raw.$('#intro-overlay')), 'The lite page from disk opens on the title with no opening sequence');
+    await openPortraitGame(page);
+    await page.raw.click('#tab-roster');
+    const flat = await flatRoster(page);
+    await openFaceOff(page);
+    check(flat && await page.locator('#home .face-off .fo-bust svg').count() === 2 && !errors.length,
+      'The lite page from disk plays with drawn roster and face-off portraits and no script errors (' + errors.join(', ') + ')');
+  }, { intro: true });
+  // 500. The index links the same WebPs beside the lite and hosted pages. Only the title pair travels inside.
   {
-    const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'payoff-lite-'));
-    const file = path.join(dir, 'payoff.html');
-    fs.copyFileSync(path.join(__dirname, '../dist/payoff.html'), file);
-    const ctx = await browser.newContext({ intro: true });
-    const page = shimResults(await ctx.newPage());
-    const errors = [];
-    try {
-      page.on('pageerror', e => errors.push(String(e)));
-      page.on('console', m => {
-        if (m.type() === 'error' && !m.location().url.includes('/portraits/')) errors.push(m.location().url + ' ' + m.text());
-      });
-      await page.goto(require('node:url').pathToFileURL(file).href);
-      await page.raw.waitForSelector('#new-game');
-      await new Promise((r) => setTimeout(r, 300));
-      const opening = await page.raw.$('#intro-overlay');
-      check(!opening, 'The lite page from disk opens on the title with no opening sequence');
-      await openPortraitGame(page);
-      await page.raw.click('#tab-roster');
-      const flat = await flatRoster(page);
-      await openFaceOff(page);
-      check(flat && await page.locator('#home .face-off .fo-bust svg').count() === 2 && !errors.length,
-        'The lite page from disk plays with drawn roster and face-off portraits and no script errors (' + errors.join(', ') + ')');
-    } finally {
-      await ctx.close();
-      fs.rmSync(dir, { recursive: true, force: true });
+    const { ctx, page, errors } = await fresh(browser);
+    const index = await page.evaluate(() => {
+      const { scenes } = JSON.parse(document.querySelector('#scene-data').textContent);
+      const inline = [], paths = [];
+      for (const s of scenes) {
+        for (const url of [s.base, ...Object.values(s.variants), ...Object.values(s.layers).map(l => l.href)]) {
+          if (url.startsWith('data:image/webp;base64,')) inline.push(s.id);
+          else paths.push(url);
+        }
+      }
+      return { inline, paths };
+    });
+    const dist = path.join(__dirname, '../dist');
+    const pictures = await page.evaluate(async paths => Promise.all(paths.map(async url => {
+      const img = new Image();
+      img.src = url;
+      return img.decode().then(() => img.naturalWidth > 0, () => false);
+    })), index.paths);
+    const files = dir => fs.readdirSync(path.join(dir, 'scenes')).map(name => 'scenes/' + name).sort().join();
+    const same = index.paths.length && [dist, path.join(dist, 'site')].every(dir => files(dir) === [...new Set(index.paths)].sort().join())
+      && index.paths.every(f => fs.readFileSync(path.join(dist, f)).equals(fs.readFileSync(path.join(dist, 'site', f))));
+    check(index.inline.sort().join() === 'title,title-tall' && same && pictures.every(Boolean) && !errors.length,
+      'Both page folders have the complete set of decodable scene files and only the title paintings are inline');
+    await ctx.close();
+  }
+  // 501. A fresh Road season shows the painted road, the paper stock and the Saturday crowd.
+  for (const blocked of [false, true]) {
+    const { ctx, page, errors } = await fresh(browser);
+    const attempts = [], cache = new Set();
+    if (blocked) await page.route('**/scenes/*', route => { attempts.push(route.request().url()); return route.abort(); });
+    page.on('response', r => { if (r.url().includes('/scenes/')) cache.add(r.headers()['cache-control']); });
+    await page.reload();
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (!blocked) await page.waitForFunction(() => getComputedStyle(document.body).backgroundImage.includes('/scenes/card-stock.'));
+    const stock = await page.evaluate(() => getComputedStyle(document.body).backgroundImage);
+    let road = false;
+    for (let k = 0; k < 3 && !road; k++) {
+      await page.click('#delegate-run');
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await toWeek(page);
+      if (!await page.raw.$('#week-turn .road-scene')) continue;
+      if (!blocked) await page.raw.waitForSelector('#week-turn .road-scene.painted', { timeout: 5000 }).catch(() => {});
+      road = await page.$eval('#week-turn', (t, flat) => {
+        const s = t.querySelector('svg.road-scene');
+        return /^On the road: .+ in .+, .+/.test(s.getAttribute('aria-label')) && !!t.querySelector('figcaption b')?.textContent &&
+          (flat ? !s.querySelector('image') && !!s.querySelector('rect') : !!s.querySelector('image[href*="scenes/road."]') && s.querySelectorAll('.scene-words').length === 3);
+      }, blocked);
     }
+    await page.waitForSelector('#confirm-owner');
+    await playTo(page, 43);
+    await page.click('#confirm-owner');
+    await page.click('#delegate-run');
+    await page.waitForSelector('#night-scene', { timeout: 120000 });
+    if (!blocked) await page.raw.waitForSelector('#night-scene .arena-inside.painted', { timeout: 5000 }).catch(() => {});
+    const house = await page.$eval('#night-scene', (n, flat) => {
+      const s = n.querySelector('svg.arena-inside');
+      return /Inside the .+ arena/.test(s.getAttribute('aria-label')) && !!n.querySelector('.ns-house')?.textContent &&
+        (flat ? !s.querySelector('image') && !!s.querySelector('rect') : !!s.querySelector('image[href*="scenes/arena-inside."]') && !!s.querySelector('.ai-ring'));
+    }, blocked);
+    const files = blocked ? stock === 'none' && attempts.length > 3 && new Set(attempts).size === attempts.length
+      : stock.includes('/scenes/card-stock.') && cache.size === 1 && cache.has('public, max-age=31536000, immutable');
+    check(files && road && house && !errors.length, (blocked
+      ? 'Missing scenes leave the paper plain, road and arena drawn with their words, and the week playable without retries'
+      : 'The road, Saturday crowd and card stock appear from year-cached files in a fresh game') + JSON.stringify({ files, road, house, errors }));
+    await ctx.close();
+  }
+  // 502. A slow snowy venue changes in place while the same control stays focused and the page stays scrolled.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    let release;
+    const hold = new Promise(resolve => { release = resolve; });
+    await page.route('**/scenes/*', async route => { await hold; await route.continue(); });
+    await page.setViewportSize({ width: 390, height: 535 });
+    await page.click('#new-game');
+    await page.click('#scenario-road-to-december');
+    const control = await page.raw.$('#scenario-road-to-december');
+    const top = await control.evaluate(el => { el.focus(); window.scrollTo(0, 90); return window.scrollY; });
+    const flat = await page.$eval('.detail .feature-art svg', s => !s.querySelector('image') && !!s.querySelector('rect') && /Lamplight Classic/.test(s.getAttribute('aria-label')));
+    release();
+    const painted = await page.waitForFunction(() => {
+      const s = document.querySelector('.detail .feature-art svg.painted');
+      return !!s?.querySelector('image[href*="scenes/harbor-venue-snow."]') && s.textContent.includes('LAMPLIGHT');
+    }, null, { timeout: 5000 }).then(() => true, () => false);
+    const steady = await control.evaluate((el, y) => document.activeElement === el && window.scrollY === y, top);
+    check(flat && painted && steady && top > 0 && !errors.length,
+      'The snowy marquee replaces the drawing without moving focus or scroll ' + JSON.stringify({ flat, painted, steady, top, errors }));
+    await ctx.close();
+  }
+  // 503. Both opening paintings decode with all external scenes blocked.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.route('**/scenes/*', route => route.abort());
+    for (const [width, height, id] of [[390, 844, 'title'], [1024, 768, 'title-tall']]) {
+      await page.setViewportSize({ width, height });
+      await page.reload();
+      const painted = await page.evaluate(async key => {
+        const src = document.querySelector('.title-art-wrap .painted image')?.getAttribute('href');
+        const entry = JSON.parse(document.querySelector('#scene-data').textContent).scenes.find(s => s.id === key);
+        if (!src?.startsWith('data:image/webp;') || src !== entry.base) return false;
+        const img = new Image();
+        img.src = src;
+        await img.decode();
+        return img.naturalWidth > 0;
+      }, id);
+      check(painted && !errors.length, 'The ' + id + ' painting appears without the scenes folder');
+    }
+    await ctx.close();
+  }
+  // 504. A host returning its HTML page for a missing file leaves the drawing in place.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    let hits = 0;
+    await page.route('**/scenes/harbor-venue-snow.*', route => {
+      hits++;
+      return route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>Payoff</title>' });
+    });
+    await page.click('#new-game');
+    await page.click('#scenario-road-to-december');
+    await page.click('#scenario-promotion-1952');
+    await page.click('#scenario-road-to-december');
+    const flat = await page.$eval('.detail .feature-art svg', s => !s.querySelector('image') && !!s.querySelector('rect') && /Lamplight Classic/.test(s.getAttribute('aria-label')));
+    check(flat && hits === 1 && !errors.length, 'A 200 HTML fallback leaves a drawn marquee and is never requested twice');
+    await ctx.close();
+  }
+  // 505. The standalone lite page plays with a painted title, a drawn venue and a plain Office.
+  await withLitePage(browser, async (page, errors) => {
+    const title = await page.locator('.title-art.painted image[href^="data:image/webp"]').count();
+    await page.click('#new-game');
+    await page.click('#scenario-road-to-december');
+    const venue = await page.$eval('.feature-art svg', s => !!s.querySelector('rect') && !s.querySelector('image') && /Lamplight Classic/.test(s.getAttribute('aria-label')));
+    await page.click('#start-scenario, #start-promotion');
+    await page.raw.waitForSelector('#home .big-panel', { timeout: 60000 });
+    const plain = await page.$eval('#home .big-panel', el => [document.body, el].every(e => getComputedStyle(e).backgroundImage === 'none'));
+    if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
+    await page.raw.click('[data-week-button]');
+    await page.raw.waitForSelector('dialog.panel[open] #confirm-owner');
+    check(title === 1 && venue && plain && !errors.length, 'The lite game plays from disk with a painted title, a flat marquee and no script errors (' + errors.join(', ') + ')');
+  });
+  // 506. A failed standing row does not prevent a smaller crowd from appearing.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    let tries = 0;
+    await page.route('**/scenes/arena-inside-sro.*', route => { tries++; return route.abort(); });
+    await page.goto(PAGE + '?arena');
+    await page.raw.waitForSelector('#ap-b .arena-inside.painted');
+    await page.click('#ap-replay');
+    const houses = await page.$$eval('#arena-preview figure', rows => rows.map(row => {
+      const s = row.querySelector('svg');
+      return s.classList.contains('painted') && !!s.querySelector('image') ? 'painted'
+        : !s.querySelector('image') && !!s.querySelector('rect') && !!s.getAttribute('aria-label') ? 'flat' : 'missing';
+    }));
+    check(houses.join() === 'painted,painted,flat' && tries === 1 && !errors.length,
+      'One missing sellout layer keeps only the sellout drawn, including on replay');
+    await ctx.close();
   }
   // 460. Rotation keeps each tab, both pairs of price buttons and View feud individually tappable.
   {

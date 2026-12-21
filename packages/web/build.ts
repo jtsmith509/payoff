@@ -10,7 +10,7 @@ import { copyFileSync, existsSync, statSync, mkdirSync, readFileSync, readdirSyn
 import { execSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkPageBudget, checkPortraitBudget, packPortraits, packScenes, SCENE_BUDGET } from './art/pack';
+import { checkPageBudget, checkPortraitBudget, checkSceneBudget, packPortraits, packScenes } from './art/pack';
 
 const here = dirname(fileURLToPath(import.meta.url));
 /** The commit this build is made from (D176): Workers Builds names it; locally, git does. Shown on the title and sent with reports. */
@@ -80,15 +80,13 @@ const licences = [
   // fflate (MIT) packs a promotion's save: its deflate and inflate are bundled into the script, so its licence travels too.
   `fflate\n\n${readFileSync(join(here, '../../third-party/fflate/LICENSE'), 'utf8').trim()}`,
 ].join('\n\n----\n\n').replace(/<\//g, '<\\/');
-// The painted scenes (BACKLOG 76): each base, variant and layer as a data URL, read once by the page (src/scenes.ts).
-// They go ahead of the script: the title screen draws them in the first render, while the page is still being read.
+// The inline scene index includes the two title paintings for the first render (I397).
 const scenes = packScenes(join(here, 'art/scenes/derived'));
-if (scenes.length > SCENE_BUDGET) throw new Error(`packed scenes are ${scenes.length} bytes, over the 1.25 MiB budget (${SCENE_BUDGET})`);
 // Keep the source styles documented and the offline page within its size budget.
 const styled = shell.replace('/* UI */', () => uiCss).replace(/<style>([\s\S]*?)<\/style>/, (_, css: string) =>
   `<style>${fontFaces}\n${transformSync(css, { loader: 'css', minifyWhitespace: true }).code}</style>`);
 const portraits = packPortraits(join(here, 'art/portraits/derived'));
-const page = styled.replace('<!-- SCRIPT -->', () => `<script type="application/json" id="scene-data">${scenes}</script>\n<script>${js}</script>`)
+const page = styled.replace('<!-- SCRIPT -->', () => `<script type="application/json" id="scene-data">${scenes.json}</script>\n<script>${js}</script>`)
   + `\n<script type="text/plain" id="font-licences">\n${licences}\n</script>\n`
   // Portrait keys and traits stay inline. The heads and busts ship beside the page (I393).
   + `<script type="application/json" id="portrait-data">${portraits.json}</script>\n`
@@ -167,6 +165,9 @@ writeFileSync(join(siteDir, '_headers'), `/*
   Permissions-Policy: camera=(), microphone=(), geolocation=(), interest-cohort=()
   X-Robots-Tag: noindex, nofollow
 
+/scenes/*
+  Cache-Control: public, max-age=31536000, immutable
+
 /portraits/*
   Cache-Control: public, max-age=31536000, immutable
 
@@ -194,6 +195,7 @@ function ship(name: string, files: { src: string; name: string }[]): number {
   return bytes;
 }
 checkPortraitBudget(ship('portraits', portraits.files));
+checkSceneBudget(ship('scenes', scenes.files));
 for (const [name, dir, ext] of [['finishes', 'art/finishes/derived', '.webp'], ['flashes', 'art/flashes/derived', '.webp'], ['sounds', 'art/sounds/b', '.mp3'], ['intro', 'art/intro/derived', '.webp']] as const) {
   const src = join(here, dir);
   ship(name, readdirSync(src).filter(f => f.endsWith(ext)).map(f => ({ src: join(src, f), name: f })));

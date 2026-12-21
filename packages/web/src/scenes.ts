@@ -5,6 +5,7 @@
  * Pure: strings in, strings out.
  */
 import { esc } from './art';
+import { artBase } from './finish-load';
 
 export interface SceneTextBox { box: readonly [number, number, number, number]; ink: string; ground: string; vertical?: boolean }
 export interface SceneEntry {
@@ -19,12 +20,25 @@ export interface SceneEntry {
 }
 
 /** The scenes the page carries, by id: none when the block is missing, broken or another version. */
-export function readSceneData(doc: { getElementById(id: string): { textContent: string | null } | null } | null): ReadonlyMap<string, SceneEntry> {
+export function readSceneData(
+  doc: { getElementById(id: string): { textContent: string | null } | null } | null,
+  loc: { hostname: string; pathname?: string } = { hostname: '' },
+): ReadonlyMap<string, SceneEntry> {
   const map = new Map<string, SceneEntry>();
   try {
     const data = JSON.parse(doc?.getElementById('scene-data')?.textContent ?? '') as { version?: unknown; scenes?: unknown };
     if (data.version !== 1 || !Array.isArray(data.scenes)) return map;
-    for (const s of data.scenes as SceneEntry[]) if (s && typeof s.id === 'string' && typeof s.base === 'string') map.set(s.id, s);
+    const folder = artBase(loc, 'scenes');
+    const path = (url: string) => url.replace(/^scenes\//, folder);
+    for (const s of data.scenes as SceneEntry[]) {
+      if (!s || typeof s.id !== 'string' || typeof s.base !== 'string') continue;
+      if (folder === 'scenes/' || s.base.startsWith('data:')) { map.set(s.id, s); continue; }
+      map.set(s.id, {
+        ...s, base: path(s.base),
+        variants: Object.fromEntries(Object.entries(s.variants).map(([k, v]) => [k, path(v)])),
+        layers: Object.fromEntries(Object.entries(s.layers).map(([k, l]) => [k, { ...l, href: path(l.href) }])),
+      });
+    }
   } catch { /* no scenes: every scene draws in pixels */ }
   return map;
 }

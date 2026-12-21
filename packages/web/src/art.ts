@@ -140,13 +140,33 @@ export function paintedBust(id: string): string | null { return paintedSource?.(
 export function setPaintedSource(fn: PaintedSource | null): void {
   paintedSource = fn;
 }
+let sceneReady: ((url: string) => boolean) | undefined;
 let sceneSource: ((id: string) => SceneEntry | null) | null = null;
 /** Where painted scenes come from (BACKLOG 76, scenes): the page sets it at load; null draws every scene in pixels. */
-export function setSceneSource(fn: ((id: string) => SceneEntry | null) | null): void {
+export function setSceneSource(fn: ((id: string) => SceneEntry | null) | null, ready?: (url: string) => boolean): void {
+  sceneReady = ready;
   sceneSource = fn;
 }
 /** The painted scene `id`, when the page carries it. */
 export const sceneOf = (id: string): SceneEntry | null => sceneSource?.(id) ?? null;
+/**
+ * Look up geometry independently of loading. Ask for all visible files together so one missing layer
+ * keeps the existing drawing, and a missing winter painting never hides the ordinary one.
+ */
+function paintedScene(id: string, variant?: string, layers?: string[]): SceneEntry | null {
+  const sc = sceneOf(id);
+  if (!sc) return null;
+  const base = variant ? sc.variants[variant] ?? sc.base : sc.base;
+  if (sceneReady) {
+    let ready = sceneReady(base);
+    for (const name of layers ?? Object.keys(sc.layers)) {
+      const layer = sc.layers[name];
+      if (layer && !sceneReady(layer.href)) ready = false;
+    }
+    if (!ready) return null;
+  }
+  return base === sc.base ? sc : { ...sc, base };
+}
 /** Each painted scene's masks and filters get their own IDs, so two copies on one screen never share one. */
 let sceneCount = 0;
 /** A painted picture, the scene's full size at the origin (a base, a variant or a layer: all share the base's size). */
@@ -321,13 +341,13 @@ export const TALL_TITLE_QUERY = '(orientation: landscape) and (max-aspect-ratio:
  * and its right 42% is the menu's; without that painting it is the strip.
  */
 export function titleArtSvg(variant: 'strip' | 'tall' = 'strip'): string {
-  const tall = variant === 'tall' ? sceneOf('title-tall') : null;
+  const tall = variant === 'tall' ? paintedScene('title-tall') : null;
   if (tall) {
     // The slice is centred (YMid is 50%); cutting the top 8 units centres it near 53% on 4:3 to 16:9 boxes, the steps kept.
     return `<svg class="title-art painted tall" viewBox="0 8 680 502" preserveAspectRatio="xMinYMid slice" aria-hidden="true" focusable="false">`
       + `<image href="${tall.base}" x="0" y="0" width="680" height="510" preserveAspectRatio="none"/></svg>`;
   }
-  const sc = sceneOf('title');
+  const sc = paintedScene('title');
   if (sc) {
     // The whole painting, its right 42% left quiet for the wordmark the title screen lays over it (SCENE-BRIEF; the
     // owner, 2026-12-14: "Go with PAYOFF on the painting"). Sliced from the left, so a phone's narrower box keeps the ring.
@@ -364,7 +384,7 @@ export function clippingPhotoSvg(_key: string, subjects: ReadonlyArray<{ id: str
   const pat = `ht${++clipCount}`;
   const two = subjects.slice(0, 2);
   const faces = two.map((s, k) => `<svg x="${k === 0 ? 26 : 104}" y="10" width="70" height="70" viewBox="0 0 64 64">${portraitSvg(s.id, 70, s).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg>`).join('');
-  const sc = sceneOf('clipping-apron');
+  const sc = paintedScene('clipping-apron');
   // painted (BACKLOG 76, scenes batch 4): the apron, the bottom rope and the post, printed in the paper's greys
   const backdrop = sc ? `<g style="filter: grayscale(1) contrast(1.1)"><image href="${sc.base}" x="0" y="0" width="200" height="110" preserveAspectRatio="none"/></g>`
     : '<rect width="200" height="110" fill="#d9d4c8"/><path d="M0 84h200v26H0z" fill="#b9b2a3"/><path d="M0 74h200M0 80h200" stroke="#8d877b" stroke-width="1.6"/>';
@@ -423,7 +443,7 @@ const F = 'font-family="Big Shoulders Display, Arial Narrow, sans-serif" font-we
  * sheet's own oxblood (viewBox 600×104). Decoration: the bill above it carries every fact.
  */
 export function classicSkylineSvg(): string {
-  const sc = sceneOf('classic-skyline');
+  const sc = paintedScene('classic-skyline');
   // painted (BACKLOG 76, scenes batch 4): the letterpress skyline, cream and brass on alpha, at the strip's own size
   if (sc) return `<svg class="sf-skyline painted" viewBox="0 0 600 104" preserveAspectRatio="xMidYMax meet" aria-hidden="true" focusable="false"><image href="${sc.base}" x="0" y="0" width="600" height="104" preserveAspectRatio="none"/></svg>`;
   return `<svg class="sf-skyline" viewBox="0 0 600 104" preserveAspectRatio="xMidYMax meet" aria-hidden="true" focusable="false">${skyline(600, 78, 0.72)}${water(600, 78, 0.72)}</svg>`;
@@ -455,7 +475,7 @@ export function classicPosterSvg(p: PosterInfo, variant: 'wide' | 'tall' | 'tile
   const W = tall ? 600 : 1000, H = tall ? 800 : 300;
   const id = `ht-${variant}`;
   // painted (BACKLOG 76, scenes batch 4): the letterpress sheet as the paper, the painted skyline at the foot
-  const sheet = sceneOf('classic-sheet'), sky = sceneOf('classic-skyline');
+  const sheet = paintedScene('classic-sheet'), sky = paintedScene('classic-skyline');
   const sid = `cs-${variant}-${++sheetCount}`;
   const paper = sheet
     ? `<defs><pattern id="${sid}" width="256" height="256" patternUnits="userSpaceOnUse"><image href="${sheet.base}" x="0" y="0" width="256" height="256" preserveAspectRatio="none"/></pattern></defs><rect width="${W}" height="${H}" fill="url(#${sid})"/>`
@@ -669,7 +689,7 @@ function pixelSnow(r: () => number, w: number, h: number, n: number): string {
 function paintedVenue(sc: SceneEntry, v: VenueSceneInfo): string {
   const W = v.width ?? 160;
   let s = `<svg class="venue-scene vs-${v.state} painted" viewBox="0 0 ${W} 90" preserveAspectRatio="xMinYMax slice" role="img" aria-label="${esc(v.label)}">`;
-  s += sceneImage(v.snow ? sc.variants.snow ?? sc.base : sc.base, sc);
+  s += sceneImage(sc.base, sc);
   s += sceneLayer(sc, 'bulbs', 'pv-bulbs') + sceneLayer(sc, 'walker-1', 'pv-walk') + sceneLayer(sc, 'walker-2', 'pv-walk');
   s += sceneWords(sc, 'marquee-1', v.top) + sceneWords(sc, 'marquee-2', v.bill) + sceneWords(sc, 'blade', 'ARENA');
   if (v.snow) s += softSnow(seeded(`venue-snow:${v.key}`), W, 90);
@@ -685,7 +705,7 @@ function paintedVenue(sc: SceneEntry, v: VenueSceneInfo): string {
  * `pv-bulbs` and `pv-walk` classes for a half-second reveal (the page animates them; the last frame is the still).
  */
 export function harborVenueSvg(v: VenueSceneInfo): string {
-  const sc = sceneOf('harbor-venue');
+  const sc = paintedScene('harbor-venue', v.snow ? 'snow' : undefined);
   if (sc && (v.width ?? 160) <= sc.units[0]) return paintedVenue(sc, v);
   const r = seeded(`venue:${v.key}`);
   const open = v.state === 'strong' || v.state === 'sellout';
@@ -855,8 +875,12 @@ export function sectionShares(v: ArenaInsideInfo): { ringside: number; side: num
   return { ringside: share([0]), side: share([1]), far: share([2, 3]), sro: state === 'sellout', cheer: state === 'sellout' || state === 'strong' };
 }
 export function arenaInsideSvg(v: ArenaInsideInfo): string {
-  const sc = sceneOf('arena-inside');
-  if (sc) return paintedArena(sc, v);
+  const shares = sectionShares(v);
+  const layers = ['ringlight'];
+  for (const [name, visible] of Object.entries(shares)) if (visible) layers.push(name);
+  if (v.belt) layers.push('belt');
+  const sc = paintedScene('arena-inside', undefined, layers);
+  if (sc) return paintedArena(sc, v, shares);
   const { r, state, seats, filled } = arenaHouse(v);
   let s = `<svg class="venue-scene arena-inside ai-${state}" viewBox="0 0 200 90" preserveAspectRatio="xMidYMid slice" shape-rendering="crispEdges" role="img" aria-label="${esc(v.label)}">`;
   // the hall: dark walls, the back rail, the floor
@@ -915,9 +939,9 @@ export function arenaInsideSvg(v: ArenaInsideInfo): string {
  * back rail; a strong house or a sellout cheers; the belt sits at ringside on a crowning night. The reveal's classes are
  * the pixel interior's (`ai-dim`, `ai-ring`, `ai-g0`, `ai-g1`, `ai-g3`, `ai-sro`, `ai-cheer`, `ai-flash`, `ai-belt`).
  */
-function paintedArena(sc: SceneEntry, v: ArenaInsideInfo): string {
+function paintedArena(sc: SceneEntry, v: ArenaInsideInfo, sh: ReturnType<typeof sectionShares>): string {
   const [W, H] = sc.units;
-  const sh = sectionShares(v), state = venueState(v.attendance, v.capacity), n = ++sceneCount, pad = 4;
+  const state = venueState(v.attendance, v.capacity), n = ++sceneCount, pad = 4;
   let defs = `<filter id="sf${n}" filterUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><feGaussianBlur stdDeviation="2"/></filter>`;
   const section = (name: string, cls: string, share: number, from: 'centre' | 'right' | 'bottom') => {
     const layer = sc.layers[name];
@@ -973,11 +997,11 @@ export interface RoadSceneInfo {
  * the still has the car pulled up by the sign).
  */
 export function roadSceneSvg(v: RoadSceneInfo): string {
-  const sc = sceneOf('road');
+  const sc = paintedScene('road', v.snow ? 'snow' : undefined);
   if (sc) {
     // painted (BACKLOG 76, scenes): the car and its beam drive in together, as the pixels' `rd-car` group does
     return `<svg class="venue-scene road-scene painted" viewBox="0 0 ${sc.units[0]} ${sc.units[1]}" preserveAspectRatio="xMaxYMid slice" role="img" aria-label="${esc(v.label)}">`
-      + sceneImage(v.snow ? sc.variants.snow ?? sc.base : sc.base, sc)
+      + sceneImage(sc.base, sc)
       + `<g class="rd-car">${sceneLayer(sc, 'beam', 'rd-beam')}${sceneLayer(sc, 'car')}</g>`
       + `${sceneWords(sc, 'route', v.hall ? [v.day, v.town, v.hall] : [v.day, v.town])}</svg>`;
   }
@@ -1036,7 +1060,8 @@ export interface MarqueeSwapInfo {
  * below), `mq-new` (each new letter going up in turn, `--i` its order) and `mq-crate`; the still is the last frame.
  */
 export function marqueeSwapSvg(v: MarqueeSwapInfo): string {
-  const sc = sceneOf('marquee-close');
+  const change = v.left.now !== undefined || v.right.now !== undefined;
+  const sc = paintedScene('marquee-close', undefined, change ? undefined : []);
   if (sc) return paintedMarquee(sc, v);
   const r = seeded(`marquee:${v.key}`);
   const W = 150, H = 60;
@@ -1154,11 +1179,11 @@ const SH = {
  */
 export function smallHallSvg(v: { key: string; label: string; width?: number; snow?: boolean }): string {
   const W = v.width ?? 160;
-  const sc = sceneOf('small-hall');
+  const sc = paintedScene('small-hall', v.snow ? 'snow' : undefined);
   if (sc && W <= sc.units[0]) {
     // painted (BACKLOG 76, scenes): the same frame and crop, its sign and letter board set by the game
     return `<svg class="venue-scene hall-scene painted" viewBox="0 0 ${W} 90" preserveAspectRatio="xMinYMax slice" role="img" aria-label="${esc(v.label)}">`
-      + sceneImage(v.snow ? sc.variants.snow ?? sc.base : sc.base, sc)
+      + sceneImage(sc.base, sc)
       + sceneWords(sc, 'sign', 'CIVIC HALL') + sceneWords(sc, 'letter-board', ['OPENING', 'NIGHT'])
       + `${v.snow ? softSnow(seeded(`hall-snow:${v.key}`), W, 90) : ''}</svg>`;
   }
@@ -1232,7 +1257,7 @@ const CH = {
  * nail and fires `ch-flash` once; the still hangs level.
  */
 export function championPhotoSvg(id: string, o: PortraitOptions, label: string, plate = ''): string {
-  const frame = sceneOf('champion-frame');
+  const frame = paintedScene('champion-frame');
   if (frame) return paintedChampionPhoto(frame, id, o, label, plate);
   const portrait = inkPortraitSvg(id, 72, o, CH.ink, CH.paper).replace('<svg class="ink-portrait"', '<svg x="14" y="22"');
   let s = `<svg class="champion-photo" viewBox="0 0 100 134" role="img" aria-label="${esc(label)}">`;
@@ -1287,9 +1312,9 @@ function paintedChampionPhoto(sc: SceneEntry, id: string, o: PortraitOptions, la
  * is announced it hangs from the nail by its strap, the plate at the bottom of the loop, waiting for its first champion.
  */
 export function wallPlaceSvg(belt: boolean, label: string): string {
-  const sc = sceneOf('wall-bare');
+  const sc = paintedScene('wall-bare', belt ? 'belt' : undefined);
   // painted (BACKLOG 76, scenes batch 4): the wallpaper, the nail and the paler patch; the belt hangs in its variant
-  if (sc) return `<svg class="wall-place painted" viewBox="0 0 ${sc.units[0]} ${sc.units[1]}" role="img" aria-label="${esc(label)}">${sceneImage(belt ? (sc.variants.belt ?? sc.base) : sc.base, sc)}</svg>`;
+  if (sc) return `<svg class="wall-place painted" viewBox="0 0 ${sc.units[0]} ${sc.units[1]}" role="img" aria-label="${esc(label)}">${sceneImage(sc.base, sc)}</svg>`;
   let s = `<svg class="wall-place" viewBox="0 0 100 134" role="img" aria-label="${esc(label)}">`;
   s += `<rect x="4" y="12" width="92" height="118" fill="#fff" opacity=".07"/><rect x="4.5" y="12.5" width="91" height="117" fill="none" stroke="#000" stroke-opacity=".1"/>`;
   if (belt) {
@@ -1316,7 +1341,7 @@ export function courierPhotoSvg(subjects: ReadonlyArray<{ id: string } & Portrai
     const svg = inkPortraitSvg(s.id, 104, s, INK, PAPER).replace('<svg class="ink-portrait"', `<svg x="${flip ? 0 : x}" y="20"`);
     return flip ? `<g transform="translate(${x + 104} 0) scale(-1 1)">${svg}</g>` : svg;
   };
-  const sc = sceneOf('courier-ring');
+  const sc = paintedScene('courier-ring');
   // painted (BACKLOG 76, scenes): the ring photograph replaces the drawn backdrop, the lights and the ropes
   const backdrop = sc ? `<image href="${sc.base}" x="0" y="0" width="240" height="140" preserveAspectRatio="xMidYMid slice"/>`
     : `<rect width="240" height="140" fill="${INK}"/><path d="M70 0h30l40 140H40zM150 0h20l50 140h-60z" fill="${PAPER}" opacity=".16"/>`
@@ -1371,7 +1396,7 @@ export function buildingSvg(townId: string, label: string, width = 160): string 
   const W = Math.max(160, width), dx = Math.floor((W - 160) / 2), r = seeded(`building:${townId}`);
   if (!['T-B', 'T-C', 'T-D', 'T-E'].includes(townId)) return smallHallSvg({ key: townId, label, width: W });
   const painted = PAINTED_BUILDINGS[townId];
-  const sc = painted ? sceneOf(painted.scene) : null;
+  const sc = painted ? paintedScene(painted.scene) : null;
   if (sc && painted) {
     // painted (BACKLOG 76, scenes): the building centred in the frame, its signs set by the game
     return `<svg class="venue-scene building-scene b-${townId} painted" viewBox="0 0 ${W} 90" preserveAspectRatio="xMidYMax meet" role="img" aria-label="${esc(label)}">`

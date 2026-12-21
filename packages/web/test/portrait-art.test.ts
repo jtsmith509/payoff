@@ -102,10 +102,10 @@ describe('the portrait index and files', () => {
     expect(() => checkPortraitBudget(3_670_016)).not.toThrow();
     expect(() => checkPortraitBudget(3_670_017)).toThrow(/portrait.*3\.5 MiB/);
   });
-  it('counts UTF-8 bytes against the interim 4.5 MiB page budget', () => {
-    expect(PAGE_BUDGET).toBe(4_718_592);
-    const page = 'x'.repeat(4_718_589) + '★';
+  it('counts UTF-8 bytes against the 3 MiB page budget', () => {
+    expect(PAGE_BUDGET).toBe(3_145_728);
+    const page = 'x'.repeat(3_145_725) + '★';
     expect(() => checkPageBudget(page)).not.toThrow();
-    expect(() => checkPageBudget(page + 'x')).toThrow(/page.*4\.5 MiB/);
+    expect(() => checkPageBudget(page + 'x')).toThrow(/page.*3 MiB/);
   });
 });
