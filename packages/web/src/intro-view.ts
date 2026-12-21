@@ -4,7 +4,7 @@
  * "Press any key" on the packed title painting, then the montage (`intro.ts`), then the real title. It never waits: a
  * painting that hasn't arrived holds the one before, and a sound that isn't decoded is skipped.
  */
-import { INTRO_BEATS, introInput, introMoveFor, introStart, pressLabel, shownAt, type IntroIndex } from './intro';
+import { INTRO_BEATS, introInput, introMoveFor, introStart, pressLabel, shownAt, SKIP_GUARD_MS, type IntroIndex } from './intro';
 import type { Mixer } from './show-sound';
 
 export interface IntroOptions {
@@ -130,7 +130,13 @@ export function mountIntro(o: IntroOptions): void {
       m.stop();
       if (full && decoded.has('bell-finish')) m.play('bell-finish');
     }
-    document.removeEventListener('keydown', onKey, true);
+    // A double press or tap to skip is one gesture: its second half lands on nothing (`onKey` takes keys while done).
+    const swallow = (e: Event): void => { e.preventDefault(); e.stopPropagation(); };
+    document.addEventListener('click', swallow, true);
+    setTimeout(() => {
+      document.removeEventListener('keydown', onKey, true);
+      document.removeEventListener('click', swallow, true);
+    }, SKIP_GUARD_MS);
     document.removeEventListener('visibilitychange', onHidden);
     // The key that skipped lets go on the title: its release mustn't press the button that now has focus.
     setTimeout(() => document.removeEventListener('keyup', onKeyUp, true), 1000);

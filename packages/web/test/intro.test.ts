@@ -28,7 +28,7 @@ describe('INTRO_BEATS', () => {
   });
   it('draws the hall from the packed title painting and every other beat from its own file', () => {
     expect(beat('hall').file).toBeNull();
-    expect(beat('hall').pos).toBe('center 62%');
+    expect(beat('hall').pos).toBe('15% 62%');
     for (const b of INTRO_BEATS.filter((x) => x.id !== 'hall')) expect(b.file).toBe(b.id);
   });
   it('names only sounds the game ships', () => {
@@ -43,6 +43,10 @@ describe('introDue', () => {
     for (const firstScreen of ['play', 'settings', 'load', 'owner']) expect(introDue({ firstScreen, off: false, played: false })).toBe(false);
     expect(introDue({ firstScreen: 'title', off: true, played: false })).toBe(false);
     expect(introDue({ firstScreen: 'title', off: false, played: true })).toBe(false);
+  });
+  it('never plays in the lite copy opened from disk, which has no opening paintings or sounds beside it', () => {
+    expect(introDue({ firstScreen: 'title', off: false, played: false, fromDisk: true })).toBe(false);
+    expect(introDue({ firstScreen: 'title', off: false, played: false, fromDisk: false })).toBe(true);
   });
 });
 

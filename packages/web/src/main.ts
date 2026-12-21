@@ -17858,7 +17858,7 @@ let introPlayed = false;
 function startIntro(): void {
   try {
     const off = ((): boolean => { try { return localStorage.getItem('payoff-intro') === 'off'; } catch { return false; } })();
-    if (!introDue({ firstScreen: screen, off, played: introPlayed })) return;
+    if (!introDue({ firstScreen: screen, off, played: introPlayed, fromDisk: location.protocol === 'file:' })) return;
     const painting = sceneOf('title-tall')?.base ?? sceneOf('title')?.base;
     const app = document.getElementById('app');
     if (!painting || !app) return;

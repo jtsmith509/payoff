@@ -25,7 +25,7 @@ const b = (id: string, name: string, holdMs: number, sounds: readonly string[], 
 /** The montage, in order. The title that follows isn't a beat: the view rings `bell-finish` as it reveals it. */
 export const INTRO_BEATS: readonly IntroBeat[] = [
   b('armory', 'The armory', 3200, ['murmur'], 'fade-in'),
-  b('hall', 'The hall', 2600, ['hush'], 'lights', null, 'center 62%'),
+  b('hall', 'The hall', 2600, ['hush'], 'lights', null, '15% 62%'),
   b('bell', 'The bell', 1300, ['bell-open'], 'cut'),
   b('lockup', 'Lock-up', 1200, ['murmur'], 'cut'),
   b('chest', 'Strike', 1300, ['chop'], 'push'),
@@ -37,8 +37,12 @@ export const INTRO_BEATS: readonly IntroBeat[] = [
 ];
 export const INTRO_TOTAL_MS = 16400;
 
-/** Once per page load, on a page that opens on the title, unless the `payoff-intro` key turns it off. */
-export const introDue = (o: { firstScreen: string; off: boolean; played: boolean }): boolean => o.firstScreen === 'title' && !o.off && !o.played;
+/**
+ * Once per page load, on a page that opens on the title, unless the `payoff-intro` key turns it off. Never in the lite
+ * copy opened from disk (`fromDisk`): its paintings and sounds live beside the hosted page, not inside it.
+ */
+export const introDue = (o: { firstScreen: string; off: boolean; played: boolean; fromDisk?: boolean }): boolean =>
+  o.firstScreen === 'title' && !o.off && !o.played && !o.fromDisk;
 
 /** Inputs that never start or skip: modifiers alone, and Tab, which moves focus as usual. */
 const INERT_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'Tab', 'CapsLock', 'Fn', 'OS']);

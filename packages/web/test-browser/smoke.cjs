@@ -22565,6 +22565,7 @@ async function checkNightWidths(page, size, count) {
         await p.waitForTimeout(450);
         await p.keyboard.press('Enter');
         await p.waitForFunction(() => !document.getElementById('intro-overlay'));
+        await p.waitForTimeout(400); // the title takes input once the skip's own second press has passed (check 450, 7)
       }
       await p.click('#title-info');
       if (!await p.isVisible('#settings')) issues.push([blocked, 'Settings did not open']);
@@ -25343,6 +25344,7 @@ async function checkNightWidths(page, size, count) {
     await a.page.waitForTimeout(600);
     await a.page.keyboard.press('x');
     const skipped = await gone(a.page);
+    await a.page.waitForTimeout(400); // the skip's own second press passes before the title takes input (7)
     const after = await a.page.evaluate(() => { const first = document.querySelector('.title-screen nav.menu button'); return { focus: !!first && document.activeElement === first, inert: !!document.querySelector('.title-screen')?.closest('[inert]') || !!document.querySelector('[inert]') }; });
     await titleInfo(a.page);
     await settingsBack(a.page);
@@ -25375,6 +25377,31 @@ async function checkNightWidths(page, size, count) {
     const hid = await gone(v.page);
     check(hid, 'Hiding the tab during the opening skips it to the title');
     await v.ctx.close();
+    // 7. A double press or a double click to skip only skips: the second doesn't press the title's first button, with
+    // Motion on (the overlay fades) or off (it goes at once).
+    const doubles = [];
+    for (const [how, still] of [['Enter', false], ['Enter', true], ['click', false], ['click', true]]) {
+      const d = await open(still ? () => { try { localStorage.setItem('payoff-motion', 'off'); } catch { /* none */ } } : undefined);
+      await d.page.keyboard.press('Enter');
+      await d.page.waitForTimeout(600);
+      if (how === 'Enter') {
+        await d.page.keyboard.press('Enter');
+        await d.page.waitForTimeout(120);
+        await d.page.keyboard.press('Enter');
+      } else {
+        const box = await d.page.locator('.title-screen nav.menu button').first().boundingBox();
+        const mouse = d.page.mouse;
+        await mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+        await d.page.waitForTimeout(120);
+        await mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      }
+      await d.page.waitForTimeout(700);
+      const after = await d.page.evaluate(() => ({ title: !!document.querySelector('.title-screen'), dialog: !!document.querySelector('dialog[open]'), overlay: !!document.getElementById('intro-overlay') }));
+      doubles.push({ how, still, ...after, errors: d.errors.length });
+      await d.ctx.close();
+    }
+    check(doubles.every((x) => x.title && !x.dialog && !x.overlay && !x.errors),
+      `A double press or double click to skip the opening leaves the title as it is, Motion on or off (${JSON.stringify(doubles)})`);
   }
   // 430. A fresh game preloads roster heads and Stan, then displays the paintings on the roster and Home.
   {
@@ -25434,12 +25461,12 @@ async function checkNightWidths(page, size, count) {
       'Slow roster pictures switch from drawn to painted in place without moving focus or scroll');
     await ctx.close();
   }
-  // 433. The published page alone plays from disk, without its portrait folder.
+  // 433. The published page alone plays from disk, without its portrait folder, and opens on the title with no opening.
   {
     const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'payoff-lite-'));
     const file = path.join(dir, 'payoff.html');
     fs.copyFileSync(path.join(__dirname, '../dist/payoff.html'), file);
-    const ctx = await browser.newContext();
+    const ctx = await browser.newContext({ intro: true });
     const page = shimResults(await ctx.newPage());
     const errors = [];
     try {
@@ -25448,6 +25475,10 @@ async function checkNightWidths(page, size, count) {
         if (m.type() === 'error' && !m.location().url.includes('/portraits/')) errors.push(m.location().url + ' ' + m.text());
       });
       await page.goto(require('node:url').pathToFileURL(file).href);
+      await page.raw.waitForSelector('#new-game');
+      await new Promise((r) => setTimeout(r, 300));
+      const opening = await page.raw.$('#intro-overlay');
+      check(!opening, 'The lite page from disk opens on the title with no opening sequence');
       await openPortraitGame(page);
       await page.raw.click('#tab-roster');
       const flat = await flatRoster(page);
