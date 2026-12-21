@@ -10,7 +10,7 @@ import { copyFileSync, existsSync, statSync, mkdirSync, readFileSync, readdirSyn
 import { execSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { packPortraits, packScenes, PAGE_BUDGET, SCENE_BUDGET } from './art/pack';
+import { checkPageBudget, checkPortraitBudget, packPortraits, packScenes, SCENE_BUDGET } from './art/pack';
 
 const here = dirname(fileURLToPath(import.meta.url));
 /** The commit this build is made from (D176): Workers Builds names it; locally, git does. Shown on the title and sent with reports. */
@@ -87,17 +87,20 @@ if (scenes.length > SCENE_BUDGET) throw new Error(`packed scenes are ${scenes.le
 // Keep the source styles documented and the offline page within its size budget.
 const styled = shell.replace('/* UI */', () => uiCss).replace(/<style>([\s\S]*?)<\/style>/, (_, css: string) =>
   `<style>${fontFaces}\n${transformSync(css, { loader: 'css', minifyWhitespace: true }).code}</style>`);
+const portraits = packPortraits(join(here, 'art/portraits/derived'));
 const page = styled.replace('<!-- SCRIPT -->', () => `<script type="application/json" id="scene-data">${scenes}</script>\n<script>${js}</script>`)
   + `\n<script type="text/plain" id="font-licences">\n${licences}\n</script>\n`
-  // The painted portraits (BACKLOG 76): each head and bust as a data URL, read once by the page (src/portraits.ts).
-  + `<script type="application/json" id="portrait-data">${packPortraits(join(here, 'art/portraits/derived'))}</script>\n`
+  // Portrait keys and traits stay inline. The heads and busts ship beside the page (I393).
+  + `<script type="application/json" id="portrait-data">${portraits.json}</script>\n`
   // The painted finishes: only the small index goes inside the page; the hashed files ship beside it (finishes/).
   + `<script type="application/json" id="finish-data">${JSON.stringify(JSON.parse(readFileSync(join(here, 'art/finishes/derived/index.json'), 'utf8')))}</script>\n`
   // The match show's flashes: the same, an index inside the page and the hashed files beside it (flashes/).
   + `<script type="application/json" id="flash-data">${JSON.stringify(JSON.parse(readFileSync(join(here, 'art/flashes/derived/index.json'), 'utf8')))}</script>\n`;
-if (page.length > PAGE_BUDGET) throw new Error(`page is ${page.length} bytes, over the 6 MiB budget (${PAGE_BUDGET})`);
+// From disk the lite copy has no publisher or HTTP header to declare its encoding.
+const lite = '<meta charset="utf-8">\n' + page;
+checkPageBudget(lite);
 mkdirSync(join(here, 'dist'), { recursive: true });
-writeFileSync(join(here, 'dist/payoff.html'), page);
+writeFileSync(join(here, 'dist/payoff.html'), lite);
 // A standalone copy for opening the build locally: the publisher adds the document skeleton and viewport; this does the same.
 writeFileSync(join(here, 'dist/payoff-preview.html'), `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"></head><body>\n${page}\n</body></html>\n`);
 /**
@@ -118,7 +121,7 @@ const SITE_MODE = process.env.PAYOFF_SITE_MODE === 'demo' ? 'demo' : 'beta';
 const DESCRIPTION = 'Run a 1950s wrestling territory to its December tentpole. Every feud. Every card. Every crowd.';
 // The link-preview image (scripts/og-image.cjs renders one per site from the title screen; the demo's doesn't say Beta).
 copyFileSync(join(here, SITE_MODE === 'demo' ? 'public/og-demo.png' : 'public/og.png'), join(siteDir, 'og.png'));
-writeFileSync(join(siteDir, 'index.html'), `<!doctype html>
+const hosted = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="${DESCRIPTION}">
@@ -140,7 +143,9 @@ writeFileSync(join(siteDir, 'index.html'), `<!doctype html>
 </head><body>
 ${page}
 </body></html>
-`);
+`;
+checkPageBudget(hosted);
+writeFileSync(join(siteDir, 'index.html'), hosted);
 /**
  * Builds held for long-running tests (BETA-PLAN, pinning): each `beta/builds/<build>.html`, archived by `pnpm beta:pin`,
  * is served at `/b/<build>/` on the beta. The demo carries none.
@@ -160,6 +165,9 @@ writeFileSync(join(siteDir, '_headers'), `/*
   Permissions-Policy: camera=(), microphone=(), geolocation=(), interest-cohort=()
   X-Robots-Tag: noindex, nofollow
 
+/portraits/*
+  Cache-Control: public, max-age=31536000, immutable
+
 /finishes/*
   Cache-Control: public, max-age=31536000, immutable
 
@@ -169,22 +177,24 @@ writeFileSync(join(siteDir, '_headers'), `/*
 /sounds/*
   Cache-Control: public, max-age=31536000, immutable
 `);
-// The painted finish and flash files and the show's sounds, beside the page: dist/site/<name>/ (hosted) and dist/<name>/ (the published page's folder).
-function ship(name: string, srcDir: string, ext: string): { count: number; bytes: number } {
-  const files = readdirSync(srcDir).filter((f) => f.endsWith(ext));
+// Ship the same files beside both copies. Clear last build's hashes first.
+function ship(name: string, files: { src: string; name: string }[]): number {
+  const bytes = files.reduce((n, f) => n + statSync(f.src).size, 0);
   for (const dir of [join(siteDir, name), join(here, 'dist', name)]) {
     rmSync(dir, { recursive: true, force: true });
     mkdirSync(dir, { recursive: true });
-    for (const f of files) copyFileSync(join(srcDir, f), join(dir, f));
+    for (const f of files) copyFileSync(f.src, join(dir, f.name));
   }
-  return { count: files.length, bytes: files.reduce((n, f) => n + statSync(join(srcDir, f)).size, 0) };
+  console.log(`${name}: ${files.length} files, ${bytes} bytes`);
+  return bytes;
 }
+checkPortraitBudget(ship('portraits', portraits.files));
 for (const [name, dir, ext] of [['finishes', 'art/finishes/derived', '.webp'], ['flashes', 'art/flashes/derived', '.webp'], ['sounds', 'art/sounds/b', '.mp3']] as const) {
-  const { count, bytes } = ship(name, join(here, dir), ext);
-  console.log(`${name}: ${count} files, ${(bytes / 1048576).toFixed(1)} MB`);
+  const src = join(here, dir);
+  ship(name, readdirSync(src).filter(f => f.endsWith(ext)).map(f => ({ src: join(src, f), name: f })));
 }
 // The optional matching cels share the finish cache. Only the packed copies ship.
 for (const file of readdirSync(join(here, 'art/poses/derived')).filter(f => f.endsWith('.webp'))) {
   for (const dir of [siteDir, join(here, 'dist')]) copyFileSync(join(here, 'art/poses/derived', file), join(dir, 'finishes', file));
 }
-console.log(`wrote dist/payoff.html (${Math.round(page.length / 1024)} KB), dist/payoff-preview.html and dist/site/${pinned.length ? ` with ${pinned.length} pinned build${pinned.length === 1 ? '' : 's'}` : ''}`);
+console.log(`wrote dist/payoff.html (${Buffer.byteLength(lite)} bytes), dist/payoff-preview.html and dist/site/${pinned.length ? ` with ${pinned.length} pinned build${pinned.length === 1 ? '' : 's'}` : ''}`);

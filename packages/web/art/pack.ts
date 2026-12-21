@@ -1,26 +1,39 @@
-/**
- * Packs the painted portraits' derivatives (`derive.ts`) into the page (BACKLOG 76): the index with each head and bust
- * as a WebP data URL, which the build puts in `<script type="application/json" id="portrait-data">`. The site's policy
- * allows images only as data URLs, so the one file stays complete.
- */
+/** The portrait index and its files (I393), and the painted scenes packed into the page. */
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-/** The packed portraits' ceiling, 3.5 MiB, and the whole page's, 6 MiB (the portraits design's budget). */
+/** One copy of the portrait folder, and the interim page ceiling until the scenes move in A2. */
 export const PORTRAIT_BUDGET = 3_670_016;
-export const PAGE_BUDGET = 6_291_456;
+export const PAGE_BUDGET = 4_718_592;
 
-type Entry = Record<string, unknown> & { head: string; bust: string };
+export function checkPortraitBudget(bytes: number): void {
+  if (bytes > PORTRAIT_BUDGET) throw new Error(`portrait files total ${bytes} bytes, over the 3.5 MiB folder budget (${PORTRAIT_BUDGET})`);
+}
+
+export function checkPageBudget(page: string): void {
+  const bytes = Buffer.byteLength(page);
+  if (bytes > PAGE_BUDGET) throw new Error(`page is ${bytes} bytes, over the interim 4.5 MiB budget (${PAGE_BUDGET})`);
+}
+
+type Entry = Record<string, unknown> & { key: string; head: string; bust: string };
 interface Index { version: 1; named?: Entry[]; pool?: Entry[]; staff?: Entry[] }
 
-/** The JSON the page carries; the empty set when nothing has been derived. */
-export function packPortraits(derivedDir: string): string {
+/** Keep assignment data inline. Each file ships under the name computed from its original derived bytes. */
+export function packPortraits(derivedDir: string) {
   const path = join(derivedDir, 'index.json');
-  if (!existsSync(path)) return JSON.stringify({ version: 1, named: [], pool: [], staff: [] });
-  const index = JSON.parse(readFileSync(path, 'utf8')) as Index;
-  const url = (file: string) => `data:image/webp;base64,${readFileSync(join(derivedDir, file)).toString('base64')}`;
-  const inline = (list: Entry[] = []) => list.map((e) => ({ ...e, head: url(e.head), bust: url(e.bust) }));
-  return JSON.stringify({ version: 1, named: inline(index.named), pool: inline(index.pool), staff: inline(index.staff) }).replace(/<\//g, '<\\/');
+  const index: Index = existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : { version: 1 };
+  const files: { src: string; name: string }[] = [];
+  const file = (e: Entry, part: 'head' | 'bust') => {
+    const src = join(derivedDir, e[part]);
+    const hash = createHash('sha256').update(readFileSync(src)).digest('hex').slice(0, 8);
+    const name = `${e.key}.${part}.${hash}.webp`;
+    files.push({ src, name });
+    return name;
+  };
+  const list = (entries: Entry[] = []) => entries.map(e => ({ ...e, head: file(e, 'head'), bust: file(e, 'bust') }));
+  const json = JSON.stringify({ version: 1, named: list(index.named), pool: list(index.pool), staff: list(index.staff) }).replace(/<\//g, '<\\/');
+  return { json, files };
 }
 
 /** The packed scenes' ceiling, 1.25 MiB (the scenes design's budget), inside the page's. */

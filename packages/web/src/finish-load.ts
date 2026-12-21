@@ -13,8 +13,12 @@ export const WAIT_MS = 4000;
  * The folder: the site root on payoffwrestling.com hosts and for a pinned `/b/<build>/` page on any host (a preview or
  * *.workers.dev serves those from the same root); relative to the page elsewhere (the published page).
  */
+export function artBase(loc: { hostname: string; pathname?: string }, folder: string): string {
+  return /(^|\.)payoffwrestling\.com$/i.test(loc.hostname) || /^\/b\//.test(loc.pathname ?? '') ? `/${folder}/` : `${folder}/`;
+}
+
 export function finishBase(loc: { hostname: string; pathname?: string }): string {
-  return /(^|\.)payoffwrestling\.com$/i.test(loc.hostname) || /^\/b\//.test(loc.pathname ?? '') ? '/finishes/' : 'finishes/';
+  return artBase(loc, 'finishes');
 }
 
 type Img = HTMLImageElement;
