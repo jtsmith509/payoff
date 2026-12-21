@@ -5,8 +5,9 @@ The game is served by a Cloudflare Worker named `payoff` at `https://payoff.jtsm
 - `wrangler.jsonc` at the repository root tells the Worker to serve `packages/web/dist/site`, and to send only `/api/*` to its script (`packages/web/worker`), which answers the beta's feedback and tester routes (D176).
 - Cloudflare Access sits in front. Today only the account owner gets in; once the testers' policy is added (step 3), a tester enters their email address, gets a one-time code by email, and plays. You add or remove testers by email, and you take the gate down from the Worker's Access tab.
 
-What the build produces (I147): `packages/web/dist/site/` holds two files.
-- `index.html`: the whole game in one file, with fonts inlined and nothing loaded from elsewhere.
+The build writes the hosted game to `packages/web/dist/site/` (I147).
+- `index.html` contains the game, fonts and art indexes. It loads pictures and sound from the same site.
+- `portraits/` holds the painted heads and busts (I393). Each WebP has a content hash in its name and an immutable one-year cache, like the files in `finishes/`, `flashes/` and `sounds/`.
 - `_headers`: a strict content security policy, `nosniff`, no referrer, and `X-Robots-Tag: noindex` while it's a private playtest.
 
 The browser checks run against this exact folder, headers included.

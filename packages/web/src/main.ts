@@ -42,6 +42,7 @@ import { draftRow, draftScroll, draftSides } from './draft-controls';
 import { draftChange } from './draft-store';
 import { coverLine, draftOpeningPay, openingEconomy, womenWarning } from './scenarios';
 import { buildOf, paintedRef, readPortraitData, type PortraitData } from './portraits';
+import { portraitBase, portraitLoader, repaintPortraits, withBust } from './portrait-load';
 import { drawnKey, fightersOf, planFinish, readFinishIndex, type Build as PaintedBuild, type Fighter as PaintedFighter, type FinishIndex, type FinishInput, type Layer, type PaintingPlan } from './finish-plan';
 import { SP_NOTE, spHead, spMoved, spNowAfter, spNum, spSides } from './sp-numbers';
 import { flashBase, readFlashIndex, type FlashId, type FlashIndex } from './flash-index';
@@ -141,7 +142,7 @@ import { pinnedPath, type Assignment } from './assignments';
 import { bigNightOf, ringMoment, ringRevealKey, type RingMoment } from './moment';
 import { HIT, LENGTH, lookOf, ringShotSvg } from './ringshot';
 import { parlorFor, parlorSvg } from './parlor';
-import { arenaInsideSvg, buildingSvg, championPhotoSvg, wallPlaceSvg, marqueeSwapSvg, type MarqueeSide, roadSceneSvg, classicPosterSvg, classicSkylineSvg, clippingPhotoSvg, courierPhotoSvg, harborVenueSvg, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, paintedBust, portraitSvg, setPaintedSource, trayArt, sceneOf, setSceneSource, smallHallSvg, TALL_TITLE_QUERY, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
+import { arenaInsideSvg, buildingSvg, championPhotoSvg, wallPlaceSvg, marqueeSwapSvg, type MarqueeSide, roadSceneSvg, classicPosterSvg, classicSkylineSvg, clippingPhotoSvg, courierPhotoSvg, harborVenueSvg, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, portraitSvg, setPaintedSource, trayArt, sceneOf, setSceneSource, smallHallSvg, TALL_TITLE_QUERY, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
 import { showGoals } from './ui/Panel';
 import { mountApp, type FrameBrand, type FrameProps } from './ui/mount';
 import { callOpenId, type BigAct, type HomeNodes, type HomeProps } from './ui/Home';
@@ -1557,10 +1558,20 @@ function portraitOpts(id: string): PortraitOptions {
 }
 /** A wrestler's portrait, fixed by his ID. */
 const face = (id: string, size = 28) => raw(portraitSvg(id, size, portraitOpts(id)), 'pt');
-/** The painted portraits packed into the page (BACKLOG 76), read once; every face drawn from them while a game is open. */
+/** The inline index assigns every key, even if the portrait file never loads (I393). */
 let portraitData: PortraitData | null = null;
 const portraitsOnPage = () => (portraitData ??= readPortraitData(document));
-setPaintedSource((id) => (game ? paintedRef(game.world, id, portraitsOnPage()) : null));
+const loadPortrait = portraitLoader(portraitBase(location), repaintPortraits);
+const portraitIndexRef = (id: string) => game ? paintedRef(game.world, id, portraitsOnPage()) : null;
+setPaintedSource((id, part) => loadPortrait(portraitIndexRef(id), part));
+function prefetchPortraits(): void {
+  const promotion = game?.world.promotion;
+  if (!promotion) return;
+  for (const id of promotion.roster) loadPortrait(portraitIndexRef(id), 'head');
+  const booker = portraitIndexRef(promotion.staff.booker.id);
+  loadPortrait(booker, 'head');
+  loadPortrait(booker, 'bust');
+}
 /** The painted scenes packed into the page (BACKLOG 76), read once; a scene missing from them draws as the pixel art. */
 let sceneData: ReadonlyMap<string, SceneEntry> | null = null;
 const scenesOnPage = () => (sceneData ??= readSceneData(document));
@@ -1578,10 +1589,10 @@ const wallAttrs = (): Record<string, string> => {
   const wp = scenesOnPage().get('wallpaper');
   return wp ? { class: 'tw-wall papered', style: `background-image: url("${wp.base}")` } : { class: 'tw-wall' };
 };
-/** The booker's painted face beside his notes; nothing where he has none (his name is in the note). */
+/** The booker beside his notes, drawn until his head loads. */
 function bookerFace(): HTMLElement | null {
   const id = game?.world.promotion?.staff.booker.id;
-  if (!game || !id || !paintedRef(game.world, id, portraitsOnPage())) return null;
+  if (!id) return null;
   return raw(portraitSvg(id, 48, portraitOpts(id)), 'advice-face');
 }
 /** Two portraits, overlapped, for a pairing. */
@@ -2110,6 +2121,7 @@ function resume(saved: Save & { dropped?: Dropped }): void {
     if (saved.dropped) warn(droppedNotice(saved.dropped), saved.world.week);
     if (saved.rebuilt && !saved.rebuilt.seen) { let rb = `This game was made on version ${saved.rebuilt.from} and rebuilt on this version by replaying your decisions, so results may differ.${saved.rebuilt.fallbacks ? ` ${saved.rebuilt.fallbacks} decision${saved.rebuilt.fallbacks === 1 ? '' : 's'} no longer fit and went to the office.` : ''}`; if (saved.rebuilt.kept) rb += ' This week\'s decisions came with it.'; if (saved.rebuilt.reentry?.length) rb += ` Make again for this week: ${listNames([...new Set(saved.rebuilt.reentry.map(reentryWord))])}.`; warn(rb, saved.world.week); saved.rebuilt.seen = true; }
     game = saved;
+    prefetchPortraits();
     // A win the page closed on before it was handed to the record is granted now, once (Promotion Mode §7.3).
     try { settleLoad(saved, inTestNow(), localStorage); } catch { /* tried again next load */ }
     savedWeek = saved.world.week;
@@ -2309,6 +2321,7 @@ function newGame(seed: number, drafted?: Drafted, inherit?: RunRules, started?: 
       }
       drafting = null;
       game = { v: 2, engine: ENGINE_VERSION, difficulty: setup.difficulty, log: [], ...(setup.guide && def.guide ? { guide: { step: 'price' as const } } : {}), ...(drafted ? { drafted } : {}), world, scenario, answers: {}, answersWeek: world.week + 1, reports: [], verdict: null, draft: null };
+      prefetchPortraits();
       if (fromCover) game.demoOpening = scenario.startWeek;
       // The record book's facts (D162): a new run, and the opening roster's Star Power at the takeover or the draft's end.
       game.run = runRecordOf(game, 'new');
@@ -5457,10 +5470,9 @@ function hubFacts(wf: WeekFacts, calls: readonly Call[]): HubFacts {
     letter: beltOnHome(),
   };
 }
-/** A wrestler's bust for the face-off: the painted one where the page carries it, else the drawn portrait. */
+/** A wrestler's bust for the face-off: the drawn portrait until the painting loads. */
 function bustOf(id: string): Node {
-  const p = game ? paintedRef(game.world, id, portraitsOnPage()) : null;
-  return p?.bust ? h('img', { src: p.bust, alt: '' }) : raw(portraitSvg(id, 150, portraitOpts(id)), 'fo-drawn');
+  return withBust(id, url => url ? h('img', { src: url, alt: '' }) : raw(portraitSvg(id, 150, portraitOpts(id)), 'fo-drawn'));
 }
 /** The big panel's arena (spec §2): the hall's painting on a Saturday or the Classic, the road's on a loop week. */
 function homeArt(big: boolean): string | null {
@@ -11100,13 +11112,13 @@ function tvWithParlor(r: WeekReport, prefix: string): HTMLElement | null {
   const scene = p ? sceneOf('tv-parlor') : null;
   if (!line || !p || !scene) return line;
   const ids = p.guest ? Object.keys(game!.world.wrestlers).filter((id) => nameIn(game!.world, id) === p.guest) : [];
-  const portrait = ids.length === 1 ? paintedBust(ids[0]!) : null;
-  const shown = portrait ? p.guest : null;
-  return h('div', { class: 'tv-parlor-row' },
-    h('figure', { class: 'tv-parlor-fig', id: `${prefix}-parlor`, 'aria-label': `At home, a couple watch ${p.station} on the set: ${shown ? `${shown}.` : 'the station\'s card.'}` },
+  const figure = withBust(ids.length === 1 ? ids[0] : undefined, portrait => {
+    const shown = portrait ? p.guest : null;
+    return h('figure', { class: 'tv-parlor-fig', id: `${prefix}-parlor`, 'aria-label': `At home, a couple watch ${p.station} on the set: ${shown ? `${shown}.` : 'the station\'s card.'}` },
       raw(parlorSvg({ scene, station: p.station, portrait }), 'tv-parlor-art'),
-      h('figcaption', { 'aria-hidden': 'true' }, shown ? `${shown} on ${p.station}` : p.station)),
-    line);
+      h('figcaption', { 'aria-hidden': 'true' }, shown ? `${shown} on ${p.station}` : p.station));
+  });
+  return h('div', { class: 'tv-parlor-row' }, figure, line);
 }
 /** The one reason an episode drew what it did (the Channel 6 review), from the station's own sum (D166). */
 function tvReason(e: NonNullable<WeekTv['episode']>): string {

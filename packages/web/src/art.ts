@@ -109,8 +109,9 @@ function shade(hex: string, amount: number): string {
 }
 
 export interface PortraitOptions { alignment?: 'face' | 'heel'; masked?: boolean; age?: number }
-/** A painted portrait's images (BACKLOG 76): its key, the head (a square) and the bust (3:4), as data URLs. */
+/** A painted portrait's images (BACKLOG 76): its key, the head (a square) and the bust (3:4), as file names in the index and URLs when drawn. */
 export interface PaintedRef { key: string; head: string; bust: string }
+export type PortraitPart = 'head' | 'bust';
 /** Each drawn portrait gets its own clip ID: a shared one breaks when its first copy sits in a hidden element. */
 let clipCount = 0;
 
@@ -132,12 +133,11 @@ export function portraitParts(id: string, o: PortraitOptions = {}) {
   return { skin, shape, hair, hairColor, facial, mask, maskTrim, maskPattern, alignment: o.alignment ?? 'face', masked: o.masked === true };
 }
 
-/** A flat head-and-shoulders portrait (viewBox 64×64). */
-let paintedSource: ((id: string) => PaintedRef | null) | null = null;
-/** Where painted portraits come from (BACKLOG 76): the page sets it once a game is open; null draws every face. */
-/** A wrestler's painted bust as the page's own picture (a data URI), or null without one: for pictures set inside a scene (the Regulars' set). */
-export function paintedBust(id: string): string | null { return paintedSource?.(id)?.bust ?? null; }
-export function setPaintedSource(fn: ((id: string) => PaintedRef | null) | null): void {
+type PaintedSource = (id: string, part: PortraitPart) => PaintedRef | null;
+let paintedSource: PaintedSource | null = null;
+/** A bust inside a scene (the Regulars' set) or the face-off, once the file has loaded. */
+export function paintedBust(id: string): string | null { return paintedSource?.(id, 'bust')?.bust ?? null; }
+export function setPaintedSource(fn: PaintedSource | null): void {
   paintedSource = fn;
 }
 let sceneSource: ((id: string) => SceneEntry | null) | null = null;
@@ -162,23 +162,37 @@ function softSnow(r: () => number, w: number, h: number, n = 40): string {
   const set = (dy: number) => flakes.map(([x, y, z]) => `<circle cx="${x.toFixed(1)}" cy="${(y + dy).toFixed(1)}" r="${z.toFixed(2)}"/>`).join('');
   return `<g class="pv-snow-wrap"><g class="pv-snow" fill="#f3ebdd" opacity=".8">${set(0)}${set(h)}</g></g>`;
 }
-/** A painted portrait's picture for a face drawn at `size` pixels: the head up to 72, else the bust from the top. */
-const paintedImage = (ref: PaintedRef, size: number, extra = '') => (size <= 72
-  ? `<image href="${ref.head}" width="64" height="64"${extra}/>`
-  : `<image href="${ref.bust}" width="64" height="64" preserveAspectRatio="xMidYMin slice"${extra}/>`);
+type PortraitStyle = 'face' | 'heel' | 'ink';
+/** Keep the marker inside the SVG: the banners and newspaper clippings replace the outer tag. */
+const waiting = (id: string, size: number, style: PortraitStyle) => paintedSource
+  ? ` data-wait-face="${esc(id)}" data-face-size="${size}" data-face-style="${style}"` : '';
+
+/** The same picture for a first draw and an in-place repaint. Ink prints already have their own filter. */
+export function portraitPainting(id: string, size: number, style: PortraitStyle) {
+  const part = size <= 72 ? 'head' : 'bust';
+  const ref = paintedSource?.(id, part);
+  if (!ref) return null;
+  const image = `<image href="${ref[part]}" width="64" height="64"${part === 'head' ? '' : ' preserveAspectRatio="xMidYMin slice"'}/>`;
+  if (style === 'ink') return { key: ref.key, body: image };
+  const clip = `pc${++clipCount}`, sw = 128 / size;
+  const body = `<defs><clipPath id="${clip}"><circle cx="32" cy="32" r="32"/></clipPath></defs><g clip-path="url(#${clip})">`
+    + `<rect width="64" height="64" fill="var(--pt-bg-${style})"/>${image}</g>`
+    + `<circle cx="32" cy="32" r="${(32 - sw / 2).toFixed(3)}" fill="none" stroke="var(--side-${style})" stroke-width="${sw.toFixed(3)}"/>`;
+  return { key: ref.key, body };
+}
 
 export function portraitSvg(id: string, size = 40, o: PortraitOptions = {}, label?: string): string {
+  const style = o.alignment === 'heel' ? 'heel' : 'face';
+  const painting = portraitPainting(id, size, style);
+  const key = painting ? ` data-portrait="${esc(painting.key)}"` : '';
+  const a11y = label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true" focusable="false"';
+  return `<svg class="pt-svg"${key} viewBox="0 0 64 64" width="${size}" height="${size}" ${a11y}>`
+    + (painting?.body ?? drawnFace(id, o, waiting(id, size, style))) + '</svg>';
+}
+
+/** The flat drawing alone, so an ink print waiting for a bust never substitutes a loaded head. */
+function drawnFace(id: string, o: PortraitOptions, marker = ''): string {
   const p = portraitParts(id, o);
-  const ref = paintedSource?.(id) ?? null;
-  if (ref) {
-    const side = p.alignment === 'heel' ? 'var(--side-heel)' : 'var(--side-face)';
-    const bg = p.alignment === 'heel' ? 'var(--pt-bg-heel)' : 'var(--pt-bg-face)';
-    const clip = `pc${++clipCount}`, sw = 128 / size;
-    const a11y = label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true" focusable="false"';
-    return `<svg class="pt-svg" data-portrait="${esc(ref.key)}" viewBox="0 0 64 64" width="${size}" height="${size}" ${a11y}><defs><clipPath id="${clip}"><circle cx="32" cy="32" r="32"/></clipPath></defs><g clip-path="url(#${clip})">`
-      + `<rect width="64" height="64" fill="${bg}"/>${paintedImage(ref, size)}</g>`
-      + `<circle cx="32" cy="32" r="${(32 - sw / 2).toFixed(3)}" fill="none" stroke="${side}" stroke-width="${sw.toFixed(3)}"/></svg>`;
-  }
   const sk = p.skin, skD = shade(sk, 0.18), hc = p.hairColor;
   const side = p.alignment === 'heel' ? 'var(--side-heel)' : 'var(--side-face)';
   const bg = p.alignment === 'heel' ? 'var(--pt-bg-heel)' : 'var(--pt-bg-face)';
@@ -218,8 +232,7 @@ export function portraitSvg(id: string, size = 40, o: PortraitOptions = {}, labe
       : '<ellipse cx="27.3" cy="28" rx="3.4" ry="2.5" fill="#f4efe6"/><ellipse cx="36.7" cy="28" rx="3.4" ry="2.5" fill="#f4efe6"/>';
     return `<g><path d="M18.5 29q0-18.5 13.5-18.5T45.5 29q0 10.5-5.8 15.5H24.3Q18.5 39.5 18.5 29z" fill="${m}"/>${deco}${eyeHoles}${eyes}<path d="M28.6 37.6q3.4 1.8 6.8 0" fill="none" stroke="${shade(m, -0.55)}" stroke-width="1.6" stroke-linecap="round"/></g>`;
   };
-  const a11y = label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true" focusable="false"';
-  return `<svg class="pt-svg" viewBox="0 0 64 64" width="${size}" height="${size}" ${a11y}><defs><clipPath id="${clip}"><circle cx="32" cy="32" r="32"/></clipPath></defs><g clip-path="url(#${clip})">`
+  return `<defs><clipPath id="${clip}"><circle cx="32" cy="32" r="32"/></clipPath></defs><g clip-path="url(#${clip})"${marker}>`
     + `<rect width="64" height="64" fill="${bg}"/>`
     + `<path d="M5 64q2-14.5 14-18.6 6.4-2.2 13-2.2t13 2.2Q57 49.5 59 64z" fill="${sk}"/>`
     + `<path d="M19.5 64 22 49.4q10 5 20 0L44.5 64z" fill="${side}"/>`
@@ -227,7 +240,7 @@ export function portraitSvg(id: string, size = 40, o: PortraitOptions = {}, labe
     + `<ellipse cx="19.6" cy="29" rx="2.4" ry="3.4" fill="${skD}"/><ellipse cx="44.4" cy="29" rx="2.4" ry="3.4" fill="${skD}"/>`
     + `<g fill="${sk}">${head}</g>`
     + (p.masked ? maskSvg() : hairSvg[p.hair] + brows + eyes + nose + facialSvg[p.facial] + (p.facial === 'mustache' || p.facial === 'handlebar' ? '' : mouth))
-    + '</g></svg>';
+    + '</g>';
 }
 
 // ---- event banners ------------------------------------------------------------------
@@ -1197,13 +1210,13 @@ export function inkPortraitSvg(id: string, size: number, o: PortraitOptions, dar
   const fid = `ink${++clipCount}`;
   const rgb = (hex: string) => [1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) / 255).toFixed(3));
   const [d, l] = [rgb(dark), rgb(light)];
-  const ref = paintedSource?.(id) ?? null;
-  const inner = ref ? paintedImage(ref, size) : portraitSvg(id, 64, o).replace(/^<svg[^>]*>|<\/svg>$/g, '');
-  const box = ref ? `data-portrait="${esc(ref.key)}" viewBox="0 0 64 64"` : 'viewBox="12 8 40 40"';
+  const painting = portraitPainting(id, size, 'ink');
+  const marker = painting ? '' : waiting(id, size, 'ink');
+  const box = painting ? `data-portrait="${esc(painting.key)}" viewBox="0 0 64 64"` : 'viewBox="12 8 40 40"';
   return `<svg class="ink-portrait" ${box} width="${size}" height="${size}" aria-hidden="true" focusable="false"><defs><filter id="${fid}" color-interpolation-filters="sRGB">`
     + '<feColorMatrix type="saturate" values="0"/>'
     + `<feComponentTransfer><feFuncR type="table" tableValues="${d[0]} ${l[0]}"/><feFuncG type="table" tableValues="${d[1]} ${l[1]}"/><feFuncB type="table" tableValues="${d[2]} ${l[2]}"/></feComponentTransfer></filter></defs>`
-    + `<g filter="url(#${fid})">${inner}</g></svg>`;
+    + `<g filter="url(#${fid})"${marker}>${painting?.body ?? drawnFace(id, o)}</g></svg>`;
 }
 
 /** The champion's photograph's tones (D167): a sepia studio print in a walnut frame on a cream mat. */
