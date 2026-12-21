@@ -1,15 +1,21 @@
-// Run after pnpm build:web. Only the finished page is needed, even outside the checkout.
+// Run after pnpm build:web. Use --budget 6291456 to compare a pre-260 page.
 import { Buffer } from 'node:buffer';
 import { log } from 'node:console';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { URL } from 'node:url';
+import { parseArgs } from 'node:util';
 
 const file = new URL('../dist/payoff.html', import.meta.url);
+const hosted = new URL('site/index.html', file);
 if (!existsSync(file)) throw new Error('Missing dist/payoff.html. Run pnpm build:web first.');
 const page = readFileSync(file, 'utf8');
 const total = Buffer.byteLength(page);
-const limit = 6 * 1024 * 1024;
+// Match art/pack.ts's interim PAGE_BUDGET without requiring the source tree.
+const { values } = parseArgs({ options: { budget: { type: 'string' } } });
+const limit = Number(values.budget ?? 4_718_592);
+if (!Number.isSafeInteger(limit) || limit <= 0) throw new Error('--budget needs a positive byte count');
 const rows = [];
+let externalPortraits = 0;
 
 function add(kind, name, bytes, format = '—', pixels = '—', raw = null) {
   rows.push({ kind, name, bytes, format, pixels, raw });
@@ -37,7 +43,10 @@ function dimensions(data) {
 // Charge the entire URL to the asset. Quotes, JSON keys and CSS declarations stay in the container.
 function asset(kind, name, url) {
   // A separately hosted file costs only its path in the index.
-  if (!url.startsWith('data:')) return 0;
+  if (!url.startsWith('data:')) {
+    if (kind === 'Portrait') externalPortraits++;
+    return 0;
+  }
   const [, mime, payload] = /^data:([^;]+);base64,([\w+/=]+)$/.exec(url) ?? [];
   if (!payload) throw new Error(`Expected an embedded asset for ${name}`);
   const data = Buffer.from(payload, 'base64');
@@ -85,27 +94,29 @@ function css(body) {
 }
 
 // build.ts emits one minified IIFE without a map. Locate the declarations by their
-// stable values, independent of mangled names. Avoid false attribution after a reorder.
+// stable values. Scenes and art moved from before the engine to after it in A1.
 function javascript(body) {
-  const regions = [
-    ['Opening, coaching, scenes, art and biographies', 0],
+  const markers = [
     ['Constants and validation', '={AGE_ACCEL:'],
     ['Engine', '=["talent","match","longevity"'],
+    ['Scenes, art and cast biographies', 'getElementById("scene-data")', 'function '],
     ['Portraits, media, UI helpers and libraries', '=Object.freeze({version:1,named:[],pool:[],staff:[]})'],
     ['Main screen logic and closing wrapper', 'new URLSearchParams(location.search).has("mixed")'],
   ];
-  const starts = [0];
-  for (const [, marker] of regions.slice(1)) {
+  const regions = [{ name: 'Opening and coaching', start: 0 }];
+  for (const [name, marker, declaration = 'var '] of markers) {
     const at = body.indexOf(marker);
-    const start = body.lastIndexOf('var ', at);
-    if (start <= starts.at(-1) || at - start > 96 || body.lastIndexOf(marker) !== at) {
+    const start = body.lastIndexOf(declaration, at);
+    if (start < 0 || at - start > 96 || body.lastIndexOf(marker) !== at || regions.some(r => r.start === start)) {
       add('JavaScript', 'Whole bundle (region markers changed)', Buffer.byteLength(body));
       return;
     }
-    starts.push(start);
+    regions.push({ name, start });
   }
-  starts.push(body.length);
-  regions.forEach(([name], i) => add('JavaScript', name, Buffer.byteLength(body.slice(starts[i], starts[i + 1]))));
+  regions.sort((a, b) => a.start - b.start);
+  regions.forEach(({ name, start }, i) => {
+    add('JavaScript', name, Buffer.byteLength(body.slice(start, regions[i + 1]?.start)));
+  });
 }
 
 // Remove any audio URLs before counting their containing scripts, HTML or CSS.
@@ -135,8 +146,14 @@ if (urls.length !== rows.filter(r => r.raw !== null).length || rows.some(r => r.
 }
 
 const fmt = n => n.toLocaleString('en-US');
-log(`payoff.html · ${fmt(total)} UTF-8 bytes · ${fmt(limit - total)} bytes left of ${fmt(limit)}`);
-log(`build.ts · ${fmt(page.length)} UTF-16 code units · ${fmt(limit - page.length)} units left\n`);
+function budget(name, bytes) {
+  const delta = limit - bytes;
+  log(`${name} · ${fmt(bytes)} UTF-8 bytes · ${fmt(Math.abs(delta))} bytes ${delta < 0 ? 'over' : 'left of'} ${fmt(limit)}`);
+}
+budget('payoff.html', total);
+if (existsSync(hosted)) budget('site/index.html', statSync(hosted).size);
+if (externalPortraits) log(`${externalPortraits} external portraits · filenames counted in portrait-data`);
+log('\nBreakdown of payoff.html\n');
 log('| Kind | Item | Format | Pixels | File bytes | Page bytes | Share |');
 log('|---|---|---|---:|---:|---:|---:|');
 for (const r of rows.sort((a, b) => b.bytes - a.bytes)) {
