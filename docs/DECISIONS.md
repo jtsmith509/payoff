@@ -5926,7 +5926,7 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 
 **I395 (2026-12-21). Phone layout fixes (Version 262, audit 35 findings 10, 12–14).** Page only. The engine, saves, booking rules and reported figures stay the same.
 
-- *10. Wider touch targets.* Both price steppers in the Office panel use square 44 × 44 buttons. The top tabs and Talent File actions, including View feud, are at least 44 px tall. Each control keeps its own tap area.
+- *10. Wider touch targets.* Both price steppers in the Office panel use square 44 × 44 buttons. The two Saturday price choices match their height. The top tabs and Talent File actions, including View feud, are at least 44 px tall. Each control keeps its own tap area.
 - *12. Night reports.* At 420 px and below each bout has its slot, result, finish, minutes and critic’s mark together. The final report keeps the official mark too. Promos wrap across the full width. Each night still opens separately and wider screens keep the table.
 - *13. Circuit returns.* The Version 256 repair passed on Version 258 (`80e7aed`) at 768 × 1024. All five forecasts fit in 668 px. The four jump links and five visit dates each accepted all 25 taps. Only a regression check was needed.
 - *14. Top star.* When a whole word won’t fit beside the portrait, the name and Star Power move below it. At 320 px The Iron Stranger reads in two lines with approval still available.

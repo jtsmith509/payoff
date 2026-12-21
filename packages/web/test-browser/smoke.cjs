@@ -25069,6 +25069,7 @@ const FOCUS_PAPER = () => { const a = document.activeElement; return a?.closest(
       if (more) await tap('#more-open');
       await tap('#week-answer', 670);
       await touchTargets(page, 'dialog.panel #price-up, dialog.panel #price-down, dialog.panel #sat-up, dialog.panel #sat-down', 4, 'both price steppers');
+      await touchTargets(page, 'dialog.panel .sat-toggles button', 2, 'the adjacent Saturday price choices');
       await tap('#panel-close');
     }
     await roadPaper();
