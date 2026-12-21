@@ -25,7 +25,7 @@ function memoryStore(quota = Infinity, wide = false) {
     setItem: (k: string, v: string) => {
       const was = m.get(k);
       m.delete(k);
-      if (used() + k.length + cost(v) > quota) { if (was !== undefined) m.set(k, was); throw new Error('QuotaExceededError'); }
+      if (used() + k.length + cost(v) > quota) { if (was !== undefined) m.set(k, was); throw new DOMException('full', 'QuotaExceededError'); }
       m.set(k, v);
     },
     setQuota: (q: number) => { quota = q; },
