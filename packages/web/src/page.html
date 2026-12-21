@@ -2577,6 +2577,36 @@ button:disabled .kbd-hint { opacity: .5; }
 .front-page .fp-photo figcaption { font-family: var(--serif, Georgia, serif); font-style: italic; font-size: 13px; line-height: 1.35; margin-top: 5px; color: var(--muted); }
 .front-page .fp-photo.stole figcaption::before { content: "Stole the show · "; font-style: normal; font-weight: 700; color: var(--ink); }
 @media (max-width: 560px) { .front-page .fp-lede.with-photo { grid-template-columns: 1fr; } }
+/* The opening (BACKLOG 113): "Press any key" on the title painting, then the montage, over the inert title. It moves only
+   with Motion on; with it off every beat is a plain 400 ms cross-fade. */
+#intro-overlay { position: fixed; inset: 0; z-index: 1000; background: #0c1524; color: #e4e6eb; overflow: hidden; outline: none; }
+#intro-overlay.leaving { opacity: 0; transition: opacity .3s ease-out; pointer-events: none; }
+#intro-press { position: absolute; inset: 0; width: 100%; border: 0; border-radius: 0; margin: 0; padding: 0 0 0 60vw; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2.4vw; cursor: pointer; container-type: inline-size;
+  background: #0c1524 var(--intro-art) no-repeat left center / cover; color: #e4e6eb; font: inherit; text-align: left; }
+#intro-press:focus { outline: none; }
+#intro-press:focus-visible .intro-line { outline: 2px solid #d9a441; outline-offset: 6px; }
+#intro-press .intro-word { display: block; font-size: 12vw; color: #e4e6eb; text-shadow: 0 2px 18px rgba(0, 0, 0, .45); }
+#intro-press .intro-line { font: 700 max(13px, 1.7vw) var(--body, "Public Sans", sans-serif); letter-spacing: .08em; color: #d9a441; }
+@media (orientation: portrait) {
+  #intro-press { padding: 0 16px 14svh; align-items: center; justify-content: flex-end; gap: 18px; text-align: center;
+    background-image: linear-gradient(180deg, rgba(12, 21, 36, 0) 55%, #0c1524 85%), var(--intro-art); background-position: center, 15% 30%; }
+  #intro-press .intro-word { font-size: min(30vw, 15svh); }
+  #intro-press .intro-line { font-size: 15px; }
+}
+.intro-stage { position: absolute; inset: 0; }
+.intro-shot { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.intro-shot.crossfade { opacity: 0; transition: opacity .4s ease; }
+.intro-shot.crossfade.in { opacity: 1; }
+.intro-dark { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; }
+#intro-skip { position: absolute; right: 16px; bottom: 14px; margin: 0; padding: .3em .7em; border-radius: 6px; background: rgba(0, 0, 0, .55); color: #c9cdd6; font-size: 13px; opacity: .8; }
+#intro-overlay[data-motion="on"] .intro-line { animation: intro-pulse 1.6s ease-in-out infinite; }
+#intro-overlay[data-motion="on"] .intro-shot.fade-in { animation: intro-fade-in 1.2s ease-out both, intro-push var(--hold, 3s) linear both; }
+#intro-overlay[data-motion="on"] .intro-shot.push { animation: intro-push var(--hold, 1.3s) linear both; }
+#intro-overlay[data-motion="on"] .intro-dark.lights { animation: intro-lights 1.9s ease-out both; }
+@keyframes intro-pulse { 50% { opacity: .35; } }
+@keyframes intro-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes intro-push { from { transform: scale(1); } to { transform: scale(1.06); } }
+@keyframes intro-lights { from { opacity: .92; } to { opacity: 0; } }
 /* The scenes move only with Motion on (D167): the page sets data-motion from the player's setting, which defaults to the
    system's reduced-motion preference. With it off every scene is its still. */
 :root[data-motion="on"] .pv-anim .pv-bulbs { animation: pv-bulbs .5s steps(4, end) both; }
