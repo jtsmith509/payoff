@@ -2,7 +2,7 @@
  * The opening sequence's paintings (BACKLOG 113, the opening-sequence plan Task 2): from each beat's master, a WebP copy
  * at most 1600 px wide, named by a hash of its bytes, and an index the build embeds as `#intro-data`. The files ship
  * beside the page in `intro/`. The hall isn't here: it is the title painting the page already packs. Committed, so the
- * build needs no image library. A later art drop (the larger lock-up, front row and slam) changes only `MASTERS`.
+ * build needs no image library. The lock-up, front row and slam are the 2000 × 1200 paintings in `design/opening/`.
  *
  *   pnpm art:intro
  */
@@ -18,10 +18,10 @@ const QUALITY = 74;
 export const MASTERS: Record<string, string> = {
   armory: 'docs/art/references/millbrook-armory.png',
   bell: 'packages/web/art/flashes/bell.webp',
-  lockup: 'design/stroud-slade/Frames/01-lock-2.webp',
+  lockup: 'design/opening/lock-up.png',
   chest: 'docs/art/references/stroud-slade-chest-strike.png',
-  clap: 'design/stroud-slade/Frames/05a-clap-2.webp',
-  slam: 'design/stroud-slade/Frames/09-slam-2.webp',
+  clap: 'design/opening/front-row.png',
+  slam: 'design/opening/slam.png',
   count: 'packages/web/art/flashes/count.webp',
   gasp: 'packages/web/art/flashes/crowd-two.webp',
   pop: 'packages/web/art/flashes/crowd.webp',

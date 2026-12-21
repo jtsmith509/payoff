@@ -2125,7 +2125,7 @@ The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game s
 
 **Status:** built on `build/opening-sequence`, awaiting release. A "Press any key" screen on the title painting, then a 16.4-second montage of the game's paintings and ringside sounds that ends on the title screen. It plays once per page load, any key skips it, and it follows the Sound and Motion settings. See the [design](superpowers/specs/2026-12-21-opening-sequence-design.md), 89, 92 and 101.
 
-**Open:** It can't ship before the portraits move out of the page (Version 260), because the page has about 4 KB left under its 6 MiB limit. Follow-up art: larger renders of the lock-up, the front row and the slam, which replace only the masters in `packages/web/art/derive-intro.ts`.
+**Open:** It can't ship before the portraits move out of the page (Version 260), because the page has about 4 KB left under its 6 MiB limit. The lock-up, the front row and the slam use Codex 15's 2000 × 1200 paintings in `design/opening/`; the nine paintings come to 1.0 MB, under the opening's 1 MiB cap.
 
 ## 114. Handle several decisions without losing your place (raised 2026-12-18)
 
