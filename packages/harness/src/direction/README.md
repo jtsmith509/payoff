@@ -1,0 +1,38 @@
+# Payoff · WH14 · Direction and availability
+
+**Result.** The isolated P2 recorder preserved the selected paths on 31 paired engine weeks. The main trial and two alternatives are independent. Their overlapping weeks cannot be added into one career. The frozen logical design, production simulation, normal saves and user interface are unchanged.
+
+## Reproduce
+
+Use the pinned checkout, Node 22.23.5 and pnpm 10.28.0 from the root of a disposable worktree.
+
+```sh
+pnpm exec vitest run packages/harness/test/direction
+node --import tsx packages/harness/src/direction/study.ts
+sqlite3 -readonly PATH/TO/snapshot.sqlite < packages/harness/src/direction/inspect.sql
+```
+
+The CLI writes a fresh `out/direction-study/run-*` directory. Keep it private. The files contain full worlds, private relationships and reactions. Never load these study files as careers. The extra working file `study.sqlite` stays in scratch storage.
+
+## Trial inputs and boundaries
+
+All three trials use seed 1950 and the existing Harbor City Wrestling territory test fixture with its own constants. The ordinary tick runs in Node. Test hooks fix the booking policy, attendance, refusal checks, injury checks and selected finishes to exercise the specified paths. They use the normal match resolver for phase choices and performance. The two breaches in a trigger week are deliberately forced against The Sabre’s planned loss on Wednesday and Friday. The recovery decisions are controlled inputs. The engine itself executes case creation, recovery legality, personal effects, suspension clocks, eligibility, title resolutions, feud rules, match results and financial settlement. Outcomes measure recording fidelity. They do not estimate natural frequency.
+
+- **Main trial** (`league`). After a setup week, start at the close of week 22 with an empty title lineage and the feud rules enabled. Suppress spontaneous feud growth with a high test threshold. Set Jack Dolan’s affinity toward The Sabre to 12 and the reverse to 4. Set cooperation memory to 0.7 and 0.2 respectively. The owner declares the feud in week 23. Two separate cases lead to eight weeks and two weeks of suspension in week 24. The engine projects week 32 for both. The term imposed second still changes private state. The feud survives eight suspended weeks. The owner drops it in week 32 and declares a new feud with reversed sides and five reversed-order bouts in week 33. It lapses in week 36. The actual direction of the relationship survives.
+- **Title in the main trial.** Eddie Marsh wins in week 25 and retains on a challenger’s DQ win in week 30. The owner releases Marsh in week 31, causing a vacancy. Week 34 produces the same native `title_defense` event label as week 30, this time with a null holder. The resolver states `still_vacant`. Prestige changes but there is no defense or new reign. Tommy Kell wins the vacant title in week 38. The Sabre takes it from Kell in week 43. A title action identifies the prior and resulting reigns independently of the preceding historical reign.
+- **Inherited counter** (`import`). Construct an actual operating state in two setup ticks. One recovery imposes a suspension and verification defers the second. Only the resulting week 23 World enters the recorder. Recognize one existing counter, its scope, the observable dates and one pending case. Ignore prior setup knowledge as authority for the aggregate’s origins. No historical action count, original start, culprit or first-ever claim is assigned to the imported counter. The native week 24 response to the deferred case adds four weeks. The specific term ends in week 28. The aggregate blocks through week 30, including a zero-counter week. The combined suspension ends in week 31. The five appearances have independent match evidence. This simulates a legacy evidence boundary without implementing a save importer.
+- **Firing** (`fired`). Start from the same controlled opening as the main trial. The second decision releases the wrestler immediately after the first imposes the eight-week term. The registry marks the term superseded. The native counter resets to zero. The worker remains off the roster. No natural end or appearance is inferred.
+
+## Checks and evidence
+
+`observe.ts` builds a private in-memory copy of `sim/tick.ts`. It rejects changes to the reviewed source or ambiguous insertion sites. It captures actual roster gates, state on both sides of a sanction, feud verdicts, title transitions, declared and performed sides and selected private updates. A separate object identity links each nightly incident and match choice to the actual event. The card’s recurring match identifier alone cannot distinguish nights. Original ticks run without the recorder from independent openings. Full input worlds and returned results are compared exactly before writing and after reopening. This includes all 12 random streams, all events, cash and ledger lines. The original control path uses the same test hooks. It is independent of the recording taps, with the same underlying engine rules.
+
+`history.ts` allocates the fixture’s permanent person keys once at each trial boundary. The local integers are disposable. Each relationship preserves engine sides A and B and two explicit holder/target records. Canonical order is unsigned byte order. The test namespace places every pair in reverse engine order. A second mapping reverses the local integers and changes the entire range. Every direction is checked against the native holder functions. Staff cooperation stays absent. Ordered program beats and title actions carry the original source addresses. A completed reign or program is closed by a separate action. The opening record stays sealed.
+
+`availability.ts` checks the exact start-of-week clock, pending case order, individual applications, roster membership, booking gate, counter and closing state for The Sabre. Each named term’s end requires evidence from the imposition through the scheduled end, inclusive, under the pinned O94 and O97 rules. The engine’s empty aggregate release payload alone cannot prove which personal terms ended. Missing, duplicate or unknown applicable checks defeat the proof. A separate diagnostic withholds week 27 override evidence, so the term ending in week 28 has no proved end in that reading. A gap in week 29 leaves that proof intact. The full study archive keeps its original evidence. Firing is a supported override. Other changes outside the qualified inputs must be examined separately.
+
+`archive.ts` uses the P1 detail layout as a disposable container. One batch per calendar week holds the active trials under disjoint namespaces. The four exports end at weeks 27, 30, 34 and 43. The recorder closes, reopens, retries the last commit and verifies the original inventory at each export. Tests change a directional value in a scratch copy and require rejection. The archive contains 6,229 evidence rows including 4,400 pair snapshots. Each carries both directions. Full returned results duplicate some of the extracted evidence. The archive is unsuitable as a production size estimate.
+
+## Remaining qualification
+
+This covers the named WH14 paths in a single-promotion singles fixture. The engine does not resolve named individual expiration events. The individual ends are rule proofs limited to these controlled inputs. Staff, other workers, title eligibility variants, team membership, renames, additional absence types, full privacy projections, actual legacy import, web durability and career migration are outside this qualification. Keep the existing writer authoritative. Next test WH01 across the P2 studies, including missing required sources with unchanged totals.

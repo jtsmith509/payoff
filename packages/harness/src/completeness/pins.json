@@ -1,0 +1,199 @@
+{
+  "identity": {
+    "root": "15f6ca9ede5798a108fb0aa0535dd6c48a30708f263d5260eccc8a092d4ae0c3",
+    "batches": 13,
+    "rows": 1475,
+    "families": [
+      "card",
+      "check",
+      "decisions",
+      "draw",
+      "event",
+      "fact",
+      "occurrence",
+      "opening",
+      "outcome",
+      "posting",
+      "schedule",
+      "show"
+    ]
+  },
+  "shadow": {
+    "root": "a1badac660e9adee3a2c324e236a227e63e3c83b3f26755bb0d565038506e715",
+    "batches": 26,
+    "rows": 5415,
+    "families": [
+      "action",
+      "delivery",
+      "event",
+      "fact",
+      "opening",
+      "posting",
+      "source",
+      "weekly"
+    ]
+  },
+  "tour-carry": {
+    "root": "5937491c030a94e27ec304b139085561912f7bd818bfc083579581c5dfa1acc8",
+    "batches": 1,
+    "rows": 210,
+    "families": [
+      "assignment",
+      "booking",
+      "decision",
+      "engagement",
+      "event",
+      "fact",
+      "lock",
+      "night",
+      "opening",
+      "posting",
+      "resolution",
+      "summary"
+    ]
+  },
+  "tour-double": {
+    "root": "fc3ed42b942779f52c3e8c474e3f566cbc877cf35b39c21a5e0728b96b821870",
+    "batches": 1,
+    "rows": 217,
+    "families": [
+      "assignment",
+      "booking",
+      "decision",
+      "engagement",
+      "event",
+      "fact",
+      "lock",
+      "night",
+      "opening",
+      "posting",
+      "resolution",
+      "summary"
+    ]
+  },
+  "tour-reference": {
+    "root": "f57d1cd37359c01dd8926ad0e1a6ba70b26330fd5c36d5d3a04cc52c4f95ad39",
+    "batches": 1,
+    "rows": 245,
+    "families": [
+      "assignment",
+      "booking",
+      "decision",
+      "engagement",
+      "event",
+      "fact",
+      "lock",
+      "night",
+      "opening",
+      "posting",
+      "resolution",
+      "summary"
+    ]
+  },
+  "tour-release": {
+    "root": "b8d6c6aa106de68fed8aff003612642a20b1d8aebd2004d870cb378d38f8bf9a",
+    "batches": 1,
+    "rows": 209,
+    "families": [
+      "assignment",
+      "booking",
+      "decision",
+      "engagement",
+      "event",
+      "fact",
+      "lock",
+      "night",
+      "opening",
+      "posting",
+      "resolution",
+      "summary"
+    ]
+  },
+  "tour-stop": {
+    "root": "e4ae7a3f0e65ee905da70ac7c83fb8ec3442b83d6b24e370eed459e4b6a6bfbc",
+    "batches": 1,
+    "rows": 241,
+    "families": [
+      "assignment",
+      "booking",
+      "decision",
+      "engagement",
+      "event",
+      "fact",
+      "lock",
+      "night",
+      "opening",
+      "posting",
+      "resolution",
+      "summary"
+    ]
+  },
+  "cash": {
+    "root": "5e876f691c03a8ffcfe2a03cb1747cbfac92058977f5c7f09d9529af47c8931f",
+    "batches": 13,
+    "rows": 2799,
+    "families": [
+      "action",
+      "charge",
+      "choices",
+      "control",
+      "control_step",
+      "discharge",
+      "event",
+      "fact",
+      "night",
+      "opening",
+      "outcome",
+      "payroll",
+      "posting",
+      "terms",
+      "use"
+    ]
+  },
+  "replies": {
+    "root": "6ecf60762ecf653e33cd7509b085d16dac0b14f2aceaeee5e09187d3e8405d5a",
+    "batches": 7,
+    "rows": 89,
+    "families": [
+      "action",
+      "advice",
+      "carry",
+      "diagnostic",
+      "handoff",
+      "input",
+      "issue",
+      "offer",
+      "opening",
+      "pause",
+      "projection",
+      "ready",
+      "render",
+      "settlement",
+      "submission",
+      "use"
+    ]
+  },
+  "direction": {
+    "root": "b4600cf6c80d6d5c7794527acd974e58e4504e6d5d4258fe7981631d9cf2973d",
+    "batches": 22,
+    "rows": 6229,
+    "families": [
+      "availability",
+      "beat",
+      "case",
+      "clearance",
+      "coverage",
+      "event",
+      "opening",
+      "pair",
+      "program",
+      "program_end",
+      "registry",
+      "reign",
+      "restriction",
+      "result",
+      "title",
+      "trace"
+    ]
+  }
+}
