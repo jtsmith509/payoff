@@ -1710,7 +1710,7 @@ Give both divisions the same depth. Match generated backgrounds to age, era, exp
 
 ## 118. Overhaul wrestler pay and vary starting salaries
 
-**Status:** Raised for a separate design review. The owner wants to break the lockstep pattern in starting salaries and revisit the whole salary system. No replacement formula or implementation date has been agreed. See 88, 108, 109, 114, 117 / Review 10, the [salary plan](SALARY-PLAN.md) and I379.
+**Status:** Raised for a separate design review. The owner wants to break the lockstep pattern in starting salaries and revisit the whole salary system. No replacement formula or implementation date has been agreed. The [opening pay study](OPENING-PAY-REPORT.md) measured 40 territories: every opening contract matches the wrestler's current ask (rating and guarantee correlate at 0.91), stars returned more gate per dollar than prospects, and Promotion Mode's guarantees take 33.9% of first-year pay against 12.4% in sandbox. See 88, 108, 109, 114, 117 / Review 10, the [salary plan](SALARY-PLAN.md) and I379.
 
 Start with opening contracts. The current personal deals vary by wrestler, but the opening roster starts at each wrestler's calculated worth. Examine how existing pay, present market value and the terms a wrestler will accept could differ. Compare two similarly rated wrestlers, such as a prospect still on an inexpensive early deal and a veteran who signed at the height of a drawing run. Consider how much each values guaranteed money versus a share of the gate.
 
