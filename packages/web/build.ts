@@ -8,6 +8,7 @@
 import { build, transformSync } from 'esbuild';
 import { copyFileSync, existsSync, statSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
+import { gzipSync } from 'node:zlib';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkPageBudget, checkPortraitBudget, checkSceneBudget, packPortraits, packScenes } from './art/pack';
@@ -121,6 +122,15 @@ const SITE_MODE = process.env.PAYOFF_SITE_MODE === 'demo' ? 'demo' : 'beta';
 const DESCRIPTION = 'Run a 1950s wrestling territory to its December tentpole. Every feud. Every card. Every crowd.';
 // The link-preview image (scripts/og-image.cjs renders one per site from the title screen; the demo's doesn't say Beta).
 copyFileSync(join(here, SITE_MODE === 'demo' ? 'public/og-demo.png' : 'public/og.png'), join(siteDir, 'og.png'));
+// The worker and its registration belong only to the two hosted sites. The disk copy is unchanged.
+async function script(name: string, define: Record<string, string> = {}): Promise<string> {
+  const result = await build({
+    entryPoints: [join(here, 'src', name)], define, bundle: true, platform: 'browser', format: 'iife',
+    target: 'es2022', minify: true, write: false, legalComments: 'none',
+  });
+  return result.outputFiles[0]!.text;
+}
+const registration = await script('register-offline.ts');
 const hosted = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -140,6 +150,7 @@ const hosted = `<!doctype html>
 <meta name="theme-color" content="#f3f1ec" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121419" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="${icon}">
+<script>${registration}</script>
 </head><body>
 ${page}
 </body></html>
@@ -159,11 +170,14 @@ for (const f of pinned) {
   copyFileSync(join(pinnedDir, f), join(dir, 'index.html'));
 }
 writeFileSync(join(siteDir, '_headers'), `/*
-  Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data: 'self' blob:; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data: 'self' blob:; media-src 'self'; connect-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
   Permissions-Policy: camera=(), microphone=(), geolocation=(), interest-cohort=()
   X-Robots-Tag: noindex, nofollow
+
+/sw.js
+  Cache-Control: no-cache
 
 /scenes/*
   Cache-Control: public, max-age=31536000, immutable
@@ -184,7 +198,9 @@ writeFileSync(join(siteDir, '_headers'), `/*
   Cache-Control: public, max-age=31536000, immutable
 `);
 // Ship the same files beside both copies (the opening's paintings among them). Clear last build's hashes first.
+const folders: string[] = [];
 function ship(name: string, files: { src: string; name: string }[]): number {
+  folders.push(name);
   const bytes = files.reduce((n, f) => n + statSync(f.src).size, 0);
   for (const dir of [join(siteDir, name), join(here, 'dist', name)]) {
     rmSync(dir, { recursive: true, force: true });
@@ -204,4 +220,12 @@ for (const [name, dir, ext] of [['finishes', 'art/finishes/derived', '.webp'], [
 for (const file of readdirSync(join(here, 'art/poses/derived')).filter(f => f.endsWith('.webp'))) {
   for (const dir of [siteDir, join(here, 'dist')]) copyFileSync(join(here, 'art/poses/derived', file), join(dir, 'finishes', file));
 }
+// Read back the shipped names after the extra finish cels have been copied. No precaching of the list.
+const art = folders.flatMap(dir => readdirSync(join(siteDir, dir)).map(file => `/${dir}/${file}`));
+const worker = await script('sw.ts', {
+  __PAGE_CACHE__: JSON.stringify(`payoff-page-${BUILD_SHA}`),
+  __ART_LIST__: JSON.stringify(gzipSync(art.sort().join('\n'), { level: 9 }).toString('base64')),
+});
+writeFileSync(join(siteDir, 'sw.js'), worker);
+console.log(`sw.js: ${Buffer.byteLength(worker)} bytes, ${art.length} art files`);
 console.log(`wrote dist/payoff.html (${Buffer.byteLength(lite)} bytes), dist/payoff-preview.html and dist/site/${pinned.length ? ` with ${pinned.length} pinned build${pinned.length === 1 ? '' : 's'}` : ''}`);
