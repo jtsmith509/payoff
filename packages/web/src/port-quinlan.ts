@@ -9,24 +9,50 @@ const home = HARBOR_CITY_PROFILE;
 
 export const promotionName = (name: string): string => name === 'Harbor City Wrestling' ? HOME_PROMOTION : name;
 
-function copy(text: string): string {
-  return text.replace(/\bHarbor City (?:Winter|Lamplight) Classic\b/g, home.tentpoleName)
-    .replace(/\bHarbor City\b/g, HOME_TOWN).replace(/\bHCW\b/g, home.shortName)
-    .replace(/\bHarbor Circuit\b/g, 'Tidewater Circuit');
+function copy(text: string, names: readonly string[] = []): string {
+  return text.replace(/\b(?:Harbor City(?: (?:Winter|Lamplight) Classic)?|HCW|Harbor Circuit)\b/g, (label, at: number) => {
+    // The same sentence can bill "Harbor City Jack" and give the town. Protect only the
+    // occurrence inside a recorded name. Imported names are literal text, including punctuation.
+    if (names.some(name => {
+      const start = text.lastIndexOf(name, at), end = start + name.length;
+      return start >= 0 && end >= at + label.length && !/\w/.test(text.charAt(start - 1)) && !/\w/.test(text.charAt(end));
+    })) return label;
+    if (label === oldTown) return HOME_TOWN;
+    if (label === 'HCW') return home.shortName;
+    if (label === 'Harbor Circuit') return 'Tidewater Circuit';
+    return home.tentpoleName;
+  });
+}
+
+/** A past billing can survive only on a card, in a bout or in the names kept with the mail or packed week. */
+function personalNames(world: Row, save: Row): string[] {
+  const names = new Set<string>();
+  const add = (name: unknown) => { if (typeof name === 'string' && copy(name) !== name) names.add(name); };
+  const rows = (value: unknown): Row[] => Array.isArray(value) ? value.filter(row) : row(value) ? Object.values(value).filter(row) : [];
+  for (const list of [world.characters, world.wrestlers, world.contacts, save.cards]) {
+    for (const person of rows(list)) { add(person.name); add(person.ringName); }
+  }
+  for (const item of rows(world.inbox)) if (row(item.names)) Object.values(item.names).forEach(add);
+  for (const report of rows(save.reports)) {
+    if (Array.isArray(report.names)) report.names.forEach(add);
+    for (const night of rows(report.nights)) for (const bout of rows(night.matches)) { add(bout.a); add(bout.b); }
+  }
+  for (const bill of rows(save.bills)) for (const bout of rows(bill.bouts)) { add(bout.a); add(bout.b); }
+  return [...names];
 }
 
 // Only these fields hold authored prose, printed billing or place names. Personal names on a
 // picture card, in a night’s results and in the packed week’s name table stay as recorded.
 const printed = new Set([
-  'town', 'closedTowns', 'cancelled', 'note', 'pitch', 'story', 'deck', 'strips',
+  'cancelled', 'note', 'pitch', 'story', 'deck', 'strips',
   'title', 'belt', 'text', 'lead', 'next', 'visitor', 'bids', 'moves',
-  'masthead', 'headline', 'body', 'paper', 'subject', 'address', 'inside', 'paragraphs',
-  'routing', 'message', 're', 'sub', 'building',
+  'masthead', 'headline', 'body', 'subject', 'address', 'inside', 'paragraphs',
+  'routing', 'message', 're', 'sub',
 ]);
 
 /** Walk only records which print the home names. Arrays of lines inherit the field of the lines.
  * Packed nights (year.ts) put the town at index 1, with optional town ID at index 7. */
-function record(value: unknown, field: string, parent = ''): unknown {
+function record(value: unknown, field: string, names: readonly string[], parent = ''): unknown {
   if (typeof value === 'string') {
     if (field === 'promotion' || field === 'office') return promotionName(value);
     if (field === 'short' && value === 'HCW') return home.shortName;
@@ -37,16 +63,17 @@ function record(value: unknown, field: string, parent = ''): unknown {
       return /^(Harbor City|HCW) Heavyweight Championship$/.test(value) ? copy(value) : value;
     }
     if (field === 'from' && parent === 'paper' && value === 'The Harbor City Courier') return copy(value);
-    return printed.has(field) ? copy(value) : value;
+    if (field === 'town' || field === 'closedTowns' || field === 'building' || field === 'paper') return copy(value);
+    return printed.has(field) ? copy(value, names) : value;
   }
   if (Array.isArray(value)) {
     if (field === 'nights' && Array.isArray(value[6]) && typeof value[1] === 'string') {
       const night = value.slice() as unknown[];
       if (night[1] === oldTown && (night[7] == null || night[7] === home.homeTownId)) night[1] = HOME_TOWN;
-      night[6] = record(night[6], 'bouts');
+      night[6] = record(night[6], 'bouts', names);
       return night;
     }
-    return value.map((item: unknown) => record(item, field, parent));
+    return value.map((item: unknown) => record(item, field, names, parent));
   }
   if (!row(value)) return value;
   // Forecast ranges are looked up by the name printed on the night.
@@ -55,7 +82,7 @@ function record(value: unknown, field: string, parent = ''): unknown {
     return { ...rest, [HOME_TOWN]: range };
   }
   return Object.fromEntries(Object.entries(value).map(([key, v]) => [
-    key, key === 'town' && value.townId && value.townId !== home.homeTownId ? v : record(v, key, field),
+    key, key === 'town' && value.townId && value.townId !== home.homeTownId ? v : record(v, key, names, field),
   ]));
 }
 
@@ -68,12 +95,13 @@ export function homeNames(save: Row): Row {
   const name = typeof p?.name === 'string' ? promotionName(p.name) : p?.name;
   if (!w.towns.some(isOldHome) && name === p?.name && (!profile || profile === p?.profile)) return save;
 
+  const names = personalNames(w, save);
   const world: Row = { ...w, towns: w.towns.map((t: unknown) => isOldHome(t) ? { ...t, name: HOME_TOWN } : t) };
-  if (p) world.promotion = { ...p, name, ...(profile ? { profile } : {}), ...(p.title ? { title: record(p.title, 'title') } : {}) };
-  for (const key of ['bids', 'tv', 'inbox']) if (w[key]) world[key] = record(w[key], key);
+  if (p) world.promotion = { ...p, name, ...(profile ? { profile } : {}), ...(p.title ? { title: record(p.title, 'title', names) } : {}) };
+  for (const key of ['bids', 'tv', 'inbox']) if (w[key]) world[key] = record(w[key], key, names);
   const out: Row = { ...save, world };
   for (const key of ['reports', 'bills', 'cards', 'reviews', 'year', 'forecast', 'answers', 'draft', 'log']) {
-    if (save[key]) out[key] = record(save[key], key);
+    if (save[key]) out[key] = record(save[key], key, names);
   }
   return out;
 }
