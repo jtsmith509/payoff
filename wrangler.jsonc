@@ -31,5 +31,12 @@
   },
   "d1_databases": [
     { "binding": "DB", "database_name": "payoff-beta", "database_id": "20406ede-58d2-4240-8c2b-82976ec4302f" }
-  ]
+  ],
+  // Branch builds (docs/HOSTING.md, step 1.3): every push to a branch other than main runs `npx wrangler preview`,
+  // which makes a Preview with its own link. A Preview inherits nothing from the settings above; it takes only what is
+  // in this block. The block is empty on purpose: no Access vars and no database, so a Preview's API stays off (503,
+  // and the page falls back to email), and nothing a Preview does can reach testers' reports in payoff-beta.
+  // Preview links are public unless Access covers them. This Worker's Access is scoped to all traffic (docs/HOSTING.md,
+  // step 2), which takes in its Preview links; never narrow it, so the beta site is never open.
+  "previews": {}
 }
