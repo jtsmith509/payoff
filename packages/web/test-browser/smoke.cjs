@@ -498,6 +498,56 @@ const rosterPortraits = '#view-roster .pt svg';
 const flatRoster = page => page.$$eval(rosterPortraits, faces => faces.length >= 10 &&
   faces.every(s => s.querySelector('path') && !s.hasAttribute('data-portrait') && !s.querySelector('image')));
 
+// The review sheet uses the built planner, loader and compositor. Stage the recorded submission
+// here because Slade does not have a deciding submission in a current game.
+const finishCasts = {
+  slam: ['m-heavy-37p-06', 'heavy', 'm-heavy-u30-06', 'heavy'],
+  knee: ['midnight-condor', 'light', 'flash-radford', 'light'],
+  decisive: ['w-strong-u30-01', 'strong', 'w-lean-u30-01', 'lean'],
+  tap: ['abe-slade', 'giant', 'flash-radford', 'light'],
+};
+async function reviewFinish(browser, kind, opts = {}) {
+  const [first, buildA, second, buildB] = finishCasts[kind];
+  const a = { head: first, build: buildA, id: 'winner', trunks: '#8d3729' };
+  const b = { head: second, build: buildB, id: 'opponent', trunks: '#273953' };
+  const view = opts.view ?? (kind === 'tap' ? 'result' : 'moment');
+  const id = kind + (view === 'result' ? '-2' : '-1');
+  const width = opts.width ?? 720;
+  const ctx = await browser.newContext({ viewport: { width, height: 800 } });
+  try {
+    const errors = [];
+    const page = await ctx.newPage();
+    page.on('pageerror', e => errors.push(String(e)));
+    if (opts.still) await page.addInitScript(() => localStorage.setItem('payoff-motion', 'off'));
+    let blocked = false;
+    if (opts.block) await page.route('**/finishes/pose-' + id + '-' + opts.block + '.*.webp', route => {
+      blocked = true;
+      return route.abort();
+    });
+    await page.goto(PAGE + '?sheet');
+    const input = { kind, a: opts.reverse ? b : a, b: opts.reverse ? a : b, house: opts.thin ? 'light' : 'strong', cage: !!opts.cage };
+    const { drawn, motion, visible } = await page.evaluate(async ({ input, view }) => {
+      const drawn = [];
+      const proto = window.CanvasRenderingContext2D.prototype, original = proto.drawImage;
+      proto.drawImage = function (image, ...args) {
+        if (image.src?.includes('/finishes/')) drawn.push([image.src.split('/').pop().split('.')[0], args[1]]);
+        return original.call(this, image, ...args);
+      };
+      try {
+        const painting = await window.__finishSheet.render(input, view, 1500);
+        if (!painting.ok) throw Error(painting.reason);
+        return { drawn, motion: document.documentElement.dataset.motion, visible: painting.url.length > 10000 };
+      } finally { proto.drawImage = original; }
+    }, { input, view });
+    const strip = view === 'hold' || id === 'tap-1' ? 'armbar' : id;
+    const rows = part => drawn.filter(([f]) => f === 'pose-' + strip + '-' + part).map(([, y]) => y).join();
+    const painting = drawn.some(([f]) => f === id) && drawn.every(([f]) => !f.startsWith('pose-'));
+    const complete = visible && !errors.length && (!opts.still || motion === 'off') && (!opts.block || blocked);
+    const matches = expected => complete && ['body', 'a', 'b'].every(part => rows(part) === expected);
+    return { drawn, matches, fallback: complete && painting };
+  } finally { await ctx.close(); }
+}
+
 async function fresh(browser, init, opts = {}) {
   // opts.intro: the opening plays, as for a visitor (check 450). opts.touch: a 390px phone with touch, for checks that tap (the UI polish pass). opts.coarse: a 1024px touch screen
   // that isn't a phone, so `(pointer: coarse)` holds at a desktop width (Version 227).
@@ -26494,6 +26544,82 @@ async function checkNightWidths(page, size, count) {
       `A file closed by Close or Escape just before a width crossing stays closed (${JSON.stringify({ ways, errors })})`);
     await ctx.close();
   }
+  // 580. The two heavyweights turn through the slam at phone width.
+  check((await reviewFinish(browser, 'slam', { width: 320 })).matches('0,432,864'),
+    'The thrower lifts, releases and lands the slam with both faces in place');
+  // 581. The mask stays with the wrestler dropping the knee.
+  check((await reviewFinish(browser, 'knee', { width: 390 })).matches('0,432,864'),
+    'The Midnight Condor drops a knee across Radford in three drawings');
+  // 582. The decision in the women’s division.
+  check((await reviewFinish(browser, 'decisive', { width: 430 })).matches('0,432,864'),
+    'The referee signals the bell over the right pair in the women’s division');
+  // 583. The decision on a recorded submission.
+  check((await reviewFinish(browser, 'tap')).matches('0,432,864'),
+    'Slade’s wrist rises while Radford sits up with the hurt arm');
+  // 584. Reverse the heavyweights.
+  check((await reviewFinish(browser, 'slam', { reverse: true })).fallback,
+    'A different thrower keeps the original slam painting');
+  // 585. Radford gets the fall.
+  check((await reviewFinish(browser, 'knee', { reverse: true })).fallback,
+    'A knee by Radford never puts the Condor on top');
+  // 586. Reverse the women’s decision.
+  check((await reviewFinish(browser, 'decisive', { reverse: true })).fallback,
+    'The lean winner keeps the original decision painting');
+  // 587. The opposite submission.
+  check((await reviewFinish(browser, 'tap', { reverse: true })).fallback,
+    'A submission by Radford never raises Slade’s hand');
+  // 588. Block the thrower’s face.
+  check((await reviewFinish(browser, 'slam', { block: 'a' })).fallback,
+    'A missing face leaves a complete painted slam');
+  // 589. Block the receiving wrestler’s face.
+  check((await reviewFinish(browser, 'knee', { block: 'b' })).fallback,
+    'A missing Radford leaves the whole painted knee drop');
+  // 590. Block the body strip.
+  check((await reviewFinish(browser, 'decisive', { block: 'body' })).fallback,
+    'A missing body leaves the painted decision with no stray head');
+  // 591. Block just the clothing.
+  check((await reviewFinish(browser, 'tap', { block: 'kit-b' })).fallback,
+    'Even one missing kit leaves the painted submission result intact');
+  // 592. Motion off at the throw.
+  check((await reviewFinish(browser, 'slam', { still: true })).matches('432'),
+    'Motion off holds the single thigh grip');
+  // 593. Motion off at the knee.
+  check((await reviewFinish(browser, 'knee', { still: true })).matches('432'),
+    'Motion off holds the knee on the chest');
+  // 594. Motion off at the decision.
+  check((await reviewFinish(browser, 'decisive', { still: true })).matches('432'),
+    'Motion off holds the signal for the bell');
+  // 595. Motion off after the submission.
+  check((await reviewFinish(browser, 'tap', { still: true })).matches('864'),
+    'Motion off holds the winner’s wrist overhead');
+  // 596. The working hold stops before the tap.
+  {
+    const hold = await reviewFinish(browser, 'tap', { view: 'hold' });
+    check(hold.matches('0,432') && !hold.drawn.some(([f]) => f.startsWith('pose-tap-2-')),
+      'In a working hold Radford reaches and the referee watches without a tap or a raised wrist');
+  }
+  // 597. Only the recorded submission reaches the third hold position.
+  check((await reviewFinish(browser, 'tap', { view: 'moment' })).matches('0,432,864'),
+    'On a deciding submission the reach ends in a tap before the separate decision');
+  // 598. A thin house and a cage.
+  {
+    const { matches, drawn } = await reviewFinish(browser, 'knee', { thin: true, cage: true });
+    check(matches('0,432,864') && drawn.filter(([f]) => f === 'pose-ink-thin').length === 3
+      && drawn.filter(([f]) => f === 'cage').length === 3 && drawn.at(-1)[0] === 'cage',
+      'In a thin house each knee drawing has empty seats behind the wrestlers and the cage in front');
+  }
+  // 599. Every optional finish strip and room plays offline after a visit.
+  await withOffline(browser, async (page, ctx, errors) => {
+    const art = require('../art/poses/derived/index.json');
+    const files = [...Object.values(art.ink), ...['slam-1', 'knee-1', 'decisive-1', 'tap-2'].flatMap(id => [...art[id], ...art.gear[id]])];
+    const see = () => page.evaluate(names => Promise.all(names.map(async file => {
+      const response = await globalThis.fetch('/finishes/' + file, { cache: 'no-store' });
+      return response.ok && response.headers.get('content-type') === 'image/webp';
+    })).then(ok => ok.every(Boolean)).catch(() => false), files);
+    const online = await see();
+    await ctx.setOffline(true);
+    check(online && await see() && !errors.length, 'The offline worker returns all the visited finish drawings and both rooms');
+  });
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }
