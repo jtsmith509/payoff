@@ -109,7 +109,8 @@ The release owner edits this table. Everyone else reads it.
 | Inked heads for the match pictures (Codex 25, BACKLOG 126) | 270 | I403 | 620–639 |
 | Trade for points in new Promotion Mode careers, with the underpay fix (Codex 26, BACKLOG 118) | 271 | I404 | 640–659 |
 | The road picture repainted (Codex 27, BACKLOG 124) | 272 | I405 | 660–679 |
-| Next free | 273 | I406 | 680 onward |
+| Star Power as a random walk: uneven wins and crowd reactions (Codex 28, BACKLOG 123 step 1) | 273 | I406 | 680–699 |
+| Next free | 274 | I407 | 700 onward |
 
 ## Shared files
 
