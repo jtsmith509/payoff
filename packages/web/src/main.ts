@@ -8156,7 +8156,7 @@ function simTable<T>(id: string, rows: readonly T[], allCols: ReadonlyArray<SimC
           onkeydown: (e: KeyboardEvent) => { if (e.key === 'Escape' && list && !list.hidden) { e.preventDefault(); e.stopPropagation(); closeRowMenus(null, true); return; } pickable?.onkeydown(e); } },
           h('div', { class: 'pr-head' }, h('span', { class: 'pr-title' }, phone.title(r)), acts.row.some(Boolean) || btn ? h('span', { class: 'pr-acts' }, acts.row, btn) : null),
           list,
-          bits.length ? h('div', { class: 'pr-line' }, bits.map((b, i) => [i ? ' · ' : '', h(b.bold ? 'b' : 'span', { class: b.text.length > 24 ? 'pr-bit pr-wrap' : 'pr-bit' }, b.text)])) : null,
+          bits.length ? h('div', { class: 'pr-line' }, bits.map((b, i) => [i ? ' · ' : '', h(b.bold ? 'b' : 'span', { class: b.text.length > 24 ? 'pr-bit pr-wrap' : 'pr-bit' }, b.text, b.crowd ? [' ', powerMark(b.crowd)] : null)])) : null,
           ((n) => (n === null || n === undefined || n === '' ? null : h('div', { class: 'pr-note' }, n)))(phone.note?.(r)),
           opts.fold?.(r) ?? null);
       })));
@@ -8385,11 +8385,12 @@ function crowdMark(id: string): CrowdMark | undefined {
 
 function powerCell(r: Pick<OwnerRosterEntry, 'id' | 'starPower'>): Child {
   const value = String(Math.round(r.starPower)), mark = crowdMark(r.id);
-  if (!mark) return value;
-  const hot = mark.direction === 'hot';
-  const label = hot ? 'Hot with the crowd' : 'Cold with the crowd';
-  return h('span', { class: 'power-cell' }, value, ' ',
-    h('span', { class: `power-mark ${mark.direction}`, role: 'img', 'aria-label': label, title: label }, hot ? '↑' : '↓'));
+  return mark ? h('span', { class: 'power-cell' }, value, ' ', powerMark(mark.direction)) : value;
+}
+
+function powerMark(direction: CrowdMark['direction']): HTMLElement {
+  const hot = direction === 'hot', label = hot ? 'Hot with the crowd' : 'Cold with the crowd';
+  return h('span', { class: `power-mark ${direction}`, role: 'img', 'aria-label': label, title: label }, hot ? '↑' : '↓');
 }
 
 function lately(id: string): HTMLElement | null {
@@ -8401,9 +8402,9 @@ function lately(id: string): HTMLElement | null {
     home: 'a hometown bout', signature: 'a signature finish', back: 'a return to the ring',
     wins: 'a winning streak', losses: 'a losing streak', stale: 'four weeks of heavy bookings', luck: '',
   }[reason];
-  const nights = `${count === 1 ? 'One' : count} ${direction === 'hot' ? 'big' : 'quiet'} night${count === 1 ? '' : 's'}`;
-  const start = `${count === 1 ? 'in' : 'since'} ${weekLabel(first, false)}`;
-  return h('p', { id: 'card-lately', class: 'tf-lately' }, h('b', { class: 'tf-k' }, 'Lately'),
+  const nights = `${Cap(COUNT_WORDS[count] ?? String(count))} ${direction === 'hot' ? 'big' : 'quiet'} night${count === 1 ? '' : 's'}`;
+  const start = `${first === mark.week ? 'in' : 'since'} ${buildWeek(first)}`;
+  return h('p', { id: 'card-lately', class: 'tf-lately' }, h('b', { class: 'tf-k' }, 'Lately'), ' ',
     `${nights} ${start}${cause ? (count === 1 ? ', after ' : ', starting with ') + cause : ''}.`);
 }
 
@@ -8843,7 +8844,7 @@ function talentScreen(): HTMLElement {
         title: (x) => (booked.has(x.r.id) ? h('span', { class: 'row', style: 'gap: 6px; flex-wrap: nowrap' }, wrestlerCell(x.r, x.name), mark('booked')) : wrestlerCell(x.r, x.name)),
         items: (x, on) => {
           const grades = gradeCols<RosterRow>().filter((c) => ['ring', 'talk', 'look', 'pot'].includes(c.key)).map((c) => ({ key: c.key, label: c.key === 'pot' ? 'Pot' : c.name ?? c.key, text: cellText(c.cell(x)) }));
-          const sp = { key: 'star', label: 'SP', text: cellText(powerCell(x.r)) };
+          const sp = { key: 'star', label: 'SP', text: String(Math.round(x.r.starPower)), crowd: crowdMark(x.r.id)?.direction };
           if (on.includes('short') && x.r.deal) return [{ key: 'deal', label: '', text: dealText(x.r, true) }, sp];
           const short = !!x.r.deal && shortOf(x.r.deal) !== 'no';
           return [{ key: 'side', label: '', text: cellText(sideCell(x.r, o)) }, ...grades, sp,
@@ -12206,7 +12207,7 @@ function boutCoach(why: LockWhy | null, effect?: string): HTMLElement | null {
   const title = !game.demoOpening ? 'Step 2 of 4 · Main event'
     : key === 'winner' || key === 'pick-pair' || key === 'pick-one' ? 'Step 1 of 4 · Main event' : 'Step 2 of 4 · Finish';
   const pick = b.slots[0];
-  const detail = effect ?? finishLesson(pick?.finish, level());
+  const detail = effect ?? finishLesson(pick?.finish, level(), { walk: !!game.world.starPowerRules });
   return guideCoach(title,
     game.demoOpening && b.call && !key ? 'Review the week before you run it.' : guideBout(key), target,
     lesson('guide-finish', 'What the finish changes', [`${Cap(bookerName())} says, “${detail}”`]));
@@ -14555,6 +14556,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         ((u) => (u ? whyNote('step-stip', u[0], u[1]) : null))(sopts.map((o) => (o.enabled || !o.why || (base.kind === 'loop' && o.kind !== 'falls') ? null : unlock(o.why, 'stip'))).find(Boolean) ?? null)) : null;
       if (game!.guide && b.active === 0) {
         finishHelp = () => finishLesson(s.finish, level(), {
+          walk: !!game!.world.starPowerRules,
           winner: s.plannedWinner ? name(s.plannedWinner) : undefined,
           gain: easy && s.plannedWinner && s.finish && s.finish !== 'draw' ? swing(s.plannedWinner, s.finish).winner : undefined,
           canDraw: fopts.some(o => o.finish === 'draw' && o.enabled),

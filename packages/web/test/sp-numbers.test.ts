@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { loadPinnedConstants } from '@payoff/constants';
-import { PREMISE_PAYOFF, SWEEP_TRANSFER, starPowerTransfer, winTransfer } from '@payoff/engine';
-import { SP_NOTE, spHead, spMoved, spNowAfter, spNum, spSides, spSigned } from '../src/sp-numbers';
+import { PROMOTION, NEW_GAME } from '../src/scenarios';
+import { bookerViewOf, PREMISE_PAYOFF, SWEEP_TRANSFER, starPowerTransfer, winTransfer } from '@payoff/engine';
+import { powerForecast, SP_NOTE, spHead, spMoved, spNowAfter, spNum, spSides, spSigned } from '../src/sp-numbers';
 
 const C = loadPinnedConstants();
 
@@ -57,4 +58,25 @@ describe('star power in numbers', () => {
       expect(spMoved(1, { ...x, blowoff: true, paidOff: true }, C)).toBeCloseTo(winTransfer({ ...x, blowoff: true, paidOff: true }, C), 12);
     });
   });
+});
+
+
+it('uses the booker’s estimates, the town and the current mark without seeing a draw', () => {
+  const { world } = PROMOTION.start(2, C, undefined, NEW_GAME);
+  const view = bookerViewOf(world, C)!;
+  const roster = [...view.roster].sort((a, b) => a.starPower - b.starPower);
+  const a = roster[0]!, b = roster.at(-1)!;
+  const bout = { kind: 'loop', sWinner: a.starPower, sLoser: b.starPower, finish: 'clean', blowoff: false, paidOff: false } as const;
+  const forecast = (seed: number, home = false, mark?: 'hot' | 'cold') => powerForecast(
+    { ...view, seed }, [a.id, b.id], a.id, 'semi', 16,
+    [{ attendance: 1000, local: id => ({ home: home && id === a.id, remembered: false }) }],
+    id => ({ age: 27, nights: 15, ...(id === a.id && mark ? { crowd: {
+      mark: { direction: mark, first: 1, week: 1, count: 1, reason: 'luck' }, run: 0, badLosses: 0, lastWeek: 1, recent: [],
+    } } : {}) }), bout, C);
+  const neutral = forecast(1);
+  expect(forecast(2)).toEqual(neutral);
+  expect(forecast(1, true).winner).toBeGreaterThan(neutral.winner);
+  expect(forecast(1, false, 'hot').winner).toBeGreaterThan(neutral.winner);
+  expect(forecast(1, false, 'cold').winner).toBeLessThan(neutral.winner);
+  expect(forecast(1, true, 'hot').loser).toBe(neutral.loser);
 });

@@ -1015,6 +1015,21 @@ async function resumeDraft245(page) {
   await page.click('#resume-draft');
   await page.waitForSelector('#draft-table', { timeout: 60000 });
 }
+// The actual opening promotion on territory 2. The first four papers include luck, repeat
+// reactions, an upset and a cold night. Play the decisions on the page in each independent check.
+async function walkPaper(page, weeks) {
+  await scratchRun(page);
+  for (let i = 0; i < weeks; i++) await playOfficeWeek(page);
+  await page.click('#see-results');
+  await page.raw.waitForSelector('#results-screen');
+  return (await saved(page)).reports.at(-1);
+}
+async function walkRoster(page) {
+  await page.click('#results-continue');
+  await page.click('#tab-roster');
+  await page.click('#talent-tab-roster');
+  await page.raw.waitForSelector('#roster-board');
+}
 async function scratchRun(page, { guide = false } = {}) {
   await page.click('#new-game');
   await page.click('#scenario-promotion-1952');
@@ -26626,6 +26641,256 @@ async function checkNightWidths(page, size, count) {
     await scratchRun(page);
     check((await saved(page)).world.starPowerRules === 'walk-v1' && !errors.length,
       'Promotion Mode opens under the new Star Power rules');
+    await ctx.close();
+  }
+  // 681. Resume an unfinished draft with the rules it opened under.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-promotion-1952');
+    await page.click('#start-promotion');
+    await page.waitForSelector('#draft-table');
+    const draft = JSON.parse(await draftText(page));
+    await page.reload();
+    await page.click('#resume-draft');
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner');
+    check(draft.rules.starPowerRules === 'walk-v1' && (await saved(page)).world.starPowerRules === 'walk-v1' && !errors.length,
+      'The unfinished promotion keeps its crowd rules through Resume draft');
+    await ctx.close();
+  }
+  // 682. An older draft stays on the old ladder.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await resumeDraft245(page);
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner');
+    check(!('starPowerRules' in (await saved(page)).world) && !errors.length, 'A draft from before the rule stays unmarked');
+    await ctx.close();
+  }
+  // 683. The card forecasts different amounts for a winner and a loser.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page);
+    await page.raw.click('#confirm-owner');
+    await page.waitForSelector('#step-finish');
+    await page.raw.waitForSelector('#finish-sp-note');
+    const amounts = await page.$$eval('#finish-clean .sp-side', xs => xs.map(x => Number(x.textContent.split(' ').at(-1).replace('−', '-'))));
+    check(amounts.length === 2 && amounts.every(Number.isFinite) && amounts[0] + amounts[1] !== 0 &&
+      /expected crowd reaction/.test(await page.locator('#finish-sp-note').textContent()) && !errors.length,
+      'The clean finish includes expected work and crowd reaction on both sides');
+    await ctx.close();
+  }
+  // 684. A draw has performance and reaction even though nobody takes the fall.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page);
+    await page.raw.click('#confirm-owner');
+    await page.waitForSelector('#step-finish');
+    await page.raw.waitForSelector('#finish-draw');
+    const sides = await page.$$eval('#finish-draw .sp-side', xs => xs.map(x => x.textContent));
+    check(sides.length === 2 && sides.some(x => /[+−][1-9]/.test(x)) && !errors.length,
+      'A draw still forecasts what the match earns');
+    await ctx.close();
+  }
+  // 685. Revisiting the finish does not fish for a better forecast.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page);
+    await page.raw.click('#confirm-owner');
+    await page.waitForSelector('#step-finish');
+    await page.raw.waitForSelector('#finish-clean');
+    const read = () => page.$$eval('#finish-clean .sp-side', xs => xs.map(x => x.textContent).join('/'));
+    const first = await read();
+    await page.raw.click('#finish-dirty');
+    await page.raw.click('#finish-clean');
+    check(first && first === await read() && !await page.raw.$('.crowd-reaction') && !errors.length,
+      'Changing and restoring a finish leaves the estimate unchanged and reveals no result');
+    await ctx.close();
+  }
+  // 686. Hard still conceals the figures.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-promotion-1952');
+    await page.click('label[for="difficulty-hard"]');
+    await page.click('#start-promotion');
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner');
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.raw.click('#confirm-owner');
+    await page.waitForSelector('#step-finish');
+    check(!await page.raw.$('#finish-sp-note, .sp-side, .so-sp') && !errors.length, 'Hard keeps both Star Power predictions off the call');
+    await ctx.close();
+  }
+  // 687. Print a reason immediately under the result from its actual night.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const r = await walkPaper(page, 1);
+    const [x] = r.crowd;
+    const n = r.nights.find(n => n.day === x.day), m = n.matches.find(m => m.id === x.matchId);
+    const printed = await page.locator('.crowd-reaction').first().evaluate(el => [el.previousElementSibling.innerText, el.innerText]);
+    check([n.town, m.a, m.b].every(t => printed[0].includes(t)) && printed[1] === x.line && /Nobody can say why/.test(x.line) && !errors.length,
+      'The paper puts the true town and pairing over a candid reason');
+    await ctx.close();
+  }
+  // 688. A busy week prints just the largest two swings, once each.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const r = await walkPaper(page, 2);
+    const lines = await page.$$eval('#results-screen .crowd-reaction', els => els.map(el => el.innerText));
+    const marks = Object.values((await saved(page)).world.wrestlers).reduce((n, w) => n + (w.crowd?.mark?.count ?? 0), 0);
+    check(marks > 3 && lines.length === 2 && JSON.stringify(lines) === JSON.stringify(r.crowd.map(x => x.line)) && !errors.length,
+      'Multiple big nights leave only two lines in the order supplied by the weekly report');
+    await ctx.close();
+  }
+  // 689. The pairing over the line opens the right bout on a repeated loop.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const r = await walkPaper(page, 2);
+    const x = r.crowd[1], m = r.nights.find(n => n.day === x.day).matches.find(m => m.id === x.matchId);
+    await page.raw.click('#paper-reaction-1');
+    await page.raw.waitForSelector('#bout-file');
+    const title = await page.locator('#dialog-title').textContent();
+    check(title.includes(m.a) && title.includes(m.b) && !errors.length, 'The second reason opens the bout that earned it');
+    await ctx.close();
+  }
+  // 690. Lately keeps the start of a run and the opponent in the upset.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await walkPaper(page, 3);
+    await walkRoster(page);
+    await page.raw.click('#roster-board-tr-C0029 button.name');
+    await page.raw.waitForSelector('#card-lately');
+    const line = await page.textContent('#card-lately');
+    check(/Lately.*Two big nights.*Week 3.*upset of Rocky Oakes/.test(line) && !errors.length, 'The Talent File dates the run and names the opening upset');
+    await ctx.close();
+  }
+  // 691. The Roster marks active wrestlers beside the numeric power and leaves everyone else alone.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await walkPaper(page, 1);
+    await walkRoster(page);
+    const marks = await page.$$eval('#roster-board td .power-mark', els => els.map(x => [x.closest('tr').id, x.parentElement.textContent, x.getAttribute('aria-label')]));
+    check(marks.length === 1 && marks[0][0].endsWith('C0009') && /\d+ ↑/.test(marks[0][1]) && /Hot/.test(marks[0][2]) && !errors.length,
+      'One hot run marks one Star Power cell, with an accessible name');
+    await ctx.close();
+  }
+  // 692. A cold night leaves the matching down mark and a quiet night in the file.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await walkPaper(page, 4);
+    const quiet = await page.$$eval('.crowd-reaction', els => els.some(x => x.textContent.includes('went quiet for Captain Fred Thorne')));
+    await walkRoster(page);
+    const row = '#roster-board-tr-C0027';
+    const cold = await page.textContent(row + ' .power-mark.cold');
+    await page.raw.click(row + ' button.name');
+    await page.raw.waitForSelector('#card-lately');
+    check(quiet && cold === '↓' && /One quiet night/.test(await page.textContent('#card-lately')) && !errors.length,
+      'The cold mark follows Thorne from the paper to the Roster and Talent File');
+    await ctx.close();
+  }
+  // 693. A file with no run has no Lately line.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page);
+    await page.click('#tab-roster');
+    await page.click('#talent-tab-roster');
+    await page.raw.click('#roster-board button.name');
+    await page.raw.waitForSelector('#card-billing');
+    check(!await page.raw.$('#card-lately, .power-mark') && !errors.length, 'Before the first bell there is no run to report');
+    await ctx.close();
+  }
+  // 694. Continue keeps the marks and the exact words of the last paper.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const r = await walkPaper(page, 1);
+    const before = (await saved(page)).world.wrestlers.C0009.crowd;
+    await page.reload();
+    await continueRun(page);
+    await page.click('#see-results');
+    await page.raw.waitForSelector('.crowd-reaction');
+    const after = (await saved(page)).world.wrestlers.C0009.crowd;
+    check((await page.locator('.crowd-reaction').first().textContent()) === r.crowd[0].line && JSON.stringify(before) === JSON.stringify(after) && !errors.length,
+      'The saved crowd response survives Continue');
+    await ctx.close();
+  }
+  // 695. Rebuild a new career by replaying its actual decisions from the draft.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page);
+    await playOfficeWeek(page);
+    const before = await saved(page);
+    await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('payoff-road-to-december'));
+      s.engine = '0.69.3';
+      s.world.identity.constantsHash = 'older';
+      localStorage.setItem('payoff-road-to-december', JSON.stringify(s));
+    });
+    await page.reload();
+    await page.click('#load-game');
+    await page.click('#load-auto');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000, state: 'attached' });
+    const after = await saved(page);
+    check(after.rebuilt?.fallbacks === 0 && after.world.starPowerRules === 'walk-v1' &&
+      JSON.stringify(after.world) === JSON.stringify(before.world) &&
+      JSON.stringify(after.reports[0].crowd) === JSON.stringify(before.reports[0].crowd) && !errors.length,
+      'A forced rebuild preserves the career world, marks and reasons exactly');
+    await ctx.close();
+  }
+  // 696. An actual old sandbox stays free of all three additions after another week.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await sandboxRun(page);
+    await playOfficeWeek(page);
+    await page.click('#see-results');
+    const empty = !await page.raw.$('.crowd-reaction');
+    await walkRoster(page);
+    await page.raw.click('#roster-board button.name');
+    await page.raw.waitForSelector('#card-billing');
+    const s = await saved(page);
+    check(empty && !s.world.starPowerRules && !s.reports.at(-1).crowd && !await page.raw.$('.power-mark, #card-lately') && !errors.length,
+      'An older sandbox still has the original paper, Roster and Talent File');
+    await ctx.close();
+  }
+  // 697. Road to December keeps its old finish forecast.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner');
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.raw.click('#confirm-owner');
+    await page.waitForSelector('#step-finish');
+    await page.raw.waitForSelector('#finish-sp-note');
+    check(!(await saved(page)).world.starPowerRules && /before what the match itself earns/.test(await page.locator('#finish-sp-note').textContent()) && !errors.length,
+      'The written Road opening still uses the original transfer');
+    await ctx.close();
+  }
+  // 698. Channel 6 stays on its written pilot and original ladder.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-channel-6');
+    await page.click('#start-scenario, #start-promotion');
+    await page.waitForSelector('#confirm-owner');
+    const s = await saved(page);
+    check(s.world.tv.status === 'pilot' && !('starPowerRules' in s.world) && !errors.length, 'The Channel 6 pilot opens without a walk');
+    await ctx.close();
+  }
+  // 699. Results, phone rows and the Talent File fit the narrow screen.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await walkPaper(page, 1);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+    const paper = await fits() && await page.locator('.crowd-reaction').isVisible();
+    await walkRoster(page);
+    const row = '#roster-board-row-C0009';
+    await page.raw.waitForSelector(row);
+    const roster = await fits() && /SP \d+ ↑/.test(await page.textContent(row)) && await page.raw.$(row + ' .power-mark.hot');
+    await page.raw.click(row + ' button.name');
+    await page.raw.waitForSelector('#card-lately');
+    check(paper && roster && await fits() && !errors.length, 'At 390 px the paper, hot arrow and Lately line fit without sideways scroll');
     await ctx.close();
   }
   await browser.close();
