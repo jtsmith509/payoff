@@ -1,5 +1,21 @@
 {
   "gear": {
+    "slam-1": [
+      "pose-slam-1-kit-a.9d8758fd.webp",
+      "pose-slam-1-kit-b.a7f90021.webp"
+    ],
+    "knee-1": [
+      "pose-knee-1-kit-a.1f03758c.webp",
+      "pose-knee-1-kit-b.702785ae.webp"
+    ],
+    "decisive-1": [
+      "pose-decisive-1-kit-a.aa04e9e2.webp",
+      "pose-decisive-1-kit-b.57676806.webp"
+    ],
+    "tap-2": [
+      "pose-tap-2-kit-a.f013671a.webp",
+      "pose-tap-2-kit-b.1d5f9064.webp"
+    ],
     "forearm": [
       "pose-forearm-kit-a.8270ec3d.webp",
       "pose-forearm-kit-b.41ec48e4.webp"
@@ -15,6 +31,30 @@
       "pose-victory-kit-a.7977dc35.webp"
     ]
   },
+  "ink": {
+    "hall": "pose-ink-hall.c7b531f3.webp",
+    "thin": "pose-ink-thin.918e5fa3.webp"
+  },
+  "slam-1": [
+    "pose-slam-1-body.4eb202e9.webp",
+    "pose-slam-1-a.d3bcae49.webp",
+    "pose-slam-1-b.a157d3ad.webp"
+  ],
+  "knee-1": [
+    "pose-knee-1-body.0cb5f996.webp",
+    "pose-knee-1-a.4baccb6a.webp",
+    "pose-knee-1-b.7be987a5.webp"
+  ],
+  "decisive-1": [
+    "pose-decisive-1-body.c3b9cb6c.webp",
+    "pose-decisive-1-a.40cf706a.webp",
+    "pose-decisive-1-b.0f770304.webp"
+  ],
+  "tap-2": [
+    "pose-tap-2-body.eec5ac02.webp",
+    "pose-tap-2-a.6e14ec07.webp",
+    "pose-tap-2-b.7fc26dd7.webp"
+  ],
   "hall": "pose-hall.7508e90b.webp",
   "thin": "pose-thin.e9dab875.webp",
   "forearm": [
