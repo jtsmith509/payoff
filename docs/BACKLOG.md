@@ -2,7 +2,7 @@
 
 Every development idea not yet built lives here, in one list. Each entry has a status line (raised, designed or partly built) and a pointer to its plan, report or decision where one exists. An idea leaves the lot only when the owner picks it up or drops it; built items move to **Shipped** at the bottom. Open items are split into **Short term** and **Long term**, each in number order, with the Talent follow-ups at the end of Long term; **Shipped** follows, also in number order. This file was formerly the backlog, and its entry numbers are kept, so old references ("backlog 57") still resolve.
 
-**December 22 notes** — The owner raised 120–125: storylines for every feature, the draft and the cast, the sameness of play, an outside art review and a character generator.
+**December 22 notes** — The owner raised 120–126: storylines for every feature, the draft and the cast, the sameness of play, an outside art review and a character generator, and heads that match the bodies.
 
 **December 18 playtest** — See items 101–115 below and the [proposed release order](superpowers/plans/2026-12-18-playtest-releases.md). The sound review belongs to 89 and 100.
 
@@ -1216,13 +1216,15 @@ Give both divisions the same depth. Match generated backgrounds to age, era, exp
 
 ### 118. Overhaul wrestler pay and vary starting salaries
 
-**Status:** Raised for a separate design review. The owner wants to break the lockstep pattern in starting salaries and revisit the whole salary system. No replacement formula or implementation date has been agreed. The [opening pay study](OPENING-PAY-REPORT.md) measured 40 territories: every opening contract matches the wrestler's current ask (rating and guarantee correlate at 0.91), stars returned more gate per dollar than prospects, and Promotion Mode's guarantees take 33.9% of first-year pay against 12.4% in sandbox. See 88, 108, 109, 114, 117 / Review 10, the [salary plan](SALARY-PLAN.md) and I379.
+**Status:** Decided for opening contracts (December 22, 2026). New Promotion Mode careers open with traded contracts (rule 3 of the [pay options study](PAY-OPTIONS-REPORT.md) on `study/pay-options`): each guarantee moves up or down by up to $100 and the dollars come back as gate points at 0.01 points a dollar. The underpay check judges a wrestler who took less against his worth minus the dollars he gave up. Design: [trade for points](superpowers/specs/2026-12-22-pay-trade-design.md). Version 271 (I404, checks 640–659) is reserved for it; Codex 26 builds it.
+
+Earlier status: raised for a separate design review. The owner wants to break the lockstep pattern in starting salaries and revisit the whole salary system. No replacement formula or implementation date has been agreed. The [opening pay study](OPENING-PAY-REPORT.md) measured 40 territories: every opening contract matches the wrestler's current ask (rating and guarantee correlate at 0.91), stars returned more gate per dollar than prospects, and Promotion Mode's guarantees take 33.9% of first-year pay against 12.4% in sandbox. See 88, 108, 109, 114, 117 / Review 10, the [salary plan](SALARY-PLAN.md) and I379.
 
 Start with opening contracts. The current personal deals vary by wrestler, but the opening roster starts at each wrestler's calculated worth. Examine how existing pay, present market value and the terms a wrestler will accept could differ. Compare two similarly rated wrestlers, such as a prospect still on an inexpensive early deal and a veteran who signed at the height of a drawing run. Consider how much each values guaranteed money versus a share of the gate.
 
 Review the full pay cycle from the opening roster and free-agent asks through nightly payouts, raises, renewals, underpayment and departures. Check how guarantees, gate points, roster limits and market changes affect the promoter's ability to hire and retain talent. Keep this work open independently of the negotiation changes in Review 10.
 
-**Open:** Compare opening payrolls and first-year outcomes across several territories and roster sizes. Look for meaningful bargains and expensive commitments, understandable differences in pay, sustainable finances and stable contract terms across reloads. Decide how to handle existing careers before changing any pay rules.
+**Open:** The owner plays a traded career on the preview before 271 ships. Trades at renewal, on raises and for free agents are a later decision, as is pay in the sandbox and the storylines. Earlier open items: compare opening payrolls and first-year outcomes across several territories and roster sizes. Look for meaningful bargains and expensive commitments, understandable differences in pay, sustainable finances and stable contract terms across reloads. Decide how to handle existing careers before changing any pay rules.
 
 ### 120. Every feature is a storyline and a Promotion Mode unlock (raised 2026-12-22)
 
@@ -1271,7 +1273,15 @@ Where each feature stands at Version 268:
 - **New Game.** The Road to December banner looks like pixel art beside paintings. Its ARENA sign is cropped at the top, and its title sits over the bright marquee. Give every banner a dark scrim behind its title, and replace this one with a painted arena exterior.
 - **Home.** The MON–FRI · 5 TOWNS road picture looks soft beside sharp type and sharp road markings. Its green road sign is blank: paint period lettering on it or show the week's route there. On a fresh load the picture flashes an empty rectangle, and the matchup cards show flat cartoon portraits before the halftone portraits arrive. Preload them, or fade in from a plain placeholder.
 
-**Open:** House style decided (D238, 2026-12-22): painted places and environments, inked poster and halftone print for wrestling action. The rest are fixes and art requests. See 92, 101, 110, 112 and 113.
+**Open:** House style decided (D238, 2026-12-22): painted places and environments, inked poster and halftone print for wrestling action. The rest are fixes and art requests. The owner's follow-up the same day: older art is still in play, such as the Home road picture (`art/scenes/road*.webp`). List every picture the game shows with its style (painted, inked, or earlier flat art) and mark which need replacing under D238. See 92, 101, 110, 112 and 113.
+
+### 126. Heads that match the bodies in the match pictures (raised 2026-12-22)
+
+**Status:** Raised. The owner's playtest of Version 268: the pasted-on heads still don't look good, mostly because near-photographic faces sit on drawn bodies. The match-show flashes (D213, D223) draw each move once per build, with no heads, and paste in the wrestler's painted portrait (D210) cut out at the neck. There are 95 head cut-outs, one angle each. The referee in the same pin picture has a head drawn in the same ink as his body, and that is the target under D238.
+
+**Decided** (the owner, 2026-12-22): an inked head set drawn from each portrait key, so every wrestler keeps their own face. Version 270 (I403) is reserved for it.
+
+**Open:** Draw the set at the few angles the flashes use. Start with one style check: two wrestlers' inked heads on the existing pin picture beside the referee, at 200, 480 and 720 px. The same choice applies to the finish poses (110), where each wrestler's own head is drawn with the body.
 
 ## Long term
 
