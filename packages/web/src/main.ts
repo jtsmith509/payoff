@@ -126,7 +126,7 @@ import { signedFixed } from './signed';
 import { sortShown, TALENT_SORT_DEFAULTS, viewSort, type ViewSort } from './list-sort';
 import { plainName } from './plain-name';
 import { faceLine, faceProgress, markPct, knownTier, pctUnder } from './face-goal';
-import { boutGroups, business, loopLead, majorNews, samePair, sameResult, weeklyLine } from './courier';
+import { boutGroups, business, loopLead, majorNews, samePair, sameResult, repeatSpan, weeklyLine } from './courier';
 import { feudEndLine, ownerCalls, priceCallText, rosterCallText, soldCommon, soldTake, splitDecisions, thinTake } from './results-copy';
 import { closeYear, closesYear, compactReports, recordWeek, reviewDue, type YearFacts, type YearImproved, type YearReview } from './year';
 import { estimatedHeadline, filePotential, potentialOf, potentialSortKey, potentialText, type Level, type Potential } from './potential';
@@ -2778,7 +2778,6 @@ function boutOutcome(rep: WeekReport, id: string, nm: (id: string) => string = n
 
 /** One result and critic average per actual pairing. A substitution never inherits the original estimate. */
 function pairOutcome(ms: MatchLine[], rep: WeekReport, id: string, nm: (id: string) => string, onePair: boolean): string {
-  const words = ['', 'one', 'two', 'three', 'four', 'five', 'six'];
   const by = new Map<string, number>();
   for (const m of ms) {
     const result = m.winner ?? (m.finish === 'draw' ? 'draw' : 'no contest');
@@ -2797,13 +2796,14 @@ function pairOutcome(ms: MatchLine[], rep: WeekReport, id: string, nm: (id: stri
   // over several nights is set against the estimate for their average, and says so.
   const off = !cr ? null : avg < cr.low ? 'below' : avg > cr.high ? 'above' : null;
   const est = cr ? (cr.low === cr.high ? `about ${starText(cr.low)}` : `${starText(cr.low).replace('★', '')}–${starText(cr.high)}`) : '';
-  const stars = crit.length ? `. Critic ${starText(avg)}${crit.length > 1 ? ' average' : ''}${off ? ` · ${off === 'below' ? 'Below' : 'Above'} the booker's ${est} estimate${crit.length > 1 ? ` for the ${words[crit.length] ?? crit.length}-night average` : ''}` : ''}` : '';
+  const stars = crit.length ? `. Critic ${starText(avg)}${crit.length > 1 ? ' average' : ''}${off ? ` · ${off === 'below' ? 'Below' : 'Above'} the booker's ${est} estimate${crit.length > 1 ? ' for the week\'s average' : ''}` : ''}` : '';
   const m0 = ms[0]!;
-  const all = ms.length > 1 ? ` on all ${words[ms.length] ?? ms.length} nights` : '';
+  const span = repeatSpan(ms.length, rep.nights.filter((n) => n.kind === 'loop').length);
+  const all = span ? ` ${span}` : '';
   if (by.size === 1 && ms.every(m => sameResult(m, m0))) {
     const w = m0.winner;
     const wd = worded(m0);
-    // The nights count goes with the result; the rest (who took the first fall, the deciding finish) only when every
+    // The week's span goes with the result (BACKLOG 127); the rest (who took the first fall, the deciding finish) only when every
     // night says the same (D207). The first fall is drawn once per bout and week, so it repeats; a night that ran
     // differently (a refusal, a substitute) is what makes the nights disagree.
     if (wd) return `${w ?? `${m0.a} and ${m0.b}`} ${wd.short}${all}${new Set(ms.map((m) => worded(m)?.long)).size === 1 ? wd.long.slice(wd.short.length) : ''}${stars}`;
@@ -17237,7 +17237,6 @@ const nightOfBout = (r: WeekReport, id: string) => r.nights.find((n) => n.matche
 function boutLink(week: number, id: string, linkId: string, label = 'Open bout', day?: string): HTMLElement {
   return h('button', { class: 'link open-bout', id: linkId, onclick: () => { dialogFor = { kind: 'bout', week, id, ...(day ? { day } : {}), back: linkId }; dialogFocus = 'dialog-title'; render(); } }, label);
 }
-const COUNT_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'] as const;
 /**
  * A bout's record (D181): the pairing, the owner's call at the top, then every night it ran, grouped, with the town,
  * the house and the stars. Opened from the results' Open bout, and from a feud's last result; it closes back to the link.
@@ -17257,7 +17256,8 @@ function boutFile(week: number, id: string, day?: string): HTMLElement {
   const call = pick || runs.length !== all.length ? null : decision?.text;
   const same = runs.every(({ m }) => sameResult(m, first));
   const fin = (f: string) => FINISH_WORDS[f] ?? f;
-  const nights = runs.length === 1 ? '' : runs.length < COUNT_WORDS.length ? ` on all ${COUNT_WORDS[runs.length]} nights` : ` on all ${runs.length} nights`;
+  const span = repeatSpan(runs.length, runs[0]!.n.kind === 'loop' ? r.nights.filter((n) => n.kind === 'loop').length : 0);
+  const nights = span ? ` ${span}` : '';
   const wd = same ? worded(first) : null;
   const summary = wd ? `${first.winner ?? `${first.a} and ${first.b}`} ${wd.long}${nights}.`
     : same ? (first.winner ? `${first.winner} won ${fin(first.finish)}${nights}.` : `No winner: ${fin(first.finish)}${nights}.`)

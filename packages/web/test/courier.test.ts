@@ -83,9 +83,22 @@ describe('every pairing in the Courier', () => {
     expect(groups.map(g => g.runs.length)).toEqual([4, 4]);
     expect(groups[0]!.decision).toContain('by DQ');
     expect(groups[0]!.decision).toContain('clean three times');
-    expect(groups[0]!.critic).toBe('Critic · 3.5 stars on average (3 of 4 rated)');
-    expect(groups[1]!.decision).toBe('Lefty Logan won by DQ four times');
+    expect(groups[0]!.critic).toBe('Critic · 3.5★ average (3 of 4 rated)');
+    expect(groups[1]!.decision).toBe('Lefty Logan won by DQ all week');
     expect(boutGroups([{ ...road[0]!, matches: [{ ...opener, critic: null }] }])[0]!.critic).toBe('Critic · unrated');
+  });
+  it('says all week, both nights or each night it ran, and names the best night', () => {
+    const all = boutGroups(road)[1]!;
+    expect(all.decision).toBe('Lefty Logan won by DQ all week');
+    expect(all.critic).toBe('Critic · 2.5★ every night');
+    expect(boutGroups(road.slice(0, 2))[1]!.decision).toBe('Lefty Logan won by DQ both nights');
+    const varied = road.map((n, i) => ({ ...n, matches: [n.matches[0]!, { ...top, critic: [2, 2.5, 3, 2][i]! }] }));
+    expect(boutGroups(varied)[1]!.critic).toBe('Critic · 2.5★ average, best 3★ in Cedar Falls');
+    const late = road.map((n, i) => i < 2 ? { ...n, matches: [n.matches[0]!] } : n);
+    expect(boutGroups(late).find(g => g.runs[0]!.m.slot === 'main')!.decision).toBe('Lefty Logan won by DQ each night it ran');
+    const draws = road.map(n => ({ ...n, matches: [{ ...top, winner: null, finish: 'draw' as const }] }));
+    expect(boutGroups(draws)[0]!.decision).toBe('All week · Time-limit draw · 15 min');
+    for (const g of [all, ...boutGroups(road.slice(0, 2)), ...boutGroups(late)]) expect(g.decision + g.critic).not.toMatch(/\btimes\b|nights running|on all/);
   });
   it('keeps a replacement separate and reports a different winner even under one match number', () => {
     const stops = changed({ b: 'Hale', ids: ['L', 'H'] });
@@ -108,7 +121,7 @@ describe('every pairing in the Courier', () => {
       { ...top, stip: 'falls' as const, falls: '2-1' as const },
     ] }));
     expect(boutGroups(stops).map(g => g.decision)).toEqual([
-      'Four nights · Time-limit draw · 15 min', 'Four nights · Lefty Logan won two falls to one · by DQ',
+      'All week · Time-limit draw · 15 min', 'All week · Lefty Logan won two falls to one · by DQ',
     ]);
   });
   it('retains the fall score, draws, broken results and no contests without guessing a winner', () => {

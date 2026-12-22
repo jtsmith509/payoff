@@ -114,6 +114,13 @@ export function loopLead(nights: readonly NightLine[], week: number): { headline
   return { headline, lead: `${opener} It ended the same way ${nights.length === 2 ? 'both nights' : 'at every stop on the loop'}${contrast}.` };
 }
 
+/** How a result repeated over the week reads (BACKLOG 127): '' for one night, else the week, both nights or each night it ran. */
+export function repeatSpan(runs: number, loopNights: number): string {
+  if (runs < 2) return '';
+  if (runs !== loopNights) return 'each night it ran';
+  return runs === 2 ? 'both nights' : 'all week';
+}
+
 type Run = { n: NightLine; m: MatchLine };
 
 /** The result that stood, even when the finish broke or a substitute took the spot. */
@@ -144,23 +151,31 @@ export function boutGroups(nights: readonly NightLine[]) {
   const order = ['opener', 'fifth', 'fourth', 'third', 'semi', 'main'];
   const position = (runs: Run[]) => runs[0]!.n.kind === 'loop' ? order.indexOf(runs[0]!.m.slot) : order.length;
   groups.sort((a, b) => position(a) - position(b));
+  const loopNights = nights.filter(n => n.kind === 'loop').length;
   return groups.map(runs => {
     const counts = new Map<string, number>();
-    let rated = 0, stars = 0;
-    for (const { m } of runs) {
-      const text = decision(m);
+    const rated: Run[] = [];
+    for (const run of runs) {
+      const text = decision(run.m);
       counts.set(text, (counts.get(text) ?? 0) + 1);
-      if (m.critic !== null) { rated++; stars += m.critic; }
+      if (run.m.critic !== null) rated.push(run);
     }
+    // One result every night is told as the week (BACKLOG 127), not counted; mixed results still name each.
+    const span = repeatSpan(runs.length, runs[0]!.n.kind === 'loop' ? loopNights : 0);
     const outcomes = [...counts].map(([text, count]) => {
+      if (counts.size === 1 && span) return text.includes(' · ') ? `${span[0]!.toUpperCase()}${span.slice(1)} · ${text}` : `${text} ${span}`;
       if (count === 1) return text;
       const times = words[count] ?? String(count);
       if (text.includes(' · ')) return `${times[0]!.toUpperCase()}${times.slice(1)} nights · ${text}`;
       return text + (count === 2 ? ' twice' : ` ${times} times`);
     });
-    const avg = rated ? Math.round(stars * 4 / rated) / 4 : null;
-    const grade = !rated ? 'unrated' : rated === 1 ? `${stars}★` : `${avg} star${avg === 1 ? '' : 's'} on average`;
-    const partial = rated && rated < runs.length ? ` (${rated} of ${runs.length} rated)` : '';
+    const stars = rated.map(x => x.m.critic!);
+    const avg = rated.length ? Math.round(stars.reduce((a, x) => a + x, 0) * 4 / rated.length) / 4 : null;
+    const top = rated.reduce<Run | null>((b, x) => !b || x.m.critic! > b.m.critic! ? x : b, null);
+    const partial = rated.length && rated.length < runs.length ? ` (${rated.length} of ${runs.length} rated)` : '';
+    const grade = !top ? 'unrated' : rated.length === 1 ? `${stars[0]}★`
+      : stars.every(x => x === stars[0]) ? (partial ? `${stars[0]}★ average` : `${stars[0]}★ every night`)
+        : `${avg}★ average, best ${top.m.critic}★ in ${top.n.town}`;
     return { runs, decision: outcomes.join(' · '), critic: `Critic · ${grade}${partial}` };
   });
 }
