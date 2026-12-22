@@ -22363,6 +22363,159 @@ async function checkNightWidths(page, size, count) {
     check(!issues.length && !errors.length, `Arrow keys follow the sorted rows above a live draft tally (${JSON.stringify({ issues: issues.slice(0, 15), errors })})`);
     await ctx.close();
   }
+  // 740. Read a candidate before signing. Only the checkbox changes the draft.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.click('#new-game');
+    await page.click('#start-promotion');
+    await page.waitForSelector('#draft-table');
+    const pick = page.locator('#draft-pick-C0008');
+    const name = page.locator('#draft-table button.name[data-wrestler="C0008"]');
+    check(await name.count() === 1 && await name.evaluate(b => !b.closest('label')),
+      'Lefty Logan has a separate file button outside the pick label');
+    await pick.check();
+    const saved = await draftText(page), totals = await page.innerText('#draft-status');
+    check(!await page.isVisible('#file-dialog') && /15 picked/.test(totals), 'Checking Logan adds one pick without opening a file');
+    const terms = await page.innerText('#draft-terms-C0008');
+    await name.click();
+    await page.waitForSelector('#file-dialog[open] #dialog-title:focus');
+    const file = await page.evaluate(() => {
+      const dialog = document.querySelector('#file-dialog');
+      const read = id => dialog.querySelector('#card-' + id)?.textContent ?? '';
+      return { title: document.activeElement.textContent, tab: read('tab'), sections: [...dialog.querySelectorAll('section')].map(s => s.id),
+        bio: read('biography'), program: read('program'), view: read('assessment'), terms: read('terms'), text: dialog.innerText };
+    });
+    check(file.title === 'Lefty Logan' && file.tab.includes('Talent File') && file.bio.includes('tally clerk')
+      && file.program.length > 40 && !/tally clerk|Hal Logan/.test(file.program) && /Stan Colter says/.test(file.view)
+      && file.terms.includes(terms) && file.sections.join() === 'card-biography,card-program,card-assessment,card-terms'
+      && !/record|career history|recent results|milestones|signature move|Hal Logan|scouting estimates/i.test(file.text),
+      'The draft file has Logan’s biography, spectator copy, the booker’s first impression and the same asking terms as the row');
+    await page.click('#dialog-close');
+    await page.waitForSelector('#draft-table button.name:focus');
+    check(await name.evaluate(b => b === document.activeElement) && await pick.isChecked()
+      && await draftText(page) === saved && await page.innerText('#draft-status') === totals && !errors.length,
+      'Close returns to Logan with the pick, weekly cost and points unchanged');
+    await pick.uncheck();
+    check(!await page.isVisible('#file-dialog') && /14 picked/.test(await page.innerText('#draft-status')),
+      'The checkbox still removes a pick after reading the file');
+    await ctx.close();
+  }
+
+  // 741. A scrolled phone draft stays put when the owner closes the file, presses Escape or swipes Back.
+  {
+    for (const width of [390, 320, 430]) {
+      const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
+      await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
+      await page.emulateMedia({ colorScheme: width === 320 ? 'light' : 'dark' });
+      await page.tap('#new-game');
+      await page.tap('#start-promotion');
+      await page.waitForSelector('#draft-table');
+      await page.tap('#draft-sort-name');
+      await page.evaluate(() => document.fonts.ready);
+      const name = page.locator('#draft-table button.name[data-wrestler="C0028"]');
+      await name.evaluate(b => b.scrollIntoView({ block: 'center' }));
+      const state = () => page.evaluate(() => JSON.stringify({
+        y: window.scrollY, rows: [...document.querySelectorAll('#draft-table input')].map(x => [x.id, x.checked]),
+        totals: document.querySelector('#draft-status').innerText, saved: localStorage.getItem('payoff-roster-draft'),
+      }));
+      const before = await state();
+      for (const close of ['Close', 'Escape', 'Back']) {
+        await name.tap();
+        await page.waitForSelector('#file-dialog[open] #dialog-title:focus');
+        const fits = await page.$eval('#file-dialog', dlg => {
+          const box = dlg.getBoundingClientRect();
+          dlg.scrollTop = dlg.scrollHeight;
+          const close = dlg.querySelector('#dialog-close').getBoundingClientRect();
+          return box.width === window.innerWidth && box.height === window.innerHeight && dlg.scrollWidth <= dlg.clientWidth
+            && close.top >= 0 && close.height >= 44 && close.bottom <= window.innerHeight
+            && dlg.querySelector('#card-biography p').textContent.length > 100
+            && dlg.querySelector('#card-terms').getBoundingClientRect().bottom <= window.innerHeight + 1;
+        });
+        check(fits, 'The full-width phone file has a generated biography, reachable terms and a pinned Close at ' + width + 'px');
+        if (close === 'Back') await page.goBack();
+        else if (close === 'Escape') await page.keyboard.press('Escape');
+        else await page.tap('#dialog-close');
+        await page.waitForFunction(() => !window.history.state?.payoffDepth && document.activeElement.matches('#draft-table button.name'));
+        const visible = await name.evaluate(b => {
+          const row = b.closest('tr').getBoundingClientRect(), foot = document.querySelector('.draft-foot').getBoundingClientRect();
+          return document.activeElement === b && row.top >= 0 && row.bottom <= foot.top + 1
+            && foot.bottom <= window.innerHeight + 1 && document.documentElement.scrollWidth <= window.innerWidth;
+        });
+        check(visible && await state() === before && !errors.length,
+          close + ' keeps the same name, sorted rows, picks and visible totals at ' + width + 'px');
+      }
+      await ctx.close();
+    }
+  }
+
+  // 742. The file is one Tab from the pick. Arrow keys still follow the displayed order.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#start-promotion');
+    await page.click('#draft-sort-name');
+    const ids = await page.$$eval('#draft-table input', xs => xs.map(x => x.id));
+    await page.focus('#draft-title');
+    const active = () => page.evaluate(() => document.activeElement.id);
+    await page.keyboard.press('ArrowDown');
+    const first = await active();
+    await page.keyboard.press('End');
+    const last = await active();
+    await page.keyboard.press('Tab');
+    const name = await page.evaluate(() => document.activeElement.dataset.wrestler);
+    const saved = await draftText(page), totals = await page.innerText('#draft-status');
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('#file-dialog[open] #dialog-title:focus');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#draft-table button.name:focus');
+    check(first === ids[0] && last === ids.at(-1) && 'draft-pick-' + name === last
+      && await page.evaluate(() => document.activeElement.dataset.wrestler) === name
+      && await draftText(page) === saved && await page.innerText('#draft-status') === totals,
+      'Escape from the keyboard-opened file keeps the last name and the entire draft');
+    await page.keyboard.press('Shift+Tab');
+    const picked = await page.isChecked('#' + last);
+    await page.keyboard.press('Space');
+    const changed = await page.isChecked('#' + last);
+    await page.keyboard.press('ArrowUp');
+    const previous = await active();
+    await page.keyboard.press('Home');
+    check(picked !== changed && previous === ids.at(-2) && await active() === first && !errors.length,
+      'Shift+Tab returns to the checkbox for Space, Up and Home in the sorted list');
+    await ctx.close();
+  }
+
+  // 743. Everyone normally gets a biography. Supply a blank cast story in this visit only.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const html = fs.readFileSync(path.join(__dirname, '../dist/site/index.html'), 'utf8');
+    const blank = html.replace(/The Logan children[^"]+handbill\./, '');
+    deployment = { html: blank };
+    try { await page.reload(); } finally { deployment = null; }
+    await page.click('#new-game');
+    await page.click('#start-promotion');
+    await page.click('#draft-table button.name[data-wrestler="C0008"]');
+    await page.waitForSelector('#file-dialog[open]');
+    check(html !== blank && !await page.locator('#card-biography').count()
+      && await page.locator('#file-dialog section').evaluateAll(xs => xs.map(x => x.id).join()) === 'card-program,card-assessment,card-terms'
+      && !errors.length, 'Without a biography the program follows the billing with no empty heading');
+    await ctx.close();
+  }
+
+  // 744. A resumed allowance draft still quotes the opening guarantee and the charge against the allowance.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await resumeDraft245(page);
+    const saved = await draftText(page);
+    const name = page.locator('#draft-table button.name').first();
+    const charge = await name.evaluate(b => b.closest('tr').querySelector('td:nth-child(3) .num').textContent.trim());
+    await name.click();
+    const terms = await page.innerText('#card-terms');
+    check(terms.includes(charge) && /allowance/i.test(terms) && /\$[\d,]+ a week/.test(terms)
+      && await draftText(page) === saved && !errors.length, 'An older draft quotes its own asking terms and stays in its saved format');
+    await ctx.close();
+  }
+
   // 339. The fifth bout, two faces. See the warning during the choice and while editing a length.
   {
     const { ctx, page, errors } = await fresh(browser);

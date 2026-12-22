@@ -49,6 +49,12 @@ function result(x: Appearance): string {
   return `${x.won ? 'Beat' : 'Lost to'} ${x.rival}${finish}`;
 }
 
+/** Before the first card, the booker can speak only to public experience. */
+export function openingAssessment(careerMatches?: number): string {
+  if (experienceBand(careerMatches ?? 0) === 'veteran') return 'Plenty of miles on the road. I’ll watch how the crowd takes to the first few holds.';
+  return 'I’ll reserve judgment until I see a bout on one of our cards.';
+}
+
 function assessment(last: Appearance | undefined, input: FileInput, nights: number, champion: boolean, notice?: Notice['kind']): string {
   const { level, careerMatches, rival: opponent } = input;
   if (notice === 'retirement' || notice === 'release' || notice === 'departure' || notice === 'left_town') {
@@ -58,8 +64,7 @@ function assessment(last: Appearance | undefined, input: FileInput, nights: numb
   if (!last) {
     if (opponent) return `There’s unfinished business with ${opponent}. I want to see what happens when the bell rings.`;
     if (champion) return 'Carrying our belt means working under a magnifying glass.';
-    if (experienceBand(careerMatches ?? 0) === 'veteran') return 'Plenty of miles on the road. I’ll watch how the crowd takes to the first few holds.';
-    return 'I’ll reserve judgment until I see a bout on one of our cards.';
+    return openingAssessment(careerMatches);
   }
   const { rival, town, bout } = last;
   const evidence = `${result(last)} in ${town}.`;

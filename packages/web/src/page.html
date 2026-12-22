@@ -1923,6 +1923,7 @@ body:has(.settings) { background: #142337; }
 }
 .draft-table { width: 100%; }
 .draft-table th button.sort { font-weight: 700; text-decoration: none; color: inherit; padding: 0; }
+.draft-table button.name { font-size: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .draft-table tr.picked td { background: var(--accent-soft); }
 .draft-table tr:focus-within { outline: 2px solid var(--focus); outline-offset: -2px; }
 .draft :is(.draft-foot, .draft-actions) button { min-height: 44px; }
@@ -1945,7 +1946,8 @@ body:has(.settings) { background: #142337; }
   .draft-tools { gap: 0 10px; }
   .draft-meters { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .draft-table .wide-only { display: none; }
-  .draft-table th button.sort, .draft-table td label { display: inline-grid; align-content: center; min-height: 44px; min-width: 44px; }
+  .draft-table th button.sort, .draft-table td label, .draft-table button.name { display: inline-grid; align-content: center; min-height: 44px; min-width: 44px; }
+  .draft-table button.name { justify-self: start; outline-offset: 0; }
   .draft-table th button.sort { display: inline-flex; justify-content: center; align-items: center; }
   .draft-table td:first-child { width: 44px; text-align: center; }
   .draft-table td:first-child input { margin: 0; }
