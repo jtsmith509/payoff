@@ -298,7 +298,7 @@ function draftStart(def: ScenarioDef, seed: number, c: Constants, saved: { draft
   const pool = savedPool(seed, c, d);
   const why = saved ? savedDraftProblem(seed, c, d) : null;
   if (why) throw new Error(`${why}, so the run can't be rebuilt`);
-  const picks = d ? [...d.picks] : officeDraft(pool, 'booker', draftContracts(pool, c, opts?.economy));
+  const picks = d ? [...d.picks] : officeDraft(pool, 'booker', draftContracts(pool, c, opts?.economy, career?.openingPay));
   // A new run opens with a vacant championship (D138); a rebuild follows its own record. A career opens without one.
   const title = career ? false : d ? d.title === true : true;
   const drafted = createDraftWorld(pool, picks, c, { title, ...(opts?.starPowerRules ? { starPowerRules: opts.starPowerRules } : {}), ...(career ? { career } : {}), ...(opts?.economy ? { economy: opts.economy } : {}), ...(opts?.style ? { style: opts.style } : {}), ...(opts?.premises ? { premises: true } : {}), ...(opts?.townMemory ? { townMemory: true } : {}), ...(opts?.styleFit ? { styleFit: true } : {}), ...(opts?.settledMemory ? { settledMemory: true } : {}), ...(opts?.moves ? { moves: true } : {}), ...(opts?.halls ? { halls: opts.halls } : {}), ...(opts?.admission ? { admission: true } : {}), ...(opts?.finishes ? { finishes: true } : {}), ...(opts?.feuds ? { feuds: true } : {}), ...(opts?.promos ? { promos: true } : {}), ...(opts?.promoEnds ? { promoEnds: true } : {}), ...(opts?.presence ? { presence: true } : {}) });
@@ -344,7 +344,7 @@ export function releaseOneOpening(earned: readonly CareerFeature[]): CareerOpeni
   return Object.freeze({ mode: 'promotion-1952-v1' as const, features, lastTurn: 416 as const, window });
 }
 /** The career record a saved draft carries: its own, else a bare earned list read as release 1's, else none. */
-const savedCareer = (d: Drafted | undefined): CareerOpening | undefined => d?.careerRecord ?? (d?.career ? releaseOneOpening(d.career) : undefined);
+export const savedCareer = (d: Drafted | undefined): CareerOpening | undefined => d?.careerRecord ?? (d?.career ? releaseOneOpening(d.career) : undefined);
 
 /**
  * Promotion Mode (release 1): the full game, eight seasons from Tuesday, January 1, 1952 to January 1, 1960. The same
@@ -362,7 +362,8 @@ export const PROMOTION: ScenarioDef = {
   guide: true,
   drafts: true,
   rebuildProblem: (seed, c, saved) => savedDraftProblem(seed, c, saved.drafted),
-  start: (seed, c, saved, opts) => draftStart(PROMOTION, seed, c, saved, opts, savedCareer(saved?.drafted) ?? careerOpening(opts?.career ?? [])),
+  start: (seed, c, saved, opts) => draftStart(PROMOTION, seed, c, saved, opts, savedCareer(saved?.drafted)
+    ?? careerOpening(opts?.career ?? [], saved ? null : 'trade-v1')),
   horizon: (_scenario, now) => Math.min(yearEnd(now), CAREER_LAST_TURN),
   over: (_scenario, world) => world.status === 'folded' || !world.promotion || world.week >= CAREER_LAST_TURN,
   judge: (scenario, world, events) => (world.status === 'folded' || !world.promotion ? SANDBOX.judge(scenario, world, events) : { finished: true, won: false, goals: [] }),

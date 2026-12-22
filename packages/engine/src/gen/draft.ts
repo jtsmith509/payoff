@@ -1,4 +1,4 @@
-import { marketFactor, payrollOf, sumPoints, withEconomy, worthOf, type Worth } from '../econ/payroll';
+import { marketFactor, payrollOf, sumPoints, tradeTerms, withEconomy, worthOf, type OpeningTerms } from '../econ/payroll';
 import { withFinishes } from '../sim/stipulation';
 import { withFeuds } from '../rel/feuds';
 import { withPromoEnds, withPromos } from '../rel/promos';
@@ -33,7 +33,7 @@ import { sha256Hex, type Constants } from '@payoff/constants';
 import { HARBOR_CITY_PROFILE } from './identity';
 import { EstimateBook } from '../core/belief';
 import { cents, toCents, type Cents } from '../core/money';
-import { RngStream, openStreams, seedIndexedStream, seedStreams, snapshotStreams, type RngSource, type RngStates } from '../core/rng';
+import { RngStream, openStreams, seedIndexedStream, seedKeyedStream, seedStreams, snapshotStreams, type RngSource, type RngStates } from '../core/rng';
 import { assignDebutAlignments } from '../ai/announcer';
 import { estimateGrades, estimateHeatBase } from '../ai/view';
 import { chargeFor, tierOf, type DraftTier } from '../econ/allowance';
@@ -470,21 +470,26 @@ function drawWomen(seed: number, c: Constants, men: readonly WrestlerState[], se
 }
 
 /** Opening deals use the same market as withEconomy: no shows and zero Prestige, whoever is picked. */
-export function draftTerms(pool: DraftPool, economy: Economy, c?: Constants): Readonly<Record<string, Worth>> {
+export function draftTerms(pool: DraftPool, economy: Economy, c?: Constants, openingPay?: CareerOpening['openingPay']): Readonly<Record<string, OpeningTerms>> {
   const t = payrollOf(economy, c), market = marketFactor(null, 0, t);
   const chars = new Map(pool.characters.map(ch => [ch.id, ch]));
-  return Object.freeze(Object.fromEntries(pool.candidates.map(({ id }) =>
-    [id, worthOf(pool.identity.seed, pool.wrestlers[id]!, chars.get(id)!, market, t)])));
+  const seed = pool.identity.seed;
+  return Object.freeze(Object.fromEntries(pool.candidates.map(({ id }) => {
+    const ask = worthOf(seed, pool.wrestlers[id]!, chars.get(id)!, market, t);
+    if (economy.version !== 2 || openingPay !== 'trade-v1') return [id, ask];
+    const u = new RngStream(seedKeyedStream(seed, 'opening_terms', id)).nextFloat();
+    return [id, tradeTerms(ask, u)];
+  })));
 }
 
 /** Economy 2 counts all contracts, including the bench, against one limit. */
 export interface DraftContracts {
-  readonly terms: Readonly<Record<string, Worth>>;
+  readonly terms: Readonly<Record<string, OpeningTerms>>;
   readonly limit: number;
 }
 
-export function draftContracts(pool: DraftPool, c: Constants, economy?: Economy | null): DraftContracts | undefined {
-  return economy?.version === 2 ? { terms: draftTerms(pool, economy, c), limit: c.CONTRACT_POINT_CAP } : undefined;
+export function draftContracts(pool: DraftPool, c: Constants, economy?: Economy | null, openingPay?: CareerOpening['openingPay']): DraftContracts | undefined {
+  return economy?.version === 2 ? { terms: draftTerms(pool, economy, c, openingPay), limit: c.CONTRACT_POINT_CAP } : undefined;
 }
 
 export function draftPoints(contracts: DraftContracts, picks: readonly string[]): number {
@@ -520,13 +525,13 @@ export function draftSpend(pool: Pick<DraftPool, 'candidates' | 'allowance'>, pi
  * runs drafted before titles (engine 0.18.0) rebuild without one.
  */
 export function createDraftWorld(pool: DraftPool, picks: readonly string[], c: Constants, opts: { title?: boolean; economy?: Economy; style?: StyleChoice; premises?: boolean; presence?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean | SettledTune; moves?: boolean; halls?: boolean | HallRate; admission?: boolean; finishes?: boolean; feuds?: boolean; promos?: boolean; promoEnds?: boolean; starPowerRules?: World['starPowerRules']; repeatRules?: World['repeatRules']; career?: CareerOpening } = {}): World {
-  const contracts = draftContracts(pool, c, opts.economy);
+  const contracts = draftContracts(pool, c, opts.economy, opts.career?.openingPay);
   const problem = draftProblem(pool, picks, contracts);
   if (problem) throw new Error(`createDraftWorld: ${problem}`);
   if (!isDraftRecipe(pool.version)) throw new Error(`createDraftWorld: the pool is version ${pool.version}, this engine makes ${DRAFT_RECIPES.join(' and ')}`);
   if (draftFingerprint(pool, pool.version) !== pool.fingerprint) throw new Error('createDraftWorld: the pool doesn\'t match its fingerprint');
   const start = assemble(pool.identity, c, pool, [...picks].sort(), { title: opts.career ? false : opts.title ?? true, allowance: !contracts });
-  const world = withStyle(withEconomy(start, opts.economy, c), opts.style);
+  const world = withStyle(withEconomy(start, opts.economy, c, contracts?.terms), opts.style);
   // The premise rules (D178), with the style rules; the Presence rules (slice 2) for the station that may come.
   const premised0 = opts.premises ? withPremises(world) : world;
   // The town rules (D182 release 2), with them.

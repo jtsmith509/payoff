@@ -180,7 +180,7 @@ export interface OwnerRosterEntry {
   readonly raisePoints?: number;
   /** The office's own paper for a wrestler on a personal deal (D156). */
   readonly deal?: {
-    readonly guarantee: Cents; readonly points: number; readonly endsWeek: number;
+    readonly guarantee: Cents; readonly points: number; readonly endsWeek: number; readonly traded?: Cents;
     /** His worth's guarantee now, at this week's market (D157): what he'd ask. The page shows it by level. */
     readonly worth: Cents;
     /** Weeks running his guarantee has been materially under his worth (D157); 0 when he isn't short. */

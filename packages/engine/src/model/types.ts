@@ -196,6 +196,8 @@ export interface Deal {
   readonly guarantee: Cents;
   /** A weight in the nightly split (economy 1) or a percentage of the gate (economy 2). */
   readonly points: number;
+  /** Opening guarantee given up for points, in cents. Negative for a higher guarantee. */
+  readonly traded?: Cents;
   /** The week it was signed (0 for a world's opening roster). */
   readonly signedWeek: number;
   /** The week it ends: its renewal is settled at the start of that week, before booking. */

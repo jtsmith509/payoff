@@ -12,7 +12,7 @@ import { parseSeeds, runIdentity } from './run';
 
 const OPENING = 5_000_000; // cents
 const rules = {
-  economy: { version: 2 }, career: careerOpening([]), style: { featureStyle: 'balanced', rosterStyle: 'mixed' },
+  economy: { version: 2 }, career: careerOpening([], null), style: { featureStyle: 'balanced', rosterStyle: 'mixed' },
   premises: true, presence: true, townMemory: true, styleFit: true, settledMemory: true, halls: true,
   admission: true, finishes: true, feuds: true, promos: true, promoEnds: true,
 } as const;

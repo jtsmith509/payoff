@@ -47,7 +47,8 @@ These would make the step a failure even if the numbers came out right:
 
 - **Streak.** A pair's streak is how many weeks in a row, ending last week, the pair met on the loop card. A big-show meeting neither counts toward a streak nor breaks one. *Builder's note:* `meetings` keeps one record per week, from the last night, so a big-show week overwrites that week's loop meeting. The record needs a field saying whether the pair also met on the loop that week. Without it, big-show weeks would hide repeats.
 - **Cost.** A loop bout between a pair with streak n ≥ 1 has its rating multiplied by `1 − REPEAT_COST × min(n, REPEAT_CAP)`. Starting values: `REPEAT_COST` 0.10 and `REPEAT_CAP` 3, so the deepest cost is −30%. Both are tuned in the harness (see below), but **the deepest cost never goes past −30%** (owner: "Cap it at 30%"). If the main event still repeats more than the target allows at that cap, the target is missed and the report says so.
-- **Exemptions.** A planned blowoff is never charged.
+- **Fresh lift** (amendment, owner: "Balance cost and lift", 2026-12-22). A loop bout between a pair that did *not* meet on last week's loop card has its rating multiplied by `1 + FRESH_LIFT`. That covers first meetings and a feud back after a promo week. `FRESH_LIFT` starts at 0.10 and never goes past 0.10 (my call). It is tuned so the average loop bout rates within 2% of Version 273's. Why: on 100 seeds over 5 years the cost alone (0.10) cut the card's repeats to 42% but cut median cash by 30%, because most bouts still repeated and every repeat lowered the gate. Balancing the cost with a lift keeps the average card where it was and widens the gap between a repeat and a fresh bout.
+- **Exemptions.** A planned blowoff is never charged. A planned blowoff whose pair didn't meet last week gets the lift.
 - **Where it applies.** The multiplier sits in the rating chain beside the slot and heat factors (`match/quality.ts`). Every estimate of a loop bout uses the same function: the booker's estimated match value, `boutForecast` and the card-level crowd projection. Forecast and result therefore agree.
 - **What it doesn't touch.** The crowd's draw (attendance) is unchanged except through the rating, as today. Heat and its loop spend are unchanged.
 - **Heat on a promo-only week** (my call, after the builder check). Today a promo-only week counts as worked but builds less than a match week: its chapter has 0 stars, about 0.7 against about 0.94 for a 2★ match plus promo. A promo week doesn't spend heat either. Measure first. If heat at the blowoff falls below Version 273's, an off-week promo's chapter uses the pair's last loop meeting's rating in place of 0 stars. Either way an off week is never treated as a week apart: no ×0.95 decay, and the program doesn't end.
@@ -70,6 +71,7 @@ These would make the step a failure even if the numbers came out right:
 
 ## What the player sees
 
+- **The lift** (amendment, my call). A fresh bout shows its lift only in its forecast line, for example "Fresh match · +8%". The matchups table doesn't tag fresh pairings, because most bouts would carry one.
 - **Before booking.** A loop bout whose pair met last week carries a short note wherever the pairing is chosen or reviewed: the matchups table, the bout editor's warnings (as advice, never blocking) and the running order. The note says how many weeks in a row and the cost, for example "Met last week · −10%" and "Met three weeks running · −30%". The forecast already includes the cost.
 - **After the show.** When the cost applied to a featured bout, the result's explanation says so in one line in the same words, for example "The crowd saw them last week too."
 - **The booker's reasons.** When the booker gives a feud an off week, its reason for the bout says why, for example "Reyes and Cole met last week; the feud gets a promo tonight."
@@ -84,6 +86,8 @@ The sameness harness (`packages/cli/src/sameness-harness.ts`) gains a `rotate` m
 - feud weeks in which the pair met, and feud weeks with only a promo;
 - every Version 273 band listed under Goals;
 - for feuds, the heat at the blowoff, which should not fall.
+
+- the average loop bout rating, which should stay within 2% of Version 273's (amendment).
 
 Run it on 100 seeds over 5 years, then check again on seeds 101–200. Tune `REPEAT_COST` and `REPEAT_CAP` inside the bands, with `REPEAT_COST × REPEAT_CAP` ≤ 0.30. If the targets and the bands conflict, the bands win and the report says so plainly (as in step 3). The results go in a new SAMENESS-REPORT section.
 
