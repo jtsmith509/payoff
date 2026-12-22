@@ -815,7 +815,7 @@ function backToCall(): void {
 /** A file opened over the page: one wrestler, or one past week's report (D119 item 11). */
 let dialogFor: { kind: 'order'; back: string } | { kind: 'wrestler'; id: string; back?: string; at?: number } | { kind: 'week'; week: number; night?: string; back?: string } | { kind: 'save' } | { kind: 'detour' } | { kind: 'plan'; who: string[] } | { kind: 'show'; week: number; back?: string } | { kind: 'pay'; id: string; week: number; back?: string } | { kind: 'bout'; week: number; id: string; day?: string; back?: string } | WorldCard | null = null;
 /** What each file was drawn for: a redraw can tell the file the player has just closed from a new one opened in its place. */
-const fileDrawnFor = new WeakMap<HTMLDialogElement, NonNullable<typeof dialogFor>>();
+const fileDrawnFor = new WeakMap<HTMLDialogElement, object>();
 /** The world cards (D161 second slice): the promotion's letterhead, the circuit's itinerary, a building's booking sheet. */
 type WorldCard = { kind: 'promotion'; back?: string } | { kind: 'circuit'; back?: string } | { kind: 'venue'; townId: string; back?: string };
 /** The Show File's printed piece on view (I202): the wall poster or the handbill. */

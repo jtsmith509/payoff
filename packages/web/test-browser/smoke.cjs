@@ -137,7 +137,7 @@ function shimResults(page) {
   page.setViewportSize = async (size) => {
     await resize(size);
     await page.waitForFunction(() => !document.querySelector('header.topbar')
-      || matchMedia('(max-width: 760px)').matches === !!document.querySelector('nav.bottombar'), null, { timeout: 10000 }).catch(() => {});
+      || window.matchMedia('(max-width: 760px)').matches === !!document.querySelector('nav.bottombar'), null, { timeout: 10000 }).catch(() => {});
   };
   const past = async (sel) => !RESULTS_IDS.test(sel) && !!(await $('#results-continue')) && !(await $(sel));
   // The Show File that opens by itself after a big show (I225) is closed onto the results before anything behind it is
@@ -26464,10 +26464,10 @@ async function checkNightWidths(page, size, count) {
     const { ctx, page, errors } = await fresh(browser);
     await ctx.addInitScript(() => {
       window.addEventListener('close', (e) => {
-        if (e.late || !(e.target instanceof HTMLDialogElement)) return;
+        if (e.late || !(e.target instanceof window.HTMLDialogElement)) return;
         e.stopImmediatePropagation();
         const t = e.target;
-        setTimeout(() => { const ev = new Event('close'); ev.late = true; t.dispatchEvent(ev); }, 800);
+        setTimeout(() => { const ev = new window.Event('close'); ev.late = true; t.dispatchEvent(ev); }, 800);
       }, true);
     });
     await page.reload();
