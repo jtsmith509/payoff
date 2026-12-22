@@ -417,9 +417,9 @@ The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game s
 
 ### 110. Faces that belong in the action (raised 2026-12-18)
 
-**Status:** first three scenes approved and built in Version 248 (I381). The forearm strike, arm lock and raised wrist each have three drawings. The submission comparison is staged. An ordinary hold stops at the reach. The decision includes a masked winner and a women's division example. See 101, D213, D237 and 93.
+**Status:** Version 248 (I381) added the forearm strike, arm lock and raised wrist. Version 269 (I402) adds [three inked drawings per view](../design/finish-poses/batch/README.md) for the slam, knee drop, referee's signal and submission result. The cast includes the Midnight Condor and a women's division pairing. The submission comparison is staged. A working hold stops at the reach. Other casts and incomplete sets keep the earlier paintings. See 101, D213, D237 and D238.
 
-**Open:** Extend the approved approach to the [remaining views, builds and pairings](../packages/web/art/poses/README.md). Keep each wrestler's own likeness throughout. Under D238 (2026-12-22) action is drawn in ink: the painted slam study is set aside, the finish moments restart from an inked frame for approval, and the shipped painted scenes wait to be redrawn.
+**Open:** Extend the inked drawings to the [remaining views, builds and pairings](../packages/web/art/poses/README.md). Redraw the earlier painted action in ink, keeping each wrestler's likeness and the places painted. See 124 and 126.
 
 ### 111. A Circuit worth revisiting (raised 2026-12-18)
 
