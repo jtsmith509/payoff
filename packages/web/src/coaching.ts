@@ -20,16 +20,22 @@ export const later = {
 } as const;
 export type Tip = keyof typeof later;
 
-interface PickFacts { canDraw?: boolean; winner?: string; gain?: number; heat?: { now: number; after: number; ends: boolean } | null }
+interface PickFacts { walk?: boolean; canDraw?: boolean; winner?: string; gain?: number; heat?: { now: number; after: number; ends: boolean } | null }
 export function finishLesson(finish: FinishType | undefined, level: Difficulty, facts: PickFacts = {}): string {
   const { winner, gain, heat } = facts;
   if (!finish) return basics.finish[1];
-  const result = finish === 'draw' ? 'A draw moves no Star Power between the two. The crowd gets no winner, leaving the door open for a return.'
+  const result = facts.walk ? {
+    clean: 'A clean win gives the crowd a clear answer. An upset can make a name. A wrestler who loses well gives up little Star Power.',
+    dirty: 'A dirty win gives the winner less Star Power than a clean fall. The loser has grounds for a rematch.',
+    dq: 'A disqualification settles little. The decision counts less for both wrestlers than a clean fall.',
+    draw: 'A draw leaves room for a return. Both wrestlers can still earn Star Power from the match and the crowd.',
+  }[finish] : finish === 'draw' ? 'A draw moves no Star Power between the two. The crowd gets no winner, leaving the door open for a return.'
     : finish === 'dq' ? 'A disqualification gives a winner but settles little. The crowd takes a dim view of it. Less Star Power changes hands than on a clean fall.'
     : finish === 'dirty' ? 'A dirty win costs some goodwill with the crowd. The winner gains less Star Power than on a clean fall and the loser has grounds for a rematch.'
     : 'A clean win gives the crowd a clear answer. It can build the winner’s Star Power at the loser’s expense. A rematch may draw less interest.';
   const swing = level === 'easy' && winner && gain !== undefined && finish !== 'draw'
-    ? `${winner} stands to gain about ${gain.toFixed(1)} Star Power from the wins alone this week.` : '';
+    ? facts.walk ? `I expect ${winner} to ${gain < 0 ? 'lose' : 'gain'} about ${Math.abs(gain).toFixed(1)} Star Power this week, counting the crowd.`
+      : `${winner} stands to gain about ${gain.toFixed(1)} Star Power from the wins alone this week.` : '';
   const interest = heat?.ends ? 'A blowoff ends the feud.' : heat && level === 'easy'
     ? `I expect feud heat to go from ${heat.now.toFixed(2)} to ${heat.after.toFixed(2)}.`
     : heat && level === 'standard' && Math.abs(heat.after - heat.now) > 0.05

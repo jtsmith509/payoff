@@ -1,0 +1,131 @@
+import { describe, expect, it } from 'vitest';
+import { loadPinnedConstants, sha256Hex } from '@payoff/constants';
+import { careerOpening, createDraftWorld, DEFAULT_HOOKS, draftContracts, generateDraftPool, officeDraft, stepWeek, takeProposal, tick, withTvMarket, weeklyReactions, type WeekAnswers } from '@payoff/engine';
+import { runIdentity } from '../src/run';
+import { measureSeed, repeatedUpsets, sandbox } from '../src/sameness-harness';
+
+const c = loadPinnedConstants();
+
+describe('Star Power calibration', () => {
+  it('retains every Star Power summary and closing roster value from seed 3 on 6a2ff06 without the flag', () => {
+    let world = sandbox(3, false, c);
+    expect(world).not.toHaveProperty('starPowerRules');
+    const history = [];
+    for (let week = 1; week <= 52; week++) {
+      const result = tick(world, { constants: c, hooks: DEFAULT_HOOKS });
+      world = result.world;
+      history.push([result.summary.starPower, world.promotion!.roster.map(id => world.wrestlers[id]!.starPower)]);
+    }
+    // The two supported Node runtimes differ in the last bits even on the original engine.
+    // Recorded independently on 6a2ff06 with Node 22.23.5 (.nvmrc) and 24.22.3.
+    const digest = process.versions.node.startsWith('22.')
+      ? 'a4dfbba0445ff5bc8cea87fb6e85bf12a381470bfb4120847259597e3100e4bb'
+      : '20bf1534d70372564a0210eece116842f5ebd496f99732e99d5e90ab482a0b3b';
+    expect(sha256Hex(JSON.stringify(history))).toBe(digest);
+    expect(measureSeed(3, false, c, 1).cash).toBe(world.promotion!.cash / 100);
+  });
+});
+
+it('rebuilds a Promotion Mode career from the draft and saved decisions, including all crowd marks, events and ledgers', () => {
+  const start = () => {
+    const pool = generateDraftPool(runIdentity(7, c), c);
+    const economy = { version: 2 } as const;
+    const picks = officeDraft(pool, 'booker', draftContracts(pool, c, economy));
+    return withTvMarket(createDraftWorld(pool, picks, c, {
+      starPowerRules: 'walk-v1', career: careerOpening([]), economy, style: { featureStyle: 'balanced', rosterStyle: 'mixed' },
+      premises: true, presence: true, townMemory: true, styleFit: true, settledMemory: true, halls: true,
+      admission: true, finishes: true, feuds: true, promos: true, promoEnds: true,
+    }));
+  };
+  let world = start();
+  expect(world.starPowerRules).toBe('walk-v1');
+  const log: WeekAnswers[] = [];
+  const events = [], ledger = [];
+  let marked = false;
+  for (let i = 0; i < 16; i++) {
+    let answers: WeekAnswers = {};
+    let step = stepWeek(world, c, answers);
+    while (step.kind === 'decision') {
+      answers = takeProposal(answers, step.decision);
+      step = stepWeek(world, c, answers);
+    }
+    if (step.kind !== 'done') throw new Error(step.message);
+    log.push(answers);
+    events.push(...step.result.events);
+    ledger.push(...step.result.ledger);
+    world = step.result.world;
+    marked ||= Object.values(world.wrestlers).some(x => x.crowd?.mark);
+    if (i === 7) world = JSON.parse(JSON.stringify(world));
+  }
+  expect(marked).toBe(true);
+  let rebuilt = start();
+  const replayEvents = [], replayLedger = [];
+  for (const answers of JSON.parse(JSON.stringify(log))) {
+    const step = stepWeek(rebuilt, c, answers);
+    if (step.kind !== 'done') throw new Error('Rebuild needed another decision');
+    replayEvents.push(...step.result.events);
+    replayLedger.push(...step.result.ledger);
+    rebuilt = step.result.world;
+  }
+  expect(JSON.stringify(rebuilt)).toBe(JSON.stringify(world));
+  expect(replayEvents).toStrictEqual(events);
+  expect(replayLedger).toStrictEqual(ledger);
+});
+
+it('leaves the booker and the office blind to the draw and charges each played night separately', () => {
+  const before = tick(sandbox(2, false, c), { constants: c, hooks: DEFAULT_HOOKS });
+  const after = tick(sandbox(2, true, c), { constants: c, hooks: DEFAULT_HOOKS });
+  expect(after.summary.cards).toEqual(before.summary.cards);
+  expect(after.summary.nights).toEqual(before.summary.nights);
+  expect(after.world.rng).toEqual(before.world.rng);
+  const nights = after.summary.reactions!;
+  expect(nights).toHaveLength(2 * after.events.filter(e => e.type === 'match_result').length);
+  expect(new Set(nights.map(r => [r.day, r.matchId, r.id].join('/'))).size).toBe(nights.length);
+  expect(before.summary).not.toHaveProperty('reactions');
+});
+
+it('selects at most two real swings in descending order of size for the harness stories', () => {
+  let w = sandbox(3, true, c);
+  let crowded = false;
+  for (let i = 0; i < 8; i++) {
+    const { summary, world } = tick(w, { constants: c, hooks: DEFAULT_HOOKS });
+    const all = summary.reactions!.filter(r => r.swing);
+    const lines = weeklyReactions(summary.reactions!);
+    crowded ||= all.length > 2;
+    expect(lines.map(r => r.swing!.size)).toEqual(all.map(r => r.swing!.size).sort((a, b) => b - a).slice(0, 2));
+    expect(lines.every(r => all.includes(r))).toBe(true);
+    w = world;
+  }
+  expect(crowded).toBe(true);
+});
+
+describe('repeat wins over an opening top-three rival', () => {
+  const loop = (week: number) => Array.from({ length: 5 }, () => ({ week, cardId: 'road' }));
+  const row = { start: 7, end: 3, best: 2, wins: [loop(1), [], []] };
+
+  it('one booked loop qualifies only for the old five-night comparison', () => {
+    const counts = repeatedUpsets([row], 12);
+    expect(counts.threeWeeks.challengers).toBe(0);
+    expect(counts.fiveWeeks.challengers).toBe(0);
+    expect(counts.fiveNights).toMatchObject({ challengers: 1, rose: 1 });
+  });
+
+  it('counts a separate Saturday once and distinguishes the three and five thresholds', () => {
+    const two = [...loop(1), ...loop(2)];
+    const three = [...two, { week: 2, cardId: 'Saturday' }];
+    const five = [...three, ...loop(3), ...loop(4)];
+    const counts = repeatedUpsets([two, three, five].map(wins => ({ ...row, wins: [wins] })), 12);
+    expect(counts.threeWeeks).toMatchObject({ challengers: 2, rose: 2 });
+    expect(counts.fiveWeeks).toMatchObject({ challengers: 1, rose: 1 });
+  });
+
+  it('never pools rivals or double-counts a challenger and keeps departures in the denominator', () => {
+    const two = [...loop(1), ...loop(2)];
+    const three = [...two, ...loop(3)];
+    const repeat = { ...row, wins: [three, three, []] };
+    const counts = repeatedUpsets([repeat, { ...repeat, end: 0 }, { ...repeat, start: 6 },
+      { ...repeat, end: 4 }, { ...row, wins: [two, two, loop(3)] }], 12);
+    expect(counts.threeWeeks).toMatchObject({ challengers: 3, rose: 1, departed: 1, slipped: 1 });
+    expect(counts.fiveNights).toMatchObject({ challengers: 4, rose: 2 });
+  });
+});

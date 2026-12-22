@@ -8,9 +8,9 @@
 export const PHONE_QUERY = '(max-width: 760px)';
 
 /** One figure on a row's second line: the column it stands for (or a mark's key), its label ('' for a mark) and its text. */
-export interface PhoneItem { key: string; label: string; text: string }
+export interface PhoneItem { key: string; label: string; text: string; crowd?: 'hot' | 'cold' | undefined }
 /** One piece of the second line, already worded. */
-export interface PhoneBit { text: string; bold: boolean }
+export interface PhoneBit { text: string; bold: boolean; crowd?: PhoneItem['crowd'] }
 
 /** "Ring B"; a mark ("in a feud") alone. */
 export function itemText(i: PhoneItem): string {
@@ -24,8 +24,9 @@ export function itemText(i: PhoneItem): string {
 export function phoneLine(items: readonly PhoneItem[], sorted: PhoneItem | null, skip: readonly string[]): PhoneBit[] {
   const key = sorted && !skip.includes(sorted.key) ? sorted.key : null;
   const kept = items.filter((i) => i.text !== '');
-  const out = kept.map((i) => ({ text: itemText(i), bold: key !== null && i.key === key }));
-  if (key !== null && sorted!.text !== '' && !kept.some((i) => i.key === key)) out.push({ text: itemText(sorted!), bold: true });
+  const bit = (i: PhoneItem): PhoneBit => ({ text: itemText(i), bold: key !== null && i.key === key, ...(i.crowd ? { crowd: i.crowd } : {}) });
+  const out = kept.map(bit);
+  if (key !== null && sorted!.text !== '' && !kept.some((i) => i.key === key)) out.push(bit(sorted!));
   return out;
 }
 
