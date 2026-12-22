@@ -40,6 +40,7 @@ export type EventType =
   | 'program_start'
   | 'heat'
   | 'blowoff'
+  | 'feud_pay'
   | 'program_end'
   | 'segment'
   | 'promo_effect'

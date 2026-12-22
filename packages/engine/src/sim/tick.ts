@@ -15,6 +15,7 @@ import { traitValue } from '../rel/relationships';
 import { PROMO_BEFORE_LIFT, PROMO_SHOWUP_SP, focusOf, placeOf, promoExposureMult, promoLifts, promoProblems, promoTerm, toneDrivers, toneOf, type PromoEffect } from '../rel/promos';
 import { bookerPremise, openPremise, premiseProblems, readPremise, type PremiseKind, type PremiseSubject, type ProgramPremise } from '../rel/premise';
 import { FEUD_GROW_HEAT, cooling, feudProblems, feudWeek, type FeudCtx } from '../rel/feuds';
+import { FEUD_PAY_DECAY, addWeek, challengerOf, finalShare, hasNumber, openPay, weekPay as feudWeekPay, type FeudPay, type PayBout } from '../rel/feud-pay';
 import { REPEAT_BEAT, townWeek } from '../rel/towns';
 import { settledCost, settlementExpired, settlementOf } from '../rel/settled';
 import { billedWeight, ringStyleOf } from '../gen/profile';
@@ -1191,6 +1192,9 @@ export function tick(world: World, ctx: TickContext): TickResult {
     const tally = { stars: [] as number[], finishes: [] as Array<FinishType | 'no_contest'>, occupancy: town.capacity > 0 ? attendance / town.capacity : 0, boothPhases: 0, sells: 0 };
     townShows.set(town.id, tally);
     const appealsTonight = cardAppeals({ constants: c, frozen, card, labels, shares, townId: town.id, tentpole: night.cardKind === 'tentpole', cardKind: night.cardKind });
+    // The bouts the night's bill sold, for the feud pay (I410).
+    const advertisedTonight = new Set(advertisedIndices(appealsTonight));
+    const advertisedSumTonight = [...advertisedTonight].reduce((sum, k) => sum + appealsTonight[k]!, 0);
     /** Unrounded stars by tonight's running order (null: not rated). */
     const starsTonight: Array<number | null> = card.map(() => null);
 
@@ -1396,6 +1400,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
       weekMatches.push({
         day: night.day, town, label, matchCount: card.length, shares: shares[i]!,
         match: m, outcome, attendance, wPos: positionWeight(label, c), kind: locked.kind,
+        appeal: appealsTonight[i]!, advertised: advertisedTonight.has(i), advertisedSum: advertisedSumTonight,
         position: card.length === 1 ? 1 : -1 + (2 * i) / (card.length - 1), // O12: opener −1 … main +1
         focused: shares[i]!.focus >= 1 / card.length - 1e-12,
         ...(moveWin ? { moveWin: tries.find((t) => t.id === moveWin.id)!.rec } : {}),
@@ -1547,6 +1552,15 @@ export function tick(world: World, ctx: TickContext): TickResult {
     return openPremise(read);
   };
   // A week he can't work doesn't count toward a declared feud's lapse (D209): suspended, away, or hurt out for the week.
+  // The feud pay (I410): each running feud's record, paid in the Star Power step; a new one opens at the week's Star Power.
+  const feudPays: Array<{ idx: number; key: string; a: string; b: string; pay: FeudPay; carries: boolean; blowoff?: { payload: Record<string, unknown>; winner: string | null } }> = [];
+  const spAtStart = (x: string) => frozen.wrestlers[x]?.starPower ?? w(x).starPower;
+  let rankAtStart: Map<string, number> | undefined;
+  const openFeudPay = (a: string, b: string): FeudPay => {
+    if (!rankAtStart) rankAtStart = new Map([...roster].sort((x, y) => spAtStart(y) - spAtStart(x) || byId(x, y)).map((x, k) => [x, k + 1]));
+    const rank = rankAtStart;
+    return openPay(a, b, spAtStart, challengerOf(a, b, (x) => rank.get(x) ?? roster.length + 1, roster.length));
+  };
   const paused = (x: string) => { const s = w(x).status; return s === 'suspended' || s === 'away' || outForWeek.has(x); };
   for (const idx of active) {
     const r = rels[idx]!;
@@ -1576,7 +1590,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
     const startPremise = pm?.opened ? opening.get(k)! : grownWith ?? (fw?.declaredNow && !record ? fw.program?.premise : undefined);
     if (h.programStarted) emit('program_start', null, pair, { key: k, ...(startPremise ? { premise: startPremise.kind, favoured: startPremise.favoured, fit: startPremise.fit } : {}), ...(fw ? { how: fw.program?.how ?? 'declared', ...(fw.program?.by ? { by: fw.program.by } : {}) } : {}) });
     if (record) emit('heat', null, pair, { key: k, exponentBefore: h.before, exponentAfter: h.heat.exponent, chapter: h.chapter, reset: h.reset, stale: h.stale, rated: h.rated, programWeeks: h.program?.weeks ?? null, ...(tw?.seen.length ? { townRepeats: tw.seen.map((x) => ({ townId: x.townId, winner: x.winner, kind: x.kind, count: x.count })), townCost } : {}), ...(pm ? { premise: pm.kind, verdict: pm.verdict, ...(pm.opened ? { opened: true } : {}), ...(pm.paidOff !== undefined ? { paidOff: pm.paidOff } : {}) } : {}) });
-    if (h.programEnded === 'blowoff') emit('blowoff', null, pair, { key: k, exponentBefore: h.before, exponentAfter: h.heat.exponent, reset: h.reset });
+    const blowPayload: Record<string, unknown> | null = h.programEnded === 'blowoff' ? { key: k, exponentBefore: h.before, exponentAfter: h.heat.exponent, reset: h.reset } : null;
+    if (blowPayload) emit('blowoff', null, pair, blowPayload);
     if (h.programEnded === 'apart') emit('program_end', null, pair, { key: k, reason: 'apart', weeks: r.program?.weeks ?? 0 });
     if (fw?.ended && fw.ended !== 'blowoff') emit('program_end', null, pair, { key: k, reason: fw.ended, weeks: r.program?.weeks ?? 0 });
     // The week's meeting (D165): the last night they worked, kept with the last few.
@@ -1590,7 +1605,16 @@ export function tick(world: World, ctx: TickContext): TickResult {
       : blow ? settlementOf(cal.week, blow.finish, blow.winner, title?.holder ?? null) ?? undefined
         : r.settled && !settlementExpired(r.settled, cal.week + 1, world.settledMemory) ? r.settled : undefined;
     const feudEnd = fw?.ended ? { feudEnd: Object.freeze({ week: cal.week, reason: fw.ended }) } : {};
-    rels[idx] = { ...rest, ...feudEnd, heat: h.heat, program: h.program, lastWorkedWeek: record ? cal.week : r.lastWorkedWeek, ...(meetings ? { meetings: Object.freeze(meetings) } : {}), ...(beats?.length ? { townBeats: beats } : {}), ...(settled ? { settled } : {}) };
+    // The feud pay (I410): a feud running into the week is paid in the Star Power step; one that starts opens its record.
+    const ran = world.feudPay ? r.program : null;
+    const carries = !!ran && !!h.program && h.program.startWeek === ran.startWeek;
+    const opens = !!world.feudPay && !!h.program && !carries;
+    if (ran) {
+      const winner = blow?.winner === r.a || blow?.winner === r.b ? blow.winner : null;
+      feudPays.push({ idx, key: k, a: r.a, b: r.b, pay: ran.pay ?? openFeudPay(r.a, r.b), carries, ...(blowPayload ? { blowoff: { payload: blowPayload, winner } } : {}) });
+    }
+    const program = opens ? { ...h.program!, pay: openFeudPay(r.a, r.b) } : h.program;
+    rels[idx] = { ...rest, ...feudEnd, heat: h.heat, program, lastWorkedWeek: record ? cal.week : r.lastWorkedWeek, ...(meetings ? { meetings: Object.freeze(meetings) } : {}), ...(beats?.length ? { townBeats: beats } : {}), ...(settled ? { settled } : {}) };
   }
   // Stipulations (D150): each that ran is stale from this week, and a loser-leaves-town loser is away from next week.
   let stipLastRun = promo0.stipLastRun;
@@ -1635,6 +1659,28 @@ export function tick(world: World, ctx: TickContext): TickResult {
       const t = winTransfer({ sWinner: frozen.wrestlers[winner]!.starPower, sLoser: frozen.wrestlers[loser]!.starPower, finish: wm.outcome.finish, kind: wm.kind, falls: wm.outcome.falls, blowoff: !!wm.match.blowoff, paidOff: paidOff.has(pairKey(i, j)), moveWin: wm.moveWin }, c);
       spOf(winner).transfer += t + c.WIN_BONUS * (winner === i ? gi : gj);
       spOf(loser).transfer -= t;
+    }
+  }
+  // The feud pay (I410): each running feud's take from its advertised meetings, and the blowoff winner's final share.
+  const blowoffsPaid: Array<{ payload: Record<string, unknown>; a: string; b: string }> = [];
+  if (world.feudPay && feudPays.length > 0) {
+    const bouts: PayBout[] = weekMatches.map((wm) => ({
+      wrestlers: wm.match.wrestlers, winner: wm.outcome.winnerId, attendance: wm.attendance, appeal: wm.appeal, advertised: wm.advertised,
+      advertisedSum: wm.advertisedSum, perf: wm.outcome.perf ?? {},
+    }));
+    for (const fp of feudPays) {
+      const wp = feudWeekPay(bouts, fp.a, fp.b, frozen.relationships.get(fp.key)?.heat ?? 1, c);
+      const pay = wp.met ? addWeek(fp.pay, wp.take, wp.winner) : fp.pay;
+      for (const x of [fp.a, fp.b]) if (wp.take[x]! > 0) spOf(x).gain += wp.take[x]!;
+      if (wp.fans > 0) emit('feud_pay', null, [fp.a, fp.b], { key: fp.key, a: fp.a, b: fp.b, fans: wp.fans, take: wp.take, winner: wp.winner, challenger: pay.challenger ?? null, number: hasNumber(pay) });
+      if (fp.carries) { const r = rels[fp.idx]!; rels[fp.idx] = { ...r, program: { ...r.program!, pay } }; }
+      if (fp.blowoff) {
+        const { winner } = fp.blowoff;
+        const final = winner ? finalShare(pay) : 0;
+        if (winner && final > 0) spOf(winner).gain += final;
+        fp.blowoff.payload.pay = { opening: pay.opening, closing: {}, paid: pay.paid, final, winner };
+        blowoffsPaid.push({ payload: fp.blowoff.payload, a: fp.a, b: fp.b });
+      }
     }
   }
   for (const sg of weekSegments) {
@@ -1969,11 +2015,13 @@ export function tick(world: World, ctx: TickContext): TickResult {
     // Star Power decay (§6.5) and the rolling count of nights worked.
     for (const id of roster) {
       const x = w(id);
-      x.starPower = Math.max(0, x.starPower * (1 - (closeCrowdWeek ? c.WALK_DECAY : 0.005)));
+      x.starPower = Math.max(0, x.starPower * (1 - (world.feudPay ? FEUD_PAY_DECAY : closeCrowdWeek ? c.WALK_DECAY : 0.005)));
       x.recentNights = [...x.recentNights.slice(-3), appearances[id] ?? 0];
     }
     // (Precedent decay: step 9. Week-52 scoring: step 11.)
   }
+  // What the feud paid, with both sides' Star Power as the week settled (I410).
+  for (const bp of blowoffsPaid) (bp.payload.pay as { closing: Record<string, number> }).closing = { [bp.a]: w(bp.a).starPower, [bp.b]: w(bp.b).starPower };
 
   // ---- ledger check: opening + Σ entries = closing, to the cent -------------
   const sum = ledger.reduce((a, e) => a + e.amount, 0);

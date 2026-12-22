@@ -4,6 +4,7 @@
  * ledger and the worked week require. Character core traits, relationships,
  * estimates and AI views are added in steps 3, 4 and 8.
  */
+import type { FeudPay } from '../rel/feud-pay';
 import type { CrowdState } from '../sim/crowd';
 import type { MoveCall, SignatureMove } from '../sim/moves';
 import type { TownBeat } from '../rel/towns';
@@ -628,6 +629,8 @@ export interface Relationship {
     readonly by?: 'owner' | 'booker';
     /** A declared feud's weeks in a row without a match between them (D209); it lapses at FEUD_LAPSE_WEEKS. */
     readonly unbooked?: number;
+    /** Under the feud pay (I410): what the feud has paid, who has won its weeks, and its challenger. */
+    readonly pay?: FeudPay;
   } | null;
   /** How the pair's last feud ended, under the feud rules (D209): a blowoff or a drop cools the pair down. */
   readonly feudEnd?: { readonly week: number; readonly reason: FeudEndReason };

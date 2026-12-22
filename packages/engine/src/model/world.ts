@@ -158,6 +158,11 @@ export interface World {
   /** Only a draft started with the walk draws reactions. Absence retains the symmetric transfer and old decay. */
   readonly starPowerRules?: 'walk-v1';
   /**
+   * The feud pay (I410): absent keeps every older world's hashes. Version 1 pays both sides of a running feud new Star Power on
+   * the fans its advertised meetings brought, gives the blowoff winner a final share, and decays Star Power at FEUD_PAY_DECAY.
+   */
+  readonly feudPay?: 1;
+  /**
    * The feud rules (D209): absent keeps every older world's hashes, where any pair that works together is a program and a
    * week apart ends it; version 1 makes a feud something declared or grown past a heat line.
    */

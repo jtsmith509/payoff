@@ -69,6 +69,31 @@ export function hasNumber(pay: FeudPay | undefined): boolean {
   return mine >= 2 && mine > theirs;
 }
 
+/** One bout of the week, as the feud pay reads it. */
+export interface PayBout {
+  readonly wrestlers: readonly [string, string];
+  readonly winner: string | null;
+  readonly attendance: number;
+  readonly appeal: number;
+  /** One of the night's top three bouts by appeal, the ones the bill sold. */
+  readonly advertised: boolean;
+  /** Those three bouts' appeal together. */
+  readonly advertisedSum: number;
+  readonly perf: Readonly<Record<string, number>>;
+}
+
+/**
+ * The pair's week: their own meetings only (a bout a substitute worked is not theirs), the fans the advertised ones brought
+ * at the pair's heat going in, the pool split by who won more of the meetings and each side's average work.
+ */
+export function weekPay(bouts: readonly PayBout[], a: string, b: string, heat: number, c: Constants): { met: boolean; fans: number; take: Record<string, number>; winner: string | null } {
+  const mine = bouts.filter((x) => (x.wrestlers[0] === a && x.wrestlers[1] === b) || (x.wrestlers[0] === b && x.wrestlers[1] === a));
+  const fans = mine.reduce((s, x) => s + (x.advertised ? fansBrought(x.attendance, feudLift(x.appeal, heat, c), x.advertisedSum) : 0), 0);
+  const winner = weekWinner(mine, a, b);
+  const avg = (id: string) => (mine.length > 0 ? mine.reduce((s, x) => s + (x.perf[id] ?? 0), 0) / mine.length : 0);
+  return { met: mine.length > 0, fans, take: splitPool(FEUD_PAY_RATE * fans, a, b, winner, { [a]: avg(a), [b]: avg(b) }), winner };
+}
+
 export function openPay(a: string, b: string, power: (id: string) => number, challenger: string | undefined): FeudPay {
   return Object.freeze({
     opening: Object.freeze({ [a]: power(a), [b]: power(b) }), paid: 0, won: Object.freeze({ [a]: 0, [b]: 0 }),

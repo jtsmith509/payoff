@@ -160,6 +160,7 @@ const POLICIES: Readonly<Record<EventType, Policy>> = {
   fold: (e) => [{ claim: 'fold', audience: 'public', inCharacter: false, subjects: e.participants, content: {} }],
   program_start: (e) => [{ claim: 'program_start', audience: 'office', inCharacter: false, subjects: e.participants, content: {} }],
   heat: NONE, // heat is a hidden property of the pair
+  feud_pay: NONE, // Star Power is a game measure
   blowoff: (e) => [{ claim: 'blowoff', audience: 'office', inCharacter: false, subjects: e.participants, content: {} }],
   program_end: (e, p) => [{ claim: 'program_end', audience: 'office', inCharacter: false, subjects: e.participants, content: pick(p, ['reason', 'weeks']) }],
   blown_finish: NONE, // covered by the match's own facts (public result, office deviation): one incident, reported once

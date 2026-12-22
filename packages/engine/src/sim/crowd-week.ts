@@ -17,6 +17,8 @@ export interface PlayedMatch {
   match: MatchBooking; outcome: MatchOutcome; attendance: number; wPos: number; position: number; kind: CardKind;
   focused: boolean; moveWin?: number;
   day: Weekday; town: Town; label: PositionLabel; matchCount: number; shares: AllocationShare;
+  /** The bout's appeal tonight, whether it was one of the night's three advertised bouts, and their appeal together (I410). */
+  appeal: number; advertised: boolean; advertisedSum: number;
 }
 
 interface WalkWeek {

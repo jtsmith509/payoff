@@ -519,7 +519,7 @@ export function draftSpend(pool: Pick<DraftPool, 'candidates' | 'allowance'>, pi
  * The sandbox's world from the pool and the picks. It opens with a vacant championship (D138) unless `title` is false:
  * runs drafted before titles (engine 0.18.0) rebuild without one.
  */
-export function createDraftWorld(pool: DraftPool, picks: readonly string[], c: Constants, opts: { title?: boolean; economy?: Economy; style?: StyleChoice; premises?: boolean; presence?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean | SettledTune; moves?: boolean; halls?: boolean | HallRate; admission?: boolean; finishes?: boolean; feuds?: boolean; promos?: boolean; promoEnds?: boolean; starPowerRules?: World['starPowerRules']; career?: CareerOpening } = {}): World {
+export function createDraftWorld(pool: DraftPool, picks: readonly string[], c: Constants, opts: { title?: boolean; economy?: Economy; style?: StyleChoice; premises?: boolean; presence?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean | SettledTune; moves?: boolean; halls?: boolean | HallRate; admission?: boolean; finishes?: boolean; feuds?: boolean; promos?: boolean; promoEnds?: boolean; starPowerRules?: World['starPowerRules']; feudPay?: 1; career?: CareerOpening } = {}): World {
   const contracts = draftContracts(pool, c, opts.economy);
   const problem = draftProblem(pool, picks, contracts);
   if (problem) throw new Error(`createDraftWorld: ${problem}`);
@@ -549,7 +549,9 @@ export function createDraftWorld(pool: DraftPool, picks: readonly string[], c: C
   const premised9 = opts.promos ? withPromos(premised8) : premised8;
   // The promo ends (D218), with them.
   const premised = opts.promoEnds ? withPromoEnds(premised9) : premised9;
-  const rules = opts.starPowerRules ? Object.freeze({ ...premised, starPowerRules: opts.starPowerRules }) : premised;
+  const rules0 = opts.starPowerRules ? Object.freeze({ ...premised, starPowerRules: opts.starPowerRules }) : premised;
+  // The feud pay (I410), with them.
+  const rules = opts.feudPay ? Object.freeze({ ...rules0, feudPay: opts.feudPay }) : rules0;
   const presented = opts.presence ? withPresence(rules) : rules;
   return opts.career ? Object.freeze({ ...presented, career: opts.career }) : presented;
 }
