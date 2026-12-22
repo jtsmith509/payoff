@@ -1,5 +1,6 @@
 /**
- * SAMENESS-REPORT, Star Power. pnpm exec tsx packages/cli/src/sameness-harness.ts [before|after] [1-100] [5]
+ * SAMENESS-REPORT, Star Power. pnpm exec tsx packages/cli/src/sameness-harness.ts [before|after|feud-pay] [1-100] [5]
+ * feud-pay is the Version 273 world (after) with the feud pay on (I410).
  * Append --stories after the year count to print runs with the two largest swings per week.
  * All the decisions are the default hooks'. Neither collecting nor reporting advances a stream.
  */
@@ -8,12 +9,16 @@ import { fork } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { loadPinnedConstants, type Constants } from '@payoff/constants';
 import {
-  ageAt, boutForecast, lossQuality, occasionLift, pacedMatch, type BookerView, createDraftWorld, DEFAULT_HOOKS, draftContracts, generateDraftPool, officeDraft, pairKey, PAYROLL,
+  ageAt, boutForecast, FEUD_PAY_DECAY, lossQuality, occasionLift, pacedMatch, type BookerView, createDraftWorld, DEFAULT_HOOKS, draftContracts, generateDraftPool, officeDraft, pairKey, PAYROLL,
   positionWeight, starPowerGain, tick, weeklyReactions, withTvMarket, type SimHooks, type World,
 } from '@payoff/engine';
 import { parseSeeds, runIdentity } from './run';
 
-export function sandbox(seed: number, walk: boolean, c: Constants): World {
+/** before: the old Star Power; after: the Version 273 walk; feud-pay: the walk with the feud pay (I410). */
+export type Mode = 'before' | 'after' | 'feud-pay';
+const modeOf = (m: boolean | Mode): Mode => (m === true ? 'after' : m === false ? 'before' : m);
+export function sandbox(seed: number, how: boolean | Mode, c: Constants): World {
+  const mode = modeOf(how), walk = mode !== 'before';
   const pool = generateDraftPool(runIdentity(seed, c), c);
   const economy = { version: 1 } as const;
   const picks = officeDraft(pool, 'booker', draftContracts(pool, c, economy));
@@ -22,6 +27,7 @@ export function sandbox(seed: number, walk: boolean, c: Constants): World {
     premises: true, presence: true, townMemory: true, styleFit: true, settledMemory: true, halls: true,
     admission: true, finishes: true, feuds: true, promos: true, promoEnds: true,
     ...(walk ? { starPowerRules: 'walk-v1' as const } : {}),
+    ...(mode === 'feud-pay' ? { feudPay: 1 as const } : {}),
   }));
 }
 
@@ -39,11 +45,13 @@ function ranks(x: number[]) {
   return x.map(v => 1 + sum(x.map(w => w > v ? 1 : w === v ? 0.5 : 0)) - 0.5);
 }
 const ladder = (w: World) => [...w.promotion!.roster].sort((a, b) => w.wrestlers[b]!.starPower - w.wrestlers[a]!.starPower);
-const sources = () => ({ gain: 0, expected: 0, random: 0, transfer: 0, bonus: 0, exposure: 0, decay: 0, other: 0 });
+// feud: the feud pay's weekly takes and blowoff shares (I410), counted with the work.
+const sources = () => ({ gain: 0, expected: 0, random: 0, transfer: 0, bonus: 0, exposure: 0, decay: 0, other: 0, feud: 0 });
 type Sources = ReturnType<typeof sources>;
 const keys = Object.keys(sources()) as (keyof Sources)[];
 
-interface WonNight { week: number; cardId: string }
+/** feud: the pair had a feud running that week (I410). */
+interface WonNight { week: number; cardId: string; feud?: boolean }
 
 function yearStart(w: World) {
   return ladder(w).map((id, index) => ({
@@ -52,21 +60,23 @@ function yearStart(w: World) {
   }));
 }
 /** The road card keeps its ID across towns. Saturday adds a win only on a separate card.
- * Each array follows one opening top-three rival. A challenger counts once, even after leaving. */
+ * Each array follows one opening top-three rival. A challenger counts once, even after leaving.
+ * feudWeeks counts only the weeks won while the pair had a feud running (I410). */
 export function repeatedUpsets(rows: readonly { start: number; best: number; end: number; wins: readonly WonNight[][] }[], size: number) {
   const eligible = rows.filter(x => x.start > size / 2).map(x => ({
     best: x.best, end: x.end,
     weeks: Math.max(...x.wins.map(wins => new Set(wins.map(w => `${w.week}/${w.cardId}`)).size)),
     nights: Math.max(...x.wins.map(wins => wins.length)),
+    feudWeeks: Math.max(...x.wins.map(wins => new Set(wins.filter(w => w.feud).map(w => `${w.week}/${w.cardId}`)).size)),
   }));
-  function count(unit: 'weeks' | 'nights', minimum: number) {
+  function count(unit: 'weeks' | 'nights' | 'feudWeeks', minimum: number) {
     const group = eligible.filter(x => x[unit] >= minimum);
     return {
       challengers: group.length, rose: group.filter(x => x.end >= 1 && x.end <= 3).length,
       departed: group.filter(x => !x.end).length, slipped: group.filter(x => x.best <= 3 && x.end > 3).length,
     };
   }
-  return { threeWeeks: count('weeks', 3), fiveWeeks: count('weeks', 5), fiveNights: count('nights', 5) };
+  return { threeWeeks: count('weeks', 3), fiveWeeks: count('weeks', 5), fiveNights: count('nights', 5), feudWeeks: count('feudWeeks', 3) };
 }
 
 function yearEnd(open: ReturnType<typeof yearStart>, w: World) {
@@ -78,7 +88,7 @@ function yearEnd(open: ReturnType<typeof yearStart>, w: World) {
   const start = ranks(both.map(x => x.before)), end = ranks(both.map(x => x.after));
   // Ranks are nonlinear. Charge each group its marginal change averaged over every order of adding
   // the four groups (exact Shapley values). The contributions sum to the observed rank change.
-  const grouped = both.map(({ parts: p }) => [p.gain + p.expected, p.random, p.transfer, p.decay + p.exposure + p.bonus + p.other]);
+  const grouped = both.map(({ parts: p }) => [p.gain + p.expected + p.feud, p.random, p.transfer, p.decay + p.exposure + p.bonus + p.other]);
   const ladders = Array.from({ length: 16 }, (_, mask) => ranks(both.map((x, i) =>
     x.before + sum(grouped[i]!.filter((_, j) => mask & (1 << j))))));
   const movement = both.map((_, i) => {
@@ -111,15 +121,18 @@ function yearEnd(open: ReturnType<typeof yearStart>, w: World) {
 interface Feud {
   start: number; veteran: string; kid: string; before: number; kidBefore: number; goodLosses: number; lines: string[];
 }
-export function measureSeed(seed: number, walk: boolean, c: Constants, years = 5) {
-  let w = sandbox(seed, walk, c);
+export function measureSeed(seed: number, how: boolean | Mode, c: Constants, years = 5) {
+  const mode = modeOf(how), walk = mode !== 'before';
+  let w = sandbox(seed, mode, c);
   assert.equal(w.starPowerRules, walk ? 'walk-v1' : undefined);
   const totals = {
     seed, weeks: 0, matches: 0, years: [] as ReturnType<typeof yearEnd>[], power: 0, wrestlerWeeks: 0,
     shows: 0, attendance: 0, gate: 0, titles: 0, departures: 0, pulls: 0, changes: 0,
-    feuds: 0, veterans: 0, fell: 0, good: 0, held: 0, hot: 0, cold: 0, luck: 0, swings: 0, lines: 0, luckyLines: 0,
+    // tracked: feuds that ended with both sides still on the books; bothUp: of those, both ended above where they started.
+    feuds: 0, tracked: 0, bothUp: 0, veterans: 0, fell: 0, good: 0, held: 0, hot: 0, cold: 0, luck: 0, swings: 0, lines: 0, luckyLines: 0,
   };
   const open = new Map<string, Feud>();
+  const feudStart = new Map<string, readonly [string, number, string, number]>();
   const veteranStories: string[] = [];
   const losses: [string, string][] = [];
   let view: BookerView;
@@ -151,6 +164,7 @@ export function measureSeed(seed: number, walk: boolean, c: Constants, years = 5
     wins.length = losses.length = 0;
     const { world: next, events, summary } = tick(w, { constants: c, hooks: walk ? DEFAULT_HOOKS : hooks });
     const before = ladder(w), after = ladder(next);
+    const feudsRunning = new Set(w.relationships.filter(r => r.program).map(r => r.key));
     totals.weeks++;
     totals.changes += Number(before[0] !== after[0]);
     for (const night of summary.nights) {
@@ -190,6 +204,12 @@ export function measureSeed(seed: number, walk: boolean, c: Constants, years = 5
       x.parts.random += r.gain + r.lump - r.expected + b * (r.gain - r.expectedGain);
       x.parts.bonus += b * r.expectedGain;
     }
+    const feudPay: Record<string, number> = {};
+    for (const e of events) {
+      if (e.type === 'feud_pay') for (const [id, n] of Object.entries(e.payload.take as Record<string, number>)) feudPay[id] = (feudPay[id] ?? 0) + n;
+      const final = e.type === 'blowoff' ? (e.payload.pay as { final: number; winner: string | null } | undefined) : undefined;
+      if (final?.winner) feudPay[final.winner] = (feudPay[final.winner] ?? 0) + final.final;
+    }
     for (const x of year) {
       const rank = after.indexOf(x.id) + 1;
       if (!rank) continue;
@@ -202,8 +222,9 @@ export function measureSeed(seed: number, walk: boolean, c: Constants, years = 5
       if (!walk) { p.gain += d?.gain ?? 0; p.bonus += b; }
       p.transfer += (d?.transfer ?? 0) - b;
       p.exposure += d?.exposure ?? 0;
+      p.feud += feudPay[x.id] ?? 0;
       const post = d?.after ?? w.wrestlers[x.id]!.starPower;
-      const decay = summary.folded ? 0 : -post * (walk ? c.WALK_DECAY : 0.005);
+      const decay = summary.folded ? 0 : -post * (mode === 'feud-pay' ? FEUD_PAY_DECAY : walk ? c.WALK_DECAY : 0.005);
       p.decay += decay;
       p.other += next.wrestlers[x.id]!.starPower - post - decay;
     }
@@ -221,7 +242,7 @@ export function measureSeed(seed: number, walk: boolean, c: Constants, years = 5
             if (rank >= 0 && rank < 3) {
               const cardId = e.payload.cardId;
               assert(typeof cardId === 'string');
-              x.wins[rank]!.push({ week: next.week, cardId });
+              x.wins[rank]!.push({ week: next.week, cardId, feud: feudsRunning.has(pairKey(id, other!)) });
             }
           }
           x.matches++;
@@ -231,6 +252,7 @@ export function measureSeed(seed: number, walk: boolean, c: Constants, years = 5
       if (e.type === 'program_start') {
         const [a, b] = e.participants as readonly [string, string];
         const power = (id: string) => w.wrestlers[id]?.starPower ?? summary.starPower[id]?.before ?? 0;
+        feudStart.set(pairKey(a, b), [a, power(a), b, power(b)]);
         const [veteran, kid] = power(a) >= power(b) ? [a, b] : [b, a];
         const age = (id: string) => ageAt(next.characters[id]!, next.week);
         if (power(veteran) >= 1.5 * power(kid) && age(veteran) >= age(kid) + 5) {
@@ -248,6 +270,13 @@ export function measureSeed(seed: number, walk: boolean, c: Constants, years = 5
     for (const e of events) if (e.type === 'blowoff' || e.type === 'program_end') {
       totals.feuds++;
       const key = String(e.payload.key);
+      const s0 = feudStart.get(key);
+      feudStart.delete(key);
+      const end = (id: string) => (next.promotion!.roster.includes(id) ? next.wrestlers[id]!.starPower : null);
+      if (s0 && end(s0[0]) !== null && end(s0[2]) !== null) {
+        totals.tracked++;
+        if (end(s0[0])! > s0[1] && end(s0[2])! > s0[3]) totals.bothUp++;
+      }
       const f = open.get(key);
       if (!f) continue;
       open.delete(key);
@@ -268,7 +297,8 @@ export function measureSeed(seed: number, walk: boolean, c: Constants, years = 5
     w = next;
     if (w.week % 52 === 0 && w.status === 'running') totals.years.push(yearEnd(year, w));
   }
-  return { ...totals, veteranStories, cash: w.promotion!.cash / 100, folded: w.status === 'folded' };
+  const feudRepeat = { challengers: sum(totals.years.map(y => y.feudWeeks.challengers)), rose: sum(totals.years.map(y => y.feudWeeks.rose)) };
+  return { ...totals, feudRepeat, veteranStories, cash: w.promotion!.cash / 100, folded: w.status === 'folded' };
 }
 
 type Run = ReturnType<typeof measureSeed>;
@@ -284,7 +314,7 @@ export function report(runs: Run[]) {
   const share = (s: keyof Sources) => cov(rows.map(x => x.parts[s]), delta) / cov(delta, delta);
   const total = (k: keyof Run) => sum(runs.map(r => Number(r[k])));
   const annual = (k: keyof typeof years[number]) => sum(years.map(y => Number(y[k])));
-  function repeatTotals(key: 'threeWeeks' | 'fiveWeeks' | 'fiveNights') {
+  function repeatTotals(key: 'threeWeeks' | 'fiveWeeks' | 'fiveNights' | 'feudWeeks') {
     const count = (field: keyof typeof years[number][typeof key]) => sum(years.map(y => y[key][field]));
     const challengers = count('challengers'), rose = count('rose');
     return { challengers, rose, riseRate: challengers ? rose / challengers : null, departed: count('departed'), slipped: count('slipped') };
@@ -295,6 +325,7 @@ export function report(runs: Run[]) {
     seeds: runs.length, weeks: total('weeks'), matches: total('matches'), years: years.length, wrestlers: rows.length,
     breaks: annual('breakouts') / years.length, fades: annual('fades') / years.length, strict: annual('strict') / years.length,
     threeWeeks: repeatTotals('threeWeeks'), fiveWeeks: repeatTotals('fiveWeeks'), fiveNights: repeatTotals('fiveNights'),
+    feudWeeks: repeatTotals('feudWeeks'), bothUp: total('bothUp') / total('tracked'), tracked: total('tracked'),
     held: annual('held') / years.length, rho: annual('rho') / years.length, changes: total('changes') * 52 / total('weeks'),
     rankSources, delta: mean(delta), sources: Object.fromEntries(keys.map(k => [k, share(k)])),
     featured: annual('featured'), eligible: annual('eligible'), topBreaks: annual('topBreaks'),
@@ -310,12 +341,12 @@ export function report(runs: Run[]) {
 
 async function main() {
   const [mode = 'before', range = '1-100', length = '5'] = process.argv.slice(2);
-  assert(mode === 'before' || mode === 'after');
+  assert(mode === 'before' || mode === 'after' || mode === 'feud-pay');
   const seeds = parseSeeds(range);
   assert(seeds.length && Number.isInteger(Number(length)) && Number(length) > 0, 'Expected a seed range and a positive year count');
   if (process.send) {
     const c = loadPinnedConstants();
-    process.send(seeds.map(seed => measureSeed(seed, mode === 'after', c, Number(length))));
+    process.send(seeds.map(seed => measureSeed(seed, mode as Mode, c, Number(length))));
     return;
   }
   const groups = Array.from({ length: Math.min(4, seeds.length) }, (_, i) => seeds.filter((_, j) => j % 4 === i));

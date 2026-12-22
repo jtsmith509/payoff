@@ -232,9 +232,10 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
       lifted.forEach((p, k) => { if (below[k] !== p && lift(p) !== 1) moved.push([p.a, p.b]); });
       order.splice(0, n - keep, ...lifted);
     }
-    // Under the feud pay (I410): a challenger who has had the star's number is the main event (the better of several last).
+    // Under the feud pay (I410): a challenger who has had the star's number is a big show's main event (the better of
+    // several last). The loop keeps its usual order: billing it there every night cost more at the gate than it gave.
     const billed = order.filter(hasTheNumber).sort((p, q) => score(p) - score(q) || (p.a < q.a ? 1 : -1));
-    if (billed.length) order.splice(0, n, ...order.filter((p) => !hasTheNumber(p)), ...billed);
+    if (billed.length && kind !== 'loop') order.splice(0, n, ...order.filter((p) => !hasTheNumber(p)), ...billed);
     const featured = order.findIndex((p) => byId.get(p.a)!.attraction || byId.get(p.b)!.attraction);
     if (featured >= 0 && featured < n - 3) order.splice(n - 3, 0, ...order.splice(featured, 1));
     return { order, decided, moved };

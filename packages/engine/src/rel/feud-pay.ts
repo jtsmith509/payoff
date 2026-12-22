@@ -10,14 +10,14 @@
  */
 import type { Constants } from '@payoff/constants';
 
-/** Star Power per fan the feud brought in. */
-export const FEUD_PAY_RATE = 0.05;
+/** Star Power per fan the feud brought in. Tuned in Version 277 (SAMENESS-REPORT): anything larger broke the breakout band. */
+export const FEUD_PAY_RATE = 0.002;
 /** The share of a week's pool that goes to the side that won more of the week's meetings. */
 export const FEUD_PAY_WIN_SHARE = 0.6;
 /** The share of everything a feud paid that its blowoff winner also takes. */
 export const FEUD_PAY_FINAL_SHARE = 0.5;
 /** Weekly Star Power decay under the feud pay (the walk's WALK_DECAY otherwise), so new standing doesn't inflate the roster. */
-export const FEUD_PAY_DECAY = 0.0112;
+export const FEUD_PAY_DECAY = 0.0125;
 
 /** A running feud's pay record, on its program. */
 export interface FeudPay {

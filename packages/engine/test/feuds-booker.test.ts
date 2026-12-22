@@ -117,11 +117,20 @@ describe('the booker under the feud pay (I410)', () => {
     return { ...v, pairs };
   };
 
-  it('bills a challenger with the star\'s number in the main event, over a pair that scores higher', () => {
-    const plain = viewOf([[0, 7, 1.2, { how: 'declared', by: 'booker' }], [1, 2, 1.9, { how: 'grown' }]]);
-    expect(mainOf(book(plain))).not.toBe(pairKey(W(0), W(7)));
+  // A big show's main event, and the week's loop card in its usual order (the 277 tuning: billing it every loop night cost
+  // the gate more than it gave the challenger).
+  const bigMain = (wc: WeekCards) => pairKey(...wc.big!.matches.at(-1)!.wrestlers);
+  it('bills a challenger with the star\'s number in a big show\'s main event, over a pair that scores higher', () => {
+    const plain = viewOf([[0, 7, 1.2, { how: 'declared', by: 'booker' }], [1, 2, 1.9, { how: 'grown' }]], [], 4);
+    expect(bigMain(book(plain))).not.toBe(pairKey(W(0), W(7)));
+    const v = viewOf([[0, 7, 1.2, { how: 'declared', by: 'booker', pay: number }], [1, 2, 1.9, { how: 'grown' }]], [], 4);
+    expect(bigMain(book(v))).toBe(pairKey(W(0), W(7)));
+  });
+
+  it('leaves the loop card in its usual order', () => {
     const v = viewOf([[0, 7, 1.2, { how: 'declared', by: 'booker', pay: number }], [1, 2, 1.9, { how: 'grown' }]]);
-    expect(mainOf(book(v))).toBe(pairKey(W(0), W(7)));
+    expect(book(v).loop).toEqual(book(strip(v)).loop);
+    expect(mainOf(book(v))).not.toBe(pairKey(W(0), W(7)));
   });
 
   it('gives the challenger the blowoff, clean', () => {

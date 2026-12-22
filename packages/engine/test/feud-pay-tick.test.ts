@@ -22,6 +22,8 @@ const step = (world: World, hooks: SimHooks = DEFAULT_HOOKS) => tick(world, { co
 const relOf = (world: World, key: string) => world.relationships.find((r) => r.key === key)!;
 const sp = (world: World, x: string) => world.wrestlers[x]!.starPower;
 const without = (world: World): World => { const { feudPay: _f, ...rest } = world; return rest as World; };
+// The rules' own decay against the walk's, on what the week without them left (its summary's after, before decay).
+const decayGap = (off: ReturnType<typeof tick>, id: string) => off.summary.starPower[id]!.after * (c.WALK_DECAY - FEUD_PAY_DECAY);
 interface Week { before: World; after: World; events: readonly SimEvent[] }
 /** A career of the given length, week by week. */
 const career = (seed: number, weeks: number): Week[] => {
@@ -76,8 +78,8 @@ describe('feud pay in the week', () => {
     }
     // The same week without the rules: each side ends with its take less than with them (decay after).
     const { wk, p } = paid.find(({ wk: x, p: q }) => !x.events.some((e) => e.type === 'blowoff' && (e.payload as { key: string }).key === q.key))!;
-    const off = step(without(wk.before)).world;
-    for (const x of [p.a, p.b]) expect(sp(wk.after, x) - sp(off, x)).toBeCloseTo(p.take[x]! * (1 - FEUD_PAY_DECAY), 6);
+    const off = step(without(wk.before));
+    for (const x of [p.a, p.b]) expect(sp(wk.after, x) - sp(off.world, x)).toBeCloseTo(p.take[x]! * (1 - FEUD_PAY_DECAY) + decayGap(off, x), 6);
   });
 
   it('the record adds the week\'s take and the winner\'s week', () => {
@@ -119,8 +121,8 @@ describe('feud pay in the week', () => {
       expect(pay.paid).toBeCloseTo(r0.program.pay.paid + take[r0.a]! + take[r0.b]!, 6);
       expect(pay.final).toBeCloseTo(pay.winner ? finalShare({ ...r0.program.pay, paid: pay.paid } as FeudPay) : 0, 6);
       expect(relOf(wk.after, pl.key).program).toBeNull();
-      const off = step(without(wk.before)).world;
-      for (const x of [r0.a, r0.b]) expect(sp(wk.after, x) - sp(off, x)).toBeCloseTo((take[x]! + (pay.winner === x ? pay.final : 0)) * (1 - FEUD_PAY_DECAY), 6);
+      const off = step(without(wk.before));
+      for (const x of [r0.a, r0.b]) expect(sp(wk.after, x) - sp(off.world, x)).toBeCloseTo((take[x]! + (pay.winner === x ? pay.final : 0)) * (1 - FEUD_PAY_DECAY) + decayGap(off, x), 6);
       seen++;
     }
     expect(seen).toBeGreaterThan(0);
@@ -138,8 +140,8 @@ describe('feud pay in the week', () => {
     expect(r.events.some((e) => e.type === 'blowoff' && (e.payload as { key: string }).key === p.key)).toBe(false);
     expect(relOf(r.world, p.key).program).toBeNull();
     const take = (mine!.payload as { take: Record<string, number> }).take;
-    const off = step(without(wk.before), hooks).world;
-    for (const x of [p.a, p.b]) expect(sp(r.world, x) - sp(off, x)).toBeCloseTo(take[x]! * (1 - FEUD_PAY_DECAY), 6);
+    const off = step(without(wk.before), hooks);
+    for (const x of [p.a, p.b]) expect(sp(r.world, x) - sp(off.world, x)).toBeCloseTo(take[x]! * (1 - FEUD_PAY_DECAY) + decayGap(off, x), 6);
   });
 
   it('a saved world keeps the record and plays on the same', () => {

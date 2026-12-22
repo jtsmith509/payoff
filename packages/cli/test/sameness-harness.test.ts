@@ -129,3 +129,34 @@ describe('repeat wins over an opening top-three rival', () => {
     expect(counts.fiveNights).toMatchObject({ challengers: 4, rose: 2 });
   });
 });
+
+describe('the feud-pay mode (I410)', () => {
+  it('plays the Version 273 world with the feud pay on', () => {
+    const w = sandbox(3, 'feud-pay', c);
+    expect(w.feudPay).toBe(1);
+    expect(w.starPowerRules).toBe('walk-v1');
+    expect(sandbox(3, true, c)).not.toHaveProperty('feudPay');
+  });
+
+  it('counts feuds that end with both sides up, and feud-only repeat winners', () => {
+    for (const seed of [1, 2]) {
+      const run = measureSeed(seed, 'feud-pay', c, 1);
+      expect(run.bothUp).toBeGreaterThanOrEqual(0);
+      expect(run.bothUp).toBeLessThanOrEqual(run.tracked);
+      expect(run.tracked).toBeLessThanOrEqual(run.feuds);
+      expect(run.feudRepeat.rose).toBeLessThanOrEqual(run.feudRepeat.challengers);
+      const all = run.years.reduce((n, y) => n + y.threeWeeks.challengers, 0);
+      expect(run.feudRepeat.challengers).toBeLessThanOrEqual(all);
+    }
+  });
+
+  it('counts a feud win only while the pair has a feud running', () => {
+    const loop = (week: number, feud: boolean) => Array.from({ length: 5 }, () => ({ week, cardId: 'road', feud }));
+    const wins = [...loop(1, true), ...loop(2, true), ...loop(3, false), ...loop(4, true)];
+    const counts = repeatedUpsets([{ start: 7, end: 3, best: 2, wins: [wins, [], []] }], 12);
+    expect(counts.threeWeeks.challengers).toBe(1);
+    expect(counts.feudWeeks).toMatchObject({ challengers: 1, rose: 1 });
+    const fewer = repeatedUpsets([{ start: 7, end: 3, best: 2, wins: [[...loop(1, true), ...loop(2, false), ...loop(3, true)], [], []] }], 12);
+    expect(fewer.feudWeeks.challengers).toBe(0);
+  });
+});
