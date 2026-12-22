@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boutGroups, weeklyLine, business, loopLead, majorNews, seriesOf } from '../src/courier';
+import { boutGroups, weeklyLine, business, loopLead, majorNews, seriesOf, storyNight } from '../src/courier';
 import type { MatchLine, NightLine } from '../src/report';
 
 const top: MatchLine = { id: 'card-6', slot: 'main', a: 'Lefty Logan', b: 'Otto Rourke', winner: 'Lefty Logan', finish: 'dq', minutes: 15,
@@ -13,23 +13,58 @@ const changed = (patch: Partial<MatchLine>) => nights.map((n, i) => i === 2 ? { 
 
 describe('the Courier reads each night on the bill', () => {
   it('names the disqualified wrestler and contrasts the real houses, with separate business and critic figures', () => {
-    expect(loopLead(nights)).toEqual({ headline: 'Rourke disqualified five nights running', lead: 'Lefty Logan took the whole series. All 4,000 seats were full in Port Quinlan, but only 142 fans came out in Lone Pine.' });
     expect(seriesOf(nights)?.critic).toBe('Critic · 2.5 stars on average');
     expect(business(nights, 61600)).toBe('6,648 paid · $14,958 gate · +$616 net');
     expect(business(nights, -1)).toContain('−$0.01 net');
-    expect(loopLead(nights.slice(1))?.headline).toBe('Rourke disqualified four nights running');
-    expect(loopLead(nights.slice(0, 1))).toBeNull();
-    expect(loopLead([{ ...nights[0]!, matches: [top, top, top] }])).toBeNull();
+    expect(loopLead(nights.slice(0, 1), 12)).toBeNull();
+    expect(loopLead([{ ...nights[0]!, matches: [top, top, top] }], 12)).toBeNull();
+  });
+  it('picks the sold-out night, else a standout main event, else the biggest crowd, earlier on ties', () => {
+    expect(storyNight(nights)?.town).toBe('Port Quinlan');
+    const noSell = nights.map((n, i) => i === 0 ? { ...n, attendance: 3999 } : n);
+    expect(storyNight(noSell)?.town).toBe('Port Quinlan');
+    const star = noSell.map((n, i) => i === 3 ? { ...n, matches: [{ ...top, critic: 3.5 }] } : n);
+    expect(storyNight(star)?.town).toBe('Cedar Falls');
+    expect(storyNight(nights.map(n => ({ ...n, capacity: 0 })))?.town).toBe('Port Quinlan');
+    expect(storyNight(nights.map(n => ({ ...n, attendance: 500, capacity: 1000 })))?.town).toBe('Port Quinlan');
+    expect(storyNight(nights.slice(0, 1))).toBeNull();
+  });
+  it('tells one town\'s night without counting the week', () => {
+    const lead = loopLead(nights, 12)!;
+    expect(lead.headline).toMatch(/Port Quinlan/);
+    expect(lead.headline).not.toMatch(/again|another|still|running|\btimes\b/);
+    expect(lead.lead).toBe('4,000 filled the hall in Port Quinlan on Monday, the best house of the week, to see Lefty Logan win on a disqualification. It ended the same way at every stop on the loop; only 142 turned up in Lone Pine.');
+    const small = nights.map((n, i) => i === 0 ? { ...n, attendance: 3000 } : i === 4 ? { ...n, attendance: 600 } : n);
+    expect(loopLead(small, 12)!.lead).toMatch(/^600 filled the hall in Lone Pine on Friday, a full house, to see /);
+    expect(loopLead(small, 12)!.lead).not.toMatch(/best house/);
+    const late = nights.map((n, i) => i === 0 ? { ...n, attendance: 3000 } : i === 3 ? { ...n, attendance: 1200 } : n);
+    for (const w of [1, 2, 3, 4, 5, 6]) {
+      expect(loopLead(late, w)!.headline).toMatch(/Cedar Falls/);
+      expect(loopLead(late, w)!.headline).toMatch(/again|another|still/);
+    }
+    expect(loopLead(nights, 12)).toEqual(loopLead(nights, 12));
+    expect(new Set([1, 2, 3, 4, 5, 6].map(w => loopLead(nights, w)!.headline)).size).toBeGreaterThan(1);
+    const bare = loopLead(nights.map(n => ({ ...n, capacity: 0 })), 12)!;
+    expect(bare.lead).toBe('4,000 came out in Port Quinlan on Monday, the biggest crowd of the week, to see Lefty Logan win on a disqualification. It ended the same way at every stop on the loop.');
+    const star = nights.map((n, i) => i === 0 ? { ...n, attendance: 3999 } : i === 2 ? { ...n, matches: [{ ...top, critic: 4 }] } : n);
+    expect(loopLead(star, 12)!.lead).toMatch(/^In Fairview on Wednesday, the week's best main event: 800 saw Lefty Logan win on a disqualification\./);
+    expect(loopLead(nights.slice(0, 2), 12)!.lead).toMatch(/It ended the same way both nights/);
+    for (const w of [1, 2, 3, 4]) {
+      const clean = loopLead(nights.map(n => ({ ...n, matches: [{ ...top, finish: 'clean' as const }] })), w)!;
+      expect(clean.headline).toMatch(/Logan/);
+      expect(clean.lead).toMatch(/to see Lefty Logan beat Otto Rourke\./);
+      expect(loopLead(nights.map(n => ({ ...n, matches: [{ ...top, finish: 'dirty' as const }] })), w)!.lead).toMatch(/Lefty Logan get away with one over Otto Rourke/);
+    }
   });
   it('rejects changes in opponents, outcome, finish, a broken result or a gap even when the same card ID ran', () => {
     for (const patch of [{ ids: ['L', 'S'] as [string, string] }, { b: 'Sam Hale' }, { winner: 'Otto Rourke', winnerId: 'R' }, { finish: 'clean' }, { broken: true }]) {
-      expect(loopLead(changed(patch))).toBeNull();
+      expect(loopLead(changed(patch), 12)).toBeNull();
     }
-    expect(loopLead(nights.filter(n => n.day !== 'Tue'))).toBeNull();
-    expect(loopLead(nights.map(n => ({ ...n, matches: [] })))).toBeNull();
-    expect(loopLead(changed({ a: top.b, b: top.a, ids: ['R', 'L'] }))).toEqual(loopLead(nights));
-    expect(loopLead(nights.map(n => ({ ...n, matches: [{ ...top, finish: 'draw', winner: null }] })))?.headline).toMatch(/draw/i);
-    expect(loopLead(nights.map(n => ({ ...n, capacity: 0 })))?.lead).not.toMatch(/seats|only/);
+    expect(loopLead(nights.filter(n => n.day !== 'Tue'), 12)).toBeNull();
+    expect(loopLead(nights.map(n => ({ ...n, matches: [] })), 12)).toBeNull();
+    expect(loopLead(changed({ a: top.b, b: top.a, ids: ['R', 'L'] }), 12)).toEqual(loopLead(nights, 12));
+    expect(loopLead(nights.map(n => ({ ...n, matches: [{ ...top, finish: 'draw', winner: null }] })), 12)?.headline).toMatch(/No winner|level/);
+    expect(loopLead(nights.map(n => ({ ...n, capacity: 0 })), 12)?.lead).not.toMatch(/filled|only/);
   });
   it('gives a champion, cancelled Saturday, confirmed injury or advertised main event change precedence over the loop', () => {
     const change = { was: ['Logan', 'Rourke'] as [string, string], now: null, id: 'm' };
@@ -51,9 +86,24 @@ describe('every pairing in the Courier', () => {
     expect(groups.map(g => g.runs.length)).toEqual([4, 4]);
     expect(groups[0]!.decision).toContain('by DQ');
     expect(groups[0]!.decision).toContain('clean three times');
-    expect(groups[0]!.critic).toBe('Critic · 3.5 stars on average (3 of 4 rated)');
-    expect(groups[1]!.decision).toBe('Lefty Logan won by DQ four times');
+    expect(groups[0]!.critic).toBe('Critic · 3.5★ average (3 of 4 rated)');
+    expect(groups[1]!.decision).toBe('Lefty Logan won by DQ all week');
     expect(boutGroups([{ ...road[0]!, matches: [{ ...opener, critic: null }] }])[0]!.critic).toBe('Critic · unrated');
+  });
+  it('says all week, both nights or each night it ran, and names the best night', () => {
+    const all = boutGroups(road)[1]!;
+    expect(all.decision).toBe('Lefty Logan won by DQ all week');
+    expect(all.critic).toBe('Critic · 2.5★ every night');
+    expect(boutGroups(road.slice(0, 2))[1]!.decision).toBe('Lefty Logan won by DQ both nights');
+    expect(boutGroups(road.slice(0, 2))[1]!.critic).toBe('Critic · 2.5★ both nights');
+    const varied = road.map((n, i) => ({ ...n, matches: [n.matches[0]!, { ...top, critic: [2, 2.5, 3, 2][i]! }] }));
+    expect(boutGroups(varied)[1]!.critic).toBe('Critic · 2.5★ average, best 3★ in Cedar Falls');
+    const late = road.map((n, i) => i < 2 ? { ...n, matches: [n.matches[0]!] } : n);
+    expect(boutGroups(late).find(g => g.runs[0]!.m.slot === 'main')!.decision).toBe('Lefty Logan won by DQ each night it ran');
+    expect(boutGroups(late).find(g => g.runs[0]!.m.slot === 'main')!.critic).toBe('Critic · 2.5★ each night it ran');
+    const draws = road.map(n => ({ ...n, matches: [{ ...top, winner: null, finish: 'draw' as const }] }));
+    expect(boutGroups(draws)[0]!.decision).toBe('All week · Time-limit draw · 15 min');
+    for (const g of [all, ...boutGroups(road.slice(0, 2)), ...boutGroups(late)]) expect(g.decision + g.critic).not.toMatch(/\btimes\b|nights running|on all/);
   });
   it('keeps a replacement separate and reports a different winner even under one match number', () => {
     const stops = changed({ b: 'Hale', ids: ['L', 'H'] });
@@ -76,7 +126,7 @@ describe('every pairing in the Courier', () => {
       { ...top, stip: 'falls' as const, falls: '2-1' as const },
     ] }));
     expect(boutGroups(stops).map(g => g.decision)).toEqual([
-      'Four nights · Time-limit draw · 15 min', 'Four nights · Lefty Logan won two falls to one · by DQ',
+      'All week · Time-limit draw · 15 min', 'All week · Lefty Logan won two falls to one · by DQ',
     ]);
   });
   it('retains the fall score, draws, broken results and no contests without guessing a winner', () => {

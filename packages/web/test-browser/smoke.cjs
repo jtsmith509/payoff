@@ -3188,7 +3188,7 @@ async function checkNightWidths(page, size, count) {
       else break;
     }
     const h44 = await page.textContent('#week-headline');
-    check(/(took the whole series|went home without a win|could settle it|drew [\d,]+ on Monday)/.test(h41) && !/estimate/.test(h41) && /forecast/i.test(review) && closed && !/No forecast saved/.test(review) && folded
+    check(/(filled the hall in|came out in .+ the biggest crowd of the week|the week's best main event|drew [\d,]+ on Monday)/.test(h41) && !/estimate/.test(h41) && /forecast/i.test(review) && closed && !/No forecast saved/.test(review) && folded
       && /^Saturday in Port Quinlan: .* in the main event/.test(h44) && (refusal === null || /(loop card|big show|Lamplight Classic)/i.test(refusal) && /refused/.test(refusal)) && errors.length === 0,
       `ordinary weeks read as one headline (${h41.trim()}); the recap stands above last week's line; a big Saturday leads with the ring (${h44.slice(0, 90)}); a refusal names its card (${refusal ? refusal.replace(/\s+/g, ' ').slice(0, 60) : 'no refusal this run'})`);
     await ctx.close();
@@ -4129,7 +4129,7 @@ async function checkNightWidths(page, size, count) {
     const refusal = await page.textContent('#decision-lines').catch(() => '');
     // Under the finishes rules (D207) the booker's main event can be a falls match: the nights count goes with the
     // result, never after who took the first fall, which can differ from night to night.
-    check(/Your loop main event: .+ (beat .+|won [^;]+|went [^;]+|fought [^;]+) on all \w+ nights/.test(mine) && !/took the first fall on all/.test(mine) && /refused his loss: you changed the finish\. .+ beat .+/.test(refusal) && /(On Saturday|At the Classic), as booked: /.test(refusal) && errors.length === 0,
+    check(/Your loop main event: .+ (beat .+|won [^;]+|went [^;]+|fought [^;]+) (all week|both nights|each night it ran)/.test(mine) && !/took the first fall on all/.test(mine) && /refused his loss: you changed the finish\. .+ beat .+/.test(refusal) && /(On Saturday|At the Classic), as booked: /.test(refusal) && errors.length === 0,
       `the week's lines say what the owner's decisions changed (${mine.trim().slice(0, 150)} | ${refusal.trim().slice(0, 400)} | errors ${errors.length})`);
     await ctx.close();
   }
@@ -6450,7 +6450,7 @@ async function checkNightWidths(page, size, count) {
     const fin = await b.page.$$eval('#step-finish .step-opt', (els) => els.map((e) => ({ keys: [...e.querySelectorAll('.so-k')].map((k) => k.textContent.trim()), tops: [...e.querySelectorAll('.ft-cell')].map((k) => Math.round(k.getBoundingClientRect().right)) })));
     await b.ctx.close();
     const sameRows = fin.length >= 3 && fin.every((x) => x.keys.join('|') === 'Heat|Star Power|Crowd') && [0, 1, 2].every((i) => new Set(fin.map((x) => x.tops[i])).size === 1);
-    check(/Your calls/.test(first.text) && /Your loop main event: .+ (beat|won) .+ on all \w+ nights[^.]*\. Critic [\d.]+★ average( · (Below|Above) the booker's [\d.–]+★ estimate for the \w+-night average)?/.test(first.text) && !/allowing for|critic's stars vary/.test(first.text)
+    check(/Your calls/.test(first.text) && /Your loop main event: .+ (beat|won) .+ (all week|both nights|each night it ran)[^.]*\. Critic [\d.]+★ average( · (Below|Above) the booker's [\d.–]+★ estimate for the week's average)?/.test(first.text) && !/allowing for|critic's stars vary/.test(first.text)
       && /^Critic [\d.]+★ · booker's estimate ([\d.]+–[\d.]+★|about [\d.]+★) for one night$/.test(estimate) && first.before && first.lists === 1 && landed
       && /Usually keeps the booked finish\. He can still go off-script\./.test(pay) && /refused his loss: you changed the finish/.test(refusal[0] ?? '') && /Open bout/.test(refusal[0] ?? '')
       && sameRows && errors.length === 0 && b.errors.length === 0,
@@ -21962,12 +21962,12 @@ async function checkNightWidths(page, size, count) {
     const injury = await inspect();
     check(substitute === 'Lefty Logan vs Sam Hale' && tied.banner === 'Wrestling on the loop' && injury.banner === 'Sam Hale injured in the ring' && !injury.lead.includes(injury.banner),
       `a replacement opens the right bout, tied results have no leader and an injury gets the headline once (${JSON.stringify({ substitute, tie: tied.banner, injury: injury.banner })})`);
-    check(facts.banner.toUpperCase() === 'ROURKE DISQUALIFIED FIVE NIGHTS RUNNING'
-      && facts.lead === 'Lefty Logan took the whole series. All 4,000 seats were full in Port Quinlan, but only 142 fans came out in Lone Pine.'
-      && facts.strip === '6,648 paid · $14,958 gate · +$616 net' && facts.rows.includes('Critic · 2.5 stars on average')
+    check(/PORT QUINLAN/.test(facts.banner.toUpperCase()) && !/RUNNING|AGAIN|ANOTHER|TIMES/.test(facts.banner.toUpperCase())
+      && facts.lead === '4,000 filled the hall in Port Quinlan on Monday, the best house of the week, to see Lefty Logan win on a disqualification. It ended the same way at every stop on the loop; only 142 turned up in Lone Pine.'
+      && facts.strip === '6,648 paid · $14,958 gate · +$616 net' && /Critic · 2\.5★ (every night|average)/.test(facts.rows)
       && facts.feuds.includes('Feuds ended') && facts.feuds.includes('Hale and Boyle stopped working together.')
       && facts.cards.length === 5 && facts.cards[0] === 'Open Monday’s card in Port Quinlan' && night && focus && credit.includes('Stan’s pick') && !credit.includes('You approved')
-      && !facts.old && !/five nights running|whole series/i.test(sub.banner + sub.lead) && !problems.length && !errors.length,
+      && !facts.old && !/nights running|whole series|filled the hall/i.test(sub.banner + sub.lead) && !problems.length && !errors.length,
       `the Courier gives the real series, money and critic once, links every night and bout, and drops the streak for a substitute (${JSON.stringify({ facts, problems, night, focus, credit: credit.slice(0, 140), sub: sub.banner, errors })})`);
     await ctx.close();
   }
@@ -22482,7 +22482,7 @@ async function checkNightWidths(page, size, count) {
     const text = () => page.$$eval('#fp-nights .fp-bout', rows => rows.map(row => row.innerText.replace(/\s+/g, ' ')));
     const rows = await text();
     if (rows.length !== 2 || !/Becker.*Mercer.*clean three times.*by DQ/.test(rows[0]) || !rows[0].includes('3 of 4 rated')
-      || !/Zaitsev.*Zane.*clean four times.*3.5 stars on average.*1.10 → 1.32/.test(rows[1])
+      || !/Zaitsev.*Zane.*clean all week.*3\.5★ every night.*1.10 → 1.32/.test(rows[1])
       || await page.locator('#fp-nights .night-link').count() !== 4) issues.push(rows);
     for (const colorScheme of ['light', 'dark']) for (const width of [320, 390, 430]) {
       await page.emulateMedia({ colorScheme });
@@ -26924,6 +26924,39 @@ async function checkNightWidths(page, size, count) {
     await ctx.setOffline(true);
     check(online && await see() && !errors.length, 'The offline worker returns all the visited finish drawings and both rooms');
   });
+  // 700. A week on the road is told as one town's night (BACKLOG 127): no streak counts, a loop town in the
+  // headline, the same words after a reload.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#confirm-owner');
+    await runCards(page);
+    await page.raw.waitForSelector('#front-page', { timeout: 60000 });
+    const g = await saved(page), r = g.reports.at(-1);
+    const towns = r.nights.filter(n => n.kind === 'loop').map(n => n.town);
+    // The same main result every night, so the week reads as one result whatever the booker drew.
+    const first = r.nights[0].matches.at(-1);
+    for (const n of r.nights) Object.assign(n.matches.at(-1), { a: first.a, b: first.b, ids: first.ids, winner: first.a, winnerId: first.ids?.[0], finish: 'dq', broken: false });
+    delete r.injured; delete r.call;
+    const load = async () => {
+      await page.evaluate(x => localStorage.setItem('payoff-road-to-december', JSON.stringify(x)), g);
+      await page.reload(); await continueRun(page);
+      await page.raw.waitForSelector('#front-page', { timeout: 60000 });
+      return page.evaluate(() => {
+        const t = s => document.querySelector(s)?.textContent.trim().replace(/\s+/g, ' ') ?? '';
+        // The main event's row only: a mixed undercard still counts its results ("clean three times").
+        const main = [...document.querySelectorAll('#fp-nights .fp-bout')].at(-1)?.textContent.trim().replace(/\s+/g, ' ') ?? '';
+        return { banner: t('#results-title'), lead: t('#week-headline'), main, calls: t('#fp-calls') };
+      });
+    };
+    const one = await load(), two = await load();
+    await ctx.close();
+    const counted = /nights running|\b(two|three|four|five) times\b|on all \w+ nights/i;
+    check(!counted.test(one.banner + ' ' + one.lead + ' ' + one.main + ' ' + one.calls) && towns.some(town => one.banner.includes(town))
+      && /(all week|both nights)/i.test(one.main) && JSON.stringify(one) === JSON.stringify(two) && !errors.length,
+      `A week on the road reads as one town's night with no streak count, and the same after a reload (${JSON.stringify({ one, towns, errors })})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }
