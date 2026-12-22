@@ -2,6 +2,8 @@
 
 Every development idea not yet built lives here, in one list. Each entry has a status line (raised, designed or partly built) and a pointer to its plan, report or decision where one exists. An idea leaves the lot only when the owner picks it up or drops it; built items move to **Shipped** at the bottom. Open items are split into **Short term** and **Long term**, each in number order, with the Talent follow-ups at the end of Long term; **Shipped** follows, also in number order. This file was formerly the backlog, and its entry numbers are kept, so old references ("backlog 57") still resolve.
 
+**December 22 notes** — The owner raised 120–125: storylines for every feature, the draft and the cast, the sameness of play, an outside art review and a character generator.
+
 **December 18 playtest** — See items 101–115 below and the [proposed release order](superpowers/plans/2026-12-18-playtest-releases.md). The sound review belongs to 89 and 100.
 
 ## Short term
@@ -387,7 +389,7 @@ The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game s
 
 **Status:** art direction approved by the owner on 2026-12-18 (D237). Use the [four approved paintings](art/README.md) for all future artwork. Millbrook Armory sets the light and colour, the two Stroud–Slade strikes show faces in action and Wrestling on Channel 6 shows expression in conversation. The owner approved the first three match-show scenes in stills and in motion for Version 248 (I381). See 76, 90, 93 and 110–113.
 
-**Open:** Compare the remaining pictures with D237 at playing size as each part of the game comes up. Use the approved match-show scenes in 110 for movement and expression.
+**Open:** D238 (2026-12-22) amends the direction: wrestling action is drawn in ink, places stay painted. Compare the remaining pictures with D237 and D238 at playing size as each part of the game comes up. Use the approved match-show scenes in 110 for movement and expression.
 
 ### 102. Close a file from anywhere in it (raised 2026-12-18)
 
@@ -417,7 +419,7 @@ The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game s
 
 **Status:** first three scenes approved and built in Version 248 (I381). The forearm strike, arm lock and raised wrist each have three drawings. The submission comparison is staged. An ordinary hold stops at the reach. The decision includes a masked winner and a women's division example. See 101, D213, D237 and 93.
 
-**Open:** Extend the approved approach to the [remaining views, builds and pairings](../packages/web/art/poses/README.md). Keep each wrestler's own likeness throughout.
+**Open:** Extend the approved approach to the [remaining views, builds and pairings](../packages/web/art/poses/README.md). Keep each wrestler's own likeness throughout. Under D238 (2026-12-22) action is drawn in ink: the painted slam study is set aside, the finish moments restart from an inked frame for approval, and the shipped painted scenes wait to be redrawn.
 
 ### 111. A Circuit worth revisiting (raised 2026-12-18)
 
@@ -433,23 +435,23 @@ The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game s
 
 ### 117. Booking review
 
-**Status:** All 42 decisions recorded. Reviews 00–07 shipped in Versions 250 through 257; their records are under Shipped, as *117. Booking review: the reviews that shipped*. The [assignment register](BOOKING-REVIEW-PLAN.md#assignment-register) records the work under way and the evidence needed to close it. Keep the original numbers 00–40 and 35A.
+**Status:** Partly shipped at [Version 267](https://github.com/jtsmith509/payoff/tree/1780670d12b2ff435e0a7822f1e158d9be3dcbdf). Keep all 42 decisions numbered 00–40 and 35A. [Reviews 00–07](#117-booking-review-the-reviews-that-shipped) shipped in Versions 250–257 (I383–I390). Version 256 (I389) closed A–D with save recovery, booking controls, archived names and campaign verdicts. The opening and Goals handoffs are closed too. All 14 phone findings are covered in 259, 261 and 263 (I392, I395, I396). See the [assignment register](BOOKING-REVIEW-PLAN.md#assignment-register) for checks and branch evidence.
 
-**Open:** Round 2 passed all 798 browser assertions after the desktop fix. Finish project verification. Round 3 passed 242 focused tests and 146 browser assertions with Version 255. Check the separate Review 06 combination, the two failed hosting previews and full Round 3 release checks before shipping. Physical-device trials remain open. Coordinate unfinished bookings with 02. Check the [assignment register](BOOKING-REVIEW-PLAN.md#assignment-register) before editing shared files. E and F remain unassigned. Apply Reviews 35 and 40 to every visible change. Keep public discovery under 39 a separate decision.
+**Open:** The [remaining work from these assignments](BOOKING-REVIEW-STATUS.md) covers physical-device and player trials (35), transfers (35A), broader recovery (36), the optional campaign review and attempt comparisons (31) and the rest of the design work (40). E (historical records) and F (Millbrook and the five towns) remain unassigned. Follow the [integration gates](INTEGRATION-PLAN.md#gates-between-the-tracks) and [reservations](INTEGRATION-PLAN.md#reservations). Apply 35 and 40 to visible changes. Public discovery under 39 remains a separate decision.
 
 Use **117 / Review 01**, for example, to distinguish a review number from the earlier Parking lot numbers. The references below point to related work in this file or [Decisions](DECISIONS.md). Compare the latest build with the proposed check before drafting a spec. Where two changes touch the same screen or rule, agree on the order before editing it.
 
 #### Review 00. Replace Harbor City and Harbor City Wrestling
 
-**Status:** Shipped in [Version 250](https://github.com/jtsmith509/payoff/commit/13dc1432453bb3125720556368eb6ab4bd7fd66b) (I383). The owner approved **Port Quinlan**, **Port Quinlan Wrestling (PQW)** and **the Tidewater Circuit**. Coordinate with Reviews 01, 23, 24, 32, 37, 39 and 40.
+**Status:** Shipped in [Version 250](https://github.com/jtsmith509/payoff/commit/13dc1432453bb3125720556368eb6ab4bd7fd66b) (I383). The archived-name correction shipped in Version 256 (I389). The owner approved **Port Quinlan**, **Port Quinlan Wrestling (PQW)** and **the Tidewater Circuit**. Coordinate with Reviews 01, 23, 24, 32, 37, 39 and 40.
 
 Replace the default city “Harbor City” with “Port Quinlan”, the promotion “Harbor City Wrestling” with “Port Quinlan Wrestling” and the abbreviation “HCW” with “PQW”. Keep **Payoff Wrestling** as the game's title. Retain the 1952 waterfront setting. Use the approved names when working from later review items that still refer to the old setting.
 
 Apply the city name consistently in Port Quinlan Memorial Hall, The Port Quinlan Courier, championship and event names, scenario text, posters and public copy. Check artwork for old lettering. Use the Tidewater Circuit as approved in I383. Preserve internal identifiers, unrelated geographic references and player-created names.
 
-**Round 3 · C.** Verified locally at `1b6ceaa1a`. Archived contracts, headlines and letters preserve recorded names, including “Harbor City Jack”, while the actual town and venue on the same line change to Port Quinlan. Export, import and reload passed with the original backup intact. All 175 focused tests and four browser assertions in 378–379 passed.
+**Archived names · C.** The fix on main is `e88c0d0e`. Archived contracts, headlines and letters preserve recorded names, including “Harbor City Jack”, while the actual town and venue on the same line change to Port Quinlan. Export, import and reload passed with the original backup intact. Check 379 covers the archived name alongside the house rename.
 
-**Open:** Include the local name correction in a future release and retain browser checks 378–379. Use the original backup where a previous export already changed a recorded name. The reader cannot recover a spelling absent from the source. Millbrook stays under 111.
+**Open:** None for the correction. Retain browser checks 378–379. Use the original backup where a previous export already changed a recorded name. The reader cannot recover a spelling absent from the source. Millbrook stays under 111.
 
 #### Review 01. Improve the title screen and communicate the game's premise
 
@@ -475,11 +477,11 @@ Keep the arena painting, period lettering and existing layout. On the public dem
 
 With no story save at risk, one click starts a fresh demo on Easy. If starting would replace a story in progress, reuse the existing replacement confirmation and backup behavior. Cancel keeps the current game intact and returns focus to the demo button. Continue resumes the saved game directly. Keep promotions and drafts intact.
 
-**Open:** No remaining cover work. Keep regression checks 110, 320 and 380–381. Review 02 owns the first booking decision. Verify a first-time visitor can identify the job, five-town circuit, 12-week deadline and December goal. Test the demo button on first visit, after returning to the menu, after a reload, with a story save, with a promotion and with a draft. Check start, cancel, backup recovery and Continue. Test desktop and 320, 390 and 430 px phone widths for legibility, reachability and fit. Check that both actions stay visible without clipping, overlap or scrolling when Continue is present.
+**Open:** Cover handoff closed. The [Version 256 browser run](https://github.com/jtsmith509/payoff/runs/156493801828) covered 110, 320 and 380–381 alongside 02’s first call. Verify a first-time visitor can identify the job, five-town circuit, 12-week deadline and December goal. Test the demo button on first visit, after returning to the menu, after a reload, with a story save, with a promotion and with a draft. Check start, cancel, backup recovery and Continue. Test desktop and 320, 390 and 430 px phone widths for legibility, reachability and fit. Check that both actions stay visible without clipping, overlap or scrolling when Continue is present.
 
 #### Review 02. Make the first meaningful decision a wrestling decision
 
-**Status:** Shipped separately in [Version 254](https://github.com/jtsmith509/payoff/commit/a48ff4b7b96e4c894b2049b3017f65d427407ee3) (I387). Every fresh start through “Play Road to December” opens on the main-event call, including repeat plays. Preserve the live choice, the editable Office draft and one weekly approval. Check interrupted booking with A. See 103 and I369. Coordinate with Reviews 01, 03 and 06.
+**Status:** Shipped separately in [Version 254](https://github.com/jtsmith509/payoff/commit/a48ff4b7b96e4c894b2049b3017f65d427407ee3) (I387). Every fresh start through “Play Road to December” opens on the main-event call, including repeat plays. Preserve the live choice, the editable Office draft and one weekly approval. The save handoff with Review 36 closed in Version 256. See 103 and I369. Coordinate with Reviews 01, 03 and 06.
 
 The first-week guide controls the amount of coaching only. Both guide settings use the same opening sequence. Keep the traditional Office-first sequence for New Game, including Road to December selected there. Continue and Load Game resume at the saved step. Preserve the existing beta flow.
 
@@ -489,7 +491,7 @@ The first-week guide controls the amount of coaching only. Both guide settings u
 4. Show Stan's financial proposals and remaining card together for optional review. Let the player accept or edit them before running the week. Preserve the chosen finish across edits when legal. If a change makes it impossible, identify the conflict and let the player revise it.
 5. Run the week once on approval. Show how the finish affected the wrestlers, feud and five-town tour. Return to the standard management flow in week two.
 
-**Open:** Retain checks 389–393 on the public opening. In the local combined build, the first decision and changes to price survived reload, and a single approval ran once with or without the guide. Continue to test undercard delegation, price edits and midweek recovery. Confirm that the guide never changes the choices or result, and that a reload preserves the pending decisions. Compare with a New Game run using the same territory, difficulty and decisions. Expect the same card, one budget charge and the same results and closing balance. Preserve the existing financial rules, roster approvals and simulation.
+**Open:** None for the first call. Keep checks 389–393 on the public opening. In Version 256, the first call and price edits survived reload. One approval ran the week once with either guide setting. Continue to test undercard delegation, price edits and midweek recovery. Confirm that the guide never changes the choices or result, and that a reload preserves the pending decisions. Compare with a New Game run using the same territory, difficulty and decisions. Expect the same card, one budget charge and the same results and closing balance. Preserve the existing financial rules, roster approvals and simulation.
 
 #### Review 03. Introduce each wrestler at first booking and revisit significant changes
 
@@ -543,13 +545,13 @@ For Road to December, track the Classic's paid house against the required attend
 
 Use the same evidence and difficulty rules for Stan's reports in Review 04. Keep the requirements themselves equally clear at every difficulty. A report can point to the relevant goal without repeating the whole panel.
 
-**Open:** None for the Goals control. Keep the saved requirements and official outcome consistent with Stan’s reports in 04 and the expanded verdict in 31.
+**Open:** Goals handoff closed. The Version 256 browser run restored the unfinished draw, scroll and focus on phone and desktop. Keep Stan’s reports in 04 and the verdict in 31 consistent with the same saved requirements and official outcome.
 
 **Checks:** Retain the campaign goals, story goals and season headline tests, plus browser checks 100, 190–191, 202, 298, 312, 321–322 and 382–384. Verify the six stories, alternative routes, all difficulties, forecast sellouts, disappearing cash leads, exact ties, qualifying bouts and focus on return to an unfinished booking.
 
 #### Review 06. Explain the consequences of the first week's decisions
 
-**Status:** Shipped in Version 256 (I389). Accepted: end the structured guide after the first week's results. Then offer optional, one-time explanations when the player first encounters an unfamiliar situation. A [separate coaching branch](https://github.com/jtsmith509/payoff/commit/4daf2f8b7dcc4cdeae56bafcf93caf6223894afc) is prepared for Version 256. It uses checks 398–402. See I365 and I369. Coordinate with Reviews 02–05.
+**Status:** Shipped in Version 256 (I389). The guide ends after the first week’s results. Optional tips appear on later encounters. The combined release kept checks 398–402 for coaching and 403 for recovery. See I365 and I369. Coordinate with Reviews 02–05.
 
 Keep the guide optional. Put each short lesson beside the decision it explains, with extra detail available on request. In the public demo follow the booking-first order in Review 02. In New Game follow the existing order of play. Turning coaching on or off must leave the booking choices, simulation and outcomes unchanged.
 
@@ -562,11 +564,13 @@ Keep the guide optional. Put each short lesson beside the decision it explains, 
 
 **Difficulty.** Easy gives numerical examples, detailed explanations and recommendations. Normal explains tradeoffs with estimates and ranges. Hard explains rules and confirmed outcomes while leaving strategy to the player. Preserve the information limits in Reviews 04 and 05, including when revisiting a lesson.
 
-**Open:** Compare a clean win with a time-limit draw for the same pairing. Both can earn the same critic rating while leaving different rematch prospects. Test guide on and off, changed calls, delegation, each difficulty and both opening sequences. Check that the structured guide ends after week one, each later tip appears only when relevant, and dismissal, review and disabling work across saves and reloads.
+**Open:** None for coaching.
+
+**Checks:** Compare a clean win with a time-limit draw for the same pairing. Both can earn the same critic rating while leaving different rematch prospects. Test guide on and off, changed calls, delegation, each difficulty and both opening sequences. Check that the structured guide ends after week one, each later tip appears only when relevant, and dismissal, review and disabling work across saves and reloads.
 
 #### Review 07. Expand individual wrestler biographies
 
-**Status:** Shipped separately in [Version 255](https://github.com/jtsmith509/payoff/commit/bc902dd6454fd76b47c91e4cca91b49788c3afff) (I388). All 17 established wrestlers have individual stories. Generated backgrounds remain stable, and dated career records reflect play. Keep the private assessment separate from the public program. Preserve checks 394–397. On `6bada58cb`, all 242 focused tests and 146 browser assertions passed with the opening and recovery, including the complete recovery check as 398. This combination needs the packaging change recorded in the assignment register to fit the 6 MiB page limit. See 41, I196 and I370. Coordinate with Reviews 03, 08, 14 and 34.
+**Status:** Shipped separately in [Version 255](https://github.com/jtsmith509/payoff/commit/bc902dd6454fd76b47c91e4cca91b49788c3afff) (I388). All 17 established wrestlers have individual stories. Generated backgrounds remain stable, and dated career records reflect play. Keep the private assessment separate from the public program. Preserve checks 394–397. Version 256 combined biographies, the opening and recovery using Review 06’s font packaging. Check 409 now covers the notices and the 3 MiB page limit (I390, I397). See 41, I196 and I370. Coordinate with Reviews 03, 08, 14 and 34.
 
 Give each wrestler a full profile with four sections. Use the same material for the brief booking introductions and significant updates in Review 03.
 
@@ -579,7 +583,9 @@ Give both divisions the same depth. Match generated backgrounds to age, era, exp
 
 **Future Create a Wrestler.** The owner may revisit the backstory system if this feature is introduced. Keep the source of a background separate from its display and the earned career record. A player-written background should eventually be able to appear in the same profile and booking introductions. Preserve existing identities and history in older saves. Leave the editor and any wider overhaul for a separate decision.
 
-**Open:** Check established and generated wrestlers in both divisions, including a masked wrestler and a newcomer with no match history. Confirm that a title win updates the record and booking introduction once, leaves the biography intact and reveals no private information in the program. Compare profiles before and after signing, release, return and reload, including an older save.
+**Open:** None for the four sections. Further records belong to 14 and 34.
+
+**Checks:** Compare established and generated wrestlers in both divisions, including a masked wrestler and a newcomer with no match history. Confirm that a title win updates the record and booking introduction once, leaves the biography intact and reveals no private information in the program. Compare profiles before and after signing, release, return and reload, including an older save.
 
 #### Review 08. Give wrestlers personal ambitions
 
@@ -964,7 +970,7 @@ Give both divisions the same depth. Match generated backgrounds to age, era, exp
 
 #### Review 31. Clarify campaign victory and defeat explanations
 
-**Status:** Accepted. Lead with the verdict and objective scorecard, then offer an optional campaign review, Stan's assessment, turning points, accomplishments and a permanent comparison of attempts. D integrated the Review 05 evidence from Version 252 into the local final scorecards. Preserve scoring, difficulty, campaign balance and unlock requirements. See 32, 91, 99, I369 and the Progress over time design. Coordinate with Reviews 05, 15, 17, 22, 29, 30 and 33.
+**Status:** Partly shipped. Version 256 (I389) puts the verdict and objective scorecard before the poster. It uses Review 05’s saved evidence from Version 252 (I385). The optional campaign review remains open. Preserve scoring, difficulty, campaign balance and unlock requirements. See 32, 91, 99, I369 and the Progress over time design. Coordinate with Reviews 05, 15, 17, 22, 29, 30 and 33.
 
 1. **Put the reason before the poster.** Show the outcome, decisive reason and scorecard ahead of the commemorative artwork. Make the verdict understandable in a few seconds on desktop and phone. Keep the detailed review optional. If the promotion folded, give the date and financial reason first. Preserve the save warning, export and exit controls.
 2. **Use the same objectives as Goals.** For every campaign show the requirement, actual result, margin, status and link to the decisive record. Read thresholds and comparison rules from the current save and use the game's official verdict. Keep exact cents, paid admissions and official ratings when they decide the outcome. Distinguish meeting a minimum from needing to exceed it. Show every required condition, lead with a winning alternative when any route suffices and keep shared requirements separate. An unused route is not a failed objective. Show an achieved route even if a mandatory condition blocked victory.
@@ -976,11 +982,11 @@ Give both divisions the same depth. Match generated backgrounds to age, era, exp
 
 **Difficulty.** Explain the full factual result and exact margins at every level. Easy adds detailed opportunities and replay suggestions. Normal adds turning points, Stan's assessment and broad strategic observations. Hard keeps the evidence and limited commentary without prescribing a solution or revealing hidden forecasts.
 
-**Delivery order.** Standardise the verdict and scorecard first. Add detailed explanations and supporting records, then the optional review, accomplishments and Stan's assessment. Integrate permanent campaign history and replay comparisons last.
+**Delivery order.** Build on the released scorecard with the optional review, accomplishments and Stan’s assessment. Integrate permanent campaign history and replay comparisons last.
 
-**Round 3 · D.** The delegated Hard loss explains which bout earned 2.25★ against 3.25★ required, separate from the 3.75★ headliner. The scorecard precedes the poster. Check 322 passed for the three difficulties, keyboard return, opening the bout, exact margins, alternative routes, folding and a missing report. The judge and unlock rules are unchanged.
+**Verdict · D.** The delegated Hard loss explains which bout earned 2.25★ against 3.25★ required, separate from the 3.75★ headliner. The [Review 40 layout](superpowers/specs/2026-12-21-design-review-40.md#owner-calls) remains open. It places an Office report marked “Private” beside the public lead on desktop and below it on phones. Check 322 passed for the three difficulties, keyboard return, opening the bout, exact margins, alternative routes, folding and a missing report. The judge and unlock rules are unchanged.
 
-**Open:** Keep the 4,000-seat sellout, $33,045.34 gain and 2.25★ qualifying payoff as the delegated loss regression. Retain the controlled four-star Condor–Radford main event and tied official ratings. Verify the same award and outcome when comparing later releases. The optional campaign review, Stan’s assessment, turning points, accomplishments and permanent comparison of attempts remain open.
+**Open:** Keep the 4,000-seat sellout, $33,045.34 gain and 2.25★ qualifying payoff as the delegated loss regression. Retain the controlled four-star Condor–Radford main event and tied official ratings. Verify the same award and outcome when comparing later releases. The optional campaign review, Stan’s assessment, turning points, accomplishments, permanent comparison of attempts and replay choices remain open.
 
 #### Review 32. Expand the Port Quinlan Courier
 
@@ -1041,7 +1047,7 @@ Give both divisions the same depth. Match generated backgrounds to age, era, exp
 
 #### Review 35. Review mobile usability throughout the game
 
-**Status:** Accepted. Audit and improve phone and tablet play, including one-handed booking, navigation, reading, interruption recovery and long-career performance. Make mobile usability a continuing acceptance criterion for new work. B fixed the locked booking row locally. The separate save label added a third line on desktop and moved the first billed bout to 451.58 px. On `dfac4573f` the status sits beside the date from 1280 px up. The unchanged check 125 passed at 437.84 px. Browser check 260 passed at all nine sizes. The booking row passed both full release suites locally. The Books repair passed at 11 widths in both themes, plus year-end and Channel 6 checks. The separate Version 253 build also passed the focused booking and Books checks with the new introductions present. I395 covers the Office price buttons, view tabs, View feud, night reports and the Top star name. Circuit returns passed the Version 258 retest at 768 px. I396 (Version 263) covers audit findings 5–9 and 11. Browser checks 480–487 cover the keyboard simulation, returning from files and panels, Books focus and Feuds on tablets. Build on 78, 97, 102, 116, I344, I360, I361, I366, I373, I376 and I382. Coordinate with Reviews 01, 02, 30, 32–34, 35A and 36.
+**Status:** Partly shipped. Version 256 (I389) fixed booking rows, touch controls, Books and the desktop save header. At 1280 px and up the save status shares the date line. On the corrected Round 2 build, check 125 measured 437.84 px for the first bout, below the unchanged 450 px limit. All 14 [phone audit findings](https://github.com/jtsmith509/payoff/blob/f353b6b44ef2fdcb78e2b70cba99031a4581075e/docs/superpowers/specs/2026-12-21-phone-audit-35.md#ranked-findings) are covered. Physical-device and player trials remain open. Build on 78, 97, 102, 116, I344, I360, I361, I366, I373, I376 and I382. Coordinate with Reviews 01, 02, 30, 32–34, 35A and 36.
 
 1. **Audit complete playing sessions.** Walk through the splash page and demo, new game, draft, Office decisions, roster management, guided and manual booking, simulation, results, the Books, Talent Files, saving, loading, annual review and campaign completion. Test portrait phones at 320 × 568, 360 × 800, 390 × 844 and 430 × 932, landscape phones at 667 × 375 and 844 × 390, and tablets at 768 × 1024 and 1024 × 768. Check both themes, larger text, zoom, browser bars and display cutouts. Record build, device, browser, dimensions, steps, screenshot, expected and actual behaviour and severity for each reproducible issue. Verify earlier fixes before reopening them.
 2. **Keep navigation within reach.** Measure how much playable space remains beneath the header and above the shared action bar with browser controls visible. Keep the date, cash, current section, pending decisions and one clear primary action easy to find. Test a more compact header during long reads if space is tight. Keep the demo button visible on the splash page and prevent fixed controls from covering the last row, focused input or confirmation.
@@ -1056,34 +1062,38 @@ Give both divisions the same depth. Match generated backgrounds to age, era, exp
 
 **Delivery order.** Reproduce and prioritise problems that prevent play, lose work or advance the game accidentally. Address navigation, booking and tablet layouts next, then data displays, reading and performance. Add a regression check alongside each fix and retain the physical-device playtest as a separate check.
 
-**First layout repair · running order.** In [Version 251](https://github.com/jtsmith509/payoff/blob/27283e39f3ef70c523ba309eb71a8ae66a7946b6/packages/web/src/page.html#L385-L389), “MAIN EVENT” printed over “LEFTY LOGAN” at seven of nine widths. The editor’s grid rules reached inside the locked row. B scoped those rules to the editor’s own cells and increased line spacing for wrapped main-event names. At 390 px the finish now occupies one line instead of six. The measured row shrank from 223 to 155 px. Check 260 measures the actual text rectangles, row action and changed finish. It went from 28 failures to none across nine sizes, two themes and both open and closed rows. The 320 px case with text enlarged to 150% also passed. Preserve these checks when 02 changes the opening card.
+**First layout repair · running order.** In [Version 251](https://github.com/jtsmith509/payoff/blob/27283e39f3ef70c523ba309eb71a8ae66a7946b6/packages/web/src/page.html#L385-L389), “MAIN EVENT” printed over “LEFTY LOGAN” at seven of nine widths. The editor’s grid rules reached inside the locked row. B scoped those rules to the editor’s own cells and increased line spacing for wrapped main-event names. At 390 px the finish now occupies one line instead of six. The measured row shrank from 223 to 155 px. Check 260 measures the actual text rectangles, row action and changed finish. It went from 28 failures to none across nine sizes, two themes and both open and closed rows. The 320 px case with text enlarged to 150% also passed. Retain this test with the released opening in 02.
 
-**Books on tablets · verified locally.** The first completed week needed 724 px of table in 668 px of space on the 768 px tablet. Three forecasts were cut off. Allowing the count to wrap beneath the attendance bar kept all five forecasts in view. The four jump links were 25 px high and some ledger links were 18 px. After increasing their touch areas, all 40 links passed 25-point hit tests in each of 22 cases. Prices, attendance, forecasts and balances matched before and after. Retain browser checks 291, 294 and 295 for keyboard jumps, returns, Records, town history, Channel 6 and scrolling.
+**Books on tablets · shipped in Version 256.** The first completed week needed 724 px of table in 668 px of space on the 768 px tablet. Three forecasts were cut off. Allowing the count to wrap beneath the attendance bar kept all five forecasts in view. The four jump links were 25 px high and some ledger links were 18 px. After increasing their touch areas, all 40 links passed 25-point hit tests in each of 22 cases. Prices, attendance, forecasts and balances matched before and after. Retain browser checks 291, 294 and 295 for keyboard jumps, returns, Records, town history, Channel 6 and scrolling.
 
-**Touch and tablet checks.** Check the Office, headliner, Forecast, warnings and booking controls at 667, 768, 844 and 1024 px. Nine controls missed part of a 44 × 44 hit area at those widths. At 768 px the Circuit returns table needs 735 px in a 668 px space. Keep the forecast readable at first view. Four Books jump links measure 25 px high at 768, 844 and 1024 px. Give each a 44 px hit area without obscuring its destination. Repeat the checks at larger text sizes and on a physical device.
+**Phone and tablet audit on main**
 
-**Round 3 · B.** The nine controls passed 25-point tap tests in 31 layouts, including larger type. More and Delegate stayed within the screen. After Escape or Close, Choose a headliner returned focus to the card link. After choosing a pair, the link disappeared and focus went to the card heading. All 14 touch trials kept the edited finish.
+- **1–4 · Version 259 (I392), checks 410–413.** Back keeps the roster draft by default. A failed write leaves the editor open with Retry. Replacement needs confirmation and a newer tab’s picks are protected. These checks cover the roster editor. Review 36 covers active careers.
+- **10 and 12–14 · Version 261 (I395), checks 460–463.** Office prices, tabs and View feud have full touch targets. Night reports and Top star fit. Circuit returns already fit at 768 px on Version 258, so 461 guards the existing layout.
+- **5–9 and 11 · Version 263 (I396), checks 480–487.** Simulated keyboards, Back, archived nights, Books and Office focus, and tablet Feuds are covered. Check 375 now waits for the visible week button after each resize, retaining the label, width and 44 px height checks that gave inconsistent results in Version 260.
+
+**Booking controls · B · Version 256.** Checks 209, 260 and 312 cover the shortlist, running order and touch targets. The nine controls passed 25-point tap tests in 31 layouts, including larger type. More and Delegate stayed within the screen. After Escape or Close, Choose a headliner returned focus to the card link. After choosing a pair, the link disappeared and focus went to the card heading. All 14 touch trials kept the edited finish.
 
 **Open:** Repeat the touch and reading checks and full route on hardware and document remaining failures by device. Check landscape keyboards with resizing and overlay behavior, native text enlargement, pinch zoom, tablet rotation during booking, a deep archive visit and phone lock immediately before and after week approval. Compare fresh and mature saves. Report automated coverage separately from physical-device results and the five-player exercise.
 
 #### Review 35A. Platform architecture and distribution strategy
 
-**Status:** Accepted. Keep one game across desktop, tablet and phone. Continue browser development and plan a desktop release through Steam. Investigate an installable web app and reserve dedicated mobile apps for a later decision. This extends [backlog item 5's web and Steam plan](https://github.com/jtsmith509/payoff/blob/docs/booking-review-backlog/docs/BACKLOG.md#L62-L86). The browser demo is live. A documented the local transfer boundary alongside 36. Cross-device transfer tests remain open. Packaging remains unassigned. Coordinate interface testing with Review 35 and save portability and recovery with Review 36.
+**Status:** Partly shipped. One game serves desktop, tablet and phone. The [platform plan](PLATFORM-PLAN.md#owner-calls) moved hosted portraits and scenes into files in Versions 260 and 264 (I393, I397) and kept the lite page. Version 267 (I400, checks 560–567) added offline play after one online visit in the same browser. Saves stay local. The [transfer study](https://github.com/jtsmith509/payoff/blob/88d93e9d20cc8d3bd35cb217679fed0b08c3be83/packages/harness/history-trial/REVIEW-35A.md) maps [V4.2 Part 2](superpowers/specs/2026-12-20-world-history-v4-2/02-exact-saves.md). The device round trip remains unverified. Coordinate layouts with 35 and recovery with 36.
 
 1. **Maintain a shared game.** Use one TypeScript engine, set of simulation rules, game data model and versioned save format. Keep device storage, file access, installation, updates and storefront services outside the engine. A given save and the same decisions on equivalent builds should yield the same wrestling results, financial settlements and career progress on every supported device.
 2. **Adapt the interface to the available space and controls.** Let desktop players use multiple panels, detailed tables, side-by-side comparisons and mouse and keyboard shortcuts. Give tablets a two-panel view where space permits, touch controls, readable ledgers, portrait and landscape layouts and external keyboard support. Use a single column, expandable statistics, persistent primary actions and one-handed booking on phones. Preserve the player's selections when resizing or rotating. Keep the same gameplay options available within each edition.
-3. **Keep the browser as the starting point.** Maintain the public demo and browser playtests. Investigate a Progressive Web App (PWA) for home-screen installation, standalone launch, local saves, faster repeat visits and offline play after initial setup. Test which browsers support each feature, what happens if caching or an update is interrupted and whether existing browser saves are available after installation. Explain any transfer needed. Keep ordinary browser play available.
-4. **Plan desktop distribution through Steam.** Prioritise a Windows build using the shared game, then evaluate macOS packaging, signing and testing. Start the desktop investigation with Electron as proposed in item 5. Plan for offline play, accessible local save files, backups and updates. Keep Steam Cloud, achievements and other Steam services optional. Evaluate Workshop support, a downloadable demo and Steam Deck compatibility separately as the desktop release matures.
+3. **Keep the browser as the starting point.** Maintain the public demo and browser playtests. Keep offline play after the first visit. Investigate home-screen installation and standalone launch separately. Test which browsers support each feature, what happens if caching or an update is interrupted and whether existing browser saves are available after installation. Explain any transfer needed. Keep ordinary browser play available.
+4. **Plan desktop distribution through Steam.** Prioritise a Windows build using the shared game, then evaluate macOS packaging, signing and testing. Use the approved Electron shell if the owner opens desktop distribution. Plan for offline play, accessible local save files, backups and updates. Keep Steam Cloud, achievements and other Steam services optional. Evaluate Workshop support, a downloadable demo and Steam Deck compatibility separately as the desktop release matures.
 5. **Revisit dedicated mobile apps after playtesting.** Assess repeat use, player demand, the commercial model, long-term save reliability and what an app would add beyond the browser. Consider a universal Apple app with distinct iPhone and iPad layouts and assess Android demand separately. Leave native releases and launch dates open.
 6. **Make careers portable.** Start with validated manual export and import between compatible builds. Preserve the run, scenario, difficulty, current week, unfinished booking, finances and historical records. Identify incompatible versions or unavailable content before replacing anything and protect the last good save. Consider automatic cross-platform synchronisation later, with explicit handling of conflicting copies. Steam Cloud alone does not transfer a career to the browser or a mobile app.
 
-**Delivery order.** Keep the browser game playable throughout. Prioritise the three layouts and portable saves. Evaluate installable web play, then the Windows Steam build. Use the results to decide which additional releases justify ongoing support.
+**Delivery order.** Verify manual transfers on compatible builds. Desktop and Steam remain unscheduled pending the owner’s decision and qualification of the exact save writer at P3. Mobile stores are outside the current platform plan.
 
 **Open:** Move an unfinished booking from a Windows browser to an iPad, continue on a phone and return to desktop. Verify the same selections, history and balances, then play the same week on matching builds and compare the results. Repeat with a long career, an older save and an interrupted transfer. For each proposed installation, test a cold launch offline after setup, an update with a save in progress and recovery after a failed update. Record actual device and browser coverage before promising support.
 
 #### Review 36. Improve save and recovery visibility
 
-**Status:** Accepted. Give save reliability high priority before expanding long-term career histories. Extend the existing autosaves, named saves, weekly backups, import and export with a Recovery Centre, protected checkpoints, alternate careers and portable save files. Plan optional cloud synchronisation for a later phase. A fixed the blocked retry locally. The combined build passed an interrupted booking edit, a later save and reload, and the full-storage checks. The writer passed both full release suites locally. Manual retry passed on interrupted story and promotion bookings, along with export from a stopped tab. Repeated retries now keep one backup and settle the week once. If the browser refuses to list older copies, rotation waits for a later successful backup. The separate Version 253 build passed the introduction record and interrupted booking checks. A’s local recovery work is described below. Transfers across devices and conversions remain open. See I141, I264, I298, I347, I349, I350, I363 and I366. Coordinate with Reviews 02, 30–35, 35A and 38.
+**Status:** Partly shipped. Version 256 (I389, checks 4 and 403) added save status, bounded retries, export of unsaved work and recovery to a separate career. Recovery requires a playable earlier weekly backup from the same run. Keep today’s save writer until [V4.2 P3](INTEGRATION-PLAN.md#after-257) qualifies exact saves and maps these recovery paths. See I141, I264, I298, I347, I349, I350, I363 and I366. Coordinate with Reviews 02, 30–35, 35A and 38.
 
 1. **Show whether progress is safe.** Put a compact status indicator on the main interface. Distinguish Saved, Saving, Unsaved changes and Save failed. Flag low storage and available recovery copies separately. Keep successful saves quiet. Make failures conspicuous, accessible to screen readers and visible across tabs in the game until resolved. A failed or cancelled operation must never display a success message.
 2. **Date the last successful save.** On demand, show the real date and local time of the last confirmed write, time since that write, the in-game date and week it captured, storage location and number of usable recovery copies. Keep the last successful time unchanged after a failed write, a reload or an unchanged save. Show the latest failure and any work at risk. Label missing timestamps on older saves as unknown.
@@ -1101,13 +1111,13 @@ Give both divisions the same depth. Match generated backgrounds to age, era, exp
 
 **Delivery order.** Prioritise accurate status, safe writes, validation, recovery and portable exports. Then add storage controls, configurable retention, checkpoints and alternate careers. Keep cloud synchronisation a separate later project.
 
-**First repair · blocked storage.** When writes and removals were denied, the [Version 251 writer](https://github.com/jtsmith509/payoff/blob/27283e39f3ef70c523ba309eb71a8ae66a7946b6/packages/web/src/slots.ts#L151-L164) tried the same backup repeatedly. The bounded probe stopped it after five writes and four failed deletions. A’s fix returned after one denied write with zero deletions. The writer retries only on a quota error, oldest eligible rolling backup first. It checks that the save and candidate are unchanged, verifies removal and limits attempts to the initial candidates. If space still runs out, eligible copies may have been consumed. Named saves and protected copies stay out of that pool. In the combined browser test the last save and backup stayed intact through a denied edit. The draft stayed on screen, and a later edit survived reload after access returned. Keep the 16 new regression cases when integrating with 02.
+**First repair · blocked storage.** When writes and removals were denied, the [Version 251 writer](https://github.com/jtsmith509/payoff/blob/27283e39f3ef70c523ba309eb71a8ae66a7946b6/packages/web/src/slots.ts#L151-L164) tried the same backup repeatedly. The bounded probe stopped it after five writes and four failed deletions. A’s fix returned after one denied write with zero deletions. The writer retries only on a quota error, oldest eligible rolling backup first. It checks that the save and candidate are unchanged, verifies removal and limits attempts to the initial candidates. If space still runs out, eligible copies may have been consumed. Named saves and protected copies stay out of that pool. In the combined browser test the last save and backup stayed intact through a denied edit. The draft stayed on screen, and a later edit survived reload after access returned. Keep the 16 regression cases alongside 02’s opening checks.
 
-**Save status and retry · verified locally.** A denied write shows the last known save beside the unsaved draft. Retry saved a 12-minute bout without altering the week, cash or log and restored focus to the minutes field. On reload the promotion retained its timestamp. Stories have no stored timestamp, so the time stays unknown until the next successful write. In two tabs, the stopped tab exported a 13-minute draft while the other tab’s 14-minute save stayed intact. Repeated attempts after a failed weekly write kept the same backup ID and advanced the week and log once. A successful backup still returns its ID if cleanup cannot list older backups. A refused write still fails. Keep the existing save format and retest with 02.
+**Save status and retry · shipped in Version 256.** A denied write shows the last known save beside the unsaved draft. Retry saved a 12-minute bout without altering the week, cash or log and restored focus to the minutes field. On reload the promotion retained its timestamp. Stories have no stored timestamp, so the time stays unknown until the next successful write. In two tabs, the stopped tab exported a 13-minute draft while the other tab’s 14-minute save stayed intact. Repeated attempts after a failed weekly write kept the same backup ID and advanced the week and log once. A successful backup still returns its ID if cleanup cannot list older backups. A refused write still fails. Keep the existing save format and retain the interrupted opening case from 02.
 
-**Round 3 · A.** The export kept the unsaved 12-minute draft while the browser still held 11 minutes. Cancellation returned focus. Creating a copy refused a full store without deleting anything. In both a story and a promotion, each career advanced a week while the inactive one stayed byte-for-byte unchanged. Copies carry no award eligibility.
+**Recovery · A · check 403.** The export kept the unsaved 12-minute draft while the browser still held 11 minutes. Cancellation returned focus. Creating a copy refused a full store without deleting anything. In both a story and a promotion, each career advanced a week while the inactive one stayed byte-for-byte unchanged. Each copy has its own run ID and key, a new promotion ID where applicable and no award eligibility. Earlier saves lack the optional local `recovery` metadata (year, week and creation time). The portable format is unchanged.
 
-**Open:** Retain the mid-booking export, cancel and independent recovery tests for both modes. Extend the preview beyond validated, directly playable weekly backups. Verify the original survives a failed conversion, a second tab, a full device and backup rotation. Test a return from phone to desktop, an interrupted import, a cancelled download and a separate progress file. Verify the last good save remains usable and that no import, repair or alternate career grants an unearned victory.
+**Open:** The Recovery Centre, conversions, storage management, retention settings, protected checkpoints and guided transfers remain open. Cloud synchronisation is a later decision. Retain the mid-booking export, cancel and independent recovery tests for both modes. Extend the preview beyond validated, directly playable weekly backups. Verify the original survives a failed conversion, a second tab, a full device and backup rotation. Test a return from phone to desktop, an interrupted import, a cancelled download and a separate progress file. Verify the last good save remains usable and that no import, repair or alternate career grants an unearned victory.
 
 #### Review 37. Create downloadable event posters
 
@@ -1178,7 +1188,7 @@ Give both divisions the same depth. Match generated backgrounds to age, era, exp
 
 #### Review 40. Establish a consistent historical brand identity
 
-**Status:** Accepted. Option C covers the PAYOFF Brand and Design Guide, a complete set of brand assets, reusable interface and print components, guidance for future eras and a standing review for every release. B drafted a first guide and mobile audit against Version 251. The proposed treatments await review. Build on 76, 99, 101, 110–113, D151, D183, D237, the [art direction guide](art/README.md) and [writing guidance](TEXT-PLAN.md). Coordinate with Reviews 00, 01, 23, 32–35, 35A and 37–39.
+**Status:** Partly shipped. Option C covers the PAYOFF Brand and Design Guide, a complete set of brand assets, reusable interface and print components, guidance for future eras and a standing review for every release. B drafted a first guide and mobile audit against Version 251. The owner approved [six design decisions](superpowers/specs/2026-12-21-design-review-40.md#owner-calls). Version 258 (I391, `art.test.ts`) shipped the wide Classic lettering. The remaining layouts need implementation and checks. Build on 76, 99, 101, 110–113, D151, D183, D237, the [art direction guide](art/README.md) and [writing guidance](TEXT-PLAN.md). Coordinate with Reviews 00, 01, 23, 32–35, 35A and 37–39.
 
 **Standing design direction.** Continually move away from the generic fonts, interchangeable layouts and colour combinations common in automatically generated interfaces. For each changed surface, identify the job and its period reference, compare the current version with a more specific treatment and record what improved. Revisit inherited defaults as well as new work. A parchment background alone does little for a screen still built from identical rounded panels. Keep proven controls, readable text and the player's way back familiar.
 
@@ -1196,9 +1206,11 @@ Give both divisions the same depth. Match generated backgrounds to age, era, exp
 12. **Separate the game from the era.** Preserve PAYOFF, its core interaction patterns, readability and management principles. Give 1952 its own documented typography, publicity, broadcasts, architecture, appearances, belts, photography, tickets and office equipment. Keep these replaceable for future eras without redrawing existing career history or committing to an era expansion.
 13. **Review every visible change.** Keep a single versioned guide and examples in the repository. Each coding chat should cite its reference, show before and after at actual size, name a generic treatment removed or a deliberate choice retained and explain the effect on play. Check both themes, keyboard focus, large text, 44 × 44 touch areas, at least 4.5:1 text contrast and layouts from 320 px through tablet and desktop. Review representative screens, print exports and public assets together before a major release. Record remaining inconsistencies and reuse successful solutions in the next pass.
 
-**First design evidence.** B tested five screens in both themes at nine Chromium viewport sizes. Keep the booking and cash-ledger studies as proposals. At 390 px the proposed main event fits above the dock. It still needs scrolling at 320 px. Keep the Books jump links reachable. Sample the real painted poster before adopting an ink colour. The gold Classic title measured 3.50:1 at one letter on the painting, despite reaching 4.82:1 on the flat fallback. Test cream type with gold rules and verify the whole title in both themes.
+**First design evidence.** B tested five screens in both themes at nine Chromium viewport sizes. Keep the booking and cash-ledger studies as proposals. At 390 px the proposed main event fits above the dock. It still needs scrolling at 320 px. Keep the Books jump links reachable. The original gold Classic title reached only 3.50∶1 on the painting. Version 258 uses cream lettering on an oxblood wash with gold rules. Across five widths the lowest contrast was 5.63∶1 on paint and 7.29∶1 on the flat bill. Long names reached 5.39∶1. The stacked sheet below 750 px of available width remains open.
 
-**Delivery order.** Start with the naming register and a comparison of the current cover, booking sheet, Books, Courier and Classic poster. Calibrate type, composition and colour on those examples, then publish the guide and shared components. Extend the assets to promotions, publicity and other platforms as each surface is touched. Keep the review active throughout development.
+**Continuing standard.** Use Old Standard TT for the Books and Courier names, IBM Plex Mono for money and Big Shoulders for billing and section heads. Give Home a dated work sheet, Books a ruled ledger and the Courier a lead story. Keep urgent costs and conflicts on the card and the explanation behind Why. Check light paper against the dark desk on a real phone. Preserve visible focus, 44 × 44 px touch targets, text contrast of at least 4.5∶1 and readable enlarged type at 320, 390 and 430 px.
+
+**Delivery order.** Use the approved comparisons of the cover, booking sheet, Books, Courier and Classic poster to finish the guide and shared components. Extend the assets to promotions, publicity and other platforms as each surface is touched. Keep the review active throughout development.
 
 **Open:** Test a long wrestler name, a negative balance, a change of bill, a busy sports page and a custom promotion. With headings covered, can a player distinguish the Office, booking sheet, newspaper and ledger and find the next action? Compare Millbrook with another town, a weekly show with the Classic, and a 1952 keepsake with the public website at phone and desktop sizes. Inspect a real export when Review 37 is available. Check that a save warning remains obvious and that a future-era style could change without losing the PAYOFF identity.
 
@@ -1211,6 +1223,55 @@ Start with opening contracts. The current personal deals vary by wrestler, but t
 Review the full pay cycle from the opening roster and free-agent asks through nightly payouts, raises, renewals, underpayment and departures. Check how guarantees, gate points, roster limits and market changes affect the promoter's ability to hire and retain talent. Keep this work open independently of the negotiation changes in Review 10.
 
 **Open:** Compare opening payrolls and first-year outcomes across several territories and roster sizes. Look for meaningful bargains and expensive commitments, understandable differences in pay, sustainable finances and stable contract terms across reloads. Decide how to handle existing careers before changing any pay rules.
+
+### 120. Every feature is a storyline and a Promotion Mode unlock (raised 2026-12-22)
+
+**Status:** Raised. The owner's rule: every feature beyond base singles matches (championships, television, touring stars, women wrestlers, tag teams and whatever comes later) needs a storyline that introduces it and wiring into Promotion Mode, so winning that storyline brings the feature to the next promotion. Build out more storylines to cover them.
+
+Where each feature stands at Version 268:
+
+| Feature | Storyline | Promotion Mode |
+|---|---|---|
+| Championships | The First Champion; The Vacant Belt | Unlocked by winning The First Champion (D236) |
+| Television | Channel 6; The Television Bids | Open to every promotion for now |
+| Touring stars | Road to December | Open to every promotion for now |
+| The December budget and the Classic | Road to December | Open to every promotion for now |
+| Added Saturdays | Three Saturdays | Not listed |
+| Women wrestlers | None | Not listed; check what the draft offers |
+| Tag teams | None; not built | Not built |
+
+**Open:** Decide the storyline and the unlock for each feature, the order, and what an unlock changes for a new promotion. 98 already lists the other five stories as career introductions. Write new storylines for features without one, starting with women wrestlers and tag teams (100 E, 14, 34). Apply the same rule to later features: mask and hair matches, a rival promotion, television's later eras.
+
+### 121. Open a wrestler's file from the draft (raised 2026-12-22)
+
+**Status:** Raised. On Draft your roster, selecting a wrestler's name should open their Talent File, as it does elsewhere in the game. Today the draft shows only the row's figures.
+
+**Open:** Keep the checkbox for picking, the keyboard order (104) and the running totals in sight. Close returns to the same row with the same picks. Decide what the file shows before a contract is signed: biography, program, the booker's assessment and the asking terms, with no career history yet.
+
+### 122. Meet your roster after the draft (raised 2026-12-22)
+
+**Status:** Raised for design with the owner. After Start the year, add a page between the draft and the first week. It shows the wrestlers just signed as a "choose your fighter" grid: portrait, ring name, side, tier and one line each. Selecting one introduces them properly: biography, look, ring style, strengths, ambition and ties to others on the roster. The aim is to get to know the cast before booking them.
+
+**Open:** What the grid shows at a glance, how long the page should take, whether Stan comments, how it works on a phone, and whether the same view stays available from the Roster. See 106, 110, 117's biography and ambition reviews, 121 and 125.
+
+### 123. A simulation, not a set of levers (raised 2026-12-22)
+
+**Status:** Raised for a design review. The owner's playtest: the general shape of the game is right, but play feels mechanical, symmetrical and predictable. After a while it feels like pulling a series of established levers rather than managing a dynamic simulation, and it leads to repetition.
+
+**Open:** Find where the sameness comes from before adding anything: weeks that play out alike, wrestlers who behave alike, advice that points the same way every time, results that follow the inputs too closely, and towns that respond alike. Measure it with long harness runs and the owner's play: how often the best choice is the same one, and how much two careers from different seeds differ. Candidates already in the lot: short-lived condition and form (45), the crowd's memory of predictable finishes (14), repetition and freshness (117), wrestlers with ambitions and ties (117), rivals and a moving market (88), returns and public promises (100 D) and events the promoter doesn't control. Keep every explanation honest (91).
+
+### 124. The opening, the New Game banners and Home: an outside art review (raised 2026-12-22)
+
+**Status:** Raised. An outside review of Version 267 found that the opening and title screen bring Payoff close to a finished release, but that three art directions compete and a few framing, resolution and loading problems remain. Verify each finding at playing size before changing anything.
+
+- **House style.** Two strong directions are on screen together: an inked 1950s screenprint or fight poster (the empty armory) and a painterly mid-century editorial oil (the snowy exterior and Promotion Mode's office). The proposed rule: painterly for places and environments, and inked poster or halftone print for wrestlers and wrestling action. This is the owner's decision. It revisits D237 and affects the finish poses in 110.
+- **Opening beats.** Quiet exterior, quiet empty ring, loud match, then back to the empty ring for the menu feels back and forth. Try exterior, match, then the empty ring settling into the menu, or two beats only. Hold the exterior at full clarity a little longer, or move slowly toward the lit doorway.
+- **The match painting.** The lifted wrestler's torso and head cross the standing wrestler's shoulder, so the limbs read as tangled at a glance. The front boot nearly touches the bottom edge. Redraw it with a clear silhouette in the chosen style.
+- **Title screen.** Group "First-week guide" tightly with Play Road to December, and add space above Load Game and New Game, so the guide reads as part of that choice.
+- **New Game.** The Road to December banner looks like pixel art beside paintings. Its ARENA sign is cropped at the top, and its title sits over the bright marquee. Give every banner a dark scrim behind its title, and replace this one with a painted arena exterior.
+- **Home.** The MON–FRI · 5 TOWNS road picture looks soft beside sharp type and sharp road markings. Its green road sign is blank: paint period lettering on it or show the week's route there. On a fresh load the picture flashes an empty rectangle, and the matchup cards show flat cartoon portraits before the halftone portraits arrive. Preload them, or fade in from a plain placeholder.
+
+**Open:** House style decided (D238, 2026-12-22): painted places and environments, inked poster and halftone print for wrestling action. The rest are fixes and art requests. See 92, 101, 110, 112 and 113.
 
 ## Long term
 
@@ -1936,6 +1997,20 @@ Let the promoter eventually lay out an ordered sequence of moments within a sing
 
 **Open:** Decide the level of detail, which moments the wrestlers can improvise, how a script interacts with timing, cooperation and unexpected events, and how the show and results will reflect what actually happened.
 
+### 125. A wrestler generator for endless distinct characters (raised 2026-12-22)
+
+**Status:** Raised for design. The owner wants a system that generates an unlimited number of unique characters by combining names, sides, nicknames, origins, backgrounds and more. Each character should feel distinct and true to life, and new to the player unless the player has met them before.
+
+The parts a character could draw on: legal name and ring name (3), nickname and billed persona, side, hometown and family origin, upbringing, work before wrestling, how they broke in, build and look, ring style and signature move (64), temperament, ambition, habits and ways of talking, ties to other wrestlers, and the portrait.
+
+Rules to start from:
+- Combine at the level of a life, not a list. The parts must agree with each other, with the era and with the 1950s territory business.
+- Avoid near-duplicates within a world and across careers. A deliberate return is allowed, such as a veteran the player knew in an earlier promotion.
+- Keep a person's identity separate from the billed persona and from how the crowd receives it (3).
+- Never use real people. Give both divisions the same depth. Stay seeded and stable across reloads.
+
+**Open:** How to measure "unique" (a distance between two characters), how much hand-written material it needs, how ratings and pay follow from the life (118), and how it feeds the draft and the roster introduction (121, 122). Builds on 3, 117's biographies (Review 07), the curated recipe pool and the portraits.
+
 ### Talent follow-ups (from D164, 2026-12-04)
 
 **Status:** partly built — the opening note is built (I283); the other follow-ups are ideas · D164, `docs/TALENT-PLAN.md`
@@ -2161,13 +2236,13 @@ The owner copyedited the live game (the six storyline introductions, the eight t
 
 ### 117. Booking review: the reviews that shipped
 
-**Status:** Review 00 shipped in Version 250 (I383), Review 01 in Version 251 (I384), Review 05 in Version 252 (I385), Review 03 in Version 253 (I386) and Review 02 in Version 254 (I387), Review 07 in Version 255 (I388), Review 06 in Version 256 (I389) and Review 04 in Version 257 (I390). Keep the review numbers when referring to individual items.
+**Status:** Reviews 00–07 shipped in Versions 250–257 (I383–I390). Version 256 also included the archived-name correction for 00, the verdict for 31, booking and Books repairs for 35 and recovery for 36. Versions 259, 261 and 263 covered the phone audit. The [assignment register](BOOKING-REVIEW-PLAN.md#assignment-register) lists the checks for each delivery.
 
-**Open:** The other reviews stay under 117 in the open list, with the [booking review plan](BOOKING-REVIEW-PLAN.md). Use the names below for later work, including Reviews 23, 24, 32, 37, 39 and 40.
+**Open:** None for 00–07. The wider reviews, including 31, 35, 35A, 36 and 40, stay under [117 in Short term](#117-booking-review). Use the names below for later work, including Reviews 23, 24, 32, 37, 39 and 40.
 
 #### Review 00. Replace Harbor City and Harbor City Wrestling
 
-**Status:** Shipped in Version 250 (I383). The owner chose **Port Quinlan**, **Port Quinlan Wrestling (PQW)** and **the Tidewater Circuit**. Keep Payoff Wrestling as the title and the 1952 waterfront setting. See the [design](superpowers/specs/2026-12-20-port-quinlan-design.md).
+**Status:** Shipped in Version 250 (I383). Version 256 (I389) preserved custom names in archived letters and contracts through export, import and reload. The owner chose **Port Quinlan**, **Port Quinlan Wrestling (PQW)** and **the Tidewater Circuit**. Keep Payoff Wrestling as the title and the 1952 waterfront setting. See the [design](superpowers/specs/2026-12-20-port-quinlan-design.md).
 
 Use Port Quinlan Memorial Hall, The Port Quinlan Courier and Port Quinlan Lamplight Classic. Earlier saves use the new house names throughout the career. Keep the four other stops, player names, save labels and internal identifiers.
 
@@ -2222,3 +2297,11 @@ Use Port Quinlan Memorial Hall, The Port Quinlan Courier and Port Quinlan Lampli
 **Open:** None for Review 06. Keep the existing information limits on each difficulty when revising forecasts and results.
 
 **Checks:** `coaching.test.ts` and browser checks 38, 40, 199, 320, 390 and 398–402 cover both openings, guide choices, change of finish, delegation, difficulty, results, all six later tips, dismissal, Play Ahead, Settings and reload.
+
+#### Review 04. Give new players a recommended opening strategy
+
+**Status:** Shipped in Version 257 (I390). Stan’s private reports cover takeover, monthly changes and urgent threats to a headliner. See the [design](superpowers/specs/2026-12-20-booker-reports-design.md).
+
+**Open:** None for reports. Ask Stan and follow-ups belong to Review 29.
+
+**Checks:** `booker-reports.test.ts`, `save.test.ts` and browser checks 153, 252 and 404–408 cover delivery, difficulty, the first call, older saves and the archive. Check 409 protects the shared font terms and page budget.

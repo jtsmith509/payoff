@@ -814,6 +814,8 @@ function backToCall(): void {
 }
 /** A file opened over the page: one wrestler, or one past week's report (D119 item 11). */
 let dialogFor: { kind: 'order'; back: string } | { kind: 'wrestler'; id: string; back?: string; at?: number } | { kind: 'week'; week: number; night?: string; back?: string } | { kind: 'save' } | { kind: 'detour' } | { kind: 'plan'; who: string[] } | { kind: 'show'; week: number; back?: string } | { kind: 'pay'; id: string; week: number; back?: string } | { kind: 'bout'; week: number; id: string; day?: string; back?: string } | WorldCard | null = null;
+/** What each file was drawn for: a redraw can tell the file the player has just closed from a new one opened in its place. */
+const fileDrawnFor = new WeakMap<HTMLDialogElement, object>();
 /** The world cards (D161 second slice): the promotion's letterhead, the circuit's itinerary, a building's booking sheet. */
 type WorldCard = { kind: 'promotion'; back?: string } | { kind: 'circuit'; back?: string } | { kind: 'venue'; townId: string; back?: string };
 /** The Show File's printed piece on view (I202): the wall poster or the handbill. */
@@ -3178,6 +3180,10 @@ function render(): void {
 }
 function renderScreen(): void {
   const app = document.getElementById('app')!;
+  // A file closed a moment ago stays closed when a redraw (a width crossing) comes before its close event runs, which
+  // would otherwise draw it open again and leave it there.
+  const closing = document.getElementById('file-dialog') as HTMLDialogElement | null;
+  if (closing && !closing.open && dialogFor && fileDrawnFor.get(closing) === dialogFor) dialogFor = null;
   const focusedId = document.activeElement instanceof HTMLElement && document.activeElement.id ? document.activeElement.id : null;
   // Opening a file rebuilds the sheet underneath it. Keep the sheet where the player left it.
   const behind = dialogFor ? document.querySelector('dialog#feud-sheet[open], dialog#talent-sheet[open]') : null;
@@ -3314,6 +3320,7 @@ function renderScreen(): void {
     });
     app.append(dlg);
     dlg.showModal();
+    fileDrawnFor.set(dlg, dialogFor);
     if (dialogFocus) { document.getElementById(dialogFocus)?.focus(); dialogFocus = null; }
     // A talent file opens on its heading, so nothing on the sheet is outlined before it's read (I201).
     else if (file || show || world || pay || dialogFor.kind === 'order') document.getElementById('dialog-title')?.focus();

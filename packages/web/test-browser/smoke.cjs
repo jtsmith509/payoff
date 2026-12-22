@@ -131,6 +131,14 @@ const RESULTS_IDS = /#(week-review|week-headline|decision-lines|plan-results|tit
 function shimResults(page) {
   const wfs = page.waitForSelector.bind(page), click = page.click.bind(page);
   const $ = page.$.bind(page);
+  // The frame swaps its top tab bar for the phone's bottom bar when the page hears the width change, a moment after the
+  // resize: a check resizing waits for the swap, or on a slow machine it presses the old bar as it goes (check 350).
+  const resize = page.setViewportSize.bind(page);
+  page.setViewportSize = async (size) => {
+    await resize(size);
+    await page.waitForFunction(() => !document.querySelector('header.topbar')
+      || window.matchMedia('(max-width: 760px)').matches === !!document.querySelector('nav.bottombar'), null, { timeout: 10000 }).catch(() => {});
+  };
   const past = async (sel) => !RESULTS_IDS.test(sel) && !!(await $('#results-continue')) && !(await $(sel));
   // The Show File that opens by itself after a big show (I225) is closed onto the results before anything behind it is
   // used, as a player would; a check reading the Show File itself (#sf-…, the dialog) leaves it open.
@@ -26448,6 +26456,42 @@ async function checkNightWidths(page, size, count) {
     check(await page.locator('.feature-art .hall-scene[aria-label*="Opening Night"]').count() === 1 &&
       await page.textContent('#scenario-title') === 'A year from scratch' && !errors.length,
       'A year from scratch keeps the small hall when returning from a saved draft');
+    await ctx.close();
+  }
+  // 600. A Talent File closed just before the window crosses the phone or desk width stays closed, though the browser's
+  // close signal comes after the redraw, as on a busy machine (I402: checks 336, 385 and 394 failed on and off for this).
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await ctx.addInitScript(() => {
+      window.addEventListener('close', (e) => {
+        if (e.late || !(e.target instanceof window.HTMLDialogElement)) return;
+        e.stopImmediatePropagation();
+        const t = e.target;
+        setTimeout(() => { const ev = new window.Event('close'); ev.late = true; t.dispatchEvent(ev); }, 800);
+      }, true);
+    });
+    await page.reload();
+    const r = page.raw;
+    await newRun(page, 2);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#call #step-winner');
+    const ways = [];
+    for (const [how, from, to] of [['Close', 1280, 390], ['Escape', 390, 1280]]) {
+      await page.setViewportSize({ width: from, height: 800 });
+      await r.click('#call .face-off [data-wrestler="C0008"]');
+      await r.waitForSelector('#file-dialog[open]');
+      if (how === 'Close') await r.click('#dialog-close'); else await page.keyboard.press('Escape');
+      await page.setViewportSize({ width: to, height: 800 });
+      await page.waitForTimeout(1200);
+      ways.push([how, from, to, await page.evaluate(() => !!document.querySelector('#file-dialog[open]'))]);
+      // One left open would stand in front of the next way: closed here, so the check reports it rather than stopping.
+      await page.evaluate(() => document.querySelector('#file-dialog[open]')?.close());
+      await page.waitForTimeout(900);
+    }
+    check(ways.every((w) => !w[3]) && !errors.length,
+      `A file closed by Close or Escape just before a width crossing stays closed (${JSON.stringify({ ways, errors })})`);
     await ctx.close();
   }
   await browser.close();

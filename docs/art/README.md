@@ -2,6 +2,11 @@
 
 **Approved by the owner on December 18, 2026 · D237 · Backlog 101**
 
+**Amended December 22, 2026 · D238 · Backlog 124.** Wrestling action is drawn in ink: an inked 1952 fight poster or
+halftone print, with the title screen's empty armory as the reference until an inked action frame is approved.
+Places and environments stay painted as below. The Stroud–Slade studies still govern proportions, expression
+and contact, not the rendering of action.
+
 Paint Port Quinlan Wrestling as a **1952 American sports magazine with the expression and movement of hand-painted
 animation**. The people should look as though they could work this circuit. You should be able to see the brush.
 
