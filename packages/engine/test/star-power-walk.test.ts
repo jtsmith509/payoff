@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadPinnedConstants } from '@payoff/constants';
 import {
-  advanceMark, crowdDraw, crowdLump, expectedReaction, markStrength, react, reactionReason, sharpSwing, splitTransfer, winTransfer,
+  advanceMark, crowdDraw, crowdLump, expectedNight, expectedReaction, markStrength, react, reactionReason, sharpSwing, splitTransfer, winTransfer,
   type ReactionFacts, type WinTransferInput,
 } from '../src';
 
@@ -51,6 +51,7 @@ describe('the walk', () => {
       lostUpset: false, squash: false, upset: false, signature: false, surprise: 0, base: 2, power: 100, leader: 400,
     } as const;
     const first = react(bout, undefined, c);
+    expect(expectedNight(bout, undefined, c).expected).toBe(first.reaction.expected);
     const second = react({ ...bout, seed: 2 }, undefined, c);
     expect(first.reaction.gain).not.toBe(second.reaction.gain);
     expect(first.reaction.expected).toBe(second.reaction.expected);

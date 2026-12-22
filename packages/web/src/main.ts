@@ -44,8 +44,8 @@ import { coverLine, draftOpeningPay, openingEconomy, womenWarning } from './scen
 import { buildOf, paintedRef, readPortraitData, type PortraitData } from './portraits';
 import { portraitBase, portraitLoader, repaintPortraits, withBust } from './portrait-load';
 import { drawnKey, fightersOf, planFinish, readFinishIndex, type Build as PaintedBuild, type Fighter as PaintedFighter, type FinishIndex, type FinishInput, type Layer, type PaintingPlan } from './finish-plan';
-import { markStrength, type CrowdMark } from '@payoff/engine';
-import { SP_NOTE, spHead, spMoved, spNowAfter, spNum, spSides } from './sp-numbers';
+import { markStrength, type WinTransferInput, type CrowdMark } from '@payoff/engine';
+import { powerForecast, spSigned, SP_NOTE, spHead, spMoved, spNowAfter, spNum, spSides } from './sp-numbers';
 import { flashBase, readFlashIndex, type FlashId, type FlashIndex } from './flash-index';
 import { planFlash, type FlashPlan } from './flash-plan';
 import { planShow } from './show-plan';
@@ -650,6 +650,31 @@ function forecastBout(d: { view: BookerView }, kind: Card['kind'], pair: readonl
   const occasion = kind === 'tentpole' && eb && eb.year === d.view.calendar.year ? occasionLift(eb.production / 100, C) : 1;
   return boutForecast(d.view, { kind, wrestlers: pair, label: positionLabel(size - 1 - t, size), minutes, matchCount: size, ...(shares ? { shares } : {}), productionDial: game?.world.promotion?.dials.production ?? 'normal', occasion, ...(paced ? { paced } : {}) }, C);
 }
+function forecastPower(view: BookerView, which: 'loop' | 'big', pair: readonly [string, string], winner: string,
+  slot: number, size: number, minutes: number | undefined, x: WinTransferInput) {
+  const world = game!.world;
+  const shows = weekNights(view.calendar).filter(n => n.card === which);
+  if (!world.starPowerRules) {
+    const t = spMoved(shows.length || 1, x, C);
+    return { winner: t, loser: -t };
+  }
+  const price = game!.answers.owner?.ticketPrice ?? world.promotion!.ticketPrice;
+  const books = lastOwnerView?.calendar.week === view.calendar.week ? priceForecast(lastOwnerView, price, C) : null;
+  const houses = shows.map(n => {
+    const town = townAtIndex(world, n.townIndex)!;
+    const attendance = books?.towns.find(t => t.townId === town.id)?.mid ?? town.capacity / 2;
+    return { attendance, local: (id: string) => ({
+      home: profileOf(id)?.billedFrom.split(',')[0] === town.name,
+      remembered: (world.tv?.recognition[id]?.[town.id] ?? 0) > 0 || !!world.townMemory &&
+        world.relationships.some(rel => rel.townBeats?.some(t => t.townId === town.id && t.winner === id)),
+    }) };
+  });
+  return powerForecast(view, pair, winner, positionLabel(size - 1 - slot, size), minutes, houses, id => {
+    const r = world.wrestlers[id]!;
+    return { age: ageAt(world.characters[id]!, view.calendar.week), nights: r.recentNights.reduce((a, b) => a + b, 0), crowd: r.crowd };
+  }, x, C);
+}
+
 /**
  * A bout worked as a paced match under the finishes rules (D207): falls or a draw, forecast at the paced stamina, so
  * a time limit or a falls match isn't read as a tired single fall (the final review).
@@ -14369,14 +14394,13 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         && (!s.plannedWinner || s.plannedWinner === his.plannedWinner) && (!s.finish || s.finish === his.finish)
         ? { stip: his.stip ?? null } : ask(askFor('stip', s));
       const sp = new Map(d.view.roster.map((r) => [r.id, r.starPower] as const));
-      const nights = weekNights(d.view.calendar).filter((n) => n.card === which).length || 1;
       // What a win moves: the engine's own sum (falls sweep, premise payoff), each night the bout runs this week. The
       // signature move's lift at a blowoff depends on the town's recognition on the night, so it can't show here.
-      const swing = (winner: string, finish: FinishType) => spMoved(nights, {
+      const swing = (winner: string, finish: FinishType) => forecastPower(d.view, which, pair, winner, b.active, size, s.minutes, {
         sWinner: sp.get(winner) ?? 0, sLoser: sp.get(pair[0] === winner ? pair[1] : pair[0]) ?? 0, finish, kind: base.kind,
         falls: finishOptions(s, rules).find((o) => o.finish === finish)?.falls, blowoff: s.blowoff === true,
         paidOff: s.blowoff === true && !!prem && premisePaidOff(prem.premise, { winner, finish, blowoff: true }),
-      }, C);
+      });
       const easy = level() === 'easy';
       // A closed option keeps its reason in its own words, and points at them (audit pass 2).
       const opt = (id: string, on: boolean, booker: boolean, label: string, detail: string | null, pick: () => void, enabled = true, body?: HTMLElement) =>
@@ -14407,9 +14431,10 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       // 1. Winner: the star power the win moves this week (at the finish chosen, or a clean one).
       const winnerOpts = pair.map((w) => {
         const loser = pair[0] === w ? pair[1] : pair[0];
-        const t = swing(w, s.finish ?? 'clean');
+        const t = swing(w, s.finish ?? 'clean').winner;
         const risk = bookingWarnings(d.view, base.kind, b.slots.map((y, k) => (k === b.active ? { ...s, plannedWinner: w, finish: s.finish ?? 'clean' } : y ?? {})), C, headlinerWarn()).find((x) => x.index === b.active && x.kind === 'refusal-risk');
         const detail = blind() ? (risk ? `${name(loser)} may refuse to lose` : null)
+          : game!.world.starPowerRules ? `Expected Star Power change this week ${spSigned(t, easy)}${risk ? `. ${name(loser)} may refuse to lose` : ''}`
           : `${t >= 0.05 ? `takes about ${spNum(t, easy)} star power from ${name(loser)} this week${s.finish ? '' : ' (clean)'}` : 'moves little star power'}${risk ? `; ${name(loser)} may refuse to lose` : ''}`;
         const mark = premMark(w, s.finish ?? 'clean');
         // Their star power now and after the win (the finish chosen, or a clean one); none on Hard. It is the card's one
@@ -14436,10 +14461,11 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       const CROWD: Record<string, string> = { clean: 'doesn\'t mind', dirty: 'minds a little', dq: 'minds more', draw: 'wants the rematch' };
       // The Star Power bar (spec §5): the winner's gain at each finish (the booker's winner until one is picked); one
       // scale over the table; the numbers stay beside it. Hard has no Star Power column, so no bar.
-      const spW = barWidths(fopts.map(({ finish: f }) => (f === 'draw' ? 0 : swing(spWin, f))));
+      const changes = fopts.map(({ finish }) => swing(spWin, finish));
+      const spW = barWidths(changes.map(x => Math.max(0, x.winner)));
       const finishOpts = fopts.map(({ finish: f, falls, enabled, why: off }, fi) => {
         const hf = heats.get(f) ?? null;
-        const spSide = spSides(shortName(spWin), shortName(spLoser), f === 'draw' ? 0 : swing(spWin, f), easy);
+        const spSide = spSides(shortName(spWin), shortName(spLoser), changes[fi]!.winner, easy, changes[fi]!.loser);
         const d0 = hf && !hf.ends ? hf.after - hf.now : 0;
         const heat = !hf ? '—' : hf.ends ? 'ends the feud' : `${hf.after.toFixed(2)} (${signedFixed(d0, 2)})`;
         const rows: Array<[string, string]> = blind()
@@ -14479,7 +14505,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         h('div', { class: 'ft-head', 'aria-hidden': 'true' }, h('span', {}, 'Finish'), (blind() ? ['Feud', 'Crowd'] : ['Heat', spHead(shortName(spWin)), 'Crowd']).map((k) => h('span', {}, k))),
         finishOpts,
         tieNote ? h('p', { class: 'note ft-tie', id: 'finish-tie' }, tieNote) : null, fallsPick,
-        !blind() ? h('p', { class: 'note ft-sp-note', id: 'finish-sp-note' }, SP_NOTE) : null);
+        !blind() ? h('p', { class: 'note ft-sp-note', id: 'finish-sp-note' }, game!.world.starPowerRules ? 'Star Power estimates include the expected crowd reaction for each night.' : SP_NOTE) : null);
       const finWhy = `He'd go ${FINISH_WORDS[recIdea.finish] === 'DQ' ? 'with a DQ' : FINISH_WORDS[recIdea.finish]}: ${jobTitle(recIdea.job, name(recIdea.winner)).toLowerCase()}.`;
       // 3. Minutes: lengths around the booker's, each with its projected rating.
       // A stipulation's floor (two out of three falls: 20) holds for the lengths offered and the ideal, whether the owner
@@ -14530,7 +14556,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       if (game!.guide && b.active === 0) {
         finishHelp = () => finishLesson(s.finish, level(), {
           winner: s.plannedWinner ? name(s.plannedWinner) : undefined,
-          gain: easy && s.plannedWinner && s.finish && s.finish !== 'draw' ? swing(s.plannedWinner, s.finish) : undefined,
+          gain: easy && s.plannedWinner && s.finish && s.finish !== 'draw' ? swing(s.plannedWinner, s.finish).winner : undefined,
           canDraw: fopts.some(o => o.finish === 'draw' && o.enabled),
           heat: s.finish && !blind() ? pairHeat(s.blowoff === true, s.finish) : null,
         });
@@ -14835,12 +14861,12 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         if (hf) est.push(hf.ends ? 'ends the feud' : `heat ${hf.after.toFixed(2)}`);
         if (s.finish !== 'draw') {
           const sp = new Map(d.view.roster.map((r) => [r.id, r.starPower] as const)), loser = pair[0] === s.plannedWinner ? pair[1] : pair[0];
-          const nights = weekNights(d.view.calendar).filter((n) => n.card === which).length || 1;
           const pm = s.blowoff === true && game!.world.premises ? premiseFor(d.view, d.proposal, pair[0], pair[1]) : null;
-          const t = spMoved(nights, { sWinner: sp.get(s.plannedWinner) ?? 0, sLoser: sp.get(loser) ?? 0, finish: s.finish, kind: base.kind,
+          const t = forecastPower(d.view, which, pair, s.plannedWinner, b.active, size, s.minutes, { sWinner: sp.get(s.plannedWinner) ?? 0, sLoser: sp.get(loser) ?? 0, finish: s.finish, kind: base.kind,
             falls: finishOptions(s, game!.world.finishes).find((o) => o.finish === s.finish)?.falls, blowoff: s.blowoff === true,
-            paidOff: !!pm && premisePaidOff(pm.premise, { winner: s.plannedWinner, finish: s.finish, blowoff: true }) }, C);
-          est.push(`${level() === 'easy' ? t.toFixed(1) : Math.round(t)} star power to ${name(s.plannedWinner)}`);
+            paidOff: !!pm && premisePaidOff(pm.premise, { winner: s.plannedWinner, finish: s.finish, blowoff: true }) }).winner;
+          if (game!.world.starPowerRules) est.push(`${name(s.plannedWinner)} ${spSigned(t, level() === 'easy')} Star Power expected`);
+          else est.push(`${level() === 'easy' ? t.toFixed(1) : Math.round(t)} star power to ${name(s.plannedWinner)}`);
         }
       }
       const goal = goalLine();

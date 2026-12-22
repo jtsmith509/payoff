@@ -134,9 +134,11 @@ export interface CrowdBout {
   base: number; power: number; leader: number;
 }
 
-/** Each successive night sees the remaining gap and any mark the earlier nights left. */
-export function react(x: CrowdBout, previous: CrowdState | undefined, c: Constants): { state: CrowdState; reaction: Reaction; facts: ReactionFacts } {
-  const { id, opponent, week, matchId, day, result, base, power, leader } = x;
+type NightEstimate = Omit<CrowdBout, 'seed' | 'day' | 'matchId' | 'id' | 'opponent' | 'name' | 'opponentName' | 'town'>;
+
+/** Shared by the booker's projection and the show. No draw key is needed for either mean. */
+export function expectedNight(x: NightEstimate, previous: CrowdState | undefined, c: Constants) {
+  const { week, result, base, power, leader } = x;
   const last = previous?.run ?? 0;
   const run = result === 0 ? 0 : result * last > 0 ? last + result : result;
   const badLosses = x.squash ? (previous?.badLosses ?? 0) + 1 : 0;
@@ -146,13 +148,21 @@ export function react(x: CrowdBout, previous: CrowdState | undefined, c: Constan
     mark: markStrength(previous?.mark, week, c),
   };
   const { hot, cold, centre, mean } = expectedReaction(facts, c);
+  const expectedGain = base * mean;
+  const expected = expectedGain + hot * crowdLump('hot', power, leader, c) + cold * crowdLump('cold', power, leader, c);
+  return { facts, hot, cold, centre, expectedGain, expected };
+}
+
+/** Each successive night sees the remaining gap and any mark the earlier nights left. */
+export function react(x: CrowdBout, previous: CrowdState | undefined, c: Constants): { state: CrowdState; reaction: Reaction; facts: ReactionFacts } {
+  const { id, opponent, week, matchId, day, result, base, power, leader } = x;
+  const { facts, hot, cold, centre, expectedGain, expected } = expectedNight(x, previous, c);
+  const { run, badLosses } = facts;
   const u = crowdDraw({ seed: x.seed, show: `W${week}-${day}`, match: matchId, id });
   const tail = u < hot ? 'hot' : u >= 1 - cold ? 'cold' : null;
   const offset = tail === 'hot' ? 1.5 : tail === 'cold' ? -0.75 : 0.3 * ((u - hot) / (1 - cold - hot) - 0.5);
   const gain = base * (centre + offset);
   const lump = tail ? crowdLump(tail, power, leader, c) : 0;
-  const expectedGain = base * mean;
-  const expected = expectedGain + hot * crowdLump('hot', power, leader, c) + cold * crowdLump('cold', power, leader, c);
   const reason = tail ? reactionReason(facts, tail, c) : 'luck';
   const mark = advanceMark(previous?.mark, week, tail, reason, c, opponent);
   const state = { run, badLosses, lastWeek: week, recent: previous?.recent ?? [], ...(mark ? { mark } : {}) };

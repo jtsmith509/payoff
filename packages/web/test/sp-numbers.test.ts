@@ -20,6 +20,7 @@ describe('star power in numbers', () => {
   it('gives each wrestler their own side', () => {
     expect(spSides('Reilly', 'Mangler', 10.46, true)).toEqual(['Reilly +10.5', 'Mangler −10.5']);
     expect(spSides('Reilly', 'Mangler', 0, false)).toEqual(['Reilly 0', 'Mangler 0']);
+    expect(spSides('Reilly', 'Mangler', 10.46, true, 0.58)).toEqual(['Reilly +10.5', 'Mangler +0.6']);
     expect(spSides('Reilly', 'Mangler', 0.3, false)).toEqual(['Reilly 0', 'Mangler 0']);
   });
   it('heads the column with whose win it assumes', () => {
