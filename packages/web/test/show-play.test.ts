@@ -263,6 +263,16 @@ describe('playShow', () => {
     expect(ends).toEqual([{ skipped: false, finishShown: false }]);
   });
 
+  it('holds a drawable insert for the opening ink but starts by the existing deadline', async () => {
+    const { root } = setup();
+    const { o, m } = opts({ waitingForInk: () => true });
+    playShow(root as unknown as HTMLElement, o);
+    await vi.advanceTimersByTimeAsync(FIRST_WAIT_MS - 1);
+    expect(m.play).not.toHaveBeenCalledWith('bell-open');
+    await vi.advanceTimersByTimeAsync(2);
+    expect(m.play).toHaveBeenCalledWith('bell-open');
+  });
+
   it('ends after FIRST_WAIT_MS when nothing is drawable', async () => {
     const { doc, root } = setup();
     const { o, ends } = opts({ images: () => null });

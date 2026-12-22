@@ -40,15 +40,15 @@ describe('portrait files', () => {
   it('shares each pending and loaded file and repaints once for a frame of arrivals', () => {
     const { load, images, frames, repaint } = visit();
     expect(load(null, 'head')).toBeNull();
-    expect(load(face, 'head')).toBeNull();
-    expect(load({ ...face }, 'head')).toBeNull();
-    expect(load(face, 'bust')).toBeNull();
+    expect(load(face, 'head')).toEqual({ pending: true });
+    expect(load({ ...face }, 'head')).toEqual({ pending: true });
+    expect(load(face, 'bust')).toEqual({ pending: true });
     expect(images.map(i => i.src)).toEqual(['portraits/' + face.head, 'portraits/' + face.bust]);
     images[0]!.onload();
     expect(load(face, 'head')).toMatchObject({ key: 'weasel', head: 'portraits/' + face.head });
-    expect(load(face, 'bust')).toBeNull();
+    expect(load(face, 'bust')).toEqual({ pending: true, preview: 'portraits/' + face.head });
     images[1]!.onload();
-    expect(load(face, 'bust')?.bust).toBe('portraits/' + face.bust);
+    expect(load(face, 'bust')).toMatchObject({ bust: 'portraits/' + face.bust });
     expect(images).toHaveLength(2);
     expect(repaint).not.toHaveBeenCalled();
     expect(frames).toHaveLength(1);
@@ -71,12 +71,13 @@ describe('portrait files', () => {
   it('keeps a large face, an ink print and the TV guest waiting for the bust even with the head loaded', () => {
     const { load, images } = visit();
     setPaintedSource((_id, part) => load(face, part));
-    expect(portraitSvg('C0004', 48)).not.toContain('<image');
+    expect(portraitSvg('C0004', 48)).toContain('data-wait-face');
+    expect(portraitSvg('C0004', 48)).not.toMatch(/<path|<image/);
     images[0]!.onload();
     expect(portraitSvg('C0004', 48)).toContain('portraits/' + face.head);
-    expect(portraitSvg('C0004', 128)).not.toContain('<image');
-    expect(inkPortraitSvg('C0004', 88, {}, '#000000', '#ffffff')).not.toContain('<image');
-    expect(paintedBust('C0004')).toBeNull();
+    expect(portraitSvg('C0004', 128)).toContain('portraits/' + face.head);
+    expect(inkPortraitSvg('C0004', 88, {}, '#000000', '#ffffff')).toContain('portraits/' + face.head);
+    expect(paintedBust('C0004')).toEqual({ pending: true, preview: 'portraits/' + face.head });
     images[1]!.onload();
     expect(portraitSvg('C0004', 128)).toContain('portraits/' + face.bust);
     expect(inkPortraitSvg('C0004', 88, {}, '#000000', '#ffffff')).toContain('portraits/' + face.bust);

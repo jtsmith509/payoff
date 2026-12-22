@@ -106,12 +106,12 @@ describe('planFlash', () => {
 
 describe('flash casting in ink', () => {
   const ink = flashes.heads!;
-  const draw = (a: Fighter, b: Fighter, ready: (file: string) => boolean) =>
-    ok(planFlash(flashes.frames.nearfall, a, b, heads, { ...o, ink, ready }));
+  const draw = (a: Fighter, b: Fighter, failed: (file: string) => boolean) =>
+    ok(planFlash(flashes.frames.nearfall, a, b, heads, { ...o, ink, failed }));
 
   it('picks the real participant’s view for each side, even for two uses of the same portrait', () => {
     for (const key of stems) {
-      const pair = draw({ ...m1, head: key }, { ...m2, head: key }, () => true);
+      const pair = draw({ ...m1, head: key }, { ...m2, head: key }, () => false);
       expect(pair.files.filter(f => f.startsWith('ink-'))).toEqual([ink[key]!.file]);
       expect(pair.heads).toEqual([]);
       const steps = heads2(pair.plan.steps);
@@ -121,15 +121,15 @@ describe('flash casting in ink', () => {
   });
 
   it('only requires a painted head on the side whose ink is absent or unreadable', () => {
-    const ready = (file: string) => file !== ink[m2.head]!.file;
-    const p = draw(m1, m2, ready);
+    const failed = (file: string) => file === ink[m2.head]!.file;
+    const p = draw(m1, m2, failed);
     expect(p.heads).toEqual([heads[m2.head]!.file]);
     expect(p.files).toContain(ink[m1.head]!.file);
     expect(p.files).not.toContain(ink[m2.head]!.file);
-    expect(p.optional).toContain(ink[m2.head]!.file);
+    expect(p.ink).toEqual([ink[m1.head]!.file]);
     const missing = ok(planFlash(flashes.frames.nearfall, m1, m2, heads, { ...o, ink: { [m1.head]: ink[m1.head]! } }));
     expect(missing.plan).toEqual(p.plan);
-    expect(heads2(draw(m2, m1, ready).plan.steps).map(s => s.head.file)).toEqual([ink[m1.head]!.file, heads[m2.head]!.file]);
+    expect(heads2(draw(m2, m1, failed).plan.steps).map(s => s.head.file)).toEqual([ink[m1.head]!.file, heads[m2.head]!.file]);
   });
 
   it('leaves inserts headless and keeps every original turn on the wide frames', () => {

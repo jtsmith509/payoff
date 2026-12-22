@@ -17,6 +17,7 @@ import { RESPONSE_MS, soundTakes } from './show-cues';
 
 export interface PlayOpts {
   plan: ShowPlan; nightLine: string;
+  waitingForInk?: () => boolean;
   frame: (bout: number, frame: number) => FlashPlan;
   finish: ((ctx: CanvasRenderingContext2D, which: 'moment' | 'result', later?: ScheduleCel) => boolean) | null;
   /** A clean undercard decision, painted in the result's own time. */
@@ -230,8 +231,9 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
           const anyNow = () => bt.frames.some((_, f) => drawable(0, f) !== null);
           const wait = (): void => {
             if (ended) return;
-            if (anyNow()) { run(i + 1); return; }
             const left = openedAt + FIRST_WAIT_MS - now();
+            // A ready insert must not spend the first wide shot's chance to get its ink.
+            if ((left <= 0 || !o.waitingForInk?.()) && anyNow()) { run(i + 1); return; }
             if (left <= 0) { end(false); return; }
             later(wait, Math.min(POLL_MS, left));
           };
