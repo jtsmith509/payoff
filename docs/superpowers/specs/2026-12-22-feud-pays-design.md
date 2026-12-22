@@ -48,7 +48,7 @@ Measure with the sameness harness on 100 seeds over 5 years, the same world and 
 
 **The harness counts more than feuds.** A repeat winner counts after wins over an opening top-three wrestler in any bouts, feud or not. This design only reaches wrestlers in a feud with that star, so the 40% row may be out of reach for this step alone. The report must also give the rate for repeat winners who feuded with that rival, beside the full figure.
 
-**The two top rows can conflict with the breakout band.** The 273 run had 1,404 qualifying repeat winners in 440 years. Forty percent of them is 562 top-three finishes, and the whole run had 585 breakouts. Reaching 40% while staying at or below 1.4 breakouts a year means nearly every breakout has to come from a feud rather than a lucky streak. See "For the owner" below.
+**The two top rows can conflict with the breakout band.** The 273 run had 1,404 qualifying repeat winners in 440 years. Forty percent of them is 562 top-three finishes, and the whole run had 585 breakouts. Reaching 40% while staying at or below 1.4 breakouts a year means nearly every breakout has to come from a feud rather than a lucky streak. The owner chose to keep the band; see "The owner's answer" below.
 
 ## Non-goals
 
