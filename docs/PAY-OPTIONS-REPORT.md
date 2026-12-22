@@ -42,7 +42,7 @@ Credit reduced pull weeks by 42 and 13, for **55 fewer** overall. On the booker'
 
 ### 18 picks
 
-Target missed under walk-v1; owner to accept or retune.
+Target missed under walk-v1; the owner accepted the miss ("Accept and ship 271"). No retuning.
 
 Credited trades had 73 more pull weeks than ordinary pay on seeds 1–40 and 52 fewer on seeds 41–80. Across 80 seeds, credited trades produced **1,850 pull weeks against 1,829 at ordinary pay (+21)**. Credit removed 151 of the uncredited trade's 172 extra weeks. Departures rose from 151 to 156, but pay-attributed exits remained at zero. Territory 72 folded at the current ask in week 22 and without credit in week 35. It finished the year with credit.
 
