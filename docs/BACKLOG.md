@@ -1,65 +1,14 @@
 # The Parking lot
 
-Every development idea not yet built lives here, in one list. Each entry has a status line (raised, designed or partly built) and a pointer to its plan, report or decision where one exists. An idea leaves the lot only when the owner picks it up or drops it; built items move to **Shipped** at the bottom. Open items come first in number order, then the Talent follow-ups, then Shipped, also in number order. This file was formerly the backlog, and its entry numbers are kept, so old references ("backlog 57") still resolve.
+Every development idea not yet built lives here, in one list. Each entry has a status line (raised, designed or partly built) and a pointer to its plan, report or decision where one exists. An idea leaves the lot only when the owner picks it up or drops it; built items move to **Shipped** at the bottom. Open items are split into **Short term** and **Long term**, each in number order, with the Talent follow-ups at the end of Long term; **Shipped** follows, also in number order. This file was formerly the backlog, and its entry numbers are kept, so old references ("backlog 57") still resolve.
 
 **December 18 playtest** — See items 101–115 below and the [proposed release order](superpowers/plans/2026-12-18-playtest-releases.md). The sound review belongs to 89 and 100.
 
-## 1. Era attributes as letter grades (raised 2026-11-28)
+## Short term
 
-**Status:** raised — an idea; nothing planned or built
+The next releases. Follow-ups to work already in the game, fixes and polish from playtests, audits and reviews, and features with a concrete next step on the 1952 game as it stands. Three items here also carry longer parts: 5's desktop build for Steam, 100's larger bets (E) and some of 117's reviews belong with Long term when they come up.
 
-Each era (and possibly each territory or promotion) carries letter-graded attributes describing its audience, for example:
-- **Suspension of Disbelief:** how much the crowd buys the work as real (kayfabe strength).
-- **Crowd expectations:** how much the audience values Physicality, Storytelling, Persona, heat and finishes.
-
-These would weight existing formulas (e.g., the phase grade weights in match quality, the appeal terms, buzz from finishes) by era, so the same wrestler draws and rates differently in different eras. They also give the news media and inbox (design doc §23) data to talk about.
-
-*Caution from the Codex design audit (2026-11-28):* a single Suspension of Disbelief grade (and design doc §7's era-only kayfabe assumption) would flatten very different reactions into one number. Skeptical fans could still enjoy a feud; an exposure story hurts trust in the promoter more than interest in the show. Grade the era's defaults, but let towns and outlets vary around them (item 7).
-
-## 2. Show time as a limiting resource (raised 2026-11-28)
-
-**Status:** partly built — the hard running-time limit is in (D116, O105) and the booker's cards fit it (I233); running times by era and promotion size, entrances, intermission and planning lengths to the time remain · D116
-
-Every show gets a fixed running time, set by era, promotion size and show type (house show vs TV vs big show). The booker must fit everything into it:
-- match lengths (which already drive quality through t_opt and stamina, spec §4.6);
-- segments: interviews, announcer segments, backstage segments, promos.
-
-The booker allocates minutes and can't go over. This turns time into a real tradeoff alongside focus, production and hype (spec §4.7), and gives backstage segments a real cost and value.
-- *Started (D116, O105):* a hard running-time limit per show type (loop 100 minutes, big show and tentpole 130; matches plus 3 minutes per promo). Still to come: running times by era and promotion size, entrances, intermission, and the booker planning lengths to the time available.
-
-## 3. A first-class name and place generator (raised 2026-11-28; started in parallel with step 8)
-
-**Status:** partly built — ring names are wired in (D118, engine 0.15.0); legal names, town, venue and promotion names, and show, event and feud names remain · `packages/engine/src/gen/naming/`
-
-The generator should produce high-quality, varied names that fit their characters: people, ring names, nicknames, arena and venue names, promotion names, show and event names, and match and feud names. Rules:
-- **A name must fit the character's own biography and chosen ring name** (family origin, region, era). Mixed-heritage names are allowed when the biography supports them; what's rejected is a name that contradicts its own biography. (Reframed 2026-11-28 after the Codex design audit, D87: the earlier rule, "coherent first and last names, e.g. never 'Jose Wong'", would have rejected real mixed-heritage names on sight.)
-- Keep a person's identity separate from his billed persona and from how the crowd receives it.
-- Never use real people or real organizations (no real wrestlers, promoters, promotions or named arenas).
-- Invented organizations and regions are fine; real cities may be used.
-- Not repetitive across a world or across worlds.
-
-Status: the module (`packages/engine/src/gen/naming/`) is merged. **Ring names are wired in (D118, engine 0.15.0):** every wrestler is billed under a generated ring name, distinct in his territory, with his legal name kept on the record. Still to wire: legal names (`gen/names.ts`, which would move results), town, venue and promotion names (O27), and show, event and feud names.
-
-## 4. Talent recognition as a graded, growing skill (raised 2026-11-28)
-
-**Status:** raised — the design questions are open; nothing built · D87
-
-A letter-graded "talent scout" / "talent recognition" skill that reduces the fog of war, alone or combined with other skills.
-
-- **What it does:** shrinks estimate error (spec §1.6). It could act on the estimate error σ directly, speed up how fast an observer learns from watching (n_obs), or extend to hidden values estimates don't cover today (ceilings, potential; ceiling inference is M1b).
-- **What it is (reframed 2026-11-28 after the Codex design audit, D87):** skill at *judging evidence*: how much an observer learns from a given match, reference or rumour, how well he discounts interested or second-hand sources, and how much he knows that a piece of evidence can't tell him (a short TV bout shows crowd connection, not stamina or reliability).
-- **How it develops:** with exposure and experience (matches watched, references weighed, territories worked), **never** by checking guesses against the hidden ceiling. The earlier idea (it grows when an underrated wrestler you pushed proves you right) is dropped: scoring a scout against hidden truth turns progression into an oracle that leaks true values, and confuses successful development with successful scouting.
-- **Hooks in M1a:**
-  - the estimate model (`core/belief.ts`): σ0 = 20 × (1.2 − skill);
-  - the owner's and booker's Talent Evaluation grades, which are fixed in M1 (spec §2.4);
-  - the disclosed facts (O88): each received fact can inform specific attributes, weighted by access, source and relevance (see item 7).
-- **Design questions:**
-  - who holds it (owner, booker, a new scout role);
-  - which attributes each kind of evidence can inform, and how much;
-  - whether it can be gamed;
-  - how it interacts with Talent Evaluation (replace it, or sit on top of it).
-
-## 5. Platforms: web first, desktop for Steam (raised 2026-11-28; plan agreed 2026-11-28)
+### 5. Platforms: web first, desktop for Steam (raised 2026-11-28; plan agreed 2026-11-28)
 
 **Status:** partly built — the web version is built and hosted (I147; the public demo, I232, I279); the desktop build for Steam remains · `docs/HOSTING.md`
 
@@ -85,242 +34,7 @@ Build the game once with web technology and ship it two ways: a browser version 
 - Keep Steam-specific features (achievements, cloud saves) behind an optional platform layer, so the web build runs without them.
 - No accounts or backend needed for either phase. Only shared leaderboards or online features would need one (for example Supabase's free tier). A custom domain is optional (about $10–15 a year).
 
-## 6. Territory-era fidelity (from the Codex design audit, 2026-11-28)
-
-**Status:** partly built — some pieces landed elsewhere (stipulations and draws in the engine, I176; a national star's visiting dates in Three Saturdays, item 62); the booking office as a business relationship, talent moving through trust, the visiting champion, local terms, locker-room credibility and social history remain · the Codex design audit, 2026-11-28
-
-Codex audited the design against how the territory era worked. Its verdict: the touring loop, nightly settlement, local goodwill and the split between the planned finish and what happens in the ring are a strong foundation. The essential loop it named is to keep a town's date, assemble a card people will pay for, deliver what was promised, and keep enough goodwill and trust to return. Gaps, by milestone (confidence as Codex rated the history):
-
-- **The booking office as a business relationship** (missing; high). One recurring date agreement and one outside booking contact, each bringing decisions by call or letter: a visitor offered, a return booking demanded, a venue reconsidering the date. *First beta;* full alliance and rival simulation later.
-- **Talent moves through people, dates and trust** (underdeveloped; high). Introduce one prospect through a named referral (*owner prototype*). Then outside offices offer "three dates, terms and a reference" with a reply deadline; departures get a cause the owner could learn; keeping your word decides whether a contact calls again (*first beta*).
-- **The visiting champion as a scarce date** (underdeveloped; high). A one-night visit with fee, date, opponent approval and a protected result, built around a credible local challenger; title recognition can differ by market. *First beta, after the local belt works.*
-- **Gimmicks and match variety** (misdeveloped; high for existence, medium for frequency). Angles with a public action and consequence (a challenge, an advertised stipulation, a promised rematch); the booker proposes the presentation and the announcer sells it (*owner prototype*). One tag format and time-limit draws or falls; a bout's announced time limit is a promise to the audience, separate from total show time (item 2). Managers and divisions as regional attractions (*first beta*).
-- **Local variation in pay, travel, venues and commissions** (underdeveloped; medium). Keep today's settlement as a scenario default, not as a claim about period practice. Add one consequential venue term, a visiting worker's negotiated minimum, and a jurisdiction rule where relevant (a commission notice can change a referee, impose a fee or affect a date). *First beta.*
-- **Locker-room credibility is not cooperation** (underdeveloped; medium). Separate who can handle a legitimate contest, who is trusted to protect a colleague, and who reliably honours a finish. A peer reference or conflicting locker-room account behind one booking decision (*owner prototype*). Avoid a universal toughness grade or making coercive discipline the default route to a reliable roster.
-- **Social history and access** (missing; high). Original workers, promoters and fans with agency and credible access constraints; documented barriers placed on institutions, venues and routes, not on people's abilities. Women and Black performers present in the era, not erased by a narrow starting roster. *First beta.*
-
-Codex's sources (period newspapers, court records, archive finding aids) are cited in its audit report of 2026-11-28.
-
-## 7. Information channels and the owner's view (from the Codex design audit, 2026-11-28)
-
-**Status:** partly built — the three-channel incident is built (D89–D92, O91–O94); the period channels, beliefs that update on receipt (M1b) and reach and consequences (first beta) remain · D85–D92
-
-The audit's main finding: Payoff models the economics of touring but not how a territory learns what happened. Decided so far: disclosed facts in M1a (D85, O88), Do Business as a band plus dated record for the player (D86, O89), early TV as a footprint (D88, O90). Still to build, by milestone:
-
-- **Owner prototype: three channels for one incident.** *Built 2026-11-28 (D89–D92, O91–O94, `pnpm sim incident`).* Channels as data (era and market availability, sender and recipients, reach, delay, claim types, reliability by claim type, editorial bias, framing). An item = source + claim + fact reference + published and delivered times; prose rendered from the item. One fictional no contest should produce: the sports page (no decision, the promoter's announced rematch), the booker's memo (the planned finish, who saw the deviation, the decision needed), and a phone message from another office with a conflicting account. At least one choice must matter before more channels are added. Player and AI owners get the same permission and receipt rules.
-- **Period channels to model:** live show and word of mouth; locker-room talk and the road grapevine; booking-office calls, letters and telegrams; the newspaper sports desk, the paid ad and the arena program (three sources: two promoter-controlled, one independent); wrestling and boxing periodicals (promoter-published ones are publicity); local radio and early TV; commission notices. Insider newsletters belong to later eras.
-- **M1b: beliefs update on receipt.** Each received claim informs specific attributes, weighted by firsthand access, source reliability, relevance, age and corroboration. A story repeated by several outlets counts as one originating report. Old estimates are marked stale. Mail arrives before owner decisions, urgent messages at the show boundary, post-show coverage before the next affected booking. A report can change a future choice, never a gate already counted.
-- **First beta: reach and consequences.** Advance coverage of an attraction adds awareness in the towns it reaches. A credible reference changes a worker's willingness to accept terms. A rumour moves an estimate or prompts a conversation; Promoter Loyalty changes only when the worker hears the claim or experiences the conduct himself. An exposure story separates interest in the show from trust in the promoter. One incident is charged once, however many outlets reprint it.
-- **What the owner never sees:** exact ceilings, private thoughts, hidden relationships, unseen incidents, the probabilities the simulation used. Star ratings, if shown in playtests, are labelled as game feedback and kept off the in-world sports page.
-- **The web build renders the owner's view from the start** (item 5), with diagnostic truth available to developers only.
-- **Event fields still to add when their systems arrive:** public announcements and corrections (before news depends on them), offers, references, official notices and obligations; billed identity on the date, so old articles keep the right ring name.
-
-## 8. Towns and venues with letter grades and character (raised 2026-11-28)
-
-**Status:** raised — the grades, characteristics and discovery are not built; seat counts and hall rent exist as numbers (D198) · D195, `docs/RENT-PLAN.md`
-
-Every town and every venue gets letter-graded attributes and a few distinguishing characteristics, generated so territories differ: a legendary venue in a small town, a hot wrestling town with a cramped hall, a big city with a dead building. Part of the joy is **discovering** what your territory holds, and what a great venue lets you do even with an ordinary roster.
-
-- **Towns (graded):** size, wrestling appetite (how hot the town runs), spending power, media (a paper that covers wrestling, a radio or TV footprint, O90), rival attractions, and travel distance in the loop.
-- **Venues (graded):** capacity, atmosphere (how much the building lifts a crowd and a match), prestige or legend (history, past great nights), acoustics and sightlines, rent terms and the operator's goodwill (the date agreement, backlog item 6), condition, and availability (other bookings that compete for your dates).
-- **Characteristics:** short tags with mechanical effects, e.g. "the old armory where the crowd sits on top of the ring" (a match-quality lift), "a legendary building" (draws on its name; Prestige grows faster), "a fight town" (loves brawls, punishes dull finishes), "a fickle crowd" (buzz swings wider), "the operator's nephew wrestles" (strings attached).
-- *Under D195 (2026-12-06):* a town's size and travel distance and a venue's capacity, rent and availability are quantities, shown as numbers (population, miles and hours, seats, dollars, dates); the judgments (appetite, spending, media, atmosphere, prestige, acoustics and sightlines, condition, the operator's goodwill) are grades.
-- **Discovery:** grades are revealed through play (the town and the venue as estimates that tighten with shows run there, like the fog of war on wrestlers), so finding out your small-town hall is a legendary building is a moment.
-- **Hooks in M1a:** towns already have population, capacity, buzz and popularity (§5); venue atmosphere could feed match quality (a build or booth-like multiplier, §4.6) and the draw (appeal, §5.2); the per-town goodwill and the Codex audit's "keep a town's date" loop (backlog item 6) are the natural home for operators and rent terms; the name generator (item 3) supplies venue names.
-- **Design questions:** how many attributes are worth showing; how big a venue's edge may be against the roster's (a great building should matter, never decide); whether venues change over time (a fire, a renovation, a new operator); whether a promotion can move a town to a better venue, and at what cost.
-
-## 9. Statistics and records: cards, wrestlers, the promotion (raised 2026-11-28)
-
-**Status:** partly built — the Records section is built (item 42 in Shipped: I200, I221); full statistics for cards, wrestlers, pairs, towns and staff remain · `docs/RECORDS-PLAN.md`
-
-Keep and show rich statistics, as a way to track performance and as part of the fun: the record book of your territory.
-
-- **Cards:** every card your promotion has run, sortable by the average star rating of its matches (and by its best match, attendance, gate, number of 4★+ and 5★ matches). The best cards of the year, the decade, the promotion's history.
-- **Wrestlers:** career and by-year records. Average star rating of the matches he's been in, best match, 4★+ and 5★ counts, win–loss by finish (clean, DQ, count-out, no contest), main events worked, title reigns once titles exist, Star Power peak, money drawn as a main-eventer.
-- **Pairs and feuds:** the best pairings by average stars, the hottest feuds (peak heat, weeks to blowoff, the blowoff's rating and gate).
-- **Towns and venues:** best-drawing towns, the best matches in each building (ties in with item 8), sellout streaks.
-- **Staff:** the booker's cards by average rating, the announcer's sells, the owner's year-by-year books and Method B scores.
-- **Leaderboards and milestones:** personal and promotion records ("first 5★ match", "best card ever") feed the milestone system (design doc §23) and, later, shared leaderboards (§20).
-- **What players see vs. the truth:** star ratings and records shown to the player follow the information rules (O88, O97). In-world sources (the paper, the programs) report results; ratings are labelled as game feedback. The developer view keeps exact values.
-- **Already within reach:** a full trace (`sim run`) writes every match with its stars (`matches.csv`), every show (`shows.csv`) and every wrestler's weekly state (`characters.csv`). A first version is a `sim stats` command or a harness report over those files, with no engine change. The game version needs a stored, queryable history: append-only per-match and per-card records kept with the save, never recomputed from the world.
-
-## 10. Promotion reputation, per town (raised in the design interview, 2026-11-28; D98)
-
-**Status:** partly built — the per-town value and its effects are built (O103); the letter grade, losses on exposure and gains over a longer horizon remain · D98
-
-A letter grade for each town: how far its fans trust the promotion to deliver what it advertises. It is separate from popularity, which measures how much they like it. It falls when an overhyped show disappoints (a big event budget, then a weak card) and when the business is exposed (D104, G7). It rises when the promotion keeps its promises. It works with the event budget's promotion share (D98) and the town and venue grades (item 8).
-- *Built (O103):* the per-town value, promise vs delivery, and its effects on promotion and demand. *Still to come:* showing it as a letter grade to the player, losses when the business is exposed (G7), and gains from keeping promises over a longer horizon.
-- *Raised while building it:* the tentpole usually sells out its 4,000 seats at the loop price, so promotion on the night is mostly wasted. A separate tentpole ticket price (a big night costs more) would let a big promotion budget pay through the gate.
-
-## 11. Crowd fatigue, set by era (D99)
-
-**Status:** raised — the era setting is not built; within the 1950s, repeats are now charged by a town's repeat cost (I252) and the settled-pair memory (D188) · D99
-
-Repeated matchups lose their edge (one seed's red-hot loop feud produced 414 5★ matches in 30 years, I106). How fast crowds tire is an era attribute (item 1): 1950s crowds tolerate repeats, later eras much less.
-
-## 12. Media as the player's window (D100, C6)
-
-**Status:** partly built — the Courier, the Inbox and the week's results carry results to the player; full show coverage across channels is not checked · D100
-
-Media are the primary way the player learns what happens, beside his own rosters and clipboard. Across channels, every match result is covered and whole shows are described: promos, angles, the night's story. Backstage matters still travel only through those who could know (O88, O97). Ratings shown to the player are a fictional critic's fallible estimate (D99, B4).
-
-## 14. Falls and time-limit draws (D104, G3)
-
-**Status:** partly built — falls, draws and the four stipulations are on the card for every new game (D207, I306, engine 0.63.0); tag teams, mask and hair matches, and the crowd's memory of predictable finishes remain · D150, D207
-
-Best-of-three falls and time-limit draws come before tag teams: simple multipliers on quality and draw that also absorb card time (with item 2, show time).
-- *Planned (D150, 2026-12-03):* time-limit draws, two out of three falls, no DQ / Texas death, the steel cage and loser leaves town, at big shows only (draws on any card), with a fading lift for overuse. Mask and hair matches follow once a mask is part of the wrestler.
-- *Step 1, the engine, done (I176, engine 0.22.0):* the rules, lifts, freshness, draws and loser leaves town with the return.
-- *Steps 2–3, done (D207, I306, engine 0.63.0):* the finishes rules on every new game; the booker books draws (8.8% of bouts), falls (47.9% of main events, scored 2–1, 2–0 or 1–1) and the other three stipulations on big-show blowoffs, with Iowa 1950–58's habits; the builder's Stipulation step, the draw and the fall score; every result surface words them; the two warnings; the storylines' goals retuned. Falls doesn't fade on the loop under the rules.
-- *Next (with item 71's project 4, crowd taste and freshness):* the crowd remembers predictable finishes: a town that sees the same finish or format week after week tires of it, and a fresh one lifts. D207 left it out; falls' freshness counts big shows only until then.
-- *Next:* a Codex packet for 0.63.0 (D150's step 4); tag teams (with item 6's tag format); mask and hair matches once a mask is part of the wrestler.
-
-## 15. Learn from organizational sims (D106, I3)
-
-**Status:** raised — a survey still to do
-
-Survey other organizational sims for features they share and for how they support accomplishments and consequences. The goals: lots of accomplishments, hyper-realism, and events with lasting consequences, with the depth people love in GTA6 as the reference.
-
-## 16. Crowd character: Mark and Smart grades, per town (raised 2026-11-29; D110)
-
-**Status:** partly built — the Smart grade per town is built (I239, engine 0.36.0); the Mark grade, the drift and how the player learns them remain · D110, `docs/STYLE-PLAN.md`
-
-Two independent letter grades for each town's crowd, on the usual scale (the designer chose independent grades over a single mark-to-smart slider or a mix of fan segments):
-- **Mark:** how far the crowd buys the show. It scales how much heat, faces and heels, angles and Star Power drive the draw and buzz.
-- **Smart:** how far it judges the work. It scales how much stars, match length, screwy finishes and repeated matchups move buzz and reputation.
-- A crowd can be high on both (hot and knowledgeable), low on both (apathetic), or anywhere between.
-- Both drift slowly: with the era (1950s crowds mostly mark; Smart rises in later eras), and with what the promotion feeds them (a diet of angles and screwy finishes, or of long, clean matches).
-- *Ties:* crowd fatigue by era (item 11: Smart crowds tire of repeats faster), promotion reputation (item 10: a Smart crowd sees through hype), exposure of the business (D104, G7: lowers Mark), the town and venue grades (item 8), and media (item 12: the critic writes for Smart fans).
-- *Still to decide:* the starting grades for each town and era, the exact effects and their sizes, how fast they drift, and how the player learns them (likely as fallible estimates, D99 B4).
-
-## 17. Difficulty and the owner's character creation (raised 2026-11-29; extends D102 E6)
-
-**Status:** raised — the levers and their values are undecided · D102 E6
-
-Difficulty may also shape how the player builds their owner. Character points count as a resource, so this fits the ruling that difficulty affects resources only (E6), with separate leaderboards. Ideas to choose from:
-- **How many points** to spread across the owner's grades (Talent Evaluation, Negotiation, Promotion, Financial Mgmt, Locker Room Leadership): generous on Easy, scarce on Hard.
-- **Initial maximums:** a cap on any one grade at the start, so Hard can't open with a 90 negotiator.
-- **Something else:** the floor for untouched grades; how fast grades grow with years in business; whether the archetype is chosen or drawn; how many rerolls of the drawn traits.
-- *Why it matters:* owner skill now moves the books (O102). Negotiation and Financial Mgmt decide whether a weak owner folds (D107, D108), so the point budget is a real difficulty lever.
-- *Ties:* starting cash by difficulty (T8: harder difficulties can start leaner), the playable owner prototype (D102), and the scoring leaderboards.
-- *Still to decide:* which levers, their values per difficulty, and whether hidden traits stay hidden from the player at creation.
-
-## 18. A prequel expansion: carnivals and catch-as-catch-can (raised 2026-11-29; future expansion)
-
-**Status:** raised — an expansion for after the first release
-
-Go back in time from the 1950s start: the carnival athletic shows ("AT shows"), where the house wrestler took on all comers from the crowd, and the catch-as-catch-can and early professional era of the 1910s–1920s, when the line between a contest and a show was still being drawn.
-- **The hook the designer likes:** a modern "pretty boy" (all charisma and look, no shoot skills) wrestles in a carnival in 1928. It's a fish-out-of-water challenge: crowds that came to see a real fight, local tough guys who want a piece of him, and veterans who can stretch him if he fails to earn their respect.
-- **What the era would need:**
-  - a legitimate grappling (hooking, shooting) skill that matters more than Persona;
-  - challenge matches against marks from the crowd, as a draw and a risk;
-  - side bets and gate splits with the carnival owner;
-  - kayfabe guarded hard (exposure is ruinous);
-  - travelling with the show, not a fixed loop of towns.
-- **How the modern wrestler fits:** as a scenario (D102 E5: scenarios with win conditions) or a mode: a character from a later era's grade profile dropped into an earlier era's crowds.
-- *Ties:* era attributes (item 1), crowd character (item 16: carnival crowds are deep Mark, with no Smart fans), territory-era fidelity (item 6), the era data model (D105 H2), and promotion reputation (item 10: a carnival lives on its word).
-- *Status:* an idea for after the first release. Nothing to build now, but H2's data model should leave room for eras before the 1950s.
-
-## 19. Gimmicks that grow with the eras (raised 2026-11-29)
-
-**Status:** raised — an idea; gimmick types should be era data (D105 H2)
-
-Gimmicks should change over time: more kinds of gimmick, and more complex ones, era by era. Item 6 covers angles and match variety within the territory era; this item is about how the gimmick palette itself grows.
-- **Early (carnival and catch era, item 18):** little or no gimmick; the draw is the contest. At most a billed origin or title ("the Terrible Turk", "champion of the county").
-- **1950s (the starting era):** simple, broad characters: the clean-cut hero, the villainous foreigner, the masked man, the flamboyant showman, the brawler. One trait carries the character.
-- **Later eras:** layered gimmicks (a persona with a backstory, entrance, catchphrase and props), managers and stables, tag identities, characters that turn and evolve over years, and eventually meta and reality-based characters.
-- **How it could work:** each era unlocks gimmick types (data, not code), each with how complex it is to pull off (it needs Persona, Creativity and the booker's support), what it draws, and how it ages. Crowds react by era and crowd character (item 16): Mark crowds buy a simple gimmick; Smart crowds reward a complex one done well and punish one done badly.
-- **Fit with the prequel (item 18):** a modern performer's complex gimmick could fall flat, or look like the future, in an era that hasn't seen it.
-- *Ties:* era attributes (item 1), crowd character (item 16), crowd fatigue (item 11: gimmicks wear out too), the name generator (item 3: gimmick names), and the era data model (D105 H2).
-- *Status:* an idea; nothing to build yet. H2's data model should treat gimmick types as era data.
-
-## 20. Objects characters carry (raised 2026-11-29)
-
-**Status:** raised — an idea; nothing built
-
-Items a character carries that give a buff, bonus or multiplier.
-- **Examples:** a title belt (draw and Star Power while held), a manager's cane or a foreign object (heel heat, at the risk of a DQ or a blown finish), a mask (persona and mystique, at stake in a mask match), a robe or other ring gear (entrance appeal), a lucky charm (a small, superstitious edge in the dressing room).
-- **Shape:** each object has an owner, what it modifies (which formula term, by how much), conditions (only in the ring, only when seen, only for heels), and whether it can be lost, stolen, won or broken. Objects with stories (a stolen belt, a torn-up mask) are angles in themselves.
-- *Ties:* gimmicks by era (item 19: what objects an era allows), angles and stipulations (item 6), the local and visiting champions (item 6), and milestones (D102 E7: small, non-compounding boosts, which objects should respect).
-
-## 21. Show production budgets: pyro and the rest (raised 2026-11-29)
-
-**Status:** raised — an idea; the weekly production dial still stays at normal
-
-Spend on what makes a show feel bigger: in the 1950s lighting, a ring announcer, an organist or band, ring entrances and the building's dressing; later, entrance music, video, staging and pyro.
-- **Shape:** a per-show or per-event production budget, generalizing the December event budget's production share (O103) to any show. Diminishing returns, an era-gated menu (no pyro in 1955), and effects split between match quality on the night, crowd appeal and buzz.
-- **Today:** a weekly production dial (low/normal/high) exists but stays at normal. This would replace or extend it.
-- *Ties:* the event budget (O103), venue grades (item 8: what a building can stage), promotion reputation (item 10: a lavish show sets a bigger promise), crowd character (item 16: Mark crowds love spectacle, Smart crowds less so).
-
-## 22. More mega events: pay-per-views and the like (raised 2026-11-29)
-
-**Status:** raised — an idea; nothing built
-
-Big events besides the annual December tentpole.
-- **By era:** a summer spectacular or outdoor stadium show (any era), closed-circuit broadcasts (from the 1960s), pay-per-view (from the 1980s), and later a calendar of named events.
-- **Shape:** generalize the tentpole: any big event gets its own build window, saved feuds, event budget (production and promotion, O103) and promise to the crowd. More events dilute each one (crowd fatigue, item 11) and crowd the booker's feud calendar; broadcast events add revenue beyond the gate and reach beyond the loop towns.
-- *Ties:* the tentpole's booking (O98, O100), the event budget (O103), early TV as a footprint (O90), media (item 12), and statistics (item 9: event histories and records).
-
-## 23. The promotion's house rules (raised 2026-11-29)
-
-**Status:** raised — an idea; nothing built
-
-Let the owner set the promotion's local rules, within what the commission allows.
-- **Examples:** the count-out length; the time limit and falls (item 14); whether titles change hands on a DQ or count-out; disqualification for going over the top rope, a closed fist or outside interference; how strict the referees are; banned holds (a piledriver ban); tag rules (item 14's tag format).
-- **What they'd change:** how often matches end in DQs and count-outs and how the crowd takes them (buzz and reputation); injury risk (banned holds lower it); how a champion can be protected (no title change on a DQ is the classic territory tool); the booker's options for finishes; and the commission's attention (item 6: a jurisdiction rule can impose a referee or a fee).
-- **Shape:** rules as data with an era-appropriate default set, changed by the owner at a cost in crowd trust if changed too often or too conveniently.
-- *Ties:* finishes and their crowd costs (§4.8, O83), refusals and double-crosses (§4.12: stricter referees make a broken finish harder to cover), crowd character (item 16: Smart crowds notice rule games), promotion reputation (item 10).
-
-## 24. Weight classes (raised 2026-11-29)
-
-**Status:** raised — an idea; nothing built
-
-Give wrestlers a body weight and the promotion weight classes.
-- **Era:** the 1950s already had heavyweight and junior or light-heavyweight divisions and titles; heavyweights drew the biggest houses. Later eras add cruiserweights and fluid divisions.
-- **What it'd need:** height and weight for each character (generated by source and era, changing with age and conditioning); classes with limits, each with its own title (the local belt, item 6) and a place on the card; and rules for matches across classes (credibility, crowd appeal, a David-and-Goliath draw).
-- **Effects to consider:** size and style (a lighter worker's Physicality and stamina, a bigger man's presence in Star Power), draw by class and era, card balance, and the scarcity of top heavyweights as a reason to book visiting champions.
-- *Ties:* character generation (§2), card positions and the booker (§7.2), titles (item 6), the name generator (item 3: billed weights and hometowns), and gimmicks (item 19).
-
-## 25. A Japanese promotion, with American wrestlers on loan (raised 2026-11-29; long-term goal)
-
-**Status:** raised — a long-term goal, after the US game
-
-Run a promotion in Japan and bring in American wrestlers on loan or tour, the mirror of what the design already plans for foreign wrestlers in the US (design doc §18: off-map promotions offering talent trades and loans, "a Japanese promotion proposing an exchange"; the country expansion packs in §1).
-- **The mirror:** the same loan and exchange system works both ways. A US promotion borrows a Japanese star for a tour; a Japanese promotion books American gaijin for a series. Each loan has dates, a fee, terms (who wins, who can't be beaten clean), and the home office's expectations.
-- **What a Japanese promotion would need:**
-  - Tour-based scheduling (named series of shows across many cities, not a fixed weekly loop of five towns).
-  - TV as the backbone of the business from early on.
-  - Crowds that judge differently (crowd character, item 16: more Smart, rewarding fighting spirit and credibility).
-  - Its own hierarchy (seniority and dojo-trained young boys), customs about losing, and the gaijin's role as the foreign invader or rival.
-- **The touring American:** visiting wrestlers come with their own Star Power and grades but a fresh reputation in a new market. How they fare abroad can feed back into their value at home.
-- *Ties:* the visiting champion as a scarce date (item 6), talent moving through people, dates and trust (item 6), the outside world and loans (design §18), era and territory attributes (items 1, 6), crowd character (item 16), weight classes and styles (item 24), and the era data model (D105 H2: countries as data, like eras).
-- *Status:* a long-term goal, after the US game. The loan system the first beta builds for the outside world should be symmetrical, so a Japanese promotion can use it unchanged.
-
-## 26. Ratings judged against the era's expectations (raised 2026-11-29)
-
-**Status:** raised — a design principle for when eras arrive
-
-Crowds judge a wrestler against what their era treats as normal, not on an absolute scale. If the industry standard Persona is about C+ and a wrestler with an A− Persona comes along, he should be a spectacle: far more draw and buzz than the same A− in an era where A− is common.
-- **Shape:** each era (and, within it, each town's crowd) carries an expectation for each grade: the industry standard. What the crowd reacts to is the gap between the wrestler and that standard, with an outsized, convex payoff for standing far above it (novelty) and a penalty for falling well below it (looking dated or amateurish).
-- **Expectations move:** a standout raises the bar. As crowds see more A− performers, the A− stops being a spectacle, so expectations drift up with what the territory and the industry show them. This is a gentler cousin of crowd fatigue (item 11), applied to grades rather than matchups.
-- **Where it would apply:** match appeal and the draw (Persona and Star Power), buzz from match quality (stars against the era's typical card), and reputation promises (item 10: what counts as a big night). It needs care so the star rating itself stays comparable across eras for records and all-time lists (item 9): the crowd's reaction can be era-relative while the logged rating stays absolute, or both are kept.
-- **The fun case:** the modern pretty boy in a 1928 carnival (item 18) is exactly this: an A Persona where crowds expect none, a spectacle, at least until the locals test whether he can actually fight.
-- *Ties:* era attributes as letter grades (item 1), crowd character (item 16), gimmicks by era (item 19: a complex gimmick in a simple-gimmick era), the 5★ calibration (T6, T9: a standout's matches should be the ones that break through), and the era data model (D105 H2).
-- *Status:* a design principle to build in with eras. Nothing to change in the 1950s-only game yet, beyond keeping grade effects in one place so an era baseline can be slotted in.
-
-## 27. The dirt sheet: a media outlet that breaks kayfabe (raised 2026-11-29)
-
-**Status:** raised — waits for a kayfabe measure
-
-When a territory's kayfabe drops low enough, a new kind of outlet emerges: a dirt sheet, a newsletter written by and for insiders and smart fans that reports the business as a business (planned finishes, pay, backstage trouble, who's leaving, which "injury" is a storyline).
-- **What it needs first:** a kayfabe measure for the territory (or each town), which doesn't exist yet. It would fall with exposures (D104 G7: a broken finish reported for what it was, an angle the crowd sees through, a double-cross that makes the papers), with time and the era, and with a Smart crowd (item 16). It recovers slowly when the promotion keeps its secrets.
-- **Emergence:** below a threshold, a dirt sheet starts publishing; it can fold again if kayfabe recovers. Its circulation grows with the Smart share of the crowd and with how much there is to report.
-- **As a channel (O88, O91):** it is one more source in the information layer, with its own reach, delay, reliability and bias. It reports facts the office would rather keep private (a booked finish, a refusal, a payoff, a pending departure), sometimes wrong, sometimes planted. The owner can leak to it, deny it, or try to freeze its writer out.
-- **Consequences:** its reports lower kayfabe further for the readers who see them, and make Smart fans judge harder (promotion reputation, item 10: a hyped show that the sheet already panned). They also make it easier for the owner to learn what other offices are doing, and harder to keep his own plans quiet.
-- *Ties:* media as the player's window (item 12), the critic (D99 B4: a dirt sheet editor is the natural star-rating critic of later eras), crowd character (item 16), era attributes (item 1: Suspension of Disbelief, with the Codex caution about one grade), territory-era fidelity (item 6), and exposure hurting trust in the promoter more than interest in the show (D104 G7).
-- *Status:* an idea for after a kayfabe measure exists. The channel model already supports adding an outlet as data.
-
-## 28. Launch-year occupancy, with headroom (raised 2026-11-30)
+### 28. Launch-year occupancy, with headroom (raised 2026-11-30)
 
 **Status:** raised — the tuning is not done as far as the log shows; status not checked since I138 · I129, I138, `docs/CALIBRATION-REPORT.md`
 
@@ -328,101 +42,25 @@ When a territory's kayfabe drops low enough, a new kind of outlet emerges: a dir
 - **What to do:** tune launch occupancy against the known launch-year peak (D78, O76: year 1 beats the mature territory) so it sits with some headroom below 80%, not on the edge, without touching O106. Candidates: the starting world (roster careers, starting prestige or popularity), not the finish factors.
 - **Codex's reading (I138):** the shipped factor averages 0.980 across non-blowoff pair-weeks, yet stock runs had 2,292 blowoffs against 2,274 with neutral factors. That supports O106 as the cause through the simulation's feedback, without identifying a single driver.
 
-## 29. Settings and dependable keyboard controls (raised 2026-11-30, D132)
+### 29. Settings and dependable keyboard controls (raised 2026-11-30, D132)
 
 **Status:** raised — status not checked; the keyboard part overlaps item 61 · D132
 
 - Text scaling, comfortable and compact table density, and a theme setting that persists. Consistent keyboard behaviour for back, confirm and the common views, with visible focus and no accidental approval from a shortcut.
 
-## 30. Undo for unsubmitted decisions (raised 2026-11-30, D132)
+### 30. Undo for unsubmitted decisions (raised 2026-11-30, D132)
 
 **Status:** raised — status not checked · D132
 
 - "Undo last edit" while drafting (a replaced matchup, a wrong release, a booker fill), and a clear view of what approval will commit.
 
-## 31. Retry from the start of Classic week (raised 2026-11-30, D132)
+### 31. Retry from the start of Classic week (raised 2026-11-30, D132)
 
 **Status:** raised — status not checked · D132
 
 - After the Classic, alongside a full replay, restore the start of Classic week to try a different main event, finish or budget decision. With the decision log (D132 K1) this is a replay to week 50.
 
-## 32. Promotion History and personal bests (raised 2026-11-30, D132)
-
-**Status:** raised — the Records (item 42) are a first slice; finished campaigns and personal bests are not built · D132
-
-- Finished campaigns with the final balance, biggest house, best match and the feud that defined the run; personal bests by difficulty.
-
-## 33. Opportunities from an outside relationship, and a little ceremony (raised 2026-11-30, D132)
-
-**Status:** raised — status not checked · D132
-
-- One recurring outside contact (a venue manager offering a better Saturday date for a particular draw) that creates a real decision against the plan; builds on the venue and outside-booking contacts (item 8 and the owner prototype's outside offices).
-- A bell when the card runs, a crowd swell for a full house, a distinct cue for the Winter Classic; a mute control and a way to skip the presentation.
-
-## 35. A small promotion record book (raised 2026-12-03, D145)
-
-**Status:** partly built — the title lineage (I160) and the Records (I200, I221) are built; naming the promotion and the record of who came, who left and why are not checked · D145
-
-Built alongside D145's feature cycles, as a first slice of items 9 and 32. The owner names the promotion. The record keeps title lineage, the major shows, and who came in, who left and why. Year 2 should remind the player which decisions made their territory distinctive.
-
-## 36. Art from three places in the business (raised 2026-12-03, D152)
-
-**Status:** partly built — step 1 is built (I178), and since then the title-change photo (I212) and the ring shot (D200, I294); the second venue, the clipping in the wrestler's file and the territory map in pixels remain (not checked in detail) · D152, `docs/ART-PLAN.md`
-
-The promotion's posters, the audience's arenas and the local paper's photographs, from the same halls, ring and faces.
-- *Step 1, one complete Harbor City Saturday:* done (I178): the arena in pixels with its before, light, strong and sold-out states against its own seats; the bill with both faces in the promotion's ink; the *Courier*'s photograph of the bout that delivered.
-- *Next:* a second recognisable venue (a squat loop hall with a low awning and one bright window), the first title-change clipping, and the clipping kept in the wrestler's file as career history.
-- *Later:* a ringside shot for an exceptional night (a title change, the Classic's main event), its pose tied to the result; the territory map in pixels with a route dot lighting as each show is recorded.
-
-## 37. Create a Promotion, a second scenario, a small editor (raised 2026-12-03, D153)
-
-**Status:** partly built — hand-built scenarios exist (the Vacant Belt's vacant title, D177, I242) and New Game was reworked (I179, I262); Create a Promotion's identity step, the lean start and the editor are not built, as far as checked · D153
-
-In that order. Create a Promotion: two tested starts (standard and lean), name, initials and a look, the booker's picks or your own draft, difficulty separate. Then a hand-built scenario (a vacant title, a slipping gate, eight weeks to make a headliner), tracking the settings it needed. Then an editor built from them, with checks for an unplayable opening and test play. Every start writes the same versioned record of how the save began, kept in the save.
-
-## 38. Promotion and circuit style (raised 2026-12-04, D158)
-
-**Status:** partly built — the booking and roster philosophies and the Smart grade are built (the style plan's steps 1–5, I236–I240, I242); the touring rhythm's first version is not checked, and the second circuit is item 52 · D158, `docs/STYLE-PLAN.md`
-
-A booking philosophy the booker actually follows (Ring-first, Feud-first, Attraction-led, Balanced; Veteran-led, Mixed, Develop prospects), a touring rhythm for the circuit, and a crowd taste per town (D110's Smart grade first). Planned in `docs/STYLE-PLAN.md`; built after the salary plan's step 3. Its acceptance test and second-scenario step meet item 37's hand-built scenario, and item 16's Mark grade comes after its first Smart towns.
-
-## 44. The Show File's other paper (raised 2026-12-04, I202)
-
-**Status:** partly built — the printed pieces are done (I211, I214–I216); the booking wire, the deal memo, the itinerary and the scrapbook remain · I202
-
-Each big Saturday now has a Show File: the bill as advertised (wall poster and handbill from the same booking), the box office's tally and the Courier's clipping. The Change of Bill slip is built, with the marquee substitution (I211), and so are the Classic's deluxe bill on the same bill data (I214) the ticket and the folded program (D170, I215), and the Courier ad (D171, I216): the printed pieces are done. Later, the office paperwork around a show: the booking wire, the deal memo, the itinerary and the scrapbook.
-
-## 45. Short-lived condition (raised 2026-12-04, D165)
-
-**Status:** designed — waits on a judgment: built only if cards still feel predictable after the booker's jobs and the length range (built, engine 0.29.0) · D165, `docs/BOOKER-PLAN.md`
-
-Form from recent workload and recovery: three long weeks leave a wrestler gassed by Friday, and a week off brings him back. A small bounded variation that tends back to normal, so spells of good or bad form have a traceable cause; permanent grades unchanged. Easy shows the condition and its effect; Normal carries it in the length range and the booker's advice ("Slade looked gassed by Friday after three long weeks"); Hard leaves it to the wrestler, the booker and recent results. Built only if cards still feel predictable after the booker's jobs and the length range (`docs/BOOKER-PLAN.md`).
-
-## 47. Future eras' public face (raised 2026-12-04, D166)
-
-**Status:** raised — the shared interface is to be defined; each era's art comes with its scenario · D166
-
-Keep navigation, hierarchy and booking controls recognizable across eras; change the promotion's public face as the business changes. A television-led era: studio portraits, station cards, taped promos, a broadcast rundown. A cable or national era: livelier show graphics, larger venue profiles, regional comparisons. A modern era: cleaner photography or illustration, event stills, contemporary media. Define the shared interface now; produce each era's art with its scenario.
-
-## 48. Pixel art for consequences and the passage of time (raised 2026-12-04, D167)
-
-**Status:** partly built — the arena reveal (I209), the road and program week turn (I210), the marquee substitution and the title-change photo (I211, I212) and the ring shot (D200, I294) are built; the office, paper and Saturday week turns and the other big-event scenes remain · D167, `docs/ART-PLAN.md`
-
-The Harbor City arena's interior crowd reveal (light, strong, sold out), then a short week turn (the road, a program insert), then punctuation for the biggest events (a marquee substitution, the title-change photo, a feud payoff, an attraction's arrival, the Classic's return, television's ON AIR light). Every scene plays once, can be skipped, sits beside the exact numbers, and obeys one Motion setting. Planned in `docs/ART-PLAN.md`.
-
-## 49. The First Champion (raised 2026-12-04, D168)
-
-**Status:** partly built — the scenario is built (I213, engine 0.30.0); the qualifiers route and Found a Championship in the sandbox (the plan's step 5) remain · D168, `docs/CHAMPION-PLAN.md`
-
-A one-quarter scenario: a territory that has never crowned a champion announces a belt, crowns its first champion, and books the first defense, with a recovery path for a failed crowning. Then Found a Championship in the sandbox. Planned in `docs/CHAMPION-PLAN.md`; built before Wrestling on Channel 6.
-
-## 51. Television changes who has leverage (raised 2026-12-05, D178)
-
-**Status:** partly built — slices 1 and 2 are built (I243, I244, I246, I247); slice 3 (the house split and one real outside offer), slice 4 and slice 5 remain · D178, `docs/LEVERAGE-PLAN.md`
-
-Five slices: feud premises (Cut Him Down to Size, Last Word, The Old Guard); TV Presence and one visible shift in what covered towns pay for; the house split as the owner's decision, with one real outside offer; backstage consequences and Legit in The First Champion; the association and a barnstorming scenario. Planned in `docs/LEVERAGE-PLAN.md`. Slice 1 is built (0.39.0, 0.40.0); slice 2 is built (2a, the engine, 0.42.0, docs/PRESENCE-REPORT.md; 2b, the page). Slice 3 (the house split and one real outside offer) is next, with its own detail pass.
-
-## 52. After the 0.38.0 review (raised 2026-12-05, I245)
+### 52. After the 0.38.0 review (raised 2026-12-05, I245)
 
 **Status:** open — checked 2026-12-15: the Vacant Belt's price lesson is built (the price ladder beside the choice: "$1.75 needs a sellout · $2.00 needs 3,500 paid"); the others are not, and `credibleNewcomer` still picks before checking for a free opponent · I245
 
@@ -437,19 +75,13 @@ The review's findings are fixed in I245. These are its suggestions that change h
 - **A second circuit with one difference:** smaller regular halls and a scarce large Saturday date, the weekly schedule kept. The owner decides which feud gets the room, how long to build it and what price the gate can stand. Defer per-town loop cards, changing the number or order of shows, the scenario editor, a Mark grade and crowd drift until players can explain Millbrook against Harbor City from the booking screen.
 - **A monthly wrestling magazine (working title *Mat & Arena*):** one cover story and a short Around the Territories spread, delivered to the Inbox and kept in the Books; a public voice (billed results, announced cards, a correspondent's report, dated and attributed), apart from the booker's private read and the office's files. First issue for the Vacant Belt: the departed champion on the cover, a dispatch from his new office, a Harbor City sidebar on who fills the vacancy, and one lead that opens an existing file. Its look: an oversized halftone portrait, a condensed masthead, one accent colour an issue. Test: after reading it, does the player open another promotion's file or change a plan?
 
-## 53. The office's paper (raised 2026-12-05, D179)
-
-**Status:** partly built — slice 1 (the check and the envelope, I248) is built; slices 2–5 remain · D179, `docs/PAPER-PLAN.md`
-
-One wrestling night from both sides of the curtain: the payoff check and pay envelope, the office's memo, the booker's marked-up card, a ticket for every town, feud clippings in the scrapbook. Planned in `docs/PAPER-PLAN.md`. Slice 1 (the check and the envelope) is built (I248); slice 2 (the bookkeeper's memo, only when a rule fires) is next, after a harness counts how often each rule fires over a season.
-
-## 54. This Week in the Books' hand (raised 2026-12-05, D180)
+### 54. This Week in the Books' hand (raised 2026-12-05, D180)
 
 **Status:** partly built — the shared rules and slice 1 are built (I249), and Cards as a running order followed (D191, I263); Feuds, the title screen and New Game, Roster, and the gate report and Inbox remain, as far as the log shows · D180, `docs/SHEET-PLAN.md`
 
 The designer's review of 0.41.0: make This Week and Cards read like the Books. Six slices: the shared rules with the results line and the Office as one sheet (editable until Run); Cards as a running order; Feuds; the title screen and New Game; Roster and square portraits; the gate report and the Inbox. Planned in `docs/SHEET-PLAN.md`. The first release (the shared rules and slice 1) is built (I249); Cards as a running order is next. Follow-up: keep the held Cards in the save, so a reload while the Office is reopened keeps the owner's bouts.
 
-## 55. Close the small gaps (raised 2026-12-05, D181)
+### 55. Close the small gaps (raised 2026-12-05, D181)
 
 **Status:** partly built — release 1 is built (I250); releases 2 and 3 remain (I264 has since made saves say where they resume) · D181, `docs/FINISH-PLAN.md`
 
@@ -459,7 +91,7 @@ A playtest of 0.41.0: close the places a player wonders what just happened, whet
 - **Release 2:** saves you can see, the kept place (with the bout record from the Books' week report), a keyboard booking.
 - **Release 3:** staff notes, the last result beside the next booking, quiet screens.
 
-## 56. Feuds that develop, and what the engine can see (raised 2026-12-05, D182)
+### 56. Feuds that develop, and what the engine can see (raised 2026-12-05, D182)
 
 **Status:** partly built — releases 1–3, the interaction map (I251–I254) and feuds that grow (I309) are built; title history in demand and the waiting items remain · D182, `docs/VARIETY-PLAN.md`
 
@@ -473,7 +105,7 @@ Two reviews: the planner books every feud the same way, and the engine reads lit
 - **Then:** title history in demand.
 - **Waiting, each with a matched-seed test:** price sensitivity by town and card; short-term fatigue; a second route per premise; a town's familiarity-then-fatigue curve and per-town readiness.
 
-## 57. Who says it (raised 2026-12-05, D183)
+### 57. Who says it (raised 2026-12-05, D183)
 
 **Status:** partly built — the text pilot shipped (`docs/TEXT-PLAN.md`, I300), and the Office's plans said once (I301); rollout slice 2 (the other scenarios' opening screens: Road to December, Channel 6, First Champion, Vacant Belt, Television Bids) is paused mid-design: the Bids letters option (a) chosen; still open whether the scenarios share one layout or get per-scenario rewrites · `docs/TEXT-PLAN.md`, I300, I301
 
@@ -486,7 +118,7 @@ Facts in the interface, judgment in the characters' voices, mechanics on demand 
 - **Next:** the booker's reasons in the week's own terms ("Keller gets out on a foul. Save the clean finish for Saturday."); a line when a planned payoff slips ("Settle Keller–Phantom Saturday"); the accountant's voice for the gate in the results.
 - **Then:** the same editing pass, screen by screen, with the sheet slices (Feuds, Roster, the Books, the Office).
 
-## 58. Channel 6's numbers beside the decisions (raised 2026-12-05, D184)
+### 58. Channel 6's numbers beside the decisions (raised 2026-12-05, D184)
 
 **Status:** partly built — items 1–2 are built (I256, with the station's letters in I257); items 3–5 remain · D184
 
@@ -497,7 +129,7 @@ A playtest of Wrestling on Channel 6 (0.45.0): put the answers beside the decisi
 - **4:** Review broadcast → Set broadcast → Run the week; Stan's line on the set before leaving Cards; audience, live-gate effect and interview together in the picker.
 - **5:** "Pilot terms confirmed"; recording and air dates on the letter and the rundown, in 1952's words (a live telecast, a filmed kinescope).
 
-## 59. A year from scratch: the booking's memory and the office's screens (raised 2026-12-05, D185)
+### 59. A year from scratch: the booking's memory and the office's screens (raised 2026-12-05, D185)
 
 **Status:** partly built — the settled rules are built for new sandbox runs (D187, D188, I260, I261); the booker's and the Courier's lines, the authored scenarios and the other items remain · D185, `docs/SETTLED-PLAN.md`
 
@@ -509,7 +141,7 @@ A playtest of Wrestling on Channel 6 (0.45.0): put the answers beside the decisi
 - **Reserve the main event and the title bout from the feud plan;** and the results credit the owner's main event when the owner moved it (the results said "his main event" after the player put the payoff on top and added the title).
 - **The year-end review as an artifact:** the accountant's close, the title's lineage, the December clipping, Most Improved with before and after; name the critic's and the official stars wherever both appear.
 
-## 60. The Vacant Belt's underdog (raised 2026-12-05, D186)
+### 60. The Vacant Belt's underdog (raised 2026-12-05, D186)
 
 **Status:** partly built — Saturday's price apart from the road's is built (D199, I289, item 67); the prospect's plan, booking Saturday from the shortlist and the champion's rise remain · D186
 
@@ -518,7 +150,7 @@ A playtest of Wrestling on Channel 6 (0.45.0): put the answers beside the decisi
 - **Book for Saturday from the shortlist:** the winner, finish and time open with both names filled in; the faces warning stays.
 - **The champion's rise in the verdict:** Star Power on arrival, after the belt, after each defence, linked to the towns and bouts that moved it.
 
-## 61. Playing by keyboard in a short window (raised 2026-12-06, D190)
+### 61. Playing by keyboard in a short window (raised 2026-12-06, D190)
 
 **Status:** partly built. Only the primary action stays in the Cards' sticky bar in a short window (D191, I263). Version 249 (I382) keeps the draft's help, buttons, sorts and picks clear of the live totals at 640 × 360. See D190 and item 69.
 
@@ -530,49 +162,14 @@ A playtest of Wrestling on Channel 6 (0.45.0): put the answers beside the decisi
 - **The roster at 390px:** name, program and availability at narrow widths, with pay in the talent file (or a frozen name column), so tabbing to pay never hides whose pay it is.
 - *Keep the model:* the talent file and pay envelope focus their titles, and Escape returns to the opener.
 
-## 63. Picture cards (raised 2026-12-06, D194)
+### 63. Picture cards (raised 2026-12-06, D194)
 
 **Status:** partly built — the first pass is built (I265), and the visiting star's guest card came with Three Saturdays (I269); the Classic's two-shot and a new portrait after a change of billing remain · D194, `docs/PICTURE-CARDS-PLAN.md`
 
 - **First pass (built, I265):** the opening series of six and the champion's card; the Show File's Picture cards, the wrestler's printings and the printer's checklist (`docs/PICTURE-CARDS-PLAN.md`).
 - **Later:** the Classic's two-shot of the marquee rivals, a new portrait after a change of billing, and the visiting star's guest card (Three Saturdays, D192).
 
-## 64. Signature moves (raised 2026-12-06, D196)
-
-**Status:** partly built — parked (D203): new games play without the move rules; each wrestler's file names his signature move as information only; old saves keep their moves · D196, D203, I302, `docs/MOVES-PLAN.md`
-
-- **Plan:** `docs/MOVES-PLAN.md`. One move per wrestler; reliability and town-by-town recognition, growing at different rates; Stan's two suggestions for a prospect in the talent file; one road line; the feature-bout call (try it, save it, win with it); the Courier's how-he-won line and the card's billing.
-- **Order:** engine, harness (`sim moves`), page, paper, acceptance; after Three Saturdays.
-- *Engine built (I271, 0.49.0):* the move rules, Stan's two suggestions by style, reliability and each town's recognition, the hit and its lift, the booker's routine, the owner's switch and calls, the blowoff payoff.
-- *Harness run (I272, docs/MOVES-REPORT.md):* the lift set to ×1.08 at full recognition (+0.056★ a matched bout with a hit); a prospect's move reliable in about two months and known in his first town in a spring; no move dominates.
-- *Page built (I273):* the rules on in a new sandbox run; the talent file's move, grades, record and switch; the Office's switch line; the feature bout's optional fourth step (Stan's call, Try it, Save it); the road line in the week's results.
-- *Paper built (I274):* the Courier's how-he-won line; the program's "Famed here for his ..." once the town knows it; the "Master of the ..." picture card after a blowoff won with the move on the owner's call.
-- *Acceptance (I275, browser check 131):* a move switched at the first Office, taught over the spring, wins week 25's blowoff; the Courier, the program and week 30's picture card say so. **Done.** *Authored scenarios (I276, engine 0.50.0):* every scenario's new games start under the move rules; Road's Classic now has to sell out and the First Champion's defense rate 3.25★, which keeps their win rates near the old ones; Channel 6, the Vacant Belt and Three Saturdays keep their bars. **Done.**
-
-### Bringing it back
-
-Built in engine 0.49.0 and 0.50.0 (I271–I276) and on for every new game through 0.59.0. Parked in engine 0.60.0 (D203; the goals retuned without it, I302). The engine's move code, its tests, `sim moves` and `docs/MOVES-PLAN.md` / `docs/MOVES-REPORT.md` are kept. The park's design and plan: `docs/superpowers/specs/2026-12-10-park-signature-moves-design.md` and `docs/superpowers/plans/2026-12-10-park-signature-moves.md`.
-
-What returning it would take:
-- Set `NEW_GAME` in `packages/web/src/scenarios.ts` back to include `moves: true`.
-- Restore the page pieces removed in the park commit (`git show d25f806`): the move's grades in the talent file, the Office's switch, the feature bout's call, the road's lines, the Courier's fall line, the program's mention, the bill's move and the master's card, with the move lines in the report.
-- Drop the `withoutMoves` bars layer in `packages/engine/src/play/scenario.ts` (retune commit 294039e), or retune every scenario's goals again with the moves on.
-- Set the harness defaults back to moves on (commit d77ba9b).
-- Bump the engine version, as the park did (b006c77).
-
-The original build commits (D196):
-- 98ae211 Record the designer's three proposals: the display rule, signature moves, the Television Bids (D195-D197)
-- 1880278 Signature moves, step 1: the engine (D196, I271; engine 0.49.0)
-- 07b8ccf Signature moves, step 2: sim moves sets the lift (D196, I272)
-- 83e856b Signature moves, step 3: the page (D196, I273)
-- f68207a Signature moves, step 4: the paper (D196, I274)
-- e4db5fc Signature moves, step 5: acceptance (D196, I275)
-- 64da464 Move rules in every authored scenario, goals retuned (D196, I276; engine 0.50.0)
-- Merges: bfdc01f (steps 1–3), 46ed979 (steps 4–5)
-
-The park commits: c8fe381 (design), b158b29 (plan), b006c77 (engine 0.60.0: the name without the rules, the `withoutMoves` layer), d77ba9b (harness defaults), d25f806 (the page), 294039e (the goals retuned), 2728b64 (browser checks).
-
-## 65. Grades for judgments, numbers for quantities (raised 2026-12-06, D195)
+### 65. Grades for judgments, numbers for quantities (raised 2026-12-06, D195)
 
 **Status:** designed — the rule is decided and in use (D195); the follow-ups listed here are not checked one by one · D195
 
@@ -583,21 +180,7 @@ The park commits: c8fe381 (design), b158b29 (plan), b006c77 (engine 0.60.0: the 
 - **Star Power across eras:** decide between total drawing reach and standing among contemporaries before any all-time ranking.
 - **Money across eras in the Books:** dollars at the time beside inflation-adjusted dollars, with the base year named; the paper keeps the dollars paid.
 
-## 66. The Television Bids (raised 2026-12-06, D197)
-
-**Status:** partly built — the scenario is built through acceptance (I277–I282), with Easy's advice (D201, I295); the sandbox version (D197's "the sandbox later") remains · D197, `docs/TV-BIDS-PLAN.md`
-
-- **After Channel 6:** a territory that has proved it can produce a local telecast gets two competing offers: accept either, counter on one term, or stay local. A DuMont-style challenger (a dependable early Saturday evening hour, more guaranteed dates, fewer stations) against an NBC-style network (a late half-hour, fewer dates, more markets). The offers are fictional.
-- **Track which stations carry the show and when it airs.** A reliable hour makes a wrestler known in neighbouring towns; a late half-hour reaches farther and gives a reason to try a paid show in a new market. Either deal can cost the home gate if it gives away the rematch.
-- **Prototype:** one authored scenario with two offer letters, a TV listings clipping and the accountant's report on what the deal did for the territory. Plan it after Three Saturdays and signature moves.
-- *Planned (2026-12-06, `docs/TV-BIDS-PLAN.md`):* the designer answered its six choices (D197): autumn with Channel 6 renewed, a sixth town as the new market, the hour's two bouts, one counter, separate endings with a home floor, the sandbox later.
-- *Step 1 built (2026-12-06, I277, engine 0.51.0):* network deals with stations and slots, the hour's second bout, the offers and the counter, the new market (Port Adair) and its Saturday, the scenario's start and judge. Next: the harness (`sim bids`).
-- *Step 2 built (2026-12-06, I278, engine 0.52.0):* `sim bids` over 40 seeds sets money at $28,000, a face at 0.45, the network's fee $1,400 and the counter's bar 22.5. The Classic's floor is its gate against a full house at week 40's price, and the Classic remembers each time the air settled its pairing since the letters, so giving away the rematch costs the home gate (it won 90% before, 58% now). Every choice wins on some seeds (local 25%, the hour 38–68%, the half-hour 40–68%). Next: the page.
-- *Page built (2026-12-06, I280, browser check 132):* the New Game entry and letter; the Office's three letters with the counter, the answer and Port Adair's Saturday; the hour's second bout on the broadcast desk; the Feuds panel with the Classic's line and what the air gave away; the Books' deal line; the finale.
-- *Paper built (2026-12-06, I281, check 132 extended):* the networks' letters in the Inbox (the offers, the answer to a counter, the welcome, the regrets, Channel 6's word) with "Read the letter" on the Office; the Saturday listings clipping on the Feuds panel and at the finale; the accountant's report on the deal at the finale.
-- *Acceptance built (2026-12-06, I282, browser check 133):* on territory 21, each ending is played through the page to its finale and met: the money (the network's half-hour, the booker's picks, $28,842), a face (the hour with the office's prospect talking each week; Professor Rocco Harlan known in four away towns) and Port Adair (the network with its Saturday in week 50 and the main event and biggest star on the air; 2,129 of 3,000).
-
-## 69. After the 0.57.0 review (raised 2026-12-07, I297)
+### 69. After the 0.57.0 review (raised 2026-12-07, I297)
 
 **Status:** open — checked 2026-12-15: the money plan's Classic figure and the last-call advice are not built; of the browser cases, check 128 moves a Three Saturdays date by hand through the Office, and the rest were not found · I297
 
@@ -605,38 +188,7 @@ The park commits: c8fe381 (design), b158b29 (plan), b006c77 (engine 0.60.0: the 
 - **Booking the new market below target at the last call:** the row says how short the house falls; whether the Office should advise booking it anyway (a smaller second ending, the money it brings) is a design question for the user.
 - **Next, in Codex's order:** close the advice and pricing pass with the browser cases still missing (a Three Saturdays date missed or moved by hand, a changed main event against the plan's, through the page; the engine tests cover their checkpoints), keeping the Classic sweep as a diagnostic beside the ordinary-pricing benchmark; then the house split and an outside offer (51); then the keyboard pass (61).
 
-## 71. The universe: one open sandbox with storylines inside it (raised 2026-12-10)
-
-**Status:** designing — the owner's answers so far below; a Codex review of the direction is next, then the design doc for project 1
-
-The owner wants an open sandbox that runs every feature, plus storylines that isolate features, limit time and set goals. The answers so far (2026-12-10 to 2026-12-11):
-- **The sandbox is the game:** every feature live, year after year. A storyline becomes a lens on it later (a start moment, features switched off, a time limit, goals); rebuilding the six storylines that way is a separate, later project.
-- **Moments arise from the state of the world,** not from a menu (Channel 6's sandbox offer, D174, is the model).
-- **A long run is about change:** television grows and then oversaturates, what the fans want shifts, and the work after a few years is keeping the shows fresh.
-- **History's calendar plus the player's choices:** national events happen on schedule in every run (the TV boom, the networks dropping wrestling, the 1956 antitrust decree, the mid-50s slump); the player's choices decide how the territory rides them. Names stay invented; the broad history is real.
-- **The order, approved:** (1) history's calendar, in four phases (Expansion to 1952, Consolidation 1953–55, Disruption 1956–57, Restructuring 1958–59), with homes with a set, stations on the air, the networks' appetite and each town's own path; (2) television's life cycle in the sandbox (Channel 6, more stations, the networks, overexposure); (3) a national promoters' alliance that develops over the run, and a storyline of its own: joining, its politics, the player's rising role, control of talent, its touring champion against a regional one, the decree; (4) crowd taste and freshness (tag teams, juniors, masked men and other attractions; the crowd's memory of predictable finishes, item 14); (5) founding a championship as a sandbox moment.
-- **Open:** how hard the mid-50s downturn bites (read from the owner's notes as real but uneven, to be confirmed). The start year is settled: January 1952, for eight years (item 86, 2026-12-14).
-- **Shipped as part of the "sandbox as default" direction (2026-12-14, D225, I338):** New Game opens on A year from scratch and the six storylines sit behind one Storylines menu; storylines as lenses on the sandbox remains the later project.
-- **The owner's redesign (2026-12-14), item 86:** the sandbox as an eight-year game ending on January 1, 1960; storylines in an area of their own; every feature an Evolution.
-
-## 74. Into the 1960s (raised 2026-12-11)
-
-**Status:** raised — to explore after the 1950s universe (item 71) · ties items 19, 22, 26, 47
-
-A run that crosses into the 1960s, and the decade as a setting of its own: different graphics and paper, different characters and gimmicks, different audiences, and a different scope and context for wrestling (regional promoters breaking from the national alliance, new national promotions, closed-circuit shows, studio television). The 1950s calendar (item 71, project 1) should be built so a later decade can follow it as data.
-
-## 75. The promo editor, with managers and valets (raised 2026-12-11)
-
-**Status:** partly built — release 1 shipped (D211, I314, 2026-12-12): the owner books promos as rows in the running order, each with a speaker (a promo-only appearance allowed), a target, a focus and a tone, before or after a bout. Release 2, managers and valets as speakers, is open; ringside interference (the cane, item 20) later
-
-Today the booker decides every promo on the cards: one per building feud on the loop card, cut by the better talker of the pair, 3 minutes of the show and the week's heat. The owner sees them but can't add, drop or change one; only the TV interview (Channel 6, D166) is the owner's choice. Interviews are also one of the segments a show's minutes go to (item 2).
-
-- **The promo editor:** the owner chooses who talks, at whom, or no promo, with the booker's pick ready, as the TV interview works today.
-- **Managers:** a manager talks for a wrestler who can't, so the speaker's-promo rule (the better talker cuts it) can take the manager's Talk; at ringside a manager brings heel heat and a distraction finish, at the risk of a DQ (the cane in item 20). Managers as regional attractions (item 6) and stables in later eras (item 19).
-- **Valets:** period-true from the late 1940s (a showman's valet in the ring before the bout); a valet lifts the entrance and the wrestler's Look-led draw, and can be part of a premise.
-- **Ties:** item 2 (segments and minutes), item 6 (managers as attractions), item 19 (gimmicks by era), item 20 (the manager's cane), the speaker's promo (D164), the TV interview (D166). The only manager in the game today is the visiting star's business manager in Three Saturdays (D192), who negotiates terms and isn't a ringside character.
-
-## 76. Art direction and portraits, after the UI polish pass (raised 2026-12-12)
+### 76. Art direction and portraits, after the UI polish pass (raised 2026-12-12)
 
 **Status:** partly built — painted portraits shipped (D210, I312, 2026-12-12): the named cast, Stan, a pool of 78 and staff stand-ins, inside the game file; painted scenes, batches 1–3, shipped (D212, I315, 2026-12-12): the arena outside and in, the marquee, the title, the road, the small hall, the four circuit buildings and the Courier's ring, with the game's words on their signs; batch 4, the wall and the paper, shipped (I317, 2026-12-13): the office wall and the champion's frame, the clipping, the Classic's sheet and skyline and the cards' stock. The match finishes painted, layered and composited with the portraits' heads (D213, brief `docs/art/FINISH-BRIEF.md`, approved 2026-12-13), shipped (I323, 2026-12-14): the big night's results show them, with the pixel ring shot as the fallback. Next: type and palette. The scenes' brief: `docs/art/SCENE-BRIEF.md`. The owner's order (2026-12-12): the UI polish pass (done, I311), then this, then the promo editor (75), then the universe (71)
 
@@ -648,7 +200,7 @@ The owner pasted an art-direction review and a second opinion on polish against 
 - **Later in the same direction:** a ringside title screen, the Office as headquarters, a navigation hierarchy, a three-pane booking screen, phone layouts (roster table 1,525px in a 427px column; 18px targets), pacing tiers up to a finale sequence, a victory screen with a season retrospective, sound, records and collectibles.
 - **Second opinion's allocation for the cycle:** UI/UX 35%, art and portraits 25%, presentation and sound 15%, mechanics, balance and bugs 15%, groundwork for later depth 10%; major mechanics frozen meanwhile; then put the polished Road to December in front of 20–50 strangers.
 
-## 78. The mobile milestone (raised 2026-12-13, from the mobile playtest of 0.65.0 · a3945f4)
+### 78. The mobile milestone (raised 2026-12-13, from the mobile playtest of 0.65.0 · a3945f4)
 
 **Status:** partly built — "Protect the card" shipped (I316, 2026-12-13): a stray second tap no longer runs the week, the guided main event keeps the booker's stipulation and length, and Continue returns to the unfinished bout. "The first three minutes" shipped (D214, I318, 2026-12-13): every ordinary week opens on the player's call of the main event, the Office as one line, and the Courier leads with the call. Management at 360 px shipped (D227, I344, 2026-12-15): the Roster, Underpaid, Free agents and Feuds as rows on a phone, the table kept as Compare, a Sort control, a ⋯ menu for a wrestler's actions and a feud's plan as a full-width sheet. Next: fit, the booker's one voice and the next test, each designed with the owner, one at a time, before the universe (71)
 
@@ -660,21 +212,7 @@ The playtest (three campaigns at 360–430 px, Chromium and WebKit with touch) f
 - **The booker's one voice:** the October-versus-November finish (he calls for October 25 and preselects November 22); the Condor–Tully conflict disclosed beside the December recommendation, with "Pin for later" and "End Condor–Tully and start"; a repaired plan kept through an edit and a fill, or the footer's success line replaced at once with "2 plans need review".
 - **Next test:** five new players on real iOS Safari and Android Chrome book a finish and explain it; four of five unaided within three minutes; no unintended week advances; again after a phone lock and with larger text.
 
-## 80. Two voices: the TV commentator and the ring announcer (raised 2026-12-13)
-
-**Status:** open. The owner (2026-12-13): the commentator on television and the ring announcer in the arena should be
-distinct personalities, each with art.
-
-- **The ring announcer** works the house: introduces the bouts, reads the decisions and the time, and is heard by the
-  crowd in the building on every card.
-- **The commentator** calls the action for the viewers on the broadcast (Channel 6, the bids' stations): those words
-  belong to the televised hour, not the house.
-- Each is a named character of the era with a portrait in the game's painted style, a voice of its own in the copy (the
-  announcer formal and brief, the commentator conversational), and a place on the screens where each speaks: the announcer
-  in the arena and the results, the commentator in the broadcast rundown and the Courier's TV lines.
-- Not decided: whether either is hired or paid, changes over a career, or affects anything beyond the words.
-
-## 81. Promos that open and close the show earn something of their own (raised 2026-12-13)
+### 81. Promos that open and close the show earn something of their own (raised 2026-12-13)
 
 **Status:** built (D218, I329, engine 0.66.0, 2026-12-14): the owner chose (2026-12-14) to build the rules now, ahead of
 the promo card redesign, which may restyle them. The owner (2026-12-13) had chosen that the show's opening and closing
@@ -686,29 +224,7 @@ promos carry only a promo's own effects in their first release (option A), with 
 Both are new rules, so they need the promo harness to size the lifts and a check that the booker's use of them doesn't
 move the season's calibration.
 
-## 82. The television show: production, the network's notes, and stars made on TV (raised 2026-12-14)
-
-**Status:** open; belongs with the game hub's step 4 (television-style big moments) and item 80 (the commentator). The
-owner (2026-12-14): "more communication/production/art related to the TV show. Maybe a highly rendered screen showing
-the cameras, feedback from the network on how the show is doing, but designed to give you information that's useful.
-TV feedback should be how you know more about your stars. And stars that make it on TV should get a noticeable bump."
-
-- **The production screen:** a painted, highly rendered view of the televised hour (the cameras, the booth, the
-  floor), in the hub's poster look, shown on broadcast weeks.
-- **The network's notes as information, not decoration:** the station's feedback on how the show did, worded so each
-  note tells the player something they can act on (who came across, which segment lost the audience, what the station
-  wants more of).
-- **Television as scouting:** the network's notes are how the player learns more about their stars. A wrestler seen on
-  the broadcast is read more sharply afterwards (today's TV Presence and talk reads are estimates through the office,
-  `EstimateBook`); the notes narrow those reads, so putting someone on TV is also how you find out what they have.
-- **A noticeable bump for stars who make it on TV:** a wrestler featured on the broadcast gains visibly, beyond today's
-  gradual TV recognition by town, and the player sees the gain named (the Courier, the Talent File, the hub's tiles).
-  This is a rule change: it needs a harness to size the bump and a check that it doesn't move the scenarios' calibrated
-  goals.
-- Not decided: which stations and scenarios get it (Channel 6, the bids' stations, the sandbox), how big the bump is and
-  what it raises (recognition, Star Power, draw), how much a note sharpens a read on each difficulty, and the art brief.
-
-## 83. Watch the week play out: results one at a time, with flashes of the match (raised 2026-12-14)
+### 83. Watch the week play out: results one at a time, with flashes of the match (raised 2026-12-14)
 
 **Status:** shipped (D223, I333): after Run on a big Saturday the night plays bout by bout with the painted flashes and sound, ending the ring moment's bout on its painted finish, then the Show File, then the results. Still open: commentary over the frames (item 80) and a Watch again for a past night. A presentation layer until the in-ring game exists. Sound for it is ready: the item 89 library
 (`packages/web/art/sounds/`, the owner chose the recorded B set). The owner (2026-12-14): "explore slowing each
@@ -738,7 +254,1457 @@ images that fade in every few seconds, that way you can build some anticipation 
 - **Ends when** the in-ring variations of the game are built: then the bout is played or watched for real, and this
   becomes their replay.
 
-## 84. One event system: every interruption, offer and decision built the same way (raised 2026-12-14)
+### 91. After the 0.66.0 playtest: trust first, then a booker who knows the story (raised 2026-12-14)
+
+**Status:** built (proposal A); B and C approved, planned. From the owner's desktop replay of Three Saturdays (Normal, territory 2, 0.66.0 · 61bd50e), against the same run on 0.65.0. Overall 8 → 8.5; booker intelligence unchanged at 5.5. The reviewer's advice: no more wholesale redesign; refine, remove friction, make the promotion feel alive.
+
+**Trust (first):**
+- **Home's Saturday forecast is the road's.** Confirmed in code: on a big week `hubFacts` shows `cardCrowd(...).short`, the loop forecast a night at the road price, under "Saturday Night · Harbor City · 4,000 seats" (5,776–6,100 expected for a 4,000-seat hall). Show three figures: Saturday's house against its seats, the road across its towns, and the gate range at each price.
+- **Finished calls stay on top.** "The visitor's dates" stays the week's first call after his last date; a money goal that can no longer be met stays the headline while the goal still open to him (Calder headlining before 3,000) sits in Goals. Home should lead with the goal still in play.
+- **Underpaid calls one each.** Six identical "Underpaid" calls by Week 28 (`callsFor` pushes one per wrestler). Group them ("Six wrestlers want more money · Review payroll"); keep a call of its own for one who threatens to leave.
+- **A card that can't run is found at Run.** The visitor's unpaid clean loss locks and the card completes; "That won't work" appears only after Run the Week. Flag it at the bout, as an empty promo speaker already does ("Fix the card").
+- **Still present from 0.65.0:** the booker calls a rematch "a new pairing" and says "a decisive win builds" the departing visitor; December advice in a July scenario; conflicting nightly profit figures; a time-limit draw asks for a winner; heat shown to two decimals.
+
+**Big-show night (with BACKLOG 83, the match show):** the Show File opens over the results, and "On to the results" lands below the painted finish. Sequence: the house, the main event, the finish full screen, the reaction, the morning paper, then the Show File; a lasting option to speed up or skip.
+
+**The action bar names the next step:** "Finish the card" is the largest button while the bout still needs a winner. Choose winner, Choose finish, Choose length, Lock main event, Book semi-main, Review and run, Fix (the problem).
+
+**A booker who knows the story (design with the owner):** one shared record of what matters, read by the booker, the Courier, the Office, Home and the files: past meetings and disputed results, the player's plans, contracts (the visitor's paid loss), scenario deadlines, title history, last week's crowd, departing talent and who should inherit his heat. Stan may disagree or be wrong, but his reasons show he understands. Home's last week of Three Saturdays as the test: "Can Calder draw without Graves?"
+
+**Later, from the same review:** promo subjects that set a short-lived promise the game remembers (demand a rematch, challenge the champion, promise revenge, thank the town); more finish compositions by circumstance (upset, title defense, feud's end, dirty win, DQ, draw); roster and feud tables at narrow widths (BACKLOG 78, Manage 360); persistent history (progress over time, spec 2026-12-14).
+
+### 93. After the 0.67.0 playtest: the match show tells the match's story (raised 2026-12-15)
+
+**Status:** quick fixes shipped (I346); three bugs fixed (I347); the headliner is the owner's (I348); the rest waits for design with the owner, one question at a time. From the owner's review of two campaigns on Normal (Road to December 2/3, The First Champion 3/3; six big shows, every one with a match show), desktop, laptop and simulated phones. Overall 8.5; the match show is "the right direction"; the First Champion's crowning, from the booking to the photograph on the office wall, is the benchmark for every big moment.
+
+**Shipped (I346):** the picture up to 720px on the arena's dark; Next bout ends a bout on its closing picture; the result line holds 2.5 s; the show's buttons 44px; a landscape phone puts the picture beside the words; the stipulations wrap on a phone instead of clipping.
+
+**Bugs fixed (I347):**
+- A week's notice no longer stays up after Play ahead moves on (Week 47 had still shown Week 44's).
+- After the First Champion's crowning, the goals mark it done and the tile and phone home lead with the first defense.
+- A December main event that can't be a blowoff (feud too young, or dropped by the office on a delegated week) now says so under the feud call, with the goal it misses.
+
+**Decided and shipped (I348):** making a running feud the December headliner takes it over, so the office can't drop it at ten weeks.
+
+**Decided (playback, the owner, 2026-12-15):** the first playback release has all four: a standing choice of how much to watch (Full show, Main event only, Results only), beside Motion and Sound and remembered in the browser; in-show controls (Pause/Play on Space, Previous bout on the left arrow, Jump to the main event); Watch again from the results; and Speed 1×/2×. Highlights is still open. Not yet specified or built.
+
+**For design with the owner:**
+- Playback: Highlights (the rest is decided above).
+- The finish you can see: the decisive move, the cover, the count, the crowd; a near fall unlike the real one; now and then a doubt whether the finish called will happen.
+- Two out of three falls: a fall scoreboard and a title card at each fall.
+- Title ceremonies: a first champion, a defense ("And still"), a change of hands, a disputed retention; the result line says so first.
+- The Lamplight Classic as its own night: the marquee outside, the Deluxe bill's burgundy and gold, introductions, a commemorative close.
+- Moves by ring style (two beats each to start) and mannerisms by wrestler; faces for exertion, pain and celebration; heads matched to the body's angle; rim light for dark skin on dark ground.
+- Each layer its own job: the show (what happened), the summary (how the night did), the Courier (what people will remember, in its own voice), the office report (what it did to the promotion), the Books (the record).
+- Play ahead to the next big show from one place on a phone.
+
+### 94. "This still feels like a website": the screen audit of 0.67.0 (raised 2026-12-15)
+
+**Status:** pass 1 shipped (D229, D230; I349, I350), and Home on a laptop (D231, I351, from the owner's screenshot); pass 2 shipped (D232, I352: replies on the letters, the Office report, empty Feuds, every greyed control says why). Pass 3 shipped: release 1 (D233, I353: Your decision and Other business, the printed running order, promos from the open row, the segment slip, the booker's main event; Version 220) and release 2 (D234, I355: Talent's views, the picked wrestler's panel and phone sheet, no row actions; Version 222), with the audit bugs (BACKLOG 95) between them as Version 221. Next: pass 4, signature moments. The four follow-ups from I353's final review are fixed (I357, Version 224). Follow-ups from I352: Stan's price memo has one browser test that runs only when a delegated week changes the price (the Go back path is pinned by unit tests); a native option in a picker can't carry a link, so the card editor's finish options and the pairing pickers say why in the option text and in a line beside them. Follow-up: a challenge rating per campaign (spec call: length only for now). Follow-up from I351: remember a dismissed takeover across a reload (a browser flag keyed by the run; no save-format change). The owner approved Load Game with a mockup ("Yes, build it"). From the owner's audit of every screen outside the match show. The guiding question for every screen: *what would the promoter actually be looking at or doing in this moment?*
+
+**The screens, by priority:**
+- **Critical:** Load Game, Inbox, the Office when closed, Talent, Championship creation.
+- **High:** Storyline selection, Game customization, Settings & Info, This Week's Calls, Feuds, Draft, Match editing, Promo editing, Play Ahead.
+- **Medium:** Visiting wrestlers, Save As, confirmation dialogs.
+
+**What each should become:**
+- **Load Game.** Two columns, as in the owner's mockup. On the left, saves in order, each with its scenario, progress (Week N · the step) and when it was last played (Current, a time, Yesterday). On the right, the selected career: the arena painting, the promotion's crest and name, the scenario, the week and year, the step, the difficulty and territory, and one Resume button. Later, career facts: the current champion with portrait, cash on hand, the most popular wrestler, the next scheduled show, the scenario's objective. Export and Delete move to a menu on the save, and Delete asks first (today it deletes at once). "Saves are stored in this browser." stays on screen. The backup explanation goes into a help section you can open. The hidden-ratings warning shows at export. Held (protected) backups are shown apart from the rolling ones (the screenshot showed 4 backups where the text says 3 are kept). On a phone the selected save opens in place. Use `infoParts()`, not `infoLine()`; the save format doesn't change.
+- **Inbox.** A correspondence desk: a masthead, categories down the left, a reading pane. An illustrated empty state ("No new messages. You're caught up through Saturday, October 11."), and actions that do something.
+- **The Office when closed.** A "Weekly Office Report … APPROVED" document listing the decisions actually taken, with an understated Reopen Office.
+- **Talent.** Roster views: Booking, Scouting, Contracts, Performance, All attributes. The Underpaid filter opens the Contracts view. Bigger portraits, ring name with real name, an alignment marker, a selected-wrestler panel, and an action that fits it. The table wraps and clips at desktop width today.
+- **Championship creation.** An announcement you can preview ("BY ORDER OF THE PROMOTER / A CHAMPION WILL BE CROWNED … HARBOR CITY HEAVYWEIGHT CHAMPIONSHIP … Saturday, April 26"), with belt art, the name and date edited in place, what follows listed, an "Announce the championship" action, and a newspaper announcement saved to the history.
+- **New Game.** Storylines as an illustrated campaign catalog: number, title, length and difficulty, one sentence, shared information said once, the illustration following the choice, radio buttons and keyboard kept. Customize splits into Career setup (difficulty, booker assistance, guided intro) and Advanced (territory number, randomize, reproducibility), closed by default.
+- **This Week's Calls (home).** "Your decision" and "Other business"; whole rows act; no generic Open; fewer boxes inside boxes.
+- **Feuds.** Organized by time: the two portraits side by side with one timeline; a shared deadline warning shown once; when no one is free, a sentence ("Everyone available is already in a rivalry…") instead of a search showing "0 of 0".
+- **Booking.** Committed bouts read as a running order (Position, Booking, Finish, Time); one bout opens at a time; quick edit when wanted.
+- **Promo editor.** A live preview of the segment ("RINGSIDE INTERVIEW …").
+- **Play Ahead.** A calendar that shows which decisions are kept and which are handed to the booker, with one primary "Simulate to …" action.
+- **Settings.** A game's options screen (Presentation: Sound, Motion…), with About, Credits, Privacy and Feedback as secondary places. Drop the Continue confirmation where it's safe to.
+
+**One vocabulary, by purpose:**
+- Entertainment: posters.
+- Business: cream paper ledgers, as in the Books.
+- Personnel: portraits and contracts.
+- Planning: calendars and running orders.
+- Communication: newspapers and memos.
+- The system itself: restrained navy menus.
+
+**Ten patterns to stop using:** repeated generic cards; metadata strung together with middle dots; paragraphs explaining the interface; generic action labels; screens that are empty destinations; the same warning repeated; editing controls always showing; decorative badges everywhere; more than one primary action; page width standing in for composition.
+
+**In the code:** split `.slot-row`, which save rows and booking slots share today.
+
+**The passes, in order:**
+1. The front end: Load, Continue, Save As, Settings, New Game.
+2. Incomplete states: Inbox, the closed Office, empty Feuds, actions that aren't available.
+3. Daily play: Talent, home, booking, promos.
+4. Signature moments: the championship, contracts, announcements.
+5. Consistency across all of it.
+
+### 96. What to paint next: the Regulars' later moments (raised 2026-12-16, D235)
+
+The owner's art pack (`packages/web/art/regulars/README.md`, "What to paint next") lists five later collections, in the owner's order: the heel cheats in full view (the woman in red points first; two house sizes; only for a witnessed offense); the agent sends a photograph (a publicity envelope with the portrait, its reversed impression and a grease-pencil crop, the crop back on the bill); the card changes after printing (a substitution slip across the altered bout on the program, the bill underneath unfolding); an urgent call from the road (the same pay phone on and off the hook, a folded map, a message pad, one mechanical click); the broadcaster goes off air (the same parlor with an end slide, then a bare ring under work lights, a fictional announcer). Also held: the `alternates/` pair (six people in the front row), kept out until it has a matching cheer.
+
+**The Regulars' seven deferred minors** (I356's final review) are fixed (I357, Version 224).
+
+**Before any of these ships:** the packed scene data is 1,117 bytes under its budget after the Regulars, so a new painted scene needs a budget decision first; and a night with a painted finish already runs past the show's 55 s (56.7 s before the Regulars, up to 1.65 s more with a cover), which wants its own look.
+
+### 97. The Polish Audit: a refinement cycle before the next feature (raised 2026-12-16)
+
+The outside Polish Audit of 2026-12-15 (7.4/10) asks for a development cycle of refinement before another major feature. **Release 1, states that mislead, is done** (I359, Version 226): roster actions follow the visible selection, each view has its own visible sort, the Bids goal shows its 45% mark, the guide follows the card, no −0.00, and no quotes inside Stan's.
+
+**Release 2, decision screens on phones, is done** (I360, Version 227): Filters behind one button on a phone, phone rows for Start a feud and the matchups, the finishes as cards, Talent's drawer below 1000 px and in All attributes, 44 px targets on phones and touch screens, and Version 226's five deferred minors.
+
+**Release 3, the Books on phones, is done** (I361, Version 228): a jump row pinned under the top bar on a phone, the occupancy and TV ledgers as long lists (sort, town or station, latest 10, Show all), and every Books table fitting from 320 px.
+
+**Status:** partly built. Version 249 (I382) puts the first complete wrestler above the running totals on entry to the draft, down to 320 × 568. How contracts work holds the full breakdown. See 61 and 116.
+
+**Open:** Give Active feuds a phone table with the sorts and filters in the audit. Set the type scale, split and rename the Contracts columns, proofread labels and check the position of Back in Night-by-night. Fold away near-equal forecasts and give the plain sentence only where the figures support it.
+
+### 98. Promotion Mode: an eight-season career from 1952 (raised 2026-12-17)
+
+An outside audit played all six storylines and proposed Promotion Mode: an eight-season career, 1952–1960, in which standalone storyline wins unlock features for new promotions. **Its five bugs are fixed** (I362, Version 229): the Vacant Belt's "first champion", Office edits dropped by Delegate and Play ahead, Road's headliner plan missing its last start week, winning verdicts that marked unneeded routes ✗, and Channel 6's Home goal stuck on the renewal (with the c6-w38 question's $7,000).
+
+**Status:** release 1 built (Version 230, D236, I363): New Game opens on Promotion Mode, an eight-season career from Tuesday, January 1, 1952 to January 1, 1960; The First Champion's win earns championships for the next promotion (the belt letter, the detour and return, Stan's belt proposal, the close). The calendar's Dec 31, 1951 start, the sandbox auto-crowning a champion and the sandbox's TV offer, once open questions, are settled in D236. In Version 243 (I376), the title and Load Game name the unread paper, year review or dated close. See 116.
+
+**Open:**
+- The other five stories (Three Saturdays, Road to December, Channel 6, the Television Bids, The Vacant Belt) as career introductions, locks and awards, in the spec's suggested order; Channel 6's release also switches on the Television Bids gate.
+- The schedule planner for many stories (release 1 has one window, written as data so the planner can replace it).
+- The final Courier, the last edition of a career.
+- The eight-year ledger.
+- Faster late-career saves: after the final review's fixes a Save As click at Week 415 measures 97 to 119 ms in desktop Chromium (was 196 to 270), most of it the one deflate a new week's save runs (about 66 ms in node); backups, unchanged saves and the slot listing no longer deflate or inflate. Phones will be slower. The rest of the fix is a deferred or batched write, which must keep the crash safety the win grant relies on, and a Load Game that doesn't read every row on each render. (Compacting old weeks is not needed: a Week 415 save packs to 183,508 characters against a 400,000 room check.)
+
+### 100. The Ringside audit: the next round (raised 2026-12-18)
+
+The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game simulates promoting wrestling far more completely than it simulates experiencing it. Its list runs A (small obstacles), B (one complete Saturday), C (complete the show), D (let an ending create the next decision) and E (larger bets, tag teams first).
+
+**Status:** A01 (the road's days from the actual loop nights), A02 (name the towns with no estimate) and A05 (the count-sensitive crowd line) shipped in Version 232 with the copy pass (I365). A03, A04 and A06 shipped in Version 233 (I366). Version 234 (I367) covers B01–B03 and B05–B07, the October regression, private order, house crew and official decisions on the page and in the ring. Version 235 (I368) adds B04, one legal finish change in Review Saturday with Apply and Undo. Version 236 (I369) and Version 237 (I370) complete copy releases 2 and 3 and keep the October 25 regression. Version 238 (I371) completes B with B08. Each eligible night reports the change in local interest and, where known, what the finishes cost. Version 239 (I372) completes C05, the sound of wrestling. The count, bell and crowd follow the recorded decision. See 89 for the approved listening set. Version 243 (I376) defers audio downloads for a muted show until the player switches Sound on.
+
+**Open:** The rest of C (complete the show), D (returns and public promises) and E (larger bets, tag teams first) remain open.
+
+**Regression case:** the October 25 card, which closed on three straight DQs. Keep it as a saved test for B01 and B02 (a quiet flag at 3 consecutive DQs, or 4 dirty wins and DQs in a five-bout span). B04 tests a clean fourth, the two closing DQs that remain, the locked main and Undo.
+
+### 101. Art direction for the whole game (raised 2026-12-18)
+
+**Status:** art direction approved by the owner on 2026-12-18 (D237). Use the [four approved paintings](art/README.md) for all future artwork. Millbrook Armory sets the light and colour, the two Stroud–Slade strikes show faces in action and Wrestling on Channel 6 shows expression in conversation. The owner approved the first three match-show scenes in stills and in motion for Version 248 (I381). See 76, 90, 93 and 110–113.
+
+**Open:** Compare the remaining pictures with D237 at playing size as each part of the game comes up. Use the approved match-show scenes in 110 for movement and expression.
+
+### 102. Close a file from anywhere in it (raised 2026-12-18)
+
+**Status:** shipped in Version 240 (I373). × Close stays at the upper right down to Pay. Escape and Close return to the opener on Home or in the scrolled Roster sheet. The same header serves Show Files, pay envelopes and world cards. Checks 89 and 336.
+
+**Open:** Confirm the original Home case on a Mac running Safari. The automated check passed in Chromium and Playwright WebKit.
+
+### 107. How every bout went (raised 2026-12-18)
+
+**Status:** shipped in Version 241 (I374). Around the territory gives every bout's result and critic's rating, groups the road nights by pairing and prints the full Saturday card. Open a pairing for its dated results or a town for the whole show. Weekly heat appears once. The paper reports repeated finishes, stale feuds and payoffs when the week supplies the evidence. See 11, 83, 93, 99 and 100.
+
+**Open:** Design any new measure of crowd reaction at the bell with the owner. Decide separately whether excitement or fatigue carries from bout to bout. Keep both distinct from weekly heat and each town's interest in the next visit.
+
+### 108. Let the promoter overspend (raised 2026-12-18)
+
+**Status:** Shipped in Version 246 (I379). New Promotion Mode careers start with $50,000. Draft ten or more, with fourteen recommended. All contracts share a 75-point limit. A point pays 1% of the ticket gate on a night worked. Guarantees cover the bench. The draft and roster show the cost and a sample week before the promoter commits. See [roster trials](ROSTER-REPORT.md), 70, 88 and D156–157.
+
+**Open:** Watch how often crowded promotions fold in play. The initial tuning used 30 territories, with the computer free to cut costs after the draft. Stories and existing careers keep their terms.
+
+### 109. Sign and release straight from the roster (raised 2026-12-18)
+
+**Status:** Shipped in Versions 245 (I378) and 246 (I379). Sign and release several wrestlers in one review on the new terms. Filter free agents by side, availability, points and guarantee. See the effective dates, the new payroll and the bookings that need repair. Apply to the Office and confirm once. See 88, 97, 106, 108 and 114.
+
+**Open:** The wider rotating market and rival promotions remain in 88. The promoter's roster averages and changes over time belong to 106.
+
+### 110. Faces that belong in the action (raised 2026-12-18)
+
+**Status:** first three scenes approved and built in Version 248 (I381). The forearm strike, arm lock and raised wrist each have three drawings. The submission comparison is staged. An ordinary hold stops at the reach. The decision includes a masked winner and a women's division example. See 101, D213, D237 and 93.
+
+**Open:** Extend the approved approach to the [remaining views, builds and pairings](../packages/web/art/poses/README.md). Keep each wrestler's own likeness throughout.
+
+### 111. A Circuit worth revisiting (raised 2026-12-18)
+
+**Status:** Millbrook Armory approved as the visual reference under 101. The owner wants more pictures, local writing and memorabilia for each stop. The five booking sheets already have venue details and house records. See 41, 44, 53, 99 and 100.
+
+**Open:** Give each stop a distinctive street scene, interior, local voices and a reason to remember the building. Keep practical booking details near the top. Try an illustrated route and a scrapbook of tickets, bills, clippings and gate tallies drawn from shows the promotion actually ran. Start with Millbrook Armory under 101.
+
+### 113. A short opening sequence (raised 2026-12-18)
+
+**Status:** shipped in Version 262 (I394). A "Press any key" screen on the title painting, then a 16.4-second montage of the game's paintings and ringside sounds that ends on the title screen. It plays once per page load, any key skips it, and it follows the Sound and Motion settings. See the [design](superpowers/specs/2026-12-21-opening-sequence-design.md), 89, 92 and 101.
+
+**Open:** The final review's eight minor findings are Version 265 (Codex 21): the roar cut before the closing bell, "Tap · skip" on touch screens, safe-area insets, two phone crops, a stronger sound check, the build enforcing the 1 MiB cap, focus on a skip button, and no audio context before the first press. Version 260 moved the portraits out of the page, so the opening fits under the interim 4.5 MiB limit. The lock-up, the front row and the slam use Codex 15's 2000 × 1200 paintings in `design/opening/`; the nine paintings come to 1.0 MB, under the opening's 1 MiB cap.
+
+### 117. Booking review
+
+**Status:** All 42 decisions recorded. Reviews 00–07 shipped in Versions 250 through 257; their records are under Shipped, as *117. Booking review: the reviews that shipped*. The [assignment register](BOOKING-REVIEW-PLAN.md#assignment-register) records the work under way and the evidence needed to close it. Keep the original numbers 00–40 and 35A.
+
+**Open:** Round 2 passed all 798 browser assertions after the desktop fix. Finish project verification. Round 3 passed 242 focused tests and 146 browser assertions with Version 255. Check the separate Review 06 combination, the two failed hosting previews and full Round 3 release checks before shipping. Physical-device trials remain open. Coordinate unfinished bookings with 02. Check the [assignment register](BOOKING-REVIEW-PLAN.md#assignment-register) before editing shared files. E and F remain unassigned. Apply Reviews 35 and 40 to every visible change. Keep public discovery under 39 a separate decision.
+
+Use **117 / Review 01**, for example, to distinguish a review number from the earlier Parking lot numbers. The references below point to related work in this file or [Decisions](DECISIONS.md). Compare the latest build with the proposed check before drafting a spec. Where two changes touch the same screen or rule, agree on the order before editing it.
+
+#### Review 00. Replace Harbor City and Harbor City Wrestling
+
+**Status:** Shipped in [Version 250](https://github.com/jtsmith509/payoff/commit/13dc1432453bb3125720556368eb6ab4bd7fd66b) (I383). The owner approved **Port Quinlan**, **Port Quinlan Wrestling (PQW)** and **the Tidewater Circuit**. Coordinate with Reviews 01, 23, 24, 32, 37, 39 and 40.
+
+Replace the default city “Harbor City” with “Port Quinlan”, the promotion “Harbor City Wrestling” with “Port Quinlan Wrestling” and the abbreviation “HCW” with “PQW”. Keep **Payoff Wrestling** as the game's title. Retain the 1952 waterfront setting. Use the approved names when working from later review items that still refer to the old setting.
+
+Apply the city name consistently in Port Quinlan Memorial Hall, The Port Quinlan Courier, championship and event names, scenario text, posters and public copy. Check artwork for old lettering. Use the Tidewater Circuit as approved in I383. Preserve internal identifiers, unrelated geographic references and player-created names.
+
+**Round 3 · C.** Verified locally at `1b6ceaa1a`. Archived contracts, headlines and letters preserve recorded names, including “Harbor City Jack”, while the actual town and venue on the same line change to Port Quinlan. Export, import and reload passed with the original backup intact. All 175 focused tests and four browser assertions in 378–379 passed.
+
+**Open:** Include the local name correction in a future release and retain browser checks 378–379. Use the original backup where a previous export already changed a recorded name. The reader cannot recover a spelling absent from the source. Millbrook stays under 111.
+
+#### Review 01. Improve the title screen and communicate the game's premise
+
+**Status:** Shipped in [Version 251](https://github.com/jtsmith509/payoff/commit/27283e39f3ef70c523ba309eb71a8ae66a7946b6) (I384). Keep **PAYOFF** as the displayed title and Payoff Wrestling as the full game name. See Reviews 00 and 02, items 92, 99 and 113, and I339 and I369.
+
+Keep the arena painting, period lettering and existing layout. On the public demo's first visit, put the premise beside the primary action so players can read it without hovering. Use the approved Port Quinlan setting from Review 00. Keep the cover to one screen with no extra menu or introductory step.
+
+**Recommended first-visit copy**
+
+> OFFICIAL PROGRAM • 1952
+>
+> **PAYOFF**
+>
+> You've taken over Port Quinlan Wrestling. Five towns depend on you to bring them a show every week.
+>
+> You have twelve weeks to build a rivalry, sell out Memorial Hall and settle the score at the Lamplight Classic.
+>
+> **Play Road to December**
+>
+> Free browser demo · No account required
+
+**Persistent demo button.** Always show “Play Road to December” on the public splash page, including when a saved game, a promotion or an unfinished roster draft exists. Keep it visible directly on the splash page without opening another menu or scrolling. Only the introduction is conditional on having no game to continue. Keep the optional first-week guide beside the demo action. Preserve Continue, save details, draft recovery, Load Game, New Game and Settings. Leave the beta menu unchanged.
+
+With no story save at risk, one click starts a fresh demo on Easy. If starting would replace a story in progress, reuse the existing replacement confirmation and backup behavior. Cancel keeps the current game intact and returns focus to the demo button. Continue resumes the saved game directly. Keep promotions and drafts intact.
+
+**Open:** No remaining cover work. Keep regression checks 110, 320 and 380–381. Review 02 owns the first booking decision. Verify a first-time visitor can identify the job, five-town circuit, 12-week deadline and December goal. Test the demo button on first visit, after returning to the menu, after a reload, with a story save, with a promotion and with a draft. Check start, cancel, backup recovery and Continue. Test desktop and 320, 390 and 430 px phone widths for legibility, reachability and fit. Check that both actions stay visible without clipping, overlap or scrolling when Continue is present.
+
+#### Review 02. Make the first meaningful decision a wrestling decision
+
+**Status:** Shipped separately in [Version 254](https://github.com/jtsmith509/payoff/commit/a48ff4b7b96e4c894b2049b3017f65d427407ee3) (I387). Every fresh start through “Play Road to December” opens on the main-event call, including repeat plays. Preserve the live choice, the editable Office draft and one weekly approval. Check interrupted booking with A. See 103 and I369. Coordinate with Reviews 01, 03 and 06.
+
+The first-week guide controls the amount of coaching only. Both guide settings use the same opening sequence. Keep the traditional Office-first sequence for New Game, including Road to December selected there. Continue and Load Game resume at the saved step. Preserve the existing beta flow.
+
+1. Introduce Port Quinlan Wrestling and the current week's situation on the opening screen. Have Stan Colter prepare provisional ticket prices, the December budget and the remaining bouts.
+2. Put Stan's suggested main event first. Introduce the actual pairing using Review 03. Suggested line from Stan — “I've put the card together, boss. How do you want the main event to finish?”
+3. Let the player call the finish before asking about prices or budgets. Use the existing legal choices for that pairing. A clean victory can build the winner, a dirty finish gives the loser a grievance, a disqualification risks frustrating the crowd and a time-limit draw can build demand for a rematch. Use the game's actual forecasts. Keep the options to change the pairing, book every bout or open the Office immediately.
+4. Show Stan's financial proposals and remaining card together for optional review. Let the player accept or edit them before running the week. Preserve the chosen finish across edits when legal. If a change makes it impossible, identify the conflict and let the player revise it.
+5. Run the week once on approval. Show how the finish affected the wrestlers, feud and five-town tour. Return to the standard management flow in week two.
+
+**Open:** Retain checks 389–393 on the public opening. In the local combined build, the first decision and changes to price survived reload, and a single approval ran once with or without the guide. Continue to test undercard delegation, price edits and midweek recovery. Confirm that the guide never changes the choices or result, and that a reload preserves the pending decisions. Compare with a New Game run using the same territory, difficulty and decisions. Expect the same card, one budget charge and the same results and closing balance. Preserve the existing financial rules, roster approvals and simulation.
+
+#### Review 03. Introduce each wrestler at first booking and revisit significant changes
+
+**Status:** Shipped in [Version 253](https://github.com/jtsmith509/payoff/commit/f87e687909d338ff4cd259481a1fb4a38ab9ae27) (I386). The call, builder and expanded running order introduce the pair and explain the stakes. A career remembers prior introductions and revisits significant changes. See 56, I243 and I244. Coordinate with Reviews 02, 07, 14, 15 and 36.
+
+At the first booking of each wrestler in a campaign or promotion, show a brief introduction on the booking screen. Use the same feature for the demo's suggested main event, later signings and other modes, with the guide on or off. Introduce only the unfamiliar participant when the player already knows the opponent. Let the player proceed straight to booking or open either wrestler's full profile.
+
+Keep a short, permanent biography in the wrestler file. Draw the booking introduction from that background, current standing, experience and recent results. Give Stan one or two sentences about what each wrestler stands to gain or lose. Use the actual pairing, previous encounters and the feud's premise where available. When there is no shared history, use the contrast between the wrestlers. Leave out unsupported backstory.
+
+On later bookings, show a shorter update only when something significant has changed since the last introduction or update. Examples include winning a title, a breakthrough victory, a major change in drawing power or a turning point in the rivalry. Explain how that development affects today's decision. Keep routine bookings clear. Track what the player has seen by wrestler and campaign so reopening a card or loading a save does not repeat it.
+
+**Open:** None for the introductions. Use the same call in 02 and the program profile in 07. Keep the optional introductions record intact through 36.
+
+**Checks:** Keep the booking introductions and save tests plus browser checks 385–388. Cover the first pairing, an ordinary rematch, one update for a breakthrough, a changed opponent, two territories and a new signing. Verify Skip, both profiles, guide choices, an older save, another career and Promotion Mode.
+
+#### Review 04. Give new players a recommended opening strategy
+
+**Status:** Shipped in Version 257 (I390). Stan’s optional takeover letter and monthly reports cover the draw, the next bill, the books and campaign goals. Home flags a threatened headliner. The Inbox keeps each original letter. See the [design](superpowers/specs/2026-12-20-booker-reports-design.md).
+
+Use a dated note from Stan in the existing correspondence system. Keep it available from Home and in the Inbox for later reading. Let the player dismiss it and go straight to booking. In the demo, the opening report must leave the main-event finish as the first decision. A takeover at the beginning of a month counts as that month's report.
+
+At takeover, draw three to five brief observations from the actual promotion. Cover the strongest attraction, a promising feud, a financial concern and a possible direction for the next major event where the evidence supports them. Link each observation to the relevant wrestler, feud, card or financial decision. Use Stan's judgment and the information available to the office. Keep all decisions in the player's hands.
+
+At each new month, summarize what changed and what deserves attention next. Keep quiet months short. Send an urgent letter only when waiting until the next report could cost the player an opportunity or jeopardize a plan, such as a headliner becoming unavailable before a major show. Use an existing letter for the same issue where possible. Avoid repeated warnings unless the facts change. Retain dated reports as history, retire resolved advice and disable obsolete actions.
+
+**Difficulty.** Keep the schedule and important deadlines consistent. Vary how much help Stan gives within the game's existing information rules.
+
+- **Easy** — Recommend a specific action, explain the tradeoff and show available forecasts and costs.
+- **Normal** — Describe the options and risks using staff estimates and ranges. Let the player weigh the alternatives.
+- **Hard** — Give a brief judgment grounded in known events, grades and observations. Leave the solution to the player and keep hidden forecasts and estimates private.
+
+**Open:** None for the reports. Leave Ask Stan, personal follow-ups and preferences to Review 29.
+
+**Checks:** `booker-reports.test.ts`, `save.test.ts` and browser checks 153, 252 and 404–409 cover delivery, difficulty, older saves, the unfinished call, Play Ahead, urgent mail, expired links, the archive and the offline page limit.
+
+#### Review 05. Make campaign victory conditions permanently accessible
+
+**Status:** Shipped in [Version 252](https://github.com/jtsmith509/payoff/commit/b32b3689e23ed027f2445a0ad5877932f6bdd96c) (I385). Open Goals from the countdown, phone dock or working panel and return to the same decision. On Hard, keep exact requirements, deadlines and confirmed results visible. Allow occasional qualitative assessments from Stan without numerical forecasts or suggested solutions. Reuse the evidence from [campaign-goals.ts](https://github.com/jtsmith509/payoff/blob/b32b3689e23ed027f2445a0ad5877932f6bdd96c/packages/web/src/campaign-goals.ts) in Reviews 04 and 31. See 98, 99 and I369.
+
+Make the existing Goals panel available in one action from every main campaign screen, including while booking. Use a clearly labeled Goals control, incorporating the countdown where it fits. On phones, keep the control in reach without requiring a trip back to Home. Opening and closing the panel must preserve the current screen, unfinished decisions, scroll position and focus.
+
+Show the active campaign, deadline, time remaining and the requirements for the current save. Identify whether the player must meet every condition or can choose among routes. Link each objective to the relevant decision or record. Distinguish a forecast, a condition currently met that can still change, and a confirmed result. Reserve completion marks for settled outcomes. Use text labels alongside any color cues.
+
+For Road to December, track the Classic's paid house against the required attendance, closing cash against the actual opening balance, and the best qualifying feud conclusion against the required official rating. A predicted sellout is pending until the show runs. A positive cash margin can disappear before December. A high-rated headliner only counts toward the feud goal if it settles a feud. Read thresholds from the run's rules and reconcile each result with the final verdict.
+
+**Guidance by difficulty**
+
+- **Easy** — Show detailed forecasts where available, labeled progress indicators, early warnings and a specific next action with its likely consequences.
+- **Normal** — Use staff estimates in ranges, general assessments, limited warnings and broad advice about the tradeoffs.
+- **Hard** — Show confirmed facts and critical deadlines. Stan may occasionally comment on the situation in words. Keep numerical projections, odds, color-coded predictions and recommended solutions out of the panel and linked advice.
+
+Use the same evidence and difficulty rules for Stan's reports in Review 04. Keep the requirements themselves equally clear at every difficulty. A report can point to the relevant goal without repeating the whole panel.
+
+**Open:** None for the Goals control. Keep the saved requirements and official outcome consistent with Stan’s reports in 04 and the expanded verdict in 31.
+
+**Checks:** Retain the campaign goals, story goals and season headline tests, plus browser checks 100, 190–191, 202, 298, 312, 321–322 and 382–384. Verify the six stories, alternative routes, all difficulties, forecast sellouts, disappearing cash leads, exact ties, qualifying bouts and focus on return to an unfinished booking.
+
+#### Review 06. Explain the consequences of the first week's decisions
+
+**Status:** Shipped in Version 256 (I389). Accepted: end the structured guide after the first week's results. Then offer optional, one-time explanations when the player first encounters an unfamiliar situation. A [separate coaching branch](https://github.com/jtsmith509/payoff/commit/4daf2f8b7dcc4cdeae56bafcf93caf6223894afc) is prepared for Version 256. It uses checks 398–402. See I365 and I369. Coordinate with Reviews 02–05.
+
+Keep the guide optional. Put each short lesson beside the decision it explains, with extra detail available on request. In the public demo follow the booking-first order in Review 02. In New Game follow the existing order of play. Turning coaching on or off must leave the booking choices, simulation and outcomes unchanged.
+
+1. **Call the main event.** Explain the selected finish's tradeoff for Star Power, feud heat, crowd reaction and a potential rematch. Use Stan's voice for judgment. Compare a clean win that can build a wrestler with a draw that can preserve demand for a return.
+2. **Review the Office.** Connect ticket price to attendance, gate, concessions, payroll and net income. Show the effect of committing money to December when that decision applies. Use the current card and the player's actual proposals.
+3. **Complete the card.** Explain how the undercard can develop talent and protect attractions. Show what Stan will fill in if the player delegates and which decisions the player keeps.
+4. **Read the results.** Recall the player's final call and the forecast available at approval. Compare the expected and actual outcomes where the difficulty permits. Explain what changed, which causes the records support, and what that means for the next booking and campaign goals. Keep the experience meaningful when the player delegates or the finish changes during the show.
+
+**After week one.** Offer a short, dismissible explanation at the first relevant injury, contract dispute, refusal to accept a finish, championship opportunity, major event and feud conclusion. Place it alongside the actual situation. Acknowledged or dismissed tips should stay dismissed after a reload. Keep all lessons available through Settings and allow players to disable further tips. Avoid forced interruptions, including during Play Ahead.
+
+**Difficulty.** Easy gives numerical examples, detailed explanations and recommendations. Normal explains tradeoffs with estimates and ranges. Hard explains rules and confirmed outcomes while leaving strategy to the player. Preserve the information limits in Reviews 04 and 05, including when revisiting a lesson.
+
+**Open:** Compare a clean win with a time-limit draw for the same pairing. Both can earn the same critic rating while leaving different rematch prospects. Test guide on and off, changed calls, delegation, each difficulty and both opening sequences. Check that the structured guide ends after week one, each later tip appears only when relevant, and dismissal, review and disabling work across saves and reloads.
+
+#### Review 07. Expand individual wrestler biographies
+
+**Status:** Shipped separately in [Version 255](https://github.com/jtsmith509/payoff/commit/bc902dd6454fd76b47c91e4cca91b49788c3afff) (I388). All 17 established wrestlers have individual stories. Generated backgrounds remain stable, and dated career records reflect play. Keep the private assessment separate from the public program. Preserve checks 394–397. On `6bada58cb`, all 242 focused tests and 146 browser assertions passed with the opening and recovery, including the complete recovery check as 398. This combination needs the packaging change recorded in the assignment register to fit the 6 MiB page limit. See 41, I196 and I370. Coordinate with Reviews 03, 08, 14 and 34.
+
+Give each wrestler a full profile with four sections. Use the same material for the brief booking introductions and significant updates in Review 03.
+
+1. **Personal biography.** In about 75–125 words, tell a period-appropriate story about the wrestler's upbringing, work before wrestling, entry into the business, early motivations, distinctive habits and the origins of the ring persona. Keep these facts stable throughout a career. Leave changing ambitions to Review 08.
+2. **From the program.** Keep the existing short description for spectators. Sell the wrestler's style, reputation and signature moves in the voice of a 1952 wrestling program. Respect the distinction between a billed story and a personal history. Protect masked identities and private information.
+3. **The booker's assessment.** Give Stan a short, private assessment that develops as the office works with the wrestler. Ground it in what the promotion has learned, respect difficulty settings and keep hidden traits out of the copy. Allow Stan to reserve judgment on a newcomer.
+4. **Career history.** Build a dated record from actual events. Include the promotion debut, first main event, title wins and reigns, important rivalries, standout matches, major shows, departures, returns and retirement. Connect related milestones into short stories when the record supports them. A wrestler who lost a first title challenge and later beat the same champion has a story worth telling. Preserve the original biography when that happens.
+
+Give both divisions the same depth. Match generated backgrounds to age, era, experience and established profile details. Reuse the existing seeded profile generation where practical. Keep identities consistent through reloads and changes of employer without an external text service. Never invent prior accomplishments or fill gaps in a sparse record with fictional results.
+
+**Future Create a Wrestler.** The owner may revisit the backstory system if this feature is introduced. Keep the source of a background separate from its display and the earned career record. A player-written background should eventually be able to appear in the same profile and booking introductions. Preserve existing identities and history in older saves. Leave the editor and any wider overhaul for a separate decision.
+
+**Open:** Check established and generated wrestlers in both divisions, including a masked wrestler and a newcomer with no match history. Confirm that a title win updates the record and booking introduction once, leaves the biography intact and reveals no private information in the program. Compare profiles before and after signing, release, return and reload, including an older save.
+
+#### Review 08. Give wrestlers personal ambitions
+
+**Status:** Accepted. Stan gradually interprets what a wrestler wants, wrestlers can speak for themselves and difficulty controls the extra guidance available to the player. Implementation is pending. Coordinate with Reviews 07, 09, 10 and 11.
+
+1. **Give each wrestler a primary ambition.** Choose a goal that fits the wrestler's personality, age, experience, standing and opportunities. Examples include regular bookings, moving out of the preliminaries, headlining a Saturday in Port Quinlan, challenging for a title, beating a particular opponent, becoming a top draw, earning better pay, establishing a tag team, travelling less or making one last title run. Offer only goals the current game and promotion can support.
+2. **Let careers change priorities.** Define what counts as progress and what fulfils each goal. Use actual appearances, results and agreed pay changes. For a wrestler who wants to headline a Saturday in Port Quinlan, a road main event can build standing. The ambition is fulfilled when the wrestler actually headlines a Saturday in Port Quinlan. Close a fulfilled goal and stop its reminders and demands. Reconsider ambitions after meaningful changes such as a breakthrough, injury, championship reign or approaching retirement. Avoid random weekly changes.
+3. **Let the player learn what matters.** Build on Stan's private assessment in Review 07. He might notice that a wrestler keeps asking about Saturday's main event. Identify that as Stan's impression until the wrestler confirms or corrects it. Let wrestlers raise important wishes directly. Show the last relevant decision and how it helped or frustrated a known goal. Keep private ambitions and hidden traits out of the program, press and public reports.
+4. **Connect ambitions to existing decisions.** Use progress and sustained frustration to inform loyalty, negotiations, requests for opportunities, willingness to accept a finish, interest in other promotions and retirement decisions where supported. Account for existing pay, inactivity and refusal effects so the same incident is counted once. An unmet wish carries less weight than a broken promise. Only an explicit agreement creates a commitment under Review 09.
+
+**Difficulty.** Easy shows the current ambition, progress and suggested actions. Normal uses Stan's developing assessment, observable behaviour and direct conversations. Hard offers fewer hints and leaves interpretation to the player. Keep a wrestler's own words clear on every difficulty. Changing difficulty affects guidance only.
+
+**Future Create a Wrestler.** If introduced, allow a player to supply a starting ambition. Let subsequent priorities develop through play without rewriting the permanent biography. Leave the editor for a separate decision.
+
+**Open:** Test a wrestler seeking a Saturday main event. Compare a road headliner, an advertised appearance lost to substitution and an actual Saturday main event. Confirm that the last one fulfils the goal once even in defeat. Check Stan's initial impression against a different direct request, a changed career priority, all three difficulties, Play Ahead and a reload. Verify that fulfilling the ambition stops its demands, a private request stays private and an unanswered wish never registers as a broken promise.
+
+#### Review 09. Introduce promises made by the promoter
+
+**Status:** Accepted. Enforce promises according to the circumstances and let wrestlers accept, reject or counter proposed revisions. Implementation is pending. See 100 for public promises. Coordinate with Reviews 08, 10, 11 and 17.
+
+1. **Give your word.** Let the promoter offer a commitment voluntarily or in response to an ambition, contract negotiation, dispute or refusal to accept a finish. Show the wrestler, exact terms and inclusive deadline before agreement. Allow the promoter to decline or ask for cooperation without committing. Only explicit agreement binds both parties. Keep private promises separate from pinned plans and public announcements.
+2. **Define what counts.** Support a title challenge or title victory, a main event, protection from a specified defeat, a win over a named opponent, a raise at renewal, a minimum number of appearances, time off or a specific creative opportunity. Translate a vague offer such as a singles push into measurable terms both sides can see. A title shot is fulfilled when the wrestler competes for the belt, even in defeat. A promised championship win requires winning it.
+3. **Track the agreement.** Give the Office and the wrestler's private profile the same record of terms, deadline, progress, status and outcome. Reuse the pinned plan checks where they fit. Warn when a booking, finish or release puts a promise at risk and flag the last eligible date before the card locks. Changing or deleting a plan must leave the agreement intact.
+4. **Renegotiate before the deadline.** Offer a new date or equivalent opportunity. Let the wrestler weigh the reason, proposed remedy, personality, loyalty and the promoter's history. An injury, cancellation or departing champion makes an extension easier to negotiate. Replacing a headliner for a better gate is harder to justify. Preserve the original terms until both parties agree to a revision. Keep the original deal and any revision in the same record.
+5. **Settle from actual events.** Check results, appearances, absences and effective pay terms through the agreed date. A substitution can leave an advertised promise outstanding. Explain why a commitment was kept, broken or excused. Weigh unavoidable setbacks more leniently than deliberate reversals. A release that makes delivery impossible triggers review of the circumstances immediately. The promoter cannot erase an obligation by firing the wrestler.
+6. **Remember the promoter's record.** Keeping promises can improve loyalty, cooperation and confidence in later offers. Broken promises can increase resistance, financial demands or interest in leaving. Repeated breaches should erode locker-room trust in the promoter's word while keeping private terms confidential. Apply each outcome once and avoid duplicate penalties from the original ambition, dispute or refusal.
+
+**Difficulty.** Easy gives advance reminders, flags conflicts and suggests remedies. Normal gives deadline reminders and warnings from Stan. Hard keeps the agreement, progress and deadline available with limited advice. Use the same terms and settlement rules on every difficulty.
+
+**Open:** Promise a Saturday main event by October 25. Test fulfilment on the deadline, a substitution, an injury, a cancelled show and a deliberate replacement. Compare an accepted extension with a rejected revision and a counter awaiting agreement. Check release, a protected finish that changes in the ring, a raise at renewal, delegation, Play Ahead and a reload either side of settlement. Verify that each promise resolves once, no private terms reach the press and a pinned plan alone creates no debt.
+
+#### Review 10. Expand wrestler negotiations
+
+**Status:** Accepted. Keep routine transactions quick and allow several rounds of bargaining when the stakes or disagreements warrant them. Implementation is pending. See 109, 114 and I377–I379. Coordinate with Reviews 08, 09 and 11. Track the separate salary overhaul, including lockstep starting pay, in [item 118](BACKLOG.md#118-overhaul-wrestler-pay-and-vary-starting-salaries).
+
+1. **Keep straightforward deals quick.** Preserve grouped raises, renewals, signings and releases. Let the promoter accept reasonable terms immediately. Open a longer exchange for an important renewal, a sought-after free agent, a dissatisfied wrestler or a significant disagreement over money or booking. Keep the other decisions and the player's place in the group.
+2. **Trade specific terms.** Offer a weekly guarantee, gate points and contract length alongside a minimum number of appearances, main events, a title opportunity, protection from a particular defeat, scheduled time off or fewer road dates. Specify the dates, counts and conditions. For example, a wrestler asking for $100 a week and 2.5 points might settle for $90 and 2 points with a Saturday main event within eight weeks.
+3. **Give each wrestler priorities and limits.** Use drawing power, perceived worth, loyalty, personality, career stage, ambitions and the promoter's record. Consider other employment when the game supports it. A prospect may trade pay for regular work, a veteran may value a lighter road schedule and a wrestler who needs money may insist on the guarantee. Respect existing agreements.
+4. **Allow both sides to counter.** A wrestler may accept, explain a sticking point, propose revised terms or walk away. Let the promoter agree, revise or end talks. Repeated low offers can exhaust patience and an insulting offer may end talks immediately. Keep the same response to the same offer in the same circumstances after a reload.
+5. **Show the cost before signing.** Compare current terms, the request and the latest offer. Show weekly guarantees, total points and room under the applicable limit, estimated pay at different gates and workloads, dates owed, clashes with other commitments and any championship consequences of a departure. Refresh the group totals after each agreement.
+6. **Apply accepted terms once.** Carry pay and effective dates into the roster and payroll. Put agreed time off and appearance obligations on the schedule and register each booking commitment once in Review 09. Use those records for later satisfaction checks. Unaccepted offers create no obligations. If a renewal fails, honour the expiring deal through its existing end date and show when the wrestler leaves.
+
+**Difficulty.** Easy gives clear priorities, estimated chances and suggested offers. Normal gives Stan's assessment, an approximate willingness to compromise and financial projections. Hard shows stated demands, observable behaviour and financial facts with limited advice. Keep private limits hidden.
+
+**Open:** Compare a routine group renewal, a prospect seeking dates, a veteran seeking time off and a star who walks away. Check a revised package against payroll, the points limit and an already promised main event. Test rejection, acceptance, editing another deal, Play Ahead and reloading mid-negotiation. Verify that only the agreed participants are bound and that a promised appearance is recorded and settled once.
+
+#### Review 11. Expand resistance to booking decisions
+
+**Status:** Accepted. Combine Stan's early warnings with immediate objections to contentious bookings and the possibility of a late backstage refusal. Let Stan handle minor disagreements when authorised. Implementation is pending. See 91, 100 and I367. Coordinate with Reviews 08–10, 12 and 13.
+
+1. **Give objections a reason.** Consider the opponent's standing, repeated defeats, the proposed finish, card position, personal animosity, safety concerns, physical condition, title prestige, promises and creative direction. Use actual history and supported booking choices. A wrestler might agree to lose to a newcomer but object to a third clean defeat. State what the wrestler objects to and what remains acceptable.
+2. **Vary the response.** A reluctant wrestler may cooperate while expressing concern. A stronger objection can mean a request to reconsider, conditional acceptance, an outright refusal or, rarely, an ultimatum. Let personality, standing, relationships and previous treatment shape the response. Keep routine bookings quick.
+3. **Choose the right moment.** Build on existing booking warnings and the backstage refusal check. Let Stan flag foreseeable trouble beside the bout while the player can still edit it. Base his assessment on what he knows about the wrestler and their working relationship. Distinguish his suspicion from a direct objection. Bring serious known conflicts to the promoter before the card locks. Leave room for a surprise backstage when the matter is still unsettled.
+4. **Offer a way through.** Let the wrestler suggest an alternative. Show the legal choices, including accepting or negotiating a different finish, offering compensation or a return victory, replacing a participant, dropping the bout, leaning on the wrestler or calling a bluff where permitted. Preview the revised result, cost, risks and effects on the feud, title, stipulation and existing agreements before confirmation. Respect contractual protections and visiting stars' agreed terms. Record explicit new promises under Review 09.
+5. **Delegate minor disagreements.** Let Stan resolve routine concerns privately, including during Play Ahead. Summarise the outcome. Reserve significant spending, new promises and changes to important matches for the promoter. Stop for those decisions while there is still time to act.
+6. **Remember the outcome.** Carry the response into loyalty, cooperation, relationships, locker-room respect and the risk of future refusals or double-crosses. Repeated payoffs may encourage further demands. Apply each cost and consequence once. Reopening the card or reaching the backstage check must not restart a settled dispute. Reassess only when relevant terms change.
+
+**Difficulty.** Easy gives early warnings, clear reasons and suggested resolutions. Normal uses Stan's assessment and the reasons wrestlers give. Hard offers fewer advance hints and leaves more uncertainty about cooperation. Keep direct demands and binding terms clear on every difficulty.
+
+**Open:** Compare a routine booking, a warning followed by cooperation, an immediate objection settled by a revised finish and an unexpected backstage refusal. Check a protected visitor, a changed feud ending and an agreed return match. Test delegation, Play Ahead, editing an unrelated bout and reloading before and after settlement. Verify that the final card reflects the chosen terms and that no duplicate prompt, payment, promise or penalty occurs.
+
+#### Review 12. Develop relationships between wrestlers
+
+**Status:** Accepted. Start with relationships between individuals. Let larger groups, influential veterans and locker-room divisions emerge through shared experiences over time. Implementation is pending. See 7 and 84. Coordinate with Reviews 07, 11, 13 and 14.
+
+1. **Build on existing relationships.** Reuse each wrestler's affinity toward the other and private memory of cooperation. Allow friendship, professional respect, mentorship, friendly competition, jealousy, resentment, dislike, distrust and grudges to overlap. Feelings can be one-sided. A veteran may respect an opponent's ability while disliking them personally.
+2. **Give the opening roster a past.** Establish a few credible ties such as travelling companions, former partners, a mentor and protégé or an unresolved disagreement. Check both biographies, ages, experience and any recorded history. Keep generated ties consistent across reloads. Leave room for newcomers to form relationships in play.
+3. **Let conduct change relationships.** Repeated cooperation, protecting an opponent or helping a newcomer can build trust. A double-cross or a pattern of being passed over can strain it. Consider each wrestler's personality and perspective. A booked defeat alone need not create resentment. Keep backstage relationships independent of public feud heat. Close friends can sell a bitter rivalry and two wrestlers can have a private grievance without a public feud.
+4. **Let groups emerge gradually.** Repeated support, shared loyalties and a veteran's influence can lead several wrestlers to recommend a signing, defend a colleague or resist a decision together. Let each person react according to what they know and their own ties. A friend can disagree, stay neutral or leave a group. Let alliances weaken and divisions heal. Avoid forcing every roster into factions.
+5. **Show what the office knows.** Add a private Backstage Relationships section to each profile. Distinguish direct statements, Stan's assessment and unverified locker-room talk. Give the source and date of significant developments. Surface a brief note when relevant to a booking, signing or release. Keep exact values, undiscovered relationships and private reports out of public coverage.
+6. **Connect relationships to decisions.** Use the existing cooperation rules when considering match chemistry, willingness to accept a finish and tag partnerships. Let mentorship affect development and trusted recommendations influence hiring. Consider the effects of negotiations, incidents and departures on connected wrestlers, including interest in following a colleague where supported. Count each consequence once.
+7. **Give the promoter ways to respond.** Offer a private meeting, mediation by Stan or a respected veteran, temporary separation, a chance to rebuild trust, monitoring or appropriate discipline. A serious betrayal should take sustained cooperation to repair. Carry unresolved disputes into Review 13.
+
+**Difficulty.** Easy summarises known relationships and suggests responses. Normal uses Stan's assessments and credible reports. Hard relies more on conversations, observations and incidents. Keep the underlying relationships and consequences consistent across difficulties.
+
+**Open:** Test friends working a heated feud, one-sided resentment without a public storyline and a veteran mentoring two wrestlers. Release the veteran and check that each protégé can react differently. Compare mediation with leaving a dispute unresolved. Verify gradual recovery, a group forming and dissolving, stable history across a save and reload, and no leak of private motives to the Courier.
+
+#### Review 13. Expand the consequences of backstage incidents
+
+**Status:** Accepted. Resolve most incidents quickly. Let serious or poorly handled incidents develop over several weeks when circumstances warrant it. Stan can handle routine matters. Implementation is pending. See 7 and 84. Coordinate with Reviews 09, 11 and 12.
+
+1. **Ground incidents in the territory.** Draw on the schedule, fatigue, pay, commitments, personality, relationships and previous conduct. Examples include lateness, a missed date, a dressing-room fight, a disputed payoff, an unsafe match, a creative dispute, a rival promoter's approach or a public breach of kayfabe. Allow occasional 1952 travel problems and personal emergencies. A missed train and a deliberate no-show call for different responses.
+2. **Establish what the office knows.** Build on the existing reports, investigations and decisions after a double-cross. Date each account, identify the source and distinguish an allegation from a finding. Let the promoter hear both sides or ask Stan to investigate where appropriate. An uncertain report can justify a precaution without establishing guilt.
+3. **Give the promoter relevant choices.** Depending on the evidence, offer a private conversation, help or time off, a warning, mediation, temporary separation, suspension, dismissal or no action. Explain known effects on availability, upcoming bookings, pay and existing promises. Preserve the rules for a broken finish and avoid reopening a settled booking objection as a second disciplinary decision.
+4. **Follow the decision through.** Carry the chosen response into subsequent events. After a disputed rough match, separation may leave a rematch to reschedule. Mediation might let both wrestlers agree to work together, with their next outing testing that agreement. Bring the matter back only for new evidence, a due commitment, changed circumstances or a meaningful decision. Close resolved cases and stop reminders. Apply consequences once.
+5. **Remember how the promoter treats people.** Let wrestlers who know what happened form individual opinions about fairness, consistency, favouritism, leniency and discipline. Repeated choices can influence loyalty, cooperation, recruiting and locker-room stability. A veteran and a newcomer may read the same decision differently. Use the ties from Review 12 and avoid a second penalty for the same conduct.
+6. **Keep a private history.** Link the Office and affected wrestlers' files to one record with date, location, participants, accounts, findings, response, outstanding consequences and eventual resolution. Keep confidential details out of the Courier and public profiles. Public coverage can report a visible change to the bill without revealing the private reason.
+7. **Limit interruptions.** Summarise routine matters and Stan's actions in his weekly report. Stop for consequential choices, including during Play Ahead. Keep outstanding decisions available in the Office without repeating the same request each week.
+
+**Difficulty.** Easy explains likely consequences and suggests responses. Normal uses witness accounts, Stan's assessment and identifiable risks. Hard allows incomplete or conflicting reports and offers less guidance. Keep confirmed facts, deadlines and the promoter's own decisions available throughout.
+
+**Open:** Compare mediation and separation after the same incident. Verify different next steps, booking availability and reactions from each wrestler. Test a routine delay, a serious repeat offence, conflicting evidence, a departed participant, delegation, Play Ahead and a reload during an investigation. Check that resolved cases stay closed, earlier decisions persist, consequences apply once and confidential information stays private.
+
+#### Review 14. Make individual wrestler development more visible
+
+**Status:** Accepted. Keep detailed history available on demand. Give Stan a concise monthly report, a fuller annual assessment and occasional observations about a significant breakthrough or decline. Implementation is pending. Build on 106, I380 and the existing scouting and results in the talent file. Coordinate with Reviews 03, 07, 12, 15 and 34.
+
+1. **Add Development to the wrestler's file.** Put the current reading beside the selected baseline and date both. Offer takeover, signing, the start of the year and one, three, six or twelve months ago where records exist. Show Star Power, Ring, Talk, Look, effectiveness as a face or heel, television presence, experience and estimated potential. Use the assessment the office had on each date. Start from the first known reading for a later signing or older save. Mark missing values explicitly and keep a genuine zero.
+2. **Trace changes over time.** Offer optional line charts on period office stationery with an equivalent dated table. Include trends in grades, Star Power, average match ratings, local drawing performance and estimated potential. Label the period, source and number of appearances behind an average. Let the player open the bout, promo or show behind a significant point and return to the same date. Label attendance as the crowd for the whole show. Credit a wrestler with headlining a sellout only if they actually worked the main event.
+3. **Explain the evidence.** Let Stan describe sustained improvement, a plateau or decline in plain language. Separate recorded results from revised scouting estimates. More observations can change the office's view of a wrestler without a corresponding change in ability. Keep true ceilings and hidden traits private. Connect opponents, experience, promos, television work and mentorship to progress only where the simulation supports the link. Flag any new development mechanics for separate review. A booking suggestion never guarantees improvement.
+4. **Recognise milestones.** Share one dated record with Review 07 for a known professional debut, promotion debut, first win, first main event, first title shot and reign, first sellout as a headliner, first four-star bout, best match, biggest crowd headlined, peak Star Power and the 100th, 250th, 500th and 1,000th career matches. Distinguish career firsts from firsts on the promotion's books. Link to the source where available. Count actual appearances, including individual nights on tour, and honour substitutions.
+5. **Report what matters.** Give the roster a development report linking each name to the relevant history. Surface fast improvement, rising drawing power, breakthrough performances, stagnation, limited opportunities, decline, nearing an estimated peak and exceeding earlier expectations. Stan's monthly note highlights the most useful changes. His annual review compares the year with its opening assessment and suggests booking opportunities. Reserve unsolicited observations for exceptional changes. Avoid repeat notices for one milestone across the profile, booking introduction and reports.
+
+**Record book direction for Reviews 14, 15 and 34.** Take inspiration from ProFightDB's links between wrestling records. Let players follow a milestone to a match, open the full card, browse the town or date and return through either wrestler's file. Use the player's simulated results and stable links to the same underlying records. Create original PAYOFF wording, artwork, navigation and page layouts in the style of a 1952 territory office. Do not import outside results, text, images, code, branding or page designs. Keep any acknowledgement in the credits factual and avoid implying an affiliation.
+
+**Difficulty.** Easy provides detailed visible numbers, charts and development suggestions. Normal uses letter grades, historical trends and Stan's assessments. Hard emphasises observed performances, historical results and limited scouting comments. Apply the same information limits to graphs, comparisons and linked reports.
+
+**Open:** Compare a new signing, a rising prospect, a declining veteran and an older save with gaps. Check a revised estimate with unchanged performance, a substitution on a sold-out card and a milestone during a five-night tour. Verify links from both wrestlers to the same match, accurate comparisons across year boundaries and consistent monthly, annual and exceptional reports through delegation, Play Ahead and reloading. Keep unknown values distinct from zero and never backfill earlier assessments with today's knowledge.
+
+#### Review 15. Create a visual feud history
+
+**Status:** Accepted. Build the feud archive as the first part of the interconnected Territory Record Book. Extend it progressively through later reviews. Implementation is pending. See 56, I251 and I309. Coordinate with Reviews 07, 14, 16, 19, 22 and 34.
+
+1. **Give every feud a permanent file.** Open it from Feuds or either wrestler's profile. Record the premise, how it began, dates, duration, matches, victories for each wrestler, draws, title contests, average and best ratings, biggest crowd and how it ended. Keep the file after the recent Ended filter expires, after either wrestler leaves or retires and when the pair starts another feud.
+2. **Separate one feud from the complete rivalry.** Give each run its own identity under the same pair of wrestlers. Switch between that run and their career head-to-head record, including bouts outside a formal feud. Preserve distinct starts and endings. Taking over a running feud continues the same file.
+3. **Tell the story in order.** Date the matches, finishes, promos, announcements, turning points, title changes and unexpected developments. Show what actually happened when a plan changed. Distinguish an announced match from its eventual result. Expand a timeline entry to open its bout, full card, show report or newspaper coverage where available. Keep private backstage information out of the public record.
+4. **Chart weekly heat.** Plot recorded estimates of audience interest alongside the timeline, with a dated table for the same information. Mark significant changes and link to the week's events. Show heat once per week even on a five-night tour. Respect difficulty limits and gaps in older saves. Describe audience reactions and causes only where supported by the record.
+5. **Make the match ledger searchable.** Include date, event, town, venue, participants, match type, title stakes, winner, finish, duration, rating and show attendance. Support sorting and filtering by those fields. Group a tour into one expandable row. Keep each night's actual participants, result and report accessible and count every bout once regardless of how the rows are displayed.
+6. **Review the outcome.** Let Stan look back at peak interest, match quality, the wrestlers' changes in Star Power, championships, timing and whether the ending delivered the advertised payoff. Distinguish a decisive conclusion from a feud dropped, lapsed, faded or interrupted by a departure. Attribute the house and gate to the whole show. Let players browse long, hot, highly rated, frequently contested, championship, large-crowd and unfinished rivalries.
+7. **Connect the record books.** Use stable links between wrestlers, opponents, feuds, matches, championships, full cards, venues, towns and dates. Open the same underlying event from either participant. Preserve filters, expanded rows and scroll position on return. Follow Review 14's ProFightDB homage through connected records, original PAYOFF wording and 1952 office ledgers, almanacs and clippings. Use the player's own simulated history throughout.
+
+**Open:** Follow one pairing through two separate feuds and a match between them. Check the totals for each feud and the complete rivalry. Expand a five-night tour with a substitution and verify each town, result and the single weekly heat reading. Follow a match from both files to the same full card, browse earlier shows at the venue and return to the original row. Test a declared and a naturally grown feud, an abandoned ending, an older save with missing data, a retired participant, Play Ahead and a reload well beyond the cooling period.
+
+#### Review 16. Give feuds identifiable stages of development
+
+**Status:** Accepted. Keep the current simulation and payoff eligibility rules. Add Stan's assessment of how each rivalry is developing, informed by recent events and audience demand. Implementation is pending. See 56 and I309. Coordinate with Reviews 15, 17, 19, 23 and 28.
+
+1. **Separate timing from judgment.** Keep the current number of completed weeks, availability, eligibility and next possible payoff date visible. Show Stan's assessment alongside them. A feud may qualify for a payoff while still gaining interest. A hot rivalry may still need more weeks before a formal payoff is available. Let the promoter continue, change direction, settle where eligible or drop a feud early.
+2. **Describe the current stage.** Use emerging, establishing, building, heating up, approaching its peak, ready for the payoff, losing momentum and stale as useful descriptions. Allow changes in either direction and skipped stages. Mark an interruption as on hold when appropriate. Record whether a feud concluded or was abandoned and preserve the actual reason it ended. Recognise an organically growing pairing without declaring a formal feud on the player's behalf.
+3. **Explain the evidence.** Distinguish current heat from its recent direction, freshness, progress on the original premise and eligibility. Use recorded encounters, finishes, promos, audience reactions, title stakes, prior meetings and earlier settlements where supported. A sudden surge between two established draws and a gradual build between newcomers can follow different paths. Avoid inferring a cause from attendance alone. Give the assessment no independent effect on heat, ratings, demand or availability.
+4. **Show Stan's reasoning on request.** Give one brief observation, the events behind it and a legal next step where the difficulty permits. For example, two rivals may still draw well but another identical disqualification could disappoint a town that has already seen it twice. Identify the town, explain the local evidence and keep that warning separate from the territory-wide assessment. Let Stan's knowledge and ability limit his judgment.
+5. **Preserve the history.** Mark significant changes on the Review 15 timeline with the date, the assessment made then and the supporting match or report. Keep one heat reading per week across a tour. Do not rewrite earlier judgments with later results or fill gaps in an older save with invented reactions.
+
+**Difficulty.** Easy explains stages, numerical trends and suggested actions. Normal shows descriptive stages, visible trends and Stan's assessment. Hard relies on observed results and audience reactions with limited, fallible advice. Keep confirmed rules and dates clear on every difficulty.
+
+**Separate balance review.** Revisit the four completed weeks required for a formal payoff and the current staleness threshold after ten built weeks. Test how a well-booked rivalry might sustain interest over six months or a year alongside shorter feuds. Preserve both thresholds for this work. No new limits or bonuses have been agreed.
+
+**Open:** Compare two eligible feuds at the same heat, one gaining interest after a new development and one losing it after repeated finishes. Test an early surge, a stalled premise, recovery, a local warning, an unavailable wrestler, a dropped feud and a completed payoff. Check the four-week and ten-week boundaries, all difficulties and a reload. Confirm that the assessment leaves the underlying simulation, available dates and outcomes unchanged.
+
+#### Review 17. Expand long-term booking plans
+
+**Status:** Accepted. Offer an optional, flexible Booking Calendar. Let the promoter set broad objectives, reserve individual bookings, script a rivalry or lay out entire future cards. Stan fills the gaps within the promoter's instructions. On 21 December 2026 the owner approved the proposed screens and all five wording calls in the [copy deck](superpowers/specs/2026-12-21-review-17-copy.md#choices-for-the-owner). Implementation is pending. See 59, I251, I297 and I299. Coordinate with Reviews 09, 15, 16 and 18.
+
+1. **Use the actual calendar.** Extend the calendar, pinned plans and feud scripts with weekly, monthly, quarterly and annual views and filters for a wrestler, feud or championship. Show real dates, towns, venues, road loops, major events, visiting dates and commitments. Make clear when a change affects several nights on the same loop. Use the style of a 1952 office desk calendar with pencilled entries and circled dates.
+2. **Plan at any level of detail.** Let the promoter aim to establish a challenger by December, schedule an interview in November or specify both wrestlers, the title, position, winner and finish of the December main event. Support matches, promos, challenges, stipulations, title defences and changes, turning points, feud conclusions, debuts, returns and rest. Add turns and tag team developments as their mechanics become available. Leave unscheduled details to Stan or the player.
+3. **Reserve part or all of a card.** Let the player hold a main event or a title bout while leaving other positions open. An idea is a note. A tentative entry is a preference Stan may adjust. He should preserve a firm booking whenever possible and flag any change. A locked booking requires the promoter's permission to alter. Keep these priorities separate from a private promise or a public announcement. Editing a plan cannot silently change either commitment.
+4. **Check feasibility as plans change.** Identify the affected date, wrestlers, booking and objective. Check double bookings, injuries, suspensions, absences, contract expiry, departures, visitor terms, title eligibility, promises, financial commitments, repeated finishes, projected staleness, an early payoff and too few weeks to build a feud. Distinguish confirmed restrictions from risks. Recheck affected plans as the week advances. Review 18 covers alternative bookings.
+5. **Revise only what the player chooses.** Allow a single edit or move, replanning the next four weeks, rebuilding the lead-up while keeping the conclusion, asking Stan to revise the whole storyline or abandoning it. Preview affected dates and remaining conflicts before applying changes. Preserve locked bookings, manual edits outside the chosen scope and completed results. Provide undo for planning edits.
+6. **Compare intentions with results.** Retain the original plan, approved revisions and what actually happened. Link played bouts to the Territory Record Book in Review 15. If a refusal changes a planned title victory into a disqualification, show what happened to the belt and the rivalry. Keep unplayed plans and backstage reasons private.
+7. **Keep planning optional.** Support weekly manual booking, partial delegation and Play Ahead without requiring a calendar entry. When an injury makes a locked match impossible, keep the intended match visible and return the decision to the promoter. Never silently replace it or run an illegal card.
+
+**Difficulty.** Easy gives detailed forecasts, warnings and suggested schedules. Normal offers estimates, calendar warnings and Stan's recommendations. Hard shows confirmed commitments and known restrictions with limited advice. Keep the player's controls and authority the same on every difficulty.
+
+**Open:** Reserve Logan vs. Keller for the December 20 Lamplight Classic main event. Move an October encounter, preserve a November interview and let Stan fill the open slots. Verify the December booking, unrelated manual edits and promise terms survive. Check an injury, an expiring deal, a changed champion, a locked conflict, preview and undo, a save and reload, delegation and Play Ahead. Compare the plan with the actual finish and confirm that week-by-week play still works without a plan.
+
+#### Review 18. Make booking conflicts into creative opportunities
+
+**Status:** Accepted. Let Stan offer several legal alternatives with distinct consequences. The promoter can preview a change, ask for a revised plan, edit manually, restore the draft or proceed where permitted. Routine conflicts may be delegated. Implementation is pending. Build on 105, I299 and I373. Coordinate with Reviews 09, 11, 16, 17 and 19.
+
+1. **Explain the conflict before the booking locks.** Name the wrestlers, the proposed decision and the date and outcome at risk. Link the affected bout, feud, promise and calendar entry where relevant. Distinguish information, creative advice, a threatened plan, a commitment at risk and an invalid booking. Only a genuinely invalid booking blocks play until corrected. Keep intentional, legal departures from a plan available to the promoter.
+2. **Offer useful alternatives.** Check each option against the actual card, roster, calendar, title rules, contracts, availability, finances and remaining time. Consider another finish, a draw, a substitute, a postponement or a different path to the intended payoff. Keep the existing quick fixes when they work. If a challenger is injured, consider promoting an available contender, revisiting a rivalry with renewed demand or bringing in an affordable visitor. Suggest a tournament only when supported. Explain when no legal alternative preserves the original goal.
+3. **Compare before applying.** Preview the original and proposed winner, finish, champion, feud status, affected dates, costs, obligations and likely audience response. Separate definite rule effects from Stan's estimates. For example, if Logan is due to take Keller's title at the December 20 Classic, preview what winning it on October 25 would change. Where permitted, compare a draw or a Logan win by disqualification that leaves Keller champion. Check the feud ending separately from the belt and identify any risk that remains.
+4. **Give Stan a point of view.** Use his booking philosophy, ability, experience and knowledge of the territory to explain his preferred option. A conservative booker might protect an established draw. Another might give a prospect an unexpected opportunity. Let the player compare different strategies, request a revision within a chosen scope or supply a solution of their own.
+5. **Protect the player's work.** Apply only the selected changes. Preserve unrelated edits and locked bookings. Require approval to alter a lock or significant commitment and use Review 09 for renegotiation. Refresh all affected checks, show new or unresolved conflicts and allow undo before the show runs. Preserve the promoter's original intention and approved revisions in the private history from Review 17. Record actual results separately.
+6. **Keep routine decisions quick.** Group related warnings and let Stan handle routine matters within his delegated authority. Pause Play Ahead when the promoter must approve a change. Avoid repeatedly asking about the same accepted risk unless relevant terms change.
+
+**Difficulty.** Easy compares the alternatives with detailed forecasts and a recommendation. Normal gives Stan's preference, other options and estimated consequences. Hard shows known conflicts, restrictions and available choices with limited strategic advice. Keep confirmation and undo available throughout.
+
+**Open:** Reproduce a legal October title finish that jeopardises the December plan. Preview each alternative without changing the draft. Apply one, undo it and try proceeding with the original booking. Check that retaining the title alone cannot silently settle the feud or guarantee the December match. Test a genuine rules violation, an injured challenger, two protected opponents, a locked main event, a change that creates another conflict, delegation and a reload. Preserve unrelated bookings and verify each remaining warning against the revised card.
+
+#### Review 19. Explain when repeated booking hurts interest
+
+**Status:** Accepted. Improve the accuracy and visibility of existing repetition rules first. Show the history behind a warning, recognise worthwhile rematches and offer creative alternatives. Implementation is pending. See 11, 115, I252, I261 and I375. Coordinate with Reviews 15, 16, 18, 23 and 28.
+
+1. **Show the pair's history at selection.** Give the last meeting, recent dates and results, wins and draws over a stated period, repeated finishes and the direction of the rivalry. Link to the complete head-to-head record in the Territory Record Book. Update the guidance as the player chooses the card position, winner, finish and stipulation. A familiar pairing alone is no reason to warn.
+2. **Identify the towns affected.** For each town on the proposed card, show what its audience last saw, the number of successive visits with that result and whether the proposed booking repeats it. Summarise the strongest warning and let the player expand the full circuit. Use the save's actual rules. The current town memory covers featured bouts in the main event or semi-main within eight weeks. An undercard result does not add to that streak.
+3. **Correct the finish advice.** The town remembers the winner and the kind of victory. If Keller won dirty in Millbrook, giving Keller a disqualification win there counts as another escape. Show that before confirmation. A different winner or a switch between a clean win and an escape starts a new pattern. A draw, no contest or relevant interview between the pair in that town can clear the old one. A booked blowoff clears the pair's town memory. Preview only legal options and recalculate the affected towns after an edit.
+4. **Explain what each effect costs.** Separate local repetitions that cool the feud from a clean feud conclusion that temporarily reduces the pairing's drawing appeal across the territory. Keep both separate from a storyline losing momentum. When the settlement rules apply, show when the reduction expires and how a turn or a change of champion involving the pair can reopen the issue. Under the current defaults, the drawing penalty starts at 50% the following week and disappears 26 weeks after the clean blowoff. Read the active rules before quoting figures. Convert any projected heat loss to the scale shown to the player and keep the internal exponent private.
+5. **Recognise a return worth booking.** Use evidence such as an unresolved draw, a disputed decision, rising interest or new title stakes. Let Stan explain why another meeting could work and where. Offer options such as a decisive finish, a relevant interview, another opponent, time apart or settling the feud. Say which changes actually clear a warning and which are creative suggestions. Do not promise demand or infer it from attendance alone.
+6. **Preserve the promoter's choices.** Keep Hide matchups with warnings and Show all, including recovery when every choice is hidden. Keep legal rematches selectable. Offer filters for fresh pairings, previous opponents, credible return matches, recently settled pairs, local repetition and pairings with no known repetition cost. Keep the chosen wrestler, search and unrelated bookings intact.
+
+**Difficulty.** Easy includes detailed local history, supported numerical effects, recovery dates and alternatives. Normal uses results, descriptive warnings and Stan's assessment. Hard keeps the historical record, observed reactions and limited qualitative advice. Avoid revealing hidden values on any difficulty.
+
+**Separate balance review.** Examine individual overexposure, repeated headliners, predictable winners, recurring formats and regional or era differences in tolerance. Check existing stipulation and town rules first. Preserve the viability of successful return matches on a 1952 circuit. No new penalties or tuning changes are approved in this review.
+
+**Open:** Compare a disputed finish with a clean feud conclusion, then book the same pair in two towns with different histories. Test dirty-to-DQ with the same winner, a new winner, an interview in only one town, a move to the undercard and expiry at the town and settlement boundaries. Verify a turn and a qualifying title change. Check the planner, bout editor and results agree, Show all restores filtered choices and an older save without the relevant rules gets no spurious warning.
+
+#### Review 20. Expand match psychology options
+
+**Status:** Accepted. Keep basic booking unchanged. Offer optional match objectives and broad instructions for the four existing phases. Stan fills in anything the promoter leaves open. Implementation is pending. See 14, 79, 91, 100, D165 and D207. Coordinate with Reviews 11, 14, 18 and 21. Defer beat-by-beat scripting to [item 119](BACKLOG.md#119-script-the-beats-of-an-individual-match).
+
+1. **Choose what the bout should accomplish.** Add an optional Match Instructions section. Allow one primary objective, one compatible secondary objective and a named wrestler where relevant. Offer putting someone over, keeping the loser credible, establishing dominance, building sympathy or heel heat, encouraging a return, settling a feud, showcasing ability, introducing a newcomer, protecting an attraction or giving a prospect experience. Preserve quick winner and finish selection, accepting Stan's full recommendation and delegating the details of a chosen objective.
+2. **Separate the objective from the result.** Keller can beat Logan cleanly in twelve minutes either by dominating or by narrowly overcoming a credible challenger. Record the intended story separately from the winner, finish and time. Changing an instruction must never silently rewrite a locked result, a title condition or a promise.
+3. **Let the promoter expand individual phases.** For the opening, offer an even exchange, an aggressive start or a surprise advantage. For control, allow sustained pressure or a competitive struggle. For the comeback, allow a brief rally, repeated attempts or a strong recovery. For the finish, indicate a decisive victory, narrow escape, reversal or controversy consistent with the official result. Leave any phase to Stan. Keep instructions broad and avoid requiring individual moves.
+4. **Ground execution in the simulation.** Start with Stan's existing judgments about putting someone over, building a feud and settling it. Map objectives to actual finish, duration, falls, stamina, cooperation and Star Power rules. A straight-falls win can establish dominance at a cost to the match rating. A time-limit draw needs enough time and cannot settle the feud. Introduce additional effects progressively with separate balance tests. Give no automatic bonus for filling in instructions.
+5. **Allow imperfect execution.** Use relevant ability, storytelling, experience, role suitability, condition, personality, trust and cooperation where supported. Let Stan flag conflicting requests before confirmation, explain the tradeoff and offer a legal alternative under Review 18. A six-minute sweep gives the newcomer little chance to look competitive. Suggest a closer score or more time where possible. Keep a questionable creative choice available when legal.
+6. **Review what happened.** Compare the requested objective, planned finish, actual result and observed response in the post-show report. Let Stan explain what worked, what failed and what remains uncertain. Assess creative success separately from the match rating. Ground claims about a comeback, crowd sympathy or rematch prospects in recorded evidence. Account for refusals, substitutions and broken finishes. Keep private instructions out of public reports.
+
+**Difficulty.** Easy recommends objectives and explains compatibility and likely effects. Normal gives Stan's judgment, warnings and qualitative expectations. Hard keeps instructions and known restrictions available with limited predictions.
+
+**Open:** Compare the same pairing, winner, finish and duration with different objectives. Test conflicting instructions, a compatible secondary objective, a delegated phase, a changed finish, a substitute and a reload. Verify that leaving instructions blank preserves normal booking and simulation results. Check each new effect separately for balance and ensure that the report reflects the actual performance even when it departs from the plan.
+
+#### Review 21. Offer occasional decisions during a show
+
+**Status:** Accepted. Offer optional interactive show management, beginning with major Saturday events. Consider the touring schedule later. Implementation is pending. See 83, 84, 100 and I367. Coordinate with Reviews 13, 15, 17, 18, 20 and 22. Beat-by-beat scripting remains deferred under 119.
+
+1. **Choose how to run the night.** Let players set a default and override it for a particular event. Simulate goes straight to results. Watch plays the existing presentation without additional decisions. Run the Show lets the promoter intervene voluntarily between bouts and respond to significant developments. Preserve the current pace of routine weeks, automatic booking and Play Ahead.
+2. **Pause while a choice can still matter.** Today's Saturday presentation plays back settled results. Extend the simulation's existing decision and answer system so an interactive show can stop before the affected bout is resolved. Reveal only what the promoter knows at that moment. Keep completed bouts, incurred costs and recorded attendance fixed. Handle an injury reported after a bout through its consequences for later bookings.
+3. **Offer realistic decisions.** Start with events the engine can establish, such as a wrestler sidelined earlier in the week. Show eligible replacements, the consequences of a substitution and Stan's recommendation. Introduce late arrivals, unexpected crowd support, a disappointing opening, overruns, equipment failures, curfews and other incidents as the simulation supports them. A recorded crowd response might justify a later interview or challenge. A sound cue alone cannot establish that reaction.
+4. **Edit the remaining card.** Allow legal changes to order, duration, participants, winners, finishes, match instructions, interviews and announcements before each affected segment begins. Preview the effects on time, finances, advertised attractions, title eligibility, contracts, promises and locked bookings. If 53 minutes remain on the bill with only 43 available, let the promoter trim upcoming bouts, cut an optional interview or accept Stan's revision. Offer paid overtime only where the venue permits it.
+5. **Keep interruptions proportionate.** Stan handles routine matters. Advisory updates leave the show running. For a significant development, offer intervention, Stan's recommendation or delegation. Pause for critical decisions that require the promoter's authority. A quiet show may need no interruption. Let the player hand the rest of the evening to Stan within his authority. Respect existing Play Ahead stop settings without introducing mandatory interactive pauses.
+6. **Preserve a private record.** Keep the original booking, what changed, Stan's advice, the promoter's answer and the actual outcome with any financial or creative consequences. Link the played event to the Territory Record Book. Limit public reports to information spectators or the press could know.
+7. **Resume safely.** Save each pending decision and its answer against the correct event and bout. Restore the same situation on reload. Keep earlier outcomes fixed and apply each payment, injury, title change and other consequence once. Accepting the same decision as Stan under identical conditions should produce the same outcome as delegation.
+
+**Difficulty.** Easy explains the alternatives and likely consequences in detail. Normal gives Stan's recommendation and identifiable risks. Hard shows observed circumstances and known restrictions with less predictive help. Keep legal choices and delegation available at every difficulty.
+
+**Open:** Compare Simulate, Watch and Run the Show on the same starting state with equivalent decisions. Test a quiet night, an injured headliner, a replacement who cannot inherit the original feud payoff, a time shortage and an attempt to alter a completed bout. Save immediately before and after a decision, reload and delegate the rest. Verify that no future result leaks, no choice or transaction repeats and automatic weeks remain uninterrupted by optional show decisions.
+
+#### Review 22. Give major feud conclusions a stronger presentation
+
+**Status:** Accepted. Scale the presentation to the rivalry's importance, make it skippable and preserve every ending in the Territory Record Book. Implementation is pending. See 100 and I367. Coordinate with Reviews 15, 16, 20, 21 and 31.
+
+1. **Choose the treatment before the bell.** Give a minor feud a brief results summary. For an established rivalry, add a short retrospective and Stan's assessment. Give a major feud the full retrospective, an enhanced finish and an aftermath. Expand the retrospective for a historic rivalry and feature it prominently in the record book. Use the heat, longevity, championship stakes, audience interest and booking history known going in. A disappointing finish still deserves the coverage the rivalry earned. Keep the treatment independent of eligibility, match ratings and campaign scoring.
+2. **Recall what is at stake.** Before a planned conclusion, use dated Courier clippings, photographs or handbills in the style of 1952 to recall how the feud began, a key encounter, an outstanding grievance and tonight's stakes. Draw on the saved history of this particular feud, including disputed decisions, betrayals, injuries and title changes where relevant. Avoid spoilers. Recheck the participants and stakes after any change to the card. A substitute cannot inherit the original pair's payoff.
+3. **Let the finish breathe.** Build on the existing Saturday presentation. Give the deciding sequence, referee's ruling, recorded crowd response and any title change enough time to register before the next bout. Use only events the simulation established. A sound cue or star rating alone cannot establish how the crowd reacted. Omit missing details and provide a readable version with motion off.
+4. **Explain what the result settled.** Show the official winner and finish, title outcome, feud status, success of the advertised premise or private objective where known, official match rating and applicable campaign result separately. Logan might win by disqualification while Keller keeps the belt. Use the recorded feud outcome to say whether that settled their grievance. Identify the exact bout that counted toward the campaign, even when another bout headlined, changed a title or earned more stars.
+5. **Give Stan a private assessment.** Have him explain what each wrestler gained or lost, whether the loser retained credibility, whether the audience got the promised payoff, whether a return could draw and where each wrestler could go next. Ground his opinions in what he could know at that difficulty. Distinguish observations from judgment. Keep booking instructions and backstage details out of public coverage.
+6. **Keep the ending with the rivalry.** Extend Review 15's permanent file with the retrospective and aftermath. Link the dates, participants, meetings, turning points, championships, highest-rated encounter, decisive match and reason for closure to the original records. Record a feud that faded, was dropped or was interrupted by an injury or departure with its actual history. Leave the decisive match blank if none took place.
+7. **Respect the player's pace.** Simulate gives an expandable written account. Watch and Run the Show include the appropriate presentation automatically and allow the player to skip it. Play Ahead saves it for later without stopping. Opening, skipping or replaying the account must leave results, simulation state and pending decisions unchanged.
+
+**Open:** Compare all four levels, including a major feud with a poor finish. Test a disqualification with the champion retaining, a late substitution, a feud ending without a match and two conclusions on one card. Check the bout and feud links against Review 31's case where the higher-rated match did not settle the feud. Verify no spoilers, invented history or duplicate consequences across all viewing modes, skipping, motion off, older saves and reloading.
+
+#### Review 23. Give each town a stronger individual identity
+
+**Status:** Accepted. Give each stop a distinctive starting character, let the promoter discover the audience and allow it to change gradually over a career. Implementation is pending. See 8, 16, 41, 72, 101, 111, D237 and I371. Coordinate with Reviews 00, 15, 19, 24–29 and 34.
+
+**Millbrook coordination.** Check current branches and open work before editing. The [Progress over time design, section 4](https://github.com/jtsmith509/payoff/blob/2e9d03187e759923a02ad68d2180c89af1de3b9f/docs/superpowers/specs/2026-12-14-progress-design.md#4-the-town-card-town-and-hall) proposes adding crowd history, popularity, reputation, feud memories and a four-show trend to the existing venue card in its third release. Share that card and its records. The design's Elks Hall and 2,400 seats are illustrative. The standard circuit uses **Millbrook Armory, 2,500 seats**. Read capacity from the saved town and the Three Saturdays attendance goal separately from the scenario's rules. Keep the existing Armory illustration, [approved visual reference](art/README.md#millbrook-armory) and the Circuit work under 111 coordinated. Reuse work already delivered and check for concurrent changes before starting new art or screens.
+
+1. **Extend the existing booking sheet.** Open the same town and hall from the Circuit, booking and historical records. Keep the next date, capacity, rent, attendance and financial history easy to find. Add a short 1952 promoter's account of local industries, spending power, competing attractions, newspapers and radio, wrestling traditions, regular night and venue character. Link memorable rivalries, local favourites and important houses to the Territory Record Book. Distinguish local colour from established gameplay effects.
+2. **Give the original five stops different starting tastes.** Port Quinlan's Memorial Hall is the metropolitan showcase for big names, championships and heated rivalries. Millbrook Armory's regulars value technical wrestling, competition and decisive results. Fairview Sports Arena favours personalities, spectacle and visiting attractions. Cedar Falls Legion Hall favours physical wrestling and personal grudges. Lone Pine Grange Hall rewards familiar faces, local favourites and enduring heroes. Treat these as tendencies to develop and test. Leave room for other approaches to succeed.
+3. **Model preferences in stages.** Start with the existing crowd rules and local history. Where those rules apply, Millbrook's 1.5× and Port Quinlan's 0.7× scale the finish cost to local buzz alone. The other three start at the ordinary rate. Coordinate technical ability, physical wrestling, showmanship, title prestige, familiarity, novelty, finish tolerance and price sensitivity with 8 and 16. Test moderate effects individually. Avoid counting the same finish, repeated result or attraction twice. Keep ticket sales distinct from reactions after the bell.
+4. **Bring local evidence into booking.** Add an expandable Around the Circuit section when choosing a match, finish or attraction. Show the stops actually playing that card and have Stan flag the most important difference, the evidence and a legal alternative. For example, Millbrook takes a disqualification harder than Port Quinlan. If Keller already escaped Logan in a featured bout there, also explain the repeat risk. Respect the shared road card and separate Saturday date. Link back to the relevant local report without losing the draft.
+5. **Let audiences develop.** Over months and years, let sustained booking, outstanding matches, local heroes, championship traditions and broken promises shape preferences and confidence. Allow changing economic conditions and generations of fans to matter over longer careers. Keep the original character recognisable. Distinguish lasting changes from one week's buzz. Retain dated evidence so later judgments cannot rewrite earlier reports.
+6. **Give the stops a visual history.** Use Millbrook as the first example under 101 and 111. Coordinate street scenes, interiors, seasonal details, local advertising and voices with that work. Build tickets, handbills, clippings, photographs and gate tallies from events that took place in the save. Keep approved reference paintings separate from production assets.
+7. **Support generated territories.** Pair compatible industries, buildings, audiences and local details using the saved territory. A small mill town can have a devoted following and a prosperous city can struggle to fill a hall. Keep names, capacities, art, traditions and mechanical traits consistent. Avoid assigning Millbrook's identity to a different town because it occupies the same route position.
+
+**Difficulty.** Easy gives numerical preferences, economic detail and practical advice. Normal reveals letter grades and Stan's assessments through experience. Preserve the existing four completed visits for the crowd reading. A cancelled date does not count. Hard relies on observed results and limited, fallible advice. Keep recorded facts and confirmed rules legible at every level.
+
+**Delivery order.** Extend the shared profiles with existing data first. Then introduce and balance additional preferences and economic conditions, integrate them into booking advice and finally enable long-term evolution. Preserve older saves under their applicable rules.
+
+**Open:** Compare a clean finish and a disqualification in Millbrook and Port Quinlan, with and without repeat history. Verify that the town sheet, booking advice and I371 report agree. Check a fourth completed visit after a cancellation, all difficulties, a generated second stop, older saves and a long career after reload. Recheck the Three Saturdays visitor route, pricing, eligibility, target and verdict for each supported rule set. Verify the Armory, records and trend appear once and that no new modifier silently rebalances the scenario.
+
+#### Review 24. Explain why the same card drew differently in five towns
+
+**Status:** Accepted. Extend Circuit Returns with a weekly Circuit Report, explanations of the draw, local reactions, historical trends and practical advice from Stan. Implementation is pending. Start with reporting only. Preserve attendance, booking rules, campaign scoring and financial balance. See 111, I207, I208, I288, I370 and I371. Coordinate with Reviews 23, 25–29.
+
+1. **Compare the same tour.** Open the report from weekly results and the Books. Group the nights that actually played the same touring card that week. Keep Saturdays and other special events separate. Identify changes of bill, missing stops and cancellations. Never fill a gap with a town's latest visit from a different week. Keep the existing Circuit Returns history available.
+2. **Show the business at a glance.** Give each stop its town, venue, paid attendance, capacity, percentage full, original forecast where available, change from the previous comparable visit, price charged, gross gate, net on the night and local interest trend. Date the comparison and flag price or venue changes. Open the original night report and settlement from the row. Reconcile the figures with the Books and keep weekly overhead separate. A sold-out hall establishes a lower bound on demand.
+3. **Explain the principal differences.** Expand a row to see the strongest supported reasons for that house. Consider population, local popularity, reputation, interest going in, advertised attractions, feud appeal, price, promotion, prior appearances, an earlier closing interview and the seating limit. Distinguish what helped sell the whole tour from what differed between towns. Use local preferences, individual drawing power and audience memories as Reviews 23, 27 and 28 establish their effects. Never credit one wrestler with the entire gate.
+4. **Separate ticket sales from the response after the bell.** Put advance publicity, advertised promises and the factors affecting the draw under At the box office. Put the actual performances, finishes, promises kept or broken, response to the feud and recorded change in interest under After the final bell. A sellout can leave a crowd disappointed. A poor house can see a fine show and leave interest rising. A finish that night cannot explain tickets already sold. Use I371's local result and avoid treating a rise in buzz as a guaranteed return crowd.
+5. **Keep the evidence with the report.** Save the relevant facts and original forecast with the correct week, town and show when the week runs. Preserve them through saving, archiving and reopening. Never rerun the draw, use today's standings to explain an old report or infer a precise loss from a coincidence. Mark gaps in earlier saves. Leave room for ordinary variation and let Stan say when the evidence is inconclusive.
+6. **Recognise patterns over time.** Reuse the town history and four-show direction planned under Review 23 and Progress over time. Flag meaningful growth, decline, recovery, repeated sellouts, local attractions, fatigue and recurring losses despite respectable houses. Compare like dates and distinguish a single disappointing night from a developing problem. Update or retire observations when the evidence changes.
+7. **Give Stan a short weekly assessment.** Lead with the most useful finding, link to the supporting nights and suggest a feasible response. For a declining Millbrook, consider a decisive result, fresh challenger, rested pairing, title defence, price review or special attraction. Respect contracts, availability, finances, commitments, the shared road card and Saturday's separate booking. Link to the appropriate booking or financial control without changing the player's draft. Avoid repeating unchanged advice. Distinguish Stan's fallible judgment from the ledger.
+
+**Difficulty.** Easy gives numerical estimates, detailed comparisons and suggested corrections. Normal gives the principal factors, forecast ranges, trends and Stan's assessment. Hard preserves actual attendance and financial records with limited observations. Respect existing limits on forecasts, scouting and when local reactions become known, including on linked screens.
+
+**Open:** Compare a Port Quinlan sellout and a weak Lone Pine house on the same tour. Check a good gate followed by declining interest, a small crowd with rising interest, a profitable night and a loss despite high occupancy. Test a changed bill, cancelled date, separate Saturday, a first visit, a forecast with only a lower bound and a shortfall with no clear explanation. Verify the figures against each settlement, all difficulties, older saves, reload and Play Ahead. Confirm identical attendance, cash and outcomes with the report opened or skipped.
+
+#### Review 25. Explain the full consequences of ticket prices
+
+**Status:** Accepted. Expand the Office's pricing worksheet, town comparisons, break-even figures, historical records and advice. Implementation is pending. Preserve the current pricing model and economic balance. See I259, I286, I289, I292 and I379. Coordinate with Reviews 06, 23, 24, 26 and 29 and the compensation review under 118.
+
+1. **Compare the current and proposed prices.** Put both prices and the difference side by side. Recalculate as the player steps through admission prices without committing a choice, changing the simulation or using a future result. Compare the same scheduled shows, card assumptions and available information at both prices. Keep last week's actual business separate. Show projected paid attendance, gate, concessions, wrestler payoffs, other direct expenses and net from shows at the permitted precision.
+2. **Offer a price worksheet.** Let the player compare several legal prices at once and expand each to see the projected result by town. Show the tradeoffs between filling seats, taking the largest gate and keeping the most cash. Explain when one town's gain is outweighed by losses elsewhere. Keep the existing controls for setting prices. Review 26 will decide whether to allow local exceptions.
+3. **Explain how the money works.** Follow the settlement calculation from paid attendance to gate and concessions, then subtract wrestler payoffs, rent, travel, production and any applicable visiting attraction's guarantee, gate share or agreed fee. Use the career's own contract and hall rules, including direct gate points or the older payoff pool. Use known terms when the card is available. Label estimates and assumptions when the card or payroll is unsettled. Keep weekly guarantees, salaries, overhead and event commitments separate and deduct them once in the weekly reconciliation. Preserve the distinction between covering rent, net from shows and the week's overall cash result.
+4. **Give three break-even figures.** Show how many paid admissions cover the hall alone, the complete night's direct expenses and the combined week's commitments. Include concession income and expenses that vary with the gate where applicable. For a mixed-price week, state the assumed distribution of sales across shows or give the remaining cash requirement. Respect each building's capacity. Flag an unattainable target even at a full house. Distinguish these figures from special event and campaign targets.
+5. **Keep the business and booking advice distinct.** Have the Office explain a higher gate that could leave less cash after concessions and payoffs. Let Stan explain when a larger crowd might help establish a wrestler or build interest, where the simulation supports it. Offer the reasons and uncertainty behind each view. Leave the decision with the promoter unless delegated.
+6. **Retain the admission history.** In the Books and town profiles, record dates, prices charged, changes, attendance, capacity, sellouts, gate, concessions, costs, net and the original forecast where available. Link to the Circuit Report and each night's settlement. Compare like visits over time. Flag changes of venue, show type, advertised attractions or local popularity that complicate a comparison. Never explain an old forecast using later knowledge.
+7. **Respect existing price choices.** Keep the standard road price and the separate Saturday controls. Honour Office pricing, a price set by the promoter and Saturday following the road. An independent Saturday change leaves the loop untouched. A linked Saturday updates with the road. Preserve special event targets, Play Ahead, delegated decisions and older careers with a single price. Forecast only the scheduled nights and count each once.
+
+**Difficulty.** Easy offers detailed numerical comparisons, estimates and Office recommendations. Normal gives ranges, comparative trends, significant risks and professional advice. Hard keeps the historical ledger, known terms, costs and calculable break-even requirements without predicted attendance or profit. Respect the owner's financial management ability and the amount of relevant history. Identify partial coverage, missing records and uncertainty above a sold-out house. Avoid suggesting an exact optimal price.
+
+**Open:** Compare the recorded five-night opening tour at $2.00, $2.25 and $2.50. The move from $2.25 to $2.50 drew 636 fewer customers, added $72 in gate, lost $159 in concessions and added $35.05 in payoffs. Net from shows fell $122.05 despite a $45.62 gain in Port Quinlan. Reconcile the individual nights and weekly costs to the cent. Use this as a historical example. Test forecasts separately from actual outcomes, including incomplete history, repeated sellouts, an impossible break-even, a visiting star, older pay rules, linked and independent Saturday prices, all difficulties and reload. Confirm that previewing or discarding prices leaves the original booking and outcome intact.
+
+#### Review 26. Investigate individual town ticket prices
+
+**Status:** Accepted. Keep standard road admission and allow optional town prices, individual Office delegation and independent Saturday pricing. Develop local price sensitivity in a later stage. Implementation is pending. See 56, D199, I289 and I292. Coordinate with Reviews 23, 24 and 25.
+
+1. **Keep one road price as the default.** Add an expandable Admission by Town section to the Office. A promoter who leaves it closed can continue to set one road price with the existing behaviour, forecasts and outcomes. Show each town's effective regular admission and who controls it. Allow a single action to restore standard road admission everywhere without changing Saturday's arrangement.
+2. **Allow three choices at each stop.** Standard follows the road price. Promoter's price holds the specific amount the player chose, even when it happens to equal the current road price. Office managed delegates that town alone. Support any combination, including full delegation. Use the existing 25-cent steps and 50-cent floor. Keep choices between visits and attach them to the saved town so moving a show or changing the route cannot transfer a price to the wrong place.
+3. **Price Saturday separately.** Let Saturday follow the standard road price, follow the host town's regular price, use the Office recommendation or charge a specific special-event price. Show the amount and its source before approval. A moved Saturday follows its actual host where applicable. Preserve the meaning of older Same as the road choices. An independent Saturday price leaves regular admissions alone. Respect older careers with a single weekly price.
+4. **Honour the advertised price.** Keep regular admission stable between decisions. Warn before a substantial increase and identify the first date it can affect. Honour the price already advertised for a show. Make the bill, posters, tickets, handbills, booking confirmation and settlement agree. Retain each night's actual amount in the Books, town history and Circuit Report. Defer any new penalty for changing prices until the basic feature has been tested.
+5. **Show the tradeoff before approval.** Use Review 25's worksheet to compare the existing arrangement, the draft and a uniform road price by stop and across the circuit. Include attendance, gate, concessions, wrestler payoffs, expenses and net where permitted. Count a Saturday and its host's road appearances only when scheduled. Reconcile the figures to Review 24 after the tour. Preserve the same prices through delegation, Play Ahead, saves, imports and replays.
+6. **Give the Office responsibility for admission.** Review delegated regular prices monthly using each town's comparable visits, prices, attendance, sellouts, financial results and known attractions. Respect the owner's financial management ability and gaps in the books. Separate price histories by town and show type so two different prices on the same tour cannot be mistaken for successive price changes. Leave manual choices alone. Let Stan advise on audience and booking considerations. Start with Balanced, weighing profit, attendance and stability. After testing, consider optional objectives to maximise profit, build attendance, maintain stability or develop weaker markets.
+7. **Introduce local sensitivity separately.** Test the controls first with the existing demand curve. Later compare town and card sensitivity with matched starting conditions under 56 and Review 23. Explore Port Quinlan's tolerance for premium events, Millbrook's response to a strong wrestling card, Fairview's interest in entertainment value, Cedar Falls' moderate sensitivity and Lone Pine's tighter household budgets. Treat these as hypotheses to test. Avoid counting differences in capacity, popularity or attraction value twice.
+
+**Difficulty.** Easy offers numerical comparisons, recommendations and warnings. Normal gives forecast ranges, local trends and professional advice. Hard provides actual business records, known expenses and limited judgment. Keep manual pricing, delegation and the source of every effective price available at all levels.
+
+**Delivery order.** Introduce local admission controls, connect forecasts and financial records, add delegated pricing and test its objectives, then assess local price sensitivity. Preserve existing rules for players who use the standard arrangement.
+
+**Open:** Compare the same tour with a uniform price, one exception and full delegation. Recombining the recorded opening tour's settlements at $2.50 in Port Quinlan and $2.00 elsewhere suggests 6,722 paid and $5,486.69 net from shows, up 74 admissions and $189.64 against $2.25 everywhere. Verify the mixed arrangement in an actual run before drawing balance conclusions. Test a manual price equal to the road rate, a subsequent road change, an advertised date, a moved Saturday, all four Saturday settings, monthly review, restoring defaults and older saves. Check Three Saturdays, Television Bids, Channel 6 and Road to December for unintended changes to targets or difficulty.
+
+#### Review 27. Make local drawing power visible
+
+**Status:** Accepted. Expand local drawing assessments, performance records and booking advice, then develop persistent local followings and audience fatigue beyond television. Implementation is pending. See 10, 11, 38, 56, 58, 111, D178, I246 and I247. Coordinate with Reviews 14, 15, 19, 23–26, 28, 29 and 34.
+
+1. **Extend the Talent File.** Add Local Drawing Power beside overall Star Power. Show each town, estimated local standing, direction, confidence and most recent appearance. Open the evidence for any assessment. Keep territory-wide Star Power, local recognition, estimated ability to sell tickets, observed audience response, rivalry appeal and freshness distinct. A hated heel can sell tickets. A familiar face or a loud reaction alone proves little about paid demand.
+2. **Keep a record for each town.** Link the first and latest visits, appearances, time away, main events, semi-main events, advertised headline dates, opponents, results, average and best match ratings, championship changes, significant feuds and sellouts to Review 15's Territory Record Book. Show attendance trends for comparable featured appearances. Open each original bill, bout and show settlement where available. Preserve the difference between who was advertised and who appeared.
+3. **Show how much the evidence supports.** Use Unknown, Preliminary, Developing, Established and Outdated. Consider recency, billing, number of comparable dates and variety of opponents. A few advertised main events against different opponents may say more than many opening bouts. Weigh ticket price, venue limits, local momentum, publicity, television, visiting attractions, opponents and other matches on the card. Avoid assigning a show's full house or gate to any participant. A late substitute can earn performance credit without inheriting the advertised attraction's ticket sales. Missing evidence stays unknown.
+4. **Expand Who draws where.** Make the comparison reachable from the Books, Circuit and roster. Sort by town, strongest or rising draws, declines, unusual local strength relative to Star Power, time away and limited evidence. Retain the separate ranking of available main-event pairings and the existing television recognition history. List each pairing once and link it from both wrestlers' files. Show both participants as part of a leading match without assigning either sole credit. Keep live records useful in towns without television.
+5. **Help with a booking.** Show the most relevant local finding beside the wrestler and a town breakdown on request. Compare eligible opponents or alternative matches with the town, price, slot and rest of the card held constant. Distinguish a pairing's appeal from the expected attendance of the whole show. Explain when a popular rival, broadcast, visitor or title match limits what can be learned about one wrestler. Respect the shared road card, Saturday location and current availability.
+6. **Let Stan identify opportunities.** Have him flag a preliminary wrestler attracting unusual local interest, an established attraction who may need time away or a strong pairing with little evidence of independent appeal. Link to the dates behind the observation and offer a booking the promoter can actually make. Respect Stan's knowledge and ability. Avoid repeated advice and preserve the player's opportunity to discover an overlooked performer in Channel 6.
+7. **Develop local followings over time.** In a later simulation stage, let a wrestler build a following in a town without television. Test exceptional performances, significant wins, championships, regional ties, interviews, rivalries, effective heel work, absence, anticipated returns and overexposure. A preliminary wrestler elsewhere could become a genuine headliner in Lone Pine. Balance gains, fading interest and recovery against existing Star Power, television, attraction and feud rules. Coordinate fatigue with Reviews 19 and 28 so one incident cannot earn the same benefit or penalty twice.
+
+**Difficulty.** Easy gives numerical estimates, grades, confidence, trends and suggested opportunities. Normal gives estimated grades, history, descriptive trends and Stan's assessment. Hard gives actual appearance and attendance records, observed responses and limited scouting opinions. Preserve uncertainty and respect the same information limits on every linked screen.
+
+**Delivery order.** Extend existing matchup and television information first. Add individual local records and evidence-based assessments, then booking comparisons and Stan's advice. Keep these steps observational. Introduce and balance persistent local popularity and fatigue separately, preserving older careers under their existing rules.
+
+**Open:** Compare two wrestlers with similar Star Power and different town histories. Test a rookie opening a sellout, a late substitution, two successful dates with the same popular opponent, a different opponent, a long absence and a town outside television coverage. Reverse the order of a top pairing and check both Talent Files. Verify that the Books, Circuit, roster and booking screen agree across difficulties and reloads. Check the reporting stages leave attendance unchanged. Later test a local rise, overexposure and recovery over multiple seasons without an automatic boost in every town.
+
+#### Review 28. Expand persistent local crowd memory
+
+**Status:** Accepted. Give each audience a lasting local history, evolving expectations and memories that can build anticipation, wear out or be resolved. Extend awareness through regional media in a later stage. Implementation is pending. See 10, 56, 91, 111, I252, I261, I371 and I375. Coordinate with Reviews 15, 17, 19, 22–24, 27, 29 and 32.
+
+1. **Show what this town remembers.** Add a dated section to the existing town profile. Link each entry to the original bill, match, interview, title record or report. Name the people involved, what the audience learned, whether it still matters and what resolved it or when its influence fades. Retain the history in the Territory Record Book after the effect ends. Keep the short list of active concerns easy to scan.
+2. **Start with the rules in that career.** Reuse Review 19's local finish history, the settled-pairing warning and the current limits on what the player knows. The town's eight-week repeat rule tracks featured winners and clean wins or escapes. Where the settlement rules apply, a clean feud payoff reduces the pair's rematch appeal across the territory, initially by half under the current defaults and fading over 26 weeks unless reopened. Show the correct scope and reason for each effect. Clearing a repeat warning leaves the historical event on file.
+3. **Record significant events.** Include disputed decisions, repeated disqualifications, unanswered challenges, championship victories, outstanding performances, humiliating defeats, betrayals, memorable debuts, advertised returns, substitutions, cancellations and extended absences. Require evidence for each description. A loss alone says little about humiliation. Distinguish the advertised participants from those who appeared and record what actually happened in each town.
+4. **Distinguish anticipation from frustration.** A disputed Keller win over Logan might generate demand for a decisive return in Millbrook. Repeated escapes without progress may exhaust that patience. Consider the crowd, rivalry, prior encounters, significant developments and how much interest remains. Let later events reinforce, resolve or replace an expectation. Avoid a fixed number of matches before every rivalry must end.
+5. **Keep public commitments visible.** Link publicly announced defences, rematches, appearances, title opportunities and stipulations to Review 17's calendar. Track who heard the announcement, the promised date, changes, notice given and eventual delivery. Keep private ideas, firm internal bookings and backstage promises separate. If an injury intervenes, account for the replacement and any later effort to honour the commitment. Reuse the existing advertising and reputation calculations.
+6. **Bring the relevant history into booking.** Give Stan one concise observation with the affected town, supporting dates and a feasible response. Expand to compare all stops on the proposed card. Explain where the same return could sell and where it could frustrate regulars. Respect the shared road card, Saturday location, existing commitments and the promoter's right to choose a legal rematch. Link the original events to the feud, wrestler, title and town files.
+7. **Let the story travel only where it could be known.** Start with the live audience. Later use documented newspaper coverage, radio, television, promotional interviews, word of mouth and travelling fans according to their reach and timing. A championship change in Port Quinlan may reach the territory while a routine Lone Pine opener stays local. Distinguish witnessing an event from hearing about it. Repeated reports of one incident must not create multiple copies of its effect.
+8. **Assign each consequence once.** Before adding any modifier, identify which rule accounts for local repetition, finish tolerance, feud heat, settlement, advertising trust, television exposure, individual drawing power or fatigue. Let the town profile, booking advice, Circuit Report and Courier read the same event. Check that a single disputed finish incurs each intended consequence once and cannot change tickets already sold.
+
+**Timing to test.** Try 2–4 weeks for routine results, 4–8 for disputed decisions, 4–12 for unanswered challenges, 8–16 for outstanding performances, 12–26 for major betrayals and 6–12 months for championship changes. Test gradual fading, reinforcement and earlier resolution. These are starting ranges for experiments. Preserve current eight-week repetition and 26-week settlement tuning pending separate balance tests. Keep historically important records permanently.
+
+**Difficulty.** Easy gives detailed memories, supported effects, recovery dates and remedies. Normal shows descriptive strength, relevant history and Stan's recommendations. Hard keeps actual events, press coverage, observed reactions and limited judgment. Keep the underlying behaviour consistent across difficulties.
+
+**Delivery order.** Consolidate existing information first. Add significant local events and public commitments, then test positive and negative effects, fading and resolution. Integrate local popularity, historical coverage and regional awareness last. Older saves retain their own rules and known history.
+
+**Open:** Give Millbrook and Lone Pine different histories for the same pairing. Check an initial disputed result, repeated escapes, an interview in one town, a decisive return, a clean feud payoff and a later reopening. Test a private plan against an advertised return, injury, replacement, cancellation, rescheduling and eventual fulfilment. Confirm correct timing and scope before and after a local broadcast or newspaper report. Verify fading and expiry, permanent history, no duplicate effects after reload or Play Ahead and unchanged simulation results during the reporting stage.
+
+#### Review 29. Expand Stan Colter's analytical advice
+
+**Status:** Accepted. Make Stan a persistent, fallible professional adviser who understands the promotion, remembers decisions, offers independent opinions and follows up on results. Implementation is pending. Build on 91 and I336. Coordinate with Reviews 04, 05, 13–19, 21–28, 30, 32 and 33.
+
+1. **Work from a shared record.** Give Stan, Home, the Office, the Courier and the relevant files consistent facts about results, attendance, finances, the roster, injuries, availability, local interest, rivalries, championships, commitments, contracts, plans and campaign deadlines. Limit each speaker to what they can know or disclose. Keep private plans and backstage details out of public coverage. Recheck dates, available actions and the current card before offering advice. Retire recommendations tied to a replaced booking or an objective that has closed.
+2. **Use the existing correspondence and Home screens.** Keep Review 04's takeover and monthly Booker's Reports, including its first-month rule. Offer up to three unsolicited strategic observations on Home in a week when there is something worth saying. Allow quiet weeks. Give contextual advice while booking, assess important outcomes after shows and revisit major decisions in the season review. Send urgent correspondence separately when waiting could jeopardise an event, opportunity or commitment. Reuse existing calls and letters for the same issue. Keep routine advice dismissible and out of the way of the demo's first decision and Play Ahead.
+3. **Prioritise what the promoter can act on.** Lead with threats to advertised events and binding commitments, then irreversible deadlines, serious financial or roster concerns, time-sensitive creative opportunities, developing trends and general suggestions. Look for developing or declining talent, weak roster depth, a shortage of challengers, a feud approaching its peak, falling local gates, overexposure, an expensive attraction, expiring deals, locker-room concerns, overlooked television performers and a major card lacking a headliner. Use only evidence the game records. Group related concerns such as several underpaid wrestlers. Keep an imminent departure distinct. Suppress unchanged or dismissed advice until the circumstances materially change.
+4. **Explain the judgment.** State the observation, evidence, likely consequence, uncertainty and a feasible alternative. Link to the relevant dated records and the exact decision, preserving drafts. Stan may challenge a legal choice, acknowledge its possible purpose and accept an override. For example, he might question giving Rourke another win while Logan is gaining support, yet recognise a need to protect next month's attraction. Never quietly edit a booking or turn advice into a mandatory action.
+5. **Offer Ask Stan.** Start with structured, situation-specific questions answered from the simulation. In a Talent File ask about potential, readiness to headline, strongest markets, opponents, value and development. In a feud ask about timing, finish, location and the loser's future. On a card ask about the headliner, workload, promises, weak spots and changes. In the Office ask about losses, affordability, costly talent, troubled towns and next month's priorities. Show applicable questions and acknowledge gaps in the evidence. No external conversation service is required.
+6. **Keep a dated advice history.** Record what Stan recommended, the facts available then, what the promoter actually chose and the subsequent relevant results. Link any follow-up to the original note. Distinguish acting on the advice, choosing another course and a plan becoming impossible. Let Stan acknowledge a good result, revise a mistaken judgment or say when it is too soon to tell. Avoid crediting a single decision for a whole show's performance. Keep past advice readable with obsolete actions disabled.
+7. **Keep distinct professional voices.** The Office handles cash, contracts, payroll, pricing, costs and sustainability. Stan advises on matchmaking, audience response, creative direction, development, morale, champions and future attractions. They can disagree on whether to retain an expensive veteran while a replacement develops. Give them the same contract terms and cash figures. Write brief, varied observations in the voice of a 1952 territory booker. Keep internal formulas out of his dialogue.
+8. **Make professional judgment fallible.** Reuse staff attributes and estimates for talent evaluation, matchmaking, crowd judgment, development, rivalries, locker-room handling, business sense and long-term planning. Let mistakes arise from uncertain evidence and imperfect judgment. Keep verified results, accounts, legal choices and deadlines accurate. Preserve the identity of the adviser who gave each opinion so a future change of booker can be supported without rewriting history.
+
+**Difficulty.** Easy explains tradeoffs, visible figures and concrete corrective actions. Normal offers professional opinions, evidence, estimates, alternatives and risks. Hard gives concise observations and limited predictions from known facts. Keep the booker's underlying ability independent of difficulty. Check linked screens and Ask Stan for hidden information.
+
+**Advisory preference.** Offer Full for all relevant observations and contextual help, Standard for monthly reports and significant weekly developments, Limited for monthly reports and urgent concerns, and On request for advice primarily through Ask Stan. Keep essential notices, mandatory decisions, contractual deadlines and critical warnings available at every setting. Changing advice preferences leaves delegated authority and simulation outcomes intact.
+
+**Delivery order.** Establish consistent facts first. Integrate reports and contextual advice, add Ask Stan, then introduce decision history, follow-ups and disagreement. Expand professional competence and personality last. Keep hiring and replacing bookers for a separate decision.
+
+**Open:** Follow Logan through a recommendation, acceptance or override, several Millbrook appearances and a follow-up with good, poor or inconclusive results. Test a quiet week, competing concerns, grouped pay complaints, a contract ending before the Classic, a changed main event and a July campaign with no December objective. Check takeover at a month boundary, a dismissed observation, every difficulty and preference, Play Ahead, save and reload and switching careers. Verify no duplicate or stale notices, hidden information, lost drafts or changes to results from merely reading advice.
+
+#### Review 30. Improve historical financial comparisons
+
+**Status:** Accepted. Add comparative statements, town accounts, financial ratios, historical charts, business analysis and permanent annual reports to the Books. Implementation is pending. Keep the economic simulation and balance unchanged. See 9, 32, 42, 118, I288, I361 and I380. Coordinate with Reviews 15, 23–27, 29, 33 and 35.
+
+1. **Compare periods side by side.** Add Comparative Statements to the existing Books in the style of a 1952 accounting ledger. Offer successive weeks, months and quarters, the same month last year, year to date against the equivalent period last year, two completed seasons, rolling 4, 13, 26 or 52 weeks and two custom periods. Use the game's 4–4–5 calendar. Show actual dates, weeks, performances, major events and available seats on each side. Flag partial periods, missing records and differences in the mix of events. Show totals and comparable averages per week and per performance.
+2. **Prepare a profit and loss statement.** Compare gate, concessions, television income and other receipts with guarantees, wrestler payoffs, visiting attractions, staff salaries, rent, travel, production, advertising and other expenses. Show both periods, the change and links to the underlying settlements or transactions. Keep amounts in cents through aggregation. Make the dates, selected filters and figures readable on phones and preserve the comparison when returning from a source record.
+3. **Reconcile profit and cash.** Distinguish gross revenue, direct net from shows, operating profit and cash movement. Explain exceptional transactions and the timing of commitments such as the December budget. Show opening cash, actual inflows and outflows and closing cash. Count each weekly cost once, including payoffs already included in nightly settlements. Use the actual accounting treatment in the save. Identify any unclassified balance or unavailable breakdown instead of manufacturing a category.
+4. **Follow the money by town and event.** Filter by town, venue and event type, including touring dates, Saturday spectaculars, championship events, annual flagship shows, visiting attractions and television dates. Count each performance once when filters overlap. Show attendance, seats, sellouts, average paid price, gate, concessions, direct costs by category, direct profit or loss, profitable dates and average profit per show. Keep shared weekly overhead and guarantees separate from individual town results. Explain any future allocation assumptions explicitly.
+5. **Explain the ratios.** Include revenue per paying customer, profit per show, payroll as a share of revenue, venue cost as a share of gate, operating margin, occupancy, each town's share of revenue and weeks of cash remaining at a stated loss rate. Define each calculation and its scope. Divide total attendance by total seats available for occupancy and gate by paid admissions for average ticket price. Handle zero denominators and profitable periods without misleading percentages or cash warnings.
+6. **Have the Office explain material changes.** Identify the main contributions from admission prices, attendance, show count and mix, roster costs, renewals, visitors, promotion, venue costs, television and exceptional commitments. Show how the figures add up and link to the relevant nights. Distinguish arithmetic from a judgment about customer behaviour. Let Stan address the booking implications under Review 29. Avoid repeating unchanged observations.
+7. **Extend charts and dated tables.** Chart cash reserves, revenue, expenses, profit, attendance by town, payroll, admission, venue profitability, revenue composition and sellouts. Mark relevant title changes, visiting dates and television deals. Let the player open the event and compare periods on either side. Avoid attributing a financial change to an event solely because the dates coincide.
+8. **Retain historical accounts.** Audit what is kept when weekly reports are archived. Preserve weekly summaries, monthly and annual statements, individual settlements, prices, payroll, significant commitments, opening and closing balances and available original forecasts. Respect information limits and gaps in older saves. Derive totals from the recorded facts without rerunning the simulation. Keep the history through reload, long careers, closure and folding.
+9. **File an annual assessment.** Coordinate with Review 33. Summarise annual revenue, expenses, profit or loss, cash movement, strongest and weakest markets, most profitable show, costliest attraction, roster cost changes, comparisons with prior years and concerns for the coming season. Retain each statement in the promotion's history.
+
+**Difficulty.** Give all players full access to recorded accounts. Easy adds detailed explanations, highlighted trends, ratios and suggested corrections. Normal adds selected comparisons and professional observations. Hard keeps the historical records with limited interpretation and predictive assistance.
+
+**Delivery order.** Establish historical data coverage and reconciliation first. Build comparative statements, then town accounts, filters and ratios. Extend charts and Office analysis before integrating the annual reports. Evaluate economic balance separately.
+
+**Open:** Reconcile a complete week to the cent, a town to its night reports and a month spanning a major event to its weekly accounts. Compare the recorded Weeks 47 and 48, when paid attendance fell from 8,607 to 8,511 while gate fell from $18,214 to $14,894.25. Explain the different admission prices and Saturday mix. Check a four-week month against a five-week month, partial first and last years, unequal capacities, overlapping filters, a cancelled show, zero revenue, a one-time budget commitment and a legacy save with missing detail. Verify chart and table agreement, archival continuity, reload and no change to simulation outcomes.
+
+#### Review 31. Clarify campaign victory and defeat explanations
+
+**Status:** Accepted. Lead with the verdict and objective scorecard, then offer an optional campaign review, Stan's assessment, turning points, accomplishments and a permanent comparison of attempts. D integrated the Review 05 evidence from Version 252 into the local final scorecards. Preserve scoring, difficulty, campaign balance and unlock requirements. See 32, 91, 99, I369 and the Progress over time design. Coordinate with Reviews 05, 15, 17, 22, 29, 30 and 33.
+
+1. **Put the reason before the poster.** Show the outcome, decisive reason and scorecard ahead of the commemorative artwork. Make the verdict understandable in a few seconds on desktop and phone. Keep the detailed review optional. If the promotion folded, give the date and financial reason first. Preserve the save warning, export and exit controls.
+2. **Use the same objectives as Goals.** For every campaign show the requirement, actual result, margin, status and link to the decisive record. Read thresholds and comparison rules from the current save and use the game's official verdict. Keep exact cents, paid admissions and official ratings when they decide the outcome. Distinguish meeting a minimum from needing to exceed it. Show every required condition, lead with a winning alternative when any route suffices and keep shared requirements separate. An unused route is not a failed objective. Show an achieved route even if a mandatory condition blocked victory.
+3. **Name the match that counted.** In Road to December, show the best qualifying feud conclusion at the Classic with its participants, official rating, target and margin. Explain why a higher-rated headliner was ineligible. If the same bout did both jobs, show it once with both distinctions. Let the player inspect all qualifying bouts and preserve the judge's ordering on a tie. Distinguish no qualifying bout, an unrated one, a show that did not run and a missing historical record. Label the critic's opinion separately wherever shown. Keep the official verdict consistent across Goals, results, the Courier, records and historical comparisons.
+4. **Offer Review the Campaign.** Explain defining moments, strong decisions, setbacks, financial developments and opportunities that were still open at the time. Let players follow a dated timeline of manual decisions, delegated calls and actual outcomes to the relevant booking, show, financial statement or report. Reuse the turning points and decision history in Progress over time. Distinguish a personal plan from a scoring requirement. Never promise that another booking would have won.
+5. **Give Stan a closing assessment.** Draw on Review 29's dated recommendations and what the promoter actually did. Have Stan recognise decisions he made or recommended when work was delegated. Let him explain the creative tradeoff and acknowledge uncertainty. In the reviewed loss he might question relying on one feud conclusion when two programs could have been prepared. Keep his interpretation separate from the official reason.
+6. **Recognise accomplishments in either outcome.** Use supported records of exceptional houses, profit, memorable matches, championship reigns, developing wrestlers, financial recovery or local growth. Link to the underlying evidence. Keep these achievements separate from the verdict and unlocks.
+7. **Preserve attempts and replay choices.** Keep the campaign, territory, difficulty, applicable targets, result, decisive matches, attendance, closing cash and accomplishments for each completed attempt. Compare like attempts and flag changes in conditions. Allow replay with the same campaign and territory, another territory or another difficulty. Retain access to the final card, financial statements, timeline, save or export and main menu. Reloading a verdict must not duplicate the attempt or alter its history.
+
+**Difficulty.** Explain the full factual result and exact margins at every level. Easy adds detailed opportunities and replay suggestions. Normal adds turning points, Stan's assessment and broad strategic observations. Hard keeps the evidence and limited commentary without prescribing a solution or revealing hidden forecasts.
+
+**Delivery order.** Standardise the verdict and scorecard first. Add detailed explanations and supporting records, then the optional review, accomplishments and Stan's assessment. Integrate permanent campaign history and replay comparisons last.
+
+**Round 3 · D.** The delegated Hard loss explains which bout earned 2.25★ against 3.25★ required, separate from the 3.75★ headliner. The scorecard precedes the poster. Check 322 passed for the three difficulties, keyboard return, opening the bout, exact margins, alternative routes, folding and a missing report. The judge and unlock rules are unchanged.
+
+**Open:** Keep the 4,000-seat sellout, $33,045.34 gain and 2.25★ qualifying payoff as the delegated loss regression. Retain the controlled four-star Condor–Radford main event and tied official ratings. Verify the same award and outcome when comparing later releases. The optional campaign review, Stan’s assessment, turning points, accomplishments and permanent comparison of attempts remain open.
+
+#### Review 32. Expand the Port Quinlan Courier
+
+**Status:** Accepted. Develop **The Port Quinlan Courier** into a weekly sporting paper with continuing stories, recurring writers, regional coverage, permanent editions and a personal scrapbook. Explore the influence of the press on the business in a later stage. Implementation is pending. See 12, 27, 99, 101, 107, 111, I370 and I374. Coordinate with Reviews 00, 15, 22–24, 27–31 and 33.
+
+1. **Give each Sunday a front page.** Lead with the week's most newsworthy development, a short account and a link to the evidence. Keep the full circuit in Around the Territory, with At Ringside for individual bouts. Retain the actual opponents, substitutions, counts of distinct decisions on the road, Saturday's separate results and the finish that stood. Add Championship Corner, Wrestlers in the News, From the Record Book and Next Week's Attractions when there is material. Preview only announced attractions. Allow a quiet week to produce a short paper and keep Continue easy to reach.
+2. **Separate public news from the promoter's report.** Write about wrestling as a competitive sport. Report official decisions, witnessed incidents, public challenges, announced attendance and acknowledged injuries. Attribute criticism, disputed calls and predictions to the writer. Keep planned finishes, private motives, heat, forecasts, internal ratings, medical details, negotiations, backstage incidents and accounts in a clearly separate Office report. Move existing private feedback there and retain its difficulty limits. Draw both accounts from the same dated evidence. Keep the proposed dirt sheet in backlog 27 separate.
+3. **Follow a story as it develops.** Link a challenge, interview, disputed finish, return engagement and eventual settlement to the relevant bouts and earlier editions. Recall the last development in a sentence, explain what changed and leave an open question where warranted. Choose the lead by significance, local interest, historical importance and recent coverage. Use varied, authored wording and stable selection rules. Avoid repeating a lead without new evidence, inventing quotes or giving away an unannounced booking. No external writing service is required.
+4. **Give the paper regular contributors.** Develop a veteran sports editor, wrestling correspondent, sceptical columnist, technical critic, local correspondents and ringside photographer. Give each a recognisable interest and voice. Let The Sporting Column argue for a contender, question a champion's form, spot overlooked talent or revisit an earlier prediction. Writers may disagree about the merits of the same decision. Keep the official result intact and identify a critic's assessment as opinion.
+5. **Make the paper feel local to 1952.** Use a masthead, date, volume and issue number, cover price, bylines, period type, narrow columns, captioned black-and-white photographs and boxed advertisements for promotions and fictional local businesses. In Letters to the Editor, let individual fans react to recorded events, admission prices or a champion's conduct and ask for a return match. A letter represents one reader. Keep the reading order clear in a single column on phones. Give exceptional occasions such as a title upset, record crowd, retirement, anniversary, the Classic or the year's end a special edition when justified.
+6. **Preserve each edition as published.** Save the dated issue, article text, headlines, bylines, names, captions, image references and links to the underlying records at publication. Keep these through weekly report compaction, save and reload, later name changes, retirement and closure. Publish a correction in a later issue without rewriting the original. Mark gaps in older saves. Search by date, wrestler, title, rivalry, town, venue, event, article type or milestone. Link both ways with the Territory Record Book, wrestler and town files, title histories and annual summaries.
+7. **Let the player keep a scrapbook.** Bookmark an issue or clip a headline, article, photograph, advertisement, handbill or title notice. Keep its source and date, add private notes and organise clippings by wrestler, feud or season. Coordinate with the Circuit memorabilia in 111. Consider printing or sharing a selection later, exporting only public material and excluding notes and Office records by default.
+8. **Develop regional coverage in stages.** Begin with local reports from Millbrook, Fairview, Cedar Falls and Lone Pine. Reflect each town's history and interests in the stories its correspondent follows. Coordinate Millbrook with 101 and 111. Later consider separate regional publications with their own priorities. Start with reporting alone. Before introducing any business effect, test how circulation, reach and timing could affect recognition, rivalry interest, public pressure, advertising and trust under Review 28. Check that news of a result never awards the original crowd response twice.
+
+**Delivery order.** Separate the public paper and private report first. Add continuing stories and permanent editions, then contributors, columns, advertisements and letters. Connect the searchable archive, scrapbook and historical records. Develop regional editions before testing any effect on the simulation.
+
+**Open:** Follow Earl Radford and Midnight Condor across the December 7, 14 and 21, 1952 editions. Check Radford's five disqualifications, Condor's five wins by dirty tactics the next week, then Radford's four road victories and clean 18-minute win before 4,000 at the Lamplight Classic. Verify each issue knows only what was public by press time. Test an unannounced substitute, a quiet week, an undisclosed injury, differing critic and official assessments, a correction, phone reading and a private scrapbook note. Reopen the same issues after eight weeks, a title change, a departure, reload and a long career. Check gaps in old saves and confirm that the first release leaves business results unchanged.
+
+#### Review 33. Create memorable end-of-season summaries
+
+**Status:** Accepted. Expand the existing annual review into a year-end Courier, permanent yearbooks, career honours, private business reports and Stan Colter's annual assessment. Implementation is pending. See 32, 42, 98, D135, I363 and I380. Coordinate with Reviews 14, 15, 27–32 and 34 and the [approved year-end edition design](https://github.com/jtsmith509/payoff/blob/2e9d03187e759923a02ad68d2180c89af1de3b9f/docs/superpowers/specs/2026-12-14-progress-design.md#7-the-season-look-back-the-couriers-year-end-edition) on the progress-over-time branch.
+
+1. **Publish a special year-end edition.** At the close of Week 52, lead with **The Port Quinlan Courier — 1952 Year in Review**, using the actual year. Choose a defining story from the season's recorded developments. Give it a front page with a photograph or clipping where available, then short retrospectives, championship history, the largest crowd, the Classic and annual honours. Preserve the current comparison with the previous year and the option to continue immediately. Keep confidential material in the Office under Review 32.
+2. **Recognise achievement in the ring.** Select **Wrestler of the Year** for sustained prominence, championship accomplishments and performances. Keep **Most Improved Wrestler** on the existing measure of genuine improvement of at least one point over ten or more bouts since the first assessment that season. A revised scouting estimate alone earns nothing. Give **Breakthrough Wrestler** to a performer who progressed from preliminary bouts to repeated featured appearances. Judge **Rivalry of the Year** by sustained interest, peak heat and the quality of the resolution. Link each selection to its decisive dates.
+3. **Distinguish two match honours.** Award **Match of the Year** to the highest officially rated individual bout in any position. Give **Critics' Choice** to the highest ringside critic's rating. This refines the earlier edition design. A bout may win both. Exclude missing ratings from the affected award and never substitute one scale for the other. Keep private scores out of the paper. Preserve official campaign scoring under Review 31.
+4. **Recognise the box office and the audience.** Use Review 27's comparable advertised appearances for **Biggest Draw**. Compare **Attraction of the Year** candidates across documented visiting engagements, accounting for opponents, venue, prices and other draws. Select **Most Popular Wrestler** and **Most Hated Wrestler** from sustained favourable and hostile responses respectively, where recorded. For **Town of the Year**, compare average crowds on comparable dates in the first and last quarters of each town's shows. Show the samples and flag capacity or schedule changes. Avoid awarding one wrestler the full gate or treating a scripted role as proof of a crowd's feelings.
+5. **Make selections explainable.** Define and test eligibility, minimum evidence and ordering for each award before release. Allow joint winners on an exact tie. Leave an honour unawarded where evidence is insufficient. Give a short reason for each selection, link to the supporting records and keep the same winners on reload. Use only public evidence in the Courier and respect difficulty limits in the Office.
+6. **Tell the season in order.** Link championship changes, record crowds, upsets, controversial decisions, debuts, departures, retirements, career milestones, rivalry conclusions, promotional gambles and major television or territorial developments to their original matches, cards and editions. Include setbacks where the record supports them. Let the player step from each moment to the relevant wrestler, feud, town or promotion file and return to the same place.
+7. **File a private annual report.** Reuse Review 30's accounts for the highest direct profit on a show, largest actual loss, greatest shortfall against a recorded pre-show forecast, best supported investment return, strongest and weakest comparable markets and significant cost changes. Show the basis of each comparison. Retain the previous review's gate, payroll, renewals, profit, cash, Prestige, plans and roster comparisons. Keep unavailable figures distinct from zero. Have Stan assess accomplishments, missed opportunities, developing talent, unresolved issues and priorities for next season within his knowledge and the difficulty rules under Review 29.
+8. **Keep a permanent yearbook.** Open any completed season from the Books and the Territory Record Book. Preserve the published edition, photographs, awards, title history, dated highlights and linked private report as they stood at the close. Index the roster, towns, feuds and records. Link each honour to the recipient's file and list past winners, repeat winners and consecutive awards. Later departures, retirements, name changes and broken records must leave previous editions and honours intact.
+9. **Support every run length.** Offer **Season So Far** from Home and the Books, showing emerging stories, records and provisional contenders. Finalise once at year-end or the close of a shorter run. Label partial periods by dates and weeks played, compare equivalent spans where possible and avoid claiming a full year's results. Give short campaigns a retrospective alongside their verdict, Promotion Mode annual editions and a career retrospective at closure, and Sandbox an ongoing archive. If the promotion folds early, preserve the final partial period and explain the closure.
+
+**Delivery order.** Extend the planned edition and existing review together. Add award rules and linked highlights, then the private report and Stan's assessment. Connect permanent yearbooks, career honours and the final retrospective. Keep the existing simulation, campaign verdict and unlock rules unchanged.
+
+**Open:** Check different official and critic winners, a shared winner, a tie, an unrated bout, a late signing below the improvement threshold, a short visiting engagement and a town with too few comparable dates. Test a profitable show that missed its forecast, a missing forecast and a season without a loss. Compare two full seasons, a short campaign and an early closure. Verify links and unchanged winners after a departure, a new record, report compaction, Play Ahead, export and reload. Check the final career year, a long Sandbox save, older saves with gaps, phone reading and private information on every difficulty.
+
+#### Review 34. Improve wrestler history and statistical records
+
+**Status:** Accepted. Extend the Talent File and Territory Record Book with career statistics, searchable results, comparisons, earnings, career timelines, alumni and linked historical records. Implementation is pending. See 9, 35, 42, 106, 118, D162, I200, I221 and I380. Coordinate with Reviews 07, 10, 14, 15, 23–30 and 32–35 and the [wrestler card design](https://github.com/jtsmith509/payoff/blob/2e9d03187e759923a02ad68d2180c89af1de3b9f/docs/superpowers/specs/2026-12-14-progress-design.md#3-the-wrestler-card).
+
+1. **Add Career Record to the Talent File.** Keep recent results handy. Offer this season, previous seasons, a date range and the full recorded career. Show bouts, wins, losses, draws, no contests, main events, title challenges, reigns, defences, average and longest duration, biggest crowd headlined, sellouts headlined and peak Star Power with its date. Keep official and critic averages, best matches, four-star-or-better counts and five-star counts separate. Show the denominator for each rate, exclude unrated bouts from rating calculations and distinguish verified career history from the first appearance on the promotion's books.
+2. **Extend the searchable match ledger.** Sort and filter by date, event, town, venue, opponent, card position, match type, stipulation, title stakes, winner, finish, duration, each rating, attendance and rivalry. Group tour dates into an expandable row and preserve every individual result. Count a five-night tour as five bouts for a wrestler who worked all five. Credit substitutes with the nights actually worked. A multiple-fall bout counts once. Use the existing run, week, night and card position to distinguish performances even when a booking ID repeats. Preserve names as billed and link by wrestler ID where known.
+3. **Open the head-to-head record from either file.** Show each side's victories by finish, clean and dirty wins, disqualification losses, draws, no contests, championship results, first and latest meetings, average and best ratings, largest crowd and every feud. Switch between all encounters and one feud, including matches outside any feud in the full record. Opening a result from either side must reach the same bout and full card.
+4. **Give every champion a résumé.** Link to the existing title lineage. Show titles held, number of reigns, combined time as champion, longest and shortest reigns, defences, unsuccessful challenges, changes of champion, vacancies and highest-rated title bout. Open each reign from its winning match through every defence to its end or the current date. Identify an ongoing reign and the recorded reason for a vacancy.
+5. **Compare opponents.** List frequent opponents, best and worst win records, highest-rated and most commercially successful pairings, longest rivalries and opponents never beaten or never beaten cleanly. Show the number of meetings, the period and relevant dates. Require meaningful samples for rankings. Keep the entire card's attendance and gate distinct from evidence about an advertised pairing.
+6. **Compare towns and venues.** For each location, show appearances, victories, main events, title bouts, average ratings, crowds, sellouts headlined and changes in local drawing power. Use Review 27's evidence and confidence levels. Distinguish billing from actual appearances and show attendance from the demand attributable to one wrestler.
+7. **Keep streaks and milestones.** Track winning, losing, unbeaten and clean-win runs, consecutive main events, successful defences and sellouts headlined. Define which appearances qualify and whether a draw, disqualification or no contest ends, extends or leaves each streak alone. Share the dated firsts and the 100th, 250th, 500th and 1,000th bouts with Reviews 07 and 14. Link them to the Courier, timeline and yearbooks without duplicate announcements.
+8. **Retain private earnings.** Record original terms, weekly guarantees or retainers, nightly payoffs, raises, renewals, annual and cumulative earnings, largest payday, average per appearance and total cost to the promotion. Preserve actual payments when the week settles, before the eight-week check history rolls off. Count each payment once, including a check also kept as a souvenir. Reconcile against Review 30's accounts and coordinate with the separate pay overhaul in 118. Mark incomplete coverage in old saves. Keep individual pay out of public clippings and exports of public records.
+9. **Build a chronological career timeline.** Combine signings, debuts, changes of alignment, injuries, returns, title changes, major feuds, personal milestones, honours, departures and retirement with dated photographs, handbills and newspaper coverage. Link to Review 14's development charts and Review 33's yearbooks. Restrict confidential details to the Office.
+10. **Compare two wrestlers side by side.** Select a season, date range or comparable stage such as each wrestler's first year with the promotion. Include ability, experience, development, drawing power, championship accomplishments, match quality, earnings and results. Use the assessments available at the time, respect scouting limits on every difficulty and label incomplete periods.
+11. **Expand historical leaderboards.** Filter by season, decade, custom range or all recorded history. Rank victories, appearances, main events, average ratings, four-star and five-star bouts, title reigns, successful defences, longest reign, sellouts headlined, private earnings and annual honours. Publish sample requirements for averages and percentages. Show joint ranks for ties and link every entry to its supporting record.
+12. **Maintain an alumni directory.** Retain regulars, visiting attractions, released and retired wrestlers. Keep recorded arrival and departure dates, separate engagements and the same identity on return or a change of ring name. Do not merge namesakes or assign ambiguous older results to a wrestler without evidence.
+13. **Connect the Territory Record Book.** Follow Review 14's ProFightDB homage through linked records using original PAYOFF layouts, wording, artwork and simulated history. Follow a wrestler to a bout, full event, venue, previous cards, another wrestler, title lineage, rivalry and Courier coverage. Preserve filters, sort order, expanded dates, focus and scroll position on return. Use legible 1952 office ledgers, almanacs and index cards, including on a phone.
+
+**Delivery order.** Start with reliable individual results, identities, payment retention and a searchable ledger. Add career summaries, head-to-head records, reigns and location comparisons. Then connect the timeline, honours, alumni, side-by-side comparisons and leaderboards. Leave booking, scoring and salary rules unchanged.
+
+**Open:** Trace a five-night tour with one replacement from both opponents' files. Verify four appearances for the original wrestler, one for the substitute and five for their opponent. Reconcile two distinct feuds and an intervening bout. Test a draw, no contest, disqualification, multiple falls, missing rating, shared rank, vacancy, name change, namesakes, departure and return. Compare earnings with settled checks beyond eight weeks and confirm a saved souvenir adds nothing twice. Recheck links, totals, filters and private information after Play Ahead, compaction, export, reload, career closure and an older save with gaps.
+
+#### Review 35. Review mobile usability throughout the game
+
+**Status:** Accepted. Audit and improve phone and tablet play, including one-handed booking, navigation, reading, interruption recovery and long-career performance. Make mobile usability a continuing acceptance criterion for new work. B fixed the locked booking row locally. The separate save label added a third line on desktop and moved the first billed bout to 451.58 px. On `dfac4573f` the status sits beside the date from 1280 px up. The unchanged check 125 passed at 437.84 px. Browser check 260 passed at all nine sizes. The booking row passed both full release suites locally. The Books repair passed at 11 widths in both themes, plus year-end and Channel 6 checks. The separate Version 253 build also passed the focused booking and Books checks with the new introductions present. I395 covers the Office price buttons, view tabs, View feud, night reports and the Top star name. Circuit returns passed the Version 258 retest at 768 px. I396 (Version 263) covers audit findings 5–9 and 11. Browser checks 480–487 cover the keyboard simulation, returning from files and panels, Books focus and Feuds on tablets. Build on 78, 97, 102, 116, I344, I360, I361, I366, I373, I376 and I382. Coordinate with Reviews 01, 02, 30, 32–34, 35A and 36.
+
+1. **Audit complete playing sessions.** Walk through the splash page and demo, new game, draft, Office decisions, roster management, guided and manual booking, simulation, results, the Books, Talent Files, saving, loading, annual review and campaign completion. Test portrait phones at 320 × 568, 360 × 800, 390 × 844 and 430 × 932, landscape phones at 667 × 375 and 844 × 390, and tablets at 768 × 1024 and 1024 × 768. Check both themes, larger text, zoom, browser bars and display cutouts. Record build, device, browser, dimensions, steps, screenshot, expected and actual behaviour and severity for each reproducible issue. Verify earlier fixes before reopening them.
+2. **Keep navigation within reach.** Measure how much playable space remains beneath the header and above the shared action bar with browser controls visible. Keep the date, cash, current section, pending decisions and one clear primary action easy to find. Test a more compact header during long reads if space is tight. Keep the demo button visible on the splash page and prevent fixed controls from covering the last row, focused input or confirmation.
+3. **Support one-handed booking.** Show the bout's position, opponents, finish, duration and stipulation together with access to the card overview. Keep Previous, Next and wrestler replacement within reach. Preserve valid selections when moving between steps or consulting a file. Retain the quick main-event call, the booker's proposal and full manual control. Make clear which card will run and when a broadcast decision follows. Verify a second tap cannot accidentally run a week, skip a decision or commit a duplicate action.
+4. **Give tablets their own layout.** Try a roster beside a Talent File, a card beside the bout editor and a ledger beside a selected settlement. Use two panels when the available width supports both. Collapse to a single view in narrow windows and preserve the selected row, draft and scroll position through rotation or resizing. Test touch, external keyboard, pointer and split-screen use in both orientations. Keep the same gameplay choices on phone, tablet and desktop.
+5. **Make statistics usable on a small screen.** Extend the existing phone rows, Filters, Sort, Compare and Books navigation to new statements, career records, yearbooks and leaderboards. Show the essential figures first, let the player choose comparison statistics and expand details, and keep complete records accessible. Avoid page-wide horizontal scrolling or any need to pan sideways to reach an action. Give charts a readable table or text alternative.
+6. **Preserve the route back.** Follow a filtered roster through a wrestler, match, event, venue and earlier card. Close or go back one view at a time, restoring the search, filters, sort, season, expanded dates, scroll position and keyboard focus. Keep Close reachable throughout a long file. Test browser Back with nested views and ordinary navigation out of the game once the views are closed.
+7. **Check every touch target and reading surface.** Extend the 44 × 44 CSS pixel tap area to menus, number controls, finishes, sort options, calendar dates, record links and dismiss buttons. Separate destructive actions from frequent taps. Maintain visible keyboard focus and at least 4.5:1 text contrast in both themes. Reflow the Courier, letters, reports and yearbooks into a single reading column on phones. Allow larger type and tap-to-enlarge photographs, card backs and memorabilia. Retain PAYOFF's 1952 design.
+8. **Recover gracefully from interruptions.** Test a phone lock, incoming call, app switch, prolonged suspension, rotation, virtual keyboard, refresh and temporary network loss during drafting, booking and week advancement. Keep the active field and action visible. Return to the last safe step with the unfinished work that was saved. If the browser discarded unsaved changes, explain what survived and offer the available recovery choices under Review 36. Resume a completed week exactly once. Check offline capabilities separately under Review 35A.
+9. **Measure performance as a career grows.** Compare first launch, resume, save time and size, memory use, list scrolling, image loading and archive searches on new and mature saves. Include a final-year promotion and a long Sandbox run on a lower-powered phone. Load historical images and expanded records on demand where measurements show a benefit. Verify that deferred content preserves selection, reading position and complete totals.
+10. **Keep testing after the audit.** Extend the existing automated browser checks for affected screens and critical paths with each release. Include phone and tablet widths, touch, focus return and accidental double taps. Periodically repeat the key tasks on real iPhones and iPads in Safari and Android devices in Chrome. Carry forward the item 78 benchmark. At least four of five new players should book a main-event finish and explain their choice unaided within three minutes, with no unintended week advances. Also observe them completing a week, finding a wrestler's history and resuming a saved game. Record where help was needed and repeat after fixes.
+
+**Delivery order.** Reproduce and prioritise problems that prevent play, lose work or advance the game accidentally. Address navigation, booking and tablet layouts next, then data displays, reading and performance. Add a regression check alongside each fix and retain the physical-device playtest as a separate check.
+
+**First layout repair · running order.** In [Version 251](https://github.com/jtsmith509/payoff/blob/27283e39f3ef70c523ba309eb71a8ae66a7946b6/packages/web/src/page.html#L385-L389), “MAIN EVENT” printed over “LEFTY LOGAN” at seven of nine widths. The editor’s grid rules reached inside the locked row. B scoped those rules to the editor’s own cells and increased line spacing for wrapped main-event names. At 390 px the finish now occupies one line instead of six. The measured row shrank from 223 to 155 px. Check 260 measures the actual text rectangles, row action and changed finish. It went from 28 failures to none across nine sizes, two themes and both open and closed rows. The 320 px case with text enlarged to 150% also passed. Preserve these checks when 02 changes the opening card.
+
+**Books on tablets · verified locally.** The first completed week needed 724 px of table in 668 px of space on the 768 px tablet. Three forecasts were cut off. Allowing the count to wrap beneath the attendance bar kept all five forecasts in view. The four jump links were 25 px high and some ledger links were 18 px. After increasing their touch areas, all 40 links passed 25-point hit tests in each of 22 cases. Prices, attendance, forecasts and balances matched before and after. Retain browser checks 291, 294 and 295 for keyboard jumps, returns, Records, town history, Channel 6 and scrolling.
+
+**Touch and tablet checks.** Check the Office, headliner, Forecast, warnings and booking controls at 667, 768, 844 and 1024 px. Nine controls missed part of a 44 × 44 hit area at those widths. At 768 px the Circuit returns table needs 735 px in a 668 px space. Keep the forecast readable at first view. Four Books jump links measure 25 px high at 768, 844 and 1024 px. Give each a 44 px hit area without obscuring its destination. Repeat the checks at larger text sizes and on a physical device.
+
+**Round 3 · B.** The nine controls passed 25-point tap tests in 31 layouts, including larger type. More and Delegate stayed within the screen. After Escape or Close, Choose a headliner returned focus to the card link. After choosing a pair, the link disappeared and focus went to the card heading. All 14 touch trials kept the edited finish.
+
+**Open:** Repeat the touch and reading checks and full route on hardware and document remaining failures by device. Check landscape keyboards with resizing and overlay behavior, native text enlargement, pinch zoom, tablet rotation during booking, a deep archive visit and phone lock immediately before and after week approval. Compare fresh and mature saves. Report automated coverage separately from physical-device results and the five-player exercise.
+
+#### Review 35A. Platform architecture and distribution strategy
+
+**Status:** Accepted. Keep one game across desktop, tablet and phone. Continue browser development and plan a desktop release through Steam. Investigate an installable web app and reserve dedicated mobile apps for a later decision. This extends [backlog item 5's web and Steam plan](https://github.com/jtsmith509/payoff/blob/docs/booking-review-backlog/docs/BACKLOG.md#L62-L86). The browser demo is live. A documented the local transfer boundary alongside 36. Cross-device transfer tests remain open. Packaging remains unassigned. Coordinate interface testing with Review 35 and save portability and recovery with Review 36.
+
+1. **Maintain a shared game.** Use one TypeScript engine, set of simulation rules, game data model and versioned save format. Keep device storage, file access, installation, updates and storefront services outside the engine. A given save and the same decisions on equivalent builds should yield the same wrestling results, financial settlements and career progress on every supported device.
+2. **Adapt the interface to the available space and controls.** Let desktop players use multiple panels, detailed tables, side-by-side comparisons and mouse and keyboard shortcuts. Give tablets a two-panel view where space permits, touch controls, readable ledgers, portrait and landscape layouts and external keyboard support. Use a single column, expandable statistics, persistent primary actions and one-handed booking on phones. Preserve the player's selections when resizing or rotating. Keep the same gameplay options available within each edition.
+3. **Keep the browser as the starting point.** Maintain the public demo and browser playtests. Investigate a Progressive Web App (PWA) for home-screen installation, standalone launch, local saves, faster repeat visits and offline play after initial setup. Test which browsers support each feature, what happens if caching or an update is interrupted and whether existing browser saves are available after installation. Explain any transfer needed. Keep ordinary browser play available.
+4. **Plan desktop distribution through Steam.** Prioritise a Windows build using the shared game, then evaluate macOS packaging, signing and testing. Start the desktop investigation with Electron as proposed in item 5. Plan for offline play, accessible local save files, backups and updates. Keep Steam Cloud, achievements and other Steam services optional. Evaluate Workshop support, a downloadable demo and Steam Deck compatibility separately as the desktop release matures.
+5. **Revisit dedicated mobile apps after playtesting.** Assess repeat use, player demand, the commercial model, long-term save reliability and what an app would add beyond the browser. Consider a universal Apple app with distinct iPhone and iPad layouts and assess Android demand separately. Leave native releases and launch dates open.
+6. **Make careers portable.** Start with validated manual export and import between compatible builds. Preserve the run, scenario, difficulty, current week, unfinished booking, finances and historical records. Identify incompatible versions or unavailable content before replacing anything and protect the last good save. Consider automatic cross-platform synchronisation later, with explicit handling of conflicting copies. Steam Cloud alone does not transfer a career to the browser or a mobile app.
+
+**Delivery order.** Keep the browser game playable throughout. Prioritise the three layouts and portable saves. Evaluate installable web play, then the Windows Steam build. Use the results to decide which additional releases justify ongoing support.
+
+**Open:** Move an unfinished booking from a Windows browser to an iPad, continue on a phone and return to desktop. Verify the same selections, history and balances, then play the same week on matching builds and compare the results. Repeat with a long career, an older save and an interrupted transfer. For each proposed installation, test a cold launch offline after setup, an update with a save in progress and recovery after a failed update. Record actual device and browser coverage before promising support.
+
+#### Review 36. Improve save and recovery visibility
+
+**Status:** Accepted. Give save reliability high priority before expanding long-term career histories. Extend the existing autosaves, named saves, weekly backups, import and export with a Recovery Centre, protected checkpoints, alternate careers and portable save files. Plan optional cloud synchronisation for a later phase. A fixed the blocked retry locally. The combined build passed an interrupted booking edit, a later save and reload, and the full-storage checks. The writer passed both full release suites locally. Manual retry passed on interrupted story and promotion bookings, along with export from a stopped tab. Repeated retries now keep one backup and settle the week once. If the browser refuses to list older copies, rotation waits for a later successful backup. The separate Version 253 build passed the introduction record and interrupted booking checks. A’s local recovery work is described below. Transfers across devices and conversions remain open. See I141, I264, I298, I347, I349, I350, I363 and I366. Coordinate with Reviews 02, 30–35, 35A and 38.
+
+1. **Show whether progress is safe.** Put a compact status indicator on the main interface. Distinguish Saved, Saving, Unsaved changes and Save failed. Flag low storage and available recovery copies separately. Keep successful saves quiet. Make failures conspicuous, accessible to screen readers and visible across tabs in the game until resolved. A failed or cancelled operation must never display a success message.
+2. **Date the last successful save.** On demand, show the real date and local time of the last confirmed write, time since that write, the in-game date and week it captured, storage location and number of usable recovery copies. Keep the last successful time unchanged after a failed write, a reload or an unchanged save. Show the latest failure and any work at risk. Label missing timestamps on older saves as unknown.
+3. **Expand Load Game.** Retain the grouped list, poster and one-press Continue. Put the promotion and emblem, mode or campaign, territory, difficulty, in-game date, save time and resume step within easy reach. Expand for elapsed years and weeks, cash, champion, Prestige, shows promoted, last major event, version, file size and recovery copies. Distinguish the current autosave, named saves, checkpoints, backups and alternate careers, including on a phone.
+4. **Add a Recovery Centre.** Compare recoverable copies with the active career before restoring. Show which week, decisions and unfinished booking each contains. Offer the latest validated copy after an interruption, restoration of an earlier week, opening a separate career, export of the original damaged file where readable and a supported repair where available. Preserve the current valid save before replacement. If there is no room for a safety copy, stop the replacement and offer export or storage management.
+5. **Make backup retention configurable.** Retain three rolling weekly backups as Standard. Assess storage costs for Minimal (one), Extended (five) and Comprehensive (ten) before enabling them. Explain the retention scope for stories and individual promotions, the effect of Play Ahead and which copies will rotate out. Consider milestone backups before the annual flagship show, season close, major migration, replacement import and restoration. Show when backup creation fails even if the main save succeeds.
+6. **Protect named checkpoints and alternate careers.** Let the player name a point such as “Before the Lamplight Classic” and keep it outside automatic rotation. Create Alternate Career starts an independent continuation with its own identity, autosave and subsequent history while preserving the original and the checkpoint. Label the source career, branch date and starting week. Keep past records intact and prevent duplicate campaign rewards.
+7. **Validate before activation.** Identify the run, save format, game version and compatible content. Tell the player whether the file can load directly, needs conversion or cannot be read here. Preserve the original before conversion. Explain what can be recovered and what may be missing. Validate the result before switching games. Leave incompatible newer files and the last good save intact if migration, repair or storage fails.
+8. **Guide transfers.** Add Transfer Your Game with export, instructions for locating and moving the file, an import preview and explicit confirmation of the destination. Explain that each website and browser keeps its own local saves. Use recognisable promotion, date and week filenames such as PQW_1954-10-18_Week42.payoff. Continue to accept existing JSON saves. Distinguish a career from the separate record of campaign victories and unlocks. Retain current import eligibility rules. Distinguish handing a download to the browser from confirming that a file was written.
+9. **Use one portable format.** Under Review 35A, keep career data independent of browser storage, desktop files and platform services. Test transfer between compatible web, Windows, macOS, iPhone, iPad, Android and Steam builds as each becomes available. Carry over the unfinished decision, booking and simulation state as well as the historical records.
+10. **Plan optional cloud saves later.** Defer online implementation until the commercial platform plan is further developed. Allow account-free local play. Explore automatic backups, manual synchronisation, offline changes, reconnection and recovery on a replacement device. If two copies have diverged, show both and allow both to be kept. Never silently overwrite either based on a timestamp alone.
+11. **Provide storage management.** List individual save and backup sizes, total usage and remaining capacity where the platform can estimate it. Identify estimates clearly. Offer selective export and removal, with the space affected visible before confirmation. Never remove a named save or protected checkpoint automatically to free space.
+12. **Act on failures immediately.** Offer Retry Save, Export Current Game, Manage Storage and View Recovery Options beside a failed write. Export the latest recoverable state in memory, including unfinished work. Retain protection against stale writes from another tab. Confirm before permanent deletion, replacement of newer progress, rollback or abandoning unsaved changes. Cancel must leave the active career and previous valid copy intact.
+13. **Make reliability tests permanent.** At each major release, exercise earlier game versions, truncated and damaged files, failed writes and conversions, blocked or full storage, concurrent tabs, mobile interruptions, long Sandbox careers, rolling backups, protected checkpoints, branches and export/import round trips. Compare finances, wrestlers, title history, relationships, booked matches, historical records, eligible achievements and simulation state. Run the next week with the same decisions on equivalent builds and verify the same outcome.
+
+**Delivery order.** Prioritise accurate status, safe writes, validation, recovery and portable exports. Then add storage controls, configurable retention, checkpoints and alternate careers. Keep cloud synchronisation a separate later project.
+
+**First repair · blocked storage.** When writes and removals were denied, the [Version 251 writer](https://github.com/jtsmith509/payoff/blob/27283e39f3ef70c523ba309eb71a8ae66a7946b6/packages/web/src/slots.ts#L151-L164) tried the same backup repeatedly. The bounded probe stopped it after five writes and four failed deletions. A’s fix returned after one denied write with zero deletions. The writer retries only on a quota error, oldest eligible rolling backup first. It checks that the save and candidate are unchanged, verifies removal and limits attempts to the initial candidates. If space still runs out, eligible copies may have been consumed. Named saves and protected copies stay out of that pool. In the combined browser test the last save and backup stayed intact through a denied edit. The draft stayed on screen, and a later edit survived reload after access returned. Keep the 16 new regression cases when integrating with 02.
+
+**Save status and retry · verified locally.** A denied write shows the last known save beside the unsaved draft. Retry saved a 12-minute bout without altering the week, cash or log and restored focus to the minutes field. On reload the promotion retained its timestamp. Stories have no stored timestamp, so the time stays unknown until the next successful write. In two tabs, the stopped tab exported a 13-minute draft while the other tab’s 14-minute save stayed intact. Repeated attempts after a failed weekly write kept the same backup ID and advanced the week and log once. A successful backup still returns its ID if cleanup cannot list older backups. A refused write still fails. Keep the existing save format and retest with 02.
+
+**Round 3 · A.** The export kept the unsaved 12-minute draft while the browser still held 11 minutes. Cancellation returned focus. Creating a copy refused a full store without deleting anything. In both a story and a promotion, each career advanced a week while the inactive one stayed byte-for-byte unchanged. Copies carry no award eligibility.
+
+**Open:** Retain the mid-booking export, cancel and independent recovery tests for both modes. Extend the preview beyond validated, directly playable weekly backups. Verify the original survives a failed conversion, a second tab, a full device and backup rotation. Test a return from phone to desktop, an interrupted import, a cancelled download and a separate progress file. Verify the last good save remains usable and that no import, repair or alternate career grants an unearned victory.
+
+#### Review 37. Create downloadable event posters
+
+**Status:** Accepted. Extend the Show File into a downloadable collection of event posters and wrestling memorabilia. Start with the existing printed bills, then add customisation, other keepsakes, a permanent scrapbook and voluntary sharing. Implementation is pending. See 44, 63, 76, 101, 111, D237, I202, I211, I214–I216, I265 and I324. Coordinate with Reviews 00, 01, 23, 24, 32–36 and 38.
+
+1. **Add Download Poster.** Offer it from booking, the Show File, completed event reports and the historical event archive. Start with big Saturdays and the Lamplight Classic. Extend to individual circuit dates using the correct local card. Render a high-resolution image from the public bill independently of screen size. Include the promotion and emblem, event, town, hall, full date, admission, doors, bell time, portraits, main event, supporting bouts, title stakes, stipulations, visiting attractions and promotional lines where known. Exclude interface controls.
+2. **Offer period designs.** Use the existing two-ink arena poster and the Classic's oxblood, aged gold and cream deluxe bill first. Add a single-ink local handbill, an ornamental championship special, opposing portraits for a grudge match, a visiting attraction feature and an illustrated commemorative edition. Follow the [approved art direction](art/README.md) for likenesses, paint, local colour and printing. Set variable names, dates, prices and results in type.
+3. **Let players customise a proof.** Preview the design and colour combination, featured wrestlers, headline, supporting line, full bill or selected attractions, admission details, venue illustration, slogan and championship emphasis. Offer a custom promotional headline with a length limit, wrapping and a legibility check. Restrict selections to the relevant event. Keep the booking, official results and original printing unchanged.
+4. **Suggest promotional headlines.** Use recorded challenges, public rivalries, previous encounters, announced title contests and visiting engagements. Offer a line such as “Radford demands revenge!” only when the record supports it. Carry forward I324's protection against repeating the same selling line on a bill. Avoid invented quotes, unannounced plans and unsupported claims.
+5. **Separate the editions.** Mark an unfinished card as a proof. Preserve the **Advertised** bill exactly as issued. Offer a **Revised** edition after announced changes, retaining the original and its change-of-bill notice. After the show, use the actual participants, decisions and durations for **Results**, and verified public milestones for **Commemorative**. Make results opt-in on each share. Allow attendance, sellout status, public ratings and honours where available. Label older cards reconstructed from results and omit unknown facts.
+6. **Reflect the town.** Give Port Quinlan bold metropolitan arena billing, Millbrook an athletic-club emphasis on competition, Fairview colourful personalities, Cedar Falls physical contests and grudges, and Lone Pine local favourites. Use the relevant hall and local landmarks under 111 while keeping the promotion recognisable across the circuit.
+7. **Extend downloads to the other printed pieces.** Include tickets and stubs, official programs, newspaper advertisements, Courier front pages and clippings, publicity photographs, both sides of picture cards, title announcements, annual awards, yearbook covers and change-of-bill notices. Reuse the original dated material from the Show File, Courier and historical records.
+8. **Keep one permanent scrapbook.** Extend the collection in Review 32. Browse by year, event, town, venue, wrestler, championship, rivalry or kind of memorabilia. Preserve original and customised printings separately, including names and portraits as billed, the design version, artwork references and chosen text. Retain enough information to reproduce each piece after a name change, retirement, reload or transfer without embedding a full-resolution image for every issue in the save.
+9. **Provide suitable export formats.** Start with a high-resolution PNG. Add printable PDF layouts for US Letter and A4, then square, portrait and landscape images. Recompose each layout around the main attraction, full names and event information. Check margins, readable type, portrait crops and the final downloaded file. Consider larger print sizes after testing.
+10. **Make sharing voluntary.** Preview exactly what will leave the game. Offer download, save to device, copy image, the device's share menu and plain-text card copy where supported. Keep a download option when sharing is unavailable. Handle cancellation and failure without publishing, altering the save or losing the player's selections.
+11. **Keep the promotion prominent.** Add a discreet printer's credit such as “Produced with PAYOFF Wrestling · payoffwrestling.com” in the lower margin. Give the player's own promotion, event and wrestlers the principal billing.
+12. **Export only approved public fields.** Build each piece from the public bill and any explicitly selected public results. Exclude planned winners, private finishes, hidden attributes, disputes, negotiations, salaries, internal forecasts, accounts, save identifiers and private scrapbook notes from the image, filename, metadata and copied text. Check that filenames, captions and optional decorations cannot spoil results on an advertised poster.
+13. **Offer commemorative printings.** Recognise the inaugural show, first champion, first sellout, record crowd, first five-star match, historic reign, significant rivalry conclusion, retirement, anniversary and final career show when recorded. Link the offer to the event and let the player keep it in the scrapbook. Avoid duplicate offers after reload or revisiting a report.
+
+**Delivery order.** Deliver a public, spoiler-free PNG from the existing Show File first. Add results and commemorative editions, preview controls, local designs and print formats. Connect the remaining memorabilia, scrapbook, milestone offers and sharing in stages.
+
+**Open:** Use a main-event substitution to compare the original, revised and results editions. Confirm that the first still shows the advertised pair and the last names those who wrestled. Test a partial bill, long names, repeated feud premises, missing artwork, an older reconstructed card and a sold-out Classic. Inspect actual exports on a narrow phone, tablet and desktop and print at Letter and A4. Check for clipping, accidental spoilers and private information. Reopen the original after a name change, a career transfer and a design update. Test a cancelled share, unsupported clipboard and failed download.
+
+#### Review 38. Introduce shareable booking challenges
+
+**Status:** Accepted. Begin with reproducible offline challenges, shareable codes and links, and comparative scorecards. Extend to recurring official challenges, player-created scenarios, memorabilia and separate friendly and competitive formats. Defer online rankings until results can be verified independently. Implementation is pending. See 31, 32, 37, 42, 98, D162 and the [plan for comparing runs](RECORDS-PLAN.md#later-comparing-runs). Coordinate with Reviews 01, 02, 30, 31, 35, 35A, 36, 37 and 39.
+
+1. **Share the same opening.** Offer Create Challenge, Copy Code, Copy Link and Enter Code. Show a preview before starting. Reuse the existing run record and scenario setup. Specify the campaign or mode, territory number, opening version and date, starting roster and contracts, cash, promotion philosophy, venues, championships, active rivalries, difficulty, duration, permitted rules and objectives. Include engine, economy, draft pool, content and scoring versions where applicable. Recreate and check the opening from supported settings, including actual draft picks when needed. A territory number alone cannot capture all those choices.
+2. **Offer focused contests.** Start with Road to December under its existing victory conditions. Add Best Booker for card quality, Biggest Draw for attendance, Box Office King for profit, Save the Territory for financial recovery, Build a Star for wrestler development, The Perfect Rivalry for a feud and its conclusion, Championship Prestige for building a title, Local Hero for developing a town's following and The Underdog for a restricted roster. Define the target and how to measure it before play.
+3. **Support different lengths.** Offer one event, four, eight or twelve weeks, a full season and eventually multiple seasons where the objective fits. State the first and last dates, which performances count and how an early closure is treated. Give single-event players a ready-to-book card and enough context to make an informed decision.
+4. **Run a recurring PAYOFF Promoter's Challenge.** Publish a weekly booking problem and a monthly management exercise. Examples include replacing an unavailable attraction at Millbrook Armory and rebuilding attendance in Port Quinlan over twelve weeks while staying profitable. Keep an archive with the original dates, rules and targets so players can revisit earlier challenges. Start with challenges bundled with the game, playable without accounts or a live competition service.
+5. **Let players create challenges.** Provide a controlled editor for territory, cash, roster restrictions, difficulty, duration, championship circumstances, permitted match types, required wrestlers, financial and attendance targets and secondary goals. Check conflicting rules, unavailable wrestlers, venue capacity and calendar feasibility. Require a playable opening and offer a test run. Later allow isolated historical situations from a career using only the facts needed to start the challenge. Keep the original career untouched.
+6. **Compare scorecards.** Show objective, target, actual result, margin and verdict, then compare total and average attendance, sellouts, profit, average and best match ratings and successful rivalry conclusions side by side. Use the Books' accounting and the campaign's official ratings. Distinguish cash change from profit. Explain which matches, shows and dates counted. After completion, allow voluntary comparison of selected booking decisions without revealing the other player's strategy in advance.
+7. **Publish fair scoring rules.** Set the primary measure, qualifying conditions, secondary measures, tie-breaks and treatment of exact ties before the first decision. Apply Review 31's official campaign verdict. Compare results only under matching openings, difficulty, scoring windows, material simulation rules and permitted assistance. Clearly label different conditions and keep them out of the same ranking. Show when a rebuilt or older attempt cannot be compared reliably.
+8. **Separate friendly and competitive play.** Allow reloads, checkpoints and unlimited retries for friendly attempts. For a later competitive format, state the retry, delegation and assistance rules in advance, preserve decision histories and restrict replacement by unrelated saves. Allow a genuinely interrupted attempt to resume without advancing twice. Label locally supplied results as unverified. Keep competitive restrictions out of ordinary career play.
+9. **Print invitations and results.** Use Review 37's designs for challenge posters, invitations, completion certificates and comparative results. Include an optional QR code, readable challenge code and discreet PAYOFF credit. Preview the exact invitation or selected result before sharing. Keep results and future decisions out of the default invitation. Offer a text alternative.
+10. **Keep personal records.** Retain challenge identity, attempt history, completion, scores, personal bests, difficulty, official participation and challenge honours. Link a finished attempt to the decisive events and the player's own booking choices. Allow replay from the same opening and comparison with earlier attempts. Give each attempt a separate identity and count a resumed attempt once.
+11. **Defer public leaderboards.** Evaluate voluntary weekly, monthly and all-time boards for official challenges, display names and downloadable winning scorecards only after the offline system works. Independently verify completed results before accepting public rankings. Keep local comparison available without an account or a server.
+12. **Protect careers and private information.** Validate the code or link, required content, supported versions and opening before creating an independent position. Explain damaged or incompatible invitations without changing Continue, autosaves, drafts, checkpoints or earned features. Exclude private save identifiers, account details, notes, unrelated progress, concealed ratings, planned outcomes and future bookings. Preserve campaign eligibility and prevent unintended unlocks from challenges or imports.
+
+**Delivery order.** Prove Road to December from a shared opening through to a local scorecard first. Add categories, durations, recurring challenges and personal records, then the editor, historical situations and printed invitations. Test competitive play and verification before considering an online service.
+
+**Open:** Start Territory 2 on Easy from a code and a link in two fresh sessions. Confirm matching rosters, contracts, cash, rules and objectives, then identical results for identical decisions on compatible builds. Change one finish and inspect the independent outcomes. Test a draft with different picks, an impossible objective, ties, folding, a cancelled preview, a damaged code, an incompatible build, interrupted play and a transfer between devices. Verify that a career already in progress survives the entire sequence and that no invitation or scorecard leaks private information or awards unearned progress.
+
+#### Review 39. Improve the public website and search visibility
+
+**Status:** Accepted for development and launch planning. Keep the current playtest indexing restrictions until the owner explicitly authorises public discovery. Keep beta access protected throughout. Implementation is pending. See [Hosting](HOSTING.md), I150, I232 and I279. Coordinate with Reviews 00–02, 35, 35A, 36–38 and 40.
+
+1. **Keep the game immediately playable.** Retain the illustrated, single-screen PAYOFF splash page and Review 01's persistent Play Road to December button, including for returning players. Preserve Continue, draft recovery, Load Game and the existing demo links. Offer secondary navigation to About, Features, Campaigns, Screenshots, How to Play, Development News, Community, FAQ and Support. Keep the route back to the demo clear on every page.
+2. **Explain the job.** Use the approved Port Quinlan Wrestling setting and 1952 date. Suggested website headline — “Five towns. One promotion. Your reputation.” Describe signing wrestlers, building rivalries, negotiating contracts, booking finishes and keeping the territory profitable. Explain the twelve-week challenge of selling out Memorial Hall and settling a feud at the Lamplight Classic. Identify the free browser demo and lack of a required account or download. Retain Review 01's approved cover copy.
+3. **Write useful search listings.** Suggested homepage title — “PAYOFF Wrestling – Pro Wrestling Booking & Management Simulator”. Suggested description — “Run a 1952 wrestling promotion. Book matches, build rivalries, manage contracts and fill arenas across a five-town territory. Play the free browser demo.” Give each public page a distinct title, description and heading. Use natural language about fantasy booking, wrestling management, territory simulation and browser play where relevant.
+4. **Prepare the site for discovery.** Serve meaningful HTML before the game loads. Return real text at /robots.txt and XML at /sitemap.xml instead of the game document. Provide canonical URLs, accurate VideoGame structured data, useful image alternatives and genuine error responses for invalid addresses. Review deployed indexing headers for each route. Include only approved public URLs in the launch sitemap. Keep restricted pages, tester tools, saves and private or personalised links out of discovery. Plan Google Search Console and Bing Webmaster Tools verification for launch.
+5. **Show real gameplay.** Build a captioned gallery covering the Office, booking, roster, Talent Files, rivalries, titles, circuit, finances, live matches, Courier, posters and record books as each becomes available. Use current screenshots with the relevant decision explained. Include desktop, tablet and phone examples, accessible descriptions and lightweight previews. Check images for personal or private save details.
+6. **Explain the major features.** Give prospective players concrete examples of promoting, booking cards, developing rivalries and wrestlers, managing towns, balancing the books and building a recorded history. Include real game images, an example decision, its consequences and a direct route to play. Publish pages as those features become available.
+7. **Give each campaign a public description.** Lead with Road to December. Include a poster, premise, opening circumstances, objectives, difficulty, estimated playing time and featured mechanics. Distinguish what is available in the public demo from other releases and show only playable routes for the visitor's build.
+8. **Maintain a development journal.** Publish dated release notes, historical research, design choices, fictional personalities, artwork, balancing changes and responses to feedback. Distinguish shipped features, work in progress and longer-term ambitions on the public roadmap. Avoid speculative release dates.
+9. **Prepare a press and media kit.** Supply approved PAYOFF logos, promotional artwork, high-resolution screenshots, sample event posters, short and long descriptions, feature summaries, public developer contact and official links. Add video and store links when available. State permitted uses for each downloadable asset and keep internal reference art out of the kit.
+10. **Tailor link previews and community material.** Extend the existing social image and metadata to campaigns, articles and approved official challenges. Use period advertisements under Reviews 37 and 38. Give each preview a public title, description, image and image alternative. Exclude spoilers, private notes, save data and individual progress. Check real shared links before launch.
+11. **Answer practical questions.** Explain supported devices and browsers, local storage, backup and transfer, difficulty, objectives, historical research, the fictional roster, bug reporting and feedback. Put essential save guidance within reach before a long career starts. Distinguish supported platforms and confirmed availability from future plans.
+12. **Prepare commercial distribution.** Allow for Steam wishlist and purchase links, Windows and macOS requirements and downloads, price, release news and a demo comparison. Add mobile store links only for confirmed releases. Keep unavailable products and inactive purchase controls out of the current demo experience.
+13. **Limit analytics to useful, disclosed measures.** Consider aggregate visits, sources, device groups, demo starts, first-week and campaign completions, return visits, challenge participation and future store referrals. Minimise collection, explain measurement and apply appropriate consent choices. Exclude personal save contents, identifying challenge data and private player information. Keep the demo usable without analytics.
+14. **Protect existing players during migration.** Test payoffwrestling.com and www.payoffwrestling.com separately, along with existing demo links and bookmarks. Saves belong to the origin that created them. Before any redirect or consolidation, provide a tested way to reach and export the original game and import it on the destination under Review 36. Keep working game and challenge links distinct from informational routes. Verify returning players can resume a saved week and unfinished draft.
+15. **Stage the launch.** Prepare the website, metadata and materials during development with the current noindex and nofollow policy intact. Only after explicit owner authorisation, allow indexing for selected public URLs, submit the sitemap and check search and social presentation. Keep beta authentication in force. Introduce store integrations, sales material and commercial announcements separately when ready.
+
+**Delivery order.** Protect existing links and saves first. Build the public information pages around the persistent demo, then prepare search files, screenshots, support, press and community material. Test the deployed routes before enabling public discovery. Treat commercial launch as a later milestone.
+
+**Open:** Verify fresh and returning visits on desktop, tablet and phone, including a save on each hostname and a pending draft. Test the demo, Continue, export and import, an old bookmark, a challenge link and an invalid URL. Inspect the HTTP status, content type, metadata, canonical link, preview image and indexing directives for each route. Confirm the crawler files return their intended contents, private pages remain protected, analytics can be declined and no unapproved route becomes indexable. Record the owner's approved URL list before changing discovery settings.
+
+#### Review 40. Establish a consistent historical brand identity
+
+**Status:** Accepted. Option C covers the PAYOFF Brand and Design Guide, a complete set of brand assets, reusable interface and print components, guidance for future eras and a standing review for every release. B drafted a first guide and mobile audit against Version 251. The proposed treatments await review. Build on 76, 99, 101, 110–113, D151, D183, D237, the [art direction guide](art/README.md) and [writing guidance](TEXT-PLAN.md). Coordinate with Reviews 00, 01, 23, 32–35, 35A and 37–39.
+
+**Standing design direction.** Continually move away from the generic fonts, interchangeable layouts and colour combinations common in automatically generated interfaces. For each changed surface, identify the job and its period reference, compare the current version with a more specific treatment and record what improved. Revisit inherited defaults as well as new work. A parchment background alone does little for a screen still built from identical rounded panels. Keep proven controls, readable text and the player's way back familiar.
+
+1. **Keep one register of names.** PAYOFF is the displayed title, Payoff Wrestling the full game name and payoffwrestling.com the public address. The 1952 opening uses Port Quinlan, Port Quinlan Wrestling (PQW), Port Quinlan Memorial Hall, The Port Quinlan Courier, the Lamplight Classic and Stan Colter. Extend the register to titles, towns, publications, stations and recurring characters. Follow Review 00 for existing saves, custom names and stable internal identifiers. Use the Tidewater Circuit as confirmed in I383.
+2. **Prepare the wordmark package.** Preserve the existing condensed PAYOFF lettering. Supply title, horizontal, compact icon, square avatar, single-ink and reversed versions, store artwork and a small printer's mark. Specify clear space, minimum sizes, permitted backgrounds and examples at phone, print and storefront sizes. Keep the promotion's emblem and billing foremost on its own paperwork.
+3. **Assign colours a purpose.** Record today's cream paper (#F1E8D4), light stock (#F8F1E1), navy ink (#1C2742), rust (#A2312A) and gold (#B8892C) as the starting palette. Reserve oxblood (#582A33), aged gold (#C6A15B) and cream for the Classic. Derive new combinations from a specific venue, ink, paper or broadcast reference. Review both themes, financial signs, warning symbols, focus and contrast. Avoid interchangeable purple gradients, glowing accents, generic navy dashboards and uniform beige washes. Use words and symbols alongside state colours.
+4. **Review type by role.** Inventory Big Shoulders Display for the wordmark and bills, Public Sans for controls, IBM Plex Mono for figures and Georgia or an appropriate newspaper serif for editorial text. Treat these as the current baseline. Compare alternatives against real uses such as a tall fight bill, a dense sports column and a ruled cash ledger. Keep the approved wordmark. Evaluate distinctive letterforms, small-size clarity, long billed names, tabular digits, fractions, currency, loading cost and licence terms before adopting a face. Document sizes, leading, spacing, fallbacks and print behaviour.
+5. **Carry the approved paintings across media.** Use all four D237 references. Millbrook establishes place and light, the Stroud–Slade strikes establish contact and likeness, and Channel 6 establishes expression. Preserve gouache strokes, restrained colour, period clothing, convincing anatomy and consistent faces from portraits to ringside action. Check the crop in motion, as a still, at roster size and in print. Keep full-size reference art separate from production assets.
+6. **Let the task determine the layout.** Give Home a working desk, the Office letterhead and contracts, Talent a personnel file, booking a running order, Feuds a dated dossier, Circuit an illustrated itinerary, Books ruled columns and Records an almanac. Use a newspaper hierarchy for the Courier, station titles for television, painted action for shows and formal lineage records for championships. Share buttons, navigation, focus handling and document components. Avoid repeating a centred headline, oversized statistics, floating badges, equal tiles and decorative gradients across unrelated screens.
+7. **Give promotions their own material.** Use PQW as the first complete example with crest, initials, colours, slogan, stationery, contract, ticket, handbill, title presentation and station identification. Allow future custom promotions to supply their identity without changing the game's controls. Work with the existing Millbrook effort under 111 to develop local character across the five towns.
+8. **Maintain a period glossary.** Use promoter, booker, territory, dressing room, house, gate, main event, championship and publicity where they fit. Show civil dates and consistent currency and minus signs. Use concise present-day language for accessibility, support, storage and device controls. Respect the existing copy rules for wrestlers in both divisions and use fictional people, promotions and venues.
+9. **Give each writer a voice.** Put facts on the screen and explanations within reach. Let Stan make a practical judgment, the accountant reconcile the figures, the Courier editor report public decisions and the columnist dispute their merits. Give correspondents local knowledge, wrestlers personal priorities and television representatives commercial concerns. Protect private Office information under Review 32. Keep approved wording where it applies.
+10. **Keep a dated reference file.** Document sources and examples for attire, holds, equipment, ring construction, halls, travel, television, printing, advertising, admission, contracts, correspondence and everyday business practice. Record which details are historical, fictional or simplified for play. Check rights and credits before distributing any typeface, picture or promotional asset.
+11. **Unify public materials.** Apply the guide to the website, social previews, store pages, press kit, videos, development journal, challenges, exports and future application icons. Retain “Every feud. Every card. Every crowd.” and “Five towns. One promotion. Your reputation.” as candidate lines. Show a current example of the game at each size and avoid claims about unavailable features.
+12. **Separate the game from the era.** Preserve PAYOFF, its core interaction patterns, readability and management principles. Give 1952 its own documented typography, publicity, broadcasts, architecture, appearances, belts, photography, tickets and office equipment. Keep these replaceable for future eras without redrawing existing career history or committing to an era expansion.
+13. **Review every visible change.** Keep a single versioned guide and examples in the repository. Each coding chat should cite its reference, show before and after at actual size, name a generic treatment removed or a deliberate choice retained and explain the effect on play. Check both themes, keyboard focus, large text, 44 × 44 touch areas, at least 4.5:1 text contrast and layouts from 320 px through tablet and desktop. Review representative screens, print exports and public assets together before a major release. Record remaining inconsistencies and reuse successful solutions in the next pass.
+
+**First design evidence.** B tested five screens in both themes at nine Chromium viewport sizes. Keep the booking and cash-ledger studies as proposals. At 390 px the proposed main event fits above the dock. It still needs scrolling at 320 px. Keep the Books jump links reachable. Sample the real painted poster before adopting an ink colour. The gold Classic title measured 3.50:1 at one letter on the painting, despite reaching 4.82:1 on the flat fallback. Test cream type with gold rules and verify the whole title in both themes.
+
+**Delivery order.** Start with the naming register and a comparison of the current cover, booking sheet, Books, Courier and Classic poster. Calibrate type, composition and colour on those examples, then publish the guide and shared components. Extend the assets to promotions, publicity and other platforms as each surface is touched. Keep the review active throughout development.
+
+**Open:** Test a long wrestler name, a negative balance, a change of bill, a busy sports page and a custom promotion. With headings covered, can a player distinguish the Office, booking sheet, newspaper and ledger and find the next action? Compare Millbrook with another town, a weekly show with the Classic, and a 1952 keepsake with the public website at phone and desktop sizes. Inspect a real export when Review 37 is available. Check that a save warning remains obvious and that a future-era style could change without losing the PAYOFF identity.
+
+### 118. Overhaul wrestler pay and vary starting salaries
+
+**Status:** Raised for a separate design review. The owner wants to break the lockstep pattern in starting salaries and revisit the whole salary system. No replacement formula or implementation date has been agreed. The [opening pay study](OPENING-PAY-REPORT.md) measured 40 territories: every opening contract matches the wrestler's current ask (rating and guarantee correlate at 0.91), stars returned more gate per dollar than prospects, and Promotion Mode's guarantees take 33.9% of first-year pay against 12.4% in sandbox. See 88, 108, 109, 114, 117 / Review 10, the [salary plan](SALARY-PLAN.md) and I379.
+
+Start with opening contracts. The current personal deals vary by wrestler, but the opening roster starts at each wrestler's calculated worth. Examine how existing pay, present market value and the terms a wrestler will accept could differ. Compare two similarly rated wrestlers, such as a prospect still on an inexpensive early deal and a veteran who signed at the height of a drawing run. Consider how much each values guaranteed money versus a share of the gate.
+
+Review the full pay cycle from the opening roster and free-agent asks through nightly payouts, raises, renewals, underpayment and departures. Check how guarantees, gate points, roster limits and market changes affect the promoter's ability to hire and retain talent. Keep this work open independently of the negotiation changes in Review 10.
+
+**Open:** Compare opening payrolls and first-year outcomes across several territories and roster sizes. Look for meaningful bargains and expensive commitments, understandable differences in pay, sustainable finances and stable contract terms across reloads. Decide how to handle existing careers before changing any pay rules.
+
+## Long term
+
+Bigger directions for later: other eras and territories (the 1960s, Japan, the prequel), new systems still at the idea or design stage, expansions, and work the owner has parked or deferred. An item moves to Short term when the owner picks it up.
+
+### 1. Era attributes as letter grades (raised 2026-11-28)
+
+**Status:** raised — an idea; nothing planned or built
+
+Each era (and possibly each territory or promotion) carries letter-graded attributes describing its audience, for example:
+- **Suspension of Disbelief:** how much the crowd buys the work as real (kayfabe strength).
+- **Crowd expectations:** how much the audience values Physicality, Storytelling, Persona, heat and finishes.
+
+These would weight existing formulas (e.g., the phase grade weights in match quality, the appeal terms, buzz from finishes) by era, so the same wrestler draws and rates differently in different eras. They also give the news media and inbox (design doc §23) data to talk about.
+
+*Caution from the Codex design audit (2026-11-28):* a single Suspension of Disbelief grade (and design doc §7's era-only kayfabe assumption) would flatten very different reactions into one number. Skeptical fans could still enjoy a feud; an exposure story hurts trust in the promoter more than interest in the show. Grade the era's defaults, but let towns and outlets vary around them (item 7).
+
+### 2. Show time as a limiting resource (raised 2026-11-28)
+
+**Status:** partly built — the hard running-time limit is in (D116, O105) and the booker's cards fit it (I233); running times by era and promotion size, entrances, intermission and planning lengths to the time remain · D116
+
+Every show gets a fixed running time, set by era, promotion size and show type (house show vs TV vs big show). The booker must fit everything into it:
+- match lengths (which already drive quality through t_opt and stamina, spec §4.6);
+- segments: interviews, announcer segments, backstage segments, promos.
+
+The booker allocates minutes and can't go over. This turns time into a real tradeoff alongside focus, production and hype (spec §4.7), and gives backstage segments a real cost and value.
+- *Started (D116, O105):* a hard running-time limit per show type (loop 100 minutes, big show and tentpole 130; matches plus 3 minutes per promo). Still to come: running times by era and promotion size, entrances, intermission, and the booker planning lengths to the time available.
+
+### 3. A first-class name and place generator (raised 2026-11-28; started in parallel with step 8)
+
+**Status:** partly built — ring names are wired in (D118, engine 0.15.0); legal names, town, venue and promotion names, and show, event and feud names remain · `packages/engine/src/gen/naming/`
+
+The generator should produce high-quality, varied names that fit their characters: people, ring names, nicknames, arena and venue names, promotion names, show and event names, and match and feud names. Rules:
+- **A name must fit the character's own biography and chosen ring name** (family origin, region, era). Mixed-heritage names are allowed when the biography supports them; what's rejected is a name that contradicts its own biography. (Reframed 2026-11-28 after the Codex design audit, D87: the earlier rule, "coherent first and last names, e.g. never 'Jose Wong'", would have rejected real mixed-heritage names on sight.)
+- Keep a person's identity separate from his billed persona and from how the crowd receives it.
+- Never use real people or real organizations (no real wrestlers, promoters, promotions or named arenas).
+- Invented organizations and regions are fine; real cities may be used.
+- Not repetitive across a world or across worlds.
+
+Status: the module (`packages/engine/src/gen/naming/`) is merged. **Ring names are wired in (D118, engine 0.15.0):** every wrestler is billed under a generated ring name, distinct in his territory, with his legal name kept on the record. Still to wire: legal names (`gen/names.ts`, which would move results), town, venue and promotion names (O27), and show, event and feud names.
+
+### 4. Talent recognition as a graded, growing skill (raised 2026-11-28)
+
+**Status:** raised — the design questions are open; nothing built · D87
+
+A letter-graded "talent scout" / "talent recognition" skill that reduces the fog of war, alone or combined with other skills.
+
+- **What it does:** shrinks estimate error (spec §1.6). It could act on the estimate error σ directly, speed up how fast an observer learns from watching (n_obs), or extend to hidden values estimates don't cover today (ceilings, potential; ceiling inference is M1b).
+- **What it is (reframed 2026-11-28 after the Codex design audit, D87):** skill at *judging evidence*: how much an observer learns from a given match, reference or rumour, how well he discounts interested or second-hand sources, and how much he knows that a piece of evidence can't tell him (a short TV bout shows crowd connection, not stamina or reliability).
+- **How it develops:** with exposure and experience (matches watched, references weighed, territories worked), **never** by checking guesses against the hidden ceiling. The earlier idea (it grows when an underrated wrestler you pushed proves you right) is dropped: scoring a scout against hidden truth turns progression into an oracle that leaks true values, and confuses successful development with successful scouting.
+- **Hooks in M1a:**
+  - the estimate model (`core/belief.ts`): σ0 = 20 × (1.2 − skill);
+  - the owner's and booker's Talent Evaluation grades, which are fixed in M1 (spec §2.4);
+  - the disclosed facts (O88): each received fact can inform specific attributes, weighted by access, source and relevance (see item 7).
+- **Design questions:**
+  - who holds it (owner, booker, a new scout role);
+  - which attributes each kind of evidence can inform, and how much;
+  - whether it can be gamed;
+  - how it interacts with Talent Evaluation (replace it, or sit on top of it).
+
+### 6. Territory-era fidelity (from the Codex design audit, 2026-11-28)
+
+**Status:** partly built — some pieces landed elsewhere (stipulations and draws in the engine, I176; a national star's visiting dates in Three Saturdays, item 62); the booking office as a business relationship, talent moving through trust, the visiting champion, local terms, locker-room credibility and social history remain · the Codex design audit, 2026-11-28
+
+Codex audited the design against how the territory era worked. Its verdict: the touring loop, nightly settlement, local goodwill and the split between the planned finish and what happens in the ring are a strong foundation. The essential loop it named is to keep a town's date, assemble a card people will pay for, deliver what was promised, and keep enough goodwill and trust to return. Gaps, by milestone (confidence as Codex rated the history):
+
+- **The booking office as a business relationship** (missing; high). One recurring date agreement and one outside booking contact, each bringing decisions by call or letter: a visitor offered, a return booking demanded, a venue reconsidering the date. *First beta;* full alliance and rival simulation later.
+- **Talent moves through people, dates and trust** (underdeveloped; high). Introduce one prospect through a named referral (*owner prototype*). Then outside offices offer "three dates, terms and a reference" with a reply deadline; departures get a cause the owner could learn; keeping your word decides whether a contact calls again (*first beta*).
+- **The visiting champion as a scarce date** (underdeveloped; high). A one-night visit with fee, date, opponent approval and a protected result, built around a credible local challenger; title recognition can differ by market. *First beta, after the local belt works.*
+- **Gimmicks and match variety** (misdeveloped; high for existence, medium for frequency). Angles with a public action and consequence (a challenge, an advertised stipulation, a promised rematch); the booker proposes the presentation and the announcer sells it (*owner prototype*). One tag format and time-limit draws or falls; a bout's announced time limit is a promise to the audience, separate from total show time (item 2). Managers and divisions as regional attractions (*first beta*).
+- **Local variation in pay, travel, venues and commissions** (underdeveloped; medium). Keep today's settlement as a scenario default, not as a claim about period practice. Add one consequential venue term, a visiting worker's negotiated minimum, and a jurisdiction rule where relevant (a commission notice can change a referee, impose a fee or affect a date). *First beta.*
+- **Locker-room credibility is not cooperation** (underdeveloped; medium). Separate who can handle a legitimate contest, who is trusted to protect a colleague, and who reliably honours a finish. A peer reference or conflicting locker-room account behind one booking decision (*owner prototype*). Avoid a universal toughness grade or making coercive discipline the default route to a reliable roster.
+- **Social history and access** (missing; high). Original workers, promoters and fans with agency and credible access constraints; documented barriers placed on institutions, venues and routes, not on people's abilities. Women and Black performers present in the era, not erased by a narrow starting roster. *First beta.*
+
+Codex's sources (period newspapers, court records, archive finding aids) are cited in its audit report of 2026-11-28.
+
+### 7. Information channels and the owner's view (from the Codex design audit, 2026-11-28)
+
+**Status:** partly built — the three-channel incident is built (D89–D92, O91–O94); the period channels, beliefs that update on receipt (M1b) and reach and consequences (first beta) remain · D85–D92
+
+The audit's main finding: Payoff models the economics of touring but not how a territory learns what happened. Decided so far: disclosed facts in M1a (D85, O88), Do Business as a band plus dated record for the player (D86, O89), early TV as a footprint (D88, O90). Still to build, by milestone:
+
+- **Owner prototype: three channels for one incident.** *Built 2026-11-28 (D89–D92, O91–O94, `pnpm sim incident`).* Channels as data (era and market availability, sender and recipients, reach, delay, claim types, reliability by claim type, editorial bias, framing). An item = source + claim + fact reference + published and delivered times; prose rendered from the item. One fictional no contest should produce: the sports page (no decision, the promoter's announced rematch), the booker's memo (the planned finish, who saw the deviation, the decision needed), and a phone message from another office with a conflicting account. At least one choice must matter before more channels are added. Player and AI owners get the same permission and receipt rules.
+- **Period channels to model:** live show and word of mouth; locker-room talk and the road grapevine; booking-office calls, letters and telegrams; the newspaper sports desk, the paid ad and the arena program (three sources: two promoter-controlled, one independent); wrestling and boxing periodicals (promoter-published ones are publicity); local radio and early TV; commission notices. Insider newsletters belong to later eras.
+- **M1b: beliefs update on receipt.** Each received claim informs specific attributes, weighted by firsthand access, source reliability, relevance, age and corroboration. A story repeated by several outlets counts as one originating report. Old estimates are marked stale. Mail arrives before owner decisions, urgent messages at the show boundary, post-show coverage before the next affected booking. A report can change a future choice, never a gate already counted.
+- **First beta: reach and consequences.** Advance coverage of an attraction adds awareness in the towns it reaches. A credible reference changes a worker's willingness to accept terms. A rumour moves an estimate or prompts a conversation; Promoter Loyalty changes only when the worker hears the claim or experiences the conduct himself. An exposure story separates interest in the show from trust in the promoter. One incident is charged once, however many outlets reprint it.
+- **What the owner never sees:** exact ceilings, private thoughts, hidden relationships, unseen incidents, the probabilities the simulation used. Star ratings, if shown in playtests, are labelled as game feedback and kept off the in-world sports page.
+- **The web build renders the owner's view from the start** (item 5), with diagnostic truth available to developers only.
+- **Event fields still to add when their systems arrive:** public announcements and corrections (before news depends on them), offers, references, official notices and obligations; billed identity on the date, so old articles keep the right ring name.
+
+### 8. Towns and venues with letter grades and character (raised 2026-11-28)
+
+**Status:** raised — the grades, characteristics and discovery are not built; seat counts and hall rent exist as numbers (D198) · D195, `docs/RENT-PLAN.md`
+
+Every town and every venue gets letter-graded attributes and a few distinguishing characteristics, generated so territories differ: a legendary venue in a small town, a hot wrestling town with a cramped hall, a big city with a dead building. Part of the joy is **discovering** what your territory holds, and what a great venue lets you do even with an ordinary roster.
+
+- **Towns (graded):** size, wrestling appetite (how hot the town runs), spending power, media (a paper that covers wrestling, a radio or TV footprint, O90), rival attractions, and travel distance in the loop.
+- **Venues (graded):** capacity, atmosphere (how much the building lifts a crowd and a match), prestige or legend (history, past great nights), acoustics and sightlines, rent terms and the operator's goodwill (the date agreement, backlog item 6), condition, and availability (other bookings that compete for your dates).
+- **Characteristics:** short tags with mechanical effects, e.g. "the old armory where the crowd sits on top of the ring" (a match-quality lift), "a legendary building" (draws on its name; Prestige grows faster), "a fight town" (loves brawls, punishes dull finishes), "a fickle crowd" (buzz swings wider), "the operator's nephew wrestles" (strings attached).
+- *Under D195 (2026-12-06):* a town's size and travel distance and a venue's capacity, rent and availability are quantities, shown as numbers (population, miles and hours, seats, dollars, dates); the judgments (appetite, spending, media, atmosphere, prestige, acoustics and sightlines, condition, the operator's goodwill) are grades.
+- **Discovery:** grades are revealed through play (the town and the venue as estimates that tighten with shows run there, like the fog of war on wrestlers), so finding out your small-town hall is a legendary building is a moment.
+- **Hooks in M1a:** towns already have population, capacity, buzz and popularity (§5); venue atmosphere could feed match quality (a build or booth-like multiplier, §4.6) and the draw (appeal, §5.2); the per-town goodwill and the Codex audit's "keep a town's date" loop (backlog item 6) are the natural home for operators and rent terms; the name generator (item 3) supplies venue names.
+- **Design questions:** how many attributes are worth showing; how big a venue's edge may be against the roster's (a great building should matter, never decide); whether venues change over time (a fire, a renovation, a new operator); whether a promotion can move a town to a better venue, and at what cost.
+
+### 9. Statistics and records: cards, wrestlers, the promotion (raised 2026-11-28)
+
+**Status:** partly built — the Records section is built (item 42 in Shipped: I200, I221); full statistics for cards, wrestlers, pairs, towns and staff remain · `docs/RECORDS-PLAN.md`
+
+Keep and show rich statistics, as a way to track performance and as part of the fun: the record book of your territory.
+
+- **Cards:** every card your promotion has run, sortable by the average star rating of its matches (and by its best match, attendance, gate, number of 4★+ and 5★ matches). The best cards of the year, the decade, the promotion's history.
+- **Wrestlers:** career and by-year records. Average star rating of the matches he's been in, best match, 4★+ and 5★ counts, win–loss by finish (clean, DQ, count-out, no contest), main events worked, title reigns once titles exist, Star Power peak, money drawn as a main-eventer.
+- **Pairs and feuds:** the best pairings by average stars, the hottest feuds (peak heat, weeks to blowoff, the blowoff's rating and gate).
+- **Towns and venues:** best-drawing towns, the best matches in each building (ties in with item 8), sellout streaks.
+- **Staff:** the booker's cards by average rating, the announcer's sells, the owner's year-by-year books and Method B scores.
+- **Leaderboards and milestones:** personal and promotion records ("first 5★ match", "best card ever") feed the milestone system (design doc §23) and, later, shared leaderboards (§20).
+- **What players see vs. the truth:** star ratings and records shown to the player follow the information rules (O88, O97). In-world sources (the paper, the programs) report results; ratings are labelled as game feedback. The developer view keeps exact values.
+- **Already within reach:** a full trace (`sim run`) writes every match with its stars (`matches.csv`), every show (`shows.csv`) and every wrestler's weekly state (`characters.csv`). A first version is a `sim stats` command or a harness report over those files, with no engine change. The game version needs a stored, queryable history: append-only per-match and per-card records kept with the save, never recomputed from the world.
+
+### 10. Promotion reputation, per town (raised in the design interview, 2026-11-28; D98)
+
+**Status:** partly built — the per-town value and its effects are built (O103); the letter grade, losses on exposure and gains over a longer horizon remain · D98
+
+A letter grade for each town: how far its fans trust the promotion to deliver what it advertises. It is separate from popularity, which measures how much they like it. It falls when an overhyped show disappoints (a big event budget, then a weak card) and when the business is exposed (D104, G7). It rises when the promotion keeps its promises. It works with the event budget's promotion share (D98) and the town and venue grades (item 8).
+- *Built (O103):* the per-town value, promise vs delivery, and its effects on promotion and demand. *Still to come:* showing it as a letter grade to the player, losses when the business is exposed (G7), and gains from keeping promises over a longer horizon.
+- *Raised while building it:* the tentpole usually sells out its 4,000 seats at the loop price, so promotion on the night is mostly wasted. A separate tentpole ticket price (a big night costs more) would let a big promotion budget pay through the gate.
+
+### 11. Crowd fatigue, set by era (D99)
+
+**Status:** raised — the era setting is not built; within the 1950s, repeats are now charged by a town's repeat cost (I252) and the settled-pair memory (D188) · D99
+
+Repeated matchups lose their edge (one seed's red-hot loop feud produced 414 5★ matches in 30 years, I106). How fast crowds tire is an era attribute (item 1): 1950s crowds tolerate repeats, later eras much less.
+
+### 12. Media as the player's window (D100, C6)
+
+**Status:** partly built — the Courier, the Inbox and the week's results carry results to the player; full show coverage across channels is not checked · D100
+
+Media are the primary way the player learns what happens, beside his own rosters and clipboard. Across channels, every match result is covered and whole shows are described: promos, angles, the night's story. Backstage matters still travel only through those who could know (O88, O97). Ratings shown to the player are a fictional critic's fallible estimate (D99, B4).
+
+### 14. Falls and time-limit draws (D104, G3)
+
+**Status:** partly built — falls, draws and the four stipulations are on the card for every new game (D207, I306, engine 0.63.0); tag teams, mask and hair matches, and the crowd's memory of predictable finishes remain · D150, D207
+
+Best-of-three falls and time-limit draws come before tag teams: simple multipliers on quality and draw that also absorb card time (with item 2, show time).
+- *Planned (D150, 2026-12-03):* time-limit draws, two out of three falls, no DQ / Texas death, the steel cage and loser leaves town, at big shows only (draws on any card), with a fading lift for overuse. Mask and hair matches follow once a mask is part of the wrestler.
+- *Step 1, the engine, done (I176, engine 0.22.0):* the rules, lifts, freshness, draws and loser leaves town with the return.
+- *Steps 2–3, done (D207, I306, engine 0.63.0):* the finishes rules on every new game; the booker books draws (8.8% of bouts), falls (47.9% of main events, scored 2–1, 2–0 or 1–1) and the other three stipulations on big-show blowoffs, with Iowa 1950–58's habits; the builder's Stipulation step, the draw and the fall score; every result surface words them; the two warnings; the storylines' goals retuned. Falls doesn't fade on the loop under the rules.
+- *Next (with item 71's project 4, crowd taste and freshness):* the crowd remembers predictable finishes: a town that sees the same finish or format week after week tires of it, and a fresh one lifts. D207 left it out; falls' freshness counts big shows only until then.
+- *Next:* a Codex packet for 0.63.0 (D150's step 4); tag teams (with item 6's tag format); mask and hair matches once a mask is part of the wrestler.
+
+### 15. Learn from organizational sims (D106, I3)
+
+**Status:** raised — a survey still to do
+
+Survey other organizational sims for features they share and for how they support accomplishments and consequences. The goals: lots of accomplishments, hyper-realism, and events with lasting consequences, with the depth people love in GTA6 as the reference.
+
+### 16. Crowd character: Mark and Smart grades, per town (raised 2026-11-29; D110)
+
+**Status:** partly built — the Smart grade per town is built (I239, engine 0.36.0); the Mark grade, the drift and how the player learns them remain · D110, `docs/STYLE-PLAN.md`
+
+Two independent letter grades for each town's crowd, on the usual scale (the designer chose independent grades over a single mark-to-smart slider or a mix of fan segments):
+- **Mark:** how far the crowd buys the show. It scales how much heat, faces and heels, angles and Star Power drive the draw and buzz.
+- **Smart:** how far it judges the work. It scales how much stars, match length, screwy finishes and repeated matchups move buzz and reputation.
+- A crowd can be high on both (hot and knowledgeable), low on both (apathetic), or anywhere between.
+- Both drift slowly: with the era (1950s crowds mostly mark; Smart rises in later eras), and with what the promotion feeds them (a diet of angles and screwy finishes, or of long, clean matches).
+- *Ties:* crowd fatigue by era (item 11: Smart crowds tire of repeats faster), promotion reputation (item 10: a Smart crowd sees through hype), exposure of the business (D104, G7: lowers Mark), the town and venue grades (item 8), and media (item 12: the critic writes for Smart fans).
+- *Still to decide:* the starting grades for each town and era, the exact effects and their sizes, how fast they drift, and how the player learns them (likely as fallible estimates, D99 B4).
+
+### 17. Difficulty and the owner's character creation (raised 2026-11-29; extends D102 E6)
+
+**Status:** raised — the levers and their values are undecided · D102 E6
+
+Difficulty may also shape how the player builds their owner. Character points count as a resource, so this fits the ruling that difficulty affects resources only (E6), with separate leaderboards. Ideas to choose from:
+- **How many points** to spread across the owner's grades (Talent Evaluation, Negotiation, Promotion, Financial Mgmt, Locker Room Leadership): generous on Easy, scarce on Hard.
+- **Initial maximums:** a cap on any one grade at the start, so Hard can't open with a 90 negotiator.
+- **Something else:** the floor for untouched grades; how fast grades grow with years in business; whether the archetype is chosen or drawn; how many rerolls of the drawn traits.
+- *Why it matters:* owner skill now moves the books (O102). Negotiation and Financial Mgmt decide whether a weak owner folds (D107, D108), so the point budget is a real difficulty lever.
+- *Ties:* starting cash by difficulty (T8: harder difficulties can start leaner), the playable owner prototype (D102), and the scoring leaderboards.
+- *Still to decide:* which levers, their values per difficulty, and whether hidden traits stay hidden from the player at creation.
+
+### 18. A prequel expansion: carnivals and catch-as-catch-can (raised 2026-11-29; future expansion)
+
+**Status:** raised — an expansion for after the first release
+
+Go back in time from the 1950s start: the carnival athletic shows ("AT shows"), where the house wrestler took on all comers from the crowd, and the catch-as-catch-can and early professional era of the 1910s–1920s, when the line between a contest and a show was still being drawn.
+- **The hook the designer likes:** a modern "pretty boy" (all charisma and look, no shoot skills) wrestles in a carnival in 1928. It's a fish-out-of-water challenge: crowds that came to see a real fight, local tough guys who want a piece of him, and veterans who can stretch him if he fails to earn their respect.
+- **What the era would need:**
+  - a legitimate grappling (hooking, shooting) skill that matters more than Persona;
+  - challenge matches against marks from the crowd, as a draw and a risk;
+  - side bets and gate splits with the carnival owner;
+  - kayfabe guarded hard (exposure is ruinous);
+  - travelling with the show, not a fixed loop of towns.
+- **How the modern wrestler fits:** as a scenario (D102 E5: scenarios with win conditions) or a mode: a character from a later era's grade profile dropped into an earlier era's crowds.
+- *Ties:* era attributes (item 1), crowd character (item 16: carnival crowds are deep Mark, with no Smart fans), territory-era fidelity (item 6), the era data model (D105 H2), and promotion reputation (item 10: a carnival lives on its word).
+- *Status:* an idea for after the first release. Nothing to build now, but H2's data model should leave room for eras before the 1950s.
+
+### 19. Gimmicks that grow with the eras (raised 2026-11-29)
+
+**Status:** raised — an idea; gimmick types should be era data (D105 H2)
+
+Gimmicks should change over time: more kinds of gimmick, and more complex ones, era by era. Item 6 covers angles and match variety within the territory era; this item is about how the gimmick palette itself grows.
+- **Early (carnival and catch era, item 18):** little or no gimmick; the draw is the contest. At most a billed origin or title ("the Terrible Turk", "champion of the county").
+- **1950s (the starting era):** simple, broad characters: the clean-cut hero, the villainous foreigner, the masked man, the flamboyant showman, the brawler. One trait carries the character.
+- **Later eras:** layered gimmicks (a persona with a backstory, entrance, catchphrase and props), managers and stables, tag identities, characters that turn and evolve over years, and eventually meta and reality-based characters.
+- **How it could work:** each era unlocks gimmick types (data, not code), each with how complex it is to pull off (it needs Persona, Creativity and the booker's support), what it draws, and how it ages. Crowds react by era and crowd character (item 16): Mark crowds buy a simple gimmick; Smart crowds reward a complex one done well and punish one done badly.
+- **Fit with the prequel (item 18):** a modern performer's complex gimmick could fall flat, or look like the future, in an era that hasn't seen it.
+- *Ties:* era attributes (item 1), crowd character (item 16), crowd fatigue (item 11: gimmicks wear out too), the name generator (item 3: gimmick names), and the era data model (D105 H2).
+- *Status:* an idea; nothing to build yet. H2's data model should treat gimmick types as era data.
+
+### 20. Objects characters carry (raised 2026-11-29)
+
+**Status:** raised — an idea; nothing built
+
+Items a character carries that give a buff, bonus or multiplier.
+- **Examples:** a title belt (draw and Star Power while held), a manager's cane or a foreign object (heel heat, at the risk of a DQ or a blown finish), a mask (persona and mystique, at stake in a mask match), a robe or other ring gear (entrance appeal), a lucky charm (a small, superstitious edge in the dressing room).
+- **Shape:** each object has an owner, what it modifies (which formula term, by how much), conditions (only in the ring, only when seen, only for heels), and whether it can be lost, stolen, won or broken. Objects with stories (a stolen belt, a torn-up mask) are angles in themselves.
+- *Ties:* gimmicks by era (item 19: what objects an era allows), angles and stipulations (item 6), the local and visiting champions (item 6), and milestones (D102 E7: small, non-compounding boosts, which objects should respect).
+
+### 21. Show production budgets: pyro and the rest (raised 2026-11-29)
+
+**Status:** raised — an idea; the weekly production dial still stays at normal
+
+Spend on what makes a show feel bigger: in the 1950s lighting, a ring announcer, an organist or band, ring entrances and the building's dressing; later, entrance music, video, staging and pyro.
+- **Shape:** a per-show or per-event production budget, generalizing the December event budget's production share (O103) to any show. Diminishing returns, an era-gated menu (no pyro in 1955), and effects split between match quality on the night, crowd appeal and buzz.
+- **Today:** a weekly production dial (low/normal/high) exists but stays at normal. This would replace or extend it.
+- *Ties:* the event budget (O103), venue grades (item 8: what a building can stage), promotion reputation (item 10: a lavish show sets a bigger promise), crowd character (item 16: Mark crowds love spectacle, Smart crowds less so).
+
+### 22. More mega events: pay-per-views and the like (raised 2026-11-29)
+
+**Status:** raised — an idea; nothing built
+
+Big events besides the annual December tentpole.
+- **By era:** a summer spectacular or outdoor stadium show (any era), closed-circuit broadcasts (from the 1960s), pay-per-view (from the 1980s), and later a calendar of named events.
+- **Shape:** generalize the tentpole: any big event gets its own build window, saved feuds, event budget (production and promotion, O103) and promise to the crowd. More events dilute each one (crowd fatigue, item 11) and crowd the booker's feud calendar; broadcast events add revenue beyond the gate and reach beyond the loop towns.
+- *Ties:* the tentpole's booking (O98, O100), the event budget (O103), early TV as a footprint (O90), media (item 12), and statistics (item 9: event histories and records).
+
+### 23. The promotion's house rules (raised 2026-11-29)
+
+**Status:** raised — an idea; nothing built
+
+Let the owner set the promotion's local rules, within what the commission allows.
+- **Examples:** the count-out length; the time limit and falls (item 14); whether titles change hands on a DQ or count-out; disqualification for going over the top rope, a closed fist or outside interference; how strict the referees are; banned holds (a piledriver ban); tag rules (item 14's tag format).
+- **What they'd change:** how often matches end in DQs and count-outs and how the crowd takes them (buzz and reputation); injury risk (banned holds lower it); how a champion can be protected (no title change on a DQ is the classic territory tool); the booker's options for finishes; and the commission's attention (item 6: a jurisdiction rule can impose a referee or a fee).
+- **Shape:** rules as data with an era-appropriate default set, changed by the owner at a cost in crowd trust if changed too often or too conveniently.
+- *Ties:* finishes and their crowd costs (§4.8, O83), refusals and double-crosses (§4.12: stricter referees make a broken finish harder to cover), crowd character (item 16: Smart crowds notice rule games), promotion reputation (item 10).
+
+### 24. Weight classes (raised 2026-11-29)
+
+**Status:** raised — an idea; nothing built
+
+Give wrestlers a body weight and the promotion weight classes.
+- **Era:** the 1950s already had heavyweight and junior or light-heavyweight divisions and titles; heavyweights drew the biggest houses. Later eras add cruiserweights and fluid divisions.
+- **What it'd need:** height and weight for each character (generated by source and era, changing with age and conditioning); classes with limits, each with its own title (the local belt, item 6) and a place on the card; and rules for matches across classes (credibility, crowd appeal, a David-and-Goliath draw).
+- **Effects to consider:** size and style (a lighter worker's Physicality and stamina, a bigger man's presence in Star Power), draw by class and era, card balance, and the scarcity of top heavyweights as a reason to book visiting champions.
+- *Ties:* character generation (§2), card positions and the booker (§7.2), titles (item 6), the name generator (item 3: billed weights and hometowns), and gimmicks (item 19).
+
+### 25. A Japanese promotion, with American wrestlers on loan (raised 2026-11-29; long-term goal)
+
+**Status:** raised — a long-term goal, after the US game
+
+Run a promotion in Japan and bring in American wrestlers on loan or tour, the mirror of what the design already plans for foreign wrestlers in the US (design doc §18: off-map promotions offering talent trades and loans, "a Japanese promotion proposing an exchange"; the country expansion packs in §1).
+- **The mirror:** the same loan and exchange system works both ways. A US promotion borrows a Japanese star for a tour; a Japanese promotion books American gaijin for a series. Each loan has dates, a fee, terms (who wins, who can't be beaten clean), and the home office's expectations.
+- **What a Japanese promotion would need:**
+  - Tour-based scheduling (named series of shows across many cities, not a fixed weekly loop of five towns).
+  - TV as the backbone of the business from early on.
+  - Crowds that judge differently (crowd character, item 16: more Smart, rewarding fighting spirit and credibility).
+  - Its own hierarchy (seniority and dojo-trained young boys), customs about losing, and the gaijin's role as the foreign invader or rival.
+- **The touring American:** visiting wrestlers come with their own Star Power and grades but a fresh reputation in a new market. How they fare abroad can feed back into their value at home.
+- *Ties:* the visiting champion as a scarce date (item 6), talent moving through people, dates and trust (item 6), the outside world and loans (design §18), era and territory attributes (items 1, 6), crowd character (item 16), weight classes and styles (item 24), and the era data model (D105 H2: countries as data, like eras).
+- *Status:* a long-term goal, after the US game. The loan system the first beta builds for the outside world should be symmetrical, so a Japanese promotion can use it unchanged.
+
+### 26. Ratings judged against the era's expectations (raised 2026-11-29)
+
+**Status:** raised — a design principle for when eras arrive
+
+Crowds judge a wrestler against what their era treats as normal, not on an absolute scale. If the industry standard Persona is about C+ and a wrestler with an A− Persona comes along, he should be a spectacle: far more draw and buzz than the same A− in an era where A− is common.
+- **Shape:** each era (and, within it, each town's crowd) carries an expectation for each grade: the industry standard. What the crowd reacts to is the gap between the wrestler and that standard, with an outsized, convex payoff for standing far above it (novelty) and a penalty for falling well below it (looking dated or amateurish).
+- **Expectations move:** a standout raises the bar. As crowds see more A− performers, the A− stops being a spectacle, so expectations drift up with what the territory and the industry show them. This is a gentler cousin of crowd fatigue (item 11), applied to grades rather than matchups.
+- **Where it would apply:** match appeal and the draw (Persona and Star Power), buzz from match quality (stars against the era's typical card), and reputation promises (item 10: what counts as a big night). It needs care so the star rating itself stays comparable across eras for records and all-time lists (item 9): the crowd's reaction can be era-relative while the logged rating stays absolute, or both are kept.
+- **The fun case:** the modern pretty boy in a 1928 carnival (item 18) is exactly this: an A Persona where crowds expect none, a spectacle, at least until the locals test whether he can actually fight.
+- *Ties:* era attributes as letter grades (item 1), crowd character (item 16), gimmicks by era (item 19: a complex gimmick in a simple-gimmick era), the 5★ calibration (T6, T9: a standout's matches should be the ones that break through), and the era data model (D105 H2).
+- *Status:* a design principle to build in with eras. Nothing to change in the 1950s-only game yet, beyond keeping grade effects in one place so an era baseline can be slotted in.
+
+### 27. The dirt sheet: a media outlet that breaks kayfabe (raised 2026-11-29)
+
+**Status:** raised — waits for a kayfabe measure
+
+When a territory's kayfabe drops low enough, a new kind of outlet emerges: a dirt sheet, a newsletter written by and for insiders and smart fans that reports the business as a business (planned finishes, pay, backstage trouble, who's leaving, which "injury" is a storyline).
+- **What it needs first:** a kayfabe measure for the territory (or each town), which doesn't exist yet. It would fall with exposures (D104 G7: a broken finish reported for what it was, an angle the crowd sees through, a double-cross that makes the papers), with time and the era, and with a Smart crowd (item 16). It recovers slowly when the promotion keeps its secrets.
+- **Emergence:** below a threshold, a dirt sheet starts publishing; it can fold again if kayfabe recovers. Its circulation grows with the Smart share of the crowd and with how much there is to report.
+- **As a channel (O88, O91):** it is one more source in the information layer, with its own reach, delay, reliability and bias. It reports facts the office would rather keep private (a booked finish, a refusal, a payoff, a pending departure), sometimes wrong, sometimes planted. The owner can leak to it, deny it, or try to freeze its writer out.
+- **Consequences:** its reports lower kayfabe further for the readers who see them, and make Smart fans judge harder (promotion reputation, item 10: a hyped show that the sheet already panned). They also make it easier for the owner to learn what other offices are doing, and harder to keep his own plans quiet.
+- *Ties:* media as the player's window (item 12), the critic (D99 B4: a dirt sheet editor is the natural star-rating critic of later eras), crowd character (item 16), era attributes (item 1: Suspension of Disbelief, with the Codex caution about one grade), territory-era fidelity (item 6), and exposure hurting trust in the promoter more than interest in the show (D104 G7).
+- *Status:* an idea for after a kayfabe measure exists. The channel model already supports adding an outlet as data.
+
+### 32. Promotion History and personal bests (raised 2026-11-30, D132)
+
+**Status:** raised — the Records (item 42) are a first slice; finished campaigns and personal bests are not built · D132
+
+- Finished campaigns with the final balance, biggest house, best match and the feud that defined the run; personal bests by difficulty.
+
+### 33. Opportunities from an outside relationship, and a little ceremony (raised 2026-11-30, D132)
+
+**Status:** raised — status not checked · D132
+
+- One recurring outside contact (a venue manager offering a better Saturday date for a particular draw) that creates a real decision against the plan; builds on the venue and outside-booking contacts (item 8 and the owner prototype's outside offices).
+- A bell when the card runs, a crowd swell for a full house, a distinct cue for the Winter Classic; a mute control and a way to skip the presentation.
+
+### 35. A small promotion record book (raised 2026-12-03, D145)
+
+**Status:** partly built — the title lineage (I160) and the Records (I200, I221) are built; naming the promotion and the record of who came, who left and why are not checked · D145
+
+Built alongside D145's feature cycles, as a first slice of items 9 and 32. The owner names the promotion. The record keeps title lineage, the major shows, and who came in, who left and why. Year 2 should remind the player which decisions made their territory distinctive.
+
+### 36. Art from three places in the business (raised 2026-12-03, D152)
+
+**Status:** partly built — step 1 is built (I178), and since then the title-change photo (I212) and the ring shot (D200, I294); the second venue, the clipping in the wrestler's file and the territory map in pixels remain (not checked in detail) · D152, `docs/ART-PLAN.md`
+
+The promotion's posters, the audience's arenas and the local paper's photographs, from the same halls, ring and faces.
+- *Step 1, one complete Harbor City Saturday:* done (I178): the arena in pixels with its before, light, strong and sold-out states against its own seats; the bill with both faces in the promotion's ink; the *Courier*'s photograph of the bout that delivered.
+- *Next:* a second recognisable venue (a squat loop hall with a low awning and one bright window), the first title-change clipping, and the clipping kept in the wrestler's file as career history.
+- *Later:* a ringside shot for an exceptional night (a title change, the Classic's main event), its pose tied to the result; the territory map in pixels with a route dot lighting as each show is recorded.
+
+### 37. Create a Promotion, a second scenario, a small editor (raised 2026-12-03, D153)
+
+**Status:** partly built — hand-built scenarios exist (the Vacant Belt's vacant title, D177, I242) and New Game was reworked (I179, I262); Create a Promotion's identity step, the lean start and the editor are not built, as far as checked · D153
+
+In that order. Create a Promotion: two tested starts (standard and lean), name, initials and a look, the booker's picks or your own draft, difficulty separate. Then a hand-built scenario (a vacant title, a slipping gate, eight weeks to make a headliner), tracking the settings it needed. Then an editor built from them, with checks for an unplayable opening and test play. Every start writes the same versioned record of how the save began, kept in the save.
+
+### 38. Promotion and circuit style (raised 2026-12-04, D158)
+
+**Status:** partly built — the booking and roster philosophies and the Smart grade are built (the style plan's steps 1–5, I236–I240, I242); the touring rhythm's first version is not checked, and the second circuit is item 52 · D158, `docs/STYLE-PLAN.md`
+
+A booking philosophy the booker actually follows (Ring-first, Feud-first, Attraction-led, Balanced; Veteran-led, Mixed, Develop prospects), a touring rhythm for the circuit, and a crowd taste per town (D110's Smart grade first). Planned in `docs/STYLE-PLAN.md`; built after the salary plan's step 3. Its acceptance test and second-scenario step meet item 37's hand-built scenario, and item 16's Mark grade comes after its first Smart towns.
+
+### 44. The Show File's other paper (raised 2026-12-04, I202)
+
+**Status:** partly built — the printed pieces are done (I211, I214–I216); the booking wire, the deal memo, the itinerary and the scrapbook remain · I202
+
+Each big Saturday now has a Show File: the bill as advertised (wall poster and handbill from the same booking), the box office's tally and the Courier's clipping. The Change of Bill slip is built, with the marquee substitution (I211), and so are the Classic's deluxe bill on the same bill data (I214) the ticket and the folded program (D170, I215), and the Courier ad (D171, I216): the printed pieces are done. Later, the office paperwork around a show: the booking wire, the deal memo, the itinerary and the scrapbook.
+
+### 45. Short-lived condition (raised 2026-12-04, D165)
+
+**Status:** designed — waits on a judgment: built only if cards still feel predictable after the booker's jobs and the length range (built, engine 0.29.0) · D165, `docs/BOOKER-PLAN.md`
+
+Form from recent workload and recovery: three long weeks leave a wrestler gassed by Friday, and a week off brings him back. A small bounded variation that tends back to normal, so spells of good or bad form have a traceable cause; permanent grades unchanged. Easy shows the condition and its effect; Normal carries it in the length range and the booker's advice ("Slade looked gassed by Friday after three long weeks"); Hard leaves it to the wrestler, the booker and recent results. Built only if cards still feel predictable after the booker's jobs and the length range (`docs/BOOKER-PLAN.md`).
+
+### 47. Future eras' public face (raised 2026-12-04, D166)
+
+**Status:** raised — the shared interface is to be defined; each era's art comes with its scenario · D166
+
+Keep navigation, hierarchy and booking controls recognizable across eras; change the promotion's public face as the business changes. A television-led era: studio portraits, station cards, taped promos, a broadcast rundown. A cable or national era: livelier show graphics, larger venue profiles, regional comparisons. A modern era: cleaner photography or illustration, event stills, contemporary media. Define the shared interface now; produce each era's art with its scenario.
+
+### 48. Pixel art for consequences and the passage of time (raised 2026-12-04, D167)
+
+**Status:** partly built — the arena reveal (I209), the road and program week turn (I210), the marquee substitution and the title-change photo (I211, I212) and the ring shot (D200, I294) are built; the office, paper and Saturday week turns and the other big-event scenes remain · D167, `docs/ART-PLAN.md`
+
+The Harbor City arena's interior crowd reveal (light, strong, sold out), then a short week turn (the road, a program insert), then punctuation for the biggest events (a marquee substitution, the title-change photo, a feud payoff, an attraction's arrival, the Classic's return, television's ON AIR light). Every scene plays once, can be skipped, sits beside the exact numbers, and obeys one Motion setting. Planned in `docs/ART-PLAN.md`.
+
+### 49. The First Champion (raised 2026-12-04, D168)
+
+**Status:** partly built — the scenario is built (I213, engine 0.30.0); the qualifiers route and Found a Championship in the sandbox (the plan's step 5) remain · D168, `docs/CHAMPION-PLAN.md`
+
+A one-quarter scenario: a territory that has never crowned a champion announces a belt, crowns its first champion, and books the first defense, with a recovery path for a failed crowning. Then Found a Championship in the sandbox. Planned in `docs/CHAMPION-PLAN.md`; built before Wrestling on Channel 6.
+
+### 51. Television changes who has leverage (raised 2026-12-05, D178)
+
+**Status:** partly built — slices 1 and 2 are built (I243, I244, I246, I247); slice 3 (the house split and one real outside offer), slice 4 and slice 5 remain · D178, `docs/LEVERAGE-PLAN.md`
+
+Five slices: feud premises (Cut Him Down to Size, Last Word, The Old Guard); TV Presence and one visible shift in what covered towns pay for; the house split as the owner's decision, with one real outside offer; backstage consequences and Legit in The First Champion; the association and a barnstorming scenario. Planned in `docs/LEVERAGE-PLAN.md`. Slice 1 is built (0.39.0, 0.40.0); slice 2 is built (2a, the engine, 0.42.0, docs/PRESENCE-REPORT.md; 2b, the page). Slice 3 (the house split and one real outside offer) is next, with its own detail pass.
+
+### 53. The office's paper (raised 2026-12-05, D179)
+
+**Status:** partly built — slice 1 (the check and the envelope, I248) is built; slices 2–5 remain · D179, `docs/PAPER-PLAN.md`
+
+One wrestling night from both sides of the curtain: the payoff check and pay envelope, the office's memo, the booker's marked-up card, a ticket for every town, feud clippings in the scrapbook. Planned in `docs/PAPER-PLAN.md`. Slice 1 (the check and the envelope) is built (I248); slice 2 (the bookkeeper's memo, only when a rule fires) is next, after a harness counts how often each rule fires over a season.
+
+### 64. Signature moves (raised 2026-12-06, D196)
+
+**Status:** partly built — parked (D203): new games play without the move rules; each wrestler's file names his signature move as information only; old saves keep their moves · D196, D203, I302, `docs/MOVES-PLAN.md`
+
+- **Plan:** `docs/MOVES-PLAN.md`. One move per wrestler; reliability and town-by-town recognition, growing at different rates; Stan's two suggestions for a prospect in the talent file; one road line; the feature-bout call (try it, save it, win with it); the Courier's how-he-won line and the card's billing.
+- **Order:** engine, harness (`sim moves`), page, paper, acceptance; after Three Saturdays.
+- *Engine built (I271, 0.49.0):* the move rules, Stan's two suggestions by style, reliability and each town's recognition, the hit and its lift, the booker's routine, the owner's switch and calls, the blowoff payoff.
+- *Harness run (I272, docs/MOVES-REPORT.md):* the lift set to ×1.08 at full recognition (+0.056★ a matched bout with a hit); a prospect's move reliable in about two months and known in his first town in a spring; no move dominates.
+- *Page built (I273):* the rules on in a new sandbox run; the talent file's move, grades, record and switch; the Office's switch line; the feature bout's optional fourth step (Stan's call, Try it, Save it); the road line in the week's results.
+- *Paper built (I274):* the Courier's how-he-won line; the program's "Famed here for his ..." once the town knows it; the "Master of the ..." picture card after a blowoff won with the move on the owner's call.
+- *Acceptance (I275, browser check 131):* a move switched at the first Office, taught over the spring, wins week 25's blowoff; the Courier, the program and week 30's picture card say so. **Done.** *Authored scenarios (I276, engine 0.50.0):* every scenario's new games start under the move rules; Road's Classic now has to sell out and the First Champion's defense rate 3.25★, which keeps their win rates near the old ones; Channel 6, the Vacant Belt and Three Saturdays keep their bars. **Done.**
+
+#### Bringing it back
+
+Built in engine 0.49.0 and 0.50.0 (I271–I276) and on for every new game through 0.59.0. Parked in engine 0.60.0 (D203; the goals retuned without it, I302). The engine's move code, its tests, `sim moves` and `docs/MOVES-PLAN.md` / `docs/MOVES-REPORT.md` are kept. The park's design and plan: `docs/superpowers/specs/2026-12-10-park-signature-moves-design.md` and `docs/superpowers/plans/2026-12-10-park-signature-moves.md`.
+
+What returning it would take:
+- Set `NEW_GAME` in `packages/web/src/scenarios.ts` back to include `moves: true`.
+- Restore the page pieces removed in the park commit (`git show d25f806`): the move's grades in the talent file, the Office's switch, the feature bout's call, the road's lines, the Courier's fall line, the program's mention, the bill's move and the master's card, with the move lines in the report.
+- Drop the `withoutMoves` bars layer in `packages/engine/src/play/scenario.ts` (retune commit 294039e), or retune every scenario's goals again with the moves on.
+- Set the harness defaults back to moves on (commit d77ba9b).
+- Bump the engine version, as the park did (b006c77).
+
+The original build commits (D196):
+- 98ae211 Record the designer's three proposals: the display rule, signature moves, the Television Bids (D195-D197)
+- 1880278 Signature moves, step 1: the engine (D196, I271; engine 0.49.0)
+- 07b8ccf Signature moves, step 2: sim moves sets the lift (D196, I272)
+- 83e856b Signature moves, step 3: the page (D196, I273)
+- f68207a Signature moves, step 4: the paper (D196, I274)
+- e4db5fc Signature moves, step 5: acceptance (D196, I275)
+- 64da464 Move rules in every authored scenario, goals retuned (D196, I276; engine 0.50.0)
+- Merges: bfdc01f (steps 1–3), 46ed979 (steps 4–5)
+
+The park commits: c8fe381 (design), b158b29 (plan), b006c77 (engine 0.60.0: the name without the rules, the `withoutMoves` layer), d77ba9b (harness defaults), d25f806 (the page), 294039e (the goals retuned), 2728b64 (browser checks).
+
+### 66. The Television Bids (raised 2026-12-06, D197)
+
+**Status:** partly built — the scenario is built through acceptance (I277–I282), with Easy's advice (D201, I295); the sandbox version (D197's "the sandbox later") remains · D197, `docs/TV-BIDS-PLAN.md`
+
+- **After Channel 6:** a territory that has proved it can produce a local telecast gets two competing offers: accept either, counter on one term, or stay local. A DuMont-style challenger (a dependable early Saturday evening hour, more guaranteed dates, fewer stations) against an NBC-style network (a late half-hour, fewer dates, more markets). The offers are fictional.
+- **Track which stations carry the show and when it airs.** A reliable hour makes a wrestler known in neighbouring towns; a late half-hour reaches farther and gives a reason to try a paid show in a new market. Either deal can cost the home gate if it gives away the rematch.
+- **Prototype:** one authored scenario with two offer letters, a TV listings clipping and the accountant's report on what the deal did for the territory. Plan it after Three Saturdays and signature moves.
+- *Planned (2026-12-06, `docs/TV-BIDS-PLAN.md`):* the designer answered its six choices (D197): autumn with Channel 6 renewed, a sixth town as the new market, the hour's two bouts, one counter, separate endings with a home floor, the sandbox later.
+- *Step 1 built (2026-12-06, I277, engine 0.51.0):* network deals with stations and slots, the hour's second bout, the offers and the counter, the new market (Port Adair) and its Saturday, the scenario's start and judge. Next: the harness (`sim bids`).
+- *Step 2 built (2026-12-06, I278, engine 0.52.0):* `sim bids` over 40 seeds sets money at $28,000, a face at 0.45, the network's fee $1,400 and the counter's bar 22.5. The Classic's floor is its gate against a full house at week 40's price, and the Classic remembers each time the air settled its pairing since the letters, so giving away the rematch costs the home gate (it won 90% before, 58% now). Every choice wins on some seeds (local 25%, the hour 38–68%, the half-hour 40–68%). Next: the page.
+- *Page built (2026-12-06, I280, browser check 132):* the New Game entry and letter; the Office's three letters with the counter, the answer and Port Adair's Saturday; the hour's second bout on the broadcast desk; the Feuds panel with the Classic's line and what the air gave away; the Books' deal line; the finale.
+- *Paper built (2026-12-06, I281, check 132 extended):* the networks' letters in the Inbox (the offers, the answer to a counter, the welcome, the regrets, Channel 6's word) with "Read the letter" on the Office; the Saturday listings clipping on the Feuds panel and at the finale; the accountant's report on the deal at the finale.
+- *Acceptance built (2026-12-06, I282, browser check 133):* on territory 21, each ending is played through the page to its finale and met: the money (the network's half-hour, the booker's picks, $28,842), a face (the hour with the office's prospect talking each week; Professor Rocco Harlan known in four away towns) and Port Adair (the network with its Saturday in week 50 and the main event and biggest star on the air; 2,129 of 3,000).
+
+### 71. The universe: one open sandbox with storylines inside it (raised 2026-12-10)
+
+**Status:** designing — the owner's answers so far below; a Codex review of the direction is next, then the design doc for project 1
+
+The owner wants an open sandbox that runs every feature, plus storylines that isolate features, limit time and set goals. The answers so far (2026-12-10 to 2026-12-11):
+- **The sandbox is the game:** every feature live, year after year. A storyline becomes a lens on it later (a start moment, features switched off, a time limit, goals); rebuilding the six storylines that way is a separate, later project.
+- **Moments arise from the state of the world,** not from a menu (Channel 6's sandbox offer, D174, is the model).
+- **A long run is about change:** television grows and then oversaturates, what the fans want shifts, and the work after a few years is keeping the shows fresh.
+- **History's calendar plus the player's choices:** national events happen on schedule in every run (the TV boom, the networks dropping wrestling, the 1956 antitrust decree, the mid-50s slump); the player's choices decide how the territory rides them. Names stay invented; the broad history is real.
+- **The order, approved:** (1) history's calendar, in four phases (Expansion to 1952, Consolidation 1953–55, Disruption 1956–57, Restructuring 1958–59), with homes with a set, stations on the air, the networks' appetite and each town's own path; (2) television's life cycle in the sandbox (Channel 6, more stations, the networks, overexposure); (3) a national promoters' alliance that develops over the run, and a storyline of its own: joining, its politics, the player's rising role, control of talent, its touring champion against a regional one, the decree; (4) crowd taste and freshness (tag teams, juniors, masked men and other attractions; the crowd's memory of predictable finishes, item 14); (5) founding a championship as a sandbox moment.
+- **Open:** how hard the mid-50s downturn bites (read from the owner's notes as real but uneven, to be confirmed). The start year is settled: January 1952, for eight years (item 86, 2026-12-14).
+- **Shipped as part of the "sandbox as default" direction (2026-12-14, D225, I338):** New Game opens on A year from scratch and the six storylines sit behind one Storylines menu; storylines as lenses on the sandbox remains the later project.
+- **The owner's redesign (2026-12-14), item 86:** the sandbox as an eight-year game ending on January 1, 1960; storylines in an area of their own; every feature an Evolution.
+
+### 74. Into the 1960s (raised 2026-12-11)
+
+**Status:** raised — to explore after the 1950s universe (item 71) · ties items 19, 22, 26, 47
+
+A run that crosses into the 1960s, and the decade as a setting of its own: different graphics and paper, different characters and gimmicks, different audiences, and a different scope and context for wrestling (regional promoters breaking from the national alliance, new national promotions, closed-circuit shows, studio television). The 1950s calendar (item 71, project 1) should be built so a later decade can follow it as data.
+
+### 75. The promo editor, with managers and valets (raised 2026-12-11)
+
+**Status:** partly built — release 1 shipped (D211, I314, 2026-12-12): the owner books promos as rows in the running order, each with a speaker (a promo-only appearance allowed), a target, a focus and a tone, before or after a bout. Release 2, managers and valets as speakers, is open; ringside interference (the cane, item 20) later
+
+Today the booker decides every promo on the cards: one per building feud on the loop card, cut by the better talker of the pair, 3 minutes of the show and the week's heat. The owner sees them but can't add, drop or change one; only the TV interview (Channel 6, D166) is the owner's choice. Interviews are also one of the segments a show's minutes go to (item 2).
+
+- **The promo editor:** the owner chooses who talks, at whom, or no promo, with the booker's pick ready, as the TV interview works today.
+- **Managers:** a manager talks for a wrestler who can't, so the speaker's-promo rule (the better talker cuts it) can take the manager's Talk; at ringside a manager brings heel heat and a distraction finish, at the risk of a DQ (the cane in item 20). Managers as regional attractions (item 6) and stables in later eras (item 19).
+- **Valets:** period-true from the late 1940s (a showman's valet in the ring before the bout); a valet lifts the entrance and the wrestler's Look-led draw, and can be part of a premise.
+- **Ties:** item 2 (segments and minutes), item 6 (managers as attractions), item 19 (gimmicks by era), item 20 (the manager's cane), the speaker's promo (D164), the TV interview (D166). The only manager in the game today is the visiting star's business manager in Three Saturdays (D192), who negotiates terms and isn't a ringside character.
+
+### 80. Two voices: the TV commentator and the ring announcer (raised 2026-12-13)
+
+**Status:** open. The owner (2026-12-13): the commentator on television and the ring announcer in the arena should be
+distinct personalities, each with art.
+
+- **The ring announcer** works the house: introduces the bouts, reads the decisions and the time, and is heard by the
+  crowd in the building on every card.
+- **The commentator** calls the action for the viewers on the broadcast (Channel 6, the bids' stations): those words
+  belong to the televised hour, not the house.
+- Each is a named character of the era with a portrait in the game's painted style, a voice of its own in the copy (the
+  announcer formal and brief, the commentator conversational), and a place on the screens where each speaks: the announcer
+  in the arena and the results, the commentator in the broadcast rundown and the Courier's TV lines.
+- Not decided: whether either is hired or paid, changes over a career, or affects anything beyond the words.
+
+### 82. The television show: production, the network's notes, and stars made on TV (raised 2026-12-14)
+
+**Status:** open; belongs with the game hub's step 4 (television-style big moments) and item 80 (the commentator). The
+owner (2026-12-14): "more communication/production/art related to the TV show. Maybe a highly rendered screen showing
+the cameras, feedback from the network on how the show is doing, but designed to give you information that's useful.
+TV feedback should be how you know more about your stars. And stars that make it on TV should get a noticeable bump."
+
+- **The production screen:** a painted, highly rendered view of the televised hour (the cameras, the booth, the
+  floor), in the hub's poster look, shown on broadcast weeks.
+- **The network's notes as information, not decoration:** the station's feedback on how the show did, worded so each
+  note tells the player something they can act on (who came across, which segment lost the audience, what the station
+  wants more of).
+- **Television as scouting:** the network's notes are how the player learns more about their stars. A wrestler seen on
+  the broadcast is read more sharply afterwards (today's TV Presence and talk reads are estimates through the office,
+  `EstimateBook`); the notes narrow those reads, so putting someone on TV is also how you find out what they have.
+- **A noticeable bump for stars who make it on TV:** a wrestler featured on the broadcast gains visibly, beyond today's
+  gradual TV recognition by town, and the player sees the gain named (the Courier, the Talent File, the hub's tiles).
+  This is a rule change: it needs a harness to size the bump and a check that it doesn't move the scenarios' calibrated
+  goals.
+- Not decided: which stations and scenarios get it (Channel 6, the bids' stations, the sandbox), how big the bump is and
+  what it raises (recognition, Star Power, draw), how much a note sharpens a read on each difficulty, and the art brief.
+
+### 84. One event system: every interruption, offer and decision built the same way (raised 2026-12-14)
 
 **Status:** open. The owner (2026-12-14): "formalize 'events' - right now, we have contract signings, wrestlers refusing
 to do jobs, TV tapings, etc., but they aren't unified in an 'event' system with dialog boxes, popups, interrupts, etc.
@@ -766,7 +1732,7 @@ Let's put the standardization and formalization of events on the list of things 
   them; save and decision-log changes for old saves; random events (an injury, a no-show, a fire marshal); whether AI
   promotions face the same events; and the order to move today's events across.
 
-## 85. Prestige that means the same in every era and territory (raised 2026-12-14)
+### 85. Prestige that means the same in every era and territory (raised 2026-12-14)
 
 **Status:** open. The owner (2026-12-14) asked whether Prestige, as the prime measure, should be era-agnostic and
 unbounded; it is unbounded already (a number from 0 up, not a letter; the hub's top bar shows it as `Prestige 1,240`),
@@ -791,7 +1757,7 @@ but it is not era-agnostic, and the owner asked for that to go on the list.
 - Not decided: which reference to normalise by; whether old saves are rescaled or keep their number; and whether the
   top bar's figure changes scale when it lands.
 
-## 86. The sandbox as an eight-year game, storylines on their own shelf, and Evolutions (raised 2026-12-14)
+### 86. The sandbox as an eight-year game, storylines on their own shelf, and Evolutions (raised 2026-12-14)
 
 **Status:** raised. Extends item 71 (the universe) with the owner's answers of 2026-12-14; ties item 84 (events) and
 item 74 (into the 1960s).
@@ -823,7 +1789,7 @@ item 74 (into the 1960s).
   nothing); what the closing screen shows beyond the line (a retrospective of the eight years, item 76's victory
   screen); and how Evolutions relate to item 84's events.
 
-## 87. The promotion's identity as a scheme: choose what kind of show to run, with fit bonuses and misfit costs (raised 2026-12-14)
+### 87. The promotion's identity as a scheme: choose what kind of show to run, with fit bonuses and misfit costs (raised 2026-12-14)
 
 **Status:** raised. Builds on item 38 (the booking and roster philosophies, D158, `docs/STYLE-PLAN.md`), which today
 decide the booker's close calls but give no bonus for fitting and no cost for not fitting.
@@ -851,7 +1817,7 @@ mechanically, in the spirit of a football game's schemes, playbooks, coaches and
   of the bonuses and costs (a harness first, as with every rule change); which problems a misfit causes; how a wrestler's
   fit is shown on the roster and in signing.
 
-## 88. Success buys talent: money, a run of good weeks, the budget and hiring linked (raised 2026-12-14)
+### 88. Success buys talent: money, a run of good weeks, the budget and hiring linked (raised 2026-12-14)
 
 **December 18 playtest** — See 108–109 for the owner's direction on taking financial risks, the points limit and changing the roster during booking. The wider market ideas below remain open.
 
@@ -886,7 +1852,7 @@ fun things: hiring a giant, or a bunch of talent at once.
   how wide the free-agent list should be and how often it changes; how a big signing's cost is balanced against what
   he draws (a harness first).
 
-## 89. Sound: the crowd, the bell, the bodies hitting the mat (raised 2026-12-14)
+### 89. Sound: the crowd, the bell, the bodies hitting the mat (raised 2026-12-14)
 
 **Status:** the owner approved the Version 239 listening set on December 18. Ringside C05 (I372) adds the referee's
 counts, one bell for each decision, varied ring sounds and crowd reactions to the big Saturday show. The show and
@@ -938,93 +1904,7 @@ ideas below led to the match show and the later additions in I356, I357 and I372
   item 21 (production budgets: an organist or band), item 84 (events: a sound for an interruption), the painted
   finishes (I323 when shipped), the arena crowd reveal (D167).
 
-## 91. After the 0.66.0 playtest: trust first, then a booker who knows the story (raised 2026-12-14)
-
-**Status:** built (proposal A); B and C approved, planned. From the owner's desktop replay of Three Saturdays (Normal, territory 2, 0.66.0 · 61bd50e), against the same run on 0.65.0. Overall 8 → 8.5; booker intelligence unchanged at 5.5. The reviewer's advice: no more wholesale redesign; refine, remove friction, make the promotion feel alive.
-
-**Trust (first):**
-- **Home's Saturday forecast is the road's.** Confirmed in code: on a big week `hubFacts` shows `cardCrowd(...).short`, the loop forecast a night at the road price, under "Saturday Night · Harbor City · 4,000 seats" (5,776–6,100 expected for a 4,000-seat hall). Show three figures: Saturday's house against its seats, the road across its towns, and the gate range at each price.
-- **Finished calls stay on top.** "The visitor's dates" stays the week's first call after his last date; a money goal that can no longer be met stays the headline while the goal still open to him (Calder headlining before 3,000) sits in Goals. Home should lead with the goal still in play.
-- **Underpaid calls one each.** Six identical "Underpaid" calls by Week 28 (`callsFor` pushes one per wrestler). Group them ("Six wrestlers want more money · Review payroll"); keep a call of its own for one who threatens to leave.
-- **A card that can't run is found at Run.** The visitor's unpaid clean loss locks and the card completes; "That won't work" appears only after Run the Week. Flag it at the bout, as an empty promo speaker already does ("Fix the card").
-- **Still present from 0.65.0:** the booker calls a rematch "a new pairing" and says "a decisive win builds" the departing visitor; December advice in a July scenario; conflicting nightly profit figures; a time-limit draw asks for a winner; heat shown to two decimals.
-
-**Big-show night (with BACKLOG 83, the match show):** the Show File opens over the results, and "On to the results" lands below the painted finish. Sequence: the house, the main event, the finish full screen, the reaction, the morning paper, then the Show File; a lasting option to speed up or skip.
-
-**The action bar names the next step:** "Finish the card" is the largest button while the bout still needs a winner. Choose winner, Choose finish, Choose length, Lock main event, Book semi-main, Review and run, Fix (the problem).
-
-**A booker who knows the story (design with the owner):** one shared record of what matters, read by the booker, the Courier, the Office, Home and the files: past meetings and disputed results, the player's plans, contracts (the visitor's paid loss), scenario deadlines, title history, last week's crowd, departing talent and who should inherit his heat. Stan may disagree or be wrong, but his reasons show he understands. Home's last week of Three Saturdays as the test: "Can Calder draw without Graves?"
-
-**Later, from the same review:** promo subjects that set a short-lived promise the game remembers (demand a rematch, challenge the champion, promise revenge, thank the town); more finish compositions by circumstance (upset, title defense, feud's end, dirty win, DQ, draw); roster and feud tables at narrow widths (BACKLOG 78, Manage 360); persistent history (progress over time, spec 2026-12-14).
-
-## 93. After the 0.67.0 playtest: the match show tells the match's story (raised 2026-12-15)
-
-**Status:** quick fixes shipped (I346); three bugs fixed (I347); the headliner is the owner's (I348); the rest waits for design with the owner, one question at a time. From the owner's review of two campaigns on Normal (Road to December 2/3, The First Champion 3/3; six big shows, every one with a match show), desktop, laptop and simulated phones. Overall 8.5; the match show is "the right direction"; the First Champion's crowning, from the booking to the photograph on the office wall, is the benchmark for every big moment.
-
-**Shipped (I346):** the picture up to 720px on the arena's dark; Next bout ends a bout on its closing picture; the result line holds 2.5 s; the show's buttons 44px; a landscape phone puts the picture beside the words; the stipulations wrap on a phone instead of clipping.
-
-**Bugs fixed (I347):**
-- A week's notice no longer stays up after Play ahead moves on (Week 47 had still shown Week 44's).
-- After the First Champion's crowning, the goals mark it done and the tile and phone home lead with the first defense.
-- A December main event that can't be a blowoff (feud too young, or dropped by the office on a delegated week) now says so under the feud call, with the goal it misses.
-
-**Decided and shipped (I348):** making a running feud the December headliner takes it over, so the office can't drop it at ten weeks.
-
-**Decided (playback, the owner, 2026-12-15):** the first playback release has all four: a standing choice of how much to watch (Full show, Main event only, Results only), beside Motion and Sound and remembered in the browser; in-show controls (Pause/Play on Space, Previous bout on the left arrow, Jump to the main event); Watch again from the results; and Speed 1×/2×. Highlights is still open. Not yet specified or built.
-
-**For design with the owner:**
-- Playback: Highlights (the rest is decided above).
-- The finish you can see: the decisive move, the cover, the count, the crowd; a near fall unlike the real one; now and then a doubt whether the finish called will happen.
-- Two out of three falls: a fall scoreboard and a title card at each fall.
-- Title ceremonies: a first champion, a defense ("And still"), a change of hands, a disputed retention; the result line says so first.
-- The Lamplight Classic as its own night: the marquee outside, the Deluxe bill's burgundy and gold, introductions, a commemorative close.
-- Moves by ring style (two beats each to start) and mannerisms by wrestler; faces for exertion, pain and celebration; heads matched to the body's angle; rim light for dark skin on dark ground.
-- Each layer its own job: the show (what happened), the summary (how the night did), the Courier (what people will remember, in its own voice), the office report (what it did to the promotion), the Books (the record).
-- Play ahead to the next big show from one place on a phone.
-
-## 94. "This still feels like a website": the screen audit of 0.67.0 (raised 2026-12-15)
-
-**Status:** pass 1 shipped (D229, D230; I349, I350), and Home on a laptop (D231, I351, from the owner's screenshot); pass 2 shipped (D232, I352: replies on the letters, the Office report, empty Feuds, every greyed control says why). Pass 3 shipped: release 1 (D233, I353: Your decision and Other business, the printed running order, promos from the open row, the segment slip, the booker's main event; Version 220) and release 2 (D234, I355: Talent's views, the picked wrestler's panel and phone sheet, no row actions; Version 222), with the audit bugs (BACKLOG 95) between them as Version 221. Next: pass 4, signature moments. The four follow-ups from I353's final review are fixed (I357, Version 224). Follow-ups from I352: Stan's price memo has one browser test that runs only when a delegated week changes the price (the Go back path is pinned by unit tests); a native option in a picker can't carry a link, so the card editor's finish options and the pairing pickers say why in the option text and in a line beside them. Follow-up: a challenge rating per campaign (spec call: length only for now). Follow-up from I351: remember a dismissed takeover across a reload (a browser flag keyed by the run; no save-format change). The owner approved Load Game with a mockup ("Yes, build it"). From the owner's audit of every screen outside the match show. The guiding question for every screen: *what would the promoter actually be looking at or doing in this moment?*
-
-**The screens, by priority:**
-- **Critical:** Load Game, Inbox, the Office when closed, Talent, Championship creation.
-- **High:** Storyline selection, Game customization, Settings & Info, This Week's Calls, Feuds, Draft, Match editing, Promo editing, Play Ahead.
-- **Medium:** Visiting wrestlers, Save As, confirmation dialogs.
-
-**What each should become:**
-- **Load Game.** Two columns, as in the owner's mockup. On the left, saves in order, each with its scenario, progress (Week N · the step) and when it was last played (Current, a time, Yesterday). On the right, the selected career: the arena painting, the promotion's crest and name, the scenario, the week and year, the step, the difficulty and territory, and one Resume button. Later, career facts: the current champion with portrait, cash on hand, the most popular wrestler, the next scheduled show, the scenario's objective. Export and Delete move to a menu on the save, and Delete asks first (today it deletes at once). "Saves are stored in this browser." stays on screen. The backup explanation goes into a help section you can open. The hidden-ratings warning shows at export. Held (protected) backups are shown apart from the rolling ones (the screenshot showed 4 backups where the text says 3 are kept). On a phone the selected save opens in place. Use `infoParts()`, not `infoLine()`; the save format doesn't change.
-- **Inbox.** A correspondence desk: a masthead, categories down the left, a reading pane. An illustrated empty state ("No new messages. You're caught up through Saturday, October 11."), and actions that do something.
-- **The Office when closed.** A "Weekly Office Report … APPROVED" document listing the decisions actually taken, with an understated Reopen Office.
-- **Talent.** Roster views: Booking, Scouting, Contracts, Performance, All attributes. The Underpaid filter opens the Contracts view. Bigger portraits, ring name with real name, an alignment marker, a selected-wrestler panel, and an action that fits it. The table wraps and clips at desktop width today.
-- **Championship creation.** An announcement you can preview ("BY ORDER OF THE PROMOTER / A CHAMPION WILL BE CROWNED … HARBOR CITY HEAVYWEIGHT CHAMPIONSHIP … Saturday, April 26"), with belt art, the name and date edited in place, what follows listed, an "Announce the championship" action, and a newspaper announcement saved to the history.
-- **New Game.** Storylines as an illustrated campaign catalog: number, title, length and difficulty, one sentence, shared information said once, the illustration following the choice, radio buttons and keyboard kept. Customize splits into Career setup (difficulty, booker assistance, guided intro) and Advanced (territory number, randomize, reproducibility), closed by default.
-- **This Week's Calls (home).** "Your decision" and "Other business"; whole rows act; no generic Open; fewer boxes inside boxes.
-- **Feuds.** Organized by time: the two portraits side by side with one timeline; a shared deadline warning shown once; when no one is free, a sentence ("Everyone available is already in a rivalry…") instead of a search showing "0 of 0".
-- **Booking.** Committed bouts read as a running order (Position, Booking, Finish, Time); one bout opens at a time; quick edit when wanted.
-- **Promo editor.** A live preview of the segment ("RINGSIDE INTERVIEW …").
-- **Play Ahead.** A calendar that shows which decisions are kept and which are handed to the booker, with one primary "Simulate to …" action.
-- **Settings.** A game's options screen (Presentation: Sound, Motion…), with About, Credits, Privacy and Feedback as secondary places. Drop the Continue confirmation where it's safe to.
-
-**One vocabulary, by purpose:**
-- Entertainment: posters.
-- Business: cream paper ledgers, as in the Books.
-- Personnel: portraits and contracts.
-- Planning: calendars and running orders.
-- Communication: newspapers and memos.
-- The system itself: restrained navy menus.
-
-**Ten patterns to stop using:** repeated generic cards; metadata strung together with middle dots; paragraphs explaining the interface; generic action labels; screens that are empty destinations; the same warning repeated; editing controls always showing; decorative badges everywhere; more than one primary action; page width standing in for composition.
-
-**In the code:** split `.slot-row`, which save rows and booking slots share today.
-
-**The passes, in order:**
-1. The front end: Load, Continue, Save As, Settings, New Game.
-2. Incomplete states: Inbox, the closed Office, empty Feuds, actions that aren't available.
-3. Daily play: Talent, home, booking, promos.
-4. Signature moments: the championship, contracts, announcements.
-5. Consistency across all of it.
-
-## 95. Two outside audits of 0.67.x: television, and the game against its genre (raised 2026-12-16)
+### 95. Two outside audits of 0.67.x: television, and the game against its genre (raised 2026-12-16)
 
 **Status:** the confirmed bugs are fixed (I354, Version 221, 2026-12-16): the five television bugs and the five from the playtest, each test-first. Open: the television presentation and the genre audit's design asks (for the owner). The bug claims were checked against the code on 2026-12-16 (audit-pass-3 branch): nine are real, one partly. The owner chose (2026-12-16) to fix them in a bug release of their own right after Version 220, before audit pass 3's Talent release (now Version 222). From two audits the owner passed on: a television presentation audit, and a cross-genre playtest (8.3/10) with a PDF. The audits' Broadcast File prototype and 5,300-word brief were links the session could not open; they are not in the repo.
 
@@ -1048,879 +1928,7 @@ ideas below led to the match show and the later additions in I356, I357 and I372
 
 **The game against its genre (design, for the owner):** the playtest puts Three Saturdays forward as the first campaign a new player meets. For a 9/10, in order: stories that react to what happened (a Courier lead such as "Forty bouts. One win.", a dressing-room callback); wrestler personalities; the promoter's own identity; an industry that moves without you; the first fifteen minutes; and an editorial pass. Smaller asks: a note pinned to the desk; "what the office did while I was away" after Play ahead (Port Adair's recognition went unexplained); on a phone, the Three Saturdays ledger puts the office's net first.
 
-## 96. What to paint next: the Regulars' later moments (raised 2026-12-16, D235)
-
-The owner's art pack (`packages/web/art/regulars/README.md`, "What to paint next") lists five later collections, in the owner's order: the heel cheats in full view (the woman in red points first; two house sizes; only for a witnessed offense); the agent sends a photograph (a publicity envelope with the portrait, its reversed impression and a grease-pencil crop, the crop back on the bill); the card changes after printing (a substitution slip across the altered bout on the program, the bill underneath unfolding); an urgent call from the road (the same pay phone on and off the hook, a folded map, a message pad, one mechanical click); the broadcaster goes off air (the same parlor with an end slide, then a bare ring under work lights, a fictional announcer). Also held: the `alternates/` pair (six people in the front row), kept out until it has a matching cheer.
-
-**The Regulars' seven deferred minors** (I356's final review) are fixed (I357, Version 224).
-
-**Before any of these ships:** the packed scene data is 1,117 bytes under its budget after the Regulars, so a new painted scene needs a budget decision first; and a night with a painted finish already runs past the show's 55 s (56.7 s before the Regulars, up to 1.65 s more with a cover), which wants its own look.
-
-## 97. The Polish Audit: a refinement cycle before the next feature (raised 2026-12-16)
-
-The outside Polish Audit of 2026-12-15 (7.4/10) asks for a development cycle of refinement before another major feature. **Release 1, states that mislead, is done** (I359, Version 226): roster actions follow the visible selection, each view has its own visible sort, the Bids goal shows its 45% mark, the guide follows the card, no −0.00, and no quotes inside Stan's.
-
-**Release 2, decision screens on phones, is done** (I360, Version 227): Filters behind one button on a phone, phone rows for Start a feud and the matchups, the finishes as cards, Talent's drawer below 1000 px and in All attributes, 44 px targets on phones and touch screens, and Version 226's five deferred minors.
-
-**Release 3, the Books on phones, is done** (I361, Version 228): a jump row pinned under the top bar on a phone, the occupancy and TV ledgers as long lists (sort, town or station, latest 10, Show all), and every Books table fitting from 320 px.
-
-**Status:** partly built. Version 249 (I382) puts the first complete wrestler above the running totals on entry to the draft, down to 320 × 568. How contracts work holds the full breakdown. See 61 and 116.
-
-**Open:** Give Active feuds a phone table with the sorts and filters in the audit. Set the type scale, split and rename the Contracts columns, proofread labels and check the position of Back in Night-by-night. Fold away near-equal forecasts and give the plain sentence only where the figures support it.
-
-## 98. Promotion Mode: an eight-season career from 1952 (raised 2026-12-17)
-
-An outside audit played all six storylines and proposed Promotion Mode: an eight-season career, 1952–1960, in which standalone storyline wins unlock features for new promotions. **Its five bugs are fixed** (I362, Version 229): the Vacant Belt's "first champion", Office edits dropped by Delegate and Play ahead, Road's headliner plan missing its last start week, winning verdicts that marked unneeded routes ✗, and Channel 6's Home goal stuck on the renewal (with the c6-w38 question's $7,000).
-
-**Status:** release 1 built (Version 230, D236, I363): New Game opens on Promotion Mode, an eight-season career from Tuesday, January 1, 1952 to January 1, 1960; The First Champion's win earns championships for the next promotion (the belt letter, the detour and return, Stan's belt proposal, the close). The calendar's Dec 31, 1951 start, the sandbox auto-crowning a champion and the sandbox's TV offer, once open questions, are settled in D236. In Version 243 (I376), the title and Load Game name the unread paper, year review or dated close. See 116.
-
-**Open:**
-- The other five stories (Three Saturdays, Road to December, Channel 6, the Television Bids, The Vacant Belt) as career introductions, locks and awards, in the spec's suggested order; Channel 6's release also switches on the Television Bids gate.
-- The schedule planner for many stories (release 1 has one window, written as data so the planner can replace it).
-- The final Courier, the last edition of a career.
-- The eight-year ledger.
-- Faster late-career saves: after the final review's fixes a Save As click at Week 415 measures 97 to 119 ms in desktop Chromium (was 196 to 270), most of it the one deflate a new week's save runs (about 66 ms in node); backups, unchanged saves and the slot listing no longer deflate or inflate. Phones will be slower. The rest of the fix is a deferred or batched write, which must keep the crash safety the win grant relies on, and a Load Game that doesn't read every row on each render. (Compacting old weeks is not needed: a Week 415 save packs to 183,508 characters against a 400,000 room check.)
-
-## 100. The Ringside audit: the next round (raised 2026-12-18)
-
-The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game simulates promoting wrestling far more completely than it simulates experiencing it. Its list runs A (small obstacles), B (one complete Saturday), C (complete the show), D (let an ending create the next decision) and E (larger bets, tag teams first).
-
-**Status:** A01 (the road's days from the actual loop nights), A02 (name the towns with no estimate) and A05 (the count-sensitive crowd line) shipped in Version 232 with the copy pass (I365). A03, A04 and A06 shipped in Version 233 (I366). Version 234 (I367) covers B01–B03 and B05–B07, the October regression, private order, house crew and official decisions on the page and in the ring. Version 235 (I368) adds B04, one legal finish change in Review Saturday with Apply and Undo. Version 236 (I369) and Version 237 (I370) complete copy releases 2 and 3 and keep the October 25 regression. Version 238 (I371) completes B with B08. Each eligible night reports the change in local interest and, where known, what the finishes cost. Version 239 (I372) completes C05, the sound of wrestling. The count, bell and crowd follow the recorded decision. See 89 for the approved listening set. Version 243 (I376) defers audio downloads for a muted show until the player switches Sound on.
-
-**Open:** The rest of C (complete the show), D (returns and public promises) and E (larger bets, tag teams first) remain open.
-
-**Regression case:** the October 25 card, which closed on three straight DQs. Keep it as a saved test for B01 and B02 (a quiet flag at 3 consecutive DQs, or 4 dirty wins and DQs in a five-bout span). B04 tests a clean fourth, the two closing DQs that remain, the locked main and Undo.
-
-## 101. Art direction for the whole game (raised 2026-12-18)
-
-**Status:** art direction approved by the owner on 2026-12-18 (D237). Use the [four approved paintings](art/README.md) for all future artwork. Millbrook Armory sets the light and colour, the two Stroud–Slade strikes show faces in action and Wrestling on Channel 6 shows expression in conversation. The owner approved the first three match-show scenes in stills and in motion for Version 248 (I381). See 76, 90, 93 and 110–113.
-
-**Open:** Compare the remaining pictures with D237 at playing size as each part of the game comes up. Use the approved match-show scenes in 110 for movement and expression.
-
-## 102. Close a file from anywhere in it (raised 2026-12-18)
-
-**Status:** shipped in Version 240 (I373). × Close stays at the upper right down to Pay. Escape and Close return to the opener on Home or in the scrolled Roster sheet. The same header serves Show Files, pay envelopes and world cards. Checks 89 and 336.
-
-**Open:** Confirm the original Home case on a Mac running Safari. The automated check passed in Chromium and Playwright WebKit.
-
-## 107. How every bout went (raised 2026-12-18)
-
-**Status:** shipped in Version 241 (I374). Around the territory gives every bout's result and critic's rating, groups the road nights by pairing and prints the full Saturday card. Open a pairing for its dated results or a town for the whole show. Weekly heat appears once. The paper reports repeated finishes, stale feuds and payoffs when the week supplies the evidence. See 11, 83, 93, 99 and 100.
-
-**Open:** Design any new measure of crowd reaction at the bell with the owner. Decide separately whether excitement or fatigue carries from bout to bout. Keep both distinct from weekly heat and each town's interest in the next visit.
-
-## 108. Let the promoter overspend (raised 2026-12-18)
-
-**Status:** Shipped in Version 246 (I379). New Promotion Mode careers start with $50,000. Draft ten or more, with fourteen recommended. All contracts share a 75-point limit. A point pays 1% of the ticket gate on a night worked. Guarantees cover the bench. The draft and roster show the cost and a sample week before the promoter commits. See [roster trials](ROSTER-REPORT.md), 70, 88 and D156–157.
-
-**Open:** Watch how often crowded promotions fold in play. The initial tuning used 30 territories, with the computer free to cut costs after the draft. Stories and existing careers keep their terms.
-
-## 109. Sign and release straight from the roster (raised 2026-12-18)
-
-**Status:** Shipped in Versions 245 (I378) and 246 (I379). Sign and release several wrestlers in one review on the new terms. Filter free agents by side, availability, points and guarantee. See the effective dates, the new payroll and the bookings that need repair. Apply to the Office and confirm once. See 88, 97, 106, 108 and 114.
-
-**Open:** The wider rotating market and rival promotions remain in 88. The promoter's roster averages and changes over time belong to 106.
-
-## 110. Faces that belong in the action (raised 2026-12-18)
-
-**Status:** first three scenes approved and built in Version 248 (I381). The forearm strike, arm lock and raised wrist each have three drawings. The submission comparison is staged. An ordinary hold stops at the reach. The decision includes a masked winner and a women's division example. See 101, D213, D237 and 93.
-
-**Open:** Extend the approved approach to the [remaining views, builds and pairings](../packages/web/art/poses/README.md). Keep each wrestler's own likeness throughout.
-
-## 111. A Circuit worth revisiting (raised 2026-12-18)
-
-**Status:** Millbrook Armory approved as the visual reference under 101. The owner wants more pictures, local writing and memorabilia for each stop. The five booking sheets already have venue details and house records. See 41, 44, 53, 99 and 100.
-
-**Open:** Give each stop a distinctive street scene, interior, local voices and a reason to remember the building. Keep practical booking details near the top. Try an illustrated route and a scrapbook of tickets, bills, clippings and gate tallies drawn from shows the promotion actually ran. Start with Millbrook Armory under 101.
-
-## 113. A short opening sequence (raised 2026-12-18)
-
-**Status:** shipped in Version 262 (I394). A "Press any key" screen on the title painting, then a 16.4-second montage of the game's paintings and ringside sounds that ends on the title screen. It plays once per page load, any key skips it, and it follows the Sound and Motion settings. See the [design](superpowers/specs/2026-12-21-opening-sequence-design.md), 89, 92 and 101.
-
-**Open:** The final review's eight minor findings are Version 265 (Codex 21): the roar cut before the closing bell, "Tap · skip" on touch screens, safe-area insets, two phone crops, a stronger sound check, the build enforcing the 1 MiB cap, focus on a skip button, and no audio context before the first press. Version 260 moved the portraits out of the page, so the opening fits under the interim 4.5 MiB limit. The lock-up, the front row and the slam use Codex 15's 2000 × 1200 paintings in `design/opening/`; the nine paintings come to 1.0 MB, under the opening's 1 MiB cap.
-
-## 117. Booking review
-
-**Status:** All 42 decisions recorded. Reviews 00–07 shipped in Versions 250 through 257; their records are under Shipped, as *117. Booking review: the reviews that shipped*. The [assignment register](BOOKING-REVIEW-PLAN.md#assignment-register) records the work under way and the evidence needed to close it. Keep the original numbers 00–40 and 35A.
-
-**Open:** Round 2 passed all 798 browser assertions after the desktop fix. Finish project verification. Round 3 passed 242 focused tests and 146 browser assertions with Version 255. Check the separate Review 06 combination, the two failed hosting previews and full Round 3 release checks before shipping. Physical-device trials remain open. Coordinate unfinished bookings with 02. Check the [assignment register](BOOKING-REVIEW-PLAN.md#assignment-register) before editing shared files. E and F remain unassigned. Apply Reviews 35 and 40 to every visible change. Keep public discovery under 39 a separate decision.
-
-Use **117 / Review 01**, for example, to distinguish a review number from the earlier Parking lot numbers. The references below point to related work in this file or [Decisions](DECISIONS.md). Compare the latest build with the proposed check before drafting a spec. Where two changes touch the same screen or rule, agree on the order before editing it.
-
-### Review 00. Replace Harbor City and Harbor City Wrestling
-
-**Status:** Shipped in [Version 250](https://github.com/jtsmith509/payoff/commit/13dc1432453bb3125720556368eb6ab4bd7fd66b) (I383). The owner approved **Port Quinlan**, **Port Quinlan Wrestling (PQW)** and **the Tidewater Circuit**. Coordinate with Reviews 01, 23, 24, 32, 37, 39 and 40.
-
-Replace the default city “Harbor City” with “Port Quinlan”, the promotion “Harbor City Wrestling” with “Port Quinlan Wrestling” and the abbreviation “HCW” with “PQW”. Keep **Payoff Wrestling** as the game's title. Retain the 1952 waterfront setting. Use the approved names when working from later review items that still refer to the old setting.
-
-Apply the city name consistently in Port Quinlan Memorial Hall, The Port Quinlan Courier, championship and event names, scenario text, posters and public copy. Check artwork for old lettering. Use the Tidewater Circuit as approved in I383. Preserve internal identifiers, unrelated geographic references and player-created names.
-
-**Round 3 · C.** Verified locally at `1b6ceaa1a`. Archived contracts, headlines and letters preserve recorded names, including “Harbor City Jack”, while the actual town and venue on the same line change to Port Quinlan. Export, import and reload passed with the original backup intact. All 175 focused tests and four browser assertions in 378–379 passed.
-
-**Open:** Include the local name correction in a future release and retain browser checks 378–379. Use the original backup where a previous export already changed a recorded name. The reader cannot recover a spelling absent from the source. Millbrook stays under 111.
-
-### Review 01. Improve the title screen and communicate the game's premise
-
-**Status:** Shipped in [Version 251](https://github.com/jtsmith509/payoff/commit/27283e39f3ef70c523ba309eb71a8ae66a7946b6) (I384). Keep **PAYOFF** as the displayed title and Payoff Wrestling as the full game name. See Reviews 00 and 02, items 92, 99 and 113, and I339 and I369.
-
-Keep the arena painting, period lettering and existing layout. On the public demo's first visit, put the premise beside the primary action so players can read it without hovering. Use the approved Port Quinlan setting from Review 00. Keep the cover to one screen with no extra menu or introductory step.
-
-**Recommended first-visit copy**
-
-> OFFICIAL PROGRAM • 1952
->
-> **PAYOFF**
->
-> You've taken over Port Quinlan Wrestling. Five towns depend on you to bring them a show every week.
->
-> You have twelve weeks to build a rivalry, sell out Memorial Hall and settle the score at the Lamplight Classic.
->
-> **Play Road to December**
->
-> Free browser demo · No account required
-
-**Persistent demo button.** Always show “Play Road to December” on the public splash page, including when a saved game, a promotion or an unfinished roster draft exists. Keep it visible directly on the splash page without opening another menu or scrolling. Only the introduction is conditional on having no game to continue. Keep the optional first-week guide beside the demo action. Preserve Continue, save details, draft recovery, Load Game, New Game and Settings. Leave the beta menu unchanged.
-
-With no story save at risk, one click starts a fresh demo on Easy. If starting would replace a story in progress, reuse the existing replacement confirmation and backup behavior. Cancel keeps the current game intact and returns focus to the demo button. Continue resumes the saved game directly. Keep promotions and drafts intact.
-
-**Open:** No remaining cover work. Keep regression checks 110, 320 and 380–381. Review 02 owns the first booking decision. Verify a first-time visitor can identify the job, five-town circuit, 12-week deadline and December goal. Test the demo button on first visit, after returning to the menu, after a reload, with a story save, with a promotion and with a draft. Check start, cancel, backup recovery and Continue. Test desktop and 320, 390 and 430 px phone widths for legibility, reachability and fit. Check that both actions stay visible without clipping, overlap or scrolling when Continue is present.
-
-### Review 02. Make the first meaningful decision a wrestling decision
-
-**Status:** Shipped separately in [Version 254](https://github.com/jtsmith509/payoff/commit/a48ff4b7b96e4c894b2049b3017f65d427407ee3) (I387). Every fresh start through “Play Road to December” opens on the main-event call, including repeat plays. Preserve the live choice, the editable Office draft and one weekly approval. Check interrupted booking with A. See 103 and I369. Coordinate with Reviews 01, 03 and 06.
-
-The first-week guide controls the amount of coaching only. Both guide settings use the same opening sequence. Keep the traditional Office-first sequence for New Game, including Road to December selected there. Continue and Load Game resume at the saved step. Preserve the existing beta flow.
-
-1. Introduce Port Quinlan Wrestling and the current week's situation on the opening screen. Have Stan Colter prepare provisional ticket prices, the December budget and the remaining bouts.
-2. Put Stan's suggested main event first. Introduce the actual pairing using Review 03. Suggested line from Stan — “I've put the card together, boss. How do you want the main event to finish?”
-3. Let the player call the finish before asking about prices or budgets. Use the existing legal choices for that pairing. A clean victory can build the winner, a dirty finish gives the loser a grievance, a disqualification risks frustrating the crowd and a time-limit draw can build demand for a rematch. Use the game's actual forecasts. Keep the options to change the pairing, book every bout or open the Office immediately.
-4. Show Stan's financial proposals and remaining card together for optional review. Let the player accept or edit them before running the week. Preserve the chosen finish across edits when legal. If a change makes it impossible, identify the conflict and let the player revise it.
-5. Run the week once on approval. Show how the finish affected the wrestlers, feud and five-town tour. Return to the standard management flow in week two.
-
-**Open:** Retain checks 389–393 on the public opening. In the local combined build, the first decision and changes to price survived reload, and a single approval ran once with or without the guide. Continue to test undercard delegation, price edits and midweek recovery. Confirm that the guide never changes the choices or result, and that a reload preserves the pending decisions. Compare with a New Game run using the same territory, difficulty and decisions. Expect the same card, one budget charge and the same results and closing balance. Preserve the existing financial rules, roster approvals and simulation.
-
-### Review 03. Introduce each wrestler at first booking and revisit significant changes
-
-**Status:** Shipped in [Version 253](https://github.com/jtsmith509/payoff/commit/f87e687909d338ff4cd259481a1fb4a38ab9ae27) (I386). The call, builder and expanded running order introduce the pair and explain the stakes. A career remembers prior introductions and revisits significant changes. See 56, I243 and I244. Coordinate with Reviews 02, 07, 14, 15 and 36.
-
-At the first booking of each wrestler in a campaign or promotion, show a brief introduction on the booking screen. Use the same feature for the demo's suggested main event, later signings and other modes, with the guide on or off. Introduce only the unfamiliar participant when the player already knows the opponent. Let the player proceed straight to booking or open either wrestler's full profile.
-
-Keep a short, permanent biography in the wrestler file. Draw the booking introduction from that background, current standing, experience and recent results. Give Stan one or two sentences about what each wrestler stands to gain or lose. Use the actual pairing, previous encounters and the feud's premise where available. When there is no shared history, use the contrast between the wrestlers. Leave out unsupported backstory.
-
-On later bookings, show a shorter update only when something significant has changed since the last introduction or update. Examples include winning a title, a breakthrough victory, a major change in drawing power or a turning point in the rivalry. Explain how that development affects today's decision. Keep routine bookings clear. Track what the player has seen by wrestler and campaign so reopening a card or loading a save does not repeat it.
-
-**Open:** None for the introductions. Use the same call in 02 and the program profile in 07. Keep the optional introductions record intact through 36.
-
-**Checks:** Keep the booking introductions and save tests plus browser checks 385–388. Cover the first pairing, an ordinary rematch, one update for a breakthrough, a changed opponent, two territories and a new signing. Verify Skip, both profiles, guide choices, an older save, another career and Promotion Mode.
-
-### Review 04. Give new players a recommended opening strategy
-
-**Status:** Shipped in Version 257 (I390). Stan’s optional takeover letter and monthly reports cover the draw, the next bill, the books and campaign goals. Home flags a threatened headliner. The Inbox keeps each original letter. See the [design](superpowers/specs/2026-12-20-booker-reports-design.md).
-
-Use a dated note from Stan in the existing correspondence system. Keep it available from Home and in the Inbox for later reading. Let the player dismiss it and go straight to booking. In the demo, the opening report must leave the main-event finish as the first decision. A takeover at the beginning of a month counts as that month's report.
-
-At takeover, draw three to five brief observations from the actual promotion. Cover the strongest attraction, a promising feud, a financial concern and a possible direction for the next major event where the evidence supports them. Link each observation to the relevant wrestler, feud, card or financial decision. Use Stan's judgment and the information available to the office. Keep all decisions in the player's hands.
-
-At each new month, summarize what changed and what deserves attention next. Keep quiet months short. Send an urgent letter only when waiting until the next report could cost the player an opportunity or jeopardize a plan, such as a headliner becoming unavailable before a major show. Use an existing letter for the same issue where possible. Avoid repeated warnings unless the facts change. Retain dated reports as history, retire resolved advice and disable obsolete actions.
-
-**Difficulty.** Keep the schedule and important deadlines consistent. Vary how much help Stan gives within the game's existing information rules.
-
-- **Easy** — Recommend a specific action, explain the tradeoff and show available forecasts and costs.
-- **Normal** — Describe the options and risks using staff estimates and ranges. Let the player weigh the alternatives.
-- **Hard** — Give a brief judgment grounded in known events, grades and observations. Leave the solution to the player and keep hidden forecasts and estimates private.
-
-**Open:** None for the reports. Leave Ask Stan, personal follow-ups and preferences to Review 29.
-
-**Checks:** `booker-reports.test.ts`, `save.test.ts` and browser checks 153, 252 and 404–409 cover delivery, difficulty, older saves, the unfinished call, Play Ahead, urgent mail, expired links, the archive and the offline page limit.
-
-### Review 05. Make campaign victory conditions permanently accessible
-
-**Status:** Shipped in [Version 252](https://github.com/jtsmith509/payoff/commit/b32b3689e23ed027f2445a0ad5877932f6bdd96c) (I385). Open Goals from the countdown, phone dock or working panel and return to the same decision. On Hard, keep exact requirements, deadlines and confirmed results visible. Allow occasional qualitative assessments from Stan without numerical forecasts or suggested solutions. Reuse the evidence from [campaign-goals.ts](https://github.com/jtsmith509/payoff/blob/b32b3689e23ed027f2445a0ad5877932f6bdd96c/packages/web/src/campaign-goals.ts) in Reviews 04 and 31. See 98, 99 and I369.
-
-Make the existing Goals panel available in one action from every main campaign screen, including while booking. Use a clearly labeled Goals control, incorporating the countdown where it fits. On phones, keep the control in reach without requiring a trip back to Home. Opening and closing the panel must preserve the current screen, unfinished decisions, scroll position and focus.
-
-Show the active campaign, deadline, time remaining and the requirements for the current save. Identify whether the player must meet every condition or can choose among routes. Link each objective to the relevant decision or record. Distinguish a forecast, a condition currently met that can still change, and a confirmed result. Reserve completion marks for settled outcomes. Use text labels alongside any color cues.
-
-For Road to December, track the Classic's paid house against the required attendance, closing cash against the actual opening balance, and the best qualifying feud conclusion against the required official rating. A predicted sellout is pending until the show runs. A positive cash margin can disappear before December. A high-rated headliner only counts toward the feud goal if it settles a feud. Read thresholds from the run's rules and reconcile each result with the final verdict.
-
-**Guidance by difficulty**
-
-- **Easy** — Show detailed forecasts where available, labeled progress indicators, early warnings and a specific next action with its likely consequences.
-- **Normal** — Use staff estimates in ranges, general assessments, limited warnings and broad advice about the tradeoffs.
-- **Hard** — Show confirmed facts and critical deadlines. Stan may occasionally comment on the situation in words. Keep numerical projections, odds, color-coded predictions and recommended solutions out of the panel and linked advice.
-
-Use the same evidence and difficulty rules for Stan's reports in Review 04. Keep the requirements themselves equally clear at every difficulty. A report can point to the relevant goal without repeating the whole panel.
-
-**Open:** None for the Goals control. Keep the saved requirements and official outcome consistent with Stan’s reports in 04 and the expanded verdict in 31.
-
-**Checks:** Retain the campaign goals, story goals and season headline tests, plus browser checks 100, 190–191, 202, 298, 312, 321–322 and 382–384. Verify the six stories, alternative routes, all difficulties, forecast sellouts, disappearing cash leads, exact ties, qualifying bouts and focus on return to an unfinished booking.
-
-### Review 06. Explain the consequences of the first week's decisions
-
-**Status:** Shipped in Version 256 (I389). Accepted: end the structured guide after the first week's results. Then offer optional, one-time explanations when the player first encounters an unfamiliar situation. A [separate coaching branch](https://github.com/jtsmith509/payoff/commit/4daf2f8b7dcc4cdeae56bafcf93caf6223894afc) is prepared for Version 256. It uses checks 398–402. See I365 and I369. Coordinate with Reviews 02–05.
-
-Keep the guide optional. Put each short lesson beside the decision it explains, with extra detail available on request. In the public demo follow the booking-first order in Review 02. In New Game follow the existing order of play. Turning coaching on or off must leave the booking choices, simulation and outcomes unchanged.
-
-1. **Call the main event.** Explain the selected finish's tradeoff for Star Power, feud heat, crowd reaction and a potential rematch. Use Stan's voice for judgment. Compare a clean win that can build a wrestler with a draw that can preserve demand for a return.
-2. **Review the Office.** Connect ticket price to attendance, gate, concessions, payroll and net income. Show the effect of committing money to December when that decision applies. Use the current card and the player's actual proposals.
-3. **Complete the card.** Explain how the undercard can develop talent and protect attractions. Show what Stan will fill in if the player delegates and which decisions the player keeps.
-4. **Read the results.** Recall the player's final call and the forecast available at approval. Compare the expected and actual outcomes where the difficulty permits. Explain what changed, which causes the records support, and what that means for the next booking and campaign goals. Keep the experience meaningful when the player delegates or the finish changes during the show.
-
-**After week one.** Offer a short, dismissible explanation at the first relevant injury, contract dispute, refusal to accept a finish, championship opportunity, major event and feud conclusion. Place it alongside the actual situation. Acknowledged or dismissed tips should stay dismissed after a reload. Keep all lessons available through Settings and allow players to disable further tips. Avoid forced interruptions, including during Play Ahead.
-
-**Difficulty.** Easy gives numerical examples, detailed explanations and recommendations. Normal explains tradeoffs with estimates and ranges. Hard explains rules and confirmed outcomes while leaving strategy to the player. Preserve the information limits in Reviews 04 and 05, including when revisiting a lesson.
-
-**Open:** Compare a clean win with a time-limit draw for the same pairing. Both can earn the same critic rating while leaving different rematch prospects. Test guide on and off, changed calls, delegation, each difficulty and both opening sequences. Check that the structured guide ends after week one, each later tip appears only when relevant, and dismissal, review and disabling work across saves and reloads.
-
-### Review 07. Expand individual wrestler biographies
-
-**Status:** Shipped separately in [Version 255](https://github.com/jtsmith509/payoff/commit/bc902dd6454fd76b47c91e4cca91b49788c3afff) (I388). All 17 established wrestlers have individual stories. Generated backgrounds remain stable, and dated career records reflect play. Keep the private assessment separate from the public program. Preserve checks 394–397. On `6bada58cb`, all 242 focused tests and 146 browser assertions passed with the opening and recovery, including the complete recovery check as 398. This combination needs the packaging change recorded in the assignment register to fit the 6 MiB page limit. See 41, I196 and I370. Coordinate with Reviews 03, 08, 14 and 34.
-
-Give each wrestler a full profile with four sections. Use the same material for the brief booking introductions and significant updates in Review 03.
-
-1. **Personal biography.** In about 75–125 words, tell a period-appropriate story about the wrestler's upbringing, work before wrestling, entry into the business, early motivations, distinctive habits and the origins of the ring persona. Keep these facts stable throughout a career. Leave changing ambitions to Review 08.
-2. **From the program.** Keep the existing short description for spectators. Sell the wrestler's style, reputation and signature moves in the voice of a 1952 wrestling program. Respect the distinction between a billed story and a personal history. Protect masked identities and private information.
-3. **The booker's assessment.** Give Stan a short, private assessment that develops as the office works with the wrestler. Ground it in what the promotion has learned, respect difficulty settings and keep hidden traits out of the copy. Allow Stan to reserve judgment on a newcomer.
-4. **Career history.** Build a dated record from actual events. Include the promotion debut, first main event, title wins and reigns, important rivalries, standout matches, major shows, departures, returns and retirement. Connect related milestones into short stories when the record supports them. A wrestler who lost a first title challenge and later beat the same champion has a story worth telling. Preserve the original biography when that happens.
-
-Give both divisions the same depth. Match generated backgrounds to age, era, experience and established profile details. Reuse the existing seeded profile generation where practical. Keep identities consistent through reloads and changes of employer without an external text service. Never invent prior accomplishments or fill gaps in a sparse record with fictional results.
-
-**Future Create a Wrestler.** The owner may revisit the backstory system if this feature is introduced. Keep the source of a background separate from its display and the earned career record. A player-written background should eventually be able to appear in the same profile and booking introductions. Preserve existing identities and history in older saves. Leave the editor and any wider overhaul for a separate decision.
-
-**Open:** Check established and generated wrestlers in both divisions, including a masked wrestler and a newcomer with no match history. Confirm that a title win updates the record and booking introduction once, leaves the biography intact and reveals no private information in the program. Compare profiles before and after signing, release, return and reload, including an older save.
-
-### Review 08. Give wrestlers personal ambitions
-
-**Status:** Accepted. Stan gradually interprets what a wrestler wants, wrestlers can speak for themselves and difficulty controls the extra guidance available to the player. Implementation is pending. Coordinate with Reviews 07, 09, 10 and 11.
-
-1. **Give each wrestler a primary ambition.** Choose a goal that fits the wrestler's personality, age, experience, standing and opportunities. Examples include regular bookings, moving out of the preliminaries, headlining a Saturday in Port Quinlan, challenging for a title, beating a particular opponent, becoming a top draw, earning better pay, establishing a tag team, travelling less or making one last title run. Offer only goals the current game and promotion can support.
-2. **Let careers change priorities.** Define what counts as progress and what fulfils each goal. Use actual appearances, results and agreed pay changes. For a wrestler who wants to headline a Saturday in Port Quinlan, a road main event can build standing. The ambition is fulfilled when the wrestler actually headlines a Saturday in Port Quinlan. Close a fulfilled goal and stop its reminders and demands. Reconsider ambitions after meaningful changes such as a breakthrough, injury, championship reign or approaching retirement. Avoid random weekly changes.
-3. **Let the player learn what matters.** Build on Stan's private assessment in Review 07. He might notice that a wrestler keeps asking about Saturday's main event. Identify that as Stan's impression until the wrestler confirms or corrects it. Let wrestlers raise important wishes directly. Show the last relevant decision and how it helped or frustrated a known goal. Keep private ambitions and hidden traits out of the program, press and public reports.
-4. **Connect ambitions to existing decisions.** Use progress and sustained frustration to inform loyalty, negotiations, requests for opportunities, willingness to accept a finish, interest in other promotions and retirement decisions where supported. Account for existing pay, inactivity and refusal effects so the same incident is counted once. An unmet wish carries less weight than a broken promise. Only an explicit agreement creates a commitment under Review 09.
-
-**Difficulty.** Easy shows the current ambition, progress and suggested actions. Normal uses Stan's developing assessment, observable behaviour and direct conversations. Hard offers fewer hints and leaves interpretation to the player. Keep a wrestler's own words clear on every difficulty. Changing difficulty affects guidance only.
-
-**Future Create a Wrestler.** If introduced, allow a player to supply a starting ambition. Let subsequent priorities develop through play without rewriting the permanent biography. Leave the editor for a separate decision.
-
-**Open:** Test a wrestler seeking a Saturday main event. Compare a road headliner, an advertised appearance lost to substitution and an actual Saturday main event. Confirm that the last one fulfils the goal once even in defeat. Check Stan's initial impression against a different direct request, a changed career priority, all three difficulties, Play Ahead and a reload. Verify that fulfilling the ambition stops its demands, a private request stays private and an unanswered wish never registers as a broken promise.
-
-### Review 09. Introduce promises made by the promoter
-
-**Status:** Accepted. Enforce promises according to the circumstances and let wrestlers accept, reject or counter proposed revisions. Implementation is pending. See 100 for public promises. Coordinate with Reviews 08, 10, 11 and 17.
-
-1. **Give your word.** Let the promoter offer a commitment voluntarily or in response to an ambition, contract negotiation, dispute or refusal to accept a finish. Show the wrestler, exact terms and inclusive deadline before agreement. Allow the promoter to decline or ask for cooperation without committing. Only explicit agreement binds both parties. Keep private promises separate from pinned plans and public announcements.
-2. **Define what counts.** Support a title challenge or title victory, a main event, protection from a specified defeat, a win over a named opponent, a raise at renewal, a minimum number of appearances, time off or a specific creative opportunity. Translate a vague offer such as a singles push into measurable terms both sides can see. A title shot is fulfilled when the wrestler competes for the belt, even in defeat. A promised championship win requires winning it.
-3. **Track the agreement.** Give the Office and the wrestler's private profile the same record of terms, deadline, progress, status and outcome. Reuse the pinned plan checks where they fit. Warn when a booking, finish or release puts a promise at risk and flag the last eligible date before the card locks. Changing or deleting a plan must leave the agreement intact.
-4. **Renegotiate before the deadline.** Offer a new date or equivalent opportunity. Let the wrestler weigh the reason, proposed remedy, personality, loyalty and the promoter's history. An injury, cancellation or departing champion makes an extension easier to negotiate. Replacing a headliner for a better gate is harder to justify. Preserve the original terms until both parties agree to a revision. Keep the original deal and any revision in the same record.
-5. **Settle from actual events.** Check results, appearances, absences and effective pay terms through the agreed date. A substitution can leave an advertised promise outstanding. Explain why a commitment was kept, broken or excused. Weigh unavoidable setbacks more leniently than deliberate reversals. A release that makes delivery impossible triggers review of the circumstances immediately. The promoter cannot erase an obligation by firing the wrestler.
-6. **Remember the promoter's record.** Keeping promises can improve loyalty, cooperation and confidence in later offers. Broken promises can increase resistance, financial demands or interest in leaving. Repeated breaches should erode locker-room trust in the promoter's word while keeping private terms confidential. Apply each outcome once and avoid duplicate penalties from the original ambition, dispute or refusal.
-
-**Difficulty.** Easy gives advance reminders, flags conflicts and suggests remedies. Normal gives deadline reminders and warnings from Stan. Hard keeps the agreement, progress and deadline available with limited advice. Use the same terms and settlement rules on every difficulty.
-
-**Open:** Promise a Saturday main event by October 25. Test fulfilment on the deadline, a substitution, an injury, a cancelled show and a deliberate replacement. Compare an accepted extension with a rejected revision and a counter awaiting agreement. Check release, a protected finish that changes in the ring, a raise at renewal, delegation, Play Ahead and a reload either side of settlement. Verify that each promise resolves once, no private terms reach the press and a pinned plan alone creates no debt.
-
-### Review 10. Expand wrestler negotiations
-
-**Status:** Accepted. Keep routine transactions quick and allow several rounds of bargaining when the stakes or disagreements warrant them. Implementation is pending. See 109, 114 and I377–I379. Coordinate with Reviews 08, 09 and 11. Track the separate salary overhaul, including lockstep starting pay, in [item 118](BACKLOG.md#118-overhaul-wrestler-pay-and-vary-starting-salaries).
-
-1. **Keep straightforward deals quick.** Preserve grouped raises, renewals, signings and releases. Let the promoter accept reasonable terms immediately. Open a longer exchange for an important renewal, a sought-after free agent, a dissatisfied wrestler or a significant disagreement over money or booking. Keep the other decisions and the player's place in the group.
-2. **Trade specific terms.** Offer a weekly guarantee, gate points and contract length alongside a minimum number of appearances, main events, a title opportunity, protection from a particular defeat, scheduled time off or fewer road dates. Specify the dates, counts and conditions. For example, a wrestler asking for $100 a week and 2.5 points might settle for $90 and 2 points with a Saturday main event within eight weeks.
-3. **Give each wrestler priorities and limits.** Use drawing power, perceived worth, loyalty, personality, career stage, ambitions and the promoter's record. Consider other employment when the game supports it. A prospect may trade pay for regular work, a veteran may value a lighter road schedule and a wrestler who needs money may insist on the guarantee. Respect existing agreements.
-4. **Allow both sides to counter.** A wrestler may accept, explain a sticking point, propose revised terms or walk away. Let the promoter agree, revise or end talks. Repeated low offers can exhaust patience and an insulting offer may end talks immediately. Keep the same response to the same offer in the same circumstances after a reload.
-5. **Show the cost before signing.** Compare current terms, the request and the latest offer. Show weekly guarantees, total points and room under the applicable limit, estimated pay at different gates and workloads, dates owed, clashes with other commitments and any championship consequences of a departure. Refresh the group totals after each agreement.
-6. **Apply accepted terms once.** Carry pay and effective dates into the roster and payroll. Put agreed time off and appearance obligations on the schedule and register each booking commitment once in Review 09. Use those records for later satisfaction checks. Unaccepted offers create no obligations. If a renewal fails, honour the expiring deal through its existing end date and show when the wrestler leaves.
-
-**Difficulty.** Easy gives clear priorities, estimated chances and suggested offers. Normal gives Stan's assessment, an approximate willingness to compromise and financial projections. Hard shows stated demands, observable behaviour and financial facts with limited advice. Keep private limits hidden.
-
-**Open:** Compare a routine group renewal, a prospect seeking dates, a veteran seeking time off and a star who walks away. Check a revised package against payroll, the points limit and an already promised main event. Test rejection, acceptance, editing another deal, Play Ahead and reloading mid-negotiation. Verify that only the agreed participants are bound and that a promised appearance is recorded and settled once.
-
-### Review 11. Expand resistance to booking decisions
-
-**Status:** Accepted. Combine Stan's early warnings with immediate objections to contentious bookings and the possibility of a late backstage refusal. Let Stan handle minor disagreements when authorised. Implementation is pending. See 91, 100 and I367. Coordinate with Reviews 08–10, 12 and 13.
-
-1. **Give objections a reason.** Consider the opponent's standing, repeated defeats, the proposed finish, card position, personal animosity, safety concerns, physical condition, title prestige, promises and creative direction. Use actual history and supported booking choices. A wrestler might agree to lose to a newcomer but object to a third clean defeat. State what the wrestler objects to and what remains acceptable.
-2. **Vary the response.** A reluctant wrestler may cooperate while expressing concern. A stronger objection can mean a request to reconsider, conditional acceptance, an outright refusal or, rarely, an ultimatum. Let personality, standing, relationships and previous treatment shape the response. Keep routine bookings quick.
-3. **Choose the right moment.** Build on existing booking warnings and the backstage refusal check. Let Stan flag foreseeable trouble beside the bout while the player can still edit it. Base his assessment on what he knows about the wrestler and their working relationship. Distinguish his suspicion from a direct objection. Bring serious known conflicts to the promoter before the card locks. Leave room for a surprise backstage when the matter is still unsettled.
-4. **Offer a way through.** Let the wrestler suggest an alternative. Show the legal choices, including accepting or negotiating a different finish, offering compensation or a return victory, replacing a participant, dropping the bout, leaning on the wrestler or calling a bluff where permitted. Preview the revised result, cost, risks and effects on the feud, title, stipulation and existing agreements before confirmation. Respect contractual protections and visiting stars' agreed terms. Record explicit new promises under Review 09.
-5. **Delegate minor disagreements.** Let Stan resolve routine concerns privately, including during Play Ahead. Summarise the outcome. Reserve significant spending, new promises and changes to important matches for the promoter. Stop for those decisions while there is still time to act.
-6. **Remember the outcome.** Carry the response into loyalty, cooperation, relationships, locker-room respect and the risk of future refusals or double-crosses. Repeated payoffs may encourage further demands. Apply each cost and consequence once. Reopening the card or reaching the backstage check must not restart a settled dispute. Reassess only when relevant terms change.
-
-**Difficulty.** Easy gives early warnings, clear reasons and suggested resolutions. Normal uses Stan's assessment and the reasons wrestlers give. Hard offers fewer advance hints and leaves more uncertainty about cooperation. Keep direct demands and binding terms clear on every difficulty.
-
-**Open:** Compare a routine booking, a warning followed by cooperation, an immediate objection settled by a revised finish and an unexpected backstage refusal. Check a protected visitor, a changed feud ending and an agreed return match. Test delegation, Play Ahead, editing an unrelated bout and reloading before and after settlement. Verify that the final card reflects the chosen terms and that no duplicate prompt, payment, promise or penalty occurs.
-
-### Review 12. Develop relationships between wrestlers
-
-**Status:** Accepted. Start with relationships between individuals. Let larger groups, influential veterans and locker-room divisions emerge through shared experiences over time. Implementation is pending. See 7 and 84. Coordinate with Reviews 07, 11, 13 and 14.
-
-1. **Build on existing relationships.** Reuse each wrestler's affinity toward the other and private memory of cooperation. Allow friendship, professional respect, mentorship, friendly competition, jealousy, resentment, dislike, distrust and grudges to overlap. Feelings can be one-sided. A veteran may respect an opponent's ability while disliking them personally.
-2. **Give the opening roster a past.** Establish a few credible ties such as travelling companions, former partners, a mentor and protégé or an unresolved disagreement. Check both biographies, ages, experience and any recorded history. Keep generated ties consistent across reloads. Leave room for newcomers to form relationships in play.
-3. **Let conduct change relationships.** Repeated cooperation, protecting an opponent or helping a newcomer can build trust. A double-cross or a pattern of being passed over can strain it. Consider each wrestler's personality and perspective. A booked defeat alone need not create resentment. Keep backstage relationships independent of public feud heat. Close friends can sell a bitter rivalry and two wrestlers can have a private grievance without a public feud.
-4. **Let groups emerge gradually.** Repeated support, shared loyalties and a veteran's influence can lead several wrestlers to recommend a signing, defend a colleague or resist a decision together. Let each person react according to what they know and their own ties. A friend can disagree, stay neutral or leave a group. Let alliances weaken and divisions heal. Avoid forcing every roster into factions.
-5. **Show what the office knows.** Add a private Backstage Relationships section to each profile. Distinguish direct statements, Stan's assessment and unverified locker-room talk. Give the source and date of significant developments. Surface a brief note when relevant to a booking, signing or release. Keep exact values, undiscovered relationships and private reports out of public coverage.
-6. **Connect relationships to decisions.** Use the existing cooperation rules when considering match chemistry, willingness to accept a finish and tag partnerships. Let mentorship affect development and trusted recommendations influence hiring. Consider the effects of negotiations, incidents and departures on connected wrestlers, including interest in following a colleague where supported. Count each consequence once.
-7. **Give the promoter ways to respond.** Offer a private meeting, mediation by Stan or a respected veteran, temporary separation, a chance to rebuild trust, monitoring or appropriate discipline. A serious betrayal should take sustained cooperation to repair. Carry unresolved disputes into Review 13.
-
-**Difficulty.** Easy summarises known relationships and suggests responses. Normal uses Stan's assessments and credible reports. Hard relies more on conversations, observations and incidents. Keep the underlying relationships and consequences consistent across difficulties.
-
-**Open:** Test friends working a heated feud, one-sided resentment without a public storyline and a veteran mentoring two wrestlers. Release the veteran and check that each protégé can react differently. Compare mediation with leaving a dispute unresolved. Verify gradual recovery, a group forming and dissolving, stable history across a save and reload, and no leak of private motives to the Courier.
-
-### Review 13. Expand the consequences of backstage incidents
-
-**Status:** Accepted. Resolve most incidents quickly. Let serious or poorly handled incidents develop over several weeks when circumstances warrant it. Stan can handle routine matters. Implementation is pending. See 7 and 84. Coordinate with Reviews 09, 11 and 12.
-
-1. **Ground incidents in the territory.** Draw on the schedule, fatigue, pay, commitments, personality, relationships and previous conduct. Examples include lateness, a missed date, a dressing-room fight, a disputed payoff, an unsafe match, a creative dispute, a rival promoter's approach or a public breach of kayfabe. Allow occasional 1952 travel problems and personal emergencies. A missed train and a deliberate no-show call for different responses.
-2. **Establish what the office knows.** Build on the existing reports, investigations and decisions after a double-cross. Date each account, identify the source and distinguish an allegation from a finding. Let the promoter hear both sides or ask Stan to investigate where appropriate. An uncertain report can justify a precaution without establishing guilt.
-3. **Give the promoter relevant choices.** Depending on the evidence, offer a private conversation, help or time off, a warning, mediation, temporary separation, suspension, dismissal or no action. Explain known effects on availability, upcoming bookings, pay and existing promises. Preserve the rules for a broken finish and avoid reopening a settled booking objection as a second disciplinary decision.
-4. **Follow the decision through.** Carry the chosen response into subsequent events. After a disputed rough match, separation may leave a rematch to reschedule. Mediation might let both wrestlers agree to work together, with their next outing testing that agreement. Bring the matter back only for new evidence, a due commitment, changed circumstances or a meaningful decision. Close resolved cases and stop reminders. Apply consequences once.
-5. **Remember how the promoter treats people.** Let wrestlers who know what happened form individual opinions about fairness, consistency, favouritism, leniency and discipline. Repeated choices can influence loyalty, cooperation, recruiting and locker-room stability. A veteran and a newcomer may read the same decision differently. Use the ties from Review 12 and avoid a second penalty for the same conduct.
-6. **Keep a private history.** Link the Office and affected wrestlers' files to one record with date, location, participants, accounts, findings, response, outstanding consequences and eventual resolution. Keep confidential details out of the Courier and public profiles. Public coverage can report a visible change to the bill without revealing the private reason.
-7. **Limit interruptions.** Summarise routine matters and Stan's actions in his weekly report. Stop for consequential choices, including during Play Ahead. Keep outstanding decisions available in the Office without repeating the same request each week.
-
-**Difficulty.** Easy explains likely consequences and suggests responses. Normal uses witness accounts, Stan's assessment and identifiable risks. Hard allows incomplete or conflicting reports and offers less guidance. Keep confirmed facts, deadlines and the promoter's own decisions available throughout.
-
-**Open:** Compare mediation and separation after the same incident. Verify different next steps, booking availability and reactions from each wrestler. Test a routine delay, a serious repeat offence, conflicting evidence, a departed participant, delegation, Play Ahead and a reload during an investigation. Check that resolved cases stay closed, earlier decisions persist, consequences apply once and confidential information stays private.
-
-### Review 14. Make individual wrestler development more visible
-
-**Status:** Accepted. Keep detailed history available on demand. Give Stan a concise monthly report, a fuller annual assessment and occasional observations about a significant breakthrough or decline. Implementation is pending. Build on 106, I380 and the existing scouting and results in the talent file. Coordinate with Reviews 03, 07, 12, 15 and 34.
-
-1. **Add Development to the wrestler's file.** Put the current reading beside the selected baseline and date both. Offer takeover, signing, the start of the year and one, three, six or twelve months ago where records exist. Show Star Power, Ring, Talk, Look, effectiveness as a face or heel, television presence, experience and estimated potential. Use the assessment the office had on each date. Start from the first known reading for a later signing or older save. Mark missing values explicitly and keep a genuine zero.
-2. **Trace changes over time.** Offer optional line charts on period office stationery with an equivalent dated table. Include trends in grades, Star Power, average match ratings, local drawing performance and estimated potential. Label the period, source and number of appearances behind an average. Let the player open the bout, promo or show behind a significant point and return to the same date. Label attendance as the crowd for the whole show. Credit a wrestler with headlining a sellout only if they actually worked the main event.
-3. **Explain the evidence.** Let Stan describe sustained improvement, a plateau or decline in plain language. Separate recorded results from revised scouting estimates. More observations can change the office's view of a wrestler without a corresponding change in ability. Keep true ceilings and hidden traits private. Connect opponents, experience, promos, television work and mentorship to progress only where the simulation supports the link. Flag any new development mechanics for separate review. A booking suggestion never guarantees improvement.
-4. **Recognise milestones.** Share one dated record with Review 07 for a known professional debut, promotion debut, first win, first main event, first title shot and reign, first sellout as a headliner, first four-star bout, best match, biggest crowd headlined, peak Star Power and the 100th, 250th, 500th and 1,000th career matches. Distinguish career firsts from firsts on the promotion's books. Link to the source where available. Count actual appearances, including individual nights on tour, and honour substitutions.
-5. **Report what matters.** Give the roster a development report linking each name to the relevant history. Surface fast improvement, rising drawing power, breakthrough performances, stagnation, limited opportunities, decline, nearing an estimated peak and exceeding earlier expectations. Stan's monthly note highlights the most useful changes. His annual review compares the year with its opening assessment and suggests booking opportunities. Reserve unsolicited observations for exceptional changes. Avoid repeat notices for one milestone across the profile, booking introduction and reports.
-
-**Record book direction for Reviews 14, 15 and 34.** Take inspiration from ProFightDB's links between wrestling records. Let players follow a milestone to a match, open the full card, browse the town or date and return through either wrestler's file. Use the player's simulated results and stable links to the same underlying records. Create original PAYOFF wording, artwork, navigation and page layouts in the style of a 1952 territory office. Do not import outside results, text, images, code, branding or page designs. Keep any acknowledgement in the credits factual and avoid implying an affiliation.
-
-**Difficulty.** Easy provides detailed visible numbers, charts and development suggestions. Normal uses letter grades, historical trends and Stan's assessments. Hard emphasises observed performances, historical results and limited scouting comments. Apply the same information limits to graphs, comparisons and linked reports.
-
-**Open:** Compare a new signing, a rising prospect, a declining veteran and an older save with gaps. Check a revised estimate with unchanged performance, a substitution on a sold-out card and a milestone during a five-night tour. Verify links from both wrestlers to the same match, accurate comparisons across year boundaries and consistent monthly, annual and exceptional reports through delegation, Play Ahead and reloading. Keep unknown values distinct from zero and never backfill earlier assessments with today's knowledge.
-
-### Review 15. Create a visual feud history
-
-**Status:** Accepted. Build the feud archive as the first part of the interconnected Territory Record Book. Extend it progressively through later reviews. Implementation is pending. See 56, I251 and I309. Coordinate with Reviews 07, 14, 16, 19, 22 and 34.
-
-1. **Give every feud a permanent file.** Open it from Feuds or either wrestler's profile. Record the premise, how it began, dates, duration, matches, victories for each wrestler, draws, title contests, average and best ratings, biggest crowd and how it ended. Keep the file after the recent Ended filter expires, after either wrestler leaves or retires and when the pair starts another feud.
-2. **Separate one feud from the complete rivalry.** Give each run its own identity under the same pair of wrestlers. Switch between that run and their career head-to-head record, including bouts outside a formal feud. Preserve distinct starts and endings. Taking over a running feud continues the same file.
-3. **Tell the story in order.** Date the matches, finishes, promos, announcements, turning points, title changes and unexpected developments. Show what actually happened when a plan changed. Distinguish an announced match from its eventual result. Expand a timeline entry to open its bout, full card, show report or newspaper coverage where available. Keep private backstage information out of the public record.
-4. **Chart weekly heat.** Plot recorded estimates of audience interest alongside the timeline, with a dated table for the same information. Mark significant changes and link to the week's events. Show heat once per week even on a five-night tour. Respect difficulty limits and gaps in older saves. Describe audience reactions and causes only where supported by the record.
-5. **Make the match ledger searchable.** Include date, event, town, venue, participants, match type, title stakes, winner, finish, duration, rating and show attendance. Support sorting and filtering by those fields. Group a tour into one expandable row. Keep each night's actual participants, result and report accessible and count every bout once regardless of how the rows are displayed.
-6. **Review the outcome.** Let Stan look back at peak interest, match quality, the wrestlers' changes in Star Power, championships, timing and whether the ending delivered the advertised payoff. Distinguish a decisive conclusion from a feud dropped, lapsed, faded or interrupted by a departure. Attribute the house and gate to the whole show. Let players browse long, hot, highly rated, frequently contested, championship, large-crowd and unfinished rivalries.
-7. **Connect the record books.** Use stable links between wrestlers, opponents, feuds, matches, championships, full cards, venues, towns and dates. Open the same underlying event from either participant. Preserve filters, expanded rows and scroll position on return. Follow Review 14's ProFightDB homage through connected records, original PAYOFF wording and 1952 office ledgers, almanacs and clippings. Use the player's own simulated history throughout.
-
-**Open:** Follow one pairing through two separate feuds and a match between them. Check the totals for each feud and the complete rivalry. Expand a five-night tour with a substitution and verify each town, result and the single weekly heat reading. Follow a match from both files to the same full card, browse earlier shows at the venue and return to the original row. Test a declared and a naturally grown feud, an abandoned ending, an older save with missing data, a retired participant, Play Ahead and a reload well beyond the cooling period.
-
-### Review 16. Give feuds identifiable stages of development
-
-**Status:** Accepted. Keep the current simulation and payoff eligibility rules. Add Stan's assessment of how each rivalry is developing, informed by recent events and audience demand. Implementation is pending. See 56 and I309. Coordinate with Reviews 15, 17, 19, 23 and 28.
-
-1. **Separate timing from judgment.** Keep the current number of completed weeks, availability, eligibility and next possible payoff date visible. Show Stan's assessment alongside them. A feud may qualify for a payoff while still gaining interest. A hot rivalry may still need more weeks before a formal payoff is available. Let the promoter continue, change direction, settle where eligible or drop a feud early.
-2. **Describe the current stage.** Use emerging, establishing, building, heating up, approaching its peak, ready for the payoff, losing momentum and stale as useful descriptions. Allow changes in either direction and skipped stages. Mark an interruption as on hold when appropriate. Record whether a feud concluded or was abandoned and preserve the actual reason it ended. Recognise an organically growing pairing without declaring a formal feud on the player's behalf.
-3. **Explain the evidence.** Distinguish current heat from its recent direction, freshness, progress on the original premise and eligibility. Use recorded encounters, finishes, promos, audience reactions, title stakes, prior meetings and earlier settlements where supported. A sudden surge between two established draws and a gradual build between newcomers can follow different paths. Avoid inferring a cause from attendance alone. Give the assessment no independent effect on heat, ratings, demand or availability.
-4. **Show Stan's reasoning on request.** Give one brief observation, the events behind it and a legal next step where the difficulty permits. For example, two rivals may still draw well but another identical disqualification could disappoint a town that has already seen it twice. Identify the town, explain the local evidence and keep that warning separate from the territory-wide assessment. Let Stan's knowledge and ability limit his judgment.
-5. **Preserve the history.** Mark significant changes on the Review 15 timeline with the date, the assessment made then and the supporting match or report. Keep one heat reading per week across a tour. Do not rewrite earlier judgments with later results or fill gaps in an older save with invented reactions.
-
-**Difficulty.** Easy explains stages, numerical trends and suggested actions. Normal shows descriptive stages, visible trends and Stan's assessment. Hard relies on observed results and audience reactions with limited, fallible advice. Keep confirmed rules and dates clear on every difficulty.
-
-**Separate balance review.** Revisit the four completed weeks required for a formal payoff and the current staleness threshold after ten built weeks. Test how a well-booked rivalry might sustain interest over six months or a year alongside shorter feuds. Preserve both thresholds for this work. No new limits or bonuses have been agreed.
-
-**Open:** Compare two eligible feuds at the same heat, one gaining interest after a new development and one losing it after repeated finishes. Test an early surge, a stalled premise, recovery, a local warning, an unavailable wrestler, a dropped feud and a completed payoff. Check the four-week and ten-week boundaries, all difficulties and a reload. Confirm that the assessment leaves the underlying simulation, available dates and outcomes unchanged.
-
-### Review 17. Expand long-term booking plans
-
-**Status:** Accepted. Offer an optional, flexible Booking Calendar. Let the promoter set broad objectives, reserve individual bookings, script a rivalry or lay out entire future cards. Stan fills the gaps within the promoter's instructions. On 21 December 2026 the owner approved the proposed screens and all five wording calls in the [copy deck](superpowers/specs/2026-12-21-review-17-copy.md#choices-for-the-owner). Implementation is pending. See 59, I251, I297 and I299. Coordinate with Reviews 09, 15, 16 and 18.
-
-1. **Use the actual calendar.** Extend the calendar, pinned plans and feud scripts with weekly, monthly, quarterly and annual views and filters for a wrestler, feud or championship. Show real dates, towns, venues, road loops, major events, visiting dates and commitments. Make clear when a change affects several nights on the same loop. Use the style of a 1952 office desk calendar with pencilled entries and circled dates.
-2. **Plan at any level of detail.** Let the promoter aim to establish a challenger by December, schedule an interview in November or specify both wrestlers, the title, position, winner and finish of the December main event. Support matches, promos, challenges, stipulations, title defences and changes, turning points, feud conclusions, debuts, returns and rest. Add turns and tag team developments as their mechanics become available. Leave unscheduled details to Stan or the player.
-3. **Reserve part or all of a card.** Let the player hold a main event or a title bout while leaving other positions open. An idea is a note. A tentative entry is a preference Stan may adjust. He should preserve a firm booking whenever possible and flag any change. A locked booking requires the promoter's permission to alter. Keep these priorities separate from a private promise or a public announcement. Editing a plan cannot silently change either commitment.
-4. **Check feasibility as plans change.** Identify the affected date, wrestlers, booking and objective. Check double bookings, injuries, suspensions, absences, contract expiry, departures, visitor terms, title eligibility, promises, financial commitments, repeated finishes, projected staleness, an early payoff and too few weeks to build a feud. Distinguish confirmed restrictions from risks. Recheck affected plans as the week advances. Review 18 covers alternative bookings.
-5. **Revise only what the player chooses.** Allow a single edit or move, replanning the next four weeks, rebuilding the lead-up while keeping the conclusion, asking Stan to revise the whole storyline or abandoning it. Preview affected dates and remaining conflicts before applying changes. Preserve locked bookings, manual edits outside the chosen scope and completed results. Provide undo for planning edits.
-6. **Compare intentions with results.** Retain the original plan, approved revisions and what actually happened. Link played bouts to the Territory Record Book in Review 15. If a refusal changes a planned title victory into a disqualification, show what happened to the belt and the rivalry. Keep unplayed plans and backstage reasons private.
-7. **Keep planning optional.** Support weekly manual booking, partial delegation and Play Ahead without requiring a calendar entry. When an injury makes a locked match impossible, keep the intended match visible and return the decision to the promoter. Never silently replace it or run an illegal card.
-
-**Difficulty.** Easy gives detailed forecasts, warnings and suggested schedules. Normal offers estimates, calendar warnings and Stan's recommendations. Hard shows confirmed commitments and known restrictions with limited advice. Keep the player's controls and authority the same on every difficulty.
-
-**Open:** Reserve Logan vs. Keller for the December 20 Lamplight Classic main event. Move an October encounter, preserve a November interview and let Stan fill the open slots. Verify the December booking, unrelated manual edits and promise terms survive. Check an injury, an expiring deal, a changed champion, a locked conflict, preview and undo, a save and reload, delegation and Play Ahead. Compare the plan with the actual finish and confirm that week-by-week play still works without a plan.
-
-### Review 18. Make booking conflicts into creative opportunities
-
-**Status:** Accepted. Let Stan offer several legal alternatives with distinct consequences. The promoter can preview a change, ask for a revised plan, edit manually, restore the draft or proceed where permitted. Routine conflicts may be delegated. Implementation is pending. Build on 105, I299 and I373. Coordinate with Reviews 09, 11, 16, 17 and 19.
-
-1. **Explain the conflict before the booking locks.** Name the wrestlers, the proposed decision and the date and outcome at risk. Link the affected bout, feud, promise and calendar entry where relevant. Distinguish information, creative advice, a threatened plan, a commitment at risk and an invalid booking. Only a genuinely invalid booking blocks play until corrected. Keep intentional, legal departures from a plan available to the promoter.
-2. **Offer useful alternatives.** Check each option against the actual card, roster, calendar, title rules, contracts, availability, finances and remaining time. Consider another finish, a draw, a substitute, a postponement or a different path to the intended payoff. Keep the existing quick fixes when they work. If a challenger is injured, consider promoting an available contender, revisiting a rivalry with renewed demand or bringing in an affordable visitor. Suggest a tournament only when supported. Explain when no legal alternative preserves the original goal.
-3. **Compare before applying.** Preview the original and proposed winner, finish, champion, feud status, affected dates, costs, obligations and likely audience response. Separate definite rule effects from Stan's estimates. For example, if Logan is due to take Keller's title at the December 20 Classic, preview what winning it on October 25 would change. Where permitted, compare a draw or a Logan win by disqualification that leaves Keller champion. Check the feud ending separately from the belt and identify any risk that remains.
-4. **Give Stan a point of view.** Use his booking philosophy, ability, experience and knowledge of the territory to explain his preferred option. A conservative booker might protect an established draw. Another might give a prospect an unexpected opportunity. Let the player compare different strategies, request a revision within a chosen scope or supply a solution of their own.
-5. **Protect the player's work.** Apply only the selected changes. Preserve unrelated edits and locked bookings. Require approval to alter a lock or significant commitment and use Review 09 for renegotiation. Refresh all affected checks, show new or unresolved conflicts and allow undo before the show runs. Preserve the promoter's original intention and approved revisions in the private history from Review 17. Record actual results separately.
-6. **Keep routine decisions quick.** Group related warnings and let Stan handle routine matters within his delegated authority. Pause Play Ahead when the promoter must approve a change. Avoid repeatedly asking about the same accepted risk unless relevant terms change.
-
-**Difficulty.** Easy compares the alternatives with detailed forecasts and a recommendation. Normal gives Stan's preference, other options and estimated consequences. Hard shows known conflicts, restrictions and available choices with limited strategic advice. Keep confirmation and undo available throughout.
-
-**Open:** Reproduce a legal October title finish that jeopardises the December plan. Preview each alternative without changing the draft. Apply one, undo it and try proceeding with the original booking. Check that retaining the title alone cannot silently settle the feud or guarantee the December match. Test a genuine rules violation, an injured challenger, two protected opponents, a locked main event, a change that creates another conflict, delegation and a reload. Preserve unrelated bookings and verify each remaining warning against the revised card.
-
-### Review 19. Explain when repeated booking hurts interest
-
-**Status:** Accepted. Improve the accuracy and visibility of existing repetition rules first. Show the history behind a warning, recognise worthwhile rematches and offer creative alternatives. Implementation is pending. See 11, 115, I252, I261 and I375. Coordinate with Reviews 15, 16, 18, 23 and 28.
-
-1. **Show the pair's history at selection.** Give the last meeting, recent dates and results, wins and draws over a stated period, repeated finishes and the direction of the rivalry. Link to the complete head-to-head record in the Territory Record Book. Update the guidance as the player chooses the card position, winner, finish and stipulation. A familiar pairing alone is no reason to warn.
-2. **Identify the towns affected.** For each town on the proposed card, show what its audience last saw, the number of successive visits with that result and whether the proposed booking repeats it. Summarise the strongest warning and let the player expand the full circuit. Use the save's actual rules. The current town memory covers featured bouts in the main event or semi-main within eight weeks. An undercard result does not add to that streak.
-3. **Correct the finish advice.** The town remembers the winner and the kind of victory. If Keller won dirty in Millbrook, giving Keller a disqualification win there counts as another escape. Show that before confirmation. A different winner or a switch between a clean win and an escape starts a new pattern. A draw, no contest or relevant interview between the pair in that town can clear the old one. A booked blowoff clears the pair's town memory. Preview only legal options and recalculate the affected towns after an edit.
-4. **Explain what each effect costs.** Separate local repetitions that cool the feud from a clean feud conclusion that temporarily reduces the pairing's drawing appeal across the territory. Keep both separate from a storyline losing momentum. When the settlement rules apply, show when the reduction expires and how a turn or a change of champion involving the pair can reopen the issue. Under the current defaults, the drawing penalty starts at 50% the following week and disappears 26 weeks after the clean blowoff. Read the active rules before quoting figures. Convert any projected heat loss to the scale shown to the player and keep the internal exponent private.
-5. **Recognise a return worth booking.** Use evidence such as an unresolved draw, a disputed decision, rising interest or new title stakes. Let Stan explain why another meeting could work and where. Offer options such as a decisive finish, a relevant interview, another opponent, time apart or settling the feud. Say which changes actually clear a warning and which are creative suggestions. Do not promise demand or infer it from attendance alone.
-6. **Preserve the promoter's choices.** Keep Hide matchups with warnings and Show all, including recovery when every choice is hidden. Keep legal rematches selectable. Offer filters for fresh pairings, previous opponents, credible return matches, recently settled pairs, local repetition and pairings with no known repetition cost. Keep the chosen wrestler, search and unrelated bookings intact.
-
-**Difficulty.** Easy includes detailed local history, supported numerical effects, recovery dates and alternatives. Normal uses results, descriptive warnings and Stan's assessment. Hard keeps the historical record, observed reactions and limited qualitative advice. Avoid revealing hidden values on any difficulty.
-
-**Separate balance review.** Examine individual overexposure, repeated headliners, predictable winners, recurring formats and regional or era differences in tolerance. Check existing stipulation and town rules first. Preserve the viability of successful return matches on a 1952 circuit. No new penalties or tuning changes are approved in this review.
-
-**Open:** Compare a disputed finish with a clean feud conclusion, then book the same pair in two towns with different histories. Test dirty-to-DQ with the same winner, a new winner, an interview in only one town, a move to the undercard and expiry at the town and settlement boundaries. Verify a turn and a qualifying title change. Check the planner, bout editor and results agree, Show all restores filtered choices and an older save without the relevant rules gets no spurious warning.
-
-### Review 20. Expand match psychology options
-
-**Status:** Accepted. Keep basic booking unchanged. Offer optional match objectives and broad instructions for the four existing phases. Stan fills in anything the promoter leaves open. Implementation is pending. See 14, 79, 91, 100, D165 and D207. Coordinate with Reviews 11, 14, 18 and 21. Defer beat-by-beat scripting to [item 119](BACKLOG.md#119-script-the-beats-of-an-individual-match).
-
-1. **Choose what the bout should accomplish.** Add an optional Match Instructions section. Allow one primary objective, one compatible secondary objective and a named wrestler where relevant. Offer putting someone over, keeping the loser credible, establishing dominance, building sympathy or heel heat, encouraging a return, settling a feud, showcasing ability, introducing a newcomer, protecting an attraction or giving a prospect experience. Preserve quick winner and finish selection, accepting Stan's full recommendation and delegating the details of a chosen objective.
-2. **Separate the objective from the result.** Keller can beat Logan cleanly in twelve minutes either by dominating or by narrowly overcoming a credible challenger. Record the intended story separately from the winner, finish and time. Changing an instruction must never silently rewrite a locked result, a title condition or a promise.
-3. **Let the promoter expand individual phases.** For the opening, offer an even exchange, an aggressive start or a surprise advantage. For control, allow sustained pressure or a competitive struggle. For the comeback, allow a brief rally, repeated attempts or a strong recovery. For the finish, indicate a decisive victory, narrow escape, reversal or controversy consistent with the official result. Leave any phase to Stan. Keep instructions broad and avoid requiring individual moves.
-4. **Ground execution in the simulation.** Start with Stan's existing judgments about putting someone over, building a feud and settling it. Map objectives to actual finish, duration, falls, stamina, cooperation and Star Power rules. A straight-falls win can establish dominance at a cost to the match rating. A time-limit draw needs enough time and cannot settle the feud. Introduce additional effects progressively with separate balance tests. Give no automatic bonus for filling in instructions.
-5. **Allow imperfect execution.** Use relevant ability, storytelling, experience, role suitability, condition, personality, trust and cooperation where supported. Let Stan flag conflicting requests before confirmation, explain the tradeoff and offer a legal alternative under Review 18. A six-minute sweep gives the newcomer little chance to look competitive. Suggest a closer score or more time where possible. Keep a questionable creative choice available when legal.
-6. **Review what happened.** Compare the requested objective, planned finish, actual result and observed response in the post-show report. Let Stan explain what worked, what failed and what remains uncertain. Assess creative success separately from the match rating. Ground claims about a comeback, crowd sympathy or rematch prospects in recorded evidence. Account for refusals, substitutions and broken finishes. Keep private instructions out of public reports.
-
-**Difficulty.** Easy recommends objectives and explains compatibility and likely effects. Normal gives Stan's judgment, warnings and qualitative expectations. Hard keeps instructions and known restrictions available with limited predictions.
-
-**Open:** Compare the same pairing, winner, finish and duration with different objectives. Test conflicting instructions, a compatible secondary objective, a delegated phase, a changed finish, a substitute and a reload. Verify that leaving instructions blank preserves normal booking and simulation results. Check each new effect separately for balance and ensure that the report reflects the actual performance even when it departs from the plan.
-
-### Review 21. Offer occasional decisions during a show
-
-**Status:** Accepted. Offer optional interactive show management, beginning with major Saturday events. Consider the touring schedule later. Implementation is pending. See 83, 84, 100 and I367. Coordinate with Reviews 13, 15, 17, 18, 20 and 22. Beat-by-beat scripting remains deferred under 119.
-
-1. **Choose how to run the night.** Let players set a default and override it for a particular event. Simulate goes straight to results. Watch plays the existing presentation without additional decisions. Run the Show lets the promoter intervene voluntarily between bouts and respond to significant developments. Preserve the current pace of routine weeks, automatic booking and Play Ahead.
-2. **Pause while a choice can still matter.** Today's Saturday presentation plays back settled results. Extend the simulation's existing decision and answer system so an interactive show can stop before the affected bout is resolved. Reveal only what the promoter knows at that moment. Keep completed bouts, incurred costs and recorded attendance fixed. Handle an injury reported after a bout through its consequences for later bookings.
-3. **Offer realistic decisions.** Start with events the engine can establish, such as a wrestler sidelined earlier in the week. Show eligible replacements, the consequences of a substitution and Stan's recommendation. Introduce late arrivals, unexpected crowd support, a disappointing opening, overruns, equipment failures, curfews and other incidents as the simulation supports them. A recorded crowd response might justify a later interview or challenge. A sound cue alone cannot establish that reaction.
-4. **Edit the remaining card.** Allow legal changes to order, duration, participants, winners, finishes, match instructions, interviews and announcements before each affected segment begins. Preview the effects on time, finances, advertised attractions, title eligibility, contracts, promises and locked bookings. If 53 minutes remain on the bill with only 43 available, let the promoter trim upcoming bouts, cut an optional interview or accept Stan's revision. Offer paid overtime only where the venue permits it.
-5. **Keep interruptions proportionate.** Stan handles routine matters. Advisory updates leave the show running. For a significant development, offer intervention, Stan's recommendation or delegation. Pause for critical decisions that require the promoter's authority. A quiet show may need no interruption. Let the player hand the rest of the evening to Stan within his authority. Respect existing Play Ahead stop settings without introducing mandatory interactive pauses.
-6. **Preserve a private record.** Keep the original booking, what changed, Stan's advice, the promoter's answer and the actual outcome with any financial or creative consequences. Link the played event to the Territory Record Book. Limit public reports to information spectators or the press could know.
-7. **Resume safely.** Save each pending decision and its answer against the correct event and bout. Restore the same situation on reload. Keep earlier outcomes fixed and apply each payment, injury, title change and other consequence once. Accepting the same decision as Stan under identical conditions should produce the same outcome as delegation.
-
-**Difficulty.** Easy explains the alternatives and likely consequences in detail. Normal gives Stan's recommendation and identifiable risks. Hard shows observed circumstances and known restrictions with less predictive help. Keep legal choices and delegation available at every difficulty.
-
-**Open:** Compare Simulate, Watch and Run the Show on the same starting state with equivalent decisions. Test a quiet night, an injured headliner, a replacement who cannot inherit the original feud payoff, a time shortage and an attempt to alter a completed bout. Save immediately before and after a decision, reload and delegate the rest. Verify that no future result leaks, no choice or transaction repeats and automatic weeks remain uninterrupted by optional show decisions.
-
-### Review 22. Give major feud conclusions a stronger presentation
-
-**Status:** Accepted. Scale the presentation to the rivalry's importance, make it skippable and preserve every ending in the Territory Record Book. Implementation is pending. See 100 and I367. Coordinate with Reviews 15, 16, 20, 21 and 31.
-
-1. **Choose the treatment before the bell.** Give a minor feud a brief results summary. For an established rivalry, add a short retrospective and Stan's assessment. Give a major feud the full retrospective, an enhanced finish and an aftermath. Expand the retrospective for a historic rivalry and feature it prominently in the record book. Use the heat, longevity, championship stakes, audience interest and booking history known going in. A disappointing finish still deserves the coverage the rivalry earned. Keep the treatment independent of eligibility, match ratings and campaign scoring.
-2. **Recall what is at stake.** Before a planned conclusion, use dated Courier clippings, photographs or handbills in the style of 1952 to recall how the feud began, a key encounter, an outstanding grievance and tonight's stakes. Draw on the saved history of this particular feud, including disputed decisions, betrayals, injuries and title changes where relevant. Avoid spoilers. Recheck the participants and stakes after any change to the card. A substitute cannot inherit the original pair's payoff.
-3. **Let the finish breathe.** Build on the existing Saturday presentation. Give the deciding sequence, referee's ruling, recorded crowd response and any title change enough time to register before the next bout. Use only events the simulation established. A sound cue or star rating alone cannot establish how the crowd reacted. Omit missing details and provide a readable version with motion off.
-4. **Explain what the result settled.** Show the official winner and finish, title outcome, feud status, success of the advertised premise or private objective where known, official match rating and applicable campaign result separately. Logan might win by disqualification while Keller keeps the belt. Use the recorded feud outcome to say whether that settled their grievance. Identify the exact bout that counted toward the campaign, even when another bout headlined, changed a title or earned more stars.
-5. **Give Stan a private assessment.** Have him explain what each wrestler gained or lost, whether the loser retained credibility, whether the audience got the promised payoff, whether a return could draw and where each wrestler could go next. Ground his opinions in what he could know at that difficulty. Distinguish observations from judgment. Keep booking instructions and backstage details out of public coverage.
-6. **Keep the ending with the rivalry.** Extend Review 15's permanent file with the retrospective and aftermath. Link the dates, participants, meetings, turning points, championships, highest-rated encounter, decisive match and reason for closure to the original records. Record a feud that faded, was dropped or was interrupted by an injury or departure with its actual history. Leave the decisive match blank if none took place.
-7. **Respect the player's pace.** Simulate gives an expandable written account. Watch and Run the Show include the appropriate presentation automatically and allow the player to skip it. Play Ahead saves it for later without stopping. Opening, skipping or replaying the account must leave results, simulation state and pending decisions unchanged.
-
-**Open:** Compare all four levels, including a major feud with a poor finish. Test a disqualification with the champion retaining, a late substitution, a feud ending without a match and two conclusions on one card. Check the bout and feud links against Review 31's case where the higher-rated match did not settle the feud. Verify no spoilers, invented history or duplicate consequences across all viewing modes, skipping, motion off, older saves and reloading.
-
-### Review 23. Give each town a stronger individual identity
-
-**Status:** Accepted. Give each stop a distinctive starting character, let the promoter discover the audience and allow it to change gradually over a career. Implementation is pending. See 8, 16, 41, 72, 101, 111, D237 and I371. Coordinate with Reviews 00, 15, 19, 24–29 and 34.
-
-**Millbrook coordination.** Check current branches and open work before editing. The [Progress over time design, section 4](https://github.com/jtsmith509/payoff/blob/2e9d03187e759923a02ad68d2180c89af1de3b9f/docs/superpowers/specs/2026-12-14-progress-design.md#4-the-town-card-town-and-hall) proposes adding crowd history, popularity, reputation, feud memories and a four-show trend to the existing venue card in its third release. Share that card and its records. The design's Elks Hall and 2,400 seats are illustrative. The standard circuit uses **Millbrook Armory, 2,500 seats**. Read capacity from the saved town and the Three Saturdays attendance goal separately from the scenario's rules. Keep the existing Armory illustration, [approved visual reference](art/README.md#millbrook-armory) and the Circuit work under 111 coordinated. Reuse work already delivered and check for concurrent changes before starting new art or screens.
-
-1. **Extend the existing booking sheet.** Open the same town and hall from the Circuit, booking and historical records. Keep the next date, capacity, rent, attendance and financial history easy to find. Add a short 1952 promoter's account of local industries, spending power, competing attractions, newspapers and radio, wrestling traditions, regular night and venue character. Link memorable rivalries, local favourites and important houses to the Territory Record Book. Distinguish local colour from established gameplay effects.
-2. **Give the original five stops different starting tastes.** Port Quinlan's Memorial Hall is the metropolitan showcase for big names, championships and heated rivalries. Millbrook Armory's regulars value technical wrestling, competition and decisive results. Fairview Sports Arena favours personalities, spectacle and visiting attractions. Cedar Falls Legion Hall favours physical wrestling and personal grudges. Lone Pine Grange Hall rewards familiar faces, local favourites and enduring heroes. Treat these as tendencies to develop and test. Leave room for other approaches to succeed.
-3. **Model preferences in stages.** Start with the existing crowd rules and local history. Where those rules apply, Millbrook's 1.5× and Port Quinlan's 0.7× scale the finish cost to local buzz alone. The other three start at the ordinary rate. Coordinate technical ability, physical wrestling, showmanship, title prestige, familiarity, novelty, finish tolerance and price sensitivity with 8 and 16. Test moderate effects individually. Avoid counting the same finish, repeated result or attraction twice. Keep ticket sales distinct from reactions after the bell.
-4. **Bring local evidence into booking.** Add an expandable Around the Circuit section when choosing a match, finish or attraction. Show the stops actually playing that card and have Stan flag the most important difference, the evidence and a legal alternative. For example, Millbrook takes a disqualification harder than Port Quinlan. If Keller already escaped Logan in a featured bout there, also explain the repeat risk. Respect the shared road card and separate Saturday date. Link back to the relevant local report without losing the draft.
-5. **Let audiences develop.** Over months and years, let sustained booking, outstanding matches, local heroes, championship traditions and broken promises shape preferences and confidence. Allow changing economic conditions and generations of fans to matter over longer careers. Keep the original character recognisable. Distinguish lasting changes from one week's buzz. Retain dated evidence so later judgments cannot rewrite earlier reports.
-6. **Give the stops a visual history.** Use Millbrook as the first example under 101 and 111. Coordinate street scenes, interiors, seasonal details, local advertising and voices with that work. Build tickets, handbills, clippings, photographs and gate tallies from events that took place in the save. Keep approved reference paintings separate from production assets.
-7. **Support generated territories.** Pair compatible industries, buildings, audiences and local details using the saved territory. A small mill town can have a devoted following and a prosperous city can struggle to fill a hall. Keep names, capacities, art, traditions and mechanical traits consistent. Avoid assigning Millbrook's identity to a different town because it occupies the same route position.
-
-**Difficulty.** Easy gives numerical preferences, economic detail and practical advice. Normal reveals letter grades and Stan's assessments through experience. Preserve the existing four completed visits for the crowd reading. A cancelled date does not count. Hard relies on observed results and limited, fallible advice. Keep recorded facts and confirmed rules legible at every level.
-
-**Delivery order.** Extend the shared profiles with existing data first. Then introduce and balance additional preferences and economic conditions, integrate them into booking advice and finally enable long-term evolution. Preserve older saves under their applicable rules.
-
-**Open:** Compare a clean finish and a disqualification in Millbrook and Port Quinlan, with and without repeat history. Verify that the town sheet, booking advice and I371 report agree. Check a fourth completed visit after a cancellation, all difficulties, a generated second stop, older saves and a long career after reload. Recheck the Three Saturdays visitor route, pricing, eligibility, target and verdict for each supported rule set. Verify the Armory, records and trend appear once and that no new modifier silently rebalances the scenario.
-
-### Review 24. Explain why the same card drew differently in five towns
-
-**Status:** Accepted. Extend Circuit Returns with a weekly Circuit Report, explanations of the draw, local reactions, historical trends and practical advice from Stan. Implementation is pending. Start with reporting only. Preserve attendance, booking rules, campaign scoring and financial balance. See 111, I207, I208, I288, I370 and I371. Coordinate with Reviews 23, 25–29.
-
-1. **Compare the same tour.** Open the report from weekly results and the Books. Group the nights that actually played the same touring card that week. Keep Saturdays and other special events separate. Identify changes of bill, missing stops and cancellations. Never fill a gap with a town's latest visit from a different week. Keep the existing Circuit Returns history available.
-2. **Show the business at a glance.** Give each stop its town, venue, paid attendance, capacity, percentage full, original forecast where available, change from the previous comparable visit, price charged, gross gate, net on the night and local interest trend. Date the comparison and flag price or venue changes. Open the original night report and settlement from the row. Reconcile the figures with the Books and keep weekly overhead separate. A sold-out hall establishes a lower bound on demand.
-3. **Explain the principal differences.** Expand a row to see the strongest supported reasons for that house. Consider population, local popularity, reputation, interest going in, advertised attractions, feud appeal, price, promotion, prior appearances, an earlier closing interview and the seating limit. Distinguish what helped sell the whole tour from what differed between towns. Use local preferences, individual drawing power and audience memories as Reviews 23, 27 and 28 establish their effects. Never credit one wrestler with the entire gate.
-4. **Separate ticket sales from the response after the bell.** Put advance publicity, advertised promises and the factors affecting the draw under At the box office. Put the actual performances, finishes, promises kept or broken, response to the feud and recorded change in interest under After the final bell. A sellout can leave a crowd disappointed. A poor house can see a fine show and leave interest rising. A finish that night cannot explain tickets already sold. Use I371's local result and avoid treating a rise in buzz as a guaranteed return crowd.
-5. **Keep the evidence with the report.** Save the relevant facts and original forecast with the correct week, town and show when the week runs. Preserve them through saving, archiving and reopening. Never rerun the draw, use today's standings to explain an old report or infer a precise loss from a coincidence. Mark gaps in earlier saves. Leave room for ordinary variation and let Stan say when the evidence is inconclusive.
-6. **Recognise patterns over time.** Reuse the town history and four-show direction planned under Review 23 and Progress over time. Flag meaningful growth, decline, recovery, repeated sellouts, local attractions, fatigue and recurring losses despite respectable houses. Compare like dates and distinguish a single disappointing night from a developing problem. Update or retire observations when the evidence changes.
-7. **Give Stan a short weekly assessment.** Lead with the most useful finding, link to the supporting nights and suggest a feasible response. For a declining Millbrook, consider a decisive result, fresh challenger, rested pairing, title defence, price review or special attraction. Respect contracts, availability, finances, commitments, the shared road card and Saturday's separate booking. Link to the appropriate booking or financial control without changing the player's draft. Avoid repeating unchanged advice. Distinguish Stan's fallible judgment from the ledger.
-
-**Difficulty.** Easy gives numerical estimates, detailed comparisons and suggested corrections. Normal gives the principal factors, forecast ranges, trends and Stan's assessment. Hard preserves actual attendance and financial records with limited observations. Respect existing limits on forecasts, scouting and when local reactions become known, including on linked screens.
-
-**Open:** Compare a Port Quinlan sellout and a weak Lone Pine house on the same tour. Check a good gate followed by declining interest, a small crowd with rising interest, a profitable night and a loss despite high occupancy. Test a changed bill, cancelled date, separate Saturday, a first visit, a forecast with only a lower bound and a shortfall with no clear explanation. Verify the figures against each settlement, all difficulties, older saves, reload and Play Ahead. Confirm identical attendance, cash and outcomes with the report opened or skipped.
-
-### Review 25. Explain the full consequences of ticket prices
-
-**Status:** Accepted. Expand the Office's pricing worksheet, town comparisons, break-even figures, historical records and advice. Implementation is pending. Preserve the current pricing model and economic balance. See I259, I286, I289, I292 and I379. Coordinate with Reviews 06, 23, 24, 26 and 29 and the compensation review under 118.
-
-1. **Compare the current and proposed prices.** Put both prices and the difference side by side. Recalculate as the player steps through admission prices without committing a choice, changing the simulation or using a future result. Compare the same scheduled shows, card assumptions and available information at both prices. Keep last week's actual business separate. Show projected paid attendance, gate, concessions, wrestler payoffs, other direct expenses and net from shows at the permitted precision.
-2. **Offer a price worksheet.** Let the player compare several legal prices at once and expand each to see the projected result by town. Show the tradeoffs between filling seats, taking the largest gate and keeping the most cash. Explain when one town's gain is outweighed by losses elsewhere. Keep the existing controls for setting prices. Review 26 will decide whether to allow local exceptions.
-3. **Explain how the money works.** Follow the settlement calculation from paid attendance to gate and concessions, then subtract wrestler payoffs, rent, travel, production and any applicable visiting attraction's guarantee, gate share or agreed fee. Use the career's own contract and hall rules, including direct gate points or the older payoff pool. Use known terms when the card is available. Label estimates and assumptions when the card or payroll is unsettled. Keep weekly guarantees, salaries, overhead and event commitments separate and deduct them once in the weekly reconciliation. Preserve the distinction between covering rent, net from shows and the week's overall cash result.
-4. **Give three break-even figures.** Show how many paid admissions cover the hall alone, the complete night's direct expenses and the combined week's commitments. Include concession income and expenses that vary with the gate where applicable. For a mixed-price week, state the assumed distribution of sales across shows or give the remaining cash requirement. Respect each building's capacity. Flag an unattainable target even at a full house. Distinguish these figures from special event and campaign targets.
-5. **Keep the business and booking advice distinct.** Have the Office explain a higher gate that could leave less cash after concessions and payoffs. Let Stan explain when a larger crowd might help establish a wrestler or build interest, where the simulation supports it. Offer the reasons and uncertainty behind each view. Leave the decision with the promoter unless delegated.
-6. **Retain the admission history.** In the Books and town profiles, record dates, prices charged, changes, attendance, capacity, sellouts, gate, concessions, costs, net and the original forecast where available. Link to the Circuit Report and each night's settlement. Compare like visits over time. Flag changes of venue, show type, advertised attractions or local popularity that complicate a comparison. Never explain an old forecast using later knowledge.
-7. **Respect existing price choices.** Keep the standard road price and the separate Saturday controls. Honour Office pricing, a price set by the promoter and Saturday following the road. An independent Saturday change leaves the loop untouched. A linked Saturday updates with the road. Preserve special event targets, Play Ahead, delegated decisions and older careers with a single price. Forecast only the scheduled nights and count each once.
-
-**Difficulty.** Easy offers detailed numerical comparisons, estimates and Office recommendations. Normal gives ranges, comparative trends, significant risks and professional advice. Hard keeps the historical ledger, known terms, costs and calculable break-even requirements without predicted attendance or profit. Respect the owner's financial management ability and the amount of relevant history. Identify partial coverage, missing records and uncertainty above a sold-out house. Avoid suggesting an exact optimal price.
-
-**Open:** Compare the recorded five-night opening tour at $2.00, $2.25 and $2.50. The move from $2.25 to $2.50 drew 636 fewer customers, added $72 in gate, lost $159 in concessions and added $35.05 in payoffs. Net from shows fell $122.05 despite a $45.62 gain in Port Quinlan. Reconcile the individual nights and weekly costs to the cent. Use this as a historical example. Test forecasts separately from actual outcomes, including incomplete history, repeated sellouts, an impossible break-even, a visiting star, older pay rules, linked and independent Saturday prices, all difficulties and reload. Confirm that previewing or discarding prices leaves the original booking and outcome intact.
-
-### Review 26. Investigate individual town ticket prices
-
-**Status:** Accepted. Keep standard road admission and allow optional town prices, individual Office delegation and independent Saturday pricing. Develop local price sensitivity in a later stage. Implementation is pending. See 56, D199, I289 and I292. Coordinate with Reviews 23, 24 and 25.
-
-1. **Keep one road price as the default.** Add an expandable Admission by Town section to the Office. A promoter who leaves it closed can continue to set one road price with the existing behaviour, forecasts and outcomes. Show each town's effective regular admission and who controls it. Allow a single action to restore standard road admission everywhere without changing Saturday's arrangement.
-2. **Allow three choices at each stop.** Standard follows the road price. Promoter's price holds the specific amount the player chose, even when it happens to equal the current road price. Office managed delegates that town alone. Support any combination, including full delegation. Use the existing 25-cent steps and 50-cent floor. Keep choices between visits and attach them to the saved town so moving a show or changing the route cannot transfer a price to the wrong place.
-3. **Price Saturday separately.** Let Saturday follow the standard road price, follow the host town's regular price, use the Office recommendation or charge a specific special-event price. Show the amount and its source before approval. A moved Saturday follows its actual host where applicable. Preserve the meaning of older Same as the road choices. An independent Saturday price leaves regular admissions alone. Respect older careers with a single weekly price.
-4. **Honour the advertised price.** Keep regular admission stable between decisions. Warn before a substantial increase and identify the first date it can affect. Honour the price already advertised for a show. Make the bill, posters, tickets, handbills, booking confirmation and settlement agree. Retain each night's actual amount in the Books, town history and Circuit Report. Defer any new penalty for changing prices until the basic feature has been tested.
-5. **Show the tradeoff before approval.** Use Review 25's worksheet to compare the existing arrangement, the draft and a uniform road price by stop and across the circuit. Include attendance, gate, concessions, wrestler payoffs, expenses and net where permitted. Count a Saturday and its host's road appearances only when scheduled. Reconcile the figures to Review 24 after the tour. Preserve the same prices through delegation, Play Ahead, saves, imports and replays.
-6. **Give the Office responsibility for admission.** Review delegated regular prices monthly using each town's comparable visits, prices, attendance, sellouts, financial results and known attractions. Respect the owner's financial management ability and gaps in the books. Separate price histories by town and show type so two different prices on the same tour cannot be mistaken for successive price changes. Leave manual choices alone. Let Stan advise on audience and booking considerations. Start with Balanced, weighing profit, attendance and stability. After testing, consider optional objectives to maximise profit, build attendance, maintain stability or develop weaker markets.
-7. **Introduce local sensitivity separately.** Test the controls first with the existing demand curve. Later compare town and card sensitivity with matched starting conditions under 56 and Review 23. Explore Port Quinlan's tolerance for premium events, Millbrook's response to a strong wrestling card, Fairview's interest in entertainment value, Cedar Falls' moderate sensitivity and Lone Pine's tighter household budgets. Treat these as hypotheses to test. Avoid counting differences in capacity, popularity or attraction value twice.
-
-**Difficulty.** Easy offers numerical comparisons, recommendations and warnings. Normal gives forecast ranges, local trends and professional advice. Hard provides actual business records, known expenses and limited judgment. Keep manual pricing, delegation and the source of every effective price available at all levels.
-
-**Delivery order.** Introduce local admission controls, connect forecasts and financial records, add delegated pricing and test its objectives, then assess local price sensitivity. Preserve existing rules for players who use the standard arrangement.
-
-**Open:** Compare the same tour with a uniform price, one exception and full delegation. Recombining the recorded opening tour's settlements at $2.50 in Port Quinlan and $2.00 elsewhere suggests 6,722 paid and $5,486.69 net from shows, up 74 admissions and $189.64 against $2.25 everywhere. Verify the mixed arrangement in an actual run before drawing balance conclusions. Test a manual price equal to the road rate, a subsequent road change, an advertised date, a moved Saturday, all four Saturday settings, monthly review, restoring defaults and older saves. Check Three Saturdays, Television Bids, Channel 6 and Road to December for unintended changes to targets or difficulty.
-
-### Review 27. Make local drawing power visible
-
-**Status:** Accepted. Expand local drawing assessments, performance records and booking advice, then develop persistent local followings and audience fatigue beyond television. Implementation is pending. See 10, 11, 38, 56, 58, 111, D178, I246 and I247. Coordinate with Reviews 14, 15, 19, 23–26, 28, 29 and 34.
-
-1. **Extend the Talent File.** Add Local Drawing Power beside overall Star Power. Show each town, estimated local standing, direction, confidence and most recent appearance. Open the evidence for any assessment. Keep territory-wide Star Power, local recognition, estimated ability to sell tickets, observed audience response, rivalry appeal and freshness distinct. A hated heel can sell tickets. A familiar face or a loud reaction alone proves little about paid demand.
-2. **Keep a record for each town.** Link the first and latest visits, appearances, time away, main events, semi-main events, advertised headline dates, opponents, results, average and best match ratings, championship changes, significant feuds and sellouts to Review 15's Territory Record Book. Show attendance trends for comparable featured appearances. Open each original bill, bout and show settlement where available. Preserve the difference between who was advertised and who appeared.
-3. **Show how much the evidence supports.** Use Unknown, Preliminary, Developing, Established and Outdated. Consider recency, billing, number of comparable dates and variety of opponents. A few advertised main events against different opponents may say more than many opening bouts. Weigh ticket price, venue limits, local momentum, publicity, television, visiting attractions, opponents and other matches on the card. Avoid assigning a show's full house or gate to any participant. A late substitute can earn performance credit without inheriting the advertised attraction's ticket sales. Missing evidence stays unknown.
-4. **Expand Who draws where.** Make the comparison reachable from the Books, Circuit and roster. Sort by town, strongest or rising draws, declines, unusual local strength relative to Star Power, time away and limited evidence. Retain the separate ranking of available main-event pairings and the existing television recognition history. List each pairing once and link it from both wrestlers' files. Show both participants as part of a leading match without assigning either sole credit. Keep live records useful in towns without television.
-5. **Help with a booking.** Show the most relevant local finding beside the wrestler and a town breakdown on request. Compare eligible opponents or alternative matches with the town, price, slot and rest of the card held constant. Distinguish a pairing's appeal from the expected attendance of the whole show. Explain when a popular rival, broadcast, visitor or title match limits what can be learned about one wrestler. Respect the shared road card, Saturday location and current availability.
-6. **Let Stan identify opportunities.** Have him flag a preliminary wrestler attracting unusual local interest, an established attraction who may need time away or a strong pairing with little evidence of independent appeal. Link to the dates behind the observation and offer a booking the promoter can actually make. Respect Stan's knowledge and ability. Avoid repeated advice and preserve the player's opportunity to discover an overlooked performer in Channel 6.
-7. **Develop local followings over time.** In a later simulation stage, let a wrestler build a following in a town without television. Test exceptional performances, significant wins, championships, regional ties, interviews, rivalries, effective heel work, absence, anticipated returns and overexposure. A preliminary wrestler elsewhere could become a genuine headliner in Lone Pine. Balance gains, fading interest and recovery against existing Star Power, television, attraction and feud rules. Coordinate fatigue with Reviews 19 and 28 so one incident cannot earn the same benefit or penalty twice.
-
-**Difficulty.** Easy gives numerical estimates, grades, confidence, trends and suggested opportunities. Normal gives estimated grades, history, descriptive trends and Stan's assessment. Hard gives actual appearance and attendance records, observed responses and limited scouting opinions. Preserve uncertainty and respect the same information limits on every linked screen.
-
-**Delivery order.** Extend existing matchup and television information first. Add individual local records and evidence-based assessments, then booking comparisons and Stan's advice. Keep these steps observational. Introduce and balance persistent local popularity and fatigue separately, preserving older careers under their existing rules.
-
-**Open:** Compare two wrestlers with similar Star Power and different town histories. Test a rookie opening a sellout, a late substitution, two successful dates with the same popular opponent, a different opponent, a long absence and a town outside television coverage. Reverse the order of a top pairing and check both Talent Files. Verify that the Books, Circuit, roster and booking screen agree across difficulties and reloads. Check the reporting stages leave attendance unchanged. Later test a local rise, overexposure and recovery over multiple seasons without an automatic boost in every town.
-
-### Review 28. Expand persistent local crowd memory
-
-**Status:** Accepted. Give each audience a lasting local history, evolving expectations and memories that can build anticipation, wear out or be resolved. Extend awareness through regional media in a later stage. Implementation is pending. See 10, 56, 91, 111, I252, I261, I371 and I375. Coordinate with Reviews 15, 17, 19, 22–24, 27, 29 and 32.
-
-1. **Show what this town remembers.** Add a dated section to the existing town profile. Link each entry to the original bill, match, interview, title record or report. Name the people involved, what the audience learned, whether it still matters and what resolved it or when its influence fades. Retain the history in the Territory Record Book after the effect ends. Keep the short list of active concerns easy to scan.
-2. **Start with the rules in that career.** Reuse Review 19's local finish history, the settled-pairing warning and the current limits on what the player knows. The town's eight-week repeat rule tracks featured winners and clean wins or escapes. Where the settlement rules apply, a clean feud payoff reduces the pair's rematch appeal across the territory, initially by half under the current defaults and fading over 26 weeks unless reopened. Show the correct scope and reason for each effect. Clearing a repeat warning leaves the historical event on file.
-3. **Record significant events.** Include disputed decisions, repeated disqualifications, unanswered challenges, championship victories, outstanding performances, humiliating defeats, betrayals, memorable debuts, advertised returns, substitutions, cancellations and extended absences. Require evidence for each description. A loss alone says little about humiliation. Distinguish the advertised participants from those who appeared and record what actually happened in each town.
-4. **Distinguish anticipation from frustration.** A disputed Keller win over Logan might generate demand for a decisive return in Millbrook. Repeated escapes without progress may exhaust that patience. Consider the crowd, rivalry, prior encounters, significant developments and how much interest remains. Let later events reinforce, resolve or replace an expectation. Avoid a fixed number of matches before every rivalry must end.
-5. **Keep public commitments visible.** Link publicly announced defences, rematches, appearances, title opportunities and stipulations to Review 17's calendar. Track who heard the announcement, the promised date, changes, notice given and eventual delivery. Keep private ideas, firm internal bookings and backstage promises separate. If an injury intervenes, account for the replacement and any later effort to honour the commitment. Reuse the existing advertising and reputation calculations.
-6. **Bring the relevant history into booking.** Give Stan one concise observation with the affected town, supporting dates and a feasible response. Expand to compare all stops on the proposed card. Explain where the same return could sell and where it could frustrate regulars. Respect the shared road card, Saturday location, existing commitments and the promoter's right to choose a legal rematch. Link the original events to the feud, wrestler, title and town files.
-7. **Let the story travel only where it could be known.** Start with the live audience. Later use documented newspaper coverage, radio, television, promotional interviews, word of mouth and travelling fans according to their reach and timing. A championship change in Port Quinlan may reach the territory while a routine Lone Pine opener stays local. Distinguish witnessing an event from hearing about it. Repeated reports of one incident must not create multiple copies of its effect.
-8. **Assign each consequence once.** Before adding any modifier, identify which rule accounts for local repetition, finish tolerance, feud heat, settlement, advertising trust, television exposure, individual drawing power or fatigue. Let the town profile, booking advice, Circuit Report and Courier read the same event. Check that a single disputed finish incurs each intended consequence once and cannot change tickets already sold.
-
-**Timing to test.** Try 2–4 weeks for routine results, 4–8 for disputed decisions, 4–12 for unanswered challenges, 8–16 for outstanding performances, 12–26 for major betrayals and 6–12 months for championship changes. Test gradual fading, reinforcement and earlier resolution. These are starting ranges for experiments. Preserve current eight-week repetition and 26-week settlement tuning pending separate balance tests. Keep historically important records permanently.
-
-**Difficulty.** Easy gives detailed memories, supported effects, recovery dates and remedies. Normal shows descriptive strength, relevant history and Stan's recommendations. Hard keeps actual events, press coverage, observed reactions and limited judgment. Keep the underlying behaviour consistent across difficulties.
-
-**Delivery order.** Consolidate existing information first. Add significant local events and public commitments, then test positive and negative effects, fading and resolution. Integrate local popularity, historical coverage and regional awareness last. Older saves retain their own rules and known history.
-
-**Open:** Give Millbrook and Lone Pine different histories for the same pairing. Check an initial disputed result, repeated escapes, an interview in one town, a decisive return, a clean feud payoff and a later reopening. Test a private plan against an advertised return, injury, replacement, cancellation, rescheduling and eventual fulfilment. Confirm correct timing and scope before and after a local broadcast or newspaper report. Verify fading and expiry, permanent history, no duplicate effects after reload or Play Ahead and unchanged simulation results during the reporting stage.
-
-### Review 29. Expand Stan Colter's analytical advice
-
-**Status:** Accepted. Make Stan a persistent, fallible professional adviser who understands the promotion, remembers decisions, offers independent opinions and follows up on results. Implementation is pending. Build on 91 and I336. Coordinate with Reviews 04, 05, 13–19, 21–28, 30, 32 and 33.
-
-1. **Work from a shared record.** Give Stan, Home, the Office, the Courier and the relevant files consistent facts about results, attendance, finances, the roster, injuries, availability, local interest, rivalries, championships, commitments, contracts, plans and campaign deadlines. Limit each speaker to what they can know or disclose. Keep private plans and backstage details out of public coverage. Recheck dates, available actions and the current card before offering advice. Retire recommendations tied to a replaced booking or an objective that has closed.
-2. **Use the existing correspondence and Home screens.** Keep Review 04's takeover and monthly Booker's Reports, including its first-month rule. Offer up to three unsolicited strategic observations on Home in a week when there is something worth saying. Allow quiet weeks. Give contextual advice while booking, assess important outcomes after shows and revisit major decisions in the season review. Send urgent correspondence separately when waiting could jeopardise an event, opportunity or commitment. Reuse existing calls and letters for the same issue. Keep routine advice dismissible and out of the way of the demo's first decision and Play Ahead.
-3. **Prioritise what the promoter can act on.** Lead with threats to advertised events and binding commitments, then irreversible deadlines, serious financial or roster concerns, time-sensitive creative opportunities, developing trends and general suggestions. Look for developing or declining talent, weak roster depth, a shortage of challengers, a feud approaching its peak, falling local gates, overexposure, an expensive attraction, expiring deals, locker-room concerns, overlooked television performers and a major card lacking a headliner. Use only evidence the game records. Group related concerns such as several underpaid wrestlers. Keep an imminent departure distinct. Suppress unchanged or dismissed advice until the circumstances materially change.
-4. **Explain the judgment.** State the observation, evidence, likely consequence, uncertainty and a feasible alternative. Link to the relevant dated records and the exact decision, preserving drafts. Stan may challenge a legal choice, acknowledge its possible purpose and accept an override. For example, he might question giving Rourke another win while Logan is gaining support, yet recognise a need to protect next month's attraction. Never quietly edit a booking or turn advice into a mandatory action.
-5. **Offer Ask Stan.** Start with structured, situation-specific questions answered from the simulation. In a Talent File ask about potential, readiness to headline, strongest markets, opponents, value and development. In a feud ask about timing, finish, location and the loser's future. On a card ask about the headliner, workload, promises, weak spots and changes. In the Office ask about losses, affordability, costly talent, troubled towns and next month's priorities. Show applicable questions and acknowledge gaps in the evidence. No external conversation service is required.
-6. **Keep a dated advice history.** Record what Stan recommended, the facts available then, what the promoter actually chose and the subsequent relevant results. Link any follow-up to the original note. Distinguish acting on the advice, choosing another course and a plan becoming impossible. Let Stan acknowledge a good result, revise a mistaken judgment or say when it is too soon to tell. Avoid crediting a single decision for a whole show's performance. Keep past advice readable with obsolete actions disabled.
-7. **Keep distinct professional voices.** The Office handles cash, contracts, payroll, pricing, costs and sustainability. Stan advises on matchmaking, audience response, creative direction, development, morale, champions and future attractions. They can disagree on whether to retain an expensive veteran while a replacement develops. Give them the same contract terms and cash figures. Write brief, varied observations in the voice of a 1952 territory booker. Keep internal formulas out of his dialogue.
-8. **Make professional judgment fallible.** Reuse staff attributes and estimates for talent evaluation, matchmaking, crowd judgment, development, rivalries, locker-room handling, business sense and long-term planning. Let mistakes arise from uncertain evidence and imperfect judgment. Keep verified results, accounts, legal choices and deadlines accurate. Preserve the identity of the adviser who gave each opinion so a future change of booker can be supported without rewriting history.
-
-**Difficulty.** Easy explains tradeoffs, visible figures and concrete corrective actions. Normal offers professional opinions, evidence, estimates, alternatives and risks. Hard gives concise observations and limited predictions from known facts. Keep the booker's underlying ability independent of difficulty. Check linked screens and Ask Stan for hidden information.
-
-**Advisory preference.** Offer Full for all relevant observations and contextual help, Standard for monthly reports and significant weekly developments, Limited for monthly reports and urgent concerns, and On request for advice primarily through Ask Stan. Keep essential notices, mandatory decisions, contractual deadlines and critical warnings available at every setting. Changing advice preferences leaves delegated authority and simulation outcomes intact.
-
-**Delivery order.** Establish consistent facts first. Integrate reports and contextual advice, add Ask Stan, then introduce decision history, follow-ups and disagreement. Expand professional competence and personality last. Keep hiring and replacing bookers for a separate decision.
-
-**Open:** Follow Logan through a recommendation, acceptance or override, several Millbrook appearances and a follow-up with good, poor or inconclusive results. Test a quiet week, competing concerns, grouped pay complaints, a contract ending before the Classic, a changed main event and a July campaign with no December objective. Check takeover at a month boundary, a dismissed observation, every difficulty and preference, Play Ahead, save and reload and switching careers. Verify no duplicate or stale notices, hidden information, lost drafts or changes to results from merely reading advice.
-
-### Review 30. Improve historical financial comparisons
-
-**Status:** Accepted. Add comparative statements, town accounts, financial ratios, historical charts, business analysis and permanent annual reports to the Books. Implementation is pending. Keep the economic simulation and balance unchanged. See 9, 32, 42, 118, I288, I361 and I380. Coordinate with Reviews 15, 23–27, 29, 33 and 35.
-
-1. **Compare periods side by side.** Add Comparative Statements to the existing Books in the style of a 1952 accounting ledger. Offer successive weeks, months and quarters, the same month last year, year to date against the equivalent period last year, two completed seasons, rolling 4, 13, 26 or 52 weeks and two custom periods. Use the game's 4–4–5 calendar. Show actual dates, weeks, performances, major events and available seats on each side. Flag partial periods, missing records and differences in the mix of events. Show totals and comparable averages per week and per performance.
-2. **Prepare a profit and loss statement.** Compare gate, concessions, television income and other receipts with guarantees, wrestler payoffs, visiting attractions, staff salaries, rent, travel, production, advertising and other expenses. Show both periods, the change and links to the underlying settlements or transactions. Keep amounts in cents through aggregation. Make the dates, selected filters and figures readable on phones and preserve the comparison when returning from a source record.
-3. **Reconcile profit and cash.** Distinguish gross revenue, direct net from shows, operating profit and cash movement. Explain exceptional transactions and the timing of commitments such as the December budget. Show opening cash, actual inflows and outflows and closing cash. Count each weekly cost once, including payoffs already included in nightly settlements. Use the actual accounting treatment in the save. Identify any unclassified balance or unavailable breakdown instead of manufacturing a category.
-4. **Follow the money by town and event.** Filter by town, venue and event type, including touring dates, Saturday spectaculars, championship events, annual flagship shows, visiting attractions and television dates. Count each performance once when filters overlap. Show attendance, seats, sellouts, average paid price, gate, concessions, direct costs by category, direct profit or loss, profitable dates and average profit per show. Keep shared weekly overhead and guarantees separate from individual town results. Explain any future allocation assumptions explicitly.
-5. **Explain the ratios.** Include revenue per paying customer, profit per show, payroll as a share of revenue, venue cost as a share of gate, operating margin, occupancy, each town's share of revenue and weeks of cash remaining at a stated loss rate. Define each calculation and its scope. Divide total attendance by total seats available for occupancy and gate by paid admissions for average ticket price. Handle zero denominators and profitable periods without misleading percentages or cash warnings.
-6. **Have the Office explain material changes.** Identify the main contributions from admission prices, attendance, show count and mix, roster costs, renewals, visitors, promotion, venue costs, television and exceptional commitments. Show how the figures add up and link to the relevant nights. Distinguish arithmetic from a judgment about customer behaviour. Let Stan address the booking implications under Review 29. Avoid repeating unchanged observations.
-7. **Extend charts and dated tables.** Chart cash reserves, revenue, expenses, profit, attendance by town, payroll, admission, venue profitability, revenue composition and sellouts. Mark relevant title changes, visiting dates and television deals. Let the player open the event and compare periods on either side. Avoid attributing a financial change to an event solely because the dates coincide.
-8. **Retain historical accounts.** Audit what is kept when weekly reports are archived. Preserve weekly summaries, monthly and annual statements, individual settlements, prices, payroll, significant commitments, opening and closing balances and available original forecasts. Respect information limits and gaps in older saves. Derive totals from the recorded facts without rerunning the simulation. Keep the history through reload, long careers, closure and folding.
-9. **File an annual assessment.** Coordinate with Review 33. Summarise annual revenue, expenses, profit or loss, cash movement, strongest and weakest markets, most profitable show, costliest attraction, roster cost changes, comparisons with prior years and concerns for the coming season. Retain each statement in the promotion's history.
-
-**Difficulty.** Give all players full access to recorded accounts. Easy adds detailed explanations, highlighted trends, ratios and suggested corrections. Normal adds selected comparisons and professional observations. Hard keeps the historical records with limited interpretation and predictive assistance.
-
-**Delivery order.** Establish historical data coverage and reconciliation first. Build comparative statements, then town accounts, filters and ratios. Extend charts and Office analysis before integrating the annual reports. Evaluate economic balance separately.
-
-**Open:** Reconcile a complete week to the cent, a town to its night reports and a month spanning a major event to its weekly accounts. Compare the recorded Weeks 47 and 48, when paid attendance fell from 8,607 to 8,511 while gate fell from $18,214 to $14,894.25. Explain the different admission prices and Saturday mix. Check a four-week month against a five-week month, partial first and last years, unequal capacities, overlapping filters, a cancelled show, zero revenue, a one-time budget commitment and a legacy save with missing detail. Verify chart and table agreement, archival continuity, reload and no change to simulation outcomes.
-
-### Review 31. Clarify campaign victory and defeat explanations
-
-**Status:** Accepted. Lead with the verdict and objective scorecard, then offer an optional campaign review, Stan's assessment, turning points, accomplishments and a permanent comparison of attempts. D integrated the Review 05 evidence from Version 252 into the local final scorecards. Preserve scoring, difficulty, campaign balance and unlock requirements. See 32, 91, 99, I369 and the Progress over time design. Coordinate with Reviews 05, 15, 17, 22, 29, 30 and 33.
-
-1. **Put the reason before the poster.** Show the outcome, decisive reason and scorecard ahead of the commemorative artwork. Make the verdict understandable in a few seconds on desktop and phone. Keep the detailed review optional. If the promotion folded, give the date and financial reason first. Preserve the save warning, export and exit controls.
-2. **Use the same objectives as Goals.** For every campaign show the requirement, actual result, margin, status and link to the decisive record. Read thresholds and comparison rules from the current save and use the game's official verdict. Keep exact cents, paid admissions and official ratings when they decide the outcome. Distinguish meeting a minimum from needing to exceed it. Show every required condition, lead with a winning alternative when any route suffices and keep shared requirements separate. An unused route is not a failed objective. Show an achieved route even if a mandatory condition blocked victory.
-3. **Name the match that counted.** In Road to December, show the best qualifying feud conclusion at the Classic with its participants, official rating, target and margin. Explain why a higher-rated headliner was ineligible. If the same bout did both jobs, show it once with both distinctions. Let the player inspect all qualifying bouts and preserve the judge's ordering on a tie. Distinguish no qualifying bout, an unrated one, a show that did not run and a missing historical record. Label the critic's opinion separately wherever shown. Keep the official verdict consistent across Goals, results, the Courier, records and historical comparisons.
-4. **Offer Review the Campaign.** Explain defining moments, strong decisions, setbacks, financial developments and opportunities that were still open at the time. Let players follow a dated timeline of manual decisions, delegated calls and actual outcomes to the relevant booking, show, financial statement or report. Reuse the turning points and decision history in Progress over time. Distinguish a personal plan from a scoring requirement. Never promise that another booking would have won.
-5. **Give Stan a closing assessment.** Draw on Review 29's dated recommendations and what the promoter actually did. Have Stan recognise decisions he made or recommended when work was delegated. Let him explain the creative tradeoff and acknowledge uncertainty. In the reviewed loss he might question relying on one feud conclusion when two programs could have been prepared. Keep his interpretation separate from the official reason.
-6. **Recognise accomplishments in either outcome.** Use supported records of exceptional houses, profit, memorable matches, championship reigns, developing wrestlers, financial recovery or local growth. Link to the underlying evidence. Keep these achievements separate from the verdict and unlocks.
-7. **Preserve attempts and replay choices.** Keep the campaign, territory, difficulty, applicable targets, result, decisive matches, attendance, closing cash and accomplishments for each completed attempt. Compare like attempts and flag changes in conditions. Allow replay with the same campaign and territory, another territory or another difficulty. Retain access to the final card, financial statements, timeline, save or export and main menu. Reloading a verdict must not duplicate the attempt or alter its history.
-
-**Difficulty.** Explain the full factual result and exact margins at every level. Easy adds detailed opportunities and replay suggestions. Normal adds turning points, Stan's assessment and broad strategic observations. Hard keeps the evidence and limited commentary without prescribing a solution or revealing hidden forecasts.
-
-**Delivery order.** Standardise the verdict and scorecard first. Add detailed explanations and supporting records, then the optional review, accomplishments and Stan's assessment. Integrate permanent campaign history and replay comparisons last.
-
-**Round 3 · D.** The delegated Hard loss explains which bout earned 2.25★ against 3.25★ required, separate from the 3.75★ headliner. The scorecard precedes the poster. Check 322 passed for the three difficulties, keyboard return, opening the bout, exact margins, alternative routes, folding and a missing report. The judge and unlock rules are unchanged.
-
-**Open:** Keep the 4,000-seat sellout, $33,045.34 gain and 2.25★ qualifying payoff as the delegated loss regression. Retain the controlled four-star Condor–Radford main event and tied official ratings. Verify the same award and outcome when comparing later releases. The optional campaign review, Stan’s assessment, turning points, accomplishments and permanent comparison of attempts remain open.
-
-### Review 32. Expand the Port Quinlan Courier
-
-**Status:** Accepted. Develop **The Port Quinlan Courier** into a weekly sporting paper with continuing stories, recurring writers, regional coverage, permanent editions and a personal scrapbook. Explore the influence of the press on the business in a later stage. Implementation is pending. See 12, 27, 99, 101, 107, 111, I370 and I374. Coordinate with Reviews 00, 15, 22–24, 27–31 and 33.
-
-1. **Give each Sunday a front page.** Lead with the week's most newsworthy development, a short account and a link to the evidence. Keep the full circuit in Around the Territory, with At Ringside for individual bouts. Retain the actual opponents, substitutions, counts of distinct decisions on the road, Saturday's separate results and the finish that stood. Add Championship Corner, Wrestlers in the News, From the Record Book and Next Week's Attractions when there is material. Preview only announced attractions. Allow a quiet week to produce a short paper and keep Continue easy to reach.
-2. **Separate public news from the promoter's report.** Write about wrestling as a competitive sport. Report official decisions, witnessed incidents, public challenges, announced attendance and acknowledged injuries. Attribute criticism, disputed calls and predictions to the writer. Keep planned finishes, private motives, heat, forecasts, internal ratings, medical details, negotiations, backstage incidents and accounts in a clearly separate Office report. Move existing private feedback there and retain its difficulty limits. Draw both accounts from the same dated evidence. Keep the proposed dirt sheet in backlog 27 separate.
-3. **Follow a story as it develops.** Link a challenge, interview, disputed finish, return engagement and eventual settlement to the relevant bouts and earlier editions. Recall the last development in a sentence, explain what changed and leave an open question where warranted. Choose the lead by significance, local interest, historical importance and recent coverage. Use varied, authored wording and stable selection rules. Avoid repeating a lead without new evidence, inventing quotes or giving away an unannounced booking. No external writing service is required.
-4. **Give the paper regular contributors.** Develop a veteran sports editor, wrestling correspondent, sceptical columnist, technical critic, local correspondents and ringside photographer. Give each a recognisable interest and voice. Let The Sporting Column argue for a contender, question a champion's form, spot overlooked talent or revisit an earlier prediction. Writers may disagree about the merits of the same decision. Keep the official result intact and identify a critic's assessment as opinion.
-5. **Make the paper feel local to 1952.** Use a masthead, date, volume and issue number, cover price, bylines, period type, narrow columns, captioned black-and-white photographs and boxed advertisements for promotions and fictional local businesses. In Letters to the Editor, let individual fans react to recorded events, admission prices or a champion's conduct and ask for a return match. A letter represents one reader. Keep the reading order clear in a single column on phones. Give exceptional occasions such as a title upset, record crowd, retirement, anniversary, the Classic or the year's end a special edition when justified.
-6. **Preserve each edition as published.** Save the dated issue, article text, headlines, bylines, names, captions, image references and links to the underlying records at publication. Keep these through weekly report compaction, save and reload, later name changes, retirement and closure. Publish a correction in a later issue without rewriting the original. Mark gaps in older saves. Search by date, wrestler, title, rivalry, town, venue, event, article type or milestone. Link both ways with the Territory Record Book, wrestler and town files, title histories and annual summaries.
-7. **Let the player keep a scrapbook.** Bookmark an issue or clip a headline, article, photograph, advertisement, handbill or title notice. Keep its source and date, add private notes and organise clippings by wrestler, feud or season. Coordinate with the Circuit memorabilia in 111. Consider printing or sharing a selection later, exporting only public material and excluding notes and Office records by default.
-8. **Develop regional coverage in stages.** Begin with local reports from Millbrook, Fairview, Cedar Falls and Lone Pine. Reflect each town's history and interests in the stories its correspondent follows. Coordinate Millbrook with 101 and 111. Later consider separate regional publications with their own priorities. Start with reporting alone. Before introducing any business effect, test how circulation, reach and timing could affect recognition, rivalry interest, public pressure, advertising and trust under Review 28. Check that news of a result never awards the original crowd response twice.
-
-**Delivery order.** Separate the public paper and private report first. Add continuing stories and permanent editions, then contributors, columns, advertisements and letters. Connect the searchable archive, scrapbook and historical records. Develop regional editions before testing any effect on the simulation.
-
-**Open:** Follow Earl Radford and Midnight Condor across the December 7, 14 and 21, 1952 editions. Check Radford's five disqualifications, Condor's five wins by dirty tactics the next week, then Radford's four road victories and clean 18-minute win before 4,000 at the Lamplight Classic. Verify each issue knows only what was public by press time. Test an unannounced substitute, a quiet week, an undisclosed injury, differing critic and official assessments, a correction, phone reading and a private scrapbook note. Reopen the same issues after eight weeks, a title change, a departure, reload and a long career. Check gaps in old saves and confirm that the first release leaves business results unchanged.
-
-### Review 33. Create memorable end-of-season summaries
-
-**Status:** Accepted. Expand the existing annual review into a year-end Courier, permanent yearbooks, career honours, private business reports and Stan Colter's annual assessment. Implementation is pending. See 32, 42, 98, D135, I363 and I380. Coordinate with Reviews 14, 15, 27–32 and 34 and the [approved year-end edition design](https://github.com/jtsmith509/payoff/blob/2e9d03187e759923a02ad68d2180c89af1de3b9f/docs/superpowers/specs/2026-12-14-progress-design.md#7-the-season-look-back-the-couriers-year-end-edition) on the progress-over-time branch.
-
-1. **Publish a special year-end edition.** At the close of Week 52, lead with **The Port Quinlan Courier — 1952 Year in Review**, using the actual year. Choose a defining story from the season's recorded developments. Give it a front page with a photograph or clipping where available, then short retrospectives, championship history, the largest crowd, the Classic and annual honours. Preserve the current comparison with the previous year and the option to continue immediately. Keep confidential material in the Office under Review 32.
-2. **Recognise achievement in the ring.** Select **Wrestler of the Year** for sustained prominence, championship accomplishments and performances. Keep **Most Improved Wrestler** on the existing measure of genuine improvement of at least one point over ten or more bouts since the first assessment that season. A revised scouting estimate alone earns nothing. Give **Breakthrough Wrestler** to a performer who progressed from preliminary bouts to repeated featured appearances. Judge **Rivalry of the Year** by sustained interest, peak heat and the quality of the resolution. Link each selection to its decisive dates.
-3. **Distinguish two match honours.** Award **Match of the Year** to the highest officially rated individual bout in any position. Give **Critics' Choice** to the highest ringside critic's rating. This refines the earlier edition design. A bout may win both. Exclude missing ratings from the affected award and never substitute one scale for the other. Keep private scores out of the paper. Preserve official campaign scoring under Review 31.
-4. **Recognise the box office and the audience.** Use Review 27's comparable advertised appearances for **Biggest Draw**. Compare **Attraction of the Year** candidates across documented visiting engagements, accounting for opponents, venue, prices and other draws. Select **Most Popular Wrestler** and **Most Hated Wrestler** from sustained favourable and hostile responses respectively, where recorded. For **Town of the Year**, compare average crowds on comparable dates in the first and last quarters of each town's shows. Show the samples and flag capacity or schedule changes. Avoid awarding one wrestler the full gate or treating a scripted role as proof of a crowd's feelings.
-5. **Make selections explainable.** Define and test eligibility, minimum evidence and ordering for each award before release. Allow joint winners on an exact tie. Leave an honour unawarded where evidence is insufficient. Give a short reason for each selection, link to the supporting records and keep the same winners on reload. Use only public evidence in the Courier and respect difficulty limits in the Office.
-6. **Tell the season in order.** Link championship changes, record crowds, upsets, controversial decisions, debuts, departures, retirements, career milestones, rivalry conclusions, promotional gambles and major television or territorial developments to their original matches, cards and editions. Include setbacks where the record supports them. Let the player step from each moment to the relevant wrestler, feud, town or promotion file and return to the same place.
-7. **File a private annual report.** Reuse Review 30's accounts for the highest direct profit on a show, largest actual loss, greatest shortfall against a recorded pre-show forecast, best supported investment return, strongest and weakest comparable markets and significant cost changes. Show the basis of each comparison. Retain the previous review's gate, payroll, renewals, profit, cash, Prestige, plans and roster comparisons. Keep unavailable figures distinct from zero. Have Stan assess accomplishments, missed opportunities, developing talent, unresolved issues and priorities for next season within his knowledge and the difficulty rules under Review 29.
-8. **Keep a permanent yearbook.** Open any completed season from the Books and the Territory Record Book. Preserve the published edition, photographs, awards, title history, dated highlights and linked private report as they stood at the close. Index the roster, towns, feuds and records. Link each honour to the recipient's file and list past winners, repeat winners and consecutive awards. Later departures, retirements, name changes and broken records must leave previous editions and honours intact.
-9. **Support every run length.** Offer **Season So Far** from Home and the Books, showing emerging stories, records and provisional contenders. Finalise once at year-end or the close of a shorter run. Label partial periods by dates and weeks played, compare equivalent spans where possible and avoid claiming a full year's results. Give short campaigns a retrospective alongside their verdict, Promotion Mode annual editions and a career retrospective at closure, and Sandbox an ongoing archive. If the promotion folds early, preserve the final partial period and explain the closure.
-
-**Delivery order.** Extend the planned edition and existing review together. Add award rules and linked highlights, then the private report and Stan's assessment. Connect permanent yearbooks, career honours and the final retrospective. Keep the existing simulation, campaign verdict and unlock rules unchanged.
-
-**Open:** Check different official and critic winners, a shared winner, a tie, an unrated bout, a late signing below the improvement threshold, a short visiting engagement and a town with too few comparable dates. Test a profitable show that missed its forecast, a missing forecast and a season without a loss. Compare two full seasons, a short campaign and an early closure. Verify links and unchanged winners after a departure, a new record, report compaction, Play Ahead, export and reload. Check the final career year, a long Sandbox save, older saves with gaps, phone reading and private information on every difficulty.
-
-### Review 34. Improve wrestler history and statistical records
-
-**Status:** Accepted. Extend the Talent File and Territory Record Book with career statistics, searchable results, comparisons, earnings, career timelines, alumni and linked historical records. Implementation is pending. See 9, 35, 42, 106, 118, D162, I200, I221 and I380. Coordinate with Reviews 07, 10, 14, 15, 23–30 and 32–35 and the [wrestler card design](https://github.com/jtsmith509/payoff/blob/2e9d03187e759923a02ad68d2180c89af1de3b9f/docs/superpowers/specs/2026-12-14-progress-design.md#3-the-wrestler-card).
-
-1. **Add Career Record to the Talent File.** Keep recent results handy. Offer this season, previous seasons, a date range and the full recorded career. Show bouts, wins, losses, draws, no contests, main events, title challenges, reigns, defences, average and longest duration, biggest crowd headlined, sellouts headlined and peak Star Power with its date. Keep official and critic averages, best matches, four-star-or-better counts and five-star counts separate. Show the denominator for each rate, exclude unrated bouts from rating calculations and distinguish verified career history from the first appearance on the promotion's books.
-2. **Extend the searchable match ledger.** Sort and filter by date, event, town, venue, opponent, card position, match type, stipulation, title stakes, winner, finish, duration, each rating, attendance and rivalry. Group tour dates into an expandable row and preserve every individual result. Count a five-night tour as five bouts for a wrestler who worked all five. Credit substitutes with the nights actually worked. A multiple-fall bout counts once. Use the existing run, week, night and card position to distinguish performances even when a booking ID repeats. Preserve names as billed and link by wrestler ID where known.
-3. **Open the head-to-head record from either file.** Show each side's victories by finish, clean and dirty wins, disqualification losses, draws, no contests, championship results, first and latest meetings, average and best ratings, largest crowd and every feud. Switch between all encounters and one feud, including matches outside any feud in the full record. Opening a result from either side must reach the same bout and full card.
-4. **Give every champion a résumé.** Link to the existing title lineage. Show titles held, number of reigns, combined time as champion, longest and shortest reigns, defences, unsuccessful challenges, changes of champion, vacancies and highest-rated title bout. Open each reign from its winning match through every defence to its end or the current date. Identify an ongoing reign and the recorded reason for a vacancy.
-5. **Compare opponents.** List frequent opponents, best and worst win records, highest-rated and most commercially successful pairings, longest rivalries and opponents never beaten or never beaten cleanly. Show the number of meetings, the period and relevant dates. Require meaningful samples for rankings. Keep the entire card's attendance and gate distinct from evidence about an advertised pairing.
-6. **Compare towns and venues.** For each location, show appearances, victories, main events, title bouts, average ratings, crowds, sellouts headlined and changes in local drawing power. Use Review 27's evidence and confidence levels. Distinguish billing from actual appearances and show attendance from the demand attributable to one wrestler.
-7. **Keep streaks and milestones.** Track winning, losing, unbeaten and clean-win runs, consecutive main events, successful defences and sellouts headlined. Define which appearances qualify and whether a draw, disqualification or no contest ends, extends or leaves each streak alone. Share the dated firsts and the 100th, 250th, 500th and 1,000th bouts with Reviews 07 and 14. Link them to the Courier, timeline and yearbooks without duplicate announcements.
-8. **Retain private earnings.** Record original terms, weekly guarantees or retainers, nightly payoffs, raises, renewals, annual and cumulative earnings, largest payday, average per appearance and total cost to the promotion. Preserve actual payments when the week settles, before the eight-week check history rolls off. Count each payment once, including a check also kept as a souvenir. Reconcile against Review 30's accounts and coordinate with the separate pay overhaul in 118. Mark incomplete coverage in old saves. Keep individual pay out of public clippings and exports of public records.
-9. **Build a chronological career timeline.** Combine signings, debuts, changes of alignment, injuries, returns, title changes, major feuds, personal milestones, honours, departures and retirement with dated photographs, handbills and newspaper coverage. Link to Review 14's development charts and Review 33's yearbooks. Restrict confidential details to the Office.
-10. **Compare two wrestlers side by side.** Select a season, date range or comparable stage such as each wrestler's first year with the promotion. Include ability, experience, development, drawing power, championship accomplishments, match quality, earnings and results. Use the assessments available at the time, respect scouting limits on every difficulty and label incomplete periods.
-11. **Expand historical leaderboards.** Filter by season, decade, custom range or all recorded history. Rank victories, appearances, main events, average ratings, four-star and five-star bouts, title reigns, successful defences, longest reign, sellouts headlined, private earnings and annual honours. Publish sample requirements for averages and percentages. Show joint ranks for ties and link every entry to its supporting record.
-12. **Maintain an alumni directory.** Retain regulars, visiting attractions, released and retired wrestlers. Keep recorded arrival and departure dates, separate engagements and the same identity on return or a change of ring name. Do not merge namesakes or assign ambiguous older results to a wrestler without evidence.
-13. **Connect the Territory Record Book.** Follow Review 14's ProFightDB homage through linked records using original PAYOFF layouts, wording, artwork and simulated history. Follow a wrestler to a bout, full event, venue, previous cards, another wrestler, title lineage, rivalry and Courier coverage. Preserve filters, sort order, expanded dates, focus and scroll position on return. Use legible 1952 office ledgers, almanacs and index cards, including on a phone.
-
-**Delivery order.** Start with reliable individual results, identities, payment retention and a searchable ledger. Add career summaries, head-to-head records, reigns and location comparisons. Then connect the timeline, honours, alumni, side-by-side comparisons and leaderboards. Leave booking, scoring and salary rules unchanged.
-
-**Open:** Trace a five-night tour with one replacement from both opponents' files. Verify four appearances for the original wrestler, one for the substitute and five for their opponent. Reconcile two distinct feuds and an intervening bout. Test a draw, no contest, disqualification, multiple falls, missing rating, shared rank, vacancy, name change, namesakes, departure and return. Compare earnings with settled checks beyond eight weeks and confirm a saved souvenir adds nothing twice. Recheck links, totals, filters and private information after Play Ahead, compaction, export, reload, career closure and an older save with gaps.
-
-### Review 35. Review mobile usability throughout the game
-
-**Status:** Accepted. Audit and improve phone and tablet play, including one-handed booking, navigation, reading, interruption recovery and long-career performance. Make mobile usability a continuing acceptance criterion for new work. B fixed the locked booking row locally. The separate save label added a third line on desktop and moved the first billed bout to 451.58 px. On `dfac4573f` the status sits beside the date from 1280 px up. The unchanged check 125 passed at 437.84 px. Browser check 260 passed at all nine sizes. The booking row passed both full release suites locally. The Books repair passed at 11 widths in both themes, plus year-end and Channel 6 checks. The separate Version 253 build also passed the focused booking and Books checks with the new introductions present. I395 covers the Office price buttons, view tabs, View feud, night reports and the Top star name. Circuit returns passed the Version 258 retest at 768 px. I396 (Version 263) covers audit findings 5–9 and 11. Browser checks 480–487 cover the keyboard simulation, returning from files and panels, Books focus and Feuds on tablets. Build on 78, 97, 102, 116, I344, I360, I361, I366, I373, I376 and I382. Coordinate with Reviews 01, 02, 30, 32–34, 35A and 36.
-
-1. **Audit complete playing sessions.** Walk through the splash page and demo, new game, draft, Office decisions, roster management, guided and manual booking, simulation, results, the Books, Talent Files, saving, loading, annual review and campaign completion. Test portrait phones at 320 × 568, 360 × 800, 390 × 844 and 430 × 932, landscape phones at 667 × 375 and 844 × 390, and tablets at 768 × 1024 and 1024 × 768. Check both themes, larger text, zoom, browser bars and display cutouts. Record build, device, browser, dimensions, steps, screenshot, expected and actual behaviour and severity for each reproducible issue. Verify earlier fixes before reopening them.
-2. **Keep navigation within reach.** Measure how much playable space remains beneath the header and above the shared action bar with browser controls visible. Keep the date, cash, current section, pending decisions and one clear primary action easy to find. Test a more compact header during long reads if space is tight. Keep the demo button visible on the splash page and prevent fixed controls from covering the last row, focused input or confirmation.
-3. **Support one-handed booking.** Show the bout's position, opponents, finish, duration and stipulation together with access to the card overview. Keep Previous, Next and wrestler replacement within reach. Preserve valid selections when moving between steps or consulting a file. Retain the quick main-event call, the booker's proposal and full manual control. Make clear which card will run and when a broadcast decision follows. Verify a second tap cannot accidentally run a week, skip a decision or commit a duplicate action.
-4. **Give tablets their own layout.** Try a roster beside a Talent File, a card beside the bout editor and a ledger beside a selected settlement. Use two panels when the available width supports both. Collapse to a single view in narrow windows and preserve the selected row, draft and scroll position through rotation or resizing. Test touch, external keyboard, pointer and split-screen use in both orientations. Keep the same gameplay choices on phone, tablet and desktop.
-5. **Make statistics usable on a small screen.** Extend the existing phone rows, Filters, Sort, Compare and Books navigation to new statements, career records, yearbooks and leaderboards. Show the essential figures first, let the player choose comparison statistics and expand details, and keep complete records accessible. Avoid page-wide horizontal scrolling or any need to pan sideways to reach an action. Give charts a readable table or text alternative.
-6. **Preserve the route back.** Follow a filtered roster through a wrestler, match, event, venue and earlier card. Close or go back one view at a time, restoring the search, filters, sort, season, expanded dates, scroll position and keyboard focus. Keep Close reachable throughout a long file. Test browser Back with nested views and ordinary navigation out of the game once the views are closed.
-7. **Check every touch target and reading surface.** Extend the 44 × 44 CSS pixel tap area to menus, number controls, finishes, sort options, calendar dates, record links and dismiss buttons. Separate destructive actions from frequent taps. Maintain visible keyboard focus and at least 4.5:1 text contrast in both themes. Reflow the Courier, letters, reports and yearbooks into a single reading column on phones. Allow larger type and tap-to-enlarge photographs, card backs and memorabilia. Retain PAYOFF's 1952 design.
-8. **Recover gracefully from interruptions.** Test a phone lock, incoming call, app switch, prolonged suspension, rotation, virtual keyboard, refresh and temporary network loss during drafting, booking and week advancement. Keep the active field and action visible. Return to the last safe step with the unfinished work that was saved. If the browser discarded unsaved changes, explain what survived and offer the available recovery choices under Review 36. Resume a completed week exactly once. Check offline capabilities separately under Review 35A.
-9. **Measure performance as a career grows.** Compare first launch, resume, save time and size, memory use, list scrolling, image loading and archive searches on new and mature saves. Include a final-year promotion and a long Sandbox run on a lower-powered phone. Load historical images and expanded records on demand where measurements show a benefit. Verify that deferred content preserves selection, reading position and complete totals.
-10. **Keep testing after the audit.** Extend the existing automated browser checks for affected screens and critical paths with each release. Include phone and tablet widths, touch, focus return and accidental double taps. Periodically repeat the key tasks on real iPhones and iPads in Safari and Android devices in Chrome. Carry forward the item 78 benchmark. At least four of five new players should book a main-event finish and explain their choice unaided within three minutes, with no unintended week advances. Also observe them completing a week, finding a wrestler's history and resuming a saved game. Record where help was needed and repeat after fixes.
-
-**Delivery order.** Reproduce and prioritise problems that prevent play, lose work or advance the game accidentally. Address navigation, booking and tablet layouts next, then data displays, reading and performance. Add a regression check alongside each fix and retain the physical-device playtest as a separate check.
-
-**First layout repair · running order.** In [Version 251](https://github.com/jtsmith509/payoff/blob/27283e39f3ef70c523ba309eb71a8ae66a7946b6/packages/web/src/page.html#L385-L389), “MAIN EVENT” printed over “LEFTY LOGAN” at seven of nine widths. The editor’s grid rules reached inside the locked row. B scoped those rules to the editor’s own cells and increased line spacing for wrapped main-event names. At 390 px the finish now occupies one line instead of six. The measured row shrank from 223 to 155 px. Check 260 measures the actual text rectangles, row action and changed finish. It went from 28 failures to none across nine sizes, two themes and both open and closed rows. The 320 px case with text enlarged to 150% also passed. Preserve these checks when 02 changes the opening card.
-
-**Books on tablets · verified locally.** The first completed week needed 724 px of table in 668 px of space on the 768 px tablet. Three forecasts were cut off. Allowing the count to wrap beneath the attendance bar kept all five forecasts in view. The four jump links were 25 px high and some ledger links were 18 px. After increasing their touch areas, all 40 links passed 25-point hit tests in each of 22 cases. Prices, attendance, forecasts and balances matched before and after. Retain browser checks 291, 294 and 295 for keyboard jumps, returns, Records, town history, Channel 6 and scrolling.
-
-**Touch and tablet checks.** Check the Office, headliner, Forecast, warnings and booking controls at 667, 768, 844 and 1024 px. Nine controls missed part of a 44 × 44 hit area at those widths. At 768 px the Circuit returns table needs 735 px in a 668 px space. Keep the forecast readable at first view. Four Books jump links measure 25 px high at 768, 844 and 1024 px. Give each a 44 px hit area without obscuring its destination. Repeat the checks at larger text sizes and on a physical device.
-
-**Round 3 · B.** The nine controls passed 25-point tap tests in 31 layouts, including larger type. More and Delegate stayed within the screen. After Escape or Close, Choose a headliner returned focus to the card link. After choosing a pair, the link disappeared and focus went to the card heading. All 14 touch trials kept the edited finish.
-
-**Open:** Repeat the touch and reading checks and full route on hardware and document remaining failures by device. Check landscape keyboards with resizing and overlay behavior, native text enlargement, pinch zoom, tablet rotation during booking, a deep archive visit and phone lock immediately before and after week approval. Compare fresh and mature saves. Report automated coverage separately from physical-device results and the five-player exercise.
-
-### Review 35A. Platform architecture and distribution strategy
-
-**Status:** Accepted. Keep one game across desktop, tablet and phone. Continue browser development and plan a desktop release through Steam. Investigate an installable web app and reserve dedicated mobile apps for a later decision. This extends [backlog item 5's web and Steam plan](https://github.com/jtsmith509/payoff/blob/docs/booking-review-backlog/docs/BACKLOG.md#L62-L86). The browser demo is live. A documented the local transfer boundary alongside 36. Cross-device transfer tests remain open. Packaging remains unassigned. Coordinate interface testing with Review 35 and save portability and recovery with Review 36.
-
-1. **Maintain a shared game.** Use one TypeScript engine, set of simulation rules, game data model and versioned save format. Keep device storage, file access, installation, updates and storefront services outside the engine. A given save and the same decisions on equivalent builds should yield the same wrestling results, financial settlements and career progress on every supported device.
-2. **Adapt the interface to the available space and controls.** Let desktop players use multiple panels, detailed tables, side-by-side comparisons and mouse and keyboard shortcuts. Give tablets a two-panel view where space permits, touch controls, readable ledgers, portrait and landscape layouts and external keyboard support. Use a single column, expandable statistics, persistent primary actions and one-handed booking on phones. Preserve the player's selections when resizing or rotating. Keep the same gameplay options available within each edition.
-3. **Keep the browser as the starting point.** Maintain the public demo and browser playtests. Investigate a Progressive Web App (PWA) for home-screen installation, standalone launch, local saves, faster repeat visits and offline play after initial setup. Test which browsers support each feature, what happens if caching or an update is interrupted and whether existing browser saves are available after installation. Explain any transfer needed. Keep ordinary browser play available.
-4. **Plan desktop distribution through Steam.** Prioritise a Windows build using the shared game, then evaluate macOS packaging, signing and testing. Start the desktop investigation with Electron as proposed in item 5. Plan for offline play, accessible local save files, backups and updates. Keep Steam Cloud, achievements and other Steam services optional. Evaluate Workshop support, a downloadable demo and Steam Deck compatibility separately as the desktop release matures.
-5. **Revisit dedicated mobile apps after playtesting.** Assess repeat use, player demand, the commercial model, long-term save reliability and what an app would add beyond the browser. Consider a universal Apple app with distinct iPhone and iPad layouts and assess Android demand separately. Leave native releases and launch dates open.
-6. **Make careers portable.** Start with validated manual export and import between compatible builds. Preserve the run, scenario, difficulty, current week, unfinished booking, finances and historical records. Identify incompatible versions or unavailable content before replacing anything and protect the last good save. Consider automatic cross-platform synchronisation later, with explicit handling of conflicting copies. Steam Cloud alone does not transfer a career to the browser or a mobile app.
-
-**Delivery order.** Keep the browser game playable throughout. Prioritise the three layouts and portable saves. Evaluate installable web play, then the Windows Steam build. Use the results to decide which additional releases justify ongoing support.
-
-**Open:** Move an unfinished booking from a Windows browser to an iPad, continue on a phone and return to desktop. Verify the same selections, history and balances, then play the same week on matching builds and compare the results. Repeat with a long career, an older save and an interrupted transfer. For each proposed installation, test a cold launch offline after setup, an update with a save in progress and recovery after a failed update. Record actual device and browser coverage before promising support.
-
-### Review 36. Improve save and recovery visibility
-
-**Status:** Accepted. Give save reliability high priority before expanding long-term career histories. Extend the existing autosaves, named saves, weekly backups, import and export with a Recovery Centre, protected checkpoints, alternate careers and portable save files. Plan optional cloud synchronisation for a later phase. A fixed the blocked retry locally. The combined build passed an interrupted booking edit, a later save and reload, and the full-storage checks. The writer passed both full release suites locally. Manual retry passed on interrupted story and promotion bookings, along with export from a stopped tab. Repeated retries now keep one backup and settle the week once. If the browser refuses to list older copies, rotation waits for a later successful backup. The separate Version 253 build passed the introduction record and interrupted booking checks. A’s local recovery work is described below. Transfers across devices and conversions remain open. See I141, I264, I298, I347, I349, I350, I363 and I366. Coordinate with Reviews 02, 30–35, 35A and 38.
-
-1. **Show whether progress is safe.** Put a compact status indicator on the main interface. Distinguish Saved, Saving, Unsaved changes and Save failed. Flag low storage and available recovery copies separately. Keep successful saves quiet. Make failures conspicuous, accessible to screen readers and visible across tabs in the game until resolved. A failed or cancelled operation must never display a success message.
-2. **Date the last successful save.** On demand, show the real date and local time of the last confirmed write, time since that write, the in-game date and week it captured, storage location and number of usable recovery copies. Keep the last successful time unchanged after a failed write, a reload or an unchanged save. Show the latest failure and any work at risk. Label missing timestamps on older saves as unknown.
-3. **Expand Load Game.** Retain the grouped list, poster and one-press Continue. Put the promotion and emblem, mode or campaign, territory, difficulty, in-game date, save time and resume step within easy reach. Expand for elapsed years and weeks, cash, champion, Prestige, shows promoted, last major event, version, file size and recovery copies. Distinguish the current autosave, named saves, checkpoints, backups and alternate careers, including on a phone.
-4. **Add a Recovery Centre.** Compare recoverable copies with the active career before restoring. Show which week, decisions and unfinished booking each contains. Offer the latest validated copy after an interruption, restoration of an earlier week, opening a separate career, export of the original damaged file where readable and a supported repair where available. Preserve the current valid save before replacement. If there is no room for a safety copy, stop the replacement and offer export or storage management.
-5. **Make backup retention configurable.** Retain three rolling weekly backups as Standard. Assess storage costs for Minimal (one), Extended (five) and Comprehensive (ten) before enabling them. Explain the retention scope for stories and individual promotions, the effect of Play Ahead and which copies will rotate out. Consider milestone backups before the annual flagship show, season close, major migration, replacement import and restoration. Show when backup creation fails even if the main save succeeds.
-6. **Protect named checkpoints and alternate careers.** Let the player name a point such as “Before the Lamplight Classic” and keep it outside automatic rotation. Create Alternate Career starts an independent continuation with its own identity, autosave and subsequent history while preserving the original and the checkpoint. Label the source career, branch date and starting week. Keep past records intact and prevent duplicate campaign rewards.
-7. **Validate before activation.** Identify the run, save format, game version and compatible content. Tell the player whether the file can load directly, needs conversion or cannot be read here. Preserve the original before conversion. Explain what can be recovered and what may be missing. Validate the result before switching games. Leave incompatible newer files and the last good save intact if migration, repair or storage fails.
-8. **Guide transfers.** Add Transfer Your Game with export, instructions for locating and moving the file, an import preview and explicit confirmation of the destination. Explain that each website and browser keeps its own local saves. Use recognisable promotion, date and week filenames such as PQW_1954-10-18_Week42.payoff. Continue to accept existing JSON saves. Distinguish a career from the separate record of campaign victories and unlocks. Retain current import eligibility rules. Distinguish handing a download to the browser from confirming that a file was written.
-9. **Use one portable format.** Under Review 35A, keep career data independent of browser storage, desktop files and platform services. Test transfer between compatible web, Windows, macOS, iPhone, iPad, Android and Steam builds as each becomes available. Carry over the unfinished decision, booking and simulation state as well as the historical records.
-10. **Plan optional cloud saves later.** Defer online implementation until the commercial platform plan is further developed. Allow account-free local play. Explore automatic backups, manual synchronisation, offline changes, reconnection and recovery on a replacement device. If two copies have diverged, show both and allow both to be kept. Never silently overwrite either based on a timestamp alone.
-11. **Provide storage management.** List individual save and backup sizes, total usage and remaining capacity where the platform can estimate it. Identify estimates clearly. Offer selective export and removal, with the space affected visible before confirmation. Never remove a named save or protected checkpoint automatically to free space.
-12. **Act on failures immediately.** Offer Retry Save, Export Current Game, Manage Storage and View Recovery Options beside a failed write. Export the latest recoverable state in memory, including unfinished work. Retain protection against stale writes from another tab. Confirm before permanent deletion, replacement of newer progress, rollback or abandoning unsaved changes. Cancel must leave the active career and previous valid copy intact.
-13. **Make reliability tests permanent.** At each major release, exercise earlier game versions, truncated and damaged files, failed writes and conversions, blocked or full storage, concurrent tabs, mobile interruptions, long Sandbox careers, rolling backups, protected checkpoints, branches and export/import round trips. Compare finances, wrestlers, title history, relationships, booked matches, historical records, eligible achievements and simulation state. Run the next week with the same decisions on equivalent builds and verify the same outcome.
-
-**Delivery order.** Prioritise accurate status, safe writes, validation, recovery and portable exports. Then add storage controls, configurable retention, checkpoints and alternate careers. Keep cloud synchronisation a separate later project.
-
-**First repair · blocked storage.** When writes and removals were denied, the [Version 251 writer](https://github.com/jtsmith509/payoff/blob/27283e39f3ef70c523ba309eb71a8ae66a7946b6/packages/web/src/slots.ts#L151-L164) tried the same backup repeatedly. The bounded probe stopped it after five writes and four failed deletions. A’s fix returned after one denied write with zero deletions. The writer retries only on a quota error, oldest eligible rolling backup first. It checks that the save and candidate are unchanged, verifies removal and limits attempts to the initial candidates. If space still runs out, eligible copies may have been consumed. Named saves and protected copies stay out of that pool. In the combined browser test the last save and backup stayed intact through a denied edit. The draft stayed on screen, and a later edit survived reload after access returned. Keep the 16 new regression cases when integrating with 02.
-
-**Save status and retry · verified locally.** A denied write shows the last known save beside the unsaved draft. Retry saved a 12-minute bout without altering the week, cash or log and restored focus to the minutes field. On reload the promotion retained its timestamp. Stories have no stored timestamp, so the time stays unknown until the next successful write. In two tabs, the stopped tab exported a 13-minute draft while the other tab’s 14-minute save stayed intact. Repeated attempts after a failed weekly write kept the same backup ID and advanced the week and log once. A successful backup still returns its ID if cleanup cannot list older backups. A refused write still fails. Keep the existing save format and retest with 02.
-
-**Round 3 · A.** The export kept the unsaved 12-minute draft while the browser still held 11 minutes. Cancellation returned focus. Creating a copy refused a full store without deleting anything. In both a story and a promotion, each career advanced a week while the inactive one stayed byte-for-byte unchanged. Copies carry no award eligibility.
-
-**Open:** Retain the mid-booking export, cancel and independent recovery tests for both modes. Extend the preview beyond validated, directly playable weekly backups. Verify the original survives a failed conversion, a second tab, a full device and backup rotation. Test a return from phone to desktop, an interrupted import, a cancelled download and a separate progress file. Verify the last good save remains usable and that no import, repair or alternate career grants an unearned victory.
-
-### Review 37. Create downloadable event posters
-
-**Status:** Accepted. Extend the Show File into a downloadable collection of event posters and wrestling memorabilia. Start with the existing printed bills, then add customisation, other keepsakes, a permanent scrapbook and voluntary sharing. Implementation is pending. See 44, 63, 76, 101, 111, D237, I202, I211, I214–I216, I265 and I324. Coordinate with Reviews 00, 01, 23, 24, 32–36 and 38.
-
-1. **Add Download Poster.** Offer it from booking, the Show File, completed event reports and the historical event archive. Start with big Saturdays and the Lamplight Classic. Extend to individual circuit dates using the correct local card. Render a high-resolution image from the public bill independently of screen size. Include the promotion and emblem, event, town, hall, full date, admission, doors, bell time, portraits, main event, supporting bouts, title stakes, stipulations, visiting attractions and promotional lines where known. Exclude interface controls.
-2. **Offer period designs.** Use the existing two-ink arena poster and the Classic's oxblood, aged gold and cream deluxe bill first. Add a single-ink local handbill, an ornamental championship special, opposing portraits for a grudge match, a visiting attraction feature and an illustrated commemorative edition. Follow the [approved art direction](art/README.md) for likenesses, paint, local colour and printing. Set variable names, dates, prices and results in type.
-3. **Let players customise a proof.** Preview the design and colour combination, featured wrestlers, headline, supporting line, full bill or selected attractions, admission details, venue illustration, slogan and championship emphasis. Offer a custom promotional headline with a length limit, wrapping and a legibility check. Restrict selections to the relevant event. Keep the booking, official results and original printing unchanged.
-4. **Suggest promotional headlines.** Use recorded challenges, public rivalries, previous encounters, announced title contests and visiting engagements. Offer a line such as “Radford demands revenge!” only when the record supports it. Carry forward I324's protection against repeating the same selling line on a bill. Avoid invented quotes, unannounced plans and unsupported claims.
-5. **Separate the editions.** Mark an unfinished card as a proof. Preserve the **Advertised** bill exactly as issued. Offer a **Revised** edition after announced changes, retaining the original and its change-of-bill notice. After the show, use the actual participants, decisions and durations for **Results**, and verified public milestones for **Commemorative**. Make results opt-in on each share. Allow attendance, sellout status, public ratings and honours where available. Label older cards reconstructed from results and omit unknown facts.
-6. **Reflect the town.** Give Port Quinlan bold metropolitan arena billing, Millbrook an athletic-club emphasis on competition, Fairview colourful personalities, Cedar Falls physical contests and grudges, and Lone Pine local favourites. Use the relevant hall and local landmarks under 111 while keeping the promotion recognisable across the circuit.
-7. **Extend downloads to the other printed pieces.** Include tickets and stubs, official programs, newspaper advertisements, Courier front pages and clippings, publicity photographs, both sides of picture cards, title announcements, annual awards, yearbook covers and change-of-bill notices. Reuse the original dated material from the Show File, Courier and historical records.
-8. **Keep one permanent scrapbook.** Extend the collection in Review 32. Browse by year, event, town, venue, wrestler, championship, rivalry or kind of memorabilia. Preserve original and customised printings separately, including names and portraits as billed, the design version, artwork references and chosen text. Retain enough information to reproduce each piece after a name change, retirement, reload or transfer without embedding a full-resolution image for every issue in the save.
-9. **Provide suitable export formats.** Start with a high-resolution PNG. Add printable PDF layouts for US Letter and A4, then square, portrait and landscape images. Recompose each layout around the main attraction, full names and event information. Check margins, readable type, portrait crops and the final downloaded file. Consider larger print sizes after testing.
-10. **Make sharing voluntary.** Preview exactly what will leave the game. Offer download, save to device, copy image, the device's share menu and plain-text card copy where supported. Keep a download option when sharing is unavailable. Handle cancellation and failure without publishing, altering the save or losing the player's selections.
-11. **Keep the promotion prominent.** Add a discreet printer's credit such as “Produced with PAYOFF Wrestling · payoffwrestling.com” in the lower margin. Give the player's own promotion, event and wrestlers the principal billing.
-12. **Export only approved public fields.** Build each piece from the public bill and any explicitly selected public results. Exclude planned winners, private finishes, hidden attributes, disputes, negotiations, salaries, internal forecasts, accounts, save identifiers and private scrapbook notes from the image, filename, metadata and copied text. Check that filenames, captions and optional decorations cannot spoil results on an advertised poster.
-13. **Offer commemorative printings.** Recognise the inaugural show, first champion, first sellout, record crowd, first five-star match, historic reign, significant rivalry conclusion, retirement, anniversary and final career show when recorded. Link the offer to the event and let the player keep it in the scrapbook. Avoid duplicate offers after reload or revisiting a report.
-
-**Delivery order.** Deliver a public, spoiler-free PNG from the existing Show File first. Add results and commemorative editions, preview controls, local designs and print formats. Connect the remaining memorabilia, scrapbook, milestone offers and sharing in stages.
-
-**Open:** Use a main-event substitution to compare the original, revised and results editions. Confirm that the first still shows the advertised pair and the last names those who wrestled. Test a partial bill, long names, repeated feud premises, missing artwork, an older reconstructed card and a sold-out Classic. Inspect actual exports on a narrow phone, tablet and desktop and print at Letter and A4. Check for clipping, accidental spoilers and private information. Reopen the original after a name change, a career transfer and a design update. Test a cancelled share, unsupported clipboard and failed download.
-
-### Review 38. Introduce shareable booking challenges
-
-**Status:** Accepted. Begin with reproducible offline challenges, shareable codes and links, and comparative scorecards. Extend to recurring official challenges, player-created scenarios, memorabilia and separate friendly and competitive formats. Defer online rankings until results can be verified independently. Implementation is pending. See 31, 32, 37, 42, 98, D162 and the [plan for comparing runs](RECORDS-PLAN.md#later-comparing-runs). Coordinate with Reviews 01, 02, 30, 31, 35, 35A, 36, 37 and 39.
-
-1. **Share the same opening.** Offer Create Challenge, Copy Code, Copy Link and Enter Code. Show a preview before starting. Reuse the existing run record and scenario setup. Specify the campaign or mode, territory number, opening version and date, starting roster and contracts, cash, promotion philosophy, venues, championships, active rivalries, difficulty, duration, permitted rules and objectives. Include engine, economy, draft pool, content and scoring versions where applicable. Recreate and check the opening from supported settings, including actual draft picks when needed. A territory number alone cannot capture all those choices.
-2. **Offer focused contests.** Start with Road to December under its existing victory conditions. Add Best Booker for card quality, Biggest Draw for attendance, Box Office King for profit, Save the Territory for financial recovery, Build a Star for wrestler development, The Perfect Rivalry for a feud and its conclusion, Championship Prestige for building a title, Local Hero for developing a town's following and The Underdog for a restricted roster. Define the target and how to measure it before play.
-3. **Support different lengths.** Offer one event, four, eight or twelve weeks, a full season and eventually multiple seasons where the objective fits. State the first and last dates, which performances count and how an early closure is treated. Give single-event players a ready-to-book card and enough context to make an informed decision.
-4. **Run a recurring PAYOFF Promoter's Challenge.** Publish a weekly booking problem and a monthly management exercise. Examples include replacing an unavailable attraction at Millbrook Armory and rebuilding attendance in Port Quinlan over twelve weeks while staying profitable. Keep an archive with the original dates, rules and targets so players can revisit earlier challenges. Start with challenges bundled with the game, playable without accounts or a live competition service.
-5. **Let players create challenges.** Provide a controlled editor for territory, cash, roster restrictions, difficulty, duration, championship circumstances, permitted match types, required wrestlers, financial and attendance targets and secondary goals. Check conflicting rules, unavailable wrestlers, venue capacity and calendar feasibility. Require a playable opening and offer a test run. Later allow isolated historical situations from a career using only the facts needed to start the challenge. Keep the original career untouched.
-6. **Compare scorecards.** Show objective, target, actual result, margin and verdict, then compare total and average attendance, sellouts, profit, average and best match ratings and successful rivalry conclusions side by side. Use the Books' accounting and the campaign's official ratings. Distinguish cash change from profit. Explain which matches, shows and dates counted. After completion, allow voluntary comparison of selected booking decisions without revealing the other player's strategy in advance.
-7. **Publish fair scoring rules.** Set the primary measure, qualifying conditions, secondary measures, tie-breaks and treatment of exact ties before the first decision. Apply Review 31's official campaign verdict. Compare results only under matching openings, difficulty, scoring windows, material simulation rules and permitted assistance. Clearly label different conditions and keep them out of the same ranking. Show when a rebuilt or older attempt cannot be compared reliably.
-8. **Separate friendly and competitive play.** Allow reloads, checkpoints and unlimited retries for friendly attempts. For a later competitive format, state the retry, delegation and assistance rules in advance, preserve decision histories and restrict replacement by unrelated saves. Allow a genuinely interrupted attempt to resume without advancing twice. Label locally supplied results as unverified. Keep competitive restrictions out of ordinary career play.
-9. **Print invitations and results.** Use Review 37's designs for challenge posters, invitations, completion certificates and comparative results. Include an optional QR code, readable challenge code and discreet PAYOFF credit. Preview the exact invitation or selected result before sharing. Keep results and future decisions out of the default invitation. Offer a text alternative.
-10. **Keep personal records.** Retain challenge identity, attempt history, completion, scores, personal bests, difficulty, official participation and challenge honours. Link a finished attempt to the decisive events and the player's own booking choices. Allow replay from the same opening and comparison with earlier attempts. Give each attempt a separate identity and count a resumed attempt once.
-11. **Defer public leaderboards.** Evaluate voluntary weekly, monthly and all-time boards for official challenges, display names and downloadable winning scorecards only after the offline system works. Independently verify completed results before accepting public rankings. Keep local comparison available without an account or a server.
-12. **Protect careers and private information.** Validate the code or link, required content, supported versions and opening before creating an independent position. Explain damaged or incompatible invitations without changing Continue, autosaves, drafts, checkpoints or earned features. Exclude private save identifiers, account details, notes, unrelated progress, concealed ratings, planned outcomes and future bookings. Preserve campaign eligibility and prevent unintended unlocks from challenges or imports.
-
-**Delivery order.** Prove Road to December from a shared opening through to a local scorecard first. Add categories, durations, recurring challenges and personal records, then the editor, historical situations and printed invitations. Test competitive play and verification before considering an online service.
-
-**Open:** Start Territory 2 on Easy from a code and a link in two fresh sessions. Confirm matching rosters, contracts, cash, rules and objectives, then identical results for identical decisions on compatible builds. Change one finish and inspect the independent outcomes. Test a draft with different picks, an impossible objective, ties, folding, a cancelled preview, a damaged code, an incompatible build, interrupted play and a transfer between devices. Verify that a career already in progress survives the entire sequence and that no invitation or scorecard leaks private information or awards unearned progress.
-
-### Review 39. Improve the public website and search visibility
-
-**Status:** Accepted for development and launch planning. Keep the current playtest indexing restrictions until the owner explicitly authorises public discovery. Keep beta access protected throughout. Implementation is pending. See [Hosting](HOSTING.md), I150, I232 and I279. Coordinate with Reviews 00–02, 35, 35A, 36–38 and 40.
-
-1. **Keep the game immediately playable.** Retain the illustrated, single-screen PAYOFF splash page and Review 01's persistent Play Road to December button, including for returning players. Preserve Continue, draft recovery, Load Game and the existing demo links. Offer secondary navigation to About, Features, Campaigns, Screenshots, How to Play, Development News, Community, FAQ and Support. Keep the route back to the demo clear on every page.
-2. **Explain the job.** Use the approved Port Quinlan Wrestling setting and 1952 date. Suggested website headline — “Five towns. One promotion. Your reputation.” Describe signing wrestlers, building rivalries, negotiating contracts, booking finishes and keeping the territory profitable. Explain the twelve-week challenge of selling out Memorial Hall and settling a feud at the Lamplight Classic. Identify the free browser demo and lack of a required account or download. Retain Review 01's approved cover copy.
-3. **Write useful search listings.** Suggested homepage title — “PAYOFF Wrestling – Pro Wrestling Booking & Management Simulator”. Suggested description — “Run a 1952 wrestling promotion. Book matches, build rivalries, manage contracts and fill arenas across a five-town territory. Play the free browser demo.” Give each public page a distinct title, description and heading. Use natural language about fantasy booking, wrestling management, territory simulation and browser play where relevant.
-4. **Prepare the site for discovery.** Serve meaningful HTML before the game loads. Return real text at /robots.txt and XML at /sitemap.xml instead of the game document. Provide canonical URLs, accurate VideoGame structured data, useful image alternatives and genuine error responses for invalid addresses. Review deployed indexing headers for each route. Include only approved public URLs in the launch sitemap. Keep restricted pages, tester tools, saves and private or personalised links out of discovery. Plan Google Search Console and Bing Webmaster Tools verification for launch.
-5. **Show real gameplay.** Build a captioned gallery covering the Office, booking, roster, Talent Files, rivalries, titles, circuit, finances, live matches, Courier, posters and record books as each becomes available. Use current screenshots with the relevant decision explained. Include desktop, tablet and phone examples, accessible descriptions and lightweight previews. Check images for personal or private save details.
-6. **Explain the major features.** Give prospective players concrete examples of promoting, booking cards, developing rivalries and wrestlers, managing towns, balancing the books and building a recorded history. Include real game images, an example decision, its consequences and a direct route to play. Publish pages as those features become available.
-7. **Give each campaign a public description.** Lead with Road to December. Include a poster, premise, opening circumstances, objectives, difficulty, estimated playing time and featured mechanics. Distinguish what is available in the public demo from other releases and show only playable routes for the visitor's build.
-8. **Maintain a development journal.** Publish dated release notes, historical research, design choices, fictional personalities, artwork, balancing changes and responses to feedback. Distinguish shipped features, work in progress and longer-term ambitions on the public roadmap. Avoid speculative release dates.
-9. **Prepare a press and media kit.** Supply approved PAYOFF logos, promotional artwork, high-resolution screenshots, sample event posters, short and long descriptions, feature summaries, public developer contact and official links. Add video and store links when available. State permitted uses for each downloadable asset and keep internal reference art out of the kit.
-10. **Tailor link previews and community material.** Extend the existing social image and metadata to campaigns, articles and approved official challenges. Use period advertisements under Reviews 37 and 38. Give each preview a public title, description, image and image alternative. Exclude spoilers, private notes, save data and individual progress. Check real shared links before launch.
-11. **Answer practical questions.** Explain supported devices and browsers, local storage, backup and transfer, difficulty, objectives, historical research, the fictional roster, bug reporting and feedback. Put essential save guidance within reach before a long career starts. Distinguish supported platforms and confirmed availability from future plans.
-12. **Prepare commercial distribution.** Allow for Steam wishlist and purchase links, Windows and macOS requirements and downloads, price, release news and a demo comparison. Add mobile store links only for confirmed releases. Keep unavailable products and inactive purchase controls out of the current demo experience.
-13. **Limit analytics to useful, disclosed measures.** Consider aggregate visits, sources, device groups, demo starts, first-week and campaign completions, return visits, challenge participation and future store referrals. Minimise collection, explain measurement and apply appropriate consent choices. Exclude personal save contents, identifying challenge data and private player information. Keep the demo usable without analytics.
-14. **Protect existing players during migration.** Test payoffwrestling.com and www.payoffwrestling.com separately, along with existing demo links and bookmarks. Saves belong to the origin that created them. Before any redirect or consolidation, provide a tested way to reach and export the original game and import it on the destination under Review 36. Keep working game and challenge links distinct from informational routes. Verify returning players can resume a saved week and unfinished draft.
-15. **Stage the launch.** Prepare the website, metadata and materials during development with the current noindex and nofollow policy intact. Only after explicit owner authorisation, allow indexing for selected public URLs, submit the sitemap and check search and social presentation. Keep beta authentication in force. Introduce store integrations, sales material and commercial announcements separately when ready.
-
-**Delivery order.** Protect existing links and saves first. Build the public information pages around the persistent demo, then prepare search files, screenshots, support, press and community material. Test the deployed routes before enabling public discovery. Treat commercial launch as a later milestone.
-
-**Open:** Verify fresh and returning visits on desktop, tablet and phone, including a save on each hostname and a pending draft. Test the demo, Continue, export and import, an old bookmark, a challenge link and an invalid URL. Inspect the HTTP status, content type, metadata, canonical link, preview image and indexing directives for each route. Confirm the crawler files return their intended contents, private pages remain protected, analytics can be declined and no unapproved route becomes indexable. Record the owner's approved URL list before changing discovery settings.
-
-### Review 40. Establish a consistent historical brand identity
-
-**Status:** Accepted. Option C covers the PAYOFF Brand and Design Guide, a complete set of brand assets, reusable interface and print components, guidance for future eras and a standing review for every release. B drafted a first guide and mobile audit against Version 251. The proposed treatments await review. Build on 76, 99, 101, 110–113, D151, D183, D237, the [art direction guide](art/README.md) and [writing guidance](TEXT-PLAN.md). Coordinate with Reviews 00, 01, 23, 32–35, 35A and 37–39.
-
-**Standing design direction.** Continually move away from the generic fonts, interchangeable layouts and colour combinations common in automatically generated interfaces. For each changed surface, identify the job and its period reference, compare the current version with a more specific treatment and record what improved. Revisit inherited defaults as well as new work. A parchment background alone does little for a screen still built from identical rounded panels. Keep proven controls, readable text and the player's way back familiar.
-
-1. **Keep one register of names.** PAYOFF is the displayed title, Payoff Wrestling the full game name and payoffwrestling.com the public address. The 1952 opening uses Port Quinlan, Port Quinlan Wrestling (PQW), Port Quinlan Memorial Hall, The Port Quinlan Courier, the Lamplight Classic and Stan Colter. Extend the register to titles, towns, publications, stations and recurring characters. Follow Review 00 for existing saves, custom names and stable internal identifiers. Use the Tidewater Circuit as confirmed in I383.
-2. **Prepare the wordmark package.** Preserve the existing condensed PAYOFF lettering. Supply title, horizontal, compact icon, square avatar, single-ink and reversed versions, store artwork and a small printer's mark. Specify clear space, minimum sizes, permitted backgrounds and examples at phone, print and storefront sizes. Keep the promotion's emblem and billing foremost on its own paperwork.
-3. **Assign colours a purpose.** Record today's cream paper (#F1E8D4), light stock (#F8F1E1), navy ink (#1C2742), rust (#A2312A) and gold (#B8892C) as the starting palette. Reserve oxblood (#582A33), aged gold (#C6A15B) and cream for the Classic. Derive new combinations from a specific venue, ink, paper or broadcast reference. Review both themes, financial signs, warning symbols, focus and contrast. Avoid interchangeable purple gradients, glowing accents, generic navy dashboards and uniform beige washes. Use words and symbols alongside state colours.
-4. **Review type by role.** Inventory Big Shoulders Display for the wordmark and bills, Public Sans for controls, IBM Plex Mono for figures and Georgia or an appropriate newspaper serif for editorial text. Treat these as the current baseline. Compare alternatives against real uses such as a tall fight bill, a dense sports column and a ruled cash ledger. Keep the approved wordmark. Evaluate distinctive letterforms, small-size clarity, long billed names, tabular digits, fractions, currency, loading cost and licence terms before adopting a face. Document sizes, leading, spacing, fallbacks and print behaviour.
-5. **Carry the approved paintings across media.** Use all four D237 references. Millbrook establishes place and light, the Stroud–Slade strikes establish contact and likeness, and Channel 6 establishes expression. Preserve gouache strokes, restrained colour, period clothing, convincing anatomy and consistent faces from portraits to ringside action. Check the crop in motion, as a still, at roster size and in print. Keep full-size reference art separate from production assets.
-6. **Let the task determine the layout.** Give Home a working desk, the Office letterhead and contracts, Talent a personnel file, booking a running order, Feuds a dated dossier, Circuit an illustrated itinerary, Books ruled columns and Records an almanac. Use a newspaper hierarchy for the Courier, station titles for television, painted action for shows and formal lineage records for championships. Share buttons, navigation, focus handling and document components. Avoid repeating a centred headline, oversized statistics, floating badges, equal tiles and decorative gradients across unrelated screens.
-7. **Give promotions their own material.** Use PQW as the first complete example with crest, initials, colours, slogan, stationery, contract, ticket, handbill, title presentation and station identification. Allow future custom promotions to supply their identity without changing the game's controls. Work with the existing Millbrook effort under 111 to develop local character across the five towns.
-8. **Maintain a period glossary.** Use promoter, booker, territory, dressing room, house, gate, main event, championship and publicity where they fit. Show civil dates and consistent currency and minus signs. Use concise present-day language for accessibility, support, storage and device controls. Respect the existing copy rules for wrestlers in both divisions and use fictional people, promotions and venues.
-9. **Give each writer a voice.** Put facts on the screen and explanations within reach. Let Stan make a practical judgment, the accountant reconcile the figures, the Courier editor report public decisions and the columnist dispute their merits. Give correspondents local knowledge, wrestlers personal priorities and television representatives commercial concerns. Protect private Office information under Review 32. Keep approved wording where it applies.
-10. **Keep a dated reference file.** Document sources and examples for attire, holds, equipment, ring construction, halls, travel, television, printing, advertising, admission, contracts, correspondence and everyday business practice. Record which details are historical, fictional or simplified for play. Check rights and credits before distributing any typeface, picture or promotional asset.
-11. **Unify public materials.** Apply the guide to the website, social previews, store pages, press kit, videos, development journal, challenges, exports and future application icons. Retain “Every feud. Every card. Every crowd.” and “Five towns. One promotion. Your reputation.” as candidate lines. Show a current example of the game at each size and avoid claims about unavailable features.
-12. **Separate the game from the era.** Preserve PAYOFF, its core interaction patterns, readability and management principles. Give 1952 its own documented typography, publicity, broadcasts, architecture, appearances, belts, photography, tickets and office equipment. Keep these replaceable for future eras without redrawing existing career history or committing to an era expansion.
-13. **Review every visible change.** Keep a single versioned guide and examples in the repository. Each coding chat should cite its reference, show before and after at actual size, name a generic treatment removed or a deliberate choice retained and explain the effect on play. Check both themes, keyboard focus, large text, 44 × 44 touch areas, at least 4.5:1 text contrast and layouts from 320 px through tablet and desktop. Review representative screens, print exports and public assets together before a major release. Record remaining inconsistencies and reuse successful solutions in the next pass.
-
-**First design evidence.** B tested five screens in both themes at nine Chromium viewport sizes. Keep the booking and cash-ledger studies as proposals. At 390 px the proposed main event fits above the dock. It still needs scrolling at 320 px. Keep the Books jump links reachable. Sample the real painted poster before adopting an ink colour. The gold Classic title measured 3.50:1 at one letter on the painting, despite reaching 4.82:1 on the flat fallback. Test cream type with gold rules and verify the whole title in both themes.
-
-**Delivery order.** Start with the naming register and a comparison of the current cover, booking sheet, Books, Courier and Classic poster. Calibrate type, composition and colour on those examples, then publish the guide and shared components. Extend the assets to promotions, publicity and other platforms as each surface is touched. Keep the review active throughout development.
-
-**Open:** Test a long wrestler name, a negative balance, a change of bill, a busy sports page and a custom promotion. With headings covered, can a player distinguish the Office, booking sheet, newspaper and ledger and find the next action? Compare Millbrook with another town, a weekly show with the Classic, and a 1952 keepsake with the public website at phone and desktop sizes. Inspect a real export when Review 37 is available. Check that a save warning remains obvious and that a future-era style could change without losing the PAYOFF identity.
-
-## 118. Overhaul wrestler pay and vary starting salaries
-
-**Status:** Raised for a separate design review. The owner wants to break the lockstep pattern in starting salaries and revisit the whole salary system. No replacement formula or implementation date has been agreed. The [opening pay study](OPENING-PAY-REPORT.md) measured 40 territories: every opening contract matches the wrestler's current ask (rating and guarantee correlate at 0.91), stars returned more gate per dollar than prospects, and Promotion Mode's guarantees take 33.9% of first-year pay against 12.4% in sandbox. See 88, 108, 109, 114, 117 / Review 10, the [salary plan](SALARY-PLAN.md) and I379.
-
-Start with opening contracts. The current personal deals vary by wrestler, but the opening roster starts at each wrestler's calculated worth. Examine how existing pay, present market value and the terms a wrestler will accept could differ. Compare two similarly rated wrestlers, such as a prospect still on an inexpensive early deal and a veteran who signed at the height of a drawing run. Consider how much each values guaranteed money versus a share of the gate.
-
-Review the full pay cycle from the opening roster and free-agent asks through nightly payouts, raises, renewals, underpayment and departures. Check how guarantees, gate points, roster limits and market changes affect the promoter's ability to hire and retain talent. Keep this work open independently of the negotiation changes in Review 10.
-
-**Open:** Compare opening payrolls and first-year outcomes across several territories and roster sizes. Look for meaningful bargains and expensive commitments, understandable differences in pay, sustainable finances and stable contract terms across reloads. Decide how to handle existing careers before changing any pay rules.
-
-## 119. Script the beats of an individual match
+### 119. Script the beats of an individual match
 
 **Status:** Deferred for a future design review. The owner wants an optional mode for scripting individual matches eventually. There is no target release. Review 20 can ship independently. See 83 and 117 / Reviews 20–21.
 
@@ -1928,7 +1936,7 @@ Let the promoter eventually lay out an ordered sequence of moments within a sing
 
 **Open:** Decide the level of detail, which moments the wrestlers can improvise, how a script interacts with timing, cooperation and unexpected events, and how the show and results will reflect what actually happened.
 
-## Talent follow-ups (from D164, 2026-12-04)
+### Talent follow-ups (from D164, 2026-12-04)
 
 **Status:** partly built — the opening note is built (I283); the other follow-ups are ideas · D164, `docs/TALENT-PLAN.md`
 
