@@ -389,7 +389,7 @@ The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game s
 
 **Status:** art direction approved by the owner on 2026-12-18 (D237). Use the [four approved paintings](art/README.md) for all future artwork. Millbrook Armory sets the light and colour, the two Stroud–Slade strikes show faces in action and Wrestling on Channel 6 shows expression in conversation. The owner approved the first three match-show scenes in stills and in motion for Version 248 (I381). See 76, 90, 93 and 110–113.
 
-**Open:** Compare the remaining pictures with D237 at playing size as each part of the game comes up. Use the approved match-show scenes in 110 for movement and expression.
+**Open:** D238 (2026-12-22) amends the direction: wrestling action is drawn in ink, places stay painted. Compare the remaining pictures with D237 and D238 at playing size as each part of the game comes up. Use the approved match-show scenes in 110 for movement and expression.
 
 ### 102. Close a file from anywhere in it (raised 2026-12-18)
 
@@ -419,7 +419,7 @@ The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game s
 
 **Status:** first three scenes approved and built in Version 248 (I381). The forearm strike, arm lock and raised wrist each have three drawings. The submission comparison is staged. An ordinary hold stops at the reach. The decision includes a masked winner and a women's division example. See 101, D213, D237 and 93.
 
-**Open:** Extend the approved approach to the [remaining views, builds and pairings](../packages/web/art/poses/README.md). Keep each wrestler's own likeness throughout.
+**Open:** Extend the approved approach to the [remaining views, builds and pairings](../packages/web/art/poses/README.md). Keep each wrestler's own likeness throughout. Under D238 (2026-12-22) action is drawn in ink: the painted slam study is set aside, the finish moments restart from an inked frame for approval, and the shipped painted scenes wait to be redrawn.
 
 ### 111. A Circuit worth revisiting (raised 2026-12-18)
 
@@ -1261,7 +1261,7 @@ Where each feature stands at Version 268:
 - **New Game.** The Road to December banner looks like pixel art beside paintings. Its ARENA sign is cropped at the top, and its title sits over the bright marquee. Give every banner a dark scrim behind its title, and replace this one with a painted arena exterior.
 - **Home.** The MON–FRI · 5 TOWNS road picture looks soft beside sharp type and sharp road markings. Its green road sign is blank: paint period lettering on it or show the week's route there. On a fresh load the picture flashes an empty rectangle, and the matchup cards show flat cartoon portraits before the halftone portraits arrive. Preload them, or fade in from a plain placeholder.
 
-**Open:** The owner decides the house style first. The rest are fixes and art requests. See 92, 101, 110, 112 and 113.
+**Open:** House style decided (D238, 2026-12-22): painted places and environments, inked poster and halftone print for wrestling action. The rest are fixes and art requests. See 92, 101, 110, 112 and 113.
 
 ## Long term
 
