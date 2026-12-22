@@ -965,6 +965,30 @@ async function resumeDraft245(page) {
   await page.click('#resume-draft');
   await page.waitForSelector('#draft-table', { timeout: 60000 });
 }
+/** Territory 2, with both directions of trade and an unchanged ask on the booker's roster. */
+async function tradeDraft(page) {
+  await page.click('#new-game');
+  await page.click('#scenario-promotion-1952');
+  await page.click('#start-promotion');
+  await page.waitForSelector('#draft-table');
+}
+const draftPrices = page => page.$$eval('.draft-terms', rows =>
+  Object.fromEntries(rows.map(r => [r.id.slice('draft-terms-'.length), r.textContent])));
+async function saveTradeState(page, state) {
+  await page.evaluate(s => localStorage.setItem('payoff-road-to-december', JSON.stringify(s)), state);
+  await page.reload();
+}
+async function oldPayDraft(page) {
+  await tradeDraft(page);
+  await page.evaluate(() => {
+    const key = 'payoff-roster-draft', d = JSON.parse(localStorage.getItem(key));
+    delete d.rules.careerRecord;
+    localStorage.setItem(key, JSON.stringify(d));
+  });
+  await page.reload();
+  await page.click('#resume-draft');
+  await page.waitForSelector('#draft-table');
+}
 async function scratchRun(page, { guide = false } = {}) {
   await page.click('#new-game');
   await page.click('#scenario-promotion-1952');
@@ -23762,8 +23786,8 @@ async function checkNightWidths(page, size, count) {
           return !window.scrollY && row.top >= 0 && row.bottom <= footer.top && footer.bottom <= window.innerHeight + 1
             && document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === el
             && document.documentElement.scrollWidth <= window.innerWidth && info.querySelectorAll('dd').length === 5
-            && /14 picked · 8 faces · 6 heels/.test(info.innerText) && /20.38 points left/.test(info.innerText)
-            && info.innerText.includes('$3,087 a week') && info.innerText.includes('−$2,678');
+            && /14 picked · 8 faces · 6 heels/.test(info.innerText) && /17\.78 points left/.test(info.innerText)
+            && info.innerText.includes('$2,827 a week') && info.innerText.includes('−$2,650');
         });
         if (!fit) issues.push([width, colorScheme, 'first pick or summary']);
       }
@@ -26492,6 +26516,243 @@ async function checkNightWidths(page, size, count) {
     }
     check(ways.every((w) => !w[3]) && !errors.length,
       `A file closed by Close or Escape just before a width crossing stays closed (${JSON.stringify({ ways, errors })})`);
+    await ctx.close();
+  }
+  // 640. A smaller guarantee buys more gate points.
+  {
+    const { ctx, page } = await fresh(browser);
+    await tradeDraft(page);
+    const terms = await draftPrices(page);
+    check(Object.keys(terms).length === 28 && terms.C0028.includes('$283 a week · 5.63 points') && terms.C0028.includes('Took $95 less for +0.95 points'), 'The draft shows the lower guarantee, higher points and the exchange');
+    await ctx.close();
+  }
+  // 641. A higher guarantee costs points.
+  {
+    const { ctx, page } = await fresh(browser);
+    await tradeDraft(page);
+    const terms = await draftPrices(page);
+    check(terms.C0009.includes('$434 a week · 3.56 points') && terms.C0009.includes('Took $87 more, gave up 0.87 points'), 'The draft explains the points surrendered for a higher guarantee');
+    await ctx.close();
+  }
+  // 642. No exchange, no trade line.
+  {
+    const { ctx, page } = await fresh(browser);
+    await tradeDraft(page);
+    check((await draftPrices(page)).C0007 === '$222 a week · 3.97 points', 'An ordinary ask still has just the two terms');
+    await ctx.close();
+  }
+  // 643. Explain the shared break-even once on the draft.
+  {
+    const { ctx, page } = await fresh(browser);
+    await tradeDraft(page);
+    await page.click('#draft-help summary');
+    const note = await page.textContent('#draft-help');
+    check(note.includes('$10,000 of houses in a week') && !(await page.textContent('#draft-table')).includes('$10,000'), 'How contracts work gives the one weekly break-even away from the picks');
+    await ctx.close();
+  }
+  // 644. Every contract counts, including those on the bench.
+  {
+    const { ctx, page } = await fresh(browser);
+    await tradeDraft(page);
+    const ids = await page.$$eval('#draft-table input', rows => rows.map(r => r.id));
+    await page.click('#draft-clear');
+    for (const i of [0,2,3,4,6,7,8,9,10,11,12,13,14,15,16,17,18,19]) await page.click('#' + ids[i]);
+    check((await page.textContent('#draft-spent')).includes('75.00') && !await page.isDisabled('#draft-start'), 'Eighteen offers using the last hundredth can start');
+    for (const i of [19,16,5]) await page.click('#' + ids[i]);
+    check((await page.textContent('#draft-spent')).includes('75.01') && await page.isDisabled('#draft-start'), 'Offers at 75.01 stop the draft even though the ordinary asks fit');
+    await ctx.close();
+  }
+  // 645. Each pick changes the payroll by the offered guarantee.
+  {
+    const { ctx, page } = await fresh(browser);
+    await tradeDraft(page);
+    await page.click('#draft-clear');
+    await page.click('#draft-pick-C0028');
+    await page.click('#draft-pick-C0009');
+    check((await page.textContent('#draft-cost')).includes('$717') && (await page.textContent('#draft-spent')).includes('9.19'), 'The running cost and points add both traded offers');
+    await ctx.close();
+  }
+  // 646. A partial draft resumes with its opening rule.
+  {
+    const { ctx, page } = await fresh(browser);
+    await tradeDraft(page);
+    const all = await draftPrices(page);
+    await page.click('#draft-pick-C0028');
+    await page.reload();
+    await page.click('#resume-draft');
+    await page.waitForSelector('#draft-table');
+    check(JSON.parse(await draftText(page)).rules.careerRecord?.openingPay === 'trade-v1' && !await page.isChecked('#draft-pick-C0028') && JSON.stringify(await draftPrices(page)) === JSON.stringify(all), 'A reload keeps the picks and every offered price');
+    await ctx.close();
+  }
+  // 647. Resetting the roster keeps every offer and signs those terms.
+  {
+    const { ctx, page } = await fresh(browser);
+    await tradeDraft(page);
+    const all = await draftPrices(page);
+    await page.click('#draft-clear');
+    await page.click('#draft-booker');
+    const reset = await draftPrices(page);
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner');
+    const g = await saved(page);
+    check(JSON.stringify(all) === JSON.stringify(reset) && g.drafted.careerRecord.openingPay === 'trade-v1' && g.drafted.picks.every(id => {
+      const d = g.world.wrestlers[id].deal;
+      return all[id].startsWith('$' + d.guarantee / 100 + ' a week · ' + d.points.toFixed(2) + ' points');
+    }), 'The booker keeps the same offers and signs each at the displayed price');
+    await ctx.close();
+  }
+  // 648. The opening terms remain in the Talent File.
+  {
+    const { ctx, page } = await fresh(browser);
+    await scratchRun(page);
+    await page.click('#tab-roster');
+    await page.raw.click('#view-roster [data-wrestler="C0028"]');
+    check((await page.textContent('#file-dialog')).includes('Took $95 less for +0.95 points'), 'The Talent File remembers the opening exchange');
+    await ctx.close();
+  }
+  // 649. The Roster shows the line and leaves a fair trade unmarked.
+  {
+    const { ctx, page } = await fresh(browser);
+    await scratchRun(page);
+    await page.click('#tab-roster');
+    await contractsView(page);
+    const row = '#view-roster tr[data-id="C0028"]';
+    check((await page.textContent(row)).includes('Took $95 less for +0.95 points') && !await page.raw.$('#short-C0028'), 'The Roster explains a lower guarantee without calling the wrestler short');
+    await ctx.close();
+  }
+  // 650. The pay help explains what the gate means.
+  {
+    const { ctx, page } = await fresh(browser);
+    await scratchRun(page);
+    await page.click('#tab-roster');
+    await page.raw.click('#talent-help-open');
+    const help = await page.textContent('#talent-help');
+    check(help.includes('$10,000 of houses in a week') && help.includes('guarantee'), 'Talent help says when the extra points cost more');
+    await ctx.close();
+  }
+  // 651. A genuine shortfall explains the adjusted figure.
+  {
+    const { ctx, page } = await fresh(browser);
+    await scratchRun(page);
+    const g = await saved(page), w = g.world.wrestlers.C0028;
+    w.starPower *= 2;
+    w.weeksShort = 3;
+    await saveTradeState(page, g);
+    await continueRun(page);
+    await page.click('#tab-roster');
+    await contractsView(page);
+    await page.raw.click('#short-C0028 summary');
+    check((await page.textContent('#short-C0028')).includes('$95 under'), 'A real Short mark explains the credit for points');
+    await ctx.close();
+  }
+  // 652. The renewal keeps the full ask and explains the old credit.
+  {
+    const { ctx, page } = await fresh(browser);
+    await scratchRun(page);
+    const g = await saved(page);
+    g.world.wrestlers.C0028.deal.endsWeek = 1;
+    g.draft = null;
+    await saveTradeState(page, g);
+    await continueRun(page);
+    await page.raw.click('[data-week-button]');
+    await page.raw.click('#renewal-help-open');
+    check((await page.textContent('#renewal-help')).includes('$95 under') && (await page.textContent('#deal-terms')).includes('$378'), 'The renewal judges the old trade fairly and quotes the full new ask');
+    await ctx.close();
+  }
+  // 653. Replacing a traded contract ends the credit and its line.
+  {
+    const { ctx, page } = await fresh(browser);
+    await scratchRun(page);
+    const g = await saved(page);
+    g.world.wrestlers.C0028.deal.endsWeek = 1;
+    g.draft = null;
+    await saveTradeState(page, g);
+    await continueRun(page);
+    await page.raw.click('[data-week-button]');
+    await page.raw.click('#renewal-accept');
+    await page.click('#tab-roster');
+    await contractsView(page);
+    const text = await page.textContent('#view-roster tr[data-id="C0028"]');
+    check(text.includes('$378') && !text.includes('Took $'), 'Signing a renewal removes the trade from the Roster');
+    await ctx.close();
+  }
+  // 654. An unfinished point draft from before the trade stays on ordinary terms.
+  {
+    const { ctx, page } = await fresh(browser);
+    await oldPayDraft(page);
+    check((await draftPrices(page)).C0028 === '$378 a week · 4.68 points' && !await page.raw.$('.trade-line'), 'A saved draft without the trade rule still quotes the old ask');
+    await ctx.close();
+  }
+  // 655. A previous Promotion Mode save loads directly, without repricing.
+  {
+    const { ctx, page } = await fresh(browser);
+    await oldPayDraft(page);
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner');
+    const g = await saved(page);
+    g.engine = g.world.identity.engineVersion = '0.69.3';
+    await saveTradeState(page, g);
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner');
+    const after = await saved(page);
+    check(!after.world.career.openingPay && !after.run.rebuilt && after.world.wrestlers.C0028.deal.guarantee === 37800 && after.drafted.picks.every(id => !('traded' in after.world.wrestlers[id].deal)), 'The previous point economy loads with every untraded contract intact');
+    await ctx.close();
+  }
+  // 656. A restart from saved settings redrafts at the same prices.
+  {
+    const { ctx, page } = await fresh(browser);
+    await tradeDraft(page);
+    const prices = await draftPrices(page);
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner');
+    const g = await saved(page);
+    g.engine = '0.15.0';
+    delete g.log;
+    await saveTradeState(page, g);
+    await page.click('#load-game');
+    await page.click('#restart-auto');
+    await page.waitForSelector('#draft-table');
+    check(JSON.stringify(await draftPrices(page)) === JSON.stringify(prices) && !!await page.raw.$('.trade-line'), 'Start a fresh draft keeps all the original offers');
+    await ctx.close();
+  }
+  // 657. A forced replay of the decision log signs the same roster and reaches the same books.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page);
+    await page.click('#delegate-run');
+    await page.waitForSelector('#confirm-owner');
+    const before = await saved(page);
+    await saveTradeState(page, { ...before, engine: '0.16.0' });
+    await page.click('#load-game');
+    await page.click('#load-auto');
+    await page.waitForSelector('#confirm-owner');
+    const after = await saved(page);
+    const same = require('node:util').isDeepStrictEqual;
+    check(before.log.length > 0 && after.run.rebuilt === '0.16.0' && after.drafted.careerRecord.openingPay === 'trade-v1'
+      && same(before.world, after.world) && same(before.log, after.log) && !errors.length, 'Rebuilding a played week keeps all deals, decisions and world state');
+    await ctx.close();
+  }
+  // 658. Draft terms and the trade fit on small phones.
+  {
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
+    await tradeDraft(page);
+    for (const width of [320, 390, 430]) {
+      await page.setViewportSize({ width, height: 844 });
+      const fits = await page.$eval('#draft-table', t => document.documentElement.scrollWidth <= window.innerWidth &&
+        t.parentElement.scrollWidth <= t.parentElement.clientWidth + 1 && [...t.querySelectorAll('.trade-line')].every(e => e.scrollWidth <= e.clientWidth + 1 && e.offsetHeight <= Math.ceil(parseFloat(getComputedStyle(e).lineHeight))));
+      check(fits && !!await page.raw.$('.trade-line') && !errors.length, 'Both terms and the trade fit the draft at ' + width + ' px');
+    }
+    await ctx.close();
+  }
+  // 659. Channel 6 still starts with the authored deals.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-channel-6');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#confirm-owner');
+    const g = await saved(page), deal = g.world.wrestlers.C0004.deal;
+    check(g.world.economy.version === 1 && deal.guarantee === 10400 && deal.points === 1.818 && g.world.promotion.roster.every(id => !('traded' in g.world.wrestlers[id].deal)) && !errors.length, 'Channel 6 retains the original guarantee and share weights');
     await ctx.close();
   }
   await browser.close();

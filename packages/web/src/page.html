@@ -1922,6 +1922,8 @@ body:has(.settings) { background: #142337; }
   .draft-profile { display: block; font-size: .875rem; }
 }
 .draft-table { width: 100%; }
+.trade-line { display: block; white-space: normal; font-variant-numeric: tabular-nums; }
+.tw-cell .trade-line { max-width: 24ch; }
 .draft-table th button.sort { font-weight: 700; text-decoration: none; color: inherit; padding: 0; }
 .draft-table tr.picked td { background: var(--accent-soft); }
 .draft-table tr:focus-within { outline: 2px solid var(--focus); outline-offset: -2px; }
@@ -1968,6 +1970,10 @@ body:has(.settings) { background: #142337; }
   .draft-table tr > .r { text-align: center; }
   .draft-table td:first-child { padding-inline: 0; }
   .draft-table td:nth-child(3) { justify-items: end; }
+  /* Keep the tier beside the name and give both lines of pay the full width beneath them. */
+  .draft-table.trades td:nth-child(2) { grid-area: 1 / 2 / 2 / -1; }
+  .draft-table.trades td:nth-child(2) label { display: block; padding: 10px 0 4px; margin-right: 78px; }
+  .draft-table.trades td:nth-child(3) { grid-area: 1 / 5; align-self: start; align-content: center; min-height: 44px; }
 }
 
 .detail .victory > summary { font-weight: 600; }

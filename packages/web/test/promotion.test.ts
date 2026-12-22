@@ -51,8 +51,8 @@ describe('Promotion Mode', () => {
       window: { story: 'first-champion', feature: 'championships', introduction: 2, beats: [{ key: 'announce', week: 4 }, { key: 'crown', week: 8 }, { key: 'defend', week: 12 }] } };
     expect(b.world.career).toEqual(r1);
     expect(releaseOneOpening([])).toEqual({ ...r1, features: ['flagshipPlanning', 'localTV', 'touring'] });
-    // Release 1's opening is what careerOpening makes today.
-    expect(releaseOneOpening(['championships'])).toEqual(careerOpening(['championships']));
+    // Release 1 predates the opening trade.
+    expect(releaseOneOpening(['championships'])).toEqual(careerOpening(['championships'], null));
   });
   it('validates the stored opening, and a malformed one drops the draft rather than crash a load', () => {
     const { drafted } = PROMOTION.start(5, C, undefined, { ...NEW_GAME, career: ['championships'] });

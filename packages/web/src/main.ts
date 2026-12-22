@@ -24,7 +24,7 @@ import {
   presenceRead, type PresenceRead, styleChoiceOf, type StyleChoice, PREMISE_TITLE, PREMISE_KINDS as PREMISE_KINDS_PAGE, premiseOf, type PremiseChoice, type PremiseKind, type ProgramPremise,
   ATTRACTION_APPEAL, attractionDatesLeft, attractionOpen, heldAttractions, lossAgreedFor, legalPairCount, ROAD_OPENINGS, type Attraction,
   CHANNEL_SIX, AFTERGLOW, AUDIENCE, BUILD, JUDGED_EPISODES, OFFER, RENEW_BAR, SEASON_WEEKS, SPEND, SPEND_DIRTY, freezeTv, homeTown as stationHome, onAir, renewalCount, seasonEpisodes, stationScore, tvActive, type BroadcastPick, type Episode, type RenewalCount, type Television,
-  DEFAULT_HOOKS, PAYOFF_RESOLVES, PAYROLL, RAISE_CLEAR_WEEKS, counterEstimate, counterPoints, counterProblem, offerablePoints, recoveryKey, refusalKey, renewalKey, type Economy, type Mood, type RenewalAnswer, type SimHooks,
+  DEFAULT_HOOKS, PAYOFF_RESOLVES, PAYROLL, RAISE_CLEAR_WEEKS, careerOpening, judgedWorth, shortfall, isShort, counterEstimate, counterPoints, counterProblem, offerablePoints, recoveryKey, refusalKey, renewalKey, type Economy, type Mood, type RenewalAnswer, type SimHooks,
 } from '@payoff/engine';
 import { PAPER_KIND_LABEL, paperLead, paperName, RENDERED_CLAIMS, renderItem, type Paper, type SlipBox } from '@payoff/media';
 import { bookFeudSlot, cardSlots, feudCardOf, replaceFeudSlot } from './book-feud';
@@ -133,7 +133,7 @@ import { estimatedHeadline, filePotential, potentialOf, potentialSortKey, potent
 import { bookingBelt, canBeTitleBout, carriesTitle, keepTitleLegal, legacyDqLine, setTitleBout, titleNote, titleOf, withTitleMatch } from './title';
 import { buildingOf, companyOf, townPrefix } from './places';
 import { bestMatches, biggestCrowds, newRecords, newRunId, peakStars, premiseFeudNote, premiseFeuds, recordSeasons, runWeek, sampleStars, seasonOfWeek, startRun, validRunRecord, type RunRecord } from './records';
-import { PROMOTION, ROAD, SANDBOX, SCENARIOS, VACANT, menuListed, nextTentpole, runIdentity, scenarioDef, scenarioIds, yearEnd, type Drafted, type ScenarioDef } from './scenarios';
+import { PROMOTION, ROAD, SANDBOX, SCENARIOS, VACANT, menuListed, nextTentpole, runIdentity, savedCareer, scenarioDef, scenarioIds, yearEnd, type Drafted, type ScenarioDef } from './scenarios';
 import { activePlans, applyEdits, departedOf, feudEndOf, headlinerOut, unavailableConflict, pairKey, planConflicts, planText, replanScript, scriptActive, scriptBeats, scriptConflicts, settlePlans, settleScripts, validPlans, withScriptConflicts, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
 import { gameKey, groupSaves, playedWhen } from './load-list';
 import { campaignLength, careerSaves, continueLine, keptName, tabStep } from './front';
@@ -2265,12 +2265,13 @@ const thinTowns = (r: WeekReport): string[] => [...new Set(r.nights.filter((n) =
  * A run's own rules, as a choice to inherit (D160, D158): its pay rules (null: the legacy economy) and its style (null:
  * the legacy booker).
  */
-interface RunRules { economy: Economy | null; style: StyleChoice | null; /** The premise rules (D178). */ premises: boolean; /** The Presence rules (D178 slice 2). */ presence: boolean; /** The town rules (D182 release 2). */ townMemory: boolean; /** The style rules for the ring (D182 release 3). */ styleFit: boolean; /** The settled rules (D187), with the run's tuning. */ settledMemory: boolean | SettledTune; /** The move rules (D196). */ moves: boolean; /** The hall rules (D198), at the run's rate. */ halls: true | HallRate | null; /** The admission rules (D199). */ admission: boolean; /** The finishes rules (D207). */ finishes: boolean; /** The feud rules (D209). */ feuds: boolean; /** The promo rules (D211). */ promos: boolean; /** The promo ends (D218). */ promoEnds: boolean }
-const rulesOf = (w: Partial<Pick<World, 'economy' | 'style' | 'promotion' | 'premises' | 'presence' | 'townMemory' | 'styleFit' | 'settledMemory' | 'moves' | 'halls' | 'admission' | 'finishes' | 'feuds' | 'promos' | 'promoEnds'>> | null | undefined): RunRules => ({ economy: w?.economy ?? null, style: styleChoiceOf(w as World | undefined), premises: !!w?.premises, presence: !!w?.presence, townMemory: !!w?.townMemory, styleFit: !!w?.styleFit, settledMemory: settledTuneOf(w?.settledMemory) ?? false, moves: !!w?.moves, halls: hallRateOf(w?.halls), admission: !!w?.admission, finishes: !!w?.finishes, feuds: !!w?.feuds, promos: !!w?.promos, promoEnds: !!w?.promoEnds });
+interface RunRules { careerRecord?: Drafted['careerRecord']; economy: Economy | null; style: StyleChoice | null; /** The premise rules (D178). */ premises: boolean; /** The Presence rules (D178 slice 2). */ presence: boolean; /** The town rules (D182 release 2). */ townMemory: boolean; /** The style rules for the ring (D182 release 3). */ styleFit: boolean; /** The settled rules (D187), with the run's tuning. */ settledMemory: boolean | SettledTune; /** The move rules (D196). */ moves: boolean; /** The hall rules (D198), at the run's rate. */ halls: true | HallRate | null; /** The admission rules (D199). */ admission: boolean; /** The finishes rules (D207). */ finishes: boolean; /** The feud rules (D209). */ feuds: boolean; /** The promo rules (D211). */ promos: boolean; /** The promo ends (D218). */ promoEnds: boolean }
+const rulesOf = (w: Partial<Pick<World, 'career' | 'economy' | 'style' | 'promotion' | 'premises' | 'presence' | 'townMemory' | 'styleFit' | 'settledMemory' | 'moves' | 'halls' | 'admission' | 'finishes' | 'feuds' | 'promos' | 'promoEnds'>> | null | undefined, drafted?: Drafted): RunRules => ({ careerRecord: savedCareer(drafted) ?? w?.career, economy: w?.economy ?? null, style: styleChoiceOf(w as World | undefined), premises: !!w?.premises, presence: !!w?.presence, townMemory: !!w?.townMemory, styleFit: !!w?.styleFit, settledMemory: settledTuneOf(w?.settledMemory) ?? false, moves: !!w?.moves, halls: hallRateOf(w?.halls), admission: !!w?.admission, finishes: !!w?.finishes, feuds: !!w?.feuds, promos: !!w?.promos, promoEnds: !!w?.promoEnds });
 /** The draft keeps the rules in force when it opened, including the pay rules on an older unfinished draft.
  * A restart or replay takes the original run's rules instead. Moves stay parked (D203). */
 function openingRules(def: ScenarioDef, oldDraft = false): RunRules {
   return {
+    ...(def === PROMOTION && !oldDraft && !LEGACY_DEV ? { careerRecord: careerOpening(earnedFeatures(winsNow())) } : {}),
     economy: openingEconomy(def.id, LEGACY_DEV, oldDraft), style: STYLE_ON ? def.style ?? setup.style : null,
     premises: STYLE_ON, presence: STYLE_ON, townMemory: STYLE_ON, styleFit: STYLE_ON, settledMemory: STYLE_ON,
     moves: false, halls: STYLE_ON ? true : null, admission: STYLE_ON, finishes: STYLE_ON, feuds: STYLE_ON,
@@ -3572,7 +3573,7 @@ const startOverLabel = (i: SaveInfo): string => (scenarioDef(i.scenarioId ?? und
 function startOver(i: SaveInfo, parsed: unknown): void {
   setup.difficulty = i.difficulty; setup.seedText = String(i.territory);
   if (i.scenarioId && scenarioDef(i.scenarioId)) setup.scenarioId = startsAs(i.scenarioId);
-  begin(i.territory!, rulesOf((parsed as { world?: World } | null)?.world));
+  begin(i.territory!, rulesOf((parsed as { world?: World } | null)?.world, draftedOf(parsed) ?? undefined));
 }
 /**
  * The autosave when it was made by an older version and can't be continued here (the review after I218): the title says
@@ -4176,7 +4177,7 @@ function prepareDraft(seed: number, saved: string | null, inherit?: RunRules, re
       const recipe = resume?.recipe ?? draftRecipe();
       const pool = generateDraftPool(runIdentity(seed, C), C, { recipe });
       const rules = inherit ?? openingRules(scenarioDef(setup.scenarioId)!, !!resume);
-      const contracts = draftContracts(pool, C, rules.economy);
+      const contracts = draftContracts(pool, C, rules.economy, rules.careerRecord?.openingPay);
       const picks = resume ? resume.picks.filter(id => Object.hasOwn(pool.wrestlers, id)) : officeDraft(pool, 'booker', contracts);
       drafting = { seed, recipe, pool, picks: new Set(picks), sort: resume?.sort ?? 'tier', desc: resume?.desc ?? false, rules, contracts,
         saved, replacing: !resume && saved !== null, status: 'saved' };
@@ -4232,6 +4233,7 @@ function draftScreen(): HTMLElement[] {
   const drafter = pool.characters.find((c) => c.id === pool.staff.booker.id);
   const mixed = isMixed(pool);
   const contracts = d.contracts;
+  const trades = contracts && d.rules.careerRecord?.openingPay === 'trade-v1';
   const { spent, left } = draftBudget(pool, picks, contracts);
   const problem = draftProblem(pool, picks, contracts);
   const profile = averages(picks.map(id => {
@@ -4321,6 +4323,7 @@ function draftScreen(): HTMLElement[] {
             contracts ? h('span', { class: 'note' }, ' in guarantees, even for wrestlers left off the card.') : opening
               ? h('span', { class: 'note' }, ` in guarantees, each pick's own opening deal, plus the payoff: ${Math.round(C.PAYOFF_PCT_NORMAL * 100)}% of each night's gate, split by each deal's points among whoever works it, so it doesn't grow with the roster.`)
               : h('span', { class: 'note' }, ` in retainers ($${C.RETAINER_WEEKLY} each), plus the payoff: ${Math.round(C.PAYOFF_PCT_NORMAL * 100)}% of each night's gate, shared by whoever works it, so it doesn't grow with the roster.`))),
+        trades ? h('p', { class: 'note' }, TRADE_HELP.text) : null,
         contracts ? h('p', { class: 'note num', id: 'draft-estimate' },
           `${dollars(cash)} in the bank`,
           sample ? [' · ', h('b', { class: sample.net < 0 ? 'warn' : '' }, `Estimated ${signedDollars(sample.net)} a week`),
@@ -4330,15 +4333,15 @@ function draftScreen(): HTMLElement[] {
       h('div', { class: 'row draft-actions' },
         h('button', { id: 'draft-booker', onclick: () => { d.picks = new Set(officeDraft(pool, 'booker', contracts)); keepDraft(); focusAfter = 'draft-booker'; render(); } }, ic('desk', 14), drafter ? `${bookerShort(drafter.name)}’s picks` : 'Booker’s picks'),
         h('button', { class: 'ghost', id: 'draft-clear', onclick: () => { d.picks = new Set(); keepDraft(); focusAfter = 'draft-clear'; render(); } }, 'Clear'))),
-    h('div', { class: 'scroll draft-scroll' }, h('table', { class: 'draft-table', id: 'draft-table' },
+    h('div', { class: 'scroll draft-scroll' }, h('table', { class: trades ? 'draft-table trades' : 'draft-table', id: 'draft-table' },
       h('tr', {}, h('th', {}, h('span', { class: 'sr-only' }, 'Pick')), head('name', 'Wrestler'), head('tier', 'Tier'), head('side', 'Side', 'wide-only'), head('sp', 'Star power', 'r', 'SP'), head('ring', 'Ring', 'r'), head('talk', 'Talk', 'r'), head('look', 'Look', 'r wide-only'), head('pot', 'Potential', 'r', 'Pot'), head('age', 'Age', 'r wide-only')),
       rows.map((id, index) => {
         const w = pool.wrestlers[id]!, c = pool.candidates.find((x) => x.id === id)!, on = d.picks.has(id);
         const deal = contracts?.terms[id];
         return h('tr', { class: on ? 'picked' : '' },
           h('td', {}, h('label', { class: 'draft-check' }, h('input', { type: 'checkbox', id: `draft-pick-${id}`, checked: on, onkeydown: move(index), 'aria-label': `Draft ${w.ringName ?? w.name}`, 'aria-describedby': deal ? `draft-terms-${id}` : undefined, onchange: () => toggle(id) }))),
-          h('td', {}, h('label', { for: `draft-pick-${id}` }, h('b', {}, w.ringName ?? w.name)), mixed && c.division === 'women' ? h('span', { class: 'badge div-women', id: `draft-div-${id}` }, 'Women') : null, h('span', { class: 'note narrow-only' }, ` · ${w.alignment}`),
-            deal ? h('div', { class: 'draft-terms note num', id: `draft-terms-${id}` }, `${dollars(deal.guarantee)} a week · ${deal.points.toFixed(2)} points`) : null),
+          h('td', {}, h('label', { for: `draft-pick-${id}` }, h('b', {}, w.ringName ?? w.name), trades ? h('span', { class: 'note narrow-only' }, ` · ${w.alignment}`) : null), mixed && c.division === 'women' ? h('span', { class: 'badge div-women', id: `draft-div-${id}` }, 'Women') : null, trades ? null : h('span', { class: 'note narrow-only' }, ` · ${w.alignment}`),
+            deal ? h('div', { class: 'draft-terms note num', id: `draft-terms-${id}` }, `${dollars(deal.guarantee)} a week · ${deal.points.toFixed(2)} points`, tradeLine(deal)) : null),
           h('td', {}, h('span', { class: `badge tier-${c.tier}` }, TIER_WORDS[c.tier]), deal ? null : h('span', { class: 'note num' }, ` ${dollars(c.charge)}`)),
           h('td', { class: 'wide-only' }, w.alignment === 'face' ? 'Face' : 'Heel'),
           h('td', { class: 'r num' }, String(Math.round(w.starPower))),
@@ -4360,7 +4363,7 @@ function draftScreen(): HTMLElement[] {
         warnings.length ? h('p', { class: 'warn' }, warnings.map((w) => w.split(':')[0]).join(' · ')) : null),
       h('button', { class: 'ghost', id: 'draft-back', 'aria-haspopup': 'dialog', onclick: () => draftDialog() }, ic('back', 14), 'Back'),
       h('button', { class: 'primary', id: 'draft-start', disabled: problem !== null || d.status === 'unsaved', 'aria-describedby': d.status === 'unsaved' ? 'draft-unsaved' : problem ? 'draft-problem' : undefined,
-        onclick: () => { const dd = drafting!, picked = [...dd.picks].sort(); const booker = officeDraft(dd.pool, 'booker', dd.contracts); newGame(dd.seed, { picks: picked, poolVersion: dd.pool.version, fingerprint: dd.pool.fingerprint, title: true, ...(JSON.stringify(picked) !== JSON.stringify(booker) ? { mine: true as const } : {}) }, dd.rules); } }, 'Start the year', ic('forward'))))];
+        onclick: () => { const dd = drafting!, picked = [...dd.picks].sort(); const booker = officeDraft(dd.pool, 'booker', dd.contracts); newGame(dd.seed, { picks: picked, poolVersion: dd.pool.version, fingerprint: dd.pool.fingerprint, title: true, ...(dd.rules.careerRecord ? { careerRecord: dd.rules.careerRecord } : {}), ...(JSON.stringify(picked) !== JSON.stringify(booker) ? { mine: true as const } : {}) }, dd.rules); } }, 'Start the year', ic('forward'))))];
 }
 /** A candidate's age in whole years at week 0. */
 /** The booker's read of a draft candidate's potential: nothing seen on your cards yet. */
@@ -4857,7 +4860,7 @@ function underpaidNow(r: OwnerRosterEntry, wk: number) {
   // Match officeOffStep's Reopen the office, including an automatic answer and the Ready receipt.
   const canReopen = !!game!.answers.owner && !beforeOffice;
   const fix = underpayFix({ atOffice: !!od, canReopen, beforeOffice, canRaise: shortOf(dl) !== 'no', active: r.status === 'active',
-    leaving: !!r.leaving || namesFor(o, 'release').includes(r.id), payAbove: dl.worth > dl.guarantee, endsWeek: dl.endsWeek, week: wk, clearWeeks: RAISE_CLEAR_WEEKS,
+    leaving: !!r.leaving || namesFor(o, 'release').includes(r.id), payAbove: judgedWorth(dl.worth, dl) > dl.guarantee, endsWeek: dl.endsWeek, week: wk, clearWeeks: RAISE_CLEAR_WEEKS,
     raising: o?.raises?.includes(r.id) === true });
   const renewalWeek = fix === 'renewal' ? `${wkNo(dl.endsWeek)} · ${dayDate(openDate(dl.endsWeek))}` : undefined;
   return { state: fix ?? 'none' as const, renewalWeek };
@@ -8626,7 +8629,7 @@ function talentScreen(): HTMLElement {
   const champ = (id: string) => (titleOf(game?.world)?.holder === id ? h('span', { class: 'badge title-badge', id: `champion-${id}`, title: `Holds the ${titleOf(game?.world)!.name}` }, ic('trophy', 12), 'Champion') : null);
   const wrestlerCell = (r: OwnerRosterEntry, name: string) => h('span', { class: 'row tw-cell', style: 'gap: 8px; flex-wrap: nowrap' }, face(r.id, 40), h('span', { class: 'stack', style: 'gap: 0' },
     h('span', { class: 'row', style: 'gap: 6px' }, h('span', { class: 'tw-ring' }, who(r.id)), champ(r.id)),
-    r.legalName && !name.includes(r.legalName) ? h('span', { class: 'note tw-legal' }, r.legalName) : null, sideMark(r.alignment)));
+    r.legalName && !name.includes(r.legalName) ? h('span', { class: 'note tw-legal' }, r.legalName) : null, sideMark(r.alignment), tradeLine(r.deal)));
   const gradeCols = <T extends { r: OwnerRosterEntry }>(): Array<SimCol<T>> => [
     { key: 'ring', label: [ic('ring', 14), h('span', { class: 'th-word' }, 'Ring')], name: 'Ring', title: 'Ring work (the office\'s estimate)', cls: 'r', sort: g<T>('physicality'), cell: (x) => grade(x.r.est.physicality) },
     { key: 'talk', label: [ic('mic', 14), h('span', { class: 'th-word' }, 'Talk')], name: 'Talk', title: 'Talk', cls: 'r', sort: g<T>('storytelling'), cell: (x) => grade(x.r.est.storytelling) },
@@ -8665,7 +8668,7 @@ function talentScreen(): HTMLElement {
   // The grade for the side the wrestler works now, and how long a deal has run short (audit pass 3's views).
   const nowGrade = (r: OwnerRosterEntry) => (r.sides && (r.alignment === 'face' || r.alignment === 'heel') ? gv(r.sides[r.alignment]) : -99);
   const gradeCol = <T extends { r: OwnerRosterEntry }>(): SimCol<T> => ({ key: 'grade', label: 'Grade', title: 'The booker\'s grade for the side the wrestler works now', cls: 'r', sort: (x: T, y: T) => nowGrade(x.r) - nowGrade(y.r), cell: (x: T) => (x.r.alignment === 'face' || x.r.alignment === 'heel' ? sideGrade(x.r, x.r.alignment) : h('span', { class: 'note' }, '—')) });
-  const shortCol: SimCol<RosterRow> = { key: 'short', label: 'Short', title: 'Weeks paid well under the wrestler\'s worth', cls: 'r num', sort: (x, y) => (x.r.deal?.weeksShort ?? 0) - (y.r.deal?.weeksShort ?? 0), cell: (x) => (x.r.deal && x.r.deal.weeksShort > 0 ? `${x.r.deal.weeksShort} week${x.r.deal.weeksShort === 1 ? '' : 's'}` : h('span', { class: 'note' }, '—')) };
+  const shortCol: SimCol<RosterRow> = { key: 'short', label: 'Short', title: 'Weeks paid well under the wrestler\'s worth', cls: 'r num', sort: (x, y) => shortWeeks(x.r.deal) - shortWeeks(y.r.deal), cell: (x) => (x.r.deal && shortWeeks(x.r.deal) > 0 ? `${x.r.deal.weeksShort} week${x.r.deal.weeksShort === 1 ? '' : 's'}` : h('span', { class: 'note' }, '—')) };
   // The view's columns (audit pass 3): the name always, a mixed run's division always, then the view's own.
   const free = talentTab === 'free';
   const offered = TALENT_VIEWS.filter((v) => !free || v.id in FREE_VIEW_COLUMNS);
@@ -8713,7 +8716,7 @@ function talentScreen(): HTMLElement {
         fact('Star Power', String(Math.round(r.starPower))),
         row ? fact('This week', row.out ? h('span', { class: 'bad' }, statusWord(id, r.status)) : row.slot ?? 'Not on the cards') : null,
         row ? fact('Feud', row.feud ?? 'None') : null,
-        !free && r.deal ? fact('Deal', dealText(r, true)) : null,
+        !free && r.deal ? fact('Deal', [dealText(r, true), tradeLine(r.deal)]) : null,
         free && r.ask ? fact('Asks', `${dollars(r.ask.guarantee)} · ${pointsText(r.ask.points)} pts`) : null,
         free && al ? fact('Charge', dollars(al.charges[id] ?? 0)) : null),
       h('div', { class: 'tp-acts row' }, acts),
@@ -8822,7 +8825,7 @@ function talentScreen(): HTMLElement {
   return h('div', { class: 'stack talent', onfocusin: (e: FocusEvent) => {
     if (e.target instanceof HTMLElement && e.target.matches(':focus-visible')) keepRosterFocus(e.target);
   } },
-    h('div', { class: 'screen-head' }, h('h2', { id: 'talent-title' }, 'Talent'), helpCard('talent-help', 'How talent works', [...talentHelp({ pointLimit: office?.pointLimit, allowanceUntil, room: !!room, turn: { start: C.TURN_START_SHARE, ramp: C.TURN_RAMP_WEEKS, cooldown: C.TURN_COOLDOWN_WEEKS } }), ...(rows?.some((x) => x.r.deal) ? [RAISE_HELP] : [])])),
+    h('div', { class: 'screen-head' }, h('h2', { id: 'talent-title' }, 'Talent'), helpCard('talent-help', 'How talent works', [...talentHelp({ pointLimit: office?.pointLimit, allowanceUntil, room: !!room, turn: { start: C.TURN_START_SHARE, ramp: C.TURN_RAMP_WEEKS, cooldown: C.TURN_COOLDOWN_WEEKS } }), ...(game?.world.career?.openingPay ? [TRADE_HELP] : []), ...(rows?.some((x) => x.r.deal) ? [RAISE_HELP] : [])])),
     h('div', { class: 'tabs talent-tabs', role: 'tablist' }, tab('roster', 'Your roster', rows?.length ?? null), tab('free', 'Free agents', pool.length), tab('other', 'Other promotions', null, true)),
     d && o ? h('p', { class: 'talent-week', id: 'talent-week' }, h('b', {}, moves && base && !samePicks(moves, base) ? 'For review: ' : 'This week: '), `${talentMoves(o) || 'no roster changes'}.`,
       ((advice) => advice ? [' ', h('span', { class: 'note', id: 'talent-week-advice' }, advice)] : null)(officeTalentAdvice(d.proposal, o, nameOf)))
@@ -9615,6 +9618,7 @@ function groupPaySlip(people: ReturnType<typeof payWriters>): HTMLElement {
       h('div', {}, h('b', {}, name),
         h('div', { class: 'note num', id: `pay-info-${id}` },
           h('span', { class: `badge ${sore ? 'bad' : 'warn'}` }, sore ? 'sore' : 'short'), ` ${deal.weeksShort} wk`,
+          tradeCredit(deal) ? h('div', { class: 'note' }, tradeCredit(deal)) : null,
           canPick ? h('div', { class: 'pay-cost' }, weeklyRaiseCost(level(), [deal], dollars)) : reason)),
       canPick ? pick : null);
   }));
@@ -9714,6 +9718,7 @@ function underpaidSlip(l: DeskLetter): HTMLElement | null {
     return h('li', { class: 'stack', style: 'gap: 4px' },
       h('span', { class: 'row', style: 'gap: 6px' }, face(r.id, 24), group.people.length > 1 ? h('b', {}, name) : null,
         h('span', { class: `badge ${sore ? 'bad' : 'warn'}` }, sore ? 'sore' : 'short'), h('span', { class: 'note num' }, `${dl.weeksShort} wk`)),
+      tradeCredit(dl) ? h('span', { class: 'note' }, tradeCredit(dl)) : null,
       payControls(r, 'office'));
   }));
 }
@@ -15334,6 +15339,7 @@ function wrestlerFile(id: string): HTMLElement {
         pf ? h('p', { class: 'tf-style', id: 'card-style' }, styleLine(pf), pf.role ? h('span', { class: 'tf-role', id: 'card-role' }, pf.role) : null) : null,
         pf ? h('dl', { class: 'tf-fields', id: 'card-billing' },
           field('Billed from', pf.billedFrom, 'card-from'), field('Height', heightText(pf.heightIn), 'card-height'), field('Weight', `${pf.weightLb} lb`, 'card-weight')) : null,
+        tradeLine(r?.deal),
         ((dl) => (dl && contractDue(dl.endsWeek, g.world.week + 1, g.world.wrestlers[id]?.status) ? h('p', { class: 'tf-note', id: 'card-contract' }, mark('contract', { week: wkNo(dl.endsWeek) })) : null))(r && 'deal' in r ? (r as OwnerRosterEntry).deal : undefined),
         att ? h('p', { class: 'tf-att', id: 'card-attraction' }, `${Cap(att.hook)} · ${g.world.wrestlers[id]!.status === 'departed' ? `${he.his} tour is over (weeks ${att.from}–${att.to})` : attractionDates(att, Math.max(g.world.week + 1, att.from))}`) : null)),
     background ? sec('card-biography', 'Personal biography', h('p', { class: 'tf-bio' }, background.story)) : null,
@@ -16259,6 +16265,23 @@ function fileOn(view: OwnerView, id: string, band?: string): HTMLElement | null 
 const pointsText = (p: number) => offerablePoints(p).toFixed(2);
 const MOOD_WORDS: Record<Mood, string> = { content: 'content here', steady: 'steady, neither happy nor sour', sour: 'sour on the promotion' };
 type DealView = NonNullable<OwnerRosterEntry['deal']>;
+const TRADE_HELP = {
+  title: 'Trading pay for points',
+  text: 'On an opening deal, each dollar off the weekly guarantee buys 0.01 points, or the other way round. Every trade breaks even when the wrestler works $10,000 of houses in a week. A lower guarantee saves you money below that mark and costs more above it.',
+};
+function tradeLine(deal?: Pick<DealView, 'traded'>): HTMLElement | null {
+  if (!deal?.traded) return null;
+  const amount = Math.abs(deal.traded), points = (amount / 10000).toFixed(2);
+  return h('span', { class: 'trade-line note' }, deal.traded > 0
+    ? `Took ${dollars(amount)} less for +${points} points`
+    : `Took ${dollars(amount)} more, gave up ${points} points`);
+}
+function tradeCredit(dl: Pick<DealView, 'traded' | 'worth'>): string {
+  if (!dl.traded || dl.traded < 0) return '';
+  const bar = judgedWorth(dl.worth, dl);
+  const basis = bar === PAYROLL[2].FLOOR * 100 ? `the ${dollars(bar)} minimum` : `${dollars(dl.traded)} under current worth`;
+  return `Took ${dollars(dl.traded)} less for points, so the office judges this deal against ${basis}.`;
+}
 /** His worth, by level (D157): Easy a figure, Normal a range to the nearest $5, Hard the booker's word. */
 /** Normal's worth range: 85% to 115% of the worth, to the nearest $500 (never under $100). */
 const worthRange = (dl: DealView): [number, number] => [Math.max(100, Math.round((dl.worth * 0.85) / 500) * 500), Math.round((dl.worth * 1.15) / 500) * 500];
@@ -16269,13 +16292,22 @@ function dealEstimate(dl: DealView): string | null {
   return null;
 }
 function worthText(dl: DealView, id: string): string {
-  const x = pro(id), r = dl.worth / dl.guarantee;
+  const x = pro(id), r = judgedWorth(dl.worth, dl) / dl.guarantee;
   if (level() === 'easy') return `worth about ${dollars(dl.worth)} a week`;
   if (level() === 'standard') { const [lo, hi] = worthRange(dl); return `worth ${dollars(lo)}–${dollars(hi)} a week`; }
   return r > Math.exp(PAYROLL[1].UNDERPAY_U0) ? `the booker says ${x.he}'s underpaid` : r < 0.9 ? `the booker says ${x.he}'s well paid` : `the booker says ${x.his} pay is about right`;
 }
 /** Whether he's materially short, and whether it has started to tell on him (past the grace period). */
-const shortOf = (dl: DealView): 'no' | 'short' | 'sore' => (dl.weeksShort > PAYROLL[1].UNDERPAY_GRACE ? 'sore' : dl.weeksShort > 0 ? 'short' : 'no');
+function shortWeeks(dl?: DealView): number {
+  if (!dl?.weeksShort) return 0;
+  // Keep the weekly streak. A trade can cover the whole gap at the new week's market.
+  if (dl.traded && dl.traded > 0 && !isShort(shortfall(judgedWorth(dl.worth, dl), dl.guarantee), PAYROLL[2])) return 0;
+  return dl.weeksShort;
+}
+function shortOf(dl: DealView): 'no' | 'short' | 'sore' {
+  const weeks = shortWeeks(dl);
+  return weeks > PAYROLL[1].UNDERPAY_GRACE ? 'sore' : weeks > 0 ? 'short' : 'no';
+}
 /** The deal cell's words on one line (D227): guarantee and points, the week it ends, and with `mark` its Underpaid mark. */
 function dealText(r: OwnerRosterEntry, mark = false): string {
   const dl = r.deal;
@@ -16292,7 +16324,7 @@ function dealCell(r: OwnerRosterEntry): HTMLElement | string {
   const why = `Paid well under ${x.his} worth for ${dl.weeksShort} week${dl.weeksShort === 1 ? '' : 's'}${sh === 'sore' ? `: it's telling on ${x.his} loyalty to the promotion` : `; after ${PAYROLL[1].UNDERPAY_GRACE} weeks it starts to tell on ${x.his} loyalty`}. ${Cap(worthText(dl, r.id))}.`;
   const id = `short-${r.id}`;
   const short = sh === 'no' ? null : h('details', { class: 'short-mark', id, ...(openDetails.has(id) ? { open: true } : {}), ontoggle: (e: Event) => { if ((e.target as HTMLDetailsElement).open) openDetails.add(id); else openDetails.delete(id); } },
-    h('summary', { class: `badge ${sh === 'sore' ? 'bad' : 'warn'}` }, sh === 'sore' ? 'Underpaid, sore' : 'Underpaid'), h('p', { class: 'note' }, why), payControls(r, 'fold'));
+    h('summary', { class: `badge ${sh === 'sore' ? 'bad' : 'warn'}` }, sh === 'sore' ? 'Underpaid, sore' : 'Underpaid'), h('p', { class: 'note' }, why, tradeCredit(dl) ? ' ' + tradeCredit(dl) : ''), payControls(r, 'fold'));
   // The mark on its own line, so it never runs into the next column (salary step 4's screenshots).
   return h('span', { class: 'stack deal-cell', style: 'gap: 0' }, h('span', { class: 'num' }, `${dollars(dl.guarantee)} · ${pointsText(dl.points)} pts`), h('span', { class: 'note', title: Cap(worthText(dl, r.id)) }, `to week ${wkNo(dl.endsWeek)}`),
     game && contractDue(dl.endsWeek, game.world.week + 1, r.status) ? mark('contract', { week: wkNo(dl.endsWeek) }) : null, short);
@@ -16336,6 +16368,12 @@ function renewalSlip(d: Extract<Decision, { kind: 'renewal' }>): HTMLElement {
   const gone = `${x.He} works this week as advertised, on ${x.his} old deal, and leaves at the end of it.${s.holdsTitle ? ` The ${title} is vacated when ${x.he} goes.` : ''}`;
   const change = s.ask.guarantee - s.deal.guarantee;
   const advice = renewalAdvice(p0, x, dollars, pointsText);
+  const credit = tradeCredit({ ...s.deal, worth: s.ask.guarantee });
+  const help = renewalHelp({ term: t.TERM });
+  if (credit) {
+    const short = isShort(shortfall(judgedWorth(s.ask.guarantee, s.deal), s.deal.guarantee), t);
+    help.unshift({ title: 'The opening deal', text: credit + (short ? ' The guarantee still falls short.' : ' The guarantee counts as fair pay.') + ' The trade ends at renewal.' });
+  }
   // Typing keeps the draft and patches the read and the offer button in place, with no re-render: the next tap lands
   // on the same button, so one tap sends the offer (salary review P2; a re-render on blur used to eat the first tap).
   const set = (patch: Partial<Counter>) => {
@@ -16350,7 +16388,7 @@ function renewalSlip(d: Extract<Decision, { kind: 'renewal' }>): HTMLElement {
   const choose = (r: RenewalAnswer) => () => answerOnLetter(d.key, (a) => ({ ...a, renewals: { ...a.renewals, [d.key]: r } }));
   // The letter says whose deal it is (audit pass 2): the slip has the terms, the advice and the reply.
   return h('div', { class: 'stack', id: 'renewal' },
-    h('div', { class: 'screen-head' }, h('p', { class: 'note' }, `${x.He} seems ${MOOD_WORDS[s.mood]}.`), helpCard('renewal-help', 'How renewals work', renewalHelp({ term: t.TERM }))),
+    h('div', { class: 'screen-head' }, h('p', { class: 'note' }, `${x.He} seems ${MOOD_WORDS[s.mood]}.`), helpCard('renewal-help', 'How renewals work', help)),
     h('table', { class: 'deal-terms', id: 'deal-terms' },
       h('tr', {}, h('th', {}, ''), h('th', { class: 'r' }, 'A week'), h('th', { class: 'r' }, 'Points')),
       h('tr', {}, h('td', {}, `${x.His} deal now`), h('td', { class: 'r num' }, dollars(s.deal.guarantee)), h('td', { class: 'r num' }, pointsText(s.deal.points))),
@@ -17526,7 +17564,7 @@ function replayControls(sandbox = false): HTMLElement[] {
   const replay = () => leaveFinale(() => {
     setup.difficulty = level();
     setup.scenarioId = sandbox ? startsAs(g.scenario.id) : g.scenario.id;
-    const rules = rulesOf(g.world);
+    const rules = rulesOf(g.world, g.drafted);
     if (sandbox) { game = null; begin(seed, rules); }
     else newGame(seed, undefined, rules);
   });
