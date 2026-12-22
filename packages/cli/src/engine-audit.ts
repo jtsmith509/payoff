@@ -3,8 +3,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
-  DEFAULT_HOOKS as ai, ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, createDraftWorld, generateDraftPool, officeDraft,
-  tick, withTvMarket, ageAt, pairKey, heatBase, heatValue, heatDisplay, defaultAllocation, positionLabel, payoffDialForArchetype, ScriptedRng, cameraOf, presenceOf, heatWeek, personalFactor, readPremise,
+  DEFAULT_HOOKS as ai, ENGINE_VERSION, markStrength,
+  tick, ageAt, pairKey, heatBase, heatValue, heatDisplay, defaultAllocation, positionLabel, payoffDialForArchetype, ScriptedRng, cameraOf, presenceOf, heatWeek, personalFactor, readPremise,
   TRAIT_NAMES, RING_STYLES, cents, cardMinutes, settlementOf, wrestlerProfile, marketOf, worthOf, PAYROLL,
   pairGrade, alignMult, styleFit, starsDisplay, PHASE_WEIGHTS, qbasePair, qbaseSolo,
   deriveWrestler, refusalLogit, injuryChance, departureProbability, type World, type TickResult, type MatchContext, type MatchOutcome, type SimHooks, type WeekCards,
@@ -12,6 +12,7 @@ import {
   type FrozenTv, type RingStyle, type BookerView, type OwnerDecisions, type Town,
 } from '@payoff/engine';
 import { VARIABLES } from '@payoff/engine/interactions';
+import { measureSeed, report as samenessReport, sandbox as freshSandbox } from './sameness-harness';
 
 const c = loadPinnedConstants();
 const hash = constantsHash(c);
@@ -23,12 +24,7 @@ type Features = Record<string, Level>;
 const flag = (x: unknown) => x ? 'yes' : 'no';
 
 export function sandbox(seed: number): World {
-  const pool = generateDraftPool({ seed, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: hash }, c);
-  return withTvMarket(createDraftWorld(pool, officeDraft(pool, 'booker'), c, {
-    title: true, economy: { version: 1 }, style: { featureStyle: 'balanced', rosterStyle: 'mixed' },
-    premises: true, townMemory: true, presence: true, styleFit: true, settledMemory: true, halls: true,
-    admission: true, finishes: true, feuds: true, promos: true, promoEnds: true,
-  }));
+  return freshSandbox(seed, true, c);
 }
 
 interface Seen {
@@ -134,7 +130,13 @@ function collect(w: World, seen: Seen, samples: Sample[]) {
     const profile = wrestlerProfile({ seed, character: person, billedName: state.ringName ?? state.name, alignment: a.alignment });
     const est = view.roster.find(e => e.id === i)?.est;
     const recent = r?.meetings?.at(-1), tv = f.tv;
+    const reaction = summary.reactions?.find(q => q.id === i && q.day === night.day && q.matchId === m.id);
+    if (!reaction) throw Error('missing walk reaction');
     const x: Features = {
+      'w.mark': markStrength(state.crowd?.mark, next.week, c), 'w.run': state.crowd?.run ?? 0,
+      'w.badLosses': state.crowd?.badLosses ?? 0, 'w.home': flag(profile.billedFrom.split(',')[0] === t.name),
+      'n.tail': reaction.tail ?? 'ordinary', 'n.goodLoss': flag(reaction.goodLoss),
+      'n.baseGain': reaction.base, 'n.reaction': reaction.gain + reaction.lump, 'n.expected': reaction.expected,
       ...common, 'o.price': night.price / 100, 'o.saturdayPrice': (f.saturdayPrice ?? f.ticketPrice) / 100, 'o.station': tv?.reach[t.id] ?? 0, 'o.roadSetting': f.ticketPrice / 100,
       'o.saturdayHouses': p.saturdayHouses?.[t.id]?.at(-1)?.attendance ?? 0,
       'w.age': ageAt(person, next.week), 'w.alignment': a.alignment, 'w.division': person.division ?? 'men',
@@ -214,8 +216,8 @@ function collect(w: World, seen: Seen, samples: Sample[]) {
   }
 }
 
-type Reading = Measures & { physicality: number; storytelling: number; pay: number; displayedHeat: number; buzz: number; cash: number; loyalty: number; wear: number; persona: number; face: number; heel: number };
-type Difference = Reading & { id: string; from: string; level: string; changed: number; absoluteStars: number };
+type Reading = Measures & { otherSP: number; physicality: number; storytelling: number; pay: number; displayedHeat: number; buzz: number; cash: number; loyalty: number; wear: number; persona: number; face: number; heel: number };
+type Difference = Reading & { id: string; from: string; level: string; changed: number; absoluteStars: number; spChanged: number; otherChanged: number };
 interface Arm {
   world?: World;
   owner?: Partial<OwnerDecisions>;
@@ -232,6 +234,7 @@ interface Arm {
   phase?: 'cooperate' | 'compete' | 'sell' | 'call' | 'broken';
   opponent?: string;
   opener?: boolean;
+  ratingLift?: number;
 }
 
 // Re-run a whole week. Only the subject match changes slots, exchanging
@@ -290,7 +293,13 @@ export function sweep(w: World, seen: Seen): Difference[] {
         const rng = new ScriptedRng({ floats, normals: tape.normals });
         const frozen = arm.styles ? { ...x.frozen, ringStyles: { ...x.frozen.ringStyles, ...arm.styles } } : x.frozen;
         const forcedFinish = arm.phase === 'broken' && x.match.id === main.id ? { wrestlerId: j, cooperate: false } : x.forcedFinish;
-        const out = ai.resolveMatch({ ...x, rng, aiRng: rng, frozen, forcedFinish });
+        let out = ai.resolveMatch({ ...x, rng, aiRng: rng, frozen, forcedFinish });
+        // Isolate the response to beating the forecast. Leave solo performances,
+        // the finish, the booked minutes and every draw exactly as played.
+        if (arm.ratingLift && x.match.id === main.id && out.starsRaw !== null && out.finish !== 'no_contest') {
+          const starsRaw = Math.min(5, out.starsRaw + arm.ratingLift);
+          out = { ...out, starsRaw, starsDisplay: starsDisplay(starsRaw) };
+        }
         if (!rng.exhausted()) throw Error('match draw schedule changed');
         if (x.cardKind === card.kind && (arm.opener ? x.position === 'opener' : arm.rebook ? x.position === 'main' : x.match.id === main.id)) ratings.push(out.starsRaw!);
         return out;
@@ -305,6 +314,7 @@ export function sweep(w: World, seen: Seen): Difference[] {
     const y = {
       stars: mean(ratings), heat: multip(measured), displayedHeat: heatDisplay(multip(measured)), exponent: measured.heat!.exponent,
       crowd: mean(nights.map(n => n.attendance)), gate: mean(nights.map(n => n.gate)) / 100,
+      otherSP: after.wrestlers[j]!.starPower - world.wrestlers[j]!.starPower,
       sp: end.starPower - start.starPower, buzz: mean(summary.towns.map(t => t.buzzAfter)),
       cash: (summary.closingCash - summary.openingCash) / 100, loyalty: end.promoterLoyalty - start.promoterLoyalty,
       physicality: end.grades.physicality.value - start.grades.physicality.value, storytelling: end.grades.storytelling.value - start.grades.storytelling.value,
@@ -323,6 +333,7 @@ export function sweep(w: World, seen: Seen): Difference[] {
       const diff = { ...y };
       for (const k of Object.keys(diff) as (keyof Reading)[]) diff[k] -= before.y[k];
       rows.push({ id, from: String(from), level: String(level), ...diff, absoluteStars: Math.abs(diff.stars),
+        spChanged: Number(Math.abs(diff.sp) > 1e-9), otherChanged: Number(Math.abs(diff.otherSP) > 1e-9),
         changed: mean(displays.map((d, k) => Number(d !== before.displays[k]))) });
     }
   }
@@ -351,6 +362,19 @@ export function sweep(w: World, seen: Seen): Difference[] {
     return rows;
   }
 
+  vary('n.stars', [0, 0.25, 0.5], ratingLift => ({ ratingLift }));
+  const crowd = w.wrestlers[i]!.crowd ?? { run: 0, badLosses: 0, lastWeek: w.week, recent: [] };
+  vary('w.mark', ['none', 'hot', 'cold'] as const, direction => {
+    const { mark: _old, ...rest } = crowd;
+    return worker(i, { crowd: direction === 'none' ? rest : { ...rest,
+      mark: { first: w.week, week: w.week, count: 1, direction, reason: 'luck' } } });
+  });
+  vary('w.run', [0, -5, 5], run => worker(j, { crowd: {
+    ...(w.wrestlers[j]!.crowd ?? { badLosses: 0, lastWeek: w.week, recent: [] }), run,
+  } }));
+  vary('w.badLosses', [0, 1, 3], badLosses => worker(j, { crowd: {
+    ...(w.wrestlers[j]!.crowd ?? { run: 0, lastWeek: w.week, recent: [] }), badLosses,
+  } }));
   const full = [0, 25, 50, 75, 100];
   const grade = (id: string, k: Grade, value: number) => {
     const g = w.wrestlers[id]!.grades;
@@ -574,6 +598,7 @@ function report(diffs: Difference[], samples: Sample[]) {
 function main() {
   const samples: Sample[] = [], diffs: Difference[] = [];
   const seasons: Features[] = [];
+  const runs: ReturnType<typeof measureSeed>[] = [];
   const openingSkills: number[] = [], openingBases: number[] = [];
   for (let seed = 1; seed <= 12; seed++) {
     let w = sandbox(seed);
@@ -616,12 +641,23 @@ function main() {
       }
       w = world;
     }
+    // Independently run the shipped harness with its unwrapped walk hooks.
+    const run = measureSeed(seed, true, c, 2);
+    if (w.starPowerRules !== 'walk-v1' || run.weeks !== w.week || run.matches !== counts.matches
+      || run.shows !== counts.shows || run.cash !== w.promotion!.cash / 100) throw Error('sameness mismatch on seed ' + seed);
+    runs.push(run);
     seasons.push({ seed, weeks: w.week, folded: flag(w.status === 'folded'), ...counts, openingPairs: bases.length,
       skillBasePct: 100 * share(skills, bases)!, sweeps: weeks.join(' ') });
     console.log('seed', seed, 'weeks', w.week, 'comparisons so far', diffs.length);
   }
   mkdirSync(dir, { recursive: true });
   csv('seasons', seasons);
+  const walk = samenessReport(runs);
+  csv('walk', [{ rules: 'walk-v1', engine: ENGINE_VERSION, seeds: runs.length, years: walk.years, matches: walk.matches,
+    breaks: walk.breaks, fades: walk.fades, held: walk.held, rho: walk.rho, hot: walk.hot, cold: walk.cold,
+    ...Object.fromEntries(Object.entries(walk.rankSources).map(([k, v]) => ['rank_' + k, v])),
+    ...Object.fromEntries(Object.entries(walk.sources).map(([k, v]) => ['points_' + k, v])),
+  }]);
   const mx = mean(openingSkills), my = mean(openingBases);
   const vx = mean(openingSkills.map(v => (v - mx) ** 2)), vy = mean(openingBases.map(v => (v - my) ** 2));
   const cov = mean(openingSkills.map((v, k) => (v - mx) * (openingBases[k]! - my)));
