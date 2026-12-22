@@ -2,16 +2,17 @@
  * The match show's flash copies (the match-show plan, Task 1): from the masters in `flashes/manifest.json`, trimmed,
  * packed, content-hashed WebP files at 720 × 432 and an index of where every layer sits, written to `flashes/derived/`
  * (the same method as the finishes, `derive-finishes.ts`). One file per frame's shared layers (base, thin house, react,
- * burst, ropes, referee), one per frame-figure-build, one per insert part and its women's version. Heads are the
- * finishes' own and are not derived here. Committed, so the build needs no image library.
+ * burst, ropes, referee), one per frame-figure-build, one per insert part and its women's version. Each head strip
+ * holds two independent views of one portrait, registered at the same chin and crown. Committed, so the build needs no image library.
  *
  *   pnpm art:flashes
  */
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { FINISH_SIZE, packBuilds, rasterTools, type Build, type ManifestBuild } from './raster';
+import { FINISH_SCALE, FINISH_SIZE, packBuilds, rasterTools, scaled, type Build, type ManifestBuild, type Pt } from './raster';
 
+interface ManifestHead { file: string; portrait: string; chin: Pt; crown: Pt }
 interface ManifestPart { ink: string; skin?: string; trunks?: string; w?: { ink: string; skin?: string; trunks?: string } }
 interface ManifestFlash {
   id: string; kind: 'wide' | 'insert'; hit: number; sound: string; base: string; thin?: string; react?: string; burst?: string; ropes?: string;
@@ -22,7 +23,7 @@ interface ManifestFlash {
 
 /** Writes every copy and the index; removes anything in `derived/` the index doesn't list. */
 export async function deriveFlashes(root: string): Promise<{ files: number; bytes: number }> {
-  const manifest = JSON.parse(readFileSync(join(root, 'manifest.json'), 'utf8')) as { flashes: ManifestFlash[] };
+  const manifest = JSON.parse(readFileSync(join(root, 'manifest.json'), 'utf8')) as { flashes: ManifestFlash[]; heads: ManifestHead[] };
   const out = join(root, 'derived');
   mkdirSync(out, { recursive: true });
   for (const f of readdirSync(out)) rmSync(join(out, f));
@@ -57,7 +58,25 @@ export async function deriveFlashes(root: string): Promise<{ files: number; byte
     };
   }
 
-  writeFileSync(join(out, 'index.json'), `${JSON.stringify({ version: 1, size: FINISH_SIZE, frames }, null, 1)}\n`);
+  // One master per portrait. The two equal cells use local coordinates, just like a single cut-out.
+  const { default: sharp } = await import('sharp');
+  const heads: Record<string, unknown> = {};
+  for (const h of manifest.heads) {
+    const key = h.portrait.replace(/^.*\//, '').replace(/\.webp$/, '');
+    const strip = sharp(join(root, h.file));
+    const { width, height } = await strip.metadata();
+    if (width % 2) throw new Error(`Unequal views in ${h.file}`);
+    const w = Math.round(width / 2 * FINISH_SCALE), heightOut = Math.round(height * FINISH_SCALE);
+    const parts = await Promise.all([0, width / 2].map(async left => {
+      const data = await strip.clone().extract({ left, top: 0, width: width / 2, height })
+        .resize(w, heightOut, { fit: 'fill' }).ensureAlpha().raw().toBuffer();
+      return { pixels: { data, w, h: heightOut }, at: [0, 0] as Pt };
+    }));
+    const [a, b] = await pack(`ink-${key}`, parts);
+    heads[key] = { file: a!.file, src: { a: a!.src, b: b!.src }, chin: scaled(h.chin), crown: scaled(h.crown) };
+  }
+
+  writeFileSync(join(out, 'index.json'), `${JSON.stringify({ version: 1, size: FINISH_SIZE, frames, heads }, null, 1)}\n`);
   return { files: sizes.size, bytes: [...sizes.values()].reduce((a, b) => a + b, 0) };
 }
 
