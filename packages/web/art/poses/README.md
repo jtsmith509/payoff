@@ -33,8 +33,14 @@ Each numbered 1920 × 1152 drawing has a body layer and a layer for each visible
 
 From `packages/web`, run `pnpm exec tsx art/derive-poses.ts` to make `derived/index.json`, the 720 × 432 rooms and 720 × 1296 strips of figures and clothing. Check the clothing outlines against all three positions when revising a master. Only the hashed WebP copies go beside the finishes in the build.
 
+## Inked heads in flashes (I403)
+
+The [95 flash masters](../flashes/heads/) each hold two drawings of the same portrait in equal cells. A faces right and B faces left. Keep the chin and crown local to each cell and the same in both. The [manifest](../flashes/manifest.json) uses the existing file, portrait, chin and crown fields. Run `pnpm art:flashes` to pack one hashed WebP per key. The derived source rectangle selects the A or B drawing. The compositor aligns chin and crown and applies the existing turn, light and shade. See the [six pictures and turns](../../../../design/inked-heads/batch/README.md).
+
+The complete strike and working hold above still take precedence for the listed pairs. When the show draws a layered flash, a missing, late or unreadable strip leaves that wrestler’s own painted cut-out in place. The finishes keep their own files. The seven inserts have no head layer.
+
 ## Still using the earlier paintings
 
-- Other casts of the scenes above, including reversed pairs and different builds. If any optional layer is absent, late or unreadable when a beat starts, the complete earlier painting stays in place for that beat.
-- Flashes for `chop`, `lockup`, `nearfall`, `comeback`, `cheat`, `bell`, `mat`, `count`, `crowd`, `crowd-hush` and `crowd-two`.
+- Other casts and reversals use the earlier bodies, with the new inked heads on wide flashes. If any optional layer is absent, late or unreadable when a beat starts, the complete earlier painting stays in place for that beat.
+- The rooms, bodies and inserts for `chop`, `lockup`, `nearfall`, `comeback`, `cheat`, `bell`, `mat`, `count`, `crowd`, `crowd-hush` and `crowd-two`. A working hold must never show a tap.
 - Both views of `belt`, `stoppage` and `called_off`. Keep the actual finish and result distinct.

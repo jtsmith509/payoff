@@ -7236,6 +7236,32 @@ function planFinishOf(m: RingMoment): FinishReady | { ok: false; reason: string 
   const p = planFinish({ kind: m.kind, a: f.a, b: f.b, house: m.house, cage: m.bout.stip === 'cage' }, index);
   return p.ok ? { ...p, fighters: [f.a.id, f.b.id] } : p;
 }
+/** A loaded strip is optional. Choose independently per portrait, leaving the finish loader and planner alone. */
+const flashInkReady = (file: string): boolean => !!loadedImages([file], flashBase(location));
+
+/** Held review frames use the same index, readiness check and drawing path as a live beat. */
+if (/[?&]sheet\b/.test(location.search)) {
+  (window as unknown as { __flashSheet: unknown }).__flashSheet = {
+    async render(id: FlashId, a: PaintedFighter, b: PaintedFighter, thin = false) {
+      const flashes = flashIndex(), fin = finishIndex();
+      if (!flashes?.frames[id] || !fin) throw new Error('Unknown flash');
+      const f = flashes.frames[id], base = flashBase(location);
+      const plan = () => planFlash(f, a, b, fin.heads, { thin, cage: null, ink: flashes.heads, ready: flashInkReady });
+      let p = plan();
+      if (!p.ok) throw new Error(p.reason);
+      await Promise.allSettled((p.optional ?? []).map(file => loadImages([file], base)));
+      p = plan();
+      if (!p.ok) throw new Error(p.reason);
+      const images = await loadImages(p.files, base);
+      for (const [file, img] of await loadImages(p.heads, finishBase(location))) images.set(file, img);
+      const c = document.createElement('canvas');
+      [c.width, c.height] = flashes.size;
+      drawPainting(c.getContext('2d')!, p.plan, images, { react: 1 });
+      return c.toDataURL();
+    },
+  };
+}
+
 /** The match show's flash index, shipped in the page (`#flash-data`), read once. */
 let flashIdx: FlashIndex | null | undefined;
 const flashIndex = (): FlashIndex | null => (flashIdx === undefined ? (flashIdx = readFlashIndex(document)) : flashIdx);
@@ -7297,7 +7323,7 @@ function matchShowOf(r: WeekReport): PlayOpts | null {
   const flash = (id: FlashId, a: string, b: string, caged: boolean): FlashPlan => {
     const f: FlashIndex['frames'][FlashId] | undefined = flashes.frames[id], fa = fighter(a), fb = fighter(b);
     if (!f || !fa || !fb) return { ok: false, reason: `${id} can't be drawn for ${a} and ${b}` };
-    const p = planFlash(f, fa, fb, heads, { thin: state === 'light', cage: caged ? cage : null });
+    const p = planFlash(f, fa, fb, heads, { thin: state === 'light', cage: caged ? cage : null, ink: flashes.heads, ready: flashInkReady });
     // The cage's file is in neither list (the planner leaves it to the caller): it loads beside the heads.
     return p.ok && caged && cage && f.kind === 'wide' ? { ...p, heads: [...p.heads, cage.file] } : p;
   };
@@ -7319,13 +7345,13 @@ function matchShowOf(r: WeekReport): PlayOpts | null {
     const bt = plan.bouts[bout], f = bt?.frames[frame];
     return bt && f ? flash(f.frame, f.a, f.b, big.matches[bt.index]?.stip === 'cage') : { ok: false, reason: 'no such frame' };
   };
-  // Each file from its own folder: the heads and the cage from the finishes', the rest from the flashes'.
+  // Each file from its own folder: the fallback heads and cage from the finishes', the ink from the flashes'.
   const finBase = finishBase(location), flashDir = flashBase(location);
   const finSide = new Set([...Object.values(heads).map((x) => x.file), ...(cage ? [cage.file] : [])]);
   const inFinishes = (file: string) => finSide.has(file) || file.startsWith('pose-');
   const split = (files: readonly string[]) => ({ fin: files.filter(inFinishes), fl: files.filter(x => !inFinishes(x)) });
   const load = (files: readonly string[]) => { const s = split(files); prefetch(s.fl, flashDir); prefetch(s.fin, finBase); };
-  const boutFiles = (bout: number) => (plan.bouts[bout]?.frames ?? []).flatMap((_, i) => { const p = frameAt(bout, i); return p.ok ? [...p.files, ...p.heads, ...poseFiles(p.plan)] : []; });
+  const boutFiles = (bout: number) => (plan.bouts[bout]?.frames ?? []).flatMap((_, i) => { const p = frameAt(bout, i); return p.ok ? [...(p.optional ?? []), ...p.files, ...p.heads, ...poseFiles(p.plan)] : []; });
   load(boutFiles(0));
   if (fin?.ok) prefetch([...fin.files, ...poseFiles(fin.moment), ...poseFiles(fin.result)], finBase);
   for (let i = 1; i < plan.bouts.length; i++) load(boutFiles(i));

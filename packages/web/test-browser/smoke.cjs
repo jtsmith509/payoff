@@ -498,6 +498,55 @@ const rosterPortraits = '#view-roster .pt svg';
 const flatRoster = page => page.$$eval(rosterPortraits, faces => faces.length >= 10 &&
   faces.every(s => s.querySelector('path') && !s.hasAttribute('data-portrait') && !s.querySelector('image')));
 
+/** Follow the actual crop into the recolouring canvas, then the transformed face onto the picture. */
+function watchFlashHeads() {
+  const source = new WeakMap();
+  window.__faces = [];
+  for (const type of [window.OffscreenCanvasRenderingContext2D, window.CanvasRenderingContext2D]) {
+    if (!type) continue;
+    const draw = type.prototype.drawImage;
+    type.prototype.drawImage = function (img, ...args) {
+      const result = draw.call(this, img, ...args);
+      const file = img.src?.match(/\/(flashes\/ink|finishes\/head)-(.+)\.[0-9a-f]{8}\.webp$/);
+      if (file) source.set(this.canvas, { ink: file[1] === 'flashes/ink', key: file[2], x: args[0], w: args[2] });
+      const face = source.get(img);
+      if (face && this.canvas.width === 720 && this.canvas.height === 432) {
+        const { a, b, c, d } = this.getTransform();
+        window.__faces.push({ ...face, det: a * d - b * c, live: this.canvas.id === 'ms-canvas' });
+      }
+      return result;
+    };
+  }
+}
+
+const flashCast = (head, build) => ({ head, build, id: head, trunks: '#1f3a6b' });
+const sladeInk = flashCast('abe-slade', 'heavy'), radfordInk = flashCast('flash-radford', 'light');
+const flashPair = (faces, a, b) => faces.length === 2 && faces.every(f => f.ink && f.det > 0)
+  && faces.some(f => f.key === a.head && f.x === 0) && faces.some(f => f.key === b.head && f.x >= f.w);
+async function flashSheet(browser, play, options = {}) {
+  const ctx = await browser.newContext({ viewport: { width: options.width ?? 720, height: 844 } });
+  try {
+    const page = await ctx.newPage(), errors = [];
+    page.on('pageerror', e => errors.push(String(e)));
+    await page.addInitScript(watchFlashHeads);
+    if (options.still) await page.addInitScript(() => localStorage.setItem('payoff-motion', 'off'));
+    if (options.block) await page.route(options.block, route => options.broken
+      ? route.fulfill({ status: 200, contentType: 'text/html', body: '<html></html>' })
+      : route.fulfill({ status: 404, body: '' }));
+    await page.goto(PAGE + '?sheet');
+    const render = (id, a = sladeInk, b = radfordInk, thin = false) => page.evaluate(async args => {
+      window.__faces = [];
+      const png = await window.__flashSheet.render(...args);
+      if (!png.startsWith('data:image/png;base64,') || png.length < 10000) throw new Error('Empty flash');
+      return window.__faces;
+    }, [id, a, b, thin]);
+    await play(render, page);
+    if (errors.length) throw new Error(errors.join('\n'));
+  } finally {
+    await ctx.close();
+  }
+}
+
 // The review sheet uses the built planner, loader and compositor. Stage the recorded submission
 // here because Slade does not have a deciding submission in a current game.
 const finishCasts = {
@@ -23739,9 +23788,9 @@ async function checkNightWidths(page, size, count) {
   {
     const { ctx, page, errors } = await toShowRun(browser, { muted: true, viewport: { width: 390, height: 844 } });
     await showUp(page);
-    await page.evaluate(() => {
+    const flashData = JSON.parse(nodeUnpack(await page.textContent('#flash-data')));
+    await page.evaluate((bursts) => {
       window.__lift = [];
-      const bursts = Object.values(JSON.parse(document.getElementById('flash-data').textContent).frames).map(f => f.burst).filter(Boolean);
       window.__burst = false;
       const draw = window.CanvasRenderingContext2D.prototype.drawImage;
       window.CanvasRenderingContext2D.prototype.drawImage = function (img, ...args) {
@@ -23752,7 +23801,7 @@ async function checkNightWidths(page, size, count) {
       };
       window.__shook = false;
       document.addEventListener('animationstart', e => { if (e.animationName === 'ms-hit') window.__shook = true; });
-    });
+    }, Object.values(flashData.frames).map(f => f.burst).filter(Boolean));
     await page.waitForFunction(() => document.querySelector('#ms-result')?.textContent, null, { timeout: 30000 });
     await page.waitForTimeout(1100);
     const view = await page.evaluate(() => [document.querySelector('#ms-bout')?.textContent, new Set(window.__lift).size, window.__shook, window.__burst]);
@@ -26542,6 +26591,140 @@ async function checkNightWidths(page, size, count) {
     }
     check(ways.every((w) => !w[3]) && !errors.length,
       `A file closed by Close or Escape just before a width crossing stays closed (${JSON.stringify({ ways, errors })})`);
+    await ctx.close();
+  }
+  // 620. The strike in the full house.
+  await flashSheet(browser, async render => {
+    check(flashPair(await render('strike'), sladeInk, radfordInk), 'The strike shows Slade and Radford in ink above the guard');
+  });
+  // 621. The lockup in a thin house.
+  await flashSheet(browser, async render => {
+    check(flashPair(await render('lockup', sladeInk, radfordInk, true), sladeInk, radfordInk), 'The lockup keeps both faces in ink in a thin house');
+  });
+  // 622. The working hold.
+  await flashSheet(browser, async render => {
+    check(flashPair(await render('hold'), sladeInk, radfordInk), 'Slade holds Radford with both wrestlers drawn in ink');
+  });
+  // 623. The approved pin.
+  await flashSheet(browser, async render => {
+    check(flashPair(await render('nearfall'), sladeInk, radfordInk), 'Both faces at the count of two are inked beside the referee');
+  });
+  // 624. The same two faces on the comeback.
+  await flashSheet(browser, async render => {
+    check(flashPair(await render('comeback'), sladeInk, radfordInk), 'The comeback carries both inked faces across from the pin');
+  });
+  // 625. At the ropes.
+  await flashSheet(browser, async render => {
+    check(flashPair(await render('cheat'), sladeInk, radfordInk), 'The referee looks away from two inked wrestlers at the ropes');
+  });
+  // 626. A reversal changes the view as well as the participant.
+  await flashSheet(browser, async render => {
+    check(flashPair(await render('nearfall', radfordInk, sladeInk), radfordInk, sladeInk), 'Radford covers Slade with the other view of each face');
+  });
+  // 627. A shared pool portrait still needs two different source rectangles.
+  await flashSheet(browser, async render => {
+    const a = flashCast('m-heavy-u30-04', 'heavy');
+    check(flashPair(await render('strike', a, { ...a, id: 'another' }), a, a), 'A shared portrait faces inward on each side without a flip');
+  });
+  // 628. Two women in the lockup, on the narrow phone.
+  await flashSheet(browser, async render => {
+    const a = flashCast('w-lean-u30-02', 'lean'), b = flashCast('w-strong-u30-01', 'strong');
+    check(flashPair(await render('lockup', a, b), a, b), 'Both women keep their own portrait key and angle on the phone');
+  }, { width: 320 });
+  // 629. Two masks.
+  await flashSheet(browser, async render => {
+    const a = flashCast('midnight-condor', 'light'), b = flashCast('m-giant-any-mask-01', 'giant');
+    check(flashPair(await render('comeback', a, b), a, b), 'The Condor and the giant wear their own masks on the comeback');
+  }, { width: 430 });
+  // 630. One ink file returns 404.
+  await flashSheet(browser, async render => {
+    const faces = await render('nearfall');
+    check(faces.length === 2 && faces.some(f => !f.ink && f.key === sladeInk.head)
+      && faces.some(f => f.ink && f.key === radfordInk.head && f.x > 0), 'A missing Slade strip leaves Slade’s painted face and Radford in ink');
+  }, { block: '**/flashes/ink-abe-slade.*' });
+  // 631. Single-page hosting may return HTML with status 200 for a missing WebP.
+  await flashSheet(browser, async render => {
+    const faces = await render('strike');
+    check(faces.length === 2 && faces.some(f => !f.ink && f.key === radfordInk.head)
+      && faces.some(f => f.ink && f.key === sladeInk.head && f.x === 0), 'An unreadable Radford strip falls back to Radford alone');
+  }, { block: '**/flashes/ink-flash-radford.*', broken: true });
+  // 632. Both painted cut-outs still work.
+  await flashSheet(browser, async render => {
+    const faces = await render('hold');
+    check(faces.length === 2 && faces.every(f => !f.ink && f.det > 0) && [sladeInk, radfordInk].every(p => faces.some(f => f.key === p.head)),
+      'The working hold keeps the actual pair when neither ink file loads');
+  }, { block: '**/flashes/ink-*' });
+  // 633. Do not make a good inked pair wait for its fallback.
+  await flashSheet(browser, async render => {
+    check(flashPair(await render('cheat'), sladeInk, radfordInk), 'Missing painted heads cannot hide a ready pair in ink');
+  }, { block: '**/finishes/head-*' });
+  // 634. Motion off. Hold the drawing just as the review sheets do. Check 234 covers skipping the timed show.
+  await flashSheet(browser, async (render, page) => {
+    const still = await page.evaluate(async args => {
+      const first = await window.__flashSheet.render(...args);
+      await new Promise(resolve => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)));
+      return document.documentElement.dataset.motion === 'off' && first === await window.__flashSheet.render(...args);
+    }, ['nearfall', sladeInk, radfordInk]);
+    check(still && flashPair(await render('nearfall'), sladeInk, radfordInk), 'Motion off holds the same pin in ink at phone width');
+  }, { still: true, width: 390 });
+  // 635. No reflection at any of the manifest's turns.
+  await flashSheet(browser, async render => {
+    let correct = true;
+    for (const build of ['light', 'heavy', 'giant', 'lean', 'strong']) {
+      const women = build === 'lean' || build === 'strong';
+      const a = flashCast(women ? 'w-lean-30s-01' : 'lefty-logan', build);
+      const b = flashCast(women ? 'w-strong-any-mask-01' : 'm-heavy-any-mask-01', build);
+      for (const id of ['strike', 'hold', 'lockup', 'comeback', 'cheat', 'nearfall']) {
+        if (!flashPair(await render(id, a, b), a, b)) correct = false;
+      }
+    }
+    check(correct, 'All 60 placements in the six wide pictures keep the right face and a positive transform');
+  });
+  // 636. The seven close shots have no place for a head.
+  await flashSheet(browser, async (render, page) => {
+    const crops = [];
+    for (const id of ['bell', 'chop', 'mat', 'count', 'crowd', 'crowd-hush', 'crowd-two']) crops.push(...await render(id));
+    check(!crops.length && !await page.evaluate(() => window.performance.getEntriesByType('resource').some(e => e.name.includes('/flashes/ink-'))),
+      'Inserts neither draw nor fetch portrait strips');
+  });
+  // 637. The worker stores each strip on first use. Reload and draw from the offline store.
+  await withOffline(browser, async (page, ctx, errors) => {
+    await page.reload(); // Let the controlling worker store the page as well as the art.
+    await page.goto(PAGE + '?sheet');
+    const args = ['nearfall', sladeInk, radfordInk];
+    const before = await page.evaluate(a => window.__flashSheet.render(...a), args);
+    const stored = await storedWhen(page, async () => {
+      const keys = await (await window.caches.open('payoff-art')).keys();
+      return ['abe-slade', 'flash-radford'].every(k => keys.some(r => r.url.includes('/flashes/ink-' + k + '.')));
+    });
+    const replay = [];
+    page.on('response', r => { if (r.fromServiceWorker() && r.url().includes('/flashes/ink-')) replay.push(r.url()); });
+    await ctx.setOffline(true);
+    await page.goto(rootAddress() + 'index.html?sheet');
+    const after = await page.evaluate(a => window.__flashSheet.render(...a), args);
+    check(stored && new Set(replay).size === 2 && before === after && !errors.length, 'The same inked pin draws from the offline worker with both head strips');
+  });
+  // 638. Saturday uses the strips on the live match canvas.
+  {
+    const { ctx, page, errors } = await toShowRun(browser, { muted: true, beforeFinish: page => page.evaluate(watchFlashHeads) });
+    await showUp(page);
+    const ink = await page.waitForFunction(() => window.__faces.some(f => f.live && f.ink && f.det > 0), null, { timeout: 30000 }).then(() => true, () => false);
+    check(ink && !errors.length, 'Saturday draws an inked head on the live match canvas');
+    await ctx.close();
+  }
+  // 639. Lose just the Condor’s ink in the first bout. Keep the opponent in ink.
+  {
+    const { ctx, page, errors } = await toShowRun(browser, { muted: true, beforeFinish: async page => {
+      await page.route('**/flashes/ink-midnight-condor.*', r => r.abort());
+      await page.evaluate(watchFlashHeads);
+    } });
+    await showUp(page);
+    const mixed = await page.waitForFunction(() => window.__faces.some((f, i, all) => {
+      const other = all[i + 1];
+      return f.live && other?.live && [f, other].some(p => !p.ink && p.key === 'midnight-condor')
+        && [f, other].some(p => p.ink && p.key !== 'midnight-condor');
+    }), null, { timeout: 30000 }).then(() => true, () => false);
+    check(mixed && !errors.length, 'Saturday keeps the Condor’s painted mask beside the opponent in ink when the strip is blocked');
     await ctx.close();
   }
   // 580. The two heavyweights turn through the slam at phone width.
