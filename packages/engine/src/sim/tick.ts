@@ -10,7 +10,7 @@ import { showRevenue, payoffDialForArchetype, payoffPool, splitPayoffs, gatePayo
 import { MEETINGS_KEPT, divisionOf } from '../model/types';
 import type { AllocationShare, Card, Division, SegmentBooking, EventBudget, FinishType, MatchBooking, MatchOutcome, Character, PastProspect, PhaseChoices, PoolEntry, Promotion, Relationship, ShowRecord, Town, WeekCards, Weekday, WeekRecord, WrestlerState, WrestlerStatus, YearRecord, YearToDate } from '../model/types';
 import { affinityMatchDelta, coopPrivate, heatValue, heatWeek, pairKey, affinityDrift, type PairWeek, type PairWeekMatch } from '../rel/relationships';
-import { boutRepeatMult, loopStreak } from '../rel/repeat';
+import { BLOWOFF_MIN_MEETINGS, blowoffReady, boutRepeatMult, loopStreak } from '../rel/repeat';
 import { byKey, employees, ensureRelationships, freezeRelationship } from '../rel/employment';
 import { traitValue } from '../rel/relationships';
 import { PROMO_BEFORE_LIFT, PROMO_SHOWUP_SP, focusOf, placeOf, promoExposureMult, promoLifts, promoProblems, promoTerm, toneDrivers, toneOf, type PromoEffect } from '../rel/promos';
@@ -903,7 +903,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   };
   const checkCards = (cards: WeekCards): void => {
     if (typeof cards !== 'object' || cards === null) throw cardRejected('tick: no cards were booked');
-    validateCards(cards.loop, cards.big, cal, roster, wrestlers, c, shortage, programOf, title, (id) => !title || (titleEligible(title, characters[id]) && !w(id).attraction?.deal), (id) => characters[id]?.division, world.finishes, world.promos !== undefined);
+    validateCards(cards.loop, cards.big, cal, roster, wrestlers, c, shortage, programOf, title, (id) => !title || (titleEligible(title, characters[id]) && !w(id).attraction?.deal), (id) => characters[id]?.division, world.finishes, world.promos !== undefined, world.repeatRules);
     // Premises for programs starting this week (D178).
     const bouts = [cards.loop, cards.big].flatMap((cd) => (cd ? cd.matches : []));
     // Feuds declared and dropped this week (D209): the premise of an owner's declared pair needn't wait for a booking.
@@ -1012,7 +1012,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     };
     for (const p of cards.premises) opening.set(pairKey(p.a, p.b), openPremise(readPremise(p.kind, subject(p.a), subject(p.b))));
   }
-  validateCards(cards.loop, cards.big, cal, roster, wrestlers, c, shortage, programOf, title, (id) => !title || (titleEligible(title, characters[id]) && !w(id).attraction?.deal), (id) => characters[id]?.division, world.finishes, world.promos !== undefined);
+  validateCards(cards.loop, cards.big, cal, roster, wrestlers, c, shortage, programOf, title, (id) => !title || (titleEligible(title, characters[id]) && !w(id).attraction?.deal), (id) => characters[id]?.division, world.finishes, world.promos !== undefined, world.repeatRules);
   emit('cards_locked', null, [], { loop: cards.loop.id, big: cards.big?.id ?? null });
 
   const frozen: FrozenWeek = deepFreeze({
@@ -1596,7 +1596,11 @@ export function tick(world: World, ctx: TickContext): TickResult {
       : blow ? settlementOf(cal.week, blow.finish, blow.winner, title?.holder ?? null) ?? undefined
         : r.settled && !settlementExpired(r.settled, cal.week + 1, world.settledMemory) ? r.settled : undefined;
     const feudEnd = fw?.ended ? { feudEnd: Object.freeze({ week: cal.week, reason: fw.ended }) } : {};
-    rels[idx] = { ...rest, ...feudEnd, heat: h.heat, program: h.program, lastWorkedWeek: record ? cal.week : r.lastWorkedWeek, ...(meetings ? { meetings: Object.freeze(meetings) } : {}), ...(beats?.length ? { townBeats: beats } : {}), ...(settled ? { settled } : {}) };
+    // The rotate loop (I410): the program's weeknight matches, carried across the week's rebuild of the program.
+    const program = world.repeatRules && h.program
+      ? { ...h.program, loopMeetings: (r.program && r.program.startWeek === h.program.startWeek ? r.program.loopMeetings ?? 0 : 0) + (worked?.matches.some((x) => !x.big) ? 1 : 0) }
+      : h.program;
+    rels[idx] = { ...rest, ...feudEnd, heat: h.heat, program, lastWorkedWeek: record ? cal.week : r.lastWorkedWeek, ...(meetings ? { meetings: Object.freeze(meetings) } : {}), ...(beats?.length ? { townBeats: beats } : {}), ...(settled ? { settled } : {}) };
   }
   // Stipulations (D150): each that ran is stale from this week, and a loser-leaves-town loser is away from next week.
   let stipLastRun = promo0.stipLastRun;
@@ -2188,7 +2192,7 @@ function withoutBlowoff(m: MatchBooking): MatchBooking {
 /** A problem with the cards the booker proposed or the owner approved: the player's to fix (D114). */
 const cardRejected = (message: string) => new DecisionRejected('cards', 'cards', message);
 
-function validateCards(loop: Card, big: Card | undefined, cal: CalendarWeek, roster: readonly string[], wrestlers: Record<string, MutableWrestler>, c: Constants, shortage: { readonly loop: boolean; readonly big: boolean }, programOf: (a: string, b: string) => Relationship['program'], title: Promotion['title'], eligible: (id: string) => boolean, division: (id: string) => Division | undefined, finishes: World['finishes'], promos: boolean): void {
+function validateCards(loop: Card, big: Card | undefined, cal: CalendarWeek, roster: readonly string[], wrestlers: Record<string, MutableWrestler>, c: Constants, shortage: { readonly loop: boolean; readonly big: boolean }, programOf: (a: string, b: string) => Relationship['program'], title: Promotion['title'], eligible: (id: string) => boolean, division: (id: string) => Division | undefined, finishes: World['finishes'], promos: boolean, repeatRules?: World['repeatRules']): void {
   // Shape first, then the booking rules (I114).
   for (const [label, cd] of [['loop', loop], ['big', big]] as const) {
     if (label === 'big' && cd === undefined) continue;
@@ -2236,6 +2240,8 @@ function validateCards(loop: Card, big: Card | undefined, cal: CalendarWeek, ros
         const prog = programOf(m.wrestlers[0], m.wrestlers[1]);
         if (!prog) throw cardRejected(`tick: ${m.id}: only a running feud can be blown off, and these two aren't feuding`);
         if (prog.weeks < c.BLOWOFF_MIN_WEEKS) throw cardRejected(`tick: ${m.id}: this feud has run ${prog.weeks} week${prog.weeks === 1 ? '' : 's'}; a blowoff needs at least ${c.BLOWOFF_MIN_WEEKS}`);
+        // The rotate loop (I410): and the matches to pay off, on the weeknight card.
+        if (!blowoffReady(prog, repeatRules, c)) { const n = BLOWOFF_MIN_MEETINGS - (prog.loopMeetings ?? 0); throw cardRejected(`tick: ${m.id}: this feud ${n === 1 ? 'needs one more match' : `needs ${n} more matches`} on the weeknight card before its blowoff`); }
       }
       // The owner's calls on the signature moves (D196): only for the bout's two men, try or save.
       for (const [id, call] of Object.entries(m.moves ?? {})) {

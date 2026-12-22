@@ -1,6 +1,7 @@
 import { settledValue } from '../rel/settled';
 import { BOOKER_SELF_PUSH_GAP, PROMO_AFTER_LOSS_TERM, PROMO_BEFORE_LIFT, focusOf } from '../rel/promos';
 import { heatForecast, repeatFor } from './forecast';
+import { blowoffReady } from '../rel/repeat';
 import { PROMO_FORECAST_STARS } from './promo-forecast';
 import type { Constants } from '@payoff/constants';
 import type { RngSource } from '../core/rng';
@@ -227,8 +228,11 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
     for (const t of tries) {
       const trial = new Set([...rest, t.k]);
       assemble(trial);
+      // A rested feud's promo needs both of them on the card, each in another bout; a card that leaves one off can't rest it.
+      const booked = new Set(pairs.flatMap((p) => [p.a, p.b]));
+      const both = programs.every((p) => !trial.has(pairKey(p.a, p.b)) || (booked.has(p.a) && booked.has(p.b)));
       const score = total();
-      if (score > best) { rest = trial; best = score; }
+      if (both && score > best) { rest = trial; best = score; }
     }
     ({ filled, usual } = assemble(rest));
   }
@@ -489,7 +493,7 @@ export function runningPrograms(view: BookerView, c: Constants): Array<{ a: stri
   const owned = (p: BookerPair) => view.feuds === true && p.program?.by === 'owner';
   const running = [...view.pairs.values()]
     .filter((p) => p.program && division.has(p.a) && division.has(p.b) && sameDivision(division.get(p.a), division.get(p.b)))
-    .filter((p) => owned(p) || p.program!.weeks < c.MAX_RUN || (cal.isBigShowWeek && p.program!.weeks >= c.BLOWOFF_MIN_WEEKS))
+    .filter((p) => owned(p) || p.program!.weeks < c.MAX_RUN || (cal.isBigShowWeek && blowoffReady(p.program, view.repeatRules, c)))
     .sort((p, q) => Number(owned(q)) - Number(owned(p)) || q.estHeat - p.estHeat || (p.a < q.a ? -1 : p.a > q.a ? 1 : p.b < q.b ? -1 : 1));
   const programs: Array<{ a: string; b: string; weeks: number; blowoff: boolean; runsOn?: true }> = [];
   const building = cal.isBigShowWeek && !cal.isTentpole && cal.month > 12 - c.TENTPOLE_BUILD_MONTHS - 1 && cal.month < 12;
@@ -498,7 +502,7 @@ export function runningPrograms(view: BookerView, c: Constants): Array<{ a: stri
   for (const p of running) {
     // A wrestler can be in two running programs (a substitution starts one); keep the hotter.
     if ((!owned(p) && programs.length >= c.PROGRAMS_MAX) || used.has(p.a) || used.has(p.b)) continue;
-    const due = cal.isBigShowWeek && p.program!.weeks >= c.BLOWOFF_MIN_WEEKS;
+    const due = cal.isBigShowWeek && blowoffReady(p.program, view.repeatRules, c);
     const save = due && building && saved < c.TENTPOLE_SAVED_FEUDS && p.program!.weeks + toTentpole <= c.MAX_RUN;
     if (save) saved++;
     // Feud-first (D158): a proven feud runs on to the next big show instead of blowing off, while it stays fresh.
@@ -517,7 +521,7 @@ export function feudDrops(view: BookerView, c: Constants): FeudDrop[] {
   if (!view.feuds) return [];
   const cal = view.calendar;
   return [...view.pairs.values()]
-    .filter((p) => p.program && p.program.by !== 'owner' && p.program.weeks >= c.MAX_RUN && !(cal.isBigShowWeek && p.program.weeks >= c.BLOWOFF_MIN_WEEKS))
+    .filter((p) => p.program && p.program.by !== 'owner' && p.program.weeks >= c.MAX_RUN && !(cal.isBigShowWeek && blowoffReady(p.program, view.repeatRules, c)))
     .map((p) => ({ a: p.a, b: p.b, by: 'booker' as const }));
 }
 

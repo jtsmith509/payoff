@@ -628,6 +628,8 @@ export interface Relationship {
     readonly by?: 'owner' | 'booker';
     /** A declared feud's weeks in a row without a match between them (D209); it lapses at FEUD_LAPSE_WEEKS. */
     readonly unbooked?: number;
+    /** The rotate loop (I410): weeks of this program with a match between them on the weeknight card. Only under the rules. */
+    readonly loopMeetings?: number;
   } | null;
   /** How the pair's last feud ended, under the feud rules (D209): a blowoff or a drop cools the pair down. */
   readonly feudEnd?: { readonly week: number; readonly reason: FeudEndReason };

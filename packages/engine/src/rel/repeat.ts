@@ -3,7 +3,8 @@
  * costs the match, a tenth more each week in a row, to a cap. Module constants, not pinned constants, so a world
  * without the rules keeps its constants hash and its saves.
  */
-import type { CardKind, Meeting } from '../model/types';
+import type { Constants } from '@payoff/constants';
+import type { CardKind, Meeting, Relationship } from '../model/types';
 import type { World } from '../model/world';
 
 /** What each week in a row costs the bout's rating. */
@@ -42,4 +43,13 @@ export function repeatMult(streak: number): number {
 export function boutRepeatMult(rules: World['repeatRules'], kind: CardKind, blowoff: boolean, streak: number): number | undefined {
   if (!rules || kind !== 'loop' || blowoff || streak <= 0) return undefined;
   return repeatMult(streak);
+}
+
+/**
+ * A feud ready for its blowoff (I410): BLOWOFF_MIN_WEEKS built, and under the rules BLOWOFF_MIN_MEETINGS of them with a
+ * match between the pair on the weeknight card, so a feud carried by promos still has the matches to pay off.
+ */
+export function blowoffReady(program: Relationship['program'], rules: World['repeatRules'], c: Pick<Constants, 'BLOWOFF_MIN_WEEKS'>): boolean {
+  if (!program || program.weeks < c.BLOWOFF_MIN_WEEKS) return false;
+  return !rules || (program.loopMeetings ?? 0) >= BLOWOFF_MIN_MEETINGS;
 }

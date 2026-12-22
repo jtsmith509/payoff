@@ -12,6 +12,7 @@ import type { MoveCall } from '../sim/moves';
 import { DRAW_MIN_MINUTES, STIPULATION_RULES, isFallScore, isStipulation, stipulationProblems } from '../sim/stipulation';
 import { finishBout } from './finishes';
 import { placeOf } from '../rel/promos';
+import { blowoffReady } from '../rel/repeat';
 
 /**
  * The booker's help for an owner who builds a card himself (D122, I120), from the main event down. Pure and
@@ -106,7 +107,7 @@ export function feudOptions(card: AssistCard, c: Constants): FeudOption[] {
   // A feud across divisions (restored from a cycle 1 save) can't be booked, so it isn't offered (D144).
   return [...card.view.pairs.values()]
     .filter((p) => p.program && division.has(p.a) && division.has(p.b) && sameDivision(division.get(p.a), division.get(p.b)))
-    .map((p) => ({ a: p.a, b: p.b, weeks: p.program!.weeks, estHeat: p.estHeat, grade: feudGrade(p.estHeat), canBlowoff: card.kind !== 'loop' && p.program!.weeks >= c.BLOWOFF_MIN_WEEKS }))
+    .map((p) => ({ a: p.a, b: p.b, weeks: p.program!.weeks, estHeat: p.estHeat, grade: feudGrade(p.estHeat), canBlowoff: card.kind !== 'loop' && blowoffReady(p.program, card.view.repeatRules, c) }))
     .sort((x, y) => y.estHeat - x.estHeat || (x.a < y.a ? -1 : 1));
 }
 
@@ -219,7 +220,7 @@ function details(card: AssistCard, pair: readonly [string, string], index: numbe
   const [a, b] = pair;
   const label = labelAt(index, size);
   const program = view.pairs.get(pairKey(a, b))?.program ?? null;
-  const eligible = card.kind !== 'loop' && program !== null && program.weeks >= c.BLOWOFF_MIN_WEEKS;
+  const eligible = card.kind !== 'loop' && blowoffReady(program, view.repeatRules, c);
   // Only the owner's call sticks (I121): a booker's earlier blowoff on a draft is recomputed against today's allowance.
   const ownerCall = given.blowoffBy === 'owner' && given.blowoff !== undefined;
   // The owner's draw is no blowoff of the booker's (D207): the feud needs a winner.
