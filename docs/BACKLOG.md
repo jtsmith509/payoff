@@ -1,6 +1,6 @@
 # The Parking lot
 
-Every development idea not yet built lives here, in one list. Each entry has a status line (raised, designed or partly built) and a pointer to its plan, report or decision where one exists. An idea leaves the lot only when the owner picks it up or drops it; built items move to **Shipped** at the bottom. This file was formerly the backlog, and its entry numbers are kept, so old references ("backlog 57") still resolve.
+Every development idea not yet built lives here, in one list. Each entry has a status line (raised, designed or partly built) and a pointer to its plan, report or decision where one exists. An idea leaves the lot only when the owner picks it up or drops it; built items move to **Shipped** at the bottom. Open items come first in number order, then the Talent follow-ups, then Shipped, also in number order. This file was formerly the backlog, and its entry numbers are kept, so old references ("backlog 57") still resolve.
 
 **December 18 playtest** — See items 101–115 below and the [proposed release order](superpowers/plans/2026-12-18-playtest-releases.md). The sound review belongs to 89 and 100.
 
@@ -163,13 +163,6 @@ Repeated matchups lose their edge (one seed's red-hot loop feud produced 414 5�
 **Status:** partly built — the Courier, the Inbox and the week's results carry results to the player; full show coverage across channels is not checked · D100
 
 Media are the primary way the player learns what happens, beside his own rosters and clipboard. Across channels, every match result is covered and whole shows are described: promos, angles, the night's story. Backstage matters still travel only through those who could know (O88, O97). Ratings shown to the player are a fictional critic's fallible estimate (D99, B4).
-
-## 13. Display rules (D100, C5)
-
-**Status:** designed — replaced by D195's rule; its follow-ups are item 65 · D195
-
-Era-agnostic traits (athleticism, the grades) appear as letter grades. Measures that must compare across eras (money, organization value) appear as numbers. Matches appear in stars at half- or quarter-star steps (step to choose).
-- *Replaced by D195 (2026-12-06):* grades for judgments against the standards of the day; numbers for quantities with units and for ratings held constant across eras; stars for matches. The follow-ups are item 65.
 
 ## 14. Falls and time-limit draws (D104, G3)
 
@@ -655,6 +648,44 @@ The owner pasted an art-direction review and a second opinion on polish against 
 - **Later in the same direction:** a ringside title screen, the Office as headquarters, a navigation hierarchy, a three-pane booking screen, phone layouts (roster table 1,525px in a 427px column; 18px targets), pacing tiers up to a finale sequence, a victory screen with a season retrospective, sound, records and collectibles.
 - **Second opinion's allocation for the cycle:** UI/UX 35%, art and portraits 25%, presentation and sound 15%, mechanics, balance and bugs 15%, groundwork for later depth 10%; major mechanics frozen meanwhile; then put the polished Road to December in front of 20–50 strangers.
 
+## 78. The mobile milestone (raised 2026-12-13, from the mobile playtest of 0.65.0 · a3945f4)
+
+**Status:** partly built — "Protect the card" shipped (I316, 2026-12-13): a stray second tap no longer runs the week, the guided main event keeps the booker's stipulation and length, and Continue returns to the unfinished bout. "The first three minutes" shipped (D214, I318, 2026-12-13): every ordinary week opens on the player's call of the main event, the Office as one line, and the Courier leads with the call. Management at 360 px shipped (D227, I344, 2026-12-15): the Roster, Underpaid, Free agents and Feuds as rows on a phone, the table kept as Compare, a Sort control, a ⋯ menu for a wrestler's actions and a feud's plan as a full-width sheet. Next: fit, the booker's one voice and the next test, each designed with the owner, one at a time, before the universe (71)
+
+The playtest (three campaigns at 360–430 px, Chromium and WebKit with touch) found the short session good but the player's own decision hard to find and its effect unsaid. Its release plan, after the fixes above:
+
+- **The first three minutes:** the December goal above one main-event choice ("Call the main event": the booker's pairing, each finish naming its format), a compact estimate and one primary action ("Lock & fill five bouts", with "Book every bout myself"); the Courier after the run leads with the player's call, the forecast against the result, the feud's heat change and one next decision. The opening Office is 3,748 px tall at 390 px: Review cards at 803 px, the first instruction at 888, the headliner pick at 2,726, the goals at 3,573.
+- **Management at 360 px:** Underpaid and Feuds as rows of a portrait, the deal or the heat, and the action (Raise, Book), the full table kept as Compare; no horizontal pan to an action (Roster 1,526 px wide, Underpaid 1,468, Feuds 1,039, Free agents 880 in 372 visible); a feud's plan in a full-width sheet.
+- **Fit:** repeated targets at least 44 × 44 px (Review cards 30 px, Lock & next and Run week 34); the bar and tabs take 32% of a 360 × 800 screen; "Time-limit draw" overlaps the heat change; More widens the page to 382 px; at 667 × 375 the December headliner grid widens the page to 860 px; card backs' 7–8 px text gets a tap-to-read view; browser Back from a Talent File should close the file first.
+- **The booker's one voice:** the October-versus-November finish (he calls for October 25 and preselects November 22); the Condor–Tully conflict disclosed beside the December recommendation, with "Pin for later" and "End Condor–Tully and start"; a repaired plan kept through an edit and a fill, or the footer's success line replaced at once with "2 plans need review".
+- **Next test:** five new players on real iOS Safari and Android Chrome book a finish and explain it; four of five unaided within three minutes; no unintended week advances; again after a phone lock and with larger text.
+
+## 80. Two voices: the TV commentator and the ring announcer (raised 2026-12-13)
+
+**Status:** open. The owner (2026-12-13): the commentator on television and the ring announcer in the arena should be
+distinct personalities, each with art.
+
+- **The ring announcer** works the house: introduces the bouts, reads the decisions and the time, and is heard by the
+  crowd in the building on every card.
+- **The commentator** calls the action for the viewers on the broadcast (Channel 6, the bids' stations): those words
+  belong to the televised hour, not the house.
+- Each is a named character of the era with a portrait in the game's painted style, a voice of its own in the copy (the
+  announcer formal and brief, the commentator conversational), and a place on the screens where each speaks: the announcer
+  in the arena and the results, the commentator in the broadcast rundown and the Courier's TV lines.
+- Not decided: whether either is hired or paid, changes over a career, or affects anything beyond the words.
+
+## 81. Promos that open and close the show earn something of their own (raised 2026-12-13)
+
+**Status:** built (D218, I329, engine 0.66.0, 2026-12-14): the owner chose (2026-12-14) to build the rules now, ahead of
+the promo card redesign, which may restyle them. The owner (2026-12-13) had chosen that the show's opening and closing
+promos carry only a promo's own effects in their first release (option A), with their own effects later (option B):
+
+- **The opener warms the house:** a small lift to the night's first bout.
+- **The closer sells the next show:** a small lift to the next show's crowd in that town.
+
+Both are new rules, so they need the promo harness to size the lifts and a check that the booker's use of them doesn't
+move the season's calibration.
+
 ## 82. The television show: production, the network's notes, and stars made on TV (raised 2026-12-14)
 
 **Status:** open; belongs with the game hub's step 4 (television-style big moments) and item 80 (the commentator). The
@@ -926,20 +957,191 @@ ideas below led to the match show and the later additions in I356, I357 and I372
 
 **Later, from the same review:** promo subjects that set a short-lived promise the game remembers (demand a rematch, challenge the champion, promise revenge, thank the town); more finish compositions by circumstance (upset, title defense, feud's end, dirty win, DQ, draw); roster and feud tables at narrow widths (BACKLOG 78, Manage 360); persistent history (progress over time, spec 2026-12-14).
 
-## Talent follow-ups (from D164, 2026-12-04)
+## 93. After the 0.67.0 playtest: the match show tells the match's story (raised 2026-12-15)
 
-**Status:** partly built — the opening note is built (I283); the other follow-ups are ideas · D164, `docs/TALENT-PLAN.md`
+**Status:** quick fixes shipped (I346); three bugs fixed (I347); the headliner is the owner's (I348); the rest waits for design with the owner, one question at a time. From the owner's review of two campaigns on Normal (Road to December 2/3, The First Champion 3/3; six big shows, every one with a match show), desktop, laptop and simulated phones. Overall 8.5; the match show is "the right direction"; the First Champion's crowning, from the booking to the photograph on the office wall, is the benchmark for every big moment.
 
-- **A separate microphone skill:** Talk is one grade, used in the ring and on the microphone. Split it only when a scenario needs an elite talker who can't work.
-- **Novelty for repeat attraction dates:** once a world lets attractions come back, test whether a repeat appearance loses its premium (a visitor's tour) or keeps it (a true giant).
-- **Weight-limited championships:** a cruiserweight or light heavyweight belt's limit belongs to the belt's eligibility, not the wrestler's style.
-- **Specialists in other eras and promotions:** the talent mix by scenario is a design choice for each era as it's authored.
-- **Watch the elite tentpole 5★ rate:** after the speaker's promo (I194) it reads 10.1%, at the floor of its 10–25% target. Most of the drop is run-to-run swing, but read it again once step 3's specialists land.
-- **Opening note (built, I283):** the year from scratch opens on the booker's short note; the cold start, feuds and finish flavor moved to the price, the Feuds page and booking. Apply the same rule (explanation where it changes a decision, flavor where it marks a consequence) to the other scenarios' takeovers as they're revisited.
+**Shipped (I346):** the picture up to 720px on the arena's dark; Next bout ends a bout on its closing picture; the result line holds 2.5 s; the show's buttons 44px; a landscape phone puts the picture beside the words; the stipulations wrap on a phone instead of clipping.
+
+**Bugs fixed (I347):**
+- A week's notice no longer stays up after Play ahead moves on (Week 47 had still shown Week 44's).
+- After the First Champion's crowning, the goals mark it done and the tile and phone home lead with the first defense.
+- A December main event that can't be a blowoff (feud too young, or dropped by the office on a delegated week) now says so under the feud call, with the goal it misses.
+
+**Decided and shipped (I348):** making a running feud the December headliner takes it over, so the office can't drop it at ten weeks.
+
+**Decided (playback, the owner, 2026-12-15):** the first playback release has all four: a standing choice of how much to watch (Full show, Main event only, Results only), beside Motion and Sound and remembered in the browser; in-show controls (Pause/Play on Space, Previous bout on the left arrow, Jump to the main event); Watch again from the results; and Speed 1×/2×. Highlights is still open. Not yet specified or built.
+
+**For design with the owner:**
+- Playback: Highlights (the rest is decided above).
+- The finish you can see: the decisive move, the cover, the count, the crowd; a near fall unlike the real one; now and then a doubt whether the finish called will happen.
+- Two out of three falls: a fall scoreboard and a title card at each fall.
+- Title ceremonies: a first champion, a defense ("And still"), a change of hands, a disputed retention; the result line says so first.
+- The Lamplight Classic as its own night: the marquee outside, the Deluxe bill's burgundy and gold, introductions, a commemorative close.
+- Moves by ring style (two beats each to start) and mannerisms by wrestler; faces for exertion, pain and celebration; heads matched to the body's angle; rim light for dark skin on dark ground.
+- Each layer its own job: the show (what happened), the summary (how the night did), the Courier (what people will remember, in its own voice), the office report (what it did to the promotion), the Books (the record).
+- Play ahead to the next big show from one place on a phone.
+
+## 94. "This still feels like a website": the screen audit of 0.67.0 (raised 2026-12-15)
+
+**Status:** pass 1 shipped (D229, D230; I349, I350), and Home on a laptop (D231, I351, from the owner's screenshot); pass 2 shipped (D232, I352: replies on the letters, the Office report, empty Feuds, every greyed control says why). Pass 3 shipped: release 1 (D233, I353: Your decision and Other business, the printed running order, promos from the open row, the segment slip, the booker's main event; Version 220) and release 2 (D234, I355: Talent's views, the picked wrestler's panel and phone sheet, no row actions; Version 222), with the audit bugs (BACKLOG 95) between them as Version 221. Next: pass 4, signature moments. The four follow-ups from I353's final review are fixed (I357, Version 224). Follow-ups from I352: Stan's price memo has one browser test that runs only when a delegated week changes the price (the Go back path is pinned by unit tests); a native option in a picker can't carry a link, so the card editor's finish options and the pairing pickers say why in the option text and in a line beside them. Follow-up: a challenge rating per campaign (spec call: length only for now). Follow-up from I351: remember a dismissed takeover across a reload (a browser flag keyed by the run; no save-format change). The owner approved Load Game with a mockup ("Yes, build it"). From the owner's audit of every screen outside the match show. The guiding question for every screen: *what would the promoter actually be looking at or doing in this moment?*
+
+**The screens, by priority:**
+- **Critical:** Load Game, Inbox, the Office when closed, Talent, Championship creation.
+- **High:** Storyline selection, Game customization, Settings & Info, This Week's Calls, Feuds, Draft, Match editing, Promo editing, Play Ahead.
+- **Medium:** Visiting wrestlers, Save As, confirmation dialogs.
+
+**What each should become:**
+- **Load Game.** Two columns, as in the owner's mockup. On the left, saves in order, each with its scenario, progress (Week N · the step) and when it was last played (Current, a time, Yesterday). On the right, the selected career: the arena painting, the promotion's crest and name, the scenario, the week and year, the step, the difficulty and territory, and one Resume button. Later, career facts: the current champion with portrait, cash on hand, the most popular wrestler, the next scheduled show, the scenario's objective. Export and Delete move to a menu on the save, and Delete asks first (today it deletes at once). "Saves are stored in this browser." stays on screen. The backup explanation goes into a help section you can open. The hidden-ratings warning shows at export. Held (protected) backups are shown apart from the rolling ones (the screenshot showed 4 backups where the text says 3 are kept). On a phone the selected save opens in place. Use `infoParts()`, not `infoLine()`; the save format doesn't change.
+- **Inbox.** A correspondence desk: a masthead, categories down the left, a reading pane. An illustrated empty state ("No new messages. You're caught up through Saturday, October 11."), and actions that do something.
+- **The Office when closed.** A "Weekly Office Report … APPROVED" document listing the decisions actually taken, with an understated Reopen Office.
+- **Talent.** Roster views: Booking, Scouting, Contracts, Performance, All attributes. The Underpaid filter opens the Contracts view. Bigger portraits, ring name with real name, an alignment marker, a selected-wrestler panel, and an action that fits it. The table wraps and clips at desktop width today.
+- **Championship creation.** An announcement you can preview ("BY ORDER OF THE PROMOTER / A CHAMPION WILL BE CROWNED … HARBOR CITY HEAVYWEIGHT CHAMPIONSHIP … Saturday, April 26"), with belt art, the name and date edited in place, what follows listed, an "Announce the championship" action, and a newspaper announcement saved to the history.
+- **New Game.** Storylines as an illustrated campaign catalog: number, title, length and difficulty, one sentence, shared information said once, the illustration following the choice, radio buttons and keyboard kept. Customize splits into Career setup (difficulty, booker assistance, guided intro) and Advanced (territory number, randomize, reproducibility), closed by default.
+- **This Week's Calls (home).** "Your decision" and "Other business"; whole rows act; no generic Open; fewer boxes inside boxes.
+- **Feuds.** Organized by time: the two portraits side by side with one timeline; a shared deadline warning shown once; when no one is free, a sentence ("Everyone available is already in a rivalry…") instead of a search showing "0 of 0".
+- **Booking.** Committed bouts read as a running order (Position, Booking, Finish, Time); one bout opens at a time; quick edit when wanted.
+- **Promo editor.** A live preview of the segment ("RINGSIDE INTERVIEW …").
+- **Play Ahead.** A calendar that shows which decisions are kept and which are handed to the booker, with one primary "Simulate to …" action.
+- **Settings.** A game's options screen (Presentation: Sound, Motion…), with About, Credits, Privacy and Feedback as secondary places. Drop the Continue confirmation where it's safe to.
+
+**One vocabulary, by purpose:**
+- Entertainment: posters.
+- Business: cream paper ledgers, as in the Books.
+- Personnel: portraits and contracts.
+- Planning: calendars and running orders.
+- Communication: newspapers and memos.
+- The system itself: restrained navy menus.
+
+**Ten patterns to stop using:** repeated generic cards; metadata strung together with middle dots; paragraphs explaining the interface; generic action labels; screens that are empty destinations; the same warning repeated; editing controls always showing; decorative badges everywhere; more than one primary action; page width standing in for composition.
+
+**In the code:** split `.slot-row`, which save rows and booking slots share today.
+
+**The passes, in order:**
+1. The front end: Load, Continue, Save As, Settings, New Game.
+2. Incomplete states: Inbox, the closed Office, empty Feuds, actions that aren't available.
+3. Daily play: Talent, home, booking, promos.
+4. Signature moments: the championship, contracts, announcements.
+5. Consistency across all of it.
+
+## 95. Two outside audits of 0.67.x: television, and the game against its genre (raised 2026-12-16)
+
+**Status:** the confirmed bugs are fixed (I354, Version 221, 2026-12-16): the five television bugs and the five from the playtest, each test-first. Open: the television presentation and the genre audit's design asks (for the owner). The bug claims were checked against the code on 2026-12-16 (audit-pass-3 branch): nine are real, one partly. The owner chose (2026-12-16) to fix them in a bug release of their own right after Version 220, before audit pass 3's Talent release (now Version 222). From two audits the owner passed on: a television presentation audit, and a cross-genre playtest (8.3/10) with a PDF. The audits' Broadcast File prototype and 5,300-word brief were links the session could not open; they are not in the repo.
+
+**Television bugs (confirmed):**
+- The Keystone desk says the hour "goes out live Monday" (the taping night) while the network slot is Saturday 7:00–8:00 p.m. The results line has the same "Live Mon". Say the slot, and that it was taped on the night.
+- The Books' TV rows list one bout and the interview, never the network hour's second bout; the judged-weeks table counts the second bout's stars under "known faces".
+- The audience forecast on the desk ignores the second bout, though the engine counts it (stars at the second-bout weight, and its wrestlers as faces). The forecast runs low for every hour slot.
+- After an outright accept of Keystone's offer, the desk still shows "This week's audience answers your counter" and the counter target, until the week runs. With no counter sent at all, "your counter" is wrong too.
+- The broadcast archive is headed "All Keystone Television Network broadcasts" though it holds every deal's weeks, Channel 6 included. Head it "All broadcasts", with the station on each row.
+
+**Playtest bugs (confirmed unless marked):**
+- *Critical:* on the Call the main event panel, the reason and the crowd note ("I'm keeping it anyway") describe Stan's winner and finish while the estimate above them uses yours. The advice must follow the pick on screen.
+- *High, partly:* an assisted card can put the title on an undercard bout with a finish that changes hands. The preview says "title match" but never that the belt changes hands, and the warnings have no title check.
+- *High:* in Three Saturdays the goal line keeps showing the money goal while you play for Millbrook. The pinned route is honoured only on Easy; Normal defaults to the star plan and Hard always shows money first.
+- *High:* the TV Bids accountant's report is wider than a 390 px phone (a global `th { white-space: nowrap }`). The audit's CSS fix works as written: let the report's headers wrap and keep the amounts on one line.
+- *Medium:* the Courier calls Graves's Millbrook date "the third of three Saturdays here" (his third on tour, his first in Millbrook), and the visitor sheet still prices a full Harbor City house for him after his dates are over, whatever town the date is in.
+
+**Medium, checked and fixed (I358, Version 225):** Play Ahead stopped for every TV decision but its recap left out what aired; it now gives the broadcast, the station's review and the market's lines for each week it plays. The weekly reports repeated one line (the sold-out takeaway, and the headline's sell-out); both now say "again" and a repeat at the same price no longer leads. The run also found every promo result reading "his Star Power" (fixed).
+
+**Television presentation (design, for the owner):** TV looks underdeveloped beside the live shows. The audit proposes a Broadcast File: opening title cards, station identification slides (WHCV-TV, Keystone, Meridian), a sponsored ringside interview ("At Ringside", from a local bakery), one recurring announcer, a director's cue sheet in place of the broadcast picker, TV listings in the Courier, viewer postcards and fan mail, publicity photos, an affiliate map and clearance sheets, kinescope film cans for the archive, and an "As seen on Channel 6" rematch handbill. In four passes: identity, history, personalities, prestige. No new TV mechanics until the presentation is done. Overlaps 80 (two voices).
+
+**The game against its genre (design, for the owner):** the playtest puts Three Saturdays forward as the first campaign a new player meets. For a 9/10, in order: stories that react to what happened (a Courier lead such as "Forty bouts. One win.", a dressing-room callback); wrestler personalities; the promoter's own identity; an industry that moves without you; the first fifteen minutes; and an editorial pass. Smaller asks: a note pinned to the desk; "what the office did while I was away" after Play ahead (Port Adair's recognition went unexplained); on a phone, the Three Saturdays ledger puts the office's net first.
+
+## 96. What to paint next: the Regulars' later moments (raised 2026-12-16, D235)
+
+The owner's art pack (`packages/web/art/regulars/README.md`, "What to paint next") lists five later collections, in the owner's order: the heel cheats in full view (the woman in red points first; two house sizes; only for a witnessed offense); the agent sends a photograph (a publicity envelope with the portrait, its reversed impression and a grease-pencil crop, the crop back on the bill); the card changes after printing (a substitution slip across the altered bout on the program, the bill underneath unfolding); an urgent call from the road (the same pay phone on and off the hook, a folded map, a message pad, one mechanical click); the broadcaster goes off air (the same parlor with an end slide, then a bare ring under work lights, a fictional announcer). Also held: the `alternates/` pair (six people in the front row), kept out until it has a matching cheer.
+
+**The Regulars' seven deferred minors** (I356's final review) are fixed (I357, Version 224).
+
+**Before any of these ships:** the packed scene data is 1,117 bytes under its budget after the Regulars, so a new painted scene needs a budget decision first; and a night with a painted finish already runs past the show's 55 s (56.7 s before the Regulars, up to 1.65 s more with a cover), which wants its own look.
+
+## 97. The Polish Audit: a refinement cycle before the next feature (raised 2026-12-16)
+
+The outside Polish Audit of 2026-12-15 (7.4/10) asks for a development cycle of refinement before another major feature. **Release 1, states that mislead, is done** (I359, Version 226): roster actions follow the visible selection, each view has its own visible sort, the Bids goal shows its 45% mark, the guide follows the card, no −0.00, and no quotes inside Stan's.
+
+**Release 2, decision screens on phones, is done** (I360, Version 227): Filters behind one button on a phone, phone rows for Start a feud and the matchups, the finishes as cards, Talent's drawer below 1000 px and in All attributes, 44 px targets on phones and touch screens, and Version 226's five deferred minors.
+
+**Release 3, the Books on phones, is done** (I361, Version 228): a jump row pinned under the top bar on a phone, the occupancy and TV ledgers as long lists (sort, town or station, latest 10, Show all), and every Books table fitting from 320 px.
+
+**Status:** partly built. Version 249 (I382) puts the first complete wrestler above the running totals on entry to the draft, down to 320 × 568. How contracts work holds the full breakdown. See 61 and 116.
+
+**Open:** Give Active feuds a phone table with the sorts and filters in the audit. Set the type scale, split and rename the Contracts columns, proofread labels and check the position of Back in Night-by-night. Fold away near-equal forecasts and give the plain sentence only where the figures support it.
+
+## 98. Promotion Mode: an eight-season career from 1952 (raised 2026-12-17)
+
+An outside audit played all six storylines and proposed Promotion Mode: an eight-season career, 1952–1960, in which standalone storyline wins unlock features for new promotions. **Its five bugs are fixed** (I362, Version 229): the Vacant Belt's "first champion", Office edits dropped by Delegate and Play ahead, Road's headliner plan missing its last start week, winning verdicts that marked unneeded routes ✗, and Channel 6's Home goal stuck on the renewal (with the c6-w38 question's $7,000).
+
+**Status:** release 1 built (Version 230, D236, I363): New Game opens on Promotion Mode, an eight-season career from Tuesday, January 1, 1952 to January 1, 1960; The First Champion's win earns championships for the next promotion (the belt letter, the detour and return, Stan's belt proposal, the close). The calendar's Dec 31, 1951 start, the sandbox auto-crowning a champion and the sandbox's TV offer, once open questions, are settled in D236. In Version 243 (I376), the title and Load Game name the unread paper, year review or dated close. See 116.
+
+**Open:**
+- The other five stories (Three Saturdays, Road to December, Channel 6, the Television Bids, The Vacant Belt) as career introductions, locks and awards, in the spec's suggested order; Channel 6's release also switches on the Television Bids gate.
+- The schedule planner for many stories (release 1 has one window, written as data so the planner can replace it).
+- The final Courier, the last edition of a career.
+- The eight-year ledger.
+- Faster late-career saves: after the final review's fixes a Save As click at Week 415 measures 97 to 119 ms in desktop Chromium (was 196 to 270), most of it the one deflate a new week's save runs (about 66 ms in node); backups, unchanged saves and the slot listing no longer deflate or inflate. Phones will be slower. The rest of the fix is a deferred or batched write, which must keep the crash safety the win grant relies on, and a Load Game that doesn't read every row on each render. (Compacting old weeks is not needed: a Week 415 save packs to 183,508 characters against a 400,000 room check.)
+
+## 100. The Ringside audit: the next round (raised 2026-12-18)
+
+The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game simulates promoting wrestling far more completely than it simulates experiencing it. Its list runs A (small obstacles), B (one complete Saturday), C (complete the show), D (let an ending create the next decision) and E (larger bets, tag teams first).
+
+**Status:** A01 (the road's days from the actual loop nights), A02 (name the towns with no estimate) and A05 (the count-sensitive crowd line) shipped in Version 232 with the copy pass (I365). A03, A04 and A06 shipped in Version 233 (I366). Version 234 (I367) covers B01–B03 and B05–B07, the October regression, private order, house crew and official decisions on the page and in the ring. Version 235 (I368) adds B04, one legal finish change in Review Saturday with Apply and Undo. Version 236 (I369) and Version 237 (I370) complete copy releases 2 and 3 and keep the October 25 regression. Version 238 (I371) completes B with B08. Each eligible night reports the change in local interest and, where known, what the finishes cost. Version 239 (I372) completes C05, the sound of wrestling. The count, bell and crowd follow the recorded decision. See 89 for the approved listening set. Version 243 (I376) defers audio downloads for a muted show until the player switches Sound on.
+
+**Open:** The rest of C (complete the show), D (returns and public promises) and E (larger bets, tag teams first) remain open.
+
+**Regression case:** the October 25 card, which closed on three straight DQs. Keep it as a saved test for B01 and B02 (a quiet flag at 3 consecutive DQs, or 4 dirty wins and DQs in a five-bout span). B04 tests a clean fourth, the two closing DQs that remain, the locked main and Undo.
+
+## 101. Art direction for the whole game (raised 2026-12-18)
+
+**Status:** art direction approved by the owner on 2026-12-18 (D237). Use the [four approved paintings](art/README.md) for all future artwork. Millbrook Armory sets the light and colour, the two Stroud–Slade strikes show faces in action and Wrestling on Channel 6 shows expression in conversation. The owner approved the first three match-show scenes in stills and in motion for Version 248 (I381). See 76, 90, 93 and 110–113.
+
+**Open:** Compare the remaining pictures with D237 at playing size as each part of the game comes up. Use the approved match-show scenes in 110 for movement and expression.
+
+## 102. Close a file from anywhere in it (raised 2026-12-18)
+
+**Status:** shipped in Version 240 (I373). × Close stays at the upper right down to Pay. Escape and Close return to the opener on Home or in the scrolled Roster sheet. The same header serves Show Files, pay envelopes and world cards. Checks 89 and 336.
+
+**Open:** Confirm the original Home case on a Mac running Safari. The automated check passed in Chromium and Playwright WebKit.
+
+## 107. How every bout went (raised 2026-12-18)
+
+**Status:** shipped in Version 241 (I374). Around the territory gives every bout's result and critic's rating, groups the road nights by pairing and prints the full Saturday card. Open a pairing for its dated results or a town for the whole show. Weekly heat appears once. The paper reports repeated finishes, stale feuds and payoffs when the week supplies the evidence. See 11, 83, 93, 99 and 100.
+
+**Open:** Design any new measure of crowd reaction at the bell with the owner. Decide separately whether excitement or fatigue carries from bout to bout. Keep both distinct from weekly heat and each town's interest in the next visit.
+
+## 108. Let the promoter overspend (raised 2026-12-18)
+
+**Status:** Shipped in Version 246 (I379). New Promotion Mode careers start with $50,000. Draft ten or more, with fourteen recommended. All contracts share a 75-point limit. A point pays 1% of the ticket gate on a night worked. Guarantees cover the bench. The draft and roster show the cost and a sample week before the promoter commits. See [roster trials](ROSTER-REPORT.md), 70, 88 and D156–157.
+
+**Open:** Watch how often crowded promotions fold in play. The initial tuning used 30 territories, with the computer free to cut costs after the draft. Stories and existing careers keep their terms.
+
+## 109. Sign and release straight from the roster (raised 2026-12-18)
+
+**Status:** Shipped in Versions 245 (I378) and 246 (I379). Sign and release several wrestlers in one review on the new terms. Filter free agents by side, availability, points and guarantee. See the effective dates, the new payroll and the bookings that need repair. Apply to the Office and confirm once. See 88, 97, 106, 108 and 114.
+
+**Open:** The wider rotating market and rival promotions remain in 88. The promoter's roster averages and changes over time belong to 106.
+
+## 110. Faces that belong in the action (raised 2026-12-18)
+
+**Status:** first three scenes approved and built in Version 248 (I381). The forearm strike, arm lock and raised wrist each have three drawings. The submission comparison is staged. An ordinary hold stops at the reach. The decision includes a masked winner and a women's division example. See 101, D213, D237 and 93.
+
+**Open:** Extend the approved approach to the [remaining views, builds and pairings](../packages/web/art/poses/README.md). Keep each wrestler's own likeness throughout.
+
+## 111. A Circuit worth revisiting (raised 2026-12-18)
+
+**Status:** Millbrook Armory approved as the visual reference under 101. The owner wants more pictures, local writing and memorabilia for each stop. The five booking sheets already have venue details and house records. See 41, 44, 53, 99 and 100.
+
+**Open:** Give each stop a distinctive street scene, interior, local voices and a reason to remember the building. Keep practical booking details near the top. Try an illustrated route and a scrapbook of tickets, bills, clippings and gate tallies drawn from shows the promotion actually ran. Start with Millbrook Armory under 101.
+
+## 113. A short opening sequence (raised 2026-12-18)
+
+**Status:** shipped in Version 262 (I394). A "Press any key" screen on the title painting, then a 16.4-second montage of the game's paintings and ringside sounds that ends on the title screen. It plays once per page load, any key skips it, and it follows the Sound and Motion settings. See the [design](superpowers/specs/2026-12-21-opening-sequence-design.md), 89, 92 and 101.
+
+**Open:** The final review's eight minor findings are Version 265 (Codex 21): the roar cut before the closing bell, "Tap · skip" on touch screens, safe-area insets, two phone crops, a stronger sound check, the build enforcing the 1 MiB cap, focus on a skip button, and no audio context before the first press. Version 260 moved the portraits out of the page, so the opening fits under the interim 4.5 MiB limit. The lock-up, the front row and the slam use Codex 15's 2000 × 1200 paintings in `design/opening/`; the nine paintings come to 1.0 MB, under the opening's 1 MiB cap.
 
 ## 117. Booking review
 
-**Status:** All 42 decisions recorded. Reviews 00, 01, 05 and 03 shipped in Versions 250 through 253 respectively. The [assignment register](BOOKING-REVIEW-PLAN.md#assignment-register) records the work under way and the evidence needed to close it. Keep the original numbers 00–40 and 35A.
+**Status:** All 42 decisions recorded. Reviews 00–07 shipped in Versions 250 through 257; their records are under Shipped, as *117. Booking review: the reviews that shipped*. The [assignment register](BOOKING-REVIEW-PLAN.md#assignment-register) records the work under way and the evidence needed to close it. Keep the original numbers 00–40 and 35A.
 
 **Open:** Round 2 passed all 798 browser assertions after the desktop fix. Finish project verification. Round 3 passed 242 focused tests and 146 browser assertions with Version 255. Check the separate Review 06 combination, the two failed hosting previews and full Round 3 release checks before shipping. Physical-device trials remain open. Coordinate unfinished bookings with 02. Check the [assignment register](BOOKING-REVIEW-PLAN.md#assignment-register) before editing shared files. E and F remain unassigned. Apply Reviews 35 and 40 to every visible change. Keep public discovery under 39 a separate decision.
 
@@ -1013,7 +1215,7 @@ On later bookings, show a shorter update only when something significant has cha
 
 ### Review 04. Give new players a recommended opening strategy
 
-**Status:** Prepared for Version 257 (I390). Stan’s optional takeover letter and monthly reports cover the draw, the next bill, the books and campaign goals. Home flags a threatened headliner. The Inbox keeps each original letter. See the [design](superpowers/specs/2026-12-20-booker-reports-design.md).
+**Status:** Shipped in Version 257 (I390). Stan’s optional takeover letter and monthly reports cover the draw, the next bill, the books and campaign goals. Home flags a threatened headliner. The Inbox keeps each original letter. See the [design](superpowers/specs/2026-12-20-booker-reports-design.md).
 
 Use a dated note from Stan in the existing correspondence system. Keep it available from Home and in the Inbox for later reading. Let the player dismiss it and go straight to booking. In the demo, the opening report must leave the main-event finish as the first decision. A takeover at the beginning of a month counts as that month's report.
 
@@ -1055,7 +1257,7 @@ Use the same evidence and difficulty rules for Stan's reports in Review 04. Keep
 
 ### Review 06. Explain the consequences of the first week's decisions
 
-**Status:** Accepted. End the structured guide after the first week's results. Then offer optional, one-time explanations when the player first encounters an unfamiliar situation. A [separate coaching branch](https://github.com/jtsmith509/payoff/commit/4daf2f8b7dcc4cdeae56bafcf93caf6223894afc) is prepared for Version 256. It uses checks 398–402. See I365 and I369. Coordinate with Reviews 02–05.
+**Status:** Shipped in Version 256 (I389). Accepted: end the structured guide after the first week's results. Then offer optional, one-time explanations when the player first encounters an unfamiliar situation. A [separate coaching branch](https://github.com/jtsmith509/payoff/commit/4daf2f8b7dcc4cdeae56bafcf93caf6223894afc) is prepared for Version 256. It uses checks 398–402. See I365 and I369. Coordinate with Reviews 02–05.
 
 Keep the guide optional. Put each short lesson beside the decision it explains, with extra detail available on request. In the public demo follow the booking-first order in Review 02. In New Game follow the existing order of play. Turning coaching on or off must leave the booking choices, simulation and outcomes unchanged.
 
@@ -1726,9 +1928,27 @@ Let the promoter eventually lay out an ordered sequence of moments within a sing
 
 **Open:** Decide the level of detail, which moments the wrestlers can improvise, how a script interacts with timing, cooperation and unexpected events, and how the show and results will reflect what actually happened.
 
+## Talent follow-ups (from D164, 2026-12-04)
+
+**Status:** partly built — the opening note is built (I283); the other follow-ups are ideas · D164, `docs/TALENT-PLAN.md`
+
+- **A separate microphone skill:** Talk is one grade, used in the ring and on the microphone. Split it only when a scenario needs an elite talker who can't work.
+- **Novelty for repeat attraction dates:** once a world lets attractions come back, test whether a repeat appearance loses its premium (a visitor's tour) or keeps it (a true giant).
+- **Weight-limited championships:** a cruiserweight or light heavyweight belt's limit belongs to the belt's eligibility, not the wrestler's style.
+- **Specialists in other eras and promotions:** the talent mix by scenario is a design choice for each era as it's authored.
+- **Watch the elite tentpole 5★ rate:** after the speaker's promo (I194) it reads 10.1%, at the floor of its 10–25% target. Most of the drop is run-to-run swing, but read it again once step 3's specialists land.
+- **Opening note (built, I283):** the year from scratch opens on the booker's short note; the cold start, feuds and finish flavor moved to the price, the Feuds page and booking. Apply the same rule (explanation where it changes a decision, flavor where it marks a consequence) to the other scenarios' takeovers as they're revisited.
+
 ## Shipped
 
 Built in full. Kept here with their numbers so old references still resolve.
+
+### 13. Display rules (D100, C5)
+
+**Status:** designed — replaced by D195's rule; its follow-ups are item 65 · D195
+
+Era-agnostic traits (athleticism, the grades) appear as letter grades. Measures that must compare across eras (money, organization value) appear as numbers. Matches appear in stars at half- or quarter-star steps (step to choose).
+- *Replaced by D195 (2026-12-06):* grades for judgments against the standards of the day; numbers for quantities with units and for ratings held constant across eras; stars for matches. The follow-ups are item 65.
 
 ### 34. Gendered copy for the women's division (raised 2026-12-03, build 2 cycle 1)
 
@@ -1755,72 +1975,6 @@ Book a Feud opens on the roster: pick either wrestler, compare opponents the way
 
 - *Status:* built: the wrestler card (I196, I201) and the world cards (I222).
 Click a name to open its card; close it to return exactly where you were. A wrestler's card reads like a program over the office file; the promotion, the circuit and each of the five buildings share the same frame. Planned in `docs/PROFILES-PLAN.md`: the wrestler card with Book a Feud (item 40), the world cards second. Item 36's next venue art and item 38's style meet the circuit and venue cards.
-
-### 72. Easy's Three Saturdays advice without the move rules (raised 2026-12-10)
-
-**Shipped:** closed by the owner's call ("Keep +5, try a fix, else close", D219, I330, 2026-12-14). At his last date the advice keeps the star plan only while the prospect is within 16 Star Power under the takeover; further off, the Saturday after goes to Millbrook (engine 0.67.0). No signal cleared +5 on both judgment sets, so bar 1 is now "ties or beats every fixed plan". The advice ties `town2` on both: 66% and 75%. Bar 3's star gap is the hedge's honest cost: his second date in Millbrook's smaller hall earns the prospect less Star Power. `docs/SATURDAYS-REPORT.md` has the signals tried and the numbers.
-
-As raised: without the move rules the advice ties or beats every fixed policy (67% against `town3` 64% on seeds 401–500; 69% against 69% on 501–600) and wins about 4 in 10 of the seeds `town3` loses, but not the 5 points over it the bar asks. Most of its losses are the star plan kept after the manager agreed, where the prospect still missed the star ending and a Millbrook route would have won; a few are Millbrook missed where money at $3.50 won. Dropping the star plan at the checkpoint when the prospect hadn't gained made it worse. A better signal at the checkpoint, or a different provisional pick, is the open question. Judge any change on two seed sets.
-
-Also in scope (the designer, 2026-12-12): under the feud rules (0.64.0) bar 3's star plan, tied with `local-loss` before, trails it by three points and two (`docs/SATURDAYS-REPORT.md`); why was not looked into.
-
-## 78. The mobile milestone (raised 2026-12-13, from the mobile playtest of 0.65.0 · a3945f4)
-
-**Status:** partly built — "Protect the card" shipped (I316, 2026-12-13): a stray second tap no longer runs the week, the guided main event keeps the booker's stipulation and length, and Continue returns to the unfinished bout. "The first three minutes" shipped (D214, I318, 2026-12-13): every ordinary week opens on the player's call of the main event, the Office as one line, and the Courier leads with the call. Management at 360 px shipped (D227, I344, 2026-12-15): the Roster, Underpaid, Free agents and Feuds as rows on a phone, the table kept as Compare, a Sort control, a ⋯ menu for a wrestler's actions and a feud's plan as a full-width sheet. Next: fit, the booker's one voice and the next test, each designed with the owner, one at a time, before the universe (71)
-
-The playtest (three campaigns at 360–430 px, Chromium and WebKit with touch) found the short session good but the player's own decision hard to find and its effect unsaid. Its release plan, after the fixes above:
-
-- **The first three minutes:** the December goal above one main-event choice ("Call the main event": the booker's pairing, each finish naming its format), a compact estimate and one primary action ("Lock & fill five bouts", with "Book every bout myself"); the Courier after the run leads with the player's call, the forecast against the result, the feud's heat change and one next decision. The opening Office is 3,748 px tall at 390 px: Review cards at 803 px, the first instruction at 888, the headliner pick at 2,726, the goals at 3,573.
-- **Management at 360 px:** Underpaid and Feuds as rows of a portrait, the deal or the heat, and the action (Raise, Book), the full table kept as Compare; no horizontal pan to an action (Roster 1,526 px wide, Underpaid 1,468, Feuds 1,039, Free agents 880 in 372 visible); a feud's plan in a full-width sheet.
-- **Fit:** repeated targets at least 44 × 44 px (Review cards 30 px, Lock & next and Run week 34); the bar and tabs take 32% of a 360 × 800 screen; "Time-limit draw" overlaps the heat change; More widens the page to 382 px; at 667 × 375 the December headliner grid widens the page to 860 px; card backs' 7–8 px text gets a tap-to-read view; browser Back from a Talent File should close the file first.
-- **The booker's one voice:** the October-versus-November finish (he calls for October 25 and preselects November 22); the Condor–Tully conflict disclosed beside the December recommendation, with "Pin for later" and "End Condor–Tully and start"; a repaired plan kept through an edit and a fill, or the footer's success line replaced at once with "2 plans need review".
-- **Next test:** five new players on real iOS Safari and Android Chrome book a finish and explain it; four of five unaided within three minutes; no unintended week advances; again after a phone lock and with larger text.
-
-## 79. Call the main event: the final review's minors (raised 2026-12-13, I318)
-
-**Status:** shipped (I319, 2026-12-13). Five small things the branch review of the call (BACKLOG 78) found, each fixed with a test that failed first:
-
-- **A called draw on a full card:** a draw needs 20 minutes, and `applyCall` raises the main event's length without refitting the undercard, so a card within five minutes of its limit goes over (about 1 card in 66 sampled); the bar names the overage and Run waits. Fit the undercard with the engine's `fitToShow` after the call.
-- **The Office priority from the loop tab:** "Book Saturday's main event" falls back to the full builder (`#book-main`) when the call isn't on screen; it should go to the call.
-- **Key order:** `applyCall` re-adds the main event's falls, blowoff and stipulation at the end, so a call identical to Stan's on such a main event reads as an edit (Restore enabled, "Keep my edits" offered).
-- **The auto-taken Office line:** it names only the loop ticket; an old save's pending Office draft (turns, raises, a hire or release) and an office-set Saturday price are taken without being named.
-- **Rebuilt saves:** a save rebuilt by replaying its log drops `officeAuto`, `called` and `mine.call`, so a rebuilt locked call loses its Courier lead.
-
-## 90. Painted finishes: the final review's minors that live in main.ts (raised 2026-12-14, I323; part done, I328)
-
-**Status:** done (I342, 2026-12-15): the planner guarded, a skip during the wait remembered, the timer and unseen observers let go; the substitute and leave-and-return cases were already in check 188, and the other-tab case stands. The branch review of the painted finishes (BACKLOG 76, I323) found these; the ones outside `main.ts` are fixed (I328: pinned pages off the main host, the zero-width-image test, `hex()` shorthand, the NaN mask band, the head-count test, the test servers' parsers, `finish-sheet.cjs`'s output path, the FINISH-BRIEF "Delivered" line). What is left is all in `main.ts`, small, and none of it changes what a player normally sees:
-
-- **The planner isn't guarded:** `finishPlanOf` and `planFinish` run outside a try in `main.ts`; a throw from a bad index would blank the ring scene instead of giving the pixel shot. Wrap it so a throw gives `{ ok: false, reason }`.
-- **Two cases have no test:** a substitute working the bout (the figures come from `m.ids`, correct by reading) and leaving the results before the art loads, then coming back. Add a browser step for each.
-- **Timers and observers:** the 4-second timer is never cleared, and an observer on a frame left unseen never disconnects.
-- **Skipping during the wait:** a click or Escape while the art loads doesn't stop the painted moment that arrives later; remember the skip on the frame.
-- **Another tab from open results** counts as leaving the visit, so coming back may show painted where pixel was seen (a fresh frame, never a swap in view).
-
-## 80. Two voices: the TV commentator and the ring announcer (raised 2026-12-13)
-
-**Status:** open. The owner (2026-12-13): the commentator on television and the ring announcer in the arena should be
-distinct personalities, each with art.
-
-- **The ring announcer** works the house: introduces the bouts, reads the decisions and the time, and is heard by the
-  crowd in the building on every card.
-- **The commentator** calls the action for the viewers on the broadcast (Channel 6, the bids' stations): those words
-  belong to the televised hour, not the house.
-- Each is a named character of the era with a portrait in the game's painted style, a voice of its own in the copy (the
-  announcer formal and brief, the commentator conversational), and a place on the screens where each speaks: the announcer
-  in the arena and the results, the commentator in the broadcast rundown and the Courier's TV lines.
-- Not decided: whether either is hired or paid, changes over a career, or affects anything beyond the words.
-
-## 81. Promos that open and close the show earn something of their own (raised 2026-12-13)
-
-**Status:** built (D218, I329, engine 0.66.0, 2026-12-14): the owner chose (2026-12-14) to build the rules now, ahead of
-the promo card redesign, which may restyle them. The owner (2026-12-13) had chosen that the show's opening and closing
-promos carry only a promo's own effects in their first release (option A), with their own effects later (option B):
-
-- **The opener warms the house:** a small lift to the night's first bout.
-- **The closer sells the next show:** a small lift to the next show's crowd in that town.
-
-Both are new rules, so they need the promo harness to size the lifts and a check that the booker's use of them doesn't
-move the season's calibration.
 
 ### 42. Records: the promotion's record book (raised 2026-12-04, D162)
 
@@ -1887,6 +2041,14 @@ Road to December can't start on territories 975 and 1406, under either pay: in t
 
 In a year from scratch, when a man leaves without the player choosing it (a jump, a retirement, an injury; not a release), his charge returns to the opening hiring allowance while it's open (through week 8). The screen says plainly that the allowance is spent once and when it closes; after week 8 it shows "room to hire" as weekly payroll against the weekly gate. Code: `DRAFT.CHARGES`, `ALLOWANCE` and `EARLY_WEEKS` in `packages/engine/src/gen/draft.ts`; `packages/engine/src/econ/allowance.ts`.
 
+### 72. Easy's Three Saturdays advice without the move rules (raised 2026-12-10)
+
+**Shipped:** closed by the owner's call ("Keep +5, try a fix, else close", D219, I330, 2026-12-14). At his last date the advice keeps the star plan only while the prospect is within 16 Star Power under the takeover; further off, the Saturday after goes to Millbrook (engine 0.67.0). No signal cleared +5 on both judgment sets, so bar 1 is now "ties or beats every fixed plan". The advice ties `town2` on both: 66% and 75%. Bar 3's star gap is the hedge's honest cost: his second date in Millbrook's smaller hall earns the prospect less Star Power. `docs/SATURDAYS-REPORT.md` has the signals tried and the numbers.
+
+As raised: without the move rules the advice ties or beats every fixed policy (67% against `town3` 64% on seeds 401–500; 69% against 69% on 501–600) and wins about 4 in 10 of the seeds `town3` loses, but not the 5 points over it the bar asks. Most of its losses are the star plan kept after the manager agreed, where the prospect still missed the star ending and a Millbrook route would have won; a few are Millbrook missed where money at $3.50 won. Dropping the star plan at the checkpoint when the prospect hadn't gained made it worse. A better signal at the checkpoint, or a different provisional pick, is the open question. Judge any change on two seed sets.
+
+Also in scope (the designer, 2026-12-12): under the feud rules (0.64.0) bar 3's star plan, tied with `local-loss` before, trails it by three points and two (`docs/SATURDAYS-REPORT.md`); why was not looked into.
+
 ### 73. The Inbox in the era's voice, on the era's paper (raised 2026-12-10)
 
 **Shipped:** built (D205, I304, 2026-12-11), engine 0.62.0: every piece of mail on 1952 paper, the pile, the wire for a jump, call letters no real station held. The interface wording outside the mail followed (D206, I305, 2026-12-11), engine 0.62.1: the page says broadcast, live, trial broadcasts and the station's fee, never episode, taped, auditions or pilot fee.
@@ -1901,137 +2063,33 @@ Found by browser check 129 during the UI polish pass (I311): on territory 2, in 
 
 The reproduction showed otherwise. The booker's call on that date is two out of three falls at 20 minutes, and worked as falls it rates about 2.0★ (a straight match at his 9 or 10 minutes about 1.95★). What sank the date was the page: it marked the booker's call on the Stipulation and Time steps from the bare pairing, so after the owner chose the finish it still showed falls and 20 minutes as his call. But the booker makes no finishes call over the owner's finish (D207), so the bout locked as a straight 20 minutes, which the pair can't carry (1.43★). Now each step's call is asked with the owner's choices before it: once the finish is chosen, the booker's stipulation is none and his length the straight one, and a falls call is forecast as the paced match it would be. The stamina and star-ask weighing wasn't needed. Check 129 keeps the booker's call on each date and meets the ask.
 
-## 92. A taller title painting for tall screens (raised 2026-12-15, D226)
+### 79. Call the main event: the final review's minors (raised 2026-12-13, I318)
+
+**Status:** shipped (I319, 2026-12-13). Five small things the branch review of the call (BACKLOG 78) found, each fixed with a test that failed first:
+
+- **A called draw on a full card:** a draw needs 20 minutes, and `applyCall` raises the main event's length without refitting the undercard, so a card within five minutes of its limit goes over (about 1 card in 66 sampled); the bar names the overage and Run waits. Fit the undercard with the engine's `fitToShow` after the call.
+- **The Office priority from the loop tab:** "Book Saturday's main event" falls back to the full builder (`#book-main`) when the call isn't on screen; it should go to the call.
+- **Key order:** `applyCall` re-adds the main event's falls, blowoff and stipulation at the end, so a call identical to Stan's on such a main event reads as an edit (Restore enabled, "Keep my edits" offered).
+- **The auto-taken Office line:** it names only the loop ticket; an old save's pending Office draft (turns, raises, a hire or release) and an office-set Saturday price are taken without being named.
+- **Rebuilt saves:** a save rebuilt by replaying its log drops `officeAuto`, `called` and `mine.call`, so a rebuilt locked call loses its Courier lead.
+
+### 90. Painted finishes: the final review's minors that live in main.ts (raised 2026-12-14, I323; part done, I328)
+
+**Status:** done (I342, 2026-12-15): the planner guarded, a skip during the wait remembered, the timer and unseen observers let go; the substitute and leave-and-return cases were already in check 188, and the other-tab case stands. The branch review of the painted finishes (BACKLOG 76, I323) found these; the ones outside `main.ts` are fixed (I328: pinned pages off the main host, the zero-width-image test, `hex()` shorthand, the NaN mask band, the head-count test, the test servers' parsers, `finish-sheet.cjs`'s output path, the FINISH-BRIEF "Delivered" line). What is left is all in `main.ts`, small, and none of it changes what a player normally sees:
+
+- **The planner isn't guarded:** `finishPlanOf` and `planFinish` run outside a try in `main.ts`; a throw from a bad index would blank the ring scene instead of giving the pixel shot. Wrap it so a throw gives `{ ok: false, reason }`.
+- **Two cases have no test:** a substitute working the bout (the figures come from `m.ids`, correct by reading) and leaving the results before the art loads, then coming back. Add a browser step for each.
+- **Timers and observers:** the 4-second timer is never cleared, and an observer on a frame left unseen never disconnects.
+- **Skipping during the wait:** a click or Escape while the art loads doesn't stop the painted moment that arrives later; remember the skip on the frame.
+- **Another tab from open results** counts as leaving the visit, so coming back may show painted where pixel was seen (a fresh frame, never a swap in view).
+
+### 92. A taller title painting for tall screens (raised 2026-12-15, D226)
 
 **Status:** done (D235, I356): the owner's 4:3 painting on landscape screens from 4:3 to 16:9, 880 px and wider; narrower screens and phones keep the strip.
 
 The title painting is a 3.8:1 strip. Since D226, wide screens show it edge to edge on its own dark, with the top and bottom faded. A 4:3 or 16:10 version, with more rafters above and more seats below, would fill an iPad without the dark bands. The layout's rule stays the same: the painting fills the width and the menu sits on its plain right side. Only the art changes. This waits on the owner's art.
 
-## 93. After the 0.67.0 playtest: the match show tells the match's story (raised 2026-12-15)
-
-**Status:** quick fixes shipped (I346); three bugs fixed (I347); the headliner is the owner's (I348); the rest waits for design with the owner, one question at a time. From the owner's review of two campaigns on Normal (Road to December 2/3, The First Champion 3/3; six big shows, every one with a match show), desktop, laptop and simulated phones. Overall 8.5; the match show is "the right direction"; the First Champion's crowning, from the booking to the photograph on the office wall, is the benchmark for every big moment.
-
-**Shipped (I346):** the picture up to 720px on the arena's dark; Next bout ends a bout on its closing picture; the result line holds 2.5 s; the show's buttons 44px; a landscape phone puts the picture beside the words; the stipulations wrap on a phone instead of clipping.
-
-**Bugs fixed (I347):**
-- A week's notice no longer stays up after Play ahead moves on (Week 47 had still shown Week 44's).
-- After the First Champion's crowning, the goals mark it done and the tile and phone home lead with the first defense.
-- A December main event that can't be a blowoff (feud too young, or dropped by the office on a delegated week) now says so under the feud call, with the goal it misses.
-
-**Decided and shipped (I348):** making a running feud the December headliner takes it over, so the office can't drop it at ten weeks.
-
-**Decided (playback, the owner, 2026-12-15):** the first playback release has all four: a standing choice of how much to watch (Full show, Main event only, Results only), beside Motion and Sound and remembered in the browser; in-show controls (Pause/Play on Space, Previous bout on the left arrow, Jump to the main event); Watch again from the results; and Speed 1×/2×. Highlights is still open. Not yet specified or built.
-
-**For design with the owner:**
-- Playback: Highlights (the rest is decided above).
-- The finish you can see: the decisive move, the cover, the count, the crowd; a near fall unlike the real one; now and then a doubt whether the finish called will happen.
-- Two out of three falls: a fall scoreboard and a title card at each fall.
-- Title ceremonies: a first champion, a defense ("And still"), a change of hands, a disputed retention; the result line says so first.
-- The Lamplight Classic as its own night: the marquee outside, the Deluxe bill's burgundy and gold, introductions, a commemorative close.
-- Moves by ring style (two beats each to start) and mannerisms by wrestler; faces for exertion, pain and celebration; heads matched to the body's angle; rim light for dark skin on dark ground.
-- Each layer its own job: the show (what happened), the summary (how the night did), the Courier (what people will remember, in its own voice), the office report (what it did to the promotion), the Books (the record).
-- Play ahead to the next big show from one place on a phone.
-
-## 94. "This still feels like a website": the screen audit of 0.67.0 (raised 2026-12-15)
-
-**Status:** pass 1 shipped (D229, D230; I349, I350), and Home on a laptop (D231, I351, from the owner's screenshot); pass 2 shipped (D232, I352: replies on the letters, the Office report, empty Feuds, every greyed control says why). Pass 3 shipped: release 1 (D233, I353: Your decision and Other business, the printed running order, promos from the open row, the segment slip, the booker's main event; Version 220) and release 2 (D234, I355: Talent's views, the picked wrestler's panel and phone sheet, no row actions; Version 222), with the audit bugs (BACKLOG 95) between them as Version 221. Next: pass 4, signature moments. The four follow-ups from I353's final review are fixed (I357, Version 224). Follow-ups from I352: Stan's price memo has one browser test that runs only when a delegated week changes the price (the Go back path is pinned by unit tests); a native option in a picker can't carry a link, so the card editor's finish options and the pairing pickers say why in the option text and in a line beside them. Follow-up: a challenge rating per campaign (spec call: length only for now). Follow-up from I351: remember a dismissed takeover across a reload (a browser flag keyed by the run; no save-format change). The owner approved Load Game with a mockup ("Yes, build it"). From the owner's audit of every screen outside the match show. The guiding question for every screen: *what would the promoter actually be looking at or doing in this moment?*
-
-**The screens, by priority:**
-- **Critical:** Load Game, Inbox, the Office when closed, Talent, Championship creation.
-- **High:** Storyline selection, Game customization, Settings & Info, This Week's Calls, Feuds, Draft, Match editing, Promo editing, Play Ahead.
-- **Medium:** Visiting wrestlers, Save As, confirmation dialogs.
-
-**What each should become:**
-- **Load Game.** Two columns, as in the owner's mockup. On the left, saves in order, each with its scenario, progress (Week N · the step) and when it was last played (Current, a time, Yesterday). On the right, the selected career: the arena painting, the promotion's crest and name, the scenario, the week and year, the step, the difficulty and territory, and one Resume button. Later, career facts: the current champion with portrait, cash on hand, the most popular wrestler, the next scheduled show, the scenario's objective. Export and Delete move to a menu on the save, and Delete asks first (today it deletes at once). "Saves are stored in this browser." stays on screen. The backup explanation goes into a help section you can open. The hidden-ratings warning shows at export. Held (protected) backups are shown apart from the rolling ones (the screenshot showed 4 backups where the text says 3 are kept). On a phone the selected save opens in place. Use `infoParts()`, not `infoLine()`; the save format doesn't change.
-- **Inbox.** A correspondence desk: a masthead, categories down the left, a reading pane. An illustrated empty state ("No new messages. You're caught up through Saturday, October 11."), and actions that do something.
-- **The Office when closed.** A "Weekly Office Report … APPROVED" document listing the decisions actually taken, with an understated Reopen Office.
-- **Talent.** Roster views: Booking, Scouting, Contracts, Performance, All attributes. The Underpaid filter opens the Contracts view. Bigger portraits, ring name with real name, an alignment marker, a selected-wrestler panel, and an action that fits it. The table wraps and clips at desktop width today.
-- **Championship creation.** An announcement you can preview ("BY ORDER OF THE PROMOTER / A CHAMPION WILL BE CROWNED … HARBOR CITY HEAVYWEIGHT CHAMPIONSHIP … Saturday, April 26"), with belt art, the name and date edited in place, what follows listed, an "Announce the championship" action, and a newspaper announcement saved to the history.
-- **New Game.** Storylines as an illustrated campaign catalog: number, title, length and difficulty, one sentence, shared information said once, the illustration following the choice, radio buttons and keyboard kept. Customize splits into Career setup (difficulty, booker assistance, guided intro) and Advanced (territory number, randomize, reproducibility), closed by default.
-- **This Week's Calls (home).** "Your decision" and "Other business"; whole rows act; no generic Open; fewer boxes inside boxes.
-- **Feuds.** Organized by time: the two portraits side by side with one timeline; a shared deadline warning shown once; when no one is free, a sentence ("Everyone available is already in a rivalry…") instead of a search showing "0 of 0".
-- **Booking.** Committed bouts read as a running order (Position, Booking, Finish, Time); one bout opens at a time; quick edit when wanted.
-- **Promo editor.** A live preview of the segment ("RINGSIDE INTERVIEW …").
-- **Play Ahead.** A calendar that shows which decisions are kept and which are handed to the booker, with one primary "Simulate to …" action.
-- **Settings.** A game's options screen (Presentation: Sound, Motion…), with About, Credits, Privacy and Feedback as secondary places. Drop the Continue confirmation where it's safe to.
-
-**One vocabulary, by purpose:**
-- Entertainment: posters.
-- Business: cream paper ledgers, as in the Books.
-- Personnel: portraits and contracts.
-- Planning: calendars and running orders.
-- Communication: newspapers and memos.
-- The system itself: restrained navy menus.
-
-**Ten patterns to stop using:** repeated generic cards; metadata strung together with middle dots; paragraphs explaining the interface; generic action labels; screens that are empty destinations; the same warning repeated; editing controls always showing; decorative badges everywhere; more than one primary action; page width standing in for composition.
-
-**In the code:** split `.slot-row`, which save rows and booking slots share today.
-
-**The passes, in order:**
-1. The front end: Load, Continue, Save As, Settings, New Game.
-2. Incomplete states: Inbox, the closed Office, empty Feuds, actions that aren't available.
-3. Daily play: Talent, home, booking, promos.
-4. Signature moments: the championship, contracts, announcements.
-5. Consistency across all of it.
-
-## 95. Two outside audits of 0.67.x: television, and the game against its genre (raised 2026-12-16)
-
-**Status:** the confirmed bugs are fixed (I354, Version 221, 2026-12-16): the five television bugs and the five from the playtest, each test-first. Open: the television presentation and the genre audit's design asks (for the owner). The bug claims were checked against the code on 2026-12-16 (audit-pass-3 branch): nine are real, one partly. The owner chose (2026-12-16) to fix them in a bug release of their own right after Version 220, before audit pass 3's Talent release (now Version 222). From two audits the owner passed on: a television presentation audit, and a cross-genre playtest (8.3/10) with a PDF. The audits' Broadcast File prototype and 5,300-word brief were links the session could not open; they are not in the repo.
-
-**Television bugs (confirmed):**
-- The Keystone desk says the hour "goes out live Monday" (the taping night) while the network slot is Saturday 7:00–8:00 p.m. The results line has the same "Live Mon". Say the slot, and that it was taped on the night.
-- The Books' TV rows list one bout and the interview, never the network hour's second bout; the judged-weeks table counts the second bout's stars under "known faces".
-- The audience forecast on the desk ignores the second bout, though the engine counts it (stars at the second-bout weight, and its wrestlers as faces). The forecast runs low for every hour slot.
-- After an outright accept of Keystone's offer, the desk still shows "This week's audience answers your counter" and the counter target, until the week runs. With no counter sent at all, "your counter" is wrong too.
-- The broadcast archive is headed "All Keystone Television Network broadcasts" though it holds every deal's weeks, Channel 6 included. Head it "All broadcasts", with the station on each row.
-
-**Playtest bugs (confirmed unless marked):**
-- *Critical:* on the Call the main event panel, the reason and the crowd note ("I'm keeping it anyway") describe Stan's winner and finish while the estimate above them uses yours. The advice must follow the pick on screen.
-- *High, partly:* an assisted card can put the title on an undercard bout with a finish that changes hands. The preview says "title match" but never that the belt changes hands, and the warnings have no title check.
-- *High:* in Three Saturdays the goal line keeps showing the money goal while you play for Millbrook. The pinned route is honoured only on Easy; Normal defaults to the star plan and Hard always shows money first.
-- *High:* the TV Bids accountant's report is wider than a 390 px phone (a global `th { white-space: nowrap }`). The audit's CSS fix works as written: let the report's headers wrap and keep the amounts on one line.
-- *Medium:* the Courier calls Graves's Millbrook date "the third of three Saturdays here" (his third on tour, his first in Millbrook), and the visitor sheet still prices a full Harbor City house for him after his dates are over, whatever town the date is in.
-
-**Medium, checked and fixed (I358, Version 225):** Play Ahead stopped for every TV decision but its recap left out what aired; it now gives the broadcast, the station's review and the market's lines for each week it plays. The weekly reports repeated one line (the sold-out takeaway, and the headline's sell-out); both now say "again" and a repeat at the same price no longer leads. The run also found every promo result reading "his Star Power" (fixed).
-
-**Television presentation (design, for the owner):** TV looks underdeveloped beside the live shows. The audit proposes a Broadcast File: opening title cards, station identification slides (WHCV-TV, Keystone, Meridian), a sponsored ringside interview ("At Ringside", from a local bakery), one recurring announcer, a director's cue sheet in place of the broadcast picker, TV listings in the Courier, viewer postcards and fan mail, publicity photos, an affiliate map and clearance sheets, kinescope film cans for the archive, and an "As seen on Channel 6" rematch handbill. In four passes: identity, history, personalities, prestige. No new TV mechanics until the presentation is done. Overlaps 80 (two voices).
-
-**The game against its genre (design, for the owner):** the playtest puts Three Saturdays forward as the first campaign a new player meets. For a 9/10, in order: stories that react to what happened (a Courier lead such as "Forty bouts. One win.", a dressing-room callback); wrestler personalities; the promoter's own identity; an industry that moves without you; the first fifteen minutes; and an editorial pass. Smaller asks: a note pinned to the desk; "what the office did while I was away" after Play ahead (Port Adair's recognition went unexplained); on a phone, the Three Saturdays ledger puts the office's net first.
-
-## 96. What to paint next: the Regulars' later moments (raised 2026-12-16, D235)
-
-The owner's art pack (`packages/web/art/regulars/README.md`, "What to paint next") lists five later collections, in the owner's order: the heel cheats in full view (the woman in red points first; two house sizes; only for a witnessed offense); the agent sends a photograph (a publicity envelope with the portrait, its reversed impression and a grease-pencil crop, the crop back on the bill); the card changes after printing (a substitution slip across the altered bout on the program, the bill underneath unfolding); an urgent call from the road (the same pay phone on and off the hook, a folded map, a message pad, one mechanical click); the broadcaster goes off air (the same parlor with an end slide, then a bare ring under work lights, a fictional announcer). Also held: the `alternates/` pair (six people in the front row), kept out until it has a matching cheer.
-
-**The Regulars' seven deferred minors** (I356's final review) are fixed (I357, Version 224).
-
-**Before any of these ships:** the packed scene data is 1,117 bytes under its budget after the Regulars, so a new painted scene needs a budget decision first; and a night with a painted finish already runs past the show's 55 s (56.7 s before the Regulars, up to 1.65 s more with a cover), which wants its own look.
-
-## 97. The Polish Audit: a refinement cycle before the next feature (raised 2026-12-16)
-
-The outside Polish Audit of 2026-12-15 (7.4/10) asks for a development cycle of refinement before another major feature. **Release 1, states that mislead, is done** (I359, Version 226): roster actions follow the visible selection, each view has its own visible sort, the Bids goal shows its 45% mark, the guide follows the card, no −0.00, and no quotes inside Stan's.
-
-**Release 2, decision screens on phones, is done** (I360, Version 227): Filters behind one button on a phone, phone rows for Start a feud and the matchups, the finishes as cards, Talent's drawer below 1000 px and in All attributes, 44 px targets on phones and touch screens, and Version 226's five deferred minors.
-
-**Release 3, the Books on phones, is done** (I361, Version 228): a jump row pinned under the top bar on a phone, the occupancy and TV ledgers as long lists (sort, town or station, latest 10, Show all), and every Books table fitting from 320 px.
-
-**Status:** partly built. Version 249 (I382) puts the first complete wrestler above the running totals on entry to the draft, down to 320 × 568. How contracts work holds the full breakdown. See 61 and 116.
-
-**Open:** Give Active feuds a phone table with the sorts and filters in the audit. Set the type scale, split and rename the Contracts columns, proofread labels and check the position of Back in Night-by-night. Fold away near-equal forecasts and give the plain sentence only where the figures support it.
-
-## 98. Promotion Mode: an eight-season career from 1952 (raised 2026-12-17)
-
-An outside audit played all six storylines and proposed Promotion Mode: an eight-season career, 1952–1960, in which standalone storyline wins unlock features for new promotions. **Its five bugs are fixed** (I362, Version 229): the Vacant Belt's "first champion", Office edits dropped by Delegate and Play ahead, Road's headliner plan missing its last start week, winning verdicts that marked unneeded routes ✗, and Channel 6's Home goal stuck on the renewal (with the c6-w38 question's $7,000).
-
-**Status:** release 1 built (Version 230, D236, I363): New Game opens on Promotion Mode, an eight-season career from Tuesday, January 1, 1952 to January 1, 1960; The First Champion's win earns championships for the next promotion (the belt letter, the detour and return, Stan's belt proposal, the close). The calendar's Dec 31, 1951 start, the sandbox auto-crowning a champion and the sandbox's TV offer, once open questions, are settled in D236. In Version 243 (I376), the title and Load Game name the unread paper, year review or dated close. See 116.
-
-**Open:**
-- The other five stories (Three Saturdays, Road to December, Channel 6, the Television Bids, The Vacant Belt) as career introductions, locks and awards, in the spec's suggested order; Channel 6's release also switches on the Television Bids gate.
-- The schedule planner for many stories (release 1 has one window, written as data so the planner can replace it).
-- The final Courier, the last edition of a career.
-- The eight-year ledger.
-- Faster late-career saves: after the final review's fixes a Save As click at Week 415 measures 97 to 119 ms in desktop Chromium (was 196 to 270), most of it the one deflate a new week's save runs (about 66 ms in node); backups, unchanged saves and the slot listing no longer deflate or inflate. Phones will be slower. The rest of the fix is a deferred or batched write, which must keep the crash safety the win grant relies on, and a Load Game that doesn't read every row on each render. (Compacting old weeks is not needed: a Week 415 save packs to 183,508 characters against a 400,000 room check.)
-
-## 99. The copy deck: an editing pass over the live game (raised 2026-12-17)
+### 99. The copy deck: an editing pass over the live game (raised 2026-12-17)
 
 The owner copyedited the live game (the six storyline introductions, the eight tabs, booking, correspondence, the Courier and the endings). The main finding: the game often explains what the player can already see. Direction: a terse interface, an opinionated booker, personal letters and lively sportswriting.
 
@@ -2039,95 +2097,37 @@ The owner copyedited the live game (the six storyline introductions, the eight t
 
 **Open:** None from the three copy releases. Keep the pronoun rule and civil dates in later copy.
 
-## 100. The Ringside audit: the next round (raised 2026-12-18)
-
-The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game simulates promoting wrestling far more completely than it simulates experiencing it. Its list runs A (small obstacles), B (one complete Saturday), C (complete the show), D (let an ending create the next decision) and E (larger bets, tag teams first).
-
-**Status:** A01 (the road's days from the actual loop nights), A02 (name the towns with no estimate) and A05 (the count-sensitive crowd line) shipped in Version 232 with the copy pass (I365). A03, A04 and A06 shipped in Version 233 (I366). Version 234 (I367) covers B01–B03 and B05–B07, the October regression, private order, house crew and official decisions on the page and in the ring. Version 235 (I368) adds B04, one legal finish change in Review Saturday with Apply and Undo. Version 236 (I369) and Version 237 (I370) complete copy releases 2 and 3 and keep the October 25 regression. Version 238 (I371) completes B with B08. Each eligible night reports the change in local interest and, where known, what the finishes cost. Version 239 (I372) completes C05, the sound of wrestling. The count, bell and crowd follow the recorded decision. See 89 for the approved listening set. Version 243 (I376) defers audio downloads for a muted show until the player switches Sound on.
-
-**Open:** The rest of C (complete the show), D (returns and public promises) and E (larger bets, tag teams first) remain open.
-
-**Regression case:** the October 25 card, which closed on three straight DQs. Keep it as a saved test for B01 and B02 (a quiet flag at 3 consecutive DQs, or 4 dirty wins and DQs in a five-bout span). B04 tests a clean fourth, the two closing DQs that remain, the locked main and Undo.
-
-## 101. Art direction for the whole game (raised 2026-12-18)
-
-**Status:** art direction approved by the owner on 2026-12-18 (D237). Use the [four approved paintings](art/README.md) for all future artwork. Millbrook Armory sets the light and colour, the two Stroud–Slade strikes show faces in action and Wrestling on Channel 6 shows expression in conversation. The owner approved the first three match-show scenes in stills and in motion for Version 248 (I381). See 76, 90, 93 and 110–113.
-
-**Open:** Compare the remaining pictures with D237 at playing size as each part of the game comes up. Use the approved match-show scenes in 110 for movement and expression.
-
-## 102. Close a file from anywhere in it (raised 2026-12-18)
-
-**Status:** shipped in Version 240 (I373). × Close stays at the upper right down to Pay. Escape and Close return to the opener on Home or in the scrolled Roster sheet. The same header serves Show Files, pay envelopes and world cards. Checks 89 and 336.
-
-**Open:** Confirm the original Home case on a Mac running Safari. The automated check passed in Chromium and Playwright WebKit.
-
-## 103. Start with difficulty (raised 2026-12-18)
+### 103. Start with difficulty (raised 2026-12-18)
 
 **Status:** shipped in Version 240 (I373). New Game starts with difficulty and its description. Advanced holds the philosophy, roster preferences, guide and territory. It keeps choices and reveals a bad territory. The story, goals and start action stay outside it. Checks 16, 124, 247 and 337.
 
 **Open:** None for this playtest item. Play Demo keeps its own guide choice.
 
-## 104. Draft by keyboard and see both sides (raised 2026-12-18)
+### 104. Draft by keyboard and see both sides (raised 2026-12-18)
 
 **Status:** shipped in Version 240 (I373). Up and Down follow the displayed order. Home and End jump to either end. Space changes a pick. The footer keeps both sides, allowance, weekly cost, problems and advice in view through every change and on resume. Checks 49, 126 and 338.
 
 **Open:** None for navigation and side counts. Draft averages and career comparisons remain in 106.
 
-## 105. See the warning before locking the bout (raised 2026-12-18)
+### 105. See the warning before locking the bout (raised 2026-12-18)
 
 **Status:** shipped in Version 240 (I373). Current warnings stay high in the editor through the winner, finish and time choices. Blocking problems come first and advice allows a lock. Check 339 uses Ken Harlan and Hank Rourke in the fifth bout and corrects the pairing.
 
 **Open:** None for this playtest item. Keep both October 25 drafts under 100.
 
-## 106. The promotion's character, from the first pick onward (raised 2026-12-18)
+### 106. The promotion's character, from the first pick onward (raised 2026-12-18)
 
 **Status:** shipped in Version 247 (I380). Star Power, Ring, Talk, Look and age follow every draft pick. The Roster compares the first Office assessment, today’s regulars and proposed changes. Monthly figures, December reviews and the last four main events show how the promotion changes over time. See 87, 98, 104 and 108–109.
 
 **Open:** None for the roster averages. Any effect of a promotion’s identity on booking or performance belongs to 87.
 
-## 107. How every bout went (raised 2026-12-18)
-
-**Status:** shipped in Version 241 (I374). Around the territory gives every bout's result and critic's rating, groups the road nights by pairing and prints the full Saturday card. Open a pairing for its dated results or a town for the whole show. Weekly heat appears once. The paper reports repeated finishes, stale feuds and payoffs when the week supplies the evidence. See 11, 83, 93, 99 and 100.
-
-**Open:** Design any new measure of crowd reaction at the bell with the owner. Decide separately whether excitement or fatigue carries from bout to bout. Keep both distinct from weekly heat and each town's interest in the next visit.
-
-## 108. Let the promoter overspend (raised 2026-12-18)
-
-**Status:** Shipped in Version 246 (I379). New Promotion Mode careers start with $50,000. Draft ten or more, with fourteen recommended. All contracts share a 75-point limit. A point pays 1% of the ticket gate on a night worked. Guarantees cover the bench. The draft and roster show the cost and a sample week before the promoter commits. See [roster trials](ROSTER-REPORT.md), 70, 88 and D156–157.
-
-**Open:** Watch how often crowded promotions fold in play. The initial tuning used 30 territories, with the computer free to cut costs after the draft. Stories and existing careers keep their terms.
-
-## 109. Sign and release straight from the roster (raised 2026-12-18)
-
-**Status:** Shipped in Versions 245 (I378) and 246 (I379). Sign and release several wrestlers in one review on the new terms. Filter free agents by side, availability, points and guarantee. See the effective dates, the new payroll and the bookings that need repair. Apply to the Office and confirm once. See 88, 97, 106, 108 and 114.
-
-**Open:** The wider rotating market and rival promotions remain in 88. The promoter's roster averages and changes over time belong to 106.
-
-## 110. Faces that belong in the action (raised 2026-12-18)
-
-**Status:** first three scenes approved and built in Version 248 (I381). The forearm strike, arm lock and raised wrist each have three drawings. The submission comparison is staged. An ordinary hold stops at the reach. The decision includes a masked winner and a women's division example. See 101, D213, D237 and 93.
-
-**Open:** Extend the approved approach to the [remaining views, builds and pairings](../packages/web/art/poses/README.md). Keep each wrestler's own likeness throughout.
-
-## 111. A Circuit worth revisiting (raised 2026-12-18)
-
-**Status:** Millbrook Armory approved as the visual reference under 101. The owner wants more pictures, local writing and memorabilia for each stop. The five booking sheets already have venue details and house records. See 41, 44, 53, 99 and 100.
-
-**Open:** Give each stop a distinctive street scene, interior, local voices and a reason to remember the building. Keep practical booking details near the top. Try an illustrated route and a scrapbook of tickets, bills, clippings and gate tallies drawn from shows the promotion actually ran. Start with Millbrook Armory under 101.
-
-## 112. A different picture for every New Game choice (raised 2026-12-18)
+### 112. A different picture for every New Game choice (raised 2026-12-18)
 
 **Status:** Seven [New Game paintings](../design/new-game/README.md) ship in Version 266, with snow, steam and leaves on three storylines. A year from scratch keeps its small hall.
 
 **Open:** Complete. See 98, 101 and 110.
 
-## 113. A short opening sequence (raised 2026-12-18)
-
-**Status:** shipped in Version 262 (I394). A "Press any key" screen on the title painting, then a 16.4-second montage of the game's paintings and ringside sounds that ends on the title screen. It plays once per page load, any key skips it, and it follows the Sound and Motion settings. See the [design](superpowers/specs/2026-12-21-opening-sequence-design.md), 89, 92 and 101.
-
-**Open:** The final review's eight minor findings are Version 265 (Codex 21): the roar cut before the closing bell, "Tap · skip" on touch screens, safe-area insets, two phone crops, a stronger sound check, the build enforcing the 1 MiB cap, focus on a skip button, and no audio context before the first press. Version 260 moved the portraits out of the page, so the opening fits under the interim 4.5 MiB limit. The lock-up, the front row and the slam use Codex 15's 2000 × 1200 paintings in `design/opening/`; the nine paintings come to 1.0 MB, under the opening's 1 MiB cap.
-
-## 114. Handle several decisions without losing your place (raised 2026-12-18)
+### 114. Handle several decisions without losing your place (raised 2026-12-18)
 
 **Status:** Shipped in Versions 244 (I377), 245 (I378) and 246 (I379). “About our pay” keeps several raises on one letter. Contracts due keeps the terms and answers together. The roster review handles several signings and releases for new promotions and one of each on the older rules. See the [design](superpowers/specs/2026-12-19-contracts-design.md), I352, I370 and 109.
 
@@ -2135,7 +2135,7 @@ The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game s
 
 **Playtest:** On Easy, start with the Office closed. Select The Phantom Terror (+$25), Sailor Elmer Tully (+$20) and Sergeant Stan Yates (+$42). The total should read +$87 a week. Undo Tully's raise and check for +$67. Review the two remaining raises together without reopening the letter or losing the current row on phone or desktop.
 
-## 115. Hide matchups with warnings before booking (raised 2026-12-18)
+### 115. Hide matchups with warnings before booking (raised 2026-12-18)
 
 **Status:** shipped in Version 242 (I375). In the fifth bout, the promoter can now see the cost of a Calder–Maddox rematch two weeks after the blowoff before choosing it. Hide matchups with warnings covers quick picks, Matchups, Pick wrestlers and requests for a suggested pairing. Show all brings the choices back. See 105 and the [design](superpowers/specs/2026-12-18-matchup-warnings-design.md).
 
@@ -2143,7 +2143,7 @@ The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game s
 
 **Playtest:** Hide Calder against Maddox while the warning applies. Keep both available against other opponents. Show the pair again on request with the reason visible before booking. When the penalty expires or a turn or title change reopens the pairing, the settled warning should stop excluding it. Check that a rematch with no warning remains available and that the player can recover when every choice is hidden.
 
-## 116. Keep settings, Office figures and the way back in reach (raised 2026-12-19)
+### 116. Keep settings, Office figures and the way back in reach (raised 2026-12-19)
 
 **Status:** shipped in Versions 243 (I376) and 249 (I382). See the [audit](PLAYABILITY-AUDIT.md) and [design](superpowers/specs/2026-12-19-playability-audit-design.md). Sound and Motion take effect even when the browser refuses storage. A muted show waits for Sound on before loading sounds. Send feedback reads clearly on navy. The Office shows both December budget effects on a phone. More and Dismiss keep keyboard focus in the new view. Small touch targets on the first screens and in files have room for a 44 px tap. A finished promotion names its unread paper, year review or dated close. The week button names the booker's card while browsing an untouched proposal and says when the broadcast comes next. See 94, 98 and 114.
 
@@ -2151,13 +2151,13 @@ The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game s
 
 **Checks:** `save.test.ts`, `career-close.test.ts`, `show-sound.test.ts`, `show-play.test.ts`, `hub-next.test.ts`, `draft-controls.test.ts` and browser checks 299, 306, 322, 335, 338, 345–349 and 373–377. Keep both October 25 cards under 100.
 
-## 117. Booking review
+### 117. Booking review: the reviews that shipped
 
-**Status:** Review 00 shipped in Version 250 (I383), Review 01 in Version 251 (I384), Review 05 in Version 252 (I385), Review 03 in Version 253 (I386) and Review 02 in Version 254 (I387). Review 04 is prepared for Version 257 (I390). Keep the review numbers when referring to individual items.
+**Status:** Review 00 shipped in Version 250 (I383), Review 01 in Version 251 (I384), Review 05 in Version 252 (I385), Review 03 in Version 253 (I386) and Review 02 in Version 254 (I387), Review 07 in Version 255 (I388), Review 06 in Version 256 (I389) and Review 04 in Version 257 (I390). Keep the review numbers when referring to individual items.
 
-**Open:** See [Reviews 06–40 and 35A](https://github.com/jtsmith509/payoff/blob/e7f71f1768d5c1d54836c3f257dc7385095a3dad/docs/BACKLOG.md#117-booking-review) and the [booking review plan](https://github.com/jtsmith509/payoff/blob/e7f71f1768d5c1d54836c3f257dc7385095a3dad/docs/BOOKING-REVIEW-PLAN.md) for the other decisions. Use the names below for later work, including Reviews 23, 24, 32, 37, 39 and 40.
+**Open:** The other reviews stay under 117 in the open list, with the [booking review plan](BOOKING-REVIEW-PLAN.md). Use the names below for later work, including Reviews 23, 24, 32, 37, 39 and 40.
 
-### Review 00. Replace Harbor City and Harbor City Wrestling
+#### Review 00. Replace Harbor City and Harbor City Wrestling
 
 **Status:** Shipped in Version 250 (I383). The owner chose **Port Quinlan**, **Port Quinlan Wrestling (PQW)** and **the Tidewater Circuit**. Keep Payoff Wrestling as the title and the 1952 waterfront setting. See the [design](superpowers/specs/2026-12-20-port-quinlan-design.md).
 
@@ -2167,7 +2167,7 @@ Use Port Quinlan Memorial Hall, The Port Quinlan Courier and Port Quinlan Lampli
 
 **Checks:** `port-quinlan.test.ts`, `identity.test.ts` and browser checks 378–379 cover both a new game and the earlier names, including direct export, import and backup recovery. Keep the two October 25 cards under 100.
 
-### Review 01. Improve the title screen and communicate the game's premise
+#### Review 01. Improve the title screen and communicate the game's premise
 
 **Status:** Shipped in Version 251 (I384). The public cover introduces Port Quinlan Wrestling, the five towns, twelve weeks and the Lamplight Classic. Play Road to December stays beside Continue with the optional first-week guide. See the [design](superpowers/specs/2026-12-20-demo-title-design.md).
 
@@ -2175,7 +2175,7 @@ Use Port Quinlan Memorial Hall, The Port Quinlan Courier and Port Quinlan Lampli
 
 **Checks:** Browser checks 110, 320 and 380–381 cover the introduction, both palettes, phone and desktop layouts, guide, story replacement, backup recovery, promotions and unfinished drafts.
 
-### Review 02. Make the first meaningful decision a wrestling decision
+#### Review 02. Make the first meaningful decision a wrestling decision
 
 **Status:** Shipped in Version 254 (I387). Every fresh Play Road to December start opens with Stan's main event. The player can call the finish, change the pairing, book every bout or open the Office. One review covers the card, admission and December spending. The Courier follows the call across the tour. The guide adds coaching only. See the [design](superpowers/specs/2026-12-20-demo-opening-design.md).
 
@@ -2183,7 +2183,7 @@ Use Port Quinlan Memorial Hall, The Port Quinlan Courier and Port Quinlan Lampli
 
 **Checks:** `save.test.ts`, `booking-intros.test.ts` and browser checks 320, 380 and 388–393 cover fresh and repeat starts, both guide settings, editing, delegation, conflicts, restoring the week and parity with New Game. Keep both October 25 variants under 100.
 
-### Review 03. Introduce each wrestler at first booking and revisit significant changes
+#### Review 03. Introduce each wrestler at first booking and revisit significant changes
 
 **Status:** Shipped in Version 253 (I386). The call, builder and expanded running order introduce unfamiliar wrestlers and explain the stakes of the actual bout. A career remembers what the player has seen. See the [design](superpowers/specs/2026-12-20-wrestler-introductions-design.md).
 
@@ -2191,7 +2191,7 @@ Use Port Quinlan Memorial Hall, The Port Quinlan Courier and Port Quinlan Lampli
 
 **Checks:** `booking-intros.test.ts`, `save.test.ts` and browser checks 385–388 cover the demo, two territories, a free agent, a rematch, a breakthrough, guide choices, profiles, skipping, old and current saves, separate careers and Promotion Mode.
 
-### Review 05. Make campaign victory conditions permanently accessible
+#### Review 05. Make campaign victory conditions permanently accessible
 
 **Status:** Shipped in Version 252 (I385). The campaign countdown, phone dock and working panels open Goals without leaving the current decision. Keep the saved requirements and the official results visible on every difficulty. See the [design](superpowers/specs/2026-12-20-campaign-goals-design.md).
 
@@ -2199,7 +2199,7 @@ Use Port Quinlan Memorial Hall, The Port Quinlan Courier and Port Quinlan Lampli
 
 **Checks:** `campaign-goals.test.ts`, `story-goals.test.ts`, `season-head.test.ts` and browser checks 100, 190–191, 202, 298, 312, 321–322 and 382–384 cover the six stories, earlier saves, the three difficulty levels, mid-booking focus, milestones, margins and the final marks.
 
-### Review 07. Expand individual wrestler biographies
+#### Review 07. Expand individual wrestler biographies
 
 **Status:** Shipped in Version 255 (I388). Each Talent File separates the personal biography, spectator program, booker's assessment and dated career history. Booking introductions use a detail from the same background. The 17 established wrestlers have individual stories. Generated wrestlers in both divisions keep a consistent background.
 
@@ -2207,7 +2207,7 @@ Use Port Quinlan Memorial Hall, The Port Quinlan Courier and Port Quinlan Lampli
 
 **Checks:** `biography.test.ts`, `career-file.test.ts`, `save.test.ts` and browser checks 394–397 cover the cast, generated names, masks, sparse records, both divisions, a title change, signings, release, return, retirement and older saves.
 
-### Review 06. Explain the consequences of the first week's decisions
+#### Review 06. Explain the consequences of the first week's decisions
 
 **Status:** Shipped in Version 256 (I389). The optional guide follows the chosen finish, Office proposal, undercard and actual results. Six later tips appear alongside the relevant events. Settings keeps the lesson book and the switch for later tips. See the [design](superpowers/specs/2026-12-20-first-week-coaching-design.md).
 
