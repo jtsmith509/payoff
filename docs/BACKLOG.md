@@ -1277,7 +1277,7 @@ Where each feature stands at Version 268:
 - **New Game.** The Road to December banner looks like pixel art beside paintings. Its ARENA sign is cropped at the top, and its title sits over the bright marquee. Give every banner a dark scrim behind its title, and replace this one with a painted arena exterior.
 - **Home.** The MON–FRI · 5 TOWNS road picture looks soft beside sharp type and sharp road markings. Its green road sign is blank: paint period lettering on it or show the week's route there. On a fresh load the picture flashes an empty rectangle, and the matchup cards show flat cartoon portraits before the halftone portraits arrive. Preload them, or fade in from a plain placeholder.
 
-**Open:** The road, its first stop and its loading state are done (I405). Home’s matchup portraits still need the loading pass. The opening, match, title and New Game notes above remain for review. List every picture the game shows with its style (painted, inked, or earlier flat art) and mark which need replacing under D238. Count the road and its December variant as painted. See 92, 101, 110, 112 and 113.
+**Open:** The road, its first stop and its loading state are done (I405). Home’s matchup portraits still need the loading pass. The owner also sees brief flashes of earlier portraits and backgrounds during ordinary play, not only on a fresh load (2026-12-22): find every place an older picture is drawn first and then replaced, and wait or fade instead. The opening, match, title and New Game notes above remain for review. List every picture the game shows with its style (painted, inked, or earlier flat art) and mark which need replacing under D238. Count the road and its December variant as painted. See 92, 101, 110, 112 and 113.
 
 ### 126. Heads that match the bodies in the match pictures (raised 2026-12-22)
 
@@ -1286,6 +1286,29 @@ Where each feature stands at Version 268:
 **Decided** (the owner, 2026-12-22): an inked head set drawn from each portrait key, so every wrestler keeps their own face. Version 270 (I403) is reserved for it.
 
 **Open:** None for the flash heads. The painted cut-outs remain available for a missing or unreadable strip. The finish poses are tracked separately under 110.
+
+### 127. A week on the road told as a story, not five copies (raised 2026-12-22)
+
+**Status:** raised. Nothing decided yet.
+
+The owner: the Courier and the results repeat "five nights running", "won dirty five times" and "on all five nights". Each town did see the same booked result, but the paper reads as if the five nights were identical. It should be told more subtly, within the story.
+
+**Found:** the booked winner and finish hold every night of the loop, but the crowd, the gate and the critic's stars differ by town. The lead (`packages/web/src/courier.ts`, `loopLead`) and the bout lines (`boutGroups`) count the repeats instead of using those differences. The same counting appears in the results recap and Your Calls (`packages/web/src/main.ts`).
+
+**Open:** whether only the words change (one town's night told as the story, with the rest of the week behind it) or the nights themselves vary within the booked result.
+
+### 128. An engine audit: do the variables interact the way they should? (raised 2026-12-22)
+
+**Status:** raised. To schedule.
+
+The owner asked how much the two wrestlers' styles and numbers affect their heat and their matches, and wants an audit that every variable interacts in an interesting and appropriate way.
+
+**Found** (engine on main at 19a5cc8):
+- **Match quality** rests on the pair's Physicality, Storytelling and Persona, weighted 60% to the weaker worker. Face and heel strength (×0.70 to ×1.30, or ×0.85 for the same alignment), heat (Heat^0.41), length against the pair's range, slot, production, hype and whether both cooperate (×1.00, ×0.70 or ×0.45) multiply it.
+- **Ring styles** matter very little. Only three pairs fit (Brawler and Technical, Technical and Aerial, Power and Aerial), each worth about 5% of the match, and only in bouts of 14 minutes or more. Every other pairing, including the same style twice, gets nothing.
+- **Heat** starts from the pair's mean Storytelling and Persona plus a random draw, then builds each week from that week's stars, a framed promo, the booker's Long-Term Planning, a story angle and the finish. Styles, Physicality, size and weight play no part in it.
+
+**Open:** the audit's scope and method. Start from the interaction map (`packages/engine/src/registry/interactions.ts`, D182) and the sameness measures (123), and look for variables that are read nowhere, read too weakly to matter, or swamp everything else.
 
 ## Long term
 
