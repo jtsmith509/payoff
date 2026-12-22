@@ -20,6 +20,7 @@ import { PACED_STAMINA } from '../sim/stipulation';
 import { heatValue, heatWeek, pairKey } from '../rel/relationships';
 import type { BookerRosterEntry, BookerView } from './view';
 import { FIT_PHASE_INDEX, fitFactor, styleFit } from '../match/fit';
+import { boutRepeatMult, loopStreak } from '../rel/repeat';
 
 /**
  * What the dilemma and the booth typically do to a match, as a factor on its base quality: most phases are worked
@@ -51,6 +52,18 @@ export interface BoutForecastInput {
   readonly occasion?: number;
   /** A paced match under the finishes rules (D207): falls or a draw, worked at PACED_STAMINA times the stamina. */
   readonly paced?: boolean;
+  /** A planned blowoff: under the rotate loop (I410) it is never charged as a repeat. */
+  readonly blowoff?: boolean;
+}
+
+/**
+ * The rotate loop (I410): what a weeknight bout between the pair costs as a repeat, as the booker sees it. Null when
+ * nothing is charged: no rules, not the weeknight card, a planned blowoff, or the pair didn't meet on last week's.
+ */
+export function repeatFor(view: BookerView, a: string, b: string, kind: CardKind, blowoff: boolean): { streak: number; mult: number } | null {
+  const streak = view.repeatRules ? loopStreak(view.pairs.get(pairKey(a, b))?.recent, view.calendar.week) : 0;
+  const mult = boutRepeatMult(view.repeatRules, kind, blowoff, streak);
+  return mult === undefined ? null : { streak, mult };
 }
 
 export interface BoutForecast {
@@ -102,7 +115,9 @@ function expectedM(view: BookerView, x: BookerRosterEntry, y: BookerRosterEntry,
     dial: i.productionDial ?? 'normal', storyAngle: false, ...(i.paced ? { paced: true } : {}),
     ...(c.LENGTH_RULE === 1 ? { range: lengthRange(workOf(x), workOf(y), i.label) } : {}),
   });
-  return raw * heatMult(heat, c) * alignMult(face.est.face * (face.turnShare ?? 1), heel.est.heel * (heel.turnShare ?? 1), same) * b * (i.occasion ?? 1);
+  // The rotate loop (I410): a weeknight repeat costs the bout, as it will in the ring.
+  const repeat = repeatFor(view, x.id, y.id, i.kind, i.blowoff === true)?.mult ?? 1;
+  return raw * heatMult(heat, c) * alignMult(face.est.face * (face.turnShare ?? 1), heel.est.heel * (heel.turnShare ?? 1), same) * b * (i.occasion ?? 1) * repeat;
 }
 
 /** The booker's forecast for one bout. Null if either wrestler isn't on his roster. */

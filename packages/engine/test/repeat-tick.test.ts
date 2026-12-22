@@ -5,9 +5,9 @@
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
-  DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, ScriptedRng, boutRepeatMult, createDraftWorld,
+  DEFAULT_HOOKS, ENGINE_VERSION, boutForecast, repeatFor, RULESET_VERSION, STANDARD_SCENARIO, ScriptedRng, boutRepeatMult, createDraftWorld,
   generateDraftPool, loopStreak, officeDraft, pairKey, resolveMatchModel, tick, worldHash,
-  type MatchContext, type SimHooks, type World,
+  type BookerView, type MatchContext, type SimHooks, type World,
 } from '../src/index';
 
 const c = loadPinnedConstants();
@@ -63,5 +63,50 @@ describe('the cost in the rating', () => {
     let w = draft(false);
     for (let k = 0; k < 4; k++) w = tick(w, { constants: c, hooks: DEFAULT_HOOKS }).world;
     expect(worldHash({ ...w, identity: { ...w.identity, engineVersion: 'x' } } as World)).toBe(BEFORE_HASH);
+  });
+});
+
+describe('the booker sees the cost (forecast and view)', () => {
+  /** Week 2 of a rules world: the view the booker books from, and what the week then ran. */
+  const weekTwo = (rules: boolean) => {
+    const w = tick(draft(rules), { constants: c, hooks: DEFAULT_HOOKS }).world;
+    let view: BookerView | undefined;
+    const hooks: SimHooks = { ...DEFAULT_HOOKS, bookCards: (input) => { view = input.view; return DEFAULT_HOOKS.bookCards(input); } };
+    const r = tick(w, { constants: c, hooks });
+    return { w, view: view!, events: r.events };
+  };
+
+  it('repeatFor charges a weeknight repeat under the rules only', () => {
+    const { view, w } = weekTwo(true);
+    expect(view.repeatRules).toBe('rotate-v1');
+    const rel = w.relationships.find((x) => loopStreak(x.meetings, 2) === 1)!;
+    expect(repeatFor(view, rel.a, rel.b, 'loop', false)).toEqual({ streak: 1, mult: expect.closeTo(0.9, 10) });
+    expect(repeatFor(view, rel.a, rel.b, 'loop', true)).toBeNull();
+    expect(repeatFor(view, rel.a, rel.b, 'big', false)).toBeNull();
+    const { view: plain } = weekTwo(false);
+    expect(plain.repeatRules).toBeUndefined();
+    expect(repeatFor(plain, rel.a, rel.b, 'loop', false)).toBeNull();
+  });
+
+  it('the forecast takes the cost into M, like any multiplier on the match', () => {
+    const { view, w } = weekTwo(true);
+    const rel = w.relationships.find((x) => loopStreak(x.meetings, 2) === 1 && view.roster.some((r) => r.id === x.a) && view.roster.some((r) => r.id === x.b))!;
+    const base = { kind: 'loop' as const, wrestlers: [rel.a, rel.b] as const, label: 'main' as const, minutes: 15, matchCount: 6 };
+    const { repeatRules: _r, ...without } = view;
+    expect(boutForecast(view, base, c)!.stars).toEqual(boutForecast(without as BookerView, { ...base, occasion: 0.9 }, c)!.stars);
+    expect(boutForecast(view, { ...base, blowoff: true }, c)!.stars).toEqual(boutForecast(without as BookerView, base, c)!.stars);
+  });
+
+  it('what the booker expected is what the ring charged (Review Focus 2)', () => {
+    const { view, events } = weekTwo(true);
+    const results = events.filter((e) => e.type === 'match_result' && e.payload.cardKind === 'loop');
+    expect(results.some((e) => e.payload.repeat)).toBe(true);
+    for (const e of results) {
+      const [a, b] = e.participants as [string, string];
+      const booked = e.payload.booked as { blowoff: boolean };
+      const want = repeatFor(view, a, b, 'loop', booked.blowoff);
+      const got = e.payload.repeat as { streak: number; mult: number } | undefined;
+      expect(got ?? null).toEqual(want);
+    }
   });
 });
