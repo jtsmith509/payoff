@@ -655,6 +655,8 @@ export interface Relationship {
 /** One week's meeting of a pair as the crowd saw it (D165): its last night that week. */
 export interface Meeting {
   readonly week: number;
+  /** The rotate loop (I410): they met on the weeknight card this week (whatever the big show did). Only under the rules. */
+  readonly loop?: true;
   /** Null: no winner (a draw or a no contest). */
   readonly winner: string | null;
   readonly finish: FinishType | 'no_contest';

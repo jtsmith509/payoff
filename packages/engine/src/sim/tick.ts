@@ -1581,7 +1581,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     if (fw?.ended && fw.ended !== 'blowoff') emit('program_end', null, pair, { key: k, reason: fw.ended, weeks: r.program?.weeks ?? 0 });
     // The week's meeting (D165): the last night they worked, kept with the last few.
     const last = worked?.matches.at(-1);
-    const meetings = last ? [...(r.meetings ?? []), Object.freeze({ week: cal.week, winner: last.winner ?? null, finish: last.finish, minutes: last.minutes ?? 0, big: last.big === true, blowoff: last.blowoff, ...(last.falls ? { falls: last.falls } : {}) })].slice(-MEETINGS_KEPT) : r.meetings;
+    const meetings = last ? [...(r.meetings ?? []), Object.freeze({ week: cal.week, winner: last.winner ?? null, finish: last.finish, minutes: last.minutes ?? 0, big: last.big === true, blowoff: last.blowoff, ...(last.falls ? { falls: last.falls } : {}), ...(world.repeatRules && worked!.matches.some((x) => !x.big) ? { loop: true as const } : {}) })].slice(-MEETINGS_KEPT) : r.meetings;
     const { townBeats: _tb, settled: _st, ...rest } = r;
     const beats = tw ? tw.towns : r.townBeats;
     // What the payoff settled (D187): a clean blowoff settles the pair; a disputed one clears it; it runs its course.
