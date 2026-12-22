@@ -2595,10 +2595,14 @@ button:disabled .kbd-hint { opacity: .5; }
 }
 .intro-stage { position: absolute; inset: 0; }
 .intro-shot { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+@media (max-width: 520px), (max-height: 520px) {
+  .intro-shot { object-position: var(--phone-pos, center); transform-origin: var(--phone-pos, center); }
+}
 .intro-shot.crossfade { opacity: 0; transition: opacity .4s ease; }
 .intro-shot.crossfade.in { opacity: 1; }
 .intro-dark { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; }
-#intro-skip { position: absolute; right: 16px; bottom: 14px; margin: 0; padding: .3em .7em; border-radius: 6px; background: rgba(0, 0, 0, .55); color: #c9cdd6; font-size: 13px; opacity: .8; }
+#intro-skip { position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); min-height: 44px; margin: 0; padding: .3em .7em; border: 0; border-radius: 6px; background: rgba(0, 0, 0, .55); color: #c9cdd6; font-size: 13px; opacity: .8; }
+#intro-skip:focus-visible { outline: 2px solid #d9a441; outline-offset: 3px; opacity: 1; }
 #intro-overlay[data-motion="on"] .intro-line { animation: intro-pulse 1.6s ease-in-out infinite; }
 #intro-overlay[data-motion="on"] .intro-shot.fade-in { animation: intro-fade-in 1.2s ease-out both, intro-push var(--hold, 3s) linear both; }
 #intro-overlay[data-motion="on"] .intro-shot.push { animation: intro-push var(--hold, 1.3s) linear both; }

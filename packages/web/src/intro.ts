@@ -17,20 +17,22 @@ export interface IntroBeat {
   move: IntroMove;
   /** The painting's `object-position`, when it isn't centred. */
   pos?: string;
+  /** On phones, anchor the crop and push to the action. */
+  phonePos?: string;
 }
 
-const b = (id: string, name: string, holdMs: number, sounds: readonly string[], move: IntroMove, file: string | null = id, pos?: string): IntroBeat =>
-  ({ id, name, holdMs, file, sounds, move, ...(pos ? { pos } : {}) });
+const b = (id: string, name: string, holdMs: number, sounds: readonly string[], move: IntroMove, art?: Partial<Pick<IntroBeat, 'file' | 'pos' | 'phonePos'>>): IntroBeat =>
+  ({ id, name, holdMs, file: id, sounds, move, ...art });
 
 /** The montage, in order. The title that follows isn't a beat: the view rings `bell-finish` as it reveals it. */
 export const INTRO_BEATS: readonly IntroBeat[] = [
   b('armory', 'The armory', 3200, ['murmur'], 'fade-in'),
-  b('hall', 'The hall', 2600, ['hush'], 'lights', null, '15% 62%'),
+  b('hall', 'The hall', 2600, ['hush'], 'lights', { file: null, pos: '15% 62%' }),
   b('bell', 'The bell', 1300, ['bell-open'], 'cut'),
   b('lockup', 'Lock-up', 1200, ['murmur'], 'cut'),
-  b('chest', 'Strike', 1300, ['chop'], 'push'),
+  b('chest', 'Strike', 1300, ['chop'], 'push', { phonePos: '77% 35%' }),
   b('clap', 'Front row', 1100, ['murmur'], 'cut'),
-  b('slam', 'The slam', 1300, ['bump'], 'push'),
+  b('slam', 'The slam', 1300, ['bump'], 'push', { phonePos: '50% 0%' }),
   b('count', 'The count', 1500, ['count'], 'cut'),
   b('gasp', 'Near fall', 1100, ['hush'], 'cut'),
   b('pop', 'The pop', 1800, ['pop', 'house-sellout'], 'push'),
