@@ -9,7 +9,7 @@ const c = loadPinnedConstants();
 const clean: WinTransferInput = { sWinner: 150, sLoser: 300, kind: 'loop', finish: 'clean', blowoff: false, paidOff: false };
 const good = { winnerPerf: 0.5, loserPerf: 0.49, minutes: 16, surprise: 0.2 };
 const facts: ReactionFacts = {
-  classic: true, upset: true, home: true, signature: true, back: true, run: 4, stale: true,
+  classic: true, upset: true, home: true, signature: true, back: true, run: c.WALK_RUN, stale: true,
 };
 
 describe('uneven wins', () => {
@@ -48,7 +48,7 @@ describe('the walk', () => {
       seed: 1, week: 2, day: 'Mon', matchId: 'C2-L-2', id: 'C0022', opponent: 'C0033',
       name: 'Jones', opponentName: 'Dale', town: 'Millbrook', home: false, remembered: false,
       persona: 50, storytelling: 50, age: 27, featured: true, nights: 15, result: 1, goodLoss: false,
-      squash: false, upset: false, signature: false, surprise: 0, base: 2, power: 100, leader: 400,
+      lostUpset: false, squash: false, upset: false, signature: false, surprise: 0, base: 2, power: 100, leader: 400,
     } as const;
     const first = react(bout, undefined, c);
     const second = react({ ...bout, seed: 2 }, undefined, c);
@@ -57,6 +57,8 @@ describe('the walk', () => {
     const neutral = { ...bout, ...first.facts, fresh: false, mark: 0, badLosses: 0 };
     const { hot, cold, mean } = expectedReaction(neutral, c);
     expect(first.reaction.expected).toBeCloseTo(2 * mean + hot * 300 * c.WALK_BIG_SHARE - cold * 100 * c.WALK_COLD_SHARE, 12);
+    const repeated = { ...neutral, result: -1, stale: true, run: -c.WALK_RUN };
+    expect(expectedReaction({ ...repeated, lostUpset: true }, c).cold).toBeGreaterThan(expectedReaction(repeated, c).cold);
     for (const lift of [{ home: true }, { remembered: true }, { signature: true }, { upset: true }, { mark: 1 }]) {
       expect(expectedReaction({ ...neutral, ...lift }, c).hot).toBeGreaterThan(hot);
     }
@@ -90,8 +92,8 @@ describe('the walk', () => {
       x[key] = false;
     }
     expect(reactionReason(x, 'hot', c)).toBe('wins');
-    expect(reactionReason({ ...x, run: -4 }, 'cold', c)).toBe('stale');
-    expect(reactionReason({ ...x, stale: false, run: -4 }, 'cold', c)).toBe('losses');
+    expect(reactionReason({ ...x, run: -c.WALK_RUN }, 'cold', c)).toBe('stale');
+    expect(reactionReason({ ...x, stale: false, run: -c.WALK_RUN }, 'cold', c)).toBe('losses');
     expect(reactionReason({ ...x, run: 0 }, 'hot', c)).toBe('luck');
   });
 });
@@ -106,4 +108,12 @@ it('records a sharp four-week move once even when the last match drew no tail', 
 it('can draw for custom booking IDs with spaces or punctuation', () => {
   const key = { seed: 1, show: 'W7-Mon', match: 'Main: 1 / 2', id: 'C0001' };
   expect(crowdDraw(key)).toBe(crowdDraw({ ...key }));
+});
+
+it('still rewards an upset late in a series without adding to the good loser’s bill', () => {
+  const upset = { ...clean, sWinner: 420, sLoser: 610, finish: 'dirty' as const };
+  const now = splitTransfer(upset, good, c);
+  expect(now.win).toBeGreaterThan(winTransfer(upset, c) * 3);
+  expect(now.loss).toBeCloseTo(winTransfer(upset, c) * 0.15, 12);
+  expect(splitTransfer({ ...upset, sWinner: 590 }, good, c).win).toBeLessThan(now.win);
 });

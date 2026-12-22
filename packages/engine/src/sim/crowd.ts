@@ -106,7 +106,7 @@ export function reactionLine(reason: Cause, side: Direction, name: string, oppon
 
 interface CrowdInput extends ReactionFacts {
   persona: number; storytelling: number; age: number; featured: boolean; remembered: boolean;
-  surprise: number; result: number; fresh: boolean; badLosses: number; mark: number;
+  surprise: number; result: number; lostUpset: boolean; fresh: boolean; badLosses: number; mark: number;
 }
 
 /** No key, seed or draw in a forecast. The ordinary multiplier is uniform around the centre.
@@ -120,7 +120,8 @@ export function expectedReaction(x: CrowdInput, c: Constants) {
     + (x.upset ? c.WALK_UPSET : 0) + (x.signature ? c.WALK_MOVE : 0) + x.surprise * c.WALK_FORECAST;
   const decline = Math.max(0, x.age - 30) / 10 * c.WALK_AGE + Math.min(3, x.badLosses) * c.WALK_BAD_LOSS;
   const hot = Math.min(0.4, c.WALK_BIG_RATE * Math.exp(score));
-  const cold = Math.min(0.3, c.WALK_COLD_RATE * Math.exp(decline - (score - feature) * c.WALK_COLD_WEIGHT));
+  const slide = x.stale && x.lostUpset && x.run <= -c.WALK_RUN ? c.WALK_SLIDE : 0;
+  const cold = Math.min(0.3, c.WALK_COLD_RATE * Math.exp(decline + slide - (score - feature) * c.WALK_COLD_WEIGHT));
   const centre = 1 + c.WALK_CENTRE * clamp(score, -2, 2);
   return { hot, cold, centre, mean: centre + 1.5 * hot - 0.75 * cold };
 }
@@ -129,7 +130,7 @@ export interface CrowdBout {
   seed: number; week: number; day: Weekday; matchId: string; id: string; opponent: string;
   name: string; opponentName: string; town: string; home: boolean; remembered: boolean;
   persona: number; storytelling: number; age: number; featured: boolean; nights: number;
-  result: number; goodLoss: boolean; squash: boolean; upset: boolean; signature: boolean; surprise: number;
+  result: number; goodLoss: boolean; lostUpset: boolean; squash: boolean; upset: boolean; signature: boolean; surprise: number;
   base: number; power: number; leader: number;
 }
 
@@ -141,7 +142,7 @@ export function react(x: CrowdBout, previous: CrowdState | undefined, c: Constan
   const badLosses = x.squash ? (previous?.badLosses ?? 0) + 1 : 0;
   const facts = {
     ...x, run, badLosses, classic: x.surprise >= c.WALK_CLASSIC,
-    back: !!previous && week - previous.lastWeek > 1, stale: x.nights >= c.WALK_STALE_NIGHTS, fresh: x.nights < c.WALK_FRESH,
+    back: !!previous && week - previous.lastWeek > 1, stale: x.featured && x.nights >= c.WALK_STALE_NIGHTS, fresh: x.nights < c.WALK_FRESH,
     mark: markStrength(previous?.mark, week, c),
   };
   const { hot, cold, centre, mean } = expectedReaction(facts, c);

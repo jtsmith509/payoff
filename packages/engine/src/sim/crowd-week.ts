@@ -68,7 +68,7 @@ export function walkMatches(ctx: WalkWeek, c: Constants) {
     const split = winner ? splitTransfer({
       sWinner: sp(winner), sLoser: sp(loser), finish: outcome.finish, kind, falls: outcome.falls,
       blowoff: !!match.blowoff, paidOff: ctx.paidOff.has(key), moveWin: wm.moveWin,
-    }, { winnerPerf: perf(winner), loserPerf: perf(loser), minutes: outcome.minutes, surprise }, c) : null;
+    }, { winnerPerf: perf(winner), loserPerf: perf(loser), minutes: outcome.minutes, surprise, leader }, c) : null;
     for (const id of match.wrestlers) {
       const opponent = id === a ? b : a;
       const me = frozen.wrestlers[id]!, w = wrestler(id);
@@ -79,7 +79,7 @@ export function walkMatches(ctx: WalkWeek, c: Constants) {
         seed, week, day, matchId: match.id, id, opponent, name: name(id), opponentName: name(opponent),
         town: town.name, home: homes[id] === town.name, remembered, age: ageAt(characters[id]!, week),
         persona: me.grades.persona.value, storytelling: me.grades.storytelling.value, nights: me.nightsLast4,
-        featured: label === 'main' || label === 'semi', result, surprise, upset: result > 0 && sp(id) < sp(opponent),
+        lostUpset: result < 0 && sp(id) > sp(opponent) && split?.quality !== 'good', featured: label === 'main' || label === 'semi', result, surprise, upset: result > 0 && sp(id) < sp(opponent),
         signature: id === winner && wm.moveWin !== undefined, goodLoss: result < 0 && split?.quality === 'good',
         squash: result < 0 && split?.quality === 'squash', base: starPowerGain(perf(id), wm.attendance, wm.wPos, heat),
         power: power[id]!, leader,
