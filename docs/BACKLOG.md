@@ -2117,9 +2117,9 @@ The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game s
 
 ## 112. A different picture for every New Game choice (raised 2026-12-18)
 
-**Status:** the Channel 6 interview is approved as a visual reference under 101. In the game, Road to December, The First Champion and Wrestling on Channel 6 still look almost identical at a glance. Snow and a change of marquee lettering do little to tell the stories apart.
+**Status:** Seven [New Game paintings](../design/new-game/README.md) ship in Version 266, with snow, steam and leaves on three storylines. A year from scratch keeps its small hall.
 
-**Open:** Give Promotion Mode and each of the six storylines a distinct subject, composition and brief movement. The still alone should identify the choice. Keep the menu responsive and honour reduced motion. See 98, 101 and 110.
+**Open:** Complete. See 98, 101 and 110.
 
 ## 113. A short opening sequence (raised 2026-12-18)
 
