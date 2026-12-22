@@ -1,6 +1,7 @@
 /**
  * The rotate loop (I410, sameness step 4, BACKLOG 123): a pairing on the weeknight card again a week after the last
- * costs the match, a tenth more each week in a row, to a cap. Module constants, not pinned constants, so a world
+ * costs the match, a tenth more each week in a row, to a cap; a pairing that didn't meet last week is lifted, so the
+ * average card rates as before (owner: "Balance cost and lift"). Module constants, not pinned constants, so a world
  * without the rules keeps its constants hash and its saves.
  */
 import type { Constants } from '@payoff/constants';
@@ -11,6 +12,8 @@ import type { World } from '../model/world';
 export const REPEAT_COST = 0.10;
 /** The most weeks in a row that count: REPEAT_COST × REPEAT_CAP never passes 0.30 (owner: "Cap it at 30%"). */
 export const REPEAT_CAP = 3;
+/** What a weeknight pairing that didn't meet last week gains; never past 0.10. */
+export const FRESH_LIFT = 0.10;
 /** A feud's weeknight matches before its blowoff, under the rules. */
 export const BLOWOFF_MIN_MEETINGS = 2;
 
@@ -31,17 +34,18 @@ export function loopStreak(recent: readonly Meeting[] | undefined, week: number)
   return n;
 }
 
-/** The rating multiplier for a streak. */
+/** The rating multiplier for a streak: the lift for none, the cost for one or more. */
 export function repeatMult(streak: number): number {
-  return 1 - REPEAT_COST * Math.min(Math.max(0, streak), REPEAT_CAP);
+  return streak <= 0 ? 1 + FRESH_LIFT : 1 - REPEAT_COST * Math.min(streak, REPEAT_CAP);
 }
 
 /**
- * The cost on one bout: under the rules, a weeknight bout that isn't a planned blowoff, between a pair with a streak.
- * Undefined when nothing is charged, so a context without a cost carries no field.
+ * The multiplier on one weeknight bout under the rules: the lift for a pair that didn't meet last week, a planned
+ * blowoff included, and the cost for a pair with a streak, a planned blowoff exempt. Undefined when neither applies,
+ * so a context without one carries no field.
  */
 export function boutRepeatMult(rules: World['repeatRules'], kind: CardKind, blowoff: boolean, streak: number): number | undefined {
-  if (!rules || kind !== 'loop' || blowoff || streak <= 0) return undefined;
+  if (!rules || kind !== 'loop' || (blowoff && streak > 0)) return undefined;
   return repeatMult(streak);
 }
 

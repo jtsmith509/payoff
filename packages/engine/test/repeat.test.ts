@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
-  BLOWOFF_MIN_MEETINGS, DEFAULT_HOOKS, ENGINE_VERSION, REPEAT_CAP, REPEAT_COST, RULESET_VERSION, STANDARD_SCENARIO, blowoffReady,
+  BLOWOFF_MIN_MEETINGS, DEFAULT_HOOKS, ENGINE_VERSION, FRESH_LIFT, REPEAT_CAP, REPEAT_COST, RULESET_VERSION, STANDARD_SCENARIO, blowoffReady,
   calendarWeek, createDraftWorld, generateDraftPool, loopStreak, officeDraft, pairKey, repeatMult, runningPrograms,
   syntheticBookerView, tick, type Meeting, type SimHooks, type WeekCards, type World,
 } from '../src/index';
@@ -21,8 +21,8 @@ const m = (week: number, opts: { loop?: boolean; big?: boolean } = { loop: true 
 });
 
 describe('repeatMult', () => {
-  it('costs a tenth a week in a row, to the cap', () => {
-    expect(repeatMult(0)).toBe(1);
+  it('costs a tenth a week in a row, to the cap, and lifts a fresh pairing', () => {
+    expect(repeatMult(0)).toBeCloseTo(1.1, 10);
     expect(repeatMult(1)).toBeCloseTo(0.9, 10);
     expect(repeatMult(2)).toBeCloseTo(0.8, 10);
     expect(repeatMult(3)).toBeCloseTo(0.7, 10);
@@ -30,6 +30,10 @@ describe('repeatMult', () => {
   });
   it('never costs more than 30% (owner: "Cap it at 30%")', () => {
     expect(REPEAT_COST * REPEAT_CAP).toBeLessThanOrEqual(0.30 + 1e-9);
+  });
+  it('never lifts a fresh pairing more than 10% (owner: "Balance cost and lift")', () => {
+    expect(FRESH_LIFT).toBeGreaterThan(0);
+    expect(FRESH_LIFT).toBeLessThanOrEqual(0.10 + 1e-9);
   });
 });
 

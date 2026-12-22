@@ -58,6 +58,16 @@ describe('the booker rotates a feud that met last week', () => {
     expect(book(viewOf(1.0, true, big))).toEqual(book(viewOf(1.0, false, big)));
   });
 
+  it('(f) he lifts a pairing that has never met, as the ring does, not only pairs on record', () => {
+    // A record with no meetings, no program and the default heat is the same pair as no record at all: same cards either way.
+    const v = viewOf(1.0);
+    // Half the roster loses its records, so a booker who lifted only pairs on record would favour the other half.
+    const off = new Set([W(2), W(4), W(6)]);
+    const bare = new Map([...v.pairs].filter(([, p]) => p.program || p.recent?.length || p.estHeat !== 1 || !(off.has(p.a) || off.has(p.b))));
+    expect(bare.size).toBeLessThan(v.pairs.size);
+    expect(book({ ...v, pairs: bare })).toEqual(book(v));
+  });
+
   it('(e) without the rules he books as on the commit before the rotate loop (426e5054)', () => {
     // sha256 of the cards' JSON there, for this view with heat 1.0 and with 2.2 (the same cards).
     const BEFORE = '015828bf05178f78f2cdac8265e27efbb9fdd2bfc3ca81fa33cbe61bb25636dc';

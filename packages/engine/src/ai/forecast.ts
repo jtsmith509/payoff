@@ -57,8 +57,9 @@ export interface BoutForecastInput {
 }
 
 /**
- * The rotate loop (I410): what a weeknight bout between the pair costs as a repeat, as the booker sees it. Null when
- * nothing is charged: no rules, not the weeknight card, a planned blowoff, or the pair didn't meet on last week's.
+ * The rotate loop (I410): the multiplier on a weeknight bout between the pair, as the booker sees it: the repeat cost
+ * for a streak, the fresh lift for none. Null when neither applies: no rules, not the weeknight card, or a planned
+ * blowoff with a streak.
  */
 export function repeatFor(view: BookerView, a: string, b: string, kind: CardKind, blowoff: boolean): { streak: number; mult: number } | null {
   const streak = view.repeatRules ? loopStreak(view.pairs.get(pairKey(a, b))?.recent, view.calendar.week) : 0;

@@ -92,9 +92,16 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
   // What a recent payoff settled (D187): the rematch is worth less to him while it lasts. After the draws, so it never moves them.
   if (view.settledMemory === true) for (const [k, p] of view.pairs) if (p.settledCost && value.has(k)) value.set(k, settledValue(value.get(k)!, p.settledCost));
   // The rotate loop (I410): on a weeknight-only week, a pair that met on last week's weeknight card is worth the repeat
-  // cost less. After the draws, so it never moves them; a big week books as before (its loop and big cards share pairs).
+  // cost less, and every other pair, on record or never met, the fresh lift more. After the draws, so it never moves
+  // them; a big week books as before (its loop and big cards share pairs).
   const rotating = view.repeatRules !== undefined && !cal.isBigShowWeek;
-  if (rotating) for (const [k, p] of view.pairs) { const r = repeatFor(view, p.a, p.b, 'loop', false); if (r && value.has(k)) value.set(k, value.get(k)! * r.mult); }
+  if (rotating) {
+    for (let i = 0; i < roster.length; i++) for (let j = i + 1; j < roster.length; j++) {
+      const k = pairKey(roster[i]!.id, roster[j]!.id);
+      const r = repeatFor(view, roster[i]!.id, roster[j]!.id, 'loop', false);
+      if (r) value.set(k, value.get(k)! * r.mult);
+    }
+  }
   const val = (a: string, b: string) => value.get(pairKey(a, b)) ?? 0;
 
   // 1. Programs (shared with the owner's booking assistant, D122/I120).
