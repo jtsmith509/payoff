@@ -2,6 +2,24 @@
 
 **I recommend testing a trade between guaranteed pay and gate points in new Promotion Mode careers.** On the booker’s 14, it doubled the typical weekly gap between similarly rated teammates from $22 to $44. Of 188 lower guarantees, 102 cost more once gate checks counted. The loyalty test ignores that extra gate income. Across all three roster sizes, none of the 120 promotions using the trade folded in year one. Pricing from earlier Star Power produced larger savings on individual bargains and two folds. Varying guarantees alone produced one fold and the most weeks of pay pressure on the recommended roster.
 
+## As built
+
+Version 271 (I404, engine 0.70.0) credits each dollar of guarantee given up for points until the opening deal ends. **Pull weeks fell below current pay at all three roster sizes.** No promotion folded. Against current pay, departures rose by two on ten picks and one on eighteen, and fell by five on fourteen.
+
+| Picks | Opening pay | Pull weeks | Departures | Folds | Median closing cash |
+|---:|---|---:|---:|---:|---:|
+| 10 | Current ask | 941 | 54 | 0 | $76,525 |
+| 10 | Trade without credit | 1041 | 53 | 0 | $77,778 |
+| 10 | Trade with credit | 814 | 56 | 0 | $77,182 |
+| 14 | Current ask | 633 | 55 | 0 | $67,084 |
+| 14 | Trade without credit | 759 | 48 | 0 | $69,041 |
+| 14 | Trade with credit | 575 | 50 | 0 | $68,979 |
+| 18 | Current ask | 671 | 72 | 0 | $69,831 |
+| 18 | Trade without credit | 835 | 71 | 0 | $77,288 |
+| 18 | Trade with credit | 653 | 73 | 0 | $79,048 |
+
+Run `pnpm exec tsx scripts/pay-trade-run.ts`. Each row uses the same 40 seeds (1–40), frozen picks and 52-week office as the study. The first two arms reproduce the original totals and medians. The third signs through the engine and checks every deal against rule 3. Pull weeks count one wrestler losing loyalty to pay for one week. Departures and folds are totals. Cash is the median in whole dollars.
+
 ## The booker’s 14 in Promotion Mode
 
 | Opening terms | Weekly payroll | Gap | Below / above ask | Closing cash | Renewals | Pulls | Departures | Folds |

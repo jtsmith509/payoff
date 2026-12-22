@@ -4,7 +4,7 @@ import { BAND_EDGES } from '../core/grades';
 import { cents, type Cents } from '../core/money';
 import { assertFinite, clamp } from '../core/numeric';
 import { RngStream, openStreams, seedIndexedStream, snapshotStreams } from '../core/rng';
-import { committedPoints, offerablePoints, counterDraw, counterChance, counterGap, counterPoints, counterProblem, dealFor, isShort, jumpedForMoney, jumpOffice, marketOf, moodOf, nextSigning, payrollOf, shortfall, underpayPull, worthOf, type RenewalAnswer } from '../econ/payroll';
+import { committedPoints, offerablePoints, counterDraw, counterChance, counterGap, counterPoints, counterProblem, dealFor, isShort, judgedWorth, jumpedForMoney, jumpOffice, marketOf, moodOf, nextSigning, payrollOf, shortfall, underpayPull, worthOf, type RenewalAnswer } from '../econ/payroll';
 import { RAISE_CLEAR_WEEKS, nextSaturdayHouses, renewalPolicy, renewalRoom, seedSaturdayHouses } from '../ai/owner';
 import { showRevenue, payoffDialForArchetype, payoffPool, splitPayoffs, gatePayoff, type PayoffRecipient, rent, hallFee, travel, production, retainer, staffSalaries, promotionSpend, overhead, isValidPrice, payoffPct as payoffPctOf } from '../econ/settlement';
 import { MEETINGS_KEPT, divisionOf } from '../model/types';
@@ -406,7 +406,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
         book.peek(promo0.staff.booker.id, id, 'face', g.face.value, promo0.staff.booker.grades.talentEvaluation / 100),
         book.peek(promo0.staff.booker.id, id, 'heel', g.heel.value, promo0.staff.booker.grades.talentEvaluation / 100)),
       ...(x.turnedWeek !== undefined ? { turnedWeek: x.turnedWeek, turnShare: turnShare(x.turnedWeek, cal.week, c) } : {}),
-      ...(x.deal && terms ? { deal: Object.freeze({ guarantee: x.deal.guarantee, points: x.deal.points, endsWeek: x.deal.endsWeek, worth: terms.guarantee, weeksShort: x.weeksShort ?? 0 }) } : {}),
+      ...(x.deal && terms ? { deal: Object.freeze({ guarantee: x.deal.guarantee, points: x.deal.points, endsWeek: x.deal.endsWeek, worth: terms.guarantee, weeksShort: x.weeksShort ?? 0, ...(x.deal.traded ? { traded: x.deal.traded } : {}) }) } : {}),
       ...(x.deal && terms && pointLimit !== undefined ? { raisePoints: terms.points } : {}),
       // A prospect's ask (D157): the deal he'd sign for this week, shown before you sign him.
       ...(!x.deal && terms ? { ask: Object.freeze(terms) } : {}),
@@ -1898,7 +1898,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
     if (payroll) for (const id of roster) {
       const x = w(id);
       if (!x.deal) continue;
-      const u = shortfall(worthOf(world.identity.seed, x, characters[id]!, market, payroll).guarantee, x.deal.guarantee);
+      const ask = worthOf(world.identity.seed, x, characters[id]!, market, payroll);
+      const u = shortfall(judgedWorth(ask.guarantee, x.deal), x.deal.guarantee);
       const weeksShort = isShort(u, payroll) ? (x.weeksShort ?? 0) + 1 : 0;
       if (weeksShort) x.weeksShort = weeksShort; else delete x.weeksShort;
       pull[id] = underpayPull(u, weeksShort, payroll);

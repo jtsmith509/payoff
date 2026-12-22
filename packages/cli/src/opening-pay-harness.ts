@@ -55,7 +55,7 @@ export function nearbyGaps(roster: readonly { rating: number; guarantee: number 
 // main.ts openingRules and scenarios.ts draftStart. The ordinary recipe includes specialists. Moves are off.
 const rules = {
   sandbox: { economy: { version: 1 }, title: true },
-  promotion: { economy: { version: 2 }, career: careerOpening([]) },
+  promotion: { economy: { version: 2 }, career: careerOpening([], null) },
 } as const;
 type Opening = keyof typeof rules;
 const worlds = ['sandbox', 'promotion'] as const;

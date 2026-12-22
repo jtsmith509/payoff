@@ -73,7 +73,7 @@ const settings = {
 } as const;
 const drafts = {
   sandbox: { economy: { version: 1 }, title: true },
-  promotion: { economy: { version: 2 }, career: careerOpening([]) },
+  promotion: { economy: { version: 2 }, career: careerOpening([], null) },
 } as const;
 type Opening = keyof typeof drafts | 'channel6';
 
@@ -237,3 +237,25 @@ export function studySeed(seed: number) {
 }
 
 export type Sample = ReturnType<typeof studySeed>[number];
+
+/** Matched Promotion Mode starts for I404. Freeze the original picks and check the engine against rule 3. */
+export function promotionTrials(seed: number) {
+  const pool = generateDraftPool(runIdentity(seed, c), c);
+  return rosters(pool, 'promotion').flatMap(picks => {
+    const start = (career: NonNullable<World['career']>) => withTvMarket(createDraftWorld(pool, picks, c, {
+      ...settings, economy: drafts.promotion.economy, career, style: { featureStyle: 'balanced', rosterStyle: 'mixed' },
+    }));
+    const today = start(drafts.promotion.career);
+    const uncredited = reprice(today, 'exchange');
+    const fixed = start(careerOpening([]));
+    for (const id of picks) {
+      const { traded, ...deal } = fixed.wrestlers[id]!.deal!;
+      assert.deepEqual(deal, uncredited.wrestlers[id]!.deal);
+      assert.equal(traded ?? 0, today.wrestlers[id]!.deal!.guarantee - deal.guarantee);
+    }
+    return Object.entries({ today, uncredited, fixed }).map(([arm, opening]) => {
+      const { pullWeeksY1, departuresY1, foldedY1, closingCashY1 } = play(opening, today).totals;
+      return { seed, picks: picks.length, arm, pullWeeksY1, departuresY1, foldedY1, closingCashY1 };
+    });
+  });
+}
