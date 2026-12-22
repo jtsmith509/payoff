@@ -106,7 +106,8 @@ The release owner edits this table. Everyone else reads it.
 | Offline play (Codex 20, platform A3) · **shipped** | 267 | I400 | 560–579 |
 | Flaky checks and the reopening file · **shipped** | 268 | I401 | 600 |
 | Finish paintings (Codex 24, BACKLOG 110) | 269 | I402 | 580–599 |
-| Next free | 270 | I403 | 620 onward |
+| Inked heads for the match pictures (Codex 25, BACKLOG 126) | 270 | I403 | 620–639 |
+| Next free | 271 | I404 | 640 onward |
 
 ## Shared files
 
