@@ -417,9 +417,9 @@ The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game s
 
 ### 110. Faces that belong in the action (raised 2026-12-18)
 
-**Status:** first three scenes approved and built in Version 248 (I381). The forearm strike, arm lock and raised wrist each have three drawings. The submission comparison is staged. An ordinary hold stops at the reach. The decision includes a masked winner and a women's division example. See 101, D213, D237 and 93.
+**Status:** Version 248 (I381) added the forearm strike, arm lock and raised wrist. Version 269 (I402) adds [three inked drawings per view](../design/finish-poses/batch/README.md) for the slam, knee drop, referee's signal and submission result. The cast includes the Midnight Condor and a women's division pairing. The submission comparison is staged. A working hold stops at the reach. Other casts and incomplete sets keep the earlier paintings. See 101, D213, D237 and D238.
 
-**Open:** Extend the approved approach to the [remaining views, builds and pairings](../packages/web/art/poses/README.md). Keep each wrestler's own likeness throughout. Under D238 (2026-12-22) action is drawn in ink: the painted slam study is set aside, the finish moments restart from an inked frame for approval, and the shipped painted scenes wait to be redrawn.
+**Open:** Extend the inked drawings to the [remaining views, builds and pairings](../packages/web/art/poses/README.md). Redraw the earlier painted action in ink, keeping each wrestler's likeness and the places painted. See 124 and 126.
 
 ### 111. A Circuit worth revisiting (raised 2026-12-18)
 
@@ -1281,11 +1281,11 @@ Where each feature stands at Version 268:
 
 ### 126. Heads that match the bodies in the match pictures (raised 2026-12-22)
 
-**Status:** Raised. The owner's playtest of Version 268: the pasted-on heads still don't look good, mostly because near-photographic faces sit on drawn bodies. The match-show flashes (D213, D223) draw each move once per build, with no heads, and paste in the wrestler's painted portrait (D210) cut out at the neck. There are 95 head cut-outs, one angle each. The referee in the same pin picture has a head drawn in the same ink as his body, and that is the target under D238.
+**Status:** Built in Version 270 (I403). The owner approved Slade and Radford beside the pin referee at 200 px. All 95 portrait keys now have both inward views in ink for the six wide match-show flashes. [Held pictures and cast](../design/inked-heads/batch/README.md).
 
 **Decided** (the owner, 2026-12-22): an inked head set drawn from each portrait key, so every wrestler keeps their own face. Version 270 (I403) is reserved for it.
 
-**Open:** Draw the set at the few angles the flashes use. Start with one style check: two wrestlers' inked heads on the existing pin picture beside the referee, at 200, 480 and 720 px. The same choice applies to the finish poses (110), where each wrestler's own head is drawn with the body.
+**Open:** None for the flash heads. The painted cut-outs remain available for a missing or unreadable strip. The finish poses are tracked separately under 110.
 
 ## Long term
 

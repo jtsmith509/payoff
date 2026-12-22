@@ -125,13 +125,14 @@ function drawPose(ctx: CanvasRenderingContext2D, pose: Pose, images: ReadonlyMap
     for (const cloth of kit) ctx.drawImage(cloth, 0, n * 432, 720, 432, 0, 0, 720, 432);
     if (cage) ctx.drawImage(images.get(cage.file)!, cage.src.x, cage.src.y, cage.src.w, cage.src.h, ...cage.at, cage.src.w, cage.src.h);
   };
-  if (!later) draw(scene === 'strike' || scene === 'hold' ? 1 : 2);
+  const impact = scene === 'strike' || scene === 'impact';
+  if (!later) draw(impact || scene === 'hold' ? 1 : 2);
   else {
     draw(0);
     // A working hold ends on the reach. Only a recorded submission can play the third drawing.
     if (scene === 'hold') { later(() => draw(1), 300); return true; }
     // The strike lands on the sound. The tap is the third drawing. Hold the raised wrist for the call.
-    const times = scene === 'strike' ? [hit, hit + 230] as const : scene === 'tap' ? [300, 550] as const : [250, 525] as const;
+    const times = impact ? [hit, hit + 230] as const : scene === 'tap' ? [300, 550] as const : [250, 525] as const;
     later(() => draw(1), times[0]);
     later(() => draw(2), times[1]);
   }
@@ -140,7 +141,7 @@ function drawPose(ctx: CanvasRenderingContext2D, pose: Pose, images: ReadonlyMap
 
 /** Draw the plan's steps in order. `t.react` (0 to 1) is the alpha of a react layer that carries `fadeAt`. */
 export function drawPainting(ctx: CanvasRenderingContext2D, plan: PaintingPlan, images: ReadonlyMap<string, CanvasImageSource>, t: { react: number; later?: ScheduleCel; hit?: number }): void {
-  if (plan.pose && drawPose(ctx, plan.pose, images, t.later, t.hit)) return;
+  if (plan.pose && drawPose(ctx, plan.pose, images, t.later, plan.pose.hit ?? t.hit)) return;
   const place = (img: CanvasImageSource, l: Layer) => ctx.drawImage(img, l.src.x, l.src.y, l.src.w, l.src.h, l.at[0], l.at[1], l.src.w, l.src.h);
   plan.steps.forEach((step, i) => {
     if (step.op === 'head') {

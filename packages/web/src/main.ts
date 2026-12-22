@@ -7176,24 +7176,41 @@ function withPoseImages(p: PaintingPlan, images: Map<string, HTMLImageElement>, 
   return extra ? new Map([...images, ...extra]) : images;
 }
 
+const cageLayer = (index: FinishIndex) => Object.values(index.paintings).map((p) => ('cage' in p ? p.cage : undefined)).find((x): x is Layer => !!x) ?? null;
+
 /** The owner's review sheet (painted-finishes plan, Task 6): with `?sheet` on the address, `window.__finishSheet.render`
  * composites a painting for any two fighters through the game's own planner and compositor and answers a PNG data URL
- * (or the planner's reason). Never defined on a normal page.
+ * (or the planner's reason). Omit elapsed milliseconds for the held drawing. A working hold
+ * comes from the flash planner, even when comparing it with a submission. Only on the sheet.
  */
 if (/[?&]sheet\b/.test(location.search)) {
   (window as unknown as { __finishSheet: unknown }).__finishSheet = {
-    async render(input: FinishInput, which: 'moment' | 'result'): Promise<{ ok: true; url: string } | { ok: false; reason: string }> {
+    async render(input: FinishInput, which: 'moment' | 'result' | 'hold', elapsed?: number): Promise<{ ok: true; url: string } | { ok: false; reason: string }> {
       const index = finishIndex();
       if (!index) return { ok: false, reason: 'no finish index on the page' };
-      const p = planFinish(input, index);
-      if (!p.ok) return p;
       const base = finishBase(location);
-      const view = p[which];
-      const images = await loadImages(p.files, base);
+      let view: PaintingPlan, images: Map<string, HTMLImageElement>;
+      if (which === 'hold') {
+        const frame = flashIndex()?.frames.hold;
+        if (!frame) return { ok: false, reason: 'no hold on the page' };
+        const cage = input.cage ? cageLayer(index) : null;
+        const p = planFlash(frame, input.a, input.b, index.heads, { thin: input.house === 'light', cage });
+        if (!p.ok) return p;
+        view = p.plan;
+        images = await loadImages(p.files, flashBase(location));
+        for (const [file, img] of await loadImages(cage ? [...p.heads, cage.file] : p.heads, base)) images.set(file, img);
+      } else {
+        const p = planFinish(input, index);
+        if (!p.ok) return p;
+        view = p[which];
+        images = await loadImages(p.files, base);
+      }
       await loadImages(poseFiles(view), base).catch(() => {});
       const c = document.createElement('canvas');
       c.width = 720; c.height = 432;
-      drawPainting(c.getContext('2d')!, view, withPoseImages(view, images, base), { react: 1 });
+      drawPainting(c.getContext('2d')!, view, withPoseImages(view, images, base), {
+        react: 1, later: elapsed !== undefined && motionOn() ? (draw, ms) => { if (ms <= elapsed) draw(); } : undefined,
+      });
       return { ok: true, url: c.toDataURL('image/png') };
     },
   };
@@ -7229,6 +7246,32 @@ function planFinishOf(m: RingMoment): FinishReady | { ok: false; reason: string 
   const p = planFinish({ kind: m.kind, a: f.a, b: f.b, house: m.house, cage: m.bout.stip === 'cage' }, index);
   return p.ok ? { ...p, fighters: [f.a.id, f.b.id] } : p;
 }
+/** A loaded strip is optional. Choose independently per portrait, leaving the finish loader and planner alone. */
+const flashInkReady = (file: string): boolean => !!loadedImages([file], flashBase(location));
+
+/** Held review frames use the same index, readiness check and drawing path as a live beat. */
+if (/[?&]sheet\b/.test(location.search)) {
+  (window as unknown as { __flashSheet: unknown }).__flashSheet = {
+    async render(id: FlashId, a: PaintedFighter, b: PaintedFighter, thin = false) {
+      const flashes = flashIndex(), fin = finishIndex();
+      if (!flashes?.frames[id] || !fin) throw new Error('Unknown flash');
+      const f = flashes.frames[id], base = flashBase(location);
+      const plan = () => planFlash(f, a, b, fin.heads, { thin, cage: null, ink: flashes.heads, ready: flashInkReady });
+      let p = plan();
+      if (!p.ok) throw new Error(p.reason);
+      await Promise.allSettled((p.optional ?? []).map(file => loadImages([file], base)));
+      p = plan();
+      if (!p.ok) throw new Error(p.reason);
+      const images = await loadImages(p.files, base);
+      for (const [file, img] of await loadImages(p.heads, finishBase(location))) images.set(file, img);
+      const c = document.createElement('canvas');
+      [c.width, c.height] = flashes.size;
+      drawPainting(c.getContext('2d')!, p.plan, images, { react: 1 });
+      return c.toDataURL();
+    },
+  };
+}
+
 /** The match show's flash index, shipped in the page (`#flash-data`), read once. */
 let flashIdx: FlashIndex | null | undefined;
 const flashIndex = (): FlashIndex | null => (flashIdx === undefined ? (flashIdx = readFlashIndex(document)) : flashIdx);
@@ -7282,7 +7325,7 @@ function matchShowOf(r: WeekReport): PlayOpts | null {
   if (!g || !flashes || !finIdx || !big) return null;
   const world = g.world, heads = finIdx.heads, state = venueState(big.attendance, big.capacity);
   // The shared cage, as the finishes lay it over a cage match; its file sits with the finishes, as the heads do.
-  const cage = Object.values(finIdx.paintings).map((p) => ('cage' in p ? p.cage : undefined)).find((x): x is Layer => !!x) ?? null;
+  const cage = cageLayer(finIdx);
   const fighter = (id: string): PaintedFighter | null => {
     const l = fighterLook(id);
     return l.head === null ? null : { id, build: l.build, head: l.head, trunks: l.trunks };
@@ -7290,7 +7333,7 @@ function matchShowOf(r: WeekReport): PlayOpts | null {
   const flash = (id: FlashId, a: string, b: string, caged: boolean): FlashPlan => {
     const f: FlashIndex['frames'][FlashId] | undefined = flashes.frames[id], fa = fighter(a), fb = fighter(b);
     if (!f || !fa || !fb) return { ok: false, reason: `${id} can't be drawn for ${a} and ${b}` };
-    const p = planFlash(f, fa, fb, heads, { thin: state === 'light', cage: caged ? cage : null });
+    const p = planFlash(f, fa, fb, heads, { thin: state === 'light', cage: caged ? cage : null, ink: flashes.heads, ready: flashInkReady });
     // The cage's file is in neither list (the planner leaves it to the caller): it loads beside the heads.
     return p.ok && caged && cage && f.kind === 'wide' ? { ...p, heads: [...p.heads, cage.file] } : p;
   };
@@ -7312,13 +7355,13 @@ function matchShowOf(r: WeekReport): PlayOpts | null {
     const bt = plan.bouts[bout], f = bt?.frames[frame];
     return bt && f ? flash(f.frame, f.a, f.b, big.matches[bt.index]?.stip === 'cage') : { ok: false, reason: 'no such frame' };
   };
-  // Each file from its own folder: the heads and the cage from the finishes', the rest from the flashes'.
+  // Each file from its own folder: the fallback heads and cage from the finishes', the ink from the flashes'.
   const finBase = finishBase(location), flashDir = flashBase(location);
   const finSide = new Set([...Object.values(heads).map((x) => x.file), ...(cage ? [cage.file] : [])]);
   const inFinishes = (file: string) => finSide.has(file) || file.startsWith('pose-');
   const split = (files: readonly string[]) => ({ fin: files.filter(inFinishes), fl: files.filter(x => !inFinishes(x)) });
   const load = (files: readonly string[]) => { const s = split(files); prefetch(s.fl, flashDir); prefetch(s.fin, finBase); };
-  const boutFiles = (bout: number) => (plan.bouts[bout]?.frames ?? []).flatMap((_, i) => { const p = frameAt(bout, i); return p.ok ? [...p.files, ...p.heads, ...poseFiles(p.plan)] : []; });
+  const boutFiles = (bout: number) => (plan.bouts[bout]?.frames ?? []).flatMap((_, i) => { const p = frameAt(bout, i); return p.ok ? [...(p.optional ?? []), ...p.files, ...p.heads, ...poseFiles(p.plan)] : []; });
   load(boutFiles(0));
   if (fin?.ok) prefetch([...fin.files, ...poseFiles(fin.moment), ...poseFiles(fin.result)], finBase);
   for (let i = 1; i < plan.bouts.length; i++) load(boutFiles(i));
