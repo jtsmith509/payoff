@@ -42,6 +42,7 @@ import { draftRow, draftScroll, draftSides } from './draft-controls';
 import { draftChange } from './draft-store';
 import { coverLine, draftOpeningPay, openingEconomy, womenWarning } from './scenarios';
 import { buildOf, paintedRef, readPortraitData, type PortraitData } from './portraits';
+import { pictureIn } from './image-load';
 import { portraitBase, portraitLoader, repaintPortraits, withBust } from './portrait-load';
 import { drawnKey, fightersOf, planFinish, readFinishIndex, type Build as PaintedBuild, type Fighter as PaintedFighter, type FinishIndex, type FinishInput, type Layer, type PaintingPlan } from './finish-plan';
 import { markStrength, type WinTransferInput, type CrowdMark } from '@payoff/engine';
@@ -57,7 +58,7 @@ import { mountIntro } from './intro-view';
 import { guardedPlay, guardedShow, showDue } from './show-after';
 import { poseFiles } from './ringside-poses';
 import { drawPainting } from './finish-draw';
-import { anyFailed, finishBase, loadedImages, loadImages, prefetch, retryFailed, WAIT_MS } from './finish-load';
+import { anyFailed, finishBase, loadedImages, loadImages, prefetch, retryFailed } from './finish-load';
 import { NEW_GAME_SCENES, readSceneData } from './scenes';
 import { sceneLoader } from './scene-load';
 import { admissionText, coverNeed, saturdayForecast } from './saturday';
@@ -146,7 +147,7 @@ import { pinnedPath, type Assignment } from './assignments';
 import { bigNightOf, ringMoment, ringRevealKey, type RingMoment } from './moment';
 import { HIT, LENGTH, lookOf, ringShotSvg } from './ringshot';
 import { parlorFor, parlorSvg } from './parlor';
-import { arenaInsideSvg, buildingSvg, championPhotoSvg, wallPlaceSvg, marqueeSwapSvg, type MarqueeSide, roadSceneSvg, classicPosterSvg, classicSkylineSvg, clippingPhotoSvg, courierPhotoSvg, drawnVenueSvg, harborVenueSvg, newGamePainting, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, portraitSvg, setPaintedSource, trayArt, sceneOf, setSceneSource, smallHallSvg, TALL_TITLE_QUERY, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
+import { arenaInsideSvg, buildingSvg, championPhotoSvg, wallPlaceSvg, marqueeSwapSvg, type MarqueeSide, roadSceneSvg, classicPosterSvg, classicSkylineSvg, clippingPhotoSvg, courierPhotoSvg, drawnVenueSvg, harborVenueSvg, newGamePainting, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, portraitSvg, setPaintedSource, trayArt, sceneGround, sceneOf, setSceneSource, smallHallSvg, TALL_TITLE_QUERY, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
 import { showGoals } from './ui/Panel';
 import { mountApp, type FrameBrand, type FrameProps } from './ui/mount';
 import { callOpenId, type BigAct, type HomeNodes, type HomeProps } from './ui/Home';
@@ -1608,10 +1609,16 @@ const scenes = readSceneData(document, location);
 const backgrounds = new Map<string, string>();
 const { ready: sceneReady, svg: sceneSvg } = sceneLoader(() => {
   for (const [property, url] of backgrounds) {
-    if (sceneReady(url)) {
-      document.documentElement.style.setProperty(property, `url("${url}")`);
-      backgrounds.delete(property);
-    }
+    const ready = sceneReady(url);
+    if (ready === undefined) continue;
+    backgrounds.delete(property);
+    if (!ready) continue;
+    document.documentElement.style.setProperty(property, `url("${url}")`);
+    const selector = property === '--p-stock' ? 'body, dialog.panel' : property === '--scene-wallpaper' ? '.tw-wall.papered' : '.sp-art, .big-panel[style*="--big-art"]';
+    document.querySelectorAll(selector).forEach(node => {
+      const colour = node.matches('.tw-wall') ? 'var(--p-paper)' : getComputedStyle(node).backgroundColor;
+      pictureIn(node, colour);
+    });
   }
 });
 setSceneSource(id => scenes.get(id) ?? null, sceneReady);
@@ -1620,13 +1627,16 @@ setSceneSource(id => scenes.get(id) ?? null, sceneReady);
 function sceneBackground(id: string, property = `--scene-${id}`): string {
   const url = sceneOf(id)?.base;
   if (!url) return 'none';
-  if (sceneReady(url)) document.documentElement.style.setProperty(property, `url("${url}")`);
-  else backgrounds.set(property, url);
+  const ready = sceneReady(url);
+  if (ready) {
+    backgrounds.delete(property);
+    document.documentElement.style.setProperty(property, `url("${url}")`);
+  } else if (ready === undefined) backgrounds.set(property, url);
   return `var(${property}, none)`;
 }
 sceneBackground('card-stock', '--p-stock');
 const wallAttrs = () => ({ class: 'tw-wall papered', style: `background-image: ${sceneBackground('wallpaper')}` });
-/** The booker beside his notes, drawn until his head loads. */
+/** The booker beside his notes. */
 function bookerFace(): HTMLElement | null {
   const id = game?.world.promotion?.staff.booker.id;
   if (!id) return null;
@@ -4562,13 +4572,12 @@ function scenarioArt(sc: ScenarioDef): HTMLElement {
 /** Only spend the first reveal when the chosen painting and its layer are actually on screen. */
 function scenarioScene(sc: ScenarioDef): string {
   const picture = NEW_GAME_SCENES[sc.id];
-  const disk = location.protocol === 'file:';
-  if (picture?.id === 'small-hall') return smallHallSvg({ key: sc.id, width: 400, snow: true, label: picture.alt, drawnOnly: disk });
-  if (picture && !disk) {
+  if (picture?.id === 'small-hall') return smallHallSvg({ key: sc.id, width: 400, snow: true, label: picture.alt });
+  if (picture) {
     const painting = newGamePainting(picture.id, picture.alt, motionOn(), () => firstReveal(`newgame:${sc.id}`));
     if (painting) return painting;
   }
-  // The drawing needs no files, even when the old venue paintings are already cached.
+  // Only a missing entry or a failed file gets the drawing.
   if (sc.id === CHANNEL_SIX.id) return drawnVenueSvg({ key: sc.id, state: 'before', fill: 0, top: 'ON THE AIR', bill: 'CHANNEL 6', sign: true, width: 400, label: 'The Port Quinlan arena on a spring evening, its marquee announcing wrestling on Channel 6' });
   if (sc.id === VACANT_BELT.id) return drawnVenueSvg({ key: sc.id, state: 'before', fill: 0, top: 'TITLE VACANT', bill: 'WHO WILL WEAR IT', sign: true, width: 400, label: 'The Port Quinlan arena on a spring evening, its marquee asking who will wear the vacant title' });
   if (sc.id === TV_BIDS.id) return drawnVenueSvg({ key: sc.id, state: 'before', fill: 0, top: 'ON THE NETWORK?', bill: 'TWO OFFERS', sign: true, width: 400, label: 'The Port Quinlan arena on an autumn evening, its marquee asking whether the show goes to a network' });
@@ -5527,7 +5536,8 @@ function hubFacts(wf: WeekFacts, calls: readonly Call[]): HubFacts {
 }
 /** A wrestler's bust for the face-off: the drawn portrait until the painting loads. */
 function bustOf(id: string): Node {
-  return withBust(id, url => url ? h('img', { src: url, alt: '' }) : raw(portraitSvg(id, 150, portraitOpts(id)), 'fo-drawn'));
+  return withBust(id, (url, waiting) => url ? h('img', { src: url, alt: '' })
+    : waiting ? h('span', { class: 'fo-ground', style: 'display:block;height:100%;background:inherit' }) : raw(portraitSvg(id, 150, portraitOpts(id)), 'fo-drawn'));
 }
 /** The big panel's arena (spec §2): the hall's painting on a Saturday or the Classic, the road's on a loop week. */
 function homeArt(big: boolean, pair: boolean): string | HTMLElement | null {
@@ -5539,6 +5549,10 @@ function homeArt(big: boolean, pair: boolean): string | HTMLElement | null {
     home: pair ? 'pair' : 'open', key: `w${week}`, day, town: stop.town,
     label: `On the road: ${day} in ${stop.town}`, snow: date.getUTCMonth() === 11,
   }), 'home-road');
+  // Home has already asked for the season's base. Warm only the two layers for the next drive.
+  const layers = sceneOf('road')?.layers;
+  if (layers?.car) sceneReady(layers.car.href);
+  if (layers?.beam) sceneReady(layers.beam.href);
   // Fade the first arrival only. Rebuilding a loaded panel should never flash the placeholder.
   if (!road.querySelector('image')) road.classList.add('road-loading');
   return road;
@@ -7274,8 +7288,8 @@ function planFinishOf(m: RingMoment): FinishReady | { ok: false; reason: string 
   const p = planFinish({ kind: m.kind, a: f.a, b: f.b, house: m.house, cage: m.bout.stip === 'cage' }, index);
   return p.ok ? { ...p, fighters: [f.a.id, f.b.id] } : p;
 }
-/** A loaded strip is optional. Choose independently per portrait, leaving the finish loader and planner alone. */
-const flashInkReady = (file: string): boolean => !!loadedImages([file], flashBase(location));
+/** Pending ink keeps the wide shot out of play. Only a failed strip permits a cut-out. */
+const flashInkFailed = (file: string): boolean => anyFailed([file], flashBase(location));
 
 /** Held review frames use the same index, readiness check and drawing path as a live beat. */
 if (/[?&]sheet\b/.test(location.search)) {
@@ -7284,10 +7298,10 @@ if (/[?&]sheet\b/.test(location.search)) {
       const flashes = flashIndex(), fin = finishIndex();
       if (!flashes?.frames[id] || !fin) throw new Error('Unknown flash');
       const f = flashes.frames[id], base = flashBase(location);
-      const plan = () => planFlash(f, a, b, fin.heads, { thin, cage: null, ink: flashes.heads, ready: flashInkReady });
+      const plan = () => planFlash(f, a, b, fin.heads, { thin, cage: null, ink: flashes.heads, failed: flashInkFailed });
       let p = plan();
       if (!p.ok) throw new Error(p.reason);
-      await Promise.allSettled((p.optional ?? []).map(file => loadImages([file], base)));
+      await Promise.allSettled((p.ink ?? []).map(file => loadImages([file], base)));
       p = plan();
       if (!p.ok) throw new Error(p.reason);
       const images = await loadImages(p.files, base);
@@ -7361,7 +7375,7 @@ function matchShowOf(r: WeekReport): PlayOpts | null {
   const flash = (id: FlashId, a: string, b: string, caged: boolean): FlashPlan => {
     const f: FlashIndex['frames'][FlashId] | undefined = flashes.frames[id], fa = fighter(a), fb = fighter(b);
     if (!f || !fa || !fb) return { ok: false, reason: `${id} can't be drawn for ${a} and ${b}` };
-    const p = planFlash(f, fa, fb, heads, { thin: state === 'light', cage: caged ? cage : null, ink: flashes.heads, ready: flashInkReady });
+    const p = planFlash(f, fa, fb, heads, { thin: state === 'light', cage: caged ? cage : null, ink: flashes.heads, failed: flashInkFailed });
     // The cage's file is in neither list (the planner leaves it to the caller): it loads beside the heads.
     return p.ok && caged && cage && f.kind === 'wide' ? { ...p, heads: [...p.heads, cage.file] } : p;
   };
@@ -7389,7 +7403,13 @@ function matchShowOf(r: WeekReport): PlayOpts | null {
   const inFinishes = (file: string) => finSide.has(file) || file.startsWith('pose-');
   const split = (files: readonly string[]) => ({ fin: files.filter(inFinishes), fl: files.filter(x => !inFinishes(x)) });
   const load = (files: readonly string[]) => { const s = split(files); prefetch(s.fl, flashDir); prefetch(s.fin, finBase); };
-  const boutFiles = (bout: number) => (plan.bouts[bout]?.frames ?? []).flatMap((_, i) => { const p = frameAt(bout, i); return p.ok ? [...(p.optional ?? []), ...p.files, ...p.heads, ...poseFiles(p.plan)] : []; });
+  const openingInk = new Set<string>();
+  const boutFiles = (bout: number) => (plan.bouts[bout]?.frames ?? []).flatMap((_, i) => {
+    const p = frameAt(bout, i);
+    if (!p.ok) return [];
+    if (bout === 0) for (const file of p.ink ?? []) openingInk.add(file);
+    return [...p.files, ...p.heads, ...poseFiles(p.plan)];
+  });
   load(boutFiles(0));
   if (fin?.ok) prefetch([...fin.files, ...poseFiles(fin.moment), ...poseFiles(fin.result)], finBase);
   for (let i = 1; i < plan.bouts.length; i++) load(boutFiles(i));
@@ -7412,6 +7432,7 @@ function matchShowOf(r: WeekReport): PlayOpts | null {
     plan,
     nightLine: `${big.kind === 'tentpole' ? classic() : dayName(nightDate(r.week, big.day as Weekday))} · ${big.town} · ${big.attendance.toLocaleString('en-US')} / ${big.capacity.toLocaleString('en-US')}`,
     frame: frameAt,
+    waitingForInk: () => [...openingInk].some(file => !loadedImages([file], flashDir) && !flashInkFailed(file)),
     decision: (ctx, index, later) => {
       const p = decisions.get(index);
       if (!p) return false;
@@ -7464,8 +7485,7 @@ function matchShowEnded(g: Save, week: number, seen: string | null): void {
 }
 /**
  * The painted finish in the ring shot's 5:3 place (the painted-finishes plan, I323), dark while its files load. Once
- * it's in view it waits up to WAIT_MS for them: then the moment plays (the front rows rising at the impact, a cut to the
- * result at the pixel shot's length), or, past the wait or on a failed file, the pixel shot, for the rest of the visit.
+ * the art arrives the moment can play. Only a failed file or an undrawable painting uses the pixel shot.
  * Nothing swaps once something has played in view. Each canvas is painted once: the moment, the moment with the rows
  * up, and the result, crossfaded by CSS; a second visit and reduced motion paint the result only.
  */
@@ -7477,11 +7497,9 @@ function finishFrame(fig: HTMLElement, m: RingMoment, key: string, plan: FinishR
   const fade = plan.moment.steps.find((x) => x.op === 'layer' && x.fadeAt !== undefined);
   const hit = fade?.op === 'layer' && fade.fadeAt !== undefined ? fade.fadeAt : HIT[m.kind];
   const frame = h('div', { class: 'ring-pic finish-frame', role: 'img', 'aria-label': alt, style: `--hit:${hit}s;--cut:${LENGTH[m.kind]}s` }, cs);
-  let seen = false, done = false, wait: ReturnType<typeof setTimeout> | undefined;
+  let seen = false;
   // The visit's fallback: the shot stays pixel until a reload, with one note for us.
   const fallBack = (reason: string) => {
-    done = true;
-    clearTimeout(wait);
     finishPixel.add(key);
     finishNote(key, reason);
     fig.dataset.art = 'pixel';
@@ -7506,8 +7524,6 @@ function finishFrame(fig: HTMLElement, m: RingMoment, key: string, plan: FinishR
     }
   };
   const painted = () => {
-    done = true;
-    clearTimeout(wait);
     frame.classList.add('fp-drawn');
     fig.dataset.art = 'painted';
     // Skipped while it loaded (a click or Escape): the result still, the moment not played.
@@ -7530,16 +7546,12 @@ function finishFrame(fig: HTMLElement, m: RingMoment, key: string, plan: FinishR
     fig.dataset.art = 'waiting';
     // A frame the player has left (the page redrawn without it) does nothing: no paint, no pixel for the visit.
     loadImages(plan.files, base).then((images) => {
-      if (done || !frame.isConnected) return;
-      if (draw(images)) painted();
+      if (!frame.isConnected) return;
+      if (draw(images)) { painted(); pictureIn(frame); }
       else frame.replaceWith(pixel(seen));
-    }, (e: unknown) => { if (!done && frame.isConnected) toPixel(e instanceof Error ? e.message : 'a finish file failed to load'); });
+    }, (e: unknown) => { if (frame.isConnected) toPixel(e instanceof Error ? e.message : 'a finish file failed to load'); });
   }
-  // The wait runs only while the picture can be seen: not behind the Show File or another modal dialog over it.
-  startWhenSeen(frame, () => {
-    seen = true;
-    if (!done) wait = setTimeout(() => { if (!done && frame.isConnected) toPixel(`no art ${WAIT_MS / 1000} s after it came into view`); }, WAIT_MS);
-  }, coveredBy);
+  startWhenSeen(frame, () => { seen = true; }, coveredBy);
   return frame;
 }
 /**
@@ -11264,10 +11276,14 @@ function tvWithParlor(r: WeekReport, prefix: string): HTMLElement | null {
   const scene = p ? sceneOf('tv-parlor') : null;
   if (!line || !p || !scene) return line;
   const ids = p.guest ? Object.keys(game!.world.wrestlers).filter((id) => nameIn(game!.world, id) === p.guest) : [];
-  const figure = withBust(ids.length === 1 ? ids[0] : undefined, portrait => {
-    const shown = portrait ? p.guest : null;
+  const figure = withBust(ids.length === 1 ? ids[0] : undefined, (portrait, waiting) => {
+    const shown = waiting || portrait ? p.guest : null;
     return h('figure', { class: 'tv-parlor-fig', id: `${prefix}-parlor`, 'aria-label': `At home, a couple watch ${p.station} on the set: ${shown ? `${shown}.` : 'the station\'s card.'}` },
-      sceneSvg(() => parlorSvg({ scene: sceneReady(scene.base) ? scene : { ...scene, base: '' }, station: p.station, portrait }), 'tv-parlor-art'),
+      sceneSvg(() => {
+        const ready = sceneReady(scene.base);
+        if (waiting || ready === undefined) return sceneGround('tv-parlor', scene.units, '#293339');
+        return parlorSvg({ scene: ready ? scene : { ...scene, base: '' }, station: p.station, portrait });
+      }, 'tv-parlor-art'),
       h('figcaption', { 'aria-hidden': 'true' }, shown ? `${shown} on ${p.station}` : p.station));
   });
   return h('div', { class: 'tv-parlor-row' }, figure, line);

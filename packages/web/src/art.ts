@@ -133,37 +133,47 @@ export function portraitParts(id: string, o: PortraitOptions = {}) {
   return { skin, shape, hair, hairColor, facial, mask, maskTrim, maskPattern, alignment: o.alignment ?? 'face', masked: o.masked === true };
 }
 
-type PaintedSource = (id: string, part: PortraitPart) => PaintedRef | null;
+export interface PendingPortrait { pending: true; preview?: string }
+type PaintedSource = (id: string, part: PortraitPart) => PaintedRef | PendingPortrait | null;
 let paintedSource: PaintedSource | null = null;
 /** A bust inside a scene (the Regulars' set) or the face-off, once the file has loaded. */
-export function paintedBust(id: string): string | null { return paintedSource?.(id, 'bust')?.bust ?? null; }
+export function paintedBust(id: string): string | PendingPortrait | null {
+  const ref = paintedSource?.(id, 'bust');
+  return ref && 'pending' in ref ? ref : ref?.bust ?? null;
+}
 export function setPaintedSource(fn: PaintedSource | null): void {
   paintedSource = fn;
 }
-let sceneReady: ((url: string) => boolean) | undefined;
+type SceneReady = (url: string, extra?: string) => boolean | undefined;
+let sceneReady: SceneReady | undefined;
 let sceneSource: ((id: string) => SceneEntry | null) | null = null;
 /** Where painted scenes come from (BACKLOG 76, scenes): the page sets it at load; null draws every scene in pixels. */
-export function setSceneSource(fn: ((id: string) => SceneEntry | null) | null, ready?: (url: string) => boolean): void {
+export function setSceneSource(fn: ((id: string) => SceneEntry | null) | null, ready?: SceneReady): void {
   sceneReady = ready;
   sceneSource = fn;
 }
 /** The painted scene `id`, when the page carries it. */
 export const sceneOf = (id: string): SceneEntry | null => sceneSource?.(id) ?? null;
-/**
- * Look up geometry independently of loading. Ask for all visible files together so one missing layer
- * keeps the existing drawing, and a missing winter painting never hides the ordinary one.
- */
-function paintedScene(id: string, variant?: string, layers?: string[]): SceneEntry | null {
+
+/** Preserve the painting's frame and accessible name while required files are in flight. */
+export function sceneGround(cls: string, units: readonly [number, number], colour: string, label?: string): string {
+  const name = label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true"';
+  return `<svg class="${cls}" data-ground viewBox="0 0 ${units.join(' ')}" preserveAspectRatio="none" ${name} focusable="false"><rect width="100%" height="100%" fill="${colour}"/></svg>`;
+}
+
+/** Ask for every visible file at once. Undefined means wait, null means the drawing is the last resort. */
+function paintedScene(id: string, variant?: string, layers?: string[]): SceneEntry | null | undefined {
   const sc = sceneOf(id);
   if (!sc) return null;
   const base = variant ? sc.variants[variant] ?? sc.base : sc.base;
   if (sceneReady) {
-    let ready = sceneReady(base);
+    const files = [sceneReady(base)];
     for (const name of layers ?? Object.keys(sc.layers)) {
       const layer = sc.layers[name];
-      if (layer && !sceneReady(layer.href)) ready = false;
+      if (layer) files.push(sceneReady(layer.href));
     }
-    if (!ready) return null;
+    if (files.includes(undefined)) return undefined;
+    if (files.includes(false)) return null;
   }
   return base === sc.base ? sc : { ...sc, base };
 }
@@ -176,16 +186,28 @@ const sceneImage = (href: string, sc: SceneEntry, cls = '', extra = '') =>
 const sceneLayer = (sc: SceneEntry, name: string, cls = '', extra = '') => { const l = sc.layers[name]; return l ? sceneImage(l.href, sc, cls, extra) : ''; };
 /** A sign's words, or nothing when the scene has no such sign. */
 const sceneWords = (sc: SceneEntry, name: string, lines: string | readonly string[]) => { const t = sc.text[name]; return t ? sceneText(t, lines) : ''; };
+/** One decorative layer can join a painting later. Keep its place in the drawing order. */
+function optionalLayer(sc: SceneEntry, name: string, cls: string): string {
+  const layer = sc.layers[name];
+  if (!layer) return '';
+  // A late decoration must not start another opacity transition.
+  const late = sceneLayer(sc, name, cls, ' style="opacity:1!important"');
+  const ready = sceneReady ? sceneReady(layer.href, late) : true;
+  return ready === undefined ? '<g data-extra/>' : ready ? sceneLayer(sc, name, cls) : '';
+}
+
 /** The base and its optional overlay share one centred crop. A failed overlay still leaves the base. */
 export function newGamePainting(id: string, alt: string, motion: boolean, first: () => boolean): string | null {
   const sc = sceneOf(id);
   if (!sc) return null;
+  const base = sceneReady ? sceneReady(sc.base) : true;
   const layer = motion ? Object.keys(sc.layers)[0] : undefined;
-  const show = layer && (!sceneReady || sceneReady(sc.layers[layer]!.href));
-  if (sceneReady && !sceneReady(sc.base)) return null;
-  const anim = show && first() ? ' pv-anim' : '';
+  const extra = layer ? optionalLayer(sc, layer, `pv-${layer}`) : '';
+  if (base === undefined) return sceneGround('ng-painting', sc.units, '#141a29', alt);
+  if (!base) return null;
+  const anim = extra && first() ? ' pv-anim' : '';
   return `<svg class="ng-painting painted${anim}" viewBox="0 0 ${sc.units.join(' ')}" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${esc(alt)}">`
-    + sceneImage(sc.base, sc) + (show ? sceneLayer(sc, layer, `pv-${layer}`) : '') + '</svg>';
+    + sceneImage(sc.base, sc) + extra + '</svg>';
 }
 
 /** Falling snow over a painted scene (Ruling 3): soft dots in the pixel snow's wrapper, a second copy a frame below. */
@@ -195,35 +217,38 @@ function softSnow(r: () => number, w: number, h: number, n = 40): string {
   return `<g class="pv-snow-wrap"><g class="pv-snow" fill="#f3ebdd" opacity=".8">${set(0)}${set(h)}</g></g>`;
 }
 type PortraitStyle = 'face' | 'heel' | 'ink';
-/** Keep the marker inside the SVG: the banners and newspaper clippings replace the outer tag. */
-const waiting = (id: string, size: number, style: PortraitStyle) => paintedSource
-  ? ` data-wait-face="${esc(id)}" data-face-size="${size}" data-face-style="${style}"` : '';
 
-/** The same picture for a first draw and an in-place repaint. Ink prints already have their own filter. */
-export function portraitPainting(id: string, size: number, style: PortraitStyle) {
+/** Keep the wait marker inside the SVG. The newspaper and the banners replace the outer tag. */
+export function portraitPainting(id: string, size: number, style: PortraitStyle, o: PortraitOptions) {
   const part = size <= 72 ? 'head' : 'bust';
   const ref = paintedSource?.(id, part);
-  if (!ref) return null;
-  const image = `<image href="${ref[part]}" width="64" height="64"${part === 'head' ? '' : ' preserveAspectRatio="xMidYMin slice"'}/>`;
-  if (style === 'ink') return { key: ref.key, body: image };
-  const clip = `pc${++clipCount}`, sw = 128 / size;
-  const body = `<defs><clipPath id="${clip}"><circle cx="32" cy="32" r="32"/></clipPath></defs><g clip-path="url(#${clip})">`
-    + `<rect width="64" height="64" fill="var(--pt-bg-${style})"/>${image}</g>`
-    + `<circle cx="32" cy="32" r="${(32 - sw / 2).toFixed(3)}" fill="none" stroke="var(--side-${style})" stroke-width="${sw.toFixed(3)}"/>`;
-  return { key: ref.key, body };
+  if (!ref) return { body: drawnFace(id, o), flat: true };
+  const pending = 'pending' in ref;
+  const url = pending ? ref.preview : ref[part];
+  const image = url ? `<image href="${url}" width="64" height="64"${part === 'head' ? '' : ' preserveAspectRatio="xMidYMin slice"'}/>` : '';
+  let body = image || '<rect width="64" height="64" fill="white"/>';
+  if (style !== 'ink') {
+    const clip = `pc${++clipCount}`, sw = 128 / size;
+    body = `<defs><clipPath id="${clip}"><circle cx="32" cy="32" r="32"/></clipPath></defs><g clip-path="url(#${clip})">`
+      + `<rect width="64" height="64" fill="var(--pt-bg-${style})"/>${image}</g>`
+      + `<circle cx="32" cy="32" r="${(32 - sw / 2).toFixed(3)}" fill="none" stroke="var(--side-${style})" stroke-width="${sw.toFixed(3)}"/>`;
+  }
+  if (!pending) return { key: ref.key, body };
+  // Retain only the options the flat drawing needs if the request fails.
+  const opts = JSON.stringify({ alignment: o.alignment, masked: o.masked, age: o.age });
+  return { pending, preview: url, body: `<g data-wait-face="${esc(id)}" data-face-size="${size}" data-face-style="${style}" data-options="${esc(opts)}">${body}</g>` };
 }
 
 export function portraitSvg(id: string, size = 40, o: PortraitOptions = {}, label?: string): string {
   const style = o.alignment === 'heel' ? 'heel' : 'face';
-  const painting = portraitPainting(id, size, style);
-  const key = painting ? ` data-portrait="${esc(painting.key)}"` : '';
+  const painting = portraitPainting(id, size, style, o);
+  const key = painting.key ? ` data-portrait="${esc(painting.key)}"` : '';
   const a11y = label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true" focusable="false"';
-  return `<svg class="pt-svg"${key} viewBox="0 0 64 64" width="${size}" height="${size}" ${a11y}>`
-    + (painting?.body ?? drawnFace(id, o, waiting(id, size, style))) + '</svg>';
+  return `<svg class="pt-svg"${key} viewBox="0 0 64 64" width="${size}" height="${size}" ${a11y}>${painting.body}</svg>`;
 }
 
-/** The flat drawing alone, so an ink print waiting for a bust never substitutes a loaded head. */
-function drawnFace(id: string, o: PortraitOptions, marker = ''): string {
+/** Only for an unassigned portrait or a failed file. */
+function drawnFace(id: string, o: PortraitOptions): string {
   const p = portraitParts(id, o);
   const sk = p.skin, skD = shade(sk, 0.18), hc = p.hairColor;
   const side = p.alignment === 'heel' ? 'var(--side-heel)' : 'var(--side-face)';
@@ -264,7 +289,7 @@ function drawnFace(id: string, o: PortraitOptions, marker = ''): string {
       : '<ellipse cx="27.3" cy="28" rx="3.4" ry="2.5" fill="#f4efe6"/><ellipse cx="36.7" cy="28" rx="3.4" ry="2.5" fill="#f4efe6"/>';
     return `<g><path d="M18.5 29q0-18.5 13.5-18.5T45.5 29q0 10.5-5.8 15.5H24.3Q18.5 39.5 18.5 29z" fill="${m}"/>${deco}${eyeHoles}${eyes}<path d="M28.6 37.6q3.4 1.8 6.8 0" fill="none" stroke="${shade(m, -0.55)}" stroke-width="1.6" stroke-linecap="round"/></g>`;
   };
-  return `<defs><clipPath id="${clip}"><circle cx="32" cy="32" r="32"/></clipPath></defs><g clip-path="url(#${clip})"${marker}>`
+  return `<defs><clipPath id="${clip}"><circle cx="32" cy="32" r="32"/></clipPath></defs><g clip-path="url(#${clip})">`
     + `<rect width="64" height="64" fill="${bg}"/>`
     + `<path d="M5 64q2-14.5 14-18.6 6.4-2.2 13-2.2t13 2.2Q57 49.5 59 64z" fill="${sk}"/>`
     + `<path d="M19.5 64 22 49.4q10 5 20 0L44.5 64z" fill="${side}"/>`
@@ -397,6 +422,7 @@ export function clippingPhotoSvg(_key: string, subjects: ReadonlyArray<{ id: str
   const two = subjects.slice(0, 2);
   const faces = two.map((s, k) => `<svg x="${k === 0 ? 26 : 104}" y="10" width="70" height="70" viewBox="0 0 64 64">${portraitSvg(s.id, 70, s).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg>`).join('');
   const sc = paintedScene('clipping-apron');
+  if (sc === undefined) return sceneGround('clip-photo', [200, 110], '#d9d4c8');
   // painted (BACKLOG 76, scenes batch 4): the apron, the bottom rope and the post, printed in the paper's greys
   const backdrop = sc ? `<g style="filter: grayscale(1) contrast(1.1)"><image href="${sc.base}" x="0" y="0" width="200" height="110" preserveAspectRatio="none"/></g>`
     : '<rect width="200" height="110" fill="#d9d4c8"/><path d="M0 84h200v26H0z" fill="#b9b2a3"/><path d="M0 74h200M0 80h200" stroke="#8d877b" stroke-width="1.6"/>';
@@ -456,6 +482,7 @@ const F = 'font-family="Big Shoulders Display, Arial Narrow, sans-serif" font-we
  */
 export function classicSkylineSvg(): string {
   const sc = paintedScene('classic-skyline');
+  if (sc === undefined) return sceneGround('sf-skyline', [600, 104], P_PAPER);
   // painted (BACKLOG 76, scenes batch 4): the letterpress skyline, cream and brass on alpha, at the strip's own size
   if (sc) return `<svg class="sf-skyline painted" viewBox="0 0 600 104" preserveAspectRatio="xMidYMax meet" aria-hidden="true" focusable="false"><image href="${sc.base}" x="0" y="0" width="600" height="104" preserveAspectRatio="none"/></svg>`;
   return `<svg class="sf-skyline" viewBox="0 0 600 104" preserveAspectRatio="xMidYMax meet" aria-hidden="true" focusable="false">${skyline(600, 78, 0.72)}${water(600, 78, 0.72)}</svg>`;
@@ -488,11 +515,13 @@ export function classicPosterSvg(p: PosterInfo, variant: 'wide' | 'tall' | 'tile
   const id = `ht-${variant}`;
   // painted (BACKLOG 76, scenes batch 4): the letterpress sheet as the paper, the painted skyline at the foot
   const sheet = paintedScene('classic-sheet'), sky = paintedScene('classic-skyline');
+  const label = `${p.town} ${p.event} poster${p.main ? `: ${p.main[0]} vs ${p.main[1]}` : ''}${p.result ? `. Result: ${p.result.line}` : ''}`;
+  if (sheet === undefined || sky === undefined) return sceneGround('poster-svg', [W, H], P_PAPER, label);
   const sid = `cs-${variant}-${++sheetCount}`;
   const paper = sheet
     ? `<defs><pattern id="${sid}" width="256" height="256" patternUnits="userSpaceOnUse"><image href="${sheet.base}" x="0" y="0" width="256" height="256" preserveAspectRatio="none"/></pattern></defs><rect width="${W}" height="${H}" fill="url(#${sid})"/>`
     : `${halftone(id)}<rect width="${W}" height="${H}" fill="${P_PAPER}"/><rect width="${W}" height="${H}" fill="url(#${id})"/>`;
-  let s = `<svg class="poster-svg${sheet ? ' painted' : ''}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(`${p.town} ${p.event} poster${p.main ? `: ${p.main[0]} vs ${p.main[1]}` : ''}${p.result ? `. Result: ${p.result.line}` : ''}`)}" focusable="false">${paper}`
+  let s = `<svg class="poster-svg${sheet ? ' painted' : ''}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}" focusable="false">${paper}`
     + (sheet && !tall ? `<rect width="${W}" height="${H}" fill="${P_PAPER}" opacity=".25"/>` : '')
     + `<rect x="8" y="8" width="${W - 16}" height="${H - 16}" fill="none" stroke="${P_INK}" stroke-width="3"/><rect x="14" y="14" width="${W - 28}" height="${H - 28}" fill="none" stroke="${P_RED}" stroke-width="1.2"/>`;
   if (tall) {
@@ -718,11 +747,12 @@ function paintedVenue(sc: SceneEntry, v: VenueSceneInfo): string {
  */
 export function harborVenueSvg(v: VenueSceneInfo): string {
   const sc = paintedScene('harbor-venue', v.snow ? 'snow' : undefined);
+  if (sc === undefined) return sceneGround(`venue-scene vs-${v.state}`, [v.width ?? 160, 90], '#202539', v.label);
   if (sc && (v.width ?? 160) <= sc.units[0]) return paintedVenue(sc, v);
   return drawnVenueSvg(v);
 }
 
-/** Also used on New Game while the selected campaign's own painting loads. */
+/** Also used on New Game when the selected painting is unavailable. */
 export function drawnVenueSvg(v: VenueSceneInfo): string {
   const r = seeded(`venue:${v.key}`);
   const open = v.state === 'strong' || v.state === 'sellout';
@@ -894,10 +924,13 @@ export function sectionShares(v: ArenaInsideInfo): { ringside: number; side: num
 export function arenaInsideSvg(v: ArenaInsideInfo): string {
   const shares = sectionShares(v);
   const layers = ['ringlight'];
-  for (const [name, visible] of Object.entries(shares)) if (visible) layers.push(name);
+  for (const [name, visible] of Object.entries(shares)) if (visible && name !== 'cheer') layers.push(name);
   if (v.belt) layers.push('belt');
   const sc = paintedScene('arena-inside', undefined, layers);
-  if (sc) return paintedArena(sc, v, shares);
+  const house = sceneOf('arena-inside');
+  const cheers = house && shares.cheer ? optionalLayer(house, 'cheer', 'ai-cheer') : '';
+  if (sc === undefined) return sceneGround('venue-scene arena-inside', house!.units, AI.wall, v.label);
+  if (sc) return paintedArena(sc, v, shares, cheers);
   const { r, state, seats, filled } = arenaHouse(v);
   let s = `<svg class="venue-scene arena-inside ai-${state}" viewBox="0 0 200 90" preserveAspectRatio="xMidYMid slice" shape-rendering="crispEdges" role="img" aria-label="${esc(v.label)}">`;
   // the hall: dark walls, the back rail, the floor
@@ -956,7 +989,7 @@ export function arenaInsideSvg(v: ArenaInsideInfo): string {
  * back rail; a strong house or a sellout cheers; the belt sits at ringside on a crowning night. The reveal's classes are
  * the pixel interior's (`ai-dim`, `ai-ring`, `ai-g0`, `ai-g1`, `ai-g3`, `ai-sro`, `ai-cheer`, `ai-flash`, `ai-belt`).
  */
-function paintedArena(sc: SceneEntry, v: ArenaInsideInfo, sh: ReturnType<typeof sectionShares>): string {
+function paintedArena(sc: SceneEntry, v: ArenaInsideInfo, sh: ReturnType<typeof sectionShares>, cheers: string): string {
   const [W, H] = sc.units;
   const state = venueState(v.attendance, v.capacity), n = ++sceneCount, pad = 4;
   let defs = `<filter id="sf${n}" filterUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><feGaussianBlur stdDeviation="2"/></filter>`;
@@ -976,7 +1009,7 @@ function paintedArena(sc: SceneEntry, v: ArenaInsideInfo, sh: ReturnType<typeof 
   let body = sceneImage(sc.base, sc) + sceneLayer(sc, 'ringlight', 'ai-ring');
   body += section('far', 'ai-g3', sh.far, 'bottom') + section('side', 'ai-g1', sh.side, 'right') + section('ringside', 'ai-g0', sh.ringside, 'centre');
   if (sh.sro) body += sceneLayer(sc, 'sro', 'ai-sro');
-  if (sh.cheer) body += sceneLayer(sc, 'cheer', 'ai-cheer');
+  body += cheers;
   if (v.belt) body += sceneLayer(sc, 'belt', 'ai-belt');
   if (state === 'sellout') {
     const r = seeded(`inside-flash:${v.key}`), spots = [sc.layers.ringside?.bounds, sc.layers.far?.bounds].filter((b) => b !== undefined);
@@ -1029,6 +1062,7 @@ export function roadSceneSvg(v: RoadSceneInfo): string {
     return town + `<svg viewBox="${crop}" preserveAspectRatio="xMaxYMid slice" role="img" aria-label="${esc(v.label)}">`
       + image + words + '</svg>';
   }
+  if (sc === undefined) return sceneGround('venue-scene road-scene', sceneOf('road')!.units, '#10192b', v.label);
   if (sc) {
     // painted (BACKLOG 76, scenes): the car and its beam drive in together, as the pixels' `rd-car` group does
     return `<svg class="venue-scene road-scene painted" viewBox="0 0 ${sc.units[0]} ${sc.units[1]}" preserveAspectRatio="xMaxYMid slice" role="img" aria-label="${esc(v.label)}">`
@@ -1093,6 +1127,7 @@ export interface MarqueeSwapInfo {
 export function marqueeSwapSvg(v: MarqueeSwapInfo): string {
   const change = v.left.now !== undefined || v.right.now !== undefined;
   const sc = paintedScene('marquee-close', undefined, change ? undefined : []);
+  if (sc === undefined) return sceneGround('venue-scene marquee-swap', sceneOf('marquee-close')!.units, PV.brick, v.label);
   if (sc) return paintedMarquee(sc, v);
   const r = seeded(`marquee:${v.key}`);
   const W = 150, H = 60;
@@ -1211,6 +1246,7 @@ const SH = {
 export function smallHallSvg(v: { key: string; label: string; width?: number; snow?: boolean; drawnOnly?: boolean }): string {
   const W = v.width ?? 160;
   const sc = !v.drawnOnly && paintedScene('small-hall', v.snow ? 'snow' : undefined);
+  if (sc === undefined) return sceneGround('venue-scene hall-scene', [W, 90], '#141a29', v.label);
   if (sc && W <= sc.units[0]) {
     // painted (BACKLOG 76, scenes): the same frame and crop, its sign and letter board set by the game
     return `<svg class="venue-scene hall-scene painted" viewBox="0 0 ${W} 90" preserveAspectRatio="xMinYMax slice" role="img" aria-label="${esc(v.label)}">`
@@ -1266,13 +1302,13 @@ export function inkPortraitSvg(id: string, size: number, o: PortraitOptions, dar
   const fid = `ink${++clipCount}`;
   const rgb = (hex: string) => [1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) / 255).toFixed(3));
   const [d, l] = [rgb(dark), rgb(light)];
-  const painting = portraitPainting(id, size, 'ink');
-  const marker = painting ? '' : waiting(id, size, 'ink');
-  const box = painting ? `data-portrait="${esc(painting.key)}" viewBox="0 0 64 64"` : 'viewBox="12 8 40 40"';
+  const painting = portraitPainting(id, size, 'ink', o);
+  const key = painting.key ? `data-portrait="${esc(painting.key)}" ` : '';
+  const box = painting.flat ? 'viewBox="12 8 40 40"' : `${key}viewBox="0 0 64 64"`;
   return `<svg class="ink-portrait" ${box} width="${size}" height="${size}" aria-hidden="true" focusable="false"><defs><filter id="${fid}" color-interpolation-filters="sRGB">`
     + '<feColorMatrix type="saturate" values="0"/>'
     + `<feComponentTransfer><feFuncR type="table" tableValues="${d[0]} ${l[0]}"/><feFuncG type="table" tableValues="${d[1]} ${l[1]}"/><feFuncB type="table" tableValues="${d[2]} ${l[2]}"/></feComponentTransfer></filter></defs>`
-    + `<g filter="url(#${fid})"${marker}>${painting?.body ?? drawnFace(id, o)}</g></svg>`;
+    + `<g filter="url(#${fid})">${painting.body}</g></svg>`;
 }
 
 /** The champion's photograph's tones (D167): a sepia studio print in a walnut frame on a cream mat. */
@@ -1289,6 +1325,7 @@ const CH = {
  */
 export function championPhotoSvg(id: string, o: PortraitOptions, label: string, plate = ''): string {
   const frame = paintedScene('champion-frame');
+  if (frame === undefined) return sceneGround('champion-photo', sceneOf('champion-frame')!.units, CH.mat, label);
   if (frame) return paintedChampionPhoto(frame, id, o, label, plate);
   const portrait = inkPortraitSvg(id, 72, o, CH.ink, CH.paper).replace('<svg class="ink-portrait"', '<svg x="14" y="22"');
   let s = `<svg class="champion-photo" viewBox="0 0 100 134" role="img" aria-label="${esc(label)}">`;
@@ -1344,6 +1381,7 @@ function paintedChampionPhoto(sc: SceneEntry, id: string, o: PortraitOptions, la
  */
 export function wallPlaceSvg(belt: boolean, label: string): string {
   const sc = paintedScene('wall-bare', belt ? 'belt' : undefined);
+  if (sc === undefined) return sceneGround('wall-place', sceneOf('wall-bare')!.units, CH.mat, label);
   // painted (BACKLOG 76, scenes batch 4): the wallpaper, the nail and the paler patch; the belt hangs in its variant
   if (sc) return `<svg class="wall-place painted" viewBox="0 0 ${sc.units[0]} ${sc.units[1]}" role="img" aria-label="${esc(label)}">${sceneImage(sc.base, sc)}</svg>`;
   let s = `<svg class="wall-place" viewBox="0 0 100 134" role="img" aria-label="${esc(label)}">`;
@@ -1373,6 +1411,7 @@ export function courierPhotoSvg(subjects: ReadonlyArray<{ id: string } & Portrai
     return flip ? `<g transform="translate(${x + 104} 0) scale(-1 1)">${svg}</g>` : svg;
   };
   const sc = paintedScene('courier-ring');
+  if (sc === undefined) return sceneGround('courier-photo', [240, 140], INK, label);
   // painted (BACKLOG 76, scenes): the ring photograph replaces the drawn backdrop, the lights and the ropes
   const backdrop = sc ? `<image href="${sc.base}" x="0" y="0" width="240" height="140" preserveAspectRatio="xMidYMid slice"/>`
     : `<rect width="240" height="140" fill="${INK}"/><path d="M70 0h30l40 140H40zM150 0h20l50 140h-60z" fill="${PAPER}" opacity=".16"/>`
@@ -1428,6 +1467,7 @@ export function buildingSvg(townId: string, label: string, width = 160): string 
   if (!['T-B', 'T-C', 'T-D', 'T-E'].includes(townId)) return smallHallSvg({ key: townId, label, width: W });
   const painted = PAINTED_BUILDINGS[townId];
   const sc = painted ? paintedScene(painted.scene) : null;
+  if (sc === undefined) return sceneGround(`venue-scene building-scene b-${townId}`, [W, 90], '#202539', label);
   if (sc && painted) {
     // painted (BACKLOG 76, scenes): the building centred in the frame, its signs set by the game
     return `<svg class="venue-scene building-scene b-${townId} painted" viewBox="0 0 ${W} 90" preserveAspectRatio="xMidYMax meet" role="img" aria-label="${esc(label)}">`

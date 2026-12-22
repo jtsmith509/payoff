@@ -6,9 +6,6 @@
  * the results are next opened (`retryFailed`, a new visit) or the page is reloaded.
  */
 
-/** How long a picture in view waits for its art before it plays the pixel shot. */
-export const WAIT_MS = 4000;
-
 /**
  * The folder: the site root on payoffwrestling.com hosts and for a pinned `/b/<build>/` page on any host (a preview or
  * *.workers.dev serves those from the same root); relative to the page elsewhere (the published page).

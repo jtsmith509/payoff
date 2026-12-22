@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { anyFailed, finishBase, loadImages, loadedImages, prefetch, retryFailed, WAIT_MS } from '../src/finish-load';
+import { anyFailed, finishBase, loadImages, loadedImages, prefetch, retryFailed } from '../src/finish-load';
 
 /**
  * A stand-in for the browser's Image: it loads (or errors, for a name with "missing" in it) a tick after `src` is set,
@@ -49,8 +49,12 @@ describe('finish-load', () => {
     expect(anyFailed(['zerowidth.eeeeeeee.webp'], 'finishes/')).toBe(true);
   });
 
-  it('waits up to four seconds', () => {
-    expect(WAIT_MS).toBe(4000);
+  it('a slow file stays pending until the browser settles it', async () => {
+    const files = ['late.webp'];
+    const images = loadImages(files, 'finishes/');
+    expect(loadedImages(files, 'finishes/')).toBeNull();
+    expect(anyFailed(files, 'finishes/')).toBe(false);
+    expect(await images).toEqual(loadedImages(files, 'finishes/'));
   });
 
   it('loadImages: a map by file name, each file fetched from the base', async () => {
