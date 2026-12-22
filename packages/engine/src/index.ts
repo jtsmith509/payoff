@@ -53,6 +53,7 @@ export * from './sim/title';
 export * from './sim/career';
 export * from './sim/stipulation';
 export * from './sim/transfer';
+export * from './sim/crowd';
 export * from './sim/attraction';
 export * from './sim/tv';
 export * from './sim/bids';

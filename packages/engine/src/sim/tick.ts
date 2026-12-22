@@ -50,6 +50,8 @@ import { bookerFinding, contactAccount, rawDealChance, tieOf, tieWrestler, truly
 import type { PendingRecovery } from '../model/world';
 import { billedName } from '../gen/ring';
 import { commissionProblems, commissionTitle, isTitleBout, resolveTitleMatch, titleEligible, titleIdOf, titleProblems, vacateTitle } from './title';
+import { walkMatches, type PlayedMatch } from './crowd-week';
+import type { Reaction } from './crowd';
 import { winTransfer } from './transfer';
 import { freshnessTable, LLT_AWAY_WEEKS, RETURN_HEAT, returnFade, stipStakes, stipulationProblems, withoutStip } from './stipulation';
 import { bookerAttraction, estimateGrades, estimateHeatBase, finishesView, rosterStyleOf, styleOf, type BookerPair, type BookerView, type OwnerRosterEntry, type OwnerView } from '../ai/view';
@@ -138,7 +140,9 @@ export interface WeekSummary {
   readonly folded: boolean;
   /** Each town's buzz and popularity before and after this week's update (in loop order). */
   readonly towns: readonly TownWeekSummary[];
-  /** Star Power changes this week per wrestler who had any (before the weekly 0.5% decay). */
+  /** One entry per wrestler and played bout, only in walk-v1. */
+  readonly reactions?: readonly Reaction[];
+  /** Star Power changes this week per wrestler who had any (before weekly decay). */
   readonly starPower: Readonly<Record<string, { readonly before: number; readonly gain: number; readonly transfer: number; readonly exposure: number; readonly after: number }>>;
   readonly prestigeBefore: number;
   readonly prestigeAfter: number;
@@ -1095,7 +1099,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const pairWeeks = new Map<string, { matches: PairWeekMatch[]; segment: boolean; speaker?: number; promoTowns?: string[]; promoTerm?: number; showUp?: number; showUpKeys?: string[] }>();
   const matchChoices: Array<{ i: string; j: string; ci: PhaseChoices; cj: PhaseChoices; offenders: readonly string[] }> = [];
   /** Every match worked this week, in order, with what end-of-week ratings need. */
-  const weekMatches: Array<{ match: MatchBooking; outcome: MatchOutcome; attendance: number; wPos: number; position: number; kind: Card['kind']; focused: boolean; /** The town's recognition of the move its winner took the deciding fall with (D196). */ moveWin?: number }> = [];
+  const weekMatches: PlayedMatch[] = [];
   /** Segments that ran: the wrestler, that night's crowd and his match's w_pos. */
   const weekSegments: Array<{ wrestlerId: string; attendance: number; wPos: number; /** Under the promo rules (D211): */ mult?: number; rival?: string; key?: string }> = [];
   const promoOn = world.promos !== undefined;
@@ -1390,6 +1394,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
         emit('blown_finish', night.day, m.wrestlers, { matchId: m.id, townId: town.id, offenders: outcome.offenders, booked: { winner: m.plannedWinner, finish: m.finish } });
       }
       weekMatches.push({
+        day: night.day, town, label, matchCount: card.length, shares: shares[i]!,
         match: m, outcome, attendance, wPos: positionWeight(label, c), kind: locked.kind,
         position: card.length === 1 ? 1 : -1 + (2 * i) / (card.length - 1), // O12: opener −1 … main +1
         focused: shares[i]!.focus >= 1 / card.length - 1e-12,
@@ -1604,7 +1609,17 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const ann = promo0.staff.announcer.grades;
   const spDelta: Record<string, { gain: number; transfer: number; exposure: number }> = {};
   const spOf = (id: string) => (spDelta[id] ??= { gain: 0, transfer: 0, exposure: 0 });
-  for (const wm of weekMatches) {
+  const remembered = new Map<string, Set<string>>();
+  if (world.starPowerRules && world.townMemory) for (const rel of world.relationships) {
+    for (const beat of rel.townBeats ?? []) {
+      if (!remembered.has(beat.winner)) remembered.set(beat.winner, new Set());
+      remembered.get(beat.winner)!.add(beat.townId);
+    }
+  }
+  const closeCrowdWeek = world.starPowerRules === 'walk-v1'
+    ? walkMatches({ seed: world.identity.seed, characters, frozen, view, paidOff, towns: remembered, matches: weekMatches, wrestler: w, delta: spOf }, c)
+    : undefined;
+  if (!closeCrowdWeek) for (const wm of weekMatches) {
     const [i, j] = wm.match.wrestlers;
     const heat = frozen.relationships.get(pairKey(i, j))?.heat ?? 1;
     const gi = starPowerGain(wm.outcome.perf?.[i] ?? 0, wm.attendance, wm.wPos, heat);
@@ -1954,7 +1969,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     // Star Power decay (§6.5) and the rolling count of nights worked.
     for (const id of roster) {
       const x = w(id);
-      x.starPower = Math.max(0, x.starPower * (1 - 0.005));
+      x.starPower = Math.max(0, x.starPower * (1 - (closeCrowdWeek ? c.WALK_DECAY : 0.005)));
       x.recentNights = [...x.recentNights.slice(-3), appearances[id] ?? 0];
     }
     // (Precedent decay: step 9. Week-52 scoring: step 11.)
@@ -2029,6 +2044,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const newItems = routeFacts(facts, ownerRoute(new Set(newIncidents.map((p) => p.incident))))
     .filter((it) => !world.inbox.some((x) => x.id === it.id));
   const pendingNext: PendingRecovery[] = folded ? [] : [...carried, ...newIncidents];
+  const reactions = closeCrowdWeek?.();
   const frozenWrestlers: Record<string, WrestlerState> = { ...world.wrestlers };
   for (const pp of pastProspects) delete frozenWrestlers[pp.wrestler.id];
   for (const id of Object.keys(wrestlers)) frozenWrestlers[id] = Object.freeze({ ...wrestlers[id]! });
@@ -2080,7 +2096,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     events,
     facts,
     ledger,
-    summary: { calendar: cal, cards, yearEnd: yearRecord, nights, appearances, longevity, openingCash, closingCash: cents(cash), folded, towns: townSummaries, starPower: spSummary, prestigeBefore: promo0.prestige, prestigeAfter: prestige },
+    summary: { calendar: cal, cards, yearEnd: yearRecord, nights, appearances, longevity, openingCash, closingCash: cents(cash), folded, towns: townSummaries, starPower: spSummary, ...(reactions ? { reactions } : {}), prestigeBefore: promo0.prestige, prestigeAfter: prestige },
   };
 
   // ---- substitution: the legal-card fallback for tonight (O4) ----------------

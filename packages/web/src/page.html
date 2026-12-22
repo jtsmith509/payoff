@@ -2531,6 +2531,16 @@ button:disabled .kbd-hint { opacity: .5; }
 .front-page .fp-mast { border-bottom-color: var(--paper-ink); }
 .front-page .fp-cols, .front-page .fp-money { border-color: #a8977a; }
 .front-page .clip { background: transparent; }
+.crowd-notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 6px 24px; border-top: 1px solid var(--line-2); padding-top: 10px; }
+.crowd-notes .fp-kicker { grid-column: 1 / -1; margin: 0; }
+.crowd-bout { min-width: 0; overflow-wrap: anywhere; }
+.crowd-bout .link { font-weight: 700; text-align: left; }
+.crowd-reaction { margin: 3px 0 0; line-height: 1.35; }
+.tf-lately { margin: 0; border-left: 3px solid var(--tf-ox); padding-left: 12px; line-height: 1.4; }
+.tf-lately .tf-k { color: var(--tf-ox); margin-right: 10px; }
+.power-cell { white-space: nowrap; }
+.power-mark { display: inline-block; font: 800 1.15em/1 system-ui, sans-serif; color: var(--ok); }
+.power-mark.cold { color: var(--bad); }
 
 /* The Lamplight Classic: oxblood, aged gold and cream, from the poster to the calendar and the December strip. Gold is
    decoration; a warning keeps its own icon and words. */

@@ -44,7 +44,8 @@ const POSITION_WORDS: Readonly<Record<string, string>> = { main: 'main event', s
 const FINISH_WORDS: Readonly<Record<string, string>> = { clean: 'clean', dirty: 'with a dirty finish', dq: 'by disqualification', count_out: 'by count-out', no_contest: 'in a no contest' };
 
 /** A stable small number from a string, to pick a paper's name. */
-const pickIndex = (s: string, n: number) => [...s].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7) % n;
+/** A stable choice among n wordings from a key, so a reload reads the same. */
+export const pickIndex = (s: string, n: number) => [...s].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7) % n;
 
 export function paperName(townName: string): string {
   return `The ${townName} ${PAPERS[pickIndex(townName, PAPERS.length)]}`;

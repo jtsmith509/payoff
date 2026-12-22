@@ -202,15 +202,26 @@ export function segmentExposure(persona: number, framing: number, attendance: nu
 export const starPowerEntry = defineEntry<{ perf: number; attendance: number; wPos: number; heat: number; sWinner: number; sLoser: number; finish: FinishType | 'no_contest'; kind: CardKind }, { gain: number; transfer: number }>({
   id: 'dev.star_power',
   specSection: '6.5',
-  description: 'Star Power grows with performances in front of big crowds high on hot cards; wins take fame from the loser, more in upsets and clean finishes; it decays 0.5% a week.',
+  description: 'Star Power reflects performance, crowd and result. Drafts with walk-v1 reward upsets, protect good losses and remember hot and cold nights.',
   formulaText: [
     'per match: gain_i = perf_i × (attendance/1000) × w_pos × (1 + 0.5 × (Heat − 1))',
     'decisive result: u = clamp(1 + (S_loser − S_winner)/(S_loser + S_winner + 1), 0.5, 2.0);  T = TAU × finish_factor × u × S_loser',
     'S_winner += gain + T + WIN_BONUS × gain;  S_loser += gain − T;  TAU_LOOP on the loop, TAU_BIG at big shows;  finish factor clean 1 · dirty 0.5 · DQ 0.2',
     'computed from start-of-week Star Power and applied at end of week [override O6];  weekly S ← S × 0.995;  S ≥ 0',
+    'walk-v1: the winner scales T by surprise and forecast error and earns WALK_UPSET_SHARE of a positive gap, scaled by the finish and the beaten wrestler’s share of the leader’s power to WALK_UPSET_BILLING. The loser pays the base transfer times the loss share. Only the winner earns the sweep and blowoff lifts.',
+    'crowd_reaction by show, match and wrestler: multiply performance gain and its win bonus. A big night also closes WALK_BIG_SHARE of the remaining gap to #1, a cold night costs WALK_COLD_SHARE of own power.',
+    'the crowd responds to grades, slot, local memory, result, move, stars against forecast, freshness, age and a fading mark. Weekly S ← S × (1 − WALK_DECAY).',
     'segment exposure: 0.3 × (Persona/100) × framing_mult × attendance/1000 × w_pos  [w_pos of his match that night, override O51]',
   ].join('\n'),
-  constants: ['TAU_LOOP', 'TAU_BIG', 'WIN_BONUS'],
+  constants: [
+    'TAU_LOOP', 'TAU_BIG', 'WIN_BONUS',
+    'WALK_AGE', 'WALK_BAD_LOSS', 'WALK_BIG_RATE', 'WALK_BIG_SHARE', 'WALK_CENTRE', 'WALK_CLASSIC',
+    'WALK_COLD_RATE', 'WALK_COLD_SHARE', 'WALK_COLD_WEIGHT', 'WALK_DECAY', 'WALK_FEATURE', 'WALK_FORECAST',
+    'WALK_FRESH', 'WALK_GOOD_LOSS', 'WALK_GOOD_PERF', 'WALK_GRADE', 'WALK_HOME', 'WALK_MARK',
+    'WALK_MARK_WEEKS', 'WALK_MEMORY', 'WALK_MOVE', 'WALK_PERF_GAP', 'WALK_RUN', 'WALK_SHORT',
+    'WALK_SLIDE', 'WALK_STALE', 'WALK_STALE_NIGHTS', 'WALK_SWING', 'WALK_UPSET', 'WALK_UPSET_BILLING', 'WALK_UPSET_SHARE', 'WALK_WEAK', 'WALK_WIN',
+    'WALK_WIN_GAP', 'WALK_WIN_QUALITY',
+  ],
   compute: (i, c: Constants) => ({ gain: starPowerGain(i.perf, i.attendance, i.wPos, i.heat), transfer: starPowerTransfer(i.sWinner, i.sLoser, i.finish, i.kind, c) }),
   boundaryCases: [
     { input: { perf: 0.5, attendance: 2000, wPos: 1, heat: 1, sWinner: 10, sLoser: 10, finish: 'clean', kind: 'loop' }, expected: { gain: 1, transfer: 0.03 }, note: 'main event before 2,000: gain 1.0; equal stars, clean: T = 0.003 × 10' },
