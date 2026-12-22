@@ -34,6 +34,9 @@ describe('the Courier reads each night on the bill', () => {
     expect(lead.headline).toMatch(/Port Quinlan/);
     expect(lead.headline).not.toMatch(/again|another|still|running|\btimes\b/);
     expect(lead.lead).toBe('4,000 filled the hall in Port Quinlan on Monday, the best house of the week, to see Lefty Logan win on a disqualification. It ended the same way at every stop on the loop; only 142 turned up in Lone Pine.');
+    const small = nights.map((n, i) => i === 0 ? { ...n, attendance: 3000 } : i === 4 ? { ...n, attendance: 600 } : n);
+    expect(loopLead(small, 12)!.lead).toMatch(/^600 filled the hall in Lone Pine on Friday, a full house, to see /);
+    expect(loopLead(small, 12)!.lead).not.toMatch(/best house/);
     const late = nights.map((n, i) => i === 0 ? { ...n, attendance: 3000 } : i === 3 ? { ...n, attendance: 1200 } : n);
     for (const w of [1, 2, 3, 4, 5, 6]) {
       expect(loopLead(late, w)!.headline).toMatch(/Cedar Falls/);
@@ -92,10 +95,12 @@ describe('every pairing in the Courier', () => {
     expect(all.decision).toBe('Lefty Logan won by DQ all week');
     expect(all.critic).toBe('Critic · 2.5★ every night');
     expect(boutGroups(road.slice(0, 2))[1]!.decision).toBe('Lefty Logan won by DQ both nights');
+    expect(boutGroups(road.slice(0, 2))[1]!.critic).toBe('Critic · 2.5★ both nights');
     const varied = road.map((n, i) => ({ ...n, matches: [n.matches[0]!, { ...top, critic: [2, 2.5, 3, 2][i]! }] }));
     expect(boutGroups(varied)[1]!.critic).toBe('Critic · 2.5★ average, best 3★ in Cedar Falls');
     const late = road.map((n, i) => i < 2 ? { ...n, matches: [n.matches[0]!] } : n);
     expect(boutGroups(late).find(g => g.runs[0]!.m.slot === 'main')!.decision).toBe('Lefty Logan won by DQ each night it ran');
+    expect(boutGroups(late).find(g => g.runs[0]!.m.slot === 'main')!.critic).toBe('Critic · 2.5★ each night it ran');
     const draws = road.map(n => ({ ...n, matches: [{ ...top, winner: null, finish: 'draw' as const }] }));
     expect(boutGroups(draws)[0]!.decision).toBe('All week · Time-limit draw · 15 min');
     for (const g of [all, ...boutGroups(road.slice(0, 2)), ...boutGroups(late)]) expect(g.decision + g.critic).not.toMatch(/\btimes\b|nights running|on all/);

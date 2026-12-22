@@ -104,8 +104,10 @@ export function loopLead(nights: readonly NightLine[], week: number): { headline
   const n = count(night.attendance), day = DAY_WORDS[night.day] ?? night.day;
   const critic = night.matches.at(-1)!.critic;
   const sold = night.capacity > 0 && night.attendance === night.capacity;
-  const opener = sold ? `${n} filled the hall in ${T} on ${day}, the best house of the week, to see ${clause}.`
-    : night !== nights.reduce((x, y) => y.attendance > x.attendance ? y : x) && critic !== null
+  const biggest = nights.reduce((x, y) => y.attendance > x.attendance ? y : x);
+  // A small hall can sell out while a bigger one draws more: only the week's biggest crowd is its best house.
+  const opener = sold ? `${n} filled the hall in ${T} on ${day}, ${night === biggest ? 'the best house of the week' : 'a full house'}, to see ${clause}.`
+    : night !== biggest && critic !== null
       ? `In ${T} on ${day}, the week's best main event: ${n} saw ${clause}.`
       : `${n} came out in ${T} on ${day}, the biggest crowd of the week, to see ${clause}.`;
   const thin = nights.filter(x => x !== night && x.capacity > 0 && x.attendance * 3 < x.capacity && x.attendance < night.attendance)
@@ -174,7 +176,7 @@ export function boutGroups(nights: readonly NightLine[]) {
     const top = rated.reduce<Run | null>((b, x) => !b || x.m.critic! > b.m.critic! ? x : b, null);
     const partial = rated.length && rated.length < runs.length ? ` (${rated.length} of ${runs.length} rated)` : '';
     const grade = !top ? 'unrated' : rated.length === 1 ? `${stars[0]}★`
-      : stars.every(x => x === stars[0]) ? (partial ? `${stars[0]}★ average` : `${stars[0]}★ every night`)
+      : stars.every(x => x === stars[0]) ? (partial ? `${stars[0]}★ average` : `${stars[0]}★ ${!span || span === 'all week' ? 'every night' : span}`)
         : `${avg}★ average, best ${top.m.critic}★ in ${top.n.town}`;
     return { runs, decision: outcomes.join(' · '), critic: `Critic · ${grade}${partial}` };
   });

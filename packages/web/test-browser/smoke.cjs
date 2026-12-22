@@ -26945,14 +26945,16 @@ async function checkNightWidths(page, size, count) {
       await page.raw.waitForSelector('#front-page', { timeout: 60000 });
       return page.evaluate(() => {
         const t = s => document.querySelector(s)?.textContent.trim().replace(/\s+/g, ' ') ?? '';
-        return { banner: t('#results-title'), lead: t('#week-headline'), rows: t('#fp-nights'), calls: t('#fp-calls') };
+        // The main event's row only: a mixed undercard still counts its results ("clean three times").
+        const main = [...document.querySelectorAll('#fp-nights .fp-bout')].at(-1)?.textContent.trim().replace(/\s+/g, ' ') ?? '';
+        return { banner: t('#results-title'), lead: t('#week-headline'), main, calls: t('#fp-calls') };
       });
     };
     const one = await load(), two = await load();
     await ctx.close();
     const counted = /nights running|\b(two|three|four|five) times\b|on all \w+ nights/i;
-    check(!counted.test(one.banner + ' ' + one.lead + ' ' + one.rows + ' ' + one.calls) && towns.some(town => one.banner.includes(town))
-      && / (all week|both nights)/.test(one.rows) && JSON.stringify(one) === JSON.stringify(two) && !errors.length,
+    check(!counted.test(one.banner + ' ' + one.lead + ' ' + one.main + ' ' + one.calls) && towns.some(town => one.banner.includes(town))
+      && /(all week|both nights)/i.test(one.main) && JSON.stringify(one) === JSON.stringify(two) && !errors.length,
       `A week on the road reads as one town's night with no streak count, and the same after a reload (${JSON.stringify({ one, towns, errors })})`);
   }
   await browser.close();
