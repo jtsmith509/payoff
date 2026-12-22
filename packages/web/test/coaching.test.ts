@@ -12,6 +12,9 @@ const week: WeekReport = {
 describe('the optional first week', () => {
   it('reads the selected finish and keeps projections and strategy within the chosen difficulty', () => {
     const pick = { winner: 'Kit', gain: 12.3, heat: { now: 5, after: 6, ends: false } };
+    const walk = finishLesson('clean', 'easy', { ...pick, walk: true });
+    expect(walk).toMatch(/loses well.*Kit.*12.3.*crowd/i);
+    expect(walk).not.toMatch(/at the loser|wins alone/);
     const easy = finishLesson('clean', 'easy', pick);
     expect(easy).toMatch(/Kit.*12.3/);
     expect(easy).toMatch(/heat.*5.*6/i);

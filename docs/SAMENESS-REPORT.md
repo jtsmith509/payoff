@@ -1,6 +1,6 @@
 # Sameness measures: why the sim feels mechanical
 
-A read-only study. Nothing in the repo was edited, created or staged. The measuring scripts (`world.ts`, `collect.ts`, `analyze.py`) ran outside the repository and import the engine by path; the builder of the Star Power change brings the measures into the repo as a harness.
+See [As built](#as-built) for the in-repo harness and the comparison with the new Star Power rules. The original study below used external scripts (`world.ts`, `collect.ts`, `analyze.py`) that imported the engine by path and left the repository unchanged.
 
 ## Method
 
@@ -313,7 +313,141 @@ Year-1 path by opening Star Power rank, pooled over seeds (does the #k wrestler 
 | 13 | 70 | 48.8% | 34.4% | 8.8 | 1.9 |
 | 14 | 66 | 87.9% | 98.0% | 9.2 | 1.9 |
 
-## Files
+## As built
+
+**Version 273, step 1.** The retuned walk produced 1.33 breakouts and 0.61 year-end fades per year. The opening leader held first in 30.7% of years. Every original band held. The release owner accepted 0.61 fades per year with the leader close to the 30% floor. The corrected repeat-winner measure reached 14.3% against a 40% target. This review changed the counting rule and left the tuning in place. All three runs used the same opening rosters and policies. Segments, pay, title rules and booking strategy stayed the same.
+
+Run these from the repository root with Node 22.23.5 and pnpm 10. With `--stories`, the harness lists breakouts, fades and veterans who held their ground alongside the lines selected for those weeks.
+
+```sh
+pnpm exec tsx packages/cli/src/sameness-harness.ts before 1-100 5
+pnpm exec tsx packages/cli/src/sameness-harness.ts after 1-100 5 --stories
+```
+
+The middle column records the approved tuning at `1349e5ae`. Each repeat-winner row shows the share finishing in the top three, with finishes / qualifying wrestler-years in parentheses. All three runs use the same counting rules.
+
+| Measure | Legacy | Approved | Retuned | Target |
+|---|---:|---:|---:|---|
+| Complete years | 439 | 437 | 440 | — |
+| Wrestler-years on both rosters | 4,324 | 4,345 | 4,283 | — |
+| Breakouts per year | 0.12 | 1.05 | 1.33 | 0.7–1.4 |
+| Fades outside the top third at year-end | 0.06 | 0.55 | 0.61 accepted | 0.5–1.4 |
+| Top-three finish after ≥3 winning weeks against one rival | 2.2% (30 / 1,379) | 12.6% (170 / 1,352) | **14.3% (201 / 1,404)** | ≥40% |
+| Same, ≥5 winning weeks | 2.8% (27 / 951) | 15.6% (140 / 895) | 18.6% (173 / 932) | Report |
+| Old count, ≥5 winning nights | 2.2% (32 / 1,484) | 12.1% (182 / 1,501) | 13.8% (212 / 1,531) | Comparison |
+| Strict fades into the bottom half at any week’s end | 0.01 | 0.56 | 0.67 | Report |
+| Opening leader still first at year-end | 61.3% | 41.4% | 30.7% | 30–45% |
+| Mean Spearman ρ | 0.927 | 0.710 | 0.675 | 0.6–0.8 |
+| Breakout rate, featured | 10.9% | 52.6% | 56.7% | — |
+| Breakout rate, other eligible wrestlers | 0.8% | 10.5% | 14.6% | — |
+| Featured rate ÷ other rate | 14.11× | 5.01× | 3.90× | ≥2× |
+| Veteran within 10% after a good loss | 96.1% | 62.7% | 61.0% | ≥25% |
+| Veteran ends lower, all veteran feuds | 86.3% | 81.5% | 85.0% | Report |
+| Big reactions per wrestler-bout | 0.0% | 3.0% | 2.7% | About 3% |
+| Cold reactions per wrestler-bout | 0.0% | 2.2% | 1.2% | Below big |
+| Swings attributed to luck | — | 20.8% | 20.0% | About 20% |
+| Luck among the two largest swings per week | — | 23.5% | 19.8% | Report |
+
+| Measure | Legacy | Approved | Retuned | Target |
+|---|---:|---:|---:|---|
+| Share of rank change from performance and reaction | 31.9% | 81.1% | 58.9% | ≥ transfer |
+| Of which, performance and expected reaction | 31.9% | 48.2% | 32.0% | — |
+| Of which, unexpected reaction | 0.0% | 32.9% | 27.0% | ≤35% |
+| Share of rank change from transfer | 61.7% | 15.5% | 37.9% | — |
+| Remaining rank change | 6.4% | 3.4% | 3.1% | — |
+| Share of point change from base performance | −0.8% | −9.8% | −6.0% | §1c |
+| Expected reaction above base | 0.0% | 52.9% | 27.2% | §1c |
+| Unexpected reaction | 0.0% | 20.9% | 16.1% | §1c |
+| Transfer | 71.4% | 13.2% | 45.2% | §1c |
+| Win bonus | 0.6% | −0.8% | −0.5% | §1c |
+| Segments | 0.2% | −0.5% | −0.5% | §1c |
+| Decay | 28.6% | 24.0% | 18.5% | §1c |
+| Other | 0.0% | 0.0% | 0.0% | §1c |
+
+| Measure | Legacy | Approved | Retuned | Target |
+|---|---:|---:|---:|---|
+| Average Star Power per roster week | 293.78 | 288.49 | 302.90 | ±5% |
+| Attendance per show | 1,355.7 | 1,365.1 | 1,354.0 | ±5% |
+| Gate per show | $2,661.34 | $2,670.44 | $2,666.94 | ±5% |
+| Median closing cash | $216,008 | $205,422 | $208,755 | ±10% |
+| Folds in 100 seeds | 20 | 18 | 20 | ≤20 |
+| Title changes per 52 weeks | 4.53 | 4.25 | 4.28 | Report |
+| Departures per 52 weeks | 2.08 | 2.02 | 2.11 | Report |
+| Roster weeks with an underpay pull | 1.90% | 2.31% | 2.47% | Report |
+
+### How to read the comparison
+
+- The original run reproduced 23,338 weeks and 647,611 bouts. The retuned walk covered 23,303 weeks and 644,520 bouts, with 51,515 swings and 34,553 selected before the paper groups towns. When towns give the same response to the same wrestler for the same reason, the first town gets the full line and the paper names the others together. The simulation keeps every reaction.
+- Each seed starts with the standard sandbox, the booker's draft, economy 1, a vacant belt, the balanced and mixed styles, the station and the rules listed in Method. Both walk runs set `starPowerRules` to `walk-v1`. All runs stop at a fold. Annual movement uses complete years. Financial averages include played weeks in incomplete years. Closing cash takes the median across all 100 final balances, including folds.
+- Rank 1 has the most Star Power. A breakout counts once when a wrestler who opened below the halfway line reaches the top three at any week's end. The old strict fade runs in reverse. The owner's fade counts an opening top-three wrestler still on the roster whose closing rank exceeds roster size divided by three. Leaving the roster can cost the opening leader first place. It cannot by itself count as a fade.
+- Fix both ranks at the opening of the year. A bottom-half wrestler qualifies after wins in at least three weeks over the same opening top-three wrestler. Count one win per week and booked card against that rival. A road loop counts once across all its towns. A separately booked Saturday win in that week counts once more. The stricter row requires five such wins. The old row counts every winning night. Count a qualifying wrestler once per completed year, including departures. The numerator requires a top-three finish on the final roster.
+- The top-slot comparison uses the wrestlers who could break out, the opening bottom half. A featured wrestler worked at least half of that year's bouts in the main event or semi. The retuned walk produced 224 breakouts in 395 featured wrestler-years and 361 in 2,480 others. The booker can move a wrestler up after a big night, so this comparison measures association.
+- As in §1c, each source's share of the yearly change in **points** is its covariance with the total change divided by the variance of the total change. A negative share means the source tends to offset the total change. The cohort for this and Spearman's ρ is the wrestlers present at both ends of the year. The compatibility test pins all 52 weekly summaries and closing roster values of seed 3 to the build before the walk.
+- For **ranks**, reorder the same cohort after adding each source of points. A point can cross another wrestler's total or leave the order alone. To remove ordering bias, average each source's contribution over all 24 orders of four groups (the Shapley value), then use the same covariance split on the change in rank. The four groups are performance with expected reaction, the random part, the transfer, and the balance of bonus, segments, decay and other changes. The groups add back to the actual rank change. This is a separate calculation from the original report's point shares.
+- For every wrestler and night the random part is the actual gain and lump less their conditional means, including the random part of the win bonus. Both means use the mark and the gap entering that night. The expected lump is the chance of a big reaction times its lift less the chance of a cold reaction times its cost. This isolates the night's surprise. Earlier draws can still affect later marks and bookings.
+- A veteran opens a feud at least five years older and at least 1.5 times as strong as the opponent, as in §4. The good-loss measure requires at least one loss to that opponent meeting the same test under either set of rules. It counts a finish within 10% above or below opening Star Power. A pull counts a roster week beyond the underpay grace period. Title changes include crownings. Title changes and departures are per 52 played weeks.
+
+### Why repeat winners missed 40%
+
+A single loop could qualify under the old rule. Of the 1,531 old qualifiers, 55 had just one winning booking against their most frequent rival and 72 had two. The other 1,404 still qualify. Only 28 of the 472 with three or four qualifying wins finished in the top three (5.9%). Even the five-week group finished there only 18.6% of the time.
+
+Of those 1,404, 756 stayed on the roster without ever reaching the top three, 249 reached it and slipped back, 198 left and 201 finished there. At that denominator the target requires 562 finishes. The entire run had 585 breakouts, including wrestlers who fell back or left. The opening ranks stay fixed even when the rival loses ground during the year.
+
+The release owner accepted 0.61 fades per year. The 0.8–1.0 range was an aim. More severe cold streaks lifted fades in trial runs but also dislodged too many leaders or drove breakouts past 1.4. The retained tuning gives #1 only 0.7 percentage points of room above the 30% floor. Average power rose 3.1%, gate rose 0.2%, attendance fell 0.1%, median closing cash fell 3.4% and folds stayed at 20. The share of underpay pulls rose 0.57 percentage points over legacy. No band changed.
+
+### The tuning
+
+Each win starts with the old transfer. Multiply the winner's award by 1 plus 1.6 times the opponent's relative lead in Star Power and 0.18 per star above forecast, with a floor of 0.1. The relative lead is the loser's power less the winner's, divided by their sum plus one. An upset also earns 8.1% of the positive gap, times the beaten wrestler’s share of the roster leader’s power raised to the tenth power. Beating the leader earns the full gap award before the finish factor. This amount goes to the winner alone. The loser pays 15% of the base transfer for a performance of 0.43 or better or a bout above forecast, 57.5% for an ordinary loss, and 100% for a squash. A bout of six minutes or less, performance below 0.25 or a performance deficit of at least 0.19 takes precedence as a squash. The finish still scales both sides. Payoff, move and sweep lifts stay with the winner, along with the 20% bonus on the night's performance gain.
+
+The award and transfer run each night using the week's opening powers. The 8.1% cap applies each night. A dirty win against the leader across a 200-point gap adds 200 × 0.081 × 0.5 = 8.1 points per night, or 40.5 over five nights. At 400 against 600, with the bout at forecast and no extra lifts, the winner gets 47.63 including the base transfer and gap multiplier, before performance, crowd and win bonus.
+
+A big night closes 7.4% of the remaining gap to the opening leader. A cold one costs 12.5% of the wrestler's own power. Later nights see the remaining gap. Hot and cold marks fade linearly over five weeks. Weekly decay is 1.12%. A classic beats the forecast by 0.45 stars, a run takes five straight results, and a move over four weeks qualifies for a line at 15% of the leader's power. The complete set of `WALK_` values is in [the constants table](../packages/constants/constants.md).
+
+The baseline chances are 0.85% for a big night and 0.35% for a cold one. Age past 30 and recent squashes raise the odds of a cold night. A headliner with 20 nights in four weeks draws a staleness penalty. A streak of at least five losses raises the cold odds further when that stale headliner loses badly or ordinarily to a smaller name. A good loss avoids this extra penalty. The ordinary multiplier varies by up to 0.15 either side of the adjusted centre. A big night adds 1.5 to the centre and a cold night subtracts 0.75. The mean includes both tails. The draw uses the seed, week and day, booking ID and wrestler ID. The show date distinguishes separate performances of the same booking on the loop.
+
+The standard draft parks signature moves, and none of the five loop towns matches a billed hometown in the city list. The harness therefore tests local recognition through town memory and television. The unit tests cover the extra odds on home ground and after a signature finish.
+
+### Oakes and Zeller
+
+Seed 59, weeks 93–104. Start with the approved opening of week 93 to compare the same feud. Each version produced 55 meetings and 20 wins for Doctor Zeller, 22, over Harv Oakes, 41. Ten wins were dirty and ten came by disqualification. Oakes lost well in all 20. The gap entering a week sets the award for each of the five wins that week.
+
+| Week and finish | Approved gap | Approved award per win | Retuned gap | Retuned award per win |
+|---|---:|---:|---:|---:|
+| 96, dirty | 230.17 | 1.51 | 229.43 | 10.80 |
+| 97, DQ | 218.95 | 0.62 | 172.42 | 3.35 |
+| 100, DQ | 179.85 | 0.55 | 134.28 | 2.68 |
+| 104, dirty | 189.60 | 1.47 | 141.09 | 7.04 |
+| Mean award | | 1.04 | | 5.97 |
+
+The old calculation gave little credit for a large absolute lead. The extra award tracks the gap on each booking, with the same half share for a dirty finish and one fifth for a DQ. Gross gain per winning night, including performance, reaction and win bonus, rose from 5.63 to 9.58. The twelve-week totals include other results and decay.
+
+| Wrestler | Opening | Approved close | Retuned close |
+|---|---:|---:|---:|
+| Zeller | 387.1, fifth | 450.4, fourth | 522.4, third |
+| Oakes | 605.0, first | 606.7, first | 614.1, first |
+
+A fresh run from week 1 follows a different schedule. Over the same dates Zeller rose from 418.6 (third) to 457.4 (second) while Oakes slipped from 453.7 (second) to 448.5 (third). They did not meet during those weeks. The controlled comparison above is separate from the tables for the 100 fresh seeds.
+
+### Three stories from the retuned run
+
+These lines were among the two largest swings selected for their weeks. Weeks count from the start of the save.
+
+**A breakout in seed 1.** Boris Belov opened twelfth at 185.3, reached second and ended the first year fourth at 481.4. A breakout can be temporary.
+
+- Week 21, Tuesday — “Millbrook cheered Boris Belov after the upset of Red Sutter.”
+- Week 26, Wednesday — “Fairview cheered Boris Belov after the upset of Otis Colter.”
+
+**A veteran fading in seed 1.** The Crimson Defender, 41, opened year three second at 451.0. By week 115 the Defender was fourth at 387.3. A week later it was fifth at 347.5. By week 122 the Defender had fallen to seventh at 289.6 and ended the year tenth at 186.8.
+
+- Week 115, Monday — “Port Quinlan went quiet for The Crimson Defender after four weeks of heavy bookings.”
+- Week 122, Tuesday — “Millbrook went quiet for The Crimson Defender after four weeks of heavy bookings.”
+
+**A veteran who stood firm in seed 1.** In weeks 13–21 Red Sutter lost well 14 times to Belov. Sutter went from 514.7 to 516.5 as Belov climbed from 245.0 to 332.3.
+
+- Week 19, Friday — “Lone Pine cheered Red Sutter after 5 straight wins.”
+- Week 21, Wednesday — “Fairview cheered Boris Belov after the upset of Red Sutter.”
+
+## Files from the original study
 
 - `world.ts`: the sandbox new game.
 - `collect.ts`: the run and the logs (`--verify` for the wrapper check).
@@ -321,7 +455,7 @@ Year-1 path by opening Star Power rank, pooled over seeds (does the #k wrestler 
 - `build_report.py`: this report.
 - `out/`: the per-seed CSVs (about 300 MB).
 
-To reproduce, run from the repo root (the scripts sit beside this report):
+The original study used these commands from the repository root with the external scripts in a sibling directory.
 
 ```
 for k in 0 1 2 3; do npx tsx ../sameness/collect.ts $((k*25+1)) $((k*25+25)) 5 ../sameness/out & done; wait
