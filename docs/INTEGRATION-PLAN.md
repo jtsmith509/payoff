@@ -106,7 +106,7 @@ The release owner edits this table. Everyone else reads it.
 | Offline play (Codex 20, platform A3) · **shipped** | 267 | I400 | 560–579 |
 | Flaky checks and the reopening file · **shipped** | 268 | I401 | 600 |
 | Finish paintings (Codex 24, BACKLOG 110) · **shipped** | 269 | I402 | 580–599 |
-| Inked heads for the match pictures (Codex 25, BACKLOG 126) | 270 | I403 | 620–639 · **shipped** |
+| Inked heads for the match pictures (Codex 25, BACKLOG 126) · **shipped** | 270 | I403 | 620–639 |
 | Trade for points in new Promotion Mode careers, with the underpay fix (Codex 26, BACKLOG 118) | 271 | I404 | 640–659 |
 | The road picture repainted (Codex 27, BACKLOG 124) | 272 | I405 | 660–679 |
 | Star Power as a random walk: uneven wins and crowd reactions (Codex 28, BACKLOG 123 step 1) | 273 | I406 | 680–699 |
