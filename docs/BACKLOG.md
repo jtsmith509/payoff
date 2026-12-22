@@ -1289,13 +1289,13 @@ Where each feature stands at Version 268:
 
 ### 127. A week on the road told as a story, not five copies (raised 2026-12-22)
 
-**Status:** raised. Nothing decided yet.
+**Status:** built, Version 274 (I407). Words only: the owner chose one town's night told as the story.
 
 The owner: the Courier and the results repeat "five nights running", "won dirty five times" and "on all five nights". Each town did see the same booked result, but the paper reads as if the five nights were identical. It should be told more subtly, within the story.
 
 **Found:** the booked winner and finish hold every night of the loop, but the crowd, the gate and the critic's stars differ by town. The lead (`packages/web/src/courier.ts`, `loopLead`) and the bout lines (`boutGroups`) count the repeats instead of using those differences. The same counting appears in the results recap and Your Calls (`packages/web/src/main.ts`).
 
-**Open:** whether only the words change (one town's night told as the story, with the rest of the week behind it) or the nights themselves vary within the booked result.
+**Decided:** only the words change (I407). Varying the nights themselves within the booked result stays open for the sameness study (123).
 
 ### 128. An engine audit: do the variables interact the way they should? (raised 2026-12-22)
 
