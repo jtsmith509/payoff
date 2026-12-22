@@ -5093,14 +5093,16 @@ async function checkNightWidths(page, size, count) {
     const roster = await viewText(page, 'roster');
     const badgeOnRoster = !!(await page.$('[id^="champion-"]'));
     const books = await viewText(page, 'books');
-    const lineage = await page.textContent('#lineage-table');
+    // The champion's photograph shows a drawn placeholder with the name until the portrait file arrives: compare the rows without it.
+    const lineageText = () => page.$eval('#lineage-table', (t) => { const c = t.cloneNode(true); c.querySelectorAll('.lineage-pic').forEach((x) => x.remove()); return c.textContent; });
+    const lineage = await lineageText();
     await toWeek(page);
     const soFar = await page.textContent('#year-so-far');
     await page.reload();
     await continueRun(page);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await page.click('#tab-books');
-    const kept = await page.textContent('#lineage-table');
+    const kept = await lineageText();
     check(/Heavyweight Championship/.test(vacantSoFar) && /Vacant/.test(vacantSoFar) && booked && /For the vacant Heavyweight Championship/.test(badge)
       && /No title match on this card/.test(offNote) && !offBadge && backOn && crowned && badgeOnRoster && /Champion/.test(roster)
       && /Heavyweight Championship/.test(books) && /reigning/.test(lineage) && /vacant/.test(lineage) && soFar.includes(champ ?? '§') && /Prestige \d+/.test(soFar)
