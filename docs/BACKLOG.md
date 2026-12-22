@@ -2,7 +2,7 @@
 
 Every development idea not yet built lives here, in one list. Each entry has a status line (raised, designed or partly built) and a pointer to its plan, report or decision where one exists. An idea leaves the lot only when the owner picks it up or drops it; built items move to **Shipped** at the bottom. Open items are split into **Short term** and **Long term**, each in number order, with the Talent follow-ups at the end of Long term; **Shipped** follows, also in number order. This file was formerly the backlog, and its entry numbers are kept, so old references ("backlog 57") still resolve.
 
-**December 22 notes** — The owner raised 120–125: storylines for every feature, the draft and the cast, the sameness of play, an outside art review and a character generator.
+**December 22 notes** — The owner raised 120–126: storylines for every feature, the draft and the cast, the sameness of play, an outside art review and a character generator, and heads that match the bodies.
 
 **December 18 playtest** — See items 101–115 below and the [proposed release order](superpowers/plans/2026-12-18-playtest-releases.md). The sound review belongs to 89 and 100.
 
@@ -1271,7 +1271,13 @@ Where each feature stands at Version 268:
 - **New Game.** The Road to December banner looks like pixel art beside paintings. Its ARENA sign is cropped at the top, and its title sits over the bright marquee. Give every banner a dark scrim behind its title, and replace this one with a painted arena exterior.
 - **Home.** The MON–FRI · 5 TOWNS road picture looks soft beside sharp type and sharp road markings. Its green road sign is blank: paint period lettering on it or show the week's route there. On a fresh load the picture flashes an empty rectangle, and the matchup cards show flat cartoon portraits before the halftone portraits arrive. Preload them, or fade in from a plain placeholder.
 
-**Open:** House style decided (D238, 2026-12-22): painted places and environments, inked poster and halftone print for wrestling action. The rest are fixes and art requests. See 92, 101, 110, 112 and 113.
+**Open:** House style decided (D238, 2026-12-22): painted places and environments, inked poster and halftone print for wrestling action. The rest are fixes and art requests. The owner's follow-up the same day: older art is still in play, such as the Home road picture (`art/scenes/road*.webp`). List every picture the game shows with its style (painted, inked, or earlier flat art) and mark which need replacing under D238. See 92, 101, 110, 112 and 113.
+
+### 126. Heads that match the bodies in the match pictures (raised 2026-12-22)
+
+**Status:** Raised. The owner's playtest of Version 268: the pasted-on heads still don't look good, mostly because near-photographic faces sit on drawn bodies. The match-show flashes (D213, D223) draw each move once per build, with no heads, and paste in the wrestler's painted portrait (D210) cut out at the neck. There are 95 head cut-outs, one angle each. The referee in the same pin picture has a head drawn in the same ink as his body, and that is the target under D238.
+
+**Open:** Choose between an inked head set drawn from each portrait key, at the few angles the flashes use, and a simpler interim. Start with one style check: two wrestlers' inked heads on the existing pin picture beside the referee, at 200, 480 and 720 px. The same choice applies to the finish poses (110), where each wrestler's own head is drawn with the body.
 
 ## Long term
 
