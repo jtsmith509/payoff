@@ -1,10 +1,78 @@
 # Wrestler pay options for backlog 118
 
-**I recommend testing a trade between guaranteed pay and gate points in new Promotion Mode careers.** On the booker’s 14, it doubled the typical weekly gap between similarly rated teammates from $22 to $44. Of 188 lower guarantees, 102 cost more once gate checks counted. The loyalty test ignores that extra gate income. Across all three roster sizes, none of the 120 promotions using the trade folded in year one. Pricing from earlier Star Power produced larger savings on individual bargains and two folds. Varying guarantees alone produced one fold and the most weeks of pay pressure on the recommended roster.
+**The 80-seed comparison found 21 extra pull weeks at 18 picks under walk-v1.** The owner will decide whether to accept that result or retune. See [the 18-pick results](#18-picks).
 
 ## As built
 
-Version 271 (I404, engine 0.70.0) credits each dollar of guarantee given up for points until the opening deal ends. **Pull weeks fell below current pay at all three roster sizes.** No promotion folded. Against current pay, departures rose by two on ten picks and one on eighteen, and fell by five on fourteen.
+Version 271 (I404, engine 0.71.0) credits each dollar of guarantee given up for points until the opening deal ends. With the Star Power walk, credit met the underpay target at 10 and 14 picks. The owner requested the second set of 40 seeds after the first miss. No pay rule or constant changed between sets.
+
+For each territory and roster size, keep the same picks for all three pay modes and run 52 weeks or until the promotion folds. A pull week counts one wrestler losing loyalty to pay for one week. The target is at most as many pull weeks with credit as at the current ask. “For money” counts only departures the engine attributed to pay, a subset of all departures. Each pooled cash figure is the median of 80 individual closing balances, rounded to the nearest dollar.
+
+### 10 picks
+
+Credit reduced pull weeks by 96 on seeds 1–40 and 35 on seeds 41–80, for **131 fewer** overall. The only pay-attributed exit occurred in territory 69 under all three modes.
+
+| Seeds | Opening pay | Pull weeks | Departures | For money | Folds | Median closing cash |
+|---|---|---:|---:|---:|---:|---:|
+| 1–40 | Current ask | 1,119 | 56 | 0 | 0 | $69,034 |
+| 1–40 | Trade without credit | 1,202 | 64 | 0 | 0 | $70,052 |
+| 1–40 | Trade with credit | 1,023 | 62 | 0 | 0 | $70,034 |
+| 41–80 | Current ask | 1,158 | 79 | 1 | 0 | $70,424 |
+| 41–80 | Trade without credit | 1,303 | 73 | 1 | 0 | $71,795 |
+| 41–80 | Trade with credit | 1,123 | 72 | 1 | 0 | $71,605 |
+| 1–80 | Current ask | 2,277 | 135 | 1 | 0 | $69,314 |
+| 1–80 | Trade without credit | 2,505 | 137 | 1 | 0 | $70,270 |
+| 1–80 | Trade with credit | 2,146 | 134 | 1 | 0 | $70,791 |
+
+### 14 picks
+
+Credit reduced pull weeks by 42 and 13, for **55 fewer** overall. On the booker's 14, trading widened the median weekly guarantee gap between teammates within one rating point from $22 to $45 across all 80 seeds. No promotion folded and nobody left for money.
+
+| Seeds | Opening pay | Pull weeks | Departures | For money | Folds | Median closing cash |
+|---|---|---:|---:|---:|---:|---:|
+| 1–40 | Current ask | 810 | 53 | 0 | 0 | $60,211 |
+| 1–40 | Trade without credit | 904 | 58 | 0 | 0 | $64,694 |
+| 1–40 | Trade with credit | 768 | 54 | 0 | 0 | $63,472 |
+| 41–80 | Current ask | 956 | 65 | 0 | 0 | $61,099 |
+| 41–80 | Trade without credit | 1,065 | 64 | 0 | 0 | $64,100 |
+| 41–80 | Trade with credit | 943 | 65 | 0 | 0 | $62,776 |
+| 1–80 | Current ask | 1,766 | 118 | 0 | 0 | $60,211 |
+| 1–80 | Trade without credit | 1,969 | 122 | 0 | 0 | $64,694 |
+| 1–80 | Trade with credit | 1,711 | 119 | 0 | 0 | $62,776 |
+
+### 18 picks
+
+Target missed under walk-v1; owner to accept or retune.
+
+Credited trades had 73 more pull weeks than ordinary pay on seeds 1–40 and 52 fewer on seeds 41–80. Across 80 seeds, credited trades produced **1,850 pull weeks against 1,829 at ordinary pay (+21)**. Credit removed 151 of the uncredited trade's 172 extra weeks. Departures rose from 151 to 156, but pay-attributed exits remained at zero. Territory 72 folded at the current ask in week 22 and without credit in week 35. It finished the year with credit.
+
+| Seeds | Opening pay | Pull weeks | Departures | For money | Folds | Median closing cash |
+|---|---|---:|---:|---:|---:|---:|
+| 1–40 | Current ask | 945 | 68 | 0 | 0 | $66,623 |
+| 1–40 | Trade without credit | 1,112 | 68 | 0 | 0 | $62,227 |
+| 1–40 | Trade with credit | 1,018 | 70 | 0 | 0 | $69,042 |
+| 41–80 | Current ask | 884 | 83 | 0 | 1 | $62,815 |
+| 41–80 | Trade without credit | 889 | 91 | 0 | 1 | $61,394 |
+| 41–80 | Trade with credit | 832 | 86 | 0 | 0 | $63,608 |
+| 1–80 | Current ask | 1,829 | 151 | 0 | 1 | $63,701 |
+| 1–80 | Trade without credit | 2,001 | 159 | 0 | 1 | $61,394 |
+| 1–80 | Trade with credit | 1,850 | 156 | 0 | 0 | $64,858 |
+
+### Reproducing the comparison
+
+The [720 runs](pay-trade-walk.csv) record one row per seed, roster size and pay mode. The three `arm` values are `today` (ordinary ask), `uncredited` and `fixed` (credit for the opening trade). The `jumpedY1` field counts exits for money. Run the following from the repository root to print the underlying trial records for both sets.
+
+```sh
+pnpm exec tsx -e "import { promotionTrials } from './scripts/pay-options-study'; for (let seed = 1; seed <= 80; seed++) console.log(JSON.stringify(promotionTrials(seed)))"
+```
+
+Pass `false` as the second argument to `promotionTrials` to reproduce the pre-walk measurements.
+
+The shorter `pnpm exec tsx scripts/pay-trade-run.ts` checks seeds 1–40. Its nonzero exit at 18 picks records the first miss. Pass `--before-walk` for the original comparison below. Both versions check every opening offer against rule 3, including the actual dollars given up.
+
+### Before the Star Power walk
+
+The original Version 271 preview used engine 0.70.0. With the walk switched off, engine 0.71.0 reproduced every row below on seeds 1–40. Each run used the same picks as its walk counterpart. The rest of this report describes the original study.
 
 | Picks | Opening pay | Pull weeks | Departures | Folds | Median closing cash |
 |---:|---|---:|---:|---:|---:|
@@ -18,9 +86,9 @@ Version 271 (I404, engine 0.70.0) credits each dollar of guarantee given up for 
 | 18 | Trade without credit | 835 | 71 | 0 | $77,288 |
 | 18 | Trade with credit | 653 | 73 | 0 | $79,048 |
 
-Run `pnpm exec tsx scripts/pay-trade-run.ts`. Each row uses the same 40 seeds (1–40), frozen picks and 52-week office as the study. The first two arms reproduce the original totals and medians. The third signs through the engine and checks every deal against rule 3. Pull weeks count one wrestler losing loyalty to pay for one week. Departures and folds are totals. Cash is the median in whole dollars.
-
 ## The booker’s 14 in Promotion Mode
+
+**The original study recommended trading guaranteed pay for gate points in new Promotion Mode careers.** On the booker’s 14, it doubled the typical weekly gap between similarly rated teammates from $22 to $44. Of 188 lower guarantees, 102 cost more once gate checks counted. The loyalty test ignores that extra gate income. Across all three roster sizes, none of the 120 promotions using the trade folded in year one. Pricing from earlier Star Power produced larger savings on individual bargains and two folds. Varying guarantees alone produced one fold and the most weeks of pay pressure on the recommended roster.
 
 | Opening terms | Weekly payroll | Gap | Below / above ask | Closing cash | Renewals | Pulls | Departures | Folds |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|

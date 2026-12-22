@@ -1216,7 +1216,7 @@ Give both divisions the same depth. Match generated backgrounds to age, era, exp
 
 ### 118. Overhaul wrestler pay and vary starting salaries
 
-**Status:** Built for Version 271 (I404), awaiting review and playtest. Opening contracts in new Promotion Mode careers trade up to $100 of weekly guarantee for gate points at 0.01 a dollar, in either direction. Dollars given up count toward fair pay until the deal ends. Existing careers, unfinished drafts and stories keep their terms. [Design](superpowers/specs/2026-12-22-pay-trade-design.md) · [Matched trials](PAY-OPTIONS-REPORT.md#as-built). Pull weeks fell below ordinary asks at 10, 14 and 18 picks, with no folds.
+**Status:** Version 271 (I404, engine 0.71.0) passed the owner's playtest. The merged build combines opening trades, the Star Power walk and the draft Talent File. On 80 matched seeds, credit for dollars given up reduced pull weeks by 131 at 10 picks and 55 at 14. At 18 picks it missed the target by 21 (1,850 against 1,829), with zero pay-attributed exits in either mode. No promotion with credit folded. Existing saves keep their rules. [Design](superpowers/specs/2026-12-22-pay-trade-design.md) · [Both seed sets and pooled results](PAY-OPTIONS-REPORT.md#as-built).
 
 Earlier status: raised for a separate design review. The owner wants to break the lockstep pattern in starting salaries and revisit the whole salary system. No replacement formula or implementation date has been agreed. The [opening pay study](OPENING-PAY-REPORT.md) measured 40 territories: every opening contract matches the wrestler's current ask (rating and guarantee correlate at 0.91), stars returned more gate per dollar than prospects, and Promotion Mode's guarantees take 33.9% of first-year pay against 12.4% in sandbox. See 88, 108, 109, 114, 117 / Review 10, the [salary plan](SALARY-PLAN.md) and I379.
 
@@ -1224,7 +1224,7 @@ Start with opening contracts. The current personal deals vary by wrestler, but t
 
 Review the full pay cycle from the opening roster and free-agent asks through nightly payouts, raises, renewals, underpayment and departures. Check how guarantees, gate points, roster limits and market changes affect the promoter's ability to hire and retain talent. Keep this work open independently of the negotiation changes in Review 10.
 
-**Open:** Release owner review and the owner's playtest on the preview before 271 ships. Check whether the gate trade makes the choice between a headliner and a wrestler on the bench clearer. The wider pay review remains open, including trade offers at renewal, on raises or for later hires, and any change to sandbox or storyline pay.
+**Open:** Release owner to review and accept the 18-pick miss or request retuning. Seeds 1–40 gave +73 pull weeks and 41–80 gave −52. No tuning changed. The wider pay review remains open, including trade offers at renewal, on raises or for later hires, and any change to sandbox or storyline pay.
 
 ### 120. Every feature is a storyline and a Promotion Mode unlock (raised 2026-12-22)
 
