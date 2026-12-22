@@ -27065,7 +27065,7 @@ async function checkNightWidths(page, size, count) {
     const { ctx, page, errors } = await fresh(browser);
     await walkPaper(page, 1);
     await page.setViewportSize({ width: 390, height: 844 });
-    const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+    const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
     const paper = await fits() && await page.locator('.crowd-reaction').isVisible();
     await walkRoster(page);
     const row = '#roster-board-row-C0009';
