@@ -27,6 +27,9 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # The runner lists Microsoft's package source, which the browser does not need and which has refused the runner's
+      # apt update (403), failing the install before any check ran (I402).
+      - run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm build:web
       - run: node packages/web/test-browser/shard.cjs ${{ matrix.shard }}/${{ strategy.job-total }}

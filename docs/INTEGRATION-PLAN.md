@@ -104,7 +104,9 @@ The release owner edits this table. Everyone else reads it.
 | Opening minors (Codex 21) · **shipped** | 265 | I398 | 520–539 |
 | New Game paintings (Codex 19) · **shipped** | 266 | I399 | 540–559 |
 | Offline play (Codex 20, platform A3) · **shipped** | 267 | I400 | 560–579 |
-| Next free | 268 | I401 | 580 onward |
+| Flaky checks and the reopening file · **shipped** | 268 | I401 | 600 |
+| Finish paintings (Codex 24, BACKLOG 110) | 269 | I402 | 580–599 |
+| Next free | 270 | I403 | 620 onward |
 
 ## Shared files
 
