@@ -1,4 +1,5 @@
 /** The paper uses only the facts a reader could have known that week. */
+import { pickIndex } from '@payoff/media';
 import { lineWords } from './finish-words';
 import type { Difficulty } from './save';
 import type { BillChange } from './bill';
@@ -6,6 +7,7 @@ import type { MatchLine, NightLine, WeekReport } from './report';
 
 const count = (n: number) => n.toLocaleString('en-US');
 const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+const DAY_WORDS: Record<string, string> = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday' };
 const words = ['no', 'one', 'two', 'three', 'four', 'five'];
 const short = (name: string) => /^The /.test(name) ? name : name.split(' ').at(-1) || name;
 
@@ -57,21 +59,59 @@ export function seriesOf(loop: readonly NightLine[]): { main: MatchLine; critic:
   return { main, critic: avg === null ? null : `Critic · ${avg} star${avg === 1 ? '' : 's'}${rated > 1 ? ' on average' : ''}` };
 }
 
-export function loopLead(nights: readonly NightLine[]): { headline: string; lead: string } | null {
-  const s = seriesOf(nights);
-  if (!s) return null;
+/**
+ * The night the paper tells (BACKLOG 127): the biggest sold-out house, else a main event at least half a star above the
+ * week's average, else the biggest crowd; the earlier night on a tie. Only a series of one booked result has one.
+ */
+export function storyNight(loop: readonly NightLine[]): NightLine | null {
+  if (!seriesOf(loop)) return null;
+  const best = (xs: readonly NightLine[]) => xs.reduce<NightLine | null>((b, n) => !b || n.attendance > b.attendance ? n : b, null);
+  const sold = best(loop.filter(n => n.capacity > 0 && n.attendance === n.capacity));
+  if (sold) return sold;
+  const critic = (n: NightLine) => n.matches.at(-1)!.critic;
+  const rated = loop.filter(n => critic(n) !== null);
+  if (rated.length > 1) {
+    const avg = rated.reduce((a, n) => a + critic(n)!, 0) / rated.length;
+    const top = rated.reduce((b, n) => critic(n)! > critic(b)! ? n : b);
+    if (critic(top)! >= avg + 0.5) return top;
+  }
+  return best(loop);
+}
+
+/**
+ * The loop's headline and lead, told as one town's night with the rest of the week in a clause (BACKLOG 127). The
+ * wording is chosen by the week and the night's day, so the same save always reads the same.
+ */
+export function loopLead(nights: readonly NightLine[], week: number): { headline: string; lead: string } | null {
+  const s = seriesOf(nights), night = storyNight(nights);
+  if (!s || !night) return null;
   const { a, b, winner, finish } = s.main;
-  const span = `${words[nights.length]} nights running`;
-  if (winner === null) return finish === 'draw' ? { headline: `${short(a)} and ${short(b)} draw ${span}`, lead: `Neither ${a} nor ${b} could settle it.` } : null;
-  if (winner !== a && winner !== b) return null;
+  if (winner === null && finish !== 'draw') return null;
+  if (winner !== null && winner !== a && winner !== b) return null;
   const loser = winner === a ? b : a;
-  const headline = finish === 'dq' ? `${short(loser)} disqualified ${span}` : `${short(winner)} sweeps the loop`;
-  const sold = nights.find(n => n.capacity > 0 && n.capacity === n.attendance);
-  const light = nights.filter(n => n.capacity > 0 && n.attendance * 3 < n.capacity).sort((x, y) => x.attendance - y.attendance)[0];
-  const contrast = sold && light && sold.town !== light.town && sold.attendance > light.attendance
-    ? ` All ${count(sold.capacity)} seats were full in ${sold.town}, but only ${count(light.attendance)} ${light.attendance === 1 ? 'fan' : 'fans'} came out in ${light.town}.` : '';
-  const lead = finish === 'dq' ? `${winner} took the whole series.` : `${loser} went home without a win in ${words[nights.length]} tries.`;
-  return { headline, lead: lead + contrast };
+  const T = night.town, again = night !== nights[0];
+  const pick = (xs: readonly string[]) => xs[pickIndex(`${week}/${night.day}`, xs.length)]!;
+  const W = winner === null ? '' : short(winner), L = short(loser);
+  const headline = finish === 'draw'
+    ? pick(again ? [`No winner again in ${T}`, `${short(a)} and ${short(b)} still level in ${T}`] : [`No winner in ${T}`, `${short(a)} and ${short(b)} level in ${T}`])
+    : finish === 'dq'
+      ? pick(again ? [`${L} thrown out again in ${T}`, `${T} sees ${L} disqualified again`] : [`${L} thrown out in ${T}`, `${T} sees ${L} disqualified`])
+      : finish === 'dirty'
+        ? pick(again ? [`${W} steals another in ${T}`, `${W} gets away with it again in ${T}`] : [`${W} steals one in ${T}`, `${W} gets away with it in ${T}`])
+        : pick(again ? [`${W} too much for ${L} in ${T}`, `${W} still too much for ${L} in ${T}`] : [`${W} too much for ${L} in ${T}`, `${W} beats ${L} in ${T}`]);
+  const clause = finish === 'draw' ? `${a} and ${b} fight to a draw` : finish === 'dq' ? `${winner} win on a disqualification`
+    : finish === 'dirty' ? `${winner} get away with one over ${loser}` : `${winner} beat ${loser}`;
+  const n = count(night.attendance), day = DAY_WORDS[night.day] ?? night.day;
+  const critic = night.matches.at(-1)!.critic;
+  const sold = night.capacity > 0 && night.attendance === night.capacity;
+  const opener = sold ? `${n} filled the hall in ${T} on ${day}, the best house of the week, to see ${clause}.`
+    : night !== nights.reduce((x, y) => y.attendance > x.attendance ? y : x) && critic !== null
+      ? `In ${T} on ${day}, the week's best main event: ${n} saw ${clause}.`
+      : `${n} came out in ${T} on ${day}, the biggest crowd of the week, to see ${clause}.`;
+  const thin = nights.filter(x => x !== night && x.capacity > 0 && x.attendance * 3 < x.capacity && x.attendance < night.attendance)
+    .reduce<NightLine | null>((m, x) => !m || x.attendance < m.attendance ? x : m, null);
+  const contrast = thin ? `; only ${count(thin.attendance)} turned up in ${thin.town}` : '';
+  return { headline, lead: `${opener} It ended the same way ${nights.length === 2 ? 'both nights' : 'at every stop on the loop'}${contrast}.` };
 }
 
 type Run = { n: NightLine; m: MatchLine };

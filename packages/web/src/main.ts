@@ -17123,7 +17123,7 @@ function weekHeadline(r: WeekReport): string {
     }
   }
   if (!big) {
-    const series = r.cancelled.length ? null : loopLead(loop);
+    const series = r.cancelled.length ? null : loopLead(loop, r.week);
     if (series && !frontNews(r)) say.push(series.lead);
     else if (loop.length) {
       const fullest = loop.reduce((best, n) => n.attendance > best.attendance ? n : best);
@@ -17143,7 +17143,7 @@ function weekHeadline(r: WeekReport): string {
 function frontHeadline(r: WeekReport): string {
   const news = frontNews(r);
   if (news) return news;
-  const series = r.cancelled.length ? null : loopLead(r.nights);
+  const series = r.cancelled.length ? null : loopLead(r.nights, r.week);
   if (series) return series.headline;
   const big = r.nights.find((n) => n.kind !== 'loop'), main = big?.matches.at(-1);
   if (main) return main.winner === null ? (main.finish === 'draw' && !main.broken ? `${main.minutes}-minute draw at ${big!.town}` : `No decision at ${big!.town}`) : bigLead(r, big!, main);
@@ -17376,7 +17376,7 @@ function resultsScreen(r: WeekReport): HTMLElement {
 /** The results line's headline (D180): the week's news when it's a title or a lost Saturday, else a sold-out house. */
 function resultsHeadline(r: WeekReport): string {
   const news = frontHeadline(r);
-  if (frontNews(r) || (!r.cancelled.length && loopLead(r.nights))) return news;
+  if (frontNews(r) || (!r.cancelled.length && loopLead(r.nights, r.week))) return news;
   const full = [...new Set(r.nights.filter((n) => n.capacity > 0 && n.attendance >= n.capacity).map((n) => n.town))];
   return full.length ? `${listNames(full)} sold out` : news;
 }
