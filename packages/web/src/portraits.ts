@@ -8,7 +8,7 @@
  * included, so nobody's face changes when someone arrives or leaves. Within a set of images, none is given twice before
  * every one has been given once.
  */
-import { billedWeight, isMaskedRingName, sizeLabel, type Character, type World, type WrestlerState } from '@payoff/engine';
+import { billedWeight, isMaskedRingName, sizeLabel, type Character, type DraftPool, type World, type WrestlerState } from '@payoff/engine';
 import { portraitParts, seeded, type PaintedRef } from './art';
 
 interface Images { key: string; head: string; bust: string }
@@ -92,23 +92,25 @@ export function castKey(seed: number, ch: Pick<Character, 'id' | 'name'>, masked
 }
 
 /** The person's own portrait, the drawn face when the data lacks it, or null outside the cast. */
-function namedPick(world: World, p: Person, data: PortraitData): PortraitPick | null {
+function namedPick(world: PortraitSource, p: Person, data: PortraitData): PortraitPick | null {
   const key = castKey(world.identity.seed, p.ch, isMaskedRingName(p.w?.ringName ?? p.ch.name));
   if (!key) return null;
   return data.named.some(e => e.key === key) ? { kind: 'named', key } : { kind: 'drawn' };
 }
 
 const AGES = ['u30', '30s', '37p'];
-const cache = new WeakMap<World, WeakMap<PortraitData, ReadonlyMap<string, PortraitPick>>>();
+// The draft contains the same people in creation order, before anyone signs.
+type PortraitSource = World | DraftPool;
+const cache = new WeakMap<PortraitSource, WeakMap<PortraitData, ReadonlyMap<string, PortraitPick>>>();
 
 /** Every person's portrait, for everyone the world has ever created. */
-export function assignPortraits(world: World, data: PortraitData): ReadonlyMap<string, PortraitPick> {
+export function assignPortraits(world: PortraitSource, data: PortraitData): ReadonlyMap<string, PortraitPick> {
   const hit = cache.get(world)?.get(data);
   if (hit) return hit;
   const seed = world.identity.seed;
-  const booker = world.promotion?.staff.booker.id;
+  const booker = 'staff' in world ? world.staff.booker.id : world.promotion?.staff.booker.id;
   const byId = new Map<string, Person>();
-  for (const pp of world.pastProspects) byId.set(pp.character.id, { ch: pp.character, w: pp.wrestler });
+  if ('pastProspects' in world) for (const pp of world.pastProspects) byId.set(pp.character.id, { ch: pp.character, w: pp.wrestler });
   for (const ch of Object.values(world.characters)) byId.set(ch.id, { ch, w: world.wrestlers[ch.id] });
   const people = [...byId.values()].sort((a, b) => order(a.ch.id) - order(b.ch.id) || a.ch.id.localeCompare(b.ch.id));
   const out = new Map<string, PortraitPick>();
@@ -149,10 +151,10 @@ export function assignPortraits(world: World, data: PortraitData): ReadonlyMap<s
   return out;
 }
 
-export const portraitFor = (world: World, id: string, data: PortraitData): PortraitPick => assignPortraits(world, data).get(id) ?? { kind: 'drawn' };
+export const portraitFor = (world: PortraitSource, id: string, data: PortraitData): PortraitPick => assignPortraits(world, data).get(id) ?? { kind: 'drawn' };
 
 /** The images for a person's portrait, or null for the drawn face. */
-export function paintedRef(world: World, id: string, data: PortraitData): PaintedRef | null {
+export function paintedRef(world: PortraitSource, id: string, data: PortraitData): PaintedRef | null {
   const pick = portraitFor(world, id, data);
   if (pick.kind === 'drawn') return null;
   const list: readonly Images[] = pick.kind === 'named' ? data.named : pick.kind === 'pool' ? data.pool : data.staff;
