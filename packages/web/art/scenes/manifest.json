@@ -357,6 +357,50 @@
       "file": "tv-parlor.webp",
       "size": [1920, 1152],
       "window": [681, 207, 549, 422]
+    },
+    {
+      "id": "ng-promotion",
+      "file": "../../../../design/new-game/promotion.png",
+      "size": [2400, 1200]
+    },
+    {
+      "id": "ng-road-to-december",
+      "file": "../../../../design/new-game/road-to-december.png",
+      "size": [2400, 1200],
+      "layers": [
+        { "id": "snow", "file": "../../../../design/new-game/road-to-december-layer.png" }
+      ]
+    },
+    {
+      "id": "ng-first-champion",
+      "file": "../../../../design/new-game/first-champion.png",
+      "size": [2400, 1200]
+    },
+    {
+      "id": "ng-channel-6",
+      "file": "../../../../design/new-game/channel-6.png",
+      "size": [2400, 1200]
+    },
+    {
+      "id": "ng-vacant-belt",
+      "file": "../../../../design/new-game/vacant-belt.png",
+      "size": [2400, 1200]
+    },
+    {
+      "id": "ng-three-saturdays",
+      "file": "../../../../design/new-game/three-saturdays.png",
+      "size": [2400, 1200],
+      "layers": [
+        { "id": "steam", "file": "../../../../design/new-game/three-saturdays-layer.png" }
+      ]
+    },
+    {
+      "id": "ng-television-bids",
+      "file": "../../../../design/new-game/television-bids.png",
+      "size": [2400, 1200],
+      "layers": [
+        { "id": "leaves", "file": "../../../../design/new-game/television-bids-layer.png" }
+      ]
     }
   ]
 }

@@ -385,6 +385,21 @@ async function waitForPortraits(page, selector) {
   }, selector, { timeout: 5000 }).then(() => true, () => false);
 }
 
+/** Campaign, painting, accessible name, drawing while it loads, optional movement. */
+const newGameArt = [
+  ['promotion-1952', 'ng-promotion', 'A green desk lamp lights an empty ledger', 'Opening Night'],
+  ['road-to-december', 'ng-road-to-december', 'Fans wait in the snow', 'Lamplight Classic', 'snow'],
+  ['first-champion', 'ng-first-champion', 'A new championship belt rests on red velvet', 'champion crowned'],
+  ['channel-6', 'ng-channel-6', 'A wrestler in a red robe', 'Channel 6'],
+  ['vacant-belt', 'ng-vacant-belt', 'The championship belt hangs over a ring post', 'vacant title'],
+  ['three-saturdays', 'ng-three-saturdays', 'A visiting star steps off the train', 'three Saturdays', 'steam'],
+  ['tv-bids', 'ng-television-bids', 'Two men talk between rival television trucks', 'goes to a network', 'leaves'],
+];
+const drawnChoice = (page, words) => page.$eval('.feature-art svg', (s, label) =>
+  !!s.querySelector('rect') && !s.querySelector('image') && s.getAttribute('aria-label').includes(label), words);
+const waitForChoice = (page, id) => page.raw.waitForSelector(`.feature-art svg.painted image[href*="scenes/${id}."]`,
+  { timeout: 4000, state: 'attached' }).then(() => true, () => false);
+
 async function withLitePage(browser, play, contextOptions = {}) {
   const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'payoff-lite-'));
   const file = path.join(dir, 'payoff.html');
@@ -6010,13 +6025,13 @@ async function checkNightWidths(page, size, count) {
   }
   // 73. New Game (D154): each scenario shows one scene and its title, in the selected row on phones; the premise is up
   // front; Start says where it goes; the difficulty is one row with the chosen level explained under it, and each level
-  // carries its own description; the scene is drawn at a whole number of screen pixels per scene pixel; the text over the
-  // art keeps at least 4.5:1 against every pixel behind it; the bulbs come up and the snow settles once, and a redraw
-  // doesn't replay them; an opened section stays open through a redraw. On a phone, Start is in view on entry, in a bar
+  // carries its own description. The picture covers its frame, text has at least 4.5:1 contrast, Road's snow settles once
+  // and an opened section stays open through a redraw. On a phone, Start is in view on entry, in a bar
   // that covers neither the territory field nor its error. At a desktop and a phone width.
   /** The worst contrast between an element's text colour and any pixel behind it (the text hidden for the shot). */
   async function worstContrast(page, sel) {
     const box = await page.$eval(sel, (e) => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top + window.scrollY, width: r.width, height: r.height, color: window.getComputedStyle(e).color }; });
+    if (!box.width || !box.height) return 0;
     const tag = await page.addStyleTag({ content: `${sel}, ${sel} * { color: transparent !important; text-shadow: none !important; }` });
     const png = await page.screenshot({ clip: box, fullPage: true });
     await tag.evaluate((t) => t.remove());
@@ -6048,23 +6063,25 @@ async function checkNightWidths(page, size, count) {
         overlap: r(title).top < r(art).bottom && r(title).bottom > r(art).top, startInView: sr.top >= 0 && sr.bottom <= window.innerHeight && !!hit && start.contains(hit),
         lengths: [...document.querySelectorAll('.campaign .cg-len')].map((e) => e.textContent), note: document.querySelector('.level-description')?.innerText, level: document.querySelector('#difficulty input:checked')?.value,
         described: [...document.querySelectorAll('#difficulty input')].map((i) => document.getElementById(i.getAttribute('aria-describedby'))?.textContent ?? ''),
-        segRows: new Set([...document.querySelectorAll('#difficulty .seg')].map((e) => Math.round(r(e).top))).size, scale: r(art).width / art.viewBox.baseVal.width, artH: r(art).height,
-        snow: window.getComputedStyle(document.querySelector('.feature .pv-snow')).animationName, snowRuns: window.getComputedStyle(document.querySelector('.feature .pv-snow')).animationIterationCount,
-        snowSecs: parseFloat(window.getComputedStyle(document.querySelector('.feature .pv-snow')).animationDuration), width: document.documentElement.scrollWidth };
+        segRows: new Set([...document.querySelectorAll('#difficulty .seg')].map((e) => Math.round(r(e).top))).size, cover: art.getAttribute('preserveAspectRatio') === 'xMidYMid slice',
+        animations: art.getAnimations({ subtree: true }).map(a => a.animationName), width: document.documentElement.scrollWidth };
     });
-    const contrast = async () => ({ title: await worstContrast(page, tag === 'phone' ? '.campaign.selected .t' : '#scenario-title'),
-      premise: await worstContrast(page, '.feature-body .lead'), badge: await worstContrast(page, tag === 'phone' ? '.campaign.selected .cg-len' : '#scenario-badge') });
-    // The sandbox is what New Game opens on (D225): its scene is the one revealed first.
+    const contrast = async () => ({ title: await worstContrast(page, '#scenario-title'),
+      ...(tag === 'phone' ? { row: await worstContrast(page, '.campaign.selected .t'), length: await worstContrast(page, '.campaign.selected .cg-len') } : {}),
+      premise: await worstContrast(page, '.feature-body .lead'), badge: await worstContrast(page, '#scenario-badge') });
     await page.waitForSelector('.detail .feature-art svg.painted');
-    const sandbox0 = { ...(await look()), contrast: await contrast() };
+    const promotion = { ...(await look()), contrast: await contrast() };
     await page.click('#scenario-road-to-december');
     await page.waitForSelector('.detail .feature-art svg.painted');
-    const road = { ...(await look()), contrast: await contrast(), bulbs: await page.$eval('.feature .pv-bulbs', (e) => window.getComputedStyle(e).animationName) };
+    const road = { ...(await look()), contrast: await contrast() };
     await page.click('.victory summary');
     await page.click('#difficulty-hard');
-    const redraw = { hard: await page.$eval('#difficulty input:checked', (i) => i.value), victoryOpen: await page.$eval('.victory', (d) => d.open), snow: await page.$eval('.feature .pv-snow', (e) => window.getComputedStyle(e).animationName) };
+    const redraw = { hard: await page.$eval('#difficulty input:checked', (i) => i.value), victoryOpen: await page.$eval('.victory', (d) => d.open), still: await page.$eval('.feature-art svg', e => !e.getAnimations({ subtree: true }).length) };
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.waitForFunction(() => document.documentElement.dataset.motion === 'off');
+    const still = await page.$eval('.feature-art svg', e => e.querySelectorAll('image').length === 1);
     await page.click('#scenario-promotion-1952');
-    const sandbox = { ...sandbox0, focus: await page.evaluate(() => document.activeElement?.id), hall: !!(await page.$('.feature .hall-scene')) };
+    const focus = await page.evaluate(() => document.activeElement?.id);
     // On a phone: the territory field and its error stay clear of the bar.
     let field = { ok: true };
     if (tag === 'phone') {
@@ -6077,17 +6094,14 @@ async function checkNightWidths(page, size, count) {
       });
       field.ok = field.focus === 'seed' && field.shown && field.seedClear && field.errorClear;
     }
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.waitForFunction(() => document.documentElement.dataset.motion === 'off', null, { timeout: 5000 }).catch(() => {});
-    const still = await page.$eval('.feature .pv-snow', (e) => window.getComputedStyle(e).animationName);
-    const ok = (x) => x.pictures === 1 && x.listArt === 0 && x.segRows === 1 && Number.isInteger(x.scale) && x.scale >= 2 && x.artH === 90 * x.scale && x.width <= vp.width && x.lengths.length === 7 && x.lengths.every((l) => /^\d+ weeks$/.test(l))
-      && x.startInView && x.snow === 'pv-settle' && x.snowRuns === '1' && x.snowSecs <= 5 && Object.values(x.contrast).every((c) => c >= 4.5)
+    const ok = (x) => x.pictures === 1 && x.listArt === 0 && x.segRows === 1 && x.cover && x.overlap && x.width <= vp.width && x.lengths.length === 7 && x.lengths.every((l) => /^\d+ weeks$/.test(l))
+      && x.startInView && Object.values(x.contrast).every((c) => c >= 4.5)
       && x.described.length === 3 && x.described.every((d, k) => d.length > 20 && d.startsWith(['Easy', 'Normal', 'Hard'][k]));
-    check(ok(road) && ok(sandbox) && road.title === 'Road to December' && /The Lamplight Classic is in December\. You need a feud that can fill the hall\./.test(road.premise) && /Start Road to December/.test(road.start)
-      && (tag === 'phone' || road.overlap) && road.bulbs === 'pv-bulbs' && road.note === 'Normal · Staff estimates in ranges' && sandbox.note === road.note && road.level === 'standard' && redraw.hard === 'hard' && redraw.victoryOpen && redraw.snow === 'none'
-      && sandbox.title === 'Promotion Mode' && /Go to the draft/.test(sandbox.start) && sandbox.hall && sandbox.focus === 'scenario-promotion-1952' && /Pick your roster or take Stan’s picks/.test(sandbox.premise)
-      && field.ok && still === 'none' && errors.length === 0,
-      `${tag}: New Game shows one scene per scenario, the title and premise in readable contrast, Start in view and named for where it goes, levels in one row with the selected description visible, motion that settles once, and sections that stay open (${JSON.stringify({ road, redraw, sandbox, field, still })})`);
+    check(ok(road) && ok(promotion) && road.title === 'Road to December' && /The Lamplight Classic is in December\. You need a feud that can fill the hall\./.test(road.premise) && /Start Road to December/.test(road.start)
+      && road.animations.join() === 'pv-settle' && !promotion.animations.length && road.note === 'Normal · Staff estimates in ranges' && promotion.note === road.note && road.level === 'standard' && redraw.hard === 'hard' && redraw.victoryOpen && redraw.still
+      && promotion.title === 'Promotion Mode' && /Go to the draft/.test(promotion.start) && focus === 'scenario-promotion-1952' && /Pick your roster or take Stan’s picks/.test(promotion.premise)
+      && field.ok && still && errors.length === 0,
+      `${tag}: New Game shows one scene per scenario, the title and premise in readable contrast, Start in view and named for where it goes, levels in one row with the selected description visible, motion that settles once, and sections that stay open (${JSON.stringify({ road, redraw, promotion, field, still })})`);
     await ctx.close();
   }
   // 74. Personal deals (D156, D157; salary step 2), on personal deals (the default since D175): Road to December under economy 1 holds one authored
@@ -12115,9 +12129,8 @@ async function checkNightWidths(page, size, count) {
     check(ok(normal) && ok(hard) && /^On the microphone: /.test(old.line) && old.adds === 0 && old.rows === 0 && old.errors.length === 0,
       `the promo editor on Normal and Hard: booked before the main event and after the opener, in reading order; flipped and back; needs a place when its bout leaves; costs a match; run, in the results and the Talent file; Hard without numbers; a 0.63.0 save keeps the old line (${JSON.stringify({ normal, hard, old })})`);
   }
-  // 171. The painted scenes (BACKLOG 76): the title and the New Game's feature venue draw as the paintings (WebP images
-  // inline for the title and served beside the page for the venue), with the scenario's words on the marquee as type; every painted image decodes; at a phone width the
-  // words stay inside the frame; a new game's Fairview building on its world card is painted.
+  // 171. The inline title, New Game's winter queue and Fairview's venue are painted. Both winter images
+  // decode and the game's words fit the painting at phone width.
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.setViewportSize({ width: 1280, height: 900 });
@@ -12125,7 +12138,7 @@ async function checkNightWidths(page, size, count) {
     await page.click('#new-game');
     await page.click('#scenario-road-to-december');
     await page.waitForSelector('.detail .feature-art svg.painted');
-    const desk = await page.evaluate(() => { const s = document.querySelector('.detail .feature-art svg'); return { painted: s.classList.contains('painted'), webp: !!s.querySelector('image[href*="scenes/"]'), words: [...s.querySelectorAll('.scene-words')].map((t) => t.textContent).join(' ') }; });
+    const desk = await page.$eval('.feature-art svg', s => !!s.querySelector('image[href*="scenes/ng-road-to-december."]'));
     const decoded = await page.evaluate(async () => {
       const hrefs = [...new Set([...document.querySelectorAll('svg.painted image')].map((i) => i.getAttribute('href')))];
       const ok = await Promise.all(hrefs.map((src) => new Promise((done) => { const im = new window.Image(); im.onload = () => done(im.naturalWidth > 0); im.onerror = () => done(false); im.src = src; })));
@@ -12137,8 +12150,8 @@ async function checkNightWidths(page, size, count) {
       const frame = document.querySelector('.detail .feature-art'), s = frame.querySelector('svg');
       const clip = (a, b) => ({ left: Math.max(a.left, b.left), right: Math.min(a.right, b.right), top: Math.max(a.top, b.top), bottom: Math.min(a.bottom, b.bottom) });
       const box = clip(frame.getBoundingClientRect(), s.getBoundingClientRect());
-      const ws = [...s.querySelectorAll('.scene-words')].map((t) => t.getBoundingClientRect());
-      return { n: ws.length, inside: ws.every((r) => r.left >= box.left - 0.5 && r.right <= box.right + 0.5 && r.top >= box.top - 0.5 && r.bottom <= box.bottom + 0.5), width: document.documentElement.scrollWidth };
+      const ws = [...document.querySelectorAll('#scenario-badge, #scenario-title')].map(t => t.getBoundingClientRect());
+      return { n: ws.length, inside: ws.every((r) => r.width > 0 && r.left >= box.left - 0.5 && r.right <= box.right + 0.5 && r.top >= box.top - 0.5 && r.bottom <= box.bottom + 0.5), width: document.documentElement.scrollWidth };
     });
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.click('#start-scenario, #start-promotion');
@@ -12153,9 +12166,9 @@ async function checkNightWidths(page, size, count) {
     await page.waitForSelector('#venue-art svg.painted');
     const fairview = await page.evaluate(() => { const s = document.querySelector('#venue-art svg'); return { painted: !!s?.classList.contains('painted'), webp: !!s?.querySelector('image[href*="scenes/"]'), words: [...(s?.querySelectorAll('.scene-words') ?? [])].map((t) => t.textContent).join(' ') }; });
     await ctx.close();
-    check(title.painted && title.webp && desk.painted && desk.webp && /LAMPLIGHT/.test(desk.words) && /CLASSIC/.test(desk.words) && decoded.n >= 2 && decoded.bad === 0
-      && phone.n >= 2 && phone.inside && phone.width <= 390 && fairview.painted && fairview.webp && /SPORTS ARENA/.test(fairview.words) && errors.length === 0,
-      `painted scenes: the title and the feature venue are the paintings with the Classic on the marquee as type, every image decodes, the words stay in the frame at 390 px, Fairview's building is painted (${JSON.stringify({ title, desk, decoded, phone, fairview, errors })})`);
+    check(title.painted && title.webp && desk && decoded.n >= 2 && decoded.bad === 0
+      && phone.n === 2 && phone.inside && phone.width <= 390 && fairview.painted && fairview.webp && /SPORTS ARENA/.test(fairview.words) && errors.length === 0,
+      `painted scenes: the title and the winter queue are painted, every image decodes, the words stay in the frame at 390 px, Fairview's building is painted (${JSON.stringify({ title, desk, decoded, phone, fairview, errors })})`);
   }
 
   // 172. A second tap does not run the week (the mobile playtest, High 01): on a 390px phone, Review cards and the
@@ -20930,12 +20943,13 @@ async function checkNightWidths(page, size, count) {
           const q = (s) => document.querySelector(s);
           const premise = q('.feature-body .lead')?.textContent;
           return { len: q('.campaign.selected .cg-len').textContent, rules: q('.victory').innerText,
+            // The selected radio and the painting both name the campaign at every width.
             titles: [...document.querySelectorAll('.campaign.selected .t, #scenario-title')].filter((e) => e.getBoundingClientRect().width > 1).length,
             one: !!premise && q('#campaigns').textContent.split(premise).length === 2 && !q('.feature-copy .challenge'),
             fits: document.documentElement.scrollWidth <= window.innerWidth && document.querySelectorAll('#campaign-detail button.primary').length === 1 &&
               [...document.querySelectorAll('.campaign')].every((e) => e.getBoundingClientRect().height >= 44) };
         });
-        if (!story.one || !story.fits || story.titles !== (width < 900 ? 1 : 2) || story.len !== [12, 12, 38, 8, 6, 12][index] + ' weeks' ||
+        if (!story.one || !story.fits || story.titles !== 2 || story.len !== [12, 12, 38, 8, 6, 12][index] + ' weeks' ||
           !story.rules.includes(index < 4 ? 'All three.' : index === 4 ? 'Any one in Week 28' : 'Required in Week 51') ||
           (id === 'tv-bids' && !/full house[\s\S]+Also meet one target[\s\S]+\$26,500/.test(story.rules))) bad.push([id, width, story]);
       }
@@ -25610,6 +25624,13 @@ async function checkNightWidths(page, size, count) {
     await page.raw.waitForSelector('#new-game');
     await new Promise((r) => setTimeout(r, 300));
     check(!(await page.raw.$('#intro-overlay')), 'The lite page from disk opens on the title with no opening sequence');
+    await firstChampionWin(page);
+    await page.click('#new-game');
+    for (const [choice, , , words] of newGameArt) {
+      await page.click('#scenario-' + choice);
+      check(await drawnChoice(page, words), 'The lite page from disk draws ' + choice);
+    }
+    await page.click('#back-to-title');
     await openPortraitGame(page);
     await page.raw.click('#tab-roster');
     const flat = await flatRoster(page);
@@ -25687,7 +25708,7 @@ async function checkNightWidths(page, size, count) {
       : 'The road, Saturday crowd and card stock appear from year-cached files in a fresh game') + JSON.stringify({ files, road, house, errors }));
     await ctx.close();
   }
-  // 502. A slow snowy venue changes in place while the same control stays focused and the page stays scrolled.
+  // 502. A slow box office painting changes in place while the same control stays focused and the page stays scrolled.
   {
     const { ctx, page, errors } = await fresh(browser);
     let release;
@@ -25702,11 +25723,11 @@ async function checkNightWidths(page, size, count) {
     release();
     const painted = await page.waitForFunction(() => {
       const s = document.querySelector('.detail .feature-art svg.painted');
-      return !!s?.querySelector('image[href*="scenes/harbor-venue-snow."]') && s.textContent.includes('LAMPLIGHT');
+      return !!s?.querySelector('image[href*="scenes/ng-road-to-december."]') && s.getAttribute('aria-label').includes('box office');
     }, null, { timeout: 5000 }).then(() => true, () => false);
     const steady = await control.evaluate((el, y) => document.activeElement === el && window.scrollY === y, top);
     check(flat && painted && steady && top > 0 && !errors.length,
-      'The snowy marquee replaces the drawing without moving focus or scroll ' + JSON.stringify({ flat, painted, steady, top, errors }));
+      'The winter queue replaces the drawing without moving focus or scroll ' + JSON.stringify({ flat, painted, steady, top, errors }));
     await ctx.close();
   }
   // 503. Both opening paintings decode with all external scenes blocked.
@@ -25733,7 +25754,7 @@ async function checkNightWidths(page, size, count) {
   {
     const { ctx, page, errors } = await fresh(browser);
     let hits = 0;
-    await page.route('**/scenes/harbor-venue-snow.*', route => {
+    await page.route('**/scenes/ng-road-to-december.*', route => {
       hits++;
       return route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>Payoff</title>' });
     });
@@ -26097,6 +26118,123 @@ async function checkNightWidths(page, size, count) {
       await page.goBack();
       check(page.url() === previous && !errors.length, 'After Close and Escape, Back goes straight to the previous page');
     }
+    await ctx.close();
+  }
+  // 540. The seven choices show seven different paintings. Only three have movement, once each.
+  {
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
+    await firstChampionWin(page);
+    await page.tap('#new-game');
+    const files = new Set();
+    for (const [choice, id, alt, , layer] of newGameArt) {
+      await page.tap('#scenario-' + choice);
+      await page.waitForSelector('.feature-art svg.painted');
+      const picture = await page.$eval('.feature-art svg', svg => {
+        const images = [...svg.querySelectorAll('image')], rect = svg.getBoundingClientRect();
+        const runs = svg.getAnimations({ subtree: true });
+        const movement = runs.map(a => [a.effect.target === images[1], a.effect.getTiming().duration, a.effect.getTiming().iterations]);
+        for (const a of runs) a.finish();
+        return { files: images.map(i => i.getAttribute('href')), alt: svg.getAttribute('aria-label'), movement,
+          aligned: images.every(i => ['x', 'y', 'width', 'height'].every(k => i.getAttribute(k) === images[0].getAttribute(k))) &&
+            images.every(i => getComputedStyle(i).transform === 'none' || getComputedStyle(i).transform === 'matrix(1, 0, 0, 1, 0, 0)'),
+          fits: rect.left >= 0 && rect.right <= 390 && rect.height === 180 && document.documentElement.scrollWidth <= 390 };
+      });
+      files.add(picture.files[0]);
+      const moves = layer ? picture.files.length === 2 && picture.files[1].includes('/' + id + '-' + layer + '.') &&
+        picture.movement.length === 1 && picture.movement.every(([right, ms, runs]) => right && ms >= 2000 && ms <= 5000 && runs === 1)
+        : picture.files.length === 1 && !picture.movement.length;
+      check(picture.files[0]?.includes('scenes/' + id + '.') && (await page.getByRole('img', { name: alt }).count()) === 1 &&
+        moves && picture.aligned && picture.fits, choice + ' has its own named painting and fits at 390 px ' + JSON.stringify(picture));
+    }
+    check(files.size === 7 && !errors.length, 'Touch selects seven distinct New Game paintings');
+    for (const [choice, id, , , layer] of newGameArt) {
+      if (!layer) continue;
+      await page.tap('#scenario-' + choice);
+      check(await page.$eval('.feature-art svg', s => s.querySelectorAll('image').length === 2 &&
+        !s.getAnimations({ subtree: true }).length), id + ' holds its final frame when revisited');
+    }
+    await ctx.close();
+  }
+  // 541. Block the folder. Each choice keeps its own drawing and the keyboard still changes the story.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await firstChampionWin(page);
+    await page.route('**/scenes/*', route => route.abort());
+    for (const [i, [choice, id, , words]] of newGameArt.entries()) {
+      const failed = page.waitForEvent('requestfailed', { predicate: r => r.url().includes('/' + id + '.'), timeout: 4000 }).then(() => true, () => false);
+      if (i) await page.keyboard.press('ArrowDown');
+      else { await page.click('#new-game'); await page.focus('#scenario-promotion-1952'); }
+      check(await failed && await page.isChecked('#scenario-' + choice) && await drawnChoice(page, words) &&
+        await page.textContent('#scenario-title') === await page.textContent('.campaign.selected .t'),
+        choice + ' keeps its drawing, title and selected row without scene files');
+    }
+    check(!errors.length,
+      'The blocked paintings leave every campaign available');
+    await ctx.close();
+  }
+  // 542. Both ways of reducing motion leave the three animated choices with the base alone.
+  for (const source of ['system', 'setting']) {
+    const { ctx, page, errors } = await fresh(browser);
+    if (source === 'system') await page.emulateMedia({ reducedMotion: 'reduce' });
+    else { await titleInfo(page); await page.click('#motion-toggle'); await settingsBack(page); }
+    const layers = [];
+    page.on('request', r => { if (/-(snow|leaves|steam)\./.test(r.url())) layers.push(r.url()); });
+    await page.click('#new-game');
+    for (const [choice, id, , , layer] of newGameArt) {
+      if (!layer) continue;
+      await page.click('#scenario-' + choice);
+      await page.waitForSelector('.feature-art svg.painted');
+      check(await page.$eval('.feature-art svg', (s, id) => s.querySelectorAll('image').length === 1 &&
+        s.querySelector('image').getAttribute('href').includes('/' + id + '.') && !s.getAnimations({ subtree: true }).length, id),
+        source + ' motion off shows only the base for ' + choice);
+    }
+    check(!layers.length && !errors.length, source + ' motion off skips the layer files');
+    await ctx.close();
+  }
+  // 543. Pass two pending paintings and release them only after the last choice is visible.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    let release;
+    const pending = new Promise(resolve => { release = resolve; });
+    const slow = [];
+    await page.route(/\/scenes\/ng-(promotion|road-to-december)\./, async route => {
+      slow.push(route.request().response().then(r => r.finished()));
+      await pending;
+      await route.continue();
+    });
+    await page.click('#new-game');
+    const hall = await drawnChoice(page, 'Opening Night');
+    await page.click('#scenario-road-to-december');
+    const road = await drawnChoice(page, 'Lamplight Classic') && await page.textContent('#scenario-title') === 'Road to December';
+    await page.keyboard.press('ArrowDown');
+    const last = await waitForChoice(page, 'ng-first-champion');
+    release();
+    await Promise.all(slow);
+    await page.evaluate(() => new Promise(done => window.requestAnimationFrame(() => window.requestAnimationFrame(done))));
+    check(slow.length === 2 && hall && road && last && await page.isChecked('#scenario-first-champion') &&
+      await page.textContent('#scenario-title') === 'The First Champion' &&
+      await page.locator('.feature-art image[href*="ng-first-champion."]').count() === 1 && !errors.length,
+      'Slow files never delay the title or replace the last choice');
+    await ctx.close();
+  }
+  // 544. Only a returning draft can select the old sandbox. Back from that draft still shows its small hall.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#start-promotion');
+    await page.waitForSelector('#draft-table');
+    await page.evaluate(() => {
+      const key = 'payoff-roster-draft', draft = JSON.parse(localStorage.getItem(key));
+      draft.setup.scenarioId = 'sandbox-year';
+      localStorage.setItem(key, JSON.stringify(draft));
+    });
+    await page.reload();
+    await page.click('#resume-draft');
+    await page.click('#draft-back');
+    await page.click('#draft-keep');
+    check(await page.locator('.feature-art .hall-scene[aria-label*="Opening Night"]').count() === 1 &&
+      await page.textContent('#scenario-title') === 'A year from scratch' && !errors.length,
+      'A year from scratch keeps the small hall when returning from a saved draft');
     await ctx.close();
   }
   await browser.close();

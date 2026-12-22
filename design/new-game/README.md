@@ -4,6 +4,8 @@
 
 All seven choices keep the proposed subjects for BACKLOG 112. Each painting uses a 2400 × 1200 canvas assembled from overlapping painted sections. No section was enlarged. The game supplies all lettering. *A year from scratch* keeps its existing small hall.
 
+The scene ids are `ng-promotion`, `ng-road-to-december` (snow), `ng-first-champion`, `ng-channel-6`, `ng-vacant-belt`, `ng-three-saturdays` (steam) and `ng-television-bids` (leaves).
+
 ## Files and delivery sizes
 
 Each WebP size is the byte count for that PNG on its own, measured from `packages/web` with sharp 0.35.5 at 1600 px wide and quality 74. The measurement includes the full 1600 × 800 frame before any menu crop. The seven bases total **538,010 bytes**. The three optional layers add **68,946 bytes**.

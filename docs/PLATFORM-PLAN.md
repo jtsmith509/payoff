@@ -21,7 +21,7 @@ Measured on the Version 257 build.
 | Styles, markup, licences and the rest | about 400,000 | 6% |
 | **Whole page** | **6,286,801** | 6 MiB limit: 6,291,456 |
 
-- `packages/web/build.ts` fails the build above 6 MiB, and separately above the portrait (3.5 MB) and scene (1.25 MiB) budgets. The rule dates from when the whole game was one offline file.
+- Since the split, `packages/web/build.ts` limits the page to 3 MiB and checks the folders separately. The portrait limit is 3.5 MiB and the scene limit is 1.5 MiB as of Version 266.
 - The hosted site is **already more than one file**: beside `index.html` it serves 364 art and sound files, about 13.5 MB, in `finishes/` (248 files), `flashes/` (80) and `sounds/` (36), each named by content hash with a year-long immutable cache. `finish-load.ts` already treats a missing file as missing and falls back. The content policy already allows `img-src 'self'` and `media-src 'self'`.
 - Data URLs inflate pictures by about a third. The same portraits as files are about 1.7 MB.
 - Cloudflare Workers static assets allow files up to 25 MiB each and thousands of files per site, far beyond our needs.

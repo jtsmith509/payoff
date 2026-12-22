@@ -176,6 +176,18 @@ const sceneImage = (href: string, sc: SceneEntry, cls = '', extra = '') =>
 const sceneLayer = (sc: SceneEntry, name: string, cls = '', extra = '') => { const l = sc.layers[name]; return l ? sceneImage(l.href, sc, cls, extra) : ''; };
 /** A sign's words, or nothing when the scene has no such sign. */
 const sceneWords = (sc: SceneEntry, name: string, lines: string | readonly string[]) => { const t = sc.text[name]; return t ? sceneText(t, lines) : ''; };
+/** The base and its optional overlay share one centred crop. A failed overlay still leaves the base. */
+export function newGamePainting(id: string, alt: string, motion: boolean, first: () => boolean): string | null {
+  const sc = sceneOf(id);
+  if (!sc) return null;
+  const layer = motion ? Object.keys(sc.layers)[0] : undefined;
+  const show = layer && (!sceneReady || sceneReady(sc.layers[layer]!.href));
+  if (sceneReady && !sceneReady(sc.base)) return null;
+  const anim = show && first() ? ' pv-anim' : '';
+  return `<svg class="ng-painting painted${anim}" viewBox="0 0 ${sc.units.join(' ')}" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${esc(alt)}">`
+    + sceneImage(sc.base, sc) + (show ? sceneLayer(sc, layer, `pv-${layer}`) : '') + '</svg>';
+}
+
 /** Falling snow over a painted scene (Ruling 3): soft dots in the pixel snow's wrapper, a second copy a frame below. */
 function softSnow(r: () => number, w: number, h: number, n = 40): string {
   const flakes = Array.from({ length: n }, () => [r() * w, r() * h, 0.35 + r() * 0.3] as const);
@@ -707,6 +719,11 @@ function paintedVenue(sc: SceneEntry, v: VenueSceneInfo): string {
 export function harborVenueSvg(v: VenueSceneInfo): string {
   const sc = paintedScene('harbor-venue', v.snow ? 'snow' : undefined);
   if (sc && (v.width ?? 160) <= sc.units[0]) return paintedVenue(sc, v);
+  return drawnVenueSvg(v);
+}
+
+/** Also used on New Game while the selected campaign's own painting loads. */
+export function drawnVenueSvg(v: VenueSceneInfo): string {
   const r = seeded(`venue:${v.key}`);
   const open = v.state === 'strong' || v.state === 'sellout';
   const W = v.width ?? 160;
@@ -1177,9 +1194,9 @@ const SH = {
  * over the door, one window lit and a letter board out front saying OPENING NIGHT. Nobody's there yet. Cooler and plainer
  * than the Port Quinlan arena, and drawn in the same pixels, so it can be a second venue later.
  */
-export function smallHallSvg(v: { key: string; label: string; width?: number; snow?: boolean }): string {
+export function smallHallSvg(v: { key: string; label: string; width?: number; snow?: boolean; drawnOnly?: boolean }): string {
   const W = v.width ?? 160;
-  const sc = paintedScene('small-hall', v.snow ? 'snow' : undefined);
+  const sc = !v.drawnOnly && paintedScene('small-hall', v.snow ? 'snow' : undefined);
   if (sc && W <= sc.units[0]) {
     // painted (BACKLOG 76, scenes): the same frame and crop, its sign and letter board set by the game
     return `<svg class="venue-scene hall-scene painted" viewBox="0 0 ${W} 90" preserveAspectRatio="xMinYMax slice" role="img" aria-label="${esc(v.label)}">`
