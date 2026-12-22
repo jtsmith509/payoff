@@ -3,7 +3,7 @@
  * the world as it stands after the week (so a wrestler signed this week has his name). Pure: no DOM, tested directly.
  */
 import type { Constants } from '@payoff/constants';
-import { HOME_TOWN, HOME_PROMOTION, beatKind, JUDGED_EPISODES, pronounsOf, PACED_STAMINA, PREMISE_KINDS, calendarWeek, firstFallOf, pacedMatch, townFinishCost, type NightSummary, type WeekSummary, type FallScore, type FinishType, type StipulationKind, visitorDates, deliveredByStartOf, divisionOf, pairKey, type InboxItem, type PremiseKind, type PromoEffect, type PremiseVerdict, type ProgramPremise, type SimEvent, type TickResult, type Weekday, type World } from '@payoff/engine';
+import { weeklyReactions, HOME_TOWN, HOME_PROMOTION, beatKind, JUDGED_EPISODES, pronounsOf, PACED_STAMINA, PREMISE_KINDS, calendarWeek, firstFallOf, pacedMatch, townFinishCost, type NightSummary, type WeekSummary, type FallScore, type FinishType, type StipulationKind, visitorDates, deliveredByStartOf, divisionOf, pairKey, type InboxItem, type PremiseKind, type PromoEffect, type PremiseVerdict, type ProgramPremise, type SimEvent, type TickResult, type Weekday, type World } from '@payoff/engine';
 import { RENDERED_CLAIMS, legacyPaper, letterFrom, paperName, paperText, renderItem, type Directory, type Paper } from '@payoff/media';
 import { premiseHeadline } from './premise';
 import { feudEndOf, type FeudEndHow } from './plans';
@@ -111,6 +111,8 @@ export function newestFirst<T extends { paper: { date: string } }>(mail: readonl
 }
 
 export interface WeekReport {
+  /** Only the two largest swings go to press, kept with the actual night of a repeated booking. */
+  crowd?: { day: Weekday; matchId: string; line: string }[];
   /** Dated personnel notices for the private Talent File. Earlier reports may have no notices. */
   rosterEvents?: ReturnType<typeof rosterEvents>;
   /** Public injury in the ring serious enough to interrupt the run. Older papers have no such record. */
@@ -478,10 +480,12 @@ export function weekReport(before: World, r: TickResult, mode: 'live' | 'rebuild
     }),
   } : undefined;
   const tv = tvOf(after, r.events, mode);
+  const reactions = weeklyReactions(r.summary.reactions ?? []).map(x => ({ day: x.day, matchId: x.matchId, line: x.swing!.line }));
   const changes = rosterEvents(r.events);
   // Only the name goes to print. A minor knock or a change of opponents alone is no injury story.
   const injury = r.events.find(e => e.type === 'injury' && e.participants[0] && e.payload.unavailableRestOfWeek === true);
   return {
+    ...(reactions.length ? { crowd: reactions } : {}),
     ...(injury ? { injured: nameIn(after, injury.participants[0]) } : {}),
     ...(changes.length ? { rosterEvents: changes } : {}),
     ...(title.length ? { title } : {}),

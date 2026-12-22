@@ -44,6 +44,7 @@ import { coverLine, draftOpeningPay, openingEconomy, womenWarning } from './scen
 import { buildOf, paintedRef, readPortraitData, type PortraitData } from './portraits';
 import { portraitBase, portraitLoader, repaintPortraits, withBust } from './portrait-load';
 import { drawnKey, fightersOf, planFinish, readFinishIndex, type Build as PaintedBuild, type Fighter as PaintedFighter, type FinishIndex, type FinishInput, type Layer, type PaintingPlan } from './finish-plan';
+import { markStrength, type CrowdMark } from '@payoff/engine';
 import { SP_NOTE, spHead, spMoved, spNowAfter, spNum, spSides } from './sp-numbers';
 import { flashBase, readFlashIndex, type FlashId, type FlashIndex } from './flash-index';
 import { planFlash, type FlashPlan } from './flash-plan';
@@ -1996,11 +1997,12 @@ function rebuildSave(raw: Record<string, unknown>): (Save & { dropped?: Dropped 
     // Its promo rules (D211), likewise.
     const promos = !!(raw.world as { promos?: unknown }).promos;
     // Its promo ends (D218), likewise.
+    const starPowerRules = (raw.world as World).starPowerRules;
     const promoEnds = !!(raw.world as { promoEnds?: unknown }).promoEnds;
     const style = styleChoiceOf(raw.world as World);
     // Road's opening (D164): the run's own, so the rebuilt roster is the one its decisions were made on; none is opening 1.
     const opening = (raw.scenario as { opening?: unknown } | undefined)?.opening;
-    const { world, scenario, drafted } = def.start(w.identity.seed, C, { drafted: raw.drafted as Drafted | undefined }, { ...(economy ? { economy: economy as Economy } : {}), opening: typeof opening === 'number' ? opening : 1, tvOffers: !!(raw.world as { tvMarket?: unknown }).tvMarket, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}), ...(styleFit ? { styleFit } : {}), ...(settledMemory ? { settledMemory } : {}), ...(moves ? { moves } : {}), ...(halls ? { halls } : {}), ...(admission ? { admission } : {}), ...(finishes ? { finishes } : {}), ...(feuds ? { feuds } : {}), ...(promos ? { promos } : {}), ...(promoEnds ? { promoEnds } : {}) });
+    const { world, scenario, drafted } = def.start(w.identity.seed, C, { drafted: raw.drafted as Drafted | undefined }, { ...(economy ? { economy: economy as Economy } : {}), opening: typeof opening === 'number' ? opening : 1, tvOffers: !!(raw.world as { tvMarket?: unknown }).tvMarket, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}), ...(styleFit ? { styleFit } : {}), ...(settledMemory ? { settledMemory } : {}), ...(moves ? { moves } : {}), ...(halls ? { halls } : {}), ...(admission ? { admission } : {}), ...(finishes ? { finishes } : {}), ...(feuds ? { feuds } : {}), ...(promos ? { promos } : {}), ...(promoEnds ? { promoEnds } : {}), ...(starPowerRules ? { starPowerRules } : {}) });
     const difficulty: Difficulty = raw.difficulty === 'easy' || raw.difficulty === 'hard' ? raw.difficulty : 'standard';
     const plans = validPlans(raw.plans) ? raw.plans.map(({ result: _r, ...p }) => p) : [];
     const scripts = validScripts(raw.scripts) ? raw.scripts : [];
@@ -2265,8 +2267,8 @@ const thinTowns = (r: WeekReport): string[] => [...new Set(r.nights.filter((n) =
  * A run's own rules, as a choice to inherit (D160, D158): its pay rules (null: the legacy economy) and its style (null:
  * the legacy booker).
  */
-interface RunRules { economy: Economy | null; style: StyleChoice | null; /** The premise rules (D178). */ premises: boolean; /** The Presence rules (D178 slice 2). */ presence: boolean; /** The town rules (D182 release 2). */ townMemory: boolean; /** The style rules for the ring (D182 release 3). */ styleFit: boolean; /** The settled rules (D187), with the run's tuning. */ settledMemory: boolean | SettledTune; /** The move rules (D196). */ moves: boolean; /** The hall rules (D198), at the run's rate. */ halls: true | HallRate | null; /** The admission rules (D199). */ admission: boolean; /** The finishes rules (D207). */ finishes: boolean; /** The feud rules (D209). */ feuds: boolean; /** The promo rules (D211). */ promos: boolean; /** The promo ends (D218). */ promoEnds: boolean }
-const rulesOf = (w: Partial<Pick<World, 'economy' | 'style' | 'promotion' | 'premises' | 'presence' | 'townMemory' | 'styleFit' | 'settledMemory' | 'moves' | 'halls' | 'admission' | 'finishes' | 'feuds' | 'promos' | 'promoEnds'>> | null | undefined): RunRules => ({ economy: w?.economy ?? null, style: styleChoiceOf(w as World | undefined), premises: !!w?.premises, presence: !!w?.presence, townMemory: !!w?.townMemory, styleFit: !!w?.styleFit, settledMemory: settledTuneOf(w?.settledMemory) ?? false, moves: !!w?.moves, halls: hallRateOf(w?.halls), admission: !!w?.admission, finishes: !!w?.finishes, feuds: !!w?.feuds, promos: !!w?.promos, promoEnds: !!w?.promoEnds });
+interface RunRules { economy: Economy | null; style: StyleChoice | null; /** The premise rules (D178). */ premises: boolean; /** The Presence rules (D178 slice 2). */ presence: boolean; /** The town rules (D182 release 2). */ townMemory: boolean; /** The style rules for the ring (D182 release 3). */ styleFit: boolean; /** The settled rules (D187), with the run's tuning. */ settledMemory: boolean | SettledTune; /** The move rules (D196). */ moves: boolean; /** The hall rules (D198), at the run's rate. */ halls: true | HallRate | null; /** The admission rules (D199). */ admission: boolean; /** The finishes rules (D207). */ finishes: boolean; /** The feud rules (D209). */ feuds: boolean; /** The promo rules (D211). */ promos: boolean; /** The promo ends (D218). */ promoEnds: boolean; starPowerRules?: World['starPowerRules'] }
+const rulesOf = (w: Partial<Pick<World, 'economy' | 'style' | 'promotion' | 'premises' | 'presence' | 'townMemory' | 'styleFit' | 'settledMemory' | 'moves' | 'halls' | 'admission' | 'finishes' | 'feuds' | 'promos' | 'promoEnds' | 'starPowerRules'>> | null | undefined): RunRules => ({ economy: w?.economy ?? null, style: styleChoiceOf(w as World | undefined), premises: !!w?.premises, presence: !!w?.presence, townMemory: !!w?.townMemory, styleFit: !!w?.styleFit, settledMemory: settledTuneOf(w?.settledMemory) ?? false, moves: !!w?.moves, halls: hallRateOf(w?.halls), admission: !!w?.admission, finishes: !!w?.finishes, feuds: !!w?.feuds, promos: !!w?.promos, promoEnds: !!w?.promoEnds, ...(w?.starPowerRules ? { starPowerRules: w.starPowerRules } : {}) });
 /** The draft keeps the rules in force when it opened, including the pay rules on an older unfinished draft.
  * A restart or replay takes the original run's rules instead. Moves stay parked (D203). */
 function openingRules(def: ScenarioDef, oldDraft = false): RunRules {
@@ -2275,6 +2277,7 @@ function openingRules(def: ScenarioDef, oldDraft = false): RunRules {
     premises: STYLE_ON, presence: STYLE_ON, townMemory: STYLE_ON, styleFit: STYLE_ON, settledMemory: STYLE_ON,
     moves: false, halls: STYLE_ON ? true : null, admission: STYLE_ON, finishes: STYLE_ON, feuds: STYLE_ON,
     promos: STYLE_ON, promoEnds: STYLE_ON,
+    ...(def.drafts && !oldDraft && STYLE_ON ? { starPowerRules: 'walk-v1' as const } : {}),
   };
 }
 
@@ -2310,8 +2313,8 @@ function newGame(seed: number, drafted?: Drafted, inherit?: RunRules, started?: 
     try {
       const def = scenarioDef(setup.scenarioId) ?? ROAD;
       if (testId === null) { if (def === PROMOTION) { promoId = newPromotionId(); usePromotion(promoId); } else useStory(); }
-      const { economy, style, premises, presence, townMemory, styleFit, settledMemory, moves, halls, admission, finishes, feuds, promos, promoEnds } = inherit ?? openingRules(def);
-      const { world, scenario, drafted } = def.start(seed, C, drafted0 ? { drafted: drafted0 } : undefined, { ...(economy ? { economy } : {}), ...(def === ROAD && OPENING_DEV !== null ? { opening: OPENING_DEV } : {}), ...(def === PROMOTION ? { career: earnedFeatures(winsNow()) } : {}), tvOffers: true, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}), ...(styleFit ? { styleFit } : {}), ...(settledMemory ? { settledMemory } : {}), ...(moves ? { moves } : {}), ...(halls ? { halls } : {}), ...(admission ? { admission } : {}), ...(finishes ? { finishes } : {}), ...(feuds ? { feuds } : {}), ...(promos ? { promos } : {}), ...(promoEnds ? { promoEnds } : {}) });
+      const { economy, style, premises, presence, townMemory, styleFit, settledMemory, moves, halls, admission, finishes, feuds, promos, promoEnds, starPowerRules } = inherit ?? openingRules(def);
+      const { world, scenario, drafted } = def.start(seed, C, drafted0 ? { drafted: drafted0 } : undefined, { ...(economy ? { economy } : {}), ...(def === ROAD && OPENING_DEV !== null ? { opening: OPENING_DEV } : {}), ...(def === PROMOTION ? { career: earnedFeatures(winsNow()) } : {}), tvOffers: true, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}), ...(styleFit ? { styleFit } : {}), ...(settledMemory ? { settledMemory } : {}), ...(moves ? { moves } : {}), ...(halls ? { halls } : {}), ...(admission ? { admission } : {}), ...(finishes ? { finishes } : {}), ...(feuds ? { feuds } : {}), ...(promos ? { promos } : {}), ...(promoEnds ? { promoEnds } : {}), ...(starPowerRules ? { starPowerRules } : {}) });
       // The game being replaced is kept as a backup first; if it can't be, nothing is replaced (Codex, I141).
       const old = promoId ? null : readAuto();
       const kept = old ? backUp(old, heldBackups) : null;
@@ -8348,6 +8351,37 @@ function premiseStrip(a: string, b: string, weeks: number): HTMLElement | null {
 }
 /** A wrestler as the Roster board shows him (D125 E4). */
 interface RosterRow { r: OwnerRosterEntry; name: string; feud: string | null; slot: string | null; pay: number | null; out: boolean }
+function crowdMark(id: string): CrowdMark | undefined {
+  const world = game?.world;
+  if (!world?.starPowerRules || !world.promotion?.roster.includes(id)) return;
+  const mark = world.wrestlers[id]?.crowd?.mark;
+  return markStrength(mark, world.week, C) ? mark : undefined;
+}
+
+function powerCell(r: Pick<OwnerRosterEntry, 'id' | 'starPower'>): Child {
+  const value = String(Math.round(r.starPower)), mark = crowdMark(r.id);
+  if (!mark) return value;
+  const hot = mark.direction === 'hot';
+  const label = hot ? 'Hot with the crowd' : 'Cold with the crowd';
+  return h('span', { class: 'power-cell' }, value, ' ',
+    h('span', { class: `power-mark ${mark.direction}`, role: 'img', 'aria-label': label, title: label }, hot ? '↑' : '↓'));
+}
+
+function lately(id: string): HTMLElement | null {
+  const mark = crowdMark(id);
+  if (!mark) return null;
+  const { first, count, reason, opponent, direction } = mark;
+  const cause = {
+    classic: 'a bout that beat the forecast', upset: opponent ? `the upset of ${nameOf(opponent)}` : 'an upset',
+    home: 'a hometown bout', signature: 'a signature finish', back: 'a return to the ring',
+    wins: 'a winning streak', losses: 'a losing streak', stale: 'four weeks of heavy bookings', luck: '',
+  }[reason];
+  const nights = `${count === 1 ? 'One' : count} ${direction === 'hot' ? 'big' : 'quiet'} night${count === 1 ? '' : 's'}`;
+  const start = `${count === 1 ? 'in' : 'since'} ${weekLabel(first, false)}`;
+  return h('p', { id: 'card-lately', class: 'tf-lately' }, h('b', { class: 'tf-k' }, 'Lately'),
+    `${nights} ${start}${cause ? (count === 1 ? ', after ' : ', starting with ') + cause : ''}.`);
+}
+
 function rosterRows(): RosterRow[] | null {
   const desk = deskRoster();
   if (!desk) return null;
@@ -8650,7 +8684,7 @@ function talentScreen(): HTMLElement {
     { key: 'look', label: [ic('eye', 14), h('span', { class: 'th-word' }, 'Look')], name: 'Look', title: 'Look', cls: 'r', sort: g<T>('persona'), cell: (x) => grade(x.r.est.persona) },
     { key: 'pot', label: 'Potential', title: 'Potential: how good a wrestler can become, as your booker reads it, then progress: how close the wrestler is now (100: at the peak)', cls: 'r', missing: (x) => !potentialFor(x.r.id, game?.world, x.r), sort: (x, y) => potentialSortKey(potentialFor(x.r.id, game?.world, x.r) ?? NO_POT, level(), 'grade') - potentialSortKey(potentialFor(y.r.id, game?.world, y.r) ?? NO_POT, level(), 'grade'), cell: (x) => { const p = potentialFor(x.r.id, game?.world, x.r); return p ? h('b', { title: `${Cap(p.pace)}.` }, potentialText(p, level()).grade) : h('span', { class: 'note', title: 'Not yet scouted' }, '?'); } },
     { key: 'prog', label: 'Progress', title: 'Progress toward the wrestler\'s potential', cls: 'r wide-only', missing: (x) => !potentialFor(x.r.id, game?.world, x.r), sort: (x, y) => potentialSortKey(potentialFor(x.r.id, game?.world, x.r) ?? NO_POT, level(), 'progress') - potentialSortKey(potentialFor(y.r.id, game?.world, y.r) ?? NO_POT, level(), 'progress'), cell: (x) => { const p = potentialFor(x.r.id, game?.world, x.r); return p ? potentialText(p, level(), divOfId(x.r.id)).progress : '—'; } },
-    { key: 'star', label: [ic('spark', 14), h('span', { class: 'th-word' }, 'Star Power')], name: 'Star Power', title: 'Star Power', cls: 'r num', sort: (x, y) => x.r.starPower - y.r.starPower, cell: (x) => String(Math.round(x.r.starPower)) },
+    { key: 'star', label: [ic('spark', 14), h('span', { class: 'th-word' }, 'Star Power')], name: 'Star Power', title: 'Star Power', cls: 'r num', sort: (x, y) => x.r.starPower - y.r.starPower, cell: (x) => powerCell(x.r) },
     { key: 'record', label: 'Record', sort: (x, y) => ['trouble', 'doubts', 'reliable'].indexOf(x.r.record ?? 'doubts') - ['trouble', 'doubts', 'reliable'].indexOf(y.r.record ?? 'doubts'), cell: (x) => (x.r.record ? RECORD_SHORT[x.r.record] ?? x.r.record : '—') },
   ];
   // While the sandbox's opening allowance lasts (D135), a signing draws its charge from it and can't overdraw it.
@@ -8727,7 +8761,7 @@ function talentScreen(): HTMLElement {
       h('dl', { class: 'tp-facts' },
         fact('Style', styleShort(id)),
         fact('Ring · Talk · Look', `${grade(r.est.physicality)} · ${grade(r.est.storytelling)} · ${grade(r.est.persona)}`),
-        fact('Star Power', String(Math.round(r.starPower))),
+        fact('Star Power', powerCell(r)),
         row ? fact('This week', row.out ? h('span', { class: 'bad' }, statusWord(id, r.status)) : row.slot ?? 'Not on the cards') : null,
         row ? fact('Feud', row.feud ?? 'None') : null,
         !free && r.deal ? fact('Deal', dealText(r, true)) : null,
@@ -8784,7 +8818,7 @@ function talentScreen(): HTMLElement {
         title: (x) => (booked.has(x.r.id) ? h('span', { class: 'row', style: 'gap: 6px; flex-wrap: nowrap' }, wrestlerCell(x.r, x.name), mark('booked')) : wrestlerCell(x.r, x.name)),
         items: (x, on) => {
           const grades = gradeCols<RosterRow>().filter((c) => ['ring', 'talk', 'look', 'pot'].includes(c.key)).map((c) => ({ key: c.key, label: c.key === 'pot' ? 'Pot' : c.name ?? c.key, text: cellText(c.cell(x)) }));
-          const sp = { key: 'star', label: 'SP', text: String(Math.round(x.r.starPower)) };
+          const sp = { key: 'star', label: 'SP', text: cellText(powerCell(x.r)) };
           if (on.includes('short') && x.r.deal) return [{ key: 'deal', label: '', text: dealText(x.r, true) }, sp];
           const short = !!x.r.deal && shortOf(x.r.deal) !== 'no';
           return [{ key: 'side', label: '', text: cellText(sideCell(x.r, o)) }, ...grades, sp,
@@ -15353,6 +15387,7 @@ function wrestlerFile(id: string): HTMLElement {
           field('Billed from', pf.billedFrom, 'card-from'), field('Height', heightText(pf.heightIn), 'card-height'), field('Weight', `${pf.weightLb} lb`, 'card-weight')) : null,
         ((dl) => (dl && contractDue(dl.endsWeek, g.world.week + 1, g.world.wrestlers[id]?.status) ? h('p', { class: 'tf-note', id: 'card-contract' }, mark('contract', { week: wkNo(dl.endsWeek) })) : null))(r && 'deal' in r ? (r as OwnerRosterEntry).deal : undefined),
         att ? h('p', { class: 'tf-att', id: 'card-attraction' }, `${Cap(att.hook)} · ${g.world.wrestlers[id]!.status === 'departed' ? `${he.his} tour is over (weeks ${att.from}–${att.to})` : attractionDates(att, Math.max(g.world.week + 1, att.from))}`) : null)),
+    lately(id),
     background ? sec('card-biography', 'Personal biography', h('p', { class: 'tf-bio' }, background.story)) : null,
     pf ? sec('card-program', 'From the program',
       h('p', { class: 'tf-blurb' }, programCopy(pf.blurb)),
@@ -17260,6 +17295,21 @@ function callLeadView(r: WeekReport, id: string, part: 'all' | 'lead' | 'next' =
   if (part === 'next') return next ? h('div', { class: 'call-lead', id }, next) : null;
   return h('div', { class: 'call-lead', id }, r.call.lead.map((l, k) => h('p', { class: k ? 'note' : 'call-lead-first' }, k ? l : h('b', {}, l))), next);
 }
+function ringsideNotes(r: WeekReport, prefix: string): HTMLElement | null {
+  if (!r.crowd?.length) return null;
+  return h('section', { class: 'crowd-notes', 'aria-label': 'At ringside' },
+    h('h3', { class: 'fp-kicker' }, 'At ringside'),
+    r.crowd.map(({ day, matchId, line }, i) => {
+      const n = r.nights.find(x => x.day === day), m = n?.matches.find(x => x.id === matchId);
+      if (!n || !m) return null;
+      const result = m.winner ? `${m.winner} over ${m.winner === m.a ? m.b : m.a}` : `${m.a} vs ${m.b}`;
+      return h('div', { class: 'crowd-bout' },
+        h('div', {}, boutLink(r.week, matchId, `${prefix}-reaction-${i}`, result, day),
+          h('span', { class: 'note' }, ` · ${n.town}, ${nightLabel(r.week, day)}`)),
+        h('p', { class: 'crowd-reaction' }, line));
+    }));
+}
+
 function frontPage(r: WeekReport): HTMLElement {
   const home = game!.world.towns[0]?.name ?? HOME_TOWN;
   const big = r.nights.find((n) => n.kind !== 'loop');
@@ -17274,6 +17324,7 @@ function frontPage(r: WeekReport): HTMLElement {
     // The owner's calls on the first screen of the paper (D159): what he decided, and what came of it.
     callLines(r, true),
     recordLine(r),
+    ringsideNotes(r, 'paper'),
     big ? h('p', { class: 'fp-bill' }, h('button', { class: 'link', id: 'results-bill', onclick: () => openShow(r.week, 'results-bill') }, ic('ticket', 13), ((bl) => (bl && billChanges(bl, r).length ? 'Show File: the change of bill, the house and the clipping' : 'Show File: the bill, the house and the clipping'))(billOfWeek(r.week)))) : null,
     // The money sits with the headline. The week button owns the way on.
     h('div', { class: 'row fp-money' },
@@ -17399,6 +17450,7 @@ function weekReportPanel(r: WeekReport, final: boolean, prefix = 'night', paperA
     weekMoney(r, `${prefix}-week-money`),
     r.budget ? h('p', { class: 'note' }, `December budget ${r.budget.adjusted ? 'adjusted: now' : 'committed:'} ${dollars(r.budget.production)} production, ${dollars(r.budget.promotion)} promotion.`) : null,
     // The week's championship news, in an older week's report too (Codex R11).
+    paperAbove ? null : ringsideNotes(r, prefix),
     paperAbove ? null : titleLines(r, `${prefix}-title-lines`),
     paperAbove ? null : visitorLines(r, `${prefix}-visitor-lines`),
     paperAbove ? null : bidsLines(r, `${prefix}-bids-lines`),

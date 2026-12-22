@@ -26620,6 +26620,14 @@ async function checkNightWidths(page, size, count) {
     await ctx.setOffline(true);
     check(online && await see() && !errors.length, 'The offline worker returns all the visited finish drawings and both rooms');
   });
+  // 680. Only a new career takes the new Star Power rules.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page);
+    check((await saved(page)).world.starPowerRules === 'walk-v1' && !errors.length,
+      'Promotion Mode opens under the new Star Power rules');
+    await ctx.close();
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

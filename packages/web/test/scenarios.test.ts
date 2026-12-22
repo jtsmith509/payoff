@@ -521,3 +521,34 @@ describe('New Game, copy release 2', () => {
     expect(SANDBOX.victory).toEqual(['Each December, compare your year with the last. The run ends if the promotion folds.']);
   });
 });
+
+describe('I406 · the crowd on a new career', () => {
+  it('opts in both new drafts and leaves old drafts and all storylines alone', () => {
+    for (const def of [PROMOTION, SANDBOX]) {
+      const { world, drafted } = def.start(2, C, undefined, NEW_GAME);
+      expect(world.starPowerRules).toBe('walk-v1');
+      expect(def.start(2, C, { drafted }).world).not.toHaveProperty('starPowerRules');
+    }
+    for (const def of [ROAD, FIRST, CHANNEL6, VACANT, SATURDAYS, BIDS]) {
+      expect(def.start(2, C, undefined, NEW_GAME).world).not.toHaveProperty('starPowerRules');
+    }
+  });
+  it('prints only the two biggest swings, keyed to their exact show, including on rebuild', () => {
+    let { world } = PROMOTION.start(2, C, undefined, NEW_GAME);
+    for (let i = 0; i < 12; i++) {
+      const r = tick(world, { constants: C, hooks: DEFAULT_HOOKS });
+      const swings = (r.summary.reactions ?? []).filter(x => x.swing).sort((a, b) => b.swing!.size - a.swing!.size);
+      if (swings.length > 2) {
+        const lines = swings.slice(0, 2).map(x => ({ day: x.day, matchId: x.matchId, line: x.swing!.line }));
+        for (const mode of ['live', 'rebuild'] as const) {
+          const report = weekReport(world, r, mode);
+          expect(report.crowd).toEqual(lines);
+          for (const x of lines) expect(report.nights.find(n => n.day === x.day)?.matches.some(m => m.id === x.matchId)).toBe(true);
+        }
+        return;
+      }
+      world = r.world;
+    }
+    throw new Error('Expected a busy week at ringside');
+  });
+});
