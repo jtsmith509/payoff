@@ -498,6 +498,105 @@ const rosterPortraits = '#view-roster .pt svg';
 const flatRoster = page => page.$$eval(rosterPortraits, faces => faces.length >= 10 &&
   faces.every(s => s.querySelector('path') && !s.hasAttribute('data-portrait') && !s.querySelector('image')));
 
+/** Follow the actual crop into the recolouring canvas, then the transformed face onto the picture. */
+function watchFlashHeads() {
+  const source = new WeakMap();
+  window.__faces = [];
+  for (const type of [window.OffscreenCanvasRenderingContext2D, window.CanvasRenderingContext2D]) {
+    if (!type) continue;
+    const draw = type.prototype.drawImage;
+    type.prototype.drawImage = function (img, ...args) {
+      const result = draw.call(this, img, ...args);
+      const file = img.src?.match(/\/(flashes\/ink|finishes\/head)-(.+)\.[0-9a-f]{8}\.webp$/);
+      if (file) source.set(this.canvas, { ink: file[1] === 'flashes/ink', key: file[2], x: args[0], w: args[2] });
+      const face = source.get(img);
+      if (face && this.canvas.width === 720 && this.canvas.height === 432) {
+        const { a, b, c, d } = this.getTransform();
+        window.__faces.push({ ...face, det: a * d - b * c, live: this.canvas.id === 'ms-canvas' });
+      }
+      return result;
+    };
+  }
+}
+
+const flashCast = (head, build) => ({ head, build, id: head, trunks: '#1f3a6b' });
+const sladeInk = flashCast('abe-slade', 'heavy'), radfordInk = flashCast('flash-radford', 'light');
+const flashPair = (faces, a, b) => faces.length === 2 && faces.every(f => f.ink && f.det > 0)
+  && faces.some(f => f.key === a.head && f.x === 0) && faces.some(f => f.key === b.head && f.x >= f.w);
+async function flashSheet(browser, play, options = {}) {
+  const ctx = await browser.newContext({ viewport: { width: options.width ?? 720, height: 844 } });
+  try {
+    const page = await ctx.newPage(), errors = [];
+    page.on('pageerror', e => errors.push(String(e)));
+    await page.addInitScript(watchFlashHeads);
+    if (options.still) await page.addInitScript(() => localStorage.setItem('payoff-motion', 'off'));
+    if (options.block) await page.route(options.block, route => options.broken
+      ? route.fulfill({ status: 200, contentType: 'text/html', body: '<html></html>' })
+      : route.fulfill({ status: 404, body: '' }));
+    await page.goto(PAGE + '?sheet');
+    const render = (id, a = sladeInk, b = radfordInk, thin = false) => page.evaluate(async args => {
+      window.__faces = [];
+      const png = await window.__flashSheet.render(...args);
+      if (!png.startsWith('data:image/png;base64,') || png.length < 10000) throw new Error('Empty flash');
+      return window.__faces;
+    }, [id, a, b, thin]);
+    await play(render, page);
+    if (errors.length) throw new Error(errors.join('\n'));
+  } finally {
+    await ctx.close();
+  }
+}
+
+// The review sheet uses the built planner, loader and compositor. Stage the recorded submission
+// here because Slade does not have a deciding submission in a current game.
+const finishCasts = {
+  slam: ['m-heavy-37p-06', 'heavy', 'm-heavy-u30-06', 'heavy'],
+  knee: ['midnight-condor', 'light', 'flash-radford', 'light'],
+  decisive: ['w-strong-u30-01', 'strong', 'w-lean-u30-01', 'lean'],
+  tap: ['abe-slade', 'giant', 'flash-radford', 'light'],
+};
+async function reviewFinish(browser, kind, opts = {}) {
+  const [first, buildA, second, buildB] = finishCasts[kind];
+  const a = { head: first, build: buildA, id: 'winner', trunks: '#8d3729' };
+  const b = { head: second, build: buildB, id: 'opponent', trunks: '#273953' };
+  const view = opts.view ?? (kind === 'tap' ? 'result' : 'moment');
+  const id = kind + (view === 'result' ? '-2' : '-1');
+  const width = opts.width ?? 720;
+  const ctx = await browser.newContext({ viewport: { width, height: 800 } });
+  try {
+    const errors = [];
+    const page = await ctx.newPage();
+    page.on('pageerror', e => errors.push(String(e)));
+    if (opts.still) await page.addInitScript(() => localStorage.setItem('payoff-motion', 'off'));
+    let blocked = false;
+    if (opts.block) await page.route('**/finishes/pose-' + id + '-' + opts.block + '.*.webp', route => {
+      blocked = true;
+      return route.abort();
+    });
+    await page.goto(PAGE + '?sheet');
+    const input = { kind, a: opts.reverse ? b : a, b: opts.reverse ? a : b, house: opts.thin ? 'light' : 'strong', cage: !!opts.cage };
+    const { drawn, motion, visible } = await page.evaluate(async ({ input, view }) => {
+      const drawn = [];
+      const proto = window.CanvasRenderingContext2D.prototype, original = proto.drawImage;
+      proto.drawImage = function (image, ...args) {
+        if (image.src?.includes('/finishes/')) drawn.push([image.src.split('/').pop().split('.')[0], args[1]]);
+        return original.call(this, image, ...args);
+      };
+      try {
+        const painting = await window.__finishSheet.render(input, view, 1500);
+        if (!painting.ok) throw Error(painting.reason);
+        return { drawn, motion: document.documentElement.dataset.motion, visible: painting.url.length > 10000 };
+      } finally { proto.drawImage = original; }
+    }, { input, view });
+    const strip = view === 'hold' || id === 'tap-1' ? 'armbar' : id;
+    const rows = part => drawn.filter(([f]) => f === 'pose-' + strip + '-' + part).map(([, y]) => y).join();
+    const painting = drawn.some(([f]) => f === id) && drawn.every(([f]) => !f.startsWith('pose-'));
+    const complete = visible && !errors.length && (!opts.still || motion === 'off') && (!opts.block || blocked);
+    const matches = expected => complete && ['body', 'a', 'b'].every(part => rows(part) === expected);
+    return { drawn, matches, fallback: complete && painting };
+  } finally { await ctx.close(); }
+}
+
 async function fresh(browser, init, opts = {}) {
   // opts.intro: the opening plays, as for a visitor (check 450). opts.touch: a 390px phone with touch, for checks that tap (the UI polish pass). opts.coarse: a 1024px touch screen
   // that isn't a phone, so `(pointer: coarse)` holds at a desktop width (Version 227).
@@ -988,6 +1087,21 @@ async function oldPayDraft(page) {
   await page.reload();
   await page.click('#resume-draft');
   await page.waitForSelector('#draft-table');
+}
+// The actual opening promotion on territory 2. The first four papers include luck, repeat
+// reactions, an upset and a cold night. Play the decisions on the page in each independent check.
+async function walkPaper(page, weeks) {
+  await scratchRun(page);
+  for (let i = 0; i < weeks; i++) await playOfficeWeek(page);
+  await page.click('#see-results');
+  await page.raw.waitForSelector('#results-screen');
+  return (await saved(page)).reports.at(-1);
+}
+async function walkRoster(page) {
+  await page.click('#results-continue');
+  await page.click('#tab-roster');
+  await page.click('#talent-tab-roster');
+  await page.raw.waitForSelector('#roster-board');
 }
 async function scratchRun(page, { guide = false } = {}) {
   await page.click('#new-game');
@@ -3113,7 +3227,7 @@ async function checkNightWidths(page, size, count) {
       else break;
     }
     const h44 = await page.textContent('#week-headline');
-    check(/(took the whole series|went home without a win|could settle it|drew [\d,]+ on Monday)/.test(h41) && !/estimate/.test(h41) && /forecast/i.test(review) && closed && !/No forecast saved/.test(review) && folded
+    check(/(filled the hall in|came out in .+ the biggest crowd of the week|the week's best main event|drew [\d,]+ on Monday)/.test(h41) && !/estimate/.test(h41) && /forecast/i.test(review) && closed && !/No forecast saved/.test(review) && folded
       && /^Saturday in Port Quinlan: .* in the main event/.test(h44) && (refusal === null || /(loop card|big show|Lamplight Classic)/i.test(refusal) && /refused/.test(refusal)) && errors.length === 0,
       `ordinary weeks read as one headline (${h41.trim()}); the recap stands above last week's line; a big Saturday leads with the ring (${h44.slice(0, 90)}); a refusal names its card (${refusal ? refusal.replace(/\s+/g, ' ').slice(0, 60) : 'no refusal this run'})`);
     await ctx.close();
@@ -4054,7 +4168,7 @@ async function checkNightWidths(page, size, count) {
     const refusal = await page.textContent('#decision-lines').catch(() => '');
     // Under the finishes rules (D207) the booker's main event can be a falls match: the nights count goes with the
     // result, never after who took the first fall, which can differ from night to night.
-    check(/Your loop main event: .+ (beat .+|won [^;]+|went [^;]+|fought [^;]+) on all \w+ nights/.test(mine) && !/took the first fall on all/.test(mine) && /refused his loss: you changed the finish\. .+ beat .+/.test(refusal) && /(On Saturday|At the Classic), as booked: /.test(refusal) && errors.length === 0,
+    check(/Your loop main event: .+ (beat .+|won [^;]+|went [^;]+|fought [^;]+) (all week|both nights|each night it ran)/.test(mine) && !/took the first fall on all/.test(mine) && /refused his loss: you changed the finish\. .+ beat .+/.test(refusal) && /(On Saturday|At the Classic), as booked: /.test(refusal) && errors.length === 0,
       `the week's lines say what the owner's decisions changed (${mine.trim().slice(0, 150)} | ${refusal.trim().slice(0, 400)} | errors ${errors.length})`);
     await ctx.close();
   }
@@ -6375,7 +6489,7 @@ async function checkNightWidths(page, size, count) {
     const fin = await b.page.$$eval('#step-finish .step-opt', (els) => els.map((e) => ({ keys: [...e.querySelectorAll('.so-k')].map((k) => k.textContent.trim()), tops: [...e.querySelectorAll('.ft-cell')].map((k) => Math.round(k.getBoundingClientRect().right)) })));
     await b.ctx.close();
     const sameRows = fin.length >= 3 && fin.every((x) => x.keys.join('|') === 'Heat|Star Power|Crowd') && [0, 1, 2].every((i) => new Set(fin.map((x) => x.tops[i])).size === 1);
-    check(/Your calls/.test(first.text) && /Your loop main event: .+ (beat|won) .+ on all \w+ nights[^.]*\. Critic [\d.]+★ average( · (Below|Above) the booker's [\d.–]+★ estimate for the \w+-night average)?/.test(first.text) && !/allowing for|critic's stars vary/.test(first.text)
+    check(/Your calls/.test(first.text) && /Your loop main event: .+ (beat|won) .+ (all week|both nights|each night it ran)[^.]*\. Critic [\d.]+★ average( · (Below|Above) the booker's [\d.–]+★ estimate for the week's average)?/.test(first.text) && !/allowing for|critic's stars vary/.test(first.text)
       && /^Critic [\d.]+★ · booker's estimate ([\d.]+–[\d.]+★|about [\d.]+★) for one night$/.test(estimate) && first.before && first.lists === 1 && landed
       && /Usually keeps the booked finish\. He can still go off-script\./.test(pay) && /refused his loss: you changed the finish/.test(refusal[0] ?? '') && /Open bout/.test(refusal[0] ?? '')
       && sameRows && errors.length === 0 && b.errors.length === 0,
@@ -21887,12 +22001,12 @@ async function checkNightWidths(page, size, count) {
     const injury = await inspect();
     check(substitute === 'Lefty Logan vs Sam Hale' && tied.banner === 'Wrestling on the loop' && injury.banner === 'Sam Hale injured in the ring' && !injury.lead.includes(injury.banner),
       `a replacement opens the right bout, tied results have no leader and an injury gets the headline once (${JSON.stringify({ substitute, tie: tied.banner, injury: injury.banner })})`);
-    check(facts.banner.toUpperCase() === 'ROURKE DISQUALIFIED FIVE NIGHTS RUNNING'
-      && facts.lead === 'Lefty Logan took the whole series. All 4,000 seats were full in Port Quinlan, but only 142 fans came out in Lone Pine.'
-      && facts.strip === '6,648 paid · $14,958 gate · +$616 net' && facts.rows.includes('Critic · 2.5 stars on average')
+    check(/PORT QUINLAN/.test(facts.banner.toUpperCase()) && !/RUNNING|AGAIN|ANOTHER|TIMES/.test(facts.banner.toUpperCase())
+      && facts.lead === '4,000 filled the hall in Port Quinlan on Monday, the best house of the week, to see Lefty Logan win on a disqualification. It ended the same way at every stop on the loop; only 142 turned up in Lone Pine.'
+      && facts.strip === '6,648 paid · $14,958 gate · +$616 net' && /Critic · 2\.5★ (every night|average)/.test(facts.rows)
       && facts.feuds.includes('Feuds ended') && facts.feuds.includes('Hale and Boyle stopped working together.')
       && facts.cards.length === 5 && facts.cards[0] === 'Open Monday’s card in Port Quinlan' && night && focus && credit.includes('Stan’s pick') && !credit.includes('You approved')
-      && !facts.old && !/five nights running|whole series/i.test(sub.banner + sub.lead) && !problems.length && !errors.length,
+      && !facts.old && !/nights running|whole series|filled the hall/i.test(sub.banner + sub.lead) && !problems.length && !errors.length,
       `the Courier gives the real series, money and critic once, links every night and bout, and drops the streak for a substitute (${JSON.stringify({ facts, problems, night, focus, credit: credit.slice(0, 140), sub: sub.banner, errors })})`);
     await ctx.close();
   }
@@ -22288,6 +22402,159 @@ async function checkNightWidths(page, size, count) {
     check(!issues.length && !errors.length, `Arrow keys follow the sorted rows above a live draft tally (${JSON.stringify({ issues: issues.slice(0, 15), errors })})`);
     await ctx.close();
   }
+  // 740. Read a candidate before signing. Only the checkbox changes the draft.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.click('#new-game');
+    await page.click('#start-promotion');
+    await page.waitForSelector('#draft-table');
+    const pick = page.locator('#draft-pick-C0008');
+    const name = page.locator('#draft-table button.name[data-wrestler="C0008"]');
+    check(await name.count() === 1 && await name.evaluate(b => !b.closest('label')),
+      'Lefty Logan has a separate file button outside the pick label');
+    await pick.check();
+    const saved = await draftText(page), totals = await page.innerText('#draft-status');
+    check(!await page.isVisible('#file-dialog') && /15 picked/.test(totals), 'Checking Logan adds one pick without opening a file');
+    const terms = await page.innerText('#draft-terms-C0008');
+    await name.click();
+    await page.waitForSelector('#file-dialog[open] #dialog-title:focus');
+    const file = await page.evaluate(() => {
+      const dialog = document.querySelector('#file-dialog');
+      const read = id => dialog.querySelector('#card-' + id)?.textContent ?? '';
+      return { title: document.activeElement.textContent, tab: read('tab'), sections: [...dialog.querySelectorAll('section')].map(s => s.id),
+        bio: read('biography'), program: read('program'), view: read('assessment'), terms: read('terms'), text: dialog.innerText };
+    });
+    check(file.title === 'Lefty Logan' && file.tab.includes('Talent File') && file.bio.includes('tally clerk')
+      && file.program.length > 40 && !/tally clerk|Hal Logan/.test(file.program) && /Stan Colter says/.test(file.view)
+      && file.terms.includes(terms) && file.sections.join() === 'card-biography,card-program,card-assessment,card-terms'
+      && !/record|career history|recent results|milestones|signature move|Hal Logan|scouting estimates/i.test(file.text),
+      'The draft file has Logan’s biography, spectator copy, the booker’s first impression and the same asking terms as the row');
+    await page.click('#dialog-close');
+    await page.waitForSelector('#draft-table button.name:focus');
+    check(await name.evaluate(b => b === document.activeElement) && await pick.isChecked()
+      && await draftText(page) === saved && await page.innerText('#draft-status') === totals && !errors.length,
+      'Close returns to Logan with the pick, weekly cost and points unchanged');
+    await pick.uncheck();
+    check(!await page.isVisible('#file-dialog') && /14 picked/.test(await page.innerText('#draft-status')),
+      'The checkbox still removes a pick after reading the file');
+    await ctx.close();
+  }
+
+  // 741. A scrolled phone draft stays put when the owner closes the file, presses Escape or swipes Back.
+  {
+    for (const width of [390, 320, 430]) {
+      const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
+      await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
+      await page.emulateMedia({ colorScheme: width === 320 ? 'light' : 'dark' });
+      await page.tap('#new-game');
+      await page.tap('#start-promotion');
+      await page.waitForSelector('#draft-table');
+      await page.tap('#draft-sort-name');
+      await page.evaluate(() => document.fonts.ready);
+      const name = page.locator('#draft-table button.name[data-wrestler="C0028"]');
+      await name.evaluate(b => b.scrollIntoView({ block: 'center' }));
+      const state = () => page.evaluate(() => JSON.stringify({
+        y: window.scrollY, rows: [...document.querySelectorAll('#draft-table input')].map(x => [x.id, x.checked]),
+        totals: document.querySelector('#draft-status').innerText, saved: localStorage.getItem('payoff-roster-draft'),
+      }));
+      const before = await state();
+      for (const close of ['Close', 'Escape', 'Back']) {
+        await name.tap();
+        await page.waitForSelector('#file-dialog[open] #dialog-title:focus');
+        const fits = await page.$eval('#file-dialog', dlg => {
+          const box = dlg.getBoundingClientRect();
+          dlg.scrollTop = dlg.scrollHeight;
+          const close = dlg.querySelector('#dialog-close').getBoundingClientRect();
+          return box.width === window.innerWidth && box.height === window.innerHeight && dlg.scrollWidth <= dlg.clientWidth
+            && close.top >= 0 && close.height >= 44 && close.bottom <= window.innerHeight
+            && dlg.querySelector('#card-biography p').textContent.length > 100
+            && dlg.querySelector('#card-terms').getBoundingClientRect().bottom <= window.innerHeight + 1;
+        });
+        check(fits, 'The full-width phone file has a generated biography, reachable terms and a pinned Close at ' + width + 'px');
+        if (close === 'Back') await page.goBack();
+        else if (close === 'Escape') await page.keyboard.press('Escape');
+        else await page.tap('#dialog-close');
+        await page.waitForFunction(() => !window.history.state?.payoffDepth && document.activeElement.matches('#draft-table button.name'));
+        const visible = await name.evaluate(b => {
+          const row = b.closest('tr').getBoundingClientRect(), foot = document.querySelector('.draft-foot').getBoundingClientRect();
+          return document.activeElement === b && row.top >= 0 && row.bottom <= foot.top + 1
+            && foot.bottom <= window.innerHeight + 1 && document.documentElement.scrollWidth <= window.innerWidth;
+        });
+        check(visible && await state() === before && !errors.length,
+          close + ' keeps the same name, sorted rows, picks and visible totals at ' + width + 'px');
+      }
+      await ctx.close();
+    }
+  }
+
+  // 742. The file is one Tab from the pick. Arrow keys still follow the displayed order.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#start-promotion');
+    await page.click('#draft-sort-name');
+    const ids = await page.$$eval('#draft-table input', xs => xs.map(x => x.id));
+    await page.focus('#draft-title');
+    const active = () => page.evaluate(() => document.activeElement.id);
+    await page.keyboard.press('ArrowDown');
+    const first = await active();
+    await page.keyboard.press('End');
+    const last = await active();
+    await page.keyboard.press('Tab');
+    const name = await page.evaluate(() => document.activeElement.dataset.wrestler);
+    const saved = await draftText(page), totals = await page.innerText('#draft-status');
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('#file-dialog[open] #dialog-title:focus');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#draft-table button.name:focus');
+    check(first === ids[0] && last === ids.at(-1) && 'draft-pick-' + name === last
+      && await page.evaluate(() => document.activeElement.dataset.wrestler) === name
+      && await draftText(page) === saved && await page.innerText('#draft-status') === totals,
+      'Escape from the keyboard-opened file keeps the last name and the entire draft');
+    await page.keyboard.press('Shift+Tab');
+    const picked = await page.isChecked('#' + last);
+    await page.keyboard.press('Space');
+    const changed = await page.isChecked('#' + last);
+    await page.keyboard.press('ArrowUp');
+    const previous = await active();
+    await page.keyboard.press('Home');
+    check(picked !== changed && previous === ids.at(-2) && await active() === first && !errors.length,
+      'Shift+Tab returns to the checkbox for Space, Up and Home in the sorted list');
+    await ctx.close();
+  }
+
+  // 743. Everyone normally gets a biography. Supply a blank cast story in this visit only.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const html = fs.readFileSync(path.join(__dirname, '../dist/site/index.html'), 'utf8');
+    const blank = html.replace(/The Logan children[^"]+handbill\./, '');
+    deployment = { html: blank };
+    try { await page.reload(); } finally { deployment = null; }
+    await page.click('#new-game');
+    await page.click('#start-promotion');
+    await page.click('#draft-table button.name[data-wrestler="C0008"]');
+    await page.waitForSelector('#file-dialog[open]');
+    check(html !== blank && !await page.locator('#card-biography').count()
+      && await page.locator('#file-dialog section').evaluateAll(xs => xs.map(x => x.id).join()) === 'card-program,card-assessment,card-terms'
+      && !errors.length, 'Without a biography the program follows the billing with no empty heading');
+    await ctx.close();
+  }
+
+  // 744. A resumed allowance draft still quotes the opening guarantee and the charge against the allowance.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await resumeDraft245(page);
+    const saved = await draftText(page);
+    const name = page.locator('#draft-table button.name').first();
+    const charge = await name.evaluate(b => b.closest('tr').querySelector('td:nth-child(3) .num').textContent.trim());
+    await name.click();
+    const terms = await page.innerText('#card-terms');
+    check(terms.includes(charge) && /allowance/i.test(terms) && /\$[\d,]+ a week/.test(terms)
+      && await draftText(page) === saved && !errors.length, 'An older draft quotes its own asking terms and stays in its saved format');
+    await ctx.close();
+  }
+
   // 339. The fifth bout, two faces. See the warning during the choice and while editing a length.
   {
     const { ctx, page, errors } = await fresh(browser);
@@ -22407,7 +22674,7 @@ async function checkNightWidths(page, size, count) {
     const text = () => page.$$eval('#fp-nights .fp-bout', rows => rows.map(row => row.innerText.replace(/\s+/g, ' ')));
     const rows = await text();
     if (rows.length !== 2 || !/Becker.*Mercer.*clean three times.*by DQ/.test(rows[0]) || !rows[0].includes('3 of 4 rated')
-      || !/Zaitsev.*Zane.*clean four times.*3.5 stars on average.*1.10 → 1.32/.test(rows[1])
+      || !/Zaitsev.*Zane.*clean all week.*3\.5★ every night.*1.10 → 1.32/.test(rows[1])
       || await page.locator('#fp-nights .night-link').count() !== 4) issues.push(rows);
     for (const colorScheme of ['light', 'dark']) for (const width of [320, 390, 430]) {
       await page.emulateMedia({ colorScheme });
@@ -23713,9 +23980,9 @@ async function checkNightWidths(page, size, count) {
   {
     const { ctx, page, errors } = await toShowRun(browser, { muted: true, viewport: { width: 390, height: 844 } });
     await showUp(page);
-    await page.evaluate(() => {
+    const flashData = JSON.parse(nodeUnpack(await page.textContent('#flash-data')));
+    await page.evaluate((bursts) => {
       window.__lift = [];
-      const bursts = Object.values(JSON.parse(document.getElementById('flash-data').textContent).frames).map(f => f.burst).filter(Boolean);
       window.__burst = false;
       const draw = window.CanvasRenderingContext2D.prototype.drawImage;
       window.CanvasRenderingContext2D.prototype.drawImage = function (img, ...args) {
@@ -23726,7 +23993,7 @@ async function checkNightWidths(page, size, count) {
       };
       window.__shook = false;
       document.addEventListener('animationstart', e => { if (e.animationName === 'ms-hit') window.__shook = true; });
-    });
+    }, Object.values(flashData.frames).map(f => f.burst).filter(Boolean));
     await page.waitForFunction(() => document.querySelector('#ms-result')?.textContent, null, { timeout: 30000 });
     await page.waitForTimeout(1100);
     const view = await page.evaluate(() => [document.querySelector('#ms-bout')?.textContent, new Set(window.__lift).size, window.__shook, window.__burst]);
@@ -26524,6 +26791,9 @@ async function checkNightWidths(page, size, count) {
     await tradeDraft(page);
     const terms = await draftPrices(page);
     check(Object.keys(terms).length === 28 && terms.C0028.includes('$283 a week · 5.63 points') && terms.C0028.includes('Took $95 less for +0.95 points'), 'The draft shows the lower guarantee, higher points and the exchange');
+    await page.click('#draft-table button.name[data-wrestler="C0028"]');
+    await page.waitForSelector('#file-dialog[open] #card-terms');
+    check((await page.textContent('#card-terms')).includes(terms.C0028), 'The draft Talent File quotes the same guarantee, points and trade as the row');
     await ctx.close();
   }
   // 641. A higher guarantee costs points.
@@ -26729,7 +26999,7 @@ async function checkNightWidths(page, size, count) {
     const after = await saved(page);
     const same = require('node:util').isDeepStrictEqual;
     check(before.log.length > 0 && after.run.rebuilt === '0.16.0' && after.drafted.careerRecord.openingPay === 'trade-v1'
-      && same(before.world, after.world) && same(before.log, after.log) && !errors.length, 'Rebuilding a played week keeps all deals, decisions and world state');
+      && after.world.starPowerRules === 'walk-v1' && same(before.world, after.world) && same(before.log, after.log) && !errors.length, 'Rebuilding a played week keeps all deals, decisions and world state');
     await ctx.close();
   }
   // 658. Draft terms and the trade fit on small phones.
@@ -26754,6 +27024,632 @@ async function checkNightWidths(page, size, count) {
     const g = await saved(page), deal = g.world.wrestlers.C0004.deal;
     check(g.world.economy.version === 1 && deal.guarantee === 10400 && deal.points === 1.818 && g.world.promotion.roster.every(id => !('traded' in g.world.wrestlers[id].deal)) && !errors.length, 'Channel 6 retains the original guarantee and share weights');
     await ctx.close();
+  }
+  // 660. A fresh Home shows the first stop while the painting is in flight, even if it never arrives.
+  for (const fail of [false, true]) {
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
+    let release;
+    const held = new Promise(resolve => { release = resolve; });
+    let requests = 0;
+    await page.route('**/scenes/road.*.webp', async route => {
+      requests++;
+      await held;
+      return fail ? route.abort() : route.continue();
+    });
+    await openPortraitGame(page);
+    const photo = page.locator('#home .big-panel .home-road');
+    const state = () => photo.evaluate(el => ({
+      dark: getComputedStyle(el).backgroundColor, height: el.offsetHeight,
+      words: el.querySelector('.scene-words')?.textContent,
+      image: el.querySelector('image')?.getAttribute('href') ?? null,
+    }));
+    const before = await state();
+    const failed = fail && page.waitForEvent('requestfailed', r => r.url().includes('/scenes/road.'));
+    release();
+    if (failed) await failed;
+    else await photo.locator('image').waitFor();
+    const after = await state();
+    check(requests === 1 && before.dark === 'rgb(16, 25, 43)' && !before.image && before.words === 'MONDAY · PORT QUINLAN'
+      && before.height === after.height && before.words === after.words && (fail ? !after.image : /^scenes\/road\.[a-f0-9]{8}\.webp$/.test(after.image))
+      && !errors.length, 'The route is readable on dark ground before the road ' + (fail ? 'fails' : 'arrives without shifting Home') + ' ' + JSON.stringify({ before, after, requests, errors }));
+    await ctx.close();
+  }
+  // 661. Check the painted rim as well as the words at every panel width, including the one-column maximum.
+  for (const pair of [false, true]) {
+    const { ctx, page, errors } = await fresh(browser);
+    await openPortraitGame(page);
+    if (pair) await openFaceOff(page);
+    await page.raw.waitForSelector('#home .home-road image');
+    const sizes = [];
+    for (const width of [320, 390, 430, 760, 761, 1000, 1001, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const result = await page.locator('#home .big-panel').evaluate((panel, width) => {
+        const road = panel.querySelector('.home-road'), words = road.querySelector('.scene-words'), svg = words.ownerSVGElement;
+        const heading = document.createRange();
+        heading.selectNodeContents(panel.querySelector('.big-night'));
+        const fits = () => {
+          const frame = road.getBoundingClientRect(), label = words.getBoundingClientRect(), title = heading.getBoundingClientRect();
+          // The enamel rim occupies x 485..753, y 34..92 on the original 800 × 192 grid.
+          const map = svg.getScreenCTM();
+          const start = new window.DOMPoint(485 / 4, 34 / 4).matrixTransform(map), end = new window.DOMPoint(753 / 4, 92 / 4).matrixTransform(map);
+          const busts = [...panel.querySelectorAll('.fo-bust')];
+          return start.x >= frame.left && end.x <= frame.right && start.y >= frame.top && end.y <= frame.bottom
+            && label.left > start.x && label.right < end.x && label.top > start.y && label.bottom < end.y
+            && (title.right <= start.x || title.bottom <= start.y) && label.height >= 16
+            && busts.every(b => b.getBoundingClientRect().top >= end.y);
+        };
+        const size = { width, panel: panel.offsetWidth, height: panel.offsetHeight, picture: road.offsetHeight,
+          ok: fits() && document.documentElement.scrollWidth <= width && words.textContent === 'MONDAY · PORT QUINLAN' };
+        // Exercise continuous CSS sizing in both layouts without waiting for hundreds of frame redraws.
+        if (width === 760 || width === 1000) {
+          for (let w = width === 760 ? 288 : 575; w <= size.panel; w++) {
+            panel.style.width = w + 'px';
+            if (!fits()) { size.badWidth = w; break; }
+          }
+          panel.style.removeProperty('width');
+        }
+        return size;
+      }, width);
+      sizes.push(result);
+    }
+    check(sizes.every(s => s.ok && !s.badWidth && (pair || s.width <= 760 || s.height === 400)) && (pair || Math.abs(sizes[1].picture - 133) <= 1)
+      && sizes[5].panel === 968 && !errors.length, 'Home keeps the sign and first stop whole from 320 px through the widest panel '
+      + (pair ? 'above the portraits ' : 'with 133 px of picture at 390 px ') + JSON.stringify(sizes));
+    await ctx.close();
+  }
+  // 662. A promotion starts on a Tuesday. The sign follows the calendar and the saved towns.
+  {
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
+    await scratchRun(page);
+    await toWeek(page);
+    const text = await page.locator('#home .home-road .scene-words').textContent();
+    const game = await saved(page);
+    check(text === 'TUESDAY · ' + game.world.towns[1].name.toUpperCase() && !errors.length,
+      'The January 1 opener points to Tuesday’s town instead of Monday’s ' + text);
+    await ctx.close();
+  }
+  // 663. December on the loop. Both views use snow and the two transparent layers move as one, or park with Motion off.
+  for (const still of [false, true]) {
+    const { ctx, page, errors } = await fresh(browser, still ? () => localStorage.setItem('payoff-motion', 'off') : undefined);
+    await openPortraitGame(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#play-ahead summary');
+    await page.selectOption('#play-target', '49');
+    await page.click('#play-go');
+    await page.waitForSelector('#recap', { timeout: 120000 });
+    await toWeek(page);
+    await page.raw.waitForSelector('#week-turn .road-scene.painted');
+    const result = await page.evaluate(async () => {
+      const home = document.querySelector('#home .home-road'), turn = document.querySelector('#week-turn .road-scene');
+      const car = turn.querySelector('.rd-car'), layers = [...car.querySelectorAll('image')];
+      const anim = car.getAnimations()[0];
+      const x = () => layers.map(i => i.getScreenCTM().e);
+      const at = ms => { if (anim) { anim.pause(); anim.currentTime = ms; } return x(); };
+      const start = at(0), mid = at(400), end = at(800);
+      const images = [home.querySelector('image'), ...turn.querySelectorAll('image')].map(i => i.getAttribute('href'));
+      const loaded = await Promise.all(images.map(src => { const im = new Image(); im.src = src; return im.decode().then(() => im.naturalWidth === 1500 && im.naturalHeight === 360); }));
+      return { images, loaded, words: home.querySelector('.scene-words').textContent, start, mid, end, motion: !!anim };
+    });
+    const { images, loaded, words, start, mid, end, motion } = result;
+    check(images[0] === images[1] && images[0].includes('/road-snow.') && images[2].includes('/road-beam.') && images[3].includes('/road-car.')
+      && loaded.every(Boolean) && words === 'MONDAY · PORT QUINLAN' && motion !== still && [start, mid, end].every(pair => pair[0] === pair[1])
+      && (still ? start[0] === end[0] : start[0] < mid[0] && mid[0] < end[0]) && !errors.length,
+      'December shows the snowy road and first stop. The car and beam ' + (still ? 'stay parked with Motion off' : 'drive in together') + ' ' + JSON.stringify(result));
+    await ctx.close();
+  }
+  // 664. All four road files are available to offline play under their shipped names.
+  {
+    const site = path.join(__dirname, '../dist/site');
+    const files = fs.readdirSync(path.join(site, 'scenes')).filter(file => /^road[.-]/.test(file));
+    const blob = fs.readFileSync(path.join(site, 'sw.js'), 'utf8').match(/"([A-Za-z0-9+/=]{1000,})"/)[1];
+    const paths = require('node:zlib').gunzipSync(require('node:buffer').Buffer.from(blob, 'base64')).toString().split('\n');
+    check(files.length === 4 && files.every(file => /^road(-snow|-car|-beam)?\.[a-f0-9]{8}\.webp$/.test(file) && paths.includes('/scenes/' + file)),
+      'The worker lists only the four hashed road copies for offline play');
+  }
+  // 620. The strike in the full house.
+  await flashSheet(browser, async render => {
+    check(flashPair(await render('strike'), sladeInk, radfordInk), 'The strike shows Slade and Radford in ink above the guard');
+  });
+  // 621. The lockup in a thin house.
+  await flashSheet(browser, async render => {
+    check(flashPair(await render('lockup', sladeInk, radfordInk, true), sladeInk, radfordInk), 'The lockup keeps both faces in ink in a thin house');
+  });
+  // 622. The working hold.
+  await flashSheet(browser, async render => {
+    check(flashPair(await render('hold'), sladeInk, radfordInk), 'Slade holds Radford with both wrestlers drawn in ink');
+  });
+  // 623. The approved pin.
+  await flashSheet(browser, async render => {
+    check(flashPair(await render('nearfall'), sladeInk, radfordInk), 'Both faces at the count of two are inked beside the referee');
+  });
+  // 624. The same two faces on the comeback.
+  await flashSheet(browser, async render => {
+    check(flashPair(await render('comeback'), sladeInk, radfordInk), 'The comeback carries both inked faces across from the pin');
+  });
+  // 625. At the ropes.
+  await flashSheet(browser, async render => {
+    check(flashPair(await render('cheat'), sladeInk, radfordInk), 'The referee looks away from two inked wrestlers at the ropes');
+  });
+  // 626. A reversal changes the view as well as the participant.
+  await flashSheet(browser, async render => {
+    check(flashPair(await render('nearfall', radfordInk, sladeInk), radfordInk, sladeInk), 'Radford covers Slade with the other view of each face');
+  });
+  // 627. A shared pool portrait still needs two different source rectangles.
+  await flashSheet(browser, async render => {
+    const a = flashCast('m-heavy-u30-04', 'heavy');
+    check(flashPair(await render('strike', a, { ...a, id: 'another' }), a, a), 'A shared portrait faces inward on each side without a flip');
+  });
+  // 628. Two women in the lockup, on the narrow phone.
+  await flashSheet(browser, async render => {
+    const a = flashCast('w-lean-u30-02', 'lean'), b = flashCast('w-strong-u30-01', 'strong');
+    check(flashPair(await render('lockup', a, b), a, b), 'Both women keep their own portrait key and angle on the phone');
+  }, { width: 320 });
+  // 629. Two masks.
+  await flashSheet(browser, async render => {
+    const a = flashCast('midnight-condor', 'light'), b = flashCast('m-giant-any-mask-01', 'giant');
+    check(flashPair(await render('comeback', a, b), a, b), 'The Condor and the giant wear their own masks on the comeback');
+  }, { width: 430 });
+  // 630. One ink file returns 404.
+  await flashSheet(browser, async render => {
+    const faces = await render('nearfall');
+    check(faces.length === 2 && faces.some(f => !f.ink && f.key === sladeInk.head)
+      && faces.some(f => f.ink && f.key === radfordInk.head && f.x > 0), 'A missing Slade strip leaves Slade’s painted face and Radford in ink');
+  }, { block: '**/flashes/ink-abe-slade.*' });
+  // 631. Single-page hosting may return HTML with status 200 for a missing WebP.
+  await flashSheet(browser, async render => {
+    const faces = await render('strike');
+    check(faces.length === 2 && faces.some(f => !f.ink && f.key === radfordInk.head)
+      && faces.some(f => f.ink && f.key === sladeInk.head && f.x === 0), 'An unreadable Radford strip falls back to Radford alone');
+  }, { block: '**/flashes/ink-flash-radford.*', broken: true });
+  // 632. Both painted cut-outs still work.
+  await flashSheet(browser, async render => {
+    const faces = await render('hold');
+    check(faces.length === 2 && faces.every(f => !f.ink && f.det > 0) && [sladeInk, radfordInk].every(p => faces.some(f => f.key === p.head)),
+      'The working hold keeps the actual pair when neither ink file loads');
+  }, { block: '**/flashes/ink-*' });
+  // 633. Do not make a good inked pair wait for its fallback.
+  await flashSheet(browser, async render => {
+    check(flashPair(await render('cheat'), sladeInk, radfordInk), 'Missing painted heads cannot hide a ready pair in ink');
+  }, { block: '**/finishes/head-*' });
+  // 634. Motion off. Hold the drawing just as the review sheets do. Check 234 covers skipping the timed show.
+  await flashSheet(browser, async (render, page) => {
+    const still = await page.evaluate(async args => {
+      const first = await window.__flashSheet.render(...args);
+      await new Promise(resolve => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)));
+      return document.documentElement.dataset.motion === 'off' && first === await window.__flashSheet.render(...args);
+    }, ['nearfall', sladeInk, radfordInk]);
+    check(still && flashPair(await render('nearfall'), sladeInk, radfordInk), 'Motion off holds the same pin in ink at phone width');
+  }, { still: true, width: 390 });
+  // 635. No reflection at any of the manifest's turns.
+  await flashSheet(browser, async render => {
+    let correct = true;
+    for (const build of ['light', 'heavy', 'giant', 'lean', 'strong']) {
+      const women = build === 'lean' || build === 'strong';
+      const a = flashCast(women ? 'w-lean-30s-01' : 'lefty-logan', build);
+      const b = flashCast(women ? 'w-strong-any-mask-01' : 'm-heavy-any-mask-01', build);
+      for (const id of ['strike', 'hold', 'lockup', 'comeback', 'cheat', 'nearfall']) {
+        if (!flashPair(await render(id, a, b), a, b)) correct = false;
+      }
+    }
+    check(correct, 'All 60 placements in the six wide pictures keep the right face and a positive transform');
+  });
+  // 636. The seven close shots have no place for a head.
+  await flashSheet(browser, async (render, page) => {
+    const crops = [];
+    for (const id of ['bell', 'chop', 'mat', 'count', 'crowd', 'crowd-hush', 'crowd-two']) crops.push(...await render(id));
+    check(!crops.length && !await page.evaluate(() => window.performance.getEntriesByType('resource').some(e => e.name.includes('/flashes/ink-'))),
+      'Inserts neither draw nor fetch portrait strips');
+  });
+  // 637. The worker stores each strip on first use. Reload and draw from the offline store.
+  await withOffline(browser, async (page, ctx, errors) => {
+    await page.reload(); // Let the controlling worker store the page as well as the art.
+    await page.goto(PAGE + '?sheet');
+    const args = ['nearfall', sladeInk, radfordInk];
+    const before = await page.evaluate(a => window.__flashSheet.render(...a), args);
+    const stored = await storedWhen(page, async () => {
+      const keys = await (await window.caches.open('payoff-art')).keys();
+      return ['abe-slade', 'flash-radford'].every(k => keys.some(r => r.url.includes('/flashes/ink-' + k + '.')));
+    });
+    const replay = [];
+    page.on('response', r => { if (r.fromServiceWorker() && r.url().includes('/flashes/ink-')) replay.push(r.url()); });
+    await ctx.setOffline(true);
+    await page.goto(rootAddress() + 'index.html?sheet');
+    const after = await page.evaluate(a => window.__flashSheet.render(...a), args);
+    check(stored && new Set(replay).size === 2 && before === after && !errors.length, 'The same inked pin draws from the offline worker with both head strips');
+  });
+  // 638. Saturday uses the strips on the live match canvas.
+  {
+    const { ctx, page, errors } = await toShowRun(browser, { muted: true, beforeFinish: page => page.evaluate(watchFlashHeads) });
+    await showUp(page);
+    const ink = await page.waitForFunction(() => window.__faces.some(f => f.live && f.ink && f.det > 0), null, { timeout: 30000 }).then(() => true, () => false);
+    check(ink && !errors.length, 'Saturday draws an inked head on the live match canvas');
+    await ctx.close();
+  }
+  // 639. Lose just the Condor’s ink in the first bout. Keep the opponent in ink.
+  {
+    const { ctx, page, errors } = await toShowRun(browser, { muted: true, beforeFinish: async page => {
+      await page.route('**/flashes/ink-midnight-condor.*', r => r.abort());
+      await page.evaluate(watchFlashHeads);
+    } });
+    await showUp(page);
+    const mixed = await page.waitForFunction(() => window.__faces.some((f, i, all) => {
+      const other = all[i + 1];
+      return f.live && other?.live && [f, other].some(p => !p.ink && p.key === 'midnight-condor')
+        && [f, other].some(p => p.ink && p.key !== 'midnight-condor');
+    }), null, { timeout: 30000 }).then(() => true, () => false);
+    check(mixed && !errors.length, 'Saturday keeps the Condor’s painted mask beside the opponent in ink when the strip is blocked');
+    await ctx.close();
+  }
+  // 580. The two heavyweights turn through the slam at phone width.
+  check((await reviewFinish(browser, 'slam', { width: 320 })).matches('0,432,864'),
+    'The thrower lifts, releases and lands the slam with both faces in place');
+  // 581. The mask stays with the wrestler dropping the knee.
+  check((await reviewFinish(browser, 'knee', { width: 390 })).matches('0,432,864'),
+    'The Midnight Condor drops a knee across Radford in three drawings');
+  // 582. The decision in the women’s division.
+  check((await reviewFinish(browser, 'decisive', { width: 430 })).matches('0,432,864'),
+    'The referee signals the bell over the right pair in the women’s division');
+  // 583. The decision on a recorded submission.
+  check((await reviewFinish(browser, 'tap')).matches('0,432,864'),
+    'Slade’s wrist rises while Radford sits up with the hurt arm');
+  // 584. Reverse the heavyweights.
+  check((await reviewFinish(browser, 'slam', { reverse: true })).fallback,
+    'A different thrower keeps the original slam painting');
+  // 585. Radford gets the fall.
+  check((await reviewFinish(browser, 'knee', { reverse: true })).fallback,
+    'A knee by Radford never puts the Condor on top');
+  // 586. Reverse the women’s decision.
+  check((await reviewFinish(browser, 'decisive', { reverse: true })).fallback,
+    'The lean winner keeps the original decision painting');
+  // 587. The opposite submission.
+  check((await reviewFinish(browser, 'tap', { reverse: true })).fallback,
+    'A submission by Radford never raises Slade’s hand');
+  // 588. Block the thrower’s face.
+  check((await reviewFinish(browser, 'slam', { block: 'a' })).fallback,
+    'A missing face leaves a complete painted slam');
+  // 589. Block the receiving wrestler’s face.
+  check((await reviewFinish(browser, 'knee', { block: 'b' })).fallback,
+    'A missing Radford leaves the whole painted knee drop');
+  // 590. Block the body strip.
+  check((await reviewFinish(browser, 'decisive', { block: 'body' })).fallback,
+    'A missing body leaves the painted decision with no stray head');
+  // 591. Block just the clothing.
+  check((await reviewFinish(browser, 'tap', { block: 'kit-b' })).fallback,
+    'Even one missing kit leaves the painted submission result intact');
+  // 592. Motion off at the throw.
+  check((await reviewFinish(browser, 'slam', { still: true })).matches('432'),
+    'Motion off holds the single thigh grip');
+  // 593. Motion off at the knee.
+  check((await reviewFinish(browser, 'knee', { still: true })).matches('432'),
+    'Motion off holds the knee on the chest');
+  // 594. Motion off at the decision.
+  check((await reviewFinish(browser, 'decisive', { still: true })).matches('432'),
+    'Motion off holds the signal for the bell');
+  // 595. Motion off after the submission.
+  check((await reviewFinish(browser, 'tap', { still: true })).matches('864'),
+    'Motion off holds the winner’s wrist overhead');
+  // 596. The working hold stops before the tap.
+  {
+    const hold = await reviewFinish(browser, 'tap', { view: 'hold' });
+    check(hold.matches('0,432') && !hold.drawn.some(([f]) => f.startsWith('pose-tap-2-')),
+      'In a working hold Radford reaches and the referee watches without a tap or a raised wrist');
+  }
+  // 597. Only the recorded submission reaches the third hold position.
+  check((await reviewFinish(browser, 'tap', { view: 'moment' })).matches('0,432,864'),
+    'On a deciding submission the reach ends in a tap before the separate decision');
+  // 598. A thin house and a cage.
+  {
+    const { matches, drawn } = await reviewFinish(browser, 'knee', { thin: true, cage: true });
+    check(matches('0,432,864') && drawn.filter(([f]) => f === 'pose-ink-thin').length === 3
+      && drawn.filter(([f]) => f === 'cage').length === 3 && drawn.at(-1)[0] === 'cage',
+      'In a thin house each knee drawing has empty seats behind the wrestlers and the cage in front');
+  }
+  // 599. Every optional finish strip and room plays offline after a visit.
+  await withOffline(browser, async (page, ctx, errors) => {
+    const art = require('../art/poses/derived/index.json');
+    const files = [...Object.values(art.ink), ...['slam-1', 'knee-1', 'decisive-1', 'tap-2'].flatMap(id => [...art[id], ...art.gear[id]])];
+    const see = () => page.evaluate(names => Promise.all(names.map(async file => {
+      const response = await globalThis.fetch('/finishes/' + file, { cache: 'no-store' });
+      return response.ok && response.headers.get('content-type') === 'image/webp';
+    })).then(ok => ok.every(Boolean)).catch(() => false), files);
+    const online = await see();
+    await ctx.setOffline(true);
+    check(online && await see() && !errors.length, 'The offline worker returns all the visited finish drawings and both rooms');
+  });
+  // 680. Only a new career takes the new Star Power rules.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page);
+    check((await saved(page)).world.starPowerRules === 'walk-v1' && !errors.length,
+      'Promotion Mode opens under the new Star Power rules');
+    await ctx.close();
+  }
+  // 681. Resume an unfinished draft with the rules it opened under.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-promotion-1952');
+    await page.click('#start-promotion');
+    await page.waitForSelector('#draft-table');
+    const draft = JSON.parse(await draftText(page));
+    await page.reload();
+    await page.click('#resume-draft');
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner');
+    check(draft.rules.starPowerRules === 'walk-v1' && (await saved(page)).world.starPowerRules === 'walk-v1' && !errors.length,
+      'The unfinished promotion keeps its crowd rules through Resume draft');
+    await ctx.close();
+  }
+  // 682. An older draft stays on the old ladder.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await resumeDraft245(page);
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner');
+    check(!('starPowerRules' in (await saved(page)).world) && !errors.length, 'A draft from before the rule stays unmarked');
+    await ctx.close();
+  }
+  // 683. The card forecasts different amounts for a winner and a loser.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page);
+    await page.raw.click('#confirm-owner');
+    await page.waitForSelector('#step-finish');
+    await page.raw.waitForSelector('#finish-sp-note');
+    const amounts = await page.$$eval('#finish-clean .sp-side', xs => xs.map(x => Number(x.textContent.split(' ').at(-1).replace('−', '-'))));
+    check(amounts.length === 2 && amounts.every(Number.isFinite) && amounts[0] + amounts[1] !== 0 &&
+      /expected crowd reaction/.test(await page.locator('#finish-sp-note').textContent()) && !errors.length,
+      'The clean finish includes expected work and crowd reaction on both sides');
+    await ctx.close();
+  }
+  // 684. A draw has performance and reaction even though nobody takes the fall.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page);
+    await page.raw.click('#confirm-owner');
+    await page.waitForSelector('#step-finish');
+    await page.raw.waitForSelector('#finish-draw');
+    const sides = await page.$$eval('#finish-draw .sp-side', xs => xs.map(x => x.textContent));
+    check(sides.length === 2 && sides.some(x => /[+−][1-9]/.test(x)) && !errors.length,
+      'A draw still forecasts what the match earns');
+    await ctx.close();
+  }
+  // 685. Revisiting the finish does not fish for a better forecast.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page);
+    await page.raw.click('#confirm-owner');
+    await page.waitForSelector('#step-finish');
+    await page.raw.waitForSelector('#finish-clean');
+    const read = () => page.$$eval('#finish-clean .sp-side', xs => xs.map(x => x.textContent).join('/'));
+    const first = await read();
+    await page.raw.click('#finish-dirty');
+    await page.raw.click('#finish-clean');
+    check(first && first === await read() && !await page.raw.$('.crowd-reaction') && !errors.length,
+      'Changing and restoring a finish leaves the estimate unchanged and reveals no result');
+    await ctx.close();
+  }
+  // 686. Hard still conceals the figures.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-promotion-1952');
+    await page.click('label[for="difficulty-hard"]');
+    await page.click('#start-promotion');
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner');
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.raw.click('#confirm-owner');
+    await page.waitForSelector('#step-finish');
+    check(!await page.raw.$('#finish-sp-note, .sp-side, .so-sp') && !errors.length, 'Hard keeps both Star Power predictions off the call');
+    await ctx.close();
+  }
+  // 687. Print a reason immediately under the result from its actual night.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const r = await walkPaper(page, 1);
+    const [x] = r.crowd;
+    const n = r.nights.find(n => n.day === x.day), m = n.matches.find(m => m.id === x.matchId);
+    const printed = await page.locator('.crowd-reaction').first().evaluate(el => [el.previousElementSibling.innerText, el.innerText]);
+    check([n.town, m.a, m.b].every(t => printed[0].includes(t)) && printed[1] === x.line && /Nobody can say why/.test(x.line) && !errors.length,
+      'The paper puts the true town and pairing over a candid reason');
+    await ctx.close();
+  }
+  // 688. The same response on the road gets one full line, starting with the first town.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const r = await walkPaper(page, 2);
+    const lines = await page.$$eval('#results-screen .crowd-reaction', els => els.map(el => el.innerText));
+    const marks = Object.values((await saved(page)).world.wrestlers).reduce((n, w) => n + (w.crowd?.mark?.count ?? 0), 0);
+    check(marks > 3 && lines.length === 1 && lines[0] === r.crowd[0].line && r.crowd[0].day === 'Mon' &&
+      lines[0].startsWith('Nobody can say why, but Port Quinlan cheered Bob Tully. So did Fairview') &&
+      lines[0].split('Bob Tully').length === 2 && !errors.length,
+      'The first town tells the story and the rest share the line without repeating the name');
+    await ctx.close();
+  }
+  // 689. The pairing over the line opens the right bout on a repeated loop.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const r = await walkPaper(page, 4);
+    const lines = await page.$$eval('#results-screen .crowd-reaction', els => els.map(el => el.innerText));
+    const x = r.crowd[1], m = r.nights.find(n => n.day === x.day).matches.find(m => m.id === x.matchId);
+    await page.raw.click('#paper-reaction-1');
+    await page.raw.waitForSelector('#bout-file');
+    const title = await page.locator('#dialog-title').textContent();
+    check(lines.length === 2 && JSON.stringify(lines) === JSON.stringify(r.crowd.map(x => x.line)) &&
+      title.includes(m.a) && title.includes(m.b) && !errors.length, 'Two different reactions keep their order and the second opens the right bout');
+    await ctx.close();
+  }
+  // 690. Lately keeps the start of a run and the opponent in the upset.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await walkPaper(page, 3);
+    await walkRoster(page);
+    await page.raw.click('#roster-board-tr-C0029 button.name');
+    await page.raw.waitForSelector('#card-lately');
+    const line = await page.textContent('#card-lately');
+    check(/Lately.*Two big nights.*Week 3.*upset of Rocky Oakes/.test(line) && !errors.length, 'The Talent File dates the run and names the opening upset');
+    await ctx.close();
+  }
+  // 691. The Roster marks active wrestlers beside the numeric power and leaves everyone else alone.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await walkPaper(page, 1);
+    await walkRoster(page);
+    const marks = await page.$$eval('#roster-board td .power-mark', els => els.map(x => [x.closest('tr').id, x.parentElement.textContent, x.getAttribute('aria-label')]));
+    check(marks.length === 1 && marks[0][0].endsWith('C0009') && /\d+ ↑/.test(marks[0][1]) && /Hot/.test(marks[0][2]) && !errors.length,
+      'One hot run marks one Star Power cell, with an accessible name');
+    await ctx.close();
+  }
+  // 692. A cold night leaves the matching down mark and a quiet night in the file.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await walkPaper(page, 4);
+    const quiet = await page.$$eval('.crowd-reaction', els => els.some(x => x.textContent.includes('went quiet for Captain Fred Thorne')));
+    await walkRoster(page);
+    const row = '#roster-board-tr-C0027';
+    const cold = await page.textContent(row + ' .power-mark.cold');
+    await page.raw.click(row + ' button.name');
+    await page.raw.waitForSelector('#card-lately');
+    check(quiet && cold === '↓' && /One quiet night/.test(await page.textContent('#card-lately')) && !errors.length,
+      'The cold mark follows Thorne from the paper to the Roster and Talent File');
+    await ctx.close();
+  }
+  // 693. A file with no run has no Lately line.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page);
+    await page.click('#tab-roster');
+    await page.click('#talent-tab-roster');
+    await page.raw.click('#roster-board button.name');
+    await page.raw.waitForSelector('#card-billing');
+    check(!await page.raw.$('#card-lately, .power-mark') && !errors.length, 'Before the first bell there is no run to report');
+    await ctx.close();
+  }
+  // 694. Continue keeps the marks and the exact words of the last paper.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const r = await walkPaper(page, 1);
+    const before = (await saved(page)).world.wrestlers.C0009.crowd;
+    await page.reload();
+    await continueRun(page);
+    await page.click('#see-results');
+    await page.raw.waitForSelector('.crowd-reaction');
+    const after = (await saved(page)).world.wrestlers.C0009.crowd;
+    check((await page.locator('.crowd-reaction').first().textContent()) === r.crowd[0].line && JSON.stringify(before) === JSON.stringify(after) && !errors.length,
+      'The saved crowd response survives Continue');
+    await ctx.close();
+  }
+  // 695. Rebuild a new career by replaying its actual decisions from the draft.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page);
+    await playOfficeWeek(page);
+    const before = await saved(page);
+    await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('payoff-road-to-december'));
+      s.engine = '0.69.3';
+      s.world.identity.constantsHash = 'older';
+      localStorage.setItem('payoff-road-to-december', JSON.stringify(s));
+    });
+    await page.reload();
+    await page.click('#load-game');
+    await page.click('#load-auto');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000, state: 'attached' });
+    const after = await saved(page);
+    check(after.rebuilt?.fallbacks === 0 && after.world.starPowerRules === 'walk-v1' &&
+      JSON.stringify(after.world) === JSON.stringify(before.world) &&
+      JSON.stringify(after.reports[0].crowd) === JSON.stringify(before.reports[0].crowd) && !errors.length,
+      'A forced rebuild preserves the career world, marks and reasons exactly');
+    await ctx.close();
+  }
+  // 696. An actual old sandbox stays free of all three additions after another week.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await sandboxRun(page);
+    await playOfficeWeek(page);
+    await page.click('#see-results');
+    const empty = !await page.raw.$('.crowd-reaction');
+    await walkRoster(page);
+    await page.raw.click('#roster-board button.name');
+    await page.raw.waitForSelector('#card-billing');
+    const s = await saved(page);
+    check(empty && !s.world.starPowerRules && !s.reports.at(-1).crowd && !await page.raw.$('.power-mark, #card-lately') && !errors.length,
+      'An older sandbox still has the original paper, Roster and Talent File');
+    await ctx.close();
+  }
+  // 697. Road to December keeps its old finish forecast.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner');
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.raw.click('#confirm-owner');
+    await page.waitForSelector('#step-finish');
+    await page.raw.waitForSelector('#finish-sp-note');
+    check(!(await saved(page)).world.starPowerRules && /before what the match itself earns/.test(await page.locator('#finish-sp-note').textContent()) && !errors.length,
+      'The written Road opening still uses the original transfer');
+    await ctx.close();
+  }
+  // 698. Channel 6 stays on its written pilot and original ladder.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-channel-6');
+    await page.click('#start-scenario, #start-promotion');
+    await page.waitForSelector('#confirm-owner');
+    const s = await saved(page);
+    check(s.world.tv.status === 'pilot' && !('starPowerRules' in s.world) && !errors.length, 'The Channel 6 pilot opens without a walk');
+    await ctx.close();
+  }
+  // 699. Results, phone rows and the Talent File fit the narrow screen.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await walkPaper(page, 1);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+    const paper = await fits() && await page.locator('.crowd-reaction').isVisible();
+    await walkRoster(page);
+    const row = '#roster-board-row-C0009';
+    await page.raw.waitForSelector(row);
+    const roster = await fits() && /SP \d+ ↑/.test(await page.textContent(row)) && await page.raw.$(row + ' .power-mark.hot');
+    await page.raw.click(row + ' button.name');
+    await page.raw.waitForSelector('#card-lately');
+    check(paper && roster && await fits() && !errors.length, 'At 390 px the paper, hot arrow and Lately line fit without sideways scroll');
+    await ctx.close();
+  }
+  // 700. A week on the road is told as one town's night (BACKLOG 127): no streak counts, a loop town in the
+  // headline, the same words after a reload.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#confirm-owner');
+    await runCards(page);
+    await page.raw.waitForSelector('#front-page', { timeout: 60000 });
+    const g = await saved(page), r = g.reports.at(-1);
+    const towns = r.nights.filter(n => n.kind === 'loop').map(n => n.town);
+    // The same main result every night, so the week reads as one result whatever the booker drew.
+    const first = r.nights[0].matches.at(-1);
+    for (const n of r.nights) Object.assign(n.matches.at(-1), { a: first.a, b: first.b, ids: first.ids, winner: first.a, winnerId: first.ids?.[0], finish: 'dq', broken: false });
+    delete r.injured; delete r.call;
+    const load = async () => {
+      await page.evaluate(x => localStorage.setItem('payoff-road-to-december', JSON.stringify(x)), g);
+      await page.reload(); await continueRun(page);
+      await page.raw.waitForSelector('#front-page', { timeout: 60000 });
+      return page.evaluate(() => {
+        const t = s => document.querySelector(s)?.textContent.trim().replace(/\s+/g, ' ') ?? '';
+        // The main event's row only: a mixed undercard still counts its results ("clean three times").
+        const main = [...document.querySelectorAll('#fp-nights .fp-bout')].at(-1)?.textContent.trim().replace(/\s+/g, ' ') ?? '';
+        return { banner: t('#results-title'), lead: t('#week-headline'), main, calls: t('#fp-calls') };
+      });
+    };
+    const one = await load(), two = await load();
+    await ctx.close();
+    const counted = /nights running|\b(two|three|four|five) times\b|on all \w+ nights/i;
+    check(!counted.test(one.banner + ' ' + one.lead + ' ' + one.main + ' ' + one.calls) && towns.some(town => one.banner.includes(town))
+      && /(all week|both nights)/i.test(one.main) && JSON.stringify(one) === JSON.stringify(two) && !errors.length,
+      `A week on the road reads as one town's night with no streak count, and the same after a reload (${JSON.stringify({ one, towns, errors })})`);
   }
   await browser.close();
   server.close();

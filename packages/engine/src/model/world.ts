@@ -155,6 +155,8 @@ export interface World {
    * fresh on the loop.
    */
   readonly finishes?: FinishRules;
+  /** Only a draft started with the walk draws reactions. Absence retains the symmetric transfer and old decay. */
+  readonly starPowerRules?: 'walk-v1';
   /**
    * The feud rules (D209): absent keeps every older world's hashes, where any pair that works together is a program and a
    * week apart ends it; version 1 makes a feud something declared or grown past a heat line.

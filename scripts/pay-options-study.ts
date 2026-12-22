@@ -239,11 +239,11 @@ export function studySeed(seed: number) {
 export type Sample = ReturnType<typeof studySeed>[number];
 
 /** Matched Promotion Mode starts for I404. Freeze the original picks and check the engine against rule 3. */
-export function promotionTrials(seed: number) {
+export function promotionTrials(seed: number, walk = true) {
   const pool = generateDraftPool(runIdentity(seed, c), c);
   return rosters(pool, 'promotion').flatMap(picks => {
     const start = (career: NonNullable<World['career']>) => withTvMarket(createDraftWorld(pool, picks, c, {
-      ...settings, economy: drafts.promotion.economy, career, style: { featureStyle: 'balanced', rosterStyle: 'mixed' },
+      ...settings, ...(walk ? { starPowerRules: 'walk-v1' as const } : {}), economy: drafts.promotion.economy, career, style: { featureStyle: 'balanced', rosterStyle: 'mixed' },
     }));
     const today = start(drafts.promotion.career);
     const uncredited = reprice(today, 'exchange');
@@ -254,8 +254,13 @@ export function promotionTrials(seed: number) {
       assert.equal(traded ?? 0, today.wrestlers[id]!.deal!.guarantee - deal.guarantee);
     }
     return Object.entries({ today, uncredited, fixed }).map(([arm, opening]) => {
-      const { pullWeeksY1, departuresY1, foldedY1, closingCashY1 } = play(opening, today).totals;
-      return { seed, picks: picks.length, arm, pullWeeksY1, departuresY1, foldedY1, closingCashY1 };
+      assert.equal(opening.starPowerRules, walk ? 'walk-v1' : undefined);
+      const terms = picks.map(id => {
+        const deal = opening.wrestlers[id]!.deal!;
+        return { rating: pool.candidates.find(x => x.id === id)!.score, guarantee: deal.guarantee / 100,
+          given: (today.wrestlers[id]!.deal!.guarantee - deal.guarantee) / 100 };
+      });
+      return { seed, picks: picks.length, arm, terms, ...play(opening, today).totals };
     });
   });
 }

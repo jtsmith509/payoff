@@ -1,0 +1,2 @@
+rules,engine,seeds,years,matches,breaks,fades,held,rho,hot,cold,rank_work,rank_random,rank_transfer,rank_other,points_gain,points_expected,points_random,points_transfer,points_bonus,points_exposure,points_decay,points_other
+walk-v1,0.70.0,12,23,32733,1.826087,0.521739,0.304348,0.601609,0.028671,0.011716,0.213924,0.386241,0.392597,0.007239,-0.085184,0.26856,0.21578,0.417761,-0.008434,-0.005326,0.196842,0

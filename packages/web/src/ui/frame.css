@@ -190,6 +190,20 @@ button.business-row:hover .business-act, button.business-row:focus-visible .busi
   background: var(--p-band) var(--big-art, none) center 40% / cover no-repeat; border: 3px solid var(--p-ink); box-shadow: 5px 5px 0 var(--p-ink); }
 .big-panel::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(14, 21, 38, .72), rgba(14, 21, 38, .18) 34%, rgba(14, 21, 38, 0) 58%); }
 .big-panel > * { position: relative; }
+/* Keep the highway above the controls. Frame the right end of the painting with the sign and type together. */
+.home-road { position: relative; flex: 1; overflow: hidden; container-type: inline-size; background: #10192b; }
+.home-road svg { position: absolute; bottom: 0; width: 100%; height: 100%; max-height: 41.32cqw;
+  mask-image: linear-gradient(transparent, black 14%); }
+.home-road .scene-words { font-size: 7.05px; letter-spacing: .045em; }
+.big-panel:has(.home-road):not(:has(.face-off)) .big-night { position: absolute; }
+.big-panel:has(.home-road):has(.face-off) { --sign-width: 180px; }
+.big-panel:has(.home-road):has(.face-off) .big-night { padding-right: calc(var(--sign-width) + 17px); text-wrap: balance; }
+.big-night span { display: inline-block; }
+.big-panel:has(.face-off) .home-road { position: absolute; inset: 0; aspect-ratio: auto; }
+.big-panel:has(.face-off) .home-road svg { max-height: none; }
+.big-panel:has(.face-off) .home-road svg[role="img"] { top: 0; right: 10px; width: var(--sign-width); height: auto; }
+:root[data-motion="on"] .road-loading image { animation: road-in .2s ease-out; }
+@keyframes road-in { from { opacity: 0; } }
 .big-night { margin: 0; padding: 16px 20px 0; color: #f6ecd6; font-family: var(--display); font-weight: 800; font-size: 17px; letter-spacing: .07em; text-transform: uppercase; text-shadow: 0 1px 2px #000; }
 .face-off { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: end; gap: 8px; padding: 10px 20px 0; }
 .face-off .fo-side { margin: 0; display: flex; flex-direction: column; align-items: center; min-width: 0; }
@@ -268,6 +282,10 @@ button.tile-letter:hover { background: #ece4cf; }
   /* Spec Goals: at 360 × 800 the night line, the face-off and the first call's title clear the week button. The
      caption overlaps the foot of its portrait, as on the approved phone mock, and the chips run on one line. */
   .big-panel { min-height: 0; }
+  .home-road { flex: none; aspect-ratio: 2.65; min-height: 130px; }
+  .home-road svg { max-height: calc(100cqw / 2.65); }
+  .big-panel:has(.home-road):has(.face-off) { --sign-width: 135px; }
+  .big-panel:has(.home-road):has(.face-off) .big-night { letter-spacing: .04em; }
   .big-night { font-size: 14px; padding: 10px 14px 0; }
   .face-off { padding: 6px 10px 0; gap: 4px; }
   .fo-bust { width: 108px; }

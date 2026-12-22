@@ -1,9 +1,10 @@
 /**
  * The match show's flash art, as the page sees it (the match-show plan, Task 1): the index the build embeds as
  * `#flash-data`, the folder its files ship in, and the list of files one frame can touch. The derived copies come from
- * `art/derive-flashes.ts`; the heads are the finishes' own.
+ * `art/derive-flashes.ts`; the original painted heads stay with the finishes.
  */
-import type { Build, FigureBuild, Layer } from './finish-plan';
+import { unpackText } from './packText';
+import type { Build, FigureBuild, Head, Layer, Rect } from './finish-plan';
 
 export type FlashId = 'lockup' | 'strike' | 'hold' | 'nearfall' | 'comeback' | 'cheat' | 'bell' | 'chop' | 'mat' | 'count' | 'crowd' | 'crowd-hush' | 'crowd-two';
 /** One fighter's cut-in: ink with its skin and trunks tints, and the women's version. */
@@ -15,14 +16,18 @@ export interface FlashFrame {
   figures?: { a: Partial<Record<Build, FigureBuild>>; b: Partial<Record<Build, FigureBuild>> };
   parts?: { a?: InsertPart; b?: InsertPart };
 }
-export interface FlashIndex { version: 1; size: [720, 432]; frames: Record<FlashId, FlashFrame> }
+export type FlashHead = Pick<Head, 'file' | 'chin' | 'crown'> & { src: Record<'a' | 'b', Rect> };
+export interface FlashIndex {
+  version: 1; size: [720, 432]; frames: Record<FlashId, FlashFrame>;
+  heads?: Record<string, FlashHead>;
+}
 
 /** The index the build embedded as `#flash-data`; null when absent or unreadable. */
 export function readFlashIndex(doc: { getElementById(id: string): { textContent: string | null } | null } | null): FlashIndex | null {
   try {
     const text = doc?.getElementById('flash-data')?.textContent;
     if (!text) return null;
-    const d = JSON.parse(text) as Partial<FlashIndex> | null;
+    const d = JSON.parse(unpackText(text)) as Partial<FlashIndex> | null;
     return d && d.version === 1 && d.frames ? (d as FlashIndex) : null;
   } catch {
     return null;

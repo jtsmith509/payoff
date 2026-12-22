@@ -4,30 +4,46 @@ import type { Fighter, Layer, PaintingPlan } from './finish-plan';
 /** Three registered cels per layer. A close shot of the raised wrist has no opponent in frame.
  * The casting keys are the actual portrait and build, independent of seed, billing and name. */
 export interface Pose {
-  scene: 'strike' | 'hold' | 'tap' | 'raise';
+  scene: 'strike' | 'hold' | 'tap' | 'raise' | 'impact';
+  hit?: number;
   house: string;
   layers: string[];
   gear?: { file: string; colour: string }[];
   cage?: Layer;
 }
 type Dressed = { fighter: Fighter; trunks: string };
-export function withPose(plan: PaintingPlan, first: Dressed, second: Dressed, thin: boolean, cage?: Layer): PaintingPlan {
+export function withPose(plan: PaintingPlan, first: Dressed, second: Dressed, thin: boolean, cage?: Layer, hit?: number): PaintingPlan {
   const a = first.fighter, b = second.fighter;
-  const set = (scene: Pose['scene'], key: keyof typeof art.gear): PaintingPlan => ({
+  const set = (scene: Pose['scene'], key: keyof typeof art.gear, rooms: typeof art.ink = art): PaintingPlan => ({
     ...plan, pose: {
-      scene, house: thin ? art.thin : art.hall, layers: art[key], cage,
+      scene, hit: scene === 'impact' ? hit : undefined, house: thin ? rooms.thin : rooms.hall, layers: art[key], cage,
       gear: art.gear[key].map((file, i) => ({ file, colour: i === 0 ? first.trunks : second.trunks })),
     },
   });
+  const finish = (key: 'slam-1' | 'knee-1' | 'decisive-1' | 'tap-2') => {
+    // Never request an incomplete print, even if the index itself lost a layer.
+    if (art[key]?.length !== 3 || art.gear[key]?.length !== 2 || !art.ink?.[thin ? 'thin' : 'hall']) return plan;
+    return set(key === 'tap-2' ? 'raise' : 'impact', key, art.ink);
+  };
   switch (plan.id) {
+    case 'slam-1':
     case 'strike':
       if (a.build === 'heavy' && a.head === 'm-heavy-37p-06' && b.build === 'heavy' && b.head === 'm-heavy-u30-06')
-        return set('strike', 'forearm');
+        return plan.id === 'slam-1' ? finish(plan.id) : set('strike', 'forearm');
       break;
+    case 'tap-2':
     case 'hold':
     case 'tap-1':
       if (a.build === 'giant' && a.head === 'abe-slade' && b.build === 'light' && b.head === 'flash-radford')
-        return set(plan.id === 'hold' ? 'hold' : 'tap', 'armbar');
+        return plan.id === 'tap-2' ? finish(plan.id) : set(plan.id === 'hold' ? 'hold' : 'tap', 'armbar');
+      break;
+    case 'knee-1':
+      if (a.build === 'light' && a.head === 'midnight-condor' && b.build === 'light' && b.head === 'flash-radford')
+        return finish(plan.id);
+      break;
+    case 'decisive-1':
+      if (a.build === 'strong' && a.head === 'w-strong-u30-01' && b.build === 'lean' && b.head === 'w-lean-u30-01')
+        return finish(plan.id);
       break;
     case 'knee-2': // includes the slam and ordinary decision, which share this painting
       if (a.build === 'light' && a.head === 'midnight-condor') return set('raise', 'condor');

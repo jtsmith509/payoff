@@ -4,6 +4,7 @@
  * ledger and the worked week require. Character core traits, relationships,
  * estimates and AI views are added in steps 3, 4 and 8.
  */
+import type { CrowdState } from '../sim/crowd';
 import type { MoveCall, SignatureMove } from '../sim/moves';
 import type { TownBeat } from '../rel/towns';
 import type { Settlement } from '../rel/settled';
@@ -139,6 +140,8 @@ export interface WrestlerState {
   readonly grades: WrestlerGrades;
   /** Standing rating, ≥ 0 (spec §1.2, §6.5). */
   readonly starPower: number;
+  /** Short-term results and crowd memory in walk-v1 only. */
+  readonly crowd?: CrowdState;
   /** Under the promo rules (D211): weeks in a row he has pushed himself on the microphone; absent: none (never 0). */
   readonly selfPromos?: number;
   /** Longevity grade (spec §6.4). Retirement below the F− edge (override O11). */

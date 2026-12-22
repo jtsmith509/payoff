@@ -77,7 +77,7 @@ function paint(r: Resolved, input: FinishInput, who: { a: Dressed; b: Dressed },
   }
   steps.push({ op: 'layer', layer: p.ropes });
   if (input.cage && p.cage) steps.push({ op: 'layer', layer: p.cage });
-  return withPose({ id: p.id, steps }, who.a, who.b, input.house === 'light', input.cage ? p.cage : undefined);
+  return withPose({ id: p.id, steps }, who.a, who.b, input.house === 'light', input.cage ? p.cage : undefined, r.hit * 1000);
 }
 
 const filesOf = (steps: DrawStep[], into: Set<string>) => {
@@ -127,7 +127,11 @@ export function readFinishIndex(doc: { getElementById(id: string): { textContent
     const text = doc?.getElementById('finish-data')?.textContent;
     if (!text) return null;
     const d = JSON.parse(text) as Partial<FinishIndex> | null;
-    return d && d.version === 1 && d.paintings && d.heads ? (d as FinishIndex) : null;
+    if (d?.version !== 1 || !d.paintings || !d.heads) return null;
+    for (const [key, head] of Object.entries(d.heads)) {
+      if (/^[a-f0-9]{8}$/.test(head.file)) head.file = 'head-' + key + '.' + head.file + '.webp';
+    }
+    return d as FinishIndex;
   } catch {
     return null;
   }

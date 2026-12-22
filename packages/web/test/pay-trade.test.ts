@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { loadPinnedConstants } from '@payoff/constants';
-import { cents, stepWeek, takeProposal, type WeekAnswers, type World } from '@payoff/engine';
+import { constantsHash, loadPinnedConstants } from '@payoff/constants';
+import { ENGINE_VERSION, RULESET_VERSION, cents, stepWeek, takeProposal, type WeekAnswers, type World } from '@payoff/engine';
 import { NEW_GAME, PROMOTION, runIdentity } from '../src/scenarios';
-import { COMPATIBLE_ENGINES, draftedOf } from '../src/save';
+import { COMPATIBLE_ENGINES, checkSave, draftedOf } from '../src/save';
 
 const c = loadPinnedConstants();
 const opts = { ...NEW_GAME, economy: { version: 2 }, tvOffers: true, style: { featureStyle: 'balanced', rosterStyle: 'mixed' },
@@ -12,6 +12,8 @@ const opening = PROMOTION.start(seed, c, undefined, opts);
 
 describe('the saved opening pay rule', () => {
   it('uses the trade on a fresh career and preserves an older start with no opening rule', () => {
+    expect(opening.world.starPowerRules).toBe('walk-v1');
+    expect(opening.world.wrestlers.C0028!.deal?.traded).toBe(9500);
     expect(opening.drafted?.careerRecord?.openingPay).toBe('trade-v1');
     expect(COMPATIBLE_ENGINES).toContain('0.69.3');
     const { careerRecord, ...drafted } = opening.drafted!;
@@ -22,6 +24,26 @@ describe('the saved opening pay rule', () => {
       for (const id of start.world.promotion!.roster) expect(start.world.wrestlers[id]!.deal).not.toHaveProperty('traded');
     }
     expect(draftedOf({ drafted: { ...drafted, careerRecord: { ...old, openingPay: 'unknown' } } })).toBeNull();
+  });
+
+  it('loads both 0.70.0 builds directly, keeping the preview trade or the released walk independently', () => {
+    const id = { engine: ENGINE_VERSION, compatible: COMPATIBLE_ENGINES, constantsHash: constantsHash(c),
+      rulesetVersion: RULESET_VERSION, scenarioIds: [PROMOTION.id] };
+    const { starPowerRules: _walk, ...beforeWalk } = opts;
+    const { openingPay: _pay, ...ordinary } = opening.drafted!.careerRecord!;
+    const preview = PROMOTION.start(seed, c, undefined, beforeWalk);
+    const released = PROMOTION.start(seed, c, { drafted: { ...opening.drafted!, careerRecord: ordinary } }, opts);
+    for (const start of [preview, released]) {
+      const raw = JSON.parse(JSON.stringify({ ...start, v: 2, engine: '0.70.0', reports: [], answers: {}, answersWeek: 1, log: [] }));
+      raw.world.identity.engineVersion = raw.engine;
+      if (start === preview) raw.world.identity.constantsHash = '99408f5a38e9723b240788aa6605c141249971d8307ef23e61347930fec240a3';
+      const loaded = checkSave(raw, id);
+      if (typeof loaded === 'string') throw new Error(loaded);
+      expect(loaded.world).toStrictEqual(raw.world);
+      expect(loaded.world.starPowerRules).toBe(start === released ? 'walk-v1' : undefined);
+      expect(loaded.drafted?.careerRecord?.openingPay).toBe(start === preview ? 'trade-v1' : undefined);
+      expect(loaded.world.wrestlers.C0028!.deal?.traded).toBe(start === preview ? 9500 : undefined);
+    }
   });
 
   it('rebuilds every week and the pending counter from the draft and decision log alone, including a two-for-two change', () => {

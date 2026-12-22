@@ -105,11 +105,16 @@ The release owner edits this table. Everyone else reads it.
 | New Game paintings (Codex 19) · **shipped** | 266 | I399 | 540–559 |
 | Offline play (Codex 20, platform A3) · **shipped** | 267 | I400 | 560–579 |
 | Flaky checks and the reopening file · **shipped** | 268 | I401 | 600 |
-| Finish paintings (Codex 24, BACKLOG 110) | 269 | I402 | 580–599 |
-| Inked heads for the match pictures (Codex 25, BACKLOG 126) | 270 | I403 | 620–639 |
+| Finish paintings (Codex 24, BACKLOG 110) · **shipped** | 269 | I402 | 580–599 |
+| Inked heads for the match pictures (Codex 25, BACKLOG 126) · **shipped** | 270 | I403 | 620–639 |
 | Trade for points in new Promotion Mode careers, with the underpay fix (Codex 26, BACKLOG 118) | 271 | I404 | 640–659 |
-| The road picture repainted (Codex 27, BACKLOG 124) | 272 | I405 | 660–679 |
-| Next free | 273 | I406 | 680 onward |
+| The road picture repainted (Codex 27, BACKLOG 124) · **shipped** | 272 | I405 | 660–679 |
+| Star Power as a random walk: uneven wins and crowd reactions (Codex 28, BACKLOG 123 step 1) · **shipped** | 273 | I406 | 680–699 |
+| A week on the road told as one town's night (BACKLOG 127) · **shipped** | 274 | I407 | 700–719 |
+| Pictures that flash an older version first (Codex 29, BACKLOG 124) | 275 | I408 | 720–739 |
+| A wrestler's file from the draft (Codex 30, BACKLOG 121) · **shipped** | 276 | I409 | 740–759 |
+| Engine audit, report only (Codex 31, BACKLOG 128) | — | — | — |
+| Next free | 277 | I410 | 760 onward |
 
 ## Shared files
 

@@ -417,9 +417,9 @@ The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game s
 
 ### 110. Faces that belong in the action (raised 2026-12-18)
 
-**Status:** first three scenes approved and built in Version 248 (I381). The forearm strike, arm lock and raised wrist each have three drawings. The submission comparison is staged. An ordinary hold stops at the reach. The decision includes a masked winner and a women's division example. See 101, D213, D237 and 93.
+**Status:** Version 248 (I381) added the forearm strike, arm lock and raised wrist. Version 269 (I402) adds [three inked drawings per view](../design/finish-poses/batch/README.md) for the slam, knee drop, referee's signal and submission result. The cast includes the Midnight Condor and a women's division pairing. The submission comparison is staged. A working hold stops at the reach. Other casts and incomplete sets keep the earlier paintings. See 101, D213, D237 and D238.
 
-**Open:** Extend the approved approach to the [remaining views, builds and pairings](../packages/web/art/poses/README.md). Keep each wrestler's own likeness throughout. Under D238 (2026-12-22) action is drawn in ink: the painted slam study is set aside, the finish moments restart from an inked frame for approval, and the shipped painted scenes wait to be redrawn.
+**Open:** Extend the inked drawings to the [remaining views, builds and pairings](../packages/web/art/poses/README.md). Redraw the earlier painted action in ink, keeping each wrestler's likeness and the places painted. See 124 and 126.
 
 ### 111. A Circuit worth revisiting (raised 2026-12-18)
 
@@ -1246,9 +1246,9 @@ Where each feature stands at Version 268:
 
 ### 121. Open a wrestler's file from the draft (raised 2026-12-22)
 
-**Status:** Raised. On Draft your roster, selecting a wrestler's name should open their Talent File, as it does elsewhere in the game. Today the draft shows only the row's figures.
+**Status:** Built in Version 276 (I409). On Draft your roster the name opens the Talent File and the checkbox picks. Read the biography, spectator’s program, booker’s assessment and asking terms before signing. Close, Escape and Back return to the same name with the picks and totals in place. Checks 740–744.
 
-**Open:** Keep the checkbox for picking, the keyboard order (104) and the running totals in sight. Close returns to the same row with the same picks. Decide what the file shows before a contract is signed: biography, program, the booker's assessment and the asking terms, with no career history yet.
+**Open:** None.
 
 ### 122. Meet your roster after the draft (raised 2026-12-22)
 
@@ -1258,13 +1258,17 @@ Where each feature stands at Version 268:
 
 ### 123. A simulation, not a set of levers (raised 2026-12-22)
 
-**Status:** Raised for a design review. The owner's playtest: the general shape of the game is right, but play feels mechanical, symmetrical and predictable. After a while it feels like pulling a series of established levers rather than managing a dynamic simulation, and it leads to repetition.
+**Status:** Step 1 shipped in Version 273 (I406) after the owner's playtest ("much better than the older version"). The new career rules produced 1.33 breakouts and 0.61 year-end fades a year. The opening leader held first in 30.7% of years. See [the comparison and feud replay](SAMENESS-REPORT.md#as-built). The owner's playtest: the general shape of the game is right, but play feels mechanical, symmetrical and predictable. After a while it feels like pulling a series of established levers rather than managing a dynamic simulation, and it leads to repetition.
 
-**Open:** Find where the sameness comes from before adding anything: weeks that play out alike, wrestlers who behave alike, advice that points the same way every time, results that follow the inputs too closely, and towns that respond alike. Measure it with long harness runs and the owner's play: how often the best choice is the same one, and how much two careers from different seeds differ. Candidates already in the lot: short-lived condition and form (45), the crowd's memory of predictable finishes (14), repetition and freshness (117), wrestlers with ambitions and ties (117), rivals and a moving market (88), returns and public promises (100 D) and events the promoter doesn't control. Keep every explanation honest (91).
+**Measured** (2026-12-22, [`SAMENESS-REPORT.md`](SAMENESS-REPORT.md)): 100 sandbox seeds over 5 years. The Star Power order hardly moves (rank correlation 0.93 from week 1 to 52), breakouts come once in about 8 years, the zero-sum win transfer decides who rises, and the build-and-rotate loop repeats last week's pairing in 70% of bouts. The owner set the order of six steps: Star Power first, then nights with a long tail, one-sided feuds, the rotate loop, match times and stipulations, and visible change over time.
+
+**Decided, step 1** (the owner, 2026-12-22): Star Power as a random walk, with uneven wins and losses and a crowd reaction per wrestler per match, aiming at a "Lively" year (about one breakout, one fade, #1 holding on about a third of the time). Design: [`2026-12-22-star-power-walk-design.md`](superpowers/specs/2026-12-22-star-power-walk-design.md). Version 273 (I406) is reserved for it.
+
+**Open:** The release owner accepted 0.61 fades a year. Of the bottom-half wrestlers who beat one opening top-three rival in at least three weeks, 201 of 1,404 (14.3%) finished in the top three against a 40% target. Each loop counts once, with a second win for a separately booked Saturday. The owner shipped step 1 without that target; a challenger who keeps beating a star and goes nowhere is carried into step 3 (one-sided feuds), which should measure the same 40% figure. Steps 2–6 remain open. The original brief: find where the sameness comes from before adding anything: weeks that play out alike, wrestlers who behave alike, advice that points the same way every time, results that follow the inputs too closely, and towns that respond alike. Measure it with long harness runs and the owner's play: how often the best choice is the same one, and how much two careers from different seeds differ. Candidates already in the lot: short-lived condition and form (45), the crowd's memory of predictable finishes (14), repetition and freshness (117), wrestlers with ambitions and ties (117), rivals and a moving market (88), returns and public promises (100 D) and events the promoter doesn't control. Keep every explanation honest (91).
 
 ### 124. The opening, the New Game banners and Home: an outside art review (raised 2026-12-22)
 
-**Status:** Raised. An outside review of Version 267 found that the opening and title screen bring Payoff close to a finished release, but that three art directions compete and a few framing, resolution and loading problems remain. Verify each finding at playing size before changing anything.
+**Status:** The owner chose the house style (D238) and approved the road repaint and taller phone crop (Version 272, I405). An outside review of Version 267 found that the opening and title screen bring Payoff close to a finished release, but that three art directions compete and a few framing, resolution and loading problems remain. Verify each finding at playing size before changing anything.
 
 - **House style.** Two strong directions are on screen together: an inked 1950s screenprint or fight poster (the empty armory) and a painterly mid-century editorial oil (the snowy exterior and Promotion Mode's office). The proposed rule: painterly for places and environments, and inked poster or halftone print for wrestlers and wrestling action. This is the owner's decision. It revisits D237 and affects the finish poses in 110.
 - **Opening beats.** Quiet exterior, quiet empty ring, loud match, then back to the empty ring for the menu feels back and forth. Try exterior, match, then the empty ring settling into the menu, or two beats only. Hold the exterior at full clarity a little longer, or move slowly toward the lit doorway.
@@ -1273,15 +1277,38 @@ Where each feature stands at Version 268:
 - **New Game.** The Road to December banner looks like pixel art beside paintings. Its ARENA sign is cropped at the top, and its title sits over the bright marquee. Give every banner a dark scrim behind its title, and replace this one with a painted arena exterior.
 - **Home.** The MON–FRI · 5 TOWNS road picture looks soft beside sharp type and sharp road markings. Its green road sign is blank: paint period lettering on it or show the week's route there. On a fresh load the picture flashes an empty rectangle, and the matchup cards show flat cartoon portraits before the halftone portraits arrive. Preload them, or fade in from a plain placeholder.
 
-**Open:** House style decided (D238, 2026-12-22): painted places and environments, inked poster and halftone print for wrestling action. The rest are fixes and art requests. The owner's follow-up the same day: older art is still in play, such as the Home road picture (`art/scenes/road*.webp`). List every picture the game shows with its style (painted, inked, or earlier flat art) and mark which need replacing under D238. See 92, 101, 110, 112 and 113.
+**Open:** The road, its first stop and its loading state are done (I405). Home’s matchup portraits still need the loading pass. The owner also sees brief flashes of earlier portraits and backgrounds during ordinary play, not only on a fresh load (2026-12-22): find every place an older picture is drawn first and then replaced, and wait or fade instead. The opening, match, title and New Game notes above remain for review. List every picture the game shows with its style (painted, inked, or earlier flat art) and mark which need replacing under D238. Count the road and its December variant as painted. See 92, 101, 110, 112 and 113.
 
 ### 126. Heads that match the bodies in the match pictures (raised 2026-12-22)
 
-**Status:** Raised. The owner's playtest of Version 268: the pasted-on heads still don't look good, mostly because near-photographic faces sit on drawn bodies. The match-show flashes (D213, D223) draw each move once per build, with no heads, and paste in the wrestler's painted portrait (D210) cut out at the neck. There are 95 head cut-outs, one angle each. The referee in the same pin picture has a head drawn in the same ink as his body, and that is the target under D238.
+**Status:** Built in Version 270 (I403). The owner approved Slade and Radford beside the pin referee at 200 px. All 95 portrait keys now have both inward views in ink for the six wide match-show flashes. [Held pictures and cast](../design/inked-heads/batch/README.md).
 
 **Decided** (the owner, 2026-12-22): an inked head set drawn from each portrait key, so every wrestler keeps their own face. Version 270 (I403) is reserved for it.
 
-**Open:** Draw the set at the few angles the flashes use. Start with one style check: two wrestlers' inked heads on the existing pin picture beside the referee, at 200, 480 and 720 px. The same choice applies to the finish poses (110), where each wrestler's own head is drawn with the body.
+**Open:** None for the flash heads. The painted cut-outs remain available for a missing or unreadable strip. The finish poses are tracked separately under 110.
+
+### 127. A week on the road told as a story, not five copies (raised 2026-12-22)
+
+**Status:** built, Version 274 (I407). Words only: the owner chose one town's night told as the story.
+
+The owner: the Courier and the results repeat "five nights running", "won dirty five times" and "on all five nights". Each town did see the same booked result, but the paper reads as if the five nights were identical. It should be told more subtly, within the story.
+
+**Found:** the booked winner and finish hold every night of the loop, but the crowd, the gate and the critic's stars differ by town. The lead (`packages/web/src/courier.ts`, `loopLead`) and the bout lines (`boutGroups`) count the repeats instead of using those differences. The same counting appears in the results recap and Your Calls (`packages/web/src/main.ts`).
+
+**Decided:** only the words change (I407). Varying the nights themselves within the booked result stays open for the sameness study (123).
+
+### 128. An engine audit: do the variables interact the way they should? (raised 2026-12-22)
+
+**Status:** raised. To schedule.
+
+The owner asked how much the two wrestlers' styles and numbers affect their heat and their matches, and wants an audit that every variable interacts in an interesting and appropriate way.
+
+**Found** (engine on main at 19a5cc8):
+- **Match quality** rests on the pair's Physicality, Storytelling and Persona, weighted 60% to the weaker worker. Face and heel strength (×0.70 to ×1.30, or ×0.85 for the same alignment), heat (Heat^0.41), length against the pair's range, slot, production, hype and whether both cooperate (×1.00, ×0.70 or ×0.45) multiply it.
+- **Ring styles** matter very little. Only three pairs fit (Brawler and Technical, Technical and Aerial, Power and Aerial), each worth about 5% of the match, and only in bouts of 14 minutes or more. Every other pairing, including the same style twice, gets nothing.
+- **Heat** starts from the pair's mean Storytelling and Persona plus a random draw, then builds each week from that week's stars, a framed promo, the booker's Long-Term Planning, a story angle and the finish. Styles, Physicality, size and weight play no part in it.
+
+**Open:** the audit's scope and method. Start from the interaction map (`packages/engine/src/registry/interactions.ts`, D182) and the sameness measures (123), and look for variables that are read nowhere, read too weakly to matter, or swamp everything else.
 
 ## Long term
 
