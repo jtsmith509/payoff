@@ -1,4 +1,5 @@
 import type { Constants } from '@payoff/constants';
+import { hasNumber } from '../rel/feud-pay';
 import type { CardKind, FinishType, Meeting } from '../model/types';
 import { pairKey } from '../rel/relationships';
 import type { PositionLabel } from '../sim/card';
@@ -27,6 +28,7 @@ export type IdeaWhyCode =
   | 'settle_payback' // the side that was escaped from finally gets him, clean
   | 'settle_best' // the better prospect goes over to end it
   | 'settle_upset' // the alternative payoff: the other one goes over
+  | 'settle_challenger' // under the feud pay (I410): the challenger who has had the star's number goes over
   | 'build_turn' // the same side escaped the last two weeks: the other wins clean (dirty in the loop's main event; by DQ over a protected star or when held for the Classic)
   | 'build_steal' // the other side won last week: this one steals one back
   | 'build_protect' // a protected finish keeps it unresolved
@@ -162,6 +164,12 @@ export function boutIdeas(view: BookerView, a: string, b: string, ctx: BoutConte
   };
 
   if (ctx.blowoff) {
+    // Under the feud pay (I410): a challenger who has had the star's number goes over at the blowoff, clean.
+    const pay = view.pairs.get(pairKey(a, b))?.program?.pay;
+    if (pay?.challenger && hasNumber(pay)) {
+      const rec = idea('settle', pay.challenger, 'clean', 0, 'settle_challenger');
+      return [rec, idea('settle', vs(rec.winner), 'clean', 0, 'settle_upset')];
+    }
     const esc = escapesInARow(story);
     const rec = esc.by && esc.n >= 1 ? idea('settle', vs(esc.by), 'clean', 0, 'settle_payback', esc.n) : idea('settle', best, 'clean', 0, 'settle_best');
     return [rec, idea('settle', vs(rec.winner), 'clean', 0, 'settle_upset')];

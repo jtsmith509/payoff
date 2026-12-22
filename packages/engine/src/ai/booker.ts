@@ -1,4 +1,5 @@
 import { settledValue } from '../rel/settled';
+import { hasNumber } from '../rel/feud-pay';
 import { BOOKER_SELF_PUSH_GAP, PROMO_AFTER_LOSS_TERM, PROMO_BEFORE_LIFT, focusOf } from '../rel/promos';
 import { heatForecast } from './forecast';
 import { PROMO_FORECAST_STARS } from './promo-forecast';
@@ -216,6 +217,7 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
    * A card's running order: the philosophy's featured bouts (D158; Balanced keeps the order as it is), then a Special
    * Attraction's date advertised (D164 step 5): his bout goes no lower than third from the top.
    */
+  const hasTheNumber = (p: (typeof pairs)[number]) => p.program && hasNumber(view.pairs.get(pairKey(p.a, p.b))?.program?.pay);
   const lift = (p: (typeof pairs)[number]) => rosterLift(view, byId.get(p.a)!, byId.get(p.b)!);
   const orderFor = (kind: CardKind, from: typeof base) => {
     const n = from.length;
@@ -230,6 +232,9 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
       lifted.forEach((p, k) => { if (below[k] !== p && lift(p) !== 1) moved.push([p.a, p.b]); });
       order.splice(0, n - keep, ...lifted);
     }
+    // Under the feud pay (I410): a challenger who has had the star's number is the main event (the better of several last).
+    const billed = order.filter(hasTheNumber).sort((p, q) => score(p) - score(q) || (p.a < q.a ? 1 : -1));
+    if (billed.length) order.splice(0, n, ...order.filter((p) => !hasTheNumber(p)), ...billed);
     const featured = order.findIndex((p) => byId.get(p.a)!.attraction || byId.get(p.b)!.attraction);
     if (featured >= 0 && featured < n - 3) order.splice(n - 3, 0, ...order.splice(featured, 1));
     return { order, decided, moved };

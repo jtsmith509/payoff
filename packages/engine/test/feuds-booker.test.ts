@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { constantsHash, type Constants } from '@payoff/constants';
 import {
   DEFAULT_HOOKS, createDraftWorld, generateDraftPool, officeDraft, tick,
-  ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, generateWorld, greedyBooker, openStreams, pairKey, runningPrograms, syntheticBookerView,
+  ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, boutIdeas, generateWorld, greedyBooker, openStreams, pairKey, runningPrograms, syntheticBookerView,
   type BookerView, type Relationship, type WeekCards, type World,
 } from '../src/index';
 import { C } from './fixtures/territory';
@@ -102,5 +102,44 @@ describe('the booker under the feud rules', () => {
     expect(seen.ended).toBeGreaterThan(2);
     const feuding = w.relationships.filter((r) => r.program).flatMap((r) => [r.a, r.b]);
     expect(new Set(feuding).size).toBe(feuding.length);
+  });
+});
+
+describe('the booker under the feud pay (I410)', () => {
+  // W17, at the bottom, has won two of the feud's weeks off W10, the top star.
+  const pay = (won: Record<string, number>) => ({ opening: { W10: 40, W17: 2 }, paid: 30, won, challenger: 'W17' });
+  const number = pay({ W10: 0, W17: 2 });
+  const even = pay({ W10: 1, W17: 1 });
+  const mainOf = (wc: WeekCards) => pairKey(...wc.loop.matches.at(-1)!.wrestlers);
+  const strip = (v: BookerView): BookerView => {
+    const pairs = new Map(v.pairs);
+    for (const [k, p] of pairs) if (p.program?.pay) { const { pay: _p, ...rest } = p.program; pairs.set(k, { ...p, program: rest }); }
+    return { ...v, pairs };
+  };
+
+  it('bills a challenger with the star\'s number in the main event, over a pair that scores higher', () => {
+    const plain = viewOf([[0, 7, 1.2, { how: 'declared', by: 'booker' }], [1, 2, 1.9, { how: 'grown' }]]);
+    expect(mainOf(book(plain))).not.toBe(pairKey(W(0), W(7)));
+    const v = viewOf([[0, 7, 1.2, { how: 'declared', by: 'booker', pay: number }], [1, 2, 1.9, { how: 'grown' }]]);
+    expect(mainOf(book(v))).toBe(pairKey(W(0), W(7)));
+  });
+
+  it('gives the challenger the blowoff, clean', () => {
+    const v = viewOf([[0, 7, 1.6, { how: 'declared', by: 'booker', pay: number }]]);
+    const [rec, alt] = boutIdeas(v, W(0), W(7), { label: 'main', kind: 'big', program: true, blowoff: true }, C);
+    expect(rec).toMatchObject({ winner: W(7), finish: 'clean', why: { code: 'settle_challenger' } });
+    expect(alt).toMatchObject({ winner: W(0), why: { code: 'settle_upset' } });
+  });
+
+  it('without the number, books as before', () => {
+    const v = viewOf([[0, 7, 1.2, { how: 'declared', by: 'booker', pay: even }], [1, 2, 1.9, { how: 'grown' }]]);
+    expect(book(v)).toEqual(book(strip(v)));
+    const ctx = { label: 'main', kind: 'big', program: true, blowoff: true } as const;
+    expect(boutIdeas(v, W(0), W(7), ctx, C)).toEqual(boutIdeas(strip(v), W(0), W(7), ctx, C));
+  });
+
+  it('with no pay on the view, nothing changes', () => {
+    const v = viewOf([[0, 7, 1.2, { how: 'declared', by: 'booker' }], [1, 2, 1.9, { how: 'grown' }]]);
+    expect(book(v)).toEqual(book(strip(v)));
   });
 });

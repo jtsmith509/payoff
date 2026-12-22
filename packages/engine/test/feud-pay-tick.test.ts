@@ -57,7 +57,8 @@ describe('feud pay in the week', () => {
         expect(pay).toBeDefined();
         expect(pay.paid).toBe(0);
         expect(pay.opening).toEqual({ [r.a]: sp(wk.before, r.a), [r.b]: sp(wk.before, r.b) });
-        const roster = wk.before.promotion!.roster.filter((x) => !['retired', 'departed'].includes(wk.before.wrestlers[x]!.status));
+        // The roster as the week's feuds see it: anyone retiring or leaving this week is already off it.
+        const roster = wk.before.promotion!.roster.filter((x) => !['retired', 'departed'].includes(wk.after.wrestlers[x]?.status ?? 'departed'));
         const order = [...roster].sort((x, y) => sp(wk.before, y) - sp(wk.before, x) || (x < y ? -1 : 1));
         expect(pay.challenger).toBe(challengerOf(r.a, r.b, (x) => order.indexOf(x) + 1, roster.length));
         seen++;
