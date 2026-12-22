@@ -8438,7 +8438,7 @@ function lately(id: string): HTMLElement | null {
     home: 'a hometown bout', signature: 'a signature finish', back: 'a return to the ring',
     wins: 'a winning streak', losses: 'a losing streak', stale: 'four weeks of heavy bookings', luck: '',
   }[reason];
-  const nights = `${Cap(COUNT_WORDS[count] ?? String(count))} ${direction === 'hot' ? 'big' : 'quiet'} night${count === 1 ? '' : 's'}`;
+  const nights = `${Cap(countWord(count))} ${direction === 'hot' ? 'big' : 'quiet'} night${count === 1 ? '' : 's'}`;
   const start = `${first === mark.week ? 'in' : 'since'} ${buildWeek(first)}`;
   return h('p', { id: 'card-lately', class: 'tf-lately' }, h('b', { class: 'tf-k' }, 'Lately'), ' ',
     `${nights} ${start}${cause ? (count === 1 ? ', after ' : ', starting with ') + cause : ''}.`);
