@@ -107,7 +107,8 @@ The release owner edits this table. Everyone else reads it.
 | Flaky checks and the reopening file · **shipped** | 268 | I401 | 600 |
 | Finish paintings (Codex 24, BACKLOG 110) | 269 | I402 | 580–599 |
 | Inked heads for the match pictures (Codex 25, BACKLOG 126) | 270 | I403 | 620–639 |
-| Next free | 271 | I404 | 640 onward |
+| Trade for points in new Promotion Mode careers, with the underpay fix (Codex 26, BACKLOG 118) | 271 | I404 | 640–659 |
+| Next free | 272 | I405 | 660 onward |
 
 ## Shared files
 
