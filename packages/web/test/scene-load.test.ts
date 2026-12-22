@@ -55,6 +55,19 @@ describe('scene files', () => {
     expect(images).toHaveLength(2);
   });
 
+  it('letters the first stop before the road arrives and leaves the drive-in layers to the week turn', () => {
+    const { images } = visit();
+    const home = (layout: 'open' | 'pair') => roadSceneSvg({ home: layout, key: 'trip', day: 'Monday', town: 'Fairview', label: 'Monday in Fairview' });
+    expect(home('open')).toContain('MONDAY · FAIRVIEW');
+    expect(home('open')).not.toContain('<image');
+    images[0]!.onload();
+    for (const layout of ['open', 'pair'] as const) {
+      expect(home(layout)).toContain(road.base);
+      expect(home(layout)).toContain('MONDAY · FAIRVIEW');
+    }
+    expect(images.map(i => i.src)).toEqual([road.base]);
+  });
+
   it('uses only the layers actually shown in the house and the marquee', () => {
     setSceneSource(fakeSource, url => !['data:belt', 'data:sro', 'data:arm'].includes(url));
     const house = { key: 'night', attendance: 2200, capacity: 4000, label: 'House' };

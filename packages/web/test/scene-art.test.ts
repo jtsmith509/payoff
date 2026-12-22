@@ -1,6 +1,6 @@
 /**
  * The painted scenes' copies (BACKLOG 76): every packed scene has its base, variants and layers in
- * `art/scenes/derived/` at its scale, listed in the index with its boxes in game units (master px ÷ 4), and nothing
+ * `art/scenes/derived/` at its scale, listed in the index with its boxes in game units, and nothing
  * stale or unlisted beside them.
  */
 import { createHash } from 'node:crypto';
@@ -48,12 +48,13 @@ describe('the scene copies', () => {
         const m = await sharp(join(DERIVED, f)).metadata();
         expect([f, m.format, m.width, m.height]).toEqual([f, 'webp', w, h]);
       }
-      expect(e.units).toEqual([size[0] / 4, size[1] / 4]);
+      const unit = id === 'road' ? 10 : 4;
+      expect(e.units).toEqual([size[0] / unit, size[1] / unit]);
     }
     const dims = async (id: string) => { const m = await sharp(join(DERIVED, entry(id)!.base)).metadata(); return [m.width, m.height]; };
     expect(await dims('harbor-venue')).toEqual([1200, 270]);
     expect(await dims('title')).toEqual([1360, 360]);
-    expect(await dims('road')).toEqual([600, 144]);
+    expect(await dims('road')).toEqual([1500, 360]);
   });
 
   it('gives each New Game choice its painting and accessible name, keeping the old sandbox hall', () => {
@@ -86,6 +87,7 @@ describe('the scene copies', () => {
   it('keeps the boxes in game units', () => {
     expect(entry('harbor-venue')!.units).toEqual([400, 90]);
     expect(entry('harbor-venue')!.text['marquee-1']!.box).toEqual([47.75, 39, 62, 5]);
+    expect(entry('road')!.units).toEqual([200, 48]);
     expect(entry('road')!.text.route!.box).toEqual([125.25, 10, 58, 11.5]);
     expect(entry('road')!.text.route!.ink).toBe('#F3EBDD');
     expect(entry('harbor-venue')!.text.blade!.vertical).toBe(true);

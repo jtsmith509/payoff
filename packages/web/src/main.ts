@@ -5502,8 +5502,18 @@ function bustOf(id: string): Node {
   return withBust(id, url => url ? h('img', { src: url, alt: '' }) : raw(portraitSvg(id, 150, portraitOpts(id)), 'fo-drawn'));
 }
 /** The big panel's arena (spec §2): the hall's painting on a Saturday or the Classic, the road's on a loop week. */
-function homeArt(big: boolean): string | null {
-  return sceneBackground(big ? 'arena-inside' : 'road');
+function homeArt(big: boolean, pair: boolean): string | HTMLElement | null {
+  if (big) return sceneBackground('arena-inside');
+  const week = game!.world.week + 1, stop = firstStop(week);
+  if (!stop) return null;
+  const date = nightDate(week, stop.day), day = dayName(date);
+  const road = sceneSvg(() => roadSceneSvg({
+    home: pair ? 'pair' : 'open', key: `w${week}`, day, town: stop.town,
+    label: `On the road: ${day} in ${stop.town}`, snow: date.getUTCMonth() === 11,
+  }), 'home-road');
+  // Fade the first arrival only. Rebuilding a loaded panel should never flash the placeholder.
+  if (!road.querySelector('image')) road.classList.add('road-loading');
+  return road;
 }
 /** The home screen's props (spec §2): the view model, today's parts it hosts, and what its buttons and tiles do. */
 function homeProps(): HomeProps {
@@ -5527,7 +5537,7 @@ function homeProps(): HomeProps {
     // straight from Home; a plan stop's ask is in its plans strip.
     receipt: s?.kind === 'done' ? desk() : null,
     planAsk: null,
-    art: homeArt(f.night?.kind !== 'loop'),
+    art: homeArt(f.night?.kind !== 'loop', !!m.big.pair),
     busts: m.big.pair ? [bustOf(m.big.pair[0].id), bustOf(m.big.pair[1].id)] : null,
     delegate,
     courier: last && !guideReview ? h('div', { class: 'tile-courier-body' }, photo, folded(lastWeekLine(last))) : null,

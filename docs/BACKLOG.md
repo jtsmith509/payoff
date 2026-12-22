@@ -1268,7 +1268,7 @@ Where each feature stands at Version 268:
 
 ### 124. The opening, the New Game banners and Home: an outside art review (raised 2026-12-22)
 
-**Status:** Raised. An outside review of Version 267 found that the opening and title screen bring Payoff close to a finished release, but that three art directions compete and a few framing, resolution and loading problems remain. Verify each finding at playing size before changing anything.
+**Status:** The owner chose the house style (D238) and approved the road repaint and taller phone crop (Version 272, I405). An outside review of Version 267 found that the opening and title screen bring Payoff close to a finished release, but that three art directions compete and a few framing, resolution and loading problems remain. Verify each finding at playing size before changing anything.
 
 - **House style.** Two strong directions are on screen together: an inked 1950s screenprint or fight poster (the empty armory) and a painterly mid-century editorial oil (the snowy exterior and Promotion Mode's office). The proposed rule: painterly for places and environments, and inked poster or halftone print for wrestlers and wrestling action. This is the owner's decision. It revisits D237 and affects the finish poses in 110.
 - **Opening beats.** Quiet exterior, quiet empty ring, loud match, then back to the empty ring for the menu feels back and forth. Try exterior, match, then the empty ring settling into the menu, or two beats only. Hold the exterior at full clarity a little longer, or move slowly toward the lit doorway.
@@ -1277,7 +1277,7 @@ Where each feature stands at Version 268:
 - **New Game.** The Road to December banner looks like pixel art beside paintings. Its ARENA sign is cropped at the top, and its title sits over the bright marquee. Give every banner a dark scrim behind its title, and replace this one with a painted arena exterior.
 - **Home.** The MON–FRI · 5 TOWNS road picture looks soft beside sharp type and sharp road markings. Its green road sign is blank: paint period lettering on it or show the week's route there. On a fresh load the picture flashes an empty rectangle, and the matchup cards show flat cartoon portraits before the halftone portraits arrive. Preload them, or fade in from a plain placeholder.
 
-**Open:** House style decided (D238, 2026-12-22): painted places and environments, inked poster and halftone print for wrestling action. The rest are fixes and art requests. The owner's follow-up the same day: older art is still in play, such as the Home road picture (`art/scenes/road*.webp`). List every picture the game shows with its style (painted, inked, or earlier flat art) and mark which need replacing under D238. See 92, 101, 110, 112 and 113.
+**Open:** The road, its first stop and its loading state are done (I405). Home’s matchup portraits still need the loading pass. The opening, match, title and New Game notes above remain for review. List every picture the game shows with its style (painted, inked, or earlier flat art) and mark which need replacing under D238. Count the road and its December variant as painted. See 92, 101, 110, 112 and 113.
 
 ### 126. Heads that match the bodies in the match pictures (raised 2026-12-22)
 

@@ -188,7 +188,8 @@
     {
       "id": "road",
       "file": "road.webp",
-      "size": [800, 192],
+      "size": [2000, 480],
+      "pixelsPerUnit": 10,
       "variants": {
         "snow": "road-snow.webp"
       },
@@ -205,7 +206,7 @@
       "text": [
         {
           "id": "route",
-          "box": [501, 40, 232, 46],
+          "box": [1252.5, 100, 580, 115],
           "ink": "#F3EBDD",
           "ground": "#315D45"
         }
