@@ -2,10 +2,10 @@
  * The opening sequence on the page (BACKLOG 113, `docs/superpowers/specs/2026-12-21-opening-sequence-design.md`): an
  * overlay on `document.body`, outside the app root so `render()` never touches it, over a title made inert underneath.
  * "Press any key" on the packed title painting, then the montage (`intro.ts`), then the real title. It never waits: a
- * painting that hasn't arrived holds the one before, and a sound that isn't decoded is skipped.
+ * painting that hasn't arrived holds the one before. The first sound can join its beat as soon as it decodes.
  */
 import { INTRO_BEATS, introInput, introMoveFor, introStart, pressLabel, shownAt, SKIP_GUARD_MS, type IntroIndex } from './intro';
-import type { Mixer } from './show-sound';
+import { preloadSounds, soundBase, type Mixer } from './show-sound';
 
 export interface IntroOptions {
   /** The packed title painting, a data URL: the press screen and the hall. */
@@ -25,6 +25,7 @@ export interface IntroOptions {
 
 const SOUNDS = [...new Set([...INTRO_BEATS.flatMap((b) => b.sounds), 'bell-finish'])];
 const LEAVE_MS = 300;
+const ROAR_FADE_MS = 600;
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string>, ...kids: (Node | string)[]): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
@@ -40,7 +41,7 @@ export function mountIntro(o: IntroOptions): void {
     el('span', { class: 'intro-line', 'aria-hidden': 'true' }, pressLabel(o.touch)));
   press.style.setProperty('--intro-art', `url("${o.painting}")`);
   const stage = el('div', { class: 'intro-stage', 'aria-hidden': 'true' });
-  const skip = el('p', { id: 'intro-skip', 'aria-hidden': 'true' }, 'Any key · skip');
+  const skip = el('button', { type: 'button', id: 'intro-skip', 'aria-label': 'Skip opening' }, o.touch ? 'Tap · skip' : 'Any key · skip');
   skip.hidden = true;
   const live = el('p', { class: 'visually-hidden', 'aria-live': 'polite' });
   const root = el('div', { id: 'intro-overlay', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Opening', tabindex: '-1', 'data-phase': 'press', 'data-motion': motion ? 'on' : 'off' },
@@ -67,10 +68,8 @@ export function mountIntro(o: IntroOptions): void {
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', preload, { once: true });
   else preload();
-  const decoded = new Set<string>();
-  const mixer = (): Mixer | null => { try { return o.soundOn() ? o.mixer() : null; } catch { return null; } };
-  const m0 = mixer();
-  if (m0) for (const id of SOUNDS) void m0.ready([id]).then(() => { decoded.add(id); });
+  const files = o.soundOn() ? preloadSounds(soundBase(location), SOUNDS) : undefined;
+  let mixer: Mixer | null = null;
 
   let phase: 'press' | 'playing' | 'done' = 'press';
   let t0 = 0, start = 0, shown: string | null = null;
@@ -91,13 +90,23 @@ export function mountIntro(o: IntroOptions): void {
       for (const child of [...stage.children]) if (child !== last) child.remove();
       const img = el('img', { class: `intro-shot ${move}`, alt: '', 'data-beat': art.id, src: art.file === null ? o.painting : urls.get(art.id) ?? '' });
       if (art.pos) img.style.objectPosition = art.pos;
+      if (art.phonePos) img.style.setProperty('--phone-pos', art.phonePos);
       img.style.setProperty('--hold', `${beat.holdMs}ms`);
       stage.append(img);
       if (move === 'lights') stage.append(el('div', { class: 'intro-dark lights' }));
       if (move === 'crossfade') requestAnimationFrame(() => requestAnimationFrame(() => img.classList.add('in')));
     }
-    const m = mixer();
-    if (m) for (const s of beat.sounds) if (decoded.has(s)) m.play(s);
+    const m = mixer;
+    if (!m) return;
+    const play = (): void => {
+      if (o.soundOn()) for (const id of beat.sounds) m.play(id);
+    };
+    if (i === start) {
+      // Decoding starts with the gesture. Let just this beat's sound catch up, never past a skip or the next cut.
+      void m.ready(beat.sounds).then(() => {
+        if (phase === 'playing' && performance.now() - t0 < beat.holdMs) play();
+      });
+    } else play();
   }
 
   function begin(): void {
@@ -106,9 +115,12 @@ export function mountIntro(o: IntroOptions): void {
     root.dataset.phase = 'playing';
     press.hidden = true;
     skip.hidden = false;
-    root.focus();
-    live.textContent = 'Opening. Press any key to skip.';
-    mixer(); // inside the keypress, so the browser lets the page sound
+    skip.focus();
+    live.textContent = o.touch ? 'Opening. Tap to skip.' : 'Opening. Press any key to skip.';
+    if (o.soundOn()) {
+      try { mixer = o.mixer(); } catch { /* play silently */ }
+      void mixer?.ready(SOUNDS, files);
+    }
     start = introStart(ready);
     let at = 0;
     for (let i = start; i < INTRO_BEATS.length; i++) {
@@ -125,10 +137,11 @@ export function mountIntro(o: IntroOptions): void {
     root.dataset.phase = 'done';
     for (const t of timers) clearTimeout(t);
     timers.length = 0;
-    const m = mixer();
-    if (m) {
-      m.stop();
-      if (full && decoded.has('bell-finish')) m.play('bell-finish');
+    if (mixer) {
+      if (full && o.soundOn()) {
+        mixer.stop(ROAR_FADE_MS);
+        mixer.play('bell-finish');
+      } else mixer.stop();
     }
     // A double press or tap to skip is one gesture: its second half lands on nothing (`onKey` takes keys while done).
     const swallow = (e: Event): void => { e.preventDefault(); e.stopPropagation(); };

@@ -179,16 +179,43 @@ describe('the mixer\'s level and the test log', () => {
       expect(gains.length).toBe(before + 1);
     } finally { vi.unstubAllGlobals(); }
   });
-  it('the sound log records when the test array exists', () => {
-    const g = globalThis as { __soundLog?: unknown };
+  it('logs only decoded, unmuted sounds that start', async () => {
+    const log: unknown[] = [];
+    vi.stubGlobal('__soundLog', log);
+    vi.stubGlobal('fetch', async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(4) }));
     try {
-      const m = makeMixer('sounds/', null);
-      expect(() => m.play('pop')).not.toThrow();
-      g.__soundLog = [];
+      makeMixer('sounds/', null).play('pop');
+      const m = makeMixer('sounds/', fakeCtx([]));
+      m.play('pop');
+      await m.ready(['pop', 'count-2']);
+      m.mute(true); m.play('pop'); m.mute(false);
       m.play('pop', 0.5); m.play('count-2');
       m.bed('house-light');
-      expect(g.__soundLog).toEqual([{ id: 'pop', gain: 0.5 }, { id: 'count-2', gain: 1 }]);
-    } finally { delete g.__soundLog; }
+      expect(log).toEqual([{ id: 'pop', gain: 0.5 }, { id: 'count-2', gain: 1 }]);
+    } finally { vi.unstubAllGlobals(); }
+  });
+  it('fades the active crowd under a fresh bell, while a skip stops immediately', async () => {
+    const crowd = vi.fn(), bell = vi.fn(), ramp = vi.fn();
+    const ctx = {
+      currentTime: 10, state: 'running', destination: {},
+      createGain: () => ({ gain: { value: 1, setValueAtTime() {}, linearRampToValueAtTime: ramp }, connect() {} }),
+      createBufferSource: vi.fn().mockReturnValueOnce({ connect() {}, start() {}, stop: crowd })
+        .mockReturnValueOnce({ connect() {}, start() {}, stop: bell }),
+      decodeAudioData: async () => ({ duration: 4 }),
+    } as unknown as AudioContext;
+    vi.stubGlobal('fetch', async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(4) }));
+    try {
+      const m = makeMixer('/', ctx);
+      await m.ready(['pop', 'bell-finish']);
+      m.play('pop');
+      m.stop(600);
+      m.play('bell-finish');
+      expect(ramp).toHaveBeenCalledWith(0, 10.6);
+      expect(crowd.mock.calls).toEqual([[10.6]]);
+      expect(bell).not.toHaveBeenCalled();
+      m.stop();
+      expect(bell.mock.calls).toEqual([[]]);
+    } finally { vi.unstubAllGlobals(); }
   });
 });
 

@@ -26,28 +26,41 @@ export function soundBase(loc: { hostname: string; pathname?: string }): string 
   return flashBase(loc).replace(/flashes\/$/, 'sounds/');
 }
 
+async function soundBytes(base: string, id: string): Promise<ArrayBuffer | null> {
+  try {
+    const res = await fetch(`${base}${id}.mp3`);
+    return res.ok ? await res.arrayBuffer() : null;
+  } catch { return null; }
+}
+
+/** Fetch during the press screen, before a gesture permits Web Audio. The mixer decodes each file once. */
+export function preloadSounds(base: string, ids: readonly string[]) {
+  return new Map(ids.map(id => [id, soundBytes(base, id)]));
+}
+
 export interface Mixer {
   /** Changes each time the current scene is silenced, even if sound comes straight back on. */
   readonly generation?: number;
-  ready(ids: readonly string[]): Promise<void>;
+  ready(ids: readonly string[], files?: ReturnType<typeof preloadSounds>): Promise<void>;
   /** A one-shot at the shots' level times gain. Fade an overlong tail by the next bout. */
   play(id: string, gain?: number, limitMs?: number): void;
   bed(id: string | null): void;
   mute(on: boolean): void;
-  stop(): void;
+  /** Fade only the current sounds, or cut them immediately on a skip. */
+  stop(fadeMs?: number): void;
 }
 
 const BED_GAIN = 0.25, FADE_S = 0.5;
 export const SHOW_GAIN = 0.63; // room for the referee, the ring and the house together
 
-/** The browser checks' hook: when the page's `__soundLog` is an array, every `play` records its id and gain there first. */
+/** The browser checks' hook: record only one-shots whose source actually started. */
 function logSound(id: string, gain: number): void {
   try {
     const log = (globalThis as { __soundLog?: unknown }).__soundLog;
     if (Array.isArray(log)) log.push({ id, gain });
   } catch { /* never in the way */ }
 }
-const SILENT: Mixer = { ready: async () => {}, play(id, gain = 1) { logSound(id, gain); }, bed() {}, mute() {}, stop() {} };
+const SILENT: Mixer = { ready: async () => {}, play() {}, bed() {}, mute() {}, stop() {} };
 
 /** A mixer over `${base}${id}.mp3`; a null context gives a silent one. */
 export function makeMixer(base: string, ctx: AudioContext | null): Mixer {
@@ -63,31 +76,45 @@ export function makeMixer(base: string, ctx: AudioContext | null): Mixer {
     src.start();
     active.add(src);
   }
-  function stop() {
+  function output(level: number): GainNode | null {
+    try {
+      const node = audio.createGain();
+      node.gain.value = level;
+      node.connect(audio.destination);
+      return node;
+    } catch { return null; }
+  }
+  let shots = output(SHOW_GAIN), direct = output(1);
+  let bedNow: { id: string; src: AudioBufferSourceNode; gain: GainNode } | null = null;
+  function stop(fadeMs = 0) {
     generation++;
-    for (const src of active) {
-      try { src.stop(); } catch { /* already finished */ }
+    const now = audio.currentTime, end = now + fadeMs / 1000;
+    if (fadeMs > 0) {
+      // Existing sources stay connected to the fading outputs. The bell gets fresh ones at full level.
+      for (const node of [shots, direct]) {
+        if (!node) continue;
+        try {
+          node.gain.setValueAtTime(node.gain.value, now);
+          node.gain.linearRampToValueAtTime(0, end);
+        } catch { /* the scheduled stop still silences it */ }
+      }
+      shots = output(SHOW_GAIN);
+      direct = output(1);
     }
-    active.clear();
+    for (const src of active) {
+      try { if (fadeMs > 0) src.stop(end); else src.stop(); } catch { /* already finished */ }
+    }
+    if (!fadeMs) active.clear();
     bedNow = null;
   }
-  let shots: GainNode | null = null, bedOut: GainNode | null = null;
-  let bedNow: { id: string; src: AudioBufferSourceNode; gain: GainNode } | null = null;
-  try {
-    shots = audio.createGain();
-    shots.gain.value = SHOW_GAIN;
-    shots.connect(audio.destination);
-  } catch { shots = null; }
-  try { bedOut = audio.createGain(); bedOut.connect(audio.destination); } catch { bedOut = null; }
 
-  function load(id: string): Promise<void> {
+  function load(id: string, file?: Promise<ArrayBuffer | null>): Promise<void> {
     let p = loading.get(id);
     if (!p) {
       p = (async () => {
         try {
-          const res = await fetch(`${base}${id}.mp3`);
-          if (!res.ok) return;
-          buffers.set(id, await audio.decodeAudioData(await res.arrayBuffer()));
+          const bytes = await (file ?? soundBytes(base, id));
+          if (bytes) buffers.set(id, await audio.decodeAudioData(bytes));
         } catch { /* that sound stays silent */ }
       })();
       loading.set(id, p);
@@ -107,9 +134,8 @@ export function makeMixer(base: string, ctx: AudioContext | null): Mixer {
 
   return {
     get generation() { return generation; },
-    async ready(ids) { try { await Promise.all(ids.map(load)); } catch { /* silent */ } },
+    async ready(ids, files) { try { await Promise.all(ids.map(id => load(id, files?.get(id)))); } catch { /* silent */ } },
     play(id, gain = 1, limitMs) {
-      logSound(id, gain);
       try {
         const buf = buffers.get(id);
         if (!buf || !shots || muted) return;
@@ -117,7 +143,7 @@ export function makeMixer(base: string, ctx: AudioContext | null): Mixer {
         const src = audio.createBufferSource();
         src.buffer = buf;
         const until = limitMs !== undefined && buf.duration * 1000 > limitMs ? audio.currentTime + limitMs / 1000 : null;
-        if (id === 'turnstile' || id === 'wire-desk') src.connect(audio.destination);
+        if (id === 'turnstile' || id === 'wire-desk') src.connect(direct ?? audio.destination);
         else if (gain !== 1 || until !== null) {
           const level = audio.createGain();
           level.gain.value = gain;
@@ -129,6 +155,7 @@ export function makeMixer(base: string, ctx: AudioContext | null): Mixer {
           src.connect(level);
         } else src.connect(shots);
         start(src);
+        logSound(id, gain);
         if (until !== null) src.stop(until);
       } catch { /* silent */ }
     },
@@ -137,11 +164,11 @@ export function makeMixer(base: string, ctx: AudioContext | null): Mixer {
         if (bedNow && bedNow.id === id) return;
         if (bedNow) { fadeOut(bedNow); bedNow = null; }
         const buf = id ? buffers.get(id) : undefined;
-        if (!id || !buf || !bedOut || muted) return;
+        if (!id || !buf || !direct || muted) return;
         resume();
         const gain = audio.createGain();
         gain.gain.value = BED_GAIN * SHOW_GAIN;
-        gain.connect(bedOut);
+        gain.connect(direct);
         const src = audio.createBufferSource();
         src.buffer = buf;
         src.loop = true;
