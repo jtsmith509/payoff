@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadPinnedConstants } from '@payoff/constants';
 import {
-  advanceMark, crowdDraw, crowdLump, markStrength, reactionReason, sharpSwing, splitTransfer, winTransfer,
+  advanceMark, crowdDraw, crowdLump, expectedReaction, markStrength, react, reactionReason, sharpSwing, splitTransfer, winTransfer,
   type ReactionFacts, type WinTransferInput,
 } from '../src';
 
@@ -42,6 +42,27 @@ describe('the walk', () => {
     expect(crowdDraw({ ...ids, id: 'C0023' })).not.toBe(draw);
     expect(crowdDraw({ ...ids, show: 'W4-Tue' })).not.toBe(draw);
     expect(crowdDraw(JSON.parse(JSON.stringify(ids)))).toBe(draw);
+  });
+  it('uses the same expected gain and lump for different draws, including the odds on home ground', () => {
+    const bout = {
+      seed: 1, week: 2, day: 'Mon', matchId: 'C2-L-2', id: 'C0022', opponent: 'C0033',
+      name: 'Jones', opponentName: 'Dale', town: 'Millbrook', home: false, remembered: false,
+      persona: 50, storytelling: 50, age: 27, featured: true, nights: 15, result: 1, goodLoss: false,
+      squash: false, upset: false, signature: false, surprise: 0, base: 2, power: 100, leader: 400,
+    } as const;
+    const first = react(bout, undefined, c);
+    const second = react({ ...bout, seed: 2 }, undefined, c);
+    expect(first.reaction.gain).not.toBe(second.reaction.gain);
+    expect(first.reaction.expected).toBe(second.reaction.expected);
+    const neutral = { ...bout, ...first.facts, fresh: false, mark: 0, badLosses: 0 };
+    const { hot, cold, mean } = expectedReaction(neutral, c);
+    expect(first.reaction.expected).toBeCloseTo(2 * mean + hot * 300 * c.WALK_BIG_SHARE - cold * 100 * c.WALK_COLD_SHARE, 12);
+    for (const lift of [{ home: true }, { remembered: true }, { signature: true }, { upset: true }, { mark: 1 }]) {
+      expect(expectedReaction({ ...neutral, ...lift }, c).hot).toBeGreaterThan(hot);
+    }
+    for (const drag of [{ age: 42 }, { stale: true }, { badLosses: 2 }, { mark: -1 }]) {
+      expect(expectedReaction({ ...neutral, ...drag }, c).cold).toBeGreaterThan(cold);
+    }
   });
   it('takes only a share of the remaining gap, and charges a cold night against own power', () => {
     let power = 19;

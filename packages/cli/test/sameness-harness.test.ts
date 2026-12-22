@@ -16,7 +16,12 @@ describe('Star Power calibration', () => {
       world = result.world;
       history.push([result.summary.starPower, world.promotion!.roster.map(id => world.wrestlers[id]!.starPower)]);
     }
-    expect(sha256Hex(JSON.stringify(history))).toBe('20bf1534d70372564a0210eece116842f5ebd496f99732e99d5e90ab482a0b3b');
+    // The two supported Node runtimes differ in the last bits even on the original engine.
+    // Recorded independently on 6a2ff06 with Node 22.23.5 (.nvmrc) and 24.22.3.
+    const digest = process.versions.node.startsWith('22.')
+      ? 'a4dfbba0445ff5bc8cea87fb6e85bf12a381470bfb4120847259597e3100e4bb'
+      : '20bf1534d70372564a0210eece116842f5ebd496f99732e99d5e90ab482a0b3b';
+    expect(sha256Hex(JSON.stringify(history))).toBe(digest);
     expect(measureSeed(3, false, c, 1).cash).toBe(world.promotion!.cash / 100);
   });
 });
