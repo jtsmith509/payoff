@@ -17,7 +17,7 @@ import {
 const c = loadPinnedConstants();
 // Pin the engine and constants that were part of the recorded identities. Keep every pre-existing setting in the hash.
 const oldHash = sha256Hex(JSON.stringify(Object.fromEntries(Object.entries(c)
-  .filter(([k]) => k !== 'CONTRACT_POINT_CAP' && k !== 'CONTRACT_POINT_SCALE' && k !== 'CONTRACT_GUARANTEE_BASE').sort(([a], [b]) => a < b ? -1 : 1))));
+  .filter(([k]) => !k.startsWith('WALK_') && k !== 'CONTRACT_POINT_CAP' && k !== 'CONTRACT_POINT_SCALE' && k !== 'CONTRACT_GUARANTEE_BASE').sort(([a], [b]) => a < b ? -1 : 1))));
 const identity = (seed: number) => ({ seed, scenarioId: STANDARD_SCENARIO, engineVersion: '0.67.0', rulesetVersion: RULESET_VERSION, constantsHash: oldHash });
 const OPTS = { halls: true, admission: true, finishes: true, feuds: true, promos: true, promoEnds: true };
 const WEEKS = 8;

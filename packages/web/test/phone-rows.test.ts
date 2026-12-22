@@ -16,6 +16,11 @@ describe('the phone rows (management at 360 px)', () => {
     expect(itemText({ key: 'feud', label: '', text: 'in a feud' })).toBe('in a feud');
   });
 
+  it('keeps the crowd mark with Star Power on a sorted row', () => {
+    const star = { key: 'star', label: 'SP', text: '425', crowd: 'cold' as const };
+    expect(phoneLine([star], star, [])).toEqual([{ text: 'SP 425', bold: true, crowd: 'cold' }]);
+  });
+
   it('the sorted figure is bold where line 2 carries it', () => {
     expect(phoneLine([ring, talk, look], talk, ['name'])).toEqual([
       { text: 'Ring B', bold: false }, { text: 'Talk C', bold: true }, { text: 'Look A', bold: false },

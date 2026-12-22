@@ -57,6 +57,19 @@ describe('checking a save', () => {
     }
     expect(checkSave({ ...r, officeOpen: undefined }, id)).not.toHaveProperty('heldCards');
   });
+  it('opens both economies from before the walk without granting new rules to an old fingerprint', () => {
+    const r = whole();
+    r.engine = r.world.identity.engineVersion = '0.69.3';
+    r.world.identity.constantsHash = '99408f5a38e9723b240788aa6605c141249971d8307ef23e61347930fec240a3';
+    const now = { ...id, compatible: COMPATIBLE_ENGINES };
+    for (const version of [1, 2]) {
+      r.world.economy = { version };
+      expect(checkSave(r, now)).toHaveProperty('world.identity.constantsHash', r.world.identity.constantsHash);
+    }
+    r.world.starPowerRules = 'walk-v1';
+    expect(checkSave(r, now)).toMatch(/different rules/);
+    expect(rulesProblem({ starPowerRules: 'unknown' })).not.toBeNull();
+  });
   it('keeps pre-points careers on their own economy and rejects the old fingerprint on new deals', () => {
     const r = whole();
     r.engine = '0.68.0';
