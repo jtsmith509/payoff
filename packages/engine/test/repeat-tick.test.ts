@@ -1,0 +1,67 @@
+/**
+ * The rotate loop in the ring (I410): a weeknight bout between a pair who met on last week's weeknight card rates a
+ * tenth lower a week in a row, never on a blowoff or a big card, and a world without the rules plays exactly as before.
+ */
+import { describe, expect, it } from 'vitest';
+import { constantsHash, loadPinnedConstants } from '@payoff/constants';
+import {
+  DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, ScriptedRng, boutRepeatMult, createDraftWorld,
+  generateDraftPool, loopStreak, officeDraft, pairKey, resolveMatchModel, tick, worldHash,
+  type MatchContext, type SimHooks, type World,
+} from '../src/index';
+
+const c = loadPinnedConstants();
+const id = (seed: number) => ({ seed, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(c) });
+const draft = (repeatRules: boolean, seed = 7): World => {
+  const pool = generateDraftPool(id(seed), c);
+  return createDraftWorld(pool, officeDraft(pool, 'booker'), c, { halls: true, admission: true, finishes: true, feuds: true, promos: true, starPowerRules: 'walk-v1', ...(repeatRules ? { repeatRules: 'rotate-v1' as const } : {}) });
+};
+/** The same seed-7 world without the rules, four weeks in, hashed on the commit before the rotate loop (426e5054). */
+const BEFORE_HASH = 'ad09f7fdb1e6936b0705c99a050116eabc8d3f636e491a0b088bc0686a54e768';
+const fixed = () => ({ rng: new ScriptedRng({ normals: [0, 0, 0] }), aiRng: new ScriptedRng({ floats: [...Array(8).fill(0), ...Array(4).fill(0.999)] }) });
+
+describe('boutRepeatMult', () => {
+  it('charges a weeknight repeat, never a blowoff, a big card or a world without the rules', () => {
+    expect(boutRepeatMult('rotate-v1', 'loop', false, 1)).toBeCloseTo(0.9, 10);
+    expect(boutRepeatMult('rotate-v1', 'loop', false, 3)).toBeCloseTo(0.7, 10);
+    expect(boutRepeatMult('rotate-v1', 'loop', true, 3)).toBeUndefined();
+    expect(boutRepeatMult('rotate-v1', 'big', false, 3)).toBeUndefined();
+    expect(boutRepeatMult(undefined, 'loop', false, 3)).toBeUndefined();
+    expect(boutRepeatMult('rotate-v1', 'loop', false, 0)).toBeUndefined();
+  });
+});
+
+describe('the cost in the rating', () => {
+  it('the multiplier scales the rating and nothing else', () => {
+    // A real weeknight bout's context, resolved twice on fixed draws: with the cost, and without it.
+    let seen: MatchContext | undefined;
+    const hooks: SimHooks = { ...DEFAULT_HOOKS, resolveMatch: (ctx) => { if (!seen && ctx.cardKind === 'loop') seen = ctx; return DEFAULT_HOOKS.resolveMatch(ctx); } };
+    tick(draft(true), { constants: c, hooks });
+    const { repeat: _r, ...bare } = seen!;
+    const without = resolveMatchModel({ ...bare, ...fixed() });
+    const withCost = resolveMatchModel({ ...bare, repeat: 0.9, ...fixed() });
+    expect(withCost.mOut! / without.mOut!).toBeCloseTo(0.9, 10);
+  });
+
+  it('a pair on last week\'s weeknight card meets this week at a cost, and the result says so', () => {
+    let w = tick(draft(true), { constants: c, hooks: DEFAULT_HOOKS }).world;
+    const ctxs: MatchContext[] = [];
+    const hooks: SimHooks = { ...DEFAULT_HOOKS, resolveMatch: (ctx) => { ctxs.push(ctx); return DEFAULT_HOOKS.resolveMatch(ctx); } };
+    const r = tick(w, { constants: c, hooks });
+    const streakOf = (ctx: MatchContext) => loopStreak(w.relationships.find((x) => x.key === pairKey(ctx.match.wrestlers[0], ctx.match.wrestlers[1]))?.meetings, 2);
+    const repeated = ctxs.filter((x) => x.cardKind === 'loop' && !x.match.blowoff && streakOf(x) > 0);
+    expect(repeated.length).toBeGreaterThan(0);
+    for (const x of repeated) expect(x.repeat).toBeCloseTo(0.9, 10);
+    for (const x of ctxs.filter((y) => !repeated.includes(y))) expect(x.repeat).toBeUndefined();
+    const charged = r.events.filter((e) => e.type === 'match_result' && (e.payload as { repeat?: unknown }).repeat);
+    expect(charged.length).toBe(repeated.length);
+    expect((charged[0]!.payload as { repeat: unknown }).repeat).toEqual({ streak: 1, mult: 0.9 });
+    w = r.world;
+  });
+
+  it('a world without the rules plays exactly as before', () => {
+    let w = draft(false);
+    for (let k = 0; k < 4; k++) w = tick(w, { constants: c, hooks: DEFAULT_HOOKS }).world;
+    expect(worldHash({ ...w, identity: { ...w.identity, engineVersion: 'x' } } as World)).toBe(BEFORE_HASH);
+  });
+});

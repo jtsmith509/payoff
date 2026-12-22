@@ -3,7 +3,8 @@
  * costs the match, a tenth more each week in a row, to a cap. Module constants, not pinned constants, so a world
  * without the rules keeps its constants hash and its saves.
  */
-import type { Meeting } from '../model/types';
+import type { CardKind, Meeting } from '../model/types';
+import type { World } from '../model/world';
 
 /** What each week in a row costs the bout's rating. */
 export const REPEAT_COST = 0.10;
@@ -32,4 +33,13 @@ export function loopStreak(recent: readonly Meeting[] | undefined, week: number)
 /** The rating multiplier for a streak. */
 export function repeatMult(streak: number): number {
   return 1 - REPEAT_COST * Math.min(Math.max(0, streak), REPEAT_CAP);
+}
+
+/**
+ * The cost on one bout: under the rules, a weeknight bout that isn't a planned blowoff, between a pair with a streak.
+ * Undefined when nothing is charged, so a context without a cost carries no field.
+ */
+export function boutRepeatMult(rules: World['repeatRules'], kind: CardKind, blowoff: boolean, streak: number): number | undefined {
+  if (!rules || kind !== 'loop' || blowoff || streak <= 0) return undefined;
+  return repeatMult(streak);
 }

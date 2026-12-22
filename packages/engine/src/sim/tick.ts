@@ -10,6 +10,7 @@ import { showRevenue, payoffDialForArchetype, payoffPool, splitPayoffs, gatePayo
 import { MEETINGS_KEPT, divisionOf } from '../model/types';
 import type { AllocationShare, Card, Division, SegmentBooking, EventBudget, FinishType, MatchBooking, MatchOutcome, Character, PastProspect, PhaseChoices, PoolEntry, Promotion, Relationship, ShowRecord, Town, WeekCards, Weekday, WeekRecord, WrestlerState, WrestlerStatus, YearRecord, YearToDate } from '../model/types';
 import { affinityMatchDelta, coopPrivate, heatValue, heatWeek, pairKey, affinityDrift, type PairWeek, type PairWeekMatch } from '../rel/relationships';
+import { boutRepeatMult, loopStreak } from '../rel/repeat';
 import { byKey, employees, ensureRelationships, freezeRelationship } from '../rel/employment';
 import { traitValue } from '../rel/relationships';
 import { PROMO_BEFORE_LIFT, PROMO_SHOWUP_SP, focusOf, placeOf, promoExposureMult, promoLifts, promoProblems, promoTerm, toneDrivers, toneOf, type PromoEffect } from '../rel/promos';
@@ -1036,7 +1037,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     relationships: new Map(
       active.map((i) => {
         const r = rels[i]!; // frozen: its affinity and memory objects can be shared, not copied
-        return [r.key, Object.freeze({ a: r.a, b: r.b, heat: r.heat ? heatValue(r.heat.base, r.heat.exponent) : null, storyAngle: r.storyAngleWeeksLeft > 0, affinity: r.affinity, coopMemory: r.coopMemory, ...(settledShare(r) > 0 ? { settled: settledShare(r) } : {}) })] as const;
+        return [r.key, Object.freeze({ a: r.a, b: r.b, heat: r.heat ? heatValue(r.heat.base, r.heat.exponent) : null, storyAngle: r.storyAngleWeeksLeft > 0, affinity: r.affinity, coopMemory: r.coopMemory, ...(settledShare(r) > 0 ? { settled: settledShare(r) } : {}), ...(world.repeatRules && loopStreak(r.meetings, cal.week) > 0 ? { streak: loopStreak(r.meetings, cal.week) } : {}) })] as const;
       }),
     ),
     ...(promo0.stipLastRun ? { stipFresh: freshnessTable(cal.week, promo0.stipLastRun) } : {}),
@@ -1332,11 +1333,14 @@ export function tick(world: World, ctx: TickContext): TickResult {
         return [{ id, move: mv.id, setup, tried, hit, rec, lift: moveLift(tried, hit, rec, opponentWeight(me.starPower, them.starPower)) }];
       });
       const moveCtx = tries.some((t) => t.tried) ? { lift: tries.reduce((a, t) => a * t.lift, 1), perf: Object.fromEntries(tries.map((t) => [t.id, t.lift])) } : undefined;
+      const streakAt = frozen.relationships.get(pairKey(m.wrestlers[0], m.wrestlers[1]))?.streak ?? 0;
+      const repeatAt = boutRepeatMult(world.repeatRules, locked.kind, m.blowoff === true, streakAt);
       const outcome = hooks.resolveMatch({
         constants: c, match: m, night, town, cardKind: locked.kind, position: label, indexFromOpener: i, matchCount: card.length,
         shares: shares[i]!, frozen, rng: rng.match, aiRng: rng.ai, announcerEstimate, ...(forcedFinish ? { forcedFinish } : {}), ...(moveCtx ? { moves: moveCtx } : {}),
         ...(lift.has(m.id) ? { heatLift: lift.get(m.id)! } : {}),
         ...(i === 0 && openerLift !== undefined ? { openerLift } : {}),
+        ...(repeatAt !== undefined ? { repeat: repeatAt } : {}),
       });
       // What the opener's lift added to the bout (D218): its stars against the same rating without the lift, capped as it was.
       if (i === 0 && openerLift !== undefined && outcome.starsRaw !== null && outcome.mOut !== undefined && outcome.mOut !== null) {
@@ -1364,6 +1368,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
         booked: { winner: m.plannedWinner, finish: m.finish, minutes: m.minutes, blowoff: m.blowoff === true, ...(m.stip ? { stip: m.stip } : {}), ...(m.falls ? { falls: m.falls } : {}) },
         shares: shares[i]!, choices: outcome.choices ?? null, booth: outcome.booth ?? null, ...(outcome.fit ? { fit: outcome.fit } : {}),
         ...(moveRows.length ? { moves: moveRows } : {}),
+        ...(repeatAt !== undefined ? { repeat: { streak: streakAt, mult: repeatAt } } : {}),
       });
       // The moves learn from the night: reliability from each try, the town's recognition from each hit (D196).
       for (const t of tries) {

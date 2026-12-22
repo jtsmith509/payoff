@@ -105,6 +105,8 @@ export interface FrozenRelationship {
   readonly coopMemory: PairValues | null;
   /** Under the settled rules (D187): the share of the pair's draw the crowd withholds, a recent blowoff having settled it. Absent: none. */
   readonly settled?: number;
+  /** The rotate loop (I410): weeks in a row, ending last week, the pair met on the weeknight card. Only under the rules, when above 0. */
+  readonly streak?: number;
 }
 
 export type { BookerView, OwnerView } from '../ai/view';
@@ -140,6 +142,8 @@ export interface MatchContext {
   readonly heatLift?: number;
   /** The promo ends (D218): a promo opened the show before this bout, the night's first: its rating × this. Absent: none. */
   readonly openerLift?: number;
+  /** The rotate loop (I410): the repeat's rating multiplier, below 1, on a weeknight repeat. Absent: no cost. */
+  readonly repeat?: number;
 }
 
 /** One backstage refusal check (spec §4.12): the booked loser of a significant match. */
