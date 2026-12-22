@@ -12,7 +12,7 @@ import { execSync } from 'node:child_process';
 import { gzipSync } from 'node:zlib';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkIntroBudget, checkPageBudget, checkPortraitBudget, checkSceneBudget, packPortraits, packScenes } from './art/pack';
+import { checkIntroBudget, checkPageBudget, checkPortraitBudget, checkSceneBudget, packFinishIndex, packPortraits, packScenes } from './art/pack';
 
 const here = dirname(fileURLToPath(import.meta.url));
 /** The commit this build is made from (D176): Workers Builds names it; locally, git does. Shown on the title and sent with reports. */
@@ -93,7 +93,7 @@ const page = styled.replace('<!-- SCRIPT -->', () => `<script type="application/
   // Portrait keys and traits stay inline. The heads and busts ship beside the page (I393).
   + `<script type="application/json" id="portrait-data">${portraits.json}</script>\n`
   // The painted finishes: only the small index goes inside the page; the hashed files ship beside it (finishes/).
-  + `<script type="application/json" id="finish-data">${JSON.stringify(JSON.parse(readFileSync(join(here, 'art/finishes/derived/index.json'), 'utf8')))}</script>\n`
+  + `<script type="application/json" id="finish-data">${packFinishIndex(join(here, 'art/finishes/derived'))}</script>\n`
   // Compress the flash index (repeated layer names and source rectangles). Only hashed WebPs ship beside it.
   + `<script type="text/plain" id="flash-data">${packText(readFileSync(join(here, 'art/flashes/derived/index.json'), 'utf8'))}</script>\n`
   // The opening sequence (BACKLOG 113): the same, an index inside the page and the hashed paintings beside it (intro/).
