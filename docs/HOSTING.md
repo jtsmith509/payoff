@@ -8,7 +8,7 @@ The game is served by a Cloudflare Worker named `payoff` at `https://payoff.jtsm
 The build writes the hosted game to `packages/web/dist/site/` (I147).
 - `index.html` contains the game, fonts and art indexes. It loads pictures and sound from the same site.
 - `portraits/` holds the painted heads and busts (I393). Each WebP has a content hash in its name and an immutable one-year cache, like the files in `finishes/`, `flashes/` and `sounds/`.
-- `scenes/` holds the painted scene bases, variants and layers (I397) with content hashes and the same immutable one-year cache. The two title paintings stay in `index.html`.
+- `scenes/` holds the painted scene bases, variants and layers (I397) with content hashes and the same immutable one-year cache. The folder has a 1.5 MiB limit. The two title paintings stay in `index.html` and count towards the 3 MiB page limit.
 - `_headers`: a strict content security policy, `nosniff`, no referrer, and `X-Robots-Tag: noindex` while it's a private playtest.
 
 The browser checks run against this exact folder, headers included.

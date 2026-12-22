@@ -411,6 +411,113 @@
    }
   },
   {
+   "id": "ng-channel-6",
+   "units": [
+    600,
+    300
+   ],
+   "base": "ng-channel-6.webp",
+   "variants": {},
+   "layers": {},
+   "text": {}
+  },
+  {
+   "id": "ng-first-champion",
+   "units": [
+    600,
+    300
+   ],
+   "base": "ng-first-champion.webp",
+   "variants": {},
+   "layers": {},
+   "text": {}
+  },
+  {
+   "id": "ng-promotion",
+   "units": [
+    600,
+    300
+   ],
+   "base": "ng-promotion.webp",
+   "variants": {},
+   "layers": {},
+   "text": {}
+  },
+  {
+   "id": "ng-road-to-december",
+   "units": [
+    600,
+    300
+   ],
+   "base": "ng-road-to-december.webp",
+   "variants": {},
+   "layers": {
+    "snow": {
+     "file": "ng-road-to-december-snow.webp",
+     "bounds": [
+      4.75,
+      2.75,
+      583.5,
+      286.75
+     ]
+    }
+   },
+   "text": {}
+  },
+  {
+   "id": "ng-television-bids",
+   "units": [
+    600,
+    300
+   ],
+   "base": "ng-television-bids.webp",
+   "variants": {},
+   "layers": {
+    "leaves": {
+     "file": "ng-television-bids-leaves.webp",
+     "bounds": [
+      23.5,
+      87.75,
+      232.25,
+      132.5
+     ]
+    }
+   },
+   "text": {}
+  },
+  {
+   "id": "ng-three-saturdays",
+   "units": [
+    600,
+    300
+   ],
+   "base": "ng-three-saturdays.webp",
+   "variants": {},
+   "layers": {
+    "steam": {
+     "file": "ng-three-saturdays-steam.webp",
+     "bounds": [
+      32.5,
+      157.75,
+      133.5,
+      64
+     ]
+    }
+   },
+   "text": {}
+  },
+  {
+   "id": "ng-vacant-belt",
+   "units": [
+    600,
+    300
+   ],
+   "base": "ng-vacant-belt.webp",
+   "variants": {},
+   "layers": {},
+   "text": {}
+  },
+  {
    "id": "road",
    "units": [
     200,
