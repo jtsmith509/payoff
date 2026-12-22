@@ -1,4 +1,6 @@
-# The slam · style check
+# The slam · painted study
+
+Archived under D238. See the [inked finish drawings](../batch/README.md) for the game.
 
 The approved strike is on the left. On the right, watch the grip under the thigh and the space between the falling wrestler and the mat. Both pictures use the same two heavyweights, `m-heavy-37p-06` throwing `m-heavy-u30-06`.
 
@@ -12,4 +14,4 @@ The approved strike is on the left. On the right, watch the grip under the thigh
 
 The loops borrow the turn from the [Stroud–Slade study](../../stroud-slade/README.md). The one new drawing enters at 0.35 seconds and holds. The comparison runs outside the game.
 
-The [body layer](../../../packages/web/art/poses/slam-1-2-body.webp) shares a 1920 × 1152 canvas with separate head, neck and shoulder layers for the [thrower](../../../packages/web/art/poses/slam-1-2-a.webp) and [opponent](../../../packages/web/art/poses/slam-1-2-b.webp).
+The [body layer](slam-1-2-body.webp) shares a 1920 × 1152 canvas with separate head, neck and shoulder layers for the [thrower](slam-1-2-a.webp) and [opponent](slam-1-2-b.webp).

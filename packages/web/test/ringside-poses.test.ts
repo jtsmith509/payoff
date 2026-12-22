@@ -14,6 +14,13 @@ const fighter = (head: string, build: Fighter['build']): Fighter => ({ id: head,
 const bill = fighter('m-heavy-37p-06', 'heavy'), jake = fighter('m-heavy-u30-06', 'heavy');
 const abe = fighter('abe-slade', 'giant'), flash = fighter('flash-radford', 'light');
 const condor = fighter('midnight-condor', 'light');
+const finishes = [
+  { kind: 'slam', a: bill, b: jake, view: 'moment', id: 'slam-1', cuts: [350, 580] },
+  { kind: 'knee', a: condor, b: flash, view: 'moment', id: 'knee-1', cuts: [450, 680] },
+  { kind: 'decisive', a: fighter('w-strong-u30-01', 'strong'), b: fighter('w-lean-u30-01', 'lean'), view: 'moment', id: 'decisive-1', cuts: [350, 580] },
+  { kind: 'tap', a: abe, b: flash, view: 'result', id: 'tap-2', cuts: [250, 525] },
+] as const;
+
 function strike(a: Fighter, b: Fighter) {
   const p = planFlash(flashes.frames.strike, a, b, index.heads, { thin: false, cage: null });
   if (!p.ok) throw Error(p.reason);
@@ -54,7 +61,8 @@ it('packs three complete positions for each role, including alternate crowds and
   const cage = planFinish({ a: condor, b: flash, house: 'light', cage: true, kind: 'decisive' }, index);
   expect(cage.ok && cage.result.pose?.cage?.file).toMatch(/^cage\./);
   for (const p of [strike(bill, jake), finish(abe, flash, 'tap').moment, finish(condor, flash).result,
-    finish(fighter('w-strong-u30-01', 'strong'), fighter('w-lean-u30-01', 'lean')).result]) {
+    finish(fighter('w-strong-u30-01', 'strong'), fighter('w-lean-u30-01', 'lean')).result,
+    ...finishes.map(({ a, b, kind, view }) => finish(a, b, kind)[view])]) {
     expect(p.pose).toBeDefined();
     for (const file of poseFiles(p)) {
       const buf = readFileSync(join(art, 'poses/derived', file));
@@ -107,4 +115,43 @@ it('shows the arm lock during a bout with the referee watching, saving the tap f
     drawPainting(ctx, p, images, { react: 1 });
     expect(drawn.at(-1)).toBe(plan === tap ? 864 : 432);
   }
+});
+
+describe.each(finishes)('$id in ink', ({ kind, a, b, view, id, cuts }) => {
+  it('requires both likenesses in order and keeps the complete painting available', () => {
+    const p = finish({ ...a, id: 'renamed' }, b, kind);
+    const plan = p[view];
+    expect(plan.pose?.layers.map(f => f.split('.')[0])).toEqual(['body', 'a', 'b'].map(part => 'pose-' + id + '-' + part));
+    expect(plan.pose?.gear?.map(g => g.colour)).toEqual([index.heads[a.head]?.mask ?? a.trunks, b.trunks]);
+    expect(poseFiles(plan).some(f => p.files.includes(f))).toBe(false);
+    expect(plan.steps.filter(s => s.op === 'head').map(s => s.head.file).sort()).toEqual([index.heads[a.head]!.file, index.heads[b.head]!.file].sort());
+    expect(finish(b, a, kind)[view].pose).toBeUndefined();
+    expect(finish(a, { ...b, head: a.head }, kind)[view].pose).toBeUndefined();
+    const mismatch = (f: Fighter): Fighter => ({ ...f, build: ({ heavy: 'light', giant: 'heavy', light: 'heavy', strong: 'lean', lean: 'strong' } as const)[f.build] });
+    expect(finish(mismatch(a), b, kind)[view].pose).toBeUndefined();
+    expect(finish(a, mismatch(b), kind)[view].pose).toBeUndefined();
+    for (const other of ['stoppage', 'called_off', 'belt'] as const) expect(finish(a, b, other)[view].pose).toBeUndefined();
+  });
+
+  it('lands on the recorded beat, holds the key drawing and rejects incomplete strips', async () => {
+    const { drawPainting } = await import('../src/finish-draw');
+    const p = planFinish({ a, b, kind, house: 'light', cage: true }, index);
+    if (!p.ok || !p[view].pose) throw Error('missing ' + id);
+    const pose = { ...p[view].pose!, gear: [] };
+    expect(pose.house).toContain('thin');
+    const images = new Map([...poseFiles(p[view]), pose.cage!.file].map(f => [f, f as unknown as CanvasImageSource]));
+    const drawn: [string, number][] = [];
+    const ctx = { drawImage(f: string, _x: number, y: number) { drawn.push([f, y]); } } as unknown as CanvasRenderingContext2D;
+    const plan = { ...p[view], pose };
+    const times: number[] = [];
+    drawPainting(ctx, plan, images, { react: 1, later: (fn, ms) => { times.push(ms); fn(); } });
+    expect(times).toEqual(cuts);
+    const frame = (y: number) => [[pose.house, 0], ...pose.layers.map(f => [f, y]), [pose.cage!.file, pose.cage!.src.y]];
+    expect(drawn.splice(0)).toEqual([0, 432, 864].flatMap(frame));
+    drawPainting(ctx, plan, images, { react: 1 });
+    expect(drawn.splice(0)).toEqual(frame(view === 'result' ? 864 : 432));
+    images.delete(pose.layers[2]!);
+    drawPainting(ctx, plan, images, { react: 1 });
+    expect(drawn.some(([file]) => file === pose.house)).toBe(false);
+  });
 });

@@ -77,3 +77,14 @@ export function packScenes(derivedDir: string) {
   const json = JSON.stringify({ version: 1, scenes }).replace(/<\//g, '<\\/');
   return { json, files: Array.from(files, ([name, src]) => ({ name, src })) };
 }
+
+/** The portrait key already names the head. Store just the hash for standard finish head files.
+ * Leave custom filenames alone. The on-disk index always carries the full names. */
+export function packFinishIndex(derivedDir: string): string {
+  const index = JSON.parse(readFileSync(join(derivedDir, 'index.json'), 'utf8')) as { heads: Record<string, { file: string }> };
+  for (const [key, head] of Object.entries(index.heads)) {
+    const hash = head.file.split('.')[1];
+    if (hash && /^[a-f0-9]{8}$/.test(hash) && head.file === 'head-' + key + '.' + hash + '.webp') head.file = hash;
+  }
+  return JSON.stringify(index);
+}
