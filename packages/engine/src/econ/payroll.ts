@@ -128,6 +128,17 @@ export function worth({ starPower, market, temperament: temp }: WorthInput, t: P
   return { guarantee: toCents(dollars), points };
 }
 
+/** Trade v1 exchanges one dollar for a hundredth of a gate point, after the floor. */
+export type OpeningTerms = Worth & Pick<Deal, 'traded'>;
+export function tradeTerms(ask: Worth, u: number): OpeningTerms {
+  const g = ask.guarantee / 100;
+  const swing = Math.min(100, Math.round(g / 4));
+  const dollars = Math.max(PAYROLL[2].FLOOR, g + (u < 1 / 3 ? -swing : u < 2 / 3 ? 0 : swing));
+  const given = g - dollars;
+  if (!given) return ask;
+  return { guarantee: toCents(dollars), points: (Math.round(100 * ask.points) + given) / 100, traded: toCents(given) };
+}
+
 /** Economy 2 uses whole hundredths so exact fits survive addition and subtraction. */
 export function sumPoints(points: readonly number[]): number {
   return points.reduce((n, p) => n + Math.round(p * 100), 0) / 100;
@@ -206,9 +217,12 @@ export function worthOf(seed: number, w: Pick<WrestlerState, 'id' | 'starPower'>
 }
 
 export function dealFor(seed: number, w: Pick<WrestlerState, 'id' | 'starPower'>, ch: Pick<Character, 'traits' | 'source'>, market: number, week: number, endsWeek: number, n: number, t: PayrollTable): Deal {
-  const v = worthOf(seed, w, ch, market, t);
-  if (!(v.guarantee > 0) || !Number.isFinite(v.points) || !(v.points > 0)) throw new Error(`payroll: a deal for ${w.id} must have a positive guarantee and finite positive points`);
-  return Object.freeze({ key: `${w.id}/${n}`, guarantee: cents(v.guarantee), points: v.points, signedWeek: week, endsWeek });
+  return signDeal(w.id, worthOf(seed, w, ch, market, t), week, endsWeek, n);
+}
+
+function signDeal(id: string, v: OpeningTerms, week: number, endsWeek: number, n: number): Deal {
+  if (!(v.guarantee > 0) || !Number.isFinite(v.points) || !(v.points > 0)) throw new Error(`payroll: a deal for ${id} must have a positive guarantee and finite positive points`);
+  return Object.freeze({ key: `${id}/${n}`, guarantee: cents(v.guarantee), points: v.points, signedWeek: week, endsWeek, ...(v.traded ? { traded: v.traded } : {}) });
 }
 
 /** The signing number of the deal after `prev` (1 for his first). */
@@ -217,11 +231,11 @@ export function nextSigning(prev: Deal | undefined): number {
 }
 
 /**
- * Give a world its economy (D156): marks it, and gives every roster wrestler his first deal at his worth, the terms
+ * Give a world its economy (D156): marks it, and gives every roster wrestler the opening offer or ordinary worth, the terms
  * spread through the next TERM weeks by roster order (FIRST_TERM_MIN at the earliest) so renewals don't all fall at once.
  * Call it on a world at its start, before any week has run. A world already with an economy is returned as it is.
  */
-export function withEconomy(world: World, economy: Economy | undefined, c?: Constants): World {
+export function withEconomy(world: World, economy: Economy | undefined, c?: Constants, offers?: Readonly<Record<string, OpeningTerms>>): World {
   if (!economy || world.economy) return world;
   const t = payrollOf(economy, c);
   const promo = world.promotion;
@@ -234,7 +248,8 @@ export function withEconomy(world: World, economy: Economy | undefined, c?: Cons
   roster.forEach((id, i) => {
     const w = world.wrestlers[id]!;
     const ends = world.week + t.FIRST_TERM_MIN + Math.round((span * (i + 1)) / roster.length);
-    wrestlers[id] = Object.freeze({ ...w, deal: dealFor(world.identity.seed, w, world.characters[id]!, market, world.week, ends, 1, t) });
+    const terms = offers ? offers[id]! : worthOf(world.identity.seed, w, world.characters[id]!, market, t);
+    wrestlers[id] = Object.freeze({ ...w, deal: signDeal(id, terms, world.week, ends, 1) });
   });
   return Object.freeze({ ...world, wrestlers: Object.freeze(wrestlers), economy: Object.freeze({ version: economy.version }) });
 }
@@ -351,6 +366,26 @@ export function counterEstimate(ask: DealTerms, offer: DealTerms, mood: Mood, t:
 
 // ---- underpay (step 3, D157) ----------------------------------------------------------------------------------------
 
+/** Only dollars surrendered for points lower the underpay threshold. Raises still cost the full ask. */
+export function judgedWorth(worthGuarantee: Cents, deal: Pick<Deal, 'traded'>): Cents {
+  return cents(Math.max(PAYROLL[2].FLOOR * 100, worthGuarantee - Math.max(0, deal.traded ?? 0)));
+}
+
+export const judgedWorthEntry = defineEntry<{ worth: number; traded?: number }, Cents>({
+  id: 'econ.payroll.judged_worth',
+  specSection: '6.6',
+  description: 'The weekly guarantee used to judge underpay while an opening trade lasts (I404).',
+  formulaText: 'judged worth = max(FLOOR, worth − max(0, guarantee given up for points)), in cents',
+  constants: [],
+  compute: ({ worth, traded }) => judgedWorth(cents(worth), traded === undefined ? {} : { traded: cents(traded) }),
+  boundaryCases: [
+    { input: { worth: 30800, traded: 7700 }, expected: 23100, note: '$77 less for 0.77 more points' },
+    { input: { worth: 30800, traded: -7700 }, expected: 30800, note: 'taking more leaves the bar alone' },
+    { input: { worth: 30800 }, expected: 30800, note: 'ordinary terms, including renewals' },
+    { input: { worth: 8000, traded: 7700 }, expected: 1500, note: 'a falling market stops at the $15 floor' },
+  ],
+});
+
 /** How far short he is: u = max(0, ln(worth / guarantee)). */
 export function shortfall(worthGuarantee: number, guarantee: number): number {
   return guarantee > 0 && worthGuarantee > guarantee ? Math.log(worthGuarantee / guarantee) : 0;
@@ -373,7 +408,7 @@ export const underpayEntry = defineEntry<{ worth: number; guarantee: number; wee
   specSection: '6.6',
   description: 'The weekly pull on an underpaid wrestler\'s loyalty to the promotion (D157): nothing while his guarantee is near his worth or he has been short only a few weeks; then a bounded loss that grows with the gap.',
   formulaText: [
-    'u = max(0, ln(worth guarantee / his guarantee));  short when u > UNDERPAY_U0',
+    'u = max(0, ln(judged worth / his guarantee));  short when u > UNDERPAY_U0',
     'pull = [short for more than UNDERPAY_GRACE weeks] × min(UNDERPAY_CAP, UNDERPAY_K × u), taken off Promoter Loyalty in place of the pay-rank term',
     'the pay-caused share of his loss fades at UNDERPAY_FADE a week (§6.6\'s reversion); a departure is "jumped for money" only when the draw would have stayed under the chance without it',
   ].join('\n'),

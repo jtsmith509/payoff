@@ -9,7 +9,7 @@ import type { VisitorAsk } from '../sim/attraction';
 import type { BidsDecision } from '../sim/bids';
 import { isEventBudgetWeek } from '../econ/event';
 import { cents } from '../core/money';
-import { committedPoints, offerablePoints, PAYROLL, sumPoints, type PayrollTable, type RenewalAnswer, type RenewalSituation } from '../econ/payroll';
+import { committedPoints, judgedWorth, offerablePoints, PAYROLL, sumPoints, type PayrollTable, type RenewalAnswer, type RenewalSituation } from '../econ/payroll';
 import type { TitleCommission } from '../sim/title';
 import { NEWCOMER_MATCHES, STYLE_BAND } from './style';
 
@@ -325,8 +325,8 @@ export function raisePolicy(view: OwnerView, t: PayrollTable, releasing: string 
   if (!(revenue > 0)) return [];
   let pay = mean(recent.map((wk) => Object.values(wk.pay).reduce((x, v) => x + v, 0)));
   const sore = view.roster.filter((r) => r.status === 'active' && r.deal && !r.leaving && r.id !== releasing && r.deal.weeksShort > t.UNDERPAY_GRACE
-    && r.deal.endsWeek > view.calendar.week + RAISE_CLEAR_WEEKS && r.deal.worth > r.deal.guarantee)
-    .sort((a, b) => b.deal!.worth / b.deal!.guarantee - a.deal!.worth / a.deal!.guarantee || (a.id < b.id ? -1 : 1));
+    && r.deal.endsWeek > view.calendar.week + RAISE_CLEAR_WEEKS && judgedWorth(r.deal.worth, r.deal) > r.deal.guarantee)
+    .sort((a, b) => judgedWorth(b.deal!.worth, b.deal!) / b.deal!.guarantee - judgedWorth(a.deal!.worth, a.deal!) / a.deal!.guarantee || (a.id < b.id ? -1 : 1));
   const out: string[] = [];
   let room = view.pointLimit === undefined ? Infinity : sumPoints([
     view.pointLimit, -committedPoints(view.roster.filter((r) => r.id !== releasing)), -(view.pool.find((p) => p.id === hiring)?.ask?.points ?? 0),

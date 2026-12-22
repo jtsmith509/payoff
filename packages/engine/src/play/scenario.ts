@@ -3,7 +3,7 @@ import { withFinishes } from '../sim/stipulation';
 import { withFeuds } from '../rel/feuds';
 import { withPromoEnds, withPromos } from '../rel/promos';
 import { cents, type Cents } from '../core/money';
-import { dealFor, isShort, marketOf, nextSigning, payrollOf, shortfall, worthOf } from '../econ/payroll';
+import { dealFor, isShort, judgedWorth, marketOf, nextSigning, payrollOf, shortfall, worthOf } from '../econ/payroll';
 import { calendarWeek } from '../sim/calendar';
 import { pronounsOf } from '../gen/profile';
 import type { SimEvent } from '../sim/events';
@@ -301,7 +301,7 @@ export function squareDeals(world: World, endWeek: number, star?: string): World
   for (const id of [...promo.roster].sort()) {
     const w = world.wrestlers[id]!, deal = w.deal!, ch = world.characters[id]!;
     const endsWeek = id === star ? ROAD_RENEWAL_WEEK : deal.endsWeek <= endWeek ? endWeek + 1 + k++ : deal.endsWeek;
-    const worth = worthOf(seed, w, ch, market, t).guarantee;
+    const worth = judgedWorth(worthOf(seed, w, ch, market, t).guarantee, deal);
     if (id === star) {
       const guarantee = Math.min(deal.guarantee, Math.max(t.FLOOR * 100, Math.floor(worth / ROAD_STALE / 100) * 100));
       const weeksShort = Math.max(w.weeksShort ?? 0, t.UNDERPAY_GRACE);

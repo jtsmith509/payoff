@@ -46,7 +46,7 @@ describe('Promotion Mode opening contracts', () => {
   });
 
   it('keeps fourteen legal booker picks, including when dear picks have to give way', () => {
-    const terms = draftTerms(pool, economy);
+    const terms = draftTerms(pool, economy, C, 'trade-v1');
     const cheap = [...ids].sort((a, b) => terms[a]!.points - terms[b]!.points).slice(0, DRAFT.RECOMMENDED);
     const floor = cheap.reduce((v, id) => v + Math.round(100 * terms[id]!.points), 0) / 100;
     for (const limit of [C.CONTRACT_POINT_CAP, floor]) {
