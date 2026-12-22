@@ -22423,11 +22423,11 @@ async function checkNightWidths(page, size, count) {
       const dialog = document.querySelector('#file-dialog');
       const read = id => dialog.querySelector('#card-' + id)?.textContent ?? '';
       return { title: document.activeElement.textContent, tab: read('tab'), sections: [...dialog.querySelectorAll('section')].map(s => s.id),
-        bio: read('biography'), program: read('program'), view: read('assessment'), terms: read('terms'), text: dialog.innerText };
+        bio: read('biography'), program: read('program'), view: read('assessment'), terms: dialog.querySelector('#card-terms p')?.innerText, text: dialog.innerText };
     });
     check(file.title === 'Lefty Logan' && file.tab.includes('Talent File') && file.bio.includes('tally clerk')
       && file.program.length > 40 && !/tally clerk|Hal Logan/.test(file.program) && /Stan Colter says/.test(file.view)
-      && file.terms.includes(terms) && file.sections.join() === 'card-biography,card-program,card-assessment,card-terms'
+      && file.terms === terms && file.sections.join() === 'card-biography,card-program,card-assessment,card-terms'
       && !/record|career history|recent results|milestones|signature move|Hal Logan|scouting estimates/i.test(file.text),
       'The draft file has Logan’s biography, spectator copy, the booker’s first impression and the same asking terms as the row');
     await page.click('#dialog-close');
