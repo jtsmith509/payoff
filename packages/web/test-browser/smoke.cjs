@@ -51,6 +51,8 @@ function answerApi(req, res) {
     json(404, { error: 'Not found.' });
   });
 }
+// Offline checks can swap the deployment in memory, without changing dist or another shard's server.
+let deployment = null;
 function serve() {
   const site = path.join(__dirname, '..', 'dist', 'site');
   // Header blocks by path pattern: only the indented lines under a path line belong to it.
@@ -59,7 +61,21 @@ function serve() {
   const finishHeaders = blocks['/finishes/*'] ?? {};
   const server = http.createServer((req, res) => {
     if (req.url.startsWith('/api/')) { answerApi(req, res); return; }
-    if (req.url === '/' || req.url.startsWith('/payoff')) { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', ...headers }); const html = fs.readFileSync(path.join(site, 'index.html'), 'utf8'); res.end(demoSite ? html.replace('<meta name="payoff-site" content="beta">', '<meta name="payoff-site" content="demo">') : html); return; }
+    if (req.url === '/sw.js' && (deployment?.worker || fs.existsSync(path.join(site, 'sw.js')))) {
+      res.writeHead(200, { 'content-type': 'application/javascript', ...headers, ...blocks['/sw.js'] });
+      const send = () => res.end(deployment?.worker ?? fs.readFileSync(path.join(site, 'sw.js')));
+      if (deployment?.hold) void deployment.hold.then(send);
+      else send();
+      return;
+    }
+    if (req.url === '/sign-in') { res.writeHead(200, { 'content-type': 'text/html' }); res.end('Sign in'); return; }
+    if (req.url === '/' || req.url === '/index.html' || req.url === '/b/1234567/' || req.url.startsWith('/payoff')) {
+      if (deployment?.status) { res.writeHead(deployment.status, { Location: deployment.login }); res.end('Unavailable'); return; }
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', ...headers });
+      const html = deployment?.html ?? fs.readFileSync(path.join(site, 'index.html'), 'utf8');
+      res.end(demoSite ? html.replace('<meta name="payoff-site" content="beta">', '<meta name="payoff-site" content="demo">') : html);
+      return;
+    }
     if (req.url.startsWith('/finishes/')) {
       // Check 188 can request a 404, delay each file in ms or hold all answers until the player skips.
       const name = safeDecode(req.url.slice('/finishes/'.length).split('?')[0]);
@@ -79,7 +95,7 @@ function serve() {
     const beside = /^\/(portraits|scenes|flashes|sounds|intro)\//.exec(req.url);
     if (beside) {
       const dir = beside[1], name = safeDecode(req.url.slice(beside[0].length).split('?')[0]);
-      const file = path.join(site, dir, name ?? '');
+      const file = path.join(site, dir, name === deployment?.next ? deployment.old : name ?? '');
       if ((dir === 'flashes' && globalThis.__flashBlock === 'block') || !name || name.includes('/') || name.includes('..') || !fs.existsSync(file)) { res.writeHead(404); res.end(); return; }
       res.writeHead(200, { 'content-type': dir === 'sounds' ? 'audio/mpeg' : 'image/webp', ...(blocks[`/${dir}/*`] ?? {}) }); res.end(fs.readFileSync(file));
       return;
@@ -405,6 +421,10 @@ async function withLitePage(browser, play, contextOptions = {}) {
   const file = path.join(dir, 'payoff.html');
   fs.copyFileSync(path.join(__dirname, '../dist/payoff.html'), file);
   const ctx = await browser.newContext(contextOptions);
+  await ctx.addInitScript(() => {
+    globalThis.__registrations = 0;
+    Object.defineProperty(globalThis.navigator, 'serviceWorker', { value: { register() { globalThis.__registrations++; } } });
+  });
   const page = shimResults(await ctx.newPage());
   const errors = [];
   try {
@@ -417,6 +437,39 @@ async function withLitePage(browser, play, contextOptions = {}) {
   } finally {
     await ctx.close();
     fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const rootAddress = () => PAGE.slice(0, PAGE.lastIndexOf('/') + 1);
+// Poll the resolved Cache API result. A pending promise itself is truthy in waitForFunction.
+async function storedWhen(page, test) {
+  for (let i = 0; i < 100; i++) {
+    if (await page.evaluate(test)) return true;
+    await page.waitForTimeout(50);
+  }
+  return false;
+}
+async function withOffline(browser, play, options = {}) {
+  const ctx = await browser.newContext({ serviceWorkers: 'allow', intro: !!options.intro, viewport: { width: 1100, height: 900 } });
+  const page = shimResults(await ctx.newPage());
+  const errors = [];
+  try {
+    page.on('pageerror', err => errors.push(String(err)));
+    page.on('console', m => { if (/Content Security Policy/i.test(m.text())) errors.push(m.text()); });
+    if (options.init) await ctx.addInitScript(options.init);
+    await page.goto(rootAddress() + (options.path ?? ''));
+    if (options.beforeControl) await options.beforeControl(page);
+    if (!options.init) {
+      const controlled = await page.waitForFunction(() => !!globalThis.navigator.serviceWorker.controller,
+        null, { timeout: 10000 }).then(() => true, () => false);
+      if (!controlled) { check(false, 'The first visit installs the offline worker ' + errors); return; }
+    }
+    await play(page, ctx, errors);
+  } finally {
+    await ctx.close();
+    deployment = null;
+    demoSite = false;
+    betaApi = null;
   }
 }
 
@@ -1332,7 +1385,8 @@ async function checkNightWidths(page, size, count) {
   // The opening (BACKLOG 113) is off in every context but its own check's ({ intro: true }): a check opens on the title's menu.
   const openContext = browser.newContext.bind(browser);
   browser.newContext = async ({ intro = false, ...o } = {}) => {
-    const ctx = await openContext(o);
+    // Keep route blocks, slow answers and deliberate 404s visible in all but the offline checks.
+    const ctx = await openContext({ serviceWorkers: 'block', ...o });
     if (!intro) await ctx.addInitScript(() => { try { localStorage.setItem('payoff-intro', 'off'); } catch { /* none */ } });
     return ctx;
   };
@@ -5039,14 +5093,16 @@ async function checkNightWidths(page, size, count) {
     const roster = await viewText(page, 'roster');
     const badgeOnRoster = !!(await page.$('[id^="champion-"]'));
     const books = await viewText(page, 'books');
-    const lineage = await page.textContent('#lineage-table');
+    // The champion's photograph shows a drawn placeholder with the name until the portrait file arrives: compare the rows without it.
+    const lineageText = () => page.$eval('#lineage-table', (t) => { const c = t.cloneNode(true); c.querySelectorAll('.lineage-pic').forEach((x) => x.remove()); return c.textContent; });
+    const lineage = await lineageText();
     await toWeek(page);
     const soFar = await page.textContent('#year-so-far');
     await page.reload();
     await continueRun(page);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await page.click('#tab-books');
-    const kept = await page.textContent('#lineage-table');
+    const kept = await lineageText();
     check(/Heavyweight Championship/.test(vacantSoFar) && /Vacant/.test(vacantSoFar) && booked && /For the vacant Heavyweight Championship/.test(badge)
       && /No title match on this card/.test(offNote) && !offBadge && backOn && crowned && badgeOnRoster && /Champion/.test(roster)
       && /Heavyweight Championship/.test(books) && /reigning/.test(lineage) && /vacant/.test(lineage) && soFar.includes(champ ?? '§') && /Prestige \d+/.test(soFar)
@@ -25623,6 +25679,7 @@ async function checkNightWidths(page, size, count) {
   await withLitePage(browser, async (page, errors) => {
     await page.raw.waitForSelector('#new-game');
     await new Promise((r) => setTimeout(r, 300));
+    check(await page.evaluate(() => globalThis.__registrations === 0), 'The lite page never asks to register an offline worker');
     check(!(await page.raw.$('#intro-overlay')), 'The lite page from disk opens on the title with no opening sequence');
     await firstChampionWin(page);
     await page.click('#new-game');
@@ -26119,6 +26176,162 @@ async function checkNightWidths(page, size, count) {
       check(page.url() === previous && !errors.length, 'After Close and Escape, Back goes straight to the previous page');
     }
     await ctx.close();
+  }
+  // 560. A single visit, from New Game to the card, is enough to keep the title and the portraits offline.
+  await withOffline(browser, async (page, ctx, errors) => {
+    await openPortraitGame(page);
+    await openFaceOff(page);
+    await page.raw.waitForSelector('#home .face-off .fo-bust img');
+    await page.raw.click('#tab-card');
+    await page.raw.waitForSelector('#view-card svg[data-portrait]');
+    const seen = await page.$$eval('#view-card svg[data-portrait] image', imgs => imgs.map(i => i.getAttribute('href')));
+    const stored = await page.evaluate(async files => {
+      const keys = await (await globalThis.caches.open('payoff-art')).keys();
+      return keys.some(r => r.url.includes('/scenes/card-stock.')) && keys.every(r => !r.url.includes('/scenes/bld-fairview-'))
+        && files.length > 0 && files.every(f => keys.some(r => r.url.endsWith(f)));
+    }, seen);
+    await ctx.setOffline(true);
+    const title = await page.reload();
+    await page.raw.waitForSelector('#new-game');
+    const painted = await page.evaluate(() => !!document.querySelector('.title-art.painted image'));
+    await continueRun(page);
+    if (await page.raw.$('#intro-close')) await page.raw.click('#intro-close');
+    await page.raw.click('#tab-card');
+    await page.raw.waitForSelector('#view-card svg[data-portrait]');
+    const same = await page.$$eval('#view-card svg[data-portrait] image', (imgs, files) => imgs.some(i => files.includes(i.getAttribute('href'))), seen);
+    await page.click('#mast-crest');
+    await page.click('#promo-circuit');
+    const missed = page.waitForEvent('requestfailed', req => req.url().includes('/scenes/bld-fairview-'));
+    await page.click('#circuit-T-C-venue');
+    await missed;
+    const flat = await page.$eval('#venue-art svg', s => !s.querySelector('image') && !!s.querySelector('rect') && /Fairview/.test(s.getAttribute('aria-label')));
+    await page.reload();
+    await page.click('#new-game');
+    await page.click('#scenario-road-to-december');
+    await page.raw.waitForSelector('.feature-art svg.painted');
+    check(stored && title.fromServiceWorker() && painted && same && flat && !errors.length,
+      'Offline, the title, card portraits and New Game return and an unseen hall keeps its drawing and name ' + JSON.stringify({ stored, painted, same, flat, errors }));
+  });
+  // 561. Even successful tester requests pass straight through and have no offline answer.
+  betaApi = { requests: [], me: { tester: { name: 'Test' }, assignments: [], replies: [], progress: [] } };
+  await withOffline(browser, async (page, ctx, errors) => {
+    const ask = () => page.evaluate(() => globalThis.fetch('/api/me').then(r => r.ok, () => false));
+    const first = await ask();
+    const sent = await page.evaluate(() => globalThis.fetch('/api/seen', { method: 'POST', body: '{}' }).then(r => r.ok));
+    await ctx.setOffline(true);
+    const offline = await ask();
+    const privateData = await page.evaluate(async () => {
+      const stores = await globalThis.caches.keys();
+      const requests = await Promise.all(stores.map(async name => (await globalThis.caches.open(name)).keys()));
+      return requests.flat().some(r => r.url.includes('/api/'));
+    });
+    check(first && sent && !offline && !privateData && !errors.length, 'Tester details and reports never enter offline storage');
+  });
+  // 562. A live update replaces the page, retains unchanged art and prunes a renamed painting, even with the old tab open.
+  await withOffline(browser, async (page, ctx, errors) => {
+    const site = path.join(__dirname, '../dist/site');
+    const read = name => fs.readFileSync(path.join(site, name), 'utf8');
+    const old = fs.readdirSync(path.join(site, 'scenes')).find(f => f.startsWith('card-stock.'));
+    const next = 'card-stock.12345678.webp';
+    const stable = '/scenes/' + fs.readdirSync(path.join(site, 'scenes')).find(f => f.startsWith('road.'));
+    const build = await page.getAttribute('meta[name="payoff-build"]', 'content');
+    const cached = file => page.evaluate(async f => !!await globalThis.caches.match(f), file);
+    await page.evaluate(async paths => { for (const p of paths) await (await globalThis.fetch(p)).arrayBuffer(); }, ['/scenes/' + old, stable]);
+    const before = await cached('/scenes/' + old);
+    const { gzipSync, gunzipSync } = require('node:zlib');
+    const { Buffer } = require('node:buffer');
+    const worker = read('sw.js').replace('payoff-page-' + build, 'payoff-page-2222222').replace(/"([A-Za-z0-9+/=]{1000,})"/,
+      (_, blob) => JSON.stringify(gzipSync(gunzipSync(Buffer.from(blob, 'base64')).toString().replace(old, next)).toString('base64')));
+    deployment = { old, next, worker, html: read('index.html').replaceAll(old, next).replaceAll(build, '2222222') };
+    await page.evaluate(async () => {
+      const sw = globalThis.navigator.serviceWorker;
+      globalThis.__previousWorker = sw.controller;
+      await (await sw.ready).update();
+    });
+    // controllerchange can precede the end of the activate event.
+    await page.waitForFunction(() => {
+      const current = globalThis.navigator.serviceWorker.controller;
+      return current !== globalThis.__previousWorker && current?.state === 'activated';
+    });
+    const retained = await cached(stable);
+    const pruned = !await cached('/scenes/' + old) && !await cached('/scenes/' + next);
+    const online = await page.evaluate(async f => (await globalThis.fetch(f)).ok, '/scenes/' + old);
+    const gone = !await cached('/scenes/' + old) && !(await page.evaluate(() => globalThis.caches.keys())).includes('payoff-page-' + build);
+    await page.reload();
+    await page.waitForFunction(f => document.documentElement.style.getPropertyValue('--p-stock').includes(f), next);
+    const current = await cached('/scenes/' + next);
+    await ctx.setOffline(true);
+    await page.reload();
+    check(before && retained && pruned && online && gone && current && await page.getAttribute('meta[name="payoff-build"]', 'content') === '2222222' && !errors.length,
+      'The new build works online and offline, old tabs still fetch, and only obsolete art and the old page are removed');
+  });
+  // 563. A real redirect reaches sign-in and a 404 reaches the player. Neither replaces the game.
+  await withOffline(browser, async (page, ctx, errors) => {
+    deployment = { status: 302, login: rootAddress().replace('127.0.0.1', 'localhost') + 'sign-in' };
+    await page.reload();
+    const signIn = page.url() === deployment.login && await page.textContent('body') === 'Sign in';
+    deployment.status = 404;
+    const missing = await page.goto(rootAddress());
+    await ctx.setOffline(true);
+    await page.goto(rootAddress());
+    check(signIn && missing.status() === 404 && await page.isVisible('#new-game') && !errors.length,
+      'Sign-in and error responses pass through online and never replace the offline game');
+  });
+  // 564. A pinned page does not register. A browser refusing registration can still play normally.
+  for (const path of ['b/1234567/', '']) {
+    await withOffline(browser, async (page, _ctx, errors) => {
+      await page.click('#new-game');
+      const calls = await page.evaluate(() => globalThis.__registrations);
+      check(calls === (path ? 0 : 1) && await page.isVisible('#scenario-road-to-december') && !errors.length,
+        path ? 'A pinned build never registers a worker' : 'A rejected worker registration leaves New Game usable without an error');
+    }, { path, init: () => {
+      globalThis.__registrations = 0;
+      globalThis.navigator.serviceWorker.register = async () => { globalThis.__registrations++; throw new Error('Disabled'); };
+    } });
+  }
+  // 565. A first visit to the demo at index.html works offline too.
+  demoSite = true;
+  await withOffline(browser, async (page, ctx, errors) => {
+    await ctx.setOffline(true);
+    const response = await page.reload();
+    check(response.fromServiceWorker() && await page.getAttribute('meta[name="payoff-site"]', 'content') === 'demo'
+      && await page.isVisible('#new-game') && !errors.length, 'The public demo title returns offline at index.html');
+  }, { path: 'index.html' });
+  // 566. The emergency replacement removes only Payoff's offline stores and its own registration.
+  await withOffline(browser, async (page, _ctx, errors) => {
+    await page.evaluate(() => globalThis.caches.open('other-app').then(() => localStorage.setItem('keep-me', 'yes')));
+    deployment = { worker: fs.readFileSync(path.join(__dirname, '../scripts/offline-kill.js'), 'utf8') };
+    await page.evaluate(async () => { await (await globalThis.navigator.serviceWorker.ready).update(); });
+    const safe = await storedWhen(page, async () => !(await globalThis.navigator.serviceWorker.getRegistration())
+      && (await globalThis.caches.keys()).join() === 'other-app' && localStorage.getItem('keep-me') === 'yes');
+    check(safe && !errors.length, 'The kill switch unregisters and clears the game cache, leaving other stores and local storage alone');
+  });
+  // 567. On a first visit even a late installation keeps the opening art and sound that have already arrived.
+  {
+    let release;
+    deployment = { hold: new Promise(resolve => { release = resolve; }) };
+    await withOffline(browser, async (page, ctx, errors) => {
+      const stored = await storedWhen(page, async () => {
+        const keys = await (await globalThis.caches.open('payoff-art')).keys();
+        return keys.some(r => r.url.includes('/intro/armory-')) && keys.some(r => r.url.endsWith('/sounds/murmur.mp3'));
+      });
+      await ctx.setOffline(true);
+      const replay = [];
+      page.on('response', r => { if (r.fromServiceWorker() && r.ok()) replay.push(r.url()); });
+      await page.reload();
+      await page.waitForLoadState('networkidle');
+      const press = await page.$eval('#intro-press', el => getComputedStyle(el).backgroundImage.startsWith('url("data:image/webp'));
+      await page.keyboard.press('Enter');
+      const shot = await page.waitForSelector('.intro-shot[data-beat="armory"]', { timeout: 3000 }).then(() => true, () => false);
+      check(press && stored && shot && replay.some(url => url.includes('/intro/armory-')) && replay.some(url => url.endsWith('/sounds/murmur.mp3')) && !errors.length,
+        'The first opening comes back offline with the painted press screen, armory and crowd sound ' + JSON.stringify({ stored, press, shot, errors }));
+    }, { intro: true, beforeControl: async page => {
+      await page.waitForFunction(() => {
+        const resources = globalThis.performance.getEntriesByType('resource');
+        return resources.some(r => r.name.includes('/intro/armory-')) && resources.some(r => r.name.endsWith('/sounds/murmur.mp3'));
+      });
+      release();
+    } });
   }
   // 540. The seven choices show seven different paintings. Only three have movement, once each.
   {

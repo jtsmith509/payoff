@@ -89,6 +89,13 @@ The demo keeps `noindex`, so search engines don't list it; share its address whe
 - **`beta.payoffwrestling.com` serves the testers' build** (`routes` in `wrangler.jsonc`). It was added first as a public hostname of the `payoff` Access application (**Zero Trust → Access → Applications → payoff → Destinations → Add public hostname**), so the address was never open; the application's policy and audience tag are unchanged, so the feedback service needs nothing new. Check it in a private window: it should show the Access sign-in, not the game. Never add a custom domain to `payoff` from the Worker's **Domains** tab without Access covering it first. `payoff.jtsmith509.workers.dev` stays, behind Access as before: `wrangler.jsonc` sets `"workers_dev": true`, because the routes alone turned it off (error 1042 on Dec. 6, 2026), and testers' saves from before the custom domain live there.
 - **If a deploy fails on the routes** ("zone not found" or a hostname already in use), check that the domain shows as **Active** under **Domains → Overview**, and that no DNS record already exists for that hostname; delete a leftover record and redeploy.
 
+## Offline play on the beta and demo
+
+After a first online visit, `/sw.js` keeps a copy of the game and only the art and sounds the page has requested. Open the same address in the same browser. The page tries the network first, so Access can still ask you to sign in. Without a connection, the stored game opens and missing art uses its usual drawing. A new build replaces the page and removes obsolete files. The worker leaves saves, tester requests and pinned pages alone. Removing Access cannot erase copies already on a device.
+
+- To clear the offline copy in Chrome, close the other game tabs. In **DevTools → Application → Service Workers**, click **Unregister** for this site. Under **Cache Storage**, delete `payoff-art` and the `payoff-page-…` caches. Leave **Local Storage** alone to keep your saves. The next online visit installs the worker again.
+- For an emergency shutdown, deploy [offline-kill.js](../packages/web/scripts/offline-kill.js) in place of the generated `dist/site/sw.js` at the same URL, keeping its `no-cache` header. Leave it there while offline play is disabled. When browsers next check for an update online, it clears only Payoff's caches and unregisters itself. The normal build never ships this file.
+
 ## Managing testers
 
 - Testers reach you at **payoffwrestling@gmail.com**: the title screen and the finale both link to it (I148). Once step 4 is done, testers on the beta file reports from the game instead. Use the same address on sign-up posts and forum signatures, never a personal one.

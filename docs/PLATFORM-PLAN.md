@@ -33,9 +33,9 @@ Three releases, numbered by the release owner in the [integration plan](INTEGRAT
 
 | Release | What moves | Page after | Fallback while a file loads or is missing |
 | --- | --- | ---: | --- |
-| **A1 · Portraits as files** | `#portrait-data` → `portraits/<id>.<hash>.webp`, heads and busts, loaded when a face is first shown and kept in memory | about 4.0 MB | Today's flat drawn portrait from `art.ts` |
-| **A2 · Scenes as files, except the title** | `#scene-data` → `scenes/<name>.<hash>.webp`. The title painting stays inline because it draws in the first render. | about 2.9 MB | The scene's flat colour block and type, as on a slow connection today |
-| **A3 · Play offline after the first visit** | A small service worker caches the page and every art file it has fetched; later visits work with no connection. Add `worker-src 'self'` to the content policy. | unchanged | The network |
+| **A1 · Portraits as files** (shipped in Version 260, I393) | `#portrait-data` → `portraits/<id>.<hash>.webp`, heads and busts, loaded when a face is first shown and kept in memory | about 4.0 MB | Today's flat drawn portrait from `art.ts` |
+| **A2 · Scenes as files, except the title** (shipped in Version 264, I397) | `#scene-data` → `scenes/<name>.<hash>.webp`. The title painting stays inline because it draws in the first render. | about 2.9 MB | The scene's flat colour block and type, as on a slow connection today |
+| **A3 · Play offline after the first visit** (shipped in Version 267, I400) | A small service worker caches the page and every art file it has fetched; later visits work with no connection. Add `worker-src 'self'` to the content policy. | unchanged | The network |
 
 Rules for all three:
 
