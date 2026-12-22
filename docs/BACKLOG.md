@@ -429,7 +429,7 @@ The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game s
 
 **Status:** shipped in Version 262 (I394). A "Press any key" screen on the title painting, then a 16.4-second montage of the game's paintings and ringside sounds that ends on the title screen. It plays once per page load, any key skips it, and it follows the Sound and Motion settings. See the [design](superpowers/specs/2026-12-21-opening-sequence-design.md), 89, 92 and 101.
 
-**Open:** The final review's eight minor findings are Version 265 (Codex 21): the roar cut before the closing bell, "Tap · skip" on touch screens, safe-area insets, two phone crops, a stronger sound check, the build enforcing the 1 MiB cap, focus on a skip button, and no audio context before the first press. Version 260 moved the portraits out of the page, so the opening fits under the interim 4.5 MiB limit. The lock-up, the front row and the slam use Codex 15's 2000 × 1200 paintings in `design/opening/`; the nine paintings come to 1.0 MB, under the opening's 1 MiB cap.
+**Open:** None. Version 265 (I398) fixed the final review's eight minor findings: the crowd now fades under the closing bell, the skip button takes focus and says "Tap · skip" on touch screens, it sits inside the safe-area insets, the strike and the slam are cropped for phones, the sound check is stronger, the build enforces the 1 MiB cap, and no audio context starts before the first press. Version 260 moved the portraits out of the page, so the opening fits under the interim 4.5 MiB limit. The lock-up, the front row and the slam use Codex 15's 2000 × 1200 paintings in `design/opening/`; the nine paintings come to 1.0 MB, under the opening's 1 MiB cap.
 
 ### 117. Booking review
 
