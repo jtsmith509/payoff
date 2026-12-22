@@ -1281,11 +1281,11 @@ Where each feature stands at Version 268:
 
 ### 126. Heads that match the bodies in the match pictures (raised 2026-12-22)
 
-**Status:** Raised. The owner's playtest of Version 268: the pasted-on heads still don't look good, mostly because near-photographic faces sit on drawn bodies. The match-show flashes (D213, D223) draw each move once per build, with no heads, and paste in the wrestler's painted portrait (D210) cut out at the neck. There are 95 head cut-outs, one angle each. The referee in the same pin picture has a head drawn in the same ink as his body, and that is the target under D238.
+**Status:** Built in Version 270 (I403). The owner approved Slade and Radford beside the pin referee at 200 px. All 95 portrait keys now have both inward views in ink for the six wide match-show flashes. [Held pictures and cast](../design/inked-heads/batch/README.md).
 
 **Decided** (the owner, 2026-12-22): an inked head set drawn from each portrait key, so every wrestler keeps their own face. Version 270 (I403) is reserved for it.
 
-**Open:** Draw the set at the few angles the flashes use. Start with one style check: two wrestlers' inked heads on the existing pin picture beside the referee, at 200, 480 and 720 px. The same choice applies to the finish poses (110), where each wrestler's own head is drawn with the body.
+**Open:** None for the flash heads. The painted cut-outs remain available for a missing or unreadable strip. The finish poses are tracked separately under 110.
 
 ## Long term
 

@@ -1,3 +1,4 @@
+import { packText } from '../src/packText';
 /**
  * The match show's flash copies (Task 1): the page's reader of the embedded index, the folder beside the page, and the
  * committed derived index against the art's manifest (every frame, build and insert part present, every file there).
@@ -22,6 +23,7 @@ describe('readFlashIndex', () => {
     expect(readFlashIndex(doc('{nope'))).toBeNull();
     expect(readFlashIndex(doc('{"version":2,"frames":{}}'))).toBeNull();
     expect(readFlashIndex(doc(JSON.stringify(idx)))).toEqual(idx);
+    expect(readFlashIndex(doc(packText(JSON.stringify(idx))))).toEqual(idx);
   });
 });
 

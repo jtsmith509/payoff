@@ -3,6 +3,7 @@
  * `#flash-data`, the folder its files ship in, and the list of files one frame can touch. The derived copies come from
  * `art/derive-flashes.ts`; the original painted heads stay with the finishes.
  */
+import { unpackText } from './packText';
 import type { Build, FigureBuild, Head, Layer, Rect } from './finish-plan';
 
 export type FlashId = 'lockup' | 'strike' | 'hold' | 'nearfall' | 'comeback' | 'cheat' | 'bell' | 'chop' | 'mat' | 'count' | 'crowd' | 'crowd-hush' | 'crowd-two';
@@ -26,7 +27,7 @@ export function readFlashIndex(doc: { getElementById(id: string): { textContent:
   try {
     const text = doc?.getElementById('flash-data')?.textContent;
     if (!text) return null;
-    const d = JSON.parse(text) as Partial<FlashIndex> | null;
+    const d = JSON.parse(unpackText(text)) as Partial<FlashIndex> | null;
     return d && d.version === 1 && d.frames ? (d as FlashIndex) : null;
   } catch {
     return null;

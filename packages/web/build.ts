@@ -5,6 +5,7 @@
  *
  *   pnpm --filter @payoff/web build      → packages/web/dist/payoff.html
  */
+import { packText } from './src/packText';
 import { build, transformSync } from 'esbuild';
 import { copyFileSync, existsSync, statSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
@@ -93,8 +94,8 @@ const page = styled.replace('<!-- SCRIPT -->', () => `<script type="application/
   + `<script type="application/json" id="portrait-data">${portraits.json}</script>\n`
   // The painted finishes: only the small index goes inside the page; the hashed files ship beside it (finishes/).
   + `<script type="application/json" id="finish-data">${JSON.stringify(JSON.parse(readFileSync(join(here, 'art/finishes/derived/index.json'), 'utf8')))}</script>\n`
-  // The match show's flashes: the same, an index inside the page and the hashed files beside it (flashes/).
-  + `<script type="application/json" id="flash-data">${JSON.stringify(JSON.parse(readFileSync(join(here, 'art/flashes/derived/index.json'), 'utf8')))}</script>\n`
+  // Compress the flash index (repeated layer names and source rectangles). Only hashed WebPs ship beside it.
+  + `<script type="text/plain" id="flash-data">${packText(readFileSync(join(here, 'art/flashes/derived/index.json'), 'utf8'))}</script>\n`
   // The opening sequence (BACKLOG 113): the same, an index inside the page and the hashed paintings beside it (intro/).
   + `<script type="application/json" id="intro-data">${JSON.stringify(JSON.parse(readFileSync(join(here, 'art/intro/derived/index.json'), 'utf8')))}</script>\n`;
 // From disk the lite copy has no publisher or HTTP header to declare its encoding.
