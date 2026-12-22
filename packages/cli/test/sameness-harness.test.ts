@@ -98,3 +98,10 @@ it('selects at most two real swings in descending order of size for the harness 
   }
   expect(crowded).toBe(true);
 });
+
+it('counts a bottom-half wrestler once after five wins over the same opening top-three opponent', async () => {
+  const { repeatedUpsets } = await import('../src/sameness-harness');
+  const row = { start: 7, end: 3, wins: [5, 2, 1] };
+  expect(repeatedUpsets([row, { ...row, end: 0 }, { ...row, wins: [3, 2, 0] },
+    { ...row, start: 4 }, { ...row, end: 4, wins: [5, 6, 1] }], 12)).toEqual({ challengers: 3, rose: 1 });
+});

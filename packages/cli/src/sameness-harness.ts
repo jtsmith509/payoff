@@ -46,9 +46,16 @@ const keys = Object.keys(sources()) as (keyof Sources)[];
 function yearStart(w: World) {
   return ladder(w).map((id, index) => ({
     id, start: index + 1, before: w.wrestlers[id]!.starPower, best: index + 1, worst: index + 1,
-    breakout: false, strict: false, matches: 0, featured: 0, parts: sources(), lines: [] as string[],
+    wins: [0, 0, 0], breakout: false, strict: false, matches: 0, featured: 0, parts: sources(), lines: [] as string[],
   }));
 }
+/** Hold both ranks fixed at year opening. Five victories must be over one opponent.
+ * Departures count in the denominator, and multiple qualifying rivals count only once. */
+export function repeatedUpsets(rows: readonly { start: number; end: number; wins: readonly number[] }[], size: number) {
+  const group = rows.filter(x => x.start > size / 2 && x.wins.some(n => n >= 5));
+  return { challengers: group.length, rose: group.filter(x => x.end >= 1 && x.end <= 3).length };
+}
+
 function yearEnd(open: ReturnType<typeof yearStart>, w: World) {
   const close = ladder(w);
   const rows = open.map(x => ({
@@ -82,7 +89,7 @@ function yearEnd(open: ReturnType<typeof yearStart>, w: World) {
   const featured = eligible.filter(x => x.matches > 0 && 2 * x.featured >= x.matches);
   const fades = rows.filter(x => x.start <= 3 && x.end > close.length / 3);
   return {
-    year: w.week / 52, size: close.length, movement, rho, held: close[0] === open[0]!.id, breakouts: eligible.filter(x => x.breakout).length,
+    ...repeatedUpsets(rows, open.length), year: w.week / 52, size: close.length, movement, rho, held: close[0] === open[0]!.id, breakouts: eligible.filter(x => x.breakout).length,
     fades: fades.length, strict: rows.filter(x => x.strict).length, eligible: eligible.length, featured: featured.length,
     topBreaks: featured.filter(x => x.breakout).length, both,
   };
@@ -195,6 +202,11 @@ export function measureSeed(seed: number, walk: boolean, c: Constants, years = 5
         for (const id of e.participants) {
           const x = year.find(row => row.id === id);
           if (!x) continue;
+          if (e.payload.winnerId === id) {
+            const other = e.participants.find(y => y !== id);
+            const rank = year.findIndex(y => y.id === other);
+            if (rank >= 0 && rank < 3) x.wins[rank]!++;
+          }
           x.matches++;
           if (e.payload.position === 'main' || e.payload.position === 'semi') x.featured++;
         }
@@ -260,6 +272,7 @@ export function report(runs: Run[]) {
   return {
     seeds: runs.length, weeks: total('weeks'), matches: total('matches'), years: years.length, wrestlers: rows.length,
     breaks: annual('breakouts') / years.length, fades: annual('fades') / years.length, strict: annual('strict') / years.length,
+    challengers: annual('challengers'), rose: annual('rose'), riseRate: annual('rose') / annual('challengers'),
     held: annual('held') / years.length, rho: annual('rho') / years.length, changes: total('changes') * 52 / total('weeks'),
     rankSources, delta: mean(delta), sources: Object.fromEntries(keys.map(k => [k, share(k)])),
     featured: annual('featured'), eligible: annual('eligible'), topBreaks: annual('topBreaks'),
