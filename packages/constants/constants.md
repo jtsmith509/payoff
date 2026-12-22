@@ -6,7 +6,7 @@ Every tunable number in the simulation lives in `constants.json`; this file docu
 `[CAL]` marks a calibration placeholder (Formula Spec, front matter). Ranges are enforced at startup.
 A section in the form `6.4 (O3)` means an override in `design/m1a-overrides.md` sets or changes the constant.
 
-Constants hash: `99408f5a38e9723b240788aa6605c141249971d8307ef23e61347930fec240a3`
+Constants hash: `2f55efcae06eeb6c5cb9504f88fc5e2ae1fb578616757679b60fa105852c5cc0`
 
 | Key | Value | Spec § | CAL | Valid range | Description |
 |---|---|---|---|---|---|
@@ -136,6 +136,38 @@ Constants hash: `99408f5a38e9723b240788aa6605c141249971d8307ef23e61347930fec240a
 | `WEAR_PER_NIGHT` | 0.0008 | 6.4 (O84) | [CAL] | [0, 1] | Longevity worn away by a 15-minute match (scaled by length and Physicality). |
 | `TAU_BIG` | 0.015 | 6.5 | [CAL] | [0, 1] | Share transferred by a clean big-show or tentpole loss. |
 | `TAU_LOOP` | 0.003 | 6.5 | [CAL] | [0, 1] | Share of the loser's Star Power transferred by a clean loop-match loss (before the upset factor). |
+| `WALK_AGE` | 0.65 | 6.5 | [CAL] | [0, 3] | Extra cold pressure per decade above 30. |
+| `WALK_BAD_LOSS` | 0.2 | 6.5 | [CAL] | [0, 2] | Extra cold pressure for each successive squash, up to three. |
+| `WALK_BIG_RATE` | 0.0082 | 6.5 | [CAL] | [0, 0.2] | Base chance of a big reaction before the bout and the crowd shift the odds. |
+| `WALK_BIG_SHARE` | 0.111 | 6.5 | [CAL] | [0, 1] | Share of the remaining gap to the roster leader closed by a big night. |
+| `WALK_CENTRE` | 0.08 | 6.5 | [CAL] | [0, 0.1] | Shift in the ordinary performance multiplier per point of crowd response. |
+| `WALK_CLASSIC` | 0.45 | 6.5 | [CAL] | [0, 5] | Stars above forecast that make a classic. |
+| `WALK_COLD_RATE` | 0.009 | 6.5 | [CAL] | [0, 0.2] | Base chance of a cold reaction before the bout and the crowd shift the odds. |
+| `WALK_COLD_SHARE` | 0.081 | 6.5 | [CAL] | [0, 1] | Share of own Star Power lost to a cold reaction. |
+| `WALK_COLD_WEIGHT` | 0.85 | 6.5 | [CAL] | [0, 2] | How strongly a poor reception raises the cold risk. |
+| `WALK_DECAY` | 0.0112 | 6.5 | [CAL] | [0, 0.1] | Weekly decay on Star Power after a week of uneven wins and crowd reactions. |
+| `WALK_FEATURE` | 0.36 | 6.5 | [CAL] | [0, 4] | Weight of a main event or semi in the crowd response. |
+| `WALK_FORECAST` | 1.6 | 6.5 | [CAL] | [0, 6] | Crowd response per star above or below forecast. |
+| `WALK_FRESH` | 12 | 6.5 | [CAL] | [0, 24] integer | Below this number of dates in four weeks an act is fresh. |
+| `WALK_GOOD_LOSS` | 0.15 | 6.5 | [CAL] | [0, 1] | Share of the regular transfer charged on a good loss. |
+| `WALK_GOOD_PERF` | 0.43 | 6.5 | [CAL] | [0, 2] | Individual performance that protects a loss. |
+| `WALK_GRADE` | 0.014 | 6.5 | [CAL] | [0, 0.1] | Crowd response per point of Persona and Storytelling averaged. |
+| `WALK_HOME` | 1 | 6.5 | [CAL] | [0, 3] | Crowd response in the billed home town. |
+| `WALK_MARK` | 1 | 6.5 | [CAL] | [0, 3] | Initial shift in crowd response from a hot or cold mark. |
+| `WALK_MARK_WEEKS` | 5 | 6.5 | [CAL] | [4, 6] integer | Weeks for a hot or cold mark to fade. |
+| `WALK_MEMORY` | 0.2 | 6.5 | [CAL] | [0, 3] | Crowd response in a town that remembers the wrestler. |
+| `WALK_MOVE` | 0.5 | 6.5 | [CAL] | [0, 3] | Crowd response to winning with a signature move. |
+| `WALK_PERF_GAP` | 0.19 | 6.5 | [CAL] | [0, 1] | Performance deficit that counts as a one-sided loss. |
+| `WALK_RUN` | 4 | 6.5 | [CAL] | [2, 10] integer | Straight wins or losses that count as a run in the results. |
+| `WALK_SHORT` | 6 | 6.5 | [CAL] | [0, 20] integer | Minutes at or below which the loser is squashed. |
+| `WALK_STALE` | 0.36 | 6.5 | [CAL] | [0, 3] | Penalty to the crowd response for an overexposed act. |
+| `WALK_STALE_NIGHTS` | 21 | 6.5 | [CAL] | [1, 24] integer | Dates in four weeks at which the crowd has seen the act too often. |
+| `WALK_SWING` | 0.15 | 6.5 | [CAL] | [0, 1] | Share of the leader’s power that qualifies as a sharp move over four weeks. |
+| `WALK_UPSET` | 0.83 | 6.5 | [CAL] | [0, 5] | Extra crowd response for beating a bigger star. |
+| `WALK_WEAK` | 0.25 | 6.5 | [CAL] | [0, 1] | Performance below which the loser pays the full share. |
+| `WALK_WIN` | 1.08 | 6.5 | [CAL] | [0, 3] | Weight of a win or loss in the crowd response. |
+| `WALK_WIN_GAP` | 1.6 | 6.5 | [CAL] | [0, 6] | Weight of the relative Star Power gap in the winner’s reward. |
+| `WALK_WIN_QUALITY` | 0.18 | 6.5 | [CAL] | [0, 1] | Extra share of the winner’s reward per star above forecast. |
 | `WIN_BONUS` | 0.2 | 6.5 | [CAL] | [0, 10] | Extra Star Power for a decisive winner, as a share of his match gain. |
 | `EVENT_PROD_SHARE_EXPANSIONIST` | 0.5 | 7.1 (O103) |  | [0, 1] | Share of an AI Expansionist's event budget put into production. |
 | `EVENT_PROD_SHARE_MONEY_MAN` | 0.5 | 7.1 (O103) |  | [0, 1] | Share of an AI Money Man's event budget put into production. |
@@ -211,6 +243,8 @@ Constants hash: `99408f5a38e9723b240788aa6605c141249971d8307ef23e61347930fec240a
 - `TAU_LOOP` ≤ `TAU_BIG` — a big-show loss transfers at least as much as a loop loss
 - `PROGRAMS_MIN` ≤ `PROGRAMS_MAX` — minimum feuds must not exceed the maximum
 - `ROSTER_TARGET` ≤ `ROSTER_TARGET_EXPANSIONIST` — an Expansionist hires at least as aggressively as the rule
+- `WALK_WEAK` < `WALK_GOOD_PERF` — a poor performance must fall below a good loss
+- `WALK_FRESH` ≤ `WALK_STALE_NIGHTS` — a fresh act cannot also be overexposed
 - `BLOWOFF_MIN_WEEKS` ≤ `MAX_RUN` — a program must be able to blow off before it goes stale
 - `EVENT_RAISE_LATE` ≤ `EVENT_RAISE_EARLY` — a raise buys no more as the tentpole nears
 - `EVENT_REFUND_LATE` ≤ `EVENT_REFUND_EARLY` — a cut refunds no more as the tentpole nears

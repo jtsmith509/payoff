@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadPinnedConstants, sha256Hex } from '@payoff/constants';
-import { DEFAULT_HOOKS, tick } from '@payoff/engine';
+import { careerOpening, createDraftWorld, DEFAULT_HOOKS, draftContracts, generateDraftPool, officeDraft, stepWeek, takeProposal, tick, withTvMarket, weeklyReactions, type WeekAnswers } from '@payoff/engine';
+import { runIdentity } from '../src/run';
 import { measureSeed, sandbox } from '../src/sameness-harness';
 
 const c = loadPinnedConstants();
@@ -18,4 +19,77 @@ describe('Star Power calibration', () => {
     expect(sha256Hex(JSON.stringify(history))).toBe('20bf1534d70372564a0210eece116842f5ebd496f99732e99d5e90ab482a0b3b');
     expect(measureSeed(3, false, c, 1).cash).toBe(world.promotion!.cash / 100);
   });
+});
+
+it('rebuilds a Promotion Mode career from the draft and saved decisions, including all crowd marks, events and ledgers', () => {
+  const start = () => {
+    const pool = generateDraftPool(runIdentity(7, c), c);
+    const economy = { version: 2 } as const;
+    const picks = officeDraft(pool, 'booker', draftContracts(pool, c, economy));
+    return withTvMarket(createDraftWorld(pool, picks, c, {
+      starPowerRules: 'walk-v1', career: careerOpening([]), economy, style: { featureStyle: 'balanced', rosterStyle: 'mixed' },
+      premises: true, presence: true, townMemory: true, styleFit: true, settledMemory: true, halls: true,
+      admission: true, finishes: true, feuds: true, promos: true, promoEnds: true,
+    }));
+  };
+  let world = start();
+  expect(world.starPowerRules).toBe('walk-v1');
+  const log: WeekAnswers[] = [];
+  const events = [], ledger = [];
+  let marked = false;
+  for (let i = 0; i < 16; i++) {
+    let answers: WeekAnswers = {};
+    let step = stepWeek(world, c, answers);
+    while (step.kind === 'decision') {
+      answers = takeProposal(answers, step.decision);
+      step = stepWeek(world, c, answers);
+    }
+    if (step.kind !== 'done') throw new Error(step.message);
+    log.push(answers);
+    events.push(...step.result.events);
+    ledger.push(...step.result.ledger);
+    world = step.result.world;
+    marked ||= Object.values(world.wrestlers).some(x => x.crowd?.mark);
+    if (i === 7) world = JSON.parse(JSON.stringify(world));
+  }
+  expect(marked).toBe(true);
+  let rebuilt = start();
+  const replayEvents = [], replayLedger = [];
+  for (const answers of JSON.parse(JSON.stringify(log))) {
+    const step = stepWeek(rebuilt, c, answers);
+    if (step.kind !== 'done') throw new Error('Rebuild needed another decision');
+    replayEvents.push(...step.result.events);
+    replayLedger.push(...step.result.ledger);
+    rebuilt = step.result.world;
+  }
+  expect(JSON.stringify(rebuilt)).toBe(JSON.stringify(world));
+  expect(replayEvents).toStrictEqual(events);
+  expect(replayLedger).toStrictEqual(ledger);
+});
+
+it('leaves the booker and the office blind to the draw and charges each played night separately', () => {
+  const before = tick(sandbox(2, false, c), { constants: c, hooks: DEFAULT_HOOKS });
+  const after = tick(sandbox(2, true, c), { constants: c, hooks: DEFAULT_HOOKS });
+  expect(after.summary.cards).toEqual(before.summary.cards);
+  expect(after.summary.nights).toEqual(before.summary.nights);
+  expect(after.world.rng).toEqual(before.world.rng);
+  const nights = after.summary.reactions!;
+  expect(nights).toHaveLength(2 * after.events.filter(e => e.type === 'match_result').length);
+  expect(new Set(nights.map(r => [r.day, r.matchId, r.id].join('/'))).size).toBe(nights.length);
+  expect(before.summary).not.toHaveProperty('reactions');
+});
+
+it('selects at most two real swings in descending order of size for the harness stories', () => {
+  let w = sandbox(3, true, c);
+  let crowded = false;
+  for (let i = 0; i < 8; i++) {
+    const { summary, world } = tick(w, { constants: c, hooks: DEFAULT_HOOKS });
+    const all = summary.reactions!.filter(r => r.swing);
+    const lines = weeklyReactions(summary.reactions!);
+    crowded ||= all.length > 2;
+    expect(lines.map(r => r.swing!.size)).toEqual(all.map(r => r.swing!.size).sort((a, b) => b - a).slice(0, 2));
+    expect(lines.every(r => all.includes(r))).toBe(true);
+    w = world;
+  }
+  expect(crowded).toBe(true);
 });

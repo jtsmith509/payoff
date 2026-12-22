@@ -1,5 +1,6 @@
 /**
  * SAMENESS-REPORT, Star Power. pnpm exec tsx packages/cli/src/sameness-harness.ts [before|after] [1-100] [5]
+ * Append --stories after the year count to print runs with the two largest swings per week.
  * All the decisions are the default hooks'. Neither collecting nor reporting advances a stream.
  */
 import assert from 'node:assert/strict';
@@ -7,8 +8,8 @@ import { fork } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { loadPinnedConstants, type Constants } from '@payoff/constants';
 import {
-  ageAt, createDraftWorld, DEFAULT_HOOKS, draftContracts, generateDraftPool, officeDraft, pairKey, PAYROLL,
-  positionWeight, starPowerGain, tick, withTvMarket, type SimHooks, type World,
+  ageAt, boutForecast, lossQuality, occasionLift, pacedMatch, type BookerView, createDraftWorld, DEFAULT_HOOKS, draftContracts, generateDraftPool, officeDraft, pairKey, PAYROLL,
+  positionWeight, starPowerGain, tick, weeklyReactions, withTvMarket, type SimHooks, type World,
 } from '@payoff/engine';
 import { parseSeeds, runIdentity } from './run';
 
@@ -55,12 +56,33 @@ function yearEnd(open: ReturnType<typeof yearStart>, w: World) {
   }));
   const both = rows.filter(x => x.end);
   const start = ranks(both.map(x => x.before)), end = ranks(both.map(x => x.after));
+  // Ranks are nonlinear. Charge each group its marginal change averaged over every order of adding
+  // the four groups (exact Shapley values). The contributions sum to the observed rank change.
+  const grouped = both.map(({ parts: p }) => [p.gain + p.expected, p.random, p.transfer, p.decay + p.exposure + p.bonus + p.other]);
+  const ladders = Array.from({ length: 16 }, (_, mask) => ranks(both.map((x, i) =>
+    x.before + sum(grouped[i]!.filter((_, j) => mask & (1 << j))))));
+  const movement = both.map((_, i) => {
+    const parts = grouped[i]!.map((_, j) => {
+      const bit = 1 << j;
+      let contribution = 0;
+      for (let mask = 0; mask < 16; mask++) if (!(mask & bit)) {
+        const weight = mask === 0 || mask + bit === 15 ? 1 / 4 : 1 / 12;
+        contribution += weight * (ladders[mask + bit]![i]! - ladders[mask]![i]!);
+      }
+      return contribution;
+    });
+    const change = end[i]! - start[i]!;
+    assert(Math.abs(sum(parts) - change) < 1e-7);
+    return { change, parts };
+  });
   const rho = cov(start, end) / Math.sqrt(cov(start, start) * cov(end, end));
+  // A wrestler must open in the bottom half to be at risk of a breakout. Include departures
+  // in the denominator and count a breakout already made before someone left.
   const eligible = rows.filter(x => x.start > open.length / 2);
   const featured = eligible.filter(x => x.matches > 0 && 2 * x.featured >= x.matches);
-  const fades = rows.filter(x => x.start <= 3 && x.end > Math.ceil(close.length / 3));
+  const fades = rows.filter(x => x.start <= 3 && x.end > close.length / 3);
   return {
-    year: w.week / 52, rho, held: close[0] === open[0]!.id, breakouts: eligible.filter(x => x.breakout).length,
+    year: w.week / 52, size: close.length, movement, rho, held: close[0] === open[0]!.id, breakouts: eligible.filter(x => x.breakout).length,
     fades: fades.length, strict: rows.filter(x => x.strict).length, eligible: eligible.length, featured: featured.length,
     topBreaks: featured.filter(x => x.breakout).length, both,
   };
@@ -71,20 +93,34 @@ interface Feud {
 }
 export function measureSeed(seed: number, walk: boolean, c: Constants, years = 5) {
   let w = sandbox(seed, walk, c);
-  if (walk) assert('starPowerRules' in w, 'walk-v1 requires the new engine rules');
+  assert.equal(w.starPowerRules, walk ? 'walk-v1' : undefined);
   const totals = {
     seed, weeks: 0, matches: 0, years: [] as ReturnType<typeof yearEnd>[], power: 0, wrestlerWeeks: 0,
     shows: 0, attendance: 0, gate: 0, titles: 0, departures: 0, pulls: 0, changes: 0,
-    feuds: 0, veterans: 0, fell: 0, good: 0, held: 0, hot: 0, cold: 0, luck: 0, swings: 0,
+    feuds: 0, veterans: 0, fell: 0, good: 0, held: 0, hot: 0, cold: 0, luck: 0, swings: 0, lines: 0, luckyLines: 0,
   };
   const open = new Map<string, Feud>();
-  let year = yearStart(w);
+  const veteranStories: string[] = [];
+  const losses: [string, string][] = [];
+  let view: BookerView;
+  let year: ReturnType<typeof yearStart> = [];
   // Recover the bonus from the very same frozen heat and performance, with the night's actual attendance.
   const wins: { id: string; day: string; unit: number }[] = [];
-  const hooks: SimHooks = { ...DEFAULT_HOOKS, resolveMatch(ctx) {
+  const hooks: SimHooks = { ...DEFAULT_HOOKS, bookCards(x) {
+    view = x.view;
+    return DEFAULT_HOOKS.bookCards(x);
+  }, resolveMatch(ctx) {
     const out = DEFAULT_HOOKS.resolveMatch(ctx);
     const id = out.winnerId;
     if (id) {
+      const { match, cardKind: kind, position: label, matchCount, shares, frozen } = ctx;
+      const ev = frozen.eventBudget;
+      const occasion = kind === 'tentpole' && ev?.year === frozen.calendar.year ? occasionLift(ev.production / 100, c) : 1;
+      const forecast = boutForecast(view, { kind, wrestlers: match.wrestlers, label, matchCount, shares,
+        minutes: match.minutes, productionDial: frozen.dials.production, occasion, paced: pacedMatch(match, frozen.finishes) }, c);
+      const surprise = forecast && out.starsRaw !== null ? out.starsRaw - forecast.stars.mid : 0;
+      const loser = match.wrestlers.find(x => x !== id)!;
+      if (lossQuality({ winnerPerf: out.perf![id]!, loserPerf: out.perf![loser]!, minutes: out.minutes, surprise }, c) === 'good') losses.push([loser, id]);
       const heat = ctx.frozen.relationships.get(pairKey(...ctx.match.wrestlers))?.heat ?? 1;
       wins.push({ id, day: ctx.night.day, unit: starPowerGain(out.perf![id]!, 1000, positionWeight(ctx.position, c), heat) });
     }
@@ -92,8 +128,8 @@ export function measureSeed(seed: number, walk: boolean, c: Constants, years = 5
   } };
   while (w.status === 'running' && w.week < years * 52) {
     if (w.week % 52 === 0) year = yearStart(w);
-    wins.length = 0;
-    const { world: next, events, summary } = tick(w, { constants: c, hooks });
+    wins.length = losses.length = 0;
+    const { world: next, events, summary } = tick(w, { constants: c, hooks: walk ? DEFAULT_HOOKS : hooks });
     const before = ladder(w), after = ladder(next);
     totals.weeks++;
     totals.changes += Number(before[0] !== after[0]);
@@ -112,6 +148,28 @@ export function measureSeed(seed: number, walk: boolean, c: Constants, years = 5
       const attendance = summary.nights.find(n => n.day === win.day)!.attendance;
       bonus[win.id] = (bonus[win.id] ?? 0) + win.unit * attendance / 1000 * c.WIN_BONUS;
     }
+    const highlights = weeklyReactions(summary.reactions ?? []);
+    totals.lines += highlights.length;
+    totals.luckyLines += highlights.filter(r => r.swing!.reason === 'luck').length;
+    for (const r of summary.reactions ?? []) {
+      if (r.tail === 'hot') totals.hot++;
+      if (r.tail === 'cold') totals.cold++;
+      if (r.goodLoss) losses.push([r.id, r.opponent]);
+      if (r.swing) {
+        totals.swings++;
+        if (r.swing.reason === 'luck') totals.luck++;
+      }
+      const x = year.find(row => row.id === r.id);
+      if (!x) continue;
+      if (r.swing && highlights.includes(r)) x.lines.push(`W${next.week} ${r.day} ${r.swing.line}`);
+      // Include the random part of the bonus too. Only the winner's performance earns it.
+      const b = r.won ? c.WIN_BONUS : 0;
+      bonus[r.id] = (bonus[r.id] ?? 0) + b * r.gain;
+      x.parts.gain += r.base;
+      x.parts.expected += r.expected - r.base;
+      x.parts.random += r.gain + r.lump - r.expected + b * (r.gain - r.expectedGain);
+      x.parts.bonus += b * r.expectedGain;
+    }
     for (const x of year) {
       const rank = after.indexOf(x.id) + 1;
       if (!rank) continue;
@@ -121,12 +179,11 @@ export function measureSeed(seed: number, walk: boolean, c: Constants, years = 5
       if (x.start <= 3 && rank > after.length / 2) x.strict = true;
       const d = summary.starPower[x.id], p = x.parts;
       const b = bonus[x.id] ?? 0;
-      p.gain += d?.gain ?? 0;
-      p.bonus += b;
+      if (!walk) { p.gain += d?.gain ?? 0; p.bonus += b; }
       p.transfer += (d?.transfer ?? 0) - b;
       p.exposure += d?.exposure ?? 0;
       const post = d?.after ?? w.wrestlers[x.id]!.starPower;
-      const decay = summary.folded ? 0 : -post * 0.005;
+      const decay = summary.folded ? 0 : -post * (walk ? c.WALK_DECAY : 0.005);
       p.decay += decay;
       p.other += next.wrestlers[x.id]!.starPower - post - decay;
     }
@@ -152,6 +209,13 @@ export function measureSeed(seed: number, walk: boolean, c: Constants, years = 5
         }
       }
     }
+    for (const [loser, winner] of losses) {
+      const f = open.get(pairKey(loser, winner));
+      if (f?.veteran === loser) f.goodLosses++;
+    }
+    for (const r of highlights) if (r.swing) {
+      open.get(pairKey(r.id, r.opponent))?.lines.push(`W${next.week} ${r.day} ${r.swing.line}`);
+    }
     for (const e of events) if (e.type === 'blowoff' || e.type === 'program_end') {
       totals.feuds++;
       const key = String(e.payload.key);
@@ -163,19 +227,29 @@ export function measureSeed(seed: number, walk: boolean, c: Constants, years = 5
       if (power < f.before) totals.fell++;
       if (f.goodLosses) {
         totals.good++;
-        if (Math.abs(power - f.before) <= f.before * 0.1) totals.held++;
+        if (Math.abs(power - f.before) <= f.before * 0.1) {
+          totals.held++;
+          const kid = next.wrestlers[f.kid]!, v = next.wrestlers[f.veteran]!;
+          if (power >= f.before && kid.starPower > f.kidBefore && f.lines.length) {
+            veteranStories.push(`W${f.start}–${next.week}: ${v.ringName ?? v.name} ${f.before.toFixed(1)} to ${power.toFixed(1)}, ${f.goodLosses} good losses to ${kid.ringName ?? kid.name} ${f.kidBefore.toFixed(1)} to ${kid.starPower.toFixed(1)}. ${f.lines.join(' ')}`);
+          }
+        }
       }
     }
     w = next;
     if (w.week % 52 === 0 && w.status === 'running') totals.years.push(yearEnd(year, w));
   }
-  return { ...totals, cash: w.promotion!.cash / 100, folded: w.status === 'folded' };
+  return { ...totals, veteranStories, cash: w.promotion!.cash / 100, folded: w.status === 'folded' };
 }
 
 type Run = ReturnType<typeof measureSeed>;
 export function report(runs: Run[]) {
   const years = runs.flatMap(r => r.years);
   const rows = years.flatMap(y => y.both);
+  const moves = years.flatMap(y => y.movement);
+  const ranksChanged = moves.map(m => m.change);
+  const rankSources = Object.fromEntries(['work', 'random', 'transfer', 'other'].map((k, j) =>
+    [k, cov(moves.map(m => m.parts[j]!), ranksChanged) / cov(ranksChanged, ranksChanged)]));
   const delta = rows.map(x => x.after - x.before);
   rows.forEach((x, i) => assert(Math.abs(sum(Object.values(x.parts)) - delta[i]!) < 1e-7));
   const share = (s: keyof Sources) => cov(rows.map(x => x.parts[s]), delta) / cov(delta, delta);
@@ -187,10 +261,12 @@ export function report(runs: Run[]) {
     seeds: runs.length, weeks: total('weeks'), matches: total('matches'), years: years.length, wrestlers: rows.length,
     breaks: annual('breakouts') / years.length, fades: annual('fades') / years.length, strict: annual('strict') / years.length,
     held: annual('held') / years.length, rho: annual('rho') / years.length, changes: total('changes') * 52 / total('weeks'),
-    delta: mean(delta), sources: Object.fromEntries(keys.map(k => [k, share(k)])),
+    rankSources, delta: mean(delta), sources: Object.fromEntries(keys.map(k => [k, share(k)])),
+    featured: annual('featured'), eligible: annual('eligible'), topBreaks: annual('topBreaks'),
     top, rest, ratio: top / rest, feuds: total('feuds'), veterans: total('veterans'), fell: total('fell') / total('veterans'),
     good: total('good'), veteranHeld: total('held') / total('good'),
     hot: total('hot') / (2 * total('matches')), cold: total('cold') / (2 * total('matches')), luck: total('luck') / total('swings'),
+    swings: total('swings'), lines: total('lines'), shownLuck: total('luckyLines') / total('lines'),
     power: total('power') / total('wrestlerWeeks'), attendance: total('attendance') / total('shows'), gate: total('gate') / total('shows'),
     cash: median(runs.map(r => r.cash)), folds: total('folded'), titles: total('titles') * 52 / total('weeks'),
     departures: total('departures') * 52 / total('weeks'), pulls: total('pulls') / total('wrestlerWeeks'),
@@ -201,6 +277,7 @@ async function main() {
   const [mode = 'before', range = '1-100', length = '5'] = process.argv.slice(2);
   assert(mode === 'before' || mode === 'after');
   const seeds = parseSeeds(range);
+  assert(seeds.length && Number.isInteger(Number(length)) && Number(length) > 0, 'Expected a seed range and a positive year count');
   if (process.send) {
     const c = loadPinnedConstants();
     process.send(seeds.map(seed => measureSeed(seed, mode === 'after', c, Number(length))));
@@ -209,10 +286,22 @@ async function main() {
   const groups = Array.from({ length: Math.min(4, seeds.length) }, (_, i) => seeds.filter((_, j) => j % 4 === i));
   const runs = (await Promise.all(groups.map(group => new Promise<Run[]>((resolve, reject) => {
     const child = fork(fileURLToPath(import.meta.url), [mode, group.join(','), length]);
-    child.on('message', data => resolve(data as Run[]));
+    let result: Run[] | undefined;
+    child.on('message', data => { result = data as Run[]; });
     child.on('error', reject);
-    child.on('exit', code => { if (code !== 0) reject(new Error('Worker failed')); });
+    child.on('exit', code => {
+      if (code === 0 && result) resolve(result);
+      else reject(new Error(`Worker exited without results (status ${code})`));
+    });
   })))).flat().sort((a, b) => a.seed - b.seed);
   console.log(JSON.stringify(report(runs), null, 2));
+  if (process.argv.includes('--stories')) for (const run of runs) {
+    for (const y of run.years) for (const x of y.both) {
+      if (x.breakout || (x.start <= 3 && x.end > y.size / 3)) {
+        console.log(run.seed, y.year, x.name, x.start, x.end, x.before.toFixed(1), x.after.toFixed(1), `(best #${x.best}, worst #${x.worst})`, x.lines.join(' '));
+      }
+    }
+    for (const story of run.veteranStories) console.log(run.seed, 'veteran', story);
+  }
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) await main();
