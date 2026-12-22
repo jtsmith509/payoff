@@ -38,13 +38,15 @@ describe('scene files', () => {
     expect(images).toHaveLength(0);
   });
 
-  it('loads the selected painting and layers once, showing the drawing until all are ready in one frame', () => {
+  it('loads the selected painting and layers once, showing only the ground until all are ready in one frame', () => {
     const { images, frames, repaint } = visit();
     expect(draw(true)).toContain('aria-label="Mon in Fairview"');
-    expect(draw(true)).not.toContain('<image');
+    expect(draw(true)).toContain('data-ground');
+    expect(draw(true)).not.toMatch(/<image|<path/);
     expect(images.map(i => i.src).sort()).toEqual([road.layers.car.href, road.variants.snow]);
     images[0]!.onload();
-    expect(draw(true)).not.toContain('<image');
+    expect(draw(true)).toContain('data-ground');
+    expect(draw(true)).not.toMatch(/<image|<path/);
     images[1]!.onload();
     expect(frames).toHaveLength(1);
     expect(repaint).not.toHaveBeenCalled();

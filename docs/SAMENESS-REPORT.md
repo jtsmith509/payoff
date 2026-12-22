@@ -447,6 +447,65 @@ These lines were among the two largest swings selected for their weeks. Weeks co
 - Week 19, Friday — “Lone Pine cheered Red Sutter after 5 straight wins.”
 - Week 21, Wednesday — “Fairview cheered Boris Belov after the upset of Red Sutter.”
 
+## Step 3, parked: a feud that pays
+
+**Parked** (the owner, 2026-12-22). The build is kept on the branch `build/feud-pays` and was never shipped; Version 277 and I410 are free again. Inside the bands the pay was too small to change play, so step 4 goes first.
+
+Step 3 pays a feud in Star Power for each week it draws (I410). Each week a feud works, it adds Star Power in proportion to the fans its advertised bouts brought in. 60% goes to the side that won more of the week's meetings; the rest splits by how well each side worked. At the blowoff the winner also takes half of everything the feud paid. A challenger who has won at least two of the feud's weeks off a top-three star, and more than the star has, is billed in the main event of a big show and wins the blowoff clean.
+
+All runs use the Version 273 world and counting rules, 100 seeds over 5 years: `pnpm exec tsx packages/cli/src/sameness-harness.ts after|feud-pay 1-100 5`. Every figure was checked again on seeds 101–200.
+
+| Measure | Version 273 | Feud pay | Seeds 101–200: 273 → feud pay | Target |
+|---|---:|---:|---:|---|
+| Top-three finish after ≥3 winning weeks against one opening top-three rival | 14.3% (201 of 1,404) | 15.9% (217 of 1,363) | 15.8% → 15.3% | ≥40% |
+| The same, counting only weeks won while the two had a feud running | 14.5% (199 of 1,372) | 16.3% (214 of 1,312) | 16.1% → 15.2% | — |
+| Feuds ending with both sides up | 27.7% | 29.0% | 28.4% → 29.3% | about 50% |
+| Veteran ends lower, all veteran feuds | 85.0% | 84.8% | 84.1% → 84.7% | ≤60% |
+| Breakouts per year | 1.33 | 1.40 | 1.34 → 1.36 | 0.7–1.4 |
+| Fades outside the top third per year | 0.61 | 0.62 | 0.61 → 0.66 | 0.5–1.4 |
+| Opening leader still first at year end | 30.7% | 35.7% | 30.3% → 32.6% | 30–45% |
+| Mean Spearman ρ, week 1 to 52 | 0.675 | 0.668 | 0.681 → 0.664 | 0.6–0.8 |
+| Average Star Power per roster week | 302.90 | 306.45 (+1.2%) | 295.05 → 294.92 | within 5% |
+| Attendance and gate per show | 1,354.0 / $2,666.94 | 1,351.8 / $2,658.76 | 1,349.8 / $2,684.64 → 1,350.0 / $2,661.42 | within 5% |
+| Median closing cash | $208,755 | $190,786 (−8.6%) | $226,194 → $202,598 (−10.4%) | within 10% |
+| Folds in 100 seeds | 20 | 19 | 19 → 21 | ≤20 |
+
+**The bands held; the targets were missed.** Every Version 273 band holds on seeds 1–100. On seeds 101–200, cash falls 0.4 points past the 10% band and folds rise one past 20. Median cash moves this much between near-identical settings: the booker change alone, with no pay at all, read −2.7% on one seed set and −20% on the other. The owner's answer ("Keep one breakout a year") puts the bands first. The breakout cap is what stops the pay: a bottom-half wrestler reaching the top three is a breakout, so 40% of about 1,350 repeat winners would add roughly one breakout a year on top of 1.33. The other two targets, feuds ending with both up and veterans ending lower, barely moved at any setting the bands allowed.
+
+**The pay is small as tuned.** The feud pay accounts for about 1% of the year's Star Power change. A working feud's week pays each side a few points.
+
+### The trials
+
+Each row is one 100-seed run. "Billing" is where the challenger with the star's number is moved to the main event.
+
+| Rate | Win share | Final share | Decay | Billing | Breakouts | ρ | Star Power | Cash | Both up | Veteran lower | Repeat winners |
+|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|
+| 0.05 | 0.6 | 0.5 | 0.0112 | every card | 2.02 | 0.562 | 944.4 | −$753 | 53.3% | 64.4% | 17.2% |
+| 0.005 | 0.6 | 0.5 | 0.0112 | every card | 1.42 | 0.663 | 372.3 | $164,469 | 35.0% | 78.2% | 14.8% |
+| 0.002 | 0.6 | 0.5 | 0.0112 | every card | 1.39 | 0.679 | 328.5 | $180,761 | 32.0% | 81.2% | 16.3% |
+| 0.005 | 0.6 | 0.5 | 0.0138 | every card | 1.44 | 0.648 | 319.9 | $179,456 | 31.4% | 80.0% | 16.7% |
+| 0.01 | 0.6 | 0.5 | 0.016 | every card | 1.49 | 0.643 | 344.7 | $180,886 | 33.8% | 78.9% | 15.2% |
+| 0.02 | 0.6 | 0.5 | 0.021 | every card | 1.86 | 0.575 | 373.5 | $158,312 | 35.1% | 78.8% | 17.0% |
+| 0.03 | 0.6 | 0.5 | 0.026 | every card | 2.00 | 0.571 | 384.6 | $142,685 | 37.4% | 75.3% | 18.7% |
+| 0 | — | — | 0.0112 | every card | 1.25 | 0.694 | 295.6 | $180,639 | 29.3% | 81.8% | 15.5% |
+| 0.01 | 0.3 | 0.25 | 0.016 | none | 1.54 | 0.643 | 327.9 | $171,950 | 33.0% | 80.6% | 16.7% |
+| 0.01 | 0.2 | 0 | 0.016 | none | 1.58 | 0.654 | 309.1 | $187,108 | 33.3% | 80.3% | 16.4% |
+| 0.02 | 0.2 | 0.25 | 0.021 | none | 1.69 | 0.631 | 339.0 | $163,582 | 35.6% | 77.7% | 16.4% |
+| 0.005 | 0.3 | 0.5 | 0.0138 | none | 1.48 | 0.645 | 322.5 | $195,171 | 31.5% | 82.3% | 15.7% |
+| 0.02 | 0 | 0 | 0.021 | none | 1.57 | 0.652 | 305.5 | $192,093 | 37.0% | 75.3% | 15.4% |
+| 0 | — | — | 0.0112 | big shows | 1.34 | 0.672 | 305.4 | $203,107 | 27.8% | 83.7% | 14.1% |
+| 0.002 | 0.6 | 0.5 | 0.0118 | big shows | 1.40 | 0.671 | 320.3 | $196,735 | 30.3% | 83.4% | 14.7% |
+| 0.003 | 0.3 | 0.25 | 0.0122 | big shows | 1.41 | 0.672 | 318.3 | $187,612 | 30.5% | 82.9% | 15.0% |
+| **0.002** | **0.6** | **0.5** | **0.0125** | **big shows** | **1.40** | **0.668** | **306.5** | **$190,786** | **29.0%** | **84.8%** | **15.9%** |
+| 0.003 | 0.6 | 0.5 | 0.013 | big shows | 1.44 | 0.660 | 307.3 | $188,103 | 29.5% | 82.3% | 16.1% |
+
+The bold row is the tuned build. Two findings decided it:
+
+- **Billing on every card cost money.** On seeds 101–200, with no pay at all, moving the challenger to the top of every loop card cut median cash from $226,194 to $197,062, and it did not raise the repeat-winner rate (15.3% without it, 14.4% with it). The tuned build bills the challenger in a big show's main event only; the loop card keeps the booker's usual order.
+- **Any pay that moved the targets broke a band.** Lowering the win share or the final share spread the pay more evenly, but breakouts still rose past 1.4.
+
+The branch adds a `feud` source to the harness's Star Power breakdown, for the weekly pay and the blowoff share. Without it, the parts no longer summed to each wrestler's change.
+
 ## Files from the original study
 
 - `world.ts`: the sandbox new game.

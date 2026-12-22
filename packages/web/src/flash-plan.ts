@@ -11,7 +11,7 @@ import type { FlashFrame, FlashIndex } from './flash-index';
 import { isWomen, type DrawStep, type Fighter, type FinishIndex, type Head, type Layer, type PaintingPlan } from './finish-plan';
 
 export type FlashPlan =
-  | { ok: true; plan: PaintingPlan; burst: Layer | null; files: string[]; heads: string[]; optional?: string[]; /** The hit as a fraction of the frame's time. */ hit?: number }
+  | { ok: true; plan: PaintingPlan; burst: Layer | null; files: string[]; heads: string[]; ink?: string[]; /** The hit as a fraction of the frame's time. */ hit?: number }
   | { ok: false; reason: string };
 
 interface Dressed { fighter: Fighter; head: Head; trunks: string }
@@ -19,8 +19,8 @@ interface Dressed { fighter: Fighter; head: Head; trunks: string }
 interface FlashOptions {
   thin: boolean; cage: Layer | null;
   ink?: FlashIndex['heads'];
-  /** At the beat, choose only ink that has arrived. A late strip can join the next beat. */
-  ready?: (file: string) => boolean;
+  /** Only an unreadable strip permits a painted substitute. A pending strip is required. */
+  failed?: (file: string) => boolean;
 }
 
 export function planFlash(frame: FlashFrame, a: Fighter, b: Fighter, heads: FinishIndex['heads'], o: FlashOptions): FlashPlan {
@@ -39,7 +39,7 @@ export function planFlash(frame: FlashFrame, a: Fighter, b: Fighter, heads: Fini
   const steps: DrawStep[] = [];
   const files = new Set<string>();
   const headFiles = new Set<string>();
-  const optional = new Set<string>();
+  const strips = new Set<string>();
   const layer = (l: Layer) => steps.push({ op: 'layer', layer: l });
   const tinted = (l: Layer | undefined, colour: string) => {
     if (!l) return;
@@ -60,12 +60,12 @@ export function planFlash(frame: FlashFrame, a: Fighter, b: Fighter, heads: Fini
       tinted(f.trunks, d.trunks);
       const ink = o.ink?.[d.fighter.head];
       let head = d.head;
-      if (ink && (!o.ready || o.ready(ink.file))) {
+      if (ink && !o.failed?.(ink.file)) {
         head = { ...head, ...ink, src: ink.src[s] };
+        strips.add(ink.file);
         files.add(ink.file);
       } else {
         headFiles.add(head.file);
-        if (ink) optional.add(ink.file);
       }
       steps.push({ op: 'head', head, place: f.head });
       if (f.over) layer(f.over);
@@ -87,5 +87,5 @@ export function planFlash(frame: FlashFrame, a: Fighter, b: Fighter, heads: Fini
 
   for (const s of steps) if (s.op !== 'head') files.add(s.layer.file);
   if (o.cage) files.delete(o.cage.file);
-  return { ok: true, plan: withPose({ id: frame.id, steps }, da, db, o.thin, o.cage ?? undefined), burst: null, files: [...files], heads: [...headFiles], optional: [...optional], hit: frame.hit };
+  return { ok: true, plan: withPose({ id: frame.id, steps }, da, db, o.thin, o.cage ?? undefined), burst: null, files: [...files], heads: [...headFiles], ink: [...strips], hit: frame.hit };
 }

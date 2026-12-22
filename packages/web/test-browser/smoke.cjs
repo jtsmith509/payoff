@@ -409,7 +409,7 @@ async function waitForPortraits(page, selector) {
   }, selector, { timeout: 5000 }).then(() => true, () => false);
 }
 
-/** Campaign, painting, accessible name, drawing while it loads, optional movement. */
+/** Campaign, painting, accessible name, drawing on failure, optional movement. */
 const newGameArt = [
   ['promotion-1952', 'ng-promotion', 'A green desk lamp lights an empty ledger', 'Opening Night'],
   ['road-to-december', 'ng-road-to-december', 'Fans wait in the snow', 'Lamplight Classic', 'snow'],
@@ -419,8 +419,10 @@ const newGameArt = [
   ['three-saturdays', 'ng-three-saturdays', 'A visiting star steps off the train', 'three Saturdays', 'steam'],
   ['tv-bids', 'ng-television-bids', 'Two men talk between rival television trucks', 'goes to a network', 'leaves'],
 ];
-const drawnChoice = (page, words) => page.$eval('.feature-art svg', (s, label) =>
-  !!s.querySelector('rect') && !s.querySelector('image') && s.getAttribute('aria-label').includes(label), words);
+const drawnChoice = (page, words) => page.waitForFunction(label => {
+  const s = document.querySelector('.feature-art svg:not([data-ground])');
+  return !!s?.querySelector('rect') && !s.querySelector('image') && s.getAttribute('aria-label').includes(label);
+}, words, { timeout: 5000 }).then(() => true, () => false);
 const waitForChoice = (page, id) => page.raw.waitForSelector(`.feature-art svg.painted image[href*="scenes/${id}."]`,
   { timeout: 4000, state: 'attached' }).then(() => true, () => false);
 
@@ -1523,6 +1525,80 @@ async function checkNightWidths(page, size, count) {
     check(nights.length === count && nights.every(Boolean),
       `${count === 1 ? 'Tuesday shows' : 'All five nights show'} every bout column and the complete promo at ${width}px`);
   }
+}
+
+// Hold real WebPs across one or several renders. Releasing the gate lets Chromium decode them as usual.
+async function delayPictures(page, pattern, block = false) {
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const files = [];
+  await page.route(pattern, async route => {
+    files.push(route.request().url().split('/').pop());
+    await gate;
+    return block ? route.abort() : route.continue();
+  });
+  return { release, files };
+}
+
+const pictureSize = node => [node.getBoundingClientRect().width, node.getBoundingClientRect().height].map(Math.round);
+// Inspect the actual frame, including nested ink portraits. A missing picture or an empty SVG fails too.
+async function waitingPicture(page, selector, kind = 'scene') {
+  const frame = page.locator(selector).first();
+  await frame.waitFor({ state: 'attached' });
+  const size = await frame.evaluate(pictureSize);
+  const clean = await frame.evaluate((node, kind) => {
+    if (kind === 'bust') return !!node.querySelector('[data-wait-bust]') && !node.querySelector('svg, img') &&
+      getComputedStyle(node).backgroundColor !== 'rgba(0, 0, 0, 0)';
+    if (kind === 'preview') return !!node.querySelector('[data-wait-face], [data-wait-bust]') &&
+      !!node.querySelector('image[href*=".head."], img[src*=".head."]') && !node.querySelector('path');
+    if (kind === 'head') return !!node.querySelector('[data-wait-face] rect[fill]') && !node.querySelector('image, path, ellipse');
+    return node.hasAttribute('data-ground') && node.childElementCount === 1 && !!node.querySelector(':scope > rect[fill]');
+  }, kind);
+  check(clean && size.every(Boolean), selector + ' holds its space with ' + kind + ' loading and no old drawing ' + size);
+  return async (loaded = 'image') => {
+    await frame.locator(loaded).first().waitFor({ state: 'attached', timeout: 8000 });
+    const now = await frame.evaluate(pictureSize);
+    check(size.every((n, i) => n === now[i]), selector + ' fills the same frame ' + size + ' → ' + now);
+  };
+}
+
+// A busy browser can complete a short animation between two Playwright calls. Record it when it starts.
+async function watchPictureFades(page) {
+  await page.evaluate(async () => {
+    if (window.__fades) return;
+    const animate = window.Element.prototype.animate;
+    window.__fades = new WeakSet();
+    window.Element.prototype.animate = function (...args) {
+      const run = animate.apply(this, args);
+      if (run.id === 'picture-in' && run.effect.getTiming().duration > 0) window.__fades.add(this);
+      return run;
+    };
+    await document.fonts.ready;
+  });
+}
+
+async function waitingBackground(page, selector, file, off = false) {
+  await watchPictureFades(page);
+  const frame = page.locator(selector).first();
+  const before = await frame.evaluate(pictureSize);
+  check(before.every(Boolean) && await frame.evaluate(el => getComputedStyle(el).backgroundImage === 'none'),
+    selector + ' starts on plain ground');
+  return async () => {
+    await page.waitForFunction(([sel, name]) => getComputedStyle(document.querySelector(sel)).backgroundImage.includes(name + '.'), [selector, file]);
+    const after = await frame.evaluate(pictureSize);
+    const fade = await frame.evaluate(el => window.__fades.has(el));
+    check(before.join() === after.join() && fade !== off, selector + ' keeps its dimensions and respects Motion ' +
+      JSON.stringify({ before, after, fade, off }));
+  };
+}
+
+async function roadSaturday(page) {
+  await openPortraitGame(page);
+  await page.waitForSelector('#confirm-owner');
+  await playTo(page, 43);
+  await page.click('#confirm-owner');
+  await lineup(page);
+  await page.click('#card-tab-big');
 }
 
 (async () => {
@@ -6266,7 +6342,7 @@ async function checkNightWidths(page, size, count) {
         lengths: [...document.querySelectorAll('.campaign .cg-len')].map((e) => e.textContent), note: document.querySelector('.level-description')?.innerText, level: document.querySelector('#difficulty input:checked')?.value,
         described: [...document.querySelectorAll('#difficulty input')].map((i) => document.getElementById(i.getAttribute('aria-describedby'))?.textContent ?? ''),
         segRows: new Set([...document.querySelectorAll('#difficulty .seg')].map((e) => Math.round(r(e).top))).size, cover: art.getAttribute('preserveAspectRatio') === 'xMidYMid slice',
-        animations: art.getAnimations({ subtree: true }).map(a => a.animationName), width: document.documentElement.scrollWidth };
+        animations: art.getAnimations({ subtree: true }).filter(a => a.id !== 'picture-in').map(a => a.animationName), width: document.documentElement.scrollWidth };
     });
     const contrast = async () => ({ title: await worstContrast(page, '#scenario-title'),
       ...(tag === 'phone' ? { row: await worstContrast(page, '.campaign.selected .t'), length: await worstContrast(page, '.campaign.selected .cg-len') } : {}),
@@ -6274,7 +6350,7 @@ async function checkNightWidths(page, size, count) {
     await page.waitForSelector('.detail .feature-art svg.painted');
     const promotion = { ...(await look()), contrast: await contrast() };
     await page.click('#scenario-road-to-december');
-    await page.waitForSelector('.detail .feature-art svg.painted');
+    await page.waitForSelector('.detail .feature-art svg.painted .pv-snow');
     const road = { ...(await look()), contrast: await contrast() };
     await page.click('.victory summary');
     await page.click('#difficulty-hard');
@@ -12339,7 +12415,7 @@ async function checkNightWidths(page, size, count) {
     const title = await page.evaluate(() => { const s = document.querySelector('.title-art-wrap svg'); return { painted: !!s?.classList.contains('painted'), webp: !!s?.querySelector('image[href^="data:image/webp"]') }; });
     await page.click('#new-game');
     await page.click('#scenario-road-to-december');
-    await page.waitForSelector('.detail .feature-art svg.painted');
+    await page.waitForSelector('.detail .feature-art svg.painted .pv-snow');
     const desk = await page.$eval('.feature-art svg', s => !!s.querySelector('image[href*="scenes/ng-road-to-december."]'));
     const decoded = await page.evaluate(async () => {
       const hrefs = [...new Set([...document.querySelectorAll('svg.painted image')].map((i) => i.getAttribute('href')))];
@@ -13207,9 +13283,9 @@ async function checkNightWidths(page, size, count) {
   // pixel shot's 5:3 place; the figures are the bout's own wrestlers by ID (the new champion first), not the billed
   // names. A reload shows the result still, the moment not replayed. With the finish files missing (a pinned build whose
   // hashed file is gone), the pixel shot and no error, one console note; with them slower than 4 s once the picture is in
-  // view, the pixel shot, and no swap when they arrive. Reduced motion draws the result only. Leaving the results before
-  // the art arrives and opening them again shows the painted result, never a swap while in view. The wait starts only
-  // once the picture can be seen: files slower than it, with the Show File held open past it, still give the painted
+  // view, only the dark ground until they arrive. Reduced motion draws the result only. Leaving the results before
+  // the art arrives and opening them again shows the painted result, never a swap while in view. Slow files,
+  // even with the Show File held open, still give the painted
   // finish. A painting that can't be drawn (its pixels unreadable) falls back to the pixel shot, whether it is drawn as
   // the files arrive or at once from files already in. Skipped (Escape) while the art loads, the painting that arrives
   // shows its result still; a planner that throws gives the pixel shot (BACKLOG 90).
@@ -13320,9 +13396,18 @@ async function checkNightWidths(page, size, count) {
       await b.page.waitForTimeout(500);
       blocked = { ...(await state(b.page)), errors: [...b.errors, ...b.w.errors], notes: b.w.notes, loads: b.w.loads };
       await b.ctx.close();
-      // The files slower than the wait: the pixel shot by 4.5 s from in view, and still at 7 s, after they arrived.
-      const s = await reopen(store, 6000);
-      slowArt = await watchArt(s.page, 7200);
+      // The files take longer than the former four-second cutoff. No pixel shot before arrival.
+      const late = Promise.withResolvers();
+      const s = await reopen(store, late.promise);
+      const frame = s.page.locator('#ring-moment .finish-frame');
+      const before = await frame.evaluate(pictureSize);
+      slowArt = await watchArt(s.page, 4500);
+      const ground = await state(s.page);
+      late.resolve();
+      await until(s.page, '#ring-moment[data-art="painted"]', 8000);
+      slowArt.push(...await watchArt(s.page, 300));
+      check(ground.art === 'waiting' && !ground.svg && before.every(Boolean) && before.join() === (await frame.evaluate(pictureSize)).join(),
+        'Even after four seconds the dark finish frame holds its place for the painting');
       slow = { ...(await state(s.page)), errors: [...s.errors, ...s.w.errors], notes: s.w.notes };
       await s.ctx.close();
       hook(undefined);
@@ -13343,8 +13428,7 @@ async function checkNightWidths(page, size, count) {
       brokeNow = { ...(await state(bn.page)), errors: [...bn.errors, ...bn.w.errors], notes: bn.w.notes };
       await bn.ctx.close();
       hook(undefined);
-      // Skip while the art loads (BACKLOG 90). Hold the files until Escape. Two batches of delayed requests
-      // could otherwise reach the four-second fallback, which the slow-file case checks separately.
+      // Skip while the art loads (BACKLOG 90). Hold the files until Escape.
       const first = { ...store };
       // The game's own key (a promotion's autosave has its description line first, Task 5): the story's key for a Road run.
       { const key = Object.keys(first).find((k) => k.startsWith('payoff-promo-')) ?? 'payoff-road-' + 'to-december'; const at = key.startsWith('payoff-promo-') ? first[key].indexOf('\n') + 1 : 0;
@@ -13456,7 +13540,6 @@ async function checkNightWidths(page, size, count) {
     } finally {
       hook(undefined);
     }
-    const firstPixel = (slowArt ?? []).find(([, a]) => a === 'pixel')?.[0] ?? Infinity;
     const noSwap = (seq, to) => { const k = seq.findIndex(([, a]) => a === to); return k >= 0 && seq.slice(0, k).every(([, a]) => a === 'waiting') && seq.slice(k).every(([, a]) => a === to); };
     const ok = painted?.art === 'painted' && painted.canvases.join(',') === 'fp-moment,fp-react,fp-result' && painted.visible && painted.paint === true && !painted.svg && painted.anim
       && /holds the Heavyweight Championship overhead while the referee raises the winner's hand/.test(painted.label)
@@ -13465,7 +13548,7 @@ async function checkNightWidths(page, size, count) {
       && expected !== null && painted.fighters === expected && fighters.errors.length === 0 && fighters.notes.length === 0
       && reload?.art === 'painted' && reload.canvases.join(',') === 'fp-result' && !reload.anim && reload.visible && reload.result === 1 && reload.paint === true && !reload.svg && reload.errors.length === 0
       && blocked?.art === 'pixel' && blocked.svg && blocked.canvases.length === 0 && blocked.errors.length === 0 && blocked.notes.length === 1
-      && slow?.art === 'pixel' && slow.svg && slow.canvases.length === 0 && firstPixel <= 4500 && noSwap(slowArt, 'pixel') && slowArt.at(-1)[0] >= 7000 && slow.errors.length === 0 && slow.notes.length === 1
+      && slow?.art === 'painted' && !slow.svg && slow.paint && noSwap(slowArt, 'painted') && slow.errors.length === 0 && !slow.notes.length
       && reduced?.motion === 'off' && reduced.art === 'painted' && reduced.canvases.join(',') === 'fp-result' && !reduced.anim && reduced.result === 1 && reduced.paint === true && reduced.errors.length === 0
       && held?.behind?.modal === true && held.behind.inView && held.behind.art === 'waiting' && held.art === 'painted' && held.canvases.join(',') === 'fp-moment,fp-react,fp-result' && !held.svg
       && noSwap(heldArt, 'painted') && held.errors.length === 0 && held.notes.length === 0
@@ -13476,7 +13559,7 @@ async function checkNightWidths(page, size, count) {
       && left?.art === 'waiting' && back?.art === 'painted' && back.canvases.join(',') === 'fp-result' && back.result === 1 && back.paint === true && !back.svg && noSwap(backArt, 'painted') && back.errors.length === 0
       && skipped?.wait === 'waiting' && skipped.art === 'painted' && skipped.canvases.join(',') === 'fp-moment,fp-react,fp-result' && !skipped.anim && skipped.result === 1 && skipped.paint === true && skipped.errors.length === 0
       && unplanned?.art === 'pixel' && unplanned.svg && unplanned.canvases.length === 0 && unplanned.errors.length === 0 && unplanned.notes.length === 1 && /could not be planned/.test(unplanned.notes[0]);
-    check(ok, `the painted finish: the moment then the result for the bout's own wrestlers, the result still after a reload, the pixel shot with the files missing or slow (no swap), the result only under reduced motion, painted after leaving and returning, the wait not run behind the Show File, the pixel shot when the painting can't be drawn or planned, the result still when skipped while it loads (${JSON.stringify({ painted, frames, expected, fighters, reload, blocked, slow, firstPixel, slowArt: slowArt?.filter((x, k, xs) => k === 0 || xs[k - 1][1] !== x[1]), reduced, left, back, backArt: backArt?.filter((x, k, xs) => k === 0 || xs[k - 1][1] !== x[1]), held, heldArt: heldArt?.filter((x, k, xs) => k === 0 || xs[k - 1][1] !== x[1]), broke, brokeNow, retry, again, swapped, skipped, unplanned }).slice(-3500)})`);
+    check(ok, `the painted finish: the moment then the result for the bout's own wrestlers, the result still after a reload, the pixel shot with missing files and the painting with slow ones, the result only under reduced motion, painted after leaving and returning, the painting behind the Show File, the pixel shot when the painting can't be drawn or planned, the result still when skipped while it loads (${JSON.stringify({ painted, frames, expected, fighters, reload, blocked, slow, slowArt: slowArt?.filter((x, k, xs) => k === 0 || xs[k - 1][1] !== x[1]), reduced, left, back, backArt: backArt?.filter((x, k, xs) => k === 0 || xs[k - 1][1] !== x[1]), held, heldArt: heldArt?.filter((x, k, xs) => k === 0 || xs[k - 1][1] !== x[1]), broke, brokeNow, retry, again, swapped, skipped, unplanned }).slice(-3500)})`);
   }
   // 189. The frame's Preact root carries today's screens (hub T1): `#app` holds one persistent `#frame-root` with the
   // Office inside it; a wrestler card, the Feedback form and the stale-tab screen come and go around it without leaving a
@@ -25916,6 +25999,457 @@ async function checkNightWidths(page, size, count) {
       `On a full opening the roar fades for 600 ms under the closing bell (${JSON.stringify(end)})`);
     await ctx.close();
   }
+  // 720. Home starts on the sides' colours, then the call and the roster share the same heads.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const heads = await delayPictures(page, /\/portraits\/.*\.head\./);
+    await openPortraitGame(page);
+    const places = ['#business', '#tile-star', '#tile-feud'];
+    for (const place of places) await waitingPicture(page, place + ' .pt-svg', 'head');
+    await openFaceOff(page);
+    await page.raw.click('#tab-card');
+    const arrives = await waitingPicture(page, '.call-head .pt-svg', 'head');
+    heads.release();
+    await arrives('image[href*=".head."]');
+    await page.raw.click('#tab-home');
+    check(await waitForPortraits(page, places.map(p => p + ' .pt-svg').join(',')) && !errors.length,
+      'The call and all three Home entries use the roster heads');
+    await ctx.close();
+  }
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-three-saturdays');
+    const heads = await delayPictures(page, /\/portraits\/.*\.head\./);
+    await page.raw.click('#start-scenario');
+    const note = await waitingPicture(page, '#intro-booker .pt-svg', 'head');
+    heads.release();
+    await note('image[href*=".head."]');
+    check(!errors.length, 'Stan’s note keeps its place while his portrait loads');
+    await ctx.close();
+  }
+  // 721. Neither size has arrived. A head can arrive before the bust on a phone.
+  for (const width of [320, 390, 430]) {
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
+    await page.setViewportSize({ width, height: 844 });
+    const heads = await delayPictures(page, /\/portraits\/.*\.head\./);
+    const busts = await delayPictures(page, /\/portraits\/.*\.bust\./);
+    await openPortraitGame(page);
+    await openFaceOff(page);
+    const sel = '#home .fo-bust';
+    const arrives = await waitingPicture(page, sel, 'bust');
+    heads.release();
+    await arrives('img[src*=".head."]');
+    await waitingPicture(page, sel, 'preview');
+    busts.release();
+    await arrives('img[src*=".bust."]');
+    await page.raw.waitForSelector('#home [data-wait-bust]', { state: 'detached' });
+    await page.raw.click('#tab-roster');
+    await page.raw.click('#tab-home');
+    check(await page.locator(sel + ' img[src*=".bust."]').count() === 2 &&
+      !await page.locator(sel + ' [data-wait-bust]').count() && !errors.length,
+      'Both full portraits draw immediately on return at ' + width);
+    await ctx.close();
+  }
+  // 722. The Talent File and the selected wrestler enlarge a loaded head until the bust arrives.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const busts = await delayPictures(page, /\/portraits\/.*\.bust\./);
+    await openPortraitGame(page);
+    await page.raw.click('#tab-roster');
+    await waitForPortraits(page, rosterPortraits);
+    await page.raw.click('#roster-board button.name[data-wrestler="C0004"]');
+    const file = '#file-dialog .tf-photo svg';
+    await waitingPicture(page, file, 'preview');
+    await page.keyboard.press('Escape');
+    await talentRow(page, 'C0009');
+    const arrives = await waitingPicture(page, '.tp-head .pt-svg', 'preview');
+    busts.release();
+    await arrives('image[href*=".bust."]');
+    await page.raw.click('#roster-board button.name[data-wrestler="C0004"]');
+    check(await page.locator(file + ' image[href*=".bust."]').count() === 1 && !errors.length,
+      'The Talent File opens again with its finished portrait');
+    await ctx.close();
+  }
+  // 723. A decode failure restores the drawing, including in a portrait already on screen.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const heads = await delayPictures(page, /\/portraits\/.*\.head\./, true);
+    await openPortraitGame(page);
+    await page.raw.click('#tab-roster');
+    const arrives = await waitingPicture(page, rosterPortraits, 'head');
+    heads.release();
+    await arrives('path');
+    await page.raw.waitForSelector('#view-roster [data-wait-face]', { state: 'detached' });
+    check(await flatRoster(page) && !errors.length, 'Failed heads fall back in place without throwing');
+    await ctx.close();
+  }
+  // 724. Each campaign has its own ground. Slow snow, steam and leaves never hold up a base.
+  {
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
+    await firstChampionWin(page);
+    for (const [choice, id, alt, , layer] of newGameArt) {
+      const base = await delayPictures(page, '**/scenes/' + id + '.*');
+      const extra = layer && await delayPictures(page, '**/scenes/' + id + '-' + layer + '.*');
+      await page.tap(choice === 'promotion-1952' ? '#new-game' : '#scenario-' + choice);
+      const arrives = await waitingPicture(page, '.feature-art svg');
+      base.release();
+      await arrives('image[href*="/' + id + '."]');
+      if (extra) {
+        const image = await page.raw.$('.feature-art image');
+        extra.release();
+        await arrives('.pv-' + layer);
+        check(await image.evaluate(el => el.isConnected), alt + ' keeps its base when the optional layer arrives');
+      }
+      if (choice === 'promotion-1952') continue;
+      await page.tap('#scenario-promotion-1952');
+      await page.tap('#scenario-' + choice);
+      check(await page.locator('.feature-art svg.painted').count() === 1 && base.files.length === 1 && !errors.length,
+        alt + ' returns without a placeholder or second request');
+    }
+    await ctx.close();
+  }
+  // 725. The five buildings include a marquee with just one walker pending.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await openPortraitGame(page);
+    for (const town of ['B', 'C', 'D', 'E', 'A']) {
+      if (!await page.raw.$('#circuit-card')) {
+        await page.raw.click('#mast-crest');
+        await page.raw.click('#promo-circuit');
+      }
+      const painting = await delayPictures(page, /\/scenes\/(bld-|harbor-venue-walker-2)/);
+      await page.raw.click('#circuit-T-' + town + '-venue');
+      const arrives = await waitingPicture(page, '#venue-art .wc-pic svg');
+      painting.release();
+      await arrives(town === 'A' ? 'image.pv-walk' : 'image');
+      check(painting.files.length === 1 && !errors.length, town + ' waits for its last required file');
+      await page.keyboard.press('Escape');
+    }
+    await ctx.close();
+  }
+  // 726. Home fetches the drive-in layers. Even with the highway cached the turn must wait for the beam.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const beam = await delayPictures(page, '**/scenes/road-beam.*');
+    await openPortraitGame(page);
+    await page.raw.waitForSelector('.home-road image');
+    check(beam.files.length === 1, 'Home starts the beam alongside the road');
+    await page.waitForSelector('#confirm-owner');
+    await playTo(page, 42);
+    await toWeek(page);
+    const arrives = await waitingPicture(page, '#week-turn .road-scene');
+    beam.release();
+    await arrives('.rd-beam');
+    check(await page.locator('#week-turn .rd-car image').count() === 2 && !errors.length, 'The car and beam arrive together');
+    await ctx.close();
+  }
+  // 727. A winter turn and the Classic both wait for a different base.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await openPortraitGame(page);
+    await page.waitForSelector('#confirm-owner');
+    const snow = await delayPictures(page, '**/scenes/road-snow.*');
+    await playAheadTo(page, 'Week 49', '#recap');
+    await toWeek(page);
+    const road = await waitingPicture(page, '#week-turn .road-scene');
+    snow.release();
+    await road('image[href*="/road-snow."]');
+    const sky = await delayPictures(page, '**/scenes/classic-skyline.*');
+    await playAheadTo(page, 'Week 51', '#recap');
+    await page.click('#confirm-owner');
+    await lineup(page);
+    await page.click('#card-tab-big');
+    const poster = await waitingPicture(page, '.event-poster svg');
+    sky.release();
+    await poster('image[href*="/classic-skyline."]');
+    check(!!await page.raw.$('.event-poster image[href*="/classic-sheet."]') && !errors.length,
+      'The Classic shows both sheet and skyline');
+    await ctx.close();
+  }
+  // 728. Resume the approved Saturday. Delay a single exterior layer and both ink faces.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await roadSaturday(page);
+    await page.reload();
+    const bulbs = await delayPictures(page, '**/scenes/harbor-venue-bulbs.*');
+    const heads = await delayPictures(page, /\/portraits\/.*\.head\./);
+    await continueRun(page);
+    await page.raw.click('#tab-card');
+    if (await page.raw.$('#card-tab-big')) await page.raw.click('#card-tab-big');
+    const venue = await waitingPicture(page, '.show-stage .venue-scene');
+    const face = await waitingPicture(page, '#show-bill .ink-portrait', 'head');
+    heads.release();
+    bulbs.release();
+    await venue('.pv-bulbs');
+    await face('image[href*=".head."]');
+    check(await page.locator('.show-stage image.pv-walk').count() === 2 && !errors.length, 'The lit arena and both walkers arrive together');
+    await ctx.close();
+  }
+  // 729. The house needs ring light. It can open before the cheers arrive.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await roadSaturday(page);
+    const light = await delayPictures(page, '**/scenes/arena-inside-ringlight.*');
+    const cheers = await delayPictures(page, '**/scenes/arena-inside-cheer.*');
+    await runCards(page);
+    await page.waitForSelector('#night-scene', { timeout: 60000 });
+    const arrives = await waitingPicture(page, '#night-scene .arena-inside');
+    light.release();
+    await arrives('.ai-ring');
+    const base = await page.raw.$('#night-scene image');
+    cheers.release();
+    await arrives('.ai-cheer');
+    check(await base.evaluate(el => el.isConnected) && await page.locator('#night-scene .ai-cheer').evaluate(el => getComputedStyle(el).opacity === '1') && !errors.length, 'Cheers join the same house without replacing the base');
+    await ctx.close();
+  }
+  // 730. The ring waits on its own ground in the Courier, the clipping and the next Home.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await roadSaturday(page);
+    const ring = await delayPictures(page, '**/scenes/courier-ring.*');
+    await runCards(page);
+    await page.waitForSelector('#results-bill', { timeout: 60000 });
+    await waitingPicture(page, '#fp-photo .courier-photo');
+    await page.raw.click('#results-bill');
+    await waitingPicture(page, '.sf-clip-pic .courier-photo');
+    await page.keyboard.press('Escape');
+    await page.raw.click('#results-continue');
+    const arrives = await waitingPicture(page, '.tile-courier .courier-photo');
+    ring.release();
+    await arrives('image[href*="courier-ring."]');
+    await page.raw.click('#see-results');
+    check(!!await page.raw.$('#fp-photo .courier-photo.painted') && ring.files.length === 1 && !errors.length,
+      'Reopening the paper reuses its photograph');
+    await ctx.close();
+  }
+  // 731. A cold Show File uses the same loaded heads in the poster, program, clipping and collectible.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await roadSaturday(page);
+    await runCards(page);
+    await page.waitForSelector('#results-bill', { timeout: 60000 });
+    await page.reload();
+    const busts = await delayPictures(page, /\/portraits\/.*\.bust\./);
+    await continueRun(page);
+    await page.waitForSelector('#results-bill');
+    await page.raw.waitForSelector('#fp-photo image[href*=".head."]');
+    const paper = await waitingPicture(page, '#fp-photo svg svg', 'preview');
+    await page.raw.click('#results-bill');
+    await waitingPicture(page, '#sf-main .ink-portrait', 'preview');
+    await waitingPicture(page, '.sf-clip-pic svg svg', 'preview');
+    await page.raw.click('#sf-program-tab');
+    await waitingPicture(page, '#sf-p-main .ink-portrait', 'preview');
+    await page.raw.click('#sf-cards-tab');
+    const card = await waitingPicture(page, '.pc-card svg svg', 'preview');
+    busts.release();
+    await card('image[href*=".bust."]');
+    await page.keyboard.press('Escape');
+    await paper('image[href*=".bust."]');
+    check(!await page.raw.$('#fp-photo [data-wait-face]') && !errors.length, 'The print filter keeps its crop as the bust arrives');
+    await ctx.close();
+  }
+  // 732. A substitution needs the whole letter board, including the ladder.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await roadSaturday(page);
+    await runCards(page);
+    await page.waitForSelector('#results-bill', { timeout: 60000 });
+    await page.evaluate(() => {
+      const key = 'payoff-road-to-december', save = JSON.parse(localStorage.getItem(key));
+      const bout = save.bills.find(b => b.week === 43).bouts[0];
+      bout.a = 'Billed Man';
+      bout.ids[0] = 'C9999';
+      localStorage.setItem(key, JSON.stringify(save));
+    });
+    await page.reload();
+    const ladder = await delayPictures(page, '**/scenes/marquee-close-ladder.*');
+    await continueRun(page);
+    const arrives = await waitingPicture(page, '#marquee-change .marquee-swap');
+    ladder.release();
+    await arrives('image[href*="marquee-close-ladder."]');
+    check(!!await page.raw.$('#marquee-change .mq-crate') && !errors.length, 'The whole marquee arrives with its crate');
+    await ctx.close();
+  }
+  // 733. Resume the first loop paper with the program portrait held.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await openPortraitGame(page);
+    await page.waitForSelector('#confirm-owner');
+    await page.click('#confirm-owner');
+    await runCards(page);
+    await page.waitForSelector('#results-continue', { timeout: 60000 });
+    await page.reload();
+    const heads = await delayPictures(page, /\/portraits\/.*\.head\./);
+    await continueRun(page);
+    await page.raw.click('#results-continue');
+    const arrives = await waitingPicture(page, '#week-turn .pt-svg', 'head');
+    heads.release();
+    await arrives('image[href*=".head."]');
+    check(!errors.length, 'From the program shows the finished portrait');
+    await ctx.close();
+  }
+  // 734. The winner's frame needs its belt. The following Inbox clipping needs its apron.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await sandboxRun(page);
+    await page.click('#play-ahead summary');
+    await page.click('#play-go');
+    await page.waitForSelector('#recap');
+    await page.click('#confirm-owner');
+    await page.click('#card-tab-big');
+    await page.selectOption('#big-card .bout.main select[id$="-finish"]', 'clean');
+    const belt = await delayPictures(page, '**/scenes/champion-frame-belt.*');
+    const paper = await delayPictures(page, '**/scenes/wallpaper.*');
+    await runCards(page);
+    await page.waitForSelector('#title-wall', { timeout: 60000 });
+    await page.keyboard.press('Escape');
+    const photo = await waitingPicture(page, '#title-wall .champion-photo');
+    const wall = await waitingBackground(page, '#title-wall .tw-wall', 'wallpaper');
+    belt.release();
+    paper.release();
+    await photo('image[href*="champion-frame-belt."]');
+    await wall();
+    await page.click('#results-continue');
+    await page.waitForSelector('#confirm-owner');
+    const apron = await delayPictures(page, '**/scenes/clipping-apron.*');
+    await page.click('#tab-inbox');
+    const row = await page.evaluate(() => [...document.querySelectorAll('#inbox-rows button.mail-row')]
+      .find(b => document.getElementById(b.getAttribute('aria-controls'))?.querySelector('.clip-photo')).id);
+    await page.raw.click('#' + row);
+    const clipping = await waitingPicture(page, '.clip-photo-wrap:visible .clip-photo');
+    apron.release();
+    await clipping('image[href*="clipping-apron."]');
+    check(!errors.length, 'Both title pictures arrive without an error');
+    await ctx.close();
+  }
+  // 735. The first champion's empty wall has a painting too.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-first-champion');
+    await page.click('#start-scenario');
+    const wall = await delayPictures(page, '**/scenes/wall-bare.*');
+    await championPlay1(page);
+    await toWeek(page);
+    await page.toStep('#champion-wall');
+    const arrives = await waitingPicture(page, '#champion-wall .wall-place');
+    wall.release();
+    await arrives('image[href*="wall-bare."]');
+    await toWeek(page);
+    await page.click('#play-ahead summary');
+    await page.selectOption('#play-target', await page.$$eval('#play-target option', os => os.at(-1).value));
+    await page.click('#play-go');
+    await page.waitForSelector('#recap', { timeout: 60000 });
+    await deskOpen(page);
+    await page.click('#confirm-owner');
+    const strap = await delayPictures(page, '**/scenes/wall-belt.*');
+    await runCards(page);
+    await page.waitForSelector('#confirm-owner, #results-continue', { timeout: 60000 });
+    await toWeek(page);
+    await page.waitForSelector('#champion-list');
+    const belt = await waitingPicture(page, '#champion-wall .wall-place');
+    strap.release();
+    await belt('image[href*="wall-belt."]');
+    check(!errors.length, 'Both the bare patch and the hanging belt arrive once');
+    await ctx.close();
+  }
+  // 736. Before a Channel 6 interview, a late parlor must not show the old receiver.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-channel-6');
+    await page.click('#start-scenario');
+    await championPlay1(page);
+    for (let i = 0; i < 2; i++) {
+      await toWeek(page);
+      await page.click('#play-ahead summary');
+      await page.selectOption('#play-target', await page.$$eval('#play-target option', os => os.at(-1).value));
+      await page.click('#play-go');
+      await page.waitForSelector('#recap', { timeout: 120000 });
+    }
+    await deskOpen(page);
+    await page.click('#confirm-owner');
+    await runCards(page);
+    await page.waitForSelector('#broadcast', { timeout: 60000 });
+    await page.click('#broadcast-more summary');
+    await page.selectOption('#bc-voice', await page.$$eval('#bc-voice option', os => os[0].value));
+    await page.click('#broadcast-air');
+    await page.waitForSelector('#run-week');
+    const room = await delayPictures(page, '**/scenes/tv-parlor.*');
+    const guest = await delayPictures(page, /\/portraits\/.*\.bust\./);
+    await page.click('#run-week');
+    await page.waitForSelector('#see-results, #results-continue', { timeout: 60000 });
+    if (await page.$('#results-continue')) await page.click('#results-continue');
+    if (await page.$('#see-results')) await page.click('#see-results');
+    const arrives = await waitingPicture(page, '.tv-parlor-art svg');
+    room.release();
+    await page.waitForFunction(() => window.performance.getEntriesByType('resource').some(e => e.name.includes('/tv-parlor.')));
+    await waitingPicture(page, '.tv-parlor-art svg');
+    guest.release();
+    await arrives('.tv-guest');
+    check(!!await page.raw.$('.tv-parlor.painted') && !errors.length, 'The guest and the room appear together');
+    await ctx.close();
+  }
+  // 737. Paper, Saturday Home and Load Game fade only the background, respecting Motion off.
+  for (const off of [false, true]) {
+    const { ctx, page, errors } = await fresh(browser);
+    if (off) { await titleInfo(page); await page.click('#motion-toggle'); await settingsBack(page); }
+    const stock = await delayPictures(page, '**/scenes/card-stock.*');
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await openPortraitGame(page);
+    const body = await waitingBackground(page, 'body', 'card-stock', off);
+    stock.release();
+    await body();
+    const hall = await delayPictures(page, '**/scenes/arena-inside.*');
+    await page.waitForSelector('#confirm-owner');
+    await playTo(page, 43);
+    await toWeek(page);
+    const home = await waitingBackground(page, '#home .big-panel', 'arena-inside', off);
+    hall.release();
+    await home();
+    await page.reload();
+    const poster = await delayPictures(page, '**/scenes/arena-inside.*');
+    await page.raw.click('#load-game');
+    const load = await waitingBackground(page, '#save-poster .sp-art', 'arena-inside', off);
+    poster.release();
+    await load();
+    check(!errors.length, 'Backgrounds settle with Motion ' + (off ? 'off' : 'on'));
+    await ctx.close();
+  }
+  // 738. The first bout waits for ink. After the opening deadline only drawable beats can play.
+  {
+    let ink;
+    const { ctx, page, errors } = await toShowRun(browser, { muted: true, beforeFinish: async page => {
+      ink = await delayPictures(page, '**/flashes/ink-*');
+      await page.evaluate(watchFlashHeads);
+    } });
+    await showUp(page);
+    await page.waitForTimeout(3300);
+    const early = await page.evaluate(() => window.__faces.filter(f => f.live));
+    ink.release();
+    await page.waitForFunction(() => window.__faces.some(f => f.live && f.ink), null, { timeout: 30000 });
+    check(ink.files.length && !early.length && !errors.length, 'No painted cut-out plays while the ink is pending');
+    await ctx.close();
+  }
+  // 739. First arrival fades once. Reopening a choice and Motion off both draw immediately.
+  for (const off of [false, true]) {
+    const { ctx, page, errors } = await fresh(browser);
+    if (off) { await titleInfo(page); await page.click('#motion-toggle'); await settingsBack(page); }
+    await watchPictureFades(page);
+    const art = await delayPictures(page, '**/scenes/ng-promotion.*');
+    await page.click('#new-game');
+    const arrives = await waitingPicture(page, '.feature-art svg');
+    art.release();
+    await arrives('image');
+    const faded = await page.locator('.feature-art svg').evaluate(el => window.__fades.has(el));
+    await page.click('#scenario-road-to-december');
+    await page.click('#scenario-promotion-1952');
+    check(faded !== off && await page.locator('.feature-art').evaluate(el =>
+      !!el.querySelector('svg.painted image') && !window.__fades.has(el.querySelector('svg')) && !el.getAnimations({ subtree: true }).length) && !errors.length,
+      'Only a first arrival with Motion on fades in');
+    await ctx.close();
+  }
   // 430. A fresh game preloads roster heads and Stan, then displays the paintings on the roster and Home.
   {
     const { ctx, page, errors } = await fresh(browser);
@@ -25945,8 +26479,10 @@ async function checkNightWidths(page, size, count) {
     await page.route('**/portraits/*', route => { blocked.push(route.request().url()); return route.abort(); });
     await openPortraitGame(page);
     await page.raw.click('#tab-roster');
+    await page.raw.waitForSelector('#view-roster [data-wait-face]', { state: 'detached' });
     const flat = await flatRoster(page);
     await openFaceOff(page);
+    await page.raw.waitForSelector('#home [data-wait-bust]', { state: 'detached' });
     const busts = await page.locator('#home .face-off .fo-bust svg:has(path)').count();
     await page.raw.click('#home-call');
     await page.raw.waitForSelector('dialog.panel[open] #call');
@@ -25963,15 +26499,16 @@ async function checkNightWidths(page, size, count) {
     await page.route('**/portraits/*', async route => { await hold; await route.continue(); });
     await openPortraitGame(page);
     await page.raw.click('#tab-roster');
-    const flat = await flatRoster(page);
+    const waiting = await page.$$eval(rosterPortraits, faces => faces.length >= 10 &&
+      faces.every(s => s.querySelector('[data-wait-face] rect') && !s.querySelector('image, path')));
     await page.focus('#roster-board-search');
     const input = await page.$('#roster-board-search');
     const top = await page.evaluate(() => { window.scrollTo(0, 100); return window.scrollY; });
     release();
     const painted = await waitForPortraits(page, rosterPortraits);
     const steady = await input.evaluate((el, y) => document.activeElement === el && window.scrollY === y, top);
-    check(flat && painted && steady && top > 0 && !errors.length,
-      'Slow roster pictures switch from drawn to painted in place without moving focus or scroll');
+    check(waiting && painted && steady && top > 0 && !errors.length,
+      'Slow roster pictures switch from plain ground to painted in place without moving focus or scroll');
     await ctx.close();
   }
   // 433. The published page alone plays from disk, without its portrait folder, and opens on the title with no opening.
@@ -25989,8 +26526,10 @@ async function checkNightWidths(page, size, count) {
     await page.click('#back-to-title');
     await openPortraitGame(page);
     await page.raw.click('#tab-roster');
+    await page.raw.waitForSelector('#view-roster [data-wait-face]', { state: 'detached' });
     const flat = await flatRoster(page);
     await openFaceOff(page);
+    await page.raw.waitForSelector('#home [data-wait-bust]', { state: 'detached' });
     check(flat && await page.locator('#home .face-off .fo-bust svg').count() === 2 && !errors.length,
       'The lite page from disk plays with drawn roster and face-off portraits and no script errors (' + errors.join(', ') + ')');
   }, { intro: true });
@@ -26075,15 +26614,15 @@ async function checkNightWidths(page, size, count) {
     await page.click('#scenario-road-to-december');
     const control = await page.raw.$('#scenario-road-to-december');
     const top = await control.evaluate(el => { el.focus(); window.scrollTo(0, 90); return window.scrollY; });
-    const flat = await page.$eval('.detail .feature-art svg', s => !s.querySelector('image') && !!s.querySelector('rect') && /Lamplight Classic/.test(s.getAttribute('aria-label')));
+    const plain = await page.$eval('.detail .feature-art svg', s => s.hasAttribute('data-ground') && s.childElementCount === 1 && !!s.querySelector('rect') && /box office/.test(s.getAttribute('aria-label')));
     release();
     const painted = await page.waitForFunction(() => {
       const s = document.querySelector('.detail .feature-art svg.painted');
       return !!s?.querySelector('image[href*="scenes/ng-road-to-december."]') && s.getAttribute('aria-label').includes('box office');
     }, null, { timeout: 5000 }).then(() => true, () => false);
     const steady = await control.evaluate((el, y) => document.activeElement === el && window.scrollY === y, top);
-    check(flat && painted && steady && top > 0 && !errors.length,
-      'The winter queue replaces the drawing without moving focus or scroll ' + JSON.stringify({ flat, painted, steady, top, errors }));
+    check(plain && painted && steady && top > 0 && !errors.length,
+      'The winter queue fills its frame without moving focus or scroll ' + JSON.stringify({ plain, painted, steady, top, errors }));
     await ctx.close();
   }
   // 503. Both opening paintings decode with all external scenes blocked.
@@ -26118,7 +26657,7 @@ async function checkNightWidths(page, size, count) {
     await page.click('#scenario-road-to-december');
     await page.click('#scenario-promotion-1952');
     await page.click('#scenario-road-to-december');
-    const flat = await page.$eval('.detail .feature-art svg', s => !s.querySelector('image') && !!s.querySelector('rect') && /Lamplight Classic/.test(s.getAttribute('aria-label')));
+    const flat = await drawnChoice(page, 'Lamplight Classic');
     check(flat && hits === 1 && !errors.length, 'A 200 HTML fallback leaves a drawn marquee and is never requested twice');
     await ctx.close();
   }
@@ -26127,7 +26666,7 @@ async function checkNightWidths(page, size, count) {
     const title = await page.locator('.title-art.painted image[href^="data:image/webp"]').count();
     await page.click('#new-game');
     await page.click('#scenario-road-to-december');
-    const venue = await page.$eval('.feature-art svg', s => !!s.querySelector('rect') && !s.querySelector('image') && /Lamplight Classic/.test(s.getAttribute('aria-label')));
+    const venue = await drawnChoice(page, 'Lamplight Classic');
     await page.click('#start-scenario, #start-promotion');
     await page.raw.waitForSelector('#home .big-panel', { timeout: 60000 });
     const plain = await page.$eval('#home .big-panel', el => [document.body, el].every(e => getComputedStyle(e).backgroundImage === 'none'));
@@ -26503,6 +27042,7 @@ async function checkNightWidths(page, size, count) {
     const missed = page.waitForEvent('requestfailed', req => req.url().includes('/scenes/bld-fairview-'));
     await page.click('#circuit-T-C-venue');
     await missed;
+    await page.raw.waitForSelector('#venue-art svg:not([data-ground])');
     const flat = await page.$eval('#venue-art svg', s => !s.querySelector('image') && !!s.querySelector('rect') && /Fairview/.test(s.getAttribute('aria-label')));
     await page.reload();
     await page.click('#new-game');
@@ -26641,9 +27181,10 @@ async function checkNightWidths(page, size, count) {
     for (const [choice, id, alt, , layer] of newGameArt) {
       await page.tap('#scenario-' + choice);
       await page.waitForSelector('.feature-art svg.painted');
+      if (layer) await page.raw.waitForSelector('.feature-art image.pv-' + layer);
       const picture = await page.$eval('.feature-art svg', svg => {
         const images = [...svg.querySelectorAll('image')], rect = svg.getBoundingClientRect();
-        const runs = svg.getAnimations({ subtree: true });
+        const runs = svg.getAnimations({ subtree: true }).filter(a => a.id !== 'picture-in');
         const movement = runs.map(a => [a.effect.target === images[1], a.effect.getTiming().duration, a.effect.getTiming().iterations]);
         for (const a of runs) a.finish();
         return { files: images.map(i => i.getAttribute('href')), alt: svg.getAttribute('aria-label'), movement,
@@ -26715,9 +27256,9 @@ async function checkNightWidths(page, size, count) {
       await route.continue();
     });
     await page.click('#new-game');
-    const hall = await drawnChoice(page, 'Opening Night');
+    const hall = !!await page.raw.$('.feature-art svg[data-ground] rect');
     await page.click('#scenario-road-to-december');
-    const road = await drawnChoice(page, 'Lamplight Classic') && await page.textContent('#scenario-title') === 'Road to December';
+    const road = !!await page.raw.$('.feature-art svg[data-ground] rect') && await page.textContent('#scenario-title') === 'Road to December';
     await page.keyboard.press('ArrowDown');
     const last = await waitForChoice(page, 'ng-first-champion');
     release();
@@ -26742,8 +27283,12 @@ async function checkNightWidths(page, size, count) {
     });
     await page.reload();
     await page.click('#resume-draft');
+    const hall = await delayPictures(page, '**/scenes/small-hall-snow.*');
     await page.click('#draft-back');
     await page.click('#draft-keep');
+    const arrives = await waitingPicture(page, '.feature-art .hall-scene');
+    hall.release();
+    await arrives('image[href*="small-hall-snow."]');
     check(await page.locator('.feature-art .hall-scene[aria-label*="Opening Night"]').count() === 1 &&
       await page.textContent('#scenario-title') === 'A year from scratch' && !errors.length,
       'A year from scratch keeps the small hall when returning from a saved draft');
