@@ -2,6 +2,8 @@
 
 Every development idea not yet built lives here, in one list. Each entry has a status line (raised, designed or partly built) and a pointer to its plan, report or decision where one exists. An idea leaves the lot only when the owner picks it up or drops it; built items move to **Shipped** at the bottom. Open items are split into **Short term** and **Long term**, each in number order, with the Talent follow-ups at the end of Long term; **Shipped** follows, also in number order. This file was formerly the backlog, and its entry numbers are kept, so old references ("backlog 57") still resolve.
 
+**December 22 notes** — The owner raised 120–125: storylines for every feature, the draft and the cast, the sameness of play, an outside art review and a character generator.
+
 **December 18 playtest** — See items 101–115 below and the [proposed release order](superpowers/plans/2026-12-18-playtest-releases.md). The sound review belongs to 89 and 100.
 
 ## Short term
@@ -1212,6 +1214,55 @@ Review the full pay cycle from the opening roster and free-agent asks through ni
 
 **Open:** Compare opening payrolls and first-year outcomes across several territories and roster sizes. Look for meaningful bargains and expensive commitments, understandable differences in pay, sustainable finances and stable contract terms across reloads. Decide how to handle existing careers before changing any pay rules.
 
+### 120. Every feature is a storyline and a Promotion Mode unlock (raised 2026-12-22)
+
+**Status:** Raised. The owner's rule: every feature beyond base singles matches (championships, television, touring stars, women wrestlers, tag teams and whatever comes later) needs a storyline that introduces it and wiring into Promotion Mode, so winning that storyline brings the feature to the next promotion. Build out more storylines to cover them.
+
+Where each feature stands at Version 268:
+
+| Feature | Storyline | Promotion Mode |
+|---|---|---|
+| Championships | The First Champion; The Vacant Belt | Unlocked by winning The First Champion (D236) |
+| Television | Channel 6; The Television Bids | Open to every promotion for now |
+| Touring stars | Road to December | Open to every promotion for now |
+| The December budget and the Classic | Road to December | Open to every promotion for now |
+| Added Saturdays | Three Saturdays | Not listed |
+| Women wrestlers | None | Not listed; check what the draft offers |
+| Tag teams | None; not built | Not built |
+
+**Open:** Decide the storyline and the unlock for each feature, the order, and what an unlock changes for a new promotion. 98 already lists the other five stories as career introductions. Write new storylines for features without one, starting with women wrestlers and tag teams (100 E, 14, 34). Apply the same rule to later features: mask and hair matches, a rival promotion, television's later eras.
+
+### 121. Open a wrestler's file from the draft (raised 2026-12-22)
+
+**Status:** Raised. On Draft your roster, selecting a wrestler's name should open their Talent File, as it does elsewhere in the game. Today the draft shows only the row's figures.
+
+**Open:** Keep the checkbox for picking, the keyboard order (104) and the running totals in sight. Close returns to the same row with the same picks. Decide what the file shows before a contract is signed: biography, program, the booker's assessment and the asking terms, with no career history yet.
+
+### 122. Meet your roster after the draft (raised 2026-12-22)
+
+**Status:** Raised for design with the owner. After Start the year, add a page between the draft and the first week. It shows the wrestlers just signed as a "choose your fighter" grid: portrait, ring name, side, tier and one line each. Selecting one introduces them properly: biography, look, ring style, strengths, ambition and ties to others on the roster. The aim is to get to know the cast before booking them.
+
+**Open:** What the grid shows at a glance, how long the page should take, whether Stan comments, how it works on a phone, and whether the same view stays available from the Roster. See 106, 110, 117's biography and ambition reviews, 121 and 125.
+
+### 123. A simulation, not a set of levers (raised 2026-12-22)
+
+**Status:** Raised for a design review. The owner's playtest: the general shape of the game is right, but play feels mechanical, symmetrical and predictable. After a while it feels like pulling a series of established levers rather than managing a dynamic simulation, and it leads to repetition.
+
+**Open:** Find where the sameness comes from before adding anything: weeks that play out alike, wrestlers who behave alike, advice that points the same way every time, results that follow the inputs too closely, and towns that respond alike. Measure it with long harness runs and the owner's play: how often the best choice is the same one, and how much two careers from different seeds differ. Candidates already in the lot: short-lived condition and form (45), the crowd's memory of predictable finishes (14), repetition and freshness (117), wrestlers with ambitions and ties (117), rivals and a moving market (88), returns and public promises (100 D) and events the promoter doesn't control. Keep every explanation honest (91).
+
+### 124. The opening, the New Game banners and Home: an outside art review (raised 2026-12-22)
+
+**Status:** Raised. An outside review of Version 267 found that the opening and title screen bring Payoff close to a finished release, but that three art directions compete and a few framing, resolution and loading problems remain. Verify each finding at playing size before changing anything.
+
+- **House style.** Two strong directions are on screen together: an inked 1950s screenprint or fight poster (the empty armory) and a painterly mid-century editorial oil (the snowy exterior and Promotion Mode's office). The proposed rule: painterly for places and environments, and inked poster or halftone print for wrestlers and wrestling action. This is the owner's decision. It revisits D237 and affects the finish poses in 110.
+- **Opening beats.** Quiet exterior, quiet empty ring, loud match, then back to the empty ring for the menu feels back and forth. Try exterior, match, then the empty ring settling into the menu, or two beats only. Hold the exterior at full clarity a little longer, or move slowly toward the lit doorway.
+- **The match painting.** The lifted wrestler's torso and head cross the standing wrestler's shoulder, so the limbs read as tangled at a glance. The front boot nearly touches the bottom edge. Redraw it with a clear silhouette in the chosen style.
+- **Title screen.** Group "First-week guide" tightly with Play Road to December, and add space above Load Game and New Game, so the guide reads as part of that choice.
+- **New Game.** The Road to December banner looks like pixel art beside paintings. Its ARENA sign is cropped at the top, and its title sits over the bright marquee. Give every banner a dark scrim behind its title, and replace this one with a painted arena exterior.
+- **Home.** The MON–FRI · 5 TOWNS road picture looks soft beside sharp type and sharp road markings. Its green road sign is blank: paint period lettering on it or show the week's route there. On a fresh load the picture flashes an empty rectangle, and the matchup cards show flat cartoon portraits before the halftone portraits arrive. Preload them, or fade in from a plain placeholder.
+
+**Open:** The owner decides the house style first. The rest are fixes and art requests. See 92, 101, 110, 112 and 113.
+
 ## Long term
 
 Bigger directions for later: other eras and territories (the 1960s, Japan, the prequel), new systems still at the idea or design stage, expansions, and work the owner has parked or deferred. An item moves to Short term when the owner picks it up.
@@ -1935,6 +1986,20 @@ ideas below led to the match show and the later additions in I356, I357 and I372
 Let the promoter eventually lay out an ordered sequence of moments within a single bout, such as an early advantage, a cutoff, a comeback, a near fall and the finish. Keep this optional alongside broad phase instructions and delegated matches. Leave the detailed editor and simulation changes for that later decision.
 
 **Open:** Decide the level of detail, which moments the wrestlers can improvise, how a script interacts with timing, cooperation and unexpected events, and how the show and results will reflect what actually happened.
+
+### 125. A wrestler generator for endless distinct characters (raised 2026-12-22)
+
+**Status:** Raised for design. The owner wants a system that generates an unlimited number of unique characters by combining names, sides, nicknames, origins, backgrounds and more. Each character should feel distinct and true to life, and new to the player unless the player has met them before.
+
+The parts a character could draw on: legal name and ring name (3), nickname and billed persona, side, hometown and family origin, upbringing, work before wrestling, how they broke in, build and look, ring style and signature move (64), temperament, ambition, habits and ways of talking, ties to other wrestlers, and the portrait.
+
+Rules to start from:
+- Combine at the level of a life, not a list. The parts must agree with each other, with the era and with the 1950s territory business.
+- Avoid near-duplicates within a world and across careers. A deliberate return is allowed, such as a veteran the player knew in an earlier promotion.
+- Keep a person's identity separate from the billed persona and from how the crowd receives it (3).
+- Never use real people. Give both divisions the same depth. Stay seeded and stable across reloads.
+
+**Open:** How to measure "unique" (a distance between two characters), how much hand-written material it needs, how ratings and pay follow from the life (118), and how it feeds the draft and the roster introduction (121, 122). Builds on 3, 117's biographies (Review 07), the curated recipe pool and the portraits.
 
 ### Talent follow-ups (from D164, 2026-12-04)
 
