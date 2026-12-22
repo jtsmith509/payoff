@@ -1,8 +1,8 @@
 /**
  * The painted scenes' copies (BACKLOG 76, scenes): from each master in `scenes/manifest.json` that the game packs, a
  * WebP copy of the base, its variants and its layers at the scene's scale, written to `scenes/derived/` with an index
- * the build packs into the page (`pack.ts`). Boxes and layer bounds go into the index in game units: the masters are
- * 4× the game's drawing units (SCENE-BRIEF). Committed, so the build needs no image library.
+ * the build packs into the page (`pack.ts`). Boxes and layer bounds use game units, normally four master pixels
+ * each. A higher resolution painting can keep the same drawing units, including for motion.
  *
  *   pnpm art:scenes   (add --missing to keep existing WebPs when adding masters)
  */
@@ -28,10 +28,10 @@ export const SCENE_SCALE = (id: string): number => {
   return id === 'title' || id === 'title-tall' ? 0.5 : 0.75;
 };
 const QUALITY = (id: string) => id.startsWith('ng-') ? { quality: 74 } : { quality: 80, alphaQuality: 80 };
-const UNIT = 4;
 type Box = [number, number, number, number];
 interface ManifestScene {
   id: string; file: string; size: [number, number];
+  pixelsPerUnit?: number;
   variants?: Record<string, string>;
   layers?: { id: string; file: string }[];
   text?: { id: string; box: Box; ink: string; ground: string }[];
@@ -51,8 +51,6 @@ async function opaqueBox(path: string): Promise<Box> {
   return x1 < 0 ? [0, 0, info.width, info.height] : [x0, y0, x1 - x0 + 1, y1 - y0 + 1];
 }
 
-const units = (b: readonly number[]) => b.map((n) => n / UNIT) as Box;
-
 /** Writes every copy and the index; removes anything in `derived/` the index doesn't list. */
 export async function deriveScenes(root: string, missingOnly = false): Promise<number> {
   const { default: sharp } = await import('sharp');
@@ -64,6 +62,7 @@ export async function deriveScenes(root: string, missingOnly = false): Promise<n
   for (const id of [...SCENE_IDS].sort()) {
     const s = manifest.scenes.find((e) => e.id === id);
     if (!s) throw new Error(`scene ${id} isn't in the manifest`);
+    const units = (b: readonly number[]) => b.map(n => n / (s.pixelsPerUnit ?? 4)) as Box;
     const w = Math.round(s.size[0] * SCENE_SCALE(id)), h = Math.round(s.size[1] * SCENE_SCALE(id));
     const copy = async (file: string, part = '') => {
       const name = id.startsWith('ng-') ? `${id}${part}.webp` : file;

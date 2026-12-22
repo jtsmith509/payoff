@@ -26593,6 +26593,127 @@ async function checkNightWidths(page, size, count) {
       `A file closed by Close or Escape just before a width crossing stays closed (${JSON.stringify({ ways, errors })})`);
     await ctx.close();
   }
+  // 660. A fresh Home shows the first stop while the painting is in flight, even if it never arrives.
+  for (const fail of [false, true]) {
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
+    let release;
+    const held = new Promise(resolve => { release = resolve; });
+    let requests = 0;
+    await page.route('**/scenes/road.*.webp', async route => {
+      requests++;
+      await held;
+      return fail ? route.abort() : route.continue();
+    });
+    await openPortraitGame(page);
+    const photo = page.locator('#home .big-panel .home-road');
+    const state = () => photo.evaluate(el => ({
+      dark: getComputedStyle(el).backgroundColor, height: el.offsetHeight,
+      words: el.querySelector('.scene-words')?.textContent,
+      image: el.querySelector('image')?.getAttribute('href') ?? null,
+    }));
+    const before = await state();
+    const failed = fail && page.waitForEvent('requestfailed', r => r.url().includes('/scenes/road.'));
+    release();
+    if (failed) await failed;
+    else await photo.locator('image').waitFor();
+    const after = await state();
+    check(requests === 1 && before.dark === 'rgb(16, 25, 43)' && !before.image && before.words === 'MONDAY · PORT QUINLAN'
+      && before.height === after.height && before.words === after.words && (fail ? !after.image : /^scenes\/road\.[a-f0-9]{8}\.webp$/.test(after.image))
+      && !errors.length, 'The route is readable on dark ground before the road ' + (fail ? 'fails' : 'arrives without shifting Home') + ' ' + JSON.stringify({ before, after, requests, errors }));
+    await ctx.close();
+  }
+  // 661. Check the painted rim as well as the words at every panel width, including the one-column maximum.
+  for (const pair of [false, true]) {
+    const { ctx, page, errors } = await fresh(browser);
+    await openPortraitGame(page);
+    if (pair) await openFaceOff(page);
+    await page.raw.waitForSelector('#home .home-road image');
+    const sizes = [];
+    for (const width of [320, 390, 430, 760, 761, 1000, 1001, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const result = await page.locator('#home .big-panel').evaluate((panel, width) => {
+        const road = panel.querySelector('.home-road'), words = road.querySelector('.scene-words'), svg = words.ownerSVGElement;
+        const heading = document.createRange();
+        heading.selectNodeContents(panel.querySelector('.big-night'));
+        const fits = () => {
+          const frame = road.getBoundingClientRect(), label = words.getBoundingClientRect(), title = heading.getBoundingClientRect();
+          // The enamel rim occupies x 485..753, y 34..92 on the original 800 × 192 grid.
+          const map = svg.getScreenCTM();
+          const start = new window.DOMPoint(485 / 4, 34 / 4).matrixTransform(map), end = new window.DOMPoint(753 / 4, 92 / 4).matrixTransform(map);
+          const busts = [...panel.querySelectorAll('.fo-bust')];
+          return start.x >= frame.left && end.x <= frame.right && start.y >= frame.top && end.y <= frame.bottom
+            && label.left > start.x && label.right < end.x && label.top > start.y && label.bottom < end.y
+            && (title.right <= start.x || title.bottom <= start.y) && label.height >= 16
+            && busts.every(b => b.getBoundingClientRect().top >= end.y);
+        };
+        const size = { width, panel: panel.offsetWidth, height: panel.offsetHeight, picture: road.offsetHeight,
+          ok: fits() && document.documentElement.scrollWidth <= width && words.textContent === 'MONDAY · PORT QUINLAN' };
+        // Exercise continuous CSS sizing in both layouts without waiting for hundreds of frame redraws.
+        if (width === 760 || width === 1000) {
+          for (let w = width === 760 ? 288 : 575; w <= size.panel; w++) {
+            panel.style.width = w + 'px';
+            if (!fits()) { size.badWidth = w; break; }
+          }
+          panel.style.removeProperty('width');
+        }
+        return size;
+      }, width);
+      sizes.push(result);
+    }
+    check(sizes.every(s => s.ok && !s.badWidth && (pair || s.width <= 760 || s.height === 400)) && (pair || Math.abs(sizes[1].picture - 133) <= 1)
+      && sizes[5].panel === 968 && !errors.length, 'Home keeps the sign and first stop whole from 320 px through the widest panel '
+      + (pair ? 'above the portraits ' : 'with 133 px of picture at 390 px ') + JSON.stringify(sizes));
+    await ctx.close();
+  }
+  // 662. A promotion starts on a Tuesday. The sign follows the calendar and the saved towns.
+  {
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
+    await scratchRun(page);
+    await toWeek(page);
+    const text = await page.locator('#home .home-road .scene-words').textContent();
+    const game = await saved(page);
+    check(text === 'TUESDAY · ' + game.world.towns[1].name.toUpperCase() && !errors.length,
+      'The January 1 opener points to Tuesday’s town instead of Monday’s ' + text);
+    await ctx.close();
+  }
+  // 663. December on the loop. Both views use snow and the two transparent layers move as one, or park with Motion off.
+  for (const still of [false, true]) {
+    const { ctx, page, errors } = await fresh(browser, still ? () => localStorage.setItem('payoff-motion', 'off') : undefined);
+    await openPortraitGame(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#play-ahead summary');
+    await page.selectOption('#play-target', '49');
+    await page.click('#play-go');
+    await page.waitForSelector('#recap', { timeout: 120000 });
+    await toWeek(page);
+    await page.raw.waitForSelector('#week-turn .road-scene.painted');
+    const result = await page.evaluate(async () => {
+      const home = document.querySelector('#home .home-road'), turn = document.querySelector('#week-turn .road-scene');
+      const car = turn.querySelector('.rd-car'), layers = [...car.querySelectorAll('image')];
+      const anim = car.getAnimations()[0];
+      const x = () => layers.map(i => i.getScreenCTM().e);
+      const at = ms => { if (anim) { anim.pause(); anim.currentTime = ms; } return x(); };
+      const start = at(0), mid = at(400), end = at(800);
+      const images = [home.querySelector('image'), ...turn.querySelectorAll('image')].map(i => i.getAttribute('href'));
+      const loaded = await Promise.all(images.map(src => { const im = new Image(); im.src = src; return im.decode().then(() => im.naturalWidth === 1500 && im.naturalHeight === 360); }));
+      return { images, loaded, words: home.querySelector('.scene-words').textContent, start, mid, end, motion: !!anim };
+    });
+    const { images, loaded, words, start, mid, end, motion } = result;
+    check(images[0] === images[1] && images[0].includes('/road-snow.') && images[2].includes('/road-beam.') && images[3].includes('/road-car.')
+      && loaded.every(Boolean) && words === 'MONDAY · PORT QUINLAN' && motion !== still && [start, mid, end].every(pair => pair[0] === pair[1])
+      && (still ? start[0] === end[0] : start[0] < mid[0] && mid[0] < end[0]) && !errors.length,
+      'December shows the snowy road and first stop. The car and beam ' + (still ? 'stay parked with Motion off' : 'drive in together') + ' ' + JSON.stringify(result));
+    await ctx.close();
+  }
+  // 664. All four road files are available to offline play under their shipped names.
+  {
+    const site = path.join(__dirname, '../dist/site');
+    const files = fs.readdirSync(path.join(site, 'scenes')).filter(file => /^road[.-]/.test(file));
+    const blob = fs.readFileSync(path.join(site, 'sw.js'), 'utf8').match(/"([A-Za-z0-9+/=]{1000,})"/)[1];
+    const paths = require('node:zlib').gunzipSync(require('node:buffer').Buffer.from(blob, 'base64')).toString().split('\n');
+    check(files.length === 4 && files.every(file => /^road(-snow|-car|-beam)?\.[a-f0-9]{8}\.webp$/.test(file) && paths.includes('/scenes/' + file)),
+      'The worker lists only the four hashed road copies for offline play');
+  }
   // 620. The strike in the full house.
   await flashSheet(browser, async render => {
     check(flashPair(await render('strike'), sladeInk, radfordInk), 'The strike shows Slade and Radford in ink above the guard');

@@ -995,6 +995,8 @@ const RD = {
   car: '#7a2b2b', carHi: '#a54540', glass: '#9fb4c8', tyre: '#0b0b0e', chrome: '#c9ccd3', beam: '#ffe9b0', tail: '#ff5a4a', snow: '#eef2f8',
 };
 export interface RoadSceneInfo {
+  /** Home shows the first stop, keeping the sign above any portraits. Only the week turn drives in. */
+  home?: 'open' | 'pair';
   /** Seeds the stars and the hills, so the same week draws the same road. */
   key: string;
   /** The route sign's two lines, in capitals the pixel font draws: the day, and the town. */
@@ -1014,7 +1016,19 @@ export interface RoadSceneInfo {
  * the still has the car pulled up by the sign).
  */
 export function roadSceneSvg(v: RoadSceneInfo): string {
-  const sc = paintedScene('road', v.snow ? 'snow' : undefined);
+  const sc = paintedScene('road', v.snow ? 'snow' : undefined, v.home ? [] : undefined);
+  if (v.home) {
+    // Keep the route visible on the navy ground even when the painting is slow or unavailable.
+    const route = sceneOf('road')?.text.route;
+    const words = route ? sceneText(route, `${v.day} · ${v.town}`) : '';
+    const image = sc ? sceneImage(sc.base, sc) : '';
+    // When the portraits fill the panel, frame the town behind them and take the sign from the same painting.
+    const pair = v.home === 'pair';
+    const town = pair ? `<svg viewBox="0 0 120 48" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">${image}</svg>` : '';
+    const crop = pair ? '120.5 5.5 68.5 18' : '0 0 194.25 48';
+    return town + `<svg viewBox="${crop}" preserveAspectRatio="xMaxYMid slice" role="img" aria-label="${esc(v.label)}">`
+      + image + words + '</svg>';
+  }
   if (sc) {
     // painted (BACKLOG 76, scenes): the car and its beam drive in together, as the pixels' `rd-car` group does
     return `<svg class="venue-scene road-scene painted" viewBox="0 0 ${sc.units[0]} ${sc.units[1]}" preserveAspectRatio="xMaxYMid slice" role="img" aria-label="${esc(v.label)}">`
