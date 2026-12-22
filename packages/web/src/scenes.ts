@@ -1,7 +1,7 @@
 /**
  * The painted scenes on the page (BACKLOG 76, scenes): the packed block the build writes (`art/pack.ts`), read once,
- * and the game's words set on the paintings' blank signs. Every box is in the scene's game units (the master's pixels ÷
- * 4). Words are set in the display face, in capitals, in the sign's ink, and shrink to fit: they never leave their box.
+ * and the game's words set on the paintings' blank signs. Every box is in the scene's game units. Words are set
+ * in the display face, in capitals, in the sign's ink, and shrink to fit: they never leave their box.
  * Pure: strings in, strings out.
  */
 import { esc } from './art';

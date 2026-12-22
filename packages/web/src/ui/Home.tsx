@@ -117,8 +117,8 @@ export interface HomeNodes {
   receipt: Node | null;
   /** A plan stop's ask when the Ready desk doesn't carry it; null otherwise. */
   planAsk: Node | null;
-  /** The scene behind the big panel (a CSS image), or null for the plain poster. */
-  art: string | null;
+  /** The hall's CSS background or the road with its week's lettering. */
+  art: string | HTMLElement | null;
   /** The two busts of the face-off. */
   busts: readonly [Node, Node] | null;
   /** Delegate… (`delegateMenu`), while the call or a build is open and no panel holds its own. */
@@ -180,9 +180,13 @@ function BigActions({ state, phone, nodes, canChange, decision, onBig }: { state
 /** The big panel (spec §2): the night over the arena, the face-off, the chips, the state's line and its buttons. */
 function BigPanel({ model, nodes, phone, canChange, decision, onBig }: { model: HubModel['big']; nodes: HomeNodes; phone: boolean; canChange: boolean; decision: Call | null; onBig: (a: BigAct) => void }) {
   const [a, b] = model.pair ?? [null, null];
+  const road = typeof nodes.art === 'string' ? null : nodes.art;
   return (
-    <section class={`big-panel big-${model.state}`} aria-labelledby="big-night" style={nodes.art ? { '--big-art': nodes.art } : undefined}>
-      <p class="big-night" id="big-night">{model.night}</p>
+    <section class={`big-panel big-${model.state}`} aria-labelledby="big-night" style={typeof nodes.art === 'string' ? { '--big-art': nodes.art } : undefined}>
+      {road ? <Legacy nodes={[road]} /> : null}
+      <p class="big-night" id="big-night">{road && model.pair
+        ? model.night?.split(' · ').map((part, i) => <>{i ? ' · ' : ''}<span>{part}</span></>)
+        : model.night}</p>
       {a && b && nodes.busts ? (
         <div class="face-off" role="group" aria-label={`${a.name} against ${b.name}`} data-a={a.id} data-b={b.id}>
           <figure class="fo-side">

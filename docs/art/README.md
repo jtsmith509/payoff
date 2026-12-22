@@ -76,3 +76,15 @@ assembled or replacing a set belongs to its own design and review.
 The opening sequence's paintings come from the masters listed in `packages/web/art/derive-intro.ts`. Run
 `pnpm art:intro` beside `pnpm art:flashes` after changing a master. It writes hashed WebP copies to
 `packages/web/art/intro/derived/`, and the build ships them in `intro/` next to the page.
+
+### The road at night (I405)
+
+The [road masters](../../packages/web/art/scenes/) are `road.webp`, `road-snow.webp` and two transparent
+layers, `road-car.webp` and `road-beam.webp`. All four measure 2,000 × 480. The road uses ten master pixels
+per game unit so the car still travels across the same 200 × 48 frame. The enamel sign has a clear face.
+Its route box is `[1252.5, 100, 580, 115]` in master pixels, the same area as `[501, 40, 232, 46]` on the
+old 800 × 192 grid. Home sets the day and town together. The week turn adds the hall on a third line.
+
+Run `pnpm art:scenes` to make the 1,500 × 360 copies. Only the build’s hashed WebPs ship. Compare the
+[approved study](../../design/road-repaint/style-check/README.md) with the final
+[Home crops](../../design/road-repaint/final/home.png) and [December turn](../../design/road-repaint/final/december.png).
