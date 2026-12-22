@@ -1,5 +1,7 @@
 # A feud that draws pays both sides: the star puts the challenger over
 
+> **Parked** (the owner, 2026-12-22). Tasks 1–4 are built on `build/feud-pays`; inside the bands the pay was too small to change play. See SAMENESS-REPORT, "Step 3, parked". Version 277 and I410 are free again.
+
 **Status:** Approved by the owner on 2026-12-22 ("Approve the design"). Builder check done. Backlog 123, sameness step 3 of six ("one-sided feuds"). The owner chose on 2026-12-22: "Star puts the challenger over", then "Feud pays each week it draws". Planned as Version 277, I410, browser checks from 760.
 
 ## Why
