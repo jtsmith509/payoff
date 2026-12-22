@@ -1,6 +1,6 @@
 # A feud that draws pays both sides: the star puts the challenger over
 
-**Status:** Draft for the owner's approval. Builder check done. Backlog 123, sameness step 3 of six ("one-sided feuds"). The owner chose on 2026-12-22: "Star puts the challenger over", then "Feud pays each week it draws". Planned as Version 277, I410, browser checks from 760.
+**Status:** Approved by the owner on 2026-12-22 ("Approve the design"). Builder check done. Backlog 123, sameness step 3 of six ("one-sided feuds"). The owner chose on 2026-12-22: "Star puts the challenger over", then "Feud pays each week it draws". Planned as Version 277, I410, browser checks from 760.
 
 ## Why
 
