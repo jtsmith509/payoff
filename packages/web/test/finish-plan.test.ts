@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { packFinishIndex } from '../art/pack';
 import { drawnKey, fightersOf, planFinish, readFinishIndex, type Build, type DrawStep, type Fighter, type FigureBuild, type FinishIndex, type Layer, type Painting } from '../src/finish-plan';
 import type { RingMoment } from '../src/moment';
 
@@ -169,6 +170,11 @@ describe('readFinishIndex', () => {
 describe('against the real index', () => {
   const derived = join(__dirname, '../art/finishes/derived');
   const real = JSON.parse(readFileSync(join(derived, 'index.json'), 'utf8')) as FinishIndex;
+  it('round trips the inline head names without repeating every portrait key in the page', () => {
+    const packed = packFinishIndex(derived);
+    expect(packed.length).toBeLessThan(JSON.stringify(real).length);
+    expect(readFinishIndex({ getElementById: () => ({ textContent: packed }) })).toEqual(real);
+  });
   const files = new Set<string>();
   const walk = (v: unknown): void => {
     if (Array.isArray(v)) v.forEach(walk);
