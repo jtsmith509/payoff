@@ -27038,25 +27038,29 @@ async function checkNightWidths(page, size, count) {
       'The paper puts the true town and pairing over a candid reason');
     await ctx.close();
   }
-  // 688. A busy week prints just the largest two swings, once each.
+  // 688. The same response on the road gets one full line, starting with the first town.
   {
     const { ctx, page, errors } = await fresh(browser);
     const r = await walkPaper(page, 2);
     const lines = await page.$$eval('#results-screen .crowd-reaction', els => els.map(el => el.innerText));
     const marks = Object.values((await saved(page)).world.wrestlers).reduce((n, w) => n + (w.crowd?.mark?.count ?? 0), 0);
-    check(marks > 3 && lines.length === 2 && JSON.stringify(lines) === JSON.stringify(r.crowd.map(x => x.line)) && !errors.length,
-      'Multiple big nights leave only two lines in the order supplied by the weekly report');
+    check(marks > 3 && lines.length === 1 && lines[0] === r.crowd[0].line && r.crowd[0].day === 'Mon' &&
+      lines[0].startsWith('Nobody can say why, but Port Quinlan cheered Bob Tully. So did Fairview') &&
+      lines[0].split('Bob Tully').length === 2 && !errors.length,
+      'The first town tells the story and the rest share the line without repeating the name');
     await ctx.close();
   }
   // 689. The pairing over the line opens the right bout on a repeated loop.
   {
     const { ctx, page, errors } = await fresh(browser);
-    const r = await walkPaper(page, 2);
+    const r = await walkPaper(page, 4);
+    const lines = await page.$$eval('#results-screen .crowd-reaction', els => els.map(el => el.innerText));
     const x = r.crowd[1], m = r.nights.find(n => n.day === x.day).matches.find(m => m.id === x.matchId);
     await page.raw.click('#paper-reaction-1');
     await page.raw.waitForSelector('#bout-file');
     const title = await page.locator('#dialog-title').textContent();
-    check(title.includes(m.a) && title.includes(m.b) && !errors.length, 'The second reason opens the bout that earned it');
+    check(lines.length === 2 && JSON.stringify(lines) === JSON.stringify(r.crowd.map(x => x.line)) &&
+      title.includes(m.a) && title.includes(m.b) && !errors.length, 'Two different reactions keep their order and the second opens the right bout');
     await ctx.close();
   }
   // 690. Lately keeps the start of a run and the opponent in the upset.

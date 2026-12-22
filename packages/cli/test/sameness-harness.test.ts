@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { loadPinnedConstants, sha256Hex } from '@payoff/constants';
 import { careerOpening, createDraftWorld, DEFAULT_HOOKS, draftContracts, generateDraftPool, officeDraft, stepWeek, takeProposal, tick, withTvMarket, weeklyReactions, type WeekAnswers } from '@payoff/engine';
 import { runIdentity } from '../src/run';
-import { measureSeed, sandbox } from '../src/sameness-harness';
+import { measureSeed, repeatedUpsets, sandbox } from '../src/sameness-harness';
 
 const c = loadPinnedConstants();
 
@@ -99,9 +99,33 @@ it('selects at most two real swings in descending order of size for the harness 
   expect(crowded).toBe(true);
 });
 
-it('counts a bottom-half wrestler once after five wins over the same opening top-three opponent', async () => {
-  const { repeatedUpsets } = await import('../src/sameness-harness');
-  const row = { start: 7, end: 3, wins: [5, 2, 1] };
-  expect(repeatedUpsets([row, { ...row, end: 0 }, { ...row, wins: [3, 2, 0] },
-    { ...row, start: 4 }, { ...row, end: 4, wins: [5, 6, 1] }], 12)).toEqual({ challengers: 3, rose: 1 });
+describe('repeat wins over an opening top-three rival', () => {
+  const loop = (week: number) => Array.from({ length: 5 }, () => ({ week, cardId: 'road' }));
+  const row = { start: 7, end: 3, best: 2, wins: [loop(1), [], []] };
+
+  it('one booked loop qualifies only for the old five-night comparison', () => {
+    const counts = repeatedUpsets([row], 12);
+    expect(counts.threeWeeks.challengers).toBe(0);
+    expect(counts.fiveWeeks.challengers).toBe(0);
+    expect(counts.fiveNights).toMatchObject({ challengers: 1, rose: 1 });
+  });
+
+  it('counts a separate Saturday once and distinguishes the three and five thresholds', () => {
+    const two = [...loop(1), ...loop(2)];
+    const three = [...two, { week: 2, cardId: 'Saturday' }];
+    const five = [...three, ...loop(3), ...loop(4)];
+    const counts = repeatedUpsets([two, three, five].map(wins => ({ ...row, wins: [wins] })), 12);
+    expect(counts.threeWeeks).toMatchObject({ challengers: 2, rose: 2 });
+    expect(counts.fiveWeeks).toMatchObject({ challengers: 1, rose: 1 });
+  });
+
+  it('never pools rivals or double-counts a challenger and keeps departures in the denominator', () => {
+    const two = [...loop(1), ...loop(2)];
+    const three = [...two, ...loop(3)];
+    const repeat = { ...row, wins: [three, three, []] };
+    const counts = repeatedUpsets([repeat, { ...repeat, end: 0 }, { ...repeat, start: 6 },
+      { ...repeat, end: 4 }, { ...row, wins: [two, two, loop(3)] }], 12);
+    expect(counts.threeWeeks).toMatchObject({ challengers: 3, rose: 1, departed: 1, slipped: 1 });
+    expect(counts.fiveNights).toMatchObject({ challengers: 4, rose: 2 });
+  });
 });

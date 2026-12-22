@@ -3,7 +3,7 @@
  * the world as it stands after the week (so a wrestler signed this week has his name). Pure: no DOM, tested directly.
  */
 import type { Constants } from '@payoff/constants';
-import { weeklyReactions, HOME_TOWN, HOME_PROMOTION, beatKind, JUDGED_EPISODES, pronounsOf, PACED_STAMINA, PREMISE_KINDS, calendarWeek, firstFallOf, pacedMatch, townFinishCost, type NightSummary, type WeekSummary, type FallScore, type FinishType, type StipulationKind, visitorDates, deliveredByStartOf, divisionOf, pairKey, type InboxItem, type PremiseKind, type PromoEffect, type PremiseVerdict, type ProgramPremise, type SimEvent, type TickResult, type Weekday, type World } from '@payoff/engine';
+import { weeklyReactions, type Reaction, HOME_TOWN, HOME_PROMOTION, beatKind, JUDGED_EPISODES, pronounsOf, PACED_STAMINA, PREMISE_KINDS, calendarWeek, firstFallOf, pacedMatch, townFinishCost, type NightSummary, type WeekSummary, type FallScore, type FinishType, type StipulationKind, visitorDates, deliveredByStartOf, divisionOf, pairKey, type InboxItem, type PremiseKind, type PromoEffect, type PremiseVerdict, type ProgramPremise, type SimEvent, type TickResult, type Weekday, type World } from '@payoff/engine';
 import { RENDERED_CLAIMS, legacyPaper, letterFrom, paperName, paperText, renderItem, type Directory, type Paper } from '@payoff/media';
 import { premiseHeadline } from './premise';
 import { feudEndOf, type FeudEndHow } from './plans';
@@ -111,7 +111,7 @@ export function newestFirst<T extends { paper: { date: string } }>(mail: readonl
 }
 
 export interface WeekReport {
-  /** Only the two largest swings go to press, kept with the actual night of a repeated booking. */
+  /** At most two reasons. The first town to give a repeated response owns the date and bout link. */
   crowd?: { day: Weekday; matchId: string; line: string }[];
   /** Dated personnel notices for the private Talent File. Earlier reports may have no notices. */
   rosterEvents?: ReturnType<typeof rosterEvents>;
@@ -411,6 +411,28 @@ function nightBuzz(before: World, week: WeekSummary, n: NightSummary, results: r
   return { trend, finishes: townFinishCost(finishes, dc, before.style ? town.smart : undefined, crowd.constants) < 0 };
 }
 
+/** Choose by size as before, then tell each story once in show order. A sharp move
+ * without a crowd response belongs only to its own bout. Keep distinct upsets and classics apart. */
+function crowdLines(reactions: readonly Reaction[], nights: readonly NightLine[]) {
+  const printed = new Set<Reaction>();
+  const lines: NonNullable<WeekReport['crowd']> = [];
+  for (const pick of weeklyReactions(reactions)) {
+    if (printed.has(pick)) continue;
+    const { reason } = pick.swing!;
+    const namesRival = reason === 'classic' || reason === 'upset';
+    const same = pick.tail ? reactions.filter(r => r.id === pick.id && r.tail === pick.tail &&
+      r.swing?.reason === reason && (!namesRival || r.opponent === pick.opponent)) : [pick];
+    for (const r of same) printed.add(r);
+    const first = same[0]!;
+    const towns = new Set(nights.filter(n => same.some(r => r.day === n.day)).map(n => n.town));
+    const others = [...towns].slice(1);
+    const list = others.length > 1 ? `${others.slice(0, -1).join(', ')} and ${others.at(-1)}` : others[0];
+    const line = first.swing!.line + (list ? ` So did ${list}.` : '');
+    lines.push({ day: first.day, matchId: first.matchId, line });
+  }
+  return lines;
+}
+
 /** The report of a played week. Names come from the world after. Rebuilding leaves later presentation facts out. */
 export function weekReport(before: World, r: TickResult, mode: 'live' | 'rebuild' = 'live', crowd?: CrowdReport): WeekReport {
   const after = r.world, seed = before.identity.seed;
@@ -480,7 +502,7 @@ export function weekReport(before: World, r: TickResult, mode: 'live' | 'rebuild
     }),
   } : undefined;
   const tv = tvOf(after, r.events, mode);
-  const reactions = weeklyReactions(r.summary.reactions ?? []).map(x => ({ day: x.day, matchId: x.matchId, line: x.swing!.line }));
+  const reactions = crowdLines(r.summary.reactions ?? [], nights);
   const changes = rosterEvents(r.events);
   // Only the name goes to print. A minor knock or a change of opponents alone is no injury story.
   const injury = r.events.find(e => e.type === 'injury' && e.participants[0] && e.payload.unavailableRestOfWeek === true);

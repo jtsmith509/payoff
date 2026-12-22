@@ -533,22 +533,57 @@ describe('I406 · the crowd on a new career', () => {
       expect(def.start(2, C, undefined, NEW_GAME).world).not.toHaveProperty('starPowerRules');
     }
   });
-  it('prints only the two biggest swings, keyed to their exact show, including on rebuild', () => {
-    let { world } = PROMOTION.start(2, C, undefined, NEW_GAME);
-    for (let i = 0; i < 12; i++) {
-      const r = tick(world, { constants: C, hooks: DEFAULT_HOOKS });
-      const swings = (r.summary.reactions ?? []).filter(x => x.swing).sort((a, b) => b.swing!.size - a.swing!.size);
-      if (swings.length > 2) {
-        const lines = swings.slice(0, 2).map(x => ({ day: x.day, matchId: x.matchId, line: x.swing!.line }));
-        for (const mode of ['live', 'rebuild'] as const) {
-          const report = weekReport(world, r, mode);
-          expect(report.crowd).toEqual(lines);
-          for (const x of lines) expect(report.nights.find(n => n.day === x.day)?.matches.some(m => m.id === x.matchId)).toBe(true);
-        }
-        return;
-      }
-      world = r.world;
+  it('lets the first town tell a repeated reaction, including when later cheers were bigger', () => {
+    const { world } = PROMOTION.start(2, C, undefined, NEW_GAME);
+    const r = tick(world, { constants: C, hooks: DEFAULT_HOOKS });
+    const nights = weekReport(world, r).nights;
+    const all = r.summary.reactions!;
+    const loop = all.filter(x => x.id === all[0]!.id && x.matchId === all[0]!.matchId);
+    const reactions = loop.slice(0, 3).map((x, i) => ({ ...x, tail: 'hot' as const,
+      swing: { direction: 'hot' as const, reason: 'luck' as const, size: i + 1,
+        line: `Nobody can say why, but ${nights[i]!.town} cheered Dale.` } }));
+    expect(reactions).toHaveLength(3);
+    const result = { ...r, summary: { ...r.summary, reactions } };
+    const original = JSON.stringify(reactions);
+    for (const mode of ['live', 'rebuild'] as const) {
+      expect(weekReport(world, result, mode).crowd).toEqual([{
+        day: loop[0]!.day, matchId: loop[0]!.matchId,
+        line: `${reactions[0]!.swing.line} So did ${nights[1]!.town} and ${nights[2]!.town}.`,
+      }]);
     }
-    throw new Error('Expected a busy week at ringside');
+    expect(JSON.stringify(reactions)).toBe(original);
+  });
+
+  it('keeps different wrestlers, different causes and opposite reactions separate', () => {
+    const { world } = PROMOTION.start(2, C, undefined, NEW_GAME);
+    const r = tick(world, { constants: C, hooks: DEFAULT_HOOKS });
+    const [a, b] = r.summary.reactions!;
+    const first = { ...a!, tail: 'hot' as const,
+      swing: { direction: 'hot' as const, reason: 'luck' as const, size: 2, line: 'Millbrook cheered Dale.' } };
+    for (const change of [
+      { id: b!.id },
+      { swing: { ...first.swing, reason: 'wins' as const } },
+      { tail: 'cold' as const, swing: { ...first.swing, direction: 'cold' as const } },
+    ]) {
+      const reactions = [first, { ...first, day: 'Tue' as const, ...change }];
+      expect(weekReport(world, { ...r, summary: { ...r.summary, reactions } }).crowd).toHaveLength(2);
+    }
+  });
+  it('prints the two biggest distinct swings in size order with the right bouts, including on rebuild', () => {
+    const { world } = PROMOTION.start(2, C, undefined, NEW_GAME);
+    const r = tick(world, { constants: C, hooks: DEFAULT_HOOKS });
+    const all = r.summary.reactions!;
+    const reactions = all.filter((x, i) => all.findIndex(y => y.matchId === x.matchId) === i)
+      .slice(0, 3).map((x, i) => ({ ...x, tail: 'cold' as const, swing: {
+        direction: 'cold' as const, reason: 'stale' as const, size: i + 1, line: `The crowd went quiet for ${x.id}.`,
+      } }));
+    expect(reactions).toHaveLength(3);
+    const result = { ...r, summary: { ...r.summary, reactions } };
+    const lines = [reactions[2]!, reactions[1]!].map(x => ({ day: x.day, matchId: x.matchId, line: x.swing.line }));
+    for (const mode of ['live', 'rebuild'] as const) {
+      const report = weekReport(world, result, mode);
+      expect(report.crowd).toEqual(lines);
+      for (const x of lines) expect(report.nights.find(n => n.day === x.day)?.matches.some(m => m.id === x.matchId)).toBe(true);
+    }
   });
 });

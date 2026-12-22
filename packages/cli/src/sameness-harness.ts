@@ -43,17 +43,30 @@ const sources = () => ({ gain: 0, expected: 0, random: 0, transfer: 0, bonus: 0,
 type Sources = ReturnType<typeof sources>;
 const keys = Object.keys(sources()) as (keyof Sources)[];
 
+interface WonNight { week: number; cardId: string }
+
 function yearStart(w: World) {
   return ladder(w).map((id, index) => ({
     id, start: index + 1, before: w.wrestlers[id]!.starPower, best: index + 1, worst: index + 1,
-    wins: [0, 0, 0], breakout: false, strict: false, matches: 0, featured: 0, parts: sources(), lines: [] as string[],
+    wins: Array.from({ length: 3 }, (): WonNight[] => []), breakout: false, strict: false, matches: 0, featured: 0, parts: sources(), lines: [] as string[],
   }));
 }
-/** Hold both ranks fixed at year opening. Five victories must be over one opponent.
- * Departures count in the denominator, and multiple qualifying rivals count only once. */
-export function repeatedUpsets(rows: readonly { start: number; end: number; wins: readonly number[] }[], size: number) {
-  const group = rows.filter(x => x.start > size / 2 && x.wins.some(n => n >= 5));
-  return { challengers: group.length, rose: group.filter(x => x.end >= 1 && x.end <= 3).length };
+/** The road card keeps its ID across towns. Saturday adds a win only on a separate card.
+ * Each array follows one opening top-three rival. A challenger counts once, even after leaving. */
+export function repeatedUpsets(rows: readonly { start: number; best: number; end: number; wins: readonly WonNight[][] }[], size: number) {
+  const eligible = rows.filter(x => x.start > size / 2).map(x => ({
+    best: x.best, end: x.end,
+    weeks: Math.max(...x.wins.map(wins => new Set(wins.map(w => `${w.week}/${w.cardId}`)).size)),
+    nights: Math.max(...x.wins.map(wins => wins.length)),
+  }));
+  function count(unit: 'weeks' | 'nights', minimum: number) {
+    const group = eligible.filter(x => x[unit] >= minimum);
+    return {
+      challengers: group.length, rose: group.filter(x => x.end >= 1 && x.end <= 3).length,
+      departed: group.filter(x => !x.end).length, slipped: group.filter(x => x.best <= 3 && x.end > 3).length,
+    };
+  }
+  return { threeWeeks: count('weeks', 3), fiveWeeks: count('weeks', 5), fiveNights: count('nights', 5) };
 }
 
 function yearEnd(open: ReturnType<typeof yearStart>, w: World) {
@@ -61,7 +74,7 @@ function yearEnd(open: ReturnType<typeof yearStart>, w: World) {
   const rows = open.map(x => ({
     ...x, end: close.indexOf(x.id) + 1, after: w.wrestlers[x.id]!.starPower, name: w.wrestlers[x.id]!.ringName ?? w.wrestlers[x.id]!.name,
   }));
-  const both = rows.filter(x => x.end);
+  const both = rows.filter(x => x.end).map(({ wins: _wins, ...row }) => row);
   const start = ranks(both.map(x => x.before)), end = ranks(both.map(x => x.after));
   // Ranks are nonlinear. Charge each group its marginal change averaged over every order of adding
   // the four groups (exact Shapley values). The contributions sum to the observed rank change.
@@ -205,7 +218,11 @@ export function measureSeed(seed: number, walk: boolean, c: Constants, years = 5
           if (e.payload.winnerId === id) {
             const other = e.participants.find(y => y !== id);
             const rank = year.findIndex(y => y.id === other);
-            if (rank >= 0 && rank < 3) x.wins[rank]!++;
+            if (rank >= 0 && rank < 3) {
+              const cardId = e.payload.cardId;
+              assert(typeof cardId === 'string');
+              x.wins[rank]!.push({ week: next.week, cardId });
+            }
           }
           x.matches++;
           if (e.payload.position === 'main' || e.payload.position === 'semi') x.featured++;
@@ -267,12 +284,17 @@ export function report(runs: Run[]) {
   const share = (s: keyof Sources) => cov(rows.map(x => x.parts[s]), delta) / cov(delta, delta);
   const total = (k: keyof Run) => sum(runs.map(r => Number(r[k])));
   const annual = (k: keyof typeof years[number]) => sum(years.map(y => Number(y[k])));
+  function repeatTotals(key: 'threeWeeks' | 'fiveWeeks' | 'fiveNights') {
+    const count = (field: keyof typeof years[number][typeof key]) => sum(years.map(y => y[key][field]));
+    const challengers = count('challengers'), rose = count('rose');
+    return { challengers, rose, riseRate: challengers ? rose / challengers : null, departed: count('departed'), slipped: count('slipped') };
+  }
   const top = annual('topBreaks') / annual('featured');
   const rest = (annual('breakouts') - annual('topBreaks')) / (annual('eligible') - annual('featured'));
   return {
     seeds: runs.length, weeks: total('weeks'), matches: total('matches'), years: years.length, wrestlers: rows.length,
     breaks: annual('breakouts') / years.length, fades: annual('fades') / years.length, strict: annual('strict') / years.length,
-    challengers: annual('challengers'), rose: annual('rose'), riseRate: annual('rose') / annual('challengers'),
+    threeWeeks: repeatTotals('threeWeeks'), fiveWeeks: repeatTotals('fiveWeeks'), fiveNights: repeatTotals('fiveNights'),
     held: annual('held') / years.length, rho: annual('rho') / years.length, changes: total('changes') * 52 / total('weeks'),
     rankSources, delta: mean(delta), sources: Object.fromEntries(keys.map(k => [k, share(k)])),
     featured: annual('featured'), eligible: annual('eligible'), topBreaks: annual('topBreaks'),
