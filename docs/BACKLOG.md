@@ -1246,9 +1246,9 @@ Where each feature stands at Version 268:
 
 ### 121. Open a wrestler's file from the draft (raised 2026-12-22)
 
-**Status:** Raised. On Draft your roster, selecting a wrestler's name should open their Talent File, as it does elsewhere in the game. Today the draft shows only the row's figures.
+**Status:** Built in Version 276 (I409). On Draft your roster the name opens the Talent File and the checkbox picks. Read the biography, spectator’s program, booker’s assessment and asking terms before signing. Close, Escape and Back return to the same name with the picks and totals in place. Checks 740–744.
 
-**Open:** Keep the checkbox for picking, the keyboard order (104) and the running totals in sight. Close returns to the same row with the same picks. Decide what the file shows before a contract is signed: biography, program, the booker's assessment and the asking terms, with no career history yet.
+**Open:** None.
 
 ### 122. Meet your roster after the draft (raised 2026-12-22)
 

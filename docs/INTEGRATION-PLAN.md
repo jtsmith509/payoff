@@ -112,7 +112,7 @@ The release owner edits this table. Everyone else reads it.
 | Star Power as a random walk: uneven wins and crowd reactions (Codex 28, BACKLOG 123 step 1) · **shipped** | 273 | I406 | 680–699 |
 | A week on the road told as one town's night (BACKLOG 127) · **shipped** | 274 | I407 | 700–719 |
 | Pictures that flash an older version first (Codex 29, BACKLOG 124) | 275 | I408 | 720–739 |
-| A wrestler's file from the draft (Codex 30, BACKLOG 121) | 276 | I409 | 740–759 |
+| A wrestler's file from the draft (Codex 30, BACKLOG 121) · **shipped** | 276 | I409 | 740–759 |
 | Engine audit, report only (Codex 31, BACKLOG 128) | — | — | — |
 | Next free | 277 | I410 | 760 onward |
 

@@ -6,9 +6,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadPinnedConstants } from '@payoff/constants';
-import { DEFAULT_HOOKS, isMaskedRingName, tick, type World } from '@payoff/engine';
+import { createDraftWorld, DEFAULT_HOOKS, generateDraftPool, isMaskedRingName, officeDraft, tick, type World } from '@payoff/engine';
 import { assignPortraits, EMPTY_PORTRAITS, NAMED_PORTRAITS, portraitFor, readPortraitData, type PortraitData, type PortraitPick } from '../src/portraits';
-import { ROAD, SANDBOX, SCENARIOS } from '../src/scenarios';
+import { ROAD, runIdentity, SANDBOX, SCENARIOS } from '../src/scenarios';
 
 const C = loadPinnedConstants();
 /** The real index, with stand-in images: what's tested is who gets which key. */
@@ -57,6 +57,13 @@ describe('the named cast on territory 2', () => {
 });
 
 describe('faces hold for the game', () => {
+  it('keeps the draft portrait for every signing and every wrestler passed over', () => {
+    const pool = generateDraftPool(runIdentity(2, C), C);
+    const world = createDraftWorld(pool, officeDraft(pool, 'booker'), C);
+    const before = assignPortraits(pool, DATA), after = assignPortraits(world, DATA);
+    for (const { id } of pool.candidates) expect(before.get(id), id).toEqual(after.get(id));
+  });
+
   it('a prospect arriving and another leaving changes nobody\'s face, nor does a save and reload', () => {
     let w = ROAD.start(2, C).world;
     const before = assignPortraits(w, DATA);

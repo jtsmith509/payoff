@@ -5,7 +5,7 @@
  */
 import { basics, finishLesson, later as situations, officeLesson, reviewLesson, tipsFor, type Tip } from './coaching';
 import { biography } from './biography';
-import { careerFile } from './career-file';
+import { careerFile, openingAssessment } from './career-file';
 import { availableAtOpening, reportPick, issueReport, planThreat, reportDue, watchPlans, readBookerMail, activeNote, type Issue, type ReportNote } from './booker-reports';
 import { bookingBrief, readIntroductions, type BookingBrief } from './booking-intros';
 import { cardFaultWords, handoffAlert, plainRejection } from './rejection';
@@ -1593,7 +1593,10 @@ const face = (id: string, size = 28) => raw(portraitSvg(id, size, portraitOpts(i
 let portraitData: PortraitData | null = null;
 const portraitsOnPage = () => (portraitData ??= readPortraitData(document));
 const loadPortrait = portraitLoader(portraitBase(location), repaintPortraits);
-const portraitIndexRef = (id: string) => game ? paintedRef(game.world, id, portraitsOnPage()) : null;
+const portraitIndexRef = (id: string) => {
+  const source = screen === 'draft' ? drafting?.pool : game?.world;
+  return source ? paintedRef(source, id, portraitsOnPage()) : null;
+};
 setPaintedSource((id, part) => loadPortrait(portraitIndexRef(id), part));
 function prefetchPortraits(): void {
   const promotion = game?.world.promotion;
@@ -3165,6 +3168,7 @@ function refreshFrame(): void {
 // Only the number of in-game layers belongs in history. Files, filters and edits stay in the live page.
 // A redraw may replace every dialog node without opening another layer.
 function gameDialogs(): HTMLDialogElement[] {
+  if (screen === 'draft') return [...document.querySelectorAll<HTMLDialogElement>('dialog.talent-file[open]')];
   if (screen !== 'play' && screen !== 'end') return [];
   return [...document.querySelectorAll<HTMLDialogElement>('dialog[open]:is(.panel, .file-dialog, #talent-sheet, #feud-sheet, #roster-sheet)')];
 }
@@ -3310,7 +3314,8 @@ function renderScreen(): void {
     el?.focus();
     if (el) { el.scrollIntoView({ block: at && at !== el ? 'center' : 'nearest' }); return; }
   }
-  if (dialogFor && game && (screen === 'play' || screen === 'end')) {
+  const draftFile = screen === 'draft' && dialogFor?.kind === 'wrestler' ? drafting : null;
+  if (dialogFor && (draftFile || (game && (screen === 'play' || screen === 'end')))) {
     const back = dialogFor.kind === 'order' || dialogFor.kind === 'week' || dialogFor.kind === 'wrestler' || dialogFor.kind === 'show' || dialogFor.kind === 'pay' || dialogFor.kind === 'bout' || isWorldCard(dialogFor) ? dialogFor.back : undefined;
     const nightBack = dialogFor.kind === 'week' && dialogFor.night && back;
     const file = dialogFor.kind === 'wrestler' ? dialogFor : null, show = dialogFor.kind === 'show' ? dialogFor : null, world = isWorldCard(dialogFor) ? dialogFor : null, pay = dialogFor.kind === 'pay' ? dialogFor : null;
@@ -3334,11 +3339,11 @@ function renderScreen(): void {
         to.focus({ preventScroll: true });
       }
     } },
-      file || show || world || pay ? h('div', { class: 'tf-tabs' }, h('span', { class: 'tf-tab label', id: 'card-tab' }, `${profile().shortName} · ${show ? 'Show File' : world ? WORLD_TABS[world.kind] : pay ? 'Pay Envelope' : 'Talent File'}`),
+      file || show || world || pay ? h('div', { class: 'tf-tabs' }, h('span', { class: 'tf-tab label', id: 'card-tab' }, `${draftFile ? promotionProfile(null).shortName : profile().shortName} · ${show ? 'Show File' : world ? WORLD_TABS[world.kind] : pay ? 'Pay Envelope' : 'Talent File'}`),
         h('button', { class: 'tf-close', id: 'dialog-close', onclick: () => (document.getElementById('file-dialog') as HTMLDialogElement).close() }, ic('close', 18), 'Close')) :
       h('div', { class: nightBack ? 'row books-return' : 'row', style: 'justify-content: space-between' }, h('span', { class: 'label' }, dialogFor.kind === 'order' ? 'Private booking sheet' : dialogFor.kind === 'save' ? 'Your saves' : dialogFor.kind === 'detour' ? 'The First Champion' : dialogFor.kind === 'plan' ? 'Your plans' : dialogFor.kind === 'bout' ? 'Bout record' : 'Your books'),
         h('button', { class: 'ghost', id: 'dialog-close', onclick: () => (document.getElementById('file-dialog') as HTMLDialogElement).close() }, nightBack ? [ic('back', 14), 'Back to the Books'] : dialogFor.kind === 'bout' && dialogFor.back?.startsWith('open-bout') ? 'Back to the results' : 'Close')),
-      dialogFor.kind === 'order' ? saturdayOrder() : dialogFor.kind === 'save' ? saveAsDialog() : dialogFor.kind === 'detour' ? detourDialog() : dialogFor.kind === 'plan' ? planDialog(dialogFor.who) : dialogFor.kind === 'wrestler' ? wrestlerFile(dialogFor.id) : dialogFor.kind === 'show' ? showFile(dialogFor.week) : dialogFor.kind === 'pay' ? payFile(dialogFor.id, dialogFor.week) : world ? worldCard(world) : dialogFor.kind === 'week' ? weekFile(dialogFor.week) : dialogFor.kind === 'bout' ? boutFile(dialogFor.week, dialogFor.id, dialogFor.day) : null) as HTMLDialogElement;
+      dialogFor.kind === 'order' ? saturdayOrder() : dialogFor.kind === 'save' ? saveAsDialog() : dialogFor.kind === 'detour' ? detourDialog() : dialogFor.kind === 'plan' ? planDialog(dialogFor.who) : dialogFor.kind === 'wrestler' ? wrestlerFile(dialogFor.id, draftFile) : dialogFor.kind === 'show' ? showFile(dialogFor.week) : dialogFor.kind === 'pay' ? payFile(dialogFor.id, dialogFor.week) : world ? worldCard(world) : dialogFor.kind === 'week' ? weekFile(dialogFor.week) : dialogFor.kind === 'bout' ? boutFile(dialogFor.week, dialogFor.id, dialogFor.day) : null) as HTMLDialogElement;
     // Consume Escape here, before the underlying screen's shortcuts. A help card above the file gets first refusal.
     if (file || show || world || pay) dlg.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || helpOpen()) return;
@@ -4250,6 +4255,7 @@ const draftDivision = (pool: DraftPool, id: string) => divisionOf(pool.character
 function draftScreen(): HTMLElement[] {
   const d = drafting!, pool = d.pool, picks = [...d.picks].sort();
   if (d.status === 'conflict') {
+    dialogFor = null;
     const newer = storedDraft();
     focusAfter = 'draft-conflict';
     return [h('section', { class: 'draft' },
@@ -4365,8 +4371,8 @@ function draftScreen(): HTMLElement[] {
         const deal = contracts?.terms[id];
         return h('tr', { class: on ? 'picked' : '' },
           h('td', {}, h('label', { class: 'draft-check' }, h('input', { type: 'checkbox', id: `draft-pick-${id}`, checked: on, onkeydown: move(index), 'aria-label': `Draft ${w.ringName ?? w.name}`, 'aria-describedby': deal ? `draft-terms-${id}` : undefined, onchange: () => toggle(id) }))),
-          h('td', {}, h('label', { for: `draft-pick-${id}` }, h('b', {}, w.ringName ?? w.name)), mixed && c.division === 'women' ? h('span', { class: 'badge div-women', id: `draft-div-${id}` }, 'Women') : null, h('span', { class: 'note narrow-only' }, ` · ${w.alignment}`),
-            deal ? h('div', { class: 'draft-terms note num', id: `draft-terms-${id}` }, `${dollars(deal.guarantee)} a week · ${deal.points.toFixed(2)} points`) : null),
+          h('td', {}, who(id, w.ringName ?? w.name, move(index)), mixed && c.division === 'women' ? h('span', { class: 'badge div-women', id: `draft-div-${id}` }, 'Women') : null, h('span', { class: 'note narrow-only' }, ` · ${w.alignment}`),
+            deal ? h('div', { class: 'draft-terms note num', id: `draft-terms-${id}` }, draftPayLine(deal)) : null),
           h('td', {}, h('span', { class: `badge tier-${c.tier}` }, TIER_WORDS[c.tier]), deal ? null : h('span', { class: 'note num' }, ` ${dollars(c.charge)}`)),
           h('td', { class: 'wide-only' }, w.alignment === 'face' ? 'Face' : 'Heel'),
           h('td', { class: 'r num' }, String(Math.round(w.starPower))),
@@ -15290,12 +15296,12 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
 }
 
 /** A wrestler's name that opens his file (D119 item 11). */
-function who(id: string): HTMLElement {
-  return h('button', { class: 'name', 'data-wrestler': id, onclick: (e: Event) => {
+function who(id: string, name = nameOf(id), onkeydown?: (e: KeyboardEvent) => void): HTMLElement {
+  return h('button', { class: 'name', 'data-wrestler': id, 'aria-haspopup': 'dialog', onkeydown, onclick: (e: Event) => {
     // Closing the file goes back to this same name (its place among the names for him on the page).
     const at = [...document.querySelectorAll(`button.name[data-wrestler="${id}"]`)].indexOf(e.currentTarget as Element);
     dialogFor = { kind: 'wrestler', id, ...(at >= 0 ? { at } : {}) }; render();
-  } }, nameOf(id));
+  } }, name);
 }
 /** A billed name from a report, opening his file when the office knows who it is. */
 function whoByName(name: string): Child {
@@ -15415,7 +15421,56 @@ function presenceIntro(): HTMLElement | null {
   return h('p', { id: 'intro-presence' }, `${nameOf(draw)} is your draw: Star Power ${spOf(draw)}, the best on the roster, and the halls know what ${d.he} brings. Whether the camera does is another matter. ${nameOf(breakout)}, Star Power ${spOf(breakout)}, is the one nobody books on top; on a small screen ${b.he} might be someone else. The Talent File gives the office's read of each one's TV Presence, the broadcast desk puts them on, and the Books show who each town comes to know and who draws where.`);
 }
 
-function wrestlerFile(id: string): HTMLElement {
+const talentField = (label: string, value: Child, fid?: string) => h('div', { class: 'tf-field' }, h('dt', {}, label), h('dd', fid ? { id: fid } : {}, value));
+const talentSection = (sid: string, title: string, ...body: Child[]) => h('section', { class: 'tf-sec', id: sid, 'aria-labelledby': `${sid}-h` }, h('h4', { class: 'tf-h', id: `${sid}-h` }, title), ...body);
+
+/** The same billing, life story, spectator copy and booker's voice before and after signing. */
+function talentIntro(x: {
+  name: string; photo: HTMLElement; pf: WrestlerProfile | null; story?: string; booker: string; assessment: string;
+  billingExtra?: Child; programExtra?: Child; afterBilling?: Child;
+}): Child[] {
+  const { name, pf, story } = x;
+  const program = pf && programCopy(pf.blurb).trim();
+  return [
+    h('header', { class: 'tf-id' },
+      h('figure', { class: 'tf-photo' }, x.photo),
+      h('div', { class: 'tf-billing' },
+        h('h3', { id: 'dialog-title', class: 'tf-name', tabindex: -1 }, name),
+        pf ? h('p', { class: 'tf-style', id: 'card-style' }, styleLine(pf), pf.role ? h('span', { class: 'tf-role', id: 'card-role' }, pf.role) : null) : null,
+        pf ? h('dl', { class: 'tf-fields', id: 'card-billing' },
+          talentField('Billed from', pf.billedFrom, 'card-from'), talentField('Height', heightText(pf.heightIn), 'card-height'), talentField('Weight', `${pf.weightLb} lb`, 'card-weight')) : null,
+        x.billingExtra)),
+    x.afterBilling ?? null,
+    story?.trim() ? talentSection('card-biography', 'Personal biography', h('p', { class: 'tf-bio' }, story)) : null,
+    program || x.programExtra ? talentSection('card-program', 'From the program',
+      program ? h('p', { class: 'tf-blurb' }, program) : null, x.programExtra) : null,
+    talentSection('card-assessment', "The booker's assessment", h('p', {}, h('b', {}, Cap(x.booker)), ` says, “${x.assessment}”`)),
+  ];
+}
+
+const draftPayLine = (deal: DraftContracts['terms'][string]) => `${dollars(deal.guarantee)} a week · ${deal.points.toFixed(2)} points`;
+
+/** The unsigned file reads only the frozen pool, even if an earlier game is still loaded. */
+function draftWrestlerFile(id: string, d: LiveDraft): HTMLElement {
+  const { pool, seed } = d;
+  const w = pool.wrestlers[id]!, name = w.ringName ?? w.name;
+  const ch = pool.characters.find(c => c.id === id);
+  const specialist = pool.specialists?.find(s => s.id === id);
+  const pf = ch ? wrestlerProfile({ seed, character: ch, billedName: name, alignment: null,
+    role: specialist ? { kind: 'specialist', skill: specialist.skill } : undefined }) : null;
+  const photo = raw(portraitSvg(id, 128, { alignment: w.alignment, masked: isMaskedRingName(name), age: ageOf(id) }), 'pt');
+  const booker = pool.characters.find(c => c.id === pool.staff.booker.id)?.name ?? 'your booker';
+  const deal = d.contracts?.terms[id];
+  const charge = pool.candidates.find(c => c.id === id)!.charge;
+  const terms = deal ? draftPayLine(deal)
+    : `${dollars(d.rules.economy ? draftOpeningPay(pool, C, d.rules.economy)[id]! : C.RETAINER_WEEKLY * 100)} a week · ${dollars(charge)} against the opening allowance`;
+  return h('div', { class: 'tf-sheet' },
+    talentIntro({ name, photo, pf, story: ch && pf ? biography(seed, ch, pf).story : undefined, booker, assessment: openingAssessment(w.careerMatches) }),
+    talentSection('card-terms', 'Asking terms', h('p', { class: 'num' }, terms)));
+}
+
+function wrestlerFile(id: string, draft: LiveDraft | null): HTMLElement {
+  if (draft) return draftWrestlerFile(id, draft);
   const g = game!, name = nameOf(id), pf = profileOf(id), he = pro(id);
   const r = deskRoster()?.entries.find((x) => x.id === id) ?? lastOwnerView?.roster.find((x) => x.id === id) ?? lastOwnerView?.pool.find((x) => x.id === id);
   const feud = g.world.relationships.find((x) => x.program && (x.a === id || x.b === id));
@@ -15428,8 +15483,6 @@ function wrestlerFile(id: string): HTMLElement {
     h('li', {}, h('b', {}, x.date), h('span', {}, x.text))));
   // D203. A known signature belongs in the program. It has no grades or controls.
   const move = g.world.promotion?.roster.includes(id) ? signatureMoveId(g.world, id) : null;
-  const field = (label: string, value: Child, fid?: string) => h('div', { class: 'tf-field' }, h('dt', {}, label), h('dd', fid ? { id: fid } : {}, value));
-  const sec = (sid: string, title: string, ...body: Child[]) => h('section', { class: 'tf-sec', id: sid, 'aria-labelledby': `${sid}-h` }, h('h4', { class: 'tf-h', id: `${sid}-h` }, title), ...body);
   const att = attractionOf(id);
   const pot = potentialFor(id), potT = pot ? filePotential(pot, level(), divOfId(id)) : null;
   // TV Presence (D178 slice 2): the office's read, only under the Presence rules and only for his own wrestlers.
@@ -15442,36 +15495,31 @@ function wrestlerFile(id: string): HTMLElement {
   const best = grades.filter(([, v]) => LETTER_RANK(v) === top).length === 1 ? grades.find(([, v]) => LETTER_RANK(v) === top)![0] : null;
   const scout = (label: string, value: string, sid: string, isBest = false) => h('div', { class: `tf-grade${isBest ? ' best' : ''}`, id: sid }, h('span', { class: 'tf-k' }, label), h('b', { class: 'tf-v' }, value), isBest ? h('span', { class: 'tf-best' }, `${he.his} best`) : null);
   return h('div', { class: 'tf-sheet' },
-    h('header', { class: 'tf-id' },
-      h('figure', { class: 'tf-photo' }, face(id, 128)),
-      h('div', { class: 'tf-billing' },
-        h('h3', { id: 'dialog-title', class: 'tf-name', tabindex: -1 }, name),
-        pf ? h('p', { class: 'tf-style', id: 'card-style' }, styleLine(pf), pf.role ? h('span', { class: 'tf-role', id: 'card-role' }, pf.role) : null) : null,
-        pf ? h('dl', { class: 'tf-fields', id: 'card-billing' },
-          field('Billed from', pf.billedFrom, 'card-from'), field('Height', heightText(pf.heightIn), 'card-height'), field('Weight', `${pf.weightLb} lb`, 'card-weight')) : null,
+    talentIntro({ name, photo: face(id, 128), pf, story: background?.story, booker: bookerName(), assessment,
+      billingExtra: [
         ((dl) => (dl && contractDue(dl.endsWeek, g.world.week + 1, g.world.wrestlers[id]?.status) ? h('p', { class: 'tf-note', id: 'card-contract' }, mark('contract', { week: wkNo(dl.endsWeek) })) : null))(r && 'deal' in r ? (r as OwnerRosterEntry).deal : undefined),
-        att ? h('p', { class: 'tf-att', id: 'card-attraction' }, `${Cap(att.hook)} · ${g.world.wrestlers[id]!.status === 'departed' ? `${he.his} tour is over (weeks ${att.from}–${att.to})` : attractionDates(att, Math.max(g.world.week + 1, att.from))}`) : null)),
-    lately(id),
-    background ? sec('card-biography', 'Personal biography', h('p', { class: 'tf-bio' }, background.story)) : null,
-    pf ? sec('card-program', 'From the program',
-      h('p', { class: 'tf-blurb' }, programCopy(pf.blurb)),
-      distinction ? h('b', {}, distinction) : null,
-      move ? h('div', { id: 'card-move' }, h('span', { class: 'tf-h' }, 'Signature move'), ' ',
-        h('b', { id: 'card-move-name' }, Cap(moveName(move)))) : null) : null,
-    sec('card-assessment', "The booker's assessment", h('p', {}, h('b', {}, Cap(bookerName())), ` says, “${assessment}”`)),
-    sec('card-history', 'Career history', history.length ? [
+        att ? h('p', { class: 'tf-att', id: 'card-attraction' }, `${Cap(att.hook)} · ${g.world.wrestlers[id]!.status === 'departed' ? `${he.his} tour is over (weeks ${att.from}–${att.to})` : attractionDates(att, Math.max(g.world.week + 1, att.from))}`) : null,
+      ],
+      afterBilling: lately(id),
+      programExtra: distinction || move ? [
+        distinction ? h('b', {}, distinction) : null,
+        move ? h('div', { id: 'card-move' }, h('span', { class: 'tf-h' }, 'Signature move'), ' ',
+          h('b', { id: 'card-move-name' }, Cap(moveName(move)))) : null,
+      ] : null,
+    }),
+    talentSection('card-history', 'Career history', history.length ? [
       milestones(history.slice(0, SHOWN)),
       history.length > SHOWN ? h('details', { class: 'tf-all' },
         h('summary', {}, `Earlier milestones (${history.length - SHOWN})`), milestones(history.slice(SHOWN))) : null,
     ] : h('p', { class: 'tf-note' }, 'No career milestones on file yet.')),
-    r ? sec('card-file', 'Office record', h('dl', { class: 'tf-fields tf-record' },
-      field('Legal name', r.legalName ?? name, 'card-legal'), field('Age', r.age !== undefined ? String(r.age) : '—', 'card-age'),
-      field('Alignment', r.alignment ? Cap(r.alignment) : 'Unsigned', 'card-alignment'), field('Record', r.record ? Cap(r.record === 'doubts' ? 'mixed' : r.record) : '—', 'card-record'),
-      field('Star Power', String(Math.round(r.starPower)), 'card-sp'),
-      r.status !== 'active' ? field('Status', Cap(statusWord(id, r.status)), 'card-status') : null),
+    r ? talentSection('card-file', 'Office record', h('dl', { class: 'tf-fields tf-record' },
+      talentField('Legal name', r.legalName ?? name, 'card-legal'), talentField('Age', r.age !== undefined ? String(r.age) : '—', 'card-age'),
+      talentField('Alignment', r.alignment ? Cap(r.alignment) : 'Unsigned', 'card-alignment'), talentField('Record', r.record ? Cap(r.record === 'doubts' ? 'mixed' : r.record) : '—', 'card-record'),
+      talentField('Star Power', String(Math.round(r.starPower)), 'card-sp'),
+      r.status !== 'active' ? talentField('Status', Cap(statusWord(id, r.status)), 'card-status') : null),
       helpCard('file-help', 'How to read this file', fileHelp(name)))
-      : sec('card-file', 'Office record', h('p', { class: 'tf-note' }, `${he.He} isn't on your books.`)),
-    r ? sec('card-scouting', 'Scouting estimates',
+      : talentSection('card-file', 'Office record', h('p', { class: 'tf-note' }, `${he.He} isn't on your books.`)),
+    r ? talentSection('card-scouting', 'Scouting estimates',
       h('div', { class: 'tf-scout' },
         grades.map(([k, v]) => scout(k, v, `card-${k.toLowerCase()}`, best === k)),
         presT ? scout('Presence', presT.grade, 'card-presence') : null),
@@ -15479,12 +15527,12 @@ function wrestlerFile(id: string): HTMLElement {
       drawsT ? h('p', { class: 'tf-note', id: 'file-draws' }, drawsT) : null,
       potT ? h('details', { class: 'tf-all', id: 'card-potential' },
         h('summary', { id: 'file-potential' }, potT.line), h('p', { class: 'tf-note', id: 'file-progress' }, potT.detail)) : null) : null,
-    sec('card-feud', 'Current program', feud
+    talentSection('card-feud', 'Current program', feud
       ? h('div', { class: 'tf-program' }, h('p', {}, h('b', {}, rival), ` · ${counted(feud.program!.weeks, 'week', 'weeks')} completed`),
         h('button', { class: 'tf-btn', id: 'card-view-feud', onclick: () => { view = 'feuds'; dialogFor = null; feudOpen = pairKey(feud.a, feud.b); focusAfter = `feud-toggle-${feud.a}-${feud.b}`; render(); } }, 'View feud'))
       : h('p', { class: 'tf-note' }, 'No running feud.')),
-    ((x) => (x ? sec('card-cards', 'Picture cards', x) : null))(cardPrintings(id)),
-    sec('card-results', 'Recent results',
+    ((x) => (x ? talentSection('card-cards', 'Picture cards', x) : null))(cardPrintings(id)),
+    talentSection('card-results', 'Recent results',
       ledger.length ? [
         h('ol', { class: 'tf-ledger' }, ledger.slice(0, SHOWN).map((x, k) => ledgerRow(x, k))),
         ledger.length > SHOWN ? h('details', { class: 'tf-all', id: 'card-all-results' }, h('summary', {}, `All results (${ledger.length - SHOWN} more)`),
@@ -15492,12 +15540,12 @@ function wrestlerFile(id: string): HTMLElement {
         h('p', { class: 'tf-note' }, 'Stars are the ringside critic\'s. A row with several nights opens to each.')]
         : h('p', { class: 'tf-note' }, 'No matches on your cards yet.')),
     // His promos (D211): the last six, and what his talking did to his Face and Heel grades over the last eight weeks.
-    ((ps) => (ps.length ? sec('card-promos', 'Promos',
+    ((ps) => (ps.length ? talentSection('card-promos', 'Promos',
       h('ol', { class: 'tf-ledger', id: 'card-promo-list' }, ps.slice(0, 6).map((x, k) => h('li', { id: `card-promo-${k}` },
         h('b', {}, closedWeek(x.week, !!calendarWeek(x.week).quietMonday, calendarWeek(x.week).year !== calendarWeek(g.world.week).year)), ` · ${x.p.focus === 'self' ? 'a self-promo' : 'sold the match'} · ${x.p.tone === 'over' ? 'to get over' : 'for heat'} · `,
         h('span', { class: x.p.ran ? '' : 'note' }, promoNightLine(x.p, level()))))),
       promoGradesNote(ps, r, he)) : null))(promosOf(id)),
-    (({ latest, kept }) => (latest || kept.length ? sec('card-pay', 'Pay',
+    (({ latest, kept }) => (latest || kept.length ? talentSection('card-pay', 'Pay',
       latest ? filePayItem(latest, 'card-pay-last', true) : null,
       kept.length ? h('div', { class: 'pp-kept', id: 'card-keepsakes' }, h('p', { class: 'tf-note' }, 'Kept in the file'),
         kept.map((k, i) => filePayItem(k, `card-keep-${i}`, false))) : null) : null))(fileChecks(g.pay, id)),
