@@ -103,3 +103,46 @@ describe('planFlash', () => {
     expect(ok(planFlash(flashes.frames.crowd, m1, m2, heads, o)).burst).toBeNull();
   });
 });
+
+describe('flash casting in ink', () => {
+  const ink = flashes.heads!;
+  const draw = (a: Fighter, b: Fighter, ready: (file: string) => boolean) =>
+    ok(planFlash(flashes.frames.nearfall, a, b, heads, { ...o, ink, ready }));
+
+  it('picks the real participant’s view for each side, even for two uses of the same portrait', () => {
+    for (const key of stems) {
+      const pair = draw({ ...m1, head: key }, { ...m2, head: key }, () => true);
+      expect(pair.files.filter(f => f.startsWith('ink-'))).toEqual([ink[key]!.file]);
+      expect(pair.heads).toEqual([]);
+      const steps = heads2(pair.plan.steps);
+      expect(steps.map(s => s.head.src)).toEqual([ink[key]!.src.b, ink[key]!.src.a]);
+      expect(steps.map(s => s.head.skin)).toEqual([heads[key]!.skin, heads[key]!.skin]);
+    }
+  });
+
+  it('only requires a painted head on the side whose ink is absent or unreadable', () => {
+    const ready = (file: string) => file !== ink[m2.head]!.file;
+    const p = draw(m1, m2, ready);
+    expect(p.heads).toEqual([heads[m2.head]!.file]);
+    expect(p.files).toContain(ink[m1.head]!.file);
+    expect(p.files).not.toContain(ink[m2.head]!.file);
+    expect(p.optional).toContain(ink[m2.head]!.file);
+    const missing = ok(planFlash(flashes.frames.nearfall, m1, m2, heads, { ...o, ink: { [m1.head]: ink[m1.head]! } }));
+    expect(missing.plan).toEqual(p.plan);
+    expect(heads2(draw(m2, m1, ready).plan.steps).map(s => s.head.file)).toEqual([ink[m1.head]!.file, heads[m2.head]!.file]);
+  });
+
+  it('leaves inserts headless and keeps every original turn on the wide frames', () => {
+    const turns = new Set<number>();
+    for (const f of Object.values(flashes.frames)) {
+      for (const build of ['light', 'heavy', 'giant', 'lean', 'strong'] as const) {
+        const p = ok(planFlash(f, { ...m1, build }, { ...m2, build }, heads, { ...o, ink }));
+        const steps = heads2(p.plan.steps);
+        expect(steps.length).toBe(f.kind === 'wide' ? 2 : 0);
+        expect(p.files.filter(file => file.startsWith('ink-'))).toHaveLength(steps.length);
+        for (const s of steps) turns.add(s.place.rotate);
+      }
+    }
+    expect([...turns].sort((a, b) => a - b)).toEqual([-14, -5, 7, 8, 9, 10, 11, 13, 14, 16, 26, 30]);
+  });
+});

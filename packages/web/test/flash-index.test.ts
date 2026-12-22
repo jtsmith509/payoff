@@ -1,3 +1,4 @@
+import { packText } from '../src/packText';
 /**
  * The match show's flash copies (Task 1): the page's reader of the embedded index, the folder beside the page, and the
  * committed derived index against the art's manifest (every frame, build and insert part present, every file there).
@@ -22,6 +23,7 @@ describe('readFlashIndex', () => {
     expect(readFlashIndex(doc('{nope'))).toBeNull();
     expect(readFlashIndex(doc('{"version":2,"frames":{}}'))).toBeNull();
     expect(readFlashIndex(doc(JSON.stringify(idx)))).toEqual(idx);
+    expect(readFlashIndex(doc(packText(JSON.stringify(idx))))).toEqual(idx);
   });
 });
 
@@ -65,5 +67,35 @@ describe('the committed derived index', () => {
   it('has the women\'s inserts for the chop and the mat', () => {
     expect(idx.frames.chop.parts?.b?.w).toBeTruthy();
     expect(idx.frames.mat.parts?.b?.w).toBeTruthy();
+  });
+});
+
+describe('the flash heads', () => {
+  it('ships a registered pair of ink views for each painted portrait, with only its hashed strip beside the page', async () => {
+    const { default: sharp } = await import('sharp');
+    const { createHash } = await import('node:crypto');
+    const painted = JSON.parse(readFileSync(join(ART, '../finishes/manifest.json'), 'utf8')).heads as { portrait: string; file: string }[];
+    const ink = JSON.parse(readFileSync(join(ART, 'manifest.json'), 'utf8')).heads as typeof painted;
+    expect(Array.isArray(ink)).toBe(true);
+    expect(ink.map(({ file, portrait }) => ({ file, portrait }))).toEqual(painted.map(({ file, portrait }) => ({ file, portrait })));
+    expect(Object.keys(idx.heads!).length).toBe(painted.length);
+    for (const { file, portrait } of ink) {
+      const key = portrait.split('/').pop()!.replace(/\.webp$/, '');
+      const h = idx.heads![key]!;
+      expect(existsSync(join(ART, file)), file).toBe(true);
+      const buf = readFileSync(join(DIR, h.file));
+      expect(h.file).toBe(`ink-${key}.${createHash('sha256').update(buf).digest('hex').slice(0, 8)}.webp`);
+      const { a, b } = h.src;
+      const { width, height } = await sharp(buf).metadata();
+      expect(a.x + a.w).toBeLessThan(b.x);
+      expect(b.x + b.w).toBe(width);
+      expect(a.h).toBe(height);
+      expect(h.chin[1]).toBeGreaterThan(h.crown[1]);
+      const views = await Promise.all([a, b].map(s => sharp(buf)
+        .extract({ left: s.x, top: s.y, width: s.w, height: s.h }).raw().toBuffer()));
+      expect(views[0]!.equals(views[1]!), key).toBe(false);
+      const flipped = await sharp(buf).extract({ left: a.x, top: a.y, width: a.w, height: a.h }).flop().raw().toBuffer();
+      expect(flipped.equals(views[1]!), key).toBe(false);
+    }
   });
 });
