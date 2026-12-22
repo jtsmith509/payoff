@@ -71,6 +71,7 @@ These would make the step a failure even if the numbers came out right:
 
 ## What the player sees
 
+- **The lift** (amendment, my call). A fresh bout shows its lift only in its forecast line, for example "Fresh match · +8%". The matchups table doesn't tag fresh pairings, because most bouts would carry one.
 - **Before booking.** A loop bout whose pair met last week carries a short note wherever the pairing is chosen or reviewed: the matchups table, the bout editor's warnings (as advice, never blocking) and the running order. The note says how many weeks in a row and the cost, for example "Met last week · −10%" and "Met three weeks running · −30%". The forecast already includes the cost.
 - **After the show.** When the cost applied to a featured bout, the result's explanation says so in one line in the same words, for example "The crowd saw them last week too."
 - **The booker's reasons.** When the booker gives a feud an off week, its reason for the bout says why, for example "Reyes and Cole met last week; the feud gets a promo tonight."
@@ -85,6 +86,8 @@ The sameness harness (`packages/cli/src/sameness-harness.ts`) gains a `rotate` m
 - feud weeks in which the pair met, and feud weeks with only a promo;
 - every Version 273 band listed under Goals;
 - for feuds, the heat at the blowoff, which should not fall.
+
+- the average loop bout rating, which should stay within 2% of Version 273's (amendment).
 
 Run it on 100 seeds over 5 years, then check again on seeds 101–200. Tune `REPEAT_COST` and `REPEAT_CAP` inside the bands, with `REPEAT_COST × REPEAT_CAP` ≤ 0.30. If the targets and the bands conflict, the bands win and the report says so plainly (as in step 3). The results go in a new SAMENESS-REPORT section.
 

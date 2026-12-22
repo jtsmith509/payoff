@@ -21,6 +21,7 @@
 - New games only. Every behaviour below runs only when `world.repeatRules === 'rotate-v1'`. A world without the flag must give a byte-identical `worldHash` and identical stars, tick for tick.
 - Constants are **module constants** in `packages/engine/src/rel/repeat.ts`, not entries in the constants package. A constants entry changes `constantsHash`, and `matchingRules` in `packages/web/src/save.ts` would then refuse old saves.
 - `REPEAT_COST = 0.10`, `REPEAT_CAP = 3`, `BLOWOFF_MIN_MEETINGS = 2`.
+- **Amendment (owner: "Balance cost and lift"):** `FRESH_LIFT = 0.10`, never past 0.10. Under the rules a loop bout whose pair has streak 0 rates × `1 + FRESH_LIFT`, a planned blowoff included; a planned blowoff with a streak stays exempt from the cost. `repeatMult(0) === 1 + FRESH_LIFT`. Tuning keeps the average loop bout rating within 2% of `after`. A fresh bout's forecast line names the lift ("Fresh match · +N%"); the matchups table tags repeats only.
 - The cap is binding: tuning may change `REPEAT_COST` and `REPEAT_CAP`, but `REPEAT_COST × REPEAT_CAP ≤ 0.30` always (owner: "Cap it at 30%").
 - The cost applies to loop-card bouts only. A planned blowoff is never charged. Big-show and tentpole bouts are never charged.
 - A big-show meeting neither counts toward a streak nor breaks one. A week in which the pair met on the loop counts, even if they also met at that week's big show.
