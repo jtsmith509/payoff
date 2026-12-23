@@ -534,7 +534,7 @@ export function draftSpend(pool: Pick<DraftPool, 'candidates' | 'allowance'>, pi
  * The sandbox's world from the pool and the picks. It opens with a vacant championship (D138) unless `title` is false:
  * runs drafted before titles (engine 0.18.0) rebuild without one.
  */
-export function createDraftWorld(pool: DraftPool, picks: readonly string[], c: Constants, opts: { title?: boolean; economy?: Economy; style?: StyleChoice; premises?: boolean; presence?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean | SettledTune; moves?: boolean; halls?: boolean | HallRate; admission?: boolean; finishes?: boolean; feuds?: boolean; promos?: boolean; promoEnds?: boolean; starPowerRules?: World['starPowerRules']; repeatRules?: World['repeatRules']; nightRules?: World['nightRules']; townRules?: World['townRules']; career?: CareerOpening } = {}): World {
+export function createDraftWorld(pool: DraftPool, picks: readonly string[], c: Constants, opts: { title?: boolean; economy?: Economy; style?: StyleChoice; premises?: boolean; presence?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean | SettledTune; moves?: boolean; halls?: boolean | HallRate; admission?: boolean; finishes?: boolean; feuds?: boolean; promos?: boolean; promoEnds?: boolean; starPowerRules?: World['starPowerRules']; repeatRules?: World['repeatRules']; nightRules?: World['nightRules']; townRules?: World['townRules']; tvRules?: World['tvRules']; career?: CareerOpening } = {}): World {
   const contracts = draftContracts(pool, c, opts.economy, opts.career?.openingPay);
   const problem = draftProblem(pool, picks, contracts);
   if (problem) throw new Error(`createDraftWorld: ${problem}`);
@@ -569,7 +569,9 @@ export function createDraftWorld(pool: DraftPool, picks: readonly string[], c: C
   const rules = opts.nightRules ? Object.freeze({ ...rotated, nightRules: opts.nightRules }) : rotated;
   // Towns with tastes (I418): the deal replaces the circuit's two fixed crowds.
   const dealt = opts.townRules ? withTastes(rules) : rules;
-  const presented = opts.presence ? withPresence(dealt) : dealt;
+  // The broadcast's offers (I439), for the station that may come.
+  const offered = opts.tvRules ? Object.freeze({ ...dealt, tvRules: opts.tvRules }) : dealt;
+  const presented = opts.presence ? withPresence(offered) : offered;
   return opts.career ? Object.freeze({ ...presented, career: opts.career }) : presented;
 }
 

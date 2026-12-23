@@ -27,6 +27,7 @@
   --bn-bg: #1f2633; --bn-light: #fff6d8; --bn-crowd: #2d3647; --bn-rope: #c9483b; --bn-post: #b9bfc9; --bn-apron: #9a4a31; --bn-vs: #f3efe6;
   --map-land: #e7e2d6; --map-water: #b7cddb; --map-route: #9a9387; --map-town: #3f4450;
   --ta-light: #fff1c4; --ta-crowd: #d8d2c3; --ta-mat: #e6dfcf; --ta-apron: #9a4a31; --ta-rope: #b3402f; --ta-post: #8d939c;
+  --air-a: #96690c; --air-b: #b5402f; --air-c: #2f6c9e; --air-d: #8a5583; --air-e: #47763a;
   --vn-main: #aaa395; --vn-trim: #6e675b; --vn-door: #3f4450;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
@@ -43,6 +44,7 @@
   --bn-bg: #161b25; --bn-light: #fff6d8; --bn-crowd: #252d3c; --bn-rope: #c9483b; --bn-post: #7e8794; --bn-apron: #7d3c28; --bn-vs: #f3efe6;
   --map-land: #1f242c; --map-water: #24384a; --map-route: #59606e; --map-town: #9196a3;
   --ta-light: #fff1c4; --ta-crowd: #1c2029; --ta-mat: #242a35; --ta-apron: #7d3c28; --ta-rope: #c65a46; --ta-post: #59606e;
+  --air-a: #d9a441; --air-b: #ef8478; --air-c: #8fb4cf; --air-d: #d9b7d0; --air-e: #9cc08a;
   --vn-main: #4c5362; --vn-trim: #8a90a0; --vn-door: #15181e; } }
 :root[data-theme="dark"] {
   --p-paper: #141b2e; --p-card: #1c2640; --p-tab: #26324f; --p-ink: #f1e8d4; --p-muted: #aeb4c4; --p-red: #ef8478; --p-gold: #7c5a0a;
@@ -58,6 +60,7 @@
   --bn-bg: #161b25; --bn-light: #fff6d8; --bn-crowd: #252d3c; --bn-rope: #c9483b; --bn-post: #7e8794; --bn-apron: #7d3c28; --bn-vs: #f3efe6;
   --map-land: #1f242c; --map-water: #24384a; --map-route: #59606e; --map-town: #9196a3;
   --ta-light: #fff1c4; --ta-crowd: #1c2029; --ta-mat: #242a35; --ta-apron: #7d3c28; --ta-rope: #c65a46; --ta-post: #59606e;
+  --air-a: #d9a441; --air-b: #ef8478; --air-c: #8fb4cf; --air-d: #d9b7d0; --air-e: #9cc08a;
   --vn-main: #4c5362; --vn-trim: #8a90a0; --vn-door: #15181e; }
 
 /* ---- base ---- */
@@ -142,6 +145,76 @@ summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .badge { display: inline-block; font-size: 11.5px; font-weight: 700; padding: 1px 6px; border-radius: 3px; background: var(--accent-soft); color: var(--accent-text); white-space: nowrap; vertical-align: 1px; }
 .badge.ok { background: var(--ok-bg); color: var(--ok); } .badge.bad { background: var(--bad-bg); color: var(--bad); } .badge.warn { background: var(--warn-bg); color: var(--warn); }
 .badge.title-badge { display: inline-flex; align-items: center; gap: 3px; }
+/* The broadcast desk (I439): the set at home, an offer for each reason to be on, and the five things a broadcast can move. */
+.ad { container-type: inline-size; }
+.ad-a { --rc: var(--air-a); } .ad-b { --rc: var(--air-b); } .ad-c { --rc: var(--air-c); } .ad-d { --rc: var(--air-d); } .ad-e { --rc: var(--air-e); }
+.ad p { margin: 0; }
+.ad h4 { margin: 0; font: 900 22px/1.02 var(--display); text-transform: uppercase; letter-spacing: .01em; }
+.ad-top { display: grid; grid-template-columns: minmax(0, 44fr) minmax(0, 56fr); gap: 16px; }
+.ad-room { position: relative; overflow: hidden; min-height: 300px; border: 2px solid var(--line-2); background: #11182c; }
+.ad-picture { position: absolute; left: 50%; top: 50%; height: 121%; aspect-ratio: 1920 / 1152; transform: translate(-50.2%, -45.6%); background: #11182c center / 100% 100% no-repeat; }
+.ad-tube { position: absolute; left: 35.6%; top: 18.1%; width: 28.4%; height: 36.6%; overflow: hidden; display: flex; border-radius: 12% 12% 13% 13% / 14% 14% 16% 16%; background: #4a4a48; color: #10182e; }
+.ad-tube > span { flex: 1; min-width: 0; position: relative; overflow: hidden; }
+.ad-tube > span + span { border-left: 3px solid #e9dcc0; }
+.ad-tube img, .ad-tube svg, .ad-faces img, .ad-faces svg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 16%; }
+.ad-tube img, .ad-tube svg { filter: grayscale(1) contrast(1.08) brightness(1.1); }
+.ad-tube > span + span > *, .ad-faces > span + span > * { transform: scaleX(-1); }
+.ad-tube:not(.two) img, .ad-tube:not(.two) svg { object-fit: contain; object-position: 50% 0; }
+.ad-tube::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, #10182e22 0 1px, transparent 1px 3px), radial-gradient(ellipse at center, transparent 55%, #10182e66 100%); }
+.ad-caption { position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; padding: 5px 10px 9px; background: #10182ee6; color: #f4e8cf; text-align: center; text-transform: uppercase; font: 900 17px/1.05 var(--display); letter-spacing: .02em; }
+.ad-caption small { display: block; font-size: 12.5px; font-weight: 800; letter-spacing: .05em; color: #f0c874; }
+.ad-does { display: flex; flex-direction: column; min-width: 0; }
+.ad-story { display: grid; gap: 4px; margin: 4px 0 8px; font-size: 14.5px; }
+.ad-moved { margin: 0; padding: 0; list-style: none; color: var(--muted); }
+.ad-moved li { display: inline; } .ad-moved li + li::before { content: " "; }
+.ad-rows { margin-top: auto; }
+.rb { display: grid; grid-template-columns: minmax(0, 40fr) minmax(40px, 36fr) minmax(0, 24fr); gap: 12px; align-items: center; min-height: 44px; padding: 4px 10px; border-top: 1px solid var(--line); }
+.rb.main { border-top-color: var(--rc); box-shadow: inset 4px 0 0 var(--rc); background: var(--surface); }
+.rb-name { font-weight: 700; line-height: 1.2; } .rb-name small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
+.rb-value { text-align: right; font-weight: 700; line-height: 1.15; } .rb.main .rb-value { font-size: 17px; }
+.rb.still .rb-name, .rb.still .rb-value { font-weight: 400; color: var(--muted); }
+.rb-line { position: relative; height: 16px; } .rb-line::before { content: ""; position: absolute; left: 0; right: 0; top: 7px; height: 2px; background: var(--line-2); }
+.rb-line i { position: absolute; } .rb-zero { top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--muted); }
+.rb-mark { top: -3px; bottom: -3px; width: 0; border-left: 2px dashed var(--ink); margin-left: -1px; }
+.rb-range { top: 3px; height: 10px; border-radius: 2px; background: var(--rc); }
+.ad-offers { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 9px; }
+.ad-offer { position: relative; display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 10px 11px 6px; background: var(--surface); border: 2px solid var(--line-2); border-top: 6px solid var(--rc); }
+.ad-offer:hover { border-color: var(--ink); border-top-color: var(--rc); }
+.ad-offer.on { border-color: var(--rc); box-shadow: 0 0 0 2px var(--rc); }
+.ad-offer h4 button, .ad-offer h4 button:hover, .ad-offer h4 button[id][aria-pressed] { all: unset; cursor: pointer; overflow-wrap: anywhere; }
+.ad-offer h4 button::after { content: ""; position: absolute; inset: -6px -2px -2px; }
+.ad-offer h4 button:focus-visible { outline: none; }
+.ad-offer h4 button:focus-visible::after { outline: 3px solid var(--focus); outline-offset: 3px; }
+.ad-faces { display: flex; gap: 2px; height: 98px; background: #303f52; }
+.ad-faces > span { position: relative; flex: 1; min-width: 0; overflow: hidden; }
+.ad-faces:not(.two) img, .ad-faces:not(.two) svg { object-fit: contain; object-position: 50% 0; }
+.ad-who { font-size: 14.5px; line-height: 1.3; overflow-wrap: anywhere; }
+.ad-main { margin-top: auto; padding-top: 7px; border-top: 1px solid var(--line); } .ad-main span { display: block; font-size: 13px; color: var(--muted); }
+.ad-main b { font: 800 21px/1.1 var(--display); letter-spacing: .01em; }
+.ad-odds { font-size: 13.5px; }
+.ad-story.on-card { display: none; }
+.ad-swap { position: relative; z-index: 1; align-self: start; justify-self: start; min-height: 44px; margin: -8px 0; }
+.ad-his { position: absolute; z-index: 1; right: 11px; } .ad-his .badge { background: var(--surface); color: var(--ink); border-radius: 0; }
+/* On a wide screen the cards share their rows, so faces, names and measures line up whatever wraps. */
+@supports (grid-template-rows: subgrid) { @container (min-width: 700.02px) {
+  .ad-offers { grid-template-rows: auto auto auto 1fr auto auto; gap: 0 9px; }
+  .ad-offer { display: grid; grid-row: span 6; grid-template-rows: subgrid; align-items: start; }
+  .ad-offer h4 { grid-row: 1; margin-bottom: 6px; } .ad-faces, .ad-his { grid-row: 2; } .ad-who { grid-row: 3; margin-top: 6px; } .ad-swap { grid-row: 4; margin: 0; }
+  .ad-main { grid-row: 5; margin-top: 6px; } .ad-odds { grid-row: 6; margin: 4px 0 4px; }
+} }
+.ad-go { display: flex; justify-content: center; } .ad-go .primary { min-height: 50px; padding: 12px 24px; font-size: 18px; }
+@container (max-width: 700px) {
+  .ad-top { grid-template-columns: minmax(0, 1fr); } .ad-does { display: none; }
+  .ad-caption { padding: 4px 6px 7px; font-size: 14px; } .ad-caption small { font-size: 11.5px; }
+  .ad-room { min-height: 0; height: 212px; } .ad-picture { height: 163%; transform: translate(-50.2%, -37%); }
+  .ad-offers { grid-template-columns: minmax(0, 1fr); }
+  .ad-offer { display: grid; grid-template-columns: 66px minmax(0, 1fr); gap: 2px 11px; align-content: start; }
+  .ad-offer > * { grid-column: 2; } .ad-faces { grid-column: 1; grid-row: 1 / span 4; height: 66px; align-self: start; } .ad-his { position: static; justify-self: start; }
+  .ad-main { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 0; border: 0; margin: 2px 0 4px; }
+  .ad-story.on-card { display: grid; } .ad-swap { margin: 0 0 -4px; }
+  .ad-offer:not(.on) .ad-swap, .ad-offer:not(.on) .ad-odds { display: none; }
+  .ad-go { position: sticky; z-index: 3; bottom: var(--dock-h, 0px); padding: 10px 0; background: var(--bg); box-shadow: -2px 0 var(--bg), 2px 0 var(--bg); } dialog .ad-go { bottom: -24px; } .ad-go .primary { width: 100%; justify-content: center; }
+}
 /* Channel 6's broadcast (D166, D172): the bout as rows to choose from, the voice, the stakes, the rundown in results. */
 #broadcast fieldset { border: 0; padding: 0; margin: 0; gap: 6px; }
 #broadcast legend { margin-bottom: 4px; }

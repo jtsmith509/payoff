@@ -80,6 +80,9 @@ describe('checking a save', () => {
     expect(rulesProblem({ townRules: 'tastes-v1' })).toBeNull();
     expect(rulesProblem({ townRules: 'tastes-v2' })).toBe(rulesProblem({ starPowerRules: 'unknown' }));
     expect(rulesProblem({ townRules: true })).not.toBeNull();
+    expect(rulesProblem({ tvRules: 'offers-v1' })).toBeNull();
+    expect(rulesProblem({ tvRules: 'offers-v2' })).toBe(rulesProblem({ starPowerRules: 'unknown' }));
+    expect(rulesProblem({ tvRules: true })).not.toBeNull();
   });
   it('reads the town he is winning over, and nothing else in its place (I418)', () => {
     const towns = [{ id: 'T-A' }, { id: 'T-B' }];

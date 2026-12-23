@@ -26,7 +26,7 @@ import {
   type RefusalResponse, type StepResult, type TickResult, type WeekAnswers, type WeekCards, type World, type WrestlerState,
   presenceRead, type PresenceRead, styleChoiceOf, type StyleChoice, PREMISE_TITLE, PREMISE_KINDS as PREMISE_KINDS_PAGE, premiseOf, type PremiseChoice, type PremiseKind, type ProgramPremise,
   ATTRACTION_APPEAL, attractionDatesLeft, attractionOpen, heldAttractions, lossAgreedFor, legalPairCount, ROAD_OPENINGS, type Attraction,
-  CHANNEL_SIX, AFTERGLOW, AUDIENCE, BUILD, JUDGED_EPISODES, OFFER, RENEW_BAR, SEASON_WEEKS, SPEND, SPEND_DIRTY, freezeTv, homeTown as stationHome, onAir, renewalCount, seasonEpisodes, stationScore, tvActive, type BroadcastPick, type Episode, type RenewalCount, type Television,
+  CHANNEL_SIX, AFTERGLOW, AUDIENCE, BUILD, JUDGED_EPISODES, OFFER, RENEW_BAR, SEASON_WEEKS, SPEND, SPEND_DIRTY, freezeTv, homeTown as stationHome, onAir, renewalCount, seasonEpisodes, stationScore, tvActive, type AirChoice, type BroadcastPick, type Episode, type RenewalCount, type Television,
   DEFAULT_HOOKS, PAYOFF_RESOLVES, PAYROLL, RAISE_CLEAR_WEEKS, careerOpening, judgedWorth, shortfall, isShort, counterEstimate, counterPoints, counterProblem, offerablePoints, recoveryKey, refusalKey, renewalKey, type Economy, type Mood, type RenewalAnswer, type SimHooks,
 } from '@payoff/engine';
 import { PAPER_KIND_LABEL, paperLead, paperName, RENDERED_CLAIMS, renderItem, type Paper, type SlipBox } from '@payoff/media';
@@ -180,6 +180,8 @@ import {
   bidsMail, bidsHall, bidsPriorities, bidsWords, bidsSection, givenAtHome, PLAN_NAMES, bidsEnd,
   type GoalLine, type GoalLink, type Priority, type OwnerDraft,
 } from './screens/television-bids';
+import { type AirDraft, airStart, broadcastDesk, chosenAir } from './screens/broadcast-desk';
+import { doingText, offerTitle } from './air-words';
 
 const C = loadPinnedConstants();
 /**
@@ -2052,12 +2054,12 @@ function rebuildSave(raw: Record<string, unknown>, retry?: PrintedSave): (Printe
     // Its promo rules (D211), likewise.
     const promos = !!(raw.world as { promos?: unknown }).promos;
     // Its promo ends (D218), likewise.
-    const { starPowerRules, repeatRules, nightRules, townRules } = raw.world as World;
+    const { starPowerRules, repeatRules, nightRules, townRules, tvRules } = raw.world as World;
     const promoEnds = !!(raw.world as { promoEnds?: unknown }).promoEnds;
     const style = styleChoiceOf(raw.world as World);
     // Road's opening (D164): the run's own, so the rebuilt roster is the one its decisions were made on; none is opening 1.
     const opening = (raw.scenario as { opening?: unknown } | undefined)?.opening;
-    const { world, scenario, drafted } = def.start(w.identity.seed, C, { drafted: raw.drafted as Drafted | undefined }, { ...(economy ? { economy: economy as Economy } : {}), opening: typeof opening === 'number' ? opening : 1, tvOffers: !!(raw.world as { tvMarket?: unknown }).tvMarket, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}), ...(styleFit ? { styleFit } : {}), ...(settledMemory ? { settledMemory } : {}), ...(moves ? { moves } : {}), ...(halls ? { halls } : {}), ...(admission ? { admission } : {}), ...(finishes ? { finishes } : {}), ...(feuds ? { feuds } : {}), ...(promos ? { promos } : {}), ...(promoEnds ? { promoEnds } : {}), ...(starPowerRules ? { starPowerRules } : {}), ...(repeatRules ? { repeatRules } : {}), ...(nightRules ? { nightRules } : {}), ...(townRules ? { townRules } : {}) });
+    const { world, scenario, drafted } = def.start(w.identity.seed, C, { drafted: raw.drafted as Drafted | undefined }, { ...(economy ? { economy: economy as Economy } : {}), opening: typeof opening === 'number' ? opening : 1, tvOffers: !!(raw.world as { tvMarket?: unknown }).tvMarket, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}), ...(styleFit ? { styleFit } : {}), ...(settledMemory ? { settledMemory } : {}), ...(moves ? { moves } : {}), ...(halls ? { halls } : {}), ...(admission ? { admission } : {}), ...(finishes ? { finishes } : {}), ...(feuds ? { feuds } : {}), ...(promos ? { promos } : {}), ...(promoEnds ? { promoEnds } : {}), ...(starPowerRules ? { starPowerRules } : {}), ...(repeatRules ? { repeatRules } : {}), ...(nightRules ? { nightRules } : {}), ...(townRules ? { townRules } : {}), ...(tvRules ? { tvRules } : {}) });
     const difficulty: Difficulty = raw.difficulty === 'easy' || raw.difficulty === 'hard' ? raw.difficulty : 'standard';
     const plans = validPlans(raw.plans) ? raw.plans.map(({ result: _r, ...p }) => p) : [];
     const scripts = validScripts(raw.scripts) ? raw.scripts : [];
@@ -2346,8 +2348,8 @@ const thinTowns = (r: WeekReport): string[] => [...new Set(r.nights.filter((n) =
  * A run's own rules, as a choice to inherit (D160, D158): its pay rules (null: the legacy economy) and its style (null:
  * the legacy booker).
  */
-interface RunRules { careerRecord?: Drafted['careerRecord']; economy: Economy | null; style: StyleChoice | null; /** The premise rules (D178). */ premises: boolean; /** The Presence rules (D178 slice 2). */ presence: boolean; /** The town rules (D182 release 2). */ townMemory: boolean; /** The style rules for the ring (D182 release 3). */ styleFit: boolean; /** The settled rules (D187), with the run's tuning. */ settledMemory: boolean | SettledTune; /** The move rules (D196). */ moves: boolean; /** The hall rules (D198), at the run's rate. */ halls: true | HallRate | null; /** The admission rules (D199). */ admission: boolean; /** The finishes rules (D207). */ finishes: boolean; /** The feud rules (D209). */ feuds: boolean; /** The promo rules (D211). */ promos: boolean; /** The promo ends (D218). */ promoEnds: boolean; starPowerRules?: World['starPowerRules']; /** The rotate loop (I410). */ repeatRules?: World['repeatRules']; /** The night decides (I411). */ nightRules?: World['nightRules']; /** Towns with tastes (I418). */ townRules?: World['townRules'] }
-const rulesOf = (w: Partial<Pick<World, 'career' | 'economy' | 'style' | 'promotion' | 'premises' | 'presence' | 'townMemory' | 'styleFit' | 'settledMemory' | 'moves' | 'halls' | 'admission' | 'finishes' | 'feuds' | 'promos' | 'promoEnds' | 'starPowerRules' | 'repeatRules' | 'nightRules' | 'townRules'>> | null | undefined, drafted?: Drafted): RunRules => ({ careerRecord: savedCareer(drafted) ?? w?.career, economy: w?.economy ?? null, style: styleChoiceOf(w as World | undefined), premises: !!w?.premises, presence: !!w?.presence, townMemory: !!w?.townMemory, styleFit: !!w?.styleFit, settledMemory: settledTuneOf(w?.settledMemory) ?? false, moves: !!w?.moves, halls: hallRateOf(w?.halls), admission: !!w?.admission, finishes: !!w?.finishes, feuds: !!w?.feuds, promos: !!w?.promos, promoEnds: !!w?.promoEnds, ...(w?.starPowerRules ? { starPowerRules: w.starPowerRules } : {}), ...(w?.repeatRules ? { repeatRules: w.repeatRules } : {}), ...(w?.nightRules ? { nightRules: w.nightRules } : {}), ...(w?.townRules ? { townRules: w.townRules } : {}) });
+interface RunRules { careerRecord?: Drafted['careerRecord']; economy: Economy | null; style: StyleChoice | null; /** The premise rules (D178). */ premises: boolean; /** The Presence rules (D178 slice 2). */ presence: boolean; /** The town rules (D182 release 2). */ townMemory: boolean; /** The style rules for the ring (D182 release 3). */ styleFit: boolean; /** The settled rules (D187), with the run's tuning. */ settledMemory: boolean | SettledTune; /** The move rules (D196). */ moves: boolean; /** The hall rules (D198), at the run's rate. */ halls: true | HallRate | null; /** The admission rules (D199). */ admission: boolean; /** The finishes rules (D207). */ finishes: boolean; /** The feud rules (D209). */ feuds: boolean; /** The promo rules (D211). */ promos: boolean; /** The promo ends (D218). */ promoEnds: boolean; starPowerRules?: World['starPowerRules']; /** The rotate loop (I410). */ repeatRules?: World['repeatRules']; /** The night decides (I411). */ nightRules?: World['nightRules']; /** Towns with tastes (I418). */ townRules?: World['townRules']; /** The broadcast's offers (I439). */ tvRules?: World['tvRules'] }
+const rulesOf = (w: Partial<Pick<World, 'career' | 'economy' | 'style' | 'promotion' | 'premises' | 'presence' | 'townMemory' | 'styleFit' | 'settledMemory' | 'moves' | 'halls' | 'admission' | 'finishes' | 'feuds' | 'promos' | 'promoEnds' | 'starPowerRules' | 'repeatRules' | 'nightRules' | 'townRules' | 'tvRules'>> | null | undefined, drafted?: Drafted): RunRules => ({ careerRecord: savedCareer(drafted) ?? w?.career, economy: w?.economy ?? null, style: styleChoiceOf(w as World | undefined), premises: !!w?.premises, presence: !!w?.presence, townMemory: !!w?.townMemory, styleFit: !!w?.styleFit, settledMemory: settledTuneOf(w?.settledMemory) ?? false, moves: !!w?.moves, halls: hallRateOf(w?.halls), admission: !!w?.admission, finishes: !!w?.finishes, feuds: !!w?.feuds, promos: !!w?.promos, promoEnds: !!w?.promoEnds, ...(w?.starPowerRules ? { starPowerRules: w.starPowerRules } : {}), ...(w?.repeatRules ? { repeatRules: w.repeatRules } : {}), ...(w?.nightRules ? { nightRules: w.nightRules } : {}), ...(w?.townRules ? { townRules: w.townRules } : {}), ...(w?.tvRules ? { tvRules: w.tvRules } : {}) });
 /** The draft keeps the rules in force when it opened, including the pay rules on an older unfinished draft.
  * A restart or replay takes the original run's rules instead. Moves stay parked (D203). */
 function openingRules(def: ScenarioDef, oldDraft = false): RunRules {
@@ -2357,7 +2359,7 @@ function openingRules(def: ScenarioDef, oldDraft = false): RunRules {
     premises: STYLE_ON, presence: STYLE_ON, townMemory: STYLE_ON, styleFit: STYLE_ON, settledMemory: STYLE_ON,
     moves: false, halls: STYLE_ON ? true : null, admission: STYLE_ON, finishes: STYLE_ON, feuds: STYLE_ON,
     promos: STYLE_ON, promoEnds: STYLE_ON,
-    ...(def.drafts && !oldDraft && STYLE_ON ? { starPowerRules: 'walk-v1' as const, repeatRules: 'rotate-v1' as const, nightRules: 'night-v1' as const, townRules: 'tastes-v1' as const } : {}),
+    ...(def.drafts && !oldDraft && STYLE_ON ? { starPowerRules: 'walk-v1' as const, repeatRules: 'rotate-v1' as const, nightRules: 'night-v1' as const, townRules: 'tastes-v1' as const, tvRules: 'offers-v1' as const } : {}),
   };
 }
 
@@ -2393,8 +2395,8 @@ function newGame(seed: number, drafted?: Drafted, inherit?: RunRules, started?: 
     try {
       const def = scenarioDef(setup.scenarioId) ?? ROAD;
       if (testId === null) { if (def === PROMOTION) { promoId = newPromotionId(); usePromotion(promoId); } else useStory(); }
-      const { economy, style, premises, presence, townMemory, styleFit, settledMemory, moves, halls, admission, finishes, feuds, promos, promoEnds, starPowerRules, repeatRules, nightRules, townRules } = inherit ?? openingRules(def);
-      const { world, scenario, drafted } = def.start(seed, C, drafted0 ? { drafted: drafted0 } : undefined, { ...(economy ? { economy } : {}), ...(def === ROAD && OPENING_DEV !== null ? { opening: OPENING_DEV } : {}), ...(def === PROMOTION ? { career: earnedFeatures(winsNow()) } : {}), tvOffers: true, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}), ...(styleFit ? { styleFit } : {}), ...(settledMemory ? { settledMemory } : {}), ...(moves ? { moves } : {}), ...(halls ? { halls } : {}), ...(admission ? { admission } : {}), ...(finishes ? { finishes } : {}), ...(feuds ? { feuds } : {}), ...(promos ? { promos } : {}), ...(promoEnds ? { promoEnds } : {}), ...(starPowerRules ? { starPowerRules } : {}), ...(repeatRules ? { repeatRules } : {}), ...(nightRules ? { nightRules } : {}), ...(townRules ? { townRules } : {}) });
+      const { economy, style, premises, presence, townMemory, styleFit, settledMemory, moves, halls, admission, finishes, feuds, promos, promoEnds, starPowerRules, repeatRules, nightRules, townRules, tvRules } = inherit ?? openingRules(def);
+      const { world, scenario, drafted } = def.start(seed, C, drafted0 ? { drafted: drafted0 } : undefined, { ...(economy ? { economy } : {}), ...(def === ROAD && OPENING_DEV !== null ? { opening: OPENING_DEV } : {}), ...(def === PROMOTION ? { career: earnedFeatures(winsNow()) } : {}), tvOffers: true, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}), ...(styleFit ? { styleFit } : {}), ...(settledMemory ? { settledMemory } : {}), ...(moves ? { moves } : {}), ...(halls ? { halls } : {}), ...(admission ? { admission } : {}), ...(finishes ? { finishes } : {}), ...(feuds ? { feuds } : {}), ...(promos ? { promos } : {}), ...(promoEnds ? { promoEnds } : {}), ...(starPowerRules ? { starPowerRules } : {}), ...(repeatRules ? { repeatRules } : {}), ...(nightRules ? { nightRules } : {}), ...(townRules ? { townRules } : {}), ...(tvRules ? { tvRules } : {}) });
       // The game being replaced is kept as a backup first; if it can't be, nothing is replaced (Codex, I141).
       const old = promoId ? null : readAuto();
       const kept = old ? backUp(old, heldBackups) : null;
@@ -2503,6 +2505,13 @@ function afterChange(): void {
   // The booker leaves the wrestlers in the owner's own plans alone (I418), so a plan pinned or dropped reaches him here.
   if (game.world.townRules && !cardsInHand()) workOn(winOverNow(game.world).town);
   step = stepScripted(game.world, game.answers);
+  airNotice = '';
+  // A broadcast these cards can't put on is asked again (I439): the desk says why, with the booker's pick open.
+  if (step.kind === 'invalid' && step.key === 'broadcast' && game.answers.air) {
+    game.answers = dropAnswer(game.answers, 'broadcast');
+    step = stepScripted(game.world, game.answers);
+    airNotice = 'These cards can’t put on what you picked for the broadcast. Pick again.';
+  }
   settleOffice();
   if (step.kind === 'decision') {
     const d = step.decision;
@@ -2678,6 +2687,7 @@ function officeRest(start: WeekAnswers): { answers: WeekAnswers; step: StepResul
   let a = start;
   for (let guard = 0; guard < 40; guard++) {
     const s = stepScripted(game!.world, a);
+    if (s.kind === 'invalid' && s.key === 'broadcast' && a.air) { a = dropAnswer(a, 'broadcast'); continue; }
     if (s.kind !== 'decision') return { answers: a, step: s };
     a = withProposal(a, s.decision);
   }
@@ -4976,6 +4986,20 @@ function planClashes(): PlanConflict[] {
   return step.kind === 'done' ? runConflicts(step.result) : cards ? withScriptConflicts(planConflicts(live, cards, wk, ctx), scriptConflicts(g.scripts ?? [], live, cards, wk, ctx))
     : live.map((p) => unavailableConflict(p, ctx)).filter((x): x is PlanConflict => x !== null);
 }
+/**
+ * A broadcast picked before the cards were changed stands while the cards as they are now can put it on (I439), so the
+ * week button says the week runs; when they can't, it says the broadcast is next, and the desk asks again.
+ */
+function airStands(): boolean {
+  const g = game!;
+  if (!g.answers.air) return false;
+  const cards = step?.kind === 'decision' && step.decision.kind === 'cards' ? cardsNow() : null;
+  if (!cards) return true;
+  const key = JSON.stringify([g.world.week, g.answers, cards]);
+  if (airFit?.key !== key) { const s = stepWeek(g.world, C, { ...g.answers, cards }); airFit = { key, stands: !(s.kind === 'invalid' && s.key === 'broadcast') }; }
+  return airFit.stands;
+}
+let airFit: { key: string; stands: boolean } | null = null;
 /** The week as the frame reads it (hub T2's WeekFacts): the step, what's owed, the call, and what's open around them. */
 function weekFacts(): WeekFacts {
   const g = game!, w = g.world, wk = w.week + 1, s = step;
@@ -4999,7 +5023,7 @@ function weekFacts(): WeekFacts {
     refusalKey: d?.kind === 'refusal' ? d.key : null,
     call: rules ? (rules.calling() ? 'open' : rules.building().length ? 'building' : called) : before ? 'open' : called,
     // A broadcast pick follows the cards and any refusal (the engine's order), until it is answered.
-    broadcastLater: (before || at === 'cards' || at === 'refusal') && !g.answers.broadcast && onAir(w.tv, wk),
+    broadcastLater: (before || at === 'cards' || at === 'refusal') && !g.answers.broadcast && !airStands() && onAir(w.tv, wk),
     results,
     review: !results && !!dueReview(),
     finished: screen === 'end' && !reviewFirst(),
@@ -12568,7 +12592,12 @@ function pendingEdit(): { valid: boolean; apply: (a: WeekAnswers) => WeekAnswers
     }
     case 'refusal': return null;
     case 'renewal': return null;
-    case 'air': case 'moment': return null;
+    case 'air': {
+      const p = v as AirDraft, at = (x: AirDraft) => chosenAir(d.offers, d.proposal, x), pick = at(p), same = (x: AirChoice) => x.reason === pick.reason && x.option === pick.option;
+      // As on the older desk: where Consider for TV opened it isn't an edit, so handing off keeps the booker's pick.
+      return same(at(airStart(d.proposal))) || same(at(airStart(d.proposal, d.offers, tvFlagged(d)?.id))) ? null : { valid: true, apply: (a) => ({ ...a, air: pick }) };
+    }
+    case 'moment': return null;
     case 'broadcast': {
       const p = v as BroadcastPick, st = deskStart(d);
       if (p.matchId === d.proposal.matchId && p.interview === d.proposal.interview) return null;
@@ -12776,6 +12805,7 @@ function changeAnswer(key: string, reviewOrder = false): void {
   // The step taken back is shown again (hub T5): the Office on the Office tab where Change was pressed there, else its desk.
   landing = key === 'owner' && view === 'office' ? 'office' : 'desk';
   const kept = key === 'cards' ? game.answers.cards : undefined;
+  const aired = key === 'broadcast' ? game.answers.air : undefined;
   const office = key === 'owner' ? game.answers.owner : undefined;
   // A locked call comes back with the cards it was locked into (the final review), even when they match the booker's.
   const called = key === 'cards' && game.called?.week === game.world.week + 1 ? game.called : undefined;
@@ -12784,6 +12814,7 @@ function changeAnswer(key: string, reviewOrder = false): void {
   answer((a) => clearKey(a, key));
   // The Office reopens as it was set, not as the office suggested (D180): changing it starts from your choices.
   if (office && step?.kind === 'decision' && step.decision.kind === 'owner') { setDraft(step.decision.key, ownerDraftOf(office), false); render(); }
+  if (aired && step?.kind === 'decision' && step.decision.kind === 'air') setDraft(step.decision.key, { on: aired.reason, names: { [aired.reason]: aired.option } } satisfies AirDraft);
   if (kept && step?.kind === 'decision' && step.decision.kind === 'cards' && (reviewOrder || called || JSON.stringify(kept) !== JSON.stringify(step.decision.proposal))) {
     cardsNotice = 'Your cards are back as you submitted them.';
     if (called) game.called = called;
@@ -13018,6 +13049,12 @@ function receipt(): ReceiptRow[] {
     if (!main) return `${Cap(night)} cancelled`;
     return `${night}: ${nameOf(main.wrestlers[0])} vs ${nameOf(main.wrestlers[1])} on top${ownIds ? (ownIds.includes(main.id) ? ' (you booked it)' : ' (the booker\'s, approved)') : ''}${((p) => (p ? `, ${p}` : ''))(plannedWords(main))}, ${cardMinutes(cd, C)} min${((t) => (t ? `, the title on ${nameOf(t.wrestlers[0])} vs ${nameOf(t.wrestlers[1])}` : ''))(cd.matches.find((m) => m.title))}`;
   }).join(' · ') });
+  if (a.air && g.world.tv) {
+    const { reason, option } = a.air, s = stepScripted(g.world, clearKey(a, 'broadcast')), d = s.kind === 'decision' && s.decision.kind === 'air' ? s.decision : null;
+    const offer = d?.offers.find((o) => o.reason === reason), x = offer?.options.find((o) => o.id === option);
+    rows.push({ what: Cap(airName(g.world.tv)), key: 'broadcast', mine: !!d && (d.proposal.reason !== reason || d.proposal.option !== option),
+      detail: d && offer && x ? `${offerTitle(offer, townNameOf)} · ${doingText(x, finishIn(d.card, x.matchId), airNames(d))}` : 'as picked' });
+  }
   if (a.broadcast && g.world.tv) {
     const b = a.broadcast;
     const bouts = airedBouts({ bout: b.matchId, second: b.second ?? null }).flatMap(id => {
@@ -13054,9 +13091,10 @@ function decisionPanel(d: Decision): Child {
     // Answered on their letters (audit pass 2); a desk drawn for one points there.
     case 'refusal': case 'renewal': return h('p', { class: 'note' }, 'This is answered on its letter in the Inbox. ', h('button', { class: 'link', id: 'open-letter', onclick: () => openLetter(d.key) }, 'Open the letter'));
     case 'broadcast': return broadcastPanel(d);
-    // No career starts on the offers yet (I439): its desk comes with them.
-    case 'air': return h('p', { class: 'note' }, 'The booker has a show ready for the air.');
-    case 'moment': return h('p', { class: 'note' }, 'The booker has an answer ready.');
+    case 'air': return airPanel(d);
+    // The live moment's own screen comes next (I439); until then the booker answers it.
+    case 'moment': return h('div', { class: 'stack' }, h('p', { class: 'note' }, 'The booker has an answer ready.'),
+      h('button', { class: 'primary', id: 'broadcast-air', onclick: () => answer((a) => withProposal(a, d)) }, 'Go on'));
   }
 }
 
@@ -17092,8 +17130,43 @@ function stationStatus(tv: Television): string {
 }
 
 type BroadcastDecision = Extract<Decision, { kind: 'broadcast' }>;
+type AirDecision = Extract<Decision, { kind: 'air' }>;
+/** Said at the broadcast desk when the cards changed under the last pick (I439). */
+let airNotice = '';
+const finishIn = (card: Card, matchId: string | null): FinishType | null => card.matches.find((m) => m.id === matchId)?.finish ?? null;
+/** Names as short as the desk's cards need (I439): the last one, or the whole name when that's a "Jr." or two people on the desk share it. */
+function airNames(d: AirDecision): (id: string) => string {
+  const ids = [...new Set(d.offers.flatMap((o) => o.options.flatMap((x) => x.names)))], used = new Map<string, number>();
+  for (const id of ids) used.set(shortName(id), (used.get(shortName(id)) ?? 0) + 1);
+  return (id) => ((used.get(shortName(id)) ?? 1) > 1 || /^(Jr|Sr|I+)\.?$/.test(shortName(id)) ? nameOf(id) : shortName(id));
+}
+/** The broadcast desk of a career on the offers' rules (I439). */
+function airPanel(d: AirDecision): HTMLElement {
+  const g = game!, tv = d.tv, wk = g.world.week + 1, short = airNames(d), rc = renewalCount(tv, wk), prev = tv.episodes.at(-1);
+  const night = weekNights(calendarWeek(wk)).find((x) => x.card === 'loop');
+  const status = [!rc ? `Broadcast ${tv.episodes.length + 1}` : wk < rc.first ? `${nightLabel(rc.first, firstNight(rc.first))}–${nightLabel(rc.by, 'Sat')} · Need a ${score2(RENEW_BAR)} average` : null,
+    prev && prev.week === wk - 1 ? `Last week ${prev.audience.toFixed(1)}` : null];
+  const needs = rc && wk >= rc.first ? renewalLine(rc) : null;
+  // The town page's rule and the crowd it goes by: the last few ordinary nights there, or half the hall before the first.
+  const t = townById(d.offers.find((o) => o.reason === 'town')?.townId ?? ''), road = t ? townNights(t.id).filter((x) => x.n.kind === 'loop').slice(0, 4) : [];
+  const bv = lastBookerView?.week === wk ? lastBookerView.view : null;
+  return broadcastDesk({
+    level: level(), station: tv.station.name, need: RENEW_BAR, week: wk, c: C,
+    now: {
+      heat: (ids) => { const p = ids.length === 2 ? bv?.pairs.get(pairKeyOf(ids[0]!, ids[1]!)) : undefined; return !p?.program ? null : blind() ? feudGrade(p.estHeat) : p.estHeat.toFixed(2); },
+      power: (id) => { const r = lastOwnerView?.roster.find((x) => x.id === id); return r ? Math.round(r.starPower) : null; },
+    },
+    ...(t ? { town: { name: t.name, popularity: t.popularity, population: t.population, usual: road.length ? road.reduce((a, x) => a + x.n.attendance, 0) / road.length : t.capacity / 2 } } : {}),
+    offers: d.offers, proposal: d.proposal, why: d.why, draft: draftFor<AirDraft>(d.key, () => airStart(d.proposal, d.offers, tvFlagged(d)?.id)),
+    head: `${tv.station.name} · ${airNote(airSlot(null, false), nightLabel(wk, night?.day ?? firstNight(wk)), (night ? townAtIndex(g.world, night.townIndex)?.name : undefined) ?? null)}`,
+    status: h('div', { class: 'bc-phase' }, h('p', { id: 'broadcast-status' }, h('b', { id: 'broadcast-phase' }, tvPhase(tv, rc, wk)), status.filter(Boolean).map((x) => ` · ${x}`)), needs ? h('p', { id: 'broadcast-need' }, needs) : null),
+    nameOf: short, townName: townNameOf, tasteKnown: (id) => tasteKnown(level(), townNights(id).length), finishOf: (id) => finishIn(d.card, id),
+    bust: bustOf, room: sceneBackground('tv-parlor'), booker: { face: bookerFace(), name: bookerName() }, notice: airNotice, icon: ic('tv', 15),
+    set: (x) => setDraft(d.key, x), air: (air) => answer((a) => ({ ...a, air })),
+  });
+}
 /** The loop bout the owner marked Consider for TV this week, on the card the station tapes (the Channel 6 review). */
-function tvFlagged(d: BroadcastDecision): MatchBooking | undefined {
+function tvFlagged(d: BroadcastDecision | AirDecision): MatchBooking | undefined {
   const f = game!.tvFlag;
   return f && f.week === game!.world.week + 1 ? d.card.matches.find((m) => samePairs(m.wrestlers, f.pair)) : undefined;
 }
@@ -17121,7 +17194,8 @@ function tvConsider(pair: readonly [string, string], finish: FinishType | undefi
     } },
       ic('tv', 14), on ? `Considered for ${airName(tv)}` : `Consider for ${airName(tv)}`),
     h('p', { class: 'note', id: 'tv-consider-effect' }, on
-      ? `${finish ? `If it airs: ${airedFinish(finish)}` : bookers ? `If it airs with the booker's finish: ${airedFinish(bookers)}` : 'Choose a finish to see what airing it does.'} After the cards it starts on the broadcast desk as your pick, beside the booker's.`
+      ? g.world.tvRules ? 'After the cards, the broadcast desk opens on it if it’s right for the air.'
+      : `${finish ? `If it airs: ${airedFinish(finish)}` : bookers ? `If it airs with the booker's finish: ${airedFinish(bookers)}` : 'Choose a finish to see what airing it does.'} After the cards it starts on the broadcast desk as your pick, beside the booker's.`
       : `Mark it to start the broadcast desk on this bout after the cards.`));
 }
 /** The week whose broadcast fold the owner opened: it stays open while he picks in it. */

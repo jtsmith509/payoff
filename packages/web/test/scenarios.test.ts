@@ -617,6 +617,17 @@ describe('I418 · towns with tastes on a new career', () => {
   });
 });
 
+describe('I439 · the broadcast’s offers on a new career', () => {
+  it('gives both new drafts the offers, and leaves old drafts and the storylines on the pick they had', () => {
+    for (const def of [PROMOTION, SANDBOX]) {
+      const { world, drafted } = def.start(2, C, undefined, NEW_GAME);
+      expect(world.tvRules).toBe('offers-v1');
+      expect(def.start(2, C, { drafted }, { ...NEW_GAME, tvRules: undefined }).world).not.toHaveProperty('tvRules');
+    }
+    for (const def of [ROAD, FIRST, CHANNEL6, VACANT, SATURDAYS, BIDS]) expect(def.start(2, C, undefined, NEW_GAME).world).not.toHaveProperty('tvRules');
+  });
+});
+
 describe('I411 · the night decides on a new career', () => {
   it('opts in both new drafts and leaves old drafts and all storylines alone', () => {
     for (const def of [PROMOTION, SANDBOX]) {

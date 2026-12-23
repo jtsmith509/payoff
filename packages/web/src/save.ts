@@ -355,7 +355,8 @@ export function draftValueOk(key: string, v: unknown): boolean {
   }
   if (key === 'cards') return isObj(v) && cardOk(v.loop) && (v.big === undefined || cardOk(v.big));
   if (key.startsWith('renewal:')) return isObj(v) && isNum(v.guarantee) && isNum(v.points);
-  if (key === 'broadcast') return isObj(v) && strOrNull(v.matchId) && strOrNull(v.interview);
+  // The offers' desk (I439) keeps which one is open and the names chosen for each.
+  if (key === 'broadcast') return isObj(v) && ((strOrNull(v.matchId) && strOrNull(v.interview)) || (isStr(v.on) && isObj(v.names) && Object.values(v.names).every(isStr)));
   if (key.startsWith('recovery:')) {
     return isObj(v) && typeof v.storyAngle === 'boolean' && isNum(v.suspendWeeks) && typeof v.makeItRight === 'boolean' && typeof v.fire === 'boolean'
       && (v.verify === undefined || typeof v.verify === 'boolean');
@@ -413,6 +414,7 @@ export function rulesProblem(world: unknown): string | null {
   if (w.repeatRules !== undefined && w.repeatRules !== 'rotate-v1') return RULES_UNKNOWN;
   if (w.nightRules !== undefined && w.nightRules !== 'night-v1') return RULES_UNKNOWN;
   if (w.townRules !== undefined && w.townRules !== 'tastes-v1') return RULES_UNKNOWN;
+  if (w.tvRules !== undefined && w.tvRules !== 'offers-v1') return RULES_UNKNOWN;
   if (!(w.economy === undefined || (isObj(w.economy) && (ECONOMY_VERSIONS as readonly unknown[]).includes(w.economy.version)))) return ECONOMY_UNKNOWN;
   if (!['style', 'premises', 'presence', 'townMemory', 'styleFit', 'moves', 'admission', 'feuds', 'promos', 'promoEnds'].every((k) => v1(w[k])) || !settledKnown(w.settledMemory)) return RULES_UNKNOWN;
   if (!hallsKnown(w.halls)) return HALLS_UNKNOWN;

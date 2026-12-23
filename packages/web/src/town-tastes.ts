@@ -30,6 +30,11 @@ export function moreSeats(t: Pick<Town, 'popularity' | 'population' | 'capacity'
   return Math.max(0, Math.round(Math.min(t.capacity, (usual * fans(t.population, TOWN_HOT, c)) / fans(t.population, t.popularity, c)) - usual));
 }
 
+/** How many more would come out each night (fewer, below zero) if the town liked you this much more: the same rule, whatever the hall holds. */
+export function crowdFrom(t: Pick<Town, 'popularity' | 'population'>, usual: number, by: number, c: Constants): number {
+  return (usual * fans(t.population, t.popularity + by, c)) / fans(t.population, t.popularity, c) - usual;
+}
+
 /** What winning the town over is worth. A warm town a handful short is nearly won. */
 export function moreLine(t: Pick<Town, 'popularity' | 'population' | 'capacity'>, usual: number, c: Constants): string | null {
   const more = moreSeats(t, usual, c);

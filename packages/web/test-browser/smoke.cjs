@@ -1154,6 +1154,27 @@ async function scratchRun(page, { guide = false, seed, level } = {}) {
   await page.waitForSelector('#confirm-owner', { timeout: 60000 });
   if (await page.$('#intro-close')) await page.click('#intro-close');
 }
+/** The broadcast desk (I439), checks 1080 to 1099: a new career played ahead to Channel 6's offer, the offer taken, and on
+ * to the week of the first broadcast, its cards made as the booker has them, with the desk open. */
+async function toBroadcast(page, opts) {
+  await scratchRun(page, { seed: 3, ...opts });
+  await playAheadTo(page, null, '#recap-accept');
+  await page.click('#recap-accept');
+  await page.waitForFunction(() => /Played \d+ weeks?/.test(document.querySelector('#recap')?.textContent ?? '') && !document.querySelector('#recap-accept'), null, { timeout: 240000 });
+  for (let k = 0; k < 6 && !/first broadcast/.test(await page.textContent('#recap')); k++) await playAheadTo(page, null, '#recap');
+  await toWeek(page); await takeRenewals(page);
+  if (await page.$('#office-change')) { await page.click('#office-change'); await page.waitForSelector('#confirm-owner'); }
+  await page.click('#confirm-owner');
+  await toAir(page);
+}
+/** From the cards to the broadcast desk, everything as the booker has it. */
+async function toAir(page) {
+  for (let k = 0; k < 8; k++) {
+    await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #call-lock', { timeout: 120000 });
+    if (await page.$('#broadcast-air')) return;
+    if (await page.$('#refusal-card')) await page.click('button[id^="refusal-"].suggested'); else await runCards(page);
+  }
+}
 /** Towns with tastes (I418), checks 850 to 879: each career deals its five towns a love and a hate, and the booker can be set on one. */
 const TOWNS = ['T-A', 'T-B', 'T-C', 'T-D', 'T-E'];
 const wordsAt = (page, sel) => page.evaluate((x) => document.querySelector(x)?.textContent.replace(/\s+/g, ' ').trim() ?? null, sel);
@@ -30801,6 +30822,112 @@ async function webkitOffice(browser) {
       await page.isVisible('#tables-compact[aria-pressed=true]') && /until you reload/.test(await page.textContent('#settings [role=status]')) &&
       !errors.length, 'A full store keeps focus, text size and table spacing until reload');
     await ctx.close();
+  }
+  // 1080. The broadcast desk (I439): a new career's first broadcast has an offer for each reason to be on, one large measure
+  // on each, and the booker's pick open with its button ready. Choosing another takes two presses, and the receipt says it.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await toBroadcast(page);
+    const read = () => page.evaluate(() => ({ offers: [...document.querySelectorAll('.ad-offer')].map((o) => ({ id: o.id, on: o.classList.contains('on'), large: o.querySelectorAll('.ad-main b').length, value: o.querySelector('.ad-main b')?.textContent, his: !!o.querySelector('.ad-his'), odds: o.querySelector('.ad-odds')?.textContent ?? '' })),
+      buttons: document.querySelectorAll('#broadcast button.primary').length, rows: [...document.querySelectorAll('#broadcast-does .rb')].map((r) => [r.querySelector('.rb-name').firstChild.textContent, r.classList.contains('main'), !!r.querySelector('.rb-range')]),
+      set: document.querySelector('.ad-caption')?.textContent, faces: document.querySelectorAll('.ad-tube > span').length, advice: document.querySelector('#broadcast-advice')?.textContent, need: document.querySelector('#broadcast-status')?.textContent }));
+    const first = await read(), his = first.offers.find((o) => o.his), other = first.offers.find((o) => !o.on);
+    await page.click(`#air-pick-${other.id.replace('air-', '')}`);
+    const then = await read();
+    await page.click('#broadcast-air');
+    await page.waitForSelector('#receipt');
+    const row = await page.$$eval('#receipt li', (ls) => ls.map((l) => l.textContent.replace(/\s+/g, ' ')).find((t) => /broadcast|Channel 6/i.test(t)) ?? '');
+    const s = await saved(page);
+    await ctx.close();
+    check(first.offers.length >= 2 && first.offers.length <= 5 && first.offers.every((o) => o.large === 1 && /\d/.test(o.value) && /^\d+ in \d+ it/.test(o.odds)) && first.buttons === 1 && his?.on && first.offers.filter((o) => o.on).length === 1
+      && first.rows.length === 5 && first.rows.filter((r) => r[1]).length === 1 && first.rows.filter((r) => r[2]).length >= 2 && first.faces >= 1 && /booker/.test(first.advice) && /20\.50/.test(first.need)
+      && then.offers.find((o) => o.id === other.id).on && then.set !== first.set && then.rows.find((r) => r[1])[0] !== first.rows.find((r) => r[1])[0]
+      && `air-${s.answers.air?.reason}` === other.id && row.length > 12 && !errors.length,
+      `the first broadcast: ${first.offers.length} offers (${first.offers.map((o) => `${o.id} ${o.value}, ${o.odds}`).join('; ')}), the booker's open, and choosing another takes two presses (${row})${errors.length ? ` errors: ${errors[0]}` : ''}`);
+  }
+  // 1081. Swap names (I439) changes the names, what's expected and the set, and a reload keeps it. Going back to change the
+  // cards keeps an offer that still fits; one that doesn't is asked again, with the reason.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await toBroadcast(page);
+    const look = () => page.evaluate(() => ({ set: document.querySelector('.ad-caption')?.textContent, value: document.querySelector('.ad-offer.on .ad-main b')?.textContent, who: document.querySelector('.ad-offer.on .ad-who')?.textContent, on: document.querySelector('.ad-offer.on')?.id }));
+    let was = null;
+    for (const id of await page.$$eval('.ad-offer', (os) => os.map((o) => o.id.replace('air-', '')))) { await page.click(`#air-pick-${id}`); if (await page.$(`#air-swap-${id}`)) { was = await look(); await page.click(`#air-swap-${id}`); break; } }
+    const swapped = await look();
+    await page.waitForTimeout(400);
+    await page.reload();
+    await continueRun(page);
+    await page.toStep('#broadcast');
+    const back = await look();
+    // The other man wins the main event: a match picked for its winner no longer fits, and the audience's match does.
+    const change = async () => {
+      await page.click('#revise-cards');
+      await page.waitForSelector('#approve-run:not([hidden])');
+      const main = await page.$$eval('button[id^="loop-C"][id$="-row"]', (bs) => `#${bs.find((b) => /^Main event/.test(b.textContent)).id.replace(/-row$/, '')}`);
+      await page.click(`${main}-change`);
+      await page.selectOption(`${main}-winner`, await page.$eval(`${main}-winner`, (e) => [...e.options].find((o) => o.value !== e.value).value));
+      const says = await page.evaluate(() => document.querySelector('#approve-run').textContent.replace(/\s+/g, ' ').trim());
+      await page.click('#approve-run');
+      await page.waitForSelector('#broadcast-air, #run-week, #results-continue');
+      return page.evaluate((said) => ({ says: said, asked: !!document.querySelector('#broadcast-air'), notice: document.querySelector('#broadcast-notice')?.textContent ?? '' }), says);
+    };
+    const star = await page.evaluate(() => document.querySelector('#air-star .ad-who')?.textContent ?? '');
+    await page.click('#air-pick-star'); await page.click('#broadcast-air'); await page.waitForSelector('#run-week');
+    const lost = await change();
+    await page.click('#air-pick-audience'); await page.click('#broadcast-air'); await page.waitForSelector('#run-week');
+    await page.click('#revise-broadcast'); await page.waitForSelector('#broadcast');
+    const reopened = await look();
+    await page.click('#broadcast-air'); await page.waitForSelector('#run-week');
+    const kept = await change(), aired = (await saved(page)).world.tv.episodes.at(-1)?.offer?.reason;
+    await ctx.close();
+    check(was && swapped.on === was.on && swapped.who !== was.who && swapped.set !== was.set && back.on === swapped.on && back.who === swapped.who
+      && / vs /.test(star) && lost.asked && /Broadcast next/.test(lost.says) && /can’t put on/.test(lost.notice)
+      && reopened.on === 'air-audience' && !kept.asked && /run/i.test(kept.says) && !/Broadcast next/.test(kept.says) && aired === 'audience' && !errors.length,
+      `Swap names: ${was?.who} (${was?.value}) to ${swapped.who} (${swapped.value}), kept over a reload (${back.who}); changed cards ask again for "${star}" (${lost.says}: ${lost.notice}) and keep the audience's match (${kept.says}, ${aired} aired)${errors.length ? ` errors: ${errors[0]}` : ''}`);
+  }
+  // 1086. What each level sees (I439): Champion no range, odds or reason anywhere on the desk, only what each offer is for;
+  // Jobber and Veteran all three.
+  {
+    const seen = {};
+    for (const level of ['easy', 'hard']) {
+      const { ctx, page, errors } = await fresh(browser);
+      await toBroadcast(page, { level });
+      const texts = [];
+      for (const id of await page.$$eval('.ad-offer', (os) => os.map((o) => o.id.replace('air-', '')))) { await page.click(`#air-pick-${id}`); texts.push(await page.evaluate(() => document.querySelector('#broadcast').innerText + document.querySelector('.ad-story.on-card').textContent)); }
+      seen[level] = { text: texts.join('\n'), bars: await page.$$eval('.rb-range', (r) => r.length), moved: await page.$$eval('.ad-moved', (r) => r.length), errors };
+      await ctx.close();
+    }
+    const range = /[+−-]?\d[\d,.]*%? to [+−]?\d/, odds = /\d+ in \d+ it/;
+    const told = seen.hard.text.match(/They (can|look)[^.\n]*|on television[^.\n]*tonight/g);
+    check(range.test(seen.easy.text) && odds.test(seen.easy.text) && seen.easy.bars > 0 && !range.test(seen.hard.text) && !odds.test(seen.hard.text) && !/Also:/.test(seen.hard.text) && seen.hard.bars === 0 && !told && /What it’s for/i.test(seen.hard.text)
+      && !seen.easy.errors.length && !seen.hard.errors.length, `Champion's desk shows no range, odds or reason (${JSON.stringify(told)}), and Jobber's shows them: ${seen.hard.text.slice(0, 700).replace(/\n+/g, ' | ')}`);
+  }
+  // 1087. The desk fits (I439): no sideways scroll at 320, 390 and 1280 px, nothing cut off, the button in reach on a phone,
+  // and the keyboard picks, swaps and airs with the focus in sight.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await toBroadcast(page);
+    const fits = [];
+    for (const [width, height] of [[320, 640], [390, 844], [1280, 900]]) {
+      await page.setViewportSize({ width, height });
+      await page.waitForTimeout(200);
+      fits.push(await page.evaluate(() => { const d = document.querySelector('#broadcast'), box = d.getBoundingClientRect(), go = document.querySelector('#broadcast-air').getBoundingClientRect();
+        const out = [...d.querySelectorAll('h4, p, b, button, .rb-value, .rb-name')].filter((e) => e.offsetParent && !e.closest('.visually-hidden') && (!e.querySelector('.visually-hidden') && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline' || e.getBoundingClientRect().right > box.right + 3)).map((e) => e.textContent.slice(0, 30));
+        return { side: document.documentElement.scrollWidth > window.innerWidth, inner: d.scrollWidth > d.clientWidth + 1, out, button: go.height >= 44 && (window.innerWidth > 700 || (go.top > 0 && go.bottom <= window.innerHeight)), taps: [...d.querySelectorAll('.ad-swap')].every((b) => b.getBoundingClientRect().height >= 44) }; }));
+    }
+    const at = () => page.evaluate(() => { const e = document.activeElement, s = getComputedStyle(e, '::after'), o = getComputedStyle(e); return { id: e.id, ring: s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2 || o.outlineStyle !== 'none' && parseFloat(o.outlineWidth) >= 2 }; });
+    const last = await page.$$eval('.ad-offer h4 button', (bs) => bs.at(-1).id);
+    await page.evaluate(() => document.querySelector('.ad-offer h4 button').focus());
+    const path = [];
+    for (let k = 0; k < 9 && path.at(-1)?.id !== last; k++) { await page.keyboard.press('Tab'); path.push(await at()); }
+    await page.keyboard.press('Enter');
+    const picked = await page.evaluate(() => ({ on: document.querySelector('.ad-offer.on')?.id, focus: document.activeElement.id }));
+    for (let k = 0; k < 4 && path.at(-1)?.id !== 'broadcast-air'; k++) { await page.keyboard.press('Tab'); path.push(await at()); }
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('#run-week', { timeout: 20000 });
+    await ctx.close();
+    check(fits.every((f) => !f.side && !f.inner && !f.out.length && f.button && f.taps) && path.every((x) => x.ring) && `air-pick-${picked.on?.replace('air-', '')}` === last && picked.focus === last && !errors.length,
+      `the desk fits at 320, 390 and 1280 (${JSON.stringify(fits)}) and the keyboard works it (${path.map((x) => x.id + (x.ring ? '' : ' no ring')).join(', ')}; ${JSON.stringify(picked)})${errors.length ? ` errors: ${errors[0]}` : ''}`);
   }
 
   await browser.close();
