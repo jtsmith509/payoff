@@ -1,6 +1,6 @@
 # Towns with tastes: visible change over time (sameness step 6)
 
-**Status:** written for the owner's approval (2026-12-23). Nothing is built. Version 285, I418 and browser checks 850–879 are reserved for it.
+**Status:** approved by the owner on 2026-12-23. Nothing is built yet. [The plan](../plans/2026-12-23-town-tastes.md) takes it as Version 285, I418 and browser checks 850–879.
 
 Backlog 123, step 6. The owner's choices in conversation on 2026-12-23: "Towns with tastes", a different set in every world, "Love and hate" (one of each per town), and "You be able to tell the booker which town to win over." Everything marked *my call* is the designer's proposal and the owner can change it.
 
