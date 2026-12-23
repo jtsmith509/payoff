@@ -1,6 +1,6 @@
 # The night decides: match times and stipulations (sameness step 5)
 
-**Status:** draft for the owner's approval. Version 278, I411 and browser checks 765–784 are reserved for it.
+**Status:** approved by the owner (2026-12-23). Plan: [`2026-12-23-night-decides.md`](../plans/2026-12-23-night-decides.md). Version 278, I411 and browser checks 765–784 are reserved for it.
 
 Backlog 123, step 5. The owner made three choices in conversation on 2026-12-23: "The night decides" (over a crowd that remembers formats), "One roll for both" (over a separate clock or named incidents) and "The booker tells me" (over a sharper critic). Everything marked *my call* is the designer's proposal and the owner can change it.
 
