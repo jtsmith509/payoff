@@ -1498,7 +1498,7 @@ The owner, on the roster's averages (Opening, Current, Change): "This Opening an
 
 ### 139. A living talent market, and a share of the gate you set (raised 2026-12-23)
 
-**Status:** the owner picked the living market on 2026-12-23. [The design](superpowers/specs/2026-12-23-talent-market-design.md) is written and waits for approval. It takes over the wider market in 88.
+**Status:** the owner picked the living market on 2026-12-23. They approved [the design](superpowers/specs/2026-12-23-talent-market-design.md) the same day. Release 1, the market and names that draw, has [a plan](superpowers/plans/2026-12-23-living-market.md) as Version 295. Release 2, the share of the gate, is Version 296 and gets its own. It takes over the wider market in 88.
 
 **What the owner asked for**
 - Hiring and firing from day 1.
@@ -1599,7 +1599,7 @@ Talk is the best grade to have for everything. Ring is worth the least money.
 - **Backgrounds to add, for both divisions:** college and club wrestling, football, boxing, strength shows and weightlifting, circus tumbling, the carnival's wrestling tent, shot put and discus, swimming, gymnastics, softball, rodeo. Military service stays out, as in every bio. The everyday trades stay, as the largest share.
 - **A background means something.** An amateur champion leans toward Ring. A strongman leans toward size and Look. A carnival hand leans toward Talk. A tumbler flies. It leans and never decides, so a poor one still turns up.
 - **Never a copy.** Every wrestler is invented. No bio may put together two or more details that point to one real wrestler, such as an act, a college, a hometown and a famous match. No real names, teams or schools, and no nationality or race played as a gimmick.
-- **How it gets written:** [a brief for Gemini](writing/ATHLETES-BRIEF.md), twenty-four bios tagged by background, division and size. The tags let the design connect a background to the grades later.
+- **How it gets written:** [a brief for Gemini](writing/ATHLETES-BRIEF.md), twenty-four bios tagged by background, division and size. The first twelve are [edited and kept](writing/ATHLETES.txt). The tags let the design connect a background to the grades later.
 
 **To measure before choosing numbers:** whether three or more kinds of roster can each win, and that no one grade is always the best buy.
 

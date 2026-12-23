@@ -1,6 +1,6 @@
 # A living talent market, names that draw, and a share of the gate you set
 
-**Status:** draft for the owner's approval, 2026-12-23. Nothing is built.
+**Status:** approved by the owner on 2026-12-23. Release 1 has [a plan](../plans/2026-12-23-living-market.md). Nothing is built.
 
 Backlog 139. The owner picked the living market on 2026-12-23 ("Design a living market"). Everything marked *my call* is the release owner's choice, open to change.
 
