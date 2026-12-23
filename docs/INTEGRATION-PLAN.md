@@ -126,7 +126,9 @@ The release owner edits this table. Everyone else reads it.
 | [Q9 · Stop the writing repeating itself](queue/Q9-no-repeats.md) (BACKLOG 129) | 283 | I416 | 830–839 |
 | [Q10 · Inked heads in the finish pictures](queue/Q10-finish-heads.md) (BACKLOG 126) | 284 | I417 | 840–849 |
 | [Towns with tastes](superpowers/specs/2026-12-23-town-tastes-design.md) (BACKLOG 123 step 6, Review 23) | 285 | I418 | 850–879 |
-| Next free | 286 | I419 | 880 onward |
+| [Q11 · The booker says one thing at a time](queue/Q11-one-booker.md) (BACKLOG 78, 91) | 286 | I419 | 880–889 |
+| [Q12 · Keyboard play in a short window](queue/Q12-keyboard-short-window.md) (BACKLOG 61) | 287 | I420 | 890–899 |
+| Next free | 288 | I421 | 900 onward |
 
 ## Shared files
 
