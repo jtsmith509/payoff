@@ -52,7 +52,7 @@ These cover the twenty-four situations that lead the paper most often, from [the
 
 Every one is filled in from a promotion the game has played. The names, scores, houses and dates are real results. Only the remarks are the editor's.
 
-**How it was checked.** A script played 40 new promotions for a year each and filled in every story wherever it fits. That made 6,219. A second script recounted the scores, streaks and records in 2,408 of them, from the saved results, and found none wrong. The rest I checked by reading examples. [The scripts](../../design/stories/README.md) are kept.
+**How it was checked.** A script played 40 new promotions for a year each and filled in every story wherever it fits. That made 6,213. A second script recounted the scores, streaks and records in 2,408 of them, from the saved results, and found none wrong. The rest I checked by reading examples. [The scripts](../../design/stories/README.md) are kept.
 
 **How far they go.** With one story a week, and no situation twice in six weeks, these would lead the paper in 91% of weeks. That means some come back: the most any one ran in a single year was five times. Stopping that takes about 140 in all, which is the job after the blind trial.
 
