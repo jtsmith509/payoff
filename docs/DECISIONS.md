@@ -6032,6 +6032,12 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 - The page supplies one typed object before the first render. The boards read the current game and selections through its accessors. The table keeps its sort, filters, search and Show more state across screen changes.
 - The browser checks, simulation and saved games stay as they were. Q25 has the Free agents page.
 
+**I457 (2026-12-23). Split the page file, part 4 (Version 324, Q65).** Page structure only. No change to the controls, words, forecasts, engine or saves.
+
+- Moved Free agents, Roster, the Talent File, Pick wrestlers and Matchups to separate modules in `screens/`. The two Talent tabs use the existing shared table. The file keeps the opening and current comparison, draft terms and results ledger together.
+- The page connects live state once through `BoardPage`. The two booking views share one set of roster, slot and projection inputs. The builder still owns booking the pair and editing a slot.
+- *Checks:* [the Q65 report](queue/reports/Q65.md) records page sizes and the screenshot comparison at 390 and 1280 px. Kept the browser suite unchanged, including checks 342, 366, 482, 648–649, 830, 941, 970–972, 1142, 1190, 1200, 1210 and 1220–1221.
+
 **I444 (2026-12-23). Close the small gaps (Version 311, D181, BACKLOG 55).** Page only. No new save fields or simulation changes.
 
 - *Saves.* Once a week has run, the bar uses the confirmed week's number and stage. A failed write keeps its warning. Each Load Game row opens with the promotion, scenario, date and stage. The selected file carries Export save beside Import save. An empty list still offers Import.
