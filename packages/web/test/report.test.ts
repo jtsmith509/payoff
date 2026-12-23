@@ -528,10 +528,18 @@ describe('the pile, newest first (the final review)', () => {
 });
 
 describe('loser leaves town on the page (D207)', () => {
+  const ev = (type: string, participants: string[], payload: Record<string, unknown>, week = 40) => ({ id: 'E', week, day: 'Sat', townId: 'T', showId: 'S', phase: 'night', type, participants, payload } as unknown as SimEvent);
+  it('gives no return beyond the last paper, but keeps a return on the last Saturday', async () => {
+    const { townLines } = await import('../src/report');
+    const [x, y] = Object.keys(start.wrestlers) as [string, string];
+    const left = ev('left_town', [x, y], { wrestlerId: x, winnerId: y, returnWeek: 51 }, 38);
+    const lead = `${nameIn(start, x)} leaves town after the loss to ${nameIn(start, y)}`;
+    expect(townLines(start, [left], 38)).toEqual([lead + ', out for the rest of the season.']);
+    expect(townLines(start, [left], 51)).toEqual([lead + ', back week 51.']);
+  });
   it('says who left, when they are back, and who came back', async () => {
     const { townLines, backWeek } = await import('../src/report');
     const [x, y] = Object.keys(start.wrestlers) as [string, string];
-    const ev = (type: string, participants: string[], payload: Record<string, unknown>) => ({ id: 'E', week: 40, day: 'Sat', townId: 'T', showId: 'S', phase: 'night', type, participants, payload } as unknown as SimEvent);
     const left = ev('left_town', [x, y], { matchId: 'M', wrestlerId: x, winnerId: y, weeks: 12, returnWeek: 53 });
     const back = ev('returned', [y], {});
     expect(townLines(start, [left, back])).toEqual([

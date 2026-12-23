@@ -1854,7 +1854,7 @@ Related: the owner also wants to see whether the broadcast offers' cards can be 
 
 ### 156. Six things the last two playtests found (raised 2026-12-23)
 
-**Status:** queued as [Q85](queue/Q85-first-hour-fixes.md), Version 331.
+**Status:** fixed on [Q85](queue/reports/Q85.md) for review in Version 331 (I464).
 
 From [the first hour, by three newcomers](queue/reports/Q81.md) and [the Version 325 playtest](queue/reports/play-325.md).
 

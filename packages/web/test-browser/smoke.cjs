@@ -29413,7 +29413,7 @@ async function webkitOffice(browser) {
           const get = s => document.querySelector(s);
           const w = get('#step-winner .step-opt:has(.booker-call)'), f = get('#step-finish .step-opt:has(.booker-call)');
           return { winner: w?.querySelector('b')?.textContent, finish: f?.id, winnerLine: get('#step-winner .booker-why')?.textContent,
-            finishLine: get('#step-finish .booker-why')?.textContent, quote: get('#booking-intro .intro-stakes')?.textContent, why: get('#call-why')?.textContent };
+            finishLine: get('#step-finish .booker-why span')?.textContent, quote: get('#booking-intro .intro-stakes')?.textContent, why: get('#call-why')?.textContent };
         });
         const draw = seed === 13 && week !== 8;
         const expected = draw ? 'draw' : week === 1 ? 'dq' : 'clean';
@@ -33269,6 +33269,125 @@ async function webkitOffice(browser) {
     check(books.length === 1 && books[0].includes('Weeks 40–41, 1952') && rows.length === 3
       && rows.every(r => r.includes('★') && !/NaN|undefined/.test(r)) && headers.join() === 'Matches,Avg. crowd,Avg. rating'
       && !errors.length, 'Older reports keep every recorded figure ' + JSON.stringify({ books, headers, rows, errors }));
+    await ctx.close();
+  }
+
+  // 1340. One call stays one change when Stan fits the rest. The next paper compares only the four forecast houses.
+  for (const [seed, level, width, winner, next, avg, price] of [[2, 'easy', 1280, 'Oakes', 'Tully', '882', 150], [46, 'standard', 390, 'Zane', 'Bud Maddox', '756', 125]]) {
+    const { ctx, page, errors } = await fresh(browser, null, { touch: width === 390 });
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 800 });
+    await page.click('#new-game');
+    await page.click('label[for="difficulty-' + level + '"]');
+    await page.click('#advanced summary');
+    if (seed === 46) await page.click('label[for="feature-style-feud"]');
+    await page.fill('#seed', String(seed));
+    await page.click('#start-promotion');
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await pickPrice(page, '#price', price);
+    const call = async (who, finish) => {
+      await page.click('#confirm-owner');
+      await page.waitForSelector('#call-lock');
+      await page.click('#step-winner .step-opt:has-text("' + who + '")');
+      await page.click('#finish-' + finish);
+      await page.click('#call-lock');
+    };
+    await call(winner, seed === 2 ? 'clean' : 'dq');
+    if (seed === 2) {
+      await page.raw.click('#week-list-summary');
+      const changes = await page.locator('#week-list').innerText();
+      check(/This week: 1 bout\b/.test(changes) && /Stan.*books the other 5 bouts/.test(changes) && /30 min → 20 min/.test(changes.split('Stan Colter books').at(-1)),
+        'Stan gets credit for fitting the other five bouts around one call · ' + changes);
+      await page.raw.click('#week-list-summary');
+    }
+    await finishWeek(page);
+    await call(next, seed === 2 ? 'dq' : 'clean');
+    await page.click('#approve-run');
+    await page.waitForSelector('#courier-call', { timeout: 60000 });
+    const paper = await page.locator('#courier-call').innerText();
+    check(paper.includes('drew ' + avg) && /Port Quinlan drew 4,000/.test(paper) && !errors.length,
+      'The four forecast houses and the first Port Quinlan gate are separate · ' + paper);
+    await ctx.close();
+  }
+
+  // 1341. A Champion can change a draw and return to it without mistaking the booker's proposed result for the call.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.click('#new-game');
+    await page.click('label[for="difficulty-hard"]');
+    await page.click('#advanced summary');
+    await page.click('label[for="roster-style-develop"]');
+    await page.fill('#seed', '79');
+    await page.click('#start-promotion');
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    for (const price of [200, 150]) {
+      await pickPrice(page, '#price', price);
+      await page.click('#confirm-owner');
+      await page.waitForSelector('#call-lock');
+      for (const pick of price === 200 ? ['draw', 'clean', 'draw'] : ['clean']) {
+        await page.click('#finish-' + pick);
+        if (pick === 'clean') await page.click('#step-winner .step-opt:has-text("Kowalski")');
+        const line = await page.locator('#step-finish .booker-why').innerText();
+        check(/Irv.*Kowalski wins by DQ/.test(line) && await page.locator('#finish-' + pick).getAttribute('aria-pressed') === 'true' && !errors.length,
+          'Irv owns the DQ proposal beside the selected ' + pick + ' · ' + line);
+      }
+      if (price === 200) {
+        await page.click('#call-lock');
+        await finishWeek(page);
+      }
+    }
+    await ctx.close();
+  }
+
+  // 1342. On the last night of Channel 6 the shortlist, the speakers and the full bill promise no more tickets.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#playtests summary');
+    await page.click('#playtest-open-c6-w38');
+    await page.waitForSelector('#price-goal', { timeout: 240000 });
+    await page.click('#confirm-owner');
+    await runCards(page);
+    await page.waitForSelector('#broadcast-air', { timeout: 60000 });
+    await page.click('#bc-option-talk');
+    const desk = await page.locator('#broadcast').textContent();
+    const pitch = await page.locator('#bc-option-talk').innerText();
+    check(/reaches no paid date/.test(desk) && /net income/.test(pitch) && /audience/i.test(pitch) &&
+      !/sells |pay less|pay as much|later gates|toward their rematch/i.test(desk) && !errors.length,
+      'The last broadcast still earns its fee and draws viewers without offering to sell tickets · ' + pitch);
+    await ctx.close();
+  }
+
+  // 1343. A narrow Play ahead recap wraps the date before the sign on a loss. Check the rendered lines.
+  {
+    const { ctx, page, errors } = await fresh(browser, null, { touch: true });
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.click('#new-game');
+    await page.click('#scenario-channel-6');
+    await page.click('#difficulty-hard');
+    await page.click('#advanced summary');
+    await page.fill('#seed', '149');
+    await page.click('#start-scenario');
+    await championPlay1(page);
+    await playAheadTo(page, 'Week 13 ', '#recap');
+    const money = await page.evaluate(() => {
+      const cells = [...document.querySelectorAll('#recap td.num, #recap + .scroll td.num')];
+      return cells.map(cell => {
+        const range = document.createRange();
+        range.selectNodeContents(cell);
+        const box = cell.closest('table').getBoundingClientRect();
+        const amount = range.getClientRects().length === 1;
+        const date = cell.parentElement.cells[0].firstChild;
+        range.setStart(date, 0);
+        range.setEnd(date, 4);
+        return { value: cell.textContent, fits: amount && range.getClientRects().length === 1 && box.left >= 0 && box.right <= window.innerWidth };
+      });
+    });
+    check(money.some(c => /^−\$[\d,]+,\d{3}/.test(c.value)) && money.every(c => c.fits) && !errors.length,
+      'Every sign stays with its amount on a 320 px phone · ' + JSON.stringify(money.slice(0, 8)));
     await ctx.close();
   }
 

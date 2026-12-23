@@ -6465,3 +6465,13 @@ A station review with no counting shows is an early look. In the deciding week t
 - An open feud uses only meetings since that feud began. Compare the first and last two matches, or the first and latest below four. A single match stands alone. Each appearance contributes its house and the critic’s rating. Heat is the booker’s estimate at the close of the last week in each group. On Champion keep the letter grade and the critic’s stars and leave out crowds.
 - Reuse the roster table and subtract the rounded readings. Earlier careers can use billed names without IDs. Mark inherited openings as the first on file. Leave an unknown figure blank with a dash and omit a measure missing on both sides.
 - *Checks.* `books-feud-comparison.test.ts` covers weekly and annual windows, gaps, restarts, single matches, old papers, rounding and grades. Browser 1330 checks both tables against the saved weeks after reload, 1331 checks Champion on phones and 1332 opens a 0.63.0 career.
+
+**I464 (2026-12-23). Six corrections from the first hour and Channel 6 (Version 331, Q85, backlog 156).** Page only. No change to the engine, attendance, bookings, prices, broadcast results or return dates.
+
+- The call records the town IDs in the road forecast. The Courier averages the matching houses before rounding, then gives each other town its own attendance. A call saved without those IDs keeps the old sentence. Champion still gives no counts.
+- On Champion the proposal under the finish choices names the booker or the plan. When a call changes lengths underneath, keep those bookings with the booker. This week lists the adjusted lengths after the booker’s name. A later edit by the player counts as a choice.
+- On the last broadcast of a fixed story the older desk describes the audience and fee. There is no later paid date. A continuing promotion can still sell tickets across New Year.
+- Both Play ahead recaps share one table. The date and heading can wrap. Each signed amount stays together.
+- If Loser leaves town runs past the last week of a story, the paper and its copy in the Books say the wrestler is out for the rest of the season. A return in the last week still has a date.
+
+*Checks.* Unit tests in `call-lead`, `week-list` and `report`. Browser 1340–1343 cover two forecasts, one call with three adjustments, switching finishes and calling again, the last broadcast and the 320 px recap. Check 880 still compares the quoted finish with the marked proposal, excluding the new attribution.

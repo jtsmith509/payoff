@@ -11,6 +11,17 @@ const rec: CallRecord = { week: 2, which: 'loop', a: 'Condor', b: 'Tully', winne
 const out: CallOutcome = { winner: 'Condor', finish: 'clean', crowd: 2140, heatAfter: 1.6, ended: false };
 
 describe('callLead', () => {
+  it('sets the forecast against just its towns, and keeps the old line without a record of coverage', () => {
+    const nights = [4000, 1732, 934, 633, 227].map((attendance, i) => ({
+      town: i ? 'Road ' + i : 'Port Quinlan', townId: String(i), attendance,
+    }));
+    const outcome = { ...out, crowd: 1505.2, nights };
+    const crowd = { lo: 575, hi: 700 };
+    const current = { ...rec, crowd: { ...crowd, towns: ['1', '2', '3', '4'] } };
+    expect(callLead(current, outcome, words)[1]).toBe('Forecast 575–700 a night in 4 towns. They drew 882 a night. Port Quinlan drew 4,000.');
+    expect(callLead({ ...rec, crowd }, outcome, words)[1]).toBe('Forecast 575–700 a night; they drew 1,505.');
+    expect(callLead({ ...current, level: 'hard' }, outcome, words).join(' ')).not.toMatch(/Port Quinlan|4,000/);
+  });
   it('says the call, the result, the forecast against the house and the heat on Easy', () => {
     expect(callLead(rec, out, words)).toEqual([
       'You called Condor over Tully clean. Condor won.',
