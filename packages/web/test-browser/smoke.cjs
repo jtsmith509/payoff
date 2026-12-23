@@ -8641,7 +8641,7 @@ async function webkitOffice(browser) {
       && /^Saturday's ceiling at \$[\d.]+: \$[\d,]+ from [\d,]+ seats · target \$9,500\. A sellout falls short at this price\.$/.test(low)
       && /^Saturday's ceiling at \$[\d.]+: \$[\d,]+ from [\d,]+ seats · target \$9,500 · [\d,]+ paid needed\.$/.test(high)
       && ladder === 'To make $9,500: $2.50 needs 3,800 paid · $2.75 needs 3,455 paid · $3.00 needs 3,167 paid.'
-      && /^Last visits: [A-Z][\w .']+ [\d,]+ of [\d,]+ at \$\d+\.\d\d \(week \d+\)( · [A-Z][\w .']+ [\d,]+ of [\d,]+ at \$\d+\.\d\d \(week \d+\))*\.$/.test(road) && errors.length === 0,
+      && /^Last road shows: [A-Z][\w .']+ [\d,]+ of [\d,]+ at \$\d+\.\d\d \(week \d+\)( · [A-Z][\w .']+ [\d,]+ of [\d,]+ at \$\d+\.\d\d \(week \d+\))*\.$/.test(road) && errors.length === 0,
       `Channel 6's numbers: one renewal count on the desk, the Office and the Books, auditions apart; September's ceiling and paid house at the price, the prices that make it and the road's last visits (${JSON.stringify({ desk, goal, books, low, high, ladder, road, errors })})`);
     await ctx.close();
   }
@@ -30251,6 +30251,60 @@ async function webkitOffice(browser) {
     const t = tried.at(-1);
     check(t.loves === 'heels' && t.town === 'Millbrook' && !!t.says && !!t.main && !(t.says.includes(t.a) && t.says.includes(t.b)) && errors.length === 0,
       `861. The booker takes no credit for the match your own storyline put on (${JSON.stringify(tried)}, ${errors})`);
+    await ctx.close();
+  }
+
+  // 1100. A town with a big Saturday since its last road show is compared with that road show by name (the towns playtest: a
+  // Monday that beat Saturday's house was said to have fallen "since last visit"), and a town without one keeps its last visit.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 23, level: 'easy' });
+    let at = null;
+    for (let k = 0; k < 6 && !at; k++) {
+      await townCards(page);
+      // As `finishWeek`, stopping on the paper.
+      for (let j = 0; j < 14; j++) {
+        await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #call-lock, #run-week, #results-continue', { timeout: 120000 });
+        if (await page.$('#results-continue')) break;
+        if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested'); continue; }
+        if (await page.$('#broadcast-air')) { await page.click('#broadcast-air'); continue; }
+        if (await page.$('#run-week')) { await page.click('#run-week'); continue; }
+        await runCards(page);
+      }
+      at = await page.evaluate(() => {
+        const s = JSON.parse(localStorage.getItem('payoff-road-to-december')), rs = s.reports, r = rs.at(-1), before = rs.slice(0, -1);
+        const big = before.at(-1)?.nights.find((n) => n.kind !== 'loop'), now = big && r.nights.find((n) => n.kind === 'loop' && n.town === big.town);
+        if (!now) return null;
+        const road = [...before].reverse().map((x) => x.nights.find((n) => n.kind === 'loop' && n.town === big.town)).find(Boolean);
+        const main = road.matches.find((m) => m.slot === 'main');
+        return { town: big.town, now: now.attendance, sat: big.attendance, road: road.attendance, names: [main.a, main.b], day: now.day, other: r.nights.find((n) => n.kind === 'loop' && n.town !== big.town).day };
+      });
+      if (!at) { await page.click('#results-continue'); await page.waitForSelector('#confirm-owner', { timeout: 120000 }); }
+    }
+    const read = (day) => page.evaluate((day) => ({ house: document.querySelector(`#fp-house-${day}`)?.textContent ?? null, line: document.querySelector(`#fp-night-${day} > .note.last-house`)?.textContent ?? null }), day);
+    const home = at && await read(at.day), other = at && await read(at.other);
+    const delta = at && at.now - at.road, said = at && (delta === 0 ? 'same paid house' : `${delta > 0 ? '+' : '−'}${Math.abs(delta).toLocaleString('en-US')} paid`);
+    check(!!at && at.sat !== at.road && home.house?.includes(`${said} since the last Monday show`) && home.line?.startsWith('Last Monday show · ') && at.names.every((n) => home.line.includes(n)) && home.line.endsWith(`${at.road.toLocaleString('en-US')} paid`)
+      && /since last visit$/.test(other.house ?? '') && other.line?.startsWith('Last visit · ') && errors.length === 0,
+      `1100. After a big Saturday, Monday's crowd is compared with the last Monday show and says so (${JSON.stringify({ at, home, other })}, ${errors})`);
+    await ctx.close();
+  }
+
+  // 1101. In a week with a Saturday card too, the booker says which card his match for the town is on.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 36, level: 'easy' });
+    const said = [];
+    for (let k = 0; k < 8 && !said.some((x) => x.big && /^"?On the road, /.test(x.says)); k++) {
+      await townCards(page);
+      if (!k) { await page.raw.click('#win-over-change'); await page.raw.click('#win-over-T-C'); }
+      const says = await wordsAt(page, '#win-over-says');
+      const now = (await saved(page)).world.week + 1;
+      await finishWeek(page);
+      said.push({ week: now, says: (says ?? '').replace(/^[^:]+: /, ''), big: await page.evaluate(() => JSON.parse(localStorage.getItem('payoff-road-to-december')).reports.at(-1).nights.some((n) => n.kind !== 'loop')) });
+    }
+    check(said.some((x) => x.big && /^"On the road, /.test(x.says)) && said.every((x) => x.big || !/On the road|On Saturday/.test(x.says)) && errors.length === 0,
+      `1101. With two cards in the week, the booker says his match for the town is on the road (${JSON.stringify(said)}, ${errors})`);
     await ctx.close();
   }
 

@@ -48,7 +48,7 @@ const TOWNS = ['T-A', 'T-B', 'T-C', 'T-D', 'T-E'];
 
 describe('the booker\'s note on real weeks', () => {
   const wrong: string[] = [];
-  const count = { weeks: 0, upset: 0, plays: 0, same: 0, suits: 0, named: 0 };
+  const count = { weeks: 0, upset: 0, plays: 0, same: 0, suits: 0, named: 0, two: 0 };
   for (const seed of [1, 2, 3, 10, 29]) {
     let w: World | null = start(seed);
     for (let k = 0; w && k < 8; k++) {
@@ -66,6 +66,8 @@ describe('the booker\'s note on real weeks', () => {
     if (!said || !i.which) return;
     const bad = (why: string) => wrong.push(`${at}: ${said} (${why})`), card = i.now[i.which]!, was = usual[i.which]!, main = card.matches.find((m) => m.wrestlers.every((id) => said.includes(`<${id}>`)));
     count.weeks++;
+    if (i.now.big && main) { count.two++; if (!said.includes(i.which === 'loop' ? 'On the road, ' : 'On Saturday, ')) bad('it doesn\'t say which card'); }
+    if (!i.now.big && /On the road|On Saturday|road card|Saturday's card/.test(said)) bad('there is only one card');
     const upset = /([A-Z][\w ]+) won't thank us/.exec(said)?.[1];
     if (upset) {
       count.upset++;
@@ -82,7 +84,7 @@ describe('the booker\'s note on real weeks', () => {
   it('never says what the cards beside it say isn\'t so', () => expect(wrong).toEqual([]));
   it('has had every kind of week to say it in', () => {
     expect(count.weeks).toBeGreaterThan(700);
-    for (const n of [count.upset, count.named, count.plays, count.same, count.suits]) expect(n, JSON.stringify(count)).toBeGreaterThan(0);
+    for (const n of [count.upset, count.named, count.plays, count.same, count.suits, count.two]) expect(n, JSON.stringify(count)).toBeGreaterThan(0);
   });
 });
 

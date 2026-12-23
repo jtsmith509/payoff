@@ -18,7 +18,6 @@ Each lane works from the top.
 | [Q39 · Undo the last change to a card](Q39-undo-last-edit.md) | Build | `queue/q39-undo-last-edit` | 303 · I436 · 1050–1059 |
 | [Q38 · Split the page file, part 2](Q38-split-page-2.md) | Build | `queue/q38-split-page-2` | 302 · I435 · 1040–1049 |
 | [Q40 · Bigger text and roomier tables](Q40-text-size.md) | Build | `queue/q40-text-size` | 304 · I437 · 1060–1069 |
-| [Q36 · Play towns with tastes](Q36-play-towns.md) | Test | `queue/q36-play-towns` | None |
 | [Q34 · Stop one trick from winning](Q34-stop-the-trick.md) | Test | `queue/q34-stop-the-trick` | None |
 | [Q35 · Ring for the match, Talk for the heat, Look for both](Q35-ring-talk-look.md) | Test | `queue/q35-ring-talk-look` | None |
 | [Q41 · One inked body for each build](Q41-inked-bodies.md) | Art | `queue/q41-inked-bodies` | 305 · I438 · 1070–1079 |
