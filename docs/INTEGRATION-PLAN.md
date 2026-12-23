@@ -160,7 +160,8 @@ The release owner edits this table. Everyone else reads it.
 | [Q59 · The last of the old art](queue/Q59-last-of-the-old-art.md) (BACKLOG 124) | 317 | I450 | 1200–1209 |
 | Heat in the face-off, `build/face-off-heat` (BACKLOG 132) | 318 | I451 | 1210–1219 |
 | [Q60 · Matchups as a face-off, not a table](queue/Q60-matchups-face-off.md) (BACKLOG 155) | 319 | I452 | 1220–1229 |
-| Next free | 320 | I453 | 1230 onward |
+| [Q61 · Stop the obvious repeats](queue/Q61-stop-the-repeats.md) (BACKLOG 129) | 320 | I453 | 1230–1239 |
+| Next free | 321 | I454 | 1240 onward |
 
 ## Shared files
 

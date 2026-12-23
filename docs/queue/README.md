@@ -16,6 +16,7 @@ Each lane works from the top.
 | [Q52 · A payoff stays on its date](Q52-payoff-stays-on-its-date.md) | Build | `queue/q52-payoff-stays-on-its-date` | 314 · I447 · 1170–1179 |
 | [Q43 · Split the page file, part 3](Q43-split-page-3.md) | Build | `queue/q43-split-page-3` | 309 · I442 · 1120–1129 |
 | [Q60 · Matchups as a face-off, not a table](Q60-matchups-face-off.md) | Build | `queue/q60-matchups-face-off` | 319 · I452 · 1220–1229 |
+| [Q61 · Stop the obvious repeats](Q61-stop-the-repeats.md) | Build | `queue/q61-stop-the-repeats` | 320 · I453 · 1230–1239 |
 | [Q50 · A share of the gate you set: the engine](Q50-gate-share.md) | Build | `queue/q50-gate-share` | 296 (part 1) · I429 · none |
 | [Q53 · A memo from the bookkeeper](Q53-bookkeepers-memo.md) | Build | `queue/q53-bookkeepers-memo` | 315 · I448 · 1180–1189 |
 | [Q54 · Then and now, for towns and wrestlers](Q54-then-and-now.md) | Build | `queue/q54-then-and-now` | 316 · I449 · 1190–1199 |

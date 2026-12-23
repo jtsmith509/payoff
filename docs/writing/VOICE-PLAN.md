@@ -1,6 +1,6 @@
 # Writing that knows the story
 
-**Status:** proposed 2026-12-23. Waiting for the owner's yes. Nothing here is in the game.
+**Status:** approved 2026-12-23: "go ahead with this plan, in the voice of these samples". Step 1 is [Q61](../queue/Q61-stop-the-repeats.md), for Codex. Nothing here is in the game yet.
 
 The owner, 2026-12-23: "Our Gemini copy was a decent improvement. But it's still feeling very mechanical, wooden, rote and formulaic."
 
@@ -72,7 +72,7 @@ Dan's line for each week's main event. In weeks 2, 4 and 6 he said the same sent
 
 ### 1. Stop the obvious repeats
 
-A small job for Codex.
+A small job for Codex: [Q61](../queue/Q61-stop-the-repeats.md).
 
 - Each new promotion gets its stories in its own order.
 - The booker doesn't use a wording again for eight weeks, and doesn't say a town has had enough when it just sold out.
