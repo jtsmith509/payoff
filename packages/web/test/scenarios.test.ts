@@ -553,8 +553,8 @@ describe('I406 · the crowd on a new career', () => {
     const all = r.summary.reactions!;
     const loop = all.filter(x => x.id === all[0]!.id && x.matchId === all[0]!.matchId);
     const reactions = loop.slice(0, 3).map((x, i) => ({ ...x, tail: 'hot' as const,
-      swing: { direction: 'hot' as const, reason: 'luck' as const, size: i + 1,
-        line: `Nobody can say why, but ${nights[i]!.town} cheered Dale.` } }));
+      swing: { direction: 'hot' as const, reason: 'home' as const, size: i + 1,
+        line: `${nights[i]!.town} cheered Dale on home ground.` } }));
     expect(reactions).toHaveLength(3);
     const result = { ...r, summary: { ...r.summary, reactions } };
     const original = JSON.stringify(reactions);
@@ -572,7 +572,7 @@ describe('I406 · the crowd on a new career', () => {
     const r = tick(world, { constants: C, hooks: DEFAULT_HOOKS });
     const [a, b] = r.summary.reactions!;
     const first = { ...a!, tail: 'hot' as const,
-      swing: { direction: 'hot' as const, reason: 'luck' as const, size: 2, line: 'Millbrook cheered Dale.' } };
+      swing: { direction: 'hot' as const, reason: 'home' as const, size: 2, line: 'Millbrook cheered Dale.' } };
     for (const change of [
       { id: b!.id },
       { swing: { ...first.swing, reason: 'wins' as const } },
@@ -642,4 +642,17 @@ describe('I428 · the living market belongs to a new promotion only', () => {
       expect([world.career?.market, world.career?.draw, world.outside], def.id).toEqual([undefined, undefined, undefined]);
     }
   });
+});
+
+it('leaves unexplained swings in the results, promoting a smaller explained response or printing nothing', () => {
+  const { world } = PROMOTION.start(2, C, undefined, NEW_GAME);
+  const r = tick(world, { constants: C, hooks: DEFAULT_HOOKS });
+  const [a, b, c] = r.summary.reactions!;
+  const luck = { direction: 'hot' as const, reason: 'luck' as const, line: 'Nobody can say why, but Dale drew cheers.', size: 9 };
+  const reactions = [{ ...a!, swing: luck }, { ...b!, swing: luck }];
+  const empty = { ...r, summary: { ...r.summary, reactions } };
+  expect(weekReport(world, empty).crowd ?? []).toEqual([]);
+  const next = { ...c!, swing: { ...luck, reason: 'wins' as const, line: 'Dale won again.', size: 1 } };
+  expect(weekReport(world, { ...r, summary: { ...r.summary, reactions: [...reactions, next] } }).crowd?.map(x => x.line)).toEqual([next.swing.line]);
+  expect(empty.summary.reactions[0]!.swing).toEqual(luck);
 });
