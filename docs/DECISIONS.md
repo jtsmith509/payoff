@@ -6385,3 +6385,11 @@ A station review with no counting shows is an early look. In the deciding week t
 - The Talent File starts with the opening Office or the offer when a wrestler signs. Weekly pay is the guarantee or the old flat retainer before nightly payoffs. The file keeps Ring, Talk and Look as letters at every level. A renewal keeps the comparison. A departure clears it, so a return starts a new one.
 - The roster, town and wrestler share one table. Show Current alone through four weeks, until a town’s fifth visit or while the first reading is still today’s. A later start names the week and year. Keep the current roster’s first visible readings and one starting point per town. On an older save use the first town book and the first available Office assessment.
 - *Checks.* `then-now.test.ts` covers all three levels, five visits, older and damaged records, a week-ten signing, a return and eight years of turnover. The save tests check the first reading on load. Browser 1190 opens both files, plays five weeks, reloads and checks figures and fit at the largest text size from 320 to 1280 px.
+
+**I458 (2026-12-23). The two playtests’ six fixes (Version 325, Q68).** Page only. No change to the engine, saved figures, pause thresholds, verdicts, bookings or broadcast picks.
+
+- Play ahead gives the cash and the weeks of recent costs it covers at both limits. Only the separate loss of a quarter or more says the week lost money.
+- The paper and the reopened week use the Books’ signed change in cash. Calculate other costs in cents first. Show “Rounded to the dollar” once under the parts if their whole dollars differ from the net. The ledger keeps each amount together and wraps the two smaller figures onto separate rows when space runs short.
+- Goals keeps its place after the last show. The story’s result replaces the countdown.
+- The call and Run Week read the approved signings before an old departure. The broadcast desk names a departed wrestler when the match marked this week can’t air. It still starts with the booker’s pick in that case.
+- *Checks.* Browser 1280–1283 cover two gains before the pause, Channel 6’s week 38 loss and six-figure gate at 320 px, both Road verdicts, a marked match with a missing wrestler and the same wrestler signed back. The Play ahead helpers recognize the new cash line.
