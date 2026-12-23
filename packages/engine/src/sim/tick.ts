@@ -551,6 +551,10 @@ export function tick(world: World, ctx: TickContext): TickResult {
   };
   const allowance0 = refunded;
   let allowance = allowance0;
+  // The names wait for the date even when their show has no extra tickets to charge for (I461).
+  const soldPair = soldFor(tv0, cal.week);
+  const soldLift = soldPair?.every((id) => roster.includes(id) && w(id).status === 'active')
+    ? saturdayAir(tv0?.waiting, cal.week, [{ wrestlers: soldPair }]).lift : 0;
   const ownerView: OwnerView = Object.freeze({
     calendar: cal, cash: promo0.cash, ticketPrice: promo0.ticketPrice, archetype: promo0.staff.owner.archetype, owner: promo0.staff.owner.grades,
     payoffPct: payoffPctOf(payoffDialForArchetype(promo0.staff.owner.archetype), c),
@@ -565,8 +569,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
     ...(world.admission ? { admission: world.admission, ...(promo0.saturdayPrice !== undefined ? { saturdayPrice: promo0.saturdayPrice } : {}),
       ...(promo0.saturdayBy ? { saturdayBy: promo0.saturdayBy } : {}),
       ...((n) => (n ? ((t) => ({ saturdayTown: t, ...((h) => (h ? { saturdayHouses: h } : {}))((promo0.saturdayHouses ?? seedSaturdayHouses(world.history))[t]) }))(townAtIndex(world, n.townIndex)!.id) : {}))(weekNights(cal).find((n) => n.card === 'big')) } : {}),
-    // A Saturday sold on the air (I439): what waits for it, if the two it named can meet.
-    ...((lift) => (lift > 0 ? { sold: lift } : {}))(((pair) => (pair?.every((id) => roster.includes(id) && w(id).status === 'active') ? saturdayAir(tv0!.waiting, cal.week, [{ wrestlers: pair }]).lift : 0))(soldFor(tv0, cal.week))),
+    ...(world.tvRules && soldPair ? { soldPair } : {}),
+    ...(soldLift > 0 ? { sold: soldLift } : {}),
     ...(rosterStyleOf(world) ? { rosterStyle: rosterStyleOf(world)! } : {}),
     // The opening allowance (D135), while signings draw on it: what's left and what each prospect would charge.
     ...(allowance0 ? { allowance: Object.freeze({ left: allowance0.left, charges: Object.freeze(Object.fromEntries(talentPool.map((e) => [e.id, chargeFor(w(e.id), allowance0)]))) }) } : {}),

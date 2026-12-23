@@ -306,7 +306,7 @@ const recurringNet = (wk: WeekRecord) => wk.net + (wk.oneTime ?? 0) - (wk.oneTim
  * - at most one roster move a week, and none before a month of books;
  * - in the commitment week, the December event budget (`eventBudgetPolicy`) [override O103].
  */
-export function ownerPolicy(view: OwnerView & { readonly soldPair?: readonly [string, string] }, c: Constants): OwnerDecisions {
+export function ownerPolicy(view: OwnerView, c: Constants): OwnerDecisions {
   // Under the admission rules (D199) the road is priced town by town, and Saturday on its own houses.
   const ticketPrice = view.admission ? nextRoadPrice(view.ticketPrice, view.calendar, view.history, c) : nextPrice(view.ticketPrice, view.calendar, view.history, c);
   const sat = view.admission ? nextSaturdayPrice(view, ticketPrice, c) : undefined;

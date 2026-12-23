@@ -8,10 +8,9 @@ const dice = vi.hoisted(() => ({ roll: 0 }));
 vi.mock('../src/sim/broadcast', async (original) => ({ ...(await original<typeof import('../src/sim/broadcast')>()), airRoll: () => dice.roll }));
 
 import {
-  AIR, DEFAULT_HOOKS, bookerViewOf, calendarWeek, cents, greedyBooker, nextSaturdayHouses, nextSaturdayPrice, offerFor, ownerPolicy, saturdayAir, saturdayBump, tick, weekNights,
+  AIR, DEFAULT_HOOKS, bookerViewOf, calendarWeek, cents, greedyBooker, nextSaturdayHouses, nextSaturdayPrice, offerFor, saturdayAir, saturdayBump, tick, weekNights,
   type AirWaiting, type MatchBooking, type OwnerView, type SaturdayHouse, type ShowRecord, type SimHooks, type TickResult, type WeekCards, type World,
 } from '../src/index';
-import { soldFor } from '../src/ai/view';
 import { demandBehind } from '../src/ai/books';
 import { C, airCareer, playTo } from './air-career';
 
@@ -122,8 +121,7 @@ describe('the Saturday it sold', () => {
     const release = (w: World) => {
       let pick: string | null = null;
       run(w, { ownerDecisions: (i) => {
-        const soldPair = soldFor(w.tv, i.view.calendar.week);
-        const d = ownerPolicy({ ...i.view, ...(soldPair ? { soldPair } : {}) }, i.constants);
+        const d = DEFAULT_HOOKS.ownerDecisions(i);
         pick = d.release;
         return d;
       } });
@@ -133,6 +131,8 @@ describe('the Saturday it sold', () => {
     expect(due).toBeTruthy();
     const promise: AirWaiting = { ...waiting, pair: [due!, pair.find((id) => id !== due)!] };
     expect(release(holding(sold, promise))).toBeNull();
+    const { tvRules: _offers, ...earlier } = sold;
+    expect(release(holding(earlier, promise))).toBe(due);
     // Giving the match away can offset the whole lift. The promise still stands.
     const free: AirWaiting = { ...promise, kind: 'given', lift: -0.1, from: SOLD - 1 };
     expect(release(holding(sold, free, { ...promise, lift: 0.05 }))).toBeNull();
