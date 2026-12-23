@@ -3,11 +3,11 @@
  * house at a price from a town's own Saturdays, the same figure the Office shows beside Saturday's price.
  */
 import type { SaturdayHouse } from '../model/types';
+import { demandBehind, priceFactor, type PriceTerms } from './books';
 
 /** The price terms the forecast reads. */
-export type SaturdayPricing = { readonly LAMBDA: number; readonly PRICE_REF: number };
+export type SaturdayPricing = PriceTerms;
 
-const priceFactor = (price: number, c: SaturdayPricing) => Math.exp(-c.LAMBDA * (price / 100 / c.PRICE_REF - 1));
 const Z80 = 1.2816;
 /** A night's own noise (§5.3) and the change between Saturdays a month or more apart: their cards, the town's buzz. */
 const NIGHT_NOISE = 0.1, SATURDAY_DRIFT = 0.16;
@@ -30,14 +30,11 @@ export interface SaturdayForecast {
  */
 export function saturdayForecast(houses: readonly SaturdayHouse[], price: number, capacity: number, c: SaturdayPricing, financialMgmt = 50, draw = 1): SaturdayForecast | null {
   if (!houses.length || price <= 0 || capacity <= 0) return null;
-  const open = houses.map((s, k) => ({ s, w: k + 1 })).filter(({ s }) => s.attendance < s.capacity);
-  const floor = Math.max(0, ...houses.filter((s) => s.attendance >= s.capacity).map((s) => s.capacity / priceFactor(s.price, c)));
-  const est = open.length ? Math.exp(open.reduce((a, { s, w }) => a + w * Math.log(Math.max(1, s.attendance) / priceFactor(s.price, c)), 0) / open.reduce((a, { w }) => a + w, 0)) : floor;
-  const demand = Math.max(est, floor) * priceFactor(price, c) * draw;
+  const demand = demandBehind(houses, c) * priceFactor(price, c) * draw;
   const skill = Math.min(100, Math.max(0, financialMgmt)) / 100;
   const sigma = Math.hypot(NIGHT_NOISE, SATURDAY_DRIFT) * (0.8 + 0.4 * (1 - skill));
   const at = (z: number) => Math.round(Math.min(capacity, demand * Math.exp(z * sigma)));
-  const floorOnly = open.length === 0;
+  const floorOnly = !houses.some((s) => s.attendance < s.capacity);
   return { low: at(-Z80), mid: Math.round(Math.min(capacity, demand)), high: floorOnly ? capacity : at(Z80), floorOnly, last: houses.at(-1)! };
 }
 

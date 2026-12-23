@@ -104,6 +104,12 @@ export function boutAxes(b: TasteBout): Omit<Record<TastePair, number>, 'talk'> 
   };
 }
 
+/** How far a match goes along a taste, −1 to 1. A town that goes by the talking has nothing to see in one. */
+export function alongTaste(b: TasteBout, t: Taste): number {
+  const { pair, sign } = TASTE_OF[t];
+  return pair === 'talk' ? 0 : sign * boutAxes(b)[pair];
+}
+
 /** A night's score: its matches, opener first, by their place on the card, and the promos that ran. */
 export function tasteScore(bouts: readonly TasteBout[], promos: number, c: Constants): TasteScore {
   const out = { style: 0, side: 0, names: 0, story: 0, talk: promos };

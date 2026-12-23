@@ -11,7 +11,9 @@
  */
 import { RngStream, seedKeyedStream } from '../core/rng';
 import { assertFinite } from '../core/numeric';
-import type { FinishType } from '../model/types';
+import type { FinishType, MatchOutcome } from '../model/types';
+import type { AirOption } from './broadcast-offers';
+import type { EpisodeOffer } from './tv';
 
 /** What a broadcast is for. */
 export type AirReason = 'audience' | 'feud' | 'star' | 'show' | 'town';
@@ -187,6 +189,37 @@ export function sizesOf(reason: AirReason, form: AirForm, x: number, finish: Fin
     ...(reason === 'show' ? { want: at('want'), heat: SHOW_HEAT * at('heat') } : {}),
     ...(reason === 'town' ? { popularity: at('popularity') } : {}),
   };
+}
+
+/** Who was really there on the night, and the truth of what the office could only guess. */
+export interface AirNight {
+  /** The match as it came out, when a match went out. */
+  readonly outcome: MatchOutcome | null;
+  /** Somebody it needed who wasn't there, or who left it with nothing to show: it never happened. */
+  readonly missing: string | null;
+  readonly talk: number;
+  readonly presence: number;
+  readonly heat: number;
+  readonly known: number;
+  readonly taste: number;
+  /** The new star has never been on before. */
+  readonly first: boolean;
+}
+
+/**
+ * How the broadcast went and everything it does, for a clear signal, on the same rules the office's card was read by.
+ * With somebody missing it's as bad a flop as there is, and does nothing else.
+ */
+export function settleAir(reason: AirReason, option: AirOption, night: AirNight, roll: number, i: { answer?: 'bold' | 'safe'; last: EpisodeOffer | null }): { mark: number; result: AirResult; sizes: Partial<Record<AirMeasure, number>> } {
+  if (night.missing !== null) return { mark: -Infinity, result: 'flop', sizes: { audience: AIR.SIZES.audience.flop[0] - AIR.FEWER[reason] } };
+  const { talk, presence, heat, known, taste, outcome } = night, finish = outcome?.finish ?? null;
+  const lately = i.last && i.last.missing === undefined ? i.last.names : [];
+  const mean = shiftsOf(reason, option.form, {
+    talk, presence, heat, known, taste, winner: finish === 'clean' || finish === 'dirty',
+    sameNames: option.names.every((id) => lately.includes(id)), sameReason: i.last?.reason === reason,
+  }).reduce((a, s) => a + s.by, 0);
+  const mark = markOf({ mean, spread: spreadOf(night.first, i.answer), roll, ...(outcome?.starsRaw != null ? { stars: outcome.starsRaw } : {}) });
+  return { mark, result: resultAt(mark), sizes: sizesOf(reason, option.form, mark, finish) };
 }
 
 /** The week's one roll, a standard normal: the same whatever goes on the air, and the same after a reload. */

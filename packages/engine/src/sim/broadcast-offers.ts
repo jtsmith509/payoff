@@ -12,7 +12,7 @@ import { boutTaste } from '../ai/leaning';
 import type { BookerRosterEntry, BookerView } from '../ai/view';
 import type { Card, DialLevel, MatchBooking, Town } from '../model/types';
 import { pairKey } from '../rel/relationships';
-import { TASTE_OF, boutAxes, type Taste } from '../rel/tastes';
+import { alongTaste, type Taste } from '../rel/tastes';
 import {
   AIR, EIGHT_IN_TEN, chancesOf, knownOn, shiftsOf, signalOf, sizesOf, spreadOf,
   type AirFact, type AirFacts, type AirForm, type AirMeasure, type AirReason, type AirResult, type AirShow,
@@ -60,6 +60,14 @@ export interface AirOffer {
 }
 
 export interface AirChoice { readonly reason: AirReason; readonly option: string; readonly moment?: 'bold' | 'safe' }
+
+/** Why the booker would pick what he picks: the station's number first (`average` so far), else what it does for the office. */
+export interface AirWhy {
+  readonly kind: 'station' | 'saturday' | 'feud' | 'town' | 'star' | 'lead';
+  readonly average?: number;
+  readonly names: readonly string[];
+  readonly townId?: string;
+}
 
 export interface OfferContext {
   readonly calendar: CalendarWeek;
@@ -116,11 +124,8 @@ export function airForecast(ctx: OfferContext, matchId: string): BoutForecast['s
 /** The nights after this one that the signal reaches, road and Saturday. */
 const later = (ctx: OfferContext) => weekNights(ctx.calendar).slice(1).map((n) => ({ ...n, town: ctx.towns[n.townIndex]! })).filter((n) => n.town && reachOf(ctx, n.town.id) > 0);
 
-/** How far a match goes along a taste, −1 to 1. A town that goes by the talking has nothing to see in one. */
-function serves(ctx: OfferContext, m: MatchBooking, t: Taste): number {
-  const { pair, sign } = TASTE_OF[t];
-  return pair === 'talk' ? 0 : sign * boutAxes(boutTaste(ctx.view, m))[pair];
-}
+/** How far the office expects a match to go along a taste, −1 to 1. */
+const serves = (ctx: OfferContext, m: MatchBooking, t: Taste): number => alongTaste(boutTaste(ctx.view, m), t);
 
 /** The same show last week, if there was one. */
 const lastOf = (ctx: OfferContext) => { const e = ctx.tv.episodes.at(-1); return e && e.week === ctx.calendar.week - 1 ? e : null; };

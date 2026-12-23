@@ -130,6 +130,12 @@ export function heatValue(base: number, exponent: number): number {
   return Math.pow(base, exponent);
 }
 
+/** The exponent once something moves a pair's heat by `by`, as the page counts it: never below none, or past the most the two can draw. */
+export function heatMoved(heat: { readonly base: number; readonly exponent: number }, by: number, c: Constants): number {
+  const now = heatValue(heat.base, heat.exponent), most = Math.max(now, heatValue(heat.base, c.HEAT_E_MAX));
+  return Math.log(Math.min(most, Math.max(1, now + by))) / Math.log(heat.base);
+}
+
 /** Display grade: 50 + 50 × tanh(ln(Heat) / 0.5). */
 export function heatDisplay(heat: number): number {
   return 50 + 50 * Math.tanh(Math.log(heat) / 0.5);

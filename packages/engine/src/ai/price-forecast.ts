@@ -14,6 +14,7 @@ import { clamp } from '../core/numeric';
 import { cents, type Cents } from '../core/money';
 import type { ShowRecord } from '../model/types';
 import { hallFee, rent } from '../econ/settlement';
+import { WEEKS_READ, demandBehind, priceFactor } from './books';
 import type { OwnerView } from './view';
 
 /** Week-to-week change in a town's crowd beyond the night's own noise: the card, the town's buzz (calibrated). */
@@ -21,8 +22,6 @@ export const PRICE_FORECAST_DRIFT = 0.08;
 /** The night's own attendance noise (§5.3: × exp(0.10 z)). */
 const NIGHT_NOISE = 0.1;
 const Z80 = 1.2816;
-/** How many recent weeks of a town's loop shows the office reads. */
-const WEEKS_READ = 4;
 
 export interface TownPriceForecast {
   readonly townId: string;
@@ -51,8 +50,6 @@ export interface PriceForecast {
   readonly weeks: number;
 }
 
-const priceFactor = (price: Cents, c: Constants) => Math.exp(-c.LAMBDA * (price / 100 / c.PRICE_REF - 1));
-
 /**
  * The office's forecast for the week's loop shows at `price`, or null with no loop shows in the books yet. `scheduled`
  * names this week's loop towns (from `weekNights`: a big-show week's loop skips Saturday's town, I126); towns without
@@ -73,11 +70,8 @@ export function priceForecast(view: OwnerView, price: Cents, c: Constants, sched
   let sigmaSum = 0;
   for (const [townId, shows] of [...byTown.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
     const capacity = shows.at(-1)!.capacity;
-    const open = shows.map((s, k) => ({ s, w: k + 1 })).filter(({ s }) => s.attendance < s.capacity);
-    // Demand at the reference price: recent unsold shows weighted toward the latest; a sell-out sets a floor.
-    const floor = Math.max(0, ...shows.filter((s) => s.attendance >= s.capacity).map((s) => s.capacity / priceFactor(s.price, c)));
-    const est = open.length ? Math.exp(open.reduce((a, { s, w }) => a + w * Math.log(Math.max(1, s.attendance) / priceFactor(s.price, c)), 0) / open.reduce((a, { w }) => a + w, 0)) : floor;
-    const demand = Math.max(est, floor) * Math.max(0, draw);
+    const open = shows.filter((s) => s.attendance < s.capacity);
+    const demand = demandBehind(shows, c) * Math.max(0, draw);
     const sigma = Math.hypot(NIGHT_NOISE, PRICE_FORECAST_DRIFT, NIGHT_NOISE / Math.sqrt(Math.max(1, open.length))) * (0.8 + 0.4 * (1 - skill));
     sigmaSum += sigma;
     const at = (z: number) => Math.round(Math.min(capacity, demand * pfNew * Math.exp(z * sigma)));

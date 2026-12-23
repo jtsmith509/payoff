@@ -2002,11 +2002,11 @@ function winOverChanged(g: Save): Pick<WeekLog, 'winOver'> {
 }
 /** Drop one answer the engine refused, so the office's or booker's choice stands in for it (D132 K1). */
 /** The decisions this week's answers cover, by key: the Office, the cards, and each refusal and broken-finish answer. */
-const answerKeys = (a: WeekAnswers): string[] => [...Object.keys(a.renewals ?? {}), ...(a.owner ? ['owner'] : []), ...(a.cards ? ['cards'] : []), ...(a.broadcast ? ['broadcast'] : []), ...Object.keys(a.refusals ?? {}), ...Object.keys(a.recoveries ?? {})];
+const answerKeys = (a: WeekAnswers): string[] => [...Object.keys(a.renewals ?? {}), ...(a.owner ? ['owner'] : []), ...(a.cards ? ['cards'] : []), ...(a.broadcast || a.air ? ['broadcast'] : []), ...Object.keys(a.refusals ?? {}), ...Object.keys(a.recoveries ?? {})];
 function dropAnswer(a: WeekAnswers, key: string): WeekAnswers {
   if (key === 'owner') { const { owner: _o, ...rest } = a; return rest; }
   if (key === 'cards') { const { cards: _c, ...rest } = a; return rest; }
-  if (key === 'broadcast') { const { broadcast: _b, ...rest } = a; return rest; }
+  if (key === 'broadcast') { const { broadcast: _b, air: _air, ...rest } = a; return rest; }
   const refusals = { ...(a.refusals ?? {}) }, recoveries = { ...(a.recoveries ?? {}) }, renewals = { ...(a.renewals ?? {}) };
   delete refusals[key]; delete recoveries[key]; delete renewals[key];
   return { ...a, refusals, recoveries, ...(a.renewals ? { renewals } : {}) };
@@ -2141,6 +2141,7 @@ function rebuildSave(raw: Record<string, unknown>, retry?: PrintedSave): (Printe
         renewalDecision: (i) => { reached.add(renewalKey(i.situation)); return DEFAULT_HOOKS.renewalDecision!(i); },
         // The week's broadcast pick (Codex, channel-6 review): reached once the cards lock in an airing week. The pick
         // itself is checked against the locked card by the engine (a bout or interview no longer on it is turned away).
+        chooseAir: (i) => { reached.add('broadcast'); return DEFAULT_HOOKS.chooseAir ? DEFAULT_HOOKS.chooseAir(i) : null; },
         chooseBroadcast: (i) => { reached.add('broadcast'); return DEFAULT_HOOKS.chooseBroadcast ? DEFAULT_HOOKS.chooseBroadcast(i) : null; },
       };
       for (let k = 0; k < 12; k++) {
@@ -2506,7 +2507,7 @@ function afterChange(): void {
   if (step.kind === 'decision') {
     const d = step.decision;
     if (d.kind === 'cards') { lastBookerView = { week: d.view.calendar.week, view: d.view }; for (const r of d.view.roster) viewNames.set(r.id, r.name); }
-    else if (d.kind !== 'broadcast') { lastOwnerView = d.view; for (const r of [...d.view.roster, ...d.view.pool]) if (r.name) viewNames.set(r.id, r.name); }
+    else if (d.kind !== 'broadcast' && d.kind !== 'air') { lastOwnerView = d.view; for (const r of [...d.view.roster, ...d.view.pool]) if (r.name) viewNames.set(r.id, r.name); }
   }
   // After a resume past the office decision, recover this week's office view (it stops before any show), so the Roster
   // and Feuds files read the decision-stage roster (I116).
@@ -2847,6 +2848,7 @@ function withProposal(a: WeekAnswers, d: Decision): WeekAnswers {
     case 'recovery': return { ...a, recoveries: { ...a.recoveries, [d.key]: d.proposal } };
     case 'renewal': return { ...a, renewals: { ...a.renewals, [d.key]: d.proposal } };
     case 'broadcast': return { ...a, broadcast: d.proposal };
+    case 'air': return { ...a, air: d.proposal };
   }
 }
 
@@ -4792,7 +4794,7 @@ function weekSteps(): HTMLElement {
   if (Object.keys(a.renewals ?? {}).length || at === 'renewal') items.push(['Deals', at !== 'renewal' && Object.keys(a.renewals ?? {}).length > 0, at === 'renewal']);
   if (Object.keys(a.recoveries ?? {}).length || at === 'recovery') items.push(['Broken finish', at !== 'recovery' && Object.keys(a.recoveries ?? {}).length > 0, at === 'recovery']);
   items.push(['Office', !!a.owner, at === 'owner'], ['Cards', !!a.cards, at === 'cards']);
-  if (a.broadcast || at === 'broadcast') items.push(['Channel 6', !!a.broadcast && at !== 'broadcast', at === 'broadcast']);
+  if (a.broadcast || a.air || at === 'broadcast') items.push(['Channel 6', !!(a.broadcast || a.air) && at !== 'broadcast', at === 'broadcast']);
   if (Object.keys(a.refusals ?? {}).length || at === 'refusal') items.push(['Refusals', at !== 'refusal', at === 'refusal']);
   items.push(['Run', false, at === 'run']);
   return h('ol', { class: 'steps', 'aria-label': 'This week' }, items.map(([label, done, current]) =>
@@ -4959,7 +4961,7 @@ function officeTouched(): boolean {
 function stepKindOf(s: StepResult | null): StepKind {
   if (!s || s.kind === 'done' || s.kind === 'error') return 'run';
   if (s.kind === 'invalid') return s.key === 'owner' ? 'owner' : s.key === 'cards' ? 'cards' : s.key === 'broadcast' ? 'broadcast' : s.key.startsWith('refusal') ? 'refusal' : s.key.startsWith('renewal') ? 'renewal' : 'recovery';
-  return s.decision.kind;
+  return s.decision.kind === 'air' ? 'broadcast' : s.decision.kind;
 }
 /** The plans with a clash this week, as the plans strip finds them (Codex R10: at the Office, who can't work). */
 function planClashes(): PlanConflict[] {
@@ -10621,7 +10623,7 @@ function yearsTable(): HTMLElement | null {
 function desk(mode: 'desk' | 'call' = 'desk'): HTMLElement {
   const w = game!.world;
   const s = step!;
-  const glyph = s.kind === 'done' ? 'play' : s.kind !== 'decision' ? 'alert' : ({ owner: 'desk', cards: 'ticket', refusal: 'hand', recovery: 'alert', renewal: 'edit', broadcast: 'tv' } as const)[s.decision.kind];
+  const glyph = s.kind === 'done' ? 'play' : s.kind !== 'decision' ? 'alert' : ({ owner: 'desk', cards: 'ticket', refusal: 'hand', recovery: 'alert', renewal: 'edit', broadcast: 'tv', air: 'tv' } as const)[s.decision.kind];
   // The Cards open on the show itself (D191): the circuit and the week's dates, then the running order.
   const atCards = s.kind === 'decision' && s.decision.kind === 'cards';
   // A career's first week opens on Tuesday, January 1, 1952: the desk says so (Promotion Mode).
@@ -12565,6 +12567,7 @@ function pendingEdit(): { valid: boolean; apply: (a: WeekAnswers) => WeekAnswers
     }
     case 'refusal': return null;
     case 'renewal': return null;
+    case 'air': return null;
     case 'broadcast': {
       const p = v as BroadcastPick, st = deskStart(d);
       if (p.matchId === d.proposal.matchId && p.interview === d.proposal.interview) return null;
@@ -12737,7 +12740,7 @@ function deskTitle(s: StepResult): string {
     case 'refusal': return 'A wrestler refuses';
     case 'recovery': return 'A broken finish';
     case 'renewal': return `${nameOf(s.decision.situation.wrestlerId)}'s deal ends`;
-    case 'broadcast': return `${s.decision.tv.station.name}'s broadcast`;
+    case 'broadcast': case 'air': return `${s.decision.tv.station.name}'s broadcast`;
   }
 }
 
@@ -12980,7 +12983,7 @@ function restoreHeldCards(d: CardsDecision): string {
 function clearKey(a: WeekAnswers, key: string): WeekAnswers {
   if (key === 'owner') { const { owner: _o, ...rest } = a; return rest; }
   if (key === 'cards') { const { cards: _c, ...rest } = a; return rest; }
-  if (key === 'broadcast') { const { broadcast: _b, ...rest } = a; return rest; }
+  if (key === 'broadcast') { const { broadcast: _b, air: _air, ...rest } = a; return rest; }
   const refusals = { ...a.refusals }; delete refusals[key];
   const recoveries = { ...a.recoveries }; delete recoveries[key];
   const renewals = { ...a.renewals }; delete renewals[key];
@@ -13049,6 +13052,8 @@ function decisionPanel(d: Decision): Child {
     // Answered on their letters (audit pass 2); a desk drawn for one points there.
     case 'refusal': case 'renewal': return h('p', { class: 'note' }, 'This is answered on its letter in the Inbox. ', h('button', { class: 'link', id: 'open-letter', onclick: () => openLetter(d.key) }, 'Open the letter'));
     case 'broadcast': return broadcastPanel(d);
+    // No career starts on the offers yet (I439): its desk comes with them.
+    case 'air': return h('p', { class: 'note' }, 'The booker has a show ready for the air.');
   }
 }
 

@@ -3,7 +3,7 @@ import { pairKey } from '../rel/relationships';
 import type { AttendanceContext, AttendanceResult, FrozenWeek } from '../sim/hooks';
 import type { NightPlan } from '../sim/calendar';
 import type { CardKind } from '../model/types';
-import { ADVERTISED_MATCHES, attendanceFrom, demand, fans, matchAppeal, promoSpendDollars, showAppeal } from './draw';
+import { ADVERTISED_MATCHES, attendanceAt, attendanceFrom, demand, fans, matchAppeal, promoSpendDollars, showAppeal } from './draw';
 import { alignMult, fHype } from '../match/quality';
 import { promotionPlan, reputationDemand, trust } from './event';
 import { RETURN_APPEAL, stipAppealMult } from '../sim/stipulation';
@@ -82,5 +82,8 @@ export function attendanceModel(ctx: AttendanceContext): AttendanceResult {
   }, c);
   // The promo ends (D218): a closing promo's lift waiting in the town comes in with tonight's crowd.
   const d = demand(fans(ctx.town.population, ctx.town.popularity, c), appeal, nightPrice(frozen, ctx.night) / 100, c, reputationDemand(ctx.town.reputation, c)) * (1 + (ctx.crowdLift ?? 0));
-  return { attendance: attendanceFrom(d, ctx.town.capacity, ctx.rng), appeal, demand: d };
+  if (ctx.airLift === undefined) return { attendance: attendanceFrom(d, ctx.town.capacity, ctx.rng), appeal, demand: d };
+  // The week's broadcast (I439): the same night's luck with and without it, so what it sold is the difference.
+  const z = ctx.rng.normal(), lifted = d * (1 + ctx.airLift);
+  return { attendance: attendanceAt(lifted, ctx.town.capacity, z), appeal, demand: lifted, bare: attendanceAt(d, ctx.town.capacity, z) };
 }

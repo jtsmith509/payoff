@@ -131,8 +131,12 @@ export interface EpisodeOffer {
   readonly tickets?: { readonly count: number; readonly cents: Cents };
   /** Somebody it needed who wasn't there on the night: it never happened. */
   readonly missing?: string;
-  /** The Saturday it promised never came off. */
+  /** The match it promised for a show never came off. */
   readonly lost?: true;
+  /** The towns that hate what went out, and what it cost there. */
+  readonly cooled?: readonly { readonly townId: string; readonly popularity: number }[];
+  /** Everybody who talked or brawled, as an interview: the towns get to know them by it. Absent for a match. */
+  readonly voices?: readonly NonNullable<Episode['interview']>[];
   /** What the show stopped to ask, and the answer. */
   readonly moment?: { readonly id: string; readonly answer: 'bold' | 'safe' };
 }
@@ -333,9 +337,11 @@ export function givenSince(tv: Television, since: number, week: number): Record<
 /**
  * The week's frozen TV state, for the attendance model; under the Presence rules, `roster` sets each town's mean
  * recognition. With `since` (the Television Bids' letters), it carries what the air has given away since (`given`).
+ * `offers`: the world is on the broadcast's offers (I439).
  */
-export function freezeTv(tv: Television, week: number, roster: readonly string[] = [], since?: number): FrozenTv {
-  const aired = tv.episodes
+export function freezeTv(tv: Television, week: number, roster: readonly string[] = [], since?: number, offers = false): FrozenTv {
+  // Under the offers' rules (I439) a broadcast does its work the week it airs, so nothing is left for these weeks.
+  const aired = (offers ? [] : tv.episodes)
     .filter((e) => week - e.week >= 1 && week - e.week <= AFTERGLOW.length)
     .flatMap((e) => [{
       age: week - e.week, pair: e.bout ? e.bout.wrestlers : null, finish: e.bout?.finish ?? null, interview: e.interview?.wrestlerId ?? null, talk: e.interview?.talk ?? 0,
@@ -445,6 +451,26 @@ export function broadcastProblems(pick: BroadcastPick, card: Card, bouts: 1 | 2 
   return out;
 }
 
+/** The Presence an episode airs with under the Presence rules (D178 slice 2): it's kept, so its weeks replay exactly. */
+const presenceOn = (tv: Television, frozen: FrozenWeek): ((id: string) => number) | null => (tv.presence && frozen.presence ? (id) => frozen.presence![id] ?? 50 : null);
+
+/** A match as it aired. */
+const boutAired = (matchId: string, t: { readonly wrestlers: readonly [string, string]; readonly outcome: MatchOutcome }, pres: ((id: string) => number) | null): EpisodeBout => ({
+  matchId, wrestlers: t.wrestlers, winnerId: t.outcome.winnerId, finish: t.outcome.finish, starsRaw: t.outcome.starsRaw,
+  decisive: t.outcome.winnerId !== null && (t.outcome.finish === 'clean' || t.outcome.finish === 'dirty'),
+  ...(pres ? { presence: Object.freeze([pres(t.wrestlers[0]), pres(t.wrestlers[1])] as const) } : {}),
+});
+
+/** A broadcast under the offers' rules (I439): the match when one went out, and what it was for and did. */
+export function offerEpisode(input: {
+  week: number; day: string; townId: string; pickedBy: 'owner' | 'booker'; matchId: string | null;
+  taped: { readonly wrestlers: readonly [string, string]; readonly outcome: MatchOutcome } | null; offer: EpisodeOffer; frozen: FrozenWeek; tv: Television;
+}): Episode {
+  const { taped, matchId, offer, frozen, tv } = input;
+  const bout = taped && matchId !== null && offer.missing === undefined ? Object.freeze(boutAired(matchId, taped, presenceOn(tv, frozen))) : null;
+  return Object.freeze({ week: input.week, day: input.day, townId: input.townId, pickedBy: input.pickedBy, bout, interview: null, audience: round2(offer.did.audience!), offer: Object.freeze(offer) });
+}
+
 /** The episode as it aired, from what was taped (the featured bout's outcome that night, if it ran) and the pick. */
 export function makeEpisode(input: {
   week: number; day: string; townId: string; pickedBy: 'owner' | 'booker'; pick: BroadcastPick;
@@ -454,16 +480,10 @@ export function makeEpisode(input: {
   frozen: FrozenWeek; tv: Television;
 }): Episode {
   const { taped, pick, frozen, tv } = input;
-  // Under the Presence rules (D178 slice 2) the episode keeps the Presence it aired with, so its weeks replay exactly.
-  const pres = tv.presence && frozen.presence ? (id: string) => frozen.presence![id] ?? 50 : null;
-  const boutOf = (matchId: string, t: NonNullable<typeof taped>): EpisodeBout => ({
-    matchId, wrestlers: t.wrestlers, winnerId: t.outcome.winnerId, finish: t.outcome.finish, starsRaw: t.outcome.starsRaw,
-    decisive: t.outcome.winnerId !== null && (t.outcome.finish === 'clean' || t.outcome.finish === 'dirty'),
-    ...(pres ? { presence: Object.freeze([pres(t.wrestlers[0]), pres(t.wrestlers[1])] as const) } : {}),
-  });
-  const bout = taped && pick.matchId !== null ? boutOf(pick.matchId, taped) : null;
+  const pres = presenceOn(tv, frozen);
+  const bout = taped && pick.matchId !== null ? boutAired(pick.matchId, taped, pres) : null;
   const hour = (tv.network?.slot.bouts ?? 1) === 2;
-  const second = hour && input.tapedSecond && pick.second != null ? boutOf(pick.second, input.tapedSecond) : null;
+  const second = hour && input.tapedSecond && pick.second != null ? boutAired(pick.second, input.tapedSecond, pres) : null;
   const interview = pick.interview !== null ? { wrestlerId: pick.interview, talk: talkOf(frozen, pick.interview), ...(pres ? { presence: pres(pick.interview) } : {}) } : null;
   // The faces' familiarity where the signal is strongest.
   const home = Object.entries(tv.station.reach).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0]?.[0];
@@ -518,7 +538,7 @@ export function nextRecognition(tv: Television, episode: Episode | null): Televi
   };
   if (episode?.bout) featured(episode.bout);
   if (episode?.second) featured(episode.second);
-  if (episode?.interview) gain(episode.interview.wrestlerId, GAIN_TALK * episode.interview.talk * (episode.interview.presence !== undefined ? presenceMult(episode.interview.presence) : 1));
+  for (const v of [...(episode?.interview ? [episode.interview] : []), ...(episode?.offer?.voices ?? [])]) gain(v.wrestlerId, GAIN_TALK * v.talk * (v.presence !== undefined ? presenceMult(v.presence) : 1));
   const sorted: Record<string, Readonly<Record<string, number>>> = {};
   for (const id of Object.keys(out).sort()) {
     const byTown: Record<string, number> = {};

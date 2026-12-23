@@ -98,7 +98,9 @@ export function walkMatches(ctx: WalkWeek, c: Constants) {
     }
   }
   // Wait for the actual closing values, including promotions, firing and decay.
-  return function closeWeek(): Reaction[] {
+  return function closeWeek(elsewhere?: ReadonlySet<string>): Reaction[] {
+    // Whoever's Star Power moved by something else this week (the broadcast, I439): no match explains it, now or later.
+    for (const id of elsewhere ?? []) explained.add(id);
     // A sharp move without a tail still gets a line on an actual bout. Do not re-tell the
     // same move on each overlapping four-week window, or claim a cheer that never happened.
     for (const [id, x] of Object.entries(frozen.wrestlers)) {

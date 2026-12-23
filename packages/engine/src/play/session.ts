@@ -14,6 +14,7 @@ import { DecisionRejected } from '../sim/errors';
 import type { RenewalAnswer, RenewalSituation } from '../econ/payroll';
 import type { Card } from '../model/types';
 import { bookerBroadcast, talkOf, type BroadcastPick, type Television } from '../sim/tv';
+import type { AirChoice, AirOffer, AirWhy } from '../sim/broadcast-offers';
 import { greedyBooker } from '../ai/booker';
 import { RngRecorder, RngReplay } from '../core/rng';
 
@@ -54,7 +55,9 @@ export type Decision =
   /** A deal that ends this week (D156, D157): accept his ask, counter or let him go. Keyed by the expiring deal's key. */
   | { readonly kind: 'renewal'; readonly key: string; readonly view: OwnerView; readonly situation: RenewalSituation; readonly proposal: RenewalAnswer }
   /** A broadcast week (D166): the bout and the interview the station features from the locked loop card; the booker's pick proposed. */
-  | { readonly kind: 'broadcast'; readonly key: 'broadcast'; readonly card: Card; readonly tv: Television; readonly proposal: BroadcastPick; /** How well each wrestler on the card talks on the air, 0–1. */ readonly talk: Readonly<Record<string, number>> };
+  | { readonly kind: 'broadcast'; readonly key: 'broadcast'; readonly card: Card; readonly tv: Television; readonly proposal: BroadcastPick; /** How well each wrestler on the card talks on the air, 0–1. */ readonly talk: Readonly<Record<string, number>> }
+  /** A broadcast week under the offers' rules (I439): what the show is for and who's on it; the booker's pick proposed, and why. */
+  | { readonly kind: 'air'; readonly key: 'broadcast'; readonly card: Card; readonly tv: Television; readonly offers: readonly AirOffer[]; readonly proposal: AirChoice; readonly why: AirWhy };
 
 /** The player's answers for one week, by decision key. */
 export interface WeekAnswers {
@@ -66,6 +69,8 @@ export interface WeekAnswers {
   readonly renewals?: Readonly<Record<string, RenewalAnswer>>;
   /** The week's broadcast (D166). */
   readonly broadcast?: BroadcastPick;
+  /** What the week's broadcast is for, under the offers' rules (I439). */
+  readonly air?: AirChoice;
 }
 
 export type StepResult =
@@ -156,6 +161,15 @@ export function playerHooks(answers: WeekAnswers, base: SimHooks = DEFAULT_HOOKS
       const own = answers.broadcast, his = bookerBroadcast(input.card, input.frozen, input.protect, bouts);
       return own.matchId === his.matchId && own.interview === his.interview && (own.second ?? null) === (his.second ?? null) && !base.chooseBroadcast ? null : own;
     },
+    chooseAir: (input) => {
+      const proposal = base.chooseAir?.(input) ?? input.proposal;
+      if (!answers.air) {
+        const { names } = input.offers.find((o) => o.reason === proposal.reason)!.options.find((o) => o.id === proposal.option)!;
+        throw new NeedDecision({ kind: 'air', key: 'broadcast', card: input.context.card, tv: input.context.tv, offers: input.offers, proposal, why: { kind: 'lead', names } });
+      }
+      const own = answers.air;
+      return own.reason === proposal.reason && own.option === proposal.option && !base.chooseAir ? null : own;
+    },
     refusalResponse: (input) => {
       const proposal = base.refusalResponse(input);
       const key = refusalKey(input.situation);
@@ -192,6 +206,7 @@ export function takeProposal(a: WeekAnswers, d: Decision): WeekAnswers {
     case 'recovery': return { ...a, recoveries: { ...a.recoveries, [d.key]: d.proposal } };
     case 'renewal': return { ...a, renewals: { ...a.renewals, [d.key]: d.proposal } };
     case 'broadcast': return { ...a, broadcast: d.proposal };
+    case 'air': return { ...a, air: d.proposal };
   }
 }
 
