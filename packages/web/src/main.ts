@@ -5,6 +5,7 @@
  */
 import { SLOT_TITLES, slotTitle, q4, dollars, cashFigure, price, countRange, grade, starText, FINISH_WORDS, worded, Cap, whenText, whenFile, cellText, domId, airName, score2, saturdayWords, quarterStars, cents2, cardLabel, billingOf, taglineOf, posterDate, slotName, countWord, listNames, pointsText, airedFinish, nightId } from './screens/formatters';
 import { bookFeudNow, openFeudBout, openPlan, type Build, type Builds, type FeudAsk, type FeudPage } from './screens/feud-actions';
+import { bookkeeper, memoSchedule, memoFigure, memoLines, type MemoNight, type OfficeMemo } from './bookkeeper';
 import { weekList, type WeekSource } from './week-list';
 import { basics, finishLesson, later as situations, officeLesson, reviewLesson, tipsFor, type Tip } from './coaching';
 import { dealFiles, readChoices, type FileChoices } from './biography';
@@ -2298,6 +2299,8 @@ function resetViews(): void {
   talentSelected = null;
   talentOpen = false;
   openTowns.clear();
+  booksMemoNight = undefined;
+  unfoldedMemo = '';
   bookNights.clear();
   viewNames.clear();
   closeBrowse = false;
@@ -2332,12 +2335,13 @@ function resetViews(): void {
 }
 
 /** Switch to a tab (D134 M1), its tab focused. 'calendar' is the next big show's date: it opens the Feuds page at its heading, where the feuds that end at a big show are listed; the game has no calendar screen. 'talent' opens the Roster. */
-function openFile(tab: View | 'calendar' | 'talent', towns: readonly string[] = []): void {
+function openFile(tab: View | 'calendar' | 'talent', towns: readonly string[] = [], memoNight?: MemoNight): void {
   view = tab === 'calendar' ? 'feuds' : tab === 'talent' ? 'roster' : tab;
   // A tab is a page of its own: a panel open over Home closes (hub T5).
   dropPanel();
   // A tab opens the pile on the newest paper; showInboxItem opens it on the one it asks for.
   if (view === 'inbox' && !keepInboxOpen) inboxOpen = null;
+  booksMemoNight = memoNight;
   booksTowns = view === 'books' && towns.length ? [...new Set(towns)] : null;
   // Reopening the Books puts the long lists' town and station back to All and their length back to 10 (Version 228).
   if (view === 'books') ledgerView.clear();
@@ -2360,6 +2364,8 @@ function openFile(tab: View | 'calendar' | 'talent', towns: readonly string[] = 
 }
 /** The towns the Books were opened for (I207): their recent visits lead the file until another file is opened. */
 let booksTowns: string[] | null = null;
+let booksMemoNight: MemoNight | undefined;
+let unfoldedMemo = '';
 /** The Records section's view (D162 part 2): this season's boards, or the run's whole history. */
 let recordScope: 'season' | 'all' = 'season';
 /** The loop towns under a third full in a week: the weak crowds a result points at. */
@@ -10410,13 +10416,17 @@ const weekGate = (r: WeekReport) => r.nights.reduce((a, n) => a + n.gate, 0);
 const weekCrowd = (r: WeekReport) => r.nights.reduce((a, n) => a + n.attendance, 0);
 /** The towns whose histories are open in the Circuit returns (I208): a town with earlier visits opens them under its row. */
 const openTowns = new Set<string>();
-/** A town's loop visits, newest first, up to six. */
-const townVisits = (t: string): Array<{ r: WeekReport; n: WeekReport['nights'][number] }> =>
-  [...game!.reports].reverse().flatMap((r) => r.nights.filter((n) => n.kind === 'loop' && n.town === t && n.capacity > 0).map((n) => ({ r, n }))).slice(0, 6);
+/** Ordinarily the last six loop visits. A memo opens on its own date, including a Saturday, and looks back from there. */
+function townVisits(t: string) {
+  const visits = game!.reports.flatMap((r) => r.nights.filter((n) => n.town === t && n.capacity > 0 &&
+    (booksMemoNight || n.kind === 'loop')).map((n) => ({ r, n }))).reverse();
+  const start = booksMemoNight ? Math.max(0, visits.findIndex((v) => v.n === booksMemoNight)) : 0;
+  return visits.slice(start, start + 6);
+}
 const fullPct = (n: WeekReport['nights'][number]) => Math.round(Math.min(1, n.attendance / n.capacity) * 100);
 /** A visit against the office's forecast for it (none on Hard, or before forecasts were kept). */
 function townVerdict(r: WeekReport, t: string, n: WeekReport['nights'][number]): 'below' | 'as' | 'above' | null {
-  const f = blind() ? undefined : r.forecast?.towns?.[t];
+  const f = blind() || n.kind !== 'loop' ? undefined : r.forecast?.towns?.[t];
   return !f ? null : n.attendance < f.low ? 'below' : f.floorOnly || n.attendance <= f.high ? 'as' : 'above';
 }
 /** A ledger section: a strong rule, a small heading with anything that acts on the section beside it, then the body. */
@@ -10434,14 +10444,16 @@ function circuitReturns(towns: readonly string[], picked: boolean): HTMLElement 
   if (!per.length) return null;
   const forecasts = per.some((x) => x.visits.some((v) => townVerdict(v.r, x.t, v.n) !== null));
   const latest = per.map((x) => ({ t: x.t, ...x.visits[0]! }));
-  const said = circuitLead(per, latest, forecasts);
+  const said = booksMemoNight
+    ? `Bookkeeper’s memo · ${weekLabel(latest[0]!.r.week, false)} · ${booksMemoNight.town} drew ${booksMemoNight.attendance.toLocaleString('en-US')} of ${booksMemoNight.capacity.toLocaleString('en-US')}.`
+    : circuitLead(per, latest, forecasts);
   // One main event over every night shown is said once, under the table; otherwise each row names its own.
   const mainOf = (n: WeekReport['nights'][number]) => { const m = n.matches.find((x) => x.slot === 'main'); return m ? `${m.a} vs ${m.b}` : ''; };
   const mains = latest.map((v) => mainOf(v.n));
   const shared = latest.length > 1 && mains.every((m) => m && m === mains[0]);
   const slug = (t: string) => t.replace(/[^A-Za-z0-9]+/g, '-');
   const cells = (t: string, r: WeekReport, n: WeekReport['nights'][number]) => {
-    const f = forecasts ? r.forecast?.towns?.[t] : undefined, v = townVerdict(r, t, n);
+    const f = forecasts && n.kind === 'loop' ? r.forecast?.towns?.[t] : undefined, v = townVerdict(r, t, n);
     const m = n.matches.find((x) => x.slot === 'main');
     // On a phone (Version 228) the ticket goes under the house strip and the forecast under the night; the main event, when
     // the nights don't share one, goes on a row of its own under the visit (mainRow).
@@ -10461,7 +10473,7 @@ function circuitReturns(towns: readonly string[], picked: boolean): HTMLElement 
   const mainRow = (n: WeekReport['nights'][number]) => shared ? [] : [h('tr', { class: 'ph-row' }, h('td', { colspan: '3', class: 'main' }, mainText(n.matches.find((x) => x.slot === 'main'))))];
   const history = per.some((x) => x.visits.length > 1);
   const nights = ['', 'one', 'both', 'all three', 'all four', 'all five', 'all six'][latest.length] ?? `all ${latest.length}`;
-  return ledgerSection('books-visits', 'Circuit returns', picked ? h('button', { class: 'link', id: 'books-visits-all', onclick: () => { booksTowns = null; openTowns.clear(); focusAfter = 'books-visits-title'; render(); } }, 'Show all the circuit') : null,
+  return ledgerSection('books-visits', 'Circuit returns', picked ? h('button', { class: 'link', id: 'books-visits-all', onclick: () => { booksTowns = null; booksMemoNight = undefined; openTowns.clear(); focusAfter = 'books-visits-title'; render(); } }, 'Show all the circuit') : null,
     h('p', { class: 'ledger-said', id: 'books-visits-said' }, said),
     h('div', { class: 'scroll' }, h('table', { class: 'visits-table ledger-table' },
       h('tr', {}, h('th', {}, 'Town'), h('th', {}, 'Night'), h('th', {}, 'House'), h('th', { class: 'r wide-only' }, 'Ticket'), forecasts ? h('th', { class: 'wide-only' }, 'Office forecast') : null, shared ? null : h('th', { class: 'wide-only' }, 'Main event')),
@@ -16270,7 +16282,8 @@ function promotionCard(): HTMLElement {
     h('header', { class: 'wc-letterhead', style: `--brand-a: ${p.brand.primary}; --brand-b: ${p.brand.secondary}` },
       h('span', { class: 'crest big', 'aria-hidden': 'true' }, p.shortName),
       h('div', {}, h('h3', { id: 'dialog-title', class: 'tf-name', tabindex: -1 }, name), h('p', { class: 'wc-tagline', id: 'promo-tagline' }, co.newCompany ? `Promoting wrestling on ${p.circuitName} since ${co.founded}.` : p.tagline),
-        h('dl', { class: 'tf-fields', id: 'promo-fields' }, wcField('Founded', String(co.founded), 'promo-founded'), wcField('Home base', home?.name ?? '—', 'promo-home'), wcField('Colours', Cap(p.brand.label))))),
+        h('dl', { class: 'tf-fields', id: 'promo-fields' }, wcField('Founded', String(co.founded), 'promo-founded'), wcField('Home base', home?.name ?? '—', 'promo-home'), wcField('Colours', Cap(p.brand.label))),
+        h('p', { class: 'tf-note', id: 'promo-bookkeeper' }, 'Bookkeeper · ', h('b', {}, bookkeeper(g.scenario.seed).name)))),
     wcSec('promo-history', co.newCompany ? 'The company' : 'The history', h('p', { class: 'tf-blurb' }, co.history)),
     wcSec('promo-known', 'Known for', h('p', { class: 'wc-known', id: 'promo-known-1' }, co.knownFor[0]), h('p', { class: 'tf-note', id: 'promo-known-2' }, co.knownFor[1])),
     wcSec('promo-event', 'Signature event', h('p', {}, h('b', {}, p.tentpoleName), noClassic() ? ' · each December, past this run\'s end' : ` · each December, in ${homeTown()}`)),
@@ -18292,8 +18305,26 @@ function statusWord(id: string, status: string): string {
 function townLines(r: WeekReport, id: string): HTMLElement | null {
   return Array.isArray(r.town) && r.town.length ? h('p', { class: 'title-line', id }, ic('calendar', 14), ' ', r.town.join(' ')) : null;
 }
+function gateMemo(week: number, memo: OfficeMemo, prefix: string): HTMLElement {
+  const n = memo.night, clerk = bookkeeper(game!.scenario.seed);
+  const id = `${prefix}-memo-${week}`;
+  return h('details', { class: 'paper paper-memo gate-memo', id, open: unfoldedMemo === id, ontoggle: (e: Event) => {
+    unfoldedMemo = (e.target as HTMLDetailsElement).open ? id : '';
+  } },
+    h('summary', {},
+      h('span', { class: 'gm-heading' }, 'Bookkeeper’s memo', h('span', {}, nightLabel(week, n.day as Weekday))),
+      h('b', {}, n.town), ' ', h('u', {}, memoFigure(memo))),
+    h('div', { class: 'gm-body' },
+      h('header', { class: 'memo-head' }, h('div', { class: 'memo-office' }, game!.world.promotion?.name ?? HOME_PROMOTION),
+        h('div', {}, clerk.name, ' · Bookkeeper')),
+      memoLines(memo).map((line) => h('p', {}, line)),
+      h('div', { class: 'gm-foot' },
+        h('button', { class: 'link', onclick: () => openFile('books', [n.town], n) }, 'Circuit returns · ', n.town),
+        h('span', { class: 'initial hand' }, clerk.initials))));
+}
 /** `paperAbove`: the results screen, where the front page already gives the week's title, visitor and bids lines. */
 function weekReportPanel(r: WeekReport, final: boolean, prefix = 'night', paperAbove = false): HTMLElement {
+  const memo = memoSchedule(game!.reports).get(r.week);
   const heading = final ? (r.folded ? 'The week it ended' : noClassic() ? 'The last week, with the official ratings' : `${Cap(classicShort())} week, with the official ratings`) : prefix === 'night' ? 'Last week, night by night' : 'Night by night';
   const net = r.cashAfter - r.cashBefore;
   const SLOTS: Record<string, string> = { main: 'Main', semi: 'Semi', opener: 'Opener', third: 'Third', fourth: 'Fourth', fifth: 'Fifth', sixth: 'Sixth' };
@@ -18317,7 +18348,7 @@ function weekReportPanel(r: WeekReport, final: boolean, prefix = 'night', paperA
       const broken = n.matches.some((m) => m.broken);
       const sold = n.capacity > 0 && n.attendance >= n.capacity;
       const buzz = buzzLine(n, level());
-      return h('details', { class: 'night', id: nightId(r, n.day, prefix), open: n.kind !== 'loop' || broken },
+      const report = h('details', { class: 'night', id: nightId(r, n.day, prefix), open: n.kind !== 'loop' || broken },
         h('summary', { onclick: () => {
           if (view === 'books' && prefix === 'past') bookNights.set(r.week, n.day);
         } }, h('span', { class: 'with-venue' }, raw(venueSvg(n.capacity), 'venue'), h('b', {}, `${nightLabel(r.week, n.day as Weekday)} · ${n.town}`), ' ', venueLink(n.townId, n.town, `${nightId(r, n.day, prefix)}-venue`, true), n.kind !== 'loop' ? h('span', { class: 'event-title', style: 'font-size: calc(1.0625rem * var(--type-scale)); margin-left: 8px' }, n.kind === 'tentpole' ? classic() : 'Big show') : null,
@@ -18350,6 +18381,7 @@ function weekReportPanel(r: WeekReport, final: boolean, prefix = 'night', paperA
             h('td', { class: 'r' }, minutesText(m)),
             final && !r.folded ? h('td', { class: 'r stars' }, starText(m.official)) : null,
             h('td', { class: 'r stars' }, starText(m.critic))))(row.m)))));
+      return memo?.night === n ? [report, gateMemo(r.week, memo, prefix)] : report;
     })));
 }
 

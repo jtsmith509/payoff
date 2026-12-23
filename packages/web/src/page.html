@@ -3569,6 +3569,22 @@ select, input[type="number"], input[type="search"], #seed { box-shadow: var(--fi
 .paper-memo dt { font-weight: 700; }
 .paper-memo dd { margin: 0; }
 .paper-memo .initial { margin: 0; font-size: 32px; text-align: right; }
+/* The folded edge leaves the subject and the office's one figure in view. */
+.gate-memo { margin: 6px auto 14px; padding: 0; border: 1px solid #b8ac90; box-shadow: 0 3px 8px #241a1021; line-height: 1.45; }
+.gate-memo > summary { position: relative; list-style: none; cursor: pointer; padding: 10px 38px 12px 14px; background: linear-gradient(to top, #46311411, transparent 6px); }
+.gate-memo > summary::-webkit-details-marker { display: none; }
+.gate-memo > summary::after { content: ''; position: absolute; top: 16px; right: 14px; width: 7px; height: 7px; border: solid; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.gate-memo[open] > summary::after { transform: rotate(225deg); }
+.gm-heading { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; font: 700 13px/1.5 var(--letterhead); text-transform: uppercase; letter-spacing: .09em; }
+.gm-heading span { font-weight: 500; letter-spacing: .03em; }
+.gate-memo summary b { text-transform: uppercase; margin-right: 4px; }
+.gate-memo u { display: inline-block; text-decoration: underline #982d26 2px; text-underline-offset: 3px; font-weight: bold; }
+.gm-body { padding: 12px clamp(14px, 3vw, 26px) 6px; border-top: 1px solid #b8ac90; }
+.gm-body .memo-head { font-size: 13px; letter-spacing: .07em; }
+.gm-body p { margin: 0 0 8px; }
+.gm-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.gm-foot button.link { min-height: 44px; color: #25386b; font: 600 15px/1.3 var(--letterhead); text-align: left; }
+.gm-foot .initial { flex: none; }
 /* the switchboard's slip */
 .paper-slip { max-width: 380px; padding: 16px 18px 18px; background: #f6d6cf; color: #7a2a22; font: 500 13px/1.4 var(--headline); letter-spacing: .03em; text-transform: uppercase; }
 .paper-slip .slip-title { margin-bottom: 10px; padding-bottom: 4px; border-bottom: 2px solid #7a2a22; font-weight: 700; font-size: 22px; letter-spacing: .14em; text-align: center; }
