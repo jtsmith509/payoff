@@ -30462,7 +30462,7 @@ async function webkitOffice(browser) {
           const links = await page.$$eval('#week-list button', xs => xs.map(x => [x.dataset.source, '#' + x.id]));
           const link = links.filter(([k]) => k === path)[i === 2 ? 1 : 0]?.[1];
           if (!link) { problems.push(links); await visit('#week-list-summary'); continue; }
-          const fit = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
+          const fit = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth &&
             [...document.querySelectorAll('#week-list button, #week-list summary')].every(el => el.offsetHeight >= 44 && el.scrollWidth <= el.clientWidth + 1));
           if (!fit) problems.push('fit ' + width);
           await visit(link);
