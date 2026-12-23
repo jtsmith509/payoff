@@ -50,9 +50,9 @@ Build the game once with web technology and ship it two ways: a browser version 
 
 ### 29. Settings and dependable keyboard controls (raised 2026-11-30, D132)
 
-**Status:** partly built — Settings keeps presentation switches and supports keyboard tabs (I350, Version 217). The draft gained short-window fixes (I382, Version 249) and the Books and Office gained focus fixes (I396, Version 263). Colours follow the system. Checked 2026-12-22 on Version 278.
+**Status:** partly built — Settings keeps presentation switches and supports keyboard tabs (I350, Version 217). The draft gained short-window fixes (I382, Version 249) and the Books and Office gained focus fixes (I396, Version 263). Settings also keeps text size and table spacing on this device (I437, Version 304). Colours follow the system.
 
-**Open:** Add text size, table density and a saved theme choice. Check Back, confirm and view shortcuts for consistent focus and accidental approval. Item 61 covers short windows.
+**Open:** Add a saved theme choice. Check Back, confirm and view shortcuts for consistent focus and accidental approval. Item 61 covers short windows.
 
 - Text scaling, comfortable and compact table density, and a theme setting that persists. Consistent keyboard behaviour for back, confirm and the common views, with visible focus and no accidental approval from a shortcut.
 
@@ -166,7 +166,7 @@ A playtest of Wrestling on Channel 6 (0.45.0): put the answers beside the decisi
 
 **Status:** built. I263 compacted the Cards bar. I382 kept the draft clear of the live totals. I420 checks focus in both directions at 640 × 360, gives Play ahead one scrolling sheet, adds Jump to card actions and pins the name at each pay figure in the narrow Roster’s Compare table. The phone’s Rows view already opens the talent file. See D190 and item 69.
 
-**Open:** None for keyboard play. Text size, table density and a saved theme remain with item 29.
+**Open:** None for keyboard play. A saved theme remains with item 29.
 
 - **Sticky bars that never cover focus (first):** at 640×360 the results headline sits under the Continue panel, the booking bar takes 176 of 360 pixels, and Edit buttons take focus behind the top navigation. One compact row for the primary action, the secondary actions out of the sticky area, and every focused control scrolled clear of both bars (a browser check that tabs through each screen at 640×360 and asserts it).
 - **Play ahead in a short window:** a dialog or full-width sheet when the window is short, with one scroll area and the confirmation in view.

@@ -30607,6 +30607,202 @@ async function webkitOffice(browser) {
     await ctx.close();
   }
 
+  // 1060. Text size and table spacing change immediately, survive a reload and restore the original type.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await titleInfo(page);
+    const example = () => page.evaluate(() => {
+      const line = document.querySelector('#text-example'), row = document.querySelector('#table-example tr');
+      return line && row && [parseFloat(getComputedStyle(line).fontSize), row.getBoundingClientRect().height];
+    });
+    const start = await example();
+    check(start && await page.isVisible('#text-standard[aria-pressed=true]') && await page.isVisible('#tables-comfortable[aria-pressed=true]'),
+      'Settings starts at Standard and Comfortable with a sample of each');
+    if (start) {
+      await page.click('#text-large');
+      const large = await example();
+      await page.click('#text-largest');
+      const largest = await example();
+      await page.evaluate(() => { document.documentElement.style.fontSize = '125%'; });
+      const bigger = await example();
+      check(Math.abs(bigger[0] / largest[0] - 1.25) < .01, 'Browser text preferences still add to Largest');
+      await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
+      await page.click('#tables-compact');
+      const tight = await example();
+      await page.reload();
+      await titleInfo(page);
+      const kept = await example();
+      await page.click('#text-standard');
+      await page.click('#tables-comfortable');
+      const back = await example();
+      check(Math.abs(large[0] / start[0] - 1.15) < .01 && Math.abs(largest[0] / start[0] - 1.30) < .01 &&
+        tight[1] < largest[1] && tight.join() === kept.join() && back.join() === start.join() && !errors.length,
+        'Players see both size steps, a shorter row and the same choices next time ' + JSON.stringify({ start, large, largest, tight, kept, back, errors }));
+    }
+    await ctx.close();
+  }
+  // 1061. At Largest the whole route through a first week fits, from the title to results.
+  for (const width of [320, 390, 430, 768, 1280]) {
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch: width < 768 });
+    const r = page.raw;
+    await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: width === 430 ? 'dark' : 'light' });
+    await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
+    const inspect = async name => {
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        await new Promise(resolve => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)));
+      });
+      const issues = await page.evaluate(() => {
+        const problems = [];
+        if (document.documentElement.scrollWidth > window.innerWidth) problems.push('page wider than screen');
+        const root = document.querySelector('dialog[open]') ?? document.body;
+        for (const el of [root, ...root.querySelectorAll('*')]) {
+          if (!(el instanceof window.HTMLElement) || el.clientWidth < 2 || !el.clientHeight || el.closest('.visually-hidden, .sr-only')) continue;
+          const style = getComputedStyle(el);
+          if (!el.checkVisibility({ visibilityProperty: true })) continue;
+          if (el.matches('.panel-body, dialog') && el.scrollWidth > el.clientWidth + 1) problems.push([el.id, 'sideways']);
+          const button = el.matches('button, summary, [role="button"]');
+          const clipX = button || (el.scrollWidth > el.clientWidth + 1 && /hidden|clip/.test(style.overflowX));
+          const clipY = button || (el.scrollHeight > el.clientHeight + 1 && /hidden|clip/.test(style.overflowY));
+          if (!clipX && !clipY) continue;
+          // The background of a caption and the enlarged tap area of a link can
+          // extend past the letters. Measure each actual line, including nested spans.
+          const box = el.getBoundingClientRect();
+          const nodes = document.createTreeWalker(el, window.NodeFilter.SHOW_TEXT);
+          const range = document.createRange();
+          while (nodes.nextNode()) {
+            const node = nodes.currentNode;
+            if (!node.textContent.trim() || node.parentElement.closest('svg, .visually-hidden, .sr-only') || !node.parentElement.checkVisibility({ visibilityProperty: true })) continue;
+            range.selectNodeContents(node);
+            if ([...range.getClientRects()].some(b => b.width && ((clipX && (b.left < box.left - 1 || b.right > box.right + 1)) ||
+              (clipY && (b.top < box.top - 2 || b.bottom > box.bottom + 2))))) {
+              problems.push([el.id || el.className, node.textContent.slice(0, 24)]);
+              break;
+            }
+          }
+        }
+        return problems;
+      });
+      check(!issues.length, name + ' at ' + width + ' px fits at Largest without cut text ' + JSON.stringify(issues.slice(0, 5)));
+    };
+    await titleInfo(page);
+    await page.click('#text-largest');
+    await inspect('Settings');
+    await settingsBack(page);
+    await inspect('Title');
+    await page.click('#new-game');
+    await inspect('New Game');
+    await page.click('#advanced summary');
+    await inspect('Options');
+    await page.fill('#seed', '2');
+    await page.click('#start-promotion');
+    await r.waitForSelector('#draft-start', { timeout: 60000 });
+    await inspect('Draft');
+    await r.click('#draft-start');
+    await r.waitForSelector('#home-title', { state: 'attached', timeout: 60000 });
+    if (await r.$('#intro-close')) await r.click('#intro-close');
+    for (const tab of ['card', 'roster', 'feuds', 'circuit', 'books', 'inbox', 'office', 'home']) {
+      await page.click('#tab-' + tab);
+      await r.waitForSelector('#tab-' + tab + '[aria-pressed=true]', { state: 'attached' });
+      await inspect(tab);
+    }
+    // Home is the last tab. Its caption sits on the road's picture beside the painted sign, and the bell above a tab's name.
+    const near = await page.evaluate(() => {
+      const box = node => { const range = document.createRange(); range.selectNodeContents(node); return range.getBoundingClientRect(); };
+      const caption = document.querySelector('.big-night'), sign = document.querySelector('.home-road .scene-words');
+      const a = caption && box(caption), b = sign?.getBoundingClientRect();
+      return {
+        sign: !!b && (b.left - a.right >= 18 || b.top - a.bottom >= 10),
+        marks: [...document.querySelectorAll('nav.bottombar .tab .mark')].filter(m => m.checkVisibility())
+          .map(m => Math.round(m.getBoundingClientRect().bottom - box([...m.parentElement.childNodes].find(n => n !== m && n.textContent.trim())).top)),
+      };
+    });
+    check(near.sign && near.marks.every(over => over <= 4), 'The road caption clears the sign and the bell clears its tab at ' + width + ' px ' + JSON.stringify(near));
+    if (width < 768) {
+      await r.click('#more-open');
+      await inspect('More');
+      await r.click('#more-open');
+      const last = page.locator('#home button:visible:enabled').last();
+      await last.focus();
+      await page.waitForFunction(() => {
+        const box = document.activeElement.getBoundingClientRect();
+        return box.bottom <= document.querySelector('.week-dock').getBoundingClientRect().top && box.top >= 0;
+      }, null, { timeout: 3000 }).catch(() => {});
+      const clear = await page.evaluate(() => {
+        const el = document.activeElement, box = el.getBoundingClientRect(), dock = document.querySelector('.week-dock');
+        return el.closest('#home') && box.top >= 0 && box.bottom <= dock.getBoundingClientRect().top &&
+          el.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)) &&
+          [...dock.querySelectorAll('nav > button, #more-open, [data-week-button]')].every(b => b.offsetHeight >= 44 && b.offsetWidth >= 44);
+      });
+      check(clear, 'The dock leaves the last Home button in view and keeps its tap areas at ' + width);
+    }
+    await r.click('[data-week-button]');
+    await r.waitForSelector('dialog.panel[open] #confirm-owner');
+    await inspect('Office panel');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#call-lock');
+    await inspect('Call');
+    await page.click('#call-book-all');
+    await page.waitForSelector('#bout-title');
+    await inspect('Builder');
+    await openList(page);
+    await inspect('Matchups');
+    if (await page.isVisible('#order-toggle')) await page.click('#order-toggle');
+    await inspect('Running order');
+    await page.click('#use-proposal');
+    await runCards(page);
+    await page.waitForSelector('#results-continue', { timeout: 60000 });
+    await inspect('Results');
+    check(!errors.length, 'A complete week at Largest on ' + width + ' px runs without errors ' + errors.join());
+    await ctx.close();
+  }
+  // 1062. Compact fits more rows on a computer and keeps touch rows at least 44 pixels tall.
+  {
+    const heights = [];
+    for (const mode of ['comfortable', 'compact', 'touch']) {
+      const { ctx, page, errors } = await fresh(browser, undefined, { coarse: mode === 'touch' });
+      await page.setViewportSize({ width: 1280, height: 844 });
+      if (mode !== 'comfortable') {
+        await titleInfo(page);
+        await page.click('#tables-compact');
+        await settingsBack(page);
+      }
+      await page.click('#new-game');
+      await page.click('#start-promotion');
+      await page.waitForSelector('#draft-start', { timeout: 60000 });
+      const rows = await page.evaluate(async () => {
+        await document.fonts.ready;
+        return [...document.querySelectorAll('.draft-table tr:has(input)')].map(el => el.getBoundingClientRect().height);
+      });
+      check(rows.length > 10 && (mode !== 'touch' || Math.min(...rows) >= 44) && !errors.length,
+        'Draft rows keep room for a finger on touch screens (' + mode + ', ' + rows.length + ' rows, shortest ' + Math.min(...rows) + ')');
+      if (mode === 'touch') {
+        await page.setViewportSize({ width: 320, height: 568 });
+        const fit = await page.evaluate(() => [...document.querySelectorAll('.draft-table tr:has(input)')].every(row =>
+          row.clientHeight >= 44 && row.scrollHeight <= row.clientHeight + 1));
+        check(fit, 'Compact lets multi-line draft rows grow to fit a narrow touch screen');
+      }
+      heights.push(rows.reduce((a, b) => a + b, 0) / rows.length);
+      await ctx.close();
+    }
+    check(heights[1] < heights[0], 'Compact fits more draft rows on a computer ' + heights.join());
+  }
+  // 1063. A full browser store keeps both choices for the session and tells the player what happened.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await titleInfo(page);
+    await page.evaluate(() => { window.Storage.prototype.setItem = () => { throw new Error('full'); }; });
+    await page.click('#text-large');
+    await page.click('#tables-compact');
+    const focus = await page.evaluate(() => document.activeElement.id);
+    await settingsBack(page);
+    await titleInfo(page);
+    check(focus === 'tables-compact' && await page.isVisible('#text-large[aria-pressed=true]') &&
+      await page.isVisible('#tables-compact[aria-pressed=true]') && /until you reload/.test(await page.textContent('#settings [role=status]')) &&
+      !errors.length, 'A full store keeps focus, text size and table spacing until reload');
+    await ctx.close();
+  }
+
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

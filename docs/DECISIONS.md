@@ -6032,6 +6032,15 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 
 *Checks.* card-history covers the ten-entry limit, independent copies and the week boundary. Browser 1050 checks locks on both cards, a whole fill, both shortcuts, typing, warnings, crowd and reload on a 320 px screen. 1051 compares ten saved bills while stepping back through edits. 1052 covers a promo and a cleared semi-main, including focus.
 
+**I437 (2026-12-23). Bigger text and roomier tables (Version 304).** Q40, D132, backlog 29. Page only. Saves and simulation stay the same.
+
+- Settings offers Standard, Large and Largest (100%, 115% and 130%) and Comfortable or Compact tables. A line from the arena and a sample gate show the result as soon as the player picks it. Each choice stays in this browser. When storage is full the choice lasts until reload.
+- The page and frame share one stylesheet. Convert its fixed type sizes to rem once and apply the size through a CSS variable, including in responsive rules. Browser text preferences and zoom still work. Keep the title wordmark, printed posters and approved bills, handbills, tickets, programmes and the lettering inside illustrations such as the belt at their original proportions. Letters, reports, buttons and the week bar follow the player’s choice.
+- Names and instructions wrap at the larger steps. The running order and matchups grow to fit their contents. Compact leaves three pixels of padding above and below ordinary cells. Touch controls keep 44 pixels and a multi-line phone row can grow taller.
+- *Joining it (2026-12-23).* I434 had split the styles into two sheets, and the setting changed only the first, so Largest scaled 5 rules out of 570. It now changes both. The bell above a tab keeps its size, and the caption on the road's picture stops at Large, so neither runs into its neighbor on a phone. 1061 checks both.
+
+*Checks.* Browser 1060 checks the samples, system text scaling, reload and reset. 1061 walks the opening, eight tabs, Office, the call, builder, matchups and results at 320, 390, 430, 768 and 1280 pixels, measuring text, overflow and focus above the dock. 1062 compares draft rows on a computer and a touch screen. 1063 covers refused storage. Ten phone views are in `design/text-size/`. No new unit tests.
+
 **I431 (2026-12-23). Play ahead in WebKit (Version 298).** Q31. Browser checks only. No game or save changes.
 
 - Open Delegate when the requested control belongs to the closed menu. WebKit can give a position to the hidden Play ahead summary. Using that position to decide that the menu was open sent the click to the bar beneath it. A player who opened Delegate could use the existing controls.

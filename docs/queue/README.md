@@ -15,7 +15,6 @@ Each lane works from the top.
 | [Q25 · The living market: the page](Q25-living-market-page.md) | Build | `queue/q25-living-market-page` | 295 (part 2) · I428 · 970–979 |
 | [Q42 · Everything this week will do, on one list](Q42-before-the-week-runs.md) | Build | `queue/q42-before-the-week-runs` | 308 · I441 · 1110–1119 |
 | [Q45 · Close the small gaps that are left](Q45-small-gaps.md) | Build | `queue/q45-small-gaps` | 311 · I444 · 1140–1149 |
-| [Q40 · Bigger text and roomier tables](Q40-text-size.md) | Build | `queue/q40-text-size` | 304 · I437 · 1060–1069 |
 | [Q44 · Finish the table work from the Polish Audit](Q44-tables-tidy.md) | Build | `queue/q44-tables-tidy` | 310 · I443 · 1130–1139 |
 | [Q43 · Split the page file, part 3](Q43-split-page-3.md) | Build | `queue/q43-split-page-3` | 309 · I442 · 1120–1129 |
 | [Q49 · Where should a trick stop paying?](Q49-where-a-trick-stops-paying.md) | Test | `queue/q49-where-a-trick-stops-paying` | None |
