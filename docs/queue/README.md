@@ -24,7 +24,8 @@ Each lane works from the top.
 | [Q22 · Jobber, Veteran, Champion](Q22-level-names.md) | Build | `queue/q22-level-names` | 293 · I426 · 950–959 |
 | [Q24 · The living market: the engine](Q24-living-market.md) | Build | `queue/q24-living-market` | 295 (part 1) · I428 · none |
 | [Q26 · A draft that's the same on every machine](Q26-draft-check.md) | Build | `queue/q26-draft-check` | 297 · I430 · 990–999 |
-| [Q27 · Play the next ten versions before they ship](Q27-play-next-ten.md) | Test | `queue/q27-play-next-ten` | None |
+| [Q32 · Six small fixes from the next-ten playtest](Q32-playtest-fixes.md) | Build | `queue/q32-playtest-fixes` | 299 · I432 · 1010–1019 |
+| [Q31 · Play ahead in Safari](Q31-safari-play-ahead.md) | Build | `queue/q31-safari-play-ahead` | 298 · I431 · 1000–1009 |
 | [Q28 · Can one trick beat the game?](Q28-one-trick.md) | Test | `queue/q28-one-trick` | None |
 | [Q29 · Who should get the title shot?](Q29-title-shot.md) | Test | `queue/q29-title-shot` | None |
 | [Q30 · What is year five like?](Q30-year-five.md) | Test | `queue/q30-year-five` | None |
@@ -45,7 +46,7 @@ Each lane works from the top.
    |---|---|
    | No branch | It's free. Take it. |
    | Report says `State: go on` | The release owner answered a question or asked for changes. Take it, and read the end of the report first. |
-   | Report says `State: working`, last commit under 3 hours old | Another run has it. End this run: one run per lane. |
+   | Report says `State: working`, last commit under 3 hours old | Another run has it. Try the next row. Two runs at once is the most a lane takes: if you meet a second job in this state, end the run. |
    | Report says `State: working`, last commit older than that | The earlier run died. Carry on from its branch. |
    | Report says `State: ready` or `State: blocked` | It's with the release owner. Try the next row. |
 
@@ -55,7 +56,7 @@ Each lane works from the top.
 6. **A Build run with nothing free in its own lane takes the first free Art job.** It follows the same steps. If an Art run already has that job, try the next one. No other lane crosses over.
 7. With nothing free after that, end the run with one line.
 
-**Where to start from.** Use `origin/main` unless the brief says otherwise. Build jobs share files, so a Build job starts from the newest Build branch in this list that says `ready` and isn't in `main` yet. Write the starting commit in the report.
+**Where to start from.** Use `origin/main` unless the brief says otherwise. Build jobs share files, so a Build job starts from the newest Build branch in this list that says `ready` and isn't in `main` yet. Write the starting commit in the report. With two Build runs going at once, the second starts from the same `ready` branch as the first, never from one still being worked on. The release owner joins them.
 
 ## Deciding, and getting stuck
 

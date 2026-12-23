@@ -138,7 +138,9 @@ The release owner edits this table. Everyone else reads it.
 | [Q24](queue/Q24-living-market.md) and [Q25](queue/Q25-living-market-page.md) · A living market and names that draw (BACKLOG 139) | 295 | I428 | 970–979 |
 | [The share of the gate](superpowers/specs/2026-12-23-talent-market-design.md) (BACKLOG 139, plan to come) | 296 | I429 | 980–989 |
 | [Q26 · A draft that's the same on every machine](queue/Q26-draft-check.md) (BACKLOG 145) | 297 | I430 | 990–999 |
-| Next free | 297 | I430 | 990 onward |
+| [Q31 · Play ahead in Safari](queue/Q31-safari-play-ahead.md) (BACKLOG 146) | 298 | I431 | 1000–1009 |
+| [Q32 · Six small fixes from the next-ten playtest](queue/Q32-playtest-fixes.md) (BACKLOG 147) | 299 | I432 | 1010–1019 |
+| Next free | 300 | I433 | 1020 onward |
 
 ## Shared files
 

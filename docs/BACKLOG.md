@@ -1707,6 +1707,18 @@ The main event is the best match on 71% of nights, so the card's order rarely su
 
 **Open:** whether to use one set of maths everywhere, so worlds match to the last digit. Nothing needs it yet. It would matter if two players ever compare or share a world.
 
+### 146. Play ahead sits under the bar in Safari (raised 2026-12-23, from Q23)
+
+**Status:** queued as [Q31](queue/Q31-safari-play-ahead.md) for Version 298.
+
+In WebKit, the engine behind Safari and every iPhone browser, **Play ahead** in the Office was under the bar at the bottom of the screen and a tap missed it. The keyboard didn't start it either. CI only runs Chromium, so nothing caught it. The job also adds a short WebKit run anyone can start by hand.
+
+### 147. Six small fixes from the next-ten playtest (raised 2026-12-23, from Q27)
+
+**Status:** queued as [Q32](queue/Q32-playtest-fixes.md) for Version 299.
+
+[Q27](queue/reports/Q27.md) played three careers on the ten versions waiting to ship and found nothing broken. Still rough: a length warning printed twice on phones, neighbors with the same childhood, "pilot" after the pilot is over, the feud payoff line that joins two sentences, "a night" for a single Saturday, and one Courier story printed twice in a season.
+
 ## Long term
 
 Bigger directions for later: other eras and territories (the 1960s, Japan, the prequel), new systems still at the idea or design stage, expansions, and work the owner has parked or deferred. An item moves to Short term when the owner picks it up.
