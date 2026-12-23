@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FlashId } from '../src/flash-index';
 import type { MatchLine, NightLine } from '../src/report';
-import { COVER, FINISH_MS, GAP_MS, HELD_MS, INSERT_MS, OPEN_MS, RESULT_MS, WIDE_MS, planShow, showTimeline, type ShowFrame, type ShowInput } from '../src/show-plan';
+import { COVER, FINISH_MS, GAP_MS, HELD_MS, INSERT_MS, NOTE_MS, OPEN_MS, RESULT_MS, WIDE_MS, planShow, showTimeline, type ShowFrame, type ShowInput } from '../src/show-plan';
 
 const WIDE: FlashId[] = ['lockup', 'strike', 'hold', 'nearfall', 'comeback', 'cheat'];
 const ALL: FlashId[] = [...WIDE, 'bell', 'chop', 'mat', 'count', 'crowd'];
@@ -225,6 +225,24 @@ describe('showTimeline', () => {
     });
     expect(t.at(-1)!.at).toBe(at);
     expect(at).toBeLessThan(55000); // the brief said 40 000; its own counts (bell plus 2-3, 6-8) run a five-bout card to about 47 s
+  });
+});
+
+describe('the booker\'s line on a result (I411)', () => {
+  it('holds a noted result a second longer and leaves the others alone', () => {
+    const p = planShow(input(), sounds, (m) => `result ${m.id}`, (m) => (m.id === 'M4' ? 'It fell flat.' : null));
+    const noted = p.bouts.filter((b) => b.note !== undefined);
+    expect(noted.map((b) => [b.index, b.note])).toEqual([[4, 'It fell flat.']]);
+    const t = showTimeline(p, FINISH_MS);
+    p.bouts.forEach((b, i) => {
+      const at = t.findIndex((x) => x.kind === 'result' && x.bout === i), next = t[at + 1]!;
+      expect(next.at - t[at]!.at).toBe((b.note ? 3500 : 2500) + (next.kind === 'end' ? 0 : GAP_MS));
+    });
+    expect([RESULT_MS, NOTE_MS]).toEqual([2500, 1000]);
+  });
+
+  it('plans the same show without a note writer', () => {
+    expect(planShow(input(), sounds, (m) => `result ${m.id}`, () => null)).toEqual(plan());
   });
 });
 

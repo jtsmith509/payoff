@@ -11,7 +11,7 @@ import type { FlashPlan } from './flash-plan';
 import { poseFiles } from './ringside-poses';
 import { drawPainting, type ScheduleCel } from './finish-draw';
 import type { MatchLine } from './report';
-import { FINISH_MS, FIRST_WAIT_MS, GAP_MS, OPEN_MS, RESULT_MS, THIN_GAIN, showTimeline, type Beat, type ShowBout, type ShowPlan, type SlipMark } from './show-plan';
+import { FINISH_MS, FIRST_WAIT_MS, GAP_MS, OPEN_MS, THIN_GAIN, resultMs, showTimeline, type Beat, type ShowBout, type ShowPlan, type SlipMark } from './show-plan';
 import type { Mixer } from './show-sound';
 import { RESPONSE_MS, soundTakes } from './show-cues';
 
@@ -67,6 +67,8 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
   const bar = el('div', { class: 'ms-bar' });
   bar.append(next, skipBtn, soundBtn);
   dlg.append(night, boutLine, canvas, result, bar, live);
+  // A show with a booker's line keeps its row for the whole show, so the buttons don't move when one comes up (I411).
+  if (o.plan.bouts.some((b) => b.note)) dlg.setAttribute('data-notes', '');
   root.append(dlg);
 
   const ctx = canvas.getContext('2d') as CanvasRenderingContext2D | null;
@@ -143,7 +145,7 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
     if (ruled === bout) return;
     ruled = bout;
     if (!audible(stamp)) return;
-    const left = lead + RESULT_MS;
+    const left = lead + resultMs(o.plan.bouts[bout]!);
     o.mixer.play('bell-finish', 1, left);
     const reaction = takes.get(o.plan.bouts[bout]!);
     if (reaction) later(() => {
@@ -265,11 +267,12 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
         }
         if (bt.caption) boutLine.textContent = bt.caption;
         result.textContent = bt.result;
-        live.textContent = bt.caption ? `${bt.caption} ${bt.result}` : bt.result;
+        if (bt.note) result.append(el('span', { id: 'ms-note', class: 'ms-note' }, bt.note));
+        live.textContent = [bt.caption, bt.result, bt.note].filter(Boolean).join(' ');
         rule(b.bout, generation);
         // a deciding fall no frame marked (a DQ, a painted finish) gets its pencil here; Next bout settled quietly first
         if (settleSlip(b.bout) > 0 && sound) o.mixer.play('pencil-tick');
-        go(RESULT_MS);
+        go(resultMs(bt));
         return;
       }
       case 'end': end(false); return;

@@ -12,6 +12,8 @@ export const INSERT_MS = 1200;
 export const WIDE_MS = 1600;
 export const HELD_MS = 1800;
 export const RESULT_MS = 2500; // a result line, read on a phone beside the picture (playtest 0.67.0: 1.5 s was too short); a five-bout card stays under 55 s
+/** A result with the booker's line under it stays up this much longer (I411). */
+export const NOTE_MS = 1000;
 export const GAP_MS = 300;
 /** The first bout has this long to show something drawable before the show gives up. */
 export const FIRST_WAIT_MS = 1500;
@@ -51,6 +53,8 @@ export interface ShowBout {
   caption?: string;
   captionAtBell?: boolean;
   index: number; ids: [string, string]; title: string; frames: ShowFrame[]; finish: boolean; result: string;
+  /** The booker's line under the result, on a match that surprised (I411). */
+  note?: string;
   /** A falls bout's slip: the takers in fall order (null when the report can't say) and whether it went to time. */
   slip: { order: string[] | null; time: boolean } | null;
 }
@@ -287,7 +291,7 @@ function coverPass(kept: ShowFrame[], c: CoverCtx): ShowFrame[] {
   return frames;
 }
 
-export function planShow(input: ShowInput, sounds: Record<FlashId, string>, resultLine: (m: MatchLine) => string): ShowPlan {
+export function planShow(input: ShowInput, sounds: Record<FlashId, string>, resultLine: (m: MatchLine) => string, noteLine?: (m: MatchLine) => string | null): ShowPlan {
   const { night, nightIndex, week } = input;
   const last = night.matches.length - 1;
   const bouts: ShowBout[] = [];
@@ -313,6 +317,7 @@ export function planShow(input: ShowInput, sounds: Record<FlashId, string>, resu
       }
     }
     const foul = kept.some(f => f.frame === 'cheat');
+    const note = noteLine?.(m);
     const plain = kept.map((f): ShowFrame => {
       // Counts start with the picture. A crowd insert alone never decides the house's response.
       const sound = f.frame === 'nearfall' || f.frame === 'count' || f.frame === 'crowd' ? null
@@ -324,12 +329,15 @@ export function planShow(input: ShowInput, sounds: Record<FlashId, string>, resu
       index, ids, ending,
       title: index === last ? 'Main event' : `Bout ${index + 1} of ${night.matches.length}`,
       frames: coverPass(plain, { m, ids, W, tier, crowdOk, finish, input, sounds }),
-      finish, result: resultLine(m), caption: actionCaption(m), captionAtBell: m.scene === 'decision-1',
+      finish, result: resultLine(m), ...(note ? { note } : {}), caption: actionCaption(m), captionAtBell: m.scene === 'decision-1',
       slip: isFallsBout(m) && !m.broken ? { order: fallOrder(m), time: m.falls === '1-1' } : null,
     });
   });
   return { bouts, thin: input.thin, soundSeed: fnv1a(`${week}:${nightIndex}:sound`) };
 }
+
+/** How long a bout's result stays up. */
+export const resultMs = (b: Pick<ShowBout, 'note'>): number => RESULT_MS + (b.note ? NOTE_MS : 0);
 
 export function showTimeline(plan: ShowPlan, finishMs: number): Beat[] {
   const out: Beat[] = [{ at: 0, kind: 'open' }];
@@ -340,7 +348,7 @@ export function showTimeline(plan: ShowPlan, finishMs: number): Beat[] {
     b.frames.forEach((f, frame) => { out.push({ at: t, kind: 'frame', bout, frame }); t += f.ms; });
     if (b.finish) { out.push({ at: t, kind: 'finish', bout }); t += finishMs; }
     out.push({ at: t, kind: 'result', bout });
-    t += RESULT_MS;
+    t += resultMs(b);
   });
   out.push({ at: t, kind: 'end' });
   return out;

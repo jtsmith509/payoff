@@ -56,6 +56,8 @@ describe('the rotate loop in the help cards (I410)', () => {
   it('explains the repeat cost and the fresh lift beside the forecast, only in a career with the rule', () => {
     expect(said(forecastHelp('Stan', false, true), 'Repeats and fresh matches')).toBe('On weeknights, a pairing that met last week rates lower, and lower again for each week running, up to three. One that didn\'t meet rates higher. Big shows aren\'t affected.');
     expect(titles(forecastHelp('Stan', false))).toEqual(['The forecast']);
+    expect(titles(forecastHelp('Stan', false, true, true))).toEqual(['The forecast', 'Repeats and fresh matches', 'How long a match runs']);
+    expect(said(forecastHelp('Stan', false, false, true), 'How long a match runs')).toBe('The time you book is a plan. A good night can run longer and a flat one shorter. No DQ and cage matches swing the most.');
   });
 });
 

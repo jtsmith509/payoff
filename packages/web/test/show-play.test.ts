@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FlashPlan } from '../src/flash-plan';
-import { COVER, FINISH_MS, FIRST_WAIT_MS, GAP_MS, HELD_MS, OPEN_MS, RESULT_MS, THIN_GAIN, WIDE_MS, type ShowPlan } from '../src/show-plan';
+import { COVER, FINISH_MS, FIRST_WAIT_MS, GAP_MS, HELD_MS, NOTE_MS, OPEN_MS, RESULT_MS, THIN_GAIN, WIDE_MS, type ShowPlan } from '../src/show-plan';
 import type { MatchLine } from '../src/report';
 import { RESPONSE_MS, soundTakes } from '../src/show-cues';
 import type { Mixer } from '../src/show-sound';
@@ -320,6 +320,20 @@ describe('playShow', () => {
     expect(id(doc, 'ms-result').text).toBe('Result 0');
     await vi.advanceTimersByTimeAsync(RESULT_MS + 10);
     expect(ends).toEqual([{ skipped: false, finishShown: true }]);
+  });
+
+  it('prints the booker\'s line under the result, reads both, and holds them a second longer (I411)', async () => {
+    const { doc, root } = setup();
+    const { o, ends, m } = opts({ plan: { bouts: [bout(0, 1, { note: 'It fell flat.' })] } });
+    playShow(root as unknown as HTMLElement, o);
+    await vi.advanceTimersByTimeAsync(OPEN_MS + WIDE_MS);
+    expect([id(doc, 'ms-result').text, id(doc, 'ms-note').text]).toEqual(['Result 0', 'It fell flat.']);
+    expect(id(doc, 'ms-live').text).toBe('Result 0 It fell flat.');
+    expect(m.play).toHaveBeenCalledWith('bell-finish', 1, RESULT_MS + NOTE_MS);
+    await vi.advanceTimersByTimeAsync(RESULT_MS + NOTE_MS - 10);
+    expect(ends).toEqual([]);
+    await vi.advanceTimersByTimeAsync(20);
+    expect(ends).toEqual([{ skipped: false, finishShown: false }]);
   });
 
   it('a result line stays up two and a half seconds, long enough to read on a phone', () => {
