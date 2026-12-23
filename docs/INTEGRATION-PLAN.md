@@ -165,7 +165,7 @@ The release owner edits this table. Everyone else reads it.
 | [Q63 · The giant, inked](queue/Q63-inked-giant.md) | 322 | I455 | 1250–1259 |
 | [Q64 · The women's finishes, inked](queue/Q64-inked-women.md) | 323 | I456 | 1260–1269 |
 | [Q65 · Split the page file, part 4](queue/Q65-split-page-4.md) | 324 | I457 | 1270–1279 |
-| [What the Version 318 playtest found](queue/Q68-play-318-fixes.md) | 325 | I458 | 1280–1289 |
+| [What the last two playtests found](queue/Q68-play-318-fixes.md) | 325 | I458 | 1280–1289 |
 | Next free | 326 | I459 | 1290 onward |
 
 ## Shared files
