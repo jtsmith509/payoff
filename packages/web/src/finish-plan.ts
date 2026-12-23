@@ -101,7 +101,7 @@ function paint(r: Resolved, input: FinishInput, who: { a: Dressed; b: Dressed },
   }
   steps.push({ op: 'layer', layer: p.ropes });
   if (input.cage && p.cage) steps.push({ op: 'layer', layer: p.cage });
-  return withPose({ id: p.id, steps }, who.a, who.b, input.house === 'light', input.cage ? p.cage : undefined, r.hit * 1000);
+  return withPose({ id: p.id, steps }, who.a, who.b, input.house === 'light', input.cage ? p.cage : undefined, r.hit * 1000, input.kind + (fade ? '-1' : '-2'));
 }
 
 const filesOf = (steps: DrawStep[], into: Set<string>) => {

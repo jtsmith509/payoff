@@ -1,6 +1,7 @@
 import { calendarWeek } from '@payoff/engine';
 import { dateLong, nightDate, saturdayOf, yearName } from './civil';
 import { h, type Child } from './dom';
+import { comparisonTable } from './then-now';
 import { changeText, featuredReading, measureName, measures, readingText,
   type Measure, type RecordPoint, type RosterHistory, type RosterReading } from './roster-history';
 import type { Difficulty } from './save';
@@ -11,13 +12,10 @@ interface Line {
 }
 
 function table(title: string, level: Difficulty, lines: Line[]): HTMLElement {
-  return h('table', { class: 'avg-table num', 'aria-label': title },
-    h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Roster'),
-      measures.map(k => h('th', { scope: 'col' }, measureName[k])))),
-    h('tbody', {}, lines.map(({ key, label, reading, from, month }) =>
-      h('tr', { 'data-reading': key, 'data-month': month },
-        h('th', { scope: 'row' }, label),
-        measures.map(k => h('td', {}, from ? changeText(from, reading, k, level) : readingText(reading, k, level)))))));
+  return comparisonTable(title, ['Roster', ...measures.map(k => measureName[k])],
+    lines.map(({ key, label, reading, from, month }) => ({
+      key, label, month, cells: measures.map(k => from ? changeText(from, reading, k, level) : readingText(reading, k, level)),
+    })));
 }
 
 const current = (r: RosterReading): Line => ({ key: 'current', label: 'Current · ' + r.count, reading: r });

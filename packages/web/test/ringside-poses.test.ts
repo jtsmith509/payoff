@@ -167,3 +167,59 @@ describe.each(finishes)('$id in ink', ({ kind, a, b, view, id, cuts }) => {
     expect(drawn.some(([file]) => file === pose.house)).toBe(false);
   });
 });
+
+describe('interchangeable ink drawings', () => {
+  function cast(a: Fighter, b: Fighter, kind: MomentKind = 'decisive', ink = true) {
+    const p = planFinish({ kind, a, b, house: 'light', cage: true }, index, ink ? flashes.heads : undefined);
+    if (!p.ok) throw Error(p.reason);
+    return p;
+  }
+  it('uses both ink heads on the heavy decision and keeps the ordinary layers available', () => {
+    const { result, files } = cast(bill, jake);
+    expect(result.pose?.scene).toBe('raise');
+    expect(result.pose?.bodies?.map(b => b.head.file)).toEqual([flashes.heads![bill.head]!.file, flashes.heads![jake.head]!.file]);
+    expect(result.pose?.house).toContain('ink-thin');
+    expect(result.pose?.cage).toBeDefined();
+    expect(poseFiles(result)).toHaveLength(4);
+    expect(poseFiles(result).some(f => files.includes(f))).toBe(false);
+  });
+
+  for (const kind of ['decisive', 'belt', 'called_off'] as const) {
+    it(`draws both ${kind} views for all four heavy and light combinations`, async () => {
+      const { default: sharp } = await import('sharp');
+      const { createHash } = await import('node:crypto');
+      const mask = fighter('m-light-any-mask-02', 'light');
+      for (const a of [bill, mask]) for (const b of [jake, flash]) {
+        const { moment, result } = cast(a, b, kind);
+        expect(moment.pose?.hit).toBe(kind === 'belt' ? 300 : 350);
+        expect(result.pose?.scene).toBe('raise');
+        for (const [i, plan] of [moment, result].entries()) {
+          const drawings = plan.pose?.bodies;
+          expect(drawings).toHaveLength(2);
+          expect(drawings?.map(d => d.trunks)).toEqual([index.heads[a.head]!.mask ?? a.trunks, b.trunks]);
+          expect(drawings?.map(d => d.head.skin)).toEqual([index.heads[a.head]!.skin, index.heads[b.head]!.skin]);
+          expect(drawings?.map(d => d.head.side)).toEqual(['a', 'b']);
+          for (const [slot, body] of drawings!.entries()) {
+            expect(body.file).toContain(`pose-cast-${kind}-${i + 1}-${slot ? 'b' : 'a'}-${slot ? b.build : a.build}.`);
+            expect(body.anchors).toHaveLength(3);
+            expect(body.anchors.every(p => p.length === 4 && p.every(Number.isFinite))).toBe(true);
+          }
+          for (const file of poseFiles(plan).slice(1)) {
+            const buf = readFileSync(join(art, 'poses/derived', file));
+            expect(file).toContain('.' + createHash('sha256').update(buf).digest('hex').slice(0, 8) + '.webp');
+            expect(await sharp(buf).metadata()).toMatchObject({ width: file.includes('-ref.') ? 720 : 1080, height: 1296 });
+          }
+        }
+      }
+    });
+  }
+  it('preserves named casts, other divisions, incomplete heads and aliases for other kinds', () => {
+    for (const { a, b, kind, view } of finishes) expect(cast(a, b, kind)[view].pose).toEqual(cast(a, b, kind, false)[view].pose);
+    for (const kind of ['slam', 'knee', 'stoppage', 'tap'] as const) expect(cast(jake, bill, kind).result.pose).toBeUndefined();
+    for (const p of [cast(abe, bill), cast(fighter('w-lean-u30-01', 'lean'), fighter('w-strong-u30-01', 'strong')), finish(bill, jake)]) {
+      expect(p.moment.pose).toBeUndefined();
+      expect(p.result.pose).toBeUndefined();
+    }
+    expect(cast(condor, bill).result.pose).toEqual(cast(condor, bill, 'decisive', false).result.pose);
+  });
+});

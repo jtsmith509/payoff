@@ -145,7 +145,7 @@ The release owner edits this table. Everyone else reads it.
 | [Q38 · Split the page file, part 2](queue/Q38-split-page-2.md) · **shipped** | 302 | I435 | 1040–1049 |
 | [Q39 · Undo the last change to a card](queue/Q39-undo-last-edit.md) (BACKLOG 30) · **shipped** | 303 | I436 | 1050–1059 |
 | [Q40 · Bigger text and roomier tables](queue/Q40-text-size.md) (BACKLOG 29) · **shipped** | 304 | I437 | 1060–1069 |
-| [Q41 · One inked body for each build](queue/Q41-inked-bodies.md) (BACKLOG 110) | 305 | I438 | 1070–1079 |
+| [Q41 · One inked body for each build](queue/Q41-inked-bodies.md) (BACKLOG 110) · **shipped** | 305 | I438 | 1070–1079 |
 | [The broadcast offers](superpowers/plans/2026-12-23-broadcast-offers.md) (BACKLOG 133) | 306 | I439 | 1080–1099 |
 | [Three lines from the towns playtest](queue/reports/Q36.md) (BACKLOG 151) · **shipped** | 307 | I440 | 1100–1109 |
 | [Q42 · Everything this week will do, on one list](queue/Q42-before-the-week-runs.md) (BACKLOG 30) · **shipped** | 308 | I441 | 1110–1119 |
@@ -155,11 +155,11 @@ The release owner edits this table. Everyone else reads it.
 | [Q48 · A street for every town](queue/Q48-five-streets.md) (BACKLOG 111) · **shipped** | 312 | I445 | 1150–1159 |
 | [A plan's finish that can always run](queue/reports/play-299.md) (BACKLOG 152) · **shipped** | 313 | I446 | 1160–1169 |
 | [Q52 · A payoff stays on its date](queue/Q52-payoff-stays-on-its-date.md) (BACKLOG 153) · **shipped** | 314 | I447 | 1170–1179 |
-| [Q53 · A memo from the bookkeeper](queue/Q53-bookkeepers-memo.md) (BACKLOG 53) | 315 | I448 | 1180–1189 |
-| [Q54 · Then and now, for towns and wrestlers](queue/Q54-then-and-now.md) (BACKLOG 138) | 316 | I449 | 1190–1199 |
-| [Q59 · The last of the old art](queue/Q59-last-of-the-old-art.md) (BACKLOG 124) | 317 | I450 | 1200–1209 |
+| [Q53 · A memo from the bookkeeper](queue/Q53-bookkeepers-memo.md) (BACKLOG 53) · **shipped** | 315 | I448 | 1180–1189 |
+| [Q54 · Then and now, for towns and wrestlers](queue/Q54-then-and-now.md) (BACKLOG 138) · **shipped** | 316 | I449 | 1190–1199 |
+| [Q59 · The last of the old art](queue/Q59-last-of-the-old-art.md) (BACKLOG 124) · **shipped** | 317 | I450 | 1200–1209 |
 | Heat in the face-off, `build/face-off-heat` (BACKLOG 132) · **shipped** | 318 | I451 | 1210–1219 |
-| [Q60 · Matchups as a face-off, not a table](queue/Q60-matchups-face-off.md) (BACKLOG 155) | 319 | I452 | 1220–1229 |
+| [Q60 · Matchups as a face-off, not a table](queue/Q60-matchups-face-off.md) (BACKLOG 155) · **shipped** | 319 | I452 | 1220–1229 |
 | [Q61 · Stop the obvious repeats](queue/Q61-stop-the-repeats.md) (BACKLOG 129) | 320 | I453 | 1230–1239 |
 | [Q62 · Faster weeks](queue/Q62-faster-weeks.md) (BACKLOG 154) | 321 | I454 | 1240–1249 |
 | [Q63 · The giant, inked](queue/Q63-inked-giant.md) | 322 | I455 | 1250–1259 |
