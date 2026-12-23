@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto';
 import { earlierWorldJSON } from './fixtures/earlier-world';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { expectReplay } from './fixtures/replay';
 import { describe, expect, it } from 'vitest';
 import { loadPinnedConstants, sha256Hex } from '@payoff/constants';
 import {
@@ -33,18 +34,23 @@ const starts: Record<string, (seed: number) => World> = {
   sandbox: (s) => { const pool = generateDraftPool(identity(s), c, { recipe: 2 }); return createDraftWorld(pool, officeDraft(pool, 'booker'), c, OPTS); },
 };
 
-function digest(make: (seed: number) => World, seed: number): string {
+function replay(make: (seed: number) => World, seed: number): string {
   let w = make(seed);
   for (let k = 0; k < WEEKS && w.status === 'running'; k++) w = tick(w, { constants: c, hooks: DEFAULT_HOOKS }).world;
-  return createHash('sha256').update(earlierWorldJSON(w)).digest('hex');
+  return earlierWorldJSON(w);
 }
 
 describe('golden storyline digests', () => {
-  const got: Record<string, string> = {};
-  for (const [name] of Object.entries(starts)) for (const seed of [1, 7]) got[`${name}:${seed}`] = '';
   it('matches the recorded digests', () => {
-    for (const [name, make] of Object.entries(starts)) for (const seed of [1, 7]) got[`${name}:${seed}`] = digest(make, seed);
-    if (process.env.UPDATE_DIGESTS) { writeFileSync(FIXTURE, JSON.stringify(got, null, 2) + '\n'); return; }
-    expect(got).toEqual(JSON.parse(readFileSync(FIXTURE, 'utf8')));
+    const update = process.env.UPDATE_DIGESTS;
+    const expected: Record<string, string> = update ? {} : JSON.parse(readFileSync(FIXTURE, 'utf8'));
+    const got: Record<string, string> = {};
+    for (const [name, make] of Object.entries(starts)) for (const seed of [1, 7]) {
+      const key = `${name}:${seed}`, json = replay(make, seed);
+      got[key] = createHash('sha256').update(json).digest('hex');
+      if (!update) expectReplay(json, expected[key]!);
+    }
+    if (update) { writeFileSync(FIXTURE, JSON.stringify(got, null, 2) + '\n'); return; }
+    expect(Object.keys(got).sort()).toEqual(Object.keys(expected).sort());
   }, 300_000);
 });

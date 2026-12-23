@@ -2,11 +2,12 @@
  * The rotate loop in the ring (I410): a weeknight bout between a pair who met on last week's weeknight card rates a
  * step lower a week in a row, never on a blowoff or a big card, and a world without the rules plays exactly as before.
  */
+import { expectReplay } from './fixtures/replay';
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   DEFAULT_HOOKS, ENGINE_VERSION, boutForecast, repeatFor, RULESET_VERSION, STANDARD_SCENARIO, ScriptedRng, boutRepeatMult, createDraftWorld,
-  generateDraftPool, loopStreak, officeDraft, pairKey, repeatMult, resolveMatchModel, tick, worldHash,
+  generateDraftPool, loopStreak, officeDraft, pairKey, repeatMult, resolveMatchModel, tick,
   type BookerView, type MatchContext, type SimHooks, type World,
 } from '../src/index';
 
@@ -71,7 +72,7 @@ describe('the cost in the rating', () => {
   it('a world without the rules plays exactly as before', () => {
     let w = draft(false);
     for (let k = 0; k < 4; k++) w = tick(w, { constants: c, hooks: DEFAULT_HOOKS }).world;
-    expect(worldHash({ ...w, identity: { ...w.identity, engineVersion: 'x' } } as World)).toBe(BEFORE_HASH);
+    expectReplay({ ...w, identity: { ...w.identity, engineVersion: 'x' } }, BEFORE_HASH);
   });
 });
 
