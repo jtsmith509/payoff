@@ -82,6 +82,12 @@ export function writeMarketSave(w: World, c: Constants): World | Packed {
   return { ...packed, outside: { ...packed.outside, hash: hashOf(packed) } };
 }
 
+/** Plain saved data. A copy, so what happens to the loaded world can't reach the next save read. */
+function copyOf(x: unknown): unknown {
+  if (Array.isArray(x)) return x.map(copyOf);
+  return x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, copyOf(v)])) : x;
+}
+
 /** Expand before validating the page's career. Refuse a different recipe or damaged data. */
 export function readMarketSave(w: World | Packed, c: Constants): World {
   if (!w.outside || !('format' in w.outside)) return w as World;
@@ -90,13 +96,11 @@ export function readMarketSave(w: World | Packed, c: Constants): World {
   if (hashOf(w as Packed) !== hash) throw Error('Market save is damaged');
   const { people: made, seeded: here } = origins(w, c);
   if (here[0] !== seeded[0] || !(Math.abs(here[1] - seeded[1]) < MARGIN)) throw Error('Market save did not reproduce');
-  // A copy, so what happens to the loaded world can't reach the next save read.
-  const original = structuredClone(made);
   function unpack(row: unknown, base?: unknown): unknown {
     if (!Array.isArray(row)) return row;
     if (!row.length) {
       if (base === undefined) throw Error('Unknown market record');
-      return base;
+      return copyOf(base);
     }
     const [index, ...items] = row;
     if (index === -1) return items.map(x => unpack(x));
@@ -105,7 +109,7 @@ export function readMarketSave(w: World | Packed, c: Constants): World {
     const ref = base as Record<string, unknown> | undefined;
     return Object.fromEntries(keys.map((key, i) => [key, unpack(items[i], ref?.[key])]));
   }
-  const cast = people.map(([id, row]) => unpack(row, original.get(id)) as OutsideWrestler);
+  const cast = people.map(([id, row]) => unpack(row, made.get(id)) as OutsideWrestler);
   const rows = Object.fromEntries(fields.map(k => [k, unpack(w[k])])) as Pick<World, Field>;
   return { ...w, ...rows, outside: { cast, ...rest } };
 }
