@@ -162,9 +162,10 @@ export function winOverLine(i: WinOver): string {
   const missing = (town: string): string => {
     if (!short) return '';
     const [one, many] = KIND[short][leaningFor(i.taste)[short]!], want = short === love ? `${town} wants ${THING[i.taste.love]}` : `${town} hates ${THING[i.taste.hate]}`;
-    return i.have === undefined ? `${want}, and we're short of ${many}.`
-      : i.have === 0 ? `${want}, and we haven't got ${one}. Sign me one.`
-        : `${want}, and we've got ${i.have === 1 ? one.replace(/^an? /, 'one ') : `${COUNT[i.have] ?? i.have} ${many}`}. Sign me another.`;
+    const named = want.endsWith(many), count = i.have === undefined ? '' : COUNT[i.have] ?? String(i.have);
+    return i.have === undefined ? `${want}, and we're short of ${named ? 'them' : many}.`
+      : i.have === 0 ? `${want}, and we haven't got ${named ? 'one' : one}. Sign me one.`
+        : `${want}, and we've got ${named ? count : i.have === 1 ? one.replace(/^an? /, 'one ') : `${count} ${many}`}. Sign me another.`;
   };
   const brief = ((i.weeks ?? 0) % AGAIN) - 1;
   if (!did.length) {
