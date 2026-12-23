@@ -6399,3 +6399,10 @@ A station review with no counting shows is an early look. In the deciding week t
 - Use one midpoint calculation for the displayed forecast and the crowd's surprise. Only the display needs bounds, stamina, recommended minutes and stars at that length. Leave the played-bout lists and estimates alone.
 - Delegate and Play ahead reuse an open Office decision when the answers are unchanged. Carry the week's proposal through to the result to credit the player's decisions and record openings, then let it go. Manual weeks and rebuilds can still recover it. Keep the next Office and card previews.
 - *Checks:* engine `week-lookups` and browser 1240 (Promotion Mode, seed 2, four calls for one week and 25 for eight). See [the measurements and save comparison](queue/reports/Q62.md).
+
+**I455 (2026-12-23). The giant, inked (Version 322, BACKLOG 110, Q63).** Page and art only. The engine, results and saves stay the same.
+
+- *Figures.* Add [a giant in either role](../design/finish-poses/giant/README.md) in both views of the decision, the wave-off and the championship. Keep named drawings first. The existing official takes the wrist. Only the champion lifts the belt. Reuse the kneeling giant in both finishes. On the wave-off alone a shorter opponent beside a giant draws at 86% around the boots. The complete earlier picture stays available for missing or late layers.
+- *Count.* The same twenty careers now have drawings in both views of all 1,920 finishes, up from 1,804. The additions are 71 decisions, 23 called off and 22 belts. The ten new files take 871,614 bytes beside a 2,897,195-byte page on release-next at `7bcb2a23`.
+
+*Checks.* `ringside-poses` covers all nine pairings, placement, colours and files. `finish-load` checks a late giant across visits. Browser 1250–1253 check both views in motion and held at 320 px, including two giants, a mask, the cage and a missing layer. Browser 1070–1075 still cover the earlier builds, a late official and the named championship.

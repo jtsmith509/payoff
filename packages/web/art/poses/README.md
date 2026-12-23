@@ -2,6 +2,12 @@
 
 Read the [art direction guide](../../../../docs/art/README.md) and look at all four approved paintings before drawing or reviewing. D238 keeps the places painted and puts new wrestling action in ink. Compare at 200, 480 and 720 px across, in motion and on the held drawing.
 
+## The giant · Version 322
+
+[Compare six heads, five pairings and eighteen drawings](../../../../design/finish-poses/giant/README.md). The [five masters](../../../../design/finish-poses/giant/prompts.md) each hold the moment above the result. Use the giant cuts for the same named sheets in `bodies.ts`, with a 512 px cell height on either row. Keep the grip in the existing referee’s hand and the boot at the same floor line. The giant on one knee shares two URLs across decisions and belts. This adds ten strips (871,614 bytes) via the same `--bodies` command below.
+
+Only a wave-off puts both wrestlers on their feet. Beside a giant, draw the shorter wrestler and head together at 86% about the centre of that half and y = 402. The room, the official, another giant and the cage stay at full scale.
+
 ## Interchangeable bodies · Version 305
 
 [The three finishes, six heads and four build combinations](../../../../design/finish-poses/bodies/README.md) use the actual head strips on both sides. Keep named casts first. The six new views are `decisive-1/2`, `belt-1/2` and `called_off-1/2` for heavy and light wrestlers. Use the requested kind before following aliases. A slam or knee has its own result rules even though its painted fallback is shared. The official lifts one wrist, the new champion alone handles the belt and crossed arms mean neither won.
