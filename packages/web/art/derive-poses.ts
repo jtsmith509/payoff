@@ -6,8 +6,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
-import { builds, figure, judge, plate, views } from './poses/bodies';
-import { scenes, wrestler, official } from './poses/cels';
+import { builds, views, scenes, wrestler, official } from './poses/bodies';
 import { FINISH_SIZE } from './raster';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), 'poses');
@@ -152,30 +151,18 @@ const clothing = (name: Finish) => Promise.all([kit(name, 'a'), kit(name, 'b')])
 async function bodies() {
   const index: Record<string, unknown> = {};
   const rows = [0, 1, 2];
-  const panel = async (svg: Buffer, n: number, column: number, w: number) => ({
-    input: await sharp(svg).resize(w, height).png().toBuffer(), top: n * height, left: w * column,
-  });
   for (const view of views) {
     const cast: Record<string, unknown> = {};
     const scene = scenes[view];
     for (const side of ['a', 'b'] as const) for (const build of builds) {
-      if (scene) {
-        const frames = await Promise.all(rows.map(n => wrestler(scene[side], build, n, side)));
-        const parts = frames.flatMap(({ panels }, n) => panels.map(({ input, left, top }, i) =>
-          ({ input, left: left + i * width / 2, top: top + n * height })));
-        const file = await writeStrip('cast-' + view + '-' + side + '-' + build, parts, 3 * width / 2, 3);
-        cast[side + build] = { file, anchors: frames.map(f => f.anchor) };
-        continue;
-      }
-      const frames = rows.map(n => figure(view, side, build, n));
-      const columns = await Promise.all(frames.flatMap(({ skin, kit, trim }, n) =>
-        [skin, kit, trim].map((layer, i) => panel(plate(layer), n, i, width / 2))));
-      const file = await writeStrip('cast-' + view + '-' + side + '-' + build, columns, 3 * width / 2, 3);
+      const frames = await Promise.all(rows.map(n => wrestler(scene[side], build, n, side)));
+      const parts = frames.flatMap(({ panels }, n) => panels.map(({ input, left, top }, i) =>
+        ({ input, left: left + i * width / 2, top: top + n * height })));
+      const file = await writeStrip('cast-' + view + '-' + side + '-' + build, parts, 3 * width / 2, 3);
       cast[side + build] = { file, anchors: frames.map(f => f.anchor) };
     }
     const ref = await writeStrip('cast-' + view + '-ref',
-      await Promise.all(rows.map(async n => scene ? { input: await official(scene, n), top: n * height, left: 0 }
-        : panel(plate(judge(view, n), width), n, 0, width))));
+      await Promise.all(rows.map(async n => ({ input: await official(scene, n), top: n * height, left: 0 }))));
     index[view] = { ref, ...cast };
   }
   return index;

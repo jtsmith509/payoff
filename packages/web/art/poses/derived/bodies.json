@@ -2,7 +2,7 @@
   "decisive-1": {
     "ref": "pose-cast-decisive-1-ref.1a07a058.webp",
     "aheavy": {
-      "file": "pose-cast-decisive-1-a-heavy.306a5e56.webp",
+      "file": "pose-cast-decisive-1-a-heavy.4ec8acf2.webp",
       "anchors": [
         [
           193,
@@ -192,7 +192,7 @@
   "belt-1": {
     "ref": "pose-cast-belt-1-ref.663e327c.webp",
     "aheavy": {
-      "file": "pose-cast-belt-1-a-heavy.1cade7b7.webp",
+      "file": "pose-cast-belt-1-a-heavy.2a878700.webp",
       "anchors": [
         [
           150,
@@ -380,191 +380,191 @@
     }
   },
   "called_off-1": {
-    "ref": "pose-cast-called_off-1-ref.e87b52a1.webp",
+    "ref": "pose-cast-called_off-1-ref.e134f1da.webp",
     "aheavy": {
-      "file": "pose-cast-called_off-1-a-heavy.ad6f8b62.webp",
+      "file": "pose-cast-called_off-1-a-heavy.8f9075b1.webp",
       "anchors": [
         [
-          200,
-          108,
-          54,
-          10
+          208,
+          123,
+          55,
+          13
         ],
         [
-          182,
-          103,
-          54,
+          162,
+          105,
+          55,
           6
         ],
         [
-          164,
-          98,
-          54,
+          159,
+          94,
+          55,
           2
         ]
       ]
     },
     "alight": {
-      "file": "pose-cast-called_off-1-a-light.968fec2d.webp",
+      "file": "pose-cast-called_off-1-a-light.d2f37248.webp",
       "anchors": [
         [
-          200,
-          121,
+          195,
+          125,
           51,
-          10
+          14
         ],
         [
-          182,
-          116,
+          151,
+          104,
           51,
           6
         ],
         [
-          164,
-          111,
+          153,
+          101,
           51,
           2
         ]
       ]
     },
     "bheavy": {
-      "file": "pose-cast-called_off-1-b-heavy.9e40a664.webp",
+      "file": "pose-cast-called_off-1-b-heavy.f0ce4dee.webp",
       "anchors": [
         [
-          520,
-          111,
-          54,
-          -10
-        ],
-        [
-          538,
-          106,
-          54,
-          -6
+          519,
+          120,
+          55,
+          -12
         ],
         [
           556,
-          101,
-          54,
-          -2
+          105,
+          55,
+          -3
+        ],
+        [
+          578,
+          93,
+          55,
+          5
         ]
       ]
     },
     "blight": {
-      "file": "pose-cast-called_off-1-b-light.02e54c01.webp",
+      "file": "pose-cast-called_off-1-b-light.c395648b.webp",
       "anchors": [
         [
-          520,
-          124,
-          51,
-          -10
-        ],
-        [
-          538,
+          533,
           119,
           51,
-          -6
+          -9
         ],
         [
-          556,
-          114,
+          566,
+          100,
           51,
-          -2
+          -4
+        ],
+        [
+          591,
+          95,
+          51,
+          5
         ]
       ]
     }
   },
   "called_off-2": {
-    "ref": "pose-cast-called_off-2-ref.188d8c78.webp",
+    "ref": "pose-cast-called_off-2-ref.7b605f1c.webp",
     "aheavy": {
-      "file": "pose-cast-called_off-2-a-heavy.3443935c.webp",
+      "file": "pose-cast-called_off-2-a-heavy.18557267.webp",
       "anchors": [
         [
-          159,
-          97,
-          54,
-          3
+          140,
+          96,
+          55,
+          0
         ],
         [
-          152,
-          99,
-          54,
-          6
+          135,
+          93,
+          55,
+          -4
         ],
         [
-          145,
-          101,
-          54,
-          9
+          155,
+          112,
+          55,
+          14
         ]
       ]
     },
     "alight": {
-      "file": "pose-cast-called_off-2-a-light.43b65d8e.webp",
+      "file": "pose-cast-called_off-2-a-light.0906e993.webp",
       "anchors": [
         [
-          159,
-          110,
+          141,
+          101,
           51,
-          3
+          1
         ],
         [
-          152,
-          112,
+          138,
+          98,
           51,
-          6
+          -5
         ],
         [
-          145,
-          114,
+          148,
+          113,
           51,
-          9
+          13
         ]
       ]
     },
     "bheavy": {
-      "file": "pose-cast-called_off-2-b-heavy.64722198.webp",
+      "file": "pose-cast-called_off-2-b-heavy.af7bede3.webp",
       "anchors": [
         [
-          561,
-          100,
-          54,
-          -3
+          577,
+          92,
+          55,
+          4
         ],
         [
-          568,
-          102,
-          54,
-          -6
+          562,
+          105,
+          55,
+          -4
         ],
         [
-          575,
-          104,
-          54,
-          -9
+          548,
+          120,
+          55,
+          -17
         ]
       ]
     },
     "blight": {
-      "file": "pose-cast-called_off-2-b-light.41544f3f.webp",
+      "file": "pose-cast-called_off-2-b-light.55392d02.webp",
       "anchors": [
         [
-          561,
-          113,
+          583,
+          99,
           51,
-          -3
+          4
         ],
         [
-          568,
-          115,
+          567,
+          103,
           51,
-          -6
+          -4
         ],
         [
-          575,
-          117,
+          552,
+          121,
           51,
-          -9
+          -16
         ]
       ]
     }
