@@ -34,6 +34,7 @@ import { PROMO_POLICIES, runPromosHarness, type PromoPolicy } from './promos-har
 import { runMapHarness } from './map-harness';
 import { runPresenceHarness } from './presence-harness';
 import { runTvHarness } from './tv-harness';
+import { AIR_PLANS, runAirHarness, runWorth, type AirPlan } from './air-harness';
 import { runDtHarness } from './deals-tv-harness';
 import { runChampionHarness } from './champion-harness';
 import { runBeltHarness } from './belt-harness';
@@ -41,7 +42,7 @@ import { runSaturdaysHarness } from './saturdays-harness';
 import { BIDS_POLICIES, runBidsHarness, type BidsPolicy } from './bids-harness';
 import { runRentHarness } from './rent-harness';
 import { runRoadHarness } from './road-harness';
-import { pageWorld, setHarnessMoves, setHarnessAdmission, setHarnessFeuds, setHarnessFinishes, setHarnessHalls, setHarnessPromoEnds, setHarnessPromos } from './rules';
+import { pageWorld, setHarnessMoves, setHarnessAdmission, setHarnessFeuds, setHarnessFinishes, setHarnessHalls, setHarnessOffers, setHarnessPromoEnds, setHarnessPromos } from './rules';
 import { runTalentHarness } from './talent-harness';
 import { VARIANTS, runBookerHarness } from './booker-harness';
 
@@ -83,7 +84,7 @@ async function harness(rest: readonly string[]): Promise<number> {
   return 0;
 }
 
-function main(argv: readonly string[]): number | Promise<number> {
+async function main(argv: readonly string[]): Promise<number> {
   const [cmd, ...args] = argv;
   const c = loadPinnedConstants();
   if (cmd === 'run') {
@@ -164,6 +165,9 @@ function main(argv: readonly string[]): number | Promise<number> {
     const pe = arg(args_(argv), 'promo-ends');
     if (pe === 'on' || pe === 'off') setHarnessPromoEnds(pe === 'on');
     else if (pe !== undefined) { console.error('--promo-ends takes on or off'); return 2; }
+    const of = arg(args_(argv), 'offers');
+    if (of === 'on' || of === 'off') setHarnessOffers(of === 'on');
+    else if (of !== undefined) { console.error('--offers takes on or off'); return 2; }
     // The calibrated mixes: none (as built), the move rules, then the hall rules on them, then admission (0.59.0's New
     // Game), and the hall and admission rules without moves (a New Game since 0.60.0, D203). Any other is judged on the
     // bars of the rules it has, set for none of them.
@@ -172,6 +176,19 @@ function main(argv: readonly string[]): number | Promise<number> {
       const ok = pw.admission ? !!pw.halls : !pw.halls || !!pw.moves;
       if (!ok) console.error('note: this mix of the move, hall and admission rules is uncalibrated: its runs are judged on the bars of the rules it has');
     }
+  }
+  if (cmd === 'air') {
+    // The broadcast's offers over two years of a new career (I439).
+    const rest = args_(argv), out = arg(rest, 'out') ?? 'out/air';
+    if (rest.includes('--worth')) {
+      console.log(await runWorth(parseSeeds(arg(rest, 'seeds') ?? '1-60'), out, Number(arg(rest, 'times') ?? 1)));
+      return 0;
+    }
+    const plans = arg(rest, 'plans')?.split(',') ?? AIR_PLANS, strange = plans.find((p) => !(AIR_PLANS as readonly string[]).includes(p));
+    if (strange !== undefined) throw new Error(`sim air: no plan called ${strange}; there are ${AIR_PLANS.join(', ')}`);
+    const { report, passed } = await runAirHarness(parseSeeds(arg(rest, 'seeds') ?? '1-120'), out, c, plans as AirPlan[], Number(arg(rest, 'weeks') ?? 104));
+    console.log(report);
+    return passed ? 0 : 1;
   }
   if (cmd === 'tv') {
     const rest = args_(argv);
@@ -378,7 +395,7 @@ function main(argv: readonly string[]): number | Promise<number> {
     else console.log(`replay of week ${week}: reconstructed; no comparison failed, but not everything could be checked (see above) → ${files}`);
     return r.ok ? 0 : 1;
   }
-  console.error('usage:\n  sim draft --seeds 1-50 [--out out/draft]\n  sim champion --seeds 1-40 [--out out/champion]\n  sim belt --seeds 1-40 [--out out/belt]\n  sim saturdays --seeds 1-25 [--out out/saturdays]\n  sim road --seeds 1-25 [--moves on|off] [--out out/road]\n  sim finishes --seeds 1-100 [--setup 1-3000] [--out out/finishes]\n  sim feuds --seeds 1-40 [--feuds on|off] [--grow 1.8] [--out out/feuds]\n  sim promos --seeds 1-40 [--policy off|booker|match|self|develop|ends[,…]] [--weeks 52] [--opener 1.04] [--closer 0.03] [--out out/promos]\n  sim rent --seeds 1-100 [--rates 0.27/0,0.3/0] [--cash 100000,30000] [--out out/rent]\n  sim bids --seeds 1-40 [--policies local,hour,...] [--moves on|off] [--out out/bids]\n  (champion, belt, saturdays, tv, road and bids take --moves on|off: the rules a new game starts with, with or without the move rules; --halls on|off the same for the hall rent, --admission on|off for the Saturday price, --finishes on|off for falls, draws and stipulations, --feuds on|off for declared and grown feuds, --promos on|off for the promo rules, --promo-ends on|off for the promo ends; sim harness takes --finishes on and --promos on too)\n  sim pay --seeds 1-40 [--years 5] [--out out/pay]\n  sim dealstv --seeds 1-60 [--years 2] [--out out/dealstv]\n  sim talent --seeds 1-20 [--years 5] [--out out/talent]\n  sim booker --seeds 1-8 [--variants current,range] [--out out/booker]\n  sim harness --seeds 1-100 [--years 30] [--workers N] [--fixed-price-seeds 1-20] [--rerun KEY=VALUE ...] [--rerun-seeds 1-20] [--out out/harness]\n  sim run --seed N | --seeds 1-10 [--years 30] [--mode full|summary] [--out out]\n  sim replay --dir <run dir> --week W\n  sim incident [--seed 7] [--week 104] [--choose fire|suspend:N|angle|right|verify|none|ai (combine with +)] [--then …]');
+  console.error('usage:\n  sim draft --seeds 1-50 [--out out/draft]\n  sim champion --seeds 1-40 [--out out/champion]\n  sim belt --seeds 1-40 [--out out/belt]\n  sim saturdays --seeds 1-25 [--out out/saturdays]\n  sim road --seeds 1-25 [--moves on|off] [--out out/road]\n  sim finishes --seeds 1-100 [--setup 1-3000] [--out out/finishes]\n  sim feuds --seeds 1-40 [--feuds on|off] [--grow 1.8] [--out out/feuds]\n  sim promos --seeds 1-40 [--policy off|booker|match|self|develop|ends[,…]] [--weeks 52] [--opener 1.04] [--closer 0.03] [--out out/promos]\n  sim rent --seeds 1-100 [--rates 0.27/0,0.3/0] [--cash 100000,30000] [--out out/rent]\n  sim air --seeds 1-120 [--weeks 104] [--plans none,booker,...] [--out out/air]\n  sim air --worth --seeds 1-60 [--times 1] [--out out/air]\n  sim bids --seeds 1-40 [--policies local,hour,...] [--moves on|off] [--out out/bids]\n  (champion, belt, saturdays, tv, road and bids take --moves on|off: the rules a new game starts with, with or without the move rules; --halls on|off the same for the hall rent, --admission on|off for the Saturday price, --finishes on|off for falls, draws and stipulations, --feuds on|off for declared and grown feuds, --promos on|off for the promo rules, --promo-ends on|off for the promo ends, and for sim tv --offers on|off for the offers; sim harness takes --finishes on and --promos on too)\n  sim pay --seeds 1-40 [--years 5] [--out out/pay]\n  sim dealstv --seeds 1-60 [--years 2] [--out out/dealstv]\n  sim talent --seeds 1-20 [--years 5] [--out out/talent]\n  sim booker --seeds 1-8 [--variants current,range] [--out out/booker]\n  sim harness --seeds 1-100 [--years 30] [--workers N] [--fixed-price-seeds 1-20] [--rerun KEY=VALUE ...] [--rerun-seeds 1-20] [--out out/harness]\n  sim run --seed N | --seeds 1-10 [--years 30] [--mode full|summary] [--out out]\n  sim replay --dir <run dir> --week W\n  sim incident [--seed 7] [--week 104] [--choose fire|suspend:N|angle|right|verify|none|ai (combine with +)] [--then …]');
   return 2;
 }
 

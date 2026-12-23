@@ -198,8 +198,8 @@ describe('what the result says is what moved', () => {
       resolveMatch: (i) => { const o = DEFAULT_HOOKS.resolveMatch(i); return i.match.id === id ? { ...o, winnerId: i.match.plannedWinner, finish, starsRaw: 3, offenders: [] } : o; },
     }).offer.did.heat;
     const [clean, dirty] = [as('clean')!, as('dirty')!];
-    expect(clean).toBeLessThanOrEqual(-0.1);
-    expect(clean).toBeGreaterThanOrEqual(-0.2);
+    expect(clean).toBeLessThanOrEqual(-AIR.GIVEAWAY.HEAT[0]);
+    expect(clean).toBeGreaterThanOrEqual(-AIR.GIVEAWAY.HEAT[1]);
     expect(dirty).toBeCloseTo(clean / 2, 9);
     expect(as('dq')).toBeUndefined();
     expect(sizesOf('audience', 'match', 0, 'draw').heat).toBeUndefined();
@@ -220,7 +220,7 @@ describe('the night itself', () => {
     const r = air(x.world, FIRE, 'star', x.pick, hurt), base = quiet(x.world, hurt);
     expect(r.offer).toMatchObject({ result: 'flop', missing: id, did: { audience: AIR.SIZES.audience.flop[0] - AIR.FEWER.star } });
     expect(Object.keys(r.offer.did)).toEqual(['audience']);
-    expect(r.world.tv!.episodes.at(-1)!.audience).toBe(10);
+    expect(r.world.tv!.episodes.at(-1)!.audience).toBe(AIR.SIZES.audience.flop[0] - AIR.FEWER.star);
     expect(r.world.towns).toEqual(base.world.towns);
     for (const w of Object.keys(base.world.wrestlers)) expect(r.world.wrestlers[w]!.starPower).toBe(base.world.wrestlers[w]!.starPower);
     expect(r.world.relationships).toEqual(base.world.relationships);

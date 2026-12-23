@@ -127,8 +127,8 @@ export interface EpisodeOffer {
   readonly flopChance: number;
   /** What each measure really moved by. */
   readonly did: Readonly<Partial<Record<AirMeasure, number>>>;
-  /** The tickets it sold, and what they paid, once the shows have run. */
-  readonly tickets?: { readonly count: number; readonly cents: Cents };
+  /** The tickets it sold and what it brought in, once the shows have run, and how much dearer the office made each seat for it. */
+  readonly tickets?: { readonly count: number; readonly cents: Cents; readonly dearer?: Cents };
   /** Somebody it needed who wasn't there on the night: it never happened. */
   readonly missing?: string;
   /** The match it promised for a show never came off. */

@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadPinnedConstants } from '@payoff/constants';
 import { CHANNEL_SIX } from '@payoff/engine';
-import { renderTvReport, runTv, TV_POLICIES } from '../src/tv-harness';
+import { OFFER_POLICIES, renderTvReport, runTv, TV_POLICIES } from '../src/tv-harness';
 
 const C = loadPinnedConstants();
 
@@ -33,5 +33,15 @@ describe('the Channel 6 harness', () => {
   it('reports every policy', () => {
     const report = renderTvReport(runs, [3], C);
     for (const p of TV_POLICIES) expect(report).toContain(`| ${p} |`);
+  });
+  it('plays Channel 6 on the broadcast’s offers, a plan at a time', () => {
+    const on = OFFER_POLICIES.map((p) => runTv(3, C, p, true)), by = Object.fromEntries(on.map((r) => [r.policy, r]));
+    expect(by.none!.cash).toBe(runs[0]!.cash);
+    expect(by.booker!.cash).not.toBe(runs[TV_POLICIES.indexOf('booker')]!.cash);
+    expect(by.audience!.meanAudience).toBeGreaterThan(by.never!.meanAudience);
+    expect(new Set(on.map((r) => r.cash)).size).toBeGreaterThan(4);
+    const report = renderTvReport(on, [3], C);
+    for (const p of OFFER_POLICIES) expect(report).toContain(`| ${p} |`);
+    expect(report).not.toContain('| gives |');
   });
 });

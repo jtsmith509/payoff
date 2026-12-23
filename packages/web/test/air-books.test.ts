@@ -43,6 +43,22 @@ describe('what each broadcast did', () => {
   });
 });
 
+describe('a Saturday the office charged more for', () => {
+  const dearer = { show: saturday, tickets: { count: -30, cents: 100_000 as Cents, dearer: 25 as Cents }, did: { want: 0.12 } };
+  it('is told in money, not in tickets', () => {
+    const [r] = books(aired(7, 'show', dearer));
+    expect(r!.got).toBe(0);
+    expect(gotText(r!, 'standard')).toBe('Dearer seats, $1,000');
+  });
+  it('adds to the season without hiding the tickets', () => {
+    const one = seasonTotals(books(aired(7, 'show', dearer))).show!, both = seasonTotals(books(aired(4, 'show', { tickets: tickets(84, 126) }), aired(7, 'show', dearer))).show!;
+    expect(one).toEqual({ broadcasts: 1, got: 0, up: 1, cents: 100_000, dearer: true });
+    expect(totalText('show', one, 'standard')).toBe('Dearer seats, $1,000');
+    expect(both).toEqual({ broadcasts: 2, got: 84, up: 2, cents: 112_600, dearer: true });
+    expect(totalText('show', both, 'standard')).toBe('84 tickets and dearer seats, $1,126');
+  });
+});
+
 describe('what each reason brought in', () => {
   const rows = books(aired(1, 'feud', { did: { heat: 0.214 } }), aired(2, 'feud', { did: { heat: 0.214 }, tickets: tickets(12, 18) }), aired(3, 'feud', { result: 'flop', did: { heat: -0.05 } }),
     aired(4, 'show', { tickets: tickets(84, 126) }), aired(5, 'show', { show: saturday, lost: true }), aired(6, 'show', { show: saturday, did: { want: 0.1 } }),

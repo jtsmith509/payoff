@@ -121,7 +121,7 @@ export function airWaiting(x: AirSettled, i: { week: number; reach: Readonly<Rec
 
 /** An earlier broadcast's row once the Saturday it was waiting for has come: the tickets it sold or cost there, or a promise nobody kept. */
 export function saturdayRow(row: EpisodeOffer, tickets: NonNullable<EpisodeOffer['tickets']> | 'lost'): EpisodeOffer {
-  if (tickets !== 'lost') return { ...row, tickets: { count: (row.tickets?.count ?? 0) + tickets.count, cents: cents((row.tickets?.cents ?? 0) + tickets.cents) } };
+  if (tickets !== 'lost') return { ...row, tickets: { count: (row.tickets?.count ?? 0) + tickets.count, cents: cents((row.tickets?.cents ?? 0) + tickets.cents), ...(tickets.dearer ? { dearer: tickets.dearer } : {}) } };
   const { want: _w, ...did } = row.did;
   return { ...row, did, lost: true };
 }

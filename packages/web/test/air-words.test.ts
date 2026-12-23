@@ -149,6 +149,9 @@ describe('every line', () => {
     expect(say('audience', {}, {}, false)).toMatch(/[Nn]obody wins/);
     // Sold a week ahead, it only pays if they main event that night; this week's cards are already booked.
     expect(say('show', { form: 'faceoff' }, { show: saturday })).toMatch(/main event/);
+    // A full hall has nowhere to put more people: what's for sale is the price.
+    expect(say('show', { form: 'faceoff' }, { show: { ...saturday, wanted: saturday.seats } })).toBe('Saturday’s full already, but you can charge more. Give them the main event, or you’ve sold it for nothing.');
+    expect(say('show', { form: 'faceoff' }, { show: { ...saturday, wanted: saturday.seats - 1 } })).toMatch(/^Nobody throws a punch/);
     expect(say('show', { form: 'faceoff' }, { show: road })).not.toMatch(/main event/);
   });
 });
@@ -262,6 +265,11 @@ describe('the tickets', () => {
     expect(at(did('show', { show: saturday, tickets: none, did: { want: 0.1 } }), 8)).toBe('It sold no extra tickets for Saturday. The hall would have filled without it.');
     expect(at(did('show', { tickets: none, did: { want: 0.1 } }))).toBe('It sold no extra tickets in Millbrook. The hall would have filled without it.');
     expect(at(did('show', { show: saturday, tickets: none, result: 'flop' }), 8)).toBeNull();
+  });
+  it('are dearer when the office charged more for it', () => {
+    const more = (count: number, dearer: number, dollars: number): NonNullable<EpisodeOffer['tickets']> => ({ count, cents: (dollars * 100) as Cents, dearer: dearer as Cents });
+    expect(at(did('show', { show: saturday, tickets: more(0, 25, 1000), did: { want: 0.12 } }), 8)).toBe('It let us charge 25¢ more a seat on Saturday, worth $1,000.');
+    expect(at(did('show', { show: saturday, tickets: more(-30, 100, 3800), did: { want: 0.25 } }), 8)).toBe('It let us charge $1.00 more a seat on Saturday, worth $3,800.');
   });
   it('stay home when the match never came off', () => {
     expect(at(did('show', { show: saturday, lost: true }), 8)).toBe('Boyle and Becker never met on Saturday, so the extra crowd stayed home.');

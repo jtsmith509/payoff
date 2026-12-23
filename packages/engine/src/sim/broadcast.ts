@@ -46,7 +46,7 @@ export const AIR = {
   /** What a signal is worth for tickets and popularity: [reach from, share], strongest first; no signal, nothing. */
   SIGNAL: [[0.9, 1], [0.5, 0.75], [0, 0.5]] as readonly (readonly [number, 0.5 | 0.75 | 1])[],
   /** Viewers a reason gives up against "Win the audience" on the same result. */
-  FEWER: { audience: 0, feud: 4, show: 5, town: 5, star: 6 } as Readonly<Record<AirReason, number>>,
+  FEWER: { audience: 0, feud: 3, show: 4, town: 4, star: 5 } as Readonly<Record<AirReason, number>>,
   /** How sure it is; they multiply. */
   SPREAD: { BASE: 1, FIRST: 1.3, BOLD: 1.6, SAFE: 0.45 },
   /** A match is judged on its stars: most of the mark, against an ordinary road match. A great one can't flop. */
@@ -69,7 +69,7 @@ export const AIR = {
    * card, and the next big Saturday within `WEEKS` where they meet. A dirty win costs `DIRTY` of each. No winner costs
    * nothing and marks lower for the audience.
    */
-  GIVEAWAY: { HEAT: [0.1, 0.2] as readonly [number, number], ROAD: 0.08, BIG: 0.1, WEEKS: 3, DIRTY: 0.5, NO_WINNER: -0.4 },
+  GIVEAWAY: { HEAT: [0.2, 0.35] as readonly [number, number], ROAD: 0.16, BIG: 0.2, WEEKS: 3, DIRTY: 0.5, NO_WINNER: -0.4 },
   /** What an offer does besides its own measure, as a share of that measure's size at the same mark. */
   ALSO: { WINNER: 0.1, FEUD_WANT: 0.3, SHOW_HEAT: 0.25, HATED: 0.5 },
 } as const;
@@ -99,6 +99,11 @@ const [FAIR, GOOD, FIRE] = AIR.CUTS;
 const BAND: Readonly<Record<AirResult, readonly [number, number]>> = {
   flop: [-Infinity, FAIR], fair: [FAIR, GOOD], good: [GOOD, FIRE], fire: [FIRE, Infinity],
 };
+/** Each band's share of the curve below it, and the share inside it. */
+const SHARE: Readonly<Record<AirResult, readonly [number, number]>> = (() => {
+  const of = ([from, to]: readonly [number, number]) => [below(from), below(to) - below(from)] as const;
+  return { flop: of(BAND.flop), fair: of(BAND.fair), good: of(BAND.good), fire: of(BAND.fire) };
+})();
 
 export function resultAt(x: number): AirResult {
   assertFinite(x, 'broadcast.mark');
@@ -107,9 +112,8 @@ export function resultAt(x: number): AirResult {
 
 /** A measure's size at a mark: inside its result's band, by how far through the band the mark is. */
 export function sizeAt(measure: AirMeasure, x: number): number {
-  const result = resultAt(x), [low, high] = AIR.SIZES[measure][result], [from, to] = BAND[result];
-  const start = below(from), through = (below(x) - start) / (below(to) - start);
-  return low + (high - low) * Math.min(1, Math.max(0, through));
+  const result = resultAt(x), [low, high] = AIR.SIZES[measure][result], [start, inside] = SHARE[result];
+  return low + (high - low) * Math.min(1, Math.max(0, (below(x) - start) / inside));
 }
 
 /** The chance of each result. */

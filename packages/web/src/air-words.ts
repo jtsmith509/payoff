@@ -84,7 +84,7 @@ export function aboutText(o: AirOffer, x: AirOption, i: { winner: boolean; week:
     case 'audience': return i.winner ? 'The match people pay to see, for free. It cools once they’ve seen who wins.' : 'Nobody wins it, so people will still pay to see it settled.';
     case 'feud': return x.form === 'brawl' ? 'No bell and nobody wins. The heat goes on the road with them.' : 'All talk and no match. The heat goes on the road with them.';
     case 'star': return `If it works, ${i.nameOf(x.names[0]!)} sells more tickets everywhere.`;
-    case 'show': return o.show!.week > i.week ? `Nobody throws a punch until ${o.show!.big ? 'Saturday' : 'then'}. Give them the main event, or you’ve sold it for nothing.` : `Nobody throws a punch until ${i.townName(o.show!.townId)}.`;
+    case 'show': return o.show!.week > i.week ? `${o.show!.wanted >= o.show!.seats ? `${o.show!.big ? 'Saturday’s' : 'It’s'} full already, but you can charge more.` : `Nobody throws a punch until ${o.show!.big ? 'Saturday' : 'then'}.`} Give them the main event, or you’ve sold it for nothing.` : `Nobody throws a punch until ${i.townName(o.show!.townId)}.`;
     case 'town': return `It’s for the people of ${i.townName(o.townId!)}. The rest of them may nod off.`;
   }
 }
@@ -234,6 +234,8 @@ export function ticketText(o: EpisodeOffer, i: Pick<AirSay, 'nameOf' | 'townName
   if (!o.show) return null;
   const { big, townId, week } = o.show, there = `in ${i.townName(townId)}`;
   if (o.lost) return `${both(o.names, i.nameOf)} never met ${big ? 'on Saturday' : there}, so the extra crowd stayed home.`;
+  const dearer = o.tickets?.dearer;
+  if (dearer) return `It let us charge ${dearer < 100 ? `${dearer}¢` : `$${(dearer / 100).toFixed(2)}`} more a seat ${big ? 'on Saturday' : there}, worth $${Math.round(o.tickets!.cents / 100).toLocaleString('en-US')}.`;
   if (o.tickets?.count) {
     const n = Math.abs(o.tickets.count), up = o.tickets.count > 0, count = `${n.toLocaleString('en-US')} ${n === 1 ? 'ticket' : 'tickets'}`;
     return `It ${up ? 'sold' : 'cost you'} ${count} ${big ? 'for Saturday' : there}, ${up ? 'worth' : 'about'} $${Math.round(Math.abs(o.tickets.cents) / 100).toLocaleString('en-US')}.`;

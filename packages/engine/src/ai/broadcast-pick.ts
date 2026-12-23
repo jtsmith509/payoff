@@ -13,7 +13,7 @@ export const PICK = {
   /** How far over the station's number he wants to be before he spends any of it. */
   LEAD: 0.4,
   /** Dollars: 1.00 of heat, a point of Star Power, a ticket sold at its price, a point of a town's popularity, a viewer point the station's count is short of. */
-  WORTH: { heat: 900, power: 6, want: 1, popularity: 250, audience: 40 },
+  WORTH: { heat: 900, power: 2, want: 1, popularity: 250, audience: 40 },
 } as const;
 
 /** Each result is weighed at this many marks, out to this many widths from the middle. */

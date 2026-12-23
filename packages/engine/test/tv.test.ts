@@ -194,6 +194,8 @@ describe('a world with a deal', () => {
 describe('Wrestling on Channel 6', () => {
   it('starts a fresh territory at week 1 with the deal on the scenario\'s dates', () => {
     const { world, scenario } = startChannelSix(id(4), c, { economy: { version: 1 } });
+    expect(world.tvRules).toBeUndefined();
+    expect(startChannelSix(id(4), c, { economy: { version: 1 }, tvRules: 'offers-v1' }).world).toEqual({ ...world, tvRules: 'offers-v1' });
     expect(world.week).toBe(0);
     expect(scenario).toMatchObject({ id: 'channel-6', startWeek: 1, endWeek: CHANNEL_SIX.endWeek, startCash: world.promotion!.cash });
     expect(world.tv).toMatchObject({ offered: 12, from: 14, review: 20, decide: 26, until: 38, status: 'pilot', episodes: [], reviews: [] });

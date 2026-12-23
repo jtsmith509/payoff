@@ -13,7 +13,10 @@
  * - `tease`: the marquee on the air, but left unsettled: the loop card's main event with its finish changed to a
  *   disqualification in broadcast weeks, and the better talker of the pair on the microphone.
  *
- *   pnpm sim tv --seeds 1-40 [--out out/tv]
+ * With `--offers on` (I439) the week goes out on the broadcast's offers instead, and the plans are `sim air`'s: `booker`, a
+ * reason every week it's there (`audience`, `feud`, `star`, `show`, `town`), `never` the audience, and a `reader` of the week.
+ *
+ *   pnpm sim tv --seeds 1-40 [--offers on] [--out out/tv]
  *
  * Writes tv.csv (a row per run) and tv-report.md: renewal, the station's audience, net cash and what TV cost, gates by
  * town paired against `none` on the same seed, the paid dates a settled pairing ran into, and local recognition.
@@ -25,11 +28,15 @@ import {
   CHANNEL_SIX, DEFAULT_HOOKS, barsOf, ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, onAir, pairKey, startChannelSix, talkOf, tick,
   type BroadcastPick, type Card, type FrozenWeek, type SimEvent, type SimHooks, type World,
 } from '@payoff/engine';
-import { pageRules, pageWorld } from './rules';
+import { AIR_PLANS, pickOf, type AirPlan } from './air-harness';
+import { harnessOffers, pageRules, pageWorld } from './rules';
 import { CsvWriter, ensureDir } from './outputs';
 
-export type TvPolicy = 'none' | 'booker' | 'builds' | 'tease' | 'gives';
+export type TvPolicy = 'builds' | 'tease' | 'gives' | Exclude<AirPlan, 'today'>;
 export const TV_POLICIES: readonly TvPolicy[] = ['none', 'booker', 'builds', 'tease', 'gives'];
+/** The plans when the week goes out on the broadcast's offers. */
+export const OFFER_POLICIES = AIR_PLANS.filter((p): p is Exclude<AirPlan, 'today'> => p !== 'today');
+const plansOf = (offers: boolean): readonly TvPolicy[] => (offers ? OFFER_POLICIES : TV_POLICIES);
 
 export interface TvRun {
   seed: number; policy: TvPolicy; folded: boolean;
@@ -70,14 +77,14 @@ export function pickFor(policy: TvPolicy, card: Card, frozen: FrozenWeek): Broad
   return { matchId: bout?.id ?? null, interview: voice };
 }
 
-export function runTv(seed: number, c: Constants, policy: TvPolicy): TvRun {
+export function runTv(seed: number, c: Constants, policy: TvPolicy, offers = false): TvRun {
   const identity = { seed, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(c) };
-  const { world: start, scenario } = startChannelSix(identity, c, { economy: { version: 1 }, ...pageRules(), ...(Object.keys(pageRules()).length ? { presence: true } : {}) });
+  const { world: start, scenario } = startChannelSix(identity, c, { economy: { version: 1 }, ...pageRules(), ...(Object.keys(pageRules()).length ? { presence: true } : {}), ...(offers ? { tvRules: 'offers-v1' as const } : {}) });
   let w: World = policy === 'none' ? (({ tv: _tv, ...rest }) => Object.freeze(rest) as World)(start) : start;
   const onAirNow = () => !!w.tv && onAir(w.tv, w.week + 1);
   const hooks: SimHooks = {
     ...DEFAULT_HOOKS,
-    chooseBroadcast: ({ card, frozen }) => pickFor(policy, card, frozen),
+    ...(offers ? { chooseAir: ({ context, offers: there }: Parameters<NonNullable<SimHooks['chooseAir']>>[0]) => pickOf(policy as AirPlan, context, there) } : { chooseBroadcast: ({ card, frozen }: Parameters<NonNullable<SimHooks['chooseBroadcast']>>[0]) => pickFor(policy, card, frozen) }),
     // The marquee on the air: the loop card's main event, finished clean (gives) or by disqualification (tease).
     ...(policy === 'gives' || policy === 'tease' ? { bookCards: (input: Parameters<SimHooks['bookCards']>[0]) => {
       const cards = DEFAULT_HOOKS.bookCards(input);
@@ -158,13 +165,13 @@ const median = (xs: readonly number[]) => quantile(xs, 0.5);
 const mean = (xs: readonly number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : NaN);
 
 export function renderTvReport(runs: readonly TvRun[], seeds: readonly number[], c: Constants): string {
-  const towns = Object.keys(runs[0]?.gates ?? {});
+  const towns = Object.keys(runs[0]?.gates ?? {}), policies = [...new Set(runs.map((r) => r.policy))];
   const base = new Map(runs.filter((r) => r.policy === 'none').map((r) => [r.seed, r]));
   const out: string[] = [];
   out.push('# Wrestling on Channel 6 — policy harness', '');
   out.push(`Engine ${ENGINE_VERSION}, ruleset ${RULESET_VERSION}, constants \`${constantsHash(c)}\`. ${seeds.length} territories (seeds ${seeds[0]}–${seeds.at(-1)}), economy 1, a fresh territory from week 1; the pilot broadcasts weeks ${CHANNEL_SIX.pilotWeek}–${CHANNEL_SIX.decideWeek}, renewed to week ${CHANNEL_SIX.endWeek}. Production ${dollars(CHANNEL_SIX.production)} a week against a pilot fee of ${dollars(CHANNEL_SIX.pilotFee)} and ${dollars(CHANNEL_SIX.fee)} renewed. Deltas are paired against \`none\` on the same seed.`, '');
   out.push('## By policy', '', '| Policy | Folded | Renewed | Halfway letter on course | Station score p25 / median / p75 | TV money, median | Cash at the end, median | Δ cash vs none, p25 / median / p75 | Δ big-show gates vs none, median | Final big show house, median |', '|---|---|---|---|---|---|---|---|---|---|');
-  for (const p of TV_POLICIES) {
+  for (const p of policies) {
     const rs = runs.filter((r) => r.policy === p);
     const d = (f: (r: TvRun) => number) => rs.filter((r) => base.has(r.seed)).map((r) => f(r) - f(base.get(r.seed)!));
     const dc = d((r) => r.cash);
@@ -172,7 +179,7 @@ export function renderTvReport(runs: readonly TvRun[], seeds: readonly number[],
   }
   out.push('', '## The September big show', '', 'Its gate, its demand over the building\'s capacity (above 1: people turned away) and its price, p25 / median / p75.', '');
   out.push('| Policy | Gate | Demand ÷ capacity | Price |', '|---|---|---|---|');
-  for (const p of TV_POLICIES) {
+  for (const p of policies) {
     const rs = runs.filter((r) => r.policy === p);
     const q3 = (f: (r: TvRun) => number, fmt: (x: number) => string) => [0.25, 0.5, 0.75].map((q) => fmt(quantile(rs.map(f), q))).join(' / ');
     out.push(`| ${p} | ${q3((r) => r.finalGate, dollars)} | ${q3((r) => r.finalDemand, (x) => x.toFixed(2))} | ${q3((r) => r.finalPrice, (x) => `${(x / 100).toFixed(2)}`)} |`);
@@ -181,25 +188,25 @@ export function renderTvReport(runs: readonly TvRun[], seeds: readonly number[],
   const bar = barsOf(CHANNEL_SIX, pageWorld()).houseGate;
   const GATE_GRID = [...new Set([600_000, 700_000, 800_000, 900_000, bar])].sort((a, b) => a - b);
   out.push(`| Policy | Renewed | Cash up | ${GATE_GRID.map((g) => `Gate ≥ ${dollars(g)}`).join(' | ')} | All three at ${dollars(bar)} |`, `|---|---|---|${GATE_GRID.map(() => '---').join('|')}|---|`);
-  for (const p of TV_POLICIES) {
+  for (const p of policies) {
     const rs = runs.filter((r) => r.policy === p);
     out.push(`| ${p} | ${p === 'none' ? '—' : pct(rs.filter((r) => r.renewed).length, rs.length)} | ${pct(rs.filter((r) => !r.folded && r.cash > r.startCash).length, rs.length)} | ${GATE_GRID.map((g) => pct(rs.filter((r) => r.finalGate >= g).length, rs.length)).join(' | ')} | ${p === 'none' ? '—' : pct(rs.filter((r) => r.renewed && !r.folded && r.cash > r.startCash && r.finalGate >= bar).length, rs.length)} |`);
   }
   out.push('', '## Gates by town, weeks 14–38', '', 'Median gate over the pilot and renewal, and the median paired change against `none`; the signal reaches A fully, B at 0.55, C at 0.3, and not D or E.', '');
   out.push(`| Policy | ${towns.map((t) => `${t} gate · Δ`).join(' | ')} |`, `|---|${towns.map(() => '---').join('|')}|`);
-  for (const p of TV_POLICIES) {
+  for (const p of policies) {
     const rs = runs.filter((r) => r.policy === p);
     out.push(`| ${p} | ${towns.map((t) => `${dollars(median(rs.map((r) => r.gates[t]!)))} · ${p === 'none' ? '—' : dollars(median(rs.filter((r) => base.has(r.seed)).map((r) => r.gates[t]! - base.get(r.seed)!.gates[t]!)))}`).join(' | ')} |`);
   }
   out.push('', '## Sold out', '', 'Share of paid nights that sold out, weeks 14–38: where the building is already full, TV can\'t show up in attendance.', '');
   out.push(`| Policy | ${towns.join(' | ')} |`, `|---|${towns.map(() => '---').join('|')}|`);
-  for (const p of TV_POLICIES) {
+  for (const p of policies) {
     const rs = runs.filter((r) => r.policy === p);
     out.push(`| ${p} | ${towns.map((t) => pct(rs.reduce((a, r) => a + r.sellouts[t]!, 0), rs.reduce((a, r) => a + r.nights[t]!, 0))).join(' | ')} |`);
   }
   out.push('', '## On the air', '', 'Mean per run: paid nights in covered towns, within two weeks of the pairing\'s episode, after a clean, a dirty and an unsettled result on the air; the pilot\'s mean audience; local recognition at the end (the best wrestler\'s, and the top three\'s mean) by covered town.', '');
   out.push('| Policy | After clean | After dirty | After unsettled | Mean audience | Recognition A (top · top 3) | B | C |', '|---|---|---|---|---|---|---|---|');
-  for (const p of TV_POLICIES.filter((x) => x !== 'none')) {
+  for (const p of policies.filter((x) => x !== 'none')) {
     const rs = runs.filter((r) => r.policy === p);
     const rec = (t: string) => `${mean(rs.map((r) => r.recogTop[t] ?? 0)).toFixed(2)} · ${mean(rs.map((r) => r.recogTop3[t] ?? 0)).toFixed(2)}`;
     out.push(`| ${p} | ${mean(rs.map((r) => r.afterClean)).toFixed(1)} | ${mean(rs.map((r) => r.afterDirty)).toFixed(1)} | ${mean(rs.map((r) => r.afterOpen)).toFixed(1)} | ${mean(rs.map((r) => r.meanAudience)).toFixed(1)} | ${rec(towns[0]!)} | ${rec(towns[1]!)} | ${rec(towns[2]!)} |`);
@@ -211,8 +218,8 @@ export function runTvHarness(seeds: readonly number[], c: Constants, outDir: str
   ensureDir(outDir);
   const runs: TvRun[] = [];
   const csv = new CsvWriter(outDir, 'tv.csv', ['seed', 'policy', 'folded', 'startCash', 'cash', 'tvNet', 'renewed', 'reviewOk', 'pilotScore', 'meanAudience', 'bigGates', 'finalShare', 'finalGate', 'finalDemand', 'finalPrice', 'afterClean', 'afterDirty', 'afterOpen', 'gates', 'recogTop'], `tv harness: one row per run; engine ${ENGINE_VERSION}`);
-  for (const seed of seeds) for (const p of TV_POLICIES) {
-    const r = runTv(seed, c, p);
+  for (const seed of seeds) for (const p of plansOf(harnessOffers())) {
+    const r = runTv(seed, c, p, harnessOffers());
     runs.push(r);
     csv.row({ ...r, pilotScore: r.pilotScore.toFixed(2), meanAudience: r.meanAudience.toFixed(2), finalShare: r.finalShare.toFixed(4), finalDemand: r.finalDemand.toFixed(3), gates: JSON.stringify(r.gates).replaceAll(',', ';'), recogTop: JSON.stringify(r.recogTop).replaceAll(',', ';') });
   }

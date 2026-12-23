@@ -231,10 +231,10 @@ describe('what the office reads', () => {
     expect(dq!.read.mean).toBeCloseTo(clean!.read.mean + AIR.GIVEAWAY.NO_WINNER, 9);
     expect(dq!.also.heat).toBeUndefined();
     expect(dq!.also.want).toBeUndefined();
-    expect(clean!.also.want).toEqual([-0.08 * 0.75, -0.08 * 0.75]);
-    expect(dirty!.also.want).toEqual([-0.04 * 0.75, -0.04 * 0.75]);
-    expect(clean!.also.heat![0]).toBeGreaterThanOrEqual(-0.2);
-    expect(clean!.also.heat![1]).toBeLessThanOrEqual(-0.1);
+    expect(clean!.also.want).toEqual([-AIR.GIVEAWAY.ROAD * 0.75, -AIR.GIVEAWAY.ROAD * 0.75]);
+    expect(dirty!.also.want).toEqual([(-AIR.GIVEAWAY.ROAD / 2) * 0.75, (-AIR.GIVEAWAY.ROAD / 2) * 0.75]);
+    expect(clean!.also.heat![0]).toBeGreaterThanOrEqual(-AIR.GIVEAWAY.HEAT[1]);
+    expect(clean!.also.heat![1]).toBeLessThanOrEqual(-AIR.GIVEAWAY.HEAT[0]);
     // Nobody's feud cools when the two aren't in one.
     expect(airOffers(feuding(plain))[0]!.options[0]!.also.heat).toBeUndefined();
   });

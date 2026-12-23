@@ -114,18 +114,29 @@ const heatOf = (ctx: OfferContext, names: readonly string[]): number => (names.l
 const rivals = (ctx: OfferContext, a: string, b: string): boolean => !!ctx.view.pairs.get(pairKey(a, b))?.program;
 const met = (card: Card | undefined, names: readonly string[]): boolean => names.length === 2 && !!card?.matches.some((m) => names.every((id) => m.wrestlers.includes(id)));
 
+/** Things about a week that several offers ask for: worked out once for each context, which never changes. */
+const once = <T>(of: (ctx: OfferContext, key: string) => T) => {
+  const seen = new WeakMap<OfferContext, Map<string, T>>();
+  return (ctx: OfferContext, key = ''): T => {
+    let mine = seen.get(ctx);
+    if (!mine) seen.set(ctx, (mine = new Map()));
+    if (!mine.has(key)) mine.set(key, of(ctx, key));
+    return mine.get(key)!;
+  };
+};
+
 /** The office's forecast of a match on the week's road card, in stars. */
-export function airForecast(ctx: OfferContext, matchId: string): BoutForecast['stars'] | null {
+export const airForecast = once((ctx: OfferContext, matchId: string): BoutForecast['stars'] | null => {
   const n = ctx.card.matches.length, k = ctx.card.matches.findIndex((m) => m.id === matchId), m = ctx.card.matches[k];
   if (!m) return null;
   return boutForecast(ctx.view, {
     kind: 'loop', wrestlers: m.wrestlers, label: positionLabel(k, n), minutes: m.minutes, matchCount: n, blowoff: m.blowoff === true, bout: m,
     ...(ctx.card.allocation?.[k] ? { shares: ctx.card.allocation[k] } : {}), ...(ctx.production ? { productionDial: ctx.production } : {}), ...(pacedMatch(m, ctx.view.finishes) ? { paced: true } : {}),
   }, ctx.constants)?.stars ?? null;
-}
+});
 
 /** The nights after this one that the signal reaches, road and Saturday. */
-const later = (ctx: OfferContext) => weekNights(ctx.calendar).slice(1).map((n) => ({ ...n, town: ctx.towns[n.townIndex]! })).filter((n) => n.town && reachOf(ctx, n.town.id) > 0);
+const later = once((ctx) => weekNights(ctx.calendar).slice(1).map((n) => ({ ...n, town: ctx.towns[n.townIndex]! })).filter((n) => n.town && reachOf(ctx, n.town.id) > 0));
 
 /** How far the office expects a match to go along a taste, −1 to 1. */
 const serves = (ctx: OfferContext, m: MatchBooking, t: Taste): number => alongTaste(boutTaste(ctx.view, m), t);
@@ -244,15 +255,19 @@ function alsoOf(ctx: OfferContext, subject: Subject, d: Draft, read: AirRead): A
   };
 }
 
-function optionOf(ctx: OfferContext, subject: Subject, d: Draft): AirOption {
-  const x = expect(ctx, subject, d), read = readAt(ctx, subject, d, x.mean, x.spread);
+const idOf = (d: Draft): string => `${d.form}/${d.names.join('/')}`;
+
+function optionOf(ctx: OfferContext, subject: Subject, d: Draft, x = expect(ctx, subject, d)): AirOption {
+  const read = readAt(ctx, subject, d, x.mean, x.spread);
   const why: { fact: AirFact; up: boolean }[] = [...x.shifts].filter((s) => Math.abs(s.by) >= NOTICED).sort((a, b) => Math.abs(b.by) - Math.abs(a.by) || cmp(a.fact, b.fact)).map((s) => ({ fact: s.fact, up: s.by > 0 }));
   if (firstTime(ctx, subject, d)) why.push({ fact: 'first', up: true });
-  return { id: `${d.form}/${d.names.join('/')}`, ...d, read, also: alsoOf(ctx, subject, d, read), why };
+  return { id: idOf(d), ...d, read, also: alsoOf(ctx, subject, d, read), why };
 }
 
-/** The options best first, by what the office expects of them. */
-const best = (options: readonly AirOption[]): AirOption[] => [...options].sort((a, b) => b.read.mean - a.read.mean || cmp(a.id, b.id)).slice(0, MOST);
+/** The best few, by what the office expects of them. Only these are read in full. */
+const best = (ctx: OfferContext, subject: Subject, drafts: readonly Draft[]) => drafts.map((d) => ({ d, id: idOf(d), x: expect(ctx, subject, d) }))
+  .sort((a, b) => b.x.mean - a.x.mean || cmp(a.id, b.id)).slice(0, MOST);
+const read = (ctx: OfferContext, subject: Subject, few: ReturnType<typeof best>): AirOption[] => few.map(({ d, x }) => optionOf(ctx, subject, d, x));
 
 const matchDraft = (m: MatchBooking, first?: string): Draft => ({ form: 'match', names: first === undefined || first === m.wrestlers[0] ? m.wrestlers : [m.wrestlers[1], m.wrestlers[0]], matchId: m.id });
 
@@ -274,13 +289,13 @@ function feudOffer(ctx: OfferContext, feuds: readonly (readonly [string, string]
 function starOffer(ctx: OfferContext, on: readonly string[]): AirOffer | null {
   const top = new Set([...ctx.view.roster].sort((a, b) => b.starPower - a.starPower || cmp(a.id, b.id)).slice(0, TOP).map((r) => r.id));
   const lately = new Set(ctx.tv.episodes.slice(-LATELY).flatMap((e) => castOf(e)));
-  const options = on.filter((id) => !top.has(id) && !lately.has(id)).map((id) => {
+  const subject: Subject = { reason: 'star' }, drafts = on.filter((id) => !top.has(id) && !lately.has(id)).map((id): Draft => {
     const m = ctx.card.matches.find((x) => x.wrestlers.includes(id))!;
     // Nobody is made on television by losing.
     const shown = (m.finish === 'draw' || m.plannedWinner === id) && (airForecast(ctx, m.id)?.mid ?? 0) >= WORTH_SHOWING;
-    return optionOf(ctx, { reason: 'star' }, shown ? matchDraft(m, id) : { form: 'interview', names: [id], matchId: null });
+    return shown ? matchDraft(m, id) : { form: 'interview', names: [id], matchId: null };
   });
-  return options.length ? { reason: 'star', options: best(options) } : null;
+  return drafts.length ? { reason: 'star', options: read(ctx, subject, best(ctx, subject, drafts)) } : null;
 }
 
 /** The show worth selling this week, and the rivals who meet there: next week's big Saturday, then this one, then the road. */
@@ -310,15 +325,16 @@ function showOffer(ctx: OfferContext, feuds: readonly (readonly [string, string]
 
 function townOffer(ctx: OfferContext, on: readonly string[]): AirOffer | null {
   const inSignal = ctx.towns.filter((t) => t.taste && reachOf(ctx, t.id) > 0);
-  const offers = inSignal.filter((t) => ctx.winOver === undefined || t.id === ctx.winOver).flatMap((town): AirOffer[] => {
+  const towns = inSignal.filter((t) => ctx.winOver === undefined || t.id === ctx.winOver).flatMap((town) => {
     const { love } = town.taste!, subject: Subject = { reason: 'town', townId: town.id };
     const hates = (hated: (t: Taste) => boolean) => { const ids = inSignal.filter((t) => t !== town && hated(t.taste!.hate)).map((t) => t.id); return ids.length ? { hates: ids } : {}; };
     const drafts: Draft[] = love === 'talk'
       ? on.map((id) => ({ form: 'interview' as const, names: [id], matchId: null, ...hates((t) => t === 'talk') }))
       : ctx.card.matches.filter((m) => serves(ctx, m, love) >= SERVES).map((m) => ({ ...matchDraft(m), ...hates((t) => serves(ctx, m, t) >= SERVES) }));
-    return drafts.length ? [{ ...subject, options: best(drafts.map((d) => optionOf(ctx, subject, d))) }] : [];
+    return drafts.length ? [{ subject, few: best(ctx, subject, drafts) }] : [];
   });
-  return offers.sort((a, b) => b.options[0]!.read.mean - a.options[0]!.read.mean || reachOf(ctx, b.townId) - reachOf(ctx, a.townId) || cmp(a.townId!, b.townId!))[0] ?? null;
+  const pick = towns.sort((a, b) => b.few[0]!.x.mean - a.few[0]!.x.mean || reachOf(ctx, b.subject.townId) - reachOf(ctx, a.subject.townId) || cmp(a.subject.townId!, b.subject.townId!))[0];
+  return pick ? { ...pick.subject, options: read(ctx, pick.subject, pick.few) } : null;
 }
 
 /** The week's offers: the audience first, then every other reason that fits the card. None when nobody is on it. */
@@ -326,6 +342,6 @@ export function airOffers(ctx: OfferContext): readonly AirOffer[] {
   const matches = ctx.card.matches;
   if (!matches.length) return [];
   const on = matches.flatMap((m) => [...m.wrestlers]), feuds = feudsOn(ctx, on);
-  const audience: AirOffer = { reason: 'audience', options: best(matches.map((m) => optionOf(ctx, { reason: 'audience' }, matchDraft(m)))) };
+  const audience: AirOffer = { reason: 'audience', options: read(ctx, { reason: 'audience' }, best(ctx, { reason: 'audience' }, matches.map((m) => matchDraft(m)))) };
   return [audience, feudOffer(ctx, feuds), starOffer(ctx, on), showOffer(ctx, feuds), townOffer(ctx, on)].filter((o): o is AirOffer => o !== null);
 }

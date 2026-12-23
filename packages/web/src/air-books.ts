@@ -34,7 +34,7 @@ export function airBooks(episodes: readonly Episode[], nightly: Nightly): readon
     const { did, tickets: sold, show, townId } = o;
     const people = (by: number) => (show ? show.wanted * by : nightly(townId!, e.week, by));
     const got = { audience: () => e.audience, feud: () => did.heat ?? 0, star: () => did.power ?? 0, town: () => people(did.popularity ?? 0),
-      show: () => (o.lost ? 0 : sold ? sold.count : (did.want ?? 0) > 0 ? null : 0) }[o.reason]();
+      show: () => (o.lost || sold?.dearer ? 0 : sold ? sold.count : (did.want ?? 0) > 0 ? null : 0) }[o.reason]();
     const hoped: Range = o.reason === 'show' || o.reason === 'town' ? [people(o.hoped[0]), people(o.hoped[1])] : o.hoped;
     return [{ week: e.week, offer: o, audience: e.audience, hoped, got: got === null ? null : round(got, o.reason), cents: sold?.cents ?? 0 }];
   }).reverse();
@@ -46,12 +46,14 @@ export interface AirTotal {
   /** How many of them did some good. */
   readonly up: number;
   readonly cents: number;
+  /** Some of it came from a Saturday the office charged more for. */
+  readonly dearer?: true;
 }
 export function seasonTotals(rows: readonly AirRow[]): Readonly<Partial<Record<AirReason, AirTotal>>> {
   const out: Partial<Record<AirReason, AirTotal>> = {};
-  for (const { offer: { reason }, got, cents } of rows) {
+  for (const { offer: { reason, tickets: sold }, got, cents } of rows) {
     const t = out[reason] ?? { broadcasts: 0, got: 0, up: 0, cents: 0 };
-    out[reason] = { broadcasts: t.broadcasts + 1, got: round(t.got + (got ?? 0), reason), up: t.up + ((got ?? 0) > 0 ? 1 : 0), cents: t.cents + cents };
+    out[reason] = { broadcasts: t.broadcasts + 1, got: round(t.got + (got ?? 0), reason), up: t.up + ((got ?? 0) > 0 || sold?.dearer ? 1 : 0), cents: t.cents + cents, ...(t.dearer || sold?.dearer ? { dearer: true as const } : {}) };
   }
   return out;
 }
@@ -63,16 +65,17 @@ export function hopedText({ offer: { reason }, hoped }: AirRow, level: Difficult
 }
 
 const tickets = (n: number): string => (n === 0 ? 'No tickets' : `${n < 0 ? '−' : ''}${Math.abs(n).toLocaleString('en-US')} ${Math.abs(n) === 1 ? 'ticket' : 'tickets'}`);
+const dollars = (c: number): string => `$${Math.round(Math.abs(c) / 100).toLocaleString('en-US')}`;
 const word = (n: number, up: string, down: string): string => (n > 0 ? up : n < 0 ? down : 'No change');
 
 /** What a broadcast did. Champion hears heat and a town's feeling in a word. */
-export function gotText({ offer: { reason }, got }: AirRow, level: Difficulty): string {
+export function gotText({ offer: { reason, tickets: sold }, got, cents }: AirRow, level: Difficulty): string {
   if (got === null) return 'Still to come';
   switch (reason) {
     case 'audience': return got.toFixed(1);
     case 'feud': return level === 'hard' ? word(got, 'Hotter', 'Cooler') : `${signed(got, 2)} heat`;
     case 'star': return `${signed(got)} Star Power`;
-    case 'show': return tickets(got);
+    case 'show': return sold?.dearer ? `Dearer seats, ${dollars(cents)}` : tickets(got);
     case 'town': return level === 'hard' ? word(got, 'Warmer', 'Colder') : `${signed(got)} a night`;
   }
 }
@@ -81,8 +84,8 @@ export const REASON_TITLE: Readonly<Record<AirReason, string>> = { audience: 'Wi
 
 /** What a reason brought in over the season, and what it did at the gate. */
 export function totalText(reason: AirReason, t: AirTotal, level: Difficulty): string {
-  const money = `$${Math.round(Math.abs(t.cents) / 100).toLocaleString('en-US')}`;
-  if (reason === 'show') return `${tickets(t.got)}${t.got ? `, ${t.cents < 0 ? '−' : ''}${money}` : ''}`;
+  const money = dollars(t.cents);
+  if (reason === 'show') return `${t.dearer ? (t.got ? `${tickets(t.got)} and dearer seats` : 'Dearer seats') : tickets(t.got)}${t.got || t.dearer ? `, ${t.cents < 0 ? '−' : ''}${money}` : ''}`;
   const worked = (how: string) => `${t.up} of ${t.broadcasts} left it ${how}`;
   const did = {
     audience: () => `${(t.got / t.broadcasts).toFixed(1)} on average`,

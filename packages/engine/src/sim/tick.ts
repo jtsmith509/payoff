@@ -1242,7 +1242,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const airDid: Partial<Record<AirMeasure, number>> = {}, airCooled: { townId: string; popularity: number }[] = [];
   let airTickets: { count: number; cents: number } | undefined;
   /** What earlier broadcasts left waiting (I439), and the tickets each sold or cost at this week's big Saturday, by its own week. */
-  const waited = world.tvRules ? tv0?.waiting ?? [] : [], saturdayTickets = new Map<number, { count: number; cents: number }>();
+  const waited = world.tvRules ? tv0?.waiting ?? [] : [], saturdayTickets = new Map<number, { count: number; cents: number; dearer?: Cents }>();
   const settleAirNow = (ran: boolean, taste: number): void => {
     if (!airing || onTheAir) return;
     onTheAir = airTonight({ offer: airing.offer, option: airing.option, ...(airing.moment ? { answer: airing.moment.answer } : {}), week: cal.week, frozen, tv: tv0!, roll: airRoll(world.identity.seed, cal.week), ran, taped, taste, here: available });
@@ -1381,8 +1381,13 @@ export function tick(world: World, ctx: TickContext): TickResult {
     // What a broadcast sold of tonight, or cost it: the crowd beside the same night's without it.
     const airSold = (lift: number) => attendance - (typeof drawn === 'number' ? attendance : drawn.at?.(airLift! - lift) ?? attendance), airExtra = airLift === undefined ? 0 : airSold(airLift);
     const addAir = (sum: { count: number; cents: number } | undefined, count: number) => ({ count: (sum?.count ?? 0) + count, cents: (sum?.cents ?? 0) + count * price });
-    for (const [lift, from] of [...(weeksLift !== undefined ? [[weeksLift, cal.week] as const] : []), ...counted.map((x) => [x.lift, x.from] as const)]) {
-      if (from !== cal.week) { saturdayTickets.set(from, addAir(saturdayTickets.get(from), airSold(lift))); continue; }
+    // The office's dearer price is the broadcast's doing too: the same night without either, at the usual price.
+    const dearer = (lift: number) => {
+      const usual = typeof drawn === 'number' ? attendance : drawn.at?.((1 + airLift! - lift) * Math.exp((c.LAMBDA * soldBump) / 100 / c.PRICE_REF) - 1) ?? attendance;
+      return { count: airSold(lift), cents: attendance * price - usual * (price - soldBump), dearer: soldBump };
+    };
+    for (const [lift, from, kind] of [...(weeksLift !== undefined ? [[weeksLift, cal.week, null] as const] : []), ...counted.map((x) => [x.lift, x.from, x.kind] as const)]) {
+      if (from !== cal.week) { saturdayTickets.set(from, kind === 'sold' && soldBump ? dearer(lift) : addAir(saturdayTickets.get(from), airSold(lift))); continue; }
       airTickets = addAir(airTickets, airSold(lift));
       if (Math.abs(lift) > Math.abs(airDid.want ?? 0)) airDid.want = lift;
     }
@@ -2080,7 +2085,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     const broken = new Set(waited.filter((x) => x.kind === 'sold' && x.week === cal.week && !saturdayTickets.has(x.from)).map((x) => x.from));
     const settled = tv0.episodes.map((e) => {
       const sum = saturdayTickets.get(e.week);
-      return e.offer && (sum || broken.has(e.week)) ? { ...e, offer: saturdayRow(e.offer, sum ? { count: sum.count, cents: cents(sum.cents) } : 'lost') } : e;
+      return e.offer && (sum || broken.has(e.week)) ? { ...e, offer: saturdayRow(e.offer, sum ? { count: sum.count, cents: cents(sum.cents), ...(sum.dearer ? { dearer: sum.dearer } : {}) } : 'lost') } : e;
     });
     const episodes = episode ? [...settled, episode] : settled;
     // A big Saturday spends or loses all that was waiting for it; what's left runs on, with or without a deal.

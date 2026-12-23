@@ -165,6 +165,20 @@ describe('what the office charges for it', () => {
     expect(plain.world.promotion!.saturdayHouses![town]!.at(-1)).not.toHaveProperty('bump');
   });
 
+  it('counts what the dearer seats brought in, in a hall that would have filled anyway', () => {
+    const full = (w: World): World => ({ ...w, towns: w.towns.map((t) => (t.id === 'T-A' ? { ...t, capacity: 1000 } : t)) });
+    const r = run(full(holding(sold, { ...waiting, lift: 0.12 }))), plain = run(full(holding(sold)));
+    expect([saturday(r).attendance, saturday(plain).attendance]).toEqual([1000, 1000]);
+    expect(row(r.world).tickets).toEqual({ count: 0, cents: 1000 * 25, dearer: 25 });
+    // Not at a price the office left alone, however many more want in.
+    expect(row(run(full(holding(sold, { ...waiting, lift: 0.05 }))).world).tickets).toEqual({ count: 0, cents: 0 });
+  });
+
+  it('counts a dearer Saturday’s money against the same night at the usual price', () => {
+    const r = run(holding(sold, { ...waiting, lift: 0.12 })), plain = run(holding(sold)), gate = (x: TickResult) => saturday(x).attendance * saturday(x).price;
+    expect(row(r.world).tickets).toEqual({ count: saturday(r).air!.extra, cents: gate(r) - gate(plain), dearer: 25 });
+  });
+
   const big = (over: Partial<OwnerView>) => ({ calendar: calendarWeek(SATURDAY), saturdayBy: 'office' as const, ...over });
   const house = (price: number, full: number, bump?: number): SaturdayHouse => ({ week: 4, price: cents(price), attendance: Math.round(4000 * full), capacity: 4000, ...(bump ? { bump: cents(bump) } : {}) });
   it('the next Saturday starts from the price without it', () => {
@@ -227,11 +241,11 @@ describe('a match already seen free', () => {
   /** Two on the big card, not in the main event. */
   const under = run(holding(sold)).world.history.at(-1)!.shows.at(-1)!.lineup[1]!.wrestlers;
   const gave = (from: number): AirWaiting => ({ kind: 'given', pair: [under[0], under[1]], lift: -AIR.GIVEAWAY.BIG, from, week: from + AIR.GIVEAWAY.WEEKS });
-  it('a match given away draws a tenth less at the next big Saturday, up to three weeks', () => {
+  it('a match given away draws a fifth less at the next big Saturday, up to three weeks', () => {
     for (const from of [SATURDAY - 1, SATURDAY - 3]) {
       const night = saturday(run(holding(sold, gave(from))));
-      expect(night.air!.lift).toBeCloseTo(-0.1);
-      expect(night.attendance / (night.attendance - night.air!.extra)).toBeCloseTo(0.9, 2);
+      expect(night.air!.lift).toBeCloseTo(-0.2);
+      expect(night.attendance / (night.attendance - night.air!.extra)).toBeCloseTo(0.8, 2);
     }
     const late = run(holding(sold, gave(SATURDAY - 4)));
     expect(saturday(late).air?.lift ?? 0).toBe(0);
@@ -256,12 +270,12 @@ describe('a match already seen free', () => {
     expect(ep.bout!.finish).toBe('clean');
     // No big Saturday that week: it waits up to three weeks for the next.
     expect(r.world.week).toBe(5);
-    expect(r.world.tv!.waiting).toEqual([{ kind: 'given', pair: offer.names, lift: -0.1, from: 5, week: 8 }]);
+    expect(r.world.tv!.waiting).toEqual([{ kind: 'given', pair: offer.names, lift: -AIR.GIVEAWAY.BIG, from: 5, week: 8 }]);
     // In a big week, that week's own Saturday is the next one: nothing is left waiting.
     const same = at('clean', holding(playTo(airCareer(), 7))).r;
     expect(same.world.week).toBe(SATURDAY);
     expect(same.world.tv!.waiting).toBeUndefined();
     const pairOf = same.world.tv!.episodes.at(-1)!.offer!.names, met = same.world.history.at(-1)!.shows.at(-1)!.lineup.some((m) => pairOf.every((x) => m.wrestlers.includes(x)));
-    if (met) expect(saturday(same).air!.lift).toBeCloseTo(-0.1);
+    if (met) expect(saturday(same).air!.lift).toBeCloseTo(-AIR.GIVEAWAY.BIG);
   });
 });

@@ -54,6 +54,11 @@ describe('the four results', () => {
     expect(AIR.SIZES.popularity).toEqual({ flop: [-1, -1], fair: [0.5, 0.5], good: [1.2, 1.2], fire: [2.5, 2.5] });
   });
 
+  it('charges what the measurements settled on', () => {
+    expect(AIR.FEWER).toEqual({ audience: 0, feud: 3, show: 4, town: 4, star: 5 });
+    expect(AIR.GIVEAWAY).toEqual({ HEAT: [0.2, 0.35], ROAD: 0.16, BIG: 0.2, WEEKS: 3, DIRTY: 0.5, NO_WINNER: -0.4 });
+  });
+
   it('shows the range that holds eight in ten', () => {
     const [low, high] = rangeOf('audience', 0, 1);
     expect(low).toBeCloseTo(17.8, 2);
