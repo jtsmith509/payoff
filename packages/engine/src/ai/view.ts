@@ -105,6 +105,7 @@ export interface BookerPair {
 
 /** What the booker may see when building the week's cards. */
 export interface BookerView {
+  readonly draw?: import('../econ/draw').DrawRule;
   readonly calendar: CalendarWeek;
   /** Active roster wrestlers, sorted by ID. */
   readonly roster: readonly BookerRosterEntry[];
@@ -284,7 +285,7 @@ export function bookerViewOf(world: World, c: Constants): BookerView | null {
   const onRoster = new Set(p.roster);
   const feuding = world.feuds ? [...new Set(world.relationships.filter((r) => r.program && onRoster.has(r.a) && onRoster.has(r.b)).flatMap((r) => [r.a, r.b]))].sort() : [];
   const style = styleOf(world), rosterStyle = rosterStyleOf(world);
-  return { calendar: cal, roster, pairs, booker: g, ...(world.saturdays ? { saturdays: world.saturdays } : {}), ...(style ? { style } : {}), ...(rosterStyle ? { rosterStyle } : {}), ...(world.premises ? { premises: true as const } : {}), ...(world.feuds ? { feuds: true as const, feuding } : {}), ...(world.promos ? { promos: true as const } : {}), ...((e) => (e ? { promoEnds: e } : {}))(promoLifts(world)), ...(world.townMemory ? { townMemory: true as const } : {}), ...(world.settledMemory && world.settledMemory.booker !== false ? { settledMemory: true as const } : {}), ...(world.styleFit ? { styleFit: true as const } : {}), ...(world.repeatRules ? { repeatRules: world.repeatRules } : {}), ...(world.nightRules ? { nightRules: world.nightRules } : {}), ...finishesView(world, cal.week) };
+  return { calendar: cal, roster, pairs, booker: g, ...(world.saturdays ? { saturdays: world.saturdays } : {}), ...(style ? { style } : {}), ...(rosterStyle ? { rosterStyle } : {}), ...(world.premises ? { premises: true as const } : {}), ...(world.feuds ? { feuds: true as const, feuding } : {}), ...(world.promos ? { promos: true as const } : {}), ...((e) => (e ? { promoEnds: e } : {}))(promoLifts(world)), ...(world.townMemory ? { townMemory: true as const } : {}), ...(world.settledMemory && world.settledMemory.booker !== false ? { settledMemory: true as const } : {}), ...(world.styleFit ? { styleFit: true as const } : {}), ...(world.repeatRules ? { repeatRules: world.repeatRules } : {}), ...(world.career?.draw ? { draw: world.career.draw } : {}), ...(world.nightRules ? { nightRules: world.nightRules } : {}), ...finishesView(world, cal.week) };
 }
 
 /** The finishes rules' part of the booker's view (D207): empty without them. */

@@ -884,6 +884,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     ...(world.settledMemory && world.settledMemory.booker !== false ? { settledMemory: true as const } : {}),
     ...(world.styleFit ? { styleFit: true as const } : {}),
     ...(world.repeatRules ? { repeatRules: world.repeatRules } : {}),
+    ...(world.career?.draw ? { draw: world.career.draw } : {}),
     ...(world.nightRules ? { nightRules: world.nightRules } : {}),
     ...(saturdays ? { saturdays } : {}),
     ...finishesView(world, cal.week),
@@ -1018,6 +1019,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   emit('cards_locked', null, [], { loop: cards.loop.id, big: cards.big?.id ?? null });
 
   const frozen: FrozenWeek = deepFreeze({
+    ...(world.career?.draw ? { draw: world.career.draw } : {}),
     calendar: cal,
     wrestlers: Object.fromEntries(roster.map((id) => {
       const x = w(id);

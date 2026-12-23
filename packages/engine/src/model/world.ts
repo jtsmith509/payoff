@@ -20,7 +20,7 @@ export type CareerFeature = 'championships' | 'succession' | 'touring' | 'flagsh
 /** The standalone story that offers a locked feature, and the weeks (absolute) it's told in. */
 export interface StoryWindow { readonly story: 'first-champion'; readonly feature: 'championships'; readonly introduction: number; readonly beats: readonly { readonly key: 'announce' | 'crown' | 'defend'; readonly week: number }[] }
 /** The career record: the mode, the features earned, the last turn and the story window. (Not `Opening`: `withOpening` is the hall cash.) */
-export interface CareerOpening { readonly mode: 'promotion-1952-v1'; readonly openingPay?: 'trade-v1'; readonly features: readonly CareerFeature[]; readonly lastTurn: 416; readonly window: StoryWindow }
+export interface CareerOpening { readonly draw?: 'names-v1'; readonly market?: 'living-v1'; readonly mode: 'promotion-1952-v1'; readonly openingPay?: 'trade-v1'; readonly features: readonly CareerFeature[]; readonly lastTurn: 416; readonly window: StoryWindow }
 
 /**
  * The world state (brief §5). Grows with each build step; character traits,
