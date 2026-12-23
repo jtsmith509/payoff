@@ -1823,7 +1823,7 @@ The living market adds 16 to 19% to a week, just over its limit, and the TV offe
 
 ### 155. Matchups as a face-off, not a table (raised 2026-12-23)
 
-**Status:** [a sketch](../design/matchups/matchups.html) is ready for the owner to approve. Nothing is built.
+**Status:** the owner approved [the sketch](../design/matchups/matchups.html) on 2026-12-23. Queued as [Q60](queue/Q60-matchups-face-off.md) (Version 319).
 
 The owner, on the Cards screen: "The Matchups Page needs the same UI/UX improvements as the Pick Wrestlers page, with showing the two portraits larger, details about the match, etc. Again, I like this experience better than the table/spreadsheet."
 
@@ -1834,7 +1834,7 @@ The sketch:
 - It opens on the plan that is due, or on the booker's pick. The step before the table, "The booker's pairing" or "Choose another matchup", goes away.
 - Under it, every other match is a tile with both faces, the rating and the heat. Tags mark the booker's pick, the best match on paper, the hottest feud and a feud that can end tonight. A "!" marks a warning.
 - Best rating or Most heat sets the order. Feuds only and Hide warnings narrow the list.
-- The numbers are the forecast the table uses today. Champion still shows no ratings and no booker's pick.
+- The numbers are the forecast the table uses today. Champion still shows no ratings and no heat forecast.
 
 Related: the owner also wants to see whether the broadcast offers' cards can be used elsewhere (135).
 

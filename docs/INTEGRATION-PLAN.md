@@ -159,7 +159,8 @@ The release owner edits this table. Everyone else reads it.
 | [Q54 · Then and now, for towns and wrestlers](queue/Q54-then-and-now.md) (BACKLOG 138) | 316 | I449 | 1190–1199 |
 | [Q59 · The last of the old art](queue/Q59-last-of-the-old-art.md) (BACKLOG 124) | 317 | I450 | 1200–1209 |
 | Heat in the face-off, `build/face-off-heat` (BACKLOG 132) | 318 | I451 | 1210–1219 |
-| Next free | 319 | I452 | 1220 onward |
+| [Q60 · Matchups as a face-off, not a table](queue/Q60-matchups-face-off.md) (BACKLOG 155) | 319 | I452 | 1220–1229 |
+| Next free | 320 | I453 | 1230 onward |
 
 ## Shared files
 
