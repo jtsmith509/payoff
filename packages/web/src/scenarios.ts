@@ -205,7 +205,7 @@ export const CHANNEL6: ScenarioDef = {
   lastWeek: CHANNEL_SIX.endWeek, lastShow: 'September show',
   guide: true,
   style: HARBOR_STYLE,
-  start: (seed, c, _saved, opts) => startChannelSix(runIdentity(seed, c), c, { ...(opts?.economy ? { economy: opts.economy } : {}), ...(opts?.style ? { style: opts.style } : {}), ...(opts?.premises ? { premises: true } : {}), ...(opts?.townMemory ? { townMemory: true } : {}), ...(opts?.styleFit ? { styleFit: true } : {}), ...(opts?.presence ? { presence: true } : {}), ...(opts?.moves ? { moves: true } : {}), ...(opts?.halls ? { halls: opts.halls } : {}), ...(opts?.admission ? { admission: true } : {}), ...(opts?.finishes ? { finishes: true } : {}), ...(opts?.feuds ? { feuds: true } : {}), ...(opts?.promos ? { promos: true } : {}), ...(opts?.promoEnds ? { promoEnds: true } : {}) }),
+  start: (seed, c, _saved, opts) => startChannelSix(runIdentity(seed, c), c, { ...(opts?.economy ? { economy: opts.economy } : {}), ...(opts?.style ? { style: opts.style } : {}), ...(opts?.premises ? { premises: true } : {}), ...(opts?.townMemory ? { townMemory: true } : {}), ...(opts?.styleFit ? { styleFit: true } : {}), ...(opts?.presence ? { presence: true } : {}), ...(opts?.moves ? { moves: true } : {}), ...(opts?.halls ? { halls: opts.halls } : {}), ...(opts?.admission ? { admission: true } : {}), ...(opts?.finishes ? { finishes: true } : {}), ...(opts?.feuds ? { feuds: true } : {}), ...(opts?.promos ? { promos: true } : {}), ...(opts?.promoEnds ? { promoEnds: true } : {}), ...(opts?.tvRules ? { tvRules: opts.tvRules } : {}) }),
   horizon: (scenario) => scenario.endWeek,
   over: (scenario, world) => world.status === 'folded' || world.week >= scenario.endWeek,
   judge: judgeChannelSix,

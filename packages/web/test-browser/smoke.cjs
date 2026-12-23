@@ -9406,8 +9406,8 @@ async function webkitOffice(browser) {
   // 118. TV Presence (D178, the leverage plan's slices 2a and 2b): a new Channel 6 run starts under the Presence rules
   // with the style rules, and its letter names the proven draw and the one nobody books on top. The overlooked
   // performer's Talent File gives the office's read of his Presence: a letter range before he's been on the air, its
-  // reason, a guess until the camera has seen him. At the broadcast desk the speakers carry their reads; after two
-  // episodes the Books show who the home town knows week by week, with the weeks each was on, and who draws where.
+  // reason, a guess until the camera has seen him. After two broadcasts to make him a star (I439), the Books show who the
+  // home town knows week by week, with the weeks each was on, and who draws where.
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.goto(PAGE);
@@ -9423,7 +9423,7 @@ async function webkitOffice(browser) {
     await page.waitForSelector('#card-presence', { timeout: 10000 }).catch(() => {});
     const file = await page.evaluate(() => ({ grade: document.querySelector('#card-presence .tf-v')?.textContent ?? '', note: document.querySelector('#file-presence')?.textContent ?? '' }));
     await page.keyboard.press('Escape');
-    // To the first broadcast week, then two episodes on the booker's picks.
+    // To the first broadcast week, then two broadcasts for whoever the desk would make a star.
     const week = () => page.evaluate(() => JSON.parse(localStorage.getItem('payoff-road-to-december')).world.week);
     for (let k = 0; k < 6 && (await week()) + 1 < 14; k++) {
       await page.click('#tab-home');
@@ -9432,19 +9432,12 @@ async function webkitOffice(browser) {
       await page.click('#play-go');
       await page.waitForSelector('#recap', { timeout: 180000 });
     }
-    const desks = [];
     for (let k = 0; k < 2; k++) {
       await page.click('#tab-home');
       await page.click('#confirm-owner');
-      await runCards(page);
-      await page.waitForSelector('#broadcast', { timeout: 60000 });
-      desks.push(await page.evaluate(() => ({ speakers: [...document.querySelectorAll('#broadcast-speakers .bc-row .bc-effect')].map((e) => e.textContent), stakes: document.querySelector('#broadcast-stakes')?.textContent ?? '' })));
-      await page.click('#broadcast-air');
-      await page.waitForSelector('#run-week', { timeout: 60000 });
-      await page.click('#run-week');
-      await page.waitForSelector('#see-results, #results-continue', { timeout: 120000 });
-      if (await page.$('#results-continue')) await page.click('#results-continue');
-      if (await page.$('#see-results')) await page.click('#see-results');
+      await toAir(page);
+      await airWeek(page, 'star');
+      await toWeek(page);
     }
     await page.click('#tab-books');
     const books = await page.evaluate(() => ({
@@ -9455,10 +9448,9 @@ async function webkitOffice(browser) {
     check(run.rules?.version === 1 && run.tv && run.breakout && clicked && /^[A-F][+-]?(–[A-F][+-]?)?$/.test(file.grade)
       && /^TV Presence [A-F][+-]?( to [A-F][+-]?)? · (the mask reads on a small screen|\w+ look carries on camera|the camera likes \w+|a talker the camera flattens|nothing that stands out on a small screen) · a guess until the camera has seen it$/.test(file.note.trim())
       && intro.includes(run.drawName) && intro.includes(run.name) && /nobody books on top/.test(intro)
-      && desks.length === 2 && desks.every((d) => d.speakers.some((t) => /TV Presence [A-F]/.test(t)) && d.speakers.some((t) => /the best read on the card/.test(t)))
       && books.chart && books.lines >= 1 && books.lines <= 3 && books.dots >= 1 && /on the air that week/.test(books.legend) && /is a town/.test(books.exposure) && books.towns >= 2
       && books.rows === run.towns && (!both || (books.crossover.includes(run.name) && /draws|about the same/.test(books.crossover))) && errors.length === 0,
-      `a new Channel 6 run is under the Presence rules: the letter names its two men, the Talent File reads Presence, the desk carries the reads, the Books chart who the home town knows and who draws where (${JSON.stringify({ run, intro: intro.slice(0, 200), clicked, file, desks: desks.map((d) => d.speakers), books, errors })})`);
+      `a new Channel 6 run is under the Presence rules: the letter names its two men, the Talent File reads Presence, the Books chart who the home town knows and who draws where (${JSON.stringify({ run, intro: intro.slice(0, 200), clicked, file, books, errors })})`);
     await ctx.close();
   }
 
@@ -18215,9 +18207,11 @@ async function webkitOffice(browser) {
   // 270. The couple at home (the Regulars, spec §2): on Channel 6's first broadcast, with an interview, the week's results
   // show the parlor just before the station line, captioned with the station (and the guest, when the guest has a
   // portrait), named for a screen reader, and on a 390×844 phone the picture and the line fit one screen together. The
-  // next broadcast, without an interview, has no parlor.
+  // next broadcast, without an interview, has no parlor. On ?legacy, whose desk is the older pick: under the offers the
+  // set at the top of the result does this job (I439).
   {
     const { ctx, page, errors } = await fresh(browser);
+    await page.goto(PAGE + '?legacy');
     await page.click('#new-game');
     await page.click('#scenario-channel-6');
     await page.click('#start-scenario, #start-promotion');
@@ -26602,13 +26596,17 @@ async function webkitOffice(browser) {
     check(!errors.length, 'Both the bare patch and the hanging belt arrive once');
     await ctx.close();
   }
-  // 736. Before a Channel 6 interview, a late parlor must not show the old receiver.
+  // 736. Before a Channel 6 interview, a late parlor must not show the old receiver. In a season begun before the
+  // offers, whose desk still picks a voice (I439).
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
     await page.click('#scenario-channel-6');
     await page.click('#start-scenario');
     await championPlay1(page);
+    const older = await saved(page);
+    delete older.world.tvRules;
+    await marketPosition(page, older);
     for (let i = 0; i < 2; i++) {
       await toWeek(page);
       await page.click('#play-ahead summary');
@@ -30926,7 +30924,7 @@ async function webkitOffice(browser) {
     const s = await saved(page);
     await ctx.close();
     check(first.offers.length >= 2 && first.offers.length <= 5 && first.offers.every((o) => o.large === 1 && /\d/.test(o.value) && /^\d+ in \d+ it/.test(o.odds)) && first.buttons === 1 && his?.on && first.offers.filter((o) => o.on).length === 1
-      && first.rows.length === 5 && first.rows.filter((r) => r[1]).length === 1 && first.rows.filter((r) => r[2]).length >= 2 && first.faces >= 1 && /booker/.test(first.advice) && /20\.50/.test(first.need)
+      && first.rows.length === 5 && first.rows.filter((r) => r[1]).length === 1 && first.rows.filter((r) => r[2]).length >= 2 && first.faces >= 1 && /booker/.test(first.advice) && /Need a 20\.5 average/.test(first.need)
       && then.offers.find((o) => o.id === other.id).on && then.set !== first.set && then.rows.find((r) => r[1])[0] !== first.rows.find((r) => r[1])[0]
       && `air-${s.answers.air?.reason}` === other.id && row.length > 12 && !errors.length,
       `the first broadcast: ${first.offers.length} offers (${first.offers.map((o) => `${o.id} ${o.value}, ${o.odds}`).join('; ')}), the booker's open, and choosing another takes two presses (${row})${errors.length ? ` errors: ${errors[0]}` : ''}`);
@@ -31183,6 +31181,68 @@ async function webkitOffice(browser) {
       && Object.keys(b.totals).length === new Set(eps.map((e) => e.offer.reason)).size && adds.every(Boolean) && b.caption === '1952 so far' && narrow.wide <= 1 && narrow.shown
       && champ.rows.length === 1 && !champ.cols.includes('Hoped for') && !/oped for|\d heat/.test(champ.rows[0].all) && /^(Hotter|Cooler|No change)$/.test(champ.rows[0].got) && !errors.length && !c.errors.length,
       `the Books have ${b.rows.length} of ${eps.length} broadcasts: ${b.rows.map((r) => `${r.week} ${r.what} ${r.got}`).join('; ')}; ${b.caption}: ${JSON.stringify(b.totals)} (${adds.map(Number).join('')}); 320 px runs over by ${narrow.wide}; Champion ${JSON.stringify(champ.rows[0])} ${JSON.stringify(champ.totals)}${errors.concat(c.errors).length ? ` errors: ${errors.concat(c.errors)[0]}` : ''}`);
+  }
+  // 1090. Channel 6 has the offers (I439): from its first broadcast there are at most four reasons to be on and never a town
+  // to win over, since its towns have no tastes; the week goes out, and the station's count is on the page.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-channel-6');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    for (let k = 0; k < 6 && (await saved(page)).world.week + 1 < 14; k++) await playAheadTo(page, null, '#recap');
+    await toWeek(page); await takeRenewals(page);
+    await page.click('#confirm-owner');
+    await toAir(page);
+    await page.click('#air-help-open');
+    const help = await page.evaluate(() => ({ open: document.querySelector('#air-help').matches(':popover-open'), titles: [...document.querySelectorAll('#air-help h4')].map((e) => e.textContent) }));
+    await page.click('#air-help-close');
+    const weeks = [];
+    for (let k = 0; k < 3; k++) {
+      if (k) await nextAir(page);
+      weeks.push(await page.$$eval('.ad-offer', (es) => es.map((e) => e.id.replace('air-', ''))));
+      if (k < 2) await airWeek(page, weeks[k].at(-1));
+    }
+    const w = (await saved(page)).world;
+    await ctx.close();
+    check(help.open && help.titles.length === 6 && !help.titles.some((t) => /town/i.test(t)) && weeks.every((o) => o.length >= 2 && o.length <= 4 && !o.includes('town')) && w.tvRules === 'offers-v1' && w.tv.episodes.length === 2
+      && w.tv.episodes.every((e, k) => e.offer.reason === weeks[k].at(-1)) && !errors.length,
+      `Channel 6 shows at most four offers and never a town, and the help card says what each is for (${JSON.stringify({ weeks, help })})${errors.length ? ` errors: ${errors[0]}` : ''}`);
+  }
+  // 1091. A Channel 6 begun before the offers keeps the pick it had (I439): saved without the rule, it loads, opens the older
+  // desk in its first broadcast week and plays on; the Television Bids have no offers either.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-channel-6');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const older = await saved(page);
+    delete older.world.tvRules;
+    await marketPosition(page, older);
+    for (let k = 0; k < 6 && (await saved(page)).world.week + 1 < 14; k++) await playAheadTo(page, null, '#recap');
+    await toWeek(page); await takeRenewals(page);
+    await page.click('#confirm-owner');
+    await runCards(page);
+    await page.waitForSelector('#broadcast', { timeout: 60000 });
+    const desk = { picks: await page.$$eval('#broadcast-options .bc-option', (es) => es.length), offers: await page.$$eval('.ad-offer', (es) => es.length) };
+    await page.click('#broadcast-air');
+    await page.waitForSelector('#run-week');
+    await page.click('#run-week');
+    await page.waitForSelector('#results-continue', { timeout: 120000 });
+    const w = (await saved(page)).world;
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    await page.click('#new-game');
+    await page.click('#scenario-tv-bids');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const bids = (await saved(page)).world.tvRules;
+    await ctx.close();
+    check(desk.picks >= 2 && desk.offers === 0 && w.tvRules === undefined && w.tv.episodes.length === 1 && w.tv.episodes[0].offer === undefined && bids === undefined && !errors.length,
+      `an older Channel 6 and the Television Bids keep the pick they had (${JSON.stringify({ desk, bids: bids ?? null })})${errors.length ? ` errors: ${errors[0]}` : ''}`);
   }
   // 1092. A broadcast that catches fire (I439) is in that week's Courier, and the date and how are on the page of whoever it
   // was about; one that only did well is in neither. (The save's result is set to each, whatever really came of it.)

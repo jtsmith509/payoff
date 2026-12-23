@@ -6072,6 +6072,15 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 
 *Checks.* card-history covers the ten-entry limit, independent copies and the week boundary. Browser 1050 checks locks on both cards, a whole fill, both shortcuts, typing, warnings, crowd and reload on a 320 px screen. 1051 compares ten saved bills while stepping back through edits. 1052 covers a promo and a cleared semi-main, including focus.
 
+**I439 (2026-12-23). Television offers, one for each reason to be on the air (Version 306, BACKLOG 133).** Engine 0.76.0 starts new careers and Channel 6 with `offers-v1`. Older careers, saves already under way and The Television Bids keep the desk they have. The figures are in [the broadcast report](BROADCAST-REPORT.md).
+
+- Each week the station's hour can win the audience, heat up a feud, make a star, sell a show or win over a town. The card shows the range that holds the real result 8 times in 10. The night settles it on the same rules, with one roll that a reload can't change.
+- A match somebody wins on the air is seen free. It cools the pair's feud and sells fewer tickets when they next meet in the station's towns. Someone missing on the night makes the broadcast a flop and changes nothing else. The first broadcast never stops for a live moment.
+- Next week's Saturday price goes up one step after a good broadcast that sold it, and two after one that catches fire.
+- Three limits in the design are missed and go to the owner: the audience is the best single plan in 48% and 55% of worlds against 40%, the booker's year is worth $13,470 and $10,015 against $3,000 to $8,000, and a broadcast week takes 12% longer against 2%. The other nine are met on both sets of seeds.
+- Channel 6 keeps its goals. The booker wins 31% of seasons against 22% before, and the best player's plan 43% against 45%. No other September goal brings the booker back without taking the season from a good player.
+- `appearedWeeks` now counts the second bout of a two-bout hour, which it missed before.
+
 **I437 (2026-12-23). Bigger text and roomier tables (Version 304).** Q40, D132, backlog 29. Page only. Saves and simulation stay the same.
 
 - Settings offers Standard, Large and Largest (100%, 115% and 130%) and Comfortable or Compact tables. A line from the arena and a sample gate show the result as soon as the player picks it. Each choice stays in this browser. When storage is full the choice lasts until reload.

@@ -190,6 +190,7 @@ export interface BroadcastDeskContext extends AirRowsInput {
   readonly week: number;
   /** "Channel 6 · Live Tuesday from Millbrook", and the station's count so far. */
   readonly head: Child;
+  readonly help: Child;
   readonly status: Child;
   readonly townName: (id: string) => string;
   readonly tasteKnown: (townId: string) => boolean;
@@ -236,7 +237,7 @@ export function broadcastDesk(i: BroadcastDeskContext): HTMLElement {
   };
 
   return h('div', { class: `stack ad ${TINT[offer.reason]}`, id: 'broadcast' },
-    h('p', { class: 'lead', id: 'broadcast-head' }, i.head), i.status,
+    h('div', { class: 'screen-head' }, h('p', { class: 'lead', id: 'broadcast-head' }, i.head), i.help), i.status,
     i.notice ? h('p', { class: 'note', id: 'broadcast-notice', role: 'status' }, i.notice) : null,
     h('blockquote', { class: 'advice', id: 'broadcast-advice' }, i.booker.face, h('p', {}, `“${adviceText(i.why, i.nameOf, i.townName, i.level)}”`), h('p', { class: 'note' }, `${i.booker.name}, your booker`)),
     h('div', { class: 'ad-top' },

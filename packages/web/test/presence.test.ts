@@ -45,6 +45,14 @@ describe('who a town knows', () => {
     expect(appearedWeeks(tv, onAir)).toContain(anyone.week);
   });
 
+  it('marks everybody an offer put on, not only a match or one voice (I439)', () => {
+    let o = startChannelSix(id(5), C, { economy: { version: 1 }, style: HARBOR_STYLE, premises: true, presence: true, tvRules: 'offers-v1' }).world;
+    o = playTo(o, CHANNEL_SIX.pilotWeek + 8);
+    const two = o.tv!.episodes.filter((e) => !e.bout && e.offer!.names.length === 2);
+    expect(two.length).toBeGreaterThan(0);
+    for (const e of two) for (const x of e.offer!.names) expect(appearedWeeks(o.tv!, x)).toContain(e.week);
+  });
+
   it('keeps a wrestler\'s place when the town\'s order changes: named first, the rest by what the town knows now', () => {
     const series = recognitionSeries(tv, w.week)!;
     const free = chartIds(series, home, roster);

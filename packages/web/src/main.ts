@@ -128,7 +128,7 @@ import { callShortfall, applyCall, askFor, asBlowoff, callSlot, drawMinutes, kee
 import { canMoveUp, planDates, callLead, nextCall, type CallRecord } from './call-lead';
 import { callButton, officeLine as autoOfficeLine, officeOwed } from './opening';
 import { emptyList, leavingLine, officeName, partedIn, reasonLine, sinceLastWeek, stretchLine } from './free-agents';
-import { fileHelp, forecastHelp, talentHelp, type HelpSection, townsHelp } from './help-copy';
+import { airHelp, fileHelp, forecastHelp, talentHelp, type HelpSection, townsHelp } from './help-copy';
 import { clearEchoedPicks, officeEdited, officeTalentAdvice } from './office-draft';
 import { routeRows, wonThrough, type RouteRole } from './verdict-rows';
 import { gateLead } from './gate-lead';
@@ -2448,7 +2448,8 @@ function openingRules(def: ScenarioDef, oldDraft = false): RunRules {
     premises: STYLE_ON, presence: STYLE_ON, townMemory: STYLE_ON, styleFit: STYLE_ON, settledMemory: STYLE_ON,
     moves: false, halls: STYLE_ON ? true : null, admission: STYLE_ON, finishes: STYLE_ON, feuds: STYLE_ON,
     promos: STYLE_ON, promoEnds: STYLE_ON,
-    ...(def.drafts && !oldDraft && STYLE_ON ? { starPowerRules: 'walk-v1' as const, repeatRules: 'rotate-v1' as const, nightRules: 'night-v1' as const, townRules: 'tastes-v1' as const, tvRules: 'offers-v1' as const } : {}),
+    ...(def.drafts && !oldDraft && STYLE_ON ? { starPowerRules: 'walk-v1' as const, repeatRules: 'rotate-v1' as const, nightRules: 'night-v1' as const, townRules: 'tastes-v1' as const } : {}),
+    ...((def.drafts || def.id === CHANNEL_SIX.id) && !oldDraft && STYLE_ON ? { tvRules: 'offers-v1' as const } : {}),
   };
 }
 
@@ -16062,7 +16063,7 @@ function airResult(r: WeekReport): HTMLElement | null {
 /** The broadcast desk of a career on the offers' rules (I439). */
 function airPanel(d: AirDecision): HTMLElement {
   const g = game!, tv = d.tv, wk = g.world.week + 1, short = deskNames(d), rc = renewalCount(tv, wk), prev = tv.episodes.at(-1);
-  const status = [!rc ? `Broadcast ${tv.episodes.length + 1}` : wk < rc.first ? `${nightLabel(rc.first, firstNight(rc.first))}–${nightLabel(rc.by, 'Sat')} · Need a ${score2(RENEW_BAR)} average` : null,
+  const status = [!rc ? `Broadcast ${tv.episodes.length + 1}` : wk < rc.first ? `${nightLabel(rc.first, firstNight(rc.first))}–${nightLabel(rc.by, 'Sat')} · Need a ${RENEW_BAR.toFixed(1)} average` : null,
     prev && prev.week === wk - 1 ? `Last week ${prev.audience.toFixed(1)}` : null];
   const needs = rc && wk >= rc.first ? renewalLine(rc) : null;
   const t = townById(d.offers.find((o) => o.reason === 'town')?.townId ?? '');
@@ -16076,7 +16077,8 @@ function airPanel(d: AirDecision): HTMLElement {
     ...(t ? { town: { name: t.name, popularity: t.popularity, population: t.population, usual: usualNight(t) } } : {}),
     offers: d.offers, proposal: d.proposal, why: d.why, draft: draftFor<AirDraft>(d.key, () => airStart(d.proposal, d.offers, tvFlagged(d)?.id)),
     head: airHead(tv.station.name, wk),
-    status: h('div', { class: 'bc-phase' }, h('p', { id: 'broadcast-status' }, h('b', { id: 'broadcast-phase' }, tvPhase(tv, rc, wk)), status.filter(Boolean).map((x) => ` · ${x}`)), needs ? h('p', { id: 'broadcast-need' }, needs) : null),
+    help: helpCard('air-help', 'What television can do', airHelp({ station: tv.station.name, counts: JUDGED_EPISODES, need: RENEW_BAR, towns: !!g.world.townRules })),
+    status: h('div', { class: 'bc-phase' }, h('p', { id: 'broadcast-status' }, h('b', { id: 'broadcast-phase' }, tvPhase(tv, rc, wk).replace(/\.$/, '')), status.filter(Boolean).map((x) => ` · ${x}`)), needs ? h('p', { id: 'broadcast-need' }, needs) : null),
     nameOf: short, townName: townNameOf, tasteKnown: (id) => tasteKnown(level(), townNights(id).length), finishOf: (id) => finishIn(d.card, id),
     bust: bustOf, room: sceneBackground('tv-parlor'), booker: { face: bookerFace(), name: bookerName() }, notice: airNotice, icon: ic('tv', 15),
     set: (x) => setDraft(d.key, x), air: (air) => answer((a) => ({ ...a, air })),

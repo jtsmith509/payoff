@@ -624,7 +624,11 @@ describe('I439 · the broadcast’s offers on a new career', () => {
       expect(world.tvRules).toBe('offers-v1');
       expect(def.start(2, C, { drafted }, { ...NEW_GAME, tvRules: undefined }).world).not.toHaveProperty('tvRules');
     }
-    for (const def of [ROAD, FIRST, CHANNEL6, VACANT, SATURDAYS, BIDS]) expect(def.start(2, C, undefined, NEW_GAME).world).not.toHaveProperty('tvRules');
+    for (const def of [ROAD, FIRST, VACANT, SATURDAYS, BIDS]) expect(def.start(2, C, undefined, NEW_GAME).world).not.toHaveProperty('tvRules');
+  });
+  it('gives them to a new Channel 6, and leaves one begun before them on its pick', () => {
+    expect(CHANNEL6.start(2, C, undefined, NEW_GAME).world.tvRules).toBe('offers-v1');
+    expect(CHANNEL6.start(2, C, undefined, { ...NEW_GAME, tvRules: undefined }).world).not.toHaveProperty('tvRules');
   });
 });
 
