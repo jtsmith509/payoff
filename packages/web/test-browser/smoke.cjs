@@ -511,7 +511,7 @@ function watchFlashHeads() {
     const draw = type.prototype.drawImage;
     type.prototype.drawImage = function (img, ...args) {
       const result = draw.call(this, img, ...args);
-      if (img.src?.includes('/finishes/') && /\/(belt|called_off|decisive|knee|slam|stoppage|tap)-/.test(img.src)) finish.add(this.canvas);
+      if (img.src?.includes('/finishes/') && /\/(pose-cast|belt|called_off|decisive|knee|slam|stoppage|tap)-/.test(img.src)) finish.add(this.canvas);
       if (img.src?.includes('/flashes/') && !img.src.includes('/ink-')) finish.delete(this.canvas);
       const file = img.src?.match(/\/(flashes\/ink|finishes\/head)-(.+)\.[0-9a-f]{8}\.webp$/);
       if (file) source.set(this.canvas, { ink: file[1] === 'flashes/ink', key: file[2], x: args[0], w: args[2] });
@@ -574,6 +574,49 @@ const finishCasts = {
   decisive: ['w-strong-u30-01', 'strong', 'w-lean-u30-01', 'lean'],
   tap: ['abe-slade', 'giant', 'flash-radford', 'light'],
 };
+async function checkBodies(browser, kind, missing = false) {
+  const pairs = [
+    [flashCast('m-heavy-any-mask-04', 'heavy'), flashCast('lefty-logan', 'light')],
+    [flashCast('m-light-any-mask-02', 'light'), flashCast('m-heavy-any-mask-03', 'heavy')],
+  ];
+  await flashSheet(browser, async (_, page) => {
+    const seen = await page.evaluate(async ([pairs, kind]) => {
+      const record = [], proto = window.CanvasRenderingContext2D.prototype, draw = proto.drawImage;
+      proto.drawImage = function (img, ...args) {
+        const f = img.src?.match(/\/finishes\/([^/.]+)\./);
+        if (f) record.push([f[1], args[1]]);
+        return draw.call(this, img, ...args);
+      };
+      const pictures = [];
+      try {
+        for (const [a, b] of pairs) for (const view of ['moment', 'result']) {
+          const input = { kind, a, b, house: 'light', cage: true };
+          window.__faces = [];
+          const played = await window.__finishSheet.render(input, view, 1000);
+          const frames = record.splice(0);
+          const faces = window.__faces;
+          window.__faces = [];
+          const held = await window.__finishSheet.render(input, view);
+          if (!played.ok || !held.ok) throw Error('Missing finish');
+          pictures.push({ a, b, view, frames, faces, still: record.splice(0), same: held.url === played.url });
+        }
+      } finally { proto.drawImage = draw; }
+      return pictures;
+    }, [pairs, kind]);
+    const correct = seen.every(({ a, b, view, frames, faces, still, same }) => {
+      const moment = view === 'moment', key = 'pose-cast-' + kind + (moment ? '-1-' : '-2-');
+      if (!flashPair(faces.slice(-2), a, b)) return false;
+      if (missing) return same && faces.length === 2 && frames.every(([f]) => !f.startsWith('pose-'))
+        && frames.some(([f]) => f === (moment ? kind + '-1' : kind === 'decisive' ? 'knee-2' : kind + '-2'));
+      const rows = (list, file) => list.filter(([f]) => f === file).map(([, y]) => y).join();
+      return same !== moment && faces.length === 6 && frames.at(-1)?.[0] === 'cage'
+        && ['ref', 'a-' + a.build, 'b-' + b.build].every(file => rows(frames, key + file) === '0,432,864'
+          && rows(still, key + file) === (moment ? '432' : '864'));
+    });
+    check(correct, kind + (missing ? ' keeps the ordinary drawing when a body is missing'
+      : ' uses both builds, the right mask, the three cuts and a cage above the held drawing'));
+  }, { width: 320, block: missing ? '**/finishes/pose-cast-*-b-*.webp' : undefined });
+}
 async function reviewFinish(browser, kind, opts = {}) {
   const [first, buildA, second, buildB] = finishCasts[kind];
   const a = { head: first, build: buildA, id: 'winner', trunks: '#8d3729' };
@@ -682,7 +725,7 @@ async function toShowRun(browser, { motionOff = false, muted = false, ordinary =
       // house nor the first two positions of a working hold count as seeing a decision.
       if (window.__finishAt === null && this.canvas?.id === 'ms-canvas') {
         const src = img.src ?? '';
-        const painted = /\/finishes\/(belt|called_off|decisive|knee|slam|stoppage|tap)-/.test(src);
+        const painted = /\/finishes\/(pose-cast|belt|called_off|decisive|knee|slam|stoppage|tap)-/.test(src);
         const last = /\/finishes\/pose-(condor|victory|armbar)-body\./.test(src) && a[1] === 864;
         if (painted || last) window.__finishAt = window.performance.now();
       }
@@ -28051,6 +28094,44 @@ async function webkitOffice(browser) {
     }), null, { timeout: 30000 }).then(() => true, () => false);
     check(mixed && !errors.length, 'Saturday keeps the Condor’s painted mask beside the opponent in ink when the strip is blocked');
     await ctx.close();
+  }
+  // 1070. The decision and its raised wrist use the current wrestlers.
+  await checkBodies(browser, 'decisive');
+  // 1071. Only the champion lifts the belt.
+  await checkBodies(browser, 'belt');
+  // 1072. The official separates both wrestlers and signals no decision.
+  await checkBodies(browser, 'called_off');
+  // 1073. The ordinary painting is complete when the other wrestler's file is missing.
+  for (const kind of ['decisive', 'belt', 'called_off']) await checkBodies(browser, kind, true);
+  // 1074. A late layer cannot replace the picture the player saw at the bell.
+  {
+    let delayed;
+    const { ctx, page, errors } = await toShowRun(browser, { muted: true, beforeFinish: async p => {
+      delayed = await delayPictures(p, '**/finishes/pose-cast-*-2-ref.*');
+      await p.evaluate(watchFlashHeads);
+    } });
+    try {
+      await showUp(page);
+      await toLastBout(page);
+      await page.evaluate(() => { window.__faces = []; });
+      await page.raw.click('#ms-next');
+      await page.waitForFunction(() => document.querySelector('#ms-result')?.textContent);
+      const last = await page.evaluate(() => [document.querySelector('#ms-canvas').toDataURL(), window.__faces.filter(f => f.live)]);
+      delayed.release();
+      await page.waitForFunction(() => window.performance.getEntriesByType('resource').some(r => /pose-cast-.*-2-ref\./.test(r.name)));
+      await page.raw.click('#ms-next');
+      await resultsTop(page, 30000);
+      await page.waitForSelector('#ring-moment .fp-result[data-drawn]', { state: 'attached' });
+      const same = await page.evaluate(url => document.querySelector('#ring-moment .fp-result').toDataURL() === url, last[0]);
+      check(same && delayed.files.length && last[1].length >= 2 && last[1].every(f => f.ink) && !errors.length,
+        'The late referee leaves the complete earlier drawing on the result');
+    } finally { delayed.release(); await ctx.close(); }
+  }
+  // 1075. Both named championship drawings still take priority over the new bodies.
+  for (const view of ['moment', 'result']) {
+    const named = await reviewFinish(browser, 'belt', { view });
+    check(named.matches('0,432,864') && named.drawn.every(([file]) => !file.startsWith('pose-cast-')),
+      'The named belt ' + view + ' keeps its original drawings');
   }
   // 820. A new champion takes the belt.
   {

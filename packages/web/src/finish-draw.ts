@@ -97,7 +97,7 @@ const redrawn = (img: CanvasImageSource, rect: Layer['src'], fn: (px: Uint8Clamp
 
 const sameLayer = (a: Layer, b: Layer) => a.file === b.file && a.at[0] === b.at[0] && a.at[1] === b.at[1] && a.src.x === b.src.x && a.src.y === b.src.y;
 
-const drawHead = (ctx: CanvasRenderingContext2D, img: CanvasImageSource, head: Head, place: Extract<DrawStep, { op: 'head' }>['place']) => {
+const drawHead = (ctx: CanvasRenderingContext2D, img: CanvasImageSource, head: Head, place: Extract<DrawStep, { op: 'head' }>['place'], fitted = false) => {
   const { w, h } = head.src;
   const canvas = redrawn(img, head.src, px => {
     const out = new Uint8ClampedArray(px.length);
@@ -105,7 +105,16 @@ const drawHead = (ctx: CanvasRenderingContext2D, img: CanvasImageSource, head: H
       const u = (i / 4) % w;
       const nape = head.side ? neckShade(u, Math.floor(i / 4 / w), w, head.chin[1], head.side) : 0;
       const [r, g, b] = headPixel([px[i] ?? 0, px[i + 1] ?? 0, px[i + 2] ?? 0], u, w, head.skin, place.shade, place.light, nape);
-      out[i] = r; out[i + 1] = g; out[i + 2] = b; out[i + 3] = px[i + 3] ?? 0;
+      out[i] = r; out[i + 1] = g; out[i + 2] = b;
+      let alpha = px[i + 3] ?? 0;
+      if (fitted) {
+        // The older painted shoulders need the full cut-out. On the new collar,
+        // taper just the nape from behind the ear. Leave the jaw and mask intact.
+        const back = (head.side === 'a' ? u : w - 1 - u) / w;
+        const y = Math.floor(i / 4 / w) / head.chin[1];
+        alpha *= sat((.92 + .24 * sat((back - .29) / .25) - y) / .14);
+      }
+      out[i + 3] = alpha;
     }
     return out;
   });
@@ -118,6 +127,26 @@ const drawHead = (ctx: CanvasRenderingContext2D, img: CanvasImageSource, head: H
   ctx.restore();
 };
 
+// Left and right halves share a baseline. Each strip packs three columns at
+// 360 × 1296. The skin uses the head's ink and stock, with a flat lit swatch.
+function dressBody(body: NonNullable<Pose['bodies']>[number], images: ReadonlyMap<string, CanvasImageSource>) {
+  const strip = images.get(body.file)!;
+  const ramp = Array.from({ length: 256 }, (_, v) => headPixel([v, v, v], 0, 1, body.head.skin, 0, 'left'));
+  const rect = { x: 0, y: 0, w: 360, h: 1296 };
+  const skin = redrawn(strip, rect, px => {
+    for (let i = 0; i < px.length; i += 4) if (px[i + 3]) px.set(ramp[px[i]!]!, i);
+    return px;
+  });
+  const kit = redrawn(strip, { ...rect, x: 360 }, px => tintPixels(px, body.trunks));
+  return (ctx: CanvasRenderingContext2D, n: number, x: number) => {
+    for (const img of [skin, kit, strip]) ctx.drawImage(img, img === strip ? 720 : 0, n * 432, 360, 432, x, 0, 360, 432);
+    const [cx, cy, height, rotate] = body.anchors[n]!;
+    drawHead(ctx, images.get(body.head.file)!, body.head, {
+      chin: [cx!, cy!], crown: [cx!, cy! - height!], rotate: rotate!, shade: 0, light: 'left',
+    }, true);
+  };
+}
+
 export type ScheduleCel = (draw: () => void, ms: number) => void;
 
 /** Always commit a whole drawing. Keep the same images for the complete beat, even on a late load. */
@@ -125,11 +154,14 @@ function drawPose(ctx: CanvasRenderingContext2D, pose: Pose, images: ReadonlyMap
   later?: ScheduleCel, hit = 400): boolean {
   const { house, layers, cage, scene, gear = [] } = pose;
   if (!images.has(house) || layers.some(file => !images.has(file)) || gear.some(g => !images.has(g.file)) || (cage && !images.has(cage.file))) return false;
+  if (pose.bodies?.some(b => !images.has(b.file) || !images.has(b.head.file))) return false;
+  const bodies = pose.bodies?.map(b => dressBody(b, images));
   // Read the kit pixels once up front. A later cut only draws prepared images.
   const kit = gear.map(({ file, colour }) => redrawn(images.get(file)!,
     { x: 0, y: 0, w: 720, h: 1296 }, px => tintPixels(px, colour)));
   const draw = (n: number) => {
     ctx.drawImage(images.get(house)!, 0, 0, 720, 432);
+    bodies?.forEach((drawBody, side) => drawBody(ctx, n, side * 360));
     for (const file of layers) ctx.drawImage(images.get(file)!, 0, n * 432, 720, 432, 0, 0, 720, 432);
     for (const cloth of kit) ctx.drawImage(cloth, 0, n * 432, 720, 432, 0, 0, 720, 432);
     if (cage) ctx.drawImage(images.get(cage.file)!, cage.src.x, cage.src.y, cage.src.w, cage.src.h, ...cage.at, cage.src.w, cage.src.h);

@@ -5994,6 +5994,13 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 - The chosen faces are filled in their corner's colour. The rule was there from I425, but a general one for pressed buttons won.
 - *Checks:* unit `pair-heat` and browser 1210 (three levels, a feud and a new pairing against the table, 320 to 1280 px, both themes).
 
+**I438 (2026-12-23). Inked bodies for the two common builds (Version 305, Q41).** BACKLOG 110, D238, I415 and I417. Page and art only. Engine, cards, results and saves are unchanged.
+
+- *Drawings.* In both views of a decision, a title change and a wave-off, pair a heavy or light figure on each side with the actual wrestler's inked head. Draw each figure in one piece. Keep the folds and hatching inside the outline and light the fist with the same swatch as the arm. Both builds meet the same referee's grip. Keep skin, trunks and fixed details separate. Leave a named drawing in place and keep the earlier painting for the whole beat when the new layers miss the bell.
+- *Reach.* The [same twenty careers](../design/finish-poses/bodies/README.md) go from 18 to 1,804 of 1,920 featured finishes with an inked drawing. Both beats are covered on all 1,804. All 116 others involve a giant. The first ten distinct combinations of finish and builds using the new drawings need 2,200,872 additional bytes on one visit. The full set takes 2,350,712 bytes beside a 2,877,683-byte page on release-next at 0a7ab8b1.
+
+*Checks.* `ringside-poses` and `finish-load` cover both builds in both roles, names, other divisions, original view keys, file hashes, anchors, colours and waiting. Browser 1070–1075 cover three masks, both views in motion and held, an absent body, a late referee on the live show and the original championship drawings. The canvas observers also recognise the new strips.
+
 **I447 (2026-12-23). A payoff stays on its date (Version 314, BACKLOG 153).** Page only. No change to the engine or saves.
 
 - The call keeps a feud going when the plan ends it at a later show. The plan mark reads the call as it would lock, and a correction to the main event changes the open call as well as the draft. The [Version 313 playtest](queue/reports/play-313.md) found that Lock could put the booker's November ending back after the player chose the December script.
