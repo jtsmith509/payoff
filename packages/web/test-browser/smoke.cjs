@@ -30607,6 +30607,64 @@ async function webkitOffice(browser) {
     await ctx.close();
   }
 
+  // 1200. A masked free agent has the same portrait on arrival, after the week runs and on a reload.
+  {
+    const { ctx, page, errors } = await fresh(browser, null, { touch: true });
+    await newRun(page, 5);
+    await page.waitForSelector('#confirm-owner');
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const portraits = [];
+    for (const width of [390, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.click('#tab-roster');
+      await page.click('#talent-tab-free');
+      const who = '#free-agents button.name[data-wrestler="C0034"]';
+      await page.raw.click(who);
+      await page.raw.waitForSelector('#card-scouting');
+      const face = await page.raw.waitForSelector('.tf-photo [data-portrait]', { timeout: 5000 }).catch(() => null);
+      portraits.push(face && await face.getAttribute('data-portrait'));
+      await page.keyboard.press('Escape');
+      await page.raw.waitForSelector('#file-dialog', { state: 'hidden' });
+      await toWeek(page);
+      if (width === 390) {
+        await playOfficeWeek(page);
+        await page.reload();
+        await continueRun(page);
+        await page.waitForSelector('#confirm-owner');
+      }
+    }
+    check(!!portraits[0] && portraits[0] === portraits[1] && !errors.length,
+      'The Black Spectre keeps the same mask from the first Office through a reload ' + JSON.stringify({ portraits, errors }));
+    await ctx.close();
+  }
+
+  // 1201. Keep the two wrestlers in the opening frame even on a narrow phone.
+  {
+    const { ctx, page, errors } = await fresh(browser, null, { intro: true, touch: true });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.waitForLoadState('networkidle');
+    await page.clock.install({ time: new Date('2026-10-01T12:00:00Z') });
+    await page.clock.pauseAt(new Date('2026-10-01T12:01:00Z'));
+    await page.keyboard.press('Enter');
+    const frames = [];
+    for (const [id, advance] of [['lockup', 7600], ['chest', 1200], ['slam', 2400]]) {
+      await page.clock.runFor(advance);
+      for (const width of [320, 390, 430]) {
+        await page.setViewportSize({ width, height: 844 });
+        const shot = await page.evaluate(() => {
+          const img = [...document.querySelectorAll('.intro-shot')].at(-1);
+          if (!img) return null;
+          const css = getComputedStyle(img);
+          const h = img.clientHeight - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom);
+          return [img.dataset.beat, Math.round(100 * img.clientWidth / (h * img.naturalWidth / img.naturalHeight))];
+        });
+        frames.push(shot?.[0] === id && shot[1] >= (id === 'slam' ? 75 : 60));
+      }
+    }
+    check(frames.every(Boolean) && !errors.length, 'Both sides of the lock-up, strike and slam stay in view at 320, 390 and 430 px');
+    await ctx.close();
+  }
+
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

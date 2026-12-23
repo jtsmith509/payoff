@@ -51,7 +51,7 @@ import { averages, closingReading, measureName, measures, officeReading, reading
 import { draftRow, draftScroll, draftSides } from './draft-controls';
 import { draftChange } from './draft-store';
 import { coverLine, draftOpeningPay, openingEconomy, womenWarning } from './scenarios';
-import { buildOf, paintedRef, readPortraitData, type PortraitData } from './portraits';
+import { buildOf, withArrivals, paintedRef, readPortraitData, type PortraitData } from './portraits';
 import { pictureIn } from './image-load';
 import { portraitBase, portraitLoader, repaintPortraits, withBust } from './portrait-load';
 import { drawnKey, fightersOf, planFinish, readFinishIndex, type Build as PaintedBuild, type Fighter as PaintedFighter, type FinishFiles, type FinishIndex, type FinishInput, type Layer, type PaintingPlan } from './finish-plan';
@@ -1598,7 +1598,9 @@ let portraitData: PortraitData | null = null;
 const portraitsOnPage = () => (portraitData ??= readPortraitData(document));
 const loadPortrait = portraitLoader(portraitBase(location), repaintPortraits);
 const portraitIndexRef = (id: string) => {
-  const source = screen === 'draft' ? drafting?.pool : game?.world;
+  const world = game?.world;
+  const source = screen === 'draft' ? drafting?.pool
+    : world && !world.characters[id] && lastOwnerView ? withArrivals(world, lastOwnerView, C) : world;
   return source ? paintedRef(source, id, portraitsOnPage()) : null;
 };
 setPaintedSource((id, part) => loadPortrait(portraitIndexRef(id), part));

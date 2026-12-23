@@ -8,7 +8,9 @@
  * included, so nobody's face changes when someone arrives or leaves. Within a set of images, none is given twice before
  * every one has been given once.
  */
-import { billedWeight, isMaskedRingName, sizeLabel, type Character, type DraftPool, type World, type WrestlerState } from '@payoff/engine';
+import type { Constants } from '@payoff/constants';
+import { drawArrivals, drawName, drawWomanName, generateProspect, RngStream, seedIndexedStream, type OwnerView,
+  billedWeight, isMaskedRingName, sizeLabel, type Character, type DraftPool, type World, type WrestlerState } from '@payoff/engine';
 import { portraitParts, seeded, type PaintedRef } from './art';
 
 interface Images { key: string; head: string; bust: string }
@@ -102,6 +104,36 @@ const AGES = ['u30', '30s', '37p'];
 // The draft contains the same people in creation order, before anyone signs.
 type PortraitSource = World | DraftPool;
 const cache = new WeakMap<PortraitSource, WeakMap<PortraitData, ReadonlyMap<string, PortraitPick>>>();
+
+// The Office includes this week's new arrivals before the save contains them. Reproduce just their builds
+// from private copies of the talent streams, in creation order, so the ordinary portrait assignment is stable.
+const arrivals = new WeakMap<World, World>();
+export function withArrivals(world: World, view: OwnerView, c: Constants): World {
+  const week = world.week + 1;
+  if (view.calendar.week !== week) return world;
+  const hit = arrivals.get(world);
+  if (hit) return hit;
+  const fresh = view.pool.filter(r => !world.characters[r.id]);
+  if (!fresh.length) return world;
+  const characters = { ...world.characters }, wrestlers = { ...world.wrestlers };
+  const taken = new Set([...Object.values(characters).map(ch => ch.name), ...world.pastProspects.map(p => p.character.name)]);
+  const talent = new RngStream(world.rng.talent);
+  const { school } = drawArrivals(c, talent);
+  for (const [i, r] of fresh.entries()) {
+    const woman = r.division === 'women';
+    const stream = woman ? new RngStream(seedIndexedStream(world.identity.seed, 'women_prospect', week)) : talent;
+    const name = (woman ? drawWomanName : drawName)(stream, taken);
+    if (name !== (r.legalName ?? r.name)) return world;
+    taken.add(name);
+    const p = generateProspect({ id: r.id, name, source: woman || i < school ? 'school' : 'other', week }, stream,
+      { p: c.OTHER_BOOM_P, mean: c.OTHER_BOOM_MEAN });
+    characters[r.id] = { ...p.character, division: r.division };
+    wrestlers[r.id] = { ...p.wrestler, alignment: r.alignment!, ringName: r.name };
+  }
+  const source = { ...world, characters, wrestlers };
+  arrivals.set(world, source);
+  return source;
+}
 
 /** Every person's portrait, for everyone the world has ever created. */
 export function assignPortraits(world: PortraitSource, data: PortraitData): ReadonlyMap<string, PortraitPick> {

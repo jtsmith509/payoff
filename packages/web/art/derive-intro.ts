@@ -2,7 +2,7 @@
  * The opening sequence's paintings (BACKLOG 113, the opening-sequence plan Task 2): from each beat's master, a WebP copy
  * at most 1600 px wide, named by a hash of its bytes, and an index the build embeds as `#intro-data`. The files ship
  * beside the page in `intro/`. The hall isn't here: it is the title painting the page already packs. Committed, so the
- * build needs no image library. The lock-up, front row and slam are the 2000 × 1200 paintings in `design/opening/`.
+ * build needs no image library. The three inked actions share a smaller width to fit alongside the six paintings.
  *
  *   pnpm art:intro
  */
@@ -18,10 +18,10 @@ const QUALITY = 74;
 export const MASTERS: Record<string, string> = {
   armory: 'docs/art/references/millbrook-armory.png',
   bell: 'packages/web/art/flashes/bell.webp',
-  lockup: 'design/opening/lock-up.png',
-  chest: 'docs/art/references/stroud-slade-chest-strike.png',
+  lockup: 'packages/web/art/intro/lockup.webp',
+  chest: 'packages/web/art/intro/chest.webp',
   clap: 'design/opening/front-row.png',
-  slam: 'design/opening/slam.png',
+  slam: 'packages/web/art/intro/slam.webp',
   count: 'packages/web/art/flashes/count.webp',
   gasp: 'packages/web/art/flashes/crowd-two.webp',
   pop: 'packages/web/art/flashes/crowd.webp',
@@ -34,7 +34,9 @@ export async function deriveIntro(repo: string, out: string): Promise<Record<str
   mkdirSync(out, { recursive: true });
   const files: Record<string, string> = {};
   for (const [id, master] of Object.entries(MASTERS)) {
-    const data = await sharp(join(repo, master)).resize({ width: MAX_W, fit: 'inside', withoutEnlargement: true }).webp({ quality: QUALITY }).toBuffer();
+    const ink = master.startsWith('packages/web/art/intro/');
+    const data = await sharp(join(repo, master)).resize({ width: ink ? 1024 : MAX_W, fit: 'inside', withoutEnlargement: true })
+      .webp({ quality: ink ? 59 : QUALITY }).toBuffer();
     const file = `${id}-${createHash('sha256').update(data).digest('hex').slice(0, 8)}.webp`;
     writeFileSync(join(out, file), data);
     files[id] = file;
