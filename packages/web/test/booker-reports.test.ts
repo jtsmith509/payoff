@@ -125,3 +125,11 @@ it('uses the last possible start and reopens an undone release without another c
   const sent = alert([first()]), reopened = alert(alert(sent, []));
   expect(reopened).toEqual(sent);
 });
+
+it('leads with the booking call and the figure on the books', () => {
+  const notes = first().notes;
+  expect(notes.find(n => n.to === 'file')?.text).toMatch(/^I’d .*Kit/);
+  expect(notes.find(n => n.to === 'feud')?.text).toMatch(/^I’d save the payoff/);
+  expect(notes.find(n => n.to === 'books')?.text).toMatch(/^\$12,000/);
+  expect(issueReport({ ...start, takeover: false, show: undefined }).notes[0]?.text).toMatch(/^\$12,000/);
+});

@@ -95,13 +95,15 @@ The designer's review of 0.41.0: make This Week and Cards read like the Books. S
 
 ### 55. Close the small gaps (raised 2026-12-05, D181)
 
-**Status:** partly built — release 1 is built (I250); releases 2 and 3 remain (I264 has since made saves say where they resume) · D181, `docs/FINISH-PLAN.md`
+**Status:** built · D181, I250, I264, I444 · `docs/FINISH-PLAN.md`
+
+**Open:** None for this page work. The frequency of the separate D179 letter is under study in Q46.
 
 A playtest of 0.41.0: close the places a player wonders what just happened, whether it saved, or what to do next. Three releases: links that land where you meant and buttons that say what they commit (Open bout, the shortlist's Lay it out, contract links, one feud-timing vocabulary, the commit lines); saves you can see, kept place and a keyboard booking; staff notes with a point of view, the last result beside the next booking, quiet screens. Planned in `docs/FINISH-PLAN.md`.
 
 - **Release 1: built (I250).** Open bout opens a bout record, Lay it out to the Classic, contract links open the file, one feud-timing vocabulary, the commit lines beside their buttons.
-- **Release 2:** saves you can see, the kept place (with the bout record from the Books' week report), a keyboard booking.
-- **Release 3:** staff notes, the last result beside the next booking, quiet screens.
+- **Release 2 built (I444).** Confirmed week and place, resume details and file actions, Roster and Books positions and a whole card by keyboard.
+- **Release 3 built (I444).** Existing staff notes lead with the call or figure, rematches show the recorded nights and quiet screens say when to look again.
 
 ### 56. Feuds that develop, and what the engine can see (raised 2026-12-05, D182)
 

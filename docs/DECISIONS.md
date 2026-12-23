@@ -5995,6 +5995,14 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 - A planned draw takes the booker's blowoff off the call, and gets its 20 minutes. Swapping a feud into the main event carries both matches' stipulations.
 - Found by [the Version 299 playtest](queue/reports/play-299.md): the show stopped on "can't end in a disqualification", and the fix put it back. Browser check 1160 fails on the older build the same way.
 
+**I444 (2026-12-23). Close the small gaps (Version 311, D181, BACKLOG 55).** Page only. No new save fields or simulation changes.
+
+- *Saves.* Once a week has run, the bar uses the confirmed week's number and stage. A failed write keeps its warning. Each Load Game row opens with the promotion, scenario, date and stage. The selected file carries Export save beside Import save. An empty list still offers Import.
+- *Returning.* The Roster keeps the last opened row and its position when that row is still visible. The Books remembers which towns are open and the chosen night in each week. A new career or a reload clears these places. The Roster already shows every row. Start a feud keeps its Show more count, and Feuds keeps the selected week.
+- *Keyboard.* Lock & next goes to Winner for an unfinished pairing. On a blank bout the keyboard lands on Book next. Choosing the pair then goes to Winner. No wrestler is chosen for the player. A wrestler file shows Esc beside Close.
+- *At the desk.* Existing general advice leads with the call or the balance. The last result beside Finish counts matching decisions on recorded nights, including split results. Without the old night's detail it names only the dated result. An empty tray and a first visit give a reason to return.
+- *Checks.* `towns.test.ts` and `booker-reports.test.ts` cover split results, missing reports and opening lines. Browser checks 37 and 42 follow the reordered save list, 252 checks the tray and 910 the dated result. Checks 1140–1143 cover confirmed saves, load and file controls, remembered places, Escape and an entire keyboard card at 1280 × 800 and 640 × 360.
+
 **I440 (2026-12-23). Three lines from the towns playtest (Version 307, BACKLOG 151).** Page only. No change to the simulation, saves or what the booker chooses.
 
 - *The crowd comparison.* A road crowd is still compared with the town's last road show. When a big Saturday has been on there since, the results, the price strips and the forecast details call it by its day ("last Monday show") instead of "last visit". The week in review's column is "vs last road show", and the line beside the price is "Last road shows". `lastRoadShow` and `visitName` in `towns.ts` hold the rule.
