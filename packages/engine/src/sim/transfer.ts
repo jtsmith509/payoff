@@ -33,6 +33,7 @@ export function winTransfer(x: WinTransferInput, c: Constants): number {
 export interface BoutWork {
   winnerPerf: number;
   loserPerf: number;
+  /** As booked (I411): a short match that ran on is still a squash. */
   minutes: number;
   /** Actual stars less the booker's centre, zero if no forecast was possible. */
   surprise: number;

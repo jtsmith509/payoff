@@ -884,6 +884,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     ...(world.settledMemory && world.settledMemory.booker !== false ? { settledMemory: true as const } : {}),
     ...(world.styleFit ? { styleFit: true as const } : {}),
     ...(world.repeatRules ? { repeatRules: world.repeatRules } : {}),
+    ...(world.nightRules ? { nightRules: world.nightRules } : {}),
     ...(saturdays ? { saturdays } : {}),
     ...finishesView(world, cal.week),
     ...(title ? { title: Object.freeze({ id: titleIdOf(title), holder: title.holder, eligible: Object.freeze(activeRoster.filter((id) => titleEligible(title!, characters[id]) && !w(id).attraction?.deal)), ...(title.crowning !== undefined ? { crowning: title.crowning } : {}) }) } : {}),

@@ -9,14 +9,15 @@
  */
 import type { Constants } from '@payoff/constants';
 import { clamp } from '../core/numeric';
-import type { CardKind, DialLevel, FinishType } from '../model/types';
+import type { CardKind, DialLevel, FinishType, MatchBooking } from '../model/types';
 import type { PositionLabel } from '../sim/card';
 import { alignMult, build, heatMult, lengthRange, qbasePair, starsFrom, tOpt, type WorkGrades } from '../match/quality';
 import { defaultAllocation } from '../match/allocation';
 import { positionLabel } from '../sim/card';
 import { PHASE_WEIGHTS } from '../sim/phases';
 import { calendarWeek } from '../sim/calendar';
-import { PACED_STAMINA } from '../sim/stipulation';
+import { PACED_STAMINA, stipStarsMult } from '../sim/stipulation';
+import { NIGHT, NIGHT_Z80, isGamble, nightRange, nightSides } from '../match/night';
 import { heatValue, heatWeek, pairKey } from '../rel/relationships';
 import type { BookerRosterEntry, BookerView } from './view';
 import { FIT_PHASE_INDEX, fitFactor, styleFit } from '../match/fit';
@@ -54,6 +55,8 @@ export interface BoutForecastInput {
   readonly paced?: boolean;
   /** A planned blowoff: under the rotate loop (I410) it is never charged as a repeat. */
   readonly blowoff?: boolean;
+  /** What was booked, under the night's rules (I411): a stipulation's lift and gamble, and a draw that runs its limit. */
+  readonly bout?: Pick<MatchBooking, 'stip' | 'falls'> & Partial<Pick<MatchBooking, 'finish'>>;
 }
 
 /**
@@ -80,6 +83,8 @@ export interface BoutForecast {
   readonly atRecommended: number;
   /** How this length compares: 'ok', 'short' (rushed) or 'long' (past the pair's stamina). */
   readonly length: 'ok' | 'short' | 'long';
+  /** Under the night's rules (I411): where 80% of its lengths fall. Absent without them, and for a time-limit draw. */
+  readonly minutes?: { readonly low: number; readonly high: number };
 }
 
 const workOf = (r: BookerRosterEntry): WorkGrades => ({ physicality: r.est.physicality, storytelling: r.est.storytelling, persona: r.est.persona });
@@ -118,7 +123,19 @@ function expectedM(view: BookerView, x: BookerRosterEntry, y: BookerRosterEntry,
   });
   // The rotate loop (I410): a weeknight repeat costs the bout, as it will in the ring.
   const repeat = repeatFor(view, x.id, y.id, i.kind, i.blowoff === true)?.mult ?? 1;
-  return raw * heatMult(heat, c) * alignMult(face.est.face * (face.turnShare ?? 1), heel.est.heel * (heel.turnShare ?? 1), same) * b * (i.occasion ?? 1) * repeat;
+  // Under the night's rules (I411) he counts what a stipulation usually adds.
+  const stip = view.nightRules && i.bout ? stipStarsMult(i.bout, view.stipFresh, view.finishes) : 1;
+  return raw * heatMult(heat, c) * alignMult(face.est.face * (face.turnShare ?? 1), heel.est.heel * (heel.turnShare ?? 1), same) * b * (i.occasion ?? 1) * repeat * stip;
+}
+
+/**
+ * The match noise's two sides for a skill (§1.5). Under the night's rules (I411) they are the night's, scaled so that Z80
+ * of them covers the middle 80% of its long-tailed roll, and wider for a gamble.
+ */
+function noiseSides(view: BookerView, i: BoutForecastInput, s: number, c: Constants): { up: number; down: number } {
+  if (!view.nightRules) { const up = c.SIGMA_BASE * (1 - 0.6 * s); return { up, down: up * (1 + c.KAPPA * (1 - s)) }; }
+  const wide = (NIGHT_Z80 / Z80) * (isGamble(i.bout?.stip) ? NIGHT.GAMBLE : 1), sides = nightSides(s);
+  return { up: sides.up * wide, down: sides.down * wide };
 }
 
 /** The booker's forecast for one bout. Null if either wrestler isn't on his roster. */
@@ -130,7 +147,7 @@ export function boutForecast(view: BookerView, i: BoutForecastInput, c: Constant
   // Match noise (§1.5) on the booker's read of their storytelling; his own estimates widen the range as his Talent
   // Evaluation falls.
   const s = clamp(0.8 * ((x.est.storytelling + y.est.storytelling) / 2 / 100) + 0.2 * (view.booker.matchMaking / 100), 0, 1);
-  const up = c.SIGMA_BASE * (1 - 0.6 * s), down = up * (1 + c.KAPPA * (1 - s));
+  const { up, down } = noiseSides(view, i, s, c);
   const estimate = 0.06 * (1.1 - clamp(view.booker.talentEvaluation, 0, 100) / 100);
   // A paced match (D207) is worked at PACED_STAMINA times the stamina.
   const stamina = estimatedStamina(x, y) * (i.paced ? PACED_STAMINA : 1);
@@ -144,7 +161,8 @@ export function boutForecast(view: BookerView, i: BoutForecastInput, c: Constant
   const recommended = recommendedMinutes(x, y, i.label, c);
   const ideal = tOpt(i.label);
   const length = i.minutes > stamina + 2 ? 'long' : i.minutes < ideal * 0.6 ? 'short' : 'ok';
-  return { stars: { low, mid: starsFrom(M, c), high }, recommended, stamina, ideal, atRecommended: starsFrom(expectedM(view, x, y, i, recommended, c), c), length };
+  const minutes = view.nightRules ? nightRange(i.minutes, { ...(i.bout?.stip === 'falls' ? { falls: true } : {}), ...(i.bout?.finish === 'draw' ? { draw: true } : {}) }) : null;
+  return { stars: { low, mid: starsFrom(M, c), high }, recommended, stamina, ideal, atRecommended: starsFrom(expectedM(view, x, y, i, recommended, c), c), length, ...(minutes ? { minutes } : {}) };
 }
 
 /** One of the pair's bookings this week, with its forecast stars. */
