@@ -3,7 +3,7 @@
  * the town he's winning over. Pure: no DOM or storage.
  */
 import type { Constants } from '@payoff/constants';
-import { TASTE_OF, boutAxes, boutTaste, fans, leaningFor, rankOf, type BookerView, type Leaning, type MatchBooking, type Taste, type TastePair, type Town, type TownTaste, type WeekCards } from '@payoff/engine';
+import { TASTE_OF, boutAxes, boutTaste, fans, leaningFor, rankOf, tasteShare, type BookerView, type Leaning, type MatchBooking, type Taste, type TasteBout, type TastePair, type TasteShow, type Town, type TownTaste, type WeekCards } from '@payoff/engine';
 import type { Difficulty } from './save';
 import { TASTE_READ_NIGHTS } from './styles';
 
@@ -155,3 +155,79 @@ function changeOf(i: WinOver, did: readonly TastePair[]): { readonly line: strin
   }
   return did.includes('talk') ? { line: talkOf(i), pair: 'talk' } : { line: `I've moved the card around for ${i.town}.` };
 }
+
+// ---- who will love it ----------------------------------------------------------
+
+type Known = { readonly name: string; readonly taste: TownTaste };
+/** The share of a full night at which a town says what it thought. */
+const SAY = 0.75;
+/** "Millbrook", "Millbrook and Cedar Falls", "Millbrook, Fairview and Lone Pine". */
+const listed = (xs: readonly string[]): string => (xs.length < 2 ? xs[0] ?? '' : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
+
+/** Whether a match is all a town loves or all it hates. For names, both wrestlers stand in the top or the bottom quarter. */
+export function boutReaction(t: TownTaste, b: TasteBout): 'love' | 'hate' | null {
+  const whole = (x: Taste): boolean => {
+    const { pair, sign } = TASTE_OF[x];
+    return pair !== 'talk' && (pair === 'names' ? b.rank.every((r) => sign * r >= 0.5) : sign * boutAxes(b)[pair] === 1);
+  };
+  const love = whole(t.love), hate = whole(t.hate);
+  return love === hate ? null : love ? 'love' : 'hate';
+}
+
+/** The line under a match: the towns that care, the ones that will love it first. */
+export function underBout(towns: readonly Known[], b: TasteBout): string | null {
+  const who = (r: 'love' | 'hate') => towns.filter((t) => boutReaction(t.taste, b) === r).map((t) => t.name);
+  const love = who('love'), hate = who('hate');
+  return love.length ? `${listed(love)} will love it.${hate.length ? ` ${listed(hate)} won't.` : ''}` : hate.length ? `${listed(hate)} won't like it.` : null;
+}
+
+/** The line beside the running time: who will like how much talk is on the card. */
+export function underClock(towns: readonly Known[], promos: number, show: TasteShow): string | null {
+  const score = { style: 0, side: 0, names: 0, story: 0, talk: promos };
+  const is = (['talk', 'action'] as const).find((x) => tasteShare(x, score, show) >= SAY);
+  if (!is) return null;
+  const love = towns.filter((t) => t.taste.love === is).map((t) => t.name), hate = towns.filter((t) => t.taste.hate === is).map((t) => t.name);
+  return love.length ? `${listed(love)} will love ${is === 'talk' ? 'the talk' : 'how little talk there is'}.${hate.length ? ` ${listed(hate)} won't.` : ''}`
+    : hate.length ? `Too ${is === 'talk' ? 'much' : 'little'} talk for ${listed(hate)}.` : null;
+}
+
+// ---- who loved it ----------------------------------------------------------------
+
+const LOVED: Readonly<Record<Taste, readonly string[]>> = {
+  wrestling: ['On its feet for the wrestling.', 'Applauded every hold.', 'Came for wrestling and got it.'],
+  fight: ['On its feet for the fight.', 'Came for a fight and got one.', 'Stood on its chairs for the brawling.'],
+  faces: ['Cheered the faces home.', 'Went home happy with who won.', 'Raised the roof when the faces won.'],
+  heels: ['Loved seeing the heels win.', 'Cheered the heels all night.', 'Took the heels\' side and was glad of it.'],
+  stars: ['Got the big names it paid for.', 'Came to see the stars and saw them.', 'Couldn\'t take its eyes off the big names.'],
+  blood: ['Took to the new blood at once.', 'Cheered for names it had never heard.', 'Glad to see somebody get a chance.'],
+  feud: ['Hung on every turn of the feud.', 'Can\'t get enough of the feud.', 'Picked a side in the feud and shouted for it.'],
+  fresh: ['Loved the fresh matches.', 'Glad of matches it hadn\'t seen in a while.', 'Sat up for the change of card.'],
+  talk: ['Hung on every word.', 'Could have listened all night.', 'Loved the talk as much as the matches.'],
+  action: ['Got its matches without the speeches.', 'Glad nobody stopped to make a speech.', 'Loved a night with hardly any talk.'],
+};
+const HATED: Readonly<Record<Taste, readonly string[]>> = {
+  wrestling: ['Sat on its hands for the wrestling.', 'Yawned through the holds.', 'Grumbled about all the holds.'],
+  fight: ['Didn\'t care for the brawling.', 'Thought it was all too rough.', 'Turned up its nose at the fighting.'],
+  faces: ['Tired of seeing the faces win.', 'Groaned when the faces won again.', 'Wanted somebody meaner to win.'],
+  heels: ['Went home sore that the heels won.', 'Threw its programs at the heels.', 'Booed the winners out of the hall.'],
+  stars: ['Tired of the same big names.', 'Shrugged at the stars.', 'Has seen enough of the big names.'],
+  blood: ['Didn\'t know half the names.', 'Asked who these people were.', 'Wanted wrestlers it had heard of.'],
+  feud: ['Tired of the feud.', 'Has heard enough about the feud.', 'Groaned when the feud came up again.'],
+  fresh: ['Didn\'t care for so much that was new.', 'Missed the matches it knows.', 'Didn\'t know what to make of the fresh matches.'],
+  talk: ['Sat through too much talk.', 'Shouted for the talking to stop.', 'Went out for popcorn during the talk.'],
+  action: ['Missed the talk.', 'Wanted somebody to say something.', 'Went home without hearing a word.'],
+};
+
+/** What a town thought of a night, from how much of its love and its hate it got (0 to 1); null for an ordinary night. `turn` picks among each taste's three lines. */
+export function afterShow(t: TownTaste, love: number, hate: number, turn = 0): string | null {
+  const say = [love >= SAY ? LOVED[t.love][turn % 3] : null, hate >= SAY ? HATED[t.hate][turn % 3] : null].filter(Boolean);
+  return say.length ? say.join(' ') : null;
+}
+
+/** A town reaching Hot or falling to Cold. */
+export const moodTurn = (before: number, after: number): 'hot' | 'cold' | null => (before < TOWN_HOT && after >= TOWN_HOT ? 'hot' : before >= 35 && after < 35 ? 'cold' : null);
+/** The same turn in a word or two, by the town's house in the results. */
+export const turnLine = (turn: 'hot' | 'cold'): string => (turn === 'hot' ? 'Hot on you now.' : 'Gone cold on you.');
+/** How much of its love and hate a town got, kept only when it has something to say. */
+export const saidOf = (t: { readonly love: number; readonly hate: number }): { love: number; hate: number } | undefined => (t.love < SAY && t.hate < SAY ? undefined
+  : { love: Math.floor(t.love * 100) / 100, hate: Math.floor(t.hate * 100) / 100 });

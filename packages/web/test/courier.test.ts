@@ -1,6 +1,6 @@
 import { STORIES } from '../src/road-stories';
 import { describe, expect, it } from 'vitest';
-import { printStory, chooseEdition, type RoadEdition, boutGroups, weeklyLine, business, loopLead, majorNews, seriesOf, storyNight } from '../src/courier';
+import { printStory, chooseEdition, type RoadEdition, boutGroups, weeklyLine, business, loopLead, majorNews, seriesOf, storyNight, turnNews } from '../src/courier';
 import type { MatchLine, NightLine } from '../src/report';
 
 const top: MatchLine = { id: 'card-6', slot: 'main', a: 'Lefty Logan', b: 'Otto Rourke', winner: 'Lefty Logan', finish: 'dq', minutes: 15,
@@ -236,5 +236,12 @@ describe('the road editor checks the available facts before choosing a column', 
     expect(read([top], 9)).toBe('sold');
     expect(read([{ ...top, ids: ['X', 'R'] }])).toBe('sold');
     expect(read([top, other])).toBe('sold');
+  });
+});
+
+describe('a town turning (I418)', () => {
+  it('is news by the promotion\'s name', () => {
+    expect(turnNews('Millbrook', 'hot', 'Harbor City Wrestling')).toBe('There\'s no hotter ticket in Millbrook than Harbor City Wrestling.');
+    expect(turnNews('Millbrook', 'cold', 'Harbor City Wrestling')).toBe('Millbrook has lost its taste for Harbor City Wrestling.');
   });
 });

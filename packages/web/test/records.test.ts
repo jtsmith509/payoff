@@ -48,6 +48,12 @@ describe('occurrence keys', () => {
     expect(back.map((r) => boutsOf(r).map((b) => b.key))).toEqual(reports.map((r) => boutsOf(r).map((b) => b.key)));
     expect(back[0]).toEqual(reports[0]);
   });
+  it('keep what a town thought of its night, and its turn, through packing (I418)', () => {
+    const r = { ...rep, nights: rep.nights.map((n, i) => (i === 1 ? { ...n, taste: { love: 0.87, hate: 0 }, turn: 'hot' as const } : i === 2 ? { ...n, taste: { love: 0, hate: 0.9 } } : n)) };
+    const back = unpackWeek(JSON.parse(JSON.stringify(packWeek(archiveWeek(r)))));
+    expect(back.nights.map((n) => [n.taste, n.turn])).toEqual(r.nights.map((n) => ['taste' in n ? n.taste : undefined, 'turn' in n ? n.turn : undefined]));
+    expect(back.nights[0]).not.toHaveProperty('taste');
+  });
   it('keep a falls bout\'s stipulation, score and first fall through packing, and the records board carries them (D207)', () => {
     const n0 = rep.nights[0]!, m0 = n0.matches[0]!;
     const falls = { ...m0, official: 4.5, stip: 'falls' as const, falls: '2-1' as const, firstFall: m0.b };

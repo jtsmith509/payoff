@@ -29752,6 +29752,100 @@ async function roadSaturday(page) {
     await ctx.close();
   }
 
+  // 855. Each match says which towns will love it and which won't: always on Jobber, once a town is known on Veteran, never on Champion.
+  for (const level of ['easy', 'standard', 'hard']) {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 7, level });
+    const NAMES = ['Port Quinlan', 'Millbrook', 'Fairview', 'Cedar Falls', 'Lone Pine'];
+    const read = () => page.evaluate(() => [...document.querySelectorAll('#loop-card .bout')].map((b) => b.querySelector('[id$="-towns"]')?.textContent ?? null));
+    // Seed 7 has four towns that love to see a heel win, so calling the main event for the heel always pleases somebody.
+    const call = async () => {
+      const at = [];
+      for (const k of [0, 1]) {
+        const who = await page.evaluate((n) => { const e = document.querySelectorAll('#step-winner .step-opt')[n]; e?.click(); return e?.id.replace('winner-', ''); }, k);
+        if (!who) break;
+        at.push({ side: (await saved(page)).world.wrestlers[who]?.alignment ?? null, says: await wordsAt(page, '#call-tastes') });
+      }
+      return at;
+    };
+    const week = async () => { await townCards(page); const calls = await call(); await lineup(page); return { calls, card: await read() }; };
+    const early = await week();
+    await finishWeek(page);
+    for (let k = 0; k < 3; k++) { await townCards(page); await finishWeek(page); }
+    const late = await week();
+    const said = (x) => x.card.filter(Boolean), silent = (x) => !said(x).length && x.calls.every((c) => c.says === null);
+    const shape = /^(?:[A-Z][\w ,]+ will love it\.(?: [A-Z][\w ,]+ won't\.)?|[A-Z][\w ,]+ won't like it\.)$/;
+    const speaks = (x) => said(x).length > 0 && said(x).every((l) => shape.test(l) && NAMES.some((n) => l.includes(n)))
+      && x.calls.length === 2 && x.calls[0].says !== x.calls[1].says && x.calls.every((c) => c.side === 'face' || (c.side === 'heel' && /will love it/.test(c.says ?? '')));
+    const ok = level === 'hard' ? silent(early) && silent(late) : level === 'standard' ? silent(early) && speaks(late) : speaks(early) && speaks(late);
+    check(ok && early.calls.length === 2 && early.card.length > 3 && errors.length === 0,
+      `855. ${level === 'easy' ? 'Jobber says under each match which towns will love it' : level === 'standard' ? 'Veteran says it once four shows have shown him the town' : 'Champion never says it'} (${JSON.stringify({ early, late })}, ${errors})`);
+    await ctx.close();
+  }
+
+  {
+    // Talk is a whole night's matter, so it's said beside the running time: seed 8's Lone Pine loves it, and named, gets it.
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 8, level: 'easy' });
+    await townCards(page);
+    await page.raw.click('#win-over-change');
+    await page.raw.click('#win-over-T-E');
+    await lineup(page);
+    const talk = await wordsAt(page, '#loop-talk'), under = await page.evaluate(() => [...document.querySelectorAll('#loop-card [id$="-towns"]')].some((e) => /talk/i.test(e.textContent)));
+    check(/Lone Pine will love the talk\./.test(talk ?? '') && !under && errors.length === 0, `855. A night of talk is said once beside the running time, not under a match (${talk}, ${errors})`);
+    await ctx.close();
+  }
+
+  // 856. After the show a town that got what it loves or hates says so by its house; an ordinary night says nothing.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 7, level: 'hard' });
+    const nights = [];
+    for (let k = 0; k < 5; k++) {
+      await townCards(page);
+      await runCards(page);
+      await page.waitForSelector('#front-page');
+      const played = (await saved(page)).reports.at(-1).nights;
+      nights.push(...await page.evaluate((ns) => ns.map((n) => ({ town: n.town, got: n.taste ?? null, says: document.getElementById(`fp-said-${n.day}`)?.textContent ?? null })), played));
+      await page.click('#results-continue');
+    }
+    const spoke = nights.filter((n) => n.says), quiet = nights.filter((n) => !n.says);
+    check(spoke.length > 0 && quiet.length > 0 && spoke.every((n) => n.got && Math.max(n.got.love, n.got.hate) >= 0.75 && /^[A-Z].+\.$/.test(n.says)) && quiet.every((n) => !n.got) && errors.length === 0,
+      `856. A town that got a lot of what it loves or hates says so by its house, and an ordinary night says nothing, on Champion too (${spoke.length} of ${nights.length}: ${JSON.stringify(spoke)}, ${errors})`);
+    await ctx.close();
+  }
+
+  // 857. A town turning Hot is said once by its house and once in the Courier, and not again within half a year.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 7, level: 'easy' });
+    await townCards(page);
+    const seen = [], again = () => seen.some((x, k) => x.hot.some((n) => seen.slice(0, k).some((y) => y.hot.includes(n))));
+    for (let k = 0; k < 8 && !again(); k++) {
+      if (k) await townCards(page);
+      // Every town a hair short of Hot, so whichever has a good night turns.
+      const s = await saved(page);
+      s.world.towns = s.world.towns.map((t) => ({ ...t, popularity: 64.9 }));
+      await page.evaluate((text) => { const x = Object.keys(localStorage).find((y) => y.startsWith('payoff-promo-')) ?? 'payoff-road-to-december'; localStorage.setItem(x, text); }, JSON.stringify(s));
+      await page.reload();
+      await continueRun(page);
+      await page.waitForSelector('#call-lock, #run-booker, #approve-run', { timeout: 60000 });
+      await runCards(page);
+      await page.waitForSelector('#front-page');
+      const after = await saved(page), played = after.reports.at(-1).nights.map((n) => n.townId);
+      seen.push({ hot: after.world.towns.filter((t) => t.popularity >= 65 && played.includes(t.id)).map((t) => t.name), paper: await wordsAt(page, '#turn-lines'),
+        houses: await page.evaluate(() => [...document.querySelectorAll('.night-said')].filter((e) => /Hot on you now\./.test(e.textContent)).map((e) => e.previousElementSibling?.textContent ?? '')) });
+      await page.click('#results-continue');
+    }
+    const told = [], right = seen.map((x) => {
+      const first = x.hot.filter((n) => !told.includes(n));
+      told.push(...first);
+      return x.houses.length === first.length && first.every((n) => x.houses.filter((h) => h.includes(n)).length === 1 && (x.paper ?? '').split(`no hotter ticket in ${n} than`).length === 2) && (first.length > 0 || x.paper === null);
+    });
+    check(told.length > 0 && again() && right.every(Boolean) && errors.length === 0, `857. A town turning Hot is said once by its house and once in the Courier (${JSON.stringify(seen)}, ${errors})`);
+    await ctx.close();
+  }
+
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

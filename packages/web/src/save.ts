@@ -208,6 +208,7 @@ function checkReport(r: unknown, k: number): void {
     if (n.crew !== undefined && n.crew !== 1) throw bad('a house crew');
     if (n.buzz !== undefined && !(isObj(n.buzz) && isStr(n.buzz.trend) && ['up', 'down', 'steady'].includes(n.buzz.trend) && typeof n.buzz.finishes === 'boolean')) throw bad('a town’s buzz');
     if (n.closerLift !== undefined && !isNum(n.closerLift)) throw bad('a show night\'s closing promo');
+    if ((n.taste !== undefined && !(isObj(n.taste) && isNum(n.taste.love) && isNum(n.taste.hate))) || (n.turn !== undefined && n.turn !== 'hot' && n.turn !== 'cold')) throw bad('what a town thought');
     for (const m of n.matches) {
       if (!isObj(m) || !isStr(m.slot) || !isStr(m.a) || !isStr(m.b) || !isStr(m.finish) || !isNum(m.minutes)) throw bad('a match');
       if (!(m.winner === null || isStr(m.winner)) || typeof m.blowoff !== 'boolean' || typeof m.broken !== 'boolean') throw bad('a match');

@@ -187,6 +187,11 @@ describe('checking a save', () => {
     expect(typeof checkSave(lifted(0.02), id)).toBe('object');
     expect(checkSave(lifted('some'), id)).toMatch(/closing promo/);
   });
+  it('takes what a town thought of its night (I418) only when whole', () => {
+    const night = (x: object) => { const r = whole(); Object.assign(r.reports[0].nights[0], x); return r; };
+    expect(typeof checkSave(night({ taste: { love: 0.9, hate: 0 }, turn: 'cold' }), id)).toBe('object');
+    for (const x of [{ taste: { love: 0.9 } }, { taste: 'x' }, { turn: 'warm' }]) expect(checkSave(night(x), id)).toMatch(/what a town thought/);
+  });
   it('takes a report item\'s paper only when it is a whole paper (Parking lot 73)', () => {
     const memo = { kind: 'memo', date: 'March 3, 1952', subject: 'X', from: 'Stan', office: 'PQW', to: 'The Boss', fromName: 'Stan', re: 'X', paragraphs: ['B.'], initial: 'S' };
     const withItem = (it: unknown) => { const r = whole(); r.reports[0].items = [it]; return r; };

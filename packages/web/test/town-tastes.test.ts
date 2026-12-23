@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadPinnedConstants } from '@payoff/constants';
-import { TASTE_OF, leaningFor, type BookerView, type MatchBooking, type Taste, type Town, type WeekCards } from '@payoff/engine';
-import { boutSuits, kindCount, mayName, moodLine, moodOf, moreSeats, tasteField, tasteKnown, tasteSentence, upsetTown, winOverLine } from '../src/town-tastes';
+import { TASTE_OF, leaningFor, type BookerView, type MatchBooking, type Taste, type TasteBout, type Town, type WeekCards } from '@payoff/engine';
+import { afterShow, boutReaction, boutSuits, kindCount, mayName, moodLine, moodOf, moodTurn, moreSeats, tasteField, tasteKnown, tasteSentence, turnLine, underBout, underClock, upsetTown, winOverLine } from '../src/town-tastes';
 
 const C = loadPinnedConstants();
 const TASTES = Object.keys(TASTE_OF) as Taste[];
@@ -151,5 +151,77 @@ describe('what he goes by', () => {
     expect(upsetTown(towns.slice(0, 1), toward, ['style'])).toBe('Lone Pine');
     expect(upsetTown(towns, toward, ['talk'])).toBeNull();
     expect(upsetTown([{ name: 'Cedar Falls', taste: { love: 'fight', hate: 'talk' } }], toward, ['style', 'talk'])).toBeNull();
+  });
+});
+
+describe('who will love a match', () => {
+  const b = (x: Partial<TasteBout> = {}): TasteBout => ({ styles: ['allRounder', 'allRounder'], alignments: ['face', 'heel'], winner: 0, rank: [0, 0], feud: false, metRecently: true, ...x });
+  const react = (love: Taste, hate: Taste, x: Partial<TasteBout> = {}) => boutReaction({ love, hate }, b(x));
+
+  it('needs the whole of a taste, and both wrestlers near the top or the bottom for names', () => {
+    expect(react('fight', 'talk', { styles: ['brawler', 'power'] })).toBe('love');
+    expect(react('fight', 'talk', { styles: ['brawler', 'allRounder'] })).toBeNull();
+    expect(react('talk', 'wrestling', { styles: ['technical', 'aerial'] })).toBe('hate');
+    expect(react('faces', 'talk')).toBe('love');
+    expect(react('faces', 'talk', { winner: null })).toBeNull();
+    expect(react('faces', 'talk', { alignments: ['face', 'face'] })).toBeNull();
+    expect(react('stars', 'talk', { rank: [1, 0.5] })).toBe('love');
+    expect(react('stars', 'talk', { rank: [1, 0.4] })).toBeNull();
+    expect(react('blood', 'talk', { rank: [-1, -0.5] })).toBe('love');
+    expect(react('feud', 'talk', { feud: true })).toBe('love');
+    expect(react('fresh', 'talk', { metRecently: false })).toBe('love');
+    expect(react('fresh', 'talk')).toBeNull();
+  });
+  it('leaves the talk to the running time, and a match with both alone', () => {
+    expect(react('talk', 'action')).toBeNull();
+    expect(react('faces', 'fresh', { metRecently: false })).toBeNull();
+  });
+
+  const town = (name: string, love: Taste, hate: Taste) => ({ name, taste: { love, hate } });
+  it('names the towns that care, the ones that will love it first', () => {
+    const towns = [town('Fairview', 'talk', 'faces'), town('Millbrook', 'faces', 'talk'), town('Lone Pine', 'talk', 'fight')];
+    expect(underBout(towns, b())).toBe('Millbrook will love it. Fairview won\'t.');
+    expect(underBout([...towns, town('Cedar Falls', 'faces', 'fight')], b())).toBe('Millbrook and Cedar Falls will love it. Fairview won\'t.');
+    expect(underBout(towns.slice(0, 1), b())).toBe('Fairview won\'t like it.');
+    expect(underBout(towns.slice(1, 2), b())).toBe('Millbrook will love it.');
+  });
+  it('says nothing when no town cares', () => {
+    expect(underBout([town('Lone Pine', 'talk', 'fight')], b())).toBeNull();
+    expect(underBout([], b())).toBeNull();
+  });
+  it('says beside the running time who will like the talk', () => {
+    const towns = [town('Millbrook', 'talk', 'faces'), town('Fairview', 'faces', 'talk'), town('Lone Pine', 'action', 'fight'), town('Cedar Falls', 'fight', 'action')];
+    expect(underClock(towns, 5, 'loop')).toBe('Millbrook will love the talk. Fairview won\'t.');
+    expect(underClock(towns, 0, 'loop')).toBe('Lone Pine will love how little talk there is. Cedar Falls won\'t.');
+    expect(underClock(towns, 2, 'loop')).toBeNull();
+    expect(underClock(towns.slice(1, 2), 5, 'loop')).toBe('Too much talk for Fairview.');
+    expect(underClock(towns.slice(3), 0, 'loop')).toBe('Too little talk for Cedar Falls.');
+  });
+});
+
+describe('who loved the show', () => {
+  const on = (t: Taste): Taste => TASTES.find((x) => TASTE_OF[x].pair !== TASTE_OF[t].pair)!;
+  it('says nothing under three quarters of a taste', () => {
+    expect(afterShow({ love: 'fight', hate: 'talk' }, 0.74, 0.74)).toBeNull();
+    expect(afterShow({ love: 'fight', hate: 'talk' }, 0.75, 0)).toBe('On its feet for the fight.');
+  });
+  it('has its own lines for each taste, three of them, loved and hated', () => {
+    const love = TASTES.flatMap((t) => [0, 1, 2].map((k) => afterShow({ love: t, hate: on(t) }, 1, 0, k)!));
+    const hate = TASTES.flatMap((t) => [0, 1, 2].map((k) => afterShow({ love: on(t), hate: t }, 0, 1, k)!));
+    expect(new Set([...love, ...hate]).size).toBe(60);
+    for (const line of [...love, ...hate]) expect(line).toMatch(/^[A-Z][^.]{8,48}\.$/);
+    expect(afterShow({ love: 'fight', hate: 'talk' }, 1, 0, 3)).toBe(afterShow({ love: 'fight', hate: 'talk' }, 1, 0, 0));
+  });
+  it('says both when a night gave it both', () => {
+    expect(afterShow({ love: 'fight', hate: 'talk' }, 1, 0.8)).toBe('On its feet for the fight. Sat through too much talk.');
+  });
+});
+
+describe('a town turning', () => {
+  it('turns hot at 65 and cold below 35, once across the line', () => {
+    expect([moodTurn(64.9, 65), moodTurn(35, 34.9), moodTurn(66, 67), moodTurn(34, 33), moodTurn(66, 64), moodTurn(30, 40)]).toEqual(['hot', 'cold', null, null, null, null]);
+  });
+  it('is said in a line by the town\'s house', () => {
+    expect([turnLine('hot'), turnLine('cold')]).toEqual(['Hot on you now.', 'Gone cold on you.']);
   });
 });

@@ -15,6 +15,8 @@ import { venueOf } from './bill';
 import { promoResultLine } from './promos';
 import { airSlot } from './broadcast-copy';
 import { crowdHeard } from './styles';
+import { saidOf } from './town-tastes';
+import type { Turn } from './town-years';
 import type { Difficulty } from './save';
 
 import { rosterEvents } from './career-file';
@@ -37,6 +39,10 @@ export interface NightLine {
   promos?: PromoNight[];
   /** The promo ends (D218): the share a closing promo on the town's last show added to this night's crowd (absent when none did). */
   closerLift?: number;
+  /** Towns with tastes (I418): how much of what the town loves and hates the night gave, 0 to 1, kept only when it had something to say. */
+  taste?: { love: number; hate: number };
+  /** The town turned Hot or Cold this week, told once in half a year. */
+  turn?: Turn;
 }
 /** Read just what this night kept, even after the owner has learned more about the town. */
 export function buzzLine(n: NightLine, level: Difficulty): string | null {
@@ -445,11 +451,12 @@ function crowdLines(reactions: readonly Reaction[], nights: readonly NightLine[]
 }
 
 /** The report of a played week. Names come from the world after. Rebuilding leaves later presentation facts out. */
-export function weekReport(before: World, r: TickResult, mode: 'live' | 'rebuild' = 'live', crowd?: CrowdReport): WeekReport {
+export function weekReport(before: World, r: TickResult, mode: 'live' | 'rebuild' = 'live', crowd?: CrowdReport, turns: Readonly<Record<string, Turn>> = {}): WeekReport {
   const after = r.world, seed = before.identity.seed;
   const nights: NightLine[] = r.summary.nights.map((n) => {
     const show = r.events.find((e) => e.type === 'show' && e.day === n.day);
     const results = r.events.filter((e) => e.type === 'match_result' && e.day === n.day).sort((x, y) => (x.payload.index as number) - (y.payload.index as number));
+    const got = r.summary.towns.find((t) => t.townId === n.townId)?.taste, taste = got && saidOf(got), turn = turns[n.townId];
     const buzz = mode === 'live' && crowd ? nightBuzz(before, r.summary, n, results, crowd) : undefined;
     return {
       day: n.day, town: townIn(after, n.townId), townId: n.townId, kind: String(show?.payload.kind ?? 'loop'), attendance: n.attendance, capacity: Number(show?.payload.capacity ?? 0), gate: n.gate, money: nightMoney(n),
@@ -463,6 +470,7 @@ export function weekReport(before: World, r: TickResult, mode: 'live' | 'rebuild
       }),
       ...((ps) => (ps.length ? { promos: ps } : {}))(promosOn(after, r, n.day, show?.payload.cardId)),
       ...(typeof show?.payload.closerLift === 'number' ? { closerLift: show.payload.closerLift } : {}),
+      ...(taste ? { taste } : {}), ...(turn ? { turn } : {}),
     };
   });
   if (mode === 'live') recordPairWeeks(nights, before, r, crowd?.estimate);

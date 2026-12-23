@@ -34,6 +34,10 @@ export function majorNews(r: Pick<WeekReport, 'champ' | 'title' | 'cancelled' | 
   return null;
 }
 
+/** A town turning on the promotion (I418), as the paper has it. */
+export const turnNews = (town: string, turn: 'hot' | 'cold', promotion: string): string => (turn === 'hot'
+  ? `There's no hotter ticket in ${town} than ${promotion}.` : `${town} has lost its taste for ${promotion}.`);
+
 /** A repeated match ID can stand for several different pairings after a substitution. */
 export function samePair(a: MatchLine, b: MatchLine): boolean {
   const flip = a.a === b.b && a.b === b.a;

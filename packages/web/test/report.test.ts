@@ -203,6 +203,27 @@ describe('the week\'s report', () => {
   });
 });
 
+describe('what a town thought of its night (I418)', () => {
+  const played = play(start);
+  const said = (townId: string, love: number, hate: number) => ({ show: 'loop' as const, score: { style: 0, side: 0, names: 0, story: 0, talk: 0 }, love, hate, points: 0, townId });
+  const tastes: Record<string, ReturnType<typeof said>> = { 'T-A': said('T-A', 0.7499, 0.7), 'T-B': said('T-B', 0.876, 0.1), 'T-C': said('T-C', 0.2, 1) };
+  const r: TickResult = { ...played, summary: { ...played.summary, towns: played.summary.towns.map((t) => ({ ...t, ...(tastes[t.townId] ? { taste: tastes[t.townId] } : {}) })) } };
+  const night = (rep: ReturnType<typeof weekReport>, id: string) => rep.nights.find((n) => n.townId === id)!;
+
+  it('keeps it only for a night with something to say, on a rebuilt week too', () => {
+    for (const mode of ['live', 'rebuild'] as const) {
+      const rep = weekReport(start, r, mode);
+      expect([night(rep, 'T-A').taste, night(rep, 'T-B').taste, night(rep, 'T-C').taste]).toEqual([undefined, { love: 0.87, hate: 0.1 }, { love: 0.2, hate: 1 }]);
+    }
+    expect(weekReport(start, played).nights.some((n) => 'taste' in n)).toBe(false);
+  });
+
+  it('puts a town\'s turn on its night', () => {
+    const rep = weekReport(start, r, 'live', undefined, { 'T-B': 'hot', 'T-Z': 'cold' });
+    expect(rep.nights.flatMap((n) => (n.turn ? [[n.townId, n.turn]] : []))).toEqual([['T-B', 'hot']]);
+  });
+});
+
 describe('the town after the show (Ringside B08)', () => {
   const played = play(start);
   const easy = { difficulty: 'easy' as const, priorNights: () => 0, constants: C };
