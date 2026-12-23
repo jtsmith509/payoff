@@ -1301,7 +1301,7 @@ Where each feature stands at Version 268:
 
 **Open:** The road and first stop (I405) and the [loading flashes](../design/picture-flashes/README.md) on Home and through play (I408) are done. No wrestler in the portrait pool has only flat art. The small venue icons on results are still drawings. A missing assignment, a failed file or a standalone page without its folders can still use the drawing.
 
-**Still old art** (the owner, 2026-12-23, from every hall's page and from Home in a big show week): the five halls, the small hall on New Game and the inside of the arena are earlier flat drawings. An earlier note here said no building had only flat art, which was wrong. [Q14](queue/Q14-five-halls.md) repaints them (Version 288, I421). The small venue icons on results come after the results page is redesigned (130).
+**Five halls and the big night** (Version 288, I421). [Q14](../design/five-halls/README.md) replaced the five flat hall views, both seasons of New Game’s small hall, the harbor studies and the marquee close-up. Home’s big show uses an inked arena with an empty ring. The two little wrestlers are gone from the fallback too. The small venue icons on results come after the results page is redesigned (130).
 
 The opening, match, title and New Game notes above remain for review. List every picture the game shows with its style (painted, inked, or earlier flat art) and mark which need replacing under D238. Count the road and its December variant as painted. See 92, 101, 110, 112 and 113.
 
