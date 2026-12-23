@@ -22,7 +22,7 @@ import { isMaskedRingName } from '../gen/ring';
 import { heatValue, pairKey } from '../rel/relationships';
 import { matchAppeal } from '../econ/draw';
 import { alignMult } from '../match/quality';
-import { freezeTv, withTvPresence, type Television } from './tv';
+import { castOf, freezeTv, withTvPresence, type Television } from './tv';
 import { tvAppealMult } from './tv';
 
 /** The Presence rules' version (D178 slice 2). */
@@ -50,7 +50,21 @@ export function withPresence<T extends Pick<World, 'presence' | 'tv'>>(world: T)
 
 type Subject = Pick<WrestlerState, 'id' | 'name' | 'ringName' | 'grades' | 'camera'>;
 
-const stream = (seed: number, id: string) => new RngStream(seedKeyedStream(seed, 'presence', `v1/${id}`));
+/**
+ * A wrestler's own two draws, the camera term's and then where the office's read is centred. They're fixed for life and
+ * asked for every week, so they're kept; the oldest go once there are more than a few careers' worth.
+ */
+interface CameraDraws { readonly camera: number; readonly read: number }
+const drawn = new Map<string, CameraDraws>(), KEEP = 4096;
+function drawsOf(seed: number, id: string): CameraDraws {
+  const key = `${seed}/${id}`, kept = drawn.get(key);
+  if (kept) return kept;
+  const r = new RngStream(seedKeyedStream(seed, 'presence', `v1/${id}`));
+  const mine = { camera: r.normal(), read: r.nextFloat() };
+  if (drawn.size >= KEEP) drawn.delete(drawn.keys().next().value!);
+  drawn.set(key, mine);
+  return mine;
+}
 
 /** Whether he works under a mask (his billed name). */
 export const masked = (w: Pick<WrestlerState, 'name' | 'ringName'>): boolean => isMaskedRingName(w.ringName ?? w.name);
@@ -58,7 +72,7 @@ export const masked = (w: Pick<WrestlerState, 'name' | 'ringName'>): boolean => 
 /** His camera term, 0–100: authored, or drawn from his own stream and lifted under a mask. */
 export function cameraOf(seed: number, w: Subject): number {
   if (w.camera !== undefined) return clamp100(w.camera);
-  const base = PRESENCE.cameraMean + PRESENCE.cameraSpread * stream(seed, w.id).normal();
+  const base = PRESENCE.cameraMean + PRESENCE.cameraSpread * drawsOf(seed, w.id).camera;
   return clamp100(base + (masked(w) ? PRESENCE.mask : 0));
 }
 
@@ -74,9 +88,9 @@ export function presenceTable(world: Pick<World, 'identity' | 'wrestlers'>, ids:
   return Object.freeze(out);
 }
 
-/** How many episodes of the deal he appeared in, in the featured bout or the interview. */
+/** How many episodes of the deal he appeared in: in the featured bout or the interview, or in what an offer put on (I439). */
 export function appearances(tv: Pick<Television, 'episodes'> | undefined, id: string): number {
-  return (tv?.episodes ?? []).filter((e) => e.bout?.wrestlers.includes(id) || e.interview?.wrestlerId === id).length;
+  return (tv?.episodes ?? []).filter((e) => (e.offer ? castOf(e).includes(id) : e.bout?.wrestlers.includes(id) || e.interview?.wrestlerId === id)).length;
 }
 
 /**
@@ -103,10 +117,7 @@ export function presenceRead(world: Pick<World, 'identity' | 'wrestlers' | 'pres
   const p = presenceOf(seed, w), cam = cameraOf(seed, w);
   const n = appearances(world.tv, id);
   const half = PRESENCE.read[n] ?? 0;
-  // The stream's second draw: the camera term is its first, so the two never move each other.
-  const r = stream(seed, w.id);
-  r.normal();
-  const centre = p + (2 * r.nextFloat() - 1) * PRESENCE.bias * half;
+  const centre = p + (2 * drawsOf(seed, w.id).read - 1) * PRESENCE.bias * half;
   const round = (x: number) => Math.round(clamp100(x));
   const look = w.grades.persona.value, talk = w.grades.storytelling.value;
   const reason: PresenceReason = p < 45

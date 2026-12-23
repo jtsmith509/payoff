@@ -1400,7 +1400,7 @@ Today the tab is two pick lists of names, with a box to hide matchups that carry
 
 ### 133. Make the broadcast pick a real choice (raised 2026-12-23)
 
-**Status:** the owner chose offers, one for each reason to be on television, and liked [the sketch](../design/broadcast-offers/broadcast-desk.html). [The design](superpowers/specs/2026-12-23-broadcast-offers-design.md) is approved, and [the build plan](superpowers/plans/2026-12-23-broadcast-offers.md) for the first release, Version 306, is written. Nothing is built. It's tuned after Version 295.
+**Status:** the owner chose offers, one for each reason to be on television, and liked [the sketch](../design/broadcast-offers/broadcast-desk.html). [The design](superpowers/specs/2026-12-23-broadcast-offers-design.md) is approved, and [the build plan](superpowers/plans/2026-12-23-broadcast-offers.md) covers the first release, Version 306. It shipped in Version 306 (I439, [the report](BROADCAST-REPORT.md)) with three small gaps closed (I461). The owner accepted the six limits it misses on 2026-12-23.
 
 The owner, on the Broadcast Pick for Channel 6: "This needs a UI/UX/gameplay redesign. At the moment, I just pick the highest rated match, and the highest rated talker, maybe tweaking for facts and circumstances if glaring. There's no sense of choice or tradeoff, no big upside, no busts. It's just kind of rote. It needs a complete redesign in how it works, both visually and within the game."
 
@@ -1450,7 +1450,7 @@ The owner: "I'm also afraid 'Star Power' of a wrestler is too similar to 'star r
 
 ### 135. Pick a reason, on other screens (raised 2026-12-23)
 
-**Status:** raised. Waits for 133.
+**Status:** raised. 133 shipped in Version 306, so this is ready to design with the owner.
 
 The owner, on the broadcast sketch: "Once its done, I want to explore whether we can carry any of this over to other parts of the game. It gives the player clear but useful directions, the ability to see the consequences of their choices, and breaks up spreadsheet heavy feel. I'm not sure whether we want to give that on Hard mode."
 

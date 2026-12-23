@@ -3,7 +3,7 @@
  * screen shows facts and the card says how they work. Pure, so each section's wording is pinned.
  */
 import { describe, expect, it } from 'vitest';
-import { feudsHelp, fileHelp, forecastHelp, talentHelp, townsHelp } from '../src/help-copy';
+import { airHelp, feudsHelp, fileHelp, forecastHelp, talentHelp, townsHelp } from '../src/help-copy';
 import { ALLOWANCE_RULE } from '../src/allowance-copy';
 
 const turn = { start: 0.5, ramp: 4, cooldown: 8 };
@@ -77,5 +77,17 @@ describe('the towns help card (I418)', () => {
     expect(titles(s)).toEqual(['Loves and hates', 'What a town counts', 'Warm and cold', 'Winning a town over']);
     expect(s[1]!.text).toBe('It judges the whole night, and the main event counts most. Talk is the number of promos.');
     expect(s[3]!.text).toBe('Name a town and the booker leans its cards that way. He\'ll give up at most 3% of the crowd he expects to do it. The road towns all see the same card, so what pleases one can cool another.');
+  });
+});
+
+describe('the broadcast help card (I439)', () => {
+  const s = airHelp({ station: 'Channel 6', counts: 6, need: 20.5, towns: true });
+  it('says what each of the five reasons is for, then what a free match costs', () => {
+    expect(titles(s)).toEqual(['Win the audience', 'Heat up a feud', 'Make a star', 'Sell a show', 'Win over a town', 'Giving a match away', 'When it’s live']);
+    expect(s[0]!.text).toBe('Channel 6 looks at your last six broadcasts before it renews, and wants them to average 20.5. In the other weeks you can spend the time on something else.');
+    expect(s[5]!.text).toBe('A clean win on television settles things, so the feud cools and fewer people pay to see it again. A dirty win costs half as much. A draw or a disqualification costs nothing.');
+  });
+  it('leaves out the towns where they want nothing in particular', () => {
+    expect(titles(airHelp({ station: 'Channel 6', counts: 6, need: 20.5, towns: false }))).not.toContain('Win over a town');
   });
 });

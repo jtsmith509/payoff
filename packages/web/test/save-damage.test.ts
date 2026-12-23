@@ -79,6 +79,33 @@ describe('records on the way into Load Game', () => {
       reject('television', w.tv.station, 'reach', {}, { 'T-A': NaN });
       reject('television', w.tv, 'reviews', [{ kind: 'unknown' }]);
       if (w.tv.episodes.length) reject('television', w.tv.episodes[0], 'pickedBy', 'unknown');
+      // The offers (I439): what a broadcast was for and did, and what it left waiting for a big Saturday.
+      const [a, b] = roster;
+      const offer = { reason: 'show', form: 'faceoff', names: [a, b], result: 'good', hoped: [0, 0.12], flopChance: 0.16, did: { audience: 22, want: 0.12 },
+        show: { week: 3, day: 'Sat', townId: first.id, big: true, wanted: 2100, seats: 4000 }, tickets: { count: 180, cents: 27000 },
+        cooled: [{ townId: first.id, popularity: -0.4 }], voices: [{ wrestlerId: a, talk: 0.6 }], moment: { id: 'crowd', answer: 'bold' } };
+      const episode = { week: 1, day: 'Fri', townId: first.id, pickedBy: 'owner', bout: null, interview: null, audience: 22, offer };
+      const sold = { kind: 'sold', pair: [a, b], lift: 0.12, from: 1, week: 3 };
+      const aired = w.tv.episodes;
+      w.tv.episodes = [...aired, episode];
+      w.tv.waiting = [sold];
+      expect(saveInfo(raw, id, calendarWeek).status, 'a broadcast on the offers').toBe('ok');
+      reject('broadcast', episode, 'offer', null, {}, 'show');
+      reject('broadcast', offer, 'names', undefined, [], [null]);
+      reject('broadcast', offer, 'result', 'unknown');
+      reject('broadcast', offer, 'did', undefined, { audience: NaN });
+      reject('broadcast', offer, 'flopChance', undefined, 'low');
+      reject('broadcast', offer, 'show', undefined, { ...offer.show, townId: 'unknown' });
+      reject('broadcast', offer, 'cooled', {}, [{ townId: 'unknown', popularity: -1 }], [{ townId: first.id }]);
+      reject('broadcast', offer, 'voices', {}, [{ wrestlerId: a }]);
+      reject('broadcast', offer, 'moment', {}, { id: 'crowd', answer: 'unknown' });
+      reject('broadcast', w.tv, 'waiting', {}, [null]);
+      reject('broadcast', sold, 'kind', 'unknown');
+      reject('broadcast', sold, 'pair', undefined, [a], [a, '']);
+      reject('broadcast', sold, 'lift', NaN);
+      reject('broadcast', sold, 'week', 2.5);
+      w.tv.episodes = aired;
+      delete w.tv.waiting;
     }
     if (w.tvMarket) reject('television', w.tvMarket, 'fee', -Infinity);
     reject('memo', w, 'inbox', undefined, [null], [{}]);

@@ -92,6 +92,9 @@ describe('checking a save', () => {
     expect(rulesProblem({ townRules: 'tastes-v1' })).toBeNull();
     expect(rulesProblem({ townRules: 'tastes-v2' })).toBe(rulesProblem({ starPowerRules: 'unknown' }));
     expect(rulesProblem({ townRules: true })).not.toBeNull();
+    expect(rulesProblem({ tvRules: 'offers-v1' })).toBeNull();
+    expect(rulesProblem({ tvRules: 'offers-v2' })).toBe(rulesProblem({ starPowerRules: 'unknown' }));
+    expect(rulesProblem({ tvRules: true })).not.toBeNull();
   });
   it('reads the town he is winning over, and nothing else in its place (I418)', () => {
     const towns = [{ id: 'T-A' }, { id: 'T-B' }];
@@ -393,6 +396,9 @@ describe('rule versions: one check for Continue, Import and rebuild (Codex 0.53 
   });
   it('0.73.0\'s saves still load under 0.74.0: only new careers have towns with tastes (I418)', () => {
     expect(COMPATIBLE_ENGINES).toContain('0.73.0');
+  });
+  it('0.75.0\'s saves still load under 0.76.0: only new careers have the broadcast\'s offers (I439)', () => {
+    expect(COMPATIBLE_ENGINES).toContain('0.75.0');
   });
   it('0.66.1\'s saves still load under 0.67.0: the Saturdays advice only (I330)', () => {
     expect(COMPATIBLE_ENGINES).toContain('0.66.1');

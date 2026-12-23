@@ -30,6 +30,7 @@ let finishes: 'on' | 'off' | null = null;
 let feuds: 'on' | 'off' | null = null;
 let promos: 'on' | 'off' | null = null;
 let promoEnds: 'on' | 'off' | null = null;
+let offers = false;
 export function setHarnessMoves(on: boolean): void { mode = on ? 'on' : 'off'; }
 /** The hall rules' switch; the move rules stay off unless `--moves on` asked for them (a new game since 0.60.0, D203). */
 export function setHarnessHalls(on: boolean): void { halls = on ? 'on' : 'off'; if (mode === null) mode = 'off'; }
@@ -43,6 +44,9 @@ export function setHarnessFeuds(on: boolean): void { feuds = on ? 'on' : 'off'; 
 export function setHarnessPromos(on: boolean): void { promos = on ? 'on' : 'off'; if (feuds === null) feuds = 'on'; if (finishes === null) finishes = 'on'; if (admission === null) admission = 'on'; if (halls === null) halls = 'on'; if (mode === null) mode = 'off'; }
 /** The promo ends' switch (D218); asked alone, a new game's other rules come with it. */
 export function setHarnessPromoEnds(on: boolean): void { promoEnds = on ? 'on' : 'off'; if (promos === null) promos = 'on'; if (feuds === null) feuds = 'on'; if (finishes === null) finishes = 'on'; if (admission === null) admission = 'on'; if (halls === null) halls = 'on'; if (mode === null) mode = 'off'; }
+/** `--offers on` (I439): Channel 6 on the broadcast's offers; asked alone, a new game's other rules come with it. */
+export function setHarnessOffers(on: boolean): void { offers = on; if (promoEnds === null) setHarnessPromoEnds(true); }
+export const harnessOffers = (): boolean => offers;
 /** The promo ends' mode (null: not asked). */
 export const harnessPromoEnds = (): 'on' | 'off' | null => promoEnds;
 /** The promo rules' mode (null: not asked). */

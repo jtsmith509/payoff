@@ -4,7 +4,7 @@
  * engine's `recognitionSeries`, `bookingAppeal` and `presenceRead` (slice 2a).
  */
 import type { Constants } from '@payoff/constants';
-import { bookingAppeal, presenceRead, recognitionSeries, type PresenceRead, type Television, type TvWeek, type World } from '@payoff/engine';
+import { bookingAppeal, castOf, presenceRead, recognitionSeries, type PresenceRead, type Television, type TvWeek, type World } from '@payoff/engine';
 
 /** How many wrestlers a town's chart follows: three hues tell apart every pair, crossing lines included. */
 export const CHART_SERIES = 3;
@@ -21,9 +21,9 @@ export interface TownSeries {
 /** The recognition word the page already uses (Known from television). */
 export const knownWord = (v: number): string => v >= 0.5 ? 'well known' : v >= 0.25 ? 'known' : v >= 0.05 ? 'a familiar face' : 'not known';
 
-/** The weeks of this deal a wrestler appeared on, in the featured bout or the interview. */
+/** The weeks of this deal a wrestler was on the air: in a bout, an interview or whatever an offer put on. */
 export function appearedWeeks(tv: Pick<Television, 'episodes'>, id: string): number[] {
-  return tv.episodes.filter((e) => e.bout?.wrestlers.includes(id) || e.interview?.wrestlerId === id).map((e) => e.week);
+  return tv.episodes.filter((e) => castOf(e).includes(id)).map((e) => e.week);
 }
 
 /**

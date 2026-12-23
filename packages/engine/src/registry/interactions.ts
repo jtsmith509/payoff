@@ -159,7 +159,7 @@ export type VarId = keyof typeof VARIABLES;
 export type Read = VarId | readonly [VarId, string];
 
 /** The rules a link only applies under (absent: always). */
-export type RuleSet = 'style' | 'premise' | 'town' | 'settled' | 'fit' | 'presence' | 'tv' | 'economy' | 'title' | 'moves' | 'halls' | 'admission' | 'rotate' | 'night' | 'tastes';
+export type RuleSet = 'style' | 'premise' | 'town' | 'settled' | 'fit' | 'presence' | 'tv' | 'economy' | 'title' | 'moves' | 'halls' | 'admission' | 'rotate' | 'night' | 'tastes' | 'offers';
 
 export interface Link {
   /** A registry entry id, or `module:<export>` for a mechanism outside the registry. */
@@ -309,6 +309,14 @@ export const LINKS: readonly Link[] = [
   { id: 'module:nextExposure', rules: 'presence', what: 'a covered town builds exposure on the air (D178)', reads: ['o.station'], writes: ['t.exposure'] },
   { id: 'module:SHIFT', rules: 'presence', what: 'a long-exposed town pays more for the pairs it knows (D178)', reads: ['t.exposure', 'w.recognition'], writes: ['n.appeal'] },
   { id: 'module:bookerBroadcast', rules: 'tv', what: 'the booker\'s pick for the air, away from the big show\'s likely headliners (D166, I234)', reads: ['p.exponent', 'n.stars', 'b.cardKind'], writes: ['b.broadcast'] },
+  { id: 'module:airOffers', rules: 'offers', what: 'the week\'s card, the feuds, the towns and who\'s known decide what a broadcast could be for (I439)', reads: ['p.programWeeks', 'b.pairing', 'b.finish', 'w.estimates', 'w.presence', 'w.recognition', 't.taste'], writes: ['b.broadcast'] },
+  { id: 'module:settleAir', rules: 'offers', what: 'how a broadcast goes moves a feud\'s heat, a wrestler\'s Star Power or a town\'s popularity that week, and gives the office a longer look at whoever talked (I439)', reads: ['b.broadcast', 'w.storytelling', 'w.presence', 'w.recognition', 'p.heat', 'n.stars', 'b.finish', 't.taste'], writes: ['p.exponent', 'w.starPower', 't.popularity', 'w.estimates'] },
+  { id: 'module:airLiftOn', rules: 'offers', what: 'a broadcast sells tickets to a later show where the signal reaches, and a match seen free sells fewer (I439)', reads: ['b.broadcast', 'b.pairing', 'o.station'], writes: ['n.attendance'] },
+  { id: 'module:saturdayAir', rules: 'offers', what: 'a big Saturday sold on the air the week before draws more if the two meet in its main event, and a match already seen free draws less there (I439)', reads: ['b.broadcast', 'b.pairing', 'b.position', 'o.station'], writes: ['n.attendance'] },
+  { id: 'module:saturdayBump', rules: 'offers', what: 'the office charges more for a Saturday sold on the air, that night only (I439)', reads: ['b.broadcast', 'o.saturdayBy'], writes: ['o.saturdayPrice'] },
+  { id: 'module:soldFor', booker: true, rules: 'offers', what: 'the booker puts the two a broadcast sold a big Saturday on in its main event (I439)', reads: ['b.broadcast'], writes: ['b.pairing', 'b.position'] },
+  { id: 'module:bookerAir', booker: true, rules: 'offers', what: 'the booker puts the audience first while the station\'s number is in doubt, and spends a lead on whatever is worth the most to the office (I439)', reads: ['o.station', 'p.exponent', 'w.estimates', 'w.presence', 't.capacity', 'o.saturdayPrice', 'o.price'], writes: ['b.broadcast'] },
+  { id: 'module:leanOf', booker: true, rules: 'offers', what: 'when a show stops to ask, the booker takes the bold answer if the office expects well of it, and the safe one if not (I439)', reads: ['b.broadcast'], writes: ['b.broadcast'] },
   { id: 'module:boutRepeatMult', rules: 'rotate', what: 'a weeknight pairing that met last week rates lower, one that didn\'t rates higher (I410)', reads: ['p.recent', 'b.pairing', 'b.cardKind', 'b.blowoff'], writes: ['n.stars'] },
   { id: 'module:feudRestLine', booker: true, rules: 'rotate', what: 'the booker rests a feud whose repeat costs the card more than it builds, and gives it a promo (I410)', reads: ['p.recent', 'p.exponent', 'p.programWeeks'], writes: ['b.pairing', 'b.position', 'b.segment'] },
   { id: 'module:blowoffReady', rules: 'rotate', what: 'a feud needs its weeknight matches as well as its weeks before a blowoff (I410)', reads: ['p.programWeeks', 'p.loopMeetings'], writes: ['b.blowoff'] },

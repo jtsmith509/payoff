@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   AFTERGLOW, BUILD, SPEND_DIRTY, DEFAULT_HOOKS, DecisionRejected, ENGINE_VERSION, FADE, RECOGNITION_APPEAL, RENEW_BAR, RULESET_VERSION, SELL, SPEND, STANDARD_SCENARIO,
-  CHANNEL_SIX, bookerBroadcast, bookerViewOf, calendarWeek, protectedOnAir, channelSix, generateWorld, judgeChannelSix, startChannelSix, stepWeek, type WeekAnswers, nextRecognition, onAir, openTelevision, renewalCount, stationScore, tick, tvAppealMult, worldHash,
+  CHANNEL_SIX, bookerBroadcast, bookerViewOf, calendarWeek, protectedOnAir, channelSix, generateWorld, judgeChannelSix, startChannelSix, stepWeek, takeProposal, type WeekAnswers, nextRecognition, onAir, openTelevision, renewalCount, stationScore, tick, tvAppealMult, worldHash,
   type Episode, type FrozenTv, type SimHooks, type Television, type World,
 } from '../src/index';
 import { cents } from '../src/core/money';
@@ -194,6 +194,8 @@ describe('a world with a deal', () => {
 describe('Wrestling on Channel 6', () => {
   it('starts a fresh territory at week 1 with the deal on the scenario\'s dates', () => {
     const { world, scenario } = startChannelSix(id(4), c, { economy: { version: 1 } });
+    expect(world.tvRules).toBeUndefined();
+    expect(startChannelSix(id(4), c, { economy: { version: 1 }, tvRules: 'offers-v1' }).world).toEqual({ ...world, tvRules: 'offers-v1' });
     expect(world.week).toBe(0);
     expect(scenario).toMatchObject({ id: 'channel-6', startWeek: 1, endWeek: CHANNEL_SIX.endWeek, startCash: world.promotion!.cash });
     expect(world.tv).toMatchObject({ offered: 12, from: 14, review: 20, decide: 26, until: 38, status: 'pilot', episodes: [], reviews: [] });
@@ -214,11 +216,7 @@ describe('the broadcast at the desk (D172)', () => {
       if (s.kind !== 'decision') throw new Error(s.kind);
       const d = s.decision;
       kinds.push(d.kind);
-      a = d.kind === 'owner' ? { ...a, owner: d.proposal } : d.kind === 'cards' ? { ...a, cards: d.proposal }
-        : d.kind === 'broadcast' ? { ...a, broadcast: pick ? pick(d.proposal) : d.proposal }
-        : d.kind === 'refusal' ? { ...a, refusals: { ...a.refusals, [d.key]: d.proposal } }
-        : d.kind === 'renewal' ? { ...a, renewals: { ...a.renewals, [d.key]: d.proposal } }
-        : { ...a, recoveries: { ...a.recoveries, [d.key]: d.proposal } };
+      a = d.kind === 'broadcast' && pick ? { ...a, broadcast: pick(d.proposal) } : takeProposal(a, d);
     }
     throw new Error('too many decisions');
   };

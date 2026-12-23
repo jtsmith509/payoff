@@ -184,18 +184,31 @@ export const SATURDAY_THIN = 0.85;
  * way, so the setting is kept as it stands (the review: thin evidence doesn't erase it); the town's own record then
  * prices its next Saturday, and the next Saturday in Port Quinlan starts again from Port Quinlan's own. A result equal
  * to the road's leaves Saturday following the road (undefined). A price the owner chose (or the road's, chosen) is
- * the owner's: the office leaves it as it is (the 0.54.0 review's committed price before the Classic).
+ * the owner's: the office leaves it as it is (the 0.54.0 review's committed price before the Classic). A Saturday sold
+ * on the air (I439) charges `saturdayBump` more, that night only: the record is read without it.
  */
-export function nextSaturdayPrice(view: Pick<OwnerView, 'calendar' | 'saturdayPrice' | 'saturdayHouses' | 'saturdayBy'>, road: Cents, c: Constants): Cents | undefined {
+export function nextSaturdayPrice(view: Pick<OwnerView, 'calendar' | 'saturdayPrice' | 'saturdayHouses' | 'saturdayBy' | 'sold'>, road: Cents, c: Constants): Cents | undefined {
   if (!view.calendar.isBigShowWeek || !officeSaturday(view)) return view.saturdayPrice;
-  const houses = (view.saturdayHouses ?? []).slice(-SATURDAY_SELLOUTS);
-  if (!houses.length) return view.saturdayPrice;
-  const now = houses.at(-1)!.price;
+  const houses = (view.saturdayHouses ?? []).slice(-SATURDAY_SELLOUTS), bump = saturdayBump(view.sold ?? 0, c);
+  if (!houses.length) return bump ? cents((view.saturdayPrice ?? road) + bump) : view.saturdayPrice;
+  const usual = (s: SaturdayHouse) => s.price - (s.bump ?? 0);
+  const now = usual(houses.at(-1)!);
   const step = toCents(c.PRICE_STEP), floor = toCents(c.PRICE_FLOOR);
   const full = (s: SaturdayHouse) => (s.capacity > 0 ? s.attendance / s.capacity : 0);
-  const next = houses.length === SATURDAY_SELLOUTS && houses.every((s) => full(s) >= 1 && s.price === now) ? now + step
+  const next = houses.length === SATURDAY_SELLOUTS && houses.every((s) => full(s) >= 1 && usual(s) === now) ? now + step
     : full(houses.at(-1)!) < SATURDAY_THIN ? Math.max(floor, now - step) : now;
-  return next === road ? undefined : cents(next);
+  return next + bump === road ? undefined : cents(next + bump);
+}
+
+/** What the office adds to a Saturday's price for a broadcast's lift (I439): the rise that would send the extra crowd home, in whole price steps. */
+export function saturdayBump(lift: number, c: Pick<Constants, 'PRICE_REF' | 'LAMBDA' | 'PRICE_STEP'>): Cents {
+  return cents(Math.max(0, Math.round((c.PRICE_REF * Math.log1p(lift)) / c.LAMBDA / c.PRICE_STEP)) * toCents(c.PRICE_STEP));
+}
+
+/** How much of the week's Saturday price is there for a broadcast (I439): the office's step, while the price is its own. `set` is the price as the week has it. */
+export function soldExtra(view: Pick<OwnerView, 'calendar' | 'admission' | 'saturdayPrice' | 'saturdayHouses' | 'saturdayBy' | 'sold'>, set: Pick<OwnerView, 'saturdayPrice' | 'saturdayBy'>, road: Cents, c: Constants): Cents {
+  if (!view.admission || view.sold === undefined || !officeSaturday(set)) return cents(0);
+  return (set.saturdayPrice ?? road) === (nextSaturdayPrice(view, road, c) ?? road) ? saturdayBump(view.sold, c) : cents(0);
 }
 
 /** Whether Saturday's price is the office's to set: never set, or last set by the office (an older world's price is the owner's). */
@@ -203,13 +216,14 @@ export const officeSaturday = (v: Pick<OwnerView, 'saturdayPrice' | 'saturdayBy'
 
 /**
  * The office's Saturday record after a week (the 0.54.0 review): each of the week's big shows appended to its town's,
- * keeping the last two. `seed` rebuilds an older world's record from the books it still has.
+ * keeping the last two, with what the office added for a broadcast (`bump`, I439). `seed` rebuilds an older world's
+ * record from the books it still has.
  */
-export function nextSaturdayHouses(houses: Readonly<Record<string, readonly SaturdayHouse[]>>, shows: readonly ShowRecord[]): Readonly<Record<string, readonly SaturdayHouse[]>> {
+export function nextSaturdayHouses(houses: Readonly<Record<string, readonly SaturdayHouse[]>>, shows: readonly ShowRecord[], bump: Cents = cents(0)): Readonly<Record<string, readonly SaturdayHouse[]>> {
   const out: Record<string, readonly SaturdayHouse[]> = { ...houses };
   for (const s of shows) {
     if (s.kind === 'loop') continue;
-    out[s.townId] = Object.freeze([...(out[s.townId] ?? []), Object.freeze({ week: s.week, price: s.price, attendance: s.attendance, capacity: s.capacity })].slice(-SATURDAY_SELLOUTS));
+    out[s.townId] = Object.freeze([...(out[s.townId] ?? []), Object.freeze({ week: s.week, price: s.price, attendance: s.attendance, capacity: s.capacity, ...(bump ? { bump } : {}), ...(s.air !== undefined ? { air: s.air } : {}) })].slice(-SATURDAY_SELLOUTS));
   }
   return Object.freeze(Object.fromEntries(Object.keys(out).sort().map((k) => [k, out[k]!])));
 }
@@ -301,7 +315,10 @@ export function ownerPolicy(view: OwnerView, c: Constants): OwnerDecisions {
   if (recent.length < 4) return { ticketPrice, ...saturday, release: null, hire: null };
   const buffer = bufferWeeks(view.archetype, c) * mean(recent.map(recurringOutflow));
   const eventBudget = eventBudgetPolicy(view, buffer, c);
-  const moves = rosterMoves(view, c, ticketPrice, recent, buffer);
+  // A Saturday promised on the air waits for its two names, even when seeing them free
+  // has offset the extra tickets. Reconsider the release after the date rather than cutting a substitute.
+  const proposed = rosterMoves(view, c, ticketPrice, recent, buffer);
+  const moves = proposed.release && view.soldPair?.includes(proposed.release) ? { ...proposed, release: null } : proposed;
   const raises = raisePolicy(view, ownerPayroll(view), moves.release, moves.hire);
   return { ...moves, ...saturday, ...(eventBudget ? { eventBudget } : {}), ...(raises.length ? { raises } : {}) };
 }

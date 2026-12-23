@@ -31,6 +31,8 @@ describe('a broadcast in the Books', () => {
   it('says no bout when none aired, and names the station when asked', () => {
     expect(airedCell({ bout: null, interview: { name: 'Vane' } }, finish)).toBe('no bout · Vane talks');
     expect(airedCell({ bout: b1, interview: null }, finish, 'Channel 6')).toBe('Channel 6: Hale vs Boyle (clean)');
+    // A broadcast for something is often no match at all (I439).
+    expect(airedCell({ bout: null, interview: null }, finish, 'Channel 6', 'Hale and Boyle get into it')).toBe('Channel 6: Hale and Boyle get into it');
   });
 });
 

@@ -146,7 +146,7 @@ The release owner edits this table. Everyone else reads it.
 | [Q39 · Undo the last change to a card](queue/Q39-undo-last-edit.md) (BACKLOG 30) · **shipped** | 303 | I436 | 1050–1059 |
 | [Q40 · Bigger text and roomier tables](queue/Q40-text-size.md) (BACKLOG 29) · **shipped** | 304 | I437 | 1060–1069 |
 | [Q41 · One inked body for each build](queue/Q41-inked-bodies.md) (BACKLOG 110) · **shipped** | 305 | I438 | 1070–1079 |
-| [The broadcast offers](superpowers/plans/2026-12-23-broadcast-offers.md) (BACKLOG 133) | 306 | I439 | 1080–1099 |
+| [The broadcast offers](superpowers/plans/2026-12-23-broadcast-offers.md) (BACKLOG 133) · **shipped** | 306 | I439 | 1080–1099 |
 | [Three lines from the towns playtest](queue/reports/Q36.md) (BACKLOG 151) · **shipped** | 307 | I440 | 1100–1109 |
 | [Q42 · Everything this week will do, on one list](queue/Q42-before-the-week-runs.md) (BACKLOG 30) · **shipped** | 308 | I441 | 1110–1119 |
 | [Q43 · Split the page file, part 3](queue/Q43-split-page-3.md) · **shipped** | 309 | I442 | 1120–1129 |
@@ -168,7 +168,7 @@ The release owner edits this table. Everyone else reads it.
 | [What the last two playtests found](queue/Q68-play-318-fixes.md) · **shipped** | 325 | I458 | 1280–1289 |
 | [Split the page file, part 5](queue/Q72-split-page-5.md) | 326 | I459 | 1290–1299 |
 | [A damaged save says so](queue/Q73-damaged-saves.md) · **shipped** | 327 | I460 | 1300–1309 |
-| [Three small gaps around the broadcast](queue/Q76-broadcast-gaps.md) (BACKLOG 133), ships inside Version 306 | 328 | I461 | 1310–1319 |
+| [Three small gaps around the broadcast](queue/Q76-broadcast-gaps.md) (BACKLOG 133) · **shipped** inside Version 306 | 328 | I461 | 1310–1319 |
 | [Quicker weeks, second pass](queue/Q79-quicker-weeks-2.md) (BACKLOG 154) | 329 | I462 | 1320–1329 |
 | [Then and now, in the Books and on a feud](queue/Q80-then-and-now-in-the-books.md) (BACKLOG 138) | 330 | I463 | 1330–1339 |
 | [Six things the last two playtests found](queue/Q85-first-hour-fixes.md) (BACKLOG 156) | 331 | I464 | 1340–1349 |

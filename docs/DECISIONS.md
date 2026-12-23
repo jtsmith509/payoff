@@ -6097,6 +6097,20 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 
 *Checks.* card-history covers the ten-entry limit, independent copies and the week boundary. Browser 1050 checks locks on both cards, a whole fill, both shortcuts, typing, warnings, crowd and reload on a 320 px screen. 1051 compares ten saved bills while stepping back through edits. 1052 covers a promo and a cleared semi-main, including focus.
 
+**I439 (2026-12-23). Television offers, one for each reason to be on the air (Version 306, BACKLOG 133).** Engine 0.76.0 starts new careers and Channel 6 with `offers-v1`. Older careers, saves already under way and The Television Bids keep the desk they have. The figures are in [the broadcast report](BROADCAST-REPORT.md).
+
+- Each week the station's hour can win the audience, heat up a feud, make a star, sell a show or win over a town. The card shows the range that holds the real result 8 times in 10. The night settles it on the same rules, with one roll that a reload can't change.
+- A match somebody wins on the air is seen free. It cools the pair's feud and sells fewer tickets when they next meet in the station's towns. Someone missing on the night makes the broadcast a flop and changes nothing else. The first broadcast never stops for a live moment.
+- Next week's Saturday price goes up one step after a good broadcast that sold it, and two after one that catches fire.
+- Six limits in the design are missed. The owner accepted them on 2026-12-23. The audience is the best single plan in 48% and 55% of worlds against 40%. The booker's year is worth $12,301 and $9,033 against $3,000 to $8,000. The audience every week is renewed 88% of the time against 90%. A broadcast week takes 12% longer against 2%. The page grows 60 KB against 45 KB. The booker's Channel 6 seasons move 10 points against 5. The others are met on both sets of seeds.
+- Two numbers in the approved design changed in the build. The owner was told with the limits. A match given away costs about twice what the design had: 0.20 to 0.35 of the feud's heat for 0.10 to 0.20, 16% of the road's extra tickets for 8% and 20% of the big Saturday's for 10%. The offers that aren't for the audience draw 3 to 5 fewer viewers, where the design said about 5. Both were set by measuring.
+- Channel 6 keeps its goals. The booker wins 32% of seasons against 22% before, and the best player's plan 40% against 45%. No other September goal brings the booker back without taking the season from a good player.
+- `appearedWeeks` now counts the second bout of a two-bout hour, which it missed before.
+- *From the review.* Saves from 0.75.0 load. A Saturday sold on the air names the pair and the slot it needs, and a card that breaks the promise says what it costs, the dearer ticket included. The study keeps a first deal's verdict when the station comes back with another.
+- *From Q70's year of play (52 weeks by hand).* It kept the offers and found the words promising things the game doesn't do. A disqualification has a winner, so the desk no longer says nobody wins. Two who only talk on the air still wrestle on the road that week, so the desk says the camera's off before a punch is thrown. The station's letter, its terms and Channel 6's premise ask for half an hour a week and one thing to put on it. Home and the week's steps show a live call as owed until it's answered. A feud with no room left to get hotter says so before and after. The Books give each broadcast's reason and result where they had the old sum.
+- *Not changed.* The report asked for the script to stop saying his and her. The page already picks the pronoun from the wrestler's division, and a test holds it. It also read the desk's warnings as running together; the page puts a space between them.
+- *Damaged saves.* Load Game checks what each broadcast was for, how it went and what it left waiting for a big Saturday, along with I460’s other records. `save-damage` breaks each one in turn.
+
 **I437 (2026-12-23). Bigger text and roomier tables (Version 304).** Q40, D132, backlog 29. Page only. Saves and simulation stay the same.
 
 - Settings offers Standard, Large and Largest (100%, 115% and 130%) and Comfortable or Compact tables. A line from the arena and a sample gate show the result as soon as the player picks it. Each choice stays in this browser. When storage is full the choice lasts until reload.
@@ -6413,6 +6427,15 @@ A station review with no counting shows is an early look. In the deciding week t
 - Goals keeps its place after the last show. The story’s result replaces the countdown.
 - The call and Run Week read the approved signings before an old departure. The broadcast desk names a departed wrestler when the match marked this week can’t air. It still starts with the booker’s pick in that case.
 - *Checks.* Browser 1280–1283 cover two gains before the pause, Channel 6’s week 38 loss and six-figure gate at 320 px, both Road verdicts, a marked match with a missing wrestler and the same wrestler signed back. The Play ahead helpers recognize the new cash line.
+
+**I461 (2026-12-23). Play ahead and the promises on the air (Q76, joined to Version 306).** Engine 0.76.0 before release.
+
+- The first broadcast, the December budget and other dates due take precedence over the week picked in Play ahead. A pause on the way to a broadcast or budget also says so. The stop names the decision to revisit, the closing of a promotion or the ordinary arrival at the chosen week.
+- If the old broadcast pick fails on the replacement cards, Play ahead asks the booker for a new one. The paper and that week's recap say so. A fresh answer at the desk and a pick that still works stand.
+- The office holds a release of either wrestler promised for Saturday until the date passes. It reconsiders the roster next week. The names reach the office separately from the increase in tickets, so even a match seen free that wipes out the gain still has its two wrestlers. The player can release either one. Offers, prices, old careers and the save format stay the same.
+- **A marked match.** The new desk says so when somebody has left and the match marked for Channel 6 is off, in the older desk's words. Q76 found it missing. Check 1283 now reads both desks.
+
+*Checks.* Browser 1310 reaches the first broadcast and budget exactly at 390 px. 1311 changes the winner under a kept match and an audience pick. 1312 keeps a fresh choice. `broadcast-saturday.test.ts` covers the pair, a prior free match that cancels the lift, an unrelated release and an expired date. `broadcast-owner.test.ts` plays the four early sales through the regular week. 975 checks portraits after reaching the offer exactly. 1283 accepts the station’s offer and checks the departed wrestler on the older desk. The report compares 20 first years with and without offers.
 
 **I456 (2026-12-23). Women’s finishes in ink (Version 323, BACKLOG 110, Q64).** Page and art only. Booking, results and saves are unchanged.
 

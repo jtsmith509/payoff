@@ -14,6 +14,9 @@ import { attendanceModel } from '../econ/attendance-model';
 import { injuryChance, injuryDrop, longevityWeek, type LongevityMatch } from '../dev/ratings';
 import type { BookerView, OwnerView } from '../ai/view';
 import type { Attraction } from './attraction';
+import type { AirChoice, AirOffer, AirOption, AirWhy, OfferContext } from './broadcast-offers';
+import type { AirReason } from './broadcast';
+import type { MomentAnswer } from './broadcast-moments';
 import type { BroadcastPick, FrozenTv, Television } from './tv';
 import { greedyBooker, matchValue } from '../ai/booker';
 import { ownerPolicy, renewalPolicy, type OwnerDecisions } from '../ai/owner';
@@ -179,6 +182,8 @@ export interface AttendanceContext {
   readonly rng: RngSource;
   /** The promo ends (D218): a closing promo's lift waiting in this town, spent tonight: demand × (1 + this). Absent: none. */
   readonly crowdLift?: number;
+  /** Broadcasts (I439): what they sold of tonight, or took from it: demand × (1 + this). Absent: nothing. */
+  readonly airLift?: number;
 }
 
 /** An attendance model may report its working (logged on the show). */
@@ -186,6 +191,8 @@ export interface AttendanceResult {
   readonly attendance: number;
   readonly appeal?: number;
   readonly demand?: number;
+  /** With an `airLift`: tonight's crowd on the same luck at another one (0: with no broadcast). */
+  readonly at?: (airLift: number) => number;
 }
 
 export interface InjuryContext {
@@ -237,6 +244,17 @@ export interface SimHooks {
    * card. Pure: no stream. Optional: a hook set without it, or an answer of null, leaves it to the booker.
    */
   chooseBroadcast?(input: { constants: Constants; calendar: CalendarWeek; card: Card; frozen: FrozenWeek; tv: Television; protect: ReadonlyArray<readonly [string, string]> }): BroadcastPick | null;
+  /**
+   * A broadcast week under the offers' rules (I439), once the cards are locked: what the show is for and who's on it, one
+   * of `offers`. Pure: no stream. Optional: a hook set without it, or an answer of null, takes the booker's `proposal`
+   * (`why` is his reason).
+   */
+  chooseAir?(input: { constants: Constants; context: OfferContext; offers: readonly AirOffer[]; proposal: AirChoice; why: AirWhy }): AirChoice | null;
+  /**
+   * Once that's settled, on a week the show stops and asks (I439): the bold answer or the safe one. `lean` is what the
+   * office's own read says, null when it's anyone's guess. Pure: no stream. Optional: without it the booker's `proposal`.
+   */
+  answerMoment?(input: { id: string; reason: AirReason; offer: AirOffer; option: AirOption; lean: MomentAnswer | null; proposal: MomentAnswer }): MomentAnswer;
   /** Start of week: the loop card, plus the big-show card in big-show weeks. Stream: ai. */
   bookCards(input: {
     constants: Constants; calendar: CalendarWeek; view: BookerView; rng: RngSource;

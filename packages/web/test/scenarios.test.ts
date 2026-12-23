@@ -499,7 +499,7 @@ describe('New Game, copy release 2', () => {
     expect(stories.map((story) => story.premise)).toEqual([
       'The Lamplight Classic is in December. You need a feud that can fill the hall.',
       'Port Quinlan’s never had a champion. Crown one in May. The first defense is in June.',
-      'Channel 6 wants a match and an interview every week. Give away too much and September’s gate could suffer.',
+      'Channel 6 wants half an hour every week, and you pick what goes on it. Give away too much and September’s gate could suffer.',
       'Your champion left for another promotion. You’ve been cutting ticket prices to fill the hall. Who can bring the gate back up?',
       'A national star has three Saturdays free. Who’ll draw a crowd on the fourth?',
       'Keystone offers a full hour on three stations. Meridian offers half an hour on twelve. Or you can stick with Channel 6.',
@@ -614,6 +614,21 @@ describe('I418 · towns with tastes on a new career', () => {
     for (const def of [ROAD, FIRST, CHANNEL6, VACANT, SATURDAYS, BIDS]) {
       expect(def.start(2, C, undefined, NEW_GAME).world).not.toHaveProperty('townRules');
     }
+  });
+});
+
+describe('I439 · the broadcast’s offers on a new career', () => {
+  it('gives both new drafts the offers, and leaves old drafts and the storylines on the pick they had', () => {
+    for (const def of [PROMOTION, SANDBOX]) {
+      const { world, drafted } = def.start(2, C, undefined, NEW_GAME);
+      expect(world.tvRules).toBe('offers-v1');
+      expect(def.start(2, C, { drafted }, { ...NEW_GAME, tvRules: undefined }).world).not.toHaveProperty('tvRules');
+    }
+    for (const def of [ROAD, FIRST, VACANT, SATURDAYS, BIDS]) expect(def.start(2, C, undefined, NEW_GAME).world).not.toHaveProperty('tvRules');
+  });
+  it('gives them to a new Channel 6, and leaves one begun before them on its pick', () => {
+    expect(CHANNEL6.start(2, C, undefined, NEW_GAME).world.tvRules).toBe('offers-v1');
+    expect(CHANNEL6.start(2, C, undefined, { ...NEW_GAME, tvRules: undefined }).world).not.toHaveProperty('tvRules');
   });
 });
 

@@ -1,7 +1,8 @@
 import { STORIES } from '../src/road-stories';
 import { describe, expect, it } from 'vitest';
-import { readEditions, printStory, chooseEdition, type RoadEdition, boutGroups, weeklyLine, business, loopLead, majorNews, seriesOf, storyNight, turnNews } from '../src/courier';
+import { airNews, readEditions, printStory, chooseEdition, type RoadEdition, boutGroups, weeklyLine, business, loopLead, majorNews, seriesOf, storyNight, turnNews } from '../src/courier';
 import type { MatchLine, NightLine } from '../src/report';
+import { pronouns, type AirReason, type EpisodeOffer } from '@payoff/engine';
 
 const top: MatchLine = { id: 'card-6', slot: 'main', a: 'Lefty Logan', b: 'Otto Rourke', winner: 'Lefty Logan', finish: 'dq', minutes: 15,
   ids: ['L', 'R'], winnerId: 'L', blowoff: false, critic: 2.5, official: 3, broken: false };
@@ -269,6 +270,22 @@ it('rests the opening for the previous 52 weeks and recalls the same offender by
   expect(rested.form).toMatch(/^story\//);
   expect(loopLead(loop, 257, rested, [{ week: 204, nights: loop }])!.lead).toMatch(/Otto Rourke.*again.*November/);
   expect(loopLead(loop, 257, rested, [{ week: 258, nights: loop }])!.lead).not.toMatch(/again, as on/);
+});
+
+describe('a broadcast that catches fire', () => {
+  const names: Record<string, string> = { a: 'Boyle', b: 'Becker' }, say = { nameOf: (id: string) => names[id]!, townName: () => 'Fairview', pro: () => pronouns('women') };
+  const on = (reason: AirReason, x: Partial<EpisodeOffer> = {}): EpisodeOffer => ({ reason, form: 'brawl', names: ['a', 'b'], result: 'fire', hoped: [0, 1], flopChance: 0.1, did: {}, ...(reason === 'town' ? { townId: 'T-C' } : {}), ...x });
+  it('is in the paper that week, with who it was and the station', () => {
+    expect(airNews(on('star', { form: 'interview', names: ['a'] }), 'Channel 6', say)).toBe('Everybody’s talking about Boyle, and most of them only met her on Channel 6.');
+    expect(airNews(on('star', { form: 'match' }), 'Channel 6', say)).toBe('Everybody’s talking about Boyle, and most of them only met her on Channel 6.');
+    expect(airNews(on('audience'), 'Channel 6', say)).toBe('Nobody was answering the door. They were all watching Boyle and Becker on Channel 6.');
+    expect(airNews(on('feud'), 'Channel 6', say)).toBe('Everybody has picked a side since Boyle and Becker were on Channel 6.');
+    expect(airNews(on('show'), 'Channel 6', say)).toBe('There was a line at the box office the morning after Boyle and Becker were on Channel 6.');
+    expect(airNews(on('town'), 'Channel 6', say)).toBe('Fairview is still talking about Boyle and Becker on Channel 6.');
+  });
+  it('is the only kind that is', () => {
+    for (const result of ['flop', 'fair', 'good'] as const) expect(airNews(on('feud', { result }), 'Channel 6', say)).toBeNull();
+  });
 });
 
 describe('the editor in each promotion (I453)', () => {

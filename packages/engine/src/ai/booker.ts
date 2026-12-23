@@ -116,11 +116,13 @@ function bookWeek(view: BookerView, c: Constants, rng: RngSource, lean?: Lean): 
 
   // 1. Programs (shared with the owner's booking assistant, D122/I120).
   // A held attraction's pairing from last week doesn't run on (D164 step 5).
-  const programs = runningPrograms(view, c).filter((p) => !held.has(p.a) && !held.has(p.b));
+  // A big Saturday sold on the air (I439): the two it named meet in the main event, ahead of anything else he had for them.
+  const sold = soldPair(view, held), isSold = (p: { a: string; b: string }) => !!sold && pairKey(p.a, p.b) === pairKey(...sold);
+  const programs = runningPrograms(view, c).filter((p) => !held.has(p.a) && !held.has(p.b) && (isSold(p) || !sold?.some((id) => id === p.a || id === p.b)));
   // The bouts a leaned week keeps (I418): a feud he starts there still starts, and the rest go on as plain bouts.
   const kept = lean ? heldPairs(lean) : [];
   for (const [a, b] of kept) if (lean!.starts.has(pairKey(a, b)) && !programs.some((p) => p.a === a && p.b === b)) programs.push({ a, b, weeks: 0, blowoff: false });
-  const fixed = kept.filter(([a, b]) => !programs.some((p) => pairKey(p.a, p.b) === pairKey(a, b))).map(([a, b]) => ({ a, b, program: false, blowoff: false }));
+  const fixed = [...kept, ...(sold && !kept.some(([a, b]) => isSold({ a, b })) ? [sold] : [])].filter(([a, b]) => !programs.some((p) => pairKey(p.a, p.b) === pairKey(a, b))).map(([a, b]) => ({ a, b, program: false, blowoff: false }));
   const used = new Set<string>([...programs.flatMap((p) => [p.a, p.b]), ...held, ...fixed.flatMap((p) => [p.a, p.b])]);
   // The feuds he rests this week under the rotate loop (I410), by pair key: they get a promo, not a bout.
   let resting: ReadonlySet<string> = new Set();
@@ -302,6 +304,8 @@ function bookWeek(view: BookerView, c: Constants, rng: RngSource, lean?: Lean): 
     }
     const featured = order.findIndex((p) => byId.get(p.a)!.attraction || byId.get(p.b)!.attraction);
     if (featured >= 0 && featured < n - 3) order.splice(n - 3, 0, ...order.splice(featured, 1));
+    const promised = kind === 'loop' ? -1 : order.findIndex(isSold);
+    if (promised >= 0) order.push(...order.splice(promised, 1));
     return { order, decided, moved };
   };
   // Feud-first's feuds run on past a due blowoff this week (D158), named in the booker's line.
@@ -382,6 +386,7 @@ function bookWeek(view: BookerView, c: Constants, rng: RngSource, lean?: Lean): 
     const lines = [
       ...(kind === 'loop' ? picked.map((q) => `I'd sell ${name(q.a)} and ${name(q.b)} as ${PREMISE_TITLE[q.kind]}.`) : []),
       ...(kind === 'loop' ? rested.map((p) => feudRestLine(name(p.a), name(p.b))) : []),
+      ...(kind !== 'loop' && sold ? [`We sold ${name(sold[0])} against ${name(sold[1])} on the air, so they go on last.`] : []),
       ...onTrack.map(([a, b]) => `I booked ${name(a)} and ${name(b)} to keep ${PREMISE_TITLE[premiseOn.get(pairKey(a, b))!.kind]} on track.`),
       ...matches.filter((m) => reason(m)).map((m) => finishLine(reason(m)!, m, name)),
     ];
@@ -558,6 +563,13 @@ export function runningPrograms(view: BookerView, c: Constants): Array<{ a: stri
     used.add(p.a).add(p.b);
   }
   return programs;
+}
+
+/** The two a broadcast sold this big Saturday on (I439), if both can work and the rules allow the match. */
+function soldPair(view: BookerView, held: ReadonlySet<string>): readonly [string, string] | null {
+  if (!view.sold || !view.calendar.isBigShowWeek) return null;
+  const [a, b] = [...view.sold].sort().map((id) => view.roster.find((r) => r.id === id && !held.has(id)));
+  return a && b && sameDivision(a.division, b.division) ? [a.id, b.id] : null;
 }
 
 /**

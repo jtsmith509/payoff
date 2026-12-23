@@ -3,6 +3,7 @@
  * television did (what aired, how it drew, a station's review) and the networks', the visitor's and the town's lines,
  * which the week's report held and the recap left out. Pure, so the words can be tested on their own.
  */
+import { doingText, stampText } from './air-words';
 import type { WeekTv } from './report';
 
 /** The parts of a week's report the notes read. */
@@ -58,17 +59,21 @@ export function audienceComparison(audience: number, bar: number, terms: Station
     (terms.needed === undefined ? ' ' + request : ' needed tonight for renewal');
 }
 
-/** What aired, and its audience against the station's bar (a network has none). */
-function airedNote(t: WeekTv, bar: number, terms: StationTerms): string | null {
+/** What aired, how it went when it was for something (I439), and its audience against the station's bar (a network has none). */
+function airedNote(t: WeekTv, bar: number, terms: StationTerms, nameOf?: (id: string) => string): string | null {
   const e = t.episode;
   if (!e) return null;
   const bouts = [pair(e.bout), pair(e.second)].filter((x): x is string => !!x);
+  if (t.offer && nameOf) {
+    const stamp = stampText(t.offer);
+    return `${t.station}, ${bouts[0] ?? doingText(t.offer, null, nameOf)}: ${stamp[0]!.toLowerCase()}${stamp.slice(1)}, audience ${audienceComparison(e.audience, bar, terms)}`;
+  }
   const what = bouts.length ? bouts.join(' and ') : e.interview ? `an interview with ${e.interview.name}` : 'no bout';
   return `${t.station} aired ${what}: audience ${t.network ? e.audience.toFixed(1) : audienceComparison(e.audience, bar, terms)}`;
 }
 
 /** The notes for one week, in the order a reader wants them. `bar` is the station's audience bar (RENEW_BAR). */
-export function recapNotes(rep: RecapWeek, bar: number, terms: StationTerms = {}): string[] {
+export function recapNotes(rep: RecapWeek, bar: number, terms: StationTerms = {}, nameOf?: (id: string) => string): string[] {
   const t = rep.tv, rv = t?.review;
   return [
     ...rep.nights.flatMap((n) => n.matches.filter((m) => m.broken).map((m) => `${n.day}: ${m.a} vs ${m.b}, broken finish`)),
@@ -76,7 +81,7 @@ export function recapNotes(rep: RecapWeek, bar: number, terms: StationTerms = {}
     ...rep.cancelled.map((c) => `cancelled: ${c}`),
     ...(rep.title ?? []),
     ...(rep.plans ?? []).map((p) => `your plan ${p.met ? 'kept' : 'missed'}: ${p.why}`),
-    ...(t ? [airedNote(t, bar, terms)] : []),
+    ...(t ? [airedNote(t, bar, terms, nameOf)] : []),
     ...(t && rv && terms.trial ? [`${t.station}’s early look averaged ${two(rv.score)}. Trial broadcasts have no effect on renewal`]
       : t && rv ? [`${t.station}'s ${rv.kind}: ${two(rv.score)} against the ${two(rv.bar)} it wants, ${rv.ok ? 'met' : 'missed'}`] : []),
     ...[...(rep.bids ?? []), ...(rep.visitor ?? []), ...(rep.town ?? [])].map(bare),

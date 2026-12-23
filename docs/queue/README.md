@@ -16,7 +16,7 @@ Each lane works from the top.
 | [Q80 · Then and now, in the Books and on a feud](Q80-then-and-now-in-the-books.md) | Build | `queue/q80-then-and-now-in-the-books` | 330 · I463 · 1330–1339 |
 | [Q85 · Six things the last two playtests found](Q85-first-hour-fixes.md) | Build | `queue/q85-first-hour-fixes` | 331 · I464 · 1340–1349 |
 | [Q78 · The same tests on a Mac](Q78-same-tests-on-a-mac.md) | Build | `queue/q78-same-tests-on-a-mac` | None |
-| [Q72 · Split the page file, part 5 (waits for Version 306)](Q72-split-page-5.md) | Build | `queue/q72-split-page-5` | 326 · I459 · 1290–1299 |
+| [Q72 · Split the page file, part 5](Q72-split-page-5.md) | Build | `queue/q72-split-page-5` | 326 · I459 · 1290–1299 |
 | [Q82 · When nobody's counting](Q82-when-nobodys-counting.md) | Test | `queue/q82-when-nobodys-counting` | None |
 | [Q83 · Meet the promotion](Q83-meet-the-promotion.md) | Art | `queue/q83-meet-the-promotion` | None |
 | [Q84 · Inside the five halls](Q84-inside-the-halls.md) | Art | `queue/q84-inside-the-halls` | None |

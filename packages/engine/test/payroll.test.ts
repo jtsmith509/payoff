@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
-  DEFAULT_HOOKS, ENGINE_VERSION, PAYROLL, ROAD_RENEWAL_WEEK, ROAD_TO_DECEMBER, autoWeek, calendarWeek, counterChance, counterDraw, counterGap, counterPoints, counterProblem, marketOf, offerablePoints, renewalKey, renewalPolicy, stepWeek, syntheticWeek, traitValue, RULESET_VERSION, STANDARD_SCENARIO, createDraftWorld, dealFor, generateDraftPool, generateWorld, marketFactor, nextSigning,
+  DEFAULT_HOOKS, takeProposal, ENGINE_VERSION, PAYROLL, ROAD_RENEWAL_WEEK, ROAD_TO_DECEMBER, autoWeek, calendarWeek, counterChance, counterDraw, counterGap, counterPoints, counterProblem, marketOf, offerablePoints, renewalKey, renewalPolicy, stepWeek, syntheticWeek, traitValue, RULESET_VERSION, STANDARD_SCENARIO, createDraftWorld, dealFor, generateDraftPool, generateWorld, marketFactor, nextSigning,
   officeDraft, ownerPolicy, raisePolicy, RAISE_CLEAR_WEEKS, DIVISION_DEPTH, personalFactor, seedKeyedStream, splitPayoffs, shortfall, isShort, underpayPull, jumpedForMoney, startRoadToDecember, temperament, tick, withEconomy, worldHash, worth, cents,
   type Decision, type Division, type Economy, type OwnerView, type RenewalSituation, type SimHooks, type TickResult, type WeekAnswers, type World,
 } from '../src/index';
@@ -202,11 +202,7 @@ function playWeek(w: World, pick: (d: Decision) => WeekAnswers | null = () => nu
     decisions.push(d);
     const mine = pick(d);
     if (mine) { answers = { ...answers, ...mine, renewals: { ...answers.renewals, ...mine.renewals } }; continue; }
-    answers = d.kind === 'owner' ? { ...answers, owner: d.proposal } : d.kind === 'cards' ? { ...answers, cards: d.proposal }
-      : d.kind === 'refusal' ? { ...answers, refusals: { ...answers.refusals, [d.key]: d.proposal } }
-      : d.kind === 'renewal' ? { ...answers, renewals: { ...answers.renewals, [d.key]: d.proposal } }
-      : d.kind === 'broadcast' ? { ...answers, broadcast: d.proposal }
-      : { ...answers, recoveries: { ...answers.recoveries, [d.key]: d.proposal } };
+    answers = takeProposal(answers, d);
   }
   throw new Error('too many decisions');
 }

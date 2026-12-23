@@ -21,6 +21,12 @@ describe('Play Ahead\'s notes for a skipped week (Version 225: it said nothing o
     expect(recapNotes(week({ tv: { station: 'Channel 6', episode: ep({ audience: 21, bout: null, interview: { name: 'Red Gil Boyle', talk: 0.6 } }) } }), 20.5))
       .toEqual(['Channel 6 aired an interview with Red Gil Boyle: audience 21.0, over the 20.50 it wants']);
   });
+  it('says what a broadcast was for and how it went, when it had an offer (I439)', () => {
+    const offer = { reason: 'feud' as const, form: 'challenge' as const, names: ['C1', 'C2'], result: 'fire' as const, hoped: [0, 0.2] as const, flopChance: 0.2, did: { heat: 0.3 } };
+    const names: Record<string, string> = { C1: 'Boyle', C2: 'Becker' };
+    expect(recapNotes(week({ tv: { station: 'Channel 6', offer, episode: ep({ audience: 21, bout: null }) } }), 20.5, {}, (id) => names[id]!))
+      .toEqual(['Channel 6, Boyle calls out Becker: caught fire, audience 21.0, over the 20.50 it wants']);
+  });
   it('a network hour has no bar and can carry two bouts', () => {
     expect(recapNotes(week({ tv: { station: 'The Meridian Broadcasting Company', network: true, episode: ep({ second: bout('Rocky Oakes', 'Abe Slade') }) } }), 20.5))
       .toEqual(['The Meridian Broadcasting Company aired Sid Tully vs The Midnight Condor and Rocky Oakes vs Abe Slade: audience 18.0']);

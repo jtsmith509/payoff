@@ -1,7 +1,7 @@
 import { leaningView, type Leaning } from './leaning';
 import type { TownTaste } from '../rel/tastes';
 import { promoLifts } from '../rel/promos';
-import { estimateIndex, estimateKey, estimateValue, type EstimateBook } from '../core/belief';
+import { estimateIndex, estimateKey, estimateSigma, estimateValue, type EstimateBook } from '../core/belief';
 import type { FinishRules, World } from '../model/world';
 import { calendarOf } from '../sim/calendar';
 import type { Constants } from '@payoff/constants';
@@ -15,6 +15,8 @@ import { billedWeight, ringStyleOf, type RingStyle } from '../gen/profile';
 import { settledCost } from '../rel/settled';
 import { cooling } from '../rel/feuds';
 import { freshnessTable } from '../sim/stipulation';
+import { presenceRead, type PresenceRead } from '../sim/presence';
+import type { Television } from '../sim/tv';
 
 /**
  * AI views (brief §3.9): what each AI may see. Its own estimates (spec §1.6),
@@ -150,6 +152,11 @@ export interface BookerView {
   readonly keep?: readonly string[];
   /** The night decides (I411): his forecast gives a likely length, a gamble's wider range and a stipulation's lift. */
   readonly nightRules?: 'night-v1';
+  /** The broadcast's offers (I439), with a deal: the office's read of each face on the air, and how far off (0–1) its read of their Talk could be. */
+  readonly presence?: Readonly<Record<string, PresenceRead>>;
+  readonly talkDoubt?: Readonly<Record<string, number>>;
+  /** The two a broadcast sold this week's big Saturday on (I439): he puts them in its main event. */
+  readonly sold?: readonly [string, string];
   /** The Saturdays a scenario added to the calendar (D192): the booker plans around them. */
   readonly saturdays?: readonly AddedSaturday[];
   /**
@@ -250,6 +257,10 @@ export interface OwnerView {
   readonly saturdayTown?: string;
   /** That town's last two Saturdays, oldest first, from the office's record (the 0.54.0 review). */
   readonly saturdayHouses?: readonly SaturdayHouse[];
+  /** The share more who want in this week's big Saturday since a broadcast sold it (I439), if the two it named meet there. */
+  readonly sold?: number;
+  /** The two promised for this Saturday, even if the crowd increase was offset by a free match (I461). */
+  readonly soldPair?: readonly [string, string];
 }
 
 const GRADES = ['physicality', 'storytelling', 'persona', 'face', 'heel'] as const;
@@ -302,8 +313,26 @@ export function bookerViewOf(world: World, c: Constants): BookerView | null {
   const onRoster = new Set(p.roster);
   const feuding = world.feuds ? [...new Set(world.relationships.filter((r) => r.program && onRoster.has(r.a) && onRoster.has(r.b)).flatMap((r) => [r.a, r.b]))].sort() : [];
   const style = styleOf(world), rosterStyle = rosterStyleOf(world);
-  return { calendar: cal, roster, pairs, booker: g, ...(world.saturdays ? { saturdays: world.saturdays } : {}), ...(style ? { style } : {}), ...(rosterStyle ? { rosterStyle } : {}), ...(world.premises ? { premises: true as const } : {}), ...(world.feuds ? { feuds: true as const, feuding } : {}), ...(world.promos ? { promos: true as const } : {}), ...((e) => (e ? { promoEnds: e } : {}))(promoLifts(world)), ...(world.townMemory ? { townMemory: true as const } : {}), ...(world.settledMemory && world.settledMemory.booker !== false ? { settledMemory: true as const } : {}), ...(world.styleFit ? { styleFit: true as const } : {}), ...(world.repeatRules ? { repeatRules: world.repeatRules } : {}), ...(world.career?.draw ? { draw: world.career.draw } : {}), ...(world.nightRules ? { nightRules: world.nightRules } : {}), ...leaningView(world, cal), ...finishesView(world, cal.week) };
+  return { calendar: cal, roster, pairs, booker: g, ...(world.saturdays ? { saturdays: world.saturdays } : {}), ...(style ? { style } : {}), ...(rosterStyle ? { rosterStyle } : {}), ...(world.premises ? { premises: true as const } : {}), ...(world.feuds ? { feuds: true as const, feuding } : {}), ...(world.promos ? { promos: true as const } : {}), ...((e) => (e ? { promoEnds: e } : {}))(promoLifts(world)), ...(world.townMemory ? { townMemory: true as const } : {}), ...(world.settledMemory && world.settledMemory.booker !== false ? { settledMemory: true as const } : {}), ...(world.styleFit ? { styleFit: true as const } : {}), ...(world.repeatRules ? { repeatRules: world.repeatRules } : {}), ...(world.career?.draw ? { draw: world.career.draw } : {}), ...(world.nightRules ? { nightRules: world.nightRules } : {}), ...leaningView(world, cal), ...airView(world, roster.map((r) => r.id), (id) => idx.get(estimateKey(bookerId, id, 'storytelling'))?.nObs ?? 0), ...finishesView(world, cal.week) };
 }
+
+/** The office's own read of a wrestler's Talk as it stands between weeks (I439), the one its roster shows. Null: it hasn't read them. */
+export function officeTalk(world: Pick<World, 'promotion' | 'estimates' | 'wrestlers'>, id: string): number | null {
+  const owner = world.promotion?.staff.owner, w = world.wrestlers[id];
+  const key = owner && estimateKey(owner.id, id, 'storytelling'), read = world.estimates.find((r) => r.key === key);
+  return owner && read && w ? estimateValue(w.grades.storytelling.value, read, owner.grades.talentEvaluation / 100) : null;
+}
+
+/** The broadcast's part of the booker's view (I439): empty without its rules or a deal. `seen`: how much of them the booker has seen. */
+export function airView(world: World, ids: readonly string[], seen: (id: string) => number): Pick<BookerView, 'presence' | 'talkDoubt' | 'sold'> {
+  if (!world.tvRules || !world.tv) return {};
+  const sold = soldFor(world.tv, world.week + 1);
+  const skill = (world.promotion?.staff.booker.grades.talentEvaluation ?? 0) / 100, reads = ids.flatMap((id) => { const r = presenceRead(world, id); return r ? [[id, r] as const] : []; });
+  return { presence: Object.freeze(Object.fromEntries(reads)), talkDoubt: Object.freeze(Object.fromEntries(ids.map((id) => [id, estimateSigma(skill, seen(id)) / 100]))), ...(sold ? { sold } : {}) };
+}
+
+/** The two a broadcast sold a week's big Saturday on (I439). */
+export const soldFor = (tv: Pick<Television, 'waiting'> | undefined, week: number): readonly [string, string] | undefined => tv?.waiting?.find((w) => w.kind === 'sold' && w.week === week)?.pair;
 
 /** The finishes rules' part of the booker's view (D207): empty without them. */
 export function finishesView(world: Pick<World, 'finishes' | 'identity' | 'promotion'>, week: number): Pick<BookerView, 'finishes' | 'seed' | 'stipFresh'> {

@@ -190,7 +190,7 @@ export function networkDeal(offer: NetworkOffer, week: number, before?: Televisi
   const from = week + 1, until = from + offer.weeks - 1;
   const network: NetworkTerms = Object.freeze({ id: offer.id, name: offer.name, stations: offer.stations, slot: offer.slot, weeks: offer.weeks });
   const deal = openTelevision({ station: networkStation(offer), offered: week, from, review: from, decide: from, until, production: offer.production, pilotFee: offer.fee, fee: offer.fee });
-  const tv: Television = Object.freeze({ ...deal, status: 'renewed' as const, recognition: before?.recognition ?? deal.recognition, network });
+  const tv: Television = Object.freeze({ ...deal, status: 'renewed' as const, recognition: before?.recognition ?? deal.recognition, network, ...(before?.waiting ? { waiting: before.waiting } : {}) });
   return presence ? withTvPresence(tv, before) : tv;
 }
 

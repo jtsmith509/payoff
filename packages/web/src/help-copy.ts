@@ -63,3 +63,21 @@ export function townsHelp(o: { give: number }): HelpSection[] {
     { title: 'Winning a town over', text: `Name a town and the booker leans its cards that way. He'll give up at most ${Math.round(100 * (1 - o.give))}% of the crowd he expects to do it. The road towns all see the same card, so what pleases one can cool another.` },
   ];
 }
+
+/**
+ * The broadcast desk's card (I439): what each reason to be on television is for, what a free match costs, and the live
+ * moment. `counts` is how many of the last broadcasts the station goes by, `need` the average it wants; `towns` is
+ * whether the towns want anything in particular in this world.
+ */
+export function airHelp(o: { station: string; counts: number; need: number; towns: boolean }): HelpSection[] {
+  const COUNT = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'];
+  return [
+    { title: 'Win the audience', text: `${o.station} looks at your last ${COUNT[o.counts] ?? o.counts} broadcasts before it renews, and wants them to average ${o.need}. In the other weeks you can spend the time on something else.` },
+    { title: 'Heat up a feud', text: 'Heat sells tickets wherever the two of them meet, and it carries over to next week.' },
+    { title: 'Make a star', text: 'Star Power stays with a wrestler and sells tickets in every town. It moves a little most weeks, and a lot when a broadcast catches fire.' },
+    { title: 'Sell a show', text: 'More people want to come to that one night. A full hall can’t hold them, but you can charge more for the seats.' },
+    ...(o.towns ? [{ title: 'Win over a town', text: 'Put on what a town loves and it warms to you, so more people come each time you’re there. It cools again if you leave it alone.' }] : []),
+    { title: 'Giving a match away', text: 'A clean win on television settles things, so the feud cools and fewer people pay to see it again. A dirty win costs half as much. A draw or a disqualification costs nothing.' },
+    { title: 'When it’s live', text: 'Now and then a show goes off the plan and you have to answer on the spot. The bold answer can catch fire or flop. The safe one comes out close to what you expected.' },
+  ];
+}

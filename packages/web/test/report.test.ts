@@ -348,6 +348,43 @@ describe('Channel 6 in the week report (D172)', () => {
   });
 });
 
+describe('what a broadcast was for, in the week report (I439)', () => {
+  const { world: six } = startChannelSix({ seed: 5, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(C) }, C);
+  const weeks: { before: World; after: World; rep: WeekReport }[] = [];
+  let w: World = Object.freeze({ ...six, tvRules: 'offers-v1' as const });
+  while (w.week < 26) { const r = play(w); weeks.push({ before: w, after: r.world, rep: weekReport(w, r) }); w = r.world; }
+  const aired = weeks.filter((x) => x.rep.tv?.episode);
+
+  it('keeps the offer with each episode, without the towns’ own record of it', () => {
+    expect(aired).toHaveLength(13);
+    for (const { after, rep } of aired) {
+      const { voices: _v, ...row } = after.tv!.episodes.at(-1)!.offer!;
+      expect(rep.tv!.offer).toEqual(row);
+      expect(rep.tv!.episode!.audience).toBe(after.tv!.episodes.at(-1)!.audience);
+      expect(tvOk(JSON.parse(JSON.stringify(rep.tv)))).toBe(true);
+    }
+    expect(weeks.find((x) => !x.rep.tv?.episode)!.rep.tv?.offer).toBeUndefined();
+  });
+
+  it('tells an earlier broadcast’s Saturday the week it comes', () => {
+    const late = weeks.filter((x) => x.rep.tv?.late);
+    expect(late.length).toBeGreaterThan(0);
+    for (const { before, after, rep } of late) for (const o of rep.tv!.late!) {
+      expect(o.tickets?.count !== undefined || o.lost).toBeTruthy();
+      const now = after.tv!.episodes.find((e) => e.week < rep.week && e.offer!.names === o.names)!, was = before.tv!.episodes.find((e) => e.week === now.week)!;
+      expect(was.offer!.tickets).not.toEqual(o.lost ? {} : o.tickets);
+    }
+  });
+
+  it('refuses a record that isn’t whole', () => {
+    const tv = aired[0]!.rep.tv!;
+    expect(tvOk({ ...tv, offer: { ...tv.offer, reason: 'money' } })).toBe(false);
+    expect(tvOk({ ...tv, offer: { ...tv.offer, hoped: [1] } })).toBe(false);
+    expect(tvOk({ ...tv, offer: { ...tv.offer, names: 'C01' } })).toBe(false);
+    expect(tvOk({ ...tv, late: [{}] })).toBe(false);
+  });
+});
+
 describe('the station\'s offer on paper (Parking lot 73)', () => {
   it('the sandbox offer: terms in 1952 words, live from the week\'s first night, an answer asked for', () => {
     const { world } = startChannelSix({ seed: 3, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(C) }, C);

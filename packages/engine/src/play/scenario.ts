@@ -481,7 +481,7 @@ export function authorCrossover(world: World): { world: World; draw: string; bre
   return { world: Object.freeze({ ...world, wrestlers: Object.freeze(wrestlers) }), draw, breakout };
 }
 
-export function startChannelSix(identity: RunIdentity, c: Constants, opts: { economy?: Economy; style?: StyleChoice; premises?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean | SettledTune; moves?: boolean; halls?: boolean | HallRate; admission?: boolean; presence?: boolean; finishes?: boolean; feuds?: boolean; promos?: boolean; promoEnds?: boolean } = {}): { world: World; scenario: ScenarioState } {
+export function startChannelSix(identity: RunIdentity, c: Constants, opts: { economy?: Economy; style?: StyleChoice; premises?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean | SettledTune; moves?: boolean; halls?: boolean | HallRate; admission?: boolean; presence?: boolean; finishes?: boolean; feuds?: boolean; promos?: boolean; promoEnds?: boolean; tvRules?: World['tvRules'] } = {}): { world: World; scenario: ScenarioState } {
   let world = generateWorld(identity, c, opts.economy ? { economy: opts.economy } : {});
   if (!world.promotion) throw new Error('startChannelSix: no promotion');
   if (world.economy) world = squareDeals(world, CHANNEL_SIX.endWeek);
@@ -505,6 +505,8 @@ export function startChannelSix(identity: RunIdentity, c: Constants, opts: { eco
   if (opts.feuds) world = withFeuds(world);
   if (opts.promos) world = withPromos(world);
   if (opts.promoEnds) world = withPromoEnds(world);
+  // The broadcast's offers (I439).
+  if (opts.tvRules) world = Object.freeze({ ...world, tvRules: opts.tvRules });
   // The Presence rules (D178 slice 2), with the two men the scenario is about.
   const crossover = opts.presence ? authorCrossover(world) : null;
   if (crossover) world = crossover.world;

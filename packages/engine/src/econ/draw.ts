@@ -79,10 +79,14 @@ export function demand(fansM: number, appeal: number, priceDollars: number, c: C
   return fansM * c.APPEAL_SCALE * Math.pow(Math.max(0, appeal), 0.8) * Math.exp(-c.LAMBDA * (priceDollars / c.PRICE_REF - 1)) * repMult;
 }
 
-/** attendance = floor(min(capacity, demand × exp(0.10 × z)))  (O22). Draws one normal. */
-export function attendanceFrom(demandM: number, capacity: number, rng: RngSource): number {
-  const z = rng.normal();
+/** attendance = floor(min(capacity, demand × exp(0.10 × z)))  (O22), on the night's luck `z`. */
+export function attendanceAt(demandM: number, capacity: number, z: number): number {
   return Math.floor(Math.min(capacity, Math.max(0, demandM) * Math.exp(0.1 * z)));
+}
+
+/** The same, drawing one normal for the night's luck. */
+export function attendanceFrom(demandM: number, capacity: number, rng: RngSource): number {
+  return attendanceAt(demandM, capacity, rng.normal());
 }
 
 /** Promotion spend in dollars for a dial (spec §5.6). */

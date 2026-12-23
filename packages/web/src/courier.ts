@@ -1,6 +1,7 @@
 /** The paper uses only the facts a reader could have known that week. */
 import { MONTH_NAMES, nightDate } from './civil';
-import { isMaskedRingName } from '@payoff/engine';
+import { isMaskedRingName, type EpisodeOffer } from '@payoff/engine';
+import type { AirSay } from './air-words';
 import { venueOf } from './bill';
 import { STORIES, type RoadStory } from './road-stories';
 import { pickIndex } from '@payoff/media';
@@ -38,6 +39,19 @@ export function majorNews(r: Pick<WeekReport, 'champ' | 'title' | 'cancelled' | 
 /** A town turning on the promotion (I418), as the paper has it. */
 export const turnNews = (town: string, turn: 'hot' | 'cold', promotion: string): string => (turn === 'hot'
   ? `There's no hotter ticket in ${town} than ${promotion}.` : `${town} has lost its taste for ${promotion}.`);
+
+/** A broadcast everybody's talking about (I439): who it was, and where they saw it. */
+export function airNews(o: EpisodeOffer, station: string, i: AirSay): string | null {
+  if (o.result !== 'fire') return null;
+  const who = o.names.map(i.nameOf).join(' and '), star = o.names[0]!;
+  switch (o.reason) {
+    case 'audience': return `Nobody was answering the door. They were all watching ${who} on ${station}.`;
+    case 'feud': return `Everybody has picked a side since ${who} were on ${station}.`;
+    case 'star': return `Everybody’s talking about ${i.nameOf(star)}, and most of them only met ${i.pro(star).him} on ${station}.`;
+    case 'show': return `There was a line at the box office the morning after ${who} were on ${station}.`;
+    case 'town': return `${i.townName(o.townId!)} is still talking about ${who} on ${station}.`;
+  }
+}
 
 /** A repeated match ID can stand for several different pairings after a substitution. */
 export function samePair(a: MatchLine, b: MatchLine): boolean {

@@ -1,5 +1,6 @@
 /** The office's dated file. Read only actual bills, published decisions, title lineage and roster notices. */
 import { calendarWeek, experienceBand, type Championship, type SimEvent, type Weekday } from '@payoff/engine';
+import { wentText } from './air-words';
 import { dateLong, nightDate, weekSpan } from './civil';
 import type { MatchLine, WeekReport } from './report';
 import type { Difficulty } from './save';
@@ -36,6 +37,8 @@ interface FileInput {
   /** The current running feud and public experience can predate our first saved card. */
   rival?: string;
   careerMatches?: number;
+  /** For whoever was on television with them. */
+  nameOf?: (id: string) => string;
 }
 interface Highlight { date: string; text: string }
 interface Appearance {
@@ -104,6 +107,9 @@ export function careerFile(input: FileInput): {
       add(r.week, gone && event.kind === 'hire' ? 'Rejoined the promotion' : notices[event.kind]);
       notice = event.kind;
     }
+    // A broadcast that caught fire (I439): it's taped at the road's first night.
+    const went = r.tv?.offer && input.nameOf ? wentText(r.tv.offer, id, r.tv.station, input.nameOf) : null;
+    if (went) add(r.week, went, r.nights.find((n) => n.kind === 'loop')?.day);
     for (const n of r.nights) for (const bout of n.matches) {
       const side = bout.ids ? bout.ids.indexOf(id) : [bout.a, bout.b].indexOf(name);
       if (side < 0) continue;
