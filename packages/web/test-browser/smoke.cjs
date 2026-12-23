@@ -1249,6 +1249,27 @@ async function pickPrice(page, sel, value) {
   }
   throw new Error(`pickPrice: ${sel} never reached ${value}`);
 }
+/** Stable alphabetical fixtures, independent of the order of Star Power on screen. */
+async function wallIds(page, skip = []) {
+  return page.$$eval('.ww-face', (els, no) => els.filter(el => !el.dataset.reason && !el.dataset.held && !no.includes(el.value))
+    .sort((a, b) => a.dataset.name.localeCompare(b.dataset.name)).map(el => el.value), skip);
+}
+/** Exercise the same choices as a player. Replacing the first of a booked pair keeps its opponent. */
+async function wallPick(page, side, id) {
+  if (await page.raw.$('#change-feud')) await page.raw.click('#change-feud');
+  const click = selector => page.raw.click(selector, { timeout: 5000 });
+  if (side === 'b') {
+    await click('#wall-face-' + id);
+    await click('#wall-book');
+    return;
+  }
+  const other = await page.locator('#wrestler-wall').getAttribute('data-second');
+  if (await page.raw.$('#wall-reset')) await click('#wall-reset');
+  await click('#wall-face-' + id);
+  await click('#wall-pick');
+  if (side === 'replace' && other) await wallPick(page, 'b', other);
+}
+
 async function buildLoop(page) {
   await page.waitForSelector('#build-loop, #book-main, #loop-card.builder, #call-book-all', { timeout: 60000 });
   // A week that opens on the call (BACKLOG 78): "Book every bout myself" starts the build, as "Book the main event" did.
@@ -2422,8 +2443,8 @@ async function roadSaturday(page) {
     // One wrestler picked: the booker finds his opponent.
     await buildLoop(page);
     await page.click('#pick-wrestlers');
-    const first = await page.$$eval('#bout-a option', (os) => os.find((o) => o.value && !o.disabled).value);
-    await page.selectOption('#bout-a', first);
+    const first = (await wallIds(page))[0];
+    await wallPick(page, 'a', first);
     const why = await page.textContent('#lock-why');
     await page.click('#complete-card');
     await page.waitForSelector('#loop-card .bout');
@@ -5863,12 +5884,14 @@ async function roadSaturday(page) {
     check(pairs.length > 0 && crossed.length === 0 && pairs.some(([a]) => div(a) === 'women'), `the matchups table offers only pairs within a division (${pairs.length} pairs, ${crossed.length} crossed)`);
     // The bout picker: a woman chosen, the men are greyed out and say why.
     await page.click('#pick-wrestlers');
-    await page.selectOption('#bout-a', woman);
-    const opts = await page.$$eval('#bout-b option', (os) => os.filter((o) => o.value).map((o) => ({ v: o.value, d: o.disabled, t: o.textContent })));
-    const menOpts = opts.filter((o) => div(o.v) === 'men'), womenOpts = opts.filter((o) => div(o.v) === 'women' && o.v !== woman);
-    const note = await page.textContent('#bout-division');
-    check(menOpts.length > 0 && menOpts.every((o) => o.d && /men's division/.test(o.t)) && womenOpts.some((o) => !o.d) && /Bouts stay within a division/.test(note),
-      `the bout picker greys out the other division with the reason (${note.trim().slice(0, 70)})`);
+    await wallPick(page, 'a', woman);
+    const opts = await page.$$eval('.ww-face', os => os.map(o => ({ v: o.value, why: o.dataset.reason })));
+    const menOpts = opts.filter(o => div(o.v) === 'men'), womenOpts = opts.filter(o => div(o.v) === 'women' && o.v !== woman);
+    await page.click('#wall-face-' + menOpts[0].v);
+    const note = await page.textContent('#wall-unavailable');
+    check(menOpts.every(o => /men's division/i.test(o.why)) && womenOpts.some(o => !o.why)
+      && /men's division/i.test(note) && !!await page.$('.ww-right .ww-stat') && !await page.$('#wall-book'),
+      'A woman can only face another woman. The other division stays open for inspection');
     await page.click('#complete-card');
     await page.waitForSelector('#loop-card .bout');
     const draft = (await saved(page)).draft.value.loop.matches;
@@ -9803,8 +9826,8 @@ async function roadSaturday(page) {
       if (!(await page.$('#big-card.builder'))) { if (await page.$('#build-big')) await page.click('#build-big'); else if (await page.$('#book-main')) await page.click('#book-main'); }
       await page.waitForSelector('#bout-title');
       await page.click('#pick-wrestlers');
-      await page.selectOption('#bout-a', winner);
-      await page.selectOption('#bout-b', loser);
+      await wallPick(page, 'a', winner);
+      await wallPick(page, 'b', loser);
       await page.click(`#winner-${winner}`);
       if (await page.$('#change-finish')) await page.click('#change-finish');
       await page.click(`#finish-${finish}`);
@@ -12352,9 +12375,9 @@ async function roadSaturday(page) {
       // 5. A new main event (p2's speaker against another) takes the opener's pairing off the card: p2 needs a place.
       await buildLoop(page);
       await page.click('#pick-wrestlers');
-      await page.selectOption('#bout-a', p2speaker);
-      const other = await page.$$eval('#bout-b option', (os, no) => os.find((x) => x.value && !x.disabled && !no.includes(x.value))?.value, opener.who);
-      await page.selectOption('#bout-b', other);
+      await wallPick(page, 'a', p2speaker);
+      const other = (await wallIds(page, opener.who))[0];
+      await wallPick(page, 'b', other);
       await page.click('#complete-card');
       await page.waitForSelector('#loop-card .bout');
       out.drop = { need: await page.textContent(`#loop-promo-${p2}-need`).catch(() => ''), status: await page.textContent('#card-status').catch(() => ''), held: await runHeld(page) };
@@ -15852,13 +15875,14 @@ async function roadSaturday(page) {
     const eligible = { feud, call: !!(await page.$('#feud-call')), note: !!(await page.$('#no-blowoff')) };
     await page.click('#change-feud');
     await page.click('#pick-wrestlers');
-    const a = await page.$$eval('#bout-a option', (os) => os.find((o) => o.value && !o.disabled)?.value);
-    await page.selectOption('#bout-a', a);
-    const bs = await page.$$eval('#bout-b option', (os, x) => os.filter((o) => o.value && !o.disabled && o.value !== x).map((o) => o.value), a);
+    const a = (await wallIds(page))[0];
+    await wallPick(page, 'a', a);
+    const bs = await wallIds(page);
     let none = null;
     for (const b of bs) {
-      const preview = await page.locator(`#bout-b option[value="${b}"]`).textContent();
-      await page.selectOption('#bout-b', b);
+      if (await page.$('#change-feud')) await page.click('#change-feud');
+      const preview = await page.locator('#wall-face-' + b).getAttribute('aria-label');
+      await wallPick(page, 'b', b);
       await page.waitForSelector('#bout-feud');
       const line = (await page.textContent('#bout-feud')).trim();
       if (/^(A new pairing|A rematch, no feud)/.test(line)) {
@@ -16282,10 +16306,10 @@ async function roadSaturday(page) {
     await page.click('#confirm-owner');
     await buildLoop(page);
     await page.click('#pick-wrestlers');
-    const a = await page.$$eval('#bout-a option', (os) => os.find((o) => o.value && !o.disabled)?.value);
-    await page.selectOption('#bout-a', a);
-    const b = await page.$$eval('#bout-b option', (os, x) => os.find((o) => o.value && !o.disabled && o.value !== x)?.value, a);
-    await page.selectOption('#bout-b', b);
+    const a = (await wallIds(page))[0];
+    await wallPick(page, 'a', a);
+    const b = (await wallIds(page))[0];
+    await wallPick(page, 'b', b);
     await page.waitForSelector('#finish-draw');
     const before = await page.evaluate(() => ({ winner: !!document.querySelector('#step-winner [aria-pressed="true"]'), lock: document.querySelector('#lock-bout')?.disabled ?? null }));
     await page.click('#finish-draw');
@@ -16552,10 +16576,10 @@ async function roadSaturday(page) {
       const booker = [...(cb?.slots?.[0]?.wrestlers ?? [])];
       await buildLoop(page);
       await page.click('#pick-wrestlers');
-      const a = await page.$$eval('#bout-a option', (os, no) => os.find((o) => o.value && !o.disabled && !no.includes(o.value))?.value, booker);
-      await page.selectOption('#bout-a', a);
-      const b = await page.$$eval('#bout-b option', (os, no) => os.find((o) => o.value && !o.disabled && !no.includes(o.value))?.value, [...booker, a]);
-      await page.selectOption('#bout-b', b);
+      const a = (await wallIds(page, booker))[0];
+      await wallPick(page, 'a', a);
+      const b = (await wallIds(page, [...booker, a]))[0];
+      await wallPick(page, 'b', b);
       await page.waitForSelector('#finish-draw');
       await page.click('#finish-draw');
       await page.waitForTimeout(200);
@@ -16599,10 +16623,10 @@ async function roadSaturday(page) {
       await page.waitForSelector('#call-lock', { timeout: 60000 });
       await buildLoop(page);
       await page.click('#pick-wrestlers');
-      const a = await page.$$eval('#bout-a option', (os, no) => os.find((o) => o.value && !o.disabled && !no.includes(o.value))?.value, booker);
-      await page.selectOption('#bout-a', a);
-      const b = await page.$$eval('#bout-b option', (os, no) => os.find((o) => o.value && !o.disabled && !no.includes(o.value))?.value, [...booker, a]);
-      await page.selectOption('#bout-b', b);
+      const a = (await wallIds(page, booker))[0];
+      await wallPick(page, 'a', a);
+      const b = (await wallIds(page, [...booker, a]))[0];
+      await wallPick(page, 'b', b);
       await page.waitForTimeout(300);
       const s1 = await saved(page), slot = s1.build?.loop?.slots?.[0] ?? null;
       await toWeek(page);
@@ -17219,10 +17243,10 @@ async function roadSaturday(page) {
     await page.raw.waitForSelector('#bout-title', { timeout: 10000 });
     await openList(page);
     if (await page.raw.$('#pick-wrestlers')) await page.raw.click('#pick-wrestlers');
-    const pair = await page.$$eval('#bout-a option', (os) => os.filter((o) => o.value && !o.disabled).map((o) => o.value));
-    await page.selectOption('#bout-a', pair[0]);
-    const other = await page.$$eval('#bout-b option', (os) => os.filter((o) => o.value && !o.disabled).map((o) => o.value));
-    await page.selectOption('#bout-b', other[0]);
+    const pair = await wallIds(page);
+    await wallPick(page, 'a', pair[0]);
+    const other = await wallIds(page);
+    await wallPick(page, 'b', other[0]);
     await page.waitForTimeout(200);
     const lock = await page.evaluate(() => { const w = document.getElementById('why-lock-bout'), b = document.getElementById('lock-bout'), r = w?.getBoundingClientRect();
       return { text: w?.textContent?.trim() ?? '', seen: !!r && r.height > 2 && !w.closest('.sr'), described: (b?.getAttribute('aria-describedby') ?? '').includes('why-lock-bout'), disabled: !!b?.disabled, link: !!w?.querySelector('button') }; });
@@ -18454,12 +18478,10 @@ async function roadSaturday(page) {
     const pickPair = async (a, b) => {
       if (await page.raw.$('#change-feud')) { await page.raw.click('#change-feud'); await page.waitForTimeout(200); }
       if (await page.raw.$('#pick-wrestlers')) await page.raw.click('#pick-wrestlers');
-      await page.raw.waitForSelector('#bout-a', { timeout: 10000 });
-      const va = await page.evaluate((n) => [...document.querySelectorAll('#bout-a option')].find((o) => o.value && o.textContent.includes(n))?.value ?? null, a);
-      if (va) await page.selectOption('#bout-a', va);
-      await page.waitForTimeout(150);
-      const vb = await page.evaluate((n) => [...document.querySelectorAll('#bout-b option')].find((o) => o.value && o.textContent.includes(n))?.value ?? null, b);
-      if (vb) await page.selectOption('#bout-b', vb);
+      const find = name => page.$$eval('.ww-face', (els, n) => els.find(el => el.dataset.name.includes(n))?.value, name);
+      const va = await find(a), vb = await find(b);
+      if (va) await wallPick(page, 'a', va);
+      if (vb) await wallPick(page, 'b', vb);
       await page.waitForTimeout(250);
       return !!(va && vb);
     };
@@ -21328,10 +21350,10 @@ async function roadSaturday(page) {
       await page.click('#call-book-all');
       await lesson('Pick two wrestlers.', 'pick-wrestlers');
       await page.click('#pick-wrestlers');
-      await lesson('Pick two wrestlers.', 'bout-a');
-      const first = await page.$$eval('#bout-a option', os => os.find(o => o.value && !o.disabled).value);
-      await page.selectOption('#bout-a', first);
-      await lesson('Pick an opponent.', 'bout-b');
+      await lesson('Pick two wrestlers.', 'wrestler-wall');
+      const first = (await wallIds(page))[0];
+      await wallPick(page, 'a', first);
+      await lesson('Pick an opponent.', 'wrestler-wall');
       await page.click('#pick-feuds');
       await lesson('Pick an opponent.', 'pick-wrestlers');
       await page.click('#quick-picks button[id^="quick-book-"]');
@@ -22682,7 +22704,7 @@ async function roadSaturday(page) {
     await page.click('#book-next');
     await page.click('#pick-wrestlers');
     const roster = (await saved(page)).world.wrestlers;
-    const ids = await page.$$eval('#bout-a option', opts => opts.filter(o => o.value && !o.disabled).map(o => o.value));
+    const ids = await wallIds(page);
     const [a, b] = ids.filter(id => roster[id].alignment === 'face'), heel = ids.find(id => roster[id].alignment === 'heel');
     const issues = [];
     if (roster[a].name !== 'Hank Rourke' || roster[b].name !== 'Ken Harlan') issues.push('playtest pair');
@@ -22697,8 +22719,8 @@ async function roadSaturday(page) {
       if (!view?.visible || !text.test(view.text)) issues.push([step, view]);
     };
     const same = /Two faces in the fifth bout/;
-    await page.selectOption('#bout-a', a);
-    await page.selectOption('#bout-b', b);
+    await wallPick(page, 'a', a);
+    await wallPick(page, 'b', b);
     await visible('pair', same);
     await page.click('#winner-' + a);
     await visible('winner', same);
@@ -22732,7 +22754,7 @@ async function roadSaturday(page) {
       }
     }
     if (await page.isDisabled('#lock-bout')) issues.push('advice blocked the lock');
-    await page.selectOption('#bout-b', heel);
+    await wallPick(page, 'b', heel);
     if (same.test(await page.innerText('.bout-editor'))) issues.push('stale pairing');
     await page.click('#winner-' + a);
     await page.click('#finish-clean');
@@ -22887,19 +22909,26 @@ async function roadSaturday(page) {
       await hide.click();
       if (await page.locator('#matchups-chip-same').count() || await rows.count() < 25) issues.push('same side filter');
       await page.click('#pick-wrestlers');
-      await page.selectOption('#bout-a', a);
-      const opponent = page.locator('#bout-b option[value="' + b + '"]');
-      if (await opponent.count() || await page.inputValue('#bout-a') !== a) issues.push('opponent');
-      await show.click();
-      if (!(await opponent.textContent()).includes('Two faces')) issues.push('opponent preview');
-      await hide.click();
+      await wallPick(page, 'a', a);
+      const opponent = page.locator('#wall-face-' + b);
+      if (await hide.count() || !await opponent.count() || !await page.$('#wall-face-' + a + '[data-held]')) issues.push('opponent');
+      await opponent.click();
+      if (!(await page.textContent('#wall-warning')).includes('Two faces')) issues.push('opponent preview');
       await page.click('#suggest-bout');
-      if (await page.inputValue('#bout-a') !== a || !await page.inputValue('#bout-b') || await page.locator('#bout-warnings .booking-warn').count()) issues.push('suggest around held wrestler');
+      const chosen = await page.$$eval('.face-off [data-wrestler]', els => els.map(e => e.dataset.wrestler));
+      if (chosen[0] !== a || !chosen[1] || await page.locator('#bout-warnings .booking-warn').count()) issues.push('suggest around held wrestler');
       await page.click('#lock-bout');
       if (await page.$('#book-next')) await page.click('#book-next');
+      const reserved = page.locator('#wall-face-' + a);
+      if (!await reserved.getAttribute('data-reason')) issues.push('reserved opponent');
+      await reserved.click();
+      if (await page.$('#wall-pick') || !await page.$('.ww-left .ww-stat')) issues.push('reserved stats');
+      await page.click('#wall-change');
+      if (!await page.$('#slot-0-edit:focus')) issues.push('reserved link');
+      await page.click('#pick-feuds');
       if (!await hide.isChecked() || !await page.$('#slot-0-edit')) issues.push('next bout');
     }
-    check(!issues.length && !errors.length, `The warning filter covers suggestions, Matchups and opponents, keeps focus and carries to the next bout (${issues}, ${errors})`);
+    check(!issues.length && !errors.length, `The filter stays on Matchups. Every opponent remains visible and a reserved face links to Change (${issues}, ${errors})`);
     await ctx.close();
   }
 
@@ -22943,18 +22972,18 @@ async function roadSaturday(page) {
           || !await page.isDisabled('#suggest-bout') || !(await page.locator('.mu-filter').textContent()).includes('78 hidden')) issues.push([colorScheme, width, fits, usable]);
         await show.click();
       }
+      await hide.click();
       await page.click('#pick-wrestlers');
-      await page.selectOption('#bout-a', b);
-      const opponent = page.locator('#bout-b option[value="' + a + '"]');
-      if (!right(await opponent.textContent())) issues.push('reverse preview');
-      await hide.click();
-      if (await opponent.count() || await page.inputValue('#bout-a') !== b) issues.push('reverse hidden');
-      await show.click();
-      await page.selectOption('#bout-b', a);
-      await hide.click();
+      await wallPick(page, 'a', b);
+      const opponent = page.locator('#wall-face-' + a);
+      if (!right(await opponent.getAttribute('aria-label')) || !await opponent.locator('.ww-flag').count() || await hide.count()) issues.push('reverse preview');
+      await opponent.click();
+      if (!right(await page.textContent('#wall-warning'))) issues.push('reverse warning');
+      await page.click('#wall-book');
+      const chosen = await page.$$eval('.face-off [data-wrestler]', els => els.map(e => e.dataset.wrestler));
       const line = await page.textContent('#bout-settled');
       if (!line.includes('Settled 2 weeks ago') || (difficulty === 'hard' ? line.includes('%') : !line.includes('48% less'))
-        || await page.inputValue('#bout-a') !== b || await page.inputValue('#bout-b') !== a) issues.push('deliberate rematch');
+        || chosen.join() !== [b, a].join()) issues.push('deliberate rematch');
     }
     check(!issues.length && !errors.length, `${difficulty}: a settled rematch is marked before the pick and Show all restores it even with every pair hidden (${JSON.stringify(issues)}, ${errors})`);
     await ctx.close();
@@ -24698,13 +24727,13 @@ async function roadSaturday(page) {
       await r.click('#call-change');
       if (await r.$('#change-feud')) await r.click('#change-feud');
       await r.click('#pick-wrestlers');
-      await page.selectOption('#bout-b', hiring, { timeout: 5000 });
+      await wallPick(page, 'b', hiring);
       const newPair = await names();
       check(newPair.join() === [pair[0], hiring].join() && (await met()).join() === hiring && (await saved(page)).answers.owner.hire === hiring,
         'Only the new signing gets an introduction when the opponent changes in territory ' + territory);
-      await page.selectOption('#bout-b', pair[1]);
+      await wallPick(page, 'b', pair[1]);
       const clear = !await r.$('#booking-intro');
-      await page.selectOption('#bout-b', hiring);
+      await wallPick(page, 'b', hiring);
       check(clear && !await r.$('#booking-intro') && !errors.length, 'Neither pairing repeats its introductions in territory ' + territory + ' (' + errors + ')');
       await ctx.close();
     }
@@ -24730,8 +24759,8 @@ async function roadSaturday(page) {
     await page.raw.click('#call-change');
     if (await page.raw.$('#change-feud')) await page.raw.click('#change-feud');
     await page.raw.click('#pick-wrestlers');
-    const other = await page.$eval('#bout-a', el => el.value);
-    await page.selectOption('#bout-b', pair[0], { timeout: 5000 });
+    const other = await page.locator('#wrestler-wall').getAttribute('data-first');
+    await wallPick(page, 'b', pair[0]);
     const update = await page.evaluate(() => ({
       met: [...document.querySelectorAll('[data-introduce]')].map(x => x.dataset.introduce),
       text: document.querySelector('#booking-intro')?.textContent ?? '',
@@ -24739,9 +24768,9 @@ async function roadSaturday(page) {
     check(results.length === 5 && results.every(x => x.upset && x.winnerId === pair[0]) && update.met.join() === pair[0]
       && /upset over Otto Rourke/.test(update.text) && /Tully/.test(update.text),
       'Five wins over Rourke give Logan one short update about facing Tully (' + update.text + ')');
-    await page.selectOption('#bout-a', pair[1], { timeout: 5000 });
+    await wallPick(page, 'replace', pair[1]);
     const quiet = !await page.raw.$('#booking-intro');
-    await page.selectOption('#bout-a', other);
+    await wallPick(page, 'replace', other);
     check(quiet && !await page.raw.$('#booking-intro') && !errors.length,
       'The rematch and a second look at the new booking stay quiet (' + errors + ')');
     await ctx.close();
@@ -25090,12 +25119,13 @@ async function roadSaturday(page) {
     await r.click('#call-change');
     if (await r.$('#change-feud')) await r.click('#change-feud');
     await r.click('#pick-wrestlers');
-    if (!selected.includes(champion)) await page.selectOption('#bout-b', champion, { timeout: 5000 });
+    if (!selected.includes(champion)) await wallPick(page, 'b', champion);
     const update = first || await news();
-    const slot = selected[0] === champion ? '#bout-a' : '#bout-b';
-    const sub = await page.$eval(slot, el => [...el.options].find(x => x.value && !x.selected && !x.disabled)?.value);
-    await page.selectOption(slot, sub);
-    await page.selectOption(slot, champion);
+    const slot = selected[0] === champion ? 'replace' : 'b';
+    if (await r.$('#change-feud')) await r.click('#change-feud');
+    const [sub] = await wallIds(page, [champion, ...selected]);
+    await wallPick(page, slot, sub);
+    await wallPick(page, slot, champion);
     check(/Won the championship/.test(update) && !(await news()) && !errors.length, 'The new champion gets one booking update, even after changing the pairing (' + errors + ')');
     await page.click('#tab-roster');
     await page.click('#roster-board button.name[data-wrestler="' + champion + '"]');
@@ -29142,6 +29172,152 @@ async function roadSaturday(page) {
       await ctx.close();
     }
   }
+  // 940. Compare the very same row, including the booker's length, with a four-click booking from the wall.
+  for (const difficulty of ['easy', 'normal', 'hard']) {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-road-to-december');
+    await page.click('#difficulty-' + (difficulty === 'normal' ? 'standard' : difficulty));
+    await page.click('#advanced summary');
+    await page.fill('#seed', '2');
+    await page.click('#start-scenario, #start-promotion');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    await buildLoop(page);
+    const [a, b, stars] = await page.$eval('#matchups tbody tr', tr => [
+      ...tr.querySelector('button[id^="match-"]').id.split('-').slice(1), tr.querySelector('.mu-stars')?.textContent,
+    ]);
+    await page.click('#pick-wrestlers');
+    const issues = [];
+    await page.click('#wall-face-' + b);
+    await page.click('#wall-pick');
+    const other = page.locator('#wall-face-' + a);
+    const label = await other.getAttribute('aria-label');
+    if (!label.includes('Star Power') || !/Face|Heel/.test(label)) issues.push('label');
+    await other.click();
+    if (difficulty === 'hard') {
+      if (await page.$('#wall-stars, .ww-choice') || await page.$eval('#wrestler-wall', el => el.outerHTML.includes('★'))) issues.push('projection on Hard');
+    } else if (!stars || !label.includes(stars) || await other.locator('.ww-mark').textContent() !== stars
+      || await page.textContent('#wall-stars') !== stars || await page.locator('.ww-choice').count() !== 1) issues.push(['projection', label, stars]);
+    await page.click('#wall-book');
+    const names = await page.$$eval('.face-off [data-wrestler]', els => els.map(el => el.dataset.wrestler));
+    if (names.join() !== [b, a].join() || await page.$('#wrestler-wall') || !await page.$('#step-winner')) issues.push('booking');
+    await page.click('#change-feud');
+    await page.click('#wall-reset');
+    if (await page.$('#wall-pick, #wall-book, .ww-info')) issues.push('reset');
+    check(!issues.length && !errors.length, difficulty + ' shows exactly the Matchups rating, books the chosen order in four clicks and reopens (' + JSON.stringify(issues) + ', ' + errors + ')');
+    await ctx.close();
+  }
+
+  // 941. One tab stop for the whole roster. A look is local, a first pick survives, and the other corner can be compared.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await newRun(page, 2);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const g = await saved(page);
+    const away = g.world.promotion.roster.find(id => g.world.wrestlers[id].status === 'active');
+    Object.assign(g.world.wrestlers[away], { status: 'away', awayWeeksLeft: 3 });
+    await page.evaluate(data => localStorage.setItem('payoff-road-to-december', JSON.stringify(data)), g);
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    await buildLoop(page);
+    await page.click('#pick-wrestlers');
+    await page.click('#wall-face-' + away);
+    const issues = [];
+    if (!/away/i.test(await page.textContent('#wall-unavailable')) || !await page.$('.ww-left .ww-stat') || await page.$('#wall-pick')) issues.push('away');
+    await page.click('#wall-reset');
+    const ids = await page.$$eval('.ww-face', els => els.map(el => el.value));
+    const key = k => page.keyboard.press(k);
+    const focused = () => page.evaluate(() => document.activeElement.id);
+    await page.locator('#pick-wrestlers').focus();
+    await key('Tab');
+    if (await focused() !== 'wall-face-' + ids[0]) issues.push('tab');
+    await key('ArrowRight');
+    if (await focused() !== 'wall-face-' + ids[1]) issues.push('right');
+    if (ids[1] === away) await key('ArrowRight');
+    const first = await focused();
+    await key('Enter');
+    await key('Enter');
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#bout-title');
+    if (!await page.$('#' + first + '[data-held]')) issues.push('kept pick');
+    for (const width of [1440, 320, 390, 430]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.waitForTimeout(200);
+      const fits = await page.evaluate(n => {
+        const grid = document.querySelector('.ww-grid');
+        return grid && getComputedStyle(grid).gridTemplateColumns.split(' ').length === n &&
+          document.querySelectorAll('.ww-face[tabindex="0"]').length === 1 && document.documentElement.scrollWidth <= window.innerWidth &&
+          [...document.querySelectorAll('#wrestler-wall button')].every(el => {
+            const r = el.getBoundingClientRect();
+            return r.width >= 44 && r.height >= 44 && r.left >= 0 && r.right <= window.innerWidth;
+          });
+      }, width === 1440 ? 10 : 4);
+      if (!fits) issues.push(width);
+    }
+    await page.locator('#' + first).focus();
+    await key('ArrowDown');
+    if (await focused() !== 'wall-face-' + ids[ids.indexOf(first.slice('wall-face-'.length)) + 4]) issues.push('down');
+    if (await focused() === 'wall-face-' + away) await key('ArrowRight');
+    await key('Enter');
+    if (await focused() !== 'wall-book') issues.push('book focus');
+    await key('Enter');
+    check(!issues.length && !errors.length && !!await page.$('#step-winner'), 'A kept pick survives a reload. Keys reach both corners, every face fits and an absent wrestler can only be inspected (' + JSON.stringify(issues) + ', ' + errors + ')');
+    await ctx.close();
+  }
+
+  // 942. No paint files beside the lite game.
+  await withLitePage(browser, async (page, errors) => {
+    await newRun(page, 2);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    await buildLoop(page);
+    await page.click('#pick-wrestlers');
+    const [a, b] = await wallIds(page);
+    await wallPick(page, 'a', a);
+    const drawn = await page.$('.ww-bust .fo-drawn svg') && !await page.$('.ww-grid image, .ww-bust img');
+    await wallPick(page, 'b', b);
+    check(drawn && !!await page.$('#step-winner') && !errors.length, 'The lite game books a pair with drawn portraits (' + errors + ')');
+  });
+
+  // 943. Injuries take effect during a show, after the cards have been picked. Exercise that unavailable state
+  // directly on the wall without manufacturing an illegal save or making the engine accept a different pairing.
+  {
+    const ctx = await browser.newContext();
+    const page = await ctx.newPage();
+    const { outputFiles } = require('esbuild').buildSync({
+      entryPoints: [path.join(__dirname, '../src/wrestler-wall.ts')], bundle: true, globalName: 'Wall', write: false,
+    });
+    await page.addScriptTag({ content: outputFiles[0].text });
+    const inspect = await page.evaluate(() => {
+      const p = { group: '', side: 'Heel', style: 'Brawler', age: 29, power: 520, ring: 'C', talk: 'A', look: 'B', feud: null };
+      const image = () => document.createElement('span');
+      let picks = 0;
+      const record = () => { picks++; };
+      return [undefined, 'a'].every(first => {
+        const wall = globalThis.Wall.wrestlerWall({ first, motion: false, head: image, bust: image, pick: record, book: record, reset: record,
+          people: [{ ...p, id: 'a', name: 'Lefty Logan' }, { ...p, id: 'b', name: 'Sam Hale', unavailable: 'Hurt' }] });
+        document.body.replaceChildren(wall);
+        const tile = document.getElementById('wall-face-b');
+        tile.click();
+        tile.click();
+        return tile.getAttribute('aria-label').includes('Hurt') && tile.dataset.reason === 'Hurt' &&
+          wall.querySelector('#wall-unavailable').textContent === 'Hurt' && wall.querySelector(first ? '.ww-right .ww-stat' : '.ww-left .ww-stat')
+          && !wall.querySelector('#wall-pick, #wall-book') && !picks;
+      });
+    });
+    check(inspect, 'A hurt wrestler can be inspected on either side and cannot be picked even on a second click');
+    await ctx.close();
+  }
+
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

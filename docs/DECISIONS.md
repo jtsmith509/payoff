@@ -5988,6 +5988,14 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 - *Size.* With the draft file (I409), the page goes from 2,894,464 to 2,897,765 bytes, the hosted page from 2,897,359 to 2,900,660. Loop Home starts the car (6,560 bytes) and beam (5,710) alongside the road, 12,270 extra bytes on a fresh visit to that screen. December already uses the 70,588-byte winter base in place of the ordinary road (I405). No extra art loads on the title screen.
 - *Checks.* `portrait-load`, `scene-load`, `flash-plan`, `show-play` and `finish-load` cover waiting, failure, reuse and the opening deadline. Browser checks 720–739 hold files across play and repeat visits, inspect the frames, follow the live canvas and check both Motion settings. Checks 73, 171, 188, 431–433, 502, 504–505, 540–541, 543–544 and 560 now distinguish waiting, optional movement and confirmed failure.
 
+**I425 (2026-12-23). Pick wrestlers from a wall of faces (Version 292).** Q21, page only. The road and Saturday builders share one wall. Book a Feud, the simulation, the legal pairings and saved picks are unchanged.
+
+- Group the whole roster by division and sort by Star Power. Use the small painted heads for the grid and the larger busts in the corners. The lite copy draws both. A look is temporary. Pick or a second press keeps one wrestler in the existing slot. Booking folds the wall and returns to the bout steps. Change wrestlers opens the pair again.
+- Keep unavailable wrestlers readable and inspectable. Give the reason in place of the action, including a link to Change on another slot. Leave I375's filter on Matchups. A warned opponent stays visible and the warning appears before booking.
+- At Easy and Normal show the Matchups forecast at the booker's length and mark the booker's choice. Hard gets the current feud and its existing warning words only. The grades are Talent's. Give the grid one Tab stop, move by row or face with the arrow keys and use Enter to choose. On phones return to both corners after a pick and respect reduced motion.
+
+*Checks.* wrestler-wall.test.ts covers grouping, roster order and arrow navigation across short rows. Browser 940–943 cover the three levels, four clicks, changing a pair, keys, reload, absent and hurt wrestlers, phone widths and drawn portraits. Migrate 19, 64, 129, 170, 218, 222, 244, 257, 280, 320, 339, 342–343, 386–387 and 395 from the pick lists, including the Change link and visibility of warnings on the wall.
+
 **I422 (2026-12-23). What this town saw last time (Version 289).** Q15, page only. Keep the engine and all results unchanged.
 
 - Tell the last result beside Finish on the call, in the builder and when editing a row. Dirty and DQ count as the same escape by the same winner. A returning pair can have a fresh match and still repeat that escape. Only a featured bout in a town that remembers it gets that warning. Keep the pairing's rating separate.
