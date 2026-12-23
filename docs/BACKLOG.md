@@ -1464,13 +1464,13 @@ The owner: "The difficulty levels should be changed to 'Jobber', 'Veteran', and 
 
 ### 137. The approved cards look unfinished (raised 2026-12-23)
 
-**Status:** [sketched](../design/approved-cards/approved-cards.html) and with the owner. Nothing is built.
+**Status:** the owner approved [the sketch](../design/approved-cards/approved-cards.html) on 2026-12-23. Queued as [Q23](queue/Q23-approved-cards.md) (Version 294, I427).
 
 The owner, on the Card tab after both cards are approved: "I'm not sure what we want here, but I know this definitely doesn't look finished."
 
 **Why:** the week's work shrinks to one receipt line ("loop: … on top (the booker's, approved), 76 min · Saturday: …"), one button, and an empty page (`cardsOffStep` in `packages/web/src/main.ts`). The Office's page in the same state got its own Approved report. This one never did.
 
-**Recommended:** two printed bills side by side, stamped Approved. One is the road card with its four towns, the other the big Saturday. Each shows the main event's two faces, every match with who wins, how and how long, the running time and the ticket price. Under each: who booked it, and a button that reopens that card alone. Saturday also opens the wall poster. On a week without a big Saturday, there's one bill. The level's own rules decide what's shown.
+**Approved:** two printed bills side by side, stamped Approved. One is the road card with its four towns, the other the big Saturday. Each shows the main event's two faces, every match with who wins, how and how long, the running time and the ticket price. Under each: who booked it, and a button that reopens that card alone. Saturday also opens the wall poster. On a week without a big Saturday, there's one bill. The level's own rules decide what's shown.
 
 **To check when it's built:** today's button reopens both cards. Reopening one mustn't disturb the other.
 

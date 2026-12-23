@@ -134,7 +134,8 @@ The release owner edits this table. Everyone else reads it.
 | [Q17 · Sixty lives, eighty stories and the halls](queue/Q17-new-writing.md) (BACKLOG 129) | 291 | I424 | 930–939 |
 | [Q21 · Pick wrestlers from a wall of faces](queue/Q21-face-wall.md) (BACKLOG 132) | 292 | I425 | 940–949 |
 | [Q22 · Jobber, Veteran, Champion](queue/Q22-level-names.md) (BACKLOG 136) | 293 | I426 | 950–959 |
-| Next free | 294 | I427 | 960 onward |
+| [Q23 · The approved cards as printed bills](queue/Q23-approved-cards.md) (BACKLOG 137) | 294 | I427 | 960–969 |
+| Next free | 295 | I428 | 970 onward |
 
 ## Shared files
 

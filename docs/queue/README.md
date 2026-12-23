@@ -20,6 +20,7 @@ Each lane works from the top.
 | [Q21 · Pick wrestlers from a wall of faces](Q21-face-wall.md) | Build | `queue/q21-face-wall` | 292 · I425 · 940–949 |
 | [Q17 · Sixty lives, eighty stories and the halls](Q17-new-writing.md) | Build | `queue/q17-new-writing` | 291 · I424 · 930–939 |
 | [Q16 · Run Classic week again](Q16-classic-retry.md) | Build | `queue/q16-classic-retry` | 290 · I423 · 920–929 |
+| [Q23 · The approved cards as printed bills](Q23-approved-cards.md) | Build | `queue/q23-approved-cards` | 294 · I427 · 960–969 |
 | [Q22 · Jobber, Veteran, Champion](Q22-level-names.md) | Build | `queue/q22-level-names` | 293 · I426 · 950–959 |
 | [Q18 · Does a territory play the same on every machine?](Q18-same-everywhere.md) | Test | `queue/q18-same-everywhere` | None |
 | [Q20 · What could the results page tell you?](Q20-what-worked.md) | Test | `queue/q20-what-worked` | None |
