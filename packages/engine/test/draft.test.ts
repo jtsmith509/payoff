@@ -226,3 +226,20 @@ describe('a departure the office didn\'t choose gives the charge back (Parking l
     expect(r.world.promotion!.allowance!.left).toBe(al.left);
   });
 });
+
+describe('the portable draft print (I430)', () => {
+  const pool = generateDraftPool(id(2), c);
+  const who = pool.candidates[0]!.id;
+  const w = pool.wrestlers[who]!;
+  const change = (by: number) => ({ ...pool, wrestlers: { ...pool.wrestlers, [who]: {
+    ...w, grades: { ...w.grades, physicality: { ...w.grades.physicality, value: w.grades.physicality.value + by } },
+  } } });
+  it('rounds grades before hashing and still checks a point, the names and the order', () => {
+    expect(draftFingerprint(change(1e-12), 4)).toBe(pool.fingerprint);
+    expect(pool.fingerprint).toMatch(/^5-[0-9a-f]{16}$/);
+    for (const changed of [change(1), { ...pool, candidates: [...pool.candidates].reverse() },
+      { ...pool, wrestlers: { ...pool.wrestlers, [who]: { ...w, ringName: 'Another Name' } } }]) {
+      expect(() => createDraftWorld(changed, officeDraft(pool, 'booker'), c)).toThrow(/fingerprint/);
+    }
+  });
+});

@@ -5988,6 +5988,12 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 - *Size.* With the draft file (I409), the page goes from 2,894,464 to 2,897,765 bytes, the hosted page from 2,897,359 to 2,900,660. Loop Home starts the car (6,560 bytes) and beam (5,710) alongside the road, 12,270 extra bytes on a fresh visit to that screen. December already uses the 70,588-byte winter base in place of the ordinary road (I405). No extra art loads on the title screen.
 - *Checks.* `portrait-load`, `scene-load`, `flash-plan`, `show-play` and `finish-load` cover waiting, failure, reuse and the opening deadline. Browser checks 720–739 hold files across play and repeat visits, inspect the frames, follow the live canvas and check both Motion settings. Checks 73, 171, 188, 431–433, 502, 504–505, 540–541, 543–544 and 560 now distinguish waiting, optional movement and confirmed failure.
 
+**I430 (2026-12-23). A draft that travels between browsers (Version 297, Q26).** The check changes. Recipe 4, its random draws, money and results stay the same. No simulation version change.
+
+- New ordinary drafts write a 5- prefix and hash the ordered candidates, wrestlers, characters, specialists and full starting recipe in canonical form at six decimal places. No unrounded grade is embedded as a string. Leave the older recipes alone.
+- Rebuild checks the original recipe and picks. Keep exact old matches. For Q18's four readings, require the matching portable print of the entire pool. An unrecognized mismatch still stops at the save row. The old draft record has no independent names or rank order to justify a broader exception.
+- *Checks.* draft.test.ts checks rounding, changed order, name and grade. opening-roster.test.ts checks Q18's four saved prints, a different territory, bad picks, another recipe and a full-point change in both formats. Browser 990 exports a week 3 career and forces an import rebuild. Set PAYOFF_DRAFT_BROWSERS=1 with all three browsers installed to test each direction. In seeds 1–200 every portable print matched across Node, Chromium, WebKit and Firefox.
+
 **I427 (2026-12-23). The approved cards as printed bills (Version 294).** Q23, backlog 137. Page only. No engine or save changes.
 
 - Show the approved road and Saturday bills together or stack them road first on a phone. A lone road card sits in the centre. Use the poster's inks and faces. Take the loop, hall, bell, ticket prices and Classic name from this week's game. See the poster opens Saturday's Show File on the wall poster.
