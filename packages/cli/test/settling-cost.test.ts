@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { withTastes } from '@payoff/engine';
 import { opening } from '../src/one-trick';
 import { study } from '../src/stop-the-trick';
-import { carry, career, premium, stale } from '../src/settling-cost';
+import { carry, career, dirty, paired, premium, stale } from '../src/settling-cost';
 
 it('takes the oldest advertised payoff once and stops at twelve weeks', () => {
   expect(premium([])).toBe(0);
@@ -32,4 +32,32 @@ it('replays both original policies and awards no payoff to a holdout', () => {
   expect(career(start, 'keep', 'sell', 13).changes).toBe(0);
   expect(career(start, 'booker', 'sell', 13).changes).toBeGreaterThan(0);
   expect(start.week).toBe(0);
+}, 30000);
+
+it('changes only the payoff and removes a condition that requires a payoff', () => {
+  const m = { id: 'one', wrestlers: ['a', 'b'], finish: 'clean', minutes: 14, plannedWinner: 'b', blowoff: true } as const;
+  const open = dirty({ ...m, stip: 'llt' });
+  expect(open.blowoff).toBeUndefined();
+  expect(open.stip).toBeUndefined();
+  expect(dirty({ ...m, stip: 'cage' })).toEqual({ ...open, stip: 'cage' });
+  expect(open.finish).toBe('dirty');
+  expect(open.plannedWinner).toBe('b');
+});
+
+it('follows the same saved week either way and reconciles each later gate', () => {
+  const start = withTastes(opening(581));
+  const sample = paired(start, 1)[0]!;
+  expect(start.week).toBe(0);
+  expect(sample.closed.firstHeat).toBe(sample.open.firstHeat);
+  expect(sample.closed.ended).toBe(true);
+  expect(sample.open.ended).toBe(false);
+  expect(sample.open.finish).toBe('dirty');
+  for (const arm of [sample.closed, sample.open]) {
+    expect(arm.windows.map(w => w.weeks)).toEqual([4, 12, 26]);
+    for (const w of arm.windows) {
+      expect(w.gate).toBeCloseTo(w.old + w.other + w.rest);
+      expect(w.winner.top).toBeLessThanOrEqual(w.nights);
+      expect(w.loser.top).toBeLessThanOrEqual(w.nights);
+    }
+  }
 }, 30000);
