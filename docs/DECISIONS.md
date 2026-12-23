@@ -5988,6 +5988,13 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 - *Size.* With the draft file (I409), the page goes from 2,894,464 to 2,897,765 bytes, the hosted page from 2,897,359 to 2,900,660. Loop Home starts the car (6,560 bytes) and beam (5,710) alongside the road, 12,270 extra bytes on a fresh visit to that screen. December already uses the 70,588-byte winter base in place of the ordinary road (I405). No extra art loads on the title screen.
 - *Checks.* `portrait-load`, `scene-load`, `flash-plan`, `show-play` and `finish-load` cover waiting, failure, reuse and the opening deadline. Browser checks 720–739 hold files across play and repeat visits, inspect the frames, follow the live canvas and check both Motion settings. Checks 73, 171, 188, 431–433, 502, 504–505, 540–541, 543–544 and 560 now distinguish waiting, optional movement and confirmed failure.
 
+**I438 (2026-12-23). Inked bodies for the two common builds (Version 305, Q41).** BACKLOG 110, D238, I415 and I417. Page and art only. Engine, cards, results and saves are unchanged.
+
+- *Drawings.* In both views of a decision, a title change and a wave-off, pair a heavy or light figure on each side with the actual wrestler's inked head. Both builds meet the same referee's grip. Keep skin, trunks and fixed details separate. Leave a named drawing in place and keep the earlier painting for the whole beat when the new layers miss the bell.
+- *Reach.* The [same twenty careers](../design/finish-poses/bodies/README.md) go from 18 to 1,804 of 1,920 featured finishes with an inked drawing. Both beats are covered on all 1,804. All 116 others involve a giant. The first ten distinct combinations of finish and builds using the new drawings need 1,458,226 additional bytes on one visit. The page is 3,075,503 bytes.
+
+*Checks.* `ringside-poses` and `finish-load` cover both builds in both roles, names, other divisions, original view keys, file hashes, anchors, colours and waiting. Browser 1070–1075 cover three masks, both views in motion and held, an absent body, a late referee on the live show and the original championship drawings. The canvas observers also recognise the new strips.
+
 **I431 (2026-12-23). Play ahead in WebKit (Version 298).** Q31. Browser checks only. No game or save changes.
 
 - Open Delegate when the requested control belongs to the closed menu. WebKit can give a position to the hidden Play ahead summary. Using that position to decide that the menu was open sent the click to the bar beneath it. A player who opened Delegate could use the existing controls.
