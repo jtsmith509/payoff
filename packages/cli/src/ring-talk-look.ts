@@ -142,6 +142,13 @@ export function plans(seed: number): Plan[] {
   }));
 }
 
+// Removing promos cannot make five 20-minute draws plus another bout fit a 100-minute loop.
+// Keep the legal bill in that case. Count the finish that is actually booked.
+export function fitTrial(card: Card, matches: MatchBooking[], promos: number) {
+  const fitted = fitToShow(matches, promos, card.kind, c);
+  return cardMinutes({ matches: fitted }, c) > showMinutes(card.kind, c) ? [...card.matches] : fitted;
+}
+
 // Same pairings and stakes. Give the main four extra minutes. Keep draws and falls legal,
 // trim lower bouts first, and never override a mandatory winner or a protected finish.
 function edit(card: Card, block: Block, view: BookerView): Card {
@@ -159,7 +166,7 @@ function edit(card: Card, block: Block, view: BookerView): Card {
     const [a, b] = m.wrestlers, first = talk(a) >= talk(b);
     return { id: m.id + '-sell', wrestlerId: first ? a : b, targetId: first ? b : a, at: { before: m.id } };
   });
-  const fitted = fitToShow(matches, segments.length, card.kind, c);
+  const fitted = fitTrial(card, matches, segments.length);
   while (cardMinutes({ matches: fitted, segments }, c) > showMinutes(card.kind, c)) {
     if (!segments.pop()) throw Error('No legal running time');
   }
@@ -492,8 +499,8 @@ function runSeed(seed: number, pilot: boolean, followup: boolean) {
 async function main() {
   if (process.argv[2] === '--pools') return console.log(survey());
   if (process.argv[2] === '--tables') {
-    const data = JSON.parse(readFileSync(0, 'utf8')) as { rows: Result[] };
-    return console.log(followTables(data.rows));
+    const data = readFileSync(0, 'utf8').trim().split('\n').flatMap(line => JSON.parse(line) as Result[]);
+    return console.log(followTables(data.sort((a, b) => a.seed - b.seed)));
   }
   if (process.send) {
     const lo = Number(process.argv[2]), stride = Number(process.argv[3]), first = Number(process.argv[4]);
@@ -511,6 +518,7 @@ async function main() {
     const child = fork(file, [String(worker), String(workers), String(first), followup ? '--follow-up' : '']);
     child.on('message', ({ rows: batch, prices: pay }: ReturnType<typeof runSeed>) => {
       if (pay.length) prices[batch[0]!.seed - first] = pay;
+      if (followup) console.log(JSON.stringify(batch)); // One complete territory per line.
       rows.push(...batch);
       console.error('seed', batch[0]!.seed, rows.length, 'careers in', Math.round((Date.now() - started) / 1000), 's');
     });
@@ -519,7 +527,7 @@ async function main() {
   })));
   if (rows.length !== (followup ? rosters.length * arms.length : first === 101 ? 4 : 23) * 60) throw Error('Missing rows');
   rows.sort((a, b) => a.seed - b.seed);
-  if (followup) return console.log(JSON.stringify({ rows }));
+  if (followup) return;
   console.log(JSON.stringify({ summary: summary(rows, prices), rows }));
 }
 if (process.argv[1] === file) void main();

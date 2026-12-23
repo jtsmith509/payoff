@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
-import { qbasePair } from '@payoff/engine';
-import { dealtType, pairedProfit, classify, follow, forecastShift, ticketFactor, base, cast, debut, grades, look, plans, play, rosters, types } from '../src/ring-talk-look';
+import { qbasePair, type Card } from '@payoff/engine';
+import { fitTrial, dealtType, pairedProfit, classify, follow, forecastShift, ticketFactor, base, cast, debut, grades, look, plans, play, rosters, types } from '../src/ring-talk-look';
 
 it('splits match skill three to one and keeps Ring out of starting heat', () => {
   for (const s of [0.1, 0.2, 0.3]) {
@@ -133,4 +133,14 @@ it('takes the margin on matched differences, rejecting a shuffled or incomplete 
   expect(pairedProfit(a, b)).toEqual({ mean: 10, margin95: 0 });
   expect(() => pairedProfit(a, b.slice(1))).toThrow();
   expect(() => pairedProfit(a, b.reverse())).toThrow();
+});
+
+it('keeps the booker’s main when a fifth mandatory twenty-minute draw cannot fit the loop', () => {
+  const card: Card = { id: 'loop', kind: 'loop', matches: Array.from({ length: 6 }, (_, i) => ({
+    id: String(i), wrestlers: ['a' + i, 'b' + i], plannedWinner: 'a' + i,
+    minutes: i < 4 ? 20 : 5, finish: i < 4 ? 'draw' : 'clean',
+  })) };
+  const changed = card.matches.map((m, i) => i === 5 ? { ...m, minutes: 20, finish: 'draw' as const } : m);
+  expect(fitTrial(card, changed, 3)).toEqual(card.matches);
+  expect(fitTrial(card, changed.slice(1), 3).at(-1)?.finish).toBe('draw');
 });
