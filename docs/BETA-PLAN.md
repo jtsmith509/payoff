@@ -7,7 +7,7 @@ directed tests from a file, and their reports arrive with what you need to repro
 
 | Who | Where | What they get |
 |---|---|---|
-| Someone trying the demo | the demo address (public, not indexed) | The title screen with **Play Demo**: Road to December on Easy, resumed on that browser. No account. **Give feedback** writes an email to the testers' address with the context filled in. |
+| Someone trying the demo | the demo address (public, not indexed) | The title screen with **Play Demo**: Road to December on Jobber level, resumed on that browser. No account. **Give feedback** writes an email to the testers' address with the context filled in. |
 | An invited tester | the beta address (behind Cloudflare Access) | Signs in once by emailed code. The title screen shows **Continue**, **New Game** and **Playtest assignment**, and any replies to their reports. **Give feedback** files a report in the game. |
 | You | the beta address, signed in as the owner | Everything a tester sees, plus an owner page: every report with its context and save, a reply box, and each tester's cohort and assignment progress. |
 
@@ -17,7 +17,7 @@ before any account screen.
 ## Pieces
 
 1. **Prepared test positions (first).** A position is a scenario, seed, difficulty and week, and where to stop: *Channel
-   6, seed 2, Normal, week 26, at the broadcast desk with the cards approved.* The game builds it on the tester's machine
+   6, seed 2, Veteran level, week 26, at the broadcast desk with the cards approved.* The game builds it on the tester's machine
    by playing the office's own decisions up to that point, the way Play ahead does. The engine is deterministic, so every
    tester on the same build gets the same position with no save file shipped, and a position never goes stale when the
    engine changes. A test runs under its own autosave key: the tester's campaign is untouched, and **Back to my game**

@@ -5995,6 +5995,12 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 - Change restores both cards in the existing editor, selects the requested card and leaves the week waiting for approval. The other card's matches, locks and minutes stay put.
 - *Checks.* The approved-cards test covers shared credit and a locked main event. Browser 960 compares each printed bout and promo to its booking, opens the poster, checks three widths and edits in both directions. Browser 961 covers a single bill, the title, the Classic and the absence of forecasts.
 
+**I426 (2026-12-23). Jobber, Veteran, Champion (Version 293).** Q22, backlog 136. Page and playtest copy only. No engine or save changes.
+
+- One list in levels.ts supplies New Game's labels and existing descriptions. Jobber gives full forecasts and costs, Veteran gives staff estimates in ranges, and Champion gives grades and advice only. The IDs stay easy, standard and hard. Veteran is still selected first.
+- Say “level” beside a name outside New Game, including the masthead menu, Continue, roster draft, Save As, Load Game, Replay, feedback context, championship awards and the closing report. The masthead now includes Veteran too. Older records using normal still read Veteran level.
+- *Checks.* The levels tests cover the three IDs and descriptions, the older alias and the single source for the names. Updated award and career-close expectations and the browser checks that read a level. Browser 950 opens all three runs and an earlier save and checks the labels at 320, 390 and 1280 px.
+
 **I425 (2026-12-23). Pick wrestlers from a wall of faces (Version 292).** Q21, page only. The road and Saturday builders share one wall. Book a Feud, the simulation, the legal pairings and saved picks are unchanged.
 
 - Group the whole roster by division and sort by Star Power. Use the small painted heads for the grid and the larger busts in the corners. The lite copy draws both. A look is temporary. Pick or a second press keeps one wrestler in the existing slot. Booking folds the wall and returns to the bout steps. Change wrestlers opens the pair again.

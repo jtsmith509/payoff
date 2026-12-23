@@ -2266,8 +2266,8 @@ async function roadSaturday(page) {
       badge: await page.textContent('.cg-sub'), difficulty: await page.textContent('#difficulty'), width: await page.evaluate(() => document.documentElement.scrollWidth) };
     await page.click('.victory summary');
     const victory = await page.$$eval('.victory li', (els) => els.length);
-    check(setup.focus === 'setup-title' && setup.opens && setup.checked && /Territory 2 · the guided challenge/.test(setup.territory) && setup.badge === 'Storylines' && /Easy/.test(setup.difficulty) && /Normal/.test(setup.difficulty) && /Hard/.test(setup.difficulty) && (await page.isChecked('#difficulty-standard')) && /The 1950s/.test(await page.textContent('#scenario-badge')) && victory === 3 && setup.width <= 390,
-      `${scheme}: New Game focuses its heading, opens on Promotion Mode and offers Road to December among the storylines with territory 2 and Normal of three levels, and lists three victory conditions (${JSON.stringify(setup)})`);
+    check(setup.focus === 'setup-title' && setup.opens && setup.checked && /Territory 2 · the guided challenge/.test(setup.territory) && setup.badge === 'Storylines' && /Jobber/.test(setup.difficulty) && /Veteran/.test(setup.difficulty) && /Champion/.test(setup.difficulty) && (await page.isChecked('#difficulty-standard')) && /The 1950s/.test(await page.textContent('#scenario-badge')) && victory === 3 && setup.width <= 390,
+      `${scheme}: New Game focuses its heading, opens on Promotion Mode and offers Road to December among the storylines with territory 2 and Veteran of three levels, and lists three victory conditions (${JSON.stringify(setup)})`);
     await page.click('#advanced summary');
     await page.fill('#seed', '9');
     await page.click('#back-to-title');
@@ -2294,7 +2294,7 @@ async function roadSaturday(page) {
     await page.raw.click('[data-week-button]');
     await page.waitForSelector('#run-booker, #approve-run');
     const resumedFocus = await page.evaluate(() => document.activeElement?.id);
-    check(Number(startedAt) === 40 && /primary/.test(cont.primary) && !/primary/.test(cont.newGame) && /^Port Quinlan Wrestling · Road to December · Normal · Week 40, 1952 · (At the Office|Office done|Cards approved|Calling the main event) · Territory 2$/.test(cont.detail) && (['desk-title', 'bout-title', 'call-title', 'call-lock'].includes(resumedFocus) || /^(winner|finish|minutes)-/.test(resumedFocus ?? '')),
+    check(Number(startedAt) === 40 && /primary/.test(cont.primary) && !/primary/.test(cont.newGame) && /^Port Quinlan Wrestling · Road to December · Veteran level · Week 40, 1952 · (At the Office|Office done|Cards approved|Calling the main event) · Territory 2$/.test(cont.detail) && (['desk-title', 'bout-title', 'call-title', 'call-lock'].includes(resumedFocus) || /^(winner|finish|minutes)-/.test(resumedFocus ?? '')),
       `${scheme}: Continue leads with the scenario, territory and week, and resumes the cards with focus on the heading or the call's next pick (${JSON.stringify(cont)}, ${resumedFocus})`);
     await page.click('#to-menu');
     await page.click('#new-game');
@@ -2699,7 +2699,7 @@ async function roadSaturday(page) {
     const dearAt = await page.textContent('#price-attendance');
     const office = await page.textContent('.desk');
     const nums = (t) => (t.match(/^([\d,]+)–([\d,]+) paid$/) ?? []).slice(1).map((x) => Number(x.replace(/,/g, '')));
-    // The row says the range on Normal (the text pilot); last week's nights are in its detail.
+    // The row says the range on Veteran (the text pilot); last week's nights are in its detail.
     check(opts.every((o) => /^\$\d\.\d\d$/.test(o)) && /^[\d,]+–[\d,]+ paid$/.test(cheapAt) && /Last week, [\d,]+ over \d loop nights? at \$\d\.\d\d/.test(assume)
       && nums(dearAt)[1] < nums(cheapAt)[1] && !/gate ≈|Take after payoffs|Gate \(est\.\)/.test(office) && errors.length === 0,
       `the price shows only the expected attendance, which falls as the price rises (${cheapAt.trim()} | ${dearAt.trim()})`);
@@ -2965,7 +2965,7 @@ async function roadSaturday(page) {
     await ctx.close();
   }
 
-  // 28. Difficulty (D128 H3): Hard shows no projected numbers; Easy shows the likeliest range, its centre and the gate.
+  // 28. Difficulty (D128 H3): Champion shows no projected numbers; Jobber shows the likeliest range, its centre and the gate.
   for (const lvl of ['hard', 'easy']) {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
@@ -2984,11 +2984,11 @@ async function roadSaturday(page) {
     await page.click('#' + first.id);
     const forecast = await page.textContent('#bout-forecast');
     if (lvl === 'hard') {
-      check(/Hard/.test(mast) && /^last week [\d,]+ at \$\d\.\d\d$/.test(price) && !/–/.test(price) && /doesn't guess the crowd/.test(assume) && !heads.some((x) => /stars/i.test(x)) && /The booker's read: /.test(forecast) && !/★|heat \d/.test(forecast) && errors.length === 0,
-        `Hard: no attendance forecast, no projected stars in the matchups, and the booker's read in words (${price.trim()} | ${forecast.trim().slice(0, 80)})`);
+      check(/Champion level/.test(mast) && /^last week [\d,]+ at \$\d\.\d\d$/.test(price) && !/–/.test(price) && /doesn't guess the crowd/.test(assume) && !heads.some((x) => /stars/i.test(x)) && /The booker's read: /.test(forecast) && !/★|heat \d/.test(forecast) && errors.length === 0,
+        `Champion: no attendance forecast, no projected stars in the matchups, and the booker's read in words (${price.trim()} | ${forecast.trim().slice(0, 80)})`);
     } else {
-      check(/Easy/.test(mast) && /^~[\d,]+ paid · \$[\d,]+–\$[\d,]+ at the gate$/.test(price) && /central planning range of [\d,]+–[\d,]+ on the loop \(centre [\d,]+\)/.test(assume) && /^Centre \d\.\d\d★$/.test(first.centre) && !/centre/.test(first.text) && /The booker's forecast: .*\(centre/.test(forecast) && errors.length === 0,
-        `Easy: a central planning range for the crowd with its centre and the gate; the matchup's centre in its cell's title (the range alone fits the column), the forecast's in words (${price.trim().slice(0, 90)})`);
+      check(/Jobber level/.test(mast) && /^~[\d,]+ paid · \$[\d,]+–\$[\d,]+ at the gate$/.test(price) && /central planning range of [\d,]+–[\d,]+ on the loop \(centre [\d,]+\)/.test(assume) && /^Centre \d\.\d\d★$/.test(first.centre) && !/centre/.test(first.text) && /The booker's forecast: .*\(centre/.test(forecast) && errors.length === 0,
+        `Jobber: a central planning range for the crowd with its centre and the gate; the matchup's centre in its cell's title (the range alone fits the column), the forecast's in words (${price.trim().slice(0, 90)})`);
     }
     await ctx.close();
   }
@@ -3034,7 +3034,7 @@ async function roadSaturday(page) {
     const base = start.pressed === 0 && start.finishOpen && /Choose winner\./.test(start.why) && winners.length === 2 && finishes.length === 4 && /Time-limit draw/.test(finishes[3]) && steps === 'step-winner,step-stip,step-finish,step-minutes' && lengths.length >= 3 && calls >= 1 && folded && ready && errors.length === 0;
     if (lvl === 'hard') {
       check(base && !lengths.some((t) => /★/.test(t)) && !finishes.some((t) => /heat|star power/.test(t)) && whys.length >= 3 && last.length === 3 && new Set(last).size === 3 && !whys.some((t) => /★/.test(t)),
-        `Hard: the three steps show no projections, only the booker's call and his reasons (${last.join(' | ').slice(0, 120)})`);
+        `Champion: the three steps show no projections, only the booker's call and his reasons (${last.join(' | ').slice(0, 120)})`);
     } else {
       check(base && winners.every((t) => /[Ss]tar power \d/.test(t)) && finishes.every((t) => /Heat.+Star Power.+Crowd/.test(t)) && lengths.every((t) => /★/.test(t)) && finishes.some((t) => /Heat ?\d\.\d\d \([+−]\d\.\d\d\)|Heat ?ends the feud/.test(t)) && (lvl === 'easy' ? lengths.some((t) => /centre/.test(t)) : !lengths.some((t) => /centre/.test(t))),
         `${lvl}: winner, finish and minutes are chosen in turn, chosen steps fold to a line, each option with its outcome (${finishes[1].replace(/\s+/g, ' ')} | ${lengths[0]})`);
@@ -3043,7 +3043,7 @@ async function roadSaturday(page) {
   }
 
   // 30. The Feuds tab plans to December (D130): the Lamplight Classic's candidates; each feud's weeks to the Classic with its
-  // big shows, where it can end and where it's stale; the booker's plan in one line. Hard keeps the plan, without heat.
+  // big shows, where it can end and where it's stale; the booker's plan in one line. Champion keeps the plan, without heat.
   // The loop card has no banner.
   // Retired (D209): each feud's week-by-week timeline to the Classic (.ftl, its heat bars and the Classic's mark): the row
   // has no chart. The Classic strip moved to This week, and the booker's plan is the call in each row's fold.
@@ -3074,7 +3074,7 @@ async function roadSaturday(page) {
       await page.waitForSelector('#loop-card', { timeout: 60000 });
       const banner = !!(await page.$('#loop-card .event-banner'));
       const base = /Port Quinlan Lamplight Classic · week 51/.test(strip) && calls.length > 0 && calls.every((c) => /^The booker's call: \S/.test(c) && !/No read yet/.test(c)) && !banner && errors.length === 0;
-      if (lvl === 'hard') check(base && calls.every((c) => !/heat about \d/.test(c)) && !/heat \d/.test(strip), `Hard: the Classic strip and each feud's booker's call, without projected heat (${calls[0]?.slice(0, 100)})`);
+      if (lvl === 'hard') check(base && calls.every((c) => !/heat about \d/.test(c)) && !/heat \d/.test(strip), `Champion: the Classic strip and each feud's booker's call, without projected heat (${calls[0]?.slice(0, 100)})`);
       else check(base && calls.some((c) => /heat about \d/.test(c)) && calls.some((c) => /Save it for the Lamplight Classic|Blow it off at|Past its peak/.test(c)), `the Classic strip on This week and each feud's call in its row plan to the Lamplight Classic; the loop card has no banner (${strip.replace(/\s+/g, ' ').slice(0, 90)} | ${calls[0]?.slice(0, 100)})`);
       await ctx.close();
     }
@@ -3172,7 +3172,7 @@ async function roadSaturday(page) {
       `the Classic week separates who can end tonight, whom the booker would end, and the stale feud (${strip.slice(0, 160)} | ${staleName}: ${calls[staleId]?.slice(0, 90)})`);
     await ctx.close();
   }
-  // P2: Hard keeps its level on Replay, and its refusal screen shows the price of paying him without the gate estimate.
+  // P2: Champion keeps its level on Replay, and its refusal screen shows the price of paying him without the gate estimate.
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
@@ -3197,7 +3197,7 @@ async function roadSaturday(page) {
     await page.click('#replay');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const mast = await page.textContent('#mast-level');
-    check(/Hard/.test(mast) && errors.length === 0, `Replay after a reload keeps Hard (${mast})`);
+    check(/Champion level/.test(mast) && errors.length === 0, `Replay after a reload keeps Champion (${mast})`);
     await ctx.close();
   }
   // 32. D131 J1: an ordinary week runs the booker's card without scrolling, at desktop and phone size; a big Saturday
@@ -3426,7 +3426,7 @@ async function roadSaturday(page) {
     const endWidth = await page.evaluate(() => document.documentElement.scrollWidth);
     const offersSave = !!(await page.$('#end-save-as')) && !!(await page.$('#save-as'));
     const replayDetail = await page.textContent('#replay-detail');
-    check(!await page.$('#feedback-end,#end-feedback') && /territory 2 · Normal difficulty/.test(replayDetail),
+    check(!await page.$('#feedback-end,#end-feedback') && /territory 2 · Veteran level/.test(replayDetail),
       `the finale leaves feedback in Settings and identifies this run on Replay (${replayDetail})`);
     await page.click('#main-menu');
     await page.waitForSelector('#load-game');
@@ -3454,7 +3454,7 @@ async function roadSaturday(page) {
     await runCards(page);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await page.click('#save-as');
-    await page.fill('#save-name', 'My Hard run');
+    await page.fill('#save-name', 'My Champion level run');
     await page.click('#save-confirm');
     const notice = await page.textContent('#app');
     await page.click('#to-menu');
@@ -3463,7 +3463,7 @@ async function roadSaturday(page) {
     const rows = await page.$$eval('#slot-list .save-row', (els) => els.map((e) => e.textContent.replace(/\s+/g, ' ')));
     const backup = rows.some((t) => /^(Kept b|B)ackup/.test(t.trim()));
     // the named save, picked: its poster carries the promotion, scenario, difficulty and week
-    const namedId = await pickSave(page, /My Hard run/);
+    const namedId = await pickSave(page, /My Champion level run/);
     const named = (await page.textContent(`#slot-${namedId}`)).replace(/\s+/g, ' ');
     // export and import back
     const exportId = `export-${namedId}`;
@@ -3473,7 +3473,7 @@ async function roadSaturday(page) {
     await page.waitForSelector('#load-notice');
     const imported = await page.textContent('#load-notice');
     const count2 = (await page.$$('#slot-list .save-row')).length;
-    check(/Saved as “My Hard run”/.test(notice) && /Week 41, 1952/.test(named) && /Port Quinlan Wrestling/.test(named) && /Road to December/.test(named) && /Difficulty\s*Hard/.test(named) && backup && /Imported/.test(imported) && count2 === rows.length + 1 && errors.length === 0,
+    check(/Saved as “My Champion level run”/.test(notice) && /Week 41, 1952/.test(named) && /Port Quinlan Wrestling/.test(named) && /Road to December/.test(named) && /Difficulty\s*Champion level/.test(named) && backup && /Imported/.test(imported) && count2 === rows.length + 1 && errors.length === 0,
       `Save As keeps a named slot listed with promotion, scenario, difficulty and week; a backup is kept; export and import round-trip (${named.slice(0, 90)})`);
     // an older version's save, with its decisions: rebuilt by replaying them
     await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.engine = '0.16.0'; s.world.identity.constantsHash = 'older'; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
@@ -3496,7 +3496,7 @@ async function roadSaturday(page) {
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const again = await copies();
     check(again === before, `continuing a rebuilt save again keeps no extra copy (${before} → ${again} slots)`);
-    check(/rebuilds it on this version/.test(autoRow) && keptOld && Number(week) === 41 && /Hard/.test(mast) && /rebuilt on this version by replaying your decisions/.test(app) && errors.length === 0,
+    check(/rebuilds it on this version/.test(autoRow) && keptOld && Number(week) === 41 && /Champion level/.test(mast) && /rebuilt on this version by replaying your decisions/.test(app) && errors.length === 0,
       `a save from an older version is listed as rebuildable and rebuilt by replaying its decisions, at the same week and level (week ${week}; continue offered ${cont}; ${JSON.stringify({ row: /rebuilds/.test(autoRow), mast, notice: /rebuilt on this version/.test(app), errors })})`);
     // one made before decisions were recorded: start again with its settings
     await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.engine = '0.15.0'; delete s.log; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
@@ -4182,7 +4182,7 @@ async function roadSaturday(page) {
     await ctx.close();
   }
   // 42. D133, a UI/UX and gameplay review of v39: the December plan, the featured bout, and closing the loop.
-  // L1, territory 24 on Normal, week 40: the Office nudges toward a headliner; the shortlist offers two or three, picked
+  // L1, territory 24 on Veteran, week 40: the Office nudges toward a headliner; the shortlist offers two or three, picked
   // for different reasons; nominating one pins a plan that This week tracks to the Classic with its next need (the
   // shortlist and the headliner moved from the Feuds tab to This week, D209). A new game opens on the takeover
   // introduction (L4), and the Office's last week names its loop nights.
@@ -4218,7 +4218,7 @@ async function roadSaturday(page) {
       `the headliner is tracked to the Classic, with each big show and its next need (${need.trim().slice(0, 90)})`);
     await ctx.close();
   }
-  // L2, territory 2 on Normal, week 43: Saturday's main event opens on choices (the headliner first, then the booker's
+  // L2, territory 2 on Veteran, week 43: Saturday's main event opens on choices (the headliner first, then the booker's
   // pairing) with the full list one click away; a pick folds it and focus goes to the next decision; the booker's
   // suggestion folds it too; a blocked Lock links to what's missing. At 390 px the list is full-width rows.
   {
@@ -4325,7 +4325,7 @@ async function roadSaturday(page) {
     await ctx.close();
   }
   // 43. D125's leftovers (I144): the crowd a loop card should draw, against the booker's, live as it's edited (a length
-  // changes nothing; moving the main event down does); in words on Hard. The Books chart the weeks: gate, crowd, net, and
+  // changes nothing; moving the main event down does); in words on Champion. The Books chart the weeks: gate, crowd, net, and
   // occupancy by town.
   {
     const { ctx, page, errors } = await fresh(browser);
@@ -4368,7 +4368,7 @@ async function roadSaturday(page) {
       && figs.join() === 'trend-gate,trend-net,trend-crowd,trend-occupancy' && /^\$\d+(\.\d)?k$/.test(gateTop) && Number(gateTop.replace(/[$k]/g, '')) < 100 && cells >= 10 && /: \d+% \([\d,]+ of [\d,]+\)$/.test(tip) && chartScale <= 1.3 && errors.length === 0,
       `the loop card's crowd follows what draws (${moved.trim().slice(0, 110)}); the Books chart gate, crowd, net and occupancy (${gateTop}, ${cells} cells), at most ${chartScale.toFixed(2)}× their drawn size on a wide screen`);
     await ctx.close();
-    // Hard: the office says it in words.
+    // Champion: the office says it in words.
     const t = await fresh(browser);
     await t.page.click('#new-game');
     await t.page.click('#scenario-road-to-december');
@@ -4384,7 +4384,7 @@ async function roadSaturday(page) {
     await t.page.click('#' + hm[0].replace(/-minutes$/, '-change'));
     await t.page.click('#' + hm[0].replace(/-minutes$/, '-down'));
     const hard = await t.page.textContent('#loop-crowd');
-    check(/^The office reads this loop card as (a bigger|a smaller|about the same) draw/.test(hard.trim()) && !/\d/.test(hard) && t.errors.length === 0, `on Hard the crowd comparison is in words (${hard.trim()})`);
+    check(/^The office reads this loop card as (a bigger|a smaller|about the same) draw/.test(hard.trim()) && !/\d/.test(hard) && t.errors.length === 0, `on Champion the crowd comparison is in words (${hard.trim()})`);
     await t.ctx.close();
   }
 
@@ -4644,13 +4644,13 @@ async function roadSaturday(page) {
   // 46. D134: tabs across the top, and a feud laid out week by week that the booker books. Territory 2, week 40: lay
   // out one of the running feuds from the Feuds tab; each week shows its beat, heat and stars; a week opens night by
   // night (town, crowd, gate, star power); the week's cards book the script; a card that strays is flagged and fixed in
-  // one click; the plan survives a reload; on a phone it fits; on Hard the numbers go.
+  // one click; the plan survives a reload; on a phone it fits; on Champion the numbers go.
   // Retired (D209): the week-by-week planner (#feud-planner, #plan-strip with each week's heat and stars, a week's beat
   // edited by hand, its night-by-night table #plan-nights, and the towns' seen-before mark #plan-towns) went with it. A
   // running feud is laid out from its row with Take it over (a storyline and an ending), and its fold says the next weeks
   // in words. What still holds is proved there: the booker's route with his reason, a changed storyline laying the weeks
   // out again, the cards booking it, a stray flagged with Book it as scripted (and Re-plan from here), a reload, 390 px,
-  // and Hard without numbers.
+  // and Champion without numbers.
   {
     const { ctx, page, errors } = await fresh(browser);
     await newRun(page);
@@ -4720,7 +4720,7 @@ async function roadSaturday(page) {
     const width = await page.evaluate(() => document.documentElement.scrollWidth);
     check(kept === lines0 && width <= 390 && errors.length === 0, `a laid-out feud survives a reload, its weeks as laid out, and the Feuds tab fits 390 px (${width} px; ${kept})`);
     await ctx.close();
-    // Hard: the table and a feud laid out from its row, without numbers
+    // Champion: the table and a feud laid out from its row, without numbers
     const t = await fresh(browser);
     await t.page.click('#new-game');
     await t.page.click('#scenario-road-to-december');
@@ -4735,7 +4735,7 @@ async function roadSaturday(page) {
     await t.page.click(ht.replace('feud-toggle-', '#feud-take-'));
     const hard = await t.page.textContent(ht.replace('feud-toggle-', '#feud-fold-'));
     check(!/★|\$|heat \d|\d\.\d\d/.test(hard) && /^The booker's call: /.test(hard) && /booker's pick/.test(hard) && heats.length > 0 && heats.every((x) => /^[A-F][+-]?/.test(x) && !/\d\.\d/.test(x)) && t.errors.length === 0,
-      `on Hard the table and a feud laid out from its row show the heat's letter and the storylines, no numbers (${heats.slice(0, 4).join(' ')} | ${hard.replace(/\s+/g, ' ').slice(0, 160)})`);
+      `on Champion the table and a feud laid out from its row show the heat's letter and the storylines, no numbers (${heats.slice(0, 4).join(' ')} | ${hard.replace(/\s+/g, ' ').slice(0, 160)})`);
     await t.ctx.close();
   }
   // 47. D135 H: a script whose feud can't be blown off yet. A script for two wrestlers with no feud, laid out to blow off
@@ -4882,7 +4882,7 @@ async function roadSaturday(page) {
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const y2 = await page.textContent('.tb-when');
     const s2 = await saved(page);
-    check(reviewHome && /Imported/.test(imported) && /Week 52, 1952\s*1952 review pending/.test(pendingRow) && /Difficulty\s*Normal/.test(pendingRow) && /^payoff-year-one-done-.+-week-52\.json$/.test(fileName) && packedSlots >= 2 && /Week\s*1\s*(Dec\.|Jan\.) \d+/.test(y2) && s2.world.week === 52 && s2.lastReviewedYear === 1 && s2.reviews.length === 1 && s2.drafted.picks.length === 14
+    check(reviewHome && /Imported/.test(imported) && /Week 52, 1952\s*1952 review pending/.test(pendingRow) && /Difficulty\s*Veteran level/.test(pendingRow) && /^payoff-year-one-done-.+-week-52\.json$/.test(fileName) && packedSlots >= 2 && /Week\s*1\s*(Dec\.|Jan\.) \d+/.test(y2) && s2.world.week === 52 && s2.lastReviewedYear === 1 && s2.reviews.length === 1 && s2.drafted.picks.length === 14
       && s2.reports.filter((r) => r.packed === 1).length === 44 && errors.length === 0,
       `the review survives a reload, Save As, export and import; On to the new year from the Feuds leads Home to year 2's week 1 (${fileName}; ${s2.reports.length} weeks kept, 44 packed; away ${JSON.stringify(awayWb)}, home ${reviewHome})`);
     // the save list names the year; a rebuild by replay crosses the year's end and keeps the review read
@@ -4898,7 +4898,7 @@ async function roadSaturday(page) {
     const r2 = await saved(page);
     check(s2.world.economy?.version === 2 && r2.world.economy?.version === 2 && s2.world.promotion.cash === r2.world.promotion.cash,
       'Import and replay through the first year keep the new promotion’s direct deals and closing cash');
-    check(/Week 1, 1953/.test(autoRow) && /Promotion Mode/.test(autoRow) && /Difficulty\s*Normal/.test(autoRow) && r2.engine !== '0.16.0' && r2.world.week === 52 && r2.lastReviewedYear === 1 && r2.reviews.length === 1 && !(await page.$('#year-review')) && JSON.stringify(r2.world.promotion.roster) === JSON.stringify(s2.world.promotion.roster) && errors.length === 0,
+    check(/Week 1, 1953/.test(autoRow) && /Promotion Mode/.test(autoRow) && /Difficulty\s*Veteran level/.test(autoRow) && r2.engine !== '0.16.0' && r2.world.week === 52 && r2.lastReviewedYear === 1 && r2.reviews.length === 1 && !(await page.$('#year-review')) && JSON.stringify(r2.world.promotion.roster) === JSON.stringify(s2.world.promotion.roster) && errors.length === 0,
       `the save list names the year, and a rebuild by replay crosses the year's end with its review read (${autoRow.replace(/\s+/g, ' ').trim().slice(0, 90)})`);
     // year 2 closes against year 1, and Continue opens week 105
     await playAheadTo(page);
@@ -5128,7 +5128,7 @@ async function roadSaturday(page) {
       `a finished Road run's Replay starts Road to December again, whatever New Game was last left on (${replay.scenario.id}, week ${replay.world.week + 1})`);
     await ctx.close();
   }
-  // 52. Codex R9, sandbox side: the draft reads the new game's difficulty (Easy: numbers) and shows Ring, Talk and Look;
+  // 52. Codex R9, sandbox side: the draft reads the new game's difficulty (Jobber: numbers) and shows Ring, Talk and Look;
   // a start with no room for the promotion returns to the draft with the picks kept and says why, and the intro credits the
   // player's own draft; the log keeps the plans in force when they change, and a rebuild replays them week by week; a
   // save without its draft won't be rebuilt from a guess.
@@ -5156,7 +5156,7 @@ async function roadSaturday(page) {
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const intro = await page.textContent('#intro');
     check(heads.includes('Look') && heads.includes('Talk') && !heads.includes('Story') && /^\d+$/.test(ring) && kept === 13 && /You drafted 13 wrestlers/.test(intro) && (await saved(page)).drafted.mine === true && errors.length === 0,
-      `the draft reads the new game's difficulty (Easy: ${ring}), shows Ring, Talk and Look, keeps its picks when the start finds no room, and credits the player's draft`);
+      `the draft reads the new game's difficulty (Jobber: ${ring}), shows Ring, Talk and Look, keeps its picks when the start finds no room, and credits the player's draft`);
     // the log keeps the plans in force when they change; a rebuild replays them week by week, to the same plans and results
     const roster = (await saved(page)).world.promotion.roster;
     const pinAs = async (who) => {
@@ -5385,7 +5385,7 @@ async function roadSaturday(page) {
   }
 
   // 56. D137: potential and progress. The draft shows each veteran's potential and progress and sorts by it; the Roster
-  // has Potential and Progress columns; a wrestler's file gives both with his pace; Hard shows progress in words.
+  // has Potential and Progress columns; a wrestler's file gives both with his pace; Champion shows progress in words.
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
@@ -5420,7 +5420,7 @@ async function roadSaturday(page) {
     await page.click('#start-scenario, #start-promotion');
     await page.waitForSelector('#draft-start', { timeout: 60000 });
     const draftPots = await page.$$eval('[id^="draft-pot-"]', (els) => els.map((e) => e.textContent));
-    check(draftPots.every((t) => /^[A-F][+-]? · (raw|developing|nearly there|at his peak|near his peak|past his peak)$/.test(t)) && errors.length === 0, `Hard shows the potential's letter and progress in words (${draftPots.slice(0, 3).join('; ')})`);
+    check(draftPots.every((t) => /^[A-F][+-]? · (raw|developing|nearly there|at his peak|near his peak|past his peak)$/.test(t)) && errors.length === 0, `Champion shows the potential's letter and progress in words (${draftPots.slice(0, 3).join('; ')})`);
     await ctx.close();
   }
 
@@ -6417,9 +6417,9 @@ async function roadSaturday(page) {
     }
     const ok = (x) => x.pictures === 1 && x.listArt === 0 && x.segRows === 1 && x.cover && x.overlap && x.width <= vp.width && x.lengths.length === 7 && x.lengths.every((l) => /^\d+ weeks$/.test(l))
       && x.startInView && Object.values(x.contrast).every((c) => c >= 4.5)
-      && x.described.length === 3 && x.described.every((d, k) => d.length > 20 && d.startsWith(['Easy', 'Normal', 'Hard'][k]));
+      && x.described.length === 3 && x.described.every((d, k) => d.length > 20 && d.startsWith(['Jobber', 'Veteran', 'Champion'][k]));
     check(ok(road) && ok(promotion) && road.title === 'Road to December' && /The Lamplight Classic is in December\. You need a feud that can fill the hall\./.test(road.premise) && /Start Road to December/.test(road.start)
-      && road.animations.join() === 'pv-settle' && !promotion.animations.length && road.note === 'Normal · Staff estimates in ranges' && promotion.note === road.note && road.level === 'standard' && redraw.hard === 'hard' && redraw.victoryOpen && redraw.still
+      && road.animations.join() === 'pv-settle' && !promotion.animations.length && road.note === 'Veteran · Staff estimates in ranges' && promotion.note === road.note && road.level === 'standard' && redraw.hard === 'hard' && redraw.victoryOpen && redraw.still
       && promotion.title === 'Promotion Mode' && /Go to the draft/.test(promotion.start) && focus === 'scenario-promotion-1952' && /Pick your roster or take Stan’s picks/.test(promotion.premise)
       && field.ok && still && errors.length === 0,
       `${tag}: New Game shows one scene per scenario, the title and premise in readable contrast, Start in view and named for where it goes, levels in one row with the selected description visible, motion that settles once, and sections that stay open (${JSON.stringify({ road, redraw, promotion, field, still })})`);
@@ -6493,7 +6493,7 @@ async function roadSaturday(page) {
     await ctx.close();
   }
   // 75. Pay pressure (D157; salary step 3), on personal deals (the default since D175): the Roster shows each deal (guarantee, points, the week it
-  // ends) with his worth read as a range on Normal; the booker's heads-up on Road's week-45 renewal is in the Inbox
+  // ends) with his worth read as a range on Veteran; the booker's heads-up on Road's week-45 renewal is in the Inbox
   // weeks ahead of it; the Books carry the payroll for the year so far. A legacy run (?legacy) shows none of it.
   {
     const { ctx, page, errors } = await fresh(browser);
@@ -6549,7 +6549,7 @@ async function roadSaturday(page) {
       && !legacyHead.includes('Deal') && !legacyBooks && errors.length === 0 && legacy.errors.length === 0,
       `pay pressure: the Roster's deals with a worth range, the booker's heads-up in the Inbox, the Books' payroll; none of it on ?legacy (${JSON.stringify({ head, deals: deals.length, worth: worth.length, heads: (inbox.match(/[^.]*contract runs out[^.]*\./g) ?? []).slice(0, 2), fileLink, file: { ...file, title: file.title.slice(0, 60) }, overlap, books, legacyHead, legacyBooks, errors, legacyErrors: legacy.errors })})`);
   }
-  // 76. From the choice to the paper (D159, flow pass 1), Road on Normal: the owner's loop main event is on the paper's
+  // 76. From the choice to the paper (D159, flow pass 1), Road on Veteran: the owner's loop main event is on the paper's
   // first screen as Your calls, before the nights, with the critic and the booker named apart and Open bout landing on
   // its row; paying Calder's week-43 refusal says it usually works, not always; changing the finish puts the refusal
   // first in Your calls; the finish options carry the same labelled lines in the same places.
@@ -6614,7 +6614,7 @@ async function roadSaturday(page) {
       && sameRows && errors.length === 0 && b.errors.length === 0,
       `from the choice to the paper: Your calls on the paper's first screen with the critic and the booker named, Open bout opening the bout record and closing back, the payoff's honest wording, the refusal first, and the finish options' labelled rows (${JSON.stringify({ first, landed, record, estimate, pay, refusal, fin })})`);
   }
-  // 77. Decision flow, pass 2 (D159), Road on Normal: the Office opens on one line, the most urgent thing first, and on a
+  // 77. Decision flow, pass 2 (D159), Road on Veteran: the Office opens on one line, the most urgent thing first, and on a
   // big week it's Saturday's main event with a way into it at the Cards; the bar says Review before running and Run now;
   // a shortlisted feud (on This week from D209) has Rating outlook, Heat and Timing risk lined up, opens and comes back
   // to the same candidate; an occupancy cell opens that town's night and Back returns to the week in the Books; the
@@ -6975,7 +6975,7 @@ async function roadSaturday(page) {
   // 85. Book a Feud (D160, FEUD-PLAN build step 1), on the Feuds table (D209): Start a feud lists the pairs that aren't
   // feuding, compared by the booker's forecast for their first match, best first, with their heat. A pair started at the
   // Office is held for the Cards: its Book this feud waits for them, says why, and at the Cards puts the pair on this
-  // week's card and opens its bout, ready for its winner. On Hard the list has no projected stars and its heat is a grade.
+  // week's card and opens its bout, ready for its winner. On Champion the list has no projected stars and its heat is a grade.
   // Retired (D209): the roster picker, a picked wrestler's opponents, Ask the Booker's short list of reasons and Lay it
   // out myself went with the Book a feud panel and the planner; Start a feud's list of pairs is the one comparison.
   {
@@ -7041,7 +7041,7 @@ async function roadSaturday(page) {
       stars: [...document.querySelectorAll('#feud-start-table tbody tr')].map((r) => r.textContent).filter((t) => /★|\d\.\d\d/.test(t)).length,
     }));
     check(!hard.heads.includes('First match') && hard.heads.includes('Heat') && hard.stars === 0 && hard.heat.length > 3 && hard.heat.every((x) => /^([A-F][+−-]?|—)$/.test(x)) && errors.length === 0,
-      `Hard: Start a feud's list has no projected stars and its heat is a grade (${JSON.stringify({ heads: hard.heads, withStars: hard.stars, heat: hard.heat.slice(0, 6) })})`);
+      `Champion: Start a feud's list has no projected stars and its heat is a grade (${JSON.stringify({ heads: hard.heads, withStars: hard.stars, heat: hard.heat.slice(0, 6) })})`);
     await ctx.close();
   }
   // 86. Book a Feud, step 2 (I198), on the Feuds table (D209): Start a feud's form on a pair shows the booker's plan: the
@@ -7101,7 +7101,7 @@ async function roadSaturday(page) {
   // 87. The Special Attraction (D164 step 5): Road's touring giant. On week 40 (no big show) the booker holds him, and
   // the loop card says so with his window and dates; swapped onto a bout he carries the Special attraction badge, and the
   // card's line puts him on the poster with the house he adds. His card bills him as a Giant with his role, his hook and
-  // his dates. On Hard the line has no number.
+  // his dates. On Champion the line has no number.
   {
     const { ctx, page, errors } = await fresh(browser);
     await newRun(page, 24);
@@ -7151,7 +7151,7 @@ async function roadSaturday(page) {
     await page.selectOption(`#loop-${opener}-swap0`, g);
     const on = await page.textContent('#loop-attraction');
     check(/^Special attraction: .+ He's on the poster, so the house should come up where there's room\./.test(on) && !/%/.test(on) && errors.length === 0,
-      `Hard: the attraction's line has no number (${on})`);
+      `Champion: the attraction's line has no number (${on})`);
     await ctx.close();
   }
 
@@ -7515,7 +7515,7 @@ async function roadSaturday(page) {
   }
 
   // 93. The matchup table at desktop widths (D166 polish): in a fresh sandbox with no running feud, the Feud and Fresh
-  // columns and their filters are gone; every projected range fits its cell whole, with Easy's centre in the cell's title.
+  // columns and their filters are gone; every projected range fits its cell whole, with Jobber's centre in the cell's title.
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.setViewportSize({ width: 1280, height: 720 });
@@ -8614,7 +8614,7 @@ async function roadSaturday(page) {
   {
     const assignments = [
       { id: 'c6-w26', position: 'c6-w26', cohorts: ['*'], open: true },
-      { id: 'road-easy-1', title: 'Road to December on Easy, from the start', campaign: { scenario: 'road-to-december', difficulty: 'easy', seed: 7 }, question: 'Where did you first not know what to do next?', cohorts: ['A'], open: true },
+      { id: 'road-easy-1', title: 'Road to December on Jobber level, from the start', campaign: { scenario: 'road-to-december', difficulty: 'easy', seed: 7 }, question: 'Where did you first not know what to do next?', cohorts: ['A'], open: true },
     ];
     const replies = [{ id: 4, created: Date.UTC(2026, 11, 3), assignment: 'c6-w26', week: 26, text: 'I thought I needed 20.50 tonight.', reply: 'It needed 16.87: the average of six.', replied: Date.UTC(2026, 11, 4), reply_seen: null }];
     betaApi = { me: { tester: { name: 'Ana', cohort: 'A', owner: false }, sent: 1, assignments, replies, progress: [{ assignment: 'c6-w26', started: 1, finished: 2 }] }, requests: [], failNext: false };
@@ -8680,9 +8680,9 @@ async function roadSaturday(page) {
     check(/^Signed in as Ana · cohort A$/.test(home.line) && home.open && home.summary === 'Playtest assignments' && home.items.join() === 'playtest-c6-w26,playtest-road-easy-1' && /Answered/.test(home.done) && home.fresh === null
       && /1 new/.test(home.replies) && /New/.test(home.reply) && /16\.87/.test(home.reply) && /I thought I needed/.test(home.reply) && !home.owner
       && !/new/.test(read.title) && !read.button && read.focus === 'replies-title' && seenPosted
-      && /^Playtest · Road to December on Easy, from the start/.test(camp.banner) && /Where did you first not know/.test(camp.banner) && camp.week === '40' && camp.keys.join() === 'payoff-test-road-easy-1' && /Started/.test(started)
+      && /^Playtest · Road to December on Jobber level, from the start/.test(camp.banner) && /Where did you first not know/.test(camp.banner) && camp.week === '40' && camp.keys.join() === 'payoff-test-road-easy-1' && /Started/.test(started)
       && /cohort B · closed/.test(ownerMenu.shut) && /every tester/.test(ownerMenu.all)
-      && list.focus === 'owner-title' && list.reports.join() === 'report-2,report-1' && /^Ana · ana@example\.com · cohort A · /.test(list.head) && /build 0\.32\.0 · abc1234 · Wrestling on Channel 6 · Normal · territory 2 · week 14 · week\/broadcast · playtest c6-w14/.test(list.ctx)
+      && list.focus === 'owner-title' && list.reports.join() === 'report-2,report-1' && /^Ana · ana@example\.com · cohort A · /.test(list.head) && /build 0\.32\.0 · abc1234 · Wrestling on Channel 6 · Veteran level · territory 2 · week 14 · week\/broadcast · playtest c6-w14/.test(list.ctx)
       && /Your reply, read: Thanks: fixed\./.test(list.reply1) && !list.save1 && filtered.join() === 'report-2'
       && /not read yet: Good call/.test(replied.text) && /Reply sent/.test(replied.notice)
       && file !== null && JSON.parse(file).note === 'a saved game'
@@ -8723,7 +8723,7 @@ async function roadSaturday(page) {
       && title.premise?.includes("You've taken over " + run.promotion) && /Five towns.*twelve weeks.*rivalry.*sell out Memorial Hall.*Lamplight Classic/s.test(title.premise)
       && title.newPrimary === false && !title.playtests && /^mailto:payoffwrestling@gmail\.com\?subject=Payoff%20demo%20feedback$/.test(title.mail) && /collects nothing/.test(title.privacy)
       && run.week === '40' && run.difficulty === 'easy' && run.scenario === 'road-to-december' && run.seed === 2 && after.cont && after.demo && !after.intro && api.length === 0 && errors.length === 0,
-      `The cover names the promotion and goal, starts Road to December on Easy and keeps it beside Continue, without playtests or API calls (${JSON.stringify({ title, run, after, api, errors })})`);
+      `The cover names the promotion and goal, starts Road to December on Jobber and keeps it beside Continue, without playtests or API calls (${JSON.stringify({ title, run, after, api, errors })})`);
     demoSite = false;
     await ctx.close();
   }
@@ -8751,7 +8751,7 @@ async function roadSaturday(page) {
 
   // 112. The booking philosophy on the page (D158, the style plan's step 3), the game's rules since step 5: New Game says Port Quinlan
   // books Feud-first and offers the sandbox its two choices; the takeover, the masthead and the week's desk say it, the
-  // booker's call names what his style changed with the draw against his usual card on Easy, the save's log never keeps
+  // booker's call names what his style changed with the draw against his usual card on Jobber, the save's log never keeps
   // his line, and Saturday's paper carries the promotion's slogan. Under ?legacy none of it is there.
   {
     const { ctx, page, errors } = await fresh(browser);
@@ -8805,12 +8805,12 @@ async function roadSaturday(page) {
       && world.style?.version === 1 && world.promotion.featureStyle === 'feud' && world.promotion.rosterStyle === 'mixed'
       && !log.includes('"notes"') && slogan === 'Every grudge settled in the ring'
       && !plainSetting && !plainMast && plainWorld.style === undefined && errors.length === 0 && plain.errors.length === 0,
-      `the booking philosophy: New Game and the masthead (not the takeover), the booker's call on Easy, no line in the log, the poster's slogan; none of it under ?legacy (${JSON.stringify({ fixed, choices, develop, fits, intro, mast, call, style: world.style, promo: [world.promotion.featureStyle, world.promotion.rosterStyle], notesInLog: log.includes('"notes"'), slogan, plainSetting, plainMast, plainStyle: plainWorld.style, errors, plainErrors: plain.errors })})`);
+      `the booking philosophy: New Game and the masthead (not the takeover), the booker's call on Jobber, no line in the log, the poster's slogan; none of it under ?legacy (${JSON.stringify({ fixed, choices, develop, fits, intro, mast, call, style: world.style, promo: [world.promotion.featureStyle, world.promotion.rosterStyle], notesInLog: log.includes('"notes"'), slogan, plainSetting, plainMast, plainStyle: plainWorld.style, errors, plainErrors: plain.errors })})`);
   }
 
   // 113. A crowd's taste (D158, the style plan's step 4), the game's rules since step 5: a new run brings the circuit's crowds (Port Quinlan
-  // mark-leaning, Millbrook smart); the takeover names them; on Easy the desk gives the cost of this week's screwy
-  // finishes against an ordinary town and the venue card the grade; on Hard the booker's words. Under ?legacy, no grade.
+  // mark-leaning, Millbrook smart); the takeover names them; on Jobber the desk gives the cost of this week's screwy
+  // finishes against an ordinary town and the venue card the grade; on Champion the booker's words. Under ?legacy, no grade.
   {
     const crowds = async (lvl) => {
       const { ctx, page, errors } = await fresh(browser);
@@ -8863,16 +8863,16 @@ async function roadSaturday(page) {
       && /: "(.+ )?Millbrook's had enough\.( .+)?"$/.test(say(hard)) && !millbrook(hard)
       && hard.fields['T-B'] === 'Knows its wrestling and wants results.' && hard.fields['T-A'] === 'Comes for the show; forgives a screwy finish.'
       && !plainCall && plainTowns.every((x) => x === null) && easy.errors.length === 0 && hard.errors.length === 0 && plain.errors.length === 0,
-      `a crowd's taste: not on the takeover; the booker's note at the booking says Millbrook's had enough, Easy's Crowd forecast (closed until asked) gives its cost against an ordinary town and the venue cards the grades, Hard the note alone; no grade under ?legacy (${JSON.stringify({ easy, hard, plainCall, plainTowns, plainErrors: plain.errors })})`);
+      `a crowd's taste: not on the takeover; the booker's note at the booking says Millbrook's had enough, Jobber's Crowd forecast (closed until asked) gives its cost against an ordinary town and the venue cards the grades, Champion the note alone; no grade under ?legacy (${JSON.stringify({ easy, hard, plainCall, plainTowns, plainErrors: plain.errors })})`);
   }
 
   // 114. The style plan's acceptance test (D158 step 5, I240), on one sandbox territory (seed 4) with the same draft and
   // cash in each pair of runs: (1) Ring-first books a different main event from Feud-first, and the booker's line names
   // the better-working pair he put on top; (2) Develop prospects keeps a signed newcomer and gives him an undercard bout
   // against a veteran, and the card runs, where Mixed's office lets him go; (3) the same finishes cost Millbrook's smart
-  // crowd more than an ordinary town, and Port Quinlan's less, on Easy's desk and the venue cards.
+  // crowd more than an ordinary town, and Port Quinlan's less, on Jobber's desk and the venue cards.
   {
-    // Territory 4 on Easy, the draft and the booking style as each pair of runs chose them, recorded at the week-1 Office by the
+    // Territory 4 on Jobber, the draft and the booking style as each pair of runs chose them, recorded at the week-1 Office by the
     // build before Promotion Mode (fixtures/sandbox-s4-easy-<feature>-<roster>-0.68.0.json; the roster pair's five $1,000 hands
     // and first newcomer are in its draft): the sandbox's Monday town is Port Quinlan's venue card, which a promotion's Tuesday
     // week 1 has no stop at.
@@ -9077,7 +9077,7 @@ async function roadSaturday(page) {
       && errors.length === 0,
       `the Vacant Belt: New Game on Port Quinlan's philosophy, the takeover's slip and its two men, the belt and the two men on This week, the owner books their pairing for April's belt and the prospect wins it, and May's finale (${JSON.stringify({ ng, sandbox, start, panel, april, booked, picked, ring, holder, end, errors })})`);
   }
-  // 116. Feud premises on the page (D178, the leverage plan's slice 1b), in a sandbox (territory 3) on Normal. At the
+  // 116. Feud premises on the page (D178, the leverage plan's slice 1b), in a sandbox (territory 3) on Veteran. At the
   // Cards, Premises this week lists the booker's picks. Start a feud (D209) offers a pair's three premises with their fits;
   // a weak fit chosen there joins Premises this week as the owner's pick, which says it opens weaker. Booked as the first
   // match with Book this feud, the bout's winner and finish are marked on the premise's route or stalling it; run, the
@@ -9576,7 +9576,7 @@ async function roadSaturday(page) {
     await firstChampionWin(page);
     await page.click('#new-game');
     await page.click('#scenario-vacant-belt');
-    // Easy, where the booker speaks for a town from the first week.
+    // Jobber, where the booker speaks for a town from the first week.
     await page.click('label[for="difficulty-easy"]');
     await page.click('#advanced summary');
     await page.fill('#seed', '5');
@@ -9644,7 +9644,7 @@ async function roadSaturday(page) {
     await page.waitForSelector('#continue');
     const cleared = !(await page.$('#resume-draft'));
     check(before.picks.split(',').length === 13 && after.picks === before.picks && after.left === before.left && /^\d+\.\d{2} points left$/.test(after.left) && parseFloat(after.left) > 0
-      && title.note.includes(`territory 4 · 13 picks · ${after.left} · Easy`) && title.primary && !title.newGame && cleared && errors.length === 0,
+      && title.note.includes(`territory 4 · 13 picks · ${after.left} · Jobber level`) && title.primary && !title.newGame && cleared && errors.length === 0,
       `a refreshed roster draft resumes from the title screen with its picks and remaining points, and starting the run clears it (${title.note}, ${after.left})`);
     await ctx.close();
   }
@@ -9797,7 +9797,7 @@ async function roadSaturday(page) {
     await easy.page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const easyBooker = (await easy.page.textContent('#intro-booker').catch(() => '')) ?? '';
     await easy.ctx.close();
-    check(/send the second date to Millbrook/.test(easyBooker) && easy.errors.length === 0, `on Easy the booker's opening line is the star plan's hedge (${easyBooker})`);
+    check(/send the second date to Millbrook/.test(easyBooker) && easy.errors.length === 0, `on Jobber the booker's opening line is the star plan's hedge (${easyBooker})`);
   }
   // 129. Three Saturdays' acceptance (D192 step 5, I270): on territory 2, where `sim saturdays` won each approach before the
   // finishes rules, each is played through the page to its own ending and no other. Money ($4,500 over full houses under the hall rules, I285): Saturday's price $3.50 on his dates (I289) and
@@ -10729,13 +10729,13 @@ async function roadSaturday(page) {
       globalThis.__finishBlock = undefined;
     }
   }
-  // 142. Easy's advice in the Television Bids (D201): on territory 21 on Easy the Office's plans sit with the letters, one
+  // 142. Jobber's advice in the Television Bids (D201): on territory 21 on Jobber the Office's plans sit with the letters, one
   // recommended with its reason (the face, while the hour with the fourth station reaches three towns). Following it
   // through the page (each week's answer as the plan gives it, the plan's pick on the air, except week 41's, when the
   // network is signed but not yet on the air and the station airs the booker's pick, as in the harness) sends the counter for the
   // fourth station; refused, the advice turns to the new market, takes the network, books Port Adair's Saturday at the
-  // last call and wins at the Classic, as `sim bids`' advice policy does on that seed. Normal lists the plans with no
-  // pick; Hard shows none.
+  // last call and wins at the Classic, as `sim bids`' advice policy does on that seed. Veteran lists the plans with no
+  // pick; Champion shows none.
   {
     for (const lvl of ['standard', 'hard']) {
       const { ctx, page, errors } = await fresh(browser);
@@ -10878,16 +10878,16 @@ async function roadSaturday(page) {
       && seen.desks.some((x) => !x.inOptions) && seen.avgCounter === 1
       && seen.lines.some(([w, t]) => w >= 43 && / · (on track|behind|out of reach)/.test(t))
       && end.won && end.met.some((m) => /A Saturday in Port Adair draws/.test(m)) && errors.length === 0;
-    check(ok, `Television Bids on Easy, following the Office's advice on territory 21: face recommended, the station refused, the new market taken and won (${JSON.stringify({ seen, end, bids: { counter: s.world.bids?.counter, chosen: s.world.bids?.chosen, market: s.world.bids?.market }, mem: s.bidsAdvice, errors })})`);
+    check(ok, `Television Bids on Jobber, following the Office's advice on territory 21: face recommended, the station refused, the new market taken and won (${JSON.stringify({ seen, end, bids: { counter: s.world.bids?.counter, chosen: s.world.bids?.chosen, market: s.world.bids?.market }, mem: s.bidsAdvice, errors })})`);
     await ctx.close();
   }
-  // 143. Easy's advice in Three Saturdays (D202): on territory 16 on Easy the Office's plans sit with his terms, the star
+  // 143. Jobber's advice in Three Saturdays (D202): on territory 16 on Jobber the Office's plans sit with his terms, the star
   // plan recommended from the takeover. Following it through the page (each week's word as the plan gives it, the plan's
   // main event booked on Saturday's card and the booker finishing the rest) puts the prospect against him and sends his
   // second date to Millbrook before they meet (the hedge); his manager won't put the prospect over, so at the checkpoint
   // after his first date the advice turns to Millbrook, moves the Saturday after there and wins in Millbrook, as
   // `sim saturdays`' advice policy does on that seed (its main event booked on top of the booker's card, the rest as he
-  // booked it, as the harness does). Normal lists the plans with no pick; Hard shows none.
+  // booked it, as the harness does). Veteran lists the plans with no pick; Champion shows none.
   {
     for (const lvl of ['standard', 'hard']) {
       const { ctx, page, errors } = await fresh(browser);
@@ -10953,11 +10953,11 @@ async function roadSaturday(page) {
       && seen.lines.length > 0 && seen.lines.every(([, t]) => !/\.\.|\. \./.test(t) && (/^(This week · |Coming up · |Heads up · )?(Money|A local star|Millbrook)( · (on track|behind|out of reach))?(\.|$)/.test(t) || /won't put|can't make its ending/.test(t))
         && !/forecasts|on pace for|rated .* before|wants .* before|of (his|the) dates is in|None of (his|the) dates|The ending still needs/.test(t))
       && end.won && end.met.some((m) => /A Millbrook Saturday of its own/.test(m)) && errors.length === 0;
-    check(ok, `Three Saturdays on Easy, following the Office's advice on territory 16: the star plan with the second date in Millbrook, refused, then Millbrook and won there (${JSON.stringify({ seen, end, sats, mem: s.satAdvice, errors })})`);
+    check(ok, `Three Saturdays on Jobber, following the Office's advice on territory 16: the star plan with the second date in Millbrook, refused, then Millbrook and won there (${JSON.stringify({ seen, end, sats, mem: s.satAdvice, errors })})`);
     await ctx.close();
   }
 
-  // 144. Following a plan the player chose (the 0.57.0 review): on territory 21 on Easy the Office recommends the face,
+  // 144. Following a plan the player chose (the 0.57.0 review): on territory 21 on Jobber the Office recommends the face,
   // and the player picks the new market instead. The plans box then says it is following the player's plan (marked
   // Chosen, the recommendation still named), and the Office remembers
   // that plan, not its recommendation. Taking the hour by hand, a deal the market plan doesn't use, the Office says what
@@ -10996,10 +10996,10 @@ async function roadSaturday(page) {
     check(seen.narrow.sat && seen.narrow.clipped.length === 0 && seen.narrow42.length === 0 && /The Office recommends: A face/.test(seen.rec)
       && /^Following the Office's plan: The new market\. You chose it\. The Office recommends A face: /.test(seen.picked.lead) && seen.picked.chosen.join() === 'bids-plan-market' && seen.picked.pressed.join() === 'bids-plan-market-use' && seen.w41.mem?.plan === 'market'
       && seen.w42.chosen === 'challenger' && seen.w42.mem === null && /^On the deal you took: (A face|Money) · (on track|behind|out of reach)/.test(seen.w42.why ?? '') && errors.length === 0,
-      `Television Bids on Easy: the plan the player chose is the one followed and remembered, a deal taken by hand is answered with what it leaves open, and nothing is cut off at 390px (${JSON.stringify({ seen, errors })})`);
+      `Television Bids on Jobber: the plan the player chose is the one followed and remembered, a deal taken by hand is answered with what it leaves open, and nothing is cut off at 390px (${JSON.stringify({ seen, errors })})`);
   }
 
-  // 145. A genuine 0.57.0 save (the 0.58.0 review's P1): Three Saturdays on territory 16 on Easy, week 23 played, no plan
+  // 145. A genuine 0.57.0 save (the 0.58.0 review's P1): Three Saturdays on territory 16 on Jobber, week 23 played, no plan
   // ever chosen, recorded from the 0.57.0 page (packages/web/test/fixtures/three-saturdays-0.57.0.json). It loads as it is,
   // not rebuilt, with or without its decision log; the recommendation 0.57.0 kept as `satAdvice` isn't read as the owner's
   // choice, so the Office recommends rather than follows; and the next week plays on.
@@ -11031,7 +11031,7 @@ async function roadSaturday(page) {
       `a genuine 0.57.0 Three Saturdays save loads as it is (with or without its log), its kept recommendation not read as the owner's choice, and plays on (${JSON.stringify({ offer, at, satAdvice: s0.satAdvice ?? null, week: s1.world.week, bareOk, errors })})`);
   }
 
-  // 146. Changing plans in Three Saturdays (the 0.58.0 review): on territory 16 on Easy, week 23, the owner sets
+  // 146. Changing plans in Three Saturdays (the 0.58.0 review): on territory 16 on Jobber, week 23, the owner sets
   // Millbrook's plan (his second date, week 26, and week 28 moved there: a new game takes the finishes rules, D207),
   // with the Office's recommendation named apart from his plan; then A local star's, which withdraws Millbrook's week-28
   // move and keeps its own week-26 hedge. Changing a
@@ -11080,10 +11080,10 @@ async function roadSaturday(page) {
       && seen.w23.mem?.plan === 'star' && seen.w23.pick.includes('star') && seen.pending?.week === 24 && seen.pending?.plan === 'town'
       && seen.rebuilt.from === '0.16.0' && seen.rebuilt.week === 23 && seen.rebuilt.mem?.plan === 'star' && seen.rebuilt.log.includes('star')
       && seen.rebuilt.pick?.week === 24 && seen.rebuilt.pick?.plan === 'town' && seen.rebuilt.chosen.join() === 'sat-plan-town' && errors.length === 0,
-      `Three Saturdays on Easy: switching from Millbrook's plan to A local star's withdraws Millbrook's moves and keeps its own, the owner's plan named apart from the recommendation, an edit marked and cleared, and the plan played and the one picked after it surviving a rebuild (${JSON.stringify({ seen, errors })})`);
+      `Three Saturdays on Jobber: switching from Millbrook's plan to A local star's withdraws Millbrook's moves and keeps its own, the owner's plan named apart from the recommendation, an edit marked and cleared, and the plan played and the one picked after it surviving a rebuild (${JSON.stringify({ seen, errors })})`);
   }
 
-  // 147. The Office's Saturday price after a road edit (the 0.58.0 review): Television Bids on territory 21, Normal, the
+  // 147. The Office's Saturday price after a road edit (the 0.58.0 review): Television Bids on territory 21, Veteran, the
   // network taken at the letters. With Saturday handed to the office and the road then raised, the new market's line
   // states the price the Saturday selector shows, the one the Office will submit, not the one it showed at the old road.
   {
@@ -11112,7 +11112,7 @@ async function roadSaturday(page) {
       `the new market's line prices Saturday at the Office's price after the road is raised, as the selector shows, not the price chosen at the old road (${JSON.stringify({ seen, before, office, floor, errors })})`);
   }
 
-  // 148. Controls (the text pilot, decision 9): on territory 16 on Easy, the Office of week 23 has no copper button
+  // 148. Controls (the text pilot, decision 9): on territory 16 on Jobber, the Office of week 23 has no copper button
   // (Review cards commits nothing, the UI polish pass); the plans' buttons are raised secondaries; a field sits in; the keyboard's focus
   // ring is the accent, 2px, in both themes; the step strip's current step is a pill. With reduced motion a pressed
   // button doesn't move.
@@ -11170,8 +11170,8 @@ async function roadSaturday(page) {
   }
 
   // 149. The road price row at each level (the text pilot): a year from scratch on territory 3, week 2, at the lowest price the steps reach (the
-  // break-even house grows as the price falls, and a new promotion's towns are thin). Easy names the paid crowd and the
-  // shortfall; Normal says only that the town may not cover its rent; Hard says nothing of a forecast. The steps work
+  // break-even house grows as the price falls, and a new promotion's towns are thin). Jobber names the paid crowd and the
+  // shortfall; Veteran says only that the town may not cover its rent; Champion says nothing of a forecast. The steps work
   // from the keyboard and stop at the floor (the road has no ceiling), and the towns add up to the loop's crowd.
   {
     const seen = {};
@@ -11224,13 +11224,13 @@ async function roadSaturday(page) {
       && e.upFocused === 'price-up' && Number(e.afterUp) === Number(e.floor) + 25 && e.stillOnUp === 'price-up' && Number(e.afterDown) === Number(e.afterUp) - 25 && e.downDisabled && !e.upDisabled && e.floor === '50' && n.floor === '50' && hd.floor === '50'
       && Number.isFinite(mid) && e.mids.length > 0 && Math.abs(sum - mid) <= e.mids.length
       && e.errors.length === 0 && n.errors.length === 0 && hd.errors.length === 0,
-      `the road price row: Easy names the thin towns' crowds, Normal the same towns' risk, Hard nothing; the steps work from the keyboard and stop at the floor; the towns add up (${JSON.stringify(seen)})`);
+      `the road price row: Jobber names the thin towns' crowds, Veteran the same towns' risk, Champion nothing; the steps work from the keyboard and stop at the floor; the towns add up (${JSON.stringify(seen)})`);
   }
 
   // 150. The pilot's screens answer their questions (the text pilot, TEXT-PLAN Goals), in one walk. Three Saturdays on
-  // Normal: what he costs and until when, with his terms one click away in the same panel; three endings; the history
+  // Veteran: what he costs and until when, with his terms one click away in the same panel; three endings; the history
   // behind the crest, not on the opening; the Office's slip with the deadline; his card line with the champion's word.
-  // The Bids on Easy (territory 21): the counter week's target, every choice against it. Road (territory 3): a week left
+  // The Bids on Jobber (territory 21): the counter week's target, every choice against it. Road (territory 3): a week left
   // to the booker has no Your calls; a price the owner raised is one; the results' foot says how to read a night.
   {
     const sat = await fresh(browser);
@@ -11247,7 +11247,7 @@ async function roadSaturday(page) {
     await sat.page.waitForSelector('#file-dialog', { state: 'hidden', timeout: 10000 }).catch(() => {});
     if (await sat.page.$('#intro-close')) await sat.page.click('#intro-close');
     const slip = (await sat.page.textContent('#sat-slip').catch(() => '')) ?? '';
-    // Normal's Saturday estimate, and what it assumes in a detail a phone can open, not a tooltip (the final review).
+    // Veteran's Saturday estimate, and what it assumes in a detail a phone can open, not a tooltip (the final review).
     const satEst = await sat.page.evaluate(() => ({ expected: document.querySelector('#sat-expected')?.textContent ?? '', tip: document.querySelector('#sat-expected')?.getAttribute('title') ?? null,
       why: document.querySelector('#sat-why')?.textContent ?? '' }));
     const champ = await sat.page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); return !!s.scenario.champion && s.world.promotion.roster.includes(s.scenario.champion); });
@@ -11257,7 +11257,7 @@ async function roadSaturday(page) {
       if (await sat.page.$('#end-goals')) break;
       await sat.page.click('#confirm-owner');
       await sat.page.waitForSelector('#run-booker, #approve-run', { timeout: 60000 });
-      // The call's goal line on Normal, with no route pinned, names every ending still open (BACKLOG 95).
+      // The call's goal line on Veteran, with no route pinned, names every ending still open (BACKLOG 95).
       if (callGoal === null) callGoal = (await sat.page.textContent('#call-goal').catch(() => '')) ?? '';
       const line = (await sat.page.textContent('.attraction-line').catch(() => '')) ?? '';
       if (/^In person: /.test(line)) { inPerson = line; break; }
@@ -11597,7 +11597,7 @@ async function roadSaturday(page) {
       && !got.jumpMemo && got.memos.some((m) => /Baron Ernst von Kranzler's deal runs out in week 45/.test(m)) && errors.length === 0,
       `the wire: a jump to a named office comes as that promoter's telegram, in capitals with STOP; the old save's memo stays a memo (${JSON.stringify({ man, billed, office, got: { ...got, memos: got.memos.map((m) => m.slice(0, 100)) }, errors })})`);
   }
-  // 155. Stipulations and draws on a loop card (D207): a new game on Normal, the loop's main event. The Stipulation step
+  // 155. Stipulations and draws on a loop card (D207): a new game on Veteran, the loop's main event. The Stipulation step
   // sits folded after the winner: none and two out of three falls, the big-show stipulations left off (D232). At a
   // phone's width it stays folded and nothing runs off the side. A time-limit draw offers only the loop's limits, 20 and
   // 30 minutes, and a 30-minute draw reads as one, with no winner, in the bout's line and on the card once locked.
@@ -11941,7 +11941,7 @@ async function roadSaturday(page) {
       && started && otherOver && errors.length === 0,
       `a storyline that can't start stops Play ahead the week it's due, says why on its row and the headliner panel, and one click ends the other feud so it starts (${JSON.stringify({ laid, weekAt, stop: stop.slice(0, 160), row: row.slice(0, 160), rowBtn, panel: panel.slice(0, 240), focus, dropped, after: after.slice(0, 160), rowAfter: rowAfter.slice(0, 120), started, otherOver, errors })})`);
   }
-  // 162. Stan says why he keeps his own call (the 0.64.0 playtest): on Easy the opening card's main event is a running
+  // 162. Stan says why he keeps his own call (the 0.64.0 playtest): on Jobber the opening card's main event is a running
   // feud between two faces with a DQ in a town that won't stand for one. The same-side warning and his crowd note each
   // end with his reason, so the advice doesn't read as a contradiction.
   {
@@ -12025,9 +12025,9 @@ async function roadSaturday(page) {
       && Object.keys(rings).length === 4 && ringSet.size === 1 && /^solid 2px /.test([...ringSet][0]) && errors.length === 0,
       `controls select no text and wear one focus ring (${JSON.stringify({ sel, dragged, rings, errors })})`);
   }
-  // 164. The price stepper (the UI polish pass, spec §3): on Normal, a week in, the price is a spinbutton: ArrowUp steps to
+  // 164. The price stepper (the UI polish pass, spec §3): on Veteran, a week in, the price is a spinbutton: ArrowUp steps to
   // the next price and the row compares it with the forecast at the price in force; at the floor ArrowDown and the minus
-  // step stop. On a phone the steps are 44px and a tap moves the price. On Hard only the change shows.
+  // step stop. On a phone the steps are 44px and a tap moves the price. On Champion only the change shows.
   {
     const seen = {};
     for (const [lvl, touch] of [['standard', false], ['standard', true], ['hard', false]]) {
@@ -12070,10 +12070,10 @@ async function roadSaturday(page) {
       && n.role[0] === 'spinbutton' && /^\$\d\.\d\d$/.test(n.role[1]) && n.floor === n.afterFloor && n.downDisabled
       && ph.boxes.every(([w, hh]) => w >= 44 && hh >= 44) && Number(ph.tapped) < Number(ph.start) && ph.width <= 390
       && /^\$\d\.\d\d → \$\d\.\d\d$/.test(hd.change) && [n, ph, hd].every((t) => t.errors.length === 0),
-      `the price stepper by keyboard and touch; Normal compares with the forecast at the price in force, Hard only the change (${JSON.stringify(seen)})`);
+      `the price stepper by keyboard and touch; Veteran compares with the forecast at the price in force, Champion only the change (${JSON.stringify(seen)})`);
   }
-  // 165. The house-fill strip (the UI polish pass, spec §4): on Normal, a week in, the Office's Forecast details carry a
-  // strip per loop town with the forecast as a bracket and no fill; on Hard each town's last house as a fill and no
+  // 165. The house-fill strip (the UI polish pass, spec §4): on Veteran, a week in, the Office's Forecast details carry a
+  // strip per loop town with the forecast as a bracket and no fill; on Champion each town's last house as a fill and no
   // bracket. The Books' Circuit returns carry a strip per town with its figures beside it. Nothing scrolls sideways at 390px.
   {
     const seen = {};
@@ -12107,11 +12107,11 @@ async function roadSaturday(page) {
       && hd.strips.length >= 2 && hd.strips.every((s) => s.fill && !s.lo && /^[\d,]+ of [\d,]+ · \d+% \(week \d+\)$/.test(s.label)) && hd.head === "Each town's last house"
       && n.books.length >= 2 && n.books.every((l) => /^[\d,]+ of [\d,]+ · \d+%/.test(l))
       && [n, hd].every((t) => t.width.every((w) => w <= 390) && t.errors.length === 0),
-      `the house-fill strip by level: Normal a bracket per town, Hard the last house, the Books a strip per town (${JSON.stringify(seen)})`);
+      `the house-fill strip by level: Veteran a bracket per town, Champion the last house, the Books a strip per town (${JSON.stringify(seen)})`);
   }
-  // 166. The minutes plot and the Star Power bar (the UI polish pass, spec §5): on Normal the builder's Time step has a
-  // plot with a column per length and no centre dots, and clicking a column presses that length; Easy draws the centre
-  // as a dot; Hard has neither picture. Before a winner the Clean finish's bar is the widest.
+  // 166. The minutes plot and the Star Power bar (the UI polish pass, spec §5): on Veteran the builder's Time step has a
+  // plot with a column per length and no centre dots, and clicking a column presses that length; Jobber draws the centre
+  // as a dot; Champion has neither picture. Before a winner the Clean finish's bar is the widest.
   {
     const seen = {};
     for (const lvl of ['standard', 'easy', 'hard']) {
@@ -12201,8 +12201,8 @@ async function roadSaturday(page) {
       `marks and Lock's focus: the locked row, a deal inside four weeks, an answer due on This week (${JSON.stringify(t)})`);
     await ctx.close();
   }
-  // 168. An Easy Office on a phone (the UI polish pass's final review): the forecast's figures keep their labels but the
-  // line wraps between them, so neither the opening week's sentence nor a week-in Easy forecast scrolls the page sideways.
+  // 168. A Jobber Office on a phone (the UI polish pass's final review): the forecast's figures keep their labels but the
+  // line wraps between them, so neither the opening week's sentence nor a week-in Jobber forecast scrolls the page sideways.
   {
     const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
     await page.click('#new-game');
@@ -12216,7 +12216,7 @@ async function roadSaturday(page) {
     await playOfficeWeek(page);
     const w1 = await wide();
     check(w0.page <= 390 && w1.page <= 390 && w0.row <= 390 && w1.row <= 390 && / · /.test(w1.text) && w1.units >= 2 && errors.length === 0,
-      `an Easy Office on a phone doesn't scroll sideways (${JSON.stringify({ w0, w1, errors })})`);
+      `a Jobber Office on a phone doesn't scroll sideways (${JSON.stringify({ w0, w1, errors })})`);
     await ctx.close();
   }
   // 169. Painted portraits (BACKLOG 76): a new Road to December game and the 0.63.0 save both show the painted faces.
@@ -12281,12 +12281,12 @@ async function roadSaturday(page) {
     check(stan === 'stan-colter' && stanBox?.faceW === 48 && stanBox.beside && good(fresh1) && good(old) && errors.length === 0,
       `painted portraits: Stan's note carries his face, every roster face is painted, the Weasel's file shows his own, every image decodes, 390 px fits, new game and 0.63.0 save alike (${JSON.stringify({ stan, stanBox, fresh1, old, errors })})`);
   }
-  // 170. The promo editor (D211): a new game books promos as rows in the running order. On Normal and on Hard, on a
+  // 170. The promo editor (D211): a new game books promos as rows in the running order. On Veteran and on Champion, on a
   // four-bout card, a promo-only speaker calls out a main-eventer before the main event, and a wrestler in the opener sells himself after
   // it. Its place flips to the bout above and back. Rebuilding the card without its bout leaves it "needs a place", with
   // Run held, until it's moved. The time bar says another promo costs a match. The week runs; both promos have result
   // lines, and the speaker's Talent file lists his promo. The card reads from the main event down (the night's end
-  // first), so a promo before a bout sits below it and one after a bout above it. Hard shows no numbers in the promo
+  // first), so a promo before a bout sits below it and one after a bout above it. Champion shows no numbers in the promo
   // steps, only the booker's call and his reasons. A 0.63.0 save (the old rules) keeps "On the microphone" and no
   // "+ Promo here".
   {
@@ -12442,7 +12442,7 @@ async function roadSaturday(page) {
     const old = { line: await page.textContent('#loop-promos').catch(() => ''), adds: (await page.$$('[id*="add-promo"], [id$="-promo-before"]')).length, rows: (await page.$$('.promo-row')).length, errors };
     await ctx.close();
     check(ok(normal) && ok(hard) && /^On the microphone: /.test(old.line) && old.adds === 0 && old.rows === 0 && old.errors.length === 0,
-      `the promo editor on Normal and Hard: booked before the main event and after the opener, in reading order; flipped and back; needs a place when its bout leaves; costs a match; run, in the results and the Talent file; Hard without numbers; a 0.63.0 save keeps the old line (${JSON.stringify({ normal, hard, old })})`);
+      `the promo editor on Veteran and Champion: booked before the main event and after the opener, in reading order; flipped and back; needs a place when its bout leaves; costs a match; run, in the results and the Talent file; Champion without numbers; a 0.63.0 save keeps the old line (${JSON.stringify({ normal, hard, old })})`);
   }
   // 171. The inline title, New Game's winter queue and Fairview's venue are painted. Both winter images
   // decode and the game's words fit the painting at phone width.
@@ -13181,7 +13181,7 @@ async function roadSaturday(page) {
   }
   // 186. Star power in numbers, for each wrestler (the star-power-numbers plan, Task 2; I327): the Finish table's Star
   // Power cell reads "Name +x" and "Name −x" for every finish, labelled by the booker's winner until a pick; each Winner
-  // card says its star power now and after; the table keeps its columns at 360 px; Easy one decimal, Hard none.
+  // card says its star power now and after; the table keeps its columns at 360 px; Jobber one decimal, Champion none.
   {
     const seen = {};
     for (const lvl of ['standard', 'easy', 'hard']) {
@@ -14470,8 +14470,8 @@ async function roadSaturday(page) {
   // headliner is owed, the copy deck §2) names the Classic and its weeks away, the
   // top bar's countdown; the Courier tile shows last week's headline and opens last week's results. No tile shows a
   // change figure. Once the Office is answered, the big panel's heat chip is the Feuds figure for the call's pair (B2:
-  // one reading). On Hard no tile or chip text or aria-label carries a heat digit, the tile's and the chip's grade are
-  // the Feuds cell's, and the bar's width is a grade band's. Seed 2 at week 50 (Normal): the shortlist the headliner's row opens doesn't count
+  // one reading). On Champion no tile or chip text or aria-label carries a heat digit, the tile's and the chip's grade are
+  // the Feuds cell's, and the bar's width is a grade band's. Seed 2 at week 50 (Veteran): the shortlist the headliner's row opens doesn't count
   // Weasel–Calder, a feud the booker drops this week.
   {
     const out = {}, errs = [];
@@ -14496,7 +14496,7 @@ async function roadSaturday(page) {
         courier: tile('courier') ? { head: t(tile('courier').querySelector('#lw-headline')), open: !!tile('courier').querySelector('#see-results') } : null,
         countdown: t(document.querySelector('#mast-classic b')),
         marks: [...document.querySelectorAll('#home .tile')].some((x) => /[▲▼]/.test(x.textContent)),
-        // Every word and label on the tiles and the big panel's heat chip, for Hard's digit check.
+        // Every word and label on the tiles and the big panel's heat chip, for Champion's digit check.
         heatWords: [feud, big?.querySelector('[data-chip="heat"]')].filter(Boolean).flatMap((e) => [e.textContent, ...[...e.querySelectorAll('[aria-label]'), e].map((x) => x.getAttribute('aria-label') ?? '')]),
       };
     });
@@ -14520,7 +14520,7 @@ async function roadSaturday(page) {
     const shortOf = async (page) => {
       await page.raw.click((await page.raw.$('#tile-date')) ? '#tile-date' : '#call-open-headliner');
       await page.raw.waitForSelector('dialog.panel[open] #headliner', { timeout: 10000 }).catch(() => {});
-      // Each row's pair, its tag badges, its text without the badges (Hard's figures check) and every aria-label in it.
+      // Each row's pair, its tag badges, its text without the badges (Champion's figures check) and every aria-label in it.
       const r = await page.evaluate(() => [...document.querySelectorAll('dialog.panel[open] [id^="cand-"]')].map((li) => ({ id: li.id, text: li.textContent.replace(/\s+/g, ' ').trim().slice(0, 120),
         tags: [...li.querySelectorAll('.fp-tags .badge')].map((x) => x.textContent.trim()),
         body: [...li.childNodes].filter((x) => !x.classList?.contains('fp-tags')).map((x) => x.textContent).join(' ').replace(/\s+/g, ' ').trim(),
@@ -14623,9 +14623,9 @@ async function roadSaturday(page) {
       && !!n.c?.text && n.c.text === n.c.feuds;
     const ok2 = !!hd?.t && !!hd.t.feud && hd.t.heatWords.every((w) => !/\d/.test(w)) && hd.t.feud.heat === hd.p.feud?.text && HARD.includes(hd.t.feud.width) && hd.p.feud?.width === hd.t.feud.width && !hd.t.marks
       && !!hd.c?.text && hd.c.words.length > 0 && hd.c.words.every((w) => !/\d/.test(w)) && hd.c.text === hd.c.feuds;
-    // The count is its page's (B3): the running feuds on the shortlist the tile opens. Normal and Hard reach the same
+    // The count is its page's (B3): the running feuds on the shortlist the tile opens. Veteran and Champion reach the same
     // game state and the shortlist is the same on every level (D216): the same pairs, in the same order, with the same
-    // tags, and the tile's line equal on both. Hard still shows no figure: no star figure or heat decimal in a row or
+    // tags, and the tile's line equal on both. Champion still shows no figure: no star figure or heat decimal in a row or
     // its aria-labels, and the tags carry none beyond the goal mark ("Best shot at 3.25★" names the Classic's own bar).
     // The headliner's row names the date and its weeks away (the copy deck §2); the shortlist it opens has the running feuds.
     const carries = (x) => /Classic.* weeks? away/.test(x?.t?.head ?? '') && (x.t.short?.running ?? 0) > 0;
@@ -14635,7 +14635,7 @@ async function roadSaturday(page) {
     const same = !!n?.t?.short && !!hd?.t?.short && n.t.short.week === hd.t.short.week && n.t.short.feuds === hd.t.short.feuds && carries(n) && carries(hd) && equal && noFigure;
     const ok3 = !!dp?.head && !dp.date && dp.week === 50 && dp.wcListed && dp.others > 0;
     check(ok1 && ok2 && ok3 && same && errs.length === 0,
-      `tiles match their pages: Normal ${ok1}, Hard ${ok2}, the booker's drops left out ${ok3}, one game state, the same shortlist and tile count on Normal and Hard, and no figure on Hard ${same} (${JSON.stringify({ out: Object.fromEntries(Object.entries(out).map(([k, v]) => [k, JSON.stringify(v).slice(0, 900)])), errs })})`);
+      `tiles match their pages: Veteran ${ok1}, Champion ${ok2}, the booker's drops left out ${ok3}, one game state, the same shortlist and tile count on Veteran and Champion, and no figure on Champion ${same} (${JSON.stringify({ out: Object.fromEntries(Object.entries(out).map(([k, v]) => [k, JSON.stringify(v).slice(0, 900)])), errs })})`);
   }
   // 198. Through the night and home (hub T7, spec §5): an ordinary week run from Home opens its results in the frame, the
   // tabs hidden and the week button reading On to Week N ▶; the results' own Books and Inbox links still open their
@@ -15135,11 +15135,11 @@ async function roadSaturday(page) {
       `the title page: PAYOFF on the painting's plain right side in light ink at full strength in both themes, the painting and the buttons above the fold at 1000×560 (with Continue too), PAYOFF under the ring on phones, one h1, no sideways scroll (${JSON.stringify({ bad, errors })})`);
   }
   // 205. The promo ends (D218): a new game books a promo below the opener (before the first bout: it opens the show)
-  // and one above the main event (after it: it closes the show). On Normal, on a 390px phone, the promo editor says
+  // and one above the main event (after it: it closes the show). On Veteran, on a 390px phone, the promo editor says
   // what each end does in numbers, the page stays inside the phone, and after the week the results name the lift where
   // it landed; the next week a town the closer played says its crowd came in, or, where the house was already full, says
   // so with the night's house (a full hall held no more, so it claims no extra crowd). The opener never reads "+0.00★" or
-  // "+0.01★" (the owner's ruling: noticeable). On Hard the editor has words only.
+  // "+0.01★" (the owner's ruling: noticeable). On Champion the editor has words only.
   {
     const ends = async (page) => {
       await page.waitForSelector('#loop-add-promo');
@@ -15198,7 +15198,7 @@ async function roadSaturday(page) {
       }
       await page.waitForSelector('#results-continue', { timeout: 120000 });
     };
-    // Normal, on a phone.
+    // Veteran, on a phone.
     const n = await start('standard', { touch: true });
     const normal = await ends(n.page);
     normal.width = await n.page.evaluate(() => document.documentElement.scrollWidth);
@@ -15215,7 +15215,7 @@ async function roadSaturday(page) {
     normal.closer = await n.page.$$eval('.night-closer', (ps) => ps.map((p) => ({ line: p.textContent, house: p.closest('details.night')?.querySelector('summary .num')?.textContent ?? '' })));
     normal.errors = n.errors;
     await n.ctx.close();
-    // Hard: words only.
+    // Champion: words only.
     const hd = await start('hard');
     const hard = await ends(hd.page);
     hard.errors = hd.errors;
@@ -15235,7 +15235,7 @@ async function roadSaturday(page) {
       && normal.errors.length === 0;
     const okHard = hard.opens.line === 'Opens the show: warms the house for the first bout' && hard.closes.line === 'Closes the show: sends the crowd home wanting the next show'
       && !/\d/.test(hard.opens.line + hard.closes.line) && hard.errors.length === 0;
-    check(okNormal && okHard, `the promo ends: the editor's opener and closer lines on Normal (numbers, on a phone) and Hard (words); the results name the lift; the next week's town says its crowd came in (${JSON.stringify({ normal, hard })})`);
+    check(okNormal && okHard, `the promo ends: the editor's opener and closer lines on Veteran (numbers, on a phone) and Champion (words); the results name the lift; the next week's town says its crowd came in (${JSON.stringify({ normal, hard })})`);
   }
   // 210. The title on one screen (D222): with a game to continue, at 1280×800 and 1440×900 the title has no vertical
   // scroll, the menu sits in the painting's cover column, nothing but the game's name is printed under the menu and nothing
@@ -15284,7 +15284,7 @@ async function roadSaturday(page) {
     await page.keyboard.press('Escape');
     await page.waitForSelector('#continue-menu', { state: 'detached' });
     const cardBack = await page.evaluate(() => document.activeElement?.id);
-    if (card.focus !== 'resume' || !card.modal || !/Your game/.test(card.label) || !/Port Quinlan Wrestling/.test(card.desc) || !/Week 40, 1952/.test(card.desc) || !/Road to December, on Normal/.test(card.desc)
+    if (card.focus !== 'resume' || !card.modal || !/Your game/.test(card.label) || !/Port Quinlan Wrestling/.test(card.desc) || !/Week 40, 1952/.test(card.desc) || !/Road to December, on Veteran level/.test(card.desc)
       || card.resume.trim() !== 'Resume' || !card.other || cardBack !== 'continue') bad.push({ card, cardBack });
     // Settings (BACKLOG 94): its own screen; the fine print sits under About, Credits and Feedback; Motion toggles in place.
     await titleInfo(page);
@@ -15553,7 +15553,7 @@ async function roadSaturday(page) {
   // 238. The Roster at 360 px (Management at 360, D227): no sideways scroll; line 2 the side, grades and Star Power. Since
   // audit pass 3 a tap opens the wrestler's sheet, which holds Turn (44 px) and Release and closes on Escape with focus
   // back on the row; after a Turn the row reads "face → heel this week"; with Underpaid on the deal leads line 2 and
-  // Raise is in the sheet; off the Office step the sheet says when; and on Hard line 2's Ring, Talk and SP are the table's own text.
+  // Raise is in the sheet; off the Office step the sheet says when; and on Champion line 2's Ring, Talk and SP are the table's own text.
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.setViewportSize({ width: 360, height: 780 });
@@ -15606,7 +15606,7 @@ async function roadSaturday(page) {
     await talentRow(page, first);
     const offStep = { acts: await page.$$eval('#talent-sheet [id^="turn-"]', (b) => b.length), held: !!await page.raw.$(`#talent-sheet #release-${first}:disabled`), closed: !!(await page.raw.$('#talent-sheet #talent-panel-closed')) };
     await ctx.close();
-    // Hard: line 2's Ring, Talk and SP are the Compare cells' own text.
+    // Champion: line 2's Ring, Talk and SP are the Compare cells' own text.
     const x = await fresh(browser);
     await x.page.setViewportSize({ width: 360, height: 780 });
     await x.page.click('#new-game');
@@ -16469,8 +16469,8 @@ async function roadSaturday(page) {
   // 221. Every crowd figure says what it covers (the 0.66.0 playtest (proposal A)): a playtester read the road's
   // five-night total labelled "a night", and the Classic's chip showed a figure above the hall's 4,000 seats. On a loop
   // week Home's Road crowd chip and the call's line name the week's 5 nights, and nothing says "a night". On the Classic
-  // (the week-51 save check 44 prepares), on Normal and on Hard: Seats reads 4,000 seats with a sellout's take at
-  // Saturday's price beside it, no Saturday house estimate, no figure above the seats "expected", and on Hard no estimate.
+  // (the week-51 save check 44 prepares), on Veteran and on Champion: Seats reads 4,000 seats with a sellout's take at
+  // Saturday's price beside it, no Saturday house estimate, no figure above the seats "expected", and on Champion no estimate.
   {
     const out = {}, errs = [];
     const home = async (page) => {
@@ -16540,10 +16540,10 @@ async function roadSaturday(page) {
       && !x.chips.some((k) => over(k.value)) && !over(x.call) && !x.chips.some((k) => /a night/i.test(`${k.label} ${k.value}`))
       && (x.call === null || x.call.startsWith(`4,000 seats · ${sellout(x)}`));
     const ok2 = classicOk(c);
-    // Hard: the known facts only; the road's crowd, if shown, in words.
+    // Champion: the known facts only; the road's crowd, if shown, in words.
     const ok3 = classicOk(hd) && !/\d/.test(chip(hd, 'crowd')?.value ?? '') && !/expected/.test(hd.call ?? '');
     check(ok1 && ok2 && ok3 && errs.length === 0,
-      `every crowd figure says what it covers: the loop's forecast over its 5 nights ${ok1}, the Classic's seats and sellout ${ok2}, the same on Hard with no estimate ${ok3} (${JSON.stringify({ out, errs }).slice(0, 2400)})`);
+      `every crowd figure says what it covers: the loop's forecast over its 5 nights ${ok1}, the Classic's seats and sellout ${ok2}, the same on Champion with no estimate ${ok3} (${JSON.stringify({ out, errs }).slice(0, 2400)})`);
   }
   // 222. Home tells the truth about this week (the 0.66.0 playtest (proposal A)): a main event the player locked by hand
   // in a build (Book every bout myself, the main event's slot locked on a pair that isn't the booker's) is the pair Home
@@ -18771,7 +18771,7 @@ async function roadSaturday(page) {
       && out.wide.table && out.wide.cols === 7 && errors.length === 0;
     check(ok, `the matchup picker has phone rows from 320 to 430 px (${JSON.stringify(out)})`);
   }
-  // 287. Call the main event's finishes as cards on narrow screens (Version 227): at 320 to 430 px (and on Hard) every
+  // 287. Call the main event's finishes as cards on narrow screens (Version 227): at 320 to 430 px (and on Champion) every
   // row's parts sit inside it without overlapping, the cells keep their labels, the chosen one says "✓ Selected" and the
   // booker's mark is at least 12 px; at 1440 px the head shows and each row keeps its columns.
   {
@@ -18819,7 +18819,7 @@ async function roadSaturday(page) {
     await newRun(page);
     await toFinish(page);
     for (const w of [320, 360, 390, 430]) out[w] = await finishAt(page, w);
-    // The longest surnames the game makes (8 letters) with Easy's decimals still fit the Star Power line at 320 px (the
+    // The longest surnames the game makes (8 letters) with Jobber's decimals still fit the Star Power line at 320 px (the
     // final review): written into the cards' sides, then measured.
     await page.setViewportSize({ width: 320, height: 820 });
     await page.waitForTimeout(300);
@@ -19589,7 +19589,7 @@ async function roadSaturday(page) {
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const beltSave = await page.evaluate(() => localStorage.getItem('payoff-road-to-december'));
     await ctx.close();
-    check(/✓ Championships · earned Dec\. 17, 2026, Normal/.test(earned.list) && !/✗/.test(earned.list) && earned.beltAria === null && !earned.beltDisabled && !/Needs a win/.test(earned.beltText)
+    check(/✓ Championships · earned Dec\. 17, 2026, Veteran level/.test(earned.list) && !/✗/.test(earned.list) && earned.beltAria === null && !earned.beltDisabled && !/Needs a win/.test(earned.beltText)
       && beltTitle === 'The Vacant Belt' && !!beltSave && JSON.parse(beltSave).scenario.id === 'vacant-belt' && errors.length === 0,
       `with a First Champion win, Championships read earned and The Vacant Belt opens and starts (${JSON.stringify({ earned, beltTitle })})`);
     // That Vacant Belt save, placed in the autosave of a browser with an empty record, still loads to its desk.
@@ -19772,7 +19772,7 @@ async function roadSaturday(page) {
   }
   // 302. The First Champion's win earns championships once (Promotion Mode release 1, Task 6). Seeds, found by playing
   // territories 2 to 21 through championRun (the first pairing booked clean on crowning night, the third Saturday
-  // delegated): territory 3 wins on Normal (3.25★, cash up), territory 2 loses (2★). Won, the finale's band reads
+  // delegated): territory 3 wins on Veteran (3.25★, cash up), territory 2 loses (2★). Won, the finale's band reads
   // "Championships earned for new promotions. The Vacant Belt is now playable." and payoff-wins holds one first-champion;
   // a reload on the finale keeps one win with the same date; the lost run's band reads "Championships still need a win."
   // and the record is unchanged; the won save's export imports on a fresh browser and plays, but earns nothing (its stamp
@@ -19790,7 +19790,7 @@ async function roadSaturday(page) {
     const win1 = rec1?.wins?.['first-champion'];
     const save1 = await saved(page);
     const actions1 = await page.$$eval('#award-band button', (bs) => bs.map((b) => b.id));
-    check(/^You won .+ became Port Quinlan’s first champion\.$/.test(wonHead) && /^Championships earned for new promotions\. The Vacant Belt is now playable\. Normal · [A-Z][a-z]{2}\.? \d+, \d{4}$/.test(wonBand ?? '') && Object.keys(rec1?.wins ?? {}).join() === 'first-champion'
+    check(/^You won .+ became Port Quinlan’s first champion\.$/.test(wonHead) && /^Championships earned for new promotions\. The Vacant Belt is now playable\. Veteran level · [A-Z][a-z]{2}\.? \d+, \d{4}$/.test(wonBand ?? '') && Object.keys(rec1?.wins ?? {}).join() === 'first-champion'
       && win1.difficulty === 'standard' && typeof win1.at === 'number' && save1.award === 'granted' && save1.stamp?.release === 'pm1' && actions1.join() === 'band-new-promotion,band-vacant' && errors.length === 0,
       `a won First Champion earns championships: the band, one win in payoff-wins, the save granted (${JSON.stringify({ wonHead, wonBand, win1, award: save1.award, actions1, errors })})`);
     // 2. Reload on the finale: still one win, the same date, the same band.
@@ -21245,7 +21245,7 @@ async function roadSaturday(page) {
     await page.click('#draft-discard');
     await page.click('#seed-clear');
     if (!/Stan’s picks/.test(await page.innerText('.feature-body .lead'))) bad.push('standard booker');
-    for (const [id, copy] of [['easy', 'Easy · Full forecasts and costs'], ['hard', 'Hard · Grades and advice only'], ['standard', 'Normal · Staff estimates in ranges']]) {
+    for (const [id, copy] of [['easy', 'Jobber · Full forecasts and costs'], ['hard', 'Champion · Grades and advice only'], ['standard', 'Veteran · Staff estimates in ranges']]) {
       await page.click(`#difficulty-${id}`);
       if (!(await page.innerText('.setting.level')).includes(copy)) bad.push(id);
     }
@@ -21508,7 +21508,7 @@ async function roadSaturday(page) {
         JSON.stringify(JSON.parse(localStorage.getItem('payoff-road-to-december')).verdict) === JSON.stringify(v) &&
         !localStorage.getItem('payoff-wins'), g.verdict)) bad.push('opening the verdict changed the result or awards');
       if (g.scenario.id !== 'promotion-1952' && (result.buttons.join() !== 'Replay,Save or export,Main menu' ||
-          !result.replay.includes('territory ' + g.world.identity.seed) || !result.replay.includes(g.difficulty === 'hard' ? 'Hard' : g.difficulty === 'easy' ? 'Easy' : 'Normal'))) bad.push([g.scenario.id, result.buttons, result.replay]);
+          !result.replay.includes('territory ' + g.world.identity.seed) || !result.replay.includes(g.difficulty === 'hard' ? 'Champion level' : g.difficulty === 'easy' ? 'Jobber level' : 'Veteran level'))) bad.push([g.scenario.id, result.buttons, result.replay]);
       return result;
     };
     const compareSheet = async () => {
@@ -22223,7 +22223,7 @@ async function roadSaturday(page) {
       `an archived paper with no bout IDs keeps Zane and Jansen on the bill (${JSON.stringify({ facts, errors })})`);
     await ctx.close();
   }
-  // 332. Easy, Road, territory 2. The paper's Tuesday link opens Millbrook's own result beneath the paid house.
+  // 332. Jobber, Road, territory 2. The paper's Tuesday link opens Millbrook's own result beneath the paid house.
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
@@ -22263,7 +22263,7 @@ async function roadSaturday(page) {
       `each town has one local result below its house, still there after a reload (${JSON.stringify({ first, back, bad, errors })})`);
     await ctx.close();
   }
-  // 333. After three loops the fourth night is readable on Normal. Fairview missed one date. Hard keeps Stan alone.
+  // 333. After three loops the fourth night is readable on Veteran. Fairview missed one date. Champion keeps Stan alone.
   {
     const { ctx, page, errors } = await fresh(browser);
     await newRun(page, 2);
@@ -22294,7 +22294,7 @@ async function roadSaturday(page) {
     check(!normal.earlier && normal.current.length === 4 && !normal.current.includes('Fairview')
       && normal.shown.length === 4 && normal.shown.some(s => s.includes('Millbrook')) && normal.shown.some(s => s.includes('Port Quinlan'))
       && !hard.earlier && !hard.current.length && !hard.shown.length && !errors.length,
-      `Normal reads a town from its fourth completed night and Hard leaves it to Stan (${JSON.stringify({ normal, hard, errors })})`);
+      `Veteran reads a town from its fourth completed night and Champion leaves it to Stan (${JSON.stringify({ normal, hard, errors })})`);
     await ctx.close();
   }
   // 334. The two breaks and the decision at a best-of-three main event each get their own bell.
@@ -22926,7 +22926,7 @@ async function roadSaturday(page) {
     await ctx.close();
   }
 
-  // 343. Every remaining pair settled two weeks ago. Recover in place, including on a phone and on Hard.
+  // 343. Every remaining pair settled two weeks ago. Recover in place, including on a phone and on Champion.
   for (const difficulty of ['easy', 'hard']) {
     const { ctx, page, errors } = await fresh(browser);
     await newRun(page, 2);
@@ -23939,7 +23939,7 @@ async function roadSaturday(page) {
     await page.click('#open-talent');
     const row = (k, root = '#roster-profile') => page.$$eval(root + ' [data-reading="' + k + '"] td', xs => xs.map(x => x.textContent).join('|'));
     const first = await row('current');
-    check(!!first && first === await row('first') && /^\d+(\.\d+)?\|[A-F]/.test(first), 'The opening Office grades set the baseline for a Normal promotion (' + first + ')');
+    check(!!first && first === await row('first') && /^\d+(\.\d+)?\|[A-F]/.test(first), 'The opening Office grades set the baseline for a Veteran promotion (' + first + ')');
     if (first) {
       const sign = await page.$$eval('[id^="row-sign-"]', xs => xs.at(-1).id);
       await page.raw.click('#' + sign);
@@ -24548,7 +24548,7 @@ async function roadSaturday(page) {
     check(ready && kept && !errors.length, `Goals returns to the unfinished draw on ${touch ? 'phone' : 'desktop'} with the same scroll and focus (${JSON.stringify({ ready, kept, errors })})`);
     await ctx.close();
   }
-  // 383. Any campaign tab opens Goals. Full-house arithmetic is conditional, cash is to the cent, and Hard keeps only facts.
+  // 383. Any campaign tab opens Goals. Full-house arithmetic is conditional, cash is to the cent, and Champion keeps only facts.
   {
     const bad = [];
     for (const difficulty of ['easy', 'standard', 'hard']) {
@@ -24597,7 +24597,7 @@ async function roadSaturday(page) {
       if (errors.length) bad.push([difficulty, errors]);
       await ctx.close();
     }
-    check(!bad.length, 'Goals is one action away on every tab, fits the phone, keeps a possible sellout pending and protects Hard (' + JSON.stringify(bad).slice(0, 1600) + ')');
+    check(!bad.length, 'Goals is one action away on every tab, fits the phone, keeps a possible sellout pending and protects Champion (' + JSON.stringify(bad).slice(0, 1600) + ')');
   }
   // 384. The same run can slip from ahead to even to behind. No live cash figure earns a tick.
   {
@@ -24689,7 +24689,7 @@ async function roadSaturday(page) {
       await reload(older);
       const hard = await page.textContent('#booking-intro');
       check((await met()).join() === pair.join() && hard === note && !/forecast|odds|→|%/.test(hard),
-        'An earlier Hard save introduces both names with the same public record and no forecast');
+        'An earlier Champion save introduces both names with the same public record and no forecast');
       await r.click('#step-winner .step-opt');
       check(!!await r.$('#step-winner [aria-pressed="true"]'), 'A winner can be picked without dismissing the introduction');
     }
@@ -24910,7 +24910,7 @@ async function roadSaturday(page) {
       const same = require('node:util').isDeepStrictEqual;
       check(same(plain, guided) && same(plain, traditional) && plain.log[0].answers.owner.eventBudget.production === 55800
         && plain.log[0].answers.owner.eventBudget.promotion === 83700 && Number.isFinite(plain.cash),
-        'One budget, identical decisions, world and cash on Easy territory 2 through both demo openings and New Game');
+        'One budget, identical decisions, world and cash on Jobber territory 2 through both demo openings and New Game');
     }
     demoSite = false;
   }
@@ -25256,7 +25256,7 @@ async function roadSaturday(page) {
     await ctx.close();
     demoSite = false;
   }
-  // 399. New Game begins at the Office. Normal has ranges and Hard has rules and confirmed outcomes.
+  // 399. New Game begins at the Office. Veteran has ranges and Champion has rules and confirmed outcomes.
   for (const difficulty of ['standard', 'hard']) {
     const { ctx, page, errors } = await fresh(browser);
     const r = page.raw, hard = difficulty === 'hard';
@@ -25285,7 +25285,7 @@ async function roadSaturday(page) {
     const review = await page.textContent('#guide-results');
     check(before !== after && /admission.*concessions.*payroll.*December/.test(after) && /attendance at [\d,]+–/.test(after) !== hard
       && /clean win.*crowd.*Star Power/.test(finish) && !/I’d|gain about/.test(finish) && review.includes('You called')
-      && review.includes('Forecast') !== hard && !errors.length, 'The Office updates and the finish and results respect ' + (hard ? 'Hard' : 'Normal') + ' (' + errors + ')');
+      && review.includes('Forecast') !== hard && !errors.length, 'The Office updates and the finish and results respect ' + (hard ? 'Champion' : 'Veteran') + ' (' + errors + ')');
     await ctx.close();
   }
   // 400. Play Ahead needs no replies to tips. Acknowledging one and switching the rest off survive reloads.
@@ -28018,7 +28018,7 @@ async function roadSaturday(page) {
       'Changing and restoring a finish leaves the estimate unchanged and reveals no result');
     await ctx.close();
   }
-  // 686. Hard still conceals the figures.
+  // 686. Champion still conceals the figures.
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
@@ -28030,7 +28030,7 @@ async function roadSaturday(page) {
     if (await page.$('#intro-close')) await page.click('#intro-close');
     await page.raw.click('#confirm-owner');
     await page.waitForSelector('#step-finish');
-    check(!await page.raw.$('#finish-sp-note, .sp-side, .so-sp') && !errors.length, 'Hard keeps both Star Power predictions off the call');
+    check(!await page.raw.$('#finish-sp-note, .sp-side, .so-sp') && !errors.length, 'Champion keeps both Star Power predictions off the call');
     await ctx.close();
   }
   // 687. Print a reason immediately under the result from its actual night.
@@ -28374,7 +28374,7 @@ async function roadSaturday(page) {
     await ctx.close();
   }
   // 765. The night decides (I411): the editor says how long a booking would usually run and which stipulations are a gamble.
-  // A draw runs to its limit, so it has no range; Hard keeps only the gamble's line.
+  // A draw runs to its limit, so it has no range; Champion keeps only the gamble's line.
   {
     const { ctx, page, errors } = await fresh(browser);
     await scratchRun(page);
@@ -28534,7 +28534,7 @@ async function roadSaturday(page) {
       `Older saves keep the old game, and a new career's week replays the same (${JSON.stringify({ same: JSON.stringify(first) === JSON.stringify(again), moved, lines, kept, said, editor, errors, old: old.errors })})`);
   }
   // 770. In the weekly review (I411) a match that ran one night gives the booker's line in place of "Under the booker's read
-  // this once", on Hard too. The Courier doesn't print it.
+  // this once", on Champion too. The Courier doesn't print it.
   {
     const { ctx, page, errors } = await fresh(browser);
     await scratchRun(page);
@@ -28879,7 +28879,7 @@ async function roadSaturday(page) {
       `The archived week keeps its headline and lead after a reload (${JSON.stringify({ printed, archived: reopened.archived, errors })})`);
     await ctx.close();
   }
-  // 880. Channel 6 on Hard. Both territories keep one recommendation from the opening draw or DQ to the payoff.
+  // 880. Channel 6 on Champion. Both territories keep one recommendation from the opening draw or DQ to the payoff.
   for (const seed of [2, 13]) {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
@@ -28908,7 +28908,7 @@ async function roadSaturday(page) {
           (week !== 1 || (facts.quote?.includes(facts.finishLine) && (draw || facts.quote.includes(winner)))) &&
           (draw ? !facts.winner && /keep.*level/i.test(facts.winnerLine) && /draw/i.test(facts.why)
             : facts.winner === winner && facts.winnerLine?.includes(winner) && facts.finishLine?.includes(winner) && facts.why?.includes(winner)),
-          `Channel 6, Hard, territory ${seed}, week ${week}. The marked call and its explanation agree (${JSON.stringify(facts)})`);
+          `Channel 6, Champion, territory ${seed}, week ${week}. The marked call and its explanation agree (${JSON.stringify(facts)})`);
       }
       if (week < 8) {
         await runCards(page);
@@ -29191,7 +29191,7 @@ async function roadSaturday(page) {
     if (!label.includes('Star Power') || !/Face|Heel/.test(label)) issues.push('label');
     await other.click();
     if (difficulty === 'hard') {
-      if (await page.$('#wall-stars, .ww-choice') || await page.$eval('#wrestler-wall', el => el.outerHTML.includes('★'))) issues.push('projection on Hard');
+      if (await page.$('#wall-stars, .ww-choice') || await page.$eval('#wrestler-wall', el => el.outerHTML.includes('★'))) issues.push('projection on Champion');
     } else if (!stars || !label.includes(stars) || await other.locator('.ww-mark').textContent() !== stars
       || await page.textContent('#wall-stars') !== stars || await page.locator('.ww-choice').count() !== 1) issues.push(['projection', label, stars]);
     await page.click('#wall-book');
@@ -29541,6 +29541,57 @@ async function roadSaturday(page) {
       check(correct && !/★|forecast|projected/i.test(text) && !errors.length, 'The approved ' + kind + ' bill keeps its billing and gives away no forecasts (' + errors + ')');
       await ctx.close();
     }
+  }
+
+  // 950. The level chosen in New Game follows the player through the masthead, Save As and Load Game.
+  {
+    for (const [id, name] of [['standard', 'Veteran'], ['easy', 'Jobber'], ['hard', 'Champion']]) {
+      const { ctx, page, errors } = await fresh(browser);
+      await page.click('#new-game');
+      await page.click('#scenario-road-to-december');
+      const defaultId = await page.inputValue('#difficulty input:checked');
+      await page.click('#difficulty-' + id);
+      const problems = [];
+      for (const width of [320, 390, 1280]) {
+        await page.setViewportSize({ width, height: 800 });
+        const fits = await page.evaluate(() => {
+          const labels = [...document.querySelectorAll('#difficulty label')];
+          return labels.length === 3 && labels.every(l => l.offsetTop === labels[0].offsetTop && l.scrollWidth <= l.clientWidth + 1)
+            && document.documentElement.scrollWidth <= window.innerWidth;
+        });
+        if (!fits) problems.push(width);
+      }
+      if (defaultId !== 'standard' || (await page.textContent('label[for="difficulty-' + id + '"]')).trim() !== name) problems.push('New Game');
+      await page.click('#start-scenario');
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      const label = name + ' level';
+      if ((await saved(page)).difficulty !== id || !(await page.textContent('#mast-level')).includes(label)) problems.push('masthead');
+      await page.click('#save-as');
+      if (!(await page.inputValue('#save-name')).includes(label)) problems.push('Save As');
+      await page.click('#save-confirm');
+      await page.click('#to-menu');
+      await page.click('#load-game');
+      for (const width of [320, 390, 1280]) {
+        await page.setViewportSize({ width, height: 800 });
+        if (!(await page.textContent('#slot-auto')).includes(label) ||
+            !await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)) problems.push('Load ' + width);
+      }
+      check(!problems.length && !errors.length, name + ' follows the player without changing the saved level (' + problems + ', ' + errors + ')');
+      await ctx.close();
+    }
+    const { ctx, page, errors } = await fresh(browser);
+    const old = fs.readFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'road-0.63.0.json'), 'utf8');
+    await page.evaluate(text => localStorage.setItem('payoff-road-to-december', text), old);
+    await page.reload();
+    await page.click('#load-game');
+    const desc = await page.textContent('#slot-auto');
+    await page.click('#load-auto');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const loaded = await saved(page);
+    check(desc.includes('Veteran level') && (await page.textContent('#mast-level')).includes('Veteran level') &&
+      (loaded.difficulty ?? 'standard') === 'standard' && loaded.world.week === JSON.parse(old).world.week && !errors.length, 'The older Road save opens at Veteran level');
+    await ctx.close();
   }
 
   await browser.close();

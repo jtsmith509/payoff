@@ -1458,7 +1458,9 @@ The owner, on the broadcast sketch: "Once its done, I want to explore whether we
 
 ### 136. Jobber, Veteran, Champion (raised 2026-12-23)
 
-**Status:** queued as [Q22](queue/Q22-level-names.md) (Version 293, I426).
+**Status:** built for review in [Q22](queue/Q22-level-names.md) (Version 293, I426). Veteran remains the default. The three save identifiers and information limits are unchanged.
+
+**Open:** None.
 
 The owner: "The difficulty levels should be changed to 'Jobber', 'Veteran', and 'Champion'." They replace Easy, Normal and Hard. What each level shows stays the same.
 

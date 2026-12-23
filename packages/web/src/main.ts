@@ -41,6 +41,7 @@ import { boutRepeat, meetingWords, paidChange, repeatAdvice } from './towns';
 import { fitLine, fitOf, fitWords } from './fit';
 import { h, type Child } from './dom';
 import { readTry, replayClassic, type ClassicTry } from './classic-retry';
+import { DIFFICULTIES, levelName } from './levels';
 import { approvedCard } from './approved-cards';
 import { wrestlerWall } from './wrestler-wall';
 import { profilePanel, reviewAverages, yearAverages } from './roster-profile';
@@ -338,16 +339,6 @@ const tvNext = (week: number): { label: string; week: number } => week < CHANNEL
   : { label: 'To the big show', week: CHANNEL_SIX.endWeek };
 /** The year's review still to read, if one closed and the player hasn't continued past it (D135 S3). */
 const dueReview = (): YearReview | null => (game ? reviewDue(game.reviews, game.lastReviewedYear) : null);
-/**
- * Difficulty (D123, D128 H3): how much of the office's arithmetic the page shows. The simulation is the same at every
- * level; the choice is made at the start and kept for the run.
- */
-interface DifficultyEntry { id: Difficulty; title: string; description: string }
-const DIFFICULTIES: readonly DifficultyEntry[] = [
-  { id: 'easy', title: 'Easy', description: 'Full forecasts and costs' },
-  { id: 'standard', title: 'Normal', description: 'Staff estimates in ranges' },
-  { id: 'hard', title: 'Hard', description: 'Grades and advice only' },
-];
 /** The New Game choices, kept for the session: Back and a failed takeover keep them (D120). */
 const GUIDE_KEY = 'payoff-guide-done', BLOWOFF_KEY = 'payoff-seen-blowoff';
 const flag = (k: string) => { try { return localStorage.getItem(k) === '1'; } catch { return false; } };
@@ -3557,7 +3548,7 @@ function titleScreen(): HTMLElement[] {
           ((rp) => (rp && autosaveKey() !== PROMO_PREFIX + rp.id ? h('div', { class: 'menu-item lead' }, h('button', { id: 'return-promotion', onclick: () => backToPromotion(rp) }, ic('back', 16), `Back to ${rp.name} · Week ${rp.week}`)) : null))(returnPoint()),
           // A roster draft left open (save test, 0.46.0): its own way back, apart from the campaign above.
           draft ? h('div', { class: 'menu-item lead' },
-            h('button', { class: saved || demo ? '' : 'primary', id: 'resume-draft', title: `${scenarioDef(draft.setup.scenarioId)?.title ?? 'A Year From Scratch'} · territory ${draft.seed} · ${draft.picks.length} pick${draft.picks.length === 1 ? '' : 's'} · ${draftRoom(draft.left, draft.rules?.economy?.version === 2)} · ${Cap(draft.setup.difficulty)}`, onclick: resumeDraft }, ic('play', 16), 'Resume roster draft')) : null,
+            h('button', { class: saved || demo ? '' : 'primary', id: 'resume-draft', title: `${scenarioDef(draft.setup.scenarioId)?.title ?? 'A Year From Scratch'} · territory ${draft.seed} · ${draft.picks.length} pick${draft.picks.length === 1 ? '' : 's'} · ${draftRoom(draft.left, draft.rules?.economy?.version === 2)} · ${levelName(draft.setup.difficulty)}`, onclick: resumeDraft }, ic('play', 16), 'Resume roster draft')) : null,
           // Always offered: it's the way in to Import, even in an empty browser (Codex, I141).
           h('div', { class: 'menu-item' }, h('button', { id: 'load-game', onclick: goLoad }, 'Load Game')),
           h('div', { class: 'menu-item' }, h('button', { class: saved || demo || draft ? '' : 'primary', id: 'new-game', onclick: goSetup }, 'New Game')),
@@ -3705,7 +3696,7 @@ function infoLine(i: SaveInfo): string {
 }
 /** The facts infoLine joins, for the title's card (D222), which sets them out a line or two at a time. */
 function infoParts(i: SaveInfo): { promotion: string; scenario: string; difficulty: string; when: string | null; stage: string | null; territory: string | null } {
-  return { promotion: i.promotion ?? 'A promotion', scenario: scenarioTitle(i.scenarioId ?? undefined) ?? 'Road to December', difficulty: DIFFICULTIES.find((x) => x.id === i.difficulty)?.title ?? 'Normal',
+  return { promotion: i.promotion ?? 'A promotion', scenario: scenarioTitle(i.scenarioId ?? undefined) ?? 'Road to December', difficulty: levelName(i.difficulty),
     when: whenText(i), stage: i.stage, territory: i.territory !== null ? `Territory ${i.territory}` : null };
 }
 /**
@@ -3981,7 +3972,7 @@ function saveAsDialog(): HTMLElement {
   const i = infoOf(parsed), p = infoParts(i), now = Date.now();
   const prof = src ? promotionProfile((parsed as { world?: { promotion?: Parameters<typeof promotionProfile>[0] } }).world?.promotion) : profile();
   const lvl = src ? ((parsed as { difficulty?: string }).difficulty ?? 'standard') : level();
-  const def = `${prof.shortName} · ${DIFFICULTIES.find((x) => x.id === lvl)?.title ?? 'Normal'} · ${whenText(i) ?? ''}`;
+  const def = `${prof.shortName} · ${levelName(lvl)} · ${whenText(i) ?? ''}`;
   const typed = () => saveTyped ?? def;
   const noRoom = 'There is no room left to keep another save in this browser. Export this one, or delete an old save from Load Game.';
   const done = (notice: string, saved = false) => {
@@ -4540,7 +4531,7 @@ function campaignCatalog(sc: ScenarioDef, detail: HTMLElement): HTMLElement {
 }
 /** Promotion Mode's feature list (spec §5.1): what this promotion opens with, earned and not. Each row is a glyph and words, never colour alone. */
 function featureList(): HTMLElement {
-  const rows = featureRows(winsNow(), (d) => DIFFICULTIES.find((x) => x.id === d)?.title ?? Cap(d));
+  const rows = featureRows(winsNow(), levelName);
   return h('section', { class: 'feature-list', 'aria-labelledby': 'feature-list-title' },
     h('h4', { class: 'label', id: 'feature-list-title' }, 'This promotion opens with'),
     h('ul', { id: 'feature-list' }, rows.map((r) => h('li', { class: r.ok ? 'ok' : 'no' },
@@ -4685,7 +4676,7 @@ function frameBrand(): FrameBrand {
       ((rp) => (rp && !inPromotion() ? h('button', { class: 'link quiet', id: 'back-to-promotion', onclick: () => backToPromotion(rp) }, `Back to ${rp.name} · Week ${rp.week}`) : null))(returnPoint())),
     nextShow: screen === 'play' ? nextShowLink(shown) : null,
     menu: [
-      h('p', { class: 'menu-facts' }, h('span', { class: 'note', id: 'mast-level' }, `Territory ${w.identity.seed}${level() === 'standard' ? '' : ` · ${level() === 'easy' ? 'Easy' : 'Hard'}`}`),
+      h('p', { class: 'menu-facts' }, h('span', { class: 'note', id: 'mast-level' }, `Territory ${w.identity.seed} · ${levelName(level())}`),
         runStyle() ? h('span', { class: 'note mast-style', id: 'mast-style', title: styleSentence(runStyle()!) }, styleLabel(runStyle()!)) : null),
       h('span', { class: 'note', id: 'save-time' }, lastSaveLine()),
       h('button', { class: 'link', id: 'save-as', onclick: openSaveAs }, 'Save as…'),
@@ -5762,7 +5753,7 @@ function feedbackContext(): FeedbackContext {
     : view === 'home' && step?.kind === 'decision' ? `home/${step.decision.kind}` : view;
   return { build: BUILD_STAMP, scenario: g?.scenario.id ?? null, difficulty: g ? level() : null, seed: g?.world.identity.seed ?? null, week: g ? g.world.week + 1 : null, screen: where, assignment: testId };
 }
-const contextLine = (c: FeedbackContext): string => [`build ${c.build}`, c.scenario ? scenarioTitle(c.scenario) ?? c.scenario : null, c.difficulty ? DIFFICULTIES.find((x) => x.id === c.difficulty)?.title ?? c.difficulty : null,
+const contextLine = (c: FeedbackContext): string => [`build ${c.build}`, c.scenario ? scenarioTitle(c.scenario) ?? c.scenario : null, c.difficulty ? levelName(c.difficulty) : null,
   c.seed !== null ? `territory ${c.seed}` : null, c.week !== null ? `week ${c.week}` : null, c.screen, c.assignment ? `playtest ${c.assignment}` : null].filter(Boolean).join(' · ');
 /** The feedback form, while it's open: what's typed survives redraws. */
 let feedback: { text: string; attach: boolean; status: 'idle' | 'sending' | 'sent' | 'failed'; error?: string; ctx: FeedbackContext; question?: string; back: string } | null = null;
@@ -18076,7 +18067,7 @@ function retryClassic(g: PrintedSave) {
 /** Keep the guarded exits and describe the replay from this run, even on the old sandbox. */
 function replayControls(sandbox = false): HTMLElement[] {
   const g = game!, seed = g.world.identity.seed;
-  const difficulty = DIFFICULTIES.find(x => x.id === level())?.title ?? 'Normal';
+  const difficulty = levelName(level());
   const replay = () => leaveFinale(() => {
     setup.difficulty = level();
     setup.scenarioId = sandbox ? startsAs(g.scenario.id) : g.scenario.id;
@@ -18096,7 +18087,7 @@ function replayControls(sandbox = false): HTMLElement[] {
       h('p', { class: 'note', id: 'classic-detail' }, 'Keep this final paper in Load Game and return to the start of week 51 with the season as you played it.'),
       h('p', { class: 'bad', id: 'classic-problem', role: 'alert', tabindex: -1 }),
     ] : []),
-    h('p', { class: 'note', id: 'replay-detail' }, `${sandbox ? 'Draft again' : scenarioTitle(g.scenario.id) ?? 'Replay'} · territory ${seed} · ${difficulty} difficulty`),
+    h('p', { class: 'note', id: 'replay-detail' }, `${sandbox ? 'Draft again' : scenarioTitle(g.scenario.id) ?? 'Replay'} · territory ${seed} · ${difficulty}`),
   ];
 }
 
@@ -18399,7 +18390,7 @@ function closeEnd(): HTMLElement[] {
   const begun = g.promo?.begun;
   const winsSince = begun === undefined ? [] : Object.values(winsNow().wins).filter((w): w is Win => !!w && w.at > begun).sort((a, b) => a.at - b.at);
   const c = closeLines({ name: g.world.promotion?.name ?? profile().shortName, reviews: g.reviews ?? [], ...(folded ? { folded: { week: Math.max(1, last?.week ?? g.world.week) } } : {}), winsSince,
-    difficultyName: (d) => DIFFICULTIES.find((x) => x.id === d)?.title ?? Cap(d) });
+    difficultyName: levelName });
   return [
     storageWarning ? h('div', { class: 'msg bad row', role: 'alert', id: 'finale-warning' }, h('span', {}, storageWarning),
       h('button', { id: 'finale-warning-export', onclick: (e: Event) => exportFinale(e.currentTarget as HTMLButtonElement) }, 'Export it')) : null,
