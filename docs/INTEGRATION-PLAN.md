@@ -132,7 +132,8 @@ The release owner edits this table. Everyone else reads it.
 | [Q15 · What this town saw last time](queue/Q15-last-time-here.md) (BACKLOG 123) | 289 | I422 | 910–919 |
 | [Q16 · Run Classic week again](queue/Q16-classic-retry.md) (BACKLOG 31) | 290 | I423 | 920–929 |
 | [Q17 · Forty lives and forty stories](queue/Q17-new-writing.md) (BACKLOG 129) | 291 | I424 | 930–939 |
-| Next free | 292 | I425 | 940 onward |
+| [Q21 · Pick wrestlers from a wall of faces](queue/Q21-face-wall.md) (BACKLOG 132) | 292 | I425 | 940–949 |
+| Next free | 293 | I426 | 950 onward |
 
 ## Shared files
 

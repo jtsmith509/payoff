@@ -19,6 +19,7 @@ Each lane works from the top.
 | [Q3 · Download the wall poster](Q3-poster-download.md) | Build | `queue/q3-poster-download` | 281 · I414 · 800–819 |
 | [Q12 · Keyboard play in a short window](Q12-keyboard-short-window.md) | Build | `queue/q12-keyboard-short` | 287 · I420 · 890–899 |
 | [Q15 · What this town saw last time](Q15-last-time-here.md) | Build | `queue/q15-last-time-here` | 289 · I422 · 910–919 |
+| [Q21 · Pick wrestlers from a wall of faces](Q21-face-wall.md) | Build | `queue/q21-face-wall` | 292 · I425 · 940–949 |
 | [Q17 · Forty lives and forty stories](Q17-new-writing.md) | Build | `queue/q17-new-writing` | 291 · I424 · 930–939 |
 | [Q16 · Run Classic week again](Q16-classic-retry.md) | Build | `queue/q16-classic-retry` | 290 · I423 · 920–929 |
 | [Q18 · Does a territory play the same on every machine?](Q18-same-everywhere.md) | Test | `queue/q18-same-everywhere` | None |

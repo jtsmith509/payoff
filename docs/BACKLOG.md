@@ -1376,7 +1376,7 @@ The owner, on the page after a week is run: "This page, especially its layout, a
 
 ### 132. Pick wrestlers from a wall of faces (raised 2026-12-23)
 
-**Status:** sketched on 2026-12-23 and with the owner. Nothing is built.
+**Status:** the owner approved the sketch on 2026-12-23. Queued for the Build lane as [Q21](queue/Q21-face-wall.md) (Version 292, I425, checks 940–949).
 
 The owner, on the Cards screen's Pick wrestlers tab: "This 'Pick Wrestlers' screen should show your wrestlers' portraits in a grid like classic Street Fighter. When you click on a face, it should show you stats about that wrestler. Once you select them, you click on a second wrestler, and that shows a proposed matchup between the two."
 
@@ -1384,7 +1384,7 @@ Today the tab is two pick lists of names, with a box to hide matchups that carry
 
 **The sketch** (`design/pick-wrestlers/pick-wrestlers.html` can be clicked; the faces are the game's, the numbers are made up):
 
-- *The wall:* every wrestler on the roster, strongest names first, with Star Power on each. Anyone hurt or already on the card is dark and says why.
+- *The wall:* every wrestler on the roster, strongest names first, with Star Power on each. Anyone hurt or already on the card is dark and says why, and can still be looked at.
 - *The first click* puts a wrestler in the left corner with side, style, age, Star Power, Ring, Talk, Look and the running feud. Another click swaps them. Pick, or a second click on the same face, keeps them.
 - *Then every other face shows the match it would make,* with the booker's choice marked. A click fills the right corner and the proposed match appears between them: the rating, one line on why, any warning, and Book this match. Clicking other faces compares opponents.
 - *After that* the winner, finish and length are chosen as they are now.
@@ -1392,7 +1392,7 @@ Today the tab is two pick lists of names, with a box to hide matchups that carry
 
 **My calls:** the wall replaces both pick lists. It never hides anyone, so Hide matchups with warnings leaves this tab and the warning is given in the face-off. Each level shows only what it shows now: on Hard there's no rating on the faces and no booker's choice. In a mixed game the wall has men and women in two groups, and the first pick darkens the other group. The arrow keys move around the wall.
 
-**Open:** the owner's go-ahead. It would then go to the Build lane as Q21 (Version 292, I425, checks 940–949).
+**Open:** nothing.
 
 ## Long term
 
