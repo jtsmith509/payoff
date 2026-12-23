@@ -12,17 +12,13 @@ Each lane works from the top.
 
 | Job | Lane | Branch | Version · decision · browser checks |
 |---|---|---|---|
-| [Q68 · What the last two playtests found](Q68-play-318-fixes.md) | Build | `queue/q68-play-318-fixes` | 325 · I458 · 1280–1289 |
-| [Q65 · Split the page file, part 4](Q65-split-page-4.md) | Build | `queue/q65-split-page-4` | 324 · I457 · 1270–1279 |
-| [Q73 · A damaged save says so](Q73-damaged-saves.md) | Build | `queue/q73-damaged-saves` | 327 · I460 · 1300–1309 |
-| [Q72 · Split the page file, part 5 (waits for Q65, Q68 and Version 306)](Q72-split-page-5.md) | Build | `queue/q72-split-page-5` | 326 · I459 · 1290–1299 |
+| [Q76 · Three small gaps around the broadcast](Q76-broadcast-gaps.md) | Build | `queue/q76-broadcast-gaps` | 328 · I461 · 1310–1319 |
+| [Q72 · Split the page file, part 5 (waits for Version 306)](Q72-split-page-5.md) | Build | `queue/q72-split-page-5` | 326 · I459 · 1290–1299 |
 | [Q70 · Play the broadcast before it ships](Q70-play-the-broadcast.md) | Test | `queue/q70-play-the-broadcast` | None |
 | [Q69 · Prove the paper again](Q69-prove-it-again.md) | Test | `queue/q69-prove-it-again` | None |
 | [Q74 · Ten tests that fail on a Mac](Q74-ten-mac-failures.md) | Test | `queue/q74-ten-mac-failures` | None |
 | [Q71 · Is the living market fast enough?](Q71-market-speed-check.md) | Test | `queue/q71-market-speed-check` | None |
-| [Q63 · The giant, inked](Q63-inked-giant.md) | Art | `queue/q63-inked-giant` | 322 · I455 · 1250–1259 |
-| [Q64 · The women's finishes, inked](Q64-inked-women.md) | Art | `queue/q64-inked-women` | 323 · I456 · 1260–1269 |
-| [Q75 · A keepsake from every town](Q75-town-keepsakes.md) | Art | `queue/q75-town-keepsakes` | None |
+| [Q77 · The road, drawn](Q77-illustrated-route.md) | Art | `queue/q77-illustrated-route` | None |
 
 **Standing job, Test lane.** With nothing else free, play the newest release once in the way [Q5](Q5-play-careers.md) describes, on the branch `queue/play-NNN` (NNN is the version). Skip it if that branch exists. The other lanes have no standing job.
 

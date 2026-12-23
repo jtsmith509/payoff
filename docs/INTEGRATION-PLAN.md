@@ -168,7 +168,8 @@ The release owner edits this table. Everyone else reads it.
 | [What the last two playtests found](queue/Q68-play-318-fixes.md) | 325 | I458 | 1280–1289 |
 | [Split the page file, part 5](queue/Q72-split-page-5.md) | 326 | I459 | 1290–1299 |
 | [A damaged save says so](queue/Q73-damaged-saves.md) | 327 | I460 | 1300–1309 |
-| Next free | 328 | I461 | 1310 onward |
+| [Three small gaps around the broadcast](queue/Q76-broadcast-gaps.md) (BACKLOG 133) | 328 | I461 | 1310–1319 |
+| Next free | 329 | I462 | 1320 onward |
 
 ## Shared files
 
