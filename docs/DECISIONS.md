@@ -5988,6 +5988,13 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 - *Size.* With the draft file (I409), the page goes from 2,894,464 to 2,897,765 bytes, the hosted page from 2,897,359 to 2,900,660. Loop Home starts the car (6,560 bytes) and beam (5,710) alongside the road, 12,270 extra bytes on a fresh visit to that screen. December already uses the 70,588-byte winter base in place of the ordinary road (I405). No extra art loads on the title screen.
 - *Checks.* `portrait-load`, `scene-load`, `flash-plan`, `show-play` and `finish-load` cover waiting, failure, reuse and the opening deadline. Browser checks 720–739 hold files across play and repeat visits, inspect the frames, follow the live canvas and check both Motion settings. Checks 73, 171, 188, 431–433, 502, 504–505, 540–541, 543–544 and 560 now distinguish waiting, optional movement and confirmed failure.
 
+**I427 (2026-12-23). The approved cards as printed bills (Version 294).** Q23, backlog 137. Page only. No engine or save changes.
+
+- Show the approved road and Saturday bills together or stack them road first on a phone. A lone road card sits in the centre. Use the poster's inks and faces. Take the loop, hall, bell, ticket prices and Classic name from this week's game. See the poster opens Saturday's Show File on the wall poster.
+- Read the submitted cards in the running order's display order, with promo speakers, special attractions, title matches, stipulations and feud payoffs. Use the receipt's own bout credits. Show planned finishes and minutes on every level. No predicted grades, crowds or odds.
+- Change restores both cards in the existing editor, selects the requested card and leaves the week waiting for approval. The other card's matches, locks and minutes stay put.
+- *Checks.* The approved-cards test covers shared credit and a locked main event. Browser 960 compares each printed bout and promo to its booking, opens the poster, checks three widths and edits in both directions. Browser 961 covers a single bill, the title, the Classic and the absence of forecasts.
+
 **I425 (2026-12-23). Pick wrestlers from a wall of faces (Version 292).** Q21, page only. The road and Saturday builders share one wall. Book a Feud, the simulation, the legal pairings and saved picks are unchanged.
 
 - Group the whole roster by division and sort by Star Power. Use the small painted heads for the grid and the larger busts in the corners. The lite copy draws both. A look is temporary. Pick or a second press keeps one wrestler in the existing slot. Booking folds the wall and returns to the bout steps. Change wrestlers opens the pair again.

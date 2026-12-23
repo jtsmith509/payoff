@@ -29477,8 +29477,8 @@ async function roadSaturday(page) {
       await page.setViewportSize({ width, height: 800 });
       const fits = await page.evaluate(() => {
         const [road, sat] = [...document.querySelectorAll('.approved-bill')].map(el => el.getBoundingClientRect());
-        return document.documentElement.scrollWidth <= innerWidth &&
-          (innerWidth < 700 ? sat.top > road.bottom : sat.left > road.right) &&
+        return document.documentElement.scrollWidth <= window.innerWidth &&
+          (window.innerWidth < 700 ? sat.top > road.bottom : sat.left > road.right) &&
           [...document.querySelectorAll('#cards-answered button')].every(el => el.offsetHeight >= 44);
       });
       if (!fits) problems.push(width);

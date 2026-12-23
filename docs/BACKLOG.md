@@ -1464,7 +1464,9 @@ The owner: "The difficulty levels should be changed to 'Jobber', 'Veteran', and 
 
 ### 137. The approved cards look unfinished (raised 2026-12-23)
 
-**Status:** the owner approved [the sketch](../design/approved-cards/approved-cards.html) on 2026-12-23. Queued as [Q23](queue/Q23-approved-cards.md) (Version 294, I427).
+**Status:** built for review in [Q23](queue/Q23-approved-cards.md) (Version 294, I427). Each bill opens on its own card. The other card stays as approved.
+
+**Open:** None.
 
 The owner, on the Card tab after both cards are approved: "I'm not sure what we want here, but I know this definitely doesn't look finished."
 
@@ -1472,7 +1474,7 @@ The owner, on the Card tab after both cards are approved: "I'm not sure what we 
 
 **Approved:** two printed bills side by side, stamped Approved. One is the road card with its four towns, the other the big Saturday. Each shows the main event's two faces, every match with who wins, how and how long, the running time and the ticket price. Under each: who booked it, and a button that reopens that card alone. Saturday also opens the wall poster. On a week without a big Saturday, there's one bill. The level's own rules decide what's shown.
 
-**To check when it's built:** today's button reopens both cards. Reopening one mustn't disturb the other.
+**Checked:** browser check 960 reopens and changes each card in turn. The other card and its call stay as approved.
 
 ### 138. Then and now, on more pages (raised 2026-12-23)
 
