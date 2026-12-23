@@ -30758,6 +30758,8 @@ async function webkitOffice(browser) {
     const home = await wordsAt(page, '#home');
     await page.raw.click('#call-open-headliner');
     await page.raw.waitForSelector('dialog.panel[open]');
+    // The moving sheet can report 43.99994 px for a 44 px button. Measure all three widths after its slide.
+    await page.waitForFunction(() => !document.querySelector('dialog.panel[open]').getAnimations().some(a => a.playState === 'running'));
     for (const width of [320, 390, 430]) {
       await page.setViewportSize({ width, height: 844 });
       const picks = await page.evaluate(() => {
