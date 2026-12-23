@@ -56,6 +56,19 @@ Start with ring style. It accounted for a little over half the combined saving o
 
 For every trial alone and all five together, all 1,040 saves matched the original byte for byte. Each comparison covered 171,936,747 bytes, weeks 1–104 on seeds 1–10. That is 6,240 comparisons with no differences. This covers the market save format and the decisions reached by these careers. A shipping change still needs replay after reload and focused tests for the cases above.
 
+## Q71 · Two shipped markets in the browser
+
+The same living market on both pages gave **206.3 ms for Delegate** (up 9.2 ms) and **364.8 ms for eight weeks of Play ahead** (down 46.0 ms). All eight pairs saved engine time on both actions. All eight long runs finished sooner. Only two of eight single weeks finished sooner. Drawing the page and the waits outside the timers outweighed the single week’s engine gain at the median.
+
+| Build and action | Press to results, ms | Engine | Save | Draw | Other |
+|---|---:|---:|---:|---:|---:|
+| Version 295, one week | 197.1 (186.9–279.9) | 51.3 (48.1–61.9) | 27.4 (25.7–28.7) | 67.7 (65.6–132.2) | 49.6 (45.4–65.2) |
+| After Q62, one week | 206.3 (195.3–216.4) | 43.9 (40.9–50.6) | 28.5 (24.9–29.3) | 74.9 (70.6–84.9) | 59.0 (56.5–61.3) |
+| Version 295, eight weeks | 410.8 (386.8–420.1) | 219.8 (212.1–229.4) | 42.1 (41.3–43.4) | 47.2 (44.6–51.5) | 96.5 (88.2–103.5) |
+| After Q62, eight weeks | 364.8 (361.1–412.2) | 184.8 (181.9–208.7) | 42.8 (40.5–44.3) | 47.4 (46.0–49.2) | 89.3 (88.4–110.1) |
+
+I built the release containing 295 (`c9b7a8c2`) and `release-next` (`ae9d78f0`) in temporary copies with the timers below. In the browser command I alternated which build and action came first each round. Eight rounds gave 32 fresh contexts in Chromium 153.0.8010.12 at 4×, 1280 × 900, Promotion Mode, seed 2, default picks, guide, motion and match show off. Each row shows independent medians and full ranges from the click to the frame after results. The engine made six then four calls for Delegate, 34 then 25 for Play ahead. The middle paired changes in total time were +7.7 and −41.0 ms. These builds differ in more than Q62. For the comparison between the two market rules in one build, see [Q71](MARKET-REPORT.md).
+
 ## What a player waits for
 
 In the living-market trial, drawing the screen takes more time than the engine for a single week. Over eight weeks the engine accounts for about 57% of the wait. Improving simulation helps Play ahead more. Even there, a percentage saved in the engine will only apply to part of the wait.
