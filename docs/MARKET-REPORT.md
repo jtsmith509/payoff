@@ -1,13 +1,13 @@
 | Release limit | Seeds 1–40 (1–20 over eight years) | Fresh seeds 201–240 (201–220 over eight years) |
 |---|---|---|
 | Median list after week 17, 8–14 | 13 | 13 |
-| Empty after week 17, under 1% | 0.00% | 0.00% |
-| Best ≥375 in ≥75% of weeks, all / after week 17 | 88.08% / 90.63% | 89.04% / 90.95% |
-| Median list ≥8 in each of eight years | 13, 14, 13, 13, 12, 12, 11, 11 | 13, 14, 13, 12, 12, 12, 11, 10 |
-| Median best in year 8 ≤ year 2, shown 2 → 8 | 602.59 → 549.22 | 602.62 → 541.52 |
-| Gate from +200 Star Power, +8% to +14% | +9.02% | +8.80% |
-| Median paired top draw gain at week 104, ≥40 | +83.3 | **+18.8 (miss)** |
-| Median first-year profit within 15% | **$20,061 → $26,122 (+30.21%) (miss)** | **$19,043 → $25,731 (+35.12%) (miss)** |
+| Empty after week 17, under 1% | 0.00% | 0.06% |
+| Best ≥375 in ≥75% of weeks, all / after week 17 | 87.07% / 89.57% | 87.04% / 88.94% |
+| Median list ≥8 in each of eight years | 13, 13, 13, 12, 12, 11, 11, 11 | 13, 14, 13, 12, 12, 11, 11, 10 |
+| Median best in year 8 ≤ year 2, shown 2 → 8 | 584.7 → 541.2 | 620.4 → 514.1 |
+| Gate from +200 Star Power, +8% to +14% | +8.36% | +8.48% |
+| Median paired top draw gain at week 104, ≥40 | +40.7 | +65.2 |
+| Median first-year profit within 15% | $20,061 → $19,757 (−1.52%) | $19,043 → $17,307 (−9.11%) |
 | First-year closures, no increase | 0 → 0 | 0 → 0 |
 | Week, ≤10% longer or ≤15% under 30 ms | **18.92 → 22.50 ms (+18.96%) (miss)** | **21.39 → 24.77 ms (+15.82%) (miss)** |
 | New career, at most 400 ms extra | 235.9 → 480.2 ms (+244.4) | 227.7 → 505.2 ms (+277.5) |
@@ -17,7 +17,9 @@
 
 ## Hold the living market for review
 
-The new draw gets the gate into range. The free agent list never emptied after week 17, and all measured saves fit. First-year profit rose over 30% in both samples. The fresh sample gained 18.8 Star Power against the 40-point minimum. The median weekly slowdown exceeded 15% in both samples. Keep the rules off until the release owner has reviewed these results.
+The release owner set `SCALE` to 2.7 and reran every limit except timing at that setting. The list, the gate lift, the top draw, first-year profit and closures now pass in both samples. The weekly slowdown is the one miss, 3.4 to 3.6 thousandths of a second a week. Keep the rules off until the game's owner has seen these results.
+
+The timing, page and full-save rows above were measured at 2.865 on the build Mac and not repeated. The setting changes how many tickets a match sells, not how much work a week takes or what a save holds. At 2.7 the largest growth in the world part of any save was 19,808 bytes.
 
 The arrows compare the current career with the living market, except for the row comparing years. Each two-year run used the same draft, office picks, trade terms, economy 2, latest night and rotation rules and default office decisions. A list is the one the owner could sign from, before this week's decisions. Count an empty list as zero Star Power. A folded world contributes only the weeks it played.
 
@@ -26,20 +28,20 @@ The arrows compare the current career with the living market, except for the row
 | Sample after week 17 | Weeks | Median list | Median best | Weeks with 375 or better |
 |---|---:|---:|---:|---:|
 | 1–40, today | 3,480 | 3 | 0.0 | 0.00% |
-| 1–40, rich | 848 | 14 | 600.4 | 93.28% |
-| 1–40, ordinary | 1,866 | 13 | 590.4 | 91.16% |
-| 1–40, thin | 766 | 12 | 519.8 | 86.42% |
+| 1–40, rich | 848 | 14 | 582.1 | 94.22% |
+| 1–40, ordinary | 1,866 | 13 | 578.0 | 89.39% |
+| 1–40, thin | 766 | 12 | 511.3 | 84.86% |
 | 201–240, today | 3,480 | 3 | 0.0 | 0.00% |
-| 201–240, rich | 1,047 | 15 | 572.2 | 93.03% |
-| 201–240, ordinary | 1,739 | 13 | 561.8 | 91.49% |
-| 201–240, thin | 694 | 12 | 519.5 | 86.46% |
+| 201–240, rich | 1,047 | 15 | 584.4 | 93.60% |
+| 201–240, ordinary | 1,739 | 13 | 558.1 | 89.02% |
+| 201–240, thin | 694 | 12 | 496.5 | 81.70% |
 
 | Sample | Local debuts | First deals outside | Retired outside | Dropped at quarterly trim | Weeks played |
 |---|---:|---:|---:|---:|---:|
-| 1–40, 2 years | 1,626 | 4 | 5 | 1,231 | 4,160 |
-| 1–20, 8 years | 3,323 | 6 | 33 | 3,073 | 8,320 |
-| 201–240, 2 years | 1,712 | 6 | 6 | 1,286 | 4,160 |
-| 201–220, 8 years | 3,439 | 3 | 32 | 3,176 | 8,320 |
+| 1–40, 2 years | 1,634 | 2 | 5 | 1,245 | 4,160 |
+| 1–20, 8 years | 3,246 | 2 | 39 | 2,982 | 8,320 |
+| 201–240, 2 years | 1,654 | 6 | 10 | 1,208 | 4,160 |
+| 201–220, 8 years | 3,280 | 4 | 30 | 3,034 | 8,320 |
 
 ## Earlier tuning on the first sample with a 0.5 flat term
 
@@ -53,9 +55,21 @@ Kept 13–42 and 8–25. The longer deals reduced choice without saving space. S
 
 ## Revised draw and matched pairs
 
-The release owner approved a flat term of 0.2. In the two-year trials that raised median first-year profit from $20,061 to $25,699 (+28.1%) and from $19,043 to $26,042 (+36.8%). Neither sample lost a promotion in year one. Both crossed the 15% line. As directed, the last setting tried was 0.25. The table above gives that result with SCALE 2.865 and REF 420 unchanged.
+The release owner approved a flat term of 0.2. In the two-year trials that raised median first-year profit from $20,061 to $25,699 (+28.1%) and from $19,043 to $26,042 (+36.8%). Neither sample lost a promotion in year one. Both crossed the 15% line. As directed, the last setting tried was 0.25. With `SCALE` 2.865 it gave $26,122 (+30.21%) and $25,731 (+35.12%), a gate lift of +9.02% and +8.80%, and a top draw gain of +83.3 and +18.8.
 
-Add 200 once to each opening roster member. Compare total ticket revenue over 26 weeks against the same seeds without that boost. Rosters, pay and booking can diverge. For each pair take the difference between the highest roster Star Power at week 104 under the two rules, then take the median of those differences. Do not subtract the two samples' medians. The fresh sample did not reach 40. No further market changes were made to improve that number.
+Profit was too high because 2.865 sold more tickets than today for an ordinary match, not only for a big one. So the last change was to `SCALE`, on 80 other worlds (seeds 41–120, one year):
+
+| `SCALE` | Median first-year profit | Top draw at week 52 |
+|---:|---:|---:|
+| 2.67 | +1.3% | +28.4 |
+| 2.70 | −2.8% | +30.7 |
+| 2.735 | +16.1% | +24.7 |
+| 2.80 | +31.1% | +27.8 |
+| 2.865 | +60.4% | +30.2 |
+
+Kept 2.70, then ran the two samples above once. A match between two 450s sells what it does today, two 400s about 7% less, and bigger names more. The mean profit rose in both samples, from $21,072 to $23,152 and from $17,782 to $21,679, so good years are better than today's and the middle one is a little leaner.
+
+Add 200 once to each opening roster member. Compare total ticket revenue over 26 weeks against the same seeds without that boost. Rosters, pay and booking can diverge. For each pair take the difference between the highest roster Star Power at week 104 under the two rules, then take the median of those differences. Do not subtract the two samples' medians. At 2.70 the top draw ended higher in 29 of 40 worlds in the first sample and 31 of 40 in the fresh one. The middle half of the gains ran from −7 to +171 and from +6 to +138.
 
 ## Timing and storage
 
@@ -74,7 +88,7 @@ Each pass ran in one process, alternating which version started and interleaving
 
 The engine writes differences from draft recipe 4 and its two outside pools. It stores later arrivals in full and writes repeated record keys once. The loader restores fields in their original order and checks the world hash. A changed recipe or a different runtime that produces different numbers will refuse the packed world. Q25 needs to call both engine functions, handle a refusal and run the browser tests before enabling either rule.
 
-Save sizes are median UTF-8 bytes. The maximum growth compares each seed with itself. A separate measurement ran the page's weekReport in rebuild mode, compactReports, recordWeek, closeYear and saveText on the same worlds, with the scenario and draft record. It excludes optional desk state and a player decision log. All week 52 and 104 saves were expanded and compared with the original world by hash. The week 104 worlds also matched the four-worker trials. Q25 owns the browser slot and backup tests.
+These timings and save sizes were measured at `SCALE` 2.865. Save sizes are median UTF-8 bytes. The maximum growth compares each seed with itself. A separate measurement ran the page's weekReport in rebuild mode, compactReports, recordWeek, closeYear and saveText on the same worlds, with the scenario and draft record. It excludes optional desk state and a player decision log. All week 52 and 104 saves were expanded and compared with the original world by hash. The week 104 worlds also matched the four-worker trials. Q25 owns the browser slot and backup tests.
 
 A save rebuilds the opening cast from the seed. Browsers can differ in the last digits of `Math.log` and `Math.exp`, so a check on the exact numbers would refuse a save moved from one browser to another, or opened after a browser update. The save instead keeps a hash of its own text, which catches damage, and a brief of the rebuilt cast: a hash of its words and the total of its numbers, compared within 0.01. A test loads a save with `Math.log` and `Math.exp` changed in the last digit.
 

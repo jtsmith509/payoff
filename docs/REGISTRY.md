@@ -1060,7 +1060,7 @@ Boundary cases: 8
 
 ```
 match_appeal = w_pos × Heat^HEAT_APPEAL_EXP × (1 + 0.15 × (ln(1+S_i) + ln(1+S_j))) × ALIGN_MULT × f_hype
-names-v1 replaces the logarithmic Star Power term with 2.865 × (0.25 + 0.75 × (S_i + S_j) / 840)
+names-v1 replaces the logarithmic Star Power term with 2.7 × (0.25 + 0.75 × (S_i + S_j) / 840)
 appeal_show = Σ(top-3 advertised) match_appeal × (1 + 0.10 × ln(1 + OrgPrestige)) × (1 + 0.15 × (0.5 + Promotion_owner/100) × ln(1 + promo_spend/PROMO_BASE) × trust_m) × exp(buzz_m) × fatigue_m
 advertised = the three highest-appeal matches on the card [override O44];  fatigue_m = 1 − 0.20 × (extra shows in town m this week)
 promo_spend = the weekly dial's spend, plus the event budget's night share at the tentpole;  trust_m = reputation_m/50 on [0, 2]  [override O103]

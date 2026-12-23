@@ -30,8 +30,8 @@ it('repeats the same half-year rows, with an unflagged career for today', () => 
 
 it('counts a quarterly cut even when the wrestler left the list this week', () => {
   const row = measureMarket(1, 'living', 2, c);
-  // Includes C0093 in week 78 and C0111 in week 104, both trimmed the week they signed away.
-  expect(row.retired + row.dropped).toBe(21);
+  // Includes C0105 in week 65, C0093 in week 78, and C0115 and C0116 in week 91, all trimmed the week they signed away.
+  expect(row.retired + row.dropped).toBe(24);
 }, 30_000);
 
 it('judges the 40-point minimum within pairs when the two medians disagree', () => {
