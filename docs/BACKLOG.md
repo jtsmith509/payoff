@@ -1396,7 +1396,7 @@ Today the tab is two pick lists of names, with a box to hide matchups that carry
 
 ### 133. Make the broadcast pick a real choice (raised 2026-12-23)
 
-**Status:** the owner chose offers, one for each reason to be on television, and liked [the sketch](../design/broadcast-offers/broadcast-desk.html). [The design](superpowers/specs/2026-12-23-broadcast-offers-design.md) is waiting for the owner's approval. Nothing is built.
+**Status:** the owner chose offers, one for each reason to be on television, and liked [the sketch](../design/broadcast-offers/broadcast-desk.html). [The design](superpowers/specs/2026-12-23-broadcast-offers-design.md) is approved, and [the build plan](superpowers/plans/2026-12-23-broadcast-offers.md) for the first release, Version 306, is written. Nothing is built. It's tuned after Version 295.
 
 The owner, on the Broadcast Pick for Channel 6: "This needs a UI/UX/gameplay redesign. At the moment, I just pick the highest rated match, and the highest rated talker, maybe tweaking for facts and circumstances if glaring. There's no sense of choice or tradeoff, no big upside, no busts. It's just kind of rote. It needs a complete redesign in how it works, both visually and within the game."
 
@@ -1754,6 +1754,26 @@ The game asks the player to read the night (123, step 5). These three make readi
 - **Money.** $322,995 in the bank and "little reason to risk it". Nothing to spend it on.
 - **Promises.** The player wanted to promise a challenger the big show and have the paper remember it. See 141.
 - **Unfinished business.** Two champions left for money with the belt. There was no way to go after them or bring them home. See 139 and the rival promotion idea.
+
+### 150. An introduction between the draft and week one (raised 2026-12-23)
+
+**Status:** raised. To be designed with the owner before anything is built.
+
+The owner: "We need a better 'onboarding' experience. Right now, the player drafts their roster, and the first thing they do is set ticket prices. We need an intermediary screen where the player gets to know their roster, the circuit, and the promotion. I'm thinking maybe our 'Street Fighter' style intro screen for the players, and a map showing the circuit, the town and their preferences, as well as some kind of visual introduction for the organization and its style. Basically, an overview of all of info that's variable for that game, as a mix of 'we're presenting this in a fun way' and 'we need you to have this information'."
+
+**What it holds**, everything that's different in this territory:
+
+- **The promotion.** Its name, its look, its style and its money.
+- **The roster.** Everyone just drafted, on the wall of faces (132). Pick one to see who they are and what they're good for.
+- **The circuit.** The map, with each town, its hall, its night, and what it loves and hates.
+
+**To settle in the design:**
+
+- *What the towns give away.* Tastes are hidden on Veteran until you've run enough shows there, and on Champion always. The introduction has to say something about each town without spoiling that.
+- *How long it takes*, whether it can be skipped, and whether it can be opened again later.
+- *What it replaces.* The note from the booker and the first-week guide say some of this now.
+- *Written storylines.* They have fixed towns and rosters, so they may need a shorter one.
+- *Room for later.* Rivals and different maps (131) and types of wrestler (140) would join the same introduction.
 
 ## Long term
 

@@ -146,7 +146,8 @@ The release owner edits this table. Everyone else reads it.
 | [Q39 · Undo the last change to a card](queue/Q39-undo-last-edit.md) (BACKLOG 30) | 303 | I436 | 1050–1059 |
 | [Q40 · Bigger text and roomier tables](queue/Q40-text-size.md) (BACKLOG 29) | 304 | I437 | 1060–1069 |
 | [Q41 · One inked body for each build](queue/Q41-inked-bodies.md) (BACKLOG 110) | 305 | I438 | 1070–1079 |
-| Next free | 306 | I439 | 1080 onward |
+| [The broadcast offers](superpowers/plans/2026-12-23-broadcast-offers.md) (BACKLOG 133) | 306 | I439 | 1080–1099 |
+| Next free | 307 | I440 | 1100 onward |
 
 ## Shared files
 
