@@ -56,6 +56,7 @@ It ships as two versions. The first fixes the dead list. The second changes pay.
 - Each new career also creates 56 wrestlers who work for the four outside offices the game already has (`info/contacts.ts`). They come from the same recipe as the draft, in the same mix of men and women, on their own random stream, so the draft itself doesn't change.
 - They're saved with the world from week 0. Their faces, names and records never change.
 - Each has an office, a deal that ends in week 3 to 52, and a Star Power that moves while they're away: a normal swing of 90 each time a deal ends, kept between 0 and 900. Someone can come back hotter or colder than you remember.
+- They grow older. Under 28, the swing leans upward. From 37 it leans downward, and they retire at the ages wrestlers do now. New beginners top the cast back up to 56 once a quarter, so it lasts the full eight years.
 - The game tracks nothing else about them. They have no matches, feuds or towns.
 
 **2. Who comes free**
@@ -159,6 +160,8 @@ A throwaway copy of the engine, with the computer running the office: 16 worlds,
 | Two-year profit | $71,400 | $80,800 |
 | Top draw's Star Power after two years | 591 | 657 |
 
+**Over a full eight-year career** (8 worlds, release 1 only), the list held 8 to 12 people in the middle week of every year, with someone around 500 to 570 on it, and was empty in fewer than 1% of weeks. Today it holds 3 and is empty in about 1 week in 11. The top draw still fades, to about 480 after eight years against 440 today, so the market slows that but doesn't fix it. In this run nobody in the outside cast retired and nobody new joined it.
+
 **Release 2: which share made the most money over two years**, counted in worlds out of 16
 
 | Setup | 30% | 40% | 50% | 60% |
@@ -188,6 +191,7 @@ On 40 worlds, two years, with the computer running the office:
 **Release 1**
 - After week 17 the list has 8 to 14 people in the middle week, and is empty in fewer than 1% of weeks.
 - In at least 75% of weeks the best free agent has 375 Star Power or more, the average of an opening roster.
+- Over eight years (20 worlds), the middle week of every year has 8 or more on the list.
 - 200 more Star Power for the whole roster raises the gate by 8% to 14%.
 - The top draw after two years is at least 40 Star Power higher than today's in the same worlds.
 - First-year profit in the middle world is within 15% of today's, and no more promotions go broke in year one than today.
