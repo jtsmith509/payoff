@@ -6,6 +6,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
+import { builds, figure, judge, plate, views } from './poses/bodies';
 import { FINISH_SIZE } from './raster';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), 'poses');
@@ -21,8 +22,8 @@ async function pack(name: string, sources: string[]) {
   }));
   return writeStrip(name, panels);
 }
-async function writeStrip(name: string, panels: { input: Buffer; left: number; top: number }[]) {
-  const data = await sharp({ create: { width, height: height * panels.length, channels: 4, background: '#00000000' } })
+async function writeStrip(name: string, panels: { input: Buffer; left: number; top: number }[], w = width, rows = panels.length) {
+  const data = await sharp({ create: { width: w, height: height * rows, channels: 4, background: '#00000000' } })
     .composite(panels).webp({ quality: 88, alphaQuality: 95 }).toBuffer();
   const file = 'pose-' + name + '.' + createHash('sha256').update(data).digest('hex').slice(0, 8) + '.webp';
   writeFileSync(join(out, file), data);
@@ -145,6 +146,32 @@ async function kit(name: keyof typeof cuts | Finish | 'condor' | 'victory', side
   return writeStrip(name + '-kit-' + side, panels);
 }
 const clothing = (name: Finish) => Promise.all([kit(name, 'a'), kit(name, 'b')]);
+// Each wrestler occupies half of the stage. Columns are skin, trunks and fixed
+// ink. Rows are successive drawings. Keep anchors with the drawings they fit.
+async function bodies() {
+  const index: Record<string, unknown> = {};
+  const rows = [0, 1, 2];
+  const panel = async (svg: Buffer, n: number, column: number, w: number) => ({
+    input: await sharp(svg).resize(w, height).png().toBuffer(), top: n * height, left: w * column,
+  });
+  for (const view of views) {
+    const cast: Record<string, unknown> = {};
+    for (const side of ['a', 'b'] as const) for (const build of builds) {
+      const frames = rows.map(n => figure(view, side, build, n));
+      const columns = await Promise.all(frames.flatMap(({ skin, kit, trim }, n) =>
+        [skin, kit, trim].map((layer, i) => panel(plate(layer), n, i, width / 2))));
+      const file = await writeStrip('cast-' + view + '-' + side + '-' + build, columns, 3 * width / 2, 3);
+      cast[side + build] = { file, anchors: frames.map(f => f.anchor) };
+    }
+    const ref = await writeStrip('cast-' + view + '-ref',
+      await Promise.all(rows.map(n => panel(plate(judge(view, n), width), n, 0, width))));
+    index[view] = { ref, ...cast };
+  }
+  return index;
+}
+writeFileSync(join(out, 'bodies.json'), JSON.stringify(await bodies(), null, 2) + '\n');
+if (process.argv.includes('--bodies')) process.exit(0);
+
 const index = {
   gear: {
     'belt-1': await clothing('belt-1'), 'belt-2': await clothing('belt-2'),

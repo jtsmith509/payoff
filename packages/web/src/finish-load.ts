@@ -73,16 +73,27 @@ export function retryFailed(): void {
   for (const [url, img] of settled) if (img === null) { settled.delete(url); loads.delete(url); }
 }
 
-// A complete drawing can play without the separate heads. A mixed reveal still needs its ordinary layers.
-export function wholeDrawings(views: readonly PaintingPlan[]): string[] {
-  if (!views.every(v => v.pose)) return [];
-  return views.flatMap(v => v.pose?.cage ? [...poseFiles(v), v.pose.cage.file] : poseFiles(v));
+// A named drawing stands alone. A reusable figure requires the actual ink
+// strip on each side. Neither needs to wait for an older painted body.
+function drawingFiles(views: readonly PaintingPlan[]) {
+  if (!views.length || !views.every(v => v.pose)) return null;
+  const files = views.flatMap(v => v.pose?.cage ? [...poseFiles(v), v.pose.cage.file] : poseFiles(v));
+  const heads = views.flatMap(v => v.pose?.bodies?.map(b => b.head.file) ?? []);
+  return { files, heads };
+}
+
+export function loadDrawing(views: readonly PaintingPlan[], base: string, flashes: string) {
+  const drawing = drawingFiles(views);
+  if (!drawing) return null;
+  const figures = loadImages(drawing.files, base);
+  if (!drawing.heads.length) return figures;
+  return Promise.all([figures, loadImages(drawing.heads, flashes)]).then(([layers, heads]) => new Map([...layers, ...heads]));
 }
 
 export function loadFinishImages(plan: FinishFiles, base: string, flashes: string, views: readonly PaintingPlan[] = []): Promise<Map<string, Img>> {
-  const whole = wholeDrawings(views);
+  const drawing = loadDrawing(views, base, flashes);
   const ordinary = loadLayers(plan, base, flashes);
-  return whole.length ? Promise.any([loadImages(whole, base), ordinary]) : ordinary;
+  return drawing ? Promise.any([drawing, ordinary]) : ordinary;
 }
 
 /** Body layers live in finishes. Only a failed strip calls for that wrestler's original head. */
@@ -100,9 +111,12 @@ async function loadLayers(plan: FinishFiles, base: string, flashes: string): Pro
 
 /** A pending strip skips this beat in the live show. Results can still draw it when it arrives. */
 export function readyFinishImages(plan: FinishFiles, base: string, flashes: string, views: readonly PaintingPlan[] = []): Map<string, Img> | null {
-  const whole = wholeDrawings(views);
-  const poses = whole.length && loadedImages(whole, base);
-  if (poses) return poses;
+  const drawing = drawingFiles(views);
+  if (drawing) {
+    const poses = loadedImages(drawing.files, base);
+    const heads = loadedImages(drawing.heads, flashes);
+    if (poses && heads) return new Map([...poses, ...heads]);
+  }
   const images = loadedImages(plan.files, base);
   if (!images) return null;
   for (const { file, fallback } of plan.strips) {

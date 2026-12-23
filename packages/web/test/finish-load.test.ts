@@ -140,3 +140,19 @@ it('can play a complete pair independently of strips, but needs the cage and all
   expect(readyFinishImages(p, 'ring/', 'flash/', [pose])?.size).toBe(3);
   expect(readyFinishImages(p, 'ring/', 'flash/', [pose, { id: 'other', steps: [] }])).toBeNull();
 });
+
+it('can play a complete cast with both ink strips while ordinary bodies are still missing', async () => {
+  const p = { files: ['missing-body.webp'], strips: ['a', 'b'].map(key => ({ file: key + '.webp', fallback: 'cut-' + key })) };
+  const bodies = p.strips.map(({ file }) => ({
+    file: 'body-' + file, anchors: [], trunks: '#234',
+    head: { file, src: { x: 0, y: 0, w: 5, h: 5 }, chin: [2, 4] as [number, number], crown: [2, 0] as [number, number], skin: '#b85' },
+  }));
+  const view = { id: 'belt-2', steps: [], pose: { scene: 'raise' as const, house: 'room', layers: ['referee'], bodies } };
+  await loadImages(['room', 'referee', 'body-a.webp', 'body-b.webp'], 'ink/');
+  await loadImages(['a.webp'], 'strips/');
+  expect(readyFinishImages(p, 'ink/', 'strips/', [view])).toBeNull();
+  await loadImages(['b.webp'], 'strips/');
+  const ready = readyFinishImages(p, 'ink/', 'strips/', [view]);
+  expect(ready?.size).toBe(6);
+  await expect(loadFinishImages(p, 'ink/', 'strips/', [view])).resolves.toEqual(ready);
+});

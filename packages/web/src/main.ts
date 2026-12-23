@@ -66,7 +66,7 @@ import { mountIntro } from './intro-view';
 import { guardedPlay, guardedShow, showDue } from './show-after';
 import { poseFiles } from './ringside-poses';
 import { drawPainting } from './finish-draw';
-import { anyFailed, finishBase, loadFinishImages, readyFinishImages, wholeDrawings, loadedImages, loadImages, prefetch, retryFailed } from './finish-load';
+import { anyFailed, finishBase, loadFinishImages, readyFinishImages, loadDrawing, loadedImages, loadImages, prefetch, retryFailed } from './finish-load';
 import { NEW_GAME_SCENES, readSceneData } from './scenes';
 import { sceneLoader } from './scene-load';
 import { admissionText, coverNeed, saturdayForecast } from './saturday';
@@ -7439,9 +7439,8 @@ if (/[?&]sheet\b/.test(location.search)) {
         const p = planFinish(input, index, flashIndex()?.heads);
         if (!p.ok) return p;
         view = p[which];
-        // The sheet always waits for the named drawing, even when an ordinary layer loads first.
-        const whole = wholeDrawings([view]);
-        const drawing = whole.length ? await loadImages(whole, base).catch(() => null) : null;
+        // The sheet waits for the drawing, even when an ordinary layer loads first.
+        const drawing = await loadDrawing([view], base, flashBase(location))?.catch(() => null);
         images = drawing ?? await loadFinishImages(p, base, flashBase(location));
       }
       await loadImages(poseFiles(view), base).catch(() => {});
