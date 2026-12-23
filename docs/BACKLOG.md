@@ -1710,7 +1710,7 @@ The main event is the best match on 71% of nights, so the card's order rarely su
 
 ### 145. The same game in every browser (raised 2026-12-23, from Q18)
 
-**Status:** the fix is queued as [Q26](queue/Q26-draft-check.md) for Version 297.
+**Status:** the fix ([Q26](queue/Q26-draft-check.md)) is built and reviewed. It waits on the next release as Version 297.
 
 [Q18](SAME-EVERYWHERE-REPORT.md) played 40 territories on a Mac in four ways and compared them with Linux. Every winner, crowd, star rating and bank balance matched for a year. The last digit of some hidden numbers doesn't, and one safety check reads that digit. A save moved between browsers can be refused a rebuild for no real reason.
 
@@ -1774,6 +1774,18 @@ The owner: "We need a better 'onboarding' experience. Right now, the player draf
 - *What it replaces.* The note from the booker and the first-week guide say some of this now.
 - *Written storylines.* They have fixed towns and rosters, so they may need a shorter one.
 - *Room for later.* Rivals and different maps (131) and types of wrestler (140) would join the same introduction.
+
+### 151. Three lines the towns playtest caught (raised 2026-12-23, from Q36)
+
+**Status:** fixed in Version 307 (I440). Built and waiting for its release.
+
+[The towns playtest](queue/reports/Q36.md) asked to hold towns with tastes for two false claims. The towns had shipped a few minutes earlier, so the fix follows as its own version.
+
+- **Port Quinlan's crowd.** Monday's crowd is compared with the last Monday show, because Saturdays draw differently. After a big Saturday the page still called that Monday the "last visit". It now says "since the last Monday show".
+- **A disqualification called clean.** When the booker protects a star from a clean loss he books a DQ, but his reason still said "clean". Every reason now says the finish he booked.
+- **Two winners that read as one piece of advice.** In a week with a Saturday card, his line about the town you're winning over now starts "On the road" or "On Saturday".
+
+**Left alone:** the feuds that ended early in week 17 of two careers. The page warned first, and the player took the warning.
 
 ## Long term
 

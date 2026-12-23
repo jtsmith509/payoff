@@ -5988,6 +5988,13 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 - *Size.* With the draft file (I409), the page goes from 2,894,464 to 2,897,765 bytes, the hosted page from 2,897,359 to 2,900,660. Loop Home starts the car (6,560 bytes) and beam (5,710) alongside the road, 12,270 extra bytes on a fresh visit to that screen. December already uses the 70,588-byte winter base in place of the ordinary road (I405). No extra art loads on the title screen.
 - *Checks.* `portrait-load`, `scene-load`, `flash-plan`, `show-play` and `finish-load` cover waiting, failure, reuse and the opening deadline. Browser checks 720–739 hold files across play and repeat visits, inspect the frames, follow the live canvas and check both Motion settings. Checks 73, 171, 188, 431–433, 502, 504–505, 540–541, 543–544 and 560 now distinguish waiting, optional movement and confirmed failure.
 
+**I440 (2026-12-23). Three lines from the towns playtest (Version 307, BACKLOG 151).** Page only. No change to the simulation, saves or what the booker chooses.
+
+- *The crowd comparison.* A road crowd is still compared with the town's last road show. When a big Saturday has been on there since, the results, the price strips and the forecast details call it by its day ("last Monday show") instead of "last visit". The week in review's column is "vs last road show", and the line beside the price is "Last road shows". `lastRoadShow` and `visitName` in `towns.ts` hold the rule.
+- *The booker's reason.* A star he protects from a clean loss gets a DQ, whatever the reason was written for. `ideaReason` now takes the finish from the booking in every reason that named one. Five could say "clean" or "decisive" under a DQ or a dirty finish.
+- *Two cards in one week.* His line about the town he's winning over says "On the road" or "On Saturday" when it names a match, and "the road card" or "Saturday's card" when it means the whole card. A week with one card reads as before.
+- *Checks.* Tests cover every reason with every finish, the comparison across a big Saturday, and his line on 40 real weeks for each town. Browser 1100 reads the paper after a big Saturday, and 1101 the booker's line in a week with two cards.
+
 **I431 (2026-12-23). Play ahead in WebKit (Version 298).** Q31. Browser checks only. No game or save changes.
 
 - Open Delegate when the requested control belongs to the closed menu. WebKit can give a position to the hidden Play ahead summary. Using that position to decide that the menu was open sent the click to the bar beneath it. A player who opened Delegate could use the existing controls.
