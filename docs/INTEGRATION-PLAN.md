@@ -166,7 +166,9 @@ The release owner edits this table. Everyone else reads it.
 | [Q64 · The women's finishes, inked](queue/Q64-inked-women.md) | 323 | I456 | 1260–1269 |
 | [Q65 · Split the page file, part 4](queue/Q65-split-page-4.md) | 324 | I457 | 1270–1279 |
 | [What the last two playtests found](queue/Q68-play-318-fixes.md) | 325 | I458 | 1280–1289 |
-| Next free | 326 | I459 | 1290 onward |
+| [Split the page file, part 5](queue/Q72-split-page-5.md) | 326 | I459 | 1290–1299 |
+| [A damaged save says so](queue/Q73-damaged-saves.md) | 327 | I460 | 1300–1309 |
+| Next free | 328 | I461 | 1310 onward |
 
 ## Shared files
 
