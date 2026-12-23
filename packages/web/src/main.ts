@@ -1771,7 +1771,11 @@ function lastSaveLine(): string {
 
 function saveIndicator(): HTMLElement {
   const state = localSave?.state;
-  const label = state === 'failed' ? 'Save failed' : state === 'saving' ? 'Saving' : state === 'unsaved' ? 'Unsaved' : 'Saved';
+  let label = state === 'failed' ? 'Save failed' : state === 'saving' ? 'Saving' : state === 'unsaved' ? 'Unsaved' : 'Saved';
+  if ((state === 'saved' || state === 'unchanged') && game?.reports.length && savedWeek === game.world.week) {
+    const { week, stage } = infoOf(game);
+    if (week && stage) label = `Week ${week} saved · ${stage === 'At the Office' ? 'at the Office' : stage}`;
+  }
   return h('span', { class: 'tb-when', id: 'save-state', tabindex: -1, title: lastSaveLine(), 'data-saved-at': localSave?.confirmed?.savedAt }, label);
 }
 
@@ -2275,6 +2279,11 @@ function resume(saved: Save & { dropped?: Dropped }): void {
 /** A new campaign starts with no views, names or estimates from the last one (I114). */
 function resetViews(): void {
   cardHistory.clear();
+  rosterPlace = null;
+  talentSelected = null;
+  talentOpen = false;
+  openTowns.clear();
+  bookNights.clear();
   viewNames.clear();
   closeBrowse = false;
   // A paper reopened in one run doesn't open in the next (Codex R12).
@@ -2317,9 +2326,9 @@ function openFile(tab: View | 'calendar' | 'talent', towns: readonly string[] = 
   booksTowns = view === 'books' && towns.length ? [...new Set(towns)] : null;
   // Reopening the Books puts the long lists' town and station back to All and their length back to 10 (Version 228).
   if (view === 'books') ledgerView.clear();
-  openTowns.clear();
   dialogFor = null;
   render();
+  if (view === 'roster' && restoreRosterPlace()) return;
   window.scrollTo({ top: 0 });
   // Opened for some towns (I207), the Books land on their recent visits; otherwise on the tab.
   const at = booksTowns ? document.getElementById('books-visits') : null;
@@ -3476,7 +3485,7 @@ function renderScreen(): void {
       }
     } },
       file || show || world || pay ? h('div', { class: 'tf-tabs' }, h('span', { class: 'tf-tab label', id: 'card-tab' }, `${draftFile ? promotionProfile(null).shortName : profile().shortName} · ${show ? 'Show File' : world ? WORLD_TABS[world.kind] : pay ? 'Pay Envelope' : 'Talent File'}`),
-        h('button', { class: 'tf-close', id: 'dialog-close', onclick: () => (document.getElementById('file-dialog') as HTMLDialogElement).close() }, ic('close', 18), 'Close')) :
+        h('button', { class: 'tf-close', id: 'dialog-close', onclick: () => (document.getElementById('file-dialog') as HTMLDialogElement).close() }, ic('close', 18), 'Close', file ? h('kbd', { 'aria-hidden': 'true' }, 'Esc') : null)) :
       h('div', { class: nightBack ? 'row books-return' : 'row', style: 'justify-content: space-between' }, h('span', { class: 'label' }, dialogFor.kind === 'order' ? 'Private booking sheet' : dialogFor.kind === 'save' ? 'Your saves' : dialogFor.kind === 'detour' ? 'The First Champion' : dialogFor.kind === 'plan' ? 'Your plans' : dialogFor.kind === 'bout' ? 'Bout record' : 'Your books'),
         h('button', { class: 'ghost', id: 'dialog-close', onclick: () => (document.getElementById('file-dialog') as HTMLDialogElement).close() }, nightBack ? [ic('back', 14), 'Back to the Books'] : dialogFor.kind === 'bout' && dialogFor.back?.startsWith('open-bout') ? 'Back to the results' : 'Close')),
       dialogFor.kind === 'order' ? saturdayOrder() : dialogFor.kind === 'save' ? saveAsDialog() : dialogFor.kind === 'detour' ? detourDialog() : dialogFor.kind === 'plan' ? planDialog(dialogFor.who) : dialogFor.kind === 'wrestler' ? wrestlerFile(dialogFor.id, draftFile) : dialogFor.kind === 'show' ? showFile(dialogFor.week) : dialogFor.kind === 'pay' ? payFile(dialogFor.id, dialogFor.week) : world ? worldCard(world) : dialogFor.kind === 'week' ? weekFile(dialogFor.week) : dialogFor.kind === 'bout' ? boutFile(dialogFor.week, dialogFor.id, dialogFor.day) : null) as HTMLDialogElement;
@@ -3922,6 +3931,8 @@ function loadScreen(): HTMLElement[] {
   const backups = full.filter((r) => r.kind === 'backup').map((r) => r.id);
   const statusText = (i: SaveInfo, parsed: unknown): string | null => i.status === 'ok' ? null : i.status === 'rebuild' ? `Made on version ${i.engine}: loading rebuilds it on this version by replaying your decisions, so results may differ.` : i.status === 'old' ? oldSaveText(i) : i.status === 'newer' ? `Made by a newer version (${i.engine ?? 'unknown'}). Open it there.` : i.status === 'dev' ? `A development save of the mixed divisions: it plays only in the development setup (open the page with ?mixed). You can still export it.` : i.status === 'redraft' ? `Played under the first mixed rules, when bouts could cross divisions, so it can't be continued. ${draftedOf(parsed) ? 'Restart it from the same draft, or export it.' : 'You can still export it.'}` : `It's damaged: ${i.reason ?? 'unreadable'}.`;
   const shortStatus = (i: SaveInfo): string | null => i.status === 'ok' ? null : i.status === 'rebuild' ? 'Rebuilds when loaded' : i.status === 'newer' ? 'Made by a newer version' : i.status === 'damaged' ? 'Damaged' : 'Can\'t be continued here';
+  const importSave = () => h('label', { class: 'button-like import-label' }, 'Import save…',
+    h('input', { type: 'file', id: 'import-file', accept: '.json,application/json', class: 'sr', onchange: importFile }));
   const poster = (r: typeof full[number]): HTMLElement => {
     const i = r.info, p = infoParts(i), prof = promotionProfile((r.parsed as { world?: World } | null)?.world?.promotion);
     const what = `${r.label}, ${[p.promotion, p.scenario, whenText(i)].filter(Boolean).join(', ')}`;
@@ -3955,7 +3966,8 @@ function loadScreen(): HTMLElement[] {
           i.status === 'redraft' && i.territory !== null && draftedOf(r.parsed) ? h('button', { class: 'primary', id: `redraft-${r.id}`, 'aria-label': `Restart from the same draft: ${what}`, onclick: () => { setup.difficulty = i.difficulty; setup.seedText = String(i.territory); if (i.scenarioId && scenarioDef(i.scenarioId)) setup.scenarioId = i.scenarioId; newGame(i.territory!, draftedOf(r.parsed)!, rulesOf((r.parsed as { world?: World }).world)); } }, 'Restart from the same draft') : null),
         // The save's own business (BACKLOG 94): its file, and Delete, which asks first.
         h('div', { class: 'sp-file' },
-          h('button', { class: 'link', id: `export-${r.id}`, 'aria-label': `Export: ${what}`, onclick: (e: Event) => runExport(e.currentTarget as HTMLButtonElement, withName(r.text, r.kind === 'slot' ? r.label : null), fileName(i, r.kind === 'slot' ? r.label : null), (m) => { loadNotice = m; render(); }) }, i.status === 'old' ? 'Export original' : 'Export to a file'),
+          h('button', { class: 'link', id: `export-${r.id}`, 'aria-label': `Export: ${what}`, onclick: (e: Event) => runExport(e.currentTarget as HTMLButtonElement, withName(r.text, r.kind === 'slot' ? r.label : null), fileName(i, r.kind === 'slot' ? r.label : null), (m) => { loadNotice = m; render(); }) }, i.status === 'old' ? 'Export original' : 'Export save'),
+          importSave(),
           r.kind !== 'auto' && loadDeleting !== r.id ? h('button', { class: 'link', id: `delete-${r.id}`, 'aria-label': `Delete: ${what}`, onclick: () => { loadDeleting = r.id; focusAfter = `delete-confirm-${r.id}`; render(); } }, 'Delete…') : null),
         loadDeleting === r.id ? h('div', { class: 'sp-confirm', role: 'alert' },
           h('p', {}, `Delete “${r.label}”? It can't be brought back.`),
@@ -3966,12 +3978,12 @@ function loadScreen(): HTMLElement[] {
         h('p', { class: 'note', id: 'save-contents' }, 'The file holds the whole game, including wrestlers\' true ratings your office can\'t see.')));
   };
   const row = (r: typeof full[number]): HTMLElement => {
-    const on = r.id === picked?.id, i = r.info;
+    const on = r.id === picked?.id, i = r.info, details = infoParts(i);
     return h('li', { class: `save-row ${i.status}${on ? ' picked' : ''}`, id: `slot-${r.id}`, role: 'listitem' },
       h('button', { class: 'save-pick', id: `pick-${r.id}`, ...(on ? { 'aria-current': 'true' } : {}), onclick: () => { loadPick = r.id; loadDeleting = null; focusAfter = `pick-${r.id}`; render(); } },
+        h('span', { class: 'save-week' }, [details.promotion, details.scenario, details.when ?? 'Week unknown', details.stage].filter(Boolean).join(' · ')),
         h('span', { class: 'save-top' }, h('b', {}, r.label), h('span', { class: 'save-played' }, playedWhen(r.savedAt, now))),
-        h('span', { class: 'save-week' }, whenText(i) ?? 'Week unknown'),
-        h('span', { class: 'save-step' }, shortStatus(i) ?? (i.finished && i.scenarioId === PROMOTION.id ? i.stage : null) ?? (r.kind === 'promo' && begunOf(r.parsed) ? `begun ${begunOf(r.parsed)}` : null) ?? (i.finished ? 'Season finished' : null) ?? i.stage ?? infoParts(i).scenario)),
+        h('span', { class: 'save-step' }, shortStatus(i) ?? (r.kind === 'promo' && begunOf(r.parsed) ? `begun ${begunOf(r.parsed)}` : null) ?? (i.finished && !i.stage ? 'Season finished' : null))),
       on ? poster(r) : null);
   };
   const byId = new Map(full.map((r) => [r.id, r]));
@@ -3996,8 +4008,7 @@ function loadScreen(): HTMLElement[] {
     full.length ? h('ul', { class: 'save-list', id: 'slot-list', role: 'list', 'aria-label': 'Saved games', style: `--rows: ${items.length}` }, items)
       : h('p', { class: 'note' }, 'No saved games yet. Import one from a file, or start a New Game.'),
     h('div', { class: 'load-foot' },
-      // The file input sits inside its label, so the label shows keyboard focus (Codex, I141).
-      h('label', { class: 'button-like import-label' }, 'Import a save file…', h('input', { type: 'file', id: 'import-file', accept: '.json,application/json', class: 'sr', onchange: importFile })),
+      picked ? null : importSave(),
       h('button', { id: 'export-progress', onclick: (e: Event) => runExport(e.currentTarget as HTMLButtonElement, JSON.stringify(winsNow()), 'payoff-progress.json', (m) => { loadNotice = m; render(); }) }, 'Export progress'),
       h('div', { class: 'load-local' },
         h('p', { class: 'note', id: 'load-local' }, 'Saves are stored in this browser. Export one to keep it safe or to move it to another browser.'),
@@ -8692,6 +8703,19 @@ function setTalentView(v: TalentView, focus = false): void {
 }
 /** The wrestler open in Talent's panel (audit pass 3): on the roster tab or the free agents'. */
 let talentSelected: string | null = null;
+let rosterPlace: { key: string; top: number } | null = null;
+function rosterRow(key: string): HTMLElement | null {
+  return document.getElementById('roster-board-row-' + key) ?? document.getElementById('roster-board-tr-' + key);
+}
+function restoreRosterPlace(): boolean {
+  if (!rosterPlace || document.querySelector('dialog[open]')) return false;
+  const row = rosterRow(rosterPlace.key);
+  if (!row?.getClientRects().length) return false;
+  row.focus({ preventScroll: true });
+  window.scrollBy(0, row.getBoundingClientRect().top - Math.min(rosterPlace.top, window.innerHeight - 100));
+  keepRosterFocus(row);
+  return true;
+}
 /**
  * Whether Talent's sheet or drawer is open (Version 227): only a tap on a row, or Enter or Space on it, opens it; closing
  * it, switching view or crossing a width shuts it, the pick kept where the panel shows it.
@@ -9027,7 +9051,11 @@ function talentScreen(): HTMLElement {
         setTalentView(to.id, true);
       } }, v.label)));
   // A row picks the wrestler for the panel (audit pass 3); focus goes to the panel's heading.
-  const pick = (key: string) => { talentSelected = key; talentOpen = true; focusAfter = 'talent-panel-title'; render(); };
+  const pick = (key: string) => {
+    const row = !free && rosterRow(key);
+    if (row) rosterPlace = { key, top: row.getBoundingClientRect().top };
+    talentSelected = key; talentOpen = true; focusAfter = 'talent-panel-title'; render();
+  };
   /** The panel's insides for one wrestler: portrait, names, side and grade, the week, the deal, and what can be done. */
   const panelFor = (r: OwnerRosterEntry, name: string): Child[] => {
     const id = r.id, row = free ? null : rows?.find((x) => x.r.id === id) ?? null, week = d?.view.calendar.week ?? 0;
@@ -9225,6 +9253,7 @@ function talentScreen(): HTMLElement {
         if (!dlg.isConnected) return;
         const k = hit.r.id;
         talentSelected = null; talentOpen = false; focusAfter = rowEl(k)?.id ?? null; render();
+        if (!free && rosterPlace?.key === k) restoreRosterPlace();
       } },
         h('div', { class: 'fs-head' }, h('div', { class: 'row', style: 'justify-content: flex-end' }, h('button', { class: 'ghost', id: 'talent-sheet-close', onclick: () => (dlg as HTMLDialogElement).close() }, 'Close'))),
         // The panel's contents, docked or not, under the panel's id.
@@ -9409,7 +9438,8 @@ function inboxFile(): HTMLElement {
   if (!all.length) {
     const sat = g.reports.length ? nightDate(g.world.week, 'Sat') : null;
     return h('div', { class: 'stack inbox-desk' }, mast,
-      h('div', { class: 'inbox-empty', id: 'inbox-empty' }, raw(trayArt(), 'tray-art'), h('p', {}, !sat && g.bookerMail?.length ? 'No other mail.' : emptyDeskLine(sat ? `${dayName(sat)}, ${dateFull(sat).replace(/, \d{4}$/, '')}` : null))));
+      h('div', { class: 'inbox-empty', id: 'inbox-empty' }, raw(trayArt(), 'tray-art'), h('p', {}, !sat && g.bookerMail?.length ? 'No other mail.' : emptyDeskLine(sat ? `${dayName(sat)}, ${dateFull(sat).replace(/, \d{4}$/, '')}` : null))),
+      g.verdict ? null : h('p', { class: 'note' }, 'Check back after the next show.'));
   }
   const open = all.find((m) => m.key === inboxOpen) ?? top[0] ?? inv[0] ?? all[0]!;
   inboxOpen = open.key;
@@ -10124,7 +10154,9 @@ function columnChart(id: string, title: string, rows: ReadonlyArray<{ label: str
   return h('figure', { class: `trend-chart tone-${tone}`, id }, h('figcaption', { class: 'label' }, title), raw(svg, 'tc-svg'));
 }
 /** Open a week's report at one night, from the Books (D159, flow pass 2); Back returns to that week in the Books. */
+const bookNights = new Map<number, string>();
 function openWeekNight(week: number, day: string, back = `books-week-${week}`): void {
+  if (view === 'books') bookNights.set(week, day);
   dialogFor = { kind: 'week', week, night: day, back };
   render();
 }
@@ -10218,7 +10250,7 @@ function occupancyGrid(reports: readonly WeekReport[]): HTMLElement | null {
       group: { label: 'Town', all: 'All towns' },
       head: () => h('tr', {}, h('th', {}, 'Town'), h('th', { class: 'wide-only' }, 'Week'), h('th', { class: 'r' }, 'Seats filled'), h('th', { class: 'r wide-only' }, 'Full')),
       row: (x) => h('tr', { class: 'occ-row', 'data-group': x.group, 'data-week': String(x.week), 'data-fill': String(x.values.fullest), 'data-seats': String(x.att) },
-        h('td', {}, h('button', { class: 'link', id: `occ-${x.week}-${x.day}`, onclick: (e: Event) => openWeekNight(x.week, x.day, (e.currentTarget as HTMLElement).id) }, x.label), h('span', { class: 'ph-only note' }, trendLabel(x.week))),
+        h('td', {}, h('button', { class: 'link', id: `occ-${x.week}-${x.day}`, 'aria-current': bookNights.get(x.week) === x.day ? 'date' : undefined, onclick: (e: Event) => openWeekNight(x.week, x.day, (e.currentTarget as HTMLElement).id) }, x.label), h('span', { class: 'ph-only note' }, trendLabel(x.week))),
         h('td', { class: 'wide-only' }, trendLabel(x.week)),
         h('td', { class: 'r num' }, `${x.att.toLocaleString('en-US')} of ${x.cap.toLocaleString('en-US')}`, h('span', { class: 'ph-only note' }, `${x.values.fullest}% full`)),
         h('td', { class: 'r num wide-only' }, `${x.values.fullest}%`)),
@@ -10275,7 +10307,7 @@ function circuitReturns(towns: readonly string[], picked: boolean): HTMLElement 
     // the nights don't share one, goes on a row of its own under the visit (mainRow).
     const fc = () => f ? [f.floorOnly ? `${f.low.toLocaleString('en-US')}+` : countRange(f.low, f.high), ' · ', h('span', { class: v === 'below' ? 'bad' : v === 'above' ? 'good' : '' }, v === 'below' ? 'Below' : v === 'above' ? 'Above' : 'As forecast')] : '—';
     return [
-      h('td', { class: 'when' }, h('button', { class: 'link', id: `visit-${r.week}-${n.day}-${slug(t)}`, onclick: (e: Event) => openWeekNight(r.week, n.day, (e.currentTarget as HTMLElement).id) }, nightLabel(r.week, n.day as Weekday)),
+      h('td', { class: 'when' }, h('button', { class: 'link', id: `visit-${r.week}-${n.day}-${slug(t)}`, 'aria-current': bookNights.get(r.week) === n.day ? 'date' : undefined, onclick: (e: Event) => openWeekNight(r.week, n.day, (e.currentTarget as HTMLElement).id) }, nightLabel(r.week, n.day as Weekday)),
         forecasts ? h('span', { class: 'ph-only note fc-line' }, fc()) : null),
       // The house as a strip (spec §4): the actual fill, the office's range for it as the bracket where the level shows one.
       h('td', { class: 'house' }, fillStrip(n.capacity, n.attendance, f ? [f.low, f.floorOnly ? n.capacity : f.high] : null, stripLabel(n.attendance, n.capacity), r.week),
@@ -10296,7 +10328,7 @@ function circuitReturns(towns: readonly string[], picked: boolean): HTMLElement 
       per.flatMap(({ t, visits }) => {
         const open = openTowns.has(t), earlier = visits.length - 1;
         const name = earlier ? h('button', { class: 'link town-toggle', id: `visits-town-${slug(t)}`, 'aria-expanded': String(open), onclick: () => { if (open) openTowns.delete(t); else openTowns.add(t); focusAfter = `visits-town-${slug(t)}`; render(); } },
-          t, h('span', { class: 'note' }, ` ${open ? '▾' : '▸'}`, h('span', { class: 'earlier-n' }, ` ${earlier} earlier`))) : t;
+          t, h('span', { class: 'note' }, ` ${open ? '▾' : '▸'}`, h('span', { class: 'earlier-n' }, ` ${earlier} earlier`))) : [t, h('div', { class: 'note' }, '1 visit on file. Compare after the next show here.')];
         return [h('tr', { class: 'town-row' }, h('td', { class: 'town' }, name), ...cells(t, visits[0]!.r, visits[0]!.n)), ...mainRow(visits[0]!.n),
           ...(open ? visits.slice(1).flatMap(({ r, n }) => [h('tr', { class: 'history' }, h('td', { class: 'town note' }, 'earlier'), ...cells(t, r, n)), ...mainRow(n)]) : [])];
       }))),
@@ -10369,7 +10401,7 @@ function booksFile(): HTMLElement {
     yearReports.slice().reverse().map((r) => {
       const net = r.cashAfter - r.cashBefore;
       return h('tr', {},
-        h('td', {}, h('button', { class: 'link', id: `books-week-${r.week}`, onclick: () => { dialogFor = { kind: 'week', week: r.week, back: `books-week-${r.week}` }; render(); } }, weekLabel(r.week, false)),
+        h('td', {}, h('button', { class: 'link', id: `books-week-${r.week}`, onclick: () => { dialogFor = { kind: 'week', week: r.week, night: bookNights.get(r.week), back: `books-week-${r.week}` }; render(); } }, weekLabel(r.week, false)),
           r.nights.some((n) => n.kind !== 'loop') ? h('button', { class: 'link books-bill', id: `books-bill-${r.week}`, 'aria-label': `Show File, ${weekLabel(r.week, false)}`, onclick: () => openShow(r.week, `books-bill-${r.week}`) }, ic('ticket', 12), 'Show File') : null),
         h('td', { class: 'r num' }, weekCrowd(r).toLocaleString('en-US')),
         h('td', { class: 'r num' }, dollars(weekGate(r))), h('td', { class: `r num ${net >= 0 ? 'up' : 'down'}` }, signedDollars(net)));
@@ -13948,7 +13980,11 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
   };
   const previousFinish = (pair: readonly [string, string]): HTMLElement | null => {
     const last = d.view.pairs.get(pairKeyOf(...pair))?.recent?.at(-1);
-    const text = meetingWords(last, nameOf, !!game!.world.townMemory);
+    if (!last) return null;
+    const g = game!, report = g.reports.find(r => r.week === last.week);
+    const text = meetingWords(last, nameOf, !!g.world.townMemory, {
+      pair, when: last.week === g.world.week ? 'Last week' : weekLabel(last.week, false), nights: report?.nights ?? [],
+    });
     return text ? h('p', { class: 'note last-meeting' }, text) : null;
   };
   /** The running order's line under a pairing (D191): the feud and a length that works against it; the forecast is in the details. */
@@ -15114,7 +15150,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     /** The phone's one-line running order: the top locked slot and how many of the card are locked ("Main event locked · 1 of 6"). */
     const orderSummary = ((ks: number[]) => (ks.length ? `${slotTitle(ks[0]!, size)}${ks.length > 1 ? ` and ${ks.length - 1} more` : ''} locked · ${ks.length} of ${size}` : `Nothing locked yet · 0 of ${size}`))(b.slots.flatMap((x, k) => (x?.locked ? [k] : [])))
       + ((n) => (n ? ` · ${n} promo${n === 1 ? '' : 's'}` : ''))(promoRules ? draftsOf(which).length : 0);
-    const lock = () => {
+    const lock = (e: MouseEvent) => {
       if (whyNot()) return;
       guideTo('details', 'finish');
       rememberBout();
@@ -15126,7 +15162,11 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       commitNote(`Locked the ${slotTitle(b.active, size).toLowerCase()}: ${((sl) => `${name(sl.wrestlers![0])} vs ${name(sl.wrestlers![1])}, ${sl.finish === 'draw' ? 'a draw' : `${name(sl.plannedWinner!)} wins, ${FINISH_WORDS[sl.finish!]}`}, ${sl.minutes} min`)(b.slots[b.active]!)}.`, 'cards');
       const next = b.slots.findIndex((s) => !s?.locked);
       if (next < 0) { const res = completeCard(assist, b.slots, C); if (res.problems.length) { b.problems = [...res.problems]; b.fixes = [...res.fixes]; focusAfter = 'build-problems'; save(); render(); return; } finishBuild(which, keepGoing(res.slots)); return; }
-      b.active = next; b.listOpen = undefined; b.choose = !b.slots[next]; focusAfter = 'bout-title'; save(); render();
+      b.active = next; b.listOpen = undefined; b.choose = !b.slots[next];
+      // Never choose wrestlers for the owner. A vacant slot offers Book next before it has a winner.
+      focusAfter = b.slots[next]?.wrestlers && b.slots[next]?.finish !== 'draw' ? 'step-winner'
+        : b.choose && e.detail === 0 ? 'book-next' : 'bout-title';
+      save(); render();
     };
     const complete = () => {
       const res = completeCard(assist, b.slots, C);
@@ -18125,7 +18165,9 @@ function weekReportPanel(r: WeekReport, final: boolean, prefix = 'night', paperA
       const sold = n.capacity > 0 && n.attendance >= n.capacity;
       const buzz = buzzLine(n, level());
       return h('details', { class: 'night', id: nightId(r, n.day, prefix), open: n.kind !== 'loop' || broken },
-        h('summary', {}, h('span', { class: 'with-venue' }, raw(venueSvg(n.capacity), 'venue'), h('b', {}, `${nightLabel(r.week, n.day as Weekday)} · ${n.town}`), ' ', venueLink(n.townId, n.town, `${nightId(r, n.day, prefix)}-venue`, true), n.kind !== 'loop' ? h('span', { class: 'event-title', style: 'font-size: calc(1.0625rem * var(--type-scale)); margin-left: 8px' }, n.kind === 'tentpole' ? classic() : 'Big show') : null,
+        h('summary', { onclick: () => {
+          if (view === 'books' && prefix === 'past') bookNights.set(r.week, n.day);
+        } }, h('span', { class: 'with-venue' }, raw(venueSvg(n.capacity), 'venue'), h('b', {}, `${nightLabel(r.week, n.day as Weekday)} · ${n.town}`), ' ', venueLink(n.townId, n.town, `${nightId(r, n.day, prefix)}-venue`, true), n.kind !== 'loop' ? h('span', { class: 'event-title', style: 'font-size: calc(1.0625rem * var(--type-scale)); margin-left: 8px' }, n.kind === 'tentpole' ? classic() : 'Big show') : null,
           broken ? [' ', h('span', { class: 'badge bad' }, ic('alert', 12), 'Broken finish')] : null),
           h('span', { class: 'num' }, `${n.attendance.toLocaleString('en-US')} / ${n.capacity.toLocaleString('en-US')}`, sold ? h('b', { class: 'good sold' }, ic('check', 13), 'sold out') : null),
           h('span', { class: 'num' }, dollars(n.gate),

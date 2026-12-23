@@ -3558,7 +3558,7 @@ async function webkitOffice(browser) {
     await page.click('#to-menu');
     await page.click('#load-game');
     await page.waitForSelector('#slot-list');
-    const rows = await page.$$eval('#slot-list .save-row', (els) => els.map((e) => e.textContent.replace(/\s+/g, ' ')));
+    const rows = await page.$$eval('#slot-list .save-row .save-top b', els => els.map(e => e.textContent));
     const backup = rows.some((t) => /^(Kept b|B)ackup/.test(t.trim()));
     // the named save, picked: its poster carries the promotion, scenario, difficulty and week
     const namedId = await pickSave(page, /My Champion level run/);
@@ -4418,7 +4418,7 @@ async function webkitOffice(browser) {
     await page.setInputFiles('#import-file', file);
     await page.waitForSelector('#load-notice');
     const notice = await page.textContent('#load-notice');
-    check(change && backAtCards && rows.some((t) => /Before Saturday.+Week 40, 1952\s*At the Office/.test(t)) && rows.some((t) => /Autosave.+Week 40, 1952\s*(Office done|Cards approved|Changing the booker's cards|Booking the loop · \d+ bouts? locked)/.test(t)) && /Imported “Before Saturday”/.test(notice) && errors.length === 0,
+    check(change && backAtCards && rows.some((t) => /Week 40, 1952 · At the Office.*Before Saturday/.test(t)) && rows.some((t) => /Week 40, 1952 · (Office done|Cards approved|Changing the booker's cards|Booking the loop · \d+ bouts? locked).*Autosave/.test(t)) && /Imported “Before Saturday”/.test(notice) && errors.length === 0,
       `Change the cards sits beside Run anyway; saves show their stage; a save's name comes back with its import (${notice.trim()} | ${rows.find((t) => /Autosave/.test(t)) ?? ''})`);
     await ctx.close();
   }
@@ -17103,7 +17103,7 @@ async function webkitOffice(browser) {
     const narrow = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth }));
     await ctx.close();
     check(/Port Quinlan Wrestling|Wrestling|Athletic|Club/.test(desk.mast) && /Office of the Promoter/.test(desk.mast) && desk.empty.trim() === 'No other mail.' && desk.art
-      && !/arrive here as the weeks run/.test(desk.text) && narrow.sw <= narrow.iw && errors.length === 0,
+      && /Check back after the next show/.test(desk.text) && !/arrive here as the weeks run/.test(desk.text) && narrow.sw <= narrow.iw && errors.length === 0,
       `the Inbox as a desk: the masthead, an empty tray, "No other mail.", no overflow at 360px (${JSON.stringify({ desk: { ...desk, text: desk.text.slice(0, 200) }, narrow, errors })})`);
   }
   // 253. Replies on the letters (audit pass 2): at the first renewal the week button opens the Inbox with the booker's
@@ -29345,7 +29345,7 @@ async function webkitOffice(browser) {
       await page.click(`#match-${a}-${b}, #match-${b}-${a}`);
       await page.click('#step-winner .step-opt');
       const last = await page.locator('#step-finish .last-meeting').allTextContents();
-      check(/Moose Malloy won dirty/.test(last.join()) && /dirty win or DQ/.test(last.join()), difficulty + ' shows the winner and the same escape beside Finish ' + last);
+      check(/Last week · Moose Malloy won dirty on all five nights/.test(last.join()) && /dirty win or DQ/.test(last.join()), difficulty + ' shows the winner and the same escape beside Finish ' + last);
       await open(first.world, [prior], 'dq');
       await lineup(page);
       await r.click('#tab-card');
@@ -30800,6 +30800,134 @@ async function webkitOffice(browser) {
     check(focus === 'tables-compact' && await page.isVisible('#text-large[aria-pressed=true]') &&
       await page.isVisible('#tables-compact[aria-pressed=true]') && /until you reload/.test(await page.textContent('#settings [role=status]')) &&
       !errors.length, 'A full store keeps focus, text size and table spacing until reload');
+    await ctx.close();
+  }
+
+  // 1140. The confirmed save and the place to resume tell the same story before opening a file.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 24);
+    await playOfficeWeek(page);
+    const bar = await page.textContent('#save-state');
+    const fits = async () => {
+      for (const width of [320, 390, 430, 1280]) {
+        await page.setViewportSize({ width, height: 800 });
+        if (!await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)) return false;
+      }
+      return true;
+    };
+    const savedFits = await fits();
+    await page.click('#to-menu');
+    await page.click('#load-game');
+    const first = await page.locator('#pick-auto > :first-child').textContent();
+    const actions = await page.evaluate(() => document.querySelector('#export-auto')?.parentElement?.querySelector('#import-file') != null);
+    const loadFits = await fits();
+    check(/Week 41 saved · at the Office/.test(bar) && /Wrestling.*Road to December.*Week 41.*At the Office/i.test(first)
+      && actions && savedFits && loadFits && !errors.length, 'Week and place in the bar, the same game first on Load and both file actions together ' + JSON.stringify({ bar, first, actions, savedFits, loadFits, errors }));
+    await ctx.close();
+  }
+
+  // 1141. The first visit has a cue. Come back to the opened history and the night that led to the week.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 24);
+    await playOfficeWeek(page);
+    await page.click('#tab-books');
+    const first = (await page.textContent('#books-visits')).includes('1 visit on file');
+    for (let i = 0; i < 3 && !await page.raw.$('.town-toggle'); i++) {
+      await toWeek(page);
+      await playOfficeWeek(page);
+      await page.click('#tab-books');
+    }
+    await page.locator('.town-toggle').first().click();
+    const link = page.locator('tr.history [id^="visit-"]').first();
+    const id = await link.getAttribute('id');
+    const [, week, day] = id.split('-');
+    await link.click();
+    await page.keyboard.press('Escape');
+    await page.raw.waitForSelector('#file-dialog', { state: 'hidden' });
+    await toWeek(page);
+    await page.click('#tab-books');
+    const open = !!await page.raw.$('tr.history #' + id + '[aria-current="date"]');
+    await page.click('#books-week-' + week);
+    const night = !!await page.raw.$('#past-' + week + '-' + day + '[open]');
+    check(first && open && night && !errors.length, 'Books keeps the date and open town after Home, and marks one visit ' + JSON.stringify({ first, open, night, id, errors }));
+    await ctx.close();
+  }
+
+  // 1142. Reach the end of the Roster, open a file, Escape to the sheet and row, then visit Home and return.
+  {
+    const { ctx, page, errors } = await fresh(browser, null, { touch: true });
+    await newRun(page, 24);
+    await page.waitForSelector('#confirm-owner');
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#tab-roster');
+    if (await page.raw.$('#roster-board-more')) await page.click('#roster-board-more');
+    const rows = page.locator('#roster-board .phone-row.pickable');
+    const count = await rows.count(), row = rows.last();
+    const id = await row.getAttribute('id');
+    await row.evaluate(el => el.scrollIntoView({ block: 'center' }));
+    const y = await row.evaluate(el => el.getBoundingClientRect().top);
+    await row.locator('.pr-line').tap();
+    await page.click('#talent-open-file');
+    const hint = await page.textContent('#dialog-close');
+    await page.keyboard.press('Escape');
+    await page.raw.waitForSelector('#talent-open-file:focus');
+    await page.keyboard.press('Escape');
+    await page.raw.waitForSelector('#' + id + ':focus');
+    await toWeek(page);
+    await page.click('#tab-roster');
+    const back = await page.evaluate(() => [document.activeElement.id, document.activeElement.getBoundingClientRect().top]);
+    check(/Esc/.test(hint) && count > 1 && await rows.count() === count && back[0] === id && Math.abs(back[1] - y) <= 2 && !errors.length,
+      'Roster keeps the opened row and position after a tab visit ' + JSON.stringify({ hint, id, y, back, errors }));
+    await ctx.close();
+  }
+
+  // 1143. From a blank card, choose every pair and every decision by key, including an unfinished second bout.
+  for (const [width, height] of [[1280, 800], [640, 360]]) {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width, height });
+    await newRun(page, 24);
+    await page.waitForSelector('#confirm-owner');
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    const press = key => page.keyboard.press(key);
+    const at = selector => page.evaluate(s => document.activeElement.matches(s), selector);
+    const reach = async selector => {
+      for (let i = 0; i < 140; i++) {
+        if (await at(selector)) return;
+        await press(selector === '#finish-clean' ? 'Shift+Tab' : 'Tab');
+      }
+      throw Error('Tab did not reach ' + selector + ' at ' + width + ' from ' + await page.title());
+    };
+    const choose = async selector => { await reach(selector); await press('Enter'); };
+    await choose('#tab-card');
+    if (!await page.raw.$('#loop-card.builder')) await choose('#call-book-all, #book-main, #build-loop');
+    await page.raw.waitForSelector('#loop-card.builder');
+    const size = (await saved(page)).build.loop.slots.length;
+    let ready = true, vacant = true;
+    for (let n = 0; n < size; n++) {
+      if (n) {
+        vacant &&= await at('#book-next');
+        await choose('#book-next');
+      }
+      await choose('[id^="quick-book-"]');
+      if (n === 1) {
+        if (!await page.isVisible('#slot-0-edit')) await choose('#order-toggle');
+        await choose('#slot-0-edit');
+        await press('Control+Enter');
+      }
+      ready &&= await at('#step-winner button');
+      await choose('#step-winner button');
+      await choose('#finish-clean');
+      await reach('#bout-minutes');
+      await press('8');
+      if (await page.raw.$('#feud-call') && !await page.raw.$('#lock-bout:enabled')) await choose('#feud-call button');
+      await press('Control+Enter');
+    }
+    const card = await saved(page);
+    const rows = card.draft.value.loop.matches.filter(m => m.minutes === 8 && m.finish === 'clean' && m.plannedWinner).length;
+    check(size > 1 && !card.build?.loop && rows === size && ready && vacant && !errors.length, 'Booked the whole card by key at ' + width + ' ' + JSON.stringify({ size, rows, ready, vacant, errors }));
     await ctx.close();
   }
 
