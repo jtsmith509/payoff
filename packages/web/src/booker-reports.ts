@@ -25,6 +25,7 @@ export interface Brief extends Letterhead {
   star?: { id: string; name: string; power: number };
   pair?: { ids: string[]; names: string[]; weeks: number; last?: string; forecast?: string };
   show?: { week: number; town: string };
+  saturday?: { town: string; attendance: number; capacity: number; a: string; b: string; stars: number };
   cash: number; costs?: number; change?: number;
   classic?: { name?: string; needed: number; target: number; week: number; margin: string };
   objective?: string;
@@ -49,6 +50,23 @@ export function reportDue(mail: readonly Issue[], week: number, takeover: boolea
 const bill = ({ week, from, office }: Letterhead): Letterhead => ({ week, from, office });
 const date = (week: number) => dayDate(saturdayOf(week));
 const prose = (...sentences: (string | undefined)[]) => sentences.filter(Boolean).join(' ');
+
+function saturdayNote(b: Brief): string | undefined {
+  const s = b.saturday;
+  if (!s) return undefined;
+  const paid = s.attendance.toLocaleString('en-US'), pair = s.a + ' and ' + s.b;
+  const full = s.capacity > 0 && s.attendance >= s.capacity;
+  const strong = s.stars >= 4;
+  const advice = strong ? (full ? 'There’s a return bout worth saving for a big night.' : 'That rating belongs on the next bill.')
+    : full ? 'That crowd might go for a fresh challenger.' : 'We could try another pair on top.';
+  const rating = s.stars + (s.stars === 1 ? ' star' : ' stars');
+  return [
+    `We had ${paid} through the door in ${s.town} for ${pair}. The main event took ${rating}.`,
+    `I’ve got ${paid} on the gate sheet from ${s.town}. ${pair} earned ${rating} on top.`,
+    `${pair} went on last in ${s.town}. We drew ${paid} and the bout got ${rating}.`,
+    `My Saturday figures for ${s.town} come to ${paid} paid and ${rating} for ${pair}.`,
+  ][(calendarWeek(b.week).month - 1) % 4] + ' ' + advice;
+}
 
 export function issueReport(b: Brief): Issue {
   const { star, pair, show, classic, change, takeover } = b;
@@ -83,10 +101,10 @@ export function issueReport(b: Brief): Issue {
   }
   if (show && show.week !== classic?.week) {
     notes.push({ title: show.town + ' · ' + date(show.week), to: 'card', until: show.week,
-      text: say(star ? 'I’d save a fresh opponent for ' + star.name + '. We can sell a return bout on the road.'
+      text: saturdayNote(b) ?? say(star ? 'I’d save a fresh opponent for ' + star.name + '. We can sell a return bout on the road.'
         : 'I’d hold our best match for Saturday. That leaves us a thinner bill on the road.',
-        'A familiar pair can sell tickets. A fresh match leaves room for a return.', 'That’s our next big gate.'),
-      ...(star && b.level === 'easy' ? { who: [star.id] } : {}) });
+        `A fresh pair in ${show.town} would give us a return bout to sell.`, 'That’s our next big gate.'),
+      ...(!b.saturday && star && b.level === 'easy' ? { who: [star.id] } : {}) });
   }
   if (classic && (takeover || show?.week === classic.week)) {
     notes.push({ title: (classic.name ?? 'Lamplight Classic') + ' · ' + date(classic.week), to: 'goals', until: classic.week,

@@ -196,11 +196,11 @@ describe('the December recommendation', () => {
   it('counts down for a running feud, with a fallback when no candidate is available', () => {
     const running = { kind: 'running' as const, classic, pair, now: 51, end: 52 };
     expect(headlinerAdvice(stan, running)).toEqual({
-      short: 'The Harbor Classic · 1 week away', action,
+      short: 'The Harbor Classic · Sat. Dec. 27 · 1 card to book before it', action,
       why: 'Cal says, “The feud’s already running. I’d keep Pat vs Red together for the Harbor Classic.”',
     });
-    expect(headlinerAdvice(stan, { ...running, now: 50 }).short).toBe('The Harbor Classic · 2 weeks away');
-    expect(headlinerAdvice(stan, { ...running, now: 52 }).short).toBe('The Harbor Classic · This week');
+    expect(headlinerAdvice(stan, { ...running, now: 50 }).short).toBe('The Harbor Classic · Sat. Dec. 27 · 2 cards to book before it');
+    expect(headlinerAdvice(stan, { ...running, now: 52 }).short).toBe('The Harbor Classic · Sat. Dec. 27 · This week');
     expect(headlinerAdvice(stan, { kind: 'open', event: 'Port Harbor Classic', night: 'Sat. Dec. 27' })).toEqual({
       short: 'Port Harbor Classic · Sat. Dec. 27', why: 'The Office follows the feud week by week.', action,
     });

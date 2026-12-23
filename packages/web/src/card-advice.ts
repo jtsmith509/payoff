@@ -1,4 +1,5 @@
 /** Advice above the bouts. Callers supply the current card's public facts and bookerShort's name. */
+import { cardsBefore, nightLabel } from './civil';
 import { roadChip } from './crowd-scope';
 import { blockedWords } from './feud-table';
 import type { ScriptBeat } from './plans';
@@ -193,7 +194,7 @@ export function headlinerAdvice(stan: string, h: Headliner): Advice & { action: 
   if (h.kind === 'running') {
     const left = h.end - now;
     return {
-      short: `${cap(classic)} · ${left === 0 ? 'This week' : `${left} ${weeks(left)} away`}`, action,
+      short: `${cap(classic)} · ${nightLabel(h.end, 'Sat')} · ${cardsBefore(left)}`, action,
       why: says(stan, `The feud’s already running. I’d keep ${pair} together for ${classic}.`),
     };
   }

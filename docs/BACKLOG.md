@@ -58,9 +58,9 @@ Build the game once with web technology and ship it two ways: a browser version 
 
 ### 30. Undo for unsubmitted decisions (raised 2026-11-30, D132)
 
-**Status:** partly built — a suggested clean finish has Undo (I368, Version 235). Roster review can undo a signing or release before the Office commits it (I378, Version 245). The review shows the proposed averages too (I380, Version 247). Checked 2026-12-22 on Version 278.
+**Status:** partly built — a suggested clean finish has Undo (I368, Version 235). Roster review can undo a signing or release before the Office commits it (I378, Version 245). The review shows the proposed averages too (I380, Version 247). Q39 (I436, Version 303) adds ten steps of Undo across both cards, including a whole booker fill.
 
-**Open:** Let the player undo a replaced pairing or a booker fill in one step, preserving earlier edits. Show the complete pending changes together before approval (D132).
+**Open:** Show the complete pending changes together before approval (D132).
 
 - "Undo last edit" while drafting (a replaced matchup, a wrong release, a booker fill), and a clear view of what approval will commit.
 
@@ -1338,7 +1338,7 @@ The owner asked how much the two wrestlers' styles and numbers affect their heat
 
 ### 129. Writing that repeats, falls flat or reads oddly (raised 2026-12-23)
 
-**Status:** the line-picking fix shipped in [Q9](queue/Q9-no-repeats.md) (Version 283, I416). The 60 new pools had no premature style repeats. The lists still share sentences, and 65% of wrestlers share at least one program line. The owner chose Gemini from the blind trial on 2026-12-23. [Its twenty pieces](writing/SET-1.txt) are kept, and two briefs ask for the rest: [sixty bios](writing/FULL-BIOS-BRIEF.md) and [eighty Courier stories](writing/FULL-COURIER-BRIEF.md).
+**Status:** the line-picking fix shipped in [Q9](queue/Q9-no-repeats.md) (Version 283, I416). The 60 new pools had no premature style repeats. The lists still share sentences, and 65% of wrestlers share at least one program line. The owner chose Gemini from the blind trial on 2026-12-23. [Its twenty pieces](writing/SET-1.txt) are kept, and two briefs ask for the rest: [sixty bios](writing/FULL-BIOS-BRIEF.md) and [eighty Courier stories](writing/FULL-COURIER-BRIEF.md). Q33 (Version 300, I433) rests a column for 52 weeks and varies the monthly Saturday advice with the last house and rating.
 
 The owner's playtest: "it is clear that we need a lot of help writing. Our stories are repetitive, and some are bland, and some are weird." Wrestler bios repeat too.
 
@@ -1353,7 +1353,7 @@ The owner's playtest: "it is clear that we need a lot of help writing. Our stori
 
 **So far** (2026-12-23): edited and kept are all [sixty bios](writing/BIOS.txt), [eighty stories](writing/COURIER.txt), and [the five halls' pages and twenty new trades](writing/HALLS-AND-TRADES.txt). The owner flagged the halls' pages, and [the character study](CHARACTER-DISTANCE-REPORT.md) says the trades would halve the near-twins. [Q17](queue/Q17-new-writing.md) put all of it in the game (Version 291, I424).
 
-**Open:** later voices for the paper are in 117 (Reviews 32 and 40).
+**Open:** later voices for the paper are in 117 (Reviews 32 and 40). Q33 keeps the same story list.
 
 ### 130. A results page you can act on (raised 2026-12-23)
 
@@ -1710,7 +1710,7 @@ The main event is the best match on 71% of nights, so the card's order rarely su
 
 ### 145. The same game in every browser (raised 2026-12-23, from Q18)
 
-**Status:** the fix ([Q26](queue/Q26-draft-check.md)) is built and reviewed. It waits on the next release as Version 297.
+**Status:** shipped in Version 297 (I430, [Q26](queue/Q26-draft-check.md)).
 
 [Q18](SAME-EVERYWHERE-REPORT.md) played 40 territories on a Mac in four ways and compared them with Linux. Every winner, crowd, star rating and bank balance matched for a year. The last digit of some hidden numbers doesn't, and one safety check reads that digit. A save moved between browsers can be refused a rebuild for no real reason.
 
@@ -1746,7 +1746,7 @@ The game asks the player to read the night (123, step 5). These three make readi
 
 ### 149. What five years wore out (raised 2026-12-23, from Q30)
 
-**Status:** eight problems are queued as [Q33](queue/Q33-year-five-fixes.md) for Version 300. The rest is for design.
+**Status:** partly built — the eight problems in [Q33](queue/Q33-year-five-fixes.md) shipped in Version 300 (I433). The rest is for design.
 
 [Q30](YEAR-FIVE-REPORT.md) played one career to the end of 1956. The belt, the vacancies and returning wrestlers kept it alive. What wore out:
 
@@ -1777,7 +1777,7 @@ The owner: "We need a better 'onboarding' experience. Right now, the player draf
 
 ### 151. Three lines the towns playtest caught (raised 2026-12-23, from Q36)
 
-**Status:** fixed in Version 307 (I440). Built and waiting for its release.
+**Status:** shipped in Version 307 (I440).
 
 [The towns playtest](queue/reports/Q36.md) asked to hold towns with tastes for two false claims. The towns had shipped a few minutes earlier, so the fix follows as its own version.
 
@@ -1789,7 +1789,7 @@ The owner: "We need a better 'onboarding' experience. Right now, the player draf
 
 ### 152. A plan could book a finish the match doesn't allow (raised 2026-12-23, from the Version 299 playtest)
 
-**Status:** fixed in Version 313 (I446). Built and waiting for its release.
+**Status:** shipped in Version 313 (I446).
 
 In [the playtest](queue/reports/play-299.md), a feud plan called for a disqualification in a week when the booker had made Saturday's main event a no-disqualification match. The show couldn't run, and "Book it as scripted" put the forbidden finish back.
 

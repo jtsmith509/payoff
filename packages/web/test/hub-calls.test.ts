@@ -197,8 +197,8 @@ describe('callsFor', () => {
 
   it('the headliner row: the Classic, the weeks to it, and what to do', () => {
     const row = (h: WeekFacts['headliner']) => callsFor(f({ headliner: h })).find((x) => x.kind === 'headliner')!;
-    expect(row({ label: 'Lamplight Classic', weeks: 11, out: null })).toMatchObject({ title: 'Lamplight Classic', line: '11 weeks away', act: 'Choose headliner' });
-    expect(row({ label: 'Lamplight Classic', weeks: 1, out: null }).line).toBe('1 week away');
+    expect(row({ label: 'Lamplight Classic', weeks: 11, out: null })).toMatchObject({ title: 'Lamplight Classic', line: '11 cards to book before it', act: 'Choose headliner' });
+    expect(row({ label: 'Lamplight Classic', weeks: 1, out: null }).line).toBe('1 card to book before it');
     expect(row({ label: 'Lamplight Classic', weeks: 0, out: null }).line).toBe('This week');
     expect(row({ label: 'Lamplight Classic', weeks: 6, out: 'Hale' })).toMatchObject({ line: 'Hale is out', act: 'Replace headliner' });
   });

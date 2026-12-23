@@ -1,4 +1,5 @@
 /** The paper uses only the facts a reader could have known that week. */
+import { MONTH_NAMES, nightDate } from './civil';
 import { isMaskedRingName } from '@payoff/engine';
 import { venueOf } from './bill';
 import { STORIES, type RoadStory } from './road-stories';
@@ -135,7 +136,7 @@ export function printStory(story: RoadStory, night: NightLine) {
 }
 
 /** Omit history only when reconstructing an older edition. Plain headlines stay true after the first stop too. */
-export function chooseEdition(nights: readonly NightLine[], week: number, history?: readonly RoadEdition[], previous?: Pick<WeekReport, 'week' | 'nights'>, season = history): RoadEdition | null {
+export function chooseEdition(nights: readonly NightLine[], week: number, history?: readonly RoadEdition[], previous?: Pick<WeekReport, 'week' | 'nights'>, resting = history): RoadEdition | null {
   const night = storyNight(nights, history?.slice(-2).map(x => x.town));
   if (!night) return null;
   const finish = night.matches.at(-1)!.finish, again = night !== nights[0];
@@ -146,22 +147,19 @@ export function chooseEdition(nights: readonly NightLine[], week: number, histor
   const used = history.map(x => x.form);
   if (night.townId) {
     const recent = history.slice(-2).map(e => e.town);
-    const printed = new Set(season?.map(e => e.form));
+    const printed = new Set(resting?.map(e => e.form));
     const prior = previous?.week === week - 1 ? previous.nights : [];
     // First choice stays the newsworthy stop. Before reusing a column, check the
     // other rested towns against their own results, including the week's superlatives.
-    let fallback: RoadEdition | null = null;
     for (const stop of [night, ...nights.filter(n => n !== night && n.townId && !recent.includes(n.town))]) {
       const facts = trueFacts(stop, nights, prior);
       const eligible = STORIES.flatMap((story, i) => story.finish === finish && facts.has(story.fact) ? [`story/${i + 1}`] : []);
-      if (!eligible.length) continue;
-      const form = eligible.reduce((a, b) => used.lastIndexOf(b) < used.lastIndexOf(a) ? b : a);
-      const edition = { town: stop.town, form, repeat: false };
-      if (!printed.has(form)) return edition;
-      if (!fallback || used.lastIndexOf(form) < used.lastIndexOf(fallback.form)) fallback = edition;
+      const fresh = eligible.filter(form => !printed.has(form));
+      if (!fresh.length) continue;
+      const form = fresh.reduce((a, b) => used.lastIndexOf(b) < used.lastIndexOf(a) ? b : a);
+      return { town: stop.town, form, repeat: false };
     }
-    // If the only possible column was in the last paper, use the plain account below.
-    if (fallback && fallback.form !== used.at(-1)) return fallback;
+    // All eligible openings are resting. File a plain account.
   }
   const options = [...new Set(forms.slice(0, again ? 4 : 2))];
   // Break ties with the same seeded choice as before. Never use "again" at the first stop.
@@ -170,8 +168,33 @@ export function chooseEdition(nights: readonly NightLine[], week: number, histor
   return { town: night.town, form, repeat: history.length % 3 === 2 && !history.slice(-2).some(x => x.repeat) };
 }
 
+type BackIssue = Pick<WeekReport, 'week' | 'nights'>;
+
+/** The same wrestler took a shortcut or was thrown out in a previous road main event.
+ * Use stable identities and the date of that appearance, never a later result. */
+function earlierOffense(m: MatchLine, week: number, reports: readonly BackIssue[]): string {
+  const culprit = (x: MatchLine) => {
+    if (!x.ids || !x.winner || x.broken || x.finish !== m.finish) return;
+    const first = x.winner === x.a;
+    const index = first === (x.finish === 'dirty') ? 0 : 1;
+    return { id: x.ids[index], name: index === 0 ? x.a : x.b };
+  };
+  const who = (m.finish === 'dirty' || m.finish === 'dq') && culprit(m);
+  if (!who) return '';
+  for (let k = reports.length - 1; k >= 0; k--) {
+    const r = reports[k]!;
+    if (r.week >= week) continue;
+    const night = r.nights.find(n => n.kind === 'loop' && n.matches.length && culprit(n.matches.at(-1)!)?.id === who.id);
+    if (!night) continue;
+    const d = nightDate(r.week, night.day as Parameters<typeof nightDate>[1]);
+    const when = MONTH_NAMES[d.getUTCMonth()] + ' ' + d.getUTCDate();
+    return who.name + (m.finish === 'dirty' ? ' got away with it' : ' got thrown out') + ' again, as on ' + when + '. ';
+  }
+  return '';
+}
+
 /** Reprint a choice against that week's public facts, even when the report has been packed for the archive. */
-export function loopLead(nights: readonly NightLine[], week: number, printed?: RoadEdition): { headline: string; lead: string } | null {
+export function loopLead(nights: readonly NightLine[], week: number, printed?: RoadEdition, reports: readonly BackIssue[] = []): { headline: string; lead: string } | null {
   const s = seriesOf(nights), edition = printed ?? chooseEdition(nights, week);
   if (!s || !edition) return null;
   const night = nights.find(n => n.town === edition.town) ?? storyNight(nights)!;
@@ -180,7 +203,10 @@ export function loopLead(nights: readonly NightLine[], week: number, printed?: R
   if (winner !== null && winner !== a && winner !== b) return null;
   if (edition.form.startsWith('story/')) {
     const story = STORIES[Number(edition.form.slice(6)) - 1];
-    if (story?.finish === finish && night.town === edition.town) return printStory(story, night);
+    if (story?.finish === finish && night.town === edition.town) {
+      const copy = printStory(story, night);
+      return { ...copy, lead: earlierOffense(night.matches.at(-1)!, week, reports) + copy.lead };
+    }
   }
   const loser = winner === a ? b : a;
   const T = night.town;

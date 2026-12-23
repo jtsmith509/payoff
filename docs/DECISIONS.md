@@ -5988,6 +5988,50 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 - *Size.* With the draft file (I409), the page goes from 2,894,464 to 2,897,765 bytes, the hosted page from 2,897,359 to 2,900,660. Loop Home starts the car (6,560 bytes) and beam (5,710) alongside the road, 12,270 extra bytes on a fresh visit to that screen. December already uses the 70,588-byte winter base in place of the ordinary road (I405). No extra art loads on the title screen.
 - *Checks.* `portrait-load`, `scene-load`, `flash-plan`, `show-play` and `finish-load` cover waiting, failure, reuse and the opening deadline. Browser checks 720–739 hold files across play and repeat visits, inspect the frames, follow the live canvas and check both Motion settings. Checks 73, 171, 188, 431–433, 502, 504–505, 540–541, 543–544 and 560 now distinguish waiting, optional movement and confirmed failure.
 
+**I446 (2026-12-23). A plan's finish always leaves a match that can run (Version 313, BACKLOG 152).** Page only. No engine or save format change.
+
+- When a feud plan's finish is one the booker's stipulation bars, the plan stands and the stipulation comes off. The plan is the player's choice. The call says so under the match (`planStipNote`), and the stray line says it beside Book it as scripted.
+- `planFits` in `finishes.ts` settles what a booked bout keeps when a plan gives it a finish: the stipulation if it allows the finish, a fall score to match, and loser leaves town only while the bout still ends the feud. `callSlot` and every one-click plan fix use it.
+- A planned draw takes the booker's blowoff off the call, and gets its 20 minutes. Swapping a feud into the main event carries both matches' stipulations.
+- Found by [the Version 299 playtest](queue/reports/play-299.md): the show stopped on "can't end in a disqualification", and the fix put it back. Browser check 1160 fails on the older build the same way.
+
+**I440 (2026-12-23). Three lines from the towns playtest (Version 307, BACKLOG 151).** Page only. No change to the simulation, saves or what the booker chooses.
+
+- *The crowd comparison.* A road crowd is still compared with the town's last road show. When a big Saturday has been on there since, the results, the price strips and the forecast details call it by its day ("last Monday show") instead of "last visit". The week in review's column is "vs last road show", and the line beside the price is "Last road shows". `lastRoadShow` and `visitName` in `towns.ts` hold the rule.
+- *The booker's reason.* A star he protects from a clean loss gets a DQ, whatever the reason was written for. `ideaReason` now takes the finish from the booking in every reason that named one. Five could say "clean" or "decisive" under a DQ or a dirty finish.
+- *Two cards in one week.* His line about the town he's winning over says "On the road" or "On Saturday" when it names a match, and "the road card" or "Saturday's card" when it means the whole card. A week with one card reads as before.
+- *Checks.* Tests cover every reason with every finish, the comparison across a big Saturday, and his line on 40 real weeks for each town. Browser 1100 reads the paper after a big Saturday, and 1101 the booker's line in a week with two cards.
+
+**I433 (2026-12-23). What five years wore out (Version 300, Q33).** Page only. No new save fields or changes to the simulation.
+
+- Date a broken finish from its show key, even after the booker investigates. Count the cards before the Classic from the open week, excluding the Classic itself. Put the Saturday date on Home and the call. In a promotion with a belt, Choose a headliner opens the Classic plan, while Goals keeps the championship candidates.
+- Keep an already fitting proposal intact when the booker's time and finish stand, even with a short opener in an old save. When fitting a new call, keep the called length and every owned bout. Reserve promo time and at least five minutes or the stipulation minimum for each automatic bout. Move automatic draws only to legal shorter limits. Before Lock, show the missing time if the card still cannot fit.
+- In both review columns give the result, using only that main event's belt record. Base the monthly note on the previous Saturday's public gate and official rating. Use four openings in calendar order. Station offers and their answers call the run a trial.
+- Look back 52 completed weeks for Courier openings, including last December. With no rested, true story left, print the plain account. Identify earlier cheating and disqualifications from the same wrestler's road main events. Keep the paper's stored form and town.
+
+*Checks.* year-five, hub-calls, card-advice, builder-finishes, writing-seasons and courier cover the dates, timing, review, booker and returns. Browser 763 keeps the earlier game's two weeks of ratings. Browser 1020 chooses a headliner with a reigning champion at three widths. Migrate 101, 103, 105 for the trial and 190, 197 for the card count. A third-year save from the previous build advanced unchanged through load. Three five-year surveys are in the Q33 report.
+
+**I434 (2026-12-23). Make room in the page (Version 301, Q37).** Page build only. The offline page saves 259,154 bytes on the starting build. No font, picture, wording, save or rule changes.
+
+- Leave the base styles and fonts inline. Deflate the rest of the sheet and the finish index as text at build time. While the browser reads the fonts and script it can expand both blocks. If either is still packed at startup, the inflater used by saves reads it immediately. Restore CSS in its original order and ordinary finish JSON before starting the game. No download or extra build step.
+- The page gets 334,933 bytes of headroom under 3 MiB. The hosted copy costs 396 extra bytes with gzip at level 9. Keep both title paintings intact.
+
+*Checks.* Existing offline-build and finish-plan tests and browser checks 188, 227, 409, 505, 560 and 565. Q37 records the pixel comparisons at two widths, old saves, startup and Continue readings and fallback checks. No change to the browser suite.
+
+**I435 (2026-12-23). Split the page file, part 2 (Version 302, Q38).** Page only. No change to words, controls, saves or rules.
+
+- Move the shared formatters to screens/formatters.ts. Put booking a feud and opening a plan in screens/feud-actions.ts. One typed object connects these actions to the live page, which still holds the draft, focus and pending question.
+- Stop after the second move. The disk page grew by 560 bytes. Moving the Feuds table too would exceed the 2 KB allowance. Keep its rendering in main.ts for now.
+
+*Checks.* The browser suite is unchanged. Checks 39 and 160 cover pinning a plan from either screen, booking and reopening a feud, and dropping it. Q38 compares the rendered Feuds pixels at 390 and 1280 px.
+
+**I436 (2026-12-23). Undo the last change to a card (Version 303, Q39).** Backlog 30, first part. Page only. No engine or save format change.
+
+- Keep ten changes to the current week's road and Saturday cards in one stack. Take a copy before the change, including held locks, unfinished promos, typed lengths and who booked each bout. One fill is one change. After a fill closes the builder the same Undo is on the confirmation.
+- Put the named 44 px control in the heading or above the unfinished builder. Ctrl+Z and Command+Z work on the Card tab outside fields. Return to the restored bout or promo and redraw the warnings and crowd forecast. Forget the stack on reload, a new career or week, and when a different proposal comes back from the Office. Leave the separate suggested finish and signings controls alone.
+
+*Checks.* card-history covers the ten-entry limit, independent copies and the week boundary. Browser 1050 checks locks on both cards, a whole fill, both shortcuts, typing, warnings, crowd and reload on a 320 px screen. 1051 compares ten saved bills while stepping back through edits. 1052 covers a promo and a cleared semi-main, including focus.
+
 **I431 (2026-12-23). Play ahead in WebKit (Version 298).** Q31. Browser checks only. No game or save changes.
 
 - Open Delegate when the requested control belongs to the closed menu. WebKit can give a position to the hidden Play ahead summary. Using that position to decide that the menu was open sent the click to the bar beneath it. A player who opened Delegate could use the existing controls.
@@ -6001,6 +6045,12 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 - Before repeating a column this season, check for an unused one at another rested town. Recheck every fact for that stop against the whole week and the preceding results. If all choices have appeared already, take the longest waiting. Print the plain account if the last paper would repeat immediately. Keep old editions as printed.
 
 *Checks.* Browser 1010 types and clears a length overrun at three phone widths. Tests in biography, broadcast-copy, premise, call-lead and courier cover the other five findings. The two older single-hall Courier tests now supply an ID only for the hall being tested so they still exercise reprints and the checks on last week's result.
+
+**I430 (2026-12-23). A draft that travels between browsers (Version 297, Q26).** The check changes. Recipe 4, its random draws, money and results stay the same. No simulation version change.
+
+- New ordinary drafts write a 5- prefix and hash the ordered candidates, wrestlers, characters, specialists and full starting recipe in canonical form at six decimal places. No unrounded grade is embedded as a string. Leave the older recipes alone.
+- Rebuild checks the original recipe and picks. As approved by the release owner, an older draft rebuilds only on an exact match or a verified Q18 equivalent for the entire pool, and every other mismatch stops at the save row.
+- *Checks.* draft.test.ts checks rounding, changed order, name and grade. opening-roster.test.ts checks Q18's four saved prints, a different territory, bad picks, another recipe and a full-point change in both formats. Browser 990 exports a week 3 career and forces an import rebuild. Set PAYOFF_DRAFT_BROWSERS=1 with all three browsers installed to test each direction. In seeds 1–200 every portable print matched across Node, Chromium, WebKit and Firefox.
 
 **I427 (2026-12-23). The approved cards as printed bills (Version 294).** Q23, backlog 137. Page only. No engine or save changes.
 

@@ -140,7 +140,7 @@ describe('what the booker says about the town he is winning over', () => {
   });
   it('says so when the card already suits the town, and never plays down one with something in it for them', () => {
     const none = lean({ k: 0, did: [], bouts: [], short: 'style' });
-    expect([0, 1, 2, 3].map((weeks) => line({ lean: none, have: 2, fits: 'all', weeks }))).toEqual(['This card already suits Millbrook.', 'This card already suits Millbrook.', 'Millbrook will like this card as it stands.', 'This card\'s right for Millbrook already.']);
+    expect([0, 1, 2, 3].map((weeks) => line({ lean: none, have: 2, fits: 'all', weeks }))).toEqual(['This card already suits Millbrook.', 'This card already suits Millbrook.', 'Millbrook will like this card as it stands.', 'This card is right for Millbrook already.']);
     expect([1, 2, 3].map((weeks) => line({ lean: none, have: 2, fits: 'some', weeks }))).toEqual(['We\'re still short of brawlers for Millbrook.', 'There\'s a little here for Millbrook. More brawlers would help.', 'Millbrook gets some of what it wants. We need more brawlers.']);
   });
   it('on Champion says what he changed and never why, who minds or what is missing', () => {
@@ -280,6 +280,23 @@ describe('the booker, week after week on the same town', () => {
     expect(new Set(at({ level: 'hard', lean: lean({ k: 0, did: [], bouts: [], short: 'style' }) })).size).toBe(3);
     for (const said of at({ level: 'hard', lean: lean({ k: 0, did: [], bouts: [], short: 'style' }) })) expect(said).not.toMatch(/brawler|short/);
   });
+});
+
+describe('a week with a road card and a Saturday', () => {
+  const side = { taste: { love: 'heels', hate: 'talk' } as const, lean: lean({ did: ['side'] }) }, none = lean({ k: 0, did: [], bouts: [], short: 'style' });
+  const at = (x: Parameters<typeof line>[0]) => [0, 1, 2, 3].map((weeks) => line({ ...x, weeks }));
+  it('says which card the match is on, so it isn\'t read as advice on the other', () => {
+    expect(at({ ...side, on: 'loop' })).toEqual(['On the road, Boyle goes over Becker. Millbrook likes to see a heel win.', 'On the road, Boyle goes over Becker for Millbrook.', 'On the road, Boyle over Becker is for Millbrook.', 'On the road, Millbrook gets Boyle over Becker.']);
+    expect(at({ on: 'loop' })[2]).toBe('On the road, the main event\'s for Millbrook: Boyle and Becker.');
+    expect(at({ ...side, on: 'big' })[3]).toBe('On Saturday, Millbrook gets Boyle over Becker.');
+    expect(line({ level: 'hard', on: 'loop' })).toBe('On the road, Boyle and Becker go on last.');
+  });
+  it('says it of the whole card too', () => {
+    expect(at({ lean: none, have: 2, fits: 'all', on: 'loop' })).toEqual(['The road card already suits Millbrook.', 'The road card already suits Millbrook.', 'Millbrook will like the road card as it stands.', 'The road card is right for Millbrook already.']);
+    expect(at({ lean: none, have: 2, fits: 'all', on: 'big' })).toEqual(['Saturday\'s card already suits Millbrook.', 'Saturday\'s card already suits Millbrook.', 'Millbrook will like Saturday\'s card as it stands.', 'Saturday\'s card is right for Millbrook already.']);
+    expect(at({ lean: none, have: 2, on: 'loop' })[2]).toBe('The road card won\'t do much for Millbrook. We need brawlers.');
+  });
+  it('leaves an ordinary week as it was', () => expect(at(side)[3]).toBe('Millbrook gets Boyle over Becker.'));
 });
 
 describe('who loved the show', () => {

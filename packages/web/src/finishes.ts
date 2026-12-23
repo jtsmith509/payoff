@@ -4,7 +4,7 @@
  * stands and, when another choice had to give way, a note saying which. Without the rules nothing new is offered.
  */
 import {
-  DRAW_MIN_MINUTES, STIPULATION_RULES, STIPULATIONS, drawLimits, fitToShow,
+  DRAW_MIN_MINUTES, STIPULATION_RULES, STIPULATIONS, drawLimits, showMinutes, SQUEEZE_MINUTES,
   type BoutPlan, type Card, type CardKind, type FallScore, type FinishRules, type FinishType, type MatchBooking, type StipulationKind,
 } from '@payoff/engine';
 import type { Constants } from '@payoff/constants';
@@ -60,6 +60,25 @@ export function stipOptions(kind: CardKind, slot: BoutPlan, rules: FinishRules |
   })];
 }
 
+const RULE_WORDS: Readonly<Record<StipulationKind, string>> = { falls: 'two out of three falls', nodq: 'no disqualification rule', cage: 'steel cage', llt: 'loser leaves town rule' };
+
+/**
+ * A planned finish written onto a booked bout (I446): the plan's finish stands. A stipulation that turns it away comes
+ * off, named in `off`, as does one only a blowoff carries when the bout no longer ends the feud. A falls bout keeps a
+ * score that fits.
+ */
+export function planFits(m: Pick<MatchBooking, 'stip' | 'falls'>, finish: FinishType, ends: boolean): { stip?: StipulationKind; falls?: FallScore; off?: string } {
+  if (!m.stip) return {};
+  if (finishBar(m.stip, finish) || (STIPULATION_RULES[m.stip].blowoffOnly && !ends)) return { off: RULE_WORDS[m.stip] };
+  return m.stip === 'falls' ? { stip: 'falls', falls: scoreFor(finish, m.falls === '1-1' ? undefined : m.falls) } : { stip: m.stip };
+}
+
+/** The call's line when the player's plan took the booker's stipulation off, or null. */
+export function planStipNote(m: MatchBooking, finish: FinishType, booker: string): string | null {
+  const { off } = planFits(m, finish, m.blowoff === true);
+  return off ? `Your plan ends this one ${finish === 'dq' ? 'by disqualification' : 'in a draw'}, so ${booker}'s ${off} is off.` : null;
+}
+
 /**
  * The guided main event's slot (K2; the mobile playtest, High 02): the booker's pairing with his format as he proposed it,
  * the stipulation, its fall score and the length, and the winner and finish left to the player. A stipulation left unset
@@ -73,19 +92,23 @@ export function guideSlot(m: MatchBooking): BoutPlan {
 
 /**
  * The call's slot (BACKLOG 78): the booker's main event as the guided slot keeps it, with his planned blowoff marked his,
- * and, when the main event is the player's own plan, its winner and finish already chosen.
+ * and, when the main event is the player's own plan, its winner and finish already chosen. The plan's finish takes off a
+ * stipulation that bars it, and a planned draw the blowoff, so the call always opens on a match that can run (I446).
  */
 export function callSlot(m: MatchBooking, plan: { winner: string; finish: FinishType } | null): BoutPlan {
-  return { ...guideSlot(m), ...(m.blowoff ? { blowoff: true, blowoffBy: 'booker' as const } : {}), ...(plan ? { plannedWinner: plan.winner, finish: plan.finish } : {}) };
+  const his = guideSlot(m);
+  const ends = m.blowoff && plan?.finish !== 'draw' ? { blowoff: true, blowoffBy: 'booker' as const } : {};
+  if (!plan) return { ...his, ...ends };
+  const { stip, falls } = planFits(m, plan.finish, m.blowoff === true);
+  return { ...(m.stip && !stip ? noStip(his) : his), ...(falls ? { falls } : {}), ...ends, plannedWinner: plan.winner, finish: plan.finish };
 }
 
 /**
  * The call written onto the booker's card: his main event takes the player's winner, finish, fall score, blowoff and
- * length (a draw at least its time limit); every other bout stays as he booked it, unless a called draw's length would run
- * the show long: then, given the constants, his undercard is fitted to the show as he fits his own (fitToShow). The main
- * event keeps his keys in his order, so a call identical to his reads as his card, not an edit (BACKLOG 79).
+ * length. Only automatic bouts can make room. Check callShortfall first. The main event keeps the original key order
+ * so accepting the booker's exact call still counts as his card (BACKLOG 79).
  */
-export function applyCall(card: Card, slot: BoutPlan, c?: Constants): Card {
+export function applyCall(card: Card, slot: BoutPlan, c?: Constants, locked = new Set<string>()): Card {
   const main = card.matches.at(-1);
   if (!main) return card;
   // A call left on another pair would write its winner onto this main event, an illegal card (the 0.66.0 playtest
@@ -100,7 +123,40 @@ export function applyCall(card: Card, slot: BoutPlan, c?: Constants): Card {
   if (stip && slot.falls) next.falls = slot.falls; else delete next.falls;
   if (slot.blowoff) next.blowoff = true; else delete next.blowoff;
   const matches = [...card.matches.slice(0, -1), next];
-  return { ...card, matches: c ? fitToShow(matches, card.segments?.length ?? 0, card.kind, c) : matches };
+  if (!c) return { ...card, matches };
+  // Give the caller the full time promised. Underneath, shorten only automatic
+  // bouts. Draws move between legal limits, never one minute at a time.
+  const room = showMinutes(card.kind, c) - c.PROMO_MINUTES * (card.segments?.length ?? 0);
+  // Accepting his original call must preserve an already legal card. Older
+  // saves can have shorter openers, and changing those minutes changes ratings.
+  if (minutes === main.minutes && finish === main.finish && matches.reduce((sum, m) => sum + m.minutes, 0) <= room) {
+    return { ...card, matches };
+  }
+  const free = matches.slice(0, -1).flatMap((m, i) => locked.has(m.id) ? [] : [i]);
+  const floor = (m: MatchBooking) => Math.max(SQUEEZE_MINUTES, minutesFloor(m));
+  for (const i of free) {
+    const m = matches[i]!;
+    if (m.minutes < floor(m)) matches[i] = { ...m, minutes: floor(m) };
+  }
+  let over = matches.reduce((sum, m) => sum + m.minutes, 0) - room;
+  while (over > 0) {
+    const i = free.filter(k => matches[k]!.minutes > floor(matches[k]!))
+      .sort((a, b) => matches[b]!.minutes - matches[a]!.minutes)[0];
+    if (i === undefined) break;
+    const m = matches[i]!;
+    const shorter = m.finish === 'draw' ? drawLimits(card.kind).findLast(n => n < m.minutes && n >= floor(m)) : m.minutes - 1;
+    if (shorter === undefined) break;
+    matches[i] = { ...m, minutes: shorter };
+    over -= m.minutes - shorter;
+  }
+  return { ...card, matches };
+}
+
+/** Check the same fit before enabling Lock. */
+export function callShortfall(card: Card, slot: BoutPlan, c: Constants, locked = new Set<string>()): number {
+  const out = applyCall(card, slot, c, locked);
+  const used = out.matches.reduce((sum, m) => sum + m.minutes, c.PROMO_MINUTES * (out.segments?.length ?? 0));
+  return Math.max(0, used - showMinutes(card.kind, c));
 }
 
 /** A pick on the call still stands when the main event's pairing is the same, either way round. */
