@@ -168,8 +168,10 @@ The release owner edits this table. Everyone else reads it.
 | [What the last two playtests found](queue/Q68-play-318-fixes.md) · **shipped** | 325 | I458 | 1280–1289 |
 | [Split the page file, part 5](queue/Q72-split-page-5.md) | 326 | I459 | 1290–1299 |
 | [A damaged save says so](queue/Q73-damaged-saves.md) | 327 | I460 | 1300–1309 |
-| [Three small gaps around the broadcast](queue/Q76-broadcast-gaps.md) (BACKLOG 133) | 328 | I461 | 1310–1319 |
-| Next free | 329 | I462 | 1320 onward |
+| [Three small gaps around the broadcast](queue/Q76-broadcast-gaps.md) (BACKLOG 133), ships inside Version 306 | 328 | I461 | 1310–1319 |
+| [Quicker weeks, second pass](queue/Q79-quicker-weeks-2.md) (BACKLOG 154) | 329 | I462 | 1320–1329 |
+| [Then and now, in the Books and on a feud](queue/Q80-then-and-now-in-the-books.md) (BACKLOG 138) | 330 | I463 | 1330–1339 |
+| Next free | 331 | I464 | 1340 onward |
 
 ## Shared files
 
