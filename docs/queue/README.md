@@ -14,6 +14,7 @@ Each lane works from the top.
 |---|---|---|---|
 | [Q61 · Stop the obvious repeats](Q61-stop-the-repeats.md) | Build | `queue/q61-stop-the-repeats` | 320 · I453 · 1230–1239 |
 | [Q50 · A share of the gate you set: the engine](Q50-gate-share.md) | Build | `queue/q50-gate-share` | 296 (part 1) · I429 · none |
+| [Q68 · What the Version 318 playtest found](Q68-play-318-fixes.md) | Build | `queue/q68-play-318-fixes` | 325 · I458 · 1280–1289 |
 | [Q62 · Faster weeks](Q62-faster-weeks.md) | Build | `queue/q62-faster-weeks` | 321 · I454 · 1240–1249 |
 | [Q65 · Split the page file, part 4](Q65-split-page-4.md) | Build | `queue/q65-split-page-4` | 324 · I457 · 1270–1279 |
 | [Q66 · The living market's corners](Q66-market-corners.md) | Test | `queue/q66-market-corners` | None |
