@@ -1,3 +1,4 @@
+import type { GateShare } from '../econ/share';
 import type { Cents } from '../core/money';
 import type { Weekday } from '../model/types';
 
@@ -79,6 +80,12 @@ export type EventType =
   | 'move_change'
   /** Signature moves (D196): a town catches on to a wrestler's move, or comes to know it. */
   | 'move_town';
+
+/** The office's record of a change in the weekly bill, before any individual renewal. */
+export interface GateShareEvent {
+  readonly type: 'gate_share';
+  readonly payload: { readonly from: GateShare; readonly to: GateShare; readonly guaranteesFrom: Cents; readonly guaranteesTo: Cents };
+}
 
 export interface SimEvent {
   /** Stable, unique for the run: "E" + sequence number. */

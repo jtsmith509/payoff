@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   DEFAULT_HOOKS, FIXED_OWNER, careerOpening, createDraftWorld, officeDraft, priceForecast, shareGate, tick, type GateShare, type OwnerView, type SimHooks, type World,
+  canChangeShare, committedPoints, counterDraw, marketOf, renewalRoom, shareProblem, sumPoints,
   ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, PAYROLL, cents, dealFor, draftTerms,
   generateDraftPool, tradeTerms, worthOf, type Deal,
 } from '../src/index';
@@ -123,5 +124,74 @@ describe('the nightly share', () => {
     const more = priceForecast({ ...view, gateShare: 60, payoffPct: 0.6 }, view.ticketPrice, c)!;
     expect(more.gate).toEqual(predicted.gate);
     expect(more.take.mid).toBeLessThan(predicted.take.mid);
+  });
+});
+
+function quarter(share: GateShare = 40, week = 14): World {
+  const start = atShare(share), wrestlers = { ...start.wrestlers };
+  for (const id of start.promotion!.roster) {
+    const w = wrestlers[id]!;
+    wrestlers[id] = { ...w, deal: { ...w.deal!, endsWeek: 90 } };
+  }
+  return { ...start, week: week - 1, wrestlers };
+}
+
+const fixed: SimHooks = { ...DEFAULT_HOOKS, ownerDecisions: FIXED_OWNER, rollInjuries: () => [] };
+const changeShare = (w: World, s?: GateShare) => tick(w, { constants: c, hooks: { ...fixed, gateShare: () => s } });
+const bill = (w: World) => w.promotion!.roster.reduce((n, id) => n + w.wrestlers[id]!.deal!.guarantee, 0);
+
+describe('changing the share', () => {
+  it('only opens after the first quarter and keeps the promises already signed', () => {
+    expect([14, 27, 40, 53, 66].every(canChangeShare)).toBe(true);
+    expect([1, 2, 13, 15, 52].some(canChangeShare)).toBe(false);
+    expect(shareProblem(14, 35, 38.2)).toContain('38.2');
+    expect(shareProblem(14, 42, 38.2)).toBeTruthy();
+    expect(shareProblem(15, 40, 38.2)).toBeTruthy();
+    expect(shareProblem(14, 40, 40)).toBeNull();
+    expect(() => changeShare(quarter(40, 15), 50)).toThrow(expect.objectContaining({ key: 'share:15' }));
+  });
+  it('changes every guarantee once before booking without moving dates or points', () => {
+    const w = quarter(), r = changeShare(w, 50);
+    expect(r.world.promotion!.gateShare).toBe(50);
+    for (const id of w.promotion!.roster) {
+      const d = w.wrestlers[id]!.deal!;
+      expect(r.world.wrestlers[id]!.deal).toEqual({ ...d, guarantee: guaranteeAt(d.at40!.guarantee, 50) });
+    }
+    expect(r.shareChange).toEqual({ type: 'gate_share', payload: { from: 40, to: 50, guaranteesFrom: bill(w), guaranteesTo: bill(r.world) } });
+    expect(r.summary.nights[0]!.payoffPool).toBeGreaterThan(r.summary.nights[0]!.gate / 2 - 20);
+  });
+  it('leaves a quarter alone without an answer or a change', () => {
+    const w = quarter();
+    const r = tick(w, { constants: c, hooks: fixed });
+    expect(r.shareChange).toBeUndefined();
+    expect(changeShare(w)).toEqual(r);
+    expect(changeShare(w, 40)).toEqual(r);
+  });
+  it('reprices the ask, the available points and an agreed counter before the renewal', () => {
+    const start = quarter(), roster = start.promotion!.roster;
+    const id = roster.find(k => counterDraw(5, start.wrestlers[k]!.deal!.key) < 0.4 && start.wrestlers[k]!.deal!.guarantee > 12_000)!;
+    const x = start.wrestlers[id]!;
+    const w = { ...start, wrestlers: { ...start.wrestlers, [id]: { ...x, deal: { ...x.deal!, endsWeek: 14 } } } };
+    const ask = worthOf(5, x, w.characters[id]!, marketOf(w, PAYROLL[2]), PAYROLL[2]);
+    const offer = cents(guaranteeAt(ask.guarantee, 60) - 100);
+    const r = tick(w, { constants: c, hooks: { ...fixed, gateShare: () => 60, renewalDecision({ view, situation }) {
+      expect(situation.ask.guarantee).toBe(offer + 100);
+      expect(renewalRoom(view, id)).toBe(sumPoints([60, -committedPoints(view.roster.filter(r => r.id !== id))]));
+      expect(view.pool[0]!.ask?.guarantee).toBe(worthOf(5, w.wrestlers[view.pool[0]!.id]!, w.characters[view.pool[0]!.id]!, marketOf(w, PAYROLL[2]), PAYROLL[2], 60).guarantee);
+      return { kind: 'counter', points: situation.ask.points, guarantee: offer };
+    } } });
+    const deal = r.world.wrestlers[id]!.deal!;
+    expect(deal.guarantee).toBe(offer);
+    expect(dealAt(dealAt(deal, 30), 60).guarantee).toBe(offer);
+  });
+  it('does not move anyone across the underpay line at the turn of a quarter', () => {
+    let world = quarter(30);
+    for (let week = 14; week <= 53; week++) {
+      const next = tick(world, { constants: c, hooks: fixed }).world;
+      if (!canChangeShare(week)) { world = next; continue; }
+      const after = changeShare(world, world.promotion!.gateShare === 30 ? 60 : 30).world;
+      for (const id of after.promotion!.roster) expect(after.wrestlers[id]!.weeksShort).toBe(next.wrestlers[id]!.weeksShort);
+      world = after;
+    }
   });
 });

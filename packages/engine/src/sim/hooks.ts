@@ -3,6 +3,7 @@ import type { FinishRules } from '../model/world';
 import type { RingStyle } from '../gen/profile';
 import type { Cents } from '../core/money';
 import type { InboxItem } from '../info/channels';
+import type { GateShare } from '../econ/share';
 import type { Constants } from '@payoff/constants';
 import type { Alignment, AllocationShare, Card, CardKind, Dials, EventBudget, MatchBooking, MatchOutcome, PairValues, StaffSet, StipulationKind, Town, WeekCards, WrestlerGrades, WrestlerState } from '../model/types';
 import type { PositionLabel } from './card';
@@ -225,6 +226,8 @@ export interface LongevityContext {
 }
 
 export interface SimHooks {
+  /** Optional change to the whole roster's terms, settled before renewals. */
+  gateShare?(input: { constants: Constants; view: OwnerView }): GateShare | undefined;
   /** Start of week, before booking: price, release, hire (spec §7.1). Pure: no stream. */
   ownerDecisions(input: { constants: Constants; view: OwnerView }): OwnerDecisions;
   /**

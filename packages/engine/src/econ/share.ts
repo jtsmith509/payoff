@@ -30,3 +30,15 @@ export function dealAt(deal: Deal, share: GateShare): Deal {
   if (!deal.at40) throw new Error('A share deal needs the original guarantee');
   return Object.freeze({ ...deal, guarantee: guaranteeAt(deal.at40.guarantee, share) });
 }
+
+/** The owner already picked week one's share at the draft. */
+export function canChangeShare(week: number): boolean {
+  return week > 1 && (week - 1) % 13 === 0;
+}
+
+export function shareProblem(week: number, share: number, promised: number): string | null {
+  if (!canChangeShare(week)) return 'Change the share in the first week of a new quarter.';
+  if (!SHARES.some(s => s === share)) return 'Choose a share from 30% to 60% in steps of 5%.';
+  if (share < promised) return 'The roster already has ' + promised + ' points promised.';
+  return null;
+}
