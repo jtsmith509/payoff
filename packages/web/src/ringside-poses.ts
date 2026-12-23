@@ -13,7 +13,7 @@ export interface Pose {
   house: string;
   layers: string[];
   gear?: { file: string; colour: string }[];
-  bodies?: (BodyStrip & { head: Head; trunks: string })[];
+  bodies?: (BodyStrip & { head: Head; trunks: string; scale?: number })[];
   cage?: Layer;
 }
 type Dressed = { fighter: Fighter; trunks: string };
@@ -75,7 +75,11 @@ export function withPose(plan: PaintingPlan, first: Dressed, second: Dressed, th
   const body = (side: 'a' | 'b', strip: BodyStrip | undefined, trunks: string) => {
     const step = plan.steps.find(s => s.op === 'head' && s.head.side === side);
     if (step?.op !== 'head' || !strip?.file || strip.anchors?.length !== 3) return null;
-    return { ...strip, head: step.head, trunks };
+    // The wave-off alone has both athletes standing. Keep the giant at full height
+    // and leave a head and a half above the shorter wrestler, measured from the mat.
+    const other = side === 'a' ? b : a, own = side === 'a' ? a : b;
+    const shorter = view.startsWith('called_off-') && other.build === 'giant' && own.build !== 'giant';
+    return { ...strip, head: step.head, trunks, ...(shorter ? { scale: .86 } : {}) };
   };
   const left = body('a', cast[`a${a.build}`], first.trunks);
   const right = body('b', cast[`b${b.build}`], second.trunks);

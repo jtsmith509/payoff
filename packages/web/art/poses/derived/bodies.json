@@ -519,6 +519,29 @@
         ]
       ]
     },
+    "agiant": {
+      "file": "pose-cast-called_off-1-a-giant.1f3a515c.webp",
+      "anchors": [
+        [
+          195,
+          93,
+          49,
+          12
+        ],
+        [
+          136,
+          72,
+          49,
+          5
+        ],
+        [
+          134,
+          68,
+          49,
+          2
+        ]
+      ]
+    },
     "bheavy": {
       "file": "pose-cast-called_off-1-b-heavy.f0ce4dee.webp",
       "anchors": [
@@ -562,6 +585,29 @@
           95,
           51,
           5
+        ]
+      ]
+    },
+    "bgiant": {
+      "file": "pose-cast-called_off-1-b-giant.e1096393.webp",
+      "anchors": [
+        [
+          518,
+          107,
+          49,
+          -12
+        ],
+        [
+          568,
+          85,
+          49,
+          -4
+        ],
+        [
+          584,
+          71,
+          49,
+          4
         ]
       ]
     }
@@ -614,6 +660,29 @@
         ]
       ]
     },
+    "agiant": {
+      "file": "pose-cast-called_off-2-a-giant.453bb0b1.webp",
+      "anchors": [
+        [
+          134,
+          68,
+          49,
+          2
+        ],
+        [
+          128,
+          65,
+          49,
+          -2
+        ],
+        [
+          142,
+          90,
+          49,
+          15
+        ]
+      ]
+    },
     "bheavy": {
       "file": "pose-cast-called_off-2-b-heavy.af7bede3.webp",
       "anchors": [
@@ -657,6 +726,29 @@
           121,
           51,
           -16
+        ]
+      ]
+    },
+    "bgiant": {
+      "file": "pose-cast-called_off-2-b-giant.99150122.webp",
+      "anchors": [
+        [
+          585,
+          65,
+          49,
+          7
+        ],
+        [
+          566,
+          88,
+          49,
+          -8
+        ],
+        [
+          563,
+          98,
+          49,
+          -15
         ]
       ]
     }
