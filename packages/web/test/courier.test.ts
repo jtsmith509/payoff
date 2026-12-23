@@ -1,6 +1,6 @@
 import { STORIES } from '../src/road-stories';
 import { describe, expect, it } from 'vitest';
-import { printStory, chooseEdition, type RoadEdition, boutGroups, weeklyLine, business, loopLead, majorNews, seriesOf, storyNight, turnNews } from '../src/courier';
+import { readEditions, printStory, chooseEdition, type RoadEdition, boutGroups, weeklyLine, business, loopLead, majorNews, seriesOf, storyNight, turnNews } from '../src/courier';
 import type { MatchLine, NightLine } from '../src/report';
 
 const top: MatchLine = { id: 'card-6', slot: 'main', a: 'Lefty Logan', b: 'Otto Rourke', winner: 'Lefty Logan', finish: 'dq', minutes: 15,
@@ -204,8 +204,8 @@ it('reads every column with full, masked and single names, using the actual minu
       expect(headline + lead).not.toMatch(/[{}]/);
       if (story.finish === 'draw') expect(lead).toContain('17');
       if (story.lead.includes('{Hall}')) expect(lead).toContain('Millbrook Armory');
-      if (story.lead.includes('{Winner}')) expect(lead).toContain(a);
-      if (story.lead.includes('{Loser}')) expect(lead).toContain(b);
+      if (story.lead.includes('{Winner}')) expect(headline + lead).toContain(a);
+      if (story.lead.includes('{Loser}')) expect(headline + lead).toContain(b);
     }
   }
 });
@@ -269,4 +269,33 @@ it('rests the opening for the previous 52 weeks and recalls the same offender by
   expect(rested.form).toMatch(/^story\//);
   expect(loopLead(loop, 257, rested, [{ week: 204, nights: loop }])!.lead).toMatch(/Otto Rourke.*again.*November/);
   expect(loopLead(loop, 257, rested, [{ week: 258, nights: loop }])!.lead).not.toMatch(/again, as on/);
+});
+
+describe('the editor in each promotion (I453)', () => {
+  const road = nights.map(n => ({ ...n, townId: n.town }));
+  const choose = (seed: number) => chooseEdition(road, 1, [], undefined, [], seed)!;
+  it('opens on different eligible reports at the same stop and keeps the year off', () => {
+    const forms = new Set(Array.from({ length: 40 }, (_, i) => choose(i).form));
+    expect(forms.size).toBeGreaterThan(1);
+    const first = choose(7);
+    expect(choose(7)).toEqual(first);
+    expect(chooseEdition(road, 5, [], undefined, [first], 7)!.form).not.toBe(first.form);
+  });
+  it('reprints the original on reload even if the new editor would pick another story', () => {
+    const saved = choose(7);
+    const first = loopLead(road, 1, saved)!;
+    const copy = readEditions(JSON.parse(JSON.stringify({ 1: saved })));
+    const different = Array.from({ length: 40 }, (_, i) => choose(i)).find(e => e.form !== saved.form);
+    expect(different).toBeDefined();
+    expect(loopLead(road, 1, copy[1])).toEqual(first);
+    expect(loopLead(road, 1, different)).not.toEqual(first);
+  });
+  it('bills a wrestler once across the headline, old offense and story, except for shared surnames', () => {
+    const column = { ...STORIES[1]!, headline: '{L} again', lead: '{Loser} lost to {Winner}. {W} beat {L}.' };
+    const m = { ...top, b: 'Professor Pruitt' };
+    const night = { ...road[0]!, matches: [m] };
+    expect(printStory(column, night)).toEqual({ headline: 'Professor Pruitt again', lead: 'The Professor lost to Lefty Logan. Logan beat the Professor.' });
+    const shared = { ...night, matches: [{ ...top, a: 'Ace Pruitt', b: 'Jim Logan' }, m] };
+    expect(printStory(column, shared).lead).toBe('Professor Pruitt lost to Lefty Logan. Lefty Logan beat Professor Pruitt.');
+  });
 });
