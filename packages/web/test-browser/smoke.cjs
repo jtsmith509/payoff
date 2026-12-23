@@ -30163,6 +30163,40 @@ async function webkitOffice(browser) {
     await ctx.close();
   }
 
+  // 861. The booker takes no credit for a match the player's own storyline puts on, however well it suits the town. He may
+  // have promised one of the pair a feud of his own, which keeps the match off, so it tries pairs until one is on the card.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 7, level: 'easy' });
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const opening = await page.evaluate(() => localStorage.getItem('payoff-road-to-december')), tried = [];
+    for (let k = 0; k < 6 && !tried.at(-1)?.main; k++) {
+      const laid = await page.evaluate(([text, k]) => {
+        const s = JSON.parse(text), w = s.world, now = w.week + 1, end = 4, beats = {};
+        const free = w.promotion.roster.filter((x) => w.wrestlers[x].status === 'active' && !w.relationships.some((r) => r.program && (r.a === x || r.b === x)));
+        const [heels, faces] = ['heel', 'face'].map((side) => free.filter((x) => w.wrestlers[x].alignment === side)), a = heels[k % heels.length], b = faces[k % faces.length];
+        for (let n = now; n <= end; n++) beats[n] = { winner: n === end ? b : a, finish: n === end ? 'clean' : 'dirty' };
+        s.scripts = [{ id: `${a}-${b}-${end}`, who: [a, b], start: now, end, beats, headliner: true }];
+        localStorage.setItem('payoff-road-to-december', JSON.stringify(s));
+        const last = (id) => (w.wrestlers[id].ringName ?? w.wrestlers[id].name).split(' ').at(-1);
+        return { a: last(a), b: last(b), loves: w.towns.find((t) => t.id === 'T-B').taste.love };
+      }, [opening, k]);
+      await page.reload();
+      await continueRun(page);
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      await townCards(page);
+      if (!(await page.raw.$('#win-over-list'))) await page.raw.click('#win-over-change');
+      await page.raw.click('#win-over-T-B');
+      const says = await wordsAt(page, '#win-over-says'), town = await wordsAt(page, '#win-over-town');
+      await lineup(page);
+      tried.push({ ...laid, says, town, main: (await roadRows(page)).find((r) => r.includes(laid.a) && r.includes(laid.b)) ?? null });
+    }
+    const t = tried.at(-1);
+    check(t.loves === 'heels' && t.town === 'Millbrook' && !!t.says && !!t.main && !(t.says.includes(t.a) && t.says.includes(t.b)) && errors.length === 0,
+      `861. The booker takes no credit for the match your own storyline put on (${JSON.stringify(tried)}, ${errors})`);
+    await ctx.close();
+  }
+
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

@@ -10,7 +10,7 @@ import { careerFile, openingAssessment } from './career-file';
 import { availableAtOpening, reportPick, issueReport, planThreat, reportDue, watchPlans, readBookerMail, activeNote, type Issue, type ReportNote } from './booker-reports';
 import { bookingBrief, readIntroductions, type BookingBrief } from './booking-intros';
 import { cardFaultWords, handoffAlert, plainRejection } from './rejection';
-import { boutTaste, leaningFor, nameTown, renewalRoom, sumPoints, TASTE, type TownTaste } from '@payoff/engine';
+import { boutTaste, nameTown, renewalRoom, sumPoints, TASTE, type TownTaste } from '@payoff/engine';
 import { batch, changePick, choices, namesFor, samePicks, type MoveKind, sampleWeek, contractsDue, rosterImpact, type RosterMoves } from './contracts';
 import { fitHeldPromos, mergeHeld, restoreEditedCard } from './held-cards';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
@@ -95,7 +95,7 @@ import { bidsBroadcast, bidsFiguresOf, recordWeek as bidsRecordWeek, type BidsPl
 import { SATURDAYS_PLANS, saturdaysAdvice, saturdaysFiguresOf, type SaturdaysAdvice, type SaturdaysBout, type SaturdaysFigures, type SaturdaysPlanAdvice, type SaturdaysPlanId } from '@payoff/engine';
 import { FEUD_ROUTES, pickRoute, routeBeats, routeLead, type FeudRoute, type RoutePick, type RouteWeek } from '@payoff/engine';
 import { officeReportRows } from './office-report';
-import { civilYear, dateFull, dateLong, dateLongLocal, dateShort, dayDate, dayName, fromIsoDay, isoDay, morningAfter, nightDate, nightLabel, saturdayOf, weekSpan, yearName } from './civil';
+import { MONTH_NAMES, civilYear, dateFull, dateLong, dateLongLocal, dateShort, dayDate, dayName, fromIsoDay, isoDay, morningAfter, nightDate, nightLabel, saturdayOf, weekSpan, yearName } from './civil';
 import { closeLines } from './career-close';
 import { featureRows, FEATURE_FOOTER } from './feature-list';
 import { awardRun, earnedFeatures, settleLoad, grantWin, progressFile, readWins, storyGate, stripStamp, type PlayerRecord, type Win } from './wins';
@@ -127,7 +127,7 @@ import { payrollLine, renewalAdvice, renewalHelp } from './renewal-copy';
 import { RAISE_HELP, fixLine, raiseCostLine, replaceRaises, underpayFix, weeklyRaiseCost, raiseRange } from './underpay-copy';
 import { homeNames } from './port-quinlan';
 import { callRecordOk, careerFields, checkBuild, checkSave, hallRateOf, settledTuneOf, rulesProblem, validTurn, winOverOf, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type PlanId, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog, type WinOverRecord } from './save';
-import { afterShow, boutSuits, kindCount, mayName, moodLine, moodOf, moreLine, tasteField, tasteKnown, tasteSentence, turnLine, underBout, underClock, upsetTown, winOverLine, TOWN_HOT } from './town-tastes';
+import { afterShow, homeLine, mayName, moodLine, moodOf, moreLine, tasteField, tasteKnown, tasteSentence, turnLine, underBout, underClock, winOverNote, TOWN_HOT } from './town-tastes';
 import { recordTowns, turnsNow, yearLine, yearMovers } from './town-years';
 import { EMERGENCY_WEEKS, emergency, recurring, under, weeklyCost } from './ahead';
 import { interviewLine, airedBouts, airNote, airSlot, renewalLine, trialLine, choiceTitle, counterLead, counterTarget, deskOptionPick, reachText as audienceReach, type Finish } from './broadcast-copy';
@@ -513,6 +513,7 @@ function stepScripted(world: World, answers: WeekAnswers): StepResult {
   if (s.kind !== 'decision' || s.decision.kind !== 'cards') return s;
   bookerPicks = { week: s.decision.view.calendar.week, list: s.decision.proposal.premises ?? [] };
   bookerFeuds = { week: s.decision.view.calendar.week, feuds: s.decision.proposal.feuds };
+  bookerCards = { week: s.decision.view.calendar.week, cards: s.decision.proposal };
   const p = scriptedProposal(s.decision);
   // Never hand on a card the engine would turn away: Delegate and Play ahead submit the proposal as it is (D135 H).
   if (!p || stepWeek(world, C, { ...answers, cards: p }).kind === 'invalid') return withDesk(world, answers, s);
@@ -522,6 +523,8 @@ function stepScripted(world: World, answers: WeekAnswers): StepResult {
   const kept = notes ? { ...(notes.loop && same('loop') ? { loop: notes.loop } : {}), ...(notes.big && same('big') ? { big: notes.big } : {}) } : {};
   return withDesk(world, answers, { ...s, decision: { ...rest, proposal: p, ...(kept.loop || kept.big ? { notes: kept, ...(usual ? { usual } : {}) } : {}) } });
 }
+/** The week as the booker booked it (I418), before the owner's scripts went on: he speaks for no match that isn't his. */
+let bookerCards: { week: number; cards: WeekCards | null } = { week: -1, cards: null };
 /** The booker's own premise picks this week (D178), before the owner's desk: what clearing a choice goes back to. */
 let bookerPicks: { week: number; list: readonly PremiseChoice[] } = { week: -1, list: [] };
 /**
@@ -9304,7 +9307,6 @@ let inboxOpen: string | null = null;
 let keepInboxOpen = false;
 /** A switchboard slip's four boxes, in the pad's order. */
 const SLIP_BOXES: ReadonlyArray<readonly [SlipBox, string]> = [['telephoned', 'Telephoned'], ['please_call', 'Please call'], ['called', 'Called to see you'], ['will_call', 'Will call again']];
-const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 /** A paper's date on its row in the pile: "March 14". */
 const rowDate = (d: string) => d.replace(/, \d{4}$/, '');
 /** A paper's date as the girl at the switchboard writes it: "3/14". */
@@ -15674,22 +15676,26 @@ function winOverWeeks(): number {
   for (const e of [...(g.log ?? [])].reverse()) { if (!e.winOver) continue; if (e.winOver.town !== town) break; from = e.week; }
   return now - from;
 }
+/** The cards as they stand, with the pairing and winner being chosen on the open call. */
+function asCalled(d: CardsDecision, which: 'loop' | 'big', cards: WeekCards): WeekCards {
+  const slot = builds.week === d.view.calendar.week && builds[which]?.call ? builds[which]!.slots[0] : null, card = cards[which];
+  if (!slot?.wrestlers || !card) return cards;
+  const who = slot.wrestlers;
+  return { ...cards, [which]: { ...card, matches: card.matches.map((m, k) => {
+    if (k !== card.matches.length - 1) return m;
+    const winner = slot.plannedWinner ?? (who.join() === m.wrestlers.join() ? m.plannedWinner : null);
+    return { ...m, wrestlers: who, plannedWinner: winner ?? who[0], ...(winner ? {} : { finish: 'draw' as const }) };
+  }) } };
+}
 /** What he says about it this week, or null when nothing he did for the town is left on the card. */
 function winOverWords(d: CardsDecision, cards: WeekCards, t: Town, at: number): string | null {
-  const g = game!, taste = t.taste!, lv = level(), base = { level: lv, town: t.name, taste, name: shortName, upset: null, suits: boutSuits(d.view, taste) };
-  if (g.winOverNext) return winOverLine({ ...base, lean: undefined, bouts: [], nextWeek: true });
-  const nights = weekNights(d.view.calendar), which = nights.filter((n) => n.townIndex === at).at(-1)?.card === 'big' ? 'big' : 'loop';
-  const booked = d.proposal[which]?.matches ?? [], bouts = cards[which]?.matches ?? [];
-  // A match the player has changed, or is changing on the open call, is no longer the one he put on.
-  const slot = builds.week === d.view.calendar.week && builds[which]?.call ? builds[which]!.slots[0] : null;
-  const his = new Set(booked.filter((m, k) => {
-    const now = bouts.find((x) => x.id === m.id), sold = k === booked.length - 1 ? slot : null;
-    return now?.wrestlers.join() === m.wrestlers.join() && now.plannedWinner === m.plannedWinner && (!sold?.wrestlers || (sold.wrestlers.join() === m.wrestlers.join() && (sold.plannedWinner ?? m.plannedWinner) === m.plannedWinner));
-  }).map((m) => m.id));
-  const lean = d.lean && { ...d.lean, bouts: d.lean.bouts.filter((id) => his.has(id)) };
-  if (lean?.did.length && !lean.bouts.length && !lean.did.includes('talk')) return null;
-  const others = knownTowns(d, which).filter((x) => x.id !== t.id);
-  return winOverLine({ ...base, weeks: winOverWeeks(), lean, bouts, upset: lean ? upsetTown(others, leaningFor(taste), lean.did) : null, ...(lean?.short ? { have: kindCount(d.view, taste, lean.short) } : {}) });
+  const g = game!, week = d.view.calendar.week;
+  if (g.winOverNext) return `I'll start on ${t.name} next week. This week's card is yours.`;
+  const night = weekNights(d.view.calendar).filter((n) => n.townIndex === at).at(-1), which = !night ? null : night.card === 'big' ? 'big' : 'loop';
+  return winOverNote({
+    view: d.view, c: C, level: level(), town: { name: t.name, taste: t.taste! }, others: which ? knownTowns(d, which).filter((x) => x.id !== t.id) : [], which, lean: d.lean,
+    his: bookerCards.week === week && bookerCards.cards ? bookerCards.cards : d.proposal, now: which ? asCalled(d, which, cards) : cards, name: shortName, weeks: winOverWeeks(),
+  });
 }
 
 /** A wrestler's name that opens his file (D119 item 11). */
@@ -16097,15 +16103,14 @@ function townFeeling(t: Town, nights: ReturnType<typeof townNights>): HTMLElemen
   if (!t.taste || !g.world.townRules) return null;
   const lv = level(), shows = nights.length, may = mayName(lv, shows), named = namedTown() === t.id, over = g.world.status === 'folded' || !!g.verdict;
   const road = nights.filter((x) => x.n.kind === 'loop').slice(0, 4), usual = road.length ? road.reduce((a, x) => a + x.n.attendance, 0) / road.length : null;
-  const more = usual === null ? null : moreLine(t, usual, C), home = g.world.towns[0]?.id === t.id;
+  const more = g.world.towns[0]?.id === t.id ? homeLine(t, usual, C) : usual === null ? null : moreLine(t, usual, C);
   const says = (line: string, pid: string) => h('p', { class: 'bout-says', id: pid }, h('b', {}, `${Cap(bookerName())}: `), `"${line}"`);
   return wcSec('venue-town', 'The town',
     h('p', { class: 'wc-known', id: 'venue-mood' }, moodLine(t.popularity, g.townBooks?.[t.id]?.recent ?? [])),
     tasteKnown(lv, shows) ? h('p', { id: 'venue-taste' }, tasteSentence(t.taste)) : null,
     townStory(t),
     t.popularity >= TOWN_HOT ? null
-      : home ? h('p', { class: 'tf-note', id: 'venue-more' }, 'Mondays here are nearly full already. Win them over and it pays on Saturdays: a steadier house, and a higher price.')
-        : more ? h('p', { class: 'tf-note', id: 'venue-more' }, more) : null,
+      : more ? h('p', { class: 'tf-note', id: 'venue-more' }, more) : null,
     over ? null : !may ? says(lv === 'hard' ? 'Four shows there and I can go to work on them.' : 'Four shows there and I\'ll know them.', 'win-over-wait')
       : [named ? says(g.winOverNext ? `I'll start on ${t.name} next week.` : `I'm working on ${t.name}.`, 'win-over-state') : null,
         h('button', { class: 'tf-btn', id: 'win-over', onclick: () => { focusAfter = 'win-over'; nameToWin(named ? null : t.id); } }, named ? 'Stop working on them' : 'Win them over')],
@@ -16114,8 +16119,8 @@ function townFeeling(t: Town, nights: ReturnType<typeof townNights>): HTMLElemen
 /** The town's story, a line for each year on the books. */
 function townStory(t: Town): HTMLElement | null {
   const g = game!, years = g.townBooks?.[t.id]?.years ?? [], now = calendarWeek(g.world.week + 1).year;
-  const date = (w: number, day: string) => dateFull(nightDate(w, day as Weekday)).replace(/, \d{4}$/, ''), say = { date, month: (w: number) => date(w, 'Fri').split(' ')[0]! };
-  return years.length ? h('dl', { class: 'town-years', id: 'venue-years' }, years.map((y) => [h('dt', {}, yearName(y.year)), h('dd', {}, yearLine(y, say, y.year === now && g.world.status === 'running'))])) : null;
+  const date = (w: number, day: string) => dateFull(nightDate(w, day as Weekday)).replace(/, \d{4}$/, '');
+  return years.length ? h('dl', { class: 'town-years', id: 'venue-years' }, years.map((y) => [h('dt', {}, yearName(y.year)), h('dd', {}, yearLine(y, { date }, y.year === now && g.world.status === 'running'))])) : null;
 }
 /** A building's card (D161): the room in pixels, its capacity, nights and next show, then its houses from the record. */
 function venueCard(townId: string): HTMLElement {

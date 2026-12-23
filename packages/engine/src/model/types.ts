@@ -8,7 +8,7 @@ import type { NightResult } from '../match/night';
 import type { CrowdState } from '../sim/crowd';
 import type { MoveCall, SignatureMove } from '../sim/moves';
 import type { TownBeat } from '../rel/towns';
-import type { TastePair, TownTaste } from '../rel/tastes';
+import type { TastePair, TasteScore, TownTaste } from '../rel/tastes';
 import type { Settlement } from '../rel/settled';
 import type { Cents } from '../core/money';
 import type { PromotionProfile } from '../gen/identity';
@@ -475,9 +475,10 @@ export interface WeekCards {
   readonly feuds?: { readonly declare?: readonly FeudDeclaration[]; readonly drop?: readonly FeudDrop[] };
   /**
    * What the booker did to win over the town the owner named (I418), when he named one: how hard he leaned (0: not at
-   * all), the tastes his card moved on, the matches that aren't on his usual card, and the kind of wrestler he's short of. Never stored.
+   * all, and the week is his usual one), the tastes his card moved on, the matches that aren't on his usual card, what his
+   * usual card gave on each pair of tastes, for every card he leaned, and the kind of wrestler he's short of. Never stored.
    */
-  readonly lean?: { readonly k: number; readonly did: readonly TastePair[]; readonly bouts: readonly string[]; readonly short?: 'style' | 'side' | 'names' };
+  readonly lean?: { readonly k: number; readonly did: readonly TastePair[]; readonly bouts: readonly string[]; readonly was: { readonly loop?: TasteScore; readonly big?: TasteScore }; readonly short?: 'style' | 'side' | 'names' };
 }
 
 /** Why a feud ended under the feud rules (D209). */

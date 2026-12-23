@@ -42,7 +42,7 @@ describe('a town\'s record (I418)', () => {
 });
 
 describe('a town\'s years (I418)', () => {
-  const say = { month: (w: number) => (w <= 4 ? 'January' : w > 48 ? 'December' : 'June'), date: (_w: number, day: string) => (day === 'Tue' ? 'October 10' : '?') };
+  const say = { date: (_w: number, day: string) => (day === 'Tue' ? 'October 10' : '?') };
   const night = (townId: string, attendance: number, a: string, b: string, day = 'Tue') => ({ townId, day, attendance, capacity: 2500, matches: [{ a: 'Al Opener', b: 'Bo Opener' }, { a, b }] });
   const year = (x: Partial<TownYear>): TownYear => ({ year: 1, from: 1, to: 52, start: 50, end: 58, shows: 52, full: 0, ...x });
 
@@ -64,6 +64,11 @@ describe('a town\'s years (I418)', () => {
     // A town that left and came back wasn't the same all year.
     expect(yearLine(year({ start: 50, end: 51, left: 1 }), say)).toBe('Fair in January and again by December.');
     expect(yearLine(year({ to: 25, left: 1 }), say)).toBe('Fair in January, warm by June.');
+  });
+
+  it('names the month by the season\'s calendar, in the years that begin in December too', () => {
+    // Week 1 of 1955 and of 1956 ends on December 31 and December 30.
+    for (const n of [1, 2, 3, 4, 5, 6]) expect(yearLine(year({ year: n, from: 52 * (n - 1) + 1, to: 52 * n, left: 1 }), say), `year ${n}`).toBe('Fair in January, warm by December.');
   });
 
   it('speaks of a year still running as it stands now', () => {

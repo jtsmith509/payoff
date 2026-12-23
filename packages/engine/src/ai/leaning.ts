@@ -240,12 +240,14 @@ export function leanedWeek(view: BookerView, c: Constants, book: (lean?: Lean) =
   const still = (keys: readonly string[]) => new Set(keys.filter((k) => k.split('|').some((x) => busy.has(x))));
   const base = { toward, on, mine, busy, held, spoken: (was.loop.segments ?? []).filter((s) => mine.has(s.wrestlerId) || (s.targetId !== undefined && mine.has(s.targetId))), starts: still(plain.started), rests: still(plain.rested) };
   const short = shortOf(view, toward), kinds = [...on];
+  const usual: { loop?: TasteScore; big?: TasteScore } = {};
+  for (const kind of kinds) usual[kind] = cardTaste(view, was[kind]!, c);
   const report = (k: number, cards: WeekCards): WeekCards => {
     const did = (Object.keys(toward) as TastePair[]).filter((p) => kinds.some((kind) => {
-      const move = toward[p]! * (cardTaste(view, cards[kind]!, c)[p] - cardTaste(view, was[kind]!, c)[p]);
+      const move = toward[p]! * (cardTaste(view, cards[kind]!, c)[p] - usual[kind]![p]);
       return move >= LEAN_DID * TASTE_YARD[kind][p].scale[toward[p]! > 0 ? 0 : 1];
     }));
-    return { ...cards, lean: { k, did, bouts: kinds.flatMap((kind) => changedBouts(cards[kind]!, was[kind]!)), ...(short ? { short } : {}) } };
+    return { ...cards, lean: { k, did, bouts: kinds.flatMap((kind) => changedBouts(cards[kind]!, was[kind]!)), was: usual, ...(short ? { short } : {}) } };
   };
   // Only who meets whom depends on how hard he leans; winners and promos are his to give either way.
   const strengths = (['style', 'names', 'story'] as const).some((p) => toward[p] !== undefined) ? LEANS : LEANS.slice(0, 1);
