@@ -20126,7 +20126,8 @@ async function webkitOffice(browser) {
     const controlPath = path.join(dl304, 'control.json');
     await dlControl.saveAs(controlPath);
     await page.keyboard.press('Escape');
-    const control = JSON.parse(fs.readFileSync(controlPath, 'utf8'));
+    // Compare two expanded worlds. Keep the original download for the import below.
+    const control = JSON.parse(await page.evaluate(text => window.__payoffExpand(text), fs.readFileSync(controlPath, 'utf8')));
     // 3. Play The First Champion from the letter: the confirm line, exact, and the return point written.
     await page.click('#tab-inbox');
     await page.click('#belt-play');
@@ -24001,6 +24002,9 @@ async function webkitOffice(browser) {
     // Give the first Saturday an existing vacant belt, without the compulsory crowning.
     const g = await saved(page);
     g.world.week = 3;
+    // Jumping straight to Saturday skips the first tick, which dates the undrafted listings.
+    const { UNSIGNED_WEEKS } = require('../../constants/constants.json');
+    for (const entry of g.world.talentPool) entry.listing ??= { why: 'undrafted', until: entry.arrivedWeek + UNSIGNED_WEEKS };
     g.world.promotion.title = { name: 'Port Quinlan Championship', holder: null, lineage: [], prestige: 0 };
     await page.evaluate(x => localStorage.setItem('payoff-road-to-december', JSON.stringify(x)), g);
     await page.reload();
