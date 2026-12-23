@@ -1,3 +1,70 @@
+# The Courier after Version 320
+
+**The difference a player will notice is in the booker's voice.** On the main call, a reason repeated word for word in 243 of 2,080 weeks before the change and never within eight weeks afterward, while someone opening every bout still sees the same short booking decisions in 2,027 weeks.
+
+## Eight weeks in the same career
+
+Each pair runs from Version 318 to the Version 320 writers on release-next. The first two columns count lines with matching wording after removing the changing facts, as in Q67. The other columns count **weeks** with at least one exact return, keeping names, figures and punctuation. A week can count once in each reading path. Percentages use all 2,080 weeks, including quiet ones. The fractions make small changes visible.
+
+| Line | Wording before | Wording after | First screen, exact weeks | Further reading, exact weeks |
+|---|---:|---:|---:|---:|
+| Lead | 103/2,080 (5.0%) | 103/2,080 (5.0%) | 3 (0.1%) → 3 (0.1%) | — |
+| Second | 16/2,080 (0.8%) | 14/2,080 (0.7%) | 4 (0.2%) → 4 (0.2%) | — |
+| Road | 0/1,552 (0.0%) | 0/1,552 (0.0%) | 0 (0.0%) → 0 (0.0%) | — |
+| Clipping | 300/869 (34.5%) | 300/869 (34.5%) | — | 42 (2.0%) → 42 (2.0%) |
+| Ringside | 1,870/3,202 (58.4%) | 1,547/2,911 (53.1%) | 90 (4.3%) → 91 (4.4%) | — |
+| Town | 3,751/3,938 (95.3%) | 0/3,112 (0.0%) | 1,394 (67.0%) → 0 (0.0%) | 358 (17.2%) → 0 (0.0%) |
+| Idea | 25,637/26,394 (97.1%) | 25,637/26,394 (97.1%) | — | 2,027 (97.5%) → 2,027 (97.5%) |
+| Reason | 16,794/18,585 (90.4%) | 0/18,585 (0.0%) | 243 (11.7%) → 0 (0.0%) | 2,019 (97.1%) → 0 (0.0%) |
+
+**Where a line counts.** The first screen is the opening section of the weekly paper through At ringside, and the normal main-event call before opening the full builder. Further reading covers From the papers below the results, the road card on a Saturday week and both alternatives in the full bout editor. A dash means that path has no such line. Reading every optional item is an upper bound. This measures opportunities to read, not clicks or a particular phone's fold.
+
+- The main call uses the marked recommendation and its actual reason, including draws, conflicting premises and calls outside the two pitches. The two optional decisions and reasons keep Q67's approved pairs, suggested minutes before manual adjustments, and reason filter. The main call does not inflate the older line counts. The extra on-button hints for Champion are outside this Veteran sample.
+- Like town judgments are grouped per card before counting. Check each contributing town against its two most recent visits first. A town note means the judgment itself, excluding a separate defense of the finish. The sale of the last seat takes priority over a drop.
+- The banner and the result share a name history, as do a pairing and its reaction, or a proposal and its reason. Same surnames retain full billing. Count the first four sports clippings and only the reactions that print. Road stories overlap the first two rows. Seeded selection reached 79 of 80 authored stories with zero returns.
+- Repeats use earlier weeks only, including a gap of eight, within the same category and reading path. The JSON also gives weeks exposed and weeks with a normalized return. Ringside's wording improved, but exact returns moved from 90 to 91. Shorter names can make two lines identical.
+- Reproduction used 40 fresh promotion careers, seeds 1–40, 52 weeks, earliest title and first TV trial, as below. I ran the reader counter against the writers on e5ec1cae with the old names, town lines and reactions intact. All eight old printed and eight-week totals matched Q67. Run `pnpm exec tsx packages/cli/src/proof.ts` for the new writers on ae9d78f0. The four workers took 6.8 seconds. The same wording can return beyond eight weeks because the rotation has nine positions.
+
+### Faults checked
+
+No wrong prior winner, loser or escape history remained. I checked the recorded meetings against the roles in historical reasons and checked all 79 revised pitches against the replacement winner and finish. A business change now explains the refusal without repeating the first proposal's claim. None of the 3,938 individual town judgments contradicted a sellout or said “had enough” without a smaller crowd. There are no remaining seed/week exceptions to list. These checks cover the stated facts, not every interpretation of the prose.
+
+### Five most repeated wordings still printed
+
+Ranked by eight-week returns across both paths in the original line inventory. Examples are distinct career-weeks. The first four are labels for actions, so I would start with the ringside sentence if the goal is more varied prose.
+
+**1. Idea · 14,614 returns** · [`packages/web/src/ideas.ts`](../../packages/web/src/ideas.ts)
+
+- Seed 1, week 1 · “Red Sutter wins clean · 12 min”
+- Seed 1, week 2 · “Red Sutter wins clean · 10 min”
+- Seed 1, week 3 · “Red Sutter wins clean · 12 min”
+
+**2. Idea · 5,049 returns** · [`packages/web/src/ideas.ts`](../../packages/web/src/ideas.ts)
+
+- Seed 1, week 1 · “The Crimson Defender wins dirty · 17 min”
+- Seed 1, week 2 · “The Crimson Defender wins dirty · 17 min”
+- Seed 1, week 3 · “The Crimson Defender wins dirty · 17 min”
+
+**3. Idea · 4,573 returns** · [`packages/web/src/ideas.ts`](../../packages/web/src/ideas.ts)
+
+- Seed 1, week 1 · “Earl Kruger by DQ · 17 min”
+- Seed 1, week 2 · “Boris Belov by DQ · 17 min”
+- Seed 1, week 3 · “Earl Kruger by DQ · 17 min”
+
+**4. Idea · 1,400 returns** · [`packages/web/src/ideas.ts`](../../packages/web/src/ideas.ts)
+
+- Seed 1, week 8 · “Red Sutter ends it clean · 15 min”
+- Seed 1, week 17 · “Hangman Cassidy ends it clean · 16 min”
+- Seed 1, week 21 · “Red Sutter ends it clean · 14 min”
+
+**5. Ringside · 636 returns** · [`packages/engine/src/sim/crowd.ts`](../../packages/engine/src/sim/crowd.ts)
+
+- Seed 1, week 4 · “Millbrook cheered Morozov after the bout with Colter beat the booker’s forecast.”
+- Seed 1, week 10 · “Port Quinlan cheered Logan after the bout with Morozov beat the booker’s forecast.”
+- Seed 1, week 12 · “Fairview cheered The Bison after the bout with Colter beat the booker’s forecast.”
+
+---
+
 # The Courier before the rewrite
 
 **No road column repeated in a season. The booker repeated 90.4% of his reasons within eight weeks.** When the booker changes a proposed finish because a wrestler would refuse it, the new pitch can give the last win to the wrong person.
