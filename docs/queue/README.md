@@ -22,12 +22,15 @@ Each lane works from the top.
 | [Q16 · Run Classic week again](Q16-classic-retry.md) | Build | `queue/q16-classic-retry` | 290 · I423 · 920–929 |
 | [Q23 · The approved cards as printed bills](Q23-approved-cards.md) | Build | `queue/q23-approved-cards` | 294 · I427 · 960–969 |
 | [Q22 · Jobber, Veteran, Champion](Q22-level-names.md) | Build | `queue/q22-level-names` | 293 · I426 · 950–959 |
+| [Q24 · The living market: the engine](Q24-living-market.md) | Build | `queue/q24-living-market` | 295 (part 1) · I428 · none |
 | [Q18 · Does a territory play the same on every machine?](Q18-same-everywhere.md) | Test | `queue/q18-same-everywhere` | None |
 | [Q20 · What could the results page tell you?](Q20-what-worked.md) | Test | `queue/q20-what-worked` | None |
 | [Q19 · Check the opener's share on fresh territories](Q19-opener-share.md) | Test | `queue/q19-opener-share` | None |
 | [Q14 · Paint the five halls and the big night](Q14-five-halls.md) | Art | `queue/q14-five-halls` | 288 · I421 · 900–909 |
 | [Q10 · Inked heads in the finish pictures](Q10-finish-heads.md) | Art | `queue/q10-finish-heads` | 284 · I417 · 840–849 |
 | [Q8 · The last six finish views in ink](Q8-finish-views.md) | Art | `queue/q8-finish-views` | 282 · I415 · 820–829 |
+
+**Not open yet.** [Q25 · The living market: the page](Q25-living-market-page.md) follows Q24 in the Build lane. The release owner adds its row after checking Q24's numbers. Don't take it before then.
 
 **Standing job, Test lane.** With nothing else free, play the newest release once in the way [Q5](Q5-play-careers.md) describes, on the branch `queue/play-NNN` (NNN is the version). Skip it if that branch exists. The other lanes have no standing job.
 

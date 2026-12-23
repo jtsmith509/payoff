@@ -1498,7 +1498,7 @@ The owner, on the roster's averages (Opening, Current, Change): "This Opening an
 
 ### 139. A living talent market, and a share of the gate you set (raised 2026-12-23)
 
-**Status:** the owner picked the living market on 2026-12-23. They approved [the design](superpowers/specs/2026-12-23-talent-market-design.md) the same day. Release 1, the market and names that draw, has [a plan](superpowers/plans/2026-12-23-living-market.md) as Version 295. Release 2, the share of the gate, is Version 296 and gets its own. It takes over the wider market in 88.
+**Status:** the owner picked the living market on 2026-12-23. They approved [the design](superpowers/specs/2026-12-23-talent-market-design.md) the same day. Release 1, the market and names that draw, has [a plan](superpowers/plans/2026-12-23-living-market.md) as Version 295, queued as [Q24](queue/Q24-living-market.md) and [Q25](queue/Q25-living-market-page.md). Release 2, the share of the gate, is Version 296 and gets its own. It takes over the wider market in 88.
 
 **What the owner asked for**
 - Hiring and firing from day 1.
@@ -1663,6 +1663,30 @@ The belt had about 8 reigns in two years, close to a new champion every three mo
 **When:** with the first national title or outside office that books your champion (131, 51's slice 5). Until then it would be a number that does nothing.
 
 **Ties:** 6, 18, 49 and 60, 51, 98, 131, 140, 141.
+
+### 143. Music (raised 2026-12-23)
+
+**Status:** open. The next step is a brief for a music generator, written with the owner's agreement on where music plays.
+
+**What the owner asked for:** "high quality but synthetic era appropriate music. I'm thinking just instrumentals, maybe slow jazz or big band, something that repeats simply so we're not having to make massive amounts of music."
+
+**What exists:** the show has a bell, a crowd and impacts, all recorded (89). One Sound switch covers them. The opening montage uses the same sounds. Nothing in the game is music.
+
+**Direction**
+- **Three or four loops, no more,** each 60 to 90 seconds with an ending that runs into its start:
+  - The office, for most of the week: slow and quiet, a brush kit, a bass and a piano or a muted trumpet.
+  - The road: the same tune, a little quicker.
+  - Show night: a big band, before the bell and on the results.
+  - The year's biggest night: its own opening, for item 93.
+- **One tune through all of them,** so a few tracks sound like one game.
+- **Quiet during matches.** The crowd and the bell carry those.
+- **Its own switch and volume,** apart from Sound. It starts only after the player presses something, as browsers require. Whether it's on by default is the owner's call.
+- **Separate files, loaded when needed.** The page has almost no room left under its 3 MiB limit. A 90-second loop is about 1 MB. The offline single file plays without music.
+- **How it gets made:** the owner runs a generator from a brief we write, then picks from a few tries. Ask for an original tune, never a named song, band or player. Keep the generator's license terms with the files, and check they allow a game that's sold.
+
+**Try first:** the office loop on its own, for an hour of play. If it wears thin, a second version of it matters more than a new place for music.
+
+**Ties:** 89 (sound), 93 and 100 (the big nights), and the entrance music in the long-term list.
 
 ## Long term
 
