@@ -1,5 +1,6 @@
 /** Q34. pnpm exec tsx packages/cli/src/stop-the-trick.ts > study.json */
 import { fork } from 'node:child_process';
+import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { loadPinnedConstants } from '@payoff/constants';
 import {
@@ -183,7 +184,12 @@ function sensible(): SimHooks['bookCards'] {
   };
 }
 
-export function study(start: World, player: Player, rules: Rules, weeks = 156) {
+interface Row {
+  seed: number; profit: number; gate: number; stars: number; fold: boolean; bouts: number;
+  clean: number; dirty: number; dq: number; draw: number; nc: number; triggers: number;
+}
+
+export function study(start: World, player: Player, rules: Rules, weeks = 156, firstYear?: (row: Row) => void): Row {
   const set = new Set<Habit>(player === 'booker' || player === 'sensible' ? [] : [player]);
   const counts = { clean: 0, dirty: 0, dq: 0, draw: 0, nc: 0 };
   const mains = new Map<string, boolean>(), escapes = new Map<string, boolean>();
@@ -231,7 +237,10 @@ export function study(start: World, player: Player, rules: Rules, weeks = 156) {
     },
   };
   let w = start;
+  const snapshot = (): Row => ({ seed: start.identity.seed, profit: (w.promotion!.cash - start.promotion!.cash) / 100,
+    gate: gate / 100, stars: stars / Math.max(1, bouts), fold: w.status === 'folded', bouts, ...counts, triggers });
   while (w.status === 'running' && w.week < weeks) {
+    if (w.week === 52 && firstYear) firstYear(snapshot());
     pairs.clear();
     const result = tick(w, { constants: c, hooks });
     w = result.world;
@@ -257,15 +266,16 @@ export function study(start: World, player: Player, rules: Rules, weeks = 156) {
       }) };
     }
   }
-  return { seed: start.identity.seed, profit: (w.promotion!.cash - start.promotion!.cash) / 100,
-    gate: gate / 100, stars: stars / Math.max(1, bouts), fold: w.status === 'folded', bouts, ...counts, triggers };
+  const row = snapshot();
+  if (w.week <= 52) firstYear?.(row);
+  return row;
 }
 
 const file = fileURLToPath(import.meta.url);
 type Trial = [Player, Rules, number];
-type Row = ReturnType<typeof study>;
 const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
-const workers = 6;
+// One CPU per seed. Bound the fan-out on large shared machines.
+const workers = Math.min(12, availableParallelism());
 const seed0 = 121;
 const territoryCount = 60;
 
@@ -287,7 +297,14 @@ async function run() {
       const w = opening(i + seed0);
       for (let j = 0; j < trials.length; j++) {
         const [p, r, weeks] = trials[j]!;
-        process.send({ j, row: study(w, p, r, weeks) });
+        // The one-year guard uses exactly the same opening and rules as
+        // the combined three-year control. Capture it once, even on a fold.
+        const short = weeks === 156 && p === 'booker' ? trials.findIndex(([other, rule, years]) =>
+          other === p && years === 52 && JSON.stringify(rule) === JSON.stringify(r)) : -1;
+        if (p === 'booker' && weeks === 52 && trials.some(([other, rule, length]) =>
+          other === p && length === 156 && JSON.stringify(rule) === JSON.stringify(r))) continue;
+        const sendYear = short < 0 ? undefined : (row: Row) => process.send!({ j: short, row });
+        process.send({ j, row: study(w, p, r, weeks, sendYear) });
       }
     }
     return;
@@ -325,7 +342,11 @@ async function run() {
   };
   const tricks = ['draw', 'dq', 'keep'] as const;
   const screen = (p: Player, r: Rules): Trial[] => [['booker', r, 156], [p, r, 156]];
-  await batch([['sensible', {}, 156], ...tricks.flatMap(p => [{}, ...tests[p]].flatMap(r => screen(p, r)))]);
+  // Q28 keep strips every advertised blowoff. Only the office can collect
+  // the bonus. Reuse the identical keep trajectory, never its comparison.
+  const screening = tricks.flatMap(p => [{}, ...tests[p]].flatMap(r => screen(p, r)));
+  await batch([['sensible', {}, 156], ...screening.filter(([p, r]) => !(p === 'keep' && r.payoff))]);
+  for (const r of tests.keep) if (r.payoff) data.set(keyOf('keep', r), read('keep', {}));
   const gap = (p: Player, r: Rules) => describe(read(p, r), read('booker', r));
   const best = (p: typeof tricks[number]) => [...tests[p]].sort((a, b) => {
     const score = (r: Rules) => Math.abs(gap(p, r).gap);

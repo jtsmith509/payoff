@@ -48,3 +48,14 @@ it('a promotion that refuses all blowoffs cannot collect the advertised bonus', 
   expect(monthly.bouts).toBeGreaterThan(0);
   expect(monthly.clean + monthly.dirty + monthly.draw + monthly.dq + monthly.nc).toBe(monthly.bouts);
 }, 30000);
+
+it('takes the one-year control from the longer career, including early folds', () => {
+  const rules = { cap: 1, escape: 0, fade: 0.4 };
+  for (const player of ['booker', 'cheap'] as const) {
+    const start = opening(126);
+    const year = study(start, player, rules, 52);
+    const snapshots: unknown[] = [];
+    study(start, player, rules, 54, row => snapshots.push(row));
+    expect(snapshots).toEqual([year]);
+  }
+}, 30000);
