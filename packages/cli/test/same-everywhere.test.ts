@@ -13,19 +13,16 @@ it('distinguishes a hidden drift from changes seen mid-season, even if the last 
   expect(compare(a, season(7, 3)).exact).toBe(true);
 });
 
-// One-off capture of the Linux reference on the study branch. No workflow or engine changes.
-if (process.env.GITHUB_REF === 'refs/heads/queue/q18-same-everywhere') {
-  it('records the Linux control for the Mac comparison', async () => {
-    const { gzipSync } = await import('node:zlib');
-    const { trace } = await import('../src/same-everywhere');
-    const { first, hashes, calls } = trace();
-    const vectors = Object.fromEntries([...new Set(calls.map(x => x[0]))].map(k =>
-      [k, calls.filter(x => x[0] === k).slice(0, 256)]));
-    const trials = Array.from({ length: 40 }, (_, i) => season(i + 1));
-    const result = { node: process.version, platform: process.platform, arch: process.arch,
-      hashes, first, calls: calls.slice(0, 768), vectors, trials };
-    const encoded = gzipSync(JSON.stringify(result)).toString('base64');
-    for (let i = 0; i < encoded.length; i += 4000) console.log('Q18DATA-' + i + '-' + encoded.slice(i, i + 4000));
-    expect(trials).toHaveLength(40);
-  }, 180_000);
-}
+it('instruments the replay without changing the host or the saved state', async () => {
+  const { trace, promo, portable } = await import('../src/same-everywhere');
+  const original = Math.cos;
+  const { calls, hashes } = trace();
+  expect(Math.cos).toBe(original);
+  expect(promo().hashes).toEqual(hashes);
+  expect(hashes).toHaveLength(11);
+  const trial = { sqrt: Math.sqrt, ...portable() };
+  for (const [name, args, expected] of calls) {
+    const f = trial[name] as (...args: number[]) => number;
+    expect(f(...args)).toBeCloseTo(expected, 12);
+  }
+});

@@ -10,6 +10,10 @@ const c = loadPinnedConstants();
 const identity = { scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(c) };
 const step = (w: World) => tick(w, { constants: c, hooks: DEFAULT_HOOKS });
 
+export function fingerprint(seed: number) {
+  return generateDraftPool({ seed, ...identity }, c).fingerprint;
+}
+
 /** promos-tick.test.ts, including the earlier-world projection used by the ten-week assertion. */
 export function promo() {
   const pool = generateDraftPool({ seed: 7, ...identity }, c);
@@ -36,6 +40,7 @@ export function trace(override?: (call: Call, n: number) => number) {
     for (const key of functions) {
       const fn = Math[key] as (...xs: number[]) => number;
       Math[key] = (...xs: number[]) => {
+        if (calls.length >= 768) return fn(...xs);
         const call: Call = [key, xs, fn(...xs)];
         calls.push(call);
         return override ? override(call, calls.length - 1) : call[2];
@@ -44,6 +49,7 @@ export function trace(override?: (call: Call, n: number) => number) {
     const data = promo();
     return { ...data, calls };
   } finally {
+    for (const key of functions) if (!Object.hasOwn(original, key)) Reflect.deleteProperty(Math, key);
     Object.defineProperties(Math, original);
   }
 }
@@ -88,4 +94,46 @@ export function compare(a: Season, b: Season) {
     return null;
   };
   return { exact: a.end === b.end, winner: first('winner'), house: first('house'), bank: first('bank'), rating: first('rating') };
+}
+
+/** Timing experiment ONLY. Bounded to the arguments of this simulation (e.g. 0 ≤ angle ≤ 2π).
+ * Reduce to a short interval and sum fixed series with ordinary binary64 operations. A production
+ * implementation needs independently checked accuracy, domain and boundary tests. */
+export function portable() {
+  function log(x: number) {
+    if (x <= 0 || !Number.isFinite(x)) throw new Error('log outside trial domain');
+    let k = 0;
+    while (x > Math.SQRT2) { x /= 2; k++; }
+    while (x < Math.SQRT1_2) { x *= 2; k--; }
+    const y = (x - 1) / (x + 1);
+    let sum = 0;
+    for (let n = 23; n > 0; n -= 2) sum = 1 / n + y * y * sum;
+    return k * Math.LN2 + 2 * y * sum;
+  }
+  function exp(x: number) {
+    if (!Number.isFinite(x) || Math.abs(x) > 700) throw new Error('exp outside trial domain');
+    const k = Math.round(x / Math.LN2), r = x - k * Math.LN2;
+    let sum = 1;
+    for (let n = 14; n > 0; n--) sum = 1 + r * sum / n;
+    for (let i = 0; i < Math.abs(k); i++) sum *= k < 0 ? 0.5 : 2;
+    return sum;
+  }
+  function cos(x: number) {
+    const k = Math.round(x / Math.PI), r = x - k * Math.PI;
+    let sum = 1;
+    for (let n = 22; n > 0; n -= 2) sum = 1 - r * r * sum / (n * (n - 1));
+    return k % 2 ? -sum : sum;
+  }
+  function pow(x: number, y: number) {
+    if (y === 0) return 1;
+    if (x === 0 && y > 0) return 0;
+    if (Number.isInteger(y) && y >= 0 && y <= 64) {
+      let product = 1;
+      for (let i = 0; i < y; i++) product *= x;
+      return product;
+    }
+    return exp(y * log(x));
+  }
+  return { log, exp, cos, pow, log1p: (x: number) => log(1 + x), expm1: (x: number) => exp(x) - 1,
+    tanh: (x: number) => { const v = exp(2 * x); return (v - 1) / (v + 1); } };
 }
