@@ -1422,6 +1422,8 @@ Boundary cases: 5
 guarantee = max(FLOOR, round(CONTRACT_GUARANTEE_BASE × (1 + S/S_REF)^ALPHA × market × temperament)) whole dollars
 points = round2(CONTRACT_POINT_SCALE × (1 + S/S_REF)^BETA × temperament)
 other committed points + points ≤ CONTRACT_POINT_CAP, replacing any old deal
+share-v1 uses the selected percentage as the limit. Scale the 40% guarantee by 30% × 1.55, 35% × 1.275, 40% × 1, 45% × 0.8, 50% × 0.6, 55% × 0.4, 60% × 0.2 and round to whole dollars, at least $15.
+At any share, promised points = round2(3.5 × (S / 600)^1.5 × temperament), zero below 0.5 before rounding.
 payoff = round to cents(gate × points / 100) once for each wrestler who worked, including a promo alone
 ```
 
@@ -1431,8 +1433,9 @@ payoff = round to cents(gate × points / 100) once for each wrestler who worked,
 | `CONTRACT_POINT_SCALE` | 2.5 |
 | `CONTRACT_POINT_CAP` | 75 |
 
-Boundary cases: 2
+Boundary cases: 3
 
+- a prospect has no promised points and still takes part in the even split
 - exactly at the limit
 - a hundredth over, and a half cent rounds up
 

@@ -1,4 +1,5 @@
 import { loadPinnedConstants, type Constants } from '@payoff/constants';
+import { SHARE, guaranteeAt, sharePoints, type GateShare } from './share';
 import { gatePayoff } from './settlement';
 import { defineEntry } from '../registry/types';
 import { cents, toCents, type Cents } from '../core/money';
@@ -129,11 +130,15 @@ export function worth({ starPower, market, temperament: temp }: WorthInput, t: P
 }
 
 /** Trade v1 exchanges one dollar for a hundredth of a gate point, after the floor. */
-export type OpeningTerms = Worth & Pick<Deal, 'traded'>;
-export function tradeTerms(ask: Worth, u: number): OpeningTerms {
+export type OpeningTerms = Worth & Pick<Deal, 'traded' | 'at40'>;
+export function tradeTerms(ask: Worth, u: number, rule?: 'share'): OpeningTerms {
+  if (rule && ask.points === 0) return ask;
   const g = ask.guarantee / 100;
   const swing = Math.min(100, Math.round(g / 4));
-  const dollars = Math.max(PAYROLL[2].FLOOR, g + (u < 1 / 3 ? -swing : u < 2 / 3 ? 0 : swing));
+  // In share-v1 the first third takes the higher guarantee. Stop both sides of the trade together.
+  const raise = rule ? Math.min(swing, Math.round((ask.points - SHARE.LEAST) * 100)) : swing;
+  const direction = (u < 1 / 3 ? -1 : u < 2 / 3 ? 0 : 1) * (rule ? -1 : 1);
+  const dollars = Math.max(PAYROLL[2].FLOOR, g + (direction > 0 ? raise : direction * swing));
   const given = g - dollars;
   if (!given) return ask;
   return { guarantee: toCents(dollars), points: (Math.round(100 * ask.points) + given) / 100, traded: toCents(given) };
@@ -149,7 +154,7 @@ export function committedPoints(roster: readonly { readonly deal?: { readonly po
   return sumPoints(roster.map((r) => r.deal?.points ?? 0));
 }
 
-export const contractPointsEntry = defineEntry<WorthInput & { otherPoints: number; gate: Cents }, Worth & { fits: boolean; payoff: Cents }>({
+export const contractPointsEntry = defineEntry<WorthInput & { otherPoints: number; gate: Cents; share?: GateShare }, Worth & { fits: boolean; payoff: Cents }>({
   id: 'econ.payroll.points',
   specSection: '5.6',
   description: 'Economy 2 limits points on all deals and pays one percent of the ticket gate per point on a night worked.',
@@ -157,14 +162,18 @@ export const contractPointsEntry = defineEntry<WorthInput & { otherPoints: numbe
     'guarantee = max(FLOOR, round(CONTRACT_GUARANTEE_BASE × (1 + S/S_REF)^ALPHA × market × temperament)) whole dollars',
     'points = round2(CONTRACT_POINT_SCALE × (1 + S/S_REF)^BETA × temperament)',
     'other committed points + points ≤ CONTRACT_POINT_CAP, replacing any old deal',
+    'share-v1 uses the selected percentage as the limit. Scale the 40% guarantee by ' +
+      Object.entries(SHARE.GUARANTEE).map(([s, k]) => s + '% × ' + k).join(', ') + ' and round to whole dollars, at least $15.',
+    'At any share, promised points = round2(' + SHARE.POINTS + ' × (S / 600)^1.5 × temperament), zero below 0.5 before rounding.',
     'payoff = round to cents(gate × points / 100) once for each wrestler who worked, including a promo alone',
   ].join('\n'),
   constants: ['CONTRACT_GUARANTEE_BASE', 'CONTRACT_POINT_SCALE', 'CONTRACT_POINT_CAP'],
   compute: (input, c) => {
-    const { guarantee, points } = worth(input, directPayroll(c));
-    return { guarantee, points, fits: sumPoints([input.otherPoints, points]) <= c.CONTRACT_POINT_CAP, payoff: gatePayoff(input.gate, points) };
+    const { guarantee, points } = termsAt(input, directPayroll(c), input.share);
+    return { guarantee, points, fits: sumPoints([input.otherPoints, points]) <= (input.share ?? c.CONTRACT_POINT_CAP), payoff: gatePayoff(input.gate, points) };
   },
   boundaryCases: [
+    { input: { starPower: 0, market: 1, temperament: 1, share: 50, otherPoints: 50, gate: cents(10_000) }, expected: { guarantee: 2_400, points: 0, fits: true, payoff: 0 }, note: 'a prospect has no promised points and still takes part in the even split' },
     { input: { starPower: 0, market: 1, temperament: 1, otherPoints: 72.5, gate: cents(10_000) }, expected: { guarantee: 4_000, points: 2.5, fits: true, payoff: 250 }, note: 'exactly at the limit' },
     { input: { starPower: 0, market: 2, temperament: 1, otherPoints: 72.51, gate: cents(10_020) }, expected: { guarantee: 8_000, points: 2.5, fits: false, payoff: 251 }, note: 'a hundredth over, and a half cent rounds up' },
   ],
@@ -210,19 +219,25 @@ export function marketOf(world: Pick<World, 'history' | 'promotion'>, t: Payroll
   return marketFactor(loopGatePerShow(world.history), world.promotion?.prestige ?? 0, t);
 }
 
-/** A deal at his worth, signed in `week` and ending in `endsWeek`; `n` is his signing number. */
-/** His worth now: what he would sign for (`dealFor` without the term). */
-export function worthOf(seed: number, w: Pick<WrestlerState, 'id' | 'starPower'>, ch: Pick<Character, 'traits' | 'source'>, market: number, t: PayrollTable): Worth {
-  return worth({ starPower: w.starPower, market, temperament: temperament(ch, personalFactor(seed, w.id, t), t) }, t);
+function termsAt(input: WorthInput, t: PayrollTable, share?: GateShare): OpeningTerms {
+  const ask = worth(input, t);
+  if (share === undefined) return ask;
+  return { guarantee: guaranteeAt(ask.guarantee, share), points: sharePoints(input.starPower, input.temperament),
+    at40: { guarantee: ask.guarantee } };
 }
 
-export function dealFor(seed: number, w: Pick<WrestlerState, 'id' | 'starPower'>, ch: Pick<Character, 'traits' | 'source'>, market: number, week: number, endsWeek: number, n: number, t: PayrollTable): Deal {
-  return signDeal(w.id, worthOf(seed, w, ch, market, t), week, endsWeek, n);
+/** His worth now: what he would sign for (`dealFor` without the term). */
+export function worthOf(seed: number, w: Pick<WrestlerState, 'id' | 'starPower'>, ch: Pick<Character, 'traits' | 'source'>, market: number, t: PayrollTable, share?: GateShare): OpeningTerms {
+  return termsAt({ starPower: w.starPower, market, temperament: temperament(ch, personalFactor(seed, w.id, t), t) }, t, share);
+}
+
+export function dealFor(seed: number, w: Pick<WrestlerState, 'id' | 'starPower'>, ch: Pick<Character, 'traits' | 'source'>, market: number, week: number, endsWeek: number, n: number, t: PayrollTable, share?: GateShare): Deal {
+  return signDeal(w.id, worthOf(seed, w, ch, market, t, share), week, endsWeek, n);
 }
 
 function signDeal(id: string, v: OpeningTerms, week: number, endsWeek: number, n: number): Deal {
-  if (!(v.guarantee > 0) || !Number.isFinite(v.points) || !(v.points > 0)) throw new Error(`payroll: a deal for ${id} must have a positive guarantee and finite positive points`);
-  return Object.freeze({ key: `${id}/${n}`, guarantee: cents(v.guarantee), points: v.points, signedWeek: week, endsWeek, ...(v.traded ? { traded: v.traded } : {}) });
+  if (!(v.guarantee > 0) || !Number.isFinite(v.points) || v.points < 0 || (!v.points && !v.at40)) throw new Error(`payroll: a deal for ${id} must have a positive guarantee and finite positive points`);
+  return Object.freeze({ key: `${id}/${n}`, guarantee: cents(v.guarantee), points: v.points, signedWeek: week, endsWeek, ...(v.traded ? { traded: v.traded } : {}), ...(v.at40 ? { at40: v.at40 } : {}) });
 }
 
 /** The signing number of the deal after `prev` (1 for his first). */

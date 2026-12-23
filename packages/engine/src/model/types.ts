@@ -197,6 +197,8 @@ export interface WrestlerState {
  * share of the nightly payoff. Both are held for the deal's term.
  */
 export interface Deal {
+  /** Contract at the reference share. Keep this even if the current guarantee hits the floor. */
+  readonly at40?: { readonly guarantee: Cents; readonly traded?: Cents };
   /** Stable: "<wrestler id>/<signing number>", for the decision log and the keyed draws. */
   readonly key: string;
   /** Per week, paid like the retainer (not while suspended or away). Positive, whole dollars. */
