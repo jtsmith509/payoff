@@ -8,7 +8,10 @@ import { drawName } from '../gen/names';
 import { billedName } from '../gen/ring';
 import { fastForwardVeteran } from '../gen/veteran';
 import type { OutsideContact } from '../info/contacts';
-import type { Character, WrestlerState } from '../model/types';
+import type { Cents } from '../core/money';
+import { nextSigning } from '../econ/payroll';
+import { faceFor, type Worn } from '../gen/faces';
+import type { Character, PoolEntry, WrestlerState } from '../model/types';
 import { traitValue } from '../rel/relationships';
 import { generateProspect } from './talent';
 
@@ -16,6 +19,9 @@ export const LIVING = {
   CAST: 56, MOST: 70, FIRST_DEAL: [3, 52], ELSEWHERE: [8, 25], AFTER_LIST: [13, 42],
   STAY: [3, 10], BACK_AFTER: 12, SWING: 90, YOUNG: 28, OLD: 37, LEAN_YOUNG: 30, LEAN_OLD: -45,
   TOP: 900, STRETCH: [8, 16], ARRIVALS: { school: 0.25, other: 0.15 }, QUARTER: 13,
+  BASE_GATE: 2000, GATE_REF: 2200, PRESTIGE_REF: 2000, PREMIUM: 0.25, POWER_REF: 450,
+  SHAPE: 1.2, SLOPE: 5, FLOOR: 0.05, INTERCEPT: 0.7, THIN: 1.2,
+  URGENCY: { ordinary: 1.4, rich: 0.9, thin: 1.7 }, CUT_CHANCE: 0.5, CUT_WEEKS: 8,
 } as const;
 
 export interface OutsideWrestler {
@@ -121,4 +127,133 @@ export function topUp(people: readonly OutsideWrestler[], seed: number, week: nu
       since: week, until: week + span(rng, LIVING.ELSEWHERE) });
   }
   return { cast, dropped, nextSeq };
+}
+
+export type ListingReason = 'between' | 'fading' | 'school' | 'new' | 'released' | 'back' | 'undrafted';
+export interface Listing {
+  readonly why: ListingReason;
+  readonly until: number;
+  readonly officeId?: string;
+  readonly yours?: OutsideWrestler['yours'];
+}
+type Person = { character: Character; wrestler: WrestlerState };
+export interface MarketWeekInput {
+  seed: number;
+  week: number;
+  market: OutsideMarket;
+  pool: readonly PoolEntry[];
+  listed: ReadonlyMap<string, Person>;
+  pull: number;
+  wearing: ReadonlySet<string>;
+  worn: Worn;
+  contacts: readonly OutsideContact[];
+  nextSeq: number;
+  c: Constants;
+  names?: ReadonlySet<string>;
+  billed?: ReadonlySet<string>;
+}
+export interface MarketWeek {
+  market: OutsideMarket;
+  joined: readonly { person: OutsideWrestler; listing: Listing }[];
+  gone: readonly { id: string; name: string; officeId: string }[];
+  out: readonly OutsideWrestler[];
+  started?: Stretch;
+  nextSeq: number;
+}
+
+export function territoryPull(gates: readonly Cents[], prestige: number): number {
+  const gate = gates.length ? gates.reduce((a, b) => a + b, 0) / (100 * gates.length) : LIVING.BASE_GATE;
+  return gate / LIVING.GATE_REF * (1 + LIVING.PREMIUM * Math.min(1, prestige / LIVING.PRESTIGE_REF));
+}
+
+export function joinChance(starPower: number, pull: number, stretch: Stretch['kind']): number {
+  const need = Math.pow(starPower / LIVING.POWER_REF, LIVING.SHAPE);
+  const x = LIVING.SLOPE * (Math.log(Math.max(LIVING.FLOOR, pull)) - Math.log(Math.max(LIVING.FLOOR, need)))
+    + LIVING.INTERCEPT - (stretch === 'thin' ? LIVING.THIN : 0);
+  return 1 / (1 + Math.exp(-x));
+}
+
+export function stayWeeks(starPower: number, stretch: Stretch['kind'], u: number): number {
+  const [lo, hi] = LIVING.STAY;
+  return lo + Math.floor((hi - lo + 1) * Math.pow(u, 1 + starPower / LIVING.POWER_REF * LIVING.URGENCY[stretch]));
+}
+
+export function leaveFor(p: Person, how: 'released' | 'left', week: number, officeId: string, until: number): OutsideWrestler {
+  const { deal, weeksShort: _short, payPull: _pull, jumpedTo: _jump, leaving: _why, returnedWeek: _return,
+    awayWeeksLeft: _away, ...kept } = p.wrestler;
+  return { id: kept.id, character: p.character, wrestler: { ...kept, status: 'prospect', pendingRetirement: false,
+    pendingDeparture: false, suspendedWeeksLeft: 0, weeksUnbooked: 0 }, officeId, since: week,
+    until: Math.max(week + LIVING.BACK_AFTER, until), yours: { week, how, signed: nextSigning(deal) - 1 } };
+}
+
+export function outsideDeal(p: Person, how: 'released' | 'left', seed: number, week: number, contacts: readonly OutsideContact[], office?: string) {
+  const rng = stream(seed, 'exit/' + week + '/' + p.character.id);
+  return leaveFor(p, how, week, office ?? pick(rng, contacts).id, week + span(rng, LIVING.AFTER_LIST));
+}
+
+function newStretch(i: MarketWeekInput): Stretch {
+  const rng = stream(i.seed, 'stretch/' + i.week);
+  const dates = { from: i.week, until: i.week + span(rng, LIVING.STRETCH) };
+  const kind = pick(rng, ['thin', 'ordinary', 'ordinary', 'rich'] as const);
+  if (kind === 'ordinary') return { kind, ...dates };
+  const cause = kind === 'rich' ? pick(rng, ['cuts', 'hall', 'television_lost'] as const) : pick(rng, ['television', 'town', 'hot'] as const);
+  return { kind, ...dates, cause, officeId: pick(rng, i.contacts).id };
+}
+
+function reason(p: OutsideWrestler, week: number): ListingReason {
+  if (p.yours) return p.yours.how === 'released' ? 'released' : 'back';
+  return p.fading && ageAt(p.character, week) >= LIVING.OLD ? 'fading' : 'between';
+}
+
+export function marketWeek(i: MarketWeekInput): MarketWeek {
+  const { seed, week, contacts, c } = i;
+  const started = week >= i.market.stretch.until ? newStretch(i) : undefined;
+  const stretch = started ?? i.market.stretch;
+  const office = (rng: RngStream) => stretch.kind === 'thin' ? stretch.officeId! : pick(rng, contacts).id;
+  const cast: OutsideWrestler[] = [], out: OutsideWrestler[] = [];
+  const joined: MarketWeek['joined'][number][] = [], gone: MarketWeek['gone'][number][] = [];
+  const wearing = new Set(i.wearing);
+  let last = i.market.last;
+  for (const e of i.pool) {
+    if ((e.listing?.until ?? e.arrivedWeek + c.UNSIGNED_WEEKS) > week) continue;
+    const p = i.listed.get(e.id)!;
+    const rng = stream(seed, 'signed/' + week + '/' + e.id);
+    const officeId = office(rng), name = p.wrestler.ringName ?? p.character.name;
+    if (p.wrestler.face) wearing.delete(p.wrestler.face);
+    cast.push({ ...p, id: e.id, officeId, listed: true, since: week, until: week + span(rng, LIVING.AFTER_LIST),
+      ...(e.listing?.yours ? { yours: e.listing.yours } : {}) });
+    gone.push({ id: e.id, name, officeId });
+    last = { name, officeId, week };
+  }
+  for (let p of i.market.cast) {
+    if (started?.kind === 'rich' && started.officeId === p.officeId) {
+      const cut = stream(seed, 'cut/' + week + '/' + p.id);
+      if (cut.nextFloat() < LIVING.CUT_CHANCE) {
+        const earliest = p.yours ? p.yours.week + LIVING.BACK_AFTER : week;
+        const until = Math.max(earliest, week + Math.floor(cut.nextFloat() * LIVING.CUT_WEEKS));
+        if (until < p.until) p = { ...p, until };
+      }
+    }
+    if (p.until > week) { cast.push(p); continue; }
+    const rng = stream(seed, 'deal/' + week + '/' + p.id);
+    const aged = timeAway(p, week, c, rng);
+    if (aged === 'retired') { out.push(p); continue; }
+    const w = aged.wrestler;
+    if ((!p.yours || week >= p.yours.week + LIVING.BACK_AFTER) && rng.nextFloat() < joinChance(w.starPower, i.pull, stretch.kind)) {
+      const face = w.face ?? faceFor(seed, { character: p.character, ringName: w.ringName ?? w.name }, wearing, i.worn, week);
+      if (face && !wearing.has(face)) {
+        wearing.add(face);
+        const listing = { why: reason(aged, week), officeId: p.officeId, until: week + stayWeeks(w.starPower, stretch.kind, rng.nextFloat()),
+          ...(p.yours ? { yours: p.yours } : {}) };
+        joined.push({ person: { ...aged, listed: true, wrestler: { ...w, face, status: 'prospect' } }, listing });
+        continue;
+      }
+    }
+    cast.push({ ...aged, officeId: office(rng), until: week + span(rng, LIVING.ELSEWHERE) });
+  }
+  const result = week % LIVING.QUARTER === 0
+    ? topUp(cast, seed, week, i.nextSeq, contacts, i.names ?? new Set(), i.billed ?? new Set())
+    : { cast, dropped: [], nextSeq: i.nextSeq };
+  return { market: { cast: result.cast, stretch, ...(last ? { last } : {}) }, joined, gone,
+    out: [...out, ...result.dropped], ...(started ? { started } : {}), nextSeq: result.nextSeq };
 }

@@ -518,6 +518,7 @@ export interface MatchOutcome {
 
 /** A prospect in the talent pool and the week he arrived (spec §9). */
 export interface PoolEntry {
+  readonly listing?: import('../sim/market').Listing;
   readonly id: string;
   readonly arrivedWeek: number;
 }
