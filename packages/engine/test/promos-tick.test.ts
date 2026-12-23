@@ -2,8 +2,9 @@
  * The promo rules in the week (D211): what each promo does to its speaker's Star Power, the feud's heat, the target and
  * the grades; promo-only appearances; the before and after places; and a world without the rules playing as before.
  */
+import { expectReplay } from './fixtures/replay';
 import { describe, expect, it } from 'vitest';
-import { earlierWorldHash } from './fixtures/earlier-world';
+import { earlierWorldJSON } from './fixtures/earlier-world';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   DEFAULT_HOOKS, ENGINE_VERSION, PROMO_AFTER_WIN, PROMO_BEFORE_LIFT, PROMO_REPEAT_FADE, PROMO_SHOWUP_SP, RULESET_VERSION, STANDARD_SCENARIO,
@@ -56,7 +57,7 @@ describe('a world without the rules', () => {
     let w = draft(7);
     for (let k = 0; k < 10; k++) w = step(w).world;
     const { identity: _i, ...x } = w;
-    expect(earlierWorldHash(x)).toBe('e18ef020167fd2a6267ffddac78850a2ecb6bc4e4e8d485f41e597911886d2cd');
+    expectReplay(earlierWorldJSON(x), 'e18ef020167fd2a6267ffddac78850a2ecb6bc4e4e8d485f41e597911886d2cd');
   });
 });
 

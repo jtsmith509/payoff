@@ -2,11 +2,12 @@
  * Towns with tastes in the week (I418): each town judges the card it saw — who worked, who won, how many promos ran —
  * and its popularity moves by that and by nothing else. A world without the rules plays exactly as before.
  */
+import { expectReplay } from './fixtures/replay';
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, TASTE, createDraftWorld, draftContracts, generateDraftPool, officeDraft, pairKey,
-  rankOf, ringStyleOf, tastePoints, tasteScore, tasteShare, tick, withTvMarket, worldHash,
+  rankOf, ringStyleOf, tastePoints, tasteScore, tasteShare, tick, withTvMarket,
   type SimEvent, type SimHooks, type TasteBout, type TownTaste, type World,
 } from '../src/index';
 
@@ -19,7 +20,6 @@ const draft = (tastes: boolean): World => withTvMarket(createDraftWorld(pool, of
   halls: true, admission: true, finishes: true, feuds: true, promos: true, promoEnds: true, starPowerRules: 'walk-v1', repeatRules: 'rotate-v1', nightRules: 'night-v1',
   ...(tastes ? { townRules: 'tastes-v1' as const } : {}),
 }));
-const bare = (w: World): string => worldHash({ ...w, identity: { ...w.identity, engineVersion: 'x' } } as World);
 /** Every town wanting the same thing, so one card can be read five times. */
 const wanting = (w: World, taste: TownTaste): World => ({ ...w, towns: w.towns.map((t) => ({ ...t, taste })) });
 const run = (w: World, hooks: Partial<SimHooks> = {}) => tick(w, { constants: c, hooks: { ...DEFAULT_HOOKS, ...hooks } });
@@ -123,7 +123,7 @@ describe('a week in towns with tastes', () => {
       const r = run(w);
       for (const t of r.summary.towns) expect(t).not.toHaveProperty('taste');
       w = r.world;
-      if (BEFORE[k]) expect(bare(w)).toBe(BEFORE[k]);
+      if (BEFORE[k]) expectReplay({ ...w, identity: { ...w.identity, engineVersion: 'x' } }, BEFORE[k]);
     }
   });
 });

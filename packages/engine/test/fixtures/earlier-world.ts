@@ -1,4 +1,4 @@
-import { type World, worldHash } from '../../src';
+import type { World } from '../../src';
 
 /** I383. Compare a completed simulation with records from before the rename.
  * Only for these standard starts, write the home names and profile field order as recorded.
@@ -13,7 +13,3 @@ export function earlierWorldJSON(w: Omit<World, 'identity'>): string {
   }
   return JSON.stringify(saved).replaceAll('Port Quinlan', 'Harbor City').replaceAll('Tidewater Circuit', 'Harbor Circuit').replaceAll('PQW', 'HCW');
 }
-
-/** These recordings omit the engine identity, which changes each release. */
-export const earlierWorldHash = (w: Omit<World, 'identity'>): string =>
-  worldHash(JSON.parse(earlierWorldJSON(w)) as World);
