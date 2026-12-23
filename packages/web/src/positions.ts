@@ -30,7 +30,7 @@ export interface Position {
 export const POSITIONS: readonly Position[] = [
   {
     id: 'c6-w14', title: 'Channel 6, week 14: the first broadcast', scenarioId: CHANNEL_SIX.id, seed: 2, difficulty: 'standard', week: CHANNEL_SIX.pilotWeek, stop: 'broadcast',
-    question: 'Before you confirm: would you air the decisive semi-main or the unresolved main event, and why?',
+    question: 'Before you confirm: what would you use tonight\'s broadcast for, and why?',
   },
   {
     id: 'c6-w26', title: 'Channel 6, week 26: the renewal broadcast', scenarioId: CHANNEL_SIX.id, seed: 2, difficulty: 'standard', week: CHANNEL_SIX.decideWeek, stop: 'broadcast',

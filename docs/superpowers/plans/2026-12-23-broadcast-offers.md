@@ -479,3 +479,138 @@ export function soldLine(lift: number, people: number, state: 'waiting' | 'atRis
 - Someone missing on the night is a flop, with nothing else changed.
 - The office's own Saturday price goes up one step for a good broadcast and two for one that catches fire, for that Saturday only.
 - The station still counts only the last six broadcasts of a season, as it does today, so the first seven are free to spend. Task 7 measures whether that makes those weeks too easy, and brings it to you if so.
+
+## Decisions made while building
+
+Each one is a call the design or the plan left open, with what it costs to change. The reviewer read them all.
+
+**Before Task 1**
+
+- AirWhy lives in broadcast-offers.ts — session, hooks and the booker all need it — costs a moved type if wrong.
+- NEW_GAME.tvRules and the saved `air`/`moment` answers go in with Task 8; 11 keeps Channel 6, refusing an unknown value, versions, help and the acceptance runs — the checks can't run otherwise — costs nothing outside this branch.
+
+**Task 2**
+
+- A match's read is mean m + spread*SHARE*(mid-MID)/SD and width sqrt(1-SHARE^2+(SHARE*s/SD)^2), not the brief's sqrt(1+doubt^2) — the brief's would double-count and miss "8 in 10"; a test draws 60,000 nights against it — costs one formula if wrong.
+- Talk is the wrestler's Talk grade alone (storytelling), not talkOf's mix with hidden charisma — the office only estimates Talk — costs a retune.
+- View gains presence and talkDoubt (how far off the Talk read could be), only under tvRules with a deal — the odds need the doubt — costs one field.
+- `hates` sits on the option, not the offer; `show` carries wanted and seats — swapping names changes who hates it, and the page needs the seats — costs a page lookup.
+- ReadOption takes the offer ({reason, show?, townId?}) instead of the bare reason — the signal and the town's taste depend on it — costs a signature.
+- A newcomer booked to lose is offered as an interview, never as the match — nobody is made by losing — costs one condition.
+- A named town the card can't serve gets no offer (no fallback to another town); a town that loves action never comes up — literal spec — costs one filter.
+- "a big show within five weeks" is always true on this calendar, so the feud offer has no such filter — costs nothing now.
+- Shared rules (shiftsOf, spreadOf, sizesOf, knownOn, AirFacts, AirFact, AirShow, SHIFT.TASTE) live in sim/broadcast.ts so the card and the night use the same ones — costs a move.
+- Road matches read low (most marks -1 to -2 on seeds 7 and 21, flops 60-98%) with MATCH.MID 3.1 / SD .6 — left for Task 7, which tunes AIR — the audience offer is nearly always a flop until then.
+
+**Task 3**
+
+- `wanted` is worked back from the halls' own books (ai/books.ts, shared by the two price forecasts), uncapped, at this week's prices; a hall with no books yet is left out — the office never sees true demand — costs a rougher read in a town's first weeks.
+- `EpisodeOffer.cooled` records the towns that hate what went out and what it cost there; `EpisodeOffer.voices` keeps each speaker's talk and Presence — recognition is replayed from saved episodes — costs a few bytes a week.
+- FreezeTv takes a fifth argument for the offers' rules; AirNight gains `taste`, read from the bout as wrestled — costs a signature.
+- Heat moves only for a pair with a running feud, between 1 and the most those two can draw (heatMoved) — as the card says; an uncapped gain would pass the game's own limit — costs a little of a fire result on a feud at its peak.
+- A lift counts on a night only if the two named are both in the same match there as wrestled; a road or Saturday show this week that they miss is `lost`, with no tickets and no `want` — costs one flag the page must word.
+- `tickets` for a match given away can be negative; it adds up every later night that week — costs a minus sign on the page.
+- A match's winner gets a tenth of the Star Power size, never a loss; the new star's jump isn't explained by a match (crowd week) — costs one line of the Courier.
+- Somebody hurt in the ring that night, before their interview, counts as missing — costs an unlucky flop now and then.
+- Main.ts treats an `air` decision as the broadcast step with a one-line note until Task 8 draws the desk — no career has the rule yet — costs nothing.
+
+**Task 4**
+
+- A match given away costs the next big Saturday a tenth by the strength of the signal in that Saturday's town, and that Saturday can be the same week's — the towns that couldn't see it lost nothing — costs one more read of the calendar.
+- A pair seen free more than once before a Saturday counts once, at its worst; different pairs add up — "a tenth" is per match — costs up to 30% on a Saturday whose three matches were all on the air; Task 7 measures it.
+- The hook returns `at(lift)` in place of `bare`, so each broadcast's row gets the tickets it alone sold when more than one counts that night — costs a function on the result.
+- Shows and the Saturday record keep `air`, the lift that night, and the office's forecasts take it out — else one good broadcast would inflate a town's next forecast — costs one number on lifted shows; price-forecast.ts and saturday-forecast.ts needed no change, both read demandBehind.
+- The bump is taken back out of the promotion's Saturday price at the week's end, not at the next Saturday — "that Saturday only" — costs nothing.
+- A town with no Saturday on record charges the standing price (or the road's) plus the bump — the promised crowd is there either way — costs a step on thin evidence.
+- OwnerView.sold is the promise net of the same match already given away; nothing under zero — the office charges for what's really coming — costs nothing.
+- The booker sets aside a hotter feud's match that week if it needs one of the two, books the promise as a plain match if their feud has ended, and says so in his note — a promise on the air comes first — costs that other feud a week.
+- Waiting passes to a new station's deal (offerFor, networkDeal) — "waiting stays after the deal ends" — costs nothing.
+
+**Task 5**
+
+- The hook and the decision also carry the whole offer, not just its reason — the page has to name the show it stopped on — costs nothing.
+- "never on the first broadcast of a career" is read off the station's own list of broadcasts, so a new station's first show doesn't stop for one either — a first night is a first night — costs one question.
+- An answer that isn't bold or safe is refused under the key `moment`, and an answer left over on a week that asks nothing is ignored — the page can change the pick after the show has stopped — costs nothing.
+- The page gets a one-line stand-in for the moment until Task 9, as Task 3 did for the pick — costs nothing, no career has the rule yet.
+- Two old test helpers (payroll, tv) now use takeProposal in place of their own copy of it — each new decision had broken both — costs nothing.
+
+**Task 6**
+
+- AirWhy.kind is `station` or the offer's own reason, not the plan's saturday/lead names — the brief for this task says "else the offer's own reason", and the page can word a road show and a Saturday apart from the offer itself — costs a rename in Task 8. `average` is given whenever something has been counted.
+- A viewer point is worth money only while the station's count is short of its number plus the lead he wants; past that, nothing — "above it, he spends the lead". At a flat $40 a point he went for the audience at an average of 23 — costs a wrong pick when the count is close; Task 7 measures it.
+- OfferContext gains `prices` (road, Saturday) and a new `reachesAt` lists every show whose tickets a broadcast moves, with a match given away counted against the big Saturday its feud is heading for — the worth of a ticket needs its price and its hall — costs two fields the page doesn't use.
+- He compares each offer at its first option, the booker's own — so what the desk shows first is what he'd take — costs nothing.
+- The hook gets `why` as well — the session was making up a stand-in — costs nothing.
+
+**Task 8**
+
+- Odds also read 1 in 20, 4 in 5 and 9 in 10 — the listed set had nothing for a very safe or a very poor offer — costs three more phrases if wrong
+- Star Power, tickets and town crowds are shown in what the page already counts them in (people who want in, with the seats as a mark; people a night, by the town page's rule, uncapped) — a share means nothing to a player — costs a wording change
+- Champion's rows say "What it's for", "It could change" or "No change", and keep a feud's grade and a wrestler's Star Power as the rest of the page shows them — no range, odds or reason — costs one line of code to hide the rows
+- The open offer's story is written twice, beside the set and on its card, and CSS shows one — a phone has no room beside the set — costs a few hundred bytes a render
+- Consider for TV opens the desk on that match when an offer has it, and handing off still keeps the booker's pick — as the older desk does — costs nothing saved
+- NEW_GAME.tvRules, the save's refusal of an unknown value and the saved desk go in with this task, not Task 11 — the page's checks need a real new career — Task 11 still switches Channel 6
+- The week button says the week runs when the kept pick still fits the changed cards, and "Broadcast next" when it will be asked again — it said "Broadcast next" and then ran — costs one more week step while the cards are being changed
+- Swap names sits under the names it swaps, only on the open offer (the spec's words; the sketch had it on all five) — costs one condition to show on all
+
+**Task 9**
+
+- Talk is told only when its letter changed, TV Presence when its letters changed or became exact — saying the same grade every week is noise — costs a condition to loosen.
+- The result and the live moment live in screens/broadcast-desk.ts beside the desk, and ahead.ts needed no change — one file draws the set — costs nothing.
+- LeanText and lessonLine take a few more arguments than the plan lists, and the engine gains officeTalk(world, id) — the page's grades are the owner's estimates, and the lean must quote the letter the page shows — costs nothing.
+- WeekTv gains `late`, the earlier broadcasts whose Saturday came this week — without it a sold Saturday never says what it sold — costs one optional saved field.
+- The picture of the couple at home is skipped under the new offers — the set at the top of the result does its job — costs one condition.
+- The office's line with Change is hidden while a live moment waits — it repeated "On the air" and pushed the second answer off a phone — costs one condition.
+- A sold Saturday the hall would have filled anyway says so the week after — silence read as a bug — costs one line of words.
+- The page grew 60 KB against the 45 KB budget (2,883,246 bytes, still under 3 MiB) — the desk, the result and ten live moments are mostly words and styles — costs a trim before Task 11 if the living market needs the room.
+
+**Task 10**
+
+- The Books' module is `air-books.ts` (`airBooks`, `seasonTotals`, `hopedText`, `gotText`, `totalText`), not `airRows` — `screens/broadcast-desk.ts` already exports an `airRows` with another meaning — cost if wrong: a rename.
+- `seasonTotals` takes the shown rows, not episodes, and each row's result is rounded as it's read — the totals then add up to the rows on the page by construction — cost: a total can differ from the exact sum by under a unit.
+- A show's result in the Books is tickets sold, not "want in" — tickets are what came of it; "Still to come" until its Saturday — cost: hoped for (people who want in) and what it did (tickets) are different counts, both named.
+- `soldLine(people | null)` takes the number only; the lost case is already said by Task 9's `ticketText` — cost: none.
+- A promise with the match still on the card under the main event says "You told them X and Y would settle it in the main event. Anywhere else, the extra crowd stays home." — the brief's words would read wrong with the match in plain sight; the brief's stay for a card without it — cost: one more line to keep.
+- The warning also shows beside the week button and on Saturday's review, as the finish warnings do, and in the main event's call when another pair is chosen — "before a Saturday card is approved" is true in all four places — cost: small.
+- Saturday's forecast counts the sold crowd only while the card has the match last — cost: none; it reads what the engine will do.
+- Check 1092 sets the saved result to "good" and then "fire" instead of finding a seed — Task 7 will move the odds, and the page reads the saved result — cost: a real one is covered by the engine's tests, not this check.
+
+**Merge**
+
+- The two recorded world hashes in broadcast-week.test.ts moved to release-next's values — five careers hash the same with and without this branch — if wrong, a change to old careers would hide behind the new value.
+- Play ahead's pause for money or roster also names the station's date — the next press used to air the first broadcast unseen — costs one more sentence in that stop. Tests: types 0, lint 0, web 2180, engine 1958 + 1 rerecorded, cli/constants/media 200, browser 1080-1089, 1092, 970-975, 1210 pass; page 2,940,549 bytes before the fix.
+
+**Task 7**
+
+- The harness forks its own workers instead of a --shard flag — the living-market pattern — cost: none.
+- Two extra plans, never and today — the limits name them — cost: none.
+- A breakout opens the year in the roster's bottom half and reaches the top three — the design names none — cost: a looser line would count more.
+- The reader values keeping the station at $10,000 a season — cost: another figure moves how often it plays safe.
+- GIVEAWAY doubled and FEWER one less, PICK.WORTH.power 2, a dearer Saturday counted in dollars — measured — cost: retune.
+- SIZES kept; Star Power gains of 4–5x still didn't pay within a year — cost: "make a star" stays a long bet.
+- The fee left alone; it barely moves the year's cash — cost: the cash limit is missed.
+- Channel 6 keeps its goals, no new layer — no September bar brings the booker back without taking the season from a good player — cost: the booker wins 31%, not 22%.
+- Week time 12% over (1.4 ms), against 2% — repeated work removed, the rest is the offers themselves — cost: none a player can see; to the owner.
+
+**Task 11**
+
+- StartChannelSix takes tvRules and the page turns it on — cost: none.
+- The couple-at-home picture shows only in older careers and the Television Bids — cost: one picture seen less.
+- AppearedWeeks counts an hour's second bout — a bug found on the way — cost: none.
+
+**Merge**
+
+- The two selector lists in smoke.cjs take both sides' entries, less the two release-next removed — cost: none.
+
+**Final**
+
+- The design's miss on the time a week takes counts from 11.8 to 13.2 ms before Version 321, which gives back about 13.6% of the whole week — kept as a miss, told to the owner — costs nothing to undo.
+- The variety test in broadcast-pick.test.ts reads each week with what was really on before it, not one invented history — with the false road tickets gone, the invented one led to one answer; real weeks still split between a feud and a show — costs a weaker test if the booker narrows later.
+- The tester's question for Channel 6 week 14 now asks what they'd use the broadcast for — the old one named two matches the new desk doesn't pit against each other — costs one line of words.
+- Check 293 reads both Books tables from one career, the older by taking the offers out of the save — the older table, with its Net column, still serves careers under way — costs nothing.
+
+**Small gaps left for later**
+
+- Play ahead can land on the week of the first broadcast and say only "Stopped at [week]"; December's budget stop has the same gap.
+- Play ahead stops with "something needs your attention" when a kept broadcast answer no longer fits the cards, where the office alone would drop it and carry on.
+- an office playing by itself may release somebody it sold a Saturday on.

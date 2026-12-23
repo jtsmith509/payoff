@@ -165,6 +165,16 @@ describe('what the office charges for it', () => {
     expect(plain.world.promotion!.saturdayHouses![town]!.at(-1)).not.toHaveProperty('bump');
   });
 
+  it('charges nothing for a promise that can’t be kept', () => {
+    const [a] = pair, away = (w: World): World => ({ ...w, wrestlers: { ...w.wrestlers, [a]: { ...w.wrestlers[a]!, status: 'suspended', suspendedWeeksLeft: 2 } } });
+    const gone = (w: World): World => ({ ...w, promotion: { ...w.promotion!, roster: w.promotion!.roster.filter((id) => id !== a) } });
+    for (const without of [away, gone]) {
+      const r = run(without(holding(sold, { ...waiting, lift: 0.12 }))), plain = run(without(holding(sold)));
+      expect(saturday(r).price).toBe(saturday(plain).price);
+      expect(row(r.world).lost).toBe(true);
+    }
+  });
+
   it('counts what the dearer seats brought in, in a hall that would have filled anyway', () => {
     const full = (w: World): World => ({ ...w, towns: w.towns.map((t) => (t.id === 'T-A' ? { ...t, capacity: 1000 } : t)) });
     const r = run(full(holding(sold, { ...waiting, lift: 0.12 }))), plain = run(full(holding(sold)));

@@ -5,7 +5,7 @@ import { cents, type Cents } from '../core/money';
 import { assertFinite, clamp } from '../core/numeric';
 import { RngStream, openStreams, seedKeyedStream, seedIndexedStream, snapshotStreams } from '../core/rng';
 import { committedPoints, offerablePoints, counterDraw, counterChance, counterGap, counterPoints, counterProblem, dealFor, isShort, judgedWorth, jumpedForMoney, jumpOffice, marketOf, moodOf, nextSigning, payrollOf, shortfall, underpayPull, worthOf, type RenewalAnswer } from '../econ/payroll';
-import { RAISE_CLEAR_WEEKS, nextSaturdayHouses, nextSaturdayPrice, officeSaturday, renewalPolicy, renewalRoom, saturdayBump, seedSaturdayHouses } from '../ai/owner';
+import { RAISE_CLEAR_WEEKS, nextSaturdayHouses, renewalPolicy, renewalRoom, seedSaturdayHouses, soldExtra } from '../ai/owner';
 import { showRevenue, payoffDialForArchetype, payoffPool, splitPayoffs, gatePayoff, type PayoffRecipient, rent, hallFee, travel, production, retainer, staffSalaries, promotionSpend, overhead, isValidPrice, payoffPct as payoffPctOf } from '../econ/settlement';
 import { MEETINGS_KEPT, divisionOf } from '../model/types';
 import type { AllocationShare, Card, Division, SegmentBooking, EventBudget, FinishType, MatchBooking, MatchOutcome, Character, PastProspect, PhaseChoices, PoolEntry, Promotion, Relationship, ShowRecord, Town, WeekCards, Weekday, WeekRecord, WrestlerState, WrestlerStatus, YearRecord, YearToDate } from '../model/types';
@@ -565,8 +565,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
     ...(world.admission ? { admission: world.admission, ...(promo0.saturdayPrice !== undefined ? { saturdayPrice: promo0.saturdayPrice } : {}),
       ...(promo0.saturdayBy ? { saturdayBy: promo0.saturdayBy } : {}),
       ...((n) => (n ? ((t) => ({ saturdayTown: t, ...((h) => (h ? { saturdayHouses: h } : {}))((promo0.saturdayHouses ?? seedSaturdayHouses(world.history))[t]) }))(townAtIndex(world, n.townIndex)!.id) : {}))(weekNights(cal).find((n) => n.card === 'big')) } : {}),
-    // A Saturday sold on the air (I439): what waits for it, if the two it named meet.
-    ...((lift) => (lift > 0 ? { sold: lift } : {}))(((pair) => (pair ? saturdayAir(tv0!.waiting, cal.week, [{ wrestlers: pair }]).lift : 0))(soldFor(tv0, cal.week))),
+    // A Saturday sold on the air (I439): what waits for it, if the two it named can meet.
+    ...((lift) => (lift > 0 ? { sold: lift } : {}))(((pair) => (pair?.every((id) => roster.includes(id) && w(id).status === 'active') ? saturdayAir(tv0!.waiting, cal.week, [{ wrestlers: pair }]).lift : 0))(soldFor(tv0, cal.week))),
     ...(rosterStyleOf(world) ? { rosterStyle: rosterStyleOf(world)! } : {}),
     // The opening allowance (D135), while signings draw on it: what's left and what each prospect would charge.
     ...(allowance0 ? { allowance: Object.freeze({ left: allowance0.left, charges: Object.freeze(Object.fromEntries(talentPool.map((e) => [e.id, chargeFor(w(e.id), allowance0)]))) }) } : {}),
@@ -775,8 +775,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     saturdayBy = decisions.saturdayBy ?? 'owner';
   }
   // A Saturday sold on the air (I439): what's in the office's own price for it.
-  const soldPrice = world.admission && ownerView.sold !== undefined && officeSaturday({ ...(saturdayPrice !== undefined ? { saturdayPrice } : {}), ...(saturdayBy ? { saturdayBy } : {}) }) ? nextSaturdayPrice(ownerView, ticketPrice, c) ?? ticketPrice : null;
-  const soldBump = soldPrice !== null && (saturdayPrice ?? ticketPrice) === soldPrice ? saturdayBump(ownerView.sold!, c) : cents(0);
+  const soldBump = soldExtra(ownerView, { ...(saturdayPrice !== undefined ? { saturdayPrice } : {}), ...(saturdayBy ? { saturdayBy } : {}) }, ticketPrice, c);
   if (saturdayPrice !== promo0.saturdayPrice && world.admission) emit('price_change', null, [ownerId], { saturday: true, from: promo0.saturdayPrice ?? null, to: saturdayPrice ?? null });
   // All releases precede signings. Check the combined commitments only once, after raises replace old deals.
   const rosterChanges = (first: string | null, rest: readonly string[] = []): string[] => {

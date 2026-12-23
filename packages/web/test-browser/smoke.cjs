@@ -8768,11 +8768,11 @@ async function webkitOffice(browser) {
     await page.waitForSelector('#test-banner', { timeout: 120000 });
     const test = await page.evaluate(() => ({
       banner: document.querySelector('#test-banner')?.textContent ?? '', week: document.querySelector('#mast-week')?.textContent ?? '',
-      desk: !!document.querySelector('#broadcast-air'), outs: [...document.querySelectorAll('.bc-option .bc-o-outlook')].map((e) => e.textContent),
+      desk: !!document.querySelector('#broadcast-air'),
       keys: Object.keys(localStorage).filter((k) => k.startsWith('payoff-test-')), focus: document.activeElement?.id ?? '',
     }));
     await deskOpen(page);
-    Object.assign(test, await page.evaluate(() => ({ desk: !!document.querySelector('#broadcast-air'), outs: [...document.querySelectorAll('.bc-option .bc-o-outlook')].map((e) => e.textContent) })));
+    Object.assign(test, await page.evaluate(() => ({ desk: !!document.querySelector('#broadcast-air'), offers: document.querySelectorAll('.ad-offer').length })));
     const ownDuring = await page.evaluate(() => localStorage.getItem('payoff-road-to-december'));
     await page.click('#test-leave');
     await page.waitForSelector('#new-game');
@@ -8788,8 +8788,8 @@ async function webkitOffice(browser) {
     await deskOpen(page);
     const resumed = await page.evaluate(() => ({ week: document.querySelector('#mast-week')?.textContent ?? '', desk: !!document.querySelector('#broadcast-air') }));
     check(/^Build \d+\.\d+\.\d+ · ([0-9a-f]{7}|local)$/.test(stamp)
-      && /^Playtest · Channel 6, week 14: the first broadcast/.test(test.banner) && /decisive semi-main or the unresolved main event/.test(test.banner) && /your own game is untouched/.test(test.banner)
-      && test.week === '14' && test.desk && test.outs.length >= 2 && test.outs.every((o) => /^Audience about [\d.]+/.test(o)) && test.keys.length === 1 && test.focus === 'test-banner'
+      && /^Playtest · Channel 6, week 14: the first broadcast/.test(test.banner) && /what would you use tonight's broadcast for/.test(test.banner) && /your own game is untouched/.test(test.banner)
+      && test.week === '14' && test.desk && test.offers >= 2 && test.keys.length === 1 && test.focus === 'test-banner'
       && ownDuring === ownBefore && back.resume === 'Resume' && back.cont && ownWeek === '40' && resumed.week === '14' && resumed.desk && errors.length === 0,
       `Playtests: Channel 6's first broadcast prepared under its own save, the player's game untouched, resumed where it was left (${JSON.stringify({ stamp, test, same: ownDuring === ownBefore, back, ownWeek, resumed, errors })})`);
     await ctx.close();
@@ -8876,7 +8876,7 @@ async function webkitOffice(browser) {
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => !document.querySelector('#feedback-dialog'));
     check(/A report you send goes to the developer/.test(title.privacy) && !title.mailto
-      && form.focus === 'feedback-text' && /decisive semi-main/.test(form.question) && /Channel 6/.test(form.ctx) && /week 14/.test(form.ctx) && /home\/broadcast/.test(form.ctx) && /playtest c6-w14/.test(form.ctx) && /^Sent with: build \d+\.\d+\.\d+ · /.test(form.ctx)
+      && form.focus === 'feedback-text' && /what would you use tonight's broadcast for/.test(form.question) && /Channel 6/.test(form.ctx) && /week 14/.test(form.ctx) && /home\/broadcast/.test(form.ctx) && /playtest c6-w14/.test(form.ctx) && /^Sent with: build \d+\.\d+\.\d+ · /.test(form.ctx)
       && form.attach === true && form.sendOff === true
       && !!report && /application\/json/.test(report.type) && report.body.assignment === 'c6-w14' && report.body.week === 14 && report.body.scenario === 'channel-6' && report.body.screen === 'home/broadcast'
       && /^Before you confirm[\s\S]*\n\nThe semi-main: it settles something tonight\.$/.test(report.body.text) && typeof report.body.save === 'string' && report.body.save.length > 1000 && typeof report.body.seed === 'number'
@@ -19443,17 +19443,30 @@ async function webkitOffice(browser) {
     check(ok, `the occupancy table filters by town, sorts and shows the latest 10 (${JSON.stringify(out)})`);
   }
   // 293. The TV ledgers as long lists (Version 228): Channel 6 at week 38, the deal's table has a Sort picker (Newest,
-  // Audience, Net) over its latest 10 broadcasts, a count and "Show all N"; the deal's money line counts every broadcast
+  // Audience; a career from before the offers, I439, has Net too) over its latest 10 broadcasts, a count and "Show all N"; the deal's money line counts every broadcast
   // whatever the list shows. At 320 px the Week column folds into a line above what aired, and the table fits. The
   // archive, when there is one, has its own picker, a Station picker only when it holds more than one station, and its
   // own money line unchanged.
   {
-    const out = {};
-    const { ctx, page, errors } = await fresh(browser);
+    const { ctx, page, errors } = await fresh(browser), outs = {};
     await page.setViewportSize({ width: 390, height: 844 });
     await page.click('#playtests summary');
     await page.click('#playtest-open-c6-w38');
     await page.waitForSelector('#test-banner', { timeout: 240000 });
+    const older = await page.evaluate(() => {
+      const raw = localStorage.getItem(Object.keys(localStorage).find((k) => k.startsWith('payoff-test-')));
+      return JSON.parse(raw.startsWith('{') ? raw : window.__payoffExpand(window.__payoffUnpack(raw.slice(raw.indexOf('\n') + 1))));
+    });
+    for (const kind of ['offers', 'older']) {
+    const out = outs[kind] = {};
+    if (kind === 'older') {
+      delete older.world.tvRules;
+      for (const e of older.world.tv.episodes) delete e.offer;
+      delete older.world.tv.waiting;
+      for (const r of older.reports ?? []) if (r.tv) delete r.tv.offer;
+      await page.setViewportSize({ width: 390, height: 844 });
+      await marketPosition(page, older);
+    }
     await page.click('#tab-books');
     await page.waitForSelector('#tv-table', { timeout: 10000 });
     const read = (id) => page.evaluate((id) => ({
@@ -19468,8 +19481,7 @@ async function webkitOffice(browser) {
     await page.selectOption('#tv-table-sort', 'audience');
     const aud = await read('tv-table');
     out.audience = { down: down(aud.rows.map((r) => r.aud)), focus: aud.focus };
-    await page.selectOption('#tv-table-sort', 'net');
-    out.net = down((await read('tv-table')).rows.map((r) => r.net));
+    if (kind === 'older') { await page.selectOption('#tv-table-sort', 'net'); out.net = down((await read('tv-table')).rows.map((r) => r.net)); }
     await page.selectOption('#tv-table-sort', 'newest');
     const total = Number(first.more?.match(/\d+/)?.[0] ?? 0);
     if (first.more) await page.click('#tv-table-more');
@@ -19500,15 +19512,16 @@ async function webkitOffice(browser) {
     };
     out.w320 = await fit(320);
     out.w1440 = await fit(1440);
-    out.errors = errors; await ctx.close();
-    const ok = out.sorts === 'Newest,Audience,Net' && !out.group && out.deal > 10
+    out.ok = out.sorts === (kind === 'older' ? 'Newest,Audience,Net' : 'Newest,Audience') && !out.group && out.deal > 10
       && out.first.n === 10 && out.first.more === `Show all ${out.deal}` && out.first.count === `Showing 10 of ${out.deal} broadcasts.` && out.first.newest
-      && out.audience.down && out.audience.focus === 'tv-table-sort' && out.net
+      && out.audience.down && out.audience.focus === 'tv-table-sort' && out.net === (kind === 'older' ? true : undefined)
       && out.all.n === out.deal && out.all.more === null && out.all.count === `Showing all ${out.deal} broadcasts.` && out.money
       && (!out.archive || (out.archive.sort && out.archive.group === (out.archive.stations > 1) && out.archive.money))
       && !out.w320.weekCol && !out.w320.head && out.w320.line !== '' && out.w320.first && out.w320.fits && out.w320.page
-      && out.w1440.weekCol && out.w1440.line === '' && out.w1440.fits && errors.length === 0;
-    check(ok, `the TV ledgers sort and show the latest 10 broadcasts (${JSON.stringify(out)})`);
+      && out.w1440.weekCol && out.w1440.line === '' && out.w1440.fits;
+    }
+    await ctx.close();
+    check(outs.offers.ok && outs.older.ok && errors.length === 0, `the TV ledgers sort and show the latest 10 broadcasts (${JSON.stringify({ outs, errors })})`);
   }
   // 294. Every Books ledger fits from 320 px (Version 228). On Road at the year's end (a town's history open, the
   // occupancy table open) and on Channel 6 at week 38 (Who draws where, the TV tables), from phones through tablets
@@ -32693,6 +32706,30 @@ async function webkitOffice(browser) {
     deployment = null;
   }
 
+  // 1093. The office's dearer Saturday (I439): taken as it stands, the price has the broadcast's step in it, so a card that
+  // breaks the promise is told the step stays. With the match back, nothing.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await toBroadcast(page);
+    await airWeek(page, 'feud'); await nextAir(page);
+    await airWeek(page, 'star'); await nextAir(page);
+    await airWeek(page, 'show');
+    // Sold hard enough to be worth a dearer night.
+    const strong = await saved(page), sold = strong.world.tv.waiting.find((w) => w.kind === 'sold'); sold.lift = 0.2;
+    const step = Math.round((1.5 * Math.log1p(sold.lift)) / 0.8 / 0.25) * 25;
+    await marketPosition(page, strong);
+    await page.click('#results-continue'); await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+    await takeRenewals(page); await toWeek(page); await page.toStep('#call-lock'); await takeCall(page);
+    const s = await saved(page), main = s.answers.cards?.big?.matches.at(-1) ?? s.draft.value.big.matches.at(-1);
+    const t = { kept: await wordsAt(page, '#sold-warning') };
+    await page.click(`#big-${main.id}-down`);
+    t.broken = await wordsAt(page, '#sold-warning');
+    await page.click(`#big-${main.id}-up`);
+    t.back = await wordsAt(page, '#sold-warning');
+    await ctx.close();
+    check(step > 0 && !t.kept && !t.back && t.broken?.endsWith(`the extra crowd stays home, and Saturday still costs ${step < 100 ? `${step}¢` : `$${(step / 100).toFixed(2)}`} more.`) && !errors.length,
+      `the office's dearer Saturday: lift ${sold.lift.toFixed(3)}, step ${step}: ${JSON.stringify(t)}${errors.length ? ` errors: ${errors[0]}` : ''}`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

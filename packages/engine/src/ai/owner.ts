@@ -205,6 +205,12 @@ export function saturdayBump(lift: number, c: Pick<Constants, 'PRICE_REF' | 'LAM
   return cents(Math.max(0, Math.round((c.PRICE_REF * Math.log1p(lift)) / c.LAMBDA / c.PRICE_STEP)) * toCents(c.PRICE_STEP));
 }
 
+/** How much of the week's Saturday price is there for a broadcast (I439): the office's step, while the price is its own. `set` is the price as the week has it. */
+export function soldExtra(view: Pick<OwnerView, 'calendar' | 'admission' | 'saturdayPrice' | 'saturdayHouses' | 'saturdayBy' | 'sold'>, set: Pick<OwnerView, 'saturdayPrice' | 'saturdayBy'>, road: Cents, c: Constants): Cents {
+  if (!view.admission || view.sold === undefined || !officeSaturday(set)) return cents(0);
+  return (set.saturdayPrice ?? road) === (nextSaturdayPrice(view, road, c) ?? road) ? saturdayBump(view.sold, c) : cents(0);
+}
+
 /** Whether Saturday's price is the office's to set: never set, or last set by the office (an older world's price is the owner's). */
 export const officeSaturday = (v: Pick<OwnerView, 'saturdayPrice' | 'saturdayBy'>): boolean => v.saturdayBy === 'office' || (v.saturdayBy === undefined && v.saturdayPrice === undefined);
 

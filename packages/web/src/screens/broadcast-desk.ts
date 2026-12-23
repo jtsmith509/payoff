@@ -65,7 +65,7 @@ export function airRows(o: AirOffer, x: AirOption, i: AirRowsInput): RangeBar[] 
     label, ...(note ? { note } : {}), scale, zero, ...(mark !== undefined ? { mark } : {}), main,
     ...(range && !hard ? { range } : {}), value: !range ? NO_CHANGE : hard ? (main ? 'What it’s for' : 'It could change') : value!,
   });
-  const own = x.read.range, { heat: alsoHeat, power: alsoPower, want: alsoWant } = x.also;
+  const own = x.read.range, { heat: alsoHeat, power: alsoPower, want: alsoWant, saturday } = x.also;
   const heat = o.reason === 'feud' ? own : alsoHeat, power = o.reason === 'star' ? own : alsoPower;
   const rows = [row(o.reason === 'audience', 'Audience', `${i.station} wants ${i.need.toFixed(1)}`, SCALE.audience, i.need, x.read.audience, rangeText('audience', x.read.audience, i.level))];
 
@@ -80,7 +80,8 @@ export function airRows(o: AirOffer, x: AirOption, i: AirRowsInput): RangeBar[] 
     rows.push(row(true, 'People who want in', `${wanted.toLocaleString('en-US')} now, ${seats.toLocaleString('en-US')} seats`, showScale(wanted, seats, people[1]), wanted, people, rangeText('want', [people[0] - wanted, people[1] - wanted], i.level), seats));
   } else {
     const pct = (v: number) => `${signed(v * 100)}%`;
-    rows.push(row(false, 'Tickets', alsoWant ? 'To see them again this week' : null, SCALE.want, 0, alsoWant, alsoWant ? (pct(alsoWant[0]) === pct(alsoWant[1]) ? pct(alsoWant[0]) : `${pct(alsoWant[0])} to ${pct(alsoWant[1])}`) : null));
+    const moved = alsoWant ?? saturday, when = alsoWant ? (o.reason === 'feud' ? 'To see them on Saturday' : 'To see them again this week') : saturday ? 'To see them at the next big Saturday' : null;
+    rows.push(row(false, 'Tickets', when, SCALE.want, 0, moved, moved ? (pct(moved[0]) === pct(moved[1]) ? pct(moved[0]) : `${pct(moved[0])} to ${pct(moved[1])}`) : null));
   }
 
   const t = o.reason === 'town' ? i.town : undefined, people = (by: number) => crowdFrom(t!, t!.usual, by, i.c);

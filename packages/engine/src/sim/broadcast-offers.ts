@@ -46,8 +46,8 @@ export interface AirOption {
   /** The towns in the signal that hate what goes out ("Win over a town"). */
   readonly hates?: readonly string[];
   readonly read: AirRead;
-  /** What it does besides its own measure. */
-  readonly also: Readonly<Partial<Record<Exclude<AirMeasure, 'audience'>, Range>>>;
+  /** What it does besides its own measure. `saturday`: what a match somebody wins free costs the next big Saturday they'd meet at. */
+  readonly also: Readonly<Partial<Record<Exclude<AirMeasure, 'audience'> | 'saturday', Range>>>;
   /** What moved the chances, biggest first, and which way. */
   readonly why: readonly { readonly fact: AirFact; readonly up: boolean }[];
 }
@@ -210,26 +210,36 @@ export interface AirReach {
   readonly ahead: boolean;
 }
 
+/** The next big Saturday these two are expected to meet at, soon enough to remember: this week's if they're on its card, or the next if their feud is running. */
+function nextBig(ctx: OfferContext, [a, b]: readonly string[]): { in_: number; n: ReturnType<typeof weekNights>[number] } | null {
+  const { week } = ctx.calendar;
+  for (let in_ = week; in_ <= week + AIR.GIVEAWAY.WEEKS; in_++) {
+    const n = weekNights(calendarWeek(in_, ctx.saturdays)).find((x) => x.card === 'big');
+    if (n) return (in_ === week ? met(ctx.big, [a!, b!]) : rivals(ctx, a!, b!)) ? { in_, n } : null;
+  }
+  return null;
+}
+/** Later nights this week whose tickets it moves (`airLiftOn`): a feud sells the big Saturday the two are on, and a match seen free loses the road's. */
+const ticketNights = (ctx: OfferContext, d: Draft) => later(ctx).filter((n) => (d.form === 'match' ? n.card === 'loop' && met(ctx.card, d.names) : n.card === 'big' && met(ctx.big, d.names)));
+
 /**
- * Every show whose tickets a broadcast would move: the one it sells, or this week's later shows where the two meet. A
- * match somebody wins on the air also costs the next big Saturday they'd meet at: this week's card if they're on it, or
- * the next one if their feud is running.
+ * Every show whose tickets a broadcast would move: the one it sells, the big Saturday a feud's two are on that week, or
+ * the later road shows of a match seen free. A match somebody wins on the air also costs the next big Saturday they'd
+ * meet at.
  */
 export function reachesAt(ctx: OfferContext, subject: Subject, d: Draft): readonly AirReach[] {
-  const { week } = ctx.calendar, { ROAD, BIG, WEEKS } = AIR.GIVEAWAY, { show } = subject;
+  const { week } = ctx.calendar, { ROAD, BIG } = AIR.GIVEAWAY, { show } = subject;
   const at = (n: { day: string; card: 'loop' | 'big' }, town: Town | undefined, in_: number, k = 1): AirReach[] => {
     const share = town ? signalOf(reachOf(ctx, town.id)) * k : 0, wanted = ctx.wanted[`${in_}/${n.day}`] ?? (in_ > week ? town?.capacity : undefined);
     return share > 0 && wanted !== undefined ? [{ wanted, seats: town!.capacity, share, big: n.card === 'big', ahead: in_ > week }] : [];
   };
   if (show) return at({ day: show.day, card: show.big ? 'big' : 'loop' }, ctx.towns.find((t) => t.id === show.townId), show.week).map((s) => ({ ...s, wanted: ctx.wanted[`${show.week}/${show.day}`] ?? show.wanted }));
   if (d.names.length !== 2) return [];
-  if (d.form !== 'match') return later(ctx).filter((n) => met(n.card === 'big' ? ctx.big : ctx.card, d.names)).flatMap((n) => at(n, n.town, week));
-  const next = Array.from({ length: WEEKS + 1 }, (_, k) => ({ in_: week + k, n: weekNights(calendarWeek(week + k, ctx.saturdays)).find((n) => n.card === 'big') })).find((x) => x.n);
-  const there = next && (next.in_ === week ? met(ctx.big, d.names) : rivals(ctx, d.names[0]!, d.names[1]!));
+  const next = d.form === 'match' ? nextBig(ctx, d.names) : null;
   return [
-    ...later(ctx).filter((n) => n.card === 'loop' && met(ctx.card, d.names)).flatMap((n) => at(n, n.town, week)),
+    ...ticketNights(ctx, d).flatMap((n) => at(n, n.town, week)),
     // Seen free, not sold: the office won't charge less for it.
-    ...(there ? at(next.n!, ctx.towns[next.n!.townIndex], next.in_, BIG / ROAD).map((s) => ({ ...s, ahead: false })) : []),
+    ...(next ? at(next.n, ctx.towns[next.n.townIndex], next.in_, BIG / ROAD).map((s) => ({ ...s, ahead: false })) : []),
   ];
 }
 
@@ -245,12 +255,13 @@ function alsoOf(ctx: OfferContext, subject: Subject, d: Draft, read: AirRead): A
   const [low, high] = [-1, 1].map((s) => sizesOf(reason, d.form, read.mean + s * EIGHT_IN_TEN * read.spread, finish)) as [Partial<Record<AirMeasure, number>>, Partial<Record<AirMeasure, number>>];
   const at = (m: AirMeasure, k = 1): Range => range(low[m]! * k, high[m]! * k);
   // Later nights where these two meet: what a grudge sells there, or what a match already seen free loses.
-  const nights = later(ctx).filter((n) => met(n.card === 'big' ? ctx.big : ctx.card, d.names) && (d.form !== 'match' || n.card === 'loop'));
-  const signal = Math.max(0, ...nights.map((n) => signalOf(reachOf(ctx, n.town.id))));
+  const signal = Math.max(0, ...ticketNights(ctx, d).map((n) => signalOf(reachOf(ctx, n.town.id))));
+  const { ROAD, BIG } = AIR.GIVEAWAY, next = d.form === 'match' ? nextBig(ctx, d.names) : null, free = next ? signalOf(reachOf(ctx, ctx.towns[next.n.townIndex]?.id)) : 0;
   return {
     ...(reason !== 'feud' && low.heat !== undefined && rivals(ctx, d.names[0]!, d.names[1] ?? '') ? { heat: at('heat') } : {}),
     ...(reason !== 'star' && low.power !== undefined ? { power: at('power') } : {}),
     ...(reason !== 'show' && low.want !== undefined && signal > 0 ? { want: at('want', signal) } : {}),
+    ...(low.want !== undefined && free > 0 ? { saturday: at('want', (BIG / ROAD) * free) } : {}),
     ...(d.hates?.length ? { popularity: range(-AIR.ALSO.HATED * Math.max(0, read.range[1]), -AIR.ALSO.HATED * Math.max(0, read.range[0])) } : {}),
   };
 }

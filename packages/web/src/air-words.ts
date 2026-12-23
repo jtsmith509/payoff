@@ -120,12 +120,13 @@ export function movedText(x: AirOption, nameOf: Name, level: Difficulty, town: s
 
 /** What else it does, in one line. A town's popularity is told by who hates it instead. */
 export function alsoText(reason: AirReason, x: AirOption, level: Difficulty): string | null {
-  const { heat, power, want } = x.also, pct = (v: number) => `${signed(v * 100)}%`;
+  const { heat, power, want, saturday } = x.also, pct = (v: number) => `${signed(v * 100)}%`, both = ([a, b]: readonly [number, number]) => (pct(a) === pct(b) ? pct(a) : `${pct(a)} to ${pct(b)}`);
   if (level === 'hard') return null;
   const parts = [
     heat ? `feud heat ${rangeText('heat', heat, level)}` : null,
     power ? `Star Power ${rangeText('power', power, level)}` : null,
-    want ? `tickets to see them ${reason === 'feud' ? 'later' : 'again'} this week ${pct(want[0]) === pct(want[1]) ? pct(want[0]) : `${pct(want[0])} to ${pct(want[1])}`}` : null,
+    want ? `tickets to see them ${reason === 'feud' ? 'on Saturday' : 'again this week'} ${both(want)}` : null,
+    saturday ? `${want ? 'and' : 'tickets to see them'} at the next big Saturday ${both(saturday)}` : null,
   ].filter((p): p is string => p !== null);
   return parts.length ? `Also: ${parts.join(', ')}.` : null;
 }
@@ -229,13 +230,18 @@ export function lessonLine(o: EpisodeOffer, stars: number | null, learned: AirLe
   return `${said}${match} Now we know${high && !learned.talk ? ' a little more' : ''}. ${reads}.`;
 }
 
-/** What selling a show came to, once it's run; a Saturday still to come; or a match that never came off. `week` is the week just played. */
-export function ticketText(o: EpisodeOffer, i: Pick<AirSay, 'nameOf' | 'townName'> & { week: number }): string | null {
-  if (!o.show) return null;
+const centsText = (n: number): string => (n < 100 ? `${n}¢` : `$${(n / 100).toFixed(2)}`);
+/** What selling a show came to, once it's run; a Saturday still to come; a match that never came off; or what one seen free cost a later Saturday. `week` is the week just played, and `late` a broadcast before it. */
+export function ticketText(o: EpisodeOffer, i: Pick<AirSay, 'nameOf' | 'townName'> & { week: number; late?: boolean }): string | null {
+  if (!o.show) {
+    // The same week's tickets are with the rest of what it did; a later Saturday's have nowhere else to be told.
+    const n = i.late ? -(o.tickets?.count ?? 0) : 0;
+    return n > 0 ? `People had already seen ${both(o.names, i.nameOf)} for free on television. It cost you ${n.toLocaleString('en-US')} ${n === 1 ? 'ticket' : 'tickets'} on Saturday, about $${Math.round(-o.tickets!.cents / 100).toLocaleString('en-US')}.` : null;
+  }
   const { big, townId, week } = o.show, there = `in ${i.townName(townId)}`;
   if (o.lost) return `${both(o.names, i.nameOf)} never met ${big ? 'on Saturday' : there}, so the extra crowd stayed home.`;
   const dearer = o.tickets?.dearer;
-  if (dearer) return `It let us charge ${dearer < 100 ? `${dearer}¢` : `$${(dearer / 100).toFixed(2)}`} more a seat ${big ? 'on Saturday' : there}, worth $${Math.round(o.tickets!.cents / 100).toLocaleString('en-US')}.`;
+  if (dearer) return `It let us charge ${centsText(dearer)} more a seat ${big ? 'on Saturday' : there}, worth $${Math.round(o.tickets!.cents / 100).toLocaleString('en-US')}.`;
   if (o.tickets?.count) {
     const n = Math.abs(o.tickets.count), up = o.tickets.count > 0, count = `${n.toLocaleString('en-US')} ${n === 1 ? 'ticket' : 'tickets'}`;
     return `It ${up ? 'sold' : 'cost you'} ${count} ${big ? 'for Saturday' : there}, ${up ? 'worth' : 'about'} $${Math.round(Math.abs(o.tickets.cents) / 100).toLocaleString('en-US')}.`;
@@ -252,10 +258,9 @@ export function soldLine(people: number | null): string {
   const n = people === null ? null : people >= 100 ? Math.round(people / 10) * 10 : Math.round(people);
   return `${n === null ? 'More' : n < 10 ? 'A few more' : `About ${n.toLocaleString('en-US')} more`} want in since the broadcast.`;
 }
-/** Before the card is approved without the match a broadcast sold it on, or with it somewhere under the main event. */
-export const promiseText = (pair: readonly string[], nameOf: Name, onCard = false): string => onCard
-  ? `You told them ${both(pair, nameOf)} would settle it in the main event. Anywhere else, the extra crowd stays home.`
-  : `You told them ${both(pair, nameOf)} would settle it. Without that match, the extra crowd stays home.`;
+/** Before the card is approved without the match a broadcast sold it on, or with it somewhere under the main event. `dearer`: what the office added to Saturday's price for it, in cents. */
+export const promiseText = (pair: readonly string[], nameOf: Name, onCard = false, dearer = 0): string =>
+  `You told them ${both(pair, nameOf)} would settle it${onCard ? ' in the main event. Anywhere else' : '. Without that match'}, the extra crowd stays home${dearer > 0 ? `, and Saturday still costs ${centsText(dearer)} more` : ''}.`;
 
 /** For their own page: how somebody caught fire on television, or null for a broadcast that didn't or wasn't about them. */
 export function wentText(o: EpisodeOffer, id: string, station: string, nameOf: Name): string | null {

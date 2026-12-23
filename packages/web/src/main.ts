@@ -26,7 +26,7 @@ import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   DRAFT, DRAFT_POOL_VERSION, ageAt, traitValue, divisionOf, type Division, type Pronouns, heightText, isDraftRecipe, type DraftRecipe, pronounsOf, RING_STYLE_WORDS, styleLine, type ProfileSubject, type ProfileRole, type WrestlerProfile, draftProblem, draftSpend, draftContracts, draftPoints, HALL_OPENING_CASH, type DraftContracts, generateDraftPool, officeDraft, type DraftPool, type DraftTier,
   ENGINE_VERSION, worldHash, careerAllows, FIRST_CHAMPION, VACANT_BELT, THREE_SATURDAYS, TV_BIDS, COUNTER_BAR, givenKey, givenSince, SECOND_BOUT, classicFloorGate, type SaturdayHouse, townAtIndex, type Town, visitorDates, firstChampionCommission, promotionProfile, HOME_TOWN, HOME_PROMOTION, ROAD_TO_DECEMBER, RULESET_VERSION, barsOf, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
-  retainer, hallFee, rent as hallRent, seedSaturdayHouses, nextSaturdayPrice, officeSaturday, calendarWeek as monthlyWeek, calendarOf, checkRecoveryPlan, isEventBudgetWeek, townFinishCost, weekNights, isValidPrice, letterBand, occasionLift, positionLabel,
+  retainer, hallFee, rent as hallRent, seedSaturdayHouses, nextSaturdayPrice, officeSaturday, soldExtra, calendarWeek as monthlyWeek, calendarOf, checkRecoveryPlan, isEventBudgetWeek, townFinishCost, weekNights, isValidPrice, letterBand, occasionLift, positionLabel,
   mainCutChance, cardMinutes, boutDrawEstimate, defaultAllocation, fHype, isMaskedRingName, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutForecast, bookerViewOf, canTurn, likelyHeadliners, heatPath, premisePaidOff, eventAdjustRates, eventWeeks, bookingWarnings, boutsToMatches, priceForecast, drawFactor, buildProblem, cardSizes, completeCard, feudGrade, feudOptions, freshness, heatForecast, keptSegments, promoHeatPart, promoCount, ringMinutes, suggestBout, boutIdeas,
   type BookingWarning, type BoutForecast, type HeatPathWeek, type HeatForecast,
   type AssistCard, type BookerView, type SegmentBooking, type BoutPlan, type Card, type CardFix, type Cents, type Decision, type FinishType, type MatchBooking, type PositionLabel, type OwnerDecisions, type OwnerRosterEntry, type OwnerView, type RecoveryPlan,
@@ -1195,10 +1195,17 @@ function soldNote(v: OwnerView): string | null {
   const week = game!.world.week + 1, show = v.sold && v.calendar.week === week ? game!.world.tv?.episodes.findLast((e) => e.offer?.show?.big && e.offer.show.week === week)?.offer!.show : undefined;
   return show ? soldLine(blind() ? null : show.wanted * v.sold!) : null;
 }
+/** What the office added to this week's Saturday price for the broadcast that sold it, once the price is set. */
+function soldStep(): number {
+  const g = game!, o = g.answers.owner, promo = g.world.promotion, v = lastOwnerView;
+  if (!o || !promo || !v || v.calendar.week !== g.world.week + 1) return 0;
+  const price = o.saturdayPrice === undefined ? promo.saturdayPrice : o.saturdayPrice ?? undefined, by = o.saturdayPrice === undefined ? promo.saturdayBy : o.saturdayBy ?? 'owner';
+  return soldExtra(v, { ...(price !== undefined ? { saturdayPrice: price } : {}), ...(by ? { saturdayBy: by } : {}) }, o.ticketPrice, C);
+}
 /** What a card without the match it was sold on, or with it lower down, gives up. */
 function promiseNote(id: string, tag: 'p' | 'li' = 'p', main?: readonly [string, string]): HTMLElement | null {
   const pair = brokenPromise(main), under = weekCardsNow()?.big?.matches.slice(0, -1);
-  return pair ? h(tag, { class: 'warn-line booking-warn', id }, ic('alert', 12), ` ${promiseText(pair, airNames(pair), !!under?.some((m) => pair.every((x) => m.wrestlers.includes(x))))}`) : null;
+  return pair ? h(tag, { class: 'warn-line booking-warn', id }, ic('alert', 12), ` ${promiseText(pair, airNames(pair), !!under?.some((m) => pair.every((x) => m.wrestlers.includes(x))), soldStep())}`) : null;
 }
 /**
  * Saturday's row (D199; the 0.54.0 review; the text pilot, TEXT-PLAN §3): what the price should draw, at each level's
@@ -6119,7 +6126,7 @@ function feedbackContext(): FeedbackContext {
   const g = game;
   const where = screen !== 'play' ? screen
     : dialogFor ? `${view}/${dialogFor.kind}`
-    : view === 'home' && step?.kind === 'decision' ? `home/${step.decision.kind}` : view;
+    : view === 'home' && step?.kind === 'decision' ? `home/${stepKindOf(step)}` : view;
   return { build: BUILD_STAMP, scenario: g?.scenario.id ?? null, difficulty: g ? level() : null, seed: g?.world.identity.seed ?? null, week: g ? g.world.week + 1 : null, screen: where, assignment: testId };
 }
 const contextLine = (c: FeedbackContext): string => [`build ${c.build}`, c.scenario ? scenarioTitle(c.scenario) ?? c.scenario : null, c.difficulty ? levelName(c.difficulty) : null,
@@ -6269,7 +6276,7 @@ function advancePosition(p: Position, stuck: number): void {
   }
   for (let k = 0; k < 24; k++) {
     afterChange();
-    if (step?.kind !== 'decision' || step.decision.kind === p.stop) break;
+    if (step?.kind !== 'decision' || stepKindOf(step) === p.stop) break;
     game.answers = withProposal(game.answers, step.decision);
     snapshotForecast(game.answers);
   }
@@ -16050,7 +16057,7 @@ function airResult(r: WeekReport): HTMLElement | null {
   const t = r.tv, o = t?.offer, late = t?.late ?? [], say = { townName: townNameOf, pro, week: r.week };
   if (!t || (!o && !late.length)) return null;
   const nameOf = airNames([...(o?.names ?? []), ...late.flatMap((x) => x.names)]);
-  const before = late.flatMap((x) => { const text = ticketText(x, { ...say, nameOf }); return text ? [x.lost ? text : `Last week’s broadcast: ${text[0]!.toLowerCase()}${text.slice(1)}`] : []; });
+  const before = late.flatMap((x) => { const text = ticketText(x, { ...say, nameOf, late: true }); return text ? [x.lost || !x.show ? text : `Last week’s broadcast: ${text[0]!.toLowerCase()}${text.slice(1)}`] : []; });
   if (!o || !t.episode) return before.length ? h('section', { class: 'panel stack', id: 'air-result' }, before.map((x) => h('p', { class: 'note ad-line' }, ic('tv', 15), ' ', x))) : null;
   const town = o.town, moved = town && (o.did.popularity ?? 0) > 0 ? { ...town, popularity: town.popularity + o.did.popularity! } : null;
   const cooled = (o.cooled ?? []).filter((x) => tasteKnown(level(), townNights(x.townId).length)).map((x) => townNameOf(x.townId));

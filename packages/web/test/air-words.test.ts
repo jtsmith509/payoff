@@ -125,6 +125,9 @@ describe('what it does besides', () => {
   it('lists it with its units, and gives Champion none', () => {
     const o = option({ also: { heat: [-0.18, -0.12], power: [0.4, 3.2], want: [-0.08, -0.08] } });
     expect(alsoText('audience', o, 'standard')).toBe('Also: feud heat −0.18 to −0.12, Star Power 0 to +3, tickets to see them again this week −8%.');
+    expect(alsoText('audience', option({ also: { want: [-0.12, -0.12], saturday: [-0.15, -0.15] } }), 'standard')).toBe('Also: tickets to see them again this week −12%, and at the next big Saturday −15%.');
+    expect(alsoText('audience', option({ also: { saturday: [-0.2, -0.2] } }), 'standard')).toBe('Also: tickets to see them at the next big Saturday −20%.');
+    expect(alsoText('feud', option({ also: { want: [0, 0.03] } }), 'standard')).toBe('Also: tickets to see them on Saturday 0% to +3%.');
     expect(alsoText('audience', o, 'hard')).toBeNull();
     expect(alsoText('audience', option(), 'standard')).toBeNull();
     // A town's popularity isn't a number the page shows: who hates it says so.
@@ -275,6 +278,13 @@ describe('the tickets', () => {
     expect(at(did('show', { show: saturday, lost: true }), 8)).toBe('Boyle and Becker never met on Saturday, so the extra crowd stayed home.');
     expect(at(did('show', { lost: true }))).toBe('Boyle and Becker never met in Millbrook, so the extra crowd stayed home.');
   });
+  it('were lost to a match already seen free, once that Saturday has been', () => {
+    const cost = (count: number, dollars: number): NonNullable<EpisodeOffer['tickets']> => ({ count, cents: (dollars * 100) as Cents }), late = (o: EpisodeOffer) => ticketText(o, { ...say, week: 8, late: true });
+    expect(late(did('audience', { tickets: cost(-881, -1762) }))).toBe('People had already seen Boyle and Becker for free on television. It cost you 881 tickets on Saturday, about $1,762.');
+    expect(late(did('star', { tickets: cost(-1, -2) }))).toBe('People had already seen Boyle and Becker for free on television. It cost you 1 ticket on Saturday, about $2.');
+    // A hall that filled anyway lost nothing.
+    expect(late(did('audience', { tickets: cost(0, 0) }))).toBeNull();
+  });
   it('aren’t mentioned when nobody was selling any', () => {
     expect(at(did('feud'))).toBeNull();
     // A broadcast that wasn't selling a show counts its tickets with the rest of what it did.
@@ -294,6 +304,9 @@ describe('a Saturday sold on the air', () => {
   it('says what a broken promise costs before the card is approved', () => {
     expect(promiseText(['a', 'b'], nameOf)).toBe('You told them Boyle and Becker would settle it. Without that match, the extra crowd stays home.');
     expect(promiseText(['a', 'b'], nameOf, true)).toBe('You told them Boyle and Becker would settle it in the main event. Anywhere else, the extra crowd stays home.');
+    // The office raised Saturday's price for it, and that stands.
+    expect(promiseText(['a', 'b'], nameOf, true, 25)).toBe('You told them Boyle and Becker would settle it in the main event. Anywhere else, the extra crowd stays home, and Saturday still costs 25¢ more.');
+    expect(promiseText(['a', 'b'], nameOf, false, 100)).toBe('You told them Boyle and Becker would settle it. Without that match, the extra crowd stays home, and Saturday still costs $1.00 more.');
   });
 });
 

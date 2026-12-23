@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
-  AIR, RngStream, TASTE_OF, airForecast, airOffers, bookerViewOf, boutAxes, boutTaste, markOf, officeTalk, readOption, resultAt, seedKeyedStream, stepWeek, weekNights,
+  AIR, RngStream, TASTE_OF, airForecast, airOffers, bookerViewOf, boutAxes, boutTaste, calendarWeek, markOf, officeTalk, reachesAt, readOption, resultAt, seedKeyedStream, signalOf, stepWeek, weekNights,
   type AirOffer, type AirReason, type OfferContext, type World,
 } from '../src/index';
 import { C, airCareer, aired, bout, cardOf, deskOf, feuding, playTo, spoke, tasting } from './air-career';
@@ -237,6 +237,31 @@ describe('what the office reads', () => {
     expect(clean!.also.heat![1]).toBeLessThanOrEqual(-AIR.GIVEAWAY.HEAT[0]);
     // Nobody's feud cools when the two aren't in one.
     expect(airOffers(feuding(plain))[0]!.options[0]!.also.heat).toBeUndefined();
+  });
+
+  it('claims tickets for a feud only at a big Saturday the two are on', () => {
+    const seen = { on: 0, road: 0 };
+    for (const d of desks) for (const o of airOffers(d).filter((x) => x.reason === 'feud')) for (const x of o.options) {
+      const on = (card: { readonly matches: readonly { readonly wrestlers: readonly string[] }[] } | undefined) => !!card?.matches.some((m) => x.names.every((id) => m.wrestlers.includes(id)));
+      // The night lifts a feud's crowd only there (`airLiftOn`), so the card says no more than that.
+      expect(reachesAt(d, o, x).every((s) => s.big)).toBe(true);
+      if (on(d.big)) { seen.on++; expect(x.also.want).toBeDefined(); expect(reachesAt(d, o, x)).toHaveLength(1); }
+      else { if (on(d.card)) seen.road++; expect(x.also.want).toBeUndefined(); expect(reachesAt(d, o, x)).toEqual([]); }
+    }
+    expect(seen.on).toBeGreaterThan(0);
+    expect(seen.road).toBeGreaterThan(0);
+  });
+
+  it('says what a match given away costs the next big Saturday they would meet at', () => {
+    const three = inWeek(3), k = 1, [a, b] = pairOf(three, k), m = three.card.matches[k]!;
+    const as = (finish: 'clean' | 'dirty' | 'dq', ctx: OfferContext) => airOffers({ ...ctx, card: cardOf(ctx.card, ctx.card.matches.slice(0, 3).map((x, i) => (i === k ? { ...x, finish } : x))) })[0]!.options.find((o) => o.matchId === m.id)!.also.saturday;
+    const rivals = feuding(three, [a, b]), night = weekNights(calendarWeek(three.calendar.week + 1)).find((n) => n.card === 'big')!;
+    const signal = signalOf(three.tv.station.reach[three.towns[night.townIndex]!.id]!);
+    expect(as('clean', rivals)).toEqual([-AIR.GIVEAWAY.BIG * signal, -AIR.GIVEAWAY.BIG * signal]);
+    expect(as('dirty', rivals)).toEqual([-AIR.GIVEAWAY.BIG / 2 * signal, -AIR.GIVEAWAY.BIG / 2 * signal]);
+    expect(as('dq', rivals)).toBeUndefined();
+    // Two who aren't in a feud aren't expected to meet there.
+    expect(as('clean', feuding(three))).toBeUndefined();
   });
 
   it('says on the card what moved the chances, biggest first', () => {

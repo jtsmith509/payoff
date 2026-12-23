@@ -72,8 +72,8 @@ describe('with a lead he spends it', () => {
       expect(choice).toEqual({ reason: top.reason, option: top.options[0]!.id });
       expect(why).toMatchObject({ kind: top.reason, names: top.options[0]!.names, ...(top.townId ?? top.show?.townId ? { townId: top.townId ?? top.show!.townId } : {}) });
     }
-    // Not the same thing every week.
-    expect(new Set(desks.map((d) => { const ctx = auditioning(d, 21); return bookerAir(ctx, airOffers(ctx)).choice.reason; })).size).toBeGreaterThan(1);
+    // Not the same thing every week, with what has been on as it was.
+    expect(new Set(desks.map((d) => { const ctx = { ...auditioning(d, 21), tv: { ...auditioning(d, 21).tv, episodes: d.tv.episodes } }; return bookerAir(ctx, airOffers(ctx)).choice.reason; })).size).toBeGreaterThan(1);
   });
 });
 
