@@ -6,6 +6,9 @@ import type { FeudDesk } from '../feud-table';
 import type { fitOf } from '../fit';
 import type { HelpSection } from '../help-copy';
 import type { FeudForm } from './feuds';
+import type { PictureCard } from '../cards';
+import type { Child } from '../dom';
+import type { WeekReport } from '../report';
 
 export type FeudProgram = Parameters<typeof weeksToward>[0];
 export type CardsDecision = Extract<Decision, { kind: 'cards' }>;
@@ -74,6 +77,31 @@ export interface BoardPage extends FeudPage {
   pairFit(view: BookerView, pair: readonly [string, string]): ReturnType<typeof fitOf> | null;
   strayPairs(): Set<string>;
   helpCard(id: string, label: string, sections: readonly HelpSection[]): HTMLElement;
+  readonly openDetails: Set<string>;
+  booksTowns: string[] | null;
+  recordScope: 'season' | 'all';
+  sceneSvg(draw: () => string, cls: string): HTMLElement;
+  announce(text: string): void;
+  visitPrice(r: WeekReport, n: WeekReport['nights'][number]): number;
+  raw(markup: string, cls: string): HTMLElement;
+  fillStrip(capacity: number, fill: number | null, bracket: readonly [number, number] | null, label: string, week?: number): HTMLElement;
+  scorecard(): boolean;
+  face(id: string, size?: number): HTMLElement;
+  firstReveal(key: string): boolean;
+  openFile(tab: 'books'): void;
+  openShow(week: number, back: string): void;
+  openDate(week: number): Date;
+  skipReveal(root: ParentNode): void;
+  dated(week: number): string;
+  championLine(): string | null;
+  payrollTable(): HTMLElement | null;
+  tvBooks(): HTMLElement | null;
+  drawsPanel(): HTMLElement | null;
+  showWord(kind: string): string;
+  venueLink(townId: string | undefined, town: string, bid: string, small?: boolean): Child;
+  cardFront(card: PictureCard, cls?: string): HTMLElement;
+  cardsLink(card: PictureCard, bid: string, text: string): HTMLElement;
+  wallAttrs(): { class: string; style: string };
 }
 
 export let board: BoardPage;

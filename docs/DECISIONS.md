@@ -5995,6 +5995,11 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 - A planned draw takes the booker's blowoff off the call, and gets its 20 minutes. Swapping a feud into the main event carries both matches' stipulations.
 - Found by [the Version 299 playtest](queue/reports/play-299.md): the show stopped on "can't end in a disqualification", and the fix put it back. Browser check 1160 fails on the older build the same way.
 
+**I442 (2026-12-23). Split the page file, part 3 (Version 309, Q43).** The shared table and its paging live in `screens/table.ts`. The Roster and Feuds share the same rows in `screens/board-rows.ts`. Feuds, including its planner and Start a feud, and the Books now have their own modules.
+
+- The page supplies one typed object before the first render. The boards read the current game and selections through its accessors. The table keeps its sort, filters, search and Show more state across screen changes.
+- The browser checks, simulation and saved games stay as they were. Q25 has the Free agents page.
+
 **I440 (2026-12-23). Three lines from the towns playtest (Version 307, BACKLOG 151).** Page only. No change to the simulation, saves or what the booker chooses.
 
 - *The crowd comparison.* A road crowd is still compared with the town's last road show. When a big Saturday has been on there since, the results, the price strips and the forecast details call it by its day ("last Monday show") instead of "last visit". The week in review's column is "vs last road show", and the line beside the price is "Last road shows". `lastRoadShow` and `visitName` in `towns.ts` hold the rule.
