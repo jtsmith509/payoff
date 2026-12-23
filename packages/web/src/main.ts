@@ -2890,6 +2890,9 @@ function answerAndRun(update: (a: WeekAnswers) => WeekAnswers): void {
 function playAhead(target: number, pause: boolean, prep: (a: WeekAnswers) => WeekAnswers, tvAnswer?: 'accept' | 'decline'): void {
   if (!game) return;
   const rows: Recap['rows'] = [];
+  // A pick carried through a change of cards may no longer fit. A new pick at the desk is the player's to keep.
+  const keptAir = game.answers.air;
+  let replacedAir = false;
   let a = prep(game.answers), stop = '', offer: Recap['offer'], office: OfficeDecision | undefined;
   // Edits kept for this week's cards are the owner's, as if approved (Codex R8).
   noteMine(step, a.cards);
@@ -2930,13 +2933,12 @@ function playAhead(target: number, pause: boolean, prep: (a: WeekAnswers) => Wee
     return wrote ? `${t.station.name}'s letter is in the Inbox.` : null;
   };
   for (let guard = 0; guard < 600; guard++) {
-    if (screen === 'end') { stop = 'The scenario ended.'; break; }
+    if (screen === 'end') { stop = game.world.status === 'folded' ? 'The promotion folded.' : 'The scenario ended.'; break; }
     if (unseen && rows.length === 1 && !shortAtStart) {
       const w = game.world.history.at(-1);
       if (w && under(cashAtPress, recurring(w), C.FLOOR_RUNWAY_WEEKS)) shortAtStart = { kind: 'cash', text: '' };
     }
     if (scorecard() && rows.length) { const short = shortOf(); if (short && short.kind !== shortAtStart?.kind) { stop = `Paused before ${weekLabel(game.world.week + 1)}: ${short.text}.`; break; } }
-    if (game.world.week + 1 >= target) { stop = `Stopped at ${weekLabel(game.world.week + 1)}.`; break; }
     // December's budget is committed in its own week: Play ahead stops for it rather than let the office decide it (Codex R10).
     if (rows.length && isEventBudgetWeek(calendarWeek(game.world.week + 1), C)) { stop = `Stopped at ${weekLabel(game.world.week + 1)}: December's budget is committed this week.`; break; }
     // The First Champion's three Saturdays are the player's (D168): Play ahead stops for the announcement and the crowning.
@@ -2959,7 +2961,7 @@ function playAhead(target: number, pause: boolean, prep: (a: WeekAnswers) => Wee
         if (owner) { a = { ...b, owner: { ...owner, television: tvAnswer } }; tvAnswer = undefined; continue; }
       }
       stop = rows.length ? `Stopped at ${weekLabel(game.world.week + 1)}: ${game.world.tv!.station.name}'s offer is in the Inbox.` : `${game.world.tv!.station.name}'s offer needs your answer first.`;
-      offer = { target, pause };
+      if (game.world.week + 1 < target) offer = { target, pause };
       break;
     }
     if (rows.length && tvMarketRun() && stationDue()) { stop = `Stopped at ${weekLabel(game.world.week + 1)}: ${stationDue()}`; break; }
@@ -2981,14 +2983,25 @@ function playAhead(target: number, pause: boolean, prep: (a: WeekAnswers) => Wee
         : `Paused before ${weekLabel(wk)}: ${nameOf(nb.a)} vs ${nameOf(nb.b)} can't start. ${blockedWords(nb.blockers, nameOf).why}.`;
       break;
     }
+    // The chosen date never hides the decision due on it.
+    if (game.world.week + 1 >= target) { stop = `Stopped at ${weekLabel(game.world.week + 1)}, the week you picked.`; break; }
     const s = delegationStep(game, a);
+    if (s.kind === 'invalid' && s.key === 'broadcast' && keptAir && a.air === keptAir && a.cards !== game.answers.cards) {
+      a = dropAnswer(a, 'broadcast');
+      replacedAir = true;
+      continue;
+    }
     if (s.kind === 'decision') {
       if (pause && (s.decision.kind === 'refusal' || s.decision.kind === 'recovery')) { stop = `Paused in ${weekLabel(game.world.week + 1)}: ${s.decision.kind === 'refusal' ? 'a wrestler refuses' : 'a broken finish'} for you to decide.`; break; }
       if (s.decision.kind === 'owner') office = s.decision;
       a = withProposal(a, s.decision);
       continue;
     }
-    if (s.kind !== 'done') { stop = 'Stopped: something needs your attention.'; break; }
+    if (s.kind !== 'done') {
+      stop = s.kind === 'invalid' ? `Paused in ${weekLabel(game.world.week + 1)}. Check ${reentryWord(s.key)}.`
+        : `Stopped in ${weekLabel(game.world.week + 1)}. The game couldn’t run this week.`;
+      break;
+    }
     if (planStops(s.result)) { stop = `Paused in ${weekLabel(game.world.week + 1)}: this week's cards break your plan. Its decisions are kept for you to fix or run.`; break; }
     planAck = null;
     const rep = applyWeek(s.result, a, office);
@@ -2996,6 +3009,12 @@ function playAhead(target: number, pause: boolean, prep: (a: WeekAnswers) => Wee
     a = {};
     // What broke or ended, and what the television and the market did (Version 225: it said nothing of the TV market).
     const after = s.result.world, notes = recapNotes(rep, RENEW_BAR, stationTerms(game.world.tv, rep.week), (id) => nameIn(after, id));
+    if (replacedAir) {
+      const text = 'The cards changed, so the booker picked a new broadcast.';
+      rep.decisions = [{ kind: 'booker', text }, ...(rep.decisions ?? [])];
+      notes.push(text);
+      replacedAir = false;
+    }
     rows.push({ label: weekLabel(rep.week, false), gate: rep.nights.reduce((x, n) => x + n.gate, 0), net: rep.cashAfter - rep.cashBefore, notes });
     // A severe drop, or cash newly under two weeks of costs, stops any run (the 0.53.0 review).
     const books = s.result.world.history.at(-1);
@@ -3008,9 +3027,13 @@ function playAhead(target: number, pause: boolean, prep: (a: WeekAnswers) => Wee
     // The year's end is a checkpoint (D135 S3): playing stops at its review.
     if (dueReview()) { stop = `${yearName(dueReview()!.year)} is over: its review is ready.`; break; }
   }
-  // Another pause can land on the station's date (I439). The next press plays that week, so this stop says both.
-  const station = rows.length && stop.startsWith('Paused') ? stationDue() : null;
-  if (station) stop += ` ${station.replace('this week', `in ${weekLabel(game.world.week + 1, false)}`)}`;
+  // A pause after the last show can land on a decision week too. The next press plays that week.
+  if (!stop) stop = `Paused in ${weekLabel(game.world.week + 1)}. The office couldn’t finish the week.`;
+  if (rows.length && stop.startsWith('Paused')) {
+    const wk = game.world.week + 1, station = stationDue();
+    if (station) stop += ` ${station.replace('this week', `in ${weekLabel(wk, false)}`)}`;
+    if (isEventBudgetWeek(calendarWeek(wk), C)) stop += ` December's budget is committed in ${weekLabel(wk, false)}.`;
+  }
   game.answers = a;
   recap = { rows, stop, ...(offer ? { offer } : {}) };
   if (rows.length && screen !== 'end' && !dueReview()) { turnFor = { week: game.world.week + 1, kind: 'road' }; game.turns = [...(game.turns ?? []).filter((t) => t.week !== turnFor!.week), { week: turnFor.week, kind: 'road' as const }].slice(-12); }
