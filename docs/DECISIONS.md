@@ -6002,6 +6002,11 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 - A planned draw takes the booker's blowoff off the call, and gets its 20 minutes. Swapping a feud into the main event carries both matches' stipulations.
 - Found by [the Version 299 playtest](queue/reports/play-299.md): the show stopped on "can't end in a disqualification", and the fix put it back. Browser check 1160 fails on the older build the same way.
 
+**I442 (2026-12-23). Split the page file, part 3 (Version 309, Q43).** The shared table and its paging live in `screens/table.ts`. The Roster and Feuds share the same rows in `screens/board-rows.ts`. Feuds, including its planner and Start a feud, and the Books now have their own modules.
+
+- The page supplies one typed object before the first render. The boards read the current game and selections through its accessors. The table keeps its sort, filters, search and Show more state across screen changes.
+- The browser checks, simulation and saved games stay as they were. Q25 has the Free agents page.
+
 **I444 (2026-12-23). Close the small gaps (Version 311, D181, BACKLOG 55).** Page only. No new save fields or simulation changes.
 
 - *Saves.* Once a week has run, the bar uses the confirmed week's number and stage. A failed write keeps its warning. Each Load Game row opens with the promotion, scenario, date and stage. The selected file carries Export save beside Import save. An empty list still offers Import.
