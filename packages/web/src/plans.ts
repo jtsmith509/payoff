@@ -9,6 +9,7 @@
  *  - clean-win: a wrestler wins clean at least once, by that show.
  */
 import { minutesFloor, planFits } from './finishes';
+import { dateShort, saturdayOf } from './civil';
 import { matchesShort } from './repeat-words';
 import { FEUD_LAPSE_WEEKS, pronouns, type Card, type MatchBooking, type Pronouns, type WeekCards } from '@payoff/engine';
 
@@ -78,7 +79,7 @@ export interface PlanConflict {
   plan: Plan;
   text: string;
   fix?: PlanFix;
-  /** A second way out (D209): an off-script week's Re-plan from here, beside Book it as scripted. */
+  /** Re-plan from here (D209), or fix only an early payoff when the result is wrong too. */
   alt?: PlanFix;
 }
 
@@ -144,6 +145,14 @@ export function headlinerOut(who: readonly string[], name: (id: string) => strin
   const [id, why] = gone[0]!;
   return `${name(id)} ${/^is /.test(why) ? 'is leaving' : 'has left'}`;
 }
+function earlyPayoff(plan: Plan, week: number, ends: MatchBooking[]): PlanConflict {
+  const date = dateShort(saturdayOf(plan.until));
+  const text = `This ends it on ${dateShort(saturdayOf(week))}. ` +
+    (plan.kind === 'end' ? `The plan pays it off on ${date}.` : `The plan keeps it going until ${date}.`);
+  const edits = ends.map(m => ({ id: m.id, set: { blowoff: false, ...ruled(m, m.finish, false) } }));
+  return { plan, text, fix: { label: 'Keep it going', edits } };
+}
+
 /**
  * Where this week's cards break a running plan, each with a one-click fix when there is one. `week` is the week the
  * cards are for (absolute).
@@ -174,7 +183,7 @@ export function planConflicts(plans: readonly Plan[], cards: WeekCards, week: nu
         }
       }
       if (ends.length && week < p.until) {
-        out.push({ plan: p, text: `The card ends ${x} vs ${y} now, before your plan's show.`, fix: { label: 'Keep it going', edits: ends.map(({ m }) => ({ id: m.id, set: { blowoff: false } })) } });
+        out.push(earlyPayoff(p, week, ends.map(({ m }) => m)));
         continue;
       }
       // A feud keeps only while the pair works together each week: a match, or a promo one cuts on the other (Codex, I141).
@@ -403,16 +412,22 @@ export function scriptConflicts(scripts: readonly FeudScript[], plans: readonly 
       out.push({ plan, text: `${x} and ${y} aren't booked: ${said}.${block ? ` ${block}: end that feud first.` : ''}`, ...(!block && script.who.every(available) ? { fix: { label: 'Book this pairing', book: [script.who[0], script.who[1]] as [string, string], start: true } } : {}) });
       continue;
     }
-    const off = bouts.filter((m) => m.plannedWinner !== beat.winner || m.finish !== beat.finish || m.blowoff);
-    const booked = off[0];
+    // The companion plan gives both dates and offers Keep it going. Only a different result needs the script's fix.
+    const stray = (m: MatchBooking) => m.plannedWinner !== beat.winner || m.finish !== beat.finish;
+    const booked = bouts.find(stray);
+    if (!booked) continue;
+    const off = bouts.filter((m) => stray(m) || m.blowoff);
+    const ends = bouts.filter(m => m.blowoff);
+    const early = ends.length ? earlyPayoff(plan, week, ends) : null;
     // The scripted finish always leaves a match that can run (I446): a stipulation that bars it comes off, and the line says so.
     const scripted = (m: MatchBooking): BoutEdit => {
       const minutes = minutesFloor({ finish: beat.finish });
       return { id: m.id, set: { plannedWinner: beat.winner, finish: beat.finish, blowoff: false, ...ruled(m, beat.finish, false), ...(minutes > m.minutes ? { minutes } : {}) } };
     };
     const rule = off.map((m) => planFits(m, beat.finish, false).off).find(Boolean);
-    if (booked) out.push({ plan, text: `The card strays from the script: ${said}.${rule ? ` Booking that takes off the ${rule}.` : ''}`, fix: { label: 'Book it as scripted', edits: off.map(scripted) },
-      ...(booked.blowoff ? {} : { alt: { label: 'Re-plan from here', replan: { script: script.id, week, beat: { winner: booked.plannedWinner, finish: booked.finish } } } }) });
+    const result = `The card strays from the script: ${said}.${rule ? ` Booking that takes off the ${rule}.` : ''}`;
+    out.push({ plan, text: early ? `${early.text} ${result}` : result, fix: { label: 'Book it as scripted', edits: off.map(scripted) },
+      alt: early ? early.fix : { label: 'Re-plan from here', replan: { script: script.id, week, beat: { winner: booked.plannedWinner, finish: booked.finish } } } });
   }
   return out;
 }

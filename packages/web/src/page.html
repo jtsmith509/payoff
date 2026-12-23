@@ -3699,6 +3699,11 @@ select, input[type="number"], input[type="search"], #seed { box-shadow: var(--fi
 .ww-versus { display: flex; flex-direction: column; gap: 7px; align-items: center; justify-content: center; text-align: center; font-size: 14px; }
 .ww-ring .ww-vs { color: var(--belt); font-size: 50px; }
 #wall-stars { font-size: 30px; }
+#wall-heat { color: var(--muted); }
+#wall-heat b { color: #f9edd5; font-size: 18px; }
+/* The wall is dark in both themes. */
+#wall-heat .good { color: #8fd6a0; }
+#wall-heat .bad { color: var(--red-corner); }
 #wall-warning, #wall-unavailable { color: var(--belt); }
 .ww-versus button:not(.link) { max-width: 100%; font-size: 19px; color: #111a34; background: var(--red-corner); border: none; padding: 8px; }
 .ww-versus button:not(.link):hover { background: #ffab9f; }
@@ -3713,17 +3718,18 @@ select, input[type="number"], input[type="search"], #seed { box-shadow: var(--fi
 .ww-head .pt, .ww-head .pt svg { display: block; width: 100%; height: auto; border-radius: 0; box-shadow: none; }
 .ww-head [data-portrait] > g { clip-path: none; }
 .ww-head [data-portrait] > circle { display: none; }
-.ww-mark, .ww-flag, .ww-choice { color: #f9edd5; background: #101832ec; padding: 3px; }
+.ww-mark, .ww-flag, .ww-choice, .ww-heat { color: #f9edd5; background: #101832ec; padding: 3px; }
 .ww-mark { position: absolute; top: 0; left: 0; max-width: 100%; }
+.ww-heat { position: absolute; bottom: 0; left: 0; }
 .ww-flag { position: absolute; bottom: 0; right: 0; min-width: 18px; text-align: center; }
 .ww-flag, .ww-choice { color: #101832; background: var(--belt); }
 .ww-choice { width: 100%; }
 .ww-name { padding: 4px 3px 6px; }
 .ww-face[data-reason] .pt { filter: grayscale(1) brightness(.5); }
 .ww-face[data-reason] .ww-name { color: var(--muted); }
-.ww-grid .ww-face[aria-pressed="true"] { outline: 2px solid var(--blue-corner); background: var(--blue-corner); color: #101832; }
-.ww-grid .ww-face[data-held] { outline-color: var(--red-corner); background: var(--red-corner); }
-.ww-face[data-reason][aria-pressed="true"] .ww-name { color: #101832; }
+.ww-grid button.ww-face[aria-pressed="true"] { outline: 2px solid var(--blue-corner); background: var(--blue-corner); color: #101832; }
+.ww-grid button.ww-face[data-held][aria-pressed="true"] { outline-color: var(--red-corner); background: var(--red-corner); }
+.ww-face[aria-pressed="true"] .ww-name { color: #101832; }
 .ww-grid .ww-face:hover { border-color: var(--belt); }
 @container (max-width: 740px) {
   .ww-ring { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
@@ -3740,7 +3746,8 @@ select, input[type="number"], input[type="search"], #seed { box-shadow: var(--fi
   .ww-grid { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 5px; }
   .ww-grid .ww-face { font-size: 14px; }
   .ww-stat { font-size: 13px; }
-  .ww-head .ww-mark { position: static; display: block; background: #263457; text-align: center; padding: 3px 0; }
+  .ww-head .ww-mark, .ww-head .ww-heat { position: static; display: block; background: #263457; text-align: center; padding: 3px 0; }
+  .ww-head .ww-heat { padding-top: 0; }
   .ww-head .ww-flag { top: 0; bottom: auto; }
 }
 @media (max-width: 480px) { #wrestler-wall { margin-inline: -8px; padding: 6px; } }

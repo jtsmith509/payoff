@@ -12,9 +12,6 @@ Each lane works from the top.
 
 | Job | Lane | Branch | Version · decision · browser checks |
 |---|---|---|---|
-| [Q25 · The living market: the page](Q25-living-market-page.md) | Build | `queue/q25-living-market-page` | 295 (part 2) · I428 · 970–979 |
-| [Q52 · A payoff stays on its date](Q52-payoff-stays-on-its-date.md) | Build | `queue/q52-payoff-stays-on-its-date` | 314 · I447 · 1170–1179 |
-| [Q43 · Split the page file, part 3](Q43-split-page-3.md) | Build | `queue/q43-split-page-3` | 309 · I442 · 1120–1129 |
 | [Q60 · Matchups as a face-off, not a table](Q60-matchups-face-off.md) | Build | `queue/q60-matchups-face-off` | 319 · I452 · 1220–1229 |
 | [Q61 · Stop the obvious repeats](Q61-stop-the-repeats.md) | Build | `queue/q61-stop-the-repeats` | 320 · I453 · 1230–1239 |
 | [Q50 · A share of the gate you set: the engine](Q50-gate-share.md) | Build | `queue/q50-gate-share` | 296 (part 1) · I429 · none |

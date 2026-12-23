@@ -40,6 +40,8 @@ export interface ScenarioDef {
   readonly firstWeek: number;
   /** The last week played (absolute), for a campaign that ends; absent for the sandbox (New Game's catalog, D230). */
   readonly lastWeek?: number;
+  /** The final show on a completed storyline's save. */
+  readonly lastShow?: string;
   /** Whether the first-week guide is offered. */
   readonly guide: boolean;
   /** The player drafts the roster before the run starts (D135 S4). */
@@ -149,7 +151,7 @@ export const ROAD: ScenarioDef = {
   ],
   goals: 'verdict',
   firstWeek: ROAD_TO_DECEMBER.startWeek,
-  lastWeek: ROAD_TO_DECEMBER.endWeek,
+  lastWeek: ROAD_TO_DECEMBER.endWeek, lastShow: 'Classic',
   guide: true,
   style: HARBOR_STYLE,
   start: (seed, c, _saved, opts) => startRoadToDecember(runIdentity(seed, c), c, { ...(opts?.economy ? { economy: opts.economy } : {}), ...(opts?.opening !== undefined ? { opening: opts.opening } : {}), ...(opts?.style ? { style: opts.style } : {}), ...(opts?.premises ? { premises: true } : {}), ...(opts?.townMemory ? { townMemory: true } : {}), ...(opts?.styleFit ? { styleFit: true } : {}), ...(opts?.moves ? { moves: true } : {}), ...(opts?.halls ? { halls: opts.halls } : {}), ...(opts?.admission ? { admission: true } : {}), ...(opts?.finishes ? { finishes: true } : {}), ...(opts?.feuds ? { feuds: true } : {}), ...(opts?.promos ? { promos: true } : {}), ...(opts?.promoEnds ? { promoEnds: true } : {}) }),
@@ -176,7 +178,7 @@ export const FIRST: ScenarioDef = {
   ],
   goals: 'verdict',
   firstWeek: FIRST_CHAMPION.startWeek,
-  lastWeek: FIRST_CHAMPION.endWeek,
+  lastWeek: FIRST_CHAMPION.endWeek, lastShow: 'June show',
   guide: true,
   style: HARBOR_STYLE,
   start: (seed, c, _saved, opts) => startFirstChampion(runIdentity(seed, c), c, { ...(opts?.economy ? { economy: opts.economy } : {}), ...(opts?.style ? { style: opts.style } : {}), ...(opts?.premises ? { premises: true } : {}), ...(opts?.townMemory ? { townMemory: true } : {}), ...(opts?.styleFit ? { styleFit: true } : {}), ...(opts?.moves ? { moves: true } : {}), ...(opts?.halls ? { halls: opts.halls } : {}), ...(opts?.admission ? { admission: true } : {}), ...(opts?.finishes ? { finishes: true } : {}), ...(opts?.feuds ? { feuds: true } : {}), ...(opts?.promos ? { promos: true } : {}), ...(opts?.promoEnds ? { promoEnds: true } : {}) }),
@@ -198,7 +200,7 @@ export const CHANNEL6: ScenarioDef = {
   ],
   goals: 'verdict',
   firstWeek: CHANNEL_SIX.startWeek,
-  lastWeek: CHANNEL_SIX.endWeek,
+  lastWeek: CHANNEL_SIX.endWeek, lastShow: 'September show',
   guide: true,
   style: HARBOR_STYLE,
   start: (seed, c, _saved, opts) => startChannelSix(runIdentity(seed, c), c, { ...(opts?.economy ? { economy: opts.economy } : {}), ...(opts?.style ? { style: opts.style } : {}), ...(opts?.premises ? { premises: true } : {}), ...(opts?.townMemory ? { townMemory: true } : {}), ...(opts?.styleFit ? { styleFit: true } : {}), ...(opts?.presence ? { presence: true } : {}), ...(opts?.moves ? { moves: true } : {}), ...(opts?.halls ? { halls: opts.halls } : {}), ...(opts?.admission ? { admission: true } : {}), ...(opts?.finishes ? { finishes: true } : {}), ...(opts?.feuds ? { feuds: true } : {}), ...(opts?.promos ? { promos: true } : {}), ...(opts?.promoEnds ? { promoEnds: true } : {}) }),
@@ -224,7 +226,7 @@ export const VACANT: ScenarioDef = {
   ],
   goals: 'verdict',
   firstWeek: VACANT_BELT.startWeek,
-  lastWeek: VACANT_BELT.endWeek,
+  lastWeek: VACANT_BELT.endWeek, lastShow: 'May show',
   guide: true,
   defaultStyle: HARBOR_STYLE,
   start: (seed, c, _saved, opts) => startVacantBelt(runIdentity(seed, c), c, { ...(opts?.economy ? { economy: opts.economy } : {}), ...(opts?.style ? { style: opts.style } : {}), ...(opts?.premises ? { premises: true } : {}), ...(opts?.townMemory ? { townMemory: true } : {}), ...(opts?.styleFit ? { styleFit: true } : {}), ...(opts?.moves ? { moves: true } : {}), ...(opts?.halls ? { halls: opts.halls } : {}), ...(opts?.admission ? { admission: true } : {}), ...(opts?.finishes ? { finishes: true } : {}), ...(opts?.feuds ? { feuds: true } : {}), ...(opts?.promos ? { promos: true } : {}), ...(opts?.promoEnds ? { promoEnds: true } : {}) }),
@@ -250,7 +252,7 @@ export const SATURDAYS: ScenarioDef = {
   ],
   goals: 'verdict',
   firstWeek: THREE_SATURDAYS.startWeek,
-  lastWeek: THREE_SATURDAYS.endWeek,
+  lastWeek: THREE_SATURDAYS.endWeek, lastShow: 'July show',
   guide: false,
   defaultStyle: HARBOR_STYLE,
   start: (seed, c, _saved, opts) => startThreeSaturdays(runIdentity(seed, c), c, { ...(opts?.economy ? { economy: opts.economy } : {}), ...(opts?.style ? { style: opts.style } : {}), ...(opts?.premises ? { premises: true } : {}), ...(opts?.townMemory ? { townMemory: true } : {}), ...(opts?.styleFit ? { styleFit: true } : {}), ...(opts?.settledMemory ? { settledMemory: true } : {}), ...(opts?.moves ? { moves: true } : {}), ...(opts?.halls ? { halls: opts.halls } : {}), ...(opts?.admission ? { admission: true } : {}), ...(opts?.finishes ? { finishes: true } : {}), ...(opts?.feuds ? { feuds: true } : {}), ...(opts?.promos ? { promos: true } : {}), ...(opts?.promoEnds ? { promoEnds: true } : {}) }),
@@ -278,7 +280,7 @@ export const BIDS: ScenarioDef = {
   ],
   goals: 'verdict',
   firstWeek: TV_BIDS.startWeek,
-  lastWeek: TV_BIDS.endWeek,
+  lastWeek: TV_BIDS.endWeek, lastShow: 'Classic',
   guide: false,
   style: HARBOR_STYLE,
   start: (seed, c, _saved, opts) => startTelevisionBids(runIdentity(seed, c), c, { ...(opts?.economy ? { economy: opts.economy } : {}), ...(opts?.style ? { style: opts.style } : {}), ...(opts?.premises ? { premises: true } : {}), ...(opts?.townMemory ? { townMemory: true } : {}), ...(opts?.styleFit ? { styleFit: true } : {}), ...(opts?.presence ? { presence: true } : {}), ...(opts?.moves ? { moves: true } : {}), ...(opts?.halls ? { halls: opts.halls } : {}), ...(opts?.admission ? { admission: true } : {}), ...(opts?.finishes ? { finishes: true } : {}), ...(opts?.feuds ? { feuds: true } : {}), ...(opts?.promos ? { promos: true } : {}), ...(opts?.promoEnds ? { promoEnds: true } : {}) }),
@@ -369,7 +371,7 @@ export const PROMOTION: ScenarioDef = {
   drafts: true,
   rebuildProblem: (seed, c, saved) => savedDraftProblem(seed, c, saved.drafted),
   start: (seed, c, saved, opts) => draftStart(PROMOTION, seed, c, saved, opts, savedCareer(saved?.drafted)
-    ?? careerOpening(opts?.career ?? [], saved ? null : 'trade-v1')),
+    ?? careerOpening(opts?.career ?? [], saved ? null : 'trade-v1', saved ? null : 'living-v1')),
   horizon: (_scenario, now) => Math.min(yearEnd(now), CAREER_LAST_TURN),
   over: (_scenario, world) => world.status === 'folded' || !world.promotion || world.week >= CAREER_LAST_TURN,
   judge: (scenario, world, events) => (world.status === 'folded' || !world.promotion ? SANDBOX.judge(scenario, world, events) : { finished: true, won: false, goals: [] }),
@@ -400,9 +402,11 @@ const earlierPrints = new Map<string, readonly string[]>([
   ['5-2baf2da0bd911c18', ['253d83b0a00d00fd', '2094256a0b7ca39e', '86a2e6defe9775ad', 'f2242c532376e69f']],
 ]);
 
+export const MISSING_DRAFT = "its draft isn't recorded, so the roster it started with can't be known";
+
 /** Both the save row and replay ask here before offering a rebuild (I218, I430). */
 export function savedDraftProblem(seed: number, c: Constants, d: Drafted | undefined): string | null {
-  if (!d) return "its draft isn't recorded, so the roster it started with can't be known";
+  if (!d) return MISSING_DRAFT;
   const pool = savedPool(seed, c, d);
   const different = 'this version drafts from a different pool of wrestlers';
   if (d.poolVersion !== 1 && !isDraftRecipe(d.poolVersion)) return different;

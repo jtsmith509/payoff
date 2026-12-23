@@ -3,8 +3,13 @@
  * cards to approve or edit, refusals and broken finishes, then the week's shows. The engine runs in the page; the player
  * sees what an owner would: his own books, the office's estimates, the inbox, attributed advice, and a ringside critic.
  */
+import { type SimCol, listStateOf, phoneNow, closeRowMenus, simTable } from './screens/table';
+import { weekCardsNow, payoffDate, feudRows, plannerView, type RosterRow, crowdMark, powerCell, lately, rosterRows } from './screens/board-rows';
+import { settledWords, fbStage, type FeudForm, feudRulesOn, classicMark, scriptOfPair, feudDeskNow, calledOn, setFeudCall, blockersOf, blockNote, buildWeek, classicStrip, whyNote, whyPair, toOffice, feudShareRow, startPairs, feudsBoard } from './screens/feuds';
+import { trendLabel, svgText, columnChart, bookNights, ledgerView, ledgerList, signedDollars, sumDollars, openTowns, booksFile, fitBooksJump, openRecords, recordLine, type Reign, reignOf, wonLine, championPhoto, titleWall } from './screens/books';
+import { connectBoards, type BoardPage } from './screens/board-page';
 import { SLOT_TITLES, slotTitle, q4, dollars, cashFigure, price, countRange, grade, starText, FINISH_WORDS, worded, Cap, whenText, whenFile, cellText, domId, airName, score2, saturdayWords, quarterStars, cents2, cardLabel, billingOf, taglineOf, posterDate, slotName, countWord, listNames, pointsText, airedFinish, nightId } from './screens/formatters';
-import { bookFeudNow, openFeudBout, openPlan, type Build, type Builds, type FeudAsk, type FeudPage } from './screens/feud-actions';
+import { openPlan, type Build, type Builds, type FeudAsk, type FeudPage } from './screens/feud-actions';
 import { weekList, type WeekSource } from './week-list';
 import { basics, finishLesson, later as situations, officeLesson, reviewLesson, tipsFor, type Tip } from './coaching';
 import { dealFiles, readChoices, type FileChoices } from './biography';
@@ -28,18 +33,17 @@ import {
   presenceRead, type PresenceRead, styleChoiceOf, type StyleChoice, PREMISE_TITLE, PREMISE_KINDS as PREMISE_KINDS_PAGE, premiseOf, type PremiseChoice, type PremiseKind, type ProgramPremise,
   ATTRACTION_APPEAL, attractionDatesLeft, attractionOpen, heldAttractions, lossAgreedFor, legalPairCount, ROAD_OPENINGS, type Attraction,
   CHANNEL_SIX, AFTERGLOW, AUDIENCE, BUILD, JUDGED_EPISODES, OFFER, RENEW_BAR, SEASON_WEEKS, SPEND, SPEND_DIRTY, freezeTv, homeTown as stationHome, onAir, renewalCount, seasonEpisodes, stationScore, tvActive, type BroadcastPick, type Episode, type RenewalCount, type Television,
-  DEFAULT_HOOKS, PAYOFF_RESOLVES, PAYROLL, RAISE_CLEAR_WEEKS, careerOpening, judgedWorth, shortfall, isShort, counterEstimate, counterPoints, counterProblem, offerablePoints, recoveryKey, refusalKey, renewalKey, type Economy, type Mood, type RenewalAnswer, type SimHooks,
+  draftFaces, worthALook, DEFAULT_HOOKS, PAYOFF_RESOLVES, PAYROLL, RAISE_CLEAR_WEEKS, careerOpening, judgedWorth, shortfall, isShort, counterEstimate, counterPoints, counterProblem, offerablePoints, recoveryKey, refusalKey, renewalKey, type Economy, type Mood, type RenewalAnswer, type SimHooks,
 } from '@payoff/engine';
 import { PAPER_KIND_LABEL, paperLead, paperName, RENDERED_CLAIMS, renderItem, type Paper, type SlipBox } from '@payoff/media';
-import { keepBouts, replaceFeudSlot } from './book-feud';
+import { keepBouts } from './book-feud';
 import { seasonHead } from './season-head';
 import { cashProgress, goalLabels, goalState, roadEvidence } from './campaign-goals';
-import { blockedStarts, blockedWords, bookedDeclarations, classicField, classicNotice, startedThisWeek, endedPairs, feudBlockers, feudDeskCards, feudOrigin, feudsEmpty, foldLines, labelsOf, needsEveryWeek, offScriptWeek, startCandidates, statusWords, type FeudDesk, type FeudOrigin } from './feud-table';
-import type { FeudEndReason } from '@payoff/engine';
-import { BLOWOFF_MIN_MEETINGS, blowoffReady, feudRestLine, matchesNeeded, repeatFor, weeksToward } from '@payoff/engine';
+import { blockedStarts, blockedWords, bookedDeclarations, startedThisWeek, feudBlockers, feudDeskCards, needsEveryWeek, type FeudDesk } from './feud-table';
+import { blowoffReady, matchesNeeded, repeatFor, weeksToward } from '@payoff/engine';
 import { freshNote, matchesShort, repeatNote, withRepeat } from './repeat-words';
 import { gambleLine, likelyMinutes, minutesText, nightLine, tiredLine } from './night-words';
-import { FIT_WORD, boutPremise, deskCards, premiseOpened, markWords, openingWords, optionMark, premiseFor, premiseGuide, premiseReads, premiseTaglines } from './premise';
+import { FIT_WORD, boutPremise, deskCards, premiseOpened, markWords, openingWords, optionMark, premiseFor, premiseReads, premiseTaglines } from './premise';
 import { boutRepeat, lastRoadShow, meetingWords, paidChange, repeatAdvice, visitName, type RoadVisit } from './towns';
 import { fitLine, fitOf, fitWords } from './fit';
 import { h, type Child } from './dom';
@@ -52,11 +56,11 @@ import { averages, closingReading, measureName, measures, officeReading, reading
 import { draftRow, draftScroll, draftSides } from './draft-controls';
 import { draftChange } from './draft-store';
 import { coverLine, draftOpeningPay, openingEconomy, womenWarning } from './scenarios';
-import { buildOf, paintedRef, readPortraitData, type PortraitData } from './portraits';
+import { buildOf, castKey, paintedRef, readPortraitData, type PortraitData } from './portraits';
 import { pictureIn } from './image-load';
 import { portraitBase, portraitLoader, repaintPortraits, withBust } from './portrait-load';
 import { drawnKey, fightersOf, planFinish, readFinishIndex, type Build as PaintedBuild, type Fighter as PaintedFighter, type FinishFiles, type FinishIndex, type FinishInput, type Layer, type PaintingPlan } from './finish-plan';
-import { markStrength, type WinTransferInput, type CrowdMark } from '@payoff/engine';
+import { type WinTransferInput } from '@payoff/engine';
 import { powerForecast, spSigned, SP_NOTE, spHead, spMoved, spNowAfter, spNum, spSides } from './sp-numbers';
 import { flashBase, readFlashIndex, type FlashId, type FlashIndex } from './flash-index';
 import { planFlash, type FlashPlan } from './flash-plan';
@@ -98,7 +102,7 @@ import type { HallRate, SettledTune, Weekday } from '@payoff/engine';
 import { chargeFor, signatureMoveId, DRAW_MIN_MINUTES, STIPULATION_RULES, fallScoreOf, pacedMatch, type StipulationKind } from '@payoff/engine';
 import { bidsBroadcast, bidsFiguresOf, recordWeek as bidsRecordWeek, type BidsPlanId } from '@payoff/engine';
 import { SATURDAYS_PLANS, saturdaysAdvice, saturdaysFiguresOf, type SaturdaysAdvice, type SaturdaysBout, type SaturdaysFigures, type SaturdaysPlanAdvice, type SaturdaysPlanId } from '@payoff/engine';
-import { FEUD_ROUTES, pickRoute, routeBeats, routeLead, type FeudRoute, type RoutePick, type RouteWeek } from '@payoff/engine';
+import { pickRoute, routeBeats, routeLead, type FeudRoute, type RoutePick, type RouteWeek } from '@payoff/engine';
 import { officeReportRows } from './office-report';
 import { incidentNight, cardsBefore, MONTH_NAMES, civilYear, dateFull, dateLong, dateLongLocal, dateShort, dayDate, dayName, fromIsoDay, isoDay, morningAfter, nightDate, nightLabel, saturdayOf, weekSpan, yearName } from './civil';
 import { closeLines } from './career-close';
@@ -117,12 +121,14 @@ import { finishOffer, reviewBooking, undoFinish, type FinishEdit } from './finis
 import { finishReview, omissions, addIndex, boutResult, displayRows, groupWarnings, promoAnchorMissing, promoMoves } from './running-order';
 import { slipEffect, slipKind, slipQuote } from './promo-slip';
 import { alternativePair, matchupList, matchupWarning } from './matchup-warnings';
+import { heatWords } from './pair-heat';
 import { bookersMarks, bookersPair, bookersSuggestion } from './booker-main';
 import { MARKET_INDEX, bookerPromoCall, openerStars, promoForecast, promoLifts, promoSpot } from '@payoff/engine';
 import { callShortfall, applyCall, askFor, asBlowoff, callSlot, drawMinutes, keepCall, finishOptions, minutesFloor, notBlowoff, pickFalls, pickFinish, pickMinutes, pickStip, planStipNote, stipOptions } from './finishes';
 import { canMoveUp, planDates, callLead, nextCall, type CallRecord } from './call-lead';
 import { callButton, officeLine as autoOfficeLine, officeOwed } from './opening';
-import { feudsHelp, fileHelp, forecastHelp, talentHelp, type HelpSection, townsHelp } from './help-copy';
+import { emptyList, leavingLine, officeName, partedIn, reasonLine, sinceLastWeek, stretchLine } from './free-agents';
+import { fileHelp, forecastHelp, talentHelp, type HelpSection, townsHelp } from './help-copy';
 import { clearEchoedPicks, officeEdited, officeTalentAdvice } from './office-draft';
 import { routeRows, wonThrough, type RouteRole } from './verdict-rows';
 import { gateLead } from './gate-lead';
@@ -131,7 +137,7 @@ import type { GoalResult, ScenarioVerdict } from '@payoff/engine';
 import { payrollLine, renewalAdvice, renewalHelp } from './renewal-copy';
 import { RAISE_HELP, fixLine, raiseCostLine, replaceRaises, underpayFix, weeklyRaiseCost, raiseRange } from './underpay-copy';
 import { homeNames } from './port-quinlan';
-import { callRecordOk, careerFields, checkBuild, checkSave, hallRateOf, settledTuneOf, rulesProblem, validTurn, winOverOf, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type PlanId, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog, type WinOverRecord } from './save';
+import { callRecordOk, careerFields, checkBuild, checkSave, describer, hallRateOf, settledTuneOf, rulesProblem, validTurn, winOverOf, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type PlanId, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog, type WinOverRecord } from './save';
 import { afterShow, homeLine, mayName, moodLine, moodOf, moreLine, tasteField, tasteKnown, tasteSentence, turnLine, underBout, underClock, winOverNote, TOWN_HOT } from './town-tastes';
 import { recordTowns, turnsNow, yearLine, yearMovers } from './town-years';
 import { EMERGENCY_WEEKS, emergency, recurring, under, weeklyCost } from './ahead';
@@ -140,7 +146,7 @@ import { airedCell, episodeParts as partsOf, outlookRange } from './episode-part
 import { audienceComparison, recapNotes, stationTerms } from './recap-notes';
 import { signedFixed } from './signed';
 import { compareHouses } from './card-advice';
-import { sortShown, TALENT_SORT_DEFAULTS, viewSort, type ViewSort } from './list-sort';
+import { TALENT_SORT_DEFAULTS } from './list-sort';
 import { plainName } from './plain-name';
 import { faceLine, faceProgress, markPct, knownTier } from './face-goal';
 import { boutGroups, business, chooseEdition, readEditions, type Editions, loopLead, majorNews, samePair, sameResult, repeatSpan, turnNews, weeklyLine } from './courier';
@@ -149,7 +155,7 @@ import { classicReviewLine, closeYear, closesYear, compactReports, recordWeek, r
 import { estimatedHeadline, filePotential, potentialOf, potentialSortKey, potentialText, type Level, type Potential } from './potential';
 import { bookingBelt, canBeTitleBout, carriesTitle, keepTitleLegal, legacyDqLine, setTitleBout, titleNote, titleOf, withTitleMatch } from './title';
 import { buildingOf, companyOf, townPrefix } from './places';
-import { bestMatches, biggestCrowds, newRecords, newRunId, peakStars, premiseFeudNote, premiseFeuds, recordSeasons, runWeek, sampleStars, seasonOfWeek, startRun, validRunRecord, type RunRecord } from './records';
+import { bestMatches, biggestCrowds, newRunId, recordSeasons, runWeek, sampleStars, startRun, validRunRecord, type RunRecord } from './records';
 import { PROMOTION, ROAD, SANDBOX, SCENARIOS, VACANT, menuListed, nextTentpole, runIdentity, savedCareer, scenarioDef, scenarioIds, yearEnd, type Drafted, type ScenarioDef } from './scenarios';
 import { activePlans, applyEdits, departedOf, feudEndOf, headlinerOut, unavailableConflict, pairKey, planConflicts, planText, replanScript, scriptActive, scriptBeats, scriptConflicts, settlePlans, settleScripts, validPlans, withScriptConflicts, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
 import { gameKey, groupSaves, playedWhen } from './load-list';
@@ -163,7 +169,7 @@ import { pinnedPath, type Assignment } from './assignments';
 import { bigNightOf, ringMoment, ringRevealKey, type RingMoment } from './moment';
 import { HIT, LENGTH, lookOf, ringShotSvg } from './ringshot';
 import { parlorFor, parlorSvg } from './parlor';
-import { arenaInsideSvg, buildingSvg, championPhotoSvg, wallPlaceSvg, marqueeSwapSvg, type MarqueeSide, roadSceneSvg, classicPosterSvg, classicSkylineSvg, clippingPhotoSvg, courierPhotoSvg, drawnVenueSvg, harborVenueSvg, newGamePainting, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, portraitSvg, setPaintedSource, trayArt, sceneGround, sceneOf, setSceneSource, smallHallSvg, TALL_TITLE_QUERY, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
+import { arenaInsideSvg, buildingSvg, wallPlaceSvg, marqueeSwapSvg, type MarqueeSide, roadSceneSvg, classicPosterSvg, classicSkylineSvg, clippingPhotoSvg, courierPhotoSvg, drawnVenueSvg, harborVenueSvg, newGamePainting, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, portraitSvg, setPaintedSource, trayArt, sceneGround, sceneOf, setSceneSource, smallHallSvg, TALL_TITLE_QUERY, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
 import { showGoals } from './ui/Panel';
 import { mountApp, type FrameBrand, type FrameProps } from './ui/mount';
 import { callOpenId, type BigAct, type HomeNodes, type HomeProps } from './ui/Home';
@@ -174,8 +180,8 @@ import { addWarning, noticeShown, type Notice } from './notice';
 import { beltLetter, complaintPaper, deskLetters, emptyDeskLine, inboxGroups, letterSeen, type DeskInput, type DeskLetter } from './desk-letters';
 import { detourConfirm, detourStep } from './detour';
 import { nextAction } from './hub/next';
-import { cashSummary, closedWeek, countLine, currentSection, groupChoices, JUMP_NAMES, LEDGER_PAGE, type LedgerRow as ListRow, ledgerRows, shortName as jumpName } from './books-ledger';
-import { type BoardView, filtersLabel, focusFallback, matchupItems, PHONE_QUERY, type PhoneItem, phoneLine, sortChoices, startItems, viewOf } from './phone-rows';
+import { closedWeek, groupChoices, type LedgerRow as ListRow } from './books-ledger';
+import { focusFallback, matchupItems, PHONE_QUERY } from './phone-rows';
 import { FREE_VIEW_COLUMNS, programCopy, rememberedView, rosterTotals, SHEET_QUERY, TALENT_VIEW_KEY, TALENT_VIEWS, talentPlace, VIEW_COLUMNS, viewForFilters, type TalentView } from './talent-views';
 import { bookerShort, frameModel, heatShown, hubModel, loopSpan, roadLine, tileFeud, type Tile } from './hub/model';
 import {
@@ -822,6 +828,13 @@ function planOf(m: MatchBooking): { winner: string; finish: FinishType } | null 
   const hit = scriptBeats(game.scripts ?? [], game.world.week + 1).find(({ script }) => pairKeyOf(script.who[0], script.who[1]) === pairKeyOf(m.wrestlers[0], m.wrestlers[1]));
   return hit ? { winner: hit.beat.winner, finish: hit.beat.finish } : null;
 }
+function openingCall(main: MatchBooking): BoutPlan {
+  const week = game!.world.week + 1;
+  const keep = main.blowoff && activePlans(game!.plans ?? [], week).some(p =>
+    (p.kind === 'end' || p.kind === 'keep') && p.until > week &&
+    pairKey(p.who[0]!, p.who[1]!) === pairKey(main.wrestlers[0], main.wrestlers[1]));
+  return callSlot(main, planOf(main), keep);
+}
 /** Why a pick on the call was dropped (the Office changed the main event), shown over the call until the next change. */
 let callNote = '';
 /**
@@ -837,7 +850,7 @@ function openCall(d: CardsDecision): void {
   const card = cards.big ?? cards.loop;
   const main = card.matches.at(-1);
   if (!main) return;
-  builds[which] = { slots: [callSlot(main, planOf(main)), ...new Array<BoutPlan | null>(card.matches.length - 1).fill(null)], active: 0, pick: 'feuds', problems: [], fixes: [], listOpen: false, call: true };
+  builds[which] = { slots: [openingCall(main), ...new Array<BoutPlan | null>(card.matches.length - 1).fill(null)], active: 0, pick: 'feuds', problems: [], fixes: [], listOpen: false, call: true };
   builds.started = true;
   cardTab = which;
 }
@@ -1613,7 +1626,37 @@ const face = (id: string, size = 28) => raw(portraitSvg(id, size, portraitOpts(i
 let portraitData: PortraitData | null = null;
 const portraitsOnPage = () => (portraitData ??= readPortraitData(document));
 const loadPortrait = portraitLoader(portraitBase(location), repaintPortraits);
+// The Office can see a new arrival one turn before that person's record enters the saved world.
+// Read only the portraits from an office preview. Keep no simulated results and make no decisions.
+const arrivalFaces = new WeakMap<OwnerView, Map<string, string>>();
+function arrivalFace(view: OwnerView, id: string): string | undefined {
+  let faces = arrivalFaces.get(view);
+  if (!faces) {
+    faces = new Map();
+    const { renewals, recoveries } = game!.answers;
+    const preview = officeRest({ renewals, recoveries }).step;
+    if (preview.kind === 'done') for (const key of view.market!.joined) {
+      const face = preview.result.world.wrestlers[key]?.face;
+      if (face) faces.set(key, face);
+    }
+    arrivalFaces.set(view, faces);
+  }
+  return faces.get(id);
+}
 const portraitIndexRef = (id: string) => {
+  if (screen === 'draft' && drafting?.faces && Object.hasOwn(drafting.faces, id)) {
+    // The fixed cast has its own artwork wherever those same people appear.
+    const { pool, faces } = drafting;
+    const ch = pool.characters.find(c => c.id === id), w = pool.wrestlers[id];
+    if (ch && castKey(pool.identity.seed, ch, isMaskedRingName(w?.ringName ?? ch.name))) return paintedRef(pool, id, portraitsOnPage());
+    const key = faces[id];
+    return portraitsOnPage().pool.find(p => p.key === key) ?? null;
+  }
+  if (screen !== 'draft' && game?.world.outside && !game.world.wrestlers[id]) {
+    const key = lastOwnerView?.market?.joined.includes(id) ? arrivalFace(lastOwnerView, id)
+      : game.world.outside.cast.find(p => p.listed && p.id === id)?.wrestler.face;
+    if (key) return portraitsOnPage().pool.find(p => p.key === key) ?? null;
+  }
   const source = screen === 'draft' ? drafting?.pool : game?.world;
   return source ? paintedRef(source, id, portraitsOnPage()) : null;
 };
@@ -1964,6 +2007,8 @@ function rebuildProblem(raw: Record<string, unknown>): string | null {
 }
 const SAVE_ID = { engine: ENGINE_VERSION, compatible: COMPATIBLE_ENGINES, constantsHash: CONSTANTS_HASH, rulesetVersion: RULESET_VERSION, scenarioIds: scenarioIds(), mixed: MIXED_DEV, rebuildProblem };
 const infoOf = (raw: unknown): SaveInfo => saveInfo(raw, SAVE_ID, (w) => monthlyWeek(w));
+/** What a stored save is, read once for each text: every redraw of the title and Load Game asks again. */
+const storedInfo = describer(infoOf);
 /** A run's record as it starts (D162): the world it opened on, its scenario, opening or draft, and difficulty. */
 function runRecordOf(g: Pick<Save, 'world' | 'scenario' | 'drafted' | 'difficulty'>, origin: RunRecord['origin'], engine: string = ENGINE_VERSION): RunRecord {
   const road = g.scenario.id === ROAD.id;
@@ -2305,6 +2350,7 @@ function resetViews(): void {
   resultsOpen = false;
   decemberAsked = null;
   lastOwnerView = null;
+  missedSigning = null;
   lastBookerView = null;
   badMinutes.clear();
   cardsNotice = '';
@@ -2375,7 +2421,7 @@ const rulesOf = (w: Partial<Pick<World, 'career' | 'economy' | 'style' | 'promot
  * A restart or replay takes the original run's rules instead. Moves stay parked (D203). */
 function openingRules(def: ScenarioDef, oldDraft = false): RunRules {
   return {
-    ...(def === PROMOTION && !oldDraft && !LEGACY_DEV ? { careerRecord: careerOpening(earnedFeatures(winsNow())) } : {}),
+    ...(def === PROMOTION && !oldDraft && !LEGACY_DEV ? { careerRecord: careerOpening(earnedFeatures(winsNow()), 'trade-v1', 'living-v1') } : {}),
     economy: openingEconomy(def.id, LEGACY_DEV, oldDraft), style: STYLE_ON ? def.style ?? setup.style : null,
     premises: STYLE_ON, presence: STYLE_ON, townMemory: STYLE_ON, styleFit: STYLE_ON, settledMemory: STYLE_ON,
     moves: false, halls: STYLE_ON ? true : null, admission: STYLE_ON, finishes: STYLE_ON, feuds: STYLE_ON,
@@ -2520,12 +2566,49 @@ function settleOffice(): void {
   step = next;
 }
 
+let missedSigning: { week: number; text: string } | null = null;
+/** An earlier Office sheet may have more than one hire. Withdraw only the picks that have signed elsewhere. */
+function checkSignings(g: Save, v: OwnerView): void {
+  if (!v.market || v.calendar.week !== g.world.week + 1) return;
+  const draft = g.draft?.key === 'owner' ? g.draft.value as OwnerDraft : null;
+  const picks = draft ?? g.answers.owner;
+  if (!picks?.hire) return;
+  const lost: string[] = [];
+  const keep = namesFor(picks, 'hire').filter(id => {
+    if (v.pool.some(p => p.id === id)) return true;
+    const signed = v.market!.gone.find(p => p.id === id);
+    const away = g.world.outside?.cast.find(p => p.id === id && p.listed);
+    const office = signed?.officeId ?? away?.officeId;
+    if (!office) return true;
+    lost.push(`${signed?.name ?? nameIn(g.world, id)} signed with ${officeName(v.market!.offices[office]!)}.`);
+    return false;
+  });
+  if (!lost.length) return;
+  const moves = choices(keep, namesFor(picks, 'release'));
+  if (draft) g.draft!.value = withMoves(draft, moves);
+  else {
+    const { extraHires: _h, ...owner } = g.answers.owner!;
+    g.answers = { ...g.answers, owner: { ...owner, ...moves } };
+  }
+  const text = `${lost.length === 1 ? 'Signing withdrawn.' : 'Signings withdrawn.'} ${lost.join(' ')}`;
+  missedSigning = { week: v.calendar.week, text };
+  warn(text);
+}
+
 function afterChange(): void {
   pendingRoster = null;
   if (!game) return;
   // The booker leaves the wrestlers in the owner's own plans alone (I418), so a plan pinned or dropped reaches him here.
   if (game.world.townRules && !cardsInHand()) workOn(winOverNow(game.world).town);
   step = stepScripted(game.world, game.answers);
+  if (game.world.outside && step.kind === 'invalid' && step.key === 'owner' && game.answers.owner?.hire) {
+    const office = stepWeek(game.world, C, answersWithoutOwner(game.answers));
+    if (office.kind === 'decision' && office.decision.kind === 'owner') {
+      checkSignings(game, office.decision.view);
+      step = stepScripted(game.world, game.answers);
+    }
+  }
+  if (step.kind === 'decision' && step.decision.kind === 'owner') checkSignings(game, step.decision.view);
   settleOffice();
   if (step.kind === 'decision') {
     const d = step.decision;
@@ -3553,7 +3636,7 @@ function resumableSave(inPlay = false, from: () => string | null = readAuto): { 
   if (!text) return null;
   let parsed: unknown;
   try { parsed = JSON.parse(text); } catch { return null; }
-  const info = infoOf(parsed);
+  const info = storedInfo(text, parsed);
   return (info.status === 'ok' || info.status === 'rebuild') && (!info.finished || (!inPlay && (info.paperDue || info.scenarioId === PROMOTION.id))) ? { text, info } : null;
 }
 /** Why the autosave can't be continued, if it can't: shown on the title with Discard (which backs it up first). */
@@ -3562,7 +3645,7 @@ function autosaveProblem(): string | null {
   if (!text) return null;
   let parsed: unknown;
   try { parsed = JSON.parse(text); } catch { return 'it could not be read'; }
-  const i = infoOf(parsed);
+  const i = storedInfo(text, parsed);
   return i.status === 'damaged' || i.status === 'dev' || i.status === 'redraft' ? i.reason ?? 'it is damaged' : null;
 }
 function goTitle(focus: string): void { leaveTest(); if (!game) selectLast(); screen = 'title'; dialogFor = null; confirmReplace = false; titleMenu = null; focusAfter = focus; render(); window.scrollTo({ top: 0 }); }
@@ -3778,7 +3861,7 @@ function oldAutosave(): { text: string; parsed: unknown; info: SaveInfo } | null
   if (!text) return null;
   let parsed: unknown;
   try { parsed = JSON.parse(text); } catch { return null; }
-  const info = infoOf(parsed);
+  const info = storedInfo(text, parsed);
   return info.status === 'old' ? { text, parsed, info } : null;
 }
 let titleNotice = '';
@@ -3939,7 +4022,7 @@ function loadScreen(): HTMLElement[] {
   };
   // The rows with their saves read once (D229): what each is, the game it belongs to, and the one set out as a poster.
   const now = Date.now();
-  const full = rows.map((r) => { let parsed: unknown = null; try { parsed = JSON.parse(r.text); } catch { /* listed as damaged */ } return { ...r, parsed, info: infoOf(parsed) }; });
+  const full = rows.map((r) => { let parsed: unknown = null; try { parsed = JSON.parse(r.text); } catch { /* listed as damaged */ } return { ...r, parsed, info: storedInfo(r.text, parsed) }; });
   const groups = groupSaves(full.flatMap((r) => (r.kind === 'promo' ? [] : [{ ...r, kind: r.kind }])).map((r) => { const p = infoParts(r.info); return { id: r.id, kind: r.kind, savedAt: r.savedAt, game: gameKey(r.parsed), gameName: `${p.scenario}, ${p.promotion}` }; }));
   const picked = full.find((r) => r.id === loadPick) ?? full.find((r) => r.id === `promo-${autosaveKey().slice(PROMO_PREFIX.length)}`) ?? full.find((r) => r.kind === 'auto') ?? full[0];
   // Backups newest first: past the newest BACKUPS, one is dropped at the next new week unless this session holds it.
@@ -3998,7 +4081,7 @@ function loadScreen(): HTMLElement[] {
       h('button', { class: 'save-pick', id: `pick-${r.id}`, ...(on ? { 'aria-current': 'true' } : {}), onclick: () => { loadPick = r.id; loadDeleting = null; focusAfter = `pick-${r.id}`; render(); } },
         h('span', { class: 'save-week' }, [details.promotion, details.scenario, details.when ?? 'Week unknown', details.stage].filter(Boolean).join(' · ')),
         h('span', { class: 'save-top' }, h('b', {}, r.label), h('span', { class: 'save-played' }, playedWhen(r.savedAt, now))),
-        h('span', { class: 'save-step' }, shortStatus(i) ?? (r.kind === 'promo' && begunOf(r.parsed) ? `begun ${begunOf(r.parsed)}` : null) ?? (i.finished && !i.stage ? 'Season finished' : null))),
+        h('span', { class: 'save-step' }, shortStatus(i) ?? (r.kind === 'promo' && begunOf(r.parsed) ? `begun ${begunOf(r.parsed)}` : null))),
       on ? poster(r) : null);
   };
   const byId = new Map(full.map((r) => [r.id, r]));
@@ -4230,6 +4313,7 @@ interface LiveDraft {
   /** The pool's recipe, kept so a resumed draft opens the same pool. */
   recipe: DraftRecipe;
   pool: DraftPool;
+  faces?: ReturnType<typeof draftFaces>;
   picks: Set<string>;
   sort: DraftSort;
   desc: boolean;
@@ -4375,7 +4459,7 @@ function prepareDraft(seed: number, saved: string | null, inherit?: RunRules, re
       const rules = inherit ?? openingRules(scenarioDef(setup.scenarioId)!, !!resume);
       const contracts = draftContracts(pool, C, rules.economy, rules.careerRecord?.openingPay);
       const picks = resume ? resume.picks.filter(id => Object.hasOwn(pool.wrestlers, id)) : officeDraft(pool, 'booker', contracts);
-      drafting = { seed, recipe, pool, picks: new Set(picks), sort: resume?.sort ?? 'tier', desc: resume?.desc ?? false, rules, contracts,
+      drafting = { seed, recipe, pool, ...(rules.careerRecord?.market ? { faces: draftFaces(pool) } : {}), picks: new Set(picks), sort: resume?.sort ?? 'tier', desc: resume?.desc ?? false, rules, contracts,
         saved, replacing: !resume && saved !== null, status: 'saved' };
       // Recheck after building the pool. Resuming must leave the original text (including old rules) alone.
       if (!resume) keepDraft();
@@ -4995,7 +5079,7 @@ function planClashes(): PlanConflict[] {
   if (!live.length) return [];
   const ctx = planCtx();
   const building = !!(builds.week === wk && (touched(builds.loop) || touched(builds.big)));
-  const cards = step.kind === 'decision' && step.decision.kind === 'cards' && !building ? cardsNow() : null;
+  const cards = step.kind === 'decision' && step.decision.kind === 'cards' && !building ? cardsForPlans() : null;
   return step.kind === 'done' ? runConflicts(step.result) : cards ? withScriptConflicts(planConflicts(live, cards, wk, ctx), scriptConflicts(g.scripts ?? [], live, cards, wk, ctx))
     : live.map((p) => unavailableConflict(p, ctx)).filter((x): x is PlanConflict => x !== null);
 }
@@ -5761,7 +5845,7 @@ function hubFacts(wf: WeekFacts, calls: readonly Call[]): HubFacts {
   const mine = !calling && rules && builds.week === wk ? builds[which]?.slots[0] : undefined;
   const ids = callB?.slots[0]?.wrestlers ?? mine?.wrestlers ?? main?.wrestlers ?? null;
   const base = calling && d ? baseCardOf(d, calling).matches.at(-1) : undefined;
-  const started = !!callB?.slots[0] && !!base && JSON.stringify(callB.slots[0]) !== JSON.stringify(callSlot(base, planOf(base)));
+  const started = !!callB?.slots[0] && !!base && JSON.stringify(callB.slots[0]) !== JSON.stringify(openingCall(base));
   const mineB = !calling && builds.week === wk ? builds[which] : undefined;
   const pairBy: HubFacts['pairBy'] = callB?.slots[0]?.wrestlers ? (started ? 'editing' : 'booker')
     : mine?.wrestlers ? (mine.locked ? 'locked' : mineB?.suggested?.includes(0) ? 'booker' : 'editing')
@@ -6569,7 +6653,7 @@ function cardsInHand(): boolean {
   // A call with a pick already made on it counts, though it isn't locked.
   const d = step.decision, calling = builds.week !== wk ? null : builds.big?.call ? 'big' : builds.loop?.call ? 'loop' : null;
   const main = calling ? baseCardOf(d, calling).matches.at(-1) : undefined, slot = calling ? builds[calling]!.slots[0] : null;
-  return !!pendingEdit() || (!!main && !!slot && JSON.stringify(slot) !== JSON.stringify(callSlot(main, planOf(main))));
+  return !!pendingEdit() || (!!main && !!slot && JSON.stringify(slot) !== JSON.stringify(openingCall(main)));
 }
 /** The town the player last named, whether he starts on it this week or next. */
 const namedTown = (): string | null => (game!.winOverNext ? game!.winOverNext.town : winOverNow(game!.world).town);
@@ -6633,626 +6717,14 @@ const pairFit = (v: BookerView, pair: readonly [string, string]) => {
 /** A town by its id: a circuit town, or the new market outside it (D197). */
 const townById = (id: string | undefined): Town | undefined => (id === undefined ? undefined : game?.world.towns.find((t) => t.id === id) ?? (game?.world.market?.id === id ? game.world.market : undefined));
 const townNameOf = (id: string): string => townById(id)?.name ?? id;
-
-// ---- kept from Book a Feud (D160): the first match, the booker's payoff show ---------------------------------------
-
-/** One side of a pairing as the comparison reads it: the first match's forecast and the heat after its opening week. */
-interface FbPair {
-  a: string; b: string; f: BoutForecast | null; minutes: number | null; hf: HeatForecast | null; heat: number | null; weeks: number | null;
-  /**
-   * A pair not in a feud now that has met before (the review after I218): the week their feud was blown off (`ended`),
-   * or the week of their last meeting outside one (`met`), and the heat the booker reckons is left (`left`). The table
-   * calls them a restart or a rematch, never a new pair.
-   */
-  ended: number | null; met: number | null; left: number | null;
-}
-/** The forecast context every row shares (FEUD-PLAN step 2; I203): the main event of this week's loop, at the booker's length. */
-const FB_SLOT = 0, FB_SIZE = 6;
-let fbMemo: { key: string; pairs: Map<string, FbPair> } | null = null;
-/** The pair's first match on this week's loop and the heat after the week (the booker's forecast), memoized per view. */
-function fbPair(pv: BookerView, a: string, b: string): FbPair {
-  const g = game!, key = `${g.world.identity.seed}|${g.world.week}|${step?.kind === 'decision' ? step.decision.key : step?.kind}|${pv.calendar.week}`;
-  if (fbMemo?.key !== key) fbMemo = { key, pairs: new Map() };
-  const k = pairKeyOf(a, b), had = fbMemo.pairs.get(k);
-  if (had) return had.a === a ? had : { ...had, a, b };
-  const pair = pv.pairs.get(k);
-  const f0 = forecastBout({ view: pv }, 'loop', [a, b], FB_SLOT, FB_SIZE, 20);
-  const f = f0 ? forecastBout({ view: pv }, 'loop', [a, b], FB_SLOT, FB_SIZE, f0.recommended) : null;
-  const hf = f ? heatAfter({ view: pv } as CardsDecision, [a, b], [{ card: 'loop', stars: f.stars.mid, finish: 'clean', blowoff: false }], null) : null;
-  const last = !pair?.program ? pair?.recent?.at(-1) ?? null : null;
-  const out: FbPair = { a, b, f, minutes: f0?.recommended ?? null, hf, heat: pair?.program ? pair.estHeat : null, weeks: pair?.program?.weeks ?? null,
-    ended: last?.blowoff ? last.week : null, met: last && !last.blowoff ? last.week : null, left: last && pair ? pair.estHeat : null };
-  fbMemo.pairs.set(k, out);
-  return out;
-}
-/** How long ago a week was, from the week being played: "last week", "3 weeks ago". */
-const agoWords = (wk: number): string => { const n = game!.world.week + 1 - wk; return n <= 0 ? 'this week' : n === 1 ? 'last week' : `${n} weeks ago`; };
-/**
- * What a recent payoff settled (D187), in words: who won it clean and when, what the crowd holds back for the rematch
- * (a share on Normal and Easy, words on Hard) and what would reopen it. Null without the settled rules or nothing settled.
- */
-const settledWords = (view: BookerView, a: string, b: string, name: (id: string) => string): string | null => {
-  const cost = view.pairs.get(pairKey(a, b))?.settledCost;
-  const st = cost ? game!.world.relationships.find((r) => pairKey(r.a, r.b) === pairKey(a, b))?.settled : undefined;
-  if (!cost || !st) return null;
-  const loser = st.winner === a ? b : a;
-  const less = blind() ? 'a good deal less' : `about ${Math.round(cost * 100)}% less`;
-  return `Settled ${agoWords(st.week)}: ${name(st.winner)} beat ${name(loser)} clean in the blowoff. The crowd pays ${less} to see it again; that fades over the months, and a turn or a new champion between them reopens it.`;
-};
-/** A show a pairing could end at, booked every week from now: the heat going in by the booker's path, and whether it'd be stale by then. */
-interface FbPlanShow { wk: number; heatIn: number; stale: boolean }
-/** The shows the pair could end at (`endOptions`), each with the booker's heat going in (heatPath, his first-match stars every loop night). */
-function fbPlanShows(pv: BookerView, a: string, b: string): FbPlanShow[] {
-  const now = game!.world.week + 1, ends = endOptions(a, b);
-  if (!ends.length) return [];
-  const p = fbPair(pv, a, b), running = !!pv.pairs.get(pairKeyOf(a, b))?.program;
-  const path = running ? heatPath(pv, a, b, pv.calendar.week, ends.at(-1)!, p.f?.stars.mid ?? 2.25, C, loopNightsOf)
-    : heatPath(startedView(pv, a, b, now), a, b, now, ends.at(-1)!, p.f?.stars.mid ?? 2.25, C, loopNightsOf);
-  return ends.map((wk) => ({ wk, heatIn: path.find((q) => q.week === wk)?.heatIn ?? 0, stale: path.find((q) => q.week === wk - 1)?.stale ?? false }));
-}
-/** The booker's payoff show (the designer's choice): the most heat going in before it goes stale; ties go to the sooner show. */
-function fbBookerEnd(shows: readonly FbPlanShow[]): number | null {
-  const fresh = shows.filter((x) => !x.stale), pool = fresh.length ? fresh : shows.slice(0, 1);
-  return pool.reduce<FbPlanShow | null>((best, x) => (!best || x.heatIn > best.heatIn + 1e-9 ? x : best), null)?.wk ?? null;
-}
-/** Where the week is for a first match: at the Cards (book it now), before them (hold it), or past them. */
-function fbStage(): 'cards' | 'before' | 'past' {
-  if (step?.kind !== 'decision') return 'past';
-  return step.decision.kind === 'cards' ? 'cards' : 'before';
-}
-
-// ---- the Feuds table (D209) ------------------------------------------------------------------------------------------
-
-/** A storyline and an ending being chosen (D209): Start a feud's pair, or Take it over on a running feud. */
-interface FeudForm { a: string; b: string; route: FeudRoute | null; end: number | null; start?: number }
 /** The Feuds tab (page only): the row open, Start a feud (open, and the pair being started) and Take it over's choices. */
 let feudOpen: string | null = null;
 let feudStart: { form: FeudForm | null } | null = null;
 let feudTake: FeudForm | null = null;
 /** The booker's own feud calls this week, before the owner's (D209): what taking a call back goes back to. */
 let bookerFeuds: { week: number; feuds: WeekCards['feuds'] } = { week: -1, feuds: undefined };
-/** The run plays under the feud rules (D209). */
-const feudRulesOn = (): boolean => !!game?.world.feuds;
-/** The Classic's blowoff mark: the Road's bar moves with the rules (3.25★ under the feud rules, D209); another game's Classic keeps 4★. */
-const classicMark = (): number => (game!.scenario.id === ROAD_TO_DECEMBER.id ? barsOf(ROAD_TO_DECEMBER, game!.world).blowoffStars : 4);
-/** The owner's script for a pair, if one runs (or slipped and waits to be rescheduled). */
-const scriptOfPair = (a: string, b: string): FeudScript | undefined => (game!.scripts ?? []).find((s) => (scriptActive(s) || s.state === 'missed') && pairKey(s.who[0], s.who[1]) === pairKey(a, b));
-/** The owner's feud calls this week (D209). */
-function feudDeskNow(): FeudDesk {
-  const g = game!, wk = g.world.week + 1;
-  return g.feudDesk?.week === wk ? g.feudDesk : { week: wk, declare: [], drop: [] };
-}
-const calledOn = (kind: 'declare' | 'drop', a: string, b: string): boolean => feudDeskNow()[kind].some((x) => pairKey(x.a, x.b) === pairKey(a, b));
-/**
- * Declare or drop a pair this week, or take the call back (D209): merged into the week's cards, and into an open edit of
- * them, so the cards being edited say what he chose. The step again, so the cards decision's proposal carries it.
- */
-function setFeudCall(kind: 'declare' | 'drop', a: string, b: string, on: boolean): void {
-  const g = game!, wk = g.world.week + 1, k = pairKey(a, b), cur = feudDeskNow();
-  const d: FeudDesk = { week: wk, declare: cur.declare.filter((x) => pairKey(x.a, x.b) !== k), drop: cur.drop.filter((x) => pairKey(x.a, x.b) !== k) };
-  if (on) d[kind].push({ a, b });
-  g.feudDesk = d;
-  if (g.draft?.key === 'cards') {
-    const { feuds: _f, ...bare } = g.draft.value as WeekCards;
-    const base = bookerFeuds.week === wk && bookerFeuds.feuds ? { ...bare, feuds: bookerFeuds.feuds } : bare;
-    // A storyline his call frees to start is declared in the draft too, as in the proposal (BACKLOG 78).
-    const tries = g.world.feuds ? deskTries(g.world, d) : [d];
-    const fits = tries.map((t) => feudDeskCards(base, t, wk)).find((p) => stepWeek(g.world, C, { ...g.answers, cards: p }).kind !== 'invalid');
-    g.draft = { ...g.draft, value: fits ?? feudDeskCards(base, d, wk) };
-  }
-  step = stepScripted(g.world, g.answers);
-}
-/**
- * Start a feud (D209): under the rules the owner declares it this week and lays it out along its storyline to its ending;
- * under the old rule the laid-out script is the feud, and the old heat rule decides when it runs.
- */
-function startFeud(f: FeudForm): void {
-  if (f.end === null) return;
-  const now = game!.world.week + 1;
-  if (feudRulesOn()) setFeudCall('declare', f.a, f.b, true);
-  feudStart = null;
-  feudOpen = pairKey(f.a, f.b);
-  focusAfter = `feud-row-${f.a}-${f.b}`;
-  addScript(f.a, f.b, feudRulesOn() ? now : f.start ?? now, f.end, false, f.route ?? undefined);
-}
-/** Take over a feud the booker runs (D209): the owner's storyline and ending, and (under the rules) his declaration. */
-function takeFeud(f: FeudForm): void {
-  if (f.end === null) return;
-  const prog = game!.world.relationships.find((r) => pairKey(r.a, r.b) === pairKey(f.a, f.b))?.program;
-  if (feudRulesOn() && prog && prog.by !== 'owner') setFeudCall('declare', f.a, f.b, true);
-  feudTake = null;
-  focusAfter = `feud-row-${f.a}-${f.b}`;
-  addScript(f.a, f.b, game!.world.week + 1, f.end, false, f.route ?? undefined);
-}
-/** Drop a feud (D209): under the rules, dropped on this week's cards; its storyline goes, and the booker books nothing more for it. */
-function dropFeud(a: string, b: string): void {
-  const s = scriptOfPair(a, b);
-  if (feudRulesOn()) setFeudCall('drop', a, b, true);
-  focusAfter = `feud-row-${a}-${b}`;
-  if (s) removeScript(s.id); else { save(); render(); }
-}
-/** Take back a feud started or dropped this week (D209): the call goes, and so does a storyline started with it. */
-function undoFeudCall(kind: 'declare' | 'drop', a: string, b: string): void {
-  setFeudCall(kind, a, b, false);
-  const s = kind === 'declare' ? scriptOfPair(a, b) : undefined;
-  focusAfter = kind === 'declare' ? 'feud-start' : `feud-row-${a}-${b}`;
-  if (s && s.start >= game!.world.week + 1) removeScript(s.id); else { save(); render(); }
-}
-/** What keeps a pair's feud from starting (D209, one feud each), as this week's cards stand: none under the old rule. */
-const blockersOf = (a: string, b: string) => (feudRulesOn() && game ? feudBlockers(game.world.relationships, feudDeskNow().drop, a, b) : []);
-/**
- * The one-click end (the 0.64.0 playtest): every feud that keeps the pair's from starting is dropped this week, its
- * storyline with it, so the pair's own declaration goes through.
- */
-function clearBlockers(a: string, b: string, focus: string): void {
-  const g = game!;
-  for (const x of blockersOf(a, b)) {
-    const s = scriptOfPair(x.a, x.b);
-    setFeudCall('drop', x.a, x.b, true);
-    if (s) g.scripts = (g.scripts ?? []).filter((y) => y.id !== s.id);
-    // Its plans go with it (a storyline's, a keep): he chose to end that feud.
-    g.plans = (g.plans ?? []).filter((y) => y.result || !(y.who.length === 2 && pairKey(y.who[0]!, y.who[1]!) === pairKey(x.a, x.b)));
-  }
-  focusAfter = focus;
-  afterScriptChange();
-}
-/** A pair's block on the page (D209): who's still feuding with whom, and the button that ends it. */
-function blockNote(a: string, b: string, where: string, focus = `feud-row-${a}-${b}`): HTMLElement | null {
-  const bl = blockersOf(a, b);
-  if (!bl.length) return null;
-  const w = blockedWords(bl, nameOf);
-  return h('span', { class: 'cell-stack feud-block', id: `feud-block-${where}-${a}-${b}` },
-    h('span', { class: 'bad' }, `${where === 'row' ? '' : 'Can\'t start: '}${w.why}.`),
-    h('button', { class: 'link', id: `feud-clear-${where}-${a}-${b}`, onclick: () => clearBlockers(a, b, focus) }, w.act));
-}
-/** Change the ending (D209): the storyline laid out again from this week to the new show, on the same route. */
-function setFeudEnd(s: FeudScript, end: number): void {
-  focusAfter = `feud-end-${s.who[0]}-${s.who[1]}`;
-  addScript(s.who[0], s.who[1], Math.max(s.start, game!.world.week + 1), end, s.headliner === true, s.route);
-}
-
-/** The Feud column's labels and the Classic's picks (D131 J3), worked out once for the table and This week. */
-interface FeudTags { hottest?: string; paper?: string; eligible: Set<string>; saved: Set<string> }
-function feudTags(rows: readonly FeudRow[]): FeudTags {
-  const g = game!, now = g.world.week + 1, pv = plannerView();
-  const end = noClassic() ? Math.min(classicWeek(), horizon()) : classicWeek();
-  const live = rows.filter((r) => r.status !== 'hold' && !calledOn('drop', r.a, r.b));
-  const hottest = live.reduce<FeudRow | null>((b, x) => (x.heat !== null && (!b || x.heat > (b.heat ?? 0)) ? x : b), null);
-  const nextBig = (() => { let wk = now; while (wk <= end && !calendarWeek(wk).isBigShowWeek) wk++; return wk <= end ? wk : null; })();
-  const bigKind: Card['kind'] = nextBig === end ? 'tentpole' : 'big';
-  const paperOf = (r: FeudRow) => (pv ? ((f0) => (f0 ? forecastBout({ view: pv } as CardsDecision, bigKind, [r.a, r.b], 0, 6, f0.recommended)?.stars.mid ?? -1 : -1))(forecastBout({ view: pv } as CardsDecision, bigKind, [r.a, r.b], 0, 6, 20)) : -1);
-  const paper = blind() ? null : live.reduce<{ r: FeudRow; v: number } | null>((b, x) => { const v = paperOf(x); return v > (b?.v ?? -1) ? { r: x, v } : b; }, null);
-  const classicOf = (r: FeudRow) => r.path.find((p) => p.week === end);
-  const heatRank = (r: FeudRow) => (blind() ? GRADE_ORDER.indexOf(feudGrade(r.heat ?? 1)) : classicOf(r)?.heatIn ?? 0);
-  const atClassic = live.filter((r) => classicOf(r)?.canEnd).sort((x, y) => heatRank(y) - heatRank(x) || (nameOf(x.a) < nameOf(y.a) ? -1 : 1));
-  const saved = new Set((now === end ? atClassic : atClassic.filter((r) => !classicOf(r)!.stale)).slice(0, 2).map((r) => r.key));
-  return { ...(hottest ? { hottest: hottest.key } : {}), ...(paper ? { paper: paper.r.key } : {}), eligible: new Set(live.filter((r) => r.timing.eligible).map((r) => r.key)), saved };
-}
-/** Heat grades low to high, for orders on Hard by what the office can see. */
-const GRADE_ORDER = ['F-', 'F', 'F+', 'D-', 'D', 'D+', 'C-', 'C', 'C+', 'B-', 'B', 'B+', 'A-', 'A', 'A+'];
-
-/** A whole week is available for starting a feud. Give its dates alongside its number. */
-const buildWeek = (week: number) => `Week ${wkNo(week)} · ${spanOf(week).replace(/, \d{4}$/, '')}`;
-
-/** The Classic strip (D131 J3): eligibility and freshness at the show, and whom the booker would save. */
-function classicStrip(): HTMLElement | null {
-  const rows = feudRows().rows.filter((r) => !calledOn('drop', r.a, r.b));
-  if (!rows.length && !decemberOpen()) return null;
-  const g = game!, now = g.world.week + 1, end = feudEndWeek(), tonight = now === end;
-  const tags = feudTags(rows), heatText = (v: number) => (blind() ? feudGrade(v) : v.toFixed(2));
-  const classicOf = (r: FeudRow) => r.path.find((p) => p.week === end);
-  const { eligible, fresh, stale } = classicField(rows, end);
-  const notice = decemberOpen() && !noClassic() ? classicNotice({
-    now, end, minWeeks: C.BLOWOFF_MIN_WEEKS, fresh: fresh.length, canStart: !fresh.length && !!startPairs()?.length,
-  }, buildWeek) : null;
-  const names = (r: FeudRow) => `${nameOf(r.a)} vs ${nameOf(r.b)}`;
-  const list = (xs: readonly FeudRow[], withHeat: boolean) => xs.map((x, k) => [k ? ', ' : '', h('span', { class: 'cand' }, names(x)), withHeat && !blind() ? h('span', { class: 'note num' }, ` (heat ${heatText(classicOf(x)!.heatIn)} going in)`) : null]);
-  const byKey = (k?: string) => rows.find((r) => r.key === k);
-  const hot = byKey(tags.hottest), paper = byKey(tags.paper);
-  return h('div', { class: 'stack', id: 'week-feuds' },
-    !decemberOpen() ? null : h('div', { class: 'classic-strip', id: 'classic-strip' }, h('b', {}, `${classic()} · week ${wkNo(end)} · ${payoffDate(end)}`),
-      (tonight ? eligible : fresh).length ? h('p', { id: 'classic-eligible' }, tonight ? 'Eligible for a payoff tonight: ' : 'Fresh in December · ', list(tonight ? eligible : fresh, true), '.') : null,
-      notice ? h('p', { class: 'note' }, notice) : null,
-      tags.saved.size ? h('p', { id: 'classic-recommended' }, h('b', {}, tonight ? 'The booker would end tonight: ' : 'The booker would save: '), list(eligible.filter((r) => tags.saved.has(r.key)), false), '.') : null,
-      stale.length ? h('p', { class: 'warn-line', id: 'classic-stale' }, `${tonight ? 'Stale, its heat draining' : `Stale ${byEnd()}`}: `, stale.length > 3 && !tonight ? `${stale.length} feuds` : list(stale, false), tonight ? '. Tonight is the last chance to pay off.' : '.') : null),
-    hot || paper ? h('p', { class: 'note three-questions', id: 'three-questions' },
-      hot ? [h('b', {}, 'Hottest feud'), ` · ${names(hot)}`] : null,
-      paper ? [hot ? h('br', {}) : null, h('b', {}, 'Best match on paper'), ` · ${names(paper)}`] : null) : null);
-}
-
-/** Who started a feud, on its row (D209). */
-const ORIGIN_WORD: Record<FeudOrigin, string | null> = { owner: 'Yours', booker: 'The booker\'s', grown: 'Grown', program: null };
-
-/** The storyline buttons (D182, D209): the three routes, the one it's on pressed, the booker's pick marked and his reason. */
-function routeButtons(a: string, b: string, cur: FeudRoute | null, end: number | null, pick: (r: FeudRoute) => void): HTMLElement | null {
-  const pv = plannerView();
-  if (!pv) return null;
-  const bp = routePick(pv, a, b), on = cur ?? bp.route;
-  return h('div', { class: 'route-row' },
-    h('div', { class: 'row route-buttons', role: 'group', 'aria-label': 'Storyline' }, FEUD_ROUTES.map((r) => {
-      const { lead } = routeLead(pv, a, b, r, bp);
-      return h('button', { id: `feud-route-${a}-${b}-${r}`, class: r === on ? 'primary' : '', 'aria-pressed': String(r === on), onclick: () => { if (r !== on) pick(r); } }, routeLabel(r, lead), r === bp.route ? h('span', { class: 'route-pick' }, ' · booker\'s pick') : null);
-    })),
-    end !== null ? h('p', { class: 'note' }, on === bp.route ? 'The booker\'s pick. ' : 'Your storyline. The booker\'s pick: ', routeReason(bp, end)) : null);
-}
-/** The ending shows (D209): the big shows the feud can end at if it's booked every week, the booker's marked. */
-function endSelect(id: string, a: string, b: string, cur: number | null, pick: (wk: number) => void): HTMLElement {
-  const pv = plannerView(), ends = endOptions(a, b), bk = pv ? fbBookerEnd(fbPlanShows(pv, a, b)) : null;
-  // No show left to end it at (audit pass 2): the field says so in a word, no greyed select.
-  if (!ends.length) return h('div', { class: 'field' }, h('span', { class: 'label' }, 'Ending'), h('span', { class: 'note status-word', id: `${id}-none` }, 'No big show left'));
-  return h('label', { class: 'field' }, h('span', { class: 'label' }, 'Ending'),
-    h('select', { id, onchange: (e: Event) => pick(Number((e.target as HTMLSelectElement).value)) },
-      ends.map((wk) => h('option', { value: wk, selected: wk === cur }, `${Cap(showWords(wk))} (${dateShort(nightDate(wk, 'Sat'))})${wk === bk ? ' · booker\'s pick' : ''}`))));
-}
-/** Where a feud's choices are made: a storyline, an ending and, under the premise rules, the premise; then the action. */
-function feudChoices(f: FeudForm, act: { id: string; label: string; go: () => void; cancel: () => void; cancelId: string }): HTMLElement {
-  const g = game!, pv = plannerView(), ends = endOptions(f.a, f.b);
-  if (f.end === null || !ends.includes(f.end)) f.end = (pv ? fbBookerEnd(fbPlanShows(pv, f.a, f.b)) : null) ?? ends[0] ?? null;
-  const reads = g.world.premises && pv ? premiseReads(pv, f.a, f.b) : null, chosen = premiseChosen(f.a, f.b);
-  const why = !ends.length ? 'There\'s no big show left that this feud would be ready for.' : null;
-  return h('div', { class: 'feud-choices stack' },
-    h('div', {}, h('span', { class: 'label' }, 'Storyline'), routeButtons(f.a, f.b, f.route, f.end, (r) => { f.route = r; focusAfter = `feud-route-${f.a}-${f.b}-${r}`; render(); })),
-    endSelect(`feud-end-${f.a}-${f.b}`, f.a, f.b, f.end, (wk) => { f.end = wk; focusAfter = `feud-end-${f.a}-${f.b}`; render(); }),
-    f.start !== undefined && !feudRulesOn() ? h('p', { class: 'note' }, `Starts week ${wkNo(f.start)}, the shortlist's best start: started sooner, it runs stale by ${classicShort()}.`) : null,
-    reads ? h('label', { class: 'field' }, h('span', { class: 'label' }, 'Premise'),
-      h('select', { id: `feud-premise-${f.a}-${f.b}`, onchange: (e: Event) => { const v = (e.target as HTMLSelectElement).value; focusAfter = `feud-premise-${f.a}-${f.b}`; setPremise(f.a, f.b, v === '' ? null : v as PremiseKind | 'none'); } },
-        h('option', { value: '', selected: chosen === null }, 'The booker\'s call'),
-        reads.map((x) => h('option', { value: x.kind, selected: chosen === x.kind }, `${PREMISE_TITLE[x.kind]} · ${FIT_WORD[x.fit].toLowerCase()}`)),
-        h('option', { value: 'none' }, 'No premise'))) : null,
-    h('div', { class: 'row' },
-      why !== null || f.end === null ? null : h('button', { class: 'primary', id: act.id, onclick: act.go }, act.label),
-      h('button', { class: 'ghost', id: act.cancelId, onclick: act.cancel }, 'Cancel')),
-    why ? h('p', { class: 'note' }, why) : null);
-}
-
-/**
- * A greyed control's reason (audit pass 2): `span.why#why-<forId>` beside it, the control pointing at it with
- * aria-describedby. With `to`, the words are a link to what unlocks it: an element's id (focused, its step opened, on
- * the next render) or an action of its own.
- */
-function whyNote(forId: string, text: string, to?: string | (() => void)): HTMLElement {
-  return h('span', { class: 'why', id: `why-${forId}` },
-    to ? h('button', { type: 'button', class: 'link', onclick: typeof to === 'string' ? () => { focusAfter = to; render(); } : to }, text) : text);
-}
-/** A greyed control and its reason side by side. */
-const whyPair = (ctl: HTMLElement, why: HTMLElement) => h('span', { class: 'why-pair' }, ctl, why);
-/** The Office again (a reason's link while it's open): its tab, Confirm focused. */
-const toOffice = () => { view = 'office'; focusAfter = 'confirm-owner'; render(); };
-
-/** Book this feud (D209): on a cards step, the pair goes on this week's card; off one, the reason. */
-const bookFeudWhy = (): string | null => (officeOrCards() === 'cards' ? null : 'Opens once the cards are open');
-/**
- * Book this feud's place on a feud on hold (final review): one of them can't work this week, so there is nothing to book.
- * Why, in a word (suspended, else out this week), with the status line's full sentence as its title.
- */
-function feudActCell(x: { kind: string; a: string; b: string; r?: { status: string; statusText: string } }): HTMLElement {
-  if (x.r?.status !== 'hold') return bookFeudButton(x.a, x.b);
-  const d = deskRoster(), out = [x.a, x.b].find((id) => d && !d.available.has(id));
-  const word = out && d?.entries.find((e) => e.id === out)?.status === 'suspended' ? 'Suspended' : 'Out this week';
-  return h('span', { class: 'note status-word', id: `feud-hold-${x.a}-${x.b}`, title: x.r.statusText }, word);
-}
-function bookFeudButton(a: string, b: string): HTMLElement {
-  const why = bookFeudWhy(), id = `feud-book-${a}-${b}`;
-  const btn = h('button', { class: 'chip', id, disabled: why !== null, ...(why ? { 'aria-describedby': `why-${id}` } : { title: `Book ${nameOf(a)} vs ${nameOf(b)} on this week's card` }), onclick: () => bookFeudNow(feudPage, a, b) }, 'Book this feud');
-  return why ? whyPair(btn, whyNote(id, why, officeOrCards() === 'owner' ? toOffice : undefined)) : btn;
-}
 /** A full card's question (D209): which of this week's bouts the feud replaces; a locked one is asked about again. */
 let feudAsk: FeudAsk | null = null;
-/** The shared feud row (D209): the pair, its heat bar, built bar and status, wherever a feud is chosen. */
-function feudShareRow(a: string | undefined, b: string | undefined, rowOf: ReadonlyMap<string, FeudRow>, lead?: HTMLElement | null, act?: HTMLElement | null): HTMLElement {
-  const r = a && b ? rowOf.get(pairKey(a, b)) ?? null : null;
-  return h('div', { class: 'feud-share' },
-    lead ?? null,
-    a && b ? h('span', { class: 'row share-pair', style: 'gap: 6px; flex-wrap: nowrap' }, pairFaces(a, b, 22), h('b', {}, `${nameOf(a)} vs ${nameOf(b)}`)) : h('span', { class: 'note share-pair' }, 'Not set yet'),
-    r ? heatBar(r) : h('span', { class: 'note' }, '—'),
-    r ? builtBar(r.weeks) : h('span', { class: 'note' }, '—'),
-    r ? statusChip(r.status, r.timing.next, r.statusText) : h('span', { class: 'note' }, a && b ? 'Not feuding' : ''),
-    act ?? null);
-}
-/** The full card's question (D209), above the table: this week's bouts in the shared row, each with Replace. */
-function feudAskPanel(): HTMLElement | null {
-  const q = feudAsk;
-  if (!q || step?.kind !== 'decision' || step.decision.kind !== 'cards') return null;
-  const rowOf = new Map(feudRows().rows.map((r) => [r.key, r]));
-  const size = q.base.length; // the whole card's, so a conflict's one bout keeps its place's name
-  const cancel = () => { feudAsk = null; focusAfter = `feud-book-${q.a}-${q.b}`; render(); };
-  const replace = (at: number) => {
-    const cur = touched(builds[q.which]) ? builds[q.which]! : null;
-    openFeudBout(feudPage, q.which, replaceFeudSlot(q.fromCard ? q.base : cur?.slots ?? q.base, at, [q.a, q.b], q.beat, q.blowoff), at, q.fromCard ? null : cur, q.fromCard, !!q.beat);
-  };
-  const locked = q.confirm !== undefined ? q.bouts.find((x) => x.at === q.confirm) : undefined;
-  return h('div', { class: 'feud-start feud-ask', id: 'feud-ask', role: 'region', 'aria-labelledby': 'feud-ask-title' },
-    h('div', { class: 'row', style: 'justify-content: space-between' }, h('h3', { id: 'feud-ask-title', tabindex: -1 }, q.conflict
-        ? `${q.bouts.length > 1 ? `${nameOf(q.a)} and ${nameOf(q.b)} each work` : 'One of them already works'} a locked bout on the ${q.which === 'big' ? 'big show\'s' : 'loop'} card: a wrestler works one bout a card.${q.bouts.length > 1 ? ' Unlock one of them first.' : ''}`
-        : `The ${q.which === 'big' ? 'big show\'s' : 'loop'} card is full: which bout does ${nameOf(q.a)} vs ${nameOf(q.b)} replace?`),
-      h('button', { class: 'ghost', id: 'feud-ask-cancel', onclick: cancel }, 'Cancel')),
-    locked ? h('div', { class: 'msg warn', role: 'alert' },
-      h('p', {}, `${slotTitle(locked.at, size)} is locked${locked.wrestlers ? ` (${nameOf(locked.wrestlers[0])} vs ${nameOf(locked.wrestlers[1])})` : ''}. Replace it${q.conflict ? ` with ${nameOf(q.a)} vs ${nameOf(q.b)}` : ''}?`),
-      h('div', { class: 'row' }, h('button', { class: 'primary', id: 'feud-replace-confirm', onclick: () => replace(locked.at) }, 'Replace it'),
-        h('button', { class: 'ghost', id: 'feud-replace-keep', onclick: () => { delete q.confirm; focusAfter = 'feud-ask-title'; render(); } }, 'Keep it'))) : null,
-    h('ul', { class: 'plain feud-ask-list', id: 'feud-ask-list' }, q.bouts.map((x) => h('li', {},
-      feudShareRow(x.wrestlers?.[0], x.wrestlers?.[1], rowOf, h('span', { class: 'label' }, slotTitle(x.at, size), x.locked ? ' · locked' : ''),
-        q.conflict && q.bouts.length > 1 ? null : h('button', { class: 'chip', id: `feud-replace-${q.which}-${x.at}`, onclick: () => { if (x.locked) { q.confirm = x.at; focusAfter = 'feud-replace-confirm'; render(); } else replace(x.at); } }, 'Replace'))))));
-}
-
-/**
- * A row opened (D209): the storyline and ending, the next weeks' results, the booker's call, the last result; and the
- * owner's actions. A feud the booker runs (grown, or declared by him) shows his call and Take it over.
- */
-function feudFold(r: FeudRow, tags: FeudTags): HTMLElement {
-  const g = game!, now = g.world.week + 1, { a, b } = r, s = scriptOfPair(a, b);
-  const prog = g.world.relationships.find((x) => pairKey(x.a, x.b) === r.key)?.program ?? null;
-  const end = noClassic() ? Math.min(classicWeek(), horizon()) : classicWeek();
-  const call = feudPlan(r, r.path, end, tags.saved.has(r.key));
-  const dropped = calledOn('drop', a, b);
-  const last = r.last ? h('p', { class: 'note' }, `Last time: ${r.last.text}`, r.last.id ? [' ', boutLink(r.last.week, r.last.id, `feud-last-${r.key}`)] : null) : null;
-  const bookerCall = h('p', { class: `fp-plan ${call.cls}` }, h('b', {}, 'The booker\'s call: '), call.text);
-  if (dropped) return h('div', { class: 'feud-fold', id: `feud-fold-${a}-${b}` },
-    h('p', {}, h('b', {}, 'Dropped this week. '), 'It ends when the week runs.', ' ', h('button', { class: 'link', id: `feud-undrop-${a}-${b}`, onclick: () => undoFeudCall('drop', a, b) }, 'Undo')), last);
-  if (!s || feudTake?.a === a && feudTake.b === b) {
-    const taking = feudTake && pairKey(feudTake.a, feudTake.b) === r.key ? feudTake : null;
-    return h('div', { class: 'feud-fold', id: `feud-fold-${a}-${b}` },
-      bookerCall, premiseStrip(a, b, r.weeks), last,
-      taking ? feudChoices(taking, { id: `feud-take-go-${a}-${b}`, label: 'Take it over', go: () => takeFeud(taking), cancel: () => { feudTake = null; focusAfter = `feud-take-${a}-${b}`; render(); }, cancelId: `feud-take-cancel-${a}-${b}` })
-        : h('div', { class: 'row' },
-          h('button', { class: 'primary', id: `feud-take-${a}-${b}`, onclick: () => { feudTake = { a, b, route: null, end: null }; focusAfter = `feud-route-${a}-${b}-${plannerView() ? routePick(plannerView()!, a, b).route : 'escape'}`; render(); } }, 'Take it over'),
-          feudRulesOn() && prog ? h('button', { class: 'ghost', id: `feud-drop-${a}-${b}`, onclick: () => dropFeud(a, b) }, 'Drop') : null,
-          h('button', { class: 'link pin', id: `pin-${a}-${b}`, onclick: () => openPlan(feudPage, [a, b]) }, ic('flag', 12), 'Pin a plan')),
-      h('p', { class: 'note' }, prog?.how === 'grown' ? 'It grew from their matches: the booker books it, and ends it where he calls it.' : prog?.how === 'declared' ? 'The booker declared it: he books it, and ends it where he calls it.' : 'The booker books it, and ends it where he calls it.'));
-  }
-  if (s.state === 'missed') return h('div', { class: 'feud-fold', id: `feud-fold-${a}-${b}` },
-    h('div', { class: 'msg warn script-missed', id: `script-missed-${s.id}`, role: 'status' },
-      h('p', {}, h('b', {}, `Off script since week ${wkNo(s.settled?.week ?? now)}: `), s.settled?.why ?? 'it slipped.', ' The booker books nothing more for it until you reschedule.'),
-      h('div', { class: 'row' }, ((x) => ('why' in x ? h('span', { class: 'note', id: `script-reschedule-why-${s.id}` }, x.why) : h('button', { class: 'primary', id: `script-reschedule-${s.id}`, onclick: () => rescheduleScript(s.id) }, 'Reschedule from this week')))(reschedulePlan(s.id)),
-        h('button', { class: 'ghost', id: `feud-drop-${a}-${b}`, onclick: () => dropFeud(a, b) }, 'Drop'))), last);
-  const lines = foldLines({ script: s, week: now, ahead: 4, name: nameOf, end: s.end, wk: wkNo });
-  return h('div', { class: 'feud-fold', id: `feud-fold-${a}-${b}` },
-    h('p', {}, h('b', {}, 'Storyline: '), s.route ? routeLabel(s.route, plannerView() ? routeLead(plannerView()!, a, b, s.route, routePick(plannerView()!, a, b)).lead : a) : 'laid out week by week', h('span', { class: 'note' }, ` · ends at ${showWords(s.end)} (${dateShort(nightDate(s.end, 'Sat'))})${s.headliner ? ', your headliner' : ''}`)),
-    s.start > now ? h('p', { class: 'note' }, `It starts in week ${wkNo(s.start)}: until then the booker books his own cards.`) : null,
-    lines.length ? h('p', { class: 'num fold-lines', id: `feud-lines-${a}-${b}` }, lines.join(' · ')) : null,
-    bookerCall, premiseStrip(a, b, r.weeks), last,
-    h('div', { class: 'stack fold-acts' },
-      h('div', {}, h('span', { class: 'label' }, 'Change storyline'), routeButtons(a, b, s.route ?? null, s.end, (rt) => setRoute(s.id, rt))),
-      h('div', { class: 'row', style: 'align-items: flex-end' }, endSelect(`feud-end-${a}-${b}`, a, b, s.end, (wk) => setFeudEnd(s, wk)),
-        h('button', { class: 'ghost', id: `feud-drop-${a}-${b}`, onclick: () => dropFeud(a, b) }, 'Drop'))));
-}
-
-/** A feud started this week, before its first week has run (D209): on the table, with its storyline and Undo. */
-interface PendingFeud { a: string; b: string; key: string; script?: FeudScript }
-function pendingFeuds(): PendingFeud[] {
-  const g = game!, now = g.world.week + 1, running = new Set(g.world.relationships.filter((r) => r.program).map((r) => pairKey(r.a, r.b)));
-  const out = new Map<string, PendingFeud>();
-  if (feudRulesOn()) for (const d of feudDeskNow().declare) { const k = pairKey(d.a, d.b); if (!running.has(k)) out.set(k, { a: d.a, b: d.b, key: k, ...(scriptOfPair(d.a, d.b) ? { script: scriptOfPair(d.a, d.b)! } : {}) }); }
-  for (const s of g.scripts ?? []) { const k = pairKey(s.who[0], s.who[1]); if (scriptActive(s) && s.end >= now && !running.has(k) && !out.has(k)) out.set(k, { a: s.who[0], b: s.who[1], key: k, script: s }); }
-  return [...out.values()];
-}
-
-/** Start a feud (D209): pairs that aren't feuding, in the table's format, and the storyline, ending and premise for one. */
-/** The pairs that could start a feud this week (Start a feud's list), or null before the booker has a read on the roster. */
-function startPairs(): ReturnType<typeof startCandidates> | null {
-  const g = game!, now = g.world.week + 1, pv = plannerView(), desk = deskRoster();
-  if (!pv) return null;
-  const ids = desk ? desk.entries.map((x) => x.id) : pv.roster.map((x) => x.id);
-  const busy = new Set(pendingFeuds().flatMap((p) => [p.a, p.b]));
-  const roster = ids.map((id) => ({ id, division: divOfId(id), available: !busy.has(id) && (desk ? desk.available.has(id) : true) }));
-  return startCandidates({ roster, rels: g.world.relationships, week: now, legal: canMeet });
-}
-/** Start a feud with nobody free (audit pass 2): the one sentence the chooser and the empty board both say. */
-const NONE_FREE = 'Everyone available is already in a rivalry.';
-function feudStartPanel(): HTMLElement {
-  const pv = plannerView();
-  const st = feudStart!;
-  const close = h('button', { class: 'ghost', id: 'feud-start-close', onclick: () => { feudStart = null; focusAfter = 'feud-start'; render(); } }, 'Close');
-  const pairs = startPairs();
-  if (!pv || !pairs) return h('div', { class: 'feud-start', id: 'feud-start-panel' }, h('p', { class: 'note' }, 'The booker has no read on the roster yet.'), close);
-  // A pair laid out from the shortlist keeps its form though nobody else is free (check 77).
-  if (!pairs.length && !st.form) return h('div', { class: 'feud-start stack', id: 'feud-start-panel' },
-    h('div', { class: 'row', style: 'justify-content: space-between' }, h('h3', { id: 'feud-start-title', tabindex: -1 }, 'Start a feud'), close),
-    h('p', { id: 'feud-start-none' }, NONE_FREE), shortlistBack ? shortlistBackLink() : null);
-  interface StartRow { a: string; b: string; cooling?: true; p: FbPair; heat: number | null; fit: ReturnType<typeof pairFit> }
-  const rows: StartRow[] = pairs.map((x) => { const p = fbPair(pv, x.a, x.b); return { ...x, p, heat: pv.pairs.get(pairKeyOf(x.a, x.b))?.estHeat ?? null, fit: pairFit(pv, [x.a, x.b]) }; });
-  const f = st.form;
-  const pairCell = (r: StartRow) => h('span', { class: 'row', style: 'gap: 6px; flex-wrap: nowrap' }, pairFaces(r.a, r.b, 24), h('span', { class: 'cell-stack' }, h('span', {}, who(r.a), h('span', { class: 'note' }, ' vs '), who(r.b)), r.cooling ? h('span', { class: 'note' }, 'Cooling down: only you can start it') : null));
-  const startBtn = (r: StartRow) => h('button', { class: 'chip', id: `feud-start-pick-${r.a}-${r.b}`, 'aria-pressed': String(f?.a === r.a && f.b === r.b), onclick: () => { st.form = { a: r.a, b: r.b, route: null, end: null }; focusAfter = 'feud-start-go'; render(); } }, 'Start');
-  return h('div', { class: 'feud-start stack', id: 'feud-start-panel' },
-    h('div', { class: 'row', style: 'justify-content: space-between' }, h('h3', { id: 'feud-start-title', tabindex: -1 }, 'Start a feud'), close),
-    h('p', { class: 'note' }, feudRulesOn() ? 'Pairs that aren\'t feuding, in the same division and both able to work. Starting one declares it this week; the booker books it every week to the ending you choose.' : 'Pairs that aren\'t feuding, in the same division and both able to work. The booker books it every week to the ending you choose.'),
-    shortlistBack ? shortlistBackLink() : null,
-    f ? h('div', { class: 'feud-start-form', id: 'feud-start-form' },
-      h('div', { class: 'fp-head' }, pairFaces(f.a, f.b, 22), h('b', {}, `${nameOf(f.a)} vs ${nameOf(f.b)}`)),
-      feudChoices(f, { id: 'feud-start-go', label: 'Start this feud', go: () => startFeud(f), cancel: () => { st.form = null; focusAfter = 'feud-start-title'; render(); }, cancelId: 'feud-start-cancel' })) : null,
-    simTable<StartRow>('feud-start-table', rows, [
-      { key: 'pair', label: 'Pair', sort: (x, y) => (nameOf(y.a) < nameOf(x.a) ? 1 : -1), cell: pairCell },
-      { key: 'heat', label: 'Heat', title: 'Their heat now, the booker\'s estimate', sort: (x, y) => (x.heat ?? 0) - (y.heat ?? 0), cell: (r) => h('span', { class: 'num' }, r.heat === null ? '—' : blind() ? feudGrade(r.heat) : r.heat.toFixed(2)) },
-      // Hard shows no projections (D128 H3): no first-match column, and the list by heat.
-      ...(blind() ? [] : [{ key: 'stars', label: 'First match', title: 'The booker\'s forecast for their first match, as this week\'s loop main event', sort: (x: StartRow, y: StartRow) => (x.p.f?.stars.mid ?? 0) - (y.p.f?.stars.mid ?? 0), cell: (r: StartRow) => (r.p.f ? h('span', { class: 'stars num' }, starRange(r.p.f)) : h('span', { class: 'note' }, '—')) }]),
-      ...(pv.styleFit ? [{ key: 'fit', label: 'Styles', title: 'How their ring styles fit', cell: (r: StartRow) => (r.fit ? h('span', { class: 'note' }, fitWords(r.fit, nameOf)) : h('span', { class: 'note' }, '—')) }] : []),
-      { key: 'act', label: '', cls: 'pin-act', cell: startBtn },
-    ], { sort: blind() ? 'heat' : 'stars',
-      // On a phone (Version 227): the pair and Start on line 1, heat and the first match on line 2, how their styles fit under.
-      phone: { key: (r) => `${r.a}-${r.b}`, name: (r) => `${nameOf(r.a)} vs ${nameOf(r.b)}`, title: pairCell, skip: ['pair', 'act', 'fit'], noCompare: true,
-        items: (r) => startItems({ heat: r.heat === null ? null : blind() ? feudGrade(r.heat) : r.heat.toFixed(2), first: blind() || !r.p.f ? null : starRange(r.p.f) }),
-        actions: (r) => ({ row: [startBtn(r)], menu: [] }),
-        note: (r) => (pv.styleFit && r.fit ? fitWords(r.fit, nameOf) : null) }, caption: 'Pairs that could start a feud', empty: f ? 'No other pair is free to start a feud.' : 'No pair is free to start a feud: every wrestler who can work is feuding.', search: (r) => `${nameOf(r.a)} ${nameOf(r.b)}`, page: 25, noMatch: 'No pair matches this search.' }));
-}
-
-/** A row of the Feuds table (D209): a running feud, one started this week, or (the Ended filter) one that ended. */
-type BoardRow = { kind: 'run'; key: string; a: string; b: string; r: FeudRow } | { kind: 'pending'; key: string; a: string; b: string; p: PendingFeud }
-  | { kind: 'ended'; key: string; a: string; b: string; week: number; reason: FeudEndReason };
-const END_WORDS: Record<FeudEndReason, string> = { blowoff: 'blown off', dropped: 'dropped', lapsed: 'lapsed: not booked', faded: 'faded: its heat ran out', left: 'one of them left' };
-/** The pending feud's fold: its storyline and ending, the next weeks, and Undo. */
-function pendingFold(p: PendingFeud): HTMLElement {
-  const now = game!.world.week + 1, s = p.script, { a, b } = p;
-  const blockers = blockersOf(a, b);
-  const lines = s ? foldLines({ script: s, week: now, ahead: 4, name: nameOf, end: s.end, wk: wkNo }) : [];
-  const undo = () => (feudRulesOn() && calledOn('declare', a, b) ? undoFeudCall('declare', a, b) : s ? (focusAfter = 'feud-start', removeScript(s.id)) : undefined);
-  return h('div', { class: 'feud-fold', id: `feud-fold-${a}-${b}` },
-    s ? h('p', {}, h('b', {}, 'Storyline: '), s.route ? routeLabel(s.route, plannerView() ? routeLead(plannerView()!, a, b, s.route, routePick(plannerView()!, a, b)).lead : a) : 'laid out week by week', h('span', { class: 'note' }, ` · ends at ${showWords(s.end)} (${dateShort(nightDate(s.end, 'Sat'))})`)) : null,
-    lines.length ? h('p', { class: 'num fold-lines', id: `feud-lines-${a}-${b}` }, lines.join(' · ')) : null,
-    h('p', { class: 'note' }, blockers.length ? `${blockedWords(blockers, nameOf).why}.` : s && s.start > now ? `Starts in ${buildWeek(s.start)}.` : feudRulesOn() ? 'Declared this week: it starts when the week runs.' : 'It starts with their first match.', ' ',
-      h('button', { class: 'link', id: `feud-undo-${a}-${b}`, onclick: undo }, 'Undo')));
-}
-
-/**
- * The Feuds tab (D125 E3, D209): the All feuds table, with Start a feud above it, an Ended filter, a pinned Book this feud
- * on every row, and a row's fold with its storyline, ending and Drop.
- */
-/**
- * A feud's plan as a sheet (D227): on a phone, the board's fold opens as a full-width modal over the board, the feud's
- * names, premise and origin at its head. Closing it (Close or Escape) closes the feud and puts focus back on its name;
- * a redraw that removes it closes nothing.
- */
-function feudSheet(x: BoardRow, fold: HTMLElement, origin: string | null): HTMLElement {
-  const premise = x.kind === 'run' ? x.r.premise : null;
-  const dlg = h('dialog', { class: 'feud-sheet', id: 'feud-sheet', 'aria-labelledby': 'feud-sheet-title', onclose: () => {
-    if (!dlg.isConnected) return;
-    feudOpen = null; feudTake = null; focusAfter = `feud-toggle-${x.a}-${x.b}`; render();
-  } },
-    h('div', { class: 'fs-head' },
-      h('div', { class: 'row', style: 'justify-content: space-between; flex-wrap: nowrap' },
-        h('h2', { id: 'feud-sheet-title', tabindex: -1 }, `${nameOf(x.a)} vs ${nameOf(x.b)}`),
-        h('button', { class: 'ghost', id: 'feud-sheet-close', onclick: () => (dlg as HTMLDialogElement).close() }, 'Close')),
-      premise || origin ? h('p', { class: 'note' }, origin ? h('span', { class: 'badge' }, origin) : null, origin && premise ? ' ' : null, premise) : null),
-    h('div', { class: 'fs-body' }, fold));
-  return dlg;
-}
-/** Keep the original cells and sort controls. Measure the full table again when the available width changes. */
-function fitFeudPairs(box: HTMLElement): void {
-  box.id = 'fb-pairs';
-  const columns = [...box.querySelectorAll<HTMLTableCellElement>('.fb-detail')].map(cell => ({
-    cell, pair: cell.parentElement!.firstElementChild!, contents: [...cell.childNodes],
-  }));
-  let width = 0;
-  const observer = new ResizeObserver(() => {
-    if (!box.isConnected) { observer.disconnect(); return; }
-    if (width === box.clientWidth) return;
-    width = box.clientWidth;
-    if (box.classList.contains('compact')) {
-      box.classList.remove('compact');
-      for (const { cell, contents } of columns) cell.append(...contents);
-      box.querySelectorAll('.fb-line').forEach(line => line.remove());
-    }
-    if (phoneNow() || window.innerWidth >= 1280 || box.scrollWidth <= width) return;
-    box.classList.add('compact');
-    for (const { pair, contents } of columns) {
-      let line = pair.querySelector('.fb-line');
-      if (!line) { line = h('span', { class: 'row fb-line' }); pair.append(line); }
-      line.append(...contents);
-    }
-  });
-  observer.observe(box);
-}
-function feudsBoard(): HTMLElement {
-  const { rows } = feudRows();
-  const g = game!, now = g.world.week + 1, tags = feudTags(rows);
-  const rels = feudRulesOn() ? g.world.relationships : [];
-  const board: BoardRow[] = [
-    ...rows.map((r): BoardRow => ({ kind: 'run', key: r.key, a: r.a, b: r.b, r })),
-    ...pendingFeuds().map((p): BoardRow => ({ kind: 'pending', key: p.key, a: p.a, b: p.b, p })),
-    ...endedPairs(rels, now).map((e): BoardRow => ({ kind: 'ended', key: pairKey(e.a, e.b), a: e.a, b: e.b, week: e.week, reason: e.reason })),
-  ];
-  const run = (x: BoardRow) => (x.kind === 'run' ? x.r : null);
-  const rank = (x: BoardRow) => (x.kind === 'run' ? 0 : x.kind === 'pending' ? 1 : 2);
-  const origin = (x: BoardRow): string | null => {
-    const prog = g.world.relationships.find((y) => pairKey(y.a, y.b) === x.key)?.program;
-    return x.kind === 'run' && prog ? ORIGIN_WORD[feudOrigin(prog)] : x.kind === 'pending' ? 'Yours' : null;
-  };
-  const strays = strayPairs();
-  const offFlag = (x: BoardRow): HTMLElement | null => {
-    const s = x.kind === 'ended' ? null : scriptOfPair(x.a, x.b), w = s ? offScriptWeek(s, now, strays.has(x.key)) : null;
-    return w === null ? null : h('span', { class: 'bad off-script', id: `feud-off-${x.a}-${x.b}` }, `⚑ Week ${wkNo(w)} off script`);
-  };
-  const toggle = (x: BoardRow) => { feudOpen = feudOpen === x.key ? null : x.key; if (feudOpen === null) feudTake = null; focusAfter = `feud-toggle-${x.a}-${x.b}`; render(); };
-  const feudName = (x: BoardRow) => (x.kind === 'ended' ? h('span', {}, who(x.a), h('span', { class: 'note' }, ' vs '), who(x.b))
-    : h('button', { class: 'link feud-toggle', id: `feud-toggle-${x.a}-${x.b}`, 'aria-expanded': String(feudOpen === x.key), 'aria-controls': `feud-fold-${x.a}-${x.b}`, onclick: () => toggle(x) }, `${nameOf(x.a)} vs ${nameOf(x.b)}`));
-  const labelBadge = (l: string) => h('span', { class: `badge ${l === 'Eligible for a payoff' ? 'ok tag-ends' : l === 'Hottest feud' ? 'tag-hot' : 'tag-paper'}` }, l);
-  const labelsFor = (x: BoardRow) => (x.kind === 'run' && x.r.status !== 'hold' ? labelsOf(x.key, tags) : []);
-  const fold = (x: BoardRow) => (x.kind === 'ended' || feudOpen !== x.key ? null : x.kind === 'pending' ? pendingFold(x.p) : feudFold(x.r, tags));
-  // On a phone (D227) an open feud's plan is a sheet over the board, in Rows and in Compare, never a fold in the table.
-  const phone = phoneNow();
-  const sheetRow = phone ? board.find((x) => x.kind !== 'ended' && x.key === feudOpen) ?? null : null;
-  const slotText = (x: BoardRow) => {
-    if (x.kind === 'ended') return '';
-    const booked = slotsThisWeek().get(x.key);
-    if (booked) return booked.join(', ');
-    const note = step?.kind === 'decision' && step.decision.kind === 'cards' ? step.decision.notes?.loop : null;
-    // A gap alone could be an injury or the owner's edit. Only attribute the booker's own call.
-    if (note && [feudRestLine(nameOf(x.a), nameOf(x.b)), feudRestLine(nameOf(x.b), nameOf(x.a))].some(line => note.includes(line))) {
-      return "not booked · They met last week. The booker called for a promo instead.";
-    }
-    return 'not booked';
-  };
-  const feudCell = (x: BoardRow) => h('span', { class: 'row', style: 'gap: 6px; flex-wrap: nowrap' }, pairFaces(x.a, x.b, 24),
-    h('span', { class: 'cell-stack' },
-      feudName(x),
-      x.kind === 'run' && x.r.premise ? h('span', { class: 'note feud-premise', title: 'The premise this feud is sold on' }, x.r.premise) : null,
-      ((o, ls) => (o || ls.length ? h('span', { class: 'row feud-labels', style: 'gap: 4px' }, o ? h('span', { class: 'badge' }, o) : null,
-        ls.map(labelBadge)) : null))(origin(x), labelsFor(x))));
-  const statusCol = (x: BoardRow): HTMLElement => {
-    if (x.kind === 'ended') return h('span', { class: 'cell-stack' }, h('span', { class: 'fresh stale' }, 'Ended'), h('span', { class: 'note num' }, `Week ${wkNo(x.week)} · ${END_WORDS[x.reason]}`));
-    if (x.kind === 'pending') {
-      const block = blockNote(x.a, x.b, 'row'), start = x.p.script?.start ?? now;
-      return h('span', { class: 'cell-stack' },
-        block ? statusChip('blocked', null) : h('span', { class: 'fresh fresh-ok' }, start > now ? `Starts in ${buildWeek(start)}` : 'Starts this week'),
-        block, offFlag(x));
-    }
-    if (calledOn('drop', x.a, x.b)) return h('span', { class: 'fresh stale' }, 'Dropped this week');
-    return h('span', { class: 'cell-stack' }, statusChip(x.r.status, x.r.timing.next, x.r.statusText), offFlag(x));
-  };
-  const heatCol: SimCol<BoardRow> = { key: 'heat', label: 'Heat', title: 'The booker\'s estimate, and its change since last week', sort: (x, y) => rank(y) - rank(x) || (run(x)?.heat ?? 0) - (run(y)?.heat ?? 0), cell: (x) => (x.kind === 'run' ? heatBar(x.r) : h('span', { class: 'note' }, '—')) };
-  const builtCol: SimCol<BoardRow> = { key: 'weeks', label: 'Built', title: 'Completed weeks; marks where it\'s eligible for a payoff and where it goes stale', sort: (x, y) => rank(y) - rank(x) || (run(x)?.weeks ?? 0) - (run(y)?.weeks ?? 0), cell: (x) => (x.kind === 'run' ? builtBar(x.r.weeks) : h('span', { class: 'note' }, '—')) };
-  // Nothing in it (audit pass 2): one sentence and the action, no search, chips, count or table; only ended feuds, the
-  // sentence and the ended rows shown as they are, with the saved filter left alone, so a feud started next is listed.
-  const running = board.filter((x) => x.kind !== 'ended').length;
-  const state = feudsEmpty({ running, ended: board.length - running, candidates: running ? 1 : startPairs()?.length ?? 0 });
-  const help = helpCard('feuds-help', 'How feuds work', feudsHelp({ minWeeks: C.BLOWOFF_MIN_WEEKS, staleWeeks: C.MAX_RUN, ...(game?.world.repeatRules ? { minMatches: BLOWOFF_MIN_MEETINGS } : {}) }).filter((x) => feudRulesOn() || x.title !== 'How a feud starts and ends'));
-  return h('div', { class: 'stack' },
-    h('div', { class: 'row section-head', style: 'justify-content: space-between' }, h('div', { class: 'row', style: 'gap: 8px' }, h('h2', { id: 'feuds-board-title', tabindex: -1 }, 'All feuds'), help),
-      feudStart || state === 'none-blocked' ? null : h('button', { class: 'primary', id: 'feud-start', onclick: () => { feudStart = { form: null }; focusAfter = 'feud-start-title'; render(); } }, ic('edit', 13), 'Start a feud')),
-    state === 'table' ? null : h('p', { class: 'feuds-empty', id: 'feuds-empty' }, state === 'none-blocked' ? NONE_FREE : 'No feuds running.'),
-    feudStart ? feudStartPanel() : null,
-    feudAskPanel(),
-    state === 'none-start' || state === 'none-blocked' ? null : simTable<BoardRow>('feuds-board', board, [
-      { key: 'feud', label: 'Feud', sort: (x, y) => rank(y) - rank(x) || (nameOf(y.a) < nameOf(x.a) ? 1 : -1), cell: feudCell },
-      heatCol,
-      builtCol,
-      { key: 'status', label: 'Status', sort: (x, y) => rank(y) - rank(x) || (run(x) && run(y) ? ['hold', 'late', 'december', 'now'].indexOf(run(x)!.status) - ['hold', 'late', 'december', 'now'].indexOf(run(y)!.status) || (run(y)!.timing.next ?? 999) - (run(x)!.timing.next ?? 999) : 0),
-        cell: statusCol },
-      ...(noClassic() ? [] : [{ key: 'december', cls: 'fb-detail', label: 'December', title: 'Fresh or stale at the Classic, for a feud eligible by then', cell: (x: BoardRow) => ((d) => (d ? h('span', { class: `fresh ${d[1]}` }, d[0]) : h('span', { class: 'note' }, '—')))(x.kind === 'run' ? decemberWords(x.r) : null) }]),
-      { key: 'last', cls: 'fb-detail', label: 'Last result', sort: (x, y) => (run(x)?.last?.stars ?? -1) - (run(y)?.last?.stars ?? -1), cell: (x) => (x.kind === 'run' && x.r.last ? h('span', { class: 'cell-stack', title: x.r.last.text }, h('span', { class: 'stars' }, starText(x.r.last.stars)), h('span', { class: 'note' }, x.r.last.short)) : h('span', { class: 'note' }, '—')) },
-      { key: 'slot', label: 'This week', sort: (x, y) => Number(slotsThisWeek().has(x.key)) - Number(slotsThisWeek().has(y.key)), cell: (x) => (x.kind === 'ended' ? h('span', { class: 'note' }, '—') : h('span', { class: slotsThisWeek().has(x.key) ? '' : 'note' }, slotText(x))) },
-      { key: 'act', label: '', cls: 'pin-act', cell: (x) => (x.kind === 'ended' ? null : feudActCell(x)) },
-    ], {
-      fitTable: fitFeudPairs, sort: 'heat', caption: 'Feuds', empty: 'No feuds match.', noMatch: 'No feud matches this search or these filters.',
-      search: (x) => `${nameOf(x.a)} ${nameOf(x.b)}`,
-      rowId: (x) => `feud-row-${x.a}-${x.b}`,
-      fold: (x) => (phone ? null : fold(x)),
-      // On a phone (D227): the two faces, the name (it opens the sheet) and at most the first label on line 1, Book this
-      // feud beside them; line 2 heat, weeks built, status and where it's booked, as the table's cells say them.
-      phone: {
-        key: (x) => `${x.a}-${x.b}`, name: (x) => `${nameOf(x.a)} vs ${nameOf(x.b)}`, skip: ['feud'],
-        title: (x) => h('span', { class: 'row', style: 'gap: 6px; flex-wrap: nowrap' }, pairFaces(x.a, x.b, 28),
-          h('span', { class: 'cell-stack' }, feudName(x), ((l) => (l ? h('span', { class: 'row feud-labels' }, labelBadge(l)) : null))(labelsFor(x)[0]))),
-        items: (x) => [
-          { key: 'heat', label: 'Heat', text: x.kind === 'run' ? cellText(heatCol.cell(x)) : '' },
-          { key: 'weeks', label: 'built', text: x.kind === 'run' ? cellText(builtCol.cell(x)) : '' },
-          { key: 'status', label: '', text: ((el) => (el.querySelectorAll('button').forEach((b) => b.remove()), cellText(el)))(statusCol(x)) },
-          { key: 'slot', label: '', text: slotText(x) },
-        ],
-        // A storyline that can't start keeps its one-click end of the other feud, in the row's ⋯ menu (the table has it in Status).
-        actions: (x) => ({ row: x.kind === 'ended' ? [] : [feudActCell(x)], menu: x.kind === 'pending' ? [...(blockNote(x.a, x.b, 'row', `feuds-board-row-${x.a}-${x.b}`)?.querySelectorAll('button') ?? [])] : [] }),
-      },
-      ...(feudRulesOn() && state !== 'ended-only' ? { only: { key: 'ended', test: (x: BoardRow) => x.kind === 'ended' } } : {}),
-      filters: [
-        { key: 'now', label: 'Eligible for a payoff', group: 'status', test: (x) => run(x)?.status === 'now' },
-        { key: 'december', label: `Eligible ${byEnd()}`, group: 'status', test: (x) => run(x)?.status === 'december' || run(x)?.status === 'now' },
-        { key: 'stale', label: 'Going stale', test: (x) => run(x)?.fresh === 'stale' || run(x)?.fresh === 'peaking' },
-        { key: 'booked', label: 'On the card', test: (x) => x.kind !== 'ended' && slotsThisWeek().has(x.key) },
-        ...(feudRulesOn() ? [{ key: 'ended', label: 'Ended', group: 'status', test: (x: BoardRow) => x.kind === 'ended' }] : []),
-      ],
-    }),
-    sheetRow ? feudSheet(sheetRow, fold(sheetRow)!, origin(sheetRow)) : null);
-}
 
 const VIEW_TITLE: Record<Exclude<View, 'home'>, string> = { card: 'Card', roster: 'Roster', feuds: 'Feuds', circuit: 'Circuit', books: 'Books', inbox: 'Inbox', office: 'Office' };
 /**
@@ -8370,29 +7842,6 @@ function deskRoster(): { entries: OwnerRosterEntry[]; available: Set<string> } |
   const available = new Set(bv ? bv.roster.map((r) => r.id) : entries.filter((r) => r.status === 'active').map((r) => r.id));
   return { entries, available };
 }
-
-/** A column of a sim table (D125 E4): its header, how to sort by it, and its cell. */
-interface SimCol<T> { key: string; label: Child; /** The column's name, for a header that's an icon on a phone (D159). */ name?: string; title?: string; cls?: string; sort?: (x: T, y: T) => number; cell: (r: T) => Child; /** The cell's words on a phone row (D227), where its text alone would run together. */ phoneText?: (r: T) => string; /** A row whose value isn't known ("?"): last in either direction (Version 226). */ missing?: (r: T) => boolean }
-/** A filter chip; chips in one group widen each other (Face or Heel), groups narrow (and on the card). */
-interface SimFilter<T> { key: string; label: string; group?: string; test: (r: T) => boolean }
-/** Each list's sort, direction, filters and search, remembered for the session and, where the browser allows, across visits. */
-/** On a phone (D227) a board also keeps its view, Rows or Compare (kept across visits), and how many rows Show more has
- * opened (this session only, so a turn of the phone that redraws the page keeps them). */
-type ListState = { sort: string; dir: 1 | -1; on: string[]; q: string; view?: BoardView; shown?: number; /** Each column view's own sort (Version 226). */ sorts?: Record<string, ViewSort> };
-const listState = new Map<string, ListState>();
-function listStateOf(id: string, sort: string, dir: 1 | -1, on: readonly string[] = []) {
-  if (!listState.has(id)) {
-    let kept: ListState | null = null;
-    try { kept = JSON.parse(localStorage.getItem(`payoff-list-${id}`) ?? 'null'); } catch { /* not kept */ }
-    listState.set(id, kept && typeof kept.sort === 'string' && (kept.dir === 1 || kept.dir === -1) && Array.isArray(kept.on) ? { sort: kept.sort, dir: kept.dir, on: kept.on, q: '', view: viewOf(kept), ...(kept.sorts && typeof kept.sorts === 'object' ? { sorts: kept.sorts } : {}) } : { sort, dir, on: [...on], q: '' });
-  }
-  return listState.get(id)!;
-}
-/** Which phone lists have their Filters open (Version 227): for the page's life, not kept. */
-const filtersOpen = new Map<string, boolean>();
-function keepListState(id: string): void { try { const st = listState.get(id); if (st) localStorage.setItem(`payoff-list-${id}`, JSON.stringify({ ...st, q: '', shown: undefined })); } catch { /* not kept */ } }
-/** A phone's width (D227): the boards draw two-line rows there. */
-function phoneNow(): boolean { try { return matchMedia(PHONE_QUERY).matches; } catch { return false; } }
 /** The title's tall painting (BACKLOG 92) is chosen at render, and again when the screen's shape crosses the line. */
 function tallTitle(): boolean { try { return matchMedia(TALL_TITLE_QUERY).matches; } catch { return false; } }
 try { matchMedia(TALL_TITLE_QUERY).addEventListener('change', () => { if (screen === 'title') render(); }); } catch { /* no media queries */ }
@@ -8410,16 +7859,6 @@ try { matchMedia(PHONE_QUERY).addEventListener('change', widthCrossed); } catch 
 /** Between a phone and 1000 px a picked wrestler opens in a drawer (Version 227): crossing 1000 px redraws too. */
 function sheetNow(): boolean { try { return matchMedia(SHEET_QUERY).matches; } catch { return false; } }
 try { matchMedia(SHEET_QUERY).addEventListener('change', widthCrossed); } catch { /* no media queries */ }
-/** Close every open ⋯ menu but `keep` (D227); `focusBtn` puts focus back on the closed menu's ⋯. */
-function closeRowMenus(keep: Element | null = null, focusBtn = false): void {
-  for (const m of document.querySelectorAll<HTMLElement>('.row-menu:not([hidden])')) {
-    if (m === keep) continue;
-    m.hidden = true;
-    const b = document.querySelector<HTMLElement>(`[aria-controls="${m.id}"]`);
-    b?.setAttribute('aria-expanded', 'false');
-    if (focusBtn) b?.focus();
-  }
-}
 // A tap outside an open ⋯ menu and its button closes it; focus goes back to the ⋯ only when the tap landed on nothing
 // that takes focus itself (a tap on the search box keeps the search box).
 document.addEventListener('click', (e) => {
@@ -8429,378 +7868,6 @@ document.addEventListener('click', (e) => {
   const idle = !document.activeElement || document.activeElement === document.body;
   closeRowMenus(null, idle);
 });
-/**
- * A board's phone rows (D227): line 1 its own name cell and the row's actions, line 2 the figures as words. No new
- * information: every item is a cell's own text. `skip` names the columns line 1 already shows.
- */
-/** A board whose rows select one at a time (audit pass 3, Talent): the row's key, the one selected, and what picking does. */
-interface SimSelect<T> { key: (r: T) => string; selected: string | null; pick: (key: string) => void; /** The selected row left the shown rows (a search or filter hid it): drop the selection (Version 226). */ hidden?: () => void; /** The keys of the rows drawn, after paging (Version 227): what a panel may act on. */ shown?: (keys: readonly string[]) => void }
-/** A selecting row's click and keys: a click on the row (not on a control inside it), Enter or Space on the row itself. */
-const selectRow = (key: string, pick: (key: string) => void) => ({
-  onclick: (e: Event) => { if (!(e.target as Element).closest('button, a, input, select, summary, details')) pick(key); },
-  onkeydown: (e: KeyboardEvent) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); pick(key); } },
-});
-interface SimPhone<T> { key: (r: T) => string; name: (r: T) => string; title: (r: T) => Child; items: (r: T, on: readonly string[]) => PhoneItem[]; actions: (r: T, on: readonly string[]) => { row: Child[]; menu: Child[] }; skip: readonly string[]; /** A line under the row's figures, across it (Version 227). */ note?: (r: T) => Child; /** Rows only, no Compare (Version 227: lists picked from, not compared). */ noCompare?: true }
-/**
- * A sortable, filterable table (D125 E4), shared by the boards: click a header to sort (again to reverse), filter chips,
- * an optional search box, and a count ("7 of 10"). Re-renders its own body in place, so the search box keeps its caret.
- */
-function simTable<T>(id: string, rows: readonly T[], allCols: ReadonlyArray<SimCol<T>>, opts: { fitTable?: (box: HTMLElement) => void; filters?: ReadonlyArray<SimFilter<T>>; search?: (r: T) => string; sort: string; dir?: 1 | -1; empty: string; caption: string; /** Rows shown before Show more (search and filters cover them all). */ page?: number; /** Filters on when the list is first opened. */ defaultOn?: string[]; /** A row's id. */ rowId?: (r: T) => string; /** A row opened under it, across the table (D209). */ fold?: (r: T) => HTMLElement | null; /** Rows shown only while this filter is on (the Feuds table's Ended, D209). */ only?: { key: string; test: (r: T) => boolean }; /** Two-line rows on a phone (D227). */ phone?: SimPhone<T>; /** Rows that select (audit pass 3): a click, Enter or Space picks the row. */ select?: SimSelect<T>; /** After a filter chip changes (Talent's Underpaid opens Contracts). */ onFilters?: (on: readonly string[]) => void; /** The columns the table shows (Talent's views); phone Rows, which the views don't cover, still sort by every column. */ view?: (key: string) => boolean; /** The column view shown, which keeps its own sort (Version 226), and each view's first sort. */ sortView?: string; sortDefaults?: Readonly<Record<string, ViewSort>>; /** Equal rows in this order (name, then ID). */ tie?: (r: T) => string; /** What an empty result says while a search or filter is on, beside Clear filters (Version 226). */ noMatch?: string }): HTMLElement {
-  const st = listStateOf(id, opts.sort, opts.dir ?? -1, opts.defaultOn);
-  const limit = () => st.shown ?? opts.page ?? Infinity;
-  const phone = opts.phone && phoneNow() ? opts.phone : null;
-  const cols = opts.view ? allCols.filter((c) => opts.view!(c.key)) : allCols, rowsCols = allCols;
-  const choices = phone ? sortChoices(rowsCols) : [];
-  const sortSel = phone ? h('select', { id: `${id}-sort`, 'aria-label': 'Sort by', onchange: (e: Event) => setSort({ sort: (e.target as HTMLSelectElement).value, dir: -1 }) }, choices.map((c) => h('option', { value: c.key }, c.name))) as HTMLSelectElement : null;
-  const sortDir = phone ? h('button', { class: 'ghost', id: `${id}-sort-dir`, 'aria-label': 'Reverse the order', onclick: () => { const a = activeSort(rowsCols); setSort({ sort: a.sort, dir: a.dir === 1 ? -1 : 1 }); } }) : null;
-  const foldSort = id === 'feuds-board';
-  const filterName = (keys: string[]) => {
-    const text = filtersLabel(st.on, keys);
-    return foldSort && viewOf(st) === 'rows' ? 'Sort and ' + text.toLowerCase() : text;
-  };
-  const sortBox = phone ? h('span', { class: 'sim-sort row' }, sortSel, sortDir) : null;
-  const viewBtn = (v: BoardView, label: string) => h('button', { class: 'chip', id: `${id}-view-${v}`, onclick: () => { st.view = v; keepListState(id); draw(); } }, label);
-  const views = phone && !phone.noCompare ? [viewBtn('rows', 'Rows'), viewBtn('compare', 'Compare')] : [];
-  const body = h('div', { id: `${id}-body` });
-  const count = h('span', { class: 'note num', id: `${id}-count`, 'aria-live': 'polite', tabindex: -1 });
-  const more = h('div', { class: 'sim-more' });
-  // The sort shown (Version 226): each column view keeps its own, and never takes a sort it has no column for.
-  const vn = opts.sortView ?? '';
-  const activeSort = (pool: ReadonlyArray<SimCol<T>>): ViewSort => {
-    const valid = pool.filter((c) => c.sort).map((c) => c.key);
-    const def = opts.sortDefaults?.[vn] ?? { sort: opts.sort, dir: opts.dir ?? -1 };
-    const fallback: ViewSort = valid.includes(def.sort) ? def : { sort: valid.find((k) => k !== 'name') ?? valid[0] ?? def.sort, dir: -1 };
-    return viewSort(vn ? st.sorts : { '': { sort: st.sort, dir: st.dir } }, vn, valid, fallback);
-  };
-  // The selected row, until a search or filter hides it (Version 226): then the selection goes, not only the row.
-  let sel = opts.select?.selected ?? null;
-  const clearFilters = () => {
-    st.on = []; st.q = '';
-    const box = document.getElementById(`${id}-search`) as HTMLInputElement | null;
-    if (box) box.value = '';
-    for (const f of opts.filters ?? []) document.getElementById(`${id}-chip-${f.key}`)?.setAttribute('aria-pressed', 'false');
-    keepListState(id); draw();
-    opts.onFilters?.(st.on);
-    document.getElementById(`${id}-search`)?.focus();
-  };
-  const searchBox = () => opts.search ? h('input', { type: 'search', id: `${id}-search`, placeholder: 'Search', 'aria-label': 'Search', value: st.q, autocomplete: 'off', oninput: (e: Event) => { st.q = (e.target as HTMLInputElement).value; draw(); } }) : null;
-  let filterParts: { btn: HTMLElement; clear: HTMLElement; keys: string[] } | null = null;
-  const setSort = (s: ViewSort) => { if (vn) st.sorts = { ...st.sorts, [vn]: s }; else { st.sort = s.sort; st.dir = s.dir; } keepListState(id); draw(); };
-  const draw = () => {
-    const on = (opts.filters ?? []).filter((f) => st.on.includes(f.key));
-    const groups = new Map<string, Array<SimFilter<T>>>();
-    for (const f of on) groups.set(f.group ?? f.key, [...(groups.get(f.group ?? f.key) ?? []), f]);
-    const q = st.q.trim().toLowerCase();
-    const rowsView = phone !== null && (phone.noCompare === true || viewOf(st) === 'rows');
-    const pool = rowsView ? rowsCols : cols;
-    const active = activeSort(pool), dir = active.dir;
-    const col = pool.find((c) => c.key === active.sort && c.sort);
-    // Which layout the body holds, for styles around the board (Talent hides its column views over phone rows).
-    body.dataset.view = rowsView ? 'rows' : 'table';
-    if (phone) {
-      views.forEach((b) => b.setAttribute('aria-pressed', String(b.id.endsWith(`-${viewOf(st)}`))));
-      sortBox!.hidden = !rowsView;
-      if (col) sortSel!.value = col.key;
-      sortDir!.textContent = dir === 1 ? '↑' : '↓';
-    }
-    if (filterParts) { filterParts.btn.textContent = filterName(filterParts.keys); filterParts.clear.hidden = !st.on.some((k) => filterParts!.keys.includes(k)); }
-    const shown = rows.filter((r) => (!opts.only || !opts.only.test(r) || st.on.includes(opts.only.key)) && [...groups.values()].every((g) => g.some((f) => f.test(r))) && (!q || !opts.search || opts.search(r).toLowerCase().includes(q)));
-    if (sel !== null && opts.select && !shown.some((r) => opts.select!.key(r) === sel)) { sel = null; opts.select.hidden?.(); }
-    if (col?.sort) sortShown(shown, col.sort, dir, col.missing ?? (() => false), opts.tie ?? (() => ''));
-    count.textContent = shown.length > limit() ? `${limit()} of ${shown.length} shown · ${rows.length} in all` : `${opts.select ? 'Showing ' : ''}${shown.length} of ${rows.length}`;
-    const total = shown.length;
-    shown.splice(limit());
-    opts.select?.shown?.(shown.map(opts.select.key));
-    more.replaceChildren(total > shown.length ? h('button', { class: 'ghost', id: `${id}-more`, onclick: () => { st.shown = limit() + (opts.page ?? total); draw(); document.getElementById(`${id}-more`)?.focus(); } }, `Show ${Math.min(opts.page ?? total, total - shown.length)} more`) : '');
-    if (rowsView && phone && shown.length) {
-      const sortName = col ? sortChoices([col])[0]?.name ?? col.key : '';
-      body.replaceChildren(h('ul', { class: 'phone-rows', 'aria-label': opts.caption }, shown.map((r) => {
-        const acts = phone.actions(r, st.on);
-        const bits = phoneLine(phone.items(r, st.on), col ? { key: col.key, label: sortName, text: col.phoneText?.(r) ?? cellText(col.cell(r)) } : null, phone.skip);
-        const menu = acts.menu.filter((x) => x !== null && x !== undefined && x !== false);
-        const menuId = `${id}-menu-${phone.key(r)}`, label = `Actions for ${phone.name(r)}`;
-        let list: HTMLElement | null = null, btn: HTMLElement | null = null;
-        if (menu.length) {
-          list = h('div', { class: 'row-menu', id: `${menuId}-list`, role: 'group', 'aria-label': label, hidden: true }, menu);
-          // Before the chosen button's own handler redraws: focus lands back on this row's ⋯.
-          list.addEventListener('click', () => { focusAfter = menuId; }, true);
-          btn = h('button', { class: 'ghost row-menu-btn', id: menuId, 'aria-label': label, 'aria-haspopup': 'true', 'aria-expanded': 'false', 'aria-controls': `${menuId}-list`, onclick: () => {
-            const opening = list!.hidden;
-            closeRowMenus();
-            list!.hidden = !opening;
-            btn!.setAttribute('aria-expanded', String(opening));
-          } }, '⋯');
-        }
-        const pickable = opts.select ? selectRow(opts.select.key(r), opts.select.pick) : null;
-        return h('li', { class: opts.select ? 'phone-row pickable' : 'phone-row', id: `${id}-row-${phone.key(r)}`, tabindex: opts.select ? 0 : -1, 'aria-label': phone.name(r), ...(pickable ? { onclick: pickable.onclick } : {}),
-          onkeydown: (e: KeyboardEvent) => { if (e.key === 'Escape' && list && !list.hidden) { e.preventDefault(); e.stopPropagation(); closeRowMenus(null, true); return; } pickable?.onkeydown(e); } },
-          h('div', { class: 'pr-head' }, h('span', { class: 'pr-title' }, phone.title(r)), acts.row.some(Boolean) || btn ? h('span', { class: 'pr-acts' }, acts.row, btn) : null),
-          list,
-          bits.length ? h('div', { class: 'pr-line' }, bits.map((b, i) => [i ? ' · ' : '', h(b.bold ? 'b' : 'span', { class: b.text.length > 24 ? 'pr-bit pr-wrap' : 'pr-bit' }, b.text, b.crowd ? [' ', powerMark(b.crowd)] : null)])) : null,
-          ((n) => (n === null || n === undefined || n === '' ? null : h('div', { class: 'pr-note' }, n)))(phone.note?.(r)),
-          opts.fold?.(r) ?? null);
-      })));
-      return;
-    }
-    body.replaceChildren(shown.length ? h('div', { class: 'scroll' }, h('table', { class: 'sim-table' },
-      h('caption', { class: 'visually-hidden' }, opts.caption),
-      h('thead', {}, h('tr', {}, cols.map((c) => h('th', { class: c.cls ?? '', scope: 'col', 'aria-sort': c.sort && c.key === col?.key ? (dir === 1 ? 'ascending' : 'descending') : undefined, title: c.title },
-        c.sort ? h('button', { class: 'th-sort', id: `${id}-sort-${c.key}`, 'aria-label': c.name ? `Sort by ${c.name}` : undefined, onclick: () => setSort(c.key === col?.key ? { sort: c.key, dir: dir === 1 ? -1 : 1 } : { sort: c.key, dir: -1 }) }, c.label, c.key === col?.key ? (dir === 1 ? ' ▲' : ' ▼') : '') : c.label)))),
-      h('tbody', {}, shown.map((r) => [h('tr', { ...(opts.rowId ? { id: opts.rowId(r), tabindex: -1 } : {}), ...(opts.select ? ((k) => ({ 'data-id': k, 'aria-selected': String(k === sel), tabindex: 0, class: 'pickable', ...selectRow(k, opts.select!.pick) }))(opts.select.key(r)) : {}) }, cols.map((c) => h('td', { class: c.cls ?? '' }, c.cell(r)))),
-        ((f) => (f ? h('tr', { class: 'fold-row' }, h('td', { colspan: cols.length }, f)) : null))(opts.fold?.(r) ?? null)])))) : rows.length && (q || on.length)
-      ? h('div', { class: 'row sim-none' }, h('p', { class: 'note' }, opts.noMatch ?? opts.empty), h('button', { class: 'secondary', id: `${id}-clear`, onclick: clearFilters }, 'Clear filters'))
-      : h('p', { class: 'note' }, opts.empty));
-    if (shown.length) opts.fitTable?.(body.firstElementChild as HTMLElement);
-  };
-  const chips = (opts.filters ?? []).map((f) => h('button', { class: 'chip', id: `${id}-chip-${f.key}`, 'aria-pressed': String(st.on.includes(f.key)), onclick: (e: Event) => {
-    st.on = st.on.includes(f.key) ? st.on.filter((k) => k !== f.key) : [...st.on, f.key];
-    (e.currentTarget as HTMLElement).setAttribute('aria-pressed', String(st.on.includes(f.key)));
-    keepListState(id); draw();
-    opts.onFilters?.(st.on);
-  } }, f.label));
-  // On a phone the chips sit behind one Filters button (Version 227), which counts what's on; open or shut for the page's life.
-  if (phone && chips.length) {
-    const keys = (opts.filters ?? []).map((f) => f.key);
-    const shut = !filtersOpen.get(id);
-    const btn = h('button', { class: 'secondary sim-filters-btn', id: `${id}-filters`, 'aria-expanded': String(!shut), 'aria-controls': `${id}-filter-panel`, onclick: () => {
-      const open = panel.hasAttribute('hidden');
-      panel.hidden = !open; btn.setAttribute('aria-expanded', String(open)); filtersOpen.set(id, open);
-    } }, filterName(keys));
-    const clear = h('button', { class: 'ghost', id: `${id}-filters-clear`, onclick: clearFilters, hidden: !st.on.some((k) => keys.includes(k)) }, 'Clear filters');
-    const panel: HTMLElement = h('div', { class: 'row sim-filter-panel', id: `${id}-filter-panel`, role: 'group', 'aria-label': foldSort ? 'Sort and filters' : 'Filters', hidden: shut }, foldSort ? sortBox : null, chips, clear);
-    // Escape anywhere in the tools (the chips, Clear filters, the button itself) closes an open panel, and only the panel.
-    const escClose = (e: KeyboardEvent) => { if (e.key !== 'Escape' || panel.hidden) return; e.preventDefault(); e.stopPropagation(); panel.hidden = true; btn.setAttribute('aria-expanded', 'false'); filtersOpen.set(id, false); btn.focus(); };
-    filterParts = { btn, clear, keys };
-    draw();
-    return h('div', { class: 'sim-list', id },
-      h('div', { class: 'row sim-tools sim-phone', onkeydown: escClose }, searchBox(), foldSort ? null : sortBox, btn, count, views.length ? h('span', { class: 'view-toggle row', role: 'group', 'aria-label': 'View' }, views) : null, panel),
-      body, more);
-  }
-  draw();
-  return h('div', { class: 'sim-list', id },
-    h('div', { class: 'row sim-tools' }, searchBox(), chips,
-      count, sortBox, views.length ? h('span', { class: 'view-toggle row', role: 'group', 'aria-label': 'View' }, views) : null),
-    body, more);
-}
-
-/** Where a wrestler pair is booked this week, on the cards as they stand ("Loop main", "Sat semi"). */
-function weekCardsNow(): WeekCards | null {
-  const g = game!;
-  if (g.answers.cards) return g.answers.cards;
-  if (g.draft?.key === 'cards') return g.draft.value as WeekCards;
-  return step?.kind === 'decision' && step.decision.kind === 'cards' ? step.decision.proposal : null;
-}
-const SLOT_SHORT: Record<string, string> = { main: 'main', semi: 'semi', third: '3rd', fourth: '4th', fifth: '5th', opener: 'opener' };
-function slotsThisWeek(): Map<string, string[]> {
-  const out = new Map<string, string[]>();
-  const cards = weekCardsNow();
-  for (const cd of [cards?.loop, cards?.big]) {
-    if (!cd) continue;
-    cd.matches.forEach((m, i) => {
-      const where = `${cd.kind === 'loop' ? 'Loop' : 'Sat'} ${SLOT_SHORT[positionLabel(i, cd.matches.length)] ?? ''}`.trim();
-      for (const w of m.wrestlers) out.set(w, [...(out.get(w) ?? []), where]);
-      const k = pairKeyOf(m.wrestlers[0], m.wrestlers[1]);
-      out.set(k, [...(out.get(k) ?? []), where]);
-    });
-  }
-  return out;
-}
-
-/** A running feud as the boards show it (D125 E3): heat and its change, weeks built, status, freshness, last result, this week's slot. */
-interface FeudRow {
-  a: string; b: string; key: string; weeks: number; heat: number | null; prev: number | null; status: 'hold' | 'now' | 'december' | 'late'; statusText: string; fresh: ReturnType<typeof freshness>;
-  /** The last time they met: the week, the bout's ID (for its record, D181) and the result in words. */
-  last: { stars: number | null; text: string; short: string; week: number; id?: string } | null; slot: string | null;
-  /** The premise it's sold on (D178), as a line: its title and how the weeks have gone. */ premise: string | null;
-  /** Its weeks to the Classic as the booker projects them, and its timing in one vocabulary (D181). */
-  path: HeatPathWeek[]; timing: FeudTiming;
-}
-/**
- * A feud's timing (D181), worked out once for every place that says it. **Ready now**: old enough
- * (BLOWOFF_MIN_WEEKS completed weeks). **First eligible**: the next big show it can end at, booked every week from now.
- * December's two facts apart: **eligible by December** (old enough by the Classic) and **stale by December** (past
- * MAX_RUN by then). From the booker's projected path where there is one, so the board and the detail can't disagree.
- */
-interface FeudTiming { eligible: boolean; next: number | null; december: boolean; staleDecember: boolean }
-function feudTiming(program: NonNullable<FeudProgram>, path: readonly HeatPathWeek[], end: number): FeudTiming {
-  const now = game!.world.week + 1, o = feudOutlook(program), toward = towardBlowoff(program);
-  let next = path.find((p) => p.canEnd)?.week ?? null;
-  if (next === null && !path.length) for (let wk = now; wk <= end; wk++) if (calendarWeek(wk).isBigShowWeek && toward + (wk - now) >= C.BLOWOFF_MIN_WEEKS) { next = wk; break; }
-  const atEnd = path.find((p) => p.week === end);
-  return { eligible: o.now, next, december: atEnd ? atEnd.canEnd : o.december, staleDecember: atEnd ? atEnd.canEnd && atEnd.stale : o.december && o.stale };
-}
-/** A payoff date as the desk says it: the big show's Saturday, "Oct. 25", "this Saturday, Oct. 25" in its own week. */
-const payoffDate = (wk: number) => `${wk === game!.world.week + 1 ? 'this Saturday, ' : ''}${dateShort(nightDate(wk, 'Sat'))}`;
-function feudRows(): { rows: FeudRow[]; heatWeek: number | null; ended: WeekReport['feudsEnded'] } {
-  const w = game!.world;
-  const week = w.week + 1;
-  const desk = deskRoster();
-  const onRoster = desk ? new Set(desk.entries.map((r) => r.id)) : new Set(w.promotion?.roster ?? []);
-  const out = (id: string) => desk !== null && !desk.available.has(id);
-  const pv = plannerView();
-  const bv = pv ? { week: pv.calendar.week, view: pv } : null;
-  const prevHeat = game!.reports.at(-1)?.forecast?.heat;
-  const slots = slotsThisWeek();
-  // A short run (the First Champion, Channel 6) lays its feuds out to its own last week, not to a Classic it never reaches.
-  const end = feudEndWeek();
-  const rows = w.relationships.filter((r) => r.program !== null && onRoster.has(r.a) && onRoster.has(r.b)).map((r): FeudRow => {
-    const weeks = r.program!.weeks, key = pairKeyOf(r.a, r.b);
-    const path = feudPath(r, week, end, pv), timing = feudTiming(r.program!, path, end);
-    const away = [r.a, r.b].filter(out);
-    const need = C.BLOWOFF_MIN_WEEKS - weeks;
-    const built = `${weeks} completed week${weeks === 1 ? '' : 's'}`, short = need <= 0 ? matchesShort(matchesOwed(r.program)) : null;
-    const status: FeudRow['status'] = away.length ? 'hold' : timing.eligible ? 'now' : timing.december ? 'december' : 'late';
-    const statusText = away.length
-      ? `On hold: ${away.map(nameOf).join(' and ')} can't work this week (${desk!.entries.find((x) => x.id === away[0])?.status ?? 'unavailable'})`
-      : timing.eligible ? `Eligible for a payoff · ${built}`
-      : short ? `${built} · ${short}`
-      : timing.december ? `${built} · ${need > 0 ? `needs ${need} more week${need === 1 ? '' : 's'}` : 'needs one more week'}`
-      : `Not eligible ${byEnd()} · needs ${C.BLOWOFF_MIN_WEEKS} completed weeks by then`;
-    let last: FeudRow['last'] = null;
-    const na = nameOf(r.a), nb = nameOf(r.b);
-    outer: for (const rep of [...game!.reports].reverse()) for (const n of [...rep.nights].reverse()) for (const m of n.matches) if ((m.a === na && m.b === nb) || (m.a === nb && m.b === na)) {
-      const wd = worded(m), who = m.winner ?? `${m.a} and ${m.b}`;
-      last = { stars: m.critic, text: wd ? `${who} ${wd.long} (${weekLabel(rep.week, false)})` : `${m.winner ?? 'nobody'} won, ${FINISH_WORDS[m.finish] ?? m.finish} (${weekLabel(rep.week, false)})`, short: wd ? `${who} ${wd.short}` : `${m.winner ?? 'no winner'}, ${FINISH_WORDS[m.finish] ?? m.finish}`, week: rep.week, ...(m.id ? { id: m.id } : {}) };
-      break outer;
-    }
-    const pm = r.program!.premise;
-    const premise = pm ? `${PREMISE_TITLE[pm.kind]} · ${pm.routes} week${pm.routes === 1 ? '' : 's'} on its route${pm.stalls ? ` · stalled ${pm.stalls}` : ''}` : null;
-    return { a: r.a, b: r.b, key, weeks, heat: bv?.view.pairs.get(key)?.estHeat ?? null, prev: prevHeat?.[key] ?? null, status, statusText, fresh: freshness(weeks, C), last, slot: slots.get(key)?.join(', ') ?? null, premise, path, timing };
-  });
-  rows.sort((x, y) => (y.heat ?? 0) - (x.heat ?? 0) || y.weeks - x.weeks);
-  return { rows, heatWeek: bv ? calendarWeek(bv.week).weekOfYear : null, ended: game!.reports.at(-1)?.feudsEnded ?? [] };
-}
-/** The same dated status in the Feuds table and the picker. Holds and blocks take precedence. */
-function statusChip(status: FeudRow['status'] | 'blocked', next: number | null, title = ''): HTMLElement {
-  const [text, cls] = statusWords(status, next, feudEndWeek(), (wk) => dateShort(saturdayOf(wk)), byEnd());
-  const dated = next !== null && (status === 'now' || status === 'december');
-  return h('span', { class: `fresh ${cls}${dated ? ' feud-next' : ''}`, title }, text);
-}
-/** December's second fact (D181), apart from eligibility: fresh or stale at the Classic, for a feud eligible by then. */
-const decemberWords = (r: FeudRow) => (r.status === 'hold' || calledOn('drop', r.a, r.b) || !r.timing.december ? null : r.timing.staleDecember ? [`Stale ${byEnd()}`, 'stale'] as const : [`Fresh ${atEnd()}`, 'ready'] as const);
-/** A heat bar: estimated heat 1–3 across the bar, with last week's change. */
-function heatBar(r: FeudRow): HTMLElement {
-  // The figure and the bar as every surface shows them (B2): the grade on Hard, its bar snapped to the grade's band.
-  const shown = r.heat === null ? null : heatShown(r.heat, r.prev, blind());
-  const d = r.heat !== null && r.prev !== null ? r.heat - r.prev : null;
-  return h('span', { class: 'bar-cell' }, h('span', { class: 'bar heat', 'aria-hidden': 'true' }, h('span', { style: `width: ${shown?.pct ?? 0}%` })),
-    h('span', { class: 'num' }, shown?.text ?? '—'),
-    d === null ? null : blind() ? h('span', { class: d > 0.005 ? 'good' : d < -0.005 ? 'bad' : 'note' }, d > 0.005 ? ' ▲' : d < -0.005 ? ' ▼' : ' –') : h('span', { class: `num ${d > 0.005 ? 'good' : d < -0.005 ? 'bad' : 'note'}`, title: 'Change since last week (the booker\'s estimate)' }, d > 0.005 ? ` ▲${d.toFixed(2)}` : d < -0.005 ? ` ▼${Math.abs(d).toFixed(2)}` : ' –'));
-}
-/** A weeks-built bar, marked where a feud can end (BLOWOFF_MIN_WEEKS) and where it goes stale (MAX_RUN). */
-function builtBar(weeks: number): HTMLElement {
-  const span = C.MAX_RUN + 4, at = (x: number) => `${Math.round((100 * Math.min(x, span)) / span)}%`;
-  return h('span', { class: 'bar-cell' }, h('span', { class: 'bar built', 'aria-hidden': 'true' }, h('span', { style: `width: ${at(weeks)}` }), h('i', { class: 'mark', style: `left: ${at(C.BLOWOFF_MIN_WEEKS)}`, title: 'Eligible for a payoff from here' }), h('i', { class: 'mark stale', style: `left: ${at(C.MAX_RUN)}`, title: 'Goes stale past here' })),
-    h('span', { class: 'num' }, `${weeks} wk`));
-}
-
-/** The booker's read for planning (D130): this week's cards view when there is one, else rebuilt from the world. */
-function plannerView(): BookerView | null {
-  if (step?.kind === 'decision' && step.decision.kind === 'cards') return step.decision.view;
-  return game ? bookerViewOf(game.world, C) : null;
-}
-/** Where the week stands: the Office step, the Cards step, or neither. */
-const officeOrCards = () => (step?.kind === 'decision' ? step.decision.kind : null);
-
-/** A feud's projected path from this week to the Lamplight Classic (D130), from the booker's current view. */
-function feudPath(r: { a: string; b: string }, now: number, end: number, view: BookerView | null): HeatPathWeek[] {
-  if (!view) return [];
-  const f = boutForecast(view, { kind: 'loop', wrestlers: [r.a, r.b], label: positionLabel(4, 6), minutes: 15, matchCount: 6 }, C);
-  const path = heatPath(view, r.a, r.b, view.calendar.week, end, f?.stars.mid ?? 2.25, C, (wk) => weekNights(calendarWeek(wk)).filter((n) => n.card === 'loop').length);
-  return path.filter((p) => p.week >= now);
-}
-
-/** The booker's plan for a feud, in one line (D130; Codex I138: the Classic week, the two featured bouts, heat going in). */
-function feudPlan(r: FeudRow, path: readonly HeatPathWeek[], end: number, saved: boolean): { text: string; cls: string } {
-  if (r.status === 'hold') return { text: `${r.statusText}. It can't build until both can work.`, cls: 'warn' };
-  const warn = officeOrCards() === 'cards' && !r.slot ? (feudRulesOn() ? "It isn't on this week's cards. " : "It isn't on this week's cards, so it will end unless you book it. ") : '';
-  const wk = (w: number) => calendarWeek(w).weekOfYear;
-  const show = (w: number) => (w === end ? classicShort() : `the week-${wk(w)} big show`);
-  const at = (p: HeatPathWeek) => (blind() ? '' : ` (heat about ${p.heatIn.toFixed(2)} going in)`);
-  const ends = path.filter((p) => p.canEnd), first = ends[0];
-  const atClassic = path.find((p) => p.week === end);
-  const staleFrom = path.find((p) => p.stale)?.week;
-  const earlier = ends.filter((p) => !p.stale && p.week !== end);
-  const best = earlier.reduce<HeatPathWeek | null>((b, p) => (!b || p.heatIn > b.heatIn ? p : b), null);
-  const ready = r.timing.eligible, short = r.weeks >= C.BLOWOFF_MIN_WEEKS ? matchesShort(matchesOwed(programNow(r.a, r.b))) : null;
-  const from = first && !ready && first.week !== end ? `Next payoff date: ${payoffDate(first.week)}, ${show(first.week)}. ` : '';
-  let text: string;
-  if (!path.length) text = 'No read yet: the booker projects feuds once he has a read on both wrestlers.';
-  else if (path[0]!.week === end) text = !first ? `Not eligible for a payoff tonight: it ${short ?? `needs ${C.BLOWOFF_MIN_WEEKS} completed weeks`}.`
-    : `Eligible for a payoff tonight at ${classicShort()}${path[0]!.stale ? ', and should: it\'s stale and its heat is draining' : ''}.${saved ? ' The booker would end it tonight.' : ' The booker would give the featured bouts to hotter feuds.'}`;
-  else if (!first) text = `Not eligible ${byEnd()} (${r.weeks} wk built): ${noClassic() ? 'it can still build heat, but it can\'t be paid off before the run ends' : 'use it to build heat for next year, or let it go'}.`;
-  else if (path[0]!.stale) text = `Past its peak at ${r.weeks} weeks: its heat is draining. End it at ${show(first.week)}.`;
-  else if (atClassic?.canEnd && !atClassic.stale && saved) text = `${from}Save it for ${classicShort()}: it's eligible there and fresh ${atEnd()}${at(atClassic)}.`;
-  else if (best) text = `${from}Blow it off at ${show(best.week)}${at(best)}${staleFrom ? `, before it goes stale in week ${wk(staleFrom)}` : atClassic?.canEnd && !atClassic.stale ? `: ${classicShort()}'s featured bouts go to hotter feuds` : ''}.`;
-  else if (atClassic?.canEnd && !atClassic.stale) text = `${from}It's eligible at ${classicShort()} too, lower on the card${at(atClassic)}.`;
-  else text = `It goes stale${staleFrom ? ` from week ${wk(staleFrom)}` : ''}: end it at ${show(first.week)}.`;
-  return { text: warn + text, cls: warn ? 'bad' : '' };
-}
-
-/**
- * A premise feud on the Feuds tab (D178): the premise beside the heat, its route as the plan, and its weeks so far, each
- * marked on its route, stalled (on the week it happened) or neither.
- */
-function premiseStrip(a: string, b: string, weeks: number): HTMLElement | null {
-  const g = game!, k = pairKeyOf(a, b);
-  const pm = premiseOf(g.world.relationships.find((x) => x.key === k));
-  if (!pm) return null;
-  const since = g.world.week - weeks;
-  const past = g.reports.filter((r) => r.week > since).flatMap((r) => (r.premises ?? []).filter((x) => pairKeyOf(...x.ids) === k).map((x) => ({ week: r.week, verdict: x.verdict })));
-  const guide = premiseGuide(pm, a, b, nameOf);
-  const MARK = { route: '✓', stall: '✗', neither: '·' } as const, WORD = { route: 'on its route', stall: 'stalled', neither: 'neither' } as const;
-  return h('div', { class: 'fp-premise', id: `fp-premise-${a}-${b}` },
-    h('p', {}, h('b', {}, `Sold as ${PREMISE_TITLE[pm.kind]}`), h('span', { class: 'note' }, ` · ${FIT_WORD[pm.fit].toLowerCase()} · ${pm.routes} week${pm.routes === 1 ? '' : 's'} on its route${pm.stalls ? `, stalled ${pm.stalls}` : ''}`)),
-    h('p', { class: 'note' }, h('b', {}, 'The plan: '), guide.route, ' ', h('b', {}, 'The payoff: '), guide.payoff),
-    past.length ? h('ol', { class: 'plain premise-weeks', 'aria-label': 'Its weeks so far' }, past.map((x) => h('li', { class: `premise-mark ${x.verdict}`, id: `fp-premise-${a}-${b}-${x.week}`, title: `Week ${wkNo(x.week)}: ${WORD[x.verdict]}` },
-      h('span', { class: 'num' }, String(calendarWeek(x.week).weekOfYear)), ' ', MARK[x.verdict], x.verdict === 'stall' ? ' stalled' : ''))) : null);
-}
-/** A wrestler as the Roster board shows him (D125 E4). */
-interface RosterRow { r: OwnerRosterEntry; name: string; feud: string | null; slot: string | null; pay: number | null; out: boolean }
-function crowdMark(id: string): CrowdMark | undefined {
-  const world = game?.world;
-  if (!world?.starPowerRules || !world.promotion?.roster.includes(id)) return;
-  const mark = world.wrestlers[id]?.crowd?.mark;
-  return markStrength(mark, world.week, C) ? mark : undefined;
-}
-
-function powerCell(r: Pick<OwnerRosterEntry, 'id' | 'starPower'>): Child {
-  const value = String(Math.round(r.starPower)), mark = crowdMark(r.id);
-  return mark ? h('span', { class: 'power-cell' }, value, ' ', powerMark(mark.direction)) : value;
-}
-
-function powerMark(direction: CrowdMark['direction']): HTMLElement {
-  const hot = direction === 'hot', label = hot ? 'Hot with the crowd' : 'Cold with the crowd';
-  return h('span', { class: `power-mark ${direction}`, role: 'img', 'aria-label': label, title: label }, hot ? '↑' : '↓');
-}
-
-function lately(id: string): HTMLElement | null {
-  const mark = crowdMark(id);
-  if (!mark) return null;
-  const { first, count, reason, opponent, direction } = mark;
-  const cause = {
-    classic: 'a bout that beat the forecast', upset: opponent ? `the upset of ${nameOf(opponent)}` : 'an upset',
-    home: 'a hometown bout', signature: 'a signature finish', back: 'a return to the ring',
-    wins: 'a winning streak', losses: 'a losing streak', stale: 'four weeks of heavy bookings', luck: '',
-  }[reason];
-  const nights = `${Cap(countWord(count))} ${direction === 'hot' ? 'big' : 'quiet'} night${count === 1 ? '' : 's'}`;
-  const start = `${first === mark.week ? 'in' : 'since'} ${buildWeek(first)}`;
-  return h('p', { id: 'card-lately', class: 'tf-lately' }, h('b', { class: 'tf-k' }, 'Lately'), ' ',
-    `${nights} ${start}${cause ? (count === 1 ? ', after ' : ', starting with ') + cause : ''}.`);
-}
-
-function rosterRows(): RosterRow[] | null {
-  const desk = deskRoster();
-  if (!desk) return null;
-  const w = game!.world, here = new Set(desk.entries.map((r) => r.id));
-  const feudOf = new Map<string, string>();
-  for (const r of w.relationships) if (r.program && here.has(r.a) && here.has(r.b)) { feudOf.set(r.a, `vs ${nameOf(r.b)} (${r.program.weeks} wk)`); feudOf.set(r.b, `vs ${nameOf(r.a)} (${r.program.weeks} wk)`); }
-  const slots = slotsThisWeek();
-  const pay = lastOwnerView?.history.at(-1)?.pay ?? {};
-  // A wrestler away after loser leaves town (D207) stays on the roster, out until the week he's back.
-  const away = (lastOwnerView?.roster ?? []).filter((r) => r.status === 'away' && !here.has(r.id));
-  return [...desk.entries, ...away].map((r) => ({ r, name: nameOf(r.id), feud: feudOf.get(r.id) ?? null, slot: slots.get(r.id)?.join(', ') ?? null, pay: pay[r.id] ?? null, out: !desk.available.has(r.id) }));
-}
 /** The Talent screen's open tab (D128 H2). */
 let talentTab: 'roster' | 'free' | 'other' = 'roster';
 /** Talent's view (audit pass 3): which columns the table shows, remembered across visits where the browser allows. */
@@ -9096,6 +8163,27 @@ function talentScreen(): HTMLElement {
   const moves = base && (pendingRoster?.moves ?? choices(namesFor(base, 'hire'), namesFor(base, 'release')));
   const o = d && base && moves ? withMoves(base, moves) : null;
   const pool = office?.pool ?? [];
+  const market = office?.market;
+  const listingOf = (r: OwnerRosterEntry) => {
+    const l = r.listing;
+    if (!market || !l) return null;
+    const reason = reasonLine(l, {
+      age: r.age ?? 0, office: l.officeId ? market.offices[l.officeId] ?? null : null,
+      month: l.yours ? partedIn(openDate(l.yours.week), openDate(office!.calendar.week)) : null, him: pro(r.id).him,
+    });
+    const leaves = leavingLine(l, office!.calendar.week, level());
+    return { reason, leaves };
+  };
+  const marketNote = (r: OwnerRosterEntry) => {
+    const line = listingOf(r);
+    return line ? h('span', { class: 'note', style: 'display: block; white-space: normal; line-height: 1.4; max-width: 34ch' },
+      line.reason, line.leaves ? [' · ', h('b', {}, line.leaves)] : null) : null;
+  };
+  const ringName = (r: OwnerRosterEntry) => {
+    const b = who(r.id);
+    if (r.listing && phoneNow()) b.style.minHeight = '44px';
+    return b;
+  };
   const figures = office?.pointLimit && base && moves ? rosterFigures(office, withMoves(base, moves)) : null;
   const tab = (id: typeof talentTab, label: string, n: number | null, locked = false) => h('button', { class: talentTab === id ? 'tab on' : 'tab', id: `talent-tab-${id}`, role: 'tab', 'aria-selected': String(talentTab === id), 'aria-pressed': String(talentTab === id), onclick: () => { talentTab = id; talentSelected = null; render(); } },
     locked ? ic('lock', 13) : null, label, n !== null ? h('span', { class: 'count' }, ` ${n}`) : null);
@@ -9105,9 +8193,9 @@ function talentScreen(): HTMLElement {
   // The row's wrestler (audit pass 3): portrait, ring name, the real name under it, and the side. The name opens the
   // Talent File, as a name does everywhere (D119 item 11); anywhere else on the row opens the panel.
   const champ = (id: string) => (titleOf(game?.world)?.holder === id ? h('span', { class: 'badge title-badge', id: `champion-${id}`, title: `Holds the ${titleOf(game?.world)!.name}` }, ic('trophy', 12), 'Champion') : null);
-  const wrestlerCell = (r: OwnerRosterEntry, name: string) => h('span', { class: 'row tw-cell', style: 'gap: 8px; flex-wrap: nowrap' }, face(r.id, 40), h('span', { class: 'stack', style: 'gap: 0' },
-    h('span', { class: 'row', style: 'gap: 6px' }, h('span', { class: 'tw-ring' }, who(r.id)), champ(r.id)),
-    r.legalName && !name.includes(r.legalName) ? h('span', { class: 'note tw-legal' }, r.legalName) : null, sideMark(r.alignment), tradeLine(r.deal)));
+  const wrestlerCell = (r: OwnerRosterEntry, name: string, phoneRow = false) => h('span', { class: 'row tw-cell', style: 'gap: 8px; flex-wrap: nowrap' }, face(r.id, 40), h('span', { class: 'stack', style: 'gap: 0' },
+    h('span', { class: 'row', style: 'gap: 6px' }, h('span', { class: 'tw-ring' }, ringName(r)), champ(r.id)),
+    r.legalName && !name.includes(r.legalName) ? h('span', { class: 'note tw-legal' }, r.legalName) : null, sideMark(r.alignment), tradeLine(r.deal), r.listing && !phoneRow ? marketNote(r) : null));
   const gradeCols = <T extends { r: OwnerRosterEntry }>(): Array<SimCol<T>> => [
     { key: 'ring', label: [ic('ring', 14), h('span', { class: 'th-word' }, 'Ring')], name: 'Ring', title: 'Ring work (the office\'s estimate)', cls: 'r', sort: g<T>('physicality'), cell: (x) => grade(x.r.est.physicality) },
     { key: 'talk', label: [ic('mic', 14), h('span', { class: 'th-word' }, 'Talk')], name: 'Talk', title: 'Talk', cls: 'r', sort: g<T>('storytelling'), cell: (x) => grade(x.r.est.storytelling) },
@@ -9192,6 +8280,7 @@ function talentScreen(): HTMLElement {
       h('div', { class: 'tp-head' }, face(id, 120), h('div', { class: 'stack', style: 'gap: 2px; min-width: 0' },
         h('h3', { id: 'talent-panel-title', tabindex: -1 }, name), r.legalName && !name.includes(r.legalName) ? h('span', { class: 'note' }, r.legalName) : null,
         h('span', { class: 'row', style: 'gap: 6px' }, sideMark(r.alignment), a && r.sides ? h('span', { class: 'note' }, 'grade ', sideGrade(r, a)) : null), champ(id))),
+      free ? marketNote(r) : null,
       h('dl', { class: 'tp-facts' },
         fact('Style', styleShort(id)),
         fact('Ring · Talk · Look', `${grade(r.est.physicality)} · ${grade(r.est.storytelling)} · ${grade(r.est.persona)}`),
@@ -9203,7 +8292,7 @@ function talentScreen(): HTMLElement {
         free && al ? fact('Charge', dollars(al.charges[id] ?? 0)) : null),
       h('div', { class: 'tp-acts row' }, acts),
       h('div', { class: 'tp-links row' }, feudBtn,
-        h('button', { class: 'ghost', id: 'talent-open-file', onclick: () => { focusAfter = null; dialogFor = { kind: 'wrestler', id, back: 'talent-open-file' }; render(); } }, ic('files', 13), 'Open Talent File')),
+        h('button', { class: 'ghost', id: 'talent-open-file', style: free && market && phoneNow() ? 'min-height: 44px' : null, onclick: () => { focusAfter = null; dialogFor = { kind: 'wrestler', id, back: 'talent-open-file' }; render(); } }, ic('files', 13), 'Open Talent File')),
     ];
   };
   let body: HTMLElement;
@@ -9302,7 +8391,7 @@ function talentScreen(): HTMLElement {
       ] : []),
       ...(al ? [{ key: 'charge', label: 'Allowance used', title: 'What the signing draws from the opening allowance', cls: 'r num', sort: (x: FreeRow, y: FreeRow) => (al.charges[x.r.id] ?? 0) - (al.charges[y.r.id] ?? 0), cell: (x: FreeRow) => dollars(al.charges[x.r.id] ?? 0) }] : []),
       ...(base ? [{ key: 'move', label: 'Roster', cls: 'pin-act', cell: (x: FreeRow) => action('hire', x.r.id, true) }] : []),
-    ], { view: inView, sortView: shownView, sortDefaults: { ...TALENT_SORT_DEFAULTS, contracts: { sort: 'ask', dir: -1 } }, tie: (x) => `${x.name}\u0000${x.r.id}`, sort: 'ring', caption: 'Free agents', empty: 'No free agents are waiting this week.', search: (x) => `${x.name} ${x.r.legalName ?? ''}`, filters: [
+    ], { view: inView, sortView: shownView, sortDefaults: { ...TALENT_SORT_DEFAULTS, contracts: { sort: 'ask', dir: -1 } }, tie: (x) => `${x.name}\u0000${x.r.id}`, sort: 'ring', caption: 'Free agents', empty: market ? emptyList(market) : 'No free agents are waiting this week.', search: (x) => `${x.name} ${x.r.legalName ?? ''}`, filters: [
         ...divFilters<FreeRow>(),
         ...(figures ? [
           { key: 'face', label: 'Face', group: 'side', test: (x: FreeRow) => x.r.alignment === 'face' },
@@ -9315,9 +8404,11 @@ function talentScreen(): HTMLElement {
       select: { key: (x) => x.r.id, selected: talentSelected, pick, hidden: dropTalentPick, shown: (k) => { talentShown = new Set(k); } }, rowId: (x) => `free-agents-tr-${x.r.id}`, noMatch: 'No wrestlers match.',
       // On a phone (D227): the name and Sign on line 1, the side, grades, ask and charge on line 2, each the table's own text.
       phone: {
-        key: (x) => x.r.id, name: (x) => x.name, title: (x) => wrestlerCell(x.r, x.name), skip: ['name'],
+        key: (x) => x.r.id, name: (x) => x.name, title: (x) => wrestlerCell(x.r, x.name, true), skip: ['name'],
         items: (x) => [
-          { key: 'side', label: '', text: x.r.alignment ?? '' },
+          ...((line) => line ? [{ key: 'reason', label: '', text: line.reason }, { key: 'leaves', label: '', text: line.leaves ?? '' }] : [])(listingOf(x.r)),
+          // The name already carries the side in the market row.
+          { key: 'side', label: '', text: market ? '' : x.r.alignment ?? '' },
           ...gradeCols<FreeRow>().filter((c) => ['ring', 'talk', 'look', 'pot'].includes(c.key)).map((c) => ({ key: c.key, label: c.key === 'pot' ? 'Pot' : c.name ?? c.key, text: cellText(c.cell(x)) })),
           ...(x.r.ask ? [{ key: 'ask', label: 'Weekly ask', text: dollars(x.r.ask.guarantee) },
             { key: 'points', label: 'Points', text: pointsText(x.r.ask.points) }] : []),
@@ -9328,6 +8419,17 @@ function talentScreen(): HTMLElement {
     // What's left while the allowance is open; after it (or in a game without one), the room to hire (Parking lot 70).
     // Said once above the table as a figure; how it works is in the help card (D208).
     const said = al ? h('p', { class: 'ledger-line', id: 'allowance-left' }, allowanceLine(al.left, allowanceUntil!)) : room ? h('p', { class: 'ledger-line', id: 'room-to-hire' }, roomLine(room)) : null;
+    if (market && office) {
+      const stretch = stretchLine(market.stretch, market.offices[market.stretch.officeId ?? ''] ?? null);
+      const changes = sinceLastWeek(market, nameOf, office.calendar.week === 1);
+      const tip = worthALook(office);
+      const missed = missedSigning?.week === office.calendar.week ? missedSigning.text : null;
+      body = h('div', { class: 'stack', style: 'gap: 6px; min-width: 0' },
+        stretch ? h('p', { id: 'market-stretch', class: 'ledger-line' }, stretch) : null,
+        changes ? h('p', { id: 'market-changes', class: 'note' }, changes) : null,
+        missed ? h('p', { id: 'market-missed', class: 'warn' }, missed) : null,
+        tip && !namesFor(moves, 'hire').includes(tip) ? h('p', { id: 'market-pick' }, h('b', {}, "Booker’s pick"), ' · ', nameOf(tip)) : null, body);
+    }
     if (said) body = h('div', { class: 'stack' }, said, body);
   } else {
     body = h('div', { class: 'locked-tab' }, ic('lock', 18), h('p', {}, 'Other promotions\' rosters will show here once your scouts cover the neighbouring territories.'), h('p', { class: 'note' }, `For now ${profile().shortName} is the only promotion on ${profile().circuitName}.`));
@@ -9341,7 +8443,7 @@ function talentScreen(): HTMLElement {
     });
     else keepRosterFocus(el);
   } },
-    h('div', { class: 'screen-head' }, h('h2', { id: 'talent-title' }, 'Talent'), helpCard('talent-help', 'How talent works', [...talentHelp({ pointLimit: office?.pointLimit, allowanceUntil, room: !!room, turn: { start: C.TURN_START_SHARE, ramp: C.TURN_RAMP_WEEKS, cooldown: C.TURN_COOLDOWN_WEEKS } }), ...(game?.world.career?.openingPay ? [TRADE_HELP] : []), ...(rows?.some((x) => x.r.deal) ? [RAISE_HELP] : [])])),
+    h('div', { class: 'screen-head' }, h('h2', { id: 'talent-title' }, 'Talent'), helpCard('talent-help', 'How talent works', [...talentHelp({ market: !!market, pointLimit: office?.pointLimit, allowanceUntil, room: !!room, turn: { start: C.TURN_START_SHARE, ramp: C.TURN_RAMP_WEEKS, cooldown: C.TURN_COOLDOWN_WEEKS } }), ...(game?.world.career?.openingPay ? [TRADE_HELP] : []), ...(rows?.some((x) => x.r.deal) ? [RAISE_HELP] : [])])),
     h('div', { class: 'tabs talent-tabs', role: 'tablist' }, tab('roster', 'Your roster', rows?.length ?? null), tab('free', 'Free agents', pool.length), tab('other', 'Other promotions', null, true)),
     d && o ? h('p', { class: 'talent-week', id: 'talent-week' }, h('b', {}, moves && base && !samePicks(moves, base) ? 'For review: ' : 'This week: '), `${talentMoves(o) || 'no roster changes'}.`,
       ((advice) => advice ? [' ', h('span', { class: 'note', id: 'talent-week-advice' }, advice)] : null)(officeTalentAdvice(d.proposal, o, nameOf)))
@@ -9935,7 +9037,7 @@ function storyInProgress(): { text: string; parsed: unknown; scenarioId: string;
   if (!text) return null;
   try {
     const parsed = JSON.parse(text) as { scenario?: { id?: string } };
-    const info = infoOf(parsed);
+    const info = storedInfo(text, parsed);
     const id = parsed.scenario?.id ?? '';
     return { text, parsed, scenarioId: id, finished: info.finished, name: scenarioDef(id)?.title ?? 'Your storyline', week: info.week ?? 0 };
   } catch { return null; }
@@ -10256,537 +9358,6 @@ function pricesSlip(): HTMLElement | null {
     } }, `Go back to ${price(was)}`));
 }
 
-
-/** Money (in cents) or counts in a few characters for a chart: $13.7k, 3.2k, 950. */
-const compact = (n0: number, money: boolean) => { const n = money ? n0 / 100 : n0; const a = Math.abs(n), sign = n < 0 ? '−' : ''; const v = a >= 1000 ? `${(a / 1000).toFixed(a >= 10000 ? 0 : 1)}k` : String(Math.round(a)); return `${sign}${money ? '$' : ''}${v}`; };
-/** A week's label for a chart's axis: "Oct wk 1". */
-/** A week on a chart's axis: its Monday's date, "Nov. 17" (I202). */
-const trendLabel = (week: number) => dateShort(openDate(week));
-/** XML-escaped text for an SVG built as a string. */
-const svgText = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-/**
- * One measure by week as columns (D125 E5 trend charts): a single series, so no legend (the title names it). Columns at
- * most 24px with a 4px rounded data end, square at a zero baseline (net can go below it); the latest value labelled;
- * every column titled for hover. The Books table below is the table view.
- */
-function columnChart(id: string, title: string, rows: ReadonlyArray<{ label: string; v: number }>, money: boolean, tone: 'money' | 'crowd' | 'net'): HTMLElement {
-  const W = 300, H = 92, top = 16, bottom = 16, side = 2;
-  const max = Math.max(0, ...rows.map((r) => r.v)), min = Math.min(0, ...rows.map((r) => r.v));
-  const span = max - min || 1, plot = H - top - bottom;
-  const y = (v: number) => top + ((max - v) / span) * plot, zero = y(0);
-  const slot = (W - 2 * side) / rows.length, bw = Math.max(3, Math.min(24, slot - 2));
-  const bar = (x: number, v: number) => {
-    const y1 = y(v), h0 = Math.abs(zero - y1), r = Math.min(4, h0, bw / 2);
-    if (h0 < 0.5) return `M${x} ${zero}h${bw}`;
-    return v >= 0
-      ? `M${x} ${zero}V${y1 + r}Q${x} ${y1} ${x + r} ${y1}H${x + bw - r}Q${x + bw} ${y1} ${x + bw} ${y1 + r}V${zero}Z`
-      : `M${x} ${zero}V${y1 - r}Q${x} ${y1} ${x + r} ${y1}H${x + bw - r}Q${x + bw} ${y1} ${x + bw} ${y1 - r}V${zero}Z`;
-  };
-  const last = rows.at(-1)!;
-  const lx = side + (rows.length - 1) * slot + slot / 2;
-  const svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${svgText(`${title}: ${rows.map((r) => `${r.label} ${compact(r.v, money)}`).join(', ')}`)}" focusable="false">`
-    + `<text x="0" y="10" class="tc-tick">${svgText(compact(max, money))}</text>`
-    + `<line x1="0" x2="${W}" y1="${zero}" y2="${zero}" class="tc-base"/>`
-    + rows.map((r, k) => `<path class="tc-bar${r.v < 0 ? ' neg' : ''}" d="${bar(side + k * slot + (slot - bw) / 2, r.v)}"><title>${svgText(`${r.label}: ${money ? (r.v < 0 ? '−' : '') + dollars(Math.abs(r.v)) : Math.round(r.v).toLocaleString('en-US')}`)}</title></path>`).join('')
-    + `<text x="${Math.min(W - 2, lx + bw / 2 + 2)}" y="${Math.max(10, y(Math.max(0, last.v)) - 4)}" text-anchor="end" class="tc-value">${svgText(compact(last.v, money))}</text>`
-    + `<text x="0" y="${H - 3}" class="tc-tick">${svgText(rows[0]!.label)}</text><text x="${W}" y="${H - 3}" text-anchor="end" class="tc-tick">${svgText(last.label)}</text>`
-    + '</svg>';
-  return h('figure', { class: `trend-chart tone-${tone}`, id }, h('figcaption', { class: 'label' }, title), raw(svg, 'tc-svg'));
-}
-/** Open a week's report at one night, from the Books (D159, flow pass 2); Back returns to that week in the Books. */
-const bookNights = new Map<number, string>();
-function openWeekNight(week: number, day: string, back = `books-week-${week}`): void {
-  if (view === 'books') bookNights.set(week, day);
-  dialogFor = { kind: 'week', week, night: day, back };
-  render();
-}
-/** The Books' long lists (Version 228): each list's sort, for the session. */
-const ledgerSort = new Map<string, string>();
-/** Each long list's town or station and its Show all, until the Books are reopened (openFile clears them). */
-const ledgerView = new Map<string, { group: string | null; all: boolean }>();
-/**
- * A Books long list (Version 228): a Town or Station picker when the list has one, a Sort picker, the rows in that order,
- * the first LEDGER_PAGE of them, a count, and "Show all N". A picker change shows the first 10 again and says the new count;
- * Show all moves focus to the first row it adds. `id` names the controls (`${id}-group`, `${id}-sort`, `${id}-count`,
- * `${id}-more`); the table is `tableId`, else `id`.
- */
-function ledgerList<T extends ListRow>(id: string, rows: readonly T[], o: { tableId?: string; sorts: ReadonlyArray<{ key: string; name: string }>; group?: { label: 'Town' | 'Station'; all: string }; noun: string; head: () => HTMLElement; row: (r: T) => HTMLElement }): HTMLElement {
-  const v = ledgerView.get(id) ?? { group: null, all: false };
-  const groups = o.group ? groupChoices(rows) : [];
-  const group = v.group !== null && groups.includes(v.group) ? v.group : null;
-  const kept = ledgerSort.get(id);
-  const sort = kept && o.sorts.some((x) => x.key === kept) ? kept : o.sorts[0]!.key;
-  const { shown, total } = ledgerRows(rows, { group, sort, all: v.all });
-  const tableId = o.tableId ?? id;
-  const set = (next: { group?: string | null; sort?: string }, focus: string) => {
-    if (next.sort !== undefined) ledgerSort.set(id, next.sort);
-    const g = next.group !== undefined ? next.group : group;
-    ledgerView.set(id, { group: g, all: false });
-    focusAfter = focus;
-    render();
-    const now = ledgerRows(rows, { group: g, sort: next.sort ?? sort, all: false });
-    announce(countLine(now.shown.length, now.total, o.noun));
-  };
-  const labelled = (key: string, text: string, sel: HTMLElement) => h('label', { class: 'ledger-pick', for: `${id}-${key}` }, h('span', { class: 'label' }, text), sel);
-  return h('div', { class: 'ledger-list stack', id: `${id}-list` },
-    h('div', { class: 'ledger-tools row', id: `${id}-tools` },
-      o.group && groups.length > 1 ? labelled('group', o.group.label, h('select', { id: `${id}-group`, onchange: (e: Event) => { const x = (e.target as HTMLSelectElement).value; set({ group: x === '' ? null : x }, `${id}-group`); } },
-        h('option', { value: '', selected: group === null }, o.group.all), groups.map((g) => h('option', { value: g, selected: g === group }, g)))) : null,
-      labelled('sort', 'Sort', h('select', { id: `${id}-sort`, onchange: (e: Event) => set({ sort: (e.target as HTMLSelectElement).value }, `${id}-sort`) },
-        o.sorts.map((x) => h('option', { value: x.key, selected: x.key === sort }, x.name))))),
-    h('div', { class: 'scroll' }, h('table', { id: tableId, class: 'ledger-table' }, o.head(), shown.map((r) => o.row(r)))),
-    h('p', { class: 'note', id: `${id}-count` }, countLine(shown.length, total, o.noun)),
-    total > shown.length ? h('button', { class: 'link', id: `${id}-more`, onclick: () => {
-      ledgerView.set(id, { group, all: true });
-      render();
-      // Focus goes to the first row Show all added: its first button, else its first cell.
-      const row = (document.getElementById(tableId) as HTMLTableElement | null)?.rows[LEDGER_PAGE + 1];
-      const to = row?.querySelector<HTMLElement>('button') ?? (row ? [...row.cells].find((c) => c.getClientRects().length > 0) : undefined);
-      if (to && !to.matches('button')) to.setAttribute('tabindex', '-1');
-      to?.focus();
-      announce(countLine(total, total, o.noun));
-    } }, `Show all ${total}`) : null);
-}
-/**
- * Occupancy by town and week (D125 E5): a sequential heatmap, one hue, fuller is darker, the 2px surface gap between
- * cells; each cell titled with the crowd and the hall. Saturday's shows are a row of their own.
- */
-function occupancyGrid(reports: readonly WeekReport[]): HTMLElement | null {
-  const towns: string[] = [];
-  const cell = new Map<string, { att: number; cap: number; day: string }>();
-  const rowOf = (n: WeekReport['nights'][number]) => (n.kind === 'loop' ? n.town : n.kind === 'tentpole' ? `${n.town} · Classic` : `${n.town} · Saturday`);
-  for (const r of reports) for (const n of r.nights) {
-    if (n.capacity <= 0) continue;
-    const row = rowOf(n);
-    if (!towns.includes(row)) towns.push(row);
-    const k = `${row}|${r.week}`, c0 = cell.get(k) ?? { att: 0, cap: 0, day: n.day };
-    cell.set(k, { att: c0.att + n.attendance, cap: c0.cap + n.capacity, day: c0.day });
-  }
-  if (!towns.length) return null;
-  const L = 112, W = 300, gap = 2, cw = Math.max(6, Math.min(24, (W - L) / reports.length - gap)), ch = 16;
-  const H = towns.length * (ch + gap) + 14;
-  const svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Occupancy by town and week: the table below has every value" focusable="false">`
-    + towns.map((t, i) => `<text x="0" y="${i * (ch + gap) + ch - 4}" class="tc-tick">${svgText(t.length > 22 ? `${t.slice(0, 21)}…` : t)}</text>`
-      + reports.map((r, j) => {
-        const c0 = cell.get(`${t}|${r.week}`);
-        if (!c0) return '';
-        const occ = Math.min(1, c0.att / c0.cap);
-        return `<rect class="tc-cell tc-link" data-week="${r.week}" data-day="${svgText(c0.day)}" x="${L + j * (cw + gap)}" y="${i * (ch + gap)}" width="${cw}" height="${ch}" rx="2" fill-opacity="${(0.16 + 0.84 * occ).toFixed(2)}"><title>${svgText(`${t}, ${trendLabel(r.week)}: ${Math.round(occ * 100)}% (${c0.att.toLocaleString('en-US')} of ${c0.cap.toLocaleString('en-US')})`)}</title></rect>`;
-      }).join('')).join('')
-    + `<text x="${L}" y="${H - 2}" class="tc-tick">${svgText(trendLabel(reports[0]!.week))}</text>${reports.length > 1 ? `<text x="${Math.max(L + 2 * (cw + gap) + 40, L + reports.length * (cw + gap) - gap)}" y="${H - 2}" text-anchor="end" class="tc-tick">${svgText(trendLabel(reports.at(-1)!.week))}</text>` : ''}`
-    + '</svg>';
-  // The same values as a table, folded away (Codex R8): town (Saturday apart), week, seats filled. A long list (Version 228):
-  // a Town picker and a Sort picker over the latest 10 nights; on a phone the week sits under the town, the percent under the seats.
-  type OccRow = ListRow & { day: string; att: number; cap: number };
-  const occRows: OccRow[] = towns.flatMap((t) => reports.map((r) => ({ t, r, c0: cell.get(`${t}|${r.week}`) })).filter((x) => x.c0).map(({ t, r, c0 }) => {
-    const n = r.nights.findIndex((x) => x.day === c0!.day), pct = Math.round(Math.min(1, c0!.att / c0!.cap) * 100);
-    return { key: `${t}|${r.week}`, group: r.nights[n]?.town ?? t, label: t, week: r.week, order: n, values: { fullest: pct, seats: c0!.att }, day: c0!.day, att: c0!.att, cap: c0!.cap };
-  }));
-  const occGroup = ledgerView.get('occupancy-table')?.group ?? null;
-  const table = h('details', { class: 'occ-table', id: 'occupancy-table', ...(openDetails.has('occupancy-table') ? { open: true } : {}), ontoggle: (e: Event) => { if ((e.target as HTMLDetailsElement).open) openDetails.add('occupancy-table'); else openDetails.delete('occupancy-table'); } },
-    h('summary', {}, `Occupancy as a table${occGroup !== null && groupChoices(occRows).includes(occGroup) ? ` · ${occGroup}` : ''}`),
-    ledgerList('occupancy-table', occRows, {
-      tableId: 'occupancy-rows', noun: 'nights', sorts: [{ key: 'newest', name: 'Newest' }, { key: 'fullest', name: 'Fullest' }, { key: 'seats', name: 'Most seats' }],
-      group: { label: 'Town', all: 'All towns' },
-      head: () => h('tr', {}, h('th', {}, 'Town'), h('th', { class: 'wide-only' }, 'Week'), h('th', { class: 'r' }, 'Seats filled'), h('th', { class: 'r wide-only' }, 'Full')),
-      row: (x) => h('tr', { class: 'occ-row', 'data-group': x.group, 'data-week': String(x.week), 'data-fill': String(x.values.fullest), 'data-seats': String(x.att) },
-        h('td', {}, h('button', { class: 'link', id: `occ-${x.week}-${x.day}`, 'aria-current': bookNights.get(x.week) === x.day ? 'date' : undefined, onclick: (e: Event) => openWeekNight(x.week, x.day, (e.currentTarget as HTMLElement).id) }, x.label), h('span', { class: 'ph-only note' }, trendLabel(x.week))),
-        h('td', { class: 'wide-only' }, trendLabel(x.week)),
-        h('td', { class: 'r num' }, `${x.att.toLocaleString('en-US')} of ${x.cap.toLocaleString('en-US')}`, h('span', { class: 'ph-only note' }, `${x.values.fullest}% full`)),
-        h('td', { class: 'r num wide-only' }, `${x.values.fullest}%`)),
-    }));
-  // A cell opens that town's night in that week's report (D159, flow pass 2); the table's town links do the same by keyboard.
-  const pick = (e: Event) => { const c = (e.target as Element).closest?.('rect[data-week]'); if (c) openWeekNight(Number(c.getAttribute('data-week')), c.getAttribute('data-day') ?? ''); };
-  return h('figure', { class: 'trend-chart tone-crowd', id: 'trend-occupancy', onclick: pick }, h('figcaption', { class: 'label' }, 'Occupancy by town: open a cell for its night'), raw(svg, 'tc-svg'),
-    h('div', { class: 'tc-scale', 'aria-hidden': 'true' }, h('span', { class: 'note' }, 'Empty'), h('span', { class: 'tc-ramp' }), h('span', { class: 'note' }, 'Full')), table);
-}
-const signedDollars = (c: number) => `${c >= 0 ? '+' : '−'}${dollars(Math.abs(c))}`;
-/**
- * Dollars for figures shown to be added up (the 0.54.0 packet): whole dollars when every figure is whole, else all to the
- * cent, so "$689.50 − $810.00 = −$120.50" and never "$690 − $810 = −$121".
- */
-const sumDollars = (...xs: number[]) => (xs.every((x) => x % 100 === 0) ? dollars : (c: number) => `$${(c / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
-const weekGate = (r: WeekReport) => r.nights.reduce((a, n) => a + n.gate, 0);
-const weekCrowd = (r: WeekReport) => r.nights.reduce((a, n) => a + n.attendance, 0);
-/** The towns whose histories are open in the Circuit returns (I208): a town with earlier visits opens them under its row. */
-const openTowns = new Set<string>();
-/** A town's loop visits, newest first, up to six. */
-const townVisits = (t: string): Array<{ r: WeekReport; n: WeekReport['nights'][number] }> =>
-  [...game!.reports].reverse().flatMap((r) => r.nights.filter((n) => n.kind === 'loop' && n.town === t && n.capacity > 0).map((n) => ({ r, n }))).slice(0, 6);
-const fullPct = (n: WeekReport['nights'][number]) => Math.round(Math.min(1, n.attendance / n.capacity) * 100);
-/** A visit against the office's forecast for it (none on Hard, or before forecasts were kept). */
-function townVerdict(r: WeekReport, t: string, n: WeekReport['nights'][number]): 'below' | 'as' | 'above' | null {
-  const f = blind() ? undefined : r.forecast?.towns?.[t];
-  return !f ? null : n.attendance < f.low ? 'below' : f.floorOnly || n.attendance <= f.high ? 'as' : 'above';
-}
-/** A ledger section: a strong rule, a small heading with anything that acts on the section beside it, then the body. */
-const ledgerSection = (id: string, title: string, aside: Child, ...body: Child[]) =>
-  h('section', { class: 'ledger-sec', id, 'aria-labelledby': `${id}-title` },
-    h('div', { class: 'ledger-sec-head' }, h('h3', { id: `${id}-title`, tabindex: '-1' }, title), aside), ...body);
-/**
- * The circuit's returns for the towns the Books were opened for (I207, I208): one lead observation, then one table, a
- * row a town at its last visit; a town with earlier visits opens them under its row. The lead (the review after I218)
- * says the one thing worth reading first and leaves the rest to the table: the biggest move on the visit before (the
- * towns that share it, at what price), else how the houses met the office's forecast, then the lightest house.
- */
-function circuitReturns(towns: readonly string[], picked: boolean): HTMLElement | null {
-  const per = towns.map((t) => ({ t, visits: townVisits(t) })).filter((x) => x.visits.length);
-  if (!per.length) return null;
-  const forecasts = per.some((x) => x.visits.some((v) => townVerdict(v.r, x.t, v.n) !== null));
-  const latest = per.map((x) => ({ t: x.t, ...x.visits[0]! }));
-  const said = circuitLead(per, latest, forecasts);
-  // One main event over every night shown is said once, under the table; otherwise each row names its own.
-  const mainOf = (n: WeekReport['nights'][number]) => { const m = n.matches.find((x) => x.slot === 'main'); return m ? `${m.a} vs ${m.b}` : ''; };
-  const mains = latest.map((v) => mainOf(v.n));
-  const shared = latest.length > 1 && mains.every((m) => m && m === mains[0]);
-  const slug = (t: string) => t.replace(/[^A-Za-z0-9]+/g, '-');
-  const cells = (t: string, r: WeekReport, n: WeekReport['nights'][number]) => {
-    const f = forecasts ? r.forecast?.towns?.[t] : undefined, v = townVerdict(r, t, n);
-    const m = n.matches.find((x) => x.slot === 'main');
-    // On a phone (Version 228) the ticket goes under the house strip and the forecast under the night; the main event, when
-    // the nights don't share one, goes on a row of its own under the visit (mainRow).
-    const fc = () => f ? [f.floorOnly ? `${f.low.toLocaleString('en-US')}+` : countRange(f.low, f.high), ' · ', h('span', { class: v === 'below' ? 'bad' : v === 'above' ? 'good' : '' }, v === 'below' ? 'Below' : v === 'above' ? 'Above' : 'As forecast')] : '—';
-    return [
-      h('td', { class: 'when' }, h('button', { class: 'link', id: `visit-${r.week}-${n.day}-${slug(t)}`, 'aria-current': bookNights.get(r.week) === n.day ? 'date' : undefined, onclick: (e: Event) => openWeekNight(r.week, n.day, (e.currentTarget as HTMLElement).id) }, nightLabel(r.week, n.day as Weekday)),
-        forecasts ? h('span', { class: 'ph-only note fc-line' }, fc()) : null),
-      // The house as a strip (spec §4): the actual fill, the office's range for it as the bracket where the level shows one.
-      h('td', { class: 'house' }, fillStrip(n.capacity, n.attendance, f ? [f.low, f.floorOnly ? n.capacity : f.high] : null, stripLabel(n.attendance, n.capacity), r.week),
-        h('span', { class: 'ph-only note num' }, price(visitPrice(r, n)))),
-      h('td', { class: 'r num wide-only' }, price(visitPrice(r, n))),
-      forecasts ? h('td', { class: 'fc num wide-only' }, fc()) : null,
-      shared ? null : h('td', { class: 'main wide-only' }, mainText(m)),
-    ];
-  };
-  const mainText = (m: WeekReport['nights'][number]['matches'][number] | undefined) => m ? [`${m.a} vs ${m.b}`, m.critic !== null ? h('span', { class: 'note' }, ` · ${starText(q4(m.critic))}`) : null] : h('span', { class: 'note' }, '—');
-  const mainRow = (n: WeekReport['nights'][number]) => shared ? [] : [h('tr', { class: 'ph-row' }, h('td', { colspan: '3', class: 'main' }, mainText(n.matches.find((x) => x.slot === 'main'))))];
-  const history = per.some((x) => x.visits.length > 1);
-  const nights = ['', 'one', 'both', 'all three', 'all four', 'all five', 'all six'][latest.length] ?? `all ${latest.length}`;
-  return ledgerSection('books-visits', 'Circuit returns', picked ? h('button', { class: 'link', id: 'books-visits-all', onclick: () => { booksTowns = null; openTowns.clear(); focusAfter = 'books-visits-title'; render(); } }, 'Show all the circuit') : null,
-    h('p', { class: 'ledger-said', id: 'books-visits-said' }, said),
-    h('div', { class: 'scroll' }, h('table', { class: 'visits-table ledger-table' },
-      h('tr', {}, h('th', {}, 'Town'), h('th', {}, 'Night'), h('th', {}, 'House'), h('th', { class: 'r wide-only' }, 'Ticket'), forecasts ? h('th', { class: 'wide-only' }, 'Office forecast') : null, shared ? null : h('th', { class: 'wide-only' }, 'Main event')),
-      per.flatMap(({ t, visits }) => {
-        const open = openTowns.has(t), earlier = visits.length - 1;
-        const name = earlier ? h('button', { class: 'link town-toggle', id: `visits-town-${slug(t)}`, 'aria-expanded': String(open), onclick: () => { if (open) openTowns.delete(t); else openTowns.add(t); focusAfter = `visits-town-${slug(t)}`; render(); } },
-          t, h('span', { class: 'note' }, ` ${open ? '▾' : '▸'}`, h('span', { class: 'earlier-n' }, ` ${earlier} earlier`))) : [t, h('div', { class: 'note' }, '1 visit on file. Compare after the next show here.')];
-        return [h('tr', { class: 'town-row' }, h('td', { class: 'town' }, name), ...cells(t, visits[0]!.r, visits[0]!.n)), ...mainRow(visits[0]!.n),
-          ...(open ? visits.slice(1).flatMap(({ r, n }) => [h('tr', { class: 'history' }, h('td', { class: 'town note' }, 'earlier'), ...cells(t, r, n)), ...mainRow(n)]) : [])];
-      }))),
-    h('p', { class: 'note' }, shared ? [h('span', { class: 'label' }, `Main event on ${nights} nights `), mains[0]!, '. '] : null,
-      `Open a night for its card${history ? '; a town with earlier visits opens its history' : ''}.`));
-}
-type TownVisit = { r: WeekReport; n: WeekReport['nights'][number] };
-/**
- * The Circuit returns' lead (the review after I218), without claiming a cause (I208): "Cedar Falls and Lone Pine each
- * gained 12 percentage points at $2.25. Lone Pine still drew the lightest house." The first sentence is the biggest move
- * on the visit before, shared by the towns that made it; with no visit before, how the houses met the office's forecast
- * (the misses first), or the fullest house. The second names the lightest house when more than one town is shown.
- */
-function circuitLead(per: ReadonlyArray<{ t: string; visits: readonly TownVisit[] }>, latest: ReadonlyArray<{ t: string } & TownVisit>, forecasts: boolean): string {
-  const at = (vs: ReadonlyArray<TownVisit>) => { const ps = new Set(vs.map((v) => visitPrice(v.r, v.n))); return ps.size === 1 ? ` at ${price([...ps][0]!)}` : ''; };
-  const each = (n: number) => (n > 1 ? 'each ' : '');
-  const pts = (d: number) => `${Math.abs(d)} percentage point${Math.abs(d) === 1 ? '' : 's'}`;
-  if (latest.every((v) => v.n.attendance >= v.n.capacity)) return `${latest.length > 1 ? 'Every town' : latest[0]!.t} sold out${at(latest)}.`;
-  const moves = per.filter((x) => x.visits.length > 1).map((x) => ({ t: x.t, now: x.visits[0]!, was: x.visits[1]!, d: fullPct(x.visits[0]!.n) - fullPct(x.visits[1]!.n) }));
-  let lead: string, leaders: string[] = [], rose = false;
-  const big = moves.length ? Math.max(...moves.map((m) => Math.abs(m.d))) : 0;
-  if (moves.length && big > 0) {
-    // The biggest move, with every town that made the same one (gains first when a gain and a loss are as big).
-    const up = moves.filter((m) => m.d === big), down = moves.filter((m) => m.d === -big), ms = up.length ? up : down;
-    leaders = ms.map((m) => m.t); rose = up.length > 0;
-    const was = new Set(ms.map((m) => visitPrice(m.was.r, m.was.n))), now = ms.map((m) => m.now);
-    const priceMove = was.size === 1 && at(now) && [...was][0] !== visitPrice(now[0]!.r, now[0]!.n) ? ` as the ticket went from ${price([...was][0]!)} to ${price(visitPrice(now[0]!.r, now[0]!.n))}` : at(now);
-    lead = `${listNames(leaders)} ${each(ms.length)}${rose ? 'gained' : 'lost'} ${pts(big)} on the visit before${priceMove}.`;
-  } else if (moves.length) {
-    lead = `${moves.length === latest.length && latest.length > 1 ? 'Every town' : listNames(moves.map((m) => m.t))} drew the same house as the visit before${at(latest)}.`;
-  } else if (forecasts) {
-    const off = (['below', 'above'] as const).map((k) => ({ k, ts: latest.filter((v) => townVerdict(v.r, v.t, v.n) === k) })).find((x) => x.ts.length);
-    if (off) { leaders = off.ts.map((v) => v.t); lead = `${listNames(leaders)} ${off.ts.length > 1 ? (off.ts.length === 2 ? 'both ' : 'all ') : ''}drew ${off.k} the office's forecast${at(off.ts)}.`; }
-    else lead = `${latest.length > 1 ? 'Every town' : latest[0]!.t} drew as the office forecast${at(latest)}.`;
-  } else {
-    const top = [...latest].sort((x, y) => fullPct(y.n) - fullPct(x.n))[0]!;
-    leaders = [top.t];
-    lead = `${top.t} drew the fullest house, ${fullPct(top.n)}% full${at([top])}.`;
-  }
-  if (latest.length < 2) return lead;
-  const light = [...latest].sort((x, y) => x.n.attendance / x.n.capacity - y.n.attendance / y.n.capacity)[0]!;
-  if (light.n.attendance >= light.n.capacity) return lead;
-  const still = leaders.includes(light.t) && rose && leaders.length > 0;
-  return `${lead} ${light.t} ${still ? 'still drew' : 'drew'} the lightest house${still ? '' : `, ${fullPct(light.n)}% full`}.`;
-}
-function booksFile(): HTMLElement {
-  const g = game!;
-  if (!g.reports.length) return h('p', { class: 'note' }, 'Your books fill in as the weeks run.');
-  const cash = g.world.promotion?.cash ?? g.reports.at(-1)!.cashAfter, summary = cashSummary(cash, g.scenario.startCash, scorecard());
-  // This year's December budget only: last year's is in its review (D135 S5).
-  const thisYear = calendarWeek(g.world.week + 1).year;
-  const budget = [...g.reports].reverse().find((r) => r.budget && calendarWeek(r.week).year === thisYear)?.budget;
-  const yearReports = scorecard() ? g.reports.filter((r) => calendarWeek(r.week).year === thisYear) : g.reports;
-  // A long run charts its recent half-year, and keeps a line a year (D135 S3).
-  const charted = scorecard() ? g.reports.slice(-RECENT_WEEKS) : g.reports;
-  const last = g.reports.at(-1)!, lastNet = last.cashAfter - last.cashBefore;
-  const fullest = last.nights.filter((n) => n.capacity > 0).reduce<WeekReport['nights'][number] | null>((b, n) => (!b || n.attendance / n.capacity > b.attendance / b.capacity ? n : b), null);
-  // One open ledger (I208): the promotion and the week at its head, the cash first, then the sections under rules.
-  const head = h('header', { class: 'ledger-head' },
-    h('div', {}, h('p', { class: 'ledger-promo' }, g.world.promotion?.name ?? HOME_PROMOTION), h('h2', { class: 'ledger-title' }, 'The Books')),
-    // The ledger is dated by the week its accounts close on, while the game's header shows the week being played (the review after I218).
-    h('p', { class: 'ledger-week', id: 'ledger-week' }, closedWeek(last.week, !!calendarWeek(last.week).quietMonday, scorecard())));
-  const figure = (id: string, label: string, value: Child, sub: Child, tone = '') =>
-    h('div', { class: `ledger-figure${tone ? ` ${tone}` : ''}`, id }, h('span', { class: 'label' }, label), h('b', { class: 'ledger-value num' }, value), h('span', { class: 'note' }, sub));
-  const totals = h('div', { class: 'ledger-totals', id: 'books-summary' },
-    figure('fig-cash', 'Cash', summary.balance, summary.movement, 'lead'),
-    figure('fig-last', 'Week\'s net', signedDollars(lastNet), `Gate ${dollars(weekGate(last))} · ${weekCrowd(last).toLocaleString('en-US')} paid`, lastNet >= 0 ? 'up' : 'down'),
-    figure('fig-gate', scorecard() ? `${yearName(thisYear)}'s gate` : 'Gate so far', dollars(yearReports.reduce((a, r) => a + weekGate(r), 0)), `${yearReports.length} week${yearReports.length === 1 ? '' : 's'}`));
-  const weeks = h('div', { class: 'scroll books-weeks' }, h('table', { id: 'books-table', class: 'ledger-table' }, h('tr', {}, h('th', {}, 'Week'), h('th', { class: 'r' }, 'Paid'), h('th', { class: 'r' }, 'Gate'), h('th', { class: 'r' }, 'Net')),
-    yearReports.slice().reverse().map((r) => {
-      const net = r.cashAfter - r.cashBefore;
-      return h('tr', {},
-        h('td', {}, h('button', { class: 'link', id: `books-week-${r.week}`, onclick: () => { dialogFor = { kind: 'week', week: r.week, night: bookNights.get(r.week), back: `books-week-${r.week}` }; render(); } }, weekLabel(r.week, false)),
-          r.nights.some((n) => n.kind !== 'loop') ? h('button', { class: 'link books-bill', id: `books-bill-${r.week}`, 'aria-label': `Show File, ${weekLabel(r.week, false)}`, onclick: () => openShow(r.week, `books-bill-${r.week}`) }, ic('ticket', 12), 'Show File') : null),
-        h('td', { class: 'r num' }, weekCrowd(r).toLocaleString('en-US')),
-        h('td', { class: 'r num' }, dollars(weekGate(r))), h('td', { class: `r num ${net >= 0 ? 'up' : 'down'}` }, signedDollars(net)));
-    })));
-  const weeksNote = h('p', { class: 'note' }, scorecard()
-    ? (yearReports.length ? `${yearName(thisYear)}'s weeks; open one for its night-by-night report.${g.reviews?.length ? ' Earlier years are under Past years.' : ''}` : `${yearName(thisYear)}'s weeks fill in as they run.${g.reviews?.length ? ' Earlier years are under Past years.' : ''}`)
-    : 'Open a week for its night-by-night report.');
-  const label = (r: WeekReport) => trendLabel(r.week);
-  const two = charted.length >= 2;
-  const lineage = lineageTable();
-  const sections = [
-    // The towns the Books were opened for, or else last week's whole circuit (I208).
-    booksTowns?.length ? circuitReturns(booksTowns, true) : circuitReturns([...new Set(last.nights.filter((n) => n.kind === 'loop').map((n) => n.town))], false),
-    ledgerSection('books-money', 'Weekly accounts', null,
-      weeks, weeksNote,
-      budget ? h('p', { class: 'note', id: 'books-budget' }, `December budget: ${dollars(budget.production)} production, ${dollars(budget.promotion)} promotion.`) : null,
-      two ? h('div', { class: 'trends', id: 'trends-money' },
-        columnChart('trend-gate', 'Gate by week', charted.map((r) => ({ label: label(r), v: weekGate(r) })), true, 'money'),
-        columnChart('trend-net', 'Net by week', charted.map((r) => ({ label: label(r), v: r.cashAfter - r.cashBefore })), true, 'net')) : null,
-      payrollTable()),
-    ledgerSection('books-crowds', 'Crowds', null,
-      fullest ? h('p', { class: 'ledger-said', id: 'fig-fullest' }, h('span', { class: 'label' }, 'Fullest house last week '), `${fullest.town}, ${fullPct(fullest)}%`,
-        h('span', { class: 'note' }, ` · ${fullest.attendance.toLocaleString('en-US')} of ${fullest.capacity.toLocaleString('en-US')} · ${nightLabel(last.week, fullest.day as Weekday)}`)) : null,
-      two ? h('div', { class: 'trends', id: 'trends-crowd' },
-        columnChart('trend-crowd', 'Crowd by week', charted.map((r) => ({ label: label(r), v: weekCrowd(r) })), false, 'crowd'),
-        occupancyGrid(charted)) : null),
-    g.world.tv && g.world.week >= g.world.tv.offered - (g.world.tv.rolling ? 1 : 0) ? ledgerSection('books-tv', g.world.tv.station.name, null, tvBooks()) : null,
-    g.world.presence ? ledgerSection('books-draws', 'Who draws where', null, drawsPanel()) : null,
-    recordsSection(),
-    lineage ? ledgerSection('books-title', titleOf(game?.world)!.name, null, lineage) : null,
-    scorecard() && g.reviews?.length ? ledgerSection('books-years', 'Past years', null, yearsTable()) : null,
-  ].filter((x): x is HTMLElement => !!x);
-  return h('div', { class: 'books ledger' }, h('div', { class: 'ledger-sheet' }, head, totals, booksJump(sections.map((x) => x.id)), ...sections));
-}
-/**
- * The Books' jump row (Version 228): a name for each section on the page, in page order. A name lands its section under
- * the row and focuses its heading. On a phone the row is pinned under the top bar (fitBooksJump); the section being read
- * is marked (markJump).
- */
-function booksJump(ids: readonly string[]): HTMLElement {
-  const w = game!.world;
-  const name = (id: string) => (id === 'books-tv' && w.tv ? jumpName(w.tv.station.name, 'TV') : id === 'books-title' && titleOf(w) ? jumpName(titleOf(w)!.name, 'Title') : JUMP_NAMES[id] ?? id);
-  return h('nav', { class: 'books-jump', id: 'books-jump', 'aria-label': 'Books sections' },
-    ids.map((id) => h('button', { class: 'link', id: `jump-${id}`, onclick: () => {
-      document.getElementById(id)?.scrollIntoView({ block: 'start' });
-      document.getElementById(`${id}-title`)?.focus({ preventScroll: true });
-      markJump();
-    } }, name(id))));
-}
-let booksJumpObserver: ResizeObserver | undefined;
-/** Keep both section jumps and keyboard focus below the pinned row as its links resize. */
-function fitBooksJump(): void {
-  booksJumpObserver?.disconnect();
-  const row = document.getElementById('books-jump'), books = row?.closest<HTMLElement>('.books');
-  if (!row || !books) return;
-  const bars = [...document.querySelectorAll<HTMLElement>('.masthead, .views')].filter((e) => e.getClientRects().length && /sticky|fixed/.test(getComputedStyle(e).position));
-  const top = Math.max(0, ...bars.map((e) => e.offsetHeight + (parseFloat(getComputedStyle(e).top) || 0)));
-  books.style.setProperty('--books-jump-top', `${top}px`);
-  const measure = () => {
-    books.style.setProperty('--books-stick', `${(getComputedStyle(row).position === 'sticky' ? top + row.offsetHeight : 0) + 8}px`);
-    markJump();
-  };
-  measure();
-  booksJumpObserver = new ResizeObserver(measure);
-  booksJumpObserver.observe(row);
-}
-/** Marks the section being read in the jump row: the last whose top is above the line just under the row. */
-function markJump(): void {
-  const row = document.getElementById('books-jump');
-  if (!row) return;
-  const line = row.getBoundingClientRect().bottom + 12;
-  const tops = [...row.querySelectorAll<HTMLElement>('button')].map((b) => b.id.replace(/^jump-/, '')).map((id) => ({ id, top: document.getElementById(id)?.getBoundingClientRect().top ?? Infinity }));
-  // At the page's foot every later section is in view: the last one reached is the one being read.
-  const foot = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
-  const at = foot && window.scrollY > 0 ? tops.filter((t) => t.top < window.innerHeight).at(-1)?.id ?? null : currentSection(tops, line);
-  for (const b of row.querySelectorAll<HTMLElement>('button')) {
-    if (b.id === `jump-${at}`) {
-      b.setAttribute('aria-current', 'true');
-      // Bring the name into the row's own view sideways; scrollIntoView would also move the page where the row isn't pinned.
-      const rb = row.getBoundingClientRect(), bb = b.getBoundingClientRect();
-      if (bb.left < rb.left) row.scrollLeft -= rb.left - bb.left; else if (bb.right > rb.right) row.scrollLeft += bb.right - rb.right;
-    } else b.removeAttribute('aria-current');
-  }
-}
-let jumpFrame = 0;
-try {
-  window.addEventListener('scroll', () => { if (!jumpFrame) jumpFrame = requestAnimationFrame(() => { jumpFrame = 0; markJump(); }); }, { passive: true });
-  window.addEventListener('resize', () => fitBooksJump());
-} catch { /* no window */ }
-
-/** The Books' Records section, landed on from the paper's record line (D162 part 2). */
-function openRecords(scope: 'season' | 'all' = recordScope): void {
-  recordScope = scope;
-  openFile('books');
-  const el = document.getElementById('books-records');
-  if (el) { el.scrollIntoView({ block: 'start' }); document.getElementById('books-records-title')?.focus({ preventScroll: true }); }
-}
-/** A name on a board as it was billed then, opening the wrestler's card when the record kept who it was. */
-function billedName(id: string | undefined, name: string, bid: string): Child {
-  return id && game!.world.wrestlers[id] ? h('button', { class: 'name', id: bid, 'data-wrestler': id, onclick: () => { dialogFor = { kind: 'wrestler', id, back: bid }; render(); } }, name) : name;
-}
-/** A show on a board: its night and town, opening that night in the week's report. */
-function recordShow(week: number, day: string, town: string, bid: string): HTMLElement {
-  const c = calendarWeek(week), other = c.year !== seasonOfWeek(game!.reports.at(-1)?.week ?? week);
-  return h('button', { class: 'link', id: bid, onclick: () => { dialogFor = { kind: 'week', week, night: day, back: bid }; render(); } },
-    `${nightLabel(week, day as Weekday)}${other ? `, ${yearName(c.year)}` : ''} · ${town}`);
-}
-/**
- * The promotion's record book (D162 part 2): Best Matches, Biggest Crowds and Peak Star Power, five each, for this
- * season or All Time, every entry opening what's behind it. Read from the reports and the Star Power book the weekly
- * commit keeps, so a reload, compaction or rebuild shows the same entries.
- */
-function recordsSection(): HTMLElement | null {
-  const g = game!;
-  if (!g.reports.length) return null;
-  const seasons = recordSeasons(g.reports, g.stars), season = seasonOfWeek(g.reports.at(-1)!.week);
-  // A run inside one season has one view; the switch appears once there's a second.
-  const both = seasons.length > 1, scope = both && recordScope === 'all' ? 'all' as const : { season };
-  const matches = bestMatches(g.reports, scope), crowds = biggestCrowds(g.reports, scope), stars = peakStars(g.stars, scope), prem = g.world.premises ? premiseFeuds(g.reports, scope) : [];
-  const rank = (r: number, list: ReadonlyArray<{ rank: number }>) => h('span', { class: 'rec-rank num' }, list.filter((x) => x.rank === r).length > 1 ? `T${r}` : String(r));
-  const board = (id: string, title: string, note: string | null, rows: HTMLElement[], empty?: string) => h('section', { class: 'rec-board', id, 'aria-labelledby': `${id}-h` },
-    h('h4', { class: 'rec-h', id: `${id}-h` }, title), note ? h('p', { class: 'note rec-what' }, note) : null,
-    rows.length ? h('ol', { class: 'rec-list' }, rows) : h('p', { class: 'note' }, empty));
-  const since = g.stars && g.stars.since > (g.reports[0]?.week ?? 0) ? g.stars.since : null;
-  const notes = [
-    g.run?.rebuilt ? `Rebuilt from a save made on ${g.run.rebuilt}: these records are the rebuilt run's.` : null,
-    since !== null ? `Star Power tracked since ${weekLabel(since, false).replace(/^Year \d+ · /, '')}${calendarWeek(since).year !== season ? `, ${yearName(calendarWeek(since).year)}` : ''}.` : null,
-  ].filter((x): x is string => !!x);
-  return ledgerSection('books-records', 'Records',
-    both ? h('div', { class: 'tabs rec-tabs', role: 'group', 'aria-label': 'Records for' },
-      h('button', { class: 'tab', id: 'records-season', 'aria-pressed': String(scope !== 'all'), onclick: () => { recordScope = 'season'; focusAfter = 'records-season'; render(); } }, `${yearName(season)}`),
-      h('button', { class: 'tab', id: 'records-all', 'aria-pressed': String(scope === 'all'), onclick: () => { recordScope = 'all'; focusAfter = 'records-all'; render(); } }, 'All Time')) : null,
-    h('div', { class: 'rec-boards' },
-      board('rec-matches', 'Best matches · Official ratings', null, matches.map((m, k) => h('li', { class: 'rec-row', id: `rec-match-${k}` },
-        rank(m.rank, matches), h('b', { class: 'rec-value stars' }, starText(m.official)),
-        h('span', { class: 'rec-what' }, billedName(m.ids?.[0], m.a, `rec-match-${k}-a`), ' vs ', billedName(m.ids?.[1], m.b, `rec-match-${k}-b`),
-          h('small', {}, `${((wd) => wd ? `${m.winner ?? `${m.a} and ${m.b}`} ${wd.short}` : `${m.winner === null ? 'No result' : `${m.winner} won`}, ${FINISH_WORDS[m.finish] ?? m.finish}`)(m.minutes !== undefined ? worded({ ...m, minutes: m.minutes, broken: false }) : null)} · ${showWord(m.kind)}`)),
-        h('span', { class: 'rec-when' }, recordShow(m.week, m.day, m.town, `rec-match-${k}-show`)))), 'No rated matches yet.'),
-      board('rec-crowds', 'Biggest crowds', 'Paid attendance, with the building\'s capacity beside it.', crowds.map((c, k) => h('li', { class: 'rec-row', id: `rec-crowd-${k}` },
-        rank(c.rank, crowds), h('b', { class: 'rec-value num' }, c.attendance.toLocaleString('en-US')),
-        h('span', { class: 'rec-what' }, venueLink(c.townId, c.town, `rec-crowd-${k}-venue`), h('small', {}, `of ${c.capacity.toLocaleString('en-US')}${c.attendance >= c.capacity ? ', sold out' : ''} · ${showWord(c.kind)}`)),
-        h('span', { class: 'rec-when' }, recordShow(c.week, c.day, c.town, `rec-crowd-${k}-show`)))), 'No shows yet.'),
-      board('rec-stars', 'Peak Star Power', 'Each wrestler\'s highest, once, kept after leaving.', stars.map((x, k) => h('li', { class: 'rec-row', id: `rec-star-${k}` },
-        rank(x.rank, stars), h('b', { class: 'rec-value num' }, String(x.sp)),
-        h('span', { class: 'rec-what rec-who' }, g.world.wrestlers[x.id] ? face(x.id, 24) : null, billedName(x.id, x.name, `rec-star-${k}-name`),
-          h('small', {}, g.world.promotion?.roster.includes(x.id) ? 'on the roster' : 'no longer on the roster')),
-        h('span', { class: 'rec-when note' }, `Week ${calendarWeek(Math.max(1, x.week)).weekOfYear} · ${spanOf(Math.max(1, x.week)).replace(/, \d{4}$/, '')}${calendarWeek(Math.max(1, x.week)).year !== season ? `, ${yearName(calendarWeek(Math.max(1, x.week)).year)}` : ''}`))), 'No Star Power recorded yet.'),
-      // The feuds sold on a premise (D178), newest first: each names its premise and whether it paid off as the crowd wanted.
-      prem.length ? board('rec-premises', 'Premise feuds', 'Feuds sold on a premise, newest first, and whether the blowoff was the payoff the crowd wanted.', prem.map((x, k) => h('li', { class: 'rec-row', id: `rec-premise-${k}` },
-        h('span', { class: `rec-rank premise-mark ${x.paidOff ? 'payoff' : x.paidOff === false ? 'nopayoff' : ''}` }, x.paidOff ? '✓' : x.paidOff === false ? '✗' : '·'),
-        h('b', { class: 'rec-value' }, PREMISE_TITLE[x.kind]),
-        h('span', { class: 'rec-what' }, `${x.a} vs ${x.b}`, h('small', {}, premiseFeudNote(x))),
-        h('span', { class: 'rec-when note' }, `Week ${calendarWeek(x.week).weekOfYear} · ${spanOf(x.week).replace(/, \d{4}$/, '')}`)))) : null),
-    g.cards?.length ? h('section', { class: 'rec-board pc-check', id: 'rec-cards', 'aria-labelledby': 'rec-cards-h' },
-      h('h4', { class: 'rec-h', id: 'rec-cards-h' }, 'Picture Cards'),
-      h('p', { class: 'note rec-what' }, 'The printer\'s checklist: every card handed out, by number, as it was printed.'),
-      h('ol', { class: 'rec-list pc-checklist' }, g.cards.map((c) => h('li', { class: 'rec-row', id: `rec-card-${c.no}` },
-        h('span', { class: 'rec-rank' }, String(c.no)), cardFront(c, 'pc-card pc-thumb'),
-        h('span', { class: 'rec-what' }, billedName(c.id, c.name, `rec-card-${c.no}-name`), h('small', {}, c.kind === 'champion' ? `Champion · ${c.line}` : c.line)),
-        h('span', { class: 'rec-when note' }, cardsLink(c, `rec-card-${c.no}-show`, `${dateShort(fromIsoDay(c.date))}, ${c.town}`)))))) : null,
-    notes.length ? h('p', { class: 'note', id: 'records-notes' }, notes.join(' ')) : null);
-}
-/** The paper's record line (D162 part 2): an all-time record this week took outright, with the way to the Records. */
-function recordLine(r: WeekReport): HTMLElement | null {
-  const set = newRecords(game!.reports, r.week);
-  if (!set.length) return null;
-  const words = set.map((x) => x.board === 'match'
-    ? `${x.now.a} vs ${x.now.b}, ${starText(x.now.official)}, is the promotion's best match, past ${x.was.a} vs ${x.was.b} (${starText(x.was.official)})`
-    : `${x.now.attendance.toLocaleString('en-US')} in ${x.now.town} is the promotion's biggest crowd, past ${x.was.attendance.toLocaleString('en-US')} in ${x.was.town}`);
-  return h('p', { class: 'fp-record', id: 'fp-record' }, h('span', { class: 'label' }, 'New promotion record'), ' ', `${words.join('; ')}.`, ' ',
-    h('button', { class: 'link', id: 'fp-records', onclick: () => openRecords('all') }, ic('books', 13), 'The Records'));
-}
-
-type Reign = NonNullable<ReturnType<typeof titleOf>>['lineage'][number];
-/** The reign a week's title change began (D167 slice 3): the new champion's, won that week. */
-function reignOf(r: WeekReport): Reign | null {
-  if (r.champ?.kind !== 'new') return null;
-  return titleOf(game?.world)?.lineage.findLast((x) => x.won === r.week) ?? null;
-}
-/** How a reign began, in a line: the night, the town, from whom, the finish and the official stars. */
-const wonLine = (x: Reign): string => `Won it ${nightLabel(x.won, x.day)} in ${townIn(game!.world, x.townId)}, ${x.from ? `from ${nameOf(x.from)}` : 'when it was vacant'}, ${x.finish}${x.starsRaw !== null ? `, ${starText(q4(x.starsRaw))} official` : ''}.`;
-/**
- * A reign's photograph for the office wall (D167 slice 3), the same wherever it's shown: it's drawn from the champion's
- * ID with a fixed pose (only a mask changes it), so a turn or a birthday later doesn't retake it.
- */
-function championPhoto(x: Reign, anim: boolean, cls: string): HTMLElement {
-  const t = titleOf(game?.world);
-  return sceneSvg(() => championPhotoSvg(x.holder, { masked: isMaskedRingName(nameOf(x.holder)) }, `Photograph: ${nameOf(x.holder)}${t ? `, ${t.name}` : ''}, from ${nightLabel(x.won, x.day)}`, nameOf(x.holder)), `champ-pic ${cls}${anim ? ' pv-anim' : ''}`);
-}
-/** The Books' championship section, landed on from the wall. */
-function openLineage(): void {
-  openFile('books');
-  const el = document.getElementById('lineage');
-  if (el) { el.scrollIntoView({ block: 'start' }); el.focus({ preventScroll: true }); }
-}
-/**
- * The title changes hands (D167 slice 3): on the week's results, the new champion's photograph goes up on the office
- * wall beside the last few champions', once (it swings on its nail and settles; the flash goes off). The record says how
- * it was won; the Books keep the lineage with the same photographs.
- */
-function titleWall(r: WeekReport): HTMLElement | null {
-  const x = reignOf(r), t = titleOf(game?.world);
-  if (!x || !t) return null;
-  const k = t.lineage.indexOf(x), before = t.lineage.slice(Math.max(0, k - 3), k);
-  return h('figure', { class: 'title-wall', id: 'title-wall', onclick: (e: Event) => skipReveal(e.currentTarget as HTMLElement) },
-    h('div', wallAttrs(), before.map((p) => championPhoto(p, false, 'tw-old')), championPhoto(x, firstReveal(`champ:${r.week}`), 'tw-new')),
-    h('figcaption', { class: 'tw-copy' },
-      h('span', { class: 'label' }, `On the office wall · ${t.name}`),
-      h('b', { id: 'tw-name' }, `${nameOf(x.holder)}, champion`),
-      h('span', { id: 'tw-line' }, wonLine(x)),
-      before.length ? h('span', { class: 'note' }, `Beside ${before.length === 1 ? 'the last champion' : `the last ${countWord(before.length)} champions`}: ${listNames(before.map((p) => nameOf(p.holder)))}.`) : h('span', { class: 'note' }, 'The first photograph on the wall.'),
-      h('button', { class: 'link', id: 'tw-lineage', onclick: openLineage }, ic('books', 13), 'The lineage in the Books')));
-}
-/** The championship's lineage (D138): every reign, newest first, dated, with how it began and ended. */
-function lineageTable(): HTMLElement | null {
-  const t = titleOf(game?.world);
-  if (!t) return null;
-  const ENDED: Record<string, string> = { lost: 'lost it', retired: 'retired', departed: 'left', released: 'released' };
-  const HOW: Record<string, string> = { clean: 'clean', dirty: 'dirty' };
-  return h('div', { class: 'stack', style: 'gap: 6px', id: 'lineage', tabindex: -1 },
-    h('p', { class: 'lineage-now' }, `${championLine()}.`),
-    h('details', { class: 'fold-note', id: 'title-rules' }, h('summary', {}, 'How the title changes hands'),
-      h('p', { class: 'note' }, 'Only on a clean or a dirty win in a title match at a big show; a DQ or a no contest leaves it where it is, and the champion\'s leaving vacates it. Prestige follows the title matches\' official ratings.')),
-    t.lineage.length ? h('div', { class: 'scroll' }, h('table', { id: 'lineage-table' },
-      h('tr', {}, h('th', {}, 'Champion'), h('th', {}, 'Won'), h('th', {}, 'From'), h('th', { class: 'r' }, 'Defenses'), h('th', {}, 'Ended')),
-      t.lineage.slice().reverse().map((r) => h('tr', {},
-        // The night it was won opens that week's Show File (D168): the bill, the house and the photograph.
-        h('td', { class: 'lineage-who' }, championPhoto(r, false, 'lineage-pic'), nameOf(r.holder)), h('td', {}, game!.reports.some((x) => x.week === r.won) ? h('button', { class: 'link', id: `lineage-night-${r.won}`, onclick: () => openShow(r.won, `lineage-night-${r.won}`) }, Cap(dated(r.won))) : Cap(dated(r.won)), ` in ${townIn(game!.world, r.townId)}, ${HOW[r.finish] ?? r.finish}${r.starsRaw !== null ? `, ${starText(q4(r.starsRaw))} official` : ''}`),
-        h('td', {}, r.from ? nameOf(r.from) : 'vacant'), h('td', { class: 'r num' }, String(r.defenses)),
-        h('td', {}, r.ended === undefined ? 'reigning' : `${ENDED[r.endedBy ?? ''] ?? r.endedBy}, ${dated(r.ended)}`))))) : null);
-}
-
-/** The weeks a long run's charts show (D135 S3): the occupancy grid fits about this many. */
-const RECENT_WEEKS = 26;
-/** A long run's years in the Books (D135 S3): each closed year, and this one so far. */
-function yearsTable(): HTMLElement | null {
-  const g = game!, rows: YearFacts[] = [...(g.reviews ?? []), ...(g.year ? [g.year] : [])];
-  if (!rows.length) return null;
-  return h('div', { class: 'scroll' }, h('table', { id: 'years-table' },
-    h('tr', {}, h('th', {}, 'Year'), h('th', { class: 'r' }, 'Weeks'), h('th', { class: 'r' }, 'Gate'), h('th', { class: 'r' }, 'Cash at the end'), h('th', {}, 'Best match'), h('th', { class: 'r' }, 'Blown off')),
-    rows.slice().reverse().map((f) => h('tr', {},
-      h('td', {}, `${yearName(f.year)}${g.year === f ? ' (so far)' : ''}`), h('td', { class: 'r num' }, String(f.weeks)), h('td', { class: 'r num' }, dollars(f.gate)),
-      h('td', { class: 'r num' }, dollars(f.cashEnd)), h('td', {}, f.best ? `${f.best.a} vs ${f.best.b}, ${starText(f.best.official)}` : '—'), h('td', { class: 'r num' }, String(f.blowoffs))))));
-}
-
 // ---- the desk ---------------------------------------------------------------------
 
 /** This week's desk: the step's head and its section. `call` (hub T5): at the cards, the call's panel, its section alone. */
@@ -10943,6 +9514,19 @@ function unavailableWhy(id: string, available: ReadonlySet<string>): string | nu
   if (!available.has(id)) return 'isn\'t fit to work this week';
   return null;
 }
+function callForPlans(cards: WeekCards) {
+  if (builds.week !== game!.world.week + 1) return null;
+  const which: 'big' | 'loop' = builds.big?.call ? 'big' : 'loop';
+  const build = builds[which], card = cards[which], main = card?.matches.at(-1);
+  const pick = build?.call && build.slots[0];
+  if (!card || !main || !pick || !keepCall(pick, main)) return null;
+  return { which, build, main, pick, cards: { ...cards, [which]: applyCall(card, pick) } };
+}
+/** Check the same main event that locking the open call will put on the draft. */
+function cardsForPlans(): WeekCards | null {
+  const cards = cardsNow();
+  return cards && (callForPlans(cards)?.cards ?? cards);
+}
 /** The cards as they stand at the Cards step: the draft, or the booker's proposal. */
 function cardsNow(): WeekCards | null {
   if (step?.kind !== 'decision' || step.decision.kind !== 'cards') return null;
@@ -11014,7 +9598,7 @@ function planStops(result: TickResult): boolean {
 function conflictsNow(): PlanConflict[] {
   if (!game?.plans?.length) return [];
   if (step?.kind === 'done') return runConflicts(step.result);
-  const cards = cardsNow();
+  const cards = cardsForPlans();
   if (!cards) return [];
   const wk = game.world.week + 1, ctx = planCtx();
   return withScriptConflicts(planConflicts(game.plans, cards, wk, ctx), scriptConflicts(game.scripts ?? [], activePlans(game.plans, wk), cards, wk, ctx));
@@ -11054,18 +9638,33 @@ function offScriptLine(slot: BoutPlan | null | undefined): HTMLElement | null {
 }
 function applyPlanFix(c0: PlanConflict): void {
   // Recomputed now (Codex R9): a beat changed since the warning was shown gets today's fix, not the old one.
-  const c = c0.fix && 'edits' in c0.fix ? (conflictsNow().find((x) => x.plan.id === c0.plan.id && x.fix && 'edits' in x.fix) ?? null) : c0;
-  if (!c) { planAsk = null; cardsNotice = `Already as planned: ${planText(c0.plan, planCtx(), showName)}.`; focusAfter = 'plans-strip'; render(); return; }
-  const fix = c.fix;
-  if (!fix || !game) return;
+  const wanted = c0.fix;
+  const c = wanted && 'edits' in wanted ? conflictsNow().find(x => x.plan.id === c0.plan.id) : c0;
+  const fix = wanted && 'edits' in wanted
+    ? [c?.fix, c?.alt].find(f => f && 'edits' in f && f.label === wanted.label) : wanted;
+  if (!c || !fix) { planAsk = null; cardsNotice = c?.text ?? `Already as planned: ${planText(c0.plan, planCtx(), showName)}.`; focusAfter = 'plans-strip'; render(); return; }
+  if (!game) return;
   planAsk = null;
   // The desk the fix lands on: the Card tab at the cards, Home at the run; from the plans' panel, its lifecycle decides.
   if (!panel) view = atCardsStep() ? 'card' : 'home';
-  const note = `Fixed for your plan: ${planText(c.plan, planCtx(), showName)}.`;
+  const note = fix === c.alt ? 'The feud keeps going. The result still differs from the script.' : `Fixed for your plan: ${planText(c.plan, planCtx(), showName)}.`;
   if ('edits' in fix) {
     const now = cardsNow();
-    if (now) { setDraft('cards', applyEdits(now, fix.edits), false); cardsNotice = note; }
-    else if (game.answers.cards) { game.answers = { ...game.answers, cards: bookedDeclarations(applyEdits(game.answers.cards, fix.edits)) }; addMine(fix.edits.map((x) => x.id)); afterChange(); }
+    if (now) {
+      // A fix to the main event must reach the open call too. Otherwise Lock writes the old choice back.
+      const call = callForPlans(now);
+      const editing = call && fix.edits.some(e => e.id === call.main.id);
+      const next = applyEdits(editing ? call.cards : now, fix.edits);
+      if (editing) {
+        const { which, pick, build } = call;
+        const m = next[which]!.matches.at(-1)!;
+        if (!keepCall(pick, m)) delete builds[which];
+        else build.slots[0] = { ...pick, plannedWinner: m.plannedWinner, finish: m.finish, minutes: m.minutes,
+          stip: m.stip ?? null, falls: m.falls, blowoff: !!m.blowoff, blowoffBy: m.blowoff ? 'booker' : 'owner' };
+      }
+      setDraft('cards', next, false);
+      cardsNotice = note;
+    } else if (game.answers.cards) { game.answers = { ...game.answers, cards: bookedDeclarations(applyEdits(game.answers.cards, fix.edits)) }; addMine(fix.edits.map((x) => x.id)); afterChange(); }
     focusAfter = 'plans-strip';
     save(); render();
     return;
@@ -11107,7 +9706,7 @@ function plansStrip(withAsk = false): HTMLElement | null {
   const ctx = planCtx();
   const building = !!(builds.week === wk && (touched(builds.loop) || touched(builds.big)));
   const atCards = step.kind === 'decision' && step.decision.kind === 'cards';
-  const cards = atCards && !building ? cardsNow() : null;
+  const checked = step.kind === 'done' || (atCards && !building);
   // At the Office there are no cards yet, but a wrestler who can't work this week is already known (Codex R10).
   const clashes = planClashes();
   const fixBtn = (c: PlanConflict, at = 'plan-fix') => {
@@ -11137,7 +9736,6 @@ function plansStrip(withAsk = false): HTMLElement | null {
     ask ? null : h('ul', { class: 'plain' }, live.map((p) => {
       const c = clashes.find((x) => x.plan.id === p.id);
       const last = p.until === wk;
-      const checked = step!.kind === 'done' || cards !== null;
       return h('li', { id: `plan-${p.id}`, class: c ? 'clash' : '' },
         h('span', {}, planText(p, ctx, showName)), ' ',
         c ? [h('span', { class: 'bad' }, `· ${c.text} `), fixBtn(c)] : h('span', { class: 'note' }, checked ? (last ? '· this week ✓' : '· on track ✓') : last ? '· this week' : ''),
@@ -13079,7 +11677,7 @@ function restoreHeldCards(d: CardsDecision): string {
       // The call (BACKLOG 78): the pick stands while the main event is the same pairing; otherwise it's dropped, with a line.
       const card = which === 'big' ? d.proposal.big! : d.proposal.loop, main = card.matches.at(-1), pick = b.slots[0];
       if (main && pick && keepCall(pick, main)) {
-        const slot: BoutPlan = { ...callSlot(main, planOf(main)), ...(pick.plannedWinner ? { plannedWinner: pick.plannedWinner } : {}), ...(pick.finish ? { finish: pick.finish } : {}),
+        const slot: BoutPlan = { ...openingCall(main), ...(pick.plannedWinner ? { plannedWinner: pick.plannedWinner } : {}), ...(pick.finish ? { finish: pick.finish } : {}),
           ...(pick.falls ? { falls: pick.falls } : {}), ...(pick.finish === 'draw' ? { minutes: pick.minutes } : {}), ...(pick.blowoffBy === 'owner' ? { blowoff: pick.blowoff, blowoffBy: 'owner' as const } : {}) };
         builds[which] = { ...b, slots: [slot, ...new Array<BoutPlan | null>(card.matches.length - 1).fill(null)], problems: [], fixes: [] };
         builds.started = true;
@@ -14811,6 +13409,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         return f ? { f, minutes } : null;
       };
     };
+    /** The pair's heat after the week if they meet on this card only, with a clean finish. */
+    const cleanHeat = (pair: readonly [string, string], f: BoutForecast) => heatAfter(d, pair, [{ card: which, stars: f.stars.mid, finish: 'clean', blowoff: false }], null);
     /** The best MATCHUPS_SHOWN eligible matches by projected stars at the booker's length, plus every running feud. */
     const matchupsTable = (): HTMLElement => {
       const project = projectPair();
@@ -14820,7 +13420,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         if (!projection) continue;
         const { f, minutes } = projection;
         const prog = feuds.find((q) => pairKeyOf(q.a, q.b) === pairKeyOf(pair[0], pair[1])) ?? null;
-        const hf = heatAfter(d, pair, [{ card: which, stars: f.stars.mid, finish: 'clean', blowoff: false }], null);
+        const hf = cleanHeat(pair, f);
         ranked.push({ a: pair[0], b: pair[1], f, minutes, prog, hf, same: sideOf.get(pair[0]) === sideOf.get(pair[1]), warning: warningFor(...pair) });
       }
       // Hard (D128 H3): no ranking by projection, so every pairing, by name.
@@ -14828,10 +13428,9 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       const { eligible: all, shown, hidden } = matchupList(ranked, hideMatchupWarnings, blind(), MATCHUPS_SHOWN);
       const chosenKey = cur.wrestlers ? pairKeyOf(cur.wrestlers[0], cur.wrestlers[1]) : null;
       const heatCell = (m: MatchupRow) => {
-        if (!m.hf) return h('span', { class: 'note' }, '—');
-        if (blind()) return m.prog ? h('span', {}, feudGrade(m.hf.now)) : h('span', { class: 'note' }, 'new');
-        const before = m.prog ? feudGrade(m.hf.now) : 'new', after = feudGrade(m.hf.after);
-        return h('span', { class: 'num' }, `${before} → ${after}`, m.hf.after > m.hf.now + 0.005 ? h('span', { class: 'good' }, ' ▲') : null);
+        const words = heatWords(m.hf, !!m.prog, blind());
+        if (!words) return h('span', { class: 'note' }, '—');
+        return h('span', { class: 'num' }, words.line, words.turn ? h('span', { class: words.turn === '▲' ? 'good' : 'bad' }, ` ${words.turn}`) : null);
       };
       const hot = all.filter((m) => m.prog && m.hf).sort((p, q) => (q.hf!.now - p.hf!.now))[0];
       const top = blind() ? null : all[0];
@@ -15344,18 +13943,20 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     const name = (id: string) => nameOf(id);
     const wall = () => {
       const first = cur.wrestlers?.[0] ?? cur.one;
-      const project = first && !blind() ? projectPair() : null;
+      const project = first ? projectPair() : null;
       const order = [...sideOf.keys()];
-      const choice = first && project
+      const choice = first && !blind()
         ? suggestBout(assist, b.slots.map((s, k) => k === b.active ? { one: first } : s), b.active, C)?.wrestlers?.find(id => id !== first)
         : undefined;
       const pairing = (a: string, id: string) => {
         const prog = feuds.find(q => pairKeyOf(q.a, q.b) === pairKeyOf(a, id));
         const line = prog ? `Their feud is in week ${prog.weeks}.` : undefined;
         const warning = warningFor(a, id);
-        if (!project) return { warning, why: line };
-        const prediction = project(order.indexOf(a) < order.indexOf(id) ? [a, id] : [id, a]);
-        return { warning, why: line ?? noFeudLine(a, id), stars: prediction ? starRangeShort(prediction.f) : undefined,
+        const pair = order.indexOf(a) < order.indexOf(id) ? [a, id] as const : [id, a] as const;
+        const prediction = project!(pair);
+        const heat = prediction ? heatWords(cleanHeat(pair, prediction.f), !!prog, blind()) : null;
+        if (blind()) return { warning, why: line, heat };
+        return { warning, why: line ?? noFeudLine(a, id), heat, stars: prediction ? starRangeShort(prediction.f) : undefined,
           choice: id === choice ? Cap(bookerShort(bookerName())) : undefined };
       };
       // Use Talent's estimates. The office also knows the wrestlers who can't work this card.
@@ -15937,7 +14538,12 @@ function whoByName(name: string): Child {
 }
 function idByName(name: string): string | null {
   for (const [id, n] of viewNames) if (n === name) return id;
-  for (const x of Object.values(game!.world.wrestlers)) if ((x.ringName ?? x.name) === name) return x.id;
+  const w = game!.world;
+  for (const x of Object.values(w.wrestlers)) if ((x.ringName ?? x.name) === name) return x.id;
+  if (w.outside) {
+    for (const p of w.pastProspects) if ((p.wrestler.ringName ?? p.wrestler.name) === name) return p.character.id;
+    for (const p of w.outside.cast) if (p.listed && (p.wrestler.ringName ?? p.wrestler.name) === name) return p.id;
+  }
   return null;
 }
 const ledgerStars = (xs: Array<number | null>): string => {
@@ -19004,7 +17610,7 @@ connectTelevisionBids({
   replayControls, weekReportPanel,
 });
 
-const feudPage: FeudPage = {
+const feudPage: BoardPage = {
   get game() { return game; },
   get step() { return step; },
   get builds() { return builds; },
@@ -19017,7 +17623,26 @@ const feudPage: FeudPage = {
   set dialogFor(value: FeudPage['dialogFor']) { dialogFor = value; },
   set dialogFocus(value: FeudPage['dialogFocus']) { dialogFocus = value; },
   scriptOfPair, feudReady, handoffBase, touched, render, save, showBuilder,
+  get lastOwnerView() { return lastOwnerView; },
+  C, calendarWeek, pairKeyOf, nameOf, towardBlowoff, blind, deskRoster, weekLabel, calledOn,
+  feudEndWeek, buildWeek, byEnd, feudOutlook, matchesOwed, atEnd,
+  set step(value: StepResult | null) { step = value; },
+  get view() { return view; }, set view(value: View) { view = value; },
+  get feudOpen() { return feudOpen; }, set feudOpen(value: string | null) { feudOpen = value; },
+  get feudTake() { return feudTake; }, set feudTake(value: FeudForm | null) { feudTake = value; },
+  get feudStart() { return feudStart; }, set feudStart(value: BoardPage['feudStart']) { feudStart = value; },
+  get bookerFeuds() { return bookerFeuds; }, get shortlistBack() { return shortlistBack; },
+  noClassic, classicWeek, horizon, forecastBout, deskTries, stepScripted, pairFaces, setPremise, starRange,
+  programNow, ic, wkNo, classicShort, divOfId, canMeet, classic, spanOf, showWords, who, decemberOpen,
+  premiseChosen, routePick, afterScriptChange, endOptions, reschedulePlan, addScript, heatAfter, loopNightsOf,
+  startedView, removeScript, routeLabel, routeReason, boutLink, rescheduleScript, setRoute, shortlistBackLink,
+  pairFit, strayPairs, helpCard,
+  get booksTowns() { return booksTowns; }, set booksTowns(value: string[] | null) { booksTowns = value; },
+  get recordScope() { return recordScope; }, set recordScope(value: 'season' | 'all') { recordScope = value; },
+  sceneSvg, openDetails, announce, visitPrice, raw, fillStrip, scorecard, face, firstReveal, openFile, openShow, openDate,
+  skipReveal, dated, championLine, payrollTable, tvBooks, drawsPanel, showWord, venueLink, cardFront, cardsLink, wallAttrs,
 };
+connectBoards(feudPage);
 
 // ---- boot -----------------------------------------------------------------------------------
 
