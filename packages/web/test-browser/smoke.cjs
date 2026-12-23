@@ -92,7 +92,7 @@ function serve() {
     }
     // Portraits, scenes, the match show's art and sounds, and the opening's paintings are served as the finishes are.
     // `globalThis.__flashBlock` is the test hook, from Node: 'block' answers every /flashes/ file 404.
-    const beside = /^\/(portraits|scenes|flashes|sounds|intro)\//.exec(req.url);
+    const beside = /^\/(portraits|scenes|streets|flashes|sounds|intro)\//.exec(req.url);
     if (beside) {
       const dir = beside[1], name = safeDecode(req.url.slice(beside[0].length).split('?')[0]);
       const file = path.join(site, dir, name === deployment?.next ? deployment.old : name ?? '');
@@ -30604,6 +30604,63 @@ async function webkitOffice(browser) {
       await page.raw.click('dialog.panel[open] #headliner-list button[id^="headline-"]');
       check(!!(await saved(page)).plans?.some(p => p.headliner), 'The pairing becomes the recorded Classic headliner');
     }
+    await ctx.close();
+  }
+
+  // 1150. Each street leads to the right hall. The booking details stay on the first screen.
+  {
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
+    await openPortraitGame(page);
+    await page.click('#mast-crest');
+    await page.click('#promo-circuit');
+    const towns = { A: 'port-quinlan', B: 'millbrook', C: 'fairview', D: 'cedar-falls', E: 'lone-pine' };
+    for (const [width, height] of [[320, 568], [390, 844], [430, 932], [720, 900], [1280, 800]]) {
+      await page.setViewportSize({ width, height });
+      const problems = [];
+      for (const [id, street] of Object.entries(towns)) {
+        await page.click('#circuit-T-' + id + '-venue');
+        await page.waitForSelector('#venue-art svg.painted');
+        const result = await page.evaluate(async () => {
+          const card = document.querySelector('#venue-card'), pic = card.querySelector('#venue-street');
+          if (pic) await pic.decode().catch(() => {});
+          await document.fonts.ready;
+          const road = pic?.getBoundingClientRect(), hall = card.querySelector('#venue-art svg').getBoundingClientRect();
+          const fields = ['where', 'capacity', 'nights', 'doors'].map(id => card.querySelector('#venue-' + id));
+          const dialog = card.closest('dialog'), frame = dialog.getBoundingClientRect();
+          const edge = Math.min(window.innerHeight, frame.bottom);
+          return {
+            file: pic?.getAttribute('src'), alt: pic?.alt,
+            above: pic?.naturalWidth > 0 && road.height > 0 && road.top >= -1 && road.bottom <= hall.top + 1,
+            details: fields.every(el => el?.textContent.trim() && el.getBoundingClientRect().bottom <= edge + 1),
+            fits: card.scrollWidth <= card.clientWidth + 1 && dialog.scrollWidth <= dialog.clientWidth + 1 &&
+              frame.left >= -1 && frame.right <= window.innerWidth + 1 && road?.left >= frame.left - 1 && road.right <= frame.right + 1,
+          };
+        });
+        if (!result.file?.includes('streets/' + street + '.') || !result.alt || !result.above || !result.details || !result.fits) problems.push([id, result]);
+        await page.click('#venue-circuit');
+      }
+      check(!problems.length && !errors.length, `All five streets fit above the hall with the booking details in sight at ${width} (${JSON.stringify(problems)}, ${errors})`);
+    }
+    await ctx.close();
+  }
+
+  // 1151. With the street missing the hall still opens at the top, with no broken picture or empty space.
+  {
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
+    let requested = false;
+    await page.route('**/streets/*', route => { requested = true; return route.abort(); });
+    await openPortraitGame(page);
+    await page.click('#mast-crest');
+    await page.click('#promo-circuit');
+    await page.click('#circuit-T-B-venue');
+    await page.waitForSelector('#venue-art svg.painted');
+    await page.waitForSelector('#venue-street', { state: 'detached' });
+    const together = await page.evaluate(() => {
+      const figure = document.querySelector('#venue-art'), hall = figure.querySelector('svg');
+      return Math.abs(figure.getBoundingClientRect().top - hall.getBoundingClientRect().top) <= 1 &&
+        !!document.querySelector('#venue-doors')?.textContent && !figure.querySelector('img');
+    });
+    check(requested && together && !errors.length, 'The Armory and its door time stay in place when the street fails to load');
     await ctx.close();
   }
 

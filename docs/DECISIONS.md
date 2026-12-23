@@ -5995,6 +5995,12 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 - A planned draw takes the booker's blowoff off the call, and gets its 20 minutes. Swapping a feud into the main event carries both matches' stipulations.
 - Found by [the Version 299 playtest](queue/reports/play-299.md): the show stopped on "can't end in a disqualification", and the fix put it back. Browser check 1160 fails on the older build the same way.
 
+**I445 (2026-12-23). A street for every town (Version 312, BACKLOG 111).** Page and art only. The engine, saves, booking and town tastes are unchanged. [See the five streets beside their halls](../design/five-streets/README.md).
+
+- *The approach.* The Circuit shows the afternoon street above each hall. The tug, canal bridge, fairground wheel, barber pole and farm windmill belong to their towns in every career. The paintings follow D237 and D238. Signs are blank and say nothing about what the crowd likes. The hall keeps its own lettering.
+- *Delivery.* Each card requests one 1,296 × 432 WebP. The five pictures total 531,720 bytes in their own folder beside the page. The page grew 904 bytes to 2,821,148. A missing picture leaves the hall and booking details at the top.
+- *Checks.* The offline route and build tests cover the new files. Browser check 1150 opens all five cards at 320, 390, 430, 720 and 1280 px and checks the address, capacity, nights and doors. Check 1151 blocks the street and checks that the hall moves up.
+
 **I440 (2026-12-23). Three lines from the towns playtest (Version 307, BACKLOG 151).** Page only. No change to the simulation, saves or what the booker chooses.
 
 - *The crowd comparison.* A road crowd is still compared with the town's last road show. When a big Saturday has been on there since, the results, the price strips and the forecast details call it by its day ("last Monday show") instead of "last visit". The week in review's column is "vs last road show", and the line beside the price is "Last road shows". `lastRoadShow` and `visitName` in `towns.ts` hold the rule.

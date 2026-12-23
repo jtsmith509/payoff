@@ -69,6 +69,7 @@ import { guardedPlay, guardedShow, showDue } from './show-after';
 import { poseFiles } from './ringside-poses';
 import { drawPainting } from './finish-draw';
 import { anyFailed, finishBase, loadFinishImages, readyFinishImages, wholeDrawings, loadedImages, loadImages, prefetch, retryFailed } from './finish-load';
+import streetIndex from '../art/streets/derived/index.json';
 import { NEW_GAME_SCENES, readSceneData } from './scenes';
 import { sceneLoader } from './scene-load';
 import { admissionText, coverNeed, saturdayForecast } from './saturday';
@@ -16155,7 +16156,17 @@ function townStory(t: Town): HTMLElement | null {
   const date = (w: number, day: string) => dateFull(nightDate(w, day as Weekday)).replace(/, \d{4}$/, '');
   return years.length ? h('dl', { class: 'town-years', id: 'venue-years' }, years.map((y) => [h('dt', {}, yearName(y.year)), h('dd', {}, yearLine(y, { date }, y.year === now && g.world.status === 'running'))])) : null;
 }
-/** A building's card (D161): the room in pixels, its capacity, nights and next show, then its houses from the record. */
+// A missing street leaves the existing hall and all booking information in place.
+const streets: Readonly<Record<string, { file: string; alt: string }>> = streetIndex;
+function streetView(townId: string): HTMLElement | null {
+  const picture = streets[townId];
+  if (!picture) return null;
+  const img = h('img', { id: 'venue-street', alt: picture.alt, width: 1296, height: 432,
+    onerror: () => img.remove(), src: 'streets/' + picture.file });
+  return img;
+}
+
+/** The booking sheet (D161) opens with the approach to the hall and the hall itself. */
 function venueCard(townId: string): HTMLElement {
   const g = game!, t = townById(townId);
   if (!t) return h('p', { id: 'dialog-title' }, 'That building isn\'t on the circuit.');
@@ -16169,7 +16180,7 @@ function venueCard(townId: string): HTMLElement {
     : buildingSvg(t.id, `${v.name}, ${t.name}, at dusk`, 280);
   const SHOWN = 4;
   return h('div', { class: 'tf-sheet wc-sheet', id: 'venue-card' },
-    h('figure', { class: 'wc-building', id: 'venue-art' }, sceneSvg(art, 'wc-pic'), h('figcaption', { class: 'tf-note' }, b.detail)),
+    h('figure', { class: 'wc-building', id: 'venue-art' }, streetView(t.id), sceneSvg(art, 'wc-pic'), h('figcaption', { class: 'tf-note' }, b.detail)),
     h('header', { class: 'wc-booking' },
       h('div', {}, h('h3', { id: 'dialog-title', class: 'tf-name', tabindex: -1 }, v.name), h('p', { class: 'wc-tagline', id: 'venue-where' }, `${t.name} · ${v.street}`),
         h('dl', { class: 'tf-fields', id: 'venue-fields' },
