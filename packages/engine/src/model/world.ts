@@ -163,6 +163,8 @@ export interface World {
   readonly nightRules?: 'night-v1';
   /** Towns with tastes (I418): each town loves one thing and hates another, dealt with the world. Absent: the circuit's fixed crowds, as before. */
   readonly townRules?: 'tastes-v1';
+  /** The broadcast's offers (I439): each broadcast is for one thing, and can flop or catch fire. Absent: a match and an interview are picked, as before. */
+  readonly tvRules?: 'offers-v1';
   /**
    * The feud rules (D209): absent keeps every older world's hashes, where any pair that works together is a program and a
    * week apart ends it; version 1 makes a feud something declared or grown past a heat line.

@@ -22,7 +22,7 @@ import { isMaskedRingName } from '../gen/ring';
 import { heatValue, pairKey } from '../rel/relationships';
 import { matchAppeal } from '../econ/draw';
 import { alignMult } from '../match/quality';
-import { freezeTv, withTvPresence, type Television } from './tv';
+import { castOf, freezeTv, withTvPresence, type Television } from './tv';
 import { tvAppealMult } from './tv';
 
 /** The Presence rules' version (D178 slice 2). */
@@ -74,9 +74,9 @@ export function presenceTable(world: Pick<World, 'identity' | 'wrestlers'>, ids:
   return Object.freeze(out);
 }
 
-/** How many episodes of the deal he appeared in, in the featured bout or the interview. */
+/** How many episodes of the deal he appeared in: in the featured bout or the interview, or in what an offer put on (I439). */
 export function appearances(tv: Pick<Television, 'episodes'> | undefined, id: string): number {
-  return (tv?.episodes ?? []).filter((e) => e.bout?.wrestlers.includes(id) || e.interview?.wrestlerId === id).length;
+  return (tv?.episodes ?? []).filter((e) => (e.offer ? castOf(e).includes(id) : e.bout?.wrestlers.includes(id) || e.interview?.wrestlerId === id)).length;
 }
 
 /**

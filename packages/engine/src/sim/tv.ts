@@ -35,6 +35,7 @@ import type { Card, FinishType, MatchOutcome } from '../model/types';
 import type { FrozenWeek } from './hooks';
 import { pairKey } from '../rel/relationships';
 import { calendarWeek, type AddedSaturday } from './calendar';
+import type { AirForm, AirMeasure, AirReason, AirResult, AirShow } from './broadcast';
 
 /** The station's terms and footprint (reusable: the scenario's dates are its own). */
 export interface Station {
@@ -108,7 +109,38 @@ export interface Episode {
   readonly interview: { readonly wrestlerId: string; readonly talk: number; readonly presence?: number } | null;
   /** The station's audience figure, in rating points. */
   readonly audience: number;
+  /** Under the offers' rules (I439): what the broadcast was for, how it went and what it did. */
+  readonly offer?: EpisodeOffer;
 }
+
+/** What a broadcast was for and what it did (I439). */
+export interface EpisodeOffer {
+  readonly reason: AirReason;
+  readonly form: AirForm;
+  readonly names: readonly string[];
+  /** The town it was to win over, or the show it was to sell. */
+  readonly townId?: string;
+  readonly show?: AirShow;
+  readonly result: AirResult;
+  /** The range the office was shown for its own measure, and the chance of a flop. */
+  readonly hoped: readonly [number, number];
+  readonly flopChance: number;
+  /** What each measure really moved by. */
+  readonly did: Readonly<Partial<Record<AirMeasure, number>>>;
+  /** The tickets it sold, and what they paid, once the shows have run. */
+  readonly tickets?: { readonly count: number; readonly cents: Cents };
+  /** Somebody it needed who wasn't there on the night: it never happened. */
+  readonly missing?: string;
+  /** The Saturday it promised never came off. */
+  readonly lost?: true;
+  /** What the show stopped to ask, and the answer. */
+  readonly moment?: { readonly id: string; readonly answer: 'bold' | 'safe' };
+}
+
+/** Everybody who went out on a broadcast. */
+export const castOf = (e: Episode): readonly string[] => (e.offer
+  ? e.offer.missing !== undefined ? [] : e.offer.names
+  : [...(e.bout?.wrestlers ?? []), ...(e.second?.wrestlers ?? []), ...(e.interview ? [e.interview.wrestlerId] : [])]);
 
 /** A featured bout as it aired. */
 export type EpisodeBout = NonNullable<Episode['bout']>;

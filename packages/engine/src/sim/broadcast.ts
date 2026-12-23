@@ -11,6 +11,7 @@
  */
 import { RngStream, seedKeyedStream } from '../core/rng';
 import { assertFinite } from '../core/numeric';
+import type { FinishType } from '../model/types';
 
 /** What a broadcast is for. */
 export type AirReason = 'audience' | 'feud' | 'star' | 'show' | 'town';
@@ -19,6 +20,12 @@ export type AirForm = 'match' | 'interview' | 'challenge' | 'brawl' | 'faceoff';
 export type AirResult = 'flop' | 'fair' | 'good' | 'fire';
 /** Viewers, a feud's heat (as the page shows it), Star Power, people who want in (a share more), a town's popularity. */
 export type AirMeasure = 'audience' | 'heat' | 'power' | 'want' | 'popularity';
+
+/** What moves a broadcast's chances, as the card names it. */
+export type AirFact = 'talk' | 'presence' | 'first' | 'forecast' | 'known' | 'heat' | 'taste' | 'noWinner' | 'sameNames' | 'sameReason';
+
+/** A show a broadcast sells: its night, and the crowd it would draw without the broadcast beside the hall's seats. */
+export interface AirShow { readonly week: number; readonly day: string; readonly townId: string; readonly big: boolean; readonly wanted: number; readonly seats: number }
 
 type Bands = Readonly<Record<AirResult, readonly [number, number]>>;
 
@@ -49,6 +56,8 @@ export const AIR = {
     /** The audience only: a hot feud, and faces the station's towns know. */
     HEAT: { PER: 0.5, MID: 1.3, MOST: 0.5 },
     KNOWN: { PER: 0.8, MID: 0.35 },
+    /** How far a match goes along what a town loves, from half way to all the way. */
+    TASTE: { PER: 1, MID: 0.75 },
     /** The same names, or the same reason (never the audience), as last week's broadcast. */
     SAME_NAMES: -0.5,
     SAME_REASON: -0.35,
@@ -64,7 +73,7 @@ export const AIR = {
 } as const;
 
 /** Eight in ten of a normal curve sits within this many spreads of its middle. */
-const EIGHT_IN_TEN = 1.2816;
+export const EIGHT_IN_TEN = 1.2816;
 
 /** The normal curve's share below `x` (G. West, 2005: good to double precision, so sizes never step back). */
 function below(x: number): number {
@@ -117,6 +126,67 @@ export function rangeOf(measure: AirMeasure, mean: number, spread: number): read
 export function signalOf(reach: number): 0 | 0.5 | 0.75 | 1 {
   if (!(reach > 0)) return 0;
   return AIR.SIGNAL.find(([from]) => reach >= from)![1];
+}
+
+/** What's known about a broadcast before it goes out: the office's own read for the card, the truth for the night. */
+export interface AirFacts {
+  /** The speaker's Talk, 0–1 (two face to face: the two together). */
+  readonly talk: number;
+  /** TV Presence, 0–100: the new star's, or the two in a brawl. */
+  readonly presence: number;
+  readonly heat: number;
+  readonly known: number;
+  /** How far the match goes along what the town loves, −1 to 1. */
+  readonly taste: number;
+  /** Somebody wins the match, by a clean or a dirty finish. */
+  readonly winner: boolean;
+  readonly sameNames: boolean;
+  readonly sameReason: boolean;
+}
+
+/** What moves this broadcast's mean, and by how much. A match's stars aren't here: `markOf` has them. */
+export function shiftsOf(reason: AirReason, form: AirForm, f: AirFacts): readonly { readonly fact: AirFact; readonly by: number }[] {
+  const { TALK, PRESENCE, HEAT, KNOWN, TASTE, SAME_NAMES, SAME_REASON } = AIR.SHIFT, crowd = reason === 'audience', match = form === 'match';
+  return ([
+    [form === 'interview' || form === 'challenge' || form === 'faceoff', 'talk', TALK.PER * (f.talk - TALK.MID)],
+    [reason === 'star' || form === 'brawl', 'presence', PRESENCE.PER * (f.presence - PRESENCE.MID)],
+    [crowd, 'heat', Math.max(-HEAT.MOST, Math.min(HEAT.MOST, HEAT.PER * (f.heat - HEAT.MID)))],
+    [crowd, 'known', KNOWN.PER * (f.known - KNOWN.MID)],
+    [reason === 'town' && match, 'taste', TASTE.PER * (f.taste - TASTE.MID)],
+    [crowd && !f.winner, 'noWinner', AIR.GIVEAWAY.NO_WINNER],
+    [f.sameNames, 'sameNames', SAME_NAMES],
+    [f.sameReason && !crowd, 'sameReason', SAME_REASON],
+  ] as const).filter(([on]) => on).map(([, fact, by]) => ({ fact, by }));
+}
+
+/** How sure a broadcast is: a newcomer's first time and a bold answer make both ends likelier, a safe one neither. */
+export function spreadOf(first: boolean, answer?: 'bold' | 'safe'): number {
+  const { BASE, FIRST, BOLD, SAFE } = AIR.SPREAD;
+  return BASE * (first ? FIRST : 1) * (answer === 'bold' ? BOLD : answer === 'safe' ? SAFE : 1);
+}
+
+/** How well the station's towns know these people: their recognition, each town by its signal. */
+export function knownOn(reach: Readonly<Record<string, number>>, recognition: Readonly<Record<string, Readonly<Record<string, number>>>>, names: readonly string[]): number {
+  let all = 0, known = 0;
+  for (const [town, r] of Object.entries(reach)) for (const id of names) { all += r; known += r * (recognition[id]?.[town] ?? 0); }
+  return all > 0 ? known / all : 0;
+}
+
+/**
+ * Everything a broadcast does at a mark, for a clear signal: its own measure, the audience, and what comes with it. A
+ * match somebody wins is seen free, so its feud cools and later shows with it sell less, the more the better it went.
+ */
+export function sizesOf(reason: AirReason, form: AirForm, x: number, finish: FinishType | 'no_contest' | null): Partial<Record<AirMeasure, number>> {
+  const at = (m: AirMeasure) => sizeAt(m, x), { WINNER, FEUD_WANT, SHOW_HEAT } = AIR.ALSO, { HEAT, ROAD, DIRTY } = AIR.GIVEAWAY;
+  const given = form !== 'match' ? 0 : finish === 'clean' ? 1 : finish === 'dirty' ? DIRTY : 0;
+  return {
+    audience: at('audience') - AIR.FEWER[reason],
+    ...(given > 0 ? { heat: -given * (HEAT[0] + (HEAT[1] - HEAT[0]) * below(x)), want: -given * ROAD, power: Math.max(0, WINNER * at('power')) } : {}),
+    ...(reason === 'feud' ? { heat: at('heat'), want: FEUD_WANT * at('want') } : {}),
+    ...(reason === 'star' ? { power: at('power') } : {}),
+    ...(reason === 'show' ? { want: at('want'), heat: SHOW_HEAT * at('heat') } : {}),
+    ...(reason === 'town' ? { popularity: at('popularity') } : {}),
+  };
 }
 
 /** The week's one roll, a standard normal: the same whatever goes on the air, and the same after a reload. */
