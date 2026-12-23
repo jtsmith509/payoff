@@ -1432,6 +1432,36 @@ function lowContrast(page, selector) {
   }, selector);
 }
 
+/** Play the Version 318 story through its last Saturday. Read a copy with the playtest's closing figures. */
+async function playtestFinal(page, story, level, seed, week, price) {
+  await page.click('#new-game');
+  await page.click('#scenario-' + story);
+  await page.click('#difficulty-' + level);
+  await page.click('#advanced summary');
+  await page.fill('#seed', String(seed));
+  await page.click('#start-scenario');
+  await championPlay1(page);
+  for (let k = 0; k < 10 && (await saved(page)).world.week < week - 1; k++) {
+    await playAheadTo(page, 'Week ' + week + ' ', '#recap');
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+  }
+  await pickPrice(page, '#sat-price', price);
+  await playOfficeWeek(page);
+  const g = await saved(page);
+  if (g.world.week !== week || !g.verdict) throw new Error('Expected the final paper in week ' + week);
+  delete g.resultsDue;
+  return g;
+}
+async function readPlaytestFinal(page, g) {
+  await page.evaluate(s => { localStorage.clear(); localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); }, g);
+  await page.reload();
+  await page.raw.click('#load-game');
+  await page.raw.click('#save-poster button:has-text("Read the final paper")');
+  await page.raw.waitForSelector(g.resultsDue ? '#results-books' : '.verdict');
+}
+
 async function buildLoop(page) {
   await page.waitForSelector('#build-loop, #book-main, #loop-card.builder, #call-book-all', { timeout: 60000 });
   // A week that opens on the call (BACKLOG 78): "Book every bout myself" starts the build, as "Book the main event" did.
@@ -32204,6 +32234,24 @@ async function webkitOffice(browser) {
     check(after.world.week === 23 && weeks.every(r => r.cashAfter > r.cashBefore)
       && recap.includes('Cash $' + cash + ' covers less than eight weeks of recent costs.') && !errors.length,
       'Play ahead stops at week 24 and explains the cost of another eight weeks after two gains ' + recap);
+    await ctx.close();
+  }
+
+  // 1282. At the end of Road to December the verdict replaces the countdown, with Goals still at hand.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const g = await playtestFinal(page, 'road-to-december', 'easy', 105, 51, 175);
+    for (const won of [false, true]) {
+      g.verdict.won = won;
+      g.verdict.goals.find(x => x.id === 'blowoff').met = won;
+      await readPlaytestFinal(page, g);
+      const label = await wordsAt(page, '#goals-open [data-stat="countdown"]');
+      await page.raw.click('#goals-open');
+      await page.raw.waitForSelector('#campaign-goals[open] .goal');
+      check(label === (won ? 'Won' : 'Lost') && !errors.length, 'The last Classic shows the result and still opens Goals ' + label);
+      await page.keyboard.press('Escape');
+    }
     await ctx.close();
   }
 

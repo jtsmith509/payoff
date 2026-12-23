@@ -4881,6 +4881,7 @@ function frameBrand(): FrameBrand {
 }
 /** The scenario's countdown on the top bar (D121): the Bids' answer, the station's or the visitor's next date, the belt's, or the Classic. */
 function countdown(): FrameFacts['countdown'] {
+  if (game!.verdict && !scorecard()) return { id: 'mast-result', label: game!.verdict.won ? 'Won' : 'Lost', weeks: 0 };
   const w = game!.world;
   const to = (id: string, next: { label: string; week: number }) => ({ id, label: next.label, weeks: Math.max(0, next.week - w.week) });
   // The First Champion counts to its next Saturday for the belt (D168), not to a Classic past the run's end.
