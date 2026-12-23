@@ -1342,6 +1342,8 @@ The owner asked how much the two wrestlers' styles and numbers affect their heat
 
 ### 129. Writing that repeats, falls flat or reads oddly (raised 2026-12-23)
 
+**Reopened** 2026-12-23. After playing with the new writing, the owner says it's better but "still feeling very mechanical, wooden, rote and formulaic." [Writing that knows the story](writing/VOICE-PLAN.md) has the causes, eight real weeks before and after, and a five-step plan. The owner approved it the same day, in the voice of its samples. Step 1 is [Q61](queue/Q61-stop-the-repeats.md) (Version 320, I453).
+
 **Status:** the line-picking fix shipped in [Q9](queue/Q9-no-repeats.md) (Version 283, I416). The 60 new pools had no premature style repeats. The lists still share sentences, and 65% of wrestlers share at least one program line. The owner chose Gemini from the blind trial on 2026-12-23. [Its twenty pieces](writing/SET-1.txt) are kept, and two briefs ask for the rest: [sixty bios](writing/FULL-BIOS-BRIEF.md) and [eighty Courier stories](writing/FULL-COURIER-BRIEF.md). Q33 (Version 300, I433) rests a column for 52 weeks and varies the monthly Saturday advice with the last house and rating.
 
 The owner's playtest: "it is clear that we need a lot of help writing. Our stories are repetitive, and some are bland, and some are weird." Wrestler bios repeat too.
@@ -1380,7 +1382,7 @@ The owner, on the page after a week is run: "This page, especially its layout, a
 
 ### 132. Pick wrestlers from a wall of faces (raised 2026-12-23)
 
-**Status:** shipped in [Q21](queue/Q21-face-wall.md) (Version 292, I425). The owner approved the sketch on 2026-12-23.
+**Status:** shipped in [Q21](queue/Q21-face-wall.md) (Version 292, I425). The owner approved the sketch on 2026-12-23. Version 318 (I451) adds the pair's heat, which the owner missed on the wall.
 
 The owner, on the Cards screen's Pick wrestlers tab: "This 'Pick Wrestlers' screen should show your wrestlers' portraits in a grid like classic Street Fighter. When you click on a face, it should show you stats about that wrestler. Once you select them, you click on a second wrestler, and that shows a proposed matchup between the two."
 
@@ -1508,9 +1510,9 @@ The owner, on the roster's averages (Opening, Current, Change): "This Opening an
 
 ### 139. A living talent market, and a share of the gate you set (raised 2026-12-23)
 
-**Status:** release 1 is built for Version 295, pending review (I428, [Q24](queue/Q24-living-market.md) and [Q25](queue/Q25-living-market-page.md)). New Promotion Mode careers have a living market and names that draw. [Measurements](MARKET-REPORT.md) and [the page report](queue/reports/Q25.md) cover the owner's [approved design](superpowers/specs/2026-12-23-talent-market-design.md). This item takes over the wider market in 88.
+**Status:** release 1 shipped in Version 295 (I428, [Q24](queue/Q24-living-market.md) and [Q25](queue/Q25-living-market-page.md)). New Promotion Mode careers have a living market and names that draw. [Measurements](MARKET-REPORT.md) and [the page report](queue/reports/Q25.md) cover the owner's [approved design](superpowers/specs/2026-12-23-talent-market-design.md). This item takes over the wider market in 88.
 
-**Open:** release 2 lets the player set the wrestlers' share of the gate. [Q50](queue/Q50-gate-share.md) and [Q51](queue/Q51-gate-share-page.md) follow [the Version 296 plan](superpowers/plans/2026-12-23-gate-share.md) once release 1 is in.
+**Open:** release 2 lets the player set the wrestlers' share of the gate. [Q50](queue/Q50-gate-share.md) and [Q51](queue/Q51-gate-share-page.md) follow [the Version 296 plan](superpowers/plans/2026-12-23-gate-share.md).
 
 **What the owner asked for**
 - Hiring and firing from day 1.
@@ -1808,7 +1810,7 @@ In [the playtest](queue/reports/play-299.md), a feud plan called for a disqualif
 
 ### 153. The plan said December, the card said November (raised 2026-12-23, from the Version 313 playtest)
 
-**Status:** the two High findings below are fixed in Version 314 (I447). The quiet weeks stay open under 123 and 133.
+**Status:** the two High findings below are fixed in Version 314 (I447), now live. The quiet weeks stay open under 123 and 133.
 
 [The playtest](queue/reports/play-313.md) finished three careers on Version 313. The planned disqualification now runs (152). Two High problems came up twice each:
 
@@ -1825,7 +1827,7 @@ The living market adds 16 to 19% to a week, just over its limit, and the TV offe
 
 ### 155. Matchups as a face-off, not a table (raised 2026-12-23)
 
-**Status:** [a sketch](../design/matchups/matchups.html) is ready for the owner to approve. Nothing is built.
+**Status:** the owner approved [the sketch](../design/matchups/matchups.html) on 2026-12-23. Queued as [Q60](queue/Q60-matchups-face-off.md) (Version 319).
 
 The owner, on the Cards screen: "The Matchups Page needs the same UI/UX improvements as the Pick Wrestlers page, with showing the two portraits larger, details about the match, etc. Again, I like this experience better than the table/spreadsheet."
 
@@ -1836,7 +1838,7 @@ The sketch:
 - It opens on the plan that is due, or on the booker's pick. The step before the table, "The booker's pairing" or "Choose another matchup", goes away.
 - Under it, every other match is a tile with both faces, the rating and the heat. Tags mark the booker's pick, the best match on paper, the hottest feud and a feud that can end tonight. A "!" marks a warning.
 - Best rating or Most heat sets the order. Feuds only and Hide warnings narrow the list.
-- The numbers are the forecast the table uses today. Champion still shows no ratings and no booker's pick.
+- The numbers are the forecast the table uses today. Champion still shows no ratings and no heat forecast.
 
 Related: the owner also wants to see whether the broadcast offers' cards can be used elsewhere (135).
 
