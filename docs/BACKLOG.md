@@ -1342,7 +1342,7 @@ The owner asked how much the two wrestlers' styles and numbers affect their heat
 
 **Reopened** 2026-12-23. After playing with the new writing, the owner says it's better but "still feeling very mechanical, wooden, rote and formulaic." [Writing that knows the story](writing/VOICE-PLAN.md) has the causes, eight real weeks before and after, and a five-step plan. The owner approved it the same day, in the voice of its samples. Step 1 is [Q61](queue/Q61-stop-the-repeats.md) (Version 320, I453).
 
-**Status:** the line-picking fix shipped in [Q9](queue/Q9-no-repeats.md) (Version 283, I416). The 60 new pools had no premature style repeats. The lists still share sentences, and 65% of wrestlers share at least one program line. The owner chose Gemini from the blind trial on 2026-12-23. [Its twenty pieces](writing/SET-1.txt) are kept, and two briefs ask for the rest: [sixty bios](writing/FULL-BIOS-BRIEF.md) and [eighty Courier stories](writing/FULL-COURIER-BRIEF.md). Q33 (Version 300, I433) rests a column for 52 weeks and varies the monthly Saturday advice with the last house and rating.
+**Status:** Step 1 of the writing plan is built in Q61 (Version 320, I453). Each career draws fresh eligible stories in its own order. The booker rests a wording for eight weeks and checks the last two houses. The paper shortens repeat mentions and prints only reactions it can explain. The line-picking fix shipped in [Q9](queue/Q9-no-repeats.md) (Version 283, I416). The 60 new pools had no premature style repeats. The lists still share sentences, and 65% of wrestlers share at least one program line. The owner chose Gemini from the blind trial on 2026-12-23. [Its twenty pieces](writing/SET-1.txt) are kept, and two briefs ask for the rest: [sixty bios](writing/FULL-BIOS-BRIEF.md) and [eighty Courier stories](writing/FULL-COURIER-BRIEF.md). Q33 (Version 300, I433) rests a column for 52 weeks and varies the monthly Saturday advice with the last house and rating.
 
 The owner's playtest: "it is clear that we need a lot of help writing. Our stories are repetitive, and some are bland, and some are weird." Wrestler bios repeat too.
 
@@ -1357,7 +1357,7 @@ The owner's playtest: "it is clear that we need a lot of help writing. Our stori
 
 **So far** (2026-12-23): edited and kept are all [sixty bios](writing/BIOS.txt), [eighty stories](writing/COURIER.txt), and [the five halls' pages and twenty new trades](writing/HALLS-AND-TRADES.txt). The owner flagged the halls' pages, and [the character study](CHARACTER-DISTANCE-REPORT.md) says the trades would halve the near-twins. [Q17](queue/Q17-new-writing.md) put all of it in the game (Version 291, I424).
 
-**Open:** later voices for the paper are in 117 (Reviews 32 and 40). Q33 keeps the same story list.
+**Open:** Give the paper a memory in step 2. The story list is unchanged. Later voices for the paper are in 117 (Reviews 32 and 40).
 
 ### 130. A results page you can act on (raised 2026-12-23)
 
