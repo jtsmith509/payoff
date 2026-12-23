@@ -2,7 +2,7 @@
  * Save checks (I111): a damaged save is turned away with a reason, never crashing the page; a whole one loads.
  */
 import { describe, expect, it } from 'vitest';
-import { NEW_GAME, PROMOTION } from '../src/scenarios';
+import { NEW_GAME, PROMOTION, ROAD } from '../src/scenarios';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import { DEFAULT_HOOKS, careerOpening, tick, worldHash, ENGINE_VERSION, ROAD_TO_DECEMBER, RULESET_VERSION, STANDARD_SCENARIO, startRoadToDecember } from '@payoff/engine';
 import { checkBuild, checkSave, describer, saveText, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, hallRateOf, hallsKnown, rulesProblem, winOverOf, saveInfo, settledKnown, settledTuneOf } from '../src/save';
@@ -14,6 +14,8 @@ const report = { week: 40, label: 'Year 1 · Oct, week 1', nights: [{ day: 'Mon'
 /** A whole unsaved edit of the cards. */
 const cardsVal = { loop: { id: 'c1', kind: 'loop', matches: [{ id: 'm1', wrestlers: ['a', 'b'], plannedWinner: 'a', finish: 'clean', minutes: null }] } };
 const whole = () => JSON.parse(JSON.stringify({ v: 2, engine: ENGINE_VERSION, world, scenario, answers: {}, answersWeek: world.week + 1, reports: [report], verdict: null, draft: null }));
+// A world on personal pay must actually have contracts for its roster.
+const paid = () => ({ ...whole(), world: JSON.parse(JSON.stringify(ROAD.start(2, C, undefined, { economy: { version: 1 } }).world)) });
 
 describe('checking a save', () => {
   it('keeps a first Office reading, and leaves an older or damaged comparison for the next Office to start', () => {
@@ -68,7 +70,7 @@ describe('checking a save', () => {
     expect(checkSave({ ...r, officeOpen: undefined }, id)).not.toHaveProperty('heldCards');
   });
   it('opens both economies from before the walk without granting new rules to an old fingerprint', () => {
-    const r = whole();
+    const r = paid();
     r.engine = r.world.identity.engineVersion = '0.69.3';
     r.world.identity.constantsHash = '99408f5a38e9723b240788aa6605c141249971d8307ef23e61347930fec240a3';
     const now = { ...id, compatible: COMPATIBLE_ENGINES };
@@ -127,7 +129,7 @@ describe('checking a save', () => {
     expect((checkSave(r, id) as { draft: unknown }).draft).toEqual({ key: 'cards', week, value });
   });
   it('keeps held edits, promo rows and an unfinished build only while this week’s Office is reopened', () => {
-    const r = whole(), week = r.answersWeek;
+    const r = paid(), week = r.answersWeek;
     r.world.economy = { version: 2 };
     r.officeOpen = week;
     r.draft = { key: 'owner', week, value: { price: 200, hire: 'x', release: 'y', production: 0, promotion: 0 } };
