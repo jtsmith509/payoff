@@ -30938,11 +30938,11 @@ async function webkitOffice(browser) {
       await page.click('#delegate-run');
       await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     }
-    // Reading a living career's save copies its opening cast, a Map, once.
+    // Reading a living career's save checks its fingerprint, which writes the whole save out once.
     const counted = () => page.evaluate(() => {
-      const copy = window.structuredClone;
+      const write = JSON.stringify;
       window.__reads = 0;
-      window.structuredClone = (v, o) => { if (v instanceof Map) window.__reads++; return copy(v, o); };
+      JSON.stringify = (...args) => { const text = write(...args); if (text?.length > 50000) window.__reads++; return text; };
     });
     const press = sel => page.evaluate(s => { window.__reads = 0; const t = Date.now(); document.querySelector(s).click(); return { reads: window.__reads, ms: Date.now() - t }; }, sel);
     await counted();
