@@ -60,6 +60,25 @@ export function stipOptions(kind: CardKind, slot: BoutPlan, rules: FinishRules |
   })];
 }
 
+const RULE_WORDS: Readonly<Record<StipulationKind, string>> = { falls: 'two out of three falls', nodq: 'no disqualification rule', cage: 'steel cage', llt: 'loser leaves town rule' };
+
+/**
+ * A planned finish written onto a booked bout (I446): the plan's finish stands. A stipulation that turns it away comes
+ * off, named in `off`, as does one only a blowoff carries when the bout no longer ends the feud. A falls bout keeps a
+ * score that fits.
+ */
+export function planFits(m: Pick<MatchBooking, 'stip' | 'falls'>, finish: FinishType, ends: boolean): { stip?: StipulationKind; falls?: FallScore; off?: string } {
+  if (!m.stip) return {};
+  if (finishBar(m.stip, finish) || (STIPULATION_RULES[m.stip].blowoffOnly && !ends)) return { off: RULE_WORDS[m.stip] };
+  return m.stip === 'falls' ? { stip: 'falls', falls: scoreFor(finish, m.falls === '1-1' ? undefined : m.falls) } : { stip: m.stip };
+}
+
+/** The call's line when the player's plan took the booker's stipulation off, or null. */
+export function planStipNote(m: MatchBooking, finish: FinishType, booker: string): string | null {
+  const { off } = planFits(m, finish, m.blowoff === true);
+  return off ? `Your plan ends this one ${finish === 'dq' ? 'by disqualification' : 'in a draw'}, so ${booker}'s ${off} is off.` : null;
+}
+
 /**
  * The guided main event's slot (K2; the mobile playtest, High 02): the booker's pairing with his format as he proposed it,
  * the stipulation, its fall score and the length, and the winner and finish left to the player. A stipulation left unset
@@ -73,10 +92,15 @@ export function guideSlot(m: MatchBooking): BoutPlan {
 
 /**
  * The call's slot (BACKLOG 78): the booker's main event as the guided slot keeps it, with his planned blowoff marked his,
- * and, when the main event is the player's own plan, its winner and finish already chosen.
+ * and, when the main event is the player's own plan, its winner and finish already chosen. The plan's finish takes off a
+ * stipulation that bars it, and a planned draw the blowoff, so the call always opens on a match that can run (I446).
  */
 export function callSlot(m: MatchBooking, plan: { winner: string; finish: FinishType } | null): BoutPlan {
-  return { ...guideSlot(m), ...(m.blowoff ? { blowoff: true, blowoffBy: 'booker' as const } : {}), ...(plan ? { plannedWinner: plan.winner, finish: plan.finish } : {}) };
+  const his = guideSlot(m);
+  const ends = m.blowoff && plan?.finish !== 'draw' ? { blowoff: true, blowoffBy: 'booker' as const } : {};
+  if (!plan) return { ...his, ...ends };
+  const { stip, falls } = planFits(m, plan.finish, m.blowoff === true);
+  return { ...(m.stip && !stip ? noStip(his) : his), ...(falls ? { falls } : {}), ...ends, plannedWinner: plan.winner, finish: plan.finish };
 }
 
 /**
