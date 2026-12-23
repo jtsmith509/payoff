@@ -1,0 +1,111 @@
+Five halls and twenty trades, written for docs/writing/HALLS-AND-JOBS-BRIEF.md and edited. Fill-ins in the trades: {He} {he} {him} {his} {himself}.
+
+HALL 1 · Port Quinlan Memorial Hall
+Caption: Home office and war memorial, with its marquee hung over Water Street.
+Stop: Home office, Mondays and big Saturdays.
+The room: Built as a war memorial sized for prizefights, the hall hosts civic speeches on quiet nights. The crew has to wheel out the choir risers and the oak lectern before the ring posts go down. The balcony hangs right out over the ring, and its front row looks straight down onto the canvas. Harbor salt drifts through the high vents, and a tugboat's low horn carries inside whenever the street doors open.
+Backstage: The freight lift sticks halfway up whenever two trunks ride together. Send the ring canvas first, and haul each wrestler's bag up the back stair instead. Prop the gate with the wooden doorstop.
+
+HALL 2 · Millbrook Armory
+Caption: Two red brick castle towers and a stone arch over the doors.
+Stop: Tuesdays on the National Guard drill floor.
+The room: The National Guard drills here all week. Every Tuesday afternoon, the crew wheels the folding cots and supply crates into the side bay and lays heavy mats beneath the ring posts to spare the wooden drill floor. Folding chairs line up in straight rows under the high steel truss. From the back seats, a wrestler looks small under all that ironwork. The air smells of floor wax and gun oil, and every dropped chair rings off the rafters.
+Backstage: The armory sergeant locks the main doors at eleven sharp, finished or not. Start stripping the canvas the minute the final bell rings, or our gear sleeps on the drill floor till morning.
+
+HALL 3 · Fairview Sports Arena
+Caption: A half-round wartime hut, its letter board still advertising Sunday skating.
+Stop: Wednesdays at the Route 9 roller rink.
+The room: Built from war surplus, the room runs as a roller rink six nights a week. Each Wednesday, the crew unbolts the rink rail and wheels the skate racks against the curved metal wall so the ring can take the center. From the back seats, you smell old skate leather and hot popcorn butter. Whenever a freight truck rolls past on Route 9, the metal ceiling hums right along with the bell.
+Backstage: Keep the rink rail bolts in the coffee tin behind the organ booth. Lose one and the owner bills us for a fresh panel before Thursday's skaters arrive.
+
+HALL 4 · Cedar Falls Legion Hall
+Caption: The veterans' low hall, its flag on a pole by the walk.
+Stop: Thursdays at the veterans' post on Main.
+The room: The veterans' post built this room for lodge meetings, dances, and weekly bingo. Before bell time, the steward folds the card tables and stows the bingo cage behind the coat rack so the ring fits. The ceiling sits low, and the ringside rows press close against the apron. In the cheap seats you smell draft beer and cigars from the back room, and hear the steady clink of glasses.
+Backstage: The hanging ceiling lamps drop too low over the ring. Every Thursday the crew has to loop each brass chain over an iron hook so a wrestler never takes a bulb to the skull.
+
+HALL 5 · Lone Pine Grange Hall
+Caption: Plain boards and a chimney, standing in the fields off County Road 4.
+Stop: Fridays, the smallest room on the circuit.
+The room: Farmers built this timber hall for county suppers and seed meetings. Each Friday, the crew hauls out the long supper tables and clears the grain scales to squeeze our ring into the middle. Everyone sits on wooden benches instead of chairs. From the back bench, you hear the floorboards groan under every step. The room smells of dry pine and chimney soot, and of hickory smoke once the corner stove is lit in October.
+Backstage: There is no dressing room, only the pantry. Every Friday the crew hangs a canvas sheet over the doorway and shifts the flour bin so a wrestler has room to lace up.
+
+Trade 1
+Label: Former municipal pool lifeguard
+Line: {He} pulled panicked swimmers from deep water, which taught {him} to stay calm when hands close round {his} neck.
+
+Trade 2
+Label: Night shift bread baker
+Line: Before dawn, {he} hauled heavy bread pans from blazing ovens, and both palms are still callused from it.
+
+Trade 3
+Label: Former bank teller
+Line: Behind brass bars, {he} counted cash, and {he} still spots a phony bill by touch in dim light.
+
+Trade 4
+Label: Once rolled factory cigars
+Line: Rolling dry tobacco leaf at a long factory bench left {him} with brown fingertips and unhurried hands.
+
+Trade 5
+Label: Ran a roadside gas pump
+Line: Pumping ethyl and wiping oil dipsticks in all weather gave {him} raw knuckles and an ear for knocking engines.
+
+Trade 6
+Label: Hospital night ward aide
+Line: {He} walked silent hospital wards after midnight, lifting heavy patients alone and learning never to flinch at loud groans.
+
+Trade 7
+Label: Hardware store clerk
+Line: Years of matching brass screws and cutting hemp rope taught {him} to judge an inch without touching a ruler.
+
+Trade 8
+Label: Once built picture frames
+Line: Mitering oak molding and tapping small brads taught {him} to spot a crooked portrait the second {he} walks in.
+
+Trade 9
+Label: Former streetcar fare conductor
+Line: On swaying trolleys, {he} punched transfers and made change, and still has the sea legs though the line has closed.
+
+Trade 10
+Label: Record shop booth clerk
+Line: Every afternoon {he} slid shellac records into listening booths, and {he} still hums half the dance bands of the forties.
+
+Trade 11
+Label: Late night radio announcer
+Line: Alone in a glass booth, {he} read the midnight weather and taught {himself} to fill dead air without blinking.
+
+Trade 12
+Label: Once repaired office typewriters
+Line: {He} straightened twisted typebars and set carriage springs, and can still mend almost anything with a bent paper clip.
+
+Trade 13
+Label: Former kennel hand
+Line: Three seasons bathing muddy hounds and breaking up yard fights left {him} unfazed by bared teeth and loud barking.
+
+Trade 14
+Label: Sold railroad depot tickets
+Line: From a depot grille, {he} stamped pasteboard tickets, and {he} still recites branch line timetables by heart.
+
+Trade 15
+Label: Once engraved silver spoons
+Line: With a steel burin, {he} carved initials into silver spoons and still writes grocery lists in neat slanted script.
+
+Trade 16
+Label: Mopped office lobbies overnight
+Line: After midnight, {he} swung heavy wet mops across marble floors, building strong shoulders and a grudge against muddy boots.
+
+Trade 17
+Label: Pawnshop clerk
+Line: For two winters {he} tagged pledged trumpets and fur coats, learning fast when a desperate story is pure invention.
+
+Trade 18
+Label: Tended a country cemetery
+Line: {He} trimmed grass around leaning granite headstones, picking up a quiet manner that spooks chatty strangers.
+
+Trade 19
+Label: Former backroom taxidermist
+Line: In a back workshop, {he} cured pelts and mounted antlers, and no smell or stiff company bothers {him} now.
+
+Trade 20
+Label: Night telegraph clerk
+Line: All night {he} worked a brass telegraph key, and {his} fingers still drum dots and dashes on every tabletop.

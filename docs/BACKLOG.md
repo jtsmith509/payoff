@@ -1351,9 +1351,9 @@ The owner's playtest: "it is clear that we need a lot of help writing. Our stori
 
 **How many:** measured on Q9's branch. In 60 opening pools of 28, a style never had more than 15 brawlers, 9 of any other style or 6 masks. The set covers that without a repeat, plus two bios for newcomers in each unmasked style. Over 832 booker weeks, 47% of road stories were steals and 45% disqualifications. In 60% the same two had headlined the week before. The full set has 33 steals, 30 disqualifications, 19 clean wins and 8 draws, and picking the true one that has waited longest should bring each back about once a year.
 
-**So far** (2026-12-23): Batches 1 and 2 of both are edited and kept, [forty bios](writing/BIOS.txt) and [forty stories](writing/COURIER.txt). [Q17](queue/Q17-new-writing.md) puts them in the game (Version 291, I424). [A third brief](writing/HALLS-AND-JOBS-BRIEF.md) covers the five halls' write-ups, which the owner flagged, and the twenty new trades that [the character study](CHARACTER-DISTANCE-REPORT.md) says would halve the near-twins.
+**So far** (2026-12-23): edited and kept are all [sixty bios](writing/BIOS.txt), [sixty of the eighty stories](writing/COURIER.txt), and [the five halls' pages and twenty new trades](writing/HALLS-AND-TRADES.txt). The owner flagged the halls' pages, and [the character study](CHARACTER-DISTANCE-REPORT.md) says the trades would halve the near-twins. [Q17](queue/Q17-new-writing.md) puts all of it in the game (Version 291, I424).
 
-**Open:** twenty more bios, forty more stories, the halls and the trades. Later voices for the paper are in 117 (Reviews 32 and 40).
+**Open:** [the last twenty stories](writing/NEXT-BATCHES.md). Later voices for the paper are in 117 (Reviews 32 and 40).
 
 ### 130. A results page you can act on (raised 2026-12-23)
 
@@ -1393,6 +1393,31 @@ Today the tab is two pick lists of names, with a box to hide matchups that carry
 **My calls:** the wall replaces both pick lists. It never hides anyone, so Hide matchups with warnings leaves this tab and the warning is given in the face-off. Each level shows only what it shows now: on Hard there's no rating on the faces and no booker's choice. In a mixed game the wall has men and women in two groups, and the first pick darkens the other group. The arrow keys move around the wall.
 
 **Open:** nothing.
+
+### 133. Make the broadcast pick a real choice (raised 2026-12-23)
+
+**Status:** three directions are with the owner. Nothing is designed yet.
+
+The owner, on the Broadcast Pick for Channel 6: "This needs a UI/UX/gameplay redesign. At the moment, I just pick the highest rated match, and the highest rated talker, maybe tweaking for facts and circumstances if glaring. There's no sense of choice or tradeoff, no big upside, no busts. It's just kind of rote. It needs a complete redesign in how it works, both visually and within the game."
+
+**Why it's rote** (`packages/engine/src/sim/tv.ts` and [the TV report](TV-REPORT.md)):
+
+- *Everything points the same way.* A better match and a better talker always raise the one number on the page.
+- *An interview can't flop or catch fire.* It's worked out from Talk and charisma alone. Only the match varies on the night.
+- *The cost is out of sight.* Tuesday's broadcast does nothing for that Saturday's house. Giving a match away hurts the same pairing one and two weeks later.
+- *Little is at stake.* In the last test (100 territories, engine 0.32.2), the best way of using television beat the worst by about $8,500 over 25 broadcasts, in territories finishing with about $120,000. The home hall was sold out on over 90% of nights, so a match given away hardly shows at the gate.
+
+**Three directions:**
+
+1. *Three offers.* Each week the desk holds three ways to use the half-hour, each somebody's idea and each good for something different: win the audience by giving away a match people would pay for, sell Saturday with a challenge that lands or falls flat, or take a chance on somebody who may die on the air or come out a star. The names can be swapped. About half a minute a week. **Recommended,** with a live moment from the second on some nights.
+2. *Run it live.* The player directs the show piece by piece while a dial shows who's still watching. The most drama, the most time each week, and the hardest to keep fresh.
+3. *Build a story over weeks.* Put somebody's story on the air, and each week keep building it or cash it in at a paid show. Holding on pays more and risks more.
+
+With any of them, Tuesday's broadcast has to move that Saturday's house, and the results have to show who broke out and who bombed. Numbers come from testing.
+
+**Related:** 82 (the production screen, the network's notes, and "stars that make it on TV should get a noticeable bump"), 80 (the two announcers) and 58 (Channel 6's numbers).
+
+**Open:** which direction.
 
 ## Long term
 
