@@ -579,6 +579,70 @@ Each row is one 100-seed run. The first group has no lift. The second adds the 1
 - **0.04 was the strongest cost to hold every band on both sets.** At 0.05, folds passed 20 on both.
 - **Promo weeks had to build.** Before that rule a promo week counted as a zero-star match, and blowoffs came in 1.5–2% cooler. With it the gap is 0.2–0.3%.
 
+## Step 5: the night decides
+
+Step 5 makes a booked time a plan (I411, `nightRules: 'night-v1'`, new careers only). Each match in each town gets one roll. It sets how well the match rates and how long it runs. A full house helps the roll. A thin house hurts it, and so does following a hot match. No DQ and cage swing wider around the same average.
+
+**The tuned numbers.** All are in `NIGHT` in `packages/engine/src/match/night.ts`.
+
+- *Rating.* The roll moves an average match's quality by 19% at one standard deviation before skill narrows it, and the bad side runs up to 40% deeper for unskilled wrestlers. On 8% of nights the roll is 3.75 times as wide.
+- *Length.* The same roll moves the length by 27% of the booking at one standard deviation, and by half as much again under two out of three falls. One match in six goes the other way: short and hot, or long and dragging. No match runs under half its booking or over one and a half times it.
+- *Gambles.* No DQ and cage swing 1.5 times as wide.
+- *The house and the match before.* A house 95% full or more adds 0.35 to the roll. One under 40% full takes 0.35 away, and so does following a match that tore the house down. The average push, −0.085, is taken back out.
+
+These figures cover 300 seeds of 5 years each way: `pnpm exec tsx packages/cli/src/sameness-harness.ts rotate|night 1-300 5`. "Today" is Version 277. The numbers were chosen on seeds 1–20. They measure the booker's own cards, not a player's.
+
+| Measure | Today | Target | Result |
+|---|---:|---|---:|
+| Matches within 3 minutes of the booking | 100% | about 7 in 10 | 71.6% |
+| Matches 6 or more minutes off | 0 | about 1 in 10 | 12.2% |
+| Gap between a match's shortest and longest town in a week | 0 | about 8 minutes | **6.7 minutes** |
+| Most common weeknight main event length | 20 minutes, 49.9% | none above 20% | 10 minutes, 10.3% |
+| The night moves the true rating half a star or more | — | about 10%, neither way more than twice the other | 10.0%: 4.7% up, 5.2% down |
+| The night moves it a full star or more | — | about 1 in 50 | 1 in 54 |
+| No DQ and cage moved half a star or more | — | about 3 in 10 | 35.9% |
+| Every other match moved half a star or more | — | about 1 in 10 | 9.8% |
+| Results inside the booker's forecast range | 77.1% | about 80% (75–85%) | 76.7% |
+| A card booked a quarter star better a match comes out ahead | 100% | at least 95% | 99.5% |
+
+The town gap is the one miss. More swing in length would close it, but matches 6 or more minutes off would rise further past 1 in 10.
+
+The limits, which win over the targets if they conflict:
+
+| Limit | Today | Result | Band |
+|---|---:|---:|---|
+| Breakouts per year | 1.12 | 1.12 | 0.7–1.4 |
+| Fades outside the top third per year | 0.53 | 0.52 | 0.5–1.4 |
+| Opening leader still first at year end | 36.4% | 35.4% | 30–45% |
+| Mean Spearman ρ, week 1 to 52 | 0.711 | 0.714 | 0.6–0.8 |
+| Average match, stars | 2.071 | 2.069 (−0.1%) | within 2% |
+| Average weeknight match, every town, seeds 1–100 | 2.058 | 2.052 (−0.3%) | within 2% |
+| Average Star Power per roster week | 293.5 | 293.8 (+0.1%) | within 5% |
+| Attendance per show | 1,358 | 1,342 (−1.2%) | within 5% |
+| Gate per show | $2,689 | $2,719 (+1.1%) | within 5% |
+| Median closing cash | $227,786 | $233,724 (+2.6%) | within 10% |
+| Folds in 300 seeds | 52 | 52 | at most 60 |
+
+**Step 4's weeknight average reads lower than it is.** It counts each match's last town of the week. Last towns draw thinner houses, and here that costs them stars, so that measure falls 2.3%. Every town together is the row above.
+
+**The star targets are met, so step 2 closes with this step.** Step 2 was to give nights a long tail of ratings: a tenth of matches now move half a star, and one in 54 moves a full star.
+
+### The trials
+
+Each row is 20 seeds of 5 years, `night` rules except the first.
+
+| Rating spread | Length spread | Gamble | Wide nights | Within 3 min | 6+ off | Town gap | Half star up / down | Full star | Gambles moved | Breakouts |
+|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|
+| none (today) | — | — | — | 100% | 0 | 0 | — | — | — | 1.11 |
+| 0.18 | 0.27 | 1.75 | 8% at 3.75× | 72.5% | 11.9% | 6.6 | 4.3% / 5.0% | 1.8% | 43.1% | 1.23 |
+| 0.18 | 0.25 | 1.75 | 10% at 3× | 74.6% | 10.6% | 6.4 | 4.3% / 4.9% | 1.5% | 41.3% | 1.16 |
+| 0.20 | 0.29 | 1.6 | 8% at 3× | 70.2% | 13.1% | 6.9 | 4.9% / 5.4% | 1.5% | 41.3% | 1.23 |
+| **0.19** | **0.27** | **1.5** | **8% at 3.75×** | **72.1%** | **12.1%** | **6.7** | **4.7% / 5.2%** | **1.9%** | **35.9%** | **1.36** |
+| 0.19 | 0.27 | 1.3 | 8% at 3.75× | 72.2% | 12.1% | 6.7 | 4.6% / 5.1% | 1.9% | 29.2% | 1.33 |
+
+- **The gamble settled at 1.5, not the design's "about twice as wide".** At 1.75, 4 in 10 cage and No DQ matches moved half a star. At 1.3 the share is nearer 3 in 10, but the difference from an ordinary match is harder to feel.
+- **Breakouts held without help.** `SURPRISE_SHARE`, the brake on how far a surprise moves Star Power, stays at 1. Twenty seeds read high; 300 seeds give 1.12, the same as today.
+
 ## Files from the original study
 
 - `world.ts`: the sandbox new game.

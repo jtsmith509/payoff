@@ -172,3 +172,43 @@ describe('the rotate loop mode (I410)', () => {
     }
   });
 });
+
+describe('the night mode (I411)', () => {
+  it('adds the night’s rules on top of the rotate loop, and only there', () => {
+    const night = sandbox(3, 'night', c);
+    expect([night.nightRules, night.repeatRules, night.starPowerRules]).toEqual(['night-v1', 'rotate-v1', 'walk-v1']);
+    expect(sandbox(3, 'rotate', c)).not.toHaveProperty('nightRules');
+  });
+
+  // Recorded on Node 22 (.nvmrc) only; the other runtime differs in the last bits, as above.
+  it.skipIf(!process.versions.node.startsWith('22.'))('records seed 3 with the night’s rules for a year', () => {
+    let world = sandbox(3, 'night', c);
+    const history = [];
+    for (let week = 1; week <= 52; week++) {
+      const result = tick(world, { constants: c, hooks: DEFAULT_HOOKS });
+      world = result.world;
+      history.push([result.events.flatMap(e => (e.type === 'match_result' ? [[e.payload.minutes, e.payload.starsRaw]] : [])), world.promotion!.roster.map(id => world.wrestlers[id]!.starPower)]);
+    }
+    expect(sha256Hex(JSON.stringify(history))).toBe('6aa8ff23a92c4d4423687b85eb102da1964f22e2974fbae8056befadaa244b6e');
+  });
+
+  it('measures the night’s lengths and stars, and today’s column with the same code', () => {
+    const today = report([measureSeed(3, 'rotate', c, 1)]).night, r = report([measureSeed(3, 'night', c, 1)]).night;
+    // Without the rules every match runs as booked and nothing rolls.
+    expect(today).toMatchObject({ within3: 1, sixOff: 0, townGap: 0, up: null, down: null, full: null, gamble: null, plain: null, pushMean: null });
+    expect(r.within3).toBeGreaterThan(0.5);
+    expect(r.within3).toBeLessThan(1);
+    expect(r.sixOff).toBeGreaterThan(0);
+    expect(r.townGap).toBeGreaterThan(2);
+    expect(Object.values(r.mainLengths).reduce((a, x) => a + x, 0)).toBeCloseTo(1, 10);
+    for (const k of ['up', 'down', 'full', 'gamble', 'plain'] as const) { expect(r[k]).toBeGreaterThanOrEqual(0); expect(r[k]).toBeLessThan(1); }
+    for (const x of [today, r]) {
+      expect(x.stars).toBeGreaterThan(0.5);
+      // The weeknight average in every town. `loopStars` reads each match's last town, which draws the thinner houses.
+      expect(x.loopStars).toBeGreaterThan(0.5);
+      expect(x.loopStars).toBeLessThan(x.stars * 1.2);
+      expect(x.covered).toBeGreaterThan(0.5);
+      expect(x.betterWeek).toBeGreaterThan(0.5);
+    }
+  });
+});

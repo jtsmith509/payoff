@@ -120,13 +120,15 @@ export interface StartOptions {
   readonly starPowerRules?: World['starPowerRules'];
   /** The rotate loop (I410): a weeknight repeat costs and a fresh pairing lifts, on the same draft openings. */
   readonly repeatRules?: World['repeatRules'];
+  /** The night decides (I411): one roll per match per town sets its length and its rating, on the same draft openings. */
+  readonly nightRules?: World['nightRules'];
 }
 
 /** The identity a run is set up with on this build. */
 export const runIdentity = (seed: number, c: Constants) => ({ seed, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(c) });
 
 /** The bars a new game is judged on: a new game starts under the hall rules (D198), the admission rules (D199), the finishes rules (D207), the feud rules (D209), the promo rules (D211) and the promo ends (D218), so its goals are theirs (I276); the move rules are parked (D203). */
-export const NEW_GAME = { halls: true, admission: true, finishes: true, feuds: true, promos: true, promoEnds: true, starPowerRules: 'walk-v1', repeatRules: 'rotate-v1' } as const;
+export const NEW_GAME = { halls: true, admission: true, finishes: true, feuds: true, promos: true, promoEnds: true, starPowerRules: 'walk-v1', repeatRules: 'rotate-v1', nightRules: 'night-v1' } as const;
 const NEW_ROAD = roadGoals(NEW_GAME);
 const TOUR = barsOf(THREE_SATURDAYS, NEW_GAME);
 const BIDS_BARS = barsOf(TV_BIDS, NEW_GAME);
@@ -303,7 +305,7 @@ function draftStart(def: ScenarioDef, seed: number, c: Constants, saved: { draft
   const picks = d ? [...d.picks] : officeDraft(pool, 'booker', draftContracts(pool, c, opts?.economy, career?.openingPay));
   // A new run opens with a vacant championship (D138); a rebuild follows its own record. A career opens without one.
   const title = career ? false : d ? d.title === true : true;
-  const drafted = createDraftWorld(pool, picks, c, { title, ...(opts?.starPowerRules ? { starPowerRules: opts.starPowerRules } : {}), ...(opts?.repeatRules ? { repeatRules: opts.repeatRules } : {}), ...(career ? { career } : {}), ...(opts?.economy ? { economy: opts.economy } : {}), ...(opts?.style ? { style: opts.style } : {}), ...(opts?.premises ? { premises: true } : {}), ...(opts?.townMemory ? { townMemory: true } : {}), ...(opts?.styleFit ? { styleFit: true } : {}), ...(opts?.settledMemory ? { settledMemory: true } : {}), ...(opts?.moves ? { moves: true } : {}), ...(opts?.halls ? { halls: opts.halls } : {}), ...(opts?.admission ? { admission: true } : {}), ...(opts?.finishes ? { finishes: true } : {}), ...(opts?.feuds ? { feuds: true } : {}), ...(opts?.promos ? { promos: true } : {}), ...(opts?.promoEnds ? { promoEnds: true } : {}), ...(opts?.presence ? { presence: true } : {}) });
+  const drafted = createDraftWorld(pool, picks, c, { title, ...(opts?.starPowerRules ? { starPowerRules: opts.starPowerRules } : {}), ...(opts?.repeatRules ? { repeatRules: opts.repeatRules } : {}), ...(opts?.nightRules ? { nightRules: opts.nightRules } : {}), ...(career ? { career } : {}), ...(opts?.economy ? { economy: opts.economy } : {}), ...(opts?.style ? { style: opts.style } : {}), ...(opts?.premises ? { premises: true } : {}), ...(opts?.townMemory ? { townMemory: true } : {}), ...(opts?.styleFit ? { styleFit: true } : {}), ...(opts?.settledMemory ? { settledMemory: true } : {}), ...(opts?.moves ? { moves: true } : {}), ...(opts?.halls ? { halls: opts.halls } : {}), ...(opts?.admission ? { admission: true } : {}), ...(opts?.finishes ? { finishes: true } : {}), ...(opts?.feuds ? { feuds: true } : {}), ...(opts?.promos ? { promos: true } : {}), ...(opts?.promoEnds ? { promoEnds: true } : {}), ...(opts?.presence ? { presence: true } : {}) });
   const world = opts?.tvOffers ? withTvMarket(drafted) : drafted;
   return {
     world, scenario: { id: def.id, seed, startWeek: 1, endWeek: career ? CAREER_LAST_TURN : SANDBOX_HORIZON, startCash: world.promotion!.cash },

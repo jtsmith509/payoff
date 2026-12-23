@@ -28011,10 +28011,10 @@ async function roadSaturday(page) {
   {
     const { ctx, page, errors } = await fresh(browser);
     const r = await walkPaper(page, 1);
-    const [x] = r.crowd;
+    const at = r.crowd.findIndex(c => /Nobody can say why/.test(c.line)), x = r.crowd[at];
     const n = r.nights.find(n => n.day === x.day), m = n.matches.find(m => m.id === x.matchId);
-    const printed = await page.locator('.crowd-reaction').first().evaluate(el => [el.previousElementSibling.innerText, el.innerText]);
-    check([n.town, m.a, m.b].every(t => printed[0].includes(t)) && printed[1] === x.line && /Nobody can say why/.test(x.line) && !errors.length,
+    const printed = await page.locator('.crowd-reaction').nth(at).evaluate(el => [el.previousElementSibling.innerText, el.innerText]);
+    check([n.town, m.a, m.b].every(t => printed[0].includes(t)) && printed[1] === x.line && !errors.length,
       'The paper puts the true town and pairing over a candid reason');
     await ctx.close();
   }
@@ -28023,11 +28023,13 @@ async function roadSaturday(page) {
     const { ctx, page, errors } = await fresh(browser);
     const r = await walkPaper(page, 2);
     const lines = await page.$$eval('#results-screen .crowd-reaction', els => els.map(el => el.innerText));
-    const marks = Object.values((await saved(page)).world.wrestlers).reduce((n, w) => n + (w.crowd?.mark?.count ?? 0), 0);
-    check(marks > 3 && lines.length === 1 && lines[0] === r.crowd[0].line && r.crowd[0].day === 'Mon' &&
-      lines[0].startsWith('Nobody can say why, but Port Quinlan cheered Bob Tully. So did Fairview') &&
-      lines[0].split('Bob Tully').length === 2 && !errors.length,
-      'The first town tells the story and the rest share the line without repeating the name');
+    const x = r.crowd.find(c => /\. So did /.test(c.line));
+    const [, first, who, rest] = /^Nobody can say why, but (.+) (?:cheered|went quiet for) (.+)\. So did (.+)\.$/.exec(x?.line ?? '') ?? [];
+    const nights = r.nights.filter(n => n.matches.some(m => m.id === x?.matchId)), from = nights.findIndex(n => n.town === first);
+    const later = (rest ?? '').split(/, | and /);
+    check(lines.length === r.crowd.length && lines.includes(x?.line) && nights[from]?.day === x.day && later.every(t => nights.findIndex(n => n.town === t) > from) &&
+      x.line.split(who).length === 2 && !errors.length,
+      `The first town tells the story and the rest share the line without repeating the name (${JSON.stringify(lines)})`);
     await ctx.close();
   }
   // 689. The pairing over the line opens the right bout on a repeated loop.
@@ -28046,12 +28048,22 @@ async function roadSaturday(page) {
   // 690. Lately keeps the start of a run and the opponent in the upset.
   {
     const { ctx, page, errors } = await fresh(browser);
-    await walkPaper(page, 3);
+    await walkPaper(page, 5);
+    const { wrestlers } = (await saved(page)).world, billed = (w) => w.ringName ?? w.name;
+    const runs = Object.values(wrestlers).filter(w => w.crowd?.mark?.direction === 'hot').sort((a, b) => b.crowd.mark.count - a.crowd.mark.count);
+    const long = runs[0], upset = runs.find(w => w.crowd.mark.reason === 'upset');
     await walkRoster(page);
-    await page.raw.click('#roster-board-tr-C0029 button.name');
-    await page.raw.waitForSelector('#card-lately');
-    const line = await page.textContent('#card-lately');
-    check(/Lately.*Two big nights.*Week 3.*upset of Rocky Oakes/.test(line) && !errors.length, 'The Talent File dates the run and names the opening upset');
+    const lately = async (w) => {
+      await page.raw.click(`#roster-board-tr-${w?.id} button.name`);
+      await page.raw.waitForSelector('#card-lately');
+      const line = await page.textContent('#card-lately');
+      await page.keyboard.press('Escape');
+      return line;
+    };
+    const run = await lately(long), won = await lately(upset), { mark } = long.crowd;
+    check(mark.count > 1 && mark.first < mark.week && new RegExp(`Lately.*big nights.*Week ${mark.first}\\b`).test(run)
+      && new RegExp(`Lately.*big night.*Week ${upset.crowd.mark.first}\\b`).test(won) && won.includes(`upset of ${billed(wrestlers[upset.crowd.mark.opponent])}`) && !errors.length,
+      `The Talent File dates the run and names the opening upset (${JSON.stringify({ run, won })})`);
     await ctx.close();
   }
   // 691. The Roster marks active wrestlers beside the numeric power and leaves everyone else alone.
@@ -28059,9 +28071,11 @@ async function roadSaturday(page) {
     const { ctx, page, errors } = await fresh(browser);
     await walkPaper(page, 1);
     await walkRoster(page);
-    const marks = await page.$$eval('#roster-board td .power-mark', els => els.map(x => [x.closest('tr').id, x.parentElement.textContent, x.getAttribute('aria-label')]));
-    check(marks.length === 1 && marks[0][0].endsWith('C0009') && /\d+ ↑/.test(marks[0][1]) && /Hot/.test(marks[0][2]) && !errors.length,
-      'One hot run marks one Star Power cell, with an accessible name');
+    const marks = await page.$$eval('#roster-board td .power-mark', els => els.map(x => [x.closest('tr').id.replace('roster-board-tr-', ''), x.parentElement.textContent, x.getAttribute('aria-label')]));
+    const running = Object.values((await saved(page)).world.wrestlers).filter(w => w.crowd?.mark).map(w => [w.id, w.crowd.mark.direction]);
+    check(running.some(([, d]) => d === 'hot') && marks.length === running.length && running.every(([id, d]) => marks.some(([row, power, name]) => row === id
+      && (d === 'hot' ? /\d+ ↑/ : /\d+ ↓/).test(power) && (d === 'hot' ? /Hot/ : /Cold/).test(name))) && !errors.length,
+      `Each run marks its own Star Power cell and no other, with an accessible name (${JSON.stringify(marks)})`);
     await ctx.close();
   }
   // 692. A cold night leaves the matching down mark and a quiet night in the file.
@@ -28171,7 +28185,7 @@ async function roadSaturday(page) {
     await walkPaper(page, 1);
     await page.setViewportSize({ width: 390, height: 844 });
     const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
-    const paper = await fits() && await page.locator('.crowd-reaction').isVisible();
+    const paper = await fits() && await page.locator('.crowd-reaction').first().isVisible();
     await walkRoster(page);
     const row = '#roster-board-row-C0009';
     await page.raw.waitForSelector(row);
@@ -28332,6 +28346,259 @@ async function roadSaturday(page) {
     check(around.includes([a, b].sort().join('-')) && around.length === own.length && others.length === own.length - 2 && others.every(k => around.includes(k)) && !errors.length,
       `A storyline's match keeps the booker's other bouts (${JSON.stringify({ a, b, own, around, errors })})`);
     await ctx.close();
+  }
+  // 765. The night decides (I411): the editor says how long a booking would usually run and which stipulations are a gamble.
+  // A draw runs to its limit, so it has no range; Hard keeps only the gamble's line.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page);
+    await page.click('#play-ahead summary');
+    await page.click('#play-go');
+    await page.waitForSelector('#recap', { timeout: 120000 });
+    const g = await saved(page);
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#card-tab-big', { timeout: 60000 });
+    await openBig(page);
+    const read = () => page.evaluate(() => {
+      const t = (q) => document.querySelector(q)?.textContent.trim() ?? null, [lo, hi] = (t('#bout-forecast')?.match(/([\d.]+)–([\d.]+)★/) ?? []).slice(1).map(Number);
+      return { likely: t('#bout-likely'), gamble: t('#bout-gamble'), width: hi - lo };
+    });
+    const pick = async () => {
+      await page.click('#matchups button[id^="match-"]');
+      await page.click('#step-winner .step-opt');
+      if (await page.$('#change-finish')) await page.click('#change-finish');
+      await page.click('#finish-clean');
+      await page.fill('#bout-minutes', '18');
+      const plain = await read();
+      if (!(await page.$('#step-stip[open]'))) await page.click('#step-stip > summary');
+      await page.click('#stip-cage');
+      const cage = await read();
+      if (await page.$('#change-finish')) await page.click('#change-finish');
+      await page.click('#finish-draw');
+      return { plain, cage, draw: await read() };
+    };
+    const normal = await pick();
+    await page.click('#forecast-help summary').catch(() => {});
+    const help = await page.textContent('#forecast-help').catch(() => '');
+    await promotionRun(page, { ...g, difficulty: 'hard' });
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#card-tab-big', { timeout: 60000 });
+    await openBig(page);
+    const hard = await pick();
+    const [low, high] = (normal.plain.likely?.match(/^Likely (\d+)–(\d+) minutes$/) ?? []).slice(1).map(Number);
+    check(low >= 9 && low < 18 && high > 18 && high <= 27 && normal.plain.gamble === null && normal.cage.likely === normal.plain.likely && normal.cage.gamble === 'A cage can go either way.'
+      && normal.cage.width > normal.plain.width && normal.draw.likely === null && /The time you book is a plan\./.test(help)
+      && hard.plain.likely === null && hard.plain.gamble === null && hard.cage.likely === null && hard.cage.gamble === 'A cage can go either way.' && !errors.length,
+      `The editor gives a likely length and names the gamble (${JSON.stringify({ normal, hard, help: help.length, errors })})`);
+    await ctx.close();
+  }
+  // 766. The results (I411): a surprise shows its booking and the booker's line beside the critic's own stars, even when the
+  // two disagree; an ordinary match shows only its minutes, and a broken finish only its own note.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page);
+    await playOfficeWeek(page);
+    const g = await saved(page), ms = g.reports.at(-1).nights[0].matches;
+    for (const m of ms) { delete m.booked; delete m.night; delete m.tiredAfter; }
+    Object.assign(ms[0], { minutes: 24, booked: 18, night: { turn: 1, cause: 'full' }, critic: 1 });
+    Object.assign(ms[1], { minutes: 19, booked: 18, night: { turn: -1 }, critic: 4.5 });
+    Object.assign(ms[2], { minutes: 15, booked: 12, critic: 2 });
+    Object.assign(ms[3], { minutes: 6, booked: 14, night: { turn: -1 }, critic: 1, broken: true });
+    // The bout's own record, opened from the Courier, lists the same minutes night by night.
+    for (const n of g.reports.at(-1).nights.slice(1)) for (const m of n.matches) Object.assign(m, { minutes: 26, booked: 20, broken: false });
+    Object.assign(ms.at(-1), { minutes: 26, booked: 20 });
+    await promotionRun(page, g);
+    await page.click('#see-results');
+    await page.raw.waitForSelector('#results-screen');
+    const rows = await page.evaluate((ids) => ids.map((id) => {
+      const tr = document.querySelector(`tr[data-bout="${id}"]`), td = [...tr.children].map((x) => x.textContent.trim());
+      return { min: td[3], critic: td[4], line: tr.querySelector('.night-line')?.textContent ?? null, broken: /Broken finish/.test(td[1]) };
+    }), ms.slice(0, 4).map((m) => m.id));
+    await page.click('.fp-pair .open-bout');
+    await page.waitForSelector('#bout-nights');
+    const file = await page.$eval('#bout-nights', (t) => [...t.querySelectorAll('[data-label="Min"]')].map((x) => x.textContent));
+    check(JSON.stringify(rows) === JSON.stringify([
+      { min: '24 (booked 18)', critic: '1★', line: 'They had a full house with them and kept going.', broken: false },
+      { min: '19', critic: '4.5★', line: 'It fell flat.', broken: false },
+      { min: '15', critic: '2★', line: null, broken: false },
+      { min: '6 (booked 14)', critic: '1★', line: null, broken: true }]) && file.includes('26 (booked 20)') && !errors.length,
+      `The booker's line sits beside the critic's stars (${JSON.stringify({ rows, file, errors })})`);
+    await ctx.close();
+  }
+  // 767. The show (I411) prints the booker's line under a surprising match's result and holds it a second longer; the results
+  // carry the same words, and Show results now still ends the show.
+  {
+    const { ctx, page, errors } = await toShowRun(browser);
+    await showUp(page);
+    await page.waitForFunction(() => /^Bout 1 of/.test(document.querySelector('#ms-live')?.textContent ?? ''), null, { timeout: 15000 });
+    const total = Number(/of (\d+)/.exec(await page.textContent('#ms-live'))[1]), notes = [];
+    let held = 0;
+    for (let n = 0; n < total && !held; n++) {
+      await page.raw.click('#ms-next');
+      const at = await page.evaluate(() => ({ note: document.querySelector('#ms-note')?.textContent ?? null, result: document.querySelector('#ms-result').textContent, live: document.querySelector('#ms-live').textContent }));
+      notes.push(at);
+      if (at.note && n < total - 1) {
+        const from = Date.now();
+        await page.waitForFunction((k) => new RegExp(`^Bout ${k} of`).test(document.querySelector('#ms-live')?.textContent ?? ''), n + 2, { timeout: 15000, polling: 50 });
+        held = Date.now() - from;
+      } else if (n < total - 1) {
+        await page.raw.click('#ms-next');
+        await page.waitForFunction((k) => new RegExp(`^Bout ${k} of`).test(document.querySelector('#ms-live')?.textContent ?? ''), n + 2, { timeout: 15000 });
+      }
+    }
+    const said = notes.find((x) => x.note);
+    if (await page.$('#ms-skip')) await page.raw.click('#ms-skip');
+    const top = await resultsTop(page);
+    const table = await page.$$eval('tr[data-bout] .night-line', (xs) => xs.map((x) => x.textContent));
+    check(said && said.result.endsWith(said.note) && said.live.endsWith(said.note) && table.includes(said.note) && held >= 3300 && held < 6000 && topOk(top) && !errors.length,
+      `The show says how a surprising match went and gives it time (${JSON.stringify({ notes, held, table, top, errors })})`);
+    await ctx.close();
+  }
+  // 768. A main event cut short by a long card says so (I411), and the draw on the same card shows its full time.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page);
+    await playOfficeWeek(page);
+    const g = await saved(page), ms = g.reports.at(-1).nights[0].matches, main = ms.at(-1), draw = ms[1];
+    for (const m of [main, draw]) { delete m.booked; delete m.night; delete m.tiredAfter; }
+    Object.assign(main, { minutes: 12, booked: 20, night: { turn: -1, cause: 'cut' }, broken: false });
+    Object.assign(draw, { minutes: 20, finish: 'draw', winner: null, broken: false });
+    delete draw.winnerId;
+    await promotionRun(page, g);
+    await page.click('#see-results');
+    await page.raw.waitForSelector('#results-screen');
+    const rows = await page.evaluate((ids) => ids.map((id) => { const tr = document.querySelector(`tr[data-bout="${id}"]`); return [tr.children[3].textContent, tr.querySelector('.night-line')?.textContent ?? null]; }), [main.id, draw.id]);
+    check(JSON.stringify(rows) === JSON.stringify([['12 (booked 20)', 'The card ran long, so the main event was cut short.'], ['20', null]]) && !errors.length,
+      `A cut main event says why, and a draw keeps its time (${JSON.stringify({ rows, errors })})`);
+    await ctx.close();
+  }
+  // 769. An older save runs every match as booked and says nothing new (I411). A new career's week comes out the same when
+  // it's played again from its save.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page);
+    const g = await saved(page);
+    const play = async () => {
+      await playOfficeWeek(page);
+      return (await saved(page)).reports.at(-1).nights.map((n) => n.matches.map((m) => [m.a, m.b, m.minutes, m.booked ?? null, m.night ?? null, m.critic]));
+    };
+    const first = await play();
+    await promotionRun(page, g);
+    const again = await play(), moved = first.flat().filter((m) => m[3] !== null).length;
+    await page.click('#see-results');
+    await page.raw.waitForSelector('#results-screen');
+    const lines = await page.$$eval('tr[data-bout] .night-line', (xs) => xs.length);
+    await ctx.close();
+    const old = await fresh(browser);
+    await sandboxRun(old.page);
+    await playOfficeWeek(old.page);
+    const kept = (await saved(old.page)).reports.at(-1).nights.flatMap((n) => n.matches).filter((m) => m.booked !== undefined || m.night).length;
+    await old.page.click('#see-results');
+    await old.page.raw.waitForSelector('#results-screen');
+    const said = await old.page.$$eval('tr[data-bout] .night-line', (xs) => xs.length);
+    await old.page.click('#results-continue');
+    await old.page.waitForSelector('#confirm-owner');
+    await old.page.click('#confirm-owner');
+    await buildLoop(old.page);
+    await old.page.click('#matchups button[id^="match-"]');
+    await old.page.click('#step-winner .step-opt');
+    const editor = await old.page.evaluate(() => [!!document.querySelector('#bout-forecast'), !!document.querySelector('#bout-likely'), /How long a match runs/.test(document.querySelector('#forecast-help')?.textContent ?? '')]);
+    await old.ctx.close();
+    check(JSON.stringify(first) === JSON.stringify(again) && moved > 0 && lines > 0 && kept === 0 && said === 0 && editor.join() === 'true,false,false' && !errors.length && !old.errors.length,
+      `Older saves keep the old game, and a new career's week replays the same (${JSON.stringify({ same: JSON.stringify(first) === JSON.stringify(again), moved, lines, kept, said, editor, errors, old: old.errors })})`);
+  }
+  // 770. In the weekly review (I411) a match that ran one night gives the booker's line in place of "Under the booker's read
+  // this once", on Hard too. The Courier doesn't print it.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page);
+    await playOfficeWeek(page);
+    const g = await saved(page), r = g.reports.at(-1);
+    r.nights = [r.nights[0]];
+    const main = r.nights[0].matches.at(-1);
+    for (const k of ['booked', 'night', 'tiredAfter', 'repeat']) delete main[k];
+    Object.assign(main, { broken: false, critic: 0.25 });
+    const review = async (save) => {
+      await promotionRun(page, save);
+      await page.click('#see-results');
+      await page.raw.waitForSelector('#results-screen');
+      return page.evaluate(() => ({ bouts: document.querySelector('.review-bouts').textContent, paper: document.querySelector('#front-page')?.textContent ?? '' }));
+    };
+    const LINE = 'It never got going in front of a thin house.', READ = 'Under the booker\'s read this once';
+    const plain = await review(g);
+    Object.assign(main, { minutes: 11, booked: 20, night: { turn: -1, cause: 'thin' } });
+    const said = await review(g), hard = await review({ ...g, difficulty: 'hard' });
+    check(plain.bouts.includes(READ) && !plain.bouts.includes(LINE) && said.bouts.includes(LINE) && !said.bouts.includes(READ) && hard.bouts.includes(LINE)
+      && plain.paper.length > 0 && !said.paper.includes(LINE) && !hard.paper.includes(LINE) && !errors.length,
+      `The weekly review gives a one-night match the booker's line (${JSON.stringify({ plain: plain.bouts.slice(0, 200), said: said.bouts.slice(0, 200), hard: hard.bouts.slice(0, 200), errors })})`);
+    await ctx.close();
+  }
+  // 771. At 360 px the longest line and "(booked 18)" leave the results no wider than they were (I411).
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page);
+    await playOfficeWeek(page);
+    const g = await saved(page), ms = g.reports.at(-1).nights[0].matches;
+    for (const m of ms) { delete m.booked; delete m.night; }
+    const measure = async (save) => {
+      await page.setViewportSize({ width: 1100, height: 900 });
+      await promotionRun(page, save);
+      await page.click('#see-results');
+      await page.raw.waitForSelector('#results-screen');
+      await page.setViewportSize({ width: 360, height: 800 });
+      return page.evaluate((id) => {
+        const tr = document.querySelector(`tr[data-bout="${id}"]`), box = tr.closest('details');
+        if (box) box.open = true;
+        const s = tr.closest('.scroll'), line = tr.querySelector('.night-line')?.getBoundingClientRect();
+        return { page: document.documentElement.scrollWidth, table: s.scrollWidth - s.clientWidth, line: line ? [Math.round(line.left), Math.round(line.right)] : null };
+      }, ms[0].id);
+    };
+    const before = await measure(g);
+    for (const m of ms) Object.assign(m, { minutes: 12, booked: 18, broken: false });
+    const after = await measure(g);
+    check(before.page <= 360 && after.page <= 360 && after.table <= Math.max(0, before.table) && after.line && after.line[0] >= 0 && after.line[1] <= 360 && !errors.length,
+      `The line fits a phone's results (${JSON.stringify({ before, after, errors })})`);
+    await ctx.close();
+  }
+  // 772. The booker's line on a falls match, on a phone held sideways (I411): the slip fills the column under the buttons, so
+  // the line once ran behind them. The falls week has no surprise of its own, so the line goes in as the show writes it.
+  {
+    const { ctx, page, errors } = await toFallsShow(browser, { viewport: { width: 844, height: 390 } });
+    await toLastBout(page);
+    await page.waitForSelector('#ms-slip', { timeout: 5000 });
+    await page.waitForFunction(() => (document.querySelector('#ms-result')?.textContent ?? '').trim().length > 0, null, { timeout: 60000 });
+    const box = await page.evaluate(() => {
+      const d = document.querySelector('#match-show'), r = (q) => d.querySelector(q).getBoundingClientRect();
+      const read = () => ({ note: d.querySelector('#ms-note') ? Math.round(r('#ms-note').bottom) : null, buttons: Math.round(r('.ms-bar').top), slip: Math.round(r('.ms-slip').top), picture: Math.round(r('#ms-canvas').width) });
+      const before = read();
+      d.setAttribute('data-notes', '');
+      const reserved = read(), n = document.createElement('span');
+      n.id = 'ms-note'; n.className = 'ms-note'; n.textContent = 'They had a hard act to follow and finished early.';
+      d.querySelector('#ms-result').append(n);
+      return { before, reserved, said: read() };
+    });
+    await ctx.close();
+    check(box.said.note <= box.said.buttons && box.reserved.slip === box.before.slip && box.said.picture === box.before.picture && !errors.length,
+      `On a sideways phone the booker's line stays clear of the buttons beside a falls slip (${JSON.stringify({ box, errors })})`);
+  }
+  // 773. A match booked past the pair's stamina (I411): the results say they tired only when it ran past it. One the night
+  // ended early still paid for its booking, and the booker's line under it doesn't claim the match matched his forecast.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page);
+    await playOfficeWeek(page);
+    const g = await saved(page), [ran, early] = g.reports.at(-1).nights[0].matches;
+    for (const m of [ran, early]) { for (const k of ['booked', 'night', 'tiredAfter', 'repeat']) delete m[k]; m.broken = false; }
+    Object.assign(ran, { minutes: 27, booked: 26, tiredAfter: 23 });
+    Object.assign(early, { minutes: 14, booked: 26, tiredAfter: 23 });
+    await promotionRun(page, g);
+    await page.click('#see-results');
+    await page.raw.waitForSelector('#results-screen');
+    const rows = await page.evaluate((ids) => ids.map((id) => { const tr = document.querySelector(`tr[data-bout="${id}"]`); return [tr.children[3].textContent, tr.querySelector('.ran-long')?.textContent ?? null, tr.querySelector('.night-line')?.textContent ?? null]; }), [ran.id, early.id]);
+    await ctx.close();
+    check(JSON.stringify(rows) === JSON.stringify([['27', 'Booked long for this pair: they tired before the end, and the match paid for it.', null],
+      ['14 (booked 26)', 'Booked long for this pair, and the match paid for it.', 'It ended early, and was no better or worse for it.']]) && !errors.length,
+      `Only a pair that ran past its stamina is called tired (${JSON.stringify({ rows, errors })})`);
   }
   await browser.close();
   server.close();

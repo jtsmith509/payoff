@@ -600,3 +600,16 @@ describe('I406 · the crowd on a new career', () => {
     }
   });
 });
+
+describe('I411 · the night decides on a new career', () => {
+  it('opts in both new drafts and leaves old drafts and all storylines alone', () => {
+    for (const def of [PROMOTION, SANDBOX]) {
+      const { world, drafted } = def.start(2, C, undefined, NEW_GAME);
+      expect(world.nightRules).toBe('night-v1');
+      expect(def.start(2, C, { drafted }).world).not.toHaveProperty('nightRules');
+    }
+    for (const def of [ROAD, FIRST, CHANNEL6, VACANT, SATURDAYS, BIDS]) {
+      expect(def.start(2, C, undefined, NEW_GAME).world).not.toHaveProperty('nightRules');
+    }
+  });
+});

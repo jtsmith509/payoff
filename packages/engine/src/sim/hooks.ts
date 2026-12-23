@@ -8,6 +8,7 @@ import type { Alignment, AllocationShare, Card, CardKind, Dials, EventBudget, Ma
 import type { PositionLabel } from './card';
 import type { CalendarWeek, NightPlan } from './calendar';
 import type { SubCandidate } from './card';
+import type { NightRoll } from '../match/night';
 import { resolveMatchModel } from '../match/resolve';
 import { attendanceModel } from '../econ/attendance-model';
 import { injuryChance, injuryDrop, longevityWeek, type LongevityMatch } from '../dev/ratings';
@@ -144,6 +145,8 @@ export interface MatchContext {
   readonly openerLift?: number;
   /** The rotate loop (I410): the repeat's rating multiplier, below 1, on a weeknight repeat. Absent: no cost. */
   readonly repeat?: number;
+  /** The night decides (I411): tonight's roll and what leans it. Absent: no night rules, and the match runs as booked. */
+  readonly roll?: NightRoll;
 }
 
 /** One backstage refusal check (spec §4.12): the booked loser of a significant match. */

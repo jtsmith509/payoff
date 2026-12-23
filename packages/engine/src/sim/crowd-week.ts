@@ -5,6 +5,7 @@ import { starPowerGain } from '../dev/ratings';
 import { occasionLift } from '../econ/event';
 import { ageAt } from '../gen/character';
 import { wrestlerProfile } from '../gen/profile';
+import { NIGHT } from '../match/night';
 import type { AllocationShare, CardKind, Character, MatchBooking, MatchOutcome, Town, Weekday, WrestlerState } from '../model/types';
 import { pairKey } from '../rel/relationships';
 import type { PositionLabel } from './card';
@@ -60,15 +61,16 @@ export function walkMatches(ctx: WalkWeek, c: Constants) {
     const ev = frozen.eventBudget;
     const occasion = kind === 'tentpole' && ev?.year === year ? occasionLift(ev.production / 100, c) : 1;
     const forecast = boutForecast(view, { kind, wrestlers: match.wrestlers, label, matchCount, shares, minutes: match.minutes,
-      productionDial: frozen.dials.production, occasion, paced: pacedMatch(match, frozen.finishes), blowoff: match.blowoff === true }, c);
-    const surprise = forecast && outcome.starsRaw !== null ? outcome.starsRaw - forecast.stars.mid : 0;
+      productionDial: frozen.dials.production, occasion, paced: pacedMatch(match, frozen.finishes), blowoff: match.blowoff === true, bout: match }, c);
+    // Under the night's rules (I411) a night swings wider, so less of each surprise may count (NIGHT.SURPRISE_SHARE).
+    const surprise = (forecast && outcome.starsRaw !== null ? outcome.starsRaw - forecast.stars.mid : 0) * (view.nightRules ? NIGHT.SURPRISE_SHARE : 1);
     const winner = outcome.winnerId, loser = winner === a ? b : a;
     const perf = (id: string) => outcome.perf?.[id] ?? 0;
     const sp = (id: string) => frozen.wrestlers[id]!.starPower;
     const split = winner ? splitTransfer({
       sWinner: sp(winner), sLoser: sp(loser), finish: outcome.finish, kind, falls: outcome.falls,
       blowoff: !!match.blowoff, paidOff: ctx.paidOff.has(key), moveWin: wm.moveWin,
-    }, { winnerPerf: perf(winner), loserPerf: perf(loser), minutes: outcome.minutes, surprise, leader }, c) : null;
+    }, { winnerPerf: perf(winner), loserPerf: perf(loser), minutes: match.minutes, surprise, leader }, c) : null;
     for (const id of match.wrestlers) {
       const opponent = id === a ? b : a;
       const me = frozen.wrestlers[id]!, w = wrestler(id);

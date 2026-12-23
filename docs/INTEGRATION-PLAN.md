@@ -115,7 +115,7 @@ The release owner edits this table. Everyone else reads it.
 | A wrestler's file from the draft (Codex 30, BACKLOG 121) · **shipped** | 276 | I409 | 740–759 |
 | Engine audit, report only (Codex 31, BACKLOG 128) | — | — | — |
 | The rotate loop: a repeat costs the match (BACKLOG 123 step 4) · **shipped** | 277 | I410 | 760–764 |
-| The night decides: match times and stipulations (BACKLOG 123 step 5) | 278 | I411 | 765–784 |
+| The night decides: match times and stipulations (BACKLOG 123 step 5) · **shipped** | 278 | I411 | 765–784 |
 | Next free | 279 | I412 | 785 onward |
 
 ## Shared files

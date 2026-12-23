@@ -4,6 +4,7 @@
  * ledger and the worked week require. Character core traits, relationships,
  * estimates and AI views are added in steps 3, 4 and 8.
  */
+import type { NightResult } from '../match/night';
 import type { CrowdState } from '../sim/crowd';
 import type { MoveCall, SignatureMove } from '../sim/moves';
 import type { TownBeat } from '../rel/towns';
@@ -508,6 +509,10 @@ export interface MatchOutcome {
   readonly fit?: { readonly phase: 'heat' | 'comeback' | 'finish'; readonly factor: number };
   /** A falls match's score as it went (D207): the booked one, unless the finish broke. */
   readonly falls?: FallScore;
+  /** Under the night's rules (I411): how far the night itself moved the match, and why. Absent on a broken finish. */
+  readonly night?: NightResult;
+  /** The length a cut main event was judged at, when that's less than its booking (I411). */
+  readonly judged?: number;
 }
 
 /** A prospect in the talent pool and the week he arrived (spec §9). */

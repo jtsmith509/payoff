@@ -1,6 +1,7 @@
 /**
- * SAMENESS-REPORT, Star Power. pnpm exec tsx packages/cli/src/sameness-harness.ts [before|after|rotate] [1-100] [5]
- * `after` is the Star Power walk (step 1); `rotate` is the walk with the rotate loop's rules (I410, step 4).
+ * SAMENESS-REPORT, Star Power. pnpm exec tsx packages/cli/src/sameness-harness.ts [before|after|rotate|night] [1-100] [5]
+ * `after` is the Star Power walk (step 1); `rotate` is the walk with the rotate loop's rules (I410, step 4);
+ * `night` adds the night's rules to that (I411, step 5).
  * Append --stories after the year count to print runs with the two largest swings per week.
  * All the decisions are the default hooks'. Neither collecting nor reporting advances a stream.
  */
@@ -9,13 +10,13 @@ import { fork } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { loadPinnedConstants, type Constants } from '@payoff/constants';
 import {
-  ageAt, boutForecast, lossQuality, occasionLift, pacedMatch, type BookerView, createDraftWorld, DEFAULT_HOOKS, draftContracts, generateDraftPool, officeDraft, pairKey, PAYROLL,
+  ageAt, boutForecast, isGamble, lossQuality, NIGHT, nightPushes, occasionLift, pacedMatch, type BookerView, createDraftWorld, DEFAULT_HOOKS, draftContracts, generateDraftPool, officeDraft, pairKey, PAYROLL,
   positionWeight, starPowerGain, tick, weeklyReactions, withTvMarket, type SimHooks, type World,
 } from '@payoff/engine';
 import { parseSeeds, runIdentity } from './run';
 
-/** before: the old Star Power; after: the walk; rotate: the walk and the rotate loop (I410). A boolean is before/after. */
-export type Mode = 'before' | 'after' | 'rotate';
+/** before: the old Star Power; after: the walk; rotate: the walk and the rotate loop (I410); night: those and the night's rules (I411). A boolean is before/after. */
+export type Mode = 'before' | 'after' | 'rotate' | 'night';
 const modeOf = (m: Mode | boolean): Mode => (m === true ? 'after' : m === false ? 'before' : m);
 const SLOTS = ['main', 'semi', 'third', 'fourth', 'fifth', 'opener'] as const;
 
@@ -29,7 +30,8 @@ export function sandbox(seed: number, how: Mode | boolean, c: Constants): World 
     premises: true, presence: true, townMemory: true, styleFit: true, settledMemory: true, halls: true,
     admission: true, finishes: true, feuds: true, promos: true, promoEnds: true,
     ...(walk ? { starPowerRules: 'walk-v1' as const } : {}),
-    ...(mode === 'rotate' ? { repeatRules: 'rotate-v1' as const } : {}),
+    ...(mode === 'rotate' || mode === 'night' ? { repeatRules: 'rotate-v1' as const } : {}),
+    ...(mode === 'night' ? { nightRules: 'night-v1' as const } : {}),
   }));
 }
 
@@ -123,7 +125,8 @@ export function measureSeed(seed: number, how: Mode | boolean, c: Constants, yea
   const mode = modeOf(how), walk = mode !== 'before';
   let w = sandbox(seed, mode, c);
   assert.equal(w.starPowerRules, walk ? 'walk-v1' : undefined);
-  assert.equal(w.repeatRules, mode === 'rotate' ? 'rotate-v1' : undefined);
+  assert.equal(w.repeatRules, mode === 'rotate' || mode === 'night' ? 'rotate-v1' : undefined);
+  assert.equal(w.nightRules, mode === 'night' ? 'night-v1' : undefined);
   // The rotate loop's measures (I410), as the step 4 study took them: a loop bout repeats when its pair was on last week's
   // loop card; a main event's run is the weeks in a row one pair holds it; a feud's weeks count from its start to its end.
   const rot = {
@@ -166,10 +169,31 @@ export function measureSeed(seed: number, how: Mode | boolean, c: Constants, yea
     }
     return out;
   } };
+  // The night's measures (I411). Each bout is forecast as the tick's crowd week does, and nothing the week does changes.
+  const night = nightTotals();
+  let bouts: Bout[] = [];
+  const watch: SimHooks = { ...DEFAULT_HOOKS, bookCards(x) {
+    view = x.view;
+    return DEFAULT_HOOKS.bookCards(x);
+  }, resolveMatch(ctx) {
+    const out = DEFAULT_HOOKS.resolveMatch(ctx);
+    const { match, cardKind: kind, position: label, matchCount, shares, frozen } = ctx, ev = frozen.eventBudget;
+    const occasion = kind === 'tentpole' && ev?.year === frozen.calendar.year ? occasionLift(ev.production / 100, c) : 1;
+    const f = boutForecast(view, { kind, wrestlers: match.wrestlers, label, matchCount, shares, minutes: match.minutes,
+      productionDial: frozen.dials.production, occasion, paced: pacedMatch(match, frozen.finishes), blowoff: match.blowoff === true, bout: match }, c);
+    const push = ctx.roll ? nightPushes(ctx.roll) : null;
+    bouts.push({
+      id: match.id, loop: kind === 'loop', main: label === 'main', gamble: isGamble(match.stip), booked: match.minutes, ran: out.minutes, stars: out.starsRaw!,
+      moved: out.night?.stars ?? null, push: push && push.house + push.after, forecast: f && out.finish !== 'no_contest' ? f.stars : null,
+    });
+    return out;
+  } };
   while (w.status === 'running' && w.week < years * 52) {
+    bouts = [];
     if (w.week % 52 === 0) year = yearStart(w);
     wins.length = losses.length = 0;
-    const { world: next, events, summary } = tick(w, { constants: c, hooks: walk ? DEFAULT_HOOKS : hooks });
+    const { world: next, events, summary } = tick(w, { constants: c, hooks: mode === 'rotate' || mode === 'night' ? watch : walk ? DEFAULT_HOOKS : hooks });
+    if (bouts.length) countNights(night, bouts);
     const before = ladder(w), after = ladder(next);
     totals.weeks++;
     totals.changes += Number(before[0] !== after[0]);
@@ -319,7 +343,66 @@ export function measureSeed(seed: number, how: Mode | boolean, c: Constants, yea
     if (w.week % 52 === 0 && w.status === 'running') totals.years.push(yearEnd(year, w));
   }
   if (run) rot.runs.push(run);
-  return { ...totals, veteranStories, rot, cash: w.promotion!.cash / 100, folded: w.status === 'folded' };
+  return { ...totals, veteranStories, rot, night, cash: w.promotion!.cash / 100, folded: w.status === 'folded' };
+}
+
+/** One performance of a bout, as booked, as it ran and as the booker forecast it. */
+interface Bout {
+  id: string; loop: boolean; main: boolean; gamble: boolean; booked: number; ran: number; stars: number;
+  /** The night's own part in stars, and the push on its roll. Null when nothing rolled. */
+  moved: number | null; push: number | null;
+  /** Null for a broken finish, which no forecast covers. */
+  forecast: { low: number; mid: number; high: number } | null;
+}
+const nightTotals = () => ({
+  bouts: 0, within3: 0, sixOff: 0, gaps: 0, gapMatches: 0, mains: {} as Record<number, number>, moved: 0, up: 0, down: 0, full: 0,
+  gambles: 0, gambleHalf: 0, plains: 0, plainHalf: 0, push: 0, pushes: 0, stars: 0, loops: 0, loopStars: 0, forecasts: 0, covered: 0,
+  /** Each week's average result over the forecast's centre. */
+  luck: [] as number[],
+});
+function countNights(t: ReturnType<typeof nightTotals>, bouts: readonly Bout[]) {
+  const towns = new Map<string, number[]>();
+  for (const b of bouts) {
+    const off = Math.abs(b.ran - b.booked), half = b.moved !== null && Math.abs(b.moved) >= NIGHT.SURPRISE_STARS;
+    t.bouts++;
+    t.stars += b.stars;
+    if (b.loop) { t.loops++; t.loopStars += b.stars; }
+    if (off <= 3) t.within3++;
+    if (off >= NIGHT.SURPRISE_MINUTES) t.sixOff++;
+    if (b.loop) towns.set(b.id, [...(towns.get(b.id) ?? []), b.ran]);
+    if (b.loop && b.main) t.mains[b.ran] = (t.mains[b.ran] ?? 0) + 1;
+    if (b.push !== null) { t.push += b.push; t.pushes++; }
+    if (b.moved !== null) {
+      t.moved++;
+      if (half && b.moved > 0) t.up++;
+      if (half && b.moved < 0) t.down++;
+      if (Math.abs(b.moved) >= 1) t.full++;
+      if (b.gamble) { t.gambles++; if (half) t.gambleHalf++; } else { t.plains++; if (half) t.plainHalf++; }
+    }
+    if (b.forecast) { t.forecasts++; if (b.stars >= b.forecast.low && b.stars <= b.forecast.high) t.covered++; }
+  }
+  for (const ran of towns.values()) if (ran.length > 1) { t.gaps += Math.max(...ran) - Math.min(...ran); t.gapMatches++; }
+  const over = bouts.flatMap((b) => (b.forecast ? [b.stars - b.forecast.mid] : []));
+  if (over.length) t.luck.push(mean(over));
+}
+/** How much better one week's card is booked than the next's, in stars a match, for `betterWeek`. */
+const BETTER_CARD = 0.25;
+/** The night's measures (I411) across the runs. `betterWeek`: how often a card booked a quarter star a match better comes out ahead. */
+function nightMeasures(runs: Run[]) {
+  const all = (k: Exclude<keyof ReturnType<typeof nightTotals>, 'mains' | 'luck'>) => sum(runs.map((r) => r.night[k]));
+  const share = (k: Parameters<typeof all>[0], of: Parameters<typeof all>[0]) => (all(of) ? all(k) / all(of) : null);
+  const mains: Record<number, number> = {};
+  for (const r of runs) for (const [m, n] of Object.entries(r.night.mains)) mains[Number(m)] = (mains[Number(m)] ?? 0) + n;
+  const mainAll = sum(Object.values(mains));
+  const pairs = runs.flatMap((r) => r.night.luck.slice(1).map((x, i) => r.night.luck[i]! + BETTER_CARD > x));
+  return {
+    within3: share('within3', 'bouts') ?? 0, sixOff: share('sixOff', 'bouts') ?? 0, townGap: share('gaps', 'gapMatches') ?? 0,
+    mainLengths: Object.fromEntries(Object.entries(mains).map(([m, n]) => [m, n / mainAll])),
+    up: share('up', 'moved'), down: share('down', 'moved'), full: share('full', 'moved'),
+    gamble: share('gambleHalf', 'gambles'), plain: share('plainHalf', 'plains'), pushMean: share('push', 'pushes'),
+    stars: share('stars', 'bouts') ?? 0, loopStars: share('loopStars', 'loops') ?? 0, covered: share('covered', 'forecasts') ?? 0,
+    betterWeek: pairs.length ? pairs.filter(Boolean).length / pairs.length : 0,
+  };
 }
 
 type Run = ReturnType<typeof measureSeed>;
@@ -356,7 +439,7 @@ export function report(runs: Run[]) {
     power: total('power') / total('wrestlerWeeks'), attendance: total('attendance') / total('shows'), gate: total('gate') / total('shows'),
     cash: median(runs.map(r => r.cash)), folds: total('folded'), titles: total('titles') * 52 / total('weeks'),
     departures: total('departures') * 52 / total('weeks'), pulls: total('pulls') / total('wrestlerWeeks'),
-    ...rotateMeasures(runs),
+    ...rotateMeasures(runs), night: nightMeasures(runs),
   };
 }
 
@@ -378,7 +461,7 @@ function rotateMeasures(runs: Run[]) {
 
 async function main() {
   const [mode = 'before', range = '1-100', length = '5'] = process.argv.slice(2);
-  assert(mode === 'before' || mode === 'after' || mode === 'rotate');
+  assert(mode === 'before' || mode === 'after' || mode === 'rotate' || mode === 'night');
   const seeds = parseSeeds(range);
   assert(seeds.length && Number.isInteger(Number(length)) && Number(length) > 0, 'Expected a seed range and a positive year count');
   if (process.send) {

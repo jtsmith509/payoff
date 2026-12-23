@@ -74,6 +74,9 @@ describe('checking a save', () => {
     expect(rulesProblem({ repeatRules: 'rotate-v1' })).toBeNull();
     expect(rulesProblem({ repeatRules: 'rotate-v2' })).toBe(rulesProblem({ starPowerRules: 'unknown' }));
     expect(rulesProblem({ repeatRules: true })).not.toBeNull();
+    expect(rulesProblem({ nightRules: 'night-v1' })).toBeNull();
+    expect(rulesProblem({ nightRules: 'night-v2' })).toBe(rulesProblem({ starPowerRules: 'unknown' }));
+    expect(rulesProblem({ nightRules: true })).not.toBeNull();
   });
   it('keeps pre-points careers on their own economy and rejects the old fingerprint on new deals', () => {
     const r = whole();

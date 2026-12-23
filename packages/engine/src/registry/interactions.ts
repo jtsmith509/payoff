@@ -139,6 +139,7 @@ export const VARIABLES = {
   'n.cooperation': v('Who cooperates in each phase', 'night', 'result'),
   'n.boothCall': v('The announcer calls or sells', 'night', 'result'),
   'n.quality': v('Match quality by phase', 'night', 'result'),
+  'n.minutes': v('How long it ran', 'night', 'result'),
   'n.stars': v('Stars', 'night', 'result'),
   'n.appeal': v('A show\'s appeal', 'night', 'result'),
   'n.attendance': v('Attendance', 'night', 'result'),
@@ -157,7 +158,7 @@ export type VarId = keyof typeof VARIABLES;
 export type Read = VarId | readonly [VarId, string];
 
 /** The rules a link only applies under (absent: always). */
-export type RuleSet = 'style' | 'premise' | 'town' | 'settled' | 'fit' | 'presence' | 'tv' | 'economy' | 'title' | 'moves' | 'halls' | 'admission' | 'rotate';
+export type RuleSet = 'style' | 'premise' | 'town' | 'settled' | 'fit' | 'presence' | 'tv' | 'economy' | 'title' | 'moves' | 'halls' | 'admission' | 'rotate' | 'night';
 
 export interface Link {
   /** A registry entry id, or `module:<export>` for a mechanism outside the registry. */
@@ -252,7 +253,7 @@ export const LINKS: readonly Link[] = [
   { id: 'dev.move', reads: [['w.moveReliability', 'reliability'], ['t.moveRecognition', 'recognition'], ['b.minutes', 'setup'], ['w.storytelling', 'setup'], ['n.moveHit', 'hit'], ['b.winner', 'deciding'], ['b.finish', 'deciding'], ['b.position', 'featured']], writes: ['w.moveReliability', 't.moveRecognition'], rules: 'moves' },
   { id: 'dev.payoffs', reads: [['n.cooperation', 'mine']], writes: ['w.persona'] },
   { id: 'dev.do_business', reads: [['w.doBusiness', 'db'], ['n.cooperation', 'choices'], ['n.attendance', 'attendance'], ['n.doubleCross', 'blown']], writes: ['w.doBusiness'] },
-  { id: 'dev.longevity', reads: [...via(['w.age', 'w.workload', 'b.minutes', 'w.physicality', 'w.longevity'], 'input')], writes: ['w.longevity'] },
+  { id: 'dev.longevity', reads: [...via(['w.age', 'w.workload', 'b.minutes', 'n.minutes', 'w.physicality', 'w.longevity'], 'input')], writes: ['w.longevity'] },
   { id: 'dev.injury_chance', reads: [['w.workload', 'nightsLast4'], ['w.constitution', 'constitution']], writes: ['n.injury'] },
   { id: 'sim.injury.unavailable', reads: [['n.injury', 'drop']], writes: ['w.available'] },
   { id: 'dev.star_power', reads: [['n.stars', 'perf'], ['n.attendance', 'attendance'], ['b.position', 'wPos'], ['p.heat', 'heat'], ['w.starPower', 'sWinner'], ['b.winner', 'sWinner'], ['b.finish', 'finish'], ['b.cardKind', 'kind']], writes: ['w.starPower'] },
@@ -310,6 +311,9 @@ export const LINKS: readonly Link[] = [
   { id: 'module:boutRepeatMult', rules: 'rotate', what: 'a weeknight pairing that met last week rates lower, one that didn\'t rates higher (I410)', reads: ['p.recent', 'b.pairing', 'b.cardKind', 'b.blowoff'], writes: ['n.stars'] },
   { id: 'module:feudRestLine', booker: true, rules: 'rotate', what: 'the booker rests a feud whose repeat costs the card more than it builds, and gives it a promo (I410)', reads: ['p.recent', 'p.exponent', 'p.programWeeks'], writes: ['b.pairing', 'b.position', 'b.segment'] },
   { id: 'module:blowoffReady', rules: 'rotate', what: 'a feud needs its weeknight matches as well as its weeks before a blowoff (I410)', reads: ['p.programWeeks', 'p.loopMeetings'], writes: ['b.blowoff'] },
+  { id: 'module:nightNoise', rules: 'night', what: 'one roll a match in each town moves its rating: far on a few nights, and wider in a cage or with no disqualification (I411)', reads: ['b.stipulation', 'w.storytelling', 's.matchMaking'], writes: ['n.stars'] },
+  { id: 'module:nightPushes', rules: 'night', what: 'a full house helps the roll, a thin one or a hot match just before it hurts (I411)', reads: ['n.attendance', 't.capacity', 'n.stars'], writes: ['n.stars'] },
+  { id: 'module:nightMinutes', rules: 'night', what: 'the same roll sets how long the match runs, and a long card cuts the main event (I411)', reads: ['b.minutes', 'b.stipulation', 'b.finish', 'b.position'], writes: ['n.minutes', 'n.stars'] },
   { id: 'module:SMART_FINISH_K', rules: 'style', what: 'a smart crowd minds a screwy finish more (D158)', reads: ['t.smart', 'b.finish'], writes: ['t.buzz'] },
 ];
 

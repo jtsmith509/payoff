@@ -22,6 +22,7 @@ import { billedWeight, ringStyleOf } from '../gen/profile';
 import { findRelationship } from '../rel/employment';
 import { EstimateBook } from '../core/belief';
 import { checkAllocation, defaultAllocation, renormalize } from '../match/allocation';
+import { nightDraw } from '../match/night';
 import { starsFrom } from '../match/quality';
 import { nextBuzz, nextPopularity, type TownShowWeek } from '../econ/town';
 import { buildBuzz, eventAdjustRates, isBuildWeek, isEventBudgetWeek, nextReputation, promiseGap, promotionPlan, type ShowPromise } from '../econ/event';
@@ -883,6 +884,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     ...(world.settledMemory && world.settledMemory.booker !== false ? { settledMemory: true as const } : {}),
     ...(world.styleFit ? { styleFit: true as const } : {}),
     ...(world.repeatRules ? { repeatRules: world.repeatRules } : {}),
+    ...(world.nightRules ? { nightRules: world.nightRules } : {}),
     ...(saturdays ? { saturdays } : {}),
     ...finishesView(world, cal.week),
     ...(title ? { title: Object.freeze({ id: titleIdOf(title), holder: title.holder, eligible: Object.freeze(activeRoster.filter((id) => titleEligible(title!, characters[id]) && !w(id).attraction?.deal)), ...(title.crowning !== undefined ? { crowning: title.crowning } : {}) }) } : {}),
@@ -1302,6 +1304,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
     const wrestledTonight = new Set<string>();
     const incidents: Array<{ match: MatchBooking; offenders: readonly string[] }> = [];
     let boothPhases = 0, sells = 0;
+    // The night decides (I411): the minutes worked so far, and whether the match before this one tore the house down.
+    let worked = 0, hot = false;
     card.forEach((m, i) => {
       const label: PositionLabel = labels[i]!;
       // A called bluff is decided on its drawn night, or his next night in the match if he's out that night (§4.12) [override O66].
@@ -1342,7 +1346,16 @@ export function tick(world: World, ctx: TickContext): TickResult {
         ...(lift.has(m.id) ? { heatLift: lift.get(m.id)! } : {}),
         ...(i === 0 && openerLift !== undefined ? { openerLift } : {}),
         ...(repeatAt !== undefined ? { repeat: repeatAt } : {}),
+        ...(world.nightRules ? {
+          roll: {
+            ...nightDraw(world.identity.seed, `${cal.week}/${night.day}/${m.id}`), occupancy: tally.occupancy, afterHot: hot,
+            // Only the last match can be squeezed: the show's running time less its promos and the minutes already worked.
+            ...(i === card.length - 1 ? { left: showMinutes(locked.kind, c) - c.PROMO_MINUTES * (locked.segments?.length ?? 0) - worked } : {}),
+          },
+        } : {}),
       });
+      worked += outcome.minutes;
+      hot = outcome.night?.turn === 1;
       // What the opener's lift added to the bout (D218): its stars against the same rating without the lift, capped as it was.
       if (i === 0 && openerLift !== undefined && outcome.starsRaw !== null && outcome.mOut !== undefined && outcome.mOut !== null) {
         const bare = starsFrom(outcome.mOut / openerLift, c);
@@ -1370,6 +1383,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
         shares: shares[i]!, choices: outcome.choices ?? null, booth: outcome.booth ?? null, ...(outcome.fit ? { fit: outcome.fit } : {}),
         ...(moveRows.length ? { moves: moveRows } : {}),
         ...(repeatAt !== undefined ? { repeat: { streak: streakAt, mult: repeatAt } } : {}),
+        ...(outcome.night ? { night: outcome.night } : {}), ...(outcome.judged !== undefined ? { judged: outcome.judged } : {}),
       });
       // The moves learn from the night: reliability from each try, the town's recognition from each hit (D196).
       for (const t of tries) {
