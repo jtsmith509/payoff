@@ -1,0 +1,330 @@
+/** Q35. pnpm exec tsx packages/cli/src/ring-talk-look.ts */
+import { fork } from 'node:child_process';
+import { availableParallelism } from 'node:os';
+import { fileURLToPath } from 'node:url';
+import { loadPinnedConstants } from '@payoff/constants';
+import {
+  fitToShow, RngStream, seedStream, STIPULATION_RULES, type BookerView, type MatchBooking,
+  DEFAULT_HOOKS, FIT_PHASE_INDEX, PHASE_WEIGHTS, boothCall, boothSkill, boothValue, cardMinutes,
+  clamp, damageControlled, dilemmaMult, pairGrade, pairKey, qbasePair, showMinutes, starsDisplay,
+  starsFrom, tick, withTastes, type BoundedGrade, type Card, type MatchContext, type MatchOutcome,
+  type SimHooks, type World, type WrestlerGrades,
+} from '@payoff/engine';
+import { opening } from './one-trick';
+
+const c = loadPinnedConstants();
+type Triple = readonly [number, number, number];
+export const types = {
+  giant: [20, 40, 90], worker: [75, 60, 15], technician: [90, 15, 45],
+  talker: [20, 85, 45], idol: [40, 30, 80], all: [50, 50, 50],
+} as const;
+export const rosters = ['workers', 'talkers', 'looks', 'stars', 'mix'] as const;
+type Roster = typeof rosters[number];
+const gradesUp = ['ring', 'talk', 'look'] as const;
+type Team = Roster | typeof gradesUp[number] | 'stock';
+export const debut = (seed: number) => withTastes(opening(seed));
+export const grades = ({ grades: g }: { grades: WrestlerGrades }): Triple =>
+  [g.physicality.value, g.storytelling.value, g.persona.value];
+export const look = (l: number, s: number) => 1 + s * (l - 50) / 50;
+export function base([r, t, l]: Triple, s: number) {
+  const mult = look(l, s);
+  return { work: (0.75 * r + 0.25 * t) * mult, heat: (0.8 * t + 10) * mult };
+}
+
+const strengths = [0.1, 0.2, 0.3];
+// Multipliers on base quality, heat skill and attendance demand, fixed across treatments.
+// Fit once on independent seeds 101–160 (--pilot). Keep the opening changes small:
+// 1.45 stars and 0.22 heat per unit of scale, a quarter of the relative gate gap.
+const scales: Record<number, Triple> = {
+  0: [1, 1, 1], 0.1: [1.021, 1.024, 1.007], 0.2: [1.010, 1.003, 1.002], 0.3: [1.003, 0.976, 1.000],
+};
+const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+
+function lineup(team: Roster): Triple[] {
+  const { worker, technician, giant, talker, idol, all } = types;
+  const six = [worker, technician, giant, talker, idol, all];
+  if (team === 'stars') {
+    const filler = (2100 - 2 * 3 * 85) / 36;
+    return [[85, 85, 85], [85, 85, 85], ...Array<Triple>(12).fill([filler, filler, filler])];
+  }
+  const extra = team === 'workers' ? [worker, technician] : team === 'looks' ? [giant, idol] :
+    team === 'talkers' ? [talker, talker] : [...six, all, all];
+  return [...six, ...Array(8).fill(null).map((_, i) => extra[i % extra.length]!)];
+}
+
+function order(w: World, team: Team) {
+  const ids = [...w.promotion!.roster];
+  if (ids.length !== 14) throw Error('Expected fourteen picks');
+  if (team === 'stars') {
+    ids.sort((a, b) => w.wrestlers[b]!.starPower - w.wrestlers[a]!.starPower);
+    const opposite = ids.findIndex(id => w.wrestlers[id]!.alignment !== w.wrestlers[ids[0]!]!.alignment);
+    if (opposite < 0) throw Error('Need both sides');
+    ids.splice(1, 0, ...ids.splice(opposite, 1));
+  } else {
+    // Rotate across contract slots so one type doesn't always get the first pick.
+    ids.push(...ids.splice(0, w.identity.seed % ids.length));
+  }
+  return ids;
+}
+
+function shift(g: BoundedGrade, value: number): BoundedGrade {
+  const move = (x: number) => clamp(x + value - g.value, 0, 100);
+  return { value, floor: move(g.floor), ceiling: move(g.ceiling) };
+}
+
+function heatSkill(x: Triple, y: Triple) { return (x[1] + x[2] + y[1] + y[2]) / 4; }
+
+export function cast(w: World, team: Team, s: number): World {
+  if (!s && team === 'stock') return w;
+  const wrestlers = { ...w.wrestlers }, ids = order(w, team);
+  const profiles = rosters.includes(team as Roster) ? lineup(team as Roster) : undefined;
+  ids.forEach((id, i) => {
+    const old = wrestlers[id]!, g = old.grades;
+    const bump = (k: number) => Math.min(100, grades(old)[k]! + (team === gradesUp[k] ? 20 : 0));
+    const [r, t, l] = profiles?.[i] ?? [bump(0), bump(1), bump(2)];
+    wrestlers[id] = { ...old, grades: { ...g, physicality: shift(g.physicality, r),
+      storytelling: shift(g.storytelling, t), persona: shift(g.persona, l) } };
+  });
+  // Keep the original chemistry, including its original truncation at either bound.
+  const relationships = w.relationships.map(rel => {
+    if (!rel.heat) return rel;
+    const a = grades(wrestlers[rel.a]!), b = grades(wrestlers[rel.b]!);
+    const old = heatSkill(grades(w.wrestlers[rel.a]!), grades(w.wrestlers[rel.b]!));
+    const skill = s ? scales[s]![1] * (base(a, s).heat + base(b, s).heat) / 2 : heatSkill(a, b);
+    const next = clamp(rel.heat.base + 0.23 * 0.6 * (skill - old) / 100, 1.02, 1.25);
+    return { ...rel, heat: { ...rel.heat, base: next } };
+  });
+  return { ...w, wrestlers, relationships };
+}
+
+// Divide out only the original four phase bases. Keep each phase's actual booth choice,
+// cooperation and fit, and the same length, noise, injury rolls and personal performances.
+function rate(x: MatchContext, out: MatchOutcome, s: number) {
+  const [i, j] = x.match.wrestlers;
+  const a = grades(x.frozen.wrestlers[i]!), b = grades(x.frozen.wrestlers[j]!);
+  const work = ([physicality, storytelling, persona]: Triple) => ({ physicality, storytelling, persona });
+  const prev = qbasePair(work(a), work(b));
+  const pair = (k: number) => 100 * pairGrade(a[k]!, b[k]!);
+  const q = base([pair(0), pair(1), pair(2)], s).work * scales[s]![0] / 100;
+  const ann = x.frozen.staff.announcer.grades;
+  const call = boothCall(boothSkill(ann.framing, ann.sellingTheStory), x.shares.focus, x.matchCount);
+  let was = 0, now = 0;
+  for (let k = 0; k < 4; k++) {
+    const dm = dilemmaMult(out.choices![i]![k]!, out.choices![j]![k]!);
+    const fit = out.fit && FIT_PHASE_INDEX[out.fit.phase] === k ? out.fit.factor : 1;
+    const f = PHASE_WEIGHTS[k]! * damageControlled(dm, ann.damageControl) *
+      boothValue(out.booth![k]!, call, x.shares.focus) * fit;
+    was += prev[k]! * f;
+    now += q * f;
+  }
+  const mOut = was ? out.mOut! * now / was : 0;
+  const starsRaw = Math.min(out.finish === 'no_contest' ? 2 : 5, starsFrom(mOut, c));
+  return { ...out, mOut, starsRaw, starsDisplay: starsDisplay(starsRaw) };
+}
+
+const finishes = ['clean', 'dirty', 'dq', 'draw'] as const;
+type Plan = { length: number; promo: number; finish: typeof finishes[number] };
+type Block = Plan & { net: number; weeks: number; minutes: number; promos: number; cards: number; applied: number };
+
+// Each dozen territories gets a different shuffled calendar. For any fixed period the
+// twelve offsets cover all levels. Over the full panel each of 36 combinations occurs 20 times.
+export function plans(seed: number): Plan[] {
+  const group = Math.floor((seed - 1) / 12);
+  const rng = new RngStream(seedStream(group + 1, 'card_study'));
+  const shuffle = () => Array.from({ length: 12 }, (_, i) => ({ i, u: rng.nextFloat() }))
+    .sort((a, b) => a.u - b.u).map(x => x.i);
+  const offset = shuffle()[(seed - 1) % 12]!;
+  return shuffle().map(i => ({
+    length: [8, 12, 16][(i + offset) % 3]!,
+    promo: [0, 3, 9][(2 * i + offset + group) % 3]!,
+    finish: finishes[(i + offset) % 4]!,
+  }));
+}
+
+// Same pairings and stakes. Give the main four extra minutes. Keep draws and falls legal,
+// trim lower bouts first, and never override a mandatory winner or a protected finish.
+function edit(card: Card, block: Block, view: BookerView): Card {
+  const matches = card.matches.map((m, i) => {
+    const main = i === card.matches.length - 1;
+    const allowed = (!m.stip || STIPULATION_RULES[m.stip].finishes.includes(block.finish)) &&
+      !(m.blowoff && block.finish === 'draw');
+    const finish = main && allowed ? block.finish : m.finish;
+    const minutes = m.stip === 'falls' || finish === 'draw' ? 20 : block.length + (main ? 4 : 0);
+    const falls: MatchBooking['falls'] = finish === 'draw' ? '1-1' : '2-1';
+    return { ...m, finish, minutes, ...(m.stip === 'falls' && finish !== m.finish ? { falls } : {}) };
+  });
+  const talk = (id: string) => view.roster.find(x => x.id === id)!.est.storytelling;
+  const segments = [...matches].reverse().slice(0, block.promo / c.PROMO_MINUTES).map(m => {
+    const [a, b] = m.wrestlers, first = talk(a) >= talk(b);
+    return { id: m.id + '-sell', wrestlerId: first ? a : b, targetId: first ? b : a, at: { before: m.id } };
+  });
+  const fitted = fitToShow(matches, segments.length, card.kind, c);
+  while (cardMinutes({ matches: fitted, segments }, c) > showMinutes(card.kind, c)) {
+    if (!segments.pop()) throw Error('No legal running time');
+  }
+  block.cards++;
+  block.promos += c.PROMO_MINUTES * segments.length;
+  if (fitted.length) block.minutes += avg(fitted.map(m => m.minutes));
+  if (fitted.at(-1)?.finish === block.finish) block.applied++;
+  return { ...card, matches: fitted, segments };
+}
+
+export function play(w: World, team: Team, s: number, trial = false, weeks = 104) {
+  let world = cast(w, team, s);
+  let stars = 0, heat = 0, matches = 0, gate = 0;
+  const blocks: Block[] = [], schedule = trial ? plans(w.identity.seed) : [];
+  let block: Block | undefined;
+  const hooks: SimHooks = {
+    ...DEFAULT_HOOKS,
+    attendance(x) {
+      const demand = scales[s]![2];
+      return DEFAULT_HOOKS.attendance(demand === 1 ? x : { ...x, crowdLift: (1 + (x.crowdLift ?? 0)) * demand - 1 });
+    },
+    bookCards(x) {
+      const cards = DEFAULT_HOOKS.bookCards(x);
+      if (!block) return cards;
+      const loop = edit(cards.loop, block, x.view);
+      const next = { ...cards, loop, ...(cards.big ? { big: edit(cards.big, block, x.view) } : {}) };
+      x.check!(next);
+      return next;
+    },
+    resolveMatch(x) {
+      const real = DEFAULT_HOOKS.resolveMatch(x), result = s ? rate(x, real, s) : real;
+      stars += result.starsRaw!;
+      heat += x.frozen.relationships.get(pairKey(...x.match.wrestlers))!.heat!;
+      matches++;
+      return result;
+    },
+  };
+  while (world.status === 'running' && world.week < weeks) {
+    if (trial && world.week >= 8 && world.week % 8 === 0) {
+      block = { ...schedule[blocks.length]!, net: 0, weeks: 0, minutes: 0, promos: 0, cards: 0, applied: 0 };
+      blocks.push(block);
+    }
+    const r = tick(world, { constants: c, hooks });
+    for (const night of r.summary.nights) gate += night.gate;
+    if (block) {
+      block.net += (r.world.promotion!.cash - world.promotion!.cash) / 100;
+      block.weeks++;
+    }
+    world = r.world;
+  }
+  const p = world.promotion!;
+  return { team, s, trial, seed: w.identity.seed, weeks: world.week, folded: world.status === 'folded',
+    stars: stars / matches, heat: heat / matches, gate: gate / 100, profit: (p.cash - w.promotion!.cash) / 100,
+    sp: avg(p.roster.map(id => world.wrestlers[id]!.starPower)), blocks };
+}
+
+type Result = ReturnType<typeof play>;
+function costs(w: World) {
+  const people = order(w, 'mix'), roles = lineup('mix');
+  return people.map((id, i) => {
+    const deal = w.wrestlers[id]!.deal!;
+    return { role: Object.keys(types).find(k => types[k as keyof typeof types] === roles[i])!,
+      points: deal.points, pay: deal.guarantee / 100 };
+  });
+}
+
+function meanAndMargin(values: number[]) {
+  const mean = avg(values);
+  return { mean, margin95: 2 * Math.sqrt(avg(values.map(v => (v - mean) ** 2)) / (values.length - 1)) };
+}
+
+function describe(rows: Result[]) {
+  if (rows.length !== 60 || new Set(rows.map(r => r.seed)).size !== 60) throw Error('Unpaired row');
+  const mean = (key: 'stars' | 'heat' | 'profit' | 'gate' | 'sp') => avg(rows.map(r => r[key]));
+  return { stars: mean('stars'), heat: mean('heat'), gate: mean('gate'), sp: mean('sp'),
+    profit: meanAndMargin(rows.map(x => x.profit)), folds: rows.filter(r => r.folded).length };
+}
+
+function compare(rows: Result[], control: Result[]) {
+  const a = describe(rows), b = describe(control);
+  const paired = rows.map((r, i) => {
+    if (r.seed !== control[i]!.seed) throw Error('Territories out of order');
+    return r.gate - control[i]!.gate;
+  });
+  return { stars: a.stars - b.stars, heat: a.heat - b.heat, gatePct: 100 * avg(paired) / b.gate,
+    marginPct: 100 * meanAndMargin(paired).margin95 / b.gate, sp: a.sp - b.sp, folds: a.folds };
+}
+
+function cards(rows: Result[]) {
+  // Charge each scheduled arm for eight weeks. A folded promotion has zero further cash flow.
+  const schedules = rows.map(r => plans(r.seed));
+  const weekly = (key: keyof Plan, level: string | number) => rows.map((r, i) =>
+    avg(schedules[i]!.flatMap((p, j) => p[key] === level ? [(r.blocks[j]?.net ?? 0) / 8] : [])));
+  const by = (key: keyof Plan, levels: readonly (string | number)[]) => {
+    const arms = levels.map(level => ({ level, values: weekly(key, level) })).sort((a, b) => avg(b.values) - avg(a.values));
+    return { weekly: Object.fromEntries(arms.map(a => [a.level, avg(a.values)])), best: arms[0]!.level,
+      lead: meanAndMargin(arms[0]!.values.map((v, i) => v - arms[1]!.values[i]!)) };
+  };
+  const blocks = rows.flatMap(r => r.blocks);
+  const total = (k: 'cards' | 'applied' | 'weeks') => blocks.reduce((n, b) => n + b[k], 0);
+  return { length: by('length', [8, 12, 16]), promo: by('promo', [0, 3, 9]), finish: by('finish', finishes),
+    applied: total('applied'), cards: total('cards'), weeks: total('weeks'), folds: rows.filter(r => r.folded).length };
+}
+
+function summary(rows: Result[], prices: ReturnType<typeof costs>[]) {
+  const sets = (name: Team, s: number, trial = false) => rows.filter(r => r.team === name && r.s === s && r.trial === trial);
+  const controls = [0, ...strengths].map(s => ({ s, ...describe(sets('stock', s)) }));
+  if (!prices.length) return { controls };
+  const value = strengths.flatMap(s => gradesUp.map(grade => ({ s, grade,
+    ...compare(sets(grade, s), sets('stock', s)) })));
+  const draft = Object.entries(types).map(([role, profile]) => {
+    const slots = prices.flat().filter(x => x.role === role);
+    return { role, profile, points: avg(slots.map(x => x.points)), pay: avg(slots.map(x => x.pay)) };
+  });
+  const cost = (k: 'points' | 'pay') => {
+    const sums = prices.map(p => p.reduce((n, d) => n + d[k], 0));
+    return { mean: avg(sums), min: Math.min(...sums), max: Math.max(...sums) };
+  };
+  const field = rosters.map(t => sets(t, 0.2));
+  const winners = field[0]!.map((_, i) => {
+    const best = Math.max(...field.map(group => group[i]!.profit));
+    return field.filter(group => group[i]!.profit === best).map(group => group[i]!.team);
+  });
+  const teams = rosters.map((team, i) => ({
+    team, ...describe(field[i]!), wins: winners.filter(x => x.length === 1 && x[0] === team).length,
+    ties: winners.filter(x => x.length > 1 && x.includes(team)).length, trial: cards(sets(team, 0.2, true)),
+  }));
+  return { controls, value, draft, points: cost('points'), pay: cost('pay'), teams };
+}
+
+const file = fileURLToPath(import.meta.url);
+const workers = Math.max(1, Math.min(6, availableParallelism() - 1));
+function runSeed(seed: number, pilot: boolean) {
+  const w = debut(seed);
+  const rows: Result[] = [];
+  for (const s of [0, ...strengths]) {
+    rows.push(play(w, 'stock', s));
+    if (!pilot && s) for (const g of gradesUp) rows.push(play(w, g, s));
+  }
+  if (!pilot) for (const t of rosters) for (const trial of [false, true]) rows.push(play(w, t, 0.2, trial));
+  return { rows, prices: pilot ? [] : costs(w) };
+}
+async function main() {
+  if (process.send) {
+    const lo = Number(process.argv[2]), stride = Number(process.argv[3]), first = Number(process.argv[4]);
+    if (first === 101) for (const s of strengths) scales[s] = [1, 1, 1];
+    for (let i = lo; i < 60; i += stride) {
+      process.send(runSeed(first + i, first === 101));
+    }
+    return;
+  }
+  const started = Date.now(), first = process.argv[2] === '--pilot' ? 101 : 1;
+  const rows: Result[] = [];
+  const prices: ReturnType<typeof costs>[] = [];
+  await Promise.all(Array.from({ length: workers }, (_, worker) => new Promise<void>((resolve, reject) => {
+    const child = fork(file, [String(worker), String(workers), String(first)]);
+    child.on('message', ({ rows: batch, prices: pay }: ReturnType<typeof runSeed>) => {
+      if (pay.length) prices[batch[0]!.seed - first] = pay;
+      rows.push(...batch);
+      console.error('seed', batch[0]!.seed, rows.length, 'careers in', Math.round((Date.now() - started) / 1000), 's');
+    });
+    child.on('error', reject);
+    child.on('exit', code => code === 0 ? resolve() : reject(Error('worker exit ' + code)));
+  })));
+  if (rows.length !== (first === 101 ? 4 : 23) * 60) throw Error('Missing rows');
+  rows.sort((a, b) => a.seed - b.seed);
+  console.log(JSON.stringify({ summary: summary(rows, prices), rows }));
+}
+if (process.argv[1] === file) void main();
