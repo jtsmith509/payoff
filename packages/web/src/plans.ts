@@ -8,6 +8,7 @@
  *  - protect:   a wrestler doesn't lose, through that show;
  *  - clean-win: a wrestler wins clean at least once, by that show.
  */
+import { minutesFloor, planFits } from './finishes';
 import { matchesShort } from './repeat-words';
 import { FEUD_LAPSE_WEEKS, pronouns, type Card, type MatchBooking, type Pronouns, type WeekCards } from '@payoff/engine';
 
@@ -62,15 +63,15 @@ export interface PlanContext {
 }
 
 /** One bout's change, by its match ID, applied to whatever the cards are when the fix is clicked (Codex, I141). */
-export interface BoutEdit { id: string; set: Partial<Pick<MatchBooking, 'wrestlers' | 'plannedWinner' | 'finish' | 'minutes' | 'blowoff'>> }
+export interface BoutEdit { id: string; set: Partial<Pick<MatchBooking, 'wrestlers' | 'plannedWinner' | 'finish' | 'minutes' | 'blowoff' | 'stip' | 'falls'>> }
 /** A way to keep the plan with one click: edits to named bouts, or (when the feud isn't booked) a pair to book. */
 export type PlanFix = { label: string; edits: BoutEdit[] } | { label: string; book: [string, string]; /** Start the feud (a loop bout), rather than book its blowoff. */ start?: boolean }
   | { label: string; /** Move a feud script's blowoff to the next show the feud can reach (D135 H). */ reschedule: string }
   | { label: string; /** Keep this week's booked result and lay out the script's later weeks from it (D209). */ replan: { script: string; week: number; beat: ScriptBeat } };
 
-/** Apply a fix's bout edits to the cards as they are now; bouts the edits don't name are left exactly as they are. */
+/** Apply a fix's bout edits to the cards as they are now; bouts the edits don't name are left exactly as they are. A field set to undefined comes off. */
 export function applyEdits(cards: WeekCards, edits: readonly BoutEdit[]): WeekCards {
-  return mapMatches(cards, (m) => { const e = edits.find((x) => x.id === m.id); return e ? { ...m, ...e.set } : m; });
+  return mapMatches(cards, (m) => { const e = edits.find((x) => x.id === m.id); return e ? Object.fromEntries(Object.entries({ ...m, ...e.set }).filter(([, v]) => v !== undefined)) as unknown as MatchBooking : m; });
 }
 
 export interface PlanConflict {
@@ -87,10 +88,17 @@ const cardsOf = (c: WeekCards): Array<['loop' | 'big', Card]> => (c.big ? [['big
 const mapMatches = (c: WeekCards, f: (m: MatchBooking, card: Card) => MatchBooking): WeekCards =>
   ({ ...c, loop: { ...c.loop, matches: c.loop.matches.map((m) => f(m, c.loop)) }, ...(c.big ? { big: { ...c.big, matches: c.big.matches.map((m) => f(m, c.big!)) } } : {}) });
 
-/** Swap two bouts' pairings and bookings, each keeping its place on the card: the main event's slot gets the other's bout. */
+/** Swap two bouts' pairings and bookings, stipulations included (I446), each keeping its place on the card: the main event's slot gets the other's bout. */
 function swapBouts(x: MatchBooking, y: MatchBooking): BoutEdit[] {
-  const of = (m: MatchBooking): BoutEdit['set'] => ({ wrestlers: m.wrestlers, plannedWinner: m.plannedWinner, finish: m.finish, minutes: m.minutes, blowoff: m.blowoff === true });
+  const of = (m: MatchBooking): BoutEdit['set'] => ({ wrestlers: m.wrestlers, plannedWinner: m.plannedWinner, finish: m.finish, minutes: m.minutes, blowoff: m.blowoff === true, stip: m.stip, falls: m.falls });
   return [{ id: x.id, set: of(y) }, { id: y.id, set: of(x) }];
+}
+
+/** The stipulation and fall score a bout keeps when a fix gives it this finish: only those that still fit (I446). */
+function ruled(m: MatchBooking, finish: MatchBooking['finish'], ends: boolean): BoutEdit['set'] {
+  if (!m.stip) return {};
+  const { stip, falls } = planFits(m, finish, ends);
+  return { stip, falls };
 }
 
 /** Plans still running on `week` (not settled, and the show not past). */
@@ -196,7 +204,7 @@ export function planConflicts(plans: readonly Plan[], cards: WeekCards, week: nu
         const canBook = !booked && p.who.every(available) && cards.big !== undefined && ctx.canBlowoff(p.who[0]!, p.who[1]!, cards.big);
         out.push({
           plan: p, text: booked ? `${x} vs ${y} is booked tonight but not as its blowoff.` : `${x} vs ${y} isn't booked to end tonight.`,
-          ...(booked ? { fix: { label: 'Make it the blowoff', edits: [{ id: booked.m.id, set: { blowoff: true, finish: 'clean' } }] } }
+          ...(booked ? { fix: { label: 'Make it the blowoff', edits: [{ id: booked.m.id, set: { blowoff: true, finish: 'clean', ...ruled(booked.m, 'clean', true) } }] } }
             : canBook ? { fix: { label: 'Book it as the main event', book: [p.who[0]!, p.who[1]!] as [string, string] } } : {}),
         });
       }
@@ -227,7 +235,7 @@ export function planConflicts(plans: readonly Plan[], cards: WeekCards, week: nu
     const costs = best && protectedHere.has(oppOf(best.m)) ? ` (${ctx.name(oppOf(best.m))}, protected too, then loses)` : '';
     out.push({
       plan: p, text: `This is the last show for ${x}'s clean win, and ${(ctx.pronouns?.(me) ?? pronouns(undefined)).he} isn't booked${mine.length ? ' to win clean' : ''}.`,
-      ...(best ? { fix: { label: `Give ${x} the clean win${costs}`, edits: [{ id: best.m.id, set: { plannedWinner: me, finish: 'clean' } }] } } : {}),
+      ...(best ? { fix: { label: `Give ${x} the clean win${costs}`, edits: [{ id: best.m.id, set: { plannedWinner: me, finish: 'clean', ...ruled(best.m, 'clean', best.m.blowoff === true) } }] } } : {}),
     });
   }
   return out;
@@ -397,7 +405,13 @@ export function scriptConflicts(scripts: readonly FeudScript[], plans: readonly 
     }
     const off = bouts.filter((m) => m.plannedWinner !== beat.winner || m.finish !== beat.finish || m.blowoff);
     const booked = off[0];
-    if (booked) out.push({ plan, text: `The card strays from the script: ${said}.`, fix: { label: 'Book it as scripted', edits: off.map((m) => ({ id: m.id, set: { plannedWinner: beat.winner, finish: beat.finish, blowoff: false } })) },
+    // The scripted finish always leaves a match that can run (I446): a stipulation that bars it comes off, and the line says so.
+    const scripted = (m: MatchBooking): BoutEdit => {
+      const minutes = minutesFloor({ finish: beat.finish });
+      return { id: m.id, set: { plannedWinner: beat.winner, finish: beat.finish, blowoff: false, ...ruled(m, beat.finish, false), ...(minutes > m.minutes ? { minutes } : {}) } };
+    };
+    const rule = off.map((m) => planFits(m, beat.finish, false).off).find(Boolean);
+    if (booked) out.push({ plan, text: `The card strays from the script: ${said}.${rule ? ` Booking that takes off the ${rule}.` : ''}`, fix: { label: 'Book it as scripted', edits: off.map(scripted) },
       ...(booked.blowoff ? {} : { alt: { label: 'Re-plan from here', replan: { script: script.id, week, beat: { winner: booked.plannedWinner, finish: booked.finish } } } }) });
   }
   return out;

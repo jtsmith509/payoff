@@ -116,7 +116,7 @@ import { slipEffect, slipKind, slipQuote } from './promo-slip';
 import { alternativePair, matchupList, matchupWarning } from './matchup-warnings';
 import { bookersMarks, bookersPair, bookersSuggestion } from './booker-main';
 import { MARKET_INDEX, bookerPromoCall, openerStars, promoForecast, promoLifts, promoSpot } from '@payoff/engine';
-import { callShortfall, applyCall, askFor, asBlowoff, callSlot, drawMinutes, keepCall, finishOptions, minutesFloor, notBlowoff, pickFalls, pickFinish, pickMinutes, pickStip, stipOptions } from './finishes';
+import { callShortfall, applyCall, askFor, asBlowoff, callSlot, drawMinutes, keepCall, finishOptions, minutesFloor, notBlowoff, pickFalls, pickFinish, pickMinutes, pickStip, planStipNote, stipOptions } from './finishes';
 import { canMoveUp, planDates, callLead, nextCall, type CallRecord } from './call-lead';
 import { callButton, officeLine as autoOfficeLine, officeOwed } from './opening';
 import { feudsHelp, fileHelp, forecastHelp, talentHelp, type HelpSection, townsHelp } from './help-copy';
@@ -15251,7 +15251,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       // owner's pick, and say nothing of Stan's own call once it's changed.
       // What the owner hasn't picked yet stays Stan's (the call opens with his pick unset on the steps).
       const { advice, planned } = ideasOf(pair);
-      const mainNow = { ...main, wrestlers: pair, plannedWinner: s.plannedWinner ?? planned?.winner ?? main.plannedWinner, finish: s.finish ?? planned?.finish ?? main.finish, ...(s.stip ? { stip: s.stip } : {}) } as MatchBooking;
+      const mainNow = { ...main, wrestlers: pair, plannedWinner: s.plannedWinner ?? planned?.winner ?? main.plannedWinner, finish: s.finish ?? planned?.finish ?? main.finish, ...(s.stip !== undefined ? { stip: s.stip ?? undefined } : {}) } as MatchBooking;
       const changed = mainNow.plannedWinner !== main.plannedWinner || mainNow.finish !== main.finish;
       // The warnings read the call as made, its blowoff included (Keep it going, End it tonight).
       const ends = s.blowoff ?? main.blowoff, warnMain = changed || ends !== main.blowoff ? { ...mainNow, blowoff: ends } as MatchBooking : undefined;
@@ -15314,6 +15314,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       };
       return h('section', { class: 'stack call', id: 'call', 'aria-labelledby': 'call-title' },
         callNote ? h('p', { class: 'msg warn', id: 'call-note', role: 'status' }, callNote) : null,
+        ((note) => (note && s.stip === null ? h('p', { class: 'note', id: 'call-plan-stip' }, note) : null))(planOf(main) && planStipNote(main, planOf(main)!.finish, bookerName())),
         goal ? h('p', { class: 'note call-goal', id: 'call-goal' }, goal) : null,
         h('header', { class: 'call-head' },
           show ? h('p', { class: 'call-show bill', id: 'call-show' }, show) : null,

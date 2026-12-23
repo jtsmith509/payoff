@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { boutsToMatches, stipulationProblems, type BoutPlan, type Card, type FinishRules, type MatchBooking } from '@payoff/engine';
 import type { Constants } from '@payoff/constants';
-import { callShortfall, applyCall, askFor, asBlowoff, callSlot, drawMinutes, finishOptions, guideSlot, keepCall, minutesFloor, notBlowoff, pickFinish, pickMinutes, pickStip, stipOptions } from '../src/finishes';
+import { callShortfall, applyCall, askFor, asBlowoff, callSlot, drawMinutes, finishOptions, guideSlot, keepCall, minutesFloor, notBlowoff, pickFinish, pickMinutes, pickStip, planStipNote, stipOptions } from '../src/finishes';
 import { checkBuild } from '../src/save';
 
 const RULES: FinishRules = { version: 1 };
@@ -165,6 +165,30 @@ describe('the call (BACKLOG 78): the booker\'s main event with the player\'s win
   });
   it('starts ticked from the player\'s own plan', () => {
     expect(callSlot(main, { winner: 'rourke', finish: 'clean' })).toMatchObject({ plannedWinner: 'rourke', finish: 'clean' });
+  });
+  it('a planned finish his stipulation turns away takes the stipulation off (I446)', () => {
+    const nodq: MatchBooking = { id: 'm5', wrestlers: ['logan', 'rourke'], plannedWinner: 'logan', finish: 'dirty', minutes: 19, stip: 'nodq' };
+    const pick = callSlot(nodq, { winner: 'rourke', finish: 'dq' });
+    expect(pick).toMatchObject({ plannedWinner: 'rourke', finish: 'dq', stip: null });
+    const booked = applyCall({ ...card(nodq), kind: 'big' }, pick).matches.at(-1)!;
+    expect(booked).toMatchObject({ plannedWinner: 'rourke', finish: 'dq' });
+    expect(stipulationProblems(booked, 'big', null, RULES)).toEqual([]);
+    // One it allows leaves the stipulation on.
+    expect(callSlot(nodq, { winner: 'rourke', finish: 'clean' })).toMatchObject({ finish: 'clean', stip: 'nodq' });
+  });
+  it('a planned draw takes his blowoff off and scores his falls one apiece (I446)', () => {
+    const falls: MatchBooking = { id: 'm5', wrestlers: ['logan', 'rourke'], plannedWinner: 'logan', finish: 'clean', minutes: 24, stip: 'falls', falls: '2-1', blowoff: true };
+    const booked = applyCall({ ...card(falls), kind: 'big' }, callSlot(falls, { winner: 'logan', finish: 'draw' })).matches.at(-1)!;
+    expect(booked).toMatchObject({ finish: 'draw', stip: 'falls', falls: '1-1' });
+    expect(booked.blowoff).toBeUndefined();
+    expect(stipulationProblems(booked, 'big', null, RULES)).toEqual([]);
+  });
+  it('says when the plan took his stipulation off', () => {
+    const nodq: MatchBooking = { id: 'm5', wrestlers: ['logan', 'rourke'], plannedWinner: 'logan', finish: 'dirty', minutes: 19, stip: 'nodq' };
+    expect(planStipNote(nodq, 'dq', 'Mel')).toBe('Your plan ends this one by disqualification, so Mel\'s no disqualification rule is off.');
+    expect(planStipNote(nodq, 'clean', 'Mel')).toBeNull();
+    expect(planStipNote({ ...nodq, stip: 'llt' }, 'draw', 'Mel')).toBe('Your plan ends this one in a draw, so Mel\'s loser leaves town rule is off.');
+    expect(planStipNote(main, 'dq', 'Mel')).toBeNull();
   });
   const bouts = (n: number): MatchBooking[] => Array.from({ length: n }, (_, k) => ({ id: `m${k}`, wrestlers: [`a${k}`, `b${k}`] as const, plannedWinner: `a${k}`, finish: 'clean' as const, minutes: 10 }));
   const card = (main: MatchBooking): Card => ({ id: 'C1-L', kind: 'loop', matches: [...bouts(5), main] }) as unknown as Card;
