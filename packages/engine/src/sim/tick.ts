@@ -812,6 +812,16 @@ export function tick(world: World, ctx: TickContext): TickResult {
     w(id).turnedWeek = cal.week;
     emit('turn', null, [ownerId, id], { wrestlerId: id, from, to });
   }
+  // One profile stream per wrestler this week. No extra data in a save.
+  const styles = new Map<string, RingStyle>();
+  const styleThisWeek = (id: string): RingStyle => {
+    const seen = styles.get(id);
+    if (seen !== undefined) return seen;
+    const style = ringStyleOf(world.identity.seed, characters[id]!, w(id).attraction?.kind === 'giant');
+    styles.set(id, style);
+    return style;
+  };
+
   // Signature moves (D196): a wrestler the rules haven't seen takes up Stan's first suggestion; then the owner's switches.
   const movesOn = !!world.moves;
   const moveSwitches = decisions.moves ?? [];
@@ -822,7 +832,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
       const x = w(id);
       if (x.move) continue;
       const ch = characters[id]!;
-      x.move = seedMove(moveChoicesOf(world.identity.seed, ch, ringStyleOf(world.identity.seed, ch, x.attraction?.kind === 'giant')), x.careerMatches, townIds, cal.week);
+      x.move = seedMove(moveChoicesOf(world.identity.seed, ch, styleThisWeek(id)), x.careerMatches, townIds, cal.week);
     }
     if (new Set(moveSwitches.map((x) => x.id)).size !== moveSwitches.length) throw new DecisionRejected('owner', 'owner', 'tick: the owner switched the same wrestler\'s move twice');
     for (const sw of moveSwitches) {
@@ -999,7 +1009,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     calendar: cal,
     roster: Object.freeze(activeRoster.map((id) => {
       const x = w(id);
-      return Object.freeze({ id, name: x.ringName ?? x.name, alignment: x.alignment, starPower: x.starPower, doBusiness: x.doBusiness, careerMatches: x.careerMatches, est: Object.freeze(estimateGrades(book, bookerId, x, bookerGrades.talentEvaluation / 100)), ...(x.turnedWeek !== undefined ? { turnShare: turnShare(x.turnedWeek, cal.week, c) } : {}), ...(mixed ? { division: divisionOf(characters[id]) } : {}), ...(x.attraction ? { attraction: bookerAttraction(x.attraction, cal.week)! } : {}), ...(world.premises ? { weightLb: billedWeight(world.identity.seed, characters[id]!, x.attraction?.kind === 'giant') } : {}), ...(world.styleFit ? { ringStyle: ringStyleOf(world.identity.seed, characters[id]!, x.attraction?.kind === 'giant') } : {}), ...(world.promos && x.selfPromos ? { selfPromos: x.selfPromos } : {}) });
+      return Object.freeze({ id, name: x.ringName ?? x.name, alignment: x.alignment, starPower: x.starPower, doBusiness: x.doBusiness, careerMatches: x.careerMatches, est: Object.freeze(estimateGrades(book, bookerId, x, bookerGrades.talentEvaluation / 100)), ...(x.turnedWeek !== undefined ? { turnShare: turnShare(x.turnedWeek, cal.week, c) } : {}), ...(mixed ? { division: divisionOf(characters[id]) } : {}), ...(x.attraction ? { attraction: bookerAttraction(x.attraction, cal.week)! } : {}), ...(world.premises ? { weightLb: billedWeight(world.identity.seed, characters[id]!, x.attraction?.kind === 'giant') } : {}), ...(world.styleFit ? { ringStyle: styleThisWeek(id) } : {}), ...(world.promos && x.selfPromos ? { selfPromos: x.selfPromos } : {}) });
     })),
     pairs,
     booker: bookerGrades,
@@ -1181,7 +1191,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     // TV Presence (D178 slice 2), for the week's episode: the roster's, under the rules while there's a deal.
     ...(tv0?.presence && world.presence ? { presence: presenceTable({ identity: world.identity, wrestlers }, roster) } : {}),
     // Ring styles (D182 release 3), each the wrestler's program's, under the style rules for the ring.
-    ...(world.styleFit ? { ringStyles: Object.fromEntries(roster.map((id) => [id, ringStyleOf(world.identity.seed, characters[id]!, w(id).attraction?.kind === 'giant')])) } : {}),
+    ...(world.styleFit ? { ringStyles: Object.fromEntries(roster.map((id) => [id, styleThisWeek(id)])) } : {}),
   });
 
   // Television (D166): a broadcast week features one bout and one interview from the loop card, taped at its first night.
@@ -1562,10 +1572,9 @@ export function tick(world: World, ctx: TickContext): TickResult {
       const key = pairKey(m.wrestlers[0], m.wrestlers[1]);
       if (tasted) {
         const [a, b] = m.wrestlers, xa = frozen.wrestlers[a] ?? w(a), xb = frozen.wrestlers[b] ?? w(b);
-        const styleOfHis = (id: string): RingStyle => ringStyleOf(world.identity.seed, characters[id]!, w(id).attraction?.kind === 'giant');
         const rel = world.relationships[relIndex.get(key) ?? -1], met = rel?.meetings?.at(-1)?.week;
         tasted.bouts.push({
-          styles: [styleOfHis(a), styleOfHis(b)], ...(m.stip ? { stip: m.stip } : {}), alignments: [xa.alignment, xb.alignment],
+          styles: [styleThisWeek(a), styleThisWeek(b)], ...(m.stip ? { stip: m.stip } : {}), alignments: [xa.alignment, xb.alignment],
           winner: outcome.winnerId === null ? null : outcome.winnerId === a ? 0 : 1,
           rank: [rankOf(xa.starPower, rosterStars), rankOf(xb.starPower, rosterStars)],
           feud: !!rel?.program, metRecently: met !== undefined && cal.week - met < TASTE.FRESH_WEEKS,
