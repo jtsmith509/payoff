@@ -22,7 +22,7 @@ import { ringside, type Scene, type BeltResult } from './official';
 
 export interface MatchLine {
   /** On the pair's last appearance only. Heat is the booker's estimate for the whole week. */
-  weekly?: { heat?: [number, number]; ended?: true; note?: string };
+  weekly?: { heat?: [number, number]; ended?: true; note?: string; otherTowns?: string[] };
   scene?: Scene;
   belt?: BeltResult;
   /** The match's ID on its card (from 0.15.0 saves made after I125). */ id?: string; slot: string; a: string; b: string; winner: string | null; finish: string; minutes: number; blowoff: boolean; critic: number | null; official: number | null; broken: boolean; /** The two wrestlers' IDs, for their portraits (D152; absent in older saves). */ ids?: [string, string]; /** Minutes the pair could work before tiring, when the bout ran past it (D126 F4). */ tiredAfter?: number; /** The winner came in the smaller name: his public Star Power before the week under UPSET_SHARE of the loser's (D182; absent in older saves). */ upset?: true; /** The winner took the deciding fall with his signature move, this one (D196). */ fall?: string; /** The winner's ID as the result recorded it (the 0.57.0 review; absent in older reports, read from the billed names then). */ winnerId?: string; /** The stipulation (D207; absent on a plain bout and in older reports). */ stip?: StipulationKind; /** A falls match's score as it went (D207). */ falls?: FallScore; /** Who took the first fall of a falls match, by billed name (D207). */ firstFall?: string; /** The pair met on last week's weeknight card too, and it cost the bout (I410). */ repeat?: true; /** The minutes booked, when the match ran a different length (I411; absent in older reports). */ booked?: number; /** Which way the night turned the rating by half a star or more, and what made the difference (I411). Never its size. */ night?: { turn: -1 | 0 | 1; cause?: NightCause } }
@@ -389,8 +389,9 @@ function recordPairWeeks(nights: NightLine[], before: World, r: TickResult, esti
           && (m.slot === 'main' || m.slot === 'semi') && m.winnerId === t.winner && beatKind(m.finish as FinishType) === t.kind));
         if (!night || t.count < 2) continue;
         const what = t.kind === 'escape' ? 'escape' : 'win clean';
-        week.note = `${night.town} has seen ${nameIn(r.world, t.winner)} ${what} ${t.count === 2 ? 'twice' : t.count + ' times'}.`;
-        break;
+        const line = `${night.town} has seen ${nameIn(r.world, t.winner)} ${what} ${t.count === 2 ? 'twice' : t.count + ' times'}.`;
+        if (!week.note) week.note = line;
+        else (week.otherTowns ??= []).push(line);
       }
       if (!week.note && e.payload.stale === true) week.note = 'This feud is wearing thin.';
     }

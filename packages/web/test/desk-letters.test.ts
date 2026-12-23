@@ -196,3 +196,14 @@ describe('beltLetter (Promotion Mode, Task 7)', () => {
     }
   });
 });
+
+it('uses the actual sender on the memo, telephone message and belt invitation', () => {
+  const [renewal] = deskLetters(x({ booker: 'Vic Wilder', renewals: [{ key: 'renewal:k1', name: 'Sid Tully', answer: null, pending: true }] }));
+  expect(renewal!.paper).toMatchObject({ initial: 'V.' });
+  const [phone] = deskLetters(x({ booker: 'Vic Wilder', refusals: [{ key: 'refusal:k1', name: 'Sid Tully', answer: null, pending: true }] }));
+  expect(phone!.paper).toMatchObject({ takenBy: 'V.' });
+  const l = beltLetter({ booker: 'Otto Drummond', week: FIRST_CHAMPION_WINDOW.introduction, window: FIRST_CHAMPION_WINDOW,
+    earned: false, filed: false, town: 'Millbrook' })!;
+  expect(l.body).toContain('Otto has sketched');
+  expect(l.paper).toMatchObject({ initial: 'O.' });
+});

@@ -1,7 +1,8 @@
+import { LIVES, MORE_TRADES } from '../src/lives';
 import { describe, expect, it } from 'vitest';
-import { type Character, type ProfileSubject, RING_STYLES, wrestlerProfile } from '@payoff/engine';
+import { experienceBand, type Character, type ProfileSubject, RING_STYLES, wrestlerProfile } from '@payoff/engine';
 import { loadPinnedConstants } from '@payoff/constants';
-import { biography, dealFiles } from '../src/biography';
+import { biography, dealFiles, fillLife, readChoices } from '../src/biography';
 import { NAMED_PORTRAITS, MASKED_NAMED } from '../src/portraits';
 import { ROAD } from '../src/scenarios';
 
@@ -101,5 +102,46 @@ describe('a promotion’s printed lines', () => {
       expect(later.profile.blurb[0]).toBe(original.profile.blurb[0]);
       expect(later.profile.blurb[1]).not.toBe(original.profile.blurb[1]);
     }
+  });
+});
+
+describe('whole lives and first trades', () => {
+  it('reads every combination with the billed name, including a mask and a single name', () => {
+    expect(LIVES.length).toBeGreaterThanOrEqual(60);
+    expect(MORE_TRADES).toHaveLength(20);
+    for (const division of ['women', 'men'] as const) {
+      for (const billed of ['The Iron Cobra', 'Val', 'Val Vale']) {
+        const lines = [...LIVES.flatMap(l => [l.hook, l.story]), ...MORE_TRADES.flat()];
+        for (const line of lines) {
+          const text = fillLife(line, billed, { division });
+          expect(text).not.toMatch(/[{}]/);
+          expect(text).not.toMatch(division === 'women' ? /\b(he|his|him|himself)\b/i : /\b(she|her|herself)\b/i);
+          if (line.includes('{Last}')) expect(text).toContain(billed === 'Val Vale' ? 'Vale' : billed);
+        }
+      }
+    }
+  });
+  it('deals a life once, keeps it after experience changes and retains the original generated files', () => {
+    const people = Array.from({ length: 120 }, (_, i) => ({
+      seed: 334, character: { ...person, id: 'tester' + i }, billedName: i % 9 ? 'Val Vale' : 'The Iron Cobra',
+      alignment: 'face' as const, careerMatches: [0, 80, 900][i % 3]!,
+    }));
+    const old = dealFiles(people.slice(0, 5).map(({ seed, character, billedName, alignment }) => ({ seed, character, billedName, alignment })));
+    const first = dealFiles(people, old.choices);
+    const restored = dealFiles(people.map(p => ({ ...p, careerMatches: 1500 })).reverse(), readChoices(JSON.parse(JSON.stringify(first.choices))));
+    const seen = new Set<number>();
+    for (const p of people) {
+      const id = p.character.id, entry = first.files.get(id)!;
+      if (old.files.has(id)) expect(entry).toEqual(old.files.get(id));
+      expect(restored.files.get(id)).toEqual(entry);
+      const row = first.choices[id]!;
+      if (row.length !== 3) continue;
+      const index = row[2]!, life = LIVES[index]!;
+      expect(seen.has(index)).toBe(false);
+      seen.add(index);
+      expect(life.style).toBe(entry.profile.masked ? 'masked' : entry.profile.style);
+      if (life.style !== 'masked') expect(life.experience).toBe(experienceBand(p.careerMatches));
+    }
+    expect(seen.size).toBeGreaterThan(25);
   });
 });

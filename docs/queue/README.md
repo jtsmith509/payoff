@@ -12,17 +12,27 @@ Each lane works from the top.
 
 | Job | Lane | Branch | Version · decision · browser checks |
 |---|---|---|---|
-| [Q1 · Clear the leftovers from 274 to 278](Q1-leftovers.md) | Build | `queue/q1-leftovers` | 279 · I412 · 785–794 |
-| [Q9 · Stop the writing repeating itself](Q9-no-repeats.md) | Build | `queue/q9-no-repeats` | 283 · I416 · 830–839 |
 | [Q2 · Split the page file, part 1](Q2-split-page.md) | Build | `queue/q2-split-page` | 280 · I413 · 795–799 |
 | [Q11 · The booker says one thing at a time](Q11-one-booker.md) | Build | `queue/q11-one-booker` | 286 · I419 · 880–889 |
 | [Q3 · Download the wall poster](Q3-poster-download.md) | Build | `queue/q3-poster-download` | 281 · I414 · 800–819 |
 | [Q12 · Keyboard play in a short window](Q12-keyboard-short-window.md) | Build | `queue/q12-keyboard-short` | 287 · I420 · 890–899 |
-| [Q13 · When the same two meet again](Q13-second-meeting.md) | Test | `queue/q13-second-meeting` | None |
-| [Q6 · Can a good early match steal the show?](Q6-early-match.md) | Test | `queue/q6-early-match` | None |
-| [Q7 · How different are two wrestlers?](Q7-character-distance.md) | Test | `queue/q7-character-distance` | None |
+| [Q15 · What this town saw last time](Q15-last-time-here.md) | Build | `queue/q15-last-time-here` | 289 · I422 · 910–919 |
+| [Q21 · Pick wrestlers from a wall of faces](Q21-face-wall.md) | Build | `queue/q21-face-wall` | 292 · I425 · 940–949 |
+| [Q17 · Sixty lives, eighty stories and the halls](Q17-new-writing.md) | Build | `queue/q17-new-writing` | 291 · I424 · 930–939 |
+| [Q16 · Run Classic week again](Q16-classic-retry.md) | Build | `queue/q16-classic-retry` | 290 · I423 · 920–929 |
+| [Q23 · The approved cards as printed bills](Q23-approved-cards.md) | Build | `queue/q23-approved-cards` | 294 · I427 · 960–969 |
+| [Q22 · Jobber, Veteran, Champion](Q22-level-names.md) | Build | `queue/q22-level-names` | 293 · I426 · 950–959 |
+| [Q24 · The living market: the engine](Q24-living-market.md) | Build | `queue/q24-living-market` | 295 (part 1) · I428 · none |
+| [Q26 · A draft that's the same on every machine](Q26-draft-check.md) | Build | `queue/q26-draft-check` | 297 · I430 · 990–999 |
+| [Q27 · Play the next ten versions before they ship](Q27-play-next-ten.md) | Test | `queue/q27-play-next-ten` | None |
+| [Q28 · Can one trick beat the game?](Q28-one-trick.md) | Test | `queue/q28-one-trick` | None |
+| [Q29 · Who should get the title shot?](Q29-title-shot.md) | Test | `queue/q29-title-shot` | None |
+| [Q30 · What is year five like?](Q30-year-five.md) | Test | `queue/q30-year-five` | None |
+| [Q14 · Paint the five halls and the big night](Q14-five-halls.md) | Art | `queue/q14-five-halls` | 288 · I421 · 900–909 |
 | [Q10 · Inked heads in the finish pictures](Q10-finish-heads.md) | Art | `queue/q10-finish-heads` | 284 · I417 · 840–849 |
 | [Q8 · The last six finish views in ink](Q8-finish-views.md) | Art | `queue/q8-finish-views` | 282 · I415 · 820–829 |
+
+**Not open yet.** [Q25 · The living market: the page](Q25-living-market-page.md) follows Q24 in the Build lane. The release owner adds its row after checking Q24's numbers. Don't take it before then.
 
 **Standing job, Test lane.** With nothing else free, play the newest release once in the way [Q5](Q5-play-careers.md) describes, on the branch `queue/play-NNN` (NNN is the version). Skip it if that branch exists. The other lanes have no standing job.
 
@@ -42,7 +52,8 @@ Each lane works from the top.
 3. Claim it. In your own worktree, run `git switch --detach origin/main` (or the branch you're starting from) and `pnpm install --frozen-lockfile`. Stay on that detached HEAD, so two worktrees never fight over a branch. Add `docs/queue/reports/QN.md` with `State: working`, commit it and push with `git push origin HEAD:refs/heads/queue/...`. If a push is refused, fetch and return to step 2. Never force it.
 4. Do the work in the brief.
 5. Set `State: ready`, finish the report, push, and take the next job in the same run.
-6. With nothing free, end the run with one line.
+6. **A Build run with nothing free in its own lane takes the first free Art job.** It follows the same steps. If an Art run already has that job, try the next one. No other lane crosses over.
+7. With nothing free after that, end the run with one line.
 
 **Where to start from.** Use `origin/main` unless the brief says otherwise. Build jobs share files, so a Build job starts from the newest Build branch in this list that says `ready` and isn't in `main` yet. Write the starting commit in the report.
 

@@ -3,7 +3,7 @@
  * for the crowning. Pure.
  */
 import type { Paper } from '@payoff/media';
-import type { DeskLetter } from './desk-letters';
+import { initialOf, type DeskLetter } from './desk-letters';
 import { calendarWeek, careerAllows, earliestCrowning, type CareerOpening } from '@payoff/engine';
 
 /** The crowning Stan suggests: Week 8. */
@@ -29,8 +29,8 @@ export function proposalLetter(o: { career?: CareerOpening; hasTitle: boolean; w
   const choices = crowningChoices(o.week, o.career.lastTurn);
   const crowning = choices.includes(SUGGESTED_CROWNING) ? SUGGESTED_CROWNING : choices[0];
   const heading = `A belt for ${o.town ?? 'Port Quinlan'}?`;
-  const body = `Stan's proposal is on file: a Heavyweight Championship${crowning === undefined ? '' : `, its first champion crowned at Week ${calendarWeek(crowning).weekOfYear}`}. It comes back to the Office at each month's show.`;
   const booker = o.booker ?? 'Stan Colter';
-  const paper: Paper = { kind: 'memo', date: o.date ?? '', subject: heading, from: booker, office: o.office ?? '', to: o.promoter ?? 'The Boss', fromName: booker, re: heading, paragraphs: [body], initial: 'S.' };
+  const body = `${booker.split(' ')[0]}'s proposal is on file: a Heavyweight Championship${crowning === undefined ? '' : `, its first champion crowned at Week ${calendarWeek(crowning).weekOfYear}`}. It comes back to the Office at each month's show.`;
+  const paper: Paper = { kind: 'memo', date: o.date ?? '', subject: heading, from: booker, office: o.office ?? '', to: o.promoter ?? 'The Boss', fromName: booker, re: heading, paragraphs: [body], initial: initialOf(booker) };
   return { key: 'proposal', kind: 'proposal', paper, waiting: false, owed: false, invite: true, stamp: 'FILED', heading, body, actions: [{ id: 'open', label: 'Open the proposal' }] };
 }

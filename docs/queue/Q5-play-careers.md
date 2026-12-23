@@ -12,9 +12,9 @@ Build `origin/main` and play it in a real browser, as a person would.
 
 | Career | Screen | Difficulty | How far |
 |---|---|---|---|
-| Promotion Mode, as New Game offers it | Phone, 390 × 844, touch | Normal | 52 weeks |
-| Road to December | Desktop, 1280 × 800, half of it by keyboard | Easy | To its ending |
-| Channel 6 | Phone, 320 × 568, touch | Hard | To its ending |
+| Promotion Mode, as New Game offers it | Phone, 390 × 844, touch | Veteran | 52 weeks |
+| Road to December | Desktop, 1280 × 800, half of it by keyboard | Jobber | To its ending |
+| Channel 6 | Phone, 320 × 568, touch | Champion | To its ending |
 
 - Read what's on the screen and decide from that. Don't read the engine to choose.
 - Make your own choices for at least twelve weeks in each career. Try a grudge, a turn, a weak main event, a full card and an unpopular price. After that, use Play ahead between the weeks that matter.

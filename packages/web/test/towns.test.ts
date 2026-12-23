@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadPinnedConstants } from '@payoff/constants';
 import { REPEAT_BEAT, type TownBeat } from '@payoff/engine';
-import { boutRepeat, planRepeats, repeatAdvice, seenWords, timesWord } from '../src/towns';
+import { meetingWords, paidChange, boutRepeat, planRepeats, repeatAdvice, seenWords, timesWord } from '../src/towns';
 import { scenarioIds, scenarioDef } from '../src/scenarios';
 
 const C = loadPinnedConstants();
@@ -20,7 +20,7 @@ describe('a bout the towns have seen (boutRepeat)', () => {
     expect(r.seen).toEqual([{ townId: 'T1', count: 3 }]);
     expect(r.cost).toBeCloseTo(2 * REPEAT_BEAT, 10);
     expect(seenWords(r, town, 3, 'Radford', 'dq')).toBe('Millbrook has seen this escape twice');
-    expect(repeatAdvice(r, town, 3, 'Radford', 'dq', true)).toBe('Millbrook has seen this escape twice: Millbrook\'s had enough of this finish, and seeing it a third time costs the feud 0.06 heat. A different winner or finish resets it, and so does an interview between them on the same card.');
+    expect(repeatAdvice(r, town, 3, 'Radford', 'dq', true)).toBe('Millbrook has seen this escape twice: Millbrook\'s had enough of this finish, and seeing it a third time costs the feud 0.06 heat. A different winner or a clean win resets it, and so does an interview between them on the same card.');
     expect(repeatAdvice(r, town, 3, 'Radford', 'dq', false)).not.toMatch(/heat/);
   });
   it('is nothing for a new beat', () => {
@@ -68,5 +68,24 @@ describe('every scenario starts under the town rules when asked', () => {
     const off = def.start(3, C, undefined, { economy: { version: 1 }, ...(def.defaultStyle ? { style: def.defaultStyle } : {}), premises: true });
     expect(on.world.townMemory).toEqual({ version: 1 });
     expect(off.world.townMemory).toBeUndefined();
+  });
+});
+
+describe('what the town saw last time', () => {
+  it('keeps the escape rule beside the last finish, even before choosing a winner', () => {
+    const last = { week: 1, big: false, blowoff: false, winner: 'A', minutes: 9, finish: 'dirty' as const };
+    expect(meetingWords(undefined, town, true)).toBeNull();
+    expect(meetingWords(last, () => 'Moose', true)).toContain('Moose won dirty. Another dirty win or DQ by Moose');
+    expect(meetingWords({ ...last, finish: 'dq' }, () => 'Moose', true)).toContain('won by DQ');
+    expect(meetingWords(last, town, false)).not.toContain('escape');
+    expect(meetingWords({ ...last, winner: null, finish: 'draw' }, town, true)).toContain('draw');
+    expect(meetingWords({ ...last, winner: null, finish: 'no_contest' }, town, true)).toContain('no contest');
+  });
+  it('keeps paid changes factual at every level, without attributing a cause', () => {
+    expect(paidChange(1232, 1225, 'easy')).toBe('+7 paid');
+    expect(paidChange(1225, 1232, 'easy')).toBe('−7 paid');
+    expect(paidChange(1225, 1232, 'standard')).toBe('fewer paid');
+    expect(paidChange(1232, 1225, 'hard')).toBe('more paid');
+    expect(paidChange(1225, 1225, 'hard')).toBe('same paid house');
   });
 });

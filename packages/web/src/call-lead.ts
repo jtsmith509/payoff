@@ -67,3 +67,14 @@ export function nextCall(x: { a: string; b: string; winner: string | null; ended
   if (x.ready) return `Next week: run ${x.a}–${x.b} back or end it.`;
   return `Next week: keep building ${x.a}–${x.b}.`;
 }
+
+type Pair = { a: string; b: string };
+export function canMoveUp(pair: Pair, mains: readonly Pair[], ended: readonly Pair[]): boolean {
+  const same = (x: Pair) => (x.a === pair.a && x.b === pair.b) || (x.a === pair.b && x.b === pair.a);
+  return !mains.some(same) && !ended.some(same);
+}
+
+export function planDates(plan: { made: number; result?: { week: number; met: boolean } }, week: (n: number) => string): string {
+  const made = 'Made Week ' + week(plan.made);
+  return plan.result ? made + (plan.result.met ? ' · Kept Week ' : ' · Dropped Week ') + week(plan.result.week) : made;
+}

@@ -50,7 +50,7 @@ const ret = { id: 'p1', name: 'Port Quinlan Wrestling', week: 9 };
 describe('verdictBand', () => {
   it('win, first time', () => {
     const b = verdictBand({ won: true, first, earnedNow: true, returnTo: ret, storyLabel: 'The First Champion' });
-    expect(b.lines).toEqual(['Championships earned for new promotions. The Vacant Belt is now playable.', 'Normal · Dec. 17, 2026']);
+    expect(b.lines).toEqual(['Championships earned for new promotions. The Vacant Belt is now playable.', 'Veteran level · Dec. 17, 2026']);
     expect(b.actions).toEqual([
       { id: 'return', label: 'Return to Port Quinlan Wrestling' },
       { id: 'new-promotion', label: 'Start a new promotion' },

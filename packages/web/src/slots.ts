@@ -198,6 +198,27 @@ function writeKey(key: string, value: string, keep: ReadonlySet<string>): boolea
 export function writeSlot(meta: SlotMeta, data: string, keep: ReadonlySet<string> = new Set(), pack = false): boolean {
   return writeKey(PREFIX + meta.id, `${JSON.stringify(meta)}\n${pack ? packText(data) : data}`, new Set([...keep, meta.id]));
 }
+/** Reserve the finished paper before touching the story autosave. Neither write may evict even a rolling
+ * backup. If the second write fails, roll back only the exact copy made here. */
+export function storeClassicTry(meta: SlotMeta, original: string, next: string): boolean {
+  const st = store();
+  if (!st || inTest() || inPromotion()) return false;
+  const key = PREFIX + meta.id;
+  let copy: string | undefined;
+  try {
+    if (st.getItem(autoKey) !== original || st.getItem(key) !== null) return false;
+    copy = JSON.stringify(meta) + '\n' + packText(original);
+    st.setItem(key, copy);
+    if (readSlot(meta.id) === original && st.getItem(autoKey) === original) {
+      st.setItem(autoKey, next);
+      return true;
+    }
+  } catch { /* quota or a blocked write */ }
+  try {
+    if (copy && st.getItem(key) === copy) st.removeItem(key);
+  } catch { /* leaving the extra copy is safe */ }
+  return false;
+}
 /**
  * Whether a named slot of this save is stored packed: a promotion's (its record, or the scenario) or a sandbox's, which plays
  * in a promotion's key. Late in a career the plain text is ~2.5M characters, half a browser's quota (Promotion Mode, F4).

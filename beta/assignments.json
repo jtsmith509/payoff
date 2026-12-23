@@ -4,7 +4,7 @@
     { "id": "c6-w14", "position": "c6-w14", "cohorts": ["*"], "open": true },
     { "id": "c6-w26", "position": "c6-w26", "cohorts": ["*"], "open": true },
     {
-      "id": "road-easy-1", "title": "Road to December on Easy, from the start",
+      "id": "road-easy-1", "title": "Road to December on Jobber level, from the start",
       "campaign": { "scenario": "road-to-december", "difficulty": "easy", "seed": 7 },
       "question": "Play as far as you like. Where did you first not know what to do next?",
       "cohorts": ["A"], "open": true

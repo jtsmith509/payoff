@@ -33,18 +33,42 @@ export function audienceText(a: number, bar: number): string {
   return a.toFixed(d);
 }
 
+interface StationTerms { trial?: boolean; needed?: number }
+
+/** The published decision has its own week. An older paper must not borrow the present deal's target. */
+export function stationTerms(tv: {
+  episodes: readonly { week: number; audience: number }[];
+  reviews: readonly { week: number; kind: 'review' | 'renewal'; first?: number; counted?: number; bar: number }[];
+} | undefined, week: number): StationTerms {
+  const review = tv?.reviews.find(r => r.week === week);
+  if (!tv || !review) return {};
+  if (review.kind === 'review' && review.counted === 0) return { trial: true };
+  if (review.kind !== 'renewal' || review.first === undefined || !review.counted) return {};
+  const prior = tv.episodes.filter(e => e.week >= review.first! && e.week < week);
+  if (prior.length !== review.counted - 1) return {};
+  const total = prior.reduce((sum, e) => sum + e.audience, 0);
+  return { needed: Math.max(0, Math.round((review.bar * review.counted - total) * 100) / 100) };
+}
+
+export function audienceComparison(audience: number, bar: number, terms: StationTerms, request = 'it wants'): string {
+  if (terms.trial) return audience.toFixed(1) + ', a trial broadcast';
+  const target = terms.needed ?? bar;
+  const side = audience === target ? 'met' : audience > target ? 'over' : 'under';
+  return audienceText(audience, target) + ', ' + side + ' the ' + two(target) +
+    (terms.needed === undefined ? ' ' + request : ' needed tonight for renewal');
+}
+
 /** What aired, and its audience against the station's bar (a network has none). */
-function airedNote(t: WeekTv, bar: number): string | null {
+function airedNote(t: WeekTv, bar: number, terms: StationTerms): string | null {
   const e = t.episode;
   if (!e) return null;
   const bouts = [pair(e.bout), pair(e.second)].filter((x): x is string => !!x);
   const what = bouts.length ? bouts.join(' and ') : e.interview ? `an interview with ${e.interview.name}` : 'no bout';
-  const against = t.network ? '' : `, ${e.audience >= bar ? 'over' : 'under'} the ${two(bar)} it wants`;
-  return `${t.station} aired ${what}: audience ${t.network ? e.audience.toFixed(1) : audienceText(e.audience, bar)}${against}`;
+  return `${t.station} aired ${what}: audience ${t.network ? e.audience.toFixed(1) : audienceComparison(e.audience, bar, terms)}`;
 }
 
 /** The notes for one week, in the order a reader wants them. `bar` is the station's audience bar (RENEW_BAR). */
-export function recapNotes(rep: RecapWeek, bar: number): string[] {
+export function recapNotes(rep: RecapWeek, bar: number, terms: StationTerms = {}): string[] {
   const t = rep.tv, rv = t?.review;
   return [
     ...rep.nights.flatMap((n) => n.matches.filter((m) => m.broken).map((m) => `${n.day}: ${m.a} vs ${m.b}, broken finish`)),
@@ -52,8 +76,9 @@ export function recapNotes(rep: RecapWeek, bar: number): string[] {
     ...rep.cancelled.map((c) => `cancelled: ${c}`),
     ...(rep.title ?? []),
     ...(rep.plans ?? []).map((p) => `your plan ${p.met ? 'kept' : 'missed'}: ${p.why}`),
-    ...(t ? [airedNote(t, bar)] : []),
-    ...(t && rv ? [`${t.station}'s ${rv.kind}: ${two(rv.score)} against the ${two(rv.bar)} it wants, ${rv.ok ? 'met' : 'missed'}`] : []),
+    ...(t ? [airedNote(t, bar, terms)] : []),
+    ...(t && rv && terms.trial ? [`${t.station}’s early look averaged ${two(rv.score)}. Trial broadcasts have no effect on renewal`]
+      : t && rv ? [`${t.station}'s ${rv.kind}: ${two(rv.score)} against the ${two(rv.bar)} it wants, ${rv.ok ? 'met' : 'missed'}`] : []),
     ...[...(rep.bids ?? []), ...(rep.visitor ?? []), ...(rep.town ?? [])].map(bare),
   ].filter((x): x is string => !!x);
 }

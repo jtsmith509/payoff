@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { audienceText, recapNotes, type RecapWeek } from '../src/recap-notes';
+import { audienceText, stationTerms, recapNotes, type RecapWeek } from '../src/recap-notes';
 
 /** A played week with nothing in it but what a test gives it. */
 const week = (x: Partial<RecapWeek> = {}): RecapWeek => ({ nights: [], feudsEnded: [], cancelled: [], ...x });
@@ -49,4 +49,26 @@ describe('Play Ahead\'s notes for a skipped week (Version 225: it said nothing o
     const all = recapNotes(week({ tv: { station: 'Channel 6', episode: ep(), review: { kind: 'review', score: 21, bar: 20.5, ok: true, episodes: 3, early: 0, late: 0 } } }), 20.5).join(' ');
     expect(all).not.toMatch(/episode|taped|pilot fee|audition/i);
   });
+});
+
+it('calls a practice review an early look, then judges the deciding episode against its own target', () => {
+  const review = { kind: 'review' as const, score: 18.99, bar: 20.5, ok: false, episodes: 7, early: 0, late: 0 };
+  const trial = recapNotes(week({ tv: { station: 'Channel 6', episode: ep(), review } }), 20.5, { trial: true }).join(' ');
+  expect(trial).toMatch(/early look.*18.99.*no effect on renewal/i);
+  expect(trial).not.toMatch(/missed|under the/);
+  const last = recapNotes(week({ tv: { station: 'Channel 6', episode: ep({ audience: 19.84 }),
+    review: { ...review, kind: 'renewal', score: 20.51, ok: true } } }), 20.5, { needed: 19.78 }).join(' ');
+  expect(last).toMatch(/19.8.*19.78.*needed/);
+  expect(last).not.toMatch(/under the 20.50/);
+});
+
+it('uses the station’s own counting window, even after later broadcasts', () => {
+  const reviews = [
+    { week: 20, kind: 'review' as const, counted: 0, bar: 20.5 },
+    { week: 26, first: 21, kind: 'renewal' as const, counted: 6, bar: 20.5 },
+  ];
+  const episodes = [20, 21, 22, 23, 24, 25, 26, 27].map(week => ({ week, audience: week > 20 && week < 26 ? 20.7 : 19.6 }));
+  expect(stationTerms({ reviews, episodes }, 20)).toEqual({ trial: true });
+  expect(stationTerms({ reviews, episodes }, 26)).toEqual({ needed: 19.5 });
+  expect(stationTerms({ reviews, episodes }, 25)).toEqual({});
 });

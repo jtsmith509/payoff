@@ -743,6 +743,11 @@ legend { padding: 0 0 6px; }
 .sf-head h2:focus { outline: none; }
 .sf-head h2:focus-visible { outline: 2px solid var(--tf-ox); outline-offset: 2px; }
 .sf .note { margin: 2px 0 0; color: var(--tf-muted); }
+.sf-print { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.sf-print .note { color: var(--tf-ink); }
+#sf-download { min-height: 44px; min-width: 44px; padding: 8px 14px; background: var(--sf-ink); border: 1px solid var(--sf-ink); color: var(--sf-paper); }
+#sf-download:focus-visible { outline: 3px solid var(--tf-ox); outline-offset: 2px; }
+#sf-download[aria-disabled="true"] { cursor: progress; }
 .sf-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--tf-rule); }
 .tabs.sf-tabs .tab { color: var(--tf-muted); background: transparent; border: 0; border-bottom: 3px solid transparent; border-radius: 0; padding: 6px 10px; font-weight: 650; }
 /* Above the shell's .tabs rules (the review after I218): the selected piece reads in the file's dark ink, underlined in oxblood. */
@@ -752,6 +757,46 @@ legend { padding: 0 0 6px; }
 .sf-sheet { justify-self: center; width: min(100%, 520px); background: var(--sf-paper); color: var(--sf-ink); text-align: center; font-family: var(--display); text-transform: uppercase; box-shadow: 0 1px 0 rgba(0, 0, 0, .1), 0 10px 24px rgba(0, 0, 0, .2); }
 .sf-sheet p { margin: 0; }
 .sf-poster { display: grid; gap: 6px; padding: 22px 24px 16px; border: 3px solid var(--sf-ink); outline: 1px solid var(--sf-ink); outline-offset: -9px; }
+/* Submitted cards use the poster's two inks. Size each bill to its column, including beside the files. */
+#cards-answered { container-type: inline-size; --sf-ink: #1f3a5f; --sf-red: #a3302b; --sf-paper: #efe6d2; }
+#cards-answered > h2 { margin: 0; font: 900 30px/1.1 var(--display); text-transform: uppercase; }
+.ab-bills { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; max-width: 1062px; width: 100%; margin-inline: auto; }
+.ab-column { container-type: inline-size; min-width: 0; display: grid; grid-template-rows: 1fr auto auto; gap: 10px; }
+.ab-column:only-child { grid-column: 1 / -1; width: min(100%, 520px); justify-self: center; }
+.ab-column > .note { margin: 0; }
+#cards-answered .ab-column button { min-height: 44px; }
+.ab-column button.link::after { content: none; }
+.sf-sheet.approved-bill { display: flex; flex-direction: column; gap: 0; width: 100%; min-width: 0; padding: 22px 22px 18px; font: 14px/1.4 var(--body); text-transform: none; overflow-wrap: anywhere; }
+.approved-bill header { position: relative; text-align: left; border-bottom: 4px double; padding: 0 102px 10px 0; font-weight: 700; }
+.approved-bill h3, .approved-bill .ab-stamp, .approved-bill .ab-slot, .approved-bill .sf-names { margin: 0; color: var(--sf-red); text-transform: uppercase; font: 900 32px/1.06 var(--display); }
+.approved-bill h3 { margin-bottom: 4px; }
+.approved-bill .ab-stamp { position: absolute; top: 3px; right: 0; transform: rotate(6deg); border: 3px solid; padding: 5px 7px; font-size: 18px; letter-spacing: .06em; }
+.ab-main { padding: 12px 0; border-bottom: 2px solid; font-size: 15px; }
+.approved-bill .ab-slot { font-size: 17px; letter-spacing: .05em; }
+.approved-bill .sf-pair { margin: 9px 0; }
+.approved-bill .sf-names { display: grid; color: var(--sf-ink); font-size: clamp(20px, 5.2cqi, 28px); }
+.approved-bill .sf-names em { font-size: 16px; padding-block: 3px; }
+.approved-bill .sf-face svg { width: clamp(54px, 19cqi, 88px); height: auto; }
+.ab-main .ab-result, .ab-names, .approved-bill footer { font-weight: 700; }
+.approved-bill ul { list-style: none; margin: 0; padding: 0; flex: 1; text-align: left; }
+.approved-bill li { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr) auto; align-items: baseline; gap: 8px; border-bottom: 1px solid #1f3a5f40; padding: 8px 0; }
+.ab-names em, .ab-names small { font-style: normal; color: var(--sf-red); }
+.ab-names small { display: block; font-size: 13px; }
+.ab-minutes { grid-column: -2; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.approved-bill footer { border-top: 4px double; padding-top: 9px; margin-top: 10px; }
+@container (max-width: 705px) {
+  .ab-bills { grid-template-columns: minmax(0, 1fr); max-width: 520px; }
+}
+@container (max-width: 435px) {
+  .sf-sheet.approved-bill { padding: 18px 15px 14px; }
+  .approved-bill h3 { font-size: 26px; }
+  .approved-bill header { padding-right: 0; font-size: 13px; }
+  .approved-bill h3 { padding-right: 83px; min-height: 32px; }
+  .approved-bill .ab-stamp { padding: 4px 5px; font-size: 15px; }
+  .approved-bill .sf-pair { gap: 5px; }
+  .approved-bill li { grid-template-columns: minmax(0, 1fr) auto; gap: 3px 6px; }
+  .ab-names { grid-column: 1 / -1; }
+}
 .sf-presents { font-weight: 800; font-size: 13px; letter-spacing: .18em; }
 .sf-slogan { font-style: italic; font-size: 12px; letter-spacing: .04em; margin-top: 2px !important; }
 .sf-event { color: var(--sf-red); font-weight: 900; font-size: 24px; letter-spacing: .06em; }
@@ -1440,6 +1485,9 @@ tr.picked .cal-day .cal-cell { border-color: var(--ink-2); }
 .sim-table .fresh { margin-left: 0; }
 .sim-table td { font-size: 13.5px; }
 .sim-table td:first-child { min-width: 170px; }
+@media (max-width: 640px) {
+  #roster-board-body tr:has(.pay-open:focus-visible) > td:first-child { position: sticky; left: 0; z-index: 1; background: var(--surface); }
+}
 /* The roster's wide tables keep the wrestler and the week's buttons in view while the grades scroll between them. */
 @media (min-width: 641px) {
   :is(#roster-board-body, #free-agents-body) .sim-table th:first-child, :is(#roster-board-body, #free-agents-body) .sim-table td:first-child { position: sticky; left: 0; z-index: 1; background: var(--surface); }
@@ -1662,7 +1710,9 @@ ul.plain.fp-nights { padding-left: 0; list-style: none; container-type: inline-s
 .fp-nights .night-link > * { min-width: 0; }
 .fp-nights button.link { min-height: 44px; min-width: 44px; max-width: 100%; white-space: normal; text-align: left; }
 .fp-nights .night-link { width: 100%; justify-content: space-between; font-size: 14px; padding-block: 5px; border-top: 1px dotted var(--line); }
-.fp-nights .night-link .num { color: var(--ink); }
+.fp-nights .night-link .num { color: var(--ink); white-space: normal; }
+.fp-weekly summary { min-height: 44px; padding-block: 10px; cursor: pointer; }
+.last-house { flex-basis: 100%; white-space: normal; overflow-wrap: anywhere; }
 .fp-nights li { font-family: var(--serif); font-size: 15px; line-height: 1.4; padding: 3px 0; border-bottom: 1px dotted var(--line); }
 .fp-col .clip { margin-bottom: 8px; }
 /* Your calls (D159): the owner's decisions on the paper's first screen, set like a boxed notice. */
@@ -3113,6 +3163,9 @@ button.link:hover, a:hover { text-decoration-thickness: 2px; }
 .desk-glyph, .desk-glyph.g-done { background: transparent; color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--line-2); }
 /* The Cards as a running order (D191): the show's name and dates, one line for the office, the main event billed, the
    rest ruled rows whose winner, finish and minutes read as values and open as controls. */
+.show-head { position: relative; }
+.jump-actions { min-height: 44px; position: absolute; z-index: 10; left: 0; top: 0; padding: 10px 14px; background: var(--surface); color: var(--ink); }
+.jump-actions:not(:focus) { width: 0; padding: 0; overflow: hidden; white-space: nowrap; pointer-events: none; }
 .show-head .show-title { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 16px; margin-top: 4px; }
 .show-head h2 { font-family: var(--display); font-weight: 800; text-transform: uppercase; font-size: 30px; letter-spacing: .02em; line-height: 1; }
 .show-dates { font-family: var(--display); font-weight: 700; text-transform: uppercase; font-size: 18px; letter-spacing: .04em; color: var(--ink-2); }
@@ -3260,6 +3313,15 @@ button.link:hover, a:hover { text-decoration-thickness: 2px; }
   background: var(--surface); border: 1px solid var(--line-2); border-radius: 6px; box-shadow: 0 12px 32px -12px rgba(0, 0, 0, .35); padding: 12px 14px; }
 .delegate-menu .delegate { margin: 0; padding: 0; background: transparent; border: 0; border-radius: 0; }
 @media (max-width: 640px) { .delegate-menu .dm-panel { position: fixed; left: 16px; right: 16px; width: auto; bottom: calc(var(--bar-h, 120px) + 8px); } }
+/* Leave the pointer layout alone. Tab into Delegate on a short screen and its sheet owns the scroll. */
+@media (max-height: 520px) {
+  .panel-body:has(#delegate-menu[open] .dm-panel :focus-visible) { overflow: hidden; }
+  #delegate-menu[open] .dm-panel:has(:focus-visible) {
+    position: fixed; inset: max(10dvh, 8px) 12px 8px; width: auto; max-width: none; max-height: none;
+    overscroll-behavior: contain; scroll-padding-block: 6px;
+  }
+  #delegate-menu .play-ahead:has(:focus-visible) > .stack { max-width: none; }
+}
 /* On a narrow card More can wrap to the far right. Pin its menu to the action row instead of the word. */
 @media (max-width: 640px) {
   #view-card .ab-actions { position: relative; }
@@ -3583,6 +3645,78 @@ select, input[type="number"], input[type="search"], #seed { box-shadow: var(--fi
 #booker-paper .link { color: #1c3e6e; text-decoration-color: currentColor; }
 #booker-paper .link:focus-visible { outline: 3px solid #1c3e6e; }
 #booker-paper .signature { overflow-wrap: anywhere; }
+/* I425. A constant navy ground for both colour schemes, like the ink behind the portraits. */
+#wrestler-wall {
+  --red-corner: #f18a7d; --blue-corner: #98bdd7; --belt: #edba51;
+  background: #1a2446; color: #f9edd5; padding: 10px; container-type: inline-size;
+  overflow-wrap: anywhere; --focus: #ffcf65; --muted: #c2cadd; --line: #46577f;
+}
+#wrestler-wall button { min-height: 44px; min-width: 44px; border-radius: 0; }
+#wrestler-wall :focus-visible { outline: 3px solid #fff; outline-offset: 1px; z-index: 1; }
+.ww-ring { display: grid; grid-template-columns: minmax(0,1fr) 24% minmax(0,1fr); gap: 10px; scroll-margin-block-start: 76px; }
+.ww-ring strong, .ww-heading strong, .ww-grid button, .ww-versus button:not(.link) {
+  font: 900 21px/1.04 var(--display); text-transform: uppercase;
+}
+.ww-corner { display: grid; grid-template-columns: 46% minmax(0,1fr); border: 2px solid var(--red-corner); background: #121a32; }
+.ww-right { border-color: var(--blue-corner); grid-template-columns: minmax(0,1fr) 46%; }
+.ww-right .ww-bust { order: 1; }
+.ww-empty { grid-column: 1 / -1; color: var(--muted); place-self: center; padding: 10px; text-align: center; }
+.ww-bust { position: relative; background: #303f52; overflow: hidden; }
+.ww-bust img, .ww-bust svg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; }
+.ww-info { padding: 10px; font-size: 13px; line-height: 1.45; color: var(--muted); }
+.ww-info strong, .ww-stat b, .ww-feud { color: #f9edd5; }
+.ww-info strong { display: block; font-size: clamp(19px, 2.8cqw, 26px); margin-bottom: 3px; }
+.ww-stat { display: flex; justify-content: space-between; gap: 4px; font-size: 14px; }
+.ww-info .ww-stat:nth-child(3), .ww-feud { margin-top: 6px; }
+.ww-feud { border-top: 1px solid var(--line); padding-top: 5px; }
+.ww-versus { display: flex; flex-direction: column; gap: 7px; align-items: center; justify-content: center; text-align: center; font-size: 14px; }
+.ww-ring .ww-vs { color: var(--belt); font-size: 50px; }
+#wall-stars { font-size: 30px; }
+#wall-warning, #wall-unavailable { color: var(--belt); }
+.ww-versus button:not(.link) { max-width: 100%; font-size: 19px; color: #111a34; background: var(--red-corner); border: none; padding: 8px; }
+.ww-versus button:not(.link):hover { background: #ffab9f; }
+#wall-reset { color: inherit; text-decoration-color: currentColor; }
+.ww-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px; margin: 16px 0 9px; }
+.ww-heading span { font-size: 13px; color: var(--muted); }
+#wrestler-wall h4 { margin: 12px 0 6px; color: #f9edd5; }
+.ww-grid { display: grid; gap: 6px; grid-template-columns: repeat(10, minmax(0,1fr)); }
+.ww-grid .ww-face { position: relative; background: #121a32; border: 2px solid var(--line); display: flex; flex-direction: column;
+  gap: 0; padding: 0; color: inherit; text-align: left; font-size: clamp(13px, 1.6cqw, 16px); }
+.ww-head { display: block; position: relative; width: 100%; }
+.ww-head .pt, .ww-head .pt svg { display: block; width: 100%; height: auto; border-radius: 0; box-shadow: none; }
+.ww-head [data-portrait] > g { clip-path: none; }
+.ww-head [data-portrait] > circle { display: none; }
+.ww-mark, .ww-flag, .ww-choice { color: #f9edd5; background: #101832ec; padding: 3px; }
+.ww-mark { position: absolute; top: 0; left: 0; max-width: 100%; }
+.ww-flag { position: absolute; bottom: 0; right: 0; min-width: 18px; text-align: center; }
+.ww-flag, .ww-choice { color: #101832; background: var(--belt); }
+.ww-choice { width: 100%; }
+.ww-name { padding: 4px 3px 6px; }
+.ww-face[data-reason] .pt { filter: grayscale(1) brightness(.5); }
+.ww-face[data-reason] .ww-name { color: var(--muted); }
+.ww-grid .ww-face[aria-pressed="true"] { outline: 2px solid var(--blue-corner); background: var(--blue-corner); color: #101832; }
+.ww-grid .ww-face[data-held] { outline-color: var(--red-corner); background: var(--red-corner); }
+.ww-face[data-reason][aria-pressed="true"] .ww-name { color: #101832; }
+.ww-grid .ww-face:hover { border-color: var(--belt); }
+@container (max-width: 740px) {
+  .ww-ring { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
+  .ww-versus { grid-row: 2; grid-column: 1 / -1; }
+  .ww-ring .ww-vs { display: none; }
+  .ww-corner { grid-template-columns: 1fr; grid-template-rows: auto 1fr; min-height: 118px; }
+  .ww-right .ww-bust { order: 0; }
+  .ww-bust { height: min(38cqw,180px); }
+  .ww-bust img { object-position: 50% 18%; }
+  .ww-info { padding: 6px; }
+  .ww-grid { grid-template-columns: repeat(6,minmax(0,1fr)); }
+}
+@container (max-width: 500px) {
+  .ww-grid { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 5px; }
+  .ww-grid .ww-face { font-size: 14px; }
+  .ww-stat { font-size: 13px; }
+  .ww-head .ww-mark { position: static; display: block; background: #263457; text-align: center; padding: 3px 0; }
+  .ww-head .ww-flag { top: 0; bottom: auto; }
+}
+@media (max-width: 480px) { #wrestler-wall { margin-inline: -8px; padding: 6px; } }
 </style>
 <div id="app" class="wrap"><p class="busy">Loading the office…</p></div>
 <!-- SCRIPT -->
