@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
-import { barsOf, ROAD_TO_DECEMBER, CHANNEL_SIX, TV_BIDS, THREE_SATURDAYS, DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, createDraftWorld, hallFee, rent, seedSaturdayHouses, tick, draftFingerprint, officeDraft, generateDraftPool, stepWeek, takeProposal, worldHash, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
+import { weeklyReactions, barsOf, ROAD_TO_DECEMBER, CHANNEL_SIX, TV_BIDS, THREE_SATURDAYS, DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, createDraftWorld, hallFee, rent, seedSaturdayHouses, tick, draftFingerprint, officeDraft, generateDraftPool, stepWeek, takeProposal, worldHash, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
 import { PROMOTION, BIDS, CHANNEL6, VACANT, SATURDAYS, FIRST, ROAD, SANDBOX, NEW_GAME, coverLine, savedDraftProblem, draftOpeningPay, womenWarning, runIdentity, nextTentpole, scenarioDef, scenarioIds, yearEnd, yearOf } from '../src/scenarios';
 import { checkSave, COMPATIBLE_ENGINES, hallRateOf, rulesProblem, saveInfo, saveText, settledTuneOf, type Save } from '../src/save';
 import { weekReport, type WeekReport } from '../src/report';
@@ -651,6 +651,8 @@ it('leaves unexplained swings in the results, promoting a smaller explained resp
   const luck = { direction: 'hot' as const, reason: 'luck' as const, line: 'Nobody can say why, but Dale drew cheers.', size: 9 };
   const reactions = [{ ...a!, swing: luck }, { ...b!, swing: luck }];
   const empty = { ...r, summary: { ...r.summary, reactions } };
+  // The historical night benchmark measures the biggest swings, including chance.
+  expect(weeklyReactions(reactions)).toEqual(reactions);
   expect(weekReport(world, empty).crowd ?? []).toEqual([]);
   const next = { ...c!, swing: { ...luck, reason: 'wins' as const, line: 'Dale won again.', size: 1 } };
   expect(weekReport(world, { ...r, summary: { ...r.summary, reactions: [...reactions, next] } }).crowd?.map(x => x.line)).toEqual([next.swing.line]);

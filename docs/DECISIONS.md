@@ -6386,7 +6386,7 @@ A station review with no counting shows is an early look. In the deciding week t
 - The roster, town and wrestler share one table. Show Current alone through four weeks, until a town’s fifth visit or while the first reading is still today’s. A later start names the week and year. Keep the current roster’s first visible readings and one starting point per town. On an older save use the first town book and the first available Office assessment.
 - *Checks.* `then-now.test.ts` covers all three levels, five visits, older and damaged records, a week-ten signing, a return and eight years of turnover. The save tests check the first reading on load. Browser 1190 opens both files, plays five weeks, reloads and checks figures and fit at the largest text size from 320 to 1280 px.
 
-**I453 (2026-12-23). Give each promotion its own opening papers (Version 320, BACKLOG 129, Q61).** Presentation only. The engine's choice of reactions to print changes. The simulation, random draws, version and world hashes stay the same.
+**I453 (2026-12-23). Give each promotion its own opening papers (Version 320, BACKLOG 129, Q61).** Page only. The report filters unexplained reactions. The engine, its historical measures, random draws and world hashes stay the same.
 
 - The Courier keeps its stop and 52-week rest rules. Each career chooses among fresh, true columns at that stop by seed, week and town. Rebuilds restore the printed choices. One optional date, `briefFrom`, keeps earlier editions in their original wording.
 - In each story, booker's note or ringside item, bill a name once. Shorten later mentions unless the surname is shared on the card. The banner counts, as does the pairing over the ringside line.
