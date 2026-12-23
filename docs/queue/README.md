@@ -12,8 +12,6 @@ Each lane works from the top.
 
 | Job | Lane | Branch | Version · decision · browser checks |
 |---|---|---|---|
-| [Q1 · Clear the leftovers from 274 to 278](Q1-leftovers.md) | Build | `queue/q1-leftovers` | 279 · I412 · 785–794 |
-| [Q9 · Stop the writing repeating itself](Q9-no-repeats.md) | Build | `queue/q9-no-repeats` | 283 · I416 · 830–839 |
 | [Q2 · Split the page file, part 1](Q2-split-page.md) | Build | `queue/q2-split-page` | 280 · I413 · 795–799 |
 | [Q11 · The booker says one thing at a time](Q11-one-booker.md) | Build | `queue/q11-one-booker` | 286 · I419 · 880–889 |
 | [Q3 · Download the wall poster](Q3-poster-download.md) | Build | `queue/q3-poster-download` | 281 · I414 · 800–819 |
