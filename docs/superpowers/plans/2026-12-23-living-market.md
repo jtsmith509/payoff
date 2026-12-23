@@ -61,22 +61,24 @@
 
 ```ts
 export type DrawRule = 'names-v1';
-export const NAMES = { SCALE: 2.865, FLAT: 0.5, REF: 420 } as const;
+export const NAMES = { SCALE: 2.7, FLAT: 0.25, REF: 420 } as const;
 export function starDraw(a: number, b: number, rule?: DrawRule): number;  // MatchAppealInput gains draw?: DrawRule
 // CareerOpening gains: readonly draw?: 'names-v1'; readonly market?: 'living-v1'
 // FrozenWeek.draw? and BookerView.draw?: DrawRule
 ```
 
-`names-v1` is `2.865 × (0.5 + 0.5 × (A + B) / 840)`. Without the rule it's today's `1 + 0.15 × (ln(1 + A) + ln(1 + B))`.
+`names-v1` is `2.7 × (0.25 + 0.75 × (A + B) / 840)`. Without the rule it's today's `1 + 0.15 × (ln(1 + A) + ln(1 + B))`.
 
 - [ ] **Step 1: Write the failing tests:**
 
 ```ts
-it('gives today\'s pull at 400 and more to bigger names', () => {
+it('matches today’s pull near 450, gives less below it and more to bigger names', () => {
   expect(starDraw(400, 400)).toBeCloseTo(2.7982, 4);
-  expect(starDraw(400, 400, 'names-v1')).toBeCloseTo(2.7968, 4);
-  expect(starDraw(700, 700, 'names-v1') / starDraw(700, 700)).toBeCloseTo(1.288, 3);
-  expect(starDraw(200, 200, 'names-v1') / starDraw(200, 200)).toBeCloseTo(0.816, 3);
+  expect(starDraw(400, 400, 'names-v1')).toBeCloseTo(2.603572, 4);
+  expect(starDraw(430, 430, 'names-v1')).toBeLessThan(starDraw(430, 430));
+  expect(starDraw(460, 460, 'names-v1')).toBeGreaterThan(starDraw(460, 460));
+  expect(starDraw(700, 700, 'names-v1') / starDraw(700, 700)).toBeCloseTo(1.365589, 3);
+  expect(starDraw(200, 200, 'names-v1') / starDraw(200, 200)).toBeCloseTo(0.632687, 3);
 });
 it('the tickets and the booker\'s forecast rise together', …); // one career with the rule: raise both main eventers by 200 Star Power. attendanceModel's expected draw and cardDrawEstimate rise by the same share, within 1%.
 it('a world without the rule sells what it sold', …);         // worldHash after 12 weeks equals the value recorded from this commit's parent

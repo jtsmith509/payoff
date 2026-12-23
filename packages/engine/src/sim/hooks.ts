@@ -73,6 +73,7 @@ export interface FrozenWrestler {
 
 /** Values frozen at the start of the week and read by every night (brief §3a). */
 export interface FrozenWeek {
+  readonly draw?: import('../econ/draw').DrawRule;
   readonly calendar: CalendarWeek;
   readonly wrestlers: Readonly<Record<string, FrozenWrestler>>;
   readonly staff: StaffSet;

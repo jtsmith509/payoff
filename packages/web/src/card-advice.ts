@@ -210,6 +210,16 @@ export function headlinerAdvice(stan: string, h: Headliner): Advice & { action: 
   };
 }
 
+interface HouseRange { low: number; mid: number; high: number }
+
+/** The same tolerance as the booker's qualitative call. Touching ranges have no clear favourite. */
+export function compareHouses(mine: HouseRange, base: HouseRange): 'close' | 'overlap' | 'higher' | 'lower' {
+  if (Math.abs(mine.mid - base.mid) < 0.03 * Math.max(1, base.mid)) return 'close';
+  if (mine.low > base.high) return 'higher';
+  if (mine.high < base.low) return 'lower';
+  return 'overlap';
+}
+
 /** The page's cardCrowdRange (Easy's easyBand or Normal's Office range). Only pass a comparison when
  * shownCrowd says the cards differ, with crowdRange(base) and the rounded midpoint change for those towns. */
 export type HouseForecast =

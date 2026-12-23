@@ -135,7 +135,7 @@ The release owner edits this table. Everyone else reads it.
 | [Q21 · Pick wrestlers from a wall of faces](queue/Q21-face-wall.md) (BACKLOG 132) · **shipped** | 292 | I425 | 940–949 |
 | [Q22 · Jobber, Veteran, Champion](queue/Q22-level-names.md) (BACKLOG 136) · **shipped** | 293 | I426 | 950–959 |
 | [Q23 · The approved cards as printed bills](queue/Q23-approved-cards.md) (BACKLOG 137) · **shipped** | 294 | I427 | 960–969 |
-| [Q24](queue/Q24-living-market.md) and [Q25](queue/Q25-living-market-page.md) · A living market and names that draw (BACKLOG 139) | 295 | I428 | 970–979 |
+| [Q24](queue/Q24-living-market.md) and [Q25](queue/Q25-living-market-page.md) · A living market and names that draw (BACKLOG 139, release 1) · **built, awaiting review** | 295 | I428 | 970–979 |
 | [Q50](queue/Q50-gate-share.md) and [Q51](queue/Q51-gate-share-page.md) · [A share of the gate you set](superpowers/plans/2026-12-23-gate-share.md) (BACKLOG 139, held until 295 is in) | 296 | I429 | 980–989 |
 | [Q26 · A draft that's the same on every machine](queue/Q26-draft-check.md) (BACKLOG 145) · **shipped** | 297 | I430 | 990–999 |
 | [Q31 · Play ahead in Safari](queue/Q31-safari-play-ahead.md) (BACKLOG 146) · **shipped** | 298 | I431 | 1000–1009 |
@@ -144,17 +144,22 @@ The release owner edits this table. Everyone else reads it.
 | [Q37 · Make room in the page](queue/Q37-page-room.md) · **shipped** | 301 | I434 | 1030–1039 |
 | [Q38 · Split the page file, part 2](queue/Q38-split-page-2.md) · **shipped** | 302 | I435 | 1040–1049 |
 | [Q39 · Undo the last change to a card](queue/Q39-undo-last-edit.md) (BACKLOG 30) · **shipped** | 303 | I436 | 1050–1059 |
-| [Q40 · Bigger text and roomier tables](queue/Q40-text-size.md) (BACKLOG 29) | 304 | I437 | 1060–1069 |
+| [Q40 · Bigger text and roomier tables](queue/Q40-text-size.md) (BACKLOG 29) · **shipped** | 304 | I437 | 1060–1069 |
 | [Q41 · One inked body for each build](queue/Q41-inked-bodies.md) (BACKLOG 110) | 305 | I438 | 1070–1079 |
 | [The broadcast offers](superpowers/plans/2026-12-23-broadcast-offers.md) (BACKLOG 133) | 306 | I439 | 1080–1099 |
 | [Three lines from the towns playtest](queue/reports/Q36.md) (BACKLOG 151) · **shipped** | 307 | I440 | 1100–1109 |
-| [Q42 · Everything this week will do, on one list](queue/Q42-before-the-week-runs.md) (BACKLOG 30) | 308 | I441 | 1110–1119 |
+| [Q42 · Everything this week will do, on one list](queue/Q42-before-the-week-runs.md) (BACKLOG 30) · **shipped** | 308 | I441 | 1110–1119 |
 | [Q43 · Split the page file, part 3](queue/Q43-split-page-3.md) | 309 | I442 | 1120–1129 |
-| [Q44 · Finish the table work from the Polish Audit](queue/Q44-tables-tidy.md) (BACKLOG 97, 138) | 310 | I443 | 1130–1139 |
-| [Q45 · Close the small gaps that are left](queue/Q45-small-gaps.md) (BACKLOG 55) | 311 | I444 | 1140–1149 |
-| [Q48 · A street for every town](queue/Q48-five-streets.md) (BACKLOG 111) | 312 | I445 | 1150–1159 |
+| [Q44 · Finish the table work from the Polish Audit](queue/Q44-tables-tidy.md) (BACKLOG 97, 138) · **shipped** | 310 | I443 | 1130–1139 |
+| [Q45 · Close the small gaps that are left](queue/Q45-small-gaps.md) (BACKLOG 55) · **shipped** | 311 | I444 | 1140–1149 |
+| [Q48 · A street for every town](queue/Q48-five-streets.md) (BACKLOG 111) · **shipped** | 312 | I445 | 1150–1159 |
 | [A plan's finish that can always run](queue/reports/play-299.md) (BACKLOG 152) · **shipped** | 313 | I446 | 1160–1169 |
-| Next free | 314 | I447 | 1170 onward |
+| [Q52 · A payoff stays on its date](queue/Q52-payoff-stays-on-its-date.md) (BACKLOG 153) | 314 | I447 | 1170–1179 |
+| [Q53 · A memo from the bookkeeper](queue/Q53-bookkeepers-memo.md) (BACKLOG 53) | 315 | I448 | 1180–1189 |
+| [Q54 · Then and now, for towns and wrestlers](queue/Q54-then-and-now.md) (BACKLOG 138) | 316 | I449 | 1190–1199 |
+| [Q59 · The last of the old art](queue/Q59-last-of-the-old-art.md) (BACKLOG 124) | 317 | I450 | 1200–1209 |
+| Heat in the face-off, `build/face-off-heat` (BACKLOG 132) | 318 | I451 | 1210–1219 |
+| Next free | 319 | I452 | 1220 onward |
 
 ## Shared files
 

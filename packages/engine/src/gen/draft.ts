@@ -1,3 +1,5 @@
+import { openingCast } from '../sim/market';
+import { draftFaces } from './faces';
 import { marketFactor, payrollOf, sumPoints, tradeTerms, withEconomy, worthOf, type OpeningTerms } from '../econ/payroll';
 import { withFinishes } from '../sim/stipulation';
 import { withFeuds } from '../rel/feuds';
@@ -572,6 +574,13 @@ export function createDraftWorld(pool: DraftPool, picks: readonly string[], c: C
   // The broadcast's offers (I439), for the station that may come.
   const offered = opts.tvRules ? Object.freeze({ ...dealt, tvRules: opts.tvRules }) : dealt;
   const presented = opts.presence ? withPresence(offered) : offered;
+  if (opts.career?.market) {
+    const faces = draftFaces(pool);
+    const wrestlers = Object.freeze(Object.fromEntries(Object.entries(presented.wrestlers).map(([id, w]) =>
+      [id, faces[id] ? Object.freeze({ ...w, face: faces[id] }) : w])));
+    const { market, nextSeq } = openingCast(pool, presented.contacts, presented.nextCharacterSeq, c);
+    return Object.freeze({ ...presented, wrestlers, career: opts.career, outside: market, nextCharacterSeq: nextSeq });
+  }
   return opts.career ? Object.freeze({ ...presented, career: opts.career }) : presented;
 }
 

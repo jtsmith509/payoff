@@ -13,15 +13,16 @@ Each lane works from the top.
 | Job | Lane | Branch | Version · decision · browser checks |
 |---|---|---|---|
 | [Q25 · The living market: the page](Q25-living-market-page.md) | Build | `queue/q25-living-market-page` | 295 (part 2) · I428 · 970–979 |
-| [Q42 · Everything this week will do, on one list](Q42-before-the-week-runs.md) | Build | `queue/q42-before-the-week-runs` | 308 · I441 · 1110–1119 |
-| [Q45 · Close the small gaps that are left](Q45-small-gaps.md) | Build | `queue/q45-small-gaps` | 311 · I444 · 1140–1149 |
-| [Q44 · Finish the table work from the Polish Audit](Q44-tables-tidy.md) | Build | `queue/q44-tables-tidy` | 310 · I443 · 1130–1139 |
+| [Q52 · A payoff stays on its date](Q52-payoff-stays-on-its-date.md) | Build | `queue/q52-payoff-stays-on-its-date` | 314 · I447 · 1170–1179 |
 | [Q43 · Split the page file, part 3](Q43-split-page-3.md) | Build | `queue/q43-split-page-3` | 309 · I442 · 1120–1129 |
-| [Q49 · Where should a trick stop paying?](Q49-where-a-trick-stops-paying.md) | Test | `queue/q49-where-a-trick-stops-paying` | None |
-| [Q47 · Can giants and idols win when the booker understands them?](Q47-types-that-win.md) | Test | `queue/q47-types-that-win` | None |
-| [Q46 · How often should the bookkeeper write?](Q46-bookkeepers-memo.md) | Test | `queue/q46-bookkeepers-memo` | None |
+| [Q50 · A share of the gate you set: the engine](Q50-gate-share.md) | Build | `queue/q50-gate-share` | 296 (part 1) · I429 · none |
+| [Q53 · A memo from the bookkeeper](Q53-bookkeepers-memo.md) | Build | `queue/q53-bookkeepers-memo` | 315 · I448 · 1180–1189 |
+| [Q54 · Then and now, for towns and wrestlers](Q54-then-and-now.md) | Build | `queue/q54-then-and-now` | 316 · I449 · 1190–1199 |
+| [Q58 · What does settling a feud cost?](Q58-what-settling-costs.md) | Test | `queue/q58-what-settling-costs` | None |
+| [Q57 · Six clear types in every draft](Q57-six-types.md) | Test | `queue/q57-six-types` | None |
+| [Q56 · Where does a week's time go?](Q56-where-a-week-goes.md) | Test | `queue/q56-where-a-week-goes` | None |
 | [Q41 · One inked body for each build](Q41-inked-bodies.md) | Art | `queue/q41-inked-bodies` | 305 · I438 · 1070–1079 |
-| [Q48 · A street for every town](Q48-five-streets.md) | Art | `queue/q48-five-streets` | 312 · I445 · 1150–1159 |
+| [Q59 · The last of the old art](Q59-last-of-the-old-art.md) | Art | `queue/q59-last-of-the-old-art` | 317 · I450 · 1200–1209 |
 
 **Standing job, Test lane.** With nothing else free, play the newest release once in the way [Q5](Q5-play-careers.md) describes, on the branch `queue/play-NNN` (NNN is the version). Skip it if that branch exists. The other lanes have no standing job.
 

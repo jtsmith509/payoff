@@ -114,3 +114,16 @@ describe('the last time the road came to a town', () => {
     expect(lastRoadShow([week(2, { ...night('Port Quinlan', 'loop', 'Mon'), capacity: 0 })], 'Port Quinlan', 3)).toBeNull();
   });
 });
+
+it('dates the last result and counts only matching decisions for this pairing', () => {
+  const last = { week: 40, big: false, blowoff: false, winner: 'A', minutes: 9, finish: 'dirty' as const };
+  const m = { ids: ['A', 'B'] as [string, string], winnerId: 'A', winner: 'Logan', a: 'Logan', b: 'Ace', finish: 'dirty' };
+  const nights = Array.from({ length: 5 }, () => ({ matches: [m] }));
+  const line = () => meetingWords(last, () => 'Logan', true, { when: 'Last week', pair: ['B', 'A'], nights });
+  expect(line()).toContain('Last week · Logan won dirty on all five nights.');
+  nights[0]!.matches = [{ ...m, winnerId: 'B' }];
+  nights[1]!.matches = [{ ...m, finish: 'clean' }];
+  nights[2]!.matches = [{ ...m, ids: ['A', 'C'] }];
+  expect(line()).toContain('on two of four nights');
+  expect(meetingWords(last, () => 'Logan', false, { when: 'Week 40', pair: ['B', 'A'], nights: [] })).toBe('Week 40 · Logan won dirty.');
+});

@@ -39,6 +39,7 @@ export function cardAppeals(ctx: CardInputs): number[] {
     // A settled rematch (D187): the crowd has seen how it ends, until something reopens it.
     const lift = (1 - (rel?.settled ?? 0)) * stipAppealMult(m, frozen.stipFresh, frozen.finishes, ctx.cardKind) * (1 + RETURN_APPEAL * ((wi.returnFade ?? 0) + (wj.returnFade ?? 0))) * (frozen.tv ? tvAppealMult(frozen.tv, i, j, ctx.townId, ctx.tentpole === true) : 1);
     return lift * matchAppeal({
+      draw: frozen.draw,
       label: ctx.labels[k]!,
       heat: rel?.heat ?? 1,
       starPowerI: wi.starPower,

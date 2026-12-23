@@ -2,7 +2,7 @@
 
 **Lane** Build · **Branch** `queue/q50-gate-share` · Starts from `build/gate-share` · **Version** 296, part 1 of 2 · **Decision** I429 · **Browser checks** none, they come with Q51
 
-**Held.** The release owner opens this job, and makes the branch it starts from, once the living market (Q25) is in.
+**Open.** `build/gate-share` holds the living market and everything else waiting to ship.
 
 ## Why
 

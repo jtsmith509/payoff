@@ -589,3 +589,13 @@ export const ownerEventBudgetEntry = defineEntry<{ archetype: OwnerArchetype; we
     { input: { archetype: 'old_schooler', week: 41, cash: 100_000_000, buffer: 3_600_000 }, expected: null, note: 'not the commitment week' },
   ],
 });
+
+/** Advice from the first week. The computer's hiring policy still waits for four weeks of books. */
+export function worthALook(view: OwnerView): string | null {
+  const room = view.pointLimit === undefined ? Infinity : sumPoints([view.pointLimit, -committedPoints(view.roster)]);
+  const value = (p: OwnerRosterEntry) => p.starPower + estSum(p);
+  const scores = view.roster.map(value).sort((a, b) => a - b);
+  const middle = scores.length ? (scores[Math.floor((scores.length - 1) / 2)]! + scores[Math.floor(scores.length / 2)]!) / 2 : 0;
+  const best = view.pool.filter(p => (p.ask?.points ?? Infinity) <= room).sort((a, b) => value(b) - value(a))[0];
+  return best && value(best) > middle ? best.id : null;
+}

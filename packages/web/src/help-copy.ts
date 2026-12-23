@@ -16,12 +16,13 @@ export function fileHelp(name: string): HelpSection[] {
 }
 
 /** The Talent screen's card: signing, the money for it (the allowance while open, else the room to hire), grades, turns, record. */
-export function talentHelp(o: { pointLimit?: number | undefined; allowanceUntil: string | null; room: boolean; turn: { start: number; ramp: number; cooldown: number } }): HelpSection[] {
+export function talentHelp(o: { market?: boolean; pointLimit?: number | undefined; allowanceUntil: string | null; room: boolean; turn: { start: number; ramp: number; cooldown: number } }): HelpSection[] {
   const money: HelpSection[] = o.allowanceUntil
     ? [{ title: 'The hiring allowance', text: `Through ${o.allowanceUntil} a signing's charge comes out of the opening allowance, not the bank, and nobody can be signed for more than is left. ${ALLOWANCE_RULE}` }]
     : o.room ? [{ title: 'Room to hire', text: `The weekly gate less the weekly payroll, averaged over the last ${ROOM_WEEKS} weeks. Rent and the other costs still come out of it.` }] : [];
   return [
     { title: 'Signing and releasing', text: o.pointLimit ? `Choose any number of signings and releases, then review them together. Confirm in the Office to change the roster. Each point pays 1% of the ticket gate on a night worked. All deals count toward ${o.pointLimit} points, even on the bench.` : 'One signing and one release a week. They take effect when you confirm the office. A wrestler can\'t be turned and released in the same week.' },
+    ...(o.market ? [{ title: 'Free agents', text: 'Some are new to wrestling. Others have finished a deal in another territory, or worked here before. They can sign elsewhere while you wait. A bigger name sells more tickets. Your booker points out a promising signing when you have the points to spare.' }] : []),
     ...money,
     { title: 'The grades', text: 'Ring work, talk and look are your office\'s estimates. Face and Heel are the booker\'s read of each side. The current side is in bold. A ? is a grade nobody has read yet.' },
     { title: 'Turns', text: `A turn counts on this week's cards. A turned wrestler starts the new side at ${Math.round(100 * o.turn.start)}% of it, comes round over ${o.turn.ramp} weeks, and can't turn again for ${o.turn.cooldown} weeks.` },

@@ -95,11 +95,13 @@ export function guideSlot(m: MatchBooking): BoutPlan {
  * and, when the main event is the player's own plan, its winner and finish already chosen. The plan's finish takes off a
  * stipulation that bars it, and a planned draw the blowoff, so the call always opens on a match that can run (I446).
  */
-export function callSlot(m: MatchBooking, plan: { winner: string; finish: FinishType } | null): BoutPlan {
+export function callSlot(m: MatchBooking, plan: { winner: string; finish: FinishType } | null, keep = false): BoutPlan {
   const his = guideSlot(m);
-  const ends = m.blowoff && plan?.finish !== 'draw' ? { blowoff: true, blowoffBy: 'booker' as const } : {};
-  if (!plan) return { ...his, ...ends };
-  const { stip, falls } = planFits(m, plan.finish, m.blowoff === true);
+  // A later payoff is the same choice as Keep it going, including lifting a loser-leaves-town rule.
+  const ends = !m.blowoff ? {} : keep ? { blowoff: false, blowoffBy: 'owner' as const }
+    : plan?.finish !== 'draw' ? { blowoff: true, blowoffBy: 'booker' as const } : {};
+  if (!plan) return { ...(keep && m.stip === 'llt' ? noStip(his) : his), ...ends };
+  const { stip, falls } = planFits(m, plan.finish, ends.blowoff === true);
   return { ...(m.stip && !stip ? noStip(his) : his), ...(falls ? { falls } : {}), ...ends, plannedWinner: plan.winner, finish: plan.finish };
 }
 

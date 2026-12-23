@@ -5,6 +5,7 @@
 import type { Constants } from '@payoff/constants';
 import { weeklyReactions, type Cents, type EpisodeOffer, type NightCause, type NightResult, type Reaction, HOME_TOWN, HOME_PROMOTION, beatKind, JUDGED_EPISODES, pronounsOf, PACED_STAMINA, PREMISE_KINDS, calendarWeek, firstFallOf, pacedMatch, townFinishCost, type NightSummary, type WeekSummary, type FallScore, type FinishType, type StipulationKind, visitorDates, deliveredByStartOf, divisionOf, pairKey, type InboxItem, type PremiseKind, type PromoEffect, type PremiseVerdict, type ProgramPremise, type SimEvent, type TickResult, type Weekday, type World } from '@payoff/engine';
 import { RENDERED_CLAIMS, legacyPaper, letterFrom, paperName, paperText, renderItem, type Directory, type Paper } from '@payoff/media';
+import { stretchClipping } from './free-agents';
 import { premiseHeadline } from './premise';
 import { feudEndOf, type FeudEndHow } from './plans';
 import { titleLine } from './title';
@@ -240,7 +241,12 @@ export interface WeekForecast {
   heat?: Record<string, number>;
 }
 
-export const nameIn = (w: World, id: string | null | undefined): string => (id ? w.wrestlers[id]?.ringName ?? w.wrestlers[id]?.name ?? w.characters[id]?.name ?? id : 'nobody');
+export function nameIn(w: World, id: string | null | undefined): string {
+  if (!id) return 'nobody';
+  const x = w.wrestlers[id] ?? (w.outside && (w.pastProspects.find(p => p.character.id === id)?.wrestler
+    ?? w.outside.cast.find(p => p.listed && p.id === id)?.wrestler));
+  return x?.ringName ?? x?.name ?? w.characters[id]?.name ?? id;
+}
 /** A town's name by its id: a circuit town, or the new market outside it (D197). */
 export const townIn = (w: World, id: string): string => w.towns.find((t) => t.id === id)?.name ?? (w.market?.id === id ? w.market.name : id);
 /**
@@ -494,6 +500,15 @@ export function weekReport(before: World, r: TickResult, mode: 'live' | 'rebuild
   const wk = r.summary.calendar.week, had = new Set(before.inbox.map((it) => it.id));
   const items = after.inbox.filter((it) => ownsMail(it, wk, had) && RENDERED_CLAIMS.includes(it.claim)).map((it: InboxItem) => asMail(it.id, it.channel, it.subjects, renderItem(it, directory(after))));
   const prem = premisesOf(before, r.events, after);
+  const stretch = after.outside?.stretch;
+  const news = r.events.find(e => e.type === 'market_stretch');
+  const marketMail: WeekReport['items'] = [];
+  if (stretch && news && typeof news.payload.office === 'string') {
+    const text = stretchClipping(stretch, news.payload.office);
+    const masthead = paperName(after.towns[0]?.name ?? HOME_TOWN);
+    marketMail.push(asMail(`market-${news.week}`, 'sports_page', [], { kind: 'clipping', date: dateFull(morningAfter(news.week)),
+      subject: text.headline, from: masthead, paper: masthead, headline: text.headline, story: [text.body] }));
+  }
   const feudsEnded = r.events.flatMap((e) => ((how) => (how ? [{ how, e }] : []))(feudEndOf(e)))
     .map(({ how, e }) => {
       const p = prem.lines.find((x) => pairKey(...x.ids) === pairKey(e.participants[0]!, e.participants[1]!));
@@ -551,7 +566,7 @@ export function weekReport(before: World, r: TickResult, mode: 'live' | 'rebuild
     ...(titleChanges.length ? { titleChanges } : {}),
     ...(prem.lines.length ? { premises: prem.lines } : {}),
     week: r.summary.calendar.week, label: weekLabel(r.summary.calendar.week, true, r.summary.calendar.quietMonday), nights, cancelled, cashBefore: r.summary.openingCash, cashAfter: r.summary.closingCash,
-    budget: budget ? { production: Number(budget.payload.production), promotion: Number(budget.payload.promotion), ...(budget.payload.change ? { adjusted: true } : {}) } : null, folded: after.status === 'folded' || !after.promotion, items: [...(tv?.letters ?? []), ...prem.clips, ...items], feudsEnded,
+    budget: budget ? { production: Number(budget.payload.production), promotion: Number(budget.payload.promotion), ...(budget.payload.change ? { adjusted: true } : {}) } : null, folded: after.status === 'folded' || !after.promotion, items: [...(tv?.letters ?? []), ...marketMail, ...prem.clips, ...items], feudsEnded,
   };
 }
 

@@ -138,7 +138,7 @@ export function bookingAppeal(world: World, id: string, townId: string, c: Const
     const heat = rel?.heat ? heatValue(rel.heat.base, rel.heat.exponent) : 1;
     const same = me.alignment === them.alignment;
     const face = me.alignment === 'face' ? me : them, heel = me.alignment === 'heel' ? me : them;
-    const appeal = matchAppeal({ label: 'main', heat, starPowerI: me.starPower, starPowerJ: them.starPower, alignMult: alignMult(face.grades.face.value, heel.grades.heel.value, same), fHype: 1 }, c)
+    const appeal = matchAppeal({ draw: world.career?.draw, label: 'main', heat, starPowerI: me.starPower, starPowerJ: them.starPower, alignMult: alignMult(face.grades.face.value, heel.grades.heel.value, same), fHype: 1 }, c)
       * (tv ? tvAppealMult(tv, id, o, townId) : 1);
     if (!best || appeal > best.appeal) best = { opponent: o, appeal };
   }

@@ -109,6 +109,7 @@ export interface BookerPair {
 
 /** What the booker may see when building the week's cards. */
 export interface BookerView {
+  readonly draw?: import('../econ/draw').DrawRule;
   readonly calendar: CalendarWeek;
   /** Active roster wrestlers, sorted by ID. */
   readonly roster: readonly BookerRosterEntry[];
@@ -170,6 +171,7 @@ export interface BookerView {
 }
 
 export interface OwnerRosterEntry {
+  readonly listing?: import('../sim/market').Listing;
   readonly id: string;
   /** The name he's billed under (public), so a prospect who arrived this week can be named (D114, D118). */
   readonly name?: string;
@@ -215,7 +217,15 @@ export interface OwnerRosterEntry {
 }
 
 /** What the owner may see when making the week's decisions. */
+export interface MarketView {
+  readonly stretch: import('../sim/market').Stretch;
+  readonly joined: readonly string[];
+  readonly gone: import('../sim/market').MarketWeek['gone'];
+  readonly last?: import('../sim/market').OutsideMarket['last'];
+  readonly offices: Readonly<Record<string, string>>;
+}
 export interface OwnerView {
+  readonly market?: MarketView;
   readonly calendar: CalendarWeek;
   readonly cash: Cents;
   readonly ticketPrice: Cents;
@@ -301,7 +311,7 @@ export function bookerViewOf(world: World, c: Constants): BookerView | null {
   const onRoster = new Set(p.roster);
   const feuding = world.feuds ? [...new Set(world.relationships.filter((r) => r.program && onRoster.has(r.a) && onRoster.has(r.b)).flatMap((r) => [r.a, r.b]))].sort() : [];
   const style = styleOf(world), rosterStyle = rosterStyleOf(world);
-  return { calendar: cal, roster, pairs, booker: g, ...(world.saturdays ? { saturdays: world.saturdays } : {}), ...(style ? { style } : {}), ...(rosterStyle ? { rosterStyle } : {}), ...(world.premises ? { premises: true as const } : {}), ...(world.feuds ? { feuds: true as const, feuding } : {}), ...(world.promos ? { promos: true as const } : {}), ...((e) => (e ? { promoEnds: e } : {}))(promoLifts(world)), ...(world.townMemory ? { townMemory: true as const } : {}), ...(world.settledMemory && world.settledMemory.booker !== false ? { settledMemory: true as const } : {}), ...(world.styleFit ? { styleFit: true as const } : {}), ...(world.repeatRules ? { repeatRules: world.repeatRules } : {}), ...(world.nightRules ? { nightRules: world.nightRules } : {}), ...leaningView(world, cal), ...airView(world, roster.map((r) => r.id), (id) => idx.get(estimateKey(bookerId, id, 'storytelling'))?.nObs ?? 0), ...finishesView(world, cal.week) };
+  return { calendar: cal, roster, pairs, booker: g, ...(world.saturdays ? { saturdays: world.saturdays } : {}), ...(style ? { style } : {}), ...(rosterStyle ? { rosterStyle } : {}), ...(world.premises ? { premises: true as const } : {}), ...(world.feuds ? { feuds: true as const, feuding } : {}), ...(world.promos ? { promos: true as const } : {}), ...((e) => (e ? { promoEnds: e } : {}))(promoLifts(world)), ...(world.townMemory ? { townMemory: true as const } : {}), ...(world.settledMemory && world.settledMemory.booker !== false ? { settledMemory: true as const } : {}), ...(world.styleFit ? { styleFit: true as const } : {}), ...(world.repeatRules ? { repeatRules: world.repeatRules } : {}), ...(world.career?.draw ? { draw: world.career.draw } : {}), ...(world.nightRules ? { nightRules: world.nightRules } : {}), ...leaningView(world, cal), ...airView(world, roster.map((r) => r.id), (id) => idx.get(estimateKey(bookerId, id, 'storytelling'))?.nObs ?? 0), ...finishesView(world, cal.week) };
 }
 
 /** The office's own read of a wrestler's Talk as it stands between weeks (I439), the one its roster shows. Null: it hasn't read them. */

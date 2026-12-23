@@ -5988,12 +5988,52 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 - *Size.* With the draft file (I409), the page goes from 2,894,464 to 2,897,765 bytes, the hosted page from 2,897,359 to 2,900,660. Loop Home starts the car (6,560 bytes) and beam (5,710) alongside the road, 12,270 extra bytes on a fresh visit to that screen. December already uses the 70,588-byte winter base in place of the ordinary road (I405). No extra art loads on the title screen.
 - *Checks.* `portrait-load`, `scene-load`, `flash-plan`, `show-play` and `finish-load` cover waiting, failure, reuse and the opening deadline. Browser checks 720–739 hold files across play and repeat visits, inspect the frames, follow the live canvas and check both Motion settings. Checks 73, 171, 188, 431–433, 502, 504–505, 540–541, 543–544 and 560 now distinguish waiting, optional movement and confirmed failure.
 
+**I451 (2026-12-23). Heat in the face-off (Version 318, BACKLOG 132).** Page only. No change to the forecast, saves or what the booker chooses.
+- The owner, on Pick wrestlers: "This is missing Heat metrics." The face-off now gives the pair's heat under the rating, now and after the week, with an arrow. Each face carries the grade its match would reach, so opponents can be compared on rating and heat together.
+- The Matchups table and the wall take their words from one function (`pair-heat.ts`) and the same forecast: this card only, with a clean finish. A feud that would cool now gets a down arrow in both. Champion shows only a running feud's heat now, as the table does.
+- The chosen faces are filled in their corner's colour. The rule was there from I425, but a general one for pressed buttons won.
+- *Checks:* unit `pair-heat` and browser 1210 (three levels, a feud and a new pairing against the table, 320 to 1280 px, both themes).
+
+**I447 (2026-12-23). A payoff stays on its date (Version 314, BACKLOG 153).** Page only. No change to the engine or saves.
+
+- The call keeps a feud going when the plan ends it at a later show. The plan mark reads the call as it would lock, and a correction to the main event changes the open call as well as the draft. The [Version 313 playtest](queue/reports/play-313.md) found that Lock could put the booker's November ending back after the player chose the December script.
+- An early ending names both Saturdays and offers Keep it going. If a winner or finish also differs from the script, the player can repair just the date or use Book it as scripted to put everything back. Keeping a feud going takes off a loser-leaves-town rule.
+- Each storyline names its last show. Load Game reads the same stage on the list and on the open save. Only Road to December and The Television Bids end at the Classic. A folded promotion keeps that ending. The Home road fits the panel in WebKit after the phone narrows with a hall open.
+- *Checks.* The builder finishes, plans and save tests cover the call, the two fixes, all six endings and early folds. Browser 1170 plays territory 29's week 47 from a save. 1171 finishes Channel 6. 1172 narrows the Circuit to 320 px. 1173 deliberately ends the feud early and checks both dates before and after locking.
+
 **I446 (2026-12-23). A plan's finish always leaves a match that can run (Version 313, BACKLOG 152).** Page only. No engine or save format change.
 
 - When a feud plan's finish is one the booker's stipulation bars, the plan stands and the stipulation comes off. The plan is the player's choice. The call says so under the match (`planStipNote`), and the stray line says it beside Book it as scripted.
 - `planFits` in `finishes.ts` settles what a booked bout keeps when a plan gives it a finish: the stipulation if it allows the finish, a fall score to match, and loser leaves town only while the bout still ends the feud. `callSlot` and every one-click plan fix use it.
 - A planned draw takes the booker's blowoff off the call, and gets its 20 minutes. Swapping a feud into the main event carries both matches' stipulations.
 - Found by [the Version 299 playtest](queue/reports/play-299.md): the show stopped on "can't end in a disqualification", and the fix put it back. Browser check 1160 fails on the older build the same way.
+
+**I442 (2026-12-23). Split the page file, part 3 (Version 309, Q43).** The shared table and its paging live in `screens/table.ts`. The Roster and Feuds share the same rows in `screens/board-rows.ts`. Feuds, including its planner and Start a feud, and the Books now have their own modules.
+
+- The page supplies one typed object before the first render. The boards read the current game and selections through its accessors. The table keeps its sort, filters, search and Show more state across screen changes.
+- The browser checks, simulation and saved games stay as they were. Q25 has the Free agents page.
+
+**I444 (2026-12-23). Close the small gaps (Version 311, D181, BACKLOG 55).** Page only. No new save fields or simulation changes.
+
+- *Saves.* Once a week has run, the bar uses the confirmed week's number and stage. A failed write keeps its warning. Each Load Game row opens with the promotion, scenario, date and stage. The selected file carries Export save beside Import save. An empty list still offers Import.
+- *Returning.* The Roster keeps the last opened row and its position when that row is still visible. The Books remembers which towns are open and the chosen night in each week. A new career or a reload clears these places. The Roster already shows every row. Start a feud keeps its Show more count, and Feuds keeps the selected week.
+- *Keyboard.* Lock & next goes to Winner for an unfinished pairing. On a blank bout the keyboard lands on Book next. Choosing the pair then goes to Winner. No wrestler is chosen for the player. A wrestler file shows Esc beside Close.
+- *At the desk.* Existing general advice leads with the call or the balance. The last result beside Finish counts matching decisions on recorded nights, including split results. Without the old night's detail it names only the dated result. An empty tray and a first visit give a reason to return.
+- *Checks.* `towns.test.ts` and `booker-reports.test.ts` cover split results, missing reports and opening lines. Browser checks 37 and 42 follow the reordered save list, 252 checks the tray and 910 the dated result. Checks 1140–1143 cover confirmed saves, load and file controls, remembered places, Escape and an entire keyboard card at 1280 × 800 and 640 × 360.
+
+**I443 (2026-12-23). The remaining Polish Audit tables (Version 310, BACKLOG 97 and 138).** Page only. No change to saves, ratings or the simulation.
+
+- *Active feuds.* The phone keeps the two-line rows and Compare. Sort, direction and filters share one button. This week sorts by presence on the card. Escape closes the controls and returns to their button.
+- *Contracts.* Weekly guarantee, points, end week, last week’s pay and weeks underpaid can be read and sorted separately. The pay envelope, renewal mark and pay adjustment stay with their figures. Free agents have distinct weekly asks and points. The renewal uses the same guarantee heading.
+- *Figures.* Display numeric roster averages and changes to one decimal throughout, including zeros. Keep letters, arrows and missing values. A whole week in the Books now keeps the same Back button above the report as a single date.
+- *Crowds.* For a changed loop card, keep both estimates and the difference under one sentence. A midpoint difference below 3% of the booker's estimate is a near tie. Above it, touching or overlapping displayed ranges still give neither card the edge. Hard keeps the qualitative office call.
+- *Checks.* `card-advice.test.ts`, `talent-views.test.ts` and `roster-history.test.ts` cover comparisons, column sets and decimals. Browser checks 43, 74, 75, 306, 365 and 368 follow the new headings, fold or precision. Checks 1130–1132 cover Feuds on phones, the two Contracts tables, decimals and Back.
+
+**I445 (2026-12-23). A street for every town (Version 312, BACKLOG 111).** Page and art only. The engine, saves, booking and town tastes are unchanged. [See the five streets beside their halls](../design/five-streets/README.md).
+
+- *The approach.* The Circuit shows the afternoon street above each hall. The tug, canal bridge, fairground wheel, barber pole and farm windmill belong to their towns in every career. The paintings follow D237 and D238. Signs are blank and say nothing about what the crowd likes. The hall keeps its own lettering.
+- *Delivery.* Each card requests one 1,296 × 432 WebP. The five pictures total 531,720 bytes in their own folder beside the page. The page grew 904 bytes to 2,821,148. A missing picture leaves the hall and booking details at the top.
+- *Checks.* The offline route and build tests cover the new files. Browser check 1150 opens all five cards at 320, 390, 430, 720 and 1280 px and checks the address, capacity, nights and doors. Check 1151 blocks the street and checks that the hall moves up.
 
 **I440 (2026-12-23). Three lines from the towns playtest (Version 307, BACKLOG 151).** Page only. No change to the simulation, saves or what the booker chooses.
 
@@ -6060,6 +6100,17 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 - New ordinary drafts write a 5- prefix and hash the ordered candidates, wrestlers, characters, specialists and full starting recipe in canonical form at six decimal places. No unrounded grade is embedded as a string. Leave the older recipes alone.
 - Rebuild checks the original recipe and picks. As approved by the release owner, an older draft rebuilds only on an exact match or a verified Q18 equivalent for the entire pool, and every other mismatch stops at the save row.
 - *Checks.* draft.test.ts checks rounding, changed order, name and grade. opening-roster.test.ts checks Q18's four saved prints, a different territory, bad picks, another recipe and a full-point change in both formats. Browser 990 exports a week 3 career and forces an import rebuild. Set PAYOFF_DRAFT_BROWSERS=1 with all three browsers installed to test each direction. In seeds 1–200 every portable print matched across Node, Chromium, WebKit and Firefox.
+
+**I428 (2026-12-23). A living market and names that draw (Version 295, Q24 and Q25).** Backlog 139, release 1. Engine 0.75.0 starts new Promotion Mode drafts with `living-v1` and `names-v1`. Older careers, saved drafts, the sandbox and the written scenarios keep their rules, including on replay. The page expands and verifies the compact cast before loading. It refuses unknown or incomplete market rules and damaged records.
+
+- Four outside offices trade with a cast of 56, topped up quarterly and capped at 70. The list holds up to 20. School and other arrivals move from 0.30 and 0.10 to 0.25 and 0.15 per week. The undrafted keep weeks 6–16. An outside deal lasts 13–42 weeks after a listing or 8–25 otherwise. Nobody returns to you within 12 weeks. Former roster members keep their estimates, relationships and contract numbers. An unsigned prospect's history can expire after 104 weeks away.
+- Two calls make the paper and the listing true. Set a stay of 3–10 weeks on arrival and honour it without surprise departures. Give each headline an effect on its named office. In a rich stretch each of its wrestlers has a 50% chance of coming free in the first eight weeks, subject to the wait after leaving you. In a thin stretch it signs the people whose stays or outside deals end and who take another outside deal. No level shows the length of the stretch.
+- [The two samples](MARKET-REPORT.md) kept the original deal lengths, joining intercept of 0.7 and stretch odds. When an outside deal ends, the Star Power adjustment moved from +30 to +20 under age 28 and from −45 to −75 at age 37 or over. The draw's flat share went from 0.50 to 0.20, then to 0.25. The release owner set the scale from 2.865 to 2.70. A roster-wide 200-point lift raised the gate 8.36% and 8.48%. Median first-year profits moved −1.52% and −9.11%. Both timing samples exceeded the slowdown target at 22.50 and 24.77 ms a week.
+- The booker's pick is advice from week one. Talent shows the reason and either the time left (Jobber), a warning within three weeks (Veteran), or no time (Champion). An expired signing leaves the other picks intact. The Courier names the same office as the list. The named cast keeps its own artwork, and other draft portraits follow the saved wrestler into the files and results.
+
+- The last review found two things to fix. Reading a save put the opening cast together again each time, so Load Game took 0.6 to 0.7 seconds to open or to pick a save. The cast is now made once for each career, and the page describes each stored save once. With four saves at week 91 it opens in 0.15 seconds and a pick takes 0.06. The list also said "Left you" about someone the player had let go at the end of a deal. The save now carries that answer until they leave (`letGo`, set only in a living career), and only a refused offer or a jump reads "Left you". A return after twelve months gives the year. The draft recipe behind the compact save is pinned, with a stored fingerprint to catch a change to it.
+
+*Checks.* Draw, cast, faces, market week, tick, compact saves and harness tests. Page scenario, save and Free agents tests. Browser checks 970–977 cover the levels, trading, returns, signed and archived names, clippings, an empty week, sixty weeks of faces, reload, export, import, replay and five widths. 978 counts how often Load Game reads each save. [Page report](queue/reports/Q25.md).
 
 **I427 (2026-12-23). The approved cards as printed bills (Version 294).** Q23, backlog 137. Page only. No engine or save changes.
 
@@ -6296,3 +6347,9 @@ A station review with no counting shows is an early look. In the deciding week t
 - *Budgets.* The new files are derived at 1600 px and quality 74, the setting the README measured: 538,010 bytes of paintings and 68,946 of layers. No other scene was re-encoded. The scene limit rises from 1.25 MiB to 1.5 MiB (1,572,864 bytes), the owner's call; the folder is 48 files and 1,458,202 bytes. The page is 2,891,808 bytes, 253,920 under the 3 MiB limit.
 - *Checks.* `scene-art.test.ts` maps every choice to its picture and alt text. Browser checks 540–544 cover seven distinct paintings at 390 px, the drawn fallback with the folder blocked, both ways of reducing motion, quick switching while files are slow, and the old sandbox returning from a roster draft. Checks 171 and 502 follow the new pictures.
 - *Release.* Shipped ahead of Version 265 (the opening's minor fixes), which keeps its number.
+
+**I441 (2026-12-23). This week before it runs (Version 308, D132, backlog 30).** Page only. The engine and save format are unchanged.
+- The shared week button has one closed list when the player can approve the cards or run the answered week. On phones it shares the row above Run with Review Saturday. With no edits it becomes one sentence. A visit to a line opens the relevant file, tab, letter, panel, booking or submitted bill without taking back an answer.
+- The list reads the current draft or approved cards, Office terms and renewal answers. It compares the active plans and town with their last entry in the weekly log. A deferred town says next week. The road has one shared price. Saturday has its own when set. The booker gets credit for filled bouts. The last line counts unchanged towns and staff work.
+- There is no new stop. The existing plan and booking checks still decide when the week can run. Play ahead keeps its own choices because they can replace the pending cards.
+- *Checks:* unit `week-list` and browser 1110 (phone touch, keyboard and three levels), 1111 (all categories in one save through approval and Run), 1112 (Undo and a staff week).
