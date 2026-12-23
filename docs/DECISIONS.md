@@ -6067,7 +6067,13 @@ A station review with no counting shows is an early look. In the deciding week t
 - *The story by year.* Each town keeps one short row a year: its mood in January and December, its best house and how often it was full. The year in review names the towns that warmed and cooled most, from three points up. Ten years of five towns take under 8 KB.
 - *Accepted misses.* Winning over Port Quinlan costs 2.2% of the average rating against a limit of 2%, and leaves the opening leader first in 26% of years against 30%. Both hold averaged over the five towns.
 
-*Checks.* tastes, leaning, town-tastes, town-years, styles, scenarios, save, courier, report and help-copy. Browser 850–860: the town's page on each level, naming, changing and clearing a town, a card in hand, reload and rebuild, the lines under each match, after the show, the turn, the year, the layout at 320, 390, 768 and 1280 px, and the booker's brief weeks. Two careers were played to a second December at 390 px on Veteran, which found the call arguing with the booker's note and both kinds of repetition.
+*Checks.* tastes, leaning, town-tastes, town-years, styles, scenarios, save, courier, report and help-copy. Browser 850–861: the town's page on each level, naming, changing and clearing a town, a card in hand, reload and rebuild, the lines under each match, after the show, the turn, the year, the layout at 320, 390, 768 and 1280 px, and the booker's brief weeks. Two careers were played to a second December at 390 px on Veteran, which found the call arguing with the booker's note and both kinds of repetition.
+
+**I415 (2026-12-23). The belt, the wave-off and the stoppage in ink (Version 282).** BACKLOG 110, D238, I402 and I417. Page and art only. Engine, results and saves unchanged.
+
+- *Action.* The champion alone raises the belt. Crossed arms end a bout without a decision. The referee signals the stoppage and checks the seated wrestler. Each of the six views has three drawings. Cast by both portrait keys, builds and order. A missing or late layer leaves the complete I417 picture for that beat.
+- *Casting.* [Twenty careers and all eighteen drawings](../design/finish-poses/batch-2/README.md). The most frequent belt pair and the leading wave-off with a giant raise full drawing coverage from 10 to 18 of 1,920 finishes. Staged the women's stoppage with the decision pair. A new game has no sleeper finish under I302.
+- *Checks.* `ringside-poses.test.ts` checks casts, strips, timing, kit, cage and fallbacks. Browser 820–825 check all six views in motion, held and missing a layer. The page is 2,923,657 bytes and the thirty optional strips total 1,316,220 bytes.
 
 **I417 (2026-12-23). Inked faces in every finish (Version 284).** BACKLOG 110 and 126, D238, I402 and I403. Page only. No change to match results, saves or art files.
 

@@ -1,5 +1,29 @@
 {
   "gear": {
+    "belt-1": [
+      "pose-belt-1-kit-a.b2b947d9.webp",
+      "pose-belt-1-kit-b.7535992f.webp"
+    ],
+    "belt-2": [
+      "pose-belt-2-kit-a.dfca0f3b.webp",
+      "pose-belt-2-kit-b.8c62fdd8.webp"
+    ],
+    "called_off-1": [
+      "pose-called_off-1-kit-a.92e2dd2b.webp",
+      "pose-called_off-1-kit-b.e65f7993.webp"
+    ],
+    "called_off-2": [
+      "pose-called_off-2-kit-a.50990e78.webp",
+      "pose-called_off-2-kit-b.22fd416a.webp"
+    ],
+    "stoppage-1": [
+      "pose-stoppage-1-kit-a.47ab569c.webp",
+      "pose-stoppage-1-kit-b.b29da8a1.webp"
+    ],
+    "stoppage-2": [
+      "pose-stoppage-2-kit-a.48fd2f24.webp",
+      "pose-stoppage-2-kit-b.0b3a6bb4.webp"
+    ],
     "slam-1": [
       "pose-slam-1-kit-a.cfab9096.webp",
       "pose-slam-1-kit-b.f29934ea.webp"
@@ -75,5 +99,35 @@
   "victory": [
     "pose-victory-body.3fcece39.webp",
     "pose-victory-a.da93b364.webp"
+  ],
+  "belt-1": [
+    "pose-belt-1-body.ada551e6.webp",
+    "pose-belt-1-a.644f8e77.webp",
+    "pose-belt-1-b.573feb16.webp"
+  ],
+  "belt-2": [
+    "pose-belt-2-body.07bb0aff.webp",
+    "pose-belt-2-a.3a8933fc.webp",
+    "pose-belt-2-b.6b18779b.webp"
+  ],
+  "called_off-1": [
+    "pose-called_off-1-body.20f2806a.webp",
+    "pose-called_off-1-a.0a1df2f3.webp",
+    "pose-called_off-1-b.c33d70e3.webp"
+  ],
+  "called_off-2": [
+    "pose-called_off-2-body.1a8271b8.webp",
+    "pose-called_off-2-a.5bafbd9a.webp",
+    "pose-called_off-2-b.00a4353d.webp"
+  ],
+  "stoppage-1": [
+    "pose-stoppage-1-body.39513707.webp",
+    "pose-stoppage-1-a.d913f8cf.webp",
+    "pose-stoppage-1-b.f43f494e.webp"
+  ],
+  "stoppage-2": [
+    "pose-stoppage-2-body.1b88e356.webp",
+    "pose-stoppage-2-a.1dfa47e1.webp",
+    "pose-stoppage-2-b.b6f6d9cc.webp"
   ]
 }

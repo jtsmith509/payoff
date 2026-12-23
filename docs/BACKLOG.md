@@ -429,9 +429,9 @@ The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game s
 
 ### 110. Faces that belong in the action (raised 2026-12-18)
 
-**Status:** Version 248 (I381) added the forearm strike, arm lock and raised wrist. Version 269 (I402) adds [three inked drawings per view](../design/finish-poses/batch/README.md) for the slam, knee drop, referee's signal and submission result. The cast includes the Midnight Condor and a women's division pairing. The submission comparison is staged. A working hold stops at the reach. Version 284 (I417) gives the other casts and incomplete sets their own inked faces on the earlier figures. See 101, D213, D237 and D238.
+**Status:** Version 248 (I381) added the forearm strike, arm lock and raised wrist. Version 269 (I402) adds [three inked drawings per view](../design/finish-poses/batch/README.md) for the slam, knee drop, referee's signal and submission result. The cast includes the Midnight Condor and a women's division pairing. The submission comparison is staged. A working hold stops at the reach. Version 282 (I415) adds [six more views](../design/finish-poses/batch-2/README.md) for the belt, a match called off and a stoppage, including a giant and the women’s division. Version 284 (I417) gives the other casts and incomplete sets their own inked faces on the earlier figures. See 101, D213, D237 and D238.
 
-**Open:** Extend the inked drawings to the [remaining views, builds and pairings](../packages/web/art/poses/README.md). Redraw the earlier painted action in ink, keeping each wrestler's likeness and the places painted. See 124 and 126.
+**Open:** Extend the inked bodies to [more builds and pairings](../packages/web/art/poses/README.md). Only 18 of 1,920 featured finishes in twenty careers matched a complete drawing. Try reusable bodies taking I417's heads, starting with two heavyweights at the belt. Keep the places painted. See 124 and 126.
 
 ### 111. A Circuit worth revisiting (raised 2026-12-18)
 

@@ -30,6 +30,30 @@ async function writeStrip(name: string, panels: { input: Buffer; left: number; t
 }
 // A separate stencil for each garment on each of the three finish drawings.
 const inkCuts = {
+  'belt-1': {
+    a: ['M120 213L226 211L224 256L129 263Z', 'M122 199H221V264H122Z', 'M111 168H212V264H111Z'],
+    b: ['M499 315H611V380H499Z', 'M504 312H613V379H504Z', 'M504 314H615V382H504Z'],
+  },
+  'belt-2': {
+    a: ['M112 164H225V256H112Z', 'M118 191H226V272H118Z', 'M117 189H230V273H117Z'],
+    b: ['M509 312H620V382H509Z', 'M492 310H611V379H492Z', 'M511 316H621V383H511Z'],
+  },
+  'called_off-1': {
+    a: ['M70 182H194V278H70Z', 'M82 181H198V273H82Z', 'M105 174H201V269H105Z'],
+    b: ['M529 155H670V247H529Z', 'M507 172H624V269H507Z', 'M503 154H633V252H503Z'],
+  },
+  'called_off-2': {
+    a: ['M104 175H201V263H104Z', 'M102 176H199V260H102Z', 'M105 181H207V270H105Z'],
+    b: ['M500 153H623V246H500Z', 'M501 158H633V258H501Z', 'M493 163H623V256H493Z'],
+  },
+  'stoppage-1': {
+    a: ['M99 82L143 96L198 113L206 221L150 238L94 210Z', 'M89 94L132 91L179 110L154 227L70 216Z', 'M98 97L178 94L194 217L153 236L91 214Z'],
+    b: ['M556 220H665V401H523Z', 'M565 225H675V401H535Z', 'M561 224H674V401H528Z'],
+  },
+  'stoppage-2': {
+    a: ['M93 90H183L214 212L153 236L82 213Z', 'M91 88H169L188 217L132 235L72 213Z', 'M90 79L193 105L181 236L85 227Z'],
+    b: ['M558 220H665V401H516Z', 'M560 228H678V401H532Z', 'M548 222H677V401H530Z'],
+  },
   'slam-1': {
     a: ['M244 232 L378 256 L331 324 L269 320Z', 'M145 203 L216 246 L172 320 L106 285Z', 'M81 188 L151 233 L103 300 L57 266Z'],
     b: ['M338 139 L379 139 Q411 168 384 219 L327 235 L299 209 Q369 199 338 139Z',
@@ -97,7 +121,7 @@ async function kit(name: keyof typeof cuts | Finish | 'condor' | 'victory', side
       : 'M55 180 H320';
     const path = close ? neckline + ' V432 H55Z' : outlines[name][side][n - 1];
     const ink = name in inkCuts;
-    const brick = side === (name === 'slam-1' ? 'a' : 'b');
+    const brick = side === (name === 'slam-1' || name.startsWith('belt-') || name.startsWith('called_off-') ? 'a' : 'b');
     const stencil = Buffer.from(`<svg width="${width}" height="${height}"><path fill="white" d="${path}"/></svg>`);
     const data = await layer('body').ensureAlpha().composite([
       { input: await layer('a').png().toBuffer() }, { input: stencil, blend: 'dest-in' },
@@ -123,6 +147,9 @@ async function kit(name: keyof typeof cuts | Finish | 'condor' | 'victory', side
 const clothing = (name: Finish) => Promise.all([kit(name, 'a'), kit(name, 'b')]);
 const index = {
   gear: {
+    'belt-1': await clothing('belt-1'), 'belt-2': await clothing('belt-2'),
+    'called_off-1': await clothing('called_off-1'), 'called_off-2': await clothing('called_off-2'),
+    'stoppage-1': await clothing('stoppage-1'), 'stoppage-2': await clothing('stoppage-2'),
     'slam-1': await clothing('slam-1'), 'knee-1': await clothing('knee-1'),
     'decisive-1': await clothing('decisive-1'), 'tap-2': await clothing('tap-2'),
     forearm: [await kit('forearm', 'a'), await kit('forearm', 'b')],
@@ -130,6 +157,9 @@ const index = {
     condor: [await kit('condor', 'a')], victory: [await kit('victory', 'a')],
   },
   ink: { hall: await pack('ink-hall', ['ink/hall']), thin: await pack('ink-thin', ['ink/thin']) },
+  'belt-1': await pair('belt-1'), 'belt-2': await pair('belt-2'),
+  'called_off-1': await pair('called_off-1'), 'called_off-2': await pair('called_off-2'),
+  'stoppage-1': await pair('stoppage-1'), 'stoppage-2': await pair('stoppage-2'),
   'slam-1': await pair('slam-1'), 'knee-1': await pair('knee-1'),
   'decisive-1': await pair('decisive-1'), 'tap-2': await pair('tap-2'),
   hall: await pack('hall', ['hall']), thin: await pack('thin', ['thin']),
