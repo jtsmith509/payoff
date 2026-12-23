@@ -12191,6 +12191,11 @@ async function webkitOffice(browser) {
     }));
     await page.click('#confirm-owner');
     await buildLoop(page);
+    // Opening the whole match wall scrolls the card. Each end of the drag must still hit its slot below the header.
+    const exposed = await page.evaluate(() => ['slot-0', 'slot-2'].every((id, i) => {
+      const slot = document.getElementById(id), r = slot.getBoundingClientRect();
+      return slot.contains(document.elementFromPoint(i ? r.right - 4 : r.left + 4, r.top + r.height / 2));
+    }));
     const a = await page.locator('#slot-0').boundingBox(), b = await page.locator('#slot-2').boundingBox();
     await page.mouse.move(a.x + 4, a.y + a.height / 2);
     await page.mouse.down();
@@ -12218,9 +12223,9 @@ async function webkitOffice(browser) {
     }
     await ctx.close();
     const ringSet = new Set(Object.values(rings));
-    check(sel.button === 'none' && sel.tab === 'none' && sel.summary === 'none' && sel.note !== 'none' && dragged === ''
+    check(sel.button === 'none' && sel.tab === 'none' && sel.summary === 'none' && sel.note !== 'none' && exposed && dragged === ''
       && Object.keys(rings).length === 4 && ringSet.size === 1 && /^solid 2px /.test([...ringSet][0]) && errors.length === 0,
-      `controls select no text and wear one focus ring (${JSON.stringify({ sel, dragged, rings, errors })})`);
+      `controls select no text and wear one focus ring (${JSON.stringify({ sel, exposed, dragged, rings, errors })})`);
   }
   // 164. The price stepper (the UI polish pass, spec §3): on Veteran, a week in, the price is a spinbutton: ArrowUp steps to
   // the next price and the row compares it with the forecast at the price in force; at the floor ArrowDown and the minus

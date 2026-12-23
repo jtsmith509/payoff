@@ -2300,7 +2300,8 @@ html:has(.action-bar) { scroll-padding-bottom: calc(var(--bar-h, 150px) + 16px);
 .build-grid { display: grid; gap: 14px; align-items: start; grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 980px) {
   .build-grid { grid-template-columns: minmax(260px, 330px) minmax(0, 1fr); gap: 18px; }
-  .running-order { position: sticky; top: 52px; max-height: calc(100vh - 140px); overflow: auto; }
+  /* The expanded match wall scrolls past the order. Keep its first slot below the whole frame. */
+  .running-order { position: sticky; top: calc(var(--top-h, 44px) + 8px); max-height: calc(100dvh - var(--top-h, 44px) - 16px); overflow: auto; }
 }
 .running-order { display: grid; gap: 8px; align-content: start; padding: 12px; border: 1px solid var(--line-2); border-radius: 4px; background: var(--bg); }
 .running-order .card-head h3 { font-size: 14.5px; }
