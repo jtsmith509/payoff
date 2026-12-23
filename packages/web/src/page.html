@@ -1396,7 +1396,7 @@ button.crest:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
 .talent-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 320px); gap: 16px; align-items: start; }
 .talent-table { min-width: 0; }
 .talent-side { display: grid; gap: 10px; align-content: start; }
-aside.talent-side { position: sticky; top: 72px; padding: 12px 14px; border: 1px solid var(--line-2); border-radius: 6px; background: var(--raised, var(--surface)); max-height: calc(100vh - 96px); overflow-y: auto; }
+aside.talent-side { position: sticky; top: calc(var(--top-h, 60px) + 12px); padding: 12px 14px; border: 1px solid var(--line-2); border-radius: 6px; background: var(--raised, var(--surface)); max-height: calc(100vh - var(--top-h, 60px) - 36px); overflow-y: auto; }
 .talent-side h3 { margin: 0; font-size: 18px; overflow-wrap: anywhere; }
 .tp-head { display: flex; gap: 12px; align-items: flex-start; }
 .tp-head > :first-child { flex: none; }
@@ -2305,7 +2305,8 @@ html:has(.action-bar) { scroll-padding-bottom: calc(var(--bar-h, 150px) + 16px);
 .build-grid { display: grid; gap: 14px; align-items: start; grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 980px) {
   .build-grid { grid-template-columns: minmax(260px, 330px) minmax(0, 1fr); gap: 18px; }
-  .running-order { position: sticky; top: 52px; max-height: calc(100vh - 140px); overflow: auto; }
+  /* Below the header, however many rows it takes. */
+  .running-order { position: sticky; top: calc(var(--top-h, 40px) + 12px); max-height: calc(100vh - var(--top-h, 40px) - 100px); overflow: auto; }
 }
 .running-order { display: grid; gap: 8px; align-content: start; padding: 12px; border: 1px solid var(--line-2); border-radius: 4px; background: var(--bg); }
 .running-order .card-head h3 { font-size: 14.5px; }

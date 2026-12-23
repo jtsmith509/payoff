@@ -12235,6 +12235,8 @@ async function webkitOffice(browser) {
     await page.click('#confirm-owner');
     await buildLoop(page);
     const a = await page.locator('#slot-0').boundingBox(), b = await page.locator('#slot-2').boundingBox();
+    // However far down the wall of matches the page is, the order's first slot stays clear of the header.
+    const clear = a.y >= await page.evaluate(() => document.querySelector('header.topbar').getBoundingClientRect().bottom);
     await page.mouse.move(a.x + 4, a.y + a.height / 2);
     await page.mouse.down();
     await page.mouse.move(b.x + b.width - 4, b.y + b.height / 2, { steps: 8 });
@@ -12261,9 +12263,9 @@ async function webkitOffice(browser) {
     }
     await ctx.close();
     const ringSet = new Set(Object.values(rings));
-    check(sel.button === 'none' && sel.tab === 'none' && sel.summary === 'none' && sel.note !== 'none' && dragged === ''
+    check(sel.button === 'none' && sel.tab === 'none' && sel.summary === 'none' && sel.note !== 'none' && dragged === '' && clear
       && Object.keys(rings).length === 4 && ringSet.size === 1 && /^solid 2px /.test([...ringSet][0]) && errors.length === 0,
-      `controls select no text and wear one focus ring (${JSON.stringify({ sel, dragged, rings, errors })})`);
+      `controls select no text and wear one focus ring (${JSON.stringify({ sel, clear, dragged, rings, errors })})`);
   }
   // 164. The price stepper (the UI polish pass, spec §3): on Veteran, a week in, the price is a spinbutton: ArrowUp steps to
   // the next price and the row compares it with the forecast at the price in force; at the floor ArrowDown and the minus
