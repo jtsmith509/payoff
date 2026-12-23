@@ -1599,7 +1599,7 @@ Talk is the best grade to have for everything. Ring is worth the least money.
 - **Backgrounds to add, for both divisions:** college and club wrestling, football, boxing, strength shows and weightlifting, circus tumbling, the carnival's wrestling tent, shot put and discus, swimming, gymnastics, softball, rodeo. Military service stays out, as in every bio. The everyday trades stay, as the largest share.
 - **A background means something.** An amateur champion leans toward Ring. A strongman leans toward size and Look. A carnival hand leans toward Talk. A tumbler flies. It leans and never decides, so a poor one still turns up.
 - **Never a copy.** Every wrestler is invented. No bio may put together two or more details that point to one real wrestler, such as an act, a college, a hometown and a famous match. No real names, teams or schools, and no nationality or race played as a gimmick.
-- **How it gets written:** [a brief for Gemini](writing/ATHLETES-BRIEF.md), twenty-four bios tagged by background, division and size. The first twelve are [edited and kept](writing/ATHLETES.txt). The tags let the design connect a background to the grades later.
+- **How it gets written:** [a brief for Gemini](writing/ATHLETES-BRIEF.md), twenty-four bios tagged by background, division and size. All twenty-four are [edited and kept](writing/ATHLETES.txt), waiting for the design. The tags let the design connect a background to the grades later.
 
 **To measure before choosing numbers:** whether three or more kinds of roster can each win, and that no one grade is always the best buy.
 

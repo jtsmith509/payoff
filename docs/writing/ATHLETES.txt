@@ -57,3 +57,63 @@ Bio 12
 Tag: rodeo
 Hook: Left a broken truck on gravel
 A cracked axle left {Name} stranded four days while a mechanic waited on parts by train. {Last} had ridden rough stock at small weekend shows, climbing onto whatever horses local men hauled out of their barns. When {his} pockets emptied on Thursday, {he} walked down to the civic hall and asked the clerk for an opening. Clamping {his} knees around a waist, {he} rides out wild flailing until the other wrestler tires. After any hard slam, {he} springs straight to {his} knees and checks back over {his} shoulder, expecting hooves.
+
+Bio 13
+Tag: amateur-wrestler
+Hook: Left at the depot steps
+{Name} weighed less than anybody else on the school squad, so {he} practiced with whoever was left once the others had paired off. Some nights that was the team's manager, and some nights {he} wrestled a rolled mat. One wet evening {he} argued over the fare with a bus driver until the doors shut in {his} face. Stuck at the depot with {his} kit bag, {he} walked to the hall next door and took a preliminary match. {Last} slips under heavy arms and trips people before they can plant a heel. Waiting for the gong, {he} counts every seam along the canvas.
+
+Bio 14
+Tag: strongman
+Hook: Paid in tickets, stayed for cash
+{Name} used to drag timber wagons and bend iron bars at store openings while the owner sold stoves behind {him}. One hardware merchant settled a week's work in raffle tickets. {He} carried the whole roll to the booking office and traded it for a slot on the card. That was many years of bus rides ago, and {he} still drops a shoulder into the ribs and leans until a charge runs out of steam. {Last} can lock one thumb behind {his} own wrist so that nobody can pull it loose. {He} won't explain how, though somebody asks {him} every week.
+
+Bio 15
+Tag: football
+Hook: Cinders on a Sunday afternoon
+A lineman bet five dollars that {Name} wouldn't last one round in a ring. The two of them shared a locker, and {he} took the wager before asking how long a round was. {He} had spent four autumns playing tackle for a mining town on a field of cinders, picking black grit out of {his} ears every Sunday night. {He} spent the five dollars on supper and came back for the paycheck. {Last} is still green, and meets every rush with a stiff forearm and a low, stubborn drive. The trainer keeps asking {him} to wait one second after the bell. {He} hasn't yet.
+
+Bio 16
+Tag: tumbler
+Hook: Returned the mat, kept the job
+{Name} learned handsprings in a church basement, under rafters so low that {he} had to tuck {his} knees early. The class practiced on a mat borrowed from the wrestling hall. When {he} carried it back one Saturday, the card was a wrestler short and {he} was already wearing the right shoes. {He} is new to the business and still treats a hard throw as something to land. {Last} rolls out of waistlocks and comes up on the balls of {his} feet. While the other wrestler is being announced, {he} kneels by the apron and tests the spring of the boards with both palms.
+
+Bio 17
+Tag: carnival
+Hook: One round lasted too long
+For two summers in a canvas tent, {Name} took on all comers for a dollar a round. {He} outlasted clerks, farmhands and a schoolteacher who had brought a towel. Then a dockworker stayed upright for three minutes, paid up, and told {him} there was steadier money in the halls down the road. {He} took the tip the next morning. {Last} leans into a headlock and grinds people along the ropes with slow, punishing weight. When a stranger walks in, {he} looks at the boots first, then the hands, then the collar, and only then says hello.
+
+Bio 18
+Tag: boxer
+Hook: Wrong line on the desk
+A gym clerk mixed up a telephone message, and {Name} arrived at a wrestling hall with {his} gloves over {his} shoulder. {He} sparred for money in those days, mostly with club fighters who liked {his} stories between rounds. {He} had already spent the fare home, so {he} borrowed a pair of boots and went on third. {He} has worn out four suitcases since, and the stories have got longer. {Last} clips tight hooks to the ribs and keeps people guessing about the other hand. Before every match {he} wraps {his} knuckles twice in white tape, studies the job, then tears it all off.
+
+Bio 19
+Tag: gymnast
+Hook: Swinging past the notice
+The director of a settlement house asked {Name} three times to stop swinging from the balcony rail. The rings and parallel bars downstairs were locked at eight, and {he} wasn't finished. The third time, the director told {him} to go and swing somewhere that sold tickets, so {he} walked to the arena and asked for a Friday. {Last} twists out of an armbar the long way round and vaults the top rope without touching it. {He} rubs white chalk into {his} palms until it fills every crease, then blows off the rest in a cloud that the front row leans away from.
+
+Bio 20
+Tag: thrower
+Hook: One pair of shoes between four
+{Name} drove a friend to a wrestling tryout and sat down to wait with the newspaper. Somebody hadn't turned up, so {he} put the paper down and stood in. The friend went home by train. {He} had thrown the shot for a teachers' college where four of them shared one pair of shoes, and whoever threw last got them wet. {Last} turns one hip and heaves people into the corner from the ground up. {He} still can't keep anything to {himself}. Anyone in the dressing room gets half of {his} hot tea and first use of {his} rosin.
+
+Bio 21
+Tag: weightlifter
+Hook: Quiet floors, heavy exits
+{Name} lost every argument at home about the iron plates on the kitchen floor, and in the end {he} wrapped them in blankets. {He} was up in the cheap seats one night when a wrestler was knocked cold and the ushers froze. {He} carried the loser down two flights of stairs to the ambulance. The next week the hall paid {him} to pick people up on purpose. {Last} lifts them clear of the canvas and lets them go with a flat, dead thud. {He} can't sit down in a dressing room until {he} has stacked every loose chair against one wall, where nothing will rattle.
+
+Bio 22
+Tag: showgirl
+Hook: Curtain call on the circuit
+{Name} danced two shows a night in a touring revue, third from the left, until the payroll dried up halfway around these five towns. The company had a hotel bill and no bus. {He} took a spot on the wrestling card that Thursday to pay for {his} room, and by Saturday {he} had paid for two others. {Last} keeps {his} chin level in a headlock and never hurries, whatever the balcony is shouting. {He} comes down the aisle in long, measured strides, counting eights, and {he} has never once looked at {his} feet.
+
+Bio 23
+Tag: amateur-wrestler
+Hook: Read the bill twice
+At a farm college {Name} was the heavyweight, and nobody near {his} size ever came out for the team. {He} practiced on two lighter teammates at once, or on a feed sack when they had chores. In town one afternoon {he} read a wrestling poster, walked on, then came back and read it again. The second time, {he} went inside and asked for a match. {Last} smothers people with chest pressure and works at a deliberate pace. {He} is careful about where {his} knees land. {He} broke a teammate's finger in practice once, and {he} has looked before {he} dropped ever since.
+
+Bio 24
+Tag: skater
+Hook: Pond ice to canvas corners
+{Name} learned to skate fast on a mill pond that was only safe for six weeks a year. {He} moved indoors and raced at a rented rink until the owners pulled up the ice and put in a wrestling ring. {He} had already paid for the season, so {he} asked what else they had. {Last} never lets anybody get square to {him}, gliding around a clinch and out past the corner. Along the ropes {he} leans into every turn with one hand behind {his} back. {He} has to be reminded that a match can also go to the right.
