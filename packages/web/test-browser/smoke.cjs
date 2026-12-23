@@ -31271,7 +31271,7 @@ async function webkitOffice(browser) {
       for (const [width, height] of [[320, 568], [390, 844], [430, 932], [1280, 800]]) {
         await page.setViewportSize({ width, height });
         const ok = await page.evaluate(async sel => {
-          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          await new Promise(resolve => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)));
           await document.fonts.ready;
           const memo = document.querySelector(sel), box = memo.getBoundingClientRect(), link = memo.querySelector('button').getBoundingClientRect();
           return memo.open && memo.scrollWidth <= memo.clientWidth + 1 && box.left >= -1 && box.right <= window.innerWidth + 1 &&
