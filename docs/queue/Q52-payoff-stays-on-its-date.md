@@ -12,9 +12,7 @@ The [Version 313 playtest](reports/play-313.md) found two things that would cost
 2. **Never say "on track" about a card that breaks the plan.** The call's three lines (the plan, its mark, and who ends the feud) agree with what locking will do.
 3. **The warning names what's wrong.** If a card would end the feud early, say so and give both dates: "This ends it on Nov. 22. The plan pays it off on Dec. 20." The button beside it is **Keep it going**. A warning about the wrong winner or finish keeps its own words and button.
 4. **A save says what finished.** "Classic finished" shows only when a Classic was the last show. Name the September show for Channel 6 and find the true ending for every other storyline. Use one source for Load Game's list and for **Where you left it**.
-5. **Two small ones.**
-   - In the roster's Opening, Current and Change table, every number shows one decimal, so the columns line up ("55.0" under "54.8").
-   - In WebKit, start a game at 390 px, open the Circuit, resize to 320 × 568 and open a hall. The Home road behind it is 364 px wide. Make it fit.
+5. **One small one.** In WebKit, start a game at 390 px, open the Circuit, resize to 320 × 568 and open a hall. The Home road behind it is 364 px wide. Make it fit.
 
 ## Files
 

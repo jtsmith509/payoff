@@ -1806,7 +1806,7 @@ In [the playtest](queue/reports/play-299.md), a feud plan called for a disqualif
 
 ### 153. The plan said December, the card said November (raised 2026-12-23, from the Version 313 playtest)
 
-**Status:** queued as [Q52](queue/Q52-payoff-stays-on-its-date.md).
+**Status:** the two High findings below are fixed in Version 314 (I447). The quiet weeks stay open under 123 and 133.
 
 [The playtest](queue/reports/play-313.md) finished three careers on Version 313. The planned disqualification now runs (152). Two High problems came up twice each:
 
