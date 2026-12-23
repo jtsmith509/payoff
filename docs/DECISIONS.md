@@ -5988,6 +5988,11 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 - *Size.* With the draft file (I409), the page goes from 2,894,464 to 2,897,765 bytes, the hosted page from 2,897,359 to 2,900,660. Loop Home starts the car (6,560 bytes) and beam (5,710) alongside the road, 12,270 extra bytes on a fresh visit to that screen. December already uses the 70,588-byte winter base in place of the ordinary road (I405). No extra art loads on the title screen.
 - *Checks.* `portrait-load`, `scene-load`, `flash-plan`, `show-play` and `finish-load` cover waiting, failure, reuse and the opening deadline. Browser checks 720–739 hold files across play and repeat visits, inspect the frames, follow the live canvas and check both Motion settings. Checks 73, 171, 188, 431–433, 502, 504–505, 540–541, 543–544 and 560 now distinguish waiting, optional movement and confirmed failure.
 
+**I431 (2026-12-23). Play ahead in WebKit (Version 298).** Q31. Browser checks only. No game or save changes.
+
+- Open Delegate when the requested control belongs to the closed menu. WebKit can give a position to the hidden Play ahead summary. Using that position to decide that the menu was open sent the click to the bar beneath it. A player who opened Delegate could use the existing controls.
+- *Checks.* Run `pnpm test:webkit` by hand with Playwright's WebKit installed. Check 1000 starts the sandbox used by 55 and 961. Each of three window sizes gets a fresh run by click, tap and keyboard. Check the two weeks in the recap and the save. The five Chromium jobs in CI keep their usual command.
+
 **I427 (2026-12-23). The approved cards as printed bills (Version 294).** Q23, backlog 137. Page only. No engine or save changes.
 
 - Show the approved road and Saturday bills together or stack them road first on a phone. A lone road card sits in the centre. Use the poster's inks and faces. Take the loop, hall, bell, ticket prices and Classic name from this week's game. See the poster opens Saturday's Show File on the wall poster.
