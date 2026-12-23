@@ -37,7 +37,7 @@ import { ageAt, characterId } from '../gen/character';
 import type { World } from '../model/world';
 import { calendarOf, weekNights, type CalendarWeek, type NightPlan } from './calendar';
 import { cardMinutes, cardShapeProblems, checkCard, divisionProblems, legalPairCount, positionLabel, showMinutes, positionWeight, refusalStakes, significantMatches, substitutionTiers, type PositionLabel, type SubCandidate } from './card';
-import type { GateShareEvent, EventType, LedgerAccount, LedgerEntry, SimEvent } from './events';
+import type { EventType, LedgerAccount, LedgerEntry, SimEvent } from './events';
 import type { FrozenWeek, SimHooks } from './hooks';
 import { DecisionRejected } from './errors';
 import { scoreboard } from '../score/method-b';
@@ -160,7 +160,6 @@ export interface WeekSummary {
 export interface TickResult {
   readonly world: World;
   readonly events: readonly SimEvent[];
-  readonly shareChange?: GateShareEvent;
   /** What the week's events disclose, and to whom [override O88]. The interface for anything character- or player-facing. */
   readonly facts: readonly Fact[];
   readonly ledger: readonly LedgerEntry[];
@@ -697,12 +696,11 @@ export function tick(world: World, ctx: TickContext): TickResult {
     decidedAny = true;
   }
   let ownerViewNow: OwnerView = decidedAny ? Object.freeze({ ...ownerView, roster: Object.freeze(roster.map(ownerEntry)) }) : ownerView;
-  let shareChange: GateShareEvent | undefined;
   if (gateShare !== undefined && hooks.gateShare) {
     const to = hooks.gateShare({ constants: c, view: ownerViewNow });
     if (to !== undefined && to !== gateShare) {
       const problem = shareProblem(cal.week, to, committedPoints(roster.map(w)));
-      if (problem) throw new DecisionRejected('owner', 'share:' + cal.week, problem);
+      if (problem) throw new DecisionRejected('share', 'share:' + cal.week, problem);
       let before = 0, after = 0;
       for (const id of roster) {
         const x = w(id);
@@ -711,7 +709,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
         x.deal = dealAt(x.deal, to);
         after += x.deal.guarantee;
       }
-      shareChange = { type: 'gate_share', payload: { from: gateShare, to, guaranteesFrom: cents(before), guaranteesTo: cents(after) } };
+      emit('gate_share', null, [ownerId], { from: gateShare, to, guaranteesFrom: cents(before), guaranteesTo: cents(after) });
       gateShare = to;
       pointLimit = to;
       ownerViewNow = office();
@@ -2317,7 +2315,6 @@ export function tick(world: World, ctx: TickContext): TickResult {
 
   return {
     world: next,
-    ...(shareChange ? { shareChange } : {}),
     ...(marketExits ? { marketExits } : {}),
     events,
     facts,

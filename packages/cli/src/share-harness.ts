@@ -71,8 +71,8 @@ function play(seed: number, scenario: Scenario, c: Constants): Row {
   while (world.week < 104 && world.status === 'running') {
     const step = tick(world, { constants: c, hooks });
     world = step.world;
-    if (step.shareChange) changes++;
     for (const event of step.events) {
+      if (event.type === 'gate_share') changes++;
       if (event.type !== 'deal') continue;
       if (event.payload.kind === 'not_renewed') due++;
       if (event.payload.kind === 'renewed' && event.payload.how !== 'raised') { due++; renewed++; }
