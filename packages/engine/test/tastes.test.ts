@@ -11,7 +11,7 @@ import {
 
 const c = loadPinnedConstants();
 const TASTES = Object.keys(TASTE_OF) as Taste[];
-const MEANS = Object.fromEntries(TASTE_PAIRS.map((p) => [p, TASTE_YARD[p].mean])) as TasteScore;
+const MEANS = Object.fromEntries(TASTE_PAIRS.map((p) => [p, TASTE_YARD.loop[p].mean])) as TasteScore;
 const at = (pair: TastePair, v: number): TasteScore => ({ ...MEANS, [pair]: v });
 const bout = (o: Partial<TasteBout> = {}): TasteBout => ({ styles: ['technical', 'brawler'], alignments: ['face', 'heel'], winner: 0, rank: [0, 0], feud: false, metRecently: true, ...o });
 
@@ -91,13 +91,24 @@ describe('a night', () => {
     expect(tasteShare('action', at('talk', 0))).toBeGreaterThan(0.85);
     const night = at('side', -1);
     expect(tastePoints({ love: 'heels', hate: 'talk' }, night)).toBeCloseTo(-tastePoints({ love: 'talk', hate: 'heels' }, night), 10);
+    // What he can hardly give counts for more when he does.
+    expect(tastePoints({ love: 'fresh', hate: 'talk' }, at('story', -1))).toBeGreaterThan(2 * tastePoints({ love: 'heels', hate: 'talk' }, night));
     expect(tastePoints({ love: 'heels', hate: 'talk' }, night)).toBeGreaterThan(0);
+  });
+
+  it('judges a big Saturday against his usual Saturday, which has no promos', () => {
+    const saturday = Object.fromEntries(TASTE_PAIRS.map((p) => [p, TASTE_YARD.big[p].mean])) as TasteScore;
+    for (const t of TASTES) expect(tasteShare(t, saturday, 'big')).toBeCloseTo(0, 10);
+    expect(saturday.talk).toBe(0);
+    expect(tasteShare('action', saturday)).toBeGreaterThan(0.85);
+    expect(tastePoints({ love: 'action', hate: 'talk' }, saturday, 'big')).toBeCloseTo(0, 10);
+    expect(tasteShare('talk', { ...saturday, talk: 2 }, 'big')).toBeGreaterThan(0.5);
   });
 
   it('a full night of a love, with none of a hate, is about the most a night can do', () => {
     for (const love of TASTES) for (const hate of TASTES) {
       if (TASTE_OF[love].pair === TASTE_OF[hate].pair) continue;
-      for (const v of [-9, 9]) for (const p of TASTE_PAIRS) expect(Math.abs(tastePoints({ love, hate }, at(p, v)))).toBeLessThan(TASTE.NIGHT * 1.4);
+      for (const v of [-9, 9]) for (const p of TASTE_PAIRS) for (const show of ['loop', 'big'] as const) expect(Math.abs(tastePoints({ love, hate }, at(p, v), show))).toBeLessThan(TASTE.NIGHT[love] + TASTE.NIGHT[hate]);
     }
   });
 });

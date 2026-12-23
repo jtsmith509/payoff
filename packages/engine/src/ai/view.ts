@@ -1,4 +1,5 @@
 import { leaningView, type Leaning } from './leaning';
+import type { TownTaste } from '../rel/tastes';
 import { promoLifts } from '../rel/promos';
 import { estimateIndex, estimateKey, estimateValue, type EstimateBook } from '../core/belief';
 import type { FinishRules, World } from '../model/world';
@@ -144,7 +145,7 @@ export interface BookerView {
    * Winning over a town (I418), under the town rules while the owner names one: which way he leans on each pair of tastes,
    * and the card that town sees this week ('both' is for measuring). `keep`: the wrestlers in the owner's own plans.
    */
-  readonly leaning?: { readonly toward: Leaning; readonly cards: 'loop' | 'big' | 'both' };
+  readonly leaning?: { readonly toward: Leaning; readonly cards: 'loop' | 'big' | 'both'; /** What the town loves and hates. */ readonly taste?: TownTaste };
   readonly keep?: readonly string[];
   /** The night decides (I411): his forecast gives a likely length, a gamble's wider range and a stipulation's lift. */
   readonly nightRules?: 'night-v1';

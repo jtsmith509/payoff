@@ -1,15 +1,16 @@
 /**
  * Winning over a named town (I418): the booker leans his own card toward what one town loves and away from what it
- * hates. He books the week as usual, then books it again on the same draws at each strength, strongest first, and keeps
- * the first card that costs no more than 3% of the expected crowd. The owner's choices, a feud's ending and the title
+ * hates. He books the week as usual, then books it again on the same draws at each strength, and keeps the card the town
+ * would like best of those that cost no more than 3% of the expected crowd. The owner's choices, a feud's ending and the title
  * stay as he had them. Nothing here draws.
  */
 import type { Constants } from '@payoff/constants';
+import { clamp } from '../core/numeric';
 import type { Card, CardKind, MatchBooking, SegmentBooking, WeekCards } from '../model/types';
 import type { World } from '../model/world';
 import { placeOf } from '../rel/promos';
 import { pairKey } from '../rel/relationships';
-import { TASTE, TASTE_OF, TASTE_YARD, boutAxes, rankOf, tasteScore, type TasteBout, type TastePair, type TasteScore, type TownTaste } from '../rel/tastes';
+import { TASTE, TASTE_OF, TASTE_YARD, boutAxes, rankOf, tastePoints, tasteScore, type TasteBout, type TastePair, type TasteScore, type TownTaste } from '../rel/tastes';
 import { weekNights } from '../sim/calendar';
 import { drawFactor } from './draw-forecast';
 import type { IdeaWhyCode } from './judgment';
@@ -18,8 +19,8 @@ import type { BookerPair, BookerRosterEntry, BookerView } from './view';
 
 /** Which way he leans on each pair of tastes. */
 export type Leaning = Readonly<Partial<Record<TastePair, 1 | -1>>>;
-/** How hard he leans, tried strongest first. */
-export const LEANS = [2, 1, 0.6, 0.4, 0.25, 0.1] as const;
+/** How hard he leans. He tries them all. */
+export const LEANS = [6, 2, 1, 0.6, 0.4, 0.25, 0.1] as const;
 /** The most promos he puts on a card for a town that loves talk. */
 export const LEAN_PROMOS = 5;
 /** A move this far along a taste's scale is one he names. */
@@ -48,7 +49,7 @@ export function leaningView(world: Pick<World, 'townRules' | 'towns' | 'promotio
   const at = over ? world.towns.findIndex((t) => t.id === over.town) : -1, taste = world.towns[at]?.taste;
   const night = weekNights(cal).filter((n) => n.townIndex === at).at(-1);
   if (!over || !taste || !night) return {};
-  return { leaning: Object.freeze({ toward: Object.freeze(leaningFor(taste)), cards: night.card }), ...(over.keep ? { keep: over.keep } : {}) };
+  return { leaning: Object.freeze({ toward: Object.freeze(leaningFor(taste)), cards: night.card, taste }), ...(over.keep ? { keep: over.keep } : {}) };
 }
 
 // ---- reading a card ----------------------------------------------------------
@@ -197,6 +198,17 @@ function shortOf(view: BookerView, toward: Leaning): 'style' | 'side' | 'names' 
   return (Object.keys(toward) as TastePair[]).find((p): p is 'style' | 'side' | 'names' => (p === 'style' || p === 'side' || p === 'names') && count[p](toward[p]!) < LEAN_SHORT);
 }
 
+/** What the cards are worth to the town. With no town in particular, how far they go his way, each pair up to a full night. */
+function gives(view: BookerView, cards: WeekCards, kinds: readonly ('loop' | 'big')[], c: Constants): number {
+  const { toward, taste } = view.leaning!;
+  const worth = (kind: 'loop' | 'big') => {
+    const at = cardTaste(view, cards[kind]!, c);
+    if (taste) return tastePoints(taste, at, kind);
+    return (Object.keys(toward) as TastePair[]).reduce((a, p) => { const yard = TASTE_YARD[kind][p]; return a + clamp((toward[p]! * (at[p] - yard.mean)) / yard.scale[toward[p]! > 0 ? 0 : 1], -1, 1); }, 0);
+  };
+  return kinds.reduce((sum, kind) => sum + worth(kind), 0);
+}
+
 /** The matches that aren't on his usual card as they stand here: another pairing in that place, or another winner. */
 function changedBouts(card: Card, was: Card): string[] {
   return card.matches.filter((m) => { const w = was.matches.find((x) => x.id === m.id); return !w || keyOf(w) !== keyOf(m) || w.plannedWinner !== m.plannedWinner; }).map((m) => m.id);
@@ -231,17 +243,19 @@ export function leanedWeek(view: BookerView, c: Constants, book: (lean?: Lean) =
   const report = (k: number, cards: WeekCards): WeekCards => {
     const did = (Object.keys(toward) as TastePair[]).filter((p) => kinds.some((kind) => {
       const move = toward[p]! * (cardTaste(view, cards[kind]!, c)[p] - cardTaste(view, was[kind]!, c)[p]);
-      return move >= LEAN_DID * TASTE_YARD[p].scale[toward[p]! > 0 ? 0 : 1];
+      return move >= LEAN_DID * TASTE_YARD[kind][p].scale[toward[p]! > 0 ? 0 : 1];
     }));
     return { ...cards, lean: { k, did, bouts: kinds.flatMap((kind) => changedBouts(cards[kind]!, was[kind]!)), ...(short ? { short } : {}) } };
   };
   // Only who meets whom depends on how hard he leans; winners and promos are his to give either way.
   const strengths = (['style', 'names', 'story'] as const).some((p) => toward[p] !== undefined) ? LEANS : LEANS.slice(0, 1);
+  // Leaning harder doesn't always give the town more, so he tries every strength and keeps the card it would like best.
+  let best = { k: 0, cards: was, gives: gives(view, was, kinds, c) };
   for (const k of strengths) {
-    const cards = mixed(was, book({ k, ...base }).cards, on);
-    if (!kinds.every((kind) => cards[kind]!.matches.length === was[kind]!.matches.length && drawFactor(view, cards[kind]!, was[kind]!, c) >= TASTE.GIVE)) continue;
+    const cards = mixed(was, book({ k, ...base }).cards, on), more = gives(view, cards, kinds, c);
+    if (more <= best.gives || !kinds.every((kind) => cards[kind]!.matches.length === was[kind]!.matches.length && drawFactor(view, cards[kind]!, was[kind]!, c) >= TASTE.GIVE)) continue;
     try { check?.(cards); } catch { continue; }
-    return report(k, cards);
+    best = { k, cards, gives: more };
   }
-  return report(0, was);
+  return report(best.k, best.cards);
 }

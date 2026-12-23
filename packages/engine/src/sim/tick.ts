@@ -19,7 +19,7 @@ import { FEUD_GROW_HEAT, cooling, feudProblems, feudWeek, type FeudCtx } from '.
 import { REPEAT_BEAT, townWeek } from '../rel/towns';
 import { settledCost, settlementExpired, settlementOf } from '../rel/settled';
 import { billedWeight, ringStyleOf, type RingStyle } from '../gen/profile';
-import { TASTE, rankOf, tastePoints, tasteScore, tasteShare, type TasteBout, type TasteScore } from '../rel/tastes';
+import { TASTE, rankOf, tastePoints, tasteScore, tasteShare, type TasteBout, type TasteScore, type TasteShow } from '../rel/tastes';
 import { findRelationship } from '../rel/employment';
 import { EstimateBook } from '../core/belief';
 import { checkAllocation, defaultAllocation, renormalize } from '../match/allocation';
@@ -127,7 +127,7 @@ export interface TownWeekSummary {
   /** Each show's promise this week: kind, promotion spend ($), delivered − promised (0 if cancelled) [override O104]. */
   readonly promises: ReadonlyArray<{ readonly kind: Card['kind']; readonly spend: number; readonly advertisedAppeal: number; readonly delivered: number; readonly gap: number; readonly cancelled: boolean }>;
   /** Towns with tastes (I418): the night on the five pairs, how much of the town's love and hate it gave (0–1), and the popularity that moved. Absent without a taste or a show. */
-  readonly taste?: { readonly score: TasteScore; readonly love: number; readonly hate: number; readonly points: number };
+  readonly taste?: { readonly show: TasteShow; readonly score: TasteScore; readonly love: number; readonly hate: number; readonly points: number };
 }
 
 export interface WeekSummary {
@@ -1137,7 +1137,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const cardNights = new Map<string, number>();
   const townShows = new Map<string, { stars: number[]; finishes: Array<FinishType | 'no_contest'>; occupancy: number; boothPhases: number; sells: number }>();
   /** Towns with tastes (I418): the matches each town saw and the promos that ran there, for how it feels about the night. */
-  const townTastes = new Map<string, { bouts: TasteBout[]; promos: number }>();
+  const townTastes = new Map<string, { show: TasteShow; bouts: TasteBout[]; promos: number }>();
   const rosterStars = world.townRules ? roster.map((id) => frozen.wrestlers[id]!.starPower) : [];
   /** Each show's promise and what its advertised matches delivered, by town, for the towns' reputation [override O103]. */
   const townPromises = new Map<string, Array<ShowPromise & { kind: Card['kind'] }>>();
@@ -1202,7 +1202,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     if (night.cardKind === 'tentpole') lastTentpole = Object.freeze({ year: cal.year, attendance, capacity: town.capacity });
     const tally = { stars: [] as number[], finishes: [] as Array<FinishType | 'no_contest'>, occupancy: town.capacity > 0 ? attendance / town.capacity : 0, boothPhases: 0, sells: 0 };
     townShows.set(town.id, tally);
-    const tasted = world.townRules ? { bouts: [] as TasteBout[], promos: 0 } : undefined;
+    const tasted = world.townRules ? { show: night.card, bouts: [] as TasteBout[], promos: 0 } : undefined;
     if (tasted) townTastes.set(town.id, tasted);
     const appealsTonight = cardAppeals({ constants: c, frozen, card, labels, shares, townId: town.id, tentpole: night.cardKind === 'tentpole', cardKind: night.cardKind });
     /** Unrounded stars by tonight's running order (null: not rated). */
@@ -1811,7 +1811,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     const promoBuzz = eventBudget && isBuildWeek(cal, c) && t.id === world.towns[0]!.id ? buildBuzz(promotionPlan(eventBudget.promotion / 100, c).weekly, t.reputation, c) : 0;
     const buzz = nextBuzz({ buzz: t.buzz, show: tw, credibility: promo0.staff.announcer.grades.credibility, damageControl: promo0.staff.announcer.grades.damageControl, promotionBuzz: promoBuzz + (visitBuzz.get(t.id) ?? 0), ...(world.style && t.smart !== undefined ? { smart: t.smart } : {}) }, c);
     const seen = t.taste ? townTastes.get(t.id) : undefined, score = seen && seen.bouts.length > 0 ? tasteScore(seen.bouts, seen.promos, c) : undefined;
-    const taste = t.taste && score ? { score, love: tasteShare(t.taste.love, score), hate: tasteShare(t.taste.hate, score), points: tastePoints(t.taste, score) } : undefined;
+    const taste = t.taste && seen && score ? { show: seen.show, score, love: tasteShare(t.taste.love, score, seen.show), hate: tasteShare(t.taste.hate, score, seen.show), points: tastePoints(t.taste, score, seen.show) } : undefined;
     const popularity = nextPopularity(t.popularity, buzz, (townEvents.get(t.id) ?? 0) + (taste?.points ?? 0), rng.town.normal(), c); // events: make it right +5, declined −8 (§4.13)
     const reputation = nextReputation(t.reputation, townPromises.get(t.id) ?? [], c);
     townSummaries.push({ townId: t.id, buzzBefore: t.buzz, buzzAfter: buzz, popularityBefore: t.popularity, popularityAfter: popularity, reputationBefore: t.reputation, reputationAfter: reputation, promises: (townPromises.get(t.id) ?? []).map((p) => ({ kind: p.kind, spend: p.spend, advertisedAppeal: p.advertisedAppeal, delivered: p.delivered, gap: promiseGap(p, c), cancelled: p.cancelled ?? false })), ...(taste ? { taste } : {}) });

@@ -1494,7 +1494,7 @@ Boundary cases: 8
 ```
 Pop_m ← clamp(Pop_m + POP_BUZZ_WEIGHT × buzz_m + events − POP_REVERSION × (Pop_m − 50) + POP_NOISE × N(0,1), 0, 100)  (uses this week's updated buzz; spec 1.5, 0.005, 0.2; reversion tuned to 0.02, O83)
 events: made it right after a no contest +5 · declined to make it right −8  (step 9)
-under the town rules (I418): + TASTE.NIGHT × (over(love) − over(hate)), where over(x) is how much of x the night gave, 0 to 1, less what an ordinary night gives
+under the town rules (I418): + over(love) − over(hate), where over(x) = TASTE.NIGHT[x] × (how much of x the night gave, 0 to 1, less what an ordinary night gives)
 fans_m = population × FAN_SHARE × (0.6 + 0.8 × Pop_m/100)
 ```
 

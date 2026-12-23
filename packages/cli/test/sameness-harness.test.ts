@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { loadPinnedConstants, sha256Hex } from '@payoff/constants';
 import { careerOpening, createDraftWorld, DEFAULT_HOOKS, draftContracts, generateDraftPool, officeDraft, stepWeek, takeProposal, tick, withTvMarket, weeklyReactions, type WeekAnswers } from '@payoff/engine';
 import { runIdentity } from '../src/run';
-import { measureSeed, repeatedUpsets, report, sandbox } from '../src/sameness-harness';
+import { measureSeed, PLANS, repeatedUpsets, report, sandbox, townMeasures } from '../src/sameness-harness';
 
 const c = loadPinnedConstants();
 
@@ -210,5 +210,35 @@ describe('the night mode (I411)', () => {
       expect(x.covered).toBeGreaterThan(0.5);
       expect(x.betterWeek).toBeGreaterThan(0.5);
     }
+  });
+});
+
+describe('towns with tastes (I418)', () => {
+  it('measures a career under the town rules, and leaves the older modes as they were', () => {
+    expect(sandbox(7, 'towns', c)).toMatchObject({ townRules: 'tastes-v1', nightRules: 'night-v1', repeatRules: 'rotate-v1' });
+    expect(sandbox(7, 'night', c)).not.toHaveProperty('townRules');
+    const night = measureSeed(7, 'night', c, 1), towns = measureSeed(7, 'towns', c, 1);
+    expect(report([night])).not.toHaveProperty('towns');
+    // The night's first year on seed 7, recorded on cc95b0c with the main Node before this mode was added.
+    if (!process.versions.node.startsWith('22.')) return;
+    expect(sha256Hex(JSON.stringify(report([night]))).slice(0, 16)).toBe('8edce8a02204d207');
+    expect(report([towns])).toHaveProperty('towns');
+  });
+
+  it('gives every measure of the towns as a number', () => {
+    const plain = measureSeed(7, 'towns', c, 1), named = measureSeed(7, 'towns', c, 1, { name: 'T-B' }), plan = measureSeed(7, 'towns', c, 1, { plan: 1 });
+    for (const r of [plain, named, plan]) {
+      const m = townMeasures([r]);
+      for (const x of [...Object.values(m.popularity), m.settled, m.road, m.saturday, ...Object.values(m.score.loop), ...Object.values(m.usual.loop)]) expect(Number.isFinite(x)).toBe(true);
+      expect(m.settled).toBeGreaterThanOrEqual(0);
+      expect(m.settled).toBeLessThanOrEqual(1);
+      expect(m.road).toBeGreaterThan(m.saturday / 20);
+    }
+    expect(Object.keys(townMeasures([named]).named)).toEqual(['T-B']);
+    expect(plan.towns.leaned).toBeGreaterThan(40);
+    expect(plain.towns.leaned).toBe(0);
+    expect(PLANS).toHaveLength(5);
+    // Every plan picks a side in all five pairs.
+    for (const p of PLANS) expect(Object.keys(p)).toEqual(['style', 'side', 'names', 'story', 'talk']);
   });
 });

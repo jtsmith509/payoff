@@ -6,8 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, RngStream, STANDARD_SCENARIO, TASTE, TASTE_OF, cardMinutes, cardTaste, createDraftWorld, draftContracts, drawFactor,
-  generateDraftPool, greedyBooker, leaningFor, nameTown, officeDraft, pairKey, showMinutes, stepWeek, takeProposal, tasteShare, tick, withTvMarket,
-  type BookerView, type Card, type Leaning, type RngStreamState, type SimHooks, type Taste, type WeekAnswers, type WeekCards, type World,
+  generateDraftPool, greedyBooker, leaningFor, nameTown, officeDraft, pairKey, showMinutes, stepWeek, takeProposal, tastePoints, tasteShare, tick, withTvMarket,
+  type BookerView, type Card, type Leaning, type RngStreamState, type SimHooks, type Taste, type TownTaste, type WeekAnswers, type WeekCards, type World,
 } from '../src/index';
 
 const c = loadPinnedConstants();
@@ -68,7 +68,7 @@ describe('what a town asks for', () => {
 
 describe('a leaned card', () => {
   const plain: number[][] = [], leaned: number[][] = [];
-  const seen = { cards: 0, big: 0, changed: 0, over: [] as number[], stips: new Set<string | undefined>(), problems: [] as string[], drew: 0, noLean: 0 };
+  const seen = { cards: 0, big: 0, changed: 0, over: [] as number[], stips: new Set<string | undefined>(), problems: [] as string[], drew: 0, noLean: 0, less: [] as string[] };
   {
     for (let seed = 1; seed <= 20; seed++) career(draft(seed), 12, (input, state) => {
       const base = bookOn(input, state, input.view);
@@ -81,6 +81,12 @@ describe('a leaned card', () => {
         (plain[k] ??= []).push(tasteShare(t, cardTaste(input.view, base.cards.loop, c)));
         (leaned[k] ??= []).push(tasteShare(t, cardTaste(input.view, r.cards.loop, c)));
         if (r.cards.lean!.bouts.length) seen.changed++;
+        // The whole week, each card counted from a full night of the opposite to a full night of what they want.
+        const gives = (w: WeekCards) => (['loop', 'big'] as const).reduce((a, kind) => {
+          const s = w[kind] && cardTaste(input.view, w[kind]!, c), other = TASTES.find((x) => TASTE_OF[x].pair === TASTE_OF[t].pair && x !== t)!;
+          return s ? a + tasteShare(t, s, kind) - tasteShare(other, s, kind) : a;
+        }, 0);
+        if (gives(r.cards) < gives(base.cards) - 1e-9) seen.less.push(`${t} ${gives(base.cards)} → ${gives(r.cards)}`);
         for (const kind of ['loop', 'big'] as const) {
           const cd = r.cards[kind];
           if (!cd) continue;
@@ -107,6 +113,28 @@ describe('a leaned card', () => {
   it('moves the card toward the town, whatever it wants', () => {
     TASTES.forEach((t, k) => expect(mean(leaned[k]!), t).toBeGreaterThan(mean(plain[k]!) + 0.02));
     expect(seen.changed).toBeGreaterThan(seen.cards / 3);
+  });
+
+  it('never gives the town less than his usual week does', () => {
+    expect(seen.less).toEqual([]);
+  });
+
+  it('weighs its love and its hate at what each is worth to it', () => {
+    const worse: string[] = [];
+    let better = 0;
+    for (let seed = 1; seed <= 8; seed++) career(draft(seed), 12, (input, state) => {
+      const base = bookOn(input, state, input.view).cards.loop, week = input.view.calendar.week;
+      for (let k = 0; k < 6; k++) {
+        const taste: TownTaste = { love: TASTES[(seed + week + k) % 10]!, hate: TASTES[(seed * 3 + week * 7 + k * 3) % 10]! };
+        if (TASTE_OF[taste.love].pair === TASTE_OF[taste.hate].pair) continue;
+        const lean = bookOn(input, state, { ...input.view, leaning: { toward: leaningFor(taste), cards: 'loop', taste } }).cards.loop;
+        const [was, now] = [base, lean].map((cd) => tastePoints(taste, cardTaste(input.view, cd, c))) as [number, number];
+        if (now < was - 1e-9) worse.push(`${taste.love}/${taste.hate} ${was.toFixed(3)} → ${now.toFixed(3)}`);
+        else if (now > was + 1e-9) better++;
+      }
+    });
+    expect(worse).toEqual([]);
+    expect(better).toBeGreaterThan(200);
   });
 
   it('never gives up more than 3% of the expected crowd', () => {

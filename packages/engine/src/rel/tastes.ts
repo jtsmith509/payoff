@@ -46,24 +46,41 @@ export interface TasteBout {
 export type TasteScore = Readonly<Record<TastePair, number>>;
 
 export const TASTE = Object.freeze({
-  /** Popularity points for a full night of what a town loves, over an ordinary one. */
-  NIGHT: 0.6,
+  /**
+   * Popularity points for a full night of each taste. What he can hardly give counts for more when he does, so no kind
+   * of town takes much longer to win over than another, except the two that go by how his wrestlers work.
+   */
+  NIGHT: Object.freeze({ wrestling: 0.5, fight: 0.5, faces: 0.42, heels: 0.38, stars: 0.85, blood: 1, feud: 0.95, fresh: 1.6, talk: 0.34, action: 0.38 }) as Readonly<Record<Taste, number>>,
   /** A pair apart this many weeks is fresh again. */
   FRESH_WEEKS: 8,
   /** The share of a card's expected crowd the booker keeps when he leans toward a named town. */
   GIVE: 0.97,
 });
 
+/** The road card or the big Saturday. His Saturdays carry no promos and more feuds, so each is judged against its own kind. */
+export type TasteShow = 'loop' | 'big';
+
 /**
- * What the Balanced booker's own cards score, over 16 careers: the average, how far from it a full night of each taste
- * lies (first of the pair, then second), and what an ordinary night already gives each.
+ * What the Balanced booker's own cards score, over 100 careers of two years: the average, how far from it a full night of
+ * each taste lies (first of the pair, then second), and what an ordinary night already gives each. A full night is about
+ * what he puts on when he leans that way and it goes well.
  */
-export const TASTE_YARD: Readonly<Record<TastePair, { readonly mean: number; readonly scale: readonly [number, number]; readonly usual: readonly [number, number] }>> = Object.freeze({
-  style: { mean: -0.142, scale: [0.6, 0.6], usual: [0.21, 0.21] },
-  side: { mean: 0.013, scale: [1, 1], usual: [0.2, 0.2] },
-  names: { mean: 0.153, scale: [0.2, 0.25], usual: [0.25, 0.19] },
-  story: { mean: 0.48, scale: [0.4, 0.6], usual: [0.35, 0.2] },
-  talk: { mean: 2.31, scale: [2.5, 2.5], usual: [0.15, 0.15] },
+type Yard = Readonly<Record<TastePair, { readonly mean: number; readonly scale: readonly [number, number]; readonly usual: readonly [number, number] }>>;
+export const TASTE_YARD: Readonly<Record<TasteShow, Yard>> = Object.freeze({
+  loop: {
+    style: { mean: 0.155, scale: [0.4, 0.4], usual: [0.32, 0.27] },
+    side: { mean: 0.029, scale: [1, 1], usual: [0.2, 0.2] },
+    names: { mean: 0.189, scale: [0.15, 0.15], usual: [0.32, 0.27] },
+    story: { mean: 0.387, scale: [0.35, 0.2], usual: [0.47, 0.29] },
+    talk: { mean: 2.33, scale: [2.5, 2], usual: [0.16, 0.18] },
+  },
+  big: {
+    style: { mean: -0.076, scale: [0.4, 0.4], usual: [0.37, 0.35] },
+    side: { mean: 0.044, scale: [1, 1], usual: [0.2, 0.2] },
+    names: { mean: 0.196, scale: [0.15, 0.15], usual: [0.32, 0.27] },
+    story: { mean: 0.692, scale: [0.3, 0.2], usual: [0.28, 0.2] },
+    talk: { mean: 0, scale: [2.5, 2], usual: [0, 0] },
+  },
 });
 
 /** A town's love and hate for a world: fixed by the seed and the town alone, on a stream of its own. */
@@ -101,15 +118,15 @@ export function tasteScore(bouts: readonly TasteBout[], promos: number, c: Const
 }
 
 /** How much of a taste a night gave: 0 at the booker's average or below it, 1 for a full night. */
-export function tasteShare(t: Taste, s: TasteScore): number {
-  const { pair, sign } = TASTE_OF[t], yard = TASTE_YARD[pair];
+export function tasteShare(t: Taste, s: TasteScore, show: TasteShow = 'loop'): number {
+  const { pair, sign } = TASTE_OF[t], yard = TASTE_YARD[show][pair];
   return clamp((sign * (s[pair] - yard.mean)) / yard.scale[sign > 0 ? 0 : 1], 0, 1);
 }
 
 /** What the night does to a town's popularity: its love and its hate, each against an ordinary night. */
-export function tastePoints(t: TownTaste, s: TasteScore): number {
-  const over = (x: Taste) => tasteShare(x, s) - TASTE_YARD[TASTE_OF[x].pair].usual[TASTE_OF[x].sign > 0 ? 0 : 1];
-  return TASTE.NIGHT * (over(t.love) - over(t.hate));
+export function tastePoints(t: TownTaste, s: TasteScore, show: TasteShow = 'loop'): number {
+  const over = (x: Taste) => TASTE.NIGHT[x] * (tasteShare(x, s, show) - TASTE_YARD[show][TASTE_OF[x].pair].usual[TASTE_OF[x].sign > 0 ? 0 : 1]);
+  return over(t.love) - over(t.hate);
 }
 
 /** How a town takes a cheap finish: one that wants wrestling minds it, one that wants a fight forgives it, the rest are ordinary. */

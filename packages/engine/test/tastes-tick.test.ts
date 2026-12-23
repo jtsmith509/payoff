@@ -58,9 +58,9 @@ describe('a week in towns with tastes', () => {
     a.summary.towns.forEach((t, i) => {
       const u = b.summary.towns[i]!;
       expect(u.taste).toBeUndefined();
-      expect(t.taste!.points).toBeCloseTo(tastePoints(start.towns[i]!.taste!, t.taste!.score), 12);
-      expect(t.taste!.love).toBe(tasteShare(start.towns[i]!.taste!.love, t.taste!.score));
-      expect(t.taste!.hate).toBe(tasteShare(start.towns[i]!.taste!.hate, t.taste!.score));
+      expect(t.taste!.points).toBeCloseTo(tastePoints(start.towns[i]!.taste!, t.taste!.score, t.taste!.show), 12);
+      expect(t.taste!.love).toBe(tasteShare(start.towns[i]!.taste!.love, t.taste!.score, t.taste!.show));
+      expect(t.taste!.hate).toBe(tasteShare(start.towns[i]!.taste!.hate, t.taste!.score, t.taste!.show));
       expect(t.popularityAfter - u.popularityAfter).toBeCloseTo(t.taste!.points, 9);
       expect({ ...t, taste: 0, popularityAfter: 0 }).toEqual({ ...u, taste: 0, popularityAfter: 0 });
       if (t.taste!.points !== 0) moved++;
