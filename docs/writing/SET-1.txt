@@ -1,0 +1,79 @@
+Bio 1
+Hook: Raised behind a railway lunchroom
+{Name} grew up behind a railway lunchroom, waking whenever the midnight freight rattled the soup bowls. {He} first earned {his} keep washing heavy mugs and wiping counters for {his} aunt, who showed {him} how one sharp elbow could move a rowdy traveler off a stool. A promoter saw {Last} heave a noisy drifter onto the gravel platform without spilling coffee, then offered {him} six dollars for Friday's opener. {Last} still skips fancy holds in favor of clubbing forearms. Before swinging the first blow, {he} wipes both palms down {his} hips, as if reaching for a dish towel.
+
+Bio 2
+Hook: Fresh from the crate shed
+Beside a cider mill where {his} parents packed apples, {Name} learned early to keep moving before frost stiffened {his} mittens. {He} took {his} first pay nailing wooden crates on the shed floor, swinging a flat hammer all day until {his} wrists turned hard as oak knots. When a freeze shut the mill, {Last} answered a post office handbill seeking rough newcomers. {He} has barely scuffed {his} boots in this business and still swings wide like {he} is driving a stubborn nail. Before locking up, {Last} raps {his} right knuckles twice on the ring post, just like testing a loose hammerhead.
+
+Bio 3
+Hook: Trained at a watchmaker's bench
+Over a narrow shop where {his} grandfather mended pocket watches under a green lamp, {Name} learned patience early. {He} started out sorting tiny springs and setting brass pins, getting scolded whenever {he} forced a gear instead of turning it until it gave way. A gym coach brought a cracked stopwatch in, admired {Last}'s steady hands, and taught {him} wristlocks. {Last} still counters every rush rather than trading blows. When {he} traps an arm on the mat, {Last} tilts {his} head to hear the breath hitch, as if listening for a balance wheel to tick.
+
+Bio 4
+Hook: Learned balance on orchard ladders
+{Name} grew up among three hundred pear trees that {his} family stripped before autumn wind spoiled the crop. {He} earned {his} first wages up tall wooden ladders with a canvas sack, shifting {his} weight carefully so the rails held in soft mud. A traveling grappler stopped for cider, praised {Last}'s footing, and talked {him} onto the evening bus to a wrestling gym. {Last} has ridden night coaches through too many winters to chase anybody, preferring to counter mistakes with crisp holds. Before the bell, {he} still presses one boot onto the middle rope, checking it like a bottom rung.
+
+Bio 5
+Hook: Built hauling wet laundry sacks
+In a warm flat over a steam laundry, {Name} learned early what wet bedsheets weigh. {He} started out hauling heavy canvas bundles up cellar stairs for {his} mother, hoisting each load onto one shoulder and heaving it across the sorting table. A touring strongman boarding nearby saw {Last} toss two soaked hampers onto a cart, then taught {him} how to turn a lift into a bodyslam. {Last} still treats every opponent like heavy linen waiting to be thrown. Before hoisting somebody off the mat, {he} blows sharply through {his} teeth to clear imaginary steam from {his} face.
+
+Bio 6
+Hook: Straight off the feed wagon
+On a hillside dairy farm where winter came early, {Name} spent {his} afternoons stacking dry grain. {He} took {his} first hired work swinging burlap sacks of oats off the county feed wagon into barn lofts. When a passing wrestler blew a tire without a jack, {Last} lifted the rear bumper and earned a trainer's address. {He} is still green between the ropes, leaning on plain muscle to hoist and hurl rivals. After a big throw, {Last} brushes imaginary oat dust off {his} forearms before remembering to make the cover.
+
+Bio 7
+Hook: Former tent canvas mender
+{Name} grew up behind a medicine show where {his} parents stitched canvas roofs between county seats. {He} earned {his} first quarters climbing guy ropes with waxed twine to patch tears before rain soaked the benches. When a wrestling tent pitched nearby needed quick talent, the owner paid {Last} two dollars to scale the corner posts and fly off the top rope. {He} moves fast and treats the mat like a place to bounce off. Before every high leap, {Last} tugs the top strand with {his} thumb, testing the knot like tent rigging.
+
+Bio 8
+Hook: Started in a theater balcony
+In a vaudeville theater where {his} uncle ran the spotlight, {Name} spent {his} evenings sweeping peanut shells from the balcony. {He} earned {his} first pay racing along the upper rail to swap colored glass slides on cue. An acrobatic wrestler on the bill noticed {Last}'s nimble footing and taught {him} to sail off the top rope. Years on train benches have stiffened {Last}'s back, yet {he} still lands a flying dropkick cleaner than almost anybody. Before leaping from the corner, {Last} glances up at the rafters, checking for a spotlight that is not there.
+
+Bio 9
+Hook: Worked the boarding house table
+In a crowded boarding house near the docks, {Name} listened to twelve trades argue at one long table. {He} started out pouring coffee and keeping peace in the dining room, joking with sulky clerks and staring down loud brakemen. A retired grappler in the attic room showed {Last} how that knack worked inside a ring, teaching {him} tidy holds for sluggers and rough elbows for technicians. {Last} never wrestles the same bout twice. After the opening bell, {he} takes one slow step back to measure the other corner, just like reading a full supper table before serving soup.
+
+Bio 10
+Hook: Stitched a mask from velvet
+Under a wide cutting table in a backstreet tailor shop, {Name} grew up sweeping chalk dust and stray pins. {He} took {his} first pay hemming coat linings for a strict uncle who checked every seam under a magnifying glass. When a promoter needed a mystery entrant for a Saturday card, {Name} asked for the bout and sat up all night stitching a tight mask from leftover black curtain velvet. {Name} held {his} own, and the velvet stayed on. Between holds, {Name} still runs two fingers down the back seam of the mask, checking the stitches just as {his} uncle taught {him}.
+
+Story 1
+{W} steals one at packed {Hall}
+{Crowd} paying customers filled every wooden seat at {Hall} on {Day}, and the ticket taker in {Town} turned latecomers back onto the sidewalk. Everybody in the smoke saw {Winner} rob {Loser} behind the official's back. Only the referee missed it. I wonder whether the office intends to buy that official spectacles before the next tour.
+
+Story 2
+Referee misses foul in {Town} sellout
+On {Day} the ushers at {Hall} hung the full sign early, with {Crowd} patrons pressed into the benches. {Winner} left {Town} with a victory over {Loser}, though nobody beside my press table called the finish fair. While the referee glanced aside, {W} pulled a sly trick and claimed the bout. Folks deserved cleaner sport for their admission.
+
+Story 3
+{L} thrown out at crowded {Hall}
+{Crowd} fans gave the circuit its largest gate of the week on {Day} in {Town}, leaving only a few balcony benches empty at {Hall}. They expected a clear fall and got an abrupt bell instead. The referee threw {Loser} out, giving {Winner} a disqualification verdict. Nobody spends supper money hoping for a rulebook ending.
+
+Story 4
+Disqualification hands {W} the {Town} bout
+The ticket clerk at {Hall} had a few stubs left on {Day}, yet {Crowd} people gave {Town} the heaviest turnout all week. {Winner} took the bout, solely because the official banished {Loser} on a disqualification. Two regulars beside me buttoned their coats early. Surely {W} and {L} cannot leave matters there.
+
+Story 5
+{W} robs {L} a second week
+Anyone who attended last week's card already knew how {Day} would end at {Hall}. Before {Crowd} witnesses in {Town}, {Winner} stole a second straight bout from {Loser} by slipping another shady finish past the referee. An official can miss one stunt by chance. Watching {W} get away with two in a row tries my patience.
+
+Story 6
+Same crooked finish hits {Town}
+I brought a fresh pencil to {Hall} on {Day}, then ended up writing the very column I filed seven days ago. {Winner} again swiped a tainted decision from {Loser} as {Crowd} customers in {Town} looked on. {W} has now pocketed two crooked wins running. Perhaps {L} ought to ask the office for two referees.
+
+Story 7
+{W} beats {L} in week's finest
+You did not need a grand building to see the week's finest main event. {Crowd} spectators gathered at {Hall} on {Day}, the smallest room on the loop, where {Winner} defeated {Loser} cleanly without a single shortcut. Even the usher by the door stopped sorting stubs to catch the finish. Folks outside {Town} missed out.
+
+Story 8
+Small {Hall} gets the top scrap
+{Winner} earned an honest victory over {Loser} on {Day}, giving {Town} the best headliner on the week's slate. {Hall} holds fewer chairs than any stop on the circuit, so just {Crowd} lucky patrons sat close enough to hear the ring boards creak. I have covered this sport twenty winters and rarely walked out so satisfied.
+
+Story 9
+{A} and {B} draw in {Town}
+More than half the chairs at {Hall} went unused on {Day}, as just {Crowd} souls turned out in {Town}. Those who came watched {A} and {B} battle {Minutes} stubborn minutes to a draw. When the timekeeper rang the final bell, neither wrestler held an edge. My shoes echoed heading out, yet nobody complained.
+
+Story 10
+Sparse {Hall} sees a long stalemate
+{A} and {B} traded effort for {Minutes} minutes on {Day} and settled nothing, finishing even before a thin {Town} turnout. {Crowd} customers left {Hall} less than halfway filled, giving the peanut vendor plenty of elbow room. Folks who stayed by the radio missed an honest stalemate, though I wonder how the promoter pays train fare.

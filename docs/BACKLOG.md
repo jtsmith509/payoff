@@ -1322,7 +1322,7 @@ The owner asked how much the two wrestlers' styles and numbers affect their heat
 
 ### 129. Writing that repeats, falls flat or reads oddly (raised 2026-12-23)
 
-**Status:** the line-picking fix is queued as [Q9](queue/Q9-no-repeats.md) (Version 283, I416). A writing trial is out with the owner: [the brief](writing/TRIAL-BRIEF.md).
+**Status:** the line-picking fix is queued as [Q9](queue/Q9-no-repeats.md) (Version 283, I416). The owner chose Gemini from the blind trial on 2026-12-23. [Its twenty pieces](writing/SET-1.txt) are kept, and two briefs ask for the rest: [sixty bios](writing/FULL-BIOS-BRIEF.md) and [eighty Courier stories](writing/FULL-COURIER-BRIEF.md).
 
 The owner's playtest: "it is clear that we need a lot of help writing. Our stories are repetitive, and some are bland, and some are weird." Wrestler bios repeat too.
 
@@ -1333,7 +1333,9 @@ The owner's playtest: "it is clear that we need a lot of help writing. Our stori
 
 **Decided** (the owner, 2026-12-23): fix the picking first, and hold a blind trial of two writers on ten bios and ten Courier stories. The game keeps to fixed, approved lines with names and numbers filled in. Nothing is written while playing.
 
-**Open:** which writer, then the full set: about 60 whole biographies, and Courier stories for each situation the paper meets. Later voices for the paper are in 117 (Reviews 32 and 40).
+**How many:** measured on Q9's branch. In 60 opening pools of 28, a style never had more than 15 brawlers, 9 of any other style or 6 masks. The set covers that without a repeat, plus two bios for newcomers in each unmasked style. Over 832 booker weeks, 47% of road stories were steals and 45% disqualifications. In 60% the same two had headlined the week before. The full set has 33 steals, 30 disqualifications, 19 clean wins and 8 draws, and picking the true one that has waited longest should bring each back about once a year.
+
+**Open:** the writing, then an edit, then a job for Codex to add it. Later voices for the paper are in 117 (Reviews 32 and 40).
 
 ## Long term
 
