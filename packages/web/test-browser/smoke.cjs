@@ -8196,7 +8196,7 @@ async function webkitOffice(browser) {
       station: document.querySelector('#end-station')?.textContent ?? '', house: document.querySelector('#end-house')?.textContent ?? '' }));
     await ctx.close();
     check(/Channel 6 is watching/.test(start.intro) && start.goals.length === 3 && /Earn renewal with a 20\.50 average over the last six broadcasts, Weeks 21–26/.test(start.goals[0]) && /\$7,000/.test(start.goals[1]) && /To the station's offer/.test(start.mast)
-      && /letter is in the Inbox/.test(stop1) && /we would carry one bout and one interview each week/.test(letter) && /pilot starts in week 14/.test(station)
+      && /letter is in the Inbox/.test(stop1) && /we would carry one bout and one interview each week/.test(letter) && /trial starts in week 14/.test(station)
       && /carries its first broadcast this week/.test(stop2) && prio === 'tv'
       && desk.title === 'Channel 6\'s broadcast' && /Live Mon\. March 31 from Port Quinlan · One bout and one interview/.test(desk.lead) && desk.bouts >= 3 && desk.voices >= 4 && /booker's pick/.test(desk.booker) && /Channel 6/.test(desk.step) && /your booker/.test(desk.advice)
       && desk.phase === 'Trial broadcast 1 · Ratings count from Week 21.' && desk.renewal === 1 && desk.stakesOpen === true && desk.folded && desk.options.length === 3 && desk.options[0].booker && desk.options[0].on === 'true'
@@ -8370,9 +8370,9 @@ async function webkitOffice(browser) {
     const books = await page.evaluate(() => ({ money: document.querySelector('#tv-money')?.textContent ?? '', status: document.querySelector('#tv-status')?.textContent ?? '' }));
     await ctx.close();
     check(/Stopped at .*offer is in the Inbox\./.test(stop1) && /needs your answer first/.test(again)
-      && answers.every(Boolean) && /First broadcast .*week 14 of \d{4}/.test(office.dates) && /The whole pilot \d+ broadcasts\. Pilot (?:(?:costs|pays) us \$[\d,]+ a week · \$[\d,]+ over \d+ weeks|breaks even)/.test(office.dates) && /Its decision at the end of week \d+ of \d{4}/.test(office.dates)
-      && office.prio === 'tv-offer' && /accept or decline/.test(office.prioText) && /weekly pilot from week 14/.test(office.terms) && /13-week seasons/.test(office.terms) && /Accept or decline to go on to the cards/.test(office.help) && office.checked === 0 && /Answer Channel 6's offer first/.test(office.line) && office.confirm === true && /needs your answer at the Office first/.test(office.delegate) && !office.handoff
-      && /caught our attention/.test(offerLetter) && /answer this week/.test(offerLetter) && /accept Channel 6's pilot/i.test(accepted)
+      && answers.every(Boolean) && /First broadcast .*week 14 of \d{4}/.test(office.dates) && /The whole trial \d+ broadcasts\. Trial (?:(?:costs|pays) us \$[\d,]+ a week · \$[\d,]+ over \d+ weeks|breaks even)/.test(office.dates) && /Its decision at the end of week \d+ of \d{4}/.test(office.dates)
+      && office.prio === 'tv-offer' && /accept or decline/.test(office.prioText) && /weekly trial from week 14/.test(office.terms) && /13-week seasons/.test(office.terms) && /Accept or decline to go on to the cards/.test(office.help) && office.checked === 0 && /Answer Channel 6's offer first/.test(office.line) && office.confirm === true && /needs your answer at the Office first/.test(office.delegate) && !office.handoff
+      && /caught our attention/.test(offerLetter) && /answer this week/.test(offerLetter) && /accept Channel 6's trial/i.test(accepted)
       && /carries its first broadcast this week/.test(stop2) && air.prio === 'tv' && air.box && !air.offer
       && /No fee to leave/.test(off.help) && /won't write again before week \d+ of \d{4}/.test(off.help) && /still airs and/.test(off.cost) && /take the show off the air after this week/i.test(off.line) && /Audience/.test(rundown) && !nextOffice.box
       && /glad to have you with us/.test(letters) && /this week's broadcast was the last/.test(letters) && /1 broadcast:/.test(books.money) && /you took it off the air/.test(books.money) && /may write again from week \d+/.test(books.status)
@@ -8469,7 +8469,7 @@ async function webkitOffice(browser) {
     check(card.founded === '1952' && /opened in 1952/.test(card.history) && !/1946/.test(card.history) && /Nothing yet/.test(card.known) && /Nothing run yet/.test(card.weeks) && !card.records && errors.length === 0,
       `a sandbox's letterhead is a company opened that year, with no past (${JSON.stringify({ card, errors })})`);
   }
-  // 105. Play ahead answers the station in its stop (the channel-6 review): at the offer's stop, Accept the pilot and
+  // 105. Play ahead answers the station in its stop (the channel-6 review): at the offer's stop, Accept the trial and
   // play on accepts at the Office for the owner and carries on toward the same target, stopping before the first episode.
   {
     const { ctx, page, errors } = await fresh(browser);
@@ -8504,9 +8504,9 @@ async function webkitOffice(browser) {
     const letters = await page.$$eval('.item.tv_letter', (es) => es.map((e) => e.textContent).join(' | '));
     const answered = await page.evaluate(() => (JSON.parse(localStorage.getItem('payoff-road-to-december')).log ?? []).some((e) => e.answers?.owner?.television === 'accept'));
     await ctx.close();
-    check(/offer is in the Inbox/.test(stop1) && /weekly pilot from week 14 of \d{4}, and its decision at the end of .+\. Pilot costs us \$200 a week · \$2,600 over 13 weeks\./.test(offer) && /carries its first broadcast this week/.test(stop2)
+    check(/offer is in the Inbox/.test(stop1) && /Accept the trial and play on/.test(offer) && /weekly trial from week 14 of \d{4}, and its decision at the end of .+\. Trial costs us \$200 a week · \$2,600 over 13 weeks\./.test(offer) && /carries its first broadcast this week/.test(stop2)
       && air.box && !air.offer && /still airs and/.test(air.cost) && /glad to have you with us/.test(letters) && answered && errors.length === 0,
-      `Play ahead's stop accepts the pilot and plays on to the first episode (${JSON.stringify({ stop1: stop1.slice(-200), offer, stop2: stop2.slice(-200), air, letters: letters.slice(0, 200), answered, errors })})`);
+      `Play ahead's stop accepts the trial and plays on to the first episode (${JSON.stringify({ stop1: stop1.slice(-200), offer, stop2: stop2.slice(-200), air, letters: letters.slice(0, 200), answered, errors })})`);
   }
   // 106. The Show File after a big show (I225): a big-show week the player runs opens on its Show File, over the results,
   // the arena waiting behind it; On to the results closes it onto the results. Play ahead across a big show doesn't
@@ -13791,7 +13791,7 @@ async function webkitOffice(browser) {
       circuit: [...document.querySelectorAll('#tab-circuit')].some((e) => e.checkVisibility()),
       page: document.documentElement.scrollWidth,
     }));
-    const ok = (x) => !!x && x.brand.length === 5 && x.prestige === want && /^To the .*Classic \d+ wk$/.test(x.countdown) && x.menu.length === 4
+    const ok = (x) => !!x && x.brand.length === 5 && x.prestige === want && /^Before the .*Classic \d+ cards?$/.test(x.countdown) && x.menu.length === 4
       && x.tabs.join() === 'tab-home,tab-card,tab-roster,tab-feuds,tab-circuit,tab-books,tab-inbox,tab-office' && x.home === 'true'
       && x.primaries.length === 1 && x.primaries[0] && x.fits && x.out.length === 0 && x.bars.length > 0 && x.bars.every((p) => !/sticky|fixed/.test(p));
     const phoneOk = phone.bottombar && !phone.circuit && phone.page <= 700;
@@ -14565,7 +14565,7 @@ async function webkitOffice(browser) {
   // 197. Tiles match their pages (hub T6, spec §2, B1–B3): the Top star tile's figure is the Roster's Star Power cell for
   // that wrestler; the Hottest feud tile's heat is the Feuds view's figure for the pair; the gate tile's figure is the
   // Office status line's "Lately about $… a week at the gate"; the headliner's row (in the big-date tile's place while a
-  // headliner is owed, the copy deck §2) names the Classic and its weeks away, the
+  // headliner is owed, the copy deck §2) names the Classic and its cards left to book, the
   // top bar's countdown; the Courier tile shows last week's headline and opens last week's results. No tile shows a
   // change figure. Once the Office is answered, the big panel's heat chip is the Feuds figure for the call's pair (B2:
   // one reading). On Champion no tile or chip text or aria-label carries a heat digit, the tile's and the chip's grade are
@@ -14716,7 +14716,7 @@ async function webkitOffice(browser) {
     const { normal: n, hard: hd, drops: dp } = out;
     const HARD = Array.from({ length: 15 }, (_, k) => `${Math.round((100 * (k + 0.5)) / 15)}%`);
     const ok1 = !!n?.t && n.t.kinds.join() === 'star,feud,gate,courier' && n.t.star.figure === n.p.star && !!n.t.feud && n.t.feud.heat === n.p.feud?.text && n.t.feud.width === n.p.feud?.width
-      && n.t.gate === n.p.gate && /Classic/.test(n.t.head ?? '') && (n.t.head ?? '').includes(`${n.t.countdown?.replace(/ wk$/, '')} weeks away`) && !n.t.marks
+      && n.t.gate === n.p.gate && /Classic/.test(n.t.head ?? '') && (n.t.head ?? '').includes(`${n.t.countdown} to book before it`) && !n.t.marks
       && (n.t.courier?.head ?? '').length > 0 && n.t.courier.open && n.t.results.shown
       && !!n.c?.text && n.c.text === n.c.feuds;
     const ok2 = !!hd?.t && !!hd.t.feud && hd.t.heatWords.every((w) => !/\d/.test(w)) && hd.t.feud.heat === hd.p.feud?.text && HARD.includes(hd.t.feud.width) && hd.p.feud?.width === hd.t.feud.width && !hd.t.marks
@@ -14725,8 +14725,8 @@ async function webkitOffice(browser) {
     // game state and the shortlist is the same on every level (D216): the same pairs, in the same order, with the same
     // tags, and the tile's line equal on both. Champion still shows no figure: no star figure or heat decimal in a row or
     // its aria-labels, and the tags carry none beyond the goal mark ("Best shot at 3.25★" names the Classic's own bar).
-    // The headliner's row names the date and its weeks away (the copy deck §2); the shortlist it opens has the running feuds.
-    const carries = (x) => /Classic.* weeks? away/.test(x?.t?.head ?? '') && (x.t.short?.running ?? 0) > 0;
+    // The headliner's row names the date and its cards left to book (the copy deck §2); the shortlist it opens has the running feuds.
+    const carries = (x) => /Classic.*cards? to book before it/.test(x?.t?.head ?? '') && (x.t.short?.running ?? 0) > 0;
     const rowsOf = (x) => JSON.stringify((x?.t?.short?.list ?? []).map((r) => [r.id, r.tags]));
     const equal = !!n?.t?.short?.list?.length && rowsOf(n) === rowsOf(hd) && !!n.t.head && n.t.head === hd.t.head;
     const noFigure = (hd?.t?.short?.list ?? []).length > 0 && hd.t.short.list.every((r) => !/\d+\.\d|[\d.]\s*★|about/.test(r.body) && r.labels.every((l) => !/\d\.\d/.test(l)) && r.tags.every((t) => /^(Best shot at [\d.]+★|Hottest going in|Biggest draw|Already hot|Needs less runway|Keeps your other feuds intact)$/.test(t)));
@@ -30367,6 +30367,54 @@ async function webkitOffice(browser) {
     }
     check(said.some((x) => x.big && /^"On the road, /.test(x.says)) && said.every((x) => x.big || !/On the road|On Saturday/.test(x.says)) && errors.length === 0,
       `1101. With two cards in the week, the booker says his match for the town is on the road (${JSON.stringify(said)}, ${errors})`);
+    await ctx.close();
+  }
+
+  // 1020. Choose the Classic pairing in a promotion with a reigning champion, two cards before the Classic.
+  {
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
+    await firstChampionWin(page);
+    await page.reload();
+    await scratchRun(page, { seed: 32 });
+    for (let i = 0; i < 30; i++) {
+      const g = await saved(page);
+      if (g.world.week === 48) break;
+      if (await page.raw.$('#recap-accept')) {
+        const t = await page.textContent('#recap');
+        await page.click('#recap-accept');
+        await page.waitForFunction(t => document.querySelector('#recap')?.textContent !== t, t);
+        continue;
+      }
+      await toWeek(page);
+      if (g.world.week === 1 || g.world.week === 7) {
+        await page.click('#delegate-run');
+        continue;
+      }
+      await page.click('#play-ahead summary');
+      await page.selectOption('#play-target', '49');
+      await page.click('#play-go');
+      await page.waitForSelector('#recap', { timeout: 60000 });
+    }
+    check(!!(await saved(page)).world.promotion.title?.holder, 'The promotion has a champion as December opens');
+    await toWeek(page);
+    const home = await wordsAt(page, '#home');
+    await page.raw.click('#call-open-headliner');
+    await page.raw.waitForSelector('dialog.panel[open]');
+    for (const width of [320, 390, 430]) {
+      await page.setViewportSize({ width, height: 844 });
+      const picks = await page.evaluate(() => {
+        const panel = document.querySelector('dialog.panel[open]');
+        const rows = [...panel.querySelectorAll('#headliner-list > li')];
+        return { rows: rows.length, buttons: rows.filter(r => r.querySelector('button[id^="headline-"]')?.getBoundingClientRect().height >= 44).length,
+          fits: panel.scrollWidth <= panel.clientWidth + 1 };
+      });
+      check(picks.rows > 0 && picks.buttons === picks.rows && picks.fits, 'Every December pairing can be chosen at ' + width + ' (' + JSON.stringify(picks) + ')');
+    }
+    check(/Dec\. 20/.test(home) && /2 cards to book before it/.test(home) && !errors.length, 'Home names the Classic Saturday and counts only earlier cards');
+    if (await page.raw.$('dialog.panel[open] #headliner-list button[id^="headline-"]')) {
+      await page.raw.click('dialog.panel[open] #headliner-list button[id^="headline-"]');
+      check(!!(await saved(page)).plans?.some(p => p.headliner), 'The pairing becomes the recorded Classic headliner');
+    }
     await ctx.close();
   }
 
