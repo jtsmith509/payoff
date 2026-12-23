@@ -48,7 +48,7 @@ describe('the scene copies', () => {
         const m = await sharp(join(DERIVED, f)).metadata();
         expect([f, m.format, m.width, m.height]).toEqual([f, 'webp', w, h]);
       }
-      const unit = id === 'road' ? 10 : 4;
+      const unit = id === 'road' ? 10 : ['small-hall', 'bld-fairview-arena', 'bld-cedar-falls-legion', 'bld-lone-pine-grange'].includes(id) ? 3 : 4;
       expect(e.units).toEqual([size[0] / unit, size[1] / unit]);
     }
     const dims = async (id: string) => { const m = await sharp(join(DERIVED, entry(id)!.base)).metadata(); return [m.width, m.height]; };
@@ -93,6 +93,13 @@ describe('the scene copies', () => {
     expect(entry('harbor-venue')!.text.blade!.vertical).toBe(true);
     expect(entry('harbor-venue')!.text['marquee-1']!.vertical).toBeUndefined();
     expect(entry('harbor-venue')!.variants).toEqual({ snow: 'harbor-venue-snow.webp' });
+  });
+
+  it('keeps an empty cream canvas between the ropes before the crowd comes in', async () => {
+    const { data, info } = await sharp(join(DERIVED, entry('arena-inside')!.base))
+      .extract({ left: 338, top: 144, width: 90, height: 15 }).greyscale().raw().toBuffer({ resolveWithObject: true });
+    const dark = data.filter(v => v < 135).length;
+    expect(dark / (info.width * info.height)).toBeLessThan(0.02);
   });
 
   it('bounds each arena layer inside the arena', () => {

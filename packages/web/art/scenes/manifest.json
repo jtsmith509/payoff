@@ -8,19 +8,19 @@
       "text": [
         {
           "id": "marquee-1",
-          "box": [193, 161, 248, 18],
+          "box": [173, 156, 248, 20],
           "ink": "#142338",
           "ground": "#F3EBDD"
         },
         {
           "id": "marquee-2",
-          "box": [193, 183, 248, 20],
+          "box": [173, 176, 248, 18],
           "ink": "#142338",
           "ground": "#F3EBDD"
         },
         {
           "id": "blade",
-          "box": [408, 31, 30, 106],
+          "box": [388, 47, 32, 94],
           "ink": "#F3EBDD",
           "ground": "#142338",
           "vertical": true
@@ -34,19 +34,19 @@
       "text": [
         {
           "id": "marquee-1",
-          "box": [190, 167, 250, 20],
+          "box": [191, 156, 248, 20],
           "ink": "#142338",
           "ground": "#F3EBDD"
         },
         {
           "id": "marquee-2",
-          "box": [190, 192, 250, 20],
+          "box": [191, 176, 248, 18],
           "ink": "#142338",
           "ground": "#F3EBDD"
         },
         {
           "id": "blade",
-          "box": [405, 34, 34, 108],
+          "box": [406, 47, 32, 94],
           "ink": "#C59A50",
           "ground": "#142338",
           "vertical": true
@@ -98,13 +98,13 @@
         },
         {
           "id": "marquee-2",
-          "box": [191, 178, 248, 20],
+          "box": [191, 176, 248, 18],
           "ink": "#142338",
           "ground": "#F3EBDD"
         },
         {
           "id": "blade",
-          "box": [406, 32, 32, 100],
+          "box": [406, 50, 32, 81],
           "ink": "#C59A50",
           "ground": "#142338",
           "vertical": true
@@ -215,20 +215,21 @@
     {
       "id": "small-hall",
       "file": "small-hall.webp",
-      "size": [1600, 360],
+      "size": [1200, 270],
+      "pixelsPerUnit": 3,
       "variants": {
         "snow": "small-hall-snow.webp"
       },
       "text": [
         {
           "id": "sign",
-          "box": [254, 148, 133, 22],
+          "box": [170, 95, 122, 20],
           "ink": "#142338",
           "ground": "#F3EBDD"
         },
         {
           "id": "letter-board",
-          "box": [503, 233, 106, 31],
+          "box": [383, 164, 92, 27],
           "ink": "#142338",
           "ground": "#F3EBDD"
         }
@@ -241,7 +242,7 @@
       "text": [
         {
           "id": "sign",
-          "box": [495, 153, 128, 20],
+          "box": [599, 105, 164, 32],
           "ink": "#142338",
           "ground": "#F3EBDD"
         }
@@ -250,17 +251,18 @@
     {
       "id": "bld-fairview-arena",
       "file": "bld-fairview-arena.webp",
-      "size": [1120, 360],
+      "size": [840, 270],
+      "pixelsPerUnit": 3,
       "text": [
         {
           "id": "sign",
-          "box": [460, 178, 207, 32],
+          "box": [434, 83, 145, 23],
           "ink": "#142338",
           "ground": "#F3EBDD"
         },
         {
           "id": "skating-board",
-          "box": [771, 228, 97, 32],
+          "box": [666, 124, 87, 28],
           "ink": "#142338",
           "ground": "#F3EBDD"
         }
@@ -269,11 +271,12 @@
     {
       "id": "bld-cedar-falls-legion",
       "file": "bld-cedar-falls-legion.webp",
-      "size": [1120, 360],
+      "size": [840, 270],
+      "pixelsPerUnit": 3,
       "text": [
         {
           "id": "sign",
-          "box": [491, 182, 138, 18],
+          "box": [362, 99, 140, 21],
           "ink": "#F3EBDD",
           "ground": "#142338"
         }
@@ -282,11 +285,12 @@
     {
       "id": "bld-lone-pine-grange",
       "file": "bld-lone-pine-grange.webp",
-      "size": [1120, 360],
+      "size": [840, 270],
+      "pixelsPerUnit": 3,
       "text": [
         {
           "id": "sign",
-          "box": [520, 149, 80, 20],
+          "box": [241, 72, 79, 23],
           "ink": "#F3EBDD",
           "ground": "#8B302B"
         }

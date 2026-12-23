@@ -27419,6 +27419,29 @@ async function webkitOffice(browser) {
     check(await page.locator('.feature-art .hall-scene[aria-label*="Opening Night"]').count() === 1 &&
       await page.textContent('#scenario-title') === 'A year from scratch' && !errors.length,
       'A year from scratch keeps the small hall when returning from a saved draft');
+    for (const width of [320, 390, 430]) {
+      await page.setViewportSize({ width, height: 780 });
+      const legible = await page.$eval('.feature-art', el => {
+        const frame = el.getBoundingClientRect(), caption = document.querySelector('#scenario-title').getBoundingClientRect();
+        const words = [...el.querySelectorAll('text')];
+        return words.map(t => t.textContent).join(' ') === 'CIVIC HALL OPENING NIGHT' && words.every(t => {
+          const r = t.getBoundingClientRect();
+          return r.height >= 9 && r.left >= frame.left && r.right <= frame.right && r.bottom <= caption.top;
+        });
+      });
+      check(legible, 'The small hall and its opening night board clear the title at ' + width);
+    }
+    for (const width of [681, 720, 1280]) {
+      await page.setViewportSize({ width, height: 780 });
+      const rows = await page.$eval('.feature-art .hall-scene', svg => {
+        const frame = svg.getScreenCTM().inverse();
+        return [...svg.querySelectorAll('text')].slice(-2).map(t =>
+          new window.DOMPoint(0, t.y.baseVal[0].value).matrixTransform(t.getScreenCTM()).matrixTransform(frame).y);
+      });
+      // Centres of the two painted rows below the snow cap, in scene units.
+      check(Math.abs(rows[0] - 57.4) < .2 && Math.abs(rows[1] - 61.45) < .2,
+        'OPENING and NIGHT sit in the winter board rows at ' + width + ' (' + rows + ')');
+    }
     await ctx.close();
   }
   // 600. A Talent File closed just before the window crosses the phone or desk width stays closed, though the browser's
@@ -30040,6 +30063,44 @@ async function webkitOffice(browser) {
       check(!await page.isDisabled('#lock-bout') && !(await page.innerText('body')).includes('That puts 110 minutes') && !errors.length,
         'Shorten the bout to lock it at ' + width);
     }
+    await ctx.close();
+  }
+
+  // 900. The painted hall cards keep the bill, the vertical ARENA and both skating lines in frame on a phone.
+  {
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
+    await openPortraitGame(page);
+    await page.click('#mast-crest');
+    await page.click('#promo-circuit');
+    const problems = [];
+    const signs = { A: /PRESENTS WRESTLING A R E N A/, B: /ARMORY/, C: /SPORTS ARENA SKATING SUN 2PM/, D: /LEGION HALL/, E: /GRANGE/ };
+    for (const width of [320, 390, 430, 720]) {
+      await page.setViewportSize({ width, height: 780 });
+      for (const [town, expected] of Object.entries(signs)) {
+        await page.click('#circuit-T-' + town + '-venue');
+        await page.waitForSelector('#venue-art svg.painted');
+        const result = await page.$eval('#venue-art svg.painted', svg => {
+          const bounds = svg.getBoundingClientRect(), text = [...svg.querySelectorAll('text')];
+          const fits = text.every(t => {
+            const r = t.getBoundingClientRect();
+            return r.height >= 9 && r.width > 0 && r.left >= bounds.left && r.right <= bounds.right && r.top >= bounds.top && r.bottom <= bounds.bottom;
+          });
+          return { fits, words: text.map(t => t.textContent).join(' ') };
+        });
+        if (!result.fits || !expected.test(result.words)) problems.push([width, town, result]);
+        if (town === 'A' && width > 680) {
+          const ends = await page.$eval('#venue-art svg.painted', svg => {
+            const blade = [...svg.querySelectorAll('text')].slice(-5), frame = svg.getScreenCTM().inverse();
+            return [blade[0], blade[4]].map(t =>
+              new window.DOMPoint(0, t.y.baseVal[0].value).matrixTransform(t.getScreenCTM()).matrixTransform(frame).y);
+          });
+          // Both paintings use the same bulb rows at 11.74 and 33.47. Leave room for each A and the bulb radius.
+          check(ends[0] > 14.3 && ends[1] < 31, 'ARENA clears both rows of bulbs at ' + width + ' (' + ends + ')');
+        }
+        await page.click('#venue-circuit');
+      }
+    }
+    check(!problems.length && !errors.length, 'The five venue cards keep their signs legible and inside the frame (' + JSON.stringify(problems) + ', ' + errors + ')');
     await ctx.close();
   }
 
