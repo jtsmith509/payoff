@@ -17,18 +17,21 @@ This is the order the V4.2 roadmap already sets out (P2 records play in parallel
 ## Rules for every chat
 
 1. **Branches only.** Push your work to its own branch. Never push to `main`, merge, rebase someone else's branch or force-push. The release owner merges.
-2. **Take numbers from the release owner.** Version numbers, decision IDs (`I…`, `D…`) and browser check numbers come from the [reservation table](#reservations). Do not claim one yourself. If you need one, ask the owner through the coordinator.
+2. **Take numbers from the release owner.** Version numbers, decision IDs (`I…`, `D…`) and browser check numbers come from the [reservation table](#reservations). Do not claim one yourself. A job from [the queue](queue/README.md) comes with its numbers. Otherwise ask the owner through the coordinator.
 3. **One owner per shared file at a time.** See [Shared files](#shared-files). Work on examples, tests and new files in your own area freely.
 4. **Report in the standard form** when asked: assignment, branch, base and head, state, tests, shared files, claimed numbers, saved data, conflicts, owner decisions, next step.
 5. **Say what saved data you change.** Any new field in a save, career record or history needs its default for older saves in your report.
-6. **Start from current `main`.** Before asking for a merge, rebase your own branch onto the latest `main` and rerun your focused tests and browser checks.
+6. **Start from current `main`.** Before asking for a merge, merge the latest `main` into your branch and rerun your focused tests and browser checks. Don't rebase a pushed branch.
 
 ## What is in flight
 
-Checked against GitHub on 22 December 2026. `main` is Version 267. Version 265 shipped after Version 266 and kept its number.
+Checked against GitHub on 23 December 2026. `main` is Version 278.
+
+**Codex works from [the job queue](queue/README.md),** in four lanes: Build, Test, Study and Art. Build and Test start first. The queue holds the briefs, and each job's branch holds its state. The coordinator chat designs with the owner, writes briefs, reviews and merges.
 
 | Work | Branch | State | Notes |
 |---|---|---|---|
+| Sameness step 3, one-sided feuds | `build/feud-pays` · `1d2acc7d` | Parked by the owner | Backlog 123. Keep the branch. |
 | Phone and tablet audit 35 | `audit/phone-35` · `f353b6b` | Done, all fixes shipped | 14 findings. 1–4 shipped in 259, 10 and 12–14 in 261 (Codex 16), 5–9 and 11 in 263 (Codex 19). Physical-device checks stay open in Review 35. |
 | World history study on 255 | `study/history-on-255` · `88d93e9` | Reference | Track 2 step 3 and the Review 35A mapping. Stays off `main`. |
 | World history studies (earlier) | `study/angle-p2`, `study/opener-p2` | Reference | Superseded by `study/history-on-255`. |
@@ -116,13 +119,17 @@ The release owner edits this table. Everyone else reads it.
 | Engine audit, report only (Codex 31, BACKLOG 128) | — | — | — |
 | The rotate loop: a repeat costs the match (BACKLOG 123 step 4) · **shipped** | 277 | I410 | 760–764 |
 | The night decides: match times and stipulations (BACKLOG 123 step 5) · **shipped** | 278 | I411 | 765–784 |
-| Next free | 279 | I412 | 785 onward |
+| [Q1 · Clear the leftovers from 274 to 278](queue/Q1-leftovers.md) | 279 | I412 | 785–794 |
+| [Q2 · Split the page file, part 1](queue/Q2-split-page.md) | 280 | I413 | 795–799 |
+| [Q3 · Download the wall poster](queue/Q3-poster-download.md) (Review 37) | 281 | I414 | 800–819 |
+| [Q8 · The last six finish views in ink](queue/Q8-finish-views.md) (BACKLOG 110) | 282 | I415 | 820–829 |
+| Next free | 283 | I416 | 830 onward |
 
 ## Shared files
 
 | Area | Owner now |
 |---|---|
-| `packages/web/src/main.ts`, `page.html`, `ui/*`, `packages/web/test-browser/smoke.cjs` | Release owner, for the releases after 261 in turn. P2 capture gets a reserved window. |
+| `packages/web/src/main.ts`, `page.html`, `ui/*`, `packages/web/test-browser/smoke.cjs` | The queue's Build lane, one job at a time. The Art lane may add its own checks to `smoke.cjs`. The release owner settles overlaps at the merge. P2 capture gets a reserved window. |
 | `packages/web/src/save.ts`, `slots.ts`, migration and backups | Saves (Review 36) until V4.2 P3 takes over. |
 | `packages/web/build.ts` and page packaging | Release owner. |
 | `packages/engine/src/sim/*`, `play/session.ts`, `packages/engine/src/version.ts`, `packages/constants/constants.json` | World history, for P2 capture only. Rule changes wait for P5. |

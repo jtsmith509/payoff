@@ -10,7 +10,7 @@ instructions; where a spec or plan for a task says something more specific, foll
   enforce it). `ENGINE_VERSION` in `packages/engine/src/version.ts` carries a one-line changelog; bump it when engine
   behaviour changes.
 - `packages/constants/constants.json`: the only place tunable values live.
-- `packages/web`: the game page. `src/main.ts` (about 16,000 lines) is the page's state and screens; `src/ui/` holds the
+- `packages/web`: the game page. `src/main.ts` (about 19,000 lines) is the page's state and screens; `src/ui/` holds the
   Preact frame (`Frame.tsx`: top bar, tabs, banners, Home, the legacy screens, the phone bottom bar, the side panel);
   `src/page.html` holds most CSS. The build writes `dist/payoff.html` (one self-contained file) and `dist/site/`.
 - `packages/web/test`: unit tests (vitest). `packages/web/test-browser/smoke.cjs`: the browser suite (Playwright),
@@ -27,20 +27,13 @@ instructions; where a spec or plan for a task says something more specific, foll
 
 ## What to work on next
 
-In the owner's order (see BACKLOG 99 and 100):
+Take work from [the job queue](docs/queue/README.md). It holds jobs that are designed and approved, the numbers each one uses,
+and how to claim one, report it and move on to the next. Read it from `origin/main`. When the owner gives you a job directly in
+a chat, do that job instead.
 
-1. The Ringside audit's B list on the October card: B01–B03 and B05–B07, then B04. Keep the October 25 card (three
-   straight DQs) as a saved test for B01 and B02.
-2. Copy release 2: the copy deck's §3, §4 and §9 (the front door, story introductions, goals and endings). Remove
-   "How did that feel?" but keep Send feedback in Settings.
-3. Copy release 3: §6, §7 and §8 (letters and TV, the Roster, Feuds and Books, the Courier).
-
-The audits themselves (the Ringside Audit PDF, the Next-Round notes and the copy deck) are not in the repository: ask
-the owner for the section you are working from. For copy, the owner chose "lines as written": use the deck's wording
-exactly unless it breaks a rule below, and say where it does.
-
-Items marked "design with owner" (game feel, the promo card, the broken finish, progress over time, the hub week model,
-the big night) need the owner's choices first. Ask design questions one at a time, with your recommended option first.
+Backlog items marked for design with the owner (game feel, the promo card, the broken finish, progress over time, the hub week
+model, the big night, the wrestler generator) need the owner's choices first. Ask design questions one at a time, with your
+recommended option first.
 
 ## The game's words
 
@@ -95,11 +88,13 @@ for the second of CI's five shards. Change the first number (1–5) to run anoth
   before merging, run all of it. A change to copy or layout often moves an older check: update that check to the new
   behaviour and say so in the commit, never delete it.
 - Do not rebuild `dist` while a browser run is reading it.
-- GitHub Actions runs `pnpm check` (job `ci`) and the whole browser suite (job `browser`) on every push. On main's last
-  merge before this file (f4c3650) the `browser` job failed one check, "This Week as one sheet: the Office's grid, bar and
-  Delegate…", which passed in the local run; treat that as a known open problem, not as a reason to skip the suite.
+- GitHub Actions runs `pnpm check` (job `ci`) and the whole browser suite (five `browser` jobs) on every push. All of them pass
+  on `main`. If one fails on your branch, find out why before you call the work done.
 
 ## Shipping a release
+
+**Only the release owner merges to `main` and ships.** Everyone else does steps 1 to 3 on their own branch, with the version,
+decision and check numbers they were given, then reports it ready.
 
 1. Work on a branch, never on `main`. Commit often, with messages that say what the player gets.
 2. Before merging: `pnpm check` passes and the full browser suite passes (`pnpm test:web`).
@@ -120,7 +115,7 @@ for the second of CI's five shards. Change the first number (1–5) to run anoth
    If a build fails, read its log on the check, fix it on a branch and ship again. Never deploy by hand with Wrangler.
 6. Tell the owner what shipped, the version number, and anything deferred.
 
-Releases are numbered "Version N", one more than the last (the most recent `I###` entry names it). Pushing a branch other
+Releases are numbered "Version N". The release owner hands out the numbers (`docs/INTEGRATION-PLAN.md`, Reservations). Pushing a branch other
 than `main` only uploads a preview version on Cloudflare; it changes neither site.
 
 ## Git rules
