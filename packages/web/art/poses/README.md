@@ -2,6 +2,12 @@
 
 Read the [art direction guide](../../../../docs/art/README.md) and look at all four approved paintings before drawing or reviewing. D238 keeps the places painted and puts new wrestling action in ink. Compare at 200, 480 and 720 px across, in motion and on the held drawing.
 
+## Women’s finishes · Version 323
+
+[Both builds, six heads and three sizes](../../../../design/finish-poses/women/README.md) use the same official and timings as the men. The ten additional [master sheets](../../../../design/finish-poses/women/prompts.md) put strong above lean. [The marks](women.ts) fit each wrist or boot to the stage. The red one-piece suit takes the kit colour independently of the hands and skin. A decision and a belt change share the kneeling opponent. The prior named drawings still take precedence.
+
+Rebuild with the command below. The twenty extra files weigh 1,059,984 bytes. Check both views of all three finishes after changing the marks or the WebP settings.
+
 ## Interchangeable bodies · Version 305
 
 [The three finishes, six heads and four build combinations](../../../../design/finish-poses/bodies/README.md) use the actual head strips on both sides. Keep named casts first. The six new views are `decisive-1/2`, `belt-1/2` and `called_off-1/2` for heavy and light wrestlers. Use the requested kind before following aliases. A slam or knee has its own result rules even though its painted fallback is shared. The official lifts one wrist, the new champion alone handles the belt and crossed arms mean neither won.
