@@ -60,6 +60,7 @@ function serve() {
   const headers = blocks['/*'] ?? {};
   const finishHeaders = blocks['/finishes/*'] ?? {};
   const server = http.createServer((req, res) => {
+    if (deployment?.disconnected) { req.socket.destroy(); return; }
     if (req.url.startsWith('/api/')) { answerApi(req, res); return; }
     if (req.url === '/sw.js' && (deployment?.worker || fs.existsSync(path.join(site, 'sw.js')))) {
       res.writeHead(200, { 'content-type': 'application/javascript', ...headers, ...blocks['/sw.js'] });
@@ -574,8 +575,15 @@ const finishCasts = {
   decisive: ['w-strong-u30-01', 'strong', 'w-lean-u30-01', 'lean'],
   tap: ['abe-slade', 'giant', 'flash-radford', 'light'],
 };
-async function checkBodies(browser, kind, missing = false) {
-  const pairs = [
+async function checkBodies(browser, kind, missing = false, who = '') {
+  const pairs = who === 'women' ? [
+    [flashCast('w-strong-any-mask-01', 'strong'), flashCast('w-lean-30s-01', 'lean')],
+    [flashCast('w-lean-any-mask-01', 'lean'), flashCast('w-strong-30s-02', 'strong')],
+  ] : who === 'giants' ? [
+    [flashCast('m-giant-any-01', 'giant'), flashCast('m-heavy-u30-02', 'heavy')],
+    [flashCast('m-light-30s-03', 'light'), flashCast('m-giant-any-mask-01', 'giant')],
+    [flashCast('m-giant-any-04', 'giant'), flashCast('m-giant-any-02', 'giant')],
+  ] : [
     [flashCast('m-heavy-any-mask-04', 'heavy'), flashCast('lefty-logan', 'light')],
     [flashCast('m-light-any-mask-02', 'light'), flashCast('m-heavy-any-mask-03', 'heavy')],
   ];
@@ -586,6 +594,23 @@ async function checkBodies(browser, kind, missing = false) {
         const f = img.src?.match(/\/finishes\/([^/.]+)\./);
         if (f) record.push([f[1], args[1]]);
         return draw.call(this, img, ...args);
+      };
+      // On the first WebKit paint the masked head can round a colour channel
+      // one step differently. Compare the actual pixels and the full layer order.
+      const pixels = async url => {
+        const image = new Image();
+        image.src = url;
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = image.width; canvas.height = image.height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(image, 0, 0);
+        return ctx.getImageData(0, 0, image.width, image.height).data;
+      };
+      const samePicture = async (first, second) => {
+        if (first === second) return true;
+        const [x, y] = await Promise.all([pixels(first), pixels(second)]);
+        return x.length === y.length && x.every((v, i) => Math.abs(v - y[i]) <= 1);
       };
       const pictures = [];
       try {
@@ -598,7 +623,7 @@ async function checkBodies(browser, kind, missing = false) {
           window.__faces = [];
           const held = await window.__finishSheet.render(input, view);
           if (!played.ok || !held.ok) throw Error('Missing finish');
-          pictures.push({ a, b, view, frames, faces, still: record.splice(0), same: held.url === played.url });
+          pictures.push({ a, b, view, frames, faces, still: record.splice(0), same: await samePicture(held.url, played.url) });
         }
       } finally { proto.drawImage = draw; }
       return pictures;
@@ -606,14 +631,16 @@ async function checkBodies(browser, kind, missing = false) {
     const correct = seen.every(({ a, b, view, frames, faces, still, same }) => {
       const moment = view === 'moment', key = 'pose-cast-' + kind + (moment ? '-1-' : '-2-');
       if (!flashPair(faces.slice(-2), a, b)) return false;
-      if (missing) return same && faces.length === 2 && frames.every(([f]) => !f.startsWith('pose-'))
+      if (missing) return same && JSON.stringify(frames) === JSON.stringify(still) && faces.length === 2 && frames.every(([f]) => !f.startsWith('pose-'))
         && frames.some(([f]) => f === (moment ? kind + '-1' : kind === 'decisive' ? 'knee-2' : kind + '-2'));
       const rows = (list, file) => list.filter(([f]) => f === file).map(([, y]) => y).join();
+      // The kneeling giant and both women share one drawing between a decision and a title change.
+      const other = kind === 'belt' && ['giant', 'strong', 'lean'].includes(b.build) ? key.replace('belt', 'decisive') : key;
       return same !== moment && faces.length === 6 && frames.at(-1)?.[0] === 'cage'
-        && ['ref', 'a-' + a.build, 'b-' + b.build].every(file => rows(frames, key + file) === '0,432,864'
-          && rows(still, key + file) === (moment ? '432' : '864'));
+        && [key + 'ref', key + 'a-' + a.build, other + 'b-' + b.build].every(file => rows(frames, file) === '0,432,864'
+          && rows(still, file) === (moment ? '432' : '864'));
     });
-    check(correct, kind + (missing ? ' keeps the ordinary drawing when a body is missing'
+    check(correct, ({ women: 'Women’s ', giants: 'A giant in the ' }[who] ?? '') + kind + (missing ? ' keeps the ordinary drawing when a body is missing'
       : ' uses both builds, the right mask, the three cuts and a cage above the held drawing'));
   }, { width: 320, block: missing ? '**/finishes/pose-cast-*-b-*.webp' : undefined });
 }
@@ -655,7 +682,7 @@ async function reviewFinish(browser, kind, opts = {}) {
     const painting = drawn.some(([f]) => f === id) && drawn.every(([f]) => !f.startsWith('pose-'));
     const complete = visible && !errors.length && (!opts.still || motion === 'off') && (!opts.block || blocked);
     const matches = expected => complete && ['body', 'a', 'b'].every(part => rows(part) === expected);
-    return { drawn, matches, fallback: complete && painting };
+    return { drawn, complete, matches, fallback: complete && painting };
   } finally { await ctx.close(); }
 }
 
@@ -28365,8 +28392,12 @@ async function webkitOffice(browser) {
   check((await reviewFinish(browser, 'knee', { reverse: true })).fallback,
     'A knee by Radford never puts the Condor on top');
   // 586. Reverse the women’s decision.
-  check((await reviewFinish(browser, 'decisive', { reverse: true })).fallback,
-    'The lean winner keeps the original decision painting');
+  {
+    const reverse = await reviewFinish(browser, 'decisive', { reverse: true });
+    check(reverse.complete && ['a-lean', 'b-strong', 'ref'].every(part => reverse.drawn
+      .filter(([file]) => file === 'pose-cast-decisive-1-' + part).map(([, y]) => y).join() === '0,432,864'),
+    'Reversing the women’s decision puts the lean winner on the left in all three drawings');
+  }
   // 587. The opposite submission.
   check((await reviewFinish(browser, 'tap', { reverse: true })).fallback,
     'A submission by Radford never raises Slade’s hand');
@@ -28413,13 +28444,18 @@ async function webkitOffice(browser) {
   // 599. Every optional finish strip and room plays offline after a visit.
   await withOffline(browser, async (page, ctx, errors) => {
     const art = require('../art/poses/derived/index.json');
-    const files = [...Object.values(art.ink), ...['slam-1', 'knee-1', 'decisive-1', 'tap-2'].flatMap(id => [...art[id], ...art.gear[id]])];
+    const bodies = require('../art/poses/derived/bodies.json');
+    const women = new Set(Object.values(bodies).flatMap(v => [v.alean.file, v.astrong.file, v.blean.file, v.bstrong.file]));
+    const files = [...women, ...Object.values(art.ink), ...['slam-1', 'knee-1', 'decisive-1', 'tap-2'].flatMap(id => [...art[id], ...art.gear[id]])];
     const see = () => page.evaluate(names => Promise.all(names.map(async file => {
       const response = await globalThis.fetch('/finishes/' + file, { cache: 'no-store' });
       return response.ok && response.headers.get('content-type') === 'image/webp';
     })).then(ok => ok.every(Boolean)).catch(() => false), files);
     const online = await see();
-    await ctx.setOffline(true);
+    // WebKit's simulated offline mode rejects even service worker cache hits.
+    // Disconnect the local server there so every request must come from the worker.
+    if (browser.browserType().name() === 'webkit') deployment = { disconnected: true };
+    else await ctx.setOffline(true);
     check(online && await see() && !errors.length, 'The offline worker returns all the visited finish drawings and both rooms');
   });
   // 680. Only a new career takes the new Star Power rules.
@@ -31503,7 +31539,17 @@ async function webkitOffice(browser) {
     w.tvMarket = { station, production: 60000, pilotFee: 40000, fee: 90000, next: 12 };
     w.tv = { ...w.tvMarket, offered: 40, from: 42, review: 48, decide: 54, until: 67, status: 'offered',
       rolling: true, episodes: [], reviews: [], recognition: {} };
+    // This Road fixture borrows the promotion's town rules. Deal territory 24's
+    // five preferences too, as dealTaste and smartOf do on a fresh draft.
     w.townRules = 'tastes-v1';
+    const tastes = { 'T-A': ['stars', 'faces'], 'T-B': ['stars', 'fight'], 'T-C': ['fresh', 'talk'],
+      'T-D': ['heels', 'talk'], 'T-E': ['heels', 'stars'] };
+    for (const town of w.towns) {
+      const [love, hate] = tastes[town.id];
+      town.taste = { love, hate };
+      if (town.id === 'T-B') town.smart = 75;
+      else delete town.smart;
+    }
     w.promotion.winOver = { town: 'T-B', keep: ['C0009'] };
     w.wrestlers.C0004.deal.endsWeek = 40;
     g.answers = { owner: { ticketPrice: 125, hire: 'C0027', release: 'C0020', television: 'accept', eventBudget: null },
@@ -32043,6 +32089,9 @@ async function webkitOffice(browser) {
     const grades = JSON.stringify(before.grades);
     w.promotion.roster = w.promotion.roster.filter(id => id !== old && id !== back);
     w.pastProspects.push({ character: w.characters[old], wrestler: { ...archived, status: 'unsigned' }, arrivedWeek: 0, leftWeek: 1 });
+    // Match the weekly archive when the opponent leaves the live character table.
+    w.pastRelationships.push(...w.relationships.filter(r => r.a === old || r.b === old));
+    w.relationships = w.relationships.filter(r => r.a !== old && r.b !== old);
     delete w.characters[old]; delete w.wrestlers[old];
     before.status = 'prospect'; delete before.deal;
     w.talentPool.push({ id: back, arrivedWeek: 1, listing: { why: 'released', until: 9, yours: { how: 'released', week: 1, signed: 1 } } });
@@ -32947,6 +32996,113 @@ async function webkitOffice(browser) {
     }
     await ctx.close();
   }
+  // 1260. In both views the decision raises the woman's own hand.
+  await checkBodies(browser, 'decisive', false, 'women');
+  // 1261. The official separates two women after a draw or a no contest.
+  await checkBodies(browser, 'called_off', false, 'women');
+  // 1262. Only the new champion's figure carries the belt.
+  await checkBodies(browser, 'belt', false, 'women');
+  // 1263. A missing opponent leaves the earlier picture complete, including the cage.
+  for (const kind of ['decisive', 'called_off', 'belt']) await checkBodies(browser, kind, true, 'women');
+
+  // 1300. Damage one town, contract or feud. Keep the exact file and offer a working backup at phone width.
+  {
+    betaApi = { requests: [], me: { tester: null, assignments: [], replies: [], progress: [] } };
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
+    page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    const raw = fs.readFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'road-0.63.0.json'), 'utf8');
+    const backup = JSON.stringify({ id: 'backup-intact', kind: 'backup', name: 'Backup', savedAt: Date.now() }) + '\n' + raw;
+    await page.evaluate(text => localStorage.setItem('payoff-save-backup-intact', text), backup);
+    await page.click('#load-game');
+    const before = () => page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('payoff-save-')).sort()
+      .map(k => [k, localStorage.getItem(k)]));
+    const initial = await before();
+    for (const kind of ['town', 'deal', 'feud']) {
+      const data = JSON.parse(raw), w = data.world;
+      if (kind === 'town') w.towns[0] = null;
+      if (kind === 'deal') delete w.wrestlers[w.promotion.roster[0]].deal.guarantee;
+      if (kind === 'feud') w.relationships[0].b = 'unknown';
+      data.name = 'Bad ' + kind;
+      const original = JSON.stringify(data, null, 1) + '\n';
+      await page.setInputFiles('#import-file', { name: kind + '.json', mimeType: 'application/json', buffer: require('node:buffer').Buffer.from(original) });
+      await page.waitForFunction(k => document.getElementById('load-notice')?.textContent.includes('Bad ' + k), kind);
+      const canKeep = await page.isVisible('#export-rejected') && await page.isVisible('#review-backup');
+      let same = false;
+      if (canKeep) {
+        const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#export-rejected')]);
+        same = fs.readFileSync(await dl.path(), 'utf8') === original;
+        await page.click('#review-backup');
+      }
+      check(canKeep && same && /can't be imported/.test(await page.textContent('#load-notice'))
+        && await page.isVisible('#load-backup-intact') && JSON.stringify(await before()) === JSON.stringify(initial)
+        && await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth) && !errors.length,
+      'A broken ' + kind + ' leaves the original exportable and the backup usable');
+    }
+    await ctx.close();
+    betaApi = null;
+  }
+  // 1301. A damaged autosave and a named slot stay put and export byte for byte.
+  {
+    betaApi = { requests: [], me: { tester: null, assignments: [], replies: [], progress: [] } };
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
+    page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    const raw = fs.readFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'road-0.63.0.json'), 'utf8');
+    const data = JSON.parse(raw);
+    data.world.towns[2] = {};
+    const broken = JSON.stringify(data, null, 1);
+    const meta = (id, kind, text) => JSON.stringify({ id, kind, name: 'Copy', savedAt: Date.now() }) + '\n' + text;
+    const storage = { 'payoff-road-to-december': broken, 'payoff-save-slot-copy': meta('slot-copy', 'slot', broken),
+      'payoff-save-backup-good': meta('backup-good', 'backup', raw) };
+    await page.evaluate(entries => { for (const [k, v] of Object.entries(entries)) localStorage.setItem(k, v); }, storage);
+    await page.reload();
+    await page.click('#load-game');
+    for (const id of ['auto', 'slot-copy']) {
+      await page.click('#pick-' + id);
+      const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#export-' + id)]);
+      check(fs.readFileSync(await dl.path(), 'utf8') === broken && !await page.isVisible('#load-' + id)
+        && await page.isVisible('#pick-backup-good') && /damaged/i.test(await page.textContent('.sp-status'))
+        && await page.evaluate(entries => Object.entries(entries).every(([k, v]) => localStorage.getItem(k) === v), storage) && !errors.length,
+      'Load Game preserves the damaged ' + id + ' beside its backup');
+    }
+    await ctx.close();
+    betaApi = null;
+  }
+
+  // 1302. A bad letter and an invalid edition leave the other papers and the game readable.
+  {
+    betaApi = { requests: [], me: { tester: null, assignments: [], replies: [], progress: [] } };
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
+    page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    const data = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'road-0.63.0.json'), 'utf8'));
+    data.name = 'Earlier paper';
+    data.editions = { 40: { town: 'Millbrook', form: 'clean/0', repeat: false },
+      41: { town: 'Millbrook', form: 'story/99999', repeat: true } };
+    data.bookerMail = [{ week: 40, from: 'Office', office: 'Office', notes: [{ title: 'Cash', text: 'Payroll', to: 'books' }] },
+      { week: 41, from: 'Office', office: 'Office', notes: [null] }];
+    await page.click('#load-game');
+    await page.setInputFiles('#import-file', { name: 'earlier.json', mimeType: 'application/json',
+      buffer: require('node:buffer').Buffer.from(JSON.stringify(data)) });
+    await page.waitForSelector('#load-notice');
+    const slot = await pickSave(page, /Earlier paper/);
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#export-' + slot)]);
+    const copy = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
+    await page.click('#load-' + slot);
+    await page.waitForSelector('#to-menu');
+    check(copy.bookerMail?.length === 1 && copy.bookerMail[0].week === 40 && copy.editions?.[40]?.form === 'clean/0'
+      && !copy.editions[41] && copy.world.week === data.world.week && !errors.length,
+    'Load keeps the earlier edition and the good letter and opens the saved week');
+    await ctx.close();
+    betaApi = null;
+  }
+
+  // 1250. Raise a giant’s hand or beat one, with both heads showing in each drawing.
+  await checkBodies(browser, 'decisive', false, 'giants');
+  // 1251. A giant on either side steps back from the official.
+  await checkBodies(browser, 'called_off', false, 'giants');
+  // 1252. A giant wins the belt or yields it on one knee.
+  await checkBodies(browser, 'belt', false, 'giants');
+  // 1253. A missing body still gives a whole finish.
+  for (const kind of ['decisive', 'called_off', 'belt']) await checkBodies(browser, kind, true, 'giants');
 
   // 1310. Arriving exactly on a date still says what the office left for the player.
   {

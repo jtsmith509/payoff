@@ -5,6 +5,8 @@
  */
 import { constantsHash, sha256Hex } from '@payoff/constants';
 import { homeNames, promotionName } from './port-quinlan';
+import { readEditions, type Editions } from './courier';
+import { STORIES } from './road-stories';
 import { isPaper } from '@payoff/media';
 import { validRosterEvents } from './career-file';
 import { readBookerMail, type Issue } from './booker-reports';
@@ -23,11 +25,11 @@ import { undoFinish, type FinishEdit } from './finish-change';
 import type { WeekForecast } from './report';
 import type { PromoDraft } from './promos';
 import type { CareerFeature, CareerOpening, ScenarioVerdict, ScenarioState, WeekAnswers, World } from '@payoff/engine';
-import { readMarketSave, writeMarketSave, ECONOMY_VERSIONS, PREMISE_KINDS, isFallScore, isStipulation, isValidPrice, type Cents, type HallRate, type SettledTune } from '@payoff/engine';
+import { STANDARD_LOOP, MARKET_TOWN, TRAIT_NAMES, TASTE_OF, readMarketSave, writeMarketSave, ECONOMY_VERSIONS, PREMISE_KINDS, isFallScore, isStipulation, isValidPrice, type Cents, type HallRate, type SettledTune } from '@payoff/engine';
 import { loadPinnedConstants } from '@payoff/constants';
 import { recoverTv, type WeekReport } from './report';
-import { packReports, payrollOk, reviewDue, tvOk, unpackReports, validFacts, validReviews, type YearFacts, type YearReview } from './year';
-import { MISSING_DRAFT, PROMOTION, ROAD, scenarioDef, type Drafted } from './scenarios';
+import { airOk, packReports, payrollOk, reviewDue, tvOk, unpackReports, validFacts, validReviews, type YearFacts, type YearReview } from './year';
+import { CHANNEL6, BIDS, MISSING_DRAFT, PROMOTION, ROAD, scenarioDef, type Drafted } from './scenarios';
 import { closeDate } from './career-close';
 import type { LaunchStamp } from './wins';
 import type { CallRecord } from './call-lead';
@@ -201,16 +203,38 @@ const promoNightOk = (p: unknown): boolean => isObj(p) && isStr(p.segmentId) && 
   // The promo ends (D218), optional: the first bout's lift, a closer's lift and towns, and their names.
   && (p.opened === undefined || isNum(p.opened)) && (p.closed === undefined || (isObj(p.closed) && isNum(p.closed.lift) && isArr(p.closed.towns) && p.closed.towns.every(isStr)))
   && (p.closedTowns === undefined || (isArr(p.closedTowns) && p.closedTowns.every(isStr)));
+// The paper's choice of wording belongs to the page. Leave only the bad issues out
+// of the rotation. An earlier edition can still carry the former name of Port Quinlan.
+export function savedEditions(raw: unknown, world: World): Editions {
+  if (!isObj(raw)) return {};
+  const towns = new Set(world.towns.map(t => t.name));
+  towns.add('Harbor City');
+  return Object.fromEntries(Object.entries(readEditions(raw)).filter(([key, issue]) => {
+    const week = Number(key), form = issue.form;
+    if (!Number.isSafeInteger(week) || String(week) !== key || week < 1 || week > world.week || !towns.has(issue.town)) return false;
+    return /^(clean|dirty|dq|draw)\/[0-3]$/.test(form) || (/^story\/[1-9]\d*$/.test(form) && Number(form.slice(6)) <= STORIES.length);
+  }));
+}
+
 function checkReport(r: unknown, k: number): void {
   const bad = (what: string) => new Error(`week report ${k + 1} is damaged (${what})`);
   if (!isObj(r)) throw bad('not a report');
+  if (r.crowd !== undefined && (!isArr(r.crowd) || !r.crowd.every(x => isObj(x) && isStr(x.day) && isStr(x.matchId) && isStr(x.line)))) throw bad('crowd');
+  if (r.plans !== undefined && (!isArr(r.plans) || !r.plans.every(x => isObj(x) && isStr(x.text) && typeof x.met === 'boolean' && isStr(x.why)))) throw bad('plans');
+  if (r.decisions !== undefined && (!isArr(r.decisions) || !r.decisions.every(x => isObj(x) && isStr(x.text)
+    && oneOf(x.go, 'books', 'inbox') && oneOf(x.kind, 'call', 'booker', 'money', 'territory') && (x.bout === undefined || isStr(x.bout))))) throw bad('decisions');
+  if (r.titleChanges !== undefined && (!isArr(r.titleChanges) || !r.titleChanges.every(x => isObj(x) && text(x.matchId)
+    && text(x.day) && text(x.to) && strOrNull(x.from) && text(x.finish) && text(x.title)))) throw bad('title changes');
+  for (const lines of [r.visitor, r.bids, r.moves, r.town]) if (lines !== undefined && (!isArr(lines) || !lines.every(isStr))) throw bad('the paper');
   if (r.rosterEvents !== undefined && !validRosterEvents(r.rosterEvents)) throw bad('roster notices');
   if (!isNum(r.week) || !isStr(r.label) || !isNum(r.cashBefore) || !isNum(r.cashAfter)) throw bad('week or cash');
   if (!isArr(r.nights) || !isArr(r.cancelled) || !isArr(r.items) || !isArr(r.feudsEnded ?? [])) throw bad('lists');
   for (const n of r.nights) {
     if (!isObj(n) || !isStr(n.day) || !isStr(n.town) || !isNum(n.attendance) || !isNum(n.capacity) || !isNum(n.gate) || !isArr(n.matches)) throw bad('a show night');
     if (n.townId !== undefined && !isStr(n.townId)) throw bad('a show night\'s town');
-    if (n.money !== undefined && !(isObj(n.money) && ['concessions', 'payoffs', 'rent', 'travel', 'production', 'fee', 'net'].every((k) => isNum((n.money as Record<string, unknown>)[k])))) throw bad('a show night\'s money');
+    const money = n.money;
+    if (money !== undefined && !(isObj(money) && isNum(money.concessions) && isNum(money.payoffs) && isNum(money.rent)
+      && isNum(money.travel) && isNum(money.production) && isNum(money.fee) && isNum(money.net))) throw bad('a show night\'s money');
     if (n.promos !== undefined && !(isArr(n.promos) && n.promos.every(promoNightOk))) throw bad('a show night\'s promos');
     if (n.crew !== undefined && n.crew !== 1) throw bad('a house crew');
     if (n.buzz !== undefined && !(isObj(n.buzz) && isStr(n.buzz.trend) && ['up', 'down', 'steady'].includes(n.buzz.trend) && typeof n.buzz.finishes === 'boolean')) throw bad('a town’s buzz');
@@ -236,7 +260,9 @@ function checkReport(r: unknown, k: number): void {
   // An item's paper (Parking lot 73) is optional (older reports have only the text) but must be whole when present.
   if (r.payLetters !== undefined && !(isArr(r.payLetters) && r.payLetters.every((group) => isArr(group) && group.length
     && group.every((p) => isObj(p) && isStr(p.id) && isStr(p.name) && typeof p.raised === 'boolean')))) throw bad('a pay letter');
-  for (const it of r.items) if (!isObj(it) || !isStr(it.masthead) || !isStr(it.headline) || !isStr(it.body) || (it.paper !== undefined && !isPaper(it.paper))) throw bad('an inbox item');
+  for (const it of r.items) if (!isObj(it) || !isStr(it.masthead) || !isStr(it.headline) || !isStr(it.body) || (it.id !== undefined && !isStr(it.id))
+    || (it.channel !== undefined && it.channel !== 'tv_letter' && (!isStr(it.channel) || !channels.has(it.channel)))
+    || (it.subjects !== undefined && (!isArr(it.subjects) || !it.subjects.every(isStr))) || (it.paper !== undefined && !isPaper(it.paper))) throw bad('an inbox item');
   for (const c of r.cancelled as unknown[]) if (!isStr(c)) throw bad('a cancelled show');
   for (const f of (r.feudsEnded ?? []) as unknown[]) if (!isObj(f) || !isStr(f.a) || !isStr(f.b) || !FEUD_END_HOWS.includes(f.how as never)) throw bad('an ended feud');
   const kinds: readonly unknown[] = PREMISE_KINDS;
@@ -382,8 +408,8 @@ function marketKnown(w: Record<string, unknown>): boolean {
   if (!career.market) return !isArr(w.talentPool) || w.talentPool.every(e => !isObj(e) || e.listing === undefined);
   if (!validCareerRecord(career) || !isObj(w.outside) || !isArr(w.talentPool)) return false;
   const m = w.outside, s = m.stretch;
-  if (!isObj(s) || !['ordinary', 'rich', 'thin'].includes(String(s.kind)) || !isInt(s.from) || !isInt(s.until) ||
-    (s.kind !== 'ordinary' && (!isStr(s.officeId) || !['hall', 'television_lost', 'cuts', 'television', 'town', 'hot'].includes(String(s.cause))))) return false;
+  if (!isObj(s) || !isStr(s.kind) || !['ordinary', 'rich', 'thin'].includes(s.kind) || !isInt(s.from) || !isInt(s.until) ||
+    (s.kind !== 'ordinary' && (!isStr(s.officeId) || !isStr(s.cause) || !['hall', 'television_lost', 'cuts', 'television', 'town', 'hot'].includes(s.cause)))) return false;
   if (m.format === undefined && (!isArr(m.cast) || !m.cast.every(p => isObj(p) && isStr(p.id) && isObj(p.character) &&
     isObj(p.wrestler) && isInt(p.since) && isInt(p.until) && isStr(p.officeId)))) return false;
   return w.talentPool.every(e => {
@@ -391,9 +417,192 @@ function marketKnown(w: Record<string, unknown>): boolean {
     const l = e.listing;
     // Before the first tick the undrafted still carry the draft's original departure schedule.
     if (l === undefined) return w.week === 0;
-    return isObj(l) && isInt(l.until) && ['between', 'fading', 'school', 'new', 'released', 'back', 'undrafted'].includes(String(l.why))
+    return isObj(l) && isInt(l.until) && isStr(l.why) && ['between', 'fading', 'school', 'new', 'released', 'back', 'undrafted'].includes(l.why)
       && (l.officeId === undefined || isStr(l.officeId)) && (l.yours === undefined || (isObj(l.yours) && isInt(l.yours.week)));
   });
+}
+
+// These records go straight to the engine. Never infer a missing figure or substitute a
+// different wrestler. Check the expanded world, so the wire format and a live save agree.
+const text = (x: unknown): x is string => isStr(x) && x.trim().length > 0;
+const circuit = new Set(STANDARD_LOOP.map(t => t.id));
+const onMap = (x: unknown) => isStr(x) && (circuit.has(x) || x === MARKET_TOWN.id);
+const numbersOk = (x: unknown) => isObj(x) && Object.values(x).every(isNum);
+const taste = (x: unknown): x is keyof typeof TASTE_OF => isStr(x) && Object.hasOwn(TASTE_OF, x);
+function townsOk(w: World): boolean {
+  const ids = new Set<string>();
+  for (const t of w.towns) {
+    if (!isObj(t) || !onMap(t.id) || ids.has(t.id) || !text(t.name) || !isNum(t.population) || !isNum(t.capacity)
+      || !isNum(t.buzz) || !isNum(t.popularity) || !isNum(t.reputation) || !optNum(t.smart) || !optNum(t.closerLift)) return false;
+    ids.add(t.id);
+    const p = t.taste;
+    if (p === undefined && !w.townRules) continue;
+    if (!isObj(p) || !taste(p.love) || !taste(p.hate) || TASTE_OF[p.love].pair === TASTE_OF[p.hate].pair) return false;
+  }
+  for (const id of circuit) if (!ids.has(id)) return false;
+  return true;
+}
+
+const grade = (g: unknown) => isObj(g) && isNum(g.value) && isNum(g.floor) && isNum(g.ceiling);
+const statuses = new Set(['prospect', 'active', 'suspended', 'away', 'retired', 'released', 'departed', 'unsigned']);
+function characterOk(p: World['characters'][string] | undefined, id: string): boolean {
+  if (!isObj(p) || p.id !== id || !text(p.name) || !isNum(p.birthWeek) || !isObj(p.traits)
+    || !['school', 'other', 'veteran', 'staff'].includes(p.source) || !oneOf(p.division, 'men', 'women')
+    || !isNum(p.faceLean) || !isNum(p.heelLean)) return false;
+  for (const name of TRAIT_NAMES) {
+    const t = p.traits[name];
+    if (!isObj(t) || !isNum(t.start) || !isNum(t.floor) || !isNum(t.ceiling)) return false;
+  }
+  return true;
+}
+function wrestlerOk(p: World['wrestlers'][string] | undefined, id: string): boolean {
+  if (!isObj(p) || p.id !== id || !text(p.name) || (p.ringName !== undefined && !isStr(p.ringName))
+    || !statuses.has(p.status) || (p.alignment !== 'face' && p.alignment !== 'heel') || !isNum(p.starPower)
+    || !isNum(p.longevity) || !isNum(p.longevityStart) || !isNum(p.promoterLoyalty) || !isNum(p.doBusiness)
+    || !isNum(p.refusalPrecedent) || !isNum(p.weeksUnbooked) || !isNum(p.careerMatches) || !isNum(p.lifetimeAppearances)
+    || !isNum(p.suspendedWeeksLeft) || !isArr(p.recentNights) || !p.recentNights.every(isNum)
+    || typeof p.pendingRetirement !== 'boolean' || typeof p.pendingDeparture !== 'boolean') return false;
+  const g = p.grades, a = p.attraction, d = p.deal, crowd = p.crowd;
+  if (!isObj(g) || !grade(g.physicality) || !grade(g.persona) || !grade(g.storytelling) || !grade(g.face) || !grade(g.heel)) return false;
+  if (crowd !== undefined && (!isObj(crowd) || !isNum(crowd.run) || !isNum(crowd.badLosses) || !isNum(crowd.lastWeek)
+    || !isArr(crowd.recent) || !crowd.recent.every(isNum))) return false;
+  if (a !== undefined && (!isObj(a) || !text(a.hook) || !isInt(a.from) || !isInt(a.to)
+    || (a.deal !== undefined && (!isObj(a.deal) || !isNum(a.deal.guarantee) || !isNum(a.deal.share) || !isNum(a.deal.over))))) return false;
+  return d === undefined || (isObj(d) && text(d.key) && isNum(d.guarantee) && isNum(d.points) && optNum(d.traded)
+    && isInt(d.signedWeek) && isInt(d.endsWeek));
+}
+
+function rosterOk(w: World): boolean {
+  if (!isObj(w.characters)) return false;
+  for (const id in w.characters) if (!characterOk(w.characters[id], id)) return false;
+  for (const id in w.wrestlers) if (!Object.hasOwn(w.characters, id) || !wrestlerOk(w.wrestlers[id], id)) return false;
+  const p = w.promotion;
+  if (!p) return w.status === 'folded';
+  if (!text(p.name) || !isNum(p.cash) || !isArr(p.roster) || !p.roster.length || !isObj(p.staff)
+    || new Set(p.roster).size !== p.roster.length) return false;
+  for (const role of [p.staff.owner, p.staff.booker, p.staff.announcer]) {
+    if (!isObj(role) || !text(role.id) || !Object.hasOwn(w.characters, role.id) || !numbersOk(role.grades)) return false;
+  }
+  for (const id of p.roster) {
+    if (!text(id) || !Object.hasOwn(w.wrestlers, id)) return false;
+    const worker = w.wrestlers[id]!;
+    // A visitor may be working on the manager’s terms instead of a personal contract.
+    if (w.economy && !worker.deal && !worker.attraction) return false;
+  }
+  return true;
+}
+
+const pairValues = (x: unknown) => isObj(x) && isNum(x.a) && isNum(x.b);
+const finishKinds = new Set(['clean', 'dirty', 'dq', 'draw', 'no_contest']);
+function relationshipsOk(w: World): boolean {
+  if (!isArr(w.relationships) || !isArr(w.pastRelationships) || (w.promotion && !w.relationships.length)) return false;
+  for (const list of [w.relationships, w.pastRelationships]) for (const r of list) {
+    if (!isObj(r) || !text(r.a) || !text(r.b) || r.a === r.b || r.key !== r.a + '|' + r.b
+      || !isNum(r.createdWeek) || !pairValues(r.affinity) || (r.coopMemory !== null && !pairValues(r.coopMemory))
+      || (r.heat !== null && (!isObj(r.heat) || !isNum(r.heat.base) || !isNum(r.heat.exponent)))
+      || !isNum(r.storyAngleWeeksLeft) || (r.lastWorkedWeek !== null && !isNum(r.lastWorkedWeek))) return false;
+    if (list === w.relationships && (!Object.hasOwn(w.characters, r.a) || !Object.hasOwn(w.characters, r.b))) return false;
+    const p = r.program;
+    if (p !== null) {
+      if (!isObj(p) || !isInt(p.startWeek) || !isInt(p.weeks) || !oneOf(p.how, 'declared', 'grown')
+        || !oneOf(p.by, 'owner', 'booker') || !optNum(p.unbooked) || !optNum(p.loopMeetings)) return false;
+      const q = p.premise;
+      if (q !== undefined && (!isObj(q) || !(PREMISE_KINDS as readonly unknown[]).includes(q.kind) || (q.favoured !== r.a && q.favoured !== r.b)
+        || !isStr(q.fit) || !['strong', 'fair', 'weak'].includes(q.fit) || !isNum(q.routes) || !isNum(q.stalls) || !isNum(q.streak))) return false;
+    }
+    if (r.meetings !== undefined && (!isArr(r.meetings) || !r.meetings.every(m => isObj(m) && isInt(m.week)
+      && (m.winner === null || m.winner === r.a || m.winner === r.b) && isStr(m.finish) && finishKinds.has(m.finish)
+      && isNum(m.minutes) && typeof m.big === 'boolean' && typeof m.blowoff === 'boolean'))) return false;
+    if (r.townBeats !== undefined && (!isArr(r.townBeats) || !r.townBeats.every(t => isObj(t) && onMap(t.townId)
+      && isNum(t.count) && isInt(t.week) && (t.winner === r.a || t.winner === r.b) && (t.kind === 'clean' || t.kind === 'escape')))) return false;
+  }
+  return true;
+}
+
+function listingsOk(w: World): boolean {
+  if (!isArr(w.contacts) || !isArr(w.talentPool)) return false;
+  const offices = new Set(w.contacts.map(p => p.id));
+  const validReturn = (r: unknown) => r === undefined || (isObj(r) && isInt(r.week) && isInt(r.signed) && (r.how === 'left' || r.how === 'released'));
+  for (const e of w.talentPool) {
+    if (!isObj(e) || !text(e.id) || !Object.hasOwn(w.wrestlers, e.id) || !isInt(e.arrivedWeek)) return false;
+    const l = e.listing;
+    if (l !== undefined && (!isObj(l) || (l.officeId !== undefined && (!isStr(l.officeId) || !offices.has(l.officeId))) || !validReturn(l.yours))) return false;
+  }
+  const m = w.outside;
+  if (!m) return true;
+  if (!isArr(m.cast) || !m.cast.length || (m.stretch.officeId !== undefined && !offices.has(m.stretch.officeId))
+    || (m.last !== undefined && (!isObj(m.last) || !text(m.last.name) || !offices.has(m.last.officeId) || !isInt(m.last.week)))) return false;
+  return m.cast.every(p => offices.has(p.officeId) && validReturn(p.yours) && optNum(p.forgetAt)
+    && characterOk(p.character, p.id) && wrestlerOk(p.wrestler, p.id));
+}
+
+const stationOk = (s: unknown) => isObj(s) && text(s.name) && text(s.callSign) && numbersOk(s.reach);
+const recognitionOk = (x: unknown) => isObj(x) && Object.values(x).every(numbersOk);
+const airTerms = (x: unknown) => isObj(x) && stationOk(x.station) && isNum(x.production) && isNum(x.pilotFee) && isNum(x.fee);
+const airBout = (x: unknown) => x === null || (isObj(x) && text(x.matchId) && isArr(x.wrestlers)
+  && x.wrestlers.length === 2 && x.wrestlers.every(text) && (x.winnerId === null || (isStr(x.winnerId) && x.wrestlers.includes(x.winnerId)))
+  && isStr(x.finish) && finishKinds.has(x.finish) && (x.starsRaw === null || isNum(x.starsRaw)) && typeof x.decisive === 'boolean'
+  && (x.presence === undefined || (isArr(x.presence) && x.presence.length === 2 && x.presence.every(isNum))));
+const airVoice = (x: unknown) => isObj(x) && text(x.wrestlerId) && isNum(x.talk) && optNum(x.presence);
+/** What a broadcast was for and did under the offers (I439), as the station's own record keeps it. */
+const offerOk = (o: unknown) => isObj(o) && airOk(o) && isNum(o.flopChance)
+  && (o.townId === undefined || onMap(o.townId)) && (!isObj(o.show) || onMap(o.show.townId))
+  && (o.cooled === undefined || (isArr(o.cooled) && o.cooled.every(c => isObj(c) && onMap(c.townId) && isNum(c.popularity))))
+  && (o.voices === undefined || (isArr(o.voices) && o.voices.every(airVoice)))
+  && (o.moment === undefined || (isObj(o.moment) && text(o.moment.id) && (o.moment.answer === 'bold' || o.moment.answer === 'safe')));
+const waitingOk = (x: unknown) => isObj(x) && (x.kind === 'sold' || x.kind === 'given') && isArr(x.pair) && x.pair.length === 2 && x.pair.every(text)
+  && isNum(x.lift) && isInt(x.from) && isInt(x.week);
+function televisionOk(w: World, scenario: string): boolean {
+  const m = w.tvMarket, tv = w.tv;
+  if (m !== undefined && (!airTerms(m) || !isInt(m.next))) return false;
+  // A folded office can have closed before its first broadcast. Its last paper
+  // is still readable. Both television scenarios need the deal to run a week.
+  if (tv === undefined) return w.status === 'folded' || (scenario !== CHANNEL6.id && scenario !== BIDS.id);
+  if (!airTerms(tv) || !isInt(tv.offered) || !isInt(tv.from) || !isInt(tv.review) || !isInt(tv.decide) || !isInt(tv.until)
+    || !Object.keys(tv.station.reach).length || !Object.keys(tv.station.reach).every(onMap)
+    || !['offered', 'pilot', 'renewed', 'passed', 'declined', 'cancelled'].includes(tv.status)
+    || !isArr(tv.episodes) || !isArr(tv.reviews) || !recognitionOk(tv.recognition)) return false;
+  for (const e of tv.episodes) {
+    if (!isObj(e) || !isInt(e.week) || !text(e.day) || !onMap(e.townId) || !isNum(e.audience)
+      || (e.pickedBy !== 'owner' && e.pickedBy !== 'booker') || !airBout(e.bout) || (e.second !== undefined && !airBout(e.second))
+      || (e.interview !== null && !airVoice(e.interview)) || (e.offer !== undefined && !offerOk(e.offer))) return false;
+  }
+  if (tv.waiting !== undefined && (!isArr(tv.waiting) || !tv.waiting.every(waitingOk))) return false;
+  for (const r of tv.reviews) {
+    if (!isObj(r) || !isInt(r.week) || !isInt(r.episodes) || (r.kind !== 'review' && r.kind !== 'renewal')
+      || !isNum(r.score) || !isNum(r.early) || !isNum(r.late) || !isNum(r.bar) || typeof r.ok !== 'boolean') return false;
+  }
+  const p = tv.presence, n = tv.network;
+  if (p !== undefined && (!isObj(p) || !numbersOk(p.exposure) || !isObj(p.start)
+    || !recognitionOk(p.start.recognition) || !numbersOk(p.start.exposure))) return false;
+  return n === undefined || (isObj(n) && text(n.id) && text(n.name) && isInt(n.weeks) && isArr(n.stations)
+    && n.stations.length > 0 && n.stations.every(stationOk) && isObj(n.slot) && text(n.slot.label)
+    && isNum(n.slot.minutes) && isNum(n.slot.teach) && (n.slot.bouts === 1 || n.slot.bouts === 2));
+}
+
+const channels = new Set(['sports_page', 'office_memo', 'phone_call', 'telegram']);
+function historyOk(w: World): boolean {
+  for (const m of w.inbox) {
+    if (!isObj(m) || !text(m.id) || !channels.has(m.channel) || !isNum(m.seq) || !text(m.claim) || !isInt(m.deliveredWeek)
+      || !isArr(m.subjects) || !m.subjects.every(isStr) || !isObj(m.names) || !Object.values(m.names).every(isStr) || !isObj(m.content)) return false;
+  }
+  if (!isArr(w.history)) return false;
+  for (const week of w.history) {
+    if (!isObj(week) || !isInt(week.week) || !isNum(week.net) || !isNum(week.outflow) || !numbersOk(week.pay) || !isArr(week.shows)) return false;
+    for (const s of week.shows) {
+      if (!isObj(s) || !onMap(s.townId) || !isInt(s.week) || !isStr(s.kind) || !['loop', 'big', 'tentpole'].includes(s.kind)
+        || !isNum(s.capacity) || !isNum(s.attendance) || !isNum(s.price) || !isNum(s.gate) || !isNum(s.payoffPool)
+        || !isNum(s.rent) || !isNum(s.concessions) || !isArr(s.lineup) || !s.lineup.every(x => isObj(x)
+          && text(x.label) && isArr(x.wrestlers) && x.wrestlers.length === 2 && x.wrestlers.every(text))) return false;
+    }
+  }
+  return true;
+}
+
+function checkRecords(w: World, scenario: string) {
+  if (!townsOk(w) || !rosterOk(w) || !relationshipsOk(w)) throw new Error('the saved territory is incomplete');
+  if (!listingsOk(w)) throw new Error(MARKET_DAMAGED);
+  if (!televisionOk(w, scenario) || !historyOk(w)) throw new Error('the saved weeks are missing');
 }
 
 const RULES_UNKNOWN = 'it was made with booking rules this version doesn\'t know';
@@ -528,10 +737,12 @@ export function checkSave(input: unknown, id: SaveIdentity): (Save & { dropped?:
     if (rules) throw new Error(rules);
     const sc = raw.scenario;
     if (!isObj(sc) || !id.scenarioIds.includes(sc.id as string) || !isNum(sc.startCash) || !isNum(sc.endWeek) || !isNum(sc.startWeek)) throw new Error('the scenario is missing');
+    checkRecords(w as unknown as World, sc.id as string);
     if (!isArr(raw.reports)) throw new Error('the saved weeks are missing');
     // Older weeks of a long run are stored packed (D135 S3): unpacked here, then checked like any other week.
     const reports = unpackReports(raw.reports);
     reports.forEach(checkReport);
+    const reviews = validReviews(raw.reviews) ? raw.reviews : undefined;
     if (!isObj(raw.answers)) throw new Error('this week\'s decisions are damaged');
     if (isObj(raw.answers.owner) && (raw.answers.owner.extraHires !== undefined || raw.answers.owner.extraReleases !== undefined)
       && !validMoves(raw.answers.owner)) throw new Error('the roster changes are damaged');
@@ -559,7 +770,7 @@ export function checkSave(input: unknown, id: SaveIdentity): (Save & { dropped?:
       v: 2, engine: id.engine, world: w as unknown as World, scenario: sc as unknown as ScenarioState,
       // A save stuck on the held-Cards promos (the 0.66.0 iPad playtest, I340) loads with each promo beside its speaker's bout.
       answers: answersFit ? fitHeldPromos(raw.answers as WeekAnswers) : {}, answersWeek: thisWeek,
-      reports: withTv((reports as WeekReport[]).map((r) => ({ ...r, feudsEnded: r.feudsEnded ?? [] })), w as unknown as World), verdict: (raw.verdict ?? null) as ScenarioVerdict | null,
+      reports: withTv((reports as WeekReport[]).map(r => r.feudsEnded ? r : { ...r, feudsEnded: [] }), w as unknown as World), verdict: (raw.verdict ?? null) as ScenarioVerdict | null,
       draft: draftFits ? fitHeldDraft(draft as unknown as Draft) : null,
       ...(built.build ? { build: built.build } : {}),
       ...(demoOpening ? { demoOpening: thisWeek } : {}),
@@ -593,9 +804,9 @@ export function checkSave(input: unknown, id: SaveIdentity): (Save & { dropped?:
       ...(answersFit && raw.officeAuto === thisWeek ? { officeAuto: thisWeek } : {}),
       ...(isObj(raw.called) && raw.called.week === thisWeek && (raw.called.which === 'loop' || raw.called.which === 'big') && isStr(raw.called.id) ? { called: { week: thisWeek, which: raw.called.which as 'loop' | 'big', id: raw.called.id } } : {}),
       ...(isInt(raw.resultsDue) && (reports as WeekReport[]).some((r) => r.week === raw.resultsDue) ? { resultsDue: raw.resultsDue } : {}),
-      ...(validReviews(raw.reviews) && raw.reviews.length ? { reviews: raw.reviews } : {}),
+      ...(reviews?.length ? { reviews } : {}),
       // Only a year the save has closed can have been read (Codex R9).
-      ...(isInt(raw.lastReviewedYear) && validReviews(raw.reviews) && (raw.reviews as YearReview[]).some((x) => x.year === raw.lastReviewedYear) ? { lastReviewedYear: raw.lastReviewedYear } : {}),
+      ...(isInt(raw.lastReviewedYear) && reviews?.some((x) => x.year === raw.lastReviewedYear) ? { lastReviewedYear: raw.lastReviewedYear } : {}),
       ...(validDrafted(raw.drafted) ? { drafted: raw.drafted } : {}),
       ...(validStarBook(raw.stars) ? { stars: raw.stars } : {}),
       ...(validRunRecord(raw.run) ? { run: raw.run } : {}),

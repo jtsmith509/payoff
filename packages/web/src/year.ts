@@ -137,7 +137,7 @@ const isStr = (x: unknown): x is string => typeof x === 'string';
 const matchOk = (m: unknown) => m === null || (isObj(m) && isNum(m.week) && isStr(m.a) && isStr(m.b) && (m.winner === null || isStr(m.winner)) && isStr(m.finish) && isNum(m.official) && typeof m.blowoff === 'boolean');
 /** A week's or a year's payroll, kept only if whole. */
 /** What a broadcast was for and what it did (I439), as a save stores it. */
-const airOk = (o: unknown): boolean => isObj(o) && ['audience', 'feud', 'star', 'show', 'town'].includes(o.reason as string) && ['match', 'interview', 'challenge', 'brawl', 'faceoff'].includes(o.form as string)
+export const airOk = (o: unknown): boolean => isObj(o) && ['audience', 'feud', 'star', 'show', 'town'].includes(o.reason as string) && ['match', 'interview', 'challenge', 'brawl', 'faceoff'].includes(o.form as string)
   && ['flop', 'fair', 'good', 'fire'].includes(o.result as string) && Array.isArray(o.names) && o.names.length > 0 && o.names.every(isStr) && Array.isArray(o.hoped) && o.hoped.length === 2 && o.hoped.every(isNum)
   && isObj(o.did) && Object.values(o.did).every(isNum) && (o.tickets === undefined || (isObj(o.tickets) && isNum(o.tickets.count) && isNum(o.tickets.cents))) && (o.missing === undefined || isStr(o.missing))
   && (o.reason !== 'town' || isStr(o.townId)) && (o.show === undefined ? o.reason !== 'show' : isObj(o.show) && isStr(o.show.townId) && ['week', 'wanted', 'seats'].every((k) => isNum((o.show as Record<string, unknown>)[k])))

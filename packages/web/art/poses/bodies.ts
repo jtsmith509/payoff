@@ -3,15 +3,16 @@
  */
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
+import { women } from './women';
 
 type Mark = [x: number, y: number];
 // Top of the collar and the two slopes into the trapezius. The drawing is kept below this line.
 type Collar = [top: number, left: number, right: number, leftBase: number, rightBase: number];
-type Cut = [
+export type Cut = [
   origin: Mark, floor: number, scale: number, targetX: number,
   chin: Mark, tilt: number, collar: Collar, bootY: number, rearBoot?: Mark,
 ];
-type Sheet = { name: string; heavy: Cut[]; light: Cut[]; badges?: Record<'heavy' | 'light', Mark[]> };
+export type Sheet<Build extends string = 'heavy' | 'light'> = { name: string; badges?: Record<Build, Mark[]> } & Record<Build, Cut[]>;
 type Official = [x: number, floor: number, scale: number, targetX: number];
 type Scene = { a: Sheet; b: Sheet; ref: string; row: number; official: Official[] };
 
@@ -150,7 +151,62 @@ const winded: Sheet = {
     [[1275, 512], 1015, .704, 222, [1232, 616], -16, [586, 1223, 1247, 613, 585], 912],
   ],
 };
-export const builds = ['heavy', 'light'] as const;
+// The giant's two beats share a master. The wrist, rather than the middle
+// of the picture, registers the winner against the official's three grips.
+const giants: Partial<Record<string, { name: string; cuts: Cut[]; badges?: Mark[] }>> = {
+  stance: { name: 'giant-salute', cuts: [
+    [[263, 0], 493, .79, 156, [316, 102], 17, [53, 291, 326, 63, 98], 400],
+    [[757, 0], 493, .79, 156, [773, 72], 3, [52, 746, 784, 72, 85], 400],
+    [[1237, 0], 493, .79, 135, [1254, 72], 2, [52, 1226, 1264, 72, 85], 400],
+  ] },
+  lift: { name: 'giant-salute', cuts: [
+    [[363, 512], 1006, .776, 252, [276, 584], 4, [565, 249, 286, 584, 596], 913],
+    [[876, 512], 1006, .805, 261, [766, 584], 0, [565, 739, 777, 584, 596], 913],
+    [[1360, 512], 1006, .770, 260, [1254, 584], -5, [565, 1227, 1266, 584, 596], 913],
+  ] },
+  knee: { name: 'giant-reeling', cuts: [
+    [[268, 0], 486, .64, 217, [195, 172], -18, [103, 181, 221, 136, 109], 365, [390, 404]],
+    [[771, 0], 486, .64, 217, [721, 125], 1, [104, 710, 757, 129, 116], 365, [892, 406]],
+    [[1267, 0], 486, .64, 217, [1239, 99], 6, [79, 1217, 1272, 116, 102], 365, [1391, 406]],
+  ] },
+  rest: { name: 'giant-reeling', cuts: [
+    [[267, 512], 996, .64, 217, [231, 609], 7, [587, 207, 260, 624, 615], 875, [383, 916]],
+    [[768, 512], 996, .64, 217, [714, 628], -4, [598, 697, 746, 634, 614], 875, [888, 916]],
+    [[1267, 512], 996, .64, 217, [1211, 662], -17, [594, 1192, 1243, 642, 606], 875, [1391, 917]],
+  ] },
+  break: { name: 'giant-backstep', cuts: [
+    [[241, 0], 493, .795, 134, [318, 104], 12, [60, 291, 326, 71, 107], 400],
+    [[744, 0], 493, .795, 132, [749, 78], 5, [57, 722, 764, 79, 90], 401],
+    [[1242, 0], 493, .795, 130, [1247, 73], 2, [53, 1224, 1262, 80, 87], 400],
+  ] },
+  corner: { name: 'giant-backstep', cuts: [
+    [[259, 512], 1010, .78, 130, [264, 582], 2, [559, 238, 278, 590, 598], 921],
+    [[751, 512], 1010, .78, 130, [749, 578], -2, [555, 725, 762, 587, 599], 921],
+    [[1245, 512], 1010, .78, 130, [1261, 610], 15, [563, 1230, 1266, 581, 606], 921],
+  ] },
+  retreat: { name: 'giant-dispute', cuts: [
+    [[297, 0], 494, .793, 212, [229, 122], -12, [78, 225, 257, 119, 96], 401],
+    [[755, 0], 494, .793, 219, [741, 94], -4, [68, 732, 762, 100, 82], 403],
+    [[1253, 0], 494, .793, 230, [1246, 77], 4, [53, 1234, 1269, 84, 76], 405],
+  ] },
+  winded: { name: 'giant-dispute', cuts: [
+    [[261, 512], 1007, .782, 230, [255, 576], 7, [556, 239, 282, 591, 581], 918],
+    [[758, 512], 1007, .782, 230, [727, 605], -8, [567, 720, 757, 603, 581], 918],
+    [[1254, 512], 1007, .782, 230, [1220, 618], -15, [583, 1206, 1245, 621, 582], 918],
+  ] },
+  present: { name: 'giant-champion', cuts: [
+    [[274, 0], 492, .79, 144, [278, 94], 14, [58, 249, 281, 70, 92], 400],
+    [[774, 0], 492, .79, 144, [775, 74], 4, [52, 747, 793, 81, 86], 400],
+    [[1277, 0], 492, .79, 144, [1273, 70], 0, [50, 1249, 1292, 79, 87], 400],
+  ], badges: [[291, 252], [786, 200], [1285, 145]] },
+  crown: { name: 'giant-champion', cuts: [
+    [[275, 512], 1009, .778, 144, [273, 580], 1, [565, 246, 289, 591, 594], 922],
+    [[775, 512], 1009, .789, 144, [770, 645], -1, [629, 746, 784, 654, 653], 923],
+    [[1274, 512], 1009, .789, 144, [1271, 645], -6, [629, 1247, 1284, 654, 654], 923],
+  ], badges: [[280, 625], [771, 552], [1277, 539]] },
+};
+
+export const builds = ['heavy', 'light', 'strong', 'lean', 'giant'] as const;
 export const views = ['decisive-1', 'decisive-2', 'belt-1', 'belt-2', 'called_off-1', 'called_off-2'] as const;
 export const scenes: Record<typeof views[number], Scene> = {
   'called_off-1': { a: halt, b: retreat, ref: 'wave', row: 0, official: [
@@ -211,11 +267,18 @@ function flesh(src: Buffer, k: number, v: number, depth: number) {
   if (exposure >= 4) return 197;
   return 169;
 }
-async function wrestler(sheet: Sheet, build: 'heavy' | 'light', n: number, side: 'a' | 'b') {
-  const [[ox, y0], sole, s, pos, [cx, cy], tilt, [cut, l, rgt, lowL, lowR], boot, rear] = sheet[build][n]!;
-  const x0 = n * 512, w = 512, h = (build === 'heavy' ? 504 : 1024) - y0;
-  const badge = sheet.badges?.[build][n];
-  const src = await pixels(sheet.name);
+async function wrestler(sheet: Sheet, build: typeof builds[number], n: number, side: 'a' | 'b') {
+  const woman = build === 'strong' || build === 'lean';
+  const giant = giants[sheet.name];
+  const source = build === 'giant' ? giant! : woman ? women[sheet.name]! : sheet;
+  const cutList = build === 'giant' ? giant!.cuts : woman ? women[sheet.name]![build] : sheet[build];
+  const [[ox, y0], sole, s, pos, [cx, cy], tilt, [cut, l, rgt, lowL, lowR], boot, rear] = cutList[n]!;
+  const x0 = n * 512, w = 512, topRow = build === 'heavy' || build === 'strong';
+  // Allow room for a fist that rises just above the middle of the sheet.
+  const split = woman && sheet !== lifted ? 512 : 504;
+  const h = build === 'giant' ? 512 : (topRow ? split : 1024) - y0;
+  const badge = build === 'giant' ? giant!.badges?.[n] : woman ? women[sheet.name]!.badges?.[build][n] : sheet.badges?.[build][n];
+  const src = await pixels(source.name);
   const skin = Buffer.alloc(w * h * 4), kit = Buffer.alloc(skin.length), trim = Buffer.alloc(skin.length);
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
     const x = x0 + i, y = y0 + j, k = 4 * (1536 * y + x), d = 4 * (w * j + i);
@@ -252,7 +315,7 @@ async function wrestler(sheet: Sheet, build: 'heavy' | 'light', n: number, side:
   }
   const panels = await Promise.all([skin, kit, trim].map(data => panel(data, w, h, ox - x0, y0, s, pos, sole, 360)));
   const anchor = [Math.round(pos + (cx - ox) * s) + (side === 'a' ? 0 : 360),
-    Math.round(floor + (cy - sole) * s), sheet === crown && n > 0 ? 46 : build === 'heavy' ? 55 : 51, tilt];
+    Math.round(floor + (cy - sole) * s), sheet === crown && n > 0 ? 46 : topRow ? 55 : build === 'giant' ? 49 : 51, tilt];
   return { panels, anchor };
 }
 async function official(scene: Scene, n: number) {
