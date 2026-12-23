@@ -189,6 +189,6 @@ it('speaks every booking aloud without hanging a finish off a noun', () => {
     lines.push(markedAdvice({ winner: 'x', finish }, [], name, () => HE, 'easy', false, undefined, 0, week).reason);
   }
   console.log(lines.join('\n'));
-  expect(lines.filter(s => /  |\b[WLFHPNV]\b|[@{}]|\b(another|one|return|nod|decision|a win|the win) (clean|dirty)\b|another by DQ/.test(s))).toEqual([]);
+  expect(lines.filter(s => / {2}|\b[WLFHPNV]\b|[@{}]|\b(another|one|return|nod|decision|a win|the win) (clean|dirty)\b|another by DQ/.test(s))).toEqual([]);
   expect(lines).toContain('One win could be luck. Tully wins dirty.');
 });
