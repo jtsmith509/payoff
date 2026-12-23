@@ -30,3 +30,40 @@ it('reads one ring style per wrestler for the whole week, even with moves and to
   step(next);
   expect(styles.mock.calls.some(([, ch]) => ids.includes(ch.id))).toBe(true);
 });
+
+it('reuses a frozen billing only along the same run, with a cold start at reload or another draft', () => {
+  const start = opening();
+  const profile = vi.spyOn(profiles, 'wrestlerProfile');
+  const next = step(start);
+  const id = profile.mock.calls[0]![0].character.id;
+  const calls = () => profile.mock.calls.filter(([s]) => s.character.id === id).length;
+  expect(calls()).toBe(1);
+  profile.mockClear();
+  step(next);
+  expect(calls()).toBe(0);
+  step(JSON.parse(JSON.stringify(next)));
+  expect(calls()).toBe(1);
+  step(opening());
+  expect(calls()).toBe(2);
+});
+
+it('misses a renamed, turned, replaced or mutable character and a changed seed', async () => {
+  const { homeLookup } = await import('../src/sim/crowd-week');
+  const world = opening(), character = world.characters[world.promotion!.roster[0]!]!;
+  const profile = vi.spyOn(profiles, 'wrestlerProfile');
+  const home = homeLookup();
+  const subject = { seed: 7, character, billedName: 'Cal Hale', alignment: 'face' as const };
+  expect(home(subject)).toBe(home(subject));
+  expect(profile).toHaveBeenCalledTimes(1);
+  const renamed = { ...subject, billedName: 'The Masked Raider' };
+  expect(home(renamed)).toBe('Parts Unknown');
+  const turned = { ...renamed, alignment: 'heel' as const };
+  home(turned);
+  home({ ...turned, seed: 8 });
+  home({ ...turned, seed: 8, character: Object.freeze({ ...character }) });
+  expect(profile).toHaveBeenCalledTimes(5);
+  const mutable = { ...subject, character: { ...character } };
+  home(mutable);
+  home(mutable);
+  expect(profile).toHaveBeenCalledTimes(7);
+});

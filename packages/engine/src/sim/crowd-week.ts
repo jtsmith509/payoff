@@ -4,7 +4,7 @@ import type { BookerView } from '../ai/view';
 import { starPowerGain } from '../dev/ratings';
 import { occasionLift } from '../econ/event';
 import { ageAt } from '../gen/character';
-import { wrestlerProfile } from '../gen/profile';
+import { wrestlerProfile, type ProfileSubject } from '../gen/profile';
 import { NIGHT } from '../match/night';
 import type { AllocationShare, CardKind, Character, MatchBooking, MatchOutcome, Town, Weekday, WrestlerState } from '../model/types';
 import { pairKey } from '../rel/relationships';
@@ -21,6 +21,7 @@ export interface PlayedMatch {
 }
 
 interface WalkWeek {
+  home: ReturnType<typeof homeLookup>;
   seed: number;
   characters: Readonly<Record<string, Character>>;
   frozen: FrozenWeek;
@@ -30,6 +31,21 @@ interface WalkWeek {
   matches: readonly PlayedMatch[];
   wrestler: (id: string) => Pick<WrestlerState, 'ringName' | 'name' | 'alignment' | 'starPower'> & { crowd?: WrestlerState['crowd'] };
   delta: (id: string) => { gain: number; transfer: number };
+}
+
+/** Remember only immutable characters. The next world receives this lookup
+ * privately, so a replay, reload or new draft starts cold. */
+export function homeLookup() {
+  type Billing = Pick<ProfileSubject, 'seed' | 'billedName' | 'alignment'>;
+  const homes = new WeakMap<Character, Billing & { town: string }>();
+  return (subject: Billing & { character: Character }) => {
+    const { character, seed, billedName, alignment } = subject;
+    const known = homes.get(character);
+    if (known && known.seed === seed && known.billedName === billedName && known.alignment === alignment) return known.town;
+    const town = wrestlerProfile(subject).billedFrom.split(',')[0]!;
+    if (Object.isFrozen(character)) homes.set(character, { seed, billedName, alignment, town });
+    return town;
+  };
 }
 
 /** Judge the played bout on the pre-show booker's estimates. Only the results step gets a draw. */
@@ -43,7 +59,7 @@ export function walkMatches(ctx: WalkWeek, c: Constants) {
   for (const [id, x] of Object.entries(frozen.wrestlers)) {
     power[id] = x.starPower;
     const w = wrestler(id);
-    homes[id] = wrestlerProfile({ seed, character: characters[id]!, billedName: name(id), alignment: w.alignment }).billedFrom.split(',')[0]!;
+    homes[id] = ctx.home({ seed, character: characters[id]!, billedName: name(id), alignment: w.alignment });
     if (w.crowd) {
       const { mark: old, ...rest } = w.crowd;
       const mark = advanceMark(old, week, null, 'luck', c);

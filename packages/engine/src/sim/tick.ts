@@ -55,7 +55,7 @@ import { bookerFinding, contactAccount, rawDealChance, tieOf, tieTo, tieWrestler
 import type { PendingRecovery } from '../model/world';
 import { billedName } from '../gen/ring';
 import { commissionProblems, commissionTitle, isTitleBout, resolveTitleMatch, titleEligible, titleIdOf, titleProblems, vacateTitle } from './title';
-import { walkMatches, type PlayedMatch } from './crowd-week';
+import { homeLookup, walkMatches, type PlayedMatch } from './crowd-week';
 import type { Reaction } from './crowd';
 import { winTransfer } from './transfer';
 import { freshnessTable, LLT_AWAY_WEEKS, RETURN_HEAT, returnFade, stipStakes, stipulationProblems, withoutStip } from './stipulation';
@@ -155,6 +155,9 @@ export interface WeekSummary {
   readonly prestigeBefore: number;
   readonly prestigeAfter: number;
 }
+
+// Keyed by the exact output world, never by seed or a shared draft pool.
+const homesByWorld = new WeakMap<World, ReturnType<typeof homeLookup>>();
 
 export interface TickResult {
   readonly world: World;
@@ -1804,8 +1807,9 @@ export function tick(world: World, ctx: TickContext): TickResult {
       remembered.get(beat.winner)!.add(beat.townId);
     }
   }
-  const closeCrowdWeek = world.starPowerRules === 'walk-v1'
-    ? walkMatches({ seed: world.identity.seed, characters, frozen, view, paidOff, towns: remembered, matches: weekMatches, wrestler: w, delta: spOf }, c)
+  const home = world.starPowerRules === 'walk-v1' ? homesByWorld.get(world) ?? homeLookup() : undefined;
+  const closeCrowdWeek = home
+    ? walkMatches({ home, seed: world.identity.seed, characters, frozen, view, paidOff, towns: remembered, matches: weekMatches, wrestler: w, delta: spOf }, c)
     : undefined;
   if (!closeCrowdWeek) for (const wm of weekMatches) {
     const [i, j] = wm.match.wrestlers;
@@ -2289,6 +2293,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     ...(station ? { tvMarket: station } : {}),
     ...(bids ? { bids } : {}),
   });
+  if (home) homesByWorld.set(next, home);
   const longevity: Record<string, { injury: number; drift: number }> = {};
   for (const id of [...new Set([...promo0.roster, ...Object.keys(injuryLoss)])].sort(byId)) longevity[id] = { injury: injuryLoss[id] ?? 0, drift: drift[id] ?? 0 };
 
