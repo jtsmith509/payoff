@@ -85,6 +85,7 @@ export const VARIABLES = {
   't.buzz': v('Buzz', 'town', 'public'),
   't.reputation': v('Promotion reputation', 'town', 'public'),
   't.smart': v('Smart grade', 'town', 'public'),
+  't.taste': v('What the town loves and hates', 'town', 'public'),
   't.capacity': v('Venue capacity', 'town', 'public'),
   't.exposure': v('TV exposure', 'town', 'public'),
   't.moveRecognition': v('How well the town knows his move', 'town', 'hidden'),
@@ -158,7 +159,7 @@ export type VarId = keyof typeof VARIABLES;
 export type Read = VarId | readonly [VarId, string];
 
 /** The rules a link only applies under (absent: always). */
-export type RuleSet = 'style' | 'premise' | 'town' | 'settled' | 'fit' | 'presence' | 'tv' | 'economy' | 'title' | 'moves' | 'halls' | 'admission' | 'rotate' | 'night';
+export type RuleSet = 'style' | 'premise' | 'town' | 'settled' | 'fit' | 'presence' | 'tv' | 'economy' | 'title' | 'moves' | 'halls' | 'admission' | 'rotate' | 'night' | 'tastes';
 
 export interface Link {
   /** A registry entry id, or `module:<export>` for a mechanism outside the registry. */
@@ -314,6 +315,8 @@ export const LINKS: readonly Link[] = [
   { id: 'module:nightNoise', rules: 'night', what: 'one roll a match in each town moves its rating: far on a few nights, and wider in a cage or with no disqualification (I411)', reads: ['b.stipulation', 'w.storytelling', 's.matchMaking'], writes: ['n.stars'] },
   { id: 'module:nightPushes', rules: 'night', what: 'a full house helps the roll, a thin one or a hot match just before it hurts (I411)', reads: ['n.attendance', 't.capacity', 'n.stars'], writes: ['n.stars'] },
   { id: 'module:nightMinutes', rules: 'night', what: 'the same roll sets how long the match runs, and a long card cuts the main event (I411)', reads: ['b.minutes', 'b.stipulation', 'b.finish', 'b.position'], writes: ['n.minutes', 'n.stars'] },
+  { id: 'module:tastePoints', rules: 'tastes', what: 'a town warms to a card with more of what it loves than the booker normally gives, and cools to one with more of what it hates (I418)', reads: ['t.taste', 'w.ringStyle', 'w.alignment', 'w.starPower', 'p.programWeeks', 'p.recent', 'b.pairing', 'b.winner', 'b.stipulation', 'b.position', 'b.segment'], writes: ['t.popularity'] },
+  { id: 'module:smartOf', rules: 'tastes', what: 'a town that wants wrestling minds a cheap finish, and one that wants a fight forgives it (I418)', reads: ['t.taste'], writes: ['t.smart'] },
   { id: 'module:SMART_FINISH_K', rules: 'style', what: 'a smart crowd minds a screwy finish more (D158)', reads: ['t.smart', 'b.finish'], writes: ['t.buzz'] },
 ];
 

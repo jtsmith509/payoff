@@ -18,7 +18,8 @@ import { bookerPremise, openPremise, premiseProblems, readPremise, type PremiseK
 import { FEUD_GROW_HEAT, cooling, feudProblems, feudWeek, type FeudCtx } from '../rel/feuds';
 import { REPEAT_BEAT, townWeek } from '../rel/towns';
 import { settledCost, settlementExpired, settlementOf } from '../rel/settled';
-import { billedWeight, ringStyleOf } from '../gen/profile';
+import { billedWeight, ringStyleOf, type RingStyle } from '../gen/profile';
+import { TASTE, rankOf, tastePoints, tasteScore, tasteShare, type TasteBout, type TasteScore } from '../rel/tastes';
 import { findRelationship } from '../rel/employment';
 import { EstimateBook } from '../core/belief';
 import { checkAllocation, defaultAllocation, renormalize } from '../match/allocation';
@@ -124,6 +125,8 @@ export interface TownWeekSummary {
   readonly reputationAfter: number;
   /** Each show's promise this week: kind, promotion spend ($), delivered − promised (0 if cancelled) [override O104]. */
   readonly promises: ReadonlyArray<{ readonly kind: Card['kind']; readonly spend: number; readonly advertisedAppeal: number; readonly delivered: number; readonly gap: number; readonly cancelled: boolean }>;
+  /** Towns with tastes (I418): the night on the five pairs, how much of the town's love and hate it gave (0–1), and the popularity that moved. Absent without a taste or a show. */
+  readonly taste?: { readonly score: TasteScore; readonly love: number; readonly hate: number; readonly points: number };
 }
 
 export interface WeekSummary {
@@ -1131,6 +1134,9 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const showsInTown = new Map<string, number>();
   const cardNights = new Map<string, number>();
   const townShows = new Map<string, { stars: number[]; finishes: Array<FinishType | 'no_contest'>; occupancy: number; boothPhases: number; sells: number }>();
+  /** Towns with tastes (I418): the matches each town saw and the promos that ran there, for how it feels about the night. */
+  const townTastes = new Map<string, { bouts: TasteBout[]; promos: number }>();
+  const rosterStars = world.townRules ? roster.map((id) => frozen.wrestlers[id]!.starPower) : [];
   /** Each show's promise and what its advertised matches delivered, by town, for the towns' reputation [override O103]. */
   const townPromises = new Map<string, Array<ShowPromise & { kind: Card['kind'] }>>();
 
@@ -1194,6 +1200,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
     if (night.cardKind === 'tentpole') lastTentpole = Object.freeze({ year: cal.year, attendance, capacity: town.capacity });
     const tally = { stars: [] as number[], finishes: [] as Array<FinishType | 'no_contest'>, occupancy: town.capacity > 0 ? attendance / town.capacity : 0, boothPhases: 0, sells: 0 };
     townShows.set(town.id, tally);
+    const tasted = world.townRules ? { bouts: [] as TasteBout[], promos: 0 } : undefined;
+    if (tasted) townTastes.set(town.id, tasted);
     const appealsTonight = cardAppeals({ constants: c, frozen, card, labels, shares, townId: town.id, tentpole: night.cardKind === 'tentpole', cardKind: night.cardKind });
     /** Unrounded stars by tonight's running order (null: not rated). */
     const starsTonight: Array<number | null> = card.map(() => null);
@@ -1218,6 +1226,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     } else for (const seg of locked.segments ?? []) {
       const ran = onCard.has(seg.wrestlerId) && (seg.targetId === undefined || onCard.has(seg.targetId));
       if (ran) weekSegments.push({ wrestlerId: seg.wrestlerId, attendance, wPos: positionWeight(labels[slotOf.get(seg.wrestlerId)!]!, c) }); // [override O51]
+      if (ran && tasted) tasted.promos += 1;
       emit('segment', night.day, seg.targetId ? [seg.wrestlerId, seg.targetId] : [seg.wrestlerId], { segmentId: seg.id, townId: town.id, wrestlerId: seg.wrestlerId, targetId: seg.targetId ?? null, ran });
       if (ran && seg.targetId) {
         const key = pairKey(seg.wrestlerId, seg.targetId);
@@ -1253,6 +1262,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
       promoWeek.set(key, pw0);
       emit('segment', night.day, target ? [who, target] : [who], { segmentId: seg.id, townId: town.id, wrestlerId: who, targetId: seg.targetId ?? null, ran, focus, tone: tn, at: p?.when ?? null, anchorId: p?.matchId ?? null, placed: ran && placed });
       if (!ran) return;
+      if (tasted) tasted.promos += 1;
       pw0.nights += 1;
       pw0.placed ||= placed;
       if (focus === 'self') selfPushed.add(who);
@@ -1421,6 +1431,17 @@ export function tick(world: World, ctx: TickContext): TickResult {
         ...(moveWin ? { moveWin: tries.find((t) => t.id === moveWin.id)!.rec } : {}),
       });
       const key = pairKey(m.wrestlers[0], m.wrestlers[1]);
+      if (tasted) {
+        const [a, b] = m.wrestlers, xa = frozen.wrestlers[a] ?? w(a), xb = frozen.wrestlers[b] ?? w(b);
+        const styleOfHis = (id: string): RingStyle => ringStyleOf(world.identity.seed, characters[id]!, w(id).attraction?.kind === 'giant');
+        const rel = world.relationships[relIndex.get(key) ?? -1], met = rel?.meetings?.at(-1)?.week;
+        tasted.bouts.push({
+          styles: [styleOfHis(a), styleOfHis(b)], ...(m.stip ? { stip: m.stip } : {}), alignments: [xa.alignment, xb.alignment],
+          winner: outcome.winnerId === null ? null : outcome.winnerId === a ? 0 : 1,
+          rank: [rankOf(xa.starPower, rosterStars), rankOf(xb.starPower, rosterStars)],
+          feud: !!rel?.program, metRecently: met !== undefined && cal.week - met < TASTE.FRESH_WEEKS,
+        });
+      }
       if (!pairWeeks.has(key)) pairWeeks.set(key, { matches: [], segment: false });
       pairWeeks.get(key)!.matches.push({ stars: outcome.starsRaw, finish: outcome.finish, blowoff: m.blowoff === true, townId: town.id, winner: outcome.winnerId, minutes: outcome.minutes, big: locked.kind !== 'loop', ...(world.townMemory && (label === 'main' || label === 'semi') ? { featured: true } : {}), ...(m.stip ? { stip: m.stip } : {}), ...(outcome.falls ? { falls: outcome.falls } : {}) });
       if (m.stip) stipsRun.push({ match: m, outcome, kind: locked.kind });
@@ -1787,9 +1808,11 @@ export function tick(world: World, ctx: TickContext): TickResult {
     // A build week's event promotion adds buzz in the tentpole town (Town A), worth what the town believes [override O103].
     const promoBuzz = eventBudget && isBuildWeek(cal, c) && t.id === world.towns[0]!.id ? buildBuzz(promotionPlan(eventBudget.promotion / 100, c).weekly, t.reputation, c) : 0;
     const buzz = nextBuzz({ buzz: t.buzz, show: tw, credibility: promo0.staff.announcer.grades.credibility, damageControl: promo0.staff.announcer.grades.damageControl, promotionBuzz: promoBuzz + (visitBuzz.get(t.id) ?? 0), ...(world.style && t.smart !== undefined ? { smart: t.smart } : {}) }, c);
-    const popularity = nextPopularity(t.popularity, buzz, townEvents.get(t.id) ?? 0, rng.town.normal(), c); // events: make it right +5, declined −8 (§4.13)
+    const seen = t.taste ? townTastes.get(t.id) : undefined, score = seen && seen.bouts.length > 0 ? tasteScore(seen.bouts, seen.promos, c) : undefined;
+    const taste = t.taste && score ? { score, love: tasteShare(t.taste.love, score), hate: tasteShare(t.taste.hate, score), points: tastePoints(t.taste, score) } : undefined;
+    const popularity = nextPopularity(t.popularity, buzz, (townEvents.get(t.id) ?? 0) + (taste?.points ?? 0), rng.town.normal(), c); // events: make it right +5, declined −8 (§4.13)
     const reputation = nextReputation(t.reputation, townPromises.get(t.id) ?? [], c);
-    townSummaries.push({ townId: t.id, buzzBefore: t.buzz, buzzAfter: buzz, popularityBefore: t.popularity, popularityAfter: popularity, reputationBefore: t.reputation, reputationAfter: reputation, promises: (townPromises.get(t.id) ?? []).map((p) => ({ kind: p.kind, spend: p.spend, advertisedAppeal: p.advertisedAppeal, delivered: p.delivered, gap: promiseGap(p, c), cancelled: p.cancelled ?? false })) });
+    townSummaries.push({ townId: t.id, buzzBefore: t.buzz, buzzAfter: buzz, popularityBefore: t.popularity, popularityAfter: popularity, reputationBefore: t.reputation, reputationAfter: reputation, promises: (townPromises.get(t.id) ?? []).map((p) => ({ kind: p.kind, spend: p.spend, advertisedAppeal: p.advertisedAppeal, delivered: p.delivered, gap: promiseGap(p, c), cancelled: p.cancelled ?? false })), ...(taste ? { taste } : {}) });
     if (!ends) return Object.freeze({ ...t, buzz, popularity, reputation });
     // The promo ends (D218): a closing lift still waiting for the town's next show.
     const { closerLift: _spent, ...t0 } = t;
