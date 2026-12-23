@@ -27,7 +27,7 @@ import {
   presenceRead, type PresenceRead, styleChoiceOf, type StyleChoice, PREMISE_TITLE, PREMISE_KINDS as PREMISE_KINDS_PAGE, premiseOf, type PremiseChoice, type PremiseKind, type ProgramPremise,
   ATTRACTION_APPEAL, attractionDatesLeft, attractionOpen, heldAttractions, lossAgreedFor, legalPairCount, ROAD_OPENINGS, type Attraction,
   CHANNEL_SIX, AFTERGLOW, AUDIENCE, BUILD, JUDGED_EPISODES, OFFER, RENEW_BAR, SEASON_WEEKS, SPEND, SPEND_DIRTY, freezeTv, homeTown as stationHome, onAir, renewalCount, seasonEpisodes, stationScore, tvActive, type BroadcastPick, type Episode, type RenewalCount, type Television,
-  draftFaces, DEFAULT_HOOKS, PAYOFF_RESOLVES, PAYROLL, RAISE_CLEAR_WEEKS, careerOpening, judgedWorth, shortfall, isShort, counterEstimate, counterPoints, counterProblem, offerablePoints, recoveryKey, refusalKey, renewalKey, type Economy, type Mood, type RenewalAnswer, type SimHooks,
+  draftFaces, worthALook, DEFAULT_HOOKS, PAYOFF_RESOLVES, PAYROLL, RAISE_CLEAR_WEEKS, careerOpening, judgedWorth, shortfall, isShort, counterEstimate, counterPoints, counterProblem, offerablePoints, recoveryKey, refusalKey, renewalKey, type Economy, type Mood, type RenewalAnswer, type SimHooks,
 } from '@payoff/engine';
 import { PAPER_KIND_LABEL, paperLead, paperName, RENDERED_CLAIMS, renderItem, type Paper, type SlipBox } from '@payoff/media';
 import { keepBouts, replaceFeudSlot } from './book-feud';
@@ -51,7 +51,7 @@ import { averages, closingReading, measureName, measures, officeReading, reading
 import { draftRow, draftScroll, draftSides } from './draft-controls';
 import { draftChange } from './draft-store';
 import { coverLine, draftOpeningPay, openingEconomy, womenWarning } from './scenarios';
-import { buildOf, paintedRef, readPortraitData, type PortraitData } from './portraits';
+import { buildOf, castKey, paintedRef, readPortraitData, type PortraitData } from './portraits';
 import { pictureIn } from './image-load';
 import { portraitBase, portraitLoader, repaintPortraits, withBust } from './portrait-load';
 import { drawnKey, fightersOf, planFinish, readFinishIndex, type Build as PaintedBuild, type Fighter as PaintedFighter, type FinishFiles, type FinishIndex, type FinishInput, type Layer, type PaintingPlan } from './finish-plan';
@@ -119,6 +119,7 @@ import { MARKET_INDEX, bookerPromoCall, openerStars, promoForecast, promoLifts, 
 import { callShortfall, applyCall, askFor, asBlowoff, callSlot, drawMinutes, keepCall, finishOptions, minutesFloor, notBlowoff, pickFalls, pickFinish, pickMinutes, pickStip, planStipNote, stipOptions } from './finishes';
 import { canMoveUp, planDates, callLead, nextCall, type CallRecord } from './call-lead';
 import { callButton, officeLine as autoOfficeLine, officeOwed } from './opening';
+import { emptyList, leavingLine, officeName, reasonLine, sinceLastWeek, stretchLine } from './free-agents';
 import { feudsHelp, fileHelp, forecastHelp, talentHelp, type HelpSection, townsHelp } from './help-copy';
 import { clearEchoedPicks, officeEdited, officeTalentAdvice } from './office-draft';
 import { routeRows, wonThrough, type RouteRole } from './verdict-rows';
@@ -1597,10 +1598,36 @@ const face = (id: string, size = 28) => raw(portraitSvg(id, size, portraitOpts(i
 let portraitData: PortraitData | null = null;
 const portraitsOnPage = () => (portraitData ??= readPortraitData(document));
 const loadPortrait = portraitLoader(portraitBase(location), repaintPortraits);
+// The Office can see a new arrival one turn before that person's record enters the saved world.
+// Read only the portraits from an office preview. Keep no simulated results and make no decisions.
+const arrivalFaces = new WeakMap<OwnerView, Map<string, string>>();
+function arrivalFace(view: OwnerView, id: string): string | undefined {
+  let faces = arrivalFaces.get(view);
+  if (!faces) {
+    faces = new Map();
+    const { renewals, recoveries } = game!.answers;
+    const preview = officeRest({ renewals, recoveries }).step;
+    if (preview.kind === 'done') for (const key of view.market!.joined) {
+      const face = preview.result.world.wrestlers[key]?.face;
+      if (face) faces.set(key, face);
+    }
+    arrivalFaces.set(view, faces);
+  }
+  return faces.get(id);
+}
 const portraitIndexRef = (id: string) => {
   if (screen === 'draft' && drafting?.faces && Object.hasOwn(drafting.faces, id)) {
-    const key = drafting.faces[id];
+    // The fixed cast has its own artwork wherever those same people appear.
+    const { pool, faces } = drafting;
+    const ch = pool.characters.find(c => c.id === id), w = pool.wrestlers[id];
+    if (ch && castKey(pool.identity.seed, ch, isMaskedRingName(w?.ringName ?? ch.name))) return paintedRef(pool, id, portraitsOnPage());
+    const key = faces[id];
     return portraitsOnPage().pool.find(p => p.key === key) ?? null;
+  }
+  if (screen !== 'draft' && game?.world.outside && !game.world.wrestlers[id]) {
+    const key = lastOwnerView?.market?.joined.includes(id) ? arrivalFace(lastOwnerView, id)
+      : game.world.outside.cast.find(p => p.listed && p.id === id)?.wrestler.face;
+    if (key) return portraitsOnPage().pool.find(p => p.key === key) ?? null;
   }
   const source = screen === 'draft' ? drafting?.pool : game?.world;
   return source ? paintedRef(source, id, portraitsOnPage()) : null;
@@ -2284,6 +2311,7 @@ function resetViews(): void {
   resultsOpen = false;
   decemberAsked = null;
   lastOwnerView = null;
+  missedSigning = null;
   lastBookerView = null;
   badMinutes.clear();
   cardsNotice = '';
@@ -2499,12 +2527,49 @@ function settleOffice(): void {
   step = next;
 }
 
+let missedSigning: { week: number; text: string } | null = null;
+/** An earlier Office sheet may have more than one hire. Withdraw only the picks that have signed elsewhere. */
+function checkSignings(g: Save, v: OwnerView): void {
+  if (!v.market || v.calendar.week !== g.world.week + 1) return;
+  const draft = g.draft?.key === 'owner' ? g.draft.value as OwnerDraft : null;
+  const picks = draft ?? g.answers.owner;
+  if (!picks?.hire) return;
+  const lost: string[] = [];
+  const keep = namesFor(picks, 'hire').filter(id => {
+    if (v.pool.some(p => p.id === id)) return true;
+    const signed = v.market!.gone.find(p => p.id === id);
+    const away = g.world.outside?.cast.find(p => p.id === id && p.listed);
+    const office = signed?.officeId ?? away?.officeId;
+    if (!office) return true;
+    lost.push(`${signed?.name ?? nameIn(g.world, id)} signed with ${officeName(v.market!.offices[office]!)}.`);
+    return false;
+  });
+  if (!lost.length) return;
+  const moves = choices(keep, namesFor(picks, 'release'));
+  if (draft) g.draft!.value = withMoves(draft, moves);
+  else {
+    const { extraHires: _h, ...owner } = g.answers.owner!;
+    g.answers = { ...g.answers, owner: { ...owner, ...moves } };
+  }
+  const text = `${lost.length === 1 ? 'Signing withdrawn.' : 'Signings withdrawn.'} ${lost.join(' ')}`;
+  missedSigning = { week: v.calendar.week, text };
+  warn(text);
+}
+
 function afterChange(): void {
   pendingRoster = null;
   if (!game) return;
   // The booker leaves the wrestlers in the owner's own plans alone (I418), so a plan pinned or dropped reaches him here.
   if (game.world.townRules && !cardsInHand()) workOn(winOverNow(game.world).town);
   step = stepScripted(game.world, game.answers);
+  if (game.world.outside && step.kind === 'invalid' && step.key === 'owner' && game.answers.owner?.hire) {
+    const office = stepWeek(game.world, C, answersWithoutOwner(game.answers));
+    if (office.kind === 'decision' && office.decision.kind === 'owner') {
+      checkSignings(game, office.decision.view);
+      step = stepScripted(game.world, game.answers);
+    }
+  }
+  if (step.kind === 'decision' && step.decision.kind === 'owner') checkSignings(game, step.decision.view);
   settleOffice();
   if (step.kind === 'decision') {
     const d = step.decision;
@@ -8336,6 +8401,8 @@ function simTable<T>(id: string, rows: readonly T[], allCols: ReadonlyArray<SimC
   const cols = opts.view ? allCols.filter((c) => opts.view!(c.key)) : allCols, rowsCols = allCols;
   const choices = phone ? sortChoices(rowsCols) : [];
   const sortSel = phone ? h('select', { id: `${id}-sort`, 'aria-label': 'Sort by', onchange: (e: Event) => setSort({ sort: (e.target as HTMLSelectElement).value, dir: -1 }) }, choices.map((c) => h('option', { value: c.key }, c.name))) as HTMLSelectElement : null;
+  // WebKit's native menu keeps its 22px height even with min-height on the phone toolbar.
+  if (sortSel && id === 'free-agents') sortSel.style.height = '44px';
   const sortDir = phone ? h('button', { class: 'ghost', id: `${id}-sort-dir`, 'aria-label': 'Reverse the order', onclick: () => { const a = activeSort(rowsCols); setSort({ sort: a.sort, dir: a.dir === 1 ? -1 : 1 }); } }) : null;
   const sortBox = phone ? h('span', { class: 'sim-sort row' }, sortSel, sortDir) : null;
   const viewBtn = (v: BoardView, label: string) => h('button', { class: 'chip', id: `${id}-view-${v}`, onclick: () => { st.view = v; keepListState(id); draw(); } }, label);
@@ -8962,6 +9029,27 @@ function talentScreen(): HTMLElement {
   const moves = base && (pendingRoster?.moves ?? choices(namesFor(base, 'hire'), namesFor(base, 'release')));
   const o = d && base && moves ? withMoves(base, moves) : null;
   const pool = office?.pool ?? [];
+  const market = office?.market;
+  const listingOf = (r: OwnerRosterEntry) => {
+    const l = r.listing;
+    if (!market || !l) return null;
+    const reason = reasonLine(l, {
+      age: r.age ?? 0, office: l.officeId ? market.offices[l.officeId] ?? null : null,
+      month: l.yours ? MONTH_NAMES[openDate(l.yours.week).getUTCMonth()]! : null, him: pro(r.id).him,
+    });
+    const leaves = leavingLine(l, office!.calendar.week, level());
+    return { reason, leaves };
+  };
+  const marketNote = (r: OwnerRosterEntry) => {
+    const line = listingOf(r);
+    return line ? h('span', { class: 'note', style: 'display: block; white-space: normal; line-height: 1.4; max-width: 34ch' },
+      line.reason, line.leaves ? [' · ', h('b', {}, line.leaves)] : null) : null;
+  };
+  const ringName = (r: OwnerRosterEntry) => {
+    const b = who(r.id);
+    if (r.listing && phoneNow()) b.style.minHeight = '44px';
+    return b;
+  };
   const figures = office?.pointLimit && base && moves ? rosterFigures(office, withMoves(base, moves)) : null;
   const tab = (id: typeof talentTab, label: string, n: number | null, locked = false) => h('button', { class: talentTab === id ? 'tab on' : 'tab', id: `talent-tab-${id}`, role: 'tab', 'aria-selected': String(talentTab === id), 'aria-pressed': String(talentTab === id), onclick: () => { talentTab = id; talentSelected = null; render(); } },
     locked ? ic('lock', 13) : null, label, n !== null ? h('span', { class: 'count' }, ` ${n}`) : null);
@@ -8971,9 +9059,9 @@ function talentScreen(): HTMLElement {
   // The row's wrestler (audit pass 3): portrait, ring name, the real name under it, and the side. The name opens the
   // Talent File, as a name does everywhere (D119 item 11); anywhere else on the row opens the panel.
   const champ = (id: string) => (titleOf(game?.world)?.holder === id ? h('span', { class: 'badge title-badge', id: `champion-${id}`, title: `Holds the ${titleOf(game?.world)!.name}` }, ic('trophy', 12), 'Champion') : null);
-  const wrestlerCell = (r: OwnerRosterEntry, name: string) => h('span', { class: 'row tw-cell', style: 'gap: 8px; flex-wrap: nowrap' }, face(r.id, 40), h('span', { class: 'stack', style: 'gap: 0' },
-    h('span', { class: 'row', style: 'gap: 6px' }, h('span', { class: 'tw-ring' }, who(r.id)), champ(r.id)),
-    r.legalName && !name.includes(r.legalName) ? h('span', { class: 'note tw-legal' }, r.legalName) : null, sideMark(r.alignment), tradeLine(r.deal)));
+  const wrestlerCell = (r: OwnerRosterEntry, name: string, phoneRow = false) => h('span', { class: 'row tw-cell', style: 'gap: 8px; flex-wrap: nowrap' }, face(r.id, 40), h('span', { class: 'stack', style: 'gap: 0' },
+    h('span', { class: 'row', style: 'gap: 6px' }, h('span', { class: 'tw-ring' }, ringName(r)), champ(r.id)),
+    r.legalName && !name.includes(r.legalName) ? h('span', { class: 'note tw-legal' }, r.legalName) : null, sideMark(r.alignment), tradeLine(r.deal), r.listing && !phoneRow ? marketNote(r) : null));
   const gradeCols = <T extends { r: OwnerRosterEntry }>(): Array<SimCol<T>> => [
     { key: 'ring', label: [ic('ring', 14), h('span', { class: 'th-word' }, 'Ring')], name: 'Ring', title: 'Ring work (the office\'s estimate)', cls: 'r', sort: g<T>('physicality'), cell: (x) => grade(x.r.est.physicality) },
     { key: 'talk', label: [ic('mic', 14), h('span', { class: 'th-word' }, 'Talk')], name: 'Talk', title: 'Talk', cls: 'r', sort: g<T>('storytelling'), cell: (x) => grade(x.r.est.storytelling) },
@@ -9054,6 +9142,7 @@ function talentScreen(): HTMLElement {
       h('div', { class: 'tp-head' }, face(id, 120), h('div', { class: 'stack', style: 'gap: 2px; min-width: 0' },
         h('h3', { id: 'talent-panel-title', tabindex: -1 }, name), r.legalName && !name.includes(r.legalName) ? h('span', { class: 'note' }, r.legalName) : null,
         h('span', { class: 'row', style: 'gap: 6px' }, sideMark(r.alignment), a && r.sides ? h('span', { class: 'note' }, 'grade ', sideGrade(r, a)) : null), champ(id))),
+      free ? marketNote(r) : null,
       h('dl', { class: 'tp-facts' },
         fact('Style', styleShort(id)),
         fact('Ring · Talk · Look', `${grade(r.est.physicality)} · ${grade(r.est.storytelling)} · ${grade(r.est.persona)}`),
@@ -9065,7 +9154,7 @@ function talentScreen(): HTMLElement {
         free && al ? fact('Charge', dollars(al.charges[id] ?? 0)) : null),
       h('div', { class: 'tp-acts row' }, acts),
       h('div', { class: 'tp-links row' }, feudBtn,
-        h('button', { class: 'ghost', id: 'talent-open-file', onclick: () => { focusAfter = null; dialogFor = { kind: 'wrestler', id, back: 'talent-open-file' }; render(); } }, ic('files', 13), 'Open Talent File')),
+        h('button', { class: 'ghost', id: 'talent-open-file', style: free && market && phoneNow() ? 'min-height: 44px' : null, onclick: () => { focusAfter = null; dialogFor = { kind: 'wrestler', id, back: 'talent-open-file' }; render(); } }, ic('files', 13), 'Open Talent File')),
     ];
   };
   let body: HTMLElement;
@@ -9137,7 +9226,7 @@ function talentScreen(): HTMLElement {
       ...(agents.some((x) => x.r.ask) ? [{ key: 'ask', label: 'Asks', title: `What each would sign for: a weekly guarantee and points, for ${PAYROLL[1].TERM} weeks`, cls: 'r num', sort: (x: FreeRow, y: FreeRow) => (x.r.ask?.guarantee ?? 0) - (y.r.ask?.guarantee ?? 0), cell: (x: FreeRow) => (x.r.ask ? `${dollars(x.r.ask.guarantee)} · ${pointsText(x.r.ask.points)} pts` : '—') }] : []),
       ...(al ? [{ key: 'charge', label: 'Charge', title: 'What the signing draws from the opening allowance', cls: 'r num', sort: (x: FreeRow, y: FreeRow) => (al.charges[x.r.id] ?? 0) - (al.charges[y.r.id] ?? 0), cell: (x: FreeRow) => dollars(al.charges[x.r.id] ?? 0) }] : []),
       ...(base ? [{ key: 'move', label: 'Roster', cls: 'pin-act', cell: (x: FreeRow) => action('hire', x.r.id, true) }] : []),
-    ], { view: inView, sortView: shownView, sortDefaults: { ...TALENT_SORT_DEFAULTS, contracts: { sort: 'ask', dir: -1 } }, tie: (x) => `${x.name}\u0000${x.r.id}`, sort: 'ring', caption: 'Free agents', empty: 'No free agents are waiting this week.', search: (x) => `${x.name} ${x.r.legalName ?? ''}`, filters: [
+    ], { view: inView, sortView: shownView, sortDefaults: { ...TALENT_SORT_DEFAULTS, contracts: { sort: 'ask', dir: -1 } }, tie: (x) => `${x.name}\u0000${x.r.id}`, sort: 'ring', caption: 'Free agents', empty: market ? emptyList(market) : 'No free agents are waiting this week.', search: (x) => `${x.name} ${x.r.legalName ?? ''}`, filters: [
         ...divFilters<FreeRow>(),
         ...(figures ? [
           { key: 'face', label: 'Face', group: 'side', test: (x: FreeRow) => x.r.alignment === 'face' },
@@ -9150,8 +9239,9 @@ function talentScreen(): HTMLElement {
       select: { key: (x) => x.r.id, selected: talentSelected, pick, hidden: dropTalentPick, shown: (k) => { talentShown = new Set(k); } }, rowId: (x) => `free-agents-tr-${x.r.id}`, noMatch: 'No wrestlers match.',
       // On a phone (D227): the name and Sign on line 1, the side, grades, ask and charge on line 2, each the table's own text.
       phone: {
-        key: (x) => x.r.id, name: (x) => x.name, title: (x) => wrestlerCell(x.r, x.name), skip: ['name'],
+        key: (x) => x.r.id, name: (x) => x.name, title: (x) => wrestlerCell(x.r, x.name, true), skip: ['name'],
         items: (x) => [
+          ...((line) => line ? [{ key: 'reason', label: '', text: line.reason }, { key: 'leaves', label: '', text: line.leaves ?? '' }] : [])(listingOf(x.r)),
           { key: 'side', label: '', text: x.r.alignment ?? '' },
           ...gradeCols<FreeRow>().filter((c) => ['ring', 'talk', 'look', 'pot'].includes(c.key)).map((c) => ({ key: c.key, label: c.key === 'pot' ? 'Pot' : c.name ?? c.key, text: cellText(c.cell(x)) })),
           ...(x.r.ask ? [{ key: 'ask', label: 'asks', text: `${dollars(x.r.ask.guarantee)} · ${pointsText(x.r.ask.points)} pts` }] : []),
@@ -9162,6 +9252,17 @@ function talentScreen(): HTMLElement {
     // What's left while the allowance is open; after it (or in a game without one), the room to hire (Parking lot 70).
     // Said once above the table as a figure; how it works is in the help card (D208).
     const said = al ? h('p', { class: 'ledger-line', id: 'allowance-left' }, allowanceLine(al.left, allowanceUntil!)) : room ? h('p', { class: 'ledger-line', id: 'room-to-hire' }, roomLine(room)) : null;
+    if (market && office) {
+      const stretch = stretchLine(market.stretch, market.offices[market.stretch.officeId ?? ''] ?? null);
+      const changes = sinceLastWeek(market, nameOf);
+      const tip = worthALook(office);
+      const missed = missedSigning?.week === office.calendar.week ? missedSigning.text : null;
+      body = h('div', { class: 'stack', style: 'gap: 6px; min-width: 0' },
+        stretch ? h('p', { id: 'market-stretch', class: 'ledger-line' }, stretch) : null,
+        changes ? h('p', { id: 'market-changes', class: 'note' }, changes) : null,
+        missed ? h('p', { id: 'market-missed', class: 'warn' }, missed) : null,
+        tip && !namesFor(moves, 'hire').includes(tip) ? h('p', { id: 'market-pick' }, h('b', {}, "Booker’s pick"), ' · ', nameOf(tip)) : null, body);
+    }
     if (said) body = h('div', { class: 'stack' }, said, body);
   } else {
     body = h('div', { class: 'locked-tab' }, ic('lock', 18), h('p', {}, 'Other promotions\' rosters will show here once your scouts cover the neighbouring territories.'), h('p', { class: 'note' }, `For now ${profile().shortName} is the only promotion on ${profile().circuitName}.`));
@@ -9175,7 +9276,7 @@ function talentScreen(): HTMLElement {
     });
     else keepRosterFocus(el);
   } },
-    h('div', { class: 'screen-head' }, h('h2', { id: 'talent-title' }, 'Talent'), helpCard('talent-help', 'How talent works', [...talentHelp({ pointLimit: office?.pointLimit, allowanceUntil, room: !!room, turn: { start: C.TURN_START_SHARE, ramp: C.TURN_RAMP_WEEKS, cooldown: C.TURN_COOLDOWN_WEEKS } }), ...(game?.world.career?.openingPay ? [TRADE_HELP] : []), ...(rows?.some((x) => x.r.deal) ? [RAISE_HELP] : [])])),
+    h('div', { class: 'screen-head' }, h('h2', { id: 'talent-title' }, 'Talent'), helpCard('talent-help', 'How talent works', [...talentHelp({ market: !!market, pointLimit: office?.pointLimit, allowanceUntil, room: !!room, turn: { start: C.TURN_START_SHARE, ramp: C.TURN_RAMP_WEEKS, cooldown: C.TURN_COOLDOWN_WEEKS } }), ...(game?.world.career?.openingPay ? [TRADE_HELP] : []), ...(rows?.some((x) => x.r.deal) ? [RAISE_HELP] : [])])),
     h('div', { class: 'tabs talent-tabs', role: 'tablist' }, tab('roster', 'Your roster', rows?.length ?? null), tab('free', 'Free agents', pool.length), tab('other', 'Other promotions', null, true)),
     d && o ? h('p', { class: 'talent-week', id: 'talent-week' }, h('b', {}, moves && base && !samePicks(moves, base) ? 'For review: ' : 'This week: '), `${talentMoves(o) || 'no roster changes'}.`,
       ((advice) => advice ? [' ', h('span', { class: 'note', id: 'talent-week-advice' }, advice)] : null)(officeTalentAdvice(d.proposal, o, nameOf)))
@@ -15754,7 +15855,12 @@ function whoByName(name: string): Child {
 }
 function idByName(name: string): string | null {
   for (const [id, n] of viewNames) if (n === name) return id;
-  for (const x of Object.values(game!.world.wrestlers)) if ((x.ringName ?? x.name) === name) return x.id;
+  const w = game!.world;
+  for (const x of Object.values(w.wrestlers)) if ((x.ringName ?? x.name) === name) return x.id;
+  if (w.outside) {
+    for (const p of w.pastProspects) if ((p.wrestler.ringName ?? p.wrestler.name) === name) return p.character.id;
+    for (const p of w.outside.cast) if (p.listed && (p.wrestler.ringName ?? p.wrestler.name) === name) return p.id;
+  }
   return null;
 }
 const ledgerStars = (xs: Array<number | null>): string => {
