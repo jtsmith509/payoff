@@ -6354,7 +6354,7 @@ A station review with no counting shows is an early look. In the deciding week t
 - There is no new stop. The existing plan and booking checks still decide when the week can run. Play ahead keeps its own choices because they can replace the pending cards.
 - *Checks:* unit `week-list` and browser 1110 (phone touch, keyboard and three levels), 1111 (all categories in one save through approval and Run), 1112 (Undo and a staff week).
 
-**I453 (2026-12-23). Give each promotion its own opening papers (Version 320, BACKLOG 129, Q61).** Presentation only. The engine's choice of reactions to print changes. The simulation, random draws, version and world hashes stay the same.
+**I453 (2026-12-23). Give each promotion its own opening papers (Version 320, BACKLOG 129, Q61).** Page only. The report filters unexplained reactions. The engine, its historical measures, random draws and world hashes stay the same.
 
 - The Courier keeps its stop and 52-week rest rules. Each career chooses among fresh, true columns at that stop by seed, week and town. Rebuilds restore the printed choices. One optional date, `briefFrom`, keeps earlier editions in their original wording.
 - In each story, booker's note or ringside item, bill a name once. Shorten later mentions unless the surname is shared on the card. The banner counts, as does the pairing over the ringside line.
