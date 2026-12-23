@@ -125,7 +125,8 @@ The release owner edits this table. Everyone else reads it.
 | [Q8 · The last six finish views in ink](queue/Q8-finish-views.md) (BACKLOG 110) | 282 | I415 | 820–829 |
 | [Q9 · Stop the writing repeating itself](queue/Q9-no-repeats.md) (BACKLOG 129) | 283 | I416 | 830–839 |
 | [Q10 · Inked heads in the finish pictures](queue/Q10-finish-heads.md) (BACKLOG 126) | 284 | I417 | 840–849 |
-| Next free | 285 | I418 | 850 onward |
+| [Towns with tastes](superpowers/specs/2026-12-23-town-tastes-design.md) (BACKLOG 123 step 6, Review 23) | 285 | I418 | 850–879 |
+| Next free | 286 | I419 | 880 onward |
 
 ## Shared files
 
