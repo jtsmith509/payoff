@@ -67,3 +67,24 @@ it('misses a renamed, turned, replaced or mutable character and a changed seed',
   home(mutable);
   expect(profile).toHaveBeenCalledTimes(7);
 });
+
+it('uses exactly the displayed midpoint at booked minutes and skips the rest of the forecast', async () => {
+  const forecast = await import('../src/ai/forecast');
+  const full = vi.spyOn(forecast, 'boutForecast');
+  let calls = 0;
+  const world = opening();
+  tick(world, { constants: c, hooks: { ...DEFAULT_HOOKS, bookCards(input) {
+    const cards = DEFAULT_HOOKS.bookCards(input);
+    const { view } = input;
+    const main = cards.loop.matches.at(-1)!;
+    for (const kind of ['loop', 'big', 'tentpole'] as const) for (const minutes of [4, 17, 45]) {
+      const bout = { kind, wrestlers: main.wrestlers, label: 'main' as const, minutes, matchCount: 6, bout: main };
+      expect(forecast.boutMidpoint(view, bout, c)!.mid).toBe(forecast.boutForecast(view, bout, c)!.stars.mid);
+      expect(forecast.boutMidpoint(view, { ...bout, wrestlers: [main.wrestlers[0], 'absent'] }, c)).toBeNull();
+    }
+    calls = full.mock.calls.length;
+    return cards;
+  } } });
+  expect(calls).toBeGreaterThan(0);
+  expect(full).toHaveBeenCalledTimes(calls);
+});

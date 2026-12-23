@@ -1,5 +1,5 @@
 import type { Constants } from '@payoff/constants';
-import { boutForecast } from '../ai/forecast';
+import { boutMidpoint } from '../ai/forecast';
 import type { BookerView } from '../ai/view';
 import { starPowerGain } from '../dev/ratings';
 import { occasionLift } from '../econ/event';
@@ -76,10 +76,10 @@ export function walkMatches(ctx: WalkWeek, c: Constants) {
     const heat = frozen.relationships.get(key)?.heat ?? 1;
     const ev = frozen.eventBudget;
     const occasion = kind === 'tentpole' && ev?.year === year ? occasionLift(ev.production / 100, c) : 1;
-    const forecast = boutForecast(view, { kind, wrestlers: match.wrestlers, label, matchCount, shares, minutes: match.minutes,
+    const forecast = boutMidpoint(view, { kind, wrestlers: match.wrestlers, label, matchCount, shares, minutes: match.minutes,
       productionDial: frozen.dials.production, occasion, paced: pacedMatch(match, frozen.finishes), blowoff: match.blowoff === true, bout: match }, c);
     // Under the night's rules (I411) a night swings wider, so less of each surprise may count (NIGHT.SURPRISE_SHARE).
-    const surprise = (forecast && outcome.starsRaw !== null ? outcome.starsRaw - forecast.stars.mid : 0) * (view.nightRules ? NIGHT.SURPRISE_SHARE : 1);
+    const surprise = (forecast !== null && outcome.starsRaw !== null ? outcome.starsRaw - forecast.mid : 0) * (view.nightRules ? NIGHT.SURPRISE_SHARE : 1);
     const winner = outcome.winnerId, loser = winner === a ? b : a;
     const perf = (id: string) => outcome.perf?.[id] ?? 0;
     const sp = (id: string) => frozen.wrestlers[id]!.starPower;
