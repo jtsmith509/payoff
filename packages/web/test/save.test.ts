@@ -16,6 +16,15 @@ const cardsVal = { loop: { id: 'c1', kind: 'loop', matches: [{ id: 'm1', wrestle
 const whole = () => JSON.parse(JSON.stringify({ v: 2, engine: ENGINE_VERSION, world, scenario, answers: {}, answersWeek: world.week + 1, reports: [report], verdict: null, draft: null }));
 
 describe('checking a save', () => {
+  it('keeps a first Office reading, and leaves an older or damaged comparison for the next Office to start', () => {
+    const s = whole();
+    expect(checkSave(s, id)).not.toHaveProperty('openings');
+    const first = { week: scenario.startWeek, star: 604, age: 32, ring: 8, talk: 6, look: 7, pay: 7800 };
+    s.openings = { files: { C0001: first }, towns: { 'T-A': { week: scenario.startWeek, popularity: 40 } } };
+    expect(checkSave(s, id)).toHaveProperty('openings', s.openings);
+    first.week = world.week + 2;
+    expect(checkSave(s, id)).not.toHaveProperty('openings');
+  });
   it('loads weeks with or without roster notices and checks the notices on a new report', () => {
     const r = whole();
     const rosterEvents = [{ id: 'C0008', kind: 'release' }];
