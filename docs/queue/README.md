@@ -18,9 +18,13 @@ Each lane works from the top.
 | [Q11 · The booker says one thing at a time](Q11-one-booker.md) | Build | `queue/q11-one-booker` | 286 · I419 · 880–889 |
 | [Q3 · Download the wall poster](Q3-poster-download.md) | Build | `queue/q3-poster-download` | 281 · I414 · 800–819 |
 | [Q12 · Keyboard play in a short window](Q12-keyboard-short-window.md) | Build | `queue/q12-keyboard-short` | 287 · I420 · 890–899 |
-| [Q13 · When the same two meet again](Q13-second-meeting.md) | Test | `queue/q13-second-meeting` | None |
-| [Q6 · Can a good early match steal the show?](Q6-early-match.md) | Test | `queue/q6-early-match` | None |
-| [Q7 · How different are two wrestlers?](Q7-character-distance.md) | Test | `queue/q7-character-distance` | None |
+| [Q15 · What this town saw last time](Q15-last-time-here.md) | Build | `queue/q15-last-time-here` | 289 · I422 · 910–919 |
+| [Q17 · Forty lives and forty stories](Q17-new-writing.md) | Build | `queue/q17-new-writing` | 291 · I424 · 930–939 |
+| [Q16 · Run Classic week again](Q16-classic-retry.md) | Build | `queue/q16-classic-retry` | 290 · I423 · 920–929 |
+| [Q18 · Does a territory play the same on every machine?](Q18-same-everywhere.md) | Test | `queue/q18-same-everywhere` | None |
+| [Q20 · What could the results page tell you?](Q20-what-worked.md) | Test | `queue/q20-what-worked` | None |
+| [Q19 · Check the opener's share on fresh territories](Q19-opener-share.md) | Test | `queue/q19-opener-share` | None |
+| [Q14 · Paint the five halls and the big night](Q14-five-halls.md) | Art | `queue/q14-five-halls` | 288 · I421 · 900–909 |
 | [Q10 · Inked heads in the finish pictures](Q10-finish-heads.md) | Art | `queue/q10-finish-heads` | 284 · I417 · 840–849 |
 | [Q8 · The last six finish views in ink](Q8-finish-views.md) | Art | `queue/q8-finish-views` | 282 · I415 · 820–829 |
 
@@ -42,7 +46,8 @@ Each lane works from the top.
 3. Claim it. In your own worktree, run `git switch --detach origin/main` (or the branch you're starting from) and `pnpm install --frozen-lockfile`. Stay on that detached HEAD, so two worktrees never fight over a branch. Add `docs/queue/reports/QN.md` with `State: working`, commit it and push with `git push origin HEAD:refs/heads/queue/...`. If a push is refused, fetch and return to step 2. Never force it.
 4. Do the work in the brief.
 5. Set `State: ready`, finish the report, push, and take the next job in the same run.
-6. With nothing free, end the run with one line.
+6. **A Build run with nothing free in its own lane takes the first free Art job.** It follows the same steps. If an Art run already has that job, try the next one. No other lane crosses over.
+7. With nothing free after that, end the run with one line.
 
 **Where to start from.** Use `origin/main` unless the brief says otherwise. Build jobs share files, so a Build job starts from the newest Build branch in this list that says `ready` and isn't in `main` yet. Write the starting commit in the report.
 

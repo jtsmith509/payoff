@@ -2,6 +2,8 @@
 
 Every development idea not yet built lives here, in one list. Each entry has a status line (raised, designed or partly built) and a pointer to its plan, report or decision where one exists. An idea leaves the lot only when the owner picks it up or drops it; built items move to **Shipped** at the bottom. Open items are split into **Short term** and **Long term**, each in number order, with the Talent follow-ups at the end of Long term; **Shipped** follows, also in number order. This file was formerly the backlog, and its entry numbers are kept, so old references ("backlog 57") still resolve.
 
+**December 23 notes** — The owner raised 130 (a results page you can act on) and 131 (rival promotions, more towns, and a different map in every world), and flagged the old art now in 124.
+
 **December 22 notes** — The owner raised 120–126: storylines for every feature, the draft and the cast, the sameness of play, an outside art review and a character generator, and heads that match the bodies.
 
 **December 18 playtest** — See items 101–115 below and the [proposed release order](superpowers/plans/2026-12-18-playtest-releases.md). The sound review belongs to 89 and 100.
@@ -1297,7 +1299,11 @@ Where each feature stands at Version 268:
 - **New Game.** The Road to December banner looks like pixel art beside paintings. Its ARENA sign is cropped at the top, and its title sits over the bright marquee. Give every banner a dark scrim behind its title, and replace this one with a painted arena exterior.
 - **Home.** The MON–FRI · 5 TOWNS road picture looks soft beside sharp type and sharp road markings. Its green road sign is blank: paint period lettering on it or show the week's route there. On a fresh load the picture flashes an empty rectangle, and the matchup cards show flat cartoon portraits before the halftone portraits arrive. Preload them, or fade in from a plain placeholder.
 
-**Open:** The road and first stop (I405) and the [loading flashes](../design/picture-flashes/README.md) on Home and through play (I408) are done. No wrestler in the portrait pool or building on the five-town circuit has only flat art. The small venue icons on results are still drawings. A missing assignment, a failed file or a standalone page without its folders can still use the drawing. The opening, match, title and New Game notes above remain for review. List every picture the game shows with its style (painted, inked, or earlier flat art) and mark which need replacing under D238. Count the road and its December variant as painted. See 92, 101, 110, 112 and 113.
+**Open:** The road and first stop (I405) and the [loading flashes](../design/picture-flashes/README.md) on Home and through play (I408) are done. No wrestler in the portrait pool has only flat art. The small venue icons on results are still drawings. A missing assignment, a failed file or a standalone page without its folders can still use the drawing.
+
+**Still old art** (the owner, 2026-12-23, from every hall's page and from Home in a big show week): the five halls, the small hall on New Game and the inside of the arena are earlier flat drawings. An earlier note here said no building had only flat art, which was wrong. [Q14](queue/Q14-five-halls.md) repaints them (Version 288, I421). The small venue icons on results come after the results page is redesigned (130).
+
+The opening, match, title and New Game notes above remain for review. List every picture the game shows with its style (painted, inked, or earlier flat art) and mark which need replacing under D238. Count the road and its December variant as painted. See 92, 101, 110, 112 and 113.
 
 ### 126. Heads that match the bodies in the match pictures (raised 2026-12-22)
 
@@ -1345,7 +1351,21 @@ The owner's playtest: "it is clear that we need a lot of help writing. Our stori
 
 **How many:** measured on Q9's branch. In 60 opening pools of 28, a style never had more than 15 brawlers, 9 of any other style or 6 masks. The set covers that without a repeat, plus two bios for newcomers in each unmasked style. Over 832 booker weeks, 47% of road stories were steals and 45% disqualifications. In 60% the same two had headlined the week before. The full set has 33 steals, 30 disqualifications, 19 clean wins and 8 draws, and picking the true one that has waited longest should bring each back about once a year.
 
-**Open:** the writing, then an edit, then a job for Codex to add it. Later voices for the paper are in 117 (Reviews 32 and 40).
+**So far** (2026-12-23): Batches 1 and 2 of both are edited and kept, [forty bios](writing/BIOS.txt) and [forty stories](writing/COURIER.txt). [Q17](queue/Q17-new-writing.md) puts them in the game (Version 291, I424). [A third brief](writing/HALLS-AND-JOBS-BRIEF.md) covers the five halls' write-ups, which the owner flagged, and the twenty new trades that [the character study](CHARACTER-DISTANCE-REPORT.md) says would halve the near-twins.
+
+**Open:** twenty more bios, forty more stories, the halls and the trades. Later voices for the paper are in 117 (Reviews 32 and 40).
+
+### 130. A results page you can act on (raised 2026-12-23)
+
+**Status:** raised. The design is under way with the owner.
+
+The owner, on the page after a week is run: "This page, especially its layout, and especially its art placement, need review. It also needs to be more practical, about what worked, what didn't, and why, so its actionable."
+
+- [Q20](queue/Q20-what-worked.md) measures which causes the game can honestly name, and which are big enough to be worth a line.
+- [Q15](queue/Q15-last-time-here.md) adds what each town saw last time, inside the rows the page has now.
+- See 24 and 117 (Reviews 19, 24, 29 and 30) for earlier requests along the same lines, and 124 for the art.
+
+**Open:** the design.
 
 ## Long term
 
@@ -2105,6 +2125,28 @@ Rules to start from:
 - **Specialists in other eras and promotions:** the talent mix by scenario is a design choice for each era as it's authored.
 - **Watch the elite tentpole 5★ rate:** after the speaker's promo (I194) it reads 10.1%, at the floor of its 10–25% target. Most of the drop is run-to-run swing, but read it again once step 3's specialists land.
 - **Opening note (built, I283):** the year from scratch opens on the booker's short note; the cold start, feuds and finish flavor moved to the price, the Feuds page and booking. Apply the same rule (explanation where it changes a decision, flavor where it marks a consequence) to the other scenarios' takeovers as they're revisited.
+
+### 131. Rival promotions, more towns, and a different map in every world (raised 2026-12-23)
+
+**Status:** raised. Needs the owner's design before anything is built.
+
+The owner wants a second circuit, or a circuit that varies from world to world by having more towns than it needs. They also expect the game to need a rival promotion, or several. The two are one idea: once a rival exists, the player can choose to run it, and today's circuit becomes the competition. Then towns can be mixed and matched between worlds, "so each world is truly unique."
+
+**How the parts fit:**
+1. **A pool of towns.** More towns than one circuit uses, each with a hall, a size, a night, a temper and a page. A world deals out which ones are on your road.
+2. **A rival with its own office.** It has its own towns, roster, booker and money, and runs shows every week whether or not you're looking. You meet it when it bids for a wrestler, runs a town near yours, or takes a Saturday you wanted.
+3. **Either side of the map.** Any promotion the game can run can be played, with the others run by the computer.
+4. **A different map each time.** Which towns, which promotions, who holds which town and who already hates whom.
+
+**What it builds on:**
+- [Towns with tastes](superpowers/specs/2026-12-23-town-tastes-design.md) (123, step 6) already deals each town a different love and hate in every world.
+- The computer's offices already book, hire and price for themselves, because every test season is played that way.
+- Television Bids and Three Saturdays each add a sixth town for one story.
+- "A second circuit with one difference" in 53 and the wider talent market in 88 are smaller versions of parts 1 and 2.
+
+**To settle first:** what a rival does to you in the first ten weeks; whether you can take a town from it or lose one; how much of its business you can see on each difficulty; and how a phone shows two circuits. Several offices also make each week slower to run, so measure that before designing the screens.
+
+**A sensible first step:** one extra town per world, drawn from a pool of eight, on today's single circuit. It proves the pool, the art and the pages without needing a rival.
 
 ## Shipped
 

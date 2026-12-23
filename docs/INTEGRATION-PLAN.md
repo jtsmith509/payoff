@@ -128,7 +128,11 @@ The release owner edits this table. Everyone else reads it.
 | [Towns with tastes](superpowers/plans/2026-12-23-town-tastes.md) (BACKLOG 123 step 6, Review 23) | 285 | I418 | 850–879 |
 | [Q11 · The booker says one thing at a time](queue/Q11-one-booker.md) (BACKLOG 78, 91) | 286 | I419 | 880–889 |
 | [Q12 · Keyboard play in a short window](queue/Q12-keyboard-short-window.md) (BACKLOG 61) | 287 | I420 | 890–899 |
-| Next free | 288 | I421 | 900 onward |
+| [Q14 · Paint the five halls and the big night](queue/Q14-five-halls.md) (BACKLOG 124) | 288 | I421 | 900–909 |
+| [Q15 · What this town saw last time](queue/Q15-last-time-here.md) (BACKLOG 123) | 289 | I422 | 910–919 |
+| [Q16 · Run Classic week again](queue/Q16-classic-retry.md) (BACKLOG 31) | 290 | I423 | 920–929 |
+| [Q17 · Forty lives and forty stories](queue/Q17-new-writing.md) (BACKLOG 129) | 291 | I424 | 930–939 |
+| Next free | 292 | I425 | 940 onward |
 
 ## Shared files
 
