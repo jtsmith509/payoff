@@ -194,3 +194,53 @@ it('carries firing penalties into the next outside deal', () => {
     starPower: record.starPower, doBusiness: record.doBusiness,
   });
 });
+
+it('keeps the last local read for 104 weeks away and never loses a former employee’s file', () => {
+  const initial = career(2);
+  const [first, second] = initial.talentPool;
+  const id = first!.id, other = second!.id, owner = initial.promotion!.staff.owner.id;
+  // Both go elsewhere in week 1. The second has worked here before.
+  const pool = initial.talentPool.map(e => e.id === id || e.id === other ? { ...e,
+    listing: { why: 'between' as const, until: 1, ...(e.id === other ? {
+      yours: { how: 'released' as const, week: 0, signed: 1 },
+    } : {}) } } : e);
+  const away = run({ ...initial, talentPool: pool }).world;
+  const rel = initial.relationships[0]!;
+  const old = [id, other].map(a => ({ ...rel, a, b: owner, key: a + '|' + owner }));
+  const has = (w: World, target: string) => w.estimates.some(x => x.key.includes('|' + target + '|'));
+  // Simulate longer renewals. A new deal must not reset the last local encounter.
+  const idle = { ...away, week: 103, pastRelationships: old, outside: { ...away.outside!,
+    stretch: { ...away.outside!.stretch, until: 130 },
+    cast: away.outside!.cast.map(p => ({ ...p, since: 99, until: 120 })) } };
+  const before = run(idle).world, after = run(before).world;
+  expect(has(before, id)).toBe(true);
+  expect(has(after, id)).toBe(false);
+  expect(has(after, other)).toBe(true);
+  expect(after.pastRelationships.filter(r => r.a === id || r.a === other)).toEqual([old[1]]);
+});
+
+it('retains a former employee’s estimates even after a permanent market exit', () => {
+  const initial = career(3), id = initial.promotion!.roster.at(-1)!;
+  const released = run(initial, null, id).world;
+  const p = released.outside!.cast.find(x => x.id === id)!;
+  const out = run({ ...released, week: 14, outside: { ...released.outside!, cast: [
+    { ...p, until: 15, wrestler: { ...p.wrestler, longevity: 0 } },
+  ], stretch: { ...released.outside!.stretch, until: 18 } } }).world;
+  expect(out.outside!.cast.some(x => x.id === id)).toBe(false);
+  expect(out.estimates.some(x => x.key.includes('|' + id + '|'))).toBe(true);
+});
+
+it('uses the outside schedule without opening an idle file every week', () => {
+  const w = career(1);
+  const person = w.outside!.cast[0]!;
+  let reads = 0;
+  const idle = Object.freeze({ ...person,
+    get until() { reads++; return 12; },
+    get wrestler() { reads++; return person.wrestler; },
+    get character() { reads++; return person.character; },
+  });
+  const first = run({ ...w, outside: { ...w.outside!, cast: [idle] } }).world;
+  reads = 0;
+  expect(run(first).world.outside!.cast[0]).toBe(idle);
+  expect(reads).toBe(0);
+});

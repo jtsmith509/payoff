@@ -39,7 +39,7 @@ import type { EventType, LedgerAccount, LedgerEntry, SimEvent } from './events';
 import type { FrozenWeek, SimHooks } from './hooks';
 import { DecisionRejected } from './errors';
 import { scoreboard } from '../score/method-b';
-import { LIVING, marketWeek, outsideDeal, stayWeeks, territoryPull } from './market';
+import { appointment, LIVING, marketWeek, outsideDeal, stayWeeks, territoryPull } from './market';
 import { faceFor } from '../gen/faces';
 import { departureProbability, drawArrivals, generateProspect, poissonFromUniform } from './talent';
 import { drawName, drawWomanName } from '../gen/names';
@@ -207,6 +207,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   let outside = world.career?.market ? world.outside : undefined;
   let pastRelationships = world.pastRelationships;
   const unlisted = new Set<string>();
+  const unsignedExits = new Set<string>();
   const sendAway = (id: string, how: 'released' | 'left', office?: string) => {
     if (!outside || w(id).attraction?.deal) return;
     const p = outsideDeal({ character: characters[id]!, wrestler: w(id) }, how, world.identity.seed, cal.week, world.contacts, office);
@@ -332,11 +333,11 @@ export function tick(world: World, ctx: TickContext): TickResult {
    */
   const billedNames = (): Set<string> => new Set([
     ...[...Object.values(world.wrestlers), ...Object.values(wrestlers)].map((x) => x.ringName ?? x.name),
-    ...(outside?.cast.map(p => p.wrestler.ringName ?? p.character.name) ?? []),
+    ...(outside?.cast.map(p => appointment(p).billed) ?? []),
     ...(world.divisions || outside ? world.pastProspects.map((pp) => pp.wrestler.ringName ?? pp.wrestler.name) : []),
   ]);
   const legalNames = () => new Set([...Object.values(characters).map(ch => ch.name), ...world.pastProspects.map(pp => pp.character.name),
-    ...(outside ? [...outside.cast.map(p => p.character.name), ...contacts.map(x => x.name)] : [])]);
+    ...(outside ? [...outside.cast.map(p => appointment(p).name), ...contacts.map(x => x.name)] : [])]);
   const arrivals = outside ? {
     school: poissonFromUniform(LIVING.ARRIVALS.school, rng.talent.nextFloat()),
     other: poissonFromUniform(LIVING.ARRIVALS.other, rng.talent.nextFloat()),
@@ -401,7 +402,10 @@ export function tick(world: World, ctx: TickContext): TickResult {
     const wearing = new Set<string>(), worn = new Map<string, 'around' | 'finished'>();
     for (const pp of world.pastProspects) if (pp.wrestler.face) worn.set(pp.wrestler.face, 'finished');
     for (const old of Object.values(world.wrestlers)) if (old.face) worn.set(old.face, 'finished');
-    for (const p of outside.cast) if (p.wrestler.face) worn.set(p.wrestler.face, 'around');
+    for (const p of outside.cast) {
+      const { face } = appointment(p);
+      if (face) worn.set(face, 'around');
+    }
     for (const id of [...roster, ...talentPool.map(e => e.id)]) {
       const face = w(id).face;
       if (face) { wearing.add(face); worn.set(face, 'around'); }
@@ -416,6 +420,11 @@ export function tick(world: World, ctx: TickContext): TickResult {
       pull: territoryPull(world.history.flatMap(h => h.shows.filter(s => s.kind === 'loop').map(s => s.gate)), promo0.prestige),
       contacts, nextSeq: nextCharacterSeq, c, ...(week % LIVING.QUARTER === 0 ? { names: legalNames(), billed: billedNames() } : {}) });
     outside = result.market;
+    if (result.expired.length) {
+      const expired = new Set(result.expired);
+      book.forget(expired);
+      pastRelationships = Object.freeze(pastRelationships.filter(r => !expired.has(r.a) && !expired.has(r.b)));
+    }
     marketExits = { retired: result.retired, dropped: result.out.length - result.retired };
     nextCharacterSeq = result.nextSeq;
     const offices = Object.fromEntries(contacts.map(x => [x.id, x.office]));
@@ -433,6 +442,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     talentPool = talentPool.filter(e => !result.gone.some(x => x.id === e.id));
     for (const p of result.out) {
       gone.add(p.id);
+      if (!p.yours) unsignedExits.add(p.id);
       if (p.listed && !p.yours) pastProspects.push(deepFreeze({ character: p.character,
         wrestler: { ...p.wrestler, status: 'unsigned' as const }, arrivedWeek: p.since, leftWeek: week }));
     }
@@ -458,7 +468,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
           const officeId = stretch.kind === 'thin' ? stretch.officeId! : contacts[Math.floor(r.nextFloat() * contacts.length)]!.id;
           const [lo, hi] = LIVING.ELSEWHERE;
           const until = week + lo + Math.floor(r.nextFloat() * (hi - lo + 1));
-          outside = { ...outside, cast: [...outside.cast, { id: e.id, character, wrestler: x, officeId, since: week, until }] };
+          outside = { ...outside, cast: [...outside.cast, { id: e.id, character, wrestler: x, officeId, since: week, until, forgetAt: week + LIVING.REMEMBER }] };
           delete editCharacters()[e.id];
           delete wrestlers[e.id];
           continue;
@@ -1893,11 +1903,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
   // Estimates (§1.6): every observer saw this week's matches.
   book.observe(appearances);
   // Forget estimates of anyone who left the territory this week (retired, departed, released, unsigned) [override O75].
-  if (outside) {
-    const forgotten = new Set(gone);
-    for (const p of outside.cast) forgotten.delete(p.id);
-    book.forget(forgotten);
-  } else book.forget(gone);
+  // The living office keeps a former employee's full history, even after retirement.
+  book.forget(outside ? unsignedExits : gone);
   // Buzz, then popularity, each town once (spec §5.4, §5.8; brief §3a). A town without a show only decays.
   const townSummaries: TownWeekSummary[] = [];
   const towns: Town[] = world.towns.map((t) => {

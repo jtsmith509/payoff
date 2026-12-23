@@ -17,7 +17,7 @@ import { generateProspect } from './talent';
 
 export const LIVING = {
   CAST: 56, MOST: 70, LIST_LIMIT: 20, FIRST_DEAL: [3, 52], ELSEWHERE: [8, 25], AFTER_LIST: [13, 42],
-  STAY: [3, 10], BACK_AFTER: 12, SWING: 90, YOUNG: 28, OLD: 37, LEAN_YOUNG: 20, LEAN_OLD: -75,
+  STAY: [3, 10], BACK_AFTER: 12, REMEMBER: 104, SWING: 90, YOUNG: 28, OLD: 37, LEAN_YOUNG: 20, LEAN_OLD: -75,
   TOP: 900, STRETCH: [8, 16], ARRIVALS: { school: 0.25, other: 0.15 }, QUARTER: 13,
   BASE_GATE: 2000, GATE_REF: 2200, PRESTIGE_REF: 2000, PREMIUM: 0.25, POWER_REF: 450,
   SHAPE: 1.2, SLOPE: 5, FLOOR: 0.05, INTERCEPT: 0.7, THIN: 1.2,
@@ -33,6 +33,8 @@ export interface OutsideWrestler {
   readonly until: number;
   readonly fading?: true;
   readonly listed?: true;
+  /** A renewed outside deal changes since, but not the last week the territory saw a prospect. */
+  readonly forgetAt?: number;
   readonly yours?: { readonly week: number; readonly how: 'released' | 'left'; readonly signed: number };
 }
 export type StretchCause = 'hall' | 'television_lost' | 'cuts' | 'television' | 'town' | 'hot';
@@ -47,6 +49,19 @@ export interface OutsideMarket {
   readonly cast: readonly OutsideWrestler[];
   readonly stretch: Stretch;
   readonly last?: { readonly name: string; readonly officeId: string; readonly week: number };
+}
+
+// Keep the calendar and reserved names apart from the full file. Only immutable records
+// can reuse an entry. A renewal or a move creates a new record, and reloading rebuilds it.
+type Appointment = { due: number; officeId: string; name: string; billed: string; face?: string };
+const appointments = new WeakMap<OutsideWrestler, Appointment>();
+export function appointment(p: OutsideWrestler): Readonly<Appointment> {
+  const hit = appointments.get(p);
+  if (hit) return hit;
+  const entry = Object.freeze({ due: Math.min(p.until, p.forgetAt ?? p.until), officeId: p.officeId,
+    name: p.character.name, billed: p.wrestler.ringName ?? p.character.name, face: p.wrestler.face });
+  if (Object.isFrozen(p)) appointments.set(p, entry);
+  return entry;
 }
 
 const stream = (seed: number, key: string) => new RngStream(seedKeyedStream(seed, 'market', key));
@@ -113,6 +128,7 @@ export function topUp(people: readonly OutsideWrestler[], seed: number, week: nu
   contacts: readonly OutsideContact[], taken: ReadonlySet<string>, used: ReadonlySet<string>) {
   const dropped = [...people].sort((a, b) => a.wrestler.starPower - b.wrestler.starPower).slice(0, Math.max(0, people.length - LIVING.MOST));
   const cast = people.filter(x => !dropped.includes(x));
+  if (cast.length >= LIVING.CAST) return { cast, dropped, nextSeq };
   const names = new Set([...taken, ...people.map(p => p.character.name), ...contacts.map(x => x.name)]);
   const billed = new Set([...used, ...people.map(p => p.wrestler.ringName ?? p.character.name)]);
   for (let i = 0; cast.length < LIVING.CAST; i++) {
@@ -158,6 +174,7 @@ export interface MarketWeek {
   gone: readonly { id: string; name: string; officeId: string }[];
   out: readonly OutsideWrestler[];
   retired: number;
+  expired: readonly string[];
   started?: Stretch;
   nextSeq: number;
 }
@@ -213,6 +230,7 @@ export function marketWeek(i: MarketWeekInput): MarketWeek {
   const office = (rng: RngStream) => stretch.kind === 'thin' ? stretch.officeId! : pick(rng, contacts).id;
   const cast: OutsideWrestler[] = [], out: OutsideWrestler[] = [];
   const joined: MarketWeek['joined'][number][] = [], gone: MarketWeek['gone'][number][] = [];
+  const expired: string[] = [];
   const wearing = new Set(i.wearing);
   let last = i.market.last;
   for (const e of i.pool) {
@@ -222,12 +240,20 @@ export function marketWeek(i: MarketWeekInput): MarketWeek {
     const officeId = office(rng), name = p.wrestler.ringName ?? p.character.name;
     if (p.wrestler.face) wearing.delete(p.wrestler.face);
     cast.push({ ...p, id: e.id, officeId, listed: true, since: week, until: week + span(rng, LIVING.AFTER_LIST),
-      ...(e.listing?.yours ? { yours: e.listing.yours } : {}) });
+      ...(e.listing?.yours ? { yours: e.listing.yours } : { forgetAt: week + LIVING.REMEMBER }) });
     gone.push({ id: e.id, name, officeId });
     last = { name, officeId, week };
   }
   for (let p of i.market.cast) {
-    if (started?.kind === 'rich' && started.officeId === p.officeId) {
+    const date = appointment(p);
+    const cuts = started?.kind === 'rich' && started.officeId === date.officeId;
+    if (!cuts && date.due > week) { cast.push(p); continue; }
+    if (!p.yours && p.forgetAt !== undefined && week >= p.forgetAt) {
+      expired.push(p.id);
+      const { forgetAt: _deadline, ...kept } = p;
+      p = kept;
+    }
+    if (cuts) {
       const cut = stream(seed, 'cut/' + week + '/' + p.id);
       if (cut.nextFloat() < LIVING.CUT_CHANCE) {
         const earliest = p.yours ? p.yours.week + LIVING.BACK_AFTER : week;
@@ -258,5 +284,5 @@ export function marketWeek(i: MarketWeekInput): MarketWeek {
     ? topUp(cast, seed, week, i.nextSeq, contacts, i.names ?? new Set(), i.billed ?? new Set())
     : { cast, dropped: [], nextSeq: i.nextSeq };
   return { market: { cast: result.cast, stretch, ...(last ? { last } : {}) }, joined, gone,
-    retired: out.length, out: [...out, ...result.dropped], ...(started ? { started } : {}), nextSeq: result.nextSeq };
+    retired: out.length, expired, out: [...out, ...result.dropped], ...(started ? { started } : {}), nextSeq: result.nextSeq };
 }

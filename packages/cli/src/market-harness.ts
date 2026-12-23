@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { loadPinnedConstants, type Constants } from '@payoff/constants';
 import {
-  careerOpening, createDraftWorld, DEFAULT_HOOKS, draftContracts, generateDraftPool, officeDraft, tick, withTvMarket,
+  careerOpening, createDraftWorld, DEFAULT_HOOKS, draftContracts, generateDraftPool, officeDraft, tick, withTvMarket, writeMarketSave,
   worldHash, type OwnerView, type Stretch, type World,
 } from '@payoff/engine';
 import { parseSeeds, runIdentity } from './run';
@@ -45,7 +45,7 @@ function play(initial: World, count: number, c: Constants, timing?: Timing): Row
     w = step.world;
     weeks.push({ size: view.pool.length, best: Math.max(0, ...view.pool.map(p => p.starPower)), kind: view.market?.stretch.kind ?? 'ordinary' });
     if (i <= 52) profit = (step.summary.closingCash - initial.promotion!.cash) / 100;
-    if (i === 52 || i === 104) saves[i] = Buffer.byteLength(JSON.stringify(w));
+    if (i === 52 || i === 104) saves[i] = Buffer.byteLength(JSON.stringify(writeMarketSave(w, c)));
     for (const e of step.ledger) if (e.account === 'gate') gate += e.amount;
     if (w.outside && before.outside) {
       // Count first deals signed outside separately from local debuts, including arrivals when the list was full.

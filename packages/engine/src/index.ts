@@ -36,6 +36,7 @@ export * from './gen/world';
 export * from './gen/draft';
 export * from './gen/faces';
 export * from './sim/market';
+export * from './sim/market-save';
 export * from './gen/specialist';
 export * from './gen/profile';
 export * from './gen/women-ring';

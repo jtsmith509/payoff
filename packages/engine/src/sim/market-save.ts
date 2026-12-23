@@ -1,0 +1,88 @@
+import type { Constants } from '@payoff/constants';
+import { generateDraftPool } from '../gen/draft';
+import { worldHash, type World } from '../model/world';
+import { openingCast, type OutsideMarket, type OutsideWrestler } from './market';
+
+/** Only the living career has this wire format. A running world always has ordinary, complete records. */
+const fields = ['characters', 'wrestlers', 'pastProspects', 'estimates', 'relationships', 'pastRelationships'] as const;
+type Field = typeof fields[number];
+type Shape = string[];
+type Row = [number, ...unknown[]];
+type Packed = Omit<World, Field | 'outside'> & Record<Field, Row> & {
+  outside: Omit<OutsideMarket, 'cast'> & { format: 'cast-1'; shapes: Shape[]; people: [string, Row][]; hash: string };
+};
+type Header = Pick<World, 'identity' | 'contacts'>;
+type Origins = { constants: Constants; names: string; people: Map<string, Partial<OutsideWrestler>> };
+const openings = new WeakMap<World['identity'], Origins>();
+
+// Regenerate the ordinary draft and both outside pools only once per run. Names and order matter
+// when the generator redraws duplicates. A later recruit has no such baseline and is kept in full.
+function origins({ identity, contacts }: Header, c: Constants) {
+  const names = JSON.stringify(contacts.map(k => [k.id, k.name]));
+  const hit = openings.get(identity);
+  if (hit && hit.constants === c && hit.names === names) return hit.people;
+  const pool = generateDraftPool(identity, c, { recipe: 4 });
+  const { market } = openingCast(pool, contacts, pool.nextCharacterSeq, c);
+  const people = new Map<string, Partial<OutsideWrestler>>();
+  for (const character of pool.characters) {
+    const id = character.id;
+    people.set(id, { id, character, wrestler: pool.wrestlers[id] });
+  }
+  for (const p of market.cast) people.set(p.id, p);
+  if (Object.isFrozen(identity)) openings.set(identity, { constants: c, names, people });
+  return people;
+}
+
+// A shape records field order once for all similar records. [] copies the corresponding
+// seeded value. [-1, ...] is an array, [shape, ...] an object. No rounding of grades or errors.
+export function writeMarketSave(w: World, c: Constants): World | Packed {
+  if (!w.outside || w.career?.market !== 'living-v1') return w;
+  const people = origins(w, c);
+  const shapes: Shape[] = [], indices = new Map<string, number>();
+  function pack(value: unknown, base?: unknown): unknown {
+    if (base !== undefined && (base === value || (typeof value === 'object' &&
+      JSON.stringify(value) === JSON.stringify(base)))) return [];
+    if (!value || typeof value !== 'object') return value;
+    if (Array.isArray(value)) return [-1, ...value.map(x => pack(x))];
+    const entries = Object.entries(value).filter(([, v]) => v !== undefined);
+    const keys = entries.map(([key]) => key), key = JSON.stringify(keys);
+    let index = indices.get(key);
+    if (index === undefined) {
+      index = shapes.push(keys) - 1;
+      indices.set(key, index);
+    }
+    const original = base as Record<string, unknown> | undefined;
+    return [index, ...entries.map(([k, v]) => pack(v, original?.[k]))];
+  }
+  const cast: [string, Row][] = w.outside.cast.map(p => [p.id, pack(p, people.get(p.id)) as Row]);
+  const rows = Object.fromEntries(fields.map(k => [k, pack(w[k])])) as Record<Field, Row>;
+  const { cast: _cast, ...rest } = w.outside;
+  return { ...w, ...rows, outside: { ...rest, format: 'cast-1', shapes, people: cast, hash: worldHash(w) } };
+}
+
+/** Expand before validating the page's career. Refuse a different recipe or damaged data,
+ * including a platform that cannot reproduce the exact saved numbers. */
+export function readMarketSave(w: World | Packed, c: Constants): World {
+  if (!w.outside || !('format' in w.outside)) return w as World;
+  const { format, shapes, people, hash, ...rest } = w.outside;
+  if (format !== 'cast-1' || w.career?.market !== 'living-v1') throw Error('Unknown market save');
+  const original = origins(w, c);
+  function unpack(row: unknown, base?: unknown): unknown {
+    if (!Array.isArray(row)) return row;
+    if (!row.length) {
+      if (base === undefined) throw Error('Unknown market record');
+      return base;
+    }
+    const [index, ...items] = row;
+    if (index === -1) return items.map(x => unpack(x));
+    const keys = shapes[index];
+    if (!keys || keys.length !== items.length) throw Error('Incomplete market record');
+    const ref = base as Record<string, unknown> | undefined;
+    return Object.fromEntries(keys.map((key, i) => [key, unpack(items[i], ref?.[key])]));
+  }
+  const cast = people.map(([id, row]) => unpack(row, original.get(id)) as OutsideWrestler);
+  const rows = Object.fromEntries(fields.map(k => [k, unpack(w[k])])) as Pick<World, Field>;
+  const world: World = { ...w, ...rows, outside: { cast, ...rest } };
+  if (worldHash(world) !== hash) throw Error('Market save did not reproduce');
+  return world;
+}
