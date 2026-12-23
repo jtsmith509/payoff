@@ -6353,3 +6353,11 @@ A station review with no counting shows is an early look. In the deciding week t
 - The list reads the current draft or approved cards, Office terms and renewal answers. It compares the active plans and town with their last entry in the weekly log. A deferred town says next week. The road has one shared price. Saturday has its own when set. The booker gets credit for filled bouts. The last line counts unchanged towns and staff work.
 - There is no new stop. The existing plan and booking checks still decide when the week can run. Play ahead keeps its own choices because they can replace the pending cards.
 - *Checks:* unit `week-list` and browser 1110 (phone touch, keyboard and three levels), 1111 (all categories in one save through approval and Run), 1112 (Undo and a staff week).
+
+**I453 (2026-12-23). Give each promotion its own opening papers (Version 320, BACKLOG 129, Q61).** Presentation only. The engine's choice of reactions to print changes. The simulation, random draws, version and world hashes stay the same.
+
+- The Courier keeps its stop and 52-week rest rules. Each career chooses among fresh, true columns at that stop by seed, week and town. Rebuilds restore the printed choices. One optional date, `briefFrom`, keeps earlier editions in their original wording.
+- In each story, booker's note or ringside item, bill a name once. Shorten later mentions unless the surname is shared on the card. The banner counts, as does the pairing over the ringside line.
+- Each reason has nine wordings in a continuous rotation across years. The town note groups like judgments and leaves the explanation to the call when the two appear together. Report a sellout ahead of any decline. Reserve “had enough” for a smaller crowd than on the preceding visit.
+- Choose the two biggest reactions with a known cause before grouping repeated cheers. An unexplained swing still counts for Star Power.
+- *Checks.* Unit suites `courier`, `writing-seasons`, `ideas`, `styles` and `scenarios`. Browser 1230 and 1231 cover Continue, an older paper on replay, a full house and phone widths. Updated 113, 162, 687–689, 692 and 694 for the town note, abbreviated names and the silent reaction.
