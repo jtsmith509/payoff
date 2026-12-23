@@ -41,8 +41,8 @@ describe('closeLines', () => {
   it('earned: one line for each win since the promotion began; none when empty', () => {
     const win: Win = { story: 'first-champion', at: new Date(2026, 11, 17).getTime(), difficulty: 'standard', rulesVersion: 'x' };
     expect(closeLines({ name: 'X', reviews: eight, winsSince: [] }).earned).toEqual([]);
-    const e = closeLines({ name: 'X', reviews: eight, winsSince: [win], difficultyName: () => 'Normal' }).earned;
-    expect(e).toEqual(['The First Champion · won Dec. 17, 2026, Normal']);
+    const e = closeLines({ name: 'X', reviews: eight, winsSince: [win], difficultyName: () => 'Veteran level' }).earned;
+    expect(e).toEqual(['The First Champion · won Dec. 17, 2026, Veteran level']);
   });
   it('no line says his, her or him', () => {
     const win: Win = { story: 'road', at: 1, difficulty: 'hard', rulesVersion: 'x' };

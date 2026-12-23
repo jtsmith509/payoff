@@ -365,6 +365,17 @@ describe('Channel 6 in a saved run (Codex, channel-6 review)', () => {
   const id = { engine: ENGINE_VERSION, compatible: [] as string[], constantsHash: constantsHash(C), rulesetVersion: RULESET_VERSION, scenarioIds: [CHANNEL_SIX.id as string] };
   const saveOf = (rs: WeekReport[]): Save => ({ v: 2, engine: ENGINE_VERSION, world, scenario, answers: {}, answersWeek: world.week + 1, reports: rs, verdict: null, draft: null });
 
+  it('keeps all the repeat towns with the printed week and rejects a damaged list', () => {
+    const rs = compactReports(structuredClone(reports));
+    const m = rs[0]!.nights[0]!.matches[0]!;
+    m.weekly = { note: 'Millbrook has seen Malloy escape twice.', otherTowns: ['Fairview has seen Malloy escape twice.'] };
+    const loaded = checkSave(JSON.parse(saveText(saveOf(rs))), id);
+    if (typeof loaded === 'string') throw new Error(loaded);
+    expect(loaded.reports[0]!.nights[0]!.matches[0]!.weekly).toEqual(m.weekly);
+    Object.assign(m.weekly, { otherTowns: [false] });
+    expect(checkSave(JSON.parse(saveText(saveOf(rs))), id)).toMatch(/weekly/);
+  });
+
   it('keeps a weekly read in packed results and rejects a damaged estimate', () => {
     const rs = compactReports(structuredClone(reports));
     const m = rs[0]!.nights[0]!.matches[0]!;

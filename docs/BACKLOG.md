@@ -66,9 +66,9 @@ Build the game once with web technology and ship it two ways: a browser version 
 
 ### 31. Retry from the start of Classic week (raised 2026-11-30, D132)
 
-**Status:** raised — Road to December’s Replay starts the scenario again on the same territory and difficulty (I369, Version 236). The decision log exists (I140), but the finale offers no Classic-week retry. Checked 2026-12-22 on Version 278.
+**Status:** built · I423. Road to December and The Television Bids keep the finished paper and offer another try.
 
-**Open:** Offer a separate retry from the end of week 50 with the earlier decisions intact (D132 K1).
+**Open:** None.
 
 - After the Classic, alongside a full replay, restore the start of Classic week to try a different main event, finish or budget decision. With the decision log (D132 K1) this is a replay to week 50.
 
@@ -164,9 +164,9 @@ A playtest of Wrestling on Channel 6 (0.45.0): put the answers beside the decisi
 
 ### 61. Playing by keyboard in a short window (raised 2026-12-06, D190)
 
-**Status:** partly built. Only the primary action stays in the Cards' sticky bar in a short window (D191, I263). Version 249 (I382) keeps the draft's help, buttons, sorts and picks clear of the live totals at 640 × 360. See D190 and item 69.
+**Status:** built. I263 compacted the Cards bar. I382 kept the draft clear of the live totals. I420 checks focus in both directions at 640 × 360, gives Play ahead one scrolling sheet, adds Jump to card actions and pins the name at each pay figure in the narrow Roster’s Compare table. The phone’s Rows view already opens the talent file. See D190 and item 69.
 
-**Open:** Check focus on Cards and results in a short window. Keep the Play ahead sheet, the shortcut to card actions and the narrow Roster on the list below.
+**Open:** None for keyboard play. Text size, table density and a saved theme remain with item 29.
 
 - **Sticky bars that never cover focus (first):** at 640×360 the results headline sits under the Continue panel, the booking bar takes 176 of 360 pixels, and Edit buttons take focus behind the top navigation. One compact row for the primary action, the secondary actions out of the sticky area, and every focused control scrolled clear of both bars (a browser check that tabs through each screen at 640×360 and asserts it).
 - **Play ahead in a short window:** a dialog or full-width sheet when the window is short, with one scroll area and the confirmation in view.
@@ -216,7 +216,7 @@ The owner pasted an art-direction review and a second opinion on polish against 
 
 ### 78. The mobile milestone (raised 2026-12-13, from the mobile playtest of 0.65.0 · a3945f4)
 
-**Status:** partly built — "Protect the card" shipped (I316, 2026-12-13): a stray second tap no longer runs the week, the guided main event keeps the booker's stipulation and length, and Continue returns to the unfinished bout. "The first three minutes" shipped (D214, I318, 2026-12-13): every ordinary week opens on the player's call of the main event, the Office as one line, and the Courier leads with the call. Management at 360 px shipped (D227, I344, 2026-12-15): the Roster, Underpaid, Free agents and Feuds as rows on a phone, the table kept as Compare, a Sort control, a ⋯ menu for a wrestler's actions and a feud's plan as a full-width sheet. Next: fit, the booker's one voice and the next test, each designed with the owner, one at a time, before the universe (71)
+**Status:** I419 ties the badge, introduction, reason and ideas to the same call or plan on every difficulty. A draw has no winner badge. Partly built — "Protect the card" shipped (I316, 2026-12-13): a stray second tap no longer runs the week, the guided main event keeps the booker's stipulation and length, and Continue returns to the unfinished bout. "The first three minutes" shipped (D214, I318, 2026-12-13): every ordinary week opens on the player's call of the main event, the Office as one line, and the Courier leads with the call. Management at 360 px shipped (D227, I344, 2026-12-15): the Roster, Underpaid, Free agents and Feuds as rows on a phone, the table kept as Compare, a Sort control, a ⋯ menu for a wrestler's actions and a feud's plan as a full-width sheet. Next: fit, the booker's one voice and the next test, each designed with the owner, one at a time, before the universe (71)
 
 The playtest (three campaigns at 360–430 px, Chromium and WebKit with touch) found the short session good but the player's own decision hard to find and its effect unsaid. Its release plan, after the fixes above:
 
@@ -270,7 +270,7 @@ images that fade in every few seconds, that way you can build some anticipation 
 
 ### 91. After the 0.66.0 playtest: trust first, then a booker who knows the story (raised 2026-12-14)
 
-**Status:** built (proposal A); B and C approved, planned. From the owner's desktop replay of Three Saturdays (Normal, territory 2, 0.66.0 · 61bd50e), against the same run on 0.65.0. Overall 8 → 8.5; booker intelligence unchanged at 5.5. The reviewer's advice: no more wholesale redesign; refine, remove friction, make the promotion feel alive.
+**Status:** I419 names the cost of going against the advertised story, distinguishes early reviews from renewal, dates the plans and keeps the week’s headliners and settled feuds out of the bigger-spot advice. The letters use the current booker’s name. Built (proposal A); B and C approved, planned. From the owner's desktop replay of Three Saturdays (Normal, territory 2, 0.66.0 · 61bd50e), against the same run on 0.65.0. Overall 8 → 8.5; booker intelligence unchanged at 5.5. The reviewer's advice: no more wholesale redesign; refine, remove friction, make the promotion feel alive.
 
 **Trust (first):**
 - **Home's Saturday forecast is the road's.** Confirmed in code: on a big week `hubFacts` shows `cardCrowd(...).short`, the loop forecast a night at the road price, under "Saturday Night · Harbor City · 4,000 seats" (5,776–6,100 expected for a 4,000-seat hall). Show three figures: Saturday's house against its seats, the road across its towns, and the gate range at each price.
@@ -1133,7 +1133,7 @@ Give both divisions the same depth. Match generated backgrounds to age, era, exp
 
 #### Review 37. Create downloadable event posters
 
-**Status:** Accepted. Extend the Show File into a downloadable collection of event posters and wrestling memorabilia. Start with the existing printed bills, then add customisation, other keepsakes, a permanent scrapbook and voluntary sharing. Implementation is pending. See 44, 63, 76, 101, 111, D237, I202, I211, I214–I216, I265 and I324. Coordinate with Reviews 00, 01, 23, 24, 32–36 and 38.
+**Status:** the first printing shipped in Version 281 (I414). The Show File offers a public 2400 × 3200 PNG for the two-ink wall poster and the Classic’s deluxe bill. It marks a proof or an older reconstruction and keeps the advertised card after the show. Still open are individual circuit dates, more designs and formats, customisation, revised and results editions, other keepsakes, the scrapbook and voluntary sharing. See 44, 63, 76, 101, 111, D237, I202, I211, I214–I216, I265 and I324. Coordinate with Reviews 00, 01, 23, 24, 32–36 and 38.
 
 1. **Add Download Poster.** Offer it from booking, the Show File, completed event reports and the historical event archive. Start with big Saturdays and the Lamplight Classic. Extend to individual circuit dates using the correct local card. Render a high-resolution image from the public bill independently of screen size. Include the promotion and emblem, event, town, hall, full date, admission, doors, bell time, portraits, main event, supporting bouts, title stakes, stipulations, visiting attractions and promotional lines where known. Exclude interface controls.
 2. **Offer period designs.** Use the existing two-ink arena poster and the Classic's oxblood, aged gold and cream deluxe bill first. Add a single-ink local handbill, an ornamental championship special, opposing portraits for a grudge match, a visiting attraction feature and an illustrated commemorative edition. Follow the [approved art direction](art/README.md) for likenesses, paint, local colour and printing. Set variable names, dates, prices and results in type.
@@ -1351,7 +1351,7 @@ The owner's playtest: "it is clear that we need a lot of help writing. Our stori
 
 **How many:** measured on Q9's branch. In 60 opening pools of 28, a style never had more than 15 brawlers, 9 of any other style or 6 masks. The set covers that without a repeat, plus two bios for newcomers in each unmasked style. Over 832 booker weeks, 47% of road stories were steals and 45% disqualifications. In 60% the same two had headlined the week before. The full set has 33 steals, 30 disqualifications, 19 clean wins and 8 draws, and picking the true one that has waited longest should bring each back about once a year.
 
-**So far** (2026-12-23): edited and kept are all [sixty bios](writing/BIOS.txt), [eighty stories](writing/COURIER.txt), and [the five halls' pages and twenty new trades](writing/HALLS-AND-TRADES.txt). The owner flagged the halls' pages, and [the character study](CHARACTER-DISTANCE-REPORT.md) says the trades would halve the near-twins. [Q17](queue/Q17-new-writing.md) puts all of it in the game (Version 291, I424).
+**So far** (2026-12-23): edited and kept are all [sixty bios](writing/BIOS.txt), [eighty stories](writing/COURIER.txt), and [the five halls' pages and twenty new trades](writing/HALLS-AND-TRADES.txt). The owner flagged the halls' pages, and [the character study](CHARACTER-DISTANCE-REPORT.md) says the trades would halve the near-twins. [Q17](queue/Q17-new-writing.md) put all of it in the game (Version 291, I424).
 
 **Open:** later voices for the paper are in 117 (Reviews 32 and 40).
 
@@ -1376,7 +1376,7 @@ The owner, on the page after a week is run: "This page, especially its layout, a
 
 ### 132. Pick wrestlers from a wall of faces (raised 2026-12-23)
 
-**Status:** the owner approved the sketch on 2026-12-23. Queued for the Build lane as [Q21](queue/Q21-face-wall.md) (Version 292, I425, checks 940–949).
+**Status:** shipped in [Q21](queue/Q21-face-wall.md) (Version 292, I425). The owner approved the sketch on 2026-12-23.
 
 The owner, on the Cards screen's Pick wrestlers tab: "This 'Pick Wrestlers' screen should show your wrestlers' portraits in a grid like classic Street Fighter. When you click on a face, it should show you stats about that wrestler. Once you select them, you click on a second wrestler, and that shows a proposed matchup between the two."
 
@@ -1458,13 +1458,17 @@ The owner, on the broadcast sketch: "Once its done, I want to explore whether we
 
 ### 136. Jobber, Veteran, Champion (raised 2026-12-23)
 
-**Status:** queued as [Q22](queue/Q22-level-names.md) (Version 293, I426).
+**Status:** shipped in [Q22](queue/Q22-level-names.md) (Version 293, I426). Veteran remains the default. The three save identifiers and information limits are unchanged.
+
+**Open:** None.
 
 The owner: "The difficulty levels should be changed to 'Jobber', 'Veteran', and 'Champion'." They replace Easy, Normal and Hard. What each level shows stays the same.
 
 ### 137. The approved cards look unfinished (raised 2026-12-23)
 
-**Status:** the owner approved [the sketch](../design/approved-cards/approved-cards.html) on 2026-12-23. Queued as [Q23](queue/Q23-approved-cards.md) (Version 294, I427).
+**Status:** shipped in [Q23](queue/Q23-approved-cards.md) (Version 294, I427). Each bill opens on its own card. The other card stays as approved.
+
+**Open:** None.
 
 The owner, on the Card tab after both cards are approved: "I'm not sure what we want here, but I know this definitely doesn't look finished."
 
@@ -1472,7 +1476,7 @@ The owner, on the Card tab after both cards are approved: "I'm not sure what we 
 
 **Approved:** two printed bills side by side, stamped Approved. One is the road card with its four towns, the other the big Saturday. Each shows the main event's two faces, every match with who wins, how and how long, the running time and the ticket price. Under each: who booked it, and a button that reopens that card alone. Saturday also opens the wall poster. On a week without a big Saturday, there's one bill. The level's own rules decide what's shown.
 
-**To check when it's built:** today's button reopens both cards. Reopening one mustn't disturb the other.
+**Checked:** browser check 960 reopens and changes each card in turn. The other card and its call stay as approved.
 
 ### 138. Then and now, on more pages (raised 2026-12-23)
 
@@ -1722,7 +1726,7 @@ In WebKit, the engine behind Safari and every iPhone browser, **Play ahead** in 
 
 **Status:** queued as [Q32](queue/Q32-playtest-fixes.md) for Version 299.
 
-[Q27](queue/reports/Q27.md) played three careers on the ten versions waiting to ship and found nothing broken. Still rough: a length warning printed twice on phones, neighbors with the same childhood, "pilot" after the pilot is over, the feud payoff line that joins two sentences, "a night" for a single Saturday, and one Courier story printed twice in a season.
+[Q27](queue/reports/Q27.md) played three careers on Versions 280, 281, 286, 287 and 289 to 294 before they shipped and found nothing broken. Still rough: a length warning printed twice on phones, neighbors with the same childhood, "pilot" after the pilot is over, the feud payoff line that joins two sentences, "a night" for a single Saturday, and one Courier story printed twice in a season.
 
 ### 148. One trick beats the booker (raised 2026-12-23, from Q28)
 

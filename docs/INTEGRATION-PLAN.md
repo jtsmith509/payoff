@@ -120,21 +120,21 @@ The release owner edits this table. Everyone else reads it.
 | The rotate loop: a repeat costs the match (BACKLOG 123 step 4) · **shipped** | 277 | I410 | 760–764 |
 | The night decides: match times and stipulations (BACKLOG 123 step 5) · **shipped** | 278 | I411 | 765–784 |
 | [Q1 · Clear the leftovers from 274 to 278](queue/Q1-leftovers.md) · **shipped** | 279 | I412 | 785–794 |
-| [Q2 · Split the page file, part 1](queue/Q2-split-page.md) | 280 | I413 | 795–799 |
-| [Q3 · Download the wall poster](queue/Q3-poster-download.md) (Review 37) | 281 | I414 | 800–819 |
+| [Q2 · Split the page file, part 1](queue/Q2-split-page.md) · **shipped** | 280 | I413 | 795–799 |
+| [Q3 · Download the wall poster](queue/Q3-poster-download.md) (Review 37) · **shipped** | 281 | I414 | 800–819 |
 | [Q8 · The last six finish views in ink](queue/Q8-finish-views.md) (BACKLOG 110) | 282 | I415 | 820–829 |
 | [Q9 · Stop the writing repeating itself](queue/Q9-no-repeats.md) (BACKLOG 129) · **shipped** | 283 | I416 | 830–839 |
 | [Q10 · Inked heads in the finish pictures](queue/Q10-finish-heads.md) (BACKLOG 126) | 284 | I417 | 840–849 |
 | [Towns with tastes](superpowers/plans/2026-12-23-town-tastes.md) (BACKLOG 123 step 6, Review 23) | 285 | I418 | 850–879 |
-| [Q11 · The booker says one thing at a time](queue/Q11-one-booker.md) (BACKLOG 78, 91) | 286 | I419 | 880–889 |
-| [Q12 · Keyboard play in a short window](queue/Q12-keyboard-short-window.md) (BACKLOG 61) | 287 | I420 | 890–899 |
+| [Q11 · The booker says one thing at a time](queue/Q11-one-booker.md) (BACKLOG 78, 91) · **shipped** | 286 | I419 | 880–889 |
+| [Q12 · Keyboard play in a short window](queue/Q12-keyboard-short-window.md) (BACKLOG 61) · **shipped** | 287 | I420 | 890–899 |
 | [Q14 · Paint the five halls and the big night](queue/Q14-five-halls.md) (BACKLOG 124) | 288 | I421 | 900–909 |
-| [Q15 · What this town saw last time](queue/Q15-last-time-here.md) (BACKLOG 123) | 289 | I422 | 910–919 |
-| [Q16 · Run Classic week again](queue/Q16-classic-retry.md) (BACKLOG 31) | 290 | I423 | 920–929 |
-| [Q17 · Sixty lives, eighty stories and the halls](queue/Q17-new-writing.md) (BACKLOG 129) | 291 | I424 | 930–939 |
-| [Q21 · Pick wrestlers from a wall of faces](queue/Q21-face-wall.md) (BACKLOG 132) | 292 | I425 | 940–949 |
-| [Q22 · Jobber, Veteran, Champion](queue/Q22-level-names.md) (BACKLOG 136) | 293 | I426 | 950–959 |
-| [Q23 · The approved cards as printed bills](queue/Q23-approved-cards.md) (BACKLOG 137) | 294 | I427 | 960–969 |
+| [Q15 · What this town saw last time](queue/Q15-last-time-here.md) (BACKLOG 123) · **shipped** | 289 | I422 | 910–919 |
+| [Q16 · Run Classic week again](queue/Q16-classic-retry.md) (BACKLOG 31) · **shipped** | 290 | I423 | 920–929 |
+| [Q17 · Sixty lives, eighty stories and the halls](queue/Q17-new-writing.md) (BACKLOG 129) · **shipped** | 291 | I424 | 930–939 |
+| [Q21 · Pick wrestlers from a wall of faces](queue/Q21-face-wall.md) (BACKLOG 132) · **shipped** | 292 | I425 | 940–949 |
+| [Q22 · Jobber, Veteran, Champion](queue/Q22-level-names.md) (BACKLOG 136) · **shipped** | 293 | I426 | 950–959 |
+| [Q23 · The approved cards as printed bills](queue/Q23-approved-cards.md) (BACKLOG 137) · **shipped** | 294 | I427 | 960–969 |
 | [Q24](queue/Q24-living-market.md) and [Q25](queue/Q25-living-market-page.md) · A living market and names that draw (BACKLOG 139) | 295 | I428 | 970–979 |
 | [The share of the gate](superpowers/specs/2026-12-23-talent-market-design.md) (BACKLOG 139, plan to come) | 296 | I429 | 980–989 |
 | [Q26 · A draft that's the same on every machine](queue/Q26-draft-check.md) (BACKLOG 145) | 297 | I430 | 990–999 |

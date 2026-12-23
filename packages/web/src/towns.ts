@@ -3,7 +3,7 @@
  * planner walks its weeks forward from what the towns remember now; the bout editor reads the bout as booked. Pure: no
  * DOM, tested directly.
  */
-import { REPEAT_BEAT, beatKind, townWeek, wouldSee, type FinishType, type TownBeat } from '@payoff/engine';
+import { REPEAT_BEAT, beatKind, townWeek, wouldSee, type FinishType, type Meeting, type TownBeat } from '@payoff/engine';
 
 /** A town that would see the same beat again, and how many times in a row it would have seen it, this one included. */
 export interface TownSeen { townId: string; count: number }
@@ -60,5 +60,24 @@ export function repeatAdvice(r: TownRepeat, townName: (id: string) => string, al
   const most = Math.max(...r.seen.map((x) => x.count));
   const one = r.seen.length === 1 ? townName(r.seen[0]!.townId) : null;
   const tired = one ? `${one}'s had enough of this finish` : 'the towns have had enough of this finish';
-  return `${seenWords(r, townName, allTowns, winnerName, finish)}: ${tired}${showCost ? `, and seeing it a ${most === 2 ? 'second' : most === 3 ? 'third' : `${most}th`} time costs the feud ${r.cost.toFixed(2)} heat` : ''}. A different winner or finish resets it, and so does an interview between them on the same card.`;
+  return `${seenWords(r, townName, allTowns, winnerName, finish)}: ${tired}${showCost ? `, and seeing it a ${most === 2 ? 'second' : most === 3 ? 'third' : `${most}th`} time costs the feud ${r.cost.toFixed(2)} heat` : ''}. A different winner or ${beatKind(finish) === 'escape' ? 'a clean win' : 'an escape'} resets it, and so does an interview between them on the same card.`;
+}
+
+/** The last actual decision, independent of the winner currently highlighted. */
+export function meetingWords(last: Meeting | undefined, name: (id: string) => string, townMemory: boolean): string | null {
+  if (!last) return null;
+  if (!last.winner) return last.finish === 'draw' ? 'Last time they went to a draw.' : 'Last time it was a no contest.';
+  const who = name(last.winner);
+  const how = last.finish === 'dq' ? 'by DQ' : last.finish;
+  const escape = townMemory && beatKind(last.finish) === 'escape'
+    ? ` Another dirty win or DQ by ${who} is the same escape to a crowd that remembers it.` : '';
+  return `Last time ${who} won ${how}.${escape}`;
+}
+
+/** Compare ticket counts. No claim about which part of the bill sold them. */
+export function paidChange(now: number, then: number, level: 'easy' | 'standard' | 'hard'): string {
+  const delta = now - then;
+  if (delta === 0) return 'same paid house';
+  if (level !== 'easy') return delta > 0 ? 'more paid' : 'fewer paid';
+  return `${delta > 0 ? '+' : '−'}${Math.abs(delta).toLocaleString('en-US')} paid`;
 }

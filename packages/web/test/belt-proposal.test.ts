@@ -75,3 +75,9 @@ describe('proposalLetter', () => {
     }
   });
 });
+
+it('keeps the actual booker on a proposal held for later', () => {
+  const letter = proposalLetter({ career: earned, week: earned.window.introduction, later: true, hasTitle: false, booker: 'Vic Wilder' })!;
+  expect(letter.body).toContain("Vic's proposal");
+  expect(letter.paper).toMatchObject({ initial: 'V.' });
+});

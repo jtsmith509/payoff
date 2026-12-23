@@ -5988,12 +5988,81 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 - *Size.* With the draft file (I409), the page goes from 2,894,464 to 2,897,765 bytes, the hosted page from 2,897,359 to 2,900,660. Loop Home starts the car (6,560 bytes) and beam (5,710) alongside the road, 12,270 extra bytes on a fresh visit to that screen. December already uses the 70,588-byte winter base in place of the ordinary road (I405). No extra art loads on the title screen.
 - *Checks.* `portrait-load`, `scene-load`, `flash-plan`, `show-play` and `finish-load` cover waiting, failure, reuse and the opening deadline. Browser checks 720–739 hold files across play and repeat visits, inspect the frames, follow the live canvas and check both Motion settings. Checks 73, 171, 188, 431–433, 502, 504–505, 540–541, 543–544 and 560 now distinguish waiting, optional movement and confirmed failure.
 
+**I427 (2026-12-23). The approved cards as printed bills (Version 294).** Q23, backlog 137. Page only. No engine or save changes.
+
+- Show the approved road and Saturday bills together or stack them road first on a phone. A lone road card sits in the centre. Use the poster's inks and faces. Take the loop, hall, bell, ticket prices and Classic name from this week's game. See the poster opens Saturday's Show File on the wall poster.
+- Read the submitted cards in the running order's display order, with promo speakers, special attractions, title matches, stipulations and feud payoffs. Use the receipt's own bout credits. Show planned finishes and minutes on every level. No predicted grades, crowds or odds.
+- Change restores both cards in the existing editor, selects the requested card and leaves the week waiting for approval. The other card's matches, locks and minutes stay put.
+- *Checks.* The approved-cards test covers shared credit and a locked main event. Browser 960 compares each printed bout and promo to its booking, opens the poster, checks three widths and edits in both directions. Browser 961 covers a single bill, the title, the Classic and the absence of forecasts.
+
+**I426 (2026-12-23). Jobber, Veteran, Champion (Version 293).** Q22, backlog 136. Page and playtest copy only. No engine or save changes.
+
+- One list in levels.ts supplies New Game's labels and existing descriptions. Jobber gives full forecasts and costs, Veteran gives staff estimates in ranges, and Champion gives grades and advice only. The IDs stay easy, standard and hard. Veteran is still selected first.
+- Say “level” beside a name outside New Game, including the masthead menu, Continue, roster draft, Save As, Load Game, Replay, feedback context, championship awards and the closing report. The masthead now includes Veteran too. Older records using normal still read Veteran level.
+- *Checks.* The levels tests cover the three IDs and descriptions, the older alias and the single source for the names. Updated award and career-close expectations and the browser checks that read a level. Browser 950 opens all three runs and an earlier save and checks the labels at 320, 390 and 1280 px.
+
+**I425 (2026-12-23). Pick wrestlers from a wall of faces (Version 292).** Q21, page only. The road and Saturday builders share one wall. Book a Feud, the simulation, the legal pairings and saved picks are unchanged.
+
+- Group the whole roster by division and sort by Star Power. Use the small painted heads for the grid and the larger busts in the corners. The lite copy draws both. A look is temporary. Pick or a second press keeps one wrestler in the existing slot. Booking folds the wall and returns to the bout steps. Change wrestlers opens the pair again.
+- Keep unavailable wrestlers readable and inspectable. Give the reason in place of the action, including a link to Change on another slot. Leave I375's filter on Matchups. A warned opponent stays visible and the warning appears before booking.
+- At Easy and Normal show the Matchups forecast at the booker's length and mark the booker's choice. Hard gets the current feud and its existing warning words only. The grades are Talent's. Give the grid one Tab stop, move by row or face with the arrow keys and use Enter to choose. On phones return to both corners after a pick and respect reduced motion.
+
+*Checks.* wrestler-wall.test.ts covers grouping, roster order and arrow navigation across short rows. Browser 940–943 cover the three levels, four clicks, changing a pair, keys, reload, absent and hurt wrestlers, phone widths and drawn portraits. Migrate 19, 64, 129, 170, 218, 222, 244, 257, 280, 320, 339, 342–343, 386–387 and 395 from the pick lists, including the Change link and visibility of warnings on the wall.
+
+**I424 (2026-12-23). Sixty lives, eighty stories and the halls (Version 291).** Q17. Page only. The simulation, profiles and results are unchanged.
+
+- Give the 17 members of the cast their existing stories first. Deal complete lives without replacement to the rest, by style and career band or by mask. Use the billed name and the wrestler's pronouns. Keep both program choices and the life index in a three-number row. The earlier two-number cast rows and longer generated rows retain their meanings. When no life fits, the generated file has 30 first trades to draw on.
+- The Courier still rests two towns. At the chosen stop, use the least recently printed story matching both the finish and a fact of the night. Check last week's results by the two wrestlers, the best main event by the critic and a full house by paid attendance. Fall back to I416 where needed. Story numbers and life indices are permanent. Append to the lists.
+- Each route stop gets its new line. Keep the level's crowd reading with the town on the route. Each hall gets a new caption, room description and Backstage note from the office. The hall makes no claim about the crowd's preferences.
+
+*Checks.* biography, courier, places and writing-seasons cover all 60 lives, 20 extra trades and 80 stories, including both divisions, a single name and a mask. Audit 60 seasons and reject a deliberately false sellout. With all 80 stories, 2,332 of 2,333 eligible papers used one, and a story came back within a season 23 times, never within 8 weeks. With the first 60 it was 144 times. Browser 930 reads all five booking sheets at 320, 390 and 430 px. Migrate 35, 104, 113, 114 and 326 for the new lead and the circuit. Recheck 830 and 831 for a saved life and a packed paper.
+
+**I423 (2026-12-23). Run Classic week again (Version 290).** Q16, backlog 31, page only. Road to December and The Television Bids offer another try beside Replay on the final paper.
+
+- Replay the logged decisions from the opening world through the original finish, without replacements. Check the week 50 world against the checkpoint saved at the start of the Classic when available, and the ending against the finished world. If either differs, stay on the paper and offer Replay.
+- Keep the finished text as a packed named save in Load Game before starting a new run in the story autosave. Neither write may evict another save or backup. If there is no room, keep the original game open.
+- Start the next try with the same season through week 50 and fresh choices for the Classic. Compare the last two tries by main event, finish, official stars, paid house and season result. Earlier papers remain in Load Game.
+- *Checks.* Browser check 920 plays both finishes, reopens both papers and covers full storage and a mismatched checkpoint. The classic-retry tests compare twenty seasons of each story and reject invalid histories. The save-status tests cover both writes and stale copies.
+
+**I422 (2026-12-23). What this town saw last time (Version 289).** Q15, page only. Keep the engine and all results unchanged.
+
+- Tell the last result beside Finish on the call, in the builder and when editing a row. Dirty and DQ count as the same escape by the same winner. A returning pair can have a fresh match and still repeat that escape. Only a featured bout in a town that remembers it gets that warning. Keep the pairing's rating separate.
+- Show the previous weeknight main event, critic and paid house on the town's Office and forecast rows. In the paper compare the paid houses on the existing date link. Easy gives the difference, Normal and Hard the direction. A change in ticket sales gets no single cause.
+- Tie the reason for a week apart to the booker's own promo note. Keep every further confirmed town with the printed weekly note. Open it for the other results. Older papers keep their original line.
+
+*Checks.* Browser 910 plays the seed 7 cards from Q13 on Easy and Hard, including a reload and the week apart. Check the sizes at 320, 390 and 430 px. Unit tests in towns.test.ts cover the finish words, reset and paid changes. report.test.ts checks the list in packed weeks and rejects damaged entries.
+
+**I420 (2026-12-23). Play a week by keyboard in a short window (Version 287).** BACKLOG 61, D190 and D191. Page only. Keep the current bars and the talent file and envelope focus rules. The existing Office, call, Cards, results and Books already keep their controls in view at 640 × 360.
+
+Tab after the card heading reveals Jump to card actions. It takes the player to the live primary action or the first available action while a choice is outstanding. On a short screen the keyboard opens Delegate over the page, with one scroller. Opening Play ahead brings the confirmation into view. In Compare on a phone, the name stays pinned while the pay amount has keyboard focus. Let the browser finish scrolling before moving the amount clear of the name.
+
+*Checks.* Browser 312 checks the phone tap areas. Browser 890 walks all five screens in both directions, checks the sheet and the focused 44 px shortcut at 320, 390, 430 and 640 px, then tabs through the pay figures at 390 px and opens and closes both files. No saved or simulated values changed.
+
+**I419 (2026-12-23). One booking, one explanation (Version 286).** BACKLOG 78 and 91. Page only. The card or the player's plan supplies the marks. An idea supplies the reason only if winner and finish both match. Otherwise the booker explains the marked finish, including why to leave a draw level. The introduction and the call use the same names and finish. A broken promise names the cost. The booker signs the letters in the office.
+
+A station review with no counting shows is an early look. In the deciding week the paper compares the audience with that night's share still needed, using the dated decision. A headliner or a pair whose feud ended gets no suggestion of a bigger spot. The final paper dates plans at both ends.
+
+*Checks.* ideas, recap-notes, call-lead, desk-letters and belt-proposal. Browser 880 follows Channel 6 on Hard through Week 8 in territories 2 and 13. The shared call helper takes a marked draw without first choosing a winner. Check 326 follows Radford’s new program line from I416.
+
 **I416 (2026-12-23). Deal the program and let a different town lead the Courier (Version 283).** BACKLOG 127 and 129. Page and profile wording only.
 
 - *The files.* Give each list's least used line to the next name, with a seeded draw for ties. Deal to the booker's opening picks first and then the rest of the pool, independent of the player's checkboxes. One habit per style. Leave the common closing sentence out. The 17 written lives stay intact.
 - *Memory.* Optional `fileChoices` holds line numbers by wrestler. Count these first when a new name arrives. A turn reads the same position on the other side. Optional `editions` holds the leading town, headline form and repeated-ending flag by road week, outside the packed results. An old career takes the new file wording once and keeps its earlier papers. No new engine input.
 - *The paper.* Rest the last two towns where possible. Keep the sellout, standout main event and attendance order. Describe an ordinary night by the crowd, place and day alone. Print the least recently used true wording, counting the two identical clean headlines as one, and allow the repeated ending only every third story.
 - *Checks.* Profile and Courier tests, browser checks 830 and 831, a Version 278 save, 60 opening pools and 20 booker-run years. The worst share for one town in a year fell to 35%. The short lists still share individual sentences.
+
+**I414 (2026-12-23). Take home the Show File’s poster (Version 281).** Review 37, first printing. Page only. No saved field, new font or new library.
+
+- *The public bill.* Download poster appears on the wall poster and the Classic’s deluxe bill. The printing reads the Show File’s bill, never the result or the forecast. Mark the working card Proof and identify an older reconstruction. Keep the advertised card after a change of bill.
+- *The press.* Set type on a 2400 × 3200 canvas after the fonts load. The wall poster prints the two busts in blue on warm paper. The Classic sets the names in cream on oxblood, with aged gold and the skyline. Fit each name inside its own line. Leave room for the printer’s credit.
+- *The file.* Name it for the promotion, event or town, and civil date. Strip text and camera metadata from the PNG. A browser gets a file link. A viewer gets one download request and can decline it. No changes to the card, career or printed piece on failure.
+- *Checks.* Poster unit tests and browser checks 800–801 cover both designs, earlier cards, the issued bill, keyboard and phone use, a failed print and a cancelled save. See the Q3 report for Chromium and WebKit samples.
+
+**I413 (2026-12-23). The Television Bids screen leaves the page file (Version 280).** A move only. BACKLOG and save data unchanged.
+
+- *The boundary.* `screens/television-bids.ts` takes one typed object before boot. Getters read the current career, screen, storage warning and way out of the finale. Page helpers keep their names. The module never imports the page.
+- *Where to stop.* The page gained 1,948 bytes. A trial including the Show File went over the 2 KB allowance. The remaining four sections stay in place. The page file fell from 18,859 to 18,322 lines.
+- *Checks.* On territory 2 the bids screen matched at 390 and 1280 pixels. Checks 132, 133 and 136–138 cover the Office, three endings and earlier saves. The browser suite is unchanged.
 
 **I412 (2026-12-23). A warning for a packed card and the remaining fixes from Versions 274–278 (Version 279).** BACKLOG 123 and 127. Page and read-only forecast. No change to match results, constants, engine version or saves.
 

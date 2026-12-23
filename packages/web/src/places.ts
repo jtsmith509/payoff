@@ -8,7 +8,7 @@
 import { HARBOR_CITY_PROFILE, type PromotionProfile } from '@payoff/engine';
 
 /** A building's card: the detail to remember, a short passage, and its stop's line on the circuit's itinerary. */
-export interface Building { detail: string; passage: string; stop: string }
+export interface Building { detail: string; passage: string; stop: string; backstage?: string }
 
 /** Keep the town on the route when it isn't part of the building's name. */
 export const townPrefix = (town: string, venue: string): string => venue.includes(town) ? '' : `${town} · `;
@@ -16,29 +16,34 @@ export const townPrefix = (town: string, venue: string): string => venue.include
 /** The Tidewater Circuit's five buildings, by their stable town IDs (the names and streets are `VENUES` in bill.ts). */
 export const BUILDINGS: Readonly<Record<string, Building>> = Object.freeze({
   'T-A': {
-    detail: 'The marquee over Water Street, and a balcony that hangs over the ring.',
-    passage: 'The city put it up as a war memorial and built it big enough for prizefights. The promotion runs its loop card here on Mondays and moves to Saturday for the big shows and the Classic, when the marquee carries the main event and the line for the booth runs down the block.',
-    stop: '',
+    detail: "Home office and war memorial, with its marquee hung over Water Street.",
+    stop: "Home office, Mondays and big Saturdays.",
+    passage: "Built as a war memorial sized for prizefights, the hall hosts civic speeches on quiet nights. The crew has to wheel out the choir risers and the oak lectern before the ring posts go down. The balcony hangs right out over the ring, and its front row looks straight down onto the canvas. Harbor salt drifts through the high vents, and a tugboat's low horn carries inside whenever the street doors open.",
+    backstage: "The freight lift sticks halfway up whenever two trunks ride together. Send the ring canvas first, and haul each wrestler's bag up the back stair instead. Prop the gate with the wooden doorstop.",
   },
   'T-B': {
-    detail: 'A drill floor under a steel truss, between two crenellated towers.',
-    passage: 'The Guard drills here the rest of the week. On wrestling nights the folding chairs go down on the boards in rows, the ring goes up under the truss, and the sound carries to the rafters.',
-    stop: 'The circuit\'s second-biggest room.',
+    detail: "Two red brick castle towers and a stone arch over the doors.",
+    stop: "Tuesdays on the National Guard drill floor.",
+    passage: "The National Guard drills here all week. Every Tuesday afternoon, the crew wheels the folding cots and supply crates into the side bay and lays heavy mats beneath the ring posts to spare the wooden drill floor. Folding chairs line up in straight rows under the high steel truss. From the back seats, a wrestler looks small under all that ironwork. The air smells of floor wax and gun oil, and every dropped chair rings off the rafters.",
+    backstage: "The armory sergeant locks the main doors at eleven sharp, finished or not. Start stripping the canvas the minute the final bell rings, or our gear sleeps on the drill floor till morning.",
   },
   'T-C': {
-    detail: 'A Quonset roof, and the letter board out front still advertising Sunday skating.',
-    passage: 'A war-surplus hut on Route 9 by the fairgrounds, with a plank front built on. Roller skating fills it on the off nights; on Wednesdays the rink rail comes down and the ring goes in the middle of the floor.',
-    stop: 'Out on Route 9, past the fairgrounds.',
+    detail: "A half-round wartime hut, its letter board still advertising Sunday skating.",
+    stop: "Wednesdays at the Route 9 roller rink.",
+    passage: "Built from war surplus, the room runs as a roller rink six nights a week. Each Wednesday, the crew unbolts the rink rail and wheels the skate racks against the curved metal wall so the ring can take the center. From the back seats, you smell old skate leather and hot popcorn butter. Whenever a freight truck rolls past on Route 9, the metal ceiling hums right along with the bell.",
+    backstage: "Keep the rink rail bolts in the coffee tin behind the organ booth. Lose one and the owner bills us for a fresh panel before Thursday's skaters arrive.",
   },
   'T-D': {
-    detail: 'A low ceiling, and the post\'s flag on its pole by the walk.',
-    passage: 'The veterans\' post rents its hall out on Thursdays. The ceiling is low enough that a man on the top rope can nearly touch it, the ringside rows are close, and the bar in the back room stays open until the main event.',
-    stop: 'At Main and Third.',
+    detail: "The veterans' low hall, its flag on a pole by the walk.",
+    stop: "Thursdays at the veterans' post on Main.",
+    passage: "The veterans' post built this room for lodge meetings, dances, and weekly bingo. Before bell time, the steward folds the card tables and stows the bingo cage behind the coat rack so the ring fits. The ceiling sits low, and the ringside rows press close against the apron. In the cheap seats you smell draft beer and cigars from the back room, and hear the steady clink of glasses.",
+    backstage: "The hanging ceiling lamps drop too low over the ring. Every Thursday the crew has to loop each brass chain over an iron hook so a wrestler never takes a bulb to the skull.",
   },
   'T-E': {
-    detail: 'A wood stove in the corner, and benches instead of seats.',
-    passage: 'A timber hall out on County Road 4, the smallest room on the circuit. Farm families drive in on Friday nights, the stove is lit from October on, and six hundred makes it a full house.',
-    stop: 'The circuit\'s smallest room.',
+    detail: "Plain boards and a chimney, standing in the fields off County Road 4.",
+    stop: "Fridays, the smallest room on the circuit.",
+    passage: "Farmers built this timber hall for county suppers and seed meetings. Each Friday, the crew hauls out the long supper tables and clears the grain scales to squeeze our ring into the middle. Everyone sits on wooden benches instead of chairs. From the back bench, you hear the floorboards groan under every step. The room smells of dry pine and chimney soot, and of hickory smoke once the corner stove is lit in October.",
+    backstage: "There is no dressing room, only the pantry. Every Friday the crew hangs a canvas sheet over the doorway and shifts the flour bin so a wrestler has room to lace up.",
   },
 });
 

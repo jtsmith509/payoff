@@ -101,3 +101,32 @@ export function ideaReason(why: IdeaWhy, finish: BoutIdea['finish'], name: (id: 
   }
   return why.business ? `${text} (${l} won't agree to lose here, so the booking changed.)` : text;
 }
+
+/** The badge is the decision. A pitch for the bare pair may explain it, but never overrides it. */
+export function markedAdvice(mark: { winner?: string; finish?: BoutIdea['finish'] }, ideas: readonly BoutIdea[],
+  name: (id: string) => string, pro: (id: string) => Pronouns, level: IdeaLevel, plan = false, conflict?: 'stall' | 'nopayoff') {
+  const { winner, finish } = mark;
+  const pick = ideas.findIndex(i => i.finish === finish && i.winner === winner);
+  const chosen = ideas[pick];
+  const cost = conflict === 'nopayoff' ? ' The crowd was promised the other ending. This costs the winner the payoff bonus.'
+    : conflict === 'stall' ? ' That goes against the story we sold. It stalls the feud.' : '';
+  const subject = plan ? 'Your plan is to' : 'I’d';
+  if (finish === 'draw') return {
+    pick, winner: undefined, finish,
+    winWhy: `${subject} keep them level. Neither needs to take a loss tonight.`,
+    finWhy: 'A time-limit draw leaves the rematch open.' + cost,
+    reason: 'The draw leaves them level and gives us a return match.' + cost,
+  };
+  if (!winner || !finish) return { pick: -1, winner, finish, winWhy: '', finWhy: '', reason: '' };
+  const who = name(winner);
+  const how = finish === 'dq' ? 'by DQ' : finish;
+  const reason = chosen ? ideaReason(chosen.why, finish, name, pro, level)
+    : finish === 'dq' ? 'A disqualification leaves the loser a claim to another match.'
+    : finish === 'dirty' ? 'A stolen win gives the loser a score to settle.'
+    : 'A clean win leaves no doubt about who was better tonight.';
+  return { pick, winner, finish,
+    winWhy: `${subject} put ${who} over. ${reason}`,
+    finWhy: `${who} wins ${how}.${cost}`,
+    reason: `${who} wins ${how}. ${reason}${cost}`,
+  };
+}

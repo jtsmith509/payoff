@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { FinishType } from '@payoff/engine';
-import { callLead, nextCall, type CallOutcome, type CallRecord } from '../src/call-lead';
+import { canMoveUp, planDates, callLead, nextCall, type CallOutcome, type CallRecord } from '../src/call-lead';
 
 const words = { finish: (f: FinishType) => ({ clean: 'clean', dirty: 'with a dirty finish', dq: 'by DQ', draw: 'to a draw' } as Record<string, string>)[f] ?? f };
 const rec: CallRecord = { week: 2, which: 'loop', a: 'Condor', b: 'Tully', winner: 'Condor', finish: 'clean', crowd: { lo: 1900, hi: 2300 }, heatBefore: 1.2, level: 'easy' };
@@ -51,4 +51,16 @@ describe('nextCall', () => {
 it('distinguishes a no contest from a draw and a changed finish from a matching winner', () => {
   expect(callLead(rec, { ...out, winner: null, finish: 'no_contest' }, words)[0]).toMatch(/no contest/i);
   expect(callLead(rec, { ...out, finish: 'dq' }, words)[0]).toMatch(/Condor won by DQ/);
+});
+
+it('never promotes a pairing that headlined or ended the feud on another night', () => {
+  const pair = { a: 'Tully', b: 'Boyle' };
+  expect(canMoveUp(pair, [], [])).toBe(true);
+  expect(canMoveUp(pair, [{ a: 'Boyle', b: 'Tully' }], [])).toBe(false);
+  expect(canMoveUp(pair, [], [pair])).toBe(false);
+});
+
+it('dates both attempts at a season plan', () => {
+  expect(planDates({ made: 41, result: { week: 43, met: false } }, String)).toBe('Made Week 41 · Dropped Week 43');
+  expect(planDates({ made: 46, result: { week: 51, met: true } }, String)).toBe('Made Week 46 · Kept Week 51');
 });

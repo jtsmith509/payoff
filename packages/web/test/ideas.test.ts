@@ -1,7 +1,11 @@
+import { loadPinnedConstants } from '@payoff/constants';
+import { boutIdeas, positionLabel, stepWeek, suggestBout, type WeekAnswers } from '@payoff/engine';
+import { CHANNEL6, NEW_GAME } from '../src/scenarios';
+import { bookersMarks } from '../src/booker-main';
 /** The booker's reason for a bout on the card (D165 step 5), shown only when it says more than the booking (D183). */
 import { describe, expect, it } from 'vitest';
 import type { BoutIdea, IdeaWhy, Pronouns } from '@payoff/engine';
-import { ideaLine, ideaReason, reasonAdds } from '../src/ideas';
+import { markedAdvice, ideaLine, ideaReason, reasonAdds } from '../src/ideas';
 
 const why = (x: Partial<IdeaWhy> & Pick<IdeaWhy, 'code'>): IdeaWhy => ({ winner: 'a', loser: 'b', ...x }) as IdeaWhy;
 
@@ -61,4 +65,65 @@ describe('the reasons that name both wrestlers (the women\'s division)', () => {
     expect(reason(why({ code: 'over_better' }))).toBe('The Midnight Condor is the better prospect, worth building with a decisive win.');
     expect(reason(why({ code: 'over_again' }))).toBe('The Midnight Condor beat Sid Tully last week and does it again.');
   });
+});
+
+it('keeps the pitch, winner and finish together across 200 cards on every difficulty', () => {
+  const c = loadPinnedConstants();
+  let cards = 0, wrong = 0, draws = 0;
+  for (let seed = 1; seed <= 24; seed++) {
+    let { world } = CHANNEL6.start(seed, c, undefined, { ...NEW_GAME, economy: { version: 2 }, style: CHANNEL6.style,
+      premises: true, townMemory: true, styleFit: true, presence: true });
+    for (let week = 1; week <= 8; week++) {
+      let answers: WeekAnswers = {};
+      for (;;) {
+        const step = stepWeek(world, c, answers);
+        if (step.kind === 'done') { world = step.result.world; break; }
+        if (step.kind !== 'decision') throw new Error(step.message);
+        const d = step.decision;
+        if (d.kind === 'cards') {
+          for (const card of [d.proposal.loop, d.proposal.big]) {
+            if (!card) continue;
+            const m = card.matches.at(-1)!, pair = m.wrestlers;
+            const slots = Array.from({ length: card.matches.length }, (_, i) => i === 0 ? { wrestlers: pair } : {});
+            const call = suggestBout({ view: d.view, kind: card.kind, segments: card.segments }, slots, 0, c);
+            const program = d.view.pairs.get(pair.slice().sort().join('|'))?.program != null;
+            const ideas = boutIdeas(d.view, pair[0], pair[1], { label: positionLabel(slots.length - 1, slots.length),
+              kind: card.kind, program, blowoff: call?.blowoff === true }, c);
+            const marked = bookersMarks(0, pair, m, call);
+            cards++;
+            if (marked.finish === 'draw') draws++;
+            for (const level of ['easy', 'standard', 'hard'] as const) {
+              const advice = markedAdvice(marked, ideas, name, () => HE, level);
+              if (advice.pick >= 0) expect(ideas[advice.pick]).toMatchObject({ winner: marked.winner, finish: marked.finish });
+              if (marked.finish === 'draw') {
+                expect(advice.winWhy).toMatch(/keep them level/);
+                expect(advice.finWhy).toMatch(/draw/);
+              } else {
+                expect(advice.winWhy).toContain(marked.winner);
+                expect(advice.finWhy).toContain(marked.winner);
+                expect(advice.finWhy.toLowerCase()).toContain(marked.finish);
+              }
+              if (advice.finish !== marked.finish || (advice.finish !== 'draw' && advice.winner !== marked.winner)) wrong++;
+            }
+          }
+        }
+        if (d.kind === 'refusal') answers = { ...answers, refusals: { ...answers.refusals, [d.key]: d.proposal } };
+        else if (d.kind === 'renewal') answers = { ...answers, renewals: { ...answers.renewals, [d.key]: d.proposal } };
+        else if (d.kind === 'recovery') answers = { ...answers, recoveries: { ...answers.recoveries, [d.key]: d.proposal } };
+        else answers = { ...answers, [d.kind]: d.proposal };
+      }
+    }
+  }
+  expect(cards).toBeGreaterThanOrEqual(200);
+  expect(draws).toBeGreaterThan(0);
+  expect({ cards, draws, wrong }).toEqual({ cards, draws, wrong: 0 });
+}, 30000);
+
+it('backs the marked plan, keeps capitals and states the cost of the other payoff', () => {
+  const ideas = [idea('a', 'dirty', 'build_protect'), idea('b', 'clean', 'settle_best')];
+  const advice = markedAdvice({ winner: 'b', finish: 'clean' }, ideas, name, () => HE, 'hard', true, 'nopayoff');
+  expect(advice.pick).toBe(1);
+  expect(advice.winWhy).toMatch(/Your plan.*Sid Tully.*better prospect/);
+  expect(advice.finWhy).toContain('The crowd was promised the other ending');
+  expect(advice.reason).not.toContain('The Midnight Condor wins');
 });

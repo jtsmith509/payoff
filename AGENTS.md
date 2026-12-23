@@ -10,7 +10,8 @@ instructions; where a spec or plan for a task says something more specific, foll
   enforce it). `ENGINE_VERSION` in `packages/engine/src/version.ts` carries a one-line changelog; bump it when engine
   behaviour changes.
 - `packages/constants/constants.json`: the only place tunable values live.
-- `packages/web`: the game page. `src/main.ts` (about 19,000 lines) is the page's state and screens; `src/ui/` holds the
+- `packages/web`: the game page. `src/main.ts` (about 18,300 lines) holds page state and most screens.
+  `src/screens/` holds Television Bids. `src/ui/` holds the
   Preact frame (`Frame.tsx`: top bar, tabs, banners, Home, the legacy screens, the phone bottom bar, the side panel);
   `src/page.html` holds most CSS. The build writes `dist/payoff.html` (one self-contained file) and `dist/site/`.
 - `packages/web/test`: unit tests (vitest). `packages/web/test-browser/smoke.cjs`: the browser suite (Playwright),
