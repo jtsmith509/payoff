@@ -32744,7 +32744,7 @@ async function webkitOffice(browser) {
         const date = cell.parentElement.cells[0].firstChild;
         range.setStart(date, 0);
         range.setEnd(date, 4);
-        return { value: cell.textContent, fits: amount && range.getClientRects().length === 1 && box.left >= 0 && box.right <= innerWidth };
+        return { value: cell.textContent, fits: amount && range.getClientRects().length === 1 && box.left >= 0 && box.right <= window.innerWidth };
       });
     });
     check(money.some(c => /^−\$[\d,]+,\d{3}/.test(c.value)) && money.every(c => c.fits) && !errors.length,
