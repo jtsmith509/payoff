@@ -9,7 +9,7 @@ import { packText } from './src/packText';
 import { build, transformSync } from 'esbuild';
 import { copyFileSync, existsSync, statSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
-import { gzipSync } from 'node:zlib';
+import { deflateRawSync, gzipSync } from 'node:zlib';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkIntroBudget, checkPageBudget, checkPortraitBudget, checkSceneBudget, packFinishIndex, packPortraits, packScenes } from './art/pack';
@@ -23,7 +23,7 @@ const BUILD_SHA = ((): string => {
 })();
 const out = await build({
   define: { __BUILD_SHA__: JSON.stringify(BUILD_SHA) },
-  entryPoints: [join(here, 'src/main.ts')],
+  stdin: { contents: `import './packed-page'; import './main';`, resolveDir: join(here, 'src'), sourcefile: 'page.ts' },
   bundle: true,
   format: 'iife',
   platform: 'browser',
@@ -84,16 +84,27 @@ const licences = [
 ].join('\n\n----\n\n').replace(/<\//g, '<\\/');
 // The inline scene index includes the two title paintings for the first render (I397).
 const scenes = packScenes(join(here, 'art/scenes/derived'));
-// Keep the source styles documented and the offline page within its size budget.
-const styled = shell.replace('/* UI */', () => uiCss).replace(/<style>([\s\S]*?)<\/style>/, (_, css: string) =>
-  `<style>${fontFaces}\n${transformSync(css, { loader: 'css', minifyWhitespace: true }).code}</style>`);
+// Keep fonts, colours and the loading message's base rules inline. The remaining
+// sheet is losslessly compressed and restored in order before main starts.
+const packPageData = (text: string) => deflateRawSync(text, { level: 9 }).toString('base64');
+// Only the finish index goes inside the page. The hashed paintings ship beside it.
+const finishes = packPageData(packFinishIndex(join(here, 'art/finishes/derived')));
+const preload = await script('preload-page.ts');
+const styled = shell.replace('/* UI */', () => uiCss).replace(/<style>([\s\S]*?)<\/style>/, (_, css: string) => {
+  const split = css.indexOf('/* ---- controls ---- */');
+  if (split < 0) throw new Error('page.html has no controls section after the base styles');
+  const minify = (src: string) => transformSync(src, { loader: 'css', minifyWhitespace: true }).code;
+  const base = minify(css.slice(0, split)).trimEnd();
+  const packed = packPageData(minify(css.slice(split)));
+  return `<script type="text/plain" id="style-data">${packed}</script>\n`
+    + `<script type="text/plain" id="finish-data">${finishes}</script>\n`
+    + `<script>${preload}</script>\n<style>${fontFaces}\n${base}</style>`;
+});
 const portraits = packPortraits(join(here, 'art/portraits/derived'));
 const page = styled.replace('<!-- SCRIPT -->', () => `<script type="application/json" id="scene-data">${scenes.json}</script>\n<script>${js}</script>`)
   + `\n<script type="text/plain" id="font-licences">\n${licences}\n</script>\n`
   // Portrait keys and traits stay inline. The heads and busts ship beside the page (I393).
   + `<script type="application/json" id="portrait-data">${portraits.json}</script>\n`
-  // The painted finishes: only the small index goes inside the page; the hashed files ship beside it (finishes/).
-  + `<script type="application/json" id="finish-data">${packFinishIndex(join(here, 'art/finishes/derived'))}</script>\n`
   // Compress the flash index (repeated layer names and source rectangles). Only hashed WebPs ship beside it.
   + `<script type="text/plain" id="flash-data">${packText(readFileSync(join(here, 'art/flashes/derived/index.json'), 'utf8'))}</script>\n`
   // The opening sequence (BACKLOG 113): the same, an index inside the page and the hashed paintings beside it (intro/).
@@ -123,7 +134,6 @@ const SITE_MODE = process.env.PAYOFF_SITE_MODE === 'demo' ? 'demo' : 'beta';
 const DESCRIPTION = 'Run a 1950s wrestling territory to its December tentpole. Every feud. Every card. Every crowd.';
 // The link-preview image (scripts/og-image.cjs renders one per site from the title screen; the demo's doesn't say Beta).
 copyFileSync(join(here, SITE_MODE === 'demo' ? 'public/og-demo.png' : 'public/og.png'), join(siteDir, 'og.png'));
-// The worker and its registration belong only to the two hosted sites. The disk copy is unchanged.
 async function script(name: string, define: Record<string, string> = {}): Promise<string> {
   const result = await build({
     entryPoints: [join(here, 'src', name)], define, bundle: true, platform: 'browser', format: 'iife',
@@ -131,6 +141,7 @@ async function script(name: string, define: Record<string, string> = {}): Promis
   });
   return result.outputFiles[0]!.text;
 }
+// The worker and its registration belong only to the two hosted sites.
 const registration = await script('register-offline.ts');
 const hosted = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">

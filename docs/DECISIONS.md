@@ -5988,6 +5988,13 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 - *Size.* With the draft file (I409), the page goes from 2,894,464 to 2,897,765 bytes, the hosted page from 2,897,359 to 2,900,660. Loop Home starts the car (6,560 bytes) and beam (5,710) alongside the road, 12,270 extra bytes on a fresh visit to that screen. December already uses the 70,588-byte winter base in place of the ordinary road (I405). No extra art loads on the title screen.
 - *Checks.* `portrait-load`, `scene-load`, `flash-plan`, `show-play` and `finish-load` cover waiting, failure, reuse and the opening deadline. Browser checks 720–739 hold files across play and repeat visits, inspect the frames, follow the live canvas and check both Motion settings. Checks 73, 171, 188, 431–433, 502, 504–505, 540–541, 543–544 and 560 now distinguish waiting, optional movement and confirmed failure.
 
+**I434 (2026-12-23). Make room in the page (Version 301, Q37).** Page build only. The offline page saves 259,154 bytes on the starting build. No font, picture, wording, save or rule changes.
+
+- Leave the base styles and fonts inline. Deflate the rest of the sheet and the finish index as text at build time. While the browser reads the fonts and script it can expand both blocks. If either is still packed at startup, the inflater used by saves reads it immediately. Restore CSS in its original order and ordinary finish JSON before starting the game. No download or extra build step.
+- The page gets 334,933 bytes of headroom under 3 MiB. The hosted copy costs 396 extra bytes with gzip at level 9. Keep both title paintings intact.
+
+*Checks.* Existing offline-build and finish-plan tests and browser checks 188, 227, 409, 505, 560 and 565. Q37 records the pixel comparisons at two widths, old saves, startup and Continue readings and fallback checks. No change to the browser suite.
+
 **I431 (2026-12-23). Play ahead in WebKit (Version 298).** Q31. Browser checks only. No game or save changes.
 
 - Open Delegate when the requested control belongs to the closed menu. WebKit can give a position to the hidden Play ahead summary. Using that position to decide that the menu was open sent the click to the bar beneath it. A player who opened Delegate could use the existing controls.
