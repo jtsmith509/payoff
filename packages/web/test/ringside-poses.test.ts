@@ -177,7 +177,7 @@ describe('interchangeable ink drawings', () => {
   it('uses both ink heads on the heavy decision and keeps the ordinary layers available', () => {
     const { result, files } = cast(bill, jake);
     expect(result.pose?.scene).toBe('raise');
-    expect(result.pose?.bodies?.map(b => b.head.file)).toEqual([flashes.heads[bill.head]!.file, flashes.heads[jake.head]!.file]);
+    expect(result.pose?.bodies?.map(b => b.head.file)).toEqual([flashes.heads![bill.head]!.file, flashes.heads![jake.head]!.file]);
     expect(result.pose?.house).toContain('ink-thin');
     expect(result.pose?.cage).toBeDefined();
     expect(poseFiles(result)).toHaveLength(4);
