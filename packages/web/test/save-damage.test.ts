@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import { ENGINE_VERSION, RULESET_VERSION, calendarWeek } from '@payoff/engine';
-import { NEW_GAME, SCENARIOS, openingEconomy, scenarioIds } from '../src/scenarios';
+import { CHANNEL6, NEW_GAME, SCENARIOS, openingEconomy, scenarioIds } from '../src/scenarios';
 import { COMPATIBLE_ENGINES, checkSave, savedEditions, saveInfo, saveText } from '../src/save';
 
 const c = loadPinnedConstants();
@@ -89,6 +89,18 @@ describe('records on the way into Load Game', () => {
       reject('history', w.history[0], 'shows', [{}]);
     }
     expect(saveInfo(raw, id, calendarWeek).status).toBe('ok');
+  });
+
+  it('can read a folded office’s final paper without a broadcast, but cannot play on without it', () => {
+    const raw = read(join(__dirname, 'fixtures/sandbox-year-0.68.0.json'));
+    raw.scenario.id = CHANNEL6.id;
+    raw.world.week = 1;
+    raw.world.status = 'folded';
+    raw.verdict = { finished: true, won: false, goals: [] };
+    expect(saveInfo(raw, id, calendarWeek).status).toBe('ok');
+    raw.world.status = 'running';
+    raw.verdict = null;
+    expect(saveInfo(raw, id, calendarWeek).status).toBe('damaged');
   });
 
   it('checks the bookkeeper’s figures and the paper, dropping only damaged optional letters', () => {
