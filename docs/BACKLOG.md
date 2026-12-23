@@ -1502,7 +1502,7 @@ The owner, on the roster's averages (Opening, Current, Change): "This Opening an
 
 ### 139. A living talent market, and a share of the gate you set (raised 2026-12-23)
 
-**Status:** the owner picked the living market on 2026-12-23. They approved [the design](superpowers/specs/2026-12-23-talent-market-design.md) the same day. Release 1, the market and names that draw, has [a plan](superpowers/plans/2026-12-23-living-market.md) as Version 295, queued as [Q24](queue/Q24-living-market.md) and [Q25](queue/Q25-living-market-page.md). Release 2, the share of the gate, is Version 296 and gets its own. It takes over the wider market in 88.
+**Status:** the owner picked the living market on 2026-12-23. They approved [the design](superpowers/specs/2026-12-23-talent-market-design.md) the same day. Release 1, the market and names that draw, has [a plan](superpowers/plans/2026-12-23-living-market.md) as Version 295, queued as [Q24](queue/Q24-living-market.md) and [Q25](queue/Q25-living-market-page.md). Release 2, the share of the gate, has [its own plan](superpowers/plans/2026-12-23-gate-share.md) as Version 296. [Q50](queue/Q50-gate-share.md) and [Q51](queue/Q51-gate-share-page.md) are written and held until release 1 is in. This item takes over the wider market in 88.
 
 **What the owner asked for**
 - Hiring and firing from day 1.
