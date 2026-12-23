@@ -6,12 +6,14 @@ Read the [art direction guide](../../../../docs/art/README.md) and look at all f
 
 [The three finishes, six heads and four build combinations](../../../../design/finish-poses/bodies/README.md) use the actual head strips on both sides. Keep named casts first. The six new views are `decisive-1/2`, `belt-1/2` and `called_off-1/2` for heavy and light wrestlers. Use the requested kind before following aliases. A slam or knee has its own result rules even though its painted fallback is shared. The official lifts one wrist, the new champion alone handles the belt and crossed arms mean neither won.
 
-[The masters](bodies.ts) use paths in game coordinates with three sets of joint positions per view. From `packages/web` use `pnpm exec tsx art/derive-poses.ts --bodies` for these alone or omit the flag to rebuild all poses. The new index is `derived/bodies.json`. Check for superseded hashed copies before committing a revision.
+The thirteen [transparent masters](cels/) are lossless WebP sheets, 1536 × 1024 each. Read each row from left to right. A wrestler sheet carries the heavy build above the light one. A referee sheet carries the moment above the result. The kneeling opponent serves both the decision and the title change. The [cut and placement tables](bodies.ts) use coordinates from the original drawings. Keep each figure whole from its collar to its boots. Align the soles and the grip before setting the chin. See [sources and prompts](../../../../design/finish-poses/bodies/prompts.md).
 
-- Render each half at 960 × 1152 and reduce to 360 × 432. Each role and build has a 1080 × 1296 strip. The rows are successive drawings and the columns are skin, trunks and fixed details. The referee has a 720 × 1296 strip over the two wrestlers. His fingers meet the same wrist on both builds. The cage goes last.
+ From `packages/web` use `pnpm exec tsx art/derive-poses.ts --bodies` for these alone or omit the flag to rebuild all poses. The new index is `derived/bodies.json`. Check for superseded hashed copies before committing a revision.
+
+- Cut the head away along the collar, separate the red cloth, keep the boots and the title plate in their original colours, then fit the figure into its 360 × 432 half. Each role and build has a 1080 × 1296 strip. The rows are successive drawings and the columns are skin, trunks and fixed details. The referee has a 720 × 1296 strip over the two wrestlers. His fingers meet the same wrist on both builds. The cage goes last.
 - Skin grey 169 gives the exact head swatch, 29 gives ink. Multiply the cloth separately by the trunks colour or mask swatch. Each anchor records chin x and y on the full stage, height to crown and turn in degrees. Keep the taper below the ear local to these bodies.
 - Use the original hit and hit plus 230 ms, or 250 and 525 ms for a result. Hold the middle drawing of the moment and the last of the result. Keep the whole earlier picture for a beat missing either strip, either body or the official.
-- All thirty new files together take 1,559,816 bytes. The game requests just the needed layers. Other builds, other finishes and missing strips retain the previous rules.
+- All thirty new files together take 2,350,712 bytes. The game requests just the needed layers. Other builds, other finishes and missing strips retain the previous rules.
 
 ## Six more finish views · Version 282
 
