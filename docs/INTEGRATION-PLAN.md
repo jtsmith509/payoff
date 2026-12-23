@@ -171,7 +171,8 @@ The release owner edits this table. Everyone else reads it.
 | [Three small gaps around the broadcast](queue/Q76-broadcast-gaps.md) (BACKLOG 133), ships inside Version 306 | 328 | I461 | 1310–1319 |
 | [Quicker weeks, second pass](queue/Q79-quicker-weeks-2.md) (BACKLOG 154) | 329 | I462 | 1320–1329 |
 | [Then and now, in the Books and on a feud](queue/Q80-then-and-now-in-the-books.md) (BACKLOG 138) | 330 | I463 | 1330–1339 |
-| Next free | 331 | I464 | 1340 onward |
+| [Six things the last two playtests found](queue/Q85-first-hour-fixes.md) (BACKLOG 156) | 331 | I464 | 1340–1349 |
+| Next free | 332 | I465 | 1350 onward |
 
 ## Shared files
 
