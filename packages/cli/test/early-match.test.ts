@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { loadPinnedConstants } from '@payoff/constants';
 import { sandbox } from '../src/sameness-harness';
 import { DEFAULT_HOOKS, tick, defaultAllocation, fTime, positionMult, withEarlyTrial } from '@payoff/engine';
-import { bestSlot, career } from '../src/early-match';
+import { bestSlot, career, summarizeShares } from '../src/early-match';
 
 it('moves only production and restores the normal split even after an error', () => {
   const shares = () => defaultAllocation(['opener', 'main'], loadPinnedConstants());
@@ -48,4 +48,30 @@ it('counts nights, not bookings, without charging trial replays to the books', (
   const constants = loadPinnedConstants();
   const { summary } = tick(sandbox(1, 'night', constants), { constants, hooks: DEFAULT_HOOKS });
   expect(r.net).toBe((summary.closingCash - summary.openingCash) / 100);
+});
+
+it('rates cards before the results and keeps the strong main separate', () => {
+  const run = career(101, 2);
+  expect(run.bands.good.shows + run.bands.ordinary.shows + run.bands.poor.shows).toBe(run.shows);
+  expect(run.bands.strong.main).toBeLessThanOrEqual(run.bands.strong.shows);
+});
+
+it('pairs whole territories and keeps the comparison fixed when both arms are identical', () => {
+  const a = career(1, 1), b = career(3, 1);
+  const summary = summarizeShares([[a, a], [b, b]], false);
+  expect(summary[1]!.intervals.moneyPct).toEqual([0, 0, 0]);
+  expect(summary[1]!.intervals.extraFolds).toEqual([0, 0, 0]);
+  expect(() => summarizeShares([[a, b]], false)).toThrow(/seed/);
+});
+
+it('compares money in offices that complete both careers, excluding a one-sided close', () => {
+  const row = career(2, 1);
+  const complete = { ...row, weeks: 416, net: 100 };
+  const summary = summarizeShares([
+    [complete, { ...complete, net: 110 }],
+    [{ ...complete, seed: 3 }, { ...row, seed: 3, net: -1000 }],
+  ], false);
+  expect(summary[1]!.bothOpen).toBe(1);
+  expect(summary[1]!.intervals.bothOpenPct).toEqual([10, 10, 10]);
+  expect(summary[1]!.newClosures).toBe(1);
 });

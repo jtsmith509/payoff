@@ -1,10 +1,10 @@
 /** Q6. pnpm exec tsx packages/cli/src/early-match.ts */
 import { fork } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { loadPinnedConstants } from '@payoff/constants';
 import {
-  DEFAULT_HOOKS as ai, boutForecast, cardMinutes, occasionLift, pacedMatch, showMinutes, tick, withEarlyTrial,
+  DEFAULT_HOOKS as ai, RngStream, seedStream, boutForecast, cardMinutes, occasionLift, pacedMatch, showMinutes, tick, withEarlyTrial,
   type BookerView, type EarlyTrial, type MatchBooking, type TickResult, type WeekCards, type World,
 } from '@payoff/engine';
 import { sandbox } from './sameness-harness';
@@ -59,6 +59,8 @@ function describeNight(w: World, night: Night) {
 export function career(seed: number, weeks = 416, trial?: EarlyTrial) {
   let w = sandbox(seed, 'night', c), view: BookerView, cards: WeekCards;
   const total = counts(), top = counts();
+  const bands = { good: counts(), ordinary: counts(), poor: counts(), strong: counts(), weak: counts(),
+    strongGood: counts(), strongPoor: counts() };
   let net = 0, full = 0, titles = 0, years = 0, breakouts = 0, error = 0, predictions = 0, covered = 0;
   let draw = 0, straight = 0, comparisons = 0, eligible = new Set<string>(), risen = new Set<string>();
   const examples: { seed: number; week: number; town: string; base: ReturnType<typeof describeNight>; changed: ReturnType<typeof describeNight> }[] = [];
@@ -68,6 +70,7 @@ export function career(seed: number, weeks = 416, trial?: EarlyTrial) {
       eligible = new Set(order.slice(Math.floor(order.length / 2)));
       risen = new Set();
     }
+    const forecasts = new Map<string, number[]>();
     const r = tick(w, { constants: c, hooks: { ...ai,
       bookCards(x) { view = x.view; return cards = ai.bookCards(x); },
       resolveMatch(x) {
@@ -76,6 +79,15 @@ export function career(seed: number, weeks = 416, trial?: EarlyTrial) {
         const occasion = kind === 'tentpole' && f.eventBudget?.year === f.calendar.year ? occasionLift(f.eventBudget.production / 100, c) : 1;
         const forecast = boutForecast(view, { kind, label, matchCount, shares, wrestlers: m.wrestlers, minutes: m.minutes,
           productionDial: f.dials.production, occasion, paced: pacedMatch(m, f.finishes), blowoff: m.blowoff === true, bout: m }, c);
+        // For card strength put production back on the original position weights. The
+        // trial changes only production. Hype retains exactly that original weight.
+        const reference = shares.production === shares.hype ? forecast :
+          boutForecast(view, { kind, label, matchCount, shares: { ...shares, production: shares.hype }, wrestlers: m.wrestlers,
+            minutes: m.minutes, productionDial: f.dials.production, occasion, paced: pacedMatch(m, f.finishes),
+            blowoff: m.blowoff === true, bout: m }, c);
+        const list = forecasts.get(x.night.day) ?? [];
+        list.push(reference?.stars.mid ?? NaN);
+        forecasts.set(x.night.day, list);
         if (forecast && out.starsRaw !== null && out.finish !== 'no_contest') {
           predictions++;
           error += Math.abs(forecast.stars.mid - out.starsRaw);
@@ -87,6 +99,17 @@ export function career(seed: number, weeks = 416, trial?: EarlyTrial) {
     const played = nights(r);
     for (const night of played) {
       count(total, night);
+      const pts = forecasts.get(night.n.day);
+      if (pts?.length && pts.every(Number.isFinite)) {
+        const mean = pts.reduce((a, b) => a + b, 0) / pts.length;
+        const band = mean >= 2.5 ? 'good' : mean < 2 ? 'poor' : 'ordinary';
+        count(bands[band], night);
+        if (pts.at(-1)! >= 3) {
+          count(bands.strong, night);
+          if (band === 'good') count(bands.strongGood, night);
+          if (band === 'poor') count(bands.strongPoor, night);
+        } else if (pts.at(-1)! < 2.5) count(bands.weak, night);
+      }
       if (night.n.attendance === w.towns.find(t => t.id === night.n.townId)?.capacity) full++;
     }
     net += (r.summary.closingCash - r.summary.openingCash) / 100;
@@ -128,7 +151,7 @@ export function career(seed: number, weeks = 416, trial?: EarlyTrial) {
     }
     w = r.world;
   }
-  return { seed, weeks: w.week, years, ...total, top, net, full, titles, breakouts, predictions, error, covered, draw, straight, comparisons, examples };
+  return { seed, weeks: w.week, years, ...total, top, net, full, titles, breakouts, predictions, error, covered, draw, straight, comparisons, examples, bands };
 }
 
 type Run = ReturnType<typeof career>;
@@ -175,4 +198,114 @@ async function main() {
   }
   writeFileSync(dir + '/summary.json', JSON.stringify(results, null, 2) + '\n');
 }
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) await main();
+
+// Q19. pnpm exec tsx packages/cli/src/early-match.ts --opener-share
+const shares = [0, 30, 40, 50] as const;
+export function fresh(seed: number) {
+  return shares.map(share => {
+    const trial = share ? { move: share / 100 } : undefined;
+    return withEarlyTrial(trial, () => career(seed, 416, trial));
+  });
+}
+
+const bandNames = ['good', 'ordinary', 'poor', 'strong', 'weak', 'strongGood', 'strongPoor'] as const;
+const iterations = 2000;
+type Totals = Record<string, number>;
+function metrics(arms: Run[][], index: number, bands: boolean): Totals {
+  const rows = arms.map(pair => pair[index]!);
+  const result = combine(rows);
+  const total = (key: 'net' | 'weeks' | 'breakouts' | 'years' | 'shows' | Slot, i: number) =>
+    arms.reduce((s, pair) => s + pair[i]![key], 0);
+  const money = (i: number) => total('net', i) / total('weeks', i);
+  const rising = (i: number) => total('breakouts', i) / total('years', i);
+  const early = (i: number) => 100 * (total('opener', i) + total('middle', i)) / total('shows', i);
+  const ended = (r: Run) => Number(r.weeks < 416);
+  const folds = rows.reduce((s, r) => s + ended(r), 0);
+  // Both sides have the same number of active weeks in this subset.
+  const kept = arms.filter(p => p[0]!.weeks === 416 && p[index]!.weeks === 416);
+  const keptNet = (i: number) => kept.reduce((s, pair) => s + pair[i]!.net, 0);
+  const values: Totals = {
+    bothOpenPct: 100 * (keptNet(index) / keptNet(0) - 1),
+    opener: result.opener, middle: result.middle, semi: result.semi, main: result.main,
+    early: early(index), earlyChange: early(index) - early(0),
+    topOpener: result.top.opener, topMiddle: result.top.middle, topSemi: result.top.semi, topMain: result.top.main,
+    money: money(index), moneyPct: 100 * (money(index) / money(0) - 1), full: result.full, titles: result.titles,
+    rising: rising(index), risingChange: rising(index) - rising(0),
+    mae: result.mae, coverage: result.coverage, draw: result.draw, clean: result.clean,
+    drawMargin: result.draw - result.clean, folds, extraFolds: folds - arms.reduce((s, p) => s + ended(p[0]!), 0),
+  };
+  if (bands) for (const key of bandNames) {
+    const slice = rows.map(r => r.bands[key]);
+    const sum = (k: Slot | 'shows') => slice.reduce((s, r) => s + r[k], 0);
+    values[key + 'Main'] = 100 * sum('main') / sum('shows');
+    values[key + 'Early'] = 100 * (sum('opener') + sum('middle')) / sum('shows');
+  }
+  return values;
+}
+
+/** Each resampled index carries the entire career for all settings, including any early close.
+ * Match Q6's ratios of totals. Do not average per-territory percentages. */
+export function summarizeShares(pairs: Run[][], bands: boolean) {
+  const keys = bands ? shares : [0, 40];
+  if (!pairs.length || pairs.some(p => p.length !== keys.length || p.some(r => r.seed !== p[0]!.seed)) ||
+    new Set(pairs.map(p => p[0]!.seed)).size !== pairs.length) throw Error('unpaired or duplicate seed');
+  const rng = new RngStream(seedStream(19, 'territories'));
+  const samples = Array.from({ length: iterations }, () => pairs.map(() => pairs[Math.floor(rng.nextFloat() * pairs.length)]!));
+  return keys.map((share, i) => {
+    const estimate = metrics(pairs, i, bands);
+    const draws = samples.map(sample => metrics(sample, i, bands));
+    const intervals: Record<string, number[]> = {};
+    for (const [key, point] of Object.entries(estimate)) {
+      const distribution = draws.map(s => s[key]!).filter(Number.isFinite).sort((a, b) => a - b);
+      if (distribution.length && Number.isFinite(point)) {
+        const quantile = (p: number) => distribution[Math.round((distribution.length - 1) * p)]!;
+        intervals[key] = [point, quantile(.025), quantile(.975)].map(v => +v.toFixed(5));
+      }
+    }
+    const runs = pairs.map(p => p[i]!);
+    const count = (f: (r: Run) => number) => runs.reduce((s, r) => s + f(r), 0);
+    return { share, territories: pairs.length, weeks: count(r => r.weeks), years: count(r => r.years),
+      shows: count(r => r.shows), swapped: count(r => r.top.shows), forecasts: count(r => r.predictions),
+      longPairs: count(r => r.comparisons), breakouts: count(r => r.breakouts),
+      bothOpen: pairs.filter(p => p[0]!.weeks === 416 && p[i]!.weeks === 416).length,
+      newClosures: pairs.filter(p => p[0]!.weeks === 416 && p[i]!.weeks < 416).length,
+      savedOffices: pairs.filter(p => p[0]!.weeks < 416 && p[i]!.weeks === 416).length,
+      bandShows: bands ? Object.fromEntries(bandNames.map(k => [k, count(r => r.bands[k].shows)])) : undefined,
+      intervals };
+  });
+}
+
+export function writeSummary(pairs: Run[][]) {
+  pairs.sort((a, b) => a[0]!.seed - b[0]!.seed);
+  if (pairs.length !== 200 || pairs.some((p, i) => p[0]!.seed !== 101 + i)) throw Error('expected seeds 101 through 300');
+  const dir = 'design/early-match/';
+  const original = (key: string) => JSON.parse(readFileSync(dir + key + '.json', 'utf8')) as Run[];
+  const old = original('A40');
+  const q6 = summarizeShares(original('current').map((r, i) => [r, old[i]!]), false);
+  const summary = { iterations, interval: 'point, paired bootstrap 2.5%, 97.5%', q6, fresh: summarizeShares(pairs, true) };
+  writeFileSync(dir + 'opener-share.json', JSON.stringify(summary, null, 2) + '\n');
+}
+
+async function openerShare() {
+  if (process.send) {
+    for (const seed of process.argv.slice(3)) process.send(fresh(Number(seed)));
+    return;
+  }
+  const pairs: Run[][] = [];
+  const file = fileURLToPath(import.meta.url);
+  await Promise.all(Array.from({ length: 4 }, (_, i) => new Promise<void>((resolve, reject) => {
+    const seeds = Array.from({ length: 50 }, (_, j) => String(101 + i + 4 * j));
+    const worker = fork(file, ['--opener-share', ...seeds]);
+    worker.on('message', m => {
+      pairs.push(m as Run[]);
+      if (pairs.length % 10 === 0) console.log(pairs.length, 'paired territories');
+    });
+    worker.on('error', reject);
+    worker.on('exit', code => code === 0 ? resolve() : reject(Error('Incomplete opener-share trial')));
+  })));
+  writeSummary(pairs);
+}
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  if (process.argv[2] === '--opener-share') await openerShare();
+  else await main();
+}
