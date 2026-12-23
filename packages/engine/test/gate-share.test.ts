@@ -5,6 +5,7 @@ import {
   DEFAULT_HOOKS, FIXED_OWNER, careerOpening, createDraftWorld, officeDraft, priceForecast, shareGate, tick, type GateShare, type OwnerView, type SimHooks, type World,
   canChangeShare, committedPoints, counterDraw, marketOf, renewalRoom, shareProblem, sumPoints,
   counterGap, counterProblem, draftContracts, raisePolicy, renewalPolicy, syntheticWeek, withTvMarket, type RenewalAnswer, type RenewalSituation,
+  draftPoints, draftProblem,
   ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, PAYROLL, cents, dealFor, draftTerms,
   generateDraftPool, tradeTerms, worthOf, type Deal,
 } from '../src/index';
@@ -200,9 +201,9 @@ describe('changing the share', () => {
 function officeFor(seed: number, share?: GateShare): World {
   const pool = generateDraftPool(identity(seed), c);
   const career = careerOpening([], 'trade-v1', 'living-v1');
-  const picks = officeDraft(pool, 'booker', draftContracts(pool, c, economy, career.openingPay));
+  const picks = officeDraft(pool, 'booker', draftContracts(pool, c, economy, career.openingPay, share));
   return withTvMarket(createDraftWorld(pool, picks, c, {
-    career: share === undefined ? career : { ...career, gateShare: 'share-v1' }, economy,
+    career: share === undefined ? career : { ...career, gateShare: 'share-v1' }, economy, share,
     style: { featureStyle: 'balanced', rosterStyle: 'mixed' }, premises: true, presence: true,
     townMemory: true, styleFit: true, settledMemory: true, halls: true, admission: true, finishes: true,
     feuds: true, promos: true, promoEnds: true, starPowerRules: 'walk-v1', repeatRules: 'rotate-v1', nightRules: 'night-v1',
@@ -274,4 +275,55 @@ it('keeps the $15 floor for counters at a share without changing earlier counter
   const ask = { ...base, at40: { guarantee: cents(4_000) } };
   expect(counterProblem(ask, offer)).toContain('$15');
   expect(counterProblem(base, offer)).toBeNull();
+});
+
+describe('drafting under the share', () => {
+  const career = { ...careerOpening([], 'trade-v1', 'living-v1'), gateShare: 'share-v1' } as const;
+  it('fits the booker’s roster under all seven limits across forty seeds', () => {
+    const totals: number[] = [];
+    for (let seed = 1; seed <= 40; seed++) {
+      const pool = generateDraftPool(identity(seed), c);
+      for (const share of SHARES) {
+        const contracts = draftContracts(pool, c, economy, career.openingPay, share)!;
+        const roster = officeDraft(pool, 'booker', contracts);
+        expect(contracts.limit).toBe(share);
+        expect(roster.length).toBeGreaterThanOrEqual(10);
+        expect(draftProblem(pool, roster, contracts)).toBeNull();
+        const points = draftPoints(contracts, roster);
+        expect(points).toBeLessThanOrEqual(share);
+        if (share === 40 && roster.length === 14) totals.push(points);
+      }
+    }
+    totals.sort((a, b) => a - b);
+    expect(totals.length).toBe(40);
+    const middle = (totals[19]! + totals[20]!) / 2;
+    expect(middle).toBeGreaterThanOrEqual(20);
+    expect(middle).toBeLessThanOrEqual(30);
+  });
+  it('makes every offer at 60 agree with the 40 offer after a change, including trades', () => {
+    for (let seed = 1; seed <= 10; seed++) {
+      const pool = generateDraftPool(identity(seed), c);
+      const base = draftTerms(pool, economy, c, career.openingPay, 40);
+      const high = draftTerms(pool, economy, c, career.openingPay, 60);
+      for (const { id } of pool.candidates) {
+        const dates = { key: id + '/1', signedWeek: 0, endsWeek: 52 };
+        expect({ ...dates, ...high[id] }).toEqual(dealAt({ ...dates, ...base[id]! }, 60));
+        expect(high[id]!.points === 0 || high[id]!.points >= 0.5).toBe(true);
+      }
+    }
+  });
+  it('requires the rule and share together and spends no extra draws', () => {
+    const pool = generateDraftPool(identity(1), c);
+    const previous = careerOpening([], 'trade-v1', 'living-v1');
+    const picks = officeDraft(pool, 'booker', draftContracts(pool, c, economy, previous.openingPay));
+    const old = createDraftWorld(pool, picks, c, { career: previous, economy });
+    expect(() => createDraftWorld(pool, picks, c, { career, economy })).toThrow(/share/i);
+    expect(() => createDraftWorld(pool, picks, c, { share: 60, career: previous, economy })).toThrow(/share/i);
+    expect(() => createDraftWorld(pool, picks, c, { share: 42 as GateShare, career, economy })).toThrow(/share/i);
+    const next = createDraftWorld(pool, picks, c, { share: 60, career, economy });
+    expect(next.promotion!.gateShare).toBe(60);
+    expect(next.rng).toEqual(old.rng);
+    for (const id of picks) expect(next.wrestlers[id]!.deal!.at40).toBeDefined();
+    expect(officeFor(3, 40).promotion!.gateShare).toBe(40);
+  });
 });

@@ -1,5 +1,6 @@
 import { openingCast } from '../sim/market';
 import { draftFaces } from './faces';
+import { SHARE, SHARES, guaranteeAt, type GateShare } from '../econ/share';
 import { marketFactor, payrollOf, sumPoints, tradeTerms, withEconomy, worthOf, type OpeningTerms } from '../econ/payroll';
 import { withFinishes } from '../sim/stipulation';
 import { withFeuds } from '../rel/feuds';
@@ -482,15 +483,19 @@ function drawWomen(seed: number, c: Constants, men: readonly WrestlerState[], se
 }
 
 /** Opening deals use the same market as withEconomy: no shows and zero Prestige, whoever is picked. */
-export function draftTerms(pool: DraftPool, economy: Economy, c?: Constants, openingPay?: CareerOpening['openingPay']): Readonly<Record<string, OpeningTerms>> {
+export function draftTerms(pool: DraftPool, economy: Economy, c?: Constants, openingPay?: CareerOpening['openingPay'], share?: GateShare): Readonly<Record<string, OpeningTerms>> {
   const t = payrollOf(economy, c), market = marketFactor(null, 0, t);
   const chars = new Map(pool.characters.map(ch => [ch.id, ch]));
   const seed = pool.identity.seed;
   return Object.freeze(Object.fromEntries(pool.candidates.map(({ id }) => {
-    const ask = worthOf(seed, pool.wrestlers[id]!, chars.get(id)!, market, t);
-    if (economy.version !== 2 || openingPay !== 'trade-v1') return [id, ask];
-    const u = new RngStream(seedKeyedStream(seed, 'opening_terms', id)).nextFloat();
-    return [id, tradeTerms(ask, u)];
+    // Trade once at the reference share before applying the selected guarantee scale.
+    const ask = worthOf(seed, pool.wrestlers[id]!, chars.get(id)!, market, t, share === undefined ? undefined : SHARE.DEFAULT);
+    const terms = economy.version === 2 && openingPay === 'trade-v1'
+      ? tradeTerms(ask, new RngStream(seedKeyedStream(seed, 'opening_terms', id)).nextFloat(), share === undefined ? undefined : 'share')
+      : ask;
+    if (share === undefined) return [id, terms];
+    const at40 = { guarantee: terms.guarantee, ...(terms.traded ? { traded: terms.traded } : {}) };
+    return [id, { ...terms, at40, guarantee: guaranteeAt(at40.guarantee, share) }];
   })));
 }
 
@@ -500,8 +505,8 @@ export interface DraftContracts {
   readonly limit: number;
 }
 
-export function draftContracts(pool: DraftPool, c: Constants, economy?: Economy | null, openingPay?: CareerOpening['openingPay']): DraftContracts | undefined {
-  return economy?.version === 2 ? { terms: draftTerms(pool, economy, c, openingPay), limit: c.CONTRACT_POINT_CAP } : undefined;
+export function draftContracts(pool: DraftPool, c: Constants, economy?: Economy | null, openingPay?: CareerOpening['openingPay'], share?: GateShare): DraftContracts | undefined {
+  return economy?.version === 2 ? { terms: draftTerms(pool, economy, c, openingPay, share), limit: share ?? c.CONTRACT_POINT_CAP } : undefined;
 }
 
 export function draftPoints(contracts: DraftContracts, picks: readonly string[]): number {
@@ -536,14 +541,19 @@ export function draftSpend(pool: Pick<DraftPool, 'candidates' | 'allowance'>, pi
  * The sandbox's world from the pool and the picks. It opens with a vacant championship (D138) unless `title` is false:
  * runs drafted before titles (engine 0.18.0) rebuild without one.
  */
-export function createDraftWorld(pool: DraftPool, picks: readonly string[], c: Constants, opts: { title?: boolean; economy?: Economy; style?: StyleChoice; premises?: boolean; presence?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean | SettledTune; moves?: boolean; halls?: boolean | HallRate; admission?: boolean; finishes?: boolean; feuds?: boolean; promos?: boolean; promoEnds?: boolean; starPowerRules?: World['starPowerRules']; repeatRules?: World['repeatRules']; nightRules?: World['nightRules']; townRules?: World['townRules']; career?: CareerOpening } = {}): World {
-  const contracts = draftContracts(pool, c, opts.economy, opts.career?.openingPay);
+export function createDraftWorld(pool: DraftPool, picks: readonly string[], c: Constants, opts: { title?: boolean; economy?: Economy; style?: StyleChoice; premises?: boolean; presence?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean | SettledTune; moves?: boolean; halls?: boolean | HallRate; admission?: boolean; finishes?: boolean; feuds?: boolean; promos?: boolean; promoEnds?: boolean; starPowerRules?: World['starPowerRules']; repeatRules?: World['repeatRules']; nightRules?: World['nightRules']; townRules?: World['townRules']; career?: CareerOpening; share?: GateShare } = {}): World {
+  const { share } = opts;
+  if (opts.career?.gateShare === 'share-v1') {
+    if (share === undefined || !SHARES.includes(share) || opts.economy?.version !== 2) throw new Error('createDraftWorld: choose a valid gate share for direct contracts');
+  } else if (share !== undefined) throw new Error('createDraftWorld: this draft has no gate share rule');
+  const contracts = draftContracts(pool, c, opts.economy, opts.career?.openingPay, share);
   const problem = draftProblem(pool, picks, contracts);
   if (problem) throw new Error(`createDraftWorld: ${problem}`);
   if (!isDraftRecipe(pool.version)) throw new Error(`createDraftWorld: the pool is version ${pool.version}, this engine makes ${DRAFT_RECIPES.join(' and ')}`);
   if (draftFingerprint(pool, pool.version) !== pool.fingerprint) throw new Error('createDraftWorld: the pool doesn\'t match its fingerprint');
   const start = assemble(pool.identity, c, pool, [...picks].sort(), { title: opts.career ? false : opts.title ?? true, allowance: !contracts });
-  const world = withStyle(withEconomy(start, opts.economy, c, contracts?.terms), opts.style);
+  const signed = withStyle(withEconomy(start, opts.economy, c, contracts?.terms), opts.style);
+  const world = share === undefined ? signed : Object.freeze({ ...signed, promotion: Object.freeze({ ...signed.promotion!, gateShare: share }) });
   // The premise rules (D178), with the style rules; the Presence rules (slice 2) for the station that may come.
   const premised0 = opts.premises ? withPremises(world) : world;
   // The town rules (D182 release 2), with them.
