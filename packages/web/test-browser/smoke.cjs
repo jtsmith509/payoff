@@ -31039,6 +31039,109 @@ async function webkitOffice(browser) {
     check(eps.length >= 8 && eps.every((e) => e.pickedBy === 'booker' && e.offer) && eps.filter((e) => e.offer.moment).length >= 1 && lines.length >= 5 && stops.every((x) => !/on the air|broadcast desk|station’s on|moment/i.test(x)) && !errors.length,
       `Play ahead ran ${eps.length} broadcasts, ${eps.filter((e) => e.offer?.moment).length} with a live moment, stopping ${stops.length} times (${stops.map((x) => x.slice(0, 90)).join(' | ')}); ${lines.length} lines: ${lines.slice(0, 3).join('; ')}${errors.length ? ` errors: ${errors[0]}` : ''}`);
   }
+  // 1084. Selling next week's big Saturday (I439): the results say it's still to come, the price tells how many more want in,
+  // a card without the match last warns on the card and beside the week button, with it back the warning goes, and the
+  // results tell the tickets, which are the saved ones.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await toBroadcast(page);
+    await airWeek(page, 'feud'); await nextAir(page);
+    await airWeek(page, 'star'); await nextAir(page);
+    await airWeek(page, 'show');
+    const t = { result: await wordsAt(page, '#air-result') };
+    const sale = (await saved(page)).world.tv.episodes.at(-1), pair = sale.offer.names;
+    await page.click('#results-continue'); await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+    await takeRenewals(page); await toWeek(page);
+    if (await page.$('#office-change')) { await page.click('#office-change'); await page.waitForSelector('#confirm-owner'); }
+    t.price = await wordsAt(page, '#sat-sold');
+    // A hall that would fill anyway sells no more for it: the price goes up until it wouldn't.
+    for (let k = 0; k < 16 && /full house/.test(await wordsAt(page, '#sat-expected')); k++) await page.click('#sat-up');
+    t.expected = await wordsAt(page, '#sat-expected');
+    await page.click('#confirm-owner'); await page.waitForSelector('#call-lock');
+    t.call = await wordsAt(page, '#call-sold');
+    await takeCall(page);
+    const warned = () => wordsAt(page, '#sold-warning');
+    const main = (await saved(page)).answers.cards?.big?.matches.at(-1) ?? (await saved(page)).draft.value.big.matches.at(-1);
+    t.kept = await warned();
+    await page.click(`#big-${main.id}-down`);
+    t.broken = await warned();
+    await toWeek(page);
+    t.beside = await wordsAt(page, '#review-saturday');
+    if (await page.$('#review-saturday')) {
+      await page.raw.click('#review-saturday'); await page.raw.waitForSelector('#saturday-order');
+      t.order = await wordsAt(page, '#order-sold');
+      await page.raw.click(`#saturday-order [data-bout="${main.id}"]`);
+    }
+    await page.click(`#big-${main.id}-up`);
+    t.back = await warned();
+    await toAir(page);
+    await airWeek(page, 'audience');
+    const s = await saved(page), after = s.world.tv.episodes.find((e) => e.week === sale.week).offer, late = await wordsAt(page, '#air-result');
+    await ctx.close();
+    check(main.wrestlers.every((id) => pair.includes(id)) && /Saturday’s still to come/.test(t.result) && /^About \d[\d,]* more want in since the broadcast\.$/.test(t.price ?? '') && !t.call && !t.kept && /^You told them \S+ and \S+ would settle it in the main event\. Anywhere else, the extra crowd stays home\.$/.test(t.broken ?? '') && /The match you sold isn’t the main event\./.test(t.beside ?? '') && t.order === t.broken && !t.back
+      && after.tickets?.count > 0 && late.includes(`${after.tickets.count.toLocaleString('en-US')} ticket`) && !errors.length,
+      `a sold Saturday: ${JSON.stringify(t)}; then ${JSON.stringify(after.tickets)}: ${late?.slice(-160)}${errors.length ? ` errors: ${errors[0]}` : ''}`);
+  }
+  // 1085. What television has done (I439), in the Books: each saved broadcast once, newest first, with what it was for, what was
+  // hoped for and what came of it, and each reason's total the sum of its rows. Champion has no hoped for; nothing runs off
+  // the side at 320 px.
+  {
+    const books = async (page) => {
+      await page.click('#tab-books'); await page.waitForSelector('#books-tv-body', { state: 'attached' });
+      return page.evaluate(() => {
+        const d = document.querySelector('#books-tv'); if (d?.matches('details')) d.open = true; else document.querySelector('#books-tv-body')?.closest('details')?.setAttribute('open', '');
+        const text = (e) => e?.textContent.replace(/\s+/g, ' ').trim() ?? '', seen = (e) => e && getComputedStyle(e).display !== 'none' && e.getClientRects().length > 0;
+        return { head: text(document.querySelector('#tv-done h4')), cols: [...document.querySelectorAll('#tv-table th')].map(text),
+          rows: [...document.querySelectorAll('#tv-done .tv-row')].map((r) => ({ week: Number(r.dataset.week), reason: r.dataset.reason, what: text(r.querySelector('.tv-aired b')), audience: Number([...r.cells].find((c) => c.matches('.r')).textContent), got: text(r.querySelector('.tv-got').firstChild), all: text(r) })),
+          totals: Object.fromEntries([...document.querySelectorAll('#tv-totals tr[data-reason]')].map((r) => [r.dataset.reason, [Number(r.dataset.broadcasts), text(r.cells[1])]])),
+          caption: text(document.querySelector('#tv-totals h5')), wide: Math.max(0, ...[...document.querySelectorAll('#tv-done *')].map((e) => Math.ceil(e.getBoundingClientRect().right - document.querySelector('#tv-done').getBoundingClientRect().right))), shown: seen(document.querySelector('#tv-totals')) };
+      });
+    };
+    const { ctx, page, errors } = await fresh(browser);
+    await toBroadcast(page);
+    const plan = ['feud', 'star', 'show', 'audience', 'town', 'feud', 'star'];
+    for (let k = 0; k < plan.length; k++) { await airWeek(page, plan[k]); if (k < plan.length - 1) await nextAir(page); }
+    await page.click('#results-continue'); await page.waitForSelector('#confirm-owner'); await takeRenewals(page);
+    const eps = (await saved(page)).world.tv.episodes, b = await books(page);
+    await page.setViewportSize({ width: 320, height: 800 });
+    const narrow = await books(page);
+    await ctx.close();
+    const n = (x) => Number((x.match(/[−+]?\d[\d,]*(\.\d+)?/)?.[0] ?? '0').replace('−', '-').replace(/[+,]/g, '')), sum = (r, d) => { const xs = b.rows.filter((x) => x.reason === r && !/^(No|Still)/.test(x.got)).map((x) => n(x.got)); return Number(xs.reduce((a, x) => a + x, 0).toFixed(d)); };
+    const newest = [...eps].reverse(), adds = Object.entries(b.totals).map(([r, [count, text]]) => count === eps.filter((e) => e.offer.reason === r).length
+      && (r === 'audience' ? Math.abs(n(text) - sum(r, 1) / count) < 0.051 : n(text) === sum(r, r === 'feud' ? 2 : 0)));
+    const c = await fresh(browser);
+    await toBroadcast(c.page, { level: 'hard' });
+    await airWeek(c.page, 'feud'); await c.page.click('#results-continue'); await c.page.waitForSelector('#confirm-owner'); await takeRenewals(c.page);
+    const champ = await books(c.page);
+    await c.ctx.close();
+    check(b.head === 'What television has done' && b.rows.length === eps.length && b.rows.every((r, i) => r.week === newest[i].week && r.reason === newest[i].offer.reason && r.audience === Number(newest[i].audience.toFixed(1)) && /Hoped for .+ to |\d+ to \d+/.test(r.all))
+      && Object.keys(b.totals).length === new Set(eps.map((e) => e.offer.reason)).size && adds.every(Boolean) && b.caption === '1952 so far' && narrow.wide <= 1 && narrow.shown
+      && champ.rows.length === 1 && !champ.cols.includes('Hoped for') && !/oped for|\d heat/.test(champ.rows[0].all) && /^(Hotter|Cooler|No change)$/.test(champ.rows[0].got) && !errors.length && !c.errors.length,
+      `the Books have ${b.rows.length} of ${eps.length} broadcasts: ${b.rows.map((r) => `${r.week} ${r.what} ${r.got}`).join('; ')}; ${b.caption}: ${JSON.stringify(b.totals)} (${adds.map(Number).join('')}); 320 px runs over by ${narrow.wide}; Champion ${JSON.stringify(champ.rows[0])} ${JSON.stringify(champ.totals)}${errors.concat(c.errors).length ? ` errors: ${errors.concat(c.errors)[0]}` : ''}`);
+  }
+  // 1092. A broadcast that catches fire (I439) is in that week's Courier, and the date and how are on the page of whoever it
+  // was about; one that only did well is in neither. (The save's result is set to each, whatever really came of it.)
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await toBroadcast(page);
+    await airWeek(page, 'star');
+    const s = await saved(page), offer = s.world.tv.episodes.at(-1).offer, name = s.world.wrestlers[offer.names[0]].name;
+    const read = async (result) => {
+      await page.evaluate((to) => { const k = localStorage.getItem('payoff-last'), v = localStorage.getItem(k), at = v.indexOf('\n') + 1, x = JSON.parse(window.__payoffUnpack(v.slice(at)));
+        x.reports.at(-1).tv.offer.result = to; localStorage.setItem(k, v.slice(0, at) + JSON.stringify(x)); }, result);
+      await page.reload(); await continueRun(page);
+      await page.waitForSelector('#front-page', { timeout: 60000 });
+      return wordsAt(page, '#air-news');
+    };
+    const good = await read('good'), news = await read('fire');
+    await page.click('#results-continue'); await page.waitForSelector('#confirm-owner', { timeout: 120000 }); await takeRenewals(page);
+    await page.click('#tab-roster');
+    const history = async (id) => { await page.click(`#roster-board button.name[data-wrestler="${id}"]`); await page.waitForSelector('#file-dialog[open]'); const h = await page.$$eval('#file-dialog .tf-history li', (els) => els.map((e) => e.textContent.replace(/\s+/g, ' ').trim())); await page.click('#dialog-close'); return h.filter((x) => /Channel 6/.test(x)); };
+    const star = await history(offer.names[0]), other = offer.names[1] ? await history(offer.names[1]) : [];
+    await ctx.close();
+    check(!good && (news ?? '').startsWith(`Everybody’s talking about ${name}, and most of them only met `) && star.length === 1 && /^(Mar|Apr)[a-z.]* \d+, 1952 ?Broke out on Channel 6, (in a match with|on the microphone|calling out|in a brawl with|face to face with)/.test(star[0]) && !other.length && !errors.length,
+      `a broadcast that caught fire: the Courier says "${news}" (one that did well: ${good}); ${name}'s page has ${JSON.stringify(star)}, the other's ${JSON.stringify(other)}${errors.length ? ` errors: ${errors[0]}` : ''}`);
+  }
 
   await browser.close();
   server.close();

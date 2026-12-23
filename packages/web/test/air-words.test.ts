@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MOMENTS, pronouns, type AirFact, type AirForm, type AirMeasure, type AirOffer, type AirOption, type AirReason, type AirResult, type AirWhy, type Cents, type EpisodeOffer } from '@payoff/engine';
-import { MOMENT_WORDS, aboutText, adviceText, alsoText, doingText, flopWords, hatesText, leanText, learnedOf, lessonLine, momentText, movedText, oddsText, offerTitle, rangeText, signed, stampText, ticketText, unitText } from '../src/air-words';
+import { MOMENT_WORDS, aboutText, adviceText, alsoText, doingText, flopWords, hatesText, leanText, learnedOf, lessonLine, momentText, movedText, oddsText, offerTitle, promiseText, rangeText, signed, soldLine, stampText, ticketText, unitText, wentText } from '../src/air-words';
 import type { Difficulty } from '../src/save';
 
 const NAMES: Record<string, string> = { a: 'Boyle', b: 'Becker' }, TOWNS: Record<string, string> = { 'T-A': 'Port Quinlan', 'T-B': 'Millbrook', 'T-C': 'Fairview' };
@@ -272,5 +272,37 @@ describe('the tickets', () => {
     // A broadcast that wasn't selling a show counts its tickets with the rest of what it did.
     expect(at(did('feud', { tickets: ran }))).toBeNull();
     expect(at(did('show', { show: saturday, missing: 'a' }))).toBeNull();
+  });
+});
+
+describe('a Saturday sold on the air', () => {
+  it('says at the price how many more want in, and only that they do on Champion', () => {
+    expect(soldLine(296)).toBe('About 300 more want in since the broadcast.');
+    expect(soldLine(1_234)).toBe('About 1,230 more want in since the broadcast.');
+    expect(soldLine(45.2)).toBe('About 45 more want in since the broadcast.');
+    expect(soldLine(3)).toBe('A few more want in since the broadcast.');
+    expect(soldLine(null)).toBe('More want in since the broadcast.');
+  });
+  it('says what a broken promise costs before the card is approved', () => {
+    expect(promiseText(['a', 'b'], nameOf)).toBe('You told them Boyle and Becker would settle it. Without that match, the extra crowd stays home.');
+    expect(promiseText(['a', 'b'], nameOf, true)).toBe('You told them Boyle and Becker would settle it in the main event. Anywhere else, the extra crowd stays home.');
+  });
+});
+
+describe('how somebody caught fire', () => {
+  it('is told from their side of it', () => {
+    const at = (form: AirForm, id = 'a', reason: AirReason = 'feud') => wentText(did(reason, { form, names: form === 'interview' ? ['a'] : ['a', 'b'], result: 'fire' }), id, 'Channel 6', nameOf);
+    expect(at('match')).toBe('Caught fire on Channel 6, in a match with Becker.');
+    expect(at('match', 'b')).toBe('Caught fire on Channel 6, in a match with Boyle.');
+    expect(at('interview', 'a', 'star')).toBe('Broke out on Channel 6, on the microphone.');
+    expect(at('challenge')).toBe('Caught fire on Channel 6, calling out Becker.');
+    expect(at('challenge', 'b')).toBe('Caught fire on Channel 6, called out by Boyle.');
+    expect(at('brawl')).toBe('Caught fire on Channel 6, in a brawl with Becker.');
+    expect(at('faceoff', 'b', 'show')).toBe('Caught fire on Channel 6, face to face with Boyle.');
+  });
+  it('is nobody’s unless it caught fire, and only the star’s when it was for one', () => {
+    expect(wentText(did('feud'), 'a', 'Channel 6', nameOf)).toBeNull();
+    expect(wentText(did('feud', { result: 'fire' }), 'x', 'Channel 6', nameOf)).toBeNull();
+    expect(wentText(did('star', { result: 'fire' }), 'b', 'Channel 6', nameOf)).toBeNull();
   });
 });

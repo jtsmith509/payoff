@@ -76,3 +76,13 @@ describe('the private assessment and dated record', () => {
     expect(rosterEvents([event('injury')])).toEqual([]);
   });
 });
+
+describe('a broadcast that caught fire', () => {
+  const tv = (result: 'good' | 'fire') => ({ station: 'Channel 6', offer: { reason: 'feud', form: 'challenge', names: ['a', 'b'], result, hoped: [0, 1], flopChance: 0.1, did: {} } }) as unknown as WeekReport['tv'];
+  const kept = (result: 'good' | 'fire', id = 'a') => careerFile({ id, name: id === 'a' ? 'Kit' : 'Dale', reports: [{ ...week(3), nights: [{ ...week(3).nights[0]!, day: 'Mon' }], tv: tv(result) }], level: 'standard', classic: 'Spring Classic', nameOf: (x) => (x === 'a' ? 'Kit' : 'Dale') }).history.filter((x) => /Channel 6/.test(x.text));
+  it('is kept with its date and how, by both of them', () => {
+    expect(kept('fire')).toMatchObject([{ date: 'Jan. 14, 1952', text: 'Caught fire on Channel 6, calling out Dale.' }]);
+    expect(kept('fire', 'b').map((x) => x.text)).toEqual(['Caught fire on Channel 6, called out by Kit.']);
+    expect(kept('good')).toEqual([]);
+  });
+});

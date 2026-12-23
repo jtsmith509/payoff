@@ -242,3 +242,23 @@ export function ticketText(o: EpisodeOffer, i: Pick<AirSay, 'nameOf' | 'townName
   if (o.tickets && week <= i.week) return `It sold no extra tickets ${big ? 'for Saturday' : there}. The hall would have filled without it.`;
   return week > i.week ? 'Saturday’s still to come. Give them the match, or it’s sold for nothing.' : null;
 }
+
+// ---- what it leaves behind -----------------------------------------------------
+
+/** At a sold Saturday's price: how many more want in than would have, or just that they do. */
+export function soldLine(people: number | null): string {
+  const n = people === null ? null : people >= 100 ? Math.round(people / 10) * 10 : Math.round(people);
+  return `${n === null ? 'More' : n < 10 ? 'A few more' : `About ${n.toLocaleString('en-US')} more`} want in since the broadcast.`;
+}
+/** Before the card is approved without the match a broadcast sold it on, or with it somewhere under the main event. */
+export const promiseText = (pair: readonly string[], nameOf: Name, onCard = false): string => onCard
+  ? `You told them ${both(pair, nameOf)} would settle it in the main event. Anywhere else, the extra crowd stays home.`
+  : `You told them ${both(pair, nameOf)} would settle it. Without that match, the extra crowd stays home.`;
+
+/** For their own page: how somebody caught fire on television, or null for a broadcast that didn't or wasn't about them. */
+export function wentText(o: EpisodeOffer, id: string, station: string, nameOf: Name): string | null {
+  if (o.result !== 'fire' || !(o.reason === 'star' ? o.names.slice(0, 1) : o.names).includes(id)) return null;
+  const other = o.names.find((x) => x !== id), them = other === undefined ? '' : nameOf(other);
+  const how = { match: `in a match with ${them}`, interview: 'on the microphone', challenge: id === o.names[0] ? `calling out ${them}` : `called out by ${them}`, brawl: `in a brawl with ${them}`, faceoff: `face to face with ${them}` }[o.form];
+  return `${o.reason === 'star' ? 'Broke out' : 'Caught fire'} on ${station}, ${how}.`;
+}

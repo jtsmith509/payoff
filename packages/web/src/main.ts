@@ -125,12 +125,13 @@ import { clearEchoedPicks, officeEdited, officeTalentAdvice } from './office-dra
 import { routeRows, wonThrough, type RouteRole } from './verdict-rows';
 import { gateLead } from './gate-lead';
 import { bidsNext, championCountdown, championSchedule, goalMoney, milestone, powerAt, roadGoals, stationNext, VACANT_FINISH } from './story-goals';
+import { soldFor, type AirReason } from '@payoff/engine';
 import type { GoalResult, ScenarioVerdict } from '@payoff/engine';
 import { payrollLine, renewalAdvice, renewalHelp } from './renewal-copy';
 import { RAISE_HELP, fixLine, raiseCostLine, replaceRaises, underpayFix, weeklyRaiseCost, raiseRange } from './underpay-copy';
 import { homeNames } from './port-quinlan';
 import { callRecordOk, careerFields, checkBuild, checkSave, hallRateOf, settledTuneOf, rulesProblem, validTurn, winOverOf, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type PlanId, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog, type WinOverRecord } from './save';
-import { afterShow, homeLine, mayName, moodLine, moodOf, moreLine, tasteField, tasteKnown, tasteSentence, turnLine, underBout, underClock, winOverNote, TOWN_HOT } from './town-tastes';
+import { afterShow, crowdFrom, homeLine, mayName, moodLine, moodOf, moreLine, tasteField, tasteKnown, tasteSentence, turnLine, underBout, underClock, winOverNote, TOWN_HOT } from './town-tastes';
 import { recordTowns, turnsNow, yearLine, yearMovers } from './town-years';
 import { EMERGENCY_WEEKS, emergency, recurring, under, weeklyCost } from './ahead';
 import { interviewLine, airedBouts, airNote, airSlot, renewalLine, trialLine, choiceTitle, counterLead, counterTarget, deskOptionPick, reachText as audienceReach, type Finish } from './broadcast-copy';
@@ -140,7 +141,7 @@ import { signedFixed } from './signed';
 import { sortShown, TALENT_SORT_DEFAULTS, viewSort, type ViewSort } from './list-sort';
 import { plainName } from './plain-name';
 import { faceLine, faceProgress, markPct, knownTier } from './face-goal';
-import { boutGroups, business, chooseEdition, readEditions, type Editions, loopLead, majorNews, samePair, sameResult, repeatSpan, turnNews, weeklyLine } from './courier';
+import { airNews, boutGroups, business, chooseEdition, readEditions, type Editions, loopLead, majorNews, samePair, sameResult, repeatSpan, turnNews, weeklyLine } from './courier';
 import { feudEndLine, ownerCalls, priceCallText, rosterCallText, soldCommon, soldTake, splitDecisions, thinTake } from './results-copy';
 import { classicReviewLine, closeYear, closesYear, compactReports, recordWeek, reviewDue, type YearFacts, type YearImproved, type YearReview } from './year';
 import { estimatedHeadline, filePotential, potentialOf, potentialSortKey, potentialText, type Level, type Potential } from './potential';
@@ -181,7 +182,8 @@ import {
   type GoalLine, type GoalLink, type Priority, type OwnerDraft,
 } from './screens/television-bids';
 import { type AirDraft, airStart, broadcastDesk, broadcastMoment, broadcastResult, chosenAir } from './screens/broadcast-desk';
-import { type AirKnown, doingText, leanText, learnedOf, lessonLine, momentText, offerTitle, stampText, ticketText } from './air-words';
+import { type AirKnown, doingText, leanText, learnedOf, lessonLine, momentText, offerTitle, promiseText, soldLine, stampText, ticketText } from './air-words';
+import { type AirRow, airBooks, gotText, hopedText, REASON_TITLE, seasonTotals, totalText } from './air-books';
 
 const C = loadPinnedConstants();
 /**
@@ -1154,6 +1156,23 @@ function saturdayHousesIn(townId: string): readonly SaturdayHouse[] {
   const w = game!.world;
   return (w.promotion?.saturdayHouses ?? seedSaturdayHouses(w.history))[townId] ?? [];
 }
+/** The two this week's big Saturday was sold on (I439), when the card as it stands doesn't have them last. */
+function brokenPromise(main = weekCardsNow()?.big?.matches.at(-1)?.wrestlers): readonly [string, string] | null {
+  const pair = soldFor(game!.world.tv, game!.world.week + 1);
+  return pair && main && !pair.every((id) => main.includes(id)) ? pair : null;
+}
+/** How many times over a sold Saturday's house would be, while the card still has the match. */
+const soldDraw = (week: number, v: OwnerView): number => 1 + (week === v.calendar.week && !brokenPromise() ? v.sold ?? 0 : 0);
+/** At the price: how many more want in since the broadcast that sold this week's Saturday. */
+function soldNote(v: OwnerView): string | null {
+  const week = game!.world.week + 1, show = v.sold && v.calendar.week === week ? game!.world.tv?.episodes.findLast((e) => e.offer?.show?.big && e.offer.show.week === week)?.offer!.show : undefined;
+  return show ? soldLine(blind() ? null : show.wanted * v.sold!) : null;
+}
+/** What a card without the match it was sold on, or with it lower down, gives up. */
+function promiseNote(id: string, tag: 'p' | 'li' = 'p', main?: readonly [string, string]): HTMLElement | null {
+  const pair = brokenPromise(main), under = weekCardsNow()?.big?.matches.slice(0, -1);
+  return pair ? h(tag, { class: 'warn-line booking-warn', id }, ic('alert', 12), ` ${promiseText(pair, airNames(pair), !!under?.some((m) => pair.every((x) => m.wrestlers.includes(x))))}`) : null;
+}
 /**
  * Saturday's row (D199; the 0.54.0 review; the text pilot, TEXT-PLAN §3): what the price should draw, at each level's
  * precision, for the row's first line, and the date, the hall and the paid house that covers it for its second. Easy gives
@@ -1167,7 +1186,7 @@ function saturdayLines(pr: number, v: OwnerView): { line: string; expected: stri
   const last = lastSaturdayIn(town.name, now);
   const lastText = last ? ` · last Saturday there ${last.n.attendance.toLocaleString('en-US')} of ${last.n.capacity.toLocaleString('en-US')} at ${price(visitPrice(last.r, last.n))} (week ${wkNo(last.r.week)})` : '';
   const tentpole = calendarOf(game!.world, week).isTentpole;
-  const f = blind() || tentpole ? null : saturdayForecast(saturdayHousesIn(town.id), pr, town.capacity, C, v.owner.financialMgmt);
+  const f = blind() || tentpole ? null : saturdayForecast(saturdayHousesIn(town.id), pr, town.capacity, C, v.owner.financialMgmt, soldDraw(week, v));
   const like = f ? `If the card draws like its Saturday in week ${wkNo(f.last.week)}` : null;
   const expected = blind() ? null
     : tentpole ? `No estimate: the office's Saturdays are monthly shows, and ${classicShort()} draws above them.`
@@ -1189,7 +1208,7 @@ function saturdayLines(pr: number, v: OwnerView): { line: string; expected: stri
  */
 function saturdayHouse(town: Town, pr: number): { house: string; take: string } | null {
   if (blind() || !lastOwnerView) return null;
-  const f = saturdayForecast(saturdayHousesIn(town.id), pr, town.capacity, C, lastOwnerView.owner.financialMgmt);
+  const next = nextSaturday(), f = saturdayForecast(saturdayHousesIn(town.id), pr, town.capacity, C, lastOwnerView.owner.financialMgmt, next?.town.id === town.id ? soldDraw(next.week, lastOwnerView) : 1);
   if (!f) return null;
   const n = (x: number) => x.toLocaleString('en-US'), of = ` of ${n(town.capacity)}`;
   if (level() === 'easy') return { house: `~${n(f.mid)}${of}`, take: `~${dollars(f.mid * pr)}` };
@@ -5450,7 +5469,7 @@ function saturdayReview(week: NextAction | null): HTMLElement | null {
   const card = weekCardsNow()?.big;
   if (!card) return null;
   const { flag } = finishReview(card.matches);
-  const warning = flag?.kind === 'mixed' ? 'Dirty wins or DQs in at least four of five bouts.'
+  const warning = brokenPromise() ? 'The match you sold isn’t the main event.' : flag?.kind === 'mixed' ? 'Dirty wins or DQs in at least four of five bouts.'
     : flag ? (flag.at + flag.length === card.matches.length ? `Last ${countWord(flag.length)} bouts end in a DQ.` : `${Cap(countWord(flag.length))} DQs in a row.`) : '';
   return h('button', { type: 'button', id: 'review-saturday', 'aria-haspopup': 'dialog', onclick: () => {
     dialogFor = { kind: 'order', back: 'review-saturday' }; render();
@@ -5563,6 +5582,7 @@ function saturdayOrder(): HTMLElement {
   return h('section', { id: 'saturday-order' },
     h('h2', { id: 'dialog-title', tabindex: -1 }, `${nightLabel(wk, 'Sat')} · Running order`),
     h('p', { class: 'note num' }, `${ms.length} bouts · ${minutes} min in the ring`),
+    promiseNote('order-sold'),
     first && flag ? h('div', { class: 'row' },
       h('b', {}, flag.kind === 'dq' ? `${flag.length} DQs in a row · ${flag.minutes} min` : `Dirty wins and DQs · Bouts ${flag.at + 1}–${flag.at + flag.length}`),
       h('button', { id: 'review-run-start', onclick: review(first) }, `Review ${first.wrestlers.map(shortName).join('–')}`)) : null,
@@ -8232,6 +8252,7 @@ function reviewPanel(r: YearReview): HTMLElement {
     h('div', { class: 'scroll' }, h('table', { class: 'review-table', id: 'review-table' },
       h('tr', {}, h('th', {}, ''), h('th', {}, yearName(r.year)), h('th', {}, prev ? yearName(prev.year) : 'The year before')),
       rows.map(([k, a, b, cls]) => h('tr', {}, h('th', { scope: 'row' }, k), h('td', { class: cls }, a), h('td', { class: 'note' }, b))))),
+    airTotals('review-tv', r.year, airRowsIn((week) => week <= r.last), 'What television did'),
     g.rosterHistory ? yearAverages(g.rosterHistory, g.scenario.startWeek, openDate(g.rosterHistory.first.week), r.last) : null,
     // The way on is the week button (hub T4), On to the new year.
     h('div', { class: 'row' },
@@ -11795,6 +11816,35 @@ function drawsPanel(): HTMLElement | null {
         c!.ratio >= 0.98 && c!.ratio < 1.02 ? `their best main events draw about the same` : `${nameOf(c!.ahead)}'s best main event draws ${aheadWords(c!.ratio)} than ${nameOf(c!.ahead === breakout ? draw! : breakout!)}'s`)))) : null);
 }
 
+/** Every broadcast in these weeks (I439), with a town's gain in people a night, as the town was that week. */
+function airRowsIn(within: (week: number) => boolean): readonly AirRow[] {
+  const g = game!, was = new Map(g.reports.map((r) => [r.week, r.tv?.offer?.town] as const));
+  return airBooks((g.world.tv?.episodes ?? []).filter((e) => within(e.week)), (id, week, by) => {
+    const t = was.get(week), now = townById(id);
+    return t ? crowdFrom(t, t.usual, by, C) : now ? crowdFrom(now, usualNight(now), by, C) : 0;
+  });
+}
+/** What each reason brought in over a year. */
+function airTotals(id: string, year: number, rows: readonly AirRow[], head: string): HTMLElement | null {
+  const totals = seasonTotals(rows.filter((r) => calendarWeek(r.week).year === year));
+  const lines = (Object.keys(REASON_TITLE) as AirReason[]).flatMap((reason) => { const t = totals[reason]; return t ? [h('tr', { 'data-reason': reason, 'data-broadcasts': String(t.broadcasts) }, h('td', { class: 'note' }, h('b', {}, REASON_TITLE[reason]), ` · ${t.broadcasts} broadcast${t.broadcasts === 1 ? '' : 's'}`), h('td', {}, totalText(reason, t, level())))] : []; });
+  return lines.length ? h('div', { class: 'tv-totals', id }, h('h5', {}, head), h('table', { class: 'ledger-table' }, h('tr', {}, h('th', {}, 'What it was for'), h('th', {}, 'What it did')), lines)) : null;
+}
+/** What television has done (I439): each broadcast of the deal, what was hoped for and what came of it, then the year's totals. */
+function tvDone(rows: readonly AirRow[]): HTMLElement {
+  type DoneRow = ListRow & { r: AirRow };
+  const year = calendarWeek(rows[0]!.week).year, nameOfRow = (r: AirRow) => r.offer.names.map(airNames(r.offer.names)).join(' and ');
+  const list = rows.map((r): DoneRow => ({ key: `tv-${r.week}`, group: '', label: weekLabel(r.week, false), week: r.week, order: 0, values: { audience: r.audience }, r }));
+  return h('div', { class: 'stack', id: 'tv-done' }, h('h4', {}, 'What television has done'),
+    ledgerList('tv-table', list, { sorts: [{ key: 'newest', name: 'Newest' }, { key: 'audience', name: 'Audience' }], noun: 'broadcasts',
+      head: () => h('tr', {}, h('th', { class: 'wide-only' }, 'Week'), h('th', {}, 'What it was for'), h('th', { class: 'r wide-only' }, 'Audience'), blind() ? null : h('th', { class: 'wide-only' }, 'Hoped for'), h('th', {}, 'What it did')),
+      row: ({ r }) => { const hoped = hopedText(r, level()); return h('tr', { class: 'tv-row', 'data-week': String(r.week), 'data-reason': r.offer.reason },
+        h('td', { class: 'wide-only' }, weekLabel(r.week, false)),
+        h('td', { class: 'note tv-aired' }, h('span', { class: 'ph-only' }, weekLabel(r.week, false)), h('b', {}, offerTitle(r.offer, townNameOf)), ` · ${nameOfRow(r)}`, h('span', { class: 'ph-only' }, `Audience ${r.audience.toFixed(1)}`)),
+        h('td', { class: 'r num wide-only' }, r.audience.toFixed(1)), hoped === null ? null : h('td', { class: 'wide-only note num' }, hoped),
+        h('td', { class: 'tv-got' }, gotText(r, level()), hoped === null ? null : h('span', { class: 'ph-only note' }, `Hoped for ${hoped}`))); } }),
+    airTotals('tv-totals', year, rows, `${yearName(year)} so far`));
+}
 function tvBooks(): HTMLElement | null {
   const g = game!, tv = g.world.tv;
   if (!tv) return null;
@@ -11812,6 +11862,7 @@ function tvBooks(): HTMLElement | null {
   const lost = !earlier.length && (g.log ?? []).some((e) => e.answers.owner?.television === 'accept' && e.week < tv.offered);
   const reach = Object.entries(tv.station.reach).filter(([, r]) => r > 0).sort((a, b) => b[1] - a[1]);
   const known = knownOnAir(tv);
+  const done = hasDeal ? airRowsIn((week) => week >= tv.from) : [];
   // Each table is a long list (Version 228): the latest 10 broadcasts, sorted by date, audience or net, then Show all.
   // On a phone the Week column folds into a line above what aired.
   type TvRow = ListRow & { r: WeekReport };
@@ -11833,7 +11884,7 @@ function tvBooks(): HTMLElement | null {
     known.length ? h('div', { id: 'tv-known' }, h('span', { class: 'label' }, 'Known from television'), knownMark(),
       h('ul', { class: 'plain' }, known.slice(0, 5).map((k) => h('li', {}, who(k.id), h('span', { class: 'note' }, ' · ', knownWhere(k)))))) : knownMark(),
     knownChart(tv),
-    deal.length ? ledgerList('tv-table', tvRows(deal), { sorts, noun: 'broadcasts', head, row: row(false) }) : null,
+    done.length ? tvDone(done) : deal.length ? ledgerList('tv-table', tvRows(deal), { sorts, noun: 'broadcasts', head, row: row(false) }) : null,
     recovered ? h('p', { class: 'note', id: 'tv-recovered' }, `${Cap(countWord(recovered))} of this deal's broadcasts ${recovered === 1 ? 'was' : 'were'} saved by an older version without ${recovered === 1 ? 'its' : 'their'} rundown: rebuilt from the station's own record, the money exactly and the names as billed today.`) : null,
     deal.length >= 2 ? h('div', { class: 'trends' }, columnChart('trend-audience', 'Audience by broadcast', deal.map((r) => ({ label: trendLabel(r.week), v: Math.round(r.tv!.episode!.audience * 10) })), false, 'crowd')) : null,
     earlier.length || lost ? h('details', { class: 'files', id: 'tv-archive', ...(openDetails.has('tv-archive') ? { open: true } : {}), ontoggle: (e: Event) => { if ((e.target as HTMLDetailsElement).open) openDetails.add('tv-archive'); else openDetails.delete('tv-archive'); } }, h('summary', {}, 'All broadcasts, every deal'),
@@ -13498,6 +13549,7 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
               !sl.range && sl.why ? h('p', { id: 'sat-why' }, sl.why) : null) : null),
           h('div', { class: 'price-more' },
             h('p', { class: 'note', id: 'sat-line', 'data-this': sl.thisWeek ? 'true' : null }, sl.line),
+            ((said) => (said ? h('p', { class: 'note', id: 'sat-sold' }, ic('tv', 14), ' ', said) : null))(soldNote(v)),
             satNote() ? h('p', { class: 'note', id: 'sat-note' }, satNote()) : null,
             satOffice() ? h('p', { class: 'note', id: 'sat-office' }, satOffice()) : null,
             gl ? h('p', {}, h('span', { id: 'price-goal', class: gl.short ? 'error' : '' }, gl.text), gl.ladder ? [h('br', {}), h('span', { class: 'note', id: 'price-ladder' }, gl.ladder)] : null) : null)])(
@@ -14063,7 +14115,9 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     const byRow = new Map(ms.map((m, i) => [m.id, warns.get(i) ?? []] as const).filter(([, w]) => w.length).reverse());
     const groups = groupWarnings(byRow);
     const name = (key: string) => { const i = ms.findIndex((m) => m.id === key); return i < 0 ? 'a bout' : (SLOT_NAMES[positionLabel(i, ms.length)] ?? positionLabel(i, ms.length)).toLowerCase(); };
-    return h('ul', { class: 'plain card-warnings', id: `${which}-warnings`, 'aria-live': 'polite', hidden: !groups.length },
+    const sold = which === 'big' ? promiseNote('sold-warning', 'li', ms.at(-1)?.wrestlers) : null;
+    return h('ul', { class: 'plain card-warnings', id: `${which}-warnings`, 'aria-live': 'polite', hidden: !groups.length && !sold },
+      sold,
       groups.map((g, gi) => h('li', { class: 'warn-line booking-warn' }, ic('alert', 12), ` ${g.text} `,
         h('span', { class: 'warn-on' }, '(', g.rows.map((key, j) => [j ? ', ' : null,
           h('button', { type: 'button', class: 'link', id: `${which}-warn-${gi}-${j}`, 'data-row': `${which}-${key}-row`,
@@ -15379,6 +15433,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         show ? [laterTip('major'), bookingBelt(titleOf(game!.world), d.view) ? laterTip('title') : null] : null,
         ...steps,
         // His warnings on the main event and his crowd note, as his running order shows them (the 0.64.0 playtest).
+        which === 'big' ? promiseNote('call-sold', 'p', pair) : null,
         ...warnNodes(cardWarnings(which, warnMain).get(cardOf(which).matches.length - 1)),
         ((cr) => (cr ? h('div', { class: 'style-call crowd-call', id: 'crowd-call' },
           h('p', { class: 'bout-says', id: 'booker-crowds' }, h('b', {}, `${Cap(bookerName())}: `), `"${cr.at !== main.id ? 'On the rest of the bill, here’s what I hear. ' + cr.town : !planned && marked ? cr.say : cr.town}"`),
@@ -15975,7 +16030,7 @@ function wrestlerFile(id: string, draft: LiveDraft | null): HTMLElement {
   const background = backgroundOf(id);
   const rival = feud ? nameOf(feud.a === id ? feud.b : feud.a) : undefined;
   const { assessment, distinction, history } = careerFile({ id, name, level: level(), classic: classic(),
-    reports: g.reports, title: titleOf(g.world), rival, careerMatches: g.world.wrestlers[id]?.careerMatches });
+    reports: g.reports, title: titleOf(g.world), rival, careerMatches: g.world.wrestlers[id]?.careerMatches, nameOf });
   const milestones = (entries: typeof history) => h('ol', { class: 'tf-history' }, entries.map(x =>
     h('li', {}, h('b', {}, x.date), h('span', {}, x.text))));
   // D203. A known signature belongs in the program. It has no grades or controls.
@@ -17952,6 +18007,11 @@ function turnLines(r: WeekReport, id: string): HTMLElement | null {
   const by = game!.world.promotion?.name ?? HOME_PROMOTION, lines = r.nights.flatMap((n) => (n.turn ? [turnNews(n.town, n.turn, by)] : []));
   return lines.length ? h('p', { class: 'title-line', id }, ic('trend', 14), ' ', lines.join(' ')) : null;
 }
+/** The Courier's line for a broadcast that caught fire (I439). */
+function airLine(r: WeekReport): HTMLElement | null {
+  const said = r.tv?.offer ? airNews(r.tv.offer, r.tv.station, { nameOf, townName: townNameOf, pro }) : null;
+  return said ? h('p', { class: 'title-line', id: 'air-news' }, ic('tv', 14), ' ', said) : null;
+}
 /** One line per road pairing, then Saturday in running order. Keep the dated gate links with the bill. */
 function nightLines(r: WeekReport): HTMLElement[] {
   const loop = r.nights.filter(n => n.kind === 'loop');
@@ -18128,6 +18188,7 @@ function frontPage(r: WeekReport): HTMLElement {
     bidsLines(r, 'bids-lines'),
     townLines(r, 'town-lines'),
     turnLines(r, 'turn-lines'),
+    airLine(r),
     h('div', { class: `fp-cols${papers.length ? ' two' : ''}` },
       h('section', { class: 'fp-col', 'aria-label': 'Around the territory' }, h('h3', { class: 'fp-kicker' }, 'Around the territory'),
         h('ul', { class: 'plain fp-nights', id: 'fp-nights' }, nightLines(r)),
