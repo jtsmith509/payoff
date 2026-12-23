@@ -39,8 +39,8 @@ function collect({ native, trial }: Pair) {
 async function browser(type: BrowserType) {
   const home = mkdtempSync(join(tmpdir(), 'q18-'));
   try {
-    // Avoid the protected Downloads directory macOS creates on first use.
-    mkdirSync(join(home, 'Downloads'));
+    // Pre-create the standard folders. macOS can give them deletion protection on first use.
+    for (const name of ['Downloads', 'Documents', 'Desktop', 'Pictures', 'Movies', 'Music', 'Public']) mkdirSync(join(home, name));
     for (const dir of ['Application Support', 'Caches']) mkdirSync(join(home, 'Library', dir, 'Firefox', 'Profiles'), { recursive: true });
     const b = await type.launch(type === firefox ? { env: { ...process.env, HOME: home, CFFIXED_USER_HOME: home } } : {});
     try {
