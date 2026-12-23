@@ -1342,6 +1342,8 @@ The owner asked how much the two wrestlers' styles and numbers affect their heat
 
 ### 129. Writing that repeats, falls flat or reads oddly (raised 2026-12-23)
 
+**Reopened** 2026-12-23. After playing with the new writing, the owner says it's better but "still feeling very mechanical, wooden, rote and formulaic." [Writing that knows the story](writing/VOICE-PLAN.md) has the causes, eight real weeks before and after, and a five-step plan. It waits for the owner's yes.
+
 **Status:** the line-picking fix shipped in [Q9](queue/Q9-no-repeats.md) (Version 283, I416). The 60 new pools had no premature style repeats. The lists still share sentences, and 65% of wrestlers share at least one program line. The owner chose Gemini from the blind trial on 2026-12-23. [Its twenty pieces](writing/SET-1.txt) are kept, and two briefs ask for the rest: [sixty bios](writing/FULL-BIOS-BRIEF.md) and [eighty Courier stories](writing/FULL-COURIER-BRIEF.md). Q33 (Version 300, I433) rests a column for 52 weeks and varies the monthly Saturday advice with the last house and rating.
 
 The owner's playtest: "it is clear that we need a lot of help writing. Our stories are repetitive, and some are bland, and some are weird." Wrestler bios repeat too.
