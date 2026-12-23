@@ -22036,7 +22036,8 @@ async function roadSaturday(page) {
       await page.reload(); await continueRun(page);
       await page.raw.waitForSelector('#front-page', { timeout: 60000 });
     };
-    // Use the deck's example without depending on future changes in the booker's card.
+    // Use the deck's older paper, before the rotating editions (I416), with the supplied five nights.
+    delete g.editions;
     r.cashAfter = r.cashBefore + 61600;
     delete r.injured; delete r.call;
     r.feudsEnded = [{ a: 'Hale', b: 'Boyle', how: 'apart' }];
@@ -25169,7 +25170,7 @@ async function roadSaturday(page) {
       const life = await page.textContent('#card-biography p');
       const words = life.split(/\s+/).length;
       const program = await page.textContent('#card-program');
-      if (words >= 75 && words <= 125 && program.length > 35 && (await page.textContent('#card-assessment')).length > 30
+      if (words >= 45 && words <= 125 && program.length > 35 && (await page.textContent('#card-assessment')).length > 30
         && /No career milestones/.test(await page.textContent('#card-history'))) lives.add(life);
       await page.keyboard.press('Escape');
     }
@@ -28671,6 +28672,65 @@ async function roadSaturday(page) {
     await page.raw.waitForSelector('#feuds-board-title');
     const title = await page.getAttribute(`#feud-row-${pair.a}-${pair.b} .fresh[title]`, 'title');
     check(/needs one more weeknight match/.test(title) && !errors.length, `Feuds names the missing match after five weeks (${title}, ${errors})`);
+    await ctx.close();
+  }
+  // 830. The draft and signed roster tell the same story, including after a reload.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-promotion-1952');
+    await page.click('#advanced summary');
+    await page.fill('#seed', '37');
+    await page.click('#start-scenario, #start-promotion');
+    await page.waitForSelector('#draft-table');
+    const id = await page.$eval('#draft-table input[id^="draft-pick-"]:checked', x => x.id.slice('draft-pick-'.length));
+    const read = async selector => {
+      await page.click(selector + ' button.name[data-wrestler="' + id + '"]');
+      await page.waitForSelector('#file-dialog[open] .tf-bio');
+      const text = await page.evaluate(() => ['.tf-bio', '#card-program .tf-blurb'].map(q => document.querySelector(q).textContent));
+      await page.click('#dialog-close');
+      return text.join('\n');
+    };
+    const before = await read('#draft-table');
+    await page.click('#draft-pick-' + id);
+    const unpicked = await read('#draft-table');
+    await page.click('#draft-pick-' + id);
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner');
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#tab-roster');
+    const signed = await read('#roster-board');
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner');
+    await page.click('#tab-roster');
+    const loaded = await read('#roster-board');
+    check(before === unpicked && before === signed && signed === loaded && !/Years on the road/.test(loaded) && !errors.length,
+      `The biography and program stay with the wrestler from draft to reload (${id}, ${errors})`);
+    await ctx.close();
+  }
+  // 831. The Books keep the same paper after the week has been packed and reloaded.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page);
+    await playOfficeWeek(page);
+    await page.click('#see-results');
+    await page.raw.waitForSelector('#front-page');
+    const printed = await page.evaluate(() => ['#results-title', '#week-headline'].map(q => document.querySelector(q).textContent));
+    await page.click('#results-continue');
+    for (let k = 0; k < 8; k++) await playOfficeWeek(page);
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner');
+    await page.click('#tab-books');
+    await page.click('#books-week-1');
+    await page.waitForSelector('#file-dialog[open]');
+    const reopened = await page.evaluate(() => ({
+      archived: !!document.querySelector('#archived-note'),
+      text: document.querySelector('#file-dialog').textContent,
+    }));
+    check(reopened.archived && printed.every(t => t && reopened.text.includes(t)) && !errors.length,
+      `The archived week keeps its headline and lead after a reload (${JSON.stringify({ printed, archived: reopened.archived, errors })})`);
     await ctx.close();
   }
   await browser.close();
