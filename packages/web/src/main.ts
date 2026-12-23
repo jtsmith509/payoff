@@ -7,6 +7,7 @@ import { type SimCol, listStateOf, phoneNow, closeRowMenus, simTable } from './s
 import { weekCardsNow, payoffDate, feudRows, plannerView, type RosterRow, crowdMark, powerCell, lately, rosterRows } from './screens/board-rows';
 import { settledWords, fbStage, type FeudForm, feudRulesOn, classicMark, scriptOfPair, feudDeskNow, calledOn, setFeudCall, blockersOf, blockNote, buildWeek, classicStrip, whyNote, whyPair, toOffice, feudShareRow, startPairs, feudsBoard } from './screens/feuds';
 import { trendLabel, svgText, columnChart, bookNights, ledgerView, ledgerList, signedDollars, sumDollars, openTowns, booksFile, fitBooksJump, openRecords, recordLine, type Reign, reignOf, wonLine, championPhoto, titleWall } from './screens/books';
+import { freeAgents } from './screens/free-agents';
 import { connectBoards, type BoardPage } from './screens/board-page';
 import { SLOT_TITLES, slotTitle, q4, dollars, cashFigure, price, countRange, grade, starText, FINISH_WORDS, worded, Cap, whenText, whenFile, cellText, domId, airName, score2, saturdayWords, quarterStars, cents2, cardLabel, billingOf, taglineOf, posterDate, slotName, countWord, listNames, pointsText, airedFinish, nightId } from './screens/formatters';
 import { openPlan, type Build, type Builds, type FeudAsk, type FeudPage } from './screens/feud-actions';
@@ -34,7 +35,7 @@ import {
   presenceRead, type PresenceRead, styleChoiceOf, type StyleChoice, PREMISE_TITLE, PREMISE_KINDS as PREMISE_KINDS_PAGE, premiseOf, type PremiseChoice, type PremiseKind, type ProgramPremise,
   ATTRACTION_APPEAL, attractionDatesLeft, attractionOpen, heldAttractions, lossAgreedFor, legalPairCount, ROAD_OPENINGS, type Attraction,
   CHANNEL_SIX, AFTERGLOW, AUDIENCE, BUILD, JUDGED_EPISODES, OFFER, RENEW_BAR, SEASON_WEEKS, SPEND, SPEND_DIRTY, freezeTv, homeTown as stationHome, onAir, renewalCount, seasonEpisodes, stationScore, tvActive, type BroadcastPick, type Episode, type RenewalCount, type Television,
-  draftFaces, worthALook, DEFAULT_HOOKS, PAYOFF_RESOLVES, PAYROLL, RAISE_CLEAR_WEEKS, careerOpening, judgedWorth, shortfall, isShort, counterEstimate, counterPoints, counterProblem, offerablePoints, recoveryKey, refusalKey, renewalKey, type Economy, type Mood, type RenewalAnswer, type SimHooks,
+  draftFaces, DEFAULT_HOOKS, PAYOFF_RESOLVES, PAYROLL, RAISE_CLEAR_WEEKS, careerOpening, judgedWorth, shortfall, isShort, counterEstimate, counterPoints, counterProblem, offerablePoints, recoveryKey, refusalKey, renewalKey, type Economy, type Mood, type RenewalAnswer, type SimHooks,
 } from '@payoff/engine';
 import { PAPER_KIND_LABEL, paperLead, paperName, RENDERED_CLAIMS, renderItem, type Paper, type SlipBox } from '@payoff/media';
 import { keepBouts } from './book-feud';
@@ -116,7 +117,7 @@ import { amount, beltHeading, cashCell, championHeading, moneyResult, points, re
 import { FEATURE_ORDER, FEATURE_WORDS, ROSTER_ORDER, ROSTER_WORDS, TASTE_READ_NIGHTS, crowdField, crowdHeard, crowdLine, crowdSay, posterSlogan, styleDrawText, styleLabel, styleSentence, type StyleWords } from './styles';
 import { cardFrontSvg, championCard, guestCard, nextCard, openingSeries, seriesInk, sponsorLine, CARD_CREAM, type CardNight, type CardSubject, type PictureCard } from './cards';
 import { admission, billChanges, billFromReport, billOf, type BillBout, type BillChange, type BillSource, type ShowBill, venueOf } from './bill';
-import { allowanceLine, refundLine, roomLine, roomToHire, shownAllowance } from './allowance-copy';
+import { refundLine, roomToHire, shownAllowance } from './allowance-copy';
 import { joinSaid, keptFalls, RESULT_POSE, resultPose } from './finish-words';
 import { closerNightLine, defaultPlace, fitTargets, spotLine, flipPlace, insertPromo, newPromoId, orderRows, pairPromoOf, promoReady, promoRowWords, remapPromos, seedDrafts, segmentsOf, starPowerText, timeWithPromos, toSegment, type BoutRef, type PromoDraft } from './promos';
 import { beltDecision, crewLine, FALL_WORDS, officialResult } from './official';
@@ -130,7 +131,7 @@ import { MARKET_INDEX, bookerPromoCall, openerStars, promoForecast, promoLifts, 
 import { callShortfall, applyCall, askFor, asBlowoff, callSlot, drawMinutes, keepCall, finishOptions, minutesFloor, notBlowoff, pickFalls, pickFinish, pickMinutes, pickStip, planStipNote, stipOptions } from './finishes';
 import { canMoveUp, planDates, callLead, nextCall, type CallRecord } from './call-lead';
 import { callButton, officeLine as autoOfficeLine, officeOwed } from './opening';
-import { emptyList, leavingLine, officeName, partedIn, reasonLine, sinceLastWeek, stretchLine } from './free-agents';
+import { leavingLine, officeName, partedIn, reasonLine } from './free-agents';
 import { fileHelp, forecastHelp, talentHelp, type HelpSection, townsHelp } from './help-copy';
 import { clearEchoedPicks, officeEdited, officeTalentAdvice } from './office-draft';
 import { routeRows, wonThrough, type RouteRole } from './verdict-rows';
@@ -8385,63 +8386,10 @@ function talentScreen(): HTMLElement {
       },
     });
   } else if (talentTab === 'free') {
-    type FreeRow = { r: OwnerRosterEntry; name: string };
-    const agents: FreeRow[] = pool.map((r) => ({ r, name: r.name ?? nameOf(r.id) }));
-    body = simTable<FreeRow>('free-agents', agents, [
-      { key: 'name', label: 'Wrestler', sort: (x, y) => (y.name < x.name ? 1 : -1), cell: (x) => wrestlerCell(x.r, x.name) },
-      { key: 'side', label: 'Side', title: 'Face or heel; a newcomer\'s side is settled at the debut', cell: (x) => x.r.alignment ?? h('span', { class: 'note' }, '—') },
-      styleCol<FreeRow>(),
-      ...divCols<FreeRow>(),
-      { key: 'age', label: 'Age', cls: 'r num', sort: (x, y) => (x.r.age ?? 0) - (y.r.age ?? 0), cell: (x) => String(x.r.age ?? '—') },
-      ...gradeCols<FreeRow>(),
-      ...(agents.some((x) => x.r.ask) ? [
-        { key: 'ask', label: 'Weekly ask', title: `The weekly guarantee asked for ${PAYROLL[1].TERM} weeks`, cls: 'r num',
-          sort: (x: FreeRow, y: FreeRow) => (x.r.ask?.guarantee ?? 0) - (y.r.ask?.guarantee ?? 0), cell: (x: FreeRow) => x.r.ask ? dollars(x.r.ask.guarantee) : '—' },
-        { key: 'points', label: 'Points', cls: 'r num',
-          sort: (x: FreeRow, y: FreeRow) => (x.r.ask?.points ?? 0) - (y.r.ask?.points ?? 0), cell: (x: FreeRow) => x.r.ask ? pointsText(x.r.ask.points) + ' pts' : '—' },
-      ] : []),
-      ...(al ? [{ key: 'charge', label: 'Allowance used', title: 'What the signing draws from the opening allowance', cls: 'r num', sort: (x: FreeRow, y: FreeRow) => (al.charges[x.r.id] ?? 0) - (al.charges[y.r.id] ?? 0), cell: (x: FreeRow) => dollars(al.charges[x.r.id] ?? 0) }] : []),
-      ...(base ? [{ key: 'move', label: 'Roster', cls: 'pin-act', cell: (x: FreeRow) => action('hire', x.r.id, true) }] : []),
-    ], { view: inView, sortView: shownView, sortDefaults: { ...TALENT_SORT_DEFAULTS, contracts: { sort: 'ask', dir: -1 } }, tie: (x) => `${x.name}\u0000${x.r.id}`, sort: 'ring', caption: 'Free agents', empty: market ? emptyList(market) : 'No free agents are waiting this week.', search: (x) => `${x.name} ${x.r.legalName ?? ''}`, filters: [
-        ...divFilters<FreeRow>(),
-        ...(figures ? [
-          { key: 'face', label: 'Face', group: 'side', test: (x: FreeRow) => x.r.alignment === 'face' },
-          { key: 'heel', label: 'Heel', group: 'side', test: (x: FreeRow) => x.r.alignment === 'heel' },
-          { key: 'open', label: 'Available', test: (x: FreeRow) => !!x.r.ask && !namesFor(moves, 'hire').includes(x.r.id) },
-          { key: 'fits', label: 'Fits remaining points', test: (x: FreeRow) => !!x.r.ask && (namesFor(moves, 'hire').includes(x.r.id) ? 0 : x.r.ask.points) <= figures.remaining },
-          { key: 'low', label: 'Up to $100 a week', test: (x: FreeRow) => !!x.r.ask && x.r.ask.guarantee <= 10000 },
-        ] : []),
-      ],
-      select: { key: (x) => x.r.id, selected: talentSelected, pick, hidden: dropTalentPick, shown: (k) => { talentShown = new Set(k); } }, rowId: (x) => `free-agents-tr-${x.r.id}`, noMatch: 'No wrestlers match.',
-      // On a phone (D227): the name and Sign on line 1, the side, grades, ask and charge on line 2, each the table's own text.
-      phone: {
-        key: (x) => x.r.id, name: (x) => x.name, title: (x) => wrestlerCell(x.r, x.name, true), skip: ['name'],
-        items: (x) => [
-          ...((line) => line ? [{ key: 'reason', label: '', text: line.reason }, { key: 'leaves', label: '', text: line.leaves ?? '' }] : [])(listingOf(x.r)),
-          // The name already carries the side in the market row.
-          { key: 'side', label: '', text: market ? '' : x.r.alignment ?? '' },
-          ...gradeCols<FreeRow>().filter((c) => ['ring', 'talk', 'look', 'pot'].includes(c.key)).map((c) => ({ key: c.key, label: c.key === 'pot' ? 'Pot' : c.name ?? c.key, text: cellText(c.cell(x)) })),
-          ...(x.r.ask ? [{ key: 'ask', label: 'Weekly ask', text: dollars(x.r.ask.guarantee) },
-            { key: 'points', label: 'Points', text: pointsText(x.r.ask.points) }] : []),
-          ...(al ? [{ key: 'charge', label: 'Allowance used', text: dollars(al.charges[x.r.id] ?? 0) }] : []),
-        ],
-        actions: x => ({ row: [action('hire', x.r.id, true)], menu: [] }),
-      } });
-    // What's left while the allowance is open; after it (or in a game without one), the room to hire (Parking lot 70).
-    // Said once above the table as a figure; how it works is in the help card (D208).
-    const said = al ? h('p', { class: 'ledger-line', id: 'allowance-left' }, allowanceLine(al.left, allowanceUntil!)) : room ? h('p', { class: 'ledger-line', id: 'room-to-hire' }, roomLine(room)) : null;
-    if (market && office) {
-      const stretch = stretchLine(market.stretch, market.offices[market.stretch.officeId ?? ''] ?? null);
-      const changes = sinceLastWeek(market, nameOf, office.calendar.week === 1);
-      const tip = worthALook(office);
-      const missed = missedSigning?.week === office.calendar.week ? missedSigning.text : null;
-      body = h('div', { class: 'stack', style: 'gap: 6px; min-width: 0' },
-        stretch ? h('p', { id: 'market-stretch', class: 'ledger-line' }, stretch) : null,
-        changes ? h('p', { id: 'market-changes', class: 'note' }, changes) : null,
-        missed ? h('p', { id: 'market-missed', class: 'warn' }, missed) : null,
-        tip && !namesFor(moves, 'hire').includes(tip) ? h('p', { id: 'market-pick' }, h('b', {}, "Booker’s pick"), ' · ', nameOf(tip)) : null, body);
-    }
-    if (said) body = h('div', { class: 'stack' }, said, body);
+    body = freeAgents({
+      office, canSign: !!base, moves, figures, al, allowanceUntil, room, shownView, inView, wrestlerCell,
+      styleCol, divCols, gradeCols, divFilters, listingOf, action, pick, dropTalentPick,
+    });
   } else {
     body = h('div', { class: 'locked-tab' }, ic('lock', 18), h('p', {}, 'Other promotions\' rosters will show here once your scouts cover the neighbouring territories.'), h('p', { class: 'note' }, `For now ${profile().shortName} is the only promotion on ${profile().circuitName}.`));
   }
@@ -17603,6 +17551,9 @@ const feudPage: BoardPage = {
   set dialogFocus(value: FeudPage['dialogFocus']) { dialogFocus = value; },
   scriptOfPair, feudReady, handoffBase, touched, render, save, showBuilder,
   get lastOwnerView() { return lastOwnerView; },
+  get missedSigning() { return missedSigning; },
+  get talentSelected() { return talentSelected; },
+  set talentShown(value: Set<string>) { talentShown = value; },
   C, calendarWeek, pairKeyOf, nameOf, towardBlowoff, blind, deskRoster, weekLabel, calledOn,
   feudEndWeek, buildWeek, byEnd, feudOutlook, matchesOwed, atEnd,
   set step(value: StepResult | null) { step = value; },

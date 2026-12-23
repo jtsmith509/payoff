@@ -19,6 +19,9 @@ export type CardsDecision = Extract<Decision, { kind: 'cards' }>;
 export interface BoardPage extends FeudPage {
   readonly C: ReturnType<typeof loadPinnedConstants>;
   readonly lastOwnerView: OwnerView | null;
+  readonly missedSigning: { week: number; text: string } | null;
+  readonly talentSelected: string | null;
+  set talentShown(value: Set<string>);
   calendarWeek(week: number): ReturnType<typeof calendarOf>;
   pairKeyOf(a: string, b: string): string;
   nameOf(id: string | null | undefined): string;
