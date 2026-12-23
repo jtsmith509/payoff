@@ -122,13 +122,13 @@ The release owner edits this table. Everyone else reads it.
 | [Q1 · Clear the leftovers from 274 to 278](queue/Q1-leftovers.md) · **shipped** | 279 | I412 | 785–794 |
 | [Q2 · Split the page file, part 1](queue/Q2-split-page.md) · **shipped** | 280 | I413 | 795–799 |
 | [Q3 · Download the wall poster](queue/Q3-poster-download.md) (Review 37) · **shipped** | 281 | I414 | 800–819 |
-| [Q8 · The last six finish views in ink](queue/Q8-finish-views.md) (BACKLOG 110) | 282 | I415 | 820–829 |
+| [Q8 · The last six finish views in ink](queue/Q8-finish-views.md) (BACKLOG 110) · **shipped** | 282 | I415 | 820–829 |
 | [Q9 · Stop the writing repeating itself](queue/Q9-no-repeats.md) (BACKLOG 129) · **shipped** | 283 | I416 | 830–839 |
-| [Q10 · Inked heads in the finish pictures](queue/Q10-finish-heads.md) (BACKLOG 126) | 284 | I417 | 840–849 |
+| [Q10 · Inked heads in the finish pictures](queue/Q10-finish-heads.md) (BACKLOG 126) · **shipped** | 284 | I417 | 840–849 |
 | [Towns with tastes](superpowers/plans/2026-12-23-town-tastes.md) (BACKLOG 123 step 6, Review 23) · **shipped** | 285 | I418 | 850–879 |
 | [Q11 · The booker says one thing at a time](queue/Q11-one-booker.md) (BACKLOG 78, 91) · **shipped** | 286 | I419 | 880–889 |
 | [Q12 · Keyboard play in a short window](queue/Q12-keyboard-short-window.md) (BACKLOG 61) · **shipped** | 287 | I420 | 890–899 |
-| [Q14 · Paint the five halls and the big night](queue/Q14-five-halls.md) (BACKLOG 124) | 288 | I421 | 900–909 |
+| [Q14 · Paint the five halls and the big night](queue/Q14-five-halls.md) (BACKLOG 124) · **shipped** | 288 | I421 | 900–909 |
 | [Q15 · What this town saw last time](queue/Q15-last-time-here.md) (BACKLOG 123) · **shipped** | 289 | I422 | 910–919 |
 | [Q16 · Run Classic week again](queue/Q16-classic-retry.md) (BACKLOG 31) · **shipped** | 290 | I423 | 920–929 |
 | [Q17 · Sixty lives, eighty stories and the halls](queue/Q17-new-writing.md) (BACKLOG 129) · **shipped** | 291 | I424 | 930–939 |
@@ -138,15 +138,16 @@ The release owner edits this table. Everyone else reads it.
 | [Q24](queue/Q24-living-market.md) and [Q25](queue/Q25-living-market-page.md) · A living market and names that draw (BACKLOG 139) | 295 | I428 | 970–979 |
 | [The share of the gate](superpowers/specs/2026-12-23-talent-market-design.md) (BACKLOG 139, plan to come) | 296 | I429 | 980–989 |
 | [Q26 · A draft that's the same on every machine](queue/Q26-draft-check.md) (BACKLOG 145) | 297 | I430 | 990–999 |
-| [Q31 · Play ahead in Safari](queue/Q31-safari-play-ahead.md) (BACKLOG 146) | 298 | I431 | 1000–1009 |
-| [Q32 · Six small fixes from the next-ten playtest](queue/Q32-playtest-fixes.md) (BACKLOG 147) | 299 | I432 | 1010–1019 |
+| [Q31 · Play ahead in Safari](queue/Q31-safari-play-ahead.md) (BACKLOG 146) · **shipped** | 298 | I431 | 1000–1009 |
+| [Q32 · Six small fixes from the next-ten playtest](queue/Q32-playtest-fixes.md) (BACKLOG 147) · **shipped** | 299 | I432 | 1010–1019 |
 | [Q33 · What five years wore out](queue/Q33-year-five-fixes.md) (BACKLOG 149) | 300 | I433 | 1020–1029 |
 | [Q37 · Make room in the page](queue/Q37-page-room.md) | 301 | I434 | 1030–1039 |
 | [Q38 · Split the page file, part 2](queue/Q38-split-page-2.md) | 302 | I435 | 1040–1049 |
 | [Q39 · Undo the last change to a card](queue/Q39-undo-last-edit.md) (BACKLOG 30) | 303 | I436 | 1050–1059 |
 | [Q40 · Bigger text and roomier tables](queue/Q40-text-size.md) (BACKLOG 29) | 304 | I437 | 1060–1069 |
 | [Q41 · One inked body for each build](queue/Q41-inked-bodies.md) (BACKLOG 110) | 305 | I438 | 1070–1079 |
-| Next free | 306 | I439 | 1080 onward |
+| [The broadcast offers](superpowers/plans/2026-12-23-broadcast-offers.md) (BACKLOG 133) | 306 | I439 | 1080–1099 |
+| Next free | 307 | I440 | 1100 onward |
 
 ## Shared files
 

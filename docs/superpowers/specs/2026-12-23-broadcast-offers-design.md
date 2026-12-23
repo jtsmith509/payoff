@@ -1,6 +1,6 @@
 # The broadcast: one offer for each reason to be on television
 
-**Status:** waiting for the owner's approval. A fresh reader has checked it, and the answers to their eight questions are in it. Nothing is built. Backlog 133.
+**Status:** approved by the owner on 2026-12-23. [The build plan](../plans/2026-12-23-broadcast-offers.md) covers the first release, Version 306. Nothing is built. Backlog 133.
 
 The owner chose offers over running the show live, then asked for one offer for each purpose. [The sketch](../../../design/broadcast-offers/broadcast-desk.html) is approved in spirit: it "looks excellent so far." Everything marked *my call* is the designer's proposal and the owner can change it.
 

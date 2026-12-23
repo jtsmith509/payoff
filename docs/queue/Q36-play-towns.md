@@ -1,12 +1,12 @@
-# Q36 · Play towns with tastes before it ships
+# Q36 · Play towns with tastes
 
 **Lane** Test · **Branch** `queue/q36-play-towns` · No version number
 
 ## Why
 
-Version 285 gives every town in a new world one thing it loves and one it hates, and lets the player name a town for the booker to win over. It changes what a good card is. Its builder has played it. Nobody else has.
+Version 285 is live. It gives every town in a new world one thing it loves and one it hates, and lets the player name a town for the booker to win over. It changes what a good card is. Its builder has played it. Nobody else has.
 
-Play the branch `build/town-tastes`. Read [the design](../superpowers/specs/2026-12-23-town-tastes-design.md) only after the first career, so you meet it the way a player does.
+Play `origin/main`. Read [the design](../superpowers/specs/2026-12-23-town-tastes-design.md) only after the first career, so you meet it the way a player does.
 
 ## What to do
 
