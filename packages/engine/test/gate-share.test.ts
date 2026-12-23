@@ -20,9 +20,10 @@ describe('terms at a share of the gate', () => {
   it('uses the seven steps, whole dollars, the floor and hundredths of a point', () => {
     expect(SHARES).toEqual([30, 35, 40, 45, 50, 55, 60]);
     expect(SHARE.DEFAULT).toBe(40);
-    expect(SHARES.map(s => guaranteeAt(cents(10_000), s))).toEqual([15_500, 12_800, 10_000, 8_000, 6_000, 4_000, 2_000]);
+    expect(SHARES.map(s => guaranteeAt(cents(10_000), s))).toEqual([14_000, 12_000, 10_000, 8_200, 6_400, 4_500, 2_700]);
     expect(guaranteeAt(cents(4_000), 60)).toBe(1_500);
-    expect([150, 260, 600, 750].map(s => sharePoints(s, 1))).toEqual([0, 1, 3.5, 4.89]);
+    expect(sharePoints(149, 1)).toBe(0);
+    expect([150, 260, 600, 750].map(s => sharePoints(s, 1))).toEqual([0.5, 1.14, 4.0, 5.59]);
   });
   it('returns every agreed dollar and preserves the trade across a round trip', () => {
     for (const s of SHARES) for (let d = 15; d <= 900; d++) {
@@ -56,18 +57,12 @@ describe('terms at a share of the gate', () => {
   });
 });
 
-/** Sign at the reference rate first so the nightly tests can hold the roster fixed. */
+// Use the booker's legal picks at the starting limit. Keep the same contracts through the changes.
 function atShare(share: GateShare = 40, seed = 5): World {
   const pool = generateDraftPool(identity(seed), c);
-  const draft = createDraftWorld(pool, officeDraft(pool, 'booker'), c, { economy, promos: true });
-  const wrestlers = { ...draft.wrestlers };
-  for (const id of draft.promotion!.roster) {
-    const w = wrestlers[id]!;
-    const deal = dealFor(seed, w, draft.characters[id]!, 1, 0, w.deal!.endsWeek, 1, PAYROLL[2], share);
-    wrestlers[id] = { ...w, deal };
-  }
-  return { ...draft, wrestlers, career: { ...careerOpening([]), gateShare: 'share-v1' },
-    promotion: { ...draft.promotion!, gateShare: share } };
+  const career = { ...careerOpening([], null), gateShare: 'share-v1' } as const;
+  const contracts = draftContracts(pool, c, economy, career.openingPay, share);
+  return createDraftWorld(pool, officeDraft(pool, 'booker', contracts), c, { economy, career, share, promos: true });
 }
 
 describe('the nightly share', () => {

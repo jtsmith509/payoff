@@ -309,7 +309,7 @@ export function ownerPolicy(view: OwnerView, c: Constants): OwnerDecisions {
 
 // Share careers already owe the entire nightly share. Compare only fixed contracts to the scaled budget.
 // This week's roster already carries the new terms of each earlier renewal and any quarterly change.
-const GUARANTEE_BUDGET = 0.3;
+const GUARANTEE_BUDGET = 0.25;
 const billAtShare = (view: OwnerView, releasing: string | null = null, hiring: string | null = null) =>
   view.roster.reduce((n, r) => n + (r.id === releasing ? 0 : r.deal?.guarantee ?? 0), 0)
   + (view.pool.find(p => p.id === hiring)?.ask?.guarantee ?? 0);
