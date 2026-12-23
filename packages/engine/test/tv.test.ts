@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   AFTERGLOW, BUILD, SPEND_DIRTY, DEFAULT_HOOKS, DecisionRejected, ENGINE_VERSION, FADE, RECOGNITION_APPEAL, RENEW_BAR, RULESET_VERSION, SELL, SPEND, STANDARD_SCENARIO,
-  CHANNEL_SIX, bookerBroadcast, bookerViewOf, calendarWeek, protectedOnAir, channelSix, generateWorld, judgeChannelSix, startChannelSix, stepWeek, type WeekAnswers, nextRecognition, onAir, openTelevision, renewalCount, stationScore, tick, tvAppealMult, worldHash,
+  CHANNEL_SIX, bookerBroadcast, bookerViewOf, calendarWeek, protectedOnAir, channelSix, generateWorld, judgeChannelSix, startChannelSix, stepWeek, takeProposal, type WeekAnswers, nextRecognition, onAir, openTelevision, renewalCount, stationScore, tick, tvAppealMult, worldHash,
   type Episode, type FrozenTv, type SimHooks, type Television, type World,
 } from '../src/index';
 import { cents } from '../src/core/money';
@@ -214,12 +214,7 @@ describe('the broadcast at the desk (D172)', () => {
       if (s.kind !== 'decision') throw new Error(s.kind);
       const d = s.decision;
       kinds.push(d.kind);
-      a = d.kind === 'owner' ? { ...a, owner: d.proposal } : d.kind === 'cards' ? { ...a, cards: d.proposal }
-        : d.kind === 'broadcast' ? { ...a, broadcast: pick ? pick(d.proposal) : d.proposal }
-        : d.kind === 'air' ? { ...a, air: d.proposal }
-        : d.kind === 'refusal' ? { ...a, refusals: { ...a.refusals, [d.key]: d.proposal } }
-        : d.kind === 'renewal' ? { ...a, renewals: { ...a.renewals, [d.key]: d.proposal } }
-        : { ...a, recoveries: { ...a.recoveries, [d.key]: d.proposal } };
+      a = d.kind === 'broadcast' && pick ? { ...a, broadcast: pick(d.proposal) } : takeProposal(a, d);
     }
     throw new Error('too many decisions');
   };

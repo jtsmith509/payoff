@@ -66,6 +66,7 @@ import { drawHit, moveAfter, moveChoicesOf, moveHitChance, moveLift, moveSetup, 
 import { bidsProblems, COUNTER_BAR, counterScore, MARKET_INDEX, marketHouse, networkDeal, offerTerms, townAtIndex, withMarketSaturday, type BidsState } from './bids';
 import { wantedByNight } from '../ai/books';
 import { airRoll, type AirMeasure } from './broadcast';
+import { leanOf, momentFor, type MomentAnswer } from './broadcast-moments';
 import { airLiftOn, airRecord, airTonight, airTowns, airWaiting, countsOn, saturdayAir, saturdayRow, type AirSettled } from './broadcast-night';
 import { airOffers, type AirChoice, type AirOffer, type AirOption, type OfferContext } from './broadcast-offers';
 import { bookerBroadcast, castOf, offerEpisode, protectedOnAir, broadcastProblems, freezeTv, makeEpisode, nextExposure, nextRecognition, OFFER, offerDue, offerFor, onAir, SEASON_WEEKS, stationVerdict, type BroadcastPick, type Episode, type StationReview, type Television } from './tv';
@@ -1070,7 +1071,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   // Television (D166): a broadcast week features one bout and one interview from the loop card, taped at its first night.
   let broadcast: { pick: BroadcastPick; pickedBy: 'owner' | 'booker' } | null = null;
   // Under the offers' rules (I439) it's one show, chosen for what it's to do.
-  let airing: { offer: AirOffer; option: AirOption; answer?: 'bold' | 'safe'; pickedBy: 'owner' | 'booker' } | null = null;
+  let airing: { offer: AirOffer; option: AirOption; moment?: { id: string; answer: MomentAnswer }; pickedBy: 'owner' | 'booker' } | null = null;
   if (tv0 && world.tvRules && onAir(tv0, cal.week)) {
     const wanted = wantedByNight({ calendar: cal, ...(saturdays ? { saturdays } : {}), towns: world.towns, history: world.history, saturdayHouses: promo0.saturdayHouses ?? seedSaturdayHouses(world.history), ticketPrice, ...(saturdayPrice !== undefined ? { saturdayPrice } : {}) }, c);
     const context: OfferContext = {
@@ -1087,7 +1088,11 @@ export function tick(world: World, ctx: TickContext): TickResult {
       const own = hooks.chooseAir?.({ constants: c, context, offers, proposal }) ?? null, chosen = own ?? proposal;
       const offer = offers.find((o) => o.reason === chosen.reason), option = offer?.options.find((o) => o.id === chosen.option);
       if (!offer || !option) throw new DecisionRejected('owner', 'broadcast', `tick: the card has no ${String(chosen.reason)} broadcast like that this week`);
-      airing = { offer, option, pickedBy: own ? 'owner' : 'booker' };
+      // Now and then the show stops and asks; the answer is part of the same choice, so nothing of the night is known yet.
+      const id = momentFor(world.identity.seed, cal.week, offer.reason, tv0.episodes), lean = leanOf(option.read);
+      const answer = id === null ? null : hooks.answerMoment?.({ id, reason: offer.reason, offer, option, lean, proposal: lean ?? 'safe' }) ?? lean ?? 'safe';
+      if (answer !== null && answer !== 'bold' && answer !== 'safe') throw new DecisionRejected('owner', 'moment', `tick: no such answer on the air: ${String(answer)}`);
+      airing = { offer, option, pickedBy: own ? 'owner' : 'booker', ...(id !== null ? { moment: { id, answer: answer! } } : {}) };
     }
   } else if (tv0 && onAir(tv0, cal.week)) {
     // Once renewed, the booker keeps the next big show's likely headliners off a result on the air (I234).
@@ -1112,7 +1117,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const waited = world.tvRules ? tv0?.waiting ?? [] : [], saturdayTickets = new Map<number, { count: number; cents: number }>();
   const settleAirNow = (ran: boolean, taste: number): void => {
     if (!airing || onTheAir) return;
-    onTheAir = airTonight({ offer: airing.offer, option: airing.option, ...(airing.answer ? { answer: airing.answer } : {}), week: cal.week, frozen, tv: tv0!, roll: airRoll(world.identity.seed, cal.week), ran, taped, taste, here: available });
+    onTheAir = airTonight({ offer: airing.offer, option: airing.option, ...(airing.moment ? { answer: airing.moment.answer } : {}), week: cal.week, frozen, tv: tv0!, roll: airRoll(world.identity.seed, cal.week), ran, taped, taste, here: available });
     airDid.audience = onTheAir.sizes.audience!;
   };
 
@@ -1933,7 +1938,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
       const at = tapedAt ?? (() => { const n = weekNights(cal).find((x) => x.card === 'loop')!; return { day: n.day, townId: world.towns[n.townIndex]!.id }; })();
       const aired = { week: cal.week, day: at.day, townId: at.townId, frozen, tv: tv0, taped };
       episode = broadcast ? makeEpisode({ ...aired, pickedBy: broadcast.pickedBy, pick: broadcast.pick, tapedSecond })
-        : offerEpisode({ ...aired, pickedBy: airing!.pickedBy, matchId: airing!.option.matchId, offer: airRecord(onAirNow!, { week: cal.week, reach: tv0.station.reach, did: airDid, cooled: airCooled, ...(airTickets ? { tickets: { count: airTickets.count, cents: cents(airTickets.cents) } } : {}) }) });
+        : offerEpisode({ ...aired, pickedBy: airing!.pickedBy, matchId: airing!.option.matchId, offer: airRecord(onAirNow!, { week: cal.week, reach: tv0.station.reach, did: airDid, cooled: airCooled, ...(airing!.moment ? { moment: airing!.moment } : {}), ...(airTickets ? { tickets: { count: airTickets.count, cents: cents(airTickets.cents) } } : {}) }) });
       post('tv_production', cents(-tv0.production), null, null);
       const rights = tv0.status === 'renewed' ? tv0.fee : tv0.pilotFee;
       if (rights > 0) post('tv_rights', cents(rights), null, null);

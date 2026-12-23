@@ -59,6 +59,7 @@ export * from './sim/tv';
 export * from './sim/broadcast';
 export * from './sim/broadcast-offers';
 export * from './sim/broadcast-night';
+export * from './sim/broadcast-moments';
 export * from './sim/bids';
 export * from './sim/presence';
 export * from './sim/moves';

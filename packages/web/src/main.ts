@@ -2507,7 +2507,7 @@ function afterChange(): void {
   if (step.kind === 'decision') {
     const d = step.decision;
     if (d.kind === 'cards') { lastBookerView = { week: d.view.calendar.week, view: d.view }; for (const r of d.view.roster) viewNames.set(r.id, r.name); }
-    else if (d.kind !== 'broadcast' && d.kind !== 'air') { lastOwnerView = d.view; for (const r of [...d.view.roster, ...d.view.pool]) if (r.name) viewNames.set(r.id, r.name); }
+    else if (d.kind !== 'broadcast' && d.kind !== 'air' && d.kind !== 'moment') { lastOwnerView = d.view; for (const r of [...d.view.roster, ...d.view.pool]) if (r.name) viewNames.set(r.id, r.name); }
   }
   // After a resume past the office decision, recover this week's office view (it stops before any show), so the Roster
   // and Feuds files read the decision-stage roster (I116).
@@ -2849,6 +2849,7 @@ function withProposal(a: WeekAnswers, d: Decision): WeekAnswers {
     case 'renewal': return { ...a, renewals: { ...a.renewals, [d.key]: d.proposal } };
     case 'broadcast': return { ...a, broadcast: d.proposal };
     case 'air': return { ...a, air: d.proposal };
+    case 'moment': return { ...a, air: { ...a.air!, moment: d.proposal } };
   }
 }
 
@@ -4960,8 +4961,8 @@ function officeTouched(): boolean {
  */
 function stepKindOf(s: StepResult | null): StepKind {
   if (!s || s.kind === 'done' || s.kind === 'error') return 'run';
-  if (s.kind === 'invalid') return s.key === 'owner' ? 'owner' : s.key === 'cards' ? 'cards' : s.key === 'broadcast' ? 'broadcast' : s.key.startsWith('refusal') ? 'refusal' : s.key.startsWith('renewal') ? 'renewal' : 'recovery';
-  return s.decision.kind === 'air' ? 'broadcast' : s.decision.kind;
+  if (s.kind === 'invalid') return s.key === 'owner' ? 'owner' : s.key === 'cards' ? 'cards' : s.key === 'broadcast' || s.key === 'moment' ? 'broadcast' : s.key.startsWith('refusal') ? 'refusal' : s.key.startsWith('renewal') ? 'renewal' : 'recovery';
+  return s.decision.kind === 'air' || s.decision.kind === 'moment' ? 'broadcast' : s.decision.kind;
 }
 /** The plans with a clash this week, as the plans strip finds them (Codex R10: at the Office, who can't work). */
 function planClashes(): PlanConflict[] {
@@ -10623,7 +10624,7 @@ function yearsTable(): HTMLElement | null {
 function desk(mode: 'desk' | 'call' = 'desk'): HTMLElement {
   const w = game!.world;
   const s = step!;
-  const glyph = s.kind === 'done' ? 'play' : s.kind !== 'decision' ? 'alert' : ({ owner: 'desk', cards: 'ticket', refusal: 'hand', recovery: 'alert', renewal: 'edit', broadcast: 'tv', air: 'tv' } as const)[s.decision.kind];
+  const glyph = s.kind === 'done' ? 'play' : s.kind !== 'decision' ? 'alert' : ({ owner: 'desk', cards: 'ticket', refusal: 'hand', recovery: 'alert', renewal: 'edit', broadcast: 'tv', air: 'tv', moment: 'tv' } as const)[s.decision.kind];
   // The Cards open on the show itself (D191): the circuit and the week's dates, then the running order.
   const atCards = s.kind === 'decision' && s.decision.kind === 'cards';
   // A career's first week opens on Tuesday, January 1, 1952: the desk says so (Promotion Mode).
@@ -12567,7 +12568,7 @@ function pendingEdit(): { valid: boolean; apply: (a: WeekAnswers) => WeekAnswers
     }
     case 'refusal': return null;
     case 'renewal': return null;
-    case 'air': return null;
+    case 'air': case 'moment': return null;
     case 'broadcast': {
       const p = v as BroadcastPick, st = deskStart(d);
       if (p.matchId === d.proposal.matchId && p.interview === d.proposal.interview) return null;
@@ -12741,6 +12742,7 @@ function deskTitle(s: StepResult): string {
     case 'recovery': return 'A broken finish';
     case 'renewal': return `${nameOf(s.decision.situation.wrestlerId)}'s deal ends`;
     case 'broadcast': case 'air': return `${s.decision.tv.station.name}'s broadcast`;
+    case 'moment': return 'On the air';
   }
 }
 
@@ -13054,6 +13056,7 @@ function decisionPanel(d: Decision): Child {
     case 'broadcast': return broadcastPanel(d);
     // No career starts on the offers yet (I439): its desk comes with them.
     case 'air': return h('p', { class: 'note' }, 'The booker has a show ready for the air.');
+    case 'moment': return h('p', { class: 'note' }, 'The booker has an answer ready.');
   }
 }
 

@@ -129,7 +129,7 @@ export function saturdayRow(row: EpisodeOffer, tickets: NonNullable<EpisodeOffer
 /** The week's record of it, once everything it did is known. */
 export function airRecord(x: AirSettled, i: {
   week: number; reach: Readonly<Record<string, number>>; did: Readonly<Partial<Record<AirMeasure, number>>>;
-  cooled: NonNullable<EpisodeOffer['cooled']>; tickets?: NonNullable<EpisodeOffer['tickets']>;
+  cooled: NonNullable<EpisodeOffer['cooled']>; tickets?: NonNullable<EpisodeOffer['tickets']>; moment?: NonNullable<EpisodeOffer['moment']>;
 }): EpisodeOffer {
   const { offer, option, night } = x, { show } = offer, happened = night.missing === null;
   // A show it sells is worth its want whether it has run or is still to come, unless the two never met there.
@@ -140,7 +140,7 @@ export function airRecord(x: AirSettled, i: {
     result: x.result, hoped: option.read.range, flopChance: option.read.chances.flop,
     did: { ...i.did, ...(own !== undefined && !lost ? { want: own } : {}) },
     ...(i.tickets ? { tickets: i.tickets } : {}), ...(night.missing !== null ? { missing: night.missing } : {}), ...(lost ? { lost: true as const } : {}),
-    ...(i.cooled.length ? { cooled: i.cooled } : {}), ...(x.voices.length ? { voices: x.voices } : {}),
+    ...(i.cooled.length ? { cooled: i.cooled } : {}), ...(x.voices.length ? { voices: x.voices } : {}), ...(i.moment ? { moment: i.moment } : {}),
   };
 }
 
