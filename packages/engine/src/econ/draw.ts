@@ -11,7 +11,17 @@ import { alignMult, fHype } from '../match/quality';
  * The draw (spec §5.2 appeal, §5.3 demand and attendance, §5.8 fans).
  */
 
+export type DrawRule = 'names-v1';
+export const NAMES = { SCALE: 2.7, FLAT: 0.25, REF: 420 } as const;
+
+export function starDraw(a: number, b: number, rule?: DrawRule): number {
+  return rule === 'names-v1'
+    ? NAMES.SCALE * (NAMES.FLAT + (1 - NAMES.FLAT) * (a + b) / (2 * NAMES.REF))
+    : 1 + 0.15 * (standingInput(a) + standingInput(b));
+}
+
 export interface MatchAppealInput {
+  readonly draw?: DrawRule;
   readonly label: PositionLabel;
   readonly heat: number;
   readonly starPowerI: number;
@@ -22,9 +32,9 @@ export interface MatchAppealInput {
   readonly fHype: number;
 }
 
-/** match_appeal = w_pos × Heat^0.69 × (1 + 0.15 × (ln(1+S_i) + ln(1+S_j))) × ALIGN_MULT × f_hype. */
+/** match_appeal = w_pos × Heat^0.69 × starDraw × ALIGN_MULT × f_hype. */
 export function matchAppeal(i: MatchAppealInput, c: Constants): number {
-  return positionWeight(i.label, c) * Math.pow(i.heat, c.HEAT_APPEAL_EXP) * (1 + 0.15 * (standingInput(i.starPowerI) + standingInput(i.starPowerJ))) * i.alignMult * i.fHype;
+  return positionWeight(i.label, c) * Math.pow(i.heat, c.HEAT_APPEAL_EXP) * starDraw(i.starPowerI, i.starPowerJ, i.draw) * i.alignMult * i.fHype;
 }
 
 export interface ShowAppealInput {
@@ -90,6 +100,7 @@ export const appealEntry = defineEntry<{ matches: MatchAppealInput[]; show: Omit
   description: 'How much a show draws: its three best-advertised matches (slot, heat, star power, alignment, hype), lifted by Prestige, promotion and buzz.',
   formulaText: [
     'match_appeal = w_pos × Heat^HEAT_APPEAL_EXP × (1 + 0.15 × (ln(1+S_i) + ln(1+S_j))) × ALIGN_MULT × f_hype',
+    'names-v1 replaces the logarithmic Star Power term with 2.7 × (0.25 + 0.75 × (S_i + S_j) / 840)',
     'appeal_show = Σ(top-3 advertised) match_appeal × (1 + 0.10 × ln(1 + OrgPrestige)) × (1 + 0.15 × (0.5 + Promotion_owner/100) × ln(1 + promo_spend/PROMO_BASE) × trust_m) × exp(buzz_m) × fatigue_m',
     'advertised = the three highest-appeal matches on the card [override O44];  fatigue_m = 1 − 0.20 × (extra shows in town m this week)',
     'promo_spend = the weekly dial\'s spend, plus the event budget\'s night share at the tentpole;  trust_m = reputation_m/50 on [0, 2]  [override O103]',

@@ -1508,7 +1508,9 @@ The owner, on the roster's averages (Opening, Current, Change): "This Opening an
 
 ### 139. A living talent market, and a share of the gate you set (raised 2026-12-23)
 
-**Status:** the owner picked the living market on 2026-12-23. They approved [the design](superpowers/specs/2026-12-23-talent-market-design.md) the same day. Release 1, the market and names that draw, has [a plan](superpowers/plans/2026-12-23-living-market.md) as Version 295, queued as [Q24](queue/Q24-living-market.md) and [Q25](queue/Q25-living-market-page.md). Release 2, the share of the gate, has [its own plan](superpowers/plans/2026-12-23-gate-share.md) as Version 296. [Q50](queue/Q50-gate-share.md) and [Q51](queue/Q51-gate-share-page.md) are written and held until release 1 is in. This item takes over the wider market in 88.
+**Status:** release 1 is built for Version 295, pending review (I428, [Q24](queue/Q24-living-market.md) and [Q25](queue/Q25-living-market-page.md)). New Promotion Mode careers have a living market and names that draw. [Measurements](MARKET-REPORT.md) and [the page report](queue/reports/Q25.md) cover the owner's [approved design](superpowers/specs/2026-12-23-talent-market-design.md). This item takes over the wider market in 88.
+
+**Open:** release 2 lets the player set the wrestlers' share of the gate. [Q50](queue/Q50-gate-share.md) and [Q51](queue/Q51-gate-share-page.md) follow [the Version 296 plan](superpowers/plans/2026-12-23-gate-share.md) once release 1 is in.
 
 **What the owner asked for**
 - Hiring and firing from day 1.
@@ -1516,7 +1518,7 @@ The owner, on the roster's averages (Opening, Current, Change): "This Opening an
 - New wrestlers coming in, "especially to experience booms and busts".
 - "The primary budget constraint needs to be a percentage of the gate allocated to wrestlers." That share is a hard cap on the points you can promise. Guarantees then have to be balanced against costs, revenue and margin.
 
-**What happens today** (100 worlds, two years, the computer running the office; economy 1, whose pool rules are the same)
+**Before release 1** (100 worlds, two years, the computer running the office; economy 1, whose pool rules are the same)
 - The pool opens with the 14 wrestlers nobody drafted. They leave between weeks 6 and 16, best first (`DRAFT.LEAVE_FROM`, `LEAVE_TO`).
 - After that, newcomers arrive at 0.4 a week and stay eight weeks (`ARRIVAL_SCHOOL_RATE`, `ARRIVAL_OTHER_RATE`, `UNSIGNED_WEEKS`). All of them are beginners with no Star Power.
 

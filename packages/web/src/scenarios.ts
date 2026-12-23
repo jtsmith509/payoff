@@ -371,7 +371,7 @@ export const PROMOTION: ScenarioDef = {
   drafts: true,
   rebuildProblem: (seed, c, saved) => savedDraftProblem(seed, c, saved.drafted),
   start: (seed, c, saved, opts) => draftStart(PROMOTION, seed, c, saved, opts, savedCareer(saved?.drafted)
-    ?? careerOpening(opts?.career ?? [], saved ? null : 'trade-v1')),
+    ?? careerOpening(opts?.career ?? [], saved ? null : 'trade-v1', saved ? null : 'living-v1')),
   horizon: (_scenario, now) => Math.min(yearEnd(now), CAREER_LAST_TURN),
   over: (_scenario, world) => world.status === 'folded' || !world.promotion || world.week >= CAREER_LAST_TURN,
   judge: (scenario, world, events) => (world.status === 'folded' || !world.promotion ? SANDBOX.judge(scenario, world, events) : { finished: true, won: false, goals: [] }),
@@ -402,9 +402,11 @@ const earlierPrints = new Map<string, readonly string[]>([
   ['5-2baf2da0bd911c18', ['253d83b0a00d00fd', '2094256a0b7ca39e', '86a2e6defe9775ad', 'f2242c532376e69f']],
 ]);
 
+export const MISSING_DRAFT = "its draft isn't recorded, so the roster it started with can't be known";
+
 /** Both the save row and replay ask here before offering a rebuild (I218, I430). */
 export function savedDraftProblem(seed: number, c: Constants, d: Drafted | undefined): string | null {
-  if (!d) return "its draft isn't recorded, so the roster it started with can't be known";
+  if (!d) return MISSING_DRAFT;
   const pool = savedPool(seed, c, d);
   const different = 'this version drafts from a different pool of wrestlers';
   if (d.poolVersion !== 1 && !isDraftRecipe(d.poolVersion)) return different;

@@ -60,6 +60,8 @@ export function simTable<T>(id: string, rows: readonly T[], allCols: ReadonlyArr
   const cols = opts.view ? allCols.filter((c) => opts.view!(c.key)) : allCols, rowsCols = allCols;
   const choices = phone ? sortChoices(rowsCols) : [];
   const sortSel = phone ? h('select', { id: `${id}-sort`, 'aria-label': 'Sort by', onchange: (e: Event) => setSort({ sort: (e.target as HTMLSelectElement).value, dir: -1 }) }, choices.map((c) => h('option', { value: c.key }, c.name))) as HTMLSelectElement : null;
+  // WebKit's native menu keeps its 22px height even with min-height on the phone toolbar.
+  if (sortSel && id === 'free-agents') sortSel.style.height = '44px';
   const sortDir = phone ? h('button', { class: 'ghost', id: `${id}-sort-dir`, 'aria-label': 'Reverse the order', onclick: () => { const a = activeSort(rowsCols); setSort({ sort: a.sort, dir: a.dir === 1 ? -1 : 1 }); } }) : null;
   const foldSort = id === 'feuds-board';
   const filterName = (keys: string[]) => {

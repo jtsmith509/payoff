@@ -17,9 +17,9 @@ export const FIRST_CHAMPION_WINDOW: StoryWindow = Object.freeze({
 });
 
 /** The record for a new promotion: the features it earned plus the open ones, once each, sorted, frozen. */
-export function careerOpening(earned: readonly CareerFeature[], openingPay: CareerOpening['openingPay'] | null = 'trade-v1'): CareerOpening {
+export function careerOpening(earned: readonly CareerFeature[], openingPay: CareerOpening['openingPay'] | null = 'trade-v1', talent: CareerOpening['market'] | null = null): CareerOpening {
   const features = Object.freeze([...new Set<CareerFeature>([...earned, ...OPEN_FEATURES])].sort());
-  return Object.freeze({ mode: CAREER_MODE, features, lastTurn: CAREER_LAST_TURN, window: FIRST_CHAMPION_WINDOW, ...(openingPay ? { openingPay } : {}) });
+  return Object.freeze({ mode: CAREER_MODE, features, lastTurn: CAREER_LAST_TURN, window: FIRST_CHAMPION_WINDOW, ...(openingPay ? { openingPay } : {}), ...(talent ? { market: talent, draw: 'names-v1' as const } : {}) });
 }
 
 /** Whether the world may use `f`: always without a record (today's rules), else only what the record lists. */

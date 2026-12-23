@@ -135,7 +135,7 @@ The release owner edits this table. Everyone else reads it.
 | [Q21 · Pick wrestlers from a wall of faces](queue/Q21-face-wall.md) (BACKLOG 132) · **shipped** | 292 | I425 | 940–949 |
 | [Q22 · Jobber, Veteran, Champion](queue/Q22-level-names.md) (BACKLOG 136) · **shipped** | 293 | I426 | 950–959 |
 | [Q23 · The approved cards as printed bills](queue/Q23-approved-cards.md) (BACKLOG 137) · **shipped** | 294 | I427 | 960–969 |
-| [Q24](queue/Q24-living-market.md) and [Q25](queue/Q25-living-market-page.md) · A living market and names that draw (BACKLOG 139) | 295 | I428 | 970–979 |
+| [Q24](queue/Q24-living-market.md) and [Q25](queue/Q25-living-market-page.md) · A living market and names that draw (BACKLOG 139, release 1) · **built, awaiting review** | 295 | I428 | 970–979 |
 | [Q50](queue/Q50-gate-share.md) and [Q51](queue/Q51-gate-share-page.md) · [A share of the gate you set](superpowers/plans/2026-12-23-gate-share.md) (BACKLOG 139, held until 295 is in) | 296 | I429 | 980–989 |
 | [Q26 · A draft that's the same on every machine](queue/Q26-draft-check.md) (BACKLOG 145) · **shipped** | 297 | I430 | 990–999 |
 | [Q31 · Play ahead in Safari](queue/Q31-safari-play-ahead.md) (BACKLOG 146) · **shipped** | 298 | I431 | 1000–1009 |
