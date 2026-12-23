@@ -65,10 +65,11 @@ import { presenceTable } from './presence';
 import { drawHit, moveAfter, moveChoicesOf, moveHitChance, moveLift, moveSetup, opponentWeight, routineCall, seedMove, switchMove, townCrossing, type MoveCall } from './moves';
 import { bidsProblems, COUNTER_BAR, counterScore, MARKET_INDEX, marketHouse, networkDeal, offerTerms, townAtIndex, withMarketSaturday, type BidsState } from './bids';
 import { wantedByNight } from '../ai/books';
+import { bookerAir } from '../ai/broadcast-pick';
 import { airRoll, type AirMeasure } from './broadcast';
 import { leanOf, momentFor, type MomentAnswer } from './broadcast-moments';
 import { airLiftOn, airRecord, airTonight, airTowns, airWaiting, countsOn, saturdayAir, saturdayRow, type AirSettled } from './broadcast-night';
-import { airOffers, type AirChoice, type AirOffer, type AirOption, type OfferContext } from './broadcast-offers';
+import { airOffers, type AirOffer, type AirOption, type OfferContext } from './broadcast-offers';
 import { bookerBroadcast, castOf, offerEpisode, protectedOnAir, broadcastProblems, freezeTv, makeEpisode, nextExposure, nextRecognition, OFFER, offerDue, offerFor, onAir, SEASON_WEEKS, stationVerdict, type BroadcastPick, type Episode, type StationReview, type Television } from './tv';
 
 /** Weeks of books the world keeps for the owner (two pricing months) [override O56]. */
@@ -1077,15 +1078,15 @@ export function tick(world: World, ctx: TickContext): TickResult {
     const context: OfferContext = {
       calendar: cal, ...(saturdays ? { saturdays } : {}), view, card: cards.loop, ...(cards.big ? { big: cards.big } : {}), tv: tv0, towns: frozen.towns,
       ...(promo0.winOver ? { winOver: promo0.winOver.town } : {}), production: promo0.dials.production,
-      wanted, constants: c,
+      wanted, prices: { road: ticketPrice, saturday: saturdayPrice ?? ticketPrice }, constants: c,
     };
     // Those already sold on it (I439): the crowd this week's Saturday can count on.
     const ahead = cards.big ? saturdayAir(tv0.waiting, cal.week, cards.big.matches).lift : 0;
     for (const n of ahead ? weekNights(cal) : []) if (n.card === 'big' && context.wanted[`${cal.week}/${n.day}`] !== undefined) wanted[`${cal.week}/${n.day}`] = Math.round(wanted[`${cal.week}/${n.day}`]! * (1 + ahead));
     const offers = airOffers(context);
     if (offers.length) {
-      const proposal: AirChoice = { reason: offers[0]!.reason, option: offers[0]!.options[0]!.id };
-      const own = hooks.chooseAir?.({ constants: c, context, offers, proposal }) ?? null, chosen = own ?? proposal;
+      const { choice: proposal, why } = bookerAir(context, offers);
+      const own = hooks.chooseAir?.({ constants: c, context, offers, proposal, why }) ?? null, chosen = own ?? proposal;
       const offer = offers.find((o) => o.reason === chosen.reason), option = offer?.options.find((o) => o.id === chosen.option);
       if (!offer || !option) throw new DecisionRejected('owner', 'broadcast', `tick: the card has no ${String(chosen.reason)} broadcast like that this week`);
       // Now and then the show stops and asks; the answer is part of the same choice, so nothing of the night is known yet.

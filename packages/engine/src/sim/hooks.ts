@@ -14,7 +14,7 @@ import { attendanceModel } from '../econ/attendance-model';
 import { injuryChance, injuryDrop, longevityWeek, type LongevityMatch } from '../dev/ratings';
 import type { BookerView, OwnerView } from '../ai/view';
 import type { Attraction } from './attraction';
-import type { AirChoice, AirOffer, AirOption, OfferContext } from './broadcast-offers';
+import type { AirChoice, AirOffer, AirOption, AirWhy, OfferContext } from './broadcast-offers';
 import type { AirReason } from './broadcast';
 import type { MomentAnswer } from './broadcast-moments';
 import type { BroadcastPick, FrozenTv, Television } from './tv';
@@ -245,9 +245,10 @@ export interface SimHooks {
   chooseBroadcast?(input: { constants: Constants; calendar: CalendarWeek; card: Card; frozen: FrozenWeek; tv: Television; protect: ReadonlyArray<readonly [string, string]> }): BroadcastPick | null;
   /**
    * A broadcast week under the offers' rules (I439), once the cards are locked: what the show is for and who's on it, one
-   * of `offers`. Pure: no stream. Optional: a hook set without it, or an answer of null, takes the booker's `proposal`.
+   * of `offers`. Pure: no stream. Optional: a hook set without it, or an answer of null, takes the booker's `proposal`
+   * (`why` is his reason).
    */
-  chooseAir?(input: { constants: Constants; context: OfferContext; offers: readonly AirOffer[]; proposal: AirChoice }): AirChoice | null;
+  chooseAir?(input: { constants: Constants; context: OfferContext; offers: readonly AirOffer[]; proposal: AirChoice; why: AirWhy }): AirChoice | null;
   /**
    * Once that's settled, on a week the show stops and asks (I439): the bold answer or the safe one. `lean` is what the
    * office's own read says, null when it's anyone's guess. Pure: no stream. Optional: without it the booker's `proposal`.

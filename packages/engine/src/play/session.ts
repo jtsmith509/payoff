@@ -167,8 +167,7 @@ export function playerHooks(answers: WeekAnswers, base: SimHooks = DEFAULT_HOOKS
     chooseAir: (input) => {
       const proposal = base.chooseAir?.(input) ?? input.proposal;
       if (!answers.air) {
-        const { names } = input.offers.find((o) => o.reason === proposal.reason)!.options.find((o) => o.id === proposal.option)!;
-        throw new NeedDecision({ kind: 'air', key: 'broadcast', card: input.context.card, tv: input.context.tv, offers: input.offers, proposal, why: { kind: 'lead', names } });
+        throw new NeedDecision({ kind: 'air', key: 'broadcast', card: input.context.card, tv: input.context.tv, offers: input.offers, proposal, why: input.why });
       }
       const own = answers.air;
       return own.reason === proposal.reason && own.option === proposal.option && !base.chooseAir ? null : own;

@@ -38,7 +38,8 @@ export function deskOf(world: World, full = 0.7): OfferContext {
   for (const n of weekNights(cal)) wanted[`${cal.week}/${n.day}`] = Math.round(full * world.towns[n.townIndex]!.capacity);
   const after = weekNights(calendarWeek(cal.week + 1)).find((n) => n.card === 'big');
   if (after) wanted[`${cal.week + 1}/${after.day}`] = Math.round(1.2 * world.towns[after.townIndex]!.capacity);
-  return { calendar: cal, view, card: proposal.loop, ...(proposal.big ? { big: proposal.big } : {}), tv: world.tv!, towns: world.towns, wanted, constants: C };
+  const prices = { road: world.promotion!.ticketPrice, saturday: world.promotion!.saturdayPrice ?? world.promotion!.ticketPrice };
+  return { calendar: cal, view, card: proposal.loop, ...(proposal.big ? { big: proposal.big } : {}), tv: world.tv!, towns: world.towns, wanted, prices, constants: C };
 }
 
 /** The same desk with these pairs in running feuds, and only these. */
@@ -47,7 +48,7 @@ export function feuding(ctx: OfferContext, ...feuds: ReadonlyArray<readonly [str
   for (const [a, b, heat] of feuds) {
     const k = pairKey(a, b), p = pairs.get(k);
     if (!p) throw new Error(`feuding: ${a} and ${b} can't be matched`);
-    pairs.set(k, { ...p, program: { startWeek: ctx.calendar.week - 4, weeks: 4, loopMeetings: 3 } as unknown as BookerPair['program'], ...(heat !== undefined ? { estHeat: heat } : {}) });
+    pairs.set(k, { ...p, program: { startWeek: ctx.calendar.week - 4, weeks: 4, loopMeetings: 3 } as unknown as BookerPair['program'], ...(heat !== undefined ? { estHeat: heat, exponent: Math.log(heat) / Math.log(p.estBase) } : {}) });
   }
   return { ...ctx, view: { ...ctx.view, pairs } };
 }

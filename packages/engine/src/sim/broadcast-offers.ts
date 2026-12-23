@@ -21,6 +21,7 @@ import { calendarWeek, weekNights, type AddedSaturday, type CalendarWeek } from 
 import { positionLabel } from './card';
 import { PRESENCE } from './presence';
 import { pacedMatch } from './stipulation';
+import type { Cents } from '../core/money';
 import { castOf, type Television } from './tv';
 
 type Range = readonly [number, number];
@@ -61,9 +62,9 @@ export interface AirOffer {
 
 export interface AirChoice { readonly reason: AirReason; readonly option: string; readonly moment?: 'bold' | 'safe' }
 
-/** Why the booker would pick what he picks: the station's number first (`average` so far), else what it does for the office. */
+/** Why the booker would pick what he picks: the station's number, else what the offer does for the office. `average` is the station's count so far. */
 export interface AirWhy {
-  readonly kind: 'station' | 'saturday' | 'feud' | 'town' | 'star' | 'lead';
+  readonly kind: 'station' | AirReason;
   readonly average?: number;
   readonly names: readonly string[];
   readonly townId?: string;
@@ -81,6 +82,8 @@ export interface OfferContext {
   readonly winOver?: string;
   /** What the office spends on each night's production. */
   readonly production?: DialLevel;
+  /** What a ticket costs on the road and on a big Saturday, as things stand. */
+  readonly prices: { readonly road: Cents; readonly saturday: Cents };
   /** How many the office expects to want in on a night without the broadcast, by `${week}/${day}`. */
   readonly wanted: Readonly<Record<string, number>>;
   readonly constants: Constants;
@@ -184,6 +187,39 @@ function readAt(ctx: OfferContext, subject: Subject, d: Draft, middle: number, s
   const at = (m: AirMeasure, k = 1) => range(ends[0]![m]! * k, ends[1]![m]! * k);
   const signal = subject.reason === 'show' || subject.reason === 'town' ? signalOf(reachOf(ctx, subject.show?.townId ?? subject.townId)) : 1;
   return { mean: middle, spread, chances: chancesOf(middle, spread), range: at(OWN[subject.reason], signal), audience: at('audience') };
+}
+
+/** A show whose tickets a broadcast moves: who'd want in without it, and how much of the broadcast's `want` counts there. */
+export interface AirReach {
+  readonly wanted: number;
+  readonly seats: number;
+  readonly share: number;
+  readonly big: boolean;
+  /** It's next week's, so the office can still price it. */
+  readonly ahead: boolean;
+}
+
+/**
+ * Every show whose tickets a broadcast would move: the one it sells, or this week's later shows where the two meet. A
+ * match somebody wins on the air also costs the next big Saturday they'd meet at: this week's card if they're on it, or
+ * the next one if their feud is running.
+ */
+export function reachesAt(ctx: OfferContext, subject: Subject, d: Draft): readonly AirReach[] {
+  const { week } = ctx.calendar, { ROAD, BIG, WEEKS } = AIR.GIVEAWAY, { show } = subject;
+  const at = (n: { day: string; card: 'loop' | 'big' }, town: Town | undefined, in_: number, k = 1): AirReach[] => {
+    const share = town ? signalOf(reachOf(ctx, town.id)) * k : 0, wanted = ctx.wanted[`${in_}/${n.day}`] ?? (in_ > week ? town?.capacity : undefined);
+    return share > 0 && wanted !== undefined ? [{ wanted, seats: town!.capacity, share, big: n.card === 'big', ahead: in_ > week }] : [];
+  };
+  if (show) return at({ day: show.day, card: show.big ? 'big' : 'loop' }, ctx.towns.find((t) => t.id === show.townId), show.week).map((s) => ({ ...s, wanted: ctx.wanted[`${show.week}/${show.day}`] ?? show.wanted }));
+  if (d.names.length !== 2) return [];
+  if (d.form !== 'match') return later(ctx).filter((n) => met(n.card === 'big' ? ctx.big : ctx.card, d.names)).flatMap((n) => at(n, n.town, week));
+  const next = Array.from({ length: WEEKS + 1 }, (_, k) => ({ in_: week + k, n: weekNights(calendarWeek(week + k, ctx.saturdays)).find((n) => n.card === 'big') })).find((x) => x.n);
+  const there = next && (next.in_ === week ? met(ctx.big, d.names) : rivals(ctx, d.names[0]!, d.names[1]!));
+  return [
+    ...later(ctx).filter((n) => n.card === 'loop' && met(ctx.card, d.names)).flatMap((n) => at(n, n.town, week)),
+    // Seen free, not sold: the office won't charge less for it.
+    ...(there ? at(next.n!, ctx.towns[next.n!.townIndex], next.in_, BIG / ROAD).map((s) => ({ ...s, ahead: false })) : []),
+  ];
 }
 
 /** What the office expects of an option, with a live moment's answer when there is one. */

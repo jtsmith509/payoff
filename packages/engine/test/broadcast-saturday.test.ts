@@ -258,7 +258,7 @@ describe('a match already seen free', () => {
     expect(r.world.week).toBe(5);
     expect(r.world.tv!.waiting).toEqual([{ kind: 'given', pair: offer.names, lift: -0.1, from: 5, week: 8 }]);
     // In a big week, that week's own Saturday is the next one: nothing is left waiting.
-    const same = at('clean', playTo(airCareer(), 7)).r;
+    const same = at('clean', holding(playTo(airCareer(), 7))).r;
     expect(same.world.week).toBe(SATURDAY);
     expect(same.world.tv!.waiting).toBeUndefined();
     const pairOf = same.world.tv!.episodes.at(-1)!.offer!.names, met = same.world.history.at(-1)!.shows.at(-1)!.lineup.some((m) => pairOf.every((x) => m.wrestlers.includes(x)));
