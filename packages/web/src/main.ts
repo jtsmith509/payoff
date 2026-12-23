@@ -9,6 +9,7 @@ import { settledWords, fbStage, type FeudForm, feudRulesOn, classicMark, scriptO
 import { trendLabel, svgText, columnChart, bookNights, ledgerView, ledgerList, signedDollars, sumDollars, openTowns, booksFile, fitBooksJump, openRecords, recordLine, type Reign, reignOf, wonLine, championPhoto, titleWall } from './screens/books';
 import { restoreRosterPlace, withMoves, officeStep, moveNames, talentScreen, payControls, rosterFigures, officeSatPrice } from './screens/talent';
 import { draftFiles, wrestlerFile, draftPayLine, decidingFinish, counted, presenceLine } from './screens/talent-file';
+import { pickWrestlers, wallPeople, type PairPicker } from './screens/pick-wrestlers';
 import { connectBoards, type BoardPage } from './screens/board-page';
 import { SLOT_TITLES, slotTitle, q4, dollars, cashFigure, price, countRange, grade, starText, FINISH_WORDS, worded, Cap, whenText, whenFile, domId, airName, score2, saturdayWords, cents2, cardLabel, billingOf, taglineOf, posterDate, slotName, countWord, listNames, pointsText, airedFinish, nightId } from './screens/formatters';
 import { type Build, type Builds, type FeudAsk, type FeudPage } from './screens/feud-actions';
@@ -51,7 +52,6 @@ import { h, type Child } from './dom';
 import { readTry, replayClassic, type ClassicTry } from './classic-retry';
 import { DIFFICULTIES, levelName } from './levels';
 import { approvedCard } from './approved-cards';
-import { wrestlerWall, type Face } from './wrestler-wall';
 import { matchWall, type MatchOption } from './match-wall';
 import { comparisonTable, recordOpenings, townComparisonRows } from './then-now';
 import { yearAverages } from './roster-profile';
@@ -123,7 +123,6 @@ import { finishOffer, reviewBooking, undoFinish, type FinishEdit } from './finis
 import { finishReview, omissions, addIndex, boutResult, displayRows, groupWarnings, promoAnchorMissing, promoMoves } from './running-order';
 import { slipEffect, slipKind, slipQuote } from './promo-slip';
 import { alternativePair, matchupWarning } from './matchup-warnings';
-import { heatWords } from './pair-heat';
 import { bookersMarks, bookersPair, bookersSuggestion } from './booker-main';
 import { MARKET_INDEX, bookerPromoCall, openerStars, promoForecast, promoLifts, promoSpot } from '@payoff/engine';
 import { callShortfall, applyCall, askFor, asBlowoff, callSlot, drawMinutes, keepCall, finishOptions, minutesFloor, notBlowoff, pickFalls, pickFinish, pickMinutes, pickStip, planStipNote, stipOptions } from './finishes';
@@ -12763,7 +12762,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
           booked, plan, pick: called ? pick : undefined });
       }
       return matchWall({
-        matches: rows, people: wallPeople(), hide: hideMatchupWarnings, champion: blind(), motion: motionOn(),
+        matches: rows, people: wallPeople(picker), hide: hideMatchupWarnings, champion: blind(), motion: motionOn(),
         head: id => face(id, 72), bust: bustOf, book: pickPair,
         remember: hide => {
           hideMatchupWarnings = hide;
@@ -13204,56 +13203,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     const sizes = [...new Set([...cardSizes(assist, C), size])].sort((p, q) => p - q);
     const blocked = sizes.filter((n) => n !== size && movedBy(n).length);
     const name = (id: string) => nameOf(id);
-    const wallPeople = (first?: string, pairing?: (a: string, id: string) => Face['match']) => {
-      // Use Talent's estimates. The office also knows the wrestlers who can't work this card.
-      const entries = new Map<string, OwnerRosterEntry>();
-      for (const r of deskRoster()?.entries ?? []) entries.set(r.id, r);
-      for (const r of lastOwnerView?.roster ?? []) if (r.status === 'away') entries.set(r.id, r);
-      for (const r of roster) if (!entries.has(r.id)) entries.set(r.id, { ...r, status: 'active' });
-      return [...entries.values()].map(r => {
-        const id = r.id, at = reservedBy.get(id), apart = notOpponent(id, first);
-        const feud = game!.world.relationships.find(x => x.program && (x.a === id || x.b === id));
-        const unavailable = at !== undefined ? slotTitle(at, size) : !sideOf.has(id)
-          ? r.status === 'active' ? 'Hurt' : Cap(statusWord(id, r.status))
-          : apart ? Cap(apart) : undefined;
-        return {
-          id, name: name(id), group: mixedGame() ? Cap(DIVISION_WORDS[divOfId(id)]) : '',
-          age: r.age, style: styleShort(id), side: Cap(sideOf.get(id) ?? r.alignment ?? '—'),
-          power: r.starPower, ring: grade(r.est.physicality), talk: grade(r.est.storytelling), look: grade(r.est.persona),
-          feud: feud?.program ? `Feud with ${name(feud.a === id ? feud.b : feud.a)}, week ${feud.program.weeks}` : null,
-          unavailable, change: at === undefined ? undefined : () => (document.getElementById(`slot-${at}-edit`) ?? document.getElementById(`slot-${at}`))?.focus(),
-          match: first && usable(first, id) ? pairing?.(first, id) : undefined,
-        };
-      });
-    };
-    const wall = () => {
-      const first = cur.wrestlers?.[0] ?? cur.one;
-      const project = first ? projectPair() : null;
-      const order = [...sideOf.keys()];
-      const choice = first && !blind()
-        ? suggestBout(assist, b.slots.map((s, k) => k === b.active ? { one: first } : s), b.active, C)?.wrestlers?.find(id => id !== first)
-        : undefined;
-      const pairing = (a: string, id: string) => {
-        const prog = feuds.find(q => pairKeyOf(q.a, q.b) === pairKeyOf(a, id));
-        const line = prog ? `Their feud is in week ${prog.weeks}.` : undefined;
-        const warning = warningFor(a, id);
-        const pair = order.indexOf(a) < order.indexOf(id) ? [a, id] as const : [id, a] as const;
-        const prediction = project!(pair);
-        const heat = prediction ? heatWords(cleanHeat(pair, prediction.f), !!prog, blind()) : null;
-        if (blind()) return { warning, why: line, heat };
-        return { warning, why: line ?? noFeudLine(a, id), heat, stars: prediction ? starRangeShort(prediction.f) : undefined,
-          choice: id === choice ? Cap(bookerShort(bookerName())) : undefined };
-      };
-      return wrestlerWall({
-        people: wallPeople(first, pairing), first, second: cur.wrestlers?.[1], head: id => face(id, 72), bust: bustOf, motion: motionOn(),
-        pick: id => {
-          focusAfter = `wall-face-${id}`;
-          set({ one: id });
-          requestAnimationFrame(() => document.querySelector('.ww-ring')?.scrollIntoView({ block: 'nearest', behavior: motionOn() ? 'smooth' : 'instant' }));
-        },
-        reset: () => { focusAfter = 'wrestler-wall'; set(null); },
-        book: pickPair,
-      });
+    const picker: PairPicker = {
+      roster, reservedBy, size, sideOf, usable, cur, projectPair, assist, b, feuds, warningFor, cleanHeat, pickPair,
     };
     /** A slot in the running order (D146): the pairing, then what was booked in it, on its own line. */
     const slotLine = (s: BoutPlan) => s.wrestlers
@@ -13477,7 +13428,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
           ? null
           : b.pick === 'feuds'
           ? matches()
-          : wall(),
+          : pickWrestlers(picker, set),
         cur.wrestlers && cur.wrestlers[0] && cur.wrestlers[1] ? h('div', { class: 'stack', style: 'gap: 8px', id: 'bout-details', tabindex: -1, 'aria-label': 'The bout' },
           // The bout's one header (the desk review): who's wrestling, and the feud between them on one line.
           h('header', { class: 'bout-head' },
@@ -16681,6 +16632,7 @@ const feudPage: BoardPage = {
   sheetNow, underpaidNow,
   ageOf, profileOf, backgroundOf, attractionOf, attractionDates, drawsNow, townById, bookerName,
   flatPay, cardPrintings, filePayItem, whoByName,
+  notOpponent, divisionWords: DIVISION_WORDS, noFeudLine, starRangeShort, bustOf, motionOn,
   C, calendarWeek, pairKeyOf, nameOf, towardBlowoff, blind, deskRoster, weekLabel, calledOn,
   feudEndWeek, buildWeek, byEnd, feudOutlook, matchesOwed, atEnd,
   set step(value: StepResult | null) { step = value; },

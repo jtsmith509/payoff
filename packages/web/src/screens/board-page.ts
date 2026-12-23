@@ -27,6 +27,12 @@ export type CardsDecision = Extract<Decision, { kind: 'cards' }>;
 
 /** Live values and actions shared by the boards. The page connects these once, before its first render. */
 export interface BoardPage extends FeudPage, TalentPage {
+  notOpponent(id: string, other: string | undefined): string | null;
+  readonly divisionWords: Record<Division, string>;
+  noFeudLine(a: string, b: string): string;
+  starRangeShort(f: BoutForecast): string;
+  bustOf(id: string): Node;
+  motionOn(): boolean;
   readonly C: ReturnType<typeof loadPinnedConstants>;
   readonly lastOwnerView: OwnerView | null;
   calendarWeek(week: number): ReturnType<typeof calendarOf>;
