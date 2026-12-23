@@ -65,3 +65,12 @@ it('compares all opening candidates once per person under the Q7 rule', () => {
   expect(countTwins([a, { ...a }, { ...a }], [a])).toEqual({ local: 3, prior: 3 });
   expect(countTwins([a, { ...a, surname: 'other', name: 'other', portrait: 'other' }], []).local).toBe(0);
 });
+
+it('also tries two of each common type on the same candidates and towns', () => {
+  const many = deal(736, 3), few = deal(736, 2);
+  expect(few.common).toEqual(many.common);
+  expect(few.guest).toEqual(many.guest);
+  expect(few.pool.candidates).toEqual(many.pool.candidates);
+  expect(few.pool.fingerprint).not.toBe(many.pool.fingerprint);
+  sumGrades(few.original).forEach((v, i) => expect(sumGrades(few.pool)[i]).toBeCloseTo(v, 8));
+});
