@@ -1823,7 +1823,7 @@ It also found stretches of three to five weeks with little to decide: 13–16 an
 
 **Status:** [Q56](queue/Q56-where-a-week-goes.md) studied it. [Q62](queue/reports/Q62.md) built three changes for Version 321 (I454). On the same 20 careers every weekly save matched through two seasons and a reload. Delegate went from six to four engine calls and eight weeks of Play ahead from 34 to 25.
 
-**Open:** The living market originally added 16 to 19% to a week. Both markets now run faster, with a gap of 18.1% in the shorter Q56 windows. Recheck the 15% limit with the original market samples.
+**Open:** [Q71](MARKET-REPORT.md) repeated the original test after Q62. Weeks still cost 15.88% and 17.88% more against a 15% allowance. [Eight weeks in the browser](WEEK-TIME-REPORT.md#q71--two-shipped-markets-in-the-browser) fell from 411 to 365 ms since Version 295, one week rose from 197 to 206 ms. Try reusing the inputs for time away and touching fewer unchanged scouting records. Check identical weekly saves and repeat both samples.
 
 ### 155. Matchups as a face-off, not a table (raised 2026-12-23)
 
