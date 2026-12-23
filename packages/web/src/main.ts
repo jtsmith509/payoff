@@ -26,7 +26,7 @@ import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   DRAFT, DRAFT_POOL_VERSION, ageAt, traitValue, divisionOf, type Division, type Pronouns, heightText, isDraftRecipe, type DraftRecipe, pronounsOf, RING_STYLE_WORDS, styleLine, type ProfileSubject, type ProfileRole, type WrestlerProfile, draftProblem, draftSpend, draftContracts, draftPoints, HALL_OPENING_CASH, type DraftContracts, generateDraftPool, officeDraft, type DraftPool, type DraftTier,
   ENGINE_VERSION, worldHash, careerAllows, FIRST_CHAMPION, VACANT_BELT, THREE_SATURDAYS, TV_BIDS, COUNTER_BAR, givenKey, givenSince, SECOND_BOUT, classicFloorGate, type SaturdayHouse, townAtIndex, type Town, visitorDates, firstChampionCommission, promotionProfile, HOME_TOWN, HOME_PROMOTION, ROAD_TO_DECEMBER, RULESET_VERSION, barsOf, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
-  hallFee, rent as hallRent, seedSaturdayHouses, nextSaturdayPrice, officeSaturday, calendarWeek as monthlyWeek, calendarOf, checkRecoveryPlan, isEventBudgetWeek, townFinishCost, weekNights, isValidPrice, letterBand, occasionLift, positionLabel,
+  retainer, hallFee, rent as hallRent, seedSaturdayHouses, nextSaturdayPrice, officeSaturday, calendarWeek as monthlyWeek, calendarOf, checkRecoveryPlan, isEventBudgetWeek, townFinishCost, weekNights, isValidPrice, letterBand, occasionLift, positionLabel,
   mainCutChance, cardMinutes, boutDrawEstimate, defaultAllocation, fHype, isMaskedRingName, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutForecast, bookerViewOf, canTurn, likelyHeadliners, heatPath, premisePaidOff, eventAdjustRates, eventWeeks, bookingWarnings, boutsToMatches, priceForecast, drawFactor, buildProblem, cardSizes, completeCard, feudGrade, feudOptions, freshness, heatForecast, keptSegments, promoHeatPart, promoCount, ringMinutes, suggestBout, boutIdeas,
   type BookingWarning, type BoutForecast, type FeudOption, type HeatPathWeek, type HeatForecast,
   type AssistCard, type BookerView, type SegmentBooking, type BoutPlan, type Card, type CardFix, type Cents, type Decision, type FinishType, type MatchBooking, type PositionLabel, type OwnerDecisions, type OwnerRosterEntry, type OwnerView, type RecoveryPlan,
@@ -52,6 +52,7 @@ import { readTry, replayClassic, type ClassicTry } from './classic-retry';
 import { DIFFICULTIES, levelName } from './levels';
 import { approvedCard } from './approved-cards';
 import { wrestlerWall } from './wrestler-wall';
+import { comparisonTable, fileHeads, fileRows, recordOpenings, townComparisonRows } from './then-now';
 import { profilePanel, reviewAverages, yearAverages } from './roster-profile';
 import { averages, closingReading, measureName, measures, officeReading, readingText, recordRosterWeek, startHistory } from './roster-history';
 import { draftRow, draftScroll, draftSides } from './draft-controls';
@@ -2601,6 +2602,9 @@ function checkSignings(g: Save, v: OwnerView): void {
   warn(text);
 }
 
+const flatPay = (g: Save) => !g.world.economy && g.world.promotion
+  ? retainer(g.world.promotion.staff.owner.grades.negotiation, C) : null;
+
 function afterChange(): void {
   pendingRoster = null;
   if (!game) return;
@@ -2628,8 +2632,9 @@ function afterChange(): void {
     const s = stepWeek(game.world, C, rest);
     if (s.kind === 'decision' && s.decision.kind === 'owner') { lastOwnerView = s.decision.view; for (const r of [...s.decision.view.roster, ...s.decision.view.pool]) if (r.name) viewNames.set(r.id, r.name); }
   }
-  if (!game.verdict && !game.rosterHistory && lastOwnerView?.calendar.week === game.world.week + 1) {
-    game.rosterHistory = startHistory(lastOwnerView, game.world, level());
+  if (!game.verdict && lastOwnerView?.calendar.week === game.world.week + 1) {
+    game.rosterHistory ??= startHistory(lastOwnerView, game.world, level());
+    recordOpenings(game, lastOwnerView, flatPay(game));
   }
   if (game.draft && (step.kind !== 'decision' || step.decision.key !== game.draft.key)) game.draft = null;
   cardsNotice = '';
@@ -3235,13 +3240,14 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekR
   }
   g.reports.push(rep);
   // A rebuild or a delegated start can reach the first commit without opening the Office.
-  if (!g.rosterHistory) {
+  let officeView = !rebuilding && lastOwnerView?.calendar.week === rep.week ? lastOwnerView : undefined;
+  if (!officeView && (!g.rosterHistory || !g.openings || result.world.promotion?.roster.some(id => !g.openings!.files[id]))) {
     const { owner: _owner, ...beforeMoves } = used;
     const office = stepWeek(g.world, C, beforeMoves);
-    if (office.kind === 'decision' && office.decision.kind === 'owner') {
-      g.rosterHistory = startHistory(office.decision.view, g.world, level());
-    }
+    if (office.kind === 'decision' && office.decision.kind === 'owner') officeView = office.decision.view;
   }
+  if (officeView) g.rosterHistory ??= startHistory(officeView, g.world, level());
+  recordOpenings(g, officeView, flatPay(g), result.world);
   if (g.rosterHistory) g.rosterHistory = recordRosterWeek(g.rosterHistory, result.world, rep.nights);
   // A run of many years keeps the last 8 weeks in full and older ones without their inbox and forecasts (D135 S3).
   if (scorecard()) g.reports = compactReports(g.reports);
@@ -14771,6 +14777,8 @@ function wrestlerFile(id: string, draft: LiveDraft | null): HTMLElement {
       drawsT ? h('p', { class: 'tf-note', id: 'file-draws' }, drawsT) : null,
       potT ? h('details', { class: 'tf-all', id: 'card-potential' },
         h('summary', { id: 'file-potential' }, potT.line), h('p', { class: 'tf-note', id: 'file-progress' }, potT.detail)) : null) : null,
+    r && (g.openings?.files[id] || namesFor(g.answers.owner, 'hire').includes(id))
+      ? talentSection('card-then', 'Then and now', comparisonTable('Talent since signing', fileHeads, fileRows(g, r, flatPay(g)))) : null,
     talentSection('card-feud', 'Current program', feud
       ? h('div', { class: 'tf-program' }, h('p', {}, h('b', {}, rival), ` · ${counted(feud.program!.weeks, 'week', 'weeks')} completed`),
         h('button', { class: 'tf-btn', id: 'card-view-feud', onclick: () => { view = 'feuds'; dialogFor = null; feudOpen = pairKey(feud.a, feud.b); focusAfter = `feud-toggle-${feud.a}-${feud.b}`; render(); } }, 'View feud'))
@@ -14987,6 +14995,10 @@ function venueCard(townId: string): HTMLElement {
           wcField('Nights', `${usual ? NIGHTS_OF[usual.day] : '—'}${k === 0 ? ', and Saturday for the big shows' : ''}`, 'venue-nights'),
           wcField('Doors', `${v.doors} · bell ${v.bell}`, 'venue-doors')))),
     townFeeling(t, nights),
+    wcSec('venue-then', 'Then and now',
+      comparisonTable('Town since opening', ['Town', 'Feeling', 'Paid', 'Gate'], townComparisonRows(g, t, nights)),
+      h('p', { class: 'tf-note' }, nights.length < 5 ? 'Paid attendance and gate per visit, up to the last four visits.'
+        : 'Average paid attendance and gate for the first four visits and the latest four.')),
     wcSec('venue-room', 'The room', h('p', { class: 'tf-blurb' }, b.passage)),
     b.backstage ? wcSec('venue-backstage', 'Backstage · From the office', h('p', { class: 'tf-blurb' }, b.backstage)) : null,
     wcSec('venue-next', 'Next show here', h('p', { id: 'venue-next-show' }, next ? `${nightLabel(next.week, next.day as Weekday)}: ${next.card}` : 'Nothing booked here before the run ends.')),

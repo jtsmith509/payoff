@@ -16,7 +16,7 @@ export function averages(rows: readonly Ratings[], level: Difficulty): RosterRea
   return summarize(rows.map(r => visible(r, level)), level);
 }
 
-function visible(row: Ratings, level: Difficulty): Ratings {
+export function visible(row: Ratings, level: Difficulty): Ratings {
   const value = (k: Measure) => row[k] === null ? null : banded(k, level) ? bandIndex(row[k]) : Math.round(row[k]);
   return { star: value('star'), ring: value('ring'), talk: value('talk'), look: value('look'), age: value('age') };
 }
@@ -54,7 +54,7 @@ export interface RecordPoint { week: number; reading: RosterReading }
 interface Billing { week: number; day: Weekday; a: string; b: string; pair: Ratings[] }
 export interface RosterHistory { level: Difficulty; first: RecordPoint; months: RecordPoint[]; featured: Billing[] }
 
-function officeRatings(r: OwnerRosterEntry): Ratings {
+export function officeRatings(r: OwnerRosterEntry): Ratings {
   return { star: r.starPower, age: r.age ?? null, ring: r.est.physicality, talk: r.est.storytelling, look: r.est.persona };
 }
 
