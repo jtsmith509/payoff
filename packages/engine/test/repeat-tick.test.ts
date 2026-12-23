@@ -1,12 +1,12 @@
 /**
  * The rotate loop in the ring (I410): a weeknight bout between a pair who met on last week's weeknight card rates a
- * tenth lower a week in a row, never on a blowoff or a big card, and a world without the rules plays exactly as before.
+ * step lower a week in a row, never on a blowoff or a big card, and a world without the rules plays exactly as before.
  */
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   DEFAULT_HOOKS, ENGINE_VERSION, boutForecast, repeatFor, RULESET_VERSION, STANDARD_SCENARIO, ScriptedRng, boutRepeatMult, createDraftWorld,
-  generateDraftPool, loopStreak, officeDraft, pairKey, resolveMatchModel, tick, worldHash,
+  generateDraftPool, loopStreak, officeDraft, pairKey, repeatMult, resolveMatchModel, tick, worldHash,
   type BookerView, type MatchContext, type SimHooks, type World,
 } from '../src/index';
 
@@ -22,8 +22,8 @@ const fixed = () => ({ rng: new ScriptedRng({ normals: [0, 0, 0] }), aiRng: new 
 
 describe('boutRepeatMult', () => {
   it('charges a weeknight repeat, never a blowoff, a big card or a world without the rules', () => {
-    expect(boutRepeatMult('rotate-v1', 'loop', false, 1)).toBeCloseTo(0.9, 10);
-    expect(boutRepeatMult('rotate-v1', 'loop', false, 3)).toBeCloseTo(0.7, 10);
+    expect(boutRepeatMult('rotate-v1', 'loop', false, 1)).toBe(repeatMult(1));
+    expect(boutRepeatMult('rotate-v1', 'loop', false, 3)).toBe(repeatMult(3));
     expect(boutRepeatMult('rotate-v1', 'loop', true, 3)).toBeUndefined();
     expect(boutRepeatMult('rotate-v1', 'big', false, 3)).toBeUndefined();
     expect(boutRepeatMult(undefined, 'loop', false, 3)).toBeUndefined();
@@ -58,12 +58,12 @@ describe('the cost in the rating', () => {
     expect(repeated.length).toBeGreaterThan(0);
     const fresh = ctxs.filter((x) => x.cardKind === 'loop' && streakOf(x) === 0);
     expect(fresh.length).toBeGreaterThan(0);
-    for (const x of repeated) expect(x.repeat).toBeCloseTo(0.9, 10);
+    for (const x of repeated) expect(x.repeat).toBeCloseTo(repeatMult(1), 10);
     for (const x of fresh) expect(x.repeat).toBeCloseTo(1.1, 10);
     for (const x of ctxs.filter((y) => !repeated.includes(y) && !fresh.includes(y))) expect(x.repeat).toBeUndefined();
     const marked = r.events.filter((e) => e.type === 'match_result' && (e.payload as { repeat?: unknown }).repeat).map((e) => (e.payload as { repeat: { streak: number; mult: number } }).repeat);
     expect(marked.length).toBe(repeated.length + fresh.length);
-    expect(marked).toContainEqual({ streak: 1, mult: 0.9 });
+    expect(marked).toContainEqual({ streak: 1, mult: repeatMult(1) });
     expect(marked).toContainEqual({ streak: 0, mult: 1.1 });
     w = r.world;
   });
@@ -89,7 +89,7 @@ describe('the booker sees the cost (forecast and view)', () => {
     const { view, w } = weekTwo(true);
     expect(view.repeatRules).toBe('rotate-v1');
     const rel = w.relationships.find((x) => loopStreak(x.meetings, 2) === 1)!;
-    expect(repeatFor(view, rel.a, rel.b, 'loop', false)).toEqual({ streak: 1, mult: expect.closeTo(0.9, 10) });
+    expect(repeatFor(view, rel.a, rel.b, 'loop', false)).toEqual({ streak: 1, mult: repeatMult(1) });
     expect(repeatFor(view, rel.a, rel.b, 'loop', true)).toBeNull();
     const fresh = view.roster.flatMap((x) => view.roster.map((y) => [x.id, y.id] as const)).find(([a, b]) => a < b && loopStreak(w.relationships.find((x) => x.key === pairKey(a, b))?.meetings, 2) === 0)!;
     expect(repeatFor(view, fresh[0], fresh[1], 'loop', false)).toEqual({ streak: 0, mult: expect.closeTo(1.1, 10) });
@@ -104,11 +104,11 @@ describe('the booker sees the cost (forecast and view)', () => {
     const rel = w.relationships.find((x) => loopStreak(x.meetings, 2) === 1 && view.roster.some((r) => r.id === x.a) && view.roster.some((r) => r.id === x.b))!;
     const base = { kind: 'loop' as const, wrestlers: [rel.a, rel.b] as const, label: 'main' as const, minutes: 15, matchCount: 6 };
     const { repeatRules: _r, ...without } = view;
-    expect(boutForecast(view, base, c)!.stars).toEqual(boutForecast(without as BookerView, { ...base, occasion: 0.9 }, c)!.stars);
+    expect(boutForecast(view, base, c)!.stars).toEqual(boutForecast(without as BookerView, { ...base, occasion: repeatMult(1) }, c)!.stars);
     expect(boutForecast(view, { ...base, blowoff: true }, c)!.stars).toEqual(boutForecast(without as BookerView, base, c)!.stars);
     const other = view.roster.find((r) => r.id !== rel.a && loopStreak(w.relationships.find((x) => x.key === pairKey(rel.a, r.id))?.meetings, 2) === 0)!;
     const freshBout = { ...base, wrestlers: [rel.a, other.id] as const };
-    expect(boutForecast(view, freshBout, c)!.stars).toEqual(boutForecast(without as BookerView, { ...freshBout, occasion: 1.1 }, c)!.stars);
+    expect(boutForecast(view, freshBout, c)!.stars).toEqual(boutForecast(without as BookerView, { ...freshBout, occasion: repeatMult(0) }, c)!.stars);
   });
 
   it('what the booker expected is what the ring charged (Review Focus 2)', () => {

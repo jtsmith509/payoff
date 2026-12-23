@@ -860,7 +860,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     const estBase = estimateHeatBase(book, bookerId, r, bookerGrades.matchMaking);
     // What a recent payoff settled (D187): the crowd pays less for the rematch while it lasts, and the booker knows it.
     const settled = settledShare(r);
-    pairs.set(r.key, Object.freeze({ a: r.a, b: r.b, estBase, exponent: r.heat.exponent, estHeat: Math.pow(estBase, r.heat.exponent), program: r.program, ...(r.meetings?.length ? { recent: r.meetings } : {}), ...(settled > 0 ? { settledCost: settled } : {}), ...(world.feuds && cooling(r, cal.week) ? { cooling: true as const } : {}) }));
+    pairs.set(r.key, Object.freeze({ a: r.a, b: r.b, estBase, exponent: r.heat.exponent, estHeat: Math.pow(estBase, r.heat.exponent), program: r.program, ...(r.meetings?.length ? { recent: r.meetings } : {}), ...(r.lastLoopStars !== undefined ? { lastLoopStars: r.lastLoopStars } : {}), ...(settled > 0 ? { settledCost: settled } : {}), ...(world.feuds && cooling(r, cal.week) ? { cooling: true as const } : {}) }));
   }
   /** Who's in a running feud (D209), a partner out this week or not: the booker starts nothing with them. */
   const feudingIds = new Set<string>();
@@ -1535,7 +1535,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
     rels.forEach((r, i) => {
       if (!r.program || (employed.has(r.a) && employed.has(r.b))) return;
       emit('program_end', null, [r.a, r.b], { key: r.key, reason: 'left', weeks: r.program.weeks });
-      rels[i] = { ...r, program: null, feudEnd: Object.freeze({ week: cal.week, reason: 'left' as const }) };
+      const { lastLoopStars: _ls, ...left } = r;
+      rels[i] = { ...left, program: null, feudEnd: Object.freeze({ week: cal.week, reason: 'left' as const }) };
     });
   }
   /** Premises in use, for the booker's pick when a feud grows (D182: the least used among equal fits). */
@@ -1588,7 +1589,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     // The week's meeting (D165): the last night they worked, kept with the last few.
     const last = worked?.matches.at(-1);
     const meetings = last ? [...(r.meetings ?? []), Object.freeze({ week: cal.week, winner: last.winner ?? null, finish: last.finish, minutes: last.minutes ?? 0, big: last.big === true, blowoff: last.blowoff, ...(last.falls ? { falls: last.falls } : {}), ...(world.repeatRules && worked!.matches.some((x) => !x.big) ? { loop: true as const } : {}) })].slice(-MEETINGS_KEPT) : r.meetings;
-    const { townBeats: _tb, settled: _st, ...rest } = r;
+    const { townBeats: _tb, settled: _st, lastLoopStars: _ls, ...rest } = r;
     const beats = tw ? tw.towns : r.townBeats;
     // What the payoff settled (D187): a clean blowoff settles the pair; a disputed one clears it; it runs its course.
     const blow = h.programEnded === 'blowoff' ? worked?.matches.find((m) => m.blowoff) : undefined;
@@ -1600,7 +1601,11 @@ export function tick(world: World, ctx: TickContext): TickResult {
     const program = world.repeatRules && h.program
       ? { ...h.program, loopMeetings: (r.program && r.program.startWeek === h.program.startWeek ? r.program.loopMeetings ?? 0 : 0) + (worked?.matches.some((x) => !x.big) ? 1 : 0) }
       : h.program;
-    rels[idx] = { ...rest, ...feudEnd, heat: h.heat, program, lastWorkedWeek: record ? cal.week : r.lastWorkedWeek, ...(meetings ? { meetings: Object.freeze(meetings) } : {}), ...(beats?.length ? { townBeats: beats } : {}), ...(settled ? { settled } : {}) };
+    // And its last weeknight rating, for a promo-only week to build on: this week's, or the running program's.
+    const loopStars = world.repeatRules && h.program ? (worked?.matches ?? []).flatMap((x) => (!x.big && x.stars !== null ? [x.stars] : [])) : [];
+    const lastLoopStars = loopStars.length ? loopStars.reduce((x, y) => x + y, 0) / loopStars.length
+      : world.repeatRules && h.program && r.program?.startWeek === h.program.startWeek ? r.lastLoopStars : undefined;
+    rels[idx] = { ...rest, ...feudEnd, heat: h.heat, program, lastWorkedWeek: record ? cal.week : r.lastWorkedWeek, ...(meetings ? { meetings: Object.freeze(meetings) } : {}), ...(lastLoopStars !== undefined ? { lastLoopStars } : {}), ...(beats?.length ? { townBeats: beats } : {}), ...(settled ? { settled } : {}) };
   }
   // Stipulations (D150): each that ran is stale from this week, and a loser-leaves-town loser is away from next week.
   let stipLastRun = promo0.stipLastRun;

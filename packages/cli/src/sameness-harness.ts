@@ -1,5 +1,6 @@
 /**
- * SAMENESS-REPORT, Star Power. pnpm exec tsx packages/cli/src/sameness-harness.ts [before|after] [1-100] [5]
+ * SAMENESS-REPORT, Star Power. pnpm exec tsx packages/cli/src/sameness-harness.ts [before|after|rotate] [1-100] [5]
+ * `after` is the Star Power walk (step 1); `rotate` is the walk with the rotate loop's rules (I410, step 4).
  * Append --stories after the year count to print runs with the two largest swings per week.
  * All the decisions are the default hooks'. Neither collecting nor reporting advances a stream.
  */
@@ -13,7 +14,13 @@ import {
 } from '@payoff/engine';
 import { parseSeeds, runIdentity } from './run';
 
-export function sandbox(seed: number, walk: boolean, c: Constants): World {
+/** before: the old Star Power; after: the walk; rotate: the walk and the rotate loop (I410). A boolean is before/after. */
+export type Mode = 'before' | 'after' | 'rotate';
+const modeOf = (m: Mode | boolean): Mode => (m === true ? 'after' : m === false ? 'before' : m);
+const SLOTS = ['main', 'semi', 'third', 'fourth', 'fifth', 'opener'] as const;
+
+export function sandbox(seed: number, how: Mode | boolean, c: Constants): World {
+  const mode = modeOf(how), walk = mode !== 'before';
   const pool = generateDraftPool(runIdentity(seed, c), c);
   const economy = { version: 1 } as const;
   const picks = officeDraft(pool, 'booker', draftContracts(pool, c, economy));
@@ -22,6 +29,7 @@ export function sandbox(seed: number, walk: boolean, c: Constants): World {
     premises: true, presence: true, townMemory: true, styleFit: true, settledMemory: true, halls: true,
     admission: true, finishes: true, feuds: true, promos: true, promoEnds: true,
     ...(walk ? { starPowerRules: 'walk-v1' as const } : {}),
+    ...(mode === 'rotate' ? { repeatRules: 'rotate-v1' as const } : {}),
   }));
 }
 
@@ -111,9 +119,21 @@ function yearEnd(open: ReturnType<typeof yearStart>, w: World) {
 interface Feud {
   start: number; veteran: string; kid: string; before: number; kidBefore: number; goodLosses: number; lines: string[];
 }
-export function measureSeed(seed: number, walk: boolean, c: Constants, years = 5) {
-  let w = sandbox(seed, walk, c);
+export function measureSeed(seed: number, how: Mode | boolean, c: Constants, years = 5) {
+  const mode = modeOf(how), walk = mode !== 'before';
+  let w = sandbox(seed, mode, c);
   assert.equal(w.starPowerRules, walk ? 'walk-v1' : undefined);
+  assert.equal(w.repeatRules, mode === 'rotate' ? 'rotate-v1' : undefined);
+  // The rotate loop's measures (I410), as the step 4 study took them: a loop bout repeats when its pair was on last week's
+  // loop card; a main event's run is the weeks in a row one pair holds it; a feud's weeks count from its start to its end.
+  const rot = {
+    bouts: Object.fromEntries(SLOTS.map((k) => [k, 0])) as Record<string, number>,
+    repeats: Object.fromEntries(SLOTS.map((k) => [k, 0])) as Record<string, number>,
+    runs: [] as number[], meetWeeks: [] as number[], promoWeeks: [] as number[], blowoffHeat: [] as number[],
+    stars: 0, starBouts: 0,
+  };
+  let lastLoop = new Set<string>(), lastMain: string | null = null, run = 0;
+  const feudWeeks = new Map<string, { meet: number; promo: number }>();
   const totals = {
     seed, weeks: 0, matches: 0, years: [] as ReturnType<typeof yearEnd>[], power: 0, wrestlerWeeks: 0,
     shows: 0, attendance: 0, gate: 0, titles: 0, departures: 0, pulls: 0, changes: 0,
@@ -265,10 +285,41 @@ export function measureSeed(seed: number, walk: boolean, c: Constants, years = 5
         }
       }
     }
+    // The rotate loop's measures (I410).
+    const played = new Map<string, { key: string; position: string; stars: number }>();
+    for (const e of events) if (e.type === 'match_result' && e.payload.cardKind === 'loop') {
+      played.set(String(e.payload.matchId), { key: pairKey(e.participants[0]!, e.participants[1]!), position: String(e.payload.position), stars: Number(e.payload.starsRaw) });
+    }
+    for (const x of played.values()) if (Number.isFinite(x.stars)) { rot.stars += x.stars; rot.starBouts++; }
+    for (const { key, position } of played.values()) if (position in rot.bouts) {
+      rot.bouts[position]!++;
+      if (lastLoop.has(key)) rot.repeats[position]!++;
+    }
+    const main = [...played.values()].find((x) => x.position === 'main')?.key ?? null;
+    if (main !== null && main === lastMain) run++;
+    else { if (run) rot.runs.push(run); run = main === null ? 0 : 1; }
+    lastMain = main;
+    lastLoop = new Set([...played.values()].map((x) => x.key));
+    const promoted = new Set((summary.cards.loop.segments ?? []).filter((x) => x.targetId !== undefined).map((x) => pairKey(x.wrestlerId, x.targetId!)));
+    for (const e of events) if (e.type === 'program_start') feudWeeks.set(String(e.payload.key), { meet: 0, promo: 0 });
+    for (const [key, f] of feudWeeks) {
+      if (lastLoop.has(key)) f.meet++;
+      else if (promoted.has(key)) f.promo++;
+    }
+    for (const e of events) {
+      if (e.type === 'blowoff') rot.blowoffHeat.push(Number(e.payload.exponentBefore));
+      if (e.type !== 'blowoff' && e.type !== 'program_end') continue;
+      const f = feudWeeks.get(String(e.payload.key));
+      if (!f) continue;
+      feudWeeks.delete(String(e.payload.key));
+      rot.meetWeeks.push(f.meet);
+      rot.promoWeeks.push(f.promo);
+    }
     w = next;
     if (w.week % 52 === 0 && w.status === 'running') totals.years.push(yearEnd(year, w));
   }
-  return { ...totals, veteranStories, cash: w.promotion!.cash / 100, folded: w.status === 'folded' };
+  if (run) rot.runs.push(run);
+  return { ...totals, veteranStories, rot, cash: w.promotion!.cash / 100, folded: w.status === 'folded' };
 }
 
 type Run = ReturnType<typeof measureSeed>;
@@ -305,17 +356,34 @@ export function report(runs: Run[]) {
     power: total('power') / total('wrestlerWeeks'), attendance: total('attendance') / total('shows'), gate: total('gate') / total('shows'),
     cash: median(runs.map(r => r.cash)), folds: total('folded'), titles: total('titles') * 52 / total('weeks'),
     departures: total('departures') * 52 / total('weeks'), pulls: total('pulls') / total('wrestlerWeeks'),
+    ...rotateMeasures(runs),
+  };
+}
+
+/** The rotate loop's measures (I410) across the runs: repeat share in all and by slot, main-event runs, feud weeks, heat, loop stars. */
+function rotateMeasures(runs: Run[]) {
+  const bouts = (k: string) => sum(runs.map((r) => r.rot.bouts[k]!)), repeats = (k: string) => sum(runs.map((r) => r.rot.repeats[k]!));
+  const all = sum(SLOTS.map(repeats)) / sum(SLOTS.map(bouts));
+  const runsAll = runs.flatMap((r) => r.rot.runs);
+  const per = (xs: number[]) => (xs.length ? mean(xs) : 0);
+  return {
+    repeatShare: { all, bySlot: Object.fromEntries(SLOTS.map((k) => [k, bouts(k) ? repeats(k) / bouts(k) : 0])) },
+    mainRunMedian: runsAll.length ? median([...runsAll]) : 0, mainRunMean: per(runsAll),
+    feudMeetWeeks: per(runs.flatMap((r) => r.rot.meetWeeks)), feudPromoWeeks: per(runs.flatMap((r) => r.rot.promoWeeks)),
+    blowoffHeat: per(runs.flatMap((r) => r.rot.blowoffHeat)),
+    // The amendment's balance (owner: "Balance cost and lift"): the average weeknight bout, in raw stars.
+    loopStars: sum(runs.map((r) => r.rot.stars)) / Math.max(1, sum(runs.map((r) => r.rot.starBouts))),
   };
 }
 
 async function main() {
   const [mode = 'before', range = '1-100', length = '5'] = process.argv.slice(2);
-  assert(mode === 'before' || mode === 'after');
+  assert(mode === 'before' || mode === 'after' || mode === 'rotate');
   const seeds = parseSeeds(range);
   assert(seeds.length && Number.isInteger(Number(length)) && Number(length) > 0, 'Expected a seed range and a positive year count');
   if (process.send) {
     const c = loadPinnedConstants();
-    process.send(seeds.map(seed => measureSeed(seed, mode === 'after', c, Number(length))));
+    process.send(seeds.map(seed => measureSeed(seed, mode, c, Number(length))));
     return;
   }
   const groups = Array.from({ length: Math.min(4, seeds.length) }, (_, i) => seeds.filter((_, j) => j % 4 === i));

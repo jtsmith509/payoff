@@ -20,7 +20,7 @@ import { PACED_STAMINA } from '../sim/stipulation';
 import { heatValue, heatWeek, pairKey } from '../rel/relationships';
 import type { BookerRosterEntry, BookerView } from './view';
 import { FIT_PHASE_INDEX, fitFactor, styleFit } from '../match/fit';
-import { boutRepeatMult, loopStreak } from '../rel/repeat';
+import { blowoffReady, boutRepeatMult, loopStreak } from '../rel/repeat';
 
 /**
  * What the dilemma and the booth typically do to a match, as a factor on its base quality: most phases are worked
@@ -175,7 +175,7 @@ export function heatForecast(view: BookerView, a: string, b: string, bookings: r
   const pair = view.pairs.get(pairKey(a, b));
   if (!pair) return null;
   const r = heatWeek(
-    { heat: { base: pair.estBase, exponent: pair.exponent }, program: pair.program, storyAngleWeeksLeft: 0 },
+    { heat: { base: pair.estBase, exponent: pair.exponent }, program: pair.program, storyAngleWeeksLeft: 0, ...(pair.lastLoopStars !== undefined ? { lastLoopStars: pair.lastLoopStars } : {}) },
     view.calendar.week,
     bookings.length || segment ? { matches: bookings.map((m) => ({ stars: m.stars, finish: m.finish, blowoff: m.blowoff, townId: m.townId })), segment, ...(segment && talkOf(view, speaker) !== undefined ? { speaker: talkOf(view, speaker) } : {}), ...(promo ? { promoTerm: promo.term, ...(promo.showUp ? { showUp: promo.showUp } : {}) } : {}) } : null,
     { longTermPlanning: view.booker.longTermPlanning, framing: 50 },
@@ -218,13 +218,16 @@ export function heatPath(view: BookerView, a: string, b: string, fromWeek: numbe
   const pair = view.pairs.get(pairKey(a, b));
   if (!pair || !pair.program) return [];
   let rel = { heat: { base: pair.estBase, exponent: pair.exponent }, program: pair.program, storyAngleWeeksLeft: 0 };
+  // The weeknight matches behind it, one more each week it's booked (I410): the heat week doesn't count them.
+  let met = pair.program.loopMeetings ?? 0;
   const out: HeatPathWeek[] = [];
   for (let wk = fromWeek; wk <= toWeek; wk++) {
     const cal = calendarWeek(wk, view.saturdays);
     const n = Math.max(1, nightsOf(wk));
     const r = heatWeek(rel, wk, { matches: Array.from({ length: n }, (_, k) => ({ stars, finish: 'dirty' as const, blowoff: false, townId: `town-${k}` })), segment: false }, { longTermPlanning: view.booker.longTermPlanning, framing: 50 }, c);
     const built = (r.program?.weeks ?? (rel.program?.weeks ?? 0) + 1);
-    out.push({ week: wk, built, heatIn: heatValue(pair.estBase, rel.heat.exponent), heat: heatValue(pair.estBase, r.heat.exponent), big: cal.isBigShowWeek, canEnd: cal.isBigShowWeek && (rel.program?.weeks ?? 0) >= c.BLOWOFF_MIN_WEEKS, stale: r.stale });
+    out.push({ week: wk, built, heatIn: heatValue(pair.estBase, rel.heat.exponent), heat: heatValue(pair.estBase, r.heat.exponent), big: cal.isBigShowWeek, canEnd: cal.isBigShowWeek && blowoffReady(rel.program && { ...rel.program, loopMeetings: met }, view.repeatRules, c), stale: r.stale });
+    met++;
     rel = { heat: r.heat, program: r.program ?? rel.program, storyAngleWeeksLeft: 0 };
   }
   return out;
@@ -251,6 +254,7 @@ export function scriptedHeatPath(view: BookerView, a: string, b: string, weeks: 
   const pair = view.pairs.get(pairKey(a, b));
   if (!pair) return [];
   let rel = { heat: { base: pair.estBase, exponent: pair.exponent }, program: pair.program ?? null, storyAngleWeeksLeft: 0 };
+  let met = pair.program?.loopMeetings ?? 0;
   const out: HeatPathWeek[] = [];
   let prev: number | null = null;
   for (const w of [...weeks].sort((x, y) => x.week - y.week)) {
@@ -260,7 +264,8 @@ export function scriptedHeatPath(view: BookerView, a: string, b: string, weeks: 
     const n = Math.max(1, w.nights);
     const r = heatWeek(rel, w.week, { matches: Array.from({ length: n }, (_, k) => ({ stars: w.stars, finish: w.finish, blowoff: w.blowoff && k === n - 1, townId: `town-${k}` })), segment: false }, { longTermPlanning: view.booker.longTermPlanning, framing: 50 }, c);
     const built = r.program?.weeks ?? (rel.program?.weeks ?? 0) + 1;
-    out.push({ week: w.week, built, heatIn: heatValue(pair.estBase, rel.heat.exponent), heat: heatValue(pair.estBase, r.heat.exponent), big: cal.isBigShowWeek, canEnd: cal.isBigShowWeek && (rel.program?.weeks ?? 0) >= c.BLOWOFF_MIN_WEEKS, stale: r.stale });
+    out.push({ week: w.week, built, heatIn: heatValue(pair.estBase, rel.heat.exponent), heat: heatValue(pair.estBase, r.heat.exponent), big: cal.isBigShowWeek, canEnd: cal.isBigShowWeek && blowoffReady(rel.program && { ...rel.program, loopMeetings: met }, view.repeatRules, c), stale: r.stale });
+    met++;
     if (w.blowoff) break;
     rel = { heat: r.heat, program: r.program ?? rel.program, storyAngleWeeksLeft: 0 };
   }

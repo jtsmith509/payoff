@@ -108,6 +108,16 @@ describe("the speaker's promo (D164)", () => {
     expect(week(20).heat.exponent).toBeLessThan(week(50).heat.exponent);
     expect(week(95).chapter! - week(50).chapter!).toBeCloseTo(0.3 * (0.8 + 0.4 * 0.5) * 0.5 * 0.45, 12);
   });
+
+  it('a promo-only week reads the pair\'s last weeknight match, when the program kept one (I410)', () => {
+    const r = { ...rel0(1.1), heat: { base: 1.1, exponent: 2 }, program: { startWeek: 1, weeks: 2 } };
+    const promo: PairWeek = { matches: [], segment: true };
+    const kept = { ...r, lastLoopStars: 2.5 };
+    expect(heatWeek(kept, 3, promo, staff, C).chapter! - heatWeek(r, 3, promo, staff, C).chapter!).toBeCloseTo(0.6 * 2.5 / 5, 12);
+    // A week with a match is rated on its own matches, and a self push alone still gives the feud nothing.
+    expect(heatWeek(kept, 3, loopWeek(4), staff, C)).toEqual(heatWeek(r, 3, loopWeek(4), staff, C));
+    expect(heatWeek(kept, 3, { ...promo, promoTerm: 0 }, staff, C).chapter).toBe(0);
+  });
 });
 
 describe('heat lifecycle (spec §3.2)', () => {

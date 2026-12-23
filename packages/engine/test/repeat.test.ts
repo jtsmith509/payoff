@@ -5,9 +5,9 @@
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
-  BLOWOFF_MIN_MEETINGS, DEFAULT_HOOKS, ENGINE_VERSION, FRESH_LIFT, REPEAT_CAP, REPEAT_COST, RULESET_VERSION, STANDARD_SCENARIO, blowoffReady,
-  calendarWeek, createDraftWorld, generateDraftPool, loopStreak, officeDraft, pairKey, repeatMult, runningPrograms,
-  syntheticBookerView, tick, type Meeting, type SimHooks, type WeekCards, type World,
+  BLOWOFF_MIN_MEETINGS, DEFAULT_HOOKS, ENGINE_VERSION, FRESH_LIFT, REPEAT_CAP, REPEAT_COST, RULESET_VERSION, STANDARD_SCENARIO, blowoffReady, bookerViewOf,
+  calendarWeek, createDraftWorld, generateDraftPool, heatForecast, heatPath, loopStreak, matchesNeeded, officeDraft, pairKey, repeatMult, runningPrograms,
+  scriptedHeatPath, syntheticBookerView, tick, weeksToward, type BookerView, type Meeting, type SimHooks, type WeekCards, type World,
 } from '../src/index';
 
 const c = loadPinnedConstants();
@@ -21,12 +21,12 @@ const m = (week: number, opts: { loop?: boolean; big?: boolean } = { loop: true 
 });
 
 describe('repeatMult', () => {
-  it('costs a tenth a week in a row, to the cap, and lifts a fresh pairing', () => {
+  it('costs 4% a week in a row, to the cap, and lifts a fresh pairing 10%', () => {
     expect(repeatMult(0)).toBeCloseTo(1.1, 10);
-    expect(repeatMult(1)).toBeCloseTo(0.9, 10);
-    expect(repeatMult(2)).toBeCloseTo(0.8, 10);
-    expect(repeatMult(3)).toBeCloseTo(0.7, 10);
-    expect(repeatMult(5)).toBeCloseTo(0.7, 10);
+    expect(repeatMult(1)).toBeCloseTo(0.96, 10);
+    expect(repeatMult(2)).toBeCloseTo(0.92, 10);
+    expect(repeatMult(3)).toBeCloseTo(0.88, 10);
+    expect(repeatMult(5)).toBeCloseTo(0.88, 10);
   });
   it('never costs more than 30% (owner: "Cap it at 30%")', () => {
     expect(REPEAT_COST * REPEAT_CAP).toBeLessThanOrEqual(0.30 + 1e-9);
@@ -87,6 +87,33 @@ describe('two weeknight matches before a blowoff', () => {
     expect(blowoffReady(null, 'rotate-v1', c)).toBe(false);
   });
 
+  it('matchesNeeded and weeksToward hold a feud back by the matches it owes, only under the rules', () => {
+    const w = c.BLOWOFF_MIN_WEEKS;
+    expect([matchesNeeded(prog(w, 0), 'rotate-v1'), matchesNeeded(prog(w, 1), 'rotate-v1'), matchesNeeded(prog(w, 6), 'rotate-v1'), matchesNeeded(prog(w), 'rotate-v1')]).toEqual([2, 1, 0, 2]);
+    expect([matchesNeeded(prog(w, 0), undefined), matchesNeeded(null, 'rotate-v1')]).toEqual([0, 0]);
+    // A pair booked every week gains a week and a match, so the matches owed are weeks still to go.
+    expect(weeksToward(prog(w + 3, 0), 'rotate-v1', c)).toBe(w - 2);
+    expect(weeksToward(prog(w + 3, 1), 'rotate-v1', c)).toBe(w - 1);
+    expect(weeksToward(prog(w + 3, 2), 'rotate-v1', c)).toBe(w + 3);
+    expect(weeksToward(prog(1, 0), 'rotate-v1', c)).toBe(1);
+    expect(weeksToward(prog(w + 3, 0), undefined, c)).toBe(w + 3);
+    expect(weeksToward(null, 'rotate-v1', c)).toBe(0);
+  });
+
+  it('a feud\'s projected path ends it only once it has its matches', () => {
+    const big = [...Array(12).keys()].map((k) => k + 2).find((x) => calendarWeek(x).isBigShowWeek)!;
+    const v = syntheticBookerView({ week: big, roster: [['face', 40, 60, 70], ['heel', 30, 60, 65]], programs: [[0, 1, 5, 1.5]] });
+    const k = pairKey('W10', 'W11'), owing = (n: number) => { const p = v.pairs.get(k)!; return { ...v, pairs: new Map(v.pairs).set(k, { ...p, program: { ...p.program!, loopMeetings: n } }) }; };
+    const next = [...Array(12).keys()].map((n) => n + big + 1).find((x) => calendarWeek(x).isBigShowWeek)!;
+    const ends = (view: BookerView) => heatPath(view, 'W10', 'W11', big, next, 2.5, c, () => 5).filter((p) => p.canEnd).map((p) => p.week);
+    const scripted = (view: BookerView) => scriptedHeatPath(view, 'W10', 'W11', [...Array(next - big + 1).keys()].map((n) => ({ week: big + n, nights: 5, finish: 'dirty' as const, blowoff: false, stars: 2.5 })), c).filter((p) => p.canEnd).map((p) => p.week);
+    for (const of of [ends, scripted]) {
+      expect(of(owing(1))).toEqual([big, next]);
+      expect(of({ ...owing(1), repeatRules: 'rotate-v1' })).toEqual([next]);
+      expect(of({ ...owing(2), repeatRules: 'rotate-v1' })).toEqual([big, next]);
+    }
+  });
+
   it('on a big week the booker blows off only the ready feud', () => {
     const big = [...Array(12).keys()].map((k) => k + 2).find((x) => calendarWeek(x).isBigShowWeek)!;
     const roster = [['face', 40, 60, 70], ['heel', 30, 60, 65], ['face', 20, 60, 60], ['heel', 10, 60, 55], ['face', 5, 60, 50], ['heel', 4, 60, 45]] as const;
@@ -112,6 +139,42 @@ describe('two weeknight matches before a blowoff', () => {
     const blown = { ...cards!, big: { ...cards!.big!, matches: cards!.big!.matches.map((x) => (x === main ? { ...x, blowoff: true } : x)) } };
     const hooks: SimHooks = { ...DEFAULT_HOOKS, bookCards: () => blown };
     expect(() => tick(world, { constants: c, hooks })).toThrow(/needs one more match on the weeknight card/);
+  });
+
+  it('keeps the program\'s last weeknight rating through a quiet week, and drops it with the program', () => {
+    for (const rules of [true, false]) {
+      let w = draft(rules);
+      let kept = 0, quiet = 0, dropped = 0;
+      for (let k = 0; k < 12; k++) {
+        const before = new Map(w.relationships.map((r) => [r.key, r]));
+        const out = tick(w, { constants: c, hooks: DEFAULT_HOOKS });
+        w = out.world;
+        const rated = new Map<string, number[]>();
+        for (const e of out.events) if (e.type === 'match_result' && e.payload.cardKind === 'loop') {
+          const key = pairKey(e.participants[0]!, e.participants[1]!);
+          rated.set(key, [...(rated.get(key) ?? []), e.payload.starsRaw as number]);
+        }
+        for (const r of w.relationships) {
+          const was = before.get(r.key)?.lastLoopStars;
+          if (!rules || !r.program) { expect('lastLoopStars' in r).toBe(false); if (was !== undefined) dropped++; continue; }
+          const stars = rated.get(r.key);
+          if (stars) { expect(r.lastLoopStars).toBeCloseTo(stars.reduce((x, y) => x + y, 0) / stars.length, 12); kept++; }
+          else { expect(r.lastLoopStars).toBe(was); if (was !== undefined) quiet++; }
+        }
+      }
+      if (rules) { expect(kept).toBeGreaterThan(0); expect(quiet).toBeGreaterThan(0); expect(dropped).toBeGreaterThan(0); }
+    }
+  });
+
+  it('the booker\'s heat forecast reads it for a promo-only week, as the tick does', () => {
+    let w = draft(true);
+    for (let k = 0; k < 4; k++) w = tick(w, { constants: c, hooks: DEFAULT_HOOKS }).world;
+    const view = bookerViewOf(w, c);
+    const pair = [...view.pairs.values()].find((p) => p.program && p.lastLoopStars !== undefined)!;
+    const { lastLoopStars, ...without } = pair;
+    const bare = { ...view, pairs: new Map(view.pairs).set(pairKey(pair.a, pair.b), without) };
+    expect(lastLoopStars).toBeGreaterThan(0);
+    expect(heatForecast(view, pair.a, pair.b, [], true, c)!.after).toBeGreaterThan(heatForecast(bare, pair.a, pair.b, [], true, c)!.after);
   });
 
   const follow = (rules: boolean, feuds: boolean) => {

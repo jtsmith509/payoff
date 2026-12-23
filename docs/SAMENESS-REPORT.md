@@ -506,6 +506,70 @@ The bold row is the tuned build. Two findings decided it:
 
 The branch adds a `feud` source to the harness's Star Power breakdown, for the weekly pay and the blowoff share. Without it, the parts no longer summed to each wrestler's change.
 
+## Step 4: the rotate loop
+
+Step 4 makes a pairing on the weeknight card pay for meeting again the next week, and rewards one that didn't (I410, `repeatRules: 'rotate-v1'`, new careers only). The booker weighs the cost. When a running feud's repeat isn't worth it, he puts both wrestlers in other bouts and gives the feud a promo.
+
+**The tuned numbers.** A bout whose pair met on last week's weeknight card rates 4% lower. Two weeks running is 8%, and three or more is 12%. A pair that didn't meet last week rates 10% higher. A feud needs two weeknight matches, as well as its weeks, before its blowoff. Big shows never carry the cost.
+
+All runs use the Version 273 world and counting rules, 100 seeds over 5 years: `pnpm exec tsx packages/cli/src/sameness-harness.ts after|rotate 1-100 5`. The cost was chosen on seeds 1–200 and then checked on seeds 201–300, which played no part in the choice.
+
+| Measure | Seeds 1–100: before → after | Seeds 101–200 | Seeds 201–300 | Band or target |
+|---|---:|---:|---:|---|
+| Weeknight bouts repeating last week's pairing | 70.4% → 43.9% | 69.7% → 43.0% | 69.5% → 42.8% | about 40%, at most 45% |
+| Main events repeating | 94.2% → 76.3% | 94.3% → 75.4% | 94.1% → 75.1% | **about 50%: missed** |
+| Weeks a main event runs, mean (median) | 2.96 (2) → 2.35 (1) | 3.00 (2) → 2.27 (1) | 2.93 (2) → 2.27 (1) | — |
+| Average weeknight bout, stars | 2.068 → 2.058 | 2.075 → 2.072 | 2.072 → 2.070 | within 2% |
+| Heat at the blowoff | 6.196 → 6.179 | 6.169 → 6.153 | 6.180 → 6.169 | not lower: **0.2–0.3% lower** |
+| Breakouts per year | 1.33 → 1.23 | 1.34 → 1.15 | 1.13 → 0.99 | 0.7–1.4 |
+| Fades outside the top third per year | 0.61 → 0.51 | 0.61 → 0.53 | 0.56 → 0.54 | 0.5–1.4 |
+| Opening leader still first at year end | 30.7% → 36.0% | 30.3% → 39.2% | 32.4% → 34.2% | 30–45% |
+| Mean Spearman ρ, week 1 to 52 | 0.675 → 0.695 | 0.681 → 0.716 | 0.708 → 0.722 | 0.6–0.8 |
+| Average Star Power per roster week | 302.9 → 296.9 (−2.0%) | 295.1 → 292.5 (−0.9%) | 293.7 → 291.3 (−0.8%) | within 5% |
+| Attendance per show | 1,354 → 1,363 | 1,350 → 1,352 | 1,358 → 1,360 | within 5% |
+| Gate per show | $2,667 → $2,675 | $2,685 → $2,688 | $2,693 → $2,705 | within 5% |
+| Median closing cash | $208,755 → $212,438 (+1.8%) | $226,194 → $233,138 (+3.1%) | $232,101 → $259,057 (**+11.6%**) | within 10% |
+| Folds in 100 seeds | 20 → 18 | 19 → 20 | 19 → 14 | at most 20 |
+
+**Every slot rotates more.** Repeats by slot on seeds 1–100:
+
+| Slot | Before | After |
+|---|---:|---:|
+| Main event | 94.2% | 76.3% |
+| Semi-main | 89.6% | 59.1% |
+| Third | 76.0% | 40.7% |
+| Fourth | 57.5% | 26.8% |
+| Fifth | 46.5% | 21.5% |
+| Opener | 48.1% | 29.1% |
+
+**The main event target was missed at every setting.** The strongest cost tried (10% a week) got main events down to 64% and cost 16% of cash. A main event is usually the hottest feud, and a feud needs matches to build, so most weeks the repeat is still the booker's best call. The bands come before the targets, so this stands.
+
+**One band failed on one seed set.** On seeds 201–300 median cash rose 11.6%, past the 10% band. Over all 300 seeds it rises 1.9% ($223,621 → $227,786; 95% bootstrap interval −9% to +13%), and folds go from 58 to 52. Resampling the 300 seeds shows that a single set of 100 can read anywhere from −17% to +19% with this same rule. So 11.6% on one set doesn't show a real change, and one set can't settle a 10% cash band either. Future steps should judge cash on 300 seeds.
+
+**Feuds breathe.** A feud now has about 0.8 promo-only weeks (almost none before) and about 6.0 weeks with a match (7.0 before).
+
+### The trials
+
+Each row is one 100-seed run. The first group has no lift. The second adds the 10% lift for a fresh pairing (the owner: "Balance cost and lift"). The third also lets a promo week build a feud at its last match's rating, which is the shipped rule.
+
+| Cost a week | Lift | Promo week builds | Seeds | Card repeats | Main repeats | Median cash | Folds |
+|---:|---:|---|---|---:|---:|---:|---:|
+| 0.10 | — | no | 1–100 | 42% | 72% | −30% | 23 |
+| 0.05 | — | no | 1–100 | 52% | 82% | −24% | 23 |
+| 0.02 | — | no | 1–100 | 57% | 87% | −10.3% | 22 |
+| 0.01 | — | no | 1–100 | 60% | 88% | −9.0% | 19 |
+| 0.10 | 0.10 | no | 1–100 | 35% | 64% | −15.7% | 23 |
+| 0.07 | 0.10 | no | 1–100 | 39% | 71% | −18.5% | 21 |
+| 0.05 | 0.10 | no | 1–100 | 42% | 73% | −1.9% | 21 |
+| 0.05 | 0.10 | no | 101–200 | 42% | 74% | −11.6% | 23 |
+| 0.05 | 0.10 | yes | 1–100 / 101–200 | 42% / 42% | 74% / 74% | −5.0% / −0.6% | 21 / 21 |
+| **0.04** | **0.10** | **yes** | **1–100 / 101–200** | **44% / 43%** | **76% / 75%** | **+1.8% / +3.1%** | **18 / 20** |
+| 0.03 | 0.10 | yes | 1–100 / 101–200 | 45% / 45% | 77% / 78% | +9.3% / +5.4% | 20 / 20 |
+
+- **Cost alone couldn't work.** The booker can't avoid every repeat, so any cost made the average card worse, and cash fell. The lift pays the card back.
+- **0.04 was the strongest cost to hold every band on both sets.** At 0.05, folds passed 20 on both.
+- **Promo weeks had to build.** Before that rule a promo week counted as a zero-star match, and blowoffs came in 1.5–2% cooler. With it the gap is 0.2–0.3%.
+
 ## Files from the original study
 
 - `world.ts`: the sandbox new game.

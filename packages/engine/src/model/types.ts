@@ -645,6 +645,11 @@ export interface Relationship {
    */
   readonly meetings?: readonly Meeting[];
   /**
+   * The rotate loop (I410): the average rating of the pair's last week of weeknight matches in the running program, which
+   * a promo-only week builds on. Only under the rules; absent: no program, or no weeknight match in it yet.
+   */
+  readonly lastLoopStars?: number;
+  /**
    * Under the town rules (D182 release 2): the last beat each town saw from the pair and how many visits in a row, sorted by
    * town. Absent: no town rules, or nothing remembered.
    */

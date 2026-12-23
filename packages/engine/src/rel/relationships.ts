@@ -380,7 +380,7 @@ export interface HeatWeekResult {
  * One week of heat for a wrestler pair (spec §3.2; brief §3a: one update per
  * pair per week). Order [overrides O34, O35]:
  *  1. worked (a match or segment): program starts or adds a week;
- *     buildup from the week's chapter; then spend: the blowoff spend if a
+ *     buildup from the week's chapter (a promo-only week under the rotate rules reads the last weeknight rating); then spend: the blowoff spend if a
  *     planned blowoff was worked, otherwise the loop spend over the other matches;
  *     then staleness (programs past MAX_RUN), same-town repeats; a blowoff ends the program
  *  2. apart: E × 0.95 and the program ends (the booker moved on) [override O33]
@@ -388,7 +388,7 @@ export interface HeatWeekResult {
  * spend but still counts as worked.
  */
 export function heatWeek(
-  rel: Pick<Relationship, 'heat' | 'program' | 'storyAngleWeeksLeft'>,
+  rel: Pick<Relationship, 'heat' | 'program' | 'storyAngleWeeksLeft' | 'lastLoopStars'>,
   week: number,
   record: PairWeek | null,
   staff: { longTermPlanning: number; framing: number },
@@ -421,7 +421,8 @@ export function heatWeek(
   let reset = 0;
   if (rated) {
     const stars = record.matches.map((m) => m.stars!);
-    const avg = stars.length ? stars.reduce((x, y) => x + y, 0) / stars.length : 0;
+    // A promo-only week builds on the program's last weeknight match when the rotate loop kept its rating (I410).
+    const avg = stars.length ? stars.reduce((x, y) => x + y, 0) / stars.length : rel.lastLoopStars ?? 0;
     chapter = chapterValue({ avgStars: avg, segment: record.segment, framing: staff.framing, ...(record.speaker !== undefined ? { speaker: record.speaker } : {}), ...(record.promoTerm !== undefined ? { promoTerm: record.promoTerm } : {}) });
     // The finish shapes an ongoing feud's buildup [override O106]; a blowoff week is judged by its spend instead.
     const ongoing = blow ? [] : record.matches;
