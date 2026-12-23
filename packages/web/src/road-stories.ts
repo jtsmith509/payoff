@@ -306,4 +306,104 @@ export const STORIES: readonly RoadStory[] = [
     headline: "A flat line for a great night",
     lead: "{Loser} was disqualified, so {Winner} won. Don't let that flat line fool you. No other town saw a better main event this week than {Town} did. When the referee ordered {L} out of the ring at {Hall} on {Day}, I capped my fountain pen and wished the page had been longer.",
   },
+  { // 61
+    finish: 'dirty', fact: 'best',
+    headline: "Programs wave in {Town}",
+    lead: "People all over {Hall} came to their feet on {Day} when {Winner} bent the rules while the referee faced away. Several waved their programs in protest, and others shouted at the canvas. No other town saw a finer main event this week, even if {W} did take it from {Loser} unfairly.",
+  },
+  { // 62
+    finish: 'dq', fact: 'revenge',
+    headline: "Keep a cool head, {L}",
+    lead: "{Loser} should stick to wrestling instead of testing the referee's patience. {L} beat {Winner} last week and had no need to break a rule at {Hall} on {Day}. The official ran out of patience first, and {W} took the {Town} decision on a disqualification.",
+  },
+  { // 63
+    finish: 'dirty', fact: 'revenge',
+    headline: "Wrong side of the ring",
+    lead: "The official at {Hall} chose the worst angle on {Day} and stood directly behind the action. While the referee studied bare canvas, {Winner} cheated {Loser} out of the bout and reversed last week's result. A {Town} father in the fourth row pointed {W} out so his boy would remember what not to be.",
+  },
+  { // 64
+    finish: 'dq', fact: 'biggest',
+    headline: "{L} forfeits a big {Town} house",
+    lead: "The referee disqualified {Loser} and awarded {Winner} the {Day} bout. {Crowd} people turned out at {Hall}, the week's largest crowd on the road, though ushers still had empty chairs in the back. I watched folks in {Town} fold their programs without a word once {L} crossed the line.",
+  },
+  { // 65
+    finish: 'dirty', fact: 'ordinary',
+    headline: "Why bother with rules on {Day}?",
+    lead: "Why do promoters pay an official if a wrestler can cheat out of sight? At {Hall} on {Day}, {Winner} fouled {Loser} and took the bout while the referee faced the other way. Whistles came from every part of the floor. Everyone in {Town} saw it except the one paid to.",
+  },
+  { // 66
+    finish: 'clean', fact: 'thin',
+    headline: "Hardware talk after {Hall}",
+    lead: "Customers leaning on the {Town} hardware counter tomorrow morning will tell their neighbors they missed an honest match. People filled less than half of {Hall} on {Day}, and the empty chairs had the better of the count. {Winner} beat {Loser} cleanly, and I pitied anyone who stayed home.",
+  },
+  { // 67
+    finish: 'dq', fact: 'ordinary',
+    headline: "I picked the wrong wrestler",
+    lead: "Before the bell at {Hall} on {Day}, I figured {Loser} had too much sense to cross the referee. I give that opinion back. One broken rule too many brought a disqualification, and {Winner} had the {Town} verdict without needing a fall.",
+  },
+  { // 68
+    finish: 'clean', fact: 'revenge',
+    headline: "Resoled and square in {Town}",
+    lead: "A good cobbler stitches a loose sole twice, until the seam holds. {Winner} defeated {Loser} fairly at {Hall} on {Day} with the same patient work. {L} had won last week, yet {W} took no shortcuts in {Town}, and I respect a wrestler who mends a mistake honestly.",
+  },
+  { // 69
+    finish: 'dirty', fact: 'thin',
+    headline: "{Crowd} watch a crooked finish",
+    lead: "{Crowd} people paid at the {Hall} door on {Day}, and they filled less than half the room. A count like that should worry any promoter, and I doubt the finish brings anyone back. {Winner} stole it from {Loser} while the referee looked elsewhere. The few who did come to see it in {Town} saw every bit.",
+  },
+  { // 70
+    finish: 'dq', fact: 'best',
+    headline: "Even the ticket clerk watched",
+    lead: "The clerk at the {Hall} box office locked the cash drawer on {Day} and stepped inside to watch. That was good judgment. {Town} had the main event of the week, right up to the moment the referee disqualified {Loser} and handed it to {Winner}.",
+  },
+  { // 71
+    finish: 'dirty', fact: 'biggest',
+    headline: "A squeaky chair and a cheat",
+    lead: "My folding chair at {Hall} squeaked every time I shifted on {Day}. {Crowd} people came out in {Town}, the week's biggest gathering, though a handful of seats stayed open. Nobody heard the chair by the end. {Winner} broke a rule out of the referee's sight to beat {Loser}, and the groans covered everything.",
+  },
+  { // 72
+    finish: 'draw', fact: 'best',
+    headline: "Moth under the {Hall} lamp",
+    lead: "I watched a brown moth circle the overhead lamp at {Hall} while {A} and {B} wrestled {Minutes} minutes to a draw. Neither wrestler gave way on {Day}, and their match outshone every other main event on the circuit this week. I left {Town} glad to have seen it. I can't speak for the moth.",
+  },
+  { // 73
+    finish: 'dq', fact: 'repeat',
+    headline: "Newsstand verdicts on {L}",
+    lead: "At the {Town} newsstand tomorrow morning, regulars picking up their papers will ask what got into {Loser}. {Winner} had the better of {L} last week. On {Day} at {Hall}, {L} had a chance to answer that and got sent out of the ring on a disqualification instead.",
+  },
+  { // 74
+    finish: 'dirty', fact: 'sold',
+    headline: "Sold out at the {Hall} window",
+    lead: "Latecomers got no farther than the sellout sign at {Hall} on {Day}. {Crowd} people filled the house in {Town}, and half the floor jumped up shouting when {Winner} slipped in a foul behind the referee's back to beat {Loser}. The ones who were turned away had the quieter evening.",
+  },
+  { // 75
+    finish: 'clean', fact: 'biggest',
+    headline: "The book stayed shut",
+    lead: "I brought a book to {Hall} on {Day}, expecting a quiet evening. {Town} answered with the biggest turnout of the week, though a few rows at the back stayed empty. {Winner} beat {Loser} fairly, and I never found out how the first chapter ended.",
+  },
+  { // 76
+    finish: 'dirty', fact: 'repeat',
+    headline: "Watch the referee, {L}",
+    lead: "Next time, {Loser} needs to keep the referee in plain view. {Winner} had won their match last week, and on {Day} at {Hall}, {W} waited for the official to turn away before sneaking in a foul. The front row groaned aloud as {W} pocketed the {Town} win.",
+  },
+  { // 77
+    finish: 'dq', fact: 'sold',
+    headline: "Standing room on the streetcar",
+    lead: "I stood all the way home on the streetcar. My knees had had enough of the bench at {Hall}, where a sellout of {Crowd} left nobody room to stretch on {Day}. {Loser} defied the referee once too often in front of them, and {Winner} left {Town} with the win on a disqualification.",
+  },
+  { // 78
+    finish: 'clean', fact: 'sold',
+    headline: "No complaints from this desk",
+    lead: "What more can anyone ask for than a full house and an honest finish? On {Day}, {Crowd} people filled {Hall} to a complete sellout, and {Winner} defeated {Loser} fairly. I looked for something to grumble about on the way out of {Town} and came up empty.",
+  },
+  { // 79
+    finish: 'draw', fact: 'main',
+    headline: "Why the clock rules a draw",
+    lead: "Promoters set a time limit so wrestlers stop before weariness turns skill into guesswork. At {Hall} on {Day}, the timekeeper rang the bell with {A} and {B} still dead even after {Minutes} minutes. They had met in last week's main event, too. The clock in {Town} did its job. The rest is still to be settled.",
+  },
+  { // 80
+    finish: 'dq', fact: 'thin',
+    headline: "Hats go back on in {Town}",
+    lead: "The hats went back on at {Hall} the moment the referee stopped the {Day} bout. People had filled less than half the seats in {Town}, but every one of them had a clear view of {Loser} crossing the line. {Winner} won on the disqualification.",
+  },
 ];

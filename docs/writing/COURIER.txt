@@ -248,7 +248,7 @@ Keep a cool head, {L}
 
 Story 63
 Wrong side of the ring
-The official at {Hall} chose the worst angle on {Day} and stood directly behind the action. While the referee studied bare canvas, {Winner} cheated {Loser} out of the bout and reversed last week's result. A {Town} father in the fourth row pointed him out so his boy would remember what not to be.
+The official at {Hall} chose the worst angle on {Day} and stood directly behind the action. While the referee studied bare canvas, {Winner} cheated {Loser} out of the bout and reversed last week's result. A {Town} father in the fourth row pointed {W} out so his boy would remember what not to be.
 
 Story 64
 {L} forfeits a big {Town} house
@@ -288,7 +288,7 @@ I watched a brown moth circle the overhead lamp at {Hall} while {A} and {B} wres
 
 Story 73
 Newsstand verdicts on {L}
-At the {Town} newsstand tomorrow morning, regulars picking up The Courier will ask what got into {Loser}. {Winner} had the better of {L} last week. On {Day} at {Hall}, {L} had a chance to answer that and got sent out of the ring on a disqualification instead.
+At the {Town} newsstand tomorrow morning, regulars picking up their papers will ask what got into {Loser}. {Winner} had the better of {L} last week. On {Day} at {Hall}, {L} had a chance to answer that and got sent out of the ring on a disqualification instead.
 
 Story 74
 Sold out at the {Hall} window

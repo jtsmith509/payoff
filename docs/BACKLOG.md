@@ -1133,7 +1133,7 @@ Give both divisions the same depth. Match generated backgrounds to age, era, exp
 
 #### Review 37. Create downloadable event posters
 
-**Status:** First printing built for review in Version 281 (I414). The Show File offers a public 2400 × 3200 PNG for the two-ink wall poster and the Classic’s deluxe bill. It marks a proof or an older reconstruction and keeps the advertised card after the show. Still open are individual circuit dates, more designs and formats, customisation, revised and results editions, other keepsakes, the scrapbook and voluntary sharing. See 44, 63, 76, 101, 111, D237, I202, I211, I214–I216, I265 and I324. Coordinate with Reviews 00, 01, 23, 24, 32–36 and 38.
+**Status:** the first printing shipped in Version 281 (I414). The Show File offers a public 2400 × 3200 PNG for the two-ink wall poster and the Classic’s deluxe bill. It marks a proof or an older reconstruction and keeps the advertised card after the show. Still open are individual circuit dates, more designs and formats, customisation, revised and results editions, other keepsakes, the scrapbook and voluntary sharing. See 44, 63, 76, 101, 111, D237, I202, I211, I214–I216, I265 and I324. Coordinate with Reviews 00, 01, 23, 24, 32–36 and 38.
 
 1. **Add Download Poster.** Offer it from booking, the Show File, completed event reports and the historical event archive. Start with big Saturdays and the Lamplight Classic. Extend to individual circuit dates using the correct local card. Render a high-resolution image from the public bill independently of screen size. Include the promotion and emblem, event, town, hall, full date, admission, doors, bell time, portraits, main event, supporting bouts, title stakes, stipulations, visiting attractions and promotional lines where known. Exclude interface controls.
 2. **Offer period designs.** Use the existing two-ink arena poster and the Classic's oxblood, aged gold and cream deluxe bill first. Add a single-ink local handbill, an ornamental championship special, opposing portraits for a grudge match, a visiting attraction feature and an illustrated commemorative edition. Follow the [approved art direction](art/README.md) for likenesses, paint, local colour and printing. Set variable names, dates, prices and results in type.
@@ -1351,7 +1351,7 @@ The owner's playtest: "it is clear that we need a lot of help writing. Our stori
 
 **How many:** measured on Q9's branch. In 60 opening pools of 28, a style never had more than 15 brawlers, 9 of any other style or 6 masks. The set covers that without a repeat, plus two bios for newcomers in each unmasked style. Over 832 booker weeks, 47% of road stories were steals and 45% disqualifications. In 60% the same two had headlined the week before. The full set has 33 steals, 30 disqualifications, 19 clean wins and 8 draws, and picking the true one that has waited longest should bring each back about once a year.
 
-**So far** (2026-12-23): edited and kept are all [sixty bios](writing/BIOS.txt), [eighty stories](writing/COURIER.txt), and [the five halls' pages and twenty new trades](writing/HALLS-AND-TRADES.txt). The owner flagged the halls' pages, and [the character study](CHARACTER-DISTANCE-REPORT.md) says the trades would halve the near-twins. [Q17](queue/Q17-new-writing.md) puts all of it in the game (Version 291, I424).
+**So far** (2026-12-23): edited and kept are all [sixty bios](writing/BIOS.txt), [eighty stories](writing/COURIER.txt), and [the five halls' pages and twenty new trades](writing/HALLS-AND-TRADES.txt). The owner flagged the halls' pages, and [the character study](CHARACTER-DISTANCE-REPORT.md) says the trades would halve the near-twins. [Q17](queue/Q17-new-writing.md) put all of it in the game (Version 291, I424).
 
 **Open:** later voices for the paper are in 117 (Reviews 32 and 40).
 
@@ -1376,7 +1376,7 @@ The owner, on the page after a week is run: "This page, especially its layout, a
 
 ### 132. Pick wrestlers from a wall of faces (raised 2026-12-23)
 
-**Status:** the owner approved the sketch on 2026-12-23. Queued for the Build lane as [Q21](queue/Q21-face-wall.md) (Version 292, I425, checks 940–949).
+**Status:** shipped in [Q21](queue/Q21-face-wall.md) (Version 292, I425). The owner approved the sketch on 2026-12-23.
 
 The owner, on the Cards screen's Pick wrestlers tab: "This 'Pick Wrestlers' screen should show your wrestlers' portraits in a grid like classic Street Fighter. When you click on a face, it should show you stats about that wrestler. Once you select them, you click on a second wrestler, and that shows a proposed matchup between the two."
 
@@ -1458,7 +1458,7 @@ The owner, on the broadcast sketch: "Once its done, I want to explore whether we
 
 ### 136. Jobber, Veteran, Champion (raised 2026-12-23)
 
-**Status:** built for review in [Q22](queue/Q22-level-names.md) (Version 293, I426). Veteran remains the default. The three save identifiers and information limits are unchanged.
+**Status:** shipped in [Q22](queue/Q22-level-names.md) (Version 293, I426). Veteran remains the default. The three save identifiers and information limits are unchanged.
 
 **Open:** None.
 
@@ -1466,7 +1466,7 @@ The owner: "The difficulty levels should be changed to 'Jobber', 'Veteran', and 
 
 ### 137. The approved cards look unfinished (raised 2026-12-23)
 
-**Status:** built for review in [Q23](queue/Q23-approved-cards.md) (Version 294, I427). Each bill opens on its own card. The other card stays as approved.
+**Status:** shipped in [Q23](queue/Q23-approved-cards.md) (Version 294, I427). Each bill opens on its own card. The other card stays as approved.
 
 **Open:** None.
 
