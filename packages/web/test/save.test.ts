@@ -486,6 +486,29 @@ describe('save info for Load Game (D132 K1)', () => {
     const g = whole(); g.reports = [{ week: g.world.week }]; g.resultsDue = g.world.week;
     expect(saveInfo(g, id, woy).paperDue).toBe(false);
   });
+  it.each([
+    ['road-to-december', 51, 'Classic finished'],
+    ['first-champion', 25, 'June show finished'],
+    ['channel-6', 38, 'September show finished'],
+    ['vacant-belt', 21, 'May show finished'],
+    ['three-saturdays', 28, 'July show finished'],
+    ['tv-bids', 51, 'Classic finished'],
+  ] as const)('names the actual last show of %s on a win or loss (I447)', (scenarioId, week, stage) => {
+    const f = whole();
+    f.scenario.id = scenarioId;
+    f.world.week = week;
+    f.reports = [{ week }];
+    for (const won of [false, true]) {
+      f.verdict = { finished: true, won, goals: [] };
+      expect(saveInfo(f, id, woy).stage).toBe(stage);
+    }
+    f.verdict.finished = false;
+    expect(saveInfo(f, id, woy).stage).toBe('Season over');
+    f.verdict.finished = true;
+    f.world.week = week - 1;
+    f.world.status = 'folded';
+    expect(saveInfo(f, id, woy).stage).toBe('Promotion folded');
+  });
   it('a promotion resumes at the last unread paper, the review, then the close, in that order', () => {
     const f = whole();
     f.scenario.id = 'promotion-1952';
@@ -505,6 +528,8 @@ describe('save info for Load Game (D132 K1)', () => {
     f.lastReviewedYear = 8;
     expect(info()).toMatchObject({ stage: 'Promotion closed', closeDate: 'January 1, 1960', week: 52 });
     f.scenario.id = ROAD_TO_DECEMBER.id;
+    expect(info().stage).toBe('Season finished');
+    f.world.week = ROAD_TO_DECEMBER.endWeek;
     expect(info().closeDate).toBeUndefined();
     expect(info().stage).toBe('Classic finished');
   });

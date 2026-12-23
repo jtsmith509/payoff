@@ -166,6 +166,17 @@ describe('the call (BACKLOG 78): the booker\'s main event with the player\'s win
   it('starts ticked from the player\'s own plan', () => {
     expect(callSlot(main, { winner: 'rourke', finish: 'clean' })).toMatchObject({ plannedWinner: 'rourke', finish: 'clean' });
   });
+  it('keeps a future payoff out of the call and drops a rule that would end the feud (I447)', () => {
+    const proposed: MatchBooking = { ...main, blowoff: true, stip: 'llt', minutes: 24 };
+    const script = { winner: 'rourke', finish: 'clean' as const };
+    const pick = callSlot(proposed, script, true);
+    expect(pick).toMatchObject({ plannedWinner: 'rourke', finish: 'clean', minutes: 24, blowoff: false, blowoffBy: 'owner', stip: null });
+    const locked = applyCall(card(proposed), pick).matches.at(-1)!;
+    expect(locked.blowoff).toBeFalsy();
+    expect(locked.stip).toBeUndefined();
+    expect(callSlot(proposed, script, false)).toMatchObject({ blowoff: true, stip: 'llt' });
+    expect(callSlot(proposed, null, true)).toMatchObject({ blowoff: false, stip: null });
+  });
   it('a planned finish his stipulation turns away takes the stipulation off (I446)', () => {
     const nodq: MatchBooking = { id: 'm5', wrestlers: ['logan', 'rourke'], plannedWinner: 'logan', finish: 'dirty', minutes: 19, stip: 'nodq' };
     const pick = callSlot(nodq, { winner: 'rourke', finish: 'dq' });

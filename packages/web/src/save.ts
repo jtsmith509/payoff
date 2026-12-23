@@ -26,7 +26,7 @@ import { ECONOMY_VERSIONS, PREMISE_KINDS, isFallScore, isStipulation, isValidPri
 import { loadPinnedConstants } from '@payoff/constants';
 import { recoverTv, type WeekReport } from './report';
 import { packReports, payrollOk, reviewDue, tvOk, unpackReports, validFacts, validReviews, type YearFacts, type YearReview } from './year';
-import { PROMOTION, ROAD, type Drafted } from './scenarios';
+import { PROMOTION, ROAD, scenarioDef, type Drafted } from './scenarios';
 import { closeDate } from './career-close';
 import type { LaunchStamp } from './wins';
 import type { CallRecord } from './call-lead';
@@ -668,9 +668,11 @@ export function saveInfo(raw: unknown, id: SaveIdentity, when: (absWeek: number)
   const closed = careerEnd && !paperDue && !reviewPending;
   const folded = w.status === 'folded' || !promo;
   const lastWeek = isObj(lastReport) && isInt(lastReport.week) && lastReport.week > 0 && lastReport.week <= (wk ?? 0) ? lastReport.week : wk;
+  const story = finished && isStr(sc.id) ? scenarioDef(sc.id) : undefined;
+  const lastShow = story?.lastWeek === wk ? story.lastShow : undefined;
   const stage = paperDue ? 'Final paper unread' : reviewPending ? `${yearName(review.year)} review pending`
-    : closed ? (folded ? 'Promotion folded' : 'Promotion closed')
-    : finished ? (isObj(r.verdict) && r.verdict.finished === true ? 'Classic finished' : 'Season over')
+    : finished && folded ? 'Promotion folded' : closed ? 'Promotion closed'
+    : finished ? (isObj(r.verdict) && r.verdict.finished === true ? `${lastShow ?? 'Season'} finished` : 'Season over')
     : answers.cards ? 'Cards approved' : answers.owner ? bookingStage(r) ?? 'Office done' : wk !== null ? 'At the Office' : null;
   const base = {
     ...(careerEnd && reviewPending ? { reviewYear: review.year } : {}),

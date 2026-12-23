@@ -822,6 +822,13 @@ function planOf(m: MatchBooking): { winner: string; finish: FinishType } | null 
   const hit = scriptBeats(game.scripts ?? [], game.world.week + 1).find(({ script }) => pairKeyOf(script.who[0], script.who[1]) === pairKeyOf(m.wrestlers[0], m.wrestlers[1]));
   return hit ? { winner: hit.beat.winner, finish: hit.beat.finish } : null;
 }
+function openingCall(main: MatchBooking): BoutPlan {
+  const week = game!.world.week + 1;
+  const keep = main.blowoff && activePlans(game!.plans ?? [], week).some(p =>
+    (p.kind === 'end' || p.kind === 'keep') && p.until > week &&
+    pairKey(p.who[0]!, p.who[1]!) === pairKey(main.wrestlers[0], main.wrestlers[1]));
+  return callSlot(main, planOf(main), keep);
+}
 /** Why a pick on the call was dropped (the Office changed the main event), shown over the call until the next change. */
 let callNote = '';
 /**
@@ -837,7 +844,7 @@ function openCall(d: CardsDecision): void {
   const card = cards.big ?? cards.loop;
   const main = card.matches.at(-1);
   if (!main) return;
-  builds[which] = { slots: [callSlot(main, planOf(main)), ...new Array<BoutPlan | null>(card.matches.length - 1).fill(null)], active: 0, pick: 'feuds', problems: [], fixes: [], listOpen: false, call: true };
+  builds[which] = { slots: [openingCall(main), ...new Array<BoutPlan | null>(card.matches.length - 1).fill(null)], active: 0, pick: 'feuds', problems: [], fixes: [], listOpen: false, call: true };
   builds.started = true;
   cardTab = which;
 }
@@ -3998,7 +4005,7 @@ function loadScreen(): HTMLElement[] {
       h('button', { class: 'save-pick', id: `pick-${r.id}`, ...(on ? { 'aria-current': 'true' } : {}), onclick: () => { loadPick = r.id; loadDeleting = null; focusAfter = `pick-${r.id}`; render(); } },
         h('span', { class: 'save-week' }, [details.promotion, details.scenario, details.when ?? 'Week unknown', details.stage].filter(Boolean).join(' · ')),
         h('span', { class: 'save-top' }, h('b', {}, r.label), h('span', { class: 'save-played' }, playedWhen(r.savedAt, now))),
-        h('span', { class: 'save-step' }, shortStatus(i) ?? (r.kind === 'promo' && begunOf(r.parsed) ? `begun ${begunOf(r.parsed)}` : null) ?? (i.finished && !i.stage ? 'Season finished' : null))),
+        h('span', { class: 'save-step' }, shortStatus(i) ?? (r.kind === 'promo' && begunOf(r.parsed) ? `begun ${begunOf(r.parsed)}` : null))),
       on ? poster(r) : null);
   };
   const byId = new Map(full.map((r) => [r.id, r]));
@@ -4995,7 +5002,7 @@ function planClashes(): PlanConflict[] {
   if (!live.length) return [];
   const ctx = planCtx();
   const building = !!(builds.week === wk && (touched(builds.loop) || touched(builds.big)));
-  const cards = step.kind === 'decision' && step.decision.kind === 'cards' && !building ? cardsNow() : null;
+  const cards = step.kind === 'decision' && step.decision.kind === 'cards' && !building ? cardsForPlans() : null;
   return step.kind === 'done' ? runConflicts(step.result) : cards ? withScriptConflicts(planConflicts(live, cards, wk, ctx), scriptConflicts(g.scripts ?? [], live, cards, wk, ctx))
     : live.map((p) => unavailableConflict(p, ctx)).filter((x): x is PlanConflict => x !== null);
 }
@@ -5761,7 +5768,7 @@ function hubFacts(wf: WeekFacts, calls: readonly Call[]): HubFacts {
   const mine = !calling && rules && builds.week === wk ? builds[which]?.slots[0] : undefined;
   const ids = callB?.slots[0]?.wrestlers ?? mine?.wrestlers ?? main?.wrestlers ?? null;
   const base = calling && d ? baseCardOf(d, calling).matches.at(-1) : undefined;
-  const started = !!callB?.slots[0] && !!base && JSON.stringify(callB.slots[0]) !== JSON.stringify(callSlot(base, planOf(base)));
+  const started = !!callB?.slots[0] && !!base && JSON.stringify(callB.slots[0]) !== JSON.stringify(openingCall(base));
   const mineB = !calling && builds.week === wk ? builds[which] : undefined;
   const pairBy: HubFacts['pairBy'] = callB?.slots[0]?.wrestlers ? (started ? 'editing' : 'booker')
     : mine?.wrestlers ? (mine.locked ? 'locked' : mineB?.suggested?.includes(0) ? 'booker' : 'editing')
@@ -6569,7 +6576,7 @@ function cardsInHand(): boolean {
   // A call with a pick already made on it counts, though it isn't locked.
   const d = step.decision, calling = builds.week !== wk ? null : builds.big?.call ? 'big' : builds.loop?.call ? 'loop' : null;
   const main = calling ? baseCardOf(d, calling).matches.at(-1) : undefined, slot = calling ? builds[calling]!.slots[0] : null;
-  return !!pendingEdit() || (!!main && !!slot && JSON.stringify(slot) !== JSON.stringify(callSlot(main, planOf(main))));
+  return !!pendingEdit() || (!!main && !!slot && JSON.stringify(slot) !== JSON.stringify(openingCall(main)));
 }
 /** The town the player last named, whether he starts on it this week or next. */
 const namedTown = (): string | null => (game!.winOverNext ? game!.winOverNext.town : winOverNow(game!.world).town);
@@ -10943,6 +10950,19 @@ function unavailableWhy(id: string, available: ReadonlySet<string>): string | nu
   if (!available.has(id)) return 'isn\'t fit to work this week';
   return null;
 }
+function callForPlans(cards: WeekCards) {
+  if (builds.week !== game!.world.week + 1) return null;
+  const which: 'big' | 'loop' = builds.big?.call ? 'big' : 'loop';
+  const build = builds[which], card = cards[which], main = card?.matches.at(-1);
+  const pick = build?.call && build.slots[0];
+  if (!card || !main || !pick || !keepCall(pick, main)) return null;
+  return { which, build, main, pick, cards: { ...cards, [which]: applyCall(card, pick) } };
+}
+/** Check the same main event that locking the open call will put on the draft. */
+function cardsForPlans(): WeekCards | null {
+  const cards = cardsNow();
+  return cards && (callForPlans(cards)?.cards ?? cards);
+}
 /** The cards as they stand at the Cards step: the draft, or the booker's proposal. */
 function cardsNow(): WeekCards | null {
   if (step?.kind !== 'decision' || step.decision.kind !== 'cards') return null;
@@ -11014,7 +11034,7 @@ function planStops(result: TickResult): boolean {
 function conflictsNow(): PlanConflict[] {
   if (!game?.plans?.length) return [];
   if (step?.kind === 'done') return runConflicts(step.result);
-  const cards = cardsNow();
+  const cards = cardsForPlans();
   if (!cards) return [];
   const wk = game.world.week + 1, ctx = planCtx();
   return withScriptConflicts(planConflicts(game.plans, cards, wk, ctx), scriptConflicts(game.scripts ?? [], activePlans(game.plans, wk), cards, wk, ctx));
@@ -11054,18 +11074,33 @@ function offScriptLine(slot: BoutPlan | null | undefined): HTMLElement | null {
 }
 function applyPlanFix(c0: PlanConflict): void {
   // Recomputed now (Codex R9): a beat changed since the warning was shown gets today's fix, not the old one.
-  const c = c0.fix && 'edits' in c0.fix ? (conflictsNow().find((x) => x.plan.id === c0.plan.id && x.fix && 'edits' in x.fix) ?? null) : c0;
-  if (!c) { planAsk = null; cardsNotice = `Already as planned: ${planText(c0.plan, planCtx(), showName)}.`; focusAfter = 'plans-strip'; render(); return; }
-  const fix = c.fix;
-  if (!fix || !game) return;
+  const wanted = c0.fix;
+  const c = wanted && 'edits' in wanted ? conflictsNow().find(x => x.plan.id === c0.plan.id) : c0;
+  const fix = wanted && 'edits' in wanted
+    ? [c?.fix, c?.alt].find(f => f && 'edits' in f && f.label === wanted.label) : wanted;
+  if (!c || !fix) { planAsk = null; cardsNotice = c?.text ?? `Already as planned: ${planText(c0.plan, planCtx(), showName)}.`; focusAfter = 'plans-strip'; render(); return; }
+  if (!game) return;
   planAsk = null;
   // The desk the fix lands on: the Card tab at the cards, Home at the run; from the plans' panel, its lifecycle decides.
   if (!panel) view = atCardsStep() ? 'card' : 'home';
-  const note = `Fixed for your plan: ${planText(c.plan, planCtx(), showName)}.`;
+  const note = fix === c.alt ? 'The feud keeps going. The result still differs from the script.' : `Fixed for your plan: ${planText(c.plan, planCtx(), showName)}.`;
   if ('edits' in fix) {
     const now = cardsNow();
-    if (now) { setDraft('cards', applyEdits(now, fix.edits), false); cardsNotice = note; }
-    else if (game.answers.cards) { game.answers = { ...game.answers, cards: bookedDeclarations(applyEdits(game.answers.cards, fix.edits)) }; addMine(fix.edits.map((x) => x.id)); afterChange(); }
+    if (now) {
+      // A fix to the main event must reach the open call too. Otherwise Lock writes the old choice back.
+      const call = callForPlans(now);
+      const editing = call && fix.edits.some(e => e.id === call.main.id);
+      const next = applyEdits(editing ? call.cards : now, fix.edits);
+      if (editing) {
+        const { which, pick, build } = call;
+        const m = next[which]!.matches.at(-1)!;
+        if (!keepCall(pick, m)) delete builds[which];
+        else build.slots[0] = { ...pick, plannedWinner: m.plannedWinner, finish: m.finish, minutes: m.minutes,
+          stip: m.stip ?? null, falls: m.falls, blowoff: !!m.blowoff, blowoffBy: m.blowoff ? 'booker' : 'owner' };
+      }
+      setDraft('cards', next, false);
+      cardsNotice = note;
+    } else if (game.answers.cards) { game.answers = { ...game.answers, cards: bookedDeclarations(applyEdits(game.answers.cards, fix.edits)) }; addMine(fix.edits.map((x) => x.id)); afterChange(); }
     focusAfter = 'plans-strip';
     save(); render();
     return;
@@ -11107,7 +11142,7 @@ function plansStrip(withAsk = false): HTMLElement | null {
   const ctx = planCtx();
   const building = !!(builds.week === wk && (touched(builds.loop) || touched(builds.big)));
   const atCards = step.kind === 'decision' && step.decision.kind === 'cards';
-  const cards = atCards && !building ? cardsNow() : null;
+  const checked = step.kind === 'done' || (atCards && !building);
   // At the Office there are no cards yet, but a wrestler who can't work this week is already known (Codex R10).
   const clashes = planClashes();
   const fixBtn = (c: PlanConflict, at = 'plan-fix') => {
@@ -11137,7 +11172,6 @@ function plansStrip(withAsk = false): HTMLElement | null {
     ask ? null : h('ul', { class: 'plain' }, live.map((p) => {
       const c = clashes.find((x) => x.plan.id === p.id);
       const last = p.until === wk;
-      const checked = step!.kind === 'done' || cards !== null;
       return h('li', { id: `plan-${p.id}`, class: c ? 'clash' : '' },
         h('span', {}, planText(p, ctx, showName)), ' ',
         c ? [h('span', { class: 'bad' }, `· ${c.text} `), fixBtn(c)] : h('span', { class: 'note' }, checked ? (last ? '· this week ✓' : '· on track ✓') : last ? '· this week' : ''),
@@ -13079,7 +13113,7 @@ function restoreHeldCards(d: CardsDecision): string {
       // The call (BACKLOG 78): the pick stands while the main event is the same pairing; otherwise it's dropped, with a line.
       const card = which === 'big' ? d.proposal.big! : d.proposal.loop, main = card.matches.at(-1), pick = b.slots[0];
       if (main && pick && keepCall(pick, main)) {
-        const slot: BoutPlan = { ...callSlot(main, planOf(main)), ...(pick.plannedWinner ? { plannedWinner: pick.plannedWinner } : {}), ...(pick.finish ? { finish: pick.finish } : {}),
+        const slot: BoutPlan = { ...openingCall(main), ...(pick.plannedWinner ? { plannedWinner: pick.plannedWinner } : {}), ...(pick.finish ? { finish: pick.finish } : {}),
           ...(pick.falls ? { falls: pick.falls } : {}), ...(pick.finish === 'draw' ? { minutes: pick.minutes } : {}), ...(pick.blowoffBy === 'owner' ? { blowoff: pick.blowoff, blowoffBy: 'owner' as const } : {}) };
         builds[which] = { ...b, slots: [slot, ...new Array<BoutPlan | null>(card.matches.length - 1).fill(null)], problems: [], fixes: [] };
         builds.started = true;
