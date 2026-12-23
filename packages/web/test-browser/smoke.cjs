@@ -29628,7 +29628,7 @@ async function roadSaturday(page) {
           from + ' exports the week 3 career with a portable draft');
         await ctx.close();
         // Change only the engine label to exercise the importer's replay path instead of a same-build resume.
-        const buffer = Buffer.from(JSON.stringify({ ...original, engine: '0.16.0' }));
+        const buffer = require('node:buffer').Buffer.from(JSON.stringify({ ...original, engine: '0.16.0' }));
         for (const [to, target] of browsers) {
           if (from === to && browsers.size > 1) continue;
           const dest = await open(target);
