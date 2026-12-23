@@ -9442,7 +9442,9 @@ function showName(week: number): string {
 /** What the plans need from the page (D132 K3): names, blowoff eligibility, and who's on the roster after the Office. */
 function planCtx(): PlanContext {
   const w = game!.world;
-  const roster = step?.kind === 'decision' && step.decision.kind === 'cards' ? new Set(step.decision.view.roster.map((r) => r.id)) : new Set(w.promotion?.roster ?? []);
+  const roster = step?.kind === 'decision' && step.decision.kind === 'cards'
+    ? new Set(step.decision.view.roster.map((r) => r.id))
+    : new Set([...(w.promotion?.roster ?? []), ...namesFor(game!.answers.owner, 'hire')]);
   return {
     name: nameOf,
     pronouns: pro,
@@ -9515,6 +9517,8 @@ function attractionLine(card: Card, week: number): string {
  */
 function unavailableWhy(id: string, available: ReadonlySet<string>): string | null {
   const w = game!.world, x = w.wrestlers[id];
+  // The save still carries the last departure until settlement. Use the approved signing at the call and at Run Week.
+  if (available.has(id) && namesFor(game!.answers.owner, 'hire').includes(id)) return null;
   if (!x || !(w.promotion?.roster ?? []).includes(id)) return x?.status === 'retired' ? 'has retired' : x?.status === 'released' ? 'was released' : x?.attraction ? `has finished ${pro(id).his} tour of the territory` : 'has left the promotion';
   const week = w.week + 1, ov = lastOwnerView && lastOwnerView.calendar.week === week ? lastOwnerView : null;
   // A Special Attraction outside his window, or with his dates spent (D164 step 5).
@@ -15856,6 +15860,14 @@ function tvFlagged(d: BroadcastDecision): MatchBooking | undefined {
   const f = game!.tvFlag;
   return f && f.week === game!.world.week + 1 ? d.card.matches.find((m) => samePairs(m.wrestlers, f.pair)) : undefined;
 }
+/** Explain a lost mark at either desk. A reshuffled card alone doesn't mean a wrestler left. */
+function markedMatchOff(d: BroadcastDecision): string | null {
+  const f = game!.tvFlag;
+  if (!f || f.week !== game!.world.week + 1 || tvFlagged(d)) return null;
+  const roster = reportRoster();
+  const [gone] = departedOf(f.pair, id => unavailableWhy(id, roster));
+  return gone ? `${nameOf(gone)} is gone, so the match you marked for ${airName(d.tv)} is off.` : null;
+}
 /** Where the desk starts: the owner's flagged bout with the booker's speaker, or the booker's pick. */
 function deskStart(d: BroadcastDecision): BroadcastPick {
   const f = tvFlagged(d);
@@ -16110,8 +16122,10 @@ function broadcastPanel(d: BroadcastDecision): HTMLElement {
     return m ? `${nameOf(m.wrestlers[0])} vs ${nameOf(m.wrestlers[1])} · ${slotWord(m)} · ${plannedWords(m) ?? `${nameOf(m.plannedWinner)} wins ${FINISH_WORDS[m.finish] ?? m.finish}`}` : 'No bout';
   };
   const line = (p: BroadcastPick) => [boutLine(p), p.interview ? `${nameOf(p.interview)} talks` : 'no interview'].join(' · ');
+  const off = markedMatchOff(d);
   return h('div', { class: 'stack', id: 'broadcast' },
     h('p', { class: 'lead' }, `${tv.network ? Cap(tv.network.name) : tv.station.name} · ${when} · ${slotLimit(hour ? 2 : 1)} from the loop card`),
+    off ? h('p', { class: 'msg warn' }, off) : null,
     h('div', { class: 'bc-phase' }, h('p', { id: 'broadcast-status' }, h('b', { id: 'broadcast-phase' }, phase),
       !rc ? ` · Broadcast ${ep}${tv.network ? ' of the network deal' : ''}` : null, status.filter(Boolean).map((x) => ` · ${x}`)),
       needs ? h('p', { id: 'broadcast-need' }, needs) : null,

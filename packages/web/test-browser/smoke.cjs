@@ -32263,13 +32263,13 @@ async function webkitOffice(browser) {
     const fits = [];
     for (const width of [320, 390, 430, 568, 320]) {
       await page.setViewportSize({ width, height: width === 568 ? 320 : 568 });
-      fits.push(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
+      fits.push(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth &&
         document.querySelector('#fig-gate .ledger-value').textContent === '$460,177' &&
-        (innerWidth !== 320 || document.querySelector('#fig-gate').offsetTop > document.querySelector('#fig-last').offsetTop) &&
+        (window.innerWidth !== 320 || document.querySelector('#fig-gate').offsetTop > document.querySelector('#fig-last').offsetTop) &&
         [...document.querySelectorAll('#books-summary .ledger-value')].every(el => {
           const range = document.createRange();
           range.selectNodeContents(el);
-          return range.getClientRects().length === 1 && el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= innerWidth;
+          return range.getClientRects().length === 1 && el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= window.innerWidth;
         })));
     }
     check(fits.every(Boolean), 'The whole $460,177 gate fits, including at 320 px after rotation ' + fits);
@@ -32295,6 +32295,75 @@ async function webkitOffice(browser) {
       await page.raw.waitForSelector('#campaign-goals[open] .goal');
       check(label === (won ? 'Won' : 'Lost') && !errors.length, 'The last Classic shows the result and still opens Goals ' + label);
       await page.keyboard.press('Escape');
+    }
+    await ctx.close();
+  }
+
+  // 1283. Territory 1, week 14. A departed pick and a return to the very same card.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 1, level: 'standard' });
+    await playAheadTo(page, 'Week 12 ', '#recap');
+    await toWeek(page);
+    await takeRenewals(page);
+    await page.click('#tv-accept');
+    await page.click('#confirm-owner');
+    await playAheadTo(page, 'Week 14 ', '#recap');
+    await page.reload();
+    await continueRun(page);
+    await takeRenewals(page);
+    await page.waitForSelector('#confirm-owner');
+    const g = await saved(page), w = g.world, crane = 'C0026', sutter = 'C0004';
+    const who = [crane, sutter];
+    g.plans = [{ id: 'promise', kind: 'clean-win', who: [crane], made: 4, until: 17 },
+      { id: 'script-crane', kind: 'end', who, made: 4, until: 17 }];
+    g.scripts = [{ id: 'crane', who, start: 14, end: 17,
+      beats: Object.fromEntries([14, 15, 16, 17].map(week => [week, { winner: crane, finish: 'clean' }])) }];
+    g.tvFlag = { week: 14, pair: who };
+    for (const signed of [false, true]) {
+      if (signed) {
+        // The same-week listing in the playtest. The old release stays on file until the week runs.
+        w.outside.cast = w.outside.cast.filter(x => x.id !== crane);
+        w.talentPool.push({ id: crane, arrivedWeek: 14, listing: { why: 'released', until: 18, yours: { how: 'released', week: 14, signed: 1 } } });
+      }
+      await promotionRun(page, g);
+      await openOffice(page);
+      if (signed) {
+        await page.click('#open-talent');
+        await page.raw.click('#row-sign-' + crane);
+        await applyRoster(page);
+      }
+      await page.click('#confirm-owner');
+      await page.waitForSelector('#call-lock');
+      const plans = await wordsAt(page, '#plans-strip');
+      if (signed) {
+        await page.click('#winner-' + crane);
+        await page.click('#finish-clean');
+        await page.click('#call-lock');
+      } else await takeCall(page);
+      await page.click('#approve-run');
+      await page.waitForSelector('#broadcast-air');
+      const desk = await wordsAt(page, '#broadcast');
+      const off = 'Bulldog Crane is gone, so the match you marked for Channel 6 is off.';
+      if (!signed) {
+        check(plans.includes('Bulldog Crane was released') && desk.includes(off) && !errors.length,
+          'The call keeps the release warning and the broadcast desk explains why the marked bout is off ' + desk.slice(0, 220));
+        continue;
+      }
+      await page.click('#broadcast-air');
+      await page.waitForSelector('#run-week');
+      await page.click('#run-week');
+      await page.waitForSelector('#plan-ask, #results-continue');
+      const warning = await wordsAt(page, '#plan-ask');
+      if (warning) await page.click('#plan-anyway');
+      await page.waitForSelector('#results-continue');
+      const after = await saved(page);
+      // The separate feud is still one week short. Its true warning survives at both steps.
+      check(plans.includes('Bulldog Crane') && plans.includes('on track') && !plans.includes('was released') && !desk.includes(off) &&
+        warning?.includes('3 of 4 weeks') && !warning.includes('was released') &&
+        after.plans.find(p => p.id === 'promise')?.result?.met && !after.plans.find(p => p.id === 'script-crane')?.result &&
+        after.world.promotion.roster.includes(crane) && !errors.length,
+        'Crane signs back, works the marked bout and keeps the clean-win promise without a release warning ' + JSON.stringify({ plans, warning, errors }));
     }
     await ctx.close();
   }
