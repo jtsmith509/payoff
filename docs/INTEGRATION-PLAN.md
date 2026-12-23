@@ -135,7 +135,10 @@ The release owner edits this table. Everyone else reads it.
 | [Q21 · Pick wrestlers from a wall of faces](queue/Q21-face-wall.md) (BACKLOG 132) | 292 | I425 | 940–949 |
 | [Q22 · Jobber, Veteran, Champion](queue/Q22-level-names.md) (BACKLOG 136) | 293 | I426 | 950–959 |
 | [Q23 · The approved cards as printed bills](queue/Q23-approved-cards.md) (BACKLOG 137) | 294 | I427 | 960–969 |
-| Next free | 295 | I428 | 970 onward |
+| [Q24](queue/Q24-living-market.md) and [Q25](queue/Q25-living-market-page.md) · A living market and names that draw (BACKLOG 139) | 295 | I428 | 970–979 |
+| [The share of the gate](superpowers/specs/2026-12-23-talent-market-design.md) (BACKLOG 139, plan to come) | 296 | I429 | 980–989 |
+| [Q26 · A draft that's the same on every machine](queue/Q26-draft-check.md) (BACKLOG 145) | 297 | I430 | 990–999 |
+| Next free | 297 | I430 | 990 onward |
 
 ## Shared files
 
