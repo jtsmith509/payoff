@@ -138,7 +138,14 @@ The release owner edits this table. Everyone else reads it.
 | [Q24](queue/Q24-living-market.md) and [Q25](queue/Q25-living-market-page.md) · A living market and names that draw (BACKLOG 139) | 295 | I428 | 970–979 |
 | [The share of the gate](superpowers/specs/2026-12-23-talent-market-design.md) (BACKLOG 139, plan to come) | 296 | I429 | 980–989 |
 | [Q26 · A draft that's the same on every machine](queue/Q26-draft-check.md) (BACKLOG 145) | 297 | I430 | 990–999 |
-| Next free | 298 | I431 | 1000 onward |
+| [Q31 · Play ahead in Safari](queue/Q31-safari-play-ahead.md) (BACKLOG 146) | 298 | I431 | 1000–1009 |
+| [Q32 · Six small fixes from the next-ten playtest](queue/Q32-playtest-fixes.md) (BACKLOG 147) | 299 | I432 | 1010–1019 |
+| [Q33 · What five years wore out](queue/Q33-year-five-fixes.md) (BACKLOG 149) | 300 | I433 | 1020–1029 |
+| [Q37 · Make room in the page](queue/Q37-page-room.md) | 301 | I434 | 1030–1039 |
+| [Q38 · Split the page file, part 2](queue/Q38-split-page-2.md) | 302 | I435 | 1040–1049 |
+| [Q39 · Undo the last change to a card](queue/Q39-undo-last-edit.md) (BACKLOG 30) | 303 | I436 | 1050–1059 |
+| [Q40 · Bigger text and roomier tables](queue/Q40-text-size.md) (BACKLOG 29) | 304 | I437 | 1060–1069 |
+| Next free | 305 | I438 | 1070 onward |
 
 ## Shared files
 

@@ -24,10 +24,16 @@ Each lane works from the top.
 | [Q22 · Jobber, Veteran, Champion](Q22-level-names.md) | Build | `queue/q22-level-names` | 293 · I426 · 950–959 |
 | [Q24 · The living market: the engine](Q24-living-market.md) | Build | `queue/q24-living-market` | 295 (part 1) · I428 · none |
 | [Q26 · A draft that's the same on every machine](Q26-draft-check.md) | Build | `queue/q26-draft-check` | 297 · I430 · 990–999 |
-| [Q27 · Play the next ten versions before they ship](Q27-play-next-ten.md) | Test | `queue/q27-play-next-ten` | None |
-| [Q28 · Can one trick beat the game?](Q28-one-trick.md) | Test | `queue/q28-one-trick` | None |
-| [Q29 · Who should get the title shot?](Q29-title-shot.md) | Test | `queue/q29-title-shot` | None |
-| [Q30 · What is year five like?](Q30-year-five.md) | Test | `queue/q30-year-five` | None |
+| [Q32 · Six small fixes from the next-ten playtest](Q32-playtest-fixes.md) | Build | `queue/q32-playtest-fixes` | 299 · I432 · 1010–1019 |
+| [Q31 · Play ahead in Safari](Q31-safari-play-ahead.md) | Build | `queue/q31-safari-play-ahead` | 298 · I431 · 1000–1009 |
+| [Q33 · What five years wore out](Q33-year-five-fixes.md) | Build | `queue/q33-year-five-fixes` | 300 · I433 · 1020–1029 |
+| [Q37 · Make room in the page](Q37-page-room.md) | Build | `queue/q37-page-room` | 301 · I434 · 1030–1039 |
+| [Q39 · Undo the last change to a card](Q39-undo-last-edit.md) | Build | `queue/q39-undo-last-edit` | 303 · I436 · 1050–1059 |
+| [Q38 · Split the page file, part 2](Q38-split-page-2.md) | Build | `queue/q38-split-page-2` | 302 · I435 · 1040–1049 |
+| [Q40 · Bigger text and roomier tables](Q40-text-size.md) | Build | `queue/q40-text-size` | 304 · I437 · 1060–1069 |
+| [Q36 · Play towns with tastes before it ships](Q36-play-towns.md) | Test | `queue/q36-play-towns` | None |
+| [Q34 · Stop one trick from winning](Q34-stop-the-trick.md) | Test | `queue/q34-stop-the-trick` | None |
+| [Q35 · Ring for the match, Talk for the heat, Look for both](Q35-ring-talk-look.md) | Test | `queue/q35-ring-talk-look` | None |
 | [Q14 · Paint the five halls and the big night](Q14-five-halls.md) | Art | `queue/q14-five-halls` | 288 · I421 · 900–909 |
 | [Q10 · Inked heads in the finish pictures](Q10-finish-heads.md) | Art | `queue/q10-finish-heads` | 284 · I417 · 840–849 |
 | [Q8 · The last six finish views in ink](Q8-finish-views.md) | Art | `queue/q8-finish-views` | 282 · I415 · 820–829 |
@@ -45,7 +51,7 @@ Each lane works from the top.
    |---|---|
    | No branch | It's free. Take it. |
    | Report says `State: go on` | The release owner answered a question or asked for changes. Take it, and read the end of the report first. |
-   | Report says `State: working`, last commit under 3 hours old | Another run has it. End this run: one run per lane. |
+   | Report says `State: working`, last commit under 3 hours old | Another run has it. Try the next row. Two runs at once is the most a lane takes: if you meet a second job in this state, end the run. |
    | Report says `State: working`, last commit older than that | The earlier run died. Carry on from its branch. |
    | Report says `State: ready` or `State: blocked` | It's with the release owner. Try the next row. |
 
@@ -55,7 +61,7 @@ Each lane works from the top.
 6. **A Build run with nothing free in its own lane takes the first free Art job.** It follows the same steps. If an Art run already has that job, try the next one. No other lane crosses over.
 7. With nothing free after that, end the run with one line.
 
-**Where to start from.** Use `origin/main` unless the brief says otherwise. Build jobs share files, so a Build job starts from the newest Build branch in this list that says `ready` and isn't in `main` yet. Write the starting commit in the report.
+**Where to start from.** Use `origin/main` unless the brief says otherwise. Build jobs share files, so a new Build job starts from **`origin/release-next`**, which holds everything reviewed and waiting to ship. The release owner adds each job to it after review, so there's no need to look for the newest `ready` branch. Write the starting commit in the report. A job already begun stays on the base it started from.
 
 ## Deciding, and getting stuck
 

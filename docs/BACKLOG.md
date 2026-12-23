@@ -1605,7 +1605,7 @@ Talk is the best grade to have for everything. Ring is worth the least money.
 - **Never a copy.** Every wrestler is invented. No bio may put together two or more details that point to one real wrestler, such as an act, a college, a hometown and a famous match. No real names, teams or schools, and no nationality or race played as a gimmick.
 - **How it gets written:** [a brief for Gemini](writing/ATHLETES-BRIEF.md), twenty-four bios tagged by background, division and size. All twenty-four are [edited and kept](writing/ATHLETES.txt), waiting for the design. The tags let the design connect a background to the grades later.
 
-**To measure before choosing numbers:** whether three or more kinds of roster can each win, and that no one grade is always the best buy.
+**To measure before choosing numbers** (queued as [Q35](queue/Q35-ring-talk-look.md)): whether three or more kinds of roster can each win, and that no one grade is always the best buy.
 
 **Ties:** 123 (sameness), 139 (who turns up as a free agent), Q7's near-twins study, 125 (distinct characters), Q17 (the new bios and trades).
 
@@ -1640,7 +1640,12 @@ The belt had about 8 reigns in two years, close to a new champion every three mo
 - **The First Champion.** The two who meet for the first belt are the first two contenders. The route D168 left for later fits here: four wrestlers, two qualifying matches and a final. After the crowning, the next job is finding a contender for the first defense.
 - **What each level shows.** Jobber sees the three names and why. Veteran sees the names. Champion sees the contender and works out the rest from the results.
 
-**Measure before building** (queued as [Q29](queue/Q29-title-shot.md)): how much the lift should be, so the belt matters without every big show having to be a title match; and how often the belt changes hands once shots are earned.
+**Measured** in [Q29](TITLE-SHOT-REPORT.md), 60 territories and two years:
+- Giving the shot to the best record over eight weeks raises challengers from 41% wins to 76%, and the belt still changes hands as often.
+- With an earned challenger selling 10% more tickets, half the big shows carry a title match, and profit rises about $8,400 over two years. At 3% or 6% the title is worth passing up.
+- Keeping the champion and the contender apart for up to eight weeks usually costs nothing, so the player can choose it.
+- A contender's match is expensive as a rule: the spot was empty on one big date in seven. As a choice it's fine.
+- 92% of the time some other match had a better forecast than the earned one. That's the trade the player should see.
 
 **Ties:** 49 and 60 (the championship stories), 98 (Promotion Mode), 123 (sameness), 133 (a contender is a good reason to put someone on television), 139 (a free agent with a name could step in as a contender), 140 (types of wrestler).
 
@@ -1710,6 +1715,45 @@ The main event is the best match on 71% of nights, so the card's order rarely su
 [Q18](SAME-EVERYWHERE-REPORT.md) played 40 territories on a Mac in four ways and compared them with Linux. Every winner, crowd, star rating and bank balance matched for a year. The last digit of some hidden numbers doesn't, and one safety check reads that digit. A save moved between browsers can be refused a rebuild for no real reason.
 
 **Open:** whether to use one set of maths everywhere, so worlds match to the last digit. Nothing needs it yet. It would matter if two players ever compare or share a world.
+
+### 146. Play ahead sits under the bar in Safari (raised 2026-12-23, from Q23)
+
+**Status:** queued as [Q31](queue/Q31-safari-play-ahead.md) for Version 298.
+
+In WebKit, the engine behind Safari and every iPhone browser, **Play ahead** in the Office was under the bar at the bottom of the screen and a tap missed it. The keyboard didn't start it either. CI only runs Chromium, so nothing caught it. The job also adds a short WebKit run anyone can start by hand.
+
+### 147. Six small fixes from the next-ten playtest (raised 2026-12-23, from Q27)
+
+**Status:** queued as [Q32](queue/Q32-playtest-fixes.md) for Version 299.
+
+[Q27](queue/reports/Q27.md) played three careers on the ten versions waiting to ship and found nothing broken. Still rough: a length warning printed twice on phones, neighbors with the same childhood, "pilot" after the pilot is over, the feud payoff line that joins two sentences, "a night" for a single Saturday, and one Courier story printed twice in a season.
+
+### 148. One trick beats the booker (raised 2026-12-23, from Q28)
+
+**Status:** found and measured. [Q34](queue/Q34-stop-the-trick.md) is measuring the smallest changes that stop it. The owner then chooses.
+
+[Q28](ONE-TRICK-REPORT.md) had the computer follow one rule blindly for three years in 60 territories. Three rules beat the booker nearly every time:
+
+| Rule | Beat the booker | Added over three years |
+| --- | --- | --- |
+| Call a draw whenever it fits | 59 of 60 | $113,336 |
+| End every main event by disqualification | 56 of 60 | $64,735 |
+| Never settle a feud | 56 of 60 | $65,466 |
+
+A draw builds the most heat, spends none of it and nobody refuses it. A disqualification builds a lot and spends little. A feud that's never settled keeps selling. Twelve other rules lost or came out even, a flat $2.50 ticket among them.
+
+The game asks the player to read the night (123, step 5). These three make reading it unnecessary, so they matter more than their size.
+
+### 149. What five years wore out (raised 2026-12-23, from Q30)
+
+**Status:** eight problems are queued as [Q33](queue/Q33-year-five-fixes.md) for Version 300. The rest is for design.
+
+[Q30](YEAR-FIVE-REPORT.md) played one career to the end of 1956. The belt, the vacancies and returning wrestlers kept it alive. What wore out:
+
+- **The writing.** 37 of 52 headlines in year five had run before. The paper lost the player at week 91, when a whole story came back.
+- **Money.** $322,995 in the bank and "little reason to risk it". Nothing to spend it on.
+- **Promises.** The player wanted to promise a challenger the big show and have the paper remember it. See 141.
+- **Unfinished business.** Two champions left for money with the belt. There was no way to go after them or bring them home. See 139 and the rival promotion idea.
 
 ## Long term
 
