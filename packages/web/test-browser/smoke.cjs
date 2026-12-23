@@ -1161,6 +1161,13 @@ async function marketPosition(page, save) {
   await continueRun(page);
   await page.waitForSelector(save.resultsDue ? '#results-continue' : '#confirm-owner', { timeout: 60000 });
 }
+// Edit the expanded save. Editing the packed balance would exercise damage recovery instead of a fold.
+async function failingPromotion(page) {
+  await scratchRun(page);
+  const s = await saved(page);
+  s.world.promotion.cash = -50000000;
+  await marketPosition(page, s);
+}
 async function marketList(page) {
   await page.click('#tab-roster');
   await page.click('#talent-tab-free');
@@ -20533,11 +20540,7 @@ async function webkitOffice(browser) {
     // A fold: the same screen with the fold title, "<Name> closed its doors in <Month Year>", and the three buttons.
     const f = await fresh(browser);
     const FR = { ...f.page.raw, evaluate: (fn) => f.page.evaluate(fn) };
-    await scratchRun(f.page);
-    await f.page.evaluate(() => { const k = localStorage.getItem('payoff-last'); const v = localStorage.getItem(k); const at = v.indexOf('\n') + 1; const s = JSON.parse(window.__payoffUnpack(v.slice(at))); s.world.promotion.cash = -50000000; localStorage.setItem(k, v.slice(0, at) + JSON.stringify(s)); });
-    await f.page.reload();
-    await continueRun(f.page);
-    await f.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await failingPromotion(f.page);
     if (await f.page.$('#intro-close')) await f.page.click('#intro-close');
     for (let k = 0; k < 12 && !(await FR.$('#promotion-close')); k++) {
       if (await FR.$('#results-continue')) await FR.click('#results-continue');
@@ -24200,16 +24203,7 @@ async function webkitOffice(browser) {
   // 370. A folded promotion has no next Office. Its archived Roster keeps the closing figures after reload.
   {
     const { ctx, page, errors } = await fresh(browser);
-    await scratchRun(page);
-    await page.evaluate(() => {
-      const k = localStorage.getItem('payoff-last'), v = localStorage.getItem(k), at = v.indexOf('\n') + 1;
-      const s = JSON.parse(window.__payoffUnpack(v.slice(at)));
-      s.world.promotion.cash = -50000000;
-      localStorage.setItem(k, v.slice(0, at) + JSON.stringify(s));
-    });
-    await page.reload();
-    await continueRun(page);
-    await page.waitForSelector('#confirm-owner');
+    await failingPromotion(page);
     if (await page.$('#intro-close')) await page.click('#intro-close');
     const R = page.raw;
     for (let k = 0; k < 12 && !(await R.$('#promotion-close')); k++) {

@@ -139,7 +139,9 @@ export function careerFields(raw: Record<string, unknown>): Pick<Save, 'promo' |
 /** A save as text, as it's stored and exported: a long run's archived weeks packed (D135 S3). */
 export function saveText(g: Save): string {
   const reports = g.reports.some(r => r.archived) ? packReports(g.reports) : g.reports;
-  return JSON.stringify({ ...g, world: writeMarketSave(g.world, currentRules), reports });
+  // The records archive also uses this to pack just its reports.
+  const world = g.world && writeMarketSave(g.world, currentRules);
+  return JSON.stringify({ ...g, world, reports });
 }
 
 /** What `checkSave` dropped because it belonged to another week (I114, I116), for the notice on load. */
