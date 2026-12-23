@@ -8751,9 +8751,19 @@ function rosterBar(office: OwnerView, before: OwnerDraft, next: RosterMoves, cha
 /** The list has a sticky total as well as the frame's dock. Keep keyboard focus above both. */
 function keepRosterFocus(el: HTMLElement): void {
   const bar = document.getElementById('roster-bar');
-  if (!bar || bar.contains(el) || el.closest('dialog')) return;
-  const r = el.getBoundingClientRect(), top = document.querySelector('header.topbar')?.getBoundingClientRect().bottom ?? 0;
-  const bottom = bar.getBoundingClientRect().top;
+  if (bar?.contains(el) || el.closest('dialog')) return;
+  const top = document.querySelector('header.topbar')?.getBoundingClientRect().bottom ?? 0;
+  const bottom = bar?.getBoundingClientRect().top ?? document.querySelector('.week-dock')?.getBoundingClientRect().top ?? window.innerHeight;
+  let r = el.getBoundingClientRect();
+  if (el.matches('.pay-open') && window.matchMedia('(max-width: 640px)').matches) {
+    // Compare pins the first cell for this stop. Native horizontal scrolling can land the amount underneath it.
+    const scroller = el.closest('.scroll'), cell = el.closest('tr')?.cells[0];
+    if (scroller && cell) {
+      const name = cell.getBoundingClientRect();
+      if (r.left < name.right + 8) scroller.scrollLeft += r.left - name.right - 8;
+      if (name.height + 16 <= bottom - top) r = name;
+    }
+  } else if (!bar) return;
   if (r.bottom > bottom - 4) window.scrollBy(0, r.bottom - bottom + 8);
   else if (r.top < top + 4) window.scrollBy(0, r.top - top - 8);
 }
@@ -8911,7 +8921,7 @@ function talentScreen(): HTMLElement {
         if (x.pay === null) return '—';
         // Last week's figure opens his check and pay envelope (D179 slice 1).
         const wk = lastOwnerView?.history.at(-1)?.week, c = wk !== undefined ? checkFor(game?.pay, x.r.id, wk) : null;
-        return c ? h('button', { class: 'link num pay-open', id: `pay-${x.r.id}`, title: 'Open last week\'s check and pay envelope', onclick: () => openPay(x.r.id, c.week, `pay-${x.r.id}`) }, dollars(x.pay)) : dollars(x.pay);
+        return c ? h('button', { class: 'link num pay-open', id: `pay-${x.r.id}`, 'aria-label': `${x.name}, ${dollars(x.pay)}`, title: 'Open last week\'s check and pay envelope', onclick: () => openPay(x.r.id, c.week, `pay-${x.r.id}`) }, dollars(x.pay)) : dollars(x.pay);
       } },
       ...(rows?.some((x) => x.r.deal) ? [shortCol] : []),
       ...(base ? [{ key: 'move', label: 'Roster', cls: 'pin-act', cell: (x: RosterRow) => releaseFor(x.r, true) }] : []),
@@ -8990,7 +9000,13 @@ function talentScreen(): HTMLElement {
     body = h('div', { class: 'locked-tab' }, ic('lock', 18), h('p', {}, 'Other promotions\' rosters will show here once your scouts cover the neighbouring territories.'), h('p', { class: 'note' }, `For now ${profile().shortName} is the only promotion on ${profile().circuitName}.`));
   }
   return h('div', { class: 'stack talent', onfocusin: (e: FocusEvent) => {
-    if (e.target instanceof HTMLElement && e.target.matches(':focus-visible')) keepRosterFocus(e.target);
+    const el = e.target;
+    if (!(el instanceof HTMLElement) || !el.matches(':focus-visible')) return;
+    // WebKit can finish its own horizontal scroll after focusin.
+    if (el.matches('.pay-open')) window.requestAnimationFrame(() => {
+      if (document.activeElement === el) keepRosterFocus(el);
+    });
+    else keepRosterFocus(el);
   } },
     h('div', { class: 'screen-head' }, h('h2', { id: 'talent-title' }, 'Talent'), helpCard('talent-help', 'How talent works', [...talentHelp({ pointLimit: office?.pointLimit, allowanceUntil, room: !!room, turn: { start: C.TURN_START_SHARE, ramp: C.TURN_RAMP_WEEKS, cooldown: C.TURN_COOLDOWN_WEEKS } }), ...(game?.world.career?.openingPay ? [TRADE_HELP] : []), ...(rows?.some((x) => x.r.deal) ? [RAISE_HELP] : [])])),
     h('div', { class: 'tabs talent-tabs', role: 'tablist' }, tab('roster', 'Your roster', rows?.length ?? null), tab('free', 'Free agents', pool.length), tab('other', 'Other promotions', null, true)),
@@ -10445,7 +10461,16 @@ function desk(mode: 'desk' | 'call' = 'desk'): HTMLElement {
   // A career's first week opens on Tuesday, January 1, 1952: the desk says so (Promotion Mode).
   const opens = calendarWeek(w.week + 1).quietMonday ? h('p', { class: 'note desk-date', id: 'desk-date' }, `${dayName(openDate(w.week + 1))}, ${dateFull(openDate(w.week + 1))}`) : null;
   const head = atCards
-    ? h('div', { class: 'desk-head show-head' }, h('div', { class: 'show-title' }, h('h2', { id: 'desk-title', tabindex: -1 }, circuitWord()), h('span', { class: 'show-dates num' }, spanOf(w.week + 1))), opens)
+    ? h('div', { class: 'desk-head show-head' },
+      h('div', { class: 'show-title' }, h('h2', { id: 'desk-title', tabindex: -1 }, circuitWord()), h('span', { class: 'show-dates num' }, spanOf(w.week + 1))),
+      h('a', { class: 'jump-actions', href: '#action-bar', onclick: (e: Event) => {
+        e.preventDefault();
+        const bar = document.getElementById('action-bar');
+        const target = bar?.querySelector<HTMLElement>('.ab-actions > button.primary:enabled')
+          ?? (bar?.closest('dialog') ? null : document.querySelector<HTMLElement>('[data-week-button]:enabled'))
+          ?? bar?.querySelector<HTMLElement>('.ab-actions > button:enabled, .ab-actions > details > summary');
+        target?.focus();
+      } }, 'Jump to card actions'), opens)
     // Three Saturdays' masthead gives the date at the Office, so its desk head drops the week line (TEXT-PLAN §2).
     : h('div', { class: 'desk-head' }, satRun() && officeStep() ? null : h('span', { class: 'label' }, weekLabel(w.week + 1)), opens, h('div', { class: 'title-row' }, raw(iconSvg(glyph, 22), `desk-glyph g-${s.kind === 'decision' ? s.decision.kind : s.kind}`), h('h2', { id: 'desk-title', tabindex: -1 }, deskTitle(s))));
   let body: Child;
@@ -12493,7 +12518,13 @@ function playAheadBox(edit: ReturnType<typeof pendingEdit> = null, build?: { fin
     const pause = (document.getElementById('play-pause') as HTMLInputElement).checked;
     playAhead(target, pause, prep);
   };
-  return h('details', { class: 'play-ahead', id: 'play-ahead' },
+  return h('details', { class: 'play-ahead', id: 'play-ahead', ontoggle: (e: Event) => {
+    const sheet = e.currentTarget as HTMLDetailsElement;
+    const menu = sheet.closest('.dm-panel');
+    if (sheet.open && menu && sheet.matches(':has(:focus-visible)') && window.matchMedia('(max-height: 520px)').matches) {
+      menu.scrollTop = menu.scrollHeight;
+    }
+  } },
     h('summary', {}, 'Play ahead…'),
     h('div', { class: 'stack' },
       h('label', { class: 'field' }, h('span', { class: 'label' }, 'Play to'),

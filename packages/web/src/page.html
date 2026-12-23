@@ -1445,6 +1445,9 @@ tr.picked .cal-day .cal-cell { border-color: var(--ink-2); }
 .sim-table .fresh { margin-left: 0; }
 .sim-table td { font-size: 13.5px; }
 .sim-table td:first-child { min-width: 170px; }
+@media (max-width: 640px) {
+  #roster-board-body tr:has(.pay-open:focus-visible) > td:first-child { position: sticky; left: 0; z-index: 1; background: var(--surface); }
+}
 /* The roster's wide tables keep the wrestler and the week's buttons in view while the grades scroll between them. */
 @media (min-width: 641px) {
   :is(#roster-board-body, #free-agents-body) .sim-table th:first-child, :is(#roster-board-body, #free-agents-body) .sim-table td:first-child { position: sticky; left: 0; z-index: 1; background: var(--surface); }
@@ -3118,6 +3121,9 @@ button.link:hover, a:hover { text-decoration-thickness: 2px; }
 .desk-glyph, .desk-glyph.g-done { background: transparent; color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--line-2); }
 /* The Cards as a running order (D191): the show's name and dates, one line for the office, the main event billed, the
    rest ruled rows whose winner, finish and minutes read as values and open as controls. */
+.show-head { position: relative; }
+.jump-actions { position: absolute; z-index: 10; left: 0; top: 0; padding: 10px 14px; background: var(--surface); color: var(--ink); }
+.jump-actions:not(:focus) { clip-path: inset(50%); pointer-events: none; }
 .show-head .show-title { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 16px; margin-top: 4px; }
 .show-head h2 { font-family: var(--display); font-weight: 800; text-transform: uppercase; font-size: 30px; letter-spacing: .02em; line-height: 1; }
 .show-dates { font-family: var(--display); font-weight: 700; text-transform: uppercase; font-size: 18px; letter-spacing: .04em; color: var(--ink-2); }
@@ -3265,6 +3271,15 @@ button.link:hover, a:hover { text-decoration-thickness: 2px; }
   background: var(--surface); border: 1px solid var(--line-2); border-radius: 6px; box-shadow: 0 12px 32px -12px rgba(0, 0, 0, .35); padding: 12px 14px; }
 .delegate-menu .delegate { margin: 0; padding: 0; background: transparent; border: 0; border-radius: 0; }
 @media (max-width: 640px) { .delegate-menu .dm-panel { position: fixed; left: 16px; right: 16px; width: auto; bottom: calc(var(--bar-h, 120px) + 8px); } }
+/* Leave the pointer layout alone. Tab into Delegate on a short screen and its sheet owns the scroll. */
+@media (max-height: 520px) {
+  .panel-body:has(#delegate-menu[open] .dm-panel :focus-visible) { overflow: hidden; }
+  #delegate-menu[open] .dm-panel:has(:focus-visible) {
+    position: fixed; inset: max(10dvh, 8px) 12px 8px; width: auto; max-width: none; max-height: none;
+    overscroll-behavior: contain; scroll-padding-block: 6px;
+  }
+  #delegate-menu .play-ahead:has(:focus-visible) > .stack { max-width: none; }
+}
 /* On a narrow card More can wrap to the far right. Pin its menu to the action row instead of the word. */
 @media (max-width: 640px) {
   #view-card .ab-actions { position: relative; }

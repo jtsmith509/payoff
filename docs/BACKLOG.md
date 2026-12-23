@@ -154,9 +154,9 @@ A playtest of Wrestling on Channel 6 (0.45.0): put the answers beside the decisi
 
 ### 61. Playing by keyboard in a short window (raised 2026-12-06, D190)
 
-**Status:** partly built. Only the primary action stays in the Cards' sticky bar in a short window (D191, I263). Version 249 (I382) keeps the draft's help, buttons, sorts and picks clear of the live totals at 640 × 360. See D190 and item 69.
+**Status:** built. I263 compacted the Cards bar. I382 kept the draft clear of the live totals. I420 checks focus in both directions at 640 × 360, gives Play ahead one scrolling sheet, adds Jump to card actions and pins the name at each pay figure in the narrow Roster’s Compare table. The phone’s Rows view already opens the talent file. See D190 and item 69.
 
-**Open:** Check focus on Cards and results in a short window. Keep the Play ahead sheet, the shortcut to card actions and the narrow Roster on the list below.
+**Open:** None for keyboard play. Text size, table density and a saved theme remain with item 29.
 
 - **Sticky bars that never cover focus (first):** at 640×360 the results headline sits under the Continue panel, the booking bar takes 176 of 360 pixels, and Edit buttons take focus behind the top navigation. One compact row for the primary action, the secondary actions out of the sticky area, and every focused control scrolled clear of both bars (a browser check that tabs through each screen at 640×360 and asserts it).
 - **Play ahead in a short window:** a dialog or full-width sheet when the window is short, with one scroll area and the confirmation in view.

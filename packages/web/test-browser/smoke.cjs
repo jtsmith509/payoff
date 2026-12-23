@@ -28896,6 +28896,146 @@ async function roadSaturday(page) {
     check(!errors.length, 'No exceptions on Channel 6');
     await ctx.close();
   }
+  // 890. Tab every stop in both directions, including the controls at the edges of a panel or phone dock.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const r = page.raw;
+    await page.setViewportSize({ width: 640, height: 360 });
+    const tour = async (label, root) => {
+      await r.waitForSelector(root, { timeout: 6000 });
+      await page.waitForTimeout(260);
+      const bad = [], counts = [];
+      for (const key of ['Tab', 'Shift+Tab']) {
+        // After the last stop the first Shift+Tab comes back in through that same stop.
+        if (key === 'Tab') await page.evaluate(q => {
+          const el = document.querySelector(q);
+          const original = el.getAttribute('tabindex');
+          if (original === null) el.tabIndex = -1;
+          el.focus();
+          if (original === null) el.removeAttribute('tabindex');
+        }, root);
+        let seen = 0;
+        for (let i = 0; i < 180; i++) {
+          await page.keyboard.press(key);
+          const info = await page.evaluate(async q => {
+            await new Promise(resolve => window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve())));
+            const a = document.activeElement, box = document.querySelector(q);
+            if (a === document.body || !box?.contains(a) || a === box) return null;
+            const b = a.getBoundingClientRect(), x = (b.left + b.right) / 2;
+            const id = el => el?.id || el?.className || el?.tagName;
+            // A venue link's enlarged tap target can reach the next summary at one point.
+            // Sample inside the rounded corners. A full-width bar hides all three points.
+            const dx = Math.max(0, (b.width - b.height) / 2 - 2);
+            const cover = [b.top + 2, (b.top + b.bottom) / 2, b.bottom - 2].flatMap(y => {
+              const hits = [x - dx, x, x + dx].map(u => document.elementFromPoint(u, y));
+              if (hits.filter(el => a.contains(el)).length >= 2) return [];
+              return hits.filter(el => !a.contains(el));
+            })[0];
+            const issue = cover !== undefined || b.top < -0.5 || b.bottom > window.innerHeight + 0.5 || b.left < -0.5 || b.right > window.innerWidth + 0.5;
+            return { problem: issue ? [id(a), Math.round(b.top), Math.round(b.bottom), id(cover)] : null };
+          }, root);
+          if (!info) break;
+          if (info.problem) bad.push([key, ...info.problem]);
+          seen++;
+        }
+        counts.push(seen);
+      }
+      check(counts[0] > 5 && counts[0] < 180 && counts[1] === counts[0] && !bad.length,
+        `${label} keeps every focus clear of the bars at 640 × 360 both ways (${counts}, ${JSON.stringify(bad.slice(0, 6))})`);
+    };
+    await scratchRun(page);
+    await tour('Office', 'dialog.panel[open]');
+    await page.focus('#delegate-summary');
+    await page.keyboard.press('Enter');
+    await r.waitForSelector('#play-ahead summary');
+    await page.focus('#play-ahead summary');
+    await page.keyboard.press('Enter');
+    const sheet = [];
+    for (let i = 0; i < 4; i++) {
+      if (i) await page.keyboard.press('Tab');
+      await page.waitForTimeout(70);
+      sheet.push(await page.evaluate(() => {
+        const area = document.querySelector('.dm-panel'), b = area.getBoundingClientRect();
+        const visible = el => {
+          const rect = el.getBoundingClientRect();
+          return rect.top >= b.top && rect.bottom <= b.bottom && [rect.top + 2, rect.bottom - 2].every(y =>
+            el.contains(document.elementFromPoint((rect.left + rect.right) / 2, y)));
+        };
+        const scrolls = [];
+        for (let e = document.querySelector('#play-go'); e; e = e.parentElement) {
+          if (/auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight) scrolls.push(e.className);
+        }
+        return { id: document.activeElement.id, clear: b.top >= 0 && b.bottom <= window.innerHeight && visible(document.activeElement) &&
+          visible(document.querySelector('#play-go')) && scrolls.length === 1 && scrolls[0] === 'dm-panel', scrolls };
+      }));
+    }
+    await page.keyboard.press('Escape');
+    check(sheet.every(s => s.clear) && sheet[3].id === 'play-go' && await page.evaluate(() => document.activeElement.id === 'delegate-summary'),
+      'Play ahead scrolls once, shows the confirmation throughout and returns to Delegate on Escape ' + JSON.stringify(sheet));
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#call');
+    await tour('Call', 'dialog.panel[open]');
+    await takeCall(page);
+    await r.click('#tab-card');
+    await tour('Cards', '#view-card');
+    await page.focus('#view-card #desk-title');
+    await page.keyboard.press('Tab');
+    const jump = await page.evaluate(() => {
+      const a = document.activeElement, b = a.getBoundingClientRect();
+      return a.textContent === 'Jump to card actions' && b.width > 70 && a.contains(document.elementFromPoint(b.left + 8, b.top + 8));
+    });
+    if (jump) await page.keyboard.press('Enter');
+    check(jump && await page.evaluate(() => {
+      const a = document.activeElement, b = a.getBoundingClientRect();
+      return a.closest('#action-bar, .week-dock') && a.contains(document.elementFromPoint(b.left + 8, b.top + 8));
+    }), 'One Tab after the card heading and Enter jump straight to the visible actions');
+    await runCards(page);
+    await page.waitForSelector('#results-continue',{ timeout: 60000 });
+    await tour('Results', 'main');
+    await page.click('#results-continue');
+    await page.waitForSelector('#confirm-owner');
+    await page.click('#tab-books');
+    await tour('Books', '#view-books');
+    await page.setViewportSize({ width: 390, height: 720 });
+    await page.click('#tab-roster');
+    const returns = async selector => {
+      await page.focus(selector);
+      await page.keyboard.press('Enter');
+      await r.waitForSelector('#file-dialog[open]', { timeout: 5000 });
+      await page.waitForTimeout(180);
+      const title = await page.evaluate(() => document.activeElement.id === 'dialog-title');
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(180);
+      return title && await page.evaluate(q => document.activeElement === document.querySelector(q), selector);
+    };
+    const file = await returns('#roster-board button.name');
+    await r.click('#roster-board-view-compare');
+    await allColumns(page);
+    await page.focus('tr:has(.pay-open) button.name');
+    const amounts = [];
+    for (let i = 0; i < 80; i++) {
+      await page.keyboard.press('Tab');
+      const amount = await page.evaluate(async () => {
+        await new Promise(resolve => window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve())));
+        const el = document.activeElement;
+        if (!el.closest('#roster-board')) return 'end';
+        if (!el.matches('.pay-open')) return null;
+        const name = el.closest('tr').querySelector('button.name');
+        const visible = x => {
+          const b = x.getBoundingClientRect();
+          return [b.left + 2, b.right - 2].every(u => [b.top + 2, b.bottom - 2].every(v => x.contains(document.elementFromPoint(u, v))));
+        };
+        return { id: el.id, clear: visible(name) && visible(el) };
+      });
+      if (amount === 'end') break;
+      if (amount) amounts.push(amount);
+    }
+    const envelope = amounts.length && await returns('#' + amounts[0].id);
+    check(file && envelope && amounts.length > 1 && amounts.every(a => a.clear) && !errors.length,
+      'At 390 px every pay amount keeps its name in view. The file and envelope focus their titles and Escape returns to the opener ' +
+      JSON.stringify({ file, envelope, amounts, errors }));
+    await ctx.close();
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }
