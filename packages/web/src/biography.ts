@@ -1,5 +1,5 @@
 /** A background belongs to the original person. The current office, persona, estimates and results never seed it. */
-import type { Character, RingStyle, WrestlerProfile } from '@payoff/engine';
+import { wrestlerProfile, type Character, type ProfileSubject, type RingStyle, type WrestlerProfile } from '@payoff/engine';
 import { seeded } from './art';
 import { CAST_STORIES, type Background } from './cast-biographies';
 import { castKey } from './portraits';
@@ -59,16 +59,63 @@ const masks = [
 ];
 
 export function biography(seed: number, ch: Pick<Character, 'id' | 'name' | 'birthWeek' | 'source' | 'division'>,
-  profile: Pick<WrestlerProfile, 'masked' | 'style'>): Background & { authored: boolean } {
+  profile: Pick<WrestlerProfile, 'masked' | 'style'>, deal?: DrawLine): Background & { authored: boolean } {
   const key = castKey(seed, ch, profile.masked);
   const story = key && CAST_STORIES[key];
   if (story) return { ...story, authored: true };
   const draw = seeded(`biography/v1/${seed}/${ch.id}/${ch.birthWeek}/${ch.division ?? 'men'}`);
-  const pick = <T>(xs: readonly T[]) => xs[Math.floor(draw() * xs.length)]!;
-  const [hook, work] = pick(trades);
-  const lines = [pick(origins), work, pick(ch.source === 'school' ? schooling : lessons), pick(reasons)];
-  if (ch.source === 'veteran') lines.push('Years on the road have done little to change that early enthusiasm.');
-  lines.push(manner[profile.style]);
-  if (profile.masked) lines.push(pick(masks));
+  const pick = <T>(key: string, xs: readonly T[]) => xs[deal ? deal(key, xs.length) : Math.floor(draw() * xs.length)]!;
+  const [hook, work] = pick('trade', trades);
+  const training = ch.source === 'school' ? pick('school', schooling) : pick('lesson', lessons);
+  const lines = [pick('origin', origins), work, training, pick('reason', reasons)];
+  if (!deal || deal(`habit/${profile.style}`, 1) === 0) lines.push(manner[profile.style]);
+  if (profile.masked) lines.push(pick('disguise', masks));
   return { authored: false, hook, story: lines.join(' ') };
+}
+
+type DrawLine = (list: string, size: number) => number;
+export type FileChoices = Record<string, number[]>;
+interface PrintedFile { profile: WrestlerProfile; background: ReturnType<typeof biography> }
+
+/** Keep only the line numbers, never generated prose or an engine field. Ignore bad rows in an imported save. */
+export function readChoices(raw: unknown): FileChoices {
+  if (!raw || typeof raw !== 'object') return {};
+  return Object.fromEntries(Object.entries(raw).filter(([, row]) => Array.isArray(row) && row.length <= 8 &&
+    row.every(n => Number.isSafeInteger(n) && n >= 0)));
+}
+
+/**
+ * Deal to the opening roster first, then the other candidates. Count returning people before dealing to a newcomer.
+ * Each saved row holds style, second program line, then trade, training, origin, reason, habit and (under a mask) disguise.
+ * A turn reads the same slot on the new side. A habit's second slot means silence.
+ */
+export function dealFiles(people: readonly ProfileSubject[], previous: FileChoices = {}) {
+  const counts = new Map<string, number[]>(), files = new Map<string, PrintedFile>();
+  const choices = { ...previous };
+  for (const person of [...people].sort((a, b) => Number(!!previous[b.character.id]) - Number(!!previous[a.character.id]))) {
+    const { seed, character: ch } = person;
+    const saved = previous[ch.id], row: number[] = [];
+    const draw = seeded(`files/${seed}/${ch.id}/${ch.birthWeek}`);
+    const deal: DrawLine = (list, size) => {
+      const used = counts.get(list) ?? Array<number>(size).fill(0);
+      counts.set(list, used);
+      const habit = list.startsWith('habit/');
+      const old = saved?.[row.length];
+      let at: number;
+      if (old !== undefined && old < (habit ? 2 : size)) at = old;
+      else if (habit) at = used[0] ? 1 : 0;
+      else {
+        const least = Math.min(...used);
+        const free = used.flatMap((n, i) => n === least ? [i] : []);
+        at = free[Math.floor(draw() * free.length)]!;
+      }
+      if (at < size) used[at]!++;
+      row.push(at);
+      return at;
+    };
+    const profile = wrestlerProfile(person, deal);
+    files.set(ch.id, { profile, background: biography(seed, ch, profile, deal) });
+    choices[ch.id] = row;
+  }
+  return { files, choices };
 }

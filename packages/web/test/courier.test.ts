@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boutGroups, weeklyLine, business, loopLead, majorNews, seriesOf, storyNight } from '../src/courier';
+import { chooseEdition, type RoadEdition, boutGroups, weeklyLine, business, loopLead, majorNews, seriesOf, storyNight } from '../src/courier';
 import type { MatchLine, NightLine } from '../src/report';
 
 const top: MatchLine = { id: 'card-6', slot: 'main', a: 'Lefty Logan', b: 'Otto Rourke', winner: 'Lefty Logan', finish: 'dq', minutes: 15,
@@ -107,7 +107,7 @@ describe('every pairing in the Courier', () => {
   });
   it('keeps a replacement separate and reports a different winner even under one match number', () => {
     const stops = changed({ b: 'Hale', ids: ['L', 'H'] });
-    stops[1]!.matches[0] = { ...top, winnerId: 'R', winner: top.b };
+    stops[1] = { ...stops[1]!, matches: [{ ...top, winnerId: 'R', winner: top.b }] };
     const [pair, sub] = boutGroups(stops);
     expect(pair!.runs.map(x => x.n.day)).toEqual(['Mon', 'Tue', 'Thu', 'Fri']);
     expect(pair!.decision).toContain('Otto Rourke won by DQ');
@@ -147,4 +147,49 @@ it('separates the critic from the weekly estimates, respecting Hard and missing 
   expect(weeklyLine({ heat: [1.1, 1.1] }, 'hard')).toBe('Heat held steady this week.');
   expect(weeklyLine({ ended: true, note: 'The crowd got the finish it wanted.' }, 'easy')).toBe('Feud settled. The crowd got the finish it wanted.');
   expect(weeklyLine({ note: 'This feud is wearing thin.' }, 'hard')).toBe('This feud is wearing thin.');
+});
+
+describe('the road desk', () => {
+  const run = () => {
+    const history: RoadEdition[] = [];
+    return Array.from({ length: 12 }, (_, k) => {
+      const choice = chooseEdition(nights, k + 1, history)!;
+      history.push(choice);
+      return { choice, ...loopLead(nights, k + 1, choice)! };
+    });
+  };
+  it('rests each town twice and claims no distinction for an ordinary house', () => {
+    const stories = run();
+    expect(stories.map(x => x.choice.town)).toEqual(Array(4).fill(towns.slice(0, 3)).flat());
+    expect(stories[1]!.lead).toMatch(/1,308 .*Millbrook.*Tuesday/);
+    expect(stories[1]!.lead).not.toMatch(/biggest|best|filled/);
+    expect(stories[2]!.lead).not.toMatch(/biggest|best|filled/);
+    const two = nights.slice(0, 2);
+    expect(chooseEdition(two, 3, stories.slice(0, 2).map(x => x.choice))!.town).toBe(towns[0]);
+  });
+  it('uses the least recently printed true wording and mentions the repeated ending only every third story', () => {
+    const stories = run();
+    for (const [i, s] of stories.entries()) {
+      expect(s.choice.form).not.toBe(stories[i - 1]?.choice.form);
+      expect(s.lead.includes('It ended the same way')).toBe(i % 3 === 2);
+      if (s.choice.town === towns[0]) expect(s.headline).not.toMatch(/again/);
+    }
+    expect(new Set(stories.slice(0, 3).map(x => x.choice.form)).size).toBe(3);
+  });
+  it('counts the first and later stops’ identical clean headline only once', () => {
+    const clean = nights.map(n => ({ ...n, matches: [{ ...top, finish: 'clean' as const }] }));
+    const history: RoadEdition[] = [];
+    for (let week = 1; week <= 12; week++) {
+      const ed = chooseEdition(clean, week, history)!;
+      history.push(ed);
+      expect(loopLead(clean, week, ed)!.headline).not.toContain('again');
+    }
+    expect(new Set(history.map(x => x.form)).size).toBe(3);
+  });
+  it('keeps the original lead when reopening a printed choice from a packed week', () => {
+    const story = run()[1]!;
+    const old = JSON.parse(JSON.stringify(story.choice));
+    expect(loopLead(nights, 2, old)).toMatchObject({ headline: story.headline, lead: story.lead });
+    expect(loopLead(nights, 2, old)!.lead).toContain('Millbrook');
+  });
 });
