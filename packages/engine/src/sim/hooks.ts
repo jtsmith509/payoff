@@ -179,7 +179,7 @@ export interface AttendanceContext {
   readonly rng: RngSource;
   /** The promo ends (D218): a closing promo's lift waiting in this town, spent tonight: demand × (1 + this). Absent: none. */
   readonly crowdLift?: number;
-  /** The week's broadcast (I439): what it sold of tonight, or took from it: demand × (1 + this). Absent: nothing. */
+  /** Broadcasts (I439): what they sold of tonight, or took from it: demand × (1 + this). Absent: nothing. */
   readonly airLift?: number;
 }
 
@@ -188,8 +188,8 @@ export interface AttendanceResult {
   readonly attendance: number;
   readonly appeal?: number;
   readonly demand?: number;
-  /** With an `airLift`: tonight's crowd on the same luck without it. */
-  readonly bare?: number;
+  /** With an `airLift`: tonight's crowd on the same luck at another one (0: with no broadcast). */
+  readonly at?: (airLift: number) => number;
 }
 
 export interface InjuryContext {

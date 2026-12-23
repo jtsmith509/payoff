@@ -40,7 +40,9 @@ const asked = (world: World): Asked => {
 
 const start = playTo(airCareer(), 3);
 const worlds: { world: World; asked: Asked }[] = [];
-for (let w = start; worlds.length < 30; w = playTo(w, w.week + 1)) worlds.push({ world: w, asked: asked(w) });
+/** With nothing left over from earlier broadcasts for a big Saturday, so a week is moved only by its own. */
+const fresh = (w: World): World => { const { waiting: _w, ...tv } = w.tv!; return { ...w, tv }; };
+for (let w = start; worlds.length < 30; w = playTo(w, w.week + 1)) worlds.push({ world: fresh(w), asked: asked(fresh(w)) });
 const options = (a: Asked, reason: AirReason) => a.offers.find((o) => o.reason === reason)?.options ?? [];
 /** The first week in which the office has such an option. */
 function week(reason: AirReason, like: (o: AirOption, offer: AirOffer, a: Asked) => boolean = () => true): { world: World; asked: Asked; pick: Pick; option: AirOption; offer: AirOffer } {

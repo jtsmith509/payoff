@@ -14,12 +14,14 @@ export const WEEKS_READ = 4;
 
 /**
  * Demand at the reference price behind a hall's shows, oldest first: each crowd worked back through its price, the
- * latest weighted more. A sell-out only says demand was at least the hall, so it sets a floor.
+ * latest weighted more. A sell-out only says demand was at least the hall, so it sets a floor. What a broadcast sold
+ * there (`air`, I439) is taken out: it won't be there next time.
  */
-export function demandBehind(houses: readonly { readonly attendance: number; readonly capacity: number; readonly price: number }[], c: PriceTerms): number {
+export function demandBehind(houses: readonly { readonly attendance: number; readonly capacity: number; readonly price: number; readonly air?: number }[], c: PriceTerms): number {
+  const usual = (s: (typeof houses)[number]) => priceFactor(s.price, c) * (1 + (s.air ?? 0));
   const open = houses.map((s, k) => ({ s, w: k + 1 })).filter(({ s }) => s.attendance < s.capacity);
-  const floor = Math.max(0, ...houses.filter((s) => s.attendance >= s.capacity).map((s) => s.capacity / priceFactor(s.price, c)));
-  const est = open.length ? Math.exp(open.reduce((a, { s, w }) => a + w * Math.log(Math.max(1, s.attendance) / priceFactor(s.price, c)), 0) / open.reduce((a, { w }) => a + w, 0)) : floor;
+  const floor = Math.max(0, ...houses.filter((s) => s.attendance >= s.capacity).map((s) => s.capacity / usual(s)));
+  const est = open.length ? Math.exp(open.reduce((a, { s, w }) => a + w * Math.log(Math.max(1, s.attendance) / usual(s)), 0) / open.reduce((a, { w }) => a + w, 0)) : floor;
   return Math.max(est, floor);
 }
 

@@ -83,7 +83,7 @@ export function attendanceModel(ctx: AttendanceContext): AttendanceResult {
   // The promo ends (D218): a closing promo's lift waiting in the town comes in with tonight's crowd.
   const d = demand(fans(ctx.town.population, ctx.town.popularity, c), appeal, nightPrice(frozen, ctx.night) / 100, c, reputationDemand(ctx.town.reputation, c)) * (1 + (ctx.crowdLift ?? 0));
   if (ctx.airLift === undefined) return { attendance: attendanceFrom(d, ctx.town.capacity, ctx.rng), appeal, demand: d };
-  // The week's broadcast (I439): the same night's luck with and without it, so what it sold is the difference.
-  const z = ctx.rng.normal(), lifted = d * (1 + ctx.airLift);
-  return { attendance: attendanceAt(lifted, ctx.town.capacity, z), appeal, demand: lifted, bare: attendanceAt(d, ctx.town.capacity, z) };
+  // Broadcasts (I439): the same night's luck with and without each, so what one sold is the difference.
+  const z = ctx.rng.normal(), at = (lift: number) => attendanceAt(d * (1 + lift), ctx.town.capacity, z);
+  return { attendance: at(ctx.airLift), appeal, demand: d * (1 + ctx.airLift), at };
 }

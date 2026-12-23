@@ -216,6 +216,7 @@ describe('the broadcast at the desk (D172)', () => {
       kinds.push(d.kind);
       a = d.kind === 'owner' ? { ...a, owner: d.proposal } : d.kind === 'cards' ? { ...a, cards: d.proposal }
         : d.kind === 'broadcast' ? { ...a, broadcast: pick ? pick(d.proposal) : d.proposal }
+        : d.kind === 'air' ? { ...a, air: d.proposal }
         : d.kind === 'refusal' ? { ...a, refusals: { ...a.refusals, [d.key]: d.proposal } }
         : d.kind === 'renewal' ? { ...a, renewals: { ...a.renewals, [d.key]: d.proposal } }
         : { ...a, recoveries: { ...a.recoveries, [d.key]: d.proposal } };

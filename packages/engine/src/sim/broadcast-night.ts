@@ -3,6 +3,7 @@
  * the truth of them, what it sells or costs on the later nights, and the record the week keeps.
  */
 import type { MatchOutcome } from '../model/types';
+import { cents } from '../core/money';
 import { pairKey } from '../rel/relationships';
 import {
   AIR, knownOn, settleAir, signalOf,
@@ -10,7 +11,8 @@ import {
 } from './broadcast';
 import type { AirOffer, AirOption } from './broadcast-offers';
 import type { FrozenWeek } from './hooks';
-import { castOf, talkOf, type EpisodeOffer, type Television } from './tv';
+import { calendarWeek, weekNights, type AddedSaturday } from './calendar';
+import { castOf, talkOf, type AirWaiting, type EpisodeOffer, type Television } from './tv';
 
 /** The match as it was wrestled that night, with any substitute. */
 export interface AirTaped { readonly wrestlers: readonly [string, string]; readonly outcome: MatchOutcome }
@@ -74,6 +76,54 @@ export function airLiftOn(x: AirSettled, week: number, tonight: { day: string; t
   if (reason === 'show' ? show!.week !== week || show!.day !== tonight.day || show!.townId !== tonight.townId : tonight.big !== (reason === 'feud')) return undefined;
   const signal = signalOf(reach[tonight.townId] ?? 0);
   return signal > 0 ? want * signal : undefined;
+}
+
+type Billed = { readonly wrestlers: readonly [string, string] };
+const both = (m: Billed | undefined, pair: readonly string[]): boolean => !!m && pair.every((id) => m.wrestlers.includes(id));
+
+/**
+ * What's waiting that counts at a big Saturday with this card: a promise kept in the main event, and a match already seen
+ * free wherever it is on the card, once however often it was on.
+ */
+export function countsOn(waiting: readonly AirWaiting[] | undefined, week: number, card: readonly Billed[]): readonly AirWaiting[] {
+  const free = new Map<string, AirWaiting>(), sold = (waiting ?? []).filter((w) => w.kind === 'sold' && w.week === week && both(card.at(-1), w.pair));
+  for (const w of waiting ?? []) {
+    if (w.kind !== 'given' || w.from > week || week > w.week || !card.some((m) => both(m, w.pair))) continue;
+    const k = pairKey(...w.pair);
+    if (w.lift < (free.get(k)?.lift ?? 0)) free.set(k, w);
+  }
+  return [...sold, ...free.values()];
+}
+
+/** What waiting broadcasts do to a big Saturday's crowd, and whether one sold for it was kept to. */
+export function saturdayAir(waiting: readonly AirWaiting[] | undefined, week: number, card: readonly Billed[]): { lift: number; sold: 'kept' | 'lost' | null } {
+  const counts = countsOn(waiting, week, card);
+  return { lift: counts.reduce((a, w) => a + w.lift, 0), sold: counts.some((w) => w.kind === 'sold') ? 'kept' : waiting?.some((w) => w.kind === 'sold' && w.week === week) ? 'lost' : null };
+}
+
+/**
+ * What a broadcast leaves for a big Saturday: the match it sold for next week's, or the one somebody won free, which
+ * draws less at the next one within `WEEKS` in a town that saw it.
+ */
+export function airWaiting(x: AirSettled, i: { week: number; reach: Readonly<Record<string, number>>; saturdays?: readonly AddedSaturday[]; towns: readonly { readonly id: string }[] }): AirWaiting | null {
+  const { want } = x.sizes, { reason, show } = x.offer, { ROAD, BIG, WEEKS } = AIR.GIVEAWAY, pair = x.names as readonly [string, string];
+  if (!want || x.names.length !== 2) return null;
+  if (reason === 'show') {
+    const lift = want * signalOf(i.reach[show!.townId] ?? 0);
+    return show!.week > i.week && lift > 0 ? Object.freeze({ kind: 'sold' as const, pair, lift, from: i.week, week: show!.week }) : null;
+  }
+  if (x.option.form !== 'match') return null;
+  const ahead = Array.from({ length: WEEKS + 1 }, (_, k) => weekNights(calendarWeek(i.week + k, i.saturdays)).find((n) => n.card === 'big')).find(Boolean);
+  const signal = ahead ? signalOf(i.reach[i.towns[ahead.townIndex]?.id ?? ''] ?? 0) : 0;
+  // `want` is the road's cost, halved for a dirty win; the Saturday's is in the same proportion.
+  return signal > 0 ? Object.freeze({ kind: 'given' as const, pair, lift: (want / ROAD) * BIG * signal, from: i.week, week: i.week + WEEKS }) : null;
+}
+
+/** An earlier broadcast's row once the Saturday it was waiting for has come: the tickets it sold or cost there, or a promise nobody kept. */
+export function saturdayRow(row: EpisodeOffer, tickets: NonNullable<EpisodeOffer['tickets']> | 'lost'): EpisodeOffer {
+  if (tickets !== 'lost') return { ...row, tickets: { count: (row.tickets?.count ?? 0) + tickets.count, cents: cents((row.tickets?.cents ?? 0) + tickets.cents) } };
+  const { want: _w, ...did } = row.did;
+  return { ...row, did, lost: true };
 }
 
 /** The week's record of it, once everything it did is known. */

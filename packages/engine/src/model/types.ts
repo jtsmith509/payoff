@@ -585,10 +585,18 @@ export interface ShowRecord {
   readonly rent: Cents;
   /** Card slots in running order: position label and the two wrestlers. */
   readonly lineup: ReadonlyArray<{ readonly label: string; readonly wrestlers: readonly [string, string] }>;
+  /** The share more, or less, who wanted in because of a broadcast (I439). Absent: none. */
+  readonly air?: number;
 }
 
 /** One Saturday show in the office's record (the 0.54.0 review): its week, the price it charged and its house. */
-export interface SaturdayHouse { readonly week: number; readonly price: Cents; readonly attendance: number; readonly capacity: number }
+export interface SaturdayHouse {
+  readonly week: number; readonly price: Cents; readonly attendance: number; readonly capacity: number;
+  /** What the office added to the price for a broadcast that sold this Saturday (I439): the next one starts without it. */
+  readonly bump?: Cents;
+  /** The share more, or less, who wanted in because of a broadcast (I439). */
+  readonly air?: number;
+}
 
 /** One week of the promotion's books: its shows, total outflow and net, and each wrestler's pay. */
 export interface WeekRecord {

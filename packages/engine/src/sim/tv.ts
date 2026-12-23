@@ -141,6 +141,19 @@ export interface EpisodeOffer {
   readonly moment?: { readonly id: string; readonly answer: 'bold' | 'safe' };
 }
 
+/** What a broadcast leaves waiting for a big Saturday (I439). */
+export interface AirWaiting {
+  /** `sold`: a match promised for one Saturday. `given`: a match already seen free, which draws less there. */
+  readonly kind: 'sold' | 'given';
+  readonly pair: readonly [string, string];
+  /** A share more, or less, who want in that night. */
+  readonly lift: number;
+  /** The broadcast's own week. */
+  readonly from: number;
+  /** Sold: that Saturday's week. Given: the last week it can count. */
+  readonly week: number;
+}
+
 /** Everybody who went out on a broadcast. */
 export const castOf = (e: Episode): readonly string[] => (e.offer
   ? e.offer.missing !== undefined ? [] : e.offer.names
@@ -209,6 +222,8 @@ export interface Television {
   readonly presence?: TvPresenceState;
   /** A network's deal (D197): its stations, slot and guaranteed weeks. Absent: a local station's deal, which plays as before. */
   readonly network?: NetworkTerms;
+  /** What its broadcasts left waiting for the next big Saturday (I439), after the deal too. Absent: nothing. */
+  readonly waiting?: readonly AirWaiting[];
 }
 
 /** Recognition by wrestler id, then town id. */
@@ -703,7 +718,7 @@ export function offerFor(market: TvMarket, week: number, before?: Television, pr
   const from = week + OFFER.leadWeeks, decide = from + OFFER.decideAfter;
   const deal = openTelevision({ station: market.station, offered: week, from, review: from + OFFER.reviewAfter, decide, until: decide + SEASON_WEEKS, production: market.production, pilotFee: market.pilotFee, fee: market.fee });
   // What the signal made familiar before still fades from where it was.
-  const offer: Television = Object.freeze({ ...deal, status: 'offered' as const, rolling: true as const, recognition: before?.recognition ?? deal.recognition });
+  const offer: Television = Object.freeze({ ...deal, status: 'offered' as const, rolling: true as const, recognition: before?.recognition ?? deal.recognition, ...(before?.waiting ? { waiting: before.waiting } : {}) });
   // Under the Presence rules (D178 slice 2) the towns' exposure carries over too, fading from where it was.
   return presence ? withTvPresence(offer, before) : offer;
 }

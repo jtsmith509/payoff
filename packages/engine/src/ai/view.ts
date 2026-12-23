@@ -16,6 +16,7 @@ import { settledCost } from '../rel/settled';
 import { cooling } from '../rel/feuds';
 import { freshnessTable } from '../sim/stipulation';
 import { presenceRead, type PresenceRead } from '../sim/presence';
+import type { Television } from '../sim/tv';
 
 /**
  * AI views (brief §3.9): what each AI may see. Its own estimates (spec §1.6),
@@ -153,6 +154,8 @@ export interface BookerView {
   /** The broadcast's offers (I439), with a deal: the office's read of each face on the air, and how far off (0–1) its read of their Talk could be. */
   readonly presence?: Readonly<Record<string, PresenceRead>>;
   readonly talkDoubt?: Readonly<Record<string, number>>;
+  /** The two a broadcast sold this week's big Saturday on (I439): he puts them in its main event. */
+  readonly sold?: readonly [string, string];
   /** The Saturdays a scenario added to the calendar (D192): the booker plans around them. */
   readonly saturdays?: readonly AddedSaturday[];
   /**
@@ -244,6 +247,8 @@ export interface OwnerView {
   readonly saturdayTown?: string;
   /** That town's last two Saturdays, oldest first, from the office's record (the 0.54.0 review). */
   readonly saturdayHouses?: readonly SaturdayHouse[];
+  /** The share more who want in this week's big Saturday since a broadcast sold it (I439), if the two it named meet there. */
+  readonly sold?: number;
 }
 
 const GRADES = ['physicality', 'storytelling', 'persona', 'face', 'heel'] as const;
@@ -300,11 +305,15 @@ export function bookerViewOf(world: World, c: Constants): BookerView | null {
 }
 
 /** The broadcast's part of the booker's view (I439): empty without its rules or a deal. `seen`: how much of them the booker has seen. */
-export function airView(world: World, ids: readonly string[], seen: (id: string) => number): Pick<BookerView, 'presence' | 'talkDoubt'> {
+export function airView(world: World, ids: readonly string[], seen: (id: string) => number): Pick<BookerView, 'presence' | 'talkDoubt' | 'sold'> {
   if (!world.tvRules || !world.tv) return {};
+  const sold = soldFor(world.tv, world.week + 1);
   const skill = (world.promotion?.staff.booker.grades.talentEvaluation ?? 0) / 100, reads = ids.flatMap((id) => { const r = presenceRead(world, id); return r ? [[id, r] as const] : []; });
-  return { presence: Object.freeze(Object.fromEntries(reads)), talkDoubt: Object.freeze(Object.fromEntries(ids.map((id) => [id, estimateSigma(skill, seen(id)) / 100]))) };
+  return { presence: Object.freeze(Object.fromEntries(reads)), talkDoubt: Object.freeze(Object.fromEntries(ids.map((id) => [id, estimateSigma(skill, seen(id)) / 100]))), ...(sold ? { sold } : {}) };
 }
+
+/** The two a broadcast sold a week's big Saturday on (I439). */
+export const soldFor = (tv: Pick<Television, 'waiting'> | undefined, week: number): readonly [string, string] | undefined => tv?.waiting?.find((w) => w.kind === 'sold' && w.week === week)?.pair;
 
 /** The finishes rules' part of the booker's view (D207): empty without them. */
 export function finishesView(world: Pick<World, 'finishes' | 'identity' | 'promotion'>, week: number): Pick<BookerView, 'finishes' | 'seed' | 'stipFresh'> {
