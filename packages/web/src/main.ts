@@ -5,6 +5,7 @@
  */
 import { SLOT_TITLES, slotTitle, q4, dollars, cashFigure, price, countRange, grade, starText, FINISH_WORDS, worded, Cap, whenText, whenFile, cellText, domId, airName, score2, saturdayWords, quarterStars, cents2, cardLabel, billingOf, taglineOf, posterDate, slotName, countWord, listNames, pointsText, airedFinish, nightId } from './screens/formatters';
 import { bookFeudNow, openFeudBout, openPlan, type Build, type Builds, type FeudAsk, type FeudPage } from './screens/feud-actions';
+import { weekList, type WeekSource } from './week-list';
 import { basics, finishLesson, later as situations, officeLesson, reviewLesson, tipsFor, type Tip } from './coaching';
 import { dealFiles, readChoices, type FileChoices } from './biography';
 import { downloadPoster } from './poster';
@@ -62,6 +63,7 @@ import { planFlash, type FlashPlan } from './flash-plan';
 import { planShow } from './show-plan';
 import { playShow, type PlayOpts } from './show-play';
 import { browserSwitch } from './browser-switch';
+import { readingSettings } from './reading';
 import { SOUND_SETTING_TEXT, firstForWeek, makeMixer, playDesk, sound, soundBase, type Mixer } from './show-sound';
 import { introBase, introDue, readIntroIndex } from './intro';
 import { mountIntro } from './intro-view';
@@ -69,6 +71,7 @@ import { guardedPlay, guardedShow, showDue } from './show-after';
 import { poseFiles } from './ringside-poses';
 import { drawPainting } from './finish-draw';
 import { anyFailed, finishBase, loadFinishImages, readyFinishImages, wholeDrawings, loadedImages, loadImages, prefetch, retryFailed } from './finish-load';
+import streetIndex from '../art/streets/derived/index.json';
 import { NEW_GAME_SCENES, readSceneData } from './scenes';
 import { sceneLoader } from './scene-load';
 import { admissionText, coverNeed, saturdayForecast } from './saturday';
@@ -136,6 +139,7 @@ import { interviewLine, airedBouts, airNote, airSlot, renewalLine, trialLine, ch
 import { airedCell, episodeParts as partsOf, outlookRange } from './episode-parts';
 import { audienceComparison, recapNotes, stationTerms } from './recap-notes';
 import { signedFixed } from './signed';
+import { compareHouses } from './card-advice';
 import { sortShown, TALENT_SORT_DEFAULTS, viewSort, type ViewSort } from './list-sort';
 import { plainName } from './plain-name';
 import { faceLine, faceProgress, markPct, knownTier } from './face-goal';
@@ -1005,7 +1009,10 @@ function crowdRange(x: { low: number; mid: number; high: number }): string {
  * price, scaled by how much this card should draw against the booker's by his estimates (`drawFactor`). Crowd only,
  * no money (D127 G2). On Hard, words: a bigger draw, a smaller one, or about the same.
  */
-function cardCrowdLine(d: CardsDecision, mine: Card): string { return cardCrowd(d, mine).line; }
+function cardCrowdLine(d: CardsDecision, mine: Card): HTMLElement {
+  const { line, summary } = cardCrowd(d, mine);
+  return summary ? h('details', { class: 'house-comparison' }, h('summary', {}, summary), h('p', {}, line)) : h('span', {}, line);
+}
 /** The loop card's crowd a night as `cardCrowd` shows it (BACKLOG 78), in figures; null on Hard or with no forecast. */
 function cardCrowdFigures(d: CardsDecision, mine: Card): { lo: number; hi: number } | null {
   const ov = lastOwnerView && lastOwnerView.calendar.week === d.view.calendar.week ? lastOwnerView : null;
@@ -1043,7 +1050,7 @@ function shownCrowd(x: { same: boolean; fMine: ReturnType<typeof priceForecast>;
  * The same, twice (D183): `line` the whole statement for the card's Forecast details, `short` the figure for the card's
  * one summary line (" · 8,500–9,226 expected"), empty when there's nothing to say.
  */
-function cardCrowd(d: CardsDecision, mine: Card): { line: string; short: string } {
+function cardCrowd(d: CardsDecision, mine: Card): { line: string; short: string; summary?: string } {
   const none = { line: '', short: '' };
   const x = cardForecasts(d, mine);
   if (!x) return none;
@@ -1062,11 +1069,20 @@ function cardCrowd(d: CardsDecision, mine: Card): { line: string; short: string 
   // the comparison between two cards holds either way, the range itself only as far as that does (Codex R8).
   const basis = ' Ranges are based on recent weeks\' cards.';
   if (sc.alike) {
-    return { line: `Expected crowd with this card: about ${crowdRange(fBase.crowd)} on the loop${same ? '' : ', the same draw as the booker\'s card'}.${basis}`, short: ` · ${crowdRange(fBase.crowd)} expected` };
+    return { line: `Expected crowd with this card: about ${crowdRange(fBase.crowd)} on the loop${same ? '' : ', the same draw as the booker\'s card'}.${basis}`, short: ` · ${crowdRange(fBase.crowd)} expected`,
+      ...(same ? {} : { summary: 'Both cards should draw about the same crowd.' }) };
   }
   const diff = pct === 0 ? 'about the same' : `${pct > 0 ? '+' : '−'}${Math.abs(pct)}%`;
-  return { line: `Expected crowd with this card: about ${crowdRange(fMine.crowd)} on the loop, against ${crowdRange(fBase.crowd)} with the booker's (${diff}).${basis}`,
-    short: ` · ${crowdRange(fMine.crowd)} expected (${pct === 0 ? 'about the same as his card' : `${diff} on his card`})` };
+  const shown = (crowd: typeof fMine.crowd) => {
+    const [low, high] = level() === 'easy' ? easyBand(crowd) : [Math.round(crowd.low), Math.round(crowd.high)];
+    return { low, mid: crowd.mid, high };
+  };
+  const call = compareHouses(shown(fMine.crowd), shown(fBase.crowd));
+  const summary = call === 'close' ? 'Both cards should draw about the same crowd.'
+    : call === 'overlap' ? 'The two crowd forecasts overlap.'
+    : call === 'higher' ? 'Your card should draw more.' : 'The booker’s card should draw more.';
+  return { summary, line: `Expected crowd with this card: about ${crowdRange(fMine.crowd)} on the loop, against ${crowdRange(fBase.crowd)} with the booker's (${diff}).${basis}`,
+    short: ` · ${crowdRange(fMine.crowd)} expected` };
 }
 /**
  * The road week's crowd as `cardCrowd` prints it, in figures (Easy's central range, Normal's office range), and the
@@ -1770,7 +1786,11 @@ function lastSaveLine(): string {
 
 function saveIndicator(): HTMLElement {
   const state = localSave?.state;
-  const label = state === 'failed' ? 'Save failed' : state === 'saving' ? 'Saving' : state === 'unsaved' ? 'Unsaved' : 'Saved';
+  let label = state === 'failed' ? 'Save failed' : state === 'saving' ? 'Saving' : state === 'unsaved' ? 'Unsaved' : 'Saved';
+  if ((state === 'saved' || state === 'unchanged') && game?.reports.length && savedWeek === game.world.week) {
+    const { week, stage } = infoOf(game);
+    if (week && stage) label = `Week ${week} saved · ${stage === 'At the Office' ? 'at the Office' : stage}`;
+  }
   return h('span', { class: 'tb-when', id: 'save-state', tabindex: -1, title: lastSaveLine(), 'data-saved-at': localSave?.confirmed?.savedAt }, label);
 }
 
@@ -2274,6 +2294,11 @@ function resume(saved: Save & { dropped?: Dropped }): void {
 /** A new campaign starts with no views, names or estimates from the last one (I114). */
 function resetViews(): void {
   cardHistory.clear();
+  rosterPlace = null;
+  talentSelected = null;
+  talentOpen = false;
+  openTowns.clear();
+  bookNights.clear();
   viewNames.clear();
   closeBrowse = false;
   // A paper reopened in one run doesn't open in the next (Codex R12).
@@ -2316,9 +2341,9 @@ function openFile(tab: View | 'calendar' | 'talent', towns: readonly string[] = 
   booksTowns = view === 'books' && towns.length ? [...new Set(towns)] : null;
   // Reopening the Books puts the long lists' town and station back to All and their length back to 10 (Version 228).
   if (view === 'books') ledgerView.clear();
-  openTowns.clear();
   dialogFor = null;
   render();
+  if (view === 'roster' && restoreRosterPlace()) return;
   window.scrollTo({ top: 0 });
   // Opened for some towns (I207), the Books land on their recent visits; otherwise on the tab.
   const at = booksTowns ? document.getElementById('books-visits') : null;
@@ -3452,7 +3477,7 @@ function renderScreen(): void {
   const draftFile = screen === 'draft' && dialogFor?.kind === 'wrestler' ? drafting : null;
   if (dialogFor && (draftFile || (game && (screen === 'play' || screen === 'end')))) {
     const back = dialogFor.kind === 'order' || dialogFor.kind === 'week' || dialogFor.kind === 'wrestler' || dialogFor.kind === 'show' || dialogFor.kind === 'pay' || dialogFor.kind === 'bout' || isWorldCard(dialogFor) ? dialogFor.back : undefined;
-    const nightBack = dialogFor.kind === 'week' && dialogFor.night && back;
+    const nightBack = dialogFor.kind === 'week' && (dialogFor.night || view === 'books') && back;
     const file = dialogFor.kind === 'wrestler' ? dialogFor : null, show = dialogFor.kind === 'show' ? dialogFor : null, world = isWorldCard(dialogFor) ? dialogFor : null, pay = dialogFor.kind === 'pay' ? dialogFor : null;
     const dlg = h('dialog', { class: file ? 'file-dialog talent-file' : show ? 'file-dialog show-file' : pay ? 'file-dialog show-file pay-file' : world ? `file-dialog talent-file world-card wc-${world.kind}` : 'file-dialog', id: 'file-dialog', 'aria-labelledby': 'dialog-title', onclose: () => {
       dialogFor = null;
@@ -3475,7 +3500,7 @@ function renderScreen(): void {
       }
     } },
       file || show || world || pay ? h('div', { class: 'tf-tabs' }, h('span', { class: 'tf-tab label', id: 'card-tab' }, `${draftFile ? promotionProfile(null).shortName : profile().shortName} · ${show ? 'Show File' : world ? WORLD_TABS[world.kind] : pay ? 'Pay Envelope' : 'Talent File'}`),
-        h('button', { class: 'tf-close', id: 'dialog-close', onclick: () => (document.getElementById('file-dialog') as HTMLDialogElement).close() }, ic('close', 18), 'Close')) :
+        h('button', { class: 'tf-close', id: 'dialog-close', onclick: () => (document.getElementById('file-dialog') as HTMLDialogElement).close() }, ic('close', 18), 'Close', file ? h('kbd', { 'aria-hidden': 'true' }, 'Esc') : null)) :
       h('div', { class: nightBack ? 'row books-return' : 'row', style: 'justify-content: space-between' }, h('span', { class: 'label' }, dialogFor.kind === 'order' ? 'Private booking sheet' : dialogFor.kind === 'save' ? 'Your saves' : dialogFor.kind === 'detour' ? 'The First Champion' : dialogFor.kind === 'plan' ? 'Your plans' : dialogFor.kind === 'bout' ? 'Bout record' : 'Your books'),
         h('button', { class: 'ghost', id: 'dialog-close', onclick: () => (document.getElementById('file-dialog') as HTMLDialogElement).close() }, nightBack ? [ic('back', 14), 'Back to the Books'] : dialogFor.kind === 'bout' && dialogFor.back?.startsWith('open-bout') ? 'Back to the results' : 'Close')),
       dialogFor.kind === 'order' ? saturdayOrder() : dialogFor.kind === 'save' ? saveAsDialog() : dialogFor.kind === 'detour' ? detourDialog() : dialogFor.kind === 'plan' ? planDialog(dialogFor.who) : dialogFor.kind === 'wrestler' ? wrestlerFile(dialogFor.id, draftFile) : dialogFor.kind === 'show' ? showFile(dialogFor.week) : dialogFor.kind === 'pay' ? payFile(dialogFor.id, dialogFor.week) : world ? worldCard(world) : dialogFor.kind === 'week' ? weekFile(dialogFor.week) : dialogFor.kind === 'bout' ? boutFile(dialogFor.week, dialogFor.id, dialogFor.day) : null) as HTMLDialogElement;
@@ -3492,10 +3517,10 @@ function renderScreen(): void {
     if (dialogFocus) { document.getElementById(dialogFocus)?.focus(); dialogFocus = null; }
     // A talent file opens on its heading, so nothing on the sheet is outlined before it's read (I201).
     else if (file || show || world || pay || dialogFor.kind === 'order') document.getElementById('dialog-title')?.focus();
-    if (dialogFor.kind === 'week' && dialogFor.night) {
+    if (dialogFor.kind === 'week') {
       const head = dlg.querySelector<HTMLElement>('.books-return');
       if (head) dlg.style.scrollPaddingTop = `${head.offsetHeight + 8}px`;
-      const n = document.getElementById(`past-${dialogFor.week}-${dialogFor.night}`) as HTMLDetailsElement | null;
+      const n = dialogFor.night && document.getElementById(`past-${dialogFor.week}-${dialogFor.night}`) as HTMLDetailsElement | null;
       if (n) { n.open = true; n.scrollIntoView({ block: 'start' }); n.querySelector('summary')?.focus({ preventScroll: true }); n.classList.add('flash'); }
     }
     return;
@@ -3625,6 +3650,7 @@ function titleScreen(): HTMLElement[] {
     // Beta testers' playtests and replies stay below the title.
     beta.length ? h('div', { class: 'title-beta' }, beta) : null)];
 }
+const reading = readingSettings();
 const SETTINGS_TABS: readonly (readonly [SettingsTab, string])[] = [['options', 'Options'], ['about', 'About'], ['credits', 'Credits'], ['feedback', 'Feedback']];
 /**
  * Settings (BACKLOG 94 pass 1), in the title's navy: tabs down the side (a row across the top on a phone) as a real tablist,
@@ -3650,10 +3676,11 @@ function settingsScreen(): HTMLElement[] {
       showAudio?.mixer.mute(!on);
     }),
     sw('motion-toggle', 'Motion', motionOn(), motionOn() ? 'Scenes play once, then hold still.' : 'Scenes are drawn still.', () => setMotion(!motionOn())),
+    ...reading.rows(id => { focusAfter = id; render(); }),
     sw('tips-toggle', 'Later tips', !!tipsOn, 'Show short explanations after the first week. Dismissed tips stay in the lesson book.', () => setTips(!tipsOn)),
     detailsBox('guide-library', 'Lesson book', [...Object.values(basics), ...Object.values(situations)].map(([title, text]) =>
       h('div', {}, h('h4', {}, title), h('p', {}, text)))),
-    h('p', { class: 'note', role: 'status' }, temporaryTips || sound.temporary() || motion.temporary() ? 'Changes last until you reload.' : 'Saved in this browser.')]
+    h('p', { class: 'note', role: 'status' }, temporaryTips || reading.temporary() || sound.temporary() || motion.temporary() ? 'Changes last until you reload.' : 'Saved in this browser.')]
     : settingsTab === 'about' ? [h('div', { class: 'title-foot', id: 'title-foot' },
       h('p', { class: 'num', id: 'build-stamp' }, `Build ${BUILD_STAMP}`),
       h('p', { id: 'privacy-note' }, betaMe
@@ -3919,6 +3946,8 @@ function loadScreen(): HTMLElement[] {
   const backups = full.filter((r) => r.kind === 'backup').map((r) => r.id);
   const statusText = (i: SaveInfo, parsed: unknown): string | null => i.status === 'ok' ? null : i.status === 'rebuild' ? `Made on version ${i.engine}: loading rebuilds it on this version by replaying your decisions, so results may differ.` : i.status === 'old' ? oldSaveText(i) : i.status === 'newer' ? `Made by a newer version (${i.engine ?? 'unknown'}). Open it there.` : i.status === 'dev' ? `A development save of the mixed divisions: it plays only in the development setup (open the page with ?mixed). You can still export it.` : i.status === 'redraft' ? `Played under the first mixed rules, when bouts could cross divisions, so it can't be continued. ${draftedOf(parsed) ? 'Restart it from the same draft, or export it.' : 'You can still export it.'}` : `It's damaged: ${i.reason ?? 'unreadable'}.`;
   const shortStatus = (i: SaveInfo): string | null => i.status === 'ok' ? null : i.status === 'rebuild' ? 'Rebuilds when loaded' : i.status === 'newer' ? 'Made by a newer version' : i.status === 'damaged' ? 'Damaged' : 'Can\'t be continued here';
+  const importSave = () => h('label', { class: 'button-like import-label' }, 'Import save…',
+    h('input', { type: 'file', id: 'import-file', accept: '.json,application/json', class: 'sr', onchange: importFile }));
   const poster = (r: typeof full[number]): HTMLElement => {
     const i = r.info, p = infoParts(i), prof = promotionProfile((r.parsed as { world?: World } | null)?.world?.promotion);
     const what = `${r.label}, ${[p.promotion, p.scenario, whenText(i)].filter(Boolean).join(', ')}`;
@@ -3952,7 +3981,8 @@ function loadScreen(): HTMLElement[] {
           i.status === 'redraft' && i.territory !== null && draftedOf(r.parsed) ? h('button', { class: 'primary', id: `redraft-${r.id}`, 'aria-label': `Restart from the same draft: ${what}`, onclick: () => { setup.difficulty = i.difficulty; setup.seedText = String(i.territory); if (i.scenarioId && scenarioDef(i.scenarioId)) setup.scenarioId = i.scenarioId; newGame(i.territory!, draftedOf(r.parsed)!, rulesOf((r.parsed as { world?: World }).world)); } }, 'Restart from the same draft') : null),
         // The save's own business (BACKLOG 94): its file, and Delete, which asks first.
         h('div', { class: 'sp-file' },
-          h('button', { class: 'link', id: `export-${r.id}`, 'aria-label': `Export: ${what}`, onclick: (e: Event) => runExport(e.currentTarget as HTMLButtonElement, withName(r.text, r.kind === 'slot' ? r.label : null), fileName(i, r.kind === 'slot' ? r.label : null), (m) => { loadNotice = m; render(); }) }, i.status === 'old' ? 'Export original' : 'Export to a file'),
+          h('button', { class: 'link', id: `export-${r.id}`, 'aria-label': `Export: ${what}`, onclick: (e: Event) => runExport(e.currentTarget as HTMLButtonElement, withName(r.text, r.kind === 'slot' ? r.label : null), fileName(i, r.kind === 'slot' ? r.label : null), (m) => { loadNotice = m; render(); }) }, i.status === 'old' ? 'Export original' : 'Export save'),
+          importSave(),
           r.kind !== 'auto' && loadDeleting !== r.id ? h('button', { class: 'link', id: `delete-${r.id}`, 'aria-label': `Delete: ${what}`, onclick: () => { loadDeleting = r.id; focusAfter = `delete-confirm-${r.id}`; render(); } }, 'Delete…') : null),
         loadDeleting === r.id ? h('div', { class: 'sp-confirm', role: 'alert' },
           h('p', {}, `Delete “${r.label}”? It can't be brought back.`),
@@ -3963,12 +3993,12 @@ function loadScreen(): HTMLElement[] {
         h('p', { class: 'note', id: 'save-contents' }, 'The file holds the whole game, including wrestlers\' true ratings your office can\'t see.')));
   };
   const row = (r: typeof full[number]): HTMLElement => {
-    const on = r.id === picked?.id, i = r.info;
+    const on = r.id === picked?.id, i = r.info, details = infoParts(i);
     return h('li', { class: `save-row ${i.status}${on ? ' picked' : ''}`, id: `slot-${r.id}`, role: 'listitem' },
       h('button', { class: 'save-pick', id: `pick-${r.id}`, ...(on ? { 'aria-current': 'true' } : {}), onclick: () => { loadPick = r.id; loadDeleting = null; focusAfter = `pick-${r.id}`; render(); } },
+        h('span', { class: 'save-week' }, [details.promotion, details.scenario, details.when ?? 'Week unknown', details.stage].filter(Boolean).join(' · ')),
         h('span', { class: 'save-top' }, h('b', {}, r.label), h('span', { class: 'save-played' }, playedWhen(r.savedAt, now))),
-        h('span', { class: 'save-week' }, whenText(i) ?? 'Week unknown'),
-        h('span', { class: 'save-step' }, shortStatus(i) ?? (i.finished && i.scenarioId === PROMOTION.id ? i.stage : null) ?? (r.kind === 'promo' && begunOf(r.parsed) ? `begun ${begunOf(r.parsed)}` : null) ?? (i.finished ? 'Season finished' : null) ?? i.stage ?? infoParts(i).scenario)),
+        h('span', { class: 'save-step' }, shortStatus(i) ?? (r.kind === 'promo' && begunOf(r.parsed) ? `begun ${begunOf(r.parsed)}` : null) ?? (i.finished && !i.stage ? 'Season finished' : null))),
       on ? poster(r) : null);
   };
   const byId = new Map(full.map((r) => [r.id, r]));
@@ -3993,8 +4023,7 @@ function loadScreen(): HTMLElement[] {
     full.length ? h('ul', { class: 'save-list', id: 'slot-list', role: 'list', 'aria-label': 'Saved games', style: `--rows: ${items.length}` }, items)
       : h('p', { class: 'note' }, 'No saved games yet. Import one from a file, or start a New Game.'),
     h('div', { class: 'load-foot' },
-      // The file input sits inside its label, so the label shows keyboard focus (Codex, I141).
-      h('label', { class: 'button-like import-label' }, 'Import a save file…', h('input', { type: 'file', id: 'import-file', accept: '.json,application/json', class: 'sr', onchange: importFile })),
+      picked ? null : importSave(),
       h('button', { id: 'export-progress', onclick: (e: Event) => runExport(e.currentTarget as HTMLButtonElement, JSON.stringify(winsNow()), 'payoff-progress.json', (m) => { loadNotice = m; render(); }) }, 'Export progress'),
       h('div', { class: 'load-local' },
         h('p', { class: 'note', id: 'load-local' }, 'Saves are stored in this browser. Export one to keep it safe or to move it to another browser.'),
@@ -5412,6 +5441,98 @@ function runNext(a: NextAction): void {
   if (c) { openCallCard(c, a.id); return; }
   toStepDesk();
 }
+/** A visit from the week list reads the answer in place. Only the existing Change buttons take answers back. */
+function visitWeekLine(s: WeekSource): void {
+  if (s.kind === 'office') { openFile('office'); return; }
+  if (s.kind === 'letter') { openLetter(s.key); return; }
+  if (s.kind === 'plans') {
+    if (activePlans(game!.plans ?? [], game!.world.week + 1).length) openPanel('plans', 'week-list-summary');
+    else openFile('feuds');
+    return;
+  }
+  if (s.kind === 'feuds') { openFile('calendar'); return; }
+  if (s.kind === 'town') {
+    const id = namedTown() ?? winOverNow(game!.world).town;
+    if (id) openWorldCard({ kind: 'venue', townId: id, back: 'week-list-summary' });
+    else openFile('circuit');
+    return;
+  }
+  if (s.kind !== 'bout' && s.kind !== 'promo') return;
+  const { which, id } = s;
+  if (game!.answers.cards) {
+    toCardControl(which, () => {
+      const bill = document.getElementById('approved-' + which);
+      return (id && bill?.querySelector<HTMLElement>(`[data-${s.kind}="${CSS.escape(id)}"]`)) || bill;
+    });
+    return;
+  }
+  const key = s.kind === 'promo' && id ? 'promo:' + id : id;
+  openRow = key ? { which, key } : null;
+  rowChange = null;
+  toCardControl(which, () => document.getElementById(key ? rowButtonId(which, key) : which + '-card'));
+}
+
+// Ready no longer holds the booker's original promo rows. Recover those once per submission, never run the shows.
+const submittedBase = new WeakMap<WeekCards, WeekCards>();
+function pendingWeek(cards: WeekCards) {
+  const g = game!, w = g.world, wk = w.week + 1, o = g.answers.owner!, promotion = w.promotion!;
+  const ov = lastOwnerView?.calendar.week === wk ? lastOwnerView : null;
+  let proposal = step?.kind === 'decision' && step.decision.kind === 'cards' ? step.decision.proposal : submittedBase.get(cards);
+  if (!proposal && g.answers.cards) {
+    proposal = reviewBooking(w, g.answers, C)?.proposal;
+    if (proposal) submittedBase.set(cards, proposal);
+  }
+  const road = loopTowns(calendarOf(w, wk));
+  const prices = [{ where: road.map(townNameOf).join(', ') || 'Road', before: promotion.ticketPrice as number,
+    after: o.ticketPrice as number, towns: road.length, staff: g.officeAuto === wk && !pricesAnswer()?.changed }];
+  const sat = nextSaturday();
+  if (sat && (sat.week === wk || o.saturdayPrice !== undefined && o.saturdayPrice !== promotion.saturdayPrice)) {
+    prices.push({ where: `${sat.town.name} · ${nightLabel(sat.week, 'Sat')}`,
+      before: satPriceOf(undefined, promotion), after: satPriceOf(o, promotion), towns: Number(sat.week === wk), staff: o.saturdayBy === 'office' });
+  }
+  const town = (id?: string | null) => id ? townNameOf(id) : 'nobody';
+  const previous = g.log?.findLast(e => e.plans)?.plans ?? [];
+  const settled = new Set(g.plans?.filter(p => p.result).map(p => p.id));
+  const budget = o.eventBudget, delta = o.eventBudgetChange;
+  return weekList({
+    answers: g.answers, prices, name: nameOf, booker: Cap(bookerName()), cards, proposal,
+    mine: (m, base, which) => bookingCredit(m, base, which) !== 'booker',
+    result: m => plannedWords(m) ?? `${nameOf(m.plannedWinner)} wins ${FINISH_WORDS[m.finish] ?? m.finish}`,
+    term: PAYROLL[w.economy?.version ?? 1].TERM, points: pointsText, pool: ov?.pool ?? [],
+    deals: (ov?.roster ?? []).map(r => ({ id: r.id, deal: r.deal, old: w.wrestlers[r.id]?.deal })),
+    station: w.tv?.station.name,
+    office: [
+      ...(o.turns ?? []).map(id => `Turn ${nameOf(id)}`), ...(o.raises ?? []).map(id => `Raise ${nameOf(id)}’s pay`),
+      budget ? `December · ${dollars(budget.production)} production · ${dollars(budget.promotion)} promotion` : null,
+      delta ? `December · ${signedDollars(delta.production)} production · ${signedDollars(delta.promotion)} promotion` : null,
+      o.commission ? `Announce the ${o.commission.name} · ${showName(o.commission.crowning)}` : null,
+      visitorWords(o.visitor), bidsWords(o.bids),
+    ],
+    previous: activePlans(previous, wk).filter(p => !settled.has(p.id)), plans: activePlans(g.plans ?? [], wk),
+    plan: p => planText(p, { name: nameOf }, week => calendarWeek(week).isTentpole ? classic() : nightLabel(week, 'Sat')),
+    town: w.townRules ? { before: town(g.log?.findLast(e => e.winOver)?.winOver?.town), now: town(winOverNow(w).town),
+      ...(g.winOverNext ? { next: town(g.winOverNext.town) } : {}) } : undefined,
+  });
+}
+
+/** Share the frame's existing slot with Saturday, including when just the frame redraws after a minutes edit. */
+function weekReviewControls(week: NextAction | null): HTMLElement | null {
+  const saturday = saturdayReview(week);
+  if (week?.act !== 'approve' && week?.act !== 'run') return saturday;
+  const cards = weekCardsNow();
+  if (!cards || !game?.answers.owner || !game.world.promotion) return saturday;
+  const { rows, summary, staff } = pendingWeek(cards);
+  const compact = rows.length > 0 && summary.length > 50 ? `This week: ${rows.length} changes` : summary;
+  const fold = rows.length ? h('details', { id: 'week-list' },
+    h('summary', { id: 'week-list-summary', 'aria-label': summary }, compact),
+    h('div', { class: 'week-lines' },
+      compact !== summary ? h('strong', {}, summary) : null,
+      rows.map(({ source, text }, i) => h('button', { type: 'button', id: 'week-line-' + i, 'data-source': source.kind,
+        onclick: () => visitWeekLine(source) }, text)), h('p', {}, staff)))
+    : h('span', { id: 'week-unchanged' }, summary);
+  return h('div', { class: 'week-reviews' }, fold, saturday);
+}
+
 /** The optional private order belongs beside the shared approval, including on Home after a fill. */
 function saturdayReview(week: NextAction | null): HTMLElement | null {
   if (week?.act !== 'approve' && week?.act !== 'run') return null;
@@ -5556,7 +5677,7 @@ function frameProps(): FrameProps {
     frame: finale ? { ...fm, tabsHidden: true } : fm,
     brand: frameBrand(),
     week,
-    order: saturdayReview(week),
+    order: weekReviewControls(week),
     onWeek: () => { if (week) runNext(week); },
     onTab: (v) => openFile(v),
     onGoals: scorecard() ? undefined : opener => {
@@ -7099,7 +7220,7 @@ function feudsBoard(): HTMLElement {
         cell: statusCol },
       ...(noClassic() ? [] : [{ key: 'december', cls: 'fb-detail', label: 'December', title: 'Fresh or stale at the Classic, for a feud eligible by then', cell: (x: BoardRow) => ((d) => (d ? h('span', { class: `fresh ${d[1]}` }, d[0]) : h('span', { class: 'note' }, '—')))(x.kind === 'run' ? decemberWords(x.r) : null) }]),
       { key: 'last', cls: 'fb-detail', label: 'Last result', sort: (x, y) => (run(x)?.last?.stars ?? -1) - (run(y)?.last?.stars ?? -1), cell: (x) => (x.kind === 'run' && x.r.last ? h('span', { class: 'cell-stack', title: x.r.last.text }, h('span', { class: 'stars' }, starText(x.r.last.stars)), h('span', { class: 'note' }, x.r.last.short)) : h('span', { class: 'note' }, '—')) },
-      { key: 'slot', label: 'This week', cell: (x) => (x.kind === 'ended' ? h('span', { class: 'note' }, '—') : h('span', { class: slotsThisWeek().has(x.key) ? '' : 'note' }, slotText(x))) },
+      { key: 'slot', label: 'This week', sort: (x, y) => Number(slotsThisWeek().has(x.key)) - Number(slotsThisWeek().has(y.key)), cell: (x) => (x.kind === 'ended' ? h('span', { class: 'note' }, '—') : h('span', { class: slotsThisWeek().has(x.key) ? '' : 'note' }, slotText(x))) },
       { key: 'act', label: '', cls: 'pin-act', cell: (x) => (x.kind === 'ended' ? null : feudActCell(x)) },
     ], {
       fitTable: fitFeudPairs, sort: 'heat', caption: 'Feuds', empty: 'No feuds match.', noMatch: 'No feud matches this search or these filters.',
@@ -8332,6 +8453,11 @@ function simTable<T>(id: string, rows: readonly T[], allCols: ReadonlyArray<SimC
   const choices = phone ? sortChoices(rowsCols) : [];
   const sortSel = phone ? h('select', { id: `${id}-sort`, 'aria-label': 'Sort by', onchange: (e: Event) => setSort({ sort: (e.target as HTMLSelectElement).value, dir: -1 }) }, choices.map((c) => h('option', { value: c.key }, c.name))) as HTMLSelectElement : null;
   const sortDir = phone ? h('button', { class: 'ghost', id: `${id}-sort-dir`, 'aria-label': 'Reverse the order', onclick: () => { const a = activeSort(rowsCols); setSort({ sort: a.sort, dir: a.dir === 1 ? -1 : 1 }); } }) : null;
+  const foldSort = id === 'feuds-board';
+  const filterName = (keys: string[]) => {
+    const text = filtersLabel(st.on, keys);
+    return foldSort && viewOf(st) === 'rows' ? 'Sort and ' + text.toLowerCase() : text;
+  };
   const sortBox = phone ? h('span', { class: 'sim-sort row' }, sortSel, sortDir) : null;
   const viewBtn = (v: BoardView, label: string) => h('button', { class: 'chip', id: `${id}-view-${v}`, onclick: () => { st.view = v; keepListState(id); draw(); } }, label);
   const views = phone && !phone.noCompare ? [viewBtn('rows', 'Rows'), viewBtn('compare', 'Compare')] : [];
@@ -8377,7 +8503,7 @@ function simTable<T>(id: string, rows: readonly T[], allCols: ReadonlyArray<SimC
       if (col) sortSel!.value = col.key;
       sortDir!.textContent = dir === 1 ? '↑' : '↓';
     }
-    if (filterParts) { filterParts.btn.textContent = filtersLabel(st.on, filterParts.keys); filterParts.clear.hidden = !st.on.some((k) => filterParts!.keys.includes(k)); }
+    if (filterParts) { filterParts.btn.textContent = filterName(filterParts.keys); filterParts.clear.hidden = !st.on.some((k) => filterParts!.keys.includes(k)); }
     const shown = rows.filter((r) => (!opts.only || !opts.only.test(r) || st.on.includes(opts.only.key)) && [...groups.values()].every((g) => g.some((f) => f.test(r))) && (!q || !opts.search || opts.search(r).toLowerCase().includes(q)));
     if (sel !== null && opts.select && !shown.some((r) => opts.select!.key(r) === sel)) { sel = null; opts.select.hidden?.(); }
     if (col?.sort) sortShown(shown, col.sort, dir, col.missing ?? (() => false), opts.tie ?? (() => ''));
@@ -8439,15 +8565,15 @@ function simTable<T>(id: string, rows: readonly T[], allCols: ReadonlyArray<SimC
     const btn = h('button', { class: 'secondary sim-filters-btn', id: `${id}-filters`, 'aria-expanded': String(!shut), 'aria-controls': `${id}-filter-panel`, onclick: () => {
       const open = panel.hasAttribute('hidden');
       panel.hidden = !open; btn.setAttribute('aria-expanded', String(open)); filtersOpen.set(id, open);
-    } }, filtersLabel(st.on, keys));
+    } }, filterName(keys));
     const clear = h('button', { class: 'ghost', id: `${id}-filters-clear`, onclick: clearFilters, hidden: !st.on.some((k) => keys.includes(k)) }, 'Clear filters');
-    const panel: HTMLElement = h('div', { class: 'row sim-filter-panel', id: `${id}-filter-panel`, role: 'group', 'aria-label': 'Filters', hidden: shut }, chips, clear);
+    const panel: HTMLElement = h('div', { class: 'row sim-filter-panel', id: `${id}-filter-panel`, role: 'group', 'aria-label': foldSort ? 'Sort and filters' : 'Filters', hidden: shut }, foldSort ? sortBox : null, chips, clear);
     // Escape anywhere in the tools (the chips, Clear filters, the button itself) closes an open panel, and only the panel.
     const escClose = (e: KeyboardEvent) => { if (e.key !== 'Escape' || panel.hidden) return; e.preventDefault(); e.stopPropagation(); panel.hidden = true; btn.setAttribute('aria-expanded', 'false'); filtersOpen.set(id, false); btn.focus(); };
     filterParts = { btn, clear, keys };
     draw();
     return h('div', { class: 'sim-list', id },
-      h('div', { class: 'row sim-tools sim-phone', onkeydown: escClose }, searchBox(), sortBox, btn, count, views.length ? h('span', { class: 'view-toggle row', role: 'group', 'aria-label': 'View' }, views) : null, panel),
+      h('div', { class: 'row sim-tools sim-phone', onkeydown: escClose }, searchBox(), foldSort ? null : sortBox, btn, count, views.length ? h('span', { class: 'view-toggle row', role: 'group', 'aria-label': 'View' }, views) : null, panel),
       body, more);
   }
   draw();
@@ -8689,6 +8815,19 @@ function setTalentView(v: TalentView, focus = false): void {
 }
 /** The wrestler open in Talent's panel (audit pass 3): on the roster tab or the free agents'. */
 let talentSelected: string | null = null;
+let rosterPlace: { key: string; top: number } | null = null;
+function rosterRow(key: string): HTMLElement | null {
+  return document.getElementById('roster-board-row-' + key) ?? document.getElementById('roster-board-tr-' + key);
+}
+function restoreRosterPlace(): boolean {
+  if (!rosterPlace || document.querySelector('dialog[open]')) return false;
+  const row = rosterRow(rosterPlace.key);
+  if (!row?.getClientRects().length) return false;
+  row.focus({ preventScroll: true });
+  window.scrollBy(0, row.getBoundingClientRect().top - Math.min(rosterPlace.top, window.innerHeight - 100));
+  keepRosterFocus(row);
+  return true;
+}
 /**
  * Whether Talent's sheet or drawer is open (Version 227): only a tap on a row, or Enter or Space on it, opens it; closing
  * it, switching view or crossing a width shuts it, the pick kept where the panel shows it.
@@ -9007,7 +9146,7 @@ function talentScreen(): HTMLElement {
   // The grade for the side the wrestler works now, and how long a deal has run short (audit pass 3's views).
   const nowGrade = (r: OwnerRosterEntry) => (r.sides && (r.alignment === 'face' || r.alignment === 'heel') ? gv(r.sides[r.alignment]) : -99);
   const gradeCol = <T extends { r: OwnerRosterEntry }>(): SimCol<T> => ({ key: 'grade', label: 'Grade', title: 'The booker\'s grade for the side the wrestler works now', cls: 'r', sort: (x: T, y: T) => nowGrade(x.r) - nowGrade(y.r), cell: (x: T) => (x.r.alignment === 'face' || x.r.alignment === 'heel' ? sideGrade(x.r, x.r.alignment) : h('span', { class: 'note' }, '—')) });
-  const shortCol: SimCol<RosterRow> = { key: 'short', label: 'Short', title: 'Weeks paid well under the wrestler\'s worth', cls: 'r num', sort: (x, y) => shortWeeks(x.r.deal) - shortWeeks(y.r.deal), cell: (x) => (x.r.deal && shortWeeks(x.r.deal) > 0 ? `${x.r.deal.weeksShort} week${x.r.deal.weeksShort === 1 ? '' : 's'}` : h('span', { class: 'note' }, '—')) };
+  const shortCol: SimCol<RosterRow> = { key: 'short', label: 'Weeks underpaid', title: 'Weeks paid well under the wrestler\'s worth', cls: 'r num', sort: (x, y) => shortWeeks(x.r.deal) - shortWeeks(y.r.deal), cell: (x) => underpaidCell(x.r), phoneText: (x) => String(shortWeeks(x.r.deal)) };
   // The view's columns (audit pass 3): the name always, a mixed run's division always, then the view's own.
   const free = talentTab === 'free';
   const offered = TALENT_VIEWS.filter((v) => !free || v.id in FREE_VIEW_COLUMNS);
@@ -9024,7 +9163,11 @@ function talentScreen(): HTMLElement {
         setTalentView(to.id, true);
       } }, v.label)));
   // A row picks the wrestler for the panel (audit pass 3); focus goes to the panel's heading.
-  const pick = (key: string) => { talentSelected = key; talentOpen = true; focusAfter = 'talent-panel-title'; render(); };
+  const pick = (key: string) => {
+    const row = !free && rosterRow(key);
+    if (row) rosterPlace = { key, top: row.getBoundingClientRect().top };
+    talentSelected = key; talentOpen = true; focusAfter = 'talent-panel-title'; render();
+  };
   /** The panel's insides for one wrestler: portrait, names, side and grade, the week, the deal, and what can be done. */
   const panelFor = (r: OwnerRosterEntry, name: string): Child[] => {
     const id = r.id, row = free ? null : rows?.find((x) => x.r.id === id) ?? null, week = d?.view.calendar.week ?? 0;
@@ -9078,8 +9221,20 @@ function talentScreen(): HTMLElement {
       { key: 'heel', label: 'Heel', title: 'Work as a heel, by the booker\'s read', cls: 'r', sort: (x, y) => (x.r.sides ? gv(x.r.sides.heel) : -99) - (y.r.sides ? gv(y.r.sides.heel) : -99), cell: (x) => sideGrade(x.r, 'heel') },
       { key: 'feud', label: 'Feud', cell: (x) => (x.feud ? x.feud : h('span', { class: 'note' }, '—')) },
       { key: 'slot', label: 'This week', title: 'Where the wrestler is on this week\'s cards', cell: (x) => (x.out ? h('span', { class: 'bad' }, statusWord(x.r.id, x.r.status)) : x.slot ? x.slot : h('span', { class: 'note' }, '—')) },
-      ...(rows?.some((x) => x.r.deal) ? [{ key: 'deal', label: 'Deal', title: 'The weekly guarantee and points of the deal, and the week it ends', cls: 'r', sort: (x: RosterRow, y: RosterRow) => (x.r.deal?.guarantee ?? 0) - (y.r.deal?.guarantee ?? 0), cell: (x: RosterRow) => dealCell(x.r), phoneText: (x: RosterRow) => dealText(x.r) }] : []),
-      { key: 'pay', label: 'Pay/wk', cls: 'r num', title: rows?.some((x) => x.r.deal) ? 'Last week\'s guarantee and payoffs' : 'Last week\'s retainer and payoffs', sort: (x, y) => (x.pay ?? 0) - (y.pay ?? 0), cell: (x) => {
+      ...(rows?.some((x) => x.r.deal) ? [
+        { key: 'deal', label: 'Weekly guarantee', cls: 'r num',
+          sort: (x: RosterRow, y: RosterRow) => (x.r.deal?.guarantee ?? 0) - (y.r.deal?.guarantee ?? 0),
+          cell: (x: RosterRow) => x.r.deal ? h('span', { class: 'note num', title: Cap(worthText(x.r.deal, x.r.id)) }, dollars(x.r.deal.guarantee)) : '—' },
+        { key: 'points', label: 'Points', cls: 'r num',
+          sort: (x: RosterRow, y: RosterRow) => (x.r.deal?.points ?? 0) - (y.r.deal?.points ?? 0),
+          cell: (x: RosterRow) => x.r.deal ? h('span', { class: 'num' }, pointsText(x.r.deal.points) + ' pts') : '—' },
+        { key: 'ends', label: 'Ends', cls: 'r',
+          sort: (x: RosterRow, y: RosterRow) => (x.r.deal?.endsWeek ?? 0) - (y.r.deal?.endsWeek ?? 0),
+          cell: (x: RosterRow) => x.r.deal ? h('span', { class: 'stack deal-cell' }, `Week ${wkNo(x.r.deal.endsWeek)}`,
+            contractDue(x.r.deal.endsWeek, world.week + 1, x.r.status) ? mark('contract', { week: wkNo(x.r.deal.endsWeek) }) : null) : '—',
+          phoneText: (x: RosterRow) => x.r.deal ? `week ${wkNo(x.r.deal.endsWeek)}` : '—' },
+      ] : []),
+      { key: 'pay', label: 'Last week’s pay', cls: 'r num', title: rows?.some((x) => x.r.deal) ? 'Last week\'s guarantee and payoffs' : 'Last week\'s retainer and payoffs', sort: (x, y) => (x.pay ?? 0) - (y.pay ?? 0), cell: (x) => {
         if (x.pay === null) return '—';
         // Last week's figure opens his check and pay envelope (D179 slice 1).
         const wk = lastOwnerView?.history.at(-1)?.week, c = wk !== undefined ? checkFor(game?.pay, x.r.id, wk) : null;
@@ -9111,6 +9266,16 @@ function talentScreen(): HTMLElement {
           const grades = gradeCols<RosterRow>().filter((c) => ['ring', 'talk', 'look', 'pot'].includes(c.key)).map((c) => ({ key: c.key, label: c.key === 'pot' ? 'Pot' : c.name ?? c.key, text: cellText(c.cell(x)) }));
           const sp = { key: 'star', label: 'SP', text: String(Math.round(x.r.starPower)), crowd: crowdMark(x.r.id)?.direction };
           if (on.includes('short') && x.r.deal) return [{ key: 'deal', label: '', text: dealText(x.r, true) }, sp];
+          if (shownView === 'contracts') {
+            const deal = x.r.deal;
+            return [
+              { key: 'deal', label: 'Weekly guarantee', text: deal ? dollars(deal.guarantee) : '—' },
+              { key: 'points', label: 'Points', text: deal ? pointsText(deal.points) : '—' },
+              { key: 'ends', label: 'Ends', text: deal ? `week ${wkNo(deal.endsWeek)}` : '—' },
+              { key: 'pay', label: 'Last week’s pay', text: x.pay === null ? '—' : dollars(x.pay) },
+              { key: 'short', label: 'Weeks underpaid', text: deal ? String(shortWeeks(deal)) : '—' },
+            ];
+          }
           const short = !!x.r.deal && shortOf(x.r.deal) !== 'no';
           return [{ key: 'side', label: '', text: cellText(sideCell(x.r, o)) }, ...grades, sp,
             { key: 'feud', label: '', text: x.feud ? 'in a feud' : '' }, { key: 'slot', label: '', text: x.slot ? 'on the card' : '' },
@@ -9129,8 +9294,13 @@ function talentScreen(): HTMLElement {
       ...divCols<FreeRow>(),
       { key: 'age', label: 'Age', cls: 'r num', sort: (x, y) => (x.r.age ?? 0) - (y.r.age ?? 0), cell: (x) => String(x.r.age ?? '—') },
       ...gradeCols<FreeRow>(),
-      ...(agents.some((x) => x.r.ask) ? [{ key: 'ask', label: 'Asks', title: `What each would sign for: a weekly guarantee and points, for ${PAYROLL[1].TERM} weeks`, cls: 'r num', sort: (x: FreeRow, y: FreeRow) => (x.r.ask?.guarantee ?? 0) - (y.r.ask?.guarantee ?? 0), cell: (x: FreeRow) => (x.r.ask ? `${dollars(x.r.ask.guarantee)} · ${pointsText(x.r.ask.points)} pts` : '—') }] : []),
-      ...(al ? [{ key: 'charge', label: 'Charge', title: 'What the signing draws from the opening allowance', cls: 'r num', sort: (x: FreeRow, y: FreeRow) => (al.charges[x.r.id] ?? 0) - (al.charges[y.r.id] ?? 0), cell: (x: FreeRow) => dollars(al.charges[x.r.id] ?? 0) }] : []),
+      ...(agents.some((x) => x.r.ask) ? [
+        { key: 'ask', label: 'Weekly ask', title: `The weekly guarantee asked for ${PAYROLL[1].TERM} weeks`, cls: 'r num',
+          sort: (x: FreeRow, y: FreeRow) => (x.r.ask?.guarantee ?? 0) - (y.r.ask?.guarantee ?? 0), cell: (x: FreeRow) => x.r.ask ? dollars(x.r.ask.guarantee) : '—' },
+        { key: 'points', label: 'Points', cls: 'r num',
+          sort: (x: FreeRow, y: FreeRow) => (x.r.ask?.points ?? 0) - (y.r.ask?.points ?? 0), cell: (x: FreeRow) => x.r.ask ? pointsText(x.r.ask.points) + ' pts' : '—' },
+      ] : []),
+      ...(al ? [{ key: 'charge', label: 'Allowance used', title: 'What the signing draws from the opening allowance', cls: 'r num', sort: (x: FreeRow, y: FreeRow) => (al.charges[x.r.id] ?? 0) - (al.charges[y.r.id] ?? 0), cell: (x: FreeRow) => dollars(al.charges[x.r.id] ?? 0) }] : []),
       ...(base ? [{ key: 'move', label: 'Roster', cls: 'pin-act', cell: (x: FreeRow) => action('hire', x.r.id, true) }] : []),
     ], { view: inView, sortView: shownView, sortDefaults: { ...TALENT_SORT_DEFAULTS, contracts: { sort: 'ask', dir: -1 } }, tie: (x) => `${x.name}\u0000${x.r.id}`, sort: 'ring', caption: 'Free agents', empty: 'No free agents are waiting this week.', search: (x) => `${x.name} ${x.r.legalName ?? ''}`, filters: [
         ...divFilters<FreeRow>(),
@@ -9138,7 +9308,7 @@ function talentScreen(): HTMLElement {
           { key: 'face', label: 'Face', group: 'side', test: (x: FreeRow) => x.r.alignment === 'face' },
           { key: 'heel', label: 'Heel', group: 'side', test: (x: FreeRow) => x.r.alignment === 'heel' },
           { key: 'open', label: 'Available', test: (x: FreeRow) => !!x.r.ask && !namesFor(moves, 'hire').includes(x.r.id) },
-          { key: 'fits', label: 'Fits points', test: (x: FreeRow) => !!x.r.ask && (namesFor(moves, 'hire').includes(x.r.id) ? 0 : x.r.ask.points) <= figures.remaining },
+          { key: 'fits', label: 'Fits remaining points', test: (x: FreeRow) => !!x.r.ask && (namesFor(moves, 'hire').includes(x.r.id) ? 0 : x.r.ask.points) <= figures.remaining },
           { key: 'low', label: 'Up to $100 a week', test: (x: FreeRow) => !!x.r.ask && x.r.ask.guarantee <= 10000 },
         ] : []),
       ],
@@ -9149,8 +9319,9 @@ function talentScreen(): HTMLElement {
         items: (x) => [
           { key: 'side', label: '', text: x.r.alignment ?? '' },
           ...gradeCols<FreeRow>().filter((c) => ['ring', 'talk', 'look', 'pot'].includes(c.key)).map((c) => ({ key: c.key, label: c.key === 'pot' ? 'Pot' : c.name ?? c.key, text: cellText(c.cell(x)) })),
-          ...(x.r.ask ? [{ key: 'ask', label: 'asks', text: `${dollars(x.r.ask.guarantee)} · ${pointsText(x.r.ask.points)} pts` }] : []),
-          ...(al ? [{ key: 'charge', label: 'charge', text: dollars(al.charges[x.r.id] ?? 0) }] : []),
+          ...(x.r.ask ? [{ key: 'ask', label: 'Weekly ask', text: dollars(x.r.ask.guarantee) },
+            { key: 'points', label: 'Points', text: pointsText(x.r.ask.points) }] : []),
+          ...(al ? [{ key: 'charge', label: 'Allowance used', text: dollars(al.charges[x.r.id] ?? 0) }] : []),
         ],
         actions: x => ({ row: [action('hire', x.r.id, true)], menu: [] }),
       } });
@@ -9222,6 +9393,7 @@ function talentScreen(): HTMLElement {
         if (!dlg.isConnected) return;
         const k = hit.r.id;
         talentSelected = null; talentOpen = false; focusAfter = rowEl(k)?.id ?? null; render();
+        if (!free && rosterPlace?.key === k) restoreRosterPlace();
       } },
         h('div', { class: 'fs-head' }, h('div', { class: 'row', style: 'justify-content: flex-end' }, h('button', { class: 'ghost', id: 'talent-sheet-close', onclick: () => (dlg as HTMLDialogElement).close() }, 'Close'))),
         // The panel's contents, docked or not, under the panel's id.
@@ -9406,7 +9578,8 @@ function inboxFile(): HTMLElement {
   if (!all.length) {
     const sat = g.reports.length ? nightDate(g.world.week, 'Sat') : null;
     return h('div', { class: 'stack inbox-desk' }, mast,
-      h('div', { class: 'inbox-empty', id: 'inbox-empty' }, raw(trayArt(), 'tray-art'), h('p', {}, !sat && g.bookerMail?.length ? 'No other mail.' : emptyDeskLine(sat ? `${dayName(sat)}, ${dateFull(sat).replace(/, \d{4}$/, '')}` : null))));
+      h('div', { class: 'inbox-empty', id: 'inbox-empty' }, raw(trayArt(), 'tray-art'), h('p', {}, !sat && g.bookerMail?.length ? 'No other mail.' : emptyDeskLine(sat ? `${dayName(sat)}, ${dateFull(sat).replace(/, \d{4}$/, '')}` : null))),
+      g.verdict ? null : h('p', { class: 'note' }, 'Check back after the next show.'));
   }
   const open = all.find((m) => m.key === inboxOpen) ?? top[0] ?? inv[0] ?? all[0]!;
   inboxOpen = open.key;
@@ -10121,7 +10294,9 @@ function columnChart(id: string, title: string, rows: ReadonlyArray<{ label: str
   return h('figure', { class: `trend-chart tone-${tone}`, id }, h('figcaption', { class: 'label' }, title), raw(svg, 'tc-svg'));
 }
 /** Open a week's report at one night, from the Books (D159, flow pass 2); Back returns to that week in the Books. */
+const bookNights = new Map<number, string>();
 function openWeekNight(week: number, day: string, back = `books-week-${week}`): void {
+  if (view === 'books') bookNights.set(week, day);
   dialogFor = { kind: 'week', week, night: day, back };
   render();
 }
@@ -10215,7 +10390,7 @@ function occupancyGrid(reports: readonly WeekReport[]): HTMLElement | null {
       group: { label: 'Town', all: 'All towns' },
       head: () => h('tr', {}, h('th', {}, 'Town'), h('th', { class: 'wide-only' }, 'Week'), h('th', { class: 'r' }, 'Seats filled'), h('th', { class: 'r wide-only' }, 'Full')),
       row: (x) => h('tr', { class: 'occ-row', 'data-group': x.group, 'data-week': String(x.week), 'data-fill': String(x.values.fullest), 'data-seats': String(x.att) },
-        h('td', {}, h('button', { class: 'link', id: `occ-${x.week}-${x.day}`, onclick: (e: Event) => openWeekNight(x.week, x.day, (e.currentTarget as HTMLElement).id) }, x.label), h('span', { class: 'ph-only note' }, trendLabel(x.week))),
+        h('td', {}, h('button', { class: 'link', id: `occ-${x.week}-${x.day}`, 'aria-current': bookNights.get(x.week) === x.day ? 'date' : undefined, onclick: (e: Event) => openWeekNight(x.week, x.day, (e.currentTarget as HTMLElement).id) }, x.label), h('span', { class: 'ph-only note' }, trendLabel(x.week))),
         h('td', { class: 'wide-only' }, trendLabel(x.week)),
         h('td', { class: 'r num' }, `${x.att.toLocaleString('en-US')} of ${x.cap.toLocaleString('en-US')}`, h('span', { class: 'ph-only note' }, `${x.values.fullest}% full`)),
         h('td', { class: 'r num wide-only' }, `${x.values.fullest}%`)),
@@ -10272,7 +10447,7 @@ function circuitReturns(towns: readonly string[], picked: boolean): HTMLElement 
     // the nights don't share one, goes on a row of its own under the visit (mainRow).
     const fc = () => f ? [f.floorOnly ? `${f.low.toLocaleString('en-US')}+` : countRange(f.low, f.high), ' · ', h('span', { class: v === 'below' ? 'bad' : v === 'above' ? 'good' : '' }, v === 'below' ? 'Below' : v === 'above' ? 'Above' : 'As forecast')] : '—';
     return [
-      h('td', { class: 'when' }, h('button', { class: 'link', id: `visit-${r.week}-${n.day}-${slug(t)}`, onclick: (e: Event) => openWeekNight(r.week, n.day, (e.currentTarget as HTMLElement).id) }, nightLabel(r.week, n.day as Weekday)),
+      h('td', { class: 'when' }, h('button', { class: 'link', id: `visit-${r.week}-${n.day}-${slug(t)}`, 'aria-current': bookNights.get(r.week) === n.day ? 'date' : undefined, onclick: (e: Event) => openWeekNight(r.week, n.day, (e.currentTarget as HTMLElement).id) }, nightLabel(r.week, n.day as Weekday)),
         forecasts ? h('span', { class: 'ph-only note fc-line' }, fc()) : null),
       // The house as a strip (spec §4): the actual fill, the office's range for it as the bracket where the level shows one.
       h('td', { class: 'house' }, fillStrip(n.capacity, n.attendance, f ? [f.low, f.floorOnly ? n.capacity : f.high] : null, stripLabel(n.attendance, n.capacity), r.week),
@@ -10293,7 +10468,7 @@ function circuitReturns(towns: readonly string[], picked: boolean): HTMLElement 
       per.flatMap(({ t, visits }) => {
         const open = openTowns.has(t), earlier = visits.length - 1;
         const name = earlier ? h('button', { class: 'link town-toggle', id: `visits-town-${slug(t)}`, 'aria-expanded': String(open), onclick: () => { if (open) openTowns.delete(t); else openTowns.add(t); focusAfter = `visits-town-${slug(t)}`; render(); } },
-          t, h('span', { class: 'note' }, ` ${open ? '▾' : '▸'}`, h('span', { class: 'earlier-n' }, ` ${earlier} earlier`))) : t;
+          t, h('span', { class: 'note' }, ` ${open ? '▾' : '▸'}`, h('span', { class: 'earlier-n' }, ` ${earlier} earlier`))) : [t, h('div', { class: 'note' }, '1 visit on file. Compare after the next show here.')];
         return [h('tr', { class: 'town-row' }, h('td', { class: 'town' }, name), ...cells(t, visits[0]!.r, visits[0]!.n)), ...mainRow(visits[0]!.n),
           ...(open ? visits.slice(1).flatMap(({ r, n }) => [h('tr', { class: 'history' }, h('td', { class: 'town note' }, 'earlier'), ...cells(t, r, n)), ...mainRow(n)]) : [])];
       }))),
@@ -10366,7 +10541,7 @@ function booksFile(): HTMLElement {
     yearReports.slice().reverse().map((r) => {
       const net = r.cashAfter - r.cashBefore;
       return h('tr', {},
-        h('td', {}, h('button', { class: 'link', id: `books-week-${r.week}`, onclick: () => { dialogFor = { kind: 'week', week: r.week, back: `books-week-${r.week}` }; render(); } }, weekLabel(r.week, false)),
+        h('td', {}, h('button', { class: 'link', id: `books-week-${r.week}`, onclick: () => { dialogFor = { kind: 'week', week: r.week, night: bookNights.get(r.week), back: `books-week-${r.week}` }; render(); } }, weekLabel(r.week, false)),
           r.nights.some((n) => n.kind !== 'loop') ? h('button', { class: 'link books-bill', id: `books-bill-${r.week}`, 'aria-label': `Show File, ${weekLabel(r.week, false)}`, onclick: () => openShow(r.week, `books-bill-${r.week}`) }, ic('ticket', 12), 'Show File') : null),
         h('td', { class: 'r num' }, weekCrowd(r).toLocaleString('en-US')),
         h('td', { class: 'r num' }, dollars(weekGate(r))), h('td', { class: `r num ${net >= 0 ? 'up' : 'down'}` }, signedDollars(net)));
@@ -13945,7 +14120,11 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
   };
   const previousFinish = (pair: readonly [string, string]): HTMLElement | null => {
     const last = d.view.pairs.get(pairKeyOf(...pair))?.recent?.at(-1);
-    const text = meetingWords(last, nameOf, !!game!.world.townMemory);
+    if (!last) return null;
+    const g = game!, report = g.reports.find(r => r.week === last.week);
+    const text = meetingWords(last, nameOf, !!g.world.townMemory, {
+      pair, when: last.week === g.world.week ? 'Last week' : weekLabel(last.week, false), nights: report?.nights ?? [],
+    });
     return text ? h('p', { class: 'note last-meeting' }, text) : null;
   };
   /** The running order's line under a pairing (D191): the feud and a length that works against it; the forecast is in the details. */
@@ -14040,7 +14219,12 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     if (att) { att.textContent = attractionLine(cardOf(which), d.view.calendar.week); att.classList.toggle('warn-line', /would save/.test(att.textContent)); }
     // The crowd this loop card should draw, live as it's edited (D125 E2 card level).
     const crowd = which === 'loop' ? document.getElementById('loop-crowd') : null;
-    if (crowd) crowd.textContent = cardCrowdLine(d, cardOf('loop'));
+    if (crowd) {
+      const wasOpen = !!crowd.querySelector('details[open]');
+      const line = cardCrowdLine(d, cardOf('loop'));
+      if (wasOpen && line instanceof HTMLDetailsElement) line.open = true;
+      crowd.replaceChildren(line);
+    }
     const expect = which === 'loop' ? document.getElementById('loop-expect') : null;
     if (expect) expect.textContent = expectShort();
     const aired = which === 'loop' ? document.getElementById('loop-tv') : null;
@@ -14302,7 +14486,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
             !inBuild && which === (latest().big ? 'big' : 'loop') ? styleCall() : null,
             h('p', { id: `${which}-ring`, class: 'note num' }, t.ringText),
             h('p', { id: `${which}-forecast`, class: 'note num' }, cardForecast(which)),
-            which === 'loop' ? h('p', { id: 'loop-crowd', class: 'note num' }, cardCrowdLine(d, cardOf('loop'))) : null,
+            which === 'loop' ? h('div', { id: 'loop-crowd', class: 'note num' }, cardCrowdLine(d, cardOf('loop'))) : null,
             which === 'loop' ? loopTowns(d.view.calendar).map(id => {
               const town = townNameOf(id), prior = lastVisit(town, d.view.calendar.week);
               return prior ? h('p', { class: 'note', 'data-last-town': id }, h('b', {}, town), ' · ', visitLine(prior)) : null;
@@ -15111,7 +15295,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     /** The phone's one-line running order: the top locked slot and how many of the card are locked ("Main event locked · 1 of 6"). */
     const orderSummary = ((ks: number[]) => (ks.length ? `${slotTitle(ks[0]!, size)}${ks.length > 1 ? ` and ${ks.length - 1} more` : ''} locked · ${ks.length} of ${size}` : `Nothing locked yet · 0 of ${size}`))(b.slots.flatMap((x, k) => (x?.locked ? [k] : [])))
       + ((n) => (n ? ` · ${n} promo${n === 1 ? '' : 's'}` : ''))(promoRules ? draftsOf(which).length : 0);
-    const lock = () => {
+    const lock = (e: MouseEvent) => {
       if (whyNot()) return;
       guideTo('details', 'finish');
       rememberBout();
@@ -15123,7 +15307,11 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       commitNote(`Locked the ${slotTitle(b.active, size).toLowerCase()}: ${((sl) => `${name(sl.wrestlers![0])} vs ${name(sl.wrestlers![1])}, ${sl.finish === 'draw' ? 'a draw' : `${name(sl.plannedWinner!)} wins, ${FINISH_WORDS[sl.finish!]}`}, ${sl.minutes} min`)(b.slots[b.active]!)}.`, 'cards');
       const next = b.slots.findIndex((s) => !s?.locked);
       if (next < 0) { const res = completeCard(assist, b.slots, C); if (res.problems.length) { b.problems = [...res.problems]; b.fixes = [...res.fixes]; focusAfter = 'build-problems'; save(); render(); return; } finishBuild(which, keepGoing(res.slots)); return; }
-      b.active = next; b.listOpen = undefined; b.choose = !b.slots[next]; focusAfter = 'bout-title'; save(); render();
+      b.active = next; b.listOpen = undefined; b.choose = !b.slots[next];
+      // Never choose wrestlers for the owner. A vacant slot offers Book next before it has a winner.
+      focusAfter = b.slots[next]?.wrestlers && b.slots[next]?.finish !== 'draw' ? 'step-winner'
+        : b.choose && e.detail === 0 ? 'book-next' : 'bout-title';
+      save(); render();
     };
     const complete = () => {
       const res = completeCard(assist, b.slots, C);
@@ -16101,7 +16289,7 @@ function territorySketch(): HTMLElement {
   const w = game!.world, towns = [...w.towns, ...(w.market ? [w.market] : [])];
   return wcSec('promo-territory', 'The territory',
     h('table', { class: 'wc-territory', id: 'promo-territory-table' },
-      h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Town'), h('th', { scope: 'col', class: 'num' }, 'Seats'), h('th', { scope: 'col', class: 'num' }, 'Rent a show'))),
+      h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Town'), h('th', { scope: 'col', class: 'num' }, 'Seats'), h('th', { scope: 'col', class: 'num' }, 'Rent per show'))),
       h('tbody', {}, towns.map((t) => h('tr', { id: `promo-territory-${t.id}` }, h('th', { scope: 'row' }, t.name), h('td', { class: 'num' }, t.capacity.toLocaleString('en-US')), h('td', { class: 'num' }, hallRentText(t)))))),
     h('p', { class: 'tf-note', id: 'promo-territory-note' }, w.halls ? `Each hall rents by its seats, ${price(Math.round(w.halls.perSeat * 100))} a seat a show, full or not.` : `Every hall rents for ${dollars(C.RENT_PER_SHOW * 100)} a show and ${Math.round(100 * C.RENT_GATE_SHARE)}% of the gate.`));
 }
@@ -16155,7 +16343,17 @@ function townStory(t: Town): HTMLElement | null {
   const date = (w: number, day: string) => dateFull(nightDate(w, day as Weekday)).replace(/, \d{4}$/, '');
   return years.length ? h('dl', { class: 'town-years', id: 'venue-years' }, years.map((y) => [h('dt', {}, yearName(y.year)), h('dd', {}, yearLine(y, { date }, y.year === now && g.world.status === 'running'))])) : null;
 }
-/** A building's card (D161): the room in pixels, its capacity, nights and next show, then its houses from the record. */
+// A missing street leaves the existing hall and all booking information in place.
+const streets: Readonly<Record<string, { file: string; alt: string }>> = streetIndex;
+function streetView(townId: string): HTMLElement | null {
+  const picture = streets[townId];
+  if (!picture) return null;
+  const img = h('img', { id: 'venue-street', alt: picture.alt, width: 1296, height: 432,
+    onerror: () => img.remove(), src: 'streets/' + picture.file });
+  return img;
+}
+
+/** The booking sheet (D161) opens with the approach to the hall and the hall itself. */
 function venueCard(townId: string): HTMLElement {
   const g = game!, t = townById(townId);
   if (!t) return h('p', { id: 'dialog-title' }, 'That building isn\'t on the circuit.');
@@ -16169,7 +16367,7 @@ function venueCard(townId: string): HTMLElement {
     : buildingSvg(t.id, `${v.name}, ${t.name}, at dusk`, 280);
   const SHOWN = 4;
   return h('div', { class: 'tf-sheet wc-sheet', id: 'venue-card' },
-    h('figure', { class: 'wc-building', id: 'venue-art' }, sceneSvg(art, 'wc-pic'), h('figcaption', { class: 'tf-note' }, b.detail)),
+    h('figure', { class: 'wc-building', id: 'venue-art' }, streetView(t.id), sceneSvg(art, 'wc-pic'), h('figcaption', { class: 'tf-note' }, b.detail)),
     h('header', { class: 'wc-booking' },
       h('div', {}, h('h3', { id: 'dialog-title', class: 'tf-name', tabindex: -1 }, v.name), h('p', { class: 'wc-tagline', id: 'venue-where' }, `${t.name} · ${v.street}`),
         h('dl', { class: 'tf-fields', id: 'venue-fields' },
@@ -16957,8 +17155,8 @@ function dealText(r: OwnerRosterEntry, mark = false): string {
   const sh = shortOf(dl);
   return `${dollars(dl.guarantee)} · ${pointsText(dl.points)} pts · to week ${wkNo(dl.endsWeek)}${mark && sh !== 'no' ? ` · ${sh === 'sore' ? 'Underpaid, sore' : 'Underpaid'}` : ''}`;
 }
-/** The Roster's deal cell (D157): guarantee and points, the week it ends, and a mark when he's short. */
-function dealCell(r: OwnerRosterEntry): HTMLElement | string {
+/** Keep the pay adjustment beside the count of underpaid weeks. */
+function underpaidCell(r: OwnerRosterEntry): HTMLElement | string {
   const dl = r.deal;
   if (!dl) return '—';
   const sh = shortOf(dl), x = pro(r.id);
@@ -16967,9 +17165,7 @@ function dealCell(r: OwnerRosterEntry): HTMLElement | string {
   const id = `short-${r.id}`;
   const short = sh === 'no' ? null : h('details', { class: 'short-mark', id, ...(openDetails.has(id) ? { open: true } : {}), ontoggle: (e: Event) => { if ((e.target as HTMLDetailsElement).open) openDetails.add(id); else openDetails.delete(id); } },
     h('summary', { class: `badge ${sh === 'sore' ? 'bad' : 'warn'}` }, sh === 'sore' ? 'Underpaid, sore' : 'Underpaid'), h('p', { class: 'note' }, why, tradeCredit(dl) ? ' ' + tradeCredit(dl) : ''), payControls(r, 'fold'));
-  // The mark on its own line, so it never runs into the next column (salary step 4's screenshots).
-  return h('span', { class: 'stack deal-cell', style: 'gap: 0' }, h('span', { class: 'num' }, `${dollars(dl.guarantee)} · ${pointsText(dl.points)} pts`), h('span', { class: 'note', title: Cap(worthText(dl, r.id)) }, `to week ${wkNo(dl.endsWeek)}`),
-    game && contractDue(dl.endsWeek, game.world.week + 1, r.status) ? mark('contract', { week: wkNo(dl.endsWeek) }) : null, short);
+  return h('span', { class: 'stack deal-cell', style: 'gap: 0' }, String(shortWeeks(dl)), short);
 }
 
 /**
@@ -17032,7 +17228,7 @@ function renewalSlip(d: Extract<Decision, { kind: 'renewal' }>): HTMLElement {
   return h('div', { class: 'stack', id: 'renewal' },
     h('div', { class: 'screen-head' }, h('p', { class: 'note' }, `${x.He} seems ${MOOD_WORDS[s.mood]}.`), helpCard('renewal-help', 'How renewals work', help)),
     h('table', { class: 'deal-terms', id: 'deal-terms' },
-      h('tr', {}, h('th', {}, ''), h('th', { class: 'r' }, 'A week'), h('th', { class: 'r' }, 'Points')),
+      h('tr', {}, h('th', {}, ''), h('th', { class: 'r' }, 'Weekly guarantee'), h('th', { class: 'r' }, 'Points')),
       h('tr', {}, h('td', {}, `${x.His} deal now`), h('td', { class: 'r num' }, dollars(s.deal.guarantee)), h('td', { class: 'r num' }, pointsText(s.deal.points))),
       h('tr', {}, h('td', {}, h('b', {}, `${x.His} ask, for ${t.TERM} weeks`)), h('td', { class: 'r num' }, h('b', {}, dollars(s.ask.guarantee))), h('td', { class: 'r num' }, h('b', {}, pointsText(s.ask.points))))),
     d.view.pointLimit ? h('p', { id: 'renewal-room', class: above ? 'error' : 'note' },
@@ -17694,7 +17890,7 @@ function weekReview(r: WeekReport, recapNow: Recap | null = null, opts: { headli
     h('div', { class: 'review-grid' },
       h('div', { class: 'stack', style: 'gap: 4px' }, h('h3', {}, blind() || !fcTowns ? 'Crowds' : 'Crowds against the forecast'),
         h('div', { class: 'scroll' }, h('table', { class: 'forecast-table' },
-          h('tr', {}, h('th', {}, 'Town'), h('th', { class: 'r' }, 'Crowd'), blind() || !fcTowns ? null : h('th', { class: 'r' }, 'Forecast'), blind() || !fcTowns ? null : h('th', {}, 'Result'), prev ? h('th', { class: 'r' }, 'vs last road show') : null),
+          h('tr', {}, h('th', {}, 'Town'), h('th', { class: 'r' }, 'Crowd'), blind() || !fcTowns ? null : h('th', { class: 'r' }, 'Forecast'), blind() || !fcTowns ? null : h('th', {}, 'Result'), prev ? h('th', { class: 'r' }, 'Since last road show') : null),
           townRows.map((x) => h('tr', {},
             h('td', {}, x.n.town),
             h('td', { class: 'r num' }, `${x.n.attendance.toLocaleString('en-US')}${x.sold ? ' · full' : ''}`),
@@ -18122,7 +18318,9 @@ function weekReportPanel(r: WeekReport, final: boolean, prefix = 'night', paperA
       const sold = n.capacity > 0 && n.attendance >= n.capacity;
       const buzz = buzzLine(n, level());
       return h('details', { class: 'night', id: nightId(r, n.day, prefix), open: n.kind !== 'loop' || broken },
-        h('summary', {}, h('span', { class: 'with-venue' }, raw(venueSvg(n.capacity), 'venue'), h('b', {}, `${nightLabel(r.week, n.day as Weekday)} · ${n.town}`), ' ', venueLink(n.townId, n.town, `${nightId(r, n.day, prefix)}-venue`, true), n.kind !== 'loop' ? h('span', { class: 'event-title', style: 'font-size: 17px; margin-left: 8px' }, n.kind === 'tentpole' ? classic() : 'Big show') : null,
+        h('summary', { onclick: () => {
+          if (view === 'books' && prefix === 'past') bookNights.set(r.week, n.day);
+        } }, h('span', { class: 'with-venue' }, raw(venueSvg(n.capacity), 'venue'), h('b', {}, `${nightLabel(r.week, n.day as Weekday)} · ${n.town}`), ' ', venueLink(n.townId, n.town, `${nightId(r, n.day, prefix)}-venue`, true), n.kind !== 'loop' ? h('span', { class: 'event-title', style: 'font-size: calc(1.0625rem * var(--type-scale)); margin-left: 8px' }, n.kind === 'tentpole' ? classic() : 'Big show') : null,
           broken ? [' ', h('span', { class: 'badge bad' }, ic('alert', 12), 'Broken finish')] : null),
           h('span', { class: 'num' }, `${n.attendance.toLocaleString('en-US')} / ${n.capacity.toLocaleString('en-US')}`, sold ? h('b', { class: 'good sold' }, ic('check', 13), 'sold out') : null),
           h('span', { class: 'num' }, dollars(n.gate),
@@ -18732,6 +18930,13 @@ try {
  */
 try {
   document.addEventListener('keydown', (e) => {
+    const list = document.querySelector<HTMLDetailsElement>('#week-list[open]');
+    if (list && e.key === 'Escape' && !dialogFor) {
+      e.preventDefault();
+      list.open = false;
+      list.querySelector('summary')?.focus();
+      return;
+    }
     const m = e.key === 'Escape' && !dialogFor ? document.getElementById('delegate-menu') as HTMLDetailsElement | null : null;
     if (!m?.open) return;
     e.preventDefault();
@@ -18741,6 +18946,8 @@ try {
     m.querySelector('summary')?.focus();
   });
   document.addEventListener('click', (e) => {
+    const list = document.querySelector<HTMLDetailsElement>('#week-list[open]');
+    if (list && e.target instanceof Node && !list.contains(e.target)) list.open = false;
     const m = document.getElementById('delegate-menu') as HTMLDetailsElement | null;
     if (m?.open && e.target instanceof Node && e.target.isConnected && !m.contains(e.target)) { delegateOpen = false; m.open = false; }
   });

@@ -1,6 +1,6 @@
 # Close the small gaps (plan, D181)
 
-**Status (2026-12-05): release 1 built (I250); releases 2 and 3 planned.** Three releases. The first four items ship together. The designer's answers are recorded at the end.
+**Status (2026-12-23) · Built.** Release 1 is in I250. I444 completes the page work in releases 2 and 3, including the resume details from I264. The separate D179 bookkeeper's letter still depends on the frequency study. The designer's answers are recorded at the end.
 
 **The finding (from a playtest of 0.41.0).** Payoff feels less finished where the player has to wonder **what just happened, whether it saved, or what to do next**. Close those gaps before adding art or systems.
 
@@ -55,6 +55,8 @@ Each link should land on the right record, each confirmation should say what it 
 
 ## Release 2: saved, remembered, by keyboard
 
+**Built in I444.** Empty bouts still need a pairing first. Lock & next offers the next booking action by keyboard until there are two wrestlers. The Roster and Books remember places only within the current game session. The Roster shows its full list. Start a feud still uses Show more.
+
 5. **Saves you can see.**
    - After the week's write succeeds: **Week 41 saved · at the Office**, quietly in the bar's status.
    - Load Game leads with promotion, scenario, week and stage on the first line.
@@ -70,6 +72,8 @@ Each link should land on the right record, each confirmation should say what it 
    - A browser check books a complete card without the mouse.
 
 ## Release 3: three touches of personality
+
+**Built for the existing notes in I444.** The books note starts with cash on hand. The existing venue and price reports already cite the crowd. A rematch counts nights only where the report identifies both wrestlers.
 
 - **Staff notes with a point of view.**
   - The bookkeeper (D179's named office character) starts with the figure: "156 paid against 177–243 expected. Check the last visit before changing the price."

@@ -50,17 +50,17 @@ Build the game once with web technology and ship it two ways: a browser version 
 
 ### 29. Settings and dependable keyboard controls (raised 2026-11-30, D132)
 
-**Status:** partly built — Settings keeps presentation switches and supports keyboard tabs (I350, Version 217). The draft gained short-window fixes (I382, Version 249) and the Books and Office gained focus fixes (I396, Version 263). Colours follow the system. Checked 2026-12-22 on Version 278.
+**Status:** partly built — Settings keeps presentation switches and supports keyboard tabs (I350, Version 217). The draft gained short-window fixes (I382, Version 249) and the Books and Office gained focus fixes (I396, Version 263). Settings also keeps text size and table spacing on this device (I437, Version 304). Colours follow the system.
 
-**Open:** Add text size, table density and a saved theme choice. Check Back, confirm and view shortcuts for consistent focus and accidental approval. Item 61 covers short windows.
+**Open:** Add a saved theme choice. Check Back, confirm and view shortcuts for consistent focus and accidental approval. Item 61 covers short windows.
 
 - Text scaling, comfortable and compact table density, and a theme setting that persists. Consistent keyboard behaviour for back, confirm and the common views, with visible focus and no accidental approval from a shortcut.
 
 ### 30. Undo for unsubmitted decisions (raised 2026-11-30, D132)
 
-**Status:** partly built — a suggested clean finish has Undo (I368, Version 235). Roster review can undo a signing or release before the Office commits it (I378, Version 245). The review shows the proposed averages too (I380, Version 247). Q39 (I436, Version 303) adds ten steps of Undo across both cards, including a whole booker fill.
+**Status:** built. Suggested finishes and roster moves have Undo (I368, I378). Q39 (I436, Version 303) covers the last ten card edits across both cards, including a fill. I441 (Version 308) puts the pending changes and the staff’s remaining work beside Run week.
 
-**Open:** Show the complete pending changes together before approval (D132).
+**Open:** None.
 
 - "Undo last edit" while drafting (a replaced matchup, a wrong release, a booker fill), and a clear view of what approval will commit.
 
@@ -95,13 +95,15 @@ The designer's review of 0.41.0: make This Week and Cards read like the Books. S
 
 ### 55. Close the small gaps (raised 2026-12-05, D181)
 
-**Status:** partly built — release 1 is built (I250); releases 2 and 3 remain (I264 has since made saves say where they resume) · D181, `docs/FINISH-PLAN.md`
+**Status:** built · D181, I250, I264, I444 · `docs/FINISH-PLAN.md`
+
+**Open:** None for this page work. The frequency of the separate D179 letter is under study in Q46.
 
 A playtest of 0.41.0: close the places a player wonders what just happened, whether it saved, or what to do next. Three releases: links that land where you meant and buttons that say what they commit (Open bout, the shortlist's Lay it out, contract links, one feud-timing vocabulary, the commit lines); saves you can see, kept place and a keyboard booking; staff notes with a point of view, the last result beside the next booking, quiet screens. Planned in `docs/FINISH-PLAN.md`.
 
 - **Release 1: built (I250).** Open bout opens a bout record, Lay it out to the Classic, contract links open the file, one feud-timing vocabulary, the commit lines beside their buttons.
-- **Release 2:** saves you can see, the kept place (with the bout record from the Books' week report), a keyboard booking.
-- **Release 3:** staff notes, the last result beside the next booking, quiet screens.
+- **Release 2 built (I444).** Confirmed week and place, resume details and file actions, Roster and Books positions and a whole card by keyboard.
+- **Release 3 built (I444).** Existing staff notes lead with the call or figure, rematches show the recorded nights and quiet screens say when to look again.
 
 ### 56. Feuds that develop, and what the engine can see (raised 2026-12-05, D182)
 
@@ -166,7 +168,7 @@ A playtest of Wrestling on Channel 6 (0.45.0): put the answers beside the decisi
 
 **Status:** built. I263 compacted the Cards bar. I382 kept the draft clear of the live totals. I420 checks focus in both directions at 640 × 360, gives Play ahead one scrolling sheet, adds Jump to card actions and pins the name at each pay figure in the narrow Roster’s Compare table. The phone’s Rows view already opens the talent file. See D190 and item 69.
 
-**Open:** None for keyboard play. Text size, table density and a saved theme remain with item 29.
+**Open:** None for keyboard play. A saved theme remains with item 29.
 
 - **Sticky bars that never cover focus (first):** at 640×360 the results headline sits under the Continue panel, the booking bar takes 176 of 360 pixels, and Edit buttons take focus behind the top navigation. One compact row for the primary action, the secondary actions out of the sticky area, and every focused control scrolled clear of both bars (a browser check that tabs through each screen at 640×360 and asserts it).
 - **Play ahead in a short window:** a dialog or full-width sheet when the window is short, with one scroll area and the confirmation in view.
@@ -370,9 +372,9 @@ The outside Polish Audit of 2026-12-15 (7.4/10) asks for a development cycle of 
 
 **Release 3, the Books on phones, is done** (I361, Version 228): a jump row pinned under the top bar on a phone, the occupancy and TV ledgers as long lists (sort, town or station, latest 10, Show all), and every Books table fitting from 320 px.
 
-**Status:** partly built. Version 249 (I382) puts the first complete wrestler above the running totals on entry to the draft, down to 320 × 568. How contracts work holds the full breakdown. See 61 and 116.
+**Status:** built through Version 310 (I443). I382 fixed draft entry, I437 set the type scale and spacing, and I443 grouped the Feuds controls on phones, separated Contracts figures, reviewed headings and filters, kept Back visible and folded close crowd comparisons.
 
-**Open:** Give Active feuds a phone table with the sorts and filters in the audit. Set the type scale, split and rename the Contracts columns, proofread labels and check the position of Back in Night-by-night. Fold away near-equal forecasts and give the plain sentence only where the figures support it.
+**Open:** None for these tables. See 61 and 116 for the remaining design work.
 
 ### 98. Promotion Mode: an eight-season career from 1952 (raised 2026-12-17)
 
@@ -435,9 +437,9 @@ The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game s
 
 ### 111. A Circuit worth revisiting (raised 2026-12-18)
 
-**Status:** Millbrook Armory approved as the visual reference under 101. The owner wants more pictures, local writing and memorabilia for each stop. The five booking sheets already have venue details and house records. See 41, 44, 53, 99 and 100.
+**Status:** Millbrook Armory approved as the visual reference under 101. The owner wants more pictures, local writing and memorabilia for each stop. Version 312 (I445) adds a [painted street for each stop](../design/five-streets/README.md) above the hall on the booking sheet. The practical details stay on the first phone screen. See 41, 44, 53, 99 and 100.
 
-**Open:** Give each stop a distinctive street scene, interior, local voices and a reason to remember the building. Keep practical booking details near the top. Try an illustrated route and a scrapbook of tickets, bills, clippings and gate tallies drawn from shows the promotion actually ran. Start with Millbrook Armory under 101.
+**Open:** Give each stop its own interior, local voices and memorabilia. Try an illustrated route and a scrapbook of tickets, bills, clippings and gate tallies drawn from shows the promotion actually ran. Start with Millbrook Armory under 101.
 
 ### 113. A short opening sequence (raised 2026-12-18)
 
@@ -1482,7 +1484,9 @@ The owner, on the Card tab after both cards are approved: "I'm not sure what we 
 
 ### 138. Then and now, on more pages (raised 2026-12-23)
 
-**Status:** raised. [Q54](queue/Q54-then-and-now.md) takes the first two rows, towns and wrestlers. [Q52](queue/Q52-payoff-stays-on-its-date.md) lines up the decimals and [Q59](queue/Q59-last-of-the-old-art.md) replaces the masked face.
+**Status:** partly built. Version 310 (I443) aligns the numeric averages and changes to one decimal on every roster comparison. [Q54](queue/Q54-then-and-now.md) takes the first two rows below, towns and wrestlers. [Q59](queue/Q59-last-of-the-old-art.md) replaces the masked face (101).
+
+**Open:** The other comparisons below remain design suggestions.
 
 The owner, on the roster's averages (Opening, Current, Change): "This Opening and Current comparison is great, and I'd like to find ways to incorporate the ideas elsewhere as appropriate."
 
@@ -1500,7 +1504,7 @@ The owner, on the roster's averages (Opening, Current, Change): "This Opening an
 
 **Where it wouldn't:** pages where the player is choosing, such as Matchups. There, 135's "what it should do" is the better tool.
 
-**Small fixes on the page the owner likes:** a whole number drops its decimal ("55" under "54.8", "+3" beside "+48.2"), so the columns don't line up. A masked free agent (The Iron Challenger) still has the old drawn face, which is one for 101's list of old art.
+**Small fixes on the page the owner likes:** I443 keeps the decimal on whole numbers ("55.0" under "54.8", "+3.0" beside "+48.2"). A masked free agent (The Iron Challenger) still has the old drawn face, which is one for 101's list of old art.
 
 ### 139. A living talent market, and a share of the gate you set (raised 2026-12-23)
 

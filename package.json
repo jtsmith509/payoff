@@ -20,6 +20,7 @@
     "sim": "tsx packages/cli/src/sim.ts",
     "build:web": "pnpm --filter @payoff/web build",
     "art:portraits": "pnpm --filter @payoff/web art",
+    "art:streets": "pnpm --filter @payoff/web art:streets",
     "art:scenes": "pnpm --filter @payoff/web art:scenes",
     "art:flashes": "pnpm --filter @payoff/web art:flashes",
     "art:intro": "pnpm --filter @payoff/web art:intro",

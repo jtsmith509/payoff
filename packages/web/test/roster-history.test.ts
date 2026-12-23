@@ -11,7 +11,7 @@ describe('Draft and Office readings', () => {
     expect(a).toEqual({ count: 2, star: 656, ring: 59, talk: 67.5, look: 56, age: 34.5 });
     expect(averages([jake, pyotr], 'easy')).toEqual(a);
     expect(readingText(a, 'talk', 'easy')).toBe('67.5');
-    expect(changeText(a, averages([jake], 'easy'), 'star', 'easy')).toBe('−12');
+    expect(changeText(a, averages([jake], 'easy'), 'star', 'easy')).toBe('−12.0');
   });
   it('leaves an empty selection and an unknown age blank', () => {
     const empty = averages([], 'standard');
@@ -23,7 +23,7 @@ describe('Draft and Office readings', () => {
     const a = averages([pyotr, jake], level);
     expect(a).toEqual(averages([{ ...pyotr, ring: 54 }, { ...jake, ring: 66 }], level));
     expect(readingText(a, 'ring', level)).toBe('B−');
-    expect(readingText(a, 'star', level)).toBe('656');
+    expect(readingText(a, 'star', level)).toBe('656.0');
     expect(changeText(a, averages([pyotr], level), 'ring', level)).toBe('↓');
   });
 });
