@@ -5,7 +5,8 @@
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import { DEFAULT_HOOKS, ENGINE_VERSION, HARBOR_STYLE, RULESET_VERSION, STANDARD_SCENARIO, startChannelSix, startRoadToDecember, stepWeek, takeProposal, withStyle, type InboxItem, type SimEvent, type SimHooks, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
-import { UPSET_SHARE, buzzLine, criticStars, mailPaper, newestFirst, matchLine, nameIn, ownsMail, recoverTv, tvOf, weekReport, type WeekReport } from '../src/report';
+import { UPSET_SHARE, buzzLine, criticStars, mailPaper, newestFirst, matchLine, nameIn, ownsMail, recoverTv, tvOf, weekReport, type MatchLine, type NightLine, type WeekReport } from '../src/report';
+import { boutGroups, loopLead } from '../src/courier';
 import type { LetterPaper } from '@payoff/media';
 import { dateFull, dateShort, nightDate } from '../src/civil';
 import { compactReports, packReports, tvOk, unpackReports } from '../src/year';
@@ -56,6 +57,42 @@ describe('the ringside critic', () => {
     expect(matchLine(start, e({ streak: 2, mult: 0.9 }), 2).repeat).toBe(true);
     expect(matchLine(start, e({ streak: 0, mult: 1.1 }), 2)).not.toHaveProperty('repeat');
     expect(matchLine(start, e(), 2)).not.toHaveProperty('repeat');
+  });
+
+  describe('a night under the rules (I411)', () => {
+    const [x, y] = Object.keys(start.wrestlers) as [string, string];
+    const stamina = 10 + (25 * ((start.wrestlers[x]!.grades.physicality.value + start.wrestlers[y]!.grades.physicality.value) / 2)) / 100;
+    const e = (minutes: number, booked?: number, night?: unknown, extra: Record<string, unknown> = {}) => ({ id: 'E5', week: 40, day: 'Mon', townId: 'T', showId: 'S', phase: 'night', type: 'match_result', participants: [x, y],
+      payload: { matchId: 'M', position: 'main', winnerId: x, finish: 'clean', minutes, starsRaw: 3, starsDisplay: 3, offenders: [], booked: { winner: x, finish: 'clean', minutes: booked ?? minutes, blowoff: false }, ...(night ? { night } : {}), ...extra } }) as unknown as SimEvent;
+
+    it('keeps what was booked, the turn and its cause, and never the size', () => {
+      const m = matchLine(start, e(24, 18, { stars: 0.83, turn: 1, cause: 'full' }), 2);
+      expect([m.minutes, m.booked, m.night]).toEqual([24, 18, { turn: 1, cause: 'full' }]);
+      expect(JSON.stringify(m)).not.toContain('0.83');
+    });
+
+    it('adds nothing to an ordinary night or an older result', () => {
+      expect(matchLine(start, e(18, 18, { stars: 0.1, turn: 0 }), 2)).not.toHaveProperty('night');
+      expect(matchLine(start, e(18), 2)).not.toHaveProperty('booked');
+      const { booked: _b, ...payload } = (e(18) as unknown as { payload: Record<string, unknown> }).payload; void _b;
+      const old = matchLine(start, { ...e(18), payload } as unknown as SimEvent, 2);
+      expect(old).not.toHaveProperty('booked');
+      expect(old).not.toHaveProperty('night');
+    });
+
+    it('calls a pair tired by what was booked, not by how the night ran', () => {
+      const long = Math.ceil(stamina) + 4, short = Math.floor(stamina) - 4;
+      expect(matchLine(start, e(short, long), 2).tiredAfter).toBeDefined();
+      expect(matchLine(start, e(long, short), 2).tiredAfter).toBeUndefined();
+    });
+
+    it('leaves the Courier’s words alone', () => {
+      const m = { ...matchLine(start, e(24, 18, { stars: 0.83, turn: 1, cause: 'full' }), 2), critic: 3 as const }, { booked: _b, night: _n, ...bare } = m; void _b; void _n;
+      const nights = (line: MatchLine): NightLine[] => ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].map((day, i) => ({ day, town: `T${i}`, kind: 'loop', attendance: 900 - i, capacity: 1000, gate: 1, matches: [line] }));
+      expect(loopLead(nights(m), 12)).toEqual(loopLead(nights(bare), 12));
+      const said = (line: MatchLine) => boutGroups(nights(line)).map(({ decision, critic }) => ({ decision, critic }));
+      expect(said(m)).toEqual(said(bare));
+    });
   });
 
   it('names a paced bout as running long only past its paced stamina (final review, D207)', () => {

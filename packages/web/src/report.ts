@@ -3,7 +3,7 @@
  * the world as it stands after the week (so a wrestler signed this week has his name). Pure: no DOM, tested directly.
  */
 import type { Constants } from '@payoff/constants';
-import { weeklyReactions, type Reaction, HOME_TOWN, HOME_PROMOTION, beatKind, JUDGED_EPISODES, pronounsOf, PACED_STAMINA, PREMISE_KINDS, calendarWeek, firstFallOf, pacedMatch, townFinishCost, type NightSummary, type WeekSummary, type FallScore, type FinishType, type StipulationKind, visitorDates, deliveredByStartOf, divisionOf, pairKey, type InboxItem, type PremiseKind, type PromoEffect, type PremiseVerdict, type ProgramPremise, type SimEvent, type TickResult, type Weekday, type World } from '@payoff/engine';
+import { weeklyReactions, type NightCause, type NightResult, type Reaction, HOME_TOWN, HOME_PROMOTION, beatKind, JUDGED_EPISODES, pronounsOf, PACED_STAMINA, PREMISE_KINDS, calendarWeek, firstFallOf, pacedMatch, townFinishCost, type NightSummary, type WeekSummary, type FallScore, type FinishType, type StipulationKind, visitorDates, deliveredByStartOf, divisionOf, pairKey, type InboxItem, type PremiseKind, type PromoEffect, type PremiseVerdict, type ProgramPremise, type SimEvent, type TickResult, type Weekday, type World } from '@payoff/engine';
 import { RENDERED_CLAIMS, legacyPaper, letterFrom, paperName, paperText, renderItem, type Directory, type Paper } from '@payoff/media';
 import { premiseHeadline } from './premise';
 import { feudEndOf, type FeudEndHow } from './plans';
@@ -25,7 +25,7 @@ export interface MatchLine {
   weekly?: { heat?: [number, number]; ended?: true; note?: string };
   scene?: Scene;
   belt?: BeltResult;
-  /** The match's ID on its card (from 0.15.0 saves made after I125). */ id?: string; slot: string; a: string; b: string; winner: string | null; finish: string; minutes: number; blowoff: boolean; critic: number | null; official: number | null; broken: boolean; /** The two wrestlers' IDs, for their portraits (D152; absent in older saves). */ ids?: [string, string]; /** Minutes the pair could work before tiring, when the bout ran past it (D126 F4). */ tiredAfter?: number; /** The winner came in the smaller name: his public Star Power before the week under UPSET_SHARE of the loser's (D182; absent in older saves). */ upset?: true; /** The winner took the deciding fall with his signature move, this one (D196). */ fall?: string; /** The winner's ID as the result recorded it (the 0.57.0 review; absent in older reports, read from the billed names then). */ winnerId?: string; /** The stipulation (D207; absent on a plain bout and in older reports). */ stip?: StipulationKind; /** A falls match's score as it went (D207). */ falls?: FallScore; /** Who took the first fall of a falls match, by billed name (D207). */ firstFall?: string; /** The pair met on last week's weeknight card too, and it cost the bout (I410). */ repeat?: true }
+  /** The match's ID on its card (from 0.15.0 saves made after I125). */ id?: string; slot: string; a: string; b: string; winner: string | null; finish: string; minutes: number; blowoff: boolean; critic: number | null; official: number | null; broken: boolean; /** The two wrestlers' IDs, for their portraits (D152; absent in older saves). */ ids?: [string, string]; /** Minutes the pair could work before tiring, when the bout ran past it (D126 F4). */ tiredAfter?: number; /** The winner came in the smaller name: his public Star Power before the week under UPSET_SHARE of the loser's (D182; absent in older saves). */ upset?: true; /** The winner took the deciding fall with his signature move, this one (D196). */ fall?: string; /** The winner's ID as the result recorded it (the 0.57.0 review; absent in older reports, read from the billed names then). */ winnerId?: string; /** The stipulation (D207; absent on a plain bout and in older reports). */ stip?: StipulationKind; /** A falls match's score as it went (D207). */ falls?: FallScore; /** Who took the first fall of a falls match, by billed name (D207). */ firstFall?: string; /** The pair met on last week's weeknight card too, and it cost the bout (I410). */ repeat?: true; /** The minutes booked, when the match ran a different length (I411; absent in older reports). */ booked?: number; /** Which way the night turned the rating by half a star or more, and what made the difference (I411). Never its size. */ night?: { turn: -1 | 0 | 1; cause?: NightCause } }
 export interface NightLine {
   crew?: 1;
   /** B08. The town's week and whether its finishes cost buzz, only when known at the time. */
@@ -274,7 +274,8 @@ export function criticStars(seed: number, occurrence: string, raw: number): numb
 }
 
 /**
- * f_time's stamina (§4.6): past it, a bout loses quality by e^(−overrun/10). Named when the bout ran 2+ minutes past it.
+ * f_time's stamina (§4.6): past it, a bout loses quality by e^(−overrun/10). Named when it was booked 2+ minutes past it:
+ * the booking is what the rating pays for, so a night that runs long or short changes nothing here (I411).
  * A paced bout (D207: falls or a draw under the finishes rules) has PACED_STAMINA times it, as the sim gives it.
  */
 function ranLong(w: World, a: string | undefined, b: string | undefined, minutes: number, paced: boolean): { tiredAfter?: number } {
@@ -288,7 +289,8 @@ function ranLong(w: World, a: string | undefined, b: string | undefined, minutes
 export const UPSET_SHARE = 0.8;
 export function matchLine(w: World, e: SimEvent, seed: number, before?: World): MatchLine {
   const p = e.payload as Record<string, unknown>;
-  const booked = (p.booked ?? {}) as { blowoff?: boolean };
+  const booked = (p.booked ?? {}) as { blowoff?: boolean; minutes?: number };
+  const planned = typeof booked.minutes === 'number' ? booked.minutes : Number(p.minutes);
   const raw = p.starsRaw as number | null;
   const [a, b] = e.participants;
   return {
@@ -297,12 +299,18 @@ export function matchLine(w: World, e: SimEvent, seed: number, before?: World): 
     official: (p.starsDisplay as number | null) ?? null, broken: ((p.offenders as string[] | undefined) ?? []).length > 0,
     ...(a && b ? { ids: [a, b] as [string, string] } : {}),
     ...(typeof p.winnerId === 'string' ? { winnerId: p.winnerId } : {}),
-    ...ranLong(w, a, b, Number(p.minutes), pacedMatch({ ...(typeof p.stip === 'string' ? { stip: p.stip as StipulationKind } : {}), finish: String(p.finish) as FinishType }, w.finishes)),
+    ...ranLong(w, a, b, planned, pacedMatch({ ...(typeof p.stip === 'string' ? { stip: p.stip as StipulationKind } : {}), finish: String(p.finish) as FinishType }, w.finishes)),
     ...(((p.repeat as { streak: number } | undefined)?.streak ?? 0) > 0 ? { repeat: true as const } : {}),
+    ...(planned !== Number(p.minutes) ? { booked: planned } : {}),
+    ...nightOf(p.night as NightResult | undefined),
     ...(upsetIn(before, p.winnerId, p.winnerId === a ? b : a) ? { upset: true as const } : {}),
     ...((f) => (f ? { fall: f.move } : {}))((p.moves as Array<{ move: string; deciding: boolean }> | undefined)?.find((x) => x.deciding)),
     ...fallsOf(w, e, p),
   };
+}
+/** What the page keeps of a night's roll (I411): its turn and cause, when it has either. The rating it added stays in the engine. */
+function nightOf(n: NightResult | undefined): Pick<MatchLine, 'night'> {
+  return n && (n.turn !== 0 || n.cause) ? { night: { turn: n.turn, ...(n.cause ? { cause: n.cause } : {}) } } : {};
 }
 /** A falls match's stipulation, score and first fall (D207), as the result kept them. The first fall uses no RNG. */
 function fallsOf(w: World, e: SimEvent, p: Record<string, unknown>): Pick<MatchLine, 'stip' | 'falls' | 'firstFall'> {
