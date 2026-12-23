@@ -1548,7 +1548,7 @@ The owner, on the roster's averages (Opening, Current, Change): "This Opening an
 
 ### 140. Ring, Talk and Look, and clear types of wrestler (raised 2026-12-23)
 
-**Status:** raised and measured. The design comes next, for the owner to approve.
+**Status:** raised and measured twice. [Q35](RING-TALK-LOOK-REPORT.md) tried the owner's version: workers won 25 of 60 territories, mixed rosters 16, talkers 12, two stars 6, and giants and idols 1. [Q47](queue/Q47-types-that-win.md) asks if the last group trails because the booker still ranks pairs the old way. The design comes next, for the owner to approve.
 
 **How the owner thinks about them**
 - Ring mainly drives the match (star rating). Talk drives heat (letter grade). Look can enhance both: "a high Ring score with a good Look will also put on matches with better heat".
@@ -1710,7 +1710,7 @@ The main event is the best match on 71% of nights, so the card's order rarely su
 
 ### 145. The same game in every browser (raised 2026-12-23, from Q18)
 
-**Status:** the fix ([Q26](queue/Q26-draft-check.md)) is built and reviewed. It waits on the next release as Version 297.
+**Status:** shipped in Version 297 (I430, [Q26](queue/Q26-draft-check.md)).
 
 [Q18](SAME-EVERYWHERE-REPORT.md) played 40 territories on a Mac in four ways and compared them with Linux. Every winner, crowd, star rating and bank balance matched for a year. The last digit of some hidden numbers doesn't, and one safety check reads that digit. A save moved between browsers can be refused a rebuild for no real reason.
 
@@ -1730,7 +1730,7 @@ In WebKit, the engine behind Safari and every iPhone browser, **Play ahead** in 
 
 ### 148. One trick beats the booker (raised 2026-12-23, from Q28)
 
-**Status:** found and measured. [Q34](queue/Q34-stop-the-trick.md) is measuring the smallest changes that stop it. The owner then chooses.
+**Status:** open. [Q34](STOP-THE-TRICK-REPORT.md) tried three small rules in 60 new territories, and none stopped it: draws still won 47 to 53, disqualifications 53 or 54, and never settling 49 to 54. Today's rules stay for now. [Q49](queue/Q49-where-a-trick-stops-paying.md) finds how often each trick should pay and tries rules about a run of the same finish. The owner then chooses.
 
 [Q28](ONE-TRICK-REPORT.md) had the computer follow one rule blindly for three years in 60 territories. Three rules beat the booker nearly every time:
 
@@ -1746,7 +1746,7 @@ The game asks the player to read the night (123, step 5). These three make readi
 
 ### 149. What five years wore out (raised 2026-12-23, from Q30)
 
-**Status:** eight problems are queued as [Q33](queue/Q33-year-five-fixes.md) for Version 300. The rest is for design.
+**Status:** partly built — the eight problems in [Q33](queue/Q33-year-five-fixes.md) shipped in Version 300 (I433). The rest is for design.
 
 [Q30](YEAR-FIVE-REPORT.md) played one career to the end of 1956. The belt, the vacancies and returning wrestlers kept it alive. What wore out:
 
@@ -1777,7 +1777,7 @@ The owner: "We need a better 'onboarding' experience. Right now, the player draf
 
 ### 151. Three lines the towns playtest caught (raised 2026-12-23, from Q36)
 
-**Status:** fixed in Version 307 (I440). Built and waiting for its release.
+**Status:** shipped in Version 307 (I440).
 
 [The towns playtest](queue/reports/Q36.md) asked to hold towns with tastes for two false claims. The towns had shipped a few minutes earlier, so the fix follows as its own version.
 
@@ -1786,6 +1786,17 @@ The owner: "We need a better 'onboarding' experience. Right now, the player draf
 - **Two winners that read as one piece of advice.** In a week with a Saturday card, his line about the town you're winning over now starts "On the road" or "On Saturday".
 
 **Left alone:** the feuds that ended early in week 17 of two careers. The page warned first, and the player took the warning.
+
+### 152. A plan could book a finish the match doesn't allow (raised 2026-12-23, from the Version 299 playtest)
+
+**Status:** shipped in Version 313 (I446).
+
+In [the playtest](queue/reports/play-299.md), a feud plan called for a disqualification in a week when the booker had made Saturday's main event a no-disqualification match. The show couldn't run, and "Book it as scripted" put the forbidden finish back.
+
+- **The plan wins.** The plan is the player's choice and the rule was the booker's, so the rule comes off. The main event's call says so before it's locked, and so does the line beside "Book it as scripted".
+- **The other one-click fixes had the same gap.** "Make it the blowoff" and "Give them the clean win" could leave a two-out-of-three-falls match with a drawn score. Swapping a feud into the main event left each match's rule behind. All of them now leave a card that can run.
+
+**Left alone:** a plan's week doesn't stop the booker from ending the feud early. The call offers "Keep it going", and the plan warns.
 
 ## Long term
 

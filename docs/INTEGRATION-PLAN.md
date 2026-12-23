@@ -137,18 +137,24 @@ The release owner edits this table. Everyone else reads it.
 | [Q23 · The approved cards as printed bills](queue/Q23-approved-cards.md) (BACKLOG 137) · **shipped** | 294 | I427 | 960–969 |
 | [Q24](queue/Q24-living-market.md) and [Q25](queue/Q25-living-market-page.md) · A living market and names that draw (BACKLOG 139) | 295 | I428 | 970–979 |
 | [The share of the gate](superpowers/specs/2026-12-23-talent-market-design.md) (BACKLOG 139, plan to come) | 296 | I429 | 980–989 |
-| [Q26 · A draft that's the same on every machine](queue/Q26-draft-check.md) (BACKLOG 145) | 297 | I430 | 990–999 |
+| [Q26 · A draft that's the same on every machine](queue/Q26-draft-check.md) (BACKLOG 145) · **shipped** | 297 | I430 | 990–999 |
 | [Q31 · Play ahead in Safari](queue/Q31-safari-play-ahead.md) (BACKLOG 146) · **shipped** | 298 | I431 | 1000–1009 |
 | [Q32 · Six small fixes from the next-ten playtest](queue/Q32-playtest-fixes.md) (BACKLOG 147) · **shipped** | 299 | I432 | 1010–1019 |
-| [Q33 · What five years wore out](queue/Q33-year-five-fixes.md) (BACKLOG 149) | 300 | I433 | 1020–1029 |
-| [Q37 · Make room in the page](queue/Q37-page-room.md) | 301 | I434 | 1030–1039 |
-| [Q38 · Split the page file, part 2](queue/Q38-split-page-2.md) | 302 | I435 | 1040–1049 |
-| [Q39 · Undo the last change to a card](queue/Q39-undo-last-edit.md) (BACKLOG 30) | 303 | I436 | 1050–1059 |
+| [Q33 · What five years wore out](queue/Q33-year-five-fixes.md) (BACKLOG 149) · **shipped** | 300 | I433 | 1020–1029 |
+| [Q37 · Make room in the page](queue/Q37-page-room.md) · **shipped** | 301 | I434 | 1030–1039 |
+| [Q38 · Split the page file, part 2](queue/Q38-split-page-2.md) · **shipped** | 302 | I435 | 1040–1049 |
+| [Q39 · Undo the last change to a card](queue/Q39-undo-last-edit.md) (BACKLOG 30) · **shipped** | 303 | I436 | 1050–1059 |
 | [Q40 · Bigger text and roomier tables](queue/Q40-text-size.md) (BACKLOG 29) | 304 | I437 | 1060–1069 |
 | [Q41 · One inked body for each build](queue/Q41-inked-bodies.md) (BACKLOG 110) | 305 | I438 | 1070–1079 |
 | [The broadcast offers](superpowers/plans/2026-12-23-broadcast-offers.md) (BACKLOG 133) | 306 | I439 | 1080–1099 |
-| [Three lines from the towns playtest](queue/reports/Q36.md) (BACKLOG 151) | 307 | I440 | 1100–1109 |
-| Next free | 308 | I441 | 1110 onward |
+| [Three lines from the towns playtest](queue/reports/Q36.md) (BACKLOG 151) · **shipped** | 307 | I440 | 1100–1109 |
+| [Q42 · Everything this week will do, on one list](queue/Q42-before-the-week-runs.md) (BACKLOG 30) | 308 | I441 | 1110–1119 |
+| [Q43 · Split the page file, part 3](queue/Q43-split-page-3.md) | 309 | I442 | 1120–1129 |
+| [Q44 · Finish the table work from the Polish Audit](queue/Q44-tables-tidy.md) (BACKLOG 97, 138) | 310 | I443 | 1130–1139 |
+| [Q45 · Close the small gaps that are left](queue/Q45-small-gaps.md) (BACKLOG 55) | 311 | I444 | 1140–1149 |
+| [Q48 · A street for every town](queue/Q48-five-streets.md) (BACKLOG 111) | 312 | I445 | 1150–1159 |
+| [A plan's finish that can always run](queue/reports/play-299.md) (BACKLOG 152) · **shipped** | 313 | I446 | 1160–1169 |
+| Next free | 314 | I447 | 1170 onward |
 
 ## Shared files
 
