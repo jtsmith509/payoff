@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { withTastes } from '@payoff/engine';
 import { opening } from '../src/one-trick';
 import { study } from '../src/stop-the-trick';
-import { carry, career, dirty, paired, premium, stale } from '../src/settling-cost';
+import { carry, career, dirty, paired, pickSlot, premium, stale } from '../src/settling-cost';
 
 it('takes the oldest advertised payoff once and stops at twelve weeks', () => {
   expect(premium([])).toBe(0);
@@ -61,3 +61,8 @@ it('follows the same saved week either way and reconciles each later gate', () =
     }
   }
 }, 30000);
+
+it('cycles through the payoffs on a shared date, including the last match', () => {
+  expect([581, 582, 583].map(seed => pickSlot(seed, 0, 3)).sort()).toEqual([0, 1, 2]);
+  expect(pickSlot(581, 0, 2)).not.toBe(pickSlot(581, 1, 2));
+});

@@ -91,7 +91,7 @@ export function dirty({ blowoff: _end, stip, ...m }: MatchBooking): MatchBooking
   return { ...m, finish: 'dirty', ...(stip && stip !== 'llt' ? { stip } : {}) };
 }
 
-type Case = { start: World; key: string; winner: string; loser: string; main: boolean; classic: boolean; age: number };
+type Case = { start: World; key: string; winner: string; loser: string; leaves: boolean; main: boolean; classic: boolean; age: number };
 const empty = () => ({ stars: 0, heat: 0, bouts: 0, top: 0, gate: 0 });
 const role = () => ({ ...empty(), power: 0, wait: 0, first: 0, nextHeat: 0, next: '' });
 function follow({ start, key, winner, loser }: Case, settle: boolean) {
@@ -129,7 +129,8 @@ function follow({ start, key, winner, loser }: Case, settle: boolean) {
             return typeof out === 'number' ? out : out.attendance;
           };
           const price = nightPrice(x.frozen, x.night) / 100;
-          const count = reprice();
+          const actual = booker.attendance({ ...x, rng });
+          const count = typeof actual === 'number' ? actual : actual.attendance;
           const neutral = (k: string) => {
             const r = rels.get(k);
             if (r) rels.set(k, { ...r, heat: 1 });
@@ -145,7 +146,7 @@ function follow({ start, key, winner, loser }: Case, settle: boolean) {
           tally.residual.push([pairKey(...top), rest * price]);
           if (top.includes(winner)) tally.winner.gate += count * price;
           if (top.includes(loser)) tally.loser.gate += count * price;
-          return booker.attendance({ ...x, rng });
+          return actual;
         },
         resolveMatch(x) {
           const out = booker.resolveMatch(x);
@@ -224,6 +225,8 @@ function replay(target: Case) {
   return { ...details, week: start.week + 1, closed, open, split };
 }
 
+export const pickSlot = (seed: number, draw: number, slots: number) => (seed + draw) % slots;
+
 export function paired(start: World, count = 5) {
   const cases: Case[] = [];
   let w = start;
@@ -235,7 +238,7 @@ export function paired(start: World, count = 5) {
       if (x.match.blowoff && out.winnerId) {
         const key = pairKey(...x.match.wrestlers);
         cases.push({ start: before, key, winner: out.winnerId, loser: x.match.wrestlers.find(id => id !== out.winnerId)!,
-          main: x.indexFromOpener === x.matchCount - 1, classic: x.cardKind === 'tentpole', age: index(before).get(key)!.program!.weeks });
+          leaves: x.match.stip === 'llt', main: x.indexFromOpener === x.matchCount - 1, classic: x.cardKind === 'tentpole', age: index(before).get(key)!.program!.weeks });
       }
       return out;
     } } });
@@ -245,7 +248,9 @@ export function paired(start: World, count = 5) {
   while (cases.length && chosen.length < count) {
     const date = chosen.length === 0 ? 51 : 7 + (chosen.length - 1) * 11;
     cases.sort((a, b) => Math.abs(a.start.week + 1 - date) - Math.abs(b.start.week + 1 - date));
-    const sample = replay(cases.shift()!);
+    const slots = cases.filter(x => x.start.week === cases[0]!.start.week).length;
+    const slot = pickSlot(start.identity.seed, chosen.length, slots);
+    const sample = replay(cases.splice(slot, 1)[0]!);
     if (sample) chosen.push(sample);
   }
   if (chosen.length !== count) throw Error('too few payoffs for ' + start.identity.seed);
@@ -254,6 +259,7 @@ export function paired(start: World, count = 5) {
 
 const file = fileURLToPath(import.meta.url);
 async function run(mode: string, width: number) {
+  if (!Number.isInteger(width) || width < 1 || width > 40) throw Error('use 1–40 workers');
   if (mode !== 'careers' && mode !== 'pairs') throw Error('choose careers or pairs');
   if (process.send) {
     for (let i = Number(process.argv[4]); i < 40; i += width) {
