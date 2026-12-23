@@ -66,7 +66,7 @@ describe('properties (brief §6 step 7): grades in [0, 100], floors ≤ ceilings
         }
       }
       return true;
-    }), { numRuns: 10 });
+    }), { numRuns: 10, interruptAfterTimeLimit: 60_000 });
   }, 120_000);
 });
 

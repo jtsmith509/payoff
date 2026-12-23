@@ -721,6 +721,25 @@ function pixelSnow(r: () => number, w: number, h: number, n: number): string {
   return `<g class="pv-snow-wrap"><g class="pv-snow" fill="#eef2f8" opacity=".85">${set(0)}${set(h)}</g></g>`;
 }
 
+/** A small print needs larger lettering. Enlarge the boards with their type on narrow hall cards.
+ * Keep one set of live words and the same frame while the window is resized or the picture arrives. */
+const hallType = '<style>@media(max-width:680px){.venue-scene .hall-sign{transform:var(--sign)}'
+  + '.hall-scene .civic-front{transform:translate(-32px,-3.6px) scale(1.08)}'
+  + '.venue-scene .hall-sign rect{opacity:1}.venue-scene .hall-sign text{transform:scaleX(var(--stretch))}}</style>';
+function hallSign(sc: SceneEntry, name: string, words: string | readonly string[], width: number, height: number, dx = 0, dy = 0, deskTransform = ''): string {
+  const t = sc.text[name];
+  if (!t) return '';
+  const [x, y, w, h] = t.box;
+  const transform = `translate(${dx}px,${dy}px) scale(${width / w},${height / h})`;
+  // A two-line board grows more in height than in width. Keep the letters from narrowing with it.
+  const stretch = Math.min(2, (height / h) / (width / w));
+  // The phone rule replaces this transform when it draws its own larger board.
+  const offset = deskTransform ? ` transform="${deskTransform}"` : '';
+  return `<g transform="translate(${x + w / 2} ${y + h / 2})"><g class="hall-sign"${offset} style="--sign:${transform};--stretch:${stretch}">`
+    + `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" fill="${t.ground}" stroke="#64442a" stroke-width=".5" opacity="0"/>`
+    + sceneText({ ...t, box: [-w / 2, -h / 2, w, h] }, words) + '</g></g>';
+}
+
 /**
  * The Port Quinlan arena before the show, painted (BACKLOG 76, scenes): the same frame and crop as the pixels (the
  * building in the left 160 units), the snow variant in December, the marquee's bulbs and two walkers as layers the page
@@ -731,8 +750,13 @@ function paintedVenue(sc: SceneEntry, v: VenueSceneInfo): string {
   const W = v.width ?? 160;
   let s = `<svg class="venue-scene vs-${v.state} painted" viewBox="0 0 ${W} 90" preserveAspectRatio="xMinYMax slice" role="img" aria-label="${esc(v.label)}">`;
   s += sceneImage(sc.base, sc);
-  s += sceneLayer(sc, 'bulbs', 'pv-bulbs') + sceneLayer(sc, 'walker-1', 'pv-walk') + sceneLayer(sc, 'walker-2', 'pv-walk');
-  s += sceneWords(sc, 'marquee-1', v.top) + sceneWords(sc, 'marquee-2', v.bill) + sceneWords(sc, 'blade', 'ARENA');
+  s += sceneLayer(sc, 'bulbs', 'pv-bulbs', ' transform="translate(1.5 6) scale(.98 .82)"') + sceneLayer(sc, 'walker-1', 'pv-walk') + sceneLayer(sc, 'walker-2', 'pv-walk');
+  if (W === 280) {
+    s += hallType + hallSign(sc, 'marquee-1', v.top, 76, 14, -9, -6)
+      + hallSign(sc, 'marquee-2', v.bill, 76, 14, -9, 3) + hallSign(sc, 'blade', 'ARENA', 15, 59, 3.5, 13.875);
+  } else {
+    s += sceneWords(sc, 'marquee-1', v.top) + sceneWords(sc, 'marquee-2', v.bill) + sceneWords(sc, 'blade', 'ARENA');
+  }
   if (v.snow) s += softSnow(seeded(`venue-snow:${v.key}`), W, 90);
   return `${s}</svg>`;
 }
@@ -845,7 +869,7 @@ export const AI = {
   mat: '#ddd5c3', matShade: '#c3baa5', apron: '#24406a', apronHi: '#3a5f92', post: '#c9ccd3', ropes: ['#c0392f', '#ece7dc', '#3569a8'],
   skin: ['#ecc39d', '#d9a274', '#c4885a', '#a56b43', '#7b4b2c'], hair: ['#231b16', '#3e2a1e', '#62432a', '#8c6136'], hat: '#0f0f15',
   coats: ['#3b4c66', '#5d4b3b', '#6f6757', '#33433a', '#4d3240', '#7d6c53', '#3a4253', '#62606c', '#8d7d63', '#46586f', '#2b2b33', '#6b4a3a'],
-  trunks: ['#1d1d24', '#8a1f22'], flash: '#fffbe8',
+  flash: '#fffbe8',
 };
 /**
  * One of the crowd in a seat (D167): a hat or a tuft of hair, a face and a coat, 3 pixels wide, standing on `base`. With
@@ -967,9 +991,6 @@ export function arenaInsideSvg(v: ArenaInsideInfo): string {
     for (let t = 0; t <= 10; t++) s += `<rect x="${95 - t}" y="${35 + 2 * j + Math.round(t * 1.6)}" width="1" height="1" fill="${c}"/><rect x="${160 + t}" y="${35 + 2 * j + Math.round(t * 1.6)}" width="1" height="1" fill="${c}"/>`;
   });
   s += [[95, 34], [159, 34], [85, 50], [169, 50]].map(([x, y]) => `<rect x="${x}" y="${y}" width="2" height="8" fill="${AI.post}"/>`).join('');
-  // two men in the ring, squared off
-  const wrestler = (x: number, trunks: string, skin: string) => `<rect x="${x + 1}" y="42" width="2" height="2" fill="${skin}"/><rect x="${x}" y="44" width="4" height="3" fill="${skin}"/><rect x="${x}" y="47" width="4" height="2" fill="${trunks}"/><rect x="${x}" y="49" width="1" height="2" fill="${skin}"/><rect x="${x + 3}" y="49" width="1" height="2" fill="${skin}"/>`;
-  s += wrestler(118, AI.trunks[0]!, AI.skin[1]!) + wrestler(136, AI.trunks[1]!, AI.skin[3]!);
   // the belt on a draped table at ringside, on a crowning night (D168)
   if (v.belt) s += '<g class="ai-belt"><rect x="176" y="60" width="14" height="1" fill="#6b4c35"/><rect x="176" y="61" width="14" height="4" fill="#7a1f24"/><rect x="177" y="65" width="1" height="1" fill="#3a2a1f"/><rect x="188" y="65" width="1" height="1" fill="#3a2a1f"/>'
     + '<rect x="178" y="58" width="10" height="2" fill="#1c1612"/><rect x="181" y="57" width="4" height="3" fill="#d8b45a"/><rect x="182" y="57" width="2" height="1" fill="#f4dc94"/><rect x="179" y="58" width="1" height="1" fill="#d8b45a"/><rect x="186" y="58" width="1" height="1" fill="#d8b45a"/></g>';
@@ -1248,10 +1269,11 @@ export function smallHallSvg(v: { key: string; label: string; width?: number; sn
   const sc = !v.drawnOnly && paintedScene('small-hall', v.snow ? 'snow' : undefined);
   if (sc === undefined) return sceneGround('venue-scene hall-scene', [W, 90], '#141a29', v.label);
   if (sc && W <= sc.units[0]) {
-    // painted (BACKLOG 76, scenes): the same frame and crop, its sign and letter board set by the game
+    // On phones crop the left edge too, so both live signs stay on their boards and clear of the title.
+    const board = v.snow ? 'translate(0 .25) scale(1 .9)' : '';
     return `<svg class="venue-scene hall-scene painted" viewBox="0 0 ${W} 90" preserveAspectRatio="xMinYMax slice" role="img" aria-label="${esc(v.label)}">`
-      + sceneImage(sc.base, sc)
-      + sceneWords(sc, 'sign', 'CIVIC HALL') + sceneWords(sc, 'letter-board', ['OPENING', 'NIGHT'])
+      + hallType + '<g class="civic-front">' + sceneImage(sc.base, sc)
+      + hallSign(sc, 'sign', 'CIVIC HALL', 42, 8) + hallSign(sc, 'letter-board', ['OPENING', 'NIGHT'], 32, 15, 0, 0, board) + '</g>'
       + `${v.snow ? softSnow(seeded(`hall-snow:${v.key}`), W, 90) : ''}</svg>`;
   }
   const r = seeded(`hall:${v.key}`);
@@ -1472,7 +1494,9 @@ export function buildingSvg(townId: string, label: string, width = 160): string 
     // painted (BACKLOG 76, scenes): the building centred in the frame, its signs set by the game
     return `<svg class="venue-scene building-scene b-${townId} painted" viewBox="0 0 ${W} 90" preserveAspectRatio="xMidYMax meet" role="img" aria-label="${esc(label)}">`
       + `<g transform="translate(${(W - sc.units[0]) / 2} 0)">${sceneImage(sc.base, sc)}`
-      + `${Object.entries(painted.words).map(([sign, lines]) => sceneWords(sc, sign, lines)).join('')}</g></svg>`;
+      + hallType + Object.entries(painted.words).map(([sign, lines]) => sign === 'skating-board'
+        ? hallSign(sc, sign, lines, 46, 28)
+        : hallSign(sc, sign, lines, townId === 'T-E' ? 42 : 62, 15)).join('') + '</g></svg>';
   }
   let s = `<svg class="venue-scene building-scene b-${townId}" viewBox="0 0 ${W} 90" preserveAspectRatio="xMidYMax meet" shape-rendering="crispEdges" role="img" aria-label="${esc(label)}">` + duskStreet(r, W) + `<g transform="translate(${dx} 0)">`;
   const course = (x: number, y0: number, w: number, y1: number, fill: string, line: string, step: number, bond: number) => {

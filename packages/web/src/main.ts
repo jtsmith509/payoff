@@ -10,7 +10,7 @@ import { careerFile, openingAssessment } from './career-file';
 import { availableAtOpening, reportPick, issueReport, planThreat, reportDue, watchPlans, readBookerMail, activeNote, type Issue, type ReportNote } from './booker-reports';
 import { bookingBrief, readIntroductions, type BookingBrief } from './booking-intros';
 import { cardFaultWords, handoffAlert, plainRejection } from './rejection';
-import { renewalRoom, sumPoints } from '@payoff/engine';
+import { boutTaste, nameTown, renewalRoom, sumPoints, TASTE, type TownTaste } from '@payoff/engine';
 import { batch, changePick, choices, namesFor, samePicks, type MoveKind, sampleWeek, contractsDue, rosterImpact, type RosterMoves } from './contracts';
 import { fitHeldPromos, mergeHeld, restoreEditedCard } from './held-cards';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
@@ -36,7 +36,7 @@ import type { FeudEndReason } from '@payoff/engine';
 import { BLOWOFF_MIN_MEETINGS, blowoffReady, feudRestLine, matchesNeeded, repeatFor, weeksToward } from '@payoff/engine';
 import { freshNote, matchesShort, repeatNote, withRepeat } from './repeat-words';
 import { gambleLine, likelyMinutes, minutesText, nightLine, tiredLine } from './night-words';
-import { FIT_WORD, deskCards, premiseOpened, markWords, openingWords, optionMark, premiseFor, premiseGuide, premiseReads, premiseTaglines } from './premise';
+import { FIT_WORD, boutPremise, deskCards, premiseOpened, markWords, openingWords, optionMark, premiseFor, premiseGuide, premiseReads, premiseTaglines } from './premise';
 import { boutRepeat, meetingWords, paidChange, repeatAdvice } from './towns';
 import { fitLine, fitOf, fitWords } from './fit';
 import { h, type Child } from './dom';
@@ -52,7 +52,7 @@ import { coverLine, draftOpeningPay, openingEconomy, womenWarning } from './scen
 import { buildOf, paintedRef, readPortraitData, type PortraitData } from './portraits';
 import { pictureIn } from './image-load';
 import { portraitBase, portraitLoader, repaintPortraits, withBust } from './portrait-load';
-import { drawnKey, fightersOf, planFinish, readFinishIndex, type Build as PaintedBuild, type Fighter as PaintedFighter, type FinishIndex, type FinishInput, type Layer, type PaintingPlan } from './finish-plan';
+import { drawnKey, fightersOf, planFinish, readFinishIndex, type Build as PaintedBuild, type Fighter as PaintedFighter, type FinishFiles, type FinishIndex, type FinishInput, type Layer, type PaintingPlan } from './finish-plan';
 import { markStrength, type WinTransferInput, type CrowdMark } from '@payoff/engine';
 import { powerForecast, spSigned, SP_NOTE, spHead, spMoved, spNowAfter, spNum, spSides } from './sp-numbers';
 import { flashBase, readFlashIndex, type FlashId, type FlashIndex } from './flash-index';
@@ -66,7 +66,7 @@ import { mountIntro } from './intro-view';
 import { guardedPlay, guardedShow, showDue } from './show-after';
 import { poseFiles } from './ringside-poses';
 import { drawPainting } from './finish-draw';
-import { anyFailed, finishBase, loadedImages, loadImages, prefetch, retryFailed } from './finish-load';
+import { anyFailed, finishBase, loadFinishImages, readyFinishImages, wholeDrawings, loadedImages, loadImages, prefetch, retryFailed } from './finish-load';
 import { NEW_GAME_SCENES, readSceneData } from './scenes';
 import { sceneLoader } from './scene-load';
 import { admissionText, coverNeed, saturdayForecast } from './saturday';
@@ -95,13 +95,13 @@ import { bidsBroadcast, bidsFiguresOf, recordWeek as bidsRecordWeek, type BidsPl
 import { SATURDAYS_PLANS, saturdaysAdvice, saturdaysFiguresOf, type SaturdaysAdvice, type SaturdaysBout, type SaturdaysFigures, type SaturdaysPlanAdvice, type SaturdaysPlanId } from '@payoff/engine';
 import { FEUD_ROUTES, pickRoute, routeBeats, routeLead, type FeudRoute, type RoutePick, type RouteWeek } from '@payoff/engine';
 import { officeReportRows } from './office-report';
-import { civilYear, dateFull, dateLong, dateLongLocal, dateShort, dayDate, dayName, fromIsoDay, isoDay, morningAfter, nightDate, nightLabel, saturdayOf, weekSpan, yearName } from './civil';
+import { MONTH_NAMES, civilYear, dateFull, dateLong, dateLongLocal, dateShort, dayDate, dayName, fromIsoDay, isoDay, morningAfter, nightDate, nightLabel, saturdayOf, weekSpan, yearName } from './civil';
 import { closeLines } from './career-close';
 import { featureRows, FEATURE_FOOTER } from './feature-list';
 import { awardRun, earnedFeatures, settleLoad, grantWin, progressFile, readWins, storyGate, stripStamp, type PlayerRecord, type Win } from './wins';
 import { verdictBand } from './verdict-band';
 import { amount, beltHeading, cashCell, championHeading, moneyResult, points, resultMargin, tourHeadliner, tourResult, tvHeading } from './ending-copy';
-import { FEATURE_ORDER, FEATURE_WORDS, ROSTER_ORDER, ROSTER_WORDS, crowdField, crowdHeard, crowdLine, crowdSay, posterSlogan, styleDrawText, styleLabel, styleSentence, type StyleWords } from './styles';
+import { FEATURE_ORDER, FEATURE_WORDS, ROSTER_ORDER, ROSTER_WORDS, TASTE_READ_NIGHTS, crowdField, crowdHeard, crowdLine, crowdSay, posterSlogan, styleDrawText, styleLabel, styleSentence, type StyleWords } from './styles';
 import { cardFrontSvg, championCard, guestCard, nextCard, openingSeries, seriesInk, sponsorLine, CARD_CREAM, type CardNight, type CardSubject, type PictureCard } from './cards';
 import { admission, billChanges, billFromReport, billOf, type BillBout, type BillChange, type BillSource, type ShowBill, venueOf } from './bill';
 import { allowanceLine, refundLine, roomLine, roomToHire, shownAllowance } from './allowance-copy';
@@ -117,7 +117,7 @@ import { MARKET_INDEX, bookerPromoCall, openerStars, promoForecast, promoLifts, 
 import { applyCall, askFor, asBlowoff, callSlot, drawMinutes, keepCall, finishOptions, minutesFloor, notBlowoff, pickFalls, pickFinish, pickMinutes, pickStip, stipOptions } from './finishes';
 import { canMoveUp, planDates, callLead, nextCall, type CallRecord } from './call-lead';
 import { callButton, officeLine as autoOfficeLine, officeOwed } from './opening';
-import { feudsHelp, fileHelp, forecastHelp, talentHelp, type HelpSection } from './help-copy';
+import { feudsHelp, fileHelp, forecastHelp, talentHelp, type HelpSection, townsHelp } from './help-copy';
 import { clearEchoedPicks, officeEdited, officeTalentAdvice } from './office-draft';
 import { routeRows, wonThrough, type RouteRole } from './verdict-rows';
 import { gateLead } from './gate-lead';
@@ -126,23 +126,25 @@ import type { GoalResult, ScenarioVerdict } from '@payoff/engine';
 import { payrollLine, renewalAdvice, renewalHelp } from './renewal-copy';
 import { RAISE_HELP, fixLine, raiseCostLine, replaceRaises, underpayFix, weeklyRaiseCost, raiseRange } from './underpay-copy';
 import { homeNames } from './port-quinlan';
-import { callRecordOk, careerFields, checkBuild, checkSave, hallRateOf, settledTuneOf, rulesProblem, validTurn, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type PlanId, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
+import { callRecordOk, careerFields, checkBuild, checkSave, hallRateOf, settledTuneOf, rulesProblem, validTurn, winOverOf, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type PlanId, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog, type WinOverRecord } from './save';
+import { afterShow, homeLine, mayName, moodLine, moodOf, moreLine, tasteField, tasteKnown, tasteSentence, turnLine, underBout, underClock, winOverNote, TOWN_HOT } from './town-tastes';
+import { recordTowns, turnsNow, yearLine, yearMovers } from './town-years';
 import { EMERGENCY_WEEKS, emergency, recurring, under, weeklyCost } from './ahead';
-import { airedBouts, airNote, airSlot, renewalLine, trialLine, choiceTitle, counterLead, counterTarget, deskOptionPick, reachText as audienceReach, type Finish } from './broadcast-copy';
+import { interviewLine, airedBouts, airNote, airSlot, renewalLine, trialLine, choiceTitle, counterLead, counterTarget, deskOptionPick, reachText as audienceReach, type Finish } from './broadcast-copy';
 import { airedCell, episodeParts as partsOf, outlookRange } from './episode-parts';
 import { audienceComparison, recapNotes, stationTerms } from './recap-notes';
 import { signedFixed } from './signed';
 import { sortShown, TALENT_SORT_DEFAULTS, viewSort, type ViewSort } from './list-sort';
 import { plainName } from './plain-name';
 import { faceLine, faceProgress, markPct, knownTier } from './face-goal';
-import { boutGroups, business, chooseEdition, readEditions, type Editions, loopLead, majorNews, samePair, sameResult, repeatSpan, weeklyLine } from './courier';
+import { boutGroups, business, chooseEdition, readEditions, type Editions, loopLead, majorNews, samePair, sameResult, repeatSpan, turnNews, weeklyLine } from './courier';
 import { feudEndLine, ownerCalls, priceCallText, rosterCallText, soldCommon, soldTake, splitDecisions, thinTake } from './results-copy';
 import { closeYear, closesYear, compactReports, recordWeek, reviewDue, type YearFacts, type YearImproved, type YearReview } from './year';
 import { estimatedHeadline, filePotential, potentialOf, potentialSortKey, potentialText, type Level, type Potential } from './potential';
 import { bookingBelt, canBeTitleBout, carriesTitle, keepTitleLegal, legacyDqLine, setTitleBout, titleNote, titleOf, withTitleMatch } from './title';
 import { buildingOf, companyOf, townPrefix } from './places';
 import { bestMatches, biggestCrowds, newRecords, newRunId, peakStars, premiseFeudNote, premiseFeuds, recordSeasons, runWeek, sampleStars, seasonOfWeek, startRun, validRunRecord, type RunRecord } from './records';
-import { PROMOTION, ROAD, SANDBOX, SCENARIOS, VACANT, menuListed, nextTentpole, runIdentity, savedCareer, scenarioDef, scenarioIds, yearEnd, type Drafted, type ScenarioDef } from './scenarios';
+import { PROMOTION, ROAD, SANDBOX, SCENARIOS, VACANT, menuListed, nextTentpole, runIdentity, savedCareer, scenarioDef, scenarioIds, yearEnd, yearOf, type Drafted, type ScenarioDef } from './scenarios';
 import { activePlans, applyEdits, departedOf, feudEndOf, headlinerOut, unavailableConflict, pairKey, planConflicts, planText, replanScript, scriptActive, scriptBeats, scriptConflicts, settlePlans, settleScripts, validPlans, withScriptConflicts, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
 import { gameKey, groupSaves, playedWhen } from './load-list';
 import { campaignLength, careerSaves, continueLine, keptName, tabStep } from './front';
@@ -511,6 +513,7 @@ function stepScripted(world: World, answers: WeekAnswers): StepResult {
   if (s.kind !== 'decision' || s.decision.kind !== 'cards') return s;
   bookerPicks = { week: s.decision.view.calendar.week, list: s.decision.proposal.premises ?? [] };
   bookerFeuds = { week: s.decision.view.calendar.week, feuds: s.decision.proposal.feuds };
+  bookerCards = { week: s.decision.view.calendar.week, cards: s.decision.proposal };
   const p = scriptedProposal(s.decision);
   // Never hand on a card the engine would turn away: Delegate and Play ahead submit the proposal as it is (D135 H).
   if (!p || stepWeek(world, C, { ...answers, cards: p }).kind === 'invalid') return withDesk(world, answers, s);
@@ -520,6 +523,8 @@ function stepScripted(world: World, answers: WeekAnswers): StepResult {
   const kept = notes ? { ...(notes.loop && same('loop') ? { loop: notes.loop } : {}), ...(notes.big && same('big') ? { big: notes.big } : {}) } : {};
   return withDesk(world, answers, { ...s, decision: { ...rest, proposal: p, ...(kept.loop || kept.big ? { notes: kept, ...(usual ? { usual } : {}) } : {}) } });
 }
+/** The week as the booker booked it (I418), before the owner's scripts went on: he speaks for no match that isn't his. */
+let bookerCards: { week: number; cards: WeekCards | null } = { week: -1, cards: null };
 /** The booker's own premise picks this week (D178), before the owner's desk: what clearing a choice goes back to. */
 let bookerPicks: { week: number; list: readonly PremiseChoice[] } = { week: -1, list: [] };
 /**
@@ -2009,6 +2014,14 @@ function pinsChanged(g: Save): Pick<WeekLog, 'plans' | 'scripts'> {
     ...(JSON.stringify(scripts) !== JSON.stringify(last('scripts')) ? { scripts: structuredClone(scripts) } : {}),
   };
 }
+/** The town the booker is winning over (I418), as the log keeps it. */
+const winOverNow = (w: World): WinOverRecord => winOverOf(w.promotion?.winOver, w.towns) ?? { town: null };
+/** That town for the week about to commit, when it differs from the last one logged, so a rebuild names it in the same week. */
+function winOverChanged(g: Save): Pick<WeekLog, 'winOver'> {
+  if (!g.world.townRules) return {};
+  const now = winOverNow(g.world), last = g.log?.findLast((e) => e.winOver)?.winOver ?? { town: null };
+  return JSON.stringify(now) === JSON.stringify(last) ? {} : { winOver: now };
+}
 /** Drop one answer the engine refused, so the office's or booker's choice stands in for it (D132 K1). */
 /** The decisions this week's answers cover, by key: the Office, the cards, and each refusal and broken-finish answer. */
 const answerKeys = (a: WeekAnswers): string[] => [...Object.keys(a.renewals ?? {}), ...(a.owner ? ['owner'] : []), ...(a.cards ? ['cards'] : []), ...(a.broadcast ? ['broadcast'] : []), ...Object.keys(a.refusals ?? {}), ...Object.keys(a.recoveries ?? {})];
@@ -2061,12 +2074,12 @@ function rebuildSave(raw: Record<string, unknown>, retry?: PrintedSave): (Printe
     // Its promo rules (D211), likewise.
     const promos = !!(raw.world as { promos?: unknown }).promos;
     // Its promo ends (D218), likewise.
-    const { starPowerRules, repeatRules, nightRules } = raw.world as World;
+    const { starPowerRules, repeatRules, nightRules, townRules } = raw.world as World;
     const promoEnds = !!(raw.world as { promoEnds?: unknown }).promoEnds;
     const style = styleChoiceOf(raw.world as World);
     // Road's opening (D164): the run's own, so the rebuilt roster is the one its decisions were made on; none is opening 1.
     const opening = (raw.scenario as { opening?: unknown } | undefined)?.opening;
-    const { world, scenario, drafted } = def.start(w.identity.seed, C, { drafted: raw.drafted as Drafted | undefined }, { ...(economy ? { economy: economy as Economy } : {}), opening: typeof opening === 'number' ? opening : 1, tvOffers: !!(raw.world as { tvMarket?: unknown }).tvMarket, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}), ...(styleFit ? { styleFit } : {}), ...(settledMemory ? { settledMemory } : {}), ...(moves ? { moves } : {}), ...(halls ? { halls } : {}), ...(admission ? { admission } : {}), ...(finishes ? { finishes } : {}), ...(feuds ? { feuds } : {}), ...(promos ? { promos } : {}), ...(promoEnds ? { promoEnds } : {}), ...(starPowerRules ? { starPowerRules } : {}), ...(repeatRules ? { repeatRules } : {}), ...(nightRules ? { nightRules } : {}) });
+    const { world, scenario, drafted } = def.start(w.identity.seed, C, { drafted: raw.drafted as Drafted | undefined }, { ...(economy ? { economy: economy as Economy } : {}), opening: typeof opening === 'number' ? opening : 1, tvOffers: !!(raw.world as { tvMarket?: unknown }).tvMarket, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}), ...(styleFit ? { styleFit } : {}), ...(settledMemory ? { settledMemory } : {}), ...(moves ? { moves } : {}), ...(halls ? { halls } : {}), ...(admission ? { admission } : {}), ...(finishes ? { finishes } : {}), ...(feuds ? { feuds } : {}), ...(promos ? { promos } : {}), ...(promoEnds ? { promoEnds } : {}), ...(starPowerRules ? { starPowerRules } : {}), ...(repeatRules ? { repeatRules } : {}), ...(nightRules ? { nightRules } : {}), ...(townRules ? { townRules } : {}) });
     const difficulty: Difficulty = raw.difficulty === 'easy' || raw.difficulty === 'hard' ? raw.difficulty : 'standard';
     const plans = validPlans(raw.plans) ? raw.plans.map(({ result: _r, ...p }) => p) : [];
     const scripts = validScripts(raw.scripts) ? raw.scripts : [];
@@ -2085,6 +2098,9 @@ function rebuildSave(raw: Record<string, unknown>, retry?: PrintedSave): (Printe
       if (entry.scripts) game.scripts = [...(game.scripts ?? []).filter((x) => !scriptActive(x)), ...structuredClone(entry.scripts)];
       // The plan the owner chose that week (the 0.58.0 review), so the advice it kept is rebuilt with it.
       if (entry.pick) game.planPick = { week: entry.week, ...entry.pick }; else delete game.planPick;
+      // The town he was winning over that week (I418), logged when it changed.
+      const over = game.world.townRules ? winOverOf(entry.winOver, game.world.towns) : null;
+      if (over) game.world = nameTown(game.world, over.town, over.keep);
       let a = entry.answers, done: TickResult | null = verified?.[entry.week - world.week - 1] ?? null;
       if (verified && !done) throw new Error('Missing week');
       for (let k = 0; k < 40 && !done; k++) {
@@ -2114,6 +2130,12 @@ function rebuildSave(raw: Record<string, unknown>, retry?: PrintedSave): (Printe
     const pinnedNow = validPlans(raw.plans) ? raw.plans.filter((p) => !p.result) : [];
     if (log.some((e) => e.plans !== undefined)) game.plans = [...(game.plans ?? []).filter((p) => p.result), ...pinnedNow];
     if (log.some((e) => e.scripts !== undefined)) game.scripts = [...(game.scripts ?? []).filter((x) => !scriptActive(x)), ...scripts.filter((x) => scriptActive(x))];
+    // So does a town named since the last commit (I418), for this week or the next.
+    if (game.world.townRules) {
+      const over = winOverOf((raw.world as World).promotion?.winOver, game.world.towns), next = winOverOf(raw.winOverNext, game.world.towns);
+      game.world = nameTown(game.world, over?.town ?? null, over?.keep);
+      if (next) game.winOverNext = { town: next.town };
+    }
     // The replay must reach the week the save was at, or the run is incomplete and the original stands (Codex, I141).
     const target = (raw.world as { week: number }).week;
     if (game.world.week !== target) throw new Error(`the replay stopped at week ${calendarWeek(game.world.week + 1).weekOfYear}, short of week ${calendarWeek(target + 1).weekOfYear}`);
@@ -2344,8 +2366,8 @@ const thinTowns = (r: WeekReport): string[] => [...new Set(r.nights.filter((n) =
  * A run's own rules, as a choice to inherit (D160, D158): its pay rules (null: the legacy economy) and its style (null:
  * the legacy booker).
  */
-interface RunRules { careerRecord?: Drafted['careerRecord']; economy: Economy | null; style: StyleChoice | null; /** The premise rules (D178). */ premises: boolean; /** The Presence rules (D178 slice 2). */ presence: boolean; /** The town rules (D182 release 2). */ townMemory: boolean; /** The style rules for the ring (D182 release 3). */ styleFit: boolean; /** The settled rules (D187), with the run's tuning. */ settledMemory: boolean | SettledTune; /** The move rules (D196). */ moves: boolean; /** The hall rules (D198), at the run's rate. */ halls: true | HallRate | null; /** The admission rules (D199). */ admission: boolean; /** The finishes rules (D207). */ finishes: boolean; /** The feud rules (D209). */ feuds: boolean; /** The promo rules (D211). */ promos: boolean; /** The promo ends (D218). */ promoEnds: boolean; starPowerRules?: World['starPowerRules']; /** The rotate loop (I410). */ repeatRules?: World['repeatRules']; /** The night decides (I411). */ nightRules?: World['nightRules'] }
-const rulesOf = (w: Partial<Pick<World, 'career' | 'economy' | 'style' | 'promotion' | 'premises' | 'presence' | 'townMemory' | 'styleFit' | 'settledMemory' | 'moves' | 'halls' | 'admission' | 'finishes' | 'feuds' | 'promos' | 'promoEnds' | 'starPowerRules' | 'repeatRules' | 'nightRules'>> | null | undefined, drafted?: Drafted): RunRules => ({ careerRecord: savedCareer(drafted) ?? w?.career, economy: w?.economy ?? null, style: styleChoiceOf(w as World | undefined), premises: !!w?.premises, presence: !!w?.presence, townMemory: !!w?.townMemory, styleFit: !!w?.styleFit, settledMemory: settledTuneOf(w?.settledMemory) ?? false, moves: !!w?.moves, halls: hallRateOf(w?.halls), admission: !!w?.admission, finishes: !!w?.finishes, feuds: !!w?.feuds, promos: !!w?.promos, promoEnds: !!w?.promoEnds, ...(w?.starPowerRules ? { starPowerRules: w.starPowerRules } : {}), ...(w?.repeatRules ? { repeatRules: w.repeatRules } : {}), ...(w?.nightRules ? { nightRules: w.nightRules } : {}) });
+interface RunRules { careerRecord?: Drafted['careerRecord']; economy: Economy | null; style: StyleChoice | null; /** The premise rules (D178). */ premises: boolean; /** The Presence rules (D178 slice 2). */ presence: boolean; /** The town rules (D182 release 2). */ townMemory: boolean; /** The style rules for the ring (D182 release 3). */ styleFit: boolean; /** The settled rules (D187), with the run's tuning. */ settledMemory: boolean | SettledTune; /** The move rules (D196). */ moves: boolean; /** The hall rules (D198), at the run's rate. */ halls: true | HallRate | null; /** The admission rules (D199). */ admission: boolean; /** The finishes rules (D207). */ finishes: boolean; /** The feud rules (D209). */ feuds: boolean; /** The promo rules (D211). */ promos: boolean; /** The promo ends (D218). */ promoEnds: boolean; starPowerRules?: World['starPowerRules']; /** The rotate loop (I410). */ repeatRules?: World['repeatRules']; /** The night decides (I411). */ nightRules?: World['nightRules']; /** Towns with tastes (I418). */ townRules?: World['townRules'] }
+const rulesOf = (w: Partial<Pick<World, 'career' | 'economy' | 'style' | 'promotion' | 'premises' | 'presence' | 'townMemory' | 'styleFit' | 'settledMemory' | 'moves' | 'halls' | 'admission' | 'finishes' | 'feuds' | 'promos' | 'promoEnds' | 'starPowerRules' | 'repeatRules' | 'nightRules' | 'townRules'>> | null | undefined, drafted?: Drafted): RunRules => ({ careerRecord: savedCareer(drafted) ?? w?.career, economy: w?.economy ?? null, style: styleChoiceOf(w as World | undefined), premises: !!w?.premises, presence: !!w?.presence, townMemory: !!w?.townMemory, styleFit: !!w?.styleFit, settledMemory: settledTuneOf(w?.settledMemory) ?? false, moves: !!w?.moves, halls: hallRateOf(w?.halls), admission: !!w?.admission, finishes: !!w?.finishes, feuds: !!w?.feuds, promos: !!w?.promos, promoEnds: !!w?.promoEnds, ...(w?.starPowerRules ? { starPowerRules: w.starPowerRules } : {}), ...(w?.repeatRules ? { repeatRules: w.repeatRules } : {}), ...(w?.nightRules ? { nightRules: w.nightRules } : {}), ...(w?.townRules ? { townRules: w.townRules } : {}) });
 /** The draft keeps the rules in force when it opened, including the pay rules on an older unfinished draft.
  * A restart or replay takes the original run's rules instead. Moves stay parked (D203). */
 function openingRules(def: ScenarioDef, oldDraft = false): RunRules {
@@ -2355,7 +2377,7 @@ function openingRules(def: ScenarioDef, oldDraft = false): RunRules {
     premises: STYLE_ON, presence: STYLE_ON, townMemory: STYLE_ON, styleFit: STYLE_ON, settledMemory: STYLE_ON,
     moves: false, halls: STYLE_ON ? true : null, admission: STYLE_ON, finishes: STYLE_ON, feuds: STYLE_ON,
     promos: STYLE_ON, promoEnds: STYLE_ON,
-    ...(def.drafts && !oldDraft && STYLE_ON ? { starPowerRules: 'walk-v1' as const, repeatRules: 'rotate-v1' as const, nightRules: 'night-v1' as const } : {}),
+    ...(def.drafts && !oldDraft && STYLE_ON ? { starPowerRules: 'walk-v1' as const, repeatRules: 'rotate-v1' as const, nightRules: 'night-v1' as const, townRules: 'tastes-v1' as const } : {}),
   };
 }
 
@@ -2391,8 +2413,8 @@ function newGame(seed: number, drafted?: Drafted, inherit?: RunRules, started?: 
     try {
       const def = scenarioDef(setup.scenarioId) ?? ROAD;
       if (testId === null) { if (def === PROMOTION) { promoId = newPromotionId(); usePromotion(promoId); } else useStory(); }
-      const { economy, style, premises, presence, townMemory, styleFit, settledMemory, moves, halls, admission, finishes, feuds, promos, promoEnds, starPowerRules, repeatRules, nightRules } = inherit ?? openingRules(def);
-      const { world, scenario, drafted } = def.start(seed, C, drafted0 ? { drafted: drafted0 } : undefined, { ...(economy ? { economy } : {}), ...(def === ROAD && OPENING_DEV !== null ? { opening: OPENING_DEV } : {}), ...(def === PROMOTION ? { career: earnedFeatures(winsNow()) } : {}), tvOffers: true, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}), ...(styleFit ? { styleFit } : {}), ...(settledMemory ? { settledMemory } : {}), ...(moves ? { moves } : {}), ...(halls ? { halls } : {}), ...(admission ? { admission } : {}), ...(finishes ? { finishes } : {}), ...(feuds ? { feuds } : {}), ...(promos ? { promos } : {}), ...(promoEnds ? { promoEnds } : {}), ...(starPowerRules ? { starPowerRules } : {}), ...(repeatRules ? { repeatRules } : {}), ...(nightRules ? { nightRules } : {}) });
+      const { economy, style, premises, presence, townMemory, styleFit, settledMemory, moves, halls, admission, finishes, feuds, promos, promoEnds, starPowerRules, repeatRules, nightRules, townRules } = inherit ?? openingRules(def);
+      const { world, scenario, drafted } = def.start(seed, C, drafted0 ? { drafted: drafted0 } : undefined, { ...(economy ? { economy } : {}), ...(def === ROAD && OPENING_DEV !== null ? { opening: OPENING_DEV } : {}), ...(def === PROMOTION ? { career: earnedFeatures(winsNow()) } : {}), tvOffers: true, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}), ...(styleFit ? { styleFit } : {}), ...(settledMemory ? { settledMemory } : {}), ...(moves ? { moves } : {}), ...(halls ? { halls } : {}), ...(admission ? { admission } : {}), ...(finishes ? { finishes } : {}), ...(feuds ? { feuds } : {}), ...(promos ? { promos } : {}), ...(promoEnds ? { promoEnds } : {}), ...(starPowerRules ? { starPowerRules } : {}), ...(repeatRules ? { repeatRules } : {}), ...(nightRules ? { nightRules } : {}), ...(townRules ? { townRules } : {}) });
       // The game being replaced is kept as a backup first; if it can't be, nothing is replaced (Codex, I141).
       const old = promoId ? null : readAuto();
       const kept = old ? backUp(old, heldBackups) : null;
@@ -2498,6 +2520,8 @@ function settleOffice(): void {
 function afterChange(): void {
   pendingRoster = null;
   if (!game) return;
+  // The booker leaves the wrestlers in the owner's own plans alone (I418), so a plan pinned or dropped reaches him here.
+  if (game.world.townRules && !cardsInHand()) workOn(winOverNow(game.world).town);
   step = stepScripted(game.world, game.answers);
   settleOffice();
   if (step.kind === 'decision') {
@@ -3051,7 +3075,7 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekR
   delete g.planPick;
   // The decisions that played this week, so the run can be rebuilt on a later version (D132 K1), with the plan the
   // owner chose that week (the 0.58.0 review), so a rebuild restores it.
-  g.log = [...(g.log ?? []), { week: g.world.week + 1, answers: structuredClone(used) as WeekAnswers, ...pinsChanged(g), ...(pick ? { pick: { plan: pick.plan, ...(pick.set ? { set: true as const } : {}) } } : {}) }];
+  g.log = [...(g.log ?? []), { week: g.world.week + 1, answers: structuredClone(used) as WeekAnswers, ...pinsChanged(g), ...winOverChanged(g), ...(pick ? { pick: { plan: pick.plan, ...(pick.set ? { set: true as const } : {}) } } : {}) }];
   // Whatever way the first week was played (even delegated from the price step), the guide moves on to its result (Codex, I141).
   // Its result is the first week's: a later week played (Play ahead, the Office's Delegate) ends the guide (the 0.64.0
   // playtest: it lingered to the Classic unless dismissed).
@@ -3065,7 +3089,7 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekR
   const rep = weekReport(g.world, result, rebuilding ? 'rebuild' : 'live', {
     difficulty: level(), priorNights: id => townNights(id).length, constants: C,
     estimate: (world, key) => bookerOf(world)?.pairs.get(key)?.estHeat,
-  });
+  }, turnsNow(g.townBooks, result.summary.towns, result.world.week));
   if (forecast) rep.forecast = forecast;
   // Keep the writers as they appeared on the desk, before a raise, release or change of market ends a complaint.
   const letters = underpaidGroups(payWriters(rep.week)).map(({ people }) => people.map(({ id, name }) => ({ id, name, raised: used.owner?.raises?.includes(id) === true })));
@@ -3112,7 +3136,8 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekR
         if (old) g.editions[r.week] = old;
       }
     }
-    const edition = chooseEdition(rep.nights, rep.week, Object.values(g.editions), g.reports.at(-1));
+    const season = Object.entries(g.editions).filter(([week]) => yearOf(Number(week)) === yearOf(rep.week)).map(([, e]) => e);
+    const edition = chooseEdition(rep.nights, rep.week, Object.values(g.editions), g.reports.at(-1), season);
     if (edition) g.editions[rep.week] = edition;
   }
   g.reports.push(rep);
@@ -3140,6 +3165,13 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekR
   printedFiles(g);
   // A plan the deal signed this week rules out is no longer the owner's (the 0.58.0 review: a deal taken by hand).
   if (g.bidsAdvice && level() === 'easy' && officeAdvice()?.adv.why.kind === 'deal') delete g.bidsAdvice;
+  if (g.world.townRules) {
+    // A town named with that week's card already in hand starts now (I418).
+    const next = g.winOverNext;
+    delete g.winOverNext;
+    if (!rebuilding) workOn(next ? next.town : winOverNow(g.world).town);
+    g.townBooks = recordTowns(g.townBooks, result.summary.towns, rep);
+  }
   // The record book's facts at the same post-week checkpoint (D162): the roster's Star Power, and the run's weeks.
   g.stars = sampleStars(g.stars, result.world, result.world.week);
   if (g.run) g.run = runWeek(g.run, rep.week);
@@ -6363,6 +6395,58 @@ function setRoute(id: string, route: FeudRoute): void {
   focusAfter = `feud-route-${s.who[0]}-${s.who[1]}-${route}`;
   afterScriptChange();
 }
+/** Set the town the booker is winning over (I418), or nobody, with the wrestlers in the owner's plans and storylines, whom he leaves alone. */
+function workOn(town: string | null): void {
+  const g = game!, keep = town === null ? [] : [...new Set([...activePlans(g.plans ?? [], g.world.week + 1).flatMap((p) => p.who), ...(g.scripts ?? []).filter(scriptActive).flatMap((s) => s.who)])].sort();
+  if (JSON.stringify(winOverNow(g.world)) !== JSON.stringify({ town, ...(keep.length ? { keep } : {}) })) g.world = nameTown(g.world, town, keep);
+}
+/** Whether this week's cards are already the owner's work: approved, called, being built or changed. A town named now waits for next week. */
+function cardsInHand(): boolean {
+  const g = game!, wk = g.world.week + 1;
+  if (g.answers.cards || g.called?.week === wk || heldCards?.week === wk) return true;
+  if (builds.week === wk && (touched(builds.loop) || touched(builds.big) || builds.promos)) return true;
+  if (step?.kind !== 'decision' || step.decision.kind !== 'cards') return false;
+  // A call with a pick already made on it counts, though it isn't locked.
+  const d = step.decision, calling = builds.week !== wk ? null : builds.big?.call ? 'big' : builds.loop?.call ? 'loop' : null;
+  const main = calling ? baseCardOf(d, calling).matches.at(-1) : undefined, slot = calling ? builds[calling]!.slots[0] : null;
+  return !!pendingEdit() || (!!main && !!slot && JSON.stringify(slot) !== JSON.stringify(callSlot(main, planOf(main))));
+}
+/** The town the player last named, whether he starts on it this week or next. */
+const namedTown = (): string | null => (game!.winOverNext ? game!.winOverNext.town : winOverNow(game!.world).town);
+/** Whether a town may be named yet at this level. */
+const canName = (t: Town): boolean => mayName(level(), townNights(t.id).length);
+/** Name a town for the booker to win over, or nobody (I418): his cards for this week are proposed again while they're untouched, else he starts next week. */
+function nameToWin(town: string | null): void {
+  const g = game;
+  if (!g?.world.townRules || (town !== null && !g.world.towns.some((t) => t.id === town && canName(t)))) return;
+  winOverOpen = false;
+  if (cardsInHand()) {
+    if (winOverNow(g.world).town === town) delete g.winOverNext; else g.winOverNext = { town };
+  } else {
+    delete g.winOverNext;
+    if (winOverNow(g.world).town !== town) {
+      workOn(town);
+      if (step?.kind === 'decision' && step.decision.kind === 'cards') {
+        // Nothing on them is the player's, so the call opens again on his new main event; the page stays where it was.
+        const v = view, at = panel, opener = panelOpener;
+        g.draft = null;
+        for (const which of ['loop', 'big'] as const) if (builds[which]?.call) delete builds[which];
+        afterChange();
+        view = v; panel = at; panelOpener = opener; focusDesk = false;
+      }
+    }
+  }
+  const name = town === null ? null : townNameOf(town);
+  announce(name ? `${Cap(bookerName())} will work on ${name}${g.winOverNext ? ' from next week' : ''}.` : `${Cap(bookerName())} won't favor a town${g.winOverNext ? ' from next week' : ''}.`);
+  save();
+  render();
+}
+/** Whether the list of towns to win over is open on This Week. */
+let winOverOpen = false;
+/** A plan changed: he proposes again around it while he's winning a town over (I418); otherwise his cards stand. */
+function plansChanged(): void {
+  if (winOverNow(game!.world).town !== null) afterScriptChange(); else { save(); render(); }
+}
 /** A script changed: this week's proposal follows it, unless the owner is already editing the cards; the view stays put. */
 function afterScriptChange(note?: string): void {
   if (!game) return;
@@ -7341,16 +7425,24 @@ if (/[?&]sheet\b/.test(location.search)) {
         const frame = flashIndex()?.frames.hold;
         if (!frame) return { ok: false, reason: 'no hold on the page' };
         const cage = input.cage ? cageLayer(index) : null;
-        const p = planFlash(frame, input.a, input.b, index.heads, { thin: input.house === 'light', cage });
+        const make = () => planFlash(frame, input.a, input.b, index.heads,
+          { thin: input.house === 'light', cage, ink: flashIndex()?.heads, failed: flashInkFailed });
+        const first = make();
+        if (!first.ok) return first;
+        await Promise.allSettled((first.ink ?? []).map(file => loadImages([file], flashBase(location))));
+        const p = make();
         if (!p.ok) return p;
         view = p.plan;
         images = await loadImages(p.files, flashBase(location));
         for (const [file, img] of await loadImages(cage ? [...p.heads, cage.file] : p.heads, base)) images.set(file, img);
       } else {
-        const p = planFinish(input, index);
+        const p = planFinish(input, index, flashIndex()?.heads);
         if (!p.ok) return p;
         view = p[which];
-        images = await loadImages(p.files, base);
+        // The sheet always waits for the named drawing, even when an ordinary layer loads first.
+        const whole = wholeDrawings([view]);
+        const drawing = whole.length ? await loadImages(whole, base).catch(() => null) : null;
+        images = drawing ?? await loadFinishImages(p, base, flashBase(location));
       }
       await loadImages(poseFiles(view), base).catch(() => {});
       const c = document.createElement('canvas');
@@ -7369,7 +7461,7 @@ const finishNoted = new Set<string>();
 const finishNote = (key: string, reason: string) => { if (!finishNoted.has(key)) { finishNoted.add(key); console.info(`finish: ${reason}`); } };
 /** The last shot's canvases, kept across the page's redraws so each is painted once a visit (drawPainting recolours per call). */
 let finishCanvases: { key: string; resultImages?: Map<string, HTMLImageElement>; moment?: HTMLCanvasElement; react?: HTMLCanvasElement; result?: HTMLCanvasElement } | null = null;
-type FinishReady = { ok: true; files: string[]; moment: PaintingPlan; result: PaintingPlan; fighters: [string, string] };
+type FinishReady = FinishFiles & { ok: true; moment: PaintingPlan; result: PaintingPlan; fighters: [string, string] };
 /** A wrestler as the paintings draw him, by ID: his build, his painted head (null: drawn only in pixels) and his trunks. */
 function fighterLook(id: string): { build: PaintedBuild; head: string | null; trunks: string } {
   const world = game!.world, ch = world.characters[id];
@@ -7390,7 +7482,7 @@ function planFinishOf(m: RingMoment): FinishReady | { ok: false; reason: string 
   // m.winner, m.loser and m.ids only: a substitute's own figure, never the billed name's.
   const f = fightersOf(m, fighterLook);
   if (!f) return { ok: false, reason: 'a wrestler without a painted portrait' };
-  const p = planFinish({ kind: m.kind, a: f.a, b: f.b, house: m.house, cage: m.bout.stip === 'cage' }, index);
+  const p = planFinish({ kind: m.kind, a: f.a, b: f.b, house: m.house, cage: m.bout.stip === 'cage' }, index, flashIndex()?.heads);
   return p.ok ? { ...p, fighters: [f.a.id, f.b.id] } : p;
 }
 /** Pending ink keeps the wide shot out of play. Only a failed strip permits a cut-out. */
@@ -7516,21 +7608,25 @@ function matchShowOf(r: WeekReport): PlayOpts | null {
     return [...p.files, ...p.heads, ...poseFiles(p.plan)];
   });
   load(boutFiles(0));
-  if (fin?.ok) prefetch([...fin.files, ...poseFiles(fin.moment), ...poseFiles(fin.result)], finBase);
+  const requestFinish = (p: FinishFiles, views: PaintingPlan[]) => {
+    prefetch(views.flatMap(poseFiles), finBase);
+    void loadFinishImages(p, finBase, flashDir).catch(() => {});
+  };
+  if (fin?.ok) requestFinish(fin, [fin.moment, fin.result]);
   for (let i = 1; i < plan.bouts.length; i++) load(boutFiles(i));
   // A clean win below the featured bout needs a signal too. Use the existing raised-hand
   // picture on the decision beat, with no extra time or effect on the featured reveal.
-  const decisions = new Map<number, { files: string[]; result: PaintingPlan }>();
+  const decisions = new Map<number, FinishFiles & { result: PaintingPlan }>();
   for (const bt of plan.bouts) {
     if (bt.finish || !bt.captionAtBell || !bt.caption) continue;
     const line = big.matches[bt.index]!, winner = line.winnerId;
     if (!winner || !bt.ids.includes(winner)) continue;
     const a = fighter(winner), b = fighter(bt.ids[0] === winner ? bt.ids[1] : bt.ids[0]);
     if (!a || !b) continue;
-    const p = planFinish({ kind: 'decisive', a, b, house: state, cage: line.stip === 'cage' }, finIdx);
+    const p = planFinish({ kind: 'decisive', a, b, house: state, cage: line.stip === 'cage' }, finIdx, flashes.heads);
     if (!p.ok) continue;
     decisions.set(bt.index, p);
-    prefetch([...p.files, ...poseFiles(p.result)], finBase);
+    requestFinish(p, [p.result]);
   }
   const ringKey = fin?.ok && m ? ringRevealKey(m) : null;
   return {
@@ -7541,13 +7637,13 @@ function matchShowOf(r: WeekReport): PlayOpts | null {
     decision: (ctx, index, later) => {
       const p = decisions.get(index);
       if (!p) return false;
-      const images = loadedImages(p.files, finBase);
+      const images = readyFinishImages(p, finBase, flashDir, [p.result]);
       if (!images) return false;
       drawPainting(ctx, p.result, withPoseImages(p.result, images, finBase), { react: 1, later });
       return true;
     },
     finish: fin?.ok ? (ctx, which, later) => {
-      const images = loadedImages(fin.files, finBase);
+      const images = readyFinishImages(fin, finBase, flashDir, [fin[which]]);
       if (!images) return false;
       const view = fin[which];
       const ready = withPoseImages(view, images, finBase);
@@ -7641,8 +7737,9 @@ function finishFrame(fig: HTMLElement, m: RingMoment, key: string, plan: FinishR
     fallBack(reason);
     frame.replaceWith(pixel(seen));
   };
-  prefetch([...poseFiles(plan.result), ...(play ? poseFiles(plan.moment) : [])], base);
-  const ready = loadedImages(plan.files, base);
+  const views = play ? [plan.moment, plan.result] : [plan.result];
+  prefetch(views.flatMap(poseFiles), base);
+  const ready = (!play && kept.resultImages) || readyFinishImages(plan, base, flashBase(location), views);
   if (ready) {
     // Not in the page yet: a painting that can't be drawn hands back the pixel shot in its place.
     if (!draw(ready)) return pixel(false);
@@ -7650,7 +7747,7 @@ function finishFrame(fig: HTMLElement, m: RingMoment, key: string, plan: FinishR
   } else {
     fig.dataset.art = 'waiting';
     // A frame the player has left (the page redrawn without it) does nothing: no paint, no pixel for the visit.
-    loadImages(plan.files, base).then((images) => {
+    loadFinishImages(plan, base, flashBase(location), views).then((images) => {
       if (!frame.isConnected) return;
       if (draw(images)) { painted(); pictureIn(frame); }
       else frame.replaceWith(pixel(seen));
@@ -7673,6 +7770,8 @@ function prefetchHeads(ids: readonly (string | undefined)[] | undefined): void {
   if (!index || !game || !ids) return;
   const files = ids.flatMap((id) => {
     const k = id ? paintedRef(game!.world, id, portraitsOnPage())?.key : undefined;
+    const ink = k ? flashIndex()?.heads?.[k] : undefined;
+    if (ink) { prefetch([ink.file], flashBase(location)); return []; }
     const head = k ? index.heads[k] : undefined;
     return head ? [head.file] : [];
   });
@@ -8050,6 +8149,18 @@ function dealsLine(p: YearFacts['payroll'] | undefined): HTMLElement | null {
     signing ? `Newest signing: ${signing.name} at ${dollars(signing.to)} a week.` : 'No new signings yet.');
 }
 
+/** The towns that warmed and cooled most over the year (I418), and how far. */
+function townRows(r: YearReview, prev: YearReview | undefined): Array<[string, string, string, string]> {
+  const g = game!, now = yearMovers(g.townBooks, r.year), was = prev ? yearMovers(g.townBooks, prev.year) : {};
+  const fact = (id: string | undefined, year: number) => {
+    const y = id && g.townBooks?.[id]?.years.find((x) => x.year === year);
+    if (!y) return '—';
+    const a = moodOf(y.start), b = moodOf(y.end);
+    return `${townById(id)?.name ?? '—'}${a === b ? `, still ${a.toLowerCase()}` : `, from ${a.toLowerCase()} to ${b.toLowerCase()}`}`;
+  };
+  return ([['Warmed most', 'warmed'], ['Cooled most', 'cooled']] as const).flatMap(([label, k]) => (now[k] || was[k] ? [[label, fact(now[k], r.year), prev ? fact(was[k], prev.year) : '—', ''] as [string, string, string, string]] : []));
+}
+
 /** The year's review (D135 S3): this year against the one before, then Continue into the new year. */
 function reviewPanel(r: YearReview): HTMLElement {
   const g = game!, prev = g.reviews?.find((x) => x.year === r.year - 1);
@@ -8063,6 +8174,7 @@ function reviewPanel(r: YearReview): HTMLElement {
     ['Feuds blown off', String(r.blowoffs), prev ? String(prev.blowoffs) : '—', prev ? better(r.blowoffs, prev.blowoffs) : ''],
     ...(r.title || prev?.title ? [['Championship', factTitle(r.title), prev ? factTitle(prev.title) : '—', prev?.title && r.title ? better(r.title.prestige, prev.title.prestige) : ''] as [string, string, string, string]] : []),
     ...(r.improved || prev?.improved ? [['Most improved', factImproved(r.improved), prev ? factImproved(prev.improved) : '—', ''] as [string, string, string, string]] : []),
+    ...townRows(r, prev),
     ['Your plans', factPlans(r), prev ? factPlans(prev) : '—', ''],
     ...(r.payroll || prev?.payroll ? [
       ['Payroll', factPayroll(r.payroll), prev ? factPayroll(prev.payroll) : '—', ''],
@@ -9195,7 +9307,6 @@ let inboxOpen: string | null = null;
 let keepInboxOpen = false;
 /** A switchboard slip's four boxes, in the pad's order. */
 const SLIP_BOXES: ReadonlyArray<readonly [SlipBox, string]> = [['telephoned', 'Telephoned'], ['please_call', 'Please call'], ['called', 'Called to see you'], ['will_call', 'Will call again']];
-const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 /** A paper's date on its row in the pile: "March 14". */
 const rowDate = (d: string) => d.replace(/, \d{4}$/, '');
 /** A paper's date as the girl at the switchboard writes it: "3/14". */
@@ -11018,7 +11129,7 @@ function pinHeadliner(a: string, b: string): void {
   if (!scriptClash([a, b], start, end)) { g.scripts = (g.scripts ?? []).filter((x) => !x.headliner); addScript(a, b, start, end, true); return; }
   const p: Plan = { id: `headliner-${a}-${b}`, kind: 'end', who: [a, b], until: end, made: now, headliner: true };
   g.plans = [...(g.plans ?? []).filter((x) => x.result || !(x.headliner || (x.who.length === 2 && pairKey(x.who[0]!, x.who[1]!) === pairKey(a, b)))), p];
-  save(); render();
+  plansChanged();
 }
 /** Booked together on the cards as they stand (a match, or a promo one cuts on the other). */
 function bookedTogether(a: string, b: string): boolean | null {
@@ -12282,7 +12393,7 @@ function planDialog(who: string[]): HTMLElement {
     if (feud) g.scripts = (g.scripts ?? []).filter((x) => !scriptActive(x) || pairKey(x.who[0], x.who[1]) !== pairKey(p.who[0]!, p.who[1]!));
     planForm = null;
     dialogFor = null;
-    save(); render();
+    plansChanged();
   };
   return h('div', { class: 'stack plan-dialog' },
     h('h2', { id: 'dialog-title' }, feud ? `${nameOf(who[0]!)} vs ${nameOf(who[1]!)}` : nameOf(who[0]!)),
@@ -12584,6 +12695,7 @@ function playAheadBox(edit: ReturnType<typeof pendingEdit> = null, build?: { fin
         h('select', { id: 'play-target' }, weeks.map((wk) => h('option', { value: wk, selected: wk === nextBig }, label(wk))))),
       h('label', {}, h('input', { type: 'checkbox', id: 'play-pause' }), ' Pause for refusals and broken finishes'),
       h('p', { class: 'note' }, 'The office decides every week until the first decision of the week you pick, with the normal simulation. It stops early if the promotion folds.'),
+      g.world.townRules && g.world.towns.some(canName) ? h('p', { class: 'note', id: 'play-win-over' }, 'Winning over: ', h('b', {}, namedTown() === null ? 'nobody in particular' : townNameOf(namedTown()!)), g.winOverNext ? ', from next week' : '', '.') : null,
       build
         ? h('div', { class: 'row' },
           h('button', { id: 'play-keep', onclick: build.finish((cards) => go((a) => ({ ...a, cards }))()) }, 'Complete my card and play ahead'),
@@ -14052,7 +14164,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     const belt = big ? bookingBelt(titleOf(game!.world), d.view) : undefined;
     const inBuild = !!(builds.loop || builds.big);
     // The booker's note on the towns, by the bout it's about (D191); while a card is being built it stays above the builder.
-    const crowds = inBuild ? null : cardCrowds(which);
+    const crowds = inBuild ? null : cardCrowds(which), known = knownTowns(d, which);
     // The promos on the running order (D191), each by the bout between its two, else by its speaker's; the rest after.
     const segs = card.segments ?? [];
     const segAt = new Map<string, SegmentBooking[]>();
@@ -14103,6 +14215,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
                   h('span', { class: 'warn-mark', id: id('warnmark'), hidden: !(warns.get(i)?.length), title: 'See the warnings above the running order' }, '⚠'))),
               h('span', { class: 'c-result num', id: id('result') }, boutResult(m, shortName))),
             crowds && crowds.at === m.id ? h('p', { class: 'bout-says', id: 'booker-crowds' }, h('b', {}, `${Cap(bookerName())}: `), `"${crowds.say}"`) : null,
+            // The towns that care about this match (I418), and only those.
+            ((say) => (say ? h('p', { class: 'bout-says', id: id('towns') }, say) : null))(underBout(known, boutTaste(d.view, m))),
             h('p', { class: 'err error', id: id('minutes-error'), hidden: !badMinutes.has(id('minutes')) }, minutesWords(m)),
             // Kept empty for focus and announcements; the warnings themselves are listed once above the order.
             h('div', { class: 'warns', id: id('warn'), 'aria-live': 'polite' }),
@@ -14173,6 +14287,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
           // The numbers worth scanning on one line (D183); the rest behind Forecast details.
           h('p', { class: 'card-sum num' }, h('span', { id: `${which}-time`, class: `runtime num ${t.over ? 'error' : 'note'}`, 'aria-live': 'polite' }, ...clockLine(t)),
             which === 'loop' ? h('span', { id: 'loop-expect', class: 'note' }, expectShort()) : null),
+          ((say) => (say ? h('p', { id: `${which}-talk`, class: 'note' }, say) : null))(underClock(known, promoCountOf(which), which)),
           which === 'loop' ? h('p', { id: 'loop-tv', class: 'note' }, tvRematchLine(cardOf('loop'), d.view.calendar.week)) : null,
           ((t) => h('p', { id: `${which}-attraction`, class: `note attraction-line${/would save/.test(t) ? ' warn-line' : ''}` }, t))(attractionLine(cardOf(which), d.view.calendar.week)),
           // Everything the running order doesn't need to be read (D191): his reasons, each bout's forecast, the crowds' figures.
@@ -14340,14 +14455,14 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     const nextLink = (w: LockWhy | null): HTMLElement[] | null => {
       const to = nextTo(w);
       if (!w || !to) return null;
-      return [h('span', {}, ' · '), h('button', { class: 'link', id: 'goto-next', onclick: () => { focusAfter = nextTo(w) ?? to; render(); } }, w.text.replace(/\.$/, ''))];
+      return [h('span', {}, ' · '), h('button', { class: 'link', id: 'goto-next', onclick: () => { focusAfter = nextTo(w) ?? to; render(); } }, w.key === 'room' ? 'Change length' : w.text.replace(/\.$/, ''))];
     };
     // A reason the link carries in its own words is read once (sr beside it); one with no link is shown (audit pass 2).
     const whyClass = (w: LockWhy | null) => `${w ? 'note' : 'note good'}${w && nextTo(w) && (w.key === 'winner' || w.key === 'finish' || w.key === 'length') ? ' sr' : ''}`;
     /** Lock & next's twin by the booker's ideas, and its reason beside it (audit pass 2). */
     const ideasLock = (w: LockWhy | null) => [
       h('button', { class: 'primary', id: 'ideas-lock', disabled: w !== null, ...(w ? { 'aria-describedby': 'why-ideas-lock' } : {}), onclick: lock, title: `${lastOpen ? 'Lock & finish card' : 'Lock & next'} (${LOCK_KEY_LONG})` }, ic('lock', 14), lastOpen ? 'Lock & finish card' : 'Lock & next'),
-      w ? whyNote('ideas-lock', w.text.replace(/\.$/, ''), nextTo(w) ?? undefined) : null];
+      w ? whyNote('ideas-lock', w.key === 'room' ? 'Change length' : w.text.replace(/\.$/, ''), nextTo(w) ?? undefined) : null];
     const over = otherMin + minNow() > hardRoom;
     // A length edit keeps the chosen finish and updates its heat estimate without replacing the input.
     let finishHelp: (() => string) | undefined;
@@ -14657,7 +14772,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         const m = optionMark(prem.premise, winner, finish, s.blowoff === true, premSeg);
         return h('span', { class: `premise-mark ${m}` }, markWords(m, PREMISE_TITLE[prem.premise.kind], level() === 'easy'));
       };
-      const premLine = prem ? `Sold as ${PREMISE_TITLE[prem.premise.kind]}: ${s.blowoff ? `the payoff is ${premiseGuide(prem.premise, pair[0], pair[1], name).payoff.replace(/\.$/, '')}` : premiseGuide(prem.premise, pair[0], pair[1], name).route.replace(/\.$/, '')}.` : null;
+      const billing = prem ? `Sold as ${PREMISE_TITLE[prem.premise.kind]}. ` : '';
+      const premLine = prem ? boutPremise(prem.premise, pair[0], pair[1], name, !!s.blowoff) : null;
       // 1. Winner: the star power the win moves this week (at the finish chosen, or a clean one).
       const winnerOpts = pair.map((w) => {
         const loser = pair[0] === w ? pair[1] : pair[0];
@@ -14679,7 +14795,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       const [recIdea] = called.ideas;
       // The Finish table's Star Power numbers are the booker's winner's until the owner picks one (spec 2026-12-13).
       const spWin = s.plannedWinner ?? markWinner ?? recIdea.winner, spLoser = pair[0] === spWin ? pair[1] : pair[0];
-      const winWhy = [advice.winWhy, premLine].filter(Boolean).join(' ');
+      const winWhy = [advice.winWhy, premLine && billing + premLine].filter(Boolean).join(' ');
       const rec0 = forecastBout(d, base.kind, pair, b.active, size, 20, builtShares(base, b.active, size))?.recommended ?? 12;
       // 2. Finish: the same labelled lines on every option, in the same places (D159): the heat it leaves, the star power
       // it moves, and the crowd's view; Hard in words. Options within 0.05 of each other's heat say so.
@@ -14794,7 +14910,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       }
       return [
         // Direct controls (D146): all three always open, any order; the chosen option stays pressed in place.
-        prem && !blind() ? h('p', { class: 'note premise-bout', id: 'premise-bout' }, h('b', {}, `Sold as ${PREMISE_TITLE[prem.premise.kind]}. `), premLine!.replace(/^Sold as [^:]+: /, '').replace(/^./, (c) => c.toUpperCase())) : null,
+        prem && !blind() ? h('p', { class: 'note premise-bout', id: 'premise-bout' }, h('b', {}, billing), premLine) : null,
         boutCoach(lockWhy, finishHelp?.()),
         step(1, 'step-winner', 'Winner', s.finish !== 'draw', 'None: a draw goes to the time limit with both still standing.', winnerOpts, winWhy),
         stipStep,
@@ -14874,7 +14990,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     const warningNodes = (reason: LockWhy | null, forecast: ReturnType<typeof activeForecast>): HTMLElement[] => {
       const s = b.slots[b.active];
       if (!s?.wrestlers) return [];
-      const block = reason && ['minutes', 'stip-min', 'draw-min', 'room', 'stale-call'].includes(reason.key) ? reason : null;
+      const block = reason && ['minutes', 'stip-min', 'draw-min', 'stale-call'].includes(reason.key) ? reason : null;
       const advice = forecast && lengthAdvice(forecast.f, forecast.minutes);
       const ws = bookingWarnings(d.view, base.kind, b.slots.map((x) => x ?? {}), C, headlinerWarn()).filter((w) => w.index === b.active || (w.kind === 'main-short' && b.active === 0));
       // The towns' memory (D182 release 2): a featured bout that shows its towns the beat they saw last time.
@@ -14924,6 +15040,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         // The night decides (I411): how long the booking would usually run, and the two stipulations that swing widest.
         f.minutes && !blind() ? h('p', { class: 'note num', id: 'bout-likely' }, likelyMinutes(f.minutes)) : null,
         gamble ? h('p', { class: 'note', id: 'bout-gamble' }, gamble) : null,
+        ((say) => (say ? h('p', { id: 'bout-tastes' }, say) : null))(slotTowns(d, which, s, ideasOf(s.wrestlers).advice)),
         h('p', { class: 'note', id: 'forecast-length' }, lengthLine(f.recommended, Math.floor(f.stamina), pitchLength(minutes, f.recommended))),
       ];
     };
@@ -15182,6 +15299,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         marked && advice.reason ? h('p', { class: 'note booker-why', id: 'call-why' },
           h('b', {}, planned ? 'Your plan. ' : bookerShort(bookerName()) + '’s call. '), advice.reason) : null,
         est.length ? h('p', { class: 'note num', id: 'call-estimate' }, est.join(' · ')) : null,
+        ((say) => (say ? h('p', { class: 'bout-says', id: 'call-tastes' }, say) : null))(slotTowns(d, which, s, advice)),
         game!.demoOpening ? h('div', { class: 'row' },
           h('button', { class: 'link tap44', id: 'call-change', onclick: () => changePairing(which) }, 'Change matchup'),
           h('button', { class: 'link tap44', id: 'change-office', onclick: reopenOffice }, 'Open the Office'))
@@ -15400,10 +15518,10 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       const t = townAtIndex(g.world, n.townIndex), card = n.card === 'loop' ? cards.loop : cards.big;
       if (!t || !card || t.smart === undefined || says.has(t.id)) continue;
       const finishes = card.matches.map((m) => m.finish).filter((f) => f !== 'clean'), nights = townNights(t.id).length;
-      const say = crowdHeard(lv, nights) ? crowdSay(t.name, t.smart, finishes) : null;
+      const say = crowdHeard(lv, nights, !!g.world.townRules) ? crowdSay(t.name, t.smart, finishes) : null;
       if (!say) continue;
       says.set(t.id, say);
-      const line = crowdLine({ town: t.name, smart: t.smart, card: cardName(n.card === 'loop' ? 'loop' : 'big'), finishes, cost: -townFinishCost(finishes, dc, t.smart, C), plain: -townFinishCost(finishes, dc, undefined, C) }, lv, nights);
+      const line = crowdLine({ town: t.name, smart: t.smart, ...(t.taste ? { taste: t.taste } : {}), card: cardName(n.card === 'loop' ? 'loop' : 'big'), finishes, cost: -townFinishCost(finishes, dc, t.smart, C), plain: -townFinishCost(finishes, dc, undefined, C) }, lv, nights);
       if (line) figs.set(t.id, h('p', { id: `crowd-${t.id}` }, line));
     }
     if (!says.size) return null;
@@ -15429,10 +15547,10 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       const t = townAtIndex(g.world, n.townIndex);
       if ((n.card === 'loop') !== (which === 'loop') || !t || t.smart === undefined || says.has(t.id)) continue;
       const finishes = card.matches.map((m) => m.finish).filter((f) => f !== 'clean'), nights = townNights(t.id).length;
-      const say = crowdHeard(lv, nights) ? crowdSay(t.name, t.smart, finishes) : null;
+      const say = crowdHeard(lv, nights, !!g.world.townRules) ? crowdSay(t.name, t.smart, finishes) : null;
       if (!say) continue;
       says.set(t.id, say);
-      const line = crowdLine({ town: t.name, smart: t.smart, card: cardName(which), finishes, cost: -townFinishCost(finishes, dc, t.smart, C), plain: -townFinishCost(finishes, dc, undefined, C) }, lv, nights);
+      const line = crowdLine({ town: t.name, smart: t.smart, ...(t.taste ? { taste: t.taste } : {}), card: cardName(which), finishes, cost: -townFinishCost(finishes, dc, t.smart, C), plain: -townFinishCost(finishes, dc, undefined, C) }, lv, nights);
       if (line) figs.push(h('p', { id: `crowd-${t.id}` }, line));
     }
     if (!says.size) return null;
@@ -15496,6 +15614,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
   }
   if (mode === 'call') {
     return h('div', { class: 'stack' },
+      winOverBox(d, latest()),
       premiseDeskBox(d),
       ((r) => r ? h('div', { class: `msg ${r.agreed ? 'ok' : 'warn'}`, id: 'manager-reply' }, r.text) : null)(managerReply()),
       satPlanCard(),
@@ -15504,6 +15623,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
   }
   return h('div', { class: 'stack' },
     weekChoice(),
+    winOverBox(d, latest()),
     premiseDeskBox(d),
     ((r) => r ? h('div', { class: `msg ${r.agreed ? 'ok' : 'warn'}`, id: 'manager-reply' }, r.text) : null)(managerReply()),
     satPlanCard(),
@@ -15515,6 +15635,67 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     (builds.loop || builds.big) && !callShown ? crowdCall() : null,
     shown,
     (builds.loop || builds.big) && !callShown ? plannedEnds() : null);
+}
+
+/**
+ * The town the booker is winning over (I418), beside his note: what he did for it this week, and Change, which lists the
+ * towns. He speaks only of matches still on the card as he booked them. Hidden until some town may be named.
+ */
+function winOverBox(d: CardsDecision, cards: WeekCards): HTMLElement | null {
+  const g = game!, w = g.world;
+  if (!w.townRules || g.demoOpening || !w.towns.some(canName)) return null;
+  const at = w.towns.findIndex((t) => t.id === namedTown()), t = w.towns[at], was = winOverNow(w).town;
+  const says = t?.taste ? winOverWords(d, cards, t, at) : g.winOverNext && was ? `I'll leave ${townNameOf(was)} alone from next week. This week's card is yours.` : null;
+  const pick = (id: string | null, name: string, note: string | null, off = false) => h('button', { class: 'chip', id: `win-over-${id ?? 'nobody'}`, 'aria-pressed': String((t?.id ?? null) === id), disabled: off,
+    onclick: () => { focusAfter = 'win-over-change'; nameToWin(id); } }, h('span', {}, name), note ? h('small', {}, note) : null);
+  return h('section', { class: 'style-call win-over', id: 'win-over-note', 'aria-label': 'The town to win over' },
+    h('div', { class: 'row' }, h('span', { class: 'label' }, 'Winning over'), t ? h('button', { class: 'link', id: 'win-over-town', onclick: () => openWorldCard({ kind: 'venue', townId: t.id, back: 'win-over-town' }) }, t.name) : h('b', { id: 'win-over-town' }, 'Nobody in particular'),
+      h('button', { class: 'link', id: 'win-over-change', 'aria-expanded': String(winOverOpen), 'aria-controls': 'win-over-list', onclick: () => { winOverOpen = !winOverOpen; focusAfter = 'win-over-change'; render(); } }, winOverOpen ? 'Close' : 'Change')),
+    says ? h('p', { class: 'bout-says', id: 'win-over-says' }, h('b', {}, `${Cap(bookerName())}: `), `"${says}"`) : null,
+    winOverOpen ? h('div', { class: 'win-over-list', id: 'win-over-list', role: 'group', 'aria-label': 'Which town?' },
+      w.towns.map((x) => { const shows = townNights(x.id).length; return pick(x.id, x.name, x.taste && canName(x) ? tasteField(x.taste, level(), shows) : `${shows} of ${TASTE_READ_NIGHTS} shows`, !canName(x)); }),
+      pick(null, 'Nobody in particular', null), helpCard('towns-help', 'What towns want', townsHelp({ give: TASTE.GIVE }))) : null);
+}
+/** The towns a card plays whose tastes the player knows, in the week's order: none on Champion. */
+function knownTowns(d: CardsDecision, which: 'loop' | 'big'): { id: string; name: string; taste: TownTaste }[] {
+  return weekNights(d.view.calendar).filter((n) => (n.card === 'big' ? 'big' : 'loop') === which).flatMap((n) => {
+    const t = townAtIndex(game!.world, n.townIndex);
+    return t?.taste && tasteKnown(level(), townNights(t.id).length) ? [{ id: t.id, name: t.name, taste: t.taste }] : [];
+  });
+}
+/** Which towns will care about a match still being chosen. Until the player picks a winner it reads with the one marked for him; with neither it is no face's night and no heel's. */
+function slotTowns(d: CardsDecision, which: 'loop' | 'big', s: BoutPlan, mark: { winner?: string | null | undefined; finish?: FinishType | null | undefined }): string | null {
+  if (!s.wrestlers) return null;
+  const winner = s.plannedWinner ?? mark.winner, finish = s.finish ?? (s.plannedWinner ? 'clean' : mark.finish ?? 'clean');
+  return underBout(knownTowns(d, which), boutTaste(d.view, { wrestlers: s.wrestlers, plannedWinner: winner ?? s.wrestlers[0], finish: winner ? finish : 'draw', ...(s.stip ? { stip: s.stip } : {}) }));
+}
+/** The full weeks he's been at the town named now: 0 in the first. */
+function winOverWeeks(): number {
+  const g = game!, now = g.world.week + 1, town = namedTown();
+  let from = now;
+  for (const e of [...(g.log ?? [])].reverse()) { if (!e.winOver) continue; if (e.winOver.town !== town) break; from = e.week; }
+  return now - from;
+}
+/** The cards as they stand, with the pairing and winner being chosen on the open call. */
+function asCalled(d: CardsDecision, which: 'loop' | 'big', cards: WeekCards): WeekCards {
+  const slot = builds.week === d.view.calendar.week && builds[which]?.call ? builds[which]!.slots[0] : null, card = cards[which];
+  if (!slot?.wrestlers || !card) return cards;
+  const who = slot.wrestlers;
+  return { ...cards, [which]: { ...card, matches: card.matches.map((m, k) => {
+    if (k !== card.matches.length - 1) return m;
+    const winner = slot.plannedWinner ?? (who.join() === m.wrestlers.join() ? m.plannedWinner : null);
+    return { ...m, wrestlers: who, plannedWinner: winner ?? who[0], ...(winner ? {} : { finish: 'draw' as const }) };
+  }) } };
+}
+/** What he says about it this week, or null when nothing he did for the town is left on the card. */
+function winOverWords(d: CardsDecision, cards: WeekCards, t: Town, at: number): string | null {
+  const g = game!, week = d.view.calendar.week;
+  if (g.winOverNext) return `I'll start on ${t.name} next week. This week's card is yours.`;
+  const night = weekNights(d.view.calendar).filter((n) => n.townIndex === at).at(-1), which = !night ? null : night.card === 'big' ? 'big' : 'loop';
+  return winOverNote({
+    view: d.view, c: C, level: level(), town: { name: t.name, taste: t.taste! }, others: which ? knownTowns(d, which).filter((x) => x.id !== t.id) : [], which, lean: d.lean,
+    his: bookerCards.week === week && bookerCards.cards ? bookerCards.cards : d.proposal, now: which ? asCalled(d, which, cards) : cards, name: shortName, weeks: winOverWeeks(),
+  });
 }
 
 /** A wrestler's name that opens his file (D119 item 11). */
@@ -15682,7 +15863,7 @@ function draftFiles(d: LiveDraft) {
     return { seed, character, careerMatches: candidate.careerMatches, billedName: candidate.ringName ?? candidate.name, alignment: candidate.alignment,
       ...(specialist ? { role: { kind: 'specialist', skill: specialist.skill } } : {}) };
   }).sort((a, b) => Number(opening.has(b.character.id)) - Number(opening.has(a.character.id)) || a.character.id.localeCompare(b.character.id));
-  return dealFiles(people);
+  return dealFiles(people, {}, pool.candidates.map(c => c.id));
 }
 function draftWrestlerFile(id: string, d: LiveDraft): HTMLElement {
   const { pool } = d;
@@ -15907,10 +16088,39 @@ function circuitCard(): HTMLElement {
       return h('li', { class: 'wc-stop', id: `circuit-${t.id}` },
         h('span', { class: 'wc-town' }, townPrefix(t.name, venueOf(t.id, t.name).name), venueLink(t.id, t.name, `circuit-${t.id}-venue`),
           h('small', { class: 'wc-day' }, b.stop || NIGHTS_OF[n.day] || n.day),
-          w.style ? h('small', {}, 'Crowd · ', h('span', { id: `circuit-${t.id}-crowd` }, crowdField(t.smart, level(), visits.length))) : null),
+          t.taste ? ((says) => (says ? h('small', { id: `circuit-${t.id}-taste` }, says) : null))(tasteField(t.taste, level(), visits.length))
+            : w.style ? h('small', {}, 'Crowd · ', h('span', { id: `circuit-${t.id}-crowd` }, crowdField(t.smart, level(), visits.length))) : null),
         h('span', { class: 'wc-seats num' }, `${t.capacity.toLocaleString('en-US')} seats`,
           h('small', {}, last ? `last: ${last.n.attendance.toLocaleString('en-US')}, ${nightLabel(last.week, last.n.day as Weekday)}` : 'no shows yet')));
     }))));
+}
+/**
+ * How a town feels about you (I418): a word for it and where it's going, what it loves and hates once that's known, what
+ * winning it over would bring, and the button that sets the booker on it. Only in a career that dealt its towns tastes.
+ */
+function townFeeling(t: Town, nights: ReturnType<typeof townNights>): HTMLElement | null {
+  const g = game!;
+  if (!t.taste || !g.world.townRules) return null;
+  const lv = level(), shows = nights.length, may = mayName(lv, shows), named = namedTown() === t.id, over = g.world.status === 'folded' || !!g.verdict;
+  const road = nights.filter((x) => x.n.kind === 'loop').slice(0, 4), usual = road.length ? road.reduce((a, x) => a + x.n.attendance, 0) / road.length : null;
+  const more = g.world.towns[0]?.id === t.id ? homeLine(t, usual, C) : usual === null ? null : moreLine(t, usual, C);
+  const says = (line: string, pid: string) => h('p', { class: 'bout-says', id: pid }, h('b', {}, `${Cap(bookerName())}: `), `"${line}"`);
+  return wcSec('venue-town', 'The town',
+    h('p', { class: 'wc-known', id: 'venue-mood' }, moodLine(t.popularity, g.townBooks?.[t.id]?.recent ?? [])),
+    tasteKnown(lv, shows) ? h('p', { id: 'venue-taste' }, tasteSentence(t.taste)) : null,
+    townStory(t),
+    t.popularity >= TOWN_HOT ? null
+      : more ? h('p', { class: 'tf-note', id: 'venue-more' }, more) : null,
+    over ? null : !may ? says(lv === 'hard' ? 'Four shows there and I can go to work on them.' : 'Four shows there and I\'ll know them.', 'win-over-wait')
+      : [named ? says(g.winOverNext ? `I'll start on ${t.name} next week.` : `I'm working on ${t.name}.`, 'win-over-state') : null,
+        h('button', { class: 'tf-btn', id: 'win-over', onclick: () => { focusAfter = 'win-over'; nameToWin(named ? null : t.id); } }, named ? 'Stop working on them' : 'Win them over')],
+    helpCard('town-help', 'What towns want', townsHelp({ give: TASTE.GIVE })));
+}
+/** The town's story, a line for each year on the books. */
+function townStory(t: Town): HTMLElement | null {
+  const g = game!, years = g.townBooks?.[t.id]?.years ?? [], now = calendarWeek(g.world.week + 1).year;
+  const date = (w: number, day: string) => dateFull(nightDate(w, day as Weekday)).replace(/, \d{4}$/, '');
+  return years.length ? h('dl', { class: 'town-years', id: 'venue-years' }, years.map((y) => [h('dt', {}, yearName(y.year)), h('dd', {}, yearLine(y, { date }, y.year === now && g.world.status === 'running'))])) : null;
 }
 /** A building's card (D161): the room in pixels, its capacity, nights and next show, then its houses from the record. */
 function venueCard(townId: string): HTMLElement {
@@ -15933,6 +16143,7 @@ function venueCard(townId: string): HTMLElement {
           wcField('Capacity', t.capacity.toLocaleString('en-US'), 'venue-capacity'),
           wcField('Nights', `${usual ? NIGHTS_OF[usual.day] : '—'}${k === 0 ? ', and Saturday for the big shows' : ''}`, 'venue-nights'),
           wcField('Doors', `${v.doors} · bell ${v.bell}`, 'venue-doors')))),
+    townFeeling(t, nights),
     wcSec('venue-room', 'The room', h('p', { class: 'tf-blurb' }, b.passage)),
     b.backstage ? wcSec('venue-backstage', 'Backstage · From the office', h('p', { class: 'tf-blurb' }, b.backstage)) : null,
     wcSec('venue-next', 'Next show here', h('p', { id: 'venue-next-show' }, next ? `${nightLabel(next.week, next.day as Weekday)}: ${next.card}` : 'Nothing booked here before the run ends.')),
@@ -17051,8 +17262,7 @@ function broadcastPanel(d: BroadcastDecision): HTMLElement {
   // Easy marks the plan's pick on the desk's rows (a followed plan is Easy's only).
   const planRow = easy ? planNow : null;
   const slotWord = (m: MatchBooking) => { const sl = positionLabel(ms.indexOf(m), n); return sl === 'main' ? 'main event' : sl === 'semi' ? 'semi-main' : sl === 'opener' ? 'opener' : `${sl} bout`; };
-  const net = tv.production - tv.pilotFee;
-  const offAir = tv.status === 'pilot' ? `Keeps every finish off TV · ${dollars(net)} net pilot cost` : 'Keeps every finish off TV';
+  const offAir = interviewLine(tv, wk, dollars);
   // The next big show the station's towns can see in the next two weeks: a paid date a tease builds toward.
   const ahead = [1, 2].map((k) => wk + k).find((w) => calendarWeek(w).isBigShowWeek);
   const bigNight = ahead ? weekNights(calendarWeek(ahead)).find((x) => x.card === 'big') : undefined;
@@ -17585,6 +17795,19 @@ function visitLine(night: Night): string {
   return `Last visit · ${result} · Critic ${starText(m.critic)} · ${paid}`;
 }
 
+/** What a town thought of its night, and whether it has turned Hot or Cold (I418); null for an ordinary night. */
+function nightSaid(r: WeekReport, n: Night): string | null {
+  const taste = n.taste && game!.world.towns.find((t) => t.id === n.townId)?.taste;
+  const at = (week: number, day: string) => week * 6 + ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(day), now = at(r.week, n.day);
+  const before = taste ? townNights(n.townId!).filter((x) => at(x.week, x.n.day) < now).sort((a, b) => at(b.week, b.n.day) - at(a.week, a.n.day)).map((x) => x.n.taste ?? { love: 0, hate: 0 }) : [];
+  const says = taste ? afterShow(taste, n.taste!.love, n.taste!.hate, r.week + now % 6, before) : null;
+  return [says, n.turn && turnLine(n.turn)].filter(Boolean).join(' ') || null;
+}
+/** The Courier's line for each town that turned Hot or Cold this week. */
+function turnLines(r: WeekReport, id: string): HTMLElement | null {
+  const by = game!.world.promotion?.name ?? HOME_PROMOTION, lines = r.nights.flatMap((n) => (n.turn ? [turnNews(n.town, n.turn, by)] : []));
+  return lines.length ? h('p', { class: 'title-line', id }, ic('trend', 14), ' ', lines.join(' ')) : null;
+}
 /** One line per road pairing, then Saturday in running order. Keep the dated gate links with the bill. */
 function nightLines(r: WeekReport): HTMLElement[] {
   const loop = r.nights.filter(n => n.kind === 'loop');
@@ -17613,16 +17836,18 @@ function nightLines(r: WeekReport): HTMLElement[] {
             : weekly) : null);
       }),
       group.map(n => {
+        const said = nightSaid(r, n);
         const date = nightDate(r.week, n.day as Weekday);
         const when = nightLabel(r.week, n.day as Weekday);
         const paid = `${n.attendance.toLocaleString('en-US')} of ${n.capacity.toLocaleString('en-US')}`;
         const prev = road ? lastVisit(n.town, r.week)?.n : null;
-        return h('button', { class: 'link night-link', id: `fp-night-${n.day}`, 'aria-label': `Open ${dayName(date)}’s card in ${n.town}`,
+        return [h('button', { class: 'link night-link', id: `fp-night-${n.day}`, 'aria-label': `Open ${dayName(date)}’s card in ${n.town}`,
           'aria-describedby': `fp-house-${n.day}`, onclick: () => showNight(nightId(r, n.day)) },
           h('span', {}, `${when} · ${n.town} ›`),
           h('span', { class: 'num', id: `fp-house-${n.day}` }, `${paid}${soldOutNight(n) ? ' · sold out' : ''}${n.attendance ? ' · ' + price(visitPrice(r, n)) : ''}`,
             prev ? h('span', { class: 'last-house' }, ` · ${paidChange(n.attendance, prev.attendance, level())} since last visit`) : null),
-          prev ? h('span', { class: 'note last-house' }, visitLine(prev)) : null);
+          prev ? h('span', { class: 'note last-house' }, visitLine(prev)) : null),
+        said ? h('p', { class: 'night-said', id: `fp-said-${n.day}` }, said) : null];
       })),
       ...groupPromoLines(group).map(line => h('li', {}, line))];
   });
@@ -17758,6 +17983,7 @@ function frontPage(r: WeekReport): HTMLElement {
     visitorLines(r, 'visitor-lines'),
     bidsLines(r, 'bids-lines'),
     townLines(r, 'town-lines'),
+    turnLines(r, 'turn-lines'),
     h('div', { class: `fp-cols${papers.length ? ' two' : ''}` },
       h('section', { class: 'fp-col', 'aria-label': 'Around the territory' }, h('h3', { class: 'fp-kicker' }, 'Around the territory'),
         h('ul', { class: 'plain fp-nights', id: 'fp-nights' }, nightLines(r)),
@@ -17900,6 +18126,8 @@ function weekReportPanel(r: WeekReport, final: boolean, prefix = 'night', paperA
         // The night's house as a strip (spec §4): the actual fill, never a bracket.
         n.capacity > 0 ? h('p', { class: 'night-house' }, fillStrip(n.capacity, n.attendance, null, stripLabel(n.attendance, n.capacity), r.week)) : null,
         buzz ? h('p', { class: 'note night-buzz' }, buzz) : null,
+        // On the results screen the front page has already said it, by the town's house.
+        ((said) => (said ? h('p', { class: 'note night-said' }, said) : null))(paperAbove ? null : nightSaid(r, n)),
         // The promo ends (D218): the crowd a closing promo on the town's last show brought in.
         n.closerLift !== undefined ? h('p', { class: 'note night-closer', id: `${nightId(r, n.day, prefix)}-closer` }, `${closerNightLine(n.closerLift, level(), n.attendance, n.capacity)}.`) : null,
         n.money ? nightBooks(n, `${nightId(r, n.day, prefix)}-books`) : null,

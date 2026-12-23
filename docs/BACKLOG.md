@@ -429,9 +429,9 @@ The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game s
 
 ### 110. Faces that belong in the action (raised 2026-12-18)
 
-**Status:** Version 248 (I381) added the forearm strike, arm lock and raised wrist. Version 269 (I402) adds [three inked drawings per view](../design/finish-poses/batch/README.md) for the slam, knee drop, referee's signal and submission result. The cast includes the Midnight Condor and a women's division pairing. The submission comparison is staged. A working hold stops at the reach. Other casts and incomplete sets keep the earlier paintings. See 101, D213, D237 and D238.
+**Status:** Version 248 (I381) added the forearm strike, arm lock and raised wrist. Version 269 (I402) adds [three inked drawings per view](../design/finish-poses/batch/README.md) for the slam, knee drop, referee's signal and submission result. The cast includes the Midnight Condor and a women's division pairing. The submission comparison is staged. A working hold stops at the reach. Version 282 (I415) adds [six more views](../design/finish-poses/batch-2/README.md) for the belt, a match called off and a stoppage, including a giant and the women’s division. Version 284 (I417) gives the other casts and incomplete sets their own inked faces on the earlier figures. See 101, D213, D237 and D238.
 
-**Open:** Extend the inked drawings to the [remaining views, builds and pairings](../packages/web/art/poses/README.md). Redraw the earlier painted action in ink, keeping each wrestler's likeness and the places painted. See 124 and 126.
+**Open:** Extend the inked bodies to [more builds and pairings](../packages/web/art/poses/README.md). Only 18 of 1,920 featured finishes in twenty careers matched a complete drawing. Try reusable bodies taking I417's heads, starting with two heavyweights at the belt. Keep the places painted. See 124 and 126.
 
 ### 111. A Circuit worth revisiting (raised 2026-12-18)
 
@@ -832,7 +832,7 @@ Give both divisions the same depth. Match generated backgrounds to age, era, exp
 
 #### Review 23. Give each town a stronger individual identity
 
-**Status:** Accepted. Give each stop a distinctive starting character, let the promoter discover the audience and allow it to change gradually over a career. A first release is [designed](superpowers/specs/2026-12-23-town-tastes-design.md), approved by the owner and [planned](superpowers/plans/2026-12-23-town-tastes.md) (123, step 6). The owner chose tastes that are different in every world, in place of the fixed ones in point 2. See 8, 16, 41, 72, 101, 111, D237 and I371. Coordinate with Reviews 00, 15, 19, 24–29 and 34.
+**Status:** Accepted. Give each stop a distinctive starting character, let the promoter discover the audience and allow it to change gradually over a career. A first release has shipped (2026-12-23, Version 285, I418): [the design](superpowers/specs/2026-12-23-town-tastes-design.md) and [the numbers](TOWN-TASTES-REPORT.md) (123, step 6). The owner chose tastes that are different in every world, in place of the fixed ones in point 2. See 8, 16, 41, 72, 101, 111, D237 and I371. Coordinate with Reviews 00, 15, 19, 24–29 and 34.
 
 **Millbrook coordination.** Check current branches and open work before editing. The [Progress over time design, section 4](https://github.com/jtsmith509/payoff/blob/2e9d03187e759923a02ad68d2180c89af1de3b9f/docs/superpowers/specs/2026-12-14-progress-design.md#4-the-town-card-town-and-hall) proposes adding crowd history, popularity, reputation, feud memories and a four-show trend to the existing venue card in its third release. Share that card and its records. The design's Elks Hall and 2,400 seats are illustrative. The standard circuit uses **Millbrook Armory, 2,500 seats**. Read capacity from the saved town and the Three Saturdays attendance goal separately from the scenario's rules. Keep the existing Armory illustration, [approved visual reference](art/README.md#millbrook-armory) and the Circuit work under 111 coordinated. Reuse work already delivered and check for concurrent changes before starting new art or screens.
 
@@ -1284,9 +1284,9 @@ Where each feature stands at Version 268:
 
 **Step 2 closed** (2026-12-23): nights with a long tail of ratings came with step 5, whose star targets are met. One match in 54 moves a full star.
 
-**Step 6 designed** (2026-12-23): [towns with tastes](superpowers/specs/2026-12-23-town-tastes-design.md). Every world deals each town one love and one hate, and you can name a town for the booker to win over. The owner approved it on 2026-12-23, and [the plan](superpowers/plans/2026-12-23-town-tastes.md) is written. Version 285 is reserved.
+**Step 6 shipped** (2026-12-23, Version 285, I418): towns with tastes. Every world deals each town one love and one hate, and you can name a town for the booker to win over. A named town goes from 50 to about 60 in a year and 64 in two, for about the same money. The best-liked town after year one is still the best after year five in 37% of careers (86% before, target about half). No way of booking is best in more than 39% of worlds. See [the report](TOWN-TASTES-REPORT.md).
 
-**Open:** The heat projection still carries this week’s repeat multiplier forward. The release owner accepted 0.61 fades a year. Of the bottom-half wrestlers who beat one opening top-three rival in at least three weeks, 201 of 1,404 (14.3%) finished in the top three against a 40% target. Each loop counts once, with a second win for a separately booked Saturday. The owner shipped step 1 without that target; a challenger who keeps beating a star and goes nowhere is carried into step 3 (one-sided feuds), which should measure the same 40% figure. Step 6 is designed and not built, and step 3 is parked. The original brief: find where the sameness comes from before adding anything: weeks that play out alike, wrestlers who behave alike, advice that points the same way every time, results that follow the inputs too closely, and towns that respond alike. Measure it with long harness runs and the owner's play: how often the best choice is the same one, and how much two careers from different seeds differ. Candidates already in the lot: short-lived condition and form (45), the crowd's memory of predictable finishes (14), repetition and freshness (117), wrestlers with ambitions and ties (117), rivals and a moving market (88), returns and public promises (100 D) and events the promoter doesn't control. Keep every explanation honest (91).
+**Open:** The heat projection still carries this week’s repeat multiplier forward. The release owner accepted 0.61 fades a year. Of the bottom-half wrestlers who beat one opening top-three rival in at least three weeks, 201 of 1,404 (14.3%) finished in the top three against a 40% target. Each loop counts once, with a second win for a separately booked Saturday. The owner shipped step 1 without that target; a challenger who keeps beating a star and goes nowhere is carried into step 3 (one-sided feuds), which should measure the same 40% figure. Step 3 is parked. The original brief: find where the sameness comes from before adding anything: weeks that play out alike, wrestlers who behave alike, advice that points the same way every time, results that follow the inputs too closely, and towns that respond alike. Measure it with long harness runs and the owner's play: how often the best choice is the same one, and how much two careers from different seeds differ. Candidates already in the lot: short-lived condition and form (45), the crowd's memory of predictable finishes (14), repetition and freshness (117), wrestlers with ambitions and ties (117), rivals and a moving market (88), returns and public promises (100 D) and events the promoter doesn't control. Keep every explanation honest (91).
 
 ### 124. The opening, the New Game banners and Home: an outside art review (raised 2026-12-22)
 
@@ -1301,17 +1301,17 @@ Where each feature stands at Version 268:
 
 **Open:** The road and first stop (I405) and the [loading flashes](../design/picture-flashes/README.md) on Home and through play (I408) are done. No wrestler in the portrait pool has only flat art. The small venue icons on results are still drawings. A missing assignment, a failed file or a standalone page without its folders can still use the drawing.
 
-**Still old art** (the owner, 2026-12-23, from every hall's page and from Home in a big show week): the five halls, the small hall on New Game and the inside of the arena are earlier flat drawings. An earlier note here said no building had only flat art, which was wrong. [Q14](queue/Q14-five-halls.md) repaints them (Version 288, I421). The small venue icons on results come after the results page is redesigned (130).
+**Five halls and the big night** (Version 288, I421). [Q14](../design/five-halls/README.md) replaced the five flat hall views, both seasons of New Game’s small hall, the harbor studies and the marquee close-up. Home’s big show uses an inked arena with an empty ring. The two little wrestlers are gone from the fallback too. The small venue icons on results come after the results page is redesigned (130).
 
 The opening, match, title and New Game notes above remain for review. List every picture the game shows with its style (painted, inked, or earlier flat art) and mark which need replacing under D238. Count the road and its December variant as painted. See 92, 101, 110, 112 and 113.
 
 ### 126. Heads that match the bodies in the match pictures (raised 2026-12-22)
 
-**Status:** Built in Version 270 (I403). The owner approved Slade and Radford beside the pin referee at 200 px. All 95 portrait keys now have both inward views in ink for the six wide match-show flashes. [Held pictures and cast](../design/inked-heads/batch/README.md).
+**Status:** Complete in Versions 270 (I403) and 284 (I417). The owner approved Slade and Radford beside the pin referee at 200 px. All 95 portrait keys now have both inward views in ink in the [six wide flashes](../design/inked-heads/batch/README.md) and [all twelve finish pictures](../design/finish-heads/README.md). The pale edge at the neck is toned down in both.
 
-**Decided** (the owner, 2026-12-22): an inked head set drawn from each portrait key, so every wrestler keeps their own face. Version 270 (I403) is reserved for it.
+**Decided** (the owner, 2026-12-22) to draw each head from its portrait key so every wrestler keeps the right face. A failed strip keeps its painted cut-out.
 
-**Open:** The finish pictures still put the painted head on a drawn body for almost every pair (the owner, 2026-12-22, on the raised-hand picture). A trial shows the [same inked heads fit all twelve](../design/finish-heads/trial.jpg). Queued as [Q10](queue/Q10-finish-heads.md), Version 284. The pale edge behind the neck on darker heads is part of it. In the flashes, the painted cut-outs remain for a missing or unreadable strip. Fully drawn finish pairs are tracked under 110.
+**Open:** Complete. Fully drawn pairs continue under 110.
 
 ### 127. A week on the road told as a story, not five copies (raised 2026-12-22)
 
@@ -1718,13 +1718,13 @@ The main event is the best match on 71% of nights, so the card's order rarely su
 
 ### 146. Play ahead sits under the bar in Safari (raised 2026-12-23, from Q23)
 
-**Status:** queued as [Q31](queue/Q31-safari-play-ahead.md) for Version 298.
+**Status:** complete in Version 298 (I431), built from [Q31](queue/Q31-safari-play-ahead.md).
 
 In WebKit, the engine behind Safari and every iPhone browser, **Play ahead** in the Office was under the bar at the bottom of the screen and a tap missed it. The keyboard didn't start it either. CI only runs Chromium, so nothing caught it. The job also adds a short WebKit run anyone can start by hand.
 
 ### 147. Six small fixes from the next-ten playtest (raised 2026-12-23, from Q27)
 
-**Status:** queued as [Q32](queue/Q32-playtest-fixes.md) for Version 299.
+**Status:** complete in Version 299 (I432), built from [Q32](queue/Q32-playtest-fixes.md).
 
 [Q27](queue/reports/Q27.md) played three careers on Versions 280, 281, 286, 287 and 289 to 294 before they shipped and found nothing broken. Still rough: a length warning printed twice on phones, neighbors with the same childhood, "pilot" after the pilot is over, the feud payoff line that joins two sentences, "a night" for a single Saturday, and one Courier story printed twice in a season.
 

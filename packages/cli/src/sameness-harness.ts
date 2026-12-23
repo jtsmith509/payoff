@@ -1,7 +1,8 @@
 /**
- * SAMENESS-REPORT, Star Power. pnpm exec tsx packages/cli/src/sameness-harness.ts [before|after|rotate|night] [1-100] [5]
+ * SAMENESS-REPORT, Star Power. pnpm exec tsx packages/cli/src/sameness-harness.ts [before|after|rotate|night|towns] [1-100] [5]
  * `after` is the Star Power walk (step 1); `rotate` is the walk with the rotate loop's rules (I410, step 4);
- * `night` adds the night's rules to that (I411, step 5).
+ * `night` adds the night's rules to that (I411, step 5). `towns` gives the towns tastes as well (I418, step 6), where
+ * `--name T-B` has him win over one town, `--plan 1` to `--plan 5` books one of five plans, and `--style feud` a booking style.
  * Append --stories after the year count to print runs with the two largest swings per week.
  * All the decisions are the default hooks'. Neither collecting nor reporting advances a stream.
  */
@@ -11,28 +12,42 @@ import { fileURLToPath } from 'node:url';
 import { loadPinnedConstants, type Constants } from '@payoff/constants';
 import {
   ageAt, boutForecast, isGamble, lossQuality, NIGHT, nightPushes, occasionLift, pacedMatch, type BookerView, createDraftWorld, DEFAULT_HOOKS, draftContracts, generateDraftPool, officeDraft, pairKey, PAYROLL,
-  positionWeight, starPowerGain, tick, weeklyReactions, withTvMarket, type SimHooks, type World,
+  positionWeight, starPowerGain, TASTE_OF, TASTE_PAIRS, nameTown, tasteShare, tick, weeklyReactions, withTvMarket, type FeatureStyle, type Leaning, type SimHooks, type Taste, type TastePair, type WeekSummary, type World,
 } from '@payoff/engine';
 import { parseSeeds, runIdentity } from './run';
 
-/** before: the old Star Power; after: the walk; rotate: the walk and the rotate loop (I410); night: those and the night's rules (I411). A boolean is before/after. */
-export type Mode = 'before' | 'after' | 'rotate' | 'night';
+/** before: the old Star Power; after: the walk; rotate: the walk and the rotate loop (I410); night: those and the night's rules (I411); towns: those and the towns' tastes (I418). A boolean is before/after. */
+export type Mode = 'before' | 'after' | 'rotate' | 'night' | 'towns';
+const rotates = (m: Mode) => m === 'rotate' || m === 'night' || m === 'towns', rolls = (m: Mode) => m === 'night' || m === 'towns';
+/**
+ * Five plans for the owner's test (I418): each picks a side in all five pairs of tastes, and he leans every card toward
+ * it under the same limit as a named town. If one earns most in nearly every world, the towns don't change the game.
+ */
+export const PLANS: readonly Leaning[] = [
+  { style: 1, side: 1, names: 1, story: 1, talk: -1 }, { style: -1, side: -1, names: 1, story: 1, talk: 1 },
+  { style: -1, side: 1, names: -1, story: -1, talk: 1 }, { style: 1, side: -1, names: -1, story: -1, talk: -1 },
+  { style: 1, side: -1, names: 1, story: -1, talk: 1 },
+];
+/** How a career is played: one town to win over from the first week, one of the plans (1 to 5), or a booking style. */
+export interface Play { readonly name?: string; readonly plan?: number; readonly style?: FeatureStyle }
 const modeOf = (m: Mode | boolean): Mode => (m === true ? 'after' : m === false ? 'before' : m);
 const SLOTS = ['main', 'semi', 'third', 'fourth', 'fifth', 'opener'] as const;
 
-export function sandbox(seed: number, how: Mode | boolean, c: Constants): World {
+export function sandbox(seed: number, how: Mode | boolean, c: Constants, play: Play = {}): World {
   const mode = modeOf(how), walk = mode !== 'before';
   const pool = generateDraftPool(runIdentity(seed, c), c);
   const economy = { version: 1 } as const;
   const picks = officeDraft(pool, 'booker', draftContracts(pool, c, economy));
-  return withTvMarket(createDraftWorld(pool, picks, c, {
-    title: true, economy, style: { featureStyle: 'balanced', rosterStyle: 'mixed' },
+  const w = withTvMarket(createDraftWorld(pool, picks, c, {
+    title: true, economy, style: { featureStyle: play.style ?? 'balanced', rosterStyle: 'mixed' },
     premises: true, presence: true, townMemory: true, styleFit: true, settledMemory: true, halls: true,
     admission: true, finishes: true, feuds: true, promos: true, promoEnds: true,
     ...(walk ? { starPowerRules: 'walk-v1' as const } : {}),
-    ...(mode === 'rotate' || mode === 'night' ? { repeatRules: 'rotate-v1' as const } : {}),
-    ...(mode === 'night' ? { nightRules: 'night-v1' as const } : {}),
+    ...(rotates(mode) ? { repeatRules: 'rotate-v1' as const } : {}),
+    ...(rolls(mode) ? { nightRules: 'night-v1' as const } : {}),
+    ...(mode === 'towns' ? { townRules: 'tastes-v1' as const } : {}),
   }));
+  return play.name ? nameTown(w, play.name) : w;
 }
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
@@ -121,12 +136,14 @@ function yearEnd(open: ReturnType<typeof yearStart>, w: World) {
 interface Feud {
   start: number; veteran: string; kid: string; before: number; kidBefore: number; goodLosses: number; lines: string[];
 }
-export function measureSeed(seed: number, how: Mode | boolean, c: Constants, years = 5) {
+export function measureSeed(seed: number, how: Mode | boolean, c: Constants, years = 5, play: Play = {}) {
   const mode = modeOf(how), walk = mode !== 'before';
-  let w = sandbox(seed, mode, c);
+  let w = sandbox(seed, mode, c, play);
   assert.equal(w.starPowerRules, walk ? 'walk-v1' : undefined);
-  assert.equal(w.repeatRules, mode === 'rotate' || mode === 'night' ? 'rotate-v1' : undefined);
-  assert.equal(w.nightRules, mode === 'night' ? 'night-v1' : undefined);
+  assert.equal(w.repeatRules, rotates(mode) ? 'rotate-v1' : undefined);
+  assert.equal(w.nightRules, rolls(mode) ? 'night-v1' : undefined);
+  assert.equal(w.townRules, mode === 'towns' ? 'tastes-v1' : undefined);
+  const towns = townTotals(w, play);
   // The rotate loop's measures (I410), as the step 4 study took them: a loop bout repeats when its pair was on last week's
   // loop card; a main event's run is the weeks in a row one pair holds it; a feud's weeks count from its start to its end.
   const rot = {
@@ -172,9 +189,12 @@ export function measureSeed(seed: number, how: Mode | boolean, c: Constants, yea
   // The night's measures (I411). Each bout is forecast as the tick's crowd week does, and nothing the week does changes.
   const night = nightTotals();
   let bouts: Bout[] = [];
+  const plan = play.plan === undefined ? undefined : PLANS[play.plan - 1]!;
   const watch: SimHooks = { ...DEFAULT_HOOKS, bookCards(x) {
-    view = x.view;
-    return DEFAULT_HOOKS.bookCards(x);
+    view = plan ? { ...x.view, leaning: { toward: plan, cards: 'both' } } : x.view;
+    const cards = DEFAULT_HOOKS.bookCards({ ...x, view });
+    if (cards.lean) { towns.leanings++; if (cards.lean.k > 0) towns.leaned++; if (cards.lean.short) towns.short++; }
+    return cards;
   }, resolveMatch(ctx) {
     const out = DEFAULT_HOOKS.resolveMatch(ctx);
     const { match, cardKind: kind, position: label, matchCount, shares, frozen } = ctx, ev = frozen.eventBudget;
@@ -192,8 +212,9 @@ export function measureSeed(seed: number, how: Mode | boolean, c: Constants, yea
     bouts = [];
     if (w.week % 52 === 0) year = yearStart(w);
     wins.length = losses.length = 0;
-    const { world: next, events, summary } = tick(w, { constants: c, hooks: mode === 'rotate' || mode === 'night' ? watch : walk ? DEFAULT_HOOKS : hooks });
+    const { world: next, events, summary } = tick(w, { constants: c, hooks: rotates(mode) ? watch : walk ? DEFAULT_HOOKS : hooks });
     if (bouts.length) countNights(night, bouts);
+    countTowns(towns, next, summary);
     const before = ladder(w), after = ladder(next);
     totals.weeks++;
     totals.changes += Number(before[0] !== after[0]);
@@ -343,7 +364,70 @@ export function measureSeed(seed: number, how: Mode | boolean, c: Constants, yea
     if (w.week % 52 === 0 && w.status === 'running') totals.years.push(yearEnd(year, w));
   }
   if (run) rot.runs.push(run);
-  return { ...totals, veteranStories, rot, night, cash: w.promotion!.cash / 100, folded: w.status === 'folded' };
+  return { ...totals, veteranStories, rot, night, towns, cash: w.promotion!.cash / 100, folded: w.status === 'folded' };
+}
+
+/** The towns' week (I418): where each stands, what its nights gave, and the gate on the road and on Saturdays. */
+const townTotals = (w: World, play: Play) => ({
+  seed: w.identity.seed, rules: w.townRules !== undefined, play, tastes: Object.fromEntries(w.towns.map((t) => [t.id, t.taste ?? null])),
+  /** Each town's popularity at the start and after every week. */
+  popularity: Object.fromEntries(w.towns.map((t) => [t.id, [t.popularity]])) as Record<string, number[]>,
+  road: 0, saturday: 0, leanings: 0, leaned: 0, short: 0,
+  score: { loop: emptyScore(), big: emptyScore() }, share: { loop: emptyShare(), big: emptyShare() }, nights: { loop: 0, big: 0 }, points: { loop: 0, big: 0 },
+});
+type Towns = ReturnType<typeof townTotals>;
+const TASTES = Object.keys(TASTE_OF) as Taste[];
+function emptyScore() { return Object.fromEntries(TASTE_PAIRS.map((p) => [p, 0])) as Record<TastePair, number>; }
+function emptyShare() { return Object.fromEntries((Object.keys(TASTE_OF) as Taste[]).map((t) => [t, 0])) as Record<Taste, number>; }
+function countTowns(t: Towns, next: World, summary: WeekSummary) {
+  for (const town of next.towns) t.popularity[town.id]?.push(town.popularity);
+  for (const n of summary.nights) t[n.day === 'Sat' ? 'saturday' : 'road'] += n.gate / 100;
+  for (const x of summary.towns) if (x.taste) {
+    const kind = x.taste.show;
+    t.nights[kind]++;
+    t.points[kind] += x.taste.points;
+    for (const p of TASTE_PAIRS) t.score[kind][p] += x.taste.score[p];
+    for (const k of TASTES) t.share[kind][k] += tasteShare(k, x.taste.score, kind);
+  }
+}
+
+/** Popularity a named town has to reach to count as won over a good way. */
+const WARM = 60;
+/** The towns' measures (I418) across the runs. A career that folds counts for as far as it got. */
+export function townMeasures(runs: readonly Pick<Run, 'towns'>[]) {
+  const at = (r: Pick<Run, 'towns'>, id: string, year: number) => r.towns.popularity[id]?.[year * 52];
+  const years = [1, 2, 3, 4, 5].filter((y) => runs.some((r) => Object.values(r.towns.popularity)[0]!.length > y * 52));
+  const best = (r: Pick<Run, 'towns'>, year: number) => Object.keys(r.towns.popularity).sort((a, b) => at(r, b, year)! - at(r, a, year)! || (a < b ? -1 : 1))[0];
+  const whole = runs.filter((r) => years.every((y) => at(r, 'T-A', y) !== undefined)), last = years.at(-1) ?? 0;
+  const all = runs.flatMap((r) => Object.values(r.towns.popularity)), settledAt = Math.min(2, last) * 52;
+  const settled = all.flatMap((xs) => (xs[settledAt] === undefined ? [] : [xs[settledAt]!]));
+  const waits = (rs: readonly Pick<Run, 'towns'>[]) => rs.map((r) => { const k = r.towns.popularity[r.towns.play.name!]!.findIndex((x) => x >= WARM); return k < 0 ? null : k; });
+  const named: Record<string, { byYear: number[]; weeks: number | null; reached: number }> = {};
+  /** By what the named town loves. `waits`: each town's weeks to 60, null if it never got there, to pool several runs. */
+  const loves: Record<string, { towns: number; weeks: number | null; reached: number; after: number; waits: (number | null)[] }> = {};
+  const reach = (rs: readonly Pick<Run, 'towns'>[]) => {
+    const weeks = waits(rs);
+    return { weeks: median(weeks.map((x) => x ?? Infinity)), reached: weeks.filter((x) => x !== null).length / rs.length };
+  };
+  const after = (rs: readonly Pick<Run, 'towns'>[], y: number) => { const xs = rs.flatMap((r) => at(r, r.towns.play.name!, y) ?? []); return xs.length ? mean(xs) : NaN; };
+  const over = runs.filter((r) => r.towns.play.name);
+  for (const id of [...new Set(over.map((r) => r.towns.play.name!))].sort()) { const rs = over.filter((r) => r.towns.play.name === id); named[id] = { byYear: years.map((y) => after(rs, y)), ...reach(rs) }; }
+  for (const t of TASTES) { const rs = over.filter((r) => r.towns.tastes[r.towns.play.name!]?.love === t); if (rs.length) loves[t] = { towns: rs.length, ...reach(rs), after: after(rs, Math.min(2, last)), waits: waits(rs) }; }
+  const nights = (k: 'loop' | 'big') => Math.max(1, sum(runs.map((r) => r.towns.nights[k])));
+  const per = <K extends string>(of: 'score' | 'share', k: 'loop' | 'big', keysOf: readonly K[]) =>
+    Object.fromEntries(keysOf.map((x) => [x, sum(runs.map((r) => (r.towns[of][k] as Record<string, number>)[x]!)) / nights(k)])) as Record<K, number>;
+  const weeks = Math.max(1, sum(runs.map((r) => r.towns.popularity['T-A']!.length - 1)));
+  return {
+    popularity: Object.fromEntries(Object.keys(runs[0]!.towns.popularity).map((id) => [id, mean(runs.flatMap((r) => at(r, id, last) ?? r.towns.popularity[id]!.at(-1)!))])) as Record<string, number>,
+    settled: settled.length ? settled.filter((x) => x >= 43 && x <= 57).length / settled.length : 0,
+    kept: last > 1 && whole.length ? whole.filter((r) => best(r, 1) === best(r, last)).length / whole.length : null,
+    named, loves, road: sum(runs.map((r) => r.towns.road)) / weeks, saturday: sum(runs.map((r) => r.towns.saturday)) / weeks,
+    /** What each world took at the gate over the whole run, in dollars, to count which plan wins where. */
+    takings: Object.fromEntries(runs.map((r) => [r.towns.seed, Math.round(r.towns.road + r.towns.saturday)])) as Record<string, number>,
+    leaned: sum(runs.map((r) => r.towns.leaned)) / Math.max(1, sum(runs.map((r) => r.towns.leanings))), short: sum(runs.map((r) => r.towns.short)) / Math.max(1, sum(runs.map((r) => r.towns.leanings))),
+    score: { loop: per('score', 'loop', TASTE_PAIRS), big: per('score', 'big', TASTE_PAIRS) }, usual: { loop: per('share', 'loop', TASTES), big: per('share', 'big', TASTES) },
+    points: { loop: sum(runs.map((r) => r.towns.points.loop)) / nights('loop'), big: sum(runs.map((r) => r.towns.points.big)) / nights('big') },
+  };
 }
 
 /** One performance of a bout, as booked, as it ran and as the booker forecast it. */
@@ -439,7 +523,7 @@ export function report(runs: Run[]) {
     power: total('power') / total('wrestlerWeeks'), attendance: total('attendance') / total('shows'), gate: total('gate') / total('shows'),
     cash: median(runs.map(r => r.cash)), folds: total('folded'), titles: total('titles') * 52 / total('weeks'),
     departures: total('departures') * 52 / total('weeks'), pulls: total('pulls') / total('wrestlerWeeks'),
-    ...rotateMeasures(runs), night: nightMeasures(runs),
+    ...rotateMeasures(runs), night: nightMeasures(runs), ...(runs.some((r) => r.towns.rules) ? { towns: townMeasures(runs) } : {}),
   };
 }
 
@@ -461,17 +545,22 @@ function rotateMeasures(runs: Run[]) {
 
 async function main() {
   const [mode = 'before', range = '1-100', length = '5'] = process.argv.slice(2);
-  assert(mode === 'before' || mode === 'after' || mode === 'rotate' || mode === 'night');
+  assert(mode === 'before' || mode === 'after' || mode === 'rotate' || mode === 'night' || mode === 'towns');
+  const option = (k: string) => { const i = process.argv.indexOf(`--${k}`); return i < 0 ? undefined : process.argv[i + 1]; };
+  const name = option('name'), plan = option('plan'), style = option('style');
+  assert(plan === undefined || PLANS[Number(plan) - 1], 'Expected --plan 1 to 5');
+  assert(style === undefined || style === 'ring' || style === 'feud' || style === 'attraction' || style === 'balanced', 'Expected --style ring, feud, attraction or balanced');
+  const play: Play = { ...(name ? { name } : {}), ...(plan ? { plan: Number(plan) } : {}), ...(style ? { style } : {}) };
   const seeds = parseSeeds(range);
   assert(seeds.length && Number.isInteger(Number(length)) && Number(length) > 0, 'Expected a seed range and a positive year count');
   if (process.send) {
     const c = loadPinnedConstants();
-    process.send(seeds.map(seed => measureSeed(seed, mode, c, Number(length))));
+    process.send(seeds.map(seed => measureSeed(seed, mode, c, Number(length), play)));
     return;
   }
   const groups = Array.from({ length: Math.min(4, seeds.length) }, (_, i) => seeds.filter((_, j) => j % 4 === i));
   const runs = (await Promise.all(groups.map(group => new Promise<Run[]>((resolve, reject) => {
-    const child = fork(fileURLToPath(import.meta.url), [mode, group.join(','), length]);
+    const child = fork(fileURLToPath(import.meta.url), [mode, group.join(','), length, ...process.argv.slice(5)]);
     let result: Run[] | undefined;
     child.on('message', data => { result = data as Run[]; });
     child.on('error', reject);

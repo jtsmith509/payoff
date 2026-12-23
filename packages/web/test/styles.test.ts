@@ -53,3 +53,17 @@ describe('a crowd\'s taste', () => {
     expect(crowdField(35, 'hard', 0)).toBe('Comes for the show; forgives a screwy finish.');
   });
 });
+
+describe('a crowd in a career where towns have tastes (I418)', () => {
+  it('gives Jobber the taste behind it in place of the grade', () => {
+    expect(crowdLine({ ...millbrook, taste: { love: 'wrestling', hate: 'talk' } }, 'easy', 0)).toBe('Millbrook (loves a wrestling match): two dirty finishes and a DQ on the loop card lower demand there by about 1.8%, against 1.2% in an ordinary town.');
+    expect(crowdLine({ ...millbrook, taste: { love: 'talk', hate: 'fight' } }, 'easy', 0)).toMatch(/^Millbrook \(hates a fight\): /);
+    expect(crowdLine({ ...harbor, taste: { love: 'fight', hate: 'talk' } }, 'easy', 0)).toMatch(/^Port Quinlan \(loves a fight\): /);
+    expect(crowdLine({ ...harbor, taste: { love: 'talk', hate: 'wrestling' } }, 'easy', 0)).toMatch(/^Port Quinlan \(hates a wrestling match\): /);
+  });
+  it('has the booker wait for four shows on Champion too', () => {
+    expect([3, 4].map((n) => crowdHeard('hard', n, true))).toEqual([false, true]);
+    expect([3, 4].map((n) => crowdHeard('standard', n, true))).toEqual([false, true]);
+    expect(crowdHeard('easy', 0, true)).toBe(true);
+  });
+});

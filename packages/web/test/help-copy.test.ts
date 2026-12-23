@@ -3,7 +3,7 @@
  * screen shows facts and the card says how they work. Pure, so each section's wording is pinned.
  */
 import { describe, expect, it } from 'vitest';
-import { feudsHelp, fileHelp, forecastHelp, talentHelp } from '../src/help-copy';
+import { feudsHelp, fileHelp, forecastHelp, talentHelp, townsHelp } from '../src/help-copy';
 import { ALLOWANCE_RULE } from '../src/allowance-copy';
 
 const turn = { start: 0.5, ramp: 4, cooldown: 8 };
@@ -68,5 +68,14 @@ describe('the forecast help card (the copy deck §5)', () => {
   });
   it('leaves the goal out of a run without a star goal', () => {
     expect(text(forecastHelp('Stan', false))).toBe('Stan estimates the match. The critic\'s score can differ.');
+  });
+});
+
+describe('the towns help card (I418)', () => {
+  it('says what a town loves, what it counts, how it cools and what naming one costs', () => {
+    const s = townsHelp({ give: 0.97 });
+    expect(titles(s)).toEqual(['Loves and hates', 'What a town counts', 'Warm and cold', 'Winning a town over']);
+    expect(s[1]!.text).toBe('It judges the whole night, and the main event counts most. Talk is the number of promos.');
+    expect(s[3]!.text).toBe('Name a town and the booker leans its cards that way. He\'ll give up at most 3% of the crowd he expects to do it. The road towns all see the same card, so what pleases one can cool another.');
   });
 });

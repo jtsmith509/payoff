@@ -1,6 +1,6 @@
 import { STORIES } from '../src/road-stories';
 import { describe, expect, it } from 'vitest';
-import { printStory, chooseEdition, type RoadEdition, boutGroups, weeklyLine, business, loopLead, majorNews, seriesOf, storyNight } from '../src/courier';
+import { printStory, chooseEdition, type RoadEdition, boutGroups, weeklyLine, business, loopLead, majorNews, seriesOf, storyNight, turnNews } from '../src/courier';
 import type { MatchLine, NightLine } from '../src/report';
 
 const top: MatchLine = { id: 'card-6', slot: 'main', a: 'Lefty Logan', b: 'Otto Rourke', winner: 'Lefty Logan', finish: 'dq', minutes: 15,
@@ -211,7 +211,8 @@ it('reads every column with full, masked and single names, using the actual minu
 });
 
 describe('the road editor checks the available facts before choosing a column', () => {
-  const loop = nights.map((n, i) => ({ ...n, townId: 'T-' + 'ABCDE'[i] }));
+  // Isolate one eligible hall here. A second rested hall now gets a fresh column before a repeat.
+  const loop = nights.map((n, i) => i === 0 ? { ...n, townId: 'T-A' } : n);
   const story = (form: string) => STORIES[Number(form.split('/')[1]) - 1]!;
   it('exhausts the sold-out stories before reprinting, then chooses the oldest one', () => {
     const history: RoadEdition[] = [];
@@ -237,4 +238,24 @@ describe('the road editor checks the available facts before choosing a column', 
     expect(read([{ ...top, ids: ['X', 'R'] }])).toBe('sold');
     expect(read([top, other])).toBe('sold');
   });
+});
+
+describe('a town turning (I418)', () => {
+  it('is news by the promotion\'s name', () => {
+    expect(turnNews('Millbrook', 'hot', 'Harbor City Wrestling')).toBe('There\'s no hotter ticket in Millbrook than Harbor City Wrestling.');
+    expect(turnNews('Millbrook', 'cold', 'Harbor City Wrestling')).toBe('Millbrook has lost its taste for Harbor City Wrestling.');
+  });
+});
+
+it('looks for an unused truthful column at a rested stop before repeating the sellout story', () => {
+  const loop = nights.map((n, i) => ({ ...n, townId: 'T-' + 'ABCDE'[i] }));
+  const history = STORIES.flatMap((s, i) => s.fact === 'sold' && s.finish === 'dq'
+    ? [{ town: 'Lone Pine', form: 'story/' + (i + 1), repeat: false }] : []);
+  const next = chooseEdition(loop, 22, history)!;
+  expect(history.some(e => e.form === next.form)).toBe(false);
+  expect(next.town).not.toBe('Lone Pine');
+  expect(STORIES[Number(next.form.slice(6)) - 1]!.fact).toBe('ordinary');
+  expect(loopLead(loop, 22, next)!.lead).toContain('Millbrook');
+  // Last season's columns do not force the editor away from this season's biggest story.
+  expect(chooseEdition(loop, 53, history, undefined, [])!.town).toBe(loop[0]!.town);
 });

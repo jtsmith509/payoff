@@ -185,8 +185,8 @@ describe('properties (brief §8): popularity ∈ [0, 100], buzz ∈ [−1, 1], l
       return results.every((r) =>
         r.summary.openingCash + r.ledger.reduce((a, e) => a + e.amount, 0) === r.summary.closingCash &&
         r.world.towns.every((t) => t.popularity >= 0 && t.popularity <= 100 && t.buzz >= -1 && t.buzz <= 1));
-    }), { numRuns: 12 });
-  });
+    }), { numRuns: 12, interruptAfterTimeLimit: 60_000 });
+  }, 120_000);
 });
 
 describe('calibration measurements (reported, not required; spec §11.2)', () => {

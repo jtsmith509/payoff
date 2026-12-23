@@ -601,6 +601,22 @@ describe('I406 · the crowd on a new career', () => {
   });
 });
 
+describe('I418 · towns with tastes on a new career', () => {
+  it('deals every town a taste in both new drafts and leaves old drafts and all storylines alone', () => {
+    for (const def of [PROMOTION, SANDBOX]) {
+      const { world, drafted } = def.start(2, C, undefined, NEW_GAME), again = def.start(2, C, undefined, NEW_GAME).world, other = def.start(3, C, undefined, NEW_GAME).world;
+      expect(world.townRules).toBe('tastes-v1');
+      expect(world.towns.map((t) => t.taste)).toEqual(again.towns.map((t) => t.taste));
+      expect(world.towns.map((t) => t.taste)).not.toEqual(other.towns.map((t) => t.taste));
+      expect(world.towns.every((t) => t.taste)).toBe(true);
+      expect(def.start(2, C, { drafted }).world).not.toHaveProperty('townRules');
+    }
+    for (const def of [ROAD, FIRST, CHANNEL6, VACANT, SATURDAYS, BIDS]) {
+      expect(def.start(2, C, undefined, NEW_GAME).world).not.toHaveProperty('townRules');
+    }
+  });
+});
+
 describe('I411 · the night decides on a new career', () => {
   it('opts in both new drafts and leaves old drafts and all storylines alone', () => {
     for (const def of [PROMOTION, SANDBOX]) {

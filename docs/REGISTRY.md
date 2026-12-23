@@ -68,7 +68,7 @@
 | [`econ.payroll.points`](#econpayrollpoints) | 5.6 | Economy 2 limits points on all deals and pays one percent of the ticket gate per point on a night worked. |
 | [`econ.payroll.worth`](#econpayrollworth) | 5.6 | A wrestler's worth in an economy-1 world (D156, D157): the weekly guarantee and the points he would sign for now. |
 | [`econ.reputation`](#econreputation) | 5.8 | A town's promotion reputation: each show promises stars by its promotion spend and advertised card; missing the promise costs trust in proportion to the spend, beating it earns a little back, and it drifts toward 50. |
-| [`econ.town_popularity`](#econtown_popularity) | 5.8 | A town's long-term goodwill: it follows buzz, jumps with how disasters are handled, reverts slowly to 50, and scales the town's fan base. |
+| [`econ.town_popularity`](#econtown_popularity) | 5.8 | A town's long-term goodwill: it follows buzz, jumps with how disasters are handled, reverts slowly to 50, and scales the town's fan base. A town with a taste warms to a card with more of what it loves than usual and cools to one with more of what it hates. |
 | [`dev.move`](#devmove) | 6.1 | Under the move rules (D196), every try makes a signature move more reliable, and a hit teaches the town to look for it; a known finish that hits and doesn't win loses some of the town's belief. |
 | [`dev.wrestler`](#devwrestler) | 6.1 | Sums a week of per-match development drivers for one grade: learning from better opponents and from experience, both scaled by Work Ethic. |
 | [`dev.payoffs`](#devpayoffs) | 6.2 | A wrestler's Persona moves with how the dilemma went for him: shining at an opponent's expense pays most, being used costs. |
@@ -1489,11 +1489,12 @@ Boundary cases: 8
 
 ## econ.town_popularity
 
-**Spec §5.8.** A town's long-term goodwill: it follows buzz, jumps with how disasters are handled, reverts slowly to 50, and scales the town's fan base.
+**Spec §5.8.** A town's long-term goodwill: it follows buzz, jumps with how disasters are handled, reverts slowly to 50, and scales the town's fan base. A town with a taste warms to a card with more of what it loves than usual and cools to one with more of what it hates.
 
 ```
 Pop_m ← clamp(Pop_m + POP_BUZZ_WEIGHT × buzz_m + events − POP_REVERSION × (Pop_m − 50) + POP_NOISE × N(0,1), 0, 100)  (uses this week's updated buzz; spec 1.5, 0.005, 0.2; reversion tuned to 0.02, O83)
 events: made it right after a no contest +5 · declined to make it right −8  (step 9)
+under the town rules (I418): + over(love) − over(hate), where over(x) = TASTE.NIGHT[x] × (how much of x the night gave, 0 to 1, less what an ordinary night gives)
 fans_m = population × FAN_SHARE × (0.6 + 0.8 × Pop_m/100)
 ```
 

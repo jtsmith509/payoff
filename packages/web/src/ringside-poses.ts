@@ -20,12 +20,27 @@ export function withPose(plan: PaintingPlan, first: Dressed, second: Dressed, th
       gear: art.gear[key].map((file, i) => ({ file, colour: i === 0 ? first.trunks : second.trunks })),
     },
   });
-  const finish = (key: 'slam-1' | 'knee-1' | 'decisive-1' | 'tap-2') => {
+  const finish = (key: Extract<keyof typeof art.gear, `${string}-1` | `${string}-2`>) => {
     // Never request an incomplete print, even if the index itself lost a layer.
     if (art[key]?.length !== 3 || art.gear[key]?.length !== 2 || !art.ink?.[thin ? 'thin' : 'hall']) return plan;
-    return set(key === 'tap-2' ? 'raise' : 'impact', key, art.ink);
+    return set(key.endsWith('-2') ? 'raise' : 'impact', key, art.ink);
   };
   switch (plan.id) {
+    case 'belt-1':
+    case 'belt-2':
+      if (a.build === 'heavy' && a.head === 'm-heavy-u30-03' && b.build === 'light' && b.head === 'm-light-30s-02')
+        return finish(plan.id);
+      break;
+    case 'called_off-1':
+    case 'called_off-2':
+      if (a.build === 'heavy' && a.head === 'm-heavy-37p-08' && b.build === 'giant' && b.head === 'm-giant-any-02')
+        return finish(plan.id);
+      break;
+    case 'stoppage-1':
+    case 'stoppage-2':
+      if (a.build === 'strong' && a.head === 'w-strong-u30-01' && b.build === 'lean' && b.head === 'w-lean-u30-01')
+        return finish(plan.id);
+      break;
     case 'slam-1':
     case 'strike':
       if (a.build === 'heavy' && a.head === 'm-heavy-37p-06' && b.build === 'heavy' && b.head === 'm-heavy-u30-06')

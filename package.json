@@ -23,6 +23,7 @@
     "art:scenes": "pnpm --filter @payoff/web art:scenes",
     "art:flashes": "pnpm --filter @payoff/web art:flashes",
     "art:intro": "pnpm --filter @payoff/web art:intro",
+    "test:webkit": "pnpm build:web && node packages/web/test-browser/smoke.cjs --webkit",
     "test:web": "pnpm build:web && node packages/web/test-browser/smoke.cjs"
   },
   "devDependencies": {

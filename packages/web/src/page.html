@@ -1154,8 +1154,8 @@ button.crest:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
   .wc-stop { grid-template-columns: minmax(0, 1fr); }
   .wc-seats { text-align: left; white-space: normal; }
   .wc-seats small { display: inline; margin-left: 8px; }
-  #card-potential > summary, #card-pay summary, #card-file .help-btn, #card-file .help-close, .wc-stop .venue-link { min-height: 44px; }
-  #card-file .help-close { min-width: 44px; }
+  #card-potential > summary, #card-pay summary, #card-file .help-btn, #card-file .help-close, #venue-town .help-btn, #venue-town .help-close, .wc-stop .venue-link { min-height: 44px; }
+  :is(#card-file, #venue-town) .help-close { min-width: 44px; }
   .wc-letterhead { grid-template-columns: minmax(0, 1fr); }
 }
 /* ---- the Records (D162 part 2) ---- */
@@ -1712,6 +1712,12 @@ ul.plain.fp-nights { padding-left: 0; list-style: none; container-type: inline-s
 .fp-nights .night-link { width: 100%; justify-content: space-between; font-size: 14px; padding-block: 5px; border-top: 1px dotted var(--line); }
 .fp-nights .night-link .num { color: var(--ink); white-space: normal; }
 .fp-weekly summary { min-height: 44px; padding-block: 10px; cursor: pointer; }
+/* A town's story by year (I418). */
+.town-years { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; margin: 6px 0; }
+.town-years dt { font-weight: 700; }
+.town-years dd { margin: 0; }
+/* What a town thought of its night (I418), under its house. */
+.fp-nights .night-said { margin: 0 0 6px; font: italic 15px/1.35 var(--serif); }
 .last-house { flex-basis: 100%; white-space: normal; overflow-wrap: anywhere; }
 .fp-nights li { font-family: var(--serif); font-size: 15px; line-height: 1.4; padding: 3px 0; border-bottom: 1px dotted var(--line); }
 .fp-col .clip { margin-bottom: 8px; }
@@ -3002,6 +3008,14 @@ fieldset.setting > legend { padding: 0; margin-bottom: 6px; }
 .style-setting .note { margin: 4px 0 0; max-width: 60ch; }
 .style-call { border-left: 3px solid var(--line-2); padding: 2px 0 2px 10px; margin: 6px 0; }
 .style-call p { margin: 2px 0; }
+#win-over { justify-self: start; }
+@media (max-width: 640px) { #win-over { min-height: 44px; } }
+.win-over { margin: 10px 0; }
+.win-over .row { gap: 4px 10px; align-items: baseline; }
+.win-over .bout-says { margin: 4px 0 0; }
+.win-over-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14.5rem), 1fr)); gap: 6px; margin: 8px 0 4px; }
+.win-over-list .chip { display: grid; align-content: center; gap: 1px; min-height: 44px; padding: 6px 12px; border-radius: 10px; text-align: left; white-space: normal; font-size: 14px; }
+.win-over-list .chip small { font-size: 12.5px; font-weight: 400; line-height: 1.35; color: var(--ink-2); }
 .mast-style::before { content: '· '; }
 #difficulty-note { margin: 6px 0 0; max-width: 40rem; }
 .ng-setup #seed, .ng-setup .advanced button, .detail .setup-actions button { min-height: 44px; }

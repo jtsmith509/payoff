@@ -161,6 +161,8 @@ export interface World {
   readonly repeatRules?: 'rotate-v1';
   /** The night decides (I411): one roll per match per town sets its length and its rating. Absent: every match runs as booked, as before. */
   readonly nightRules?: 'night-v1';
+  /** Towns with tastes (I418): each town loves one thing and hates another, dealt with the world. Absent: the circuit's fixed crowds, as before. */
+  readonly townRules?: 'tastes-v1';
   /**
    * The feud rules (D209): absent keeps every older world's hashes, where any pair that works together is a program and a
    * week apart ends it; version 1 makes a feud something declared or grown past a heat line.

@@ -157,7 +157,7 @@ function shimResults(page) {
   // where it reads Finish the card. Either way a presence read through the shim (`page.$`, a wait) can press the week
   // button or switch tabs; a check about Home itself reads with `page.raw`. Home's own copies (hub T6: the big panel's
   // Delegate…, the Ready desk) are found where they are, before anything is pressed.
-  const HOSTED = /^(\.show-head|#confirm-owner|#call\b|#call-|#desk-title|#renewal|#decide-recovery|#take-advice|#recovery|#refusal|#broadcast|#tv-|#step-|\.step-opt|#winner-|#finish-|#minutes-|#stip-|#office-(?!change-tab)|#change-office|#change-decision|#price|#sat-|#hire|#talent-summary|#open-talent|#raise-office|#budget|#owner-|#underpaid|#delegate|#accept-rest|#keep-delegate|#complete-delegate|#play-|#counter-|#deal-|#lock-why|#plan-|#plans-strip|#manager-reply|#premise|#payroll|#visitor|#bids|#commission|#event-budget|#booker-|#cards-fault|#pilot|#station|#deck|#guide-coach|#steps-|\.bar|#action-bar|#desk)/;
+  const HOSTED = /^(\.show-head|#confirm-owner|#win-over-(?!wait|state)|#call\b|#call-|#desk-title|#renewal|#decide-recovery|#take-advice|#recovery|#refusal|#broadcast|#tv-|#step-|\.step-opt|#winner-|#finish-|#minutes-|#stip-|#office-(?!change-tab)|#change-office|#change-decision|#price|#sat-|#hire|#talent-summary|#open-talent|#raise-office|#budget|#owner-|#underpaid|#delegate|#accept-rest|#keep-delegate|#complete-delegate|#play-|#counter-|#deal-|#lock-why|#plan-|#plans-strip|#manager-reply|#premise|#payroll|#visitor|#bids|#commission|#event-budget|#booker-|#cards-fault|#pilot|#station|#deck|#guide-coach|#steps-|\.bar|#action-bar|#desk)/;
   const CARDED = /^(#view-bill|#show-bill|#style-call|\.attraction-line|#week-choice|\.sb-|#event-poster|\[id\^="loop-"\]|\[id\^="big-"\]|#loop-|#big-|#week-choice|#approve-cards|#reset-cards|#cards-|#revise-cards|#book-main|#build-|#bout-|#lock-bout|#complete-card|#suggest-bout|#slot-|#card-tab-|#card-status|#use-proposal|#choose-another|#pick-wrestlers|#match-|#quick-book|#back-to-call|#order-|#feud-call|#feud-continue|#feud-end|#promo|#seg-|\.lineup|\.slots|\.bout|#export-|#crowd|#planned|#keep-going|#sat-plan|#book-pair|#minutes|#bout)/;
   // This week's own panels are Home's (the headliner, the belt, the goals): a check using one from another tab goes Home,
   // and there (hub T6) opens them from the big date's tile, the headliner's row (copy deck §2: the row replaces the date's
@@ -229,7 +229,9 @@ function shimResults(page) {
     if (typeof sel === 'string' && (IN_MENU.test(sel) || IN_MORE.test(sel)) && !(await $(sel)) && (await $('#view-inbox'))) { await click('#tab-home'); await wfs(`${sel}, #delegate-menu, #cards-more`, { timeout: 10000 }).catch(() => {}); }
     // On a phone the big panel folds its other ways, Delegate… among them, into Other ways (hub T6, B5): opened first.
     if (typeof sel === 'string' && (await $('#home-other:not([open])')) && (await page.evaluate((s) => { try { return !!document.querySelector(s)?.closest('#home-other:not([open])'); } catch { return false; } }, sel))) await click('#home-other > summary');
-    if (typeof sel === 'string' && IN_MENU.test(sel) && (await $('#delegate-menu:not([open])')) && (await $(sel)) && !(await isVis(sel))) await click('#delegate-menu > summary');
+    // WebKit gives a positioned child of closed details a box. Its centre can hit the bar underneath.
+    // Open the actual ancestor before asking Playwright to click the child (1000).
+    if (typeof sel === 'string' && IN_MENU.test(sel) && await $(`#delegate-menu:not([open]) ${sel}`)) await click('#delegate-menu > summary');
     if (typeof sel === 'string' && IN_MORE.test(sel) && (await $('#cards-more:not([open])')) && (await $(sel)) && !(await isVis(sel))) await click('#cards-more > summary');
     // The frame's menu (☰) on a desktop and More on a phone (hub T4) hold the save, feedback and main-menu actions, the
     // next big show and, on a phone, the last four tabs: a check using one opens its sheet first, as a player would.
@@ -502,23 +504,35 @@ const flatRoster = page => page.$$eval(rosterPortraits, faces => faces.length >=
 
 /** Follow the actual crop into the recolouring canvas, then the transformed face onto the picture. */
 function watchFlashHeads() {
-  const source = new WeakMap();
+  const source = new WeakMap(), finish = new WeakSet();
   window.__faces = [];
   for (const type of [window.OffscreenCanvasRenderingContext2D, window.CanvasRenderingContext2D]) {
     if (!type) continue;
     const draw = type.prototype.drawImage;
     type.prototype.drawImage = function (img, ...args) {
       const result = draw.call(this, img, ...args);
+      if (img.src?.includes('/finishes/') && /\/(belt|called_off|decisive|knee|slam|stoppage|tap)-/.test(img.src)) finish.add(this.canvas);
+      if (img.src?.includes('/flashes/') && !img.src.includes('/ink-')) finish.delete(this.canvas);
       const file = img.src?.match(/\/(flashes\/ink|finishes\/head)-(.+)\.[0-9a-f]{8}\.webp$/);
       if (file) source.set(this.canvas, { ink: file[1] === 'flashes/ink', key: file[2], x: args[0], w: args[2] });
       const face = source.get(img);
       if (face && this.canvas.width === 720 && this.canvas.height === 432) {
         const { a, b, c, d } = this.getTransform();
-        window.__faces.push({ ...face, det: a * d - b * c, live: this.canvas.id === 'ms-canvas' });
+        window.__faces.push({ ...face, det: a * d - b * c, live: this.canvas.id === 'ms-canvas',
+          finish: finish.has(this.canvas), result: this.canvas.classList?.contains('fp-result') });
       }
       return result;
     };
   }
+}
+
+async function finishFaces(page, kind, a, b, view = 'moment') {
+  return page.evaluate(async ([input, which]) => {
+    window.__faces = [];
+    const picture = await window.__finishSheet.render(input, which);
+    if (!picture.ok || picture.url.length < 10000) throw new Error('No finish picture');
+    return window.__faces;
+  }, [{ kind, a, b, house: 'strong', cage: false }, view]);
 }
 
 const flashCast = (head, build) => ({ head, build, id: head, trunks: '#1f3a6b' });
@@ -552,6 +566,9 @@ async function flashSheet(browser, play, options = {}) {
 // The review sheet uses the built planner, loader and compositor. Stage the recorded submission
 // here because Slade does not have a deciding submission in a current game.
 const finishCasts = {
+  belt: ['m-heavy-u30-03', 'heavy', 'm-light-30s-02', 'light'],
+  called_off: ['m-heavy-37p-08', 'heavy', 'm-giant-any-02', 'giant'],
+  stoppage: ['w-strong-u30-01', 'strong', 'w-lean-u30-01', 'lean'],
   slam: ['m-heavy-37p-06', 'heavy', 'm-heavy-u30-06', 'heavy'],
   knee: ['midnight-condor', 'light', 'flash-radford', 'light'],
   decisive: ['w-strong-u30-01', 'strong', 'w-lean-u30-01', 'lean'],
@@ -1124,16 +1141,40 @@ async function walkRoster(page) {
   await page.click('#talent-tab-roster');
   await page.raw.waitForSelector('#roster-board');
 }
-async function scratchRun(page, { guide = false } = {}) {
+async function scratchRun(page, { guide = false, seed, level } = {}) {
   await page.click('#new-game');
   await page.click('#scenario-promotion-1952');
-  if (guide) { await page.click('#advanced summary'); await page.check('#guide-on'); }
+  if (level) await page.click(`label[for="difficulty-${level}"]`);
+  if (guide || seed !== undefined) await page.click('#advanced summary');
+  if (guide) await page.check('#guide-on');
+  if (seed !== undefined) await page.fill('#seed', String(seed));
   await page.click('#start-scenario, #start-promotion');
   await page.waitForSelector('#draft-start', { timeout: 60000 });
   await page.click('#draft-start');
   await page.waitForSelector('#confirm-owner', { timeout: 60000 });
   if (await page.$('#intro-close')) await page.click('#intro-close');
 }
+/** Towns with tastes (I418), checks 850 to 879: each career deals its five towns a love and a hate, and the booker can be set on one. */
+const TOWNS = ['T-A', 'T-B', 'T-C', 'T-D', 'T-E'];
+const wordsAt = (page, sel) => page.evaluate((x) => document.querySelector(x)?.textContent.replace(/\s+/g, ' ').trim() ?? null, sel);
+/** A town's page, opened as a player opens it: the crest, the circuit, the hall. Read, then closed. */
+const townPage = async (page, id, act) => {
+  await page.click('#mast-crest');
+  await page.raw.click('#promo-circuit');
+  await page.raw.waitForSelector('#circuit-card');
+  const line = await wordsAt(page, `#circuit-${id}-taste`), old = await page.raw.$(`#circuit-${id}-crowd`);
+  await page.raw.click(`#circuit-${id}-venue`);
+  await page.raw.waitForSelector('#venue-card');
+  const read = { line, old: !!old, mood: await wordsAt(page, '#venue-mood'), taste: await wordsAt(page, '#venue-taste'), more: await wordsAt(page, '#venue-more'), wait: await wordsAt(page, '#win-over-wait'), name: await wordsAt(page, '#win-over') };
+  if (act) await act();
+  await page.raw.click('#dialog-close');
+  await page.waitForFunction(() => !document.querySelector('dialog[open] #venue-card'));
+  return read;
+};
+/** The road card's matches as the save would run them: who, in what order, who wins and how. */
+const roadRows = (page) => page.evaluate(() => [...document.querySelectorAll('#loop-card .bout-row')].map((r) => r.textContent.replace(/\s+/g, ' ').trim()));
+/** Up to the week's cards, with his main event still to call. */
+const townCards = async (page) => { await page.click('#confirm-owner'); await page.waitForSelector('#call-lock, #run-booker, #approve-run', { timeout: 60000 }); };
 async function newRun(page, territory, { guide = false } = {}) {
   await page.click('#new-game');
   // New Game opens on Promotion Mode. These checks choose Road to December.
@@ -1642,9 +1683,59 @@ async function roadSaturday(page) {
   await page.click('#card-tab-big');
 }
 
+/** 1000. The sandbox Office used by 55 and 961, on the WebKit port. Run by hand with pnpm test:webkit. */
+async function webkitOffice(browser) {
+  for (const [width, height] of [[390, 844], [1100, 800], [1280, 720]]) {
+    for (const input of ['click', 'tap', 'keyboard']) {
+      const { ctx, page, errors } = await fresh(browser, null, { touch: input === 'tap' });
+      const label = `WebKit ${width} × ${height}, ${input}`;
+      try {
+        await page.setViewportSize({ width, height });
+        await sandboxRun(page);
+        const summary = '#play-ahead summary';
+        if (input === 'keyboard') {
+          // WebKit on Mac skips buttons on Tab alone. Option-Tab includes all controls.
+          const reach = async selector => {
+            for (let n = 0; n < 20; n++) {
+              if (await page.locator(selector).evaluate(el => el === document.activeElement)) return;
+              await page.keyboard.press('Alt+Tab');
+            }
+            throw Error(`${label} could not reach ${selector}`);
+          };
+          await reach('#delegate-summary');
+          await page.keyboard.press('Enter');
+          await reach(summary);
+          await page.keyboard.press('Enter');
+          await reach('#play-target');
+          await page.locator('#play-target').selectOption('3');
+          await reach('#play-go');
+          await page.keyboard.press('Enter');
+        } else {
+          if (input === 'tap') {
+            await page.tap('#delegate-summary');
+            await page.tap(summary);
+          } else {
+            // Exercise the very same menu helper as 55 and 961.
+            await page.click(summary, { timeout: 5000 });
+          }
+          await page.locator('#play-target').selectOption('3');
+          if (input === 'tap') await page.tap('#play-go');
+          else await page.click('#play-go');
+        }
+        const recap = page.locator('#recap');
+        await recap.waitFor({ timeout: 30000 });
+        check(await recap.locator('h3').textContent() === 'Played 2 weeks' &&
+          await recap.locator('tr').count() === 3 && (await saved(page)).world.week === 2 &&
+          !errors.length, `${label} played and saved both weeks ${errors.join(' ')}`);
+      } finally { await ctx.close(); }
+    }
+  }
+}
+
 (async () => {
   const server = await serve();
-  const browser = await chromium.launch();
+  const manualWebKit = process.argv.includes('--webkit');
+  const browser = await (manualWebKit ? require('playwright').webkit : chromium).launch();
   // The opening (BACKLOG 113) is off in every context but its own check's ({ intro: true }): a check opens on the title's menu.
   const openContext = browser.newContext.bind(browser);
   browser.newContext = async ({ intro = false, ...o } = {}) => {
@@ -1653,6 +1744,13 @@ async function roadSaturday(page) {
     if (!intro) await ctx.addInitScript(() => { try { localStorage.setItem('payoff-intro', 'off'); } catch { /* none */ } });
     return ctx;
   };
+
+  if (manualWebKit) {
+    try { await webkitOffice(browser); }
+    finally { await browser.close(); server.close(); }
+    if (failures.length) process.exitCode = 1;
+    return;
+  }
 
   // 1. Territory 1: $3,000 production, then let the office decide every week. One click on Confirm must do it. (It was
   // territory 2 until the touring giant joined Road, opening 3; territory 2's blowoff now rates 3.75★, a quarter short.)
@@ -27336,6 +27434,29 @@ async function roadSaturday(page) {
     check(await page.locator('.feature-art .hall-scene[aria-label*="Opening Night"]').count() === 1 &&
       await page.textContent('#scenario-title') === 'A year from scratch' && !errors.length,
       'A year from scratch keeps the small hall when returning from a saved draft');
+    for (const width of [320, 390, 430]) {
+      await page.setViewportSize({ width, height: 780 });
+      const legible = await page.$eval('.feature-art', el => {
+        const frame = el.getBoundingClientRect(), caption = document.querySelector('#scenario-title').getBoundingClientRect();
+        const words = [...el.querySelectorAll('text')];
+        return words.map(t => t.textContent).join(' ') === 'CIVIC HALL OPENING NIGHT' && words.every(t => {
+          const r = t.getBoundingClientRect();
+          return r.height >= 9 && r.left >= frame.left && r.right <= frame.right && r.bottom <= caption.top;
+        });
+      });
+      check(legible, 'The small hall and its opening night board clear the title at ' + width);
+    }
+    for (const width of [681, 720, 1280]) {
+      await page.setViewportSize({ width, height: 780 });
+      const rows = await page.$eval('.feature-art .hall-scene', svg => {
+        const frame = svg.getScreenCTM().inverse();
+        return [...svg.querySelectorAll('text')].slice(-2).map(t =>
+          new window.DOMPoint(0, t.y.baseVal[0].value).matrixTransform(t.getScreenCTM()).matrixTransform(frame).y);
+      });
+      // Centres of the two painted rows below the snow cap, in scene units.
+      check(Math.abs(rows[0] - 57.4) < .2 && Math.abs(rows[1] - 61.45) < .2,
+        'OPENING and NIGHT sit in the winter board rows at ' + width + ' (' + rows + ')');
+    }
     await ctx.close();
   }
   // 600. A Talent File closed just before the window crosses the phone or desk width stays closed, though the browser's
@@ -27869,6 +27990,106 @@ async function roadSaturday(page) {
     check(mixed && !errors.length, 'Saturday keeps the Condor’s painted mask beside the opponent in ink when the strip is blocked');
     await ctx.close();
   }
+  // 820. A new champion takes the belt.
+  {
+    const opts = { view: 'moment', width: 320 };
+    const motion = await reviewFinish(browser, 'belt', opts);
+    const held = await reviewFinish(browser, 'belt', { ...opts, still: true });
+    const missing = await reviewFinish(browser, 'belt', { ...opts, block: 'a' });
+    check(motion.matches('0,432,864') && held.matches('432') && missing.fallback,
+      'A new champion takes the belt in three drawings, a still or the complete fallback');
+  }
+  // 821. Only the new champion lifts the belt.
+  {
+    const opts = { view: 'result', width: 320 };
+    const motion = await reviewFinish(browser, 'belt', opts);
+    const held = await reviewFinish(browser, 'belt', { ...opts, still: true });
+    const missing = await reviewFinish(browser, 'belt', { ...opts, block: 'kit-b' });
+    check(motion.matches('0,432,864') && held.matches('864') && missing.fallback,
+      'Only the new champion lifts the belt in three drawings, a still or the complete fallback');
+  }
+  // 822. The referee steps between both wrestlers.
+  {
+    const opts = { view: 'moment', width: 390 };
+    const motion = await reviewFinish(browser, 'called_off', opts);
+    const held = await reviewFinish(browser, 'called_off', { ...opts, still: true });
+    const missing = await reviewFinish(browser, 'called_off', { ...opts, block: 'body' });
+    check(motion.matches('0,432,864') && held.matches('432') && missing.fallback,
+      'The referee steps between both wrestlers in three drawings, a still or the complete fallback');
+  }
+  // 823. Both leave without a decision.
+  {
+    const opts = { view: 'result', width: 390 };
+    const motion = await reviewFinish(browser, 'called_off', opts);
+    const held = await reviewFinish(browser, 'called_off', { ...opts, still: true });
+    const missing = await reviewFinish(browser, 'called_off', { ...opts, block: 'b' });
+    check(motion.matches('0,432,864') && held.matches('864') && missing.fallback,
+      'Both leave without a decision in three drawings, a still or the complete fallback');
+  }
+  // 824. The referee stops the bout.
+  {
+    const opts = { view: 'moment', width: 430 };
+    const motion = await reviewFinish(browser, 'stoppage', opts);
+    const held = await reviewFinish(browser, 'stoppage', { ...opts, still: true });
+    const missing = await reviewFinish(browser, 'stoppage', { ...opts, block: 'kit-a' });
+    check(motion.matches('0,432,864') && held.matches('432') && missing.fallback,
+      'The referee stops the bout in three drawings, a still or the complete fallback');
+  }
+  // 825. The referee checks the seated wrestler.
+  {
+    const opts = { view: 'result', width: 430 };
+    const motion = await reviewFinish(browser, 'stoppage', opts);
+    const held = await reviewFinish(browser, 'stoppage', { ...opts, still: true });
+    const missing = await reviewFinish(browser, 'stoppage', { ...opts, block: 'body' });
+    check(motion.matches('0,432,864') && held.matches('864') && missing.fallback,
+      'The referee checks the seated wrestler in three drawings, a still or the complete fallback');
+  }
+  // 840. See a finish in the show and the identical inked result in the paper.
+  {
+    const { ctx, page, errors } = await toShowRun(browser, { muted: true, beforeFinish: p => p.evaluate(watchFlashHeads) });
+    await showUp(page);
+    await toLastBout(page);
+    await page.raw.click('#ms-next');
+    await page.waitForFunction(() => document.querySelector('#ms-result')?.textContent, null, { timeout: 15000 });
+    const last = await page.evaluate(() => document.querySelector('#ms-canvas').toDataURL());
+    await page.raw.click('#ms-next');
+    await resultsTop(page, 30000);
+    await page.waitForSelector('#ring-moment .fp-result[data-drawn]', { state: 'attached' });
+    const [same, live, result] = await page.evaluate(url => [document.querySelector('#ring-moment .fp-result').toDataURL() === url,
+      window.__faces.filter(f => f.live && f.finish), window.__faces.filter(f => f.result)], last);
+    check(same && live.length >= 2 && result.length >= 2 && [...live, ...result].every(f => f.ink && f.det > 0) && !errors.length,
+      'The finish and the paper use the same inward inked faces');
+    await ctx.close();
+  }
+  // 841. The two slots can use the same portrait, facing in, even on an aliased second beat.
+  await flashSheet(browser, async (_, page) => {
+    const faces = await finishFaces(page, 'slam', sladeInk, sladeInk, 'result');
+    check(flashPair(faces, sladeInk, sladeInk), 'The shared raised hand uses both views without reflecting either');
+  }, { width: 320 });
+  // 842. A failed strip loses only its own inked head.
+  await flashSheet(browser, async (_, page) => {
+    const faces = await finishFaces(page, 'called_off', sladeInk, radfordInk);
+    check(faces.length === 2 && faces.some(f => !f.ink && f.key === sladeInk.head) && faces.some(f => f.ink && f.key === radfordInk.head),
+      'Only the unreadable strip uses a painted cut-out');
+  }, { width: 390, block: '**/flashes/ink-abe-slade.*', broken: true });
+  // 843. A pending strip is never a reason to paint the old face.
+  await flashSheet(browser, async (_, page) => {
+    const pending = await delayPictures(page, '**/flashes/ink-abe-slade.*');
+    const pair = finishFaces(page, 'belt', sladeInk, radfordInk);
+    try {
+      await page.waitForFunction(() => window.performance.getEntriesByType('resource').some(e => e.name.includes('/flashes/ink-flash-radford.')),
+        null, { timeout: 5000 }).catch(() => {});
+      check(pending.files.length === 1 && await page.evaluate(() => !window.__faces.length), 'Wait for the second inked head');
+    } finally { pending.release(); }
+    check(flashPair(await pair, sladeInk, radfordInk), 'Both strips draw together once the second arrives');
+  }, { width: 430 });
+  // 844. The complete drawn pair wins over either kind of cut-out.
+  await flashSheet(browser, async (_, page) => {
+    const [a, buildA, b, buildB] = finishCasts.slam;
+    const faces = await finishFaces(page, 'slam', flashCast(a, buildA), flashCast(b, buildB));
+    const strip = await page.evaluate(() => window.performance.getEntriesByType('resource').some(e => e.name.includes('/flashes/ink-')));
+    check(!faces.length && !strip && (await reviewFinish(browser, 'slam')).matches('0,432,864'), 'The named slam still uses its three whole drawings');
+  });
   // 580. The two heavyweights turn through the slam at phone width.
   check((await reviewFinish(browser, 'slam', { width: 320 })).matches('0,432,864'),
     'The thrower lifts, releases and lands the slam with both faces in place');
@@ -29591,6 +29812,445 @@ async function roadSaturday(page) {
     const loaded = await saved(page);
     check(desc.includes('Veteran level') && (await page.textContent('#mast-level')).includes('Veteran level') &&
       (loaded.difficulty ?? 'standard') === 'standard' && loaded.world.week === JSON.parse(old).world.week && !errors.length, 'The older Road save opens at Veteran level');
+    await ctx.close();
+  }
+
+  // 850. On Jobber every town's taste is on its page from the first day; a territory always deals the same five.
+  {
+    const deals = [];
+    for (const seed of [7, 7, 8]) {
+      const { ctx, page, errors } = await fresh(browser);
+      await scratchRun(page, { seed, level: 'easy' });
+      const reads = [];
+      for (const id of TOWNS) reads.push(await townPage(page, id));
+      const ok = reads.every((r) => /^Loves .+\. Hates .+\.$/.test(r.taste ?? '') && r.line === r.taste && !r.old && r.name === 'Win them over' && /^(Cold|Cool|Fair|Warm) to you\.$|^Hot on you\.$/.test(r.mood ?? '') && !r.wait);
+      deals.push(reads.map((r) => r.taste).join(' | '));
+      check(ok && /Saturdays/.test(reads[0].more ?? '') && errors.length === 0, `850. Territory ${seed} on Jobber shows what every town loves and hates, on its page and on the circuit (${JSON.stringify(reads)}, ${errors})`);
+      await ctx.close();
+    }
+    check(deals[0] === deals[1] && deals[0] !== deals[2], `850. The same territory deals the same five tastes and another deals others (${deals.join(' // ')})`);
+  }
+
+  // 851. On Veteran a town's taste and the naming wait for the fourth show there; on Champion the taste is never written.
+  for (const level of ['standard', 'hard']) {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 7, level });
+    const tell = /Loves|Hates/, at = [];
+    const read = async () => { const town = await townPage(page, 'T-B'); await townCards(page); const note = await wordsAt(page, '#win-over-note'); return { town, note, shows: (await saved(page)).reports.flatMap((r) => r.nights).filter((n) => n.town === 'Millbrook').length }; };
+    at.push(await read());
+    for (let k = 0; k < 3; k++) { if (k) await townCards(page); await finishWeek(page); }
+    at.push(await read());
+    await finishWeek(page);
+    at.push(await read());
+    if (await page.raw.$('#win-over-change')) await page.raw.click('#win-over-change');
+    // Only the towns' own rows: the help card below them says "Loves and hates" at every level.
+    const list = await page.evaluate(() => [...document.querySelectorAll('#win-over-list button[id^="win-over-"]')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()).join(' | '));
+    const [first, third, fourth] = at, hard = level === 'hard';
+    const waiting = hard ? /Four shows there and I can go to work on them\./ : /Four shows there and I'll know them\./;
+    const early = [first, third].every((x) => !x.town.taste && !x.town.name && !x.note && waiting.test(x.town.wait ?? '') && !tell.test(JSON.stringify(x)));
+    const counted = hard ? [first, third, fourth].every((x) => x.town.line === null) : first.town.line === 'Not read yet (0 of 4 nights)' && third.town.line === 'Not read yet (3 of 4 nights)';
+    const late = fourth.town.name === 'Win them over' && !fourth.town.wait && !!fourth.note && (hard ? !tell.test(JSON.stringify([fourth, list])) : /^Loves/.test(fourth.town.taste ?? '') && /Loves/.test(list ?? ''));
+    check(first.shows === 0 && third.shows === 3 && fourth.shows === 4 && early && counted && late && errors.length === 0,
+      `851. ${hard ? 'Champion lets you name a town after four shows there and never says what it loves' : 'Veteran learns a town on the fourth show there, and can name it then'} (${JSON.stringify(at)}, ${list}, ${errors})`);
+    await ctx.close();
+  }
+
+  // 852. Naming a town changes the cards he proposes, says what he did, and shows in Play ahead; nobody in particular puts them back.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 7, level: 'easy' });
+    await townCards(page);
+    const before = { card: await roadRows(page), main: await wordsAt(page, '#call-title ~ .versus'), note: await wordsAt(page, '#win-over-town') };
+    const tried = [];
+    let hit = null;
+    for (const id of TOWNS.slice(1)) {
+      if (!(await page.raw.$('#win-over-list'))) await page.raw.click('#win-over-change');
+      await page.raw.click(`#win-over-${id}`);
+      const says = await wordsAt(page, '#win-over-says'), town = await wordsAt(page, '#win-over-town');
+      const state = await saved(page);
+      tried.push({ id, town, says, named: state.world.promotion.winOver?.town ?? null });
+      if (!hit && !/stays as it was|Sign me/.test(says ?? '')) hit = { id, town, says, main: await wordsAt(page, '#call-title ~ .versus') };
+    }
+    const allNamed = tried.every((x) => x.named === x.id && x.says && x.town);
+    if (hit) { await page.raw.click('#win-over-change'); await page.raw.click(`#win-over-${hit.id}`); }
+    await lineup(page);
+    const leaned = await roadRows(page), locked = await wordsAt(page, '#win-over-says');
+    await page.click('#play-ahead summary');
+    const ahead = await wordsAt(page, '#play-win-over');
+    await page.keyboard.press('Escape');
+    check(before.note === 'Nobody in particular' && allNamed && !!hit && ahead === `Winning over: ${hit.town}.` && locked === hit.says && errors.length === 0,
+      `852. Naming a town sets the booker on it: he says what he did and Play ahead names it (${JSON.stringify({ before: before.note, hit, tried, ahead, locked })}, ${errors})`);
+    await ctx.close();
+    const plain = await fresh(browser);
+    await scratchRun(plain.page, { seed: 7, level: 'easy' });
+    await townCards(plain.page);
+    await plain.page.raw.click('#win-over-change');
+    await plain.page.raw.click(`#win-over-${hit?.id ?? 'T-B'}`);
+    await plain.page.raw.click('#win-over-change');
+    await plain.page.raw.click('#win-over-nobody');
+    const back = { main: await wordsAt(plain.page, '#call-title ~ .versus'), note: await wordsAt(plain.page, '#win-over-town'), says: await wordsAt(plain.page, '#win-over-says') };
+    await lineup(plain.page);
+    const his = await roadRows(plain.page);
+    check(back.main === before.main && back.note === 'Nobody in particular' && back.says === null && his.length === leaned.length && JSON.stringify(his) !== JSON.stringify(leaned) && !(await saved(plain.page)).world.promotion.winOver && plain.errors.length === 0,
+      `852. His cards change for the town he's named and go back for nobody in particular (${JSON.stringify({ back, main: before.main, his, leaned })}, ${plain.errors})`);
+    await plain.ctx.close();
+  }
+
+  // 853. A town named with work already on this week's cards leaves them alone, and he starts the next week.
+  for (const how of ['build', 'call']) {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 7, level: 'easy' });
+    await townCards(page);
+    if (how === 'build') {
+      await buildLoop(page);
+      await page.click('#suggest-bout');
+      await page.click('#lock-bout');
+    } else await takeCall(page);
+    const mine = await saved(page), name = () => page.raw.click('#win-over');
+    await townPage(page, 'T-B', name);
+    await page.waitForSelector('#win-over-says');
+    const says = await wordsAt(page, '#win-over-says'), town = await wordsAt(page, '#win-over-town'), after = await saved(page);
+    const kept = JSON.stringify([after.draft, after.builds, after.called, after.world.promotion.winOver ?? null]) === JSON.stringify([mine.draft, mine.builds, mine.called, null]);
+    if (how === 'build') { await page.click('#complete-card'); await page.waitForSelector('#approve-run', { timeout: 60000 }); }
+    await finishWeek(page);
+    const next = await saved(page);
+    check(kept && town === 'Millbrook' && /I'll start on Millbrook next week\. This week's card is yours\./.test(says ?? '') && after.winOverNext?.town === 'T-B' && next.world.promotion.winOver?.town === 'T-B' && next.winOverNext === undefined && errors.length === 0,
+      `853. A town named with ${how === 'build' ? 'a match locked in the builder' : 'the main event called'} waits for next week and the card stands (${JSON.stringify({ kept, town, says, next: after.winOverNext, then: next.world.promotion.winOver })}, ${errors})`);
+    await ctx.close();
+  }
+
+  // 854. Name a town, play, change it, play, clear it, play: a reload keeps it all, and a rebuild from the log runs the same weeks.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 7, level: 'easy' });
+    for (const id of ['T-B', 'T-C', 'nobody', 'T-D']) {
+      await townCards(page);
+      await page.raw.click('#win-over-change');
+      await page.raw.click(`#win-over-${id}`);
+      if (id !== 'T-D') await finishWeek(page);
+    }
+    const facts = (s) => JSON.stringify({ week: s.world.week, towns: s.world.towns, over: s.world.promotion.winOver ?? null, log: s.log.map((e) => e.winOver ?? null), cards: s.log.map((e) => e.answers.cards), books: s.townBooks,
+      nights: s.reports.map((r) => r.nights.map((n) => [n.town, n.attendance, n.matches.map((m) => [m.a, m.b, m.winner])])) });
+    const before = await saved(page), named = before.log.map((e) => (e.winOver ? e.winOver.town : '-'));
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#win-over-note', { timeout: 60000 });
+    const again = facts(await saved(page)) === facts(before) && (await wordsAt(page, '#win-over-town')) === 'Cedar Falls';
+    await page.evaluate((text) => {
+      for (const x of Object.keys(localStorage)) if (x === 'payoff-last' || x.startsWith('payoff-promo-')) localStorage.removeItem(x);
+      localStorage.setItem('payoff-road-to-december', text);
+    }, JSON.stringify({ ...before, engine: '0.16.0', world: { ...before.world, identity: { ...before.world.identity, constantsHash: 'older' } } }));
+    await page.reload();
+    await page.click('#load-game');
+    await page.click('#load-auto');
+    await page.waitForSelector('#win-over-note', { timeout: 120000 });
+    const rebuilt = await saved(page);
+    check(named.join() === 'T-B,T-C,' && before.world.promotion.winOver?.town === 'T-D' && again && rebuilt.engine === before.engine && facts(rebuilt) === facts(before) && errors.length === 0,
+      `854. A town named, changed and cleared survives a reload and a rebuild from the log, week for week (${JSON.stringify({ named, again, engine: rebuilt.engine, same: facts(rebuilt) === facts(before) })}, ${errors})`);
+    await ctx.close();
+  }
+
+  // 855. Each match says which towns will love it and which won't: always on Jobber, once a town is known on Veteran, never on Champion.
+  for (const level of ['easy', 'standard', 'hard']) {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 7, level });
+    const NAMES = ['Port Quinlan', 'Millbrook', 'Fairview', 'Cedar Falls', 'Lone Pine'];
+    const read = () => page.evaluate(() => [...document.querySelectorAll('#loop-card .bout')].map((b) => b.querySelector('[id$="-towns"]')?.textContent ?? null));
+    // Seed 7 has four towns that love to see a heel win, so calling the main event for the heel always pleases somebody.
+    const call = async () => {
+      const at = [];
+      for (const k of [0, 1]) {
+        const who = await page.evaluate((n) => { const e = document.querySelectorAll('#step-winner .step-opt')[n]; e?.click(); return e?.id.replace('winner-', ''); }, k);
+        if (!who) break;
+        at.push({ side: (await saved(page)).world.wrestlers[who]?.alignment ?? null, says: await wordsAt(page, '#call-tastes') });
+      }
+      return at;
+    };
+    // Before a winner is picked the call reads with the one marked for him, so the line never argues with the booker's.
+    const marked = () => page.evaluate(() => { const opts = [...document.querySelectorAll('#step-winner .step-opt')]; return { at: opts.findIndex((o) => o.querySelector('.booker-call')), says: document.querySelector('#call-tastes')?.textContent ?? null, picked: opts.some((o) => o.getAttribute('aria-pressed') === 'true') }; });
+    const week = async () => { await townCards(page); const mark = await marked(), calls = await call(); await lineup(page); return { mark, calls, card: await read() }; };
+    const early = await week();
+    await finishWeek(page);
+    for (let k = 0; k < 3; k++) { await townCards(page); await finishWeek(page); }
+    const late = await week();
+    const said = (x) => x.card.filter(Boolean), silent = (x) => !said(x).length && x.calls.every((c) => c.says === null);
+    const shape = /^(?:[A-Z][\w ,]+ will love it\.(?: [A-Z][\w ,]+ won't\.)?|[A-Z][\w ,]+ won't like it\.)$/;
+    const agrees = (x) => !x.mark.picked && (x.mark.at < 0 || x.mark.says === x.calls[x.mark.at]?.says);
+    const speaks = (x) => agrees(x) && said(x).length > 0 && said(x).every((l) => shape.test(l) && NAMES.some((n) => l.includes(n)))
+      && x.calls.length === 2 && x.calls[0].says !== x.calls[1].says && x.calls.every((c) => c.side === 'face' || (c.side === 'heel' && /will love it/.test(c.says ?? '')));
+    const ok = level === 'hard' ? silent(early) && silent(late) : level === 'standard' ? silent(early) && speaks(late) : speaks(early) && speaks(late);
+    check(ok && early.calls.length === 2 && early.card.length > 3 && errors.length === 0,
+      `855. ${level === 'easy' ? 'Jobber says under each match which towns will love it' : level === 'standard' ? 'Veteran says it once four shows have shown him the town' : 'Champion never says it'} (${JSON.stringify({ early, late })}, ${errors})`);
+    await ctx.close();
+  }
+
+  {
+    // Talk is a whole night's matter, so it's said beside the running time: seed 8's Lone Pine loves it, and named, gets it.
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 8, level: 'easy' });
+    await townCards(page);
+    await page.raw.click('#win-over-change');
+    await page.raw.click('#win-over-T-E');
+    await lineup(page);
+    const talk = await wordsAt(page, '#loop-talk'), under = await page.evaluate(() => [...document.querySelectorAll('#loop-card [id$="-towns"]')].some((e) => /talk/i.test(e.textContent)));
+    check(/Lone Pine will love the talk\./.test(talk ?? '') && !under && errors.length === 0, `855. A night of talk is said once beside the running time, not under a match (${talk}, ${errors})`);
+    await ctx.close();
+  }
+
+  // 856. After the show a town that got what it loves or hates says so by its house; an ordinary night says nothing.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 7, level: 'hard' });
+    const nights = [];
+    for (let k = 0; k < 5; k++) {
+      await townCards(page);
+      await runCards(page);
+      await page.waitForSelector('#front-page');
+      const played = (await saved(page)).reports.at(-1).nights;
+      nights.push(...await page.evaluate((ns) => ns.map((n) => ({ town: n.town, got: n.taste ?? null, says: document.getElementById(`fp-said-${n.day}`)?.textContent ?? null })), played));
+      await page.click('#results-continue');
+    }
+    // The same thing two nights running is news once: the town speaks when it got something it hadn't got the night before.
+    const last = {}, news = nights.map((n) => { const was = last[n.town]; last[n.town] = n.got; return ['love', 'hate'].some((k) => (n.got?.[k] ?? 0) >= 0.75 && (was?.[k] ?? 0) < 0.75); });
+    const spoke = nights.filter((n) => n.says), quiet = nights.filter((n) => !n.says);
+    check(spoke.length > 0 && quiet.length > 0 && spoke.every((n) => /^[A-Z].+\.$/.test(n.says)) && nights.every((n, k) => (n.says !== null) === news[k]) && errors.length === 0,
+      `856. A town that got a lot of what it loves or hates says so by its house, once and not night after night, and an ordinary night says nothing, on Champion too (${spoke.length} of ${nights.length}: ${JSON.stringify(spoke)}, ${errors})`);
+    await ctx.close();
+  }
+
+  // 857. A town turning Hot is said once by its house and once in the Courier, and not again within half a year.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 7, level: 'easy' });
+    await townCards(page);
+    const seen = [], again = () => seen.some((x, k) => x.hot.some((n) => seen.slice(0, k).some((y) => y.hot.includes(n))));
+    for (let k = 0; k < 8 && !again(); k++) {
+      if (k) await townCards(page);
+      // Every town a hair short of Hot, so whichever has a good night turns.
+      const s = await saved(page);
+      s.world.towns = s.world.towns.map((t) => ({ ...t, popularity: 64.9 }));
+      await page.evaluate((text) => { const x = Object.keys(localStorage).find((y) => y.startsWith('payoff-promo-')) ?? 'payoff-road-to-december'; localStorage.setItem(x, text); }, JSON.stringify(s));
+      await page.reload();
+      await continueRun(page);
+      await page.waitForSelector('#call-lock, #run-booker, #approve-run', { timeout: 60000 });
+      await runCards(page);
+      await page.waitForSelector('#front-page');
+      const after = await saved(page), played = after.reports.at(-1).nights.map((n) => n.townId);
+      seen.push({ hot: after.world.towns.filter((t) => t.popularity >= 65 && played.includes(t.id)).map((t) => t.name), paper: await wordsAt(page, '#turn-lines'),
+        houses: await page.evaluate(() => [...document.querySelectorAll('.night-said')].filter((e) => /Hot on you now\./.test(e.textContent)).map((e) => e.previousElementSibling?.textContent ?? '')) });
+      await page.click('#results-continue');
+    }
+    const told = [], right = seen.map((x) => {
+      const first = x.hot.filter((n) => !told.includes(n));
+      told.push(...first);
+      return x.houses.length === first.length && first.every((n) => x.houses.filter((h) => h.includes(n)).length === 1 && (x.paper ?? '').split(`no hotter ticket in ${n} than`).length === 2) && (first.length > 0 || x.paper === null);
+    });
+    check(told.length > 0 && again() && right.every(Boolean) && errors.length === 0, `857. A town turning Hot is said once by its house and once in the Courier (${JSON.stringify(seen)}, ${errors})`);
+    await ctx.close();
+  }
+
+  // 858. A year on, each town's page tells its year and the year in review names the towns that warmed and cooled most.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 7, level: 'easy' });
+    await townCards(page);
+    await page.raw.click('#win-over-change');
+    await page.raw.click('#win-over-T-B');
+    await finishWeek(page);
+    const story = async () => {
+      const at = {};
+      for (const id of TOWNS) await townPage(page, id, async () => { at[id] = await wordsAt(page, '#venue-years'); });
+      return at;
+    };
+    const first = await story();
+    await playAheadTo(page);
+    await page.waitForSelector('#year-review', { timeout: 120000 });
+    const rows = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('#review-table tr')].map((r) => [...r.children].map((c) => c.textContent.trim())).filter((r) => /(Warmed|Cooled) most/.test(r[0])).map((r) => [r[0], r[1]])));
+    const review = await rows(), s = await saved(page), books = s.townBooks, year = await story();
+    const moves = TOWNS.map((id) => { const y = books[id].years[0]; return { id, by: y.end - y.start, shows: y.shows, full: y.full, best: y.best?.[2] }; }).sort((a, b) => b.by - a.by);
+    const NAMES = { 'T-A': 'Port Quinlan', 'T-B': 'Millbrook', 'T-C': 'Fairview', 'T-D': 'Cedar Falls', 'T-E': 'Lone Pine' };
+    const named = (row, m, moved) => (moved ? review[row]?.startsWith(`${NAMES[m.id]}, `) : review[row] === undefined);
+    const told = TOWNS.every((id) => /^1952(?:Cold|Cool|Fair|Warm|Hot) (?:in January(?:, (?:cold|cool|fair|warm|hot)| and again) by December|all year)\. (?:Full [\w ]+\.|Best house: [\d,]+ for \S+ and \S+, [A-Z][a-z]+ \d+\.)$/.test(year[id] ?? ''));
+    const began = TOWNS.slice(1).every((id) => /^1952\S+ so far\. Best house: [\d,]+ for \S+ and \S+, January \d+\.$/.test(first[id] ?? ''));
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#year-review', { timeout: 60000 });
+    const same = JSON.stringify(await rows()) === JSON.stringify(review) && JSON.stringify(await story()) === JSON.stringify(year);
+    check(began && told && moves[1].shows > 40 && named('Warmed most', moves[0], moves[0].by >= 3) && named('Cooled most', moves.at(-1), moves.at(-1).by <= -3) && Object.keys(review).length > 0 && same && errors.length === 0,
+      `858. A town's page tells its year, the year in review names who warmed and cooled most, and a reload keeps both (${JSON.stringify({ began, told, same, first, year, review, moves })}, ${errors})`);
+    await ctx.close();
+  }
+
+  // 859. The town's page, This Week's note, the running order and the results fit from a small phone to a desktop.
+  {
+    const bad = [];
+    for (const [width, height] of [[320, 640], [390, 844], [768, 1024], [1280, 900]]) {
+      const { ctx, page, errors } = await fresh(browser);
+      await page.setViewportSize({ width, height });
+      await scratchRun(page, { seed: 8, level: 'easy' });
+      const phone = width < 700;
+      // Everything inside `sel` stays inside it and the window, and what can be tapped takes a 44 px tap on a phone.
+      const fits = async (where, sel, needs = []) => bad.push(...(await page.evaluate(({ sel, needs, phone }) => {
+        const box = document.querySelector(sel), out = [];
+        if (!box) return ['missing'];
+        const edge = Math.min(box.getBoundingClientRect().right, window.innerWidth) + 1;
+        for (const n of needs) if (!box.matches(n) && !box.querySelector(n)) out.push(`no ${n}`);
+        for (const e of box.querySelectorAll('*')) {
+          const r = e.getBoundingClientRect();
+          if (!r.width || !r.height || e.closest('svg')) continue;
+          if (r.right > edge || r.left < -1) out.push(`wide ${e.id || e.className || e.tagName}`);
+        }
+        // A tap 21 px above or below a control's middle still lands on it (a text link's area is drawn round it).
+        for (const e of phone ? box.querySelectorAll('button') : []) {
+          if (!e.getClientRects().length || e.closest('.help-card') !== box.closest('.help-card')) continue;
+          e.scrollIntoView({ block: 'center' });
+          const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+          if (![-21, 21].every((d) => e.contains(document.elementFromPoint(x, y + d)))) out.push(`short ${e.id || e.className} ${Math.round(r.height)}`);
+        }
+        if (document.documentElement.scrollWidth > window.innerWidth) out.push('the page scrolls sideways');
+        return out;
+      }, { sel, needs, phone })).map((x) => `${width} ${where}: ${x}`));
+      await townCards(page);
+      await fits('note', '#win-over-note', ['#win-over-town', '#win-over-change']);
+      await page.raw.click('#win-over-change');
+      await page.raw.click('#towns-help-open');
+      await fits('help', '#towns-help', ['h4']);
+      await page.keyboard.press('Escape');
+      await page.raw.click('#win-over-T-E');
+      if (!(await page.$('#win-over-list'))) await page.raw.click('#win-over-change');
+      await fits('list', '#win-over-note', ['#win-over-says', '#win-over-list', '#win-over-T-B', '#win-over-nobody']);
+      await fits('call', '#call-tastes');
+      await lineup(page);
+      await fits('running order', '#loop-card', ['[id$="-towns"]']);
+      await fits('talk', '#loop-talk');
+      await runCards(page);
+      await page.waitForSelector('#front-page');
+      const nights = (await saved(page)).reports.at(-1).nights;
+      const spoke = nights.find((n) => n.taste);
+      if (spoke) await fits('results', `#fp-said-${spoke.day}`);
+      await fits('nights', '.fp-nights');
+      await page.click('#results-continue');
+      await townPage(page, 'T-E', async () => {
+        await fits('town', '#venue-town', ['#venue-mood', '#venue-taste', '#venue-years', '#venue-more', '#win-over', '#town-help-open']);
+      });
+      if (!spoke) bad.push(`${width}: no town spoke`);
+      if (errors.length) bad.push(`${width}: ${errors}`);
+      await ctx.close();
+    }
+    check(bad.length === 0, `859. The town's page, This Week's note, the running order and the results fit at 320, 390, 768 and 1280 px (${[...new Set(bad)].join('; ')})`);
+  }
+
+  // 860. He gives his reasons in the first week on a town, and is brief the next.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 7, level: 'easy' });
+    await townCards(page);
+    await page.raw.click('#win-over-change');
+    await page.raw.click('#win-over-T-B');
+    const said = [];
+    for (let k = 0; k < 3; k++) {
+      if (k) { await finishWeek(page); await townCards(page); }
+      said.push(await wordsAt(page, '#win-over-says'));
+    }
+    const long = (x) => /(?:Millbrook (?:likes|wants|hates)|and Millbrook likes)/.test(x ?? '');
+    check(long(said[0]) && said.slice(1).every((x) => x && /Millbrook/.test(x) && !long(x) && x.length < 80) && said[1] !== said[2] && errors.length === 0, `860. The booker explains himself in the first week on a town and is brief after it (${JSON.stringify(said)}, ${errors})`);
+    await ctx.close();
+  }
+
+  // 1010. Q32. One length warning, next to the disabled lock. Correcting the number clears it immediately.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await toCards(page);
+    await buildLoop(page);
+    await page.click('#suggest-bout');
+    await callFeud(page);
+    await page.fill('#bout-minutes', '56');
+    await page.click('#lock-bout');
+    await page.click('#suggest-bout');
+    await callFeud(page);
+    for (const width of [320, 390, 430]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.fill('#bout-minutes', '54');
+      const why = await page.$eval('#why-lock-bout', el => el.innerText);
+      const count = await page.evaluate(() => (document.body.innerText.match(/That puts 110 minutes/g) ?? []).length);
+      check(count === 1 && /That puts 110 minutes/.test(why) && await page.isDisabled('#lock-bout'),
+        'One explanation beside Lock when the show runs over at ' + width + ' (' + count + ')');
+      await page.fill('#bout-minutes', '12');
+      check(!await page.isDisabled('#lock-bout') && !(await page.innerText('body')).includes('That puts 110 minutes') && !errors.length,
+        'Shorten the bout to lock it at ' + width);
+    }
+    await ctx.close();
+  }
+
+  // 900. The painted hall cards keep the bill, the vertical ARENA and both skating lines in frame on a phone.
+  {
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
+    await openPortraitGame(page);
+    await page.click('#mast-crest');
+    await page.click('#promo-circuit');
+    const problems = [];
+    const signs = { A: /PRESENTS WRESTLING A R E N A/, B: /ARMORY/, C: /SPORTS ARENA SKATING SUN 2PM/, D: /LEGION HALL/, E: /GRANGE/ };
+    for (const width of [320, 390, 430, 720]) {
+      await page.setViewportSize({ width, height: 780 });
+      for (const [town, expected] of Object.entries(signs)) {
+        await page.click('#circuit-T-' + town + '-venue');
+        await page.waitForSelector('#venue-art svg.painted');
+        const result = await page.$eval('#venue-art svg.painted', svg => {
+          const bounds = svg.getBoundingClientRect(), text = [...svg.querySelectorAll('text')];
+          const fits = text.every(t => {
+            const r = t.getBoundingClientRect();
+            return r.height >= 9 && r.width > 0 && r.left >= bounds.left && r.right <= bounds.right && r.top >= bounds.top && r.bottom <= bounds.bottom;
+          });
+          return { fits, words: text.map(t => t.textContent).join(' ') };
+        });
+        if (!result.fits || !expected.test(result.words)) problems.push([width, town, result]);
+        if (town === 'A' && width > 680) {
+          const ends = await page.$eval('#venue-art svg.painted', svg => {
+            const blade = [...svg.querySelectorAll('text')].slice(-5), frame = svg.getScreenCTM().inverse();
+            return [blade[0], blade[4]].map(t =>
+              new window.DOMPoint(0, t.y.baseVal[0].value).matrixTransform(t.getScreenCTM()).matrixTransform(frame).y);
+          });
+          // Both paintings use the same bulb rows at 11.74 and 33.47. Leave room for each A and the bulb radius.
+          check(ends[0] > 14.3 && ends[1] < 31, 'ARENA clears both rows of bulbs at ' + width + ' (' + ends + ')');
+        }
+        await page.click('#venue-circuit');
+      }
+    }
+    check(!problems.length && !errors.length, 'The five venue cards keep their signs legible and inside the frame (' + JSON.stringify(problems) + ', ' + errors + ')');
+    await ctx.close();
+  }
+
+  // 861. The booker takes no credit for a match the player's own storyline puts on, however well it suits the town. He may
+  // have promised one of the pair a feud of his own, which keeps the match off, so it tries pairs until one is on the card.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 7, level: 'easy' });
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const opening = await page.evaluate(() => localStorage.getItem('payoff-road-to-december')), tried = [];
+    for (let k = 0; k < 6 && !tried.at(-1)?.main; k++) {
+      const laid = await page.evaluate(([text, k]) => {
+        const s = JSON.parse(text), w = s.world, now = w.week + 1, end = 4, beats = {};
+        const free = w.promotion.roster.filter((x) => w.wrestlers[x].status === 'active' && !w.relationships.some((r) => r.program && (r.a === x || r.b === x)));
+        const [heels, faces] = ['heel', 'face'].map((side) => free.filter((x) => w.wrestlers[x].alignment === side)), a = heels[k % heels.length], b = faces[k % faces.length];
+        for (let n = now; n <= end; n++) beats[n] = { winner: n === end ? b : a, finish: n === end ? 'clean' : 'dirty' };
+        s.scripts = [{ id: `${a}-${b}-${end}`, who: [a, b], start: now, end, beats, headliner: true }];
+        localStorage.setItem('payoff-road-to-december', JSON.stringify(s));
+        const last = (id) => (w.wrestlers[id].ringName ?? w.wrestlers[id].name).split(' ').at(-1);
+        return { a: last(a), b: last(b), loves: w.towns.find((t) => t.id === 'T-B').taste.love };
+      }, [opening, k]);
+      await page.reload();
+      await continueRun(page);
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      await townCards(page);
+      if (!(await page.raw.$('#win-over-list'))) await page.raw.click('#win-over-change');
+      await page.raw.click('#win-over-T-B');
+      const says = await wordsAt(page, '#win-over-says'), town = await wordsAt(page, '#win-over-town');
+      await lineup(page);
+      tried.push({ ...laid, says, town, main: (await roadRows(page)).find((r) => r.includes(laid.a) && r.includes(laid.b)) ?? null });
+    }
+    const t = tried.at(-1);
+    check(t.loves === 'heels' && t.town === 'Millbrook' && !!t.says && !!t.main && !(t.says.includes(t.a) && t.says.includes(t.b)) && errors.length === 0,
+      `861. The booker takes no credit for the match your own storyline put on (${JSON.stringify(tried)}, ${errors})`);
     await ctx.close();
   }
 

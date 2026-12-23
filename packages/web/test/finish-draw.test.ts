@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { drawPainting, headPixel, headTransform, shadeAmount, tintPixels } from '../src/finish-draw';
+import { neckShade, drawPainting, headPixel, headTransform, shadeAmount, tintPixels } from '../src/finish-draw';
 import type { Layer, PaintingPlan } from '../src/finish-plan';
 
 const apply = (t: { scale: number; angle: number; tx: number; ty: number }, p: [number, number]): [number, number] => {
@@ -93,4 +93,22 @@ it('keeps a publicity portrait’s highlights close to the body colour under the
   expect(dark[0]).toBeLessThan(175);
   expect(dark[1]).toBeLessThan(135);
   expect(dark[2]).toBeLessThan(115);
+});
+
+it('tones the back of the inked neck without changing a face highlight or a mask', () => {
+  const skin = '#5c3720';
+  const pixel = (x: number, y: number, side: 'a' | 'b') =>
+    headPixel([240, 235, 230], x, 138, skin, 0, 'left', neckShade(x, y, 138, 107, side));
+  const light = headPixel([240, 235, 230], 20, 138, skin, 0, 'left');
+  expect(pixel(40, 36, 'a')).toEqual(light);
+  expect(pixel(110, 105, 'a')).toEqual(light);
+  expect(pixel(27, 109, 'a')[0]).toBeLessThan(100);
+  expect(pixel(110, 109, 'b')[0]).toBeLessThan(100);
+  expect(headPixel([190, 40, 30], 20, 138, skin, 0, 'left', 1)).toEqual([190, 40, 30]);
+});
+
+it('also catches warm neck highlights in the ink itself', () => {
+  const light = [223, 178, 130] as [number, number, number];
+  expect(headPixel(light, 26, 138, '#5c3720', 0, 'left', 1)[0]).toBeLessThan(100);
+  expect(headPixel(light, 26, 138, '#5c3720', 0, 'left', 0)).toEqual(light);
 });

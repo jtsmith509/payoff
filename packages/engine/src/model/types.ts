@@ -8,6 +8,7 @@ import type { NightResult } from '../match/night';
 import type { CrowdState } from '../sim/crowd';
 import type { MoveCall, SignatureMove } from '../sim/moves';
 import type { TownBeat } from '../rel/towns';
+import type { TastePair, TasteScore, TownTaste } from '../rel/tastes';
 import type { Settlement } from '../rel/settled';
 import type { Cents } from '../core/money';
 import type { PromotionProfile } from '../gen/identity';
@@ -36,6 +37,8 @@ export interface Town {
    * result. Under the style rules a finish's buzz cost scales with it (SMART_FINISH_K); absent means 50, an ordinary crowd.
    */
   readonly smart?: number;
+  /** Towns with tastes (I418): what the town loves and hates, dealt with the world. Absent without the town rules. */
+  readonly taste?: TownTaste;
   /**
    * The promo ends (D218): the share a closing promo here lifts the town's next show's demand by, spent and cleared at
    * that show. Absent: none waiting.
@@ -284,6 +287,8 @@ export interface Promotion {
   readonly featureStyle?: FeatureStyle;
   /** How the promotion builds its roster (D158, the style plan's step 2): read only under the style rules; absent is Mixed. */
   readonly rosterStyle?: RosterStyle;
+  /** The town the booker is winning over (I418), under the town rules, and the wrestlers in the owner's own plans he leaves alone. */
+  readonly winOver?: { readonly town: string; readonly keep?: readonly string[] };
   /** Organization Prestige, a standing rating ≥ 0 (spec §6.7; updated from step 7). */
   readonly prestige: number;
   /** Roster-wide refusal precedent from story angles (spec §4.12–4.13), added to every wrestler's p_i; decays 50%/year. */
@@ -468,6 +473,12 @@ export interface WeekCards {
    * week; a booker's names a pair booked against each other.
    */
   readonly feuds?: { readonly declare?: readonly FeudDeclaration[]; readonly drop?: readonly FeudDrop[] };
+  /**
+   * What the booker did to win over the town the owner named (I418), when he named one: how hard he leaned (0: not at
+   * all, and the week is his usual one), the tastes his card moved on, the matches that aren't on his usual card, what his
+   * usual card gave on each pair of tastes, for every card he leaned, and the kind of wrestler he's short of. Never stored.
+   */
+  readonly lean?: { readonly k: number; readonly did: readonly TastePair[]; readonly bouts: readonly string[]; readonly was: { readonly loop?: TasteScore; readonly big?: TasteScore }; readonly short?: 'style' | 'side' | 'names' };
 }
 
 /** Why a feud ended under the feud rules (D209). */

@@ -19,6 +19,12 @@ const finishes = [
   { kind: 'knee', a: condor, b: flash, view: 'moment', id: 'knee-1', cuts: [450, 680] },
   { kind: 'decisive', a: fighter('w-strong-u30-01', 'strong'), b: fighter('w-lean-u30-01', 'lean'), view: 'moment', id: 'decisive-1', cuts: [350, 580] },
   { kind: 'tap', a: abe, b: flash, view: 'result', id: 'tap-2', cuts: [250, 525] },
+  { kind: 'belt', a: fighter('m-heavy-u30-03', 'heavy'), b: fighter('m-light-30s-02', 'light'), view: 'moment', id: 'belt-1', cuts: [300, 530] },
+  { kind: 'belt', a: fighter('m-heavy-u30-03', 'heavy'), b: fighter('m-light-30s-02', 'light'), view: 'result', id: 'belt-2', cuts: [250, 525] },
+  { kind: 'called_off', a: fighter('m-heavy-37p-08', 'heavy'), b: fighter('m-giant-any-02', 'giant'), view: 'moment', id: 'called_off-1', cuts: [350, 580] },
+  { kind: 'called_off', a: fighter('m-heavy-37p-08', 'heavy'), b: fighter('m-giant-any-02', 'giant'), view: 'result', id: 'called_off-2', cuts: [250, 525] },
+  { kind: 'stoppage', a: fighter('w-strong-u30-01', 'strong'), b: fighter('w-lean-u30-01', 'lean'), view: 'moment', id: 'stoppage-1', cuts: [550, 780] },
+  { kind: 'stoppage', a: fighter('w-strong-u30-01', 'strong'), b: fighter('w-lean-u30-01', 'lean'), view: 'result', id: 'stoppage-2', cuts: [250, 525] },
 ] as const;
 
 function strike(a: Fighter, b: Fighter) {
@@ -130,7 +136,13 @@ describe.each(finishes)('$id in ink', ({ kind, a, b, view, id, cuts }) => {
     const mismatch = (f: Fighter): Fighter => ({ ...f, build: ({ heavy: 'light', giant: 'heavy', light: 'heavy', strong: 'lean', lean: 'strong' } as const)[f.build] });
     expect(finish(mismatch(a), b, kind)[view].pose).toBeUndefined();
     expect(finish(a, mismatch(b), kind)[view].pose).toBeUndefined();
-    for (const other of ['stoppage', 'called_off', 'belt'] as const) expect(finish(a, b, other)[view].pose).toBeUndefined();
+    for (const other of ['stoppage', 'called_off', 'belt'] as const) {
+      if (other === kind) continue;
+      const otherCast = finishes.find(x => x.kind === other && x.view === view && x.a.head === a.head && x.b.head === b.head);
+      const layers = finish(a, b, other)[view].pose?.layers;
+      if (otherCast) expect(layers?.[0]).toContain('pose-' + otherCast.id + '-body.');
+      else expect(layers).toBeUndefined();
+    }
   });
 
   it('lands on the recorded beat, holds the key drawing and rejects incomplete strips', async () => {

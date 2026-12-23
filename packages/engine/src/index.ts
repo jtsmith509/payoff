@@ -66,6 +66,8 @@ export * from './rel/relationships';
 export * from './rel/premise';
 export * from './rel/feuds';
 export * from './rel/repeat';
+export * from './rel/tastes';
+export { LEANS, boutTaste, cardTaste, leaningFor, nameTown, type Leaning } from './ai/leaning';
 export * from './match/night';
 export * from './rel/promos';
 export * from './rel/towns';

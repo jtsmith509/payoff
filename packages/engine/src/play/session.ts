@@ -36,6 +36,8 @@ export type Decision =
     readonly proposal: WeekCards;
     /** The booker's one line for each card his style changed (D158), kept out of the cards so no save stores it. */
     readonly notes?: NonNullable<WeekCards['notes']>;
+    /** What he did to win over the town the owner named (I418), kept out of the cards like his notes. */
+    readonly lean?: NonNullable<WeekCards['lean']>;
     /**
      * The cards the booker would have booked on the same draws without his style (D158, the style plan's step 3): set
      * only when his style changed a card (the proposal carries his line for it), so the page can say what it cost or earned.
@@ -135,9 +137,9 @@ export function playerHooks(answers: WeekAnswers, base: SimHooks = DEFAULT_HOOKS
           if (!wellFormed(proposal)) throw new ProposalFault(`the booker proposed cards the rules don't allow: ${e.message}`);
           fault = e.message.replace(/^tick: /, '');
         }
-        const { notes, ...cards } = proposal;
-        const usual = rec && notes ? greedyBooker({ ...input.view, style: undefined, rosterStyle: undefined }, input.constants, new RngReplay(rec.log)) : undefined;
-        throw new NeedDecision({ kind: 'cards', key: 'cards', view: input.view, proposal: cards, ...(notes ? { notes } : {}), ...(usual ? { usual } : {}), ...(fault ? { fault } : {}) });
+        const { notes, lean, ...cards } = proposal;
+        const usual = rec && notes ? greedyBooker({ ...input.view, style: undefined, rosterStyle: undefined }, input.constants, new RngReplay(rec.log), input.check) : undefined;
+        throw new NeedDecision({ kind: 'cards', key: 'cards', view: input.view, proposal: cards, ...(notes ? { notes } : {}), ...(lean ? { lean } : {}), ...(usual ? { usual } : {}), ...(fault ? { fault } : {}) });
       }
       // A premise follows its pair (D178): rebooking a pairing away drops its premise rather than refusing the cards.
       return keptPremises(answers.cards);

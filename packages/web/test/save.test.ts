@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import { ENGINE_VERSION, ROAD_TO_DECEMBER, RULESET_VERSION, STANDARD_SCENARIO, startRoadToDecember } from '@payoff/engine';
-import { checkBuild, checkSave, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, hallRateOf, hallsKnown, rulesProblem, saveInfo, settledKnown, settledTuneOf } from '../src/save';
+import { checkBuild, checkSave, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, hallRateOf, hallsKnown, rulesProblem, winOverOf, saveInfo, settledKnown, settledTuneOf } from '../src/save';
 
 const C = loadPinnedConstants();
 const id = { engine: ENGINE_VERSION, compatible: [] as string[], constantsHash: constantsHash(C), rulesetVersion: RULESET_VERSION, scenarioIds: [ROAD_TO_DECEMBER.id as string] };
@@ -77,6 +77,17 @@ describe('checking a save', () => {
     expect(rulesProblem({ nightRules: 'night-v1' })).toBeNull();
     expect(rulesProblem({ nightRules: 'night-v2' })).toBe(rulesProblem({ starPowerRules: 'unknown' }));
     expect(rulesProblem({ nightRules: true })).not.toBeNull();
+    expect(rulesProblem({ townRules: 'tastes-v1' })).toBeNull();
+    expect(rulesProblem({ townRules: 'tastes-v2' })).toBe(rulesProblem({ starPowerRules: 'unknown' }));
+    expect(rulesProblem({ townRules: true })).not.toBeNull();
+  });
+  it('reads the town he is winning over, and nothing else in its place (I418)', () => {
+    const towns = [{ id: 'T-A' }, { id: 'T-B' }];
+    expect(winOverOf({ town: 'T-B' }, towns)).toEqual({ town: 'T-B' });
+    expect(winOverOf({ town: null }, towns)).toEqual({ town: null });
+    expect(winOverOf({ town: 'T-B', keep: ['w1', 'w2'] }, towns)).toEqual({ town: 'T-B', keep: ['w1', 'w2'] });
+    expect(winOverOf({ town: 'T-B', keep: ['w1', 2] }, towns)).toEqual({ town: 'T-B' });
+    for (const x of [{ town: 'T-Z' }, {}, { town: 3 }, null, undefined, 'T-B']) expect(winOverOf(x, towns)).toBeNull();
   });
   it('keeps pre-points careers on their own economy and rejects the old fingerprint on new deals', () => {
     const r = whole();
@@ -175,6 +186,11 @@ describe('checking a save', () => {
     const lifted = (x: unknown) => { const r = whole(); r.reports[0].nights[0].closerLift = x; return r; };
     expect(typeof checkSave(lifted(0.02), id)).toBe('object');
     expect(checkSave(lifted('some'), id)).toMatch(/closing promo/);
+  });
+  it('takes what a town thought of its night (I418) only when whole', () => {
+    const night = (x: object) => { const r = whole(); Object.assign(r.reports[0].nights[0], x); return r; };
+    expect(typeof checkSave(night({ taste: { love: 0.9, hate: 0 }, turn: 'cold' }), id)).toBe('object');
+    for (const x of [{ taste: { love: 0.9 } }, { taste: 'x' }, { turn: 'warm' }]) expect(checkSave(night(x), id)).toMatch(/what a town thought/);
   });
   it('takes a report item\'s paper only when it is a whole paper (Parking lot 73)', () => {
     const memo = { kind: 'memo', date: 'March 3, 1952', subject: 'X', from: 'Stan', office: 'PQW', to: 'The Boss', fromName: 'Stan', re: 'X', paragraphs: ['B.'], initial: 'S' };
@@ -362,6 +378,9 @@ describe('rule versions: one check for Continue, Import and rebuild (Codex 0.53 
   });
   it('0.66.0\'s saves still load under 0.66.1 (the 0.66.0 playtest)', () => {
     expect(COMPATIBLE_ENGINES).toContain('0.66.0');
+  });
+  it('0.73.0\'s saves still load under 0.74.0: only new careers have towns with tastes (I418)', () => {
+    expect(COMPATIBLE_ENGINES).toContain('0.73.0');
   });
   it('0.66.1\'s saves still load under 0.67.0: the Saturdays advice only (I330)', () => {
     expect(COMPATIBLE_ENGINES).toContain('0.66.1');

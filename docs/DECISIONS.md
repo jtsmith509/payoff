@@ -5988,6 +5988,20 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 - *Size.* With the draft file (I409), the page goes from 2,894,464 to 2,897,765 bytes, the hosted page from 2,897,359 to 2,900,660. Loop Home starts the car (6,560 bytes) and beam (5,710) alongside the road, 12,270 extra bytes on a fresh visit to that screen. December already uses the 70,588-byte winter base in place of the ordinary road (I405). No extra art loads on the title screen.
 - *Checks.* `portrait-load`, `scene-load`, `flash-plan`, `show-play` and `finish-load` cover waiting, failure, reuse and the opening deadline. Browser checks 720–739 hold files across play and repeat visits, inspect the frames, follow the live canvas and check both Motion settings. Checks 73, 171, 188, 431–433, 502, 504–505, 540–541, 543–544 and 560 now distinguish waiting, optional movement and confirmed failure.
 
+**I431 (2026-12-23). Play ahead in WebKit (Version 298).** Q31. Browser checks only. No game or save changes.
+
+- Open Delegate when the requested control belongs to the closed menu. WebKit can give a position to the hidden Play ahead summary. Using that position to decide that the menu was open sent the click to the bar beneath it. A player who opened Delegate could use the existing controls.
+- *Checks.* Run `pnpm test:webkit` by hand with Playwright's WebKit installed. Check 1000 starts the sandbox used by 55 and 961. Each of three window sizes gets a fresh run by click, tap and keyboard. Check the two weeks in the recap and the save. The five Chromium jobs in CI keep their usual command.
+
+**I432 (2026-12-23). Six findings from the next-ten playtest (Version 299, Q32).** Page only. No change to the simulation, stored formats or the choices already made for a file or an edition.
+
+- Keep the overrun beside Lock. The links take the player to Change length. A correction clears it. A single Saturday has a Saturday house. A called feud reads as two sentences, with its billing first and the route or payoff next.
+- The first broadcast names the pilot. Subsequent interviews quote net cost or income using the fee in effect. The Office and Play ahead still describe the offered pilot before any broadcast.
+- Signings keep first choice of whole lives. For a fresh draft, deal the eight generated childhoods in the order the default table shows them. Exhaust each set before restarting and keep adjacent openings distinct. Preserve existing rows.
+- Before repeating a column this season, check for an unused one at another rested town. Recheck every fact for that stop against the whole week and the preceding results. If all choices have appeared already, take the longest waiting. Print the plain account if the last paper would repeat immediately. Keep old editions as printed.
+
+*Checks.* Browser 1010 types and clears a length overrun at three phone widths. Tests in biography, broadcast-copy, premise, call-lead and courier cover the other five findings. The two older single-hall Courier tests now supply an ID only for the hall being tested so they still exercise reprints and the checks on last week's result.
+
 **I427 (2026-12-23). The approved cards as printed bills (Version 294).** Q23, backlog 137. Page only. No engine or save changes.
 
 - Show the approved road and Saturday bills together or stack them road first on a phone. A lone road card sits in the centre. Use the poster's inks and faces. Take the loop, hall, bell, ticket prices and Classic name from this week's game. See the poster opens Saturday's Show File on the wall poster.
@@ -6044,6 +6058,29 @@ A station review with no counting shows is an early look. In the deciding week t
 
 *Checks.* ideas, recap-notes, call-lead, desk-letters and belt-proposal. Browser 880 follows Channel 6 on Hard through Week 8 in territories 2 and 13. The shared call helper takes a marked draw without first choosing a winner. Check 326 follows Radford’s new program line from I416.
 
+**I418 (2026-12-23). Towns with tastes (Version 285, engine 0.74.0).** Sameness step 6, backlog 123. New sandbox and Promotion Mode careers only. Older saves and the written storylines keep the old towns. The measurements are in [the report](TOWN-TASTES-REPORT.md).
+
+- *Tastes.* Every world deals each town one love and one hate from five opposite pairs: wrestling or a fight, faces or heels, big names or new blood, a running feud or fresh matches, talk or action. They stay for the career. A love and a hate never come from the same pair. A town that goes by wrestling or a fight has its Smart grade set by it.
+- *Warming and cooling.* After the show a town compares the night with what the booker normally books, against one yardstick for the road and another for Saturdays. More of what it loves warms it and more of what it hates cools it. It adds to what moved a town before: good matches in a full house, screwy finishes and the drift back to 50.
+- *Naming a town.* The player can name one town for the booker to win over, once he has run four shows there. He starts on it with the next cards he draws up, so a card in hand isn't changed. He books the week again at seven strengths and keeps the one the town likes best, giving up at most 3% of the crowd he expects. Feuds, plans and title matches of the player's stay as they were. He says what he changed, or what he's short of. He gives his reasons in the first week on a town and every fourth, and is brief in between. What he says is checked against the cards first. The town he says won't thank you gets a worse night than his usual card would have given it. He doesn't play down a card that suits the town, say nothing changed when something did, or take credit for a match your storyline or your call put on.
+- *What the player sees.* Jobber always knows what a town wants, Veteran after four shows there, and Champion only from the crowd. Under a match the page says which towns will love it and which won't. A call without a winner yet reads with the one the booker has marked. After the show a town speaks only when it got at least three quarters of a full night of its love or hate, and when it gets the same thing night after night, only on the first and every fourth. A town that turns hot, or goes cold, is said once by its house and once in the Courier.
+- *The story by year.* Each town keeps one short row a year: its mood in January and December, its best house and how often it was full. The year in review names the towns that warmed and cooled most, from three points up. Ten years of five towns take under 8 KB.
+- *Accepted misses.* Winning over Port Quinlan costs 2.2% of the average rating against a limit of 2%, and leaves the opening leader first in 26% of years against 30%. Both hold averaged over the five towns.
+
+*Checks.* tastes, leaning, town-tastes, town-years, styles, scenarios, save, courier, report and help-copy. Browser 850–861: the town's page on each level, naming, changing and clearing a town, a card in hand, reload and rebuild, the lines under each match, after the show, the turn, the year, the layout at 320, 390, 768 and 1280 px, and the booker's brief weeks. Two careers were played to a second December at 390 px on Veteran, which found the call arguing with the booker's note and both kinds of repetition.
+
+**I415 (2026-12-23). The belt, the wave-off and the stoppage in ink (Version 282).** BACKLOG 110, D238, I402 and I417. Page and art only. Engine, results and saves unchanged.
+
+- *Action.* The champion alone raises the belt. Crossed arms end a bout without a decision. The referee signals the stoppage and checks the seated wrestler. Each of the six views has three drawings. Cast by both portrait keys, builds and order. A missing or late layer leaves the complete I417 picture for that beat.
+- *Casting.* [Twenty careers and all eighteen drawings](../design/finish-poses/batch-2/README.md). The most frequent belt pair and the leading wave-off with a giant raise full drawing coverage from 10 to 18 of 1,920 finishes. Staged the women's stoppage with the decision pair. A new game has no sleeper finish under I302.
+- *Checks.* `ringside-poses.test.ts` checks casts, strips, timing, kit, cage and fallbacks. Browser 820–825 check all six views in motion, held and missing a layer. The page is 2,923,657 bytes and the thirty optional strips total 1,316,220 bytes.
+
+**I417 (2026-12-23). Inked faces in every finish (Version 284).** BACKLOG 110 and 126, D238, I402 and I403. Page only. No change to match results, saves or art files.
+
+- *Casting.* The show, including an earlier bout's raised hand, the results and the review sheet use the two views of each of the 95 inked heads. A looks right and B looks left. The crown already sets the lean. Ease the extra turn on six pictures, especially both called-off views. Fade light at the back of the neck into the skin swatch in the finishes and the six wide flashes.
+- *Waiting.* A complete named drawing can play without the strips. Otherwise wait for both heads, fetching a portrait cut-out only for a strip that failed. The show passes over a beat still loading. Results remain playable and draw once when ready. Keep the choice made at the bell.
+- *Checks.* Finish plan, loading and pixel tests, browser 840–844 and the [twelve comparisons at both sizes](../design/finish-heads/README.md). The self-contained page is 2,921,971 bytes.
+
 **I416 (2026-12-23). Deal the program and let a different town lead the Courier (Version 283).** BACKLOG 127 and 129. Page and profile wording only.
 
 - *The files.* Give each list's least used line to the next name, with a seeded draw for ties. Deal to the booker's opening picks first and then the rest of the pool, independent of the player's checkboxes. One habit per style. Leave the common closing sentence out. The 17 written lives stay intact.
@@ -6063,6 +6100,14 @@ A station review with no counting shows is an early look. In the deciding week t
 - *The boundary.* `screens/television-bids.ts` takes one typed object before boot. Getters read the current career, screen, storage warning and way out of the finale. Page helpers keep their names. The module never imports the page.
 - *Where to stop.* The page gained 1,948 bytes. A trial including the Show File went over the 2 KB allowance. The remaining four sections stay in place. The page file fell from 18,859 to 18,322 lines.
 - *Checks.* On territory 2 the bids screen matched at 390 and 1280 pixels. Checks 132, 133 and 136–138 cover the Office, three endings and earlier saves. The browser suite is unchanged.
+
+**I421 (2026-12-23). Five halls and the big night (Version 288, BACKLOG 124).** Page and art only. Match results, engine and saves stay the same. [Before and after at three widths](../design/five-halls/README.md).
+
+- *Places.* Under D237 and D238 the five venue cards now show Water Street, Millbrook’s twin towers, the Quonset roof by the fairgrounds, the post flag and the grange on the county road. Memorial Hall and the small civic hall have winter paintings. Both waterfront studies and the close view of the marquee changed too. The studies stay out of the build.
+- *Ring.* The title’s ink treatment carries through to the big show on Home. The two figures are gone from both the painting and the fallback drawing. The crowd sections, cheers, ring lights and belt still arrive separately.
+- *Type.* The game sets the words on blank signs. Narrow cards enlarge the boards and their letters together. On a phone New Game crops the small hall a little closer to keep its opening notice above the title.
+- *Size.* The page is 2,920,937 bytes of 3 MiB. The 48 scene files total 1,554,692 bytes of 1.5 MiB. The frame sizes and loading rules stay the same.
+- *Checks.* Check 900 reads all five hall cards at four widths and checks ARENA clears the bulbs. Check 544 covers both signs on the returning sandbox draft and the [winter board alignment](../design/five-halls/signs.jpg) above 680 px. Checks 725, 728, 729, 732 and 737 cover delayed files. Scene tests check the empty canvas and copy sizes.
 
 **I412 (2026-12-23). A warning for a packed card and the remaining fixes from Versions 274–278 (Version 279).** BACKLOG 123 and 127. Page and read-only forecast. No change to match results, constants, engine version or saves.
 

@@ -43,7 +43,7 @@ export function callLead(r: CallRecord, o: CallOutcome, words: { finish: (f: Fin
     : same ? `${o.winner} won.` : `${o.winner} won instead.`;
   out.push(`${called} ${result}`);
   if (r.level !== 'hard' && o.crowd !== null) {
-    out.push(r.crowd ? `Forecast ${n(r.crowd.lo)}–${n(r.crowd.hi)} a night; they drew ${n(o.crowd)}.` : `They drew ${n(o.crowd)} a night.`);
+    out.push(r.crowd ? `Forecast ${n(r.crowd.lo)}–${n(r.crowd.hi)} a night; they drew ${n(o.crowd)}.` : `They drew ${n(o.crowd)} ${r.which === 'big' ? 'on Saturday' : 'a night'}.`);
   }
   if (r.heatBefore !== null) {
     if (o.ended) out.push('Their feud is over.');

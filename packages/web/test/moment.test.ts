@@ -291,10 +291,10 @@ describe('the ring shot', () => {
     expect(fin('called_off')).toContain(loser.trunks);
     expect(fin('called_off')).not.toMatch(/height="7"/);
   });
-  it('leaves the arena inside as it was drawn before the shared crowd sprite', () => {
-    // a pinned digest of one night's interior: the shared person sprite must draw the same people in the same order
+  it('keeps the crowd in the same order around the empty fallback ring', () => {
+    // I421 removes the two wrestlers. Both crowds, the belt and the lights stay in place.
     const s = arenaInsideSvg({ key: 'w43', attendance: 4000, capacity: 4000, label: 'x' });
     const t = arenaInsideSvg({ key: 'w9', attendance: 2100, capacity: 4000, label: 'x', belt: true });
-    expect(createHash('sha1').update(s + t).digest('hex')).toBe('2f4f68be63bf955ecd26c99962089c20fb5f20be');
+    expect(createHash('sha1').update(s + t).digest('hex')).toBe('0e5c228fa14f191380df1addbccbdd0a0999bd3b');
   });
 });

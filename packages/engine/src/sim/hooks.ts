@@ -294,7 +294,7 @@ export const FIXED_OWNER: SimHooks['ownerDecisions'] = ({ view }) => ({ ticketPr
 export const DEFAULT_HOOKS: SimHooks = {
   ownerDecisions: ({ constants, view }) => ownerPolicy(view, constants),
   renewalDecision: ({ constants, view, situation }) => renewalPolicy(view, situation, constants),
-  bookCards: ({ constants, view, rng }) => greedyBooker(view, constants, rng),
+  bookCards: ({ constants, view, rng, check }) => greedyBooker(view, constants, rng, check),
   refusalCheck: (ctx) => rollRefusal(ctx.wrestler, ctx.constants, ctx.rng),
   refusalResponse: ({ constants, view, situation }) => refusalPolicy(view.archetype, situation, constants),
   recoveryDecision: ({ constants, view, incident }) => recoveryPolicy(view.archetype, incident, constants),
