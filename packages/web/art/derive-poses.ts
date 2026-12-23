@@ -22,9 +22,9 @@ async function pack(name: string, sources: string[]) {
   }));
   return writeStrip(name, panels);
 }
-async function writeStrip(name: string, panels: { input: Buffer; left: number; top: number }[], w = width, rows = panels.length) {
+async function writeStrip(name: string, panels: { input: Buffer; left: number; top: number }[], w = width, rows = panels.length, encoding: sharp.WebpOptions = { quality: 88, alphaQuality: 95 }) {
   const data = await sharp({ create: { width: w, height: height * rows, channels: 4, background: '#00000000' } })
-    .composite(panels).webp({ quality: 88, alphaQuality: 95 }).toBuffer();
+    .composite(panels).webp(encoding).toBuffer();
   const file = 'pose-' + name + '.' + createHash('sha256').update(data).digest('hex').slice(0, 8) + '.webp';
   writeFileSync(join(out, file), data);
   return file;
@@ -151,15 +151,31 @@ const clothing = (name: Finish) => Promise.all([kit(name, 'a'), kit(name, 'b')])
 async function bodies() {
   const index: Record<string, unknown> = {};
   const rows = [0, 1, 2];
+  const shared = new Map<string, unknown>();
   for (const view of views) {
     const cast: Record<string, unknown> = {};
     const scene = scenes[view];
     for (const side of ['a', 'b'] as const) for (const build of builds) {
+      // The same giant takes a knee in the title change and the decision.
+      // Give the browser one URL for each of the two drawings.
+      if (build === 'giant' && side === 'b' && (view === 'belt-1' || view === 'belt-2')) {
+        const decision = index[view === 'belt-1' ? 'decisive-1' : 'decisive-2'] as Record<string, unknown>;
+        cast.bgiant = decision.bgiant;
+        continue;
+      }
+      // The same opponent watches both the decision and the new champion.
+      const woman = build === 'strong' || build === 'lean';
+      const key = scene[side].name + '-' + side + '-' + build;
+      if (woman && shared.has(key)) {
+        cast[side + build] = shared.get(key);
+        continue;
+      }
       const frames = await Promise.all(rows.map(n => wrestler(scene[side], build, n, side)));
       const parts = frames.flatMap(({ panels }, n) => panels.map(({ input, left, top }, i) =>
         ({ input, left: left + i * width / 2, top: top + n * height })));
-      const file = await writeStrip('cast-' + view + '-' + side + '-' + build, parts, 3 * width / 2, 3);
+      const file = await writeStrip('cast-' + view + '-' + side + '-' + build, parts, 3 * width / 2, 3, woman ? { quality: 66, alphaQuality: 64, effort: 6 } : undefined);
       cast[side + build] = { file, anchors: frames.map(f => f.anchor) };
+      if (woman) shared.set(key, cast[side + build]);
     }
     const ref = await writeStrip('cast-' + view + '-ref',
       await Promise.all(rows.map(async n => ({ input: await official(scene, n), top: n * height, left: 0 }))));

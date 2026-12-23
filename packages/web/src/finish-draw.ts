@@ -139,11 +139,17 @@ function dressBody(body: NonNullable<Pose['bodies']>[number], images: ReadonlyMa
   });
   const kit = redrawn(strip, { ...rect, x: 360 }, px => tintPixels(px, body.trunks));
   return (ctx: CanvasRenderingContext2D, n: number, x: number) => {
+    if (body.scale) {
+      ctx.save();
+      ctx.translate((x + 180) * (1 - body.scale), 402 * (1 - body.scale));
+      ctx.scale(body.scale, body.scale);
+    }
     for (const img of [skin, kit, strip]) ctx.drawImage(img, img === strip ? 720 : 0, n * 432, 360, 432, x, 0, 360, 432);
     const [cx, cy, height, rotate] = body.anchors[n]!;
     drawHead(ctx, images.get(body.head.file)!, body.head, {
       chin: [cx!, cy!], crown: [cx!, cy! - height!], rotate: rotate!, shade: 0, light: 'left',
     }, true);
+    if (body.scale) ctx.restore();
   };
 }
 

@@ -6413,3 +6413,25 @@ A station review with no counting shows is an early look. In the deciding week t
 - Goals keeps its place after the last show. The story’s result replaces the countdown.
 - The call and Run Week read the approved signings before an old departure. The broadcast desk names a departed wrestler when the match marked this week can’t air. It still starts with the booker’s pick in that case.
 - *Checks.* Browser 1280–1283 cover two gains before the pause, Channel 6’s week 38 loss and six-figure gate at 320 px, both Road verdicts, a marked match with a missing wrestler and the same wrestler signed back. The Play ahead helpers recognize the new cash line.
+
+**I456 (2026-12-23). Women’s finishes in ink (Version 323, BACKLOG 110, Q64).** Page and art only. Booking, results and saves are unchanged.
+
+- *Coverage.* In [twenty eight-year mixed careers](../design/finish-poses/women/README.md), 808 of 1,920 featured bouts were women’s matches on the booker’s cards. All three finishes cleared the drawing threshold. In five more careers with women closing every big show, 434 of 480 featured pictures showed them. A men’s title change took precedence on the other 46.
+- *Figures.* Draw both views of a decision, a wave-off and a title change for the lean and strong builds. Each drawing joins a whole athlete to her own inked head. The suit takes the kit colour and the fist takes the skin colour. Reuse the official and the kneeling opponent. Only the new champion lifts the belt. Keep named pictures first and use the earlier painting when a layer misses the bell. With files ready, both views are now drawn for all 1,242 women’s finishes, up from seven.
+
+*Checks.* `ringside-poses` checks roles, anchors, kit, skin, file hashes and total size. `finish-load` holds the earlier picture through a late arrival. Browser 1260–1263 check both views and a missing opponent. Check 586 now expects the lean winner after a reversal. Check 599 includes the twenty new files offline. The shared checks with 1070–1073 compare drawing order on fallback and allow one channel step of rounding when comparing pixels.
+
+**I460 (2026-12-23). A damaged save says so (Version 327, Q73).** Load Game and the save reader only. The engine, save format and results do not change.
+
+- *At the door.* Check towns and tastes, characters, contracts, active and past feuds, market listings and the expanded cast, television, inbox items, recent settlements and the paper before play. Retain the established reasons for a damaged save. A broken simulation record stops the load. Omit bad optional booker letters and unusable entries in the paper’s choice of headlines. A touring visitor can work on the manager’s deal.
+- *Recovery.* Offer the rejected file for export on Load Game without creating a slot. Keep the existing autosave, named slot and backups intact. An export of a damaged slot uses the original text. Show a playable backup from the same run first when one is known. Reviewing it does not load it.
+- *Cost.* Keep the seven money fields on the direct path, check the yearly reviews once and fill in the list of ended feuds only on reports missing it. On the eight-year sample the median load, including JSON, was 43.89 ms against 43.73 ms before. All fourteen saved examples returned the same data and load status. See the [test table](queue/reports/Q73.md).
+
+*Checks.* `save-damage` covers the eight starts, damaged records, the packed market, archived reports, optional letters, the paper’s history and every sample. `save` now starts its two paid test worlds with actual contracts. Browser 1300 imports three damaged saves at 390 px and checks the notice, export and backup. Browser 1301 reads the original bytes back from a damaged autosave and a named slot. Browser 1302 recovers the intact paper and letter. Prepared saves in 972 and 1111 now include the normal archive and town records.
+
+**I455 (2026-12-23). The giant, inked (Version 322, BACKLOG 110, Q63).** Page and art only. The engine, results and saves stay the same.
+
+- *Figures.* Add [a giant in either role](../design/finish-poses/giant/README.md) in both views of the decision, the wave-off and the championship. Keep named drawings first. The existing official takes the wrist. Only the champion lifts the belt. Reuse the kneeling giant in both finishes. On the wave-off alone a shorter opponent beside a giant draws at 86% around the boots. The complete earlier picture stays available for missing or late layers.
+- *Count.* The same twenty careers now have drawings in both views of all 1,920 finishes, up from 1,804. The additions are 71 decisions, 23 called off and 22 belts. The ten new files take 871,614 bytes beside a 2,897,195-byte page on release-next at `7bcb2a23`.
+
+*Checks.* `ringside-poses` covers all nine pairings, placement, colours and files. `finish-load` checks a late giant across visits. Browser 1250–1253 check both views in motion and held at 320 px, including two giants, a mask, the cage and a missing layer. Browser 1070–1075 still cover the earlier builds, a late official and the named championship.
