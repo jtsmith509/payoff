@@ -119,7 +119,7 @@ import { MARKET_INDEX, bookerPromoCall, openerStars, promoForecast, promoLifts, 
 import { callShortfall, applyCall, askFor, asBlowoff, callSlot, drawMinutes, keepCall, finishOptions, minutesFloor, notBlowoff, pickFalls, pickFinish, pickMinutes, pickStip, planStipNote, stipOptions } from './finishes';
 import { canMoveUp, planDates, callLead, nextCall, type CallRecord } from './call-lead';
 import { callButton, officeLine as autoOfficeLine, officeOwed } from './opening';
-import { emptyList, leavingLine, officeName, reasonLine, sinceLastWeek, stretchLine } from './free-agents';
+import { emptyList, leavingLine, officeName, partedIn, reasonLine, sinceLastWeek, stretchLine } from './free-agents';
 import { feudsHelp, fileHelp, forecastHelp, talentHelp, type HelpSection, townsHelp } from './help-copy';
 import { clearEchoedPicks, officeEdited, officeTalentAdvice } from './office-draft';
 import { routeRows, wonThrough, type RouteRole } from './verdict-rows';
@@ -129,7 +129,7 @@ import type { GoalResult, ScenarioVerdict } from '@payoff/engine';
 import { payrollLine, renewalAdvice, renewalHelp } from './renewal-copy';
 import { RAISE_HELP, fixLine, raiseCostLine, replaceRaises, underpayFix, weeklyRaiseCost, raiseRange } from './underpay-copy';
 import { homeNames } from './port-quinlan';
-import { callRecordOk, careerFields, checkBuild, checkSave, hallRateOf, settledTuneOf, rulesProblem, validTurn, winOverOf, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type PlanId, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog, type WinOverRecord } from './save';
+import { callRecordOk, careerFields, checkBuild, checkSave, describer, hallRateOf, settledTuneOf, rulesProblem, validTurn, winOverOf, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type PlanId, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog, type WinOverRecord } from './save';
 import { afterShow, homeLine, mayName, moodLine, moodOf, moreLine, tasteField, tasteKnown, tasteSentence, turnLine, underBout, underClock, winOverNote, TOWN_HOT } from './town-tastes';
 import { recordTowns, turnsNow, yearLine, yearMovers } from './town-years';
 import { EMERGENCY_WEEKS, emergency, recurring, under, weeklyCost } from './ahead';
@@ -1975,6 +1975,8 @@ function rebuildProblem(raw: Record<string, unknown>): string | null {
 }
 const SAVE_ID = { engine: ENGINE_VERSION, compatible: COMPATIBLE_ENGINES, constantsHash: CONSTANTS_HASH, rulesetVersion: RULESET_VERSION, scenarioIds: scenarioIds(), mixed: MIXED_DEV, rebuildProblem };
 const infoOf = (raw: unknown): SaveInfo => saveInfo(raw, SAVE_ID, (w) => monthlyWeek(w));
+/** What a stored save is, read once for each text: every redraw of the title and Load Game asks again. */
+const storedInfo = describer(infoOf);
 /** A run's record as it starts (D162): the world it opened on, its scenario, opening or draft, and difficulty. */
 function runRecordOf(g: Pick<Save, 'world' | 'scenario' | 'drafted' | 'difficulty'>, origin: RunRecord['origin'], engine: string = ENGINE_VERSION): RunRecord {
   const road = g.scenario.id === ROAD.id;
@@ -3597,7 +3599,7 @@ function resumableSave(inPlay = false, from: () => string | null = readAuto): { 
   if (!text) return null;
   let parsed: unknown;
   try { parsed = JSON.parse(text); } catch { return null; }
-  const info = infoOf(parsed);
+  const info = storedInfo(text, parsed);
   return (info.status === 'ok' || info.status === 'rebuild') && (!info.finished || (!inPlay && (info.paperDue || info.scenarioId === PROMOTION.id))) ? { text, info } : null;
 }
 /** Why the autosave can't be continued, if it can't: shown on the title with Discard (which backs it up first). */
@@ -3606,7 +3608,7 @@ function autosaveProblem(): string | null {
   if (!text) return null;
   let parsed: unknown;
   try { parsed = JSON.parse(text); } catch { return 'it could not be read'; }
-  const i = infoOf(parsed);
+  const i = storedInfo(text, parsed);
   return i.status === 'damaged' || i.status === 'dev' || i.status === 'redraft' ? i.reason ?? 'it is damaged' : null;
 }
 function goTitle(focus: string): void { leaveTest(); if (!game) selectLast(); screen = 'title'; dialogFor = null; confirmReplace = false; titleMenu = null; focusAfter = focus; render(); window.scrollTo({ top: 0 }); }
@@ -3820,7 +3822,7 @@ function oldAutosave(): { text: string; parsed: unknown; info: SaveInfo } | null
   if (!text) return null;
   let parsed: unknown;
   try { parsed = JSON.parse(text); } catch { return null; }
-  const info = infoOf(parsed);
+  const info = storedInfo(text, parsed);
   return info.status === 'old' ? { text, parsed, info } : null;
 }
 let titleNotice = '';
@@ -3981,7 +3983,7 @@ function loadScreen(): HTMLElement[] {
   };
   // The rows with their saves read once (D229): what each is, the game it belongs to, and the one set out as a poster.
   const now = Date.now();
-  const full = rows.map((r) => { let parsed: unknown = null; try { parsed = JSON.parse(r.text); } catch { /* listed as damaged */ } return { ...r, parsed, info: infoOf(parsed) }; });
+  const full = rows.map((r) => { let parsed: unknown = null; try { parsed = JSON.parse(r.text); } catch { /* listed as damaged */ } return { ...r, parsed, info: storedInfo(r.text, parsed) }; });
   const groups = groupSaves(full.flatMap((r) => (r.kind === 'promo' ? [] : [{ ...r, kind: r.kind }])).map((r) => { const p = infoParts(r.info); return { id: r.id, kind: r.kind, savedAt: r.savedAt, game: gameKey(r.parsed), gameName: `${p.scenario}, ${p.promotion}` }; }));
   const picked = full.find((r) => r.id === loadPick) ?? full.find((r) => r.id === `promo-${autosaveKey().slice(PROMO_PREFIX.length)}`) ?? full.find((r) => r.kind === 'auto') ?? full[0];
   // Backups newest first: past the newest BACKUPS, one is dropped at the next new week unless this session holds it.
@@ -9035,7 +9037,7 @@ function talentScreen(): HTMLElement {
     if (!market || !l) return null;
     const reason = reasonLine(l, {
       age: r.age ?? 0, office: l.officeId ? market.offices[l.officeId] ?? null : null,
-      month: l.yours ? MONTH_NAMES[openDate(l.yours.week).getUTCMonth()]! : null, him: pro(r.id).him,
+      month: l.yours ? partedIn(openDate(l.yours.week), openDate(office!.calendar.week)) : null, him: pro(r.id).him,
     });
     const leaves = leavingLine(l, office!.calendar.week, level());
     return { reason, leaves };
@@ -9869,7 +9871,7 @@ function storyInProgress(): { text: string; parsed: unknown; scenarioId: string;
   if (!text) return null;
   try {
     const parsed = JSON.parse(text) as { scenario?: { id?: string } };
-    const info = infoOf(parsed);
+    const info = storedInfo(text, parsed);
     const id = parsed.scenario?.id ?? '';
     return { text, parsed, scenarioId: id, finished: info.finished, name: scenarioDef(id)?.title ?? 'Your storyline', week: info.week ?? 0 };
   } catch { return null; }

@@ -30930,6 +30930,39 @@ async function webkitOffice(browser) {
     }
   }
 
+  // 978. The title and Load Game read each save once. Picking another save or coming back doesn't read them all again.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 2 });
+    for (let week = 1; week <= 3; week++) {
+      await page.click('#delegate-run');
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    }
+    // Reading a living career's save copies its opening cast, a Map, once.
+    const counted = () => page.evaluate(() => {
+      const copy = window.structuredClone;
+      window.__reads = 0;
+      window.structuredClone = (v, o) => { if (v instanceof Map) window.__reads++; return copy(v, o); };
+    });
+    const press = sel => page.evaluate(s => { window.__reads = 0; const t = Date.now(); document.querySelector(s).click(); return { reads: window.__reads, ms: Date.now() - t }; }, sel);
+    await counted();
+    const menu = await press('#to-menu');
+    await page.waitForSelector('#load-game');
+    const open = await press('#load-game');
+    const rows = await page.$$eval('.save-pick', bs => bs.map(b => b.id));
+    const picks = [];
+    for (const id of rows.slice(1)) picks.push(await press('#' + id));
+    const picked = await page.$$eval('.save-pick[aria-current]', bs => bs.map(b => b.id));
+    // A new page starts from nothing: every save is read, the career's cast is made once.
+    await page.reload();
+    await page.waitForSelector('#load-game');
+    await counted();
+    const cold = await press('#load-game');
+    check(rows.length >= 3 && open.reads === rows.length - 1 && picks.every(p => p.reads === 0) && picked.join() === rows.at(-1) && cold.reads === rows.length - 1 && !errors.length,
+      'Load Game reads each save once: ' + JSON.stringify({ rows: rows.length, menu, open, picks, cold }));
+    await ctx.close();
+  }
+
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

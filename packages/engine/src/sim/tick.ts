@@ -277,6 +277,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
       x.status = 'retired';
       x.pendingRetirement = false;
       x.pendingDeparture = false;
+      delete x.letGo;
       gone.add(id);
       emit('retirement', null, [id], { longevity: x.longevity, ...yearsOld(id) });
       refund(id, 'retired', x.leaving);
@@ -286,10 +287,11 @@ export function tick(world: World, ctx: TickContext): TickResult {
       gone.add(id);
       // Not renewed (D157): he worked out the week he was advertised for, and goes now.
       // Jumped for money (D157): to the outside office named when he decided.
-      const leaving = x.leaving, office = x.jumpedTo ? world.contacts.find((k) => k.id === x.jumpedTo) : undefined;
+      const leaving = x.leaving, letGo = x.letGo, office = x.jumpedTo ? world.contacts.find((k) => k.id === x.jumpedTo) : undefined;
       delete x.leaving;
+      delete x.letGo;
       delete x.jumpedTo;
-      if (leaving !== 'tour_ended') sendAway(id, 'left', office?.id);
+      if (leaving !== 'tour_ended') sendAway(id, letGo ? 'released' : 'left', office?.id);
       emit('departure', null, [id], { promoterLoyalty: x.promoterLoyalty, weeksUnbooked: x.weeksUnbooked, ...(leaving ? { reason: leaving } : {}), ...(office ? { officeId: office.id, office: office.office, promoter: office.name } : {}), ...yearsOld(id) });
       refund(id, leaving === 'jumped' ? 'jumped' : 'departed', leaving);
     }
@@ -414,7 +416,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
       const face = w(id).face;
       if (face) { wearing.add(face); worn.set(face, 'around'); }
     }
-    // The draft's schedule is already encoded as a synthetic arrival date.
+    // The draft's schedule is already encoded as a synthetic arrival date. This week's newcomers have no face yet, which
+    // is what tells them apart: they find their places in marketWeek.
     talentPool = talentPool.map(e => {
       if (e.listing || !w(e.id).face) return e;
       return { ...e, listing: { why: 'undrafted', until: e.arrivedWeek + c.UNSIGNED_WEEKS } };
@@ -739,6 +742,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
       } else if (a.kind === 'let_go') {
         x.pendingDeparture = true;
         x.leaving = 'not_renewed';
+        if (outside) x.letGo = true;
         emit('deal', null, [ownerId, id], { kind: 'not_renewed', how: 'let_go', ...base, holdsTitle: situation.holdsTitle });
       } else throw new DecisionRejected('renewal', key, `tick: an answer to ${id}'s renewal must be accept, counter or let go`);
       ownerViewNow = Object.freeze({ ...ownerViewNow, roster: Object.freeze(roster.map(ownerEntry)) });

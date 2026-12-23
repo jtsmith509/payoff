@@ -1,9 +1,10 @@
 import { expect, it } from 'vitest';
 import {
-  careerOpening, createDraftWorld, DEFAULT_HOOKS, findRelationship, generateDraftPool, officeDraft,
+  careerOpening, cents, createDraftWorld, DEFAULT_HOOKS, findRelationship, generateDraftPool, officeDraft,
   RULESET_VERSION, STANDARD_SCENARIO, startRoadToDecember, tick, tieOf, worldHash, worthALook,
   type OwnerView, type World,
 } from '../src';
+import { readMarketSave, writeMarketSave } from '../src/sim/market-save';
 import { c, career } from './market-fixtures';
 
 function run(w: World, hire: string | null = null, release: string | null = null) {
@@ -309,3 +310,25 @@ it('keeps a running feud tied to its pair after a hiring reorders relationships'
   } });
   expect(result.events.find(e => e.type === 'promo_effect' && e.payload.segmentId === 'rivals')?.payload.feud).toBe('cooled');
 });
+
+it('tells someone you let go at the end of a deal from someone who refused your offer, across a save', () => {
+  let world = career(15), turn = 0;
+  const answers = new Map<string, 'released' | 'left'>(), told: Record<string, number> = { released: 0, left: 0 };
+  for (let n = 0; n < 40; n++) {
+    const { world: next, events } = tick(world, { constants: c, hooks: { ...DEFAULT_HOOKS,
+      renewalDecision: ({ situation }) => turn++ % 2 ? { kind: 'let_go' } : { kind: 'counter', guarantee: cents(100), points: situation.ask.points } } });
+    for (const e of events) {
+      const id = e.participants.at(-1)!;
+      if (e.type === 'deal' && e.payload.kind === 'not_renewed') answers.set(id, e.payload.how === 'let_go' ? 'released' : 'left');
+      if (e.type !== 'departure' || e.payload.reason !== 'not_renewed') continue;
+      const how = next.outside!.cast.find(p => p.id === id)!.yours!.how;
+      expect(how).toBe(answers.get(id));
+      told[how]!++;
+    }
+    // They leave a week after the answer, so the save in between has to remember which it was.
+    world = readMarketSave(JSON.parse(JSON.stringify(writeMarketSave(next, c))), c);
+  }
+  expect(told.released).toBeGreaterThan(0);
+  expect(told.left).toBeGreaterThan(0);
+  expect(Object.values(world.wrestlers).some(w => 'letGo' in w && w.status !== 'active')).toBe(false);
+}, 60000);

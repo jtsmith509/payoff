@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { NEW_GAME, PROMOTION } from '../src/scenarios';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import { DEFAULT_HOOKS, careerOpening, tick, worldHash, ENGINE_VERSION, ROAD_TO_DECEMBER, RULESET_VERSION, STANDARD_SCENARIO, startRoadToDecember } from '@payoff/engine';
-import { checkBuild, checkSave, saveText, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, hallRateOf, hallsKnown, rulesProblem, winOverOf, saveInfo, settledKnown, settledTuneOf } from '../src/save';
+import { checkBuild, checkSave, describer, saveText, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, hallRateOf, hallsKnown, rulesProblem, winOverOf, saveInfo, settledKnown, settledTuneOf } from '../src/save';
 
 const C = loadPinnedConstants();
 const id = { engine: ENGINE_VERSION, compatible: [] as string[], constantsHash: constantsHash(C), rulesetVersion: RULESET_VERSION, scenarioIds: [ROAD_TO_DECEMBER.id as string] };
@@ -590,4 +590,19 @@ describe('I428 · market saves', () => {
     expect(checkSave(wire, identity)).toMatch(/market/);
     expect(saveInfo({ ...wire, log: [], engine: '0.16.0' }, identity, () => ({ year: 1, weekOfYear: 1 })).status).toBe('damaged');
   });
+});
+
+it('describes a stored save once, however often the title and Load Game are drawn', () => {
+  let read = 0;
+  const info = describer((raw) => { read++; return saveInfo(raw, id, () => ({ year: 1, weekOfYear: 1 })); }, 2);
+  const [a, b, d] = ['First', 'Second', 'Third'].map((name) => JSON.stringify({ ...whole(), name })) as [string, string, string];
+  const at = (text: string) => info(text, JSON.parse(text)).name;
+  expect([at(a), at(b), at(a), at(b)]).toEqual(['First', 'Second', 'First', 'Second']);
+  expect(read).toBe(2);
+  // A third save puts out the one asked about longest ago, and only that one.
+  at(d);
+  at(b);
+  expect(read).toBe(3);
+  at(a);
+  expect(read).toBe(4);
 });

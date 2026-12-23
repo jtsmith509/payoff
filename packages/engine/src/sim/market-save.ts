@@ -14,8 +14,11 @@ type Packed = Omit<World, Field | 'outside'> & Record<Field, Row> & {
 /** The regenerated cast in brief: its words, and the total of its numbers. */
 type Seeded = readonly [words: string, total: number];
 type Header = Pick<World, 'identity' | 'contacts'>;
-type Origins = { constants: Constants; names: string; people: Map<string, Partial<OutsideWrestler>>; seeded: Seeded };
-const openings = new WeakMap<World['identity'], Origins>();
+type Origins = { constants: Constants; people: Map<string, Partial<OutsideWrestler>>; seeded: Seeded };
+/** The casts already made, by what makes them, so every save of a career shares one. The title and Load Game read
+ * several saves at a time, and a cast takes most of a fifth of a second. The last few careers are enough. */
+const openings = new Map<string, Origins>();
+const CAREERS = 8;
 
 /** Browsers differ in the last digits of log and exp, so the regenerated cast can too. A total compared
  * within a small margin allows that. Rounding each number wouldn't: two browsers can round it apart. */
@@ -30,9 +33,13 @@ const hashOf = (w: Packed) => sha256Hex(JSON.stringify({ ...w, outside: { ...w.o
 // Regenerate the ordinary draft and both outside pools only once per run. Names and order matter
 // when the generator redraws duplicates. A later recruit has no such baseline and is kept in full.
 function origins({ identity, contacts }: Header, c: Constants) {
-  const names = JSON.stringify(contacts.map(k => [k.id, k.name]));
-  const hit = openings.get(identity);
-  if (hit && hit.constants === c && hit.names === names) return hit;
+  const key = JSON.stringify([identity, contacts.map(k => [k.id, k.name])]);
+  const hit = openings.get(key);
+  if (hit?.constants === c) {
+    openings.delete(key);
+    openings.set(key, hit);
+    return hit;
+  }
   const pool = generateDraftPool(identity, c, { recipe: 4 });
   const { market } = openingCast(pool, contacts, pool.nextCharacterSeq, c);
   const people = new Map<string, Partial<OutsideWrestler>>();
@@ -41,8 +48,9 @@ function origins({ identity, contacts }: Header, c: Constants) {
     people.set(id, { id, character, wrestler: pool.wrestlers[id] });
   }
   for (const p of market.cast) people.set(p.id, p);
-  const entry: Origins = { constants: c, names, people, seeded: inBrief(people) };
-  if (Object.isFrozen(identity)) openings.set(identity, entry);
+  const entry: Origins = { constants: c, people, seeded: inBrief(people) };
+  openings.set(key, entry);
+  if (openings.size > CAREERS) openings.delete(openings.keys().next().value!);
   return entry;
 }
 
@@ -80,8 +88,10 @@ export function readMarketSave(w: World | Packed, c: Constants): World {
   const { format, shapes, people, hash, seeded, ...rest } = w.outside;
   if (format !== 'cast-1' || w.career?.market !== 'living-v1') throw Error('Unknown market save');
   if (hashOf(w as Packed) !== hash) throw Error('Market save is damaged');
-  const { people: original, seeded: here } = origins(w, c);
+  const { people: made, seeded: here } = origins(w, c);
   if (here[0] !== seeded[0] || !(Math.abs(here[1] - seeded[1]) < MARGIN)) throw Error('Market save did not reproduce');
+  // A copy, so what happens to the loaded world can't reach the next save read.
+  const original = structuredClone(made);
   function unpack(row: unknown, base?: unknown): unknown {
     if (!Array.isArray(row)) return row;
     if (!row.length) {

@@ -170,6 +170,8 @@ export interface WrestlerState {
   readonly pendingDeparture: boolean;
   /** He isn't staying (D157): not renewed, or he jumped for money; or a Special Attraction's tour is over (D164 step 5). He works out this week and leaves at its end. Absent otherwise. */
   readonly leaving?: 'not_renewed' | 'jumped' | 'tour_ended';
+  /** Under the living market, with `leaving: 'not_renewed'`: the owner let him go, rather than being turned down (I428). */
+  readonly letGo?: true;
   /** Economy 1 (D157): consecutive weeks his guarantee has been materially below his worth; absent when not short. */
   readonly weeksShort?: number;
   /** Economy 1 (D157): the share of his Promoter Loyalty lost to underpay, still unfaded; absent when none. */

@@ -80,7 +80,7 @@ export function openingCast(pool: DraftPool, contacts: readonly OutsideContact[]
   const cast: OutsideWrestler[] = [];
   for (let n = 0; cast.length < LIVING.CAST; n++) {
     const other = generateDraftPool({ ...pool.identity, seed: stream(seed, 'pool/' + n).nextUint32() }, c,
-      { typicalWeeklyGain: pool.typicalWeeklyGain });
+      { recipe: 4, typicalWeeklyGain: pool.typicalWeeklyGain });
     for (const ch of other.characters) {
       const original = other.wrestlers[ch.id];
       if (!original || cast.length === LIVING.CAST) continue;
@@ -205,7 +205,7 @@ export function stayWeeks(starPower: number, stretch: Stretch['kind'], u: number
 }
 
 export function leaveFor(p: Person, how: 'released' | 'left', week: number, officeId: string, until: number): OutsideWrestler {
-  const { deal, weeksShort: _short, payPull: _pull, jumpedTo: _jump, leaving: _why, returnedWeek: _return,
+  const { deal, weeksShort: _short, payPull: _pull, jumpedTo: _jump, leaving: _why, letGo: _letGo, returnedWeek: _return,
     awayWeeksLeft: _away, ...kept } = p.wrestler;
   return { id: kept.id, character: p.character, wrestler: { ...kept, status: 'prospect', pendingRetirement: false,
     pendingDeparture: false, suspendedWeeksLeft: 0, weeksUnbooked: 0 }, officeId, since: week,

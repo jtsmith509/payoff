@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Listing, MarketView, Stretch, StretchCause } from '@payoff/engine';
-import { emptyList, leavingLine, reasonLine, sinceLastWeek, stretchClipping, stretchLine } from '../src/free-agents';
+import { emptyList, leavingLine, partedIn, reasonLine, sinceLastWeek, stretchClipping, stretchLine } from '../src/free-agents';
 
 describe('I428 · a week on the free agents list', () => {
   const high = { age: 30, office: 'High Desert', month: null, him: 'him' };
@@ -15,6 +15,14 @@ describe('I428 · a week on the free agents list', () => {
     expect(reasonLine({ why: 'released', until: 9 }, { ...high, month: 'March' })).toBe('You let him go in March');
     expect(reasonLine({ why: 'released', until: 9 }, { ...high, him: 'her', month: 'May' })).toBe('You let her go in May');
     expect(reasonLine({ why: 'back', until: 9 }, { ...high, month: 'March' })).toBe('Left you in March');
+  });
+  it('names the month they left, with the year once it could be mistaken for a later one', () => {
+    const at = (iso: string) => new Date(`${iso}T00:00:00Z`);
+    expect(partedIn(at('1952-03-10'), at('1952-08-04'))).toBe('March');
+    expect(partedIn(at('1952-11-10'), at('1953-02-02'))).toBe('November');
+    expect(partedIn(at('1952-03-10'), at('1953-02-23'))).toBe('March');
+    expect(partedIn(at('1952-03-31'), at('1953-03-02'))).toBe('March 1952');
+    expect(partedIn(at('1952-03-10'), at('1955-01-03'))).toBe('March 1952');
   });
   it('only gives the time allowed by the level, including the last chance to sign', () => {
     expect([leavingLine(l(9), 6, 'easy'), leavingLine(l(7), 6, 'easy')]).toEqual(['Leaves within 3 weeks', 'Leaves after this week']);

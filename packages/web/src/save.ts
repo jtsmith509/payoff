@@ -754,3 +754,17 @@ export function saveInfo(raw: unknown, id: SaveIdentity, when: (absWeek: number)
   }
   return { ...base, status: 'old', reason: validLog(r.log) ? 'its record of decisions is incomplete, because part of it was played before decisions were recorded' : 'it was made before decisions were recorded' };
 }
+/**
+ * Describe each stored save once (the review of Version 295). The title and Load Game are drawn again at every press, and
+ * reading a living career's save means putting its cast back together. A text always says the same thing.
+ */
+export function describer(read: (raw: unknown) => SaveInfo, most = 24): (text: string, raw: unknown) => SaveInfo {
+  const known = new Map<string, SaveInfo>();
+  return (text, raw) => {
+    const info = known.get(text) ?? read(raw);
+    known.delete(text);
+    known.set(text, info);
+    if (known.size > most) known.delete(known.keys().next().value!);
+    return info;
+  };
+}

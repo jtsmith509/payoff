@@ -1,9 +1,16 @@
 import type { Listing, MarketView, Stretch, StretchCause } from '@payoff/engine';
 import { listNames } from './screens/formatters';
 import type { Difficulty } from './save';
+import { MONTH_NAMES } from './civil';
 
 /** Contacts store the full phrase, such as “the High Desert office”. */
 export const officeName = (office: string): string => office.replace(/^the (.+) office$/, '$1');
+
+/** The month someone left, with its year once that month has come round again. */
+export function partedIn(then: Date, now: Date): string {
+  const month = MONTH_NAMES[then.getUTCMonth()]!, year = then.getUTCFullYear();
+  return (now.getUTCFullYear() - year) * 12 + now.getUTCMonth() - then.getUTCMonth() < 12 ? month : `${month} ${year}`;
+}
 
 export function reasonLine(l: Listing, o: { age: number; office: string | null; month: string | null; him: string }): string {
   const when = o.month ? ` in ${o.month}` : '';
