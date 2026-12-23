@@ -155,6 +155,7 @@ async function bodies() {
     const cast: Record<string, unknown> = {};
     const scene = scenes[view];
     for (const side of ['a', 'b'] as const) for (const build of builds) {
+      if (build === 'giant' && !view.startsWith('decisive')) continue;
       const frames = await Promise.all(rows.map(n => wrestler(scene[side], build, n, side)));
       const parts = frames.flatMap(({ panels }, n) => panels.map(({ input, left, top }, i) =>
         ({ input, left: left + i * width / 2, top: top + n * height })));

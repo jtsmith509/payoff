@@ -574,8 +574,12 @@ const finishCasts = {
   decisive: ['w-strong-u30-01', 'strong', 'w-lean-u30-01', 'lean'],
   tap: ['abe-slade', 'giant', 'flash-radford', 'light'],
 };
-async function checkBodies(browser, kind, missing = false) {
-  const pairs = [
+async function checkBodies(browser, kind, missing = false, giants = false) {
+  const pairs = giants ? [
+    [flashCast('m-giant-any-01', 'giant'), flashCast('m-heavy-u30-02', 'heavy')],
+    [flashCast('m-light-30s-03', 'light'), flashCast('m-giant-any-mask-01', 'giant')],
+    [flashCast('m-giant-any-04', 'giant'), flashCast('m-giant-any-02', 'giant')],
+  ] : [
     [flashCast('m-heavy-any-mask-04', 'heavy'), flashCast('lefty-logan', 'light')],
     [flashCast('m-light-any-mask-02', 'light'), flashCast('m-heavy-any-mask-03', 'heavy')],
   ];
@@ -613,7 +617,7 @@ async function checkBodies(browser, kind, missing = false) {
         && ['ref', 'a-' + a.build, 'b-' + b.build].every(file => rows(frames, key + file) === '0,432,864'
           && rows(still, key + file) === (moment ? '432' : '864'));
     });
-    check(correct, kind + (missing ? ' keeps the ordinary drawing when a body is missing'
+    check(correct, (giants ? 'A giant in the ' : '') + kind + (missing ? ' keeps the ordinary drawing when a body is missing'
       : ' uses both builds, the right mask, the three cuts and a cage above the held drawing'));
   }, { width: 320, block: missing ? '**/finishes/pose-cast-*-b-*.webp' : undefined });
 }
@@ -32290,6 +32294,15 @@ async function webkitOffice(browser) {
     }
     deployment = null;
   }
+
+  // 1250. Raise a giant’s hand or beat one, with both heads showing in each drawing.
+  await checkBodies(browser, 'decisive', false, true);
+  // 1251. A giant on either side steps back from the official.
+  await checkBodies(browser, 'called_off', false, true);
+  // 1252. A giant wins the belt or yields it on one knee.
+  await checkBodies(browser, 'belt', false, true);
+  // 1253. A missing body still gives a whole finish.
+  for (const kind of ['decisive', 'called_off', 'belt']) await checkBodies(browser, kind, true, true);
 
   await browser.close();
   server.close();

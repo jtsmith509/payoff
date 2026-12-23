@@ -5,7 +5,7 @@ import type { Fighter, Head, Layer, PaintingPlan } from './finish-plan';
 /** Three registered cels per layer. A close shot of the raised wrist has no opponent in frame.
  * The casting keys are the actual portrait and build, independent of seed, billing and name. */
 interface BodyStrip { file: string; anchors: number[][] }
-type Cast = { ref: string } & Partial<Record<`${'a' | 'b'}${'heavy' | 'light'}`, BodyStrip>>;
+type Cast = { ref: string } & Partial<Record<`${'a' | 'b'}${'heavy' | 'light' | 'giant'}`, BodyStrip>>;
 const casts: Partial<Record<string, Cast>> = bodies;
 export interface Pose {
   scene: 'strike' | 'hold' | 'tap' | 'raise' | 'impact';
@@ -71,7 +71,7 @@ export function withPose(plan: PaintingPlan, first: Dressed, second: Dressed, th
   }
   // Use the original view key here. Several unrelated results resolve to knee-2.
   const cast = view && casts[view];
-  if (!cast || !cast.ref || (a.build !== 'heavy' && a.build !== 'light') || (b.build !== 'heavy' && b.build !== 'light')) return plan;
+  if (!cast || !cast.ref || (a.build !== 'heavy' && a.build !== 'light' && a.build !== 'giant') || (b.build !== 'heavy' && b.build !== 'light' && b.build !== 'giant')) return plan;
   const body = (side: 'a' | 'b', strip: BodyStrip | undefined, trunks: string) => {
     const step = plan.steps.find(s => s.op === 'head' && s.head.side === side);
     if (step?.op !== 'head' || !strip?.file || strip.anchors?.length !== 3) return null;

@@ -150,7 +150,32 @@ const winded: Sheet = {
     [[1275, 512], 1015, .704, 222, [1232, 616], -16, [586, 1223, 1247, 613, 585], 912],
   ],
 };
-export const builds = ['heavy', 'light'] as const;
+// The giant's two beats share a master. The wrist, rather than the middle
+// of the picture, registers the winner against the official's three grips.
+const giants: Partial<Record<string, { name: string; cuts: Cut[]; badges?: Mark[] }>> = {
+  stance: { name: 'giant-salute', cuts: [
+    [[263, 0], 493, .79, 156, [316, 102], 17, [53, 291, 326, 63, 98], 400],
+    [[757, 0], 493, .79, 156, [773, 72], 3, [52, 746, 784, 72, 85], 400],
+    [[1237, 0], 493, .79, 135, [1254, 72], 2, [52, 1226, 1264, 72, 85], 400],
+  ] },
+  lift: { name: 'giant-salute', cuts: [
+    [[363, 512], 1006, .776, 252, [276, 584], 4, [565, 249, 286, 584, 596], 913],
+    [[876, 512], 1006, .805, 261, [766, 584], 0, [565, 739, 777, 584, 596], 913],
+    [[1360, 512], 1006, .770, 260, [1254, 584], -5, [565, 1227, 1266, 584, 596], 913],
+  ] },
+  knee: { name: 'giant-reeling', cuts: [
+    [[268, 0], 486, .64, 217, [195, 172], -18, [103, 181, 221, 136, 109], 365, [390, 404]],
+    [[771, 0], 486, .64, 217, [721, 125], 1, [104, 710, 757, 129, 116], 365, [892, 406]],
+    [[1267, 0], 486, .64, 217, [1239, 99], 6, [79, 1217, 1272, 116, 102], 365, [1391, 406]],
+  ] },
+  rest: { name: 'giant-reeling', cuts: [
+    [[267, 512], 996, .64, 217, [231, 609], 7, [587, 207, 260, 624, 615], 875, [383, 916]],
+    [[768, 512], 996, .64, 217, [714, 628], -4, [598, 697, 746, 634, 614], 875, [888, 916]],
+    [[1267, 512], 996, .64, 217, [1211, 662], -17, [594, 1192, 1243, 642, 606], 875, [1391, 917]],
+  ] },
+};
+
+export const builds = ['heavy', 'light', 'giant'] as const;
 export const views = ['decisive-1', 'decisive-2', 'belt-1', 'belt-2', 'called_off-1', 'called_off-2'] as const;
 export const scenes: Record<typeof views[number], Scene> = {
   'called_off-1': { a: halt, b: retreat, ref: 'wave', row: 0, official: [
@@ -211,11 +236,13 @@ function flesh(src: Buffer, k: number, v: number, depth: number) {
   if (exposure >= 4) return 197;
   return 169;
 }
-async function wrestler(sheet: Sheet, build: 'heavy' | 'light', n: number, side: 'a' | 'b') {
-  const [[ox, y0], sole, s, pos, [cx, cy], tilt, [cut, l, rgt, lowL, lowR], boot, rear] = sheet[build][n]!;
-  const x0 = n * 512, w = 512, h = (build === 'heavy' ? 504 : 1024) - y0;
-  const badge = sheet.badges?.[build][n];
-  const src = await pixels(sheet.name);
+async function wrestler(sheet: Sheet, build: typeof builds[number], n: number, side: 'a' | 'b') {
+  const giant = giants[sheet.name];
+  const cuts = build === 'giant' ? giant!.cuts : sheet[build];
+  const [[ox, y0], sole, s, pos, [cx, cy], tilt, [cut, l, rgt, lowL, lowR], boot, rear] = cuts[n]!;
+  const x0 = n * 512, w = 512, h = build === 'giant' ? 512 : (build === 'heavy' ? 504 : 1024) - y0;
+  const badge = build === 'giant' ? giant!.badges?.[n] : sheet.badges?.[build][n];
+  const src = await pixels(build === 'giant' ? giant!.name : sheet.name);
   const skin = Buffer.alloc(w * h * 4), kit = Buffer.alloc(skin.length), trim = Buffer.alloc(skin.length);
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
     const x = x0 + i, y = y0 + j, k = 4 * (1536 * y + x), d = 4 * (w * j + i);
@@ -252,7 +279,7 @@ async function wrestler(sheet: Sheet, build: 'heavy' | 'light', n: number, side:
   }
   const panels = await Promise.all([skin, kit, trim].map(data => panel(data, w, h, ox - x0, y0, s, pos, sole, 360)));
   const anchor = [Math.round(pos + (cx - ox) * s) + (side === 'a' ? 0 : 360),
-    Math.round(floor + (cy - sole) * s), sheet === crown && n > 0 ? 46 : build === 'heavy' ? 55 : 51, tilt];
+    Math.round(floor + (cy - sole) * s), sheet === crown && n > 0 ? 46 : build === 'heavy' ? 55 : build === 'giant' ? 49 : 51, tilt];
   return { panels, anchor };
 }
 async function official(scene: Scene, n: number) {

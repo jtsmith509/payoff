@@ -47,6 +47,29 @@
         ]
       ]
     },
+    "agiant": {
+      "file": "pose-cast-decisive-1-a-giant.2a35602f.webp",
+      "anchors": [
+        [
+          198,
+          93,
+          49,
+          17
+        ],
+        [
+          169,
+          69,
+          49,
+          3
+        ],
+        [
+          148,
+          69,
+          49,
+          2
+        ]
+      ]
+    },
     "bheavy": {
       "file": "pose-cast-decisive-1-b-heavy.96bf6f7a.webp",
       "anchors": [
@@ -89,6 +112,29 @@
           559,
           189,
           51,
+          6
+        ]
+      ]
+    },
+    "bgiant": {
+      "file": "pose-cast-decisive-1-b-giant.88c72581.webp",
+      "anchors": [
+        [
+          530,
+          201,
+          49,
+          -18
+        ],
+        [
+          545,
+          171,
+          49,
+          1
+        ],
+        [
+          559,
+          154,
+          49,
           6
         ]
       ]
@@ -142,6 +188,29 @@
         ]
       ]
     },
+    "agiant": {
+      "file": "pose-cast-decisive-2-a-giant.babd6572.webp",
+      "anchors": [
+        [
+          184,
+          75,
+          49,
+          4
+        ],
+        [
+          172,
+          62,
+          49,
+          0
+        ],
+        [
+          178,
+          77,
+          49,
+          -5
+        ]
+      ]
+    },
     "bheavy": {
       "file": "pose-cast-decisive-2-b-heavy.bede78ad.webp",
       "anchors": [
@@ -185,6 +254,29 @@
           216,
           51,
           -15
+        ]
+      ]
+    },
+    "bgiant": {
+      "file": "pose-cast-decisive-2-b-giant.53131b91.webp",
+      "anchors": [
+        [
+          554,
+          154,
+          49,
+          7
+        ],
+        [
+          542,
+          166,
+          49,
+          -4
+        ],
+        [
+          541,
+          188,
+          49,
+          -17
         ]
       ]
     }
