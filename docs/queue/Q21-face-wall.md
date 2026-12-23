@@ -42,7 +42,7 @@ The wall replaces both pick lists on the Pick wrestlers tab, for the road card a
 
 ## Files
 
-A new `packages/web/src/wrestler-wall.ts` with its tests, `main.ts`, `packages/web/src/ui/Home.tsx`, `packages/web/test-browser/smoke.cjs` and the docs. The engine isn't touched, and results must not change for any seed. Book a Feud has a Pick wrestlers tab too. Leave it alone, but write the wall so it could be used there later.
+A new `packages/web/src/wrestler-wall.ts` with its tests, `main.ts`, `packages/web/src/page.html` (where the styles are), `packages/web/test-browser/smoke.cjs` and the docs. The engine isn't touched, and results must not change for any seed. Book a Feud has a Pick wrestlers tab too. Leave it alone, but write the wall so it could be used there later.
 
 ## The checks that use the old lists
 
