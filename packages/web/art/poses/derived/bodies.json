@@ -1,0 +1,572 @@
+{
+  "decisive-1": {
+    "ref": "pose-cast-decisive-1-ref.1a07a058.webp",
+    "aheavy": {
+      "file": "pose-cast-decisive-1-a-heavy.4ec8acf2.webp",
+      "anchors": [
+        [
+          193,
+          127,
+          55,
+          19
+        ],
+        [
+          161,
+          93,
+          55,
+          4
+        ],
+        [
+          157,
+          93,
+          55,
+          4
+        ]
+      ]
+    },
+    "alight": {
+      "file": "pose-cast-decisive-1-a-light.9dae76ce.webp",
+      "anchors": [
+        [
+          193,
+          124,
+          51,
+          18
+        ],
+        [
+          159,
+          96,
+          51,
+          4
+        ],
+        [
+          158,
+          96,
+          51,
+          4
+        ]
+      ]
+    },
+    "bheavy": {
+      "file": "pose-cast-decisive-1-b-heavy.96bf6f7a.webp",
+      "anchors": [
+        [
+          539,
+          220,
+          55,
+          -18
+        ],
+        [
+          548,
+          193,
+          55,
+          -3
+        ],
+        [
+          559,
+          176,
+          55,
+          6
+        ]
+      ]
+    },
+    "blight": {
+      "file": "pose-cast-decisive-1-b-light.e6c18024.webp",
+      "anchors": [
+        [
+          541,
+          227,
+          51,
+          -17
+        ],
+        [
+          550,
+          201,
+          51,
+          -3
+        ],
+        [
+          559,
+          189,
+          51,
+          6
+        ]
+      ]
+    }
+  },
+  "decisive-2": {
+    "ref": "pose-cast-decisive-2-ref.667ef3fb.webp",
+    "aheavy": {
+      "file": "pose-cast-decisive-2-a-heavy.452f9352.webp",
+      "anchors": [
+        [
+          166,
+          96,
+          55,
+          5
+        ],
+        [
+          157,
+          100,
+          55,
+          0
+        ],
+        [
+          168,
+          100,
+          55,
+          -6
+        ]
+      ]
+    },
+    "alight": {
+      "file": "pose-cast-decisive-2-a-light.1d4c9067.webp",
+      "anchors": [
+        [
+          175,
+          98,
+          51,
+          5
+        ],
+        [
+          167,
+          94,
+          51,
+          0
+        ],
+        [
+          177,
+          94,
+          51,
+          -6
+        ]
+      ]
+    },
+    "bheavy": {
+      "file": "pose-cast-decisive-2-b-heavy.bede78ad.webp",
+      "anchors": [
+        [
+          561,
+          170,
+          55,
+          6
+        ],
+        [
+          548,
+          185,
+          55,
+          -2
+        ],
+        [
+          539,
+          202,
+          55,
+          -15
+        ]
+      ]
+    },
+    "blight": {
+      "file": "pose-cast-decisive-2-b-light.a75cc3de.webp",
+      "anchors": [
+        [
+          563,
+          186,
+          51,
+          6
+        ],
+        [
+          548,
+          200,
+          51,
+          -2
+        ],
+        [
+          543,
+          216,
+          51,
+          -15
+        ]
+      ]
+    }
+  },
+  "belt-1": {
+    "ref": "pose-cast-belt-1-ref.663e327c.webp",
+    "aheavy": {
+      "file": "pose-cast-belt-1-a-heavy.2a878700.webp",
+      "anchors": [
+        [
+          150,
+          106,
+          55,
+          16
+        ],
+        [
+          128,
+          96,
+          55,
+          5
+        ],
+        [
+          119,
+          88,
+          55,
+          -2
+        ]
+      ]
+    },
+    "alight": {
+      "file": "pose-cast-belt-1-a-light.942f3121.webp",
+      "anchors": [
+        [
+          146,
+          108,
+          51,
+          14
+        ],
+        [
+          130,
+          97,
+          51,
+          4
+        ],
+        [
+          123,
+          93,
+          51,
+          -3
+        ]
+      ]
+    },
+    "bheavy": {
+      "file": "pose-cast-belt-1-b-heavy.96bf6f7a.webp",
+      "anchors": [
+        [
+          539,
+          220,
+          55,
+          -18
+        ],
+        [
+          548,
+          193,
+          55,
+          -3
+        ],
+        [
+          559,
+          176,
+          55,
+          6
+        ]
+      ]
+    },
+    "blight": {
+      "file": "pose-cast-belt-1-b-light.e6c18024.webp",
+      "anchors": [
+        [
+          541,
+          227,
+          51,
+          -17
+        ],
+        [
+          550,
+          201,
+          51,
+          -3
+        ],
+        [
+          559,
+          189,
+          51,
+          6
+        ]
+      ]
+    }
+  },
+  "belt-2": {
+    "ref": "pose-cast-belt-2-ref.fef064f9.webp",
+    "aheavy": {
+      "file": "pose-cast-belt-2-a-heavy.703fd074.webp",
+      "anchors": [
+        [
+          132,
+          92,
+          55,
+          0
+        ],
+        [
+          131,
+          126,
+          46,
+          0
+        ],
+        [
+          130,
+          126,
+          46,
+          -6
+        ]
+      ]
+    },
+    "alight": {
+      "file": "pose-cast-belt-2-a-light.c9cf0489.webp",
+      "anchors": [
+        [
+          130,
+          100,
+          51,
+          1
+        ],
+        [
+          132,
+          129,
+          46,
+          -2
+        ],
+        [
+          129,
+          128,
+          46,
+          -7
+        ]
+      ]
+    },
+    "bheavy": {
+      "file": "pose-cast-belt-2-b-heavy.bede78ad.webp",
+      "anchors": [
+        [
+          561,
+          170,
+          55,
+          6
+        ],
+        [
+          548,
+          185,
+          55,
+          -2
+        ],
+        [
+          539,
+          202,
+          55,
+          -15
+        ]
+      ]
+    },
+    "blight": {
+      "file": "pose-cast-belt-2-b-light.a75cc3de.webp",
+      "anchors": [
+        [
+          563,
+          186,
+          51,
+          6
+        ],
+        [
+          548,
+          200,
+          51,
+          -2
+        ],
+        [
+          543,
+          216,
+          51,
+          -15
+        ]
+      ]
+    }
+  },
+  "called_off-1": {
+    "ref": "pose-cast-called_off-1-ref.e134f1da.webp",
+    "aheavy": {
+      "file": "pose-cast-called_off-1-a-heavy.8f9075b1.webp",
+      "anchors": [
+        [
+          208,
+          123,
+          55,
+          13
+        ],
+        [
+          162,
+          105,
+          55,
+          6
+        ],
+        [
+          159,
+          94,
+          55,
+          2
+        ]
+      ]
+    },
+    "alight": {
+      "file": "pose-cast-called_off-1-a-light.d2f37248.webp",
+      "anchors": [
+        [
+          195,
+          125,
+          51,
+          14
+        ],
+        [
+          151,
+          104,
+          51,
+          6
+        ],
+        [
+          153,
+          101,
+          51,
+          2
+        ]
+      ]
+    },
+    "bheavy": {
+      "file": "pose-cast-called_off-1-b-heavy.f0ce4dee.webp",
+      "anchors": [
+        [
+          519,
+          120,
+          55,
+          -12
+        ],
+        [
+          556,
+          105,
+          55,
+          -3
+        ],
+        [
+          578,
+          93,
+          55,
+          5
+        ]
+      ]
+    },
+    "blight": {
+      "file": "pose-cast-called_off-1-b-light.c395648b.webp",
+      "anchors": [
+        [
+          533,
+          119,
+          51,
+          -9
+        ],
+        [
+          566,
+          100,
+          51,
+          -4
+        ],
+        [
+          591,
+          95,
+          51,
+          5
+        ]
+      ]
+    }
+  },
+  "called_off-2": {
+    "ref": "pose-cast-called_off-2-ref.7b605f1c.webp",
+    "aheavy": {
+      "file": "pose-cast-called_off-2-a-heavy.18557267.webp",
+      "anchors": [
+        [
+          140,
+          96,
+          55,
+          0
+        ],
+        [
+          135,
+          93,
+          55,
+          -4
+        ],
+        [
+          155,
+          112,
+          55,
+          14
+        ]
+      ]
+    },
+    "alight": {
+      "file": "pose-cast-called_off-2-a-light.0906e993.webp",
+      "anchors": [
+        [
+          141,
+          101,
+          51,
+          1
+        ],
+        [
+          138,
+          98,
+          51,
+          -5
+        ],
+        [
+          148,
+          113,
+          51,
+          13
+        ]
+      ]
+    },
+    "bheavy": {
+      "file": "pose-cast-called_off-2-b-heavy.af7bede3.webp",
+      "anchors": [
+        [
+          577,
+          92,
+          55,
+          4
+        ],
+        [
+          562,
+          105,
+          55,
+          -4
+        ],
+        [
+          548,
+          120,
+          55,
+          -17
+        ]
+      ]
+    },
+    "blight": {
+      "file": "pose-cast-called_off-2-b-light.55392d02.webp",
+      "anchors": [
+        [
+          583,
+          99,
+          51,
+          4
+        ],
+        [
+          567,
+          103,
+          51,
+          -4
+        ],
+        [
+          552,
+          121,
+          51,
+          -16
+        ]
+      ]
+    }
+  }
+}

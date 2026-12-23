@@ -10,6 +10,7 @@ import type { PictureCard } from '../cards';
 import type { Child } from '../dom';
 import type { View } from '../hub/facts';
 import type { WeekReport } from '../report';
+import type { MemoNight } from '../bookkeeper';
 
 export type FeudProgram = Parameters<typeof weeksToward>[0];
 export type CardsDecision = Extract<Decision, { kind: 'cards' }>;
@@ -80,6 +81,8 @@ export interface BoardPage extends FeudPage {
   helpCard(id: string, label: string, sections: readonly HelpSection[]): HTMLElement;
   readonly openDetails: Set<string>;
   booksTowns: string[] | null;
+  /** The visit a bookkeeper's memo opened the Books on. */
+  booksMemoNight: MemoNight | undefined;
   recordScope: 'season' | 'all';
   sceneSvg(draw: () => string, cls: string): HTMLElement;
   announce(text: string): void;
