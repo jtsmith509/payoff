@@ -32202,8 +32202,8 @@ async function webkitOffice(browser) {
           await takeRenewals(page);
           await page.click('#tv-decline');
           await page.click('#confirm-owner');
-          week--;
-          continue;
+          // The offer may be the target itself. Only retry a week that has not played.
+          if ((await saved(page)).world.week < week) { week--; continue; }
         }
         await inspect();
       }
@@ -32879,7 +32879,7 @@ async function webkitOffice(browser) {
   {
     const { ctx, page, errors } = await fresh(browser);
     await scratchRun(page, { seed: 1, level: 'standard' });
-    await playAheadTo(page, 'Week 12 ', '#recap');
+    await playAheadTo(page, null, '#recap-accept');
     await toWeek(page);
     await takeRenewals(page);
     await page.click('#tv-accept');
@@ -32890,6 +32890,8 @@ async function webkitOffice(browser) {
     await takeRenewals(page);
     await page.waitForSelector('#confirm-owner');
     const g = await saved(page), w = g.world, crane = 'C0026', sutter = 'C0004';
+    // The older desk is still used by every career begun before the offers (Q68).
+    delete w.tvRules;
     const who = [crane, sutter];
     g.plans = [{ id: 'promise', kind: 'clean-win', who: [crane], made: 4, until: 17 },
       { id: 'script-crane', kind: 'end', who, made: 4, until: 17 }];
@@ -32942,6 +32944,70 @@ async function webkitOffice(browser) {
         'Crane signs back, works the marked bout and keeps the clean-win promise without a release warning ' + JSON.stringify({ plans, warning, errors }));
     }
     await ctx.close();
+  }
+
+  // 1310. Arriving exactly on a date still says what the office left for the player.
+  {
+    const stops = [];
+    for (const week of [14, 40]) {
+      const { ctx, page, errors } = await fresh(browser, null, { touch: true });
+      if (week === 14) {
+        await page.click('#new-game');
+        await page.click('#scenario-channel-6');
+        await page.click('#start-scenario');
+        await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+        if (await page.$('#intro-close')) await page.click('#intro-close');
+      } else await scratchRun(page, { seed: 3 });
+      for (let i = 0; i < 10 && (await saved(page)).world.week + 1 < week; i++) await playAheadTo(page, `Week ${week} ·`, '#recap');
+      const stop = await page.textContent('#recap > .note');
+      const fits = await page.evaluate(() => window.innerWidth === 390 && document.body.scrollWidth <= window.innerWidth);
+      stops.push({ week: (await saved(page)).world.week + 1, stop, fits, errors });
+      await ctx.close();
+    }
+    check(stops[0].week === 14 && /first broadcast/.test(stops[0].stop) && stops[1].week === 40 && /December's budget/.test(stops[1].stop)
+      && stops.every((s) => s.fits && !s.errors.length), `Play ahead names the first broadcast and December’s budget on a phone (${JSON.stringify(stops)})`);
+  }
+  // 1311. A kept pick after a card change goes to the booker only if it no longer fits.
+  {
+    for (const reason of ['star', 'audience']) {
+      const { ctx, page, errors } = await fresh(browser, null, { touch: true });
+      await toBroadcast(page);
+      await page.click(`#air-pick-${reason}`);
+      await page.click('#broadcast-air');
+      await page.waitForSelector('#run-week');
+      await page.click('#revise-cards');
+      await page.waitForSelector('#approve-run:not([hidden])');
+      const main = await page.$$eval('button[id^="loop-C"][id$="-row"]', (bs) => `#${bs.find((b) => /^Main event/.test(b.textContent)).id.replace(/-row$/, '')}`);
+      await page.click(`${main}-change`);
+      await page.selectOption(`${main}-winner`, await page.$eval(`${main}-winner`, (e) => [...e.options].find((o) => o.value !== e.value).value));
+      await page.click('#play-ahead summary');
+      await page.selectOption('#play-target', '15');
+      await page.click('#play-keep');
+      await page.waitForSelector('#recap');
+      const g = await saved(page), notes = await page.$$eval('#recap td.note', (ns) => ns.map((n) => n.textContent));
+      const pick = g.world.tv.episodes.find((e) => e.week === 14)?.offer?.reason;
+      const notice = notes.some((n) => /booker picked/.test(n));
+      const onPaper = g.reports.at(-1)?.decisions?.some((d) => /booker picked/.test(d.text)) ?? false;
+      const stop = await page.textContent('#recap > .note');
+      await ctx.close();
+      check(g.world.week === 14 && pick && (reason === 'star' ? notice && onPaper : !notice && !onPaper && pick === reason)
+        && !errors.length, `The changed main event leaves the booker only the pick the card lost (${reason} to ${pick}, ${notes.join(' / ')}, ${stop})`);
+    }
+  }
+  // 1312. A new answer kept at the desk itself goes on air.
+  {
+    const { ctx, page, errors } = await fresh(browser, null, { touch: true });
+    await toBroadcast(page);
+    const pick = await page.$eval('.ad-offer:not(.on)', (o) => o.id.slice(4));
+    await page.click(`#air-pick-${pick}`);
+    await page.click('#play-ahead summary');
+    await page.selectOption('#play-target', '15');
+    await page.click('#play-keep');
+    await page.waitForSelector('#recap');
+    const g = await saved(page), text = await page.textContent('#recap');
+    await ctx.close();
+    check(g.world.week === 14 && g.world.tv.episodes.at(-1)?.offer?.reason === pick && !/booker picked/.test(text)
+      && !errors.length, `The owner's choice of ${pick} at the desk goes on the air unchanged (${text})`);
   }
 
   await browser.close();

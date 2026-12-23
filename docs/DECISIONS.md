@@ -6426,3 +6426,11 @@ A station review with no counting shows is an early look. In the deciding week t
 - Goals keeps its place after the last show. The story’s result replaces the countdown.
 - The call and Run Week read the approved signings before an old departure. The broadcast desk names a departed wrestler when the match marked this week can’t air. It still starts with the booker’s pick in that case.
 - *Checks.* Browser 1280–1283 cover two gains before the pause, Channel 6’s week 38 loss and six-figure gate at 320 px, both Road verdicts, a marked match with a missing wrestler and the same wrestler signed back. The Play ahead helpers recognize the new cash line.
+
+**I461 (2026-12-23). Play ahead and the promises on the air (Q76, joined to Version 306).** Engine 0.76.0 before release.
+
+- The first broadcast, the December budget and other dates due take precedence over the week picked in Play ahead. A pause on the way to a broadcast or budget also says so. The stop names the decision to revisit, the closing of a promotion or the ordinary arrival at the chosen week.
+- If the old broadcast pick fails on the replacement cards, Play ahead asks the booker for a new one. The paper and that week's recap say so. A fresh answer at the desk and a pick that still works stand.
+- The office holds a release of either wrestler promised for Saturday until the date passes. It reconsiders the roster next week. The names reach the office separately from the increase in tickets, so even a match seen free that wipes out the gain still has its two wrestlers. The player can release either one. Offers, prices, old careers and the save format stay the same.
+
+*Checks.* Browser 1310 reaches the first broadcast and budget exactly at 390 px. 1311 changes the winner under a kept match and an audience pick. 1312 keeps a fresh choice. `broadcast-saturday.test.ts` covers the pair, a prior free match that cancels the lift, an unrelated release and an expired date. `broadcast-owner.test.ts` plays the four early sales through the regular week. 975 checks portraits after reaching the offer exactly. 1283 accepts the station’s offer and checks the departed wrestler on the older desk. The report compares 20 first years with and without offers.

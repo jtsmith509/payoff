@@ -259,6 +259,8 @@ export interface OwnerView {
   readonly saturdayHouses?: readonly SaturdayHouse[];
   /** The share more who want in this week's big Saturday since a broadcast sold it (I439), if the two it named meet there. */
   readonly sold?: number;
+  /** The two promised for this Saturday, even if the crowd increase was offset by a free match (I461). */
+  readonly soldPair?: readonly [string, string];
 }
 
 const GRADES = ['physicality', 'storytelling', 'persona', 'face', 'heel'] as const;

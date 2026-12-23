@@ -315,7 +315,10 @@ export function ownerPolicy(view: OwnerView, c: Constants): OwnerDecisions {
   if (recent.length < 4) return { ticketPrice, ...saturday, release: null, hire: null };
   const buffer = bufferWeeks(view.archetype, c) * mean(recent.map(recurringOutflow));
   const eventBudget = eventBudgetPolicy(view, buffer, c);
-  const moves = rosterMoves(view, c, ticketPrice, recent, buffer);
+  // A Saturday promised on the air waits for its two names, even when seeing them free
+  // has offset the extra tickets. Reconsider the release after the date rather than cutting a substitute.
+  const proposed = rosterMoves(view, c, ticketPrice, recent, buffer);
+  const moves = proposed.release && view.soldPair?.includes(proposed.release) ? { ...proposed, release: null } : proposed;
   const raises = raisePolicy(view, ownerPayroll(view), moves.release, moves.hire);
   return { ...moves, ...saturday, ...(eventBudget ? { eventBudget } : {}), ...(raises.length ? { raises } : {}) };
 }

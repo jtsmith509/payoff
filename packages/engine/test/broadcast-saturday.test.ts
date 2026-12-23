@@ -117,6 +117,31 @@ describe('the Saturday it sold', () => {
     expect(r.world.promotion!.saturdayPrice ?? r.world.promotion!.ticketPrice).toBe(run(holding(sold), hooks).world.promotion!.saturdayPrice ?? r.world.promotion!.ticketPrice);
   });
 
+  it('the office waits until after Saturday to release a wrestler it sold the show on', () => {
+    const release = (w: World) => {
+      let pick: string | null = null;
+      run(w, { ownerDecisions: (i) => {
+        const d = DEFAULT_HOOKS.ownerDecisions(i);
+        pick = d.release;
+        return d;
+      } });
+      return pick;
+    };
+    const due = release(holding(sold));
+    expect(due).toBeTruthy();
+    const promise: AirWaiting = { ...waiting, pair: [due!, pair.find((id) => id !== due)!] };
+    expect(release(holding(sold, promise))).toBeNull();
+    const { tvRules: _offers, ...earlier } = sold;
+    expect(release(holding(earlier, promise))).toBe(due);
+    // Giving the match away can offset the whole lift. The promise still stands.
+    const free: AirWaiting = { ...promise, kind: 'given', lift: -0.1, from: SOLD - 1 };
+    expect(release(holding(sold, free, { ...promise, lift: 0.05 }))).toBeNull();
+    expect(release(holding(sold, free))).toBe(due);
+    const others = sold.promotion!.roster.filter((id) => id !== due && sold.wrestlers[id]!.status === 'active');
+    expect(release(holding(sold, { ...promise, pair: [others[0]!, others[1]!] }))).toBe(due);
+    expect(release(holding(sold, { ...promise, week: SATURDAY - 1 }))).toBe(due);
+  });
+
   it('the booker keeps the promise and the owner may break it', () => {
     // Every pair of rivals he could be asked to keep, whoever he'd have put on last.
     const plain = greedyBooker(bookerViewOf(holding(sold), C)!, C, { normal: () => 0, next: () => 0.5 } as never).big!;
