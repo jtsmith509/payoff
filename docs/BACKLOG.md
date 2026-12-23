@@ -1268,7 +1268,7 @@ Where each feature stands at Version 268:
 
 **Step 4 shipped** (2026-12-23, Version 277, I410): the rotate loop. A weeknight pairing that met last week rates 4% lower for each week in a row, to 12%. One that didn't meet rates 10% higher. The booker rests a feud on a promo when its repeat costs more than it builds. Card repeats fall from 70% to 43% (target about 40%). Main events fall from 94% to 76% against a target of about 50%: no setting reached it inside the Version 273 bands. See [step 4](SAMENESS-REPORT.md#step-4-the-rotate-loop).
 
-**Step 5 built** (2026-12-23, Version 278, I411): the night decides. One roll per match per town sets its length and its rating, No DQ and cage are gambles, and the booker says how a surprising match went. 72% of matches run within 3 minutes of the booking, 12% are 6 or more off, and 10% move half a star. The gap between a match's shortest and longest town is 6.7 minutes against a target of about 8. See [step 5](SAMENESS-REPORT.md#step-5-the-night-decides).
+**Step 5 shipped** (2026-12-23, Version 278, I411): the night decides. One roll per match per town sets its length and its rating, No DQ and cage are gambles, and the booker says how a surprising match went. 72% of matches run within 3 minutes of the booking, 12% are 6 or more off, and 10% move half a star. The gap between a match's shortest and longest town is 6.7 minutes against a target of about 8. See [step 5](SAMENESS-REPORT.md#step-5-the-night-decides).
 
 **Step 2 closed** (2026-12-23): nights with a long tail of ratings came with step 5, whose star targets are met. One match in 54 moves a full star.
 
