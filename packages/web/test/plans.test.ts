@@ -22,7 +22,7 @@ describe('planConflicts', () => {
 
   it('a feud kept going is flagged when a card ends it early, and the fix keeps it going', () => {
     const [c] = planConflicts([plan('keep', ['b', 'h'])], cards, 44, ctx);
-    expect(c?.text).toBe('The card ends B vs H now, before your plan\'s show.');
+    expect(c?.text).toBe('This ends it on Nov. 1. The plan keeps it going until Nov. 29.');
     const fx = fixed(c!.fix, cards);
     expect(fx.big!.matches[1]!.blowoff).toBe(false);
     expect(planConflicts([plan('keep', ['b', 'h'])], fx, 44, ctx)).toEqual([]);
@@ -31,7 +31,7 @@ describe('planConflicts', () => {
   });
 
   it('a feud to end at a show: early is flagged; at the show, not ending it is, with a fix to make it the blowoff', () => {
-    expect(planConflicts([plan('end', ['h', 'b'], 48)], cards, 44, ctx)[0]?.text).toMatch(/before your plan's show/);
+    expect(planConflicts([plan('end', ['h', 'b'], 48)], cards, 44, ctx)[0]?.text).toBe('This ends it on Nov. 1. The plan pays it off on Nov. 29.');
     const notEnding: WeekCards = { ...cards, big: card('big', [m('b1', 'e', 'f'), m('b2', 'h', 'b')]) };
     const [c] = planConflicts([plan('end', ['h', 'b'], 44)], notEnding, 44, ctx);
     expect(c?.text).toBe('H vs B is booked tonight but not as its blowoff.');
@@ -285,6 +285,33 @@ describe('feud scripts (D134 M2)', () => {
     expect(runs('draw', { finish: 'clean', minutes: 14 }).bout.minutes).toBe(20);
     expect(runs('draw', { finish: 'clean', minutes: 24, stip: 'falls', falls: '2-0' }).bout).toMatchObject({ falls: '1-1', minutes: 24 });
     expect(runs('clean', { finish: 'draw', minutes: 24, stip: 'falls', falls: '1-1' }).bout.falls).toBe('2-1');
+  });
+  it('warns about the dates when only the date is wrong and keeps the scripted result (I447)', async () => {
+    const { scriptConflicts, withScriptConflicts } = await import('../src/plans');
+    const end = { ...companion, until: 51 };
+    const booked = { ...cards(), big: card('big', [m('s', 'b', 'h', { plannedWinner: 'h', finish: 'dq', minutes: 19, blowoff: true })]) };
+    const script47 = script({ end: 51, beats: { 47: { winner: 'h', finish: 'dq' } } });
+    const conflicts = (cd: WeekCards) => withScriptConflicts(planConflicts([end], cd, 47, ctx), scriptConflicts([script47], [end], cd, 47, ctx));
+    const both = conflicts(booked);
+    expect(both).toHaveLength(1);
+    expect(both[0]?.fix?.label).toBe('Book it as scripted');
+    expect(both[0]?.text).toContain('This ends it on Nov. 22. The plan pays it off on Dec. 20.');
+    expect(both[0]?.alt?.label).toBe('Keep it going');
+    const dateOnly = fixed(both[0]?.alt, booked);
+    expect(dateOnly.loop).toEqual(booked.loop);
+    expect(conflicts(dateOnly)[0]?.fix?.label).toBe('Book it as scripted');
+    expect(conflicts(fixed(both[0]?.fix, booked))).toEqual([]);
+    const sat = { loop: card('loop', []), big: booked.big };
+    const early = conflicts(sat);
+    expect(early).toHaveLength(1);
+    expect(early[0]?.text).toContain('This ends it on Nov. 22. The plan pays it off on Dec. 20.');
+    expect(early[0]?.fix?.label).toBe('Keep it going');
+    const kept = fixed(early[0]!.fix, sat);
+    expect(kept.big!.matches[0]).toMatchObject({ plannedWinner: 'h', finish: 'dq', minutes: 19, blowoff: false });
+    expect(conflicts(kept)).toEqual([]);
+    const loserLeavesTown = { loop: sat.loop, big: card('big', [m('s', 'b', 'h', { blowoff: true, stip: 'llt' })]) };
+    const [warning] = planConflicts([end], loserLeavesTown, 47, ctx);
+    expect(fixed(warning?.fix, loserLeavesTown).big!.matches[0]!.stip).toBeUndefined();
   });
   it('a stray offers Re-plan from here, from the result booked (D209)', async () => {
     const { scriptConflicts } = await import('../src/plans');

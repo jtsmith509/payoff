@@ -282,7 +282,7 @@ button.tile-letter:hover { background: #ece4cf; }
   /* Spec Goals: at 360 × 800 the night line, the face-off and the first call's title clear the week button. The
      caption overlaps the foot of its portrait, as on the approved phone mock, and the chips run on one line. */
   .big-panel { min-height: 0; }
-  .home-road { flex: none; aspect-ratio: 2.65; min-height: 130px; }
+  .home-road { flex: none; width: 100%; aspect-ratio: 2.65; min-height: 130px; }
   .home-road svg { max-height: calc(100cqw / 2.65); }
   .big-panel:has(.home-road):has(.face-off) { --sign-width: 135px; }
   .big-panel:has(.home-road):has(.face-off) .big-night { letter-spacing: .04em; }
