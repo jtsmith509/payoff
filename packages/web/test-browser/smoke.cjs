@@ -28011,10 +28011,10 @@ async function roadSaturday(page) {
   {
     const { ctx, page, errors } = await fresh(browser);
     const r = await walkPaper(page, 1);
-    const [x] = r.crowd;
+    const at = r.crowd.findIndex(c => /Nobody can say why/.test(c.line)), x = r.crowd[at];
     const n = r.nights.find(n => n.day === x.day), m = n.matches.find(m => m.id === x.matchId);
-    const printed = await page.locator('.crowd-reaction').first().evaluate(el => [el.previousElementSibling.innerText, el.innerText]);
-    check([n.town, m.a, m.b].every(t => printed[0].includes(t)) && printed[1] === x.line && /Nobody can say why/.test(x.line) && !errors.length,
+    const printed = await page.locator('.crowd-reaction').nth(at).evaluate(el => [el.previousElementSibling.innerText, el.innerText]);
+    check([n.town, m.a, m.b].every(t => printed[0].includes(t)) && printed[1] === x.line && !errors.length,
       'The paper puts the true town and pairing over a candid reason');
     await ctx.close();
   }
@@ -28023,11 +28023,13 @@ async function roadSaturday(page) {
     const { ctx, page, errors } = await fresh(browser);
     const r = await walkPaper(page, 2);
     const lines = await page.$$eval('#results-screen .crowd-reaction', els => els.map(el => el.innerText));
-    const marks = Object.values((await saved(page)).world.wrestlers).reduce((n, w) => n + (w.crowd?.mark?.count ?? 0), 0);
-    check(marks > 3 && lines.length === 1 && lines[0] === r.crowd[0].line && r.crowd[0].day === 'Mon' &&
-      lines[0].startsWith('Nobody can say why, but Port Quinlan cheered Bob Tully. So did Fairview') &&
-      lines[0].split('Bob Tully').length === 2 && !errors.length,
-      'The first town tells the story and the rest share the line without repeating the name');
+    const x = r.crowd.find(c => /\. So did /.test(c.line));
+    const [, first, who, rest] = /^Nobody can say why, but (.+) (?:cheered|went quiet for) (.+)\. So did (.+)\.$/.exec(x?.line ?? '') ?? [];
+    const nights = r.nights.filter(n => n.matches.some(m => m.id === x?.matchId)), from = nights.findIndex(n => n.town === first);
+    const later = (rest ?? '').split(/, | and /);
+    check(lines.length === r.crowd.length && lines.includes(x?.line) && nights[from]?.day === x.day && later.every(t => nights.findIndex(n => n.town === t) > from) &&
+      x.line.split(who).length === 2 && !errors.length,
+      `The first town tells the story and the rest share the line without repeating the name (${JSON.stringify(lines)})`);
     await ctx.close();
   }
   // 689. The pairing over the line opens the right bout on a repeated loop.
@@ -28046,12 +28048,22 @@ async function roadSaturday(page) {
   // 690. Lately keeps the start of a run and the opponent in the upset.
   {
     const { ctx, page, errors } = await fresh(browser);
-    await walkPaper(page, 3);
+    await walkPaper(page, 5);
+    const { wrestlers } = (await saved(page)).world, billed = (w) => w.ringName ?? w.name;
+    const runs = Object.values(wrestlers).filter(w => w.crowd?.mark?.direction === 'hot').sort((a, b) => b.crowd.mark.count - a.crowd.mark.count);
+    const long = runs[0], upset = runs.find(w => w.crowd.mark.reason === 'upset');
     await walkRoster(page);
-    await page.raw.click('#roster-board-tr-C0029 button.name');
-    await page.raw.waitForSelector('#card-lately');
-    const line = await page.textContent('#card-lately');
-    check(/Lately.*Two big nights.*Week 3.*upset of Rocky Oakes/.test(line) && !errors.length, 'The Talent File dates the run and names the opening upset');
+    const lately = async (w) => {
+      await page.raw.click(`#roster-board-tr-${w?.id} button.name`);
+      await page.raw.waitForSelector('#card-lately');
+      const line = await page.textContent('#card-lately');
+      await page.keyboard.press('Escape');
+      return line;
+    };
+    const run = await lately(long), won = await lately(upset), { mark } = long.crowd;
+    check(mark.count > 1 && mark.first < mark.week && new RegExp(`Lately.*big nights.*Week ${mark.first}\\b`).test(run)
+      && new RegExp(`Lately.*big night.*Week ${upset.crowd.mark.first}\\b`).test(won) && won.includes(`upset of ${billed(wrestlers[upset.crowd.mark.opponent])}`) && !errors.length,
+      `The Talent File dates the run and names the opening upset (${JSON.stringify({ run, won })})`);
     await ctx.close();
   }
   // 691. The Roster marks active wrestlers beside the numeric power and leaves everyone else alone.
@@ -28059,9 +28071,11 @@ async function roadSaturday(page) {
     const { ctx, page, errors } = await fresh(browser);
     await walkPaper(page, 1);
     await walkRoster(page);
-    const marks = await page.$$eval('#roster-board td .power-mark', els => els.map(x => [x.closest('tr').id, x.parentElement.textContent, x.getAttribute('aria-label')]));
-    check(marks.length === 1 && marks[0][0].endsWith('C0009') && /\d+ ↑/.test(marks[0][1]) && /Hot/.test(marks[0][2]) && !errors.length,
-      'One hot run marks one Star Power cell, with an accessible name');
+    const marks = await page.$$eval('#roster-board td .power-mark', els => els.map(x => [x.closest('tr').id.replace('roster-board-tr-', ''), x.parentElement.textContent, x.getAttribute('aria-label')]));
+    const running = Object.values((await saved(page)).world.wrestlers).filter(w => w.crowd?.mark).map(w => [w.id, w.crowd.mark.direction]);
+    check(running.some(([, d]) => d === 'hot') && marks.length === running.length && running.every(([id, d]) => marks.some(([row, power, name]) => row === id
+      && (d === 'hot' ? /\d+ ↑/ : /\d+ ↓/).test(power) && (d === 'hot' ? /Hot/ : /Cold/).test(name))) && !errors.length,
+      `Each run marks its own Star Power cell and no other, with an accessible name (${JSON.stringify(marks)})`);
     await ctx.close();
   }
   // 692. A cold night leaves the matching down mark and a quiet night in the file.
@@ -28171,7 +28185,7 @@ async function roadSaturday(page) {
     await walkPaper(page, 1);
     await page.setViewportSize({ width: 390, height: 844 });
     const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
-    const paper = await fits() && await page.locator('.crowd-reaction').isVisible();
+    const paper = await fits() && await page.locator('.crowd-reaction').first().isVisible();
     await walkRoster(page);
     const row = '#roster-board-row-C0009';
     await page.raw.waitForSelector(row);
@@ -28545,6 +28559,27 @@ async function roadSaturday(page) {
     check(before.page <= 360 && after.page <= 360 && after.table <= Math.max(0, before.table) && after.line && after.line[0] >= 0 && after.line[1] <= 360 && !errors.length,
       `The line fits a phone's results (${JSON.stringify({ before, after, errors })})`);
     await ctx.close();
+  }
+  // 772. The booker's line on a falls match, on a phone held sideways (I411): the slip fills the column under the buttons, so
+  // the line once ran behind them. The falls week has no surprise of its own, so the line goes in as the show writes it.
+  {
+    const { ctx, page, errors } = await toFallsShow(browser, { viewport: { width: 844, height: 390 } });
+    await toLastBout(page);
+    await page.waitForSelector('#ms-slip', { timeout: 5000 });
+    await page.waitForFunction(() => (document.querySelector('#ms-result')?.textContent ?? '').trim().length > 0, null, { timeout: 60000 });
+    const box = await page.evaluate(() => {
+      const d = document.querySelector('#match-show'), r = (q) => d.querySelector(q).getBoundingClientRect();
+      const read = () => ({ note: d.querySelector('#ms-note') ? Math.round(r('#ms-note').bottom) : null, buttons: Math.round(r('.ms-bar').top), slip: Math.round(r('.ms-slip').top), picture: Math.round(r('#ms-canvas').width) });
+      const before = read();
+      d.setAttribute('data-notes', '');
+      const reserved = read(), n = document.createElement('span');
+      n.id = 'ms-note'; n.className = 'ms-note'; n.textContent = 'They had a hard act to follow and finished early.';
+      d.querySelector('#ms-result').append(n);
+      return { before, reserved, said: read() };
+    });
+    await ctx.close();
+    check(box.said.note <= box.said.buttons && box.reserved.slip === box.before.slip && box.said.picture === box.before.picture && !errors.length,
+      `On a sideways phone the booker's line stays clear of the buttons beside a falls slip (${JSON.stringify({ box, errors })})`);
   }
   await browser.close();
   server.close();

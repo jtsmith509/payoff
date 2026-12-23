@@ -1,6 +1,6 @@
 # Payoff M1a — calibration report
 
-Scenario `standard-1950s`, engine 0.72.0, ruleset formula-spec-0.3, constants `09e9f2f3dafbf3802dd9d063624c7593bbcbbd70dbe47de3ea1a165666e190e4`.
+Scenario `standard-1950s`, engine 0.73.0, ruleset formula-spec-0.3, constants `09e9f2f3dafbf3802dd9d063624c7593bbcbbd70dbe47de3ea1a165666e190e4`.
 100 seeds × 30 years on the real AI (owner pricing), 2699 territory-years; 20 fixed-price runs; controlled reruns on 100 seeds each. Fixed staff (spec §2.4).
 
 **Summary:** 21 measures meet their target, 2 miss, 11 are reported without a numeric target, 1 are unavailable (each with its reason). Meeting the targets is not part of M1a's definition of done (brief §10): this report is the starting point for tuning with the designer.
@@ -106,7 +106,7 @@ Each rerun changes the constants listed, on the same seeds, everything else equa
 
 ## Benchmark
 
-220 runs on 4 worker threads in 298 s wall time; median 6.31 s per 30-year world per worker, summary mode (Intel(R) Xeon(R) Processor @ 2.10GHz, 4 cores, Node v22.23.5). Target: 1–2 s per 30-year world (brief §7).
+220 runs on 4 worker threads in 453 s wall time; median 9.78 s per 30-year world per worker, summary mode (Intel(R) Xeon(R) Processor @ 2.60GHz, 4 cores, Node v22.23.5). Target: 1–2 s per 30-year world (brief §7).
 
 ## Version 271 (I404) · opening trade after the Star Power merge
 
@@ -119,3 +119,9 @@ The standard world has neither opening trades nor the Star Power walk. The [matc
 Engine 0.72.0 repeated the same 220 runs. Every measure matched 0.71.0 exactly. No constants were adjusted.
 
 The standard world doesn't take the rotate loop. [Step 4 of the sameness study](SAMENESS-REPORT.md#step-4-the-rotate-loop) measures it on new careers.
+
+## Version 278 (I411) · the night decides
+
+Engine 0.73.0 repeated the same 220 runs. Every measure matched 0.72.0 exactly. No constants were adjusted.
+
+The standard world doesn't take the night rules. [Step 5 of the sameness study](SAMENESS-REPORT.md#step-5-the-night-decides) measures them on new careers.
