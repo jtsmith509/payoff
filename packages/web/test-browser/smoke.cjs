@@ -32477,6 +32477,69 @@ async function webkitOffice(browser) {
     await ctx.close();
   }
 
+  // 1300. Damage one town, contract or feud. Keep the exact file and offer a working backup at phone width.
+  {
+    betaApi = { requests: [], me: { tester: null, assignments: [], replies: [], progress: [] } };
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
+    page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    const raw = fs.readFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'road-0.63.0.json'), 'utf8');
+    const backup = JSON.stringify({ id: 'backup-intact', kind: 'backup', name: 'Backup', savedAt: Date.now() }) + '\n' + raw;
+    await page.evaluate(text => localStorage.setItem('payoff-save-backup-intact', text), backup);
+    await page.click('#load-game');
+    const before = () => page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('payoff-save-')).sort()
+      .map(k => [k, localStorage.getItem(k)]));
+    const initial = await before();
+    for (const kind of ['town', 'deal', 'feud']) {
+      const data = JSON.parse(raw), w = data.world;
+      if (kind === 'town') w.towns[0] = null;
+      if (kind === 'deal') delete w.wrestlers[w.promotion.roster[0]].deal.guarantee;
+      if (kind === 'feud') w.relationships[0].b = 'unknown';
+      data.name = 'Bad ' + kind;
+      const original = JSON.stringify(data, null, 1) + '\n';
+      await page.setInputFiles('#import-file', { name: kind + '.json', mimeType: 'application/json', buffer: require('node:buffer').Buffer.from(original) });
+      await page.waitForFunction(k => document.getElementById('load-notice')?.textContent.includes('Bad ' + k), kind);
+      const canKeep = await page.isVisible('#export-rejected') && await page.isVisible('#review-backup');
+      let same = false;
+      if (canKeep) {
+        const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#export-rejected')]);
+        same = fs.readFileSync(await dl.path(), 'utf8') === original;
+        await page.click('#review-backup');
+      }
+      check(canKeep && same && /can't be imported/.test(await page.textContent('#load-notice'))
+        && await page.isVisible('#load-backup-intact') && JSON.stringify(await before()) === JSON.stringify(initial)
+        && await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth) && !errors.length,
+      'A broken ' + kind + ' leaves the original exportable and the backup usable');
+    }
+    await ctx.close();
+    betaApi = null;
+  }
+  // 1301. A damaged autosave and a named slot stay put and export byte for byte.
+  {
+    betaApi = { requests: [], me: { tester: null, assignments: [], replies: [], progress: [] } };
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
+    page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    const raw = fs.readFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'road-0.63.0.json'), 'utf8');
+    const data = JSON.parse(raw);
+    data.world.towns[2] = {};
+    const broken = JSON.stringify(data, null, 1);
+    const meta = (id, kind, text) => JSON.stringify({ id, kind, name: 'Copy', savedAt: Date.now() }) + '\n' + text;
+    const storage = { 'payoff-road-to-december': broken, 'payoff-save-slot-copy': meta('slot-copy', 'slot', broken),
+      'payoff-save-backup-good': meta('backup-good', 'backup', raw) };
+    await page.evaluate(entries => { for (const [k, v] of Object.entries(entries)) localStorage.setItem(k, v); }, storage);
+    await page.reload();
+    await page.click('#load-game');
+    for (const id of ['auto', 'slot-copy']) {
+      await page.click('#pick-' + id);
+      const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#export-' + id)]);
+      check(fs.readFileSync(await dl.path(), 'utf8') === broken && !await page.isVisible('#load-' + id)
+        && await page.isVisible('#pick-backup-good') && /damaged/i.test(await page.textContent('.sp-status'))
+        && await page.evaluate(entries => Object.entries(entries).every(([k, v]) => localStorage.getItem(k) === v), storage) && !errors.length,
+      'Load Game preserves the damaged ' + id + ' beside its backup');
+    }
+    await ctx.close();
+    betaApi = null;
+  }
+
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }
