@@ -31267,7 +31267,6 @@ async function webkitOffice(browser) {
       '1180. The letterhead names the bookkeeper and the one folded memo shows the larger shortfall ' + JSON.stringify({ clerk, folded }));
     if (folded.count) {
       await page.raw.click(paper + ' summary');
-      const text = await page.textContent(paper);
       const fits = [];
       for (const [width, height] of [[320, 568], [390, 844], [430, 932], [1280, 800]]) {
         await page.setViewportSize({ width, height });
@@ -31280,6 +31279,7 @@ async function webkitOffice(browser) {
         }, paper);
         if (!ok) fits.push(width);
       }
+      const text = await page.textContent(paper);
       await page.raw.click(paper + ' button');
       await page.raw.waitForSelector('#books-visits-title:focus');
       const visit = await page.evaluate(() => [...document.querySelectorAll('#books-visits .town-row')].map(r => r.querySelector('.when button')?.id));

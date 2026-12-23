@@ -18308,10 +18308,11 @@ function townLines(r: WeekReport, id: string): HTMLElement | null {
 function gateMemo(week: number, memo: OfficeMemo, prefix: string): HTMLElement {
   const n = memo.night, clerk = bookkeeper(game!.scenario.seed);
   const id = `${prefix}-memo-${week}`;
-  return h('details', { class: 'paper paper-memo gate-memo', id, open: unfoldedMemo === id, ontoggle: (e: Event) => {
-    unfoldedMemo = (e.target as HTMLDetailsElement).open ? id : '';
-  } },
-    h('summary', {},
+  // Record the click before the native toggle. Rotating a phone can redraw the paper before its toggle event.
+  return h('details', { class: 'paper paper-memo gate-memo', id, open: unfoldedMemo === id },
+    h('summary', { onclick: (e: Event) => {
+      unfoldedMemo = (e.currentTarget as HTMLElement).closest('details')!.open ? '' : id;
+    } },
       h('span', { class: 'gm-heading' }, 'Bookkeeper’s memo', h('span', {}, nightLabel(week, n.day as Weekday))),
       h('b', {}, n.town), ' ', h('u', {}, memoFigure(memo))),
     h('div', { class: 'gm-body' },
