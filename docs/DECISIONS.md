@@ -5995,6 +5995,12 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 - *The paper.* Rest the last two towns where possible. Keep the sellout, standout main event and attendance order. Describe an ordinary night by the crowd, place and day alone. Print the least recently used true wording, counting the two identical clean headlines as one, and allow the repeated ending only every third story.
 - *Checks.* Profile and Courier tests, browser checks 830 and 831, a Version 278 save, 60 opening pools and 20 booker-run years. The worst share for one town in a year fell to 35%. The short lists still share individual sentences.
 
+**I413 (2026-12-23). The Television Bids screen leaves the page file (Version 280).** A move only. BACKLOG and save data unchanged.
+
+- *The boundary.* `screens/television-bids.ts` takes one typed object before boot. Getters read the current career, screen, storage warning and way out of the finale. Page helpers keep their names. The module never imports the page.
+- *Where to stop.* The page gained 1,948 bytes. A trial including the Show File went over the 2 KB allowance. The remaining four sections stay in place. The page file fell from 18,859 to 18,322 lines.
+- *Checks.* On territory 2 the bids screen matched at 390 and 1280 pixels. Checks 132, 133 and 136–138 cover the Office, three endings and earlier saves. The browser suite is unchanged.
+
 **I412 (2026-12-23). A warning for a packed card and the remaining fixes from Versions 274–278 (Version 279).** BACKLOG 123 and 127. Page and read-only forecast. No change to match results, constants, engine version or saves.
 
 - *The clock.* Easy and Normal warn beside the time when the undercard has at least a one-in-five chance of leaving the main event six minutes short, or as short as the rules allow on a shorter booking. The clock counts promos, fixed draws and the wider swing for falls. It combines the rounded lengths from both spreads on an average night, without drawing from the game. The warning never holds Run week. The booker reached it in 35 of 1,040 weeks. All 1,280 cards filled with four long matches reached it.
