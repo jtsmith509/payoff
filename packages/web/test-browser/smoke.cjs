@@ -4952,6 +4952,7 @@ async function webkitOffice(browser) {
     await page.click('#load-game');
     await page.waitForSelector('#slot-list');
     const yearOne = await pickSave(page, /Year one done/);
+    const pendingLine = await page.textContent(`#slot-${yearOne} .save-week`);
     const pendingRow = (await page.textContent(`#slot-${yearOne}`)).replace(/\s+/g, ' ');
     const exportId = `export-${yearOne}`;
     const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#' + exportId)]);
@@ -4980,7 +4981,7 @@ async function webkitOffice(browser) {
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const y2 = await page.textContent('.tb-when');
     const s2 = await saved(page);
-    check(reviewHome && /Imported/.test(imported) && /Week 52, 1952\s*1952 review pending/.test(pendingRow) && /Difficulty\s*Veteran level/.test(pendingRow) && /^payoff-year-one-done-.+-week-52\.json$/.test(fileName) && packedSlots >= 2 && /Week\s*1\s*(Dec\.|Jan\.) \d+/.test(y2) && s2.world.week === 52 && s2.lastReviewedYear === 1 && s2.reviews.length === 1 && s2.drafted.picks.length === 14
+    check(reviewHome && /Imported/.test(imported) && /Week 52, 1952 · 1952 review pending$/.test(pendingLine) && /Difficulty\s*Veteran level/.test(pendingRow) && /^payoff-year-one-done-.+-week-52\.json$/.test(fileName) && packedSlots >= 2 && /Week\s*1\s*(Dec\.|Jan\.) \d+/.test(y2) && s2.world.week === 52 && s2.lastReviewedYear === 1 && s2.reviews.length === 1 && s2.drafted.picks.length === 14
       && s2.reports.filter((r) => r.packed === 1).length === 44 && errors.length === 0,
       `the review survives a reload, Save As, export and import; On to the new year from the Feuds leads Home to year 2's week 1 (${fileName}; ${s2.reports.length} weeks kept, 44 packed; away ${JSON.stringify(awayWb)}, home ${reviewHome})`);
     // the save list names the year; a rebuild by replay crosses the year's end and keeps the review read
