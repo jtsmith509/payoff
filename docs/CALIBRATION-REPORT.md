@@ -1,6 +1,6 @@
 # Payoff M1a — calibration report
 
-Scenario `standard-1950s`, engine 0.74.0, ruleset formula-spec-0.3, constants `09e9f2f3dafbf3802dd9d063624c7593bbcbbd70dbe47de3ea1a165666e190e4`.
+Scenario `standard-1950s`, engine 0.75.0, ruleset formula-spec-0.3, constants `09e9f2f3dafbf3802dd9d063624c7593bbcbbd70dbe47de3ea1a165666e190e4`.
 100 seeds × 30 years on the real AI (owner pricing), 2699 territory-years; 20 fixed-price runs; controlled reruns on 100 seeds each. Fixed staff (spec §2.4).
 
 **Summary:** 21 measures meet their target, 2 miss, 11 are reported without a numeric target, 1 are unavailable (each with its reason). Meeting the targets is not part of M1a's definition of done (brief §10): this report is the starting point for tuning with the designer.
@@ -84,7 +84,7 @@ Each rerun changes the constants listed, on the same seeds, everything else equa
 ## Supporting series
 
 - **profitByYear:** `[{"year":1,"median":43683.1},{"year":2,"median":75758.61},{"year":3,"median":61990.09},{"year":5,"median":44058.28},{"year":10,"median":37672.03},{"year":20,"median":58577.56},{"year":30,"median":52923.91}]`
-- **announcerByYear:** `[{"year":1,"median":5416.555904048502},{"year":2,"median":4797.32564726326},{"year":3,"median":4343.04777906629},{"year":5,"median":4176.523901353823},{"year":10,"median":4122.027163045063},{"year":20,"median":4593.4435412532475},{"year":30,"median":4572.551418085971}]`
+- **announcerByYear:** `[{"year":1,"median":5416.555904048502},{"year":2,"median":4797.32564726326},{"year":3,"median":4343.04777906629},{"year":5,"median":4176.523901353823},{"year":10,"median":4122.027163045063},{"year":20,"median":4593.443541253247},{"year":30,"median":4572.551418085971}]`
 - **prestigeByYear:** `[{"year":1,"median":734.6227936458228},{"year":2,"median":1249.4175232223408},{"year":3,"median":1657.3395174459795},{"year":5,"median":2219.20351455696},{"year":10,"median":2908.9220687161587},{"year":20,"median":3694.873116794492},{"year":30,"median":3847.085491235511}]`
 - **doBusinessMedianByYear:** `[{"year":1,"median":76.36894916346976},{"year":5,"median":85.4030457801738},{"year":10,"median":86.61810067868285},{"year":20,"median":89.92477321737093},{"year":30,"median":90.13357499952177}]`
 - **loyaltyByYear:** `[{"year":1,"median":36.339026115072826,"p10":23.932420509827264},{"year":5,"median":36.485765680208644,"p10":23.508753343298956},{"year":10,"median":39.28748887503752,"p10":24.094118590684825},{"year":20,"median":40.71556162577295,"p10":26.432870284545356},{"year":30,"median":41.16984149828069,"p10":25.626616462759518}]`
@@ -94,7 +94,7 @@ Each rerun changes the constants listed, on the same seeds, everything else equa
 - **rosterStorytellingByYear:** `[{"year":1,"median":46.00683524547419},{"year":2,"median":41.46721595507937},{"year":3,"median":37.05107895287456},{"year":5,"median":30.660341531460098},{"year":10,"median":27.463019257196425},{"year":20,"median":29.60120628841203},{"year":30,"median":29.017898701438167}]`
 - **rosterPersonaByYear:** `[{"year":1,"median":51.16240651348507},{"year":2,"median":48.76540690326509},{"year":3,"median":47.80252929488877},{"year":5,"median":47.647537275610645},{"year":10,"median":48.367202187136975},{"year":20,"median":52.4284867946737},{"year":30,"median":52.38436324968494}]`
 - **rosterCareerMatchesByYear:** `[{"year":1,"median":2789},{"year":2,"median":2450},{"year":3,"median":2030},{"year":5,"median":707},{"year":10,"median":853},{"year":20,"median":1055},{"year":30,"median":991}]`
-- **buzzByYear:** `[{"year":1,"median":0.035264699745074},{"year":2,"median":0.005106850321300751},{"year":3,"median":-0.005534346037839302},{"year":5,"median":-0.02195696865656669},{"year":10,"median":-0.020727213565106716},{"year":20,"median":0.005376521936670256},{"year":30,"median":0.003454891110591729}]`
+- **buzzByYear:** `[{"year":1,"median":0.035264699745074},{"year":2,"median":0.005106850321300751},{"year":3,"median":-0.005534346037839302},{"year":5,"median":-0.021956968656566687},{"year":10,"median":-0.020727213565106716},{"year":20,"median":0.005376521936670256},{"year":30,"median":0.003454891110591729}]`
 - **popularityByYear:** `[{"year":1,"median":51.6297784900072},{"year":2,"median":51.05709812506769},{"year":3,"median":50.344682916369926},{"year":5,"median":48.76075254547513},{"year":10,"median":48.38958044550743},{"year":20,"median":49.69762271568236},{"year":30,"median":49.400961443345764}]`
 - **finishShares:** `{"clean":0.5890769380740675,"dirty":0.34138242259319057,"dq":0.06940363183831079,"no_contest":0.00013700749443119095}`
 - **fiveStarsByKind:** `{"loop":17,"big":2,"tentpole":128}`
@@ -106,7 +106,7 @@ Each rerun changes the constants listed, on the same seeds, everything else equa
 
 ## Benchmark
 
-220 runs on 2 worker threads in 585 s wall time; median 5.87 s per 30-year world per worker, summary mode (Intel(R) Xeon(R) Processor @ 2.60GHz, 4 cores, Node v22.23.5). Target: 1–2 s per 30-year world (brief §7).
+220 runs on 4 worker threads in 418 s wall time; median 4.54 s per 30-year world per worker, summary mode (Apple A18 Pro, 6 cores, Node v22.23.5). Target: 1–2 s per 30-year world (brief §7).
 
 ## Version 271 (I404) · opening trade after the Star Power merge
 
@@ -131,3 +131,11 @@ The standard world doesn't take the night rules. [Step 5 of the sameness study](
 Engine 0.74.0 repeated the same 220 runs. Every measure matched 0.73.0 exactly. No constants were adjusted.
 
 The standard world doesn't take the town rules. [The report on them](TOWN-TASTES-REPORT.md) measures them on new careers.
+
+## Version 295 (I428) · the living market
+
+Engine 0.75.0 repeated the 220 runs on the same seeds. All 35 measures, their counts and the nine controlled comparisons match the 0.74.0 tables exactly. The two misses remain launch occupancy at 80.2% and double-crosses at 0.203 per territory-year. No constants changed.
+
+Two medians in the supporting series differ by one floating-point step each, the announcer in year 20 and buzz in year 5. The earlier report ran on Intel and this one on Apple silicon.
+
+The standard worlds run without the market and the new draw. The [market report](MARKET-REPORT.md) covers new Promotion Mode careers.
