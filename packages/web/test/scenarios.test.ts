@@ -522,6 +522,19 @@ describe('New Game, copy release 2', () => {
   });
 });
 
+describe('I410 · the rotate loop on a new career', () => {
+  it('opts in both new drafts and leaves old drafts and all storylines alone', () => {
+    for (const def of [PROMOTION, SANDBOX]) {
+      const { world, drafted } = def.start(2, C, undefined, NEW_GAME);
+      expect(world.repeatRules).toBe('rotate-v1');
+      expect(def.start(2, C, { drafted }).world).not.toHaveProperty('repeatRules');
+    }
+    for (const def of [ROAD, FIRST, CHANNEL6, VACANT, SATURDAYS, BIDS]) {
+      expect(def.start(2, C, undefined, NEW_GAME).world).not.toHaveProperty('repeatRules');
+    }
+  });
+});
+
 describe('I406 · the crowd on a new career', () => {
   it('opts in both new drafts and leaves old drafts and all storylines alone', () => {
     for (const def of [PROMOTION, SANDBOX]) {

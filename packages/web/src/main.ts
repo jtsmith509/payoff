@@ -32,6 +32,8 @@ import { seasonHead } from './season-head';
 import { cashProgress, goalLabels, goalState, roadEvidence, type GoalState } from './campaign-goals';
 import { blockedStarts, blockedWords, bookedDeclarations, classicField, classicNotice, startedThisWeek, endedPairs, feudBlockers, feudDeskCards, feudOrigin, feudsEmpty, foldLines, labelsOf, needsEveryWeek, offScriptWeek, startCandidates, statusWords, type FeudDesk, type FeudOrigin } from './feud-table';
 import type { FeudEndReason } from '@payoff/engine';
+import { blowoffReady, matchesNeeded, repeatFor, weeksToward } from '@payoff/engine';
+import { freshNote, matchesShort, repeatNote, withRepeat } from './repeat-words';
 import { FIT_WORD, deskCards, premiseOpened, markWords, openingWords, optionMark, premiseFor, premiseGuide, premiseReads, premiseTaglines } from './premise';
 import { boutRepeat, repeatAdvice } from './towns';
 import { fitLine, fitOf, fitWords } from './fit';
@@ -464,7 +466,7 @@ function scriptedProposal(d: CardsDecision): WeekCards | null {
   if (!beats.length) return null;
   // A blowoff needs a running feud built BLOWOFF_MIN_WEEKS before this week, as the engine checks it; a script that slipped
   // books the pair as an ordinary bout instead, keeping the feud alive, and the plan check offers to reschedule (D135 H).
-  const built = (a: string, b: string) => d.view.pairs.get(pairKey(a, b))?.program?.weeks ?? 0;
+  const ready = (a: string, b: string) => feudReady(d.view.pairs.get(pairKey(a, b))?.program);
   let out: WeekCards = d.proposal, changed = false;
   for (const which of ['big', 'loop'] as const) {
     const base = which === 'loop' ? d.proposal.loop : d.proposal.big;
@@ -480,7 +482,7 @@ function scriptedProposal(d: CardsDecision): WeekCards | null {
       if (k < 0 || slots[k]) k = slots.findIndex((x) => x === null);
       if (k < 0) continue;
       const f = forecastBout(d, base.kind, script.who, k, n, 20);
-      const ends = blowoff && built(script.who[0], script.who[1]) >= C.BLOWOFF_MIN_WEEKS;
+      const ends = blowoff && ready(script.who[0], script.who[1]);
       const minutes = Math.max(f?.recommended ?? 12, beat.finish === 'draw' ? DRAW_MIN_MINUTES : 0);
       slots[k] = { wrestlers: script.who, plannedWinner: beat.winner, finish: beat.finish, minutes, minutesBy: 'booker', blowoff: ends && beat.finish !== 'draw', blowoffBy: 'owner', locked: true };
     }
@@ -642,6 +644,15 @@ function starRangeShort(f: BoutForecast): string {
 function bookerWords(f: BoutForecast): string {
   return f.stars.mid >= 3.25 ? 'he likes this one a lot' : f.stars.mid >= 2.5 ? 'he thinks it can work' : f.stars.mid >= 1.75 ? 'he calls it an ordinary bout' : 'he isn\'t sold on it';
 }
+/** A running feud's build, as the world and the booker's view both keep it. */
+type FeudProgram = Parameters<typeof weeksToward>[0];
+/** Whether a feud can be blown off now: its weeks, and under the rotate rules its weeknight matches (I410), as the engine checks it. */
+const feudReady = (p: FeudProgram): boolean => blowoffReady(p ?? null, game?.world.repeatRules, C);
+/** A feud's weeks toward a blowoff, held back by the weeknight matches it owes: booked every week, it gains one of each. */
+const towardBlowoff = (p: FeudProgram): number => weeksToward(p, game?.world.repeatRules, C);
+const matchesOwed = (p: FeudProgram): number => matchesNeeded(p, game?.world.repeatRules);
+const programNow = (a: string, b: string): FeudProgram => game?.world.relationships.find((r) => pairKey(r.a, r.b) === pairKey(a, b))?.program;
+const towardOf = (a: string, b: string): number => towardBlowoff(programNow(a, b));
 /**
  * The booker's forecast for the bout in top-down slot `t` of a card of `size` (D125 E2, D126 F4): this week's production
  * dial, the card's production and hype shares, and the tentpole's occasion lift, as the match will have them.
@@ -2035,12 +2046,12 @@ function rebuildSave(raw: Record<string, unknown>): (Save & { dropped?: Dropped 
     // Its promo rules (D211), likewise.
     const promos = !!(raw.world as { promos?: unknown }).promos;
     // Its promo ends (D218), likewise.
-    const starPowerRules = (raw.world as World).starPowerRules;
+    const { starPowerRules, repeatRules } = raw.world as World;
     const promoEnds = !!(raw.world as { promoEnds?: unknown }).promoEnds;
     const style = styleChoiceOf(raw.world as World);
     // Road's opening (D164): the run's own, so the rebuilt roster is the one its decisions were made on; none is opening 1.
     const opening = (raw.scenario as { opening?: unknown } | undefined)?.opening;
-    const { world, scenario, drafted } = def.start(w.identity.seed, C, { drafted: raw.drafted as Drafted | undefined }, { ...(economy ? { economy: economy as Economy } : {}), opening: typeof opening === 'number' ? opening : 1, tvOffers: !!(raw.world as { tvMarket?: unknown }).tvMarket, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}), ...(styleFit ? { styleFit } : {}), ...(settledMemory ? { settledMemory } : {}), ...(moves ? { moves } : {}), ...(halls ? { halls } : {}), ...(admission ? { admission } : {}), ...(finishes ? { finishes } : {}), ...(feuds ? { feuds } : {}), ...(promos ? { promos } : {}), ...(promoEnds ? { promoEnds } : {}), ...(starPowerRules ? { starPowerRules } : {}) });
+    const { world, scenario, drafted } = def.start(w.identity.seed, C, { drafted: raw.drafted as Drafted | undefined }, { ...(economy ? { economy: economy as Economy } : {}), opening: typeof opening === 'number' ? opening : 1, tvOffers: !!(raw.world as { tvMarket?: unknown }).tvMarket, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}), ...(styleFit ? { styleFit } : {}), ...(settledMemory ? { settledMemory } : {}), ...(moves ? { moves } : {}), ...(halls ? { halls } : {}), ...(admission ? { admission } : {}), ...(finishes ? { finishes } : {}), ...(feuds ? { feuds } : {}), ...(promos ? { promos } : {}), ...(promoEnds ? { promoEnds } : {}), ...(starPowerRules ? { starPowerRules } : {}), ...(repeatRules ? { repeatRules } : {}) });
     const difficulty: Difficulty = raw.difficulty === 'easy' || raw.difficulty === 'hard' ? raw.difficulty : 'standard';
     const plans = validPlans(raw.plans) ? raw.plans.map(({ result: _r, ...p }) => p) : [];
     const scripts = validScripts(raw.scripts) ? raw.scripts : [];
@@ -2305,8 +2316,8 @@ const thinTowns = (r: WeekReport): string[] => [...new Set(r.nights.filter((n) =
  * A run's own rules, as a choice to inherit (D160, D158): its pay rules (null: the legacy economy) and its style (null:
  * the legacy booker).
  */
-interface RunRules { careerRecord?: Drafted['careerRecord']; economy: Economy | null; style: StyleChoice | null; /** The premise rules (D178). */ premises: boolean; /** The Presence rules (D178 slice 2). */ presence: boolean; /** The town rules (D182 release 2). */ townMemory: boolean; /** The style rules for the ring (D182 release 3). */ styleFit: boolean; /** The settled rules (D187), with the run's tuning. */ settledMemory: boolean | SettledTune; /** The move rules (D196). */ moves: boolean; /** The hall rules (D198), at the run's rate. */ halls: true | HallRate | null; /** The admission rules (D199). */ admission: boolean; /** The finishes rules (D207). */ finishes: boolean; /** The feud rules (D209). */ feuds: boolean; /** The promo rules (D211). */ promos: boolean; /** The promo ends (D218). */ promoEnds: boolean; starPowerRules?: World['starPowerRules'] }
-const rulesOf = (w: Partial<Pick<World, 'career' | 'economy' | 'style' | 'promotion' | 'premises' | 'presence' | 'townMemory' | 'styleFit' | 'settledMemory' | 'moves' | 'halls' | 'admission' | 'finishes' | 'feuds' | 'promos' | 'promoEnds' | 'starPowerRules'>> | null | undefined, drafted?: Drafted): RunRules => ({ careerRecord: savedCareer(drafted) ?? w?.career, economy: w?.economy ?? null, style: styleChoiceOf(w as World | undefined), premises: !!w?.premises, presence: !!w?.presence, townMemory: !!w?.townMemory, styleFit: !!w?.styleFit, settledMemory: settledTuneOf(w?.settledMemory) ?? false, moves: !!w?.moves, halls: hallRateOf(w?.halls), admission: !!w?.admission, finishes: !!w?.finishes, feuds: !!w?.feuds, promos: !!w?.promos, promoEnds: !!w?.promoEnds, ...(w?.starPowerRules ? { starPowerRules: w.starPowerRules } : {}) });
+interface RunRules { careerRecord?: Drafted['careerRecord']; economy: Economy | null; style: StyleChoice | null; /** The premise rules (D178). */ premises: boolean; /** The Presence rules (D178 slice 2). */ presence: boolean; /** The town rules (D182 release 2). */ townMemory: boolean; /** The style rules for the ring (D182 release 3). */ styleFit: boolean; /** The settled rules (D187), with the run's tuning. */ settledMemory: boolean | SettledTune; /** The move rules (D196). */ moves: boolean; /** The hall rules (D198), at the run's rate. */ halls: true | HallRate | null; /** The admission rules (D199). */ admission: boolean; /** The finishes rules (D207). */ finishes: boolean; /** The feud rules (D209). */ feuds: boolean; /** The promo rules (D211). */ promos: boolean; /** The promo ends (D218). */ promoEnds: boolean; starPowerRules?: World['starPowerRules']; /** The rotate loop (I410). */ repeatRules?: World['repeatRules'] }
+const rulesOf = (w: Partial<Pick<World, 'career' | 'economy' | 'style' | 'promotion' | 'premises' | 'presence' | 'townMemory' | 'styleFit' | 'settledMemory' | 'moves' | 'halls' | 'admission' | 'finishes' | 'feuds' | 'promos' | 'promoEnds' | 'starPowerRules' | 'repeatRules'>> | null | undefined, drafted?: Drafted): RunRules => ({ careerRecord: savedCareer(drafted) ?? w?.career, economy: w?.economy ?? null, style: styleChoiceOf(w as World | undefined), premises: !!w?.premises, presence: !!w?.presence, townMemory: !!w?.townMemory, styleFit: !!w?.styleFit, settledMemory: settledTuneOf(w?.settledMemory) ?? false, moves: !!w?.moves, halls: hallRateOf(w?.halls), admission: !!w?.admission, finishes: !!w?.finishes, feuds: !!w?.feuds, promos: !!w?.promos, promoEnds: !!w?.promoEnds, ...(w?.starPowerRules ? { starPowerRules: w.starPowerRules } : {}), ...(w?.repeatRules ? { repeatRules: w.repeatRules } : {}) });
 /** The draft keeps the rules in force when it opened, including the pay rules on an older unfinished draft.
  * A restart or replay takes the original run's rules instead. Moves stay parked (D203). */
 function openingRules(def: ScenarioDef, oldDraft = false): RunRules {
@@ -2316,7 +2327,7 @@ function openingRules(def: ScenarioDef, oldDraft = false): RunRules {
     premises: STYLE_ON, presence: STYLE_ON, townMemory: STYLE_ON, styleFit: STYLE_ON, settledMemory: STYLE_ON,
     moves: false, halls: STYLE_ON ? true : null, admission: STYLE_ON, finishes: STYLE_ON, feuds: STYLE_ON,
     promos: STYLE_ON, promoEnds: STYLE_ON,
-    ...(def.drafts && !oldDraft && STYLE_ON ? { starPowerRules: 'walk-v1' as const } : {}),
+    ...(def.drafts && !oldDraft && STYLE_ON ? { starPowerRules: 'walk-v1' as const, repeatRules: 'rotate-v1' as const } : {}),
   };
 }
 
@@ -2352,8 +2363,8 @@ function newGame(seed: number, drafted?: Drafted, inherit?: RunRules, started?: 
     try {
       const def = scenarioDef(setup.scenarioId) ?? ROAD;
       if (testId === null) { if (def === PROMOTION) { promoId = newPromotionId(); usePromotion(promoId); } else useStory(); }
-      const { economy, style, premises, presence, townMemory, styleFit, settledMemory, moves, halls, admission, finishes, feuds, promos, promoEnds, starPowerRules } = inherit ?? openingRules(def);
-      const { world, scenario, drafted } = def.start(seed, C, drafted0 ? { drafted: drafted0 } : undefined, { ...(economy ? { economy } : {}), ...(def === ROAD && OPENING_DEV !== null ? { opening: OPENING_DEV } : {}), ...(def === PROMOTION ? { career: earnedFeatures(winsNow()) } : {}), tvOffers: true, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}), ...(styleFit ? { styleFit } : {}), ...(settledMemory ? { settledMemory } : {}), ...(moves ? { moves } : {}), ...(halls ? { halls } : {}), ...(admission ? { admission } : {}), ...(finishes ? { finishes } : {}), ...(feuds ? { feuds } : {}), ...(promos ? { promos } : {}), ...(promoEnds ? { promoEnds } : {}), ...(starPowerRules ? { starPowerRules } : {}) });
+      const { economy, style, premises, presence, townMemory, styleFit, settledMemory, moves, halls, admission, finishes, feuds, promos, promoEnds, starPowerRules, repeatRules } = inherit ?? openingRules(def);
+      const { world, scenario, drafted } = def.start(seed, C, drafted0 ? { drafted: drafted0 } : undefined, { ...(economy ? { economy } : {}), ...(def === ROAD && OPENING_DEV !== null ? { opening: OPENING_DEV } : {}), ...(def === PROMOTION ? { career: earnedFeatures(winsNow()) } : {}), tvOffers: true, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}), ...(styleFit ? { styleFit } : {}), ...(settledMemory ? { settledMemory } : {}), ...(moves ? { moves } : {}), ...(halls ? { halls } : {}), ...(admission ? { admission } : {}), ...(finishes ? { finishes } : {}), ...(feuds ? { feuds } : {}), ...(promos ? { promos } : {}), ...(promoEnds ? { promoEnds } : {}), ...(starPowerRules ? { starPowerRules } : {}), ...(repeatRules ? { repeatRules } : {}) });
       // The game being replaced is kept as a backup first; if it can't be, nothing is replaced (Codex, I141).
       const old = promoId ? null : readAuto();
       const kept = old ? backUp(old, heldBackups) : null;
@@ -2577,8 +2588,8 @@ function callLeadOf(call: CallRecord, rep: WeekReport, world: World, used: WeekA
   }
   // The headliner plan's next milestone: its blowoff, when that is next week's.
   const head = (game!.plans ?? []).find((p) => p.headliner && pairKeyOf(p.who[0]!, p.who[1]!) === key && p.until === rep.week + 1);
-  const built = world.relationships.find((r) => pairKey(r.a, r.b) === key)?.program?.weeks ?? 0;
-  const next = nextCall({ a: call.a, b: call.b, winner: ran.winner, ended, ready: built >= C.BLOWOFF_MIN_WEEKS, need: head ? `the blowoff at ${showWords(head.until)}` : null });
+  const ready = feudReady(world.relationships.find((r) => pairKey(r.a, r.b) === key)?.program);
+  const next = nextCall({ a: call.a, b: call.b, winner: ran.winner, ended, ready, need: head ? `the blowoff at ${showWords(head.until)}` : null });
   return { lead, next, ...(inLead ? { heatPair: key } : {}) };
 }
 /** A booking as the owner sees it: the pair, the winner, the finish, the length and the blowoff call. */
@@ -5516,7 +5527,7 @@ function hubFacts(wf: WeekFacts, calls: readonly Call[]): HubFacts {
   const date: HubFacts['date'] = classicOn || tentNext
     ? { label: classicDated(), weeks: Math.max(0, end - w.week), classic: true, headliner: !!headlinerPlan(), headlinerOut: headlinerOutOf(headlinerPlan()), where: null,
       // B3: the shortlist's feuds that exist on the date and are old enough by then.
-      carry: headlinerCandidates().filter((x) => x.running && !droppedNow(x.a, x.b) && x.weeks + (end - wk) >= C.BLOWOFF_MIN_WEEKS).length }
+      carry: headlinerCandidates().filter((x) => x.running && !droppedNow(x.a, x.b) && towardOf(x.a, x.b) + (end - wk) >= C.BLOWOFF_MIN_WEEKS).length }
     : next <= horizon() ? { label: 'Next big show', weeks: Math.max(0, next - w.week), classic: false, headliner: false, headlinerOut: null, carry: 0, where: `${next === wk ? 'This Saturday' : nightLabel(next, 'Sat')}${nextTown ? ` · ${nextTown}` : ''}` } : null;
   const gl = noClassic() ? goalLine() : bidsRun() ? nextBidDate() : null;
   const guideReview = g.guide?.step === 'result' && s?.kind === 'decision' && s.decision.kind === 'owner';
@@ -6153,8 +6164,7 @@ function noFeudLine(a: string, b: string): string {
 }
 /** The shows a pairing's feud can end at if it's booked every week from now: big shows it will have run long enough for. */
 function endOptions(a: string, b: string): number[] {
-  const g = game!, now = g.world.week + 1;
-  const built = g.world.relationships.find((r) => pairKey(r.a, r.b) === pairKey(a, b))?.program?.weeks ?? 0;
+  const now = game!.world.week + 1, built = towardOf(a, b);
   return bigShowsFrom(now).filter((wk) => built + (wk - now) >= C.BLOWOFF_MIN_WEEKS);
 }
 /** The weeks a script covers, as the booker lays them out (D182): the loop's main event each week, then the blowoff. */
@@ -6619,7 +6629,7 @@ function bookFeudNow(a: string, b: string): void {
   const beat = s && scriptActive(s) ? s.beats[String(wk)] ?? null : null;
   const big = !!(s && beat && s.end === wk && d.proposal.big);
   // The payoff only once it's built long enough, as the scripted cards book it (D135 H).
-  const blowoff = big && (d.view.pairs.get(pairKey(a, b))?.program?.weeks ?? 0) >= C.BLOWOFF_MIN_WEEKS;
+  const blowoff = big && feudReady(d.view.pairs.get(pairKey(a, b))?.program);
   // A card being built has its open bouts; otherwise this week's card is the booker's (or the draft being edited), full,
   // so the feud replaces one of his bouts and the rest of his card stays, his to change.
   const base = handoffBase(d);
@@ -8007,14 +8017,14 @@ function reviewPanel(r: YearReview): HTMLElement {
 
 /**
  * A feud's December prospects (D114, I111). Eligibility is the engine's rule: a running feud with at least
- * BLOWOFF_MIN_WEEKS completed weeks. Past MAX_RUN a feud goes stale (its heat stops building), but it can still be
+ * BLOWOFF_MIN_WEEKS completed weeks, and its weeknight matches under the rotate rules (I410). Past MAX_RUN a feud goes stale (its heat stops building), but it can still be
  * blown off while it runs.
  */
-function feudOutlook(weeks: number): { now: boolean; december: boolean; stale: boolean; atTentpole: number } {
+function feudOutlook(program: NonNullable<FeudProgram>): { now: boolean; december: boolean; stale: boolean; atTentpole: number } {
   const week = game!.world.week + 1;
   const toGo = calendarWeek(week).weekOfYear <= calendarWeek(classicWeek()).weekOfYear ? weeksToTentpole(week) : 0;
-  const atTentpole = weeks + toGo;
-  return { now: weeks >= C.BLOWOFF_MIN_WEEKS, december: atTentpole >= C.BLOWOFF_MIN_WEEKS, stale: atTentpole > C.MAX_RUN, atTentpole };
+  const atTentpole = program.weeks + toGo, toward = towardBlowoff(program);
+  return { now: toward >= C.BLOWOFF_MIN_WEEKS, december: toward + toGo >= C.BLOWOFF_MIN_WEEKS, stale: atTentpole > C.MAX_RUN, atTentpole };
 }
 
 /** The next week (from `week` on) with a big show, for "when can it be blown off". */
@@ -8299,10 +8309,10 @@ interface FeudRow {
  * MAX_RUN by then). From the booker's projected path where there is one, so the board and the detail can't disagree.
  */
 interface FeudTiming { eligible: boolean; next: number | null; december: boolean; staleDecember: boolean }
-function feudTiming(weeks: number, path: readonly HeatPathWeek[], end: number): FeudTiming {
-  const now = game!.world.week + 1, o = feudOutlook(weeks);
+function feudTiming(program: NonNullable<FeudProgram>, path: readonly HeatPathWeek[], end: number): FeudTiming {
+  const now = game!.world.week + 1, o = feudOutlook(program), toward = towardBlowoff(program);
   let next = path.find((p) => p.canEnd)?.week ?? null;
-  if (next === null && !path.length) for (let wk = now; wk <= end; wk++) if (calendarWeek(wk).isBigShowWeek && weeks + (wk - now) >= C.BLOWOFF_MIN_WEEKS) { next = wk; break; }
+  if (next === null && !path.length) for (let wk = now; wk <= end; wk++) if (calendarWeek(wk).isBigShowWeek && toward + (wk - now) >= C.BLOWOFF_MIN_WEEKS) { next = wk; break; }
   const atEnd = path.find((p) => p.week === end);
   return { eligible: o.now, next, december: atEnd ? atEnd.canEnd : o.december, staleDecember: atEnd ? atEnd.canEnd && atEnd.stale : o.december && o.stale };
 }
@@ -8322,7 +8332,7 @@ function feudRows(): { rows: FeudRow[]; heatWeek: number | null; ended: WeekRepo
   const end = feudEndWeek();
   const rows = w.relationships.filter((r) => r.program !== null && onRoster.has(r.a) && onRoster.has(r.b)).map((r): FeudRow => {
     const weeks = r.program!.weeks, key = pairKeyOf(r.a, r.b);
-    const path = feudPath(r, week, end, pv), timing = feudTiming(weeks, path, end);
+    const path = feudPath(r, week, end, pv), timing = feudTiming(r.program!, path, end);
     const away = [r.a, r.b].filter(out);
     const need = C.BLOWOFF_MIN_WEEKS - weeks;
     const built = `${weeks} completed week${weeks === 1 ? '' : 's'}`;
@@ -8330,7 +8340,7 @@ function feudRows(): { rows: FeudRow[]; heatWeek: number | null; ended: WeekRepo
     const statusText = away.length
       ? `On hold: ${away.map(nameOf).join(' and ')} can't work this week (${desk!.entries.find((x) => x.id === away[0])?.status ?? 'unavailable'})`
       : timing.eligible ? `Eligible for a payoff · ${built}`
-      : timing.december ? `${built} · needs ${need} more week${need === 1 ? '' : 's'}`
+      : timing.december ? `${built} · ${need > 0 ? `needs ${need} more week${need === 1 ? '' : 's'}` : matchesShort(matchesOwed(r.program)) ?? 'needs one more week'}`
       : `Not eligible ${byEnd()} · needs ${C.BLOWOFF_MIN_WEEKS} completed weeks by then`;
     let last: FeudRow['last'] = null;
     const na = nameOf(r.a), nb = nameOf(r.b);
@@ -8398,11 +8408,11 @@ function feudPlan(r: FeudRow, path: readonly HeatPathWeek[], end: number, saved:
   const staleFrom = path.find((p) => p.stale)?.week;
   const earlier = ends.filter((p) => !p.stale && p.week !== end);
   const best = earlier.reduce<HeatPathWeek | null>((b, p) => (!b || p.heatIn > b.heatIn ? p : b), null);
-  const ready = r.weeks >= C.BLOWOFF_MIN_WEEKS;
+  const ready = r.timing.eligible, short = r.weeks >= C.BLOWOFF_MIN_WEEKS ? matchesShort(matchesOwed(programNow(r.a, r.b))) : null;
   const from = first && !ready && first.week !== end ? `Next payoff date: ${payoffDate(first.week)}, ${show(first.week)}. ` : '';
   let text: string;
   if (!path.length) text = 'No read yet: the booker projects feuds once he has a read on both wrestlers.';
-  else if (path[0]!.week === end) text = !first ? `Not eligible for a payoff tonight: it needs ${C.BLOWOFF_MIN_WEEKS} completed weeks.`
+  else if (path[0]!.week === end) text = !first ? `Not eligible for a payoff tonight: it ${short ?? `needs ${C.BLOWOFF_MIN_WEEKS} completed weeks`}.`
     : `Eligible for a payoff tonight at ${classicShort()}${path[0]!.stale ? ', and should: it\'s stale and its heat is draining' : ''}.${saved ? ' The booker would end it tonight.' : ' The booker would give the featured bouts to hotter feuds.'}`;
   else if (!first) text = `Not eligible ${byEnd()} (${r.weeks} wk built): ${noClassic() ? 'it can still build heat, but it can\'t be paid off before the run ends' : 'use it to build heat for next year, or let it go'}.`;
   else if (path[0]!.stale) text = `Past its peak at ${r.weeks} weeks: its heat is draining. End it at ${show(first.week)}.`;
@@ -9309,7 +9319,7 @@ function checkHeadlinerMail(): void {
   if (rebuilding || g.verdict || !w.promotion || (!plan && !open)) return;
   const ids = reportRoster();
   const why = (id: string) => unavailableWhy(id, ids);
-  const built = plan && w.relationships.find(r => r.key === pairKeyOf(plan.who[0]!, plan.who[1]!))?.program?.weeks;
+  const built = plan && plan.who.length === 2 ? towardOf(plan.who[0]!, plan.who[1]!) : 0;
   const threat = plan && planThreat(plan, week, id => {
     const x = w.wrestlers[id];
     if (ids.has(id)) return;
@@ -9321,7 +9331,7 @@ function checkHeadlinerMail(): void {
       : x?.status === 'suspended' ? week + x.suspendedWeeksLeft : undefined;
     const line = returns && returns <= plan.until ? 'will miss the last chance to build the feud' : 'can’t work the show';
     return { gone, returns, reason: nameOf(id) + ' ' + (gone ? status : line) + '.' };
-  }, { openKey: open?.alert, minimum: C.BLOWOFF_MIN_WEEKS, built: built ?? 0 });
+  }, { openKey: open?.alert, minimum: C.BLOWOFF_MIN_WEEKS, built });
   const mail = watchPlans(g.bookerMail ?? [], { week, from: bookerName(), office: w.promotion.name,
     level: level(), minimum: C.BLOWOFF_MIN_WEEKS }, threat ? [threat] : []);
   if (mail.length) g.bookerMail = mail;
@@ -10464,11 +10474,12 @@ function planCtx(): PlanContext {
   return {
     name: nameOf,
     pronouns: pro,
-    canBlowoff: (a, b, cd) => cd.kind !== 'loop' && (w.relationships.find((r) => pairKey(r.a, r.b) === pairKey(a, b))?.program?.weeks ?? -1) >= C.BLOWOFF_MIN_WEEKS,
+    canBlowoff: (a, b, cd) => cd.kind !== 'loop' && feudReady(programNow(a, b)),
     available: (id) => roster.has(id),
     unavailable: (id) => unavailableWhy(id, roster),
     running: (a, b) => !!w.relationships.find((r) => pairKey(r.a, r.b) === pairKey(a, b))?.program,
     built: (a, b) => w.relationships.find((r) => pairKey(r.a, r.b) === pairKey(a, b))?.program?.weeks ?? 0,
+    short: (a, b) => matchesOwed(programNow(a, b)),
     minWeeks: C.BLOWOFF_MIN_WEEKS,
     feudRules: feudRulesOn(),
     // Still in another feud (a drop on this week's desk frees them): no start fix, the reason instead (Version 229 review).
@@ -12144,7 +12155,7 @@ function planDialog(who: string[]): HTMLElement {
   if (feud && scriptOfPair(who[0]!, who[1]!)) return h('div', { class: 'stack plan-dialog' }, h('h2', { id: 'dialog-title' }, `${nameOf(who[0]!)} vs ${nameOf(who[1]!)}`),
     h('p', { class: 'note', id: 'plan-scripted' }, 'Its storyline and ending are yours: change them in its row on the Feuds tab. Protect or a clean win is pinned on one wrestler, from his file.'));
   const kinds: Array<[PlanKind, string]> = feud ? [['keep', 'Keep it going until'], ['end', 'End it at']] : [['protect', `${pro(who[0]!).He} doesn't lose through`], ['clean-win', `Give ${pro(who[0]!).him} a clean win by`]];
-  const weeks = feud ? (g.world.relationships.find((r) => pairKey(r.a, r.b) === pairKey(who[0]!, who[1]!))?.program?.weeks ?? 0) : 0;
+  const weeks = feud ? towardOf(who[0]!, who[1]!) : 0;
   const shows = planShows();
   const canEndAt = (wk: number) => weeks + (wk - now) >= C.BLOWOFF_MIN_WEEKS;
   if (!planForm || !kinds.some(([k]) => k === planForm!.kind)) planForm = { kind: kinds[0]![0], until: shows.at(-1) ?? now };
@@ -12169,7 +12180,7 @@ function planDialog(who: string[]): HTMLElement {
       kinds.map(([k, label]) => h('label', { class: 'check-row', for: `plan-kind-${k}` }, h('input', { type: 'radio', name: 'plan-kind', id: `plan-kind-${k}`, checked: f.kind === k, onchange: () => { f.kind = k; render(); } }), h('span', {}, label)))),
     h('label', { class: 'label', for: 'plan-until' }, 'Show'),
     options.length ? h('select', { id: 'plan-until', onchange: (e: Event) => { f.until = Number((e.target as HTMLSelectElement).value); } }, options.map((wk) => h('option', { value: wk, selected: wk === f.until }, `${showName(wk)} (week ${wkNo(wk)})`)))
-      : h('p', { class: 'note', id: 'plan-none' }, f.kind === 'end' ? `This feud can't be blown off at a big show before the end: it needs ${C.BLOWOFF_MIN_WEEKS} completed weeks.` : 'No big shows are left.'),
+      : h('p', { class: 'note', id: 'plan-none' }, f.kind === 'end' ? `This feud can't be blown off at a big show before the end: it needs ${C.BLOWOFF_MIN_WEEKS} completed weeks${g.world.repeatRules ? ' and two weeknight matches' : ''}.` : 'No big shows are left.'),
     h('p', { class: 'note' }, 'Your plans show at the Office and the Cards. When a card would break one, you\'re told why with a one-click fix, and asked before it runs or is handed off.'),
     options.length ? h('div', { class: 'row' }, h('button', { class: 'primary', id: 'plan-pin', onclick: pin }, ic('flag', 14), 'Pin this plan')) : null,
     mine.length ? h('div', { class: 'stack', style: 'gap: 4px' }, h('span', { class: 'label' }, 'Pinned'),
@@ -13692,10 +13703,15 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     return [prog ? `Feud, ${prog.weeks} wk` : null, f ? (blind() ? bookerWords(f) : `est. ${starRangeShort(f)}`) : null, heatLine(heatAfter(d, m.wrestlers, weekBookings(a, b), promoFor(a, b))),
       f?.length === 'long' ? `long for this pair (he'd book ${f.recommended})` : f?.length === 'short' ? `rushed (he'd book ${f.recommended})` : null].filter(Boolean).join(' · ');
   };
+  /** What the rotate rules say of a pairing on this card (I410): the weeks running it has met, with the cost off Hard; null when it's fresh. */
+  const metNote = (kind: Card['kind'], a: string, b: string): string | null => {
+    const r = repeatFor(d.view, a, b, kind, false);
+    return r && r.streak > 0 ? repeatNote(r.streak, r.mult, !blind()) : null;
+  };
   /** The running order's line under a pairing (D191): the feud and a length that works against it; the forecast is in the details. */
   const boutStory = (which: 'loop' | 'big', i: number): string => {
     const m = cardOf(which).matches[i]!, prog = programOf(m.wrestlers[0], m.wrestlers[1]), f = boutForecastOf(which, i);
-    return [prog ? `Feud, ${prog.weeks} wk` : null, f?.length === 'long' ? `long for this pair (he'd book ${f.recommended})` : f?.length === 'short' ? `rushed (he'd book ${f.recommended})` : null].filter(Boolean).join(' · ');
+    return [prog ? `Feud, ${prog.weeks} wk` : null, metNote(cardOf(which).kind, m.wrestlers[0], m.wrestlers[1]), f?.length === 'long' ? `long for this pair (he'd book ${f.recommended})` : f?.length === 'short' ? `rushed (he'd book ${f.recommended})` : null].filter(Boolean).join(' · ');
   };
   /** The card's crowd on its summary line, without the comparison with his card (that's in the details, D191). */
   // It says what it covers, as the call's line does (final review of the trust pass): "6,345–7,495 expected · 5 nights".
@@ -13924,7 +13940,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
           const draw = m.finish === 'draw';
           const [a, b] = m.wrestlers;
           const prog = programOf(a, b);
-          const canBlow = prog !== null && prog.weeks >= C.BLOWOFF_MIN_WEEKS;
+          const canBlow = feudReady(prog), owed = prog && prog.weeks >= C.BLOWOFF_MIN_WEEKS ? matchesShort(matchesOwed(prog)) : null;
           const id = (x: string) => `${which}-${m.id}-${x}`;
           const open = openRow?.which === which && openRow.key === m.id;
           const changing = open && rowChange === id('');
@@ -13976,11 +13992,11 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
                 value: badMinutes.get(id('minutes')) ?? m.minutes, 'aria-invalid': String(badMinutes.has(id('minutes'))), 'aria-describedby': id('minutes-error'), oninput: onMinutes(which, m.id, id('minutes')) }),
               h('span', { class: 'unit', 'aria-hidden': 'true' }, 'min')),
                 big ? h('div', { class: 'c-blow' },
-              h('label', { title: canBlow ? 'End this feud tonight' : prog ? `This feud has run ${prog.weeks} weeks; a blowoff needs ${C.BLOWOFF_MIN_WEEKS}` : 'Only a running feud can be blown off' },
+              h('label', { title: canBlow ? 'End this feud tonight' : owed ? `This feud ${owed} before a blowoff` : prog ? `This feud has run ${prog.weeks} weeks; a blowoff needs ${C.BLOWOFF_MIN_WEEKS}` : 'Only a running feud can be blown off' },
                 // No feud ready to end tonight (audit pass 2): the note beside says where it stands, no greyed box.
                 !canBlow && m.blowoff !== true ? null : h('input', { type: 'checkbox', id: id('blowoff'), 'aria-label': `${label}: blowoff`, checked: m.blowoff === true, onchange: (e: Event) => byId(which, m.id, (x) => withBlowoff(x, (e.target as HTMLInputElement).checked)) }),
                 !canBlow && m.blowoff !== true ? null : h('span', { class: 'cell-label', style: 'display: inline; margin: 0 0 0 4px' }, 'Blowoff')),
-              canBlow ? h('span', { class: 'badge ok' }, ic('bell', 12), 'Eligible') : h('span', { class: 'note' }, prog ? `${prog.weeks} of ${C.BLOWOFF_MIN_WEEKS} wk` : 'No feud'),
+              canBlow ? h('span', { class: 'badge ok' }, ic('bell', 12), 'Eligible') : h('span', { class: 'note' }, owed ? Cap(owed) : prog ? `${prog.weeks} of ${C.BLOWOFF_MIN_WEEKS} wk` : 'No feud'),
               // A title bout it can't be (audit pass 2): the reason beside the box, linked to the swap that makes it one.
               belt ? ((off, noChamp) => [h('label', off ? {} : { title: belt.holder === null ? 'Put the vacant championship on the line: a clean or dirty win takes it' : 'Put the championship on the line: it changes hands only on a clean or dirty win' },
                 h('input', { type: 'checkbox', id: id('title'), 'aria-label': `${label}: title match`, disabled: off, ...(off ? { 'aria-describedby': `why-${id('title')}` } : {}), checked: carriesTitle(m, belt), onchange: (e: Event) => edit(which, (list) => setTitleBout(list, m.id, (e.target as HTMLInputElement).checked, belt)) }),
@@ -14354,7 +14370,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         return h('button', { class: on ? 'chip on' : 'chip', id: `match-${m.a}-${m.b}`, 'aria-pressed': String(on), 'aria-label': `Book ${name(m.a)} vs ${name(m.b)}${m.warning ? ', ' + m.warning : ''}`, onclick: () => pickPair(m.a, m.b) }, on ? 'Booked ✓' : 'Book');
       };
       const muPair = (m: MatchupRow) => h('span', { class: 'mu-who', title: `${name(m.a)} vs ${name(m.b)}` }, pairFaces(m.a, m.b, 22),
-        h('span', { class: 'mu-names' }, h('b', {}, `${name(m.a)} vs ${name(m.b)}`), h('span', { class: 'note' }, [sideOf.get(m.a), sideOf.get(m.b)].join(' vs ')), reason(m.warning),
+        h('span', { class: 'mu-names' }, h('b', {}, `${name(m.a)} vs ${name(m.b)}`), h('span', { class: 'note' }, [sideOf.get(m.a), sideOf.get(m.b)].join(' vs ')), reason([m.warning, metNote(base.kind, m.a, m.b)].filter(Boolean).join(' · ') || null),
           ((tag) => tag ? h('span', { class: 'note mu-tv' }, ' · ', ic('tv', 12), tag) : null)(tvTag(m.a, m.b, d.view.calendar.week))));
       return h('div', { class: 'matchups' }, warningFilter(hidden), explain,
         simTable<MatchupRow>('matchups', shown, [
@@ -14362,7 +14378,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
           { key: 'pair', label: 'Matchup', cls: 'mu-pair', sort: (p, q) => (name(p.a) < name(q.a) ? 1 : -1), cell: muPair },
           ...(blind() ? [] : [{ key: 'stars', label: 'Proj. stars', title: level() === 'easy' ? 'The booker\'s projection at his length: a central planning range (about the middle half of his forecast) and its centre' : 'The booker\'s projection at his length: the middle 80% range', cls: 'r num mu-stars', sort: (p: MatchupRow, q: MatchupRow) => p.f.stars.mid - q.f.stars.mid, cell: (m: MatchupRow) => h('span', { title: level() === 'easy' ? `Centre ${m.f.stars.mid.toFixed(2)}★` : undefined }, starRangeShort(m.f)) }]),
           { key: 'heat', label: 'Heat', title: blind() ? 'The feud\'s heat now, by the booker\'s estimate' : 'The feud\'s heat now, and after this week if booked here with a clean finish (this card only), by the booker\'s estimate', cls: 'r mu-heat', sort: (p, q) => (blind() ? (p.prog ? p.hf?.now ?? 0 : 0) - (q.prog ? q.hf?.now ?? 0 : 0) : (p.hf?.after ?? 0) - (q.hf?.after ?? 0)), cell: heatCell },
-          ...(!anyFeud ? [] : [{ key: 'feud', label: 'Feud', cls: 'mu-feud', sort: (p, q) => (p.prog?.weeks ?? -1) - (q.prog?.weeks ?? -1), cell: (m) => (m.prog ? h('span', { class: 'mu-feudline' }, h('span', { class: 'num' }, `${m.prog.weeks} wk`), m.prog.canBlowoff ? h('span', { class: 'badge ok', title: 'Can end tonight' }, ic('bell', 12), 'Can end') : h('span', { class: 'note' }, base.kind === 'loop' ? 'builds' : `${Math.max(0, C.BLOWOFF_MIN_WEEKS - m.prog.weeks)} more wk`)) : h('span', { class: 'note' }, '—')) },
+          ...(!anyFeud ? [] : [{ key: 'feud', label: 'Feud', cls: 'mu-feud', sort: (p, q) => (p.prog?.weeks ?? -1) - (q.prog?.weeks ?? -1), cell: (m) => (m.prog ? h('span', { class: 'mu-feudline' }, h('span', { class: 'num' }, `${m.prog.weeks} wk`), m.prog.canBlowoff ? h('span', { class: 'badge ok', title: 'Can end tonight' }, ic('bell', 12), 'Can end') : h('span', { class: 'note' }, base.kind === 'loop' ? 'builds' : m.prog.weeks >= C.BLOWOFF_MIN_WEEKS ? Cap(matchesShort(matchesOwed(programOf(m.a, m.b))) ?? 'builds') : `${C.BLOWOFF_MIN_WEEKS - m.prog.weeks} more wk`)) : h('span', { class: 'note' }, '—')) },
           { key: 'fresh', label: 'Fresh', cls: 'wide-only mu-fresh', cell: (m) => (m.prog ? h('span', { class: `fresh ${freshness(m.prog.weeks, C)}` }, FRESHNESS_WORDS[freshness(m.prog.weeks, C)]) : h('span', { class: 'note' }, '—')) }] as Array<SimCol<MatchupRow>>),
           { key: 'mins', label: 'Min', title: 'The length the booker would book', cls: 'r num wide-only mu-mins', sort: (p, q) => p.minutes - q.minutes, cell: (m) => String(m.minutes) },
         ], {
@@ -14718,13 +14734,14 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         block ? h('p', { class: 'error' }, ic('lock', 13), ' ', block.text) : null,
         ...ws.map((w) => h('p', { class: 'warn-line booking-warn' }, ic('alert', 12), ` ${w.text}`)),
         towns,
+        ((met) => (met ? h('p', { class: 'warn-line', id: 'bout-repeat' }, ic('alert', 12), ` ${met}`) : null))(metNote(base.kind, s.wrestlers[0], s.wrestlers[1])),
         settled ? h('p', { class: 'warn-line', id: 'bout-settled' }, ic('alert', 12), ` ${settled}`) : null,
         advice ? h('p', { class: 'warn-line', id: 'length-advice' }, advice) : null,
         // December's goal is judged on a blowoff at the Classic: a pair who can't have one is said so here (the 0.67.0
         // review: the headliner plan's pair, with no feud, was booked on the night and the goal was out of reach unseen).
         needsBlowoff && !program?.canBlowoff
           ? h('p', { class: 'warn-line', id: 'no-blowoff' }, `${program
-            ? `${name(s.wrestlers[0])} and ${name(s.wrestlers[1])}'s feud is ${program.weeks} week${program.weeks === 1 ? '' : 's'} old, ${C.BLOWOFF_MIN_WEEKS - program.weeks} short of a blowoff`
+            ? `${name(s.wrestlers[0])} and ${name(s.wrestlers[1])}'s feud ${program.weeks >= C.BLOWOFF_MIN_WEEKS ? `${matchesShort(matchesOwed(programOf(s.wrestlers[0], s.wrestlers[1]))) ?? 'needs another week'} before a blowoff` : `is ${program.weeks} week${program.weeks === 1 ? '' : 's'} old, ${C.BLOWOFF_MIN_WEEKS - program.weeks} short of a blowoff`}`
             : `${name(s.wrestlers[0])} and ${name(s.wrestlers[1])} aren't in a feud`}, so this match can't be one, and ${classicShort()}'s goal is a blowoff rated ${barsOf(ROAD_TO_DECEMBER, game!.world).blowoffStars}★ or better.`)
           : null,
       ].filter((node): node is HTMLElement => node !== null);
@@ -14735,10 +14752,13 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       const { f, minutes } = x;
       const hf = pairHeat(s.blowoff === true);
       const fit = pairFit(d.view, s.wrestlers);
+      // A pairing that didn't meet last week is lifted (I410): said here only, since most bouts are.
+      const met = repeatFor(d.view, s.wrestlers[0], s.wrestlers[1], base.kind, false);
+      const fresh = met && met.streak === 0 ? freshNote(met.mult, !blind()) : null, heat = heatLine(hf);
       return [
         fit ? h('p', { class: 'note', id: 'bout-fit' }, ic('spark', 12), ` ${fitLine(fit, minutes, name)}`) : null,
-        blind() ? h('p', {}, h('b', {}, 'The booker\'s read: '), `${bookerWords(f)}${heatLine(hf) ? `; ${heatLine(hf)}` : ''}.`)
-          : h('p', { class: 'num' }, h('b', {}, 'The booker\'s forecast: '), `${starRange(f)}${heatLine(hf) ? ` · ${heatLine(hf)}` : ''}`),
+        blind() ? h('p', {}, h('b', {}, 'The booker\'s read: '), `${bookerWords(f)}${heat ? `; ${heat}` : ''}.${fresh ? ` ${fresh}.` : ''}`)
+          : h('p', { class: 'num' }, h('b', {}, 'The booker\'s forecast: '), `${starRange(f)}${heat ? ` · ${heat}` : ''}${fresh ? ` · ${fresh}` : ''}`),
         // How the forecast works is the help card's (the copy deck §5), not a note under the figure.
         helpCard('forecast-help', 'About the forecast', forecastHelp(bookerShort(bookerName()), starGoalRun())),
         h('p', { class: 'note', id: 'forecast-length' }, lengthLine(f.recommended, Math.floor(f.stamina), pitchLength(minutes, f.recommended))),
@@ -17055,7 +17075,7 @@ function showNight(id: string): void {
 }
 
 /** A pairing's results over the week (I126): by the wrestlers who actually worked it, with the critic's stars each night. */
-interface BoutWeek { id: string; a: string; b: string; slot: string; card: string; critic: number[]; days: string[]; broken: string[]; long: string[]; blowoff: boolean }
+interface BoutWeek { id: string; a: string; b: string; slot: string; card: string; critic: number[]; days: string[]; broken: string[]; long: string[]; blowoff: boolean; /** The pair met the week before too (I410). */ repeat?: true }
 function boutWeeks(r: WeekReport): BoutWeek[] {
   const out = new Map<string, BoutWeek>();
   for (const n of r.nights) for (const m of n.matches) {
@@ -17065,6 +17085,7 @@ function boutWeeks(r: WeekReport): BoutWeek[] {
     b.days.push(n.day);
     if (m.broken) b.broken.push(n.day);
     if (m.tiredAfter !== undefined) b.long.push(n.day);
+    if (m.repeat) b.repeat = true;
     out.set(key, b);
   }
   return [...out.values()];
@@ -17161,7 +17182,7 @@ function weekReview(r: WeekReport, recapNow: Recap | null = null, opts: { headli
     // On Hard (D128 H3, Codex I138) nothing is set against a forecast: only results pick and explain the rows.
     const f = !blind() && fc && (!fc.pair || (fc.pair[0] === b.a && fc.pair[1] === b.b) || (fc.pair[0] === b.b && fc.pair[1] === b.a)) ? fc : undefined;
     const avg = b.critic.length ? b.critic.reduce((x, y) => x + y, 0) / b.critic.length : null;
-    return { b, f, avg, reason: boutReason(b, f, avg) };
+    return { b, f, avg, reason: withRepeat(boutReason(b, f, avg), b.slot, b.repeat === true) };
   });
   const shown = rows.filter((x) => x.reason || x.b.slot === 'main').slice(0, 6);
   // On the results screen the control is on the next week's desk: continue there and land on it (Codex R12).

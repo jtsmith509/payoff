@@ -70,6 +70,11 @@ describe('checking a save', () => {
     expect(checkSave(r, now)).toMatch(/different rules/);
     expect(rulesProblem({ starPowerRules: 'unknown' })).not.toBeNull();
   });
+  it('takes the rotate loop\'s rule and turns away one it does not know (I410)', () => {
+    expect(rulesProblem({ repeatRules: 'rotate-v1' })).toBeNull();
+    expect(rulesProblem({ repeatRules: 'rotate-v2' })).toBe(rulesProblem({ starPowerRules: 'unknown' }));
+    expect(rulesProblem({ repeatRules: true })).not.toBeNull();
+  });
   it('keeps pre-points careers on their own economy and rejects the old fingerprint on new deals', () => {
     const r = whole();
     r.engine = '0.68.0';

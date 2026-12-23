@@ -394,6 +394,7 @@ const saturdayPriceKnown = (w: Record<string, unknown>): boolean => {
 export function rulesProblem(world: unknown): string | null {
   const w = isObj(world) ? world : {};
   if (w.starPowerRules !== undefined && w.starPowerRules !== 'walk-v1') return RULES_UNKNOWN;
+  if (w.repeatRules !== undefined && w.repeatRules !== 'rotate-v1') return RULES_UNKNOWN;
   if (!(w.economy === undefined || (isObj(w.economy) && (ECONOMY_VERSIONS as readonly unknown[]).includes(w.economy.version)))) return ECONOMY_UNKNOWN;
   if (!['style', 'premises', 'presence', 'townMemory', 'styleFit', 'moves', 'admission', 'feuds', 'promos', 'promoEnds'].every((k) => v1(w[k])) || !settledKnown(w.settledMemory)) return RULES_UNKNOWN;
   if (!hallsKnown(w.halls)) return HALLS_UNKNOWN;

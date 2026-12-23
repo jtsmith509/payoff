@@ -51,6 +51,13 @@ describe('the ringside critic', () => {
     expect(matchLine(start, e, 2).winnerId).toBe('B');
   });
 
+  it('marks a bout the repeat cost applied to, not a fresh one (I410)', () => {
+    const e = (repeat?: { streak: number; mult: number }) => ({ id: 'E3', week: 40, day: 'Mon', townId: 'T', showId: 'S', phase: 'night', type: 'match_result', participants: ['A', 'B'], payload: { matchId: 'M', position: 'main', winnerId: 'B', finish: 'clean', minutes: 10, starsRaw: 2, starsDisplay: 2, offenders: [], ...(repeat ? { repeat } : {}) } }) as unknown as SimEvent;
+    expect(matchLine(start, e({ streak: 2, mult: 0.9 }), 2).repeat).toBe(true);
+    expect(matchLine(start, e({ streak: 0, mult: 1.1 }), 2)).not.toHaveProperty('repeat');
+    expect(matchLine(start, e(), 2)).not.toHaveProperty('repeat');
+  });
+
   it('names a paced bout as running long only past its paced stamina (final review, D207)', () => {
     const [x, y] = Object.keys(start.wrestlers) as [string, string];
     const phys = (start.wrestlers[x]!.grades.physicality.value + start.wrestlers[y]!.grades.physicality.value) / 2;

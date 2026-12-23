@@ -8,6 +8,7 @@
  *  - protect:   a wrestler doesn't lose, through that show;
  *  - clean-win: a wrestler wins clean at least once, by that show.
  */
+import { matchesShort } from './repeat-words';
 import { FEUD_LAPSE_WEEKS, pronouns, type Card, type MatchBooking, type Pronouns, type WeekCards } from '@payoff/engine';
 
 export type PlanKind = 'keep' | 'end' | 'protect' | 'clean-win';
@@ -48,6 +49,8 @@ export interface PlanContext {
   minWeeks?: number;
   /** Completed weeks of the pair's running feud, 0 if none (for a script's blowoff, D135 H). Default: always enough. */
   built?: (a: string, b: string) => number;
+  /** Weeknight matches the pair's running feud still needs before a blowoff, under the rotate rules (I410). Default: none. */
+  short?: (a: string, b: string) => number;
   /** The feud rules are on (D216): a pair starts its feud only when declared on the cards, not by working together. */
   feudRules?: boolean;
   /**
@@ -363,7 +366,7 @@ export function scriptBeats(scripts: readonly FeudScript[], week: number): Array
  * Where this week's cards stray from a script's beat before its last week (D134 M2): the pair not booked, or booked with
  * another winner or finish, or ended early. Each with a fix; the last week (the blowoff) is the companion End plan's.
  */
-export function scriptConflicts(scripts: readonly FeudScript[], plans: readonly Plan[], cards: WeekCards, week: number, ctx: Pick<PlanContext, 'name' | 'available' | 'unavailable' | 'built' | 'minWeeks' | 'feudRules' | 'blocked'>): PlanConflict[] {
+export function scriptConflicts(scripts: readonly FeudScript[], plans: readonly Plan[], cards: WeekCards, week: number, ctx: Pick<PlanContext, 'name' | 'available' | 'unavailable' | 'built' | 'short' | 'minWeeks' | 'feudRules' | 'blocked'>): PlanConflict[] {
   const out: PlanConflict[] = [];
   const all = cardsOf(cards).flatMap(([, cd]) => cd.matches);
   const available = ctx.available ?? (() => true);
@@ -378,6 +381,9 @@ export function scriptConflicts(scripts: readonly FeudScript[], plans: readonly 
       const built = ctx.built ? ctx.built(script.who[0], script.who[1]) : Infinity;
       if (ctx.minWeeks !== undefined && built < ctx.minWeeks) {
         out.push({ plan, text: `${x} vs ${y} has run ${built} week${built === 1 ? '' : 's'}, so it can't be blown off here: a blowoff needs ${ctx.minWeeks}. Move the blowoff to a later show, or run this week without it.`, fix: { label: 'Reschedule the blowoff', reschedule: script.id } });
+      } else {
+        const need = matchesShort(ctx.short?.(script.who[0], script.who[1]) ?? 0);
+        if (need) out.push({ plan, text: `${x} vs ${y} can't be blown off here: the feud ${need} first. Move the blowoff to a later show, or run this week without it.`, fix: { label: 'Reschedule the blowoff', reschedule: script.id } });
       }
       continue;
     }
