@@ -158,7 +158,8 @@ The release owner edits this table. Everyone else reads it.
 | [Q53 · A memo from the bookkeeper](queue/Q53-bookkeepers-memo.md) (BACKLOG 53) | 315 | I448 | 1180–1189 |
 | [Q54 · Then and now, for towns and wrestlers](queue/Q54-then-and-now.md) (BACKLOG 138) | 316 | I449 | 1190–1199 |
 | [Q59 · The last of the old art](queue/Q59-last-of-the-old-art.md) (BACKLOG 124) | 317 | I450 | 1200–1209 |
-| Next free | 318 | I451 | 1210 onward |
+| Heat in the face-off, `build/face-off-heat` (BACKLOG 132) | 318 | I451 | 1210–1219 |
+| Next free | 319 | I452 | 1220 onward |
 
 ## Shared files
 

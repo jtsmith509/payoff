@@ -1821,6 +1821,16 @@ It also found stretches of three to five weeks with little to decide: 13–16 an
 
 The living market adds 16 to 19% to a week, just over its limit, and the TV offers and the share of the gate come next. Before trimming rules, find out if the same results can be worked out faster.
 
+### 155. Matchups as a face-off, not a table (raised 2026-12-23)
+
+**Status:** the owner asked for it. A sketch comes next, for the owner to approve before anything is built.
+
+The owner, on the Cards screen: "The Matchups Page needs the same UI/UX improvements as the Pick Wrestlers page, with showing the two portraits larger, details about the match, etc. Again, I like this experience better than the table/spreadsheet."
+
+Matchups lists up to 25 pairings, plus every running feud, as rows with two tiny faces, a rating, heat and a length. Pick wrestlers starts from one wrestler. Matchups should still answer "what are the best matches I could book?", but show them as matches.
+
+Related: the owner also wants to see whether the broadcast offers' cards can be used elsewhere (135).
+
 ## Long term
 
 Bigger directions for later: other eras and territories (the 1960s, Japan, the prequel), new systems still at the idea or design stage, expansions, and work the owner has parked or deferred. An item moves to Short term when the owner picks it up.
