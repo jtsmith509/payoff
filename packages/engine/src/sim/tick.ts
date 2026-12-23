@@ -22,6 +22,7 @@ import { billedWeight, ringStyleOf, type RingStyle } from '../gen/profile';
 import { TASTE, rankOf, tastePoints, tasteScore, tasteShare, type TasteBout, type TasteScore, type TasteShow } from '../rel/tastes';
 import { findRelationship } from '../rel/employment';
 import { EstimateBook } from '../core/belief';
+import { WeeklyScouting } from './scouting';
 import { checkAllocation, defaultAllocation, renormalize } from '../match/allocation';
 import { nightDraw } from '../match/night';
 import { starsFrom } from '../match/quality';
@@ -332,7 +333,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
 
   // AI estimates (§1.6): persistent errors drawn lazily on `belief`, in a fixed order: the announcer's debut
   // alignments for arrivals, the owner's, the booker's (start of week), then the announcer's (during the nights).
-  const book = new EstimateBook(world.estimates, rng.belief);
+  const book = new WeeklyScouting(world.estimates, rng.belief);
 
   // Talent arrivals (§9): school graduates, then "other" recruits, into the pool [overrides O71, O72].
   let talentPool: PoolEntry[] = [...world.talentPool];

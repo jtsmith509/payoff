@@ -255,14 +255,14 @@ export interface OwnerView {
 const GRADES = ['physicality', 'storytelling', 'persona', 'face', 'heel'] as const;
 
 /** Estimates of a wrestler's grades by one observer, drawn in a fixed order. */
-export function estimateGrades(book: EstimateBook, observer: string, w: WrestlerState, skill01: number): GradeEstimates {
+export function estimateGrades(book: Pick<EstimateBook, 'estimate'>, observer: string, w: WrestlerState, skill01: number): GradeEstimates {
   const out = {} as Record<(typeof GRADES)[number], number>;
   for (const g of GRADES) out[g] = book.estimate(observer, w.id, g, w.grades[g].value, skill01);
   return out;
 }
 
 /** B̂ = B + e × 0.08 × (1.1 − MatchMaking/100), with e drawn once per (booker, pair) (spec §1.6). */
-export function estimateHeatBase(book: EstimateBook, booker: string, r: Pick<Relationship, 'a' | 'b' | 'heat'>, matchMaking: number): number {
+export function estimateHeatBase(book: Pick<EstimateBook, 'record'>, booker: string, r: Pick<Relationship, 'a' | 'b' | 'heat'>, matchMaking: number): number {
   if (!r.heat) throw new Error('estimateHeatBase: not a wrestler pair');
   const e = book.record(booker, `${r.a}&${r.b}`, 'heatBase').e;
   return Math.max(1.0001, r.heat.base + e * 0.08 * (1.1 - clamp(matchMaking, 0, 100) / 100));
