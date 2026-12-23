@@ -6946,7 +6946,9 @@ async function webkitOffice(browser) {
     const buttons = marked.length !== 1 ? [] : await page.$$eval('#talent-panel [id^="raise-"]:not([id^="raise-fold-"]):not([id^="raise-undo-"])', (bs) => bs.map((b) => ({ id: b.id.replace(/^raise-/, ''), title: b.title, pressed: b.getAttribute('aria-pressed') })));
     const who = buttons[0]?.id;
     if (who) await page.click(`#short-${who} summary`);
-    const before = who ? await page.$eval(`#short-${who}`, (d) => ({ badge: d.querySelector('summary').textContent, why: d.querySelector('p').textContent, deal: d.parentElement.querySelector('.num').textContent,
+    const guarantee = (id) => page.$eval(`tr[data-id="${id}"]`, tr => tr.cells[tr.closest('table').querySelector('#roster-board-sort-deal').closest('th').cellIndex].textContent);
+    const oldGuarantee = who ? await guarantee(who) : null;
+    const before = who ? await page.$eval(`#short-${who}`, (d) => ({ badge: d.querySelector('summary').textContent, why: d.querySelector('p').textContent,
       fold: d.querySelector('[id^="raise-fold-"]')?.textContent ?? null, cost: d.querySelector('.raise-cost')?.textContent ?? null })) : null;
     // Settled from the mark (2026-12-11): the fold's own Raise, not the row's chip.
     if (who) await page.click(`#raise-fold-${who}`);
@@ -6967,13 +6969,13 @@ async function webkitOffice(browser) {
     await page.click('#talent-tab-roster');
     await contractsView(page); // Version 227: All attributes opens a wrestler in a modal drawer; Contracts has the deal and its mark, with the panel beside the table
     if (who) await talentRow(page, who);
-    const after = who ? { mark: !!(await page.$(`#short-${who}`)), button: !!(await page.$(`#raise-${who}`)), release: !!(await page.$(`#talent-panel #release-${who}`)), deal: await page.$eval(`tr[data-id="${who}"] .deal-cell .num`, (n) => n.textContent) } : null;
+    const after = who ? { mark: !!(await page.$(`#short-${who}`)), button: !!(await page.$(`#raise-${who}`)), release: !!(await page.$(`#talent-panel #release-${who}`)), deal: await guarantee(who) } : null;
     const money = (t) => Number((/\$([\d,]+)/.exec(t ?? '') ?? [])[1]?.replace(/,/g, ''));
     check(buttons.length === 1 && buttons[0].pressed === 'false' && /Re-sign/.test(buttons[0].title) && /^Underpaid/.test(before?.badge ?? '') && !/at the Office to settle/.test(before?.why ?? '')
       && /^Raise to /.test(before?.fold ?? '') && /a week on the payroll, for a year/.test(before?.cost ?? '') && office === 'true'
       && !/raise/i.test(bar0) && pressed === 'true' && /^Raise /.test(bar1)
       && /has a new contract: \$[\d,]+ a week .* up from \$[\d,]+\. That settles/.test(inbox)
-      && earlier === 1 && after && !after.mark && !after.button && after.release && money(after.deal) > money(before.deal),
+      && earlier === 1 && after && !after.mark && !after.button && after.release && money(after.deal) > money(oldGuarantee),
       `Raise re-signs the stale star at his worth, from the mark's fold (buttons ${JSON.stringify(buttons)}; before ${JSON.stringify(before)}; office ${office}; bar "${bar1}"; after ${JSON.stringify(after)}; memo ${/has a new contract[^.]*\./.exec(inbox)?.[0]})`);
     check(errors.length === 0, `no page errors (${errors.join(' | ')})`);
     await ctx.close();
