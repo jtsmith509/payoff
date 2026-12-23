@@ -57,6 +57,7 @@ import { walkMatches, type PlayedMatch } from './crowd-week';
 import type { Reaction } from './crowd';
 import { winTransfer } from './transfer';
 import { freshnessTable, LLT_AWAY_WEEKS, RETURN_HEAT, returnFade, stipStakes, stipulationProblems, withoutStip } from './stipulation';
+import { leaningView } from '../ai/leaning';
 import { bookerAttraction, estimateGrades, estimateHeatBase, finishesView, rosterStyleOf, styleOf, type BookerPair, type BookerView, type OwnerRosterEntry, type OwnerView } from '../ai/view';
 import { VISIT_BUZZ, applyVisitorAsk, attractionDone, attractionFee, attractionMet, attractionOpen, attractionWorked, managerProblems, type VisitorChange } from './attraction';
 import { nightPrice } from './admission';
@@ -888,6 +889,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     ...(world.styleFit ? { styleFit: true as const } : {}),
     ...(world.repeatRules ? { repeatRules: world.repeatRules } : {}),
     ...(world.nightRules ? { nightRules: world.nightRules } : {}),
+    ...leaningView(world, cal),
     ...(saturdays ? { saturdays } : {}),
     ...finishesView(world, cal.week),
     ...(title ? { title: Object.freeze({ id: titleIdOf(title), holder: title.holder, eligible: Object.freeze(activeRoster.filter((id) => titleEligible(title!, characters[id]) && !w(id).attraction?.deal)), ...(title.crowning !== undefined ? { crowning: title.crowning } : {}) }) } : {}),

@@ -8,7 +8,7 @@ import type { NightResult } from '../match/night';
 import type { CrowdState } from '../sim/crowd';
 import type { MoveCall, SignatureMove } from '../sim/moves';
 import type { TownBeat } from '../rel/towns';
-import type { TownTaste } from '../rel/tastes';
+import type { TastePair, TownTaste } from '../rel/tastes';
 import type { Settlement } from '../rel/settled';
 import type { Cents } from '../core/money';
 import type { PromotionProfile } from '../gen/identity';
@@ -287,6 +287,8 @@ export interface Promotion {
   readonly featureStyle?: FeatureStyle;
   /** How the promotion builds its roster (D158, the style plan's step 2): read only under the style rules; absent is Mixed. */
   readonly rosterStyle?: RosterStyle;
+  /** The town the booker is winning over (I418), under the town rules, and the wrestlers in the owner's own plans he leaves alone. */
+  readonly winOver?: { readonly town: string; readonly keep?: readonly string[] };
   /** Organization Prestige, a standing rating ≥ 0 (spec §6.7; updated from step 7). */
   readonly prestige: number;
   /** Roster-wide refusal precedent from story angles (spec §4.12–4.13), added to every wrestler's p_i; decays 50%/year. */
@@ -471,6 +473,11 @@ export interface WeekCards {
    * week; a booker's names a pair booked against each other.
    */
   readonly feuds?: { readonly declare?: readonly FeudDeclaration[]; readonly drop?: readonly FeudDrop[] };
+  /**
+   * What the booker did to win over the town the owner named (I418), when he named one: how hard he leaned (0: not at
+   * all), the tastes his card moved on, the matches that aren't on his usual card, and the kind of wrestler he's short of. Never stored.
+   */
+  readonly lean?: { readonly k: number; readonly did: readonly TastePair[]; readonly bouts: readonly string[]; readonly short?: 'style' | 'side' | 'names' };
 }
 
 /** Why a feud ended under the feud rules (D209). */

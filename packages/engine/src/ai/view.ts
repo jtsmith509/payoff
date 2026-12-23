@@ -1,3 +1,4 @@
+import { leaningView, type Leaning } from './leaning';
 import { promoLifts } from '../rel/promos';
 import { estimateIndex, estimateKey, estimateValue, type EstimateBook } from '../core/belief';
 import type { FinishRules, World } from '../model/world';
@@ -139,6 +140,12 @@ export interface BookerView {
   readonly styleFit?: true;
   /** The rotate loop (I410): a weeknight repeat costs the bout; he weighs it from each pair's `recent` meetings. */
   readonly repeatRules?: 'rotate-v1';
+  /**
+   * Winning over a town (I418), under the town rules while the owner names one: which way he leans on each pair of tastes,
+   * and the card that town sees this week ('both' is for measuring). `keep`: the wrestlers in the owner's own plans.
+   */
+  readonly leaning?: { readonly toward: Leaning; readonly cards: 'loop' | 'big' | 'both' };
+  readonly keep?: readonly string[];
   /** The night decides (I411): his forecast gives a likely length, a gamble's wider range and a stipulation's lift. */
   readonly nightRules?: 'night-v1';
   /** The Saturdays a scenario added to the calendar (D192): the booker plans around them. */
@@ -284,7 +291,7 @@ export function bookerViewOf(world: World, c: Constants): BookerView | null {
   const onRoster = new Set(p.roster);
   const feuding = world.feuds ? [...new Set(world.relationships.filter((r) => r.program && onRoster.has(r.a) && onRoster.has(r.b)).flatMap((r) => [r.a, r.b]))].sort() : [];
   const style = styleOf(world), rosterStyle = rosterStyleOf(world);
-  return { calendar: cal, roster, pairs, booker: g, ...(world.saturdays ? { saturdays: world.saturdays } : {}), ...(style ? { style } : {}), ...(rosterStyle ? { rosterStyle } : {}), ...(world.premises ? { premises: true as const } : {}), ...(world.feuds ? { feuds: true as const, feuding } : {}), ...(world.promos ? { promos: true as const } : {}), ...((e) => (e ? { promoEnds: e } : {}))(promoLifts(world)), ...(world.townMemory ? { townMemory: true as const } : {}), ...(world.settledMemory && world.settledMemory.booker !== false ? { settledMemory: true as const } : {}), ...(world.styleFit ? { styleFit: true as const } : {}), ...(world.repeatRules ? { repeatRules: world.repeatRules } : {}), ...(world.nightRules ? { nightRules: world.nightRules } : {}), ...finishesView(world, cal.week) };
+  return { calendar: cal, roster, pairs, booker: g, ...(world.saturdays ? { saturdays: world.saturdays } : {}), ...(style ? { style } : {}), ...(rosterStyle ? { rosterStyle } : {}), ...(world.premises ? { premises: true as const } : {}), ...(world.feuds ? { feuds: true as const, feuding } : {}), ...(world.promos ? { promos: true as const } : {}), ...((e) => (e ? { promoEnds: e } : {}))(promoLifts(world)), ...(world.townMemory ? { townMemory: true as const } : {}), ...(world.settledMemory && world.settledMemory.booker !== false ? { settledMemory: true as const } : {}), ...(world.styleFit ? { styleFit: true as const } : {}), ...(world.repeatRules ? { repeatRules: world.repeatRules } : {}), ...(world.nightRules ? { nightRules: world.nightRules } : {}), ...leaningView(world, cal), ...finishesView(world, cal.week) };
 }
 
 /** The finishes rules' part of the booker's view (D207): empty without them. */

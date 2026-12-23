@@ -4,19 +4,20 @@ import { heatForecast, repeatFor } from './forecast';
 import { blowoffReady } from '../rel/repeat';
 import { PROMO_FORECAST_STARS } from './promo-forecast';
 import type { Constants } from '@payoff/constants';
-import type { RngSource } from '../core/rng';
+import { RngRecorder, RngReplay, type RngSource } from '../core/rng';
 import { clamp } from '../core/numeric';
 import type { Alignment, AllocationShare, Card, CardKind, MatchBooking, SegmentBooking, WeekCards, FeudDeclaration, FeudDrop } from '../model/types';
 import { defineEntry } from '../registry/types';
 import { calendarWeek, weekNights } from '../sim/calendar';
 import { ATTRACTION_APPEAL } from '../sim/attraction';
 import { pairKey } from '../rel/relationships';
-import { MATCH_MINUTES_MIN, legalPairCount, positionLabel, sameDivision, showMinutes } from '../sim/card';
+import { MATCH_MINUTES_MIN, cardMinutes, legalPairCount, positionLabel, sameDivision, showMinutes } from '../sim/card';
 import { DRAW_MIN_MINUTES, STIPULATION_RULES } from '../sim/stipulation';
 import { crowningBooking } from '../sim/title';
 import { alignMult, heatMult, qbasePair } from '../match/quality';
 import type { BookerPair, BookerRosterEntry, BookerView } from './view';
-import { boutIdeas, protectedStarsOf, type BoutIdea } from './judgment';
+import { freeWinner, heldPairs, leanPromos, leanValues, leanedWeek, leansOn, restoreHeld, type BookedWeek, type Lean } from './leaning';
+import { boutIdeas, protectedStarsOf, type BoutIdea, type IdeaWhyCode } from './judgment';
 import { finishLine, finishesPass, fitFinishes } from './finishes';
 import { PREMISE_TITLE, bookerPremise, openPremise, premiseIdea, type PremiseChoice, type PremiseKind, type PremiseSubject, type ProgramPremise } from '../rel/premise';
 import { FEUD_SPEAKER_MARGIN, credibleNewcomer, featuredSlots, feudRunsOn, newcomerBout, promoSpeaker, rosterLift, styleNote, styledOrder } from './style';
@@ -65,7 +66,15 @@ export const feudRestLine = (a: string, b: string): string => `${a} and ${b} met
 /** A promo goes to the better talker by the booker's read when the two are this far apart in Talk (D164); closer, the heel. */
 export const SPEAKER_MARGIN = 10;
 
-export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): WeekCards {
+export function greedyBooker(view: BookerView, c: Constants, rng: RngSource, check?: (cards: WeekCards) => void): WeekCards {
+  if (!view.leaning) return bookWeek(view, c, rng).cards;
+  // Winning over a town (I418): the usual week's draws, replayed for each leaned one, so leaning never moves them.
+  const rec = new RngRecorder(rng);
+  return leanedWeek(view, c, (lean) => bookWeek(view, c, lean ? new RngReplay(rec.log) : rec, lean), check);
+}
+
+/** One booking of the week: as usual, or leaned toward a town (I418), where what he leaves alone goes on first. */
+function bookWeek(view: BookerView, c: Constants, rng: RngSource, lean?: Lean): BookedWeek {
   const cal = view.calendar;
   const roster = [...view.roster].sort((a, b) => (a.id < b.id ? -1 : 1));
   const byId = new Map(roster.map((r) => [r.id, r] as const));
@@ -102,12 +111,17 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
       if (r) value.set(k, value.get(k)! * r.mult);
     }
   }
+  if (lean) leanValues(view, lean, value);
   const val = (a: string, b: string) => value.get(pairKey(a, b)) ?? 0;
 
   // 1. Programs (shared with the owner's booking assistant, D122/I120).
   // A held attraction's pairing from last week doesn't run on (D164 step 5).
   const programs = runningPrograms(view, c).filter((p) => !held.has(p.a) && !held.has(p.b));
-  const used = new Set<string>([...programs.flatMap((p) => [p.a, p.b]), ...held]);
+  // The bouts a leaned week keeps (I418): a feud he starts there still starts, and the rest go on as plain bouts.
+  const kept = lean ? heldPairs(lean) : [];
+  for (const [a, b] of kept) if (lean!.starts.has(pairKey(a, b)) && !programs.some((p) => p.a === a && p.b === b)) programs.push({ a, b, weeks: 0, blowoff: false });
+  const fixed = kept.filter(([a, b]) => !programs.some((p) => pairKey(p.a, p.b) === pairKey(a, b))).map(([a, b]) => ({ a, b, program: false, blowoff: false }));
+  const used = new Set<string>([...programs.flatMap((p) => [p.a, p.b]), ...held, ...fixed.flatMap((p) => [p.a, p.b])]);
   // The feuds he rests this week under the rotate loop (I410), by pair key: they get a promo, not a bout.
   let resting: ReadonlySet<string> = new Set();
   const candidates = (opposite: boolean, taken: ReadonlySet<string> = used) => {
@@ -175,11 +189,12 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
   /** The card with the given feuds rested (I410): their wrestlers go back in the pool, never against each other. */
   const assemble = (rest: ReadonlySet<string>) => {
     resting = rest;
-    const off = new Set(programs.filter((p) => rest.has(pairKey(p.a, p.b))).flatMap((p) => [p.a, p.b]));
+    const off = new Set(programs.filter((p) => rest.has(pairKey(p.a, p.b))).flatMap((p) => [p.a, p.b]).filter((x) => !fixed.some((p) => p.a === x || p.b === x)));
     used.clear();
     for (const x of usedBefore) if (!off.has(x)) used.add(x);
     pairs.length = 0;
     for (const p of programs) if (!rest.has(pairKey(p.a, p.b))) pairs.push({ ...p, program: true });
+    pairs.push(...fixed);
     placeAttractions();
     const filled = fillCard(!!view.rosterStyle);
     const usual = view.rosterStyle ? fillCard(false) : filled;
@@ -222,13 +237,13 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
   };
   // The rotate loop (I410): each running feud that met last week, the longest streak first, is weighed together and
   // apart, by the card's total (value × heat, as he orders it, without the program weight); apart only if it rates higher.
-  let rest = new Set<string>();
+  let rest = new Set<string>(lean?.rests);
   let { filled, usual } = assemble(rest);
   if (rotating) {
     const total = () => pairs.reduce((a, p) => a + val(p.a, p.b) * heatOf(p.a, p.b), 0);
     let best = total();
     const tries = programs
-      .filter((p) => !p.blowoff && view.pairs.get(pairKey(p.a, p.b))?.program)
+      .filter((p) => !p.blowoff && view.pairs.get(pairKey(p.a, p.b))?.program && !(lean && (lean.busy.has(p.a) || lean.busy.has(p.b))))
       .map((p) => ({ k: pairKey(p.a, p.b), streak: repeatFor(view, p.a, p.b, 'loop', false)?.streak ?? 0 }))
       .filter((t) => t.streak > 0)
       .sort((p, q) => q.streak - p.streak || (p.k < q.k ? -1 : 1));
@@ -243,7 +258,8 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
     }
     ({ filled, usual } = assemble(rest));
   }
-  const rested = programs.filter((p) => rest.has(pairKey(p.a, p.b))).map((p) => ({ ...p, program: true }));
+  const onCard = (x: string) => pairs.some((p) => p.a === x || p.b === x);
+  const rested = programs.filter((p) => rest.has(pairKey(p.a, p.b)) && (!lean || (onCard(p.a) && onCard(p.b)))).map((p) => ({ ...p, program: true }));
   const rosterChanged = filled.filter((p) => !usual.some((q) => q.a === p.a && q.b === p.b)).map((p) => [p.a, p.b] as const);
 
   // 3. Order: best last (main event).
@@ -294,7 +310,7 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
   // Protected stars: the top three by Star Power (public).
   const protectedStars = protectedStarsOf(view);
 
-  const book = (kind: CardKind): { card: Card; note: string | null } => {
+  const book = (kind: CardKind): { card: Card; note: string | null; why: ReadonlyMap<string, IdeaWhyCode> } => {
     const id = `C${cal.week}-${kind === 'loop' ? 'L' : 'B'}`;
     const from = kind === 'loop' ? loopBase : base;
     const n = from.length;
@@ -302,7 +318,7 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
     const speakers: Array<readonly [string, string]> = [];
     // Each bout's job, winner, finish and length: the booker's judgment (D165), shared with the booking assistant.
     const onTrack: Array<readonly [string, string]> = [];
-    const chosen: BoutIdea[] = [];
+    const chosen: BoutIdea[] = [], open: Array<readonly BoutIdea[]> = [];
     let matches: MatchBooking[] = order.map((p, k) => {
       const blowoff = kind !== 'loop' && p.blowoff;
       const ideas = boutIdeas(view, p.a, p.b, { label: positionLabel(k, n), kind, program: p.program, blowoff }, c, protectedStars);
@@ -312,6 +328,7 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
       if (pick) onTrack.push([p.a, p.b]);
       const idea = ideas[pick];
       chosen.push(idea);
+      open.push(ideas);
       return { id: `${id}-${k + 1}`, wrestlers: [p.a, p.b], plannedWinner: idea.winner, finish: idea.finish, minutes: idea.minutes, ...(blowoff ? { blowoff: true } : {}) };
     });
     let segments: SegmentBooking[] = kind === 'loop'
@@ -333,12 +350,30 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
       const k = holder === null ? (matches.map((m, j) => (ok(m) ? j : -1)).filter((j) => j >= 0).at(-1) ?? -1) : matches.findIndex((m) => m.wrestlers.includes(holder) && ok(m));
       if (k >= 0) matches[k] = holder === null ? crowningBooking({ ...matches[k]!, title: titleId }) : { ...matches[k]!, title: titleId };
     }
+    // For the town (I418): in a bout across the sides that's his to call, his own idea with the side it likes going over.
+    const leaning = leansOn(lean, kind) ? lean : undefined;
+    if (leaning) {
+      const want = leaning.toward.side === undefined ? undefined : leaning.toward.side === 1 ? 'face' : 'heel';
+      if (want) matches = matches.map((m, k) => {
+        const [a, b] = m.wrestlers.map((x) => byId.get(x)!.alignment);
+        if (a === b || byId.get(m.plannedWinner)!.alignment === want || !freeWinner(leaning, kind, m)) return m;
+        const idea = open[k]!.find((i) => byId.get(i.winner)!.alignment === want);
+        if (!idea) return m;
+        chosen[k] = idea;
+        const off = onTrack.findIndex((p) => pairKey(...p) === pairKey(...m.wrestlers));
+        if (off >= 0) onTrack.splice(off, 1);
+        return { ...m, plannedWinner: idea.winner, finish: idea.finish, minutes: idea.minutes };
+      });
+      matches = restoreHeld(leaning, kind, matches);
+    }
     // His finishes habits (D207): draws, falls on the main event, a blowoff's stipulation; a draw the show can't fit goes back.
     const fin = finishesPass(view, kind, matches, chosen, c, view.finishes);
-    if (fin.matches !== matches) matches = fitFinishes(fin.matches, matches, segments.length, kind, c);
+    if (fin.matches !== matches) matches = fitFinishes(leaning ? restoreHeld(leaning, kind, fin.matches) : fin.matches, matches, segments.length, kind, c);
+    const reason = (m: MatchBooking): IdeaWhyCode | undefined => { const h = leaning?.held[kind === 'loop' ? 'loop' : 'big'].get(pairKey(...m.wrestlers)); return h ? h.why : fin.why[m.id]; };
     // Under the promo rules (D211): each feud's promo sells the match in the speaker's side's tone, after the pair's bout;
     // and at most one self push, for a top-slot wrestler with no feud who is well behind the others there.
     if (view.promos && kind === 'loop') segments = promoPlan(view, matches, segments, [...loopBase.filter((p) => p.program), ...rested].flatMap((p) => [p.a, p.b]), c);
+    if (leaning) segments = leanPromos(view, leaning, kind, matches, segments, (promos) => cardMinutes({ matches: fitToShow(matches, promos, kind, c) }, c) + c.PROMO_MINUTES * promos <= showMinutes(kind, c), view.style === 'feud' ? FEUD_SPEAKER_MARGIN : SPEAKER_MARGIN);
     const card: Card = { id, kind, matches: fitToShow(matches, segments.length, kind, c), ...(segments.length ? { segments } : {}) };
     // The booker's one line for what his philosophy decided here (D158). A feud run on keeps its promo on the loop too.
     const styled = styleNote(view, { featured: decided.map((p) => [p.a, p.b] as const), extended, speakers, roster: [...rosterChanged, ...moved.filter((p) => !rosterChanged.some((q) => q[0] === p[0] && q[1] === p[1]))] });
@@ -348,10 +383,10 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
       ...(kind === 'loop' ? picked.map((q) => `I'd sell ${name(q.a)} and ${name(q.b)} as ${PREMISE_TITLE[q.kind]}.`) : []),
       ...(kind === 'loop' ? rested.map((p) => feudRestLine(name(p.a), name(p.b))) : []),
       ...onTrack.map(([a, b]) => `I booked ${name(a)} and ${name(b)} to keep ${PREMISE_TITLE[premiseOn.get(pairKey(a, b))!.kind]} on track.`),
-      ...matches.filter((m) => fin.why[m.id]).map((m) => finishLine(fin.why[m.id]!, m, name)),
+      ...matches.filter((m) => reason(m)).map((m) => finishLine(reason(m)!, m, name)),
     ];
     const note = lines.length ? [styled, ...lines].filter(Boolean).join(' ') : styled;
-    return { card: kind === 'tentpole' ? { ...card, ...concentrate(n) } : card, note };
+    return { card: kind === 'tentpole' ? { ...card, ...concentrate(n) } : card, note, why: new Map(matches.flatMap((m) => { const r = reason(m); return r ? [[pairKey(...m.wrestlers), r] as const] : []; })) };
   };
 
   // 6. Tentpole concentration: the main event and the semi-final split everything 50/50 [override O98].
@@ -373,7 +408,12 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
   const declaredKeys = new Set(declare.map((d) => pairKey(d.a, d.b)));
   const premises = view.feuds ? picked.filter((p) => declaredKeys.has(pairKey(p.a, p.b)) || view.pairs.get(pairKey(p.a, p.b))?.program) : picked;
   const feuds = declare.length || drops.length ? { feuds: { ...(declare.length ? { declare } : {}), ...(drops.length ? { drop: drops } : {}) } } : {};
-  return { loop: loop.card, ...(big ? { big: big.card } : {}), ...(loop.note || big?.note ? { notes } : {}), ...(premises.length ? { premises } : {}), ...feuds };
+  return {
+    cards: { loop: loop.card, ...(big ? { big: big.card } : {}), ...(loop.note || big?.note ? { notes } : {}), ...(premises.length ? { premises } : {}), ...feuds },
+    why: { loop: loop.why, big: big?.why ?? new Map() },
+    started: programs.filter((p) => p.weeks === 0 && !view.pairs.get(pairKey(p.a, p.b))?.program).map((p) => pairKey(p.a, p.b)),
+    rested: rested.map((p) => pairKey(p.a, p.b)),
+  };
 }
 
 /** The tone a wrestler's own side wants (D211): a face gets over, a heel gets heat. */
