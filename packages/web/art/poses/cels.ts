@@ -1,0 +1,177 @@
+/** Full figure animation drawings. All coordinates in the tables refer to the unscaled 1536 × 1024 masters.
+ * Register the boots to the floor or a wrist to the referee's palm. Never stretch a limb to meet its mark.
+ */
+import { fileURLToPath } from 'node:url';
+import sharp from 'sharp';
+
+type Mark = [x: number, y: number];
+// Top of the collar and the two slopes into the trapezius. The drawing is kept below this line.
+type Collar = [top: number, left: number, right: number, leftBase: number, rightBase: number];
+type Cut = [
+  origin: Mark, floor: number, scale: number, targetX: number,
+  chin: Mark, tilt: number, collar: Collar, bootY: number, rearBoot?: Mark,
+];
+type Sheet = { name: string; heavy: Cut[]; light: Cut[] };
+type Official = [x: number, floor: number, scale: number, targetX: number];
+type Scene = { a: Sheet; b: Sheet; ref: string; row: number; official: Official[] };
+
+// The man on one knee watches the call and then looks down. His back boot lies on its side.
+const watching: Sheet = {
+  name: 'knee',
+  heavy: [
+    [[268, 0], 499, .61, 213, [200, 201], -18, [144, 181, 224, 154, 134], 386, [378, 429]],
+    [[767, 0], 499, .61, 213, [714, 156], -3, [135, 700, 743, 160, 140], 386, [874, 429]],
+    [[1262, 0], 499, .61, 213, [1228, 129], 6, [113, 1210, 1252, 140, 131], 386, [1371, 429]],
+  ],
+  light: [
+    [[268, 512], 990, .58, 213, [200, 689], -17, [632, 184, 221, 669, 640], 878, [374, 922]],
+    [[767, 512], 990, .58, 213, [715, 644], -3, [627, 705, 737, 657, 642], 878, [874, 922]],
+    [[1262, 512], 990, .58, 213, [1225, 622], 6, [608, 1219, 1243, 636, 632], 878, [1374, 922]],
+  ],
+};
+const recovering: Sheet = {
+  name: 'rest',
+  heavy: [
+    [[270, 0], 489, .60, 213, [239, 103], 6, [88, 222, 263, 115, 105], 370, [387, 413]],
+    [[771, 0], 489, .60, 213, [717, 127], -2, [104, 701, 742, 133, 115], 370, [890, 413]],
+    [[1273, 0], 489, .60, 213, [1205, 156], -15, [104, 1191, 1231, 138, 105], 370, [1391, 413]],
+  ],
+  light: [
+    [[270, 505], 990, .56, 213, [239, 605], 6, [588, 230, 262, 624, 616], 868, [387, 913]],
+    [[771, 505], 990, .56, 213, [713, 630], -2, [609, 705, 735, 644, 618], 868, [890, 913]],
+    [[1273, 505], 990, .56, 213, [1207, 657], -15, [599, 1192, 1223, 644, 612], 868, [1391, 913]],
+  ],
+};
+const stance: Sheet = {
+  name: 'stance',
+  heavy: [
+    [[255, 0], 498, .755, 159, [300, 134], 19, [84, 274, 311, 83, 115], 407],
+    [[751, 0], 498, .755, 159, [753, 89], 4, [71, 724, 765, 90, 100], 407],
+    [[1263, 0], 498, .755, 159, [1261, 89], 4, [71, 1236, 1277, 90, 100], 407],
+  ],
+  light: [
+    [[257, 512], 1009, .735, 159, [303, 631], 18, [602, 282, 313, 596, 629], 921],
+    [[751, 512], 1009, .735, 159, [751, 592], 4, [577, 727, 760, 599, 609], 921],
+    [[1263, 512], 1009, .735, 159, [1262, 592], 4, [577, 1240, 1272, 599, 609], 921],
+  ],
+};
+const lifted: Sheet = {
+  name: 'lift',
+  heavy: [
+    [[379, 0], 497, .79, 251, [272, 110], 5, [92, 246, 283, 100, 115], 408],
+    [[891, 0], 497, .78, 261, [758, 110], 0, [92, 732, 768, 100, 115], 408],
+    [[1354, 0], 497, .78, 250, [1249, 110], -6, [92, 1226, 1263, 100, 112], 408],
+  ],
+  light: [
+    [[365, 512], 1009, .765, 251, [265, 612], 5, [595, 244, 275, 611, 621], 921],
+    [[872, 512], 1009, .777, 261, [751, 612], 0, [595, 730, 762, 611, 621], 921],
+    [[1336, 512], 1009, .775, 250, [1242, 612], -6, [595, 1223, 1255, 611, 615], 921],
+  ],
+};
+const scenes: Record<string, Scene> = {
+  'decisive-1': { a: stance, b: watching, ref: 'official', row: 0, official: [
+    [271, 474, .715, 360], [717, 474, .715, 360], [1235, 474, .715, 360],
+  ] },
+  'decisive-2': { a: lifted, b: recovering, ref: 'official', row: 1, official: [
+    [131, 997, .703, 252], [627, 997, .717, 261], [1139, 997, .73, 260],
+  ] },
+};
+
+const sources = new Map<string, Buffer>();
+async function pixels(name: string) {
+  if (!sources.has(name)) {
+    const file = fileURLToPath(new URL('./cels/' + name + '.webp', import.meta.url));
+    const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    if (info.width !== 1536 || info.height !== 1024) throw Error('Wrong sheet size for ' + name);
+    sources.set(name, data);
+  }
+  return sources.get(name)!;
+}
+const paper = '#00000000';
+const floor = 402;
+const panel = async (data: Buffer, w: number, h: number, x: number, y: number, scale: number, pos: number, sole: number, width: number) => {
+  const left = Math.round(pos - x * scale), top = Math.round(floor - (sole - y) * scale);
+  const sw = Math.round(w * scale), sh = Math.round(h * scale);
+  const image = await sharp(data, { raw: { width: w, height: h, channels: 4 } }).resize(sw, sh, { fit: 'fill' })
+    .extract({ left: Math.max(0, -left), top: Math.max(0, -top),
+      width: Math.min(width, left + sw) - Math.max(0, left), height: Math.min(432, top + sh) - Math.max(0, top) })
+    .png().toBuffer();
+  return { input: image, left: Math.max(0, left), top: Math.max(0, top) };
+};
+const byte = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
+// Black ink, the wrestler's swatch and the reflected light use the compositor's three points.
+// Cut the light out of the print in broad planes. Only edges facing the overhead lamps get a rim of stock.
+// The colour swatch is flat across the rest of the lit plane, even on a source printed with paper flecks.
+function flesh(src: Buffer, k: number, v: number, depth: number) {
+  if (v < 152) return Math.max(29, Math.round(29 + (v - 34) * .56));
+  if (v < 189) return byte(95 + (v - 152) * 2);
+  let exposure = 0;
+  if (depth > 15) for (const line of [7, 14]) for (const offset of [-8, -3, 2, 7]) {
+    const i = k - 4 * (line * 1536 + offset);
+    if (src[i + 3]! < 80 || src[i + 1]! < 93) exposure++;
+  }
+  if (exposure >= 6) return 221;
+  if (exposure >= 4) return 197;
+  return 169;
+}
+async function wrestler(sheet: Sheet, build: 'heavy' | 'light', n: number, side: 'a' | 'b') {
+  const [[ox, y0], sole, s, pos, [cx, cy], tilt, [cut, l, rgt, lowL, lowR], boot, rear] = sheet[build][n]!;
+  const x0 = n * 512, w = 512, h = (build === 'heavy' ? 504 : 1024) - y0;
+  const src = await pixels(sheet.name);
+  const skin = Buffer.alloc(w * h * 4), kit = Buffer.alloc(skin.length), trim = Buffer.alloc(skin.length);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const x = x0 + i, y = y0 + j, k = 4 * (1536 * y + x), d = 4 * (w * j + i);
+    const alpha = src[k + 3]!;
+    if (alpha < 8) continue;
+    // Stop at the slope of the shoulder. Outside the neck, the raised arm can run back over this line.
+    const flank = Math.max(l - x, x - rgt, 0);
+    const base = x < l ? lowL : lowR;
+    const edge = cut + Math.min(1, flank / (x < l && side === 'b' ? 4 : 9)) * (base - cut);
+    if (flank < 41 && y < edge - Math.max(0, flank - 21) ** 2 / 5) continue;
+    const r = src[k]!, g = src[k + 1]!, b = src[k + 2]!;
+    if (y >= boot && (!rear || x - x0 < 172 || (x >= rear[0] && y >= rear[1] - 18))) {
+      trim.set(src.subarray(k, k + 4), d);
+      continue;
+    }
+    // A red separation leaves the fingers in front of the trunks on the skin plate.
+    const red = r > 1.8 * g && r > 1.65 * b && g < 121;
+    const dst = red ? kit : skin;
+    const behind = side === 'a' ? cx - x : x - cx;
+    const under = cy + 6 - Math.abs(behind - 4) * .35;
+    const collar = Math.max(0, Math.min(1, (under + 3 - y) / 5, (32 - Math.abs(behind)) / 10, (y - cut) / 9));
+    const shade = y < cy + 4 - Math.abs(behind - 2) * .5 ? 123 : 169;
+    const tone = flesh(src, k, .4 * r + .5 * g + .1 * b, j);
+    const grey = red ? byte(r * 1.48) : byte(tone + collar * (shade - tone));
+    dst[d] = dst[d + 1] = dst[d + 2] = grey;
+    dst[d + 3] = alpha;
+  }
+  const panels = await Promise.all([skin, kit, trim].map(data => panel(data, w, h, ox - x0, y0, s, pos, sole, 360)));
+  const anchor = [Math.round(pos + (cx - ox) * s) + (side === 'a' ? 0 : 360),
+    Math.round(floor + (cy - sole) * s), build === 'heavy' ? 55 : 51, tilt];
+  return { panels, anchor };
+}
+async function official(scene: Scene, n: number) {
+  const [x, sole, s, pos] = scene.official[n]!;
+  const left = n * 512, top = scene.row ? 486 : 0;
+  const src = await pixels(scene.ref);
+  const data = await sharp(src, { raw: { width: 1536, height: 1024, channels: 4 } })
+    .extract({ left, top, width: 512, height: scene.row ? 538 : 486 }).raw().toBuffer();
+  const actor = await panel(data, 512, scene.row ? 538 : 486, x - left, top, s, pos, sole, 720);
+  const shadow = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="720" height="432">
+    <defs><pattern id="dots" width="3" height="3" patternUnits="userSpaceOnUse">
+    <circle cx=".8" cy=".8" r=".62" fill="#142338"/><circle cx="2.3" cy="2.3" r=".62" fill="#142338"/></pattern></defs>
+    <g fill="url(#dots)"><ellipse cx="162" cy="400" rx="128" ry="7"/><ellipse cx="357" cy="401" rx="96" ry="6"/>
+    <ellipse cx="567" cy="401" rx="137" ry="7"/></g></svg>`);
+  // The official's flexed fingers close around the wrist. The exposed knuckles above are on the skin plate.
+  const grip = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="720" height="432">
+    <g transform="translate(${pos} ${[149, 75, 49][n]}) rotate(${[2, 12, 24][n]})" fill="#eeb579" stroke="#22202a" stroke-width="1.25" stroke-linejoin="round">
+      <path d="M8 -5 Q5 -10 -5 -6 Q-10 -3 -8 -2 Q-8 -1 -5 -2 Q-1 -4 3 -3"/>
+      <path d="M6 -3 C2 -6 -8 -1 -7 1 Q-7 3 -3 1 Q1 0 4 0"/>
+      <path d="M5 0 Q2 -1 -4 2 Q-7 5 -3 5 L5 3"/>
+      <path d="M6 3 Q4 3 -1 6 Q-2 8 2 8 L8 6"/>
+      <path d="M5 -6 Q10 -5 9 3 L6 5Z" stroke="none"/>
+      <path d="M-4 -4 L1 -6 M-3 0 L1 -1 M-2 3 L2 2" fill="none" stroke="#f9d097"/>
+    </g></svg>`);
+  return sharp({ create: { width: 720, height: 432, channels: 4, background: paper } }).composite([{ input: shadow }, actor, ...(scene.a === lifted ? [{ input: grip }] : [])]).png().toBuffer();
+}
+export { scenes, wrestler, official };
