@@ -178,8 +178,8 @@ export const STORIES: readonly RoadStory[] = [
   },
   { // 35
     finish: 'dirty', fact: 'ordinary',
-    headline: "White tape and a crooked end",
-    lead: "From the press bench at {Hall}, I noticed someone had patched the ring skirt with white tape near the corner steps. The referee watched the wrong side of the mat on {Day}, letting {Winner} sneak in a dirty trick and take the verdict from {Loser}. Everybody on my side of the hall saw it as plain as that tape.",
+    headline: "White cloth and a crooked end",
+    lead: "From the press bench at {Hall}, I noticed someone had patched the ring skirt with white cloth near the corner steps. The referee watched the wrong side of the mat on {Day}, letting {Winner} sneak in a dirty trick and take the verdict from {Loser}. Everybody on my side of the hall saw it as plain as that patch.",
   },
   { // 36
     finish: 'clean', fact: 'repeat',
