@@ -31868,6 +31868,80 @@ async function webkitOffice(browser) {
     await ctx.close();
   }
 
+  // 1180. Territory 1 has two short gates. Only Lone Pine gets a memo, under Friday's results and in the Books.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 1 });
+    await page.click('#mast-crest');
+    const clerk = await wordsAt(page, '#promo-bookkeeper');
+    await page.keyboard.press('Escape');
+    await playOfficeWeek(page);
+    await page.click('#see-results');
+    await page.raw.waitForSelector('#front-page');
+    const paper = '#night-1-Fri + .gate-memo';
+    const folded = await page.evaluate(sel => {
+      const note = document.querySelector(sel);
+      return { count: document.querySelectorAll('#results-screen .gate-memo').length, closed: note?.open === false,
+        figure: note?.querySelector('summary u')?.textContent };
+    }, paper);
+    check(clerk?.includes('Ruth Nesbit') && folded.count === 1 && folded.closed && folded.figure === '$64.14 short',
+      '1180. The letterhead names the bookkeeper and the one folded memo shows the larger shortfall ' + JSON.stringify({ clerk, folded }));
+    if (folded.count) {
+      await page.raw.click(paper + ' summary');
+      const fits = [];
+      for (const [width, height] of [[320, 568], [390, 844], [430, 932], [1280, 800]]) {
+        await page.setViewportSize({ width, height });
+        const ok = await page.evaluate(async sel => {
+          await new Promise(resolve => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)));
+          await document.fonts.ready;
+          const memo = document.querySelector(sel), box = memo.getBoundingClientRect(), link = memo.querySelector('button').getBoundingClientRect();
+          return memo.open && memo.scrollWidth <= memo.clientWidth + 1 && box.left >= -1 && box.right <= window.innerWidth + 1 &&
+            link.width >= 44 && link.height >= 44 && link.right <= box.right;
+        }, paper);
+        if (!ok) fits.push(width);
+      }
+      const text = await page.textContent(paper);
+      await page.raw.click(paper + ' button');
+      await page.raw.waitForSelector('#books-visits-title:focus');
+      const visit = await page.evaluate(() => [...document.querySelectorAll('#books-visits .town-row')].map(r => r.querySelector('.when button')?.id));
+      await page.click('#books-week-1');
+      await page.raw.waitForSelector('#file-dialog[open]');
+      const copy = await page.textContent('#past-1-Fri + .gate-memo');
+      check(!fits.length && text === copy && /Lone Pine/.test(text) && text.includes('$195.00') && text.includes('$97.14') &&
+        text.includes('$162.00') && text.includes('Ruth Nesbit') && text.includes('R.N.') &&
+        visit.length === 1 && visit[0] === 'visit-1-Fri-Lone-Pine' && !errors.length,
+        '1180. The memo fits four widths, opens its town in Circuit returns, and stays with the week ' + JSON.stringify({ fits, text, visit, errors }));
+    }
+    await ctx.close();
+  }
+
+  // 1181. The original note still opens the right visit after that week's report is archived and reloaded.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 1 });
+    await playOfficeWeek(page);
+    await page.click('#see-results');
+    await page.raw.waitForSelector('#front-page');
+    const first = await wordsAt(page, '#night-1-Fri + .gate-memo');
+    await page.click('#results-continue');
+    await playAheadTo(page, 'Week 12 ', '#recap');
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner');
+    await page.click('#tab-books');
+    await page.click('#books-week-1');
+    await page.raw.waitForSelector('#file-dialog[open]');
+    const kept = await wordsAt(page, '#past-1-Fri + .gate-memo');
+    const archived = !!await page.raw.$('#archived-note');
+    if (kept) {
+      await page.raw.click('#past-1-Fri + .gate-memo summary');
+      await page.raw.click('#past-1-Fri + .gate-memo button');
+    }
+    check(archived && first && first === kept && !!await page.raw.$('#visit-1-Fri-Lone-Pine') && !errors.length,
+      '1181. The old memo and its own Circuit return survive a reload ' + JSON.stringify({ first, kept, archived, errors }));
+    await ctx.close();
+  }
+
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

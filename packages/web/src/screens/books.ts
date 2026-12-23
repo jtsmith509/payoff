@@ -164,13 +164,17 @@ const weekGate = (r: WeekReport) => r.nights.reduce((a, n) => a + n.gate, 0);
 const weekCrowd = (r: WeekReport) => r.nights.reduce((a, n) => a + n.attendance, 0);
 /** The towns whose histories are open in the Circuit returns (I208): a town with earlier visits opens them under its row. */
 export const openTowns = new Set<string>();
-/** A town's loop visits, newest first, up to six. */
-const townVisits = (t: string): Array<{ r: WeekReport; n: WeekReport['nights'][number] }> =>
-  [...page.game!.reports].reverse().flatMap((r) => r.nights.filter((n) => n.kind === 'loop' && n.town === t && n.capacity > 0).map((n) => ({ r, n }))).slice(0, 6);
+/** Ordinarily the last six loop visits. A memo opens on its own date, including a Saturday, and looks back from there. */
+function townVisits(t: string): Array<{ r: WeekReport; n: WeekReport['nights'][number] }> {
+  const memo = page.booksMemoNight;
+  const visits = page.game!.reports.flatMap((r) => r.nights.filter((n) => n.town === t && n.capacity > 0 && (memo || n.kind === 'loop')).map((n) => ({ r, n }))).reverse();
+  const start = memo ? Math.max(0, visits.findIndex((v) => v.n === memo)) : 0;
+  return visits.slice(start, start + 6);
+}
 const fullPct = (n: WeekReport['nights'][number]) => Math.round(Math.min(1, n.attendance / n.capacity) * 100);
 /** A visit against the office's forecast for it (none on Hard, or before forecasts were kept). */
 function townVerdict(r: WeekReport, t: string, n: WeekReport['nights'][number]): 'below' | 'as' | 'above' | null {
-  const f = page.blind() ? undefined : r.forecast?.towns?.[t];
+  const f = page.blind() || n.kind !== 'loop' ? undefined : r.forecast?.towns?.[t];
   return !f ? null : n.attendance < f.low ? 'below' : f.floorOnly || n.attendance <= f.high ? 'as' : 'above';
 }
 /** A ledger section: a strong rule, a small heading with anything that acts on the section beside it, then the body. */
@@ -188,14 +192,17 @@ function circuitReturns(towns: readonly string[], picked: boolean): HTMLElement 
   if (!per.length) return null;
   const forecasts = per.some((x) => x.visits.some((v) => townVerdict(v.r, x.t, v.n) !== null));
   const latest = per.map((x) => ({ t: x.t, ...x.visits[0]! }));
-  const said = circuitLead(per, latest, forecasts);
+  const memo = page.booksMemoNight;
+  const said = memo
+    ? `Bookkeeper’s memo · ${page.weekLabel(latest[0]!.r.week, false)} · ${memo.town} drew ${memo.attendance.toLocaleString('en-US')} of ${memo.capacity.toLocaleString('en-US')}.`
+    : circuitLead(per, latest, forecasts);
   // One main event over every night shown is said once, under the table; otherwise each row names its own.
   const mainOf = (n: WeekReport['nights'][number]) => { const m = n.matches.find((x) => x.slot === 'main'); return m ? `${m.a} vs ${m.b}` : ''; };
   const mains = latest.map((v) => mainOf(v.n));
   const shared = latest.length > 1 && mains.every((m) => m && m === mains[0]);
   const slug = (t: string) => t.replace(/[^A-Za-z0-9]+/g, '-');
   const cells = (t: string, r: WeekReport, n: WeekReport['nights'][number]) => {
-    const f = forecasts ? r.forecast?.towns?.[t] : undefined, v = townVerdict(r, t, n);
+    const f = forecasts && n.kind === 'loop' ? r.forecast?.towns?.[t] : undefined, v = townVerdict(r, t, n);
     const m = n.matches.find((x) => x.slot === 'main');
     // On a phone (Version 228) the ticket goes under the house strip and the forecast under the night; the main event, when
     // the nights don't share one, goes on a row of its own under the visit (mainRow).
@@ -215,7 +222,7 @@ function circuitReturns(towns: readonly string[], picked: boolean): HTMLElement 
   const mainRow = (n: WeekReport['nights'][number]) => shared ? [] : [h('tr', { class: 'ph-row' }, h('td', { colspan: '3', class: 'main' }, mainText(n.matches.find((x) => x.slot === 'main'))))];
   const history = per.some((x) => x.visits.length > 1);
   const nights = ['', 'one', 'both', 'all three', 'all four', 'all five', 'all six'][latest.length] ?? `all ${latest.length}`;
-  return ledgerSection('books-visits', 'Circuit returns', picked ? h('button', { class: 'link', id: 'books-visits-all', onclick: () => { page.booksTowns = null; openTowns.clear(); page.focusAfter = 'books-visits-title'; page.render(); } }, 'Show all the circuit') : null,
+  return ledgerSection('books-visits', 'Circuit returns', picked ? h('button', { class: 'link', id: 'books-visits-all', onclick: () => { page.booksTowns = null; page.booksMemoNight = undefined; openTowns.clear(); page.focusAfter = 'books-visits-title'; page.render(); } }, 'Show all the circuit') : null,
     h('p', { class: 'ledger-said', id: 'books-visits-said' }, said),
     h('div', { class: 'scroll' }, h('table', { class: 'visits-table ledger-table' },
       h('tr', {}, h('th', {}, 'Town'), h('th', {}, 'Night'), h('th', {}, 'House'), h('th', { class: 'r wide-only' }, 'Ticket'), forecasts ? h('th', { class: 'wide-only' }, 'Office forecast') : null, shared ? null : h('th', { class: 'wide-only' }, 'Main event')),

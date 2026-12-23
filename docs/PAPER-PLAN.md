@@ -1,6 +1,6 @@
 # One night from both sides of the curtain (plan, D179)
 
-**Status (2026-12-05): slice 1 built (I248), a page release; slices 2–5 planned.** Five slices, the payoff check first. The designer has answered the three questions at the end.
+**Status (2026-12-23) · Slices 1 and 2 built (I248, I448). Slices 3–5 planned.** Five slices, the payoff check first. The designer has answered the three questions at the end.
 
 **The idea.** Show one wrestling night from both sides of the curtain, through the paper each person kept:
 - the fan keeps the ticket and circles the winner in the program;
@@ -89,14 +89,13 @@ The printed pieces of a big show are done. Missing are the office's side of an *
 
 ## Slice 2: the office's memo
 
-- **What:** one typed memo, with a subject and one underlined figure, for example "LONE PINE — 156 PAID / 600 SEATS". It sits under the week's results, attached to that town's night, and links to **Circuit Returns** for the town.
-- **When:** at most one a week, and only when a rule fires. Ranked candidates:
-  1. a hall under a third full;
-  2. a town's lowest paid house in eight weeks;
-  3. a night whose payoffs and rent exceeded its gate;
-  4. a payoff larger than a wrestler's guarantee for the first time.
-  No rule fired, no memo. So a memo means something. The harness counts how often each rule fires over a season before the thresholds are set.
-- **Who writes it (answered):** the promotion's bookkeeper, a named office character made with the promotion, shown on the letterhead, who signs each memo with initials.
+Built in Version 315 (I448). A typed memo folds under one night's result and stays with that week in the Books. The subject gives the town and one underlined figure. Open it for the comparison, a suggestion and a link to **Circuit returns** for that visit. The same bookkeeper appears on the promotion's letterhead and signs with initials. Each reason has six versions.
+
+1. Set aside last week's town unless its shortfall grew. Take the biggest shortfall of the gate against payoffs plus rent.
+2. If no such shortfall remains, take the emptiest hall under one third full on its third consecutive poor visit or later. Either a shortfall or a house under one third full makes a poor visit. Count actual visits, Saturdays included.
+3. Break ties by the smaller share of seats filled, then the earlier night. With no qualifying visit, send nothing.
+
+Skipping the repeat town brought the ordinary rate from [15.6 memos per year](MEMO-REPORT.md) to [10.7](queue/reports/Q53.md). All figures come from the ledger.
 
 ## Slice 3: the booker's marked-up card
 
@@ -128,7 +127,7 @@ The printed pieces of a big show are done. Missing are the office's side of an *
 
 After one ordinary week and one big Saturday, a player can find:
 - the main eventer's check and slip in the Books;
-- the office's memo on the week's weakest house;
+- the bookkeeper's memo on a short gate or a run of poor visits, if one qualified;
 - the booker's card for the main event;
 - the next morning's clipping.
 

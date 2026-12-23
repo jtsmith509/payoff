@@ -2224,9 +2224,11 @@ Five slices: feud premises (Cut Him Down to Size, Last Word, The Old Guard); TV 
 
 ### 53. The office's paper (raised 2026-12-05, D179)
 
-**Status:** partly built — slice 1 (the check and the envelope, I248) is built; slices 2–5 remain · D179, `docs/PAPER-PLAN.md`
+**Status:** partly built — the payoff check and envelope (I248) and the bookkeeper's memo (I448) are in. Slices 3–5 remain · D179, [paper plan](PAPER-PLAN.md)
 
-One wrestling night from both sides of the curtain: the payoff check and pay envelope, the office's memo, the booker's marked-up card, a ticket for every town, feud clippings in the scrapbook. Planned in `docs/PAPER-PLAN.md`. Slice 1 (the check and the envelope) is built (I248); slice 2 (the bookkeeper's memo, only when a rule fires) is next. [Q46](MEMO-REPORT.md) counted: a gate short of payoffs and rent first, then a hall under a third full after two poor visits, gives 15.6 memos a year. [Q53](queue/Q53-bookkeepers-memo.md) builds it.
+The bookkeeper files one folded note under the night's results and keeps it with that week in the Books. The biggest gate shortfall comes first, then a hall under a third full on at least the third poor visit in a row. Skipping last week's town unless the shortfall grew brought [Q46's](MEMO-REPORT.md) 15.6 memos a year to 10.7 in ordinary careers.
+
+**Open:** The next paper is the booker's marked-up card, followed by tickets and feud clippings.
 
 ### 64. Signature moves (raised 2026-12-06, D196)
 
