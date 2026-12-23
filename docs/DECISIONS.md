@@ -5995,6 +5995,14 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 - A planned draw takes the booker's blowoff off the call, and gets its 20 minutes. Swapping a feud into the main event carries both matches' stipulations.
 - Found by [the Version 299 playtest](queue/reports/play-299.md): the show stopped on "can't end in a disqualification", and the fix put it back. Browser check 1160 fails on the older build the same way.
 
+**I443 (2026-12-23). The remaining Polish Audit tables (Version 310, BACKLOG 97 and 138).** Page only. No change to saves, ratings or the simulation.
+
+- *Active feuds.* The phone keeps the two-line rows and Compare. Sort, direction and filters share one button. This week sorts by presence on the card. Escape closes the controls and returns to their button.
+- *Contracts.* Weekly guarantee, points, end week, last week’s pay and weeks underpaid can be read and sorted separately. The pay envelope, renewal mark and pay adjustment stay with their figures. Free agents have distinct weekly asks and points. The renewal uses the same guarantee heading.
+- *Figures.* Display numeric roster averages and changes to one decimal throughout, including zeros. Keep letters, arrows and missing values. A whole week in the Books now keeps the same Back button above the report as a single date.
+- *Crowds.* For a changed loop card, keep both estimates and the difference under one sentence. A midpoint difference below 3% of the booker's estimate is a near tie. Above it, touching or overlapping displayed ranges still give neither card the edge. Hard keeps the qualitative office call.
+- *Checks.* `card-advice.test.ts`, `talent-views.test.ts` and `roster-history.test.ts` cover comparisons, column sets and decimals. Browser checks 43, 74, 75, 306, 365 and 368 follow the new headings, fold or precision. Checks 1130–1132 cover Feuds on phones, the two Contracts tables, decimals and Back.
+
 **I440 (2026-12-23). Three lines from the towns playtest (Version 307, BACKLOG 151).** Page only. No change to the simulation, saves or what the booker chooses.
 
 - *The crowd comparison.* A road crowd is still compared with the town's last road show. When a big Saturday has been on there since, the results, the price strips and the forecast details call it by its day ("last Monday show") instead of "last visit". The week in review's column is "vs last road show", and the line beside the price is "Last road shows". `lastRoadShow` and `visitName` in `towns.ts` hold the rule.

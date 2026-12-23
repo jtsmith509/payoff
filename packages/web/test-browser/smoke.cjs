@@ -4439,6 +4439,8 @@ async function webkitOffice(browser) {
     const plain = (await plainBouts(page)).map((b) => `loop-${b}-minutes`).find((x) => mm.includes(x)) ?? mm[0];
     await page.fill('#' + plain, String(Number(await page.inputValue('#' + plain)) - 3));
     const lengthOnly = await page.textContent('#loop-crowd');
+    const close = await page.locator('#loop-crowd details:not([open]) summary').allTextContents();
+    check(close.length === 1 && /same crowd/.test(close[0]) && /expected crowd/i.test(lengthOnly), 'Like forecasts keep a single short verdict above the figures');
     await page.click('#' + mm[0].replace(/-minutes$/, '-change'));
     await page.click('#' + mm[0].replace(/-minutes$/, '-down'));
     const moved = await page.textContent('#loop-crowd');
@@ -6583,7 +6585,7 @@ async function webkitOffice(browser) {
     await page.click('#load-auto');
     await page.waitForSelector('#confirm-owner', { timeout: 120000 });
     const rebuilt = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); return { state: JSON.stringify({ w: s.world.wrestlers, r: s.world.promotion.roster, cash: s.world.promotion.cash }), fallbacks: s.rebuilt?.fallbacks ?? null, economy: s.world.economy ?? null }; });
-    check(atShown.problem === null && atShown.read && panel.terms.includes(Number(shownPts).toFixed(2)) && /^Payroll: \$[\d,]+ in guarantees this week/.test(receipt0) && /Deals/.test(steps) && / · Contract up this week/.test(panel.title) && /ask, for 52 weeks/.test(panel.terms)
+    check(atShown.problem === null && atShown.read && panel.terms.includes('Weekly guarantee') && panel.terms.includes(Number(shownPts).toFixed(2)) && /^Payroll: \$[\d,]+ in guarantees this week/.test(receipt0) && /Deals/.test(steps) && / · Contract up this week/.test(panel.title) && /ask, for 52 weeks/.test(panel.terms)
       && panel.help && /^Payroll at the ask: (\$[\d,]+ a week (less|more)|no change)/.test(panel.change) && /between \d+% and \d+% of the time/.test(panel.read) && /works this week as advertised/.test(panel.letGo)
       && kept === offer && /Deals ✓/.test(stepsAfter) && ans?.kind === 'counter' && ans.guarantee === offer * 100 && JSON.stringify(after.logged) === JSON.stringify(answered)
       && outcome !== 'wrong' && rebuilt.state === after.state && rebuilt.fallbacks === 0 && rebuilt.economy?.version === 1 && errors.length === 0,
@@ -6641,10 +6643,10 @@ async function webkitOffice(browser) {
     await legacy.page.click('#tab-books');
     const legacyBooks = !!(await legacy.page.$('#books-payroll'));
     await legacy.ctx.close();
-    check(head.includes('Deal') && deals.length >= 8 && worth.length === deals.length && overlap === 0 && /contract runs out the week of \S+ \d+/.test(inbox) && /You'll have to decide that week/.test(inbox)
+    check(head.includes('Weekly guarantee') && head.includes('Points') && head.includes('Ends') && deals.length >= 8 && worth.length === deals.length && overlap === 0 && /contract runs out the week of \S+ \d+/.test(inbox) && /You'll have to decide that week/.test(inbox)
       && fileName !== null && file.title.includes(fileName) && file.back === fileLink.id
       && /Guarantees\$[\d,]+/.test(books) && /Payoffs\$[\d,]+/.test(books) && /Renewals/.test(books)
-      && !legacyHead.includes('Deal') && !legacyBooks && errors.length === 0 && legacy.errors.length === 0,
+      && !legacyHead.includes('Weekly guarantee') && !legacyBooks && errors.length === 0 && legacy.errors.length === 0,
       `pay pressure: the Roster's deals with a worth range, the booker's heads-up in the Inbox, the Books' payroll; none of it on ?legacy (${JSON.stringify({ head, deals: deals.length, worth: worth.length, heads: (inbox.match(/[^.]*contract runs out[^.]*\./g) ?? []).slice(0, 2), fileLink, file: { ...file, title: file.title.slice(0, 60) }, overlap, books, legacyHead, legacyBooks, errors, legacyErrors: legacy.errors })})`);
   }
   // 76. From the choice to the paper (D159, flow pass 1), Road on Veteran: the owner's loop main event is on the paper's
@@ -20488,8 +20490,8 @@ async function webkitOffice(browser) {
     await R.click('#tab-roster');
     const record = (await saved(page)).rosterHistory;
     const last = await page.$$eval('#roster-profile [data-reading="close"] td', xs => xs.slice(0, 5).map(x => x.textContent));
-    check(record?.months.at(-1)?.week === 416 && last[0] === String(record.months.at(-1).reading.star)
-      && last[4] === String(record.months.at(-1).reading.age), 'The archive keeps the final December roster and ages after reload');
+    check(record?.months.at(-1)?.week === 416 && last[0] === record.months.at(-1).reading.star.toFixed(1)
+      && last[4] === record.months.at(-1).reading.age.toFixed(1), 'The archive keeps the final December roster and ages after reload');
     await R.click('#tab-home');
     await R.waitForSelector('#promotion-close', { timeout: 30000 });
     const [dl] = await Promise.all([page.waitForEvent('download'), R.click('#close-export')]);
@@ -24017,7 +24019,7 @@ async function webkitOffice(browser) {
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Space');
     const both = await read();
-    check(first === '668|57|83|56|38' && both === '656|59|67.5|56|34.5' && await page.evaluate(id => document.activeElement.id === id, b),
+    check(first === '668.0|57.0|83.0|56.0|38.0' && both === '656.0|59.0|67.5|56.0|34.5' && await page.evaluate(id => document.activeElement.id === id, b),
       'The first two picks give the playtest averages and leave focus on Zane (' + first + ', ' + both + ')');
     await page.click('#draft-sort-talk');
     await page.reload();
@@ -24125,7 +24127,7 @@ async function webkitOffice(browser) {
     await playAheadTo(page);
     const g = await saved(page);
     const star = await page.$$eval('#roster-year [data-reading="close"] td', xs => xs[0]?.textContent);
-    check(g.rosterHistory?.months.at(-1)?.week === 52 && String(g.rosterHistory.months.at(-1).reading.star) === star && !!await page.raw.$('#year-review #roster-year [data-reading="change"]') && !errors.length,
+    check(g.rosterHistory?.months.at(-1)?.week === 52 && g.rosterHistory.months.at(-1).reading.star.toFixed(1) === star && !!await page.raw.$('#year-review #roster-year [data-reading="change"]') && !errors.length,
       'The December review compares closing averages with the first Office assessment');
     await ctx.close();
   }
@@ -30800,6 +30802,108 @@ async function webkitOffice(browser) {
     check(focus === 'tables-compact' && await page.isVisible('#text-large[aria-pressed=true]') &&
       await page.isVisible('#tables-compact[aria-pressed=true]') && /until you reload/.test(await page.textContent('#settings [role=status]')) &&
       !errors.length, 'A full store keeps focus, text size and table spacing until reload');
+    await ctx.close();
+  }
+
+  // 1130. Active feuds put sorting and filters behind the same button. The list stays usable after either changes.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 320, height: 800 });
+    await newRun(page, 24);
+    await page.waitForSelector('#confirm-owner');
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    await lineup(page);
+    await page.click('#tab-feuds');
+    await page.raw.waitForSelector('#feuds-board');
+    for (const width of [320, 390, 430]) {
+      await page.setViewportSize({ width, height: 800 });
+      const controls = page.locator('#feuds-board-filters');
+      const sort = page.locator('#feuds-board-sort');
+      const rows = page.locator('#feuds-board .phone-row');
+      const hidden = !await sort.isVisible();
+      await controls.click();
+      const grouped = await page.evaluate(() => !!document.querySelector('#feuds-board-filter-panel #feuds-board-sort'));
+      const separate = await rows.evaluateAll(els => els.every(el => {
+        const action = el.querySelector('.pr-acts')?.getBoundingClientRect();
+        return [...el.querySelectorAll('.feud-toggle, .feud-labels .badge')].every(label => {
+          const r = label.getBoundingClientRect();
+          return r.right <= window.innerWidth && (!action || r.right <= action.left || r.bottom <= action.top);
+        });
+      }));
+      const order = () => rows.evaluateAll(els => els.map(el => el.id));
+      await sort.selectOption('weeks');
+      const a = await order();
+      await page.raw.click('#feuds-board-sort-dir');
+      const b = await order();
+      await page.raw.click('#feuds-board-chip-booked');
+      const onCard = await rows.count();
+      await page.raw.click('#feuds-board-filters-clear');
+      await page.keyboard.press('Escape');
+      const focus = await controls.evaluate(b => document.activeElement === b);
+      check(hidden && grouped && separate && a.length > 1 && a.join() !== b.join() && onCard < a.length && await rows.count() === a.length
+        && focus && !await sort.isVisible() && await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth) && !errors.length,
+        'Feuds sort, direction, cards, reset and Escape at ' + width + ' ' + JSON.stringify({ hidden, grouped, separate, a, b, onCard, focus, errors }));
+    }
+    await ctx.close();
+  }
+
+  // 1131. Separate deal figures and align numeric averages, including no change.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await newRun(page, 24);
+    await page.waitForSelector('#confirm-owner');
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#tab-roster');
+    await contractsView(page);
+    const headings = async id => page.locator('#' + id + ' th').allTextContents();
+    const own = (await headings('roster-board')).join('|');
+    const fixed = async () => page.evaluate(() => {
+      const cells = [...document.querySelectorAll('#roster-profile .avg-table:first-of-type > tbody > tr > td')];
+      const numbers = cells.map(x => x.textContent).filter(t => /\d/.test(t));
+      return numbers.length >= 6 && numbers.includes('0.0') && numbers.every(t => /^[+−]?\d+\.\d$/.test(t))
+        && document.documentElement.scrollWidth <= window.innerWidth;
+    });
+    const widths = [];
+    for (const width of [1280, 320, 390, 430]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.waitForTimeout(200);
+      widths.push(await fixed());
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.click('#talent-tab-free');
+    await contractsView(page);
+    const pool = (await headings('free-agents')).join('|');
+    check(['Weekly guarantee', 'Points', 'Ends', 'Last week’s pay', 'Weeks underpaid'].every(h => own.includes(h))
+      && pool.includes('Weekly ask') && pool.includes('Points') && widths.every(Boolean) && !errors.length,
+      'Contracts and roster decimals ' + JSON.stringify({ own, pool, widths, errors }));
+    await ctx.close();
+  }
+
+  // 1132. A whole week and a date both keep the same Back button in reach when scrolled.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 24);
+    await playOfficeWeek(page);
+    await page.click('#tab-books');
+    for (const [width, height] of [[320, 568], [390, 800], [430, 800], [640, 360], [1280, 720]]) {
+      await page.setViewportSize({ width, height });
+      await page.click('#books-week-40');
+      const spot = () => page.evaluate(() => {
+        const b = document.querySelector('#dialog-close'), r = b.getBoundingClientRect();
+        return [r.x, r.y, r.width, r.height, b.textContent.trim()];
+      });
+      const top = await spot();
+      await page.locator('#file-dialog').evaluate(d => { d.scrollTop = d.scrollHeight; });
+      const bottom = await spot();
+      await page.keyboard.press('Escape');
+      await page.raw.waitForSelector('#file-dialog', { state: 'hidden' });
+      await page.raw.waitForSelector('#books-week-40:focus', { timeout: 5000 });
+      check(top[4] === 'Back to the Books' && top[3] >= 44 && Math.abs(top[1] - bottom[1]) <= 1 && top[0] === bottom[0]
+        && await page.evaluate(() => document.activeElement.id === 'books-week-40') && !errors.length,
+        'Night by night at ' + width + ' ' + JSON.stringify({ top, bottom, errors }));
+    }
     await ctx.close();
   }
 
