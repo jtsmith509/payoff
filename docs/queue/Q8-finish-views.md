@@ -6,6 +6,8 @@
 
 Wrestling action is drawn in ink and places stay painted (D238). Version 269 drew the slam, the knee drop, the decision and the submission. Six finish pictures still have only the old painted figures: **`belt-1`, `belt-2`, `stoppage-1`, `stoppage-2`, `called_off-1` and `called_off-2`** ([backlog 110](../BACKLOG.md#110-faces-that-belong-in-the-action-raised-2026-12-18)). The style is already approved, so this is a batch, not a new look.
 
+**Q10 comes first.** It puts inked heads on every finish picture. Start from `queue/q10-finish-heads` if it's ready and not in `main` yet.
+
 ## Read first
 
 - `docs/art/README.md`, and open all four approved paintings

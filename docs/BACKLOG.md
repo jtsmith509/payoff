@@ -2,6 +2,8 @@
 
 Every development idea not yet built lives here, in one list. Each entry has a status line (raised, designed or partly built) and a pointer to its plan, report or decision where one exists. An idea leaves the lot only when the owner picks it up or drops it; built items move to **Shipped** at the bottom. Open items are split into **Short term** and **Long term**, each in number order, with the Talent follow-ups at the end of Long term; **Shipped** follows, also in number order. This file was formerly the backlog, and its entry numbers are kept, so old references ("backlog 57") still resolve.
 
+**December 23 notes** — The owner raised 130 (a results page you can act on) and 131 (rival promotions, more towns, and a different map in every world), asked for 132 (pick wrestlers from a wall of faces), and flagged the old art now in 124.
+
 **December 22 notes** — The owner raised 120–126: storylines for every feature, the draft and the cast, the sameness of play, an outside art review and a character generator, and heads that match the bodies.
 
 **December 18 playtest** — See items 101–115 below and the [proposed release order](superpowers/plans/2026-12-18-playtest-releases.md). The sound review belongs to 89 and 100.
@@ -38,7 +40,9 @@ Build the game once with web technology and ship it two ways: a browser version 
 
 ### 28. Launch-year occupancy, with headroom (raised 2026-11-30)
 
-**Status:** raised — the tuning is not done as far as the log shows; status not checked since I138 · I129, I138, `docs/CALIBRATION-REPORT.md`
+**Status:** raised — owner prices filled 80.2% of seats in year one over 100 standard territories (Version 278, engine 0.73.0, I411). The 40–80% target still misses at the top (D78, I129, I138). Checked 2026-12-22 on Version 278.
+
+**Open:** Tune the starting world for room below 80% and rerun the same seeds. Keep the finish factors (O106).
 
 - **Why:** since O106 (finishes move heat, engine 0.16.0), year-1 occupancy at owner prices is 80.4%, just over the 40–80% target. Paired 100-territory reruns (in the calibration report) put the shipped rule at 80.4%, neutral finish factors at 79.2%, and the two re-centred sets at 80.2% and 80.0%. The rule stays, as the designer chose; the miss is recorded (I129, I138).
 - **What to do:** tune launch occupancy against the known launch-year peak (D78, O76: year 1 beats the mature territory) so it sits with some headroom below 80%, not on the edge, without touching O106. Candidates: the starting world (roster careers, starting prestige or popularity), not the finish factors.
@@ -46,13 +50,17 @@ Build the game once with web technology and ship it two ways: a browser version 
 
 ### 29. Settings and dependable keyboard controls (raised 2026-11-30, D132)
 
-**Status:** raised — status not checked; the keyboard part overlaps item 61 · D132
+**Status:** partly built — Settings keeps presentation switches and supports keyboard tabs (I350, Version 217). The draft gained short-window fixes (I382, Version 249) and the Books and Office gained focus fixes (I396, Version 263). Colours follow the system. Checked 2026-12-22 on Version 278.
+
+**Open:** Add text size, table density and a saved theme choice. Check Back, confirm and view shortcuts for consistent focus and accidental approval. Item 61 covers short windows.
 
 - Text scaling, comfortable and compact table density, and a theme setting that persists. Consistent keyboard behaviour for back, confirm and the common views, with visible focus and no accidental approval from a shortcut.
 
 ### 30. Undo for unsubmitted decisions (raised 2026-11-30, D132)
 
-**Status:** raised — status not checked · D132
+**Status:** partly built — a suggested clean finish has Undo (I368, Version 235). Roster review can undo a signing or release before the Office commits it (I378, Version 245). The review shows the proposed averages too (I380, Version 247). Checked 2026-12-22 on Version 278.
+
+**Open:** Let the player undo a replaced pairing or a booker fill in one step, preserving earlier edits. Show the complete pending changes together before approval (D132).
 
 - "Undo last edit" while drafting (a replaced matchup, a wrong release, a booker fill), and a clear view of what approval will commit.
 
@@ -175,7 +183,9 @@ A playtest of Wrestling on Channel 6 (0.45.0): put the answers beside the decisi
 
 ### 65. Grades for judgments, numbers for quantities (raised 2026-12-06, D195)
 
-**Status:** designed — the rule is decided and in use (D195); the follow-ups listed here are not checked one by one · D195
+**Status:** partly built — venue sheets count seats and paid houses (I222), and Smart varies by difficulty (I239, engine 0.36.0). Normal roster comparisons use letters beside quantities (I380, Version 247). Item 8 already treats capacity and travel as quantities under D195. Checked 2026-12-22 on Version 278.
+
+**Open:** Add Atmosphere and Local appetite to the sheet (8), letter ranges on Easy and dated era, division and medium benchmarks on reports. Settle all-time Star Power and show dated and constant dollars with a base year before comparing eras.
 
 - **First, the venue sheet:** "600 seats · Atmosphere A · Local appetite B+", with the records showing how many paid.
 - **A benchmark for the letter bands:** grades relative to the era and division (for TV Presence, the medium), kept with each scouting report; difficulty widens or narrows the range, never moves the meaning.
@@ -822,7 +832,7 @@ Give both divisions the same depth. Match generated backgrounds to age, era, exp
 
 #### Review 23. Give each town a stronger individual identity
 
-**Status:** Accepted. Give each stop a distinctive starting character, let the promoter discover the audience and allow it to change gradually over a career. Implementation is pending. See 8, 16, 41, 72, 101, 111, D237 and I371. Coordinate with Reviews 00, 15, 19, 24–29 and 34.
+**Status:** Accepted. Give each stop a distinctive starting character, let the promoter discover the audience and allow it to change gradually over a career. A first release is [designed](superpowers/specs/2026-12-23-town-tastes-design.md), approved by the owner and [planned](superpowers/plans/2026-12-23-town-tastes.md) (123, step 6). The owner chose tastes that are different in every world, in place of the fixed ones in point 2. See 8, 16, 41, 72, 101, 111, D237 and I371. Coordinate with Reviews 00, 15, 19, 24–29 and 34.
 
 **Millbrook coordination.** Check current branches and open work before editing. The [Progress over time design, section 4](https://github.com/jtsmith509/payoff/blob/2e9d03187e759923a02ad68d2180c89af1de3b9f/docs/superpowers/specs/2026-12-14-progress-design.md#4-the-town-card-town-and-hall) proposes adding crowd history, popularity, reputation, feud memories and a four-show trend to the existing venue card in its third release. Share that card and its records. The design's Elks Hall and 2,400 seats are illustrative. The standard circuit uses **Millbrook Armory, 2,500 seats**. Read capacity from the saved town and the Three Saturdays attendance goal separately from the scenario's rules. Keep the existing Armory illustration, [approved visual reference](art/README.md#millbrook-armory) and the Circuit work under 111 coordinated. Reuse work already delivered and check for concurrent changes before starting new art or screens.
 
@@ -1274,7 +1284,9 @@ Where each feature stands at Version 268:
 
 **Step 2 closed** (2026-12-23): nights with a long tail of ratings came with step 5, whose star targets are met. One match in 54 moves a full star.
 
-**Open:** The heat projection still carries this week’s repeat multiplier forward. The release owner accepted 0.61 fades a year. Of the bottom-half wrestlers who beat one opening top-three rival in at least three weeks, 201 of 1,404 (14.3%) finished in the top three against a 40% target. Each loop counts once, with a second win for a separately booked Saturday. The owner shipped step 1 without that target; a challenger who keeps beating a star and goes nowhere is carried into step 3 (one-sided feuds), which should measure the same 40% figure. Step 6 remains open, and step 3 is parked. The original brief: find where the sameness comes from before adding anything: weeks that play out alike, wrestlers who behave alike, advice that points the same way every time, results that follow the inputs too closely, and towns that respond alike. Measure it with long harness runs and the owner's play: how often the best choice is the same one, and how much two careers from different seeds differ. Candidates already in the lot: short-lived condition and form (45), the crowd's memory of predictable finishes (14), repetition and freshness (117), wrestlers with ambitions and ties (117), rivals and a moving market (88), returns and public promises (100 D) and events the promoter doesn't control. Keep every explanation honest (91).
+**Step 6 designed** (2026-12-23): [towns with tastes](superpowers/specs/2026-12-23-town-tastes-design.md). Every world deals each town one love and one hate, and you can name a town for the booker to win over. The owner approved it on 2026-12-23, and [the plan](superpowers/plans/2026-12-23-town-tastes.md) is written. Version 285 is reserved.
+
+**Open:** The heat projection still carries this week’s repeat multiplier forward. The release owner accepted 0.61 fades a year. Of the bottom-half wrestlers who beat one opening top-three rival in at least three weeks, 201 of 1,404 (14.3%) finished in the top three against a 40% target. Each loop counts once, with a second win for a separately booked Saturday. The owner shipped step 1 without that target; a challenger who keeps beating a star and goes nowhere is carried into step 3 (one-sided feuds), which should measure the same 40% figure. Step 6 is designed and not built, and step 3 is parked. The original brief: find where the sameness comes from before adding anything: weeks that play out alike, wrestlers who behave alike, advice that points the same way every time, results that follow the inputs too closely, and towns that respond alike. Measure it with long harness runs and the owner's play: how often the best choice is the same one, and how much two careers from different seeds differ. Candidates already in the lot: short-lived condition and form (45), the crowd's memory of predictable finishes (14), repetition and freshness (117), wrestlers with ambitions and ties (117), rivals and a moving market (88), returns and public promises (100 D) and events the promoter doesn't control. Keep every explanation honest (91).
 
 ### 124. The opening, the New Game banners and Home: an outside art review (raised 2026-12-22)
 
@@ -1287,7 +1299,11 @@ Where each feature stands at Version 268:
 - **New Game.** The Road to December banner looks like pixel art beside paintings. Its ARENA sign is cropped at the top, and its title sits over the bright marquee. Give every banner a dark scrim behind its title, and replace this one with a painted arena exterior.
 - **Home.** The MON–FRI · 5 TOWNS road picture looks soft beside sharp type and sharp road markings. Its green road sign is blank: paint period lettering on it or show the week's route there. On a fresh load the picture flashes an empty rectangle, and the matchup cards show flat cartoon portraits before the halftone portraits arrive. Preload them, or fade in from a plain placeholder.
 
-**Open:** The road and first stop (I405) and the [loading flashes](../design/picture-flashes/README.md) on Home and through play (I408) are done. No wrestler in the portrait pool or building on the five-town circuit has only flat art. The small venue icons on results are still drawings. A missing assignment, a failed file or a standalone page without its folders can still use the drawing. The opening, match, title and New Game notes above remain for review. List every picture the game shows with its style (painted, inked, or earlier flat art) and mark which need replacing under D238. Count the road and its December variant as painted. See 92, 101, 110, 112 and 113.
+**Open:** The road and first stop (I405) and the [loading flashes](../design/picture-flashes/README.md) on Home and through play (I408) are done. No wrestler in the portrait pool has only flat art. The small venue icons on results are still drawings. A missing assignment, a failed file or a standalone page without its folders can still use the drawing.
+
+**Still old art** (the owner, 2026-12-23, from every hall's page and from Home in a big show week): the five halls, the small hall on New Game and the inside of the arena are earlier flat drawings. An earlier note here said no building had only flat art, which was wrong. [Q14](queue/Q14-five-halls.md) repaints them (Version 288, I421). The small venue icons on results come after the results page is redesigned (130).
+
+The opening, match, title and New Game notes above remain for review. List every picture the game shows with its style (painted, inked, or earlier flat art) and mark which need replacing under D238. Count the road and its December variant as painted. See 92, 101, 110, 112 and 113.
 
 ### 126. Heads that match the bodies in the match pictures (raised 2026-12-22)
 
@@ -1295,7 +1311,7 @@ Where each feature stands at Version 268:
 
 **Decided** (the owner, 2026-12-22): an inked head set drawn from each portrait key, so every wrestler keeps their own face. Version 270 (I403) is reserved for it.
 
-**Open:** None for the flash heads. The painted cut-outs remain available for a missing or unreadable strip. The finish poses are tracked separately under 110.
+**Open:** The finish pictures still put the painted head on a drawn body for almost every pair (the owner, 2026-12-22, on the raised-hand picture). A trial shows the [same inked heads fit all twelve](../design/finish-heads/trial.jpg). Queued as [Q10](queue/Q10-finish-heads.md), Version 284. The pale edge behind the neck on darker heads is part of it. In the flashes, the painted cut-outs remain for a missing or unreadable strip. Fully drawn finish pairs are tracked under 110.
 
 ### 127. A week on the road told as a story, not five copies (raised 2026-12-22)
 
@@ -1322,7 +1338,7 @@ The owner asked how much the two wrestlers' styles and numbers affect their heat
 
 ### 129. Writing that repeats, falls flat or reads oddly (raised 2026-12-23)
 
-**Status:** the line-picking fix is built for review in [Q9](queue/Q9-no-repeats.md) (Version 283, I416). The 60 new pools had no premature style repeats. The lists still share sentences, and 65% of wrestlers share at least one program line. A writing trial is out with the owner: [the brief](writing/TRIAL-BRIEF.md).
+**Status:** the line-picking fix shipped in [Q9](queue/Q9-no-repeats.md) (Version 283, I416). The 60 new pools had no premature style repeats. The lists still share sentences, and 65% of wrestlers share at least one program line. The owner chose Gemini from the blind trial on 2026-12-23. [Its twenty pieces](writing/SET-1.txt) are kept, and two briefs ask for the rest: [sixty bios](writing/FULL-BIOS-BRIEF.md) and [eighty Courier stories](writing/FULL-COURIER-BRIEF.md).
 
 The owner's playtest: "it is clear that we need a lot of help writing. Our stories are repetitive, and some are bland, and some are weird." Wrestler bios repeat too.
 
@@ -1333,7 +1349,261 @@ The owner's playtest: "it is clear that we need a lot of help writing. Our stori
 
 **Decided** (the owner, 2026-12-23): fix the picking first, and hold a blind trial of two writers on ten bios and ten Courier stories. The game keeps to fixed, approved lines with names and numbers filled in. Nothing is written while playing.
 
-**Open:** which writer, then the full set: about 60 whole biographies, and Courier stories for each situation the paper meets. Later voices for the paper are in 117 (Reviews 32 and 40).
+**How many:** measured on Q9's branch. In 60 opening pools of 28, a style never had more than 15 brawlers, 9 of any other style or 6 masks. The set covers that without a repeat, plus two bios for newcomers in each unmasked style. Over 832 booker weeks, 47% of road stories were steals and 45% disqualifications. In 60% the same two had headlined the week before. The full set has 33 steals, 30 disqualifications, 19 clean wins and 8 draws, and picking the true one that has waited longest should bring each back about once a year.
+
+**So far** (2026-12-23): edited and kept are all [sixty bios](writing/BIOS.txt), [eighty stories](writing/COURIER.txt), and [the five halls' pages and twenty new trades](writing/HALLS-AND-TRADES.txt). The owner flagged the halls' pages, and [the character study](CHARACTER-DISTANCE-REPORT.md) says the trades would halve the near-twins. [Q17](queue/Q17-new-writing.md) puts all of it in the game (Version 291, I424).
+
+**Open:** later voices for the paper are in 117 (Reviews 32 and 40).
+
+### 130. A results page you can act on (raised 2026-12-23)
+
+**Status:** sketched on 2026-12-23 and with the owner. Nothing is built.
+
+The owner, on the page after a week is run: "This page, especially its layout, and especially its art placement, need review. It also needs to be more practical, about what worked, what didn't, and why, so its actionable."
+
+- [Q20](queue/Q20-what-worked.md) measures which causes the game can honestly name, and which are big enough to be worth a line.
+- [Q15](queue/Q15-last-time-here.md) adds what each town saw last time, inside the rows the page has now.
+- See 24 and 117 (Reviews 19, 24, 29 and 30) for earlier requests along the same lines, and 124 for the art.
+
+**The sketch** (`design/results-page/`, the owner's own week 14; the changes since last time and some stars are stand-ins):
+
+1. The Courier's story with the main event's finish beside it, and the week's money once. Today the page gives the money three or four times and puts its largest picture, the couple watching television, halfway down.
+2. *What worked* and *What didn't*, at most three each. Each has the fact, the reason and one button that goes to the place to act on it. Today the clearest lesson ("Another sellout at $1.25, up from $1.00") is a small grey line where the paper ends.
+3. Night by night: seats filled as a bar, the change since last time, the main event's stars and what the night made.
+4. The card in one line a match, and Channel 6 in its own box with a small picture.
+
+**Open:** the owner's answer to the sketch, and which reasons Q20 finds the game can give honestly.
+
+### 132. Pick wrestlers from a wall of faces (raised 2026-12-23)
+
+**Status:** the owner approved the sketch on 2026-12-23. Queued for the Build lane as [Q21](queue/Q21-face-wall.md) (Version 292, I425, checks 940–949).
+
+The owner, on the Cards screen's Pick wrestlers tab: "This 'Pick Wrestlers' screen should show your wrestlers' portraits in a grid like classic Street Fighter. When you click on a face, it should show you stats about that wrestler. Once you select them, you click on a second wrestler, and that shows a proposed matchup between the two."
+
+Today the tab is two pick lists of names, with a box to hide matchups that carry a warning. The painted portraits are already in the game for every wrestler, so this needs no new art.
+
+**The sketch** (`design/pick-wrestlers/pick-wrestlers.html` can be clicked; the faces are the game's, the numbers are made up):
+
+- *The wall:* every wrestler on the roster, strongest names first, with Star Power on each. Anyone hurt or already on the card is dark and says why, and can still be looked at.
+- *The first click* puts a wrestler in the left corner with side, style, age, Star Power, Ring, Talk, Look and the running feud. Another click swaps them. Pick, or a second click on the same face, keeps them.
+- *Then every other face shows the match it would make,* with the booker's choice marked. A click fills the right corner and the proposed match appears between them: the rating, one line on why, any warning, and Book this match. Clicking other faces compares opponents.
+- *After that* the winner, finish and length are chosen as they are now.
+- *Phones:* the corners sit side by side over a wall four across, and a pick brings the face-off back into view.
+
+**My calls:** the wall replaces both pick lists. It never hides anyone, so Hide matchups with warnings leaves this tab and the warning is given in the face-off. Each level shows only what it shows now: on Hard there's no rating on the faces and no booker's choice. In a mixed game the wall has men and women in two groups, and the first pick darkens the other group. The arrow keys move around the wall.
+
+**Open:** nothing.
+
+### 133. Make the broadcast pick a real choice (raised 2026-12-23)
+
+**Status:** the owner chose offers, one for each reason to be on television. [The sketch](../design/broadcast-offers/broadcast-desk.html) is with the owner. Nothing is built.
+
+The owner, on the Broadcast Pick for Channel 6: "This needs a UI/UX/gameplay redesign. At the moment, I just pick the highest rated match, and the highest rated talker, maybe tweaking for facts and circumstances if glaring. There's no sense of choice or tradeoff, no big upside, no busts. It's just kind of rote. It needs a complete redesign in how it works, both visually and within the game."
+
+**Why it's rote** (`packages/engine/src/sim/tv.ts` and [the TV report](TV-REPORT.md)):
+
+- *Everything points the same way.* A better match and a better talker always raise the one number on the page.
+- *An interview can't flop or catch fire.* It's worked out from Talk and charisma alone. Only the match varies on the night.
+- *The cost is out of sight.* Tuesday's broadcast does nothing for that Saturday's house. Giving a match away hurts the same pairing one and two weeks later.
+- *Little is at stake.* In the last test (100 territories, engine 0.32.2), the best way of using television beat the worst by about $8,500 over 25 broadcasts, in territories finishing with about $120,000. The home hall was sold out on over 90% of nights, so a match given away hardly shows at the gate.
+
+**Three directions** (the owner chose the first):
+
+1. *Three offers.* Each week the desk holds three ways to use the half-hour, each somebody's idea and each good for something different: win the audience by giving away a match people would pay for, sell Saturday with a challenge that lands or falls flat, or take a chance on somebody who may die on the air or come out a star. The names can be swapped. About half a minute a week. **Recommended,** with a live moment from the second on some nights.
+2. *Run it live.* The player directs the show piece by piece while a dial shows who's still watching. The most drama, the most time each week, and the hardest to keep fresh.
+3. *Build a story over weeks.* Put somebody's story on the air, and each week keep building it or cash it in at a paid show. Holding on pays more and risks more.
+
+With any of them, Tuesday's broadcast has to move that Saturday's house, and the results have to show who broke out and who bombed. Numbers come from testing.
+
+**Related:** 82 (the production screen, the network's notes, and "stars that make it on TV should get a noticeable bump"), 80 (the two announcers) and 58 (Channel 6's numbers).
+
+**One offer for each reason** (the owner, 2026-12-23): "Let's also think about the various purposes of putting matches on TV in this historical era, and have the game reflect that. You would put a match on because it would draw viewers, but also to build stars, to promote local feuds or visiting champions, etc. We can have more than three offers, if they each are designed to accomplish a unique goal. But we have to measure and display those effects." On the sketch: it "looks excellent so far."
+
+| Offer | What it's for | How it's measured | What can go wrong |
+| --- | --- | --- | --- |
+| Win the audience | Give the station a match people would pay to see | Audience, against the 20.5 the station wants | The feud cools, and Saturday sells less if it's the same match |
+| Heat up a feud | A challenge or an attack | The feud's heat | It falls flat and the feud cools |
+| Make a star | Somebody new on the air | The newcomer's Drawing Power | The newcomer freezes, and fewer watch |
+| Sell Saturday | The big card's main event, face to face | Tickets | It sells nothing |
+| Bring in the visitor | A visiting star before his date | Tickets for that date | The local who loses to him draws less |
+| Win over a town | What the station's own town loves (Version 285) | That town's popularity | They boo it |
+
+Only the offers that fit the week come up. Each shows a range before the broadcast and the result after it, and a running table keeps what television has done. Some nights a live moment asks for one more decision.
+
+**From the period,** as far as web searches can check it: promoters used free television to advertise paid cards, local title matches and [visiting world champions](https://en.wikipedia.org/wiki/National_Wrestling_Alliance_on_television). [Chicago's promoter](https://en.wikipedia.org/wiki/Fred_Kohler_Enterprises) made stars on a national show and hired them out to other territories. In Southern California some of the best main events were [kept off the air](https://legacyofwrestling.com/BeatChamp.html) to protect the gate. Buying television time to starve a rival is one for 58's rival promotions, if they come.
+
+**Next:** the design, with numbers from testing.
+
+### 134. Rename Star Power (raised 2026-12-23)
+
+**Status:** the owner is deciding the name. Nothing is changed.
+
+The owner: "I'm also afraid 'Star Power' of a wrestler is too similar to 'star rating' of a match. Should we change 'Star Power' to 'Draw Power'?" **Recommended:** Drawing Power. "Draw" already means a match nobody wins, on about 135 lines.
+
+**Size** (main at `0d721baf`): about 65 lines the player reads, in 16 files. The short label SP would be DP. About 150 lines in tests change with them. The code can keep its own name for it. The new name is three letters longer, so table headings and phone rows need a look. One Build job.
+
+**Also to decide:** the tier called "Star" on the roster, in promos and in the records.
+
+### 135. Pick a reason, on other screens (raised 2026-12-23)
+
+**Status:** raised. Waits for 133.
+
+The owner, on the broadcast sketch: "Once its done, I want to explore whether we can carry any of this over to other parts of the game. It gives the player clear but useful directions, the ability to see the consequences of their choices, and breaks up spreadsheet heavy feel. I'm not sure whether we want to give that on Hard mode."
+
+**What carries over:** choose what you're trying to do, see what it should do, then see what it did.
+
+**First to look at:** booking the main event, starting a feud, and ticket prices.
+
+**On Hard,** recommended: keep the reasons and the results, and hide the forecast ranges and the odds. To settle with 133's design, since the broadcast is the first screen to need it.
+
+### 136. Jobber, Veteran, Champion (raised 2026-12-23)
+
+**Status:** queued as [Q22](queue/Q22-level-names.md) (Version 293, I426).
+
+The owner: "The difficulty levels should be changed to 'Jobber', 'Veteran', and 'Champion'." They replace Easy, Normal and Hard. What each level shows stays the same.
+
+### 137. The approved cards look unfinished (raised 2026-12-23)
+
+**Status:** the owner approved [the sketch](../design/approved-cards/approved-cards.html) on 2026-12-23. Queued as [Q23](queue/Q23-approved-cards.md) (Version 294, I427).
+
+The owner, on the Card tab after both cards are approved: "I'm not sure what we want here, but I know this definitely doesn't look finished."
+
+**Why:** the week's work shrinks to one receipt line ("loop: … on top (the booker's, approved), 76 min · Saturday: …"), one button, and an empty page (`cardsOffStep` in `packages/web/src/main.ts`). The Office's page in the same state got its own Approved report. This one never did.
+
+**Approved:** two printed bills side by side, stamped Approved. One is the road card with its four towns, the other the big Saturday. Each shows the main event's two faces, every match with who wins, how and how long, the running time and the ticket price. Under each: who booked it, and a button that reopens that card alone. Saturday also opens the wall poster. On a week without a big Saturday, there's one bill. The level's own rules decide what's shown.
+
+**To check when it's built:** today's button reopens both cards. Reopening one mustn't disturb the other.
+
+### 138. Then and now, on more pages (raised 2026-12-23)
+
+**Status:** raised. A list to design from.
+
+The owner, on the roster's averages (Opening, Current, Change): "This Opening and Current comparison is great, and I'd like to find ways to incorporate the ideas elsewhere as appropriate."
+
+**Why it works:** the same few numbers twice, one under the other, with the change worked out. No chart to read, and no advice.
+
+**Where it would help:**
+
+| Page | Then | Now |
+| --- | --- | --- |
+| Circuit, each town | The town's popularity and last house when you took over | Today. Version 285's yearly record of what each town thinks is a start |
+| A wrestler's own page | The day they signed | Today: the same five numbers, and their pay |
+| Books | The same week last year, or the opening month | Cash, average gate and average crowd |
+| A feud | Its first match | Its heat, crowds and ratings now |
+| The results page | What you expected | What happened, as in 130 and 133 |
+
+**Where it wouldn't:** pages where the player is choosing, such as Matchups. There, 135's "what it should do" is the better tool.
+
+**Small fixes on the page the owner likes:** a whole number drops its decimal ("55" under "54.8", "+3" beside "+48.2"), so the columns don't line up. A masked free agent (The Iron Challenger) still has the old drawn face, which is one for 101's list of old art.
+
+### 139. A living talent market, and a share of the gate you set (raised 2026-12-23)
+
+**Status:** raised. The owner picks how the market works, then a design to approve. It takes over the wider market in 88.
+
+**What the owner asked for**
+- Hiring and firing from day 1.
+- A pool that doesn't dwindle: new wrestlers turn up at random, and others sign elsewhere and leave. "Only having one mediocre wrestler left after a few months doesn't work."
+- New wrestlers coming in, "especially to experience booms and busts".
+- "The primary budget constraint needs to be a percentage of the gate allocated to wrestlers." That share is a hard cap on the points you can promise. Guarantees then have to be balanced against costs, revenue and margin.
+
+**What happens today** (100 worlds, two years, the computer running the office; economy 1, whose pool rules are the same)
+- The pool opens with the 14 wrestlers nobody drafted. They leave between weeks 6 and 16, best first (`DRAFT.LEAVE_FROM`, `LEAVE_TO`).
+- After that, newcomers arrive at 0.4 a week and stay eight weeks (`ARRIVAL_SCHOOL_RATE`, `ARRIVAL_OTHER_RATE`, `UNSIGNED_WEEKS`). All of them are beginners with no Star Power.
+
+| Week | Free agents, middle world | Worlds with two or fewer |
+| --- | --- | --- |
+| 1 | 14 | 0% |
+| 10 | 12 | 0% |
+| 14 | 7 | 0% |
+| 21 | 3 | 49% |
+| 52 | 3 | 41% |
+
+- From week 17 on, the best free agent is no better than anyone on the roster 54% of the time, and better than half of it under 1% of the time.
+- Signing and releasing already work in week 1, at the Office (browser check 356). The booker suggests nothing until he has four weeks of results.
+- Someone you release leaves the game. They never go back on the market.
+- The limit is a fixed 75 points, 1% of the gate each. In the owner's week 21, pay came to $8,255 on a $13,511 gate, 61%.
+
+**The history, as far as search excerpts show** (the pages themselves weren't read)
+- Promoters usually set aside 30 to 40% of the gate for wrestlers, and Fred Kohler set aside 60% ([Pro Wrestling Stories](https://prowrestlingstories.com/pro-wrestling-stories/1950s-wrestling-gimmicks-changed-business/)). That's one website, with no source given.
+- The undercard was usually paid a flat fee. Main eventers were usually paid a share of the gate ([an LSU dissertation](https://repository.lsu.edu/cgi/viewcontent.cgi?article=3328&context=gradschool_dissertations)).
+
+**Three ways to run the market**
+1. **Top it up.** Keep about a dozen on the list, replaced at random. Simple, but it feels like a shop.
+2. **A living market (recommended).** About a dozen on average, swinging between a rich stretch and a thin one. Everyone has a reason to be there and is only around for so long: a name between territories, a veteran on the way down, a beginner, someone you let go. The good ones get signed first.
+3. **Real rivals with real rosters.** The truest version. It needs 131 first.
+
+**The share of the gate**
+- You set it, between about 30% and 60%, starting at 40%. Points can never add up to more. Raising it brings bigger names to the market and costs you on every show. You can't lower it past what you've already promised.
+- The points wrestlers ask for come down to fit, since a fixed 75 is more than even Kohler's figure.
+- The lever: points for the names who draw, flat money for the undercard. Version 271's trade between guarantee and points already works per wrestler.
+- Measure first: folds, first-year profit and Star Power spread at 30, 40, 50 and 60%, and whether one share is always best. If it is, it isn't a choice.
+
+**Booms and busts, two kinds:** stretches when the market is rich or thin, and newcomers whose future is uncertain, so a few become stars and most don't.
+
+**Ties:** 70 and 88 (money and hiring), 108 (the 75 points), 131 (rivals), 134 (Star Power's name).
+
+### 140. Ring, Talk and Look, and clear types of wrestler (raised 2026-12-23)
+
+**Status:** raised and measured. The design comes next, for the owner to approve.
+
+**How the owner thinks about them**
+- Ring mainly drives the match (star rating). Talk drives heat (letter grade). Look can enhance both: "a high Ring score with a good Look will also put on matches with better heat".
+- A poor Look can hurt: "a Look score below a certain number can actually act as a multiplier of less than 1".
+- Clear types: "a giant who can't work might still get a Look in the 80's or 90s, but we could have great workers who can talk but don't look very good".
+- "Do we have a diverse enough roster, with enough permutations, to allow lots of different strategies?"
+
+**How it works today**
+
+| | Match rating | Heat |
+| --- | --- | --- |
+| Ring (`physicality`) | About 30% of a match's base quality (0.3, 0.2, 0.5, 0.3 across the four phases) | None |
+| Talk (`storytelling`) | About 40%, the most of the three (0.4, 0.5, 0.3, 0.4) | Half of where a feud starts, and all of what a promo adds |
+| Look (`persona`) | About 30% (0.3, 0.3, 0.2, 0.3) | The other half of where a feud starts |
+
+- They're added together (`match/quality.ts` `PHASE_GRADE_WEIGHTS`, `rel/relationships.ts` `heatBase`, `speakerMult`). Nothing multiplies, so a poor Look adds less but never drags the rest down.
+- Talk steadies a match too: `resolve.ts` takes 80% of the match's consistency from it.
+
+**What 20 more points across the whole roster is worth** (40 worlds, 26 weeks, the computer booking; the feuds' starting heat raised to match)
+
+| Raised by 20 | Match rating | Heat | Gate | Average Star Power |
+| --- | --- | --- | --- | --- |
+| Ring | +0.25 stars | no change | +2.2% | +15 |
+| Talk | +0.31 stars | +0.07 | +5.7% | +64 |
+| Look | +0.23 stars | +0.04 | +3.9% | +54 |
+
+Talk is the best grade to have for everything. Ring is worth the least money.
+
+**How varied the rosters are** (100 draft pools, 2,800 wrestlers, true grades)
+- 90% of wrestlers sit between 23 and 60 in each grade. Half of every pool is between 40 and 60 in all three.
+- 80 or more in anything happens only to the one or so specialist placed in each pool (102 in 2,800).
+- Talk and Look come from the same two traits, charisma and creativity (`gen/derive.ts`). They're within 10 points of each other for 22 of every 28 wrestlers.
+- Size does nothing to Look (correlation 0.03).
+
+| Type | Per pool of 28 | Pools with one |
+| --- | --- | --- |
+| Big (250 lb or more), Ring 40 or less, Look 70 or more | 0.02 | 2% |
+| Ring and Talk both 60 or more, Look 45 or less | 0 | 0% |
+| Ring 65 or more, Talk and Look 45 or less | 0.13 | 11% |
+| Talk 65 or more, Ring 40 or less | 0.06 | 5% |
+| Look 65 or more, Ring 45 or less, Talk 50 or less | 0.01 | 1% |
+
+**The direction I'd take: the owner's version**
+1. Ring drives the match, Talk drives heat, and each keeps a small part in the other.
+2. Look becomes a multiplier on both. Average is 1. A great Look lifts match and heat, and one under a set mark cuts them.
+3. Size feeds Look, so a giant gets a high one without having to work or talk.
+4. Every pool draws a mix of clear types: giant, plain-looking worker who can talk, silent technician, talker who can't work, matinee idol, all-rounder. The mix differs by world, so the strongest plan does too.
+5. Wider grades: real weaknesses in the 20s and strengths in the 80s, beyond the one specialist.
+
+**Where wrestlers come from** (the owner, the same day: "I also want to make sure we have a variety of backgrounds that are realistic - former athletes, amateur wrestlers, strongmen, etc. I want it to feel true to the era without being a direct representation or facsimile.")
+- **What's missing:** none of the sixty new bios (`docs/writing/BIOS.txt`) has a college athlete, an amateur wrestler, a footballer, a boxer, a strongman or a circus or carnival performer. The twenty new trades don't either. My briefs asked only for trades and family businesses. The older pool in `biography.ts` has none.
+- **Backgrounds to add, for both divisions:** college and club wrestling, football, boxing, strength shows and weightlifting, circus tumbling, the carnival's wrestling tent, shot put and discus, swimming, gymnastics, softball, rodeo, wrestling or boxing in the service. The everyday trades stay, as the largest share.
+- **A background means something.** An amateur champion leans toward Ring. A strongman leans toward size and Look. A carnival hand leans toward Talk. A tumbler flies. It leans and never decides, so a poor one still turns up.
+- **Never a copy.** Every wrestler is invented. No bio may put together two or more details that point to one real wrestler, such as an act, a college, a hometown and a famous match. No real names, teams or schools, and no nationality or race played as a gimmick.
+- **How it gets written:** a batch of bios for Gemini, tagged by background, once the design settles the list.
+
+**To measure before choosing numbers:** whether three or more kinds of roster can each win, and that no one grade is always the best buy.
+
+**Ties:** 123 (sameness), 139 (who turns up as a free agent), Q7's near-twins study, 125 (distinct characters), Q17 (the new bios and trades).
 
 ## Long term
 
@@ -1469,7 +1739,9 @@ Repeated matchups lose their edge (one seed's red-hot loop feud produced 414 5�
 
 ### 12. Media as the player's window (D100, C6)
 
-**Status:** partly built — the Courier, the Inbox and the week's results carry results to the player; full show coverage across channels is not checked · D100
+**Status:** partly built — the Courier covers each bout and opens the dated nights with the critic’s stars (I374, Version 241). It leads with one town on a repeat run (I407, Version 274). Night reports place promos in the running order (D211, I314, engine 0.65.0). Checked 2026-12-22 on Version 278.
+
+**Open:** Cover standalone angles as they arrive (item 6). Check a whole show across paper, Inbox and results for missing story beats and private details that should stay in the office (D100 C6, O88, O97).
 
 Media are the primary way the player learns what happens, beside his own rosters and clipboard. Across channels, every match result is covered and whole shows are described: promos, angles, the night's story. Backstage matters still travel only through those who could know (O88, O97). Ratings shown to the player are a fictional critic's fallible estimate (D99, B4).
 
@@ -1637,20 +1909,26 @@ When a territory's kayfabe drops low enough, a new kind of outlet emerges: a dir
 
 ### 33. Opportunities from an outside relationship, and a little ceremony (raised 2026-11-30, D132)
 
-**Status:** raised — status not checked · D132
+**Status:** partly built — Three Saturdays gives a visitor’s manager dates, terms and a counteroffer (D192, I266–I270, engine 0.47.0–0.48.0). The show has bells, a crowd that responds to the house, Sound off and a skip (I333, I372, Version 239). Checked 2026-12-22 on Version 278.
+
+**Open:** Give a returning contact a date offer that competes with the regular plan in Promotion Mode (item 6). Give the Lamplight Classic its own sound cue with item 93.
 
 - One recurring outside contact (a venue manager offering a better Saturday date for a particular draw) that creates a real decision against the plan; builds on the venue and outside-booking contacts (item 8 and the owner prototype's outside offices).
 - A bell when the card runs, a crowd swell for a full house, a distinct cue for the Winter Classic; a mute control and a way to skip the presentation.
 
 ### 35. A small promotion record book (raised 2026-12-03, D145)
 
-**Status:** partly built — the title lineage (I160) and the Records (I200, I221) are built; naming the promotion and the record of who came, who left and why are not checked · D145
+**Status:** partly built — title lineage (I160, engine 0.19.0), show records (I200, I221) and dated wrestler highlights (I388, Version 255) survive the week. The promotion has an authored name (I383, Version 250). Checked 2026-12-22 on Version 278.
+
+**Open:** Let the owner name the company. Keep a dated list of arrivals and exits with reasons, and recall those choices in year two. See 9 for wider statistics and 32 for finished campaigns.
 
 Built alongside D145's feature cycles, as a first slice of items 9 and 32. The owner names the promotion. The record keeps title lineage, the major shows, and who came in, who left and why. Year 2 should remind the player which decisions made their territory distinctive.
 
 ### 36. Art from three places in the business (raised 2026-12-03, D152)
 
-**Status:** partly built — step 1 is built (I178), and since then the title-change photo (I212) and the ring shot (D200, I294); the second venue, the clipping in the wrestler's file and the territory map in pixels remain (not checked in detail) · D152, `docs/ART-PLAN.md`
+**Status:** partly built — the bill and newspaper photo (I178), distinct halls (I222), title portrait (I212), Show File clipping (I202) and result-based ring shot (I294, engine 0.55.0) exist. The painted venues (I315) ship as files (I397, Version 264) and four finishes use ink (I402, Version 269). Checked 2026-12-22 on Version 278.
+
+**Open:** Keep the dated title-change clipping in the wrestler’s file and show the recorded route lighting up on a map. Use the current art direction (D237, D238) for any new work.
 
 The promotion's posters, the audience's arenas and the local paper's photographs, from the same halls, ring and faces.
 - *Step 1, one complete Harbor City Saturday:* done (I178): the arena in pixels with its before, light, strong and sold-out states against its own seats; the bill with both faces in the promotion's ink; the *Courier*'s photograph of the bout that delivered.
@@ -1665,7 +1943,9 @@ In that order. Create a Promotion: two tested starts (standard and lean), name, 
 
 ### 38. Promotion and circuit style (raised 2026-12-04, D158)
 
-**Status:** partly built — the booking and roster philosophies and the Smart grade are built (the style plan's steps 1–5, I236–I240, I242); the touring rhythm's first version is not checked, and the second circuit is item 52 · D158, `docs/STYLE-PLAN.md`
+**Status:** partly built — booking, roster and Smart rules are live (D158, I236–I240, engines 0.33.0–0.37.0). The Vacant Belt tests a different start (I242, 0.38.0). The itinerary shows the weekday loop and big Saturdays (I222), now at Port Quinlan Memorial Hall on the Tidewater Circuit (I383, Version 250). Checked 2026-12-22 on Version 278.
+
+**Open:** Item 52 owns the second circuit with scarce big dates. Item 16 owns Mark, drift and learning the crowds. The first touring rhythm needs no new schedule.
 
 A booking philosophy the booker actually follows (Ring-first, Feud-first, Attraction-led, Balanced; Veteran-led, Mixed, Develop prospects), a touring rhythm for the circuit, and a crowd taste per town (D110's Smart grade first). Planned in `docs/STYLE-PLAN.md`; built after the salary plan's step 3. Its acceptance test and second-scenario step meet item 37's hand-built scenario, and item 16's Mark grade comes after its first Smart towns.
 
@@ -1942,6 +2222,8 @@ mechanically, in the spirit of a football game's schemes, playbooks, coaches and
 
 ### 88. Success buys talent: money, a run of good weeks, the budget and hiring linked (raised 2026-12-14)
 
+**December 23:** the wider market moved to 139.
+
 **December 18 playtest** — See 108–109 for the owner's direction on taking financial risks, the points limit and changing the roster during booking. The wider market ideas below remain open.
 
 **Status:** raised. The owner (2026-12-14): there are only three levels of pay, doing well doesn't feel like it lets you
@@ -2083,6 +2365,28 @@ Rules to start from:
 - **Specialists in other eras and promotions:** the talent mix by scenario is a design choice for each era as it's authored.
 - **Watch the elite tentpole 5★ rate:** after the speaker's promo (I194) it reads 10.1%, at the floor of its 10–25% target. Most of the drop is run-to-run swing, but read it again once step 3's specialists land.
 - **Opening note (built, I283):** the year from scratch opens on the booker's short note; the cold start, feuds and finish flavor moved to the price, the Feuds page and booking. Apply the same rule (explanation where it changes a decision, flavor where it marks a consequence) to the other scenarios' takeovers as they're revisited.
+
+### 131. Rival promotions, more towns, and a different map in every world (raised 2026-12-23)
+
+**Status:** raised. Needs the owner's design before anything is built.
+
+The owner wants a second circuit, or a circuit that varies from world to world by having more towns than it needs. They also expect the game to need a rival promotion, or several. The two are one idea: once a rival exists, the player can choose to run it, and today's circuit becomes the competition. Then towns can be mixed and matched between worlds, "so each world is truly unique."
+
+**How the parts fit:**
+1. **A pool of towns.** More towns than one circuit uses, each with a hall, a size, a night, a temper and a page. A world deals out which ones are on your road.
+2. **A rival with its own office.** It has its own towns, roster, booker and money, and runs shows every week whether or not you're looking. You meet it when it bids for a wrestler, runs a town near yours, or takes a Saturday you wanted.
+3. **Either side of the map.** Any promotion the game can run can be played, with the others run by the computer.
+4. **A different map each time.** Which towns, which promotions, who holds which town and who already hates whom.
+
+**What it builds on:**
+- [Towns with tastes](superpowers/specs/2026-12-23-town-tastes-design.md) (123, step 6) already deals each town a different love and hate in every world.
+- The computer's offices already book, hire and price for themselves, because every test season is played that way.
+- Television Bids and Three Saturdays each add a sixth town for one story.
+- "A second circuit with one difference" in 53 and the wider talent market in 88 are smaller versions of parts 1 and 2.
+
+**To settle first:** what a rival does to you in the first ten weeks; whether you can take a town from it or lose one; how much of its business you can see on each difficulty; and how a phone shows two circuits. Several offices also make each week slower to run, so measure that before designing the screens.
+
+**A sensible first step:** one extra town per world, drawn from a pool of eight, on today's single circuit. It proves the pool, the art and the pages without needing a rival.
 
 ## Shipped
 
