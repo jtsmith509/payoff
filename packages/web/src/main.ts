@@ -2796,15 +2796,23 @@ function answersWithoutOwner(a: WeekAnswers): WeekAnswers {
   const { owner: _owner, ...rest } = a;
   return rest;
 }
+type OfficeDecision = Extract<Decision, { kind: 'owner' }>;
+/** The open Office already has this proposal. A preview, a changed answer or a later week needs its own (I454). */
+function delegationStep(g: Save, answers: WeekAnswers): StepResult {
+  if (answers === g.answers && step?.kind === 'decision' && step.decision.kind === 'owner'
+      && step.decision.view.calendar.week === g.world.week + 1) return step;
+  return stepScripted(g.world, answers);
+}
 /** The answers with the office's proposal for every decision left this week, and where that leaves the week. */
-function officeRest(start: WeekAnswers): { answers: WeekAnswers; step: StepResult } {
-  let a = start;
+function officeRest(start: WeekAnswers): { answers: WeekAnswers; step: StepResult; office: OfficeDecision | undefined } {
+  let a = start, office: OfficeDecision | undefined;
   for (let guard = 0; guard < 40; guard++) {
-    const s = stepScripted(game!.world, a);
-    if (s.kind !== 'decision') return { answers: a, step: s };
+    const s = delegationStep(game!, a);
+    if (s.kind !== 'decision') return { answers: a, step: s, office };
+    if (s.decision.kind === 'owner') office = s.decision;
     a = withProposal(a, s.decision);
   }
-  return { answers: a, step: stepScripted(game!.world, a) };
+  return { answers: a, step: stepScripted(game!.world, a), office };
 }
 
 /**
@@ -2823,7 +2831,7 @@ function officeCards(a: WeekAnswers): WeekAnswers {
 function delegate(prep: (a: WeekAnswers) => WeekAnswers, run: boolean): void {
   if (!game) return;
   const r = officeRest(prep(game.answers));
-  if (run && r.step.kind === 'done') { const was = step; game.answers = pruneCalls(r.answers); noteMine(was); game.draft = null; commitWeek(r.step.result); return; }
+  if (run && r.step.kind === 'done') { const was = step; game.answers = pruneCalls(r.answers); noteMine(was); game.draft = null; commitWeek(r.step.result, r.office); return; }
   answer(() => r.answers);
 }
 
@@ -2848,7 +2856,7 @@ function answerAndRun(update: (a: WeekAnswers) => WeekAnswers): void {
 function playAhead(target: number, pause: boolean, prep: (a: WeekAnswers) => WeekAnswers, tvAnswer?: 'accept' | 'decline'): void {
   if (!game) return;
   const rows: Recap['rows'] = [];
-  let a = prep(game.answers), stop = '', offer: Recap['offer'];
+  let a = prep(game.answers), stop = '', offer: Recap['offer'], office: OfficeDecision | undefined;
   // Edits kept for this week's cards are the owner's, as if approved (Codex R8).
   noteMine(step, a.cards);
   snapshotForecast(a);
@@ -2899,9 +2907,9 @@ function playAhead(target: number, pause: boolean, prep: (a: WeekAnswers) => Wee
       if (tvAnswer) {
         let b = a, owner: OwnerDecisions | null = null;
         for (let k = 0; k < 12 && !owner; k++) {
-          const s0 = stepScripted(game.world, b);
+          const s0 = delegationStep(game, b);
           if (s0.kind !== 'decision') break;
-          if (s0.decision.kind === 'owner') owner = s0.decision.proposal;
+          if (s0.decision.kind === 'owner') { office = s0.decision; owner = office.proposal; }
           else b = withProposal(b, s0.decision);
         }
         if (owner) { a = { ...b, owner: { ...owner, television: tvAnswer } }; tvAnswer = undefined; continue; }
@@ -2929,16 +2937,18 @@ function playAhead(target: number, pause: boolean, prep: (a: WeekAnswers) => Wee
         : `Paused before ${weekLabel(wk)}: ${nameOf(nb.a)} vs ${nameOf(nb.b)} can't start. ${blockedWords(nb.blockers, nameOf).why}.`;
       break;
     }
-    const s = stepScripted(game.world, a);
+    const s = delegationStep(game, a);
     if (s.kind === 'decision') {
       if (pause && (s.decision.kind === 'refusal' || s.decision.kind === 'recovery')) { stop = `Paused in ${weekLabel(game.world.week + 1)}: ${s.decision.kind === 'refusal' ? 'a wrestler refuses' : 'a broken finish'} for you to decide.`; break; }
+      if (s.decision.kind === 'owner') office = s.decision;
       a = withProposal(a, s.decision);
       continue;
     }
     if (s.kind !== 'done') { stop = 'Stopped: something needs your attention.'; break; }
     if (planStops(s.result)) { stop = `Paused in ${weekLabel(game.world.week + 1)}: this week's cards break your plan. Its decisions are kept for you to fix or run.`; break; }
     planAck = null;
-    const rep = applyWeek(s.result, a);
+    const rep = applyWeek(s.result, a, office);
+    office = undefined;
     a = {};
     // What broke or ended, and what the television and the market did (Version 225: it said nothing of the TV market).
     const notes = recapNotes(rep, RENEW_BAR, stationTerms(game.world.tv, rep.week));
@@ -3029,7 +3039,7 @@ function pairOutcome(ms: MatchLine[], rep: WeekReport, id: string, nm: (id: stri
  * answer and what came of it, the bouts the owner booked and how they came out, and pointers to the Books or the
  * Inbox when a cash swing or a broken finish makes them worth opening. Plans kept or missed have their own line.
  */
-function decisionLines(g: Save, result: TickResult, rep: WeekReport, used: WeekAnswers): NonNullable<WeekReport['decisions']> {
+function decisionLines(g: Save, result: TickResult, rep: WeekReport, used: WeekAnswers, proposal?: OwnerDecisions): NonNullable<WeekReport['decisions']> {
   const out: NonNullable<WeekReport['decisions']> = [];
   const name = (id: string) => nameIn(result.world, id);
   const mine = g.mine?.week === g.world.week + 1 ? g.mine.ids : [];
@@ -3081,10 +3091,9 @@ function decisionLines(g: Save, result: TickResult, rep: WeekReport, used: WeekA
   }
   // The rest of the owner's own calls this week (the text pilot): a price he set, a signing or release, his TV pick,
   // his answer in the scenario. Each names the call; what came of the scenario answers stays in their own lines.
-  // His, not the office's: what the answer that played changed from the office's proposal for the week, worked out here
-  // from the world the week started on (the final review), so a delegated week names nothing and nothing is kept between.
+  // Credit only the differences from the Office proposal for this week.
   const own = used.owner;
-  const calls = own ? ((s0) => (s0.kind === 'decision' && s0.decision.kind === 'owner' ? ownerCalls(s0.decision.proposal, own) : null))(stepScripted(g.world, answersWithoutOwner(used))) : null;
+  const calls = own && proposal ? ownerCalls(proposal, own) : null;
   if (own && calls) {
     const paidOn = (loop: boolean) => rep.nights.filter((n) => (n.kind === 'loop') === loop).reduce((a, n) => a + n.attendance, 0).toLocaleString('en-US');
     const was = g.world.promotion;
@@ -3163,7 +3172,7 @@ function snapshotForecast(answers: WeekAnswers): void {
   if (value.towns || value.bouts) game.forecast = { week: wk, value };
 }
 
-function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekReport {
+function applyWeek(result: TickResult, used: WeekAnswers = game!.answers, office?: OfficeDecision): WeekReport {
   cardHistory.clear();
   const g = game!;
   if (!rebuilding && g.world.week === 50 && g.scenario.endWeek === 51) g.classicStart = worldHash(g.world);
@@ -3198,7 +3207,12 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekR
   // Keep the writers as they appeared on the desk, before a raise, release or change of market ends a complaint.
   const letters = underpaidGroups(payWriters(rep.week)).map(({ people }) => people.map(({ id, name }) => ({ id, name, raised: used.owner?.raises?.includes(id) === true })));
   if (letters.length) rep.payLetters = letters;
-  const lines = decisionLines(g, result, rep, used);
+  // Delegate and Play ahead just saw the proposal. Recover it once for a manual week or a rebuild.
+  if (!office) {
+    const s = stepScripted(g.world, answersWithoutOwner(used));
+    if (s.kind === 'decision' && s.decision.kind === 'owner') office = s.decision;
+  }
+  const lines = decisionLines(g, result, rep, used, office?.proposal);
   if (lines.length) rep.decisions = lines;
   const call = g.mine?.week === g.world.week + 1 ? g.mine.call : undefined;
   const lead = call ? callLeadOf(call, rep, result.world, used) : null;
@@ -3249,9 +3263,7 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekR
   // A rebuild or a delegated start can reach the first commit without opening the Office.
   let officeView = !rebuilding && lastOwnerView?.calendar.week === rep.week ? lastOwnerView : undefined;
   if (!officeView && (!g.rosterHistory || !g.openings || result.world.promotion?.roster.some(id => !g.openings!.files[id]))) {
-    const { owner: _owner, ...beforeMoves } = used;
-    const office = stepWeek(g.world, C, beforeMoves);
-    if (office.kind === 'decision' && office.decision.kind === 'owner') officeView = office.decision.view;
+    officeView = office?.view;
   }
   if (officeView) g.rosterHistory ??= startHistory(officeView, g.world, level());
   recordOpenings(g, officeView, flatPay(g), result.world);
@@ -3308,14 +3320,14 @@ function awardWin(g: Save): void {
 /** A rebuild's replay is running: it never earns and never writes (Promotion Mode §7.3). */
 let rebuilding = false;
 
-function commitWeek(result: TickResult): void {
+function commitWeek(result: TickResult, office?: OfficeDecision): void {
   if (!game) return;
   // The one plan check (I141): the week's decisions stay as they are, and the desk shows the question.
   // A plan stop asks at once, in the plans' panel (hub T5, A5), as it once did at the head of the desk.
   if (planStops(result)) { afterChange(); save(); openPanel('plans', 'week-answer', null, 'plan-ask'); return; }
   planAck = null;
   const demo = game.demoOpening;
-  applyWeek(result);
+  applyWeek(result, game.answers, office);
   // The week's results come first, the morning after (D140); the first-week guide shows its own result instead, unless
   // the run ended that week: then the guide is over and the last paper leads to the finale (Codex R14).
   if (game.verdict && game.guide) { delete game.guide; setFlag(GUIDE_KEY); }

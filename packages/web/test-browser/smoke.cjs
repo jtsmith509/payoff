@@ -30762,6 +30762,8 @@ async function webkitOffice(browser) {
     const home = await wordsAt(page, '#home');
     await page.raw.click('#call-open-headliner');
     await page.raw.waitForSelector('dialog.panel[open]');
+    // The moving sheet can report 43.99994 px for a 44 px button. Measure all three widths after its slide.
+    await page.waitForFunction(() => !document.querySelector('dialog.panel[open]').getAnimations().some(a => a.playState === 'running'));
     for (const width of [320, 390, 430]) {
       await page.setViewportSize({ width, height: 844 });
       const picks = await page.evaluate(() => {
@@ -32261,6 +32263,32 @@ async function webkitOffice(browser) {
       reasons.includes("Tully takes it dirty. I've seen The Phantom Terror get away twice.") && !errors.length,
       '1231. The full card answers the objection and booking the Matchups pick keeps the same reason (' + JSON.stringify({ full, reasons, errors }) + ')');
     await ctx.close();
+  }
+
+  // 1240. Count actual tick entries from the press through the next visible week, including partial runs (I454).
+  {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'dist', 'site', 'index.html'), 'utf8');
+    // Only the test server instruments the built game. Anchor at tick's opening guard, independent of minified names.
+    const guard = /if\([\w$]+\.status!=="running"\)throw new Error\(`tick: the promotion has/;
+    deployment = { html: html.replace(guard, 'window.weekCalls++;$&') };
+    for (const [weeks, expected] of [[1, 4], [8, 25]]) {
+      const { page, ctx, errors } = await fresh(browser, () => localStorage.setItem('payoff-motion', 'off'));
+      await scratchRun(page, { seed: 2 });
+      await toWeek(page);
+      if (await page.$('#delegate-menu:not([open])')) await page.click('#delegate-menu > summary');
+      if (weeks === 8) {
+        await page.click('#play-ahead summary');
+        await page.selectOption('#play-target', '9');
+      }
+      await page.evaluate(() => { window.weekCalls = 0; });
+      await page.click(weeks === 1 ? '#delegate-run' : '#play-go');
+      await page.waitForSelector(weeks === 1 ? '#results-continue' : '#recap', { timeout: 60000 });
+      const count = await page.evaluate(() => window.weekCalls);
+      check(count > 0 && count <= expected && (await saved(page)).world.week === weeks && !errors.length,
+        `${weeks} delegated week(s) take ${count} engine calls, at most ${expected} including the next previews`);
+      await ctx.close();
+    }
+    deployment = null;
   }
 
   await browser.close();

@@ -1510,6 +1510,8 @@ The owner, on the roster's averages (Opening, Current, Change): "This Opening an
 
 **Status:** release 1 shipped in Version 295 (I428, [Q24](queue/Q24-living-market.md) and [Q25](queue/Q25-living-market-page.md)). New Promotion Mode careers have a living market and names that draw. [Measurements](MARKET-REPORT.md) and [the page report](queue/reports/Q25.md) cover the owner's [approved design](superpowers/specs/2026-12-23-talent-market-design.md). This item takes over the wider market in 88. Release 2, the share of the gate (Version 296, [Q50](queue/Q50-gate-share.md)), is built and switched off: a player who keeps swapping for bigger names earns about $29,000 more over two years than the best steady share. Q50 is finding out how much of that the market already allowed.
 
+**Speed (Version 321, I454).** In [14 paired Q56 rounds](queue/reports/Q62.md) the living week fell from 3.61 to 3.08 ms of main-thread CPU time, a median saving of 13.6% per round. The older market sped up too. Against that faster week the living market still cost 18.1% extra in a separate 16-round comparison, above the 15% target. See 154.
+
 **Open:** release 2 lets the player set the wrestlers' share of the gate. [Q50](queue/Q50-gate-share.md) and [Q51](queue/Q51-gate-share-page.md) follow [the Version 296 plan](superpowers/plans/2026-12-23-gate-share.md).
 
 **What the owner asked for**
@@ -1819,9 +1821,9 @@ It also found stretches of three to five weeks with little to decide: 13–16 an
 
 ### 154. How long a week takes (raised 2026-12-23)
 
-**Status:** measured in [Q56](WEEK-TIME-REPORT.md). Five changes cut the engine’s time for a week by 16.7% with every save the same, and looking up a wrestler’s ring style once a week gives 9.4% alone. [Q62](queue/Q62-faster-weeks.md) (Version 321) builds the best of them.
+**Status:** [Q56](queue/Q56-where-a-week-goes.md) studied it. [Q62](queue/reports/Q62.md) built three changes for Version 321 (I454). On the same 20 careers every weekly save matched through two seasons and a reload. Delegate went from six to four engine calls and eight weeks of Play ahead from 34 to 25.
 
-The living market adds 16 to 19% to a week, just over its limit, and the TV offers and the share of the gate come next. Before trimming rules, find out if the same results can be worked out faster.
+**Open:** The living market originally added 16 to 19% to a week. Both markets now run faster, with a gap of 18.1% in the shorter Q56 windows. Recheck the 15% limit with the original market samples.
 
 ### 155. Matchups as a face-off, not a table (raised 2026-12-23)
 
