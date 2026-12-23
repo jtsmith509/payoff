@@ -9,7 +9,8 @@ import { settledWords, fbStage, type FeudForm, feudRulesOn, classicMark, scriptO
 import { trendLabel, svgText, columnChart, bookNights, ledgerView, ledgerList, signedDollars, sumDollars, openTowns, booksFile, fitBooksJump, openRecords, recordLine, type Reign, reignOf, wonLine, championPhoto, titleWall } from './screens/books';
 import { restoreRosterPlace, withMoves, officeStep, moveNames, talentScreen, payControls, rosterFigures, officeSatPrice } from './screens/talent';
 import { draftFiles, wrestlerFile, draftPayLine, decidingFinish, counted, presenceLine } from './screens/talent-file';
-import { pickWrestlers, wallPeople, type PairPicker } from './screens/pick-wrestlers';
+import { pickWrestlers, type PairPicker } from './screens/pick-wrestlers';
+import { matchups } from './screens/matchups';
 import { connectBoards, type BoardPage } from './screens/board-page';
 import { SLOT_TITLES, slotTitle, q4, dollars, cashFigure, price, countRange, grade, starText, FINISH_WORDS, worded, Cap, whenText, whenFile, domId, airName, score2, saturdayWords, cents2, cardLabel, billingOf, taglineOf, posterDate, slotName, countWord, listNames, pointsText, airedFinish, nightId } from './screens/formatters';
 import { type Build, type Builds, type FeudAsk, type FeudPage } from './screens/feud-actions';
@@ -52,7 +53,6 @@ import { h, type Child } from './dom';
 import { readTry, replayClassic, type ClassicTry } from './classic-retry';
 import { DIFFICULTIES, levelName } from './levels';
 import { approvedCard } from './approved-cards';
-import { matchWall, type MatchOption } from './match-wall';
 import { comparisonTable, recordOpenings, townComparisonRows } from './then-now';
 import { yearAverages } from './roster-profile';
 import { averages, measureName, measures, readingText, recordRosterWeek, startHistory } from './roster-history';
@@ -123,7 +123,7 @@ import { finishOffer, reviewBooking, undoFinish, type FinishEdit } from './finis
 import { finishReview, omissions, addIndex, boutResult, displayRows, groupWarnings, promoAnchorMissing, promoMoves } from './running-order';
 import { slipEffect, slipKind, slipQuote } from './promo-slip';
 import { alternativePair, matchupWarning } from './matchup-warnings';
-import { bookersMarks, bookersPair, bookersSuggestion } from './booker-main';
+import { bookersMarks, bookersSuggestion } from './booker-main';
 import { MARKET_INDEX, bookerPromoCall, openerStars, promoForecast, promoLifts, promoSpot } from '@payoff/engine';
 import { callShortfall, applyCall, askFor, asBlowoff, callSlot, drawMinutes, keepCall, finishOptions, minutesFloor, notBlowoff, pickFalls, pickFinish, pickMinutes, pickStip, planStipNote, stipOptions } from './finishes';
 import { canMoveUp, planDates, callLead, nextCall, type CallRecord } from './call-lead';
@@ -12724,62 +12724,6 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     };
     /** The pair's heat after the week if they meet on this card only, with a clean finish. */
     const cleanHeat = (pair: readonly [string, string], f: BoutForecast) => heatAfter(d, pair, [{ card: which, stars: f.stars.mid, finish: 'clean', blowoff: false }], null);
-    const matches = () => {
-      const wk = game!.world.week + 1;
-      const due = new Map<string, { rank: number; label: string; pair: readonly [string, string] }>();
-      const add = (x: string, y: string, label: string) => {
-        const key = pairKeyOf(x, y);
-        if (usable(x, y) && !due.has(key)) due.set(key, { rank: due.size, label, pair: [x, y] });
-      };
-      const plans = activePlans(game!.plans ?? [], wk).filter((p) => p.kind === 'end' || p.kind === 'keep').sort((p, q) => Number(!!q.headliner) - Number(!!p.headliner));
-      for (const p of plans) {
-        const [x, y] = p.who as [string, string];
-        const running = feuds.some((f) => pairKeyOf(f.a, f.b) === pairKeyOf(x, y));
-        const pv = plannerView(), tc = p.headliner && !running && pv ? toClassic(pv, x, y, wk, p.until) : null;
-        if (p.kind === 'end' && p.until === wk) add(x, y, p.headliner ? 'Your headliner, due to end tonight' : 'Your plan: end it tonight');
-        else if (p.headliner && !running && tc && tc.start <= wk) add(x, y, 'Your headliner: start it this week');
-        else if (p.headliner && running) add(x, y, 'Your headliner: keep it on the card');
-      }
-      // On the main event the booker's pairing is the one he called (audit pass 3), while it can still be booked.
-      const mine = suggestBout(assist, b.slots, b.active, C);
-      const his = bookersPair(b.active, base.matches.at(-1), usable, mine?.wrestlers as readonly [string, string] | undefined);
-      const project = projectPair();
-      const rows: MatchOption[] = [];
-      const byPair = new Map(feuds.map(p => [pairKeyOf(p.a, p.b), p]));
-      const pick = Cap(bookerShort(bookerName()));
-      for (const pair of availablePairs()) {
-        const projection = project(pair);
-        if (!projection) continue;
-        const { f, minutes } = projection;
-        const key = pairKeyOf(...pair), plan = due.get(key), prog = byPair.get(key);
-        const booked = !!cur.wrestlers && pairKeyOf(...cur.wrestlers) === key;
-        const called = his && pairKeyOf(...his) === key ? his : undefined;
-        // Project in roster order as on Pick wrestlers. The displayed pair is also the one sent to Winner.
-        const [a, other] = (booked && cur.wrestlers) || plan?.pair || called || pair;
-        rows.push({ a, b: other, names: `${name(a)} ${name(other)}`, score: f.stars.mid,
-          stars: blind() ? undefined : starRangeShort(f), centre: level() === 'easy' ? `Centre ${f.stars.mid.toFixed(2)}★` : undefined,
-          hf: cleanHeat(pair, f), minutes, warning: warningFor(...pair), prog: !!prog, canEnd: !!prog?.canBlowoff,
-          booked, plan, pick: called ? pick : undefined });
-      }
-      return matchWall({
-        matches: rows, people: wallPeople(picker), hide: hideMatchupWarnings, champion: blind(), motion: motionOn(),
-        head: id => face(id, 72), bust: bustOf, book: pickPair,
-        remember: hide => {
-          hideMatchupWarnings = hide;
-          try { localStorage.setItem(warningFilterKey, hide ? '1' : '0'); } catch { /* session only */ }
-          const suggest = document.getElementById('suggest-bout') as HTMLButtonElement | null;
-          if (suggest) suggest.disabled = hide && !cur.wrestlers && !suggestionFilter().alternative;
-        },
-        reason: m => {
-          const a = m.a, other = m.b, prog = byPair.get(pairKeyOf(a, other));
-          const weeks = prog && C.BLOWOFF_MIN_WEEKS - prog.weeks;
-          const owed = prog && !prog.canBlowoff && (weeks && weeks > 0
-            ? `${weeks} more week${weeks === 1 ? '' : 's'}` : matchesShort(matchesOwed(programOf(a, other))));
-          const line = prog ? `Feud in week ${prog.weeks} · ${FRESHNESS_WORDS[freshness(prog.weeks, C)]}` : noFeudLine(a, other);
-          return [line, owed, metNote(base.kind, a, other), tvTag(a, other, d.view.calendar.week)].filter(Boolean).join(' · ');
-        },
-      });
-    };
     /**
      * The bout's details as three steps (D129): Winner, Finish, Minutes, nothing prefilled, the booker's call marked on
      * each, and each option's outcome by difficulty: Easy the likeliest figure, Normal the fogged range, Hard none.
@@ -13427,7 +13371,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         b.choose && !cur.wrestlers && !cur.one ? null : b.listOpen === false && cur.wrestlers
           ? null
           : b.pick === 'feuds'
-          ? matches()
+          ? matchups(picker, { base, d, availablePairs, programOf, metNote, hasAlternative: () => !!suggestionFilter().alternative })
           : pickWrestlers(picker, set),
         cur.wrestlers && cur.wrestlers[0] && cur.wrestlers[1] ? h('div', { class: 'stack', style: 'gap: 8px', id: 'bout-details', tabindex: -1, 'aria-label': 'The bout' },
           // The bout's one header (the desk review): who's wrestling, and the feud between them on one line.
@@ -16633,6 +16577,12 @@ const feudPage: BoardPage = {
   ageOf, profileOf, backgroundOf, attractionOf, attractionDates, drawsNow, townById, bookerName,
   flatPay, cardPrintings, filePayItem, whoByName,
   notOpponent, divisionWords: DIVISION_WORDS, noFeudLine, starRangeShort, bustOf, motionOn,
+  toClassic, tvTag, freshnessWords: FRESHNESS_WORDS,
+  get hideMatchupWarnings() { return hideMatchupWarnings; },
+  set hideMatchupWarnings(hide: boolean) {
+    hideMatchupWarnings = hide;
+    try { localStorage.setItem(warningFilterKey, hide ? '1' : '0'); } catch { /* session only */ }
+  },
   C, calendarWeek, pairKeyOf, nameOf, towardBlowoff, blind, deskRoster, weekLabel, calledOn,
   feudEndWeek, buildWeek, byEnd, feudOutlook, matchesOwed, atEnd,
   set step(value: StepResult | null) { step = value; },

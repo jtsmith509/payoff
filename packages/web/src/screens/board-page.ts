@@ -33,6 +33,10 @@ export interface BoardPage extends FeudPage, TalentPage {
   starRangeShort(f: BoutForecast): string;
   bustOf(id: string): Node;
   motionOn(): boolean;
+  toClassic(pv: BookerView, a: string, b: string, week: number, end: number): { start: number } | null;
+  tvTag(a: string, b: string, week: number): string | null;
+  readonly freshnessWords: Record<'building' | 'ready' | 'peaking' | 'stale', string>;
+  hideMatchupWarnings: boolean;
   readonly C: ReturnType<typeof loadPinnedConstants>;
   readonly lastOwnerView: OwnerView | null;
   calendarWeek(week: number): ReturnType<typeof calendarOf>;
