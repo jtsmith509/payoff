@@ -1,7 +1,9 @@
-import { calendarOf, LETTER_BANDS, type OwnerRosterEntry, type OwnerView, type Town, type World } from '@payoff/engine';
+import { calendarOf, calendarWeek, feudGrade, LETTER_BANDS, WEEKS_PER_YEAR, type OwnerRosterEntry, type OwnerView, type Town, type World } from '@payoff/engine';
 import { yearName } from './civil';
 import { h } from './dom';
 import { changeText, measureName, measures, officeRatings, readingText, visible, type Ratings } from './roster-history';
+import { pairKey } from './plans';
+import type { WeekReport } from './report';
 import type { Save } from './save';
 import { dollars } from './screens/formatters';
 import { moodOf } from './town-tastes';
@@ -98,4 +100,109 @@ export function townComparisonRows(g: Save, town: Pick<Town, 'id' | 'popularity'
     return [now.mood === old.mood ? '=' : town.popularity > first!.popularity ? '↑' : '↓',
       sign(d) + Math.abs(d).toFixed(1), difference(old.gate, now.gate)];
   });
+}
+
+interface Comparison { heads: string[]; rows: Row[] }
+type Figure = number | null;
+type Format = 'cash' | 'crowd' | 'stars' | 'heat' | 'grade';
+interface Column { label: string; format: Format; first: Figure; current: Figure }
+
+// Keep the rounded readings in hundredths (tenths for crowds), whole dollars or grade steps.
+// The difference must agree with the two printed numbers, including at a half dollar or eighth star.
+function reading(x: Figure, format: Format): Figure {
+  if (x === null || !Number.isFinite(x)) return null;
+  switch (format) {
+    case 'grade': return LETTER_BANDS.indexOf(feudGrade(x));
+    case 'cash': return Math.sign(x) * Math.round(Math.abs(x) / 100);
+    case 'crowd': return Math.round(x * 10);
+    default: return Math.round(Number(x.toFixed(2)) * 100);
+  }
+}
+
+function display(x: Figure, format: Format, change = false): string {
+  if (x === null) return '—';
+  if (format === 'grade') return change ? (x > 0 ? '↑' : x < 0 ? '↓' : '=') : LETTER_BANDS[x]!.replace('-', '−');
+  const v = Math.abs(x), prefix = change || x < 0 ? sign(x) : '';
+  if (format === 'cash') return prefix + dollars(v * 100);
+  if (format === 'crowd') return prefix + (v / 10).toFixed(1);
+  return prefix + (v / 100).toFixed(2) + (format === 'stars' ? '★' : '');
+}
+
+function compare(heading: string, first: string | null, current: string, columns: Column[]): Comparison | null {
+  const shown = columns.filter(c => c.current !== null || (first && c.first !== null));
+  if (!shown.length) return null;
+  const line = (key: 'first' | 'current' | 'change', label: string): Row => ({
+    key, label, cells: shown.map(c => {
+      const a = reading(c.first, c.format), b = reading(c.current, c.format);
+      if (key === 'change') return display(a === null || b === null ? null : b - a, c.format, true);
+      return display(key === 'first' ? a : b, c.format);
+    }),
+  });
+  const now = line('current', current);
+  return { heads: [heading, ...shown.map(c => c.label)], rows: first ? [line('first', first), now, line('change', 'Change')] : [now] };
+}
+
+function period(group: WeekReport[]): string {
+  const a = calendarWeek(group[0]!.week), b = calendarWeek(group.at(-1)!.week);
+  if (group.length === 1) return `Week ${a.weekOfYear}, ${yearName(a.year)}`;
+  const range = (from: number, to: number, y: number) => `${from}${from === to ? '' : '–' + to}, ${yearName(y)}`;
+  return 'Weeks ' + (a.year === b.year ? range(a.weekOfYear, b.weekOfYear, a.year)
+    : range(a.weekOfYear, WEEKS_PER_YEAR, a.year) + ' and ' + range(1, b.weekOfYear, b.year));
+}
+
+/** Match the weekly accounts, including Saturdays. Never substitute another week for a missing report. */
+export function booksComparison(reports: WeekReport[], start: number): Comparison | null {
+  const end = reports.at(-1)?.week;
+  if (!end) return null;
+  const recent = reports.slice(-4).reverse();
+  const gap = recent.findIndex((r, i) => r.week !== end - i);
+  const now = recent.slice(0, gap < 0 ? recent.length : gap).reverse();
+  const lastYear = end - WEEKS_PER_YEAR - 3 >= start;
+  const from = lastYear ? end - WEEKS_PER_YEAR - 3 : start;
+  const earlier = reports.filter(r => r.week >= from && r.week < from + 4);
+  const old = now.length === 4 && now[0]!.week > from && earlier.length === 4
+    && earlier.every((r, i) => r.week === from + i) ? earlier : null;
+  const mean = (group: WeekReport[] | null, field: 'gate' | 'attendance') => group
+    ? group.reduce((sum, r) => sum + r.nights.reduce((v, n) => v + n[field], 0), 0) / group.length : null;
+  return compare('Accounts', old && (lastYear ? 'Last year' : 'Opening') + ' · ' + period(old), 'Current · ' + period(now), [
+    { label: 'Closing cash', format: 'cash', first: old?.at(-1)?.cashAfter ?? null, current: now.at(-1)!.cashAfter },
+    { label: 'Avg. gate', format: 'cash', first: mean(old, 'gate'), current: mean(now, 'gate') },
+    { label: 'Avg. crowd', format: 'crowd', first: mean(old, 'attendance'), current: mean(now, 'attendance') },
+  ]);
+}
+
+interface Meeting { heat: Figure; paid: number; rating: Figure }
+
+/** The last appearance carries the booker's estimate for the entire week. Never infer heat from a result. */
+export function feudComparison(reports: WeekReport[], start: number, ids: string, names: string, hard: boolean): Comparison | null {
+  const meetings: Meeting[] = [];
+  for (const r of reports) {
+    if (r.week < start) continue;
+    const matches = r.nights.flatMap(n => n.matches
+      .filter(m => m.ids ? pairKey(...m.ids) === ids : pairKey(m.a, m.b) === names)
+      .map(m => ({ m, paid: n.attendance })));
+    const heat = matches.at(-1)?.m.weekly?.heat?.[1];
+    for (const { m, paid } of matches) meetings.push({ heat: heat ?? null, paid, rating: m.critic });
+  }
+  if (!meetings.length) return null;
+  const two = meetings.length >= 4, size = two ? 2 : 1;
+  const first = meetings.slice(0, size), latest = meetings.slice(-size);
+  const mean = (group: Meeting[], field: 'paid' | 'rating') => group.some(m => m[field] === null) ? null
+    : group.reduce((sum, m) => sum + m[field]!, 0) / group.length;
+  const label = (two ? 'First two' : 'First match') + (start < reports[0]!.week ? ' on file' : '');
+  const columns: Column[] = [
+    { label: 'Heat at week’s end', format: hard ? 'grade' : 'heat', first: first.at(-1)!.heat, current: latest.at(-1)!.heat },
+  ];
+  if (!hard) columns.push({ label: two ? 'Avg. crowd' : 'Crowd', format: 'crowd', first: mean(first, 'paid'), current: mean(latest, 'paid') });
+  columns.push({ label: two ? 'Avg. rating' : 'Rating', format: 'stars', first: mean(first, 'rating'), current: mean(latest, 'rating') });
+  return compare('Matches', meetings.length === 1 ? null : label, meetings.length === 1 ? label : two ? 'Last two' : 'Latest', columns);
+}
+
+/** Use the roster's narrow layout, with one track per available figure. */
+export function comparisonBlock(id: string, title: string, data: Comparison | null): HTMLElement | null {
+  if (!data) return null;
+  const table = comparisonTable(title, data.heads, data.rows);
+  for (const row of table.querySelectorAll('tr')) row.style.gridTemplateColumns = `repeat(${data.heads.length - 1}, 1fr)`;
+  return h('div', { id, style: 'container-type: inline-size; margin-block: 8px' },
+    h('h4', { class: 'label', style: 'margin: 0 0 4px' }, 'Then and now'), table);
 }

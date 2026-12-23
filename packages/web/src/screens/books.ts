@@ -9,6 +9,7 @@ import { titleOf } from '../title';
 import { bestMatches, biggestCrowds, newRecords, peakStars, premiseFeudNote, premiseFeuds, recordSeasons, seasonOfWeek } from '../records';
 import { championPhotoSvg } from '../art';
 import { cashSummary, closedWeek, countLine, currentSection, groupChoices, JUMP_NAMES, LEDGER_PAGE, type LedgerRow as ListRow, ledgerRows, shortName as jumpName } from '../books-ledger';
+import { booksComparison, comparisonBlock } from '../then-now';
 import { board as page } from './board-page';
 
 /** Money (in cents) or counts in a few characters for a chart: $13.7k, 3.2k, 950. */
@@ -317,6 +318,7 @@ export function booksFile(): HTMLElement {
     // The towns the Books were opened for, or else last week's whole circuit (I208).
     page.booksTowns?.length ? circuitReturns(page.booksTowns, true) : circuitReturns([...new Set(last.nights.filter((n) => n.kind === 'loop').map((n) => n.town))], false),
     ledgerSection('books-money', 'Weekly accounts', null,
+      comparisonBlock('books-then', 'Weekly accounts then and now', booksComparison(g.reports, g.scenario.startWeek)),
       weeks, weeksNote,
       budget ? h('p', { class: 'note', id: 'books-budget' }, `December budget: ${dollars(budget.production)} production, ${dollars(budget.promotion)} promotion.`) : null,
       two ? h('div', { class: 'trends', id: 'trends-money' },

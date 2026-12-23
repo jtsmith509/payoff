@@ -6413,3 +6413,10 @@ A station review with no counting shows is an early look. In the deciding week t
 - Goals keeps its place after the last show. The story’s result replaces the countdown.
 - The call and Run Week read the approved signings before an old departure. The broadcast desk names a departed wrestler when the match marked this week can’t air. It still starts with the booker’s pick in that case.
 - *Checks.* Browser 1280–1283 cover two gains before the pause, Channel 6’s week 38 loss and six-figure gate at 320 px, both Road verdicts, a marked match with a missing wrestler and the same wrestler signed back. The Play ahead helpers recognize the new cash line.
+
+**I463 (2026-12-23). Then and now in the Books and on a feud (Version 330, Q80, BACKLOG 138).** Page only. No new saved figures or engine changes.
+
+- Weekly accounts compare closing cash and mean weekly gate and paid attendance, including Saturdays. Name the weeks and years. Show Current alone through four weeks, then compare with the opening four until all four corresponding weeks a year earlier are on the books. A gap shortens the current reading or removes the comparison.
+- An open feud uses only meetings since that feud began. Compare the first and last two matches, or the first and latest below four. A single match stands alone. Each appearance contributes its house and the critic’s rating. Heat is the booker’s estimate at the close of the last week in each group. On Champion keep the letter grade and the critic’s stars and leave out crowds.
+- Reuse the roster table and subtract the rounded readings. Earlier careers can use billed names without IDs. Mark inherited openings as the first on file. Leave an unknown figure blank with a dash and omit a measure missing on both sides.
+- *Checks.* `books-feud-comparison.test.ts` covers weekly and annual windows, gaps, restarts, single matches, old papers, rounding and grades. Browser 1330 checks both tables against the saved weeks after reload, 1331 checks Champion on phones and 1332 opens a 0.63.0 career.
