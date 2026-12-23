@@ -8,7 +8,7 @@ import { withPose } from './ringside-poses';
  * from the caller and its file is in neither list, the caller loads it.
  */
 import type { FlashFrame, FlashIndex } from './flash-index';
-import { isWomen, type DrawStep, type Fighter, type FinishIndex, type Head, type Layer, type PaintingPlan } from './finish-plan';
+import { inkHead, isWomen, type DrawStep, type Fighter, type FinishIndex, type Head, type Layer, type PaintingPlan } from './finish-plan';
 
 export type FlashPlan =
   | { ok: true; plan: PaintingPlan; burst: Layer | null; files: string[]; heads: string[]; ink?: string[]; /** The hit as a fraction of the frame's time. */ hit?: number }
@@ -61,7 +61,7 @@ export function planFlash(frame: FlashFrame, a: Fighter, b: Fighter, heads: Fini
       const ink = o.ink?.[d.fighter.head];
       let head = d.head;
       if (ink && !o.failed?.(ink.file)) {
-        head = { ...head, ...ink, src: ink.src[s] };
+        head = inkHead(head, ink, s);
         strips.add(ink.file);
         files.add(ink.file);
       } else {

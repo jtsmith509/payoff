@@ -54,13 +54,21 @@ export function shadeAmount(u: number, w: number, shade: number, light: 'left' |
   return shade * (0.24 + 0.76 * z * z * (3 - 2 * z));
 }
 
+// Fade in only at the nape, below the ear on the back side of the head. The original face light stays put.
+export function neckShade(x: number, y: number, w: number, chin: number, side: 'a' | 'b'): number {
+  const back = (side === 'a' ? x : w - 1 - x) / w;
+  return sat((0.45 - back) / 0.16) * sat((y / chin - 0.68) / 0.28);
+}
+
 /** The head recolour for one pixel: the source's luminance ramped from ink to a highlight mixed from the body's swatch; a saturated pixel keeps its colour; then shaded. */
-export function headPixel(rgb: [number, number, number], u: number, w: number, skin: string, shade: number, light: 'left' | 'right'): [number, number, number] {
+export function headPixel(rgb: [number, number, number], u: number, w: number, skin: string, shade: number, light: 'left' | 'right', nape = 0): [number, number, number] {
   const [r, g, b] = rgb;
   const t = sat((0.24 * r + 0.66 * g + 0.1 * b - 29) / 200);
   const sk = hex(skin);
-  const face = t < 0.7 ? mix(INK, sk, Math.pow(t / 0.7, 1.13)) : mix(sk, STOCK, (t - 0.7) * 0.85);
-  const q: RGB = Math.max(r, g, b) - Math.min(r, g, b) > 45 ? [r, g, b] : face;
+  const face = t < 0.7 ? mix(INK, sk, Math.pow(t / 0.7, 1.13)) : mix(sk, STOCK, (t - 0.7) * 0.85 * (1 - nape));
+  // Some strips already have a warm rim light in the source. Keep the saturated reds and blues of the gear.
+  const rim = r > g && g > b && g - b < 85 ? nape * sat((g - 90) / 65) : 0;
+  const q: RGB = Math.max(r, g, b) - Math.min(r, g, b) > 45 ? mix(rgb, face, rim) : face;
   const out = mix(q, INK, 0.65 * shadeAmount(u, w, shade, light));
   return [Math.round(out[0]), Math.round(out[1]), Math.round(out[2])];
 }
@@ -95,7 +103,8 @@ const drawHead = (ctx: CanvasRenderingContext2D, img: CanvasImageSource, head: H
     const out = new Uint8ClampedArray(px.length);
     for (let i = 0; i < px.length; i += 4) {
       const u = (i / 4) % w;
-      const [r, g, b] = headPixel([px[i] ?? 0, px[i + 1] ?? 0, px[i + 2] ?? 0], u, w, head.skin, place.shade, place.light);
+      const nape = head.side ? neckShade(u, Math.floor(i / 4 / w), w, head.chin[1], head.side) : 0;
+      const [r, g, b] = headPixel([px[i] ?? 0, px[i + 1] ?? 0, px[i + 2] ?? 0], u, w, head.skin, place.shade, place.light, nape);
       out[i] = r; out[i + 1] = g; out[i + 2] = b; out[i + 3] = px[i + 3] ?? 0;
     }
     return out;
@@ -146,7 +155,11 @@ export function drawPainting(ctx: CanvasRenderingContext2D, plan: PaintingPlan, 
   plan.steps.forEach((step, i) => {
     if (step.op === 'head') {
       const img = images.get(step.head.file);
-      if (img) drawHead(ctx, img, step.head, step.place);
+      if (img) drawHead(ctx, img, step.head, step.inkRotate === undefined ? step.place : { ...step.place, rotate: step.inkRotate });
+      else if (step.fallback) {
+        const cut = images.get(step.fallback.file);
+        if (cut) drawHead(ctx, cut, step.fallback, step.place);
+      }
       return;
     }
     const img = images.get(step.layer.file);

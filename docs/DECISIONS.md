@@ -6069,6 +6069,12 @@ A station review with no counting shows is an early look. In the deciding week t
 
 *Checks.* tastes, leaning, town-tastes, town-years, styles, scenarios, save, courier, report and help-copy. Browser 850–860: the town's page on each level, naming, changing and clearing a town, a card in hand, reload and rebuild, the lines under each match, after the show, the turn, the year, the layout at 320, 390, 768 and 1280 px, and the booker's brief weeks. Two careers were played to a second December at 390 px on Veteran, which found the call arguing with the booker's note and both kinds of repetition.
 
+**I417 (2026-12-23). Inked faces in every finish (Version 284).** BACKLOG 110 and 126, D238, I402 and I403. Page only. No change to match results, saves or art files.
+
+- *Casting.* The show, including an earlier bout's raised hand, the results and the review sheet use the two views of each of the 95 inked heads. A looks right and B looks left. The crown already sets the lean. Ease the extra turn on six pictures, especially both called-off views. Fade light at the back of the neck into the skin swatch in the finishes and the six wide flashes.
+- *Waiting.* A complete named drawing can play without the strips. Otherwise wait for both heads, fetching a portrait cut-out only for a strip that failed. The show passes over a beat still loading. Results remain playable and draw once when ready. Keep the choice made at the bell.
+- *Checks.* Finish plan, loading and pixel tests, browser 840–844 and the [twelve comparisons at both sizes](../design/finish-heads/README.md). The self-contained page is 2,921,971 bytes.
+
 **I416 (2026-12-23). Deal the program and let a different town lead the Courier (Version 283).** BACKLOG 127 and 129. Page and profile wording only.
 
 - *The files.* Give each list's least used line to the next name, with a seeded draw for ties. Deal to the booker's opening picks first and then the rest of the pool, independent of the player's checkboxes. One habit per style. Leave the common closing sentence out. The 17 written lives stay intact.
