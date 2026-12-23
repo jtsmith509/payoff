@@ -5988,6 +5988,13 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 - *Size.* With the draft file (I409), the page goes from 2,894,464 to 2,897,765 bytes, the hosted page from 2,897,359 to 2,900,660. Loop Home starts the car (6,560 bytes) and beam (5,710) alongside the road, 12,270 extra bytes on a fresh visit to that screen. December already uses the 70,588-byte winter base in place of the ordinary road (I405). No extra art loads on the title screen.
 - *Checks.* `portrait-load`, `scene-load`, `flash-plan`, `show-play` and `finish-load` cover waiting, failure, reuse and the opening deadline. Browser checks 720–739 hold files across play and repeat visits, inspect the frames, follow the live canvas and check both Motion settings. Checks 73, 171, 188, 431–433, 502, 504–505, 540–541, 543–544 and 560 now distinguish waiting, optional movement and confirmed failure.
 
+**I446 (2026-12-23). A plan's finish always leaves a match that can run (Version 313, BACKLOG 152).** Page only. No engine or save format change.
+
+- When a feud plan's finish is one the booker's stipulation bars, the plan stands and the stipulation comes off. The plan is the player's choice. The call says so under the match (`planStipNote`), and the stray line says it beside Book it as scripted.
+- `planFits` in `finishes.ts` settles what a booked bout keeps when a plan gives it a finish: the stipulation if it allows the finish, a fall score to match, and loser leaves town only while the bout still ends the feud. `callSlot` and every one-click plan fix use it.
+- A planned draw takes the booker's blowoff off the call, and gets its 20 minutes. Swapping a feud into the main event carries both matches' stipulations.
+- Found by [the Version 299 playtest](queue/reports/play-299.md): the show stopped on "can't end in a disqualification", and the fix put it back. Browser check 1160 fails on the older build the same way.
+
 **I440 (2026-12-23). Three lines from the towns playtest (Version 307, BACKLOG 151).** Page only. No change to the simulation, saves or what the booker chooses.
 
 - *The crowd comparison.* A road crowd is still compared with the town's last road show. When a big Saturday has been on there since, the results, the price strips and the forecast details call it by its day ("last Monday show") instead of "last visit". The week in review's column is "vs last road show", and the line beside the price is "Last road shows". `lastRoadShow` and `visitName` in `towns.ts` hold the rule.
@@ -6021,7 +6028,7 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 **I436 (2026-12-23). Undo the last change to a card (Version 303, Q39).** Backlog 30, first part. Page only. No engine or save format change.
 
 - Keep ten changes to the current week's road and Saturday cards in one stack. Take a copy before the change, including held locks, unfinished promos, typed lengths and who booked each bout. One fill is one change. After a fill closes the builder the same Undo is on the confirmation.
-- Put the named 44 px control in the flow above the card. Ctrl+Z and Command+Z work on the Card tab outside fields. Return to the restored bout or promo and redraw the warnings and crowd forecast. Forget the stack on reload, a new career or week, and when a different proposal comes back from the Office. Leave the separate suggested finish and signings controls alone.
+- Put the named 44 px control in the heading or above the unfinished builder. Ctrl+Z and Command+Z work on the Card tab outside fields. Return to the restored bout or promo and redraw the warnings and crowd forecast. Forget the stack on reload, a new career or week, and when a different proposal comes back from the Office. Leave the separate suggested finish and signings controls alone.
 
 *Checks.* card-history covers the ten-entry limit, independent copies and the week boundary. Browser 1050 checks locks on both cards, a whole fill, both shortcuts, typing, warnings, crowd and reload on a 320 px screen. 1051 compares ten saved bills while stepping back through edits. 1052 covers a promo and a cleared semi-main, including focus.
 

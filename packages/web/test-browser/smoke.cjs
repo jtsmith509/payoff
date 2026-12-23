@@ -30499,6 +30499,66 @@ async function webkitOffice(browser) {
     await ctx.close();
   }
 
+  // 1160. A planned disqualification and a no-disqualification main event (I446, the Version 299 playtest): the call opens
+  // on the plan with the booker's rule off and says so, Book it as scripted takes the rule off too, and the week runs.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 3);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.$eval('#intro-close', (b) => b.click());
+    for (let k = 0; k < 5; k++) {
+      if ((await page.$('#confirm-owner')) && !(await page.$('#call'))) await page.click('#confirm-owner');
+      await page.waitForSelector('#call', { timeout: 60000 });
+      if (/^No disqualification/.test(await page.textContent('#call-format'))) break;
+      if (await page.$('#delegate-menu:not([open])')) await page.click('#delegate-menu > summary');
+      if (!(await page.$('#play-ahead[open]'))) await page.click('#play-ahead summary');
+      await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os[0].value));
+      await page.click((await page.$('#play-go')) ? '#play-go' : '#play-keep');
+      await page.waitForSelector('#recap', { timeout: 60000 });
+    }
+    const his = await page.textContent('#call-format');
+    const who = await page.$$eval('#call header button.name', (bs) => bs.map((b) => b.dataset.wrestler));
+    await page.evaluate((pair) => {
+      const s = JSON.parse(localStorage.getItem('payoff-road-to-december')), wk = s.world.week + 1;
+      s.scripts = [{ id: 'check-1160', who: pair, start: wk, end: wk + 4, beats: { [wk]: { winner: pair[0], finish: 'dq' } }, headliner: true }];
+      s.plans = [{ id: 'script-check-1160', kind: 'end', who: pair, until: wk + 4, made: wk }];
+      delete s.build; s.draft = null;
+      localStorage.setItem('payoff-road-to-december', JSON.stringify(s));
+    }, who);
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#call', { timeout: 60000 });
+    const call = { format: await page.textContent('#call-format'), note: await page.textContent('#call-plan-stip').catch(() => ''),
+      dq: await page.$eval('#finish-dq', (b) => b.getAttribute('aria-pressed')), lock: await page.$eval('#call-lock', (b) => !b.disabled) };
+    if (await page.$('#call-keep')) await page.click('#call-keep');
+    await page.click('#call-lock');
+    await page.waitForSelector('#approve-run:not([hidden])');
+    const mainOf = (g) => { const m = g.draft.value.big.matches.at(-1); return { winner: m.plannedWinner, finish: m.finish, stip: m.stip ?? null }; };
+    const called = mainOf(await saved(page));
+    // The rule put back by hand with a finish it allows: a stray, and the way back to the script has to run.
+    await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('payoff-road-to-december')), m = s.draft.value.big.matches.at(-1);
+      m.finish = 'dirty'; m.stip = 'nodq';
+      localStorage.setItem('payoff-road-to-december', JSON.stringify(s));
+    });
+    await page.reload();
+    await continueRun(page);
+    await page.click('#tab-home');
+    await page.waitForSelector('#plans-strip button[id^="plan-fix-"]', { timeout: 60000 });
+    const stray = (await page.textContent('#plans-strip')).replace(/\s+/g, ' ');
+    await page.click('#plans-strip button[id^="plan-fix-"]:not([id*="-alt-"])');
+    const back = mainOf(await saved(page));
+    await page.click('#approve-run');
+    const ran = await page.waitForSelector('#refusal-card, #broadcast-air, #results-continue', { timeout: 20000 }).then(() => true, () => false);
+    const barred = /can't end in a disqualification/.test(await page.evaluate(() => document.body.innerText));
+    const want = { winner: who[0], finish: 'dq', stip: null };
+    check(/^No disqualification/.test(his) && /^One fall/.test(call.format) && /^Your plan ends this one by disqualification, so .+'s no disqualification rule is off\.$/.test(call.note)
+      && call.dq === 'true' && call.lock && JSON.stringify(called) === JSON.stringify(want)
+      && /Booking that takes off the no disqualification rule\./.test(stray) && JSON.stringify(back) === JSON.stringify(want) && ran && !barred && errors.length === 0,
+      `1160. A planned disqualification takes a no-disqualification rule off, on the call and in Book it as scripted, and the week runs (${JSON.stringify({ his, call, called, stray: stray.slice(0, 260), back, ran, barred, errors })})`);
+    await ctx.close();
+  }
+
   // 1020. Choose the Classic pairing in a promotion with a reigning champion, two cards before the Classic.
   {
     const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });

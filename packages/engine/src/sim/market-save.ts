@@ -1,6 +1,6 @@
-import type { Constants } from '@payoff/constants';
+import { sha256Hex, type Constants } from '@payoff/constants';
 import { generateDraftPool } from '../gen/draft';
-import { worldHash, type World } from '../model/world';
+import type { World } from '../model/world';
 import { openingCast, type OutsideMarket, type OutsideWrestler } from './market';
 
 /** Only the living career has this wire format. A running world always has ordinary, complete records. */
@@ -9,18 +9,30 @@ type Field = typeof fields[number];
 type Shape = string[];
 type Row = [number, ...unknown[]];
 type Packed = Omit<World, Field | 'outside'> & Record<Field, Row> & {
-  outside: Omit<OutsideMarket, 'cast'> & { format: 'cast-1'; shapes: Shape[]; people: [string, Row][]; hash: string };
+  outside: Omit<OutsideMarket, 'cast'> & { format: 'cast-1'; shapes: Shape[]; people: [string, Row][]; hash: string; seeded: Seeded };
 };
+/** The regenerated cast in brief: its words, and the total of its numbers. */
+type Seeded = readonly [words: string, total: number];
 type Header = Pick<World, 'identity' | 'contacts'>;
-type Origins = { constants: Constants; names: string; people: Map<string, Partial<OutsideWrestler>> };
+type Origins = { constants: Constants; names: string; people: Map<string, Partial<OutsideWrestler>>; seeded: Seeded };
 const openings = new WeakMap<World['identity'], Origins>();
+
+/** Browsers differ in the last digits of log and exp, so the regenerated cast can too. A total compared
+ * within a small margin allows that. Rounding each number wouldn't: two browsers can round it apart. */
+const MARGIN = 0.01;
+function inBrief(people: Origins['people']): Seeded {
+  let total = 0;
+  const words = JSON.stringify([...people], (_, v) => typeof v === 'number' ? (total += v, 0) : v);
+  return [sha256Hex(words), total];
+}
+const hashOf = (w: Packed) => sha256Hex(JSON.stringify({ ...w, outside: { ...w.outside, hash: '' } }));
 
 // Regenerate the ordinary draft and both outside pools only once per run. Names and order matter
 // when the generator redraws duplicates. A later recruit has no such baseline and is kept in full.
 function origins({ identity, contacts }: Header, c: Constants) {
   const names = JSON.stringify(contacts.map(k => [k.id, k.name]));
   const hit = openings.get(identity);
-  if (hit && hit.constants === c && hit.names === names) return hit.people;
+  if (hit && hit.constants === c && hit.names === names) return hit;
   const pool = generateDraftPool(identity, c, { recipe: 4 });
   const { market } = openingCast(pool, contacts, pool.nextCharacterSeq, c);
   const people = new Map<string, Partial<OutsideWrestler>>();
@@ -29,15 +41,16 @@ function origins({ identity, contacts }: Header, c: Constants) {
     people.set(id, { id, character, wrestler: pool.wrestlers[id] });
   }
   for (const p of market.cast) people.set(p.id, p);
-  if (Object.isFrozen(identity)) openings.set(identity, { constants: c, names, people });
-  return people;
+  const entry: Origins = { constants: c, names, people, seeded: inBrief(people) };
+  if (Object.isFrozen(identity)) openings.set(identity, entry);
+  return entry;
 }
 
 // A shape records field order once for all similar records. [] copies the corresponding
 // seeded value. [-1, ...] is an array, [shape, ...] an object. No rounding of grades or errors.
 export function writeMarketSave(w: World, c: Constants): World | Packed {
   if (!w.outside || w.career?.market !== 'living-v1') return w;
-  const people = origins(w, c);
+  const { people, seeded } = origins(w, c);
   const shapes: Shape[] = [], indices = new Map<string, number>();
   function pack(value: unknown, base?: unknown): unknown {
     if (base !== undefined && (base === value || (typeof value === 'object' &&
@@ -57,16 +70,18 @@ export function writeMarketSave(w: World, c: Constants): World | Packed {
   const cast: [string, Row][] = w.outside.cast.map(p => [p.id, pack(p, people.get(p.id)) as Row]);
   const rows = Object.fromEntries(fields.map(k => [k, pack(w[k])])) as Record<Field, Row>;
   const { cast: _cast, ...rest } = w.outside;
-  return { ...w, ...rows, outside: { ...rest, format: 'cast-1', shapes, people: cast, hash: worldHash(w) } };
+  const packed: Packed = { ...w, ...rows, outside: { ...rest, format: 'cast-1', shapes, people: cast, seeded, hash: '' } };
+  return { ...packed, outside: { ...packed.outside, hash: hashOf(packed) } };
 }
 
-/** Expand before validating the page's career. Refuse a different recipe or damaged data,
- * including a platform that cannot reproduce the exact saved numbers. */
+/** Expand before validating the page's career. Refuse a different recipe or damaged data. */
 export function readMarketSave(w: World | Packed, c: Constants): World {
   if (!w.outside || !('format' in w.outside)) return w as World;
-  const { format, shapes, people, hash, ...rest } = w.outside;
+  const { format, shapes, people, hash, seeded, ...rest } = w.outside;
   if (format !== 'cast-1' || w.career?.market !== 'living-v1') throw Error('Unknown market save');
-  const original = origins(w, c);
+  if (hashOf(w as Packed) !== hash) throw Error('Market save is damaged');
+  const { people: original, seeded: here } = origins(w, c);
+  if (here[0] !== seeded[0] || !(Math.abs(here[1] - seeded[1]) < MARGIN)) throw Error('Market save did not reproduce');
   function unpack(row: unknown, base?: unknown): unknown {
     if (!Array.isArray(row)) return row;
     if (!row.length) {
@@ -82,7 +97,5 @@ export function readMarketSave(w: World | Packed, c: Constants): World {
   }
   const cast = people.map(([id, row]) => unpack(row, original.get(id)) as OutsideWrestler);
   const rows = Object.fromEntries(fields.map(k => [k, unpack(w[k])])) as Pick<World, Field>;
-  const world: World = { ...w, ...rows, outside: { cast, ...rest } };
-  if (worldHash(world) !== hash) throw Error('Market save did not reproduce');
-  return world;
+  return { ...w, ...rows, outside: { cast, ...rest } };
 }

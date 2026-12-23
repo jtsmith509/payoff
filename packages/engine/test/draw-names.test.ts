@@ -10,11 +10,13 @@ const identity = { seed: 7, scenarioId: STANDARD_SCENARIO, engineVersion: '0.73.
 const pool = generateDraftPool(identity, c, { recipe: 4 });
 const picks = officeDraft(pool, 'booker');
 
-it('gives today’s pull at 400 and more to bigger names', () => {
+it('matches today’s pull near 450, gives less below it and more to bigger names', () => {
   expect(starDraw(400, 400)).toBeCloseTo(2.7982, 4);
-  expect(starDraw(400, 400, 'names-v1')).toBeCloseTo(2.762679, 4);
-  expect(starDraw(700, 700, 'names-v1') / starDraw(700, 700)).toBeCloseTo(1.449042, 3);
-  expect(starDraw(200, 200, 'names-v1') / starDraw(200, 200)).toBeCloseTo(0.671351, 3);
+  expect(starDraw(400, 400, 'names-v1')).toBeCloseTo(2.603572, 4);
+  expect(starDraw(430, 430, 'names-v1')).toBeLessThan(starDraw(430, 430));
+  expect(starDraw(460, 460, 'names-v1')).toBeGreaterThan(starDraw(460, 460));
+  expect(starDraw(700, 700, 'names-v1') / starDraw(700, 700)).toBeCloseTo(1.365589, 3);
+  expect(starDraw(200, 200, 'names-v1') / starDraw(200, 200)).toBeCloseTo(0.632687, 3);
 });
 
 it('the tickets and the booker’s forecast rise together', () => {

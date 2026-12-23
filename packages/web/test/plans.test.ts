@@ -3,7 +3,7 @@
  * keeps the plan, and a played week settles the plans it decides.
  */
 import { describe, expect, it } from 'vitest';
-import type { Card, MatchBooking, WeekCards } from '@payoff/engine';
+import { stipulationProblems, type Card, type MatchBooking, type WeekCards } from '@payoff/engine';
 import { applyEdits, planConflicts, planText, settlePlans, validPlans, type Plan, type PlanContext, type PlanFix } from '../src/plans';
 
 const m = (id: string, a: string, b: string, o: Partial<MatchBooking> = {}): MatchBooking => ({ id, wrestlers: [a, b], plannedWinner: a, finish: 'dirty', minutes: 12, ...o });
@@ -74,6 +74,23 @@ describe('planConflicts', () => {
     expect([fx.loop.matches[1]!.plannedWinner, fx.big!.matches[1]!.plannedWinner]).toEqual(['b', 'b']);
     expect(planConflicts([plan('protect', ['b'])], fx, 44, ctx)).toEqual([]);
     expect(planConflicts([plan('protect', ['h'])], cards, 44, ctx)).toEqual([]);
+  });
+
+  it('the swap to the main event takes each match\'s stipulation with it (I446)', () => {
+    const semi: WeekCards = { ...cards, big: card('tentpole', [m('b1', 'e', 'f', { blowoff: true, finish: 'clean', minutes: 14, stip: 'llt' }), m('b2', 'h', 'b', { finish: 'draw', minutes: 24, stip: 'falls', falls: '1-1' })]) };
+    const [c] = planConflicts([plan('end', ['e', 'f'], 44, { headliner: true })], semi, 44, ctx);
+    const fx = fixed(c!.fix, semi).big!.matches;
+    expect(fx.map((x) => [x.wrestlers.join(''), x.stip, x.falls])).toEqual([['hb', 'falls', '1-1'], ['ef', 'llt', undefined]]);
+    for (const x of fx) expect(stipulationProblems(x, 'tentpole', null, { version: 1 })).toEqual([]);
+  });
+
+  it('Make it the blowoff and the clean win score a drawn falls match as a win (I446)', () => {
+    const drawn: WeekCards = { ...cards, big: card('big', [m('b1', 'e', 'f'), m('b2', 'h', 'b', { finish: 'draw', minutes: 24, stip: 'falls', falls: '1-1' })]) };
+    for (const p of [plan('end', ['h', 'b'], 44), plan('clean-win', ['b'], 44)]) {
+      const x = fixed(planConflicts([p], drawn, 44, ctx)[0]!.fix, drawn).big!.matches[1]!;
+      expect(x).toMatchObject({ finish: 'clean', stip: 'falls', falls: '2-1' });
+      expect(stipulationProblems(x, 'big', null, { version: 1 })).toEqual([]);
+    }
   });
 
   it('a clean win is only a problem at the last show, and the fix uses his biggest booking', () => {
@@ -241,6 +258,33 @@ describe('feud scripts (D134 M2)', () => {
     expect(scriptConflicts([script()], [companion], cards(), 46, ctx)).toEqual([]);
     // without its End plan (settled or unpinned) a script asks nothing
     expect(scriptConflicts([script()], [], cards({ plannedWinner: 'b' }), 44, ctx)).toEqual([]);
+  });
+  it('Book it as scripted always leaves a match that can run (I446)', async () => {
+    const { scriptConflicts } = await import('../src/plans');
+    const big = (o: Partial<MatchBooking>): WeekCards => ({ loop: card('loop', [m('l1', 'c', 'd')]), big: card('big', [m('b1', 'e', 'f'), m('b2', 'h', 'b', o)]) });
+    const week = (finish: MatchBooking['finish']) => script({ beats: { ...script().beats, 44: { winner: 'h', finish } } });
+    const runs = (beat: MatchBooking['finish'], o: Partial<MatchBooking>) => {
+      const [c] = scriptConflicts([week(beat)], [companion], big(o), 44, ctx);
+      const bout = fixed(c!.fix, big(o)).big!.matches[1]!;
+      expect(stipulationProblems(bout, 'big', null, { version: 1 })).toEqual([]);
+      return { text: c!.text, bout };
+    };
+    const dq = runs('dq', { finish: 'dirty', stip: 'nodq' });
+    expect(dq.bout).toMatchObject({ plannedWinner: 'h', finish: 'dq' });
+    expect('stip' in dq.bout).toBe(false);
+    expect(dq.text).toBe('The card strays from the script: this week\'s script has H beat B by DQ. Booking that takes off the no disqualification rule.');
+    // A finish the rule allows keeps it.
+    const clean = runs('clean', { finish: 'dirty', stip: 'nodq' });
+    expect(clean.bout.stip).toBe('nodq');
+    expect(clean.text).toBe('The card strays from the script: this week\'s script has H beat B clean.');
+    // The script's week isn't the payoff, so a loser-leaves-town match loses its rule with its blowoff.
+    const llt = runs('clean', { finish: 'dirty', minutes: 24, stip: 'llt', blowoff: true });
+    expect(llt.bout.stip).toBeUndefined();
+    expect(llt.text).toMatch(/Booking that takes off the loser leaves town rule\.$/);
+    // A draw gets its time limit and a fall apiece, and a win after a draw gets its falls.
+    expect(runs('draw', { finish: 'clean', minutes: 14 }).bout.minutes).toBe(20);
+    expect(runs('draw', { finish: 'clean', minutes: 24, stip: 'falls', falls: '2-0' }).bout).toMatchObject({ falls: '1-1', minutes: 24 });
+    expect(runs('clean', { finish: 'draw', minutes: 24, stip: 'falls', falls: '1-1' }).bout.falls).toBe('2-1');
   });
   it('a stray offers Re-plan from here, from the result booked (D209)', async () => {
     const { scriptConflicts } = await import('../src/plans');
