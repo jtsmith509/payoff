@@ -91,11 +91,11 @@ The game saves every report, so the paper can work these out without changing th
 - a title won, a comeback, a last night with the promotion
 - what the paper itself said before, so a story can have a sequel, like Cedar Falls and its cold
 
-Before anyone writes, I measure how often each one happens over 40 careers, so the writing goes where it's needed.
+Before anyone writes, I measure how often each one happens over 40 careers, so the writing goes where it's needed. **Measured:** [What happens often enough to write about](SITUATIONS.md).
 
 ### 3. Four people, with a page each
 
-The Courier's editor, the booker, the crowd, and whoever keeps the wrestlers' files. Each page says what they want, what they find funny, what they never say, and gives ten approved lines to match.
+The Courier's editor, the booker, the crowd, and whoever keeps the wrestlers' files. Each page says what they want, what they find funny, what they never say, and gives ten approved lines to match. **Drafted:** [Four voices](VOICES.md) waits for the owner's word on the lines.
 
 ### 4. Write runs
 
