@@ -5988,6 +5988,13 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 - *Size.* With the draft file (I409), the page goes from 2,894,464 to 2,897,765 bytes, the hosted page from 2,897,359 to 2,900,660. Loop Home starts the car (6,560 bytes) and beam (5,710) alongside the road, 12,270 extra bytes on a fresh visit to that screen. December already uses the 70,588-byte winter base in place of the ordinary road (I405). No extra art loads on the title screen.
 - *Checks.* `portrait-load`, `scene-load`, `flash-plan`, `show-play` and `finish-load` cover waiting, failure, reuse and the opening deadline. Browser checks 720–739 hold files across play and repeat visits, inspect the frames, follow the live canvas and check both Motion settings. Checks 73, 171, 188, 431–433, 502, 504–505, 540–541, 543–544 and 560 now distinguish waiting, optional movement and confirmed failure.
 
+**I447 (2026-12-23). A payoff stays on its date (Version 314, BACKLOG 153).** Page only. No change to the engine or saves.
+
+- The call keeps a feud going when the plan ends it at a later show. The plan mark reads the call as it would lock, and a correction to the main event changes the open call as well as the draft. The [Version 313 playtest](queue/reports/play-313.md) found that Lock could put the booker's November ending back after the player chose the December script.
+- An early ending names both Saturdays and offers Keep it going. If a winner or finish also differs from the script, the player can repair just the date or use Book it as scripted to put everything back. Keeping a feud going takes off a loser-leaves-town rule.
+- Each storyline names its last show. Load Game reads the same stage on the list and on the open save. Only Road to December and The Television Bids end at the Classic. A folded promotion keeps that ending. The Home road fits the panel in WebKit after the phone narrows with a hall open.
+- *Checks.* The builder finishes, plans and save tests cover the call, the two fixes, all six endings and early folds. Browser 1170 plays territory 29's week 47 from a save. 1171 finishes Channel 6. 1172 narrows the Circuit to 320 px. 1173 deliberately ends the feud early and checks both dates before and after locking.
+
 **I446 (2026-12-23). A plan's finish always leaves a match that can run (Version 313, BACKLOG 152).** Page only. No engine or save format change.
 
 - When a feud plan's finish is one the booker's stipulation bars, the plan stands and the stipulation comes off. The plan is the player's choice. The call says so under the match (`planStipNote`), and the stray line says it beside Book it as scripted.

@@ -950,6 +950,35 @@ async function playAheadTo(page, label = '', until = '#year-review') {
     if (!/December's budget is committed|is the new champion|is vacant|cash is down to|your roster is down to/.test(recap)) return;
   }
 }
+/** The Version 313 playtest. Start the real week 47 Saturday call with the feud due to end at the Classic. */
+async function novemberCall(browser) {
+  const { ctx, page, errors } = await fresh(browser);
+  await page.click('#new-game');
+  await page.click('#scenario-road-to-december');
+  await page.click('#difficulty-easy');
+  await page.click('#advanced summary');
+  await page.fill('#seed', '29');
+  await page.click('#start-scenario');
+  await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+  if (await page.$('#intro-close')) await page.click('#intro-close');
+  await playAheadTo(page, 'Week 47 ', '#recap');
+  await toWeek(page);
+  await page.waitForSelector('#call', { timeout: 60000 });
+  const start = await saved(page), who = ['C0013', 'C0017'];
+  // Keep the real week, the active feud and the booker's 19-minute Saturday proposal. Pin the playtest's script.
+  start.scripts = [{ id: 'december', who, start: 46, end: 51, headliner: true,
+    beats: { 46: { winner: who[0], finish: 'clean' }, 47: { winner: who[1], finish: 'dq' },
+      48: { winner: who[0], finish: 'dirty' }, 49: { winner: who[1], finish: 'clean' },
+      50: { winner: who[1], finish: 'dirty' }, 51: { winner: who[0], finish: 'clean' } } }];
+  start.plans = [{ id: 'script-december', kind: 'end', who, headliner: true, until: 51, made: 46 }];
+  delete start.build;
+  start.draft = null;
+  await page.evaluate(s => localStorage.setItem('payoff-road-to-december', JSON.stringify(s)), start);
+  await page.reload();
+  await continueRun(page);
+  await page.waitForSelector('#call', { timeout: 60000 });
+  return { ctx, page, errors, who, week: start.world.week, plan: '#plan-script-december', fix: '#plan-fix-script-december' };
+}
 /** The Books at the end of a written season (Version 228): the scenario played ahead to its year review, then the Books. */
 async function booksAtYearEnd(page, scen = '#scenario-road-to-december') {
   await page.click('#new-game');
@@ -31244,6 +31273,104 @@ async function webkitOffice(browser) {
         !!document.querySelector('#venue-doors')?.textContent && !figure.querySelector('img');
     });
     check(requested && together && !errors.length, 'The Armory and its door time stay in place when the street fails to load');
+    await ctx.close();
+  }
+
+  // 1170. Take the script's fix on the call, reopen it and play November's Saturday without ending the feud.
+  {
+    const { ctx, page, errors, who, week, plan, fix } = await novemberCall(browser);
+    const opening = await page.textContent('#call');
+    // Go off script on purpose, then take the plan's fix and reopen the call before locking.
+    await page.click('#finish-dirty');
+    const wrong = await page.textContent(plan);
+    await page.click(fix);
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#call', { timeout: 60000 });
+    const mark = await page.textContent(plan), call = await page.textContent('#call');
+    await page.click('#call-lock');
+    const main = (await saved(page)).draft.value.big.matches.at(-1);
+    const aligned = await page.textContent(plan);
+    await page.click('#approve-run');
+    if (await page.$('#refusal-card')) await page.click('button[id^="refusal-"].suggested');
+    if (await page.$('#run-week')) await page.click('#run-week');
+    await page.raw.waitForSelector('#plan-ask, #sf-continue, #results-screen', { timeout: 60000 });
+    const after = await saved(page), feud = after.world.relationships.find(r => r.a === who[0] && r.b === who[1]);
+    check(week === 46 && /Wilder.*The Hyena/.test(opening) && /The feud keeps going/.test(opening) &&
+      /Book it as scripted/.test(wrong) && /on track/.test(mark) && /The feud keeps going/.test(call) && !/ends the feud tonight/.test(call) &&
+      main.plannedWinner === who[1] && main.finish === 'dq' && main.minutes === 19 && !main.stip && !main.blowoff && /on track/.test(aligned) &&
+      !await page.raw.$('#plan-ask') && after.world.week === 47 && !!feud?.program && after.plans.some(p => p.id === 'script-december' && !p.result) && !errors.length,
+      '1170. The Hyena wins by DQ in 19 minutes without a warning and the feud survives November ' +
+      JSON.stringify({ wrong, mark, main, aligned, week: after.world.week, alive: !!feud?.program, errors }));
+    await ctx.close();
+  }
+
+  // 1171. Channel 6 ends with September's show. Load Game names the same ending on the list and the open save.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-channel-6');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    // Play ahead stops for the station's letters and the first broadcast, then leaves the last Saturday to the player.
+    for (let i = 0; i < 8 && (await saved(page)).world.week < 37; i++) {
+      await playAheadTo(page);
+      await toWeek(page);
+    }
+    await playOfficeWeek(page);
+    await page.reload();
+    await page.click('#load-game');
+    await page.click('#pick-auto');
+    const row = await page.textContent('#pick-auto .save-week');
+    const stage = await page.$$eval('.save-poster dt', labels => labels.find(dt => dt.textContent === 'Where you left it')?.nextElementSibling?.textContent);
+    check(/Channel 6.*Week 38.*September show finished/.test(row) && stage === 'September show finished' && !errors.length,
+      '1171. Channel 6 ends with the September show on the list and the selected save ' + JSON.stringify({ row, stage, errors }));
+    await ctx.close();
+  }
+
+  // 1172. A phone narrowed while the Circuit is open still fits the Home road behind the hall.
+  {
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
+    await openPortraitGame(page);
+    await page.click('#mast-crest');
+    await page.click('#promo-circuit');
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.click('#circuit-T-B-venue');
+    await page.waitForSelector('#venue-art svg.painted');
+    const widths = await page.evaluate(() => {
+      const road = document.querySelector('.home-road').getBoundingClientRect();
+      return [road.left, road.right, document.documentElement.scrollWidth, window.innerWidth];
+    });
+    check(widths[0] >= 0 && widths[1] > widths[0] && widths[1] <= 320 && widths[2] === widths[3] && !errors.length,
+      '1172. Home and the road still fit behind the Armory after resizing from 390 to 320 px ' + JSON.stringify({ widths, errors }));
+    await ctx.close();
+  }
+
+  // 1173. End the feud early on purpose, then repair only the date on the locked card.
+  {
+    const { ctx, page, errors, who, plan, fix } = await novemberCall(browser);
+    // When both choices are wrong, the second button must repair just the date.
+    await page.click('#call-end');
+    await page.click('#finish-dirty');
+    await page.click('#plan-fix-alt-script-december');
+    const partial = await page.textContent(plan);
+    const dirty = await page.$eval('#finish-dirty', b => b.getAttribute('aria-pressed'));
+    check(dirty === 'true' && !partial.includes('This ends it on') && partial.includes('Book it as scripted') &&
+      (await page.textContent('#call')).includes('The feud keeps going'),
+      '1173. Keep it going changes only the date when the finish is wrong too ' + partial);
+    await page.click(fix);
+    await page.click('#call-end');
+    const early = await page.textContent(plan);
+    await page.click('#call-lock');
+    const locked = await page.textContent(plan);
+    const button = await page.textContent(fix);
+    await page.click(fix);
+    const kept = (await saved(page)).draft.value.big.matches.at(-1);
+    const dated = 'This ends it on Nov. 22. The plan pays it off on Dec. 20.';
+    check(early.includes(dated) && !early.includes('on track') && locked.includes(dated) && button === 'Keep it going' &&
+      !kept.blowoff && kept.plannedWinner === who[1] && kept.finish === 'dq' && kept.minutes === 19 && !errors.length,
+      '1173. An early payoff identifies both Saturdays and keeps the winner, finish and time ' + JSON.stringify({ early, locked, button, kept, errors }));
     await ctx.close();
   }
 
