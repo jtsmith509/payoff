@@ -5988,6 +5988,12 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 - *Size.* With the draft file (I409), the page goes from 2,894,464 to 2,897,765 bytes, the hosted page from 2,897,359 to 2,900,660. Loop Home starts the car (6,560 bytes) and beam (5,710) alongside the road, 12,270 extra bytes on a fresh visit to that screen. December already uses the 70,588-byte winter base in place of the ordinary road (I405). No extra art loads on the title screen.
 - *Checks.* `portrait-load`, `scene-load`, `flash-plan`, `show-play` and `finish-load` cover waiting, failure, reuse and the opening deadline. Browser checks 720–739 hold files across play and repeat visits, inspect the frames, follow the live canvas and check both Motion settings. Checks 73, 171, 188, 431–433, 502, 504–505, 540–541, 543–544 and 560 now distinguish waiting, optional movement and confirmed failure.
 
+**I451 (2026-12-23). Heat in the face-off (Version 318, BACKLOG 132).** Page only. No change to the forecast, saves or what the booker chooses.
+- The owner, on Pick wrestlers: "This is missing Heat metrics." The face-off now gives the pair's heat under the rating, now and after the week, with an arrow. Each face carries the grade its match would reach, so opponents can be compared on rating and heat together.
+- The Matchups table and the wall take their words from one function (`pair-heat.ts`) and the same forecast: this card only, with a clean finish. A feud that would cool now gets a down arrow in both. Champion shows only a running feud's heat now, as the table does.
+- The chosen faces are filled in their corner's colour. The rule was there from I425, but a general one for pressed buttons won.
+- *Checks:* unit `pair-heat` and browser 1210 (three levels, a feud and a new pairing against the table, 320 to 1280 px, both themes).
+
 **I447 (2026-12-23). A payoff stays on its date (Version 314, BACKLOG 153).** Page only. No change to the engine or saves.
 
 - The call keeps a feud going when the plan ends it at a later show. The plan mark reads the call as it would lock, and a correction to the main event changes the open call as well as the draft. The [Version 313 playtest](queue/reports/play-313.md) found that Lock could put the booker's November ending back after the player chose the December script.

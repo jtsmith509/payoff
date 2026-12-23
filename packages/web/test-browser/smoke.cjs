@@ -31730,6 +31730,63 @@ async function webkitOffice(browser) {
     await ctx.close();
   }
 
+  // 1210. The face-off gives the heat now and after the week, exactly as the Matchups table does.
+  for (const level of ['easy', 'standard', 'hard']) {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await scratchRun(page, { seed: 3, level });
+    await playAheadTo(page, 'Week 9 ', '#confirm-owner');
+    const issues = [];
+    await page.click('#confirm-owner');
+    await buildLoop(page);
+    const all = await page.$('#show-warned');
+    if (all) await page.click('#show-warned');
+    const rows = await page.$$eval('#matchups tbody tr', trs => trs.map(tr => ({
+      ids: tr.querySelector('button[id^="match-"]').id.split('-').slice(1),
+      heat: tr.querySelector('td.mu-heat').textContent.trim(),
+    })));
+    const feud = rows.find(r => !r.heat.startsWith('new')), fresher = rows.find(r => r.heat.startsWith('new'));
+    if (!feud || !fresher) issues.push('no feud and new pairing to compare');
+    await page.click('#pick-wrestlers');
+    for (const { ids: [a, b], heat } of [feud, fresher].filter(Boolean)) {
+      if (await page.$('#wall-reset')) await page.click('#wall-reset');
+      await page.click('#wall-face-' + a);
+      await page.click('#wall-pick');
+      const tile = page.locator('#wall-face-' + b), said = await tile.getAttribute('aria-label');
+      const shown = await tile.locator('.ww-heat').allTextContents();
+      await tile.click();
+      const line = (await page.textContent('#wall-heat')).trim();
+      const grade = heat.replace(/ [▲▼]$/, '').split(' → ').at(-1);
+      const want = grade === 'new' ? [] : ['Heat ' + grade];
+      if (line !== 'Heat ' + heat || shown.join() !== want.join() || said.includes('Heat') !== want.length > 0) issues.push([heat, line, shown, said]);
+    }
+    if (level === 'hard' && (await page.locator('#wrestler-wall').innerText()).includes('→')) issues.push('forecast on Champion');
+    // The wall is dark in both themes: the arrow and the two chosen names have to stay readable on it.
+    for (const theme of ['light', 'dark']) {
+      await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
+      const low = await page.evaluate(() => {
+        const rgb = c => c.match(/[\d.]+/g).map(Number);
+        const light = c => { const [r, g, b] = rgb(c).map(v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
+        const behind = el => { for (let e = el; e; e = e.parentElement) { const c = rgb(getComputedStyle(e).backgroundColor); if (c.length < 4 || c[3] > 0) return getComputedStyle(e).backgroundColor; } return 'rgb(255, 255, 255)'; };
+        return [...document.querySelectorAll('#wall-heat span, #wall-heat b, .ww-face[aria-pressed="true"] .ww-name, .ww-heat')].map(el => {
+          const [x, y] = [light(getComputedStyle(el).color), light(behind(el))].sort((p, q) => q - p);
+          return [el.textContent, +((x + .05) / (y + .05)).toFixed(1)];
+        }).filter(([, ratio]) => ratio < 4.5);
+      });
+      if (low.length) issues.push([theme, low]);
+    }
+    for (const width of [320, 390, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      const over = await page.$$eval('.ww-head', heads => heads.filter(head => {
+        const [heat, ...rest] = ['.ww-heat', '.ww-flag', '.ww-mark'].map(s => head.querySelector(s)?.getBoundingClientRect());
+        return heat && rest.some(r => r && heat.right > r.left && r.right > heat.left && heat.bottom > r.top && r.bottom > heat.top);
+      }).length);
+      if (over || await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)) issues.push(['fit', width, over]);
+    }
+    check(!issues.length && !errors.length, '1210. ' + level + ': the face-off and its faces give the table’s heat, now and after (' + JSON.stringify({ feud, fresher, issues, errors }) + ')');
+    await ctx.close();
+  }
+
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

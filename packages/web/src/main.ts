@@ -121,6 +121,7 @@ import { finishOffer, reviewBooking, undoFinish, type FinishEdit } from './finis
 import { finishReview, omissions, addIndex, boutResult, displayRows, groupWarnings, promoAnchorMissing, promoMoves } from './running-order';
 import { slipEffect, slipKind, slipQuote } from './promo-slip';
 import { alternativePair, matchupList, matchupWarning } from './matchup-warnings';
+import { heatWords } from './pair-heat';
 import { bookersMarks, bookersPair, bookersSuggestion } from './booker-main';
 import { MARKET_INDEX, bookerPromoCall, openerStars, promoForecast, promoLifts, promoSpot } from '@payoff/engine';
 import { callShortfall, applyCall, askFor, asBlowoff, callSlot, drawMinutes, keepCall, finishOptions, minutesFloor, notBlowoff, pickFalls, pickFinish, pickMinutes, pickStip, planStipNote, stipOptions } from './finishes';
@@ -13408,6 +13409,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         return f ? { f, minutes } : null;
       };
     };
+    /** The pair's heat after the week if they meet on this card only, with a clean finish. */
+    const cleanHeat = (pair: readonly [string, string], f: BoutForecast) => heatAfter(d, pair, [{ card: which, stars: f.stars.mid, finish: 'clean', blowoff: false }], null);
     /** The best MATCHUPS_SHOWN eligible matches by projected stars at the booker's length, plus every running feud. */
     const matchupsTable = (): HTMLElement => {
       const project = projectPair();
@@ -13417,7 +13420,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         if (!projection) continue;
         const { f, minutes } = projection;
         const prog = feuds.find((q) => pairKeyOf(q.a, q.b) === pairKeyOf(pair[0], pair[1])) ?? null;
-        const hf = heatAfter(d, pair, [{ card: which, stars: f.stars.mid, finish: 'clean', blowoff: false }], null);
+        const hf = cleanHeat(pair, f);
         ranked.push({ a: pair[0], b: pair[1], f, minutes, prog, hf, same: sideOf.get(pair[0]) === sideOf.get(pair[1]), warning: warningFor(...pair) });
       }
       // Hard (D128 H3): no ranking by projection, so every pairing, by name.
@@ -13425,10 +13428,9 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       const { eligible: all, shown, hidden } = matchupList(ranked, hideMatchupWarnings, blind(), MATCHUPS_SHOWN);
       const chosenKey = cur.wrestlers ? pairKeyOf(cur.wrestlers[0], cur.wrestlers[1]) : null;
       const heatCell = (m: MatchupRow) => {
-        if (!m.hf) return h('span', { class: 'note' }, '—');
-        if (blind()) return m.prog ? h('span', {}, feudGrade(m.hf.now)) : h('span', { class: 'note' }, 'new');
-        const before = m.prog ? feudGrade(m.hf.now) : 'new', after = feudGrade(m.hf.after);
-        return h('span', { class: 'num' }, `${before} → ${after}`, m.hf.after > m.hf.now + 0.005 ? h('span', { class: 'good' }, ' ▲') : null);
+        const words = heatWords(m.hf, !!m.prog, blind());
+        if (!words) return h('span', { class: 'note' }, '—');
+        return h('span', { class: 'num' }, words.line, words.turn ? h('span', { class: words.turn === '▲' ? 'good' : 'bad' }, ` ${words.turn}`) : null);
       };
       const hot = all.filter((m) => m.prog && m.hf).sort((p, q) => (q.hf!.now - p.hf!.now))[0];
       const top = blind() ? null : all[0];
@@ -13941,18 +13943,20 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     const name = (id: string) => nameOf(id);
     const wall = () => {
       const first = cur.wrestlers?.[0] ?? cur.one;
-      const project = first && !blind() ? projectPair() : null;
+      const project = first ? projectPair() : null;
       const order = [...sideOf.keys()];
-      const choice = first && project
+      const choice = first && !blind()
         ? suggestBout(assist, b.slots.map((s, k) => k === b.active ? { one: first } : s), b.active, C)?.wrestlers?.find(id => id !== first)
         : undefined;
       const pairing = (a: string, id: string) => {
         const prog = feuds.find(q => pairKeyOf(q.a, q.b) === pairKeyOf(a, id));
         const line = prog ? `Their feud is in week ${prog.weeks}.` : undefined;
         const warning = warningFor(a, id);
-        if (!project) return { warning, why: line };
-        const prediction = project(order.indexOf(a) < order.indexOf(id) ? [a, id] : [id, a]);
-        return { warning, why: line ?? noFeudLine(a, id), stars: prediction ? starRangeShort(prediction.f) : undefined,
+        const pair = order.indexOf(a) < order.indexOf(id) ? [a, id] as const : [id, a] as const;
+        const prediction = project!(pair);
+        const heat = prediction ? heatWords(cleanHeat(pair, prediction.f), !!prog, blind()) : null;
+        if (blind()) return { warning, why: line, heat };
+        return { warning, why: line ?? noFeudLine(a, id), heat, stars: prediction ? starRangeShort(prediction.f) : undefined,
           choice: id === choice ? Cap(bookerShort(bookerName())) : undefined };
       };
       // Use Talent's estimates. The office also knows the wrestlers who can't work this card.
