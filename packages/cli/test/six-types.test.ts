@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { dealTaste, draftProblem } from '@payoff/engine';
 import { dealtType, grades, play, debut } from '../src/ring-talk-look';
-import { draft, deal, seeds, sumGrades, weights, makeWorld, teams, wins } from '../src/six-types';
+import { twinFiles, countTwins, draft, deal, seeds, sumGrades, weights, makeWorld, teams, wins } from '../src/six-types';
 
 it('stratifies by the home crowd before looking at results', () => {
   expect(new Set(seeds).size).toBe(60);
@@ -54,4 +54,14 @@ it('requires a unique highest profit for a win', () => {
 it('allows the same hires when both strategies compete for the same few slots', () => {
   const { pool } = deal(705);
   expect(draft(pool, 'giant').ids).toEqual(draft(pool, 'idol').ids);
+});
+
+it('compares all opening candidates once per person under the Q7 rule', () => {
+  const { pool } = deal(705);
+  const files = twinFiles(pool);
+  expect(files).toHaveLength(28);
+  const a = files[0]!;
+  expect(countTwins([a], [])).toEqual({ local: 0, prior: 0 });
+  expect(countTwins([a, { ...a }, { ...a }], [a])).toEqual({ local: 3, prior: 3 });
+  expect(countTwins([a, { ...a, surname: 'other', name: 'other', portrait: 'other' }], []).local).toBe(0);
 });

@@ -1,9 +1,13 @@
 /** Q57. pnpm exec tsx packages/cli/src/six-types.ts > six.jsonl */
+import { readFileSync } from 'node:fs';
+import { biography } from '../../web/src/biography';
+import { assignPortraits, buildOf, type PortraitData } from '../../web/src/portraits';
 import { fork } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { loadPinnedConstants } from '@payoff/constants';
 import {
+  ageAt, bandIndex, DEFAULT_HOOKS, tick, wrestlerProfile,
   billedWeight, careerOpening, clamp, createDraftWorld, dealTaste, draftContracts, draftFingerprint,
   draftProblem, generateDraftPool, officeDraft, RngStream, seedKeyedStream, withTvMarket,
   type BoundedGrade, type DraftPool,
@@ -164,6 +168,77 @@ export function trial(seed: number) {
     rows, win: wins(rows.map(t => t.profit)), year };
 }
 
+// Q7 counted people once, including unsigned candidates. Keep the opening files
+// only here. Later recruiting would compare different lengths of survived play.
+export function twinFiles(pool: DraftPool) {
+  const w = makeWorld(pool, 'office'), seed = pool.identity.seed;
+  const pictures = JSON.parse(readFileSync(new URL('../../web/art/portraits/derived/index.json', import.meta.url), 'utf8')) as PortraitData;
+  const portraits = assignPortraits(w, pictures);
+  const bands = new Map<string, number[]>();
+  tick(w, { constants: c, hooks: { ...DEFAULT_HOOKS, ownerDecisions(x) {
+    for (const { id, est } of [...x.view.roster, ...x.view.pool]) {
+      bands.set(id, [est.physicality, est.storytelling, est.persona].map(bandIndex));
+    }
+    return DEFAULT_HOOKS.ownerDecisions(x);
+  } } });
+  return pool.candidates.map(({ id }) => {
+    const ch = w.characters[id]!, state = w.wrestlers[id]!, name = state.ringName ?? ch.name;
+    const profile = wrestlerProfile({ seed, character: ch, billedName: name, alignment: state.alignment });
+    const bio = biography(seed, ch, profile), pic = portraits.get(id);
+    if (!bands.has(id) || !pic || pic.kind === 'drawn') throw Error('missing opening file ' + id);
+    return { division: ch.division ?? 'men', name, side: state.alignment, age: Math.floor(ageAt(ch, 1)),
+      height: profile.heightIn, weight: profile.weightLb, build: buildOf(seed, ch), town: profile.billedFrom,
+      style: profile.style, grades: bands.get(id)!, portrait: pic.key, hook: bio.hook, surname: name.split(' ').at(-1)!,
+      origin: bio.story.match(/^.*?\.”?(?= |$)/)?.[0] ?? bio.story };
+  });
+}
+type File = ReturnType<typeof twinFiles>[number];
+
+const cap = (x: number, span: number) => Math.min(1, Math.abs(x) / span);
+export function distance(a: File, b: File): number {
+  if (a.division !== b.division) return 1;
+  const grades = a.grades.reduce((s, x, i) => s + cap(x - b.grades[i]!, 6), 0) / 3;
+  const size = Number(a.build !== b.build) / 2 + cap(a.height - b.height, 8) / 4
+    + cap(a.weight - b.weight, a.division === 'men' ? 80 : 40) / 4;
+  const billing = a.name === b.name ? 0 : a.surname === b.surname ? .5 : 1;
+  return Math.min(1, .24 * Number(a.portrait !== b.portrait) + .18 * billing + .14 * Number(a.style !== b.style)
+    + .12 * Number(a.hook !== b.hook) + .09 * Number(a.side !== b.side) + .08 * size + .04 * cap(a.age - b.age, 12)
+    + .04 * Number(a.town !== b.town) + .04 * grades + .03 * Number(a.origin !== b.origin));
+}
+
+const near = .36;
+
+/** A person counts at most once per comparison, even if several people match. */
+export function countTwins(here: File[], history: File[]) {
+  const local = new Set<File>(), prior = new Set<File>();
+  const match = (a: File, b: File) => {
+    // A different portrait and wholly different billing already cost .42.
+    if (a.portrait !== b.portrait && a.surname !== b.surname) return false;
+    return distance(a, b) <= near;
+  };
+  for (const [i, x] of here.entries()) {
+    for (let j = 0; j < i; j++) if (match(x, here[j]!)) {
+      local.add(x); local.add(here[j]!);
+    }
+    if (history.some(y => match(x, y))) prior.add(x);
+  }
+  return { local: local.size, prior: prior.size };
+}
+
+function survey() {
+  const today: File[][] = [], varied: File[][] = [];
+  for (const seed of [...seeds].sort((a, b) => a - b)) {
+    const { pool, original } = deal(seed);
+    const compare = (p: DraftPool, history: File[][]) => {
+      const files = twinFiles(p);
+      const result = countTwins(files, history.slice(-3).flat());
+      history.push(files);
+      return result;
+    };
+    console.log(JSON.stringify({ seed, today: compare(original, today), varied: compare(pool, varied) }));
+  }
+}
+
 const file = fileURLToPath(import.meta.url);
 async function run(width: number) {
   if (!Number.isInteger(width) || width < 1 || width > seeds.length) throw Error('invalid worker count');
@@ -184,4 +259,7 @@ async function run(width: number) {
   })));
   if (seen.size !== seeds.length) throw Error('missing seed');
 }
-if (process.argv[1] === file) void run(Number(process.argv[2] ?? Math.min(4, availableParallelism())));
+if (process.argv[1] === file) {
+  if (process.argv[2] === '--twins') survey();
+  else void run(Number(process.argv[2] ?? Math.min(4, availableParallelism())));
+}
