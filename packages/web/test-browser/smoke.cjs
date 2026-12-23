@@ -21897,7 +21897,7 @@ async function roadSaturday(page) {
           help: t('#file-help'), line: t('#file-potential'), progress: t('#file-progress'), slip: t('#card-pay-last summary'),
           no: Number(t('#card-pay-last[open] .pp-no b')), checks: document.querySelectorAll('#card-pay .pp-check').length };
       });
-      if (!file.profile.endsWith('the beer line stops moving.') || !/^\d+$/.test(file.sp) || file.scout !== 'Scouting estimates'
+      if (!file.profile.endsWith('bounces off the ropes faster than the eye can follow.') || !/^\d+$/.test(file.sp) || file.scout !== 'Scouting estimates'
         || !file.help.includes('Star Power measures how much the crowd cares about ' + file.name + ' today.')
         || !file.line.endsWith(' · Little room to improve.') || !/^Progress \d+–\d+ of 100\.$/.test(file.progress)
         || !file.slip.includes('Latest and largest · $' + (pay.total / 100).toFixed(2)) || file.no !== pay.no || file.checks !== 1) bad.push([width, file]);
