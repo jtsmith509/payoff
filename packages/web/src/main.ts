@@ -34,7 +34,7 @@ import { blockedStarts, blockedWords, bookedDeclarations, classicField, classicN
 import type { FeudEndReason } from '@payoff/engine';
 import { BLOWOFF_MIN_MEETINGS, blowoffReady, matchesNeeded, repeatFor, weeksToward } from '@payoff/engine';
 import { freshNote, matchesShort, repeatNote, withRepeat } from './repeat-words';
-import { gambleLine, likelyMinutes, minutesText, nightLine } from './night-words';
+import { gambleLine, likelyMinutes, minutesText, nightLine, tiredLine } from './night-words';
 import { FIT_WORD, deskCards, premiseOpened, markWords, openingWords, optionMark, premiseFor, premiseGuide, premiseReads, premiseTaglines } from './premise';
 import { boutRepeat, repeatAdvice } from './towns';
 import { fitLine, fitOf, fitWords } from './fit';
@@ -17684,7 +17684,7 @@ function weekReportPanel(r: WeekReport, final: boolean, prefix = 'night', paperA
             h('td', { class: 'note' }, SLOTS[m.slot] ?? m.slot),
             h('td', { class: 'res' }, m.winner ? [whoByName(m.winner), mark('winner', {}, true), h('span', { class: 'note' }, ' over '), whoByName(m.winner === m.a ? m.b : m.a)] : [whoByName(m.a), h('span', { class: 'note' }, ' vs '), whoByName(m.b)],
               m.blowoff ? [' ', h('span', { class: 'badge' }, ic('trophy', 12), 'Blowoff')] : null, m.broken ? [' ', h('span', { class: 'badge bad' }, ic('alert', 12), 'Broken finish')] : null,
-              m.tiredAfter !== undefined ? h('div', { class: 'note warn ran-long' }, bookedLong() ? 'Booked long for this pair: they tired before the end, and the match paid for it.' : 'Ran long: this pair tired before the end, and the match paid for the extra minutes.') : null,
+              ((tired) => (tired ? h('div', { class: 'note warn ran-long' }, tired) : null))(tiredLine(m, bookedLong())),
               ((said) => (said ? h('div', { class: 'note night-line' }, said) : null))(nightLine(m)),
               estimateLine(r, m)),
             h('td', { class: 'note' }, finishCell(m)),

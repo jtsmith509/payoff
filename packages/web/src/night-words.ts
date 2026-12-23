@@ -11,8 +11,8 @@ type Turn = 'good' | 'even' | 'flat';
 type Said = Partial<Record<Length, Partial<Record<Turn, string>>>>;
 
 const WHAT: Said = {
-  long: { good: 'It caught fire and kept going.', even: 'It ran long, but the match was what we expected.', flat: 'It went long and dragged.' },
-  short: { good: 'Short, and it tore the house down.', even: 'It ended early, but the match was what we expected.', flat: 'It never got going.' },
+  long: { good: 'It caught fire and kept going.', even: 'It ran long, and was no better or worse for it.', flat: 'It went long and dragged.' },
+  short: { good: 'Short, and it tore the house down.', even: 'It ended early, and was no better or worse for it.', flat: 'It never got going.' },
   near: { good: 'Everything clicked.', flat: 'It fell flat.' },
 };
 /** With a cause. A cell left out reads as the line without one: some rolls go against what leaned them. */
@@ -51,6 +51,13 @@ export function nightLine(m: Night): string | null {
   const cause = m.night?.cause;
   if (cause === 'cut') return CUT;
   return (cause && WHY[cause][length]?.[turn]) ?? what;
+}
+
+/** The note on a match booked past the pair's stamina. Under the night's rules they tired only if it ran past it. */
+export function tiredLine(m: Pick<MatchLine, 'minutes' | 'tiredAfter'>, night: boolean): string | null {
+  if (m.tiredAfter === undefined) return null;
+  if (!night) return 'Ran long: this pair tired before the end, and the match paid for the extra minutes.';
+  return m.minutes > m.tiredAfter ? 'Booked long for this pair: they tired before the end, and the match paid for it.' : 'Booked long for this pair, and the match paid for it.';
 }
 
 /** A result's minutes, with the booking beside them when it ran 6 or more minutes off it: "24 (booked 18)". */

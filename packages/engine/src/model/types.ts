@@ -511,6 +511,8 @@ export interface MatchOutcome {
   readonly falls?: FallScore;
   /** Under the night's rules (I411): how far the night itself moved the match, and why. Absent on a broken finish. */
   readonly night?: NightResult;
+  /** The length a cut main event was judged at, when that's less than its booking (I411). */
+  readonly judged?: number;
 }
 
 /** A prospect in the talent pool and the week he arrived (spec §9). */

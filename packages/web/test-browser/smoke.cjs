@@ -28581,6 +28581,25 @@ async function roadSaturday(page) {
     check(box.said.note <= box.said.buttons && box.reserved.slip === box.before.slip && box.said.picture === box.before.picture && !errors.length,
       `On a sideways phone the booker's line stays clear of the buttons beside a falls slip (${JSON.stringify({ box, errors })})`);
   }
+  // 773. A match booked past the pair's stamina (I411): the results say they tired only when it ran past it. One the night
+  // ended early still paid for its booking, and the booker's line under it doesn't claim the match matched his forecast.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page);
+    await playOfficeWeek(page);
+    const g = await saved(page), [ran, early] = g.reports.at(-1).nights[0].matches;
+    for (const m of [ran, early]) { for (const k of ['booked', 'night', 'tiredAfter', 'repeat']) delete m[k]; m.broken = false; }
+    Object.assign(ran, { minutes: 27, booked: 26, tiredAfter: 23 });
+    Object.assign(early, { minutes: 14, booked: 26, tiredAfter: 23 });
+    await promotionRun(page, g);
+    await page.click('#see-results');
+    await page.raw.waitForSelector('#results-screen');
+    const rows = await page.evaluate((ids) => ids.map((id) => { const tr = document.querySelector(`tr[data-bout="${id}"]`); return [tr.children[3].textContent, tr.querySelector('.ran-long')?.textContent ?? null, tr.querySelector('.night-line')?.textContent ?? null]; }), [ran.id, early.id]);
+    await ctx.close();
+    check(JSON.stringify(rows) === JSON.stringify([['27', 'Booked long for this pair: they tired before the end, and the match paid for it.', null],
+      ['14 (booked 26)', 'Booked long for this pair, and the match paid for it.', 'It ended early, and was no better or worse for it.']]) && !errors.length,
+      `Only a pair that ran past its stamina is called tired (${JSON.stringify({ rows, errors })})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

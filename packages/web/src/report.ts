@@ -275,7 +275,8 @@ export function criticStars(seed: number, occurrence: string, raw: number): numb
 
 /**
  * f_time's stamina (§4.6): past it, a bout loses quality by e^(−overrun/10). Named when it was booked 2+ minutes past it:
- * the booking is what the rating pays for, so a night that runs long or short changes nothing here (I411).
+ * the booking is what the rating pays for, so a night that runs long or short changes nothing here (I411). A main event the
+ * card cut is judged at what was left.
  * A paced bout (D207: falls or a draw under the finishes rules) has PACED_STAMINA times it, as the sim gives it.
  */
 function ranLong(w: World, a: string | undefined, b: string | undefined, minutes: number, paced: boolean): { tiredAfter?: number } {
@@ -299,7 +300,7 @@ export function matchLine(w: World, e: SimEvent, seed: number, before?: World): 
     official: (p.starsDisplay as number | null) ?? null, broken: ((p.offenders as string[] | undefined) ?? []).length > 0,
     ...(a && b ? { ids: [a, b] as [string, string] } : {}),
     ...(typeof p.winnerId === 'string' ? { winnerId: p.winnerId } : {}),
-    ...ranLong(w, a, b, planned, pacedMatch({ ...(typeof p.stip === 'string' ? { stip: p.stip as StipulationKind } : {}), finish: String(p.finish) as FinishType }, w.finishes)),
+    ...ranLong(w, a, b, typeof p.judged === 'number' ? p.judged : planned, pacedMatch({ ...(typeof p.stip === 'string' ? { stip: p.stip as StipulationKind } : {}), finish: String(p.finish) as FinishType }, w.finishes)),
     ...(((p.repeat as { streak: number } | undefined)?.streak ?? 0) > 0 ? { repeat: true as const } : {}),
     ...(planned !== Number(p.minutes) ? { booked: planned } : {}),
     ...nightOf(p.night as NightResult | undefined),

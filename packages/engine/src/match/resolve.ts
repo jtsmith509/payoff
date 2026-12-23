@@ -101,7 +101,8 @@ export function resolveMatchModel(ctx: MatchContext): MatchOutcome {
     // A falls match or a draw is paced under the finishes rules (D207).
     ...(pacedMatch(match, frozen.finishes) ? { paced: true } : {}),
   });
-  const BUILD = buildAt(roll ? plannedMinutes(match.minutes, { ...clock, ...left }) : match.minutes);
+  const judged = roll ? plannedMinutes(match.minutes, { ...clock, ...left }) : match.minutes;
+  const BUILD = buildAt(judged);
 
   // Ring styles that fit (D182 release 3): under the rules, one phase lifts if both work it together and there's time.
   const fitPhase = frozen.ringStyles ? styleFit(frozen.ringStyles[i], frozen.ringStyles[j]) : null;
@@ -193,5 +194,6 @@ export function resolveMatchModel(ctx: MatchContext): MatchOutcome {
     // A falls match's score as booked (D207), unless the finish broke.
     ...(!blown && match.stip === 'falls' && match.falls !== undefined ? { falls: fallScoreOf(match)! } : {}),
     ...(night ? { night } : {}),
+    ...(roll && judged < match.minutes ? { judged } : {}),
   };
 }

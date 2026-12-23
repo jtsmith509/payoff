@@ -139,18 +139,19 @@ export type NightFactor = 'cut' | 'house' | 'after' | 'work';
 
 /**
  * How far the night moved a match, and why. `rerun` works the match out again with one factor taken out (null: as it went);
- * `inForce` lists the factors that acted, with their causes. A factor is a cause only when the match stops being a surprise
- * without it: a cut main event first, then the one that did the most.
+ * `inForce` lists the factors that acted, with their causes. A cut comes first: it's the cause when the surprise it left, a
+ * match 6 or more minutes short or one that turned, goes without it, even if the roll would have run the match long. Any
+ * other factor is a cause only when the match stops being a surprise of any kind without it; the one that did the most is named.
  */
 export function nightResult(booked: number, base: number, rerun: (gone: NightFactor | null) => { stars: number; minutes: number }, inForce: ReadonlyArray<readonly [NightFactor, NightCause]>): NightResult {
-  const moved = (gone: NightFactor | null): { stars: number; surprise: boolean } => {
-    const r = rerun(gone), stars = r.stars - base;
-    return { stars, surprise: Math.abs(stars) >= NIGHT.SURPRISE_STARS || Math.abs(r.minutes - booked) >= NIGHT.SURPRISE_MINUTES };
+  const moved = (gone: NightFactor | null): { stars: number; turn: -1 | 0 | 1; short: boolean; surprise: boolean } => {
+    const r = rerun(gone), stars = r.stars - base, turn = Math.abs(stars) < NIGHT.SURPRISE_STARS ? 0 : stars > 0 ? 1 : -1;
+    return { stars, turn, short: booked - r.minutes >= NIGHT.SURPRISE_MINUTES, surprise: turn !== 0 || Math.abs(r.minutes - booked) >= NIGHT.SURPRISE_MINUTES };
   };
-  const ran = moved(null);
-  const turn = Math.abs(ran.stars) < NIGHT.SURPRISE_STARS ? 0 : ran.stars > 0 ? 1 : -1;
+  const ran = moved(null), turn = ran.turn;
   if (!ran.surprise) return { stars: ran.stars, turn };
-  const causes = inForce.map(([factor, cause]) => ({ cause, ...moved(factor) })).filter((x) => !x.surprise)
+  const causes = inForce.map(([factor, cause]) => ({ cause, ...moved(factor) }))
+    .filter((x) => (x.cause === 'cut' ? (ran.short ? !x.short : x.turn !== turn) : !x.surprise))
     .sort((x, y) => Number(y.cause === 'cut') - Number(x.cause === 'cut') || Math.abs(x.stars) - Math.abs(y.stars));
   return { stars: ran.stars, turn, ...(causes[0] ? { cause: causes[0].cause } : {}) };
 }

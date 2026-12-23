@@ -1383,7 +1383,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
         shares: shares[i]!, choices: outcome.choices ?? null, booth: outcome.booth ?? null, ...(outcome.fit ? { fit: outcome.fit } : {}),
         ...(moveRows.length ? { moves: moveRows } : {}),
         ...(repeatAt !== undefined ? { repeat: { streak: streakAt, mult: repeatAt } } : {}),
-        ...(outcome.night ? { night: outcome.night } : {}),
+        ...(outcome.night ? { night: outcome.night } : {}), ...(outcome.judged !== undefined ? { judged: outcome.judged } : {}),
       });
       // The moves learn from the night: reliability from each try, the town's recognition from each hit (D196).
       for (const t of tries) {

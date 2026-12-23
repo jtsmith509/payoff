@@ -86,6 +86,12 @@ describe('the ringside critic', () => {
       expect(matchLine(start, e(long, short), 2).tiredAfter).toBeUndefined();
     });
 
+    it('does not call a cut main event tired when the rating judged a length inside its stamina', () => {
+      const long = Math.ceil(stamina) + 4, left = Math.floor(stamina) - 4;
+      expect(matchLine(start, e(left, long, { stars: -0.4, turn: 0, cause: 'cut' }, { judged: left }), 2).tiredAfter).toBeUndefined();
+      expect(matchLine(start, e(long - 1, long, undefined, { judged: long - 1 }), 2).tiredAfter).toBeDefined();
+    });
+
     it('leaves the Courier’s words alone', () => {
       const m = { ...matchLine(start, e(24, 18, { stars: 0.83, turn: 1, cause: 'full' }), 2), critic: 3 as const }, { booked: _b, night: _n, ...bare } = m; void _b; void _n;
       const nights = (line: MatchLine): NightLine[] => ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].map((day, i) => ({ day, town: `T${i}`, kind: 'loop', attendance: 900 - i, capacity: 1000, gate: 1, matches: [line] }));

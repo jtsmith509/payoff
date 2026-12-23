@@ -127,7 +127,7 @@ describe('one match', () => {
     expect(hot.starsRaw).toBe(good.starsRaw);
   });
 
-  it('doubles the swing for No DQ and cage, and averages the same', () => {
+  it('widens the swing for No DQ and cage, and averages the same', () => {
     const spread = (stip?: 'nodq' | 'cage') => run({ z: 1, match: stip ? { stip } : {} }).mOut! / run({ z: 0, match: stip ? { stip } : {} }).mOut!;
     expect(spread('cage')).toBeGreaterThan(spread());
     expect(spread('nodq')).toBeCloseTo(spread('cage'), 10);
@@ -139,6 +139,26 @@ describe('one match', () => {
     expect(cut.starsRaw!).toBeLessThan(whole.starsRaw!);
     expect(cut.night!.cause).toBe('cut');
     expect(whole.night!.cause).toBeUndefined();
+  });
+
+  it('says the card cut the main event whenever that is why it ran 6 or more minutes short, even one that would have run long', () => {
+    expect(nightMinutes(20, 2, plain)).toBeGreaterThanOrEqual(26);
+    expect(run({ z: 2, roll: { left: 6 } })).toMatchObject({ minutes: 10, night: { cause: 'cut' } });
+    let cuts = 0, own = 0;
+    for (let z = -3; z <= 3; z += 0.1) for (const left of [5, 9, 12, 14]) for (const against of [false, true]) {
+      const cut = run({ z, roll: { left, against } }), whole = run({ z, roll: { left: 99, against } });
+      if (cut.minutes > 20 - NIGHT.SURPRISE_MINUTES) continue;
+      const card = whole.minutes > 20 - NIGHT.SURPRISE_MINUTES;
+      expect(cut.night!.cause === 'cut', `${z.toFixed(1)}/${left}/${against}`).toBe(card);
+      if (card) cuts++; else own++;
+    }
+    expect(Math.min(cuts, own)).toBeGreaterThan(20);
+  });
+
+  it('tells the page the length a cut main event was judged at', () => {
+    expect(run({ roll: { left: 13 } }).judged).toBe(13);
+    expect(run({ roll: { left: 40 } })).not.toHaveProperty('judged');
+    expect(run({ match: { finish: 'draw' }, roll: { left: 5 } })).not.toHaveProperty('judged');
   });
 
   it('does not cut a time-limit draw', () => {
