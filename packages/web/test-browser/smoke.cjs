@@ -31844,7 +31844,7 @@ async function webkitOffice(browser) {
     const fits = [];
     for (const width of [320, 390, 430]) {
       await page.setViewportSize({ width, height: 720 });
-      fits.push(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
+      fits.push(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth &&
         ['#booker-crowds', '#call-why'].every(q => {
           const el = document.querySelector(q);
           return el.clientWidth >= el.scrollWidth - 1;
