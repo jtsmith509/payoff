@@ -1,8 +1,14 @@
 import type { loadPinnedConstants } from '@payoff/constants';
 import type { calendarOf, OwnerRosterEntry, OwnerView, weeksToward } from '@payoff/engine';
 import type { FeudPage } from './feud-actions';
+import type { BookerView, BoutForecast, Card, Decision, Division, FeudRoute, HeatForecast, PremiseKind, RoutePick, StepResult, WeekAnswers, WeekCards, World } from '@payoff/engine';
+import type { FeudDesk } from '../feud-table';
+import type { fitOf } from '../fit';
+import type { HelpSection } from '../help-copy';
+import type { FeudForm } from './feuds';
 
 export type FeudProgram = Parameters<typeof weeksToward>[0];
+export type CardsDecision = Extract<Decision, { kind: 'cards' }>;
 
 /** Live values and actions shared by the boards. The page connects these once, before its first render. */
 export interface BoardPage extends FeudPage {
@@ -22,6 +28,52 @@ export interface BoardPage extends FeudPage {
   feudOutlook(program: NonNullable<FeudProgram>): { now: boolean; december: boolean; stale: boolean; atTentpole: number };
   matchesOwed(p: FeudProgram): number;
   atEnd(): string;
+  step: StepResult | null;
+  set view(value: 'office');
+  feudOpen: string | null;
+  feudTake: FeudForm | null;
+  feudStart: { form: FeudForm | null } | null;
+  readonly bookerFeuds: { week: number; feuds: WeekCards['feuds'] };
+  readonly shortlistBack: string | null;
+  noClassic(): boolean;
+  classicWeek(): number;
+  horizon(): number;
+  forecastBout(d: { view: BookerView }, kind: Card['kind'], pair: readonly [string, string], at: number, size: number, minutes: number): BoutForecast | null;
+  deskTries(world: World, desk: FeudDesk): FeudDesk[];
+  stepScripted(world: World, answers: WeekAnswers): StepResult;
+  pairFaces(a: string, b: string, size?: number): HTMLElement;
+  setPremise(a: string, b: string, v: PremiseKind | 'none' | null): void;
+  starRange(f: BoutForecast): string;
+  programNow(a: string, b: string): FeudProgram;
+  ic(name: string, size?: number): HTMLElement;
+  wkNo(week: number): string;
+  classicShort(): string;
+  divOfId(id: string): Division;
+  canMeet(a: string, b: string): boolean;
+  classic(): string;
+  spanOf(week: number): string;
+  showWords(week: number): string;
+  who(id: string, name?: string): HTMLElement;
+  decemberOpen(): boolean;
+  premiseChosen(a: string, b: string): PremiseKind | null;
+  routePick(view: BookerView, a: string, b: string): RoutePick;
+  afterScriptChange(note?: string): void;
+  endOptions(a: string, b: string): number[];
+  reschedulePlan(id: string): { end: number } | { why: string };
+  addScript(a: string, b: string, start: number, end: number, headliner?: boolean, route?: FeudRoute): void;
+  heatAfter(d: CardsDecision, pair: readonly [string, string], bookings: readonly { card: 'loop'; stars: number; finish: 'clean'; blowoff: false }[], promo: null): HeatForecast | null;
+  loopNightsOf(week: number): number;
+  startedView(view: BookerView, a: string, b: string, start: number): BookerView;
+  removeScript(id: string): void;
+  routeLabel(route: FeudRoute, lead: string): string;
+  routeReason(pick: RoutePick, end: number): string;
+  boutLink(week: number, id: string, linkId: string, label?: string, day?: string): HTMLElement;
+  rescheduleScript(id: string): void;
+  setRoute(id: string, route: FeudRoute): void;
+  shortlistBackLink(): HTMLElement | null;
+  pairFit(view: BookerView, pair: readonly [string, string]): ReturnType<typeof fitOf> | null;
+  strayPairs(): Set<string>;
+  helpCard(id: string, label: string, sections: readonly HelpSection[]): HTMLElement;
 }
 
 export let board: BoardPage;
