@@ -1318,6 +1318,21 @@ The owner asked how much the two wrestlers' styles and numbers affect their heat
 
 **Open:** the audit's scope and method. Start from the interaction map (`packages/engine/src/registry/interactions.ts`, D182) and the sameness measures (123), and look for variables that are read nowhere, read too weakly to matter, or swamp everything else.
 
+### 129. Writing that repeats, falls flat or reads oddly (raised 2026-12-23)
+
+**Status:** the line-picking fix is queued as [Q9](queue/Q9-no-repeats.md) (Version 283, I416). A writing trial is out with the owner: [the brief](writing/TRIAL-BRIEF.md).
+
+The owner's playtest: "it is clear that we need a lot of help writing. Our stories are repetitive, and some are bland, and some are weird." Wrestler bios repeat too.
+
+**Found** (Version 278, 60 new promotions and 20 booker-run years):
+- **How lines are picked.** One background sentence goes to usually all 28 wrestlers, and each ring style has a single habit line. Four headlines lead 80% of road weeks, and 71% of the stories are set in Port Quinlan.
+- **How they're written.** Background lines avoid names and pronouns, so nobody is in them. Each part is drawn on its own, so the parts don't add up to one life. The 17 written cast biographies follow one thread from childhood to a ring habit, and read well.
+- **What the paper has to report.** In those years 91% of road main events ended in a steal (47%) or a disqualification (44%), and 5% ended clean. New wording can't make that varied. It's a booking question for 14 and 123.
+
+**Decided** (the owner, 2026-12-23): fix the picking first, and hold a blind trial of two writers on ten bios and ten Courier stories. The game keeps to fixed, approved lines with names and numbers filled in. Nothing is written while playing.
+
+**Open:** which writer, then the full set: about 60 whole biographies, and Courier stories for each situation the paper meets. Later voices for the paper are in 117 (Reviews 32 and 40).
+
 ## Long term
 
 Bigger directions for later: other eras and territories (the 1960s, Japan, the prequel), new systems still at the idea or design stage, expansions, and work the owner has parked or deferred. An item moves to Short term when the owner picks it up.

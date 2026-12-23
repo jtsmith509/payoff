@@ -123,7 +123,8 @@ The release owner edits this table. Everyone else reads it.
 | [Q2 · Split the page file, part 1](queue/Q2-split-page.md) | 280 | I413 | 795–799 |
 | [Q3 · Download the wall poster](queue/Q3-poster-download.md) (Review 37) | 281 | I414 | 800–819 |
 | [Q8 · The last six finish views in ink](queue/Q8-finish-views.md) (BACKLOG 110) | 282 | I415 | 820–829 |
-| Next free | 283 | I416 | 830 onward |
+| [Q9 · Stop the writing repeating itself](queue/Q9-no-repeats.md) (BACKLOG 129) | 283 | I416 | 830–839 |
+| Next free | 284 | I417 | 840 onward |
 
 ## Shared files
 
