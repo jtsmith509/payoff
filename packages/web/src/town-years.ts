@@ -3,6 +3,7 @@
  * kept for good so it outlives the old weeks being packed away. Pure: no DOM or storage.
  */
 import { calendarWeek, type TownWeekSummary } from '@payoff/engine';
+import { MONTH_NAMES } from './civil';
 import { countWord, type NightLine, type WeekReport } from './report';
 import { MOOD_WEEKS, moodOf, moodTurn } from './town-tastes';
 
@@ -75,9 +76,11 @@ export function recordTowns(books: TownBooks | undefined, towns: readonly TownWe
 }
 
 /** "Fair in January, warm by December. Best house: 2,340 for Boyle and Becker, October 10." `running`: the year isn't over. */
-export function yearLine(y: TownYear, say: { month: (week: number) => string; date: (week: number, day: string) => string }, running = false): string {
-  const was = moodOf(y.start), is = moodOf(y.end), then = running ? 'now' : `by ${say.month(y.to)}`;
-  const felt = was !== is ? `${was} in ${say.month(y.from)}, ${is.toLowerCase()} ${then}.` : y.left ? `${was} in ${say.month(y.from)} and again ${then}.` : `${was} ${running ? 'so far' : 'all year'}.`;
+export function yearLine(y: TownYear, say: { date: (week: number, day: string) => string }, running = false): string {
+  // The season's calendar, not the date: week 1 of some years ends in the last days of December.
+  const month = (week: number): string => MONTH_NAMES[calendarWeek(week).month - 1]!;
+  const was = moodOf(y.start), is = moodOf(y.end), then = running ? 'now' : `by ${month(y.to)}`;
+  const felt = was !== is ? `${was} in ${month(y.from)}, ${is.toLowerCase()} ${then}.` : y.left ? `${was} in ${month(y.from)} and again ${then}.` : `${was} ${running ? 'so far' : 'all year'}.`;
   const full = y.full && `Full ${y.full === 1 ? 'once' : y.full === 2 ? 'twice' : `${countWord(y.full)} times`}.`;
   const best = () => { if (!y.best) return null; const [week, day, attendance, a, b] = y.best; return `Best house: ${attendance.toLocaleString('en-US')} for ${a} and ${b}, ${say.date(week, day)}.`; };
   return [felt, full || best()].filter(Boolean).join(' ');

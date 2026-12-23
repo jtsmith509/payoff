@@ -157,6 +157,9 @@ describe('what he leaves alone', () => {
       big++;
       if (town === 'T-A') { expect(lean.loop).toEqual(base.loop); expect(bare(lean).feuds).toEqual(bare(base).feuds); } else expect(lean.big).toEqual(base.big);
       if (JSON.stringify(bare(lean)) !== JSON.stringify(bare(base))) moved++;
+      // What his usual card gives, on the card he leaned, and how hard he leaned: 0 only when the week stands as it was.
+      expect(lean.lean!.was).toEqual({ [leaning!.cards]: cardTaste(input.view, base[leaning!.cards as 'loop' | 'big']!, c) });
+      expect(lean.lean!.k === 0).toBe(JSON.stringify(bare(lean)) === JSON.stringify(bare(base)));
     });
     expect(big).toBe(24);
     expect(moved).toBeGreaterThan(10);

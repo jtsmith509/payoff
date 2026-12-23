@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { loadPinnedConstants } from '@payoff/constants';
-import { TASTE_OF, leaningFor, type BookerView, type MatchBooking, type Taste, type TasteBout, type Town, type WeekCards } from '@payoff/engine';
-import { afterShow, boutReaction, boutSuits, kindCount, mayName, moodLine, moodOf, moodTurn, moreLine, moreSeats, tasteField, tasteKnown, tasteSentence, turnLine, underBout, underClock, upsetTown, winOverLine } from '../src/town-tastes';
+import { TASTE_OF, type BookerView, type MatchBooking, type Taste, type TasteBout, type Town, type WeekCards } from '@payoff/engine';
+import { afterShow, boutReaction, boutSuits, homeLine, kindCount, mayName, moodLine, moodOf, moodTurn, moreLine, moreSeats, suiting, tasteField, tasteKnown, tasteSentence, turnLine, underBout, underClock, upsetTown, winOverLine } from '../src/town-tastes';
 
 const C = loadPinnedConstants();
 const TASTES = Object.keys(TASTE_OF) as Taste[];
 const bout = (id: string, a: string, b: string, plannedWinner = a): MatchBooking => ({ id, wrestlers: [a, b], plannedWinner, finish: 'clean', minutes: 12 }) as unknown as MatchBooking;
 const card = [bout('m1', 'Ames', 'Dell'), bout('m2', 'Hale', 'Ott'), bout('m3', 'Boyle', 'Becker')];
 type Lean = NonNullable<WeekCards['lean']>;
-const lean = (x: Partial<Lean> = {}): Lean => ({ k: 2, did: ['style'], bouts: ['m3'], ...x });
+const lean = (x: Partial<Lean> = {}): Lean => ({ k: 2, did: ['style'], bouts: ['m3'], was: {}, ...x });
 const line = (x: Partial<Parameters<typeof winOverLine>[0]> = {}) => winOverLine({
-  level: 'easy', town: 'Millbrook', taste: { love: 'fight', hate: 'talk' }, lean: lean(), name: (id) => id, bouts: card, suits: () => true, upset: null, ...x,
+  level: 'easy', town: 'Millbrook', taste: { love: 'fight', hate: 'talk' }, lean: lean(), name: (id) => id, bouts: card, suits: () => true, upset: () => null, ...x,
 });
 
 describe('how a town feels about you', () => {
@@ -42,6 +42,13 @@ describe('what winning a town over is worth', () => {
     expect(moreLine({ ...t, popularity: 40 }, 2494, C)).toBe('Win them over and about 6 more would come out each night.');
     expect(moreLine(t, 2500, C)).toBeNull();
     expect(moreLine({ ...t, popularity: 65 }, 1830, C)).toBeNull();
+  });
+  it('says the home town pays on Saturdays only while its Mondays are nearly full', () => {
+    expect(homeLine(t, 2250, C)).toBe('Mondays here are nearly full already. Win them over and it pays on Saturdays: a steadier house, and a higher price.');
+    expect(homeLine(t, 2249, C)).toBe(moreLine(t, 2249, C));
+    // Before the first show there's nothing to say about its Mondays, and Saturdays are still where it pays.
+    expect(homeLine(t, null, C)).toBe('Win them over and it pays on Saturdays: a steadier house, and a higher price.');
+    expect(homeLine(t, 2249, C)).toMatch(/^Win them over and about \d+ more would come out each night\.$/);
   });
 });
 
@@ -76,7 +83,7 @@ describe('a town on the circuit\'s card', () => {
 
 describe('what the booker says about the town he is winning over', () => {
   it('names the match, why the town wants it and who will not like it', () => {
-    expect(line({ upset: 'Fairview' })).toBe('Boyle and Becker go on last. That\'s a fight, and Millbrook wants one. Fairview won\'t thank us.');
+    expect(line({ upset: () => 'Fairview' })).toBe('Boyle and Becker go on last. That\'s a fight, and Millbrook wants one. Fairview won\'t thank us.');
     expect(line()).toBe('Boyle and Becker go on last. That\'s a fight, and Millbrook wants one.');
   });
   it('says the match is on when it is not the main event, and only names one that gives the town its taste', () => {
@@ -93,7 +100,7 @@ describe('what the booker says about the town he is winning over', () => {
     const talk = { love: 'talk', hate: 'blood' } as const, both = (bouts: string[]) => lean({ did: ['talk', 'names'], bouts });
     expect(line({ taste: talk, lean: both(['m3']) })).toBe('Boyle and Becker go on last. Millbrook has no time for new blood. I\'ve put more talk on the card, too.');
     expect(line({ taste: talk, lean: both(['m2']) })).toBe('I\'ve put more talk on the card. Millbrook likes a lot of talk.');
-    expect(line({ lean: lean({ did: ['style', 'talk'] }), upset: 'Fairview' })).toBe('Boyle and Becker go on last. That\'s a fight, and Millbrook wants one. I\'ve cut the talk, too. Fairview won\'t thank us.');
+    expect(line({ lean: lean({ did: ['style', 'talk'] }), upset: () => 'Fairview' })).toBe('Boyle and Becker go on last. That\'s a fight, and Millbrook wants one. I\'ve cut the talk, too. Fairview won\'t thank us.');
     expect(line({ level: 'hard', taste: talk, lean: both(['m3']) })).toBe('Boyle and Becker go on last. I\'ve put more talk on the card, too.');
   });
   it('gives the love first when he moved on both', () => {
@@ -118,19 +125,28 @@ describe('what the booker says about the town he is winning over', () => {
     // Short of what would keep a town's hate off the card.
     expect(line({ taste: { love: 'talk', hate: 'heels' }, lean: lean({ k: 0, did: [], bouts: [], short: 'side' }), have: 2 })).toBe('Millbrook hates to see a heel win, and we\'ve got two faces. Sign me another.');
   });
-  it('says when the card stays as it was, and when he starts next week', () => {
-    expect(line({ lean: lean({ k: 0, did: [], bouts: [] }) })).toBe('I\'m working on Millbrook. This week\'s card stays as it was.');
+  it('says the card stays as it was only when it does', () => {
+    const none = lean({ k: 0, did: [], bouts: [] }), some = lean({ k: 0.4, did: [], bouts: ['m2'] });
+    expect(line({ lean: none })).toBe('I\'m working on Millbrook. This week\'s card stays as it was.');
     expect(line({ lean: undefined })).toBe('I\'m working on Millbrook. This week\'s card stays as it was.');
-    expect(line({ nextWeek: true })).toBe('I\'ll start on Millbrook next week. This week\'s card is yours.');
+    expect(line({ lean: some })).toBe('I\'ve moved the card around for Millbrook.');
+    expect(line({ lean: { ...some, short: 'style' }, have: 0 })).toBe('I\'ve moved the card around for Millbrook. It wants a fight, and we haven\'t got a brawler. Sign me one.');
+    expect([1, 2, 3].map((weeks) => line({ lean: some, weeks }))).toEqual(['I\'ve moved the card around for Millbrook.', 'There\'s a small change or two for Millbrook this week.', 'I\'ve shifted the card a little for Millbrook.']);
+    expect([1, 2, 3].map((weeks) => line({ lean: none, weeks }))).toEqual(['Nothing new for Millbrook this week.', 'I didn\'t change anything for Millbrook this week.', 'No changes for Millbrook this week.']);
+  });
+  it('says so when the card already suits the town, and never plays down one with something in it for them', () => {
+    const none = lean({ k: 0, did: [], bouts: [], short: 'style' });
+    expect([0, 1, 2, 3].map((weeks) => line({ lean: none, have: 2, fits: 'all', weeks }))).toEqual(['This card already suits Millbrook.', 'This card already suits Millbrook.', 'Millbrook will like this card as it stands.', 'This card\'s right for Millbrook already.']);
+    expect([1, 2, 3].map((weeks) => line({ lean: none, have: 2, fits: 'some', weeks }))).toEqual(['We\'re still short of brawlers for Millbrook.', 'There\'s a little here for Millbrook. More brawlers would help.', 'Millbrook gets some of what it wants. We need more brawlers.']);
   });
   it('on Champion says what he changed and never why, who minds or what is missing', () => {
-    expect(line({ level: 'hard', upset: 'Fairview' })).toBe('Boyle and Becker go on last.');
+    expect(line({ level: 'hard', upset: () => 'Fairview' })).toBe('Boyle and Becker go on last.');
     expect(line({ level: 'hard', lean: lean({ k: 0, did: [], bouts: [], short: 'style' }), have: 2 })).toBe('I\'m working on Millbrook. This week\'s card stays as it was.');
     const words = /fight|wrestl|heel|face|big name|new blood|feud|fresh|loves|hates|wants|likes|Fairview|Sign me/i;
     for (const love of TASTES) {
       const hate: Taste = TASTE_OF[love].pair === 'style' ? 'talk' : 'fight';
       for (const t of [{ love, hate }, { love: hate, hate: love }]) for (const suits of [() => true, () => false]) {
-        expect(line({ level: 'hard', taste: t, lean: lean({ did: [TASTE_OF[love].pair], short: 'side' }), suits, upset: 'Fairview', have: 1 })).not.toMatch(words);
+        expect(line({ level: 'hard', taste: t, lean: lean({ did: [TASTE_OF[love].pair], short: 'side' }), suits, upset: () => 'Fairview', have: 1 })).not.toMatch(words);
       }
     }
   });
@@ -155,13 +171,45 @@ describe('what he goes by', () => {
     expect(suits(bout('x', 'c', 'd'), 'story')).toBe(false);
     expect(suits(bout('x', 'a', 'b'), 'talk')).toBe(false);
   });
-  it('finds the town that minds: one that hates it first, then one that loves the opposite', () => {
-    const toward = leaningFor({ love: 'fight', hate: 'talk' });
-    const towns = [{ name: 'Lone Pine', taste: { love: 'wrestling', hate: 'heels' } }, { name: 'Fairview', taste: { love: 'heels', hate: 'fight' } }] as const;
-    expect(upsetTown(towns, toward, ['style'])).toBe('Fairview');
-    expect(upsetTown(towns.slice(0, 1), toward, ['style'])).toBe('Lone Pine');
-    expect(upsetTown(towns, toward, ['talk'])).toBeNull();
-    expect(upsetTown([{ name: 'Cedar Falls', taste: { love: 'fight', hate: 'talk' } }], toward, ['style', 'talk'])).toBeNull();
+  it('never offers a town a match it hates for what else is in it', () => {
+    // Two brawlers, and the heel goes over: a fight, for a town that can't stand to see a heel win.
+    const mixed = { ...view, roster: roster.map((r) => (r.id === 'b' ? { ...r, ringStyle: 'allRounder' } : r)) } as unknown as BookerView;
+    const suits = boutSuits(mixed, { love: 'fight', hate: 'heels' });
+    expect(suits(bout('x', 'a', 'b', 'b'), 'style')).toBe(true);
+    expect(suits(bout('x', 'a', 'b', 'a'), 'style')).toBe(false);
+  });
+  const usual = { style: 0.155, side: 0.029, names: 0.189, story: 0.387, talk: 2.33 };
+  const known = (name: string, love: Taste, hate: Taste) => ({ name, taste: { love, hate } });
+  const fight: TasteBout = { styles: ['brawler', 'power'], alignments: ['face', 'heel'], winner: 0, rank: [0, 0], feud: false, metRecently: true };
+  it('finds the town whose night he made worse, the worst of them first', () => {
+    const now = { ...usual, style: -0.245 }, was = { ...usual, style: 0.3 };
+    const fairview = known('Fairview', 'heels', 'fight'), pine = known('Lone Pine', 'wrestling', 'heels');
+    expect(upsetTown([pine, fairview], usual, now, 'loop')).toBe('Fairview');
+    expect(upsetTown([pine, fairview], was, now, 'loop')).toBe('Fairview');
+    expect(upsetTown([pine], was, now, 'loop')).toBe('Lone Pine');
+    // Lone Pine loves wrestling, and his usual card had none in it to lose.
+    expect(upsetTown([pine], usual, now, 'loop')).toBeNull();
+    expect(upsetTown([known('Cedar Falls', 'fight', 'talk')], usual, now, 'loop')).toBeNull();
+    // A shade worse isn't worth a word.
+    expect(upsetTown([fairview], usual, { ...usual, style: 0.1 }, 'loop')).toBeNull();
+  });
+  it('never names a town that will love the match he named, or its night', () => {
+    const now = { ...usual, style: -0.245, side: 1.029 }, was = { ...usual, side: 0.029 };
+    const picky = known('Fairview', 'fight', 'faces');
+    expect(upsetTown([known('Fairview', 'talk', 'faces')], was, now, 'loop', fight)).toBe('Fairview');
+    expect(upsetTown([picky], { ...was, style: -0.245 }, { ...now, style: -0.1 }, 'loop')).toBe('Fairview');
+    expect(upsetTown([known('Fairview', 'fight', 'talk')], { ...usual, style: -0.245 }, { ...usual, style: -0.05 }, 'loop')).toBe('Fairview');
+    expect(upsetTown([known('Fairview', 'fight', 'talk')], { ...usual, style: -0.245 }, { ...usual, style: -0.05 }, 'loop', fight)).toBeNull();
+    // It gets nine tenths of a full night of what it loves, and says so after the show.
+    expect(upsetTown([known('Fairview', 'fight', 'talk')], { ...usual, style: -0.5, talk: 2.33 }, { ...usual, style: -0.205, talk: 3.2 }, 'loop')).toBeNull();
+  });
+  it('knows how a card suits a town', () => {
+    const t = { love: 'fight', hate: 'talk' } as const, dull: TasteBout = { ...fight, styles: ['allRounder', 'allRounder'] };
+    expect(suiting(t, [dull, dull], { ...usual, style: -0.2 }, 'loop')).toBe('all');
+    expect(suiting(t, [dull, fight], usual, 'loop')).toBe('some');
+    expect(suiting(t, [dull, dull], usual, 'loop')).toBeNull();
+    // All it loves, and all it hates with it.
+    expect(suiting(t, [dull, fight], { ...usual, style: -0.2, talk: 4.6 }, 'loop')).toBe('some');
   });
 });
 
@@ -211,7 +259,7 @@ describe('who will love a match', () => {
 });
 
 describe('the booker, week after week on the same town', () => {
-  const side = { taste: { love: 'heels', hate: 'talk' } as const, lean: lean({ did: ['side', 'talk'] }), upset: 'Fairview' };
+  const side = { taste: { love: 'heels', hate: 'talk' } as const, lean: lean({ did: ['side', 'talk'] }), upset: () => 'Fairview' };
   it('says it all in the first week and every fourth, and is brief in between', () => {
     const said = [0, 1, 2, 3, 4].map((weeks) => line({ ...side, weeks }));
     expect(said[0]).toBe('Boyle goes over Becker. Millbrook likes to see a heel win. I\'ve cut the talk, too. Fairview won\'t thank us.');
@@ -224,9 +272,9 @@ describe('the booker, week after week on the same town', () => {
     expect(at({ lean: lean({ bouts: ['m2'] }) })).toEqual(['I\'ve put Hale and Ott on for Millbrook.', 'Hale and Ott are on for Millbrook.', 'Millbrook gets Hale and Ott.']);
     expect(at({ lean: lean({ did: ['talk'], bouts: [] }) })).toEqual(['I\'ve cut the talk for Millbrook.', 'There\'s less talk this week, for Millbrook.', 'Millbrook gets less talk.']);
     expect(at({ taste: { love: 'talk', hate: 'fight' }, lean: lean({ did: ['talk'], bouts: [] }) })).toEqual(['I\'ve put in more talk for Millbrook.', 'The extra talk\'s for Millbrook.', 'Millbrook gets its talk.']);
-    expect(at({ lean: lean({ did: [], bouts: [], short: 'style' }), have: 2 })).toEqual(['We\'re still short of brawlers for Millbrook.', 'This card won\'t do much for Millbrook. We need brawlers.', 'Millbrook will have to wait. We\'re short of brawlers.']);
-    expect(new Set(at({ level: 'hard', lean: lean({ did: [], bouts: [], short: 'style' }) })).size).toBe(3);
-    for (const said of at({ level: 'hard', lean: lean({ did: [], bouts: [], short: 'style' }) })) expect(said).not.toMatch(/brawler|short/);
+    expect(at({ lean: lean({ k: 0, did: [], bouts: [], short: 'style' }), have: 2 })).toEqual(['We\'re still short of brawlers for Millbrook.', 'This card won\'t do much for Millbrook. We need brawlers.', 'Millbrook will have to wait. We\'re short of brawlers.']);
+    expect(new Set(at({ level: 'hard', lean: lean({ k: 0, did: [], bouts: [], short: 'style' }) })).size).toBe(3);
+    for (const said of at({ level: 'hard', lean: lean({ k: 0, did: [], bouts: [], short: 'style' }) })) expect(said).not.toMatch(/brawler|short/);
   });
 });
 

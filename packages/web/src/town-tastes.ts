@@ -3,7 +3,7 @@
  * the town he's winning over. Pure: no DOM or storage.
  */
 import type { Constants } from '@payoff/constants';
-import { TASTE_OF, boutAxes, boutTaste, fans, leaningFor, rankOf, tasteShare, type BookerView, type Leaning, type MatchBooking, type Taste, type TasteBout, type TastePair, type TasteShow, type Town, type TownTaste, type WeekCards } from '@payoff/engine';
+import { TASTE_OF, boutAxes, boutTaste, cardTaste, fans, leaningFor, rankOf, tastePoints, tasteShare, type BookerView, type MatchBooking, type Taste, type TasteBout, type TastePair, type TasteScore, type TasteShow, type Town, type TownTaste, type WeekCards } from '@payoff/engine';
 import type { Difficulty } from './save';
 import { TASTE_READ_NIGHTS } from './styles';
 
@@ -34,6 +34,14 @@ export function moreSeats(t: Pick<Town, 'popularity' | 'population' | 'capacity'
 export function moreLine(t: Pick<Town, 'popularity' | 'population' | 'capacity'>, usual: number, c: Constants): string | null {
   const more = moreSeats(t, usual, c);
   return !more ? null : more < 10 && moodOf(t.popularity) === 'Warm' ? 'You\'ve nearly won them over.' : `Win them over and about ${more.toLocaleString('en-US')} more would come out each night.`;
+}
+
+/** The share of the hall at which the home town's Mondays are nearly full. */
+const NEARLY_FULL = 0.9;
+/** What winning the home town over is worth: Saturdays, until its Mondays (`usual`, once it has had some) show room for more. */
+export function homeLine(t: Pick<Town, 'popularity' | 'population' | 'capacity'>, usual: number | null, c: Constants): string | null {
+  const saturdays = 'Win them over and it pays on Saturdays: a steadier house, and a higher price.';
+  return usual === null ? saturdays : usual >= NEARLY_FULL * t.capacity ? `Mondays here are nearly full already. ${saturdays}` : moreLine(t, usual, c);
 }
 
 // ---- what the player is told -------------------------------------------------
@@ -97,16 +105,32 @@ export function kindCount(view: Pick<BookerView, 'roster'>, taste: TownTaste, pa
     : pair === 'side' ? r.alignment === (sign === 1 ? 'face' : 'heel') : sign! * rankOf(r.starPower, stars) >= 0.5)).length;
 }
 
-/** Whether a match gives the town what it wants on one pair of tastes. */
+/** Whether a match gives the town what it wants on one pair of tastes, and isn't one it hates for another. */
 export function boutSuits(view: BookerView, taste: TownTaste): (m: MatchBooking, pair: TastePair) => boolean {
   const toward = leaningFor(taste);
-  return (m, pair) => pair !== 'talk' && (toward[pair] ?? 0) * boutAxes(boutTaste(view, m))[pair] > 0;
+  return (m, pair) => {
+    const b = boutTaste(view, m);
+    return pair !== 'talk' && (toward[pair] ?? 0) * boutAxes(b)[pair] > 0 && boutReaction(taste, b) !== 'hate';
+  };
 }
 
-/** The town that minds most what he did for another: one that hates it, or failing that one that loves the opposite. */
-export function upsetTown(towns: readonly { readonly name: string; readonly taste: TownTaste }[], toward: Leaning, did: readonly TastePair[]): string | null {
-  const against = (t: Taste, sign: 1 | -1) => did.includes(TASTE_OF[t].pair) && toward[TASTE_OF[t].pair] === sign * TASTE_OF[t].sign;
-  return (towns.find((t) => against(t.taste.hate, 1)) ?? towns.find((t) => against(t.taste.love, -1)))?.name ?? null;
+/** How the card as it stands suits a town: 'all' when it would come home saying it loved the night, 'some' when there's something on it for them. */
+export function suiting(t: TownTaste, bouts: readonly TasteBout[], score: TasteScore, show: TasteShow): 'all' | 'some' | null {
+  const love = tasteShare(t.love, score, show) >= SAY;
+  if (love && tasteShare(t.hate, score, show) < SAY) return 'all';
+  return love || bouts.some((b) => boutReaction(t, b) === 'love') ? 'some' : null;
+}
+
+/** The popularity points a night has to lose a town before he says it won't thank us. */
+const MINDS = 0.1;
+/**
+ * The other town whose night he made worst: what it gets from the card as it stands against what his usual one gave it.
+ * Never one that will love the match he names (`named`), or the night whatever he did.
+ */
+export function upsetTown(towns: readonly Known[], was: TasteScore, now: TasteScore, show: TasteShow, named?: TasteBout): string | null {
+  const lost = towns.filter((t) => !(named && boutReaction(t.taste, named) === 'love') && suiting(t.taste, [], now, show) !== 'all')
+    .map((t) => ({ name: t.name, by: tastePoints(t.taste, was, show) - tastePoints(t.taste, now, show) })).filter((t) => t.by >= MINDS);
+  return lost.sort((a, b) => b.by - a.by)[0]?.name ?? null;
 }
 
 export interface WinOver {
@@ -114,17 +138,17 @@ export interface WinOver {
   readonly town: string;
   readonly taste: TownTaste;
   readonly lean: WeekCards['lean'];
+  /** How the card as it stands suits the town (`suiting`). Never told on Champion. */
+  readonly fits?: 'all' | 'some' | null;
   readonly name: (id: string) => string;
   /** The card he leaned, opener first, as it stands. */
   readonly bouts: readonly MatchBooking[];
   /** Whether a match gives the town what it wants on one pair (`boutSuits`). */
   readonly suits: (m: MatchBooking, pair: TastePair) => boolean;
-  /** Another town that won't like it, if the player knows of one. */
-  readonly upset: string | null;
+  /** The other town whose night he made worse, if the player knows of one, given the match he names (`upsetTown`). */
+  readonly upset: (named?: MatchBooking) => string | null;
   /** How many of the kind he's short of are on the roster (`kindCount`). */
   readonly have?: number;
-  /** The town was named with a card already in hand. */
-  readonly nextWeek?: boolean;
   /** The full weeks he's been at it. He explains himself in the first and every fourth, and is brief in between. */
   readonly weeks?: number;
 }
@@ -133,7 +157,6 @@ const AGAIN = 4;
 
 /** What the booker says about the town he's winning over: what he changed, why, who won't like it and what's missing. On Champion, what he changed and no more. */
 export function winOverLine(i: WinOver): string {
-  if (i.nextWeek) return `I'll start on ${i.town} next week. This week's card is yours.`;
   const love = TASTE_OF[i.taste.love].pair, hate = TASTE_OF[i.taste.hate].pair, hard = i.level === 'hard';
   const did = [love, hate].filter((p) => i.lean?.did.includes(p)), short = hard ? undefined : i.lean?.short;
   const missing = (town: string): string => {
@@ -144,26 +167,36 @@ export function winOverLine(i: WinOver): string {
         : `${want}, and we've got ${i.have === 1 ? one.replace(/^an? /, 'one ') : `${COUNT[i.have] ?? i.have} ${many}`}. Sign me another.`;
   };
   const brief = ((i.weeks ?? 0) % AGAIN) - 1;
-  if (!did.length) return (brief < 0 ? missing(i.town) || `I'm working on ${i.town}. This week's card stays as it was.` : waiting(i, short)[brief]!);
+  if (!did.length) {
+    if (!hard && i.fits === 'all') return suited(i.town)[Math.max(0, brief)]!;
+    if (i.lean?.k) return [moved(i.town)[Math.max(0, brief)]!, brief < 0 ? missing('It') : ''].filter(Boolean).join(' ');
+    return brief < 0 ? missing(i.town) || `I'm working on ${i.town}. This week's card stays as it was.` : waiting(i, short)[brief]!;
+  }
   const what = changeOf(i, did);
   if (brief >= 0) return what.brief[brief]!;
   const too = what.pair && what.pair !== 'talk' && did.includes('talk') ? `${talkOf(i).slice(0, -1)}, too.` : '';
   if (hard || !what.pair) return [what.line, too].filter(Boolean).join(' ');
   const why = what.pair === love ? LIKES[i.taste.love](i.town) : SPARED[i.taste.hate](i.town);
-  return [what.line, why, too, i.upset ? `${i.upset} won't thank us.` : '', short && !did.includes(short) ? missing('It') : ''].filter(Boolean).join(' ');
+  const upset = i.upset(what.match);
+  return [what.line, why, too, upset ? `${upset} won't thank us.` : '', short && !did.includes(short) ? missing('It') : ''].filter(Boolean).join(' ');
 }
 
-/** Three ways to say he did nothing for the town this week. */
+/** Three ways to say the card the town will see is one it'll like as it is. */
+const suited = (t: string): readonly string[] => [`This card already suits ${t}.`, `${t} will like this card as it stands.`, `This card's right for ${t} already.`];
+/** Three ways to say he changed something for the town, with nothing in it to name. */
+const moved = (t: string): readonly string[] => [`I've moved the card around for ${t}.`, `There's a small change or two for ${t} this week.`, `I've shifted the card a little for ${t}.`];
+/** Three ways to say he did nothing for the town this week. He plays the card down only when there's nothing in it for them. */
 function waiting(i: WinOver, short: 'style' | 'side' | 'names' | undefined): readonly string[] {
   const t = i.town, many = short && KIND[short][leaningFor(i.taste)[short]!][1];
-  return many ? [`We're still short of ${many} for ${t}.`, `This card won't do much for ${t}. We need ${many}.`, `${t} will have to wait. We're short of ${many}.`]
-    : [`I've left this week's card alone. ${t} will have to wait.`, `I didn't change anything for ${t} this week.`, `No changes for ${t} this week.`];
+  return many && i.fits === 'some' ? [`We're still short of ${many} for ${t}.`, `There's a little here for ${t}. More ${many} would help.`, `${t} gets some of what it wants. We need more ${many}.`]
+    : many ? [`We're still short of ${many} for ${t}.`, `This card won't do much for ${t}. We need ${many}.`, `${t} will have to wait. We're short of ${many}.`]
+      : [`Nothing new for ${t} this week.`, `I didn't change anything for ${t} this week.`, `No changes for ${t} this week.`];
 }
 
 const talkOf = (i: WinOver): string => leaningFor(i.taste).talk === 1 ? 'I\'ve put more talk on the card.' : 'I\'ve cut the talk.';
 
 /** The change he names: the highest match on the card that gives the town its love, or keeps its hate away. The talk comes first only when it's the love and he left the main event alone. */
-function changeOf(i: WinOver, did: readonly TastePair[]): { readonly line: string; readonly brief: readonly string[]; readonly pair?: TastePair } {
+function changeOf(i: WinOver, did: readonly TastePair[]): { readonly line: string; readonly brief: readonly string[]; readonly pair?: TastePair; readonly match?: MatchBooking } {
   const top = i.bouts.length - 1, t = i.town;
   for (const pair of did.filter((p) => p !== 'talk')) {
     const at = i.bouts.map((m, k) => (i.lean!.bouts.includes(m.id) && i.suits(m, pair) ? k : -1)).reduce((a, b) => Math.max(a, b), -1), m = i.bouts[at];
@@ -171,19 +204,63 @@ function changeOf(i: WinOver, did: readonly TastePair[]): { readonly line: strin
     const [a, b] = m.wrestlers.map(i.name);
     if (pair === 'side') {
       const win = i.name(m.plannedWinner), lose = i.name(m.wrestlers[m.plannedWinner === m.wrestlers[0] ? 1 : 0]);
-      return { line: `${win} goes over ${lose}.`, brief: [`${win} goes over ${lose} for ${t}.`, `${win} over ${lose} is for ${t}.`, `${t} gets ${win} over ${lose}.`], pair };
+      return { line: `${win} goes over ${lose}.`, brief: [`${win} goes over ${lose} for ${t}.`, `${win} over ${lose} is for ${t}.`, `${t} gets ${win} over ${lose}.`], pair, match: m };
     }
-    return at === top ? { line: `${a} and ${b} go on last.`, brief: [`${a} and ${b} go on last for ${t}.`, `The main event's for ${t}: ${a} and ${b}.`, `${t} gets ${a} and ${b} on last.`], pair }
-      : { line: `I've put ${a} and ${b} on.`, brief: [`I've put ${a} and ${b} on for ${t}.`, `${a} and ${b} are on for ${t}.`, `${t} gets ${a} and ${b}.`], pair };
+    return at === top ? { line: `${a} and ${b} go on last.`, brief: [`${a} and ${b} go on last for ${t}.`, `The main event's for ${t}: ${a} and ${b}.`, `${t} gets ${a} and ${b} on last.`], pair, match: m }
+      : { line: `I've put ${a} and ${b} on.`, brief: [`I've put ${a} and ${b} on for ${t}.`, `${a} and ${b} are on for ${t}.`, `${t} gets ${a} and ${b}.`], pair, match: m };
   }
   if (did.includes('talk')) return { line: talkOf(i), pair: 'talk', brief: leaningFor(i.taste).talk === 1 ? [`I've put in more talk for ${t}.`, `The extra talk's for ${t}.`, `${t} gets its talk.`] : [`I've cut the talk for ${t}.`, `There's less talk this week, for ${t}.`, `${t} gets less talk.`] };
-  const line = `I've moved the card around for ${t}.`;
-  return { line, brief: [line, line, line] };
+  return { line: moved(t)[0]!, brief: moved(t) };
+}
+
+type Lean = NonNullable<WeekCards['lean']>;
+/**
+ * What he did for the town that's still on the card: the matches as he booked them, and the talk while there's still
+ * more of it, or less, than on his usual card. Null when nothing he changed is left.
+ */
+function stillHis(taste: TownTaste, lean: Lean, his: WeekCards, now: WeekCards): Lean | null {
+  const kinds = (['loop', 'big'] as const).filter((k) => lean.was[k]);
+  const find = (cards: WeekCards, id: string) => kinds.map((k) => cards[k]?.matches.find((m) => m.id === id)).find(Boolean);
+  const bouts = lean.bouts.filter((id) => { const a = find(his, id), b = find(now, id); return !!a && a.wrestlers.join() === b?.wrestlers.join() && a.plannedWinner === b.plannedWinner; });
+  const talk = kinds.reduce((n, k) => n + (now[k]?.segments?.length ?? 0) - lean.was[k]!.talk, 0) * (leaningFor(taste).talk ?? 0) > 0;
+  const did = lean.did.filter((p) => p !== 'talk' || talk);
+  return (lean.bouts.length || lean.did.includes('talk')) && !bouts.length && !did.includes('talk') ? null : { ...lean, bouts, did };
+}
+
+/** A week's cards and the town he's winning over, for what he says about it. */
+export interface WinOverWeek {
+  readonly view: BookerView;
+  readonly c: Constants;
+  readonly level: Difficulty;
+  readonly town: Known;
+  /** The other towns that will see the same card and whose tastes the player knows. */
+  readonly others: readonly Known[];
+  /** The card the town sees this week, or null when it has no show. */
+  readonly which: TasteShow | null;
+  readonly lean: WeekCards['lean'];
+  /** The cards as he booked them, before anything of the player's went on, and as they stand. */
+  readonly his: WeekCards;
+  readonly now: WeekCards;
+  readonly name: (id: string) => string;
+  /** The full weeks he's been at it. */
+  readonly weeks: number;
+}
+/** What he says this week about the town he's winning over, true of the card as it stands; null when nothing he did for it is left. */
+export function winOverNote(w: WinOverWeek): string | null {
+  const { view, town, which } = w, lean = w.lean && stillHis(town.taste, w.lean, w.his, w.now);
+  if (lean === null) return null;
+  const card = which ? w.now[which] : undefined, was = which ? lean?.was[which] : undefined, score = card && cardTaste(view, card, w.c);
+  return winOverLine({
+    level: w.level, town: town.name, taste: town.taste, lean, name: w.name, bouts: card?.matches ?? [], suits: boutSuits(view, town.taste), weeks: w.weeks,
+    fits: card && score && which ? suiting(town.taste, card.matches.map((m) => boutTaste(view, m)), score, which) : null,
+    upset: (named) => (which && was && score ? upsetTown(w.others, was, score, which, named && boutTaste(view, named)) : null),
+    ...(lean?.short ? { have: kindCount(view, town.taste, lean.short) } : {}),
+  });
 }
 
 // ---- who will love it ----------------------------------------------------------
 
-type Known = { readonly name: string; readonly taste: TownTaste };
+export type Known = { readonly name: string; readonly taste: TownTaste };
 /** The share of a full night at which a town says what it thought. */
 const SAY = 0.75;
 /** "Millbrook", "Millbrook and Cedar Falls", "Millbrook, Fairview and Lone Pine". */
