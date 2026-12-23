@@ -1498,7 +1498,7 @@ The owner, on the roster's averages (Opening, Current, Change): "This Opening an
 
 ### 139. A living talent market, and a share of the gate you set (raised 2026-12-23)
 
-**Status:** raised. The owner picks how the market works, then a design to approve. It takes over the wider market in 88.
+**Status:** the owner picked the living market on 2026-12-23. [The design](superpowers/specs/2026-12-23-talent-market-design.md) is written and waits for approval. It takes over the wider market in 88.
 
 **What the owner asked for**
 - Hiring and firing from day 1.
@@ -1536,7 +1536,7 @@ The owner, on the roster's averages (Opening, Current, Change): "This Opening an
 - You set it, between about 30% and 60%, starting at 40%. Points can never add up to more. Raising it brings bigger names to the market and costs you on every show. You can't lower it past what you've already promised.
 - The points wrestlers ask for come down to fit, since a fixed 75 is more than even Kohler's figure.
 - The lever: points for the names who draw, flat money for the undercard. Version 271's trade between guarantee and points already works per wrestler.
-- Measure first: folds, first-year profit and Star Power spread at 30, 40, 50 and 60%, and whether one share is always best. If it is, it isn't a choice.
+- **Measured on 2026-12-23** (a throwaway copy, 16 worlds, two years): with Star Power selling what it sells today, 30% is best in all 16. Star Power barely sells tickets: 200 more for the whole roster raises the gate 3%. With names that draw (11%) and guarantees that fall as the share rises, a steady office does best at 50% in 9 worlds and at each other share in 2 or 3. An office that keeps swapping people for bigger names does best at 60% in 15.
 
 **Booms and busts, two kinds:** stretches when the market is rich or thin, and newcomers whose future is uncertain, so a few become stars and most don't.
 
@@ -1596,14 +1596,73 @@ Talk is the best grade to have for everything. Ring is worth the least money.
 
 **Where wrestlers come from** (the owner, the same day: "I also want to make sure we have a variety of backgrounds that are realistic - former athletes, amateur wrestlers, strongmen, etc. I want it to feel true to the era without being a direct representation or facsimile.")
 - **What's missing:** none of the sixty new bios (`docs/writing/BIOS.txt`) has a college athlete, an amateur wrestler, a footballer, a boxer, a strongman or a circus or carnival performer. The twenty new trades don't either. My briefs asked only for trades and family businesses. The older pool in `biography.ts` has none.
-- **Backgrounds to add, for both divisions:** college and club wrestling, football, boxing, strength shows and weightlifting, circus tumbling, the carnival's wrestling tent, shot put and discus, swimming, gymnastics, softball, rodeo, wrestling or boxing in the service. The everyday trades stay, as the largest share.
+- **Backgrounds to add, for both divisions:** college and club wrestling, football, boxing, strength shows and weightlifting, circus tumbling, the carnival's wrestling tent, shot put and discus, swimming, gymnastics, softball, rodeo. Military service stays out, as in every bio. The everyday trades stay, as the largest share.
 - **A background means something.** An amateur champion leans toward Ring. A strongman leans toward size and Look. A carnival hand leans toward Talk. A tumbler flies. It leans and never decides, so a poor one still turns up.
 - **Never a copy.** Every wrestler is invented. No bio may put together two or more details that point to one real wrestler, such as an act, a college, a hometown and a famous match. No real names, teams or schools, and no nationality or race played as a gimmick.
-- **How it gets written:** a batch of bios for Gemini, tagged by background, once the design settles the list.
+- **How it gets written:** [a brief for Gemini](writing/ATHLETES-BRIEF.md), twenty-four bios tagged by background, division and size. The tags let the design connect a background to the grades later.
 
 **To measure before choosing numbers:** whether three or more kinds of roster can each win, and that no one grade is always the best buy.
 
 **Ties:** 123 (sameness), 139 (who turns up as a free agent), Q7's near-twins study, 125 (distinct characters), Q17 (the new bios and trades).
+
+### 141. The #1 contender (raised 2026-12-23)
+
+**Status:** open; the owner's idea. Today's rule is traced and measured. A sketch is below, and no design is written.
+
+In the owner's words: "For the Road to the Champion mode, and also for the broader game, we need the concept of a #1 contender." Read as The First Champion storyline (item 49) and Promotion Mode's belt (item 98).
+
+**What happens today**
+- The champion's match on a big show is the title match (`ai/booker.ts`), so the shot goes to whoever is already facing the champion. Nobody has to earn it.
+- For the crowning, the page suggests pairs by best match on paper, hottest rivalry and biggest draw. A wrestler's wins aren't considered.
+- The belt adds nothing to ticket sales, by an earlier decision (D138: no lift until one is measured).
+
+**Measured:** 12 worlds, two years each, with the computer booking. 265 title matches.
+
+| Challengers | |
+| --- | --- |
+| Had won fewer than half their matches in the eight weeks before | 62% |
+| Were in the bottom half of the roster by wins | 51% |
+| Were among the top three by wins | 23% |
+| Hadn't won their last match | 65% |
+| Had met the champion already in those eight weeks | about 20 times in the middle case |
+
+The belt had about 8 reigns in two years, close to a new champion every three months.
+
+**Sketch (not decided)**
+- **One name everyone knows.** Beside the champion there's a #1 contender, or an open spot. The Office, the Feuds page, the wall and the Courier all show the same name.
+- **Earning it.** The booker keeps three names in order, from the last eight weeks: wins, and who they beat. A contender's match between two of them settles it. The player can also just name someone, which is quicker but gives the crowd less reason to believe it.
+- **Losing it.** A clean loss to anyone but the champion, losing the title match, eight weeks without a match, or leaving the promotion.
+- **What it's worth.** A title match against a contender who earned it sells more tickets, and the longer the two have been kept apart, the more it sells. That gives the player something to weigh: the two best draws can work together every night now, or be saved for the big show. A title match against someone with no claim costs the belt some Prestige.
+- **The First Champion.** The two who meet for the first belt are the first two contenders. The route D168 left for later fits here: four wrestlers, two qualifying matches and a final. After the crowning, the next job is finding a contender for the first defense.
+- **What each level shows.** Jobber sees the three names and why. Veteran sees the names. Champion sees the contender and works out the rest from the results.
+
+**Measure before building:** how much the lift should be, so the belt matters without every big show having to be a title match; and how often the belt changes hands once shots are earned.
+
+**Ties:** 49 and 60 (the championship stories), 98 (Promotion Mode), 123 (sameness), 133 (a contender is a good reason to put someone on television), 139 (a free agent with a name could step in as a contender), 140 (types of wrestler).
+
+### 142. Shoot: who could win a real fight (raised 2026-12-23)
+
+**Status:** open, for later. The owner: "It's not needed right now, but as we get deeper into national championships, other territories and a national alliance, it will be a relevant metric."
+
+**The idea:** a "Shoot" or "Hooker" grade, for who can really wrestle. A champion who defends the belt in other people's territories needs to be someone who can't be beaten for real by a local who decides not to follow the plan.
+
+**What exists**
+- "Legit" is already planned in the television and leverage work (`docs/LEVERAGE-PLAN.md`, slices 4 and 5; D178). It's meant to be tried in The First Champion before it goes on every wrestler's card. This item carries that part from now on.
+- A wrestler can already refuse the finish in the ring, about once in five years per territory. Who could win a real fight has no part in it.
+- Item 18's carnival prequel calls for the same skill, and item 6 warns against one toughness grade that decides everything.
+
+**Direction**
+- **Name:** the grade is "Shoot". "Hooker" was the word for the most dangerous few, and most players won't know the wrestling meaning, so keep it for a rare line in a wrestler's file, with the meaning beside it.
+- **What it does:** protects a champion away from home, makes other offices and the alliance accept a champion, and decides who comes out on top when someone breaks the finish.
+- **What it doesn't do:** raise a match's stars, sell tickets by itself, or make anyone trustworthy. The most dangerous person on the roster can also be the least cooperative.
+- **The choice it makes:** the best draw against the champion nobody can take the belt from.
+- **Where it comes from:** background first (140). Amateur wrestlers and carnival hands lean high. It needs its own hidden trait, so that Ring doesn't already tell you.
+- **What you know:** the office's guess, which gets surer when something happens. Champion level shows only the background and the stories.
+- **Lay the ground now:** when 140 gives wrestlers a background, save it with the wrestler. This grade can then use it later without changing anyone.
+
+**When:** with the first national title or outside office that books your champion (131, 51's slice 5). Until then it would be a number that does nothing.
+
+**Ties:** 6, 18, 49 and 60, 51, 98, 131, 140, 141.
 
 ## Long term
 
