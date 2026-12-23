@@ -1787,6 +1787,17 @@ The owner: "We need a better 'onboarding' experience. Right now, the player draf
 
 **Left alone:** the feuds that ended early in week 17 of two careers. The page warned first, and the player took the warning.
 
+### 152. A plan could book a finish the match doesn't allow (raised 2026-12-23, from the Version 299 playtest)
+
+**Status:** fixed in Version 313 (I446). Built and waiting for its release.
+
+In [the playtest](queue/reports/play-299.md), a feud plan called for a disqualification in a week when the booker had made Saturday's main event a no-disqualification match. The show couldn't run, and "Book it as scripted" put the forbidden finish back.
+
+- **The plan wins.** The plan is the player's choice and the rule was the booker's, so the rule comes off. The main event's call says so before it's locked, and so does the line beside "Book it as scripted".
+- **The other one-click fixes had the same gap.** "Make it the blowoff" and "Give them the clean win" could leave a two-out-of-three-falls match with a drawn score. Swapping a feud into the main event left each match's rule behind. All of them now leave a card that can run.
+
+**Left alone:** a plan's week doesn't stop the booker from ending the feud early. The call offers "Keep it going", and the plan warns.
+
 ## Long term
 
 Bigger directions for later: other eras and territories (the 1960s, Japan, the prequel), new systems still at the idea or design stage, expansions, and work the owner has parked or deferred. An item moves to Short term when the owner picks it up.

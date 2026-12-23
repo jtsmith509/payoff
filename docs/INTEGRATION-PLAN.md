@@ -153,7 +153,8 @@ The release owner edits this table. Everyone else reads it.
 | [Q44 · Finish the table work from the Polish Audit](queue/Q44-tables-tidy.md) (BACKLOG 97, 138) | 310 | I443 | 1130–1139 |
 | [Q45 · Close the small gaps that are left](queue/Q45-small-gaps.md) (BACKLOG 55) | 311 | I444 | 1140–1149 |
 | [Q48 · A street for every town](queue/Q48-five-streets.md) (BACKLOG 111) | 312 | I445 | 1150–1159 |
-| Next free | 313 | I446 | 1160 onward |
+| [A plan's finish that can always run](queue/reports/play-299.md) (BACKLOG 152) | 313 | I446 | 1160–1169 |
+| Next free | 314 | I447 | 1170 onward |
 
 ## Shared files
 
