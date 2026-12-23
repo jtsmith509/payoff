@@ -81,7 +81,7 @@ export function callsFor(f: WeekFacts): Call[] {
     waiting.push({ key: 'call', kind: 'call', stamp: 'waiting', title: 'Call the main event', line, after, panel: 'call' });
   }
   if (f.step === 'broadcast' && own) {
-    owed.push({ key: 'broadcast', kind: 'broadcast', stamp: 'owed', title: 'The broadcast pick', line: 'Choose what goes on air', panel: 'step' });
+    owed.push({ key: 'broadcast', kind: 'broadcast', stamp: 'owed', ...(f.live ? { title: 'The live call', line: 'You’re on the air, and they need an answer' } : { title: 'The broadcast pick', line: 'Choose what goes on air' }), panel: 'step' });
   } else if (f.broadcastLater && f.step !== 'broadcast') {
     waiting.push({ key: 'broadcast', kind: 'broadcast', stamp: 'waiting', title: 'The broadcast pick', line: f.step === 'refusal' ? 'After the refusal' : 'After the card', after: f.step === 'refusal' ? 'refusal' : 'card', panel: 'step' });
   }

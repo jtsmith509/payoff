@@ -62,7 +62,7 @@ export interface AirRow {
   /** Cash as the first broadcast's week opens, then a year on, then two (or wherever a shorter run ended), in dollars. */
   readonly cash: readonly number[];
   readonly folded: boolean; readonly renewed: boolean;
-  /** Verdicts on later seasons: renewed, of how many. */
+  /** Verdicts after the first, a later deal's among them: renewed, of how many. */
   readonly seasons: readonly [number, number];
   readonly breakouts: number;
   readonly ratings: readonly [number, number];
@@ -151,6 +151,8 @@ export function playAir(start: World, plan: AirPlan, c: Constants, weeks = AIR_W
   };
   const from = start.tv!.from, cash: number[] = [], shows: AirAired[] = [];
   let stars = 0, matches = 0, road = [0, 0, 0] as [number, number, number], breakouts = 0, lowly = new Set<string>();
+  // Kept as they come: a new deal a year later starts its own list of reviews.
+  const verdicts = new Map<number, boolean>();
   while (w.week < from + weeks - 1 && w.status === 'running') {
     const now = w.week + 1, year = (now - from) / 52;
     if (Number.isInteger(year) && year >= 0) {
@@ -161,6 +163,7 @@ export function playAir(start: World, plan: AirPlan, c: Constants, weeks = AIR_W
     seen = null; answered = null; answer = null;
     const r = tick(w, { constants: c, hooks });
     w = r.world;
+    for (const v of w.tv?.reviews ?? []) if (v.kind === 'renewal') verdicts.set(v.week, v.ok);
     if (now < from) continue;
     const results = r.events.filter((e) => e.type === 'match_result' && typeof e.payload.starsRaw === 'number');
     for (const e of results) { stars += e.payload.starsRaw as number; matches++; }
@@ -178,10 +181,10 @@ export function playAir(start: World, plan: AirPlan, c: Constants, weeks = AIR_W
     });
   }
   while (cash.length < Math.max(2, Math.ceil(weeks / 52) + 1)) cash.push((w.promotion?.cash ?? 0) / 100);
-  const verdicts = (w.tv?.reviews ?? []).filter((v) => v.kind === 'renewal');
+  const [first = false, ...later] = verdicts.values();
   return {
-    seed: start.identity.seed, plan, from, hash: worldHash(w), cash, folded: w.status !== 'running', renewed: verdicts[0]?.ok ?? false,
-    seasons: [verdicts.slice(1).filter((v) => v.ok).length, Math.max(0, verdicts.length - 1)], breakouts, ratings: [stars, matches], road, shows,
+    seed: start.identity.seed, plan, from, hash: worldHash(w), cash, folded: w.status !== 'running', renewed: first,
+    seasons: [later.filter(Boolean).length, later.length], breakouts, ratings: [stars, matches], road, shows,
   };
 }
 

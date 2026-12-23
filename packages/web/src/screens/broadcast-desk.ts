@@ -5,7 +5,7 @@
  */
 import { AIR, type AirChoice, type AirForm, type AirOffer, type AirOption, type AirReason, type AirWhy, type EpisodeOffer, type FinishType, type Town } from '@payoff/engine';
 import type { Constants } from '@payoff/constants';
-import { aboutText, adviceText, alsoText, doingText, hatesText, movedText, oddsText, offerTitle, rangeText, signed, unitText, type MomentWords } from '../air-words';
+import { aboutText, adviceText, alsoText, doingText, hatesText, hotText, movedText, oddsText, offerTitle, rangeText, signed, unitText, type MomentWords } from '../air-words';
 import { h, type Child } from '../dom';
 import { rangeBar, type RangeBar } from '../range-bar';
 import type { Difficulty } from '../save';
@@ -211,12 +211,11 @@ export interface BroadcastDeskContext extends AirRowsInput {
 export function broadcastDesk(i: BroadcastDeskContext): HTMLElement {
   const { offer, option } = deskAir(i.offers, i.proposal, i.draft), hard = i.level === 'hard';
   const townOf = (o: AirOffer) => (o.townId !== undefined && i.tasteKnown(o.townId) ? i.townName(o.townId) : null);
-  const winner = (x: AirOption) => { const f = i.finishOf(x.matchId); return x.form === 'match' && f !== 'dq' && f !== 'draw'; };
 
   /** What the open offer is for and why it stands where it does: beside the set on a wide screen, on its card on a phone. */
   const story = (o: AirOffer, x: AirOption, also: boolean) => [
-    h('p', { class: 'ad-about' }, aboutText(o, x, { winner: winner(x), week: i.week, townName: i.townName, nameOf: i.nameOf })),
-    ((lines) => (lines.length ? h('ul', { class: 'ad-moved' }, lines.map((t) => h('li', {}, t))) : null))([...movedText(x, i.nameOf, i.level, townOf(o)), hatesText(x, i.townName, i.tasteKnown)].filter((t): t is string => t !== null)),
+    h('p', { class: 'ad-about' }, aboutText(o, x, { finish: i.finishOf(x.matchId), week: i.week, townName: i.townName, nameOf: i.nameOf })),
+    ((lines) => (lines.length ? h('ul', { class: 'ad-moved' }, lines.map((t) => h('li', {}, t))) : null))([hotText(o, x, i.level), ...movedText(x, i.nameOf, i.level, townOf(o), i.finishOf(x.matchId)), hatesText(x, i.townName, i.tasteKnown)].filter((t): t is string => t !== null)),
     also ? ((t) => (t ? h('p', { class: 'ad-also' }, t) : null))(alsoText(o.reason, x, i.level)) : null];
 
   const faces = (ids: readonly string[]) => ids.map((id) => h('span', {}, i.bust(id)));

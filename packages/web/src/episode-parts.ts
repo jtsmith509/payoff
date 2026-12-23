@@ -26,10 +26,10 @@ export function episodeParts(e: Episode, prev: Episode | undefined, n: PartNames
 }
 
 interface AiredBout { a: string; b: string; finish: string }
-/** A broadcast's row in the Books: every bout it aired (both of an hour's), then the interview; the station first in the archive. */
-export function airedCell(e: { bout: AiredBout | null; second?: AiredBout | null; interview: { name: string } | null }, finish: (f: string) => string, station?: string): string {
+/** A broadcast's row in the Books: every bout it aired (both of an hour's), then the interview; the station first in the archive. `doing`: what went on when it wasn't a match (I439). */
+export function airedCell(e: { bout: AiredBout | null; second?: AiredBout | null; interview: { name: string } | null }, finish: (f: string) => string, station?: string, doing?: string): string {
   const bout = (x: AiredBout) => `${x.a} vs ${x.b} (${finish(x.finish)})`;
-  const text = [e.bout ? bout(e.bout) : 'no bout', e.second ? bout(e.second) : null, e.interview ? `${e.interview.name} talks` : null].filter(Boolean).join(' · ');
+  const text = [e.bout ? bout(e.bout) : doing ?? 'no bout', e.second ? bout(e.second) : null, e.interview ? `${e.interview.name} talks` : null].filter(Boolean).join(' · ');
   return station ? `${station}: ${text}` : text;
 }
 

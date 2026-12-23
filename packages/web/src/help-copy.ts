@@ -77,7 +77,7 @@ export function airHelp(o: { station: string; counts: number; need: number; town
     { title: 'Make a star', text: 'Star Power stays with a wrestler and sells tickets in every town. It moves a little most weeks, and a lot when a broadcast catches fire.' },
     { title: 'Sell a show', text: 'More people want to come to that one night. A full hall can’t hold them, but you can charge more for the seats.' },
     ...(o.towns ? [{ title: 'Win over a town', text: 'Put on what a town loves and it warms to you, so more people come each time you’re there. It cools again if you leave it alone.' }] : []),
-    { title: 'Giving a match away', text: 'A clean win on television settles things, so the feud cools and fewer people pay to see it again. A dirty win costs half as much. If nobody wins, it costs nothing.' },
+    { title: 'Giving a match away', text: 'A clean win on television settles things, so the feud cools and fewer people pay to see it again. A dirty win costs half as much. A draw or a disqualification costs nothing.' },
     { title: 'When it’s live', text: 'Now and then a show goes off the plan and you have to answer on the spot. The bold answer can catch fire or flop. The safe one comes out close to what you expected.' },
   ];
 }

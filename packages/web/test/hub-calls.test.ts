@@ -185,6 +185,12 @@ describe('callsFor', () => {
     expect(c.find((x) => x.kind === 'broadcast')).toMatchObject({ stamp: 'waiting' });
   });
 
+  it('a broadcast that stopped to ask is its own call: the pick is made, and the show is waiting', () => {
+    const at = (live: boolean) => callsFor(f({ step: 'broadcast', call: 'called', live })).find((x) => x.kind === 'broadcast');
+    expect(at(false)).toMatchObject({ title: 'The broadcast pick', line: 'Choose what goes on air' });
+    expect(at(true)).toMatchObject({ key: 'broadcast', stamp: 'owed', title: 'The live call', line: 'You’re on the air, and they need an answer', panel: 'step' });
+  });
+
   it('waiting rows carry what they wait on', () => {
     expect(callsFor(f({ step: 'renewal', call: 'open' })).find((x) => x.kind === 'call')).toMatchObject({ stamp: 'waiting', after: 'deals' });
     expect(callsFor(f({ step: 'owner', office: 'opening', call: 'open' })).find((x) => x.kind === 'call')).toMatchObject({ stamp: 'waiting', after: 'office' });

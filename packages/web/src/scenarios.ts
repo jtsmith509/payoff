@@ -192,7 +192,7 @@ export const FIRST: ScenarioDef = {
 /** Wrestling on Channel 6 (D166, D172): a television pilot on Port Quinlan's circuit, January to September. */
 export const CHANNEL6: ScenarioDef = {
   id: CHANNEL_SIX.id, title: CHANNEL_SIX.title, badge: 'Beta scenario', era: 'The 1950s', span: 'January to September, year one',
-  premise: 'Channel 6 wants a match and an interview every week. Give away too much and September’s gate could suffer.',
+  premise: 'Channel 6 wants half an hour every week, and you pick what goes on it. Give away too much and September’s gate could suffer.',
   startLabel: `Start ${CHANNEL_SIX.title}`,
   requirement: 'All three.',
   victory: [

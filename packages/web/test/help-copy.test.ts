@@ -85,7 +85,7 @@ describe('the broadcast help card (I439)', () => {
   it('says what each of the five reasons is for, then what a free match costs', () => {
     expect(titles(s)).toEqual(['Win the audience', 'Heat up a feud', 'Make a star', 'Sell a show', 'Win over a town', 'Giving a match away', 'When it’s live']);
     expect(s[0]!.text).toBe('Channel 6 looks at your last six broadcasts before it renews, and wants them to average 20.5. In the other weeks you can spend the time on something else.');
-    expect(s[5]!.text).toBe('A clean win on television settles things, so the feud cools and fewer people pay to see it again. A dirty win costs half as much. If nobody wins, it costs nothing.');
+    expect(s[5]!.text).toBe('A clean win on television settles things, so the feud cools and fewer people pay to see it again. A dirty win costs half as much. A draw or a disqualification costs nothing.');
   });
   it('leaves out the towns where they want nothing in particular', () => {
     expect(titles(airHelp({ station: 'Channel 6', counts: 6, need: 20.5, towns: false }))).not.toContain('Win over a town');

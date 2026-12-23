@@ -664,7 +664,7 @@ export function tvOf(after: World, events: readonly SimEvent[], mode: 'live' | '
     const asked = p.offered !== undefined;
     letters.push(letter('tv-offer', offer.week, 'A weekly wrestling program',
       ...(asked ? [`Your crowds in ${towns[0] ?? 'your territory'} have caught our attention, and we should like to put your wrestling on ${station}.`] : []),
-      `Beginning ${lettered(p.from)}, we would carry one bout and one interview each week, live from the opening night of your week's card, free to viewers in ${where}. Your office would bear the cost of production, ${usd(p.production)} a week, and we would pay you ${usd(p.pilotFee)} a week while we try the program.`,
+      `Beginning ${lettered(p.from)}, we would carry ${after.tvRules ? 'half an hour of your wrestling' : 'one bout and one interview'} each week, live from the opening night of your week's card, free to viewers in ${where}. ${after.tvRules ? 'What goes on it is for you to say, one thing a week. ' : ''}Your office would bear the cost of production, ${usd(p.production)} a week, and we would pay you ${usd(p.pilotFee)} a week while we try the program.`,
       `We will write to you ${lettered(p.review)} with our view of how it is going, and decide at the end of ${lettered(p.decide)} on the audience of the six programs from ${lettered(p.decide - JUDGED_EPISODES + 1)} on. The programs before then are a trial and do not count.`,
       asked ? `If we renew, we will pay you ${usd(p.fee)} a week, and the program will run in seasons of thirteen weeks, each judged the same way. We need your answer this week. You are free to take the program off the air whenever you wish.`
         : `If we renew, the fee rises and the program runs to ${lettered(p.until)}.`));

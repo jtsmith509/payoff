@@ -55,4 +55,13 @@ describe('the broadcast harness', () => {
     expect(rows.length).toBeGreaterThan(1);
     for (const r of rows) for (const x of [r.heat, r.power, r.popularity]) expect(Number.isFinite(x)).toBe(true);
   });
+
+  it('keeps the first deal’s verdict after the station comes back with another', () => {
+    // Territory 2 never goes for the audience. The station drops it after 13 weeks and tries again a year later.
+    const [row] = playPlans(2, ['never'], c, 104), weeks = row!.shows.map((s) => s.week);
+    expect(weeks[12]).toBe(row!.from + 12);
+    expect(weeks[13]).toBeGreaterThan(row!.from + 52);
+    expect(row!.renewed).toBe(false);
+    expect(row!.seasons[1]).toBeGreaterThan(0);
+  });
 });

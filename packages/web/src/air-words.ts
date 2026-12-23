@@ -2,7 +2,7 @@
  * The words of the broadcast desk (I439): what each offer is for, who does what, what it might do, what moves its
  * chances and why the booker would pick it. The numbers come from the engine; Champion gets none of them.
  */
-import { LETTER_BANDS, RENEW_BAR, type AirFact, type AirMeasure, type AirOffer, type AirOption, type AirReason, type AirResult, type AirWhy, type EpisodeOffer, type FinishType, type Pronouns } from '@payoff/engine';
+import { AIR, LETTER_BANDS, RENEW_BAR, type AirFact, type AirMeasure, type AirOffer, type AirOption, type AirReason, type AirResult, type AirWhy, type EpisodeOffer, type FinishType, type Pronouns } from '@payoff/engine';
 import type { Difficulty } from './save';
 import { starText } from './screens/formatters';
 
@@ -78,16 +78,22 @@ export function adviceText(why: AirWhy, nameOf: Name, townName: Name, level: Dif
   return at && why.kind !== 'audience' ? `We’re at ${at}, so we can spend one. ${pick}` : pick;
 }
 
+/** A match somebody wins outright: a draw has no winner, and a disqualification settles nothing. */
+const settled = (f: FinishType | null): boolean => f !== 'dq' && f !== 'draw';
+
 /** What the offer does, in a sentence or two: what it's for, and the catch. */
-export function aboutText(o: AirOffer, x: AirOption, i: { winner: boolean; week: number; townName: Name; nameOf: Name }): string {
+export function aboutText(o: AirOffer, x: AirOption, i: { finish: FinishType | null; week: number; townName: Name; nameOf: Name }): string {
   switch (o.reason) {
-    case 'audience': return i.winner ? 'The match people pay to see, for free. It cools once they’ve seen who wins.' : 'Nobody wins it, so people will still pay to see it settled.';
+    case 'audience': return settled(i.finish) ? 'The match people pay to see, for free. It cools once they’ve seen who wins.' : `${i.finish === 'dq' ? 'It ends in a disqualification' : 'Nobody wins it'}, so people will still pay to see it settled.`;
     case 'feud': return x.form === 'brawl' ? 'No bell and nobody wins. The heat goes on the road with them.' : 'All talk and no match. The heat goes on the road with them.';
     case 'star': return `If it works, ${i.nameOf(x.names[0]!)} sells more tickets everywhere.`;
-    case 'show': return o.show!.week > i.week ? `${o.show!.wanted >= o.show!.seats ? `${o.show!.big ? 'Saturday’s' : 'It’s'} full already, but you can charge more.` : `Nobody throws a punch until ${o.show!.big ? 'Saturday' : 'then'}.`} Give them the main event, or you’ve sold it for nothing.` : `Nobody throws a punch until ${i.townName(o.show!.townId)}.`;
+    case 'show': return o.show!.week > i.week ? `${o.show!.wanted >= o.show!.seats ? `${o.show!.big ? 'Saturday’s' : 'It’s'} full already, but you can charge more.` : `${NO_PUNCH} they buy a ticket${o.show!.big ? ' for Saturday' : ''}.`} Give them the main event, or you’ve sold it for nothing.` : `${NO_PUNCH} ${i.townName(o.show!.townId)} buys a ticket.`;
     case 'town': return `It’s for the people of ${i.townName(o.townId!)}. The rest of them may nod off.`;
   }
 }
+
+/** The road card runs every night, so two who are only talking on the air do wrestle there, once the camera's off. */
+const NO_PUNCH = 'The camera’s off before anybody throws a punch. To see that,';
 
 /** Who will hate it, among the towns whose taste the player knows. */
 export function hatesText(x: AirOption, townName: Name, known: (townId: string) => boolean): string | null {
@@ -99,7 +105,7 @@ export function hatesText(x: AirOption, townName: Name, known: (townId: string) 
 const PLAIN: readonly AirFact[] = ['first', 'sameNames', 'sameReason'];
 
 /** What moves the chances, biggest first. `town` is the town it's for, once its taste is known. */
-export function movedText(x: AirOption, nameOf: Name, level: Difficulty, town: string | null): string[] {
+export function movedText(x: AirOption, nameOf: Name, level: Difficulty, town: string | null, finish: FinishType | null = null): string[] {
   const first = nameOf(x.names[0]!), pair = x.names.length > 1, two = pair && x.form !== 'challenge' && x.form !== 'interview';
   return x.why.filter((w) => (level !== 'hard' || PLAIN.includes(w.fact)) && (w.fact !== 'taste' || town !== null)).flatMap(({ fact, up }): string[] => {
     switch (fact) {
@@ -111,11 +117,18 @@ export function movedText(x: AirOption, nameOf: Name, level: Difficulty, town: s
       case 'taste': return [up ? `It’s just what ${town} loves.` : `It’s only some of what ${town} loves.`];
       // These only ever go one way.
       case 'first': return up ? [`It’s the first time on television for ${first}, so it could go either way.`] : [];
-      case 'noWinner': return up ? [] : ['Nobody wins, and people like to see somebody win.'];
+      case 'noWinner': return up ? [] : [finish === 'dq' ? 'People don’t like to see one end in a disqualification.' : 'Nobody wins, and people like to see somebody win.'];
       case 'sameNames': return up ? [] : [pair ? `${both(x.names, nameOf)} were on last week.` : `${first} was on last week.`];
       case 'sameReason': return up ? [] : ['It’s the same idea as last week.'];
     }
   });
+}
+
+/** The least a feud's heat moves on the best night an option has a fair chance of, with nothing holding it down. */
+const heatFloor = ({ good, fire }: Readonly<Record<AirResult, number>>): number => (fire >= 0.1 ? AIR.SIZES.heat.fire[0] : good + fire >= 0.1 ? AIR.SIZES.heat.good[0] : 0);
+/** A feud with hardly any room left to get hotter, so a good night can't do for it what it does for another. */
+export function hotText(o: AirOffer, x: AirOption, level: Difficulty): string | null {
+  return o.reason === 'feud' && level !== 'hard' && x.read.range[1] < 0.75 * heatFloor(x.read.chances) ? 'There isn’t much further this one can go.' : null;
 }
 
 /** What else it does, in one line. A town's popularity is told by who hates it instead. */
@@ -228,6 +241,12 @@ export function lessonLine(o: EpisodeOffer, stars: number | null, learned: AirLe
   const camera = !low ? null : !high ? letter(low) : near ? `${letter(low)} or ${letter(high)}` : `somewhere from ${letter(low)} to ${letter(high)}`;
   const reads = [learned.talk ? `${His} Talk is ${letter(learned.talk)}` : null, camera ? `${learned.talk ? p.his : His} TV Presence is ${camera}` : null].filter(Boolean).join(', and ');
   return `${said}${match} Now we know${high && !learned.talk ? ' a little more' : ''}. ${reads}.`;
+}
+
+/** A feud broadcast that went well and moved the heat by next to nothing: the feud had no room left. */
+export function heldText(o: EpisodeOffer): string | null {
+  if (o.reason !== 'feud' || o.did.heat === undefined || (o.result !== 'good' && o.result !== 'fire') || o.did.heat >= AIR.SIZES.heat[o.result][0] / 2) return null;
+  return `It ${o.result === 'fire' ? 'caught fire' : 'hit home'}, but that feud was already about as hot as it gets.`;
 }
 
 const centsText = (n: number): string => (n < 100 ? `${n}¢` : `$${(n / 100).toFixed(2)}`);

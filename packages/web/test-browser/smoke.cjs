@@ -8557,7 +8557,7 @@ async function webkitOffice(browser) {
     await ctx.close();
     check(/Stopped at .*offer is in the Inbox\./.test(stop1) && /needs your answer first/.test(again)
       && answers.every(Boolean) && /First broadcast .*week 14 of \d{4}/.test(office.dates) && /The whole trial \d+ broadcasts\. Trial (?:(?:costs|pays) us \$[\d,]+ a week · \$[\d,]+ over \d+ weeks|breaks even)/.test(office.dates) && /Its decision at the end of week \d+ of \d{4}/.test(office.dates)
-      && office.prio === 'tv-offer' && /accept or decline/.test(office.prioText) && /weekly trial from week 14/.test(office.terms) && /13-week seasons/.test(office.terms) && /Accept or decline to go on to the cards/.test(office.help) && office.checked === 0 && /Answer Channel 6's offer first/.test(office.line) && office.confirm === true && /needs your answer at the Office first/.test(office.delegate) && !office.handoff
+      && office.prio === 'tv-offer' && /accept or decline/.test(office.prioText) && /weekly trial from week 14/.test(office.terms) && /half an hour from the loop card/.test(office.terms) && /You pick one thing a week/.test(office.terms) && /half an hour of your wrestling/.test(offerLetter) && !/one bout and one interview/.test(office.terms + offerLetter) && /13-week seasons/.test(office.terms) && /Accept or decline to go on to the cards/.test(office.help) && office.checked === 0 && /Answer Channel 6's offer first/.test(office.line) && office.confirm === true && /needs your answer at the Office first/.test(office.delegate) && !office.handoff
       && /caught our attention/.test(offerLetter) && /answer this week/.test(offerLetter) && /accept Channel 6's trial/i.test(accepted)
       && /carries its first broadcast this week/.test(stop2) && air.prio === 'tv' && air.box && !air.offer
       && /No fee to leave/.test(off.help) && /won't write again before week \d+ of \d{4}/.test(off.help) && /still airs and/.test(off.cost) && /take the show off the air after this week/i.test(off.line) && /Audience/.test(rundown) && !nextOffice.box
@@ -32729,6 +32729,34 @@ async function webkitOffice(browser) {
     await ctx.close();
     check(step > 0 && !t.kept && !t.back && t.broken?.endsWith(`the extra crowd stays home, and Saturday still costs ${step < 100 ? `${step}¢` : `$${(step / 100).toFixed(2)}`} more.`) && !errors.length,
       `the office's dearer Saturday: lift ${sold.lift.toFixed(3)}, step ${step}: ${JSON.stringify(t)}${errors.length ? ` errors: ${errors[0]}` : ''}`);
+  }
+  // 1094. A broadcast that's stopped to ask isn't done (I439): Home and the week's steps say the pick is owed, then that the
+  // live call is, and only what's over has a tick. The Books say what each broadcast was for, not how the old sum added up.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await toBroadcast(page, { seed: 4 });
+    const at = async () => {
+      const steps = await page.evaluate(() => [...document.querySelectorAll('.steps li')].map((e) => `${e.textContent.trim()}${e.className === 'current' ? ' now' : ''}`).join(', '));
+      await page.click('#tab-home');
+      const home = await page.evaluate(() => { const e = document.querySelector('#home [data-kind="broadcast"]'); return e ? document.querySelector('#home').textContent.replace(/\s+/g, ' ') : ''; });
+      return { steps, home };
+    };
+    await airWeek(page, 'star'); await nextAir(page);
+    const pick = await at();
+    await page.toStep('#broadcast-air'); await page.click('#broadcast-air'); await page.waitForSelector('#moment-safe');
+    const live = await at();
+    await page.toStep('#moment-safe'); await page.click('#moment-safe'); await page.waitForSelector('#run-week');
+    const done = await at();
+    await page.toStep('#run-week'); await page.click('#run-week'); await page.waitForSelector('#results-continue');
+    await page.click('#results-continue'); await page.waitForSelector('#confirm-owner'); await takeRenewals(page);
+    await page.click('#tab-books'); await page.waitForSelector('#books-tv-body', { state: 'attached' });
+    const books = await page.evaluate(() => document.querySelector('#books-tv-body').textContent.replace(/\s+/g, ' '));
+    await ctx.close();
+    check(/Channel 6 now/.test(pick.steps) && /The broadcast pick/.test(pick.home) && !/The live call/.test(pick.home)
+      && /Channel 6 now/.test(live.steps) && /The live call/.test(live.home) && !/The broadcast pick/.test(live.home)
+      && /Channel 6 ✓/.test(done.steps) && !/The live call|The broadcast pick/.test(done.home)
+      && /Make a star: /.test(books) && !/points? of the interview|\bbase\b|no bout/.test(books) && !errors.length,
+      `a broadcast waiting on the owner: ${JSON.stringify({ pick: pick.steps, live: live.steps, done: done.steps, says: live.home.slice(0, 220), books: books.slice(0, 500) })}${errors.length ? ` errors: ${errors[0]}` : ''}`);
   }
   await browser.close();
   server.close();

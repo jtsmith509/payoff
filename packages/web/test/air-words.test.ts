@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { MOMENTS, pronouns, type AirFact, type AirForm, type AirMeasure, type AirOffer, type AirOption, type AirReason, type AirResult, type AirWhy, type Cents, type EpisodeOffer } from '@payoff/engine';
-import { MOMENT_WORDS, aboutText, adviceText, alsoText, doingText, flopWords, hatesText, leanText, learnedOf, lessonLine, momentText, movedText, oddsText, offerTitle, promiseText, rangeText, signed, soldLine, stampText, ticketText, unitText, wentText } from '../src/air-words';
+import { MOMENTS, pronouns, type AirFact, type AirForm, type AirMeasure, type AirOffer, type AirOption, type AirReason, type AirResult, type AirWhy, type Cents, type EpisodeOffer, type FinishType } from '@payoff/engine';
+import { MOMENT_WORDS, aboutText, adviceText, alsoText, doingText, flopWords, hatesText, heldText, hotText, leanText, learnedOf, lessonLine, momentText, movedText, oddsText, offerTitle, promiseText, rangeText, signed, soldLine, stampText, ticketText, unitText, wentText } from '../src/air-words';
 import type { Difficulty } from '../src/save';
 
 const NAMES: Record<string, string> = { a: 'Boyle', b: 'Becker' }, TOWNS: Record<string, string> = { 'T-A': 'Port Quinlan', 'T-B': 'Millbrook', 'T-C': 'Fairview' };
@@ -95,7 +95,7 @@ describe('why the booker picks it', () => {
 });
 
 describe('what moves the chances', () => {
-  const moved = (facts: readonly { fact: AirFact; up: boolean }[], level: Difficulty, known = true, x: Partial<AirOption> = {}) => movedText(option({ why: facts, ...x }), nameOf, level, known ? 'Millbrook' : null);
+  const moved = (facts: readonly { fact: AirFact; up: boolean }[], level: Difficulty, known = true, x: Partial<AirOption> = {}) => movedText(option({ why: facts, ...x }), nameOf, level, known ? 'Millbrook' : null, 'draw');
 
   it('names the biggest things first', () => {
     const lines = moved([{ fact: 'forecast', up: true }, { fact: 'heat', up: true }, { fact: 'sameNames', up: false }], 'standard');
@@ -111,6 +111,12 @@ describe('what moves the chances', () => {
     expect(moved(all, 'hard')).toHaveLength(3);
   });
 
+  it('never says nobody wins a match that ends in a disqualification', () => {
+    const why = [{ fact: 'noWinner' as const, up: false }];
+    expect(movedText(option({ why }), nameOf, 'standard', null, 'draw')).toEqual(['Nobody wins, and people like to see somebody win.']);
+    expect(movedText(option({ why }), nameOf, 'standard', null, 'dq')).toEqual(['People don’t like to see one end in a disqualification.']);
+  });
+
   it('keeps a town’s taste to itself until it’s known', () => {
     expect(moved([{ fact: 'taste', up: true }], 'standard')[0]).toContain('Millbrook');
     expect(moved([{ fact: 'taste', up: true }], 'standard', false)).toEqual([]);
@@ -118,6 +124,22 @@ describe('what moves the chances', () => {
     expect(hatesText(option({ hates: ['T-B', 'T-C'] }), townName, (id) => id === 'T-C')).toBe('Fairview will hate it.');
     expect(hatesText(option({ hates: ['T-B'] }), townName, () => false)).toBeNull();
     expect(hatesText(option(), townName, () => true)).toBeNull();
+  });
+});
+
+describe('a feud with no room left', () => {
+  const chances = { flop: 0.1, fair: 0.4, good: 0.38, fire: 0.12 };
+  const hot = (high: number, reason: AirReason = 'feud', level: Difficulty = 'standard', p = chances) =>
+    hotText(offer(reason), option({ form: 'brawl', read: { mean: 0, spread: 1, chances: p, range: [-0.07, high], audience: [17, 24] } }), level);
+  it('is said before it goes on the air, when the best it can do is held down', () => {
+    expect(hot(0.29)).toBeNull();
+    expect(hot(0.19)).toBe('There isn’t much further this one can go.');
+    // Only a good night was ever likely: that top is what it looks like.
+    expect(hot(0.17, 'feud', 'standard', { flop: 0.3, fair: 0.5, good: 0.17, fire: 0.03 })).toBeNull();
+    expect(hot(0.05, 'feud', 'standard', { flop: 0.3, fair: 0.5, good: 0.17, fire: 0.03 })).not.toBeNull();
+    // Nothing else has a ceiling, and Champion isn't shown the number it would explain.
+    expect(hot(0.19, 'show')).toBeNull();
+    expect(hot(0.19, 'feud', 'hard')).toBeNull();
   });
 });
 
@@ -138,24 +160,27 @@ describe('what it does besides', () => {
 describe('every line', () => {
   it('is plain: no em dash, no blank, no missing name, and no guess at anybody’s pronouns', () => {
     const lines: (string | null)[] = [];
-    for (const reason of REASONS) for (const form of FORMS) for (const level of LEVELS) for (const winner of [true, false]) {
+    for (const reason of REASONS) for (const form of FORMS) for (const level of LEVELS) for (const finish of ['clean', 'dirty', 'dq', 'draw'] as const) {
       const o = offer(reason, reason === 'show' ? { show: level === 'easy' ? saturday : road } : reason === 'town' ? { townId: 'T-C' } : {}), x = option({ form, names: form === 'interview' ? ['a'] : ['a', 'b'], also: { heat: [0, 0.1], power: [1, 2], want: [0.01, 0.05] }, hates: ['T-B'], why: FACTS.flatMap((fact) => [{ fact, up: true }, { fact, up: false }]) });
-      lines.push(offerTitle(o, townName), doingText(x, winner ? 'clean' : 'dq', nameOf), aboutText(o, x, { winner, week: 7, townName, nameOf }), oddsText(0.3, reason), alsoText(reason, x, level), unitText(reason), ...movedText(x, nameOf, level, 'Fairview'));
+      lines.push(offerTitle(o, townName), doingText(x, finish, nameOf), aboutText(o, x, { finish, week: 7, townName, nameOf }), oddsText(0.3, reason), alsoText(reason, x, level), unitText(reason), ...movedText(x, nameOf, level, 'Fairview', finish));
       for (const average of [undefined, 19.6]) for (const kind of ['station', reason] as const) lines.push(adviceText({ kind, names: x.names, townId: 'T-C', ...(average ? { average } : {}) }, nameOf, townName, level));
     }
     for (const line of lines) if (line !== null) expect(line).not.toMatch(/—|undefined|null|NaN|\b(he|him|his|she|her|hers)\b|^\s*$/i);
   });
 
   it('says what the offer is about to do to the match', () => {
-    const say = (reason: AirReason, x: Partial<AirOption>, more: Partial<AirOffer> = {}, winner = true) => aboutText(offer(reason, more), option(x), { winner, week: 7, townName, nameOf });
+    const say = (reason: AirReason, x: Partial<AirOption>, more: Partial<AirOffer> = {}, finish: FinishType | null = 'clean') => aboutText(offer(reason, more), option(x), { finish, week: 7, townName, nameOf });
     expect(say('audience', {})).toMatch(/free/);
-    expect(say('audience', {}, {}, false)).toMatch(/[Nn]obody wins/);
+    expect(say('audience', {}, {}, 'draw')).toBe('Nobody wins it, so people will still pay to see it settled.');
+    // A disqualification has a winner: what it hasn't done is settle anything.
+    expect(say('audience', {}, {}, 'dq')).toBe('It ends in a disqualification, so people will still pay to see it settled.');
     // Sold a week ahead, it only pays if they main event that night; this week's cards are already booked.
     expect(say('show', { form: 'faceoff' }, { show: saturday })).toMatch(/main event/);
     // A full hall has nowhere to put more people: what's for sale is the price.
     expect(say('show', { form: 'faceoff' }, { show: { ...saturday, wanted: saturday.seats } })).toBe('Saturday’s full already, but you can charge more. Give them the main event, or you’ve sold it for nothing.');
-    expect(say('show', { form: 'faceoff' }, { show: { ...saturday, wanted: saturday.seats - 1 } })).toMatch(/^Nobody throws a punch/);
-    expect(say('show', { form: 'faceoff' }, { show: road })).not.toMatch(/main event/);
+    expect(say('show', { form: 'faceoff' }, { show: { ...saturday, wanted: saturday.seats - 1 } })).toBe('The camera’s off before anybody throws a punch. To see that, they buy a ticket for Saturday. Give them the main event, or you’ve sold it for nothing.');
+    // The same card runs every road night, so they do fight in the television town. The camera isn't there for it.
+    expect(say('show', { form: 'faceoff' }, { show: road })).toBe('The camera’s off before anybody throws a punch. To see that, Millbrook buys a ticket.');
   });
 });
 
@@ -234,6 +259,18 @@ describe('what it did', () => {
     expect(lessonLine(talks, null, { id: 'a', presence: 'A-–A' }, say)).toMatch(/ is an A- or an A\.$/);
     expect(lessonLine(talks, null, { id: 'a', presence: 'D–C' }, say)).toMatch(/ is somewhere from a D to a C\.$/);
     expect(lessonLine(did('feud', { form: 'challenge' }), null, { id: 'b', presence: 'D–B' }, say)).toMatch(/ Becker’s TV Presence is somewhere from a D to a B\.$/);
+  });
+
+  it('says why a feud that caught fire is hardly any hotter', () => {
+    const at = (result: AirResult, heat?: number, reason: AirReason = 'feud') => heldText(did(reason, { form: 'brawl', result, did: heat === undefined ? {} : { heat } }));
+    expect(at('fire', 0.01)).toBe('It caught fire, but that feud was already about as hot as it gets.');
+    expect(at('good', 0.02)).toBe('It hit home, but that feud was already about as hot as it gets.');
+    expect(at('fire', 0.28)).toBeNull();
+    expect(at('good', 0.16)).toBeNull();
+    expect(at('fair', 0)).toBeNull();
+    expect(at('flop', -0.05)).toBeNull();
+    expect(at('fire')).toBeNull();
+    expect(at('fire', 0.01, 'show')).toBeNull();
   });
 
   it('says who wasn’t there', () => {

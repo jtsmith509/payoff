@@ -499,7 +499,7 @@ describe('New Game, copy release 2', () => {
     expect(stories.map((story) => story.premise)).toEqual([
       'The Lamplight Classic is in December. You need a feud that can fill the hall.',
       'Port Quinlan’s never had a champion. Crown one in May. The first defense is in June.',
-      'Channel 6 wants a match and an interview every week. Give away too much and September’s gate could suffer.',
+      'Channel 6 wants half an hour every week, and you pick what goes on it. Give away too much and September’s gate could suffer.',
       'Your champion left for another promotion. You’ve been cutting ticket prices to fill the hall. Who can bring the gate back up?',
       'A national star has three Saturdays free. Who’ll draw a crowd on the fourth?',
       'Keystone offers a full hour on three stations. Meridian offers half an hour on twelve. Or you can stick with Channel 6.',
