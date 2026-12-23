@@ -13,12 +13,14 @@ Each lane works from the top.
 | Job | Lane | Branch | Version · decision · browser checks |
 |---|---|---|---|
 | [Q1 · Clear the leftovers from 274 to 278](Q1-leftovers.md) | Build | `queue/q1-leftovers` | 279 · I412 · 785–794 |
+| [Q9 · Stop the writing repeating itself](Q9-no-repeats.md) | Build | `queue/q9-no-repeats` | 283 · I416 · 830–839 |
 | [Q2 · Split the page file, part 1](Q2-split-page.md) | Build | `queue/q2-split-page` | 280 · I413 · 795–799 |
 | [Q3 · Download the wall poster](Q3-poster-download.md) | Build | `queue/q3-poster-download` | 281 · I414 · 800–819 |
 | [Q4 · Check ten old backlog items](Q4-backlog-status.md) | Test | `queue/q4-backlog-status` | None |
 | [Q5 · Play three careers](Q5-play-careers.md) | Test | `queue/q5-play-careers` | None |
 | [Q6 · Can a good early match steal the show?](Q6-early-match.md) | Study | `queue/q6-early-match` | None |
 | [Q7 · How different are two wrestlers?](Q7-character-distance.md) | Study | `queue/q7-character-distance` | None |
+| [Q10 · Inked heads in the finish pictures](Q10-finish-heads.md) | Art | `queue/q10-finish-heads` | 284 · I417 · 840–849 |
 | [Q8 · The last six finish views in ink](Q8-finish-views.md) | Art | `queue/q8-finish-views` | 282 · I415 · 820–829 |
 
 **Standing job, Test lane.** With nothing else free, play the newest release once in the way Q5 describes, on the branch `queue/play-NNN` (NNN is the version). Skip it if that branch exists. The other lanes have no standing job.

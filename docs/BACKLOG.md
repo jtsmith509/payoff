@@ -820,7 +820,7 @@ Give both divisions the same depth. Match generated backgrounds to age, era, exp
 
 #### Review 23. Give each town a stronger individual identity
 
-**Status:** Accepted. Give each stop a distinctive starting character, let the promoter discover the audience and allow it to change gradually over a career. Implementation is pending. See 8, 16, 41, 72, 101, 111, D237 and I371. Coordinate with Reviews 00, 15, 19, 24–29 and 34.
+**Status:** Accepted. Give each stop a distinctive starting character, let the promoter discover the audience and allow it to change gradually over a career. A first release is [designed](superpowers/specs/2026-12-23-town-tastes-design.md) and waits for the owner's approval (123, step 6). The owner chose tastes that are different in every world, in place of the fixed ones in point 2. See 8, 16, 41, 72, 101, 111, D237 and I371. Coordinate with Reviews 00, 15, 19, 24–29 and 34.
 
 **Millbrook coordination.** Check current branches and open work before editing. The [Progress over time design, section 4](https://github.com/jtsmith509/payoff/blob/2e9d03187e759923a02ad68d2180c89af1de3b9f/docs/superpowers/specs/2026-12-14-progress-design.md#4-the-town-card-town-and-hall) proposes adding crowd history, popularity, reputation, feud memories and a four-show trend to the existing venue card in its third release. Share that card and its records. The design's Elks Hall and 2,400 seats are illustrative. The standard circuit uses **Millbrook Armory, 2,500 seats**. Read capacity from the saved town and the Three Saturdays attendance goal separately from the scenario's rules. Keep the existing Armory illustration, [approved visual reference](art/README.md#millbrook-armory) and the Circuit work under 111 coordinated. Reuse work already delivered and check for concurrent changes before starting new art or screens.
 
@@ -1272,7 +1272,9 @@ Where each feature stands at Version 268:
 
 **Step 2 closed** (2026-12-23): nights with a long tail of ratings came with step 5, whose star targets are met. One match in 54 moves a full star.
 
-**Open:** The heat projection still carries this week’s repeat multiplier forward. The release owner accepted 0.61 fades a year. Of the bottom-half wrestlers who beat one opening top-three rival in at least three weeks, 201 of 1,404 (14.3%) finished in the top three against a 40% target. Each loop counts once, with a second win for a separately booked Saturday. The owner shipped step 1 without that target; a challenger who keeps beating a star and goes nowhere is carried into step 3 (one-sided feuds), which should measure the same 40% figure. Step 6 remains open, and step 3 is parked. The original brief: find where the sameness comes from before adding anything: weeks that play out alike, wrestlers who behave alike, advice that points the same way every time, results that follow the inputs too closely, and towns that respond alike. Measure it with long harness runs and the owner's play: how often the best choice is the same one, and how much two careers from different seeds differ. Candidates already in the lot: short-lived condition and form (45), the crowd's memory of predictable finishes (14), repetition and freshness (117), wrestlers with ambitions and ties (117), rivals and a moving market (88), returns and public promises (100 D) and events the promoter doesn't control. Keep every explanation honest (91).
+**Step 6 designed** (2026-12-23): [towns with tastes](superpowers/specs/2026-12-23-town-tastes-design.md). Every world deals each town one love and one hate, and you can name a town for the booker to win over. It waits for the owner's approval. Version 285 is reserved.
+
+**Open:** The heat projection still carries this week’s repeat multiplier forward. The release owner accepted 0.61 fades a year. Of the bottom-half wrestlers who beat one opening top-three rival in at least three weeks, 201 of 1,404 (14.3%) finished in the top three against a 40% target. Each loop counts once, with a second win for a separately booked Saturday. The owner shipped step 1 without that target; a challenger who keeps beating a star and goes nowhere is carried into step 3 (one-sided feuds), which should measure the same 40% figure. Step 6 is designed and not built, and step 3 is parked. The original brief: find where the sameness comes from before adding anything: weeks that play out alike, wrestlers who behave alike, advice that points the same way every time, results that follow the inputs too closely, and towns that respond alike. Measure it with long harness runs and the owner's play: how often the best choice is the same one, and how much two careers from different seeds differ. Candidates already in the lot: short-lived condition and form (45), the crowd's memory of predictable finishes (14), repetition and freshness (117), wrestlers with ambitions and ties (117), rivals and a moving market (88), returns and public promises (100 D) and events the promoter doesn't control. Keep every explanation honest (91).
 
 ### 124. The opening, the New Game banners and Home: an outside art review (raised 2026-12-22)
 
@@ -1293,7 +1295,7 @@ Where each feature stands at Version 268:
 
 **Decided** (the owner, 2026-12-22): an inked head set drawn from each portrait key, so every wrestler keeps their own face. Version 270 (I403) is reserved for it.
 
-**Open:** None for the flash heads. The painted cut-outs remain available for a missing or unreadable strip. The finish poses are tracked separately under 110.
+**Open:** The finish pictures still put the painted head on a drawn body for almost every pair (the owner, 2026-12-22, on the raised-hand picture). A trial shows the [same inked heads fit all twelve](../design/finish-heads/trial.jpg). Queued as [Q10](queue/Q10-finish-heads.md), Version 284. The pale edge behind the neck on darker heads is part of it. In the flashes, the painted cut-outs remain for a missing or unreadable strip. Fully drawn finish pairs are tracked under 110.
 
 ### 127. A week on the road told as a story, not five copies (raised 2026-12-22)
 
@@ -1317,6 +1319,21 @@ The owner asked how much the two wrestlers' styles and numbers affect their heat
 - **Heat** starts from the pair's mean Storytelling and Persona plus a random draw, then builds each week from that week's stars, a framed promo, the booker's Long-Term Planning, a story angle and the finish. Styles, Physicality, size and weight play no part in it.
 
 **Open:** the audit's scope and method. Start from the interaction map (`packages/engine/src/registry/interactions.ts`, D182) and the sameness measures (123), and look for variables that are read nowhere, read too weakly to matter, or swamp everything else.
+
+### 129. Writing that repeats, falls flat or reads oddly (raised 2026-12-23)
+
+**Status:** the line-picking fix is queued as [Q9](queue/Q9-no-repeats.md) (Version 283, I416). A writing trial is out with the owner: [the brief](writing/TRIAL-BRIEF.md).
+
+The owner's playtest: "it is clear that we need a lot of help writing. Our stories are repetitive, and some are bland, and some are weird." Wrestler bios repeat too.
+
+**Found** (Version 278, 60 new promotions and 20 booker-run years):
+- **How lines are picked.** One background sentence goes to usually all 28 wrestlers, and each ring style has a single habit line. Four headlines lead 80% of road weeks, and 71% of the stories are set in Port Quinlan.
+- **How they're written.** Background lines avoid names and pronouns, so nobody is in them. Each part is drawn on its own, so the parts don't add up to one life. The 17 written cast biographies follow one thread from childhood to a ring habit, and read well.
+- **What the paper has to report.** In those years 91% of road main events ended in a steal (47%) or a disqualification (44%), and 5% ended clean. New wording can't make that varied. It's a booking question for 14 and 123.
+
+**Decided** (the owner, 2026-12-23): fix the picking first, and hold a blind trial of two writers on ten bios and ten Courier stories. The game keeps to fixed, approved lines with names and numbers filled in. Nothing is written while playing.
+
+**Open:** which writer, then the full set: about 60 whole biographies, and Courier stories for each situation the paper meets. Later voices for the paper are in 117 (Reviews 32 and 40).
 
 ## Long term
 
