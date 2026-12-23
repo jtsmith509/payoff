@@ -54,7 +54,7 @@ export function crowdLump(side: Direction, power: number, leader: number, c: Con
 }
 
 export function weeklyReactions(reactions: readonly Reaction[]): Reaction[] {
-  return reactions.filter(r => r.swing && r.swing.reason !== 'luck').sort((a, b) => b.swing!.size - a.swing!.size).slice(0, 2);
+  return reactions.filter(r => r.swing).sort((a, b) => b.swing!.size - a.swing!.size).slice(0, 2);
 }
 
 export function markStrength(mark: CrowdMark | undefined, week: number, c: Constants) {
