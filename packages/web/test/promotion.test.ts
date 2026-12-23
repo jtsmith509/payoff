@@ -19,11 +19,11 @@ describe('Promotion Mode', () => {
     expect(a.world.promotion!.title).toBeUndefined();
     expect(a.world.career!.features).not.toContain('championships');
     expect(a.scenario.endWeek).toBe(416);
-    expect(a.drafted!.careerRecord).toEqual(careerOpening([]));
+    expect(a.drafted!.careerRecord).toEqual(careerOpening([], 'trade-v1', 'living-v1'));
   });
   it('carries earned championships into the draft record, still with no title', () => {
     const a = PROMOTION.start(5, C, undefined, { ...NEW_GAME, career: ['championships'] });
-    expect(a.drafted!.careerRecord).toEqual(careerOpening(['championships']));
+    expect(a.drafted!.careerRecord).toEqual(careerOpening(['championships'], 'trade-v1', 'living-v1'));
     expect(a.world.career!.features).toContain('championships');
     expect(a.world.promotion!.title).toBeUndefined();
   });

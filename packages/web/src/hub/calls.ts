@@ -1,3 +1,4 @@
+import { cardsBefore } from '../civil';
 import { fixLine } from '../underpay-copy';
 import type { Call, OfficeReason, WeekFacts } from './facts';
 
@@ -115,7 +116,7 @@ export function callsFor(f: WeekFacts): Call[] {
   if (f.headliner) {
     // One row for the Classic (copy pass release 1): the weeks to it, or the planned headliner who is out.
     const h = f.headliner;
-    const line = h.out ? `${h.out} ${/ and /.test(h.out) ? 'are' : 'is'} out` : h.weeks <= 0 ? 'This week' : `${h.weeks} week${h.weeks === 1 ? '' : 's'} away`;
+    const line = h.out ? `${h.out} ${/ and /.test(h.out) ? 'are' : 'is'} out` : cardsBefore(h.weeks);
     optional.push({ key: 'headliner', kind: 'headliner', stamp: 'optional', title: h.label, line, panel: 'headliner', act: h.out ? 'Replace headliner' : 'Choose headliner' });
   }
   // A Play ahead stop on a plan is owed, as the week button says (the 0.66.0 playtest (proposal A): the list called it

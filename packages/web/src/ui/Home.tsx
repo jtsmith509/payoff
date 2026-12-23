@@ -266,7 +266,7 @@ function TileBody({ t, nodes }: { t: Tile; nodes: HomeNodes }) {
     case 'date': return <>
       <span class="tile-head">The big date</span>
       <b class="tile-name">{t.label}</b>
-      <span class="tile-weeks"><span class="tile-figure">{t.weeks}</span> <small>{t.weeks === 1 ? 'week' : 'weeks'} to go</small></span>
+      <span class="tile-weeks"><span class="tile-figure">{t.weeks}</span> <small>{t.where ? (t.weeks === 1 ? 'week' : 'weeks') + ' to go' : (t.weeks === 1 ? 'card' : 'cards') + ' to book before it'}</small></span>
       {t.line ? <span class={`tile-line${t.where ? ' tile-where' : ''}`}>{t.line}</span> : null}
     </>;
     case 'goal': return <>

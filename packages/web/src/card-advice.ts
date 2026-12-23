@@ -1,4 +1,5 @@
 /** Advice above the bouts. Callers supply the current card's public facts and bookerShort's name. */
+import { cardsBefore, nightLabel } from './civil';
 import { roadChip } from './crowd-scope';
 import { blockedWords } from './feud-table';
 import type { ScriptBeat } from './plans';
@@ -193,7 +194,7 @@ export function headlinerAdvice(stan: string, h: Headliner): Advice & { action: 
   if (h.kind === 'running') {
     const left = h.end - now;
     return {
-      short: `${cap(classic)} · ${left === 0 ? 'This week' : `${left} ${weeks(left)} away`}`, action,
+      short: `${cap(classic)} · ${nightLabel(h.end, 'Sat')} · ${cardsBefore(left)}`, action,
       why: says(stan, `The feud’s already running. I’d keep ${pair} together for ${classic}.`),
     };
   }
@@ -207,6 +208,16 @@ export function headlinerAdvice(stan: string, h: Headliner): Advice & { action: 
     deadline: lastStart.week === now ? cutoff : undefined,
     blocked: blockers?.length ? planClash(stan, { kind: 'blocked', pair, blockers }) : undefined,
   };
+}
+
+interface HouseRange { low: number; mid: number; high: number }
+
+/** The same tolerance as the booker's qualitative call. Touching ranges have no clear favourite. */
+export function compareHouses(mine: HouseRange, base: HouseRange): 'close' | 'overlap' | 'higher' | 'lower' {
+  if (Math.abs(mine.mid - base.mid) < 0.03 * Math.max(1, base.mid)) return 'close';
+  if (mine.low > base.high) return 'higher';
+  if (mine.high < base.low) return 'lower';
+  return 'overlap';
 }
 
 /** The page's cardCrowdRange (Easy's easyBand or Normal's Office range). Only pass a comparison when

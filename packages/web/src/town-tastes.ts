@@ -151,7 +151,13 @@ export interface WinOver {
   readonly have?: number;
   /** The full weeks he's been at it. He explains himself in the first and every fourth, and is brief in between. */
   readonly weeks?: number;
+  /** The card the town sees, in a week with both a road card and a Saturday: he says which, so a match on one isn't read as advice on the other. */
+  readonly on?: TasteShow;
 }
+/** The card he means: "This card", or which of the week's two. */
+const cardOf = (i: WinOver): string => (i.on === 'loop' ? 'The road card' : i.on === 'big' ? 'Saturday\'s card' : 'This card');
+/** A line about a match, on the card it's on when the week has two. */
+const onCard = (i: WinOver, line: string): string => (i.on ? `${i.on === 'loop' ? 'On the road' : 'On Saturday'}, ${line.replace(/^The /, 'the ')}` : line);
 /** How often he gives his reasons, and how many quiet nights a town's cheer or complaint takes to be news again. */
 const AGAIN = 4;
 
@@ -169,11 +175,11 @@ export function winOverLine(i: WinOver): string {
   };
   const brief = ((i.weeks ?? 0) % AGAIN) - 1;
   if (!did.length) {
-    if (!hard && i.fits === 'all') return suited(i.town)[Math.max(0, brief)]!;
+    if (!hard && i.fits === 'all') return suited(i)[Math.max(0, brief)]!;
     if (i.lean?.k) return [moved(i.town)[Math.max(0, brief)]!, brief < 0 ? missing('It') : ''].filter(Boolean).join(' ');
     return brief < 0 ? missing(i.town) || `I'm working on ${i.town}. This week's card stays as it was.` : waiting(i, short)[brief]!;
   }
-  const what = changeOf(i, did);
+  const change = changeOf(i, did), what = change.match ? { ...change, line: onCard(i, change.line), brief: change.brief.map((x) => onCard(i, x)) } : change;
   if (brief >= 0) return what.brief[brief]!;
   const too = what.pair && what.pair !== 'talk' && did.includes('talk') ? `${talkOf(i).slice(0, -1)}, too.` : '';
   if (hard || !what.pair) return [what.line, too].filter(Boolean).join(' ');
@@ -183,14 +189,14 @@ export function winOverLine(i: WinOver): string {
 }
 
 /** Three ways to say the card the town will see is one it'll like as it is. */
-const suited = (t: string): readonly string[] => [`This card already suits ${t}.`, `${t} will like this card as it stands.`, `This card's right for ${t} already.`];
+const suited = (i: WinOver): readonly string[] => [`${cardOf(i)} already suits ${i.town}.`, `${i.town} will like ${cardOf(i).replace(/^T/, 't')} as it stands.`, `${cardOf(i)} is right for ${i.town} already.`];
 /** Three ways to say he changed something for the town, with nothing in it to name. */
 const moved = (t: string): readonly string[] => [`I've moved the card around for ${t}.`, `There's a small change or two for ${t} this week.`, `I've shifted the card a little for ${t}.`];
 /** Three ways to say he did nothing for the town this week. He plays the card down only when there's nothing in it for them. */
 function waiting(i: WinOver, short: 'style' | 'side' | 'names' | undefined): readonly string[] {
   const t = i.town, many = short && KIND[short][leaningFor(i.taste)[short]!][1];
   return many && i.fits === 'some' ? [`We're still short of ${many} for ${t}.`, `There's a little here for ${t}. More ${many} would help.`, `${t} gets some of what it wants. We need more ${many}.`]
-    : many ? [`We're still short of ${many} for ${t}.`, `This card won't do much for ${t}. We need ${many}.`, `${t} will have to wait. We're short of ${many}.`]
+    : many ? [`We're still short of ${many} for ${t}.`, `${cardOf(i)} won't do much for ${t}. We need ${many}.`, `${t} will have to wait. We're short of ${many}.`]
       : [`Nothing new for ${t} this week.`, `I didn't change anything for ${t} this week.`, `No changes for ${t} this week.`];
 }
 
@@ -255,6 +261,7 @@ export function winOverNote(w: WinOverWeek): string | null {
     level: w.level, town: town.name, taste: town.taste, lean, name: w.name, bouts: card?.matches ?? [], suits: boutSuits(view, town.taste), weeks: w.weeks,
     fits: card && score && which ? suiting(town.taste, card.matches.map((m) => boutTaste(view, m)), score, which) : null,
     upset: (named) => (which && was && score ? upsetTown(w.others, was, score, which, named && boutTaste(view, named)) : null),
+    ...(which && w.now.big ? { on: which } : {}),
     ...(lean?.short ? { have: kindCount(view, town.taste, lean.short) } : {}),
   });
 }

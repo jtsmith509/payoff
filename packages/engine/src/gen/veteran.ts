@@ -26,12 +26,13 @@ export interface FastForwardInput {
   readonly workEthic: number;
   readonly entryAgeYears: number;
   readonly weeks: number;
+  readonly careerMatches?: number;
 }
 
 export function fastForwardVeteran(input: FastForwardInput, c: Constants, rng: RngSource): { grades: WrestlerGrades; careerMatches: number } {
   if (!Number.isInteger(input.weeks) || input.weeks < 0) throw new Error(`fastForwardVeteran: weeks must be a non-negative integer, got ${input.weeks}`);
   let { physicality, persona, storytelling, face, heel } = input.grades;
-  let career = 0;
+  let career = input.careerMatches ?? 0;
   const opponents = Array.from({ length: FAST_FORWARD_MATCHES_PER_WEEK }, () => FAST_FORWARD_OPPONENT_GRADE);
   for (let w = 0; w < input.weeks; w++) {
     const age = input.entryAgeYears + w / 52;

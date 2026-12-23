@@ -81,7 +81,7 @@ It ships as two versions. The first fixes the dead list. The second changes pay.
 
 **5. Names draw**
 - Today a match's pull uses `1 + 0.15 × (ln(1 + A) + ln(1 + B))` for the two wrestlers' Star Power (`econ/draw.ts`). It flattens out so fast that 700 pulls barely more than 500.
-- New careers use `2.865 × (0.5 + 0.5 × (A + B) / 840)`. Two wrestlers at 400 pull what they do now. Two at 700 pull 29% more, and two at 200 pull 18% less.
+- New careers use `2.7 × (0.25 + 0.75 × (A + B) / 840)`. Two wrestlers at about 450 each draw roughly as much as under the old rule. Two at 700 draw about 37% more, and two at 200 draw about 37% less.
 - In the trial, the same 200 more Star Power for everyone raised the gate 11% instead of 3%. The biggest hall already sells out about nine nights in ten, so more of the gain shows in the other towns, or in a higher ticket price.
 - Every forecast and comparison on the page reads the same formula.
 

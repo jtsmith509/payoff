@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadPinnedConstants } from '@payoff/constants';
 import { REPEAT_BEAT, type TownBeat } from '@payoff/engine';
-import { meetingWords, paidChange, boutRepeat, planRepeats, repeatAdvice, seenWords, timesWord } from '../src/towns';
+import { lastRoadShow, meetingWords, paidChange, boutRepeat, planRepeats, repeatAdvice, seenWords, timesWord, visitName } from '../src/towns';
 import { scenarioIds, scenarioDef } from '../src/scenarios';
 
 const C = loadPinnedConstants();
@@ -88,4 +88,42 @@ describe('what the town saw last time', () => {
     expect(paidChange(1232, 1225, 'hard')).toBe('more paid');
     expect(paidChange(1225, 1225, 'hard')).toBe('same paid house');
   });
+});
+
+describe('the last time the road came to a town', () => {
+  const night = (town: string, kind: 'loop' | 'big' | 'tentpole', day: string, attendance = 1000) => ({ town, kind, day, attendance, capacity: 4000 });
+  const week = (week: number, ...nights: ReturnType<typeof night>[]) => ({ week, nights });
+  const home = [week(3, night('Port Quinlan', 'loop', 'Mon', 2129), night('Millbrook', 'loop', 'Tue')), week(4, night('Millbrook', 'loop', 'Tue'), night('Port Quinlan', 'big', 'Sat', 1720))];
+  it('is the last visit when nothing has been on there since', () => {
+    const v = lastRoadShow(home, 'Millbrook', 5)!;
+    expect([v.r.week, v.n.day, v.since]).toEqual([4, 'Tue', false]);
+    expect(visitName(v)).toBe('last visit');
+  });
+  it('is named for its day once a Saturday has been on there since, and still compares road with road', () => {
+    const v = lastRoadShow(home, 'Port Quinlan', 5)!;
+    expect([v.r.week, v.n.attendance, v.since]).toEqual([3, 2129, true]);
+    expect(visitName(v)).toBe('last Monday show');
+  });
+  it('sees a Saturday in the same week, and forgets it after the next road show', () => {
+    const both = week(6, night('Port Adair', 'loop', 'Fri'), night('Port Adair', 'tentpole', 'Sat')), after = week(7, night('Port Adair', 'loop', 'Fri'));
+    expect(visitName(lastRoadShow([both], 'Port Adair', 7)!)).toBe('last Friday show');
+    expect(visitName(lastRoadShow([both, after], 'Port Adair', 8)!)).toBe('last visit');
+  });
+  it('looks only before the week asked about, and at nights that were held', () => {
+    expect(lastRoadShow(home, 'Port Quinlan', 3)).toBeNull();
+    expect(lastRoadShow([week(2, { ...night('Port Quinlan', 'loop', 'Mon'), capacity: 0 })], 'Port Quinlan', 3)).toBeNull();
+  });
+});
+
+it('dates the last result and counts only matching decisions for this pairing', () => {
+  const last = { week: 40, big: false, blowoff: false, winner: 'A', minutes: 9, finish: 'dirty' as const };
+  const m = { ids: ['A', 'B'] as [string, string], winnerId: 'A', winner: 'Logan', a: 'Logan', b: 'Ace', finish: 'dirty' };
+  const nights = Array.from({ length: 5 }, () => ({ matches: [m] }));
+  const line = () => meetingWords(last, () => 'Logan', true, { when: 'Last week', pair: ['B', 'A'], nights });
+  expect(line()).toContain('Last week · Logan won dirty on all five nights.');
+  nights[0]!.matches = [{ ...m, winnerId: 'B' }];
+  nights[1]!.matches = [{ ...m, finish: 'clean' }];
+  nights[2]!.matches = [{ ...m, ids: ['A', 'C'] }];
+  expect(line()).toContain('on two of four nights');
+  expect(meetingWords(last, () => 'Logan', false, { when: 'Week 40', pair: ['B', 'A'], nights: [] })).toBe('Week 40 · Logan won dirty.');
 });

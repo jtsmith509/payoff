@@ -65,7 +65,8 @@ export function reasonAdds(why: IdeaWhy): boolean {
 
 /**
  * The reason, one sentence. `name` gives a wrestler's billed name, `pro` his pronouns. `escapes` is shown as evidence
- * except on Hard.
+ * except on Hard. The finish is always the one passed in: a protected star is kept from a clean loss by a DQ whatever the
+ * reason was written for (the towns playtest: "wins again, clean" under his DQ).
  */
 export function ideaReason(why: IdeaWhy, finish: BoutIdea['finish'], name: (id: string) => string, pro: (id: string) => Pronouns, level: IdeaLevel): string {
   const w = name(why.winner), l = name(why.loser), wp = pro(why.winner), lp = pro(why.loser);
@@ -77,16 +78,16 @@ export function ideaReason(why: IdeaWhy, finish: BoutIdea['finish'], name: (id: 
   if (why.manager) return `${w}'s manager hasn't agreed to a loss: ${wp.he} wins ${how}.`;
   let text: string;
   switch (why.code) {
-    case 'settle_payback': text = `${n >= 1 ? escaped : `${l} got away with it`}; ${w} finally gets ${lp.him}, clean, to end it.`; break;
-    case 'settle_best': text = `${w} is the better prospect: ${wp.he} goes over clean to end it.`; break;
-    case 'settle_upset': text = `The other payoff: ${w} goes over clean, and the feud ends ${wp.his} way.`; break;
+    case 'settle_payback': text = `${n >= 1 ? escaped : `${l} got away with it`}; ${w} finally gets ${lp.him}, ${how}, to end it.`; break;
+    case 'settle_best': text = `${w} is the better prospect: ${wp.he} goes over ${how} to end it.`; break;
+    case 'settle_upset': text = `The other payoff: ${w} goes over ${how}, and the feud ends ${wp.his} way.`; break;
     case 'build_turn': text = why.hold
       ? `${escaped}; ${w} wins by DQ, so it turns without settling before the Classic.`
       : n >= 2 ? (finish === 'clean' ? `${escaped}; a clean win makes ${w} a credible challenger.` : `${escaped}; ${w} finally wins, ${how}, and the feud turns.`) : `${w} wins ${how}: the feud turns, and ${l} has something to answer.`; break;
     case 'build_steal': text = `${l} won clean last time; ${w} steals one back ${how}.`; break;
     case 'build_protect': text = `${w} wins, but not cleanly: the feud stays unresolved and ${l} has a reason to come back.`; break;
-    case 'build_momentum': text = `${w} won last time and wins again, clean: momentum.`; break;
-    case 'over_better': text = `${w} is the better prospect, worth building with a decisive win.`; break;
+    case 'build_momentum': text = `${w} won last time and wins again, ${how}${finish === 'clean' ? ': momentum' : ''}.`; break;
+    case 'over_better': text = finish === 'clean' ? `${w} is the better prospect, worth building with a decisive win.` : `${w} is the better prospect: ${wp.he} wins ${how}.`; break;
     case 'over_protected': text = `${w} is one of the top three stars: ${wp.he} doesn't lose clean.`; break;
     case 'over_rematch': text = `${w} lost last week: ${wp.he} gets it back.`; break;
     case 'over_again': text = `${w} beat ${l} last week and does it again.`; break;

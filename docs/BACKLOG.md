@@ -50,17 +50,17 @@ Build the game once with web technology and ship it two ways: a browser version 
 
 ### 29. Settings and dependable keyboard controls (raised 2026-11-30, D132)
 
-**Status:** partly built — Settings keeps presentation switches and supports keyboard tabs (I350, Version 217). The draft gained short-window fixes (I382, Version 249) and the Books and Office gained focus fixes (I396, Version 263). Colours follow the system. Checked 2026-12-22 on Version 278.
+**Status:** partly built — Settings keeps presentation switches and supports keyboard tabs (I350, Version 217). The draft gained short-window fixes (I382, Version 249) and the Books and Office gained focus fixes (I396, Version 263). Settings also keeps text size and table spacing on this device (I437, Version 304). Colours follow the system.
 
-**Open:** Add text size, table density and a saved theme choice. Check Back, confirm and view shortcuts for consistent focus and accidental approval. Item 61 covers short windows.
+**Open:** Add a saved theme choice. Check Back, confirm and view shortcuts for consistent focus and accidental approval. Item 61 covers short windows.
 
 - Text scaling, comfortable and compact table density, and a theme setting that persists. Consistent keyboard behaviour for back, confirm and the common views, with visible focus and no accidental approval from a shortcut.
 
 ### 30. Undo for unsubmitted decisions (raised 2026-11-30, D132)
 
-**Status:** partly built — a suggested clean finish has Undo (I368, Version 235). Roster review can undo a signing or release before the Office commits it (I378, Version 245). The review shows the proposed averages too (I380, Version 247). Checked 2026-12-22 on Version 278.
+**Status:** built. Suggested finishes and roster moves have Undo (I368, I378). Q39 (I436, Version 303) covers the last ten card edits across both cards, including a fill. I441 (Version 308) puts the pending changes and the staff’s remaining work beside Run week.
 
-**Open:** Let the player undo a replaced pairing or a booker fill in one step, preserving earlier edits. Show the complete pending changes together before approval (D132).
+**Open:** None.
 
 - "Undo last edit" while drafting (a replaced matchup, a wrong release, a booker fill), and a clear view of what approval will commit.
 
@@ -95,13 +95,15 @@ The designer's review of 0.41.0: make This Week and Cards read like the Books. S
 
 ### 55. Close the small gaps (raised 2026-12-05, D181)
 
-**Status:** partly built — release 1 is built (I250); releases 2 and 3 remain (I264 has since made saves say where they resume) · D181, `docs/FINISH-PLAN.md`
+**Status:** built · D181, I250, I264, I444 · `docs/FINISH-PLAN.md`
+
+**Open:** None for this page work. The frequency of the separate D179 letter is under study in Q46.
 
 A playtest of 0.41.0: close the places a player wonders what just happened, whether it saved, or what to do next. Three releases: links that land where you meant and buttons that say what they commit (Open bout, the shortlist's Lay it out, contract links, one feud-timing vocabulary, the commit lines); saves you can see, kept place and a keyboard booking; staff notes with a point of view, the last result beside the next booking, quiet screens. Planned in `docs/FINISH-PLAN.md`.
 
 - **Release 1: built (I250).** Open bout opens a bout record, Lay it out to the Classic, contract links open the file, one feud-timing vocabulary, the commit lines beside their buttons.
-- **Release 2:** saves you can see, the kept place (with the bout record from the Books' week report), a keyboard booking.
-- **Release 3:** staff notes, the last result beside the next booking, quiet screens.
+- **Release 2 built (I444).** Confirmed week and place, resume details and file actions, Roster and Books positions and a whole card by keyboard.
+- **Release 3 built (I444).** Existing staff notes lead with the call or figure, rematches show the recorded nights and quiet screens say when to look again.
 
 ### 56. Feuds that develop, and what the engine can see (raised 2026-12-05, D182)
 
@@ -166,7 +168,7 @@ A playtest of Wrestling on Channel 6 (0.45.0): put the answers beside the decisi
 
 **Status:** built. I263 compacted the Cards bar. I382 kept the draft clear of the live totals. I420 checks focus in both directions at 640 × 360, gives Play ahead one scrolling sheet, adds Jump to card actions and pins the name at each pay figure in the narrow Roster’s Compare table. The phone’s Rows view already opens the talent file. See D190 and item 69.
 
-**Open:** None for keyboard play. Text size, table density and a saved theme remain with item 29.
+**Open:** None for keyboard play. A saved theme remains with item 29.
 
 - **Sticky bars that never cover focus (first):** at 640×360 the results headline sits under the Continue panel, the booking bar takes 176 of 360 pixels, and Edit buttons take focus behind the top navigation. One compact row for the primary action, the secondary actions out of the sticky area, and every focused control scrolled clear of both bars (a browser check that tabs through each screen at 640×360 and asserts it).
 - **Play ahead in a short window:** a dialog or full-width sheet when the window is short, with one scroll area and the confirmation in view.
@@ -370,9 +372,9 @@ The outside Polish Audit of 2026-12-15 (7.4/10) asks for a development cycle of 
 
 **Release 3, the Books on phones, is done** (I361, Version 228): a jump row pinned under the top bar on a phone, the occupancy and TV ledgers as long lists (sort, town or station, latest 10, Show all), and every Books table fitting from 320 px.
 
-**Status:** partly built. Version 249 (I382) puts the first complete wrestler above the running totals on entry to the draft, down to 320 × 568. How contracts work holds the full breakdown. See 61 and 116.
+**Status:** built through Version 310 (I443). I382 fixed draft entry, I437 set the type scale and spacing, and I443 grouped the Feuds controls on phones, separated Contracts figures, reviewed headings and filters, kept Back visible and folded close crowd comparisons.
 
-**Open:** Give Active feuds a phone table with the sorts and filters in the audit. Set the type scale, split and rename the Contracts columns, proofread labels and check the position of Back in Night-by-night. Fold away near-equal forecasts and give the plain sentence only where the figures support it.
+**Open:** None for these tables. See 61 and 116 for the remaining design work.
 
 ### 98. Promotion Mode: an eight-season career from 1952 (raised 2026-12-17)
 
@@ -435,9 +437,9 @@ The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game s
 
 ### 111. A Circuit worth revisiting (raised 2026-12-18)
 
-**Status:** Millbrook Armory approved as the visual reference under 101. The owner wants more pictures, local writing and memorabilia for each stop. The five booking sheets already have venue details and house records. See 41, 44, 53, 99 and 100.
+**Status:** Millbrook Armory approved as the visual reference under 101. The owner wants more pictures, local writing and memorabilia for each stop. Version 312 (I445) adds a [painted street for each stop](../design/five-streets/README.md) above the hall on the booking sheet. The practical details stay on the first phone screen. See 41, 44, 53, 99 and 100.
 
-**Open:** Give each stop a distinctive street scene, interior, local voices and a reason to remember the building. Keep practical booking details near the top. Try an illustrated route and a scrapbook of tickets, bills, clippings and gate tallies drawn from shows the promotion actually ran. Start with Millbrook Armory under 101.
+**Open:** Give each stop its own interior, local voices and memorabilia. Try an illustrated route and a scrapbook of tickets, bills, clippings and gate tallies drawn from shows the promotion actually ran. Start with Millbrook Armory under 101.
 
 ### 113. A short opening sequence (raised 2026-12-18)
 
@@ -1303,6 +1305,8 @@ Where each feature stands at Version 268:
 
 **Five halls and the big night** (Version 288, I421). [Q14](../design/five-halls/README.md) replaced the five flat hall views, both seasons of New Game’s small hall, the harbor studies and the marquee close-up. Home’s big show uses an inked arena with an empty ring. The two little wrestlers are gone from the fallback too. The small venue icons on results come after the results page is redesigned (130).
 
+[Q59](queue/Q59-last-of-the-old-art.md) makes the list and replaces the worst eight.
+
 The opening, match, title and New Game notes above remain for review. List every picture the game shows with its style (painted, inked, or earlier flat art) and mark which need replacing under D238. Count the road and its December variant as painted. See 92, 101, 110, 112 and 113.
 
 ### 126. Heads that match the bodies in the match pictures (raised 2026-12-22)
@@ -1338,7 +1342,7 @@ The owner asked how much the two wrestlers' styles and numbers affect their heat
 
 ### 129. Writing that repeats, falls flat or reads oddly (raised 2026-12-23)
 
-**Status:** the line-picking fix shipped in [Q9](queue/Q9-no-repeats.md) (Version 283, I416). The 60 new pools had no premature style repeats. The lists still share sentences, and 65% of wrestlers share at least one program line. The owner chose Gemini from the blind trial on 2026-12-23. [Its twenty pieces](writing/SET-1.txt) are kept, and two briefs ask for the rest: [sixty bios](writing/FULL-BIOS-BRIEF.md) and [eighty Courier stories](writing/FULL-COURIER-BRIEF.md).
+**Status:** the line-picking fix shipped in [Q9](queue/Q9-no-repeats.md) (Version 283, I416). The 60 new pools had no premature style repeats. The lists still share sentences, and 65% of wrestlers share at least one program line. The owner chose Gemini from the blind trial on 2026-12-23. [Its twenty pieces](writing/SET-1.txt) are kept, and two briefs ask for the rest: [sixty bios](writing/FULL-BIOS-BRIEF.md) and [eighty Courier stories](writing/FULL-COURIER-BRIEF.md). Q33 (Version 300, I433) rests a column for 52 weeks and varies the monthly Saturday advice with the last house and rating.
 
 The owner's playtest: "it is clear that we need a lot of help writing. Our stories are repetitive, and some are bland, and some are weird." Wrestler bios repeat too.
 
@@ -1353,7 +1357,7 @@ The owner's playtest: "it is clear that we need a lot of help writing. Our stori
 
 **So far** (2026-12-23): edited and kept are all [sixty bios](writing/BIOS.txt), [eighty stories](writing/COURIER.txt), and [the five halls' pages and twenty new trades](writing/HALLS-AND-TRADES.txt). The owner flagged the halls' pages, and [the character study](CHARACTER-DISTANCE-REPORT.md) says the trades would halve the near-twins. [Q17](queue/Q17-new-writing.md) put all of it in the game (Version 291, I424).
 
-**Open:** later voices for the paper are in 117 (Reviews 32 and 40).
+**Open:** later voices for the paper are in 117 (Reviews 32 and 40). Q33 keeps the same story list.
 
 ### 130. A results page you can act on (raised 2026-12-23)
 
@@ -1480,7 +1484,9 @@ The owner, on the Card tab after both cards are approved: "I'm not sure what we 
 
 ### 138. Then and now, on more pages (raised 2026-12-23)
 
-**Status:** raised. A list to design from.
+**Status:** partly built. Version 310 (I443) aligns the numeric averages and changes to one decimal on every roster comparison. [Q54](queue/Q54-then-and-now.md) takes the first two rows below, towns and wrestlers. [Q59](queue/Q59-last-of-the-old-art.md) replaces the masked face (101).
+
+**Open:** The other comparisons below remain design suggestions.
 
 The owner, on the roster's averages (Opening, Current, Change): "This Opening and Current comparison is great, and I'd like to find ways to incorporate the ideas elsewhere as appropriate."
 
@@ -1498,11 +1504,13 @@ The owner, on the roster's averages (Opening, Current, Change): "This Opening an
 
 **Where it wouldn't:** pages where the player is choosing, such as Matchups. There, 135's "what it should do" is the better tool.
 
-**Small fixes on the page the owner likes:** a whole number drops its decimal ("55" under "54.8", "+3" beside "+48.2"), so the columns don't line up. A masked free agent (The Iron Challenger) still has the old drawn face, which is one for 101's list of old art.
+**Small fixes on the page the owner likes:** I443 keeps the decimal on whole numbers ("55.0" under "54.8", "+3.0" beside "+48.2"). A masked free agent (The Iron Challenger) still has the old drawn face, which is one for 101's list of old art.
 
 ### 139. A living talent market, and a share of the gate you set (raised 2026-12-23)
 
-**Status:** the owner picked the living market on 2026-12-23. They approved [the design](superpowers/specs/2026-12-23-talent-market-design.md) the same day. Release 1, the market and names that draw, has [a plan](superpowers/plans/2026-12-23-living-market.md) as Version 295, queued as [Q24](queue/Q24-living-market.md) and [Q25](queue/Q25-living-market-page.md). Release 2, the share of the gate, is Version 296 and gets its own. It takes over the wider market in 88.
+**Status:** release 1 is built for Version 295, pending review (I428, [Q24](queue/Q24-living-market.md) and [Q25](queue/Q25-living-market-page.md)). New Promotion Mode careers have a living market and names that draw. [Measurements](MARKET-REPORT.md) and [the page report](queue/reports/Q25.md) cover the owner's [approved design](superpowers/specs/2026-12-23-talent-market-design.md). This item takes over the wider market in 88.
+
+**Open:** release 2 lets the player set the wrestlers' share of the gate. [Q50](queue/Q50-gate-share.md) and [Q51](queue/Q51-gate-share-page.md) follow [the Version 296 plan](superpowers/plans/2026-12-23-gate-share.md) once release 1 is in.
 
 **What the owner asked for**
 - Hiring and firing from day 1.
@@ -1510,7 +1518,7 @@ The owner, on the roster's averages (Opening, Current, Change): "This Opening an
 - New wrestlers coming in, "especially to experience booms and busts".
 - "The primary budget constraint needs to be a percentage of the gate allocated to wrestlers." That share is a hard cap on the points you can promise. Guarantees then have to be balanced against costs, revenue and margin.
 
-**What happens today** (100 worlds, two years, the computer running the office; economy 1, whose pool rules are the same)
+**Before release 1** (100 worlds, two years, the computer running the office; economy 1, whose pool rules are the same)
 - The pool opens with the 14 wrestlers nobody drafted. They leave between weeks 6 and 16, best first (`DRAFT.LEAVE_FROM`, `LEAVE_TO`).
 - After that, newcomers arrive at 0.4 a week and stay eight weeks (`ARRIVAL_SCHOOL_RATE`, `ARRIVAL_OTHER_RATE`, `UNSIGNED_WEEKS`). All of them are beginners with no Star Power.
 
@@ -1548,7 +1556,7 @@ The owner, on the roster's averages (Opening, Current, Change): "This Opening an
 
 ### 140. Ring, Talk and Look, and clear types of wrestler (raised 2026-12-23)
 
-**Status:** raised and measured. The design comes next, for the owner to approve.
+**Status:** raised and measured twice. [Q35](RING-TALK-LOOK-REPORT.md) tried the owner's version: workers won 25 of 60 territories, mixed rosters 16, talkers 12, two stars 6, and giants and idols 1. [Q47](RING-TALK-LOOK-REPORT.md#q47--can-the-booker-make-giants-and-idols-win) gave the booker the new way of ranking pairs and that alone changed nothing (3 wins of 60). Counting Look at the gate gave giants and idols 12 and cut the workers’ lead from $34,996 to $5,806. None of 200 real drafts held all six types. [Q57](queue/Q57-six-types.md) tries a more varied draft. The design comes next, for the owner to approve.
 
 **How the owner thinks about them**
 - Ring mainly drives the match (star rating). Talk drives heat (letter grade). Look can enhance both: "a high Ring score with a good Look will also put on matches with better heat".
@@ -1710,7 +1718,7 @@ The main event is the best match on 71% of nights, so the card's order rarely su
 
 ### 145. The same game in every browser (raised 2026-12-23, from Q18)
 
-**Status:** the fix is queued as [Q26](queue/Q26-draft-check.md) for Version 297.
+**Status:** shipped in Version 297 (I430, [Q26](queue/Q26-draft-check.md)).
 
 [Q18](SAME-EVERYWHERE-REPORT.md) played 40 territories on a Mac in four ways and compared them with Linux. Every winner, crowd, star rating and bank balance matched for a year. The last digit of some hidden numbers doesn't, and one safety check reads that digit. A save moved between browsers can be refused a rebuild for no real reason.
 
@@ -1730,7 +1738,7 @@ In WebKit, the engine behind Safari and every iPhone browser, **Play ahead** in 
 
 ### 148. One trick beats the booker (raised 2026-12-23, from Q28)
 
-**Status:** found and measured. [Q34](queue/Q34-stop-the-trick.md) is measuring the smallest changes that stop it. The owner then chooses.
+**Status:** open. [Q34](STOP-THE-TRICK-REPORT.md) tried three small rules in 60 new territories, and none stopped it: draws still won 47 to 53, disqualifications 53 or 54, and never settling 49 to 54. Today's rules stay for now. [Q49](STOP-THE-TRICK-REPORT.md#part-two--where-does-a-trick-stop-paying) tried rules about a run of the same finish. The best pair cut what draws add from $47,045 to $17,543 and disqualifications from $27,536 to $9,834. Never settling still won 45 of 47 and kept $69,659, so today’s rules stay. [Q58](queue/Q58-what-settling-costs.md) asks the other question: what does a player lose by settling? The owner then chooses.
 
 [Q28](ONE-TRICK-REPORT.md) had the computer follow one rule blindly for three years in 60 territories. Three rules beat the booker nearly every time:
 
@@ -1746,7 +1754,7 @@ The game asks the player to read the night (123, step 5). These three make readi
 
 ### 149. What five years wore out (raised 2026-12-23, from Q30)
 
-**Status:** eight problems are queued as [Q33](queue/Q33-year-five-fixes.md) for Version 300. The rest is for design.
+**Status:** partly built — the eight problems in [Q33](queue/Q33-year-five-fixes.md) shipped in Version 300 (I433). The rest is for design.
 
 [Q30](YEAR-FIVE-REPORT.md) played one career to the end of 1956. The belt, the vacancies and returning wrestlers kept it alive. What wore out:
 
@@ -1774,6 +1782,46 @@ The owner: "We need a better 'onboarding' experience. Right now, the player draf
 - *What it replaces.* The note from the booker and the first-week guide say some of this now.
 - *Written storylines.* They have fixed towns and rosters, so they may need a shorter one.
 - *Room for later.* Rivals and different maps (131) and types of wrestler (140) would join the same introduction.
+
+### 151. Three lines the towns playtest caught (raised 2026-12-23, from Q36)
+
+**Status:** shipped in Version 307 (I440).
+
+[The towns playtest](queue/reports/Q36.md) asked to hold towns with tastes for two false claims. The towns had shipped a few minutes earlier, so the fix follows as its own version.
+
+- **Port Quinlan's crowd.** Monday's crowd is compared with the last Monday show, because Saturdays draw differently. After a big Saturday the page still called that Monday the "last visit". It now says "since the last Monday show".
+- **A disqualification called clean.** When the booker protects a star from a clean loss he books a DQ, but his reason still said "clean". Every reason now says the finish he booked.
+- **Two winners that read as one piece of advice.** In a week with a Saturday card, his line about the town you're winning over now starts "On the road" or "On Saturday".
+
+**Left alone:** the feuds that ended early in week 17 of two careers. The page warned first, and the player took the warning.
+
+### 152. A plan could book a finish the match doesn't allow (raised 2026-12-23, from the Version 299 playtest)
+
+**Status:** shipped in Version 313 (I446).
+
+In [the playtest](queue/reports/play-299.md), a feud plan called for a disqualification in a week when the booker had made Saturday's main event a no-disqualification match. The show couldn't run, and "Book it as scripted" put the forbidden finish back.
+
+- **The plan wins.** The plan is the player's choice and the rule was the booker's, so the rule comes off. The main event's call says so before it's locked, and so does the line beside "Book it as scripted".
+- **The other one-click fixes had the same gap.** "Make it the blowoff" and "Give them the clean win" could leave a two-out-of-three-falls match with a drawn score. Swapping a feud into the main event left each match's rule behind. All of them now leave a card that can run.
+
+**Left alone:** a plan's week doesn't stop the booker from ending the feud early. The call offers "Keep it going", and the plan warns.
+
+### 153. The plan said December, the card said November (raised 2026-12-23, from the Version 313 playtest)
+
+**Status:** the two High findings below are fixed in Version 314 (I447). The quiet weeks stay open under 123 and 133.
+
+[The playtest](queue/reports/play-313.md) finished three careers on Version 313. The planned disqualification now runs (152). Two High problems came up twice each:
+
+- **Book it as scripted** said the December plan was on track, then put the end of the feud on the November card. The warning at approval asked for the winner and finish already chosen. **Keep it going** cleared it.
+- After Channel 6 ended in September, Load Game said "Classic finished".
+
+It also found stretches of three to five weeks with little to decide: 13–16 and 26–29 in Promotion Mode, 48–50 in Road to December, 31–33 and 35–37 on Channel 6. The TV offers (133) should help the last. See 123 for the rest.
+
+### 154. How long a week takes (raised 2026-12-23)
+
+**Status:** queued as a study, [Q56](queue/Q56-where-a-week-goes.md).
+
+The living market adds 16 to 19% to a week, just over its limit, and the TV offers and the share of the gate come next. Before trimming rules, find out if the same results can be worked out faster.
 
 ## Long term
 
@@ -2159,7 +2207,7 @@ Five slices: feud premises (Cut Him Down to Size, Last Word, The Old Guard); TV 
 
 **Status:** partly built — slice 1 (the check and the envelope, I248) is built; slices 2–5 remain · D179, `docs/PAPER-PLAN.md`
 
-One wrestling night from both sides of the curtain: the payoff check and pay envelope, the office's memo, the booker's marked-up card, a ticket for every town, feud clippings in the scrapbook. Planned in `docs/PAPER-PLAN.md`. Slice 1 (the check and the envelope) is built (I248); slice 2 (the bookkeeper's memo, only when a rule fires) is next, after a harness counts how often each rule fires over a season.
+One wrestling night from both sides of the curtain: the payoff check and pay envelope, the office's memo, the booker's marked-up card, a ticket for every town, feud clippings in the scrapbook. Planned in `docs/PAPER-PLAN.md`. Slice 1 (the check and the envelope) is built (I248); slice 2 (the bookkeeper's memo, only when a rule fires) is next. [Q46](MEMO-REPORT.md) counted: a gate short of payoffs and rent first, then a hall under a third full after two poor visits, gives 15.6 memos a year. [Q53](queue/Q53-bookkeepers-memo.md) builds it.
 
 ### 64. Signature moves (raised 2026-12-06, D196)
 

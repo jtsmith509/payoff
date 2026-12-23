@@ -67,6 +67,31 @@ describe('the reasons that name both wrestlers (the women\'s division)', () => {
   });
 });
 
+describe('a reason says the finish he booked', () => {
+  // A protected star is kept from a clean loss by a DQ, whatever the reason was written for (the towns playtest).
+  const CODES: IdeaWhy['code'][] = ['settle_payback', 'settle_best', 'settle_upset', 'build_turn', 'build_steal', 'build_protect', 'build_momentum', 'over_better', 'over_protected', 'over_rematch', 'over_again', 'over_upset'];
+  it('never calls a dirty finish or a DQ clean', () => {
+    for (const code of CODES) for (const finish of ['dq', 'dirty'] as const) for (const escapes of [0, 1, 2]) {
+      const said = ideaReason(why({ code, ...(escapes ? { escapes } : {}) }), finish, name, () => HE, 'easy').replace('won clean last time', '').replace('doesn\'t lose clean', '');
+      expect(said, `${code} by ${finish}`).not.toMatch(/\bclean\b|decisive/);
+    }
+  });
+  it('says a second win in a row the way it comes', () => {
+    const again = (finish: BoutIdea['finish']) => ideaReason(why({ code: 'build_momentum' }), finish, name, () => HE, 'easy');
+    expect(again('clean')).toBe('The Midnight Condor won last time and wins again, clean: momentum.');
+    expect(again('dq')).toBe('The Midnight Condor won last time and wins again, by DQ.');
+    expect(again('dirty')).toBe('The Midnight Condor won last time and wins again, with a dirty finish.');
+  });
+  it('ends a feud the way it was booked', () => {
+    const says = (code: IdeaWhy['code'], finish: BoutIdea['finish']) => ideaReason(why({ code, escapes: 1 }), finish, name, () => HE, 'hard');
+    expect(says('settle_payback', 'clean')).toBe('Sid Tully keeps slipping away; The Midnight Condor finally gets him, clean, to end it.');
+    expect(says('settle_payback', 'dq')).toBe('Sid Tully keeps slipping away; The Midnight Condor finally gets him, by DQ, to end it.');
+    expect(says('settle_best', 'dq')).toBe('The Midnight Condor is the better prospect: he goes over by DQ to end it.');
+    expect(says('settle_upset', 'dq')).toBe('The other payoff: The Midnight Condor goes over by DQ, and the feud ends his way.');
+    expect(says('over_better', 'dq')).toBe('The Midnight Condor is the better prospect: he wins by DQ.');
+  });
+});
+
 it('keeps the pitch, winner and finish together across 200 cards on every difficulty', () => {
   const c = loadPinnedConstants();
   let cards = 0, wrong = 0, draws = 0;

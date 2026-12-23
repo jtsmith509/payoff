@@ -33,16 +33,16 @@ export const TALENT_VIEWS: ReadonlyArray<{ id: TalentView; label: string }> = [
 export const VIEW_COLUMNS: Readonly<Record<TalentView, readonly string[] | null>> = {
   booking: ['style', 'star', 'feud', 'slot', 'grade'],
   scouting: ['age', 'ring', 'talk', 'look', 'pot', 'prog'],
-  contracts: ['deal', 'pay', 'short'],
+  contracts: ['deal', 'points', 'ends', 'pay', 'short'],
   performance: ['record', 'star', 'face', 'heel'],
   all: null,
 };
 
 /** The free agents' columns: only these views are offered for them. */
 export const FREE_VIEW_COLUMNS: Readonly<Partial<Record<TalentView, readonly string[] | null>>> = {
-  booking: ['style', 'star', 'ask'],
+  booking: ['style', 'star', 'ask', 'points'],
   scouting: ['age', 'ring', 'talk', 'look', 'pot', 'prog'],
-  contracts: ['ask', 'charge'],
+  contracts: ['ask', 'points', 'charge'],
   all: null,
 };
 

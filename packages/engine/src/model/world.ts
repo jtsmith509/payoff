@@ -20,7 +20,7 @@ export type CareerFeature = 'championships' | 'succession' | 'touring' | 'flagsh
 /** The standalone story that offers a locked feature, and the weeks (absolute) it's told in. */
 export interface StoryWindow { readonly story: 'first-champion'; readonly feature: 'championships'; readonly introduction: number; readonly beats: readonly { readonly key: 'announce' | 'crown' | 'defend'; readonly week: number }[] }
 /** The career record: the mode, the features earned, the last turn and the story window. (Not `Opening`: `withOpening` is the hall cash.) */
-export interface CareerOpening { readonly mode: 'promotion-1952-v1'; readonly openingPay?: 'trade-v1'; readonly features: readonly CareerFeature[]; readonly lastTurn: 416; readonly window: StoryWindow }
+export interface CareerOpening { readonly draw?: 'names-v1'; readonly market?: 'living-v1'; readonly mode: 'promotion-1952-v1'; readonly openingPay?: 'trade-v1'; readonly features: readonly CareerFeature[]; readonly lastTurn: 416; readonly window: StoryWindow }
 
 /**
  * The world state (brief §5). Grows with each build step; character traits,
@@ -52,6 +52,7 @@ export interface World {
    * maps stay small (copying a large object every week dominated the tick) [override O75].
    */
   readonly pastProspects: readonly PastProspect[];
+  readonly outside?: import('../sim/market').OutsideMarket;
   /** Unsigned prospects available to sign (spec §9; arrivals from step 10). */
   readonly talentPool: readonly PoolEntry[];
   /** Persistent estimate errors per (observer, target, attribute) (spec §1.6). */

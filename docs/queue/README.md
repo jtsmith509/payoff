@@ -12,19 +12,16 @@ Each lane works from the top.
 
 | Job | Lane | Branch | Version · decision · browser checks |
 |---|---|---|---|
-| [Q24 · The living market: the engine](Q24-living-market.md) | Build | `queue/q24-living-market` | 295 (part 1) · I428 · none |
-| [Q26 · A draft that's the same on every machine](Q26-draft-check.md) | Build | `queue/q26-draft-check` | 297 · I430 · 990–999 |
-| [Q33 · What five years wore out](Q33-year-five-fixes.md) | Build | `queue/q33-year-five-fixes` | 300 · I433 · 1020–1029 |
-| [Q37 · Make room in the page](Q37-page-room.md) | Build | `queue/q37-page-room` | 301 · I434 · 1030–1039 |
-| [Q39 · Undo the last change to a card](Q39-undo-last-edit.md) | Build | `queue/q39-undo-last-edit` | 303 · I436 · 1050–1059 |
-| [Q38 · Split the page file, part 2](Q38-split-page-2.md) | Build | `queue/q38-split-page-2` | 302 · I435 · 1040–1049 |
-| [Q40 · Bigger text and roomier tables](Q40-text-size.md) | Build | `queue/q40-text-size` | 304 · I437 · 1060–1069 |
-| [Q36 · Play towns with tastes](Q36-play-towns.md) | Test | `queue/q36-play-towns` | None |
-| [Q34 · Stop one trick from winning](Q34-stop-the-trick.md) | Test | `queue/q34-stop-the-trick` | None |
-| [Q35 · Ring for the match, Talk for the heat, Look for both](Q35-ring-talk-look.md) | Test | `queue/q35-ring-talk-look` | None |
+| [Q25 · The living market: the page](Q25-living-market-page.md) | Build | `queue/q25-living-market-page` | 295 (part 2) · I428 · 970–979 |
+| [Q52 · A payoff stays on its date](Q52-payoff-stays-on-its-date.md) | Build | `queue/q52-payoff-stays-on-its-date` | 314 · I447 · 1170–1179 |
+| [Q43 · Split the page file, part 3](Q43-split-page-3.md) | Build | `queue/q43-split-page-3` | 309 · I442 · 1120–1129 |
+| [Q53 · A memo from the bookkeeper](Q53-bookkeepers-memo.md) | Build | `queue/q53-bookkeepers-memo` | 315 · I448 · 1180–1189 |
+| [Q54 · Then and now, for towns and wrestlers](Q54-then-and-now.md) | Build | `queue/q54-then-and-now` | 316 · I449 · 1190–1199 |
+| [Q58 · What does settling a feud cost?](Q58-what-settling-costs.md) | Test | `queue/q58-what-settling-costs` | None |
+| [Q57 · Six clear types in every draft](Q57-six-types.md) | Test | `queue/q57-six-types` | None |
+| [Q56 · Where does a week's time go?](Q56-where-a-week-goes.md) | Test | `queue/q56-where-a-week-goes` | None |
 | [Q41 · One inked body for each build](Q41-inked-bodies.md) | Art | `queue/q41-inked-bodies` | 305 · I438 · 1070–1079 |
-
-**Not open yet.** [Q25 · The living market: the page](Q25-living-market-page.md) follows Q24 in the Build lane. The release owner adds its row after checking Q24's numbers. Don't take it before then.
+| [Q59 · The last of the old art](Q59-last-of-the-old-art.md) | Art | `queue/q59-last-of-the-old-art` | 317 · I450 · 1200–1209 |
 
 **Standing job, Test lane.** With nothing else free, play the newest release once in the way [Q5](Q5-play-careers.md) describes, on the branch `queue/play-NNN` (NNN is the version). Skip it if that branch exists. The other lanes have no standing job.
 

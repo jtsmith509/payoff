@@ -1,5 +1,5 @@
 /** The civil calendar lives in @payoff/media (the mail dates by it too); the page keeps this path. */
-import { dateLong } from '@payoff/media/civil';
+import { dateLong, dateFull, dayName, nightDate } from '@payoff/media/civil';
 
 export * from '@payoff/media/civil';
 
@@ -11,3 +11,13 @@ export const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'Jun
  * UTC midnights and read in UTC; a real moment read that way is a day late on an evening west of Greenwich (F6).
  */
 export const dateLongLocal = (at: number): string => { const d = new Date(at); return dateLong(new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()))); };
+
+/** The incident key names the original show, even if a finding crossed into a new year. */
+export function incidentNight(id: string): string {
+  const match = /^W(\d+)-(Mon|Tue|Wed|Thu|Fri|Sat)\//.exec(id);
+  if (!match) return '';
+  const d = nightDate(Number(match[1]), match[2] as Parameters<typeof nightDate>[1]);
+  return dayName(d) + ', ' + dateFull(d).replace(/, \d{4}$/, '');
+}
+
+export const cardsBefore = (n: number) => n <= 0 ? 'This week' : n + (n === 1 ? ' card' : ' cards') + ' to book before it';

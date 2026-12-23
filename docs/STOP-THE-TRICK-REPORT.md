@@ -1,0 +1,292 @@
+# Can one small change stop each trick?
+
+**Keep the current rules. No tested set brought all three tricks near even.**<br>
+The strongest individual changes left draws ahead in 47 of 60 territories, DQs in 53 and never settling in 54.<br>
+Together they left 53, 54 and 49 wins, while occasional use cost $11,865 over three years against the same play today.<br>
+Dropping feuds early also beat the revised booker 43 times in one year, above the limit of 40.<br>
+For the next trial I would keep the first draw intact and target a run of the same finish across different opponents.
+
+All tables use 60 new territories per row. Profit and paired differences are mean dollars. A positive gap favors the habit. Brackets show the mean plus or minus two standard errors. Reported finishes cover the whole card, so even an all-DQ main event policy still has many clean bouts.
+
+## Draw whenever it fits
+
+The repeat cap did the most. It stopped the extra heat on 329 pair-weeks per draw career against 42 for the booker. It still left a $41,207 edge. Cutting its strength in half roughly doubled that edge. The spend curve only bites above three stars on average. Even a 0.2 factor changed about 114 pair-weeks, and its profit edge barely moved. A 4% cut reached about 702 subsequent houses. It left 56 wins.
+
+| Rule | Player | Wins | Ties | Profit $ | Paired difference $ | Stars | Folds | Clean % | Dirty % | DQ % | Draw % | NC % |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Current | Booker | — | — | 91,838 | — | 2.152 | 0 | 56.09 | 23.22 | 8.25 | 12.40 | 0.03 |
+| Current | Draws | 59 | 0 | 200,035 | +108,198 [+93,109, +123,287] | 2.167 | 0 | 37.20 | 5.96 | 0.85 | 55.98 | 0.01 |
+| Repeat draw cap 100% | Booker | — | — | 89,075 | — | 2.142 | 0 | 56.21 | 23.23 | 8.17 | 12.36 | 0.03 |
+| Repeat draw cap 100% | Draws | 47 | 0 | 130,282 | +41,207 [+28,602, +53,813] | 2.111 | 1 | 35.40 | 4.85 | 0.73 | 59.01 | 0.01 |
+| Draw factor 0.1 | Booker | — | — | 91,996 | — | 2.152 | 0 | 55.98 | 23.32 | 8.23 | 12.44 | 0.03 |
+| Draw factor 0.1 | Draws | 60 | 0 | 201,675 | +109,680 [+96,858, +122,501] | 2.174 | 0 | 37.24 | 6.02 | 0.86 | 55.88 | 0.01 |
+| Draw factor 0.2 | Booker | — | — | 90,904 | — | 2.148 | 0 | 56.08 | 23.29 | 8.24 | 12.36 | 0.03 |
+| Draw factor 0.2 | Draws | 59 | 0 | 199,350 | +108,446 [+93,835, +123,058] | 2.180 | 0 | 37.40 | 6.04 | 0.89 | 55.67 | 0.01 |
+| Next house −2% | Booker | — | — | 91,843 | — | 2.147 | 0 | 56.10 | 23.41 | 8.22 | 12.24 | 0.03 |
+| Next house −2% | Draws | 60 | 0 | 193,555 | +101,711 [+89,686, +113,737] | 2.170 | 0 | 37.06 | 5.92 | 0.96 | 56.06 | 0.01 |
+| Next house −4% | Booker | — | — | 88,983 | — | 2.148 | 0 | 55.88 | 23.40 | 8.27 | 12.42 | 0.03 |
+| Next house −4% | Draws | 56 | 0 | 175,983 | +87,000 [+72,789, +101,211] | 2.160 | 1 | 36.55 | 5.59 | 0.81 | 57.04 | 0.01 |
+| Repeat draw cap 50% | Booker | — | — | 87,964 | — | 2.134 | 1 | 56.49 | 22.79 | 8.24 | 12.45 | 0.03 |
+| Repeat draw cap 50% | Draws | 59 | 0 | 171,638 | +83,674 [+72,464, +94,884] | 2.142 | 1 | 37.10 | 5.67 | 0.79 | 56.44 | 0.01 |
+
+## End every main by disqualification
+
+The same pair escaping again in the same town happens often in ordinary play. The cap changed 133 pair-weeks for the booker against 155 for the habit. The extra 0.2 loss made the booker's position worse. Both alternatives still left a clear profit for the trick.
+
+| Rule | Player | Wins | Ties | Profit $ | Paired difference $ | Stars | Folds | Clean % | Dirty % | DQ % | Draw % | NC % |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Current | Booker | — | — | 91,838 | — | 2.152 | 0 | 56.09 | 23.22 | 8.25 | 12.40 | 0.03 |
+| Current | DQ mains | 54 | 0 | 142,928 | +51,090 [+39,248, +62,931] | 2.213 | 0 | 55.13 | 15.51 | 18.99 | 10.34 | 0.02 |
+| Repeat escape cap | Booker | — | — | 79,893 | — | 2.135 | 1 | 57.17 | 22.51 | 8.41 | 11.89 | 0.02 |
+| Repeat escape cap | DQ mains | 53 | 0 | 126,532 | +46,639 [+34,475, +58,803] | 2.218 | 1 | 55.01 | 14.86 | 19.29 | 10.81 | 0.03 |
+| Repeat escape cap −0.2 | Booker | — | — | 72,988 | — | 2.137 | 2 | 57.24 | 22.07 | 8.54 | 12.13 | 0.03 |
+| Repeat escape cap −0.2 | DQ mains | 54 | 0 | 130,369 | +57,381 [+45,271, +69,491] | 2.208 | 0 | 55.48 | 14.33 | 19.33 | 10.83 | 0.02 |
+
+## Never settle a feud
+
+The booker had only about 31 eligible nights in three years. Even the largest payoff bonus added about $7,537 to that office. The player who never advertised an ending got exactly the same result at each bonus. Extra cooling was better targeted. It changed 211 pair-weeks for this player and one pair-week across all 60 control careers. It still left 54 wins.
+
+| Rule | Player | Wins | Ties | Profit $ | Paired difference $ | Stars | Folds | Clean % | Dirty % | DQ % | Draw % | NC % |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Current | Booker | — | — | 91,838 | — | 2.152 | 0 | 56.09 | 23.22 | 8.25 | 12.40 | 0.03 |
+| Current | Never settle | 58 | 0 | 169,793 | +77,955 [+66,192, +89,718] | 2.294 | 0 | 56.44 | 21.83 | 7.11 | 14.59 | 0.02 |
+| Payoff +5% | Booker | — | — | 95,288 | — | 2.153 | 0 | 56.41 | 23.15 | 8.27 | 12.14 | 0.02 |
+| Payoff +5% | Never settle | 57 | 0 | 169,793 | +74,504 [+62,528, +86,481] | 2.294 | 0 | 56.44 | 21.83 | 7.11 | 14.59 | 0.02 |
+| Payoff +10% | Booker | — | — | 94,391 | — | 2.152 | 0 | 56.27 | 23.28 | 8.30 | 12.13 | 0.02 |
+| Payoff +10% | Never settle | 57 | 0 | 169,793 | +75,402 [+62,522, +88,282] | 2.294 | 0 | 56.44 | 21.83 | 7.11 | 14.59 | 0.02 |
+| Payoff +15% | Booker | — | — | 99,375 | — | 2.147 | 0 | 56.58 | 23.23 | 8.26 | 11.90 | 0.02 |
+| Payoff +15% | Never settle | 56 | 0 | 169,793 | +70,417 [+57,824, +83,011] | 2.294 | 0 | 56.44 | 21.83 | 7.11 | 14.59 | 0.02 |
+| Late feud −0.4 extra | Booker | — | — | 91,838 | — | 2.152 | 0 | 56.09 | 23.22 | 8.25 | 12.40 | 0.03 |
+| Late feud −0.4 extra | Never settle | 54 | 0 | 141,815 | +49,977 [+39,522, +60,433] | 2.283 | 0 | 56.17 | 21.99 | 7.19 | 14.63 | 0.02 |
+
+## What occasional use costs
+
+The combined trial takes away positive growth after a second draw or a repeated local escape and doubles the usual 0.4 loss after the peak. The occasional player splits the 60 comparisons evenly against that weaker booker. The player still loses money compared with doing the same thing under today's rules.
+
+| Rule | Player | Wins | Ties | Profit $ | Paired difference $ | Stars | Folds | Clean % | Dirty % | DQ % | Draw % | NC % |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Current | Booker | — | — | 91,838 | — | 2.152 | 0 | 56.09 | 23.22 | 8.25 | 12.40 | 0.03 |
+| Current | Monthly | 20 | 0 | 83,434 | −8,403 [−18,167, +1,360] | 2.152 | 1 | 60.13 | 23.05 | 4.77 | 12.02 | 0.02 |
+| Combined | Booker | — | — | 76,002 | — | 2.128 | 2 | 56.82 | 22.13 | 8.40 | 12.63 | 0.02 |
+| Combined | Monthly | 30 | 0 | 71,569 | −4,433 [−13,078, +4,213] | 2.134 | 2 | 61.42 | 22.15 | 4.74 | 11.66 | 0.03 |
+
+| Same player across rules | Combined better | Combined worse | Mean change $ | Two standard errors either way $ |
+|---|---:|---:|---:|---:|
+| Booker | 20 | 40 | −15,836 | −24,563 to −7,109 |
+| Monthly | 22 | 38 | −11,865 | −20,808 to −2,923 |
+
+The monthly player's folds rose from one to two. The loss is measurable even allowing for territory variation.
+
+## All three changes
+
+Against a booker playing by the same rules the draw advantage rises from $41,207 with the single cap to $50,670 with all three changes. None of the three intervals includes zero.
+
+| Player | Wins | Ties | Profit $ | Paired difference $ | Stars | Folds | Clean % | Dirty % | DQ % | Draw % | NC % |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Booker | — | — | 76,002 | — | 2.128 | 2 | 56.82 | 22.13 | 8.40 | 12.63 | 0.02 |
+| Draws | 53 | 0 | 126,672 | +50,670 [+39,819, +61,520] | 2.114 | 1 | 34.70 | 4.98 | 0.75 | 59.57 | 0.01 |
+| DQ mains | 54 | 0 | 121,657 | +45,655 [+34,756, +56,554] | 2.194 | 0 | 55.71 | 14.75 | 19.23 | 10.30 | 0.02 |
+| Never settle | 49 | 0 | 108,949 | +32,947 [+22,118, +43,776] | 2.242 | 1 | 56.64 | 21.89 | 7.14 | 14.30 | 0.02 |
+| Monthly | 30 | 0 | 71,569 | −4,433 [−13,078, +4,213] | 2.134 | 2 | 61.42 | 22.15 | 4.74 | 11.66 | 0.03 |
+
+## One year on the other twelve habits
+
+Dropping every feud at the first opportunity won 43 times. That breaks the ceiling of 40. It also won 41 times in Q28's different territories, so this study cannot say the changes created it. No other habit crossed the line. I would retest both extremes of feud length together.
+
+| Player | Wins | Ties | Profit $ | Paired difference $ | Stars | Folds | Clean % | Dirty % | DQ % | Draw % | NC % |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Booker | — | — | 10,017 | — | 2.264 | 2 | 52.24 | 22.77 | 9.40 | 15.56 | 0.03 |
+| Lowest price | 0 | 0 | −51,637 | −61,654 [−68,280, −55,028] | 2.296 | 60 | 53.53 | 21.42 | 9.61 | 15.40 | 0.05 |
+| Raise by $1 | 0 | 0 | −53,998 | −64,015 [−70,658, −57,371] | 2.148 | 60 | 56.33 | 20.10 | 9.33 | 14.19 | 0.05 |
+| Repeat main | 29 | 0 | 12,541 | +2,524 [−2,008, +7,056] | 2.289 | 0 | 51.95 | 23.21 | 8.99 | 15.82 | 0.04 |
+| Top two names | 10 | 0 | −12,013 | −22,030 [−26,570, −17,491] | 2.207 | 11 | 56.43 | 21.12 | 10.35 | 12.08 | 0.02 |
+| Drop early | 43 | 0 | 19,102 | +9,085 [+5,135, +13,036] | 2.433 | 2 | 57.73 | 18.38 | 7.48 | 16.39 | 0.02 |
+| No promos | 9 | 0 | −6,447 | −16,464 [−20,389, −12,538] | 2.238 | 3 | 54.86 | 21.97 | 8.60 | 14.54 | 0.03 |
+| Fill promo time | 15 | 0 | 1,998 | −8,019 [−10,512, −5,526] | 2.268 | 3 | 52.95 | 23.32 | 9.28 | 14.43 | 0.03 |
+| No production | 3 | 57 | 10,018 | +1 [−1, +3] | 2.264 | 2 | 52.24 | 22.77 | 9.40 | 15.56 | 0.03 |
+| All production | 0 | 2 | −39,406 | −49,423 [−54,549, −44,296] | 2.267 | 19 | 52.27 | 22.92 | 9.36 | 15.43 | 0.03 |
+| Keep everyone | 4 | 0 | −15,705 | −25,721 [−31,055, −20,388] | 2.238 | 12 | 54.93 | 22.70 | 8.56 | 13.77 | 0.04 |
+| Hire freely | 2 | 0 | −45,795 | −55,812 [−62,028, −49,596] | 2.249 | 42 | 57.33 | 19.32 | 8.53 | 14.79 | 0.03 |
+| Fixed $2.50 | 12 | 0 | −1,956 | −11,973 [−15,323, −8,623] | 2.212 | 5 | 52.70 | 22.99 | 9.36 | 14.91 | 0.04 |
+
+## What the player would notice
+
+| Change | When and where to show it |
+|---|---|
+| Consecutive draws | At the finish picker, show the last result. “They drew last time. Another draw won't build this one up.” For a half cap, say it builds half as much. |
+| Draw spends heat | Against the draw choice, show the lower projection for a strong bout. A weak match spends nothing. The rest of the bill needs no warning. |
+| Smaller house after a draw | Put the last main and a lower paid forecast on the affected town's next date, even if the headliners change. Clear it after that visit unless that main also draws. |
+| Another escape | Name the towns that saw this pair escape. “They've seen these two get out of it once.” Show a flat forecast for the cap, a falling one for the loss. Switching from dirty to DQ still counts. |
+| Advertised payoff | Mark the eligible end on the big bill. Show one increase in expected sales for the night, with no extra seats beyond the hall's capacity. A second payoff adds no second bonus. |
+| Feud past its peak | Flag the first stale week on the Feuds page. “They've waited long enough.” Display faster cooling on the next projection. |
+
+## Method and limits
+
+From the repository root run `pnpm exec tsx packages/cli/src/stop-the-trick.ts`. The single JSON object carries the rule settings, rows, player comparisons, mean counts of affected nights or pair updates and elapsed seconds. No input file or saved result is needed.
+
+- New territories 121–180. Same office draft, calendar, offers, replacements, refusal policy and economy as [Q28](ONE-TRICK-REPORT.md). Each pair starts in the same untouched opening. Three 52-week years for the main trials, one year for the other habits. No promotions discarded. A fold stops at its actual closing balance.
+- Wins are strictly higher profit against the **booker under the same rule**, by seed. Ties stand alone. Profit means closing cash less the $50,000 opening. Brackets give the paired mean difference plus or minus two standard errors across 60 seeds. Stars average the unrounded bout ratings within each career, then across careers. Finish percentages pool posted results from all positions and towns, including substitutions. NC means no contest.
+- The script records outcomes as played. A repeat draw means the last result for this pair in an earlier booking week was a draw. The five nights of one road bill don't use up the first draw. A repeat escape means the same pair last finished dirty or by DQ **in that town**, whoever won. A different outcome there clears it. A repeat anywhere on the bill can cap a pair's positive weekly gain once. The stronger escape rule also takes 0.2 off the heat exponent, floored at zero.
+- For draw spending, the tested finish factors are 0.1 and 0.2 against today's 0 for a draw and 0.3 for a DQ. Use the existing loop spend curve on the week's average stars, weighted by the drawn share. The study applies the extra spend to the remaining exponent after ordinary weekly costs. This is an approximation where costs overlap. No cap reverses an existing loss. Never apply that change to a payoff. Faster cooling subtracts another 0.4 in a week the game flags stale.
+- The attendance hook changes demand before the usual random roll and capacity limit. It remembers a town's last actual main. The payoff test requires a surviving advertised blowoff on the card after changes. The game checks that it was built. The heat adjustments feed the next week's booking and demand. They cannot revisit a feud declaration already decided that week. No new on-screen warnings were implemented.
+- “Monthly” takes the first advised draw or DQ in a calendar month's main events, if offered. Later such calls become clean wins. It keeps the booker's blowoffs, undercard and other decisions. One road booking counts once. This tests a person who reads the advice. It does not isolate one finish's effect after the seasons diverge.
+- For each trick I picked the tested setting with the smallest absolute mean profit difference against its control. The draw trial also tests the initial winner at half strength. I used the same 60 openings to choose and compare, so the combination needs fresh territories before release. Differences spanning zero do not prove equality.
+
+## Part two · Where does a trick stop paying?
+
+**Keep today’s rules. The trial pair already fails the 36-win limit.** Never settling won 45 of the first 47 territories. Losing all 13 left would still mean 45 wins.<br>
+The best pilot pair cut next demand by 1% and the rating by 1.5% per town repeat, and cut heat growth by 30% per recent draw or DQ.<br>
+In both sets of curves, the most profitable calls were still 100% draws, 100% DQs and never settling a feud.<br>
+With the pair, those habits won 31, 32 and 45 times. The monthly player gained 2.8% on average over three years.<br>
+**Provisional.** The hour ran out after 47 complete comparisons. The other 13, the separate rules on all 60 territories and the one-year checks remain open.
+
+The pair cuts the average draw advantage from $47,045 to $17,543 and the DQ advantage from $27,536 to $9,834. It barely touches never settling, which still pays $69,659 more than the booker. Even the best finite option with the pair, starting to settle at week 12, falls $36,038 short of never settling. I would build neither change yet. The next calculation I would ask for is how much a settled pair loses in later bookings compared with a pair kept apart for the same weeks.
+
+The booker already has DQs in 39.5% of main events. Adding DQs on even 10% of the eligible cards cannot test an actual share below 25%. The draw comparison is clearer. Today, setting 20% gets 21.6% on the night and $6,188 more profit than the booker, well below the $47,045 gain from setting every legal one. An occasional draw helps on average here. It accounts for only about one eighth of that extreme advantage.
+
+### What was compared
+
+I used the first 47 complete openings, 121–167, with the same office draft, economy and rules as part one. The pilot used separate openings. Every profit comparison includes the same 47 seeds on both sides. Territory 168 had only 19 of its 36 curve careers, so none enter the tables. The pilot has 1,500 complete careers. There are 1,711 saved curve careers, 1,692 of them in the tables. Completion order within an opening does not select the sample.
+
+- Zero leaves all the booker’s choices alone. For each eligible road or big-show main in order, call the finish when the nearest whole number of assignments due rises. That keeps each prefix within half a booking of its target. Retain the pairing and stipulation. A draw needs at least 20 minutes and cannot close a feud. Skip changes that fail the real card check. Resolve each night normally. Part one tried changing bouts throughout the card. This study edits just the main.
+- For each target length, advise a payoff at the first available big show after at least that many weeks. Stop saving feuds for December and give the booker six weeks of scheduling room beyond the target, with a minimum run limit of ten. The engine still checks meetings and availability and cools old feuds on its usual schedule. The “never” policy follows Q28 and refuses both drops and payoffs. It cannot prevent a departure or lapse.
+- Take the highest mean profit among the requested settings as the observed peak. With the pair, 100% DQs beat 50% by only $1,382 in mean profit. The ordering could change on the remaining territories. The 45 wins for never settling already exceed the limit by nine.
+
+### Main events over three years
+
+The left column is the share of eligible **bookings** assigned the finish. Actual is the share of **nights** that ended that way, including the booker’s choices. The same road booking may play five towns. Profit and gaps are mean dollars per territory. Each gap is against that column’s own booker, with twice the paired standard error after ±. Wins count strictly higher profit in 47 pairs.
+
+#### Draws
+
+| Set | Actual today | Profit | Wins | Gap | Actual with pair | Profit | Wins | Gap |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0% | 4.3% | 92,449 | — | — | 4.6% | 90,304 | — | — |
+| 10% | 12.9% | 93,895 | 25 | +1,446 ± 10,962 | 12.7% | 83,950 | 22 | −6,354 ± 10,407 |
+| 20% | 21.6% | 98,636 | 24 | +6,188 ± 11,830 | 21.6% | 94,791 | 29 | +4,487 ± 12,398 |
+| 35% | 34.1% | 108,455 | 34 | +16,006 ± 10,255 | 34.4% | 97,245 | 22 | +6,941 ± 12,311 |
+| 50% | 47.4% | 114,410 | 34 | +21,961 ± 10,762 | 47.4% | 95,269 | 27 | +4,965 ± 12,739 |
+| 100% | 91.3% | 139,494 | 45 | +47,045 ± 10,107 | 91.4% | 107,847 | 31 | +17,543 ± 13,611 |
+
+#### Disqualifications
+
+| Set | Actual today | Profit | Wins | Gap | Actual with pair | Profit | Wins | Gap |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0% | 39.5% | 92,449 | — | — | 39.9% | 90,304 | — | — |
+| 10% | 42.3% | 94,575 | 23 | +2,126 ± 9,540 | 43.1% | 95,047 | 25 | +4,743 ± 9,571 |
+| 20% | 46.4% | 95,191 | 20 | +2,742 ± 12,107 | 47.4% | 92,454 | 25 | +2,150 ± 9,424 |
+| 35% | 51.1% | 94,805 | 26 | +2,356 ± 10,562 | 51.9% | 93,901 | 23 | +3,596 ± 12,736 |
+| 50% | 57.2% | 110,115 | 33 | +17,667 ± 13,186 | 59.3% | 98,756 | 32 | +8,452 ± 12,765 |
+| 100% | 98.5% | 119,985 | 33 | +27,536 ± 13,404 | 98.5% | 100,138 | 32 | +9,834 ± 13,478 |
+
+#### How long to let a feud run
+
+Age gives the earliest eligible week. The next available big show can come later. The age shown for actual endings averages all completed payoffs. Counts are payoffs per career.
+
+| Earliest | Age today | Count | Profit | Wins | Gap | Age with pair | Count | Profit | Wins | Gap |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 4 | 5.9 | 63.7 | 84,791 | 15 (2 tied) | −7,658 ± 8,717 | 5.9 | 63.5 | 85,685 | 19 (1 tied) | −4,619 ± 6,363 |
+| 6 | 7.7 | 51.1 | 102,951 | 31 | +10,503 ± 11,995 | 7.7 | 50.5 | 106,009 | 26 | +15,705 ± 12,497 |
+| 8 | 9.9 | 41.3 | 104,330 | 35 | +11,882 ± 13,042 | 9.8 | 41.0 | 98,352 | 29 | +8,048 ± 12,783 |
+| 12 | 13.8 | 30.1 | 114,594 | 33 | +22,145 ± 11,670 | 13.7 | 29.3 | 123,925 | 37 | +33,621 ± 11,978 |
+| 16 | 17.5 | 23.4 | 125,700 | 37 | +33,251 ± 15,520 | 17.6 | 23.6 | 119,308 | 36 | +29,004 ± 12,340 |
+| Never | — | 0.0 | 162,244 | 45 | +69,795 ± 13,427 | — | 0.0 | 159,963 | 45 | +69,659 ± 13,268 |
+
+### Three-year cost to ordinary play
+
+The monthly player accepts at most the first advised draw or DQ in a non-payoff main each calendar month. Further such calls become clean decisions. Undercards stand. Changes pair each player with the same player under today’s rules.
+
+| Player | Today $ | With pair $ | Change $ | Change % | Folds today | With pair |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Booker | 92,449 | 90,304 | −2,145 ± 10,491 | −2.3% | 0 | 0 |
+| Monthly | 78,421 | 80,631 | +2,210 ± 9,166 | +2.8% | 1 | 0 |
+
+The average monthly result clears the 3% guard in these three-year careers, but the interval includes a loss larger than 3%. This does not answer the separate year-one question. The full one-year booker, monthly and twelve-habit comparisons remain open.
+
+### How the pair was chosen
+
+The pilot used 181–200 for three years. Each row includes its own booker, monthly player and three extreme habits. One point per win above 12 out of 20 for each habit, plus one point per percentage point the monthly player loses beyond 3%. Lower is better. Pick one strength per rule, then score all six pairs of those settings. Break ties by fewer total wins, then table order. The screen tests the extremes, so a good score alone cannot establish where a curve peaks.
+
+| Setting | Booker $ | Draw wins | DQ wins | Never wins | Monthly $ | Monthly change | Points |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Today | 136,473 | 18 | 16 | 19 | 121,284 | +0.00% | 17.00 |
+| Town 1% | 134,190 | 16 | 11 | 19 | 121,091 | −0.16% | 11.00 |
+| Town 2% | 121,389 | 16 | 14 | 19 | 126,111 | +3.98% | 13.00 |
+| Heat 15% | 130,886 | 17 | 17 | 20 | 122,003 | +0.59% | 18.00 |
+| Heat 30% | 126,730 | 16 | 15 | 19 | 122,824 | +1.27% | 14.00 |
+| Star Power loss 0.5% | 139,384 | 18 | 17 | 19 | 119,970 | −1.08% | 18.00 |
+| Star Power loss 1% | 138,556 | 18 | 18 | 19 | 123,782 | +2.06% | 19.00 |
+| Payoff 10 | 101,362 | 19 | 19 | 20 | 100,458 | −17.17% | 36.17 |
+| Payoff 20 | 99,398 | 18 | 16 | 20 | 79,628 | −34.35% | 49.35 |
+| Town 1% + Heat 30% | 124,240 | 15 | 9 | 19 | 121,337 | +0.04% | 10.00 |
+| Town 1% + Star Power loss 0.5% | 137,875 | 16 | 11 | 19 | 119,697 | −1.31% | 11.00 |
+| Town 1% + Payoff 10 | 100,065 | 18 | 18 | 20 | 99,750 | −17.75% | 34.75 |
+| Heat 30% + Star Power loss 0.5% | 138,200 | 14 | 14 | 19 | 124,990 | +3.06% | 11.00 |
+| Heat 30% + Payoff 10 | 102,340 | 18 | 13 | 20 | 100,894 | −16.81% | 28.81 |
+| Star Power loss 0.5% + Payoff 10 | 108,154 | 18 | 18 | 20 | 101,511 | −16.30% | 33.30 |
+
+### What each rule does
+
+| Rule | A player could hear | What the study changes |
+|---|---|---|
+| Town | “Cedar Falls saw two draws on top in its last four shows, so another one will hurt tonight’s rating and next time’s crowd.” | Count matching results in this town’s previous four main events, separately for draws and DQs. For each prior occurrence, take 1% or 2% off demand on the next visit and 1.5% or 3% off this main’s raw stars. Add the cuts, then apply once. The first one is free. |
+| Heat | “The more draws and DQs you’ve put on top lately, the less another one builds the feud.” | Count road and big-show bookings with either result on top anywhere in the prior four weeks. A road card counts once. Take 15% or 30% per booking, capped at 100%, off the positive weekly heat exponent gain of a pair with this result on top. A pair can pay once a week. Never undo cooling or change a payoff. |
+| Star Power loss | “Eight weeks without a clean win will cost you Star Power when you headline.” | After eight completed weeks without a clean win anywhere on the card, take 0.5% or 1% off each headliner’s Star Power that week, once per wrestler. Any clean win that week prevents it. |
+| Payoff | “Finish a hot feud clean and the winner keeps some fame while both wrestlers take heat into the next feud.” | Use a clean marked payoff after 4–10 weeks as the peak. Give the winner 10 or 20 Star Power and refund normal weekly decay on the award while on the roster. Each participant’s next new feud gets 0.25 or 0.50 extra heat exponent, capped at 8. No stacking on a single start. |
+
+The study changes only the CLI simulation. It uses actual outcomes, so a refusal, substitution or spoiled finish can change what counts. A DQ has an official winner but settles nothing cleanly. Town cuts act before the attendance roll and hall limit. Heat and Star Power changes carry into the following week. The booker sees the resulting world but gets no new forecast of the rules.
+
+### Repeating the study
+
+From the repository root with Node 22 and pnpm 10, use a fresh checkpoint path for a new study. To continue the same study on the same revision, repeat the last command unchanged. Use one writer per checkpoint. Progress goes to standard error. Each complete line stores one career keyed by territory, policy, rules and weeks. Append a positive worker limit such as `2` after the checkpoint path on a busy machine. The final JSON gives the table rows in territory order, independent of worker completion order.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm exec vitest run packages/cli/test/one-trick.test.ts packages/cli/test/stop-the-trick.test.ts
+pnpm exec tsx packages/cli/src/stop-the-trick.ts --curves /tmp/payoff-q49.jsonl > /tmp/payoff-q49.json
+```
+
+Use `pilot` for the screen, `today` and `combined` for the curves, `singles` for each rule, and `year` and `yearCombined` for the one-year guard. Dollar values above round after averaging. A change in percent uses the ratio of mean profits. The control for each gap uses the same draft, seed and horizon. Folds keep closing cash. Small apparent peaks can be sampling noise, especially after trying several shares on the same territories. The curve intervals compare each choice with its booker. They do not test the difference between the two best shares.
+
+On the shared six-core Mac the study reached the hour across several starts, including trials with two, four and six workers. Resuming from 630, 753 and 2,185 rows preserved every earlier result. No duplicate keys appeared. To reproduce the provisional tables after the first 47 complete territories or from a finished run, stop the writer before using the same checkpoint below. The summary uses the same paired estimator and filters out every later opening. `vsToday` compares a policy with itself across rules. For the pilot points use the scoring rule above.
+
+<details>
+<summary>Read the 47-territory tables and the 20-territory pilot from the checkpoint</summary>
+
+```sh
+pnpm exec tsx -e '
+import { checkpoint, curveTable } from "./packages/cli/src/stop-the-trick"
+const saved = checkpoint(process.argv[1]).data
+function read(first, last, rules) {
+  const rows = new Map()
+  for (const [id,row] of saved) {
+    const [seed,p,r,weeks] = JSON.parse(id)
+    if (seed < first || seed > last || weeks !== 156 || JSON.stringify(r) !== JSON.stringify(rules)) continue
+    const key = p.name ?? p.kind + (p.age ?? p.share)
+    if (!rows.has(key)) rows.set(key, [])
+    rows.get(key).push(row)
+  }
+  for (const list of rows.values()) {
+    list.sort((a,b) => a.seed-b.seed)
+    if (list.length !== last-first+1 || list.some((x,i) => x.seed !== first+i)) throw Error("Incomplete territory")
+  }
+  if (rows.size !== (first === 181 ? 5 : 18)) throw Error("Missing policy")
+  return rows
+}
+function compare(first,last,rules) {
+  const rows = read(first,last,rules), control = read(first,last,{})
+  return Object.fromEntries([...rows].map(([k,v]) => [k, {
+    ...curveTable(v,rows.get("booker")), vsToday:curveTable(v,control.get(k))
+  }]))
+}
+const settings = new Set()
+for (const id of saved.keys()) {
+  const [seed,,r] = JSON.parse(id)
+  if (seed >= 181) settings.add(JSON.stringify(r))
+}
+const pilot = [...settings].map(k => ({rule:JSON.parse(k), scores:compare(181,200,JSON.parse(k))}))
+if (pilot.length !== 15) throw Error("Missing pilot rule")
+console.log(JSON.stringify({pilot,today:compare(121,167,{}),pair:compare(121,167,{town:0.01,build:0.3})}))
+' /tmp/payoff-q49.jsonl > /tmp/payoff-q49-tables.json
+```
+
+</details>

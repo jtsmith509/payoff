@@ -200,3 +200,10 @@ export const lockerRoomReadEntry = defineEntry<{ unjust: boolean; affinity: numb
     { input: { unjust: true, affinity: -100 }, expected: (p) => Math.abs(p - 0.4) < 1e-12, note: 'and nobody mourns a man they couldn\'t stand' },
   ],
 });
+
+/** An outside hire has an office of origin. Keep a previous tie if there is one. */
+export function tieTo(contacts: readonly OutsideContact[], wrestlerId: string, officeId: string, c: Constants, rng: RngSource): OutsideContact[] {
+  if (tieOf(contacts, wrestlerId)) return [...contacts];
+  const tie = { wrestlerId, stake: stakeFor(rng.nextFloat(), c) };
+  return contacts.map(x => x.id !== officeId ? x : { ...x, ties: [...x.ties, tie].sort((a, b) => a.wrestlerId < b.wrestlerId ? -1 : 1) });
+}

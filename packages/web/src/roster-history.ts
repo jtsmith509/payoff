@@ -39,7 +39,7 @@ function summarize(rows: readonly Ratings[], level: Difficulty): RosterReading {
 export function readingText(r: Ratings, key: Measure, level: Difficulty): string {
   const value = r[key];
   if (value === null) return '—';
-  return banded(key, level) ? LETTER_BANDS[value]!.replace('-', '−') : String(value);
+  return banded(key, level) ? LETTER_BANDS[value]!.replace('-', '−') : value.toFixed(1);
 }
 
 export function changeText(from: Ratings, to: Ratings, key: Measure, level: Difficulty): string {
@@ -47,7 +47,7 @@ export function changeText(from: Ratings, to: Ratings, key: Measure, level: Diff
   if (a === null || b === null) return '—';
   if (banded(key, level)) return b === a ? '=' : b > a ? '↑' : '↓';
   const delta = Math.round((b - a) * 10) / 10;
-  return delta === 0 ? '0' : (delta > 0 ? '+' : '−') + Math.abs(delta);
+  return (delta === 0 ? '' : delta > 0 ? '+' : '−') + Math.abs(delta).toFixed(1);
 }
 
 export interface RecordPoint { week: number; reading: RosterReading }

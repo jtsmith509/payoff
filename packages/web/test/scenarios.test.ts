@@ -629,3 +629,17 @@ describe('I411 · the night decides on a new career', () => {
     }
   });
 });
+
+describe('I428 · the living market belongs to a new promotion only', () => {
+  it('starts both rules together, leaves stories and sandbox alone, and follows the saved draft on replay', () => {
+    const start = PROMOTION.start(2, C, undefined, NEW_GAME);
+    expect(start.world.career).toMatchObject({ market: 'living-v1', draw: 'names-v1' });
+    expect(start.world.outside?.cast).toHaveLength(56);
+    expect(start.drafted?.careerRecord).toEqual(start.world.career);
+    expect(PROMOTION.start(2, C, { drafted: start.drafted }, NEW_GAME).world).toEqual(start.world);
+    for (const def of [SANDBOX, ROAD, FIRST, CHANNEL6, VACANT, SATURDAYS, BIDS]) {
+      const { world } = def.start(2, C, undefined, NEW_GAME);
+      expect([world.career?.market, world.career?.draw, world.outside], def.id).toEqual([undefined, undefined, undefined]);
+    }
+  });
+});
