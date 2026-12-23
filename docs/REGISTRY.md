@@ -1381,6 +1381,7 @@ Boundary cases: 4
 **Spec §5.6.** The chance a wrestler takes the owner's counter at renewal (D156, D157): his loyalty to the promotion and his Loyalty trait against how far the offer is under his ask.
 
 ```
+An ask without points puts the whole weight on the guarantee.
 gap = max(0, W_G × ln(ask guarantee / offer guarantee) + (1 − W_G) × ln(ask points / offer points))
 p = 1 / (1 + exp(−(Z0 + PL_K × (Promoter Loyalty − 50)/50 + LOY_K × (Loyalty − 50)/50 − GAP_K × gap)))
 one draw from the deal-keyed stream deal_counter (the expiring deal's key): the same counter gets the same answer on a reload

@@ -308,7 +308,9 @@ export const MOOD_RANGE: Readonly<Record<Mood, readonly [number, number]>> = Obj
 
 /** The gap between an ask and an offer below it (0 at the ask). */
 export function counterGap(ask: DealTerms, offer: DealTerms, t: PayrollTable): number {
-  const g = Math.log(ask.guarantee / offer.guarantee), p = Math.log(ask.points / offer.points);
+  const g = Math.log(ask.guarantee / offer.guarantee);
+  if (ask.points === 0) return Math.max(0, g);
+  const p = Math.log(ask.points / offer.points);
   return Math.max(0, t.COUNTER_W_G * g + (1 - t.COUNTER_W_G) * p);
 }
 
@@ -323,6 +325,7 @@ export const counterEntry = defineEntry<{ promoterLoyalty: number; loyalty: numb
   specSection: '5.6',
   description: 'The chance a wrestler takes the owner\'s counter at renewal (D156, D157): his loyalty to the promotion and his Loyalty trait against how far the offer is under his ask.',
   formulaText: [
+    'An ask without points puts the whole weight on the guarantee.',
     'gap = max(0, W_G × ln(ask guarantee / offer guarantee) + (1 − W_G) × ln(ask points / offer points))',
     'p = 1 / (1 + exp(−(Z0 + PL_K × (Promoter Loyalty − 50)/50 + LOY_K × (Loyalty − 50)/50 − GAP_K × gap)))',
     'one draw from the deal-keyed stream deal_counter (the expiring deal\'s key): the same counter gets the same answer on a reload',
@@ -348,9 +351,11 @@ export const offerablePoints = (p: number): number => Math.round(p * 100) / 100;
  * Whole dollars, positive, at most the ask; points finite, positive, at most the ask as offered (to the hundredth); and
  * not the ask itself. A counter that matches his points as shown signs at his exact points (`counterPoints`).
  */
-export function counterProblem(ask: DealTerms, offer: { readonly guarantee: number; readonly points: number }): string | null {
+export function counterProblem(ask: DealTerms & Pick<Deal, 'at40'>, offer: { readonly guarantee: number; readonly points: number }): string | null {
   if (!Number.isSafeInteger(offer.guarantee) || offer.guarantee <= 0 || offer.guarantee % 100 !== 0) return 'the guarantee must be a whole number of dollars above nothing';
-  if (!Number.isFinite(offer.points) || offer.points <= 0) return 'the points must be a number above nothing';
+  if (ask.at40 && offer.guarantee < PAYROLL[2].FLOOR * 100) return 'the guarantee must be at least $15';
+  if (ask.points === 0 && offer.points !== 0) return 'the ask has no points';
+  if (!Number.isFinite(offer.points) || offer.points < 0 || (offer.points === 0 && ask.points > 0)) return 'the points must be a number above nothing';
   const above = offer.points > ask.points && offerablePoints(offer.points) > offerablePoints(ask.points);
   if (offer.guarantee > ask.guarantee || above) return 'a counter can\'t be above his ask';
   if (offer.guarantee === ask.guarantee && counterPoints(ask, offer.points) === ask.points) return 'that\'s his ask: accept it instead';

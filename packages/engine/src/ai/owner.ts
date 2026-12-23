@@ -1,4 +1,5 @@
 import type { Constants } from '@payoff/constants';
+import { SHARE } from '../econ/share';
 import { toCents, type Cents } from '../core/money';
 import type { Division, OwnerArchetype, SaturdayHouse, ShowRecord, WeekRecord } from '../model/types';
 import { DIVISION_DEPTH, legalPairCount } from '../sim/card';
@@ -306,6 +307,15 @@ export function ownerPolicy(view: OwnerView, c: Constants): OwnerDecisions {
   return { ...moves, ...saturday, ...(eventBudget ? { eventBudget } : {}), ...(raises.length ? { raises } : {}) };
 }
 
+// Share careers already owe the entire nightly share. Compare only fixed contracts to the scaled budget.
+// This week's roster already carries the new terms of each earlier renewal and any quarterly change.
+const GUARANTEE_BUDGET = 0.3;
+const billAtShare = (view: OwnerView, releasing: string | null = null, hiring: string | null = null) =>
+  view.roster.reduce((n, r) => n + (r.id === releasing ? 0 : r.deal?.guarantee ?? 0), 0)
+  + (view.pool.find(p => p.id === hiring)?.ask?.guarantee ?? 0);
+const payLimit = (view: OwnerView, t: PayrollTable) => view.gateShare === undefined
+  ? t.AI_AFFORD_SHARE : GUARANTEE_BUDGET * SHARE.GUARANTEE[view.gateShare];
+
 const ownerPayroll = (view: OwnerView) => view.pointLimit === undefined ? PAYROLL[1] : PAYROLL[2];
 
 /** Room for the replacement contract, with every other deal still on the books this week. */
@@ -323,7 +333,8 @@ export function raisePolicy(view: OwnerView, t: PayrollTable, releasing: string 
   if (recent.length < 4) return [];
   const revenue = mean(recent.map((wk) => wk.shows.reduce((x, sh) => x + sh.gate + sh.concessions, 0)));
   if (!(revenue > 0)) return [];
-  let pay = mean(recent.map((wk) => Object.values(wk.pay).reduce((x, v) => x + v, 0)));
+  let pay = view.gateShare === undefined ? mean(recent.map((wk) => Object.values(wk.pay).reduce((x, v) => x + v, 0)))
+    : billAtShare(view, releasing, hiring);
   const sore = view.roster.filter((r) => r.status === 'active' && r.deal && !r.leaving && r.id !== releasing && r.deal.weeksShort > t.UNDERPAY_GRACE
     && r.deal.endsWeek > view.calendar.week + RAISE_CLEAR_WEEKS && judgedWorth(r.deal.worth, r.deal) > r.deal.guarantee)
     .sort((a, b) => judgedWorth(b.deal!.worth, b.deal!) / b.deal!.guarantee - judgedWorth(a.deal!.worth, a.deal!) / a.deal!.guarantee || (a.id < b.id ? -1 : 1));
@@ -333,7 +344,7 @@ export function raisePolicy(view: OwnerView, t: PayrollTable, releasing: string 
   ]);
   for (const r of sore) {
     const change = r.deal!.worth - r.deal!.guarantee;
-    if ((pay + change) / revenue > t.AI_AFFORD_SHARE) continue;
+    if ((pay + change) / revenue > payLimit(view, t)) continue;
     if (view.pointLimit !== undefined) {
       if (r.raisePoints === undefined) continue;
       const left = sumPoints([room, r.deal!.points, -r.raisePoints]);
@@ -423,7 +434,7 @@ function rosterMoves(view0: OwnerView, c: Constants, ticketPrice: Cents, recent:
  */
 export function renewalPolicy(view: OwnerView, s: RenewalSituation, c: Constants, t: PayrollTable = ownerPayroll(view)): RenewalAnswer {
   const room = renewalRoom(view, s.wrestlerId);
-  if (room <= 0) return { kind: 'let_go' };
+  if (room < 0 || (room === 0 && s.ask.points > 0)) return { kind: 'let_go' };
   const accept: RenewalAnswer = s.ask.points <= room ? { kind: 'accept' } : { kind: 'counter', guarantee: s.ask.guarantee, points: room };
   const recent = view.history.slice(-4);
   const active = view.roster.filter((r) => r.status === 'active');
@@ -442,13 +453,16 @@ export function renewalPolicy(view: OwnerView, s: RenewalSituation, c: Constants
   const runway = view.cash >= c.FLOOR_RUNWAY_WEEKS * outflow;
   const buffer = bufferWeeks(view.archetype, c) * outflow;
   const revenue = mean(recent.map((wk) => wk.shows.reduce((x, sh) => x + sh.gate + sh.concessions, 0)));
-  const pay = mean(recent.map((wk) => Object.values(wk.pay).reduce((x, v) => x + v, 0)));
+  const pay = view.gateShare === undefined ? mean(recent.map((wk) => Object.values(wk.pay).reduce((x, v) => x + v, 0))) + s.committed
+    : billAtShare(view);
   const change = s.ask.guarantee - s.deal.guarantee;
-  const affordable = revenue > 0 && (pay + s.committed + change) / revenue <= t.AI_AFFORD_SHARE;
+  const affordable = revenue > 0 && (pay + change) / revenue <= payLimit(view, t);
+  const gate = view.gateShare === undefined ? undefined : mean(recent.map(wk => wk.shows.reduce((sum, sh) => sum + sh.gate, 0)));
   // Value per cost at his ask, against the roster's.
   const total = active.reduce((x, r) => x + r.starPower + 1, 0);
   const vpc = (r: OwnerRosterEntry, guarantee: number, points: number | null): number => {
     const value = total > 0 ? (revenue * (r.starPower + 1)) / total : 0;
+    if (gate !== undefined) return value / Math.max(1, guarantee + (points ?? r.deal?.points ?? 0) * gate / 100);
     const paid = mean(recent.map((wk) => wk.pay[r.id] ?? 0));
     const g0 = r.deal?.guarantee ?? 0;
     const payoffs = Math.max(0, paid - g0) * (points !== null && r.deal ? points / r.deal.points : 1);
@@ -464,6 +478,8 @@ export function renewalPolicy(view: OwnerView, s: RenewalSituation, c: Constants
       : Math.min(room, offerablePoints(s.ask.points * t.AI_COUNTER_P)),
   };
   const headliner = [...active].sort((a, b) => b.starPower - a.starPower || (a.id < b.id ? -1 : 1)).slice(0, t.AI_HEADLINERS).some((r) => r.id === me.id);
+  // A floor guarantee and no points can leave nothing to counter.
+  if (view.gateShare !== undefined && counter.guarantee === s.ask.guarantee && counter.points === s.ask.points) return accept;
   if (view.archetype === 'old_schooler' && headliner && (runway || !losing)) return accept;
   if (losing && view.cash < buffer && mine < median) return { kind: 'let_go' };
   // The Money Man haggles over a big raise he'd get less from than the roster's median, not a fair, affordable renewal (D160).
