@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { career, classify, gaps, rank, type Night } from '../src/memo-study';
+import { career, classify, gaps, selectMemo, rank, returns, flags, type Night } from '../src/memo-study';
 
 const night = (week: number, paid = 100, town = 'Cedar Falls'): Night => ({
   week, town, day: 'Mon', loop: true, paid, seats: 300, price: 150, gate: paid * 150,
@@ -45,3 +45,31 @@ it('replays actual office tickets one step higher and releases the leading eligi
   expect(cut.nights.filter(n => n.week < 10)).toEqual(base.nights.filter(n => n.week < 10));
   expect(cut.released).toBeTruthy();
 }, 30000);
+
+it('uses the next four local visits, including a good return, with no skipping past a price change', () => {
+  const rows = [night(1, 50), night(1, 155, 'Fairview'), night(2, 200), night(3, 55), night(4), night(5), night(6, 25)];
+  const seq = returns(classify(rows), 'office');
+  expect(seq[0]!.future).toBe(1);
+  expect(seq[1]!.future).toBeNull();
+  expect(seq[3]!.future).toBeNull();
+  rows[2]!.price += 25;
+  expect(returns(classify(rows), 'high')[0]!.future).toBeNull();
+  const release = Array.from({ length: 8 }, (_, i) => night(i + 6, 33));
+  expect(returns(classify(release), 'release')[0]!.future).toBeNull();
+});
+
+it('does not treat a result showing a net loss as the gate less rent and payoffs', () => {
+  const [loss, net] = classify([{ ...night(1, 45), net: 100 }, { ...night(2, 110), net: -100 }]);
+  expect(flags(loss!, [1 / 3, 0, 0, 1])).toEqual(['loss', 'thin']);
+  expect(flags(net!, [1 / 3, 0, 0, 1])).toEqual([]);
+});
+
+it('waits for a run of poor local visits and gives a gate shortfall priority in a collision', () => {
+  const visits = returns(classify([night(1, 80), night(2, 90), night(3, 95), night(3, 35, 'Fairview')]), 'office');
+  expect(selectMemo(visits.slice(0, 1))).toBeUndefined();
+  expect(selectMemo(visits.slice(1, 2))).toBeUndefined();
+  expect(selectMemo(visits.slice(2, 3))?.town).toBe('Cedar Falls');
+  expect(selectMemo(visits.slice(2))?.town).toBe('Fairview');
+  expect(visits[2]!.prior).toBe(2);
+  expect(visits[3]!.prior).toBe(0);
+});
