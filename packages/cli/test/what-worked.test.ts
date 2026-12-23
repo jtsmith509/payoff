@@ -11,5 +11,5 @@ it('reconstructs actual gates and official stars without moving the simulation',
   expect(run.weeks).toBe(2);
   expect(run.houses.length).toBe(10);
   expect(run.bouts.length).toBeGreaterThan(45);
-  expect(run.bouts.every(b => b.effects.length <= 0)).toBe(true);
+  expect(run.bouts.every(b => (b.effects.length ?? Infinity) <= 0)).toBe(true);
 });
