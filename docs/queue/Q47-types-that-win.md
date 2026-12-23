@@ -1,6 +1,6 @@
 # Q47 · Can giants and idols win when the booker understands them?
 
-**Lane** Test · **Branch** `queue/q47-types-that-win` · Starts from `queue/q35-ring-talk-look` · A study, no version
+**Lane** Test · **Branch** `queue/q47-types-that-win` · A study, no version
 
 ## Why
 

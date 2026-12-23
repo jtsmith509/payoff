@@ -1,6 +1,6 @@
 # Q49 · Where should a trick stop paying?
 
-**Lane** Test · **Branch** `queue/q49-where-a-trick-stops-paying` · Starts from `queue/q34-stop-the-trick` · A study, no version
+**Lane** Test · **Branch** `queue/q49-where-a-trick-stops-paying` · A study, no version
 
 ## Why
 
