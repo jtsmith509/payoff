@@ -244,3 +244,68 @@ it('uses the outside schedule without opening an idle file every week', () => {
   expect(run(first).world.outside!.cast[0]).toBe(idle);
   expect(reads).toBe(0);
 });
+
+it('leaves idle files shut in a quarter that needs no cut', () => {
+  const w = career(1);
+  let reads = 0;
+  const cast = w.outside!.cast.map(p => Object.freeze({ ...p, until: 31,
+    get wrestler() { reads++; return p.wrestler; },
+    get character() { reads++; return p.character; },
+  }));
+  const first = run({ ...w, week: 11, talentPool: [], outside: { cast,
+    stretch: { ...w.outside!.stretch, until: 22 } } }).world;
+  reads = 0;
+  const next = run(first).world;
+  expect(next.outside!.cast.length).toBeGreaterThanOrEqual(56);
+  expect(reads).toBe(0);
+});
+
+it('rolls off one week of outside work for every week waiting on the list', () => {
+  const initial = career(2);
+  const id = initial.talentPool[0]!.id;
+  const world = run({ ...initial, wrestlers: { ...initial.wrestlers,
+    [id]: { ...initial.wrestlers[id]!, recentNights: [5, 5, 5, 5] } } }).world;
+  expect(world.wrestlers[id]!.recentNights).toEqual([5, 5, 5, 0]);
+});
+
+it('uses the returning speaker’s current record for a promo on the day of rehiring', () => {
+  const initial = career(2);
+  const id = initial.promotion!.roster.at(-1)!;
+  let w = run(initial, null, id).world;
+  for (let n = 0; n < 160; n++) {
+    const week = run(w);
+    if (!week.office.market?.joined.includes(id)) { w = week.world; continue; }
+    const hire = (streak: number) => tick({ ...w, wrestlers: { ...w.wrestlers,
+      [id]: { ...w.wrestlers[id]!, selfPromos: streak } } }, { constants: c, hooks: {
+      ...DEFAULT_HOOKS,
+      ownerDecisions: input => ({ ...DEFAULT_HOOKS.ownerDecisions(input), hire: id, release: null, raises: [] }),
+      bookCards(input) {
+        const cards = DEFAULT_HOOKS.bookCards(input);
+        const matches = cards.loop.matches.map(m => ({ ...m, minutes: m.minutes >= 20 ? m.minutes : Math.max(5, m.minutes - 2) }));
+        return { ...cards, loop: { ...cards.loop, matches, segments: [{ id: 'fresh', wrestlerId: id, focus: 'self', tone: 'over' }] } };
+      },
+    } });
+    const normal = hire(0), stale = hire(6);
+    expect(normal.events.some(e => e.type === 'promo_effect')).toBe(true);
+    expect(stale.world.wrestlers[id]).toEqual(normal.world.wrestlers[id]);
+    return;
+  }
+  throw Error('did not return');
+}, 30000);
+
+it('keeps a running feud tied to its pair after a hiring reorders relationships', () => {
+  let w = career(2);
+  for (let i = 0; i < 3; i++) w = run(w).world;
+  const pair = w.relationships.find(r => r.program && w.wrestlers[r.a]?.status === 'active' && w.wrestlers[r.b]?.status === 'active')!;
+  const hire = w.talentPool[0]!.id;
+  const result = tick(w, { constants: c, hooks: {
+    ...DEFAULT_HOOKS, ownerDecisions: input => ({ ...DEFAULT_HOOKS.ownerDecisions(input), hire, release: null, raises: [] }),
+    bookCards(input) {
+      const cards = DEFAULT_HOOKS.bookCards(input);
+      const matches = cards.loop.matches.map(m => ({ ...m, minutes: m.minutes >= 20 ? m.minutes : Math.max(5, m.minutes - 2) }));
+      return { ...cards, loop: { ...cards.loop, matches, segments: [{ id: 'rivals', wrestlerId: pair.a,
+        targetId: pair.b, focus: 'self', tone: 'over' }] } };
+    },
+  } });
+  expect(result.events.find(e => e.type === 'promo_effect' && e.payload.segmentId === 'rivals')?.payload.feud).toBe('cooled');
+});

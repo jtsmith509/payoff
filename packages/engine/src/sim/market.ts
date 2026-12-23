@@ -120,17 +120,25 @@ export function timeAway(p: OutsideWrestler, week: number, c: Constants, rng: Rn
   const lean = age < LIVING.YOUNG ? LIVING.LEAN_YOUNG : age >= LIVING.OLD ? LIVING.LEAN_OLD : 0;
   const starPower = Math.min(LIVING.TOP, Math.max(0, w.starPower + rng.normal() * LIVING.SWING + lean));
   const { fading: _old, ...person } = p;
+  // Four completed weeks of actual work, including the five outside nights per week above.
+  // Preserve the last local appearance, but never carry a self-push streak or a swing across a gap.
+  const { selfPromos: _streak, ...kept } = w;
+  const worked = Array.from({ length: Math.min(4, week - p.since) }, () => nights.length);
+  const recentNights = [...w.recentNights, ...worked].slice(-4);
   return { ...person, since: week, ...(starPower < w.starPower ? { fading: true } : {}),
-    wrestler: { ...w, careerMatches, grades, longevity, starPower } };
+    wrestler: { ...kept, careerMatches, grades, longevity, starPower, recentNights,
+      ...(w.crowd ? { crowd: { ...w.crowd, recent: [] } } : {}) } };
 }
 
 export function topUp(people: readonly OutsideWrestler[], seed: number, week: number, nextSeq: number,
   contacts: readonly OutsideContact[], taken: ReadonlySet<string>, used: ReadonlySet<string>) {
-  const dropped = [...people].sort((a, b) => a.wrestler.starPower - b.wrestler.starPower).slice(0, Math.max(0, people.length - LIVING.MOST));
+  const dropped = people.length > LIVING.MOST
+    ? [...people].sort((a, b) => a.wrestler.starPower - b.wrestler.starPower).slice(0, people.length - LIVING.MOST)
+    : [];
   const cast = people.filter(x => !dropped.includes(x));
   if (cast.length >= LIVING.CAST) return { cast, dropped, nextSeq };
-  const names = new Set([...taken, ...people.map(p => p.character.name), ...contacts.map(x => x.name)]);
-  const billed = new Set([...used, ...people.map(p => p.wrestler.ringName ?? p.character.name)]);
+  const names = new Set([...taken, ...people.map(p => appointment(p).name), ...contacts.map(x => x.name)]);
+  const billed = new Set([...used, ...people.map(p => appointment(p).billed)]);
   for (let i = 0; cast.length < LIVING.CAST; i++) {
     const id = characterId(nextSeq++), rng = stream(seed, 'rookie/' + week + '/' + id);
     const name = drawName(rng, names);

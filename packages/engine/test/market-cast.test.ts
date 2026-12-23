@@ -74,3 +74,16 @@ it('keeps the cast near 56', () => {
   expect(cut.cast).toHaveLength(70);
   expect(cut.dropped.map(x => x.wrestler.starPower).sort()).toEqual([0, 1, 2, 3, 4]);
 });
+
+it('brings back four weeks of outside work without a local promo streak or a stale swing', () => {
+  const p = aged(one.outside!.cast[0]!, 25);
+  const traveler = { ...p, wrestler: { ...p.wrestler, recentNights: [3, 1, 0, 1], selfPromos: 5,
+    crowd: { run: 2, badLosses: 0, lastWeek: 0, recent: [200, 220, 300] } } };
+  const back = timeAway(traveler, 12, c, stream(10));
+  if (back === 'retired') throw Error('unexpected retirement');
+  expect(back.wrestler.recentNights).toEqual([5, 5, 5, 5]);
+  expect(back.wrestler.selfPromos).toBeUndefined();
+  expect(back.wrestler.crowd?.recent).toEqual([]);
+  expect(back.wrestler.crowd?.lastWeek).toBe(0);
+  expect(back.wrestler.careerMatches).toBe(p.wrestler.careerMatches + 60);
+});

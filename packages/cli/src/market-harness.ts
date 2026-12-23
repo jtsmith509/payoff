@@ -86,12 +86,13 @@ function distribution(weeks: Week[]) {
   return { weeks: weeks.length, size: median(weeks.map(w => w.size)), best: median(weeks.map(w => w.best)),
     emptyPct: 100 * weeks.filter(w => !w.size).length / weeks.length, qualityPct: 100 * weeks.filter(w => w.best >= 375).length / weeks.length };
 }
-function report(rows: Row[], mode: Mode, years: number, today?: Row[]) {
+export function report(rows: Row[], mode: Mode, years: number, today?: Row[]) {
   if (today && rows.some((r, i) => r.seed !== today[i]?.seed)) throw new Error('Use the same sorted seeds for both runs');
   const weeks = rows.flatMap(r => r.weeks.slice(17));
   const byYear = Array.from({ length: Math.floor(years) }, (_, i) => distribution(rows.flatMap(r => r.weeks.slice(i * 52, (i + 1) * 52))));
   const profit = median(rows.map(r => r.profit))!, top = median(rows.map(r => r.top))!;
   const after = distribution(weeks);
+  const pairedTopGain = today && median(rows.map((r, i) => r.top - today[i]!.top));
   const broke = rows.filter(r => r.broke).length;
   return { mode, seeds: rows.length, years, profit, broke, top, after, all: distribution(rows.flatMap(r => r.weeks)),
     ...(mode === 'lift' ? { gateLiftPct: 100 * (sum(rows.map(r => r.raisedGate!)) / sum(rows.map(r => r.gate)) - 1), target: '8 to 14%' } : {}),
@@ -103,7 +104,7 @@ function report(rows: Row[], mode: Mode, years: number, today?: Row[]) {
     } : {}), byYear,
     ...(today ? {
       profitChangePctLimit15: 100 * (profit / median(today.map(r => r.profit))! - 1), additionalFailuresLimit0: broke - today.filter(r => r.broke).length,
-      topGainMinimum40: top - median(today.map(r => r.top))!, pairedTopGain: median(rows.map((r, i) => r.top - today[i]!.top)),
+      topGainMinimum40: pairedTopGain, pairedTopGain, differenceOfMedians: top - median(today.map(r => r.top))!,
     } : {}),
     saves: [52, 104].filter(i => rows[0]!.saves[i]).map(i => ({ week: i, medianBytes: median(rows.map(r => r.saves[i]!)),
       ...(today ? { largestGrowth: Math.max(...rows.map((r, k) => r.saves[i]! - today[k]!.saves[i]!)) } : {}) })),

@@ -1351,7 +1351,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
         if (world.townMemory && !(pw.promoTowns ??= []).includes(town.id)) pw.promoTowns.push(town.id);
         // The speaker's Talk as the week began (D164); the best speaker of the week counts. A wrestler signed this week
         // isn't on the week's opening books: his Talk is the one he works the week with.
-        const talk = (world.wrestlers[seg.wrestlerId] ?? frozen.wrestlers[seg.wrestlerId]!).grades.storytelling.value;
+        const talk = (outside ? frozen.wrestlers[seg.wrestlerId]! : world.wrestlers[seg.wrestlerId] ?? frozen.wrestlers[seg.wrestlerId]!).grades.storytelling.value;
         pw.speaker = Math.max(pw.speaker ?? 0, talk);
       }
     }
@@ -1392,8 +1392,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
       const slot = slotOf.get(who);
       // A promo-only speaker weighs as the opener (D211).
       const wPos = positionWeight(slot === undefined ? 'opener' : labels[slot]!, c);
-      const rival = target !== undefined && focus === 'self' && world.relationships[relIndex.get(pairKey(who, target)) ?? -1]?.program ? target : undefined;
-      weekSegments.push({ wrestlerId: who, attendance, wPos, mult: promoExposureMult({ focus, streak: world.wrestlers[who]?.selfPromos ?? 0, afterWin }), ...(rival ? { rival } : {}), key });
+      const rival = target !== undefined && focus === 'self' && (outside ? rels : world.relationships)[relIndex.get(pairKey(who, target)) ?? -1]?.program ? target : undefined;
+      weekSegments.push({ wrestlerId: who, attendance, wPos, mult: promoExposureMult({ focus, streak: (outside ? w(who) : world.wrestlers[who])?.selfPromos ?? 0, afterWin }), ...(rival ? { rival } : {}), key });
       const d = toneDrivers({ side, tone: tn, charisma: traitValue(characters[who]!, 'charisma') });
       pw0.face += d.face; pw0.heel += d.heel;
       const tw = toneWeek.get(who) ?? { face: 0, heel: 0 };
@@ -1413,7 +1413,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
       pw.promoTerm = Math.max(pw.promoTerm ?? 0, term);
       if (world.townMemory && !(pw.promoTowns ??= []).includes(town.id)) pw.promoTowns.push(town.id);
       if (term > 0) {
-        const talk = (world.wrestlers[who] ?? frozen.wrestlers[who]!).grades.storytelling.value;
+        const talk = (outside ? frozen.wrestlers[who]! : world.wrestlers[who] ?? frozen.wrestlers[who]!).grades.storytelling.value;
         pw.speaker = Math.max(pw.speaker ?? 0, talk);
         if (pw0.feud === 'none') pw0.feud = 'built';
       }
@@ -1858,7 +1858,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     x.grades = { physicality, persona: personaG, storytelling, face, heel };
     // The self-push streak (D211): a week in the main event or semi-main, or a week without one, clears it.
     if (promoOn) {
-      if (selfPushed.has(id) && !topped.has(id)) x.selfPromos = (world.wrestlers[id]?.selfPromos ?? 0) + 1;
+      if (selfPushed.has(id) && !topped.has(id)) x.selfPromos = ((outside ? x : world.wrestlers[id])?.selfPromos ?? 0) + 1;
       else delete x.selfPromos;
     }
   }
@@ -2127,6 +2127,11 @@ export function tick(world: World, ctx: TickContext): TickResult {
       const x = w(id);
       x.starPower = Math.max(0, x.starPower * (1 - (closeCrowdWeek ? c.WALK_DECAY : 0.005)));
       x.recentNights = [...x.recentNights.slice(-3), appearances[id] ?? 0];
+    }
+    // A week on the local list is a week off, even when last month's work was elsewhere.
+    if (outside) for (const e of talentPool) {
+      const x = w(e.id);
+      if (x.recentNights.some(n => n > 0)) x.recentNights = [...x.recentNights.slice(-3), 0];
     }
     // (Precedent decay: step 9. Week-52 scoring: step 11.)
   }
