@@ -30171,7 +30171,8 @@ async function webkitOffice(browser) {
   // 860. He gives his reasons in the first week on a town, and is brief the next.
   {
     const { ctx, page, errors } = await fresh(browser);
-    await scratchRun(page, { seed: 7, level: 'easy' });
+    // With the new draw, Territory 3 changes the finish for Millbrook all three weeks. Territory 7 leaves the first card alone.
+    await scratchRun(page, { seed: 3, level: 'easy' });
     await townCards(page);
     await page.raw.click('#win-over-change');
     await page.raw.click('#win-over-T-B');
