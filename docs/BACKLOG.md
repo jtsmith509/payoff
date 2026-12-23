@@ -1293,7 +1293,7 @@ Where each feature stands at Version 268:
 
 **Decided** (the owner, 2026-12-22): an inked head set drawn from each portrait key, so every wrestler keeps their own face. Version 270 (I403) is reserved for it.
 
-**Open:** None for the flash heads. The painted cut-outs remain available for a missing or unreadable strip. The finish poses are tracked separately under 110.
+**Open:** The finish pictures still put the painted head on a drawn body for almost every pair (the owner, 2026-12-22, on the raised-hand picture). A trial shows the [same inked heads fit all twelve](../design/finish-heads/trial.jpg). Queued as [Q10](queue/Q10-finish-heads.md), Version 284. The pale edge behind the neck on darker heads is part of it. In the flashes, the painted cut-outs remain for a missing or unreadable strip. Fully drawn finish pairs are tracked under 110.
 
 ### 127. A week on the road told as a story, not five copies (raised 2026-12-22)
 
