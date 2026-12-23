@@ -630,6 +630,8 @@ export interface Relationship {
     readonly by?: 'owner' | 'booker';
     /** A declared feud's weeks in a row without a match between them (D209); it lapses at FEUD_LAPSE_WEEKS. */
     readonly unbooked?: number;
+    /** The rotate loop (I410): weeks of this program with a match between them on the weeknight card. Only under the rules. */
+    readonly loopMeetings?: number;
   } | null;
   /** How the pair's last feud ended, under the feud rules (D209): a blowoff or a drop cools the pair down. */
   readonly feudEnd?: { readonly week: number; readonly reason: FeudEndReason };
@@ -642,6 +644,11 @@ export interface Relationship {
    * since 0.29.0.
    */
   readonly meetings?: readonly Meeting[];
+  /**
+   * The rotate loop (I410): the average rating of the pair's last week of weeknight matches in the running program, which
+   * a promo-only week builds on. Only under the rules; absent: no program, or no weeknight match in it yet.
+   */
+  readonly lastLoopStars?: number;
   /**
    * Under the town rules (D182 release 2): the last beat each town saw from the pair and how many visits in a row, sorted by
    * town. Absent: no town rules, or nothing remembered.
@@ -657,6 +664,8 @@ export interface Relationship {
 /** One week's meeting of a pair as the crowd saw it (D165): its last night that week. */
 export interface Meeting {
   readonly week: number;
+  /** The rotate loop (I410): they met on the weeknight card this week (whatever the big show did). Only under the rules. */
+  readonly loop?: true;
   /** Null: no winner (a draw or a no contest). */
   readonly winner: string | null;
   readonly finish: FinishType | 'no_contest';

@@ -92,6 +92,8 @@ export interface BookerPair {
   readonly storyAngle?: true;
   /** The pair's last meetings, oldest first (D165): public results. Absent: none on record. */
   readonly recent?: readonly Meeting[];
+  /** The rotate loop (I410): the program's last weeknight rating, which a promo-only week builds on. Only under the rules. */
+  readonly lastLoopStars?: number;
   /**
    * Under the settled rules (D187): the share of the pair's value the booker takes off this week because a recent blowoff
    * settled it (0 < cost < 1). Absent: nothing settled, it has run its course, or it was reopened.
@@ -135,6 +137,8 @@ export interface BookerView {
   readonly settledMemory?: true;
   /** The style rules for the ring (D182 release 3): each roster entry carries its ring style. */
   readonly styleFit?: true;
+  /** The rotate loop (I410): a weeknight repeat costs the bout; he weighs it from each pair's `recent` meetings. */
+  readonly repeatRules?: 'rotate-v1';
   /** The Saturdays a scenario added to the calendar (D192): the booker plans around them. */
   readonly saturdays?: readonly AddedSaturday[];
   /**
@@ -273,12 +277,12 @@ export function bookerViewOf(world: World, c: Constants): BookerView | null {
     const rec = idx.get(estimateKey(bookerId, `${r.a}&${r.b}`, 'heatBase'));
     if (!rec) continue;
     const estBase = Math.max(1.0001, r.heat.base + rec.e * 0.08 * (1.1 - clamp(g.matchMaking, 0, 100) / 100));
-    pairs.set(r.key, { a: r.a, b: r.b, estBase, exponent: r.heat.exponent, estHeat: Math.pow(estBase, r.heat.exponent), program: r.program, ...(r.storyAngleWeeksLeft > 0 ? { storyAngle: true as const } : {}), ...(r.meetings?.length ? { recent: r.meetings } : {}), ...(settledOf(world, r, cal.week)), ...(world.feuds && cooling(r, cal.week) ? { cooling: true as const } : {}) });
+    pairs.set(r.key, { a: r.a, b: r.b, estBase, exponent: r.heat.exponent, estHeat: Math.pow(estBase, r.heat.exponent), program: r.program, ...(r.storyAngleWeeksLeft > 0 ? { storyAngle: true as const } : {}), ...(r.meetings?.length ? { recent: r.meetings } : {}), ...(r.lastLoopStars !== undefined ? { lastLoopStars: r.lastLoopStars } : {}), ...(settledOf(world, r, cal.week)), ...(world.feuds && cooling(r, cal.week) ? { cooling: true as const } : {}) });
   }
   const onRoster = new Set(p.roster);
   const feuding = world.feuds ? [...new Set(world.relationships.filter((r) => r.program && onRoster.has(r.a) && onRoster.has(r.b)).flatMap((r) => [r.a, r.b]))].sort() : [];
   const style = styleOf(world), rosterStyle = rosterStyleOf(world);
-  return { calendar: cal, roster, pairs, booker: g, ...(world.saturdays ? { saturdays: world.saturdays } : {}), ...(style ? { style } : {}), ...(rosterStyle ? { rosterStyle } : {}), ...(world.premises ? { premises: true as const } : {}), ...(world.feuds ? { feuds: true as const, feuding } : {}), ...(world.promos ? { promos: true as const } : {}), ...((e) => (e ? { promoEnds: e } : {}))(promoLifts(world)), ...(world.townMemory ? { townMemory: true as const } : {}), ...(world.settledMemory && world.settledMemory.booker !== false ? { settledMemory: true as const } : {}), ...(world.styleFit ? { styleFit: true as const } : {}), ...finishesView(world, cal.week) };
+  return { calendar: cal, roster, pairs, booker: g, ...(world.saturdays ? { saturdays: world.saturdays } : {}), ...(style ? { style } : {}), ...(rosterStyle ? { rosterStyle } : {}), ...(world.premises ? { premises: true as const } : {}), ...(world.feuds ? { feuds: true as const, feuding } : {}), ...(world.promos ? { promos: true as const } : {}), ...((e) => (e ? { promoEnds: e } : {}))(promoLifts(world)), ...(world.townMemory ? { townMemory: true as const } : {}), ...(world.settledMemory && world.settledMemory.booker !== false ? { settledMemory: true as const } : {}), ...(world.styleFit ? { styleFit: true as const } : {}), ...(world.repeatRules ? { repeatRules: world.repeatRules } : {}), ...finishesView(world, cal.week) };
 }
 
 /** The finishes rules' part of the booker's view (D207): empty without them. */

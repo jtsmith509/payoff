@@ -10,6 +10,7 @@ import { showRevenue, payoffDialForArchetype, payoffPool, splitPayoffs, gatePayo
 import { MEETINGS_KEPT, divisionOf } from '../model/types';
 import type { AllocationShare, Card, Division, SegmentBooking, EventBudget, FinishType, MatchBooking, MatchOutcome, Character, PastProspect, PhaseChoices, PoolEntry, Promotion, Relationship, ShowRecord, Town, WeekCards, Weekday, WeekRecord, WrestlerState, WrestlerStatus, YearRecord, YearToDate } from '../model/types';
 import { affinityMatchDelta, coopPrivate, heatValue, heatWeek, pairKey, affinityDrift, type PairWeek, type PairWeekMatch } from '../rel/relationships';
+import { BLOWOFF_MIN_MEETINGS, blowoffReady, boutRepeatMult, loopStreak } from '../rel/repeat';
 import { byKey, employees, ensureRelationships, freezeRelationship } from '../rel/employment';
 import { traitValue } from '../rel/relationships';
 import { PROMO_BEFORE_LIFT, PROMO_SHOWUP_SP, focusOf, placeOf, promoExposureMult, promoLifts, promoProblems, promoTerm, toneDrivers, toneOf, type PromoEffect } from '../rel/promos';
@@ -859,7 +860,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     const estBase = estimateHeatBase(book, bookerId, r, bookerGrades.matchMaking);
     // What a recent payoff settled (D187): the crowd pays less for the rematch while it lasts, and the booker knows it.
     const settled = settledShare(r);
-    pairs.set(r.key, Object.freeze({ a: r.a, b: r.b, estBase, exponent: r.heat.exponent, estHeat: Math.pow(estBase, r.heat.exponent), program: r.program, ...(r.meetings?.length ? { recent: r.meetings } : {}), ...(settled > 0 ? { settledCost: settled } : {}), ...(world.feuds && cooling(r, cal.week) ? { cooling: true as const } : {}) }));
+    pairs.set(r.key, Object.freeze({ a: r.a, b: r.b, estBase, exponent: r.heat.exponent, estHeat: Math.pow(estBase, r.heat.exponent), program: r.program, ...(r.meetings?.length ? { recent: r.meetings } : {}), ...(r.lastLoopStars !== undefined ? { lastLoopStars: r.lastLoopStars } : {}), ...(settled > 0 ? { settledCost: settled } : {}), ...(world.feuds && cooling(r, cal.week) ? { cooling: true as const } : {}) }));
   }
   /** Who's in a running feud (D209), a partner out this week or not: the booker starts nothing with them. */
   const feudingIds = new Set<string>();
@@ -881,6 +882,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     ...(world.townMemory ? { townMemory: true as const } : {}),
     ...(world.settledMemory && world.settledMemory.booker !== false ? { settledMemory: true as const } : {}),
     ...(world.styleFit ? { styleFit: true as const } : {}),
+    ...(world.repeatRules ? { repeatRules: world.repeatRules } : {}),
     ...(saturdays ? { saturdays } : {}),
     ...finishesView(world, cal.week),
     ...(title ? { title: Object.freeze({ id: titleIdOf(title), holder: title.holder, eligible: Object.freeze(activeRoster.filter((id) => titleEligible(title!, characters[id]) && !w(id).attraction?.deal)), ...(title.crowning !== undefined ? { crowning: title.crowning } : {}) }) } : {}),
@@ -901,7 +903,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   };
   const checkCards = (cards: WeekCards): void => {
     if (typeof cards !== 'object' || cards === null) throw cardRejected('tick: no cards were booked');
-    validateCards(cards.loop, cards.big, cal, roster, wrestlers, c, shortage, programOf, title, (id) => !title || (titleEligible(title, characters[id]) && !w(id).attraction?.deal), (id) => characters[id]?.division, world.finishes, world.promos !== undefined);
+    validateCards(cards.loop, cards.big, cal, roster, wrestlers, c, shortage, programOf, title, (id) => !title || (titleEligible(title, characters[id]) && !w(id).attraction?.deal), (id) => characters[id]?.division, world.finishes, world.promos !== undefined, world.repeatRules);
     // Premises for programs starting this week (D178).
     const bouts = [cards.loop, cards.big].flatMap((cd) => (cd ? cd.matches : []));
     // Feuds declared and dropped this week (D209): the premise of an owner's declared pair needn't wait for a booking.
@@ -1010,7 +1012,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     };
     for (const p of cards.premises) opening.set(pairKey(p.a, p.b), openPremise(readPremise(p.kind, subject(p.a), subject(p.b))));
   }
-  validateCards(cards.loop, cards.big, cal, roster, wrestlers, c, shortage, programOf, title, (id) => !title || (titleEligible(title, characters[id]) && !w(id).attraction?.deal), (id) => characters[id]?.division, world.finishes, world.promos !== undefined);
+  validateCards(cards.loop, cards.big, cal, roster, wrestlers, c, shortage, programOf, title, (id) => !title || (titleEligible(title, characters[id]) && !w(id).attraction?.deal), (id) => characters[id]?.division, world.finishes, world.promos !== undefined, world.repeatRules);
   emit('cards_locked', null, [], { loop: cards.loop.id, big: cards.big?.id ?? null });
 
   const frozen: FrozenWeek = deepFreeze({
@@ -1036,7 +1038,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     relationships: new Map(
       active.map((i) => {
         const r = rels[i]!; // frozen: its affinity and memory objects can be shared, not copied
-        return [r.key, Object.freeze({ a: r.a, b: r.b, heat: r.heat ? heatValue(r.heat.base, r.heat.exponent) : null, storyAngle: r.storyAngleWeeksLeft > 0, affinity: r.affinity, coopMemory: r.coopMemory, ...(settledShare(r) > 0 ? { settled: settledShare(r) } : {}) })] as const;
+        return [r.key, Object.freeze({ a: r.a, b: r.b, heat: r.heat ? heatValue(r.heat.base, r.heat.exponent) : null, storyAngle: r.storyAngleWeeksLeft > 0, affinity: r.affinity, coopMemory: r.coopMemory, ...(settledShare(r) > 0 ? { settled: settledShare(r) } : {}), ...(world.repeatRules && loopStreak(r.meetings, cal.week) > 0 ? { streak: loopStreak(r.meetings, cal.week) } : {}) })] as const;
       }),
     ),
     ...(promo0.stipLastRun ? { stipFresh: freshnessTable(cal.week, promo0.stipLastRun) } : {}),
@@ -1332,11 +1334,14 @@ export function tick(world: World, ctx: TickContext): TickResult {
         return [{ id, move: mv.id, setup, tried, hit, rec, lift: moveLift(tried, hit, rec, opponentWeight(me.starPower, them.starPower)) }];
       });
       const moveCtx = tries.some((t) => t.tried) ? { lift: tries.reduce((a, t) => a * t.lift, 1), perf: Object.fromEntries(tries.map((t) => [t.id, t.lift])) } : undefined;
+      const streakAt = frozen.relationships.get(pairKey(m.wrestlers[0], m.wrestlers[1]))?.streak ?? 0;
+      const repeatAt = boutRepeatMult(world.repeatRules, locked.kind, m.blowoff === true, streakAt);
       const outcome = hooks.resolveMatch({
         constants: c, match: m, night, town, cardKind: locked.kind, position: label, indexFromOpener: i, matchCount: card.length,
         shares: shares[i]!, frozen, rng: rng.match, aiRng: rng.ai, announcerEstimate, ...(forcedFinish ? { forcedFinish } : {}), ...(moveCtx ? { moves: moveCtx } : {}),
         ...(lift.has(m.id) ? { heatLift: lift.get(m.id)! } : {}),
         ...(i === 0 && openerLift !== undefined ? { openerLift } : {}),
+        ...(repeatAt !== undefined ? { repeat: repeatAt } : {}),
       });
       // What the opener's lift added to the bout (D218): its stars against the same rating without the lift, capped as it was.
       if (i === 0 && openerLift !== undefined && outcome.starsRaw !== null && outcome.mOut !== undefined && outcome.mOut !== null) {
@@ -1364,6 +1369,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
         booked: { winner: m.plannedWinner, finish: m.finish, minutes: m.minutes, blowoff: m.blowoff === true, ...(m.stip ? { stip: m.stip } : {}), ...(m.falls ? { falls: m.falls } : {}) },
         shares: shares[i]!, choices: outcome.choices ?? null, booth: outcome.booth ?? null, ...(outcome.fit ? { fit: outcome.fit } : {}),
         ...(moveRows.length ? { moves: moveRows } : {}),
+        ...(repeatAt !== undefined ? { repeat: { streak: streakAt, mult: repeatAt } } : {}),
       });
       // The moves learn from the night: reliability from each try, the town's recognition from each hit (D196).
       for (const t of tries) {
@@ -1529,7 +1535,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
     rels.forEach((r, i) => {
       if (!r.program || (employed.has(r.a) && employed.has(r.b))) return;
       emit('program_end', null, [r.a, r.b], { key: r.key, reason: 'left', weeks: r.program.weeks });
-      rels[i] = { ...r, program: null, feudEnd: Object.freeze({ week: cal.week, reason: 'left' as const }) };
+      const { lastLoopStars: _ls, ...left } = r;
+      rels[i] = { ...left, program: null, feudEnd: Object.freeze({ week: cal.week, reason: 'left' as const }) };
     });
   }
   /** Premises in use, for the booker's pick when a feud grows (D182: the least used among equal fits). */
@@ -1581,8 +1588,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
     if (fw?.ended && fw.ended !== 'blowoff') emit('program_end', null, pair, { key: k, reason: fw.ended, weeks: r.program?.weeks ?? 0 });
     // The week's meeting (D165): the last night they worked, kept with the last few.
     const last = worked?.matches.at(-1);
-    const meetings = last ? [...(r.meetings ?? []), Object.freeze({ week: cal.week, winner: last.winner ?? null, finish: last.finish, minutes: last.minutes ?? 0, big: last.big === true, blowoff: last.blowoff, ...(last.falls ? { falls: last.falls } : {}) })].slice(-MEETINGS_KEPT) : r.meetings;
-    const { townBeats: _tb, settled: _st, ...rest } = r;
+    const meetings = last ? [...(r.meetings ?? []), Object.freeze({ week: cal.week, winner: last.winner ?? null, finish: last.finish, minutes: last.minutes ?? 0, big: last.big === true, blowoff: last.blowoff, ...(last.falls ? { falls: last.falls } : {}), ...(world.repeatRules && worked!.matches.some((x) => !x.big) ? { loop: true as const } : {}) })].slice(-MEETINGS_KEPT) : r.meetings;
+    const { townBeats: _tb, settled: _st, lastLoopStars: _ls, ...rest } = r;
     const beats = tw ? tw.towns : r.townBeats;
     // What the payoff settled (D187): a clean blowoff settles the pair; a disputed one clears it; it runs its course.
     const blow = h.programEnded === 'blowoff' ? worked?.matches.find((m) => m.blowoff) : undefined;
@@ -1590,7 +1597,15 @@ export function tick(world: World, ctx: TickContext): TickResult {
       : blow ? settlementOf(cal.week, blow.finish, blow.winner, title?.holder ?? null) ?? undefined
         : r.settled && !settlementExpired(r.settled, cal.week + 1, world.settledMemory) ? r.settled : undefined;
     const feudEnd = fw?.ended ? { feudEnd: Object.freeze({ week: cal.week, reason: fw.ended }) } : {};
-    rels[idx] = { ...rest, ...feudEnd, heat: h.heat, program: h.program, lastWorkedWeek: record ? cal.week : r.lastWorkedWeek, ...(meetings ? { meetings: Object.freeze(meetings) } : {}), ...(beats?.length ? { townBeats: beats } : {}), ...(settled ? { settled } : {}) };
+    // The rotate loop (I410): the program's weeknight matches, carried across the week's rebuild of the program.
+    const program = world.repeatRules && h.program
+      ? { ...h.program, loopMeetings: (r.program && r.program.startWeek === h.program.startWeek ? r.program.loopMeetings ?? 0 : 0) + (worked?.matches.some((x) => !x.big) ? 1 : 0) }
+      : h.program;
+    // And its last weeknight rating, for a promo-only week to build on: this week's, or the running program's.
+    const loopStars = world.repeatRules && h.program ? (worked?.matches ?? []).flatMap((x) => (!x.big && x.stars !== null ? [x.stars] : [])) : [];
+    const lastLoopStars = loopStars.length ? loopStars.reduce((x, y) => x + y, 0) / loopStars.length
+      : world.repeatRules && h.program && r.program?.startWeek === h.program.startWeek ? r.lastLoopStars : undefined;
+    rels[idx] = { ...rest, ...feudEnd, heat: h.heat, program, lastWorkedWeek: record ? cal.week : r.lastWorkedWeek, ...(meetings ? { meetings: Object.freeze(meetings) } : {}), ...(lastLoopStars !== undefined ? { lastLoopStars } : {}), ...(beats?.length ? { townBeats: beats } : {}), ...(settled ? { settled } : {}) };
   }
   // Stipulations (D150): each that ran is stale from this week, and a loser-leaves-town loser is away from next week.
   let stipLastRun = promo0.stipLastRun;
@@ -2183,7 +2198,7 @@ function withoutBlowoff(m: MatchBooking): MatchBooking {
 /** A problem with the cards the booker proposed or the owner approved: the player's to fix (D114). */
 const cardRejected = (message: string) => new DecisionRejected('cards', 'cards', message);
 
-function validateCards(loop: Card, big: Card | undefined, cal: CalendarWeek, roster: readonly string[], wrestlers: Record<string, MutableWrestler>, c: Constants, shortage: { readonly loop: boolean; readonly big: boolean }, programOf: (a: string, b: string) => Relationship['program'], title: Promotion['title'], eligible: (id: string) => boolean, division: (id: string) => Division | undefined, finishes: World['finishes'], promos: boolean): void {
+function validateCards(loop: Card, big: Card | undefined, cal: CalendarWeek, roster: readonly string[], wrestlers: Record<string, MutableWrestler>, c: Constants, shortage: { readonly loop: boolean; readonly big: boolean }, programOf: (a: string, b: string) => Relationship['program'], title: Promotion['title'], eligible: (id: string) => boolean, division: (id: string) => Division | undefined, finishes: World['finishes'], promos: boolean, repeatRules?: World['repeatRules']): void {
   // Shape first, then the booking rules (I114).
   for (const [label, cd] of [['loop', loop], ['big', big]] as const) {
     if (label === 'big' && cd === undefined) continue;
@@ -2231,6 +2246,8 @@ function validateCards(loop: Card, big: Card | undefined, cal: CalendarWeek, ros
         const prog = programOf(m.wrestlers[0], m.wrestlers[1]);
         if (!prog) throw cardRejected(`tick: ${m.id}: only a running feud can be blown off, and these two aren't feuding`);
         if (prog.weeks < c.BLOWOFF_MIN_WEEKS) throw cardRejected(`tick: ${m.id}: this feud has run ${prog.weeks} week${prog.weeks === 1 ? '' : 's'}; a blowoff needs at least ${c.BLOWOFF_MIN_WEEKS}`);
+        // The rotate loop (I410): and the matches to pay off, on the weeknight card.
+        if (!blowoffReady(prog, repeatRules, c)) { const n = BLOWOFF_MIN_MEETINGS - (prog.loopMeetings ?? 0); throw cardRejected(`tick: ${m.id}: this feud ${n === 1 ? 'needs one more match' : `needs ${n} more matches`} on the weeknight card before its blowoff`); }
       }
       // The owner's calls on the signature moves (D196): only for the bout's two men, try or save.
       for (const [id, call] of Object.entries(m.moves ?? {})) {

@@ -1,6 +1,7 @@
 import { settledValue } from '../rel/settled';
 import { BOOKER_SELF_PUSH_GAP, PROMO_AFTER_LOSS_TERM, PROMO_BEFORE_LIFT, focusOf } from '../rel/promos';
-import { heatForecast } from './forecast';
+import { heatForecast, repeatFor } from './forecast';
+import { blowoffReady } from '../rel/repeat';
 import { PROMO_FORECAST_STARS } from './promo-forecast';
 import type { Constants } from '@payoff/constants';
 import type { RngSource } from '../core/rng';
@@ -58,6 +59,9 @@ export function weeksToTentpole(week: number): number {
   return 0;
 }
 
+/** The rotate loop (I410): the booker's line for a feud he rests this week, its promo carrying it. */
+export const feudRestLine = (a: string, b: string): string => `${a} and ${b} met last week; the feud gets a promo tonight.`;
+
 /** A promo goes to the better talker by the booker's read when the two are this far apart in Talk (D164); closer, the heel. */
 export const SPEAKER_MARGIN = 10;
 
@@ -87,17 +91,31 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
   }
   // What a recent payoff settled (D187): the rematch is worth less to him while it lasts. After the draws, so it never moves them.
   if (view.settledMemory === true) for (const [k, p] of view.pairs) if (p.settledCost && value.has(k)) value.set(k, settledValue(value.get(k)!, p.settledCost));
+  // The rotate loop (I410): on a weeknight-only week, a pair that met on last week's weeknight card is worth the repeat
+  // cost less, and every other pair, on record or never met, the fresh lift more. After the draws, so it never moves
+  // them; a big week books as before (its loop and big cards share pairs).
+  const rotating = view.repeatRules !== undefined && !cal.isBigShowWeek;
+  if (rotating) {
+    for (let i = 0; i < roster.length; i++) for (let j = i + 1; j < roster.length; j++) {
+      const k = pairKey(roster[i]!.id, roster[j]!.id);
+      const r = repeatFor(view, roster[i]!.id, roster[j]!.id, 'loop', false);
+      if (r) value.set(k, value.get(k)! * r.mult);
+    }
+  }
   const val = (a: string, b: string) => value.get(pairKey(a, b)) ?? 0;
 
   // 1. Programs (shared with the owner's booking assistant, D122/I120).
   // A held attraction's pairing from last week doesn't run on (D164 step 5).
   const programs = runningPrograms(view, c).filter((p) => !held.has(p.a) && !held.has(p.b));
   const used = new Set<string>([...programs.flatMap((p) => [p.a, p.b]), ...held]);
+  // The feuds he rests this week under the rotate loop (I410), by pair key: they get a promo, not a bout.
+  let resting: ReadonlySet<string> = new Set();
   const candidates = (opposite: boolean, taken: ReadonlySet<string> = used) => {
     const out: Array<[string, string, number]> = [];
     for (let i = 0; i < roster.length; i++) for (let j = i + 1; j < roster.length; j++) {
       const x = roster[i]!, y = roster[j]!;
       if (taken.has(x.id) || taken.has(y.id)) continue;
+      if (resting.has(pairKey(x.id, y.id))) continue;
       if (opposite !== (x.alignment !== y.alignment)) continue;
       // Only within a division (D144). Every pair's value is still drawn above, so one-division worlds draw as before.
       if (!sameDivision(x.division, y.division)) continue;
@@ -151,9 +169,24 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
   // 2. Fill the card: a Special Attraction the booker isn't holding goes on first, against his best-valued opponent
   // (across the alignments if he can, D164 step 5), so a date he's spending is never left off. His opponent is someone
   // not in a feud, a stale one included, so a touring date never breaks up a story; anyone, if everyone is feuding.
-  const pairs: Array<{ a: string; b: string; program: boolean; blowoff: boolean }> = programs.map((p) => ({ ...p, program: true }));
+  const pairs: Array<{ a: string; b: string; program: boolean; blowoff: boolean }> = [];
   const feuding = new Set([...view.pairs.values()].filter((p) => p.program).flatMap((p) => [p.a, p.b]));
-  for (const r of roster) {
+  const usedBefore = new Set(used);
+  /** The card with the given feuds rested (I410): their wrestlers go back in the pool, never against each other. */
+  const assemble = (rest: ReadonlySet<string>) => {
+    resting = rest;
+    const off = new Set(programs.filter((p) => rest.has(pairKey(p.a, p.b))).flatMap((p) => [p.a, p.b]));
+    used.clear();
+    for (const x of usedBefore) if (!off.has(x)) used.add(x);
+    pairs.length = 0;
+    for (const p of programs) if (!rest.has(pairKey(p.a, p.b))) pairs.push({ ...p, program: true });
+    placeAttractions();
+    const filled = fillCard(!!view.rosterStyle);
+    const usual = view.rosterStyle ? fillCard(false) : filled;
+    for (const p of filled) { pairs.push(p); used.add(p.a).add(p.b); }
+    return { filled, usual };
+  };
+  const placeAttractions = () => { for (const r of roster) {
     if (!r.attraction || used.has(r.id) || pairs.length >= c.MAX_CARD_MATCHES) continue;
     const all = [...candidates(true), ...candidates(false)].filter(([a, b]) => a === r.id || b === r.id);
     const free = all.filter(([a, b]) => !feuding.has(a === r.id ? b : a));
@@ -163,7 +196,7 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
     if (!opposite) continue;
     pairs.push({ a: opposite[0], b: opposite[1], program: false, blowoff: false });
     used.add(opposite[0]).add(opposite[1]);
-  }
+  } };
   // The rest of the card, best value first (across the alignments, then within them). The roster philosophy (D158, step
   // 2) weighs the undercard's close calls by experience (`rosterLift`); the usual fill is kept to name what it changed.
   const fillCard = (lifted: boolean) => {
@@ -187,10 +220,31 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
     }
     return out;
   };
-  const filled = fillCard(!!view.rosterStyle);
-  const usual = view.rosterStyle ? fillCard(false) : filled;
+  // The rotate loop (I410): each running feud that met last week, the longest streak first, is weighed together and
+  // apart, by the card's total (value × heat, as he orders it, without the program weight); apart only if it rates higher.
+  let rest = new Set<string>();
+  let { filled, usual } = assemble(rest);
+  if (rotating) {
+    const total = () => pairs.reduce((a, p) => a + val(p.a, p.b) * heatOf(p.a, p.b), 0);
+    let best = total();
+    const tries = programs
+      .filter((p) => !p.blowoff && view.pairs.get(pairKey(p.a, p.b))?.program)
+      .map((p) => ({ k: pairKey(p.a, p.b), streak: repeatFor(view, p.a, p.b, 'loop', false)?.streak ?? 0 }))
+      .filter((t) => t.streak > 0)
+      .sort((p, q) => q.streak - p.streak || (p.k < q.k ? -1 : 1));
+    for (const t of tries) {
+      const trial = new Set([...rest, t.k]);
+      assemble(trial);
+      // A rested feud's promo needs both of them on the card, each in another bout; a card that leaves one off can't rest it.
+      const booked = new Set(pairs.flatMap((p) => [p.a, p.b]));
+      const both = programs.every((p) => !trial.has(pairKey(p.a, p.b)) || (booked.has(p.a) && booked.has(p.b)));
+      const score = total();
+      if (both && score > best) { rest = trial; best = score; }
+    }
+    ({ filled, usual } = assemble(rest));
+  }
+  const rested = programs.filter((p) => rest.has(pairKey(p.a, p.b))).map((p) => ({ ...p, program: true }));
   const rosterChanged = filled.filter((p) => !usual.some((q) => q.a === p.a && q.b === p.b)).map((p) => [p.a, p.b] as const);
-  for (const p of filled) { pairs.push(p); used.add(p.a).add(p.b); }
 
   // 3. Order: best last (main event).
   const score = (p: (typeof pairs)[number]) => val(p.a, p.b) * heatOf(p.a, p.b) * (p.program ? 1.5 : 1);
@@ -261,7 +315,7 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
       return { id: `${id}-${k + 1}`, wrestlers: [p.a, p.b], plannedWinner: idea.winner, finish: idea.finish, minutes: idea.minutes, ...(blowoff ? { blowoff: true } : {}) };
     });
     let segments: SegmentBooking[] = kind === 'loop'
-      ? loopBase.filter((p) => p.program && !p.blowoff).map((p, k) => {
+      ? [...loopBase.filter((p) => p.program && !p.blowoff), ...rested].map((p, k) => {
           const x = byId.get(p.a)!, y = byId.get(p.b)!;
           // The better talker by the booker's read takes the microphone, even a face (D164); when they're close, the heel
           // does, and between two of a side the one with the better Talk. Feud-first decides on a smaller margin (D158).
@@ -284,7 +338,7 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
     if (fin.matches !== matches) matches = fitFinishes(fin.matches, matches, segments.length, kind, c);
     // Under the promo rules (D211): each feud's promo sells the match in the speaker's side's tone, after the pair's bout;
     // and at most one self push, for a top-slot wrestler with no feud who is well behind the others there.
-    if (view.promos && kind === 'loop') segments = promoPlan(view, matches, segments, loopBase.filter((p) => p.program).flatMap((p) => [p.a, p.b]), c);
+    if (view.promos && kind === 'loop') segments = promoPlan(view, matches, segments, [...loopBase.filter((p) => p.program), ...rested].flatMap((p) => [p.a, p.b]), c);
     const card: Card = { id, kind, matches: fitToShow(matches, segments.length, kind, c), ...(segments.length ? { segments } : {}) };
     // The booker's one line for what his philosophy decided here (D158). A feud run on keeps its promo on the loop too.
     const styled = styleNote(view, { featured: decided.map((p) => [p.a, p.b] as const), extended, speakers, roster: [...rosterChanged, ...moved.filter((p) => !rosterChanged.some((q) => q[0] === p[0] && q[1] === p[1]))] });
@@ -292,6 +346,7 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
     const name = (id: string) => byId.get(id)?.name ?? id;
     const lines = [
       ...(kind === 'loop' ? picked.map((q) => `I'd sell ${name(q.a)} and ${name(q.b)} as ${PREMISE_TITLE[q.kind]}.`) : []),
+      ...(kind === 'loop' ? rested.map((p) => feudRestLine(name(p.a), name(p.b))) : []),
       ...onTrack.map(([a, b]) => `I booked ${name(a)} and ${name(b)} to keep ${PREMISE_TITLE[premiseOn.get(pairKey(a, b))!.kind]} on track.`),
       ...matches.filter((m) => fin.why[m.id]).map((m) => finishLine(fin.why[m.id]!, m, name)),
     ];
@@ -445,7 +500,7 @@ export function runningPrograms(view: BookerView, c: Constants): Array<{ a: stri
   const owned = (p: BookerPair) => view.feuds === true && p.program?.by === 'owner';
   const running = [...view.pairs.values()]
     .filter((p) => p.program && division.has(p.a) && division.has(p.b) && sameDivision(division.get(p.a), division.get(p.b)))
-    .filter((p) => owned(p) || p.program!.weeks < c.MAX_RUN || (cal.isBigShowWeek && p.program!.weeks >= c.BLOWOFF_MIN_WEEKS))
+    .filter((p) => owned(p) || p.program!.weeks < c.MAX_RUN || (cal.isBigShowWeek && blowoffReady(p.program, view.repeatRules, c)))
     .sort((p, q) => Number(owned(q)) - Number(owned(p)) || q.estHeat - p.estHeat || (p.a < q.a ? -1 : p.a > q.a ? 1 : p.b < q.b ? -1 : 1));
   const programs: Array<{ a: string; b: string; weeks: number; blowoff: boolean; runsOn?: true }> = [];
   const building = cal.isBigShowWeek && !cal.isTentpole && cal.month > 12 - c.TENTPOLE_BUILD_MONTHS - 1 && cal.month < 12;
@@ -454,7 +509,7 @@ export function runningPrograms(view: BookerView, c: Constants): Array<{ a: stri
   for (const p of running) {
     // A wrestler can be in two running programs (a substitution starts one); keep the hotter.
     if ((!owned(p) && programs.length >= c.PROGRAMS_MAX) || used.has(p.a) || used.has(p.b)) continue;
-    const due = cal.isBigShowWeek && p.program!.weeks >= c.BLOWOFF_MIN_WEEKS;
+    const due = cal.isBigShowWeek && blowoffReady(p.program, view.repeatRules, c);
     const save = due && building && saved < c.TENTPOLE_SAVED_FEUDS && p.program!.weeks + toTentpole <= c.MAX_RUN;
     if (save) saved++;
     // Feud-first (D158): a proven feud runs on to the next big show instead of blowing off, while it stays fresh.
@@ -473,7 +528,7 @@ export function feudDrops(view: BookerView, c: Constants): FeudDrop[] {
   if (!view.feuds) return [];
   const cal = view.calendar;
   return [...view.pairs.values()]
-    .filter((p) => p.program && p.program.by !== 'owner' && p.program.weeks >= c.MAX_RUN && !(cal.isBigShowWeek && p.program.weeks >= c.BLOWOFF_MIN_WEEKS))
+    .filter((p) => p.program && p.program.by !== 'owner' && p.program.weeks >= c.MAX_RUN && !(cal.isBigShowWeek && blowoffReady(p.program, view.repeatRules, c)))
     .map((p) => ({ a: p.a, b: p.b, by: 'booker' as const }));
 }
 

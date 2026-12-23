@@ -4,6 +4,7 @@ import type { CardKind, FallScore, FinishType, MatchBooking, SegmentBooking, Sti
 import { pairKey } from '../rel/relationships';
 import { MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, checkCard, divisionProblems, legalPairCount, positionLabel, sameDivision, showMinutes } from '../sim/card';
 import { heldAttractions, matchValue, runningPrograms } from './booker';
+import { repeatFor } from './forecast';
 import { boutIdeas } from './judgment';
 import { premiseIdea, type ProgramPremise } from '../rel/premise';
 import { closeCall, credibleNewcomer, featuredSlots, newcomerBout, rosterLift } from './style';
@@ -12,6 +13,7 @@ import type { MoveCall } from '../sim/moves';
 import { DRAW_MIN_MINUTES, STIPULATION_RULES, isFallScore, isStipulation, stipulationProblems } from '../sim/stipulation';
 import { finishBout } from './finishes';
 import { placeOf } from '../rel/promos';
+import { blowoffReady } from '../rel/repeat';
 
 /**
  * The booker's help for an owner who builds a card himself (D122, I120), from the main event down. Pure and
@@ -106,7 +108,7 @@ export function feudOptions(card: AssistCard, c: Constants): FeudOption[] {
   // A feud across divisions (restored from a cycle 1 save) can't be booked, so it isn't offered (D144).
   return [...card.view.pairs.values()]
     .filter((p) => p.program && division.has(p.a) && division.has(p.b) && sameDivision(division.get(p.a), division.get(p.b)))
-    .map((p) => ({ a: p.a, b: p.b, weeks: p.program!.weeks, estHeat: p.estHeat, grade: feudGrade(p.estHeat), canBlowoff: card.kind !== 'loop' && p.program!.weeks >= c.BLOWOFF_MIN_WEEKS }))
+    .map((p) => ({ a: p.a, b: p.b, weeks: p.program!.weeks, estHeat: p.estHeat, grade: feudGrade(p.estHeat), canBlowoff: card.kind !== 'loop' && blowoffReady(p.program, card.view.repeatRules, c) }))
     .sort((x, y) => y.estHeat - x.estHeat || (x.a < y.a ? -1 : 1));
 }
 
@@ -138,6 +140,13 @@ function pickHolding(card: AssistCard, free: ReadonlySet<string>, anchor: string
   }
   return pickPair(card, free, anchor, c, featured, undercard);
 }
+/**
+ * A pairing's worth on this card: the booker's value, less the repeat cost or plus the fresh lift of a weeknight bout
+ * under the rotate loop (I410), as his own card weighs it. Without the rules, or off the weeknight card, the value alone.
+ */
+function pairValue(card: AssistCard, x: BookerView['roster'][number], y: BookerView['roster'][number], heat: number, c: Constants): number {
+  return matchValue(x, y, heat, c) * (repeatFor(card.view, x.id, y.id, card.kind, false)?.mult ?? 1);
+}
 /** The booker's choice of pairing from the free wrestlers: his programs first, then his best match by estimated value. */
 function pickPair(card: AssistCard, free: ReadonlySet<string>, anchor: string | undefined, c: Constants, featured = false, undercard = false): readonly [string, string] | null {
   const view = card.view;
@@ -161,7 +170,7 @@ function pickPair(card: AssistCard, free: ReadonlySet<string>, anchor: string | 
       for (let i = 0; i < roster.length; i++) for (let j = i + 1; j < roster.length; j++) {
         const x = roster[i]!, y = roster[j]!;
         if (opposite !== (x.alignment !== y.alignment) || !sameDivision(x.division, y.division)) continue;
-        cands.push([x.id, y.id, matchValue(x, y, heat(x.id, y.id), c)]);
+        cands.push([x.id, y.id, pairValue(card, x, y, heat(x.id, y.id), c)]);
       }
       const spot = newcomerBout(view, nc, cands);
       if (spot) return [spot[0], spot[1]];
@@ -175,7 +184,7 @@ function pickPair(card: AssistCard, free: ReadonlySet<string>, anchor: string | 
       if (opposite !== (x.alignment !== y.alignment)) continue;
       if (!sameDivision(x.division, y.division)) continue;
       // Below the featured bouts, the roster philosophy weighs the close calls by experience (D158, step 2).
-      const v = matchValue(x, y, heat(x.id, y.id), c) * (undercard ? rosterLift(view, x, y) : 1);
+      const v = pairValue(card, x, y, heat(x.id, y.id), c) * (undercard ? rosterLift(view, x, y) : 1);
       if (!best || v > best[2]) best = [x.id, y.id, v];
     }
     if (best) break;
@@ -195,7 +204,7 @@ function styledPick(card: AssistCard, roster: readonly BookerView['roster'][numb
     const program = feud.has(pairKey(x.id, y.id));
     // A standalone match across the alignments, or a running feud, as the stock booker fills his card.
     if (!program && x.alignment === y.alignment) continue;
-    items.push({ a: x.id, b: y.id, program, s: matchValue(x, y, heat(x.id, y.id), c) * heat(x.id, y.id) * (program ? 1.5 : 1) });
+    items.push({ a: x.id, b: y.id, program, s: pairValue(card, x, y, heat(x.id, y.id), c) * heat(x.id, y.id) * (program ? 1.5 : 1) });
   }
   const pick = closeCall(view, items, (p) => p.s);
   return pick ? [pick.a, pick.b] : null;
@@ -219,7 +228,7 @@ function details(card: AssistCard, pair: readonly [string, string], index: numbe
   const [a, b] = pair;
   const label = labelAt(index, size);
   const program = view.pairs.get(pairKey(a, b))?.program ?? null;
-  const eligible = card.kind !== 'loop' && program !== null && program.weeks >= c.BLOWOFF_MIN_WEEKS;
+  const eligible = card.kind !== 'loop' && blowoffReady(program, view.repeatRules, c);
   // Only the owner's call sticks (I121): a booker's earlier blowoff on a draft is recomputed against today's allowance.
   const ownerCall = given.blowoffBy === 'owner' && given.blowoff !== undefined;
   // The owner's draw is no blowoff of the booker's (D207): the feud needs a winner.

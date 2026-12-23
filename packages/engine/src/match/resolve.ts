@@ -117,7 +117,9 @@ export function resolveMatchModel(ctx: MatchContext): MatchOutcome {
   const MOVE = ctx.moves?.lift ?? 1;
   // The promo ends (D218): a promo that opened the show warms the house for its first bout; 1 otherwise.
   const OPENER = ctx.openerLift ?? 1;
-  const M = raw * HEAT * ALIGN * BUILD * OCCASION * STIP * MOVE * OPENER;
+  // The rotate loop (I410): a weeknight repeat costs the bout; 1 without the rules.
+  const REPEAT = ctx.repeat ?? 1;
+  const M = raw * HEAT * ALIGN * BUILD * OCCASION * STIP * MOVE * OPENER * REPEAT;
   const s = clamp(0.8 * ((gi.storytelling + gj.storytelling) / 2 / 100) + 0.2 * (booker.matchMaking / 100), 0, 1);
   const mOut = M * (1 + skewedNoise(s, c, ctx.rng));
   let stars = starsFrom(mOut, c);

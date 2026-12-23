@@ -1,5 +1,7 @@
 # The rotate loop: a repeat costs the match (sameness step 4)
 
+**Status:** built on `build/rotate-loop` for Version 277 (I410), engine 0.72.0. The final numbers are a cost of 4% a week, a cap of 12% and a lift of 10%. See the [figures](../../SAMENESS-REPORT.md#step-4-the-rotate-loop).
+
 Backlog 123, step 4. The owner decided each choice below in conversation on 2026-12-22. Version 277, I410 and browser checks from 760 are free for it.
 
 ## Why

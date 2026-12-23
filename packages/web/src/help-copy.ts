@@ -30,9 +30,11 @@ export function talentHelp(o: { pointLimit?: number | undefined; allowanceUntil:
 }
 
 /** The Feuds screen's card (audit pass 2): heat, eligibility, the payoff date and going stale, said once here. */
-export function feudsHelp(o: { minWeeks: number; staleWeeks: number }): HelpSection[] {
+export function feudsHelp(o: { minWeeks: number; staleWeeks: number; minMatches?: number }): HelpSection[] {
+  // The weeknight matches a payoff needs, in a career with the rotate loop (I410).
+  const matches = o.minMatches ? ` and ${o.minMatches === 2 ? 'two' : o.minMatches} weeknight matches` : '';
   return [
-    { title: 'Heat, stars and payoffs', text: `Heat helps sell tickets. Stars measure the match. A payoff needs ${o.minWeeks} completed weeks.` },
+    { title: 'Heat, stars and payoffs', text: `Heat helps sell tickets. Stars measure the match. A payoff needs ${o.minWeeks} completed weeks${matches}.` },
     { title: 'Heat', text: 'Heat is the booker\'s estimate of how much the crowd cares; its change is since last week\'s cards.' },
     { title: 'First eligible', text: 'The next big show where the feud can pay off if you book the pair together every week.' },
     { title: 'Going stale', text: `A feud goes stale past ${o.staleWeeks} weeks: the crowd stops believing it.` },
@@ -42,8 +44,9 @@ export function feudsHelp(o: { minWeeks: number; staleWeeks: number }): HelpSect
 
 /**
  * The forecast's help card (the copy deck §5): whose estimate the stars are, and, in a run with a star goal, what decides
- * it. `starGoal` is true in Road to December and The First Champion.
+ * it. `starGoal` is true in Road to December and The First Champion. `repeats` adds the rotate loop's rule (I410).
  */
-export function forecastHelp(booker: string, starGoal: boolean): HelpSection[] {
-  return [{ title: 'The forecast', text: `${booker} estimates the match. The critic's score can differ.${starGoal ? ' Official stars decide the goal.' : ''}` }];
+export function forecastHelp(booker: string, starGoal: boolean, repeats = false): HelpSection[] {
+  return [{ title: 'The forecast', text: `${booker} estimates the match. The critic's score can differ.${starGoal ? ' Official stars decide the goal.' : ''}` },
+    ...(repeats ? [{ title: 'Repeats and fresh matches', text: 'On weeknights, a pairing that met last week rates lower, and lower again for each week running, up to three. One that didn\'t meet rates higher. Big shows aren\'t affected.' }] : [])];
 }

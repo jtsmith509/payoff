@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { loadPinnedConstants, sha256Hex } from '@payoff/constants';
 import { careerOpening, createDraftWorld, DEFAULT_HOOKS, draftContracts, generateDraftPool, officeDraft, stepWeek, takeProposal, tick, withTvMarket, weeklyReactions, type WeekAnswers } from '@payoff/engine';
 import { runIdentity } from '../src/run';
-import { measureSeed, repeatedUpsets, sandbox } from '../src/sameness-harness';
+import { measureSeed, repeatedUpsets, report, sandbox } from '../src/sameness-harness';
 
 const c = loadPinnedConstants();
 
@@ -127,5 +127,48 @@ describe('repeat wins over an opening top-three rival', () => {
       { ...repeat, end: 4 }, { ...row, wins: [two, two, loop(3)] }], 12);
     expect(counts.threeWeeks).toMatchObject({ challengers: 3, rose: 1, departed: 1, slipped: 1 });
     expect(counts.fiveNights).toMatchObject({ challengers: 4, rose: 2 });
+  });
+});
+
+describe('the rotate loop mode (I410)', () => {
+  it('keeps before and after as they were, and adds the rules only in rotate', () => {
+    expect(sandbox(3, 'before', c)).toStrictEqual(sandbox(3, false, c));
+    expect(sandbox(3, 'after', c)).toStrictEqual(sandbox(3, true, c));
+    const rotate = sandbox(3, 'rotate', c);
+    expect(rotate.repeatRules).toBe('rotate-v1');
+    expect(rotate.starPowerRules).toBe('walk-v1');
+    expect(sandbox(3, 'after', c)).not.toHaveProperty('repeatRules');
+  });
+
+  // Recorded on Node 22 (.nvmrc) only; the other runtime differs in the last bits, as above.
+  it.skipIf(!process.versions.node.startsWith('22.'))('records seed 3 with the rules for a year', () => {
+    let world = sandbox(3, 'rotate', c);
+    const history = [];
+    for (let week = 1; week <= 52; week++) {
+      const result = tick(world, { constants: c, hooks: DEFAULT_HOOKS });
+      world = result.world;
+      history.push([result.summary.cards.loop.matches.map(m => m.wrestlers), world.promotion!.roster.map(id => world.wrestlers[id]!.starPower)]);
+    }
+    expect(sha256Hex(JSON.stringify(history))).toBe('40e1c4ea9dc6895fb4b5ae3d347f2a66c118b051db128f2427d983fad8a4698d');
+  });
+
+  it('reports the repeats, the main event runs, feud weeks and blowoff heat', () => {
+    const r = report([measureSeed(3, 'rotate', c, 1)]);
+    expect(Object.keys(r.repeatShare.bySlot)).toEqual(['main', 'semi', 'third', 'fourth', 'fifth', 'opener']);
+    expect(r.repeatShare.all).toBeGreaterThan(0);
+    expect(r.repeatShare.all).toBeLessThan(1);
+    expect(r.mainRunMedian).toBeGreaterThanOrEqual(1);
+    expect(r.mainRunMean).toBeGreaterThanOrEqual(1);
+    expect(r.feudMeetWeeks).toBeGreaterThan(0);
+    expect(r.feudPromoWeeks).toBeGreaterThanOrEqual(0);
+    expect(r.blowoffHeat).toBeGreaterThan(0);
+  });
+
+  it('reports the average weeknight bout rating, in both modes, so the lift can be tuned to it', () => {
+    for (const mode of ['after', 'rotate'] as const) {
+      const r = report([measureSeed(3, mode, c, 1)]);
+      expect(r.loopStars).toBeGreaterThan(0.5);
+      expect(r.loopStars).toBeLessThan(5);
+    }
   });
 });

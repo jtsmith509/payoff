@@ -114,7 +114,8 @@ The release owner edits this table. Everyone else reads it.
 | Pictures that flash an older version first (Codex 29, BACKLOG 124) · **shipped** | 275 | I408 | 720–739 |
 | A wrestler's file from the draft (Codex 30, BACKLOG 121) · **shipped** | 276 | I409 | 740–759 |
 | Engine audit, report only (Codex 31, BACKLOG 128) | — | — | — |
-| Next free | 277 | I410 | 760 onward |
+| The rotate loop: a repeat costs the match (BACKLOG 123 step 4) · **shipped** | 277 | I410 | 760–764 |
+| Next free | 278 | I411 | 765 onward |
 
 ## Shared files
 

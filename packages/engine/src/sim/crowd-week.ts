@@ -60,7 +60,7 @@ export function walkMatches(ctx: WalkWeek, c: Constants) {
     const ev = frozen.eventBudget;
     const occasion = kind === 'tentpole' && ev?.year === year ? occasionLift(ev.production / 100, c) : 1;
     const forecast = boutForecast(view, { kind, wrestlers: match.wrestlers, label, matchCount, shares, minutes: match.minutes,
-      productionDial: frozen.dials.production, occasion, paced: pacedMatch(match, frozen.finishes) }, c);
+      productionDial: frozen.dials.production, occasion, paced: pacedMatch(match, frozen.finishes), blowoff: match.blowoff === true }, c);
     const surprise = forecast && outcome.starsRaw !== null ? outcome.starsRaw - forecast.stars.mid : 0;
     const winner = outcome.winnerId, loser = winner === a ? b : a;
     const perf = (id: string) => outcome.perf?.[id] ?? 0;

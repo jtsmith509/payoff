@@ -676,6 +676,15 @@ async function toShowRun(browser, { motionOff = false, muted = false, ordinary =
   return x;
 }
 /**
+ * The Midnight Condor's bout moved to the opener or the main event of the big card (checks 371, 372), found by name: which
+ * bout the booker gives him depends on the career's rules.
+ */
+async function moveCondor(page, to) {
+  const order = await boutIds(page, 'big');
+  const at = await page.$$eval('#big-card .bout', xs => xs.findIndex(x => x.textContent.includes('The Midnight Condor')));
+  for (let i = at; to === 'main' ? i > 0 : i < order.length - 1; i += to === 'main' ? -1 : 1) await page.click(`#big-${order[at]}-${to === 'main' ? 'up' : 'down'}`);
+}
+/**
  * The Regulars' checks (267, 268): a new Road run (territory 1) to its first big Saturday with the show on, its main event
  * the first pairing with a feud to call, booked as a blowoff in best two falls of three, a clean win by `score`. A falls
  * bout always holds a near fall in the show's plan, and a feud's pairing is a face against a heel, so the crowd's cover
@@ -964,6 +973,16 @@ async function sandboxRun(page, name = 'sandbox-week1-0.68.0.json') {
   await continueRun(page);
   await page.waitForSelector('#confirm-owner', { timeout: 60000 });
   if (await page.$('#intro-close')) await page.click('#intro-close');
+}
+/** Loads a promotion save as given, in place of the run on the page, and continues it: boot moves it from the story's key. */
+async function promotionRun(page, save) {
+  await page.evaluate(([k, text]) => {
+    for (const x of Object.keys(localStorage)) if (x === 'payoff-last' || x.startsWith('payoff-promo-')) localStorage.removeItem(x);
+    localStorage.setItem(k, text);
+  }, ['payoff-road-' + 'to-december', JSON.stringify(save)]);
+  await page.reload();
+  await continueRun(page);
+  await page.waitForSelector('#confirm-owner', { timeout: 60000 });
 }
 /** The record holds a First Champion win, so The Vacant Belt is open on New Game (Promotion Mode's gate, Task 3). */
 async function firstChampionWin(page) {
@@ -24061,7 +24080,7 @@ async function roadSaturday(page) {
   }
   // 371. The first decision in territory 2. The Midnight Condor's own mask as Keene lifts the wrist.
   {
-    const { ctx, page, errors } = await toShowRun(browser, { muted: true, viewport: { width: 390, height: 844 } });
+    const { ctx, page, errors } = await toShowRun(browser, { muted: true, viewport: { width: 390, height: 844 }, beforeFinish: page => moveCondor(page, 'opener') });
     await showUp(page);
     const flashData = JSON.parse(nodeUnpack(await page.textContent('#flash-data')));
     await page.evaluate((bursts) => {
@@ -24089,8 +24108,7 @@ async function roadSaturday(page) {
     let release;
     const hold = new Promise(resolve => { release = resolve; });
     const { ctx, page, errors } = await toShowRun(browser, { muted: true, beforeFinish: async page => {
-      const order = await boutIds(page, 'big');
-      for (let i = 1; i < order.length; i++) await page.click(`#big-${order.at(-1)}-up`);
+      await moveCondor(page, 'main');
       await page.route('**/finishes/pose-condor-*', async route => { await hold; await route.continue(); });
     } });
     await showUp(page);
@@ -28195,6 +28213,125 @@ async function roadSaturday(page) {
     check(!counted.test(one.banner + ' ' + one.lead + ' ' + one.main + ' ' + one.calls) && towns.some(town => one.banner.includes(town))
       && /(all week|both nights)/i.test(one.main) && JSON.stringify(one) === JSON.stringify(two) && !errors.length,
       `A week on the road reads as one town's night with no streak count, and the same after a reload (${JSON.stringify({ one, towns, errors })})`);
+  }
+  // 760. The rotate loop (I410): the week after a pairing meets, its matchups row, its running-order line and its editor say
+  // so with the cost, and a pairing that didn't meet is lifted.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page);
+    await playOfficeWeek(page);
+    const met = (await saved(page)).reports.at(-1).nights[0].matches.map(m => [m.a, m.b]);
+    await page.click('#confirm-owner');
+    await lineup(page);
+    const order = await page.$$eval('.board-row, [id^="loop-"]', xs => xs.map(x => x.textContent.replace(/\s+/g, ' ')).filter(t => /Met last week · −4%/.test(t)).length);
+    await buildLoop(page);
+    const rows = await page.$$eval('#matchups tbody tr', xs => xs.map(x => ({ text: x.textContent.replace(/\s+/g, ' '), id: x.querySelector('button[id^="match-"]')?.id })));
+    const both = (t) => met.some(([a, b]) => t.includes(a) && t.includes(b));
+    const noted = rows.filter(r => /Met last week · −4%/.test(r.text)), wrong = rows.filter(r => /Met last week/.test(r.text) !== both(r.text));
+    const open = async (id) => {
+      await page.click('#' + id); await page.click('#step-winner .step-opt');
+      const r = await page.evaluate(() => ({ note: document.querySelector('#bout-repeat')?.textContent.trim() ?? '', forecast: document.querySelector('#bout-forecast')?.textContent.replace(/\s+/g, ' ') ?? '' }));
+      await page.click('#change-feud'); await openList(page);
+      return r;
+    };
+    const again = await open(noted[0].id), anew = await open(rows.find(r => !both(r.text)).id);
+    check(noted.length > 0 && order > 0 && !wrong.length && again.note === 'Met last week · −4%' && !/Fresh match/.test(again.forecast)
+      && anew.note === '' && /Fresh match · \+10%/.test(anew.forecast) && !errors.length,
+      `Last week's pairings carry the repeat cost and a new one its lift (${JSON.stringify({ noted: noted.length, order, wrong, again, anew, errors })})`);
+    await ctx.close();
+  }
+  // 761. The cost is in the forecast (the same week without the rule forecasts the repeats higher), and the result says why.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page);
+    for (let i = 0; i < 2; i++) await playOfficeWeek(page);
+    const g = await saved(page), repeated = g.reports.at(-1).nights.map(n => n.matches.filter(m => m.repeat).map(m => m.slot)).flat();
+    await page.click('#see-results');
+    await page.raw.waitForSelector('#results-screen');
+    await page.click('#week-details summary');
+    const said = (await page.innerText('#week-review')).split('The crowd saw them last week too.').length - 1;
+    const forecasts = async (save) => {
+      await promotionRun(page, save);
+      await page.click('#confirm-owner');
+      await buildLoop(page);
+      return page.$$eval('#matchups tbody tr', xs => Object.fromEntries(xs.map(x => {
+        const [lo, hi] = (x.textContent.match(/([\d.]+)–([\d.]+)★/) ?? []).slice(1).map(Number);
+        return [x.querySelector('button[id^="match-"]').id, { sum: lo + hi, met: /Met two weeks running · −8%/.test(x.textContent), any: /Met |Fresh/.test(x.textContent) }];
+      })));
+    };
+    const withRule = await forecasts(g), old = JSON.parse(JSON.stringify(g));
+    delete old.world.repeatRules;
+    const without = await forecasts(old), twice = Object.keys(withRule).filter(id => withRule[id].met);
+    check(repeated.includes('main') && said > 0 && twice.length > 0 && twice.every(id => withRule[id].sum <= without[id].sum) && twice.some(id => withRule[id].sum < without[id].sum)
+      && !Object.values(without).some(x => x.any) && !errors.length,
+      `A repeat forecasts lower than without the rule, and its result says why (${JSON.stringify({ repeated, said, twice: twice.map(id => [id, withRule[id].sum, without[id]?.sum]), errors })})`);
+    await ctx.close();
+  }
+  // 762. A week the booker splits a hot pair (territory 10, week 2): each works someone else, the feud gets a promo, and he says why.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-promotion-1952');
+    await page.click('#advanced summary');
+    await page.fill('#seed', '10');
+    await page.click('#start-scenario, #start-promotion');
+    await page.waitForSelector('#draft-start', { timeout: 60000 });
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await playOfficeWeek(page);
+    const last = (await saved(page)).reports.at(-1).nights[0].matches;
+    await page.click('#confirm-owner');
+    await lineup(page);
+    const said = (await page.$eval('#style-call', x => x.textContent.replace(/\s+/g, ' ')).catch(() => ''));
+    const pair = last.find(m => said.includes(`${m.a} and ${m.b} met last week; the feud gets a promo tonight.`) || said.includes(`${m.b} and ${m.a} met last week; the feud gets a promo tonight.`));
+    await finishWeek(page);
+    const n = (await saved(page)).reports.at(-1).nights[0], ms = n.matches, names = pair ? [pair.a, pair.b] : [];
+    const apart = ms.filter(m => names.includes(m.a) || names.includes(m.b));
+    const promo = (n.promos ?? []).find(p => names.includes(p.who) && names.includes(p.target));
+    check(pair && apart.length === 2 && promo && !errors.length,
+      `The booker rests a feud for a promo and says why (${JSON.stringify({ said, pair: names, apart: apart.map(m => [m.slot, m.a, m.b]), promos: n.promos?.map(p => [p.who, p.target]), errors })})`);
+    await ctx.close();
+  }
+  // 763. A save from before the rule (0.68.0) keeps the old game: no notes, and its next two weeks rate as Version 276 rated them.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await sandboxRun(page);
+    const weeks = [];
+    for (let i = 0; i < 2; i++) {
+      await playOfficeWeek(page);
+      weeks.push((await saved(page)).reports.at(-1).nights.map(n => n.matches.map(m => m.critic)));
+    }
+    const rules = (await saved(page)).world.repeatRules ?? null;
+    await page.click('#confirm-owner');
+    await buildLoop(page);
+    const notes = await page.$$eval('#matchups tbody tr', xs => xs.filter(x => /Met (last|two|three)|Fresh match/.test(x.textContent)).length);
+    const before = [[[1, 1.5, 2.25, 1, 2.25, 3], [1.5, 1.5, 2.5, 1.75, 1.75, 2], [1, 2, 2, 1, 2.5, 3], [0.75, 1.75, 1.75, 1.75, 1.75, 2.5], [1, 1.5, 1.75, 1, 2, 2.75]],
+      [[1.25, 2.25, 1.75, 3, 3.5, 3.25], [2.25, 1.5, 2.5, 2.75, 2.75, 3], [1.75, 1.25, 2, 2.25, 2.25, 3.5], [1.5, 1.75, 2.25, 2.25, 2.25, 3], [1.75, 1, 2.75, 2.75, 2.75, 2.75]]];
+    check(rules === null && notes === 0 && JSON.stringify(weeks) === JSON.stringify(before) && !errors.length,
+      `An older save plays as it did before the rotate loop (${JSON.stringify({ rules, notes, weeks, errors })})`);
+    await ctx.close();
+  }
+  // 764. A storyline's match on a weeknight (I410, the final review): the booker's other bouts stand around it as he booked
+  // them, so the undercard still rotates and his rested feuds rest.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page);
+    await playOfficeWeek(page);
+    const g = await saved(page);
+    const card = async (save) => {
+      await promotionRun(page, save);
+      await page.click('#confirm-owner');
+      await lineup(page);
+      return (await saved(page)).draft.value.loop.matches.map(m => [...m.wrestlers].sort().join('-'));
+    };
+    const own = await card(g), wk = g.world.week + 1, a = own.at(-1).split('-')[0], b = own[0].split('-')[0];
+    const story = JSON.parse(JSON.stringify(g));
+    story.scripts = [{ id: 'check-764', who: [a, b], start: wk, end: wk + 4, beats: { [wk]: { winner: a, finish: 'dirty' } } }];
+    const around = await card(story), others = own.filter(k => !k.includes(a) && !k.includes(b));
+    check(around.includes([a, b].sort().join('-')) && around.length === own.length && others.length === own.length - 2 && others.every(k => around.includes(k)) && !errors.length,
+      `A storyline's match keeps the booker's other bouts (${JSON.stringify({ a, b, own, around, errors })})`);
+    await ctx.close();
   }
   await browser.close();
   server.close();

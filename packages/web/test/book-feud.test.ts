@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BoutPlan, MatchBooking } from '@payoff/engine';
-import { bookFeudSlot, cardSlots, feudCardOf, replaceFeudSlot } from '../src/book-feud';
+import { bookFeudSlot, cardSlots, feudCardOf, keepBouts, replaceFeudSlot } from '../src/book-feud';
 
 const pair: [string, string] = ['A', 'B'];
 const open = (n: number): Array<BoutPlan | null> => new Array<BoutPlan | null>(n).fill(null);
@@ -90,5 +90,34 @@ describe('feudCardOf (D209)', () => {
     expect(feudCardOf({ loop, big }, pair)).toEqual({ which: 'big', at: 0 });
     expect(feudCardOf({ loop: [null, { wrestlers: ['A', 'B'] }], big: null }, pair)).toEqual({ which: 'loop', at: 1 });
     expect(feudCardOf({ loop, big: null }, pair)).toBeNull();
+  });
+});
+
+describe('keepBouts (I410): the booker\'s other bouts around a storyline\'s', () => {
+  const bout = (a: string, b: string, minutes: number): MatchBooking => ({ id: `${a}${b}`, wrestlers: [a, b], plannedWinner: a, finish: 'clean', minutes });
+  // Opener first, as a card lists them: E–F, C–D, then the main event A–X.
+  const card = [bout('E', 'F', 8), bout('C', 'D', 12), bout('A', 'X', 20)];
+  const story: BoutPlan = { wrestlers: ['A', 'B'], plannedWinner: 'A', finish: 'dirty', minutes: 15, locked: true };
+
+  it('keeps each bout in its own place, as he booked it, and leaves the rest open', () => {
+    const r = keepBouts([story, null, null], card);
+    expect(r[0]).toBe(story);
+    expect(r[1]).toEqual({ wrestlers: ['C', 'D'], plannedWinner: 'C', finish: 'clean', minutes: 12, minutesBy: 'booker' });
+    expect(r[2]).toEqual({ wrestlers: ['E', 'F'], plannedWinner: 'E', finish: 'clean', minutes: 8, minutesBy: 'booker' });
+  });
+  it('drops a bout that books a wrestler the storyline has', () => {
+    expect(keepBouts([null, { ...story, wrestlers: ['C', 'B'] }, null], card)).toEqual([
+      { wrestlers: ['A', 'X'], plannedWinner: 'A', finish: 'clean', minutes: 20, minutesBy: 'booker' }, { ...story, wrestlers: ['C', 'B'] },
+      { wrestlers: ['E', 'F'], plannedWinner: 'E', finish: 'clean', minutes: 8, minutesBy: 'booker' },
+    ]);
+  });
+  it('moves a bout the storyline displaced to the highest open place, its details his to call again', () => {
+    expect(keepBouts([{ ...story, wrestlers: ['C', 'D'] }, null, null], card).map((x) => x?.wrestlers)).toEqual([['C', 'D'], ['A', 'X'], ['E', 'F']]);
+    expect(keepBouts([{ ...story, wrestlers: ['C', 'D'] }, null, null], card)[1]).toEqual({ wrestlers: ['A', 'X'] });
+  });
+  it('leaves the given slots alone', () => {
+    const slots: Array<BoutPlan | null> = [story, null, null];
+    keepBouts(slots, card);
+    expect(slots).toEqual([story, null, null]);
   });
 });

@@ -286,6 +286,10 @@ describe('a script that slips (D135 H)', () => {
     const [c] = scriptConflicts([script()], [companion], big, 46, { ...ctx, minWeeks: 4, built: () => 2 });
     expect(c).toMatchObject({ text: 'B vs H has run 2 weeks, so it can\'t be blown off here: a blowoff needs 4. Move the blowoff to a later show, or run this week without it.', fix: { label: 'Reschedule the blowoff', reschedule: 'bh' } });
     expect(scriptConflicts([script()], [companion], big, 46, { ...ctx, minWeeks: 4, built: () => 4 })).toEqual([]);
+    // The rotate loop (I410): old enough, but short of its weeknight matches.
+    const [short] = scriptConflicts([script()], [companion], big, 46, { ...ctx, minWeeks: 4, built: () => 4, short: () => 1 });
+    expect(short).toMatchObject({ text: 'B vs H can\'t be blown off here: the feud needs one more weeknight match first. Move the blowoff to a later show, or run this week without it.', fix: { label: 'Reschedule the blowoff', reschedule: 'bh' } });
+    expect(scriptConflicts([script()], [companion], big, 46, { ...ctx, minWeeks: 4, built: () => 4, short: () => 0 })).toEqual([]);
     const { planConflicts, withScriptConflicts } = await import('../src/plans');
     const generic = planConflicts([companion], { ...big, big: card('big', [m('m1', 'e', 'f'), m('m2', 'h', 'b')]) }, 46, ctx);
     expect(generic.length).toBe(1);
