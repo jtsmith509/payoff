@@ -1496,6 +1496,52 @@ The owner, on the roster's averages (Opening, Current, Change): "This Opening an
 
 **Small fixes on the page the owner likes:** a whole number drops its decimal ("55" under "54.8", "+3" beside "+48.2"), so the columns don't line up. A masked free agent (The Iron Challenger) still has the old drawn face, which is one for 101's list of old art.
 
+### 139. A living talent market, and a share of the gate you set (raised 2026-12-23)
+
+**Status:** raised. The owner picks how the market works, then a design to approve. It takes over the wider market in 88.
+
+**What the owner asked for**
+- Hiring and firing from day 1.
+- A pool that doesn't dwindle: new wrestlers turn up at random, and others sign elsewhere and leave. "Only having one mediocre wrestler left after a few months doesn't work."
+- New wrestlers coming in, "especially to experience booms and busts".
+- "The primary budget constraint needs to be a percentage of the gate allocated to wrestlers." That share is a hard cap on the points you can promise. Guarantees then have to be balanced against costs, revenue and margin.
+
+**What happens today** (100 worlds, two years, the computer running the office; economy 1, whose pool rules are the same)
+- The pool opens with the 14 wrestlers nobody drafted. They leave between weeks 6 and 16, best first (`DRAFT.LEAVE_FROM`, `LEAVE_TO`).
+- After that, newcomers arrive at 0.4 a week and stay eight weeks (`ARRIVAL_SCHOOL_RATE`, `ARRIVAL_OTHER_RATE`, `UNSIGNED_WEEKS`). All of them are beginners with no Star Power.
+
+| Week | Free agents, middle world | Worlds with two or fewer |
+| --- | --- | --- |
+| 1 | 14 | 0% |
+| 10 | 12 | 0% |
+| 14 | 7 | 0% |
+| 21 | 3 | 49% |
+| 52 | 3 | 41% |
+
+- From week 17 on, the best free agent is no better than anyone on the roster 54% of the time, and better than half of it under 1% of the time.
+- Signing and releasing already work in week 1, at the Office (browser check 356). The booker suggests nothing until he has four weeks of results.
+- Someone you release leaves the game. They never go back on the market.
+- The limit is a fixed 75 points, 1% of the gate each. In the owner's week 21, pay came to $8,255 on a $13,511 gate, 61%.
+
+**The history, as far as search excerpts show** (the pages themselves weren't read)
+- Promoters usually set aside 30 to 40% of the gate for wrestlers, and Fred Kohler set aside 60% ([Pro Wrestling Stories](https://prowrestlingstories.com/pro-wrestling-stories/1950s-wrestling-gimmicks-changed-business/)). That's one website, with no source given.
+- The undercard was usually paid a flat fee. Main eventers were usually paid a share of the gate ([an LSU dissertation](https://repository.lsu.edu/cgi/viewcontent.cgi?article=3328&context=gradschool_dissertations)).
+
+**Three ways to run the market**
+1. **Top it up.** Keep about a dozen on the list, replaced at random. Simple, but it feels like a shop.
+2. **A living market (recommended).** About a dozen on average, swinging between a rich stretch and a thin one. Everyone has a reason to be there and is only around for so long: a name between territories, a veteran on the way down, a beginner, someone you let go. The good ones get signed first.
+3. **Real rivals with real rosters.** The truest version. It needs 131 first.
+
+**The share of the gate**
+- You set it, between about 30% and 60%, starting at 40%. Points can never add up to more. Raising it brings bigger names to the market and costs you on every show. You can't lower it past what you've already promised.
+- The points wrestlers ask for come down to fit, since a fixed 75 is more than even Kohler's figure.
+- The lever: points for the names who draw, flat money for the undercard. Version 271's trade between guarantee and points already works per wrestler.
+- Measure first: folds, first-year profit and Star Power spread at 30, 40, 50 and 60%, and whether one share is always best. If it is, it isn't a choice.
+
+**Booms and busts, two kinds:** stretches when the market is rich or thin, and newcomers whose future is uncertain, so a few become stars and most don't.
+
+**Ties:** 70 and 88 (money and hiring), 108 (the 75 points), 131 (rivals), 134 (Star Power's name).
+
 ## Long term
 
 Bigger directions for later: other eras and territories (the 1960s, Japan, the prequel), new systems still at the idea or design stage, expansions, and work the owner has parked or deferred. An item moves to Short term when the owner picks it up.
@@ -2112,6 +2158,8 @@ mechanically, in the spirit of a football game's schemes, playbooks, coaches and
   fit is shown on the roster and in signing.
 
 ### 88. Success buys talent: money, a run of good weeks, the budget and hiring linked (raised 2026-12-14)
+
+**December 23:** the wider market moved to 139.
 
 **December 18 playtest** — See 108–109 for the owner's direction on taking financial risks, the points limit and changing the roster during booking. The wider market ideas below remain open.
 
