@@ -10,6 +10,7 @@ import { occasionLift } from '../econ/event';
 import { alignMult, build, damageControlled, dilemmaMult, heatMult, lengthRange, perfMult, qbasePair, qbaseSolo, starsDisplay, starsFrom, type WorkGrades } from './quality';
 import { fallScoreOf, pacedMatch, stipStarsMult } from '../sim/stipulation';
 import { FIT_PHASE_INDEX, fitFactor, styleFit } from './fit';
+import { NIGHT, averageNoise, isGamble, nightMinutes, nightNoise, nightPushes, nightResult, nightValue, plannedMinutes, type NightCause, type NightFactor } from './night';
 
 /**
  * The match (spec §4). One call resolves one match on one night.
@@ -18,6 +19,7 @@ import { FIT_PHASE_INDEX, fitFactor, styleFit } from './fit';
  *   ai:    8 floats: each phase k, wrestler i then j, cooperate if u < P(C)  (§4.4)
  *          4 floats: each phase, the announcer sells if u < P(sell)        (§4.5)
  *   match: 3 normals: match noise, then performance noise for i, then j     (§4.8, §4.10)
+ * Under the night's rules (I411) the match noise's normal is the night's roll, and it sets the length too.
  * A competed finish (either wrestler) is a blown finish: no contest, stars
  * capped at 2.0 (§4.9). The shocks it causes are applied by the weekly tick.
  */
@@ -82,8 +84,12 @@ export function resolveMatchModel(ctx: MatchContext): MatchOutcome {
   const heel = wi.alignment === 'heel' ? wi : wj;
   const ALIGN = alignMult(face.grades.face.value * (face.turnShare ?? 1), heel.grades.heel.value * (heel.turnShare ?? 1), same);
   const HEAT = ctx.heatLift === undefined ? heatMult(rel.heat ?? 1, c) : heatMult(rel.heat ?? 1, c) * ctx.heatLift;
-  const BUILD = build({
-    minutes: match.minutes,
+  // The night decides (I411): the length factor judges the booking, or what was left of the show for a cut main event.
+  const roll = ctx.roll;
+  const clock = { ...(match.finish === 'draw' ? { draw: true } : {}), ...(match.stip === 'falls' ? { falls: true } : {}) };
+  const left = roll?.left === undefined ? {} : { left: roll.left };
+  const buildAt = (minutes: number): number => build({
+    minutes,
     label: ctx.position,
     meanPhysicality: (gi.physicality + gj.physicality) / 2,
     production: shares.production,
@@ -95,6 +101,7 @@ export function resolveMatchModel(ctx: MatchContext): MatchOutcome {
     // A falls match or a draw is paced under the finishes rules (D207).
     ...(pacedMatch(match, frozen.finishes) ? { paced: true } : {}),
   });
+  const BUILD = buildAt(roll ? plannedMinutes(match.minutes, { ...clock, ...left }) : match.minutes);
 
   // Ring styles that fit (D182 release 3): under the rules, one phase lifts if both work it together and there's time.
   const fitPhase = frozen.ringStyles ? styleFit(frozen.ringStyles[i], frozen.ringStyles[j]) : null;
@@ -119,9 +126,16 @@ export function resolveMatchModel(ctx: MatchContext): MatchOutcome {
   const OPENER = ctx.openerLift ?? 1;
   // The rotate loop (I410): a weeknight repeat costs the bout; 1 without the rules.
   const REPEAT = ctx.repeat ?? 1;
-  const M = raw * HEAT * ALIGN * BUILD * OCCASION * STIP * MOVE * OPENER * REPEAT;
+  const qualityOf = (work: number, built: number): number => work * HEAT * ALIGN * built * OCCASION * STIP * MOVE * OPENER * REPEAT;
+  const M = qualityOf(raw, BUILD);
   const s = clamp(0.8 * ((gi.storytelling + gj.storytelling) / 2 / 100) + 0.2 * (booker.matchMaking / 100), 0, 1);
-  const mOut = M * (1 + skewedNoise(s, c, ctx.rng));
+  const swing = isGamble(match.stip) ? NIGHT.GAMBLE : 1;
+  const push = roll ? nightPushes(roll) : { house: 0, after: 0 };
+  const z = roll ? ctx.rng.normal() : 0;
+  /** The roll as it fell, with one of the night's pushes taken out. */
+  const rolled = (gone: NightFactor | null = null): number => nightValue(z, roll!.wide, (gone === 'house' ? 0 : push.house) + (gone === 'after' ? 0 : push.after));
+  const minutesAt = (gone: NightFactor | null = null): number => nightMinutes(match.minutes, rolled(gone), { ...clock, against: roll!.against, ...(gone === 'cut' ? {} : left) });
+  const mOut = M * (1 + (roll ? nightNoise(rolled(), s, swing, c) : skewedNoise(s, c, ctx.rng)));
   let stars = starsFrom(mOut, c);
 
   // §4.10 individual performance (own grades, own choices against the opponent's).
@@ -140,11 +154,34 @@ export function resolveMatchModel(ctx: MatchContext): MatchOutcome {
   const blown = offenders.length > 0;
   if (blown) stars = Math.min(stars, 2);
 
+  // The night's own part (I411): against the same match on an average night, with the pair working as they usually do.
+  const night = roll && !blown ? ((): MatchOutcome['night'] => {
+    let usual = 0;
+    PHASES.forEach((phase, k) => {
+      const pi = coopProbability({ ...ini, phase }, c), pj = coopProbability({ ...inj, phase }, c);
+      const both = k === fitK ? fitFactor(fitPhase!, match.minutes, true) : 1;
+      const dm = (a: boolean, b: boolean): number => damageControlled(dilemmaMult(a, b), ann.damageControl);
+      const mean = pi * pj * dm(true, true) * both + pi * (1 - pj) * dm(true, false) + (1 - pi) * pj * dm(false, true) + (1 - pi) * (1 - pj) * dm(false, false);
+      usual += PHASE_WEIGHTS[k]! * qb[k]! * mean * boothK[k]!;
+    });
+    const base = starsFrom(qualityOf(usual, buildAt(match.minutes)) * (1 + averageNoise(s, c)), c);
+    const inForce: Array<readonly [NightFactor, NightCause]> = [
+      ...(left.left !== undefined && !clock.draw ? [['cut', 'cut'] as const] : []),
+      ...(push.house !== 0 ? [['house', push.house > 0 ? 'full' : 'thin'] as const] : []),
+      ...(push.after !== 0 ? [['after', 'after'] as const] : []),
+      ['work', raw > usual ? 'together' : 'apart'],
+    ];
+    return nightResult(match.minutes, base, (gone) => ({
+      stars: starsFrom(qualityOf(gone === 'work' ? usual : raw, gone === 'cut' ? buildAt(match.minutes) : BUILD) * (1 + nightNoise(rolled(gone), s, swing, c)), c),
+      minutes: minutesAt(gone),
+    }), inForce);
+  })() : undefined;
+
   return {
     // A time-limit draw has no winner (D150).
     winnerId: blown || match.finish === 'draw' ? null : match.plannedWinner,
     finish: blown ? 'no_contest' : match.finish,
-    minutes: match.minutes,
+    minutes: roll ? minutesAt() : match.minutes,
     starsRaw: stars,
     starsDisplay: starsDisplay(stars),
     mOut,
@@ -155,5 +192,6 @@ export function resolveMatchModel(ctx: MatchContext): MatchOutcome {
     ...(fitPhase ? { fit: { phase: fitPhase, factor: fit } } : {}),
     // A falls match's score as booked (D207), unless the finish broke.
     ...(!blown && match.stip === 'falls' && match.falls !== undefined ? { falls: fallScoreOf(match)! } : {}),
+    ...(night ? { night } : {}),
   };
 }

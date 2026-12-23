@@ -134,6 +134,27 @@ export function plannedMinutes(booked: number, o: { draw?: boolean; left?: numbe
   return o.draw || o.left === undefined || o.left >= booked ? booked : Math.max(bounds(booked).lo, o.left);
 }
 
+/** What can be taken out of a night to ask whether it made the difference. */
+export type NightFactor = 'cut' | 'house' | 'after' | 'work';
+
+/**
+ * How far the night moved a match, and why. `rerun` works the match out again with one factor taken out (null: as it went);
+ * `inForce` lists the factors that acted, with their causes. A factor is a cause only when the match stops being a surprise
+ * without it: a cut main event first, then the one that did the most.
+ */
+export function nightResult(booked: number, base: number, rerun: (gone: NightFactor | null) => { stars: number; minutes: number }, inForce: ReadonlyArray<readonly [NightFactor, NightCause]>): NightResult {
+  const moved = (gone: NightFactor | null): { stars: number; surprise: boolean } => {
+    const r = rerun(gone), stars = r.stars - base;
+    return { stars, surprise: Math.abs(stars) >= NIGHT.SURPRISE_STARS || Math.abs(r.minutes - booked) >= NIGHT.SURPRISE_MINUTES };
+  };
+  const ran = moved(null);
+  const turn = Math.abs(ran.stars) < NIGHT.SURPRISE_STARS ? 0 : ran.stars > 0 ? 1 : -1;
+  if (!ran.surprise) return { stars: ran.stars, turn };
+  const causes = inForce.map(([factor, cause]) => ({ cause, ...moved(factor) })).filter((x) => !x.surprise)
+    .sort((x, y) => Number(y.cause === 'cut') - Number(x.cause === 'cut') || Math.abs(x.stars) - Math.abs(y.stars));
+  return { stars: ran.stars, turn, ...(causes[0] ? { cause: causes[0].cause } : {}) };
+}
+
 /** Where 80% of its lengths fall, for the booker's forecast. Null for a draw, which always runs its limit. */
 export function nightRange(booked: number, o: { falls?: boolean; draw?: boolean }): { low: number; high: number } | null {
   if (o.draw) return null;
