@@ -6413,3 +6413,10 @@ A station review with no counting shows is an early look. In the deciding week t
 - Goals keeps its place after the last show. The story’s result replaces the countdown.
 - The call and Run Week read the approved signings before an old departure. The broadcast desk names a departed wrestler when the match marked this week can’t air. It still starts with the booker’s pick in that case.
 - *Checks.* Browser 1280–1283 cover two gains before the pause, Channel 6’s week 38 loss and six-figure gate at 320 px, both Road verdicts, a marked match with a missing wrestler and the same wrestler signed back. The Play ahead helpers recognize the new cash line.
+
+**I456 (2026-12-23). Women’s finishes in ink (Version 323, BACKLOG 110, Q64).** Page and art only. Booking, results and saves are unchanged.
+
+- *Coverage.* In [twenty eight-year mixed careers](../design/finish-poses/women/README.md), 808 of 1,920 featured bouts were women’s matches on the booker’s cards. All three finishes cleared the drawing threshold. In five more careers with women closing every big show, 434 of 480 featured pictures showed them. A men’s title change took precedence on the other 46.
+- *Figures.* Draw both views of a decision, a wave-off and a title change for the lean and strong builds. Each drawing joins a whole athlete to her own inked head. The suit takes the kit colour and the fist takes the skin colour. Reuse the official and the kneeling opponent. Only the new champion lifts the belt. Keep named pictures first and use the earlier painting when a layer misses the bell. With files ready, both views are now drawn for all 1,242 women’s finishes, up from seven.
+
+*Checks.* `ringside-poses` checks roles, anchors, kit, skin, file hashes and total size. `finish-load` holds the earlier picture through a late arrival. Browser 1260–1263 check both views and a missing opponent. Check 586 now expects the lean winner after a reversal. Check 599 includes the twenty new files offline. The shared checks with 1070–1073 compare drawing order on fallback and allow one channel step of rounding when comparing pixels.

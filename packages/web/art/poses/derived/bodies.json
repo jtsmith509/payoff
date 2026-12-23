@@ -47,6 +47,52 @@
         ]
       ]
     },
+    "astrong": {
+      "file": "pose-cast-decisive-1-a-strong.96fbf4ba.webp",
+      "anchors": [
+        [
+          180,
+          123,
+          55,
+          18
+        ],
+        [
+          161,
+          93,
+          55,
+          3
+        ],
+        [
+          151,
+          93,
+          55,
+          3
+        ]
+      ]
+    },
+    "alean": {
+      "file": "pose-cast-decisive-1-a-lean.f8014b7c.webp",
+      "anchors": [
+        [
+          179,
+          125,
+          51,
+          19
+        ],
+        [
+          159,
+          98,
+          51,
+          3
+        ],
+        [
+          150,
+          98,
+          51,
+          3
+        ]
+      ]
+    },
     "bheavy": {
       "file": "pose-cast-decisive-1-b-heavy.96bf6f7a.webp",
       "anchors": [
@@ -90,6 +136,52 @@
           189,
           51,
           6
+        ]
+      ]
+    },
+    "bstrong": {
+      "file": "pose-cast-decisive-1-b-strong.06427d85.webp",
+      "anchors": [
+        [
+          536,
+          209,
+          55,
+          -18
+        ],
+        [
+          541,
+          189,
+          55,
+          -3
+        ],
+        [
+          545,
+          175,
+          55,
+          7
+        ]
+      ]
+    },
+    "blean": {
+      "file": "pose-cast-decisive-1-b-lean.dd16bafa.webp",
+      "anchors": [
+        [
+          537,
+          221,
+          51,
+          -18
+        ],
+        [
+          541,
+          201,
+          51,
+          -3
+        ],
+        [
+          548,
+          192,
+          51,
+          7
         ]
       ]
     }
@@ -142,6 +234,52 @@
         ]
       ]
     },
+    "astrong": {
+      "file": "pose-cast-decisive-2-a-strong.523d9f38.webp",
+      "anchors": [
+        [
+          168,
+          89,
+          55,
+          6
+        ],
+        [
+          167,
+          93,
+          55,
+          0
+        ],
+        [
+          173,
+          97,
+          55,
+          -5
+        ]
+      ]
+    },
+    "alean": {
+      "file": "pose-cast-decisive-2-a-lean.3bdd4e9b.webp",
+      "anchors": [
+        [
+          186,
+          91,
+          51,
+          6
+        ],
+        [
+          178,
+          97,
+          51,
+          0
+        ],
+        [
+          188,
+          101,
+          51,
+          -5
+        ]
+      ]
+    },
     "bheavy": {
       "file": "pose-cast-decisive-2-b-heavy.bede78ad.webp",
       "anchors": [
@@ -185,6 +323,52 @@
           216,
           51,
           -15
+        ]
+      ]
+    },
+    "bstrong": {
+      "file": "pose-cast-decisive-2-b-strong.a8b53225.webp",
+      "anchors": [
+        [
+          555,
+          169,
+          55,
+          8
+        ],
+        [
+          546,
+          180,
+          55,
+          -3
+        ],
+        [
+          522,
+          194,
+          55,
+          -16
+        ]
+      ]
+    },
+    "blean": {
+      "file": "pose-cast-decisive-2-b-lean.d9e04dca.webp",
+      "anchors": [
+        [
+          554,
+          178,
+          51,
+          8
+        ],
+        [
+          546,
+          190,
+          51,
+          -3
+        ],
+        [
+          540,
+          204,
+          51,
+          -16
         ]
       ]
     }
@@ -237,6 +421,52 @@
         ]
       ]
     },
+    "astrong": {
+      "file": "pose-cast-belt-1-a-strong.43dcd943.webp",
+      "anchors": [
+        [
+          139,
+          112,
+          55,
+          16
+        ],
+        [
+          134,
+          97,
+          55,
+          4
+        ],
+        [
+          128,
+          94,
+          55,
+          -2
+        ]
+      ]
+    },
+    "alean": {
+      "file": "pose-cast-belt-1-a-lean.0578a46d.webp",
+      "anchors": [
+        [
+          142,
+          115,
+          51,
+          14
+        ],
+        [
+          136,
+          99,
+          51,
+          4
+        ],
+        [
+          135,
+          97,
+          51,
+          -3
+        ]
+      ]
+    },
     "bheavy": {
       "file": "pose-cast-belt-1-b-heavy.96bf6f7a.webp",
       "anchors": [
@@ -280,6 +510,52 @@
           189,
           51,
           6
+        ]
+      ]
+    },
+    "bstrong": {
+      "file": "pose-cast-decisive-1-b-strong.06427d85.webp",
+      "anchors": [
+        [
+          536,
+          209,
+          55,
+          -18
+        ],
+        [
+          541,
+          189,
+          55,
+          -3
+        ],
+        [
+          545,
+          175,
+          55,
+          7
+        ]
+      ]
+    },
+    "blean": {
+      "file": "pose-cast-decisive-1-b-lean.dd16bafa.webp",
+      "anchors": [
+        [
+          537,
+          221,
+          51,
+          -18
+        ],
+        [
+          541,
+          201,
+          51,
+          -3
+        ],
+        [
+          548,
+          192,
+          51,
+          7
         ]
       ]
     }
@@ -332,6 +608,52 @@
         ]
       ]
     },
+    "astrong": {
+      "file": "pose-cast-belt-2-a-strong.54e2a172.webp",
+      "anchors": [
+        [
+          134,
+          105,
+          55,
+          0
+        ],
+        [
+          136,
+          132,
+          46,
+          0
+        ],
+        [
+          134,
+          133,
+          46,
+          -6
+        ]
+      ]
+    },
+    "alean": {
+      "file": "pose-cast-belt-2-a-lean.4bd01955.webp",
+      "anchors": [
+        [
+          137,
+          112,
+          51,
+          1
+        ],
+        [
+          139,
+          138,
+          46,
+          -2
+        ],
+        [
+          136,
+          138,
+          46,
+          -7
+        ]
+      ]
+    },
     "bheavy": {
       "file": "pose-cast-belt-2-b-heavy.bede78ad.webp",
       "anchors": [
@@ -375,6 +697,52 @@
           216,
           51,
           -15
+        ]
+      ]
+    },
+    "bstrong": {
+      "file": "pose-cast-decisive-2-b-strong.a8b53225.webp",
+      "anchors": [
+        [
+          555,
+          169,
+          55,
+          8
+        ],
+        [
+          546,
+          180,
+          55,
+          -3
+        ],
+        [
+          522,
+          194,
+          55,
+          -16
+        ]
+      ]
+    },
+    "blean": {
+      "file": "pose-cast-decisive-2-b-lean.d9e04dca.webp",
+      "anchors": [
+        [
+          554,
+          178,
+          51,
+          8
+        ],
+        [
+          546,
+          190,
+          51,
+          -3
+        ],
+        [
+          540,
+          204,
+          51,
+          -16
         ]
       ]
     }
@@ -427,6 +795,52 @@
         ]
       ]
     },
+    "astrong": {
+      "file": "pose-cast-called_off-1-a-strong.9fc97de4.webp",
+      "anchors": [
+        [
+          186,
+          122,
+          55,
+          12
+        ],
+        [
+          154,
+          109,
+          55,
+          6
+        ],
+        [
+          150,
+          94,
+          55,
+          2
+        ]
+      ]
+    },
+    "alean": {
+      "file": "pose-cast-called_off-1-a-lean.1029c2ec.webp",
+      "anchors": [
+        [
+          187,
+          129,
+          51,
+          12
+        ],
+        [
+          155,
+          109,
+          51,
+          6
+        ],
+        [
+          151,
+          100,
+          51,
+          2
+        ]
+      ]
+    },
     "bheavy": {
       "file": "pose-cast-called_off-1-b-heavy.f0ce4dee.webp",
       "anchors": [
@@ -468,6 +882,52 @@
         [
           591,
           95,
+          51,
+          5
+        ]
+      ]
+    },
+    "bstrong": {
+      "file": "pose-cast-called_off-1-b-strong.b78d27e1.webp",
+      "anchors": [
+        [
+          513,
+          123,
+          55,
+          -10
+        ],
+        [
+          558,
+          109,
+          55,
+          -4
+        ],
+        [
+          572,
+          99,
+          55,
+          5
+        ]
+      ]
+    },
+    "blean": {
+      "file": "pose-cast-called_off-1-b-lean.3ca99682.webp",
+      "anchors": [
+        [
+          525,
+          125,
+          51,
+          -10
+        ],
+        [
+          563,
+          105,
+          51,
+          -4
+        ],
+        [
+          578,
+          100,
           51,
           5
         ]
@@ -522,6 +982,52 @@
         ]
       ]
     },
+    "astrong": {
+      "file": "pose-cast-called_off-2-a-strong.aafb2ddd.webp",
+      "anchors": [
+        [
+          133,
+          100,
+          55,
+          0
+        ],
+        [
+          131,
+          97,
+          55,
+          -5
+        ],
+        [
+          147,
+          120,
+          55,
+          14
+        ]
+      ]
+    },
+    "alean": {
+      "file": "pose-cast-called_off-2-a-lean.cd02cfad.webp",
+      "anchors": [
+        [
+          134,
+          104,
+          51,
+          0
+        ],
+        [
+          136,
+          100,
+          51,
+          -5
+        ],
+        [
+          138,
+          114,
+          51,
+          14
+        ]
+      ]
+    },
     "bheavy": {
       "file": "pose-cast-called_off-2-b-heavy.af7bede3.webp",
       "anchors": [
@@ -565,6 +1071,52 @@
           121,
           51,
           -16
+        ]
+      ]
+    },
+    "bstrong": {
+      "file": "pose-cast-called_off-2-b-strong.713ee1d0.webp",
+      "anchors": [
+        [
+          573,
+          90,
+          55,
+          6
+        ],
+        [
+          551,
+          106,
+          55,
+          -3
+        ],
+        [
+          525,
+          121,
+          55,
+          -13
+        ]
+      ]
+    },
+    "blean": {
+      "file": "pose-cast-called_off-2-b-lean.fe8ac3bf.webp",
+      "anchors": [
+        [
+          573,
+          96,
+          51,
+          6
+        ],
+        [
+          566,
+          106,
+          51,
+          -3
+        ],
+        [
+          542,
+          120,
+          51,
+          -13
         ]
       ]
     }

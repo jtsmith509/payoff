@@ -213,10 +213,41 @@ describe('interchangeable ink drawings', () => {
       }
     });
   }
-  it('preserves named casts, other divisions, incomplete heads and aliases for other kinds', () => {
+  it('keeps both women in their own suit and skin in each view within the download budget', async () => {
+    const { default: sharp } = await import('sharp');
+    const { createHash } = await import('node:crypto');
+    const women = [fighter('w-lean-30s-01', 'lean'), fighter('w-strong-any-mask-01', 'strong')];
+    const files = new Set<string>();
+    for (const kind of ['decisive', 'called_off', 'belt'] as const) for (const a of women) for (const b of women) {
+      const drawing = cast(a, { ...b, id: 'other', trunks: '#793112' }, kind);
+      for (const plan of [drawing.moment, drawing.result]) {
+        const pair = plan.pose?.bodies;
+        expect(pair?.map(d => d.head.skin)).toEqual([index.heads[a.head]!.skin, index.heads[b.head]!.skin]);
+        expect(pair?.map(d => d.trunks)).toEqual([index.heads[a.head]!.mask ?? a.trunks, index.heads[b.head]!.mask ?? '#793112']);
+        for (const [i, body] of pair!.entries()) {
+          expect(body.head.side).toBe(i ? 'b' : 'a');
+          expect(body.file).toContain(`-${i ? 'b' : 'a'}-${i ? b.build : a.build}.`);
+          expect(drawing.files).not.toContain(body.file);
+          expect(body.anchors).toHaveLength(3);
+          expect(body.anchors.every(p => p.length === 4 && p.every(Number.isFinite))).toBe(true);
+          files.add(body.file);
+        }
+      }
+    }
+    let bytes = 0;
+    for (const file of files) {
+      const buf = readFileSync(join(art, 'poses/derived', file));
+      expect(file).toContain('.' + createHash('sha256').update(buf).digest('hex').slice(0, 8) + '.webp');
+      expect(await sharp(buf).metadata()).toMatchObject({ width: 1080, height: 1296 });
+      bytes += buf.length;
+    }
+    expect(bytes).toBeLessThan(1_200_000);
+  });
+
+  it('preserves named casts, unsupported pairs, incomplete heads and aliases for other kinds', () => {
     for (const { a, b, kind, view } of finishes) expect(cast(a, b, kind)[view].pose).toEqual(cast(a, b, kind, false)[view].pose);
     for (const kind of ['slam', 'knee', 'stoppage', 'tap'] as const) expect(cast(jake, bill, kind).result.pose).toBeUndefined();
-    for (const p of [cast(abe, bill), cast(fighter('w-lean-u30-01', 'lean'), fighter('w-strong-u30-01', 'strong')), finish(bill, jake)]) {
+    for (const p of [cast(abe, bill), cast(fighter('w-lean-u30-01', 'lean'), fighter('w-strong-u30-01', 'strong'), 'belt', false), finish(bill, jake)]) {
       expect(p.moment.pose).toBeUndefined();
       expect(p.result.pose).toBeUndefined();
     }
