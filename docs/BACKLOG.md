@@ -1542,6 +1542,69 @@ The owner, on the roster's averages (Opening, Current, Change): "This Opening an
 
 **Ties:** 70 and 88 (money and hiring), 108 (the 75 points), 131 (rivals), 134 (Star Power's name).
 
+### 140. Ring, Talk and Look, and clear types of wrestler (raised 2026-12-23)
+
+**Status:** raised and measured. The design comes next, for the owner to approve.
+
+**How the owner thinks about them**
+- Ring mainly drives the match (star rating). Talk drives heat (letter grade). Look can enhance both: "a high Ring score with a good Look will also put on matches with better heat".
+- A poor Look can hurt: "a Look score below a certain number can actually act as a multiplier of less than 1".
+- Clear types: "a giant who can't work might still get a Look in the 80's or 90s, but we could have great workers who can talk but don't look very good".
+- "Do we have a diverse enough roster, with enough permutations, to allow lots of different strategies?"
+
+**How it works today**
+
+| | Match rating | Heat |
+| --- | --- | --- |
+| Ring (`physicality`) | About 30% of a match's base quality (0.3, 0.2, 0.5, 0.3 across the four phases) | None |
+| Talk (`storytelling`) | About 40%, the most of the three (0.4, 0.5, 0.3, 0.4) | Half of where a feud starts, and all of what a promo adds |
+| Look (`persona`) | About 30% (0.3, 0.3, 0.2, 0.3) | The other half of where a feud starts |
+
+- They're added together (`match/quality.ts` `PHASE_GRADE_WEIGHTS`, `rel/relationships.ts` `heatBase`, `speakerMult`). Nothing multiplies, so a poor Look adds less but never drags the rest down.
+- Talk steadies a match too: `resolve.ts` takes 80% of the match's consistency from it.
+
+**What 20 more points across the whole roster is worth** (40 worlds, 26 weeks, the computer booking; the feuds' starting heat raised to match)
+
+| Raised by 20 | Match rating | Heat | Gate | Average Star Power |
+| --- | --- | --- | --- | --- |
+| Ring | +0.25 stars | no change | +2.2% | +15 |
+| Talk | +0.31 stars | +0.07 | +5.7% | +64 |
+| Look | +0.23 stars | +0.04 | +3.9% | +54 |
+
+Talk is the best grade to have for everything. Ring is worth the least money.
+
+**How varied the rosters are** (100 draft pools, 2,800 wrestlers, true grades)
+- 90% of wrestlers sit between 23 and 60 in each grade. Half of every pool is between 40 and 60 in all three.
+- 80 or more in anything happens only to the one or so specialist placed in each pool (102 in 2,800).
+- Talk and Look come from the same two traits, charisma and creativity (`gen/derive.ts`). They're within 10 points of each other for 22 of every 28 wrestlers.
+- Size does nothing to Look (correlation 0.03).
+
+| Type | Per pool of 28 | Pools with one |
+| --- | --- | --- |
+| Big (250 lb or more), Ring 40 or less, Look 70 or more | 0.02 | 2% |
+| Ring and Talk both 60 or more, Look 45 or less | 0 | 0% |
+| Ring 65 or more, Talk and Look 45 or less | 0.13 | 11% |
+| Talk 65 or more, Ring 40 or less | 0.06 | 5% |
+| Look 65 or more, Ring 45 or less, Talk 50 or less | 0.01 | 1% |
+
+**The direction I'd take: the owner's version**
+1. Ring drives the match, Talk drives heat, and each keeps a small part in the other.
+2. Look becomes a multiplier on both. Average is 1. A great Look lifts match and heat, and one under a set mark cuts them.
+3. Size feeds Look, so a giant gets a high one without having to work or talk.
+4. Every pool draws a mix of clear types: giant, plain-looking worker who can talk, silent technician, talker who can't work, matinee idol, all-rounder. The mix differs by world, so the strongest plan does too.
+5. Wider grades: real weaknesses in the 20s and strengths in the 80s, beyond the one specialist.
+
+**Where wrestlers come from** (the owner, the same day: "I also want to make sure we have a variety of backgrounds that are realistic - former athletes, amateur wrestlers, strongmen, etc. I want it to feel true to the era without being a direct representation or facsimile.")
+- **What's missing:** none of the sixty new bios (`docs/writing/BIOS.txt`) has a college athlete, an amateur wrestler, a footballer, a boxer, a strongman or a circus or carnival performer. The twenty new trades don't either. My briefs asked only for trades and family businesses. The older pool in `biography.ts` has none.
+- **Backgrounds to add, for both divisions:** college and club wrestling, football, boxing, strength shows and weightlifting, circus tumbling, the carnival's wrestling tent, shot put and discus, swimming, gymnastics, softball, rodeo, wrestling or boxing in the service. The everyday trades stay, as the largest share.
+- **A background means something.** An amateur champion leans toward Ring. A strongman leans toward size and Look. A carnival hand leans toward Talk. A tumbler flies. It leans and never decides, so a poor one still turns up.
+- **Never a copy.** Every wrestler is invented. No bio may put together two or more details that point to one real wrestler, such as an act, a college, a hometown and a famous match. No real names, teams or schools, and no nationality or race played as a gimmick.
+- **How it gets written:** a batch of bios for Gemini, tagged by background, once the design settles the list.
+
+**To measure before choosing numbers:** whether three or more kinds of roster can each win, and that no one grade is always the best buy.
+
+**Ties:** 123 (sameness), 139 (who turns up as a free agent), Q7's near-twins study, 125 (distinct characters), Q17 (the new bios and trades).
+
 ## Long term
 
 Bigger directions for later: other eras and territories (the 1960s, Japan, the prequel), new systems still at the idea or design stage, expansions, and work the owner has parked or deferred. An item moves to Short term when the owner picks it up.
