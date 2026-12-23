@@ -369,7 +369,7 @@ export const PROMOTION: ScenarioDef = {
   drafts: true,
   rebuildProblem: (seed, c, saved) => savedDraftProblem(seed, c, saved.drafted),
   start: (seed, c, saved, opts) => draftStart(PROMOTION, seed, c, saved, opts, savedCareer(saved?.drafted)
-    ?? careerOpening(opts?.career ?? [], saved ? null : 'trade-v1')),
+    ?? careerOpening(opts?.career ?? [], saved ? null : 'trade-v1', saved ? null : 'living-v1')),
   horizon: (_scenario, now) => Math.min(yearEnd(now), CAREER_LAST_TURN),
   over: (_scenario, world) => world.status === 'folded' || !world.promotion || world.week >= CAREER_LAST_TURN,
   judge: (scenario, world, events) => (world.status === 'folded' || !world.promotion ? SANDBOX.judge(scenario, world, events) : { finished: true, won: false, goals: [] }),

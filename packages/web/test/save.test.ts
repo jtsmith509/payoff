@@ -2,9 +2,10 @@
  * Save checks (I111): a damaged save is turned away with a reason, never crashing the page; a whole one loads.
  */
 import { describe, expect, it } from 'vitest';
+import { NEW_GAME, PROMOTION } from '../src/scenarios';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
-import { ENGINE_VERSION, ROAD_TO_DECEMBER, RULESET_VERSION, STANDARD_SCENARIO, startRoadToDecember } from '@payoff/engine';
-import { checkBuild, checkSave, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, hallRateOf, hallsKnown, rulesProblem, winOverOf, saveInfo, settledKnown, settledTuneOf } from '../src/save';
+import { DEFAULT_HOOKS, careerOpening, tick, worldHash, ENGINE_VERSION, ROAD_TO_DECEMBER, RULESET_VERSION, STANDARD_SCENARIO, startRoadToDecember } from '@payoff/engine';
+import { checkBuild, checkSave, saveText, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, hallRateOf, hallsKnown, rulesProblem, winOverOf, saveInfo, settledKnown, settledTuneOf } from '../src/save';
 
 const C = loadPinnedConstants();
 const id = { engine: ENGINE_VERSION, compatible: [] as string[], constantsHash: constantsHash(C), rulesetVersion: RULESET_VERSION, scenarioIds: [ROAD_TO_DECEMBER.id as string] };
@@ -540,5 +541,43 @@ describe('the week\'s promo drafts in a saved build (D211)', () => {
     const r = checkBuild({ week: 5, promos: { loop: [{ id: 'L-P1', focus: 'loud' }] } }, 5);
     expect(r.damaged).toBe(true);
     expect(r.build?.promos).toBeUndefined();
+  });
+});
+
+describe('I428 · market saves', () => {
+  const identity = { ...id, scenarioIds: [PROMOTION.id], compatible: COMPATIBLE_ENGINES };
+  const promotion = () => ({ ...whole(), ...PROMOTION.start(2, C, undefined, NEW_GAME), reports: [], answersWeek: 1 });
+  it('plays a Version 294 promotion without introducing either rule on resume or replay', () => {
+    const draft = { ...promotion().drafted, careerRecord: careerOpening([]) };
+    const previous = { ...promotion(), ...PROMOTION.start(2, C, { drafted: draft }, NEW_GAME), engine: '0.74.0' };
+    const loaded = checkSave(JSON.parse(JSON.stringify(previous)), identity);
+    if (typeof loaded === 'string') throw Error(loaded);
+    const again = PROMOTION.start(2, C, { drafted: loaded.drafted }, NEW_GAME);
+    for (const w of [loaded.world, again.world]) {
+      const after = tick(w, { constants: C, hooks: DEFAULT_HOOKS }).world;
+      expect([after.week, after.career?.market, after.career?.draw, after.outside]).toEqual([1, undefined, undefined, undefined]);
+    }
+  });
+  it('refuses unknown rules, mismatched draft rules and incomplete lists', () => {
+    const s = promotion();
+    const career = { ...s.world.career, market: 'living-v1', draw: 'names-v1' };
+    const w = { ...s.world, career };
+    for (const bad of [
+      { ...w, career: { ...career, market: 'living-v2' } }, { ...w, career: { ...career, draw: 'names-v2' } },
+      { ...w, outside: undefined }, { ...w, career: careerOpening([]), outside: {} },
+      { ...w, talentPool: [{ ...w.talentPool[0], listing: { why: 'invented', until: 9 } }] },
+    ]) expect(checkSave({ ...s, world: bad }, identity)).toMatch(/booking rules/);
+    expect(checkSave({ ...s, drafted: { ...s.drafted, careerRecord: { ...career, market: 'living-v2' } } }, identity)).toMatch(/booking rules/);
+  });
+  it('expands a compact save before checking it and refuses damaged records even for a rebuild', () => {
+    const s = promotion();
+    const wire = JSON.parse(saveText(s));
+    expect(wire.world.outside?.format).toBe('cast-1');
+    const loaded = checkSave(wire, identity);
+    if (typeof loaded === 'string') throw Error(loaded);
+    expect(worldHash(loaded.world)).toBe(worldHash(s.world));
+    wire.world.outside.people.pop();
+    expect(checkSave(wire, identity)).toMatch(/market/);
+    expect(saveInfo({ ...wire, log: [], engine: '0.16.0' }, identity, () => ({ year: 1, weekOfYear: 1 })).status).toBe('damaged');
   });
 });

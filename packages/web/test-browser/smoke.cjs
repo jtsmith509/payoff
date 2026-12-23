@@ -389,7 +389,7 @@ function shimResults(page) {
   // lists it as a promotion row. A check written for the one autosave key reads and writes the game last played instead
   // (the story's key when that is a Road game, as before), and finds a promotion's row where it looked for the autosave's.
   const AUTO_REF = /localStorage\.(get|set|remove)Item\(\s*'payoff-road-to-december'(,\s*)?/g;
-  const autoHelper = `(() => { const last = localStorage.getItem('payoff-last'); const key = last && last.startsWith('payoff-promo-') && localStorage.getItem(last) !== null ? last : 'payoff-road-to-december'; const promo = key !== 'payoff-road-to-december'; return { get: () => { const r = localStorage.getItem(key); return r === null || !promo ? r : window.__payoffUnpack(r.slice(r.indexOf('\\n') + 1)); }, set: (t) => { if (!promo) return localStorage.setItem(key, t); const r = localStorage.getItem(key); localStorage.setItem(key, r.slice(0, r.indexOf('\\n') + 1) + t); }, remove: () => localStorage.removeItem(key) }; })()`;
+  const autoHelper = `(() => { const last = localStorage.getItem('payoff-last'); const key = last && last.startsWith('payoff-promo-') && localStorage.getItem(last) !== null ? last : 'payoff-road-to-december'; const promo = key !== 'payoff-road-to-december'; return { get: () => { const r = localStorage.getItem(key); return r === null || !promo ? r : window.__payoffExpand(window.__payoffUnpack(r.slice(r.indexOf('\\n') + 1))); }, set: (t) => { if (!promo) return localStorage.setItem(key, t); const r = localStorage.getItem(key); localStorage.setItem(key, r.slice(0, r.indexOf('\\n') + 1) + t); }, remove: () => localStorage.removeItem(key) }; })()`;
   const viaLast = (fn) => (typeof fn === 'function' && fn.toString().includes("'payoff-road-to-december'")
     ? (0, eval)(`(${fn.toString().replace(AUTO_REF, (_m, op) => `${autoHelper}.${op}(`)})`) : fn);
   for (const m of ['evaluate', 'waitForFunction']) {
@@ -1255,7 +1255,7 @@ const saved = (page) => page.evaluate(() => {
   const last = localStorage.getItem('payoff-last');
   const key = last && last.startsWith('payoff-promo-') && localStorage.getItem(last) !== null ? last : 'payoff-road-to-december';
   const raw = localStorage.getItem(key);
-  return JSON.parse(key === 'payoff-road-to-december' ? raw : window.__payoffUnpack(raw.slice(raw.indexOf('\n') + 1)));
+  return JSON.parse(key === 'payoff-road-to-december' ? raw : window.__payoffExpand(window.__payoffUnpack(raw.slice(raw.indexOf('\n') + 1))));
 });
 /** Tests of the lineup editor start from the booker's proposal (the week opens on it, D131 J1; a loop builder is left). */
 /** The week opens on the call of its main event (BACKLOG 78): take Stan's winner and finish and lock, leaving his card. */
@@ -30545,6 +30545,113 @@ async function webkitOffice(browser) {
       check(!!(await saved(page)).plans?.some(p => p.headliner), 'The pairing becomes the recorded Classic headliner');
     }
     await ctx.close();
+  }
+
+  // 975. Each draft portrait follows its owner through signing and reload. No active pair shares one in sixty weeks.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#advanced summary');
+    await page.fill('#seed', '2');
+    await page.click('#start-promotion');
+    await page.waitForSelector('#draft-start', { timeout: 60000 });
+    const ids = await page.$$eval('#draft-table button.name', names => names.map(b => b.dataset.wrestler));
+    const portraits = {};
+    for (const id of ids) {
+      await page.click('#draft-table [data-wrestler="' + id + '"]');
+      await page.raw.waitForSelector('#file-dialog[open] .tf-photo svg[data-portrait]', { timeout: 30000 });
+      portraits[id] = await page.getAttribute('#file-dialog .tf-photo svg', 'data-portrait');
+      await page.keyboard.press('Escape');
+      await page.raw.waitForSelector('#file-dialog[open]', { state: 'detached' });
+    }
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const seen = new Map(Object.entries(portraits)), bad = [];
+    let drawn = 0;
+    const inspect = async () => {
+      const { world: w } = await saved(page);
+      if (!w.outside) return false;
+      const faces = new Set();
+      for (const id of [...w.promotion.roster, ...w.talentPool.map(p => p.id)]) {
+        const key = w.wrestlers[id]?.face ?? null;
+        if (seen.has(id) && seen.get(id) !== key) bad.push([w.week, id, seen.get(id), key]);
+        if (key && faces.has(key)) bad.push([w.week, id, 'duplicate', key]);
+        if (!key) drawn++;
+        else faces.add(key);
+        seen.set(id, key);
+      }
+      return true;
+    };
+    const started = await inspect();
+    if (started) {
+      await page.reload();
+      await continueRun(page);
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      await inspect();
+      for (let week = 1; week <= 60; week++) {
+        await page.click('#play-ahead summary');
+        await page.selectOption('#play-target', String(week + 1));
+        await page.click('#play-go');
+        await page.waitForSelector('#recap, #year-review', { timeout: 60000 });
+        if (await page.raw.$('#review-continue')) {
+          await page.click('#review-continue');
+          await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+        } else if (/offer (is in the Inbox|needs your answer)/.test(await page.textContent('#recap'))) {
+          await toWeek(page);
+          await takeRenewals(page);
+          await page.click('#tv-decline');
+          await page.click('#confirm-owner');
+          week--;
+          continue;
+        }
+        await inspect();
+      }
+    }
+    check(started && ids.length === 28 && (await saved(page)).world.week === 60 && !bad.length && !errors.length,
+      'Every draft face stays with its wrestler and sixty weeks bring no doubles ' + JSON.stringify({ drawn, bad: bad.slice(0, 4), errors }));
+    await ctx.close();
+  }
+  // 976. Midweek resume, export, import and decision replay agree on the market, including the faces and departure dates.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 2 });
+    for (let week = 1; week <= 3; week++) {
+      await page.click('#delegate-run');
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    }
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#call-lock');
+    const summary = s => JSON.stringify(s.world.talentPool.map(p => [p.id, p.listing, s.world.wrestlers[p.id]?.face]));
+    const before = await saved(page);
+    const list = summary(before);
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#call-lock');
+    const resumed = await saved(page);
+    check(before.world.talentPool.some(p => p.listing?.until) && summary(resumed) === list && !!resumed.answers.owner,
+      'Resuming at the call keeps every name, reason, leaving week, face and the Office decisions');
+    await page.click('#to-menu');
+    await page.click('#load-game');
+    const [file] = await Promise.all([page.waitForEvent('download'), page.click('#export-auto')]);
+    const original = JSON.parse(fs.readFileSync(await file.path(), 'utf8'));
+    await ctx.close();
+    for (const replay of [false, true]) {
+      const dest = await fresh(browser);
+      await dest.page.click('#load-game');
+      const data = replay ? { ...original, engine: '0.16.0' } : original;
+      await dest.page.setInputFiles('#import-file', { name: 'promotion.json', mimeType: 'application/json', buffer: require('node:buffer').Buffer.from(JSON.stringify(data)) });
+      const notice = await dest.page.textContent('#load-notice');
+      const slot = await pickSave(dest.page, /./);
+      if (slot) {
+        await dest.page.click('#load-' + slot);
+        await dest.page.waitForSelector('#call-lock, #confirm-owner', { timeout: 60000 });
+      }
+      check(original.world.outside?.format === 'cast-1' && slot && summary(await saved(dest.page)) === list &&
+        /rebuilt on this version/.test(notice) === replay && !errors.length && !dest.errors.length,
+        (replay ? 'Rebuilding the decisions' : 'Importing the export') + ' brings back the same free agents and faces (' + notice + ')');
+      await dest.ctx.close();
+    }
   }
 
   await browser.close();

@@ -27,7 +27,7 @@ import {
   presenceRead, type PresenceRead, styleChoiceOf, type StyleChoice, PREMISE_TITLE, PREMISE_KINDS as PREMISE_KINDS_PAGE, premiseOf, type PremiseChoice, type PremiseKind, type ProgramPremise,
   ATTRACTION_APPEAL, attractionDatesLeft, attractionOpen, heldAttractions, lossAgreedFor, legalPairCount, ROAD_OPENINGS, type Attraction,
   CHANNEL_SIX, AFTERGLOW, AUDIENCE, BUILD, JUDGED_EPISODES, OFFER, RENEW_BAR, SEASON_WEEKS, SPEND, SPEND_DIRTY, freezeTv, homeTown as stationHome, onAir, renewalCount, seasonEpisodes, stationScore, tvActive, type BroadcastPick, type Episode, type RenewalCount, type Television,
-  DEFAULT_HOOKS, PAYOFF_RESOLVES, PAYROLL, RAISE_CLEAR_WEEKS, careerOpening, judgedWorth, shortfall, isShort, counterEstimate, counterPoints, counterProblem, offerablePoints, recoveryKey, refusalKey, renewalKey, type Economy, type Mood, type RenewalAnswer, type SimHooks,
+  draftFaces, DEFAULT_HOOKS, PAYOFF_RESOLVES, PAYROLL, RAISE_CLEAR_WEEKS, careerOpening, judgedWorth, shortfall, isShort, counterEstimate, counterPoints, counterProblem, offerablePoints, recoveryKey, refusalKey, renewalKey, type Economy, type Mood, type RenewalAnswer, type SimHooks,
 } from '@payoff/engine';
 import { PAPER_KIND_LABEL, paperLead, paperName, RENDERED_CLAIMS, renderItem, type Paper, type SlipBox } from '@payoff/media';
 import { keepBouts, replaceFeudSlot } from './book-feud';
@@ -1598,6 +1598,10 @@ let portraitData: PortraitData | null = null;
 const portraitsOnPage = () => (portraitData ??= readPortraitData(document));
 const loadPortrait = portraitLoader(portraitBase(location), repaintPortraits);
 const portraitIndexRef = (id: string) => {
+  if (screen === 'draft' && drafting?.faces && Object.hasOwn(drafting.faces, id)) {
+    const key = drafting.faces[id];
+    return portraitsOnPage().pool.find(p => p.key === key) ?? null;
+  }
   const source = screen === 'draft' ? drafting?.pool : game?.world;
   return source ? paintedRef(source, id, portraitsOnPage()) : null;
 };
@@ -2350,7 +2354,7 @@ const rulesOf = (w: Partial<Pick<World, 'career' | 'economy' | 'style' | 'promot
  * A restart or replay takes the original run's rules instead. Moves stay parked (D203). */
 function openingRules(def: ScenarioDef, oldDraft = false): RunRules {
   return {
-    ...(def === PROMOTION && !oldDraft && !LEGACY_DEV ? { careerRecord: careerOpening(earnedFeatures(winsNow())) } : {}),
+    ...(def === PROMOTION && !oldDraft && !LEGACY_DEV ? { careerRecord: careerOpening(earnedFeatures(winsNow()), 'trade-v1', 'living-v1') } : {}),
     economy: openingEconomy(def.id, LEGACY_DEV, oldDraft), style: STYLE_ON ? def.style ?? setup.style : null,
     premises: STYLE_ON, presence: STYLE_ON, townMemory: STYLE_ON, styleFit: STYLE_ON, settledMemory: STYLE_ON,
     moves: false, halls: STYLE_ON ? true : null, admission: STYLE_ON, finishes: STYLE_ON, feuds: STYLE_ON,
@@ -4201,6 +4205,7 @@ interface LiveDraft {
   /** The pool's recipe, kept so a resumed draft opens the same pool. */
   recipe: DraftRecipe;
   pool: DraftPool;
+  faces?: ReturnType<typeof draftFaces>;
   picks: Set<string>;
   sort: DraftSort;
   desc: boolean;
@@ -4346,7 +4351,7 @@ function prepareDraft(seed: number, saved: string | null, inherit?: RunRules, re
       const rules = inherit ?? openingRules(scenarioDef(setup.scenarioId)!, !!resume);
       const contracts = draftContracts(pool, C, rules.economy, rules.careerRecord?.openingPay);
       const picks = resume ? resume.picks.filter(id => Object.hasOwn(pool.wrestlers, id)) : officeDraft(pool, 'booker', contracts);
-      drafting = { seed, recipe, pool, picks: new Set(picks), sort: resume?.sort ?? 'tier', desc: resume?.desc ?? false, rules, contracts,
+      drafting = { seed, recipe, pool, ...(rules.careerRecord?.market ? { faces: draftFaces(pool) } : {}), picks: new Set(picks), sort: resume?.sort ?? 'tier', desc: resume?.desc ?? false, rules, contracts,
         saved, replacing: !resume && saved !== null, status: 'saved' };
       // Recheck after building the pool. Resuming must leave the original text (including old rules) alone.
       if (!resume) keepDraft();

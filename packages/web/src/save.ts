@@ -22,7 +22,7 @@ import { undoFinish, type FinishEdit } from './finish-change';
 import type { WeekForecast } from './report';
 import type { PromoDraft } from './promos';
 import type { CareerFeature, CareerOpening, ScenarioVerdict, ScenarioState, WeekAnswers, World } from '@payoff/engine';
-import { ECONOMY_VERSIONS, PREMISE_KINDS, isFallScore, isStipulation, isValidPrice, type Cents, type HallRate, type SettledTune } from '@payoff/engine';
+import { readMarketSave, writeMarketSave, ECONOMY_VERSIONS, PREMISE_KINDS, isFallScore, isStipulation, isValidPrice, type Cents, type HallRate, type SettledTune } from '@payoff/engine';
 import { loadPinnedConstants } from '@payoff/constants';
 import { recoverTv, type WeekReport } from './report';
 import { packReports, payrollOk, reviewDue, tvOk, unpackReports, validFacts, validReviews, type YearFacts, type YearReview } from './year';
@@ -137,7 +137,10 @@ export function careerFields(raw: Record<string, unknown>): Pick<Save, 'promo' |
 }
 
 /** A save as text, as it's stored and exported: a long run's archived weeks packed (D135 S3). */
-export const saveText = (g: Save): string => JSON.stringify(g.reports.some((r) => r.archived) ? { ...g, reports: packReports(g.reports) } : g);
+export function saveText(g: Save): string {
+  const reports = g.reports.some(r => r.archived) ? packReports(g.reports) : g.reports;
+  return JSON.stringify({ ...g, world: writeMarketSave(g.world, currentRules), reports });
+}
 
 /** What `checkSave` dropped because it belonged to another week (I114, I116), for the notice on load. */
 export interface Dropped { answers: boolean; draft: boolean; keptAnswers: boolean; /** A card being built that was damaged and dropped (I121). */ build?: boolean; /** An unsaved edit whose contents were damaged, dropped on its own (Codex R15). */ edit?: boolean }
@@ -364,6 +367,30 @@ export function draftValueOk(key: string, v: unknown): boolean {
 }
 
 const ECONOMY_UNKNOWN = 'it was made with pay rules this version doesn\'t know';
+const MARKET_DAMAGED = 'the saved talent market could not be read';
+const marketRules = (career: Record<string, unknown>): boolean =>
+  (career.market === undefined && career.draw === undefined) || (career.market === 'living-v1' && career.draw === 'names-v1');
+
+function marketKnown(w: Record<string, unknown>): boolean {
+  const career = isObj(w.career) ? w.career : {};
+  if (!marketRules(career) || (!!career.market !== (w.outside !== undefined))) return false;
+  if (!career.market) return !isArr(w.talentPool) || w.talentPool.every(e => !isObj(e) || e.listing === undefined);
+  if (!validCareerRecord(career) || !isObj(w.outside) || !isArr(w.talentPool)) return false;
+  const m = w.outside, s = m.stretch;
+  if (!isObj(s) || !['ordinary', 'rich', 'thin'].includes(String(s.kind)) || !isInt(s.from) || !isInt(s.until) ||
+    (s.kind !== 'ordinary' && (!isStr(s.officeId) || !['hall', 'television_lost', 'cuts', 'television', 'town', 'hot'].includes(String(s.cause))))) return false;
+  if (m.format === undefined && (!isArr(m.cast) || !m.cast.every(p => isObj(p) && isStr(p.id) && isObj(p.character) &&
+    isObj(p.wrestler) && isInt(p.since) && isInt(p.until) && isStr(p.officeId)))) return false;
+  return w.talentPool.every(e => {
+    if (!isObj(e) || !isStr(e.id) || !isInt(e.arrivedWeek)) return false;
+    const l = e.listing;
+    // Before the first tick the undrafted still carry the draft's original departure schedule.
+    if (l === undefined) return w.week === 0;
+    return isObj(l) && isInt(l.until) && ['between', 'fading', 'school', 'new', 'released', 'back', 'undrafted'].includes(String(l.why))
+      && (l.officeId === undefined || isStr(l.officeId)) && (l.yours === undefined || (isObj(l.yours) && isInt(l.yours.week)));
+  });
+}
+
 const RULES_UNKNOWN = 'it was made with booking rules this version doesn\'t know';
 const HALLS_UNKNOWN = 'it was made with hall rules this version doesn\'t know';
 const SATURDAY_UNKNOWN = 'its Saturday price is damaged';
@@ -409,6 +436,7 @@ const saturdayPriceKnown = (w: Record<string, unknown>): boolean => {
  */
 export function rulesProblem(world: unknown): string | null {
   const w = isObj(world) ? world : {};
+  if (!marketKnown(w)) return RULES_UNKNOWN;
   if (w.starPowerRules !== undefined && w.starPowerRules !== 'walk-v1') return RULES_UNKNOWN;
   if (w.repeatRules !== undefined && w.repeatRules !== 'rotate-v1') return RULES_UNKNOWN;
   if (w.nightRules !== undefined && w.nightRules !== 'night-v1') return RULES_UNKNOWN;
@@ -447,6 +475,14 @@ function checkHeldCards(h: unknown, week: number): { heldCards?: SavedHeldCards;
 
 // Check every value a save could use. Neither legacy fingerprint is valid for a world with the walk.
 const currentRules = loadPinnedConstants();
+// The browser checks inspect and edit the expanded world, just as they did before the cast was packed.
+if (typeof window !== 'undefined') {
+  (window as unknown as { __payoffExpand: (text: string) => string }).__payoffExpand = text => {
+    if (!text.includes('"cast-1"')) return text;
+    const raw = JSON.parse(text) as Save;
+    return JSON.stringify({ ...raw, world: readMarketSave(raw.world, currentRules) });
+  };
+}
 const currentHash = constantsHash(currentRules);
 const beforeWalk = Object.entries(currentRules).filter(([k]) => !k.startsWith('WALK_')).sort(([a], [b]) => a < b ? -1 : 1);
 const preWalkHash = sha256Hex(JSON.stringify(Object.fromEntries(beforeWalk)));
@@ -461,8 +497,20 @@ function matchingRules(hash: unknown, world: Record<string, unknown>, id: SaveId
 export function checkSave(input: unknown, id: SaveIdentity): (Save & { dropped?: Dropped }) | string {
   try {
     if (!isObj(input)) throw new Error('it is not a saved game');
+    let expanded = input;
+    if (isObj(input.world)) {
+      const w = input.world;
+      const career = isObj(w.career) ? w.career : {};
+      const draft = isObj(input.drafted) ? input.drafted.careerRecord : undefined;
+      if (!marketKnown(w) || (isObj(draft) && (!marketRules(draft) || draft.market !== career.market)) ||
+        (career.market && (!validDrafted(input.drafted) || !validCareerRecord(draft)))) return RULES_UNKNOWN;
+      if (w.outside !== undefined) {
+        try { expanded = { ...input, world: readMarketSave(w as unknown as World, currentRules) }; }
+        catch { return MARKET_DAMAGED; }
+      }
+    }
     if (input.v !== 2 || !sameEngine(input.engine, id)) throw new Error('it was made by an older version of the game');
-    const raw = homeNames(input);
+    const raw = homeNames(expanded);
     const w = raw.world;
     if (!isObj(w) || !isObj(w.identity) || !isArr(w.towns) || !isNum(w.week) || !isObj(w.wrestlers) || !isArr(w.inbox)) throw new Error('the saved territory is incomplete');
     if (!matchingRules(w.identity.constantsHash, w, id) || w.identity.rulesetVersion !== id.rulesetVersion) throw new Error('it was made with different rules');
@@ -561,7 +609,7 @@ const validDrafted = (x: unknown): x is Drafted => isObj(x) && isArr(x.picks) &&
 const FEATURES: readonly string[] = ['championships', 'succession', 'touring', 'flagshipPlanning', 'localTV', 'rights'] satisfies readonly CareerFeature[];
 const validFeatures = (x: unknown): x is CareerFeature[] => isArr(x) && x.every((f) => FEATURES.includes(f as string));
 /** A promotion's stored career record (D236): the mode, its features, the last turn and the story window, each as release 1 writes them. */
-const validCareerRecord = (x: unknown): x is CareerOpening => isObj(x) && x.mode === 'promotion-1952-v1' && (x.openingPay === undefined || x.openingPay === 'trade-v1') && validFeatures(x.features) && x.lastTurn === 416 && isObj(x.window)
+const validCareerRecord = (x: unknown): x is CareerOpening => isObj(x) && x.mode === 'promotion-1952-v1' && marketRules(x) && (x.openingPay === undefined || x.openingPay === 'trade-v1') && validFeatures(x.features) && x.lastTurn === 416 && isObj(x.window)
   && x.window.story === 'first-champion' && x.window.feature === 'championships' && isInt(x.window.introduction)
   && isArr(x.window.beats) && x.window.beats.every((b) => isObj(b) && (b.key === 'announce' || b.key === 'crown' || b.key === 'defend') && isInt(b.week));
 const validLog = (x: unknown): boolean => isArr(x) && x.every((e) => isObj(e) && isNum(e.week) && isObj(e.answers) && (e.pick === undefined || (isObj(e.pick) && PLAN_IDS.includes(e.pick.plan as string))));
@@ -690,7 +738,9 @@ export function saveInfo(raw: unknown, id: SaveIdentity, when: (absWeek: number)
   const checked = checkSave(raw, id);
   if (typeof checked !== 'string') return { ...base, status: 'ok' };
   const sameRules = sameEngine(r.engine, id) && matchingRules(ident.constantsHash, r.world, id) && ident.rulesetVersion === id.rulesetVersion;
-  if (sameRules) return { ...base, status: 'damaged', reason: checked };
+  if (sameRules || checked === MARKET_DAMAGED || (checked === RULES_UNKNOWN && (w.outside !== undefined || !marketKnown(w)))) {
+    return { ...base, status: 'damaged', reason: checked };
+  }
   if ((compareVersions(r.engine as string, id.engine) ?? 1) > 0) return { ...base, status: 'newer', reason: `it was made by a newer version (${r.engine as string})` };
   if (id.scenarioIds.includes(sc.id as string) && isNum(sc.startWeek) && completeLog(r.log, sc.startWeek, wk)) {
     // A rebuild known to fail (the review after I218) is offered as what it is: an older save to export or start over from.
