@@ -61,15 +61,18 @@ const meets = (a: Asked, names: readonly string[]) => [a.context.card, a.context
 const safe: Partial<SimHooks> = { rollInjuries: () => [] };
 afterEach(() => { dice.roll = 0; });
 
+/** The hash covers the engine's number, so it's taken under the one the values were recorded with. */
+const recorded = (w: World) => worldHash({ ...w, identity: { ...w.identity, engineVersion: '0.75.0' } });
+
 describe('worlds without the rule', () => {
   it('a world without the rule plays exactly as before', () => {
     // Recorded from release-next (6cd0d10c), which has the living market and none of this rule.
     const career = playTo(airCareer(7, false), 22);
     expect(career.tv!.episodes).toHaveLength(20);
-    expect(worldHash(career)).toBe('319f67edf40b7c5a12666812df3cb6b5ac850501d138dc2a8e025af707c47bee');
+    expect(recorded(career)).toBe('319f67edf40b7c5a12666812df3cb6b5ac850501d138dc2a8e025af707c47bee');
     const six = playTo(startChannelSix({ seed: 5, scenarioId: 'channel_six', engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(C) }, C, { economy: { version: 1 }, premises: true, presence: true }).world, 34);
     expect(six.tv!.episodes).toHaveLength(21);
-    expect(worldHash(six)).toBe('190e89628724e0530ad649fc5aac55df0723ac66677ff1cfb374b849a57216be');
+    expect(recorded(six)).toBe('190e89628724e0530ad649fc5aac55df0723ac66677ff1cfb374b849a57216be');
   });
 
   it('never asks them what the show is for', () => {
