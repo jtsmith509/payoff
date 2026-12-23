@@ -1219,7 +1219,8 @@ const saved = (page) => page.evaluate(() => {
 /** Tests of the lineup editor start from the booker's proposal (the week opens on it, D131 J1; a loop builder is left). */
 /** The week opens on the call of its main event (BACKLOG 78): take Stan's winner and finish and lock, leaving his card. */
 async function takeCall(page) {
-  for (const st of ['winner', 'finish']) if (!(await page.$(`#step-${st} .step-opt[aria-pressed="true"]`))) await page.click(`#step-${st} .step-opt:has(.booker-call)`);
+  if (await page.$('#finish-draw .booker-call') && !(await page.$('#step-finish .step-opt[aria-pressed="true"]'))) await page.click('#finish-draw');
+  else for (const st of ['winner', 'finish']) if (!(await page.$(`#step-${st} .step-opt[aria-pressed="true"]`))) await page.click(`#step-${st} .step-opt:has(.booker-call)`);
   await page.click('#call-lock');
   await page.waitForSelector('#approve-run:not([hidden])');
 }
@@ -28852,6 +28853,47 @@ async function roadSaturday(page) {
     }));
     check(reopened.archived && printed.every(t => t && reopened.text.includes(t)) && !errors.length,
       `The archived week keeps its headline and lead after a reload (${JSON.stringify({ printed, archived: reopened.archived, errors })})`);
+    await ctx.close();
+  }
+  // 880. Channel 6 on Hard. Both territories keep one recommendation from the opening draw or DQ to the payoff.
+  for (const seed of [2, 13]) {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-channel-6');
+    await page.click('#difficulty-hard');
+    await page.click('#advanced summary');
+    await page.fill('#seed', String(seed));
+    await page.click('#start-scenario, #start-promotion');
+    await page.waitForSelector('#confirm-owner');
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    if (seed === 2) await pickPrice(page, '#price', 175);
+    for (let week = 1; week <= 8; week++) {
+      await page.click('#confirm-owner');
+      await page.waitForSelector('#call');
+      if (week === 1 || week === 8 || (seed === 13 && week === 6)) {
+        const facts = await page.evaluate(() => {
+          const get = s => document.querySelector(s);
+          const w = get('#step-winner .step-opt:has(.booker-call)'), f = get('#step-finish .step-opt:has(.booker-call)');
+          return { winner: w?.querySelector('b')?.textContent, finish: f?.id, winnerLine: get('#step-winner .booker-why')?.textContent,
+            finishLine: get('#step-finish .booker-why')?.textContent, quote: get('#booking-intro .intro-stakes')?.textContent, why: get('#call-why')?.textContent };
+        });
+        const draw = seed === 13 && week !== 8;
+        const expected = draw ? 'draw' : week === 1 ? 'dq' : 'clean';
+        const winner = seed === 2 ? '"Steady" Sam Calder' : 'The Sinister Panther';
+        check(facts.finish === 'finish-' + expected && facts.finishLine?.toLowerCase().includes(expected) &&
+          (week !== 1 || (facts.quote?.includes(facts.finishLine) && (draw || facts.quote.includes(winner)))) &&
+          (draw ? !facts.winner && /keep.*level/i.test(facts.winnerLine) && /draw/i.test(facts.why)
+            : facts.winner === winner && facts.winnerLine?.includes(winner) && facts.finishLine?.includes(winner) && facts.why?.includes(winner)),
+          `Channel 6, Hard, territory ${seed}, week ${week}. The marked call and its explanation agree (${JSON.stringify(facts)})`);
+      }
+      if (week < 8) {
+        await runCards(page);
+        await page.waitForSelector('#results-continue', { timeout: 90000 });
+        await page.click('#results-continue');
+        await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      }
+    }
+    check(!errors.length, 'No exceptions on Channel 6');
     await ctx.close();
   }
   await browser.close();

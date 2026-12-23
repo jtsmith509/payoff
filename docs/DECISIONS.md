@@ -5988,6 +5988,12 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 - *Size.* With the draft file (I409), the page goes from 2,894,464 to 2,897,765 bytes, the hosted page from 2,897,359 to 2,900,660. Loop Home starts the car (6,560 bytes) and beam (5,710) alongside the road, 12,270 extra bytes on a fresh visit to that screen. December already uses the 70,588-byte winter base in place of the ordinary road (I405). No extra art loads on the title screen.
 - *Checks.* `portrait-load`, `scene-load`, `flash-plan`, `show-play` and `finish-load` cover waiting, failure, reuse and the opening deadline. Browser checks 720–739 hold files across play and repeat visits, inspect the frames, follow the live canvas and check both Motion settings. Checks 73, 171, 188, 431–433, 502, 504–505, 540–541, 543–544 and 560 now distinguish waiting, optional movement and confirmed failure.
 
+**I419 (2026-12-23). One booking, one explanation (Version 286).** BACKLOG 78 and 91. Page only. The card or the player's plan supplies the marks. An idea supplies the reason only if winner and finish both match. Otherwise the booker explains the marked finish, including why to leave a draw level. The introduction and the call use the same names and finish. A broken promise names the cost. The booker signs the letters in the office.
+
+A station review with no counting shows is an early look. In the deciding week the paper compares the audience with that night's share still needed, using the dated decision. A headliner or a pair whose feud ended gets no suggestion of a bigger spot. The final paper dates plans at both ends.
+
+*Checks.* ideas, recap-notes, call-lead, desk-letters and belt-proposal. Browser 880 follows Channel 6 on Hard through Week 8 in territories 2 and 13. The shared call helper takes a marked draw without first choosing a winner. Check 326 follows Radford’s new program line from I416.
+
 **I416 (2026-12-23). Deal the program and let a different town lead the Courier (Version 283).** BACKLOG 127 and 129. Page and profile wording only.
 
 - *The files.* Give each list's least used line to the next name, with a seeded draw for ties. Deal to the booker's opening picks first and then the rest of the pool, independent of the player's checkboxes. One habit per style. Leave the common closing sentence out. The 17 written lives stay intact.

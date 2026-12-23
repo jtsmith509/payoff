@@ -214,7 +214,7 @@ function bidsSection(o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerender?:
   const later = early ? weeks.find((wk) => broadcastsBefore(wk, dealFrom) >= 3) ?? weeks.at(-1) : undefined;
   const laterText = later !== undefined && later !== d.market ? ` A later date gives the broadcasts time: week ${wkNo(later)} comes ${broadcastsWord(broadcastsBefore(later, dealFrom))}.` : '';
   const floor = early && mkt ? (blind()
-    ? { short: false, text: `Stan: "${mkt.name} hasn't seen any of our faces yet. I'd give the broadcasts a few weeks before we fill a hall there."` }
+    ? { short: false, text: `${ctx.bookerName().split(' ')[0]}: "${mkt.name} hasn't seen any of our faces yet. I'd give the broadcasts a few weeks before we fill a hall there."` }
     : ((f) => ({ ...f, text: f.text + laterText }))(marketFloorLine(mkt.capacity, satNowPrice, ctx.hallRentFor(mkt), C))) : null;
   // Easy: what the best known there would draw on top today, at Saturday's price.
   // Easy: the new market's house as the plan reads it (the 0.57.0 review: one estimate, at Saturday's draft price, with

@@ -58,8 +58,10 @@ export function replyStamp(kind: LetterKind, answer: RenewalAnswer | RefusalResp
 /** A renewal carries the day it was signed. */
 const dated = (stamp: string, x: DeskInput): string => stamp === 'RENEWED' ? `${stamp} · ${x.stampDate}` : stamp;
 
+export const initialOf = (booker: string) => booker.trim().charAt(0).toUpperCase() + '.';
+
 function memo(x: DeskInput, re: string, paragraphs: string[]): Paper {
-  return { kind: 'memo', date: x.date, subject: re, from: x.booker, office: x.office, to: x.promoter, fromName: x.booker, re, paragraphs, initial: 'S.' };
+  return { kind: 'memo', date: x.date, subject: re, from: x.booker, office: x.office, to: x.promoter, fromName: x.booker, re, paragraphs, initial: initialOf(x.booker) };
 }
 
 /** Every letter the week's open questions put on the desk, in the order the questions come up. */
@@ -74,7 +76,7 @@ export function deskLetters(x: DeskInput, money?: (cents: number) => string): De
     const paper: Paper = {
       kind: 'slip', date: x.date, subject: "Won't do the job", from: r.name,
       for: x.promoter, time: '', caller: r.name, of: 'the dressing room', phone: '',
-      boxes: ['telephoned'], message: "Won't do the job. Wants to talk.", takenBy: 'S.',
+      boxes: ['telephoned'], message: "Won't do the job. Wants to talk.", takenBy: initialOf(x.booker),
     };
     const stamp = r.answer ? replyStamp('refusal', r.answer) : null;
     out.push({ key: r.key, kind: 'refusal', paper, waiting: r.pending && !r.answer, owed: r.pending && !r.answer, stamp });
@@ -132,12 +134,12 @@ export function emptyDeskLine(lastSaturday: string | null): string {
 export function beltLetter(o: { week: number; window: StoryWindow; earned: boolean; filed: boolean; town: string; date?: string; booker?: string; promoter?: string; office?: string }): DeskLetter | null {
   if (o.week < o.window.introduction) return null;
   const heading = `A belt for ${o.town}?`;
+  const booker = o.booker ?? 'Stan Colter';
   const body = o.earned ? 'Earned for your next promotion'
-    : 'Stan has sketched a championship. Win The First Champion to bring titles into your next promotion. This promotion stays exactly as it is.';
+    : `${booker.split(' ')[0]} has sketched a championship. Win The First Champion to bring titles into your next promotion. This promotion stays exactly as it is.`;
   const actions = o.earned ? [{ id: 'again', label: 'Play it again' }, { id: 'new-promotion', label: 'Start a new promotion' }]
     : [{ id: 'play', label: 'Play The First Champion · 12 weeks' }, { id: 'carry', label: 'Carry on' }];
-  const booker = o.booker ?? 'Stan Colter';
-  const paper: Paper = { kind: 'memo', date: o.date ?? '', subject: heading, from: booker, office: o.office ?? '', to: o.promoter ?? 'The Boss', fromName: booker, re: heading, paragraphs: [body], initial: 'S.' };
+  const paper: Paper = { kind: 'memo', date: o.date ?? '', subject: heading, from: booker, office: o.office ?? '', to: o.promoter ?? 'The Boss', fromName: booker, re: heading, paragraphs: [body], initial: initialOf(booker) };
   const open = !o.earned && !o.filed;
   return { key: 'belt', kind: 'belt', paper, waiting: open, owed: false, invite: true, stamp: o.filed && !o.earned ? 'FILED' : null, heading, body, actions };
 }
