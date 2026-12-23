@@ -1,3 +1,4 @@
+import { draftFaces } from './faces';
 import { marketFactor, payrollOf, sumPoints, tradeTerms, withEconomy, worthOf, type OpeningTerms } from '../econ/payroll';
 import { withFinishes } from '../sim/stipulation';
 import { withFeuds } from '../rel/feuds';
@@ -558,6 +559,12 @@ export function createDraftWorld(pool: DraftPool, picks: readonly string[], c: C
   const rotated = opts.repeatRules ? Object.freeze({ ...walked, repeatRules: opts.repeatRules }) : walked;
   const rules = opts.nightRules ? Object.freeze({ ...rotated, nightRules: opts.nightRules }) : rotated;
   const presented = opts.presence ? withPresence(rules) : rules;
+  if (opts.career?.market) {
+    const faces = draftFaces(pool);
+    const wrestlers = Object.freeze(Object.fromEntries(Object.entries(presented.wrestlers).map(([id, w]) =>
+      [id, faces[id] ? Object.freeze({ ...w, face: faces[id] }) : w])));
+    return Object.freeze({ ...presented, wrestlers, career: opts.career });
+  }
   return opts.career ? Object.freeze({ ...presented, career: opts.career }) : presented;
 }
 

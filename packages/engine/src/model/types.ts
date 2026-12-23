@@ -124,6 +124,7 @@ export interface WrestlerGrades {
 export type WrestlerStatus = 'prospect' | 'active' | 'suspended' | 'away' | 'retired' | 'released' | 'departed' | 'unsigned';
 
 export interface WrestlerState {
+  readonly face?: string;
   /** The character's ID. */
   readonly id: string;
   /** His legal name (on the office's records). */

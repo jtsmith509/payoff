@@ -34,6 +34,7 @@ export * from './gen/towns';
 export * from './gen/veteran';
 export * from './gen/world';
 export * from './gen/draft';
+export * from './gen/faces';
 export * from './gen/specialist';
 export * from './gen/profile';
 export * from './gen/women-ring';
