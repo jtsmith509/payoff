@@ -3002,6 +3002,14 @@ fieldset.setting > legend { padding: 0; margin-bottom: 6px; }
 .style-setting .note { margin: 4px 0 0; max-width: 60ch; }
 .style-call { border-left: 3px solid var(--line-2); padding: 2px 0 2px 10px; margin: 6px 0; }
 .style-call p { margin: 2px 0; }
+#win-over { justify-self: start; }
+@media (max-width: 640px) { #win-over { min-height: 44px; } }
+.win-over { margin: 10px 0; }
+.win-over .row { gap: 4px 10px; align-items: baseline; }
+.win-over .bout-says { margin: 4px 0 0; }
+.win-over-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14.5rem), 1fr)); gap: 6px; margin: 8px 0 4px; }
+.win-over-list .chip { display: grid; align-content: center; gap: 1px; min-height: 44px; padding: 6px 12px; border-radius: 10px; text-align: left; white-space: normal; font-size: 14px; }
+.win-over-list .chip small { font-size: 12.5px; font-weight: 400; line-height: 1.35; color: var(--ink-2); }
 .mast-style::before { content: '· '; }
 #difficulty-note { margin: 6px 0 0; max-width: 40rem; }
 .ng-setup #seed, .ng-setup .advanced button, .detail .setup-actions button { min-height: 44px; }

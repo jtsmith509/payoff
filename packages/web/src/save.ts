@@ -32,6 +32,7 @@ import type { LaunchStamp } from './wins';
 import type { CallRecord } from './call-lead';
 import { validRunRecord, validStarBook, type RunRecord, type StarBook } from './records';
 import { fitHeldPromos } from './held-cards';
+import { townBooksOf, type TownBooks } from './town-years';
 
 /** An unsubmitted edit of one decision, bound to the week it belongs to (I114). */
 export interface Draft { key: string; week: number; value: unknown; finishEdit?: FinishEdit }
@@ -54,12 +55,25 @@ export interface WeekLog {
   scripts?: FeudScript[];
   /** The Office's plan the owner chose that week, logged so a rebuild restores it (the 0.58.0 review); `set` when it was set into the Office's draft. */
   pick?: { plan: PlanId; set?: true };
+  /** The town the booker was winning over that week (I418), and the wrestlers he left alone, logged when they changed. */
+  winOver?: WinOverRecord;
+}
+/** The town the booker is winning over, or null for nobody, and the wrestlers in the owner's own plans, whom he leaves alone (I418). */
+export interface WinOverRecord { town: string | null; keep?: string[] }
+/** That record as it was written, if it names one of these towns or nobody. A damaged list of wrestlers is left out. */
+export function winOverOf(x: unknown, towns: readonly { readonly id: string }[]): WinOverRecord | null {
+  if (!isObj(x) || !(x.town === null || towns.some((t) => t.id === x.town))) return null;
+  return { town: x.town as string | null, ...(isArr(x.keep) && x.keep.length && x.keep.every(isStr) ? { keep: x.keep as string[] } : {}) };
 }
 /** The Office's plans in Three Saturdays (D202) and the Television Bids (D201). */
 export type PlanId = 'money' | 'face' | 'market' | 'star' | 'town';
 const PLAN_IDS: readonly string[] = ['money', 'face', 'market', 'star', 'town'];
 export interface Save { v: 2; engine: string; /** Fixed for the run; absent on older saves (standard). */ difficulty?: Difficulty; /** Each played week's decisions, oldest first (D132 K1); absent on saves made before it. */ log?: WeekLog[]; /** The first-week guide's place, while it runs (D132 K2). */ guide?: { step: GuideStep }; /** The owner's pinned plans (D132 K3). */ plans?: Plan[]; /** Feuds laid out week by week (D134 M2). */ scripts?: FeudScript[]; /** This week's bouts that are the owner's, not the booker's (D133 L3); `approved` when he approved the cards himself (D166 polish 2). */ mine?: { week: number; ids: string[]; approved?: boolean; /** The main event the owner called this week (BACKLOG 78), as it was going to run, with its forecast. */ call?: CallRecord }; /** The loop bout the owner marked Consider for TV this week (the Channel 6 review): the desk preselects it as his. */ tvFlag?: { week: number; pair: [string, string] }; /** Easy's advice in the Television Bids (D201): the plan the owner chose to follow (before 0.58.0, the plan the advice recommended) and its face, as it stood when the last week was played. */ bidsAdvice?: { plan: 'money' | 'face' | 'market'; face?: string }; /** Easy's advice in Three Saturdays (D202): the plan the owner chose to follow, as it stood when the last week was played (before 0.58.0, the plan the advice recommended). */ satAdvice?: { plan: 'money' | 'star' | 'town' }; /** A plan of the Office's the owner chose at this week's Office, kept with the save until the week runs (the 0.57.0 review); `set` once it was set into the Office's draft (the 0.58.0 review). */ planPick?: { week: number; plan: PlanId; set?: true }; /** The owner's premise choices this week (D178): merged into the cards. */ premiseDesk?: PremiseDesk; /** The owner's feud calls this week (D209): declarations and drops, merged into the cards. */ feudDesk?: FeudDesk; /** This week's bouts the booker filled in a build, as he booked them (D166 polish 2): his, though they differ from his proposal. */ filled?: { week: number; bouts: Record<string, string>; /** The bouts he locked in a build, as booked: his though they match the proposal. */ owned?: Record<string, string> }; /** Set when the run was rebuilt by replaying its log on a newer version (D132 K1); `seen` once the player was told. */ rebuilt?: { from: string; fallbacks: number; seen?: boolean; /** This week's decisions kept through the upgrade (Codex R13). */ kept?: number; /** Keys of this week's decisions the player must make again. */ reentry?: string[] }; world: World; scenario: ScenarioState; answers: WeekAnswers; answersWeek: number; reports: WeekReport[]; verdict: ScenarioVerdict | null; draft: Draft | null; build?: SavedBuild ; /** The forecasts the player saw for this week, kept as decisions are made (I126). */ forecast?: { week: number; value: WeekForecast };
   rosterHistory?: RosterHistory;
+  /** The town the owner named with a card already in hand (I418): the booker starts on it next week. */
+  winOverNext?: { town: string | null };
+  /** What the office remembers about each town (I418). */
+  townBooks?: TownBooks;
   /** Last booking introduction or update shown for each wrestler in this career. */
   introductions?: Introductions;
   bookerMail?: Issue[];
@@ -397,6 +411,7 @@ export function rulesProblem(world: unknown): string | null {
   if (w.starPowerRules !== undefined && w.starPowerRules !== 'walk-v1') return RULES_UNKNOWN;
   if (w.repeatRules !== undefined && w.repeatRules !== 'rotate-v1') return RULES_UNKNOWN;
   if (w.nightRules !== undefined && w.nightRules !== 'night-v1') return RULES_UNKNOWN;
+  if (w.townRules !== undefined && w.townRules !== 'tastes-v1') return RULES_UNKNOWN;
   if (!(w.economy === undefined || (isObj(w.economy) && (ECONOMY_VERSIONS as readonly unknown[]).includes(w.economy.version)))) return ECONOMY_UNKNOWN;
   if (!['style', 'premises', 'presence', 'townMemory', 'styleFit', 'moves', 'admission', 'feuds', 'promos', 'promoEnds'].every((k) => v1(w[k])) || !settledKnown(w.settledMemory)) return RULES_UNKNOWN;
   if (!hallsKnown(w.halls)) return HALLS_UNKNOWN;
@@ -498,6 +513,8 @@ export function checkSave(input: unknown, id: SaveIdentity): (Save & { dropped?:
       ...(validLog(raw.log) ? { log: raw.log as WeekLog[] } : {}),
       // A plan about someone this world doesn't know is dropped (Codex, I141).
       ...(validDesk(raw.premiseDesk) ? { premiseDesk: raw.premiseDesk } : {}),
+      ...((next) => (next ? { winOverNext: { town: next.town } } : {}))(w.townRules ? winOverOf(raw.winOverNext, (w as unknown as World).towns) : null),
+      ...((books) => (books ? { townBooks: books } : {}))(w.townRules ? townBooksOf(raw.townBooks) : null),
       ...(validFeudDesk(raw.feudDesk) ? { feudDesk: raw.feudDesk } : {}),
       ...(isObj(raw.planPick) && isNum(raw.planPick.week) && PLAN_IDS.includes(raw.planPick.plan as string) ? { planPick: { week: raw.planPick.week, plan: raw.planPick.plan as PlanId, ...(raw.planPick.set === true ? { set: true as const } : {}) } } : {}),
       ...(!LEGACY_ADVICE.includes(raw.engine as string) && isObj(raw.satAdvice) && (raw.satAdvice.plan === 'money' || raw.satAdvice.plan === 'star' || raw.satAdvice.plan === 'town') ? { satAdvice: { plan: raw.satAdvice.plan } } : {}),

@@ -2,7 +2,7 @@
  * The booking philosophy in words (D158, docs/STYLE-PLAN.md step 3): what each choice is called, what it does in one
  * line, and what the promotion's paper says about it. Pure: no DOM or storage.
  */
-import { letterBand, smartFactor, type FeatureStyle, type FinishType, type RosterStyle, type StyleChoice } from '@payoff/engine';
+import { letterBand, smartFactor, type FeatureStyle, type FinishType, type RosterStyle, type StyleChoice, type TownTaste } from '@payoff/engine';
 
 export interface StyleWords {
   /** "Feud-first" */
@@ -92,6 +92,8 @@ export interface TasteNight {
   /** What they cost the town's buzz with its taste, and what they'd cost an ordinary town (both positive). */
   readonly cost: number;
   readonly plain: number;
+  /** What the town loves and hates, in a career where that settles how it takes a cheap finish (I418). */
+  readonly taste?: TownTaste;
 }
 
 /**
@@ -108,8 +110,13 @@ export function crowdSay(town: string, smart: number | undefined, finishes: read
   return `${town}'s had enough.`;
 }
 
-/** Whether the booker speaks for a town at this level: Normal only once the promotion has run there TASTE_READ_NIGHTS times. */
-export const crowdHeard = (level: 'easy' | 'standard' | 'hard', nightsThere: number) => level !== 'standard' || nightsThere >= TASTE_READ_NIGHTS;
+/**
+ * Whether the booker speaks for a town at this level: Normal only once the promotion has run there TASTE_READ_NIGHTS
+ * times, and Hard too where every world deals its towns their own tastes (I418).
+ */
+export const crowdHeard = (level: 'easy' | 'standard' | 'hard', nightsThere: number, dealt = false) => (level !== 'standard' && !(dealt && level === 'hard')) || nightsThere >= TASTE_READ_NIGHTS;
+/** The half of a town's taste that settles how it takes a cheap finish: "loves a wrestling match". */
+const finishTaste = (t: TownTaste) => (t.love === 'wrestling' ? 'loves a wrestling match' : t.hate === 'fight' ? 'hates a fight' : t.love === 'fight' ? 'loves a fight' : 'hates a wrestling match');
 
 /**
  * The figures behind the booker's note, for the Crowd forecast details (D183: mechanics on demand), by level (the style
@@ -121,7 +128,7 @@ export function crowdLine(n: TasteNight, level: 'easy' | 'standard' | 'hard', ni
   const taste = tasteOf(n.smart);
   if (taste === 'ordinary' || !n.finishes.length || level === 'hard' || !crowdHeard(level, nightsThere)) return null;
   const on = `${finishWords(n.finishes)} on the ${n.card === 'Loop' ? 'loop' : n.card} card`;
-  if (level === 'easy') return `${n.town} (Smart ${Math.round(n.smart)}, ${taste === 'smart' ? 'smart' : 'mark-leaning'}): ${on} ${n.finishes.length === 1 ? 'lowers' : 'lower'} demand there by about ${houseOff(n.cost)}, against ${houseOff(n.plain)} in an ordinary town.`;
+  if (level === 'easy') return `${n.town} (${n.taste ? finishTaste(n.taste) : `Smart ${Math.round(n.smart)}, ${taste === 'smart' ? 'smart' : 'mark-leaning'}`}): ${on} ${n.finishes.length === 1 ? 'lowers' : 'lower'} demand there by about ${houseOff(n.cost)}, against ${houseOff(n.plain)} in an ordinary town.`;
   return `${taste === 'smart' ? `${n.town} wants a decisive finish` : `${n.town} forgives a screwy finish`}: ${on} will cost ${taste === 'smart' ? 'more' : 'less'} there than in an ordinary town.`;
 }
 

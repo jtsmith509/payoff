@@ -10,7 +10,7 @@ import { careerFile, openingAssessment } from './career-file';
 import { availableAtOpening, reportPick, issueReport, planThreat, reportDue, watchPlans, readBookerMail, activeNote, type Issue, type ReportNote } from './booker-reports';
 import { bookingBrief, readIntroductions, type BookingBrief } from './booking-intros';
 import { cardFaultWords, handoffAlert, plainRejection } from './rejection';
-import { renewalRoom, sumPoints } from '@payoff/engine';
+import { leaningFor, nameTown, renewalRoom, sumPoints, type TownTaste } from '@payoff/engine';
 import { batch, changePick, choices, namesFor, samePicks, type MoveKind, sampleWeek, contractsDue, rosterImpact, type RosterMoves } from './contracts';
 import { fitHeldPromos, mergeHeld, restoreEditedCard } from './held-cards';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
@@ -101,7 +101,7 @@ import { featureRows, FEATURE_FOOTER } from './feature-list';
 import { awardRun, earnedFeatures, settleLoad, grantWin, progressFile, readWins, storyGate, stripStamp, type PlayerRecord, type Win } from './wins';
 import { verdictBand } from './verdict-band';
 import { amount, beltHeading, cashCell, championHeading, moneyResult, points, resultMargin, tourHeadliner, tourResult, tvHeading } from './ending-copy';
-import { FEATURE_ORDER, FEATURE_WORDS, ROSTER_ORDER, ROSTER_WORDS, crowdField, crowdHeard, crowdLine, crowdSay, posterSlogan, styleDrawText, styleLabel, styleSentence, type StyleWords } from './styles';
+import { FEATURE_ORDER, FEATURE_WORDS, ROSTER_ORDER, ROSTER_WORDS, TASTE_READ_NIGHTS, crowdField, crowdHeard, crowdLine, crowdSay, posterSlogan, styleDrawText, styleLabel, styleSentence, type StyleWords } from './styles';
 import { cardFrontSvg, championCard, guestCard, nextCard, openingSeries, seriesInk, sponsorLine, CARD_CREAM, type CardNight, type CardSubject, type PictureCard } from './cards';
 import { admission, billChanges, billFromReport, billOf, type BillBout, type BillChange, type BillSource, type ShowBill, venueOf } from './bill';
 import { allowanceLine, refundLine, roomLine, roomToHire, shownAllowance } from './allowance-copy';
@@ -126,7 +126,9 @@ import type { GoalResult, ScenarioVerdict } from '@payoff/engine';
 import { payrollLine, renewalAdvice, renewalHelp } from './renewal-copy';
 import { RAISE_HELP, fixLine, raiseCostLine, replaceRaises, underpayFix, weeklyRaiseCost, raiseRange } from './underpay-copy';
 import { homeNames } from './port-quinlan';
-import { callRecordOk, careerFields, checkBuild, checkSave, hallRateOf, settledTuneOf, rulesProblem, validTurn, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type PlanId, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
+import { callRecordOk, careerFields, checkBuild, checkSave, hallRateOf, settledTuneOf, rulesProblem, validTurn, winOverOf, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type PlanId, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog, type WinOverRecord } from './save';
+import { boutSuits, kindCount, mayName, moodLine, moreSeats, tasteField, tasteKnown, tasteSentence, upsetTown, winOverLine, TOWN_HOT } from './town-tastes';
+import { recordTowns } from './town-years';
 import { EMERGENCY_WEEKS, emergency, recurring, under, weeklyCost } from './ahead';
 import { airedBouts, airNote, airSlot, renewalLine, trialLine, choiceTitle, counterLead, counterTarget, deskOptionPick, reachText as audienceReach, type Finish } from './broadcast-copy';
 import { airedCell, episodeParts as partsOf, outlookRange } from './episode-parts';
@@ -2009,6 +2011,14 @@ function pinsChanged(g: Save): Pick<WeekLog, 'plans' | 'scripts'> {
     ...(JSON.stringify(scripts) !== JSON.stringify(last('scripts')) ? { scripts: structuredClone(scripts) } : {}),
   };
 }
+/** The town the booker is winning over (I418), as the log keeps it. */
+const winOverNow = (w: World): WinOverRecord => winOverOf(w.promotion?.winOver, w.towns) ?? { town: null };
+/** That town for the week about to commit, when it differs from the last one logged, so a rebuild names it in the same week. */
+function winOverChanged(g: Save): Pick<WeekLog, 'winOver'> {
+  if (!g.world.townRules) return {};
+  const now = winOverNow(g.world), last = g.log?.findLast((e) => e.winOver)?.winOver ?? { town: null };
+  return JSON.stringify(now) === JSON.stringify(last) ? {} : { winOver: now };
+}
 /** Drop one answer the engine refused, so the office's or booker's choice stands in for it (D132 K1). */
 /** The decisions this week's answers cover, by key: the Office, the cards, and each refusal and broken-finish answer. */
 const answerKeys = (a: WeekAnswers): string[] => [...Object.keys(a.renewals ?? {}), ...(a.owner ? ['owner'] : []), ...(a.cards ? ['cards'] : []), ...(a.broadcast ? ['broadcast'] : []), ...Object.keys(a.refusals ?? {}), ...Object.keys(a.recoveries ?? {})];
@@ -2061,12 +2071,12 @@ function rebuildSave(raw: Record<string, unknown>, retry?: PrintedSave): (Printe
     // Its promo rules (D211), likewise.
     const promos = !!(raw.world as { promos?: unknown }).promos;
     // Its promo ends (D218), likewise.
-    const { starPowerRules, repeatRules, nightRules } = raw.world as World;
+    const { starPowerRules, repeatRules, nightRules, townRules } = raw.world as World;
     const promoEnds = !!(raw.world as { promoEnds?: unknown }).promoEnds;
     const style = styleChoiceOf(raw.world as World);
     // Road's opening (D164): the run's own, so the rebuilt roster is the one its decisions were made on; none is opening 1.
     const opening = (raw.scenario as { opening?: unknown } | undefined)?.opening;
-    const { world, scenario, drafted } = def.start(w.identity.seed, C, { drafted: raw.drafted as Drafted | undefined }, { ...(economy ? { economy: economy as Economy } : {}), opening: typeof opening === 'number' ? opening : 1, tvOffers: !!(raw.world as { tvMarket?: unknown }).tvMarket, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}), ...(styleFit ? { styleFit } : {}), ...(settledMemory ? { settledMemory } : {}), ...(moves ? { moves } : {}), ...(halls ? { halls } : {}), ...(admission ? { admission } : {}), ...(finishes ? { finishes } : {}), ...(feuds ? { feuds } : {}), ...(promos ? { promos } : {}), ...(promoEnds ? { promoEnds } : {}), ...(starPowerRules ? { starPowerRules } : {}), ...(repeatRules ? { repeatRules } : {}), ...(nightRules ? { nightRules } : {}) });
+    const { world, scenario, drafted } = def.start(w.identity.seed, C, { drafted: raw.drafted as Drafted | undefined }, { ...(economy ? { economy: economy as Economy } : {}), opening: typeof opening === 'number' ? opening : 1, tvOffers: !!(raw.world as { tvMarket?: unknown }).tvMarket, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}), ...(styleFit ? { styleFit } : {}), ...(settledMemory ? { settledMemory } : {}), ...(moves ? { moves } : {}), ...(halls ? { halls } : {}), ...(admission ? { admission } : {}), ...(finishes ? { finishes } : {}), ...(feuds ? { feuds } : {}), ...(promos ? { promos } : {}), ...(promoEnds ? { promoEnds } : {}), ...(starPowerRules ? { starPowerRules } : {}), ...(repeatRules ? { repeatRules } : {}), ...(nightRules ? { nightRules } : {}), ...(townRules ? { townRules } : {}) });
     const difficulty: Difficulty = raw.difficulty === 'easy' || raw.difficulty === 'hard' ? raw.difficulty : 'standard';
     const plans = validPlans(raw.plans) ? raw.plans.map(({ result: _r, ...p }) => p) : [];
     const scripts = validScripts(raw.scripts) ? raw.scripts : [];
@@ -2085,6 +2095,9 @@ function rebuildSave(raw: Record<string, unknown>, retry?: PrintedSave): (Printe
       if (entry.scripts) game.scripts = [...(game.scripts ?? []).filter((x) => !scriptActive(x)), ...structuredClone(entry.scripts)];
       // The plan the owner chose that week (the 0.58.0 review), so the advice it kept is rebuilt with it.
       if (entry.pick) game.planPick = { week: entry.week, ...entry.pick }; else delete game.planPick;
+      // The town he was winning over that week (I418), logged when it changed.
+      const over = game.world.townRules ? winOverOf(entry.winOver, game.world.towns) : null;
+      if (over) game.world = nameTown(game.world, over.town, over.keep);
       let a = entry.answers, done: TickResult | null = verified?.[entry.week - world.week - 1] ?? null;
       if (verified && !done) throw new Error('Missing week');
       for (let k = 0; k < 40 && !done; k++) {
@@ -2114,6 +2127,12 @@ function rebuildSave(raw: Record<string, unknown>, retry?: PrintedSave): (Printe
     const pinnedNow = validPlans(raw.plans) ? raw.plans.filter((p) => !p.result) : [];
     if (log.some((e) => e.plans !== undefined)) game.plans = [...(game.plans ?? []).filter((p) => p.result), ...pinnedNow];
     if (log.some((e) => e.scripts !== undefined)) game.scripts = [...(game.scripts ?? []).filter((x) => !scriptActive(x)), ...scripts.filter((x) => scriptActive(x))];
+    // So does a town named since the last commit (I418), for this week or the next.
+    if (game.world.townRules) {
+      const over = winOverOf((raw.world as World).promotion?.winOver, game.world.towns), next = winOverOf(raw.winOverNext, game.world.towns);
+      game.world = nameTown(game.world, over?.town ?? null, over?.keep);
+      if (next) game.winOverNext = { town: next.town };
+    }
     // The replay must reach the week the save was at, or the run is incomplete and the original stands (Codex, I141).
     const target = (raw.world as { week: number }).week;
     if (game.world.week !== target) throw new Error(`the replay stopped at week ${calendarWeek(game.world.week + 1).weekOfYear}, short of week ${calendarWeek(target + 1).weekOfYear}`);
@@ -2344,8 +2363,8 @@ const thinTowns = (r: WeekReport): string[] => [...new Set(r.nights.filter((n) =
  * A run's own rules, as a choice to inherit (D160, D158): its pay rules (null: the legacy economy) and its style (null:
  * the legacy booker).
  */
-interface RunRules { careerRecord?: Drafted['careerRecord']; economy: Economy | null; style: StyleChoice | null; /** The premise rules (D178). */ premises: boolean; /** The Presence rules (D178 slice 2). */ presence: boolean; /** The town rules (D182 release 2). */ townMemory: boolean; /** The style rules for the ring (D182 release 3). */ styleFit: boolean; /** The settled rules (D187), with the run's tuning. */ settledMemory: boolean | SettledTune; /** The move rules (D196). */ moves: boolean; /** The hall rules (D198), at the run's rate. */ halls: true | HallRate | null; /** The admission rules (D199). */ admission: boolean; /** The finishes rules (D207). */ finishes: boolean; /** The feud rules (D209). */ feuds: boolean; /** The promo rules (D211). */ promos: boolean; /** The promo ends (D218). */ promoEnds: boolean; starPowerRules?: World['starPowerRules']; /** The rotate loop (I410). */ repeatRules?: World['repeatRules']; /** The night decides (I411). */ nightRules?: World['nightRules'] }
-const rulesOf = (w: Partial<Pick<World, 'career' | 'economy' | 'style' | 'promotion' | 'premises' | 'presence' | 'townMemory' | 'styleFit' | 'settledMemory' | 'moves' | 'halls' | 'admission' | 'finishes' | 'feuds' | 'promos' | 'promoEnds' | 'starPowerRules' | 'repeatRules' | 'nightRules'>> | null | undefined, drafted?: Drafted): RunRules => ({ careerRecord: savedCareer(drafted) ?? w?.career, economy: w?.economy ?? null, style: styleChoiceOf(w as World | undefined), premises: !!w?.premises, presence: !!w?.presence, townMemory: !!w?.townMemory, styleFit: !!w?.styleFit, settledMemory: settledTuneOf(w?.settledMemory) ?? false, moves: !!w?.moves, halls: hallRateOf(w?.halls), admission: !!w?.admission, finishes: !!w?.finishes, feuds: !!w?.feuds, promos: !!w?.promos, promoEnds: !!w?.promoEnds, ...(w?.starPowerRules ? { starPowerRules: w.starPowerRules } : {}), ...(w?.repeatRules ? { repeatRules: w.repeatRules } : {}), ...(w?.nightRules ? { nightRules: w.nightRules } : {}) });
+interface RunRules { careerRecord?: Drafted['careerRecord']; economy: Economy | null; style: StyleChoice | null; /** The premise rules (D178). */ premises: boolean; /** The Presence rules (D178 slice 2). */ presence: boolean; /** The town rules (D182 release 2). */ townMemory: boolean; /** The style rules for the ring (D182 release 3). */ styleFit: boolean; /** The settled rules (D187), with the run's tuning. */ settledMemory: boolean | SettledTune; /** The move rules (D196). */ moves: boolean; /** The hall rules (D198), at the run's rate. */ halls: true | HallRate | null; /** The admission rules (D199). */ admission: boolean; /** The finishes rules (D207). */ finishes: boolean; /** The feud rules (D209). */ feuds: boolean; /** The promo rules (D211). */ promos: boolean; /** The promo ends (D218). */ promoEnds: boolean; starPowerRules?: World['starPowerRules']; /** The rotate loop (I410). */ repeatRules?: World['repeatRules']; /** The night decides (I411). */ nightRules?: World['nightRules']; /** Towns with tastes (I418). */ townRules?: World['townRules'] }
+const rulesOf = (w: Partial<Pick<World, 'career' | 'economy' | 'style' | 'promotion' | 'premises' | 'presence' | 'townMemory' | 'styleFit' | 'settledMemory' | 'moves' | 'halls' | 'admission' | 'finishes' | 'feuds' | 'promos' | 'promoEnds' | 'starPowerRules' | 'repeatRules' | 'nightRules' | 'townRules'>> | null | undefined, drafted?: Drafted): RunRules => ({ careerRecord: savedCareer(drafted) ?? w?.career, economy: w?.economy ?? null, style: styleChoiceOf(w as World | undefined), premises: !!w?.premises, presence: !!w?.presence, townMemory: !!w?.townMemory, styleFit: !!w?.styleFit, settledMemory: settledTuneOf(w?.settledMemory) ?? false, moves: !!w?.moves, halls: hallRateOf(w?.halls), admission: !!w?.admission, finishes: !!w?.finishes, feuds: !!w?.feuds, promos: !!w?.promos, promoEnds: !!w?.promoEnds, ...(w?.starPowerRules ? { starPowerRules: w.starPowerRules } : {}), ...(w?.repeatRules ? { repeatRules: w.repeatRules } : {}), ...(w?.nightRules ? { nightRules: w.nightRules } : {}), ...(w?.townRules ? { townRules: w.townRules } : {}) });
 /** The draft keeps the rules in force when it opened, including the pay rules on an older unfinished draft.
  * A restart or replay takes the original run's rules instead. Moves stay parked (D203). */
 function openingRules(def: ScenarioDef, oldDraft = false): RunRules {
@@ -2355,7 +2374,7 @@ function openingRules(def: ScenarioDef, oldDraft = false): RunRules {
     premises: STYLE_ON, presence: STYLE_ON, townMemory: STYLE_ON, styleFit: STYLE_ON, settledMemory: STYLE_ON,
     moves: false, halls: STYLE_ON ? true : null, admission: STYLE_ON, finishes: STYLE_ON, feuds: STYLE_ON,
     promos: STYLE_ON, promoEnds: STYLE_ON,
-    ...(def.drafts && !oldDraft && STYLE_ON ? { starPowerRules: 'walk-v1' as const, repeatRules: 'rotate-v1' as const, nightRules: 'night-v1' as const } : {}),
+    ...(def.drafts && !oldDraft && STYLE_ON ? { starPowerRules: 'walk-v1' as const, repeatRules: 'rotate-v1' as const, nightRules: 'night-v1' as const, townRules: 'tastes-v1' as const } : {}),
   };
 }
 
@@ -2391,8 +2410,8 @@ function newGame(seed: number, drafted?: Drafted, inherit?: RunRules, started?: 
     try {
       const def = scenarioDef(setup.scenarioId) ?? ROAD;
       if (testId === null) { if (def === PROMOTION) { promoId = newPromotionId(); usePromotion(promoId); } else useStory(); }
-      const { economy, style, premises, presence, townMemory, styleFit, settledMemory, moves, halls, admission, finishes, feuds, promos, promoEnds, starPowerRules, repeatRules, nightRules } = inherit ?? openingRules(def);
-      const { world, scenario, drafted } = def.start(seed, C, drafted0 ? { drafted: drafted0 } : undefined, { ...(economy ? { economy } : {}), ...(def === ROAD && OPENING_DEV !== null ? { opening: OPENING_DEV } : {}), ...(def === PROMOTION ? { career: earnedFeatures(winsNow()) } : {}), tvOffers: true, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}), ...(styleFit ? { styleFit } : {}), ...(settledMemory ? { settledMemory } : {}), ...(moves ? { moves } : {}), ...(halls ? { halls } : {}), ...(admission ? { admission } : {}), ...(finishes ? { finishes } : {}), ...(feuds ? { feuds } : {}), ...(promos ? { promos } : {}), ...(promoEnds ? { promoEnds } : {}), ...(starPowerRules ? { starPowerRules } : {}), ...(repeatRules ? { repeatRules } : {}), ...(nightRules ? { nightRules } : {}) });
+      const { economy, style, premises, presence, townMemory, styleFit, settledMemory, moves, halls, admission, finishes, feuds, promos, promoEnds, starPowerRules, repeatRules, nightRules, townRules } = inherit ?? openingRules(def);
+      const { world, scenario, drafted } = def.start(seed, C, drafted0 ? { drafted: drafted0 } : undefined, { ...(economy ? { economy } : {}), ...(def === ROAD && OPENING_DEV !== null ? { opening: OPENING_DEV } : {}), ...(def === PROMOTION ? { career: earnedFeatures(winsNow()) } : {}), tvOffers: true, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}), ...(styleFit ? { styleFit } : {}), ...(settledMemory ? { settledMemory } : {}), ...(moves ? { moves } : {}), ...(halls ? { halls } : {}), ...(admission ? { admission } : {}), ...(finishes ? { finishes } : {}), ...(feuds ? { feuds } : {}), ...(promos ? { promos } : {}), ...(promoEnds ? { promoEnds } : {}), ...(starPowerRules ? { starPowerRules } : {}), ...(repeatRules ? { repeatRules } : {}), ...(nightRules ? { nightRules } : {}), ...(townRules ? { townRules } : {}) });
       // The game being replaced is kept as a backup first; if it can't be, nothing is replaced (Codex, I141).
       const old = promoId ? null : readAuto();
       const kept = old ? backUp(old, heldBackups) : null;
@@ -2498,6 +2517,8 @@ function settleOffice(): void {
 function afterChange(): void {
   pendingRoster = null;
   if (!game) return;
+  // The booker leaves the wrestlers in the owner's own plans alone (I418), so a plan pinned or dropped reaches him here.
+  if (game.world.townRules && !cardsInHand()) workOn(winOverNow(game.world).town);
   step = stepScripted(game.world, game.answers);
   settleOffice();
   if (step.kind === 'decision') {
@@ -3051,7 +3072,7 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekR
   delete g.planPick;
   // The decisions that played this week, so the run can be rebuilt on a later version (D132 K1), with the plan the
   // owner chose that week (the 0.58.0 review), so a rebuild restores it.
-  g.log = [...(g.log ?? []), { week: g.world.week + 1, answers: structuredClone(used) as WeekAnswers, ...pinsChanged(g), ...(pick ? { pick: { plan: pick.plan, ...(pick.set ? { set: true as const } : {}) } } : {}) }];
+  g.log = [...(g.log ?? []), { week: g.world.week + 1, answers: structuredClone(used) as WeekAnswers, ...pinsChanged(g), ...winOverChanged(g), ...(pick ? { pick: { plan: pick.plan, ...(pick.set ? { set: true as const } : {}) } } : {}) }];
   // Whatever way the first week was played (even delegated from the price step), the guide moves on to its result (Codex, I141).
   // Its result is the first week's: a later week played (Play ahead, the Office's Delegate) ends the guide (the 0.64.0
   // playtest: it lingered to the Classic unless dismissed).
@@ -3140,6 +3161,13 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekR
   printedFiles(g);
   // A plan the deal signed this week rules out is no longer the owner's (the 0.58.0 review: a deal taken by hand).
   if (g.bidsAdvice && level() === 'easy' && officeAdvice()?.adv.why.kind === 'deal') delete g.bidsAdvice;
+  if (g.world.townRules) {
+    // A town named with that week's card already in hand starts now (I418).
+    const next = g.winOverNext;
+    delete g.winOverNext;
+    if (!rebuilding) workOn(next ? next.town : winOverNow(g.world).town);
+    g.townBooks = recordTowns(g.townBooks, result.summary.towns);
+  }
   // The record book's facts at the same post-week checkpoint (D162): the roster's Star Power, and the run's weeks.
   g.stars = sampleStars(g.stars, result.world, result.world.week);
   if (g.run) g.run = runWeek(g.run, rep.week);
@@ -6362,6 +6390,58 @@ function setRoute(id: string, route: FeudRoute): void {
   s.beats = { ...Object.fromEntries(Object.entries(s.beats).filter(([k]) => Number(k) < from)), ...defaultBeats(s.who[0], s.who[1], from, s.end, route) };
   focusAfter = `feud-route-${s.who[0]}-${s.who[1]}-${route}`;
   afterScriptChange();
+}
+/** Set the town the booker is winning over (I418), or nobody, with the wrestlers in the owner's plans and storylines, whom he leaves alone. */
+function workOn(town: string | null): void {
+  const g = game!, keep = town === null ? [] : [...new Set([...activePlans(g.plans ?? [], g.world.week + 1).flatMap((p) => p.who), ...(g.scripts ?? []).filter(scriptActive).flatMap((s) => s.who)])].sort();
+  if (JSON.stringify(winOverNow(g.world)) !== JSON.stringify({ town, ...(keep.length ? { keep } : {}) })) g.world = nameTown(g.world, town, keep);
+}
+/** Whether this week's cards are already the owner's work: approved, called, being built or changed. A town named now waits for next week. */
+function cardsInHand(): boolean {
+  const g = game!, wk = g.world.week + 1;
+  if (g.answers.cards || g.called?.week === wk || heldCards?.week === wk) return true;
+  if (builds.week === wk && (touched(builds.loop) || touched(builds.big) || builds.promos)) return true;
+  if (step?.kind !== 'decision' || step.decision.kind !== 'cards') return false;
+  // A call with a pick already made on it counts, though it isn't locked.
+  const d = step.decision, calling = builds.week !== wk ? null : builds.big?.call ? 'big' : builds.loop?.call ? 'loop' : null;
+  const main = calling ? baseCardOf(d, calling).matches.at(-1) : undefined, slot = calling ? builds[calling]!.slots[0] : null;
+  return !!pendingEdit() || (!!main && !!slot && JSON.stringify(slot) !== JSON.stringify(callSlot(main, planOf(main))));
+}
+/** The town the player last named, whether he starts on it this week or next. */
+const namedTown = (): string | null => (game!.winOverNext ? game!.winOverNext.town : winOverNow(game!.world).town);
+/** Whether a town may be named yet at this level. */
+const canName = (t: Town): boolean => mayName(level(), townNights(t.id).length);
+/** Name a town for the booker to win over, or nobody (I418): his cards for this week are proposed again while they're untouched, else he starts next week. */
+function nameToWin(town: string | null): void {
+  const g = game;
+  if (!g?.world.townRules || (town !== null && !g.world.towns.some((t) => t.id === town && canName(t)))) return;
+  winOverOpen = false;
+  if (cardsInHand()) {
+    if (winOverNow(g.world).town === town) delete g.winOverNext; else g.winOverNext = { town };
+  } else {
+    delete g.winOverNext;
+    if (winOverNow(g.world).town !== town) {
+      workOn(town);
+      if (step?.kind === 'decision' && step.decision.kind === 'cards') {
+        // Nothing on them is the player's, so the call opens again on his new main event; the page stays where it was.
+        const v = view, at = panel, opener = panelOpener;
+        g.draft = null;
+        for (const which of ['loop', 'big'] as const) if (builds[which]?.call) delete builds[which];
+        afterChange();
+        view = v; panel = at; panelOpener = opener; focusDesk = false;
+      }
+    }
+  }
+  const name = town === null ? null : townNameOf(town);
+  announce(name ? `${Cap(bookerName())} will work on ${name}${g.winOverNext ? ' from next week' : ''}.` : `${Cap(bookerName())} won't favor a town${g.winOverNext ? ' from next week' : ''}.`);
+  save();
+  render();
+}
+/** Whether the list of towns to win over is open on This Week. */
+let winOverOpen = false;
+/** A plan changed: he proposes again around it while he's winning a town over (I418); otherwise his cards stand. */
+function plansChanged(): void {
+  if (winOverNow(game!.world).town !== null) afterScriptChange(); else { save(); render(); }
 }
 /** A script changed: this week's proposal follows it, unless the owner is already editing the cards; the view stays put. */
 function afterScriptChange(note?: string): void {
@@ -11018,7 +11098,7 @@ function pinHeadliner(a: string, b: string): void {
   if (!scriptClash([a, b], start, end)) { g.scripts = (g.scripts ?? []).filter((x) => !x.headliner); addScript(a, b, start, end, true); return; }
   const p: Plan = { id: `headliner-${a}-${b}`, kind: 'end', who: [a, b], until: end, made: now, headliner: true };
   g.plans = [...(g.plans ?? []).filter((x) => x.result || !(x.headliner || (x.who.length === 2 && pairKey(x.who[0]!, x.who[1]!) === pairKey(a, b)))), p];
-  save(); render();
+  plansChanged();
 }
 /** Booked together on the cards as they stand (a match, or a promo one cuts on the other). */
 function bookedTogether(a: string, b: string): boolean | null {
@@ -12282,7 +12362,7 @@ function planDialog(who: string[]): HTMLElement {
     if (feud) g.scripts = (g.scripts ?? []).filter((x) => !scriptActive(x) || pairKey(x.who[0], x.who[1]) !== pairKey(p.who[0]!, p.who[1]!));
     planForm = null;
     dialogFor = null;
-    save(); render();
+    plansChanged();
   };
   return h('div', { class: 'stack plan-dialog' },
     h('h2', { id: 'dialog-title' }, feud ? `${nameOf(who[0]!)} vs ${nameOf(who[1]!)}` : nameOf(who[0]!)),
@@ -12584,6 +12664,7 @@ function playAheadBox(edit: ReturnType<typeof pendingEdit> = null, build?: { fin
         h('select', { id: 'play-target' }, weeks.map((wk) => h('option', { value: wk, selected: wk === nextBig }, label(wk))))),
       h('label', {}, h('input', { type: 'checkbox', id: 'play-pause' }), ' Pause for refusals and broken finishes'),
       h('p', { class: 'note' }, 'The office decides every week until the first decision of the week you pick, with the normal simulation. It stops early if the promotion folds.'),
+      g.world.townRules && g.world.towns.some(canName) ? h('p', { class: 'note', id: 'play-win-over' }, 'Winning over: ', h('b', {}, namedTown() === null ? 'nobody in particular' : townNameOf(namedTown()!)), g.winOverNext ? ', from next week' : '', '.') : null,
       build
         ? h('div', { class: 'row' },
           h('button', { id: 'play-keep', onclick: build.finish((cards) => go((a) => ({ ...a, cards }))()) }, 'Complete my card and play ahead'),
@@ -15400,10 +15481,10 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       const t = townAtIndex(g.world, n.townIndex), card = n.card === 'loop' ? cards.loop : cards.big;
       if (!t || !card || t.smart === undefined || says.has(t.id)) continue;
       const finishes = card.matches.map((m) => m.finish).filter((f) => f !== 'clean'), nights = townNights(t.id).length;
-      const say = crowdHeard(lv, nights) ? crowdSay(t.name, t.smart, finishes) : null;
+      const say = crowdHeard(lv, nights, !!g.world.townRules) ? crowdSay(t.name, t.smart, finishes) : null;
       if (!say) continue;
       says.set(t.id, say);
-      const line = crowdLine({ town: t.name, smart: t.smart, card: cardName(n.card === 'loop' ? 'loop' : 'big'), finishes, cost: -townFinishCost(finishes, dc, t.smart, C), plain: -townFinishCost(finishes, dc, undefined, C) }, lv, nights);
+      const line = crowdLine({ town: t.name, smart: t.smart, ...(t.taste ? { taste: t.taste } : {}), card: cardName(n.card === 'loop' ? 'loop' : 'big'), finishes, cost: -townFinishCost(finishes, dc, t.smart, C), plain: -townFinishCost(finishes, dc, undefined, C) }, lv, nights);
       if (line) figs.set(t.id, h('p', { id: `crowd-${t.id}` }, line));
     }
     if (!says.size) return null;
@@ -15429,10 +15510,10 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       const t = townAtIndex(g.world, n.townIndex);
       if ((n.card === 'loop') !== (which === 'loop') || !t || t.smart === undefined || says.has(t.id)) continue;
       const finishes = card.matches.map((m) => m.finish).filter((f) => f !== 'clean'), nights = townNights(t.id).length;
-      const say = crowdHeard(lv, nights) ? crowdSay(t.name, t.smart, finishes) : null;
+      const say = crowdHeard(lv, nights, !!g.world.townRules) ? crowdSay(t.name, t.smart, finishes) : null;
       if (!say) continue;
       says.set(t.id, say);
-      const line = crowdLine({ town: t.name, smart: t.smart, card: cardName(which), finishes, cost: -townFinishCost(finishes, dc, t.smart, C), plain: -townFinishCost(finishes, dc, undefined, C) }, lv, nights);
+      const line = crowdLine({ town: t.name, smart: t.smart, ...(t.taste ? { taste: t.taste } : {}), card: cardName(which), finishes, cost: -townFinishCost(finishes, dc, t.smart, C), plain: -townFinishCost(finishes, dc, undefined, C) }, lv, nights);
       if (line) figs.push(h('p', { id: `crowd-${t.id}` }, line));
     }
     if (!says.size) return null;
@@ -15496,6 +15577,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
   }
   if (mode === 'call') {
     return h('div', { class: 'stack' },
+      winOverBox(d, latest()),
       premiseDeskBox(d),
       ((r) => r ? h('div', { class: `msg ${r.agreed ? 'ok' : 'warn'}`, id: 'manager-reply' }, r.text) : null)(managerReply()),
       satPlanCard(),
@@ -15504,6 +15586,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
   }
   return h('div', { class: 'stack' },
     weekChoice(),
+    winOverBox(d, latest()),
     premiseDeskBox(d),
     ((r) => r ? h('div', { class: `msg ${r.agreed ? 'ok' : 'warn'}`, id: 'manager-reply' }, r.text) : null)(managerReply()),
     satPlanCard(),
@@ -15515,6 +15598,43 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     (builds.loop || builds.big) && !callShown ? crowdCall() : null,
     shown,
     (builds.loop || builds.big) && !callShown ? plannedEnds() : null);
+}
+
+/**
+ * The town the booker is winning over (I418), beside his note: what he did for it this week, and Change, which lists the
+ * towns. He speaks only of matches still on the card as he booked them. Hidden until some town may be named.
+ */
+function winOverBox(d: CardsDecision, cards: WeekCards): HTMLElement | null {
+  const g = game!, w = g.world;
+  if (!w.townRules || g.demoOpening || !w.towns.some(canName)) return null;
+  const at = w.towns.findIndex((t) => t.id === namedTown()), t = w.towns[at], was = winOverNow(w).town;
+  const says = t?.taste ? winOverWords(d, cards, t, at) : g.winOverNext && was ? `I'll leave ${townNameOf(was)} alone from next week. This week's card is yours.` : null;
+  const pick = (id: string | null, name: string, note: string | null, off = false) => h('button', { class: 'chip', id: `win-over-${id ?? 'nobody'}`, 'aria-pressed': String((t?.id ?? null) === id), disabled: off,
+    onclick: () => { focusAfter = 'win-over-change'; nameToWin(id); } }, h('span', {}, name), note ? h('small', {}, note) : null);
+  return h('section', { class: 'style-call win-over', id: 'win-over-note', 'aria-label': 'The town to win over' },
+    h('div', { class: 'row' }, h('span', { class: 'label' }, 'Winning over'), t ? h('button', { class: 'link', id: 'win-over-town', onclick: () => openWorldCard({ kind: 'venue', townId: t.id, back: 'win-over-town' }) }, t.name) : h('b', { id: 'win-over-town' }, 'Nobody in particular'),
+      h('button', { class: 'link', id: 'win-over-change', 'aria-expanded': String(winOverOpen), 'aria-controls': 'win-over-list', onclick: () => { winOverOpen = !winOverOpen; focusAfter = 'win-over-change'; render(); } }, winOverOpen ? 'Close' : 'Change')),
+    says ? h('p', { class: 'bout-says', id: 'win-over-says' }, h('b', {}, `${Cap(bookerName())}: `), `"${says}"`) : null,
+    winOverOpen ? h('div', { class: 'win-over-list', id: 'win-over-list', role: 'group', 'aria-label': 'Which town?' },
+      w.towns.map((x) => { const shows = townNights(x.id).length; return pick(x.id, x.name, x.taste && canName(x) ? tasteField(x.taste, level(), shows) : `${shows} of ${TASTE_READ_NIGHTS} shows`, !canName(x)); }),
+      pick(null, 'Nobody in particular', null)) : null);
+}
+/** What he says about it this week, or null when nothing he did for the town is left on the card. */
+function winOverWords(d: CardsDecision, cards: WeekCards, t: Town, at: number): string | null {
+  const g = game!, taste = t.taste!, lv = level(), base = { level: lv, town: t.name, taste, name: shortName, upset: null, suits: boutSuits(d.view, taste) };
+  if (g.winOverNext) return winOverLine({ ...base, lean: undefined, bouts: [], nextWeek: true });
+  const nights = weekNights(d.view.calendar), which = nights.filter((n) => n.townIndex === at).at(-1)?.card === 'big' ? 'big' : 'loop';
+  const booked = d.proposal[which]?.matches ?? [], bouts = cards[which]?.matches ?? [];
+  // A match the player has changed, or is changing on the open call, is no longer the one he put on.
+  const slot = builds.week === d.view.calendar.week && builds[which]?.call ? builds[which]!.slots[0] : null;
+  const his = new Set(booked.filter((m, k) => {
+    const now = bouts.find((x) => x.id === m.id), sold = k === booked.length - 1 ? slot : null;
+    return now?.wrestlers.join() === m.wrestlers.join() && now.plannedWinner === m.plannedWinner && (!sold?.wrestlers || (sold.wrestlers.join() === m.wrestlers.join() && (sold.plannedWinner ?? m.plannedWinner) === m.plannedWinner));
+  }).map((m) => m.id));
+  const lean = d.lean && { ...d.lean, bouts: d.lean.bouts.filter((id) => his.has(id)) };
+  if (lean?.did.length && !lean.bouts.length && !lean.did.includes('talk')) return null;
+  const others = nights.filter((n) => (n.card === 'big' ? 'big' : 'loop') === which).map((n) => townAtIndex(g.world, n.townIndex)).filter((x): x is Town & { taste: TownTaste } => !!x?.taste && x.id !== t.id && tasteKnown(lv, townNights(x.id).length));
+  return winOverLine({ ...base, lean, bouts, upset: lean ? upsetTown(others, leaningFor(taste), lean.did) : null, ...(lean?.short ? { have: kindCount(d.view, taste, lean.short) } : {}) });
 }
 
 /** A wrestler's name that opens his file (D119 item 11). */
@@ -15907,10 +16027,32 @@ function circuitCard(): HTMLElement {
       return h('li', { class: 'wc-stop', id: `circuit-${t.id}` },
         h('span', { class: 'wc-town' }, townPrefix(t.name, venueOf(t.id, t.name).name), venueLink(t.id, t.name, `circuit-${t.id}-venue`),
           h('small', { class: 'wc-day' }, b.stop || NIGHTS_OF[n.day] || n.day),
-          w.style ? h('small', {}, 'Crowd · ', h('span', { id: `circuit-${t.id}-crowd` }, crowdField(t.smart, level(), visits.length))) : null),
+          t.taste ? ((says) => (says ? h('small', { id: `circuit-${t.id}-taste` }, says) : null))(tasteField(t.taste, level(), visits.length))
+            : w.style ? h('small', {}, 'Crowd · ', h('span', { id: `circuit-${t.id}-crowd` }, crowdField(t.smart, level(), visits.length))) : null),
         h('span', { class: 'wc-seats num' }, `${t.capacity.toLocaleString('en-US')} seats`,
           h('small', {}, last ? `last: ${last.n.attendance.toLocaleString('en-US')}, ${nightLabel(last.week, last.n.day as Weekday)}` : 'no shows yet')));
     }))));
+}
+/**
+ * How a town feels about you (I418): a word for it and where it's going, what it loves and hates once that's known, what
+ * winning it over would bring, and the button that sets the booker on it. Only in a career that dealt its towns tastes.
+ */
+function townFeeling(t: Town, nights: ReturnType<typeof townNights>): HTMLElement | null {
+  const g = game!;
+  if (!t.taste || !g.world.townRules) return null;
+  const lv = level(), shows = nights.length, may = mayName(lv, shows), named = namedTown() === t.id, over = g.world.status === 'folded' || !!g.verdict;
+  const road = nights.filter((x) => x.n.kind === 'loop').slice(0, 4), usual = road.length ? road.reduce((a, x) => a + x.n.attendance, 0) / road.length : null;
+  const more = usual === null ? 0 : moreSeats(t, usual, C), home = g.world.towns[0]?.id === t.id;
+  const says = (line: string, pid: string) => h('p', { class: 'bout-says', id: pid }, h('b', {}, `${Cap(bookerName())}: `), `"${line}"`);
+  return wcSec('venue-town', 'The town',
+    h('p', { class: 'wc-known', id: 'venue-mood' }, moodLine(t.popularity, g.townBooks?.[t.id]?.recent ?? [])),
+    tasteKnown(lv, shows) ? h('p', { id: 'venue-taste' }, tasteSentence(t.taste)) : null,
+    t.popularity >= TOWN_HOT ? null
+      : home ? h('p', { class: 'tf-note', id: 'venue-more' }, 'Mondays here are nearly full already. Win them over and it pays on Saturdays: a steadier house, and a higher price.')
+        : more ? h('p', { class: 'tf-note', id: 'venue-more' }, `Win them over and about ${more.toLocaleString('en-US')} more would come out each night.`) : null,
+    over ? null : !may ? says(lv === 'hard' ? 'Four shows there and I can go to work on them.' : 'Four shows there and I\'ll know them.', 'win-over-wait')
+      : [named ? says(g.winOverNext ? `I'll start on ${t.name} next week.` : `I'm working on ${t.name}.`, 'win-over-state') : null,
+        h('button', { class: 'tf-btn', id: 'win-over', onclick: () => { focusAfter = 'win-over'; nameToWin(named ? null : t.id); } }, named ? 'Stop working on them' : 'Win them over')]);
 }
 /** A building's card (D161): the room in pixels, its capacity, nights and next show, then its houses from the record. */
 function venueCard(townId: string): HTMLElement {
@@ -15933,6 +16075,7 @@ function venueCard(townId: string): HTMLElement {
           wcField('Capacity', t.capacity.toLocaleString('en-US'), 'venue-capacity'),
           wcField('Nights', `${usual ? NIGHTS_OF[usual.day] : '—'}${k === 0 ? ', and Saturday for the big shows' : ''}`, 'venue-nights'),
           wcField('Doors', `${v.doors} · bell ${v.bell}`, 'venue-doors')))),
+    townFeeling(t, nights),
     wcSec('venue-room', 'The room', h('p', { class: 'tf-blurb' }, b.passage)),
     b.backstage ? wcSec('venue-backstage', 'Backstage · From the office', h('p', { class: 'tf-blurb' }, b.backstage)) : null,
     wcSec('venue-next', 'Next show here', h('p', { id: 'venue-next-show' }, next ? `${nightLabel(next.week, next.day as Weekday)}: ${next.card}` : 'Nothing booked here before the run ends.')),

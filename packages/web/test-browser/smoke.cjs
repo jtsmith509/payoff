@@ -157,7 +157,7 @@ function shimResults(page) {
   // where it reads Finish the card. Either way a presence read through the shim (`page.$`, a wait) can press the week
   // button or switch tabs; a check about Home itself reads with `page.raw`. Home's own copies (hub T6: the big panel's
   // Delegate…, the Ready desk) are found where they are, before anything is pressed.
-  const HOSTED = /^(\.show-head|#confirm-owner|#call\b|#call-|#desk-title|#renewal|#decide-recovery|#take-advice|#recovery|#refusal|#broadcast|#tv-|#step-|\.step-opt|#winner-|#finish-|#minutes-|#stip-|#office-(?!change-tab)|#change-office|#change-decision|#price|#sat-|#hire|#talent-summary|#open-talent|#raise-office|#budget|#owner-|#underpaid|#delegate|#accept-rest|#keep-delegate|#complete-delegate|#play-|#counter-|#deal-|#lock-why|#plan-|#plans-strip|#manager-reply|#premise|#payroll|#visitor|#bids|#commission|#event-budget|#booker-|#cards-fault|#pilot|#station|#deck|#guide-coach|#steps-|\.bar|#action-bar|#desk)/;
+  const HOSTED = /^(\.show-head|#confirm-owner|#win-over-(?!wait|state)|#call\b|#call-|#desk-title|#renewal|#decide-recovery|#take-advice|#recovery|#refusal|#broadcast|#tv-|#step-|\.step-opt|#winner-|#finish-|#minutes-|#stip-|#office-(?!change-tab)|#change-office|#change-decision|#price|#sat-|#hire|#talent-summary|#open-talent|#raise-office|#budget|#owner-|#underpaid|#delegate|#accept-rest|#keep-delegate|#complete-delegate|#play-|#counter-|#deal-|#lock-why|#plan-|#plans-strip|#manager-reply|#premise|#payroll|#visitor|#bids|#commission|#event-budget|#booker-|#cards-fault|#pilot|#station|#deck|#guide-coach|#steps-|\.bar|#action-bar|#desk)/;
   const CARDED = /^(#view-bill|#show-bill|#style-call|\.attraction-line|#week-choice|\.sb-|#event-poster|\[id\^="loop-"\]|\[id\^="big-"\]|#loop-|#big-|#week-choice|#approve-cards|#reset-cards|#cards-|#revise-cards|#book-main|#build-|#bout-|#lock-bout|#complete-card|#suggest-bout|#slot-|#card-tab-|#card-status|#use-proposal|#choose-another|#pick-wrestlers|#match-|#quick-book|#back-to-call|#order-|#feud-call|#feud-continue|#feud-end|#promo|#seg-|\.lineup|\.slots|\.bout|#export-|#crowd|#planned|#keep-going|#sat-plan|#book-pair|#minutes|#bout)/;
   // This week's own panels are Home's (the headliner, the belt, the goals): a check using one from another tab goes Home,
   // and there (hub T6) opens them from the big date's tile, the headliner's row (copy deck §2: the row replaces the date's
@@ -1124,16 +1124,40 @@ async function walkRoster(page) {
   await page.click('#talent-tab-roster');
   await page.raw.waitForSelector('#roster-board');
 }
-async function scratchRun(page, { guide = false } = {}) {
+async function scratchRun(page, { guide = false, seed, level } = {}) {
   await page.click('#new-game');
   await page.click('#scenario-promotion-1952');
-  if (guide) { await page.click('#advanced summary'); await page.check('#guide-on'); }
+  if (level) await page.click(`label[for="difficulty-${level}"]`);
+  if (guide || seed !== undefined) await page.click('#advanced summary');
+  if (guide) await page.check('#guide-on');
+  if (seed !== undefined) await page.fill('#seed', String(seed));
   await page.click('#start-scenario, #start-promotion');
   await page.waitForSelector('#draft-start', { timeout: 60000 });
   await page.click('#draft-start');
   await page.waitForSelector('#confirm-owner', { timeout: 60000 });
   if (await page.$('#intro-close')) await page.click('#intro-close');
 }
+/** Towns with tastes (I418), checks 850 to 879: each career deals its five towns a love and a hate, and the booker can be set on one. */
+const TOWNS = ['T-A', 'T-B', 'T-C', 'T-D', 'T-E'];
+const wordsAt = (page, sel) => page.evaluate((x) => document.querySelector(x)?.textContent.replace(/\s+/g, ' ').trim() ?? null, sel);
+/** A town's page, opened as a player opens it: the crest, the circuit, the hall. Read, then closed. */
+const townPage = async (page, id, act) => {
+  await page.click('#mast-crest');
+  await page.raw.click('#promo-circuit');
+  await page.raw.waitForSelector('#circuit-card');
+  const line = await wordsAt(page, `#circuit-${id}-taste`), old = await page.raw.$(`#circuit-${id}-crowd`);
+  await page.raw.click(`#circuit-${id}-venue`);
+  await page.raw.waitForSelector('#venue-card');
+  const read = { line, old: !!old, mood: await wordsAt(page, '#venue-mood'), taste: await wordsAt(page, '#venue-taste'), more: await wordsAt(page, '#venue-more'), wait: await wordsAt(page, '#win-over-wait'), name: await wordsAt(page, '#win-over') };
+  if (act) await act();
+  await page.raw.click('#dialog-close');
+  await page.waitForFunction(() => !document.querySelector('dialog[open] #venue-card'));
+  return read;
+};
+/** The road card's matches as the save would run them: who, in what order, who wins and how. */
+const roadRows = (page) => page.evaluate(() => [...document.querySelectorAll('#loop-card .bout-row')].map((r) => r.textContent.replace(/\s+/g, ' ').trim()));
+/** Up to the week's cards, with his main event still to call. */
+const townCards = async (page) => { await page.click('#confirm-owner'); await page.waitForSelector('#call-lock, #run-booker, #approve-run', { timeout: 60000 }); };
 async function newRun(page, territory, { guide = false } = {}) {
   await page.click('#new-game');
   // New Game opens on Promotion Mode. These checks choose Road to December.
@@ -29591,6 +29615,140 @@ async function roadSaturday(page) {
     const loaded = await saved(page);
     check(desc.includes('Veteran level') && (await page.textContent('#mast-level')).includes('Veteran level') &&
       (loaded.difficulty ?? 'standard') === 'standard' && loaded.world.week === JSON.parse(old).world.week && !errors.length, 'The older Road save opens at Veteran level');
+    await ctx.close();
+  }
+
+  // 850. On Jobber every town's taste is on its page from the first day; a territory always deals the same five.
+  {
+    const deals = [];
+    for (const seed of [7, 7, 8]) {
+      const { ctx, page, errors } = await fresh(browser);
+      await scratchRun(page, { seed, level: 'easy' });
+      const reads = [];
+      for (const id of TOWNS) reads.push(await townPage(page, id));
+      const ok = reads.every((r) => /^Loves .+\. Hates .+\.$/.test(r.taste ?? '') && r.line === r.taste && !r.old && r.name === 'Win them over' && /^(Cold|Cool|Fair|Warm) to you\.$|^Hot on you\.$/.test(r.mood ?? '') && !r.wait);
+      deals.push(reads.map((r) => r.taste).join(' | '));
+      check(ok && /Saturdays/.test(reads[0].more ?? '') && errors.length === 0, `850. Territory ${seed} on Jobber shows what every town loves and hates, on its page and on the circuit (${JSON.stringify(reads)}, ${errors})`);
+      await ctx.close();
+    }
+    check(deals[0] === deals[1] && deals[0] !== deals[2], `850. The same territory deals the same five tastes and another deals others (${deals.join(' // ')})`);
+  }
+
+  // 851. On Veteran a town's taste and the naming wait for the fourth show there; on Champion the taste is never written.
+  for (const level of ['standard', 'hard']) {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 7, level });
+    const tell = /Loves|Hates/, at = [];
+    const read = async () => { const town = await townPage(page, 'T-B'); await townCards(page); const note = await wordsAt(page, '#win-over-note'); return { town, note, shows: (await saved(page)).reports.flatMap((r) => r.nights).filter((n) => n.town === 'Millbrook').length }; };
+    at.push(await read());
+    for (let k = 0; k < 3; k++) { if (k) await townCards(page); await finishWeek(page); }
+    at.push(await read());
+    await finishWeek(page);
+    at.push(await read());
+    if (await page.raw.$('#win-over-change')) await page.raw.click('#win-over-change');
+    const list = await wordsAt(page, '#win-over-list');
+    const [first, third, fourth] = at, hard = level === 'hard';
+    const waiting = hard ? /Four shows there and I can go to work on them\./ : /Four shows there and I'll know them\./;
+    const early = [first, third].every((x) => !x.town.taste && !x.town.name && !x.note && waiting.test(x.town.wait ?? '') && !tell.test(JSON.stringify(x)));
+    const counted = hard ? [first, third, fourth].every((x) => x.town.line === null) : first.town.line === 'Not read yet (0 of 4 nights)' && third.town.line === 'Not read yet (3 of 4 nights)';
+    const late = fourth.town.name === 'Win them over' && !fourth.town.wait && !!fourth.note && (hard ? !tell.test(JSON.stringify([fourth, list])) : /^Loves/.test(fourth.town.taste ?? '') && /Loves/.test(list ?? ''));
+    check(first.shows === 0 && third.shows === 3 && fourth.shows === 4 && early && counted && late && errors.length === 0,
+      `851. ${hard ? 'Champion lets you name a town after four shows there and never says what it loves' : 'Veteran learns a town on the fourth show there, and can name it then'} (${JSON.stringify(at)}, ${list}, ${errors})`);
+    await ctx.close();
+  }
+
+  // 852. Naming a town changes the cards he proposes, says what he did, and shows in Play ahead; nobody in particular puts them back.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 7, level: 'easy' });
+    await townCards(page);
+    const before = { card: await roadRows(page), main: await wordsAt(page, '#call-title ~ .versus'), note: await wordsAt(page, '#win-over-town') };
+    const tried = [];
+    let hit = null;
+    for (const id of TOWNS.slice(1)) {
+      if (!(await page.raw.$('#win-over-list'))) await page.raw.click('#win-over-change');
+      await page.raw.click(`#win-over-${id}`);
+      const says = await wordsAt(page, '#win-over-says'), town = await wordsAt(page, '#win-over-town');
+      const state = await saved(page);
+      tried.push({ id, town, says, named: state.world.promotion.winOver?.town ?? null });
+      if (!hit && !/stays as it was|Sign me/.test(says ?? '')) hit = { id, town, says, main: await wordsAt(page, '#call-title ~ .versus') };
+    }
+    const allNamed = tried.every((x) => x.named === x.id && x.says && x.town);
+    if (hit) { await page.raw.click('#win-over-change'); await page.raw.click(`#win-over-${hit.id}`); }
+    await lineup(page);
+    const leaned = await roadRows(page), locked = await wordsAt(page, '#win-over-says');
+    await page.click('#play-ahead summary');
+    const ahead = await wordsAt(page, '#play-win-over');
+    await page.keyboard.press('Escape');
+    check(before.note === 'Nobody in particular' && allNamed && !!hit && ahead === `Winning over: ${hit.town}.` && locked === hit.says && errors.length === 0,
+      `852. Naming a town sets the booker on it: he says what he did and Play ahead names it (${JSON.stringify({ before: before.note, hit, tried, ahead, locked })}, ${errors})`);
+    await ctx.close();
+    const plain = await fresh(browser);
+    await scratchRun(plain.page, { seed: 7, level: 'easy' });
+    await townCards(plain.page);
+    await plain.page.raw.click('#win-over-change');
+    await plain.page.raw.click(`#win-over-${hit?.id ?? 'T-B'}`);
+    await plain.page.raw.click('#win-over-change');
+    await plain.page.raw.click('#win-over-nobody');
+    const back = { main: await wordsAt(plain.page, '#call-title ~ .versus'), note: await wordsAt(plain.page, '#win-over-town'), says: await wordsAt(plain.page, '#win-over-says') };
+    await lineup(plain.page);
+    const his = await roadRows(plain.page);
+    check(back.main === before.main && back.note === 'Nobody in particular' && back.says === null && his.length === leaned.length && JSON.stringify(his) !== JSON.stringify(leaned) && !(await saved(plain.page)).world.promotion.winOver && plain.errors.length === 0,
+      `852. His cards change for the town he's named and go back for nobody in particular (${JSON.stringify({ back, main: before.main, his, leaned })}, ${plain.errors})`);
+    await plain.ctx.close();
+  }
+
+  // 853. A town named with work already on this week's cards leaves them alone, and he starts the next week.
+  for (const how of ['build', 'call']) {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 7, level: 'easy' });
+    await townCards(page);
+    if (how === 'build') {
+      await buildLoop(page);
+      await page.click('#suggest-bout');
+      await page.click('#lock-bout');
+    } else await takeCall(page);
+    const mine = await saved(page), name = () => page.raw.click('#win-over');
+    await townPage(page, 'T-B', name);
+    await page.waitForSelector('#win-over-says');
+    const says = await wordsAt(page, '#win-over-says'), town = await wordsAt(page, '#win-over-town'), after = await saved(page);
+    const kept = JSON.stringify([after.draft, after.builds, after.called, after.world.promotion.winOver ?? null]) === JSON.stringify([mine.draft, mine.builds, mine.called, null]);
+    if (how === 'build') { await page.click('#complete-card'); await page.waitForSelector('#approve-run', { timeout: 60000 }); }
+    await finishWeek(page);
+    const next = await saved(page);
+    check(kept && town === 'Millbrook' && /I'll start on Millbrook next week\. This week's card is yours\./.test(says ?? '') && after.winOverNext?.town === 'T-B' && next.world.promotion.winOver?.town === 'T-B' && next.winOverNext === undefined && errors.length === 0,
+      `853. A town named with ${how === 'build' ? 'a match locked in the builder' : 'the main event called'} waits for next week and the card stands (${JSON.stringify({ kept, town, says, next: after.winOverNext, then: next.world.promotion.winOver })}, ${errors})`);
+    await ctx.close();
+  }
+
+  // 854. Name a town, play, change it, play, clear it, play: a reload keeps it all, and a rebuild from the log runs the same weeks.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 7, level: 'easy' });
+    for (const id of ['T-B', 'T-C', 'nobody', 'T-D']) {
+      await townCards(page);
+      await page.raw.click('#win-over-change');
+      await page.raw.click(`#win-over-${id}`);
+      if (id !== 'T-D') await finishWeek(page);
+    }
+    const facts = (s) => JSON.stringify({ week: s.world.week, towns: s.world.towns, over: s.world.promotion.winOver ?? null, log: s.log.map((e) => e.winOver ?? null), cards: s.log.map((e) => e.answers.cards), books: s.townBooks,
+      nights: s.reports.map((r) => r.nights.map((n) => [n.town, n.attendance, n.matches.map((m) => [m.a, m.b, m.winner])])) });
+    const before = await saved(page), named = before.log.map((e) => (e.winOver ? e.winOver.town : '-'));
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#win-over-note', { timeout: 60000 });
+    const again = facts(await saved(page)) === facts(before) && (await wordsAt(page, '#win-over-town')) === 'Cedar Falls';
+    await page.evaluate((text) => {
+      for (const x of Object.keys(localStorage)) if (x === 'payoff-last' || x.startsWith('payoff-promo-')) localStorage.removeItem(x);
+      localStorage.setItem('payoff-road-to-december', text);
+    }, JSON.stringify({ ...before, engine: '0.16.0', world: { ...before.world, identity: { ...before.world.identity, constantsHash: 'older' } } }));
+    await page.reload();
+    await page.click('#load-game');
+    await page.click('#load-auto');
+    await page.waitForSelector('#win-over-note', { timeout: 120000 });
+    const rebuilt = await saved(page);
+    check(named.join() === 'T-B,T-C,' && before.world.promotion.winOver?.town === 'T-D' && again && rebuilt.engine === before.engine && facts(rebuilt) === facts(before) && errors.length === 0,
+      `854. A town named, changed and cleared survives a reload and a rebuild from the log, week for week (${JSON.stringify({ named, again, engine: rebuilt.engine, same: facts(rebuilt) === facts(before) })}, ${errors})`);
     await ctx.close();
   }
 
