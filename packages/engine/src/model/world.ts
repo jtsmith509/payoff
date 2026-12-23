@@ -52,6 +52,7 @@ export interface World {
    * maps stay small (copying a large object every week dominated the tick) [override O75].
    */
   readonly pastProspects: readonly PastProspect[];
+  readonly outside?: import('../sim/market').OutsideMarket;
   /** Unsigned prospects available to sign (spec §9; arrivals from step 10). */
   readonly talentPool: readonly PoolEntry[];
   /** Persistent estimate errors per (observer, target, attribute) (spec §1.6). */

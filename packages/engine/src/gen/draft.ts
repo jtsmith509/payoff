@@ -1,3 +1,4 @@
+import { openingCast } from '../sim/market';
 import { draftFaces } from './faces';
 import { marketFactor, payrollOf, sumPoints, tradeTerms, withEconomy, worthOf, type OpeningTerms } from '../econ/payroll';
 import { withFinishes } from '../sim/stipulation';
@@ -563,7 +564,8 @@ export function createDraftWorld(pool: DraftPool, picks: readonly string[], c: C
     const faces = draftFaces(pool);
     const wrestlers = Object.freeze(Object.fromEntries(Object.entries(presented.wrestlers).map(([id, w]) =>
       [id, faces[id] ? Object.freeze({ ...w, face: faces[id] }) : w])));
-    return Object.freeze({ ...presented, wrestlers, career: opts.career });
+    const { market, nextSeq } = openingCast(pool, presented.contacts, presented.nextCharacterSeq, c);
+    return Object.freeze({ ...presented, wrestlers, career: opts.career, outside: market, nextCharacterSeq: nextSeq });
   }
   return opts.career ? Object.freeze({ ...presented, career: opts.career }) : presented;
 }
