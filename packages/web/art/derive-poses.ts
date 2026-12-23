@@ -155,7 +155,13 @@ async function bodies() {
     const cast: Record<string, unknown> = {};
     const scene = scenes[view];
     for (const side of ['a', 'b'] as const) for (const build of builds) {
-      if (build === 'giant' && view.startsWith('belt')) continue;
+      // The same giant takes a knee in the title change and the decision.
+      // Give the browser one URL for each of the two drawings.
+      if (build === 'giant' && side === 'b' && (view === 'belt-1' || view === 'belt-2')) {
+        const decision = index[view === 'belt-1' ? 'decisive-1' : 'decisive-2'] as Record<string, unknown>;
+        cast.bgiant = decision.bgiant;
+        continue;
+      }
       const frames = await Promise.all(rows.map(n => wrestler(scene[side], build, n, side)));
       const parts = frames.flatMap(({ panels }, n) => panels.map(({ input, left, top }, i) =>
         ({ input, left: left + i * width / 2, top: top + n * height })));

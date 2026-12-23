@@ -584,7 +584,20 @@ async function checkBodies(browser, kind, missing = false, giants = false) {
     [flashCast('m-light-any-mask-02', 'light'), flashCast('m-heavy-any-mask-03', 'heavy')],
   ];
   await flashSheet(browser, async (_, page) => {
-    const seen = await page.evaluate(async ([pairs, kind]) => {
+    const seen = await page.evaluate(async ([pairs, kind, webkitFallback]) => {
+      // WebKit can round the same translucent painted edge up or down by one
+      // channel value across two canvases. Keep the exact check for the cels.
+      const pixels = async url => {
+        const img = new Image();
+        img.src = url;
+        await img.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = img.width;
+        canvas.height = img.height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+        return ctx.getImageData(0, 0, img.width, img.height).data;
+      };
       const record = [], proto = window.CanvasRenderingContext2D.prototype, draw = proto.drawImage;
       proto.drawImage = function (img, ...args) {
         const f = img.src?.match(/\/finishes\/([^/.]+)\./);
@@ -602,17 +615,26 @@ async function checkBodies(browser, kind, missing = false, giants = false) {
           window.__faces = [];
           const held = await window.__finishSheet.render(input, view);
           if (!played.ok || !held.ok) throw Error('Missing finish');
-          pictures.push({ a, b, view, frames, faces, still: record.splice(0), same: held.url === played.url });
+          const still = record.splice(0);
+          let same = held.url === played.url;
+          if (!same && webkitFallback) {
+            const [left, right] = await Promise.all([pixels(held.url), pixels(played.url)]);
+            same = left.length === right.length && left.every((v, i) => Math.abs(v - right[i]) <= 1);
+          }
+          pictures.push({ a, b, view, frames, faces, still, same });
         }
       } finally { proto.drawImage = draw; }
       return pictures;
-    }, [pairs, kind]);
+    }, [pairs, kind, missing && browser.browserType().name() === 'webkit']);
     const correct = seen.every(({ a, b, view, frames, faces, still, same }) => {
       const moment = view === 'moment', key = 'pose-cast-' + kind + (moment ? '-1-' : '-2-');
       if (!flashPair(faces.slice(-2), a, b)) return false;
       if (missing) return same && faces.length === 2 && frames.every(([f]) => !f.startsWith('pose-'))
         && frames.some(([f]) => f === (moment ? kind + '-1' : kind === 'decisive' ? 'knee-2' : kind + '-2'));
-      const rows = (list, file) => list.filter(([f]) => f === file).map(([, y]) => y).join();
+      const rows = (list, file) => {
+        const name = file.endsWith('b-giant') ? file.replace('cast-belt-', 'cast-decisive-') : file;
+        return list.filter(([f]) => f === name).map(([, y]) => y).join();
+      };
       return same !== moment && faces.length === 6 && frames.at(-1)?.[0] === 'cage'
         && ['ref', 'a-' + a.build, 'b-' + b.build].every(file => rows(frames, key + file) === '0,432,864'
           && rows(still, key + file) === (moment ? '432' : '864'));

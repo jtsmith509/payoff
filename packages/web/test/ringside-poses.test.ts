@@ -201,7 +201,14 @@ describe('interchangeable ink drawings', () => {
           expect(drawings?.map(d => d.head.skin)).toEqual([index.heads[a.head]!.skin, index.heads[b.head]!.skin]);
           expect(drawings?.map(d => d.head.side)).toEqual(['a', 'b']);
           for (const [slot, body] of drawings!.entries()) {
-            expect(body.file).toContain(`pose-cast-${kind}-${i + 1}-${slot ? 'b' : 'a'}-${slot ? b.build : a.build}.`);
+            const source = slot && kind === 'belt' && b.build === 'giant' ? 'decisive' : kind;
+            expect(body.file).toContain(`pose-cast-${source}-${i + 1}-${slot ? 'b' : 'a'}-${slot ? b.build : a.build}.`);
+            const [own, other] = slot ? [b, a] : [a, b];
+            const shouldScale = kind === 'called_off' && other.build === 'giant' && own.build !== 'giant';
+            expect(body.scale).toBe(shouldScale ? .86 : undefined);
+            if (own.build === 'giant') {
+              for (const anchor of body.anchors) expect(anchor[1]! - anchor[2]!).toBeGreaterThan(0);
+            }
             expect(body.anchors).toHaveLength(3);
             expect(body.anchors.every(p => p.length === 4 && p.every(Number.isFinite))).toBe(true);
           }

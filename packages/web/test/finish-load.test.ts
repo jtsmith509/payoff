@@ -156,3 +156,21 @@ it('can play a complete cast with both ink strips while ordinary bodies are stil
   expect(ready?.size).toBe(6);
   await expect(loadFinishImages(p, 'ink/', 'strips/', [view])).resolves.toEqual(ready);
 });
+
+it('holds the complete painting for a late giant and uses the finished drawing on the next visit', async () => {
+  const strips = ['north', 'south'].map(key => ({ file: key + '.webp', fallback: key + '-head.webp' }));
+  const plan = { files: ['painting.webp'], strips };
+  const bodies = strips.map(({ file }, i) => ({
+    file: i ? 'giant.webp' : 'light.webp', anchors: [], trunks: '#234',
+    head: { file, src: { x: 0, y: 0, w: 5, h: 5 }, chin: [2, 4] as [number, number], crown: [2, 0] as [number, number], skin: '#b85' },
+  }));
+  const view = { id: 'decisive-2', steps: [], pose: { scene: 'raise' as const, house: 'hall', layers: ['signal'], bodies } };
+  await loadFinishImages(plan, 'late/', 'faces/');
+  await loadImages(['hall', 'signal', 'light.webp'], 'late/');
+  const pending = loadImages(['giant.webp'], 'late/');
+  const held = readyFinishImages(plan, 'late/', 'faces/', [view]);
+  await pending;
+  const next = readyFinishImages(plan, 'late/', 'faces/', [view]);
+  expect([...held!.keys()].sort()).toEqual(['north.webp', 'painting.webp', 'south.webp']);
+  expect([...next!.keys()].sort()).toEqual(['giant.webp', 'hall', 'light.webp', 'north.webp', 'signal', 'south.webp']);
+});

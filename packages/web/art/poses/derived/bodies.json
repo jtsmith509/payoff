@@ -329,6 +329,29 @@
         ]
       ]
     },
+    "agiant": {
+      "file": "pose-cast-belt-1-a-giant.05ea33e4.webp",
+      "anchors": [
+        [
+          147,
+          88,
+          49,
+          14
+        ],
+        [
+          145,
+          72,
+          49,
+          4
+        ],
+        [
+          141,
+          69,
+          49,
+          0
+        ]
+      ]
+    },
     "bheavy": {
       "file": "pose-cast-belt-1-b-heavy.96bf6f7a.webp",
       "anchors": [
@@ -371,6 +394,29 @@
           559,
           189,
           51,
+          6
+        ]
+      ]
+    },
+    "bgiant": {
+      "file": "pose-cast-decisive-1-b-giant.88c72581.webp",
+      "anchors": [
+        [
+          530,
+          201,
+          49,
+          -18
+        ],
+        [
+          545,
+          171,
+          49,
+          1
+        ],
+        [
+          559,
+          154,
+          49,
           6
         ]
       ]
@@ -424,6 +470,29 @@
         ]
       ]
     },
+    "agiant": {
+      "file": "pose-cast-belt-2-a-giant.d5493cb1.webp",
+      "anchors": [
+        [
+          142,
+          68,
+          49,
+          1
+        ],
+        [
+          140,
+          115,
+          46,
+          -1
+        ],
+        [
+          142,
+          115,
+          46,
+          -6
+        ]
+      ]
+    },
     "bheavy": {
       "file": "pose-cast-belt-2-b-heavy.bede78ad.webp",
       "anchors": [
@@ -467,6 +536,29 @@
           216,
           51,
           -15
+        ]
+      ]
+    },
+    "bgiant": {
+      "file": "pose-cast-decisive-2-b-giant.53131b91.webp",
+      "anchors": [
+        [
+          554,
+          154,
+          49,
+          7
+        ],
+        [
+          542,
+          166,
+          49,
+          -4
+        ],
+        [
+          541,
+          188,
+          49,
+          -17
         ]
       ]
     }
