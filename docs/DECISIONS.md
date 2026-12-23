@@ -5988,6 +5988,13 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 - *Size.* With the draft file (I409), the page goes from 2,894,464 to 2,897,765 bytes, the hosted page from 2,897,359 to 2,900,660. Loop Home starts the car (6,560 bytes) and beam (5,710) alongside the road, 12,270 extra bytes on a fresh visit to that screen. December already uses the 70,588-byte winter base in place of the ordinary road (I405). No extra art loads on the title screen.
 - *Checks.* `portrait-load`, `scene-load`, `flash-plan`, `show-play` and `finish-load` cover waiting, failure, reuse and the opening deadline. Browser checks 720–739 hold files across play and repeat visits, inspect the frames, follow the live canvas and check both Motion settings. Checks 73, 171, 188, 431–433, 502, 504–505, 540–541, 543–544 and 560 now distinguish waiting, optional movement and confirmed failure.
 
+**I436 (2026-12-23). Undo the last change to a card (Version 303, Q39).** Backlog 30, first part. Page only. No engine or save format change.
+
+- Keep ten changes to the current week's road and Saturday cards in one stack. Take a copy before the change, including held locks, unfinished promos, typed lengths and who booked each bout. One fill is one change. After a fill closes the builder the same Undo is on the confirmation.
+- Put the named 44 px control in the flow above the card. Ctrl+Z and Command+Z work on the Card tab outside fields. Return to the restored bout or promo and redraw the warnings and crowd forecast. Forget the stack on reload, a new career or week, and when a different proposal comes back from the Office. Leave the separate suggested finish and signings controls alone.
+
+*Checks.* card-history covers the ten-entry limit, independent copies and the week boundary. Browser 1050 checks locks on both cards, a whole fill, both shortcuts, typing, warnings, crowd and reload on a 320 px screen. 1051 compares ten saved bills while stepping back through edits. 1052 covers a promo and a cleared semi-main, including focus.
+
 **I431 (2026-12-23). Play ahead in WebKit (Version 298).** Q31. Browser checks only. No game or save changes.
 
 - Open Delegate when the requested control belongs to the closed menu. WebKit can give a position to the hidden Play ahead summary. Using that position to decide that the menu was open sent the click to the bar beneath it. A player who opened Delegate could use the existing controls.

@@ -30157,6 +30157,135 @@ async function webkitOffice(browser) {
     await ctx.close();
   }
 
+  // 1050. A fill restores the locked bill in one step. Both cards share one Undo.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 320, height: 844 });
+    await newRun(page, 1);
+    await toFirstBig(page);
+    const raw = page.raw;
+    check(!await raw.$('#card-undo'), 'A new Saturday has nothing to undo');
+    await page.click('#suggest-bout');
+    await callFeud(page);
+    await page.click('#lock-bout');
+    await page.click('#card-tab-loop');
+    await buildLoop(page);
+    await page.click('#suggest-bout');
+    await callFeud(page);
+    const before = await saved(page);
+    const undo = await raw.$('#card-undo');
+    check(!!undo, 'Editing the road card offers Undo with Saturday held');
+    if (undo) {
+      const facts = () => page.evaluate(() => ['#bout-warnings', '#crowd-call', '#why-lock-bout'].map(id => document.querySelector(id)?.textContent));
+      const advice = await facts();
+      await page.fill('#bout-minutes', '60');
+      const edited = await saved(page);
+      await page.evaluate(() => document.querySelector('#bout-minutes').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true, cancelable: true })));
+      check(JSON.stringify((await saved(page)).build) === JSON.stringify(edited.build), 'A field owns its typing shortcut');
+      await page.focus('#bout-title');
+      await page.keyboard.press('Control+z');
+      const restored = await saved(page);
+      check(JSON.stringify(restored.build) === JSON.stringify(before.build) && JSON.stringify(await facts()) === JSON.stringify(advice)
+        && await page.evaluate(() => document.activeElement.id === 'bout-title'), 'Keyboard Undo restores minutes, warnings, crowds and bout focus');
+      await page.click('#lock-bout');
+      const locked = await saved(page);
+      await page.click('#complete-card');
+      check(!!await raw.$('#card-undo'), 'Undo stays available on the receipt when a fill closes the builder');
+      if (!(await raw.$('#card-undo'))) await raw.click('#tab-card');
+      const button = await page.$eval('#card-undo', b => {
+        b.scrollIntoView({ block: 'center' });
+        const r = b.getBoundingClientRect(), bar = document.querySelector('#action-bar')?.getBoundingClientRect();
+        return /filled \d+ bouts?/.test(b.textContent) && r.height >= 44 && r.left >= 0 && r.right <= window.innerWidth && (!bar || r.bottom <= bar.top);
+      });
+      await raw.click('#card-undo');
+      const undone = await saved(page);
+      check(button && locked.build.big.slots[0].locked && locked.build.loop.slots[0].locked
+        && JSON.stringify(undone.build) === JSON.stringify(locked.build) && JSON.stringify(undone.draft) === JSON.stringify(locked.draft)
+        && JSON.stringify(undone.filled) === JSON.stringify(locked.filled), 'On a 320 px phone one tap undoes the whole fill and keeps both locked main events');
+      await raw.click('#card-tab-big');
+      await page.keyboard.press('Meta+z');
+      check(!!await raw.$('#loop-card.builder') && JSON.stringify((await saved(page)).build) === JSON.stringify(before.build),
+        'Command Undo crosses tabs and reopens the changed bout');
+      await page.reload();
+      await continueRun(page);
+      await raw.click('#tab-card');
+      check(!await raw.$('#card-undo') && !errors.length, 'Continue keeps the bookings and starts with empty history');
+    }
+    await ctx.close();
+  }
+
+  // 1051. Keep the last ten live edits, including the typed length before a preset and the pair a replacement displaced.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 1);
+    await toFirstBig(page);
+    const raw = page.raw, earlier = [];
+    await page.setViewportSize({ width: 320, height: 844 });
+    const snapshot = async () => {
+      const { build, draft, filled, called } = await saved(page);
+      return JSON.stringify({ build, draft, filled, called });
+    };
+    const edit = async action => { earlier.push(await snapshot()); await action(); };
+    const pick = selector => edit(() => page.click(selector));
+    const pairs = await page.$$eval('#matchups button[id^="match-"]', bs => bs.filter(b => !b.disabled).map(b => '#' + b.id));
+    await pick(pairs[0]);
+    await pick('#step-winner .step-opt');
+    await pick('#finish-clean');
+    await edit(() => page.fill('#bout-minutes', '26'));
+    if (!(await page.$('#step-stip[open]'))) await page.click('#step-stip > summary');
+    await pick('#stip-falls');
+    await pick('#falls-2-0');
+    await pick('#step-minutes .step-opt:not([disabled])');
+    await page.click('#change-feud');
+    await openList(page);
+    await pick(pairs[1]);
+    await pick('#step-winner .step-opt');
+    await pick('#finish-dirty');
+    const bad = [];
+    for (let i = earlier.length - 1; i >= 0; --i) {
+      if (!await raw.$('#card-undo')) { bad.push('missing ' + i); break; }
+      if (i % 2) await raw.click('#card-undo');
+      else { await page.focus('#bout-title'); await page.keyboard.press('Control+z'); }
+      if (await snapshot() !== earlier[i]) bad.push(i);
+    }
+    check(earlier.length === 10 && !bad.length && !await raw.$('#card-undo') && !errors.length,
+      'All ten edits restore the exact previous bill and leave no eleventh step (' + bad + ')');
+    await ctx.close();
+  }
+
+  // 1052. The running order keeps promos and restores cleared slots, with focus on their rows.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await toCards(page);
+    const raw = page.raw;
+    const bill = async () => {
+      const { draft, build } = await saved(page);
+      return JSON.stringify({ draft, build });
+    };
+    const original = await bill();
+    await page.click('#loop-add-promo');
+    const blank = await bill();
+    await page.click('#promo-step-1 .step-opt:not([disabled])');
+    await raw.click('#card-undo');
+    check(await bill() === blank && await page.evaluate(() => document.activeElement.classList.contains('promo-words')),
+      'An undone speaker leaves the same empty promo in place, with focus on its row');
+    await raw.click('#card-undo');
+    check(await bill() === original && await page.evaluate(() => document.activeElement.id === 'loop-add-promo'),
+      'Undo removes just the new promo and returns to Add a promo');
+    await buildLoop(page);
+    await page.click('#suggest-bout');
+    await callFeud(page);
+    await page.click('#lock-bout');
+    await page.click('#suggest-bout');
+    await page.click('#slot-0-edit');
+    const both = await bill();
+    await page.click('#slot-1-clear');
+    await raw.click('#card-undo');
+    check(await bill() === both && await page.evaluate(() => document.activeElement.id === 'slot-1') && !errors.length,
+      'Undo brings the cleared semi-main back to its own place with focus');
+    await ctx.close();
+  }
+
   // 1010. Q32. One length warning, next to the disabled lock. Correcting the number clears it immediately.
   {
     const { ctx, page, errors } = await fresh(browser);
