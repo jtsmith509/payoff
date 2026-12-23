@@ -12213,7 +12213,7 @@ async function webkitOffice(browser) {
     check(sameSide.length === 1 && / books it anyway: it's a running feud, and he keeps feuds on the card\.$/.test(sameSide[0])
       // I453. The town gets a warning. His reason runs once in the adjacent call.
       && /Millbrook/.test(got.say) && !/had enough|keeping it anyway/.test(got.say) && got.why.includes(stanWins)
-      && !!other && !!stans && mine.est.includes(`star power to ${other.text}`) && !/keeping it anyway/.test(mine.say) && (mine.why === '' || mine.why.includes(other.text)) && !mine.why.includes(`${stans.text} wins`)
+      && !!other && !!stans && mine.est.includes(`star power to ${other.text}`) && !/keeping it anyway|holler|booing|doing it anyway|worth it|sore for a week|regardless|hear about it|answer for it|live with it/.test(mine.say) && (mine.why === '' || mine.why.includes(other.text)) && !mine.why.includes(`${stans.text} wins`)
       && errors.length === 0,
       `Stan's warning and crowd note give his reason for keeping his own call; with the other winner and a clean finish picked, the reason and the note follow the pick (${JSON.stringify({ ...got, opts, mine, errors })})`);
   }
@@ -32244,8 +32244,20 @@ async function webkitOffice(browser) {
         })));
     }
     check(last.attendance === last.capacity && /Port Quinlan/.test(said) && /Millbrook and Lone Pine/.test(said) &&
-      !/had enough|keeping it anyway|Tully/.test(said) && /Bob Tully/.test(why) && fits.every(Boolean) && !errors.length,
+      said.endsWith(`That's five nights and one match. I'll live with it."`) && !/had enough|keeping it anyway|Tully/.test(said) && /Bob Tully/.test(why) && fits.every(Boolean) && !errors.length,
       '1231. One warning for two towns, one reason for the call and no complaint about last week’s sellout on phones (' + JSON.stringify({ said, why, fits, errors }) + ')');
+    await takeCall(page);
+    await page.raw.click('#tab-card');
+    await page.raw.waitForSelector('#loop-card');
+    const full = await page.textContent('#booker-crowds');
+    await buildLoop(page);
+    await page.waitForSelector('#mu-book');
+    await page.click('#mu-book');
+    await page.waitForSelector('#step-winner');
+    const reasons = await page.$$eval('.idea-why', els => els.map(el => el.textContent));
+    check(full.includes(said.slice(0, -1) + ' Bob Tully takes it dirty.') &&
+      reasons.includes("Tully takes it dirty. I've seen The Phantom Terror get away twice.") && !errors.length,
+      '1231. The full card answers the objection and booking the Matchups pick keeps the same reason (' + JSON.stringify({ full, reasons, errors }) + ')');
     await ctx.close();
   }
 

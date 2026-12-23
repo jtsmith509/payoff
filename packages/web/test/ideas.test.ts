@@ -64,7 +64,7 @@ describe('the reasons that name both wrestlers (the women\'s division)', () => {
     expect(reason(why({ code: 'build_turn', escapes: 2 }), 'dirty')).toBe('Sid Tully got away twice. The Midnight Condor wins dirty.');
     expect(reason(why({ code: 'build_turn', escapes: 1 }), 'dirty')).toBe('The Midnight Condor wins dirty. Give Sid Tully something to answer.');
     expect(reason(why({ code: 'over_better' }))).toBe('I see more in The Midnight Condor. The Midnight Condor wins clean.');
-    expect(reason(why({ code: 'over_again' }))).toBe('The Midnight Condor beat Sid Tully last week. Do it again clean.');
+    expect(reason(why({ code: 'over_again' }))).toBe('The Midnight Condor beat Sid Tully last week. The Midnight Condor wins clean again.');
   });
 });
 
@@ -171,4 +171,24 @@ it('also rests a whole-card recommendation that neither bare-pair idea covers', 
     expect(new Set(lines).size).toBe(9);
     expect(lines.every(line => finish === 'draw' ? /draw/i.test(line) : line.includes(name('a')))).toBe(true);
   }
+});
+
+it('speaks every booking aloud without hanging a finish off a noun', () => {
+  const codes: IdeaWhy['code'][] = ['build_turn', 'build_momentum', 'build_steal', 'over_rematch', 'over_again',
+    'over_better', 'over_protected', 'over_upset', 'settle_best', 'settle_upset', 'settle_payback', 'build_protect',
+    'draw_rematch', 'falls_main', 'falls_sweep', 'stip_blowoff'];
+  const cases = [...codes.map(code => why({ code })), ...([{ manager: true }, { business: true }, { hold: true }, { escapes: 2 }] as const)
+    .map(flags => why({ code: 'build_turn', ...flags }))];
+  const lines: string[] = [];
+  for (const w of cases) for (const finish of ['clean', 'dirty', 'dq'] as const) {
+    for (let slot = 0; slot < 9; slot++) {
+      lines.push(ideaReason(w, finish, id => id === 'a' ? 'Tully' : 'Oakes', () => HE, 'standard', 0, slot));
+    }
+  }
+  for (const finish of ['clean', 'dirty', 'dq'] as const) for (let week = 0; week < 9; week++) {
+    lines.push(markedAdvice({ winner: 'x', finish }, [], name, () => HE, 'easy', false, undefined, 0, week).reason);
+  }
+  console.log(lines.join('\n'));
+  expect(lines.filter(s => /  |\b[WLFHPNV]\b|[@{}]|\b(another|one|return|nod|decision|a win|the win) (clean|dirty)\b|another by DQ/.test(s))).toEqual([]);
+  expect(lines).toContain('One win could be luck. Tully wins dirty.');
 });

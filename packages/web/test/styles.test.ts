@@ -81,3 +81,19 @@ it('never repeats a town warning inside eight weeks', () => {
     for (let i = 0; i < 10; i++) expect(new Set(lines.slice(i, i + 9)).size).toBe(9);
   }
 });
+
+it('answers an objection only for the booker’s own disputed finish and counts actual road stops', async () => {
+  const { crowdReply } = await import('../src/styles');
+  const replies = new Set<string>();
+  for (let week = 1; week <= 9; week++) {
+    for (const f of ['dirty', 'dq', 'draw'] as const) {
+      replies.add(crowdReply(8, week, f, true, true, 5));
+      expect(crowdReply(8, week, f, true, false, 5)).toBe('');
+      expect(crowdReply(8, week, f, false, true, 5)).toBe('');
+    }
+    expect(crowdReply(8, week, 'clean', true, true, 5)).toBe('');
+  }
+  expect(replies.size).toBe(9);
+  expect(replies.has("That's five nights and one match. I'll live with it.")).toBe(true);
+  for (const stops of [0, 1, 4]) expect(crowdReply(7, 1, 'dirty', true, true, stops)).toBe("I'll live with it.");
+});

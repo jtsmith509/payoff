@@ -113,7 +113,7 @@ import { featureRows, FEATURE_FOOTER } from './feature-list';
 import { awardRun, earnedFeatures, settleLoad, grantWin, progressFile, readWins, storyGate, stripStamp, type PlayerRecord, type Win } from './wins';
 import { verdictBand } from './verdict-band';
 import { amount, beltHeading, cashCell, championHeading, moneyResult, points, resultMargin, tourHeadliner, tourResult, tvHeading } from './ending-copy';
-import { FEATURE_ORDER, FEATURE_WORDS, ROSTER_ORDER, ROSTER_WORDS, TASTE_READ_NIGHTS, crowdField, crowdHeard, crowdLine, crowdSay, posterSlogan, styleDrawText, styleLabel, styleSentence, type StyleWords } from './styles';
+import { FEATURE_ORDER, FEATURE_WORDS, ROSTER_ORDER, ROSTER_WORDS, TASTE_READ_NIGHTS, crowdField, crowdHeard, crowdLine, crowdReply, crowdSay, tasteOf, posterSlogan, styleDrawText, styleLabel, styleSentence, type StyleWords } from './styles';
 import { cardFrontSvg, championCard, guestCard, nextCard, openingSeries, seriesInk, sponsorLine, CARD_CREAM, type CardNight, type CardSubject, type PictureCard } from './cards';
 import { admission, billChanges, billFromReport, billOf, type BillBout, type BillChange, type BillSource, type ShowBill, venueOf } from './bill';
 import { allowanceLine, refundLine, roomLine, roomToHire, shownAllowance } from './allowance-copy';
@@ -14085,7 +14085,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         ...warnNodes(cardWarnings(which, warnMain).get(cardOf(which).matches.length - 1)),
         ((cr) => (cr ? h('div', { class: 'style-call crowd-call', id: 'crowd-call' },
           h('p', { class: 'bout-says', id: 'booker-crowds' }, h('b', {}, `${Cap(bookerName())}: `), `"${cr.at !== main.id ? 'On the rest of the bill, here’s what I hear. ' + cr.town : cr.town}"`),
-          cr.figs.length ? detailsBox('crowd-details', 'Crowd forecast', cr.figs) : null) : null))(cardCrowds(which, changed ? mainNow : undefined)),
+          cr.figs.length ? detailsBox('crowd-details', 'Crowd forecast', cr.figs) : null) : null))(cardCrowds(which, changed || planned || !marked ? mainNow : undefined, true)),
         marked && advice.reason ? h('p', { class: 'note booker-why', id: 'call-why' },
           h('b', {}, planned ? 'Your plan. ' : bookerShort(bookerName()) + '’s call. '), advice.reason) : null,
         est.length ? h('p', { class: 'note num', id: 'call-estimate' }, est.join(' · ')) : null,
@@ -14336,17 +14336,21 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
    * The crowds' notes on a card; `mainNow` is the owner's main event as the call stands on screen, before it's locked, when
    * it differs from his (BACKLOG 95). His reason for keeping a finish is then said of his own bouts only.
    */
-  const cardCrowds = (which: 'loop' | 'big', mainNow?: MatchBooking): { say: string; town: string; at: string | null; figs: HTMLElement[] } | null => {
+  const cardCrowds = (which: 'loop' | 'big', mainNow?: MatchBooking, call = false): { say: string; town: string; at: string | null; figs: HTMLElement[] } | null => {
     const g = game!;
     if (!g.world.style) return null;
     const card = ((c) => (mainNow ? { ...c, matches: [...c.matches.slice(0, -1), mainNow] } : c))(cardOf(which)), dc = g.world.promotion?.staff.announcer.grades.damageControl ?? 50, lv = level();
     const says = new Map<string, string>(), figs: HTMLElement[] = [];
-    for (const n of weekNights(d.view.calendar)) {
+    let objection = false;
+    const route = weekNights(d.view.calendar).filter(n => (n.card === 'loop') === (which === 'loop'));
+    for (const n of route) {
       const t = townAtIndex(g.world, n.townIndex);
-      if ((n.card === 'loop') !== (which === 'loop') || !t || t.smart === undefined || says.has(t.id)) continue;
+      if (!t || t.smart === undefined || says.has(t.id)) continue;
       const finishes = card.matches.map((m) => m.finish).filter((f) => f !== 'clean'), past = houses(t.id), nights = past.length;
       const say = crowdHeard(lv, nights, !!g.world.townRules) ? crowdSay('{town}', t.smart, finishes, ...voice, past[0]?.n, past[1]?.n) : null;
       if (!say) continue;
+      const last = past[0]?.n;
+      if (tasteOf(t.smart) === 'smart' && !(last && last.attendance >= last.capacity)) objection = true;
       says.set(t.id, say);
       const line = crowdLine({ town: t.name, smart: t.smart, ...(t.taste ? { taste: t.taste } : {}), card: cardName(which), finishes, cost: -townFinishCost(finishes, dc, t.smart, C), plain: -townFinishCost(finishes, dc, undefined, C) }, lv, nights);
       if (line) figs.push(h('p', { id: `crowd-${t.id}` }, line));
@@ -14356,10 +14360,15 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     const top = [...card.matches].reverse();
     const at = (/DQ/.test(say) ? top.find((m) => m.finish === 'dq') : undefined) ?? top.find((m) => m.finish !== 'clean');
     // His own finish, which the town won't like (the 0.64.0 playtest): he says why he keeps it.
-    const idea = at && at !== mainNow ? hisIdea(card, at, positionLabel(card.matches.indexOf(at), card.matches.length)) : null;
+    const own = !!at && at !== mainNow && !planOf(at) && baseCardOf(d, which).matches.some(m =>
+      pairKeyOf(...m.wrestlers) === pairKeyOf(...at.wrestlers) && m.plannedWinner === at.plannedWinner && m.finish === at.finish);
+    const stops = which === 'loop' ? new Set(route.map(n => n.townIndex)).size : 0;
+    const reply = at && (!call || at === top[0]) ? crowdReply(...voice, at.finish, own, objection, stops) : '';
+    const town = reply ? say + ' ' + reply : say;
+    const idea = own ? hisIdea(card, at, positionLabel(card.matches.indexOf(at), card.matches.length)) : null;
     const keep = idea ? ' ' + mentions(namesOn(card))(ideaReason(idea.why, idea.finish, nameOf, pro, level() as IdeaLevel, ...voice))
-      : at && at !== mainNow && at.finish === 'draw' ? ' ' + drawReason(...voice) : '';
-    return { say: say + keep, town: say, at: at?.id ?? null, figs };
+      : own && at.finish === 'draw' ? ' ' + drawReason(...voice) : '';
+    return { say: town + keep, town, at: at?.id ?? null, figs };
   };
   const weekChoice = (): HTMLElement | null => {
     if (builds.loop || builds.big) return null;
