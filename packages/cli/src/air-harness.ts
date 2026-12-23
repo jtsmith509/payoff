@@ -11,6 +11,8 @@
  * - `reader`: whatever is worth the most, counting what each broadcast does for the station's next verdict.
  *
  *   pnpm sim air --seeds 1-120 [--weeks 104] [--plans booker,audience] [--out out/air]
+ *   pnpm sim air --study ledger --seeds 901-940     weekly money and matched star follow-ups
+ *   pnpm sim air --study rest --plans none,booker,reader --seeds 1101-1220
  *   pnpm sim air --worth --seeds 1-60        what heat, Star Power and popularity bring in over 26 weeks
  *
  * The seeds are shared between up to four processes. Writes air-rows.json and air-report.md.
@@ -28,6 +30,8 @@ import {
 } from '@payoff/engine';
 import { ensureDir } from './outputs';
 import { runIdentity } from './run';
+import { tracePlan, weeklyLedger } from './air-ledger';
+import { TRIALS, keepPower, longerWorth, studyMenu, studyProposal, studyStats, type Credit, type Trial } from './air-study';
 
 export type AirPlan = 'none' | 'today' | 'booker' | AirReason | 'never' | 'reader';
 const REASONS: readonly AirReason[] = ['audience', 'feud', 'star', 'show', 'town'];
@@ -101,9 +105,10 @@ function renewal(ctx: OfferContext, audience: number): number {
 const countsNow = (ctx: OfferContext): boolean => { const r = renewalCount(ctx.tv, ctx.calendar.week); return !!r && ctx.calendar.week >= r.first && ctx.calendar.week <= r.by; };
 
 /** What a broadcast is worth to a player who reads the week: what it does for the office, and for the station's verdict when this week counts. */
-export function readerWorth(ctx: OfferContext, offer: AirOffer, option: AirOption, read: AirRead = option.read): number {
+export function readerWorth(ctx: OfferContext, offer: AirOffer, option: AirOption, read: AirRead = option.read, trial?: Trial): number {
   // The booker's own sums, without his rule about the station's number.
-  const { rolling: _rolling, ...tv } = ctx.tv, own = airWorth({ ...ctx, tv: { ...tv, status: 'renewed' } }, offer, { ...option, read });
+  const { rolling: _rolling, ...tv } = ctx.tv, own = airWorth({ ...ctx, tv: { ...tv, status: 'renewed' } }, offer, { ...option, read })
+    + (trial === 'lasting' && offer.reason === 'star' ? longerWorth(read, ctx.constants) : 0);
   if (!countsNow(ctx)) return own;
   const finish = option.matchId === null ? null : ctx.card.matches.find((m) => m.id === option.matchId)?.finish ?? null;
   let sum = 0, all = 0;
@@ -115,11 +120,11 @@ export function readerWorth(ctx: OfferContext, offer: AirOffer, option: AirOptio
 }
 
 /** A plan's own pick; null leaves it to the booker. */
-export function pickOf(plan: AirPlan, ctx: OfferContext, offers: readonly AirOffer[]): AirChoice | null {
+export function pickOf(plan: AirPlan, ctx: OfferContext, offers: readonly AirOffer[], trial?: Trial): AirChoice | null {
   if (plan === 'none' || plan === 'today' || plan === 'booker') return null;
   if (plan === 'reader' || plan === 'never') {
     const from = plan === 'never' && offers.length > 1 ? offers.filter((o) => o.reason !== 'audience') : offers;
-    const all = from.flatMap((offer) => offer.options.map((option) => ({ offer, option, worth: readerWorth(ctx, offer, option) })));
+    const all = from.flatMap((offer) => offer.options.map((option) => ({ offer, option, worth: readerWorth(ctx, offer, option, option.read, trial) })));
     const top = all.reduce((a, b) => (b.worth > a.worth ? b : a));
     return { reason: top.offer.reason, option: top.option.id };
   }
@@ -131,20 +136,23 @@ const active = (w: World): string[] => w.promotion?.roster.filter((id) => w.wres
 const ranked = (w: World, ids: readonly string[]): string[] => [...ids].sort((a, b) => w.wrestlers[b]!.starPower - w.wrestlers[a]!.starPower || (a < b ? -1 : 1));
 
 /** One career from the station's first letter, `weeks` weeks past its first broadcast, on one plan. */
-export function playAir(start: World, plan: AirPlan, c: Constants, weeks = AIR_WEEKS): AirRow {
+export function playAir(start: World, plan: AirPlan, c: Constants, weeks = AIR_WEEKS, trial?: Trial): AirRow {
+  const credits: Credit[] = [];
   let w = start, seen: { context: OfferContext; offers: readonly AirOffer[]; option: AirOption; offer: AirOffer; best: AirReason } | null = null, answered: AirRead | null, answer: MomentAnswer | null = null;
   const hooks: SimHooks = {
     ...DEFAULT_HOOKS,
     ownerDecisions: (input) => { const d = DEFAULT_HOOKS.ownerDecisions(input); return plan !== 'none' && asked(w) ? { ...d, television: 'accept' } : d; },
-    chooseAir: ({ context, offers, proposal }) => {
-      const own = pickOf(plan, context, offers), choice = own ?? proposal, offer = offers.find((o) => o.reason === choice.reason)!, option = offer.options.find((o) => o.id === choice.option)!;
-      const best = offers.map((o) => ({ reason: o.reason, worth: Math.max(...o.options.map((x) => readerWorth(context, o, x))) })).reduce((a, b) => (b.worth > a.worth ? b : a)).reason;
+    chooseAir: ({ context, offers: menu, proposal: normal }) => {
+      const offers = trial ? studyMenu(trial, context, menu) : menu;
+      const proposal = trial ? studyProposal(trial, context, offers) : normal;
+      const own = pickOf(plan, context, offers, trial), choice = own ?? proposal, offer = offers.find((o) => o.reason === choice.reason)!, option = offer.options.find((o) => o.id === choice.option)!;
+      const best = offers.map((o) => ({ reason: o.reason, worth: Math.max(...o.options.map((x) => readerWorth(context, o, x, x.read, trial))) })).reduce((a, b) => (b.worth > a.worth ? b : a)).reason;
       seen = { context, offers, offer, option, best }; answered = null; answer = null;
-      return own;
+      return own ?? (choice.reason === normal.reason && choice.option === normal.option ? null : choice);
     },
     answerMoment: ({ offer, option, proposal }) => {
       const read = (a: MomentAnswer) => readOption(seen!.context, offer, option, a);
-      answer = plan === 'reader' && readerWorth(seen!.context, offer, option, read('bold')) > readerWorth(seen!.context, offer, option, read('safe')) ? 'bold' : plan === 'reader' ? 'safe' : proposal;
+      answer = plan === 'reader' && readerWorth(seen!.context, offer, option, read('bold'), trial) > readerWorth(seen!.context, offer, option, read('safe'), trial) ? 'bold' : plan === 'reader' ? 'safe' : proposal;
       answered = read(answer);
       return answer;
     },
@@ -163,6 +171,13 @@ export function playAir(start: World, plan: AirPlan, c: Constants, weeks = AIR_W
     seen = null; answered = null; answer = null;
     const r = tick(w, { constants: c, hooks });
     w = r.world;
+    if (trial === 'lasting') {
+      const e = w.tv?.episodes.at(-1);
+      if (e?.week === now && e.offer?.reason === 'star' && (e.offer.did.power ?? 0) > 0) {
+        credits.push({ id: e.offer.names[0]!, week: now, gain: e.offer.did.power! });
+      }
+      w = keepPower(w, credits, c);
+    }
     for (const v of w.tv?.reviews ?? []) if (v.kind === 'renewal') verdicts.set(v.week, v.ok);
     if (now < from) continue;
     const results = r.events.filter((e) => e.type === 'match_result' && typeof e.payload.starsRaw === 'number');
@@ -301,22 +316,27 @@ export function worthReport(rows: readonly WorthRow[], times: number): string {
 }
 
 /** One career under each plan, all from the same start; `today`'s is the same career without the offers. */
-export function playPlans(seed: number, plans: readonly AirPlan[], c: Constants, weeks = AIR_WEEKS): AirRow[] {
+export function playPlans(seed: number, plans: readonly AirPlan[], c: Constants, weeks = AIR_WEEKS, trial?: Trial): AirRow[] {
   const start = toFirstOffer(seed, c);
-  return start.tv ? plans.map((plan) => playAir(plan === 'today' ? toFirstOffer(seed, c, false) : start, plan, c, weeks)) : [];
+  return start.tv ? plans.map((plan) => playAir(plan === 'today' ? toFirstOffer(seed, c, false) : start, plan, c, weeks, trial)) : [];
 }
 
-type Job = { readonly kind: 'air'; readonly plans: readonly AirPlan[]; readonly weeks: number } | { readonly kind: 'worth'; readonly times: number };
+type Job = { readonly kind: 'ledger' } | { readonly kind: 'air'; readonly trial?: Trial; readonly plans: readonly AirPlan[]; readonly weeks: number } | { readonly kind: 'worth'; readonly times: number };
 function work(job: Job, seeds: readonly number[], c: Constants): unknown[] {
   return seeds.flatMap((seed): unknown[] => {
+    if (job.kind === 'ledger') {
+      const start = toFirstOffer(seed, c);
+      if (!start.tv) throw new Error('No first letter on territory ' + seed);
+      return [tracePlan(start, 'show', c), tracePlan(start, 'star', c)];
+    }
     if (job.kind === 'worth') return measureWorth(seed, c, job.times);
-    return playPlans(seed, job.plans, c, job.weeks);
+    return playPlans(seed, job.plans, c, job.weeks, job.trial);
   });
 }
 
 /** Shares the seeds between processes; each hands back its rows. */
 async function shared<T>(job: Job, seeds: readonly number[]): Promise<T[]> {
-  const n = Math.min(4, availableParallelism(), seeds.length);
+  const n = Math.min(job.kind === 'ledger' || (job.kind === 'air' && job.trial) ? 2 : 4, availableParallelism(), seeds.length);
   return (await Promise.all(Array.from({ length: n }, (_, i) => new Promise<T[]>((resolve, reject) => {
     const child = fork(fileURLToPath(import.meta.url), [JSON.stringify({ job, seeds: seeds.filter((_s, k) => k % n === i) })]);
     let rows: T[] | undefined;
@@ -333,6 +353,21 @@ export async function runAirHarness(seeds: readonly number[], out: string, c: Co
   const { text, passed } = airReport(rows, c);
   writeFileSync(join(out, 'air-report.md'), text);
   return { report: text, passed };
+}
+
+export async function runAirStudy(seeds: readonly number[], out: string, name: string, plans: readonly AirPlan[]): Promise<string> {
+  ensureDir(out);
+  if (name === 'ledger') {
+    const rows = await shared<ReturnType<typeof tracePlan>>({ kind: 'ledger' }, seeds);
+    writeFileSync(join(out, 'ledger.json'), JSON.stringify(rows));
+    writeFileSync(join(out, 'weekly.csv'), weeklyLedger(rows));
+    return JSON.stringify({ careers: rows.length, weeks: rows.flatMap((r) => r.weeks).length, fires: rows.flatMap((r) => r.fires).length });
+  }
+  const trial = TRIALS.find((t) => t === name);
+  if (!trial) throw new Error('sim air --study expects ledger or ' + TRIALS.join(', '));
+  const rows = await shared<AirRow>({ kind: 'air', trial, plans, weeks: AIR_WEEKS }, seeds);
+  writeFileSync(join(out, trial + '-rows.json'), JSON.stringify(rows));
+  return JSON.stringify({ trial, careers: rows.length, best: studyStats(rows) });
 }
 
 export async function runWorth(seeds: readonly number[], out: string, times = 1): Promise<string> {
