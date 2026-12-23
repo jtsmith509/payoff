@@ -122,21 +122,42 @@ function trueFacts(night: NightLine, loop: readonly NightLine[], previous: reado
   return facts;
 }
 
-export function printStory(story: RoadStory, night: NightLine) {
+/** Share this reader across the parts of one item, in print order. Names are
+ * literal copy, including quotation marks. A surname belongs to the whole bill. */
+export function mentions(card: readonly string[]) {
+  const names = [...new Set(card.filter(Boolean))].sort((a, b) => b.length - a.length);
+  const seen = new Set<string>();
+  const pattern = names.map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+  const re = new RegExp('(?<![\\p{L}\\d])(?:' + pattern + ')(?![\\p{L}\\d])', 'gu');
+  return (text: string) => !names.length ? text : text.replace(re, (name: string, pos: number) => {
+    if (!seen.has(name)) { seen.add(name); return name; }
+    const surname = (n: string) => n.split(' ').at(-1)!;
+    const title = /^Professor /.test(name) ? 'Professor' : /^The .+ /.test(name) ? surname(name) : '';
+    if (names.some(n => n !== name && (surname(n) === surname(name) ||
+        (title === 'Professor' && /^Professor /.test(n))))) return name;
+    if (title) return (!pos || /[.!?]\s+$/.test(text.slice(0, pos)) ? 'The ' : 'the ') + title;
+    return short(name);
+  });
+}
+
+export const onBill = (n: NightLine) => n.matches.flatMap(m => [m.a, m.b]);
+
+export function printStory(story: RoadStory, night: NightLine, earlier = '', legacy = false) {
   const { a, b, winner, minutes } = night.matches.at(-1)!;
   const loser = winner === a ? b : a;
   const byline = (name: string) => isMaskedRingName(name) ? name : short(name);
   const words: Record<string, string> = {
-    A: a, B: b, Winner: winner ?? '', Loser: loser, W: byline(winner ?? ''), L: byline(loser),
+    A: a, B: b, Winner: winner ?? '', Loser: loser, W: legacy ? byline(winner ?? '') : winner ?? '', L: legacy ? byline(loser) : loser,
     Town: night.town, Hall: venueOf(night.townId ?? '', night.town).name, Day: DAY_WORDS[night.day] ?? night.day,
     Crowd: count(night.attendance), Minutes: String(minutes),
   };
   const fill = (s: string) => s.replace(/\{(\w+)\}/g, (token, key: string) => words[key] ?? token);
-  return { headline: fill(story.headline), lead: fill(story.lead) };
+  const read = legacy ? (s: string) => s : mentions(onBill(night));
+  return { headline: read(fill(story.headline)), lead: read(earlier + fill(story.lead)) };
 }
 
 /** Omit history only when reconstructing an older edition. Plain headlines stay true after the first stop too. */
-export function chooseEdition(nights: readonly NightLine[], week: number, history?: readonly RoadEdition[], previous?: Pick<WeekReport, 'week' | 'nights'>, resting = history): RoadEdition | null {
+export function chooseEdition(nights: readonly NightLine[], week: number, history?: readonly RoadEdition[], previous?: Pick<WeekReport, 'week' | 'nights'>, resting = history, seed?: number): RoadEdition | null {
   const night = storyNight(nights, history?.slice(-2).map(x => x.town));
   if (!night) return null;
   const finish = night.matches.at(-1)!.finish, again = night !== nights[0];
@@ -156,7 +177,8 @@ export function chooseEdition(nights: readonly NightLine[], week: number, histor
       const eligible = STORIES.flatMap((story, i) => story.finish === finish && facts.has(story.fact) ? [`story/${i + 1}`] : []);
       const fresh = eligible.filter(form => !printed.has(form));
       if (!fresh.length) continue;
-      const form = fresh.reduce((a, b) => used.lastIndexOf(b) < used.lastIndexOf(a) ? b : a);
+      const form = seed !== undefined ? fresh[pickIndex(`${seed}/${week}/${stop.townId}`, fresh.length)]!
+        : fresh.reduce((a, b) => used.lastIndexOf(b) < used.lastIndexOf(a) ? b : a);
       return { town: stop.town, form, repeat: false };
     }
     // All eligible openings are resting. File a plain account.
@@ -194,7 +216,7 @@ function earlierOffense(m: MatchLine, week: number, reports: readonly BackIssue[
 }
 
 /** Reprint a choice against that week's public facts, even when the report has been packed for the archive. */
-export function loopLead(nights: readonly NightLine[], week: number, printed?: RoadEdition, reports: readonly BackIssue[] = []): { headline: string; lead: string } | null {
+export function loopLead(nights: readonly NightLine[], week: number, printed?: RoadEdition, reports: readonly BackIssue[] = [], legacy = !printed): { headline: string; lead: string } | null {
   const s = seriesOf(nights), edition = printed ?? chooseEdition(nights, week);
   if (!s || !edition) return null;
   const night = nights.find(n => n.town === edition.town) ?? storyNight(nights)!;
@@ -204,15 +226,15 @@ export function loopLead(nights: readonly NightLine[], week: number, printed?: R
   if (edition.form.startsWith('story/')) {
     const story = STORIES[Number(edition.form.slice(6)) - 1];
     if (story?.finish === finish && night.town === edition.town) {
-      const copy = printStory(story, night);
-      return { ...copy, lead: earlierOffense(night.matches.at(-1)!, week, reports) + copy.lead };
+      return printStory(story, night, earlierOffense(night.matches.at(-1)!, week, reports), legacy);
     }
   }
   const loser = winner === a ? b : a;
   const T = night.town;
-  const W = winner === null ? '' : short(winner), L = short(loser);
+  const bill = legacy ? short : (name: string) => name;
+  const W = winner === null ? '' : bill(winner), L = bill(loser);
   const variants = finish === 'draw'
-    ? [`No winner in ${T}`, `${short(a)} and ${short(b)} level in ${T}`, `No winner again in ${T}`, `${short(a)} and ${short(b)} still level in ${T}`]
+    ? [`No winner in ${T}`, `${bill(a)} and ${bill(b)} level in ${T}`, `No winner again in ${T}`, `${bill(a)} and ${bill(b)} still level in ${T}`]
     : finish === 'dq'
       ? [`${L} thrown out in ${T}`, `${T} sees ${L} disqualified`, `${L} thrown out again in ${T}`, `${T} sees ${L} disqualified again`]
       : finish === 'dirty'
@@ -235,7 +257,8 @@ export function loopLead(nights: readonly NightLine[], week: number, printed?: R
     .reduce<NightLine | null>((m, x) => !m || x.attendance < m.attendance ? x : m, null);
   const contrast = thin ? ` Only ${count(thin.attendance)} turned up in ${thin.town}.` : '';
   const repeat = edition.repeat ? ` It ended the same way ${nights.length === 2 ? 'both nights' : 'at every stop on the loop'}.` : '';
-  return { headline, lead: opener + repeat + contrast };
+  const read = legacy ? (s: string) => s : mentions(onBill(night));
+  return { headline: read(headline), lead: read(opener + repeat + contrast) };
 }
 
 /** How a result repeated over the week reads (BACKLOG 127): '' for one night, else the week, both nights or each night it ran. */

@@ -2,6 +2,7 @@
  * The booking philosophy in words (D158, docs/STYLE-PLAN.md step 3): what each choice is called, what it does in one
  * line, and what the promotion's paper says about it. Pure: no DOM or storage.
  */
+import * as lines from './booker-lines';
 import { letterBand, smartFactor, type FeatureStyle, type FinishType, type RosterStyle, type StyleChoice, type TownTaste } from '@payoff/engine';
 
 export interface StyleWords {
@@ -101,13 +102,28 @@ export interface TasteNight {
  * character's voice): a mark-leaning town will wait, a smart one wants a decision. Short enough to join several towns in
  * one note. Null for an ordinary crowd or a clean card. Normal says it only once the town is read (`crowdHeard`).
  */
-export function crowdSay(town: string, smart: number | undefined, finishes: readonly FinishType[]): string | null {
+type House = { attendance: number; capacity: number };
+export function crowdSay(town: string, smart: number | undefined, finishes: readonly FinishType[],
+  seed = 0, week = 0, last?: House, prior?: House): string | null {
   const taste = tasteOf(smart);
   if (taste === 'ordinary' || !finishes.length) return null;
-  // The copy deck §5 and audit A05: a mark town takes one screwy finish by name, and two or more on its patience.
-  if (taste === 'mark') return finishes.length > 1 ? `${town} usually gives us some leeway.`
-    : `${town}'ll take ${finishes[0] === 'dq' ? 'a DQ' : finishes[0] === 'draw' ? 'a draw' : 'a dirty finish'}.`;
-  return `${town}'s had enough.`;
+  const finish = finishes[0] === 'dq' ? 'a DQ' : finishes[0] === 'draw' ? 'a draw' : 'a dirty finish';
+  const say = (choices: readonly string[]) => lines.thisWeek(choices, seed, week).replace(/\b[TF]\b/g, t => t === 'T' ? town : finish);
+  if (last && last.capacity > 0 && last.attendance >= last.capacity)
+    return say(lines.full);
+  if (taste === 'mark') return finishes.length > 1
+    ? say(lines.multiple)
+    : say(lines.single);
+  const down = last && prior && last.attendance < prior.attendance;
+  if (down && lines.thisWeek(lines.wantsFall, seed, week) === lines.wantsFall[0]) return `They've had enough in ${town}.`;
+  return say(lines.wantsFall);
+}
+
+/** An objection goes with his call only. A big show has no road stops. */
+export function crowdReply(seed: number, week: number, finish: FinishType, his: boolean, objection: boolean, roadStops: number): string {
+  if (!his || !objection || finish === 'clean') return '';
+  const reply = lines.thisWeek(lines.reply, seed, week);
+  return reply === lines.reply[8] && roadStops !== 5 ? "I'll live with it." : reply;
 }
 
 /**

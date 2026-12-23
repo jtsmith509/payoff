@@ -1342,7 +1342,7 @@ The owner asked how much the two wrestlers' styles and numbers affect their heat
 
 **Reopened** 2026-12-23. After playing with the new writing, the owner says it's better but "still feeling very mechanical, wooden, rote and formulaic." [Writing that knows the story](writing/VOICE-PLAN.md) has the causes, eight real weeks before and after, and a five-step plan. The owner approved it the same day, in the voice of its samples. Step 1 is [Q61](queue/Q61-stop-the-repeats.md) (Version 320, I453).
 
-**Status:** the line-picking fix shipped in [Q9](queue/Q9-no-repeats.md) (Version 283, I416). The 60 new pools had no premature style repeats. The lists still share sentences, and 65% of wrestlers share at least one program line. The owner chose Gemini from the blind trial on 2026-12-23. [Its twenty pieces](writing/SET-1.txt) are kept, and two briefs ask for the rest: [sixty bios](writing/FULL-BIOS-BRIEF.md) and [eighty Courier stories](writing/FULL-COURIER-BRIEF.md). Q33 (Version 300, I433) rests a column for 52 weeks and varies the monthly Saturday advice with the last house and rating.
+**Status:** Step 1 of the writing plan is live (Version 320, I453, Q61). Each career draws fresh eligible stories in its own order. The booker rests a wording for eight weeks and checks the last two houses. The paper shortens repeat mentions and prints only reactions it can explain. The line-picking fix shipped in [Q9](queue/Q9-no-repeats.md) (Version 283, I416). The 60 new pools had no premature style repeats. The lists still share sentences, and 65% of wrestlers share at least one program line. The owner chose Gemini from the blind trial on 2026-12-23. [Its twenty pieces](writing/SET-1.txt) are kept, and two briefs ask for the rest: [sixty bios](writing/FULL-BIOS-BRIEF.md) and [eighty Courier stories](writing/FULL-COURIER-BRIEF.md). Q33 (Version 300, I433) rests a column for 52 weeks and varies the monthly Saturday advice with the last house and rating.
 
 The owner's playtest: "it is clear that we need a lot of help writing. Our stories are repetitive, and some are bland, and some are weird." Wrestler bios repeat too.
 
@@ -1357,7 +1357,7 @@ The owner's playtest: "it is clear that we need a lot of help writing. Our stori
 
 **So far** (2026-12-23): edited and kept are all [sixty bios](writing/BIOS.txt), [eighty stories](writing/COURIER.txt), and [the five halls' pages and twenty new trades](writing/HALLS-AND-TRADES.txt). The owner flagged the halls' pages, and [the character study](CHARACTER-DISTANCE-REPORT.md) says the trades would halve the near-twins. [Q17](queue/Q17-new-writing.md) put all of it in the game (Version 291, I424).
 
-**Open:** later voices for the paper are in 117 (Reviews 32 and 40). Q33 keeps the same story list.
+**Open:** Give the paper a memory in step 2. The story list is unchanged. Later voices for the paper are in 117 (Reviews 32 and 40).
 
 ### 130. A results page you can act on (raised 2026-12-23)
 
@@ -1509,6 +1509,8 @@ The owner, on the roster's averages (Opening, Current, Change): "This Opening an
 ### 139. A living talent market, and a share of the gate you set (raised 2026-12-23)
 
 **Status:** release 1 shipped in Version 295 (I428, [Q24](queue/Q24-living-market.md) and [Q25](queue/Q25-living-market-page.md)). New Promotion Mode careers have a living market and names that draw. [Measurements](MARKET-REPORT.md) and [the page report](queue/reports/Q25.md) cover the owner's [approved design](superpowers/specs/2026-12-23-talent-market-design.md). This item takes over the wider market in 88. Release 2, the share of the gate (Version 296, [Q50](queue/Q50-gate-share.md)), is built and switched off: a player who keeps swapping for bigger names earns about $29,000 more over two years than the best steady share. [Q50's second look](SHARE-REPORT.md) found it's the new rule, not the market: under today's pay the same player loses to the ordinary office in 33 of 40 territories. A price for breaking a deal shrinks the lead, and by the time it's gone it has closed offices that did nothing unusual. **With the owner:** what should stop constant swapping.
+
+**Speed (Version 321, I454).** In [14 paired Q56 rounds](queue/reports/Q62.md) the living week fell from 3.61 to 3.08 ms of main-thread CPU time, a median saving of 13.6% per round. The older market sped up too. Against that faster week the living market still cost 18.1% extra in a separate 16-round comparison, above the 15% target. See 154.
 
 **Open:** release 2 lets the player set the wrestlers' share of the gate. [Q50](queue/Q50-gate-share.md) and [Q51](queue/Q51-gate-share-page.md) follow [the Version 296 plan](superpowers/plans/2026-12-23-gate-share.md).
 
@@ -1819,9 +1821,9 @@ It also found stretches of three to five weeks with little to decide: 13–16 an
 
 ### 154. How long a week takes (raised 2026-12-23)
 
-**Status:** measured in [Q56](WEEK-TIME-REPORT.md). Five changes cut the engine’s time for a week by 16.7% with every save the same, and looking up a wrestler’s ring style once a week gives 9.4% alone. [Q62](queue/Q62-faster-weeks.md) (Version 321) builds the best of them.
+**Status:** [Q56](queue/Q56-where-a-week-goes.md) studied it. [Q62](queue/reports/Q62.md) built three changes, live in Version 321 (I454). On the same 20 careers every weekly save matched through two seasons and a reload. Delegate went from six to four engine calls and eight weeks of Play ahead from 34 to 25.
 
-The living market adds 16 to 19% to a week, just over its limit, and the TV offers and the share of the gate come next. Before trimming rules, find out if the same results can be worked out faster.
+**Open:** The living market originally added 16 to 19% to a week. Both markets now run faster, with a gap of 18.1% in the shorter Q56 windows. Recheck the 15% limit with the original market samples.
 
 ### 155. Matchups as a face-off, not a table (raised 2026-12-23)
 

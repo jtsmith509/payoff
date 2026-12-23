@@ -6032,6 +6032,12 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 - The page supplies one typed object before the first render. The boards read the current game and selections through its accessors. The table keeps its sort, filters, search and Show more state across screen changes.
 - The browser checks, simulation and saved games stay as they were. Q25 has the Free agents page.
 
+**I457 (2026-12-23). Split the page file, part 4 (Version 324, Q65).** Page structure only. No change to the controls, words, forecasts, engine or saves.
+
+- Moved Free agents, Roster, the Talent File, Pick wrestlers and Matchups to separate modules in `screens/`. The two Talent tabs use the existing shared table. The file keeps the opening and current comparison, draft terms and results ledger together.
+- The page connects live state once through `BoardPage`. The two booking views share one set of roster, slot and projection inputs. The builder still owns booking the pair and editing a slot.
+- *Checks:* [the Q65 report](queue/reports/Q65.md) records page sizes and the screenshot comparison at 390 and 1280 px. Kept the browser suite unchanged, including checks 342, 366, 482, 648–649, 830, 941, 970–972, 1142, 1190, 1200, 1210 and 1220–1221.
+
 **I444 (2026-12-23). Close the small gaps (Version 311, D181, BACKLOG 55).** Page only. No new save fields or simulation changes.
 
 - *Saves.* Once a week has run, the bar uses the confirmed week's number and stage. A failed write keeps its warning. Each Load Game row opens with the promotion, scenario, date and stage. The selected file carries Export save beside Import save. An empty list still offers Import.
@@ -6385,3 +6391,25 @@ A station review with no counting shows is an early look. In the deciding week t
 - The Talent File starts with the opening Office or the offer when a wrestler signs. Weekly pay is the guarantee or the old flat retainer before nightly payoffs. The file keeps Ring, Talk and Look as letters at every level. A renewal keeps the comparison. A departure clears it, so a return starts a new one.
 - The roster, town and wrestler share one table. Show Current alone through four weeks, until a town’s fifth visit or while the first reading is still today’s. A later start names the week and year. Keep the current roster’s first visible readings and one starting point per town. On an older save use the first town book and the first available Office assessment.
 - *Checks.* `then-now.test.ts` covers all three levels, five visits, older and damaged records, a week-ten signing, a return and eight years of turnover. The save tests check the first reading on load. Browser 1190 opens both files, plays five weeks, reloads and checks figures and fit at the largest text size from 320 to 1280 px.
+
+**I453 (2026-12-23). Give each promotion its own opening papers (Version 320, BACKLOG 129, Q61).** Page only. The report filters unexplained reactions. The engine, its historical measures, random draws and world hashes stay the same.
+
+- The Courier keeps its stop and 52-week rest rules. Each career chooses among fresh, true columns at that stop by seed, week and town. Rebuilds restore the printed choices. One optional date, `briefFrom`, keeps earlier editions in their original wording.
+- In each story, booker's note or ringside item, bill a name once. Shorten later mentions unless the surname is shared on the card. The banner counts, as does the pairing over the ringside line.
+- Each reason has nine wordings in a continuous rotation across years. The town note groups like judgments. The booker acknowledges an objection to his own finish before explaining the call. Five nights means five distinct road stops. Use a verb or a complete noun phrase for the finish. Report a sellout ahead of any decline. Reserve “had enough” for a smaller crowd than on the preceding visit.
+- Choose the two biggest reactions with a known cause before grouping repeated cheers. An unexplained swing still counts for Star Power.
+- *Checks.* Unit suites `courier`, `writing-seasons`, `ideas`, `styles` and `scenarios`. Browser 1230 and 1231 cover Continue, an older paper on replay, a full house, Matchups, the full card and phone widths. Updated 113, 162, 687–689, 692 and 694 for the town note, abbreviated names and the silent reaction.
+
+**I454 (2026-12-23). Faster weeks (Version 321, backlog 139 and 154, Q62).** Same game rules, forecasts, RNG streams and saves. The engine stays at 0.75.0.
+- Calculate ring style once per wrestler per tick, including move selection. Pass a private billed-town lookup from one world to the next. Only frozen characters with the same identity, seed, billed name and alignment can hit it. A fresh draft or load starts cold.
+- Use one midpoint calculation for the displayed forecast and the crowd's surprise. Only the display needs bounds, stamina, recommended minutes and stars at that length. Leave the played-bout lists and estimates alone.
+- Delegate and Play ahead reuse an open Office decision when the answers are unchanged. Carry the week's proposal through to the result to credit the player's decisions and record openings, then let it go. Manual weeks and rebuilds can still recover it. Keep the next Office and card previews.
+- *Checks:* engine `week-lookups` and browser 1240 (Promotion Mode, seed 2, four calls for one week and 25 for eight). See [the measurements and save comparison](queue/reports/Q62.md).
+
+**I458 (2026-12-23). The two playtests’ six fixes (Version 325, Q68).** Page only. No change to the engine, saved figures, pause thresholds, verdicts, bookings or broadcast picks.
+
+- Play ahead gives the cash and the weeks of recent costs it covers at both limits. Only the separate loss of a quarter or more says the week lost money.
+- The paper and the reopened week use the Books’ signed change in cash. Calculate other costs in cents first. Show “Rounded to the dollar” once under the parts if their whole dollars differ from the net. The ledger keeps each amount together and wraps the two smaller figures onto separate rows when space runs short.
+- Goals keeps its place after the last show. The story’s result replaces the countdown.
+- The call and Run Week read the approved signings before an old departure. The broadcast desk names a departed wrestler when the match marked this week can’t air. It still starts with the booker’s pick in that case.
+- *Checks.* Browser 1280–1283 cover two gains before the pause, Channel 6’s week 38 loss and six-figure gate at 320 px, both Road verdicts, a marked match with a missing wrestler and the same wrestler signed back. The Play ahead helpers recognize the new cash line.
