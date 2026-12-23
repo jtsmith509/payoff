@@ -1,0 +1,29 @@
+--- a/packages/engine/src/sim/crowd-week.ts
++++ b/packages/engine/src/sim/crowd-week.ts
+@@ -32,6 +32,10 @@
+   delta: (id: string) => { gain: number; transfer: number };
+ }
+
++// A walk uses only the billed town. A new world seed or billing must miss,
++// even when two worlds share the same immutable character.
++const homeTowns = new WeakMap<Character, { seed: number; name: string; town: string }>();
++
+ /** Judge the played bout on the pre-show booker's estimates. Only the results step gets a draw. */
+ export function walkMatches(ctx: WalkWeek, c: Constants) {
+   const { seed, frozen, wrestler, characters, view, delta } = ctx;
+@@ -43,7 +47,14 @@
+   for (const [id, x] of Object.entries(frozen.wrestlers)) {
+     power[id] = x.starPower;
+     const w = wrestler(id);
+-    homes[id] = wrestlerProfile({ seed, character: characters[id]!, billedName: name(id), alignment: w.alignment }).billedFrom.split(',')[0]!;
++    const ch = characters[id]!, billedName = name(id);
++    const known = homeTowns.get(ch);
++    if (known && known.seed === seed && known.name === billedName) homes[id] = known.town;
++    else {
++      const town = wrestlerProfile({ seed, character: ch, billedName, alignment: w.alignment }).billedFrom.split(',')[0]!;
++      homes[id] = town;
++      if (Object.isFrozen(ch)) homeTowns.set(ch, { seed, name: billedName, town });
++    }
+     if (w.crowd) {
+       const { mark: old, ...rest } = w.crowd;
+       const mark = advanceMark(old, week, null, 'luck', c);

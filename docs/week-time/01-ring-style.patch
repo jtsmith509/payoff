@@ -1,0 +1,45 @@
+--- a/packages/engine/src/sim/tick.ts
++++ b/packages/engine/src/sim/tick.ts
+@@ -977,6 +977,15 @@
+   // A Special Attraction outside his window, or with his dates spent, can't be booked (D164 step 5).
+   const activeRoster = roster.filter((id) => w(id).status === 'active' && attractionOpen(w(id).attraction, cal.week));
+   const activeSet = new Set(activeRoster);
++  // One profile stream per wrestler this week. No extra data in a save.
++  const styles = new Map<string, RingStyle>();
++  const styleThisWeek = (id: string): RingStyle => {
++    const seen = styles.get(id);
++    if (seen !== undefined) return seen;
++    const style = ringStyleOf(world.identity.seed, characters[id]!, w(id).attraction?.kind === 'giant');
++    styles.set(id, style);
++    return style;
++  };
+   /** The share of a pair's draw a recent settlement withholds this week (D187): 0 without the settled rules. */
+   const settledShare = (r: Relationship): number => (world.settledMemory ? settledCost(r.settled, cal.week, world.settledMemory, [r.a, r.b], (id) => w(id).turnedWeek, title?.holder ?? null) : 0);
+   const pairs = new Map<string, BookerPair>();
+@@ -995,7 +1004,7 @@
+     calendar: cal,
+     roster: Object.freeze(activeRoster.map((id) => {
+       const x = w(id);
+-      return Object.freeze({ id, name: x.ringName ?? x.name, alignment: x.alignment, starPower: x.starPower, doBusiness: x.doBusiness, careerMatches: x.careerMatches, est: Object.freeze(estimateGrades(book, bookerId, x, bookerGrades.talentEvaluation / 100)), ...(x.turnedWeek !== undefined ? { turnShare: turnShare(x.turnedWeek, cal.week, c) } : {}), ...(mixed ? { division: divisionOf(characters[id]) } : {}), ...(x.attraction ? { attraction: bookerAttraction(x.attraction, cal.week)! } : {}), ...(world.premises ? { weightLb: billedWeight(world.identity.seed, characters[id]!, x.attraction?.kind === 'giant') } : {}), ...(world.styleFit ? { ringStyle: ringStyleOf(world.identity.seed, characters[id]!, x.attraction?.kind === 'giant') } : {}), ...(world.promos && x.selfPromos ? { selfPromos: x.selfPromos } : {}) });
++      return Object.freeze({ id, name: x.ringName ?? x.name, alignment: x.alignment, starPower: x.starPower, doBusiness: x.doBusiness, careerMatches: x.careerMatches, est: Object.freeze(estimateGrades(book, bookerId, x, bookerGrades.talentEvaluation / 100)), ...(x.turnedWeek !== undefined ? { turnShare: turnShare(x.turnedWeek, cal.week, c) } : {}), ...(mixed ? { division: divisionOf(characters[id]) } : {}), ...(x.attraction ? { attraction: bookerAttraction(x.attraction, cal.week)! } : {}), ...(world.premises ? { weightLb: billedWeight(world.identity.seed, characters[id]!, x.attraction?.kind === 'giant') } : {}), ...(world.styleFit ? { ringStyle: styleThisWeek(id) } : {}), ...(world.promos && x.selfPromos ? { selfPromos: x.selfPromos } : {}) });
+     })),
+     pairs,
+     booker: bookerGrades,
+@@ -1177,7 +1186,7 @@
+     // TV Presence (D178 slice 2), for the week's episode: the roster's, under the rules while there's a deal.
+     ...(tv0?.presence && world.presence ? { presence: presenceTable({ identity: world.identity, wrestlers }, roster) } : {}),
+     // Ring styles (D182 release 3), each the wrestler's program's, under the style rules for the ring.
+-    ...(world.styleFit ? { ringStyles: Object.fromEntries(roster.map((id) => [id, ringStyleOf(world.identity.seed, characters[id]!, w(id).attraction?.kind === 'giant')])) } : {}),
++    ...(world.styleFit ? { ringStyles: Object.fromEntries(roster.map((id) => [id, styleThisWeek(id)])) } : {}),
+   });
+
+   // Television (D166): a broadcast week features one bout and one interview from the loop card, taped at its first night.
+@@ -1558,7 +1567,7 @@
+       const key = pairKey(m.wrestlers[0], m.wrestlers[1]);
+       if (tasted) {
+         const [a, b] = m.wrestlers, xa = frozen.wrestlers[a] ?? w(a), xb = frozen.wrestlers[b] ?? w(b);
+-        const styleOfHis = (id: string): RingStyle => ringStyleOf(world.identity.seed, characters[id]!, w(id).attraction?.kind === 'giant');
++        const styleOfHis = (id: string): RingStyle => styleThisWeek(id);
+         const rel = world.relationships[relIndex.get(key) ?? -1], met = rel?.meetings?.at(-1)?.week;
+         tasted.bouts.push({
+           styles: [styleOfHis(a), styleOfHis(b)], ...(m.stip ? { stip: m.stip } : {}), alignments: [xa.alignment, xb.alignment],

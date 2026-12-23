@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { bucket, breakdown, range, summarize, weekWorld } from '../src/week-time';
+import { bucket, breakdown, range, roundOrder, summarize, weekWorld } from '../src/week-time';
 
 it('selects all 38 requested weeks and no gaps', () => {
   const groups = Array.from({ length: 208 }, (_, i) => bucket(i + 1));
@@ -27,4 +27,14 @@ it('starts the office on the living market with town tastes and the draw for nam
   expect(w.career).toMatchObject({ market: 'living-v1', draw: 'names-v1' });
   expect(w.townRules).toBe('tastes-v1');
   expect(w.promotion!.roster).toHaveLength(14);
+});
+
+it('gives each trial every position in a complete rotation', () => {
+  const rows = [0, 1, 2].map(i => roundOrder(['base', 'first', 'second'], i));
+  expect(rows).toEqual([
+    ['base', 'first', 'second'],
+    ['first', 'second', 'base'],
+    ['second', 'base', 'first'],
+  ]);
+  expect(roundOrder(['base', 'first', 'second'], 3)).toEqual(rows[0]);
 });

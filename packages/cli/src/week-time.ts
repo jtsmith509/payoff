@@ -2,7 +2,9 @@
 import { Session } from 'node:inspector/promises';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { cpus } from 'node:os';
+import { setTimeout as pause } from 'node:timers/promises';
 import { loadPinnedConstants } from '@payoff/constants';
 import { DEFAULT_HOOKS, tick, withTastes, writeMarketSave } from '@payoff/engine';
 import { opening } from './market-harness';
@@ -10,7 +12,7 @@ import { opening } from './market-harness';
 const c = loadPinnedConstants();
 export const weekWorld = (seed: number) => withTastes(opening(seed, true, c));
 export function bucket(w: number) {
-  return w >= 1 && w <= 12 ? 0 : w >= 40 && w <= 52 ? 1 : w >= 196 && w <= 208 ? 2 : -1;
+  return windows.findIndex(([lo, hi]) => w >= lo && w <= hi);
 }
 export function range(times: number[]) {
   if (times.length < 5 || !times.every(Number.isFinite)) throw Error('need five readings');
@@ -61,7 +63,8 @@ async function profile(seed: number) {
       const { profile: p } = await session.post('Profiler.stop');
       const frames = p.nodes.map(({ id, children, callFrame: f }) => {
         const path = f.url.split('/packages/').at(-1)!;
-        return { id, children, name: (f.functionName || '(anonymous)') + (path ? '@' + path : '') };
+        const name = f.functionName || '(anonymous ' + f.lineNumber + ',' + f.columnNumber + ')';
+        return { id, children, name: name + (path ? '@' + path : '') };
       });
       rows.push(summarize(frames, p.samples ?? []));
     }
@@ -88,17 +91,81 @@ function check(dir: string, record: boolean) {
   }
   console.log(JSON.stringify({ weeks: 1040, bytes }));
 }
-function time(seed: number) {
+// The engine returns an immutable world. Start each repeat at the same
+// three boundaries so the 170 intervening weeks cannot swamp a small change.
+function prepare(seed: number) {
   let w = weekWorld(seed);
-  const start = performance.now(), cpu = process.cpuUsage();
-  const sums = [0, 0, 0];
-  for (let i = 1; i <= 208; i++) {
-    const j = bucket(i), t = performance.now();
-    w = tick(w, { constants: c, hooks: DEFAULT_HOOKS }).world;
-    if (j >= 0) sums[j] = sums[j]! + performance.now() - t;
+  return windows.map(([lo, hi]) => {
+    while (w.week < lo - 1) w = tick(w, { constants: c, hooks: DEFAULT_HOOKS }).world;
+    const start = w;
+    while (w.week < hi) w = tick(w, { constants: c, hooks: DEFAULT_HOOKS }).world;
+    return { start, hi };
+  });
+}
+function time(starts: ReturnType<typeof prepare>, step = tick) {
+  return starts.map(({ start, hi }) => {
+    let w = start;
+    const cpu = process.threadCpuUsage(), t = performance.now();
+    while (w.week < hi) w = step(w, { constants: c, hooks: DEFAULT_HOOKS }).world;
+    const elapsed = performance.now() - t, used = process.threadCpuUsage(cpu);
+    return { elapsed, cpu: (used.user + used.system) / 1000 };
+  });
+}
+
+export function roundOrder<T>(items: T[], round: number) {
+  const i = round % items.length;
+  return [...items.slice(i), ...items.slice(0, i)];
+}
+function meter() {
+  const busy = cpus().map(({ times: t }) => t);
+  const total = busy.reduce((n, t) => n + t.idle + t.user + t.nice + t.sys + t.irq, 0);
+  return { total, idle: busy.reduce((n, t) => n + t.idle, 0) };
+}
+function idleSince(start: ReturnType<typeof meter>) {
+  const now = meter();
+  return (now.idle - start.idle) / (now.total - start.total);
+}
+
+// Load independent scratch sources. One engine at a time, identical starting
+// worlds, each variant first and last twice per window. Discard a busy round as a unit.
+async function compare(dir: string) {
+  const starts = seeds.map(prepare);
+  const variants = [];
+  for (const id of ['base', '01', '02', '03', '04', '05', 'all']) {
+    const path = pathToFileURL(join(dir, id, 'src/sim/tick.ts'));
+    const { tick: step } = await import(path.href) as { tick: typeof tick };
+    for (let i = 0; i < 2; i++) for (const s of starts) time(s, step);
+    variants.push({ id, step });
   }
-  const elapsed = performance.now() - start, used = process.cpuUsage(cpu);
-  return { seed, elapsed, cpu: (used.user + used.system) / 1000, sums };
+  const totals: Record<string, number[]> = {};
+  const weeks = seeds.length * windows.reduce((n, [lo, hi]) => n + hi - lo + 1, 0);
+  for (let repeat = 0; repeat < 2 * variants.length;) {
+    const before = meter();
+    await pause(1000);
+    if (idleSince(before) < 0.55) continue;
+    const start = meter();
+    const rows = variants.map(v => ({ ...v, times: starts.map((): ReturnType<typeof time> => []) }));
+    for (const [seed, states] of starts.entries()) {
+      for (const [index, state] of states.entries()) {
+        const first = repeat + seed * windows.length + index;
+        for (const trial of roundOrder(rows, first)) {
+          trial.times[seed]!.push(...time([state], trial.step));
+        }
+      }
+    }
+    const idle = idleSince(start);
+    console.error({ repeat, idle });
+    if (idle < 0.4) continue;
+    for (const { id, times } of rows) {
+      const ms = times.flat().reduce((n, t) => n + t.cpu, 0) / weeks;
+      (totals[id] ??= []).push(ms);
+      console.log(JSON.stringify({ repeat, id, ms, times }));
+    }
+    repeat++;
+  }
+  for (const [id, times] of Object.entries(totals)) {
+    console.error(id, range(times), 'saved', range(times.map((ms, i) => totals.base![i]! - ms)));
+  }
 }
 
 // Point this at a scratch web build with the three timers described in the report.
@@ -110,7 +177,7 @@ async function browserTrial(dir: string, repeats: number) {
   try {
     for (let repeat = 0; repeat < repeats; repeat++) for (const weeks of [1, 8]) {
       const page = await browser.newPage({ serviceWorkers: 'block', viewport: { width: 1280, height: 900 } });
-      page.setDefaultTimeout(60000);
+      page.setDefaultTimeout(15000);
       await page.route('**/*', route => {
         const url = new URL(route.request().url());
         if (url.origin !== origin || !/^\/(payoff\.html|(?:portraits|scenes|flashes|sounds|finishes|intro)\/[\w./-]+)$/.test(url.pathname)) {
@@ -131,8 +198,11 @@ async function browserTrial(dir: string, repeats: number) {
         await page.fill('#seed', '2');
         await click('#start-scenario, #start-promotion');
         await click('#draft-start');
-        await page.waitForSelector('#confirm-owner', { state: 'attached' });
+        await page.waitForSelector('[data-week-button]', { state: 'attached' });
         if (await page.isVisible('#intro-close')) await click('#intro-close');
+        if (!await page.locator('#delegate-run').count()) {
+          await click('[data-week-button]');
+        }
         if (await page.locator('#delegate-menu:not([open])').count()) await click('#delegate-menu > summary');
         if (weeks === 8) {
           await click('#play-ahead summary');
@@ -161,7 +231,7 @@ async function browserTrial(dir: string, repeats: number) {
         console.log(JSON.stringify({ repeat, weeks, version: browser.version(), total: data.total,
           calls: data.spans.filter(s => s[2] === 'engine').length, ...breakdown(data.spans, data.total) }));
       } catch (error) {
-        console.error((await page.innerText('body')).slice(0, 350));
+        console.error((await page.innerText('body')).slice(0, 650));
         throw error;
       } finally { await page.close(); }
     }
@@ -169,14 +239,15 @@ async function browserTrial(dir: string, repeats: number) {
 }
 
 async function main(mode: string, arg?: string) {
+  if (mode === 'compare') return compare(arg!);
   if (mode === 'browser') return browserTrial(arg!, Number(process.argv[4] ?? 5));
   if (mode === 'record' || mode === 'check') return check(arg!, mode === 'record');
-  if (mode !== 'profile' && mode !== 'time') throw Error('choose profile, time, record or check');
+  if (mode !== 'profile' && mode !== 'time') throw Error('choose profile, time, compare, browser, record or check');
   const n = Number(arg ?? 5);
-  time(seeds[0]!);
+  const starts = new Map(seeds.map(seed => [seed, prepare(seed)]));
   for (let repeat = 0; repeat < n; repeat++) {
     for (const seed of seeds) {
-      const row = mode === 'profile' ? { seed, samples: await profile(seed) } : time(seed);
+      const row = mode === 'profile' ? { seed, samples: await profile(seed) } : { seed, times: time(starts.get(seed)!) };
       console.log(JSON.stringify({ repeat, ...row }));
     }
   }
