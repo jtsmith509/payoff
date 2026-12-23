@@ -14289,6 +14289,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
             which === (latest().big ? 'big' : 'loop') && !builds.loop && !builds.big ? null : h('button', { id: `build-${which}`, onclick: () => startBuild(which) }, card.kind === 'loop' ? 'Book the loop card\'s main event' : 'Build the card')),
           card.kind === 'tentpole' ? h('p', { class: 'card-note' }, 'The night\'s focus is split between the main event and the semi-final. Mark the feud to end tonight as the blowoff.') : null,
           beltNote ? h('p', { class: 'card-note', id: `${which}-title-note` }, beltNote) : null),
+        undo(),
         h('div', { class: 'stack', style: 'gap: 2px; justify-items: end' },
           // The numbers worth scanning on one line (D183); the rest behind Forecast details.
           h('p', { class: 'card-sum num' }, h('span', { id: `${which}-time`, class: `runtime num ${t.over ? 'error' : 'note'}`, 'aria-live': 'polite' }, ...clockLine(t)),
@@ -15646,7 +15647,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
   }
   if (mode === 'call') {
     return h('div', { class: 'stack' },
-      undo(),
+      builds[active] ? undo() : null,
       winOverBox(d, latest()),
       premiseDeskBox(d),
       ((r) => r ? h('div', { class: `msg ${r.agreed ? 'ok' : 'warn'}`, id: 'manager-reply' }, r.text) : null)(managerReply()),
@@ -15663,7 +15664,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     // His proposal breaks a rule (I245): the week stays open, so the owner builds or changes the cards.
     d.fault ? h('div', { class: 'msg bad', id: 'cards-fault', role: 'alert' }, `${Cap(bookerName())} couldn't book cards the rules allow this week, so his proposal can't run as it stands. Change the cards until they can: build the card yourself, or add a bout.`, h('span', { class: 'note num' }, ` (${d.fault})`)) : null,
     tabs,
-    undo(),
+    builds[active] ? undo() : null,
     cardsAlert ? h('div', { class: 'msg bad', id: 'cards-alert', tabindex: -1, role: 'alert' }, cardsAlert) : null,
     // The crowds stay in view while the owner builds (I245): the finishes he picks are what they react to.
     (builds.loop || builds.big) && !callShown ? crowdCall() : null,
