@@ -1361,7 +1361,7 @@ The owner's playtest: "it is clear that we need a lot of help writing. Our stori
 
 The owner, on the page after a week is run: "This page, especially its layout, and especially its art placement, need review. It also needs to be more practical, about what worked, what didn't, and why, so its actionable."
 
-- [Q20](queue/Q20-what-worked.md) measures which causes the game can honestly name, and which are big enough to be worth a line.
+- [Q20's study](WHAT-WORKED-REPORT.md) ranks the causes on 15,600 nights. Over 12 weeks, today's page never named the biggest thing the player could have changed. The causes worth a line, in order: feud heat (moved 85% of houses and 31% of ratings), the ticket price (63% of houses), the weaker partner (27% of ratings), sides and roles (22% of houses, 13% of ratings), and a pairing that needs a rest (16% of ratings). Chance alone moved 31% of ratings by more than a quarter star, so one bad night shouldn't be blamed on the booking. The report has a line written for each of the 12 weeks.
 - [Q15](queue/Q15-last-time-here.md) adds what each town saw last time, inside the rows the page has now.
 - See 24 and 117 (Reviews 19, 24, 29 and 30) for earlier requests along the same lines, and 124 for the art.
 
@@ -1372,7 +1372,7 @@ The owner, on the page after a week is run: "This page, especially its layout, a
 3. Night by night: seats filled as a bar, the change since last time, the main event's stars and what the night made.
 4. The card in one line a match, and Channel 6 in its own box with a small picture.
 
-**Open:** the owner's answer to the sketch, and which reasons Q20 finds the game can give honestly.
+**Open:** the owner's answer to the sketch. The page also needs the game to save each cause with its result, because most aren't kept today.
 
 ### 132. Pick wrestlers from a wall of faces (raised 2026-12-23)
 
@@ -1636,7 +1636,7 @@ The belt had about 8 reigns in two years, close to a new champion every three mo
 - **The First Champion.** The two who meet for the first belt are the first two contenders. The route D168 left for later fits here: four wrestlers, two qualifying matches and a final. After the crowning, the next job is finding a contender for the first defense.
 - **What each level shows.** Jobber sees the three names and why. Veteran sees the names. Champion sees the contender and works out the rest from the results.
 
-**Measure before building:** how much the lift should be, so the belt matters without every big show having to be a title match; and how often the belt changes hands once shots are earned.
+**Measure before building** (queued as [Q29](queue/Q29-title-shot.md)): how much the lift should be, so the belt matters without every big show having to be a title match; and how often the belt changes hands once shots are earned.
 
 **Ties:** 49 and 60 (the championship stories), 98 (Promotion Mode), 123 (sameness), 133 (a contender is a good reason to put someone on television), 139 (a free agent with a name could step in as a contender), 140 (types of wrestler).
 
@@ -1687,6 +1687,25 @@ The belt had about 8 reigns in two years, close to a new champion every three mo
 **Try first:** the office loop on its own, for an hour of play. If it wears thin, a second version of it matters more than a new place for music.
 
 **Ties:** 89 (sound), 93 and 100 (the big nights), and the entrance music in the long-term list.
+
+### 144. A good early match can steal the show (raised 2026-12-22, from Q6)
+
+**Status:** measured twice; needs the owner's yes. Nothing is built.
+
+The main event is the best match on 71% of nights, so the card's order rarely surprises anyone. [Q6](EARLY-MATCH-REPORT.md) tried moving some of the main event's production money to the opener. [Q19](OPENER-SHARE-REPORT.md) checked the answer on 200 fresh territories.
+
+- **At 30%,** an early match is the best of the night 10.2% of the time, up from 8.7%. The main still wins 66%. Put your best pair on first and it steals the show 24% of the time, up from 19%.
+- **The cost** is about 1.8% of weekly profit, and could be anywhere from a 6% loss to a 3% gain. At 40% the loss is 5.7%, so Q6's first answer doesn't hold.
+
+**Recommended:** build it at 30%, with a line in the booker's voice so the player knows an opener can be worth a good pair. It changes ratings in every new career, so it should ship away from the towns (backlog 123, step 6) and the living market (139), one at a time.
+
+### 145. The same game in every browser (raised 2026-12-23, from Q18)
+
+**Status:** the fix is queued as [Q26](queue/Q26-draft-check.md) for Version 297.
+
+[Q18](SAME-EVERYWHERE-REPORT.md) played 40 territories on a Mac in four ways and compared them with Linux. Every winner, crowd, star rating and bank balance matched for a year. The last digit of some hidden numbers doesn't, and one safety check reads that digit. A save moved between browsers can be refused a rebuild for no real reason.
+
+**Open:** whether to use one set of maths everywhere, so worlds match to the last digit. Nothing needs it yet. It would matter if two players ever compare or share a world.
 
 ## Long term
 
