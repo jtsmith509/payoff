@@ -1198,7 +1198,7 @@ async function oldPayDraft(page) {
   await page.click('#resume-draft');
   await page.waitForSelector('#draft-table');
 }
-// The actual opening promotion on territory 2. The first four papers include luck, repeat
+// The actual opening promotion on territory 2. The first four papers include explained, repeat
 // reactions, an upset and a cold night. Play the decisions on the page in each independent check.
 async function walkPaper(page, weeks) {
   await scratchRun(page);
@@ -9142,12 +9142,12 @@ async function webkitOffice(browser) {
     const say = (r) => r.call.find(([id]) => id === 'booker-crowds')?.[1] ?? '';
     check(!easy.intro && easy.towns.join() === '35,75,,,'
       && /^Millbrook \(Smart 75, smart\): .+ on the loop card lowers? demand there by about \d+\.\d%, against \d+\.\d% in an ordinary town\.$/.test(millbrook(easy))
-      && /: "(.+ )?Millbrook's had enough\.( .+)?"$/.test(say(easy)) && !easy.detailsOpen
+      && /Millbrook/.test(say(easy)) && !/had enough/.test(say(easy)) && !easy.detailsOpen
       && easy.fields['T-B'] === 'Smart 75: a screwy finish costs 1.5× here' && easy.fields['T-A'] === 'Smart 35: a screwy finish costs 0.7× here' && easy.fields['T-C'] === 'Smart 50: an ordinary crowd'
-      && /: "(.+ )?Millbrook's had enough\.( .+)?"$/.test(say(hard)) && !millbrook(hard)
+      && /Millbrook/.test(say(hard)) && !/had enough/.test(say(hard)) && !millbrook(hard)
       && hard.fields['T-B'] === 'Knows its wrestling and wants results.' && hard.fields['T-A'] === 'Comes for the show; forgives a screwy finish.'
       && !plainCall && plainTowns.every((x) => x === null) && easy.errors.length === 0 && hard.errors.length === 0 && plain.errors.length === 0,
-      `a crowd's taste: not on the takeover; the booker's note at the booking says Millbrook's had enough, Jobber's Crowd forecast (closed until asked) gives its cost against an ordinary town and the venue cards the grades, Champion the note alone; no grade under ?legacy (${JSON.stringify({ easy, hard, plainCall, plainTowns, plainErrors: plain.errors })})`);
+      `a crowd's taste: not on the takeover; the booker warns about Millbrook without assuming a decline, Jobber's Crowd forecast (closed until asked) gives its cost against an ordinary town and the venue cards the grades, Champion the note alone; no grade under ?legacy (${JSON.stringify({ easy, hard, plainCall, plainTowns, plainErrors: plain.errors })})`);
   }
 
   // 114. The style plan's acceptance test (D158 step 5, I240), on one sandbox territory (seed 4) with the same draft and
@@ -12232,12 +12232,13 @@ async function webkitOffice(browser) {
     await page.waitForSelector('#call-lock', { timeout: 60000 }); // the call carries his warning and note (BACKLOG 78)
     const got = await page.evaluate(() => ({
       warns: [...document.querySelectorAll('.booking-warn')].map((x) => x.textContent.trim()),
+      why: document.querySelector('#call-why')?.textContent ?? '',
       say: document.querySelector('#booker-crowds')?.textContent ?? '',
     }));
     // The playtest's Critical (BACKLOG 95): pick the other winner and a clean finish, and the reason and the crowd note
     // follow the pick on screen, not Stan's call.
     const opts = await page.$$eval('#step-winner .step-opt', (els) => els.map((e) => ({ id: e.id, text: e.querySelector('.so-top b')?.textContent.trim() ?? '', on: e.getAttribute('aria-pressed') === 'true' })));
-    const stanWins = /keeping it anyway: (.+?) wins/.exec(got.say)?.[1] ?? '';
+    const stanWins = await page.textContent('#step-winner .step-opt:has(.booker-call) .so-top b');
     const stans = opts.find((o) => o.text === stanWins), other = opts.find((o) => o.text !== stanWins);
     if (other) await page.click(`#${other.id}`);
     if (await page.$('#finish-clean')) await page.click('#finish-clean');
@@ -12246,9 +12247,9 @@ async function webkitOffice(browser) {
     await ctx.close();
     const sameSide = got.warns.filter((w) => /^Two faces in the main event/.test(w));
     check(sameSide.length === 1 && / books it anyway: it's a running feud, and he keeps feuds on the card\.$/.test(sameSide[0])
-      // A smart town's line is "Millbrook's had enough." (copy pass release 1, audit A05).
-      && /'s had enough\. I'm keeping it anyway: .+ wins, but not cleanly: .+"$/.test(got.say)
-      && !!other && !!stans && mine.est.includes(`star power to ${other.text}`) && !/keeping it anyway/.test(mine.say) && (mine.why === '' || mine.why.includes(other.text)) && !mine.why.includes(`${stans.text} wins`)
+      // I453. The town gets a warning. His reason runs once in the adjacent call.
+      && /Millbrook/.test(got.say) && !/had enough|keeping it anyway/.test(got.say) && got.why.includes(stanWins)
+      && !!other && !!stans && mine.est.includes(`star power to ${other.text}`) && !/keeping it anyway|holler|booing|doing it anyway|worth it|sore for a week|regardless|hear about it|answer for it|live with it/.test(mine.say) && (mine.why === '' || mine.why.includes(other.text)) && !mine.why.includes(`${stans.text} wins`)
       && errors.length === 0,
       `Stan's warning and crowd note give his reason for keeping his own call; with the other winner and a clean finish picked, the reason and the note follow the pick (${JSON.stringify({ ...got, opts, mine, errors })})`);
   }
@@ -28470,10 +28471,10 @@ async function webkitOffice(browser) {
   {
     const { ctx, page, errors } = await fresh(browser);
     const r = await walkPaper(page, 1);
-    const at = r.crowd.findIndex(c => /Nobody can say why/.test(c.line)), x = r.crowd[at];
+    const at = r.crowd.findIndex(c => /after four weeks of heavy bookings/.test(c.line)), x = r.crowd[at];
     const n = r.nights.find(n => n.day === x.day), m = n.matches.find(m => m.id === x.matchId);
     const printed = await page.locator('.crowd-reaction').nth(at).evaluate(el => [el.previousElementSibling.innerText, el.innerText]);
-    check([n.town, m.a, m.b].every(t => printed[0].includes(t)) && printed[1] === x.line && !errors.length,
+    check([n.town, m.a, m.b].every(t => printed[0].includes(t)) && printed[1] === x.line.replace('The Phantom Terror', 'the Terror') && !/Nobody can say why/.test(printed[1]) && !errors.length,
       'The paper puts the true town and pairing over a candid reason');
     await ctx.close();
   }
@@ -28483,10 +28484,10 @@ async function webkitOffice(browser) {
     const r = await walkPaper(page, 2);
     const lines = await page.$$eval('#results-screen .crowd-reaction', els => els.map(el => el.innerText));
     const x = r.crowd.find(c => /\. So did /.test(c.line));
-    const [, first, who, rest] = /^Nobody can say why, but (.+) (?:cheered|went quiet for) (.+)\. So did (.+)\.$/.exec(x?.line ?? '') ?? [];
+    const [, first, who, rest] = /^(.+) (?:cheered|went quiet for) (.+) after \d+ straight wins\. So did (.+)\.$/.exec(x?.line ?? '') ?? [];
     const nights = r.nights.filter(n => n.matches.some(m => m.id === x?.matchId)), from = nights.findIndex(n => n.town === first);
     const later = (rest ?? '').split(/, | and /);
-    check(lines.length === r.crowd.length && lines.includes(x?.line) && nights[from]?.day === x.day && later.every(t => nights.findIndex(n => n.town === t) > from) &&
+    check(lines.length === r.crowd.length && lines.includes(x?.line.replace(who, who.split(' ').at(-1))) && nights[from]?.day === x.day && later.every(t => nights.findIndex(n => n.town === t) > from) &&
       x.line.split(who).length === 2 && !errors.length,
       `The first town tells the story and the rest share the line without repeating the name (${JSON.stringify(lines)})`);
     await ctx.close();
@@ -28494,13 +28495,13 @@ async function webkitOffice(browser) {
   // 689. The pairing over the line opens the right bout on a repeated loop.
   {
     const { ctx, page, errors } = await fresh(browser);
-    const r = await walkPaper(page, 4);
+    const r = await walkPaper(page, 3);
     const lines = await page.$$eval('#results-screen .crowd-reaction', els => els.map(el => el.innerText));
     const x = r.crowd[1], m = r.nights.find(n => n.day === x.day).matches.find(m => m.id === x.matchId);
     await page.raw.click('#paper-reaction-1');
     await page.raw.waitForSelector('#bout-file');
     const title = await page.locator('#dialog-title').textContent();
-    check(lines.length === 2 && JSON.stringify(lines) === JSON.stringify(r.crowd.map(x => x.line)) &&
+    check(lines.length === 2 && JSON.stringify(lines) === JSON.stringify(r.crowd.map(x => x.line.replace(/Fyodor |Rocky |Bob /g, ''))) &&
       title.includes(m.a) && title.includes(m.b) && !errors.length, 'Two different reactions keep their order and the second opens the right bout');
     await ctx.close();
   }
@@ -28541,14 +28542,14 @@ async function webkitOffice(browser) {
   {
     const { ctx, page, errors } = await fresh(browser);
     await walkPaper(page, 4);
-    const quiet = await page.$$eval('.crowd-reaction', els => els.some(x => x.textContent.includes('went quiet for Captain Fred Thorne')));
+    const silent = await page.$$eval('.crowd-reaction', els => els.every(x => !/Nobody can say why|went quiet for Thorne/.test(x.textContent)));
     await walkRoster(page);
     const row = '#roster-board-tr-C0027';
     const cold = await page.textContent(row + ' .power-mark.cold');
     await page.raw.click(row + ' button.name');
     await page.raw.waitForSelector('#card-lately');
-    check(quiet && cold === '↓' && /One quiet night/.test(await page.textContent('#card-lately')) && !errors.length,
-      'The cold mark follows Thorne from the paper to the Roster and Talent File');
+    check(silent && cold === '↓' && /One quiet night/.test(await page.textContent('#card-lately')) && !errors.length,
+      'Thorne’s unexplained cold night stays in the Roster and Talent File, off the paper');
     await ctx.close();
   }
   // 693. A file with no run has no Lately line.
@@ -28566,13 +28567,14 @@ async function webkitOffice(browser) {
   {
     const { ctx, page, errors } = await fresh(browser);
     const r = await walkPaper(page, 1);
+    const printed = await page.locator('.crowd-reaction').first().textContent();
     const before = (await saved(page)).world.wrestlers.C0009.crowd;
     await page.reload();
     await continueRun(page);
     await page.click('#see-results');
     await page.raw.waitForSelector('.crowd-reaction');
     const after = (await saved(page)).world.wrestlers.C0009.crowd;
-    check((await page.locator('.crowd-reaction').first().textContent()) === r.crowd[0].line && JSON.stringify(before) === JSON.stringify(after) && !errors.length,
+    check((await page.locator('.crowd-reaction').first().textContent()) === printed && printed === r.crowd[0].line.replace('The Phantom Terror', 'the Terror') && JSON.stringify(before) === JSON.stringify(after) && !errors.length,
       'The saved crowd response survives Continue');
     await ctx.close();
   }
@@ -30802,6 +30804,8 @@ async function webkitOffice(browser) {
     const home = await wordsAt(page, '#home');
     await page.raw.click('#call-open-headliner');
     await page.raw.waitForSelector('dialog.panel[open]');
+    // The moving sheet can report 43.99994 px for a 44 px button. Measure all three widths after its slide.
+    await page.waitForFunction(() => !document.querySelector('dialog.panel[open]').getAnimations().some(a => a.playState === 'running'));
     for (const width of [320, 390, 430]) {
       await page.setViewportSize({ width, height: 844 });
       const picks = await page.evaluate(() => {
@@ -32582,6 +32586,111 @@ async function webkitOffice(browser) {
     }
     check(frames.every(Boolean) && !errors.length, 'Both sides of the lock-up, strike and slam stay in view at 320, 390 and 430 px');
     await ctx.close();
+  }
+
+  // 1230. Replaying the log must not let this year's editor choose an old paper again.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await walkPaper(page, 1);
+    const read = () => page.evaluate(() => ['#results-title', '#week-headline'].map(q => document.querySelector(q).textContent));
+    const first = await read();
+    await page.reload();
+    await continueRun(page);
+    await page.click('#see-results');
+    await page.raw.waitForSelector('#front-page');
+    const reloaded = await read();
+    // The former editor's first true thin-house DQ story at this very stop.
+    await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('payoff-road-to-december'));
+      delete s.briefFrom;
+      s.editions[1].form = 'story/2';
+      localStorage.setItem('payoff-road-to-december', JSON.stringify(s));
+    });
+    await page.reload();
+    await continueRun(page);
+    await page.click('#see-results');
+    await page.raw.waitForSelector('#front-page');
+    const old = await read();
+    await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('payoff-road-to-december'));
+      s.engine = '0.69.3';
+      s.world.identity.constantsHash = 'older';
+      localStorage.setItem('payoff-road-to-december', JSON.stringify(s));
+    });
+    await page.reload();
+    await page.click('#load-game');
+    await page.click('#load-auto');
+    await page.waitForSelector('#confirm-owner', { state: 'attached' });
+    const after = await saved(page);
+    await page.click('#see-results');
+    await page.raw.waitForSelector('#front-page');
+    const rebuilt = await read();
+    check(first.join() === reloaded.join() && !first[1].includes('pencil') && old[1].includes('pencil') &&
+      after.rebuilt?.fallbacks === 0 && old.join() === rebuilt.join() && !errors.length,
+      '1230. Continue keeps the new front page and a rebuild keeps the earlier editor’s headline and lead');
+    await ctx.close();
+  }
+  // 1231. The booker can group two towns in one thought and leave a full house alone.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page);
+    for (let i = 0; i < 5; i++) await playOfficeWeek(page);
+    const g = await saved(page);
+    const last = g.reports.at(-1).nights.find(n => n.town === 'Port Quinlan');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#call-lock');
+    const said = await page.textContent('#booker-crowds'), why = await page.textContent('#call-why');
+    const fits = [];
+    for (const width of [320, 390, 430]) {
+      await page.setViewportSize({ width, height: 720 });
+      fits.push(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth &&
+        ['#booker-crowds', '#call-why'].every(q => {
+          const el = document.querySelector(q);
+          return el.clientWidth >= el.scrollWidth - 1;
+        })));
+    }
+    check(last.attendance === last.capacity && /Port Quinlan/.test(said) && /Millbrook and Lone Pine/.test(said) &&
+      said.endsWith(`That's five nights and one match. I'll live with it."`) && !/had enough|keeping it anyway|Tully/.test(said) && /Bob Tully/.test(why) && fits.every(Boolean) && !errors.length,
+      '1231. One warning for two towns, one reason for the call and no complaint about last week’s sellout on phones (' + JSON.stringify({ said, why, fits, errors }) + ')');
+    await takeCall(page);
+    await page.raw.click('#tab-card');
+    await page.raw.waitForSelector('#loop-card');
+    const full = await page.textContent('#booker-crowds');
+    await buildLoop(page);
+    await page.waitForSelector('#mu-book');
+    await page.click('#mu-book');
+    await page.waitForSelector('#step-winner');
+    const reasons = await page.$$eval('.idea-why', els => els.map(el => el.textContent));
+    check(full.includes(said.slice(0, -1) + ' Bob Tully takes it dirty.') &&
+      reasons.includes("Tully takes it dirty. I've seen The Phantom Terror get away twice.") && !errors.length,
+      '1231. The full card answers the objection and booking the Matchups pick keeps the same reason (' + JSON.stringify({ full, reasons, errors }) + ')');
+    await ctx.close();
+  }
+
+  // 1240. Count actual tick entries from the press through the next visible week, including partial runs (I454).
+  {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'dist', 'site', 'index.html'), 'utf8');
+    // Only the test server instruments the built game. Anchor at tick's opening guard, independent of minified names.
+    const guard = /if\([\w$]+\.status!=="running"\)throw new Error\(`tick: the promotion has/;
+    deployment = { html: html.replace(guard, 'window.weekCalls++;$&') };
+    for (const [weeks, expected] of [[1, 4], [8, 25]]) {
+      const { page, ctx, errors } = await fresh(browser, () => localStorage.setItem('payoff-motion', 'off'));
+      await scratchRun(page, { seed: 2 });
+      await toWeek(page);
+      if (await page.$('#delegate-menu:not([open])')) await page.click('#delegate-menu > summary');
+      if (weeks === 8) {
+        await page.click('#play-ahead summary');
+        await page.selectOption('#play-target', '9');
+      }
+      await page.evaluate(() => { window.weekCalls = 0; });
+      await page.click(weeks === 1 ? '#delegate-run' : '#play-go');
+      await page.waitForSelector(weeks === 1 ? '#results-continue' : '#recap', { timeout: 60000 });
+      const count = await page.evaluate(() => window.weekCalls);
+      check(count > 0 && count <= expected && (await saved(page)).world.week === weeks && !errors.length,
+        `${weeks} delegated week(s) take ${count} engine calls, at most ${expected} including the next previews`);
+      await ctx.close();
+    }
+    deployment = null;
   }
 
   await browser.close();

@@ -32,7 +32,7 @@ function verify(column: RoadStory, n: NightLine, week: WeekReport, prior?: WeekR
 it('checks sixty opening pools and sixty seasons of actual nights, including archived copies', () => {
   const constants = loadPinnedConstants();
   let lives = 0, people = 0, signed = 0, signedLives = 0, papers = 0, columns = 0, weeks = 0, flipped = false;
-  const gaps: number[] = [];
+  const gaps: number[] = [], openings: string[][] = [];
   for (let seed = 1; seed <= 60; seed++) {
     let { world } = PROMOTION.start(seed, constants, undefined, {
       ...NEW_GAME, economy: { version: 2 }, tvOffers: true, style: { featureStyle: 'balanced', rosterStyle: 'mixed' },
@@ -65,7 +65,7 @@ it('checks sixty opening pools and sixty seasons of actual nights, including arc
       const r = weekReport(world, result);
       world = result.world;
       weeks++;
-      const edition = !r.cancelled.length && !majorNews(r, null) && chooseEdition(r.nights, r.week, history, previous);
+      const edition = !r.cancelled.length && !majorNews(r, null) && chooseEdition(r.nights, r.week, history, previous, history, seed);
       if (edition) {
         papers++;
         history.push(edition);
@@ -88,7 +88,11 @@ it('checks sixty opening pools and sixty seasons of actual nights, including arc
       previous = r;
       if (result.summary.folded) break;
     }
+    if (seed <= 40) openings.push(history.map(e => e.form).filter(x => x.startsWith('story/')).slice(0, 11));
   }
+  expect(openings.every(stories => stories.length === 11)).toBe(true);
+  const common = openings.flatMap((a, i) => openings.slice(0, i).map(b => a.filter(form => b.includes(form)).length));
+  expect(common.reduce((a, b) => a + b, 0) / common.length).toBeLessThanOrEqual(4);
   expect(flipped).toBe(true);
   expect(gaps).toHaveLength(0);
   console.log({ lives, people, signedLives, signed, columns, papers, weeks, returns: gaps.length });

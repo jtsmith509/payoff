@@ -451,7 +451,9 @@ function nightBuzz(before: World, week: WeekSummary, n: NightSummary, results: r
 function crowdLines(reactions: readonly Reaction[], nights: readonly NightLine[]) {
   const printed = new Set<Reaction>();
   const lines: NonNullable<WeekReport['crowd']> = [];
-  for (const pick of weeklyReactions(reactions)) {
+  // Only the paper needs a cause. The historical measures include unexplained swings.
+  const explained = reactions.filter(r => r.swing?.reason !== 'luck');
+  for (const pick of weeklyReactions(explained)) {
     if (printed.has(pick)) continue;
     const { reason } = pick.swing!;
     const namesRival = reason === 'classic' || reason === 'upset';

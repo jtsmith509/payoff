@@ -103,6 +103,16 @@ export function recommendedMinutes(x: BookerRosterEntry, y: BookerRosterEntry, l
   return Math.max(1, Math.round(Math.min(ideal, Math.floor(estimatedStamina(x, y)))));
 }
 
+/** The same midpoint for the displayed forecast and the crowd. Only the
+ * display needs bounds, stamina and a second estimate at recommended minutes. */
+export function boutMidpoint(view: BookerView, i: BoutForecastInput, c: Constants) {
+  const x = view.roster.find(r => r.id === i.wrestlers[0]);
+  const y = view.roster.find(r => r.id === i.wrestlers[1]);
+  if (!x || !y) return null;
+  const M = expectedM(view, x, y, i, i.minutes, c);
+  return { x, y, M, mid: starsFrom(M, c) };
+}
+
 function expectedM(view: BookerView, x: BookerRosterEntry, y: BookerRosterEntry, i: BoutForecastInput, minutes: number, c: Constants): number {
   const qb = qbasePair(workOf(x), workOf(y));
   // Ring styles that fit (D182 release 3): their phase lifts if they work it together, which he expects as usual.
@@ -140,10 +150,9 @@ function noiseSides(view: BookerView, i: BoutForecastInput, s: number, c: Consta
 
 /** The booker's forecast for one bout. Null if either wrestler isn't on his roster. */
 export function boutForecast(view: BookerView, i: BoutForecastInput, c: Constants): BoutForecast | null {
-  const byId = new Map(view.roster.map((r) => [r.id, r] as const));
-  const x = byId.get(i.wrestlers[0]), y = byId.get(i.wrestlers[1]);
-  if (!x || !y) return null;
-  const M = expectedM(view, x, y, i, i.minutes, c);
+  const point = boutMidpoint(view, i, c);
+  if (!point) return null;
+  const { x, y, M, mid } = point;
   // Match noise (§1.5) on the booker's read of their storytelling; his own estimates widen the range as his Talent
   // Evaluation falls.
   const s = clamp(0.8 * ((x.est.storytelling + y.est.storytelling) / 2 / 100) + 0.2 * (view.booker.matchMaking / 100), 0, 1);
@@ -162,7 +171,7 @@ export function boutForecast(view: BookerView, i: BoutForecastInput, c: Constant
   const ideal = tOpt(i.label);
   const length = i.minutes > stamina + 2 ? 'long' : i.minutes < ideal * 0.6 ? 'short' : 'ok';
   const minutes = view.nightRules ? nightRange(i.minutes, { ...(i.bout?.stip === 'falls' ? { falls: true } : {}), ...(i.bout?.finish === 'draw' ? { draw: true } : {}) }) : null;
-  return { stars: { low, mid: starsFrom(M, c), high }, recommended, stamina, ideal, atRecommended: starsFrom(expectedM(view, x, y, i, recommended, c), c), length, ...(minutes ? { minutes } : {}) };
+  return { stars: { low, mid, high }, recommended, stamina, ideal, atRecommended: starsFrom(expectedM(view, x, y, i, recommended, c), c), length, ...(minutes ? { minutes } : {}) };
 }
 
 /** One of the pair's bookings this week, with its forecast stars. */

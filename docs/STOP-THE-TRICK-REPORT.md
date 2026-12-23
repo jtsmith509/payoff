@@ -290,3 +290,106 @@ console.log(JSON.stringify({pilot,today:compare(121,167,{}),pair:compare(121,167
 ```
 
 </details>
+
+## Part three · What does settling a feud cost?
+
+**Settling cost $2,255 at the gate over the next four weeks, $3,562 over twelve and $5,941 over twenty-six.** Saturday itself gained just $12. The old pair lost most of its drawing power, both wrestlers lost headliners, and the next feud started at about 1.15 heat against 2.06 going in.<br>
+**Stopping heat growth after six weeks closed the most ground.** It cut the three-year profit advantage of never settling from $75,473 to $41,061, about 46%. Never settling still won 32 of 40 territories. I would test that cap alongside faster replacement feuds before changing play.
+
+### A single ending, 200 ways
+
+Each row starts the week **after** the decision. The differences here and through the show breakdown are settle minus stay open. “Ahead” counts higher gates in the settled copy, out of 200. The observed range covers individual pairs. The mean range estimates uncertainty across territories.
+
+| Weeks | Settle $ | Stay open $ | Difference $ | Mean range $ | Observed range $ | Ahead | Profit change $ |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 4 | 51,286 | 53,540 | −2,255 | [−2,617, −1,893] | −13,506 to 4,272 | 32 | −1,275 [−1,572, −979] |
+| 12 | 160,623 | 164,186 | −3,562 | [−4,915, −2,209] | −44,794 to 73,242 | 58 | −1,779 [−2,579, −980] |
+| 26 | 364,619 | 370,559 | −5,941 | [−9,639, −2,243] | −97,594 to 282,518 | 82 | −2,335 [−4,164, −506] |
+
+The median 26-week difference was −$3,607. Two windows ended early, both in territory 595. Keeping only the 198 pairs that played every night gives −$6,935. These are overlapping windows. Adding up the costs of repeated decisions would count the same nights many times.
+
+### What replaces the old pair
+
+The old pair went into Saturday at 2.06 heat and came out at **1.27 settled against 2.07 open**. The first four weeks lost $3,911 of draw from that pairing. Heat with other opponents recovered $963. The rest of the card covered another $693. That early shortfall is the clearest cost.
+
+| Weeks | Old pair $ | Other opponents $ | Changed main $ | Same main $ | Total $ |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 4 | −3,911 | +963 | +597 | +96 | −2,255 |
+| 12 | −5,573 | +3,085 | −888 | −186 | −3,562 |
+| 26 | −7,491 | +3,863 | −1,875 | −438 | −5,941 |
+
+For each later house I replayed the attendance calculation with the same noise, price and capacity. First I set the old pair’s heat to 1, then did the same for each wrestler’s other matches. The first two columns compare the dollars those steps took away on each side. The second includes work before a new feud starts. The order matters when a match loses an advertised slot. I split what remained by whether the main event changed between copies, counting a missing show as a change. Those columns include the other bouts, Star Power, town effects and closures. They cannot isolate the effect of switching headliners. Totals use unrounded dollars.
+
+| Wrestler | New feud | Mean wait | Median wait | Match seen | First heat | Old heat | On top, settle | On top, open |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Winner | 196 | 4.5 | 3.0 | 196 | 1.16 | 2.07 | 27.4 | 39.3 |
+| Loser | 193 | 5.8 | 4 | 193 | 1.14 | 2.06 | 23.7 | 40.5 |
+
+The wait counts weeks to a new active feud after settlement. The first heat is the frozen reading at its first match. The old heat uses the same wrestlers with an observed new match. Four winners and seven losers had no new feud by week 26. Waits exclude them. The last two columns count main-event nights in those 26 weeks across **all** 200 cases.
+
+### What the two wrestlers lose
+
+| Whose bouts | Weeks | Gate on top $ | Heat | Stars | Star Power | Nights on top |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Office | 4 | — | −0.139 [−0.154, −0.125] | −0.052 [−0.062, −0.041] | −6.0 [−8.5, −3.5] | — |
+| Office | 12 | — | −0.058 [−0.070, −0.046] | −0.035 [−0.047, −0.024] | −1.3 [−6.4, +3.7] | — |
+| Office | 26 | — | −0.031 [−0.043, −0.019] | −0.026 [−0.042, −0.010] | −4.5 [−13.2, +4.3] | — |
+| Winner | 4 | −23,066 [−25,806, −20,326] | −0.785 [−0.849, −0.721] | −0.651 [−0.720, −0.581] | −21.1 [−27.6, −14.5] | −8.7 [−9.7, −7.7] |
+| Winner | 12 | −23,823 [−29,757, −17,889] | −0.299 [−0.349, −0.248] | −0.290 [−0.343, −0.237] | −18.5 [−30.3, −6.7] | −9.0 [−11.1, −6.8] |
+| Winner | 26 | −32,283 [−43,192, −21,374] | −0.173 [−0.213, −0.132] | −0.198 [−0.249, −0.147] | −18.6 [−34.5, −2.7] | −11.9 [−15.7, −8.2] |
+| Loser | 4 | −24,500 [−27,563, −21,436] | −0.791 [−0.867, −0.715] | −0.708 [−0.788, −0.628] | −25.9 [−33.2, −18.5] | −9.4 [−10.4, −8.3] |
+| Loser | 12 | −29,922 [−35,671, −24,174] | −0.341 [−0.401, −0.280] | −0.360 [−0.417, −0.304] | −25.6 [−37.0, −14.3] | −10.8 [−13.0, −8.7] |
+| Loser | 26 | −48,111 [−56,677, −39,545] | −0.196 [−0.238, −0.154] | −0.247 [−0.289, −0.206] | −25.0 [−37.5, −12.4] | −16.8 [−19.8, −13.9] |
+
+Heat and unrounded stars average over rated bouts. Star Power is the reading at the end of the window, averaged across the current roster for the office. “Gate on top” sums every house that wrestler headlined. The same house can appear for both wrestlers. A wrestler away has no headline receipts or appearances. For heat and stars only, 29 losers without a bout in the settled copy are omitted at weeks 4 and 12, leaving 171 matched observations.
+
+### When settling paid
+
+On Saturday, 196 gates were identical. All four gains came when keeping the feud open also required dropping the loser-leaves-town stipulation. Every settlement finished clean and every alternative finished dirty. By week 26 the settled copy had the higher gate in 82 cases and more profit in 82. The hottest feuds and the main events were the most expensive to end.
+
+| At the payoff | Pairs | 4 weeks $ | 12 weeks $ | 26 weeks $ | Ahead at 26 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Heat below 1.75 | 55 | −777 | +155 | +2,633 | 28 |
+| Heat 1.75 to under 2.25 | 86 | −2,093 | −2,980 | −7,314 | 36 |
+| Heat 2.25 or more | 59 | −3,869 | −7,876 | −11,932 | 18 |
+| 4–5 weeks | 63 | −2,396 | −1,534 | +941 | 32 |
+| 6–7 weeks | 100 | −2,318 | −4,013 | −8,013 | 36 |
+| 8+ weeks | 37 | −1,845 | −5,797 | −12,058 | 14 |
+| December Classic | 40 | −3,136 | −3,891 | −6,708 | 15 |
+| Other Saturdays | 160 | −2,035 | −3,480 | −5,749 | 67 |
+| Main | 82 | −3,325 | −6,043 | −12,666 | 26 |
+| Undercard | 118 | −1,511 | −1,839 | −1,267 | 56 |
+| Loser leaves town | 29 | −3,005 | −1,085 | +7,734 | 14 |
+| Other stipulations or none | 171 | −2,128 | −3,982 | −8,260 | 68 |
+
+The positive averages share one case. In territory 595, week 17, a four-week feud at 1.49 heat sent the loser away. The other office folded seven weeks later. That one $282,518 swing lifts all three groups. Among full windows, heat below 1.75 averaged −$2,550, ages four to five −$3,600 and loser leaves town −$2,080. The first two still had small positive medians ($95 and $118 including closures). I would treat those as close decisions. Neither kind of Saturday showed an average advantage.
+
+### What the comparisons mean
+
+I used fresh seeds 581–620, the ordinary balanced, mixed office draft with current town tastes, and five first-year decisions per territory. I took the closest available dates to weeks 51, 7, 18, 29 and 40, varying the bout by seed and draw number when several ended that Saturday. This deliberately includes the Classic in every territory. It gives December more weight than the schedule does. Picking the earliest bout every time in a first pass gave only 14 main events and a four-week gate difference of −$1,190.
+
+I replayed both copies from the identical pre-week world. The office settled the first. On the second I unmarked just that payoff, called a dirty win for the same side and removed loser leaves town where required. I checked the actual result and that the feud stayed open. Afterward both copies went straight back to the ordinary booker, who could end or drop the feud later. That is a single deferral. The three-year policy below refuses **every** ending and drop as in part one.
+
+Brackets give the mean plus or minus two standard errors, grouping the five decisions from each territory together. The smaller groups are descriptive. A closed office earns no more gate or profit. The final Star Power reading stands. Gates use receipts in dollars, profit uses the change in cash. Each reported mean gets equal weight per saved decision, including when later schedules diverge.
+
+### Three years under one rule at a time
+
+| Rule | Never wins | Ties | Never profit $ | Office profit $ | Gap $ | Office change $ | Gate change | Stars change | Folds, office / never |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Today | 36 | 0 | 173,523 | 98,050 | +75,473 [+58,864, +92,081] | — | 0.00% | 0.000 | 1 / 1 |
+| Winner carries heat | 35 | 0 | 173,523 | 121,817 | +51,706 [+37,717, +65,695] | +23,766 [+11,680, +35,852] | +7.68% | +0.040 | 0 / 1 |
+| Advertised payoff | 34 | 0 | 173,523 | 122,185 | +51,338 [+33,486, +69,190] | +24,135 [+15,624, +32,645] | +3.00% | −0.002 | 0 / 1 |
+| No growth past six | 32 | 0 | 148,905 | 107,844 | +41,061 [+22,643, +59,480] | +9,794 [−1,232, +20,820] | +1.23% | +0.007 | 0 / 2 |
+
+A win means more profit than the booker **under that rule** in the same territory. The gap is never-settle minus booker. The three change columns compare the booker with ordinary play today. One holdout run per seed serves for today and both payoff bonuses, since there were zero endings and neither bonus can apply.
+
+- **Winner carries heat.** At the first weekly close of the winner’s next feud, add 60% of the old heat above 1 to that pairing, capped at its normal maximum. The first match can already have happened. Two winners use the larger credit once. This changed 43.3 openings per office on average.
+- **Advertised payoff.** For a payoff in the three advertised bouts, lift demand by 5% per completed week through week 12, before noise and capacity. Use the oldest once per show. That reached 30.2 shows per office.
+- **No growth past six.** Once a feud has six completed weeks, keep any loss but cap its closing heat at its opening value while it stays open. This stopped 42.9 gains for the office and 179.8 for never-settle per career.
+
+Run these from the repository root. Each command emits one JSON line per seed. Join on seed, with five decisions in the first output and the four policy comparisons in the second. The last argument chooses the number of workers.
+
+```sh
+pnpm exec tsx packages/cli/src/settling-cost.ts pairs 3
+pnpm exec tsx packages/cli/src/settling-cost.ts careers 4
+```

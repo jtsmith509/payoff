@@ -3,6 +3,8 @@
  * the score"), the booking, and a one-line reason. Hard keeps the reasons in words and drops any numbers in them; Easy and
  * Normal can name the evidence ("escaped the last two weeks").
  */
+import * as lines from './booker-lines';
+import { mentions } from './courier';
 import type { BoutIdea, BoutJob, IdeaWhy, Pronouns } from '@payoff/engine';
 
 export type IdeaLevel = 'easy' | 'standard' | 'hard';
@@ -63,49 +65,50 @@ export function reasonAdds(why: IdeaWhy): boolean {
   return true;
 }
 
-/**
- * The reason, one sentence. `name` gives a wrestler's billed name, `pro` his pronouns. `escapes` is shown as evidence
- * except on Hard. The finish is always the one passed in: a protected star is kept from a clean loss by a DQ whatever the
- * reason was written for (the towns playtest: "wins again, clean" under his DQ).
- */
-export function ideaReason(why: IdeaWhy, finish: BoutIdea['finish'], name: (id: string) => string, pro: (id: string) => Pronouns, level: IdeaLevel): string {
-  const w = name(why.winner), l = name(why.loser), wp = pro(why.winner), lp = pro(why.loser);
-  const n = why.escapes ?? 0;
-  // The evidence in the booker's voice (the copy deck §5), in the loser's own pronouns; Hard keeps the count off.
-  const escaped = level === 'hard' || n < 2 ? `${l} keeps slipping away` : `That's ${times(n)} ${lp.he}'s slipped away`;
-  const how = finish === 'clean' ? 'clean' : finish === 'dq' ? 'by DQ' : 'with a dirty finish';
-  // A visiting star's manager (D192): the reason is his terms, whatever the bout's job would have said.
-  if (why.manager) return `${w}'s manager hasn't agreed to a loss: ${wp.he} wins ${how}.`;
-  let text: string;
+export function ideaReason(why: IdeaWhy, finish: BoutIdea['finish'], name: (id: string) => string, pro: (id: string) => Pronouns, level: IdeaLevel, seed = 0, week = 0): string {
+  const w = name(why.winner), l = name(why.loser), n = why.escapes ?? 0;
+  const how = finish === 'dq' ? 'by DQ' : finish === 'dirty' ? 'dirty' : 'clean';
+  const words: Record<string, string> = {
+    W: w, L: l, F: how, V: finish === 'dq' ? 'a win by DQ' : `a ${how} win`, H: pro(why.loser).him, P: pro(why.loser).his,
+    N: level === 'hard' || n < 2 ? 'before' : times(n),
+  };
+  const say = (choices: readonly string[]) => lines.thisWeek(choices, seed, week).replace(/\b[WLFHPNV]\b/g, token => words[token]!);
+  // Terms can reverse the proposed result. Don't attribute the original winner's history to the replacement.
+  if (why.manager) return say(lines.manager);
+  if (why.business) return say(lines.refusal);
   switch (why.code) {
-    case 'settle_payback': text = `${n >= 1 ? escaped : `${l} got away with it`}; ${w} finally gets ${lp.him}, ${how}, to end it.`; break;
-    case 'settle_best': text = `${w} is the better prospect: ${wp.he} goes over ${how} to end it.`; break;
-    case 'settle_upset': text = `The other payoff: ${w} goes over ${how}, and the feud ends ${wp.his} way.`; break;
-    case 'build_turn': text = why.hold
-      ? `${escaped}; ${w} wins by DQ, so it turns without settling before the Classic.`
-      : n >= 2 ? (finish === 'clean' ? `${escaped}; a clean win makes ${w} a credible challenger.` : `${escaped}; ${w} finally wins, ${how}, and the feud turns.`) : `${w} wins ${how}: the feud turns, and ${l} has something to answer.`; break;
-    case 'build_steal': text = `${l} won clean last time; ${w} steals one back ${how}.`; break;
-    case 'build_protect': text = `${w} wins, but not cleanly: the feud stays unresolved and ${l} has a reason to come back.`; break;
-    case 'build_momentum': text = `${w} won last time and wins again, ${how}${finish === 'clean' ? ': momentum' : ''}.`; break;
-    case 'over_better': text = finish === 'clean' ? `${w} is the better prospect, worth building with a decisive win.` : `${w} is the better prospect: ${wp.he} wins ${how}.`; break;
-    case 'over_protected': text = `${w} is one of the top three stars: ${wp.he} doesn't lose clean.`; break;
-    case 'over_rematch': text = `${w} lost last week: ${wp.he} gets it back.`; break;
-    case 'over_again': text = `${w} beat ${l} last week and does it again.`; break;
-    case 'over_upset': text = `The other way: ${w} wins ${how}.`; break;
-    // The finishes pass's reasons (D207): a bout's own idea never carries them, but the type is shared.
-    case 'draw_even': text = `${w} and ${l} are too even to split: the time limit runs out.`; break;
-    case 'draw_equal': text = `${w} goes the distance with the champion: it makes ${wp.him} ${lp.his} equal.`; break;
-    case 'draw_rematch': text = `A draw sells the rematch.`; break;
-    case 'falls_main': text = `Two out of three falls for the main event.`; break;
-    case 'falls_sweep': text = `${w} goes over in straight falls.`; break;
-    case 'stip_blowoff': text = `A stipulation to end the feud.`; break;
+    case 'build_protect': return finish === 'dq'
+      ? say(lines.protectDQ)
+      : say(lines.protectDirty);
+    case 'build_turn':
+      if (why.hold) return say(lines.hold);
+      if (n >= 2) return say(lines.turnEscapes);
+      return say(lines.turn);
+    case 'settle_payback': return say(lines.payback);
+    case 'settle_best': return say(lines.best);
+    case 'settle_upset': return say(lines.upset);
+    case 'build_steal': return say(lines.steal);
+    case 'build_momentum': return say(lines.momentum);
+    case 'over_better': return say(lines.prospect);
+    case 'over_protected': return say(lines.protectStar);
+    case 'over_rematch': return say(lines.rematch);
+    case 'over_again': return say(lines.again);
+    case 'over_upset': return say(lines.surprise);
+    case 'draw_even': case 'draw_equal': case 'draw_rematch': return drawReason(seed, week);
+    case 'falls_main': case 'falls_sweep': case 'stip_blowoff': {
+      const call = why.code === 'falls_main' ? 'two out of three' : why.code === 'falls_sweep' ? `${w} in straight falls` : 'a special rule to settle it';
+      return say(lines.special).replace('@', () => call);
+    }
   }
-  return why.business ? `${text} (${l} won't agree to lose here, so the booking changed.)` : text;
+}
+
+export function drawReason(seed: number, week: number): string {
+  return lines.thisWeek(lines.draw, seed, week);
 }
 
 /** The badge is the decision. A pitch for the bare pair may explain it, but never overrides it. */
 export function markedAdvice(mark: { winner?: string; finish?: BoutIdea['finish'] }, ideas: readonly BoutIdea[],
-  name: (id: string) => string, pro: (id: string) => Pronouns, level: IdeaLevel, plan = false, conflict?: 'stall' | 'nopayoff') {
+  name: (id: string) => string, pro: (id: string) => Pronouns, level: IdeaLevel, plan = false, conflict?: 'stall' | 'nopayoff', seed = 0, week = 0, card: string[] = []) {
   const { winner, finish } = mark;
   const pick = ideas.findIndex(i => i.finish === finish && i.winner === winner);
   const chosen = ideas[pick];
@@ -116,18 +119,21 @@ export function markedAdvice(mark: { winner?: string; finish?: BoutIdea['finish'
     pick, winner: undefined, finish,
     winWhy: `${subject} keep them level. Neither needs to take a loss tonight.`,
     finWhy: 'A time-limit draw leaves the rematch open.' + cost,
-    reason: 'The draw leaves them level and gives us a return match.' + cost,
+    reason: drawReason(seed, week) + cost,
   };
   if (!winner || !finish) return { pick: -1, winner, finish, winWhy: '', finWhy: '', reason: '' };
   const who = name(winner);
   const how = finish === 'dq' ? 'by DQ' : finish;
-  const reason = chosen ? ideaReason(chosen.why, finish, name, pro, level)
-    : finish === 'dq' ? 'A disqualification leaves the loser a claim to another match.'
-    : finish === 'dirty' ? 'A stolen win gives the loser a score to settle.'
-    : 'A clean win leaves no doubt about who was better tonight.';
+  const names = [...card, who, ...(chosen ? [name(chosen.why.loser)] : [])];
+  const reason = chosen ? ideaReason(chosen.why, finish, name, pro, level, seed, week)
+    : lines.thisWeek(finish === 'dq'
+      ? lines.otherDQ
+      : finish === 'dirty'
+        ? lines.otherDirty
+        : lines.otherClean, seed, week);
   return { pick, winner, finish,
-    winWhy: `${subject} put ${who} over. ${reason}`,
+    winWhy: mentions(names)(`${subject} put ${who} over. ${reason}`),
     finWhy: `${who} wins ${how}.${cost}`,
-    reason: `${who} wins ${how}. ${reason}${cost}`,
+    reason: mentions(names)((chosen && reason.includes(who) ? reason : `${who} wins ${how}. ${reason}`) + cost),
   };
 }

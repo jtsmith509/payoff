@@ -46,13 +46,14 @@ describe('an idea on one line (the copy deck §5)', () => {
 
 describe('the escape evidence (the copy deck §5)', () => {
   const turn = (escapes: number) => why({ code: 'build_turn', winner: 'a', loser: 'b', escapes });
-  it('counts the escapes in the loser\'s pronouns on Normal', () => {
-    expect(ideaReason(turn(2), 'clean', name, () => HE, 'standard')).toMatch(/^That's twice he's slipped away/);
-    expect(ideaReason(turn(3), 'clean', name, () => SHE, 'standard')).toMatch(/^That's three times she's slipped away/);
+  it('counts escapes on Normal and uses the right object pronoun for the loser', () => {
+    expect(ideaReason(turn(2), 'clean', name, () => HE, 'standard')).toContain('Sid Tully got away twice');
+    expect(ideaReason(turn(3), 'clean', name, () => SHE, 'standard')).toContain('Sid Tully got away three times');
+    for (const p of [HE, SHE]) expect(ideaReason(why({ code: 'settle_payback', escapes: 2 }), 'clean', name, () => p, 'standard', 1, 2)).toContain(`catches ${p.him} clean`);
   });
   it('keeps the count off on Hard', () => {
     const r = ideaReason(turn(3), 'clean', name, () => HE, 'hard');
-    expect(r).toContain('keeps slipping away');
+    expect(r).toContain('got away before');
     expect(r).not.toMatch(/three|twice|\d/);
   });
 });
@@ -60,10 +61,10 @@ describe('the escape evidence (the copy deck §5)', () => {
 describe('the reasons that name both wrestlers (the women\'s division)', () => {
   const reason = (w: IdeaWhy, finish: BoutIdea['finish'] = 'clean') => ideaReason(w, finish, name, () => SHE, 'standard');
   it('names them in the feud-turn, prospect and repeat reasons, with no pronoun for either', () => {
-    expect(reason(why({ code: 'build_turn', escapes: 2 }), 'dirty')).toBe('That\'s twice she\'s slipped away; The Midnight Condor finally wins, with a dirty finish, and the feud turns.');
-    expect(reason(why({ code: 'build_turn', escapes: 1 }), 'dirty')).toBe('The Midnight Condor wins with a dirty finish: the feud turns, and Sid Tully has something to answer.');
-    expect(reason(why({ code: 'over_better' }))).toBe('The Midnight Condor is the better prospect, worth building with a decisive win.');
-    expect(reason(why({ code: 'over_again' }))).toBe('The Midnight Condor beat Sid Tully last week and does it again.');
+    expect(reason(why({ code: 'build_turn', escapes: 2 }), 'dirty')).toBe('Sid Tully got away twice. The Midnight Condor wins dirty.');
+    expect(reason(why({ code: 'build_turn', escapes: 1 }), 'dirty')).toBe('The Midnight Condor wins dirty. Give Sid Tully something to answer.');
+    expect(reason(why({ code: 'over_better' }))).toBe('I see more in The Midnight Condor. The Midnight Condor wins clean.');
+    expect(reason(why({ code: 'over_again' }))).toBe('The Midnight Condor beat Sid Tully last week. The Midnight Condor wins clean again.');
   });
 });
 
@@ -78,17 +79,17 @@ describe('a reason says the finish he booked', () => {
   });
   it('says a second win in a row the way it comes', () => {
     const again = (finish: BoutIdea['finish']) => ideaReason(why({ code: 'build_momentum' }), finish, name, () => HE, 'easy');
-    expect(again('clean')).toBe('The Midnight Condor won last time and wins again, clean: momentum.');
-    expect(again('dq')).toBe('The Midnight Condor won last time and wins again, by DQ.');
-    expect(again('dirty')).toBe('The Midnight Condor won last time and wins again, with a dirty finish.');
+    expect(again('clean')).toBe('The Midnight Condor won last time. Let The Midnight Condor win again clean.');
+    expect(again('dq')).toBe('The Midnight Condor won last time. Let The Midnight Condor win again by DQ.');
+    expect(again('dirty')).toBe('The Midnight Condor won last time. Let The Midnight Condor win again dirty.');
   });
   it('ends a feud the way it was booked', () => {
     const says = (code: IdeaWhy['code'], finish: BoutIdea['finish']) => ideaReason(why({ code, escapes: 1 }), finish, name, () => HE, 'hard');
-    expect(says('settle_payback', 'clean')).toBe('Sid Tully keeps slipping away; The Midnight Condor finally gets him, clean, to end it.');
-    expect(says('settle_payback', 'dq')).toBe('Sid Tully keeps slipping away; The Midnight Condor finally gets him, by DQ, to end it.');
-    expect(says('settle_best', 'dq')).toBe('The Midnight Condor is the better prospect: he goes over by DQ to end it.');
-    expect(says('settle_upset', 'dq')).toBe('The other payoff: The Midnight Condor goes over by DQ, and the feud ends his way.');
-    expect(says('over_better', 'dq')).toBe('The Midnight Condor is the better prospect: he wins by DQ.');
+    expect(says('settle_payback', 'clean')).toBe('Sid Tully got away before. The Midnight Condor settles it clean.');
+    expect(says('settle_payback', 'dq')).toBe('Sid Tully got away before. The Midnight Condor settles it by DQ.');
+    expect(says('settle_best', 'dq')).toBe('The Midnight Condor is the better prospect. Let The Midnight Condor end it by DQ.');
+    expect(says('settle_upset', 'dq')).toBe('End it the other way. The Midnight Condor wins by DQ.');
+    expect(says('over_better', 'dq')).toBe('I see more in The Midnight Condor. The Midnight Condor wins by DQ.');
   });
 });
 
@@ -151,4 +152,43 @@ it('backs the marked plan, keeps capitals and states the cost of the other payof
   expect(advice.winWhy).toMatch(/Your plan.*Sid Tully.*better prospect/);
   expect(advice.finWhy).toContain('The crowd was promised the other ending');
   expect(advice.reason).not.toContain('The Midnight Condor wins');
+});
+
+it('lets each reason rest for eight full weeks, even through a change of year', () => {
+  const kinds: IdeaWhy['code'][] = ['settle_payback','settle_best','settle_upset','build_turn','build_steal','build_protect','build_momentum','over_better','over_protected','over_rematch','over_again','over_upset','draw_even','draw_equal','draw_rematch','falls_main','falls_sweep','stip_blowoff'];
+  for (const code of kinds) {
+    for (const w of [why({ code }), why({ code, escapes: 3 }), why({ code, manager: true })]) {
+      const lines = Array.from({ length: 18 }, (_, i) => ideaReason(w, 'dq', name, () => SHE, 'standard', 27, 48 + i));
+      for (let i = 0; i < 10; i++) expect(new Set(lines.slice(i, i + 9)).size, code).toBe(9);
+    }
+  }
+});
+
+it('also rests a whole-card recommendation that neither bare-pair idea covers', () => {
+  for (const finish of ['clean', 'dirty', 'dq', 'draw'] as const) {
+    const lines = Array.from({ length: 9 }, (_, week) =>
+      markedAdvice({ winner: 'a', finish }, [], name, () => HE, 'hard', false, undefined, 11, week).reason);
+    expect(new Set(lines).size).toBe(9);
+    expect(lines.every(line => finish === 'draw' ? /draw/i.test(line) : line.includes(name('a')))).toBe(true);
+  }
+});
+
+it('speaks every booking aloud without hanging a finish off a noun', () => {
+  const codes: IdeaWhy['code'][] = ['build_turn', 'build_momentum', 'build_steal', 'over_rematch', 'over_again',
+    'over_better', 'over_protected', 'over_upset', 'settle_best', 'settle_upset', 'settle_payback', 'build_protect',
+    'draw_rematch', 'falls_main', 'falls_sweep', 'stip_blowoff'];
+  const cases = [...codes.map(code => why({ code })), ...([{ manager: true }, { business: true }, { hold: true }, { escapes: 2 }] as const)
+    .map(flags => why({ code: 'build_turn', ...flags }))];
+  const lines: string[] = [];
+  for (const w of cases) for (const finish of ['clean', 'dirty', 'dq'] as const) {
+    for (let slot = 0; slot < 9; slot++) {
+      lines.push(ideaReason(w, finish, id => id === 'a' ? 'Tully' : 'Oakes', () => HE, 'standard', 0, slot));
+    }
+  }
+  for (const finish of ['clean', 'dirty', 'dq'] as const) for (let week = 0; week < 9; week++) {
+    lines.push(markedAdvice({ winner: 'x', finish }, [], name, () => HE, 'easy', false, undefined, 0, week).reason);
+  }
+  console.log(lines.join('\n'));
+  expect(lines.filter(s => / {2}|\b[WLFHPNV]\b|[@{}]|\b(another|one|return|nod|decision|a win|the win) (clean|dirty)\b|another by DQ/.test(s))).toEqual([]);
+  expect(lines).toContain('One win could be luck. Tully wins dirty.');
 });
