@@ -1823,11 +1823,18 @@ The living market adds 16 to 19% to a week, just over its limit, and the TV offe
 
 ### 155. Matchups as a face-off, not a table (raised 2026-12-23)
 
-**Status:** the owner asked for it. A sketch comes next, for the owner to approve before anything is built.
+**Status:** [a sketch](../design/matchups/matchups.html) is ready for the owner to approve. Nothing is built.
 
 The owner, on the Cards screen: "The Matchups Page needs the same UI/UX improvements as the Pick Wrestlers page, with showing the two portraits larger, details about the match, etc. Again, I like this experience better than the table/spreadsheet."
 
 Matchups lists up to 25 pairings, plus every running feud, as rows with two tiny faces, a rating, heat and a length. Pick wrestlers starts from one wrestler. Matchups should still answer "what are the best matches I could book?", but show them as matches.
+
+The sketch:
+- One match is in the ring at a time, laid out as on Pick wrestlers: two large portraits with their numbers, then the rating, heat now and after, length, one line of reasons, any warning, and Book this match.
+- It opens on the plan that is due, or on the booker's pick. The step before the table, "The booker's pairing" or "Choose another matchup", goes away.
+- Under it, every other match is a tile with both faces, the rating and the heat. Tags mark the booker's pick, the best match on paper, the hottest feud and a feud that can end tonight. A "!" marks a warning.
+- Best rating or Most heat sets the order. Feuds only and Hide warnings narrow the list.
+- The numbers are the forecast the table uses today. Champion still shows no ratings and no booker's pick.
 
 Related: the owner also wants to see whether the broadcast offers' cards can be used elsewhere (135).
 
