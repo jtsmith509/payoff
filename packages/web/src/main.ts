@@ -84,7 +84,6 @@ import { sceneLoader } from './scene-load';
 import { admissionText, coverNeed, saturdayForecast } from './saturday';
 import { priceCompare, rentWarning, roadConsequence, satMode, stepPrice, type HallRow, outputUnits } from './price-row';
 import { classicChips, forecastGap } from './crowd-scope';
-import { weekMoneyLine } from './week-money';
 import { barWidths, plotScale, stripGeometry, stripLabel, type PlotCol } from './pictures';
 import { strayPress, type BarPress } from './tapguard';
 import { contractDue, markDetail, type MarkKind } from './marks';
@@ -15481,18 +15480,26 @@ function nightBooks(n: Night, id: string): HTMLElement | null {
     ' = ', h('b', { class: `nb-net ${m.net < 0 ? 'bad' : 'good'}` }, `${m.net >= 0 ? '+' : '−'}${usd(Math.abs(m.net))} on the night`), '.');
 }
 /**
- * The week's money as one line that adds up (the 0.66.0 playtest (proposal A)): the nights' net, the week's other money
- * and the week's net, once at the head of the results. A week saved before the nights carried their money has no nights'
- * net to add, so it shows no line.
+ * The Books and both copies of the paper use the cash change, even at a negative half-dollar.
+ * Work out the unnamed costs in cents before rounding, so they never absorb a rounding difference.
  */
 function weekMoney(r: WeekReport, id: string): HTMLElement | null {
   if (!r.nights.length || !r.nights.every((x) => x.money)) return null;
-  return h('p', { class: 'note week-money', id }, weekMoneyLine(r.nights.reduce((s, x) => s + x.money!.net, 0), r.cashAfter - r.cashBefore, {
-    // Named only where the report carries the figure and the tick pays it whole: a committed budget (not an adjustment,
-    // which pays a raise and refunds a cut), and a broadcast week's rights less production (final review of the trust pass).
-    ...(r.budget && !r.budget.adjusted ? { budget: r.budget.production + r.budget.promotion } : {}),
-    ...(r.tv?.episode ? { tv: r.tv.episode.rights - r.tv.episode.production } : {}),
-  }), '.');
+  const net = r.cashAfter - r.cashBefore;
+  const nights = r.nights.reduce((s, x) => s + x.money!.net, 0);
+  const budget = r.budget && !r.budget.adjusted ? r.budget.production + r.budget.promotion : 0;
+  const tv = r.tv?.episode ? r.tv.episode.rights - r.tv.episode.production : 0;
+  const other = net - nights + budget - tv;
+  const parts: [string, number][] = [['Nights', nights]];
+  if (budget) parts.push(['the December budget', -budget]);
+  if (tv) parts.push(['television, rights less production', tv]);
+  if (other) parts.push([other < 0 ? "the week's other costs" : "the week's other money", other]);
+  const whole = (cents: number) => Math.sign(cents) * Math.round(Math.abs(cents) / 100);
+  const rounded = parts.reduce((sum, [, cents]) => sum + whole(cents), 0) !== whole(net);
+  const line = parts.map(([name, cents]) => `${name} ${signedDollars(cents)}`).join(' · ');
+  return h('div', { class: 'note' },
+    h('p', { class: 'week-money', id }, `${line} · week ${signedDollars(net)}.`),
+    rounded ? h('p', {}, 'Rounded to the dollar') : null);
 }
 /** A night's hall rent (D198), as the books settled it, or by the run's rules for a night the history let go. */
 function nightRent(week: number, night: Night): number {
@@ -16452,7 +16459,7 @@ function weekReview(r: WeekReport, recapNow: Recap | null = null, opts: { headli
       recapNow.rows.map((x) => h('tr', {}, h('td', {}, x.label), h('td', { class: 'r num' }, dollars(x.gate)), h('td', { class: 'r num' }, `${x.net >= 0 ? '+' : '−'}${dollars(Math.abs(x.net))}`), h('td', { class: 'note' }, x.notes.join('; ') || '—'))))) : null,
     h('div', { class: 'strip' },
       h('div', { class: 'stat' }, h('span', { class: 'label', id: 'review-title' }, 'Week in review'), h('b', {}, weekLabel(r.week, false))),
-      h('div', { class: 'stat' }, h('span', { class: 'label' }, ic('trend'), 'Net'), h('b', { class: net >= 0 ? 'good' : 'bad' }, `${net >= 0 ? '+' : '−'}${dollars(Math.abs(net))}`)),
+      h('div', { class: 'stat' }, h('span', { class: 'label' }, ic('trend'), 'Net'), h('b', { class: net >= 0 ? 'good' : 'bad' }, signedDollars(net))),
       h('div', { class: 'stat' }, h('span', { class: 'label' }, ic('ticket'), 'Gate'), h('b', {}, dollars(r.nights.reduce((x, n) => x + n.gate, 0))))),
     h('div', { class: 'review-grid' },
       h('div', { class: 'stack', style: 'gap: 4px' }, h('h3', {}, blind() || !fcTowns ? 'Crowds' : 'Crowds against the forecast'),
@@ -16886,7 +16893,7 @@ function weekReportPanel(r: WeekReport, final: boolean, prefix = 'night', paperA
   return h('section', { class: 'panel report' },
     h('div', { class: 'section-head row', style: 'justify-content: space-between; align-items: baseline' },
       h('div', {}, h('span', { class: 'label' }, heading), h('h3', prefix === 'night' ? {} : { id: 'dialog-title' }, weekLabel(r.week, false))),
-      h('span', { class: 'num' }, `Cash ${dollars(r.cashBefore)} → ${dollars(r.cashAfter)} `, h('b', { class: net >= 0 ? 'good' : 'bad' }, `${net >= 0 ? '+' : '−'}${dollars(Math.abs(net))}`))),
+      h('span', { class: 'num' }, `Cash ${dollars(r.cashBefore)} → ${dollars(r.cashAfter)} `, h('b', { class: net >= 0 ? 'good' : 'bad' }, signedDollars(net)))),
     prefix === 'past' && !r.cancelled.length && !frontNews(r) && loopLead(r.nights, r.week, game?.editions?.[r.week])
       ? h('div', { class: 'past-paper' }, h('h4', {}, frontHeadline(r)), h('p', {}, weekHeadline(r))) : null,
     weekMoney(r, `${prefix}-week-money`),

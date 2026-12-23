@@ -32237,6 +32237,50 @@ async function webkitOffice(browser) {
     await ctx.close();
   }
 
+  // 1281. The Channel 6 paper, the Books and the opened week share one loss. Gate so far never splits.
+  {
+    const { ctx, page, errors } = await fresh(browser, null, { touch: true });
+    const g = await playtestFinal(page, 'channel-6', 'hard', 116, 38, 250);
+    // Recreate the half-dollar boundary in the report. Rounded separately, the parts total −$595.
+    const r = g.reports.at(-1);
+    g.resultsDue = 38;
+    r.cashAfter = g.world.promotion.cash = 8303607;
+    r.cashBefore = r.cashAfter + 59550;
+    const last = r.nights.at(-1);
+    last.money.net += 182780 - r.nights.reduce((s, n) => s + n.money.net, 0);
+    last.gate += 46017700 - g.reports.flatMap(x => x.nights).reduce((s, n) => s + n.gate, 0);
+    await page.setViewportSize({ width: 320, height: 568 });
+    await readPlaytestFinal(page, g);
+    const money = id => page.evaluate(id => {
+      const panel = document.getElementById(id).closest('.report');
+      return [panel.querySelector('.section-head b').textContent, panel.querySelector('.week-money').textContent,
+        (panel.textContent.match(/Rounded to the dollar/g) ?? []).length];
+    }, id);
+    const paper = await money('night-week-money');
+    await page.raw.click('#results-books');
+    const net = await wordsAt(page, '#fig-last .ledger-value');
+    const row = await page.$eval('#books-week-38', b => b.closest('tr').cells[3].textContent);
+    const fits = [];
+    for (const width of [320, 390, 430, 568, 320]) {
+      await page.setViewportSize({ width, height: width === 568 ? 320 : 568 });
+      fits.push(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
+        document.querySelector('#fig-gate .ledger-value').textContent === '$460,177' &&
+        (innerWidth !== 320 || document.querySelector('#fig-gate').offsetTop > document.querySelector('#fig-last').offsetTop) &&
+        [...document.querySelectorAll('#books-summary .ledger-value')].every(el => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          return range.getClientRects().length === 1 && el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= innerWidth;
+        })));
+    }
+    check(fits.every(Boolean), 'The whole $460,177 gate fits, including at 320 px after rotation ' + fits);
+    await page.click('#books-week-38');
+    await page.raw.waitForSelector('#past-week-money');
+    const past = await money('past-week-money');
+    check([paper, past].every(([sum, line, notes]) => sum === '−$596' && line.includes('Nights +$1,828')
+      && line.includes('−$2,723 · week −$596.') && notes === 1) && row === net && net === '−$596' && !errors.length,
+      'The paper, the Books and week 38 agree on −$596 and explain the rounded parts once ' + JSON.stringify({ paper, past, row, net, errors }));
+    await ctx.close();
+  }
   // 1282. At the end of Road to December the verdict replaces the countdown, with Goals still at hand.
   {
     const { ctx, page, errors } = await fresh(browser);
