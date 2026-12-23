@@ -103,6 +103,11 @@ export function applyCall(card: Card, slot: BoutPlan, c?: Constants, locked = ne
   // Give the caller the full time promised. Underneath, shorten only automatic
   // bouts. Draws move between legal limits, never one minute at a time.
   const room = showMinutes(card.kind, c) - c.PROMO_MINUTES * (card.segments?.length ?? 0);
+  // Accepting his original call must preserve an already legal card. Older
+  // saves can have shorter openers, and changing those minutes changes ratings.
+  if (minutes === main.minutes && finish === main.finish && matches.reduce((sum, m) => sum + m.minutes, 0) <= room) {
+    return { ...card, matches };
+  }
   const free = matches.slice(0, -1).flatMap((m, i) => locked.has(m.id) ? [] : [i]);
   const floor = (m: MatchBooking) => Math.max(SQUEEZE_MINUTES, minutesFloor(m));
   for (const i of free) {

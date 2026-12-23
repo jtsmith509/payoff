@@ -5991,11 +5991,11 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 **I433 (2026-12-23). What five years wore out (Version 300, Q33).** Page only. No new save fields or changes to the simulation.
 
 - Date a broken finish from its show key, even after the booker investigates. Count the cards before the Classic from the open week, excluding the Classic itself. Put the Saturday date on Home and the call. In a promotion with a belt, Choose a headliner opens the Classic plan, while Goals keeps the championship candidates.
-- Keep the called length and every owned bout. Reserve promo time and at least five minutes or the stipulation minimum for each automatic bout. Move automatic draws only to legal shorter limits. Before Lock, show the missing time if the card still cannot fit.
+- Keep an already fitting proposal intact when the booker's time and finish stand, even with a short opener in an old save. When fitting a new call, keep the called length and every owned bout. Reserve promo time and at least five minutes or the stipulation minimum for each automatic bout. Move automatic draws only to legal shorter limits. Before Lock, show the missing time if the card still cannot fit.
 - In both review columns give the result, using only that main event's belt record. Base the monthly note on the previous Saturday's public gate and official rating. Use four openings in calendar order. Station offers and their answers call the run a trial.
 - Look back 52 completed weeks for Courier openings, including last December. With no rested, true story left, print the plain account. Identify earlier cheating and disqualifications from the same wrestler's road main events. Keep the paper's stored form and town.
 
-*Checks.* year-five, hub-calls, card-advice, builder-finishes, writing-seasons and courier cover the dates, timing, review, booker and returns. Browser 1020 chooses a headliner with a reigning champion at three widths. Migrate 101, 103, 105 for the trial and 190, 197 for the card count. A third-year save from the previous build advanced unchanged through load. Three five-year surveys are in the Q33 report.
+*Checks.* year-five, hub-calls, card-advice, builder-finishes, writing-seasons and courier cover the dates, timing, review, booker and returns. Browser 763 keeps the earlier game's two weeks of ratings. Browser 1020 chooses a headliner with a reigning champion at three widths. Migrate 101, 103, 105 for the trial and 190, 197 for the card count. A third-year save from the previous build advanced unchanged through load. Three five-year surveys are in the Q33 report.
 
 **I431 (2026-12-23). Play ahead in WebKit (Version 298).** Q31. Browser checks only. No game or save changes.
 
