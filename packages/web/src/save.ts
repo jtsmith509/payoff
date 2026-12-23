@@ -26,7 +26,7 @@ import { readMarketSave, writeMarketSave, ECONOMY_VERSIONS, PREMISE_KINDS, isFal
 import { loadPinnedConstants } from '@payoff/constants';
 import { recoverTv, type WeekReport } from './report';
 import { packReports, payrollOk, reviewDue, tvOk, unpackReports, validFacts, validReviews, type YearFacts, type YearReview } from './year';
-import { PROMOTION, ROAD, type Drafted } from './scenarios';
+import { MISSING_DRAFT, PROMOTION, ROAD, type Drafted } from './scenarios';
 import { closeDate } from './career-close';
 import type { LaunchStamp } from './wins';
 import type { CallRecord } from './call-lead';
@@ -505,10 +505,12 @@ export function checkSave(input: unknown, id: SaveIdentity): (Save & { dropped?:
       const career = isObj(w.career) ? w.career : {};
       const draft = isObj(input.drafted) ? input.drafted.careerRecord : undefined;
       if (!marketKnown(w) || (isObj(draft) && (!marketRules(draft) || draft.market !== career.market)) ||
-        (career.market && (!validDrafted(input.drafted) || !validCareerRecord(draft)))) return RULES_UNKNOWN;
+        (career.market && input.drafted !== undefined && (!validDrafted(input.drafted) || !validCareerRecord(draft)))) return RULES_UNKNOWN;
       if (w.outside !== undefined) {
         try { expanded = { ...input, world: readMarketSave(w as unknown as World, currentRules) }; }
         catch { return MARKET_DAMAGED; }
+        // The world is readable, but without its draft there is no way to replay this promotion.
+        if (input.drafted === undefined) return MISSING_DRAFT;
       }
     }
     if (input.v !== 2 || !sameEngine(input.engine, id)) throw new Error('it was made by an older version of the game');
@@ -744,6 +746,7 @@ export function saveInfo(raw: unknown, id: SaveIdentity, when: (absWeek: number)
     return { ...base, status: 'damaged', reason: checked };
   }
   if ((compareVersions(r.engine as string, id.engine) ?? 1) > 0) return { ...base, status: 'newer', reason: `it was made by a newer version (${r.engine as string})` };
+  if (checked === MISSING_DRAFT) return { ...base, status: 'old', reason: checked };
   if (id.scenarioIds.includes(sc.id as string) && isNum(sc.startWeek) && completeLog(r.log, sc.startWeek, wk)) {
     // A rebuild known to fail (the review after I218) is offered as what it is: an older save to export or start over from.
     const why = id.rebuildProblem?.(r) ?? null;

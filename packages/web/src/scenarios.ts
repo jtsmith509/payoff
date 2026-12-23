@@ -400,9 +400,11 @@ const earlierPrints = new Map<string, readonly string[]>([
   ['5-2baf2da0bd911c18', ['253d83b0a00d00fd', '2094256a0b7ca39e', '86a2e6defe9775ad', 'f2242c532376e69f']],
 ]);
 
+export const MISSING_DRAFT = "its draft isn't recorded, so the roster it started with can't be known";
+
 /** Both the save row and replay ask here before offering a rebuild (I218, I430). */
 export function savedDraftProblem(seed: number, c: Constants, d: Drafted | undefined): string | null {
-  if (!d) return "its draft isn't recorded, so the roster it started with can't be known";
+  if (!d) return MISSING_DRAFT;
   const pool = savedPool(seed, c, d);
   const different = 'this version drafts from a different pool of wrestlers';
   if (d.poolVersion !== 1 && !isDraftRecipe(d.poolVersion)) return different;

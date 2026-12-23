@@ -569,6 +569,16 @@ describe('I428 · market saves', () => {
     ]) expect(checkSave({ ...s, world: bad }, identity)).toMatch(/booking rules/);
     expect(checkSave({ ...s, drafted: { ...s.drafted, careerRecord: { ...career, market: 'living-v2' } } }, identity)).toMatch(/booking rules/);
   });
+  it('offers a fresh start for an older market without a draft, but never rebuilds a damaged cast', () => {
+    const wire = JSON.parse(saveText(promotion()));
+    const calendar = () => ({ year: 1, weekOfYear: 1 });
+    delete wire.drafted;
+    expect(saveInfo(wire, identity, calendar).status).toBe('damaged');
+    const older = { ...wire, log: [], engine: '0.16.0' };
+    expect(saveInfo(older, identity, calendar)).toMatchObject({ status: 'old', reason: expect.stringContaining("its draft isn't recorded") });
+    older.world.outside.people.pop();
+    expect(saveInfo(older, identity, calendar).status).toBe('damaged');
+  });
   it('expands a compact save before checking it and refuses damaged records even for a rebuild', () => {
     const s = promotion();
     const wire = JSON.parse(saveText(s));
