@@ -229,7 +229,9 @@ function shimResults(page) {
     if (typeof sel === 'string' && (IN_MENU.test(sel) || IN_MORE.test(sel)) && !(await $(sel)) && (await $('#view-inbox'))) { await click('#tab-home'); await wfs(`${sel}, #delegate-menu, #cards-more`, { timeout: 10000 }).catch(() => {}); }
     // On a phone the big panel folds its other ways, Delegate… among them, into Other ways (hub T6, B5): opened first.
     if (typeof sel === 'string' && (await $('#home-other:not([open])')) && (await page.evaluate((s) => { try { return !!document.querySelector(s)?.closest('#home-other:not([open])'); } catch { return false; } }, sel))) await click('#home-other > summary');
-    if (typeof sel === 'string' && IN_MENU.test(sel) && (await $('#delegate-menu:not([open])')) && (await $(sel)) && !(await isVis(sel))) await click('#delegate-menu > summary');
+    // WebKit gives a positioned child of closed details a box. Its centre can hit the bar underneath.
+    // Open the actual ancestor before asking Playwright to click the child (1000).
+    if (typeof sel === 'string' && IN_MENU.test(sel) && await $(`#delegate-menu:not([open]) ${sel}`)) await click('#delegate-menu > summary');
     if (typeof sel === 'string' && IN_MORE.test(sel) && (await $('#cards-more:not([open])')) && (await $(sel)) && !(await isVis(sel))) await click('#cards-more > summary');
     // The frame's menu (☰) on a desktop and More on a phone (hub T4) hold the save, feedback and main-menu actions, the
     // next big show and, on a phone, the last four tabs: a check using one opens its sheet first, as a player would.
@@ -1666,9 +1668,59 @@ async function roadSaturday(page) {
   await page.click('#card-tab-big');
 }
 
+/** 1000. The sandbox Office used by 55 and 961, on the WebKit port. Run by hand with pnpm test:webkit. */
+async function webkitOffice(browser) {
+  for (const [width, height] of [[390, 844], [1100, 800], [1280, 720]]) {
+    for (const input of ['click', 'tap', 'keyboard']) {
+      const { ctx, page, errors } = await fresh(browser, null, { touch: input === 'tap' });
+      const label = `WebKit ${width} × ${height}, ${input}`;
+      try {
+        await page.setViewportSize({ width, height });
+        await sandboxRun(page);
+        const summary = '#play-ahead summary';
+        if (input === 'keyboard') {
+          // WebKit on Mac skips buttons on Tab alone. Option-Tab includes all controls.
+          const reach = async selector => {
+            for (let n = 0; n < 20; n++) {
+              if (await page.locator(selector).evaluate(el => el === document.activeElement)) return;
+              await page.keyboard.press('Alt+Tab');
+            }
+            throw Error(`${label} could not reach ${selector}`);
+          };
+          await reach('#delegate-summary');
+          await page.keyboard.press('Enter');
+          await reach(summary);
+          await page.keyboard.press('Enter');
+          await reach('#play-target');
+          await page.locator('#play-target').selectOption('3');
+          await reach('#play-go');
+          await page.keyboard.press('Enter');
+        } else {
+          if (input === 'tap') {
+            await page.tap('#delegate-summary');
+            await page.tap(summary);
+          } else {
+            // Exercise the very same menu helper as 55 and 961.
+            await page.click(summary, { timeout: 5000 });
+          }
+          await page.locator('#play-target').selectOption('3');
+          if (input === 'tap') await page.tap('#play-go');
+          else await page.click('#play-go');
+        }
+        const recap = page.locator('#recap');
+        await recap.waitFor({ timeout: 30000 });
+        check(await recap.locator('h3').textContent() === 'Played 2 weeks' &&
+          await recap.locator('tr').count() === 3 && (await saved(page)).world.week === 2 &&
+          !errors.length, `${label} played and saved both weeks ${errors.join(' ')}`);
+      } finally { await ctx.close(); }
+    }
+  }
+}
+
 (async () => {
   const server = await serve();
-  const browser = await chromium.launch();
+  const manualWebKit = process.argv.includes('--webkit');
+  const browser = await (manualWebKit ? require('playwright').webkit : chromium).launch();
   // The opening (BACKLOG 113) is off in every context but its own check's ({ intro: true }): a check opens on the title's menu.
   const openContext = browser.newContext.bind(browser);
   browser.newContext = async ({ intro = false, ...o } = {}) => {
@@ -1677,6 +1729,13 @@ async function roadSaturday(page) {
     if (!intro) await ctx.addInitScript(() => { try { localStorage.setItem('payoff-intro', 'off'); } catch { /* none */ } });
     return ctx;
   };
+
+  if (manualWebKit) {
+    try { await webkitOffice(browser); }
+    finally { await browser.close(); server.close(); }
+    if (failures.length) process.exitCode = 1;
+    return;
+  }
 
   // 1. Territory 1: $3,000 production, then let the office decide every week. One click on Confirm must do it. (It was
   // territory 2 until the touring giant joined Road, opening 3; territory 2's blowoff now rates 3.75★, a quarter short.)
