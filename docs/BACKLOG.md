@@ -1342,7 +1342,7 @@ The owner asked how much the two wrestlers' styles and numbers affect their heat
 
 **Reopened** 2026-12-23. After playing with the new writing, the owner says it's better but "still feeling very mechanical, wooden, rote and formulaic." [Writing that knows the story](writing/VOICE-PLAN.md) has the causes, eight real weeks before and after, and a five-step plan. The owner approved it the same day, in the voice of its samples. Step 1 is [Q61](queue/Q61-stop-the-repeats.md) (Version 320, I453).
 
-**Status:** Step 1 of the writing plan is live (Version 320, I453, Q61). Each career draws fresh eligible stories in its own order. The booker rests a wording for eight weeks and checks the last two houses. The paper shortens repeat mentions and prints only reactions it can explain. The line-picking fix shipped in [Q9](queue/Q9-no-repeats.md) (Version 283, I416). The 60 new pools had no premature style repeats. The lists still share sentences, and 65% of wrestlers share at least one program line. The owner chose Gemini from the blind trial on 2026-12-23. [Its twenty pieces](writing/SET-1.txt) are kept, and two briefs ask for the rest: [sixty bios](writing/FULL-BIOS-BRIEF.md) and [eighty Courier stories](writing/FULL-COURIER-BRIEF.md). Q33 (Version 300, I433) rests a column for 52 weeks and varies the monthly Saturday advice with the last house and rating.
+**Status:** Step 1 of the writing plan is live (Version 320, I453, Q61). The owner approved the [voice pages](writing/VOICES.md) on 2026-12-23, and [the first stories](writing/STORIES.md) are written and edited; the [blind trial with Gemini](writing/FEUD-TRIAL-BRIEF.md) is ready to run. Each career draws fresh eligible stories in its own order. The booker rests a wording for eight weeks and checks the last two houses. The paper shortens repeat mentions and prints only reactions it can explain. The line-picking fix shipped in [Q9](queue/Q9-no-repeats.md) (Version 283, I416). The 60 new pools had no premature style repeats. The lists still share sentences, and 65% of wrestlers share at least one program line. The owner chose Gemini from the blind trial on 2026-12-23. [Its twenty pieces](writing/SET-1.txt) are kept, and two briefs ask for the rest: [sixty bios](writing/FULL-BIOS-BRIEF.md) and [eighty Courier stories](writing/FULL-COURIER-BRIEF.md). Q33 (Version 300, I433) rests a column for 52 weeks and varies the monthly Saturday advice with the last house and rating.
 
 The owner's playtest: "it is clear that we need a lot of help writing. Our stories are repetitive, and some are bland, and some are weird." Wrestler bios repeat too.
 
@@ -1785,6 +1785,21 @@ The owner: "We need a better 'onboarding' experience. Right now, the player draf
 - *Written storylines.* They have fixed towns and rosters, so they may need a shorter one.
 - *Room for later.* Rivals and different maps (131) and types of wrestler (140) would join the same introduction.
 
+**What a newcomer needs, measured.** [Q81](queue/reports/Q81.md) played the first four weeks three times, as somebody new to wrestling, a fan new to managing and an experienced player. All three sold every seat on the first Saturday and lost money that week. The first question each of them had was how many tickets pay the bills, and no page answered it. Its ten facts, in the order they were needed:
+
+1. The opening week has four road gates. The draft's loss estimate is a sample of five.
+2. What the signed team costs if nobody shows up, and how many weeks $50,000 buys.
+3. Rent is only one bill. A sellout can still lose money.
+4. A point pays 1% of a gate that wrestler works. Somebody on the bench still has a guarantee and counts toward the 75.
+5. The five stops, their sizes, and the Monday that becomes the big Saturday.
+6. The biggest draw, the best worker and the best talker actually signed, with a reason to use each.
+7. Which rivals the office wants to bring back, and why.
+8. A call is an instruction. A road call repeats all week, and a Saturday call is for that show.
+9. Which towns' tastes this office knows, and how much it has seen of the others.
+10. What December compares, and what folding means.
+
+Nobody needed the locked storylines, the list of openings or another reminder that it's the 1950s.
+
 ### 151. Three lines the towns playtest caught (raised 2026-12-23, from Q36)
 
 **Status:** shipped in Version 307 (I440).
@@ -1836,6 +1851,21 @@ Matchups suggests matches. Pick wrestlers starts with a wrestler. Both show the 
 The wall shows ten tiles and a button for the rest. Best rating and Most heat order the best 25 plus every running feud. Feuds only and Hide warnings narrow the list. Champion lists every pairing with the feuds first, shows current heat and hides ratings and forecasts.
 
 Related: the owner also wants to see whether the broadcast offers' cards can be used elsewhere (135).
+
+### 156. Six things the last two playtests found (raised 2026-12-23)
+
+**Status:** queued as [Q85](queue/Q85-first-hour-fixes.md), Version 331.
+
+From [the first hour, by three newcomers](queue/reports/Q81.md) and [the Version 325 playtest](queue/reports/play-325.md).
+
+- **Different towns compared.** The paper sets a forecast for four towns against the crowd in all five, so the first trip to Port Quinlan looks like double the forecast.
+- **A draw chosen, a win described.** The booker's proposal stays under the choices without his name on it.
+- **One finish, "4 of your bouts".** The booker's own changes to lengths are counted as the player's.
+- **A last broadcast that can't sell anything** still offers to, in the older Wrestling on Channel 6.
+- **A minus on its own line.** At 320 px a loss in the Play ahead recap reads as a gain.
+- **Back in week 51** of a story that ends in week 38.
+
+**Kept for other items:** why a main event with a best guess of 4★ came in below the low end of 3★, and how many seats the promotion money bought (130); five of seven broadcasts between the same two (133, where the new offers should help).
 
 ## Long term
 

@@ -1,6 +1,6 @@
 # Four voices
 
-**Status:** drafted 2026-12-23 for the owner to approve. Step 3 of [Writing that knows the story](VOICE-PLAN.md). Nothing here is in the game.
+**Status:** approved by the owner 2026-12-23. Step 3 of [Writing that knows the story](VOICE-PLAN.md). Nothing here is in the game.
 
 Four people write or speak in Payoff. Each has a page: what they want, what they find funny, what they never say, and ten lines that show it. Approved lines become the measure for everything written later.
 
