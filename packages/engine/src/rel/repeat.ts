@@ -1,8 +1,8 @@
 /**
  * The rotate loop (I410, sameness step 4, BACKLOG 123): a pairing on the weeknight card again a week after the last
  * costs the match, more each week in a row, to a cap; a pairing that didn't meet last week is lifted, so the average
- * card rates as before (owner: "Balance cost and lift"). The figures come from docs/SAMENESS-REPORT.md, step 4. Module constants, not pinned constants, so a world
- * without the rules keeps its constants hash and its saves.
+ * card rates as before (owner: "Balance cost and lift"). The figures come from docs/SAMENESS-REPORT.md, step 4. Module
+ * constants, not pinned constants, so a world without the rules keeps its constants hash and its saves.
  */
 import type { Constants } from '@payoff/constants';
 import type { CardKind, Meeting, Relationship } from '../model/types';
