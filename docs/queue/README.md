@@ -12,16 +12,6 @@ Each lane works from the top.
 
 | Job | Lane | Branch | Version · decision · browser checks |
 |---|---|---|---|
-| [Q2 · Split the page file, part 1](Q2-split-page.md) | Build | `queue/q2-split-page` | 280 · I413 · 795–799 |
-| [Q11 · The booker says one thing at a time](Q11-one-booker.md) | Build | `queue/q11-one-booker` | 286 · I419 · 880–889 |
-| [Q3 · Download the wall poster](Q3-poster-download.md) | Build | `queue/q3-poster-download` | 281 · I414 · 800–819 |
-| [Q12 · Keyboard play in a short window](Q12-keyboard-short-window.md) | Build | `queue/q12-keyboard-short` | 287 · I420 · 890–899 |
-| [Q15 · What this town saw last time](Q15-last-time-here.md) | Build | `queue/q15-last-time-here` | 289 · I422 · 910–919 |
-| [Q21 · Pick wrestlers from a wall of faces](Q21-face-wall.md) | Build | `queue/q21-face-wall` | 292 · I425 · 940–949 |
-| [Q17 · Sixty lives, eighty stories and the halls](Q17-new-writing.md) | Build | `queue/q17-new-writing` | 291 · I424 · 930–939 |
-| [Q16 · Run Classic week again](Q16-classic-retry.md) | Build | `queue/q16-classic-retry` | 290 · I423 · 920–929 |
-| [Q23 · The approved cards as printed bills](Q23-approved-cards.md) | Build | `queue/q23-approved-cards` | 294 · I427 · 960–969 |
-| [Q22 · Jobber, Veteran, Champion](Q22-level-names.md) | Build | `queue/q22-level-names` | 293 · I426 · 950–959 |
 | [Q24 · The living market: the engine](Q24-living-market.md) | Build | `queue/q24-living-market` | 295 (part 1) · I428 · none |
 | [Q26 · A draft that's the same on every machine](Q26-draft-check.md) | Build | `queue/q26-draft-check` | 297 · I430 · 990–999 |
 | [Q32 · Six small fixes from the next-ten playtest](Q32-playtest-fixes.md) | Build | `queue/q32-playtest-fixes` | 299 · I432 · 1010–1019 |
@@ -37,6 +27,7 @@ Each lane works from the top.
 | [Q14 · Paint the five halls and the big night](Q14-five-halls.md) | Art | `queue/q14-five-halls` | 288 · I421 · 900–909 |
 | [Q10 · Inked heads in the finish pictures](Q10-finish-heads.md) | Art | `queue/q10-finish-heads` | 284 · I417 · 840–849 |
 | [Q8 · The last six finish views in ink](Q8-finish-views.md) | Art | `queue/q8-finish-views` | 282 · I415 · 820–829 |
+| [Q41 · One inked body for each build](Q41-inked-bodies.md) | Art | `queue/q41-inked-bodies` | 305 · I438 · 1070–1079 |
 
 **Not open yet.** [Q25 · The living market: the page](Q25-living-market-page.md) follows Q24 in the Build lane. The release owner adds its row after checking Q24's numbers. Don't take it before then.
 

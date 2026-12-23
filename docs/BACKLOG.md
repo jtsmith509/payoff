@@ -1396,7 +1396,7 @@ Today the tab is two pick lists of names, with a box to hide matchups that carry
 
 ### 133. Make the broadcast pick a real choice (raised 2026-12-23)
 
-**Status:** the owner chose offers, one for each reason to be on television. [The sketch](../design/broadcast-offers/broadcast-desk.html) is with the owner. Nothing is built.
+**Status:** the owner chose offers, one for each reason to be on television, and liked [the sketch](../design/broadcast-offers/broadcast-desk.html). [The design](superpowers/specs/2026-12-23-broadcast-offers-design.md) is waiting for the owner's approval. Nothing is built.
 
 The owner, on the Broadcast Pick for Channel 6: "This needs a UI/UX/gameplay redesign. At the moment, I just pick the highest rated match, and the highest rated talker, maybe tweaking for facts and circumstances if glaring. There's no sense of choice or tradeoff, no big upside, no busts. It's just kind of rote. It needs a complete redesign in how it works, both visually and within the game."
 
@@ -1432,7 +1432,7 @@ Only the offers that fit the week come up. Each shows a range before the broadca
 
 **From the period,** as far as web searches can check it: promoters used free television to advertise paid cards, local title matches and [visiting world champions](https://en.wikipedia.org/wiki/National_Wrestling_Alliance_on_television). [Chicago's promoter](https://en.wikipedia.org/wiki/Fred_Kohler_Enterprises) made stars on a national show and hired them out to other territories. In Southern California some of the best main events were [kept off the air](https://legacyofwrestling.com/BeatChamp.html) to protect the gate. Buying television time to starve a rival is one for 58's rival promotions, if they come.
 
-**Next:** the design, with numbers from testing.
+**Next:** the owner's approval, then the plan. Two things changed from the sketch. Big Saturdays sell out 82% of the time, so Saturday is sold a week ahead, while its price can still be raised. Ordinary careers have no visiting stars, so "Bring in the visitor" waits for them (6).
 
 ### 134. Rename Star Power (raised 2026-12-23)
 
@@ -1726,7 +1726,7 @@ In WebKit, the engine behind Safari and every iPhone browser, **Play ahead** in 
 
 **Status:** queued as [Q32](queue/Q32-playtest-fixes.md) for Version 299.
 
-[Q27](queue/reports/Q27.md) played three careers on the ten versions waiting to ship and found nothing broken. Still rough: a length warning printed twice on phones, neighbors with the same childhood, "pilot" after the pilot is over, the feud payoff line that joins two sentences, "a night" for a single Saturday, and one Courier story printed twice in a season.
+[Q27](queue/reports/Q27.md) played three careers on Versions 280, 281, 286, 287 and 289 to 294 before they shipped and found nothing broken. Still rough: a length warning printed twice on phones, neighbors with the same childhood, "pilot" after the pilot is over, the feud payoff line that joins two sentences, "a night" for a single Saturday, and one Courier story printed twice in a season.
 
 ### 148. One trick beats the booker (raised 2026-12-23, from Q28)
 
