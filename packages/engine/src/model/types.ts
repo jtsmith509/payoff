@@ -8,6 +8,7 @@ import type { NightResult } from '../match/night';
 import type { CrowdState } from '../sim/crowd';
 import type { MoveCall, SignatureMove } from '../sim/moves';
 import type { TownBeat } from '../rel/towns';
+import type { TownTaste } from '../rel/tastes';
 import type { Settlement } from '../rel/settled';
 import type { Cents } from '../core/money';
 import type { PromotionProfile } from '../gen/identity';
@@ -36,6 +37,8 @@ export interface Town {
    * result. Under the style rules a finish's buzz cost scales with it (SMART_FINISH_K); absent means 50, an ordinary crowd.
    */
   readonly smart?: number;
+  /** Towns with tastes (I418): what the town loves and hates, dealt with the world. Absent without the town rules. */
+  readonly taste?: TownTaste;
   /**
    * The promo ends (D218): the share a closing promo here lifts the town's next show's demand by, spent and cleared at
    * that show. Absent: none waiting.

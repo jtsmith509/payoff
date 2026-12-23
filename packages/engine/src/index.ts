@@ -66,6 +66,7 @@ export * from './rel/relationships';
 export * from './rel/premise';
 export * from './rel/feuds';
 export * from './rel/repeat';
+export * from './rel/tastes';
 export * from './match/night';
 export * from './rel/promos';
 export * from './rel/towns';
