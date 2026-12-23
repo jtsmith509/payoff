@@ -30418,6 +30418,158 @@ async function webkitOffice(browser) {
     await ctx.close();
   }
 
+  // 1110. Three ways back to the work, by touch and keyboard. The week saved is the one on the list.
+  for (const [width, level] of [[320, 'easy'], [390, 'standard'], [430, 'hard']]) {
+    const { ctx, page, errors } = await fresh(browser, null, { touch: true });
+    const raw = page.raw;
+    await page.click('#new-game');
+    await page.click('#scenario-road-to-december');
+    await page.click('label[for="difficulty-' + level + '"]');
+    await page.click('#advanced summary');
+    await page.fill('#seed', '24');
+    await page.click('#start-scenario, #start-promotion');
+    await page.waitForSelector('#confirm-owner');
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const initial = await saved(page);
+    const options = await priceListOf(page, '#price');
+    const amount = options.find(x => +x !== initial.world.promotion.ticketPrice);
+    await pickPrice(page, '#price', amount);
+    await page.click('#confirm-owner');
+    await lineup(page);
+    await page.setViewportSize({ width, height: 740 });
+    await raw.click('#tab-card');
+    const ids = await boutIds(page, 'loop');
+    const key = '#loop-' + ids.at(-1) + '-minutes';
+    const minutes = Number(await page.inputValue(key));
+    await page.fill(key, String(minutes > 5 ? minutes - 1 : minutes + 1));
+    await page.keyboard.press('Tab');
+    await raw.click('#tab-home');
+    const before = await saved(page);
+    const pending = s => JSON.stringify([s.answers, s.draft?.value, s.called, s.plans]);
+    const problems = [...errors];
+    if (!(await raw.$('#week-list:not([open])'))) problems.push('missing closed list');
+    else {
+      const lines = await page.$$eval('#week-list button', xs => xs.map(x => x.textContent));
+      if (!lines.some(x => x.includes(priceText(amount))) || /star power|estimate|forecast|rating|worth|potential|heat [0-9]|%/i.test(lines.join(' '))) problems.push(lines);
+      const paths = ['office', 'bout', 'bout'];
+      for (const keyboard of [false, true]) {
+        for (const [i, path] of paths.entries()) {
+          const visit = async sel => {
+            if (keyboard) { await page.locator(sel).focus(); await page.keyboard.press('Enter'); }
+            else await page.locator(sel).tap({ timeout: 4500 });
+          };
+          await visit('#week-list-summary');
+          const links = await page.$$eval('#week-list button', xs => xs.map(x => [x.dataset.source, '#' + x.id]));
+          const link = links.filter(([k]) => k === path)[i === 2 ? 1 : 0]?.[1];
+          if (!link) { problems.push(links); await visit('#week-list-summary'); continue; }
+          const fit = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
+            [...document.querySelectorAll('#week-list button, #week-list summary')].every(el => el.offsetHeight >= 44 && el.scrollWidth <= el.clientWidth + 1));
+          if (!fit) problems.push('fit ' + width);
+          await visit(link);
+          if (!(await raw.$(path === 'office' ? '#office-answered' : '#view-card .bout-row[aria-expanded="true"]'))) problems.push('open ' + link);
+          await visit('#tab-home');
+          if (pending(await saved(page)) !== pending(before)) problems.push('lost work');
+        }
+      }
+      await raw.click('[data-week-button]');
+      await raw.waitForSelector('#results-continue, #refusal-card, #run-week', { timeout: 10000 });
+      if (await raw.$('#refusal-card')) await page.click('button[id^="refusal-"].suggested');
+      if (await raw.$('#run-week')) await page.click('#run-week');
+      await raw.waitForSelector('#results-continue', { timeout: 10000 });
+      const after = await saved(page), log = after.log.at(-1);
+      if (log.answers.owner.ticketPrice !== +amount || JSON.stringify(log.answers.cards.loop.matches) !== JSON.stringify(before.draft.value.loop.matches) ||
+          pricesOf(after, log.week).loop.some(x => x !== +amount)) problems.push('saved week');
+    }
+    check(!problems.length && !errors.length, '1110 ' + level + ' at ' + width + ' shows the booked week and keeps edits on each return ' + JSON.stringify([problems, errors]));
+    await ctx.close();
+  }
+
+  // 1111. Put the rare decisions into the same week. Read the list on both sides of Review changes,
+  // then compare with the actual saved log and the new contracts, gate and station after Run.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 24);
+    await page.waitForSelector('#confirm-owner');
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    await lineup(page);
+    const g = await saved(page), w = g.world, cards = g.draft.value;
+    const station = { name: 'Channel 6', callSign: 'WHCV', reach: { 'T-A': 1, 'T-B': 0.55, 'T-C': 0.3 } };
+    w.tvMarket = { station, production: 60000, pilotFee: 40000, fee: 90000, next: 12 };
+    w.tv = { ...w.tvMarket, offered: 40, from: 42, review: 48, decide: 54, until: 67, status: 'offered',
+      rolling: true, episodes: [], reviews: [], recognition: {} };
+    w.townRules = 'tastes-v1';
+    w.promotion.winOver = { town: 'T-B', keep: ['C0009'] };
+    w.wrestlers.C0004.deal.endsWeek = 40;
+    g.answers = { owner: { ticketPrice: 125, hire: 'C0027', release: 'C0020', television: 'accept', eventBudget: null },
+      renewals: { ['renewal:' + w.wrestlers.C0004.deal.key]: { kind: 'accept' } } };
+    g.feudDesk = { week: 40, declare: [{ a: 'C0008', b: 'C0016' }], drop: [{ a: 'C0004', b: 'C0007' }] };
+    g.plans = [{ id: 'pin', kind: 'protect', who: ['C0009'], until: 43, made: 40 }];
+    cards.feuds = { declare: [{ ...g.feudDesk.declare[0], by: 'owner' }], drop: [{ ...g.feudDesk.drop[0], by: 'owner' }] };
+    cards.loop.matches[0].minutes = 9;
+    cards.loop.segments[0].tone = 'heat';
+    await saveTradeState(page, g);
+    await continueRun(page);
+    const raw = page.raw, lines = () => page.locator('#week-list button').allTextContents();
+    const draft = await lines(), problems = [];
+    for (const part of ['$1.50 → $1.25', 'Sign Mad Dog Bruno · 52 weeks · $15 a week', 'Release Wild Man Wade · $15 a week',
+      'Renew Pete Mullins · $37 a week', 'Accept Channel 6', 'Win over · nobody → Millbrook', 'The Grim Spectre',
+      'Start feud · "Honest" Cliff Yates and Jim Crane', 'End feud · Pete Mullins and "Iron" Otis Farrell', '9 min', 'Promo · Duke Decker', 'boos']) {
+      if (!draft.some(x => x.includes(part))) problems.push(part);
+    }
+    await raw.click('#tab-card');
+    await more(page);
+    await page.click('#approve-cards');
+    const ready = await lines();
+    if (JSON.stringify(draft) !== JSON.stringify(ready)) problems.push(ready);
+    await raw.click('#run-week');
+    await raw.waitForSelector('#results-continue', { timeout: 15000 });
+    const after = await saved(page), entry = after.log.at(-1), a = entry.answers, world = after.world;
+    if (a.owner.hire !== 'C0027' || a.owner.release !== 'C0020' || world.promotion.roster.includes('C0020') ||
+        world.wrestlers.C0027.deal?.guarantee !== 1500 || world.wrestlers.C0027.deal.endsWeek !== 92 ||
+        world.wrestlers.C0004.deal.endsWeek !== 92 || world.wrestlers.C0004.deal.guarantee !== 3700 ||
+        world.tv.status !== 'pilot' || entry.winOver.town !== 'T-B' || entry.plans[0].who[0] !== 'C0009' ||
+        a.cards.loop.matches[0].minutes !== 9 || a.cards.loop.segments[0].tone !== 'heat' ||
+        JSON.stringify(a.cards.feuds) !== JSON.stringify(cards.feuds) || pricesOf(after, 40).loop.join() !== '125') problems.push('saved week');
+    check(!errors.length && !problems.length, '1111 Every kind of change agrees with the submitted cards and saved week ' + JSON.stringify({ problems, errors, draft }));
+    await ctx.close();
+  }
+
+  // 1112. Undo removes just the new line, and a staff week has no fold.
+  {
+    const { ctx, page, errors, g, open } = await octoberReview(browser);
+    const rows = () => page.locator('#week-list button').allTextContents();
+    await open(g);
+    const before = await rows();
+    await page.raw.click('#apply-finish');
+    const edited = await rows();
+    await page.raw.click('#undo-finish');
+    const restored = await rows();
+    check(edited.length === before.length + 1 && JSON.stringify(before) === JSON.stringify(restored) && !errors.length,
+      '1112 Undo takes the suggested clean finish off the week list and leaves the rest alone');
+    await ctx.close();
+  }
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 24);
+    await page.waitForSelector('#confirm-owner');
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    await lineup(page);
+    const g = await saved(page);
+    g.answers.owner.ticketPrice = g.world.promotion.ticketPrice;
+    g.answers.owner.eventBudget = null;
+    g.answers.cards = g.draft.value;
+    g.draft = null;
+    delete g.called;
+    g.mine = { week: 40, ids: [] };
+    await saveTradeState(page, g);
+    await continueRun(page);
+    check(!!await page.raw.$('#week-unchanged') && !await page.raw.$('#week-list') && !!await page.raw.$('#run-week') && !errors.length,
+      'A week with no changes has one sentence, no fold and the same Run button');
+    await ctx.close();
+  }
+
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

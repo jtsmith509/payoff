@@ -58,9 +58,9 @@ Build the game once with web technology and ship it two ways: a browser version 
 
 ### 30. Undo for unsubmitted decisions (raised 2026-11-30, D132)
 
-**Status:** partly built — a suggested clean finish has Undo (I368, Version 235). Roster review can undo a signing or release before the Office commits it (I378, Version 245). The review shows the proposed averages too (I380, Version 247). Checked 2026-12-22 on Version 278.
+**Status:** built. Suggested finishes and roster moves have Undo (I368, I378). I436 (Version 303) covers the last ten card edits across both cards, including a fill. I441 (Version 308) puts the pending changes and the staff’s remaining work beside Run week.
 
-**Open:** Let the player undo a replaced pairing or a booker fill in one step, preserving earlier edits. Show the complete pending changes together before approval (D132).
+**Open:** None.
 
 - "Undo last edit" while drafting (a replaced matchup, a wrong release, a booker fill), and a clear view of what approval will commit.
 

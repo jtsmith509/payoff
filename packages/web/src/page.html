@@ -3731,6 +3731,30 @@ select, input[type="number"], input[type="search"], #seed { box-shadow: var(--fi
   .ww-head .ww-flag { top: 0; bottom: auto; }
 }
 @media (max-width: 480px) { #wrestler-wall { margin-inline: -8px; padding: 6px; } }
+/* Shared week control. Keep the scrollable list out of the dock's measured height. */
+.week-reviews { display: flex; gap: 6px; align-items: center; color: var(--p-on-band); font-size: 14px; line-height: 1.25; }
+#week-list, #week-unchanged { min-width: 0; max-width: 16ch; overflow-wrap: anywhere; }
+#week-list summary { min-height: 44px; padding: 2px 4px; align-content: center; cursor: pointer; font-weight: 600; }
+#week-list summary::marker { color: var(--p-gold); }
+.week-lines { position: absolute; top: 100%; right: 0; width: min(30rem, 100%); max-height: min(54dvh, 32rem);
+  overflow: auto; overscroll-behavior: contain; padding: 6px; border: 2px solid var(--p-gold);
+  background: var(--p-band); color: var(--p-on-band); box-shadow: 0 6px 20px #0005; }
+#week-list button { display: block; width: 100%; padding: 10px; min-height: 44px; color: inherit; background: transparent;
+  border: 0; border-radius: 0; border-bottom: 1px solid var(--line-2); text-align: left; font: inherit; white-space: normal; overflow-wrap: anywhere; }
+#week-list button:hover, #week-list button:focus-visible { background: #fff2; }
+#week-list :focus-visible { outline: 2px solid #f2c46b; outline-offset: -2px; }
+#week-list :is(strong,p) { display: block; margin: 8px 10px; color: inherit; }
+@media (min-width: 761px) {
+  header.topbar:has(.week-reviews) .tb-next { max-width: 145px; }
+  header.topbar:has(.week-reviews) { column-gap: 12px; }
+  header.topbar:has(.week-reviews) .tb-act { gap: 8px; max-width: 100%; flex-wrap: wrap; }
+}
+@media (max-width: 760px) {
+  .week-reviews { margin-bottom: 6px; }
+  #week-list, #week-unchanged { max-width: none; flex: 1 1 55%; }
+  .week-dock .week-reviews #review-saturday { flex: 1 1 45%; margin: 0; min-width: 0; }
+  .week-lines { top: auto; bottom: 100%; max-height: min(50dvh, calc(100dvh - 100% - 8px)); }
+}
 </style>
 <div id="app" class="wrap"><p class="busy">Loading the office…</p></div>
 <!-- SCRIPT -->

@@ -3,6 +3,7 @@
  * cards to approve or edit, refusals and broken finishes, then the week's shows. The engine runs in the page; the player
  * sees what an owner would: his own books, the office's estimates, the inbox, attributed advice, and a ringside critic.
  */
+import { weekList, type WeekSource } from './week-list';
 import { basics, finishLesson, later as situations, officeLesson, reviewLesson, tipsFor, type Tip } from './coaching';
 import { dealFiles, readChoices, type FileChoices } from './biography';
 import { downloadPoster } from './poster';
@@ -5373,6 +5374,98 @@ function runNext(a: NextAction): void {
   if (c) { openCallCard(c, a.id); return; }
   toStepDesk();
 }
+/** A visit from the week list reads the answer in place. Only the existing Change buttons take answers back. */
+function visitWeekLine(s: WeekSource): void {
+  if (s.kind === 'office') { openFile('office'); return; }
+  if (s.kind === 'letter') { openLetter(s.key); return; }
+  if (s.kind === 'plans') {
+    if (activePlans(game!.plans ?? [], game!.world.week + 1).length) openPanel('plans', 'week-list-summary');
+    else openFile('feuds');
+    return;
+  }
+  if (s.kind === 'feuds') { openFile('calendar'); return; }
+  if (s.kind === 'town') {
+    const id = namedTown() ?? winOverNow(game!.world).town;
+    if (id) openWorldCard({ kind: 'venue', townId: id, back: 'week-list-summary' });
+    else openFile('circuit');
+    return;
+  }
+  if (s.kind !== 'bout' && s.kind !== 'promo') return;
+  const { which, id } = s;
+  if (game!.answers.cards) {
+    toCardControl(which, () => {
+      const bill = document.getElementById('approved-' + which);
+      return (id && bill?.querySelector<HTMLElement>(`[data-${s.kind}="${CSS.escape(id)}"]`)) || bill;
+    });
+    return;
+  }
+  const key = s.kind === 'promo' && id ? 'promo:' + id : id;
+  openRow = key ? { which, key } : null;
+  rowChange = null;
+  toCardControl(which, () => document.getElementById(key ? rowButtonId(which, key) : which + '-card'));
+}
+
+// Ready no longer holds the booker's original promo rows. Recover those once per submission, never run the shows.
+const submittedBase = new WeakMap<WeekCards, WeekCards>();
+function pendingWeek(cards: WeekCards) {
+  const g = game!, w = g.world, wk = w.week + 1, o = g.answers.owner!, promotion = w.promotion!;
+  const ov = lastOwnerView?.calendar.week === wk ? lastOwnerView : null;
+  let proposal = step?.kind === 'decision' && step.decision.kind === 'cards' ? step.decision.proposal : submittedBase.get(cards);
+  if (!proposal && g.answers.cards) {
+    proposal = reviewBooking(w, g.answers, C)?.proposal;
+    if (proposal) submittedBase.set(cards, proposal);
+  }
+  const road = loopTowns(calendarOf(w, wk));
+  const prices = [{ where: road.map(townNameOf).join(', ') || 'Road', before: promotion.ticketPrice as number,
+    after: o.ticketPrice as number, towns: road.length, staff: g.officeAuto === wk && !pricesAnswer()?.changed }];
+  const sat = nextSaturday();
+  if (sat && (sat.week === wk || o.saturdayPrice !== undefined && o.saturdayPrice !== promotion.saturdayPrice)) {
+    prices.push({ where: `${sat.town.name} · ${nightLabel(sat.week, 'Sat')}`,
+      before: satPriceOf(undefined, promotion), after: satPriceOf(o, promotion), towns: Number(sat.week === wk), staff: o.saturdayBy === 'office' });
+  }
+  const town = (id?: string | null) => id ? townNameOf(id) : 'nobody';
+  const previous = g.log?.findLast(e => e.plans)?.plans ?? [];
+  const settled = new Set(g.plans?.filter(p => p.result).map(p => p.id));
+  const budget = o.eventBudget, delta = o.eventBudgetChange;
+  return weekList({
+    answers: g.answers, prices, name: nameOf, booker: Cap(bookerName()), cards, proposal,
+    mine: (m, base, which) => bookingCredit(m, base, which) !== 'booker',
+    result: m => plannedWords(m) ?? `${nameOf(m.plannedWinner)} wins ${FINISH_WORDS[m.finish] ?? m.finish}`,
+    term: PAYROLL[w.economy?.version ?? 1].TERM, points: pointsText, pool: ov?.pool ?? [],
+    deals: (ov?.roster ?? []).map(r => ({ id: r.id, deal: r.deal, old: w.wrestlers[r.id]?.deal })),
+    station: w.tv?.station.name,
+    office: [
+      ...(o.turns ?? []).map(id => `Turn ${nameOf(id)}`), ...(o.raises ?? []).map(id => `Raise ${nameOf(id)}’s pay`),
+      budget ? `December · ${dollars(budget.production)} production · ${dollars(budget.promotion)} promotion` : null,
+      delta ? `December · ${signedDollars(delta.production)} production · ${signedDollars(delta.promotion)} promotion` : null,
+      o.commission ? `Announce the ${o.commission.name} · ${showName(o.commission.crowning)}` : null,
+      visitorWords(o.visitor), bidsWords(o.bids),
+    ],
+    previous: activePlans(previous, wk).filter(p => !settled.has(p.id)), plans: activePlans(g.plans ?? [], wk),
+    plan: p => planText(p, { name: nameOf }, week => calendarWeek(week).isTentpole ? classic() : nightLabel(week, 'Sat')),
+    town: w.townRules ? { before: town(g.log?.findLast(e => e.winOver)?.winOver?.town), now: town(winOverNow(w).town),
+      ...(g.winOverNext ? { next: town(g.winOverNext.town) } : {}) } : undefined,
+  });
+}
+
+/** Share the frame's existing slot with Saturday, including when just the frame redraws after a minutes edit. */
+function weekReviewControls(week: NextAction | null): HTMLElement | null {
+  const saturday = saturdayReview(week);
+  if (week?.act !== 'approve' && week?.act !== 'run') return saturday;
+  const cards = weekCardsNow();
+  if (!cards || !game?.answers.owner || !game.world.promotion) return saturday;
+  const { rows, summary, staff } = pendingWeek(cards);
+  const compact = rows.length > 0 && summary.length > 50 ? `This week: ${rows.length} changes` : summary;
+  const fold = rows.length ? h('details', { id: 'week-list' },
+    h('summary', { id: 'week-list-summary', 'aria-label': summary }, compact),
+    h('div', { class: 'week-lines' },
+      compact !== summary ? h('strong', {}, summary) : null,
+      rows.map(({ source, text }, i) => h('button', { type: 'button', id: 'week-line-' + i, 'data-source': source.kind,
+        onclick: () => visitWeekLine(source) }, text)), h('p', {}, staff)))
+    : h('span', { id: 'week-unchanged' }, summary);
+  return h('div', { class: 'week-reviews' }, fold, saturday);
+}
+
 /** The optional private order belongs beside the shared approval, including on Home after a fill. */
 function saturdayReview(week: NextAction | null): HTMLElement | null {
   if (week?.act !== 'approve' && week?.act !== 'run') return null;
@@ -5517,7 +5610,7 @@ function frameProps(): FrameProps {
     frame: finale ? { ...fm, tabsHidden: true } : fm,
     brand: frameBrand(),
     week,
-    order: saturdayReview(week),
+    order: weekReviewControls(week),
     onWeek: () => { if (week) runNext(week); },
     onTab: (v) => openFile(v),
     onGoals: scorecard() ? undefined : opener => {
@@ -18737,6 +18830,13 @@ try {
  */
 try {
   document.addEventListener('keydown', (e) => {
+    const list = document.querySelector<HTMLDetailsElement>('#week-list[open]');
+    if (list && e.key === 'Escape' && !dialogFor) {
+      e.preventDefault();
+      list.open = false;
+      list.querySelector('summary')?.focus();
+      return;
+    }
     const m = e.key === 'Escape' && !dialogFor ? document.getElementById('delegate-menu') as HTMLDetailsElement | null : null;
     if (!m?.open) return;
     e.preventDefault();
@@ -18746,6 +18846,8 @@ try {
     m.querySelector('summary')?.focus();
   });
   document.addEventListener('click', (e) => {
+    const list = document.querySelector<HTMLDetailsElement>('#week-list[open]');
+    if (list && e.target instanceof Node && !list.contains(e.target)) list.open = false;
     const m = document.getElementById('delegate-menu') as HTMLDetailsElement | null;
     if (m?.open && e.target instanceof Node && e.target.isConnected && !m.contains(e.target)) { delegateOpen = false; m.open = false; }
   });
