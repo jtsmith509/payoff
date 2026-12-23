@@ -31868,7 +31868,7 @@ async function webkitOffice(browser) {
     await ctx.close();
   }
 
-  // 1180. Territory 1 has two short gates. Only Lone Pine gets a memo, under Friday's results and in the Books.
+  // 1180. A gate falls short in territory 1's first week. The largest shortfall gets the only memo, under its night and in the Books.
   {
     const { ctx, page, errors } = await fresh(browser);
     await scratchRun(page, { seed: 1 });
@@ -31878,14 +31878,18 @@ async function webkitOffice(browser) {
     await playOfficeWeek(page);
     await page.click('#see-results');
     await page.raw.waitForSelector('#front-page');
-    const paper = '#night-1-Fri + .gate-memo';
+    const short = (await saved(page)).reports[0].nights.filter(n => n.money)
+      .map(n => ({ ...n, short: n.money.payoffs + n.money.rent - n.gate })).filter(n => n.short > 0).sort((a, b) => b.short - a.short);
+    const night = short[0], cash = n => '$' + (n / 100).toLocaleString('en-US', { minimumFractionDigits: 2 });
+    const visitId = `visit-1-${night.day}-${night.town.replace(/[^A-Za-z0-9]+/g, '-')}`;
+    const paper = `#night-1-${night.day} + .gate-memo`;
     const folded = await page.evaluate(sel => {
       const note = document.querySelector(sel);
       return { count: document.querySelectorAll('#results-screen .gate-memo').length, closed: note?.open === false,
         figure: note?.querySelector('summary u')?.textContent };
     }, paper);
-    check(clerk?.includes('Ruth Nesbit') && folded.count === 1 && folded.closed && folded.figure === '$64.14 short',
-      '1180. The letterhead names the bookkeeper and the one folded memo shows the larger shortfall ' + JSON.stringify({ clerk, folded }));
+    check(clerk?.includes('Ruth Nesbit') && short.length > 0 && folded.count === 1 && folded.closed && folded.figure === cash(night.short) + ' short',
+      '1180. The letterhead names the bookkeeper and the one folded memo shows the largest shortfall ' + JSON.stringify({ clerk, folded, short: short.map(n => [n.town, n.short]) }));
     if (folded.count) {
       await page.raw.click(paper + ' summary');
       const fits = [];
@@ -31906,10 +31910,10 @@ async function webkitOffice(browser) {
       const visit = await page.evaluate(() => [...document.querySelectorAll('#books-visits .town-row')].map(r => r.querySelector('.when button')?.id));
       await page.click('#books-week-1');
       await page.raw.waitForSelector('#file-dialog[open]');
-      const copy = await page.textContent('#past-1-Fri + .gate-memo');
-      check(!fits.length && text === copy && /Lone Pine/.test(text) && text.includes('$195.00') && text.includes('$97.14') &&
-        text.includes('$162.00') && text.includes('Ruth Nesbit') && text.includes('R.N.') &&
-        visit.length === 1 && visit[0] === 'visit-1-Fri-Lone-Pine' && !errors.length,
+      const copy = await page.textContent(`#past-1-${night.day} + .gate-memo`);
+      check(!fits.length && text === copy && text.includes(night.town) && text.includes(cash(night.gate)) && text.includes(cash(night.money.payoffs)) &&
+        text.includes(cash(night.money.rent)) && text.includes('Ruth Nesbit') && text.includes('R.N.') &&
+        visit.length === 1 && visit[0] === visitId && !errors.length,
         '1180. The memo fits four widths, opens its town in Circuit returns, and stays with the week ' + JSON.stringify({ fits, text, visit, errors }));
     }
     await ctx.close();
