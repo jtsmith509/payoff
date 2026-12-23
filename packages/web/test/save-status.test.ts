@@ -215,3 +215,29 @@ it('still reports a denied backup write as a failure and leaves the existing cop
   expect(slots.readSlot(old!)).toBe('already saved');
   expect(st.data.size).toBe(1);
 });
+
+it('keeps the finished story, all backups and every other slot if either Classic write fails', () => {
+  const meta = { id: 'slot-classic', name: 'Classic try 1', kind: 'slot' as const, savedAt: 2 };
+  for (const fail of [slots.AUTO_KEY, 'payoff-save-slot-classic', null]) {
+    const st = storage();
+    vi.stubGlobal('window', { localStorage: st });
+    st.setItem(slots.AUTO_KEY, 'first');
+    expect(slots.backUp('keep this too')).toBeTruthy();
+    expect(slots.writeSlot({ ...meta, id: 'slot-else' }, 'elsewhere')).toBe(true);
+    const before = new Map(st.data);
+    st.setItem.mockImplementation((key, value) => {
+      if (key === fail) throw new DOMException('full', 'QuotaExceededError');
+      st.data.set(key, value);
+    });
+    expect(slots.storeClassicTry(meta, 'stale', 'another')).toBe(false);
+    expect(st.data).toEqual(before);
+    expect(slots.storeClassicTry(meta, 'first', 'next')).toBe(!fail);
+    if (fail) expect(st.data).toEqual(before);
+    else {
+      expect(slots.readSlot(meta.id)).toBe('first');
+      expect(slots.readAuto()).toBe('next');
+      expect(slots.storeClassicTry(meta, 'next', 'third')).toBe(false);
+      expect(slots.readSlot(meta.id)).toBe('first');
+    }
+  }
+});

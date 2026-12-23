@@ -6004,6 +6004,13 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 
 *Checks.* biography, courier, places and writing-seasons cover all 60 lives, 20 extra trades and 60 stories, including both divisions, a single name and a mask. Audit 60 seasons and reject a deliberately false sellout. Browser 930 reads all five booking sheets at 320, 390 and 430 px. Migrate 35, 104, 113, 114 and 326 for the new lead and the circuit. Recheck 830 and 831 for a saved life and a packed paper.
 
+**I423 (2026-12-23). Run Classic week again (Version 290).** Q16, backlog 31, page only. Road to December and The Television Bids offer another try beside Replay on the final paper.
+
+- Replay the logged decisions from the opening world through the original finish, without replacements. Check the week 50 world against the checkpoint saved at the start of the Classic when available, and the ending against the finished world. If either differs, stay on the paper and offer Replay.
+- Keep the finished text as a packed named save in Load Game before starting a new run in the story autosave. Neither write may evict another save or backup. If there is no room, keep the original game open.
+- Start the next try with the same season through week 50 and fresh choices for the Classic. Compare the last two tries by main event, finish, official stars, paid house and season result. Earlier papers remain in Load Game.
+- *Checks.* Browser check 920 plays both finishes, reopens both papers and covers full storage and a mismatched checkpoint. The classic-retry tests compare twenty seasons of each story and reject invalid histories. The save-status tests cover both writes and stale copies.
+
 **I422 (2026-12-23). What this town saw last time (Version 289).** Q15, page only. Keep the engine and all results unchanged.
 
 - Tell the last result beside Finish on the call, in the builder and when editing a row. Dirty and DQ count as the same escape by the same winner. A returning pair can have a fresh match and still repeat that escape. Only a featured bout in a town that remembers it gets that warning. Keep the pairing's rating separate.

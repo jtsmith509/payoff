@@ -29344,6 +29344,96 @@ async function roadSaturday(page) {
     await ctx.close();
   }
 
+  // 920. Play an entire Road season. The final paper stays in Load Game when the second try changes the finish.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const raw = page.raw;
+    await newRun(page, 2);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#play-ahead summary');
+    await page.selectOption('#play-target', await page.$$eval('#play-target option', os => os.at(-1).value));
+    await page.click('#play-go');
+    await page.waitForSelector('#recap', { timeout: 120000 });
+    const before = await saved(page);
+    await playOfficeWeek(page);
+    await page.waitForSelector('#retry-classic', { timeout: 12000 });
+    const original = await saved(page);
+    const main = g => g.reports.at(-1).nights.find(n => n.kind === 'tentpole')?.matches.at(-1);
+    const first = main(original);
+    const problems = [];
+    await page.evaluate(() => {
+      window.origSet = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, data) {
+        if (key.startsWith('payoff-save-')) throw new window.DOMException('Full', 'QuotaExceededError');
+        window.origSet.call(this, key, data);
+      };
+    });
+    await page.click('#retry-classic');
+    if (!/keep both/.test(await page.textContent('#classic-problem')) || !await page.$('#replay') ||
+        JSON.stringify(await saved(page)) !== JSON.stringify(original)) problems.push('storage');
+    await page.evaluate(() => { Storage.prototype.setItem = window.origSet; });
+    await page.click('#retry-classic');
+    const next = await saved(page);
+    if (next.world.week !== 50 || JSON.stringify(next.world) !== JSON.stringify(before.world) || next.verdict ||
+        next.previousTry?.number !== 1 || next.log.length !== before.log.length) problems.push('rebuild');
+    check(!problems.length, 'Try 2 opens at the original week 50 world (' + problems + ', ' + errors + ')');
+    if (!problems.length) {
+      await page.waitForSelector('#confirm-owner');
+      await page.click('#confirm-owner');
+      await page.waitForSelector('#call #step-winner');
+      await raw.click('#step-winner .step-opt:has(.booker-call)');
+      const finish = first.finish === 'clean' ? 'dirty' : 'clean';
+      await raw.click('#finish-' + finish);
+      await raw.click('#call-lock');
+      await finishWeek(page);
+      await page.waitForSelector('#classic-comparison');
+      const second = await saved(page);
+      const compared = await page.textContent('#classic-comparison');
+      if (main(second).finish === first.finish || !compared.includes('Try 2') ||
+        ![original, second].every(g => {
+          const m = main(g), house = g.reports.at(-1).nights.find(n => n.kind === 'tentpole').attendance;
+          return compared.includes(m.a) && compared.includes(m.b) && compared.includes(m.official + '★') &&
+            compared.includes(house.toLocaleString('en-US') + ' paid') && compared.includes(g.verdict.won ? 'Season won' : 'Season lost');
+        })) problems.push(['comparison', compared]);
+      for (const width of [320, 390, 430]) {
+        await page.setViewportSize({ width, height: 740 });
+        if (!await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)) problems.push(width);
+      }
+      await page.reload();
+      await page.click('#load-game');
+      await page.click('#load-auto');
+      await page.waitForSelector('#classic-comparison');
+      if (await page.textContent('#classic-comparison') !== compared) problems.push('reload');
+      await page.click('#main-menu');
+      await page.click('#load-game');
+      const pick = page.locator('.save-pick').filter({ hasText: 'Classic try 1' });
+      if (!/finished/.test(await page.textContent('#slot-auto')) || await pick.count() !== 1) problems.push('slots');
+      else {
+        const id = (await pick.getAttribute('id')).slice(5);
+        await pick.click();
+        await page.click('#load-' + id);
+        await page.waitForSelector('#retry-classic', { timeout: 8000 });
+        const back = await saved(page);
+        if (await page.$('#classic-comparison') || JSON.stringify(back.world) !== JSON.stringify(original.world) ||
+          JSON.stringify(back.verdict) !== JSON.stringify(original.verdict) || main(back).finish !== first.finish) problems.push('first paper');
+      }
+      await page.evaluate(() => {
+        const key = 'payoff-road-to-december', g = JSON.parse(localStorage.getItem(key));
+        g.classicStart = 'different';
+        localStorage.setItem(key, JSON.stringify(g));
+      });
+      await page.reload();
+      await page.click('#load-game');
+      await page.click('#load-auto');
+      await page.click('#retry-classic');
+      if (!/reproduce/.test(await page.textContent('#classic-problem')) || !await page.$('#replay') ||
+          (await saved(page)).world.week !== 51) problems.push('mismatch');
+      check(!problems.length && !errors.length, 'A different Classic finish compares the two results and Load Game reopens the original (' + JSON.stringify(problems) + ', ' + errors + ')');
+    }
+    await ctx.close();
+  }
+
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

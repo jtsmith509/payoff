@@ -16,7 +16,7 @@ import { fitHeldPromos, mergeHeld, restoreEditedCard } from './held-cards';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   DRAFT, DRAFT_POOL_VERSION, ageAt, traitValue, divisionOf, type Division, type Pronouns, heightText, isDraftRecipe, type DraftRecipe, pronounsOf, RING_STYLE_WORDS, styleLine, type ProfileSubject, type ProfileRole, type WrestlerProfile, draftProblem, draftSpend, draftContracts, draftPoints, HALL_OPENING_CASH, type DraftContracts, generateDraftPool, officeDraft, type DraftPool, type DraftTier,
-  ENGINE_VERSION, careerAllows, FIRST_CHAMPION, VACANT_BELT, THREE_SATURDAYS, TV_BIDS, COUNTER_BAR, givenKey, givenSince, SECOND_BOUT, classicFloorGate, type SaturdayHouse, townAtIndex, type Town, visitorDates, firstChampionCommission, promotionProfile, HOME_TOWN, HOME_PROMOTION, ROAD_TO_DECEMBER, RULESET_VERSION, barsOf, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
+  ENGINE_VERSION, worldHash, careerAllows, FIRST_CHAMPION, VACANT_BELT, THREE_SATURDAYS, TV_BIDS, COUNTER_BAR, givenKey, givenSince, SECOND_BOUT, classicFloorGate, type SaturdayHouse, townAtIndex, type Town, visitorDates, firstChampionCommission, promotionProfile, HOME_TOWN, HOME_PROMOTION, ROAD_TO_DECEMBER, RULESET_VERSION, barsOf, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
   hallFee, rent as hallRent, seedSaturdayHouses, nextSaturdayPrice, officeSaturday, calendarWeek as monthlyWeek, calendarOf, checkRecoveryPlan, isEventBudgetWeek, townFinishCost, weekNights, isValidPrice, letterBand, occasionLift, positionLabel,
   mainCutChance, cardMinutes, boutDrawEstimate, defaultAllocation, fHype, isMaskedRingName, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutForecast, bookerViewOf, canTurn, likelyHeadliners, heatPath, premisePaidOff, eventAdjustRates, eventWeeks, bookingWarnings, boutsToMatches, priceForecast, drawFactor, buildProblem, cardSizes, completeCard, feudGrade, feudOptions, freshness, heatForecast, keptSegments, promoHeatPart, promoCount, ringMinutes, suggestBout, boutIdeas,
   type BookingWarning, type BoutForecast, type FeudOption, type HeatPathWeek, type HeatForecast,
@@ -40,6 +40,7 @@ import { FIT_WORD, deskCards, premiseOpened, markWords, openingWords, optionMark
 import { boutRepeat, meetingWords, paidChange, repeatAdvice } from './towns';
 import { fitLine, fitOf, fitWords } from './fit';
 import { h, type Child } from './dom';
+import { readTry, replayClassic, type ClassicTry } from './classic-retry';
 import { wrestlerWall } from './wrestler-wall';
 import { profilePanel, reviewAverages, yearAverages } from './roster-profile';
 import { averages, closingReading, measureName, measures, officeReading, readingText, recordRosterWeek, startHistory } from './roster-history';
@@ -145,7 +146,7 @@ import { gameKey, groupSaves, playedWhen } from './load-list';
 import { campaignLength, careerSaves, continueLine, keptName, tabStep } from './front';
 import { recoveryWeek, separateCareer } from './recovery';
 import { beginSave, finishSave, saveStatus, type SaveStatus } from './save-status';
-import { AUTO_KEY, BACKUPS_PROMO, LAST_KEY as LAST_GAME_KEY, clearReturn, inTest, readReturn, setReturn, PROMO_PREFIX, PROMO_ROOM, autoData, autosaveKey, backUp, BACKUPS, clearAuto, clearTest, copyId, createRecovery, deletePromotion, deleteSlot, exportSave, inPromotion, lastKey, listPromotions, listSlots, loadKeyFor, migrateSandboxAutosave, newPromotionId, newSlotId, packsSlot, readAuto, readAutoSnapshot, readPromotion, readSlot, readStory, readTest, roomFor, safeFileName, setLast, useAutosave, useKey, usePromotion, useStory, writeAuto, writeSlot, type PromoMeta, type SlotMeta } from './slots';
+import { storeClassicTry, AUTO_KEY, BACKUPS_PROMO, LAST_KEY as LAST_GAME_KEY, clearReturn, inTest, readReturn, setReturn, PROMO_PREFIX, PROMO_ROOM, autoData, autosaveKey, backUp, BACKUPS, clearAuto, clearTest, copyId, createRecovery, deletePromotion, deleteSlot, exportSave, inPromotion, lastKey, listPromotions, listSlots, loadKeyFor, migrateSandboxAutosave, newPromotionId, newSlotId, packsSlot, readAuto, readAutoSnapshot, readPromotion, readSlot, readStory, readTest, roomFor, safeFileName, setLast, useAutosave, useKey, usePromotion, useStory, writeAuto, writeSlot, type PromoMeta, type SlotMeta } from './slots';
 import { POSITIONS, positionFor, type Position } from './positions';
 import { pinnedPath, type Assignment } from './assignments';
 import { bigNightOf, ringMoment, ringRevealKey, type RingMoment } from './moment';
@@ -387,7 +388,10 @@ let boutIntoView = false;
 
 
 // Optional print choices live beside the reports, outside the engine and the packed weeks (I416).
-type PrintedSave = Save & { fileChoices?: FileChoices; editions?: Editions };
+type PrintedSave = Save & {
+  fileChoices?: FileChoices; editions?: Editions;
+  classicStart?: string; previousTry?: ClassicTry;
+};
 let game: PrintedSave | null = null;
 let step: StepResult | null = null;
 let screen: 'title' | 'setup' | 'busy' | 'play' | 'end' | 'load' | 'draft' | 'owner' | 'settings' = 'title';
@@ -1991,6 +1995,9 @@ function loadParsed(parsed: unknown): (Save & { dropped?: Dropped }) | string {
     if (raw.fileChoices) restored.fileChoices = readChoices(raw.fileChoices);
     else printedFiles(restored, true); // Keep the pre-I424 roster's generated choices.
     if (raw.editions) restored.editions = readEditions(raw.editions);
+    if (raw.classicStart !== undefined) restored.classicStart = typeof raw.classicStart === 'string' ? raw.classicStart : '';
+    const previous = readTry(raw.previousTry);
+    if (previous) restored.previousTry = previous;
     return restored;
   }
   if (status.status !== 'rebuild') return s;
@@ -2026,7 +2033,7 @@ function dropAnswer(a: WeekAnswers, key: string): WeekAnswers {
  * then each logged week replayed with the decisions the player made. A decision this version refuses (a wrestler gone, a
  * card that no longer validates) falls back to the office's or the booker's choice; the count goes into `rebuilt`.
  */
-function rebuildSave(raw: Record<string, unknown>): (Save & { dropped?: Dropped }) | string {
+function rebuildSave(raw: Record<string, unknown>, retry?: PrintedSave): (PrintedSave & { dropped?: Dropped }) | string {
   const w = raw.world as { identity: { seed: number } };
   const log = raw.log as WeekLog[];
   const was = game;
@@ -2074,18 +2081,20 @@ function rebuildSave(raw: Record<string, unknown>): (Save & { dropped?: Dropped 
     game = { v: 2, engine: ENGINE_VERSION, difficulty, log: [], ...(drafted ? { drafted } : {}), ...careerFields(raw), ...(plans.length ? { plans } : {}), ...(scripts.length ? { scripts } : {}), world, scenario, answers: {}, answersWeek: world.week + 1, reports: [], verdict: null, draft: null };
     // The record book's facts come from the rebuilt history (D162): the run keeps its ID and is marked rebuilt, and
     // its weeks and Star Power peaks are recorded again as the replay commits each week.
+    const verified = retry ? replayClassic(world, retry, C) : null;
     const oldRun = validRunRecord(raw.run) ? raw.run : null;
-    game.run = { ...(oldRun ?? runRecordOf(game, 'older_save', String(raw.engine ?? 'an older version'))), first: null, last: null, rebuilt: String(raw.engine ?? 'an older version') };
+    game.run = retry ? runRecordOf(game, 'new') : { ...(oldRun ?? runRecordOf(game, 'older_save', String(raw.engine ?? 'an older version'))), first: null, last: null, rebuilt: String(raw.engine ?? 'an older version') };
     game.stars = sampleStars(undefined, world, world.week);
     let fallbacks = 0;
     for (const entry of [...log].sort((x, y) => x.week - y.week)) {
-      if (game.verdict || entry.week !== game.world.week + 1) break;
+      if (game.verdict || entry.week !== game.world.week + 1 || (retry && entry.week === 51)) break;
       // The pins in force that week, as logged (Codex R9); settled ones stay, as the replay settled them.
       if (entry.plans) game.plans = [...(game.plans ?? []).filter((p) => p.result), ...structuredClone(entry.plans)];
       if (entry.scripts) game.scripts = [...(game.scripts ?? []).filter((x) => !scriptActive(x)), ...structuredClone(entry.scripts)];
       // The plan the owner chose that week (the 0.58.0 review), so the advice it kept is rebuilt with it.
       if (entry.pick) game.planPick = { week: entry.week, ...entry.pick }; else delete game.planPick;
-      let a = entry.answers, done: TickResult | null = null;
+      let a = entry.answers, done: TickResult | null = verified?.[entry.week - world.week - 1] ?? null;
+      if (verified && !done) throw new Error('Missing week');
       for (let k = 0; k < 40 && !done; k++) {
         const st = stepWeek(game.world, C, a);
         if (st.kind === 'done') done = st.result;
@@ -2095,6 +2104,16 @@ function rebuildSave(raw: Record<string, unknown>): (Save & { dropped?: Dropped 
       }
       if (!done) throw new Error(`week ${calendarWeek(entry.week).weekOfYear} would not replay`);
       applyWeek(done, a);
+    }
+    // Retry stops before the original final week's choices. The old papers are part of the season, including
+    // the player's original credits and forecasts, which an upgrade replay cannot reproduce.
+    if (retry) {
+      if (game.world.week !== 50 || game.verdict || fallbacks) throw new Error('Different season');
+      game.reports = retry.reports.filter(r => r.week <= 50);
+      game.editions = Object.fromEntries(Object.entries(retry.editions ?? {}).filter(([week]) => Number(week) <= 50));
+      if (retry.fileChoices) game.fileChoices = retry.fileChoices;
+      game.previousTry = classicResult(retry);
+      return game;
     }
     // A plan chosen this week, before the save was made, stands (the 0.58.0 review).
     const rp = (raw as { planPick?: { week?: unknown; plan?: unknown; set?: unknown } }).planPick;
@@ -3027,6 +3046,7 @@ function snapshotForecast(answers: WeekAnswers): void {
 
 function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekReport {
   const g = game!;
+  if (!rebuilding && g.world.week === 50 && g.scenario.endWeek === 51) g.classicStart = worldHash(g.world);
   // Easy's advice (D201, D202) remembers the plan the owner chose this week, and the face plan's wrestler, as `sim bids`'
   // and `sim saturdays`' advice policies remember the plan they follow. A plan only recommended is not remembered as
   // followed (the 0.57.0 review): next week's advice reads the deal, the dates and the cards as they are.
@@ -17972,6 +17992,55 @@ function roadScorecard(v: ScenarioVerdict, big: Night | null | undefined, facts:
   }));
 }
 
+function classicResult(g: PrintedSave): ClassicTry {
+  const show = g.reports.find(r => r.week === 51)?.nights.find(n => n.kind === 'tentpole');
+  const main = show?.matches.at(-1);
+  const result = !main ? '' : main.winner
+    ? `${main.winner} won · ${FINISH_WORDS[main.finish as FinishType] ?? main.finish}`
+    : main.finish === 'draw' ? 'Draw' : 'No contest';
+  return { number: (g.previousTry?.number ?? 0) + 1, won: !!g.verdict?.won,
+    main: main ? `${main.a} vs ${main.b}` : 'No main event', result,
+    stars: main?.official ?? null, house: show?.attendance ?? null };
+}
+
+function compareClassic(a: ClassicTry, b: ClassicTry): HTMLElement {
+  const column = (x: ClassicTry) => h('section', { class: 'stack' },
+    h('h4', {}, `Try ${x.number} · ${x.won ? 'Season won' : 'Season lost'}`),
+    h('b', {}, x.main), x.result && h('span', {}, x.result),
+    h('span', { class: 'num' }, x.stars === null ? 'No rating' : `${x.stars}★ official`),
+    h('span', { class: 'num' }, x.house === null ? 'No house' : `${x.house.toLocaleString('en-US')} paid`));
+  return h('div', { id: 'classic-comparison', class: 'stack' },
+    h('h3', {}, `Classic week · Try ${b.number}`),
+    h('div', { style: 'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;overflow-wrap:anywhere' }, column(a), column(b)));
+}
+
+function retryClassic(g: PrintedSave) {
+  const fail = (reason: string) => {
+    const error = document.getElementById('classic-problem');
+    if (error) { error.textContent = reason + ' The finished season is still here. Replay starts a new season.'; error.focus(); }
+  };
+  if (stopped() || !localSave?.confirmed || (localSave.state !== 'saved' && localSave.state !== 'unchanged') ||
+      localSave.key !== autosaveKey() || readAuto() !== localSave.confirmed.text) {
+    fail('The saved game changed or could not be read.');
+    return;
+  }
+  const original = localSave.confirmed.text;
+  const retry = rebuildSave(structuredClone(g) as unknown as Record<string, unknown>, g);
+  if (typeof retry === 'string' || !retry.previousTry) {
+    fail('The record of decisions could not reproduce this season exactly.');
+    return;
+  }
+  const text = saveText(retry);
+  const meta: SlotMeta = { id: newSlotId('slot'), kind: 'slot', savedAt: Date.now(),
+    name: `${scenarioTitle(g.scenario.id)} · Classic try ${retry.previousTry.number}`, game: gameKey(g) ?? undefined };
+  if (!storeClassicTry(meta, original, text)) {
+    fail('This browser could not keep both tries without replacing a save.');
+    return;
+  }
+  openAutosave(text);
+  resume(retry);
+}
+
 /** Keep the guarded exits and describe the replay from this run, even on the old sandbox. */
 function replayControls(sandbox = false): HTMLElement[] {
   const g = game!, seed = g.world.identity.seed;
@@ -17983,11 +18052,18 @@ function replayControls(sandbox = false): HTMLElement[] {
     if (sandbox) { game = null; begin(seed, rules); }
     else newGame(seed, undefined, rules);
   });
+  const classicWeek = !sandbox && !inTest() && !inPromotion() && g.scenario.endWeek === 51 && g.world.week === 51;
   return [
+    ...(classicWeek && g.previousTry ? [compareClassic(g.previousTry, classicResult(g))] : []),
     h('div', { class: 'row end-buttons' },
       h('button', { class: 'primary', id: 'replay', 'aria-describedby': 'replay-detail', onclick: replay }, 'Replay'),
+      classicWeek ? h('button', { id: 'retry-classic', 'aria-describedby': 'classic-detail', onclick: () => retryClassic(g) }, 'Run Classic week again') : null,
       h('button', { id: 'end-save-as', onclick: openSaveAs }, 'Save or export'),
       h('button', { class: 'ghost', id: 'main-menu', onclick: () => leaveFinale(() => { game = null; goTitle('new-game'); }) }, 'Main menu')),
+    ...(classicWeek ? [
+      h('p', { class: 'note', id: 'classic-detail' }, 'Keep this final paper in Load Game and return to the start of week 51 with the season as you played it.'),
+      h('p', { class: 'bad', id: 'classic-problem', role: 'alert', tabindex: -1 }),
+    ] : []),
     h('p', { class: 'note', id: 'replay-detail' }, `${sandbox ? 'Draft again' : scenarioTitle(g.scenario.id) ?? 'Replay'} · territory ${seed} · ${difficulty} difficulty`),
   ];
 }

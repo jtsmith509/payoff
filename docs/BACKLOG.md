@@ -58,7 +58,9 @@ Build the game once with web technology and ship it two ways: a browser version 
 
 ### 31. Retry from the start of Classic week (raised 2026-11-30, D132)
 
-**Status:** raised — status not checked · D132
+**Status:** built · I423. Road to December and The Television Bids keep the finished paper and offer another try.
+
+**Open:** None.
 
 - After the Classic, alongside a full replay, restore the start of Classic week to try a different main event, finish or budget decision. With the decision log (D132 K1) this is a replay to week 50.
 
