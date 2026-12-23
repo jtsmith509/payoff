@@ -64,7 +64,7 @@ export function premiseGuide(read: Pick<PremiseRead, 'kind' | 'favoured'>, a: st
     case 'lastWord': return {
       route: `A promo between them on the loop card most weeks.`,
       stall: `Two weeks running with no promo between them.`,
-      payoff: `A clean finish at the blowoff, either way: the argument settled.`,
+      payoff: `A clean finish at the blowoff settles the argument, whoever wins.`,
     };
     case 'oldGuard': return {
       route: `${O} makes ${F} earn it: ${O}'s wins and narrow results.`,
@@ -104,6 +104,11 @@ export function markWords(m: OptionMark, title: string, easy: boolean): string {
 
 /** A line's first letter in capitals, for a name that opens a sentence ("the Giant" → "The Giant"). */
 const opening = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+
+export function boutPremise(read: Pick<PremiseRead, 'kind' | 'favoured'>, a: string, b: string, name: (id: string) => string, blowoff: boolean): string {
+  const guide = premiseGuide(read, a, b, name);
+  return opening(blowoff ? guide.payoff : guide.route);
+}
 
 /**
  * The handbill and poster's lines for a premise feud's bout, best first. A bill takes the first line no bout above it

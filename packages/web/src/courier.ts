@@ -131,7 +131,7 @@ export function printStory(story: RoadStory, night: NightLine) {
 }
 
 /** Omit history only when reconstructing an older edition. Plain headlines stay true after the first stop too. */
-export function chooseEdition(nights: readonly NightLine[], week: number, history?: readonly RoadEdition[], previous?: Pick<WeekReport, 'week' | 'nights'>): RoadEdition | null {
+export function chooseEdition(nights: readonly NightLine[], week: number, history?: readonly RoadEdition[], previous?: Pick<WeekReport, 'week' | 'nights'>, season = history): RoadEdition | null {
   const night = storyNight(nights, history?.slice(-2).map(x => x.town));
   if (!night) return null;
   const finish = night.matches.at(-1)!.finish, again = night !== nights[0];
@@ -141,12 +141,23 @@ export function chooseEdition(nights: readonly NightLine[], week: number, histor
   if (!history) return { town: night.town, form: forms[(again ? 2 : 0) + offset]!, repeat: true };
   const used = history.map(x => x.form);
   if (night.townId) {
-    const facts = trueFacts(night, nights, previous?.week === week - 1 ? previous.nights : []);
-    const eligible = STORIES.flatMap((story, i) => story.finish === finish && facts.has(story.fact) ? [`story/${i + 1}`] : []);
-    if (eligible.length) {
+    const recent = history.slice(-2).map(e => e.town);
+    const printed = new Set(season?.map(e => e.form));
+    const prior = previous?.week === week - 1 ? previous.nights : [];
+    // First choice stays the newsworthy stop. Before reusing a column, check the
+    // other rested towns against their own results, including the week's superlatives.
+    let fallback: RoadEdition | null = null;
+    for (const stop of [night, ...nights.filter(n => n !== night && n.townId && !recent.includes(n.town))]) {
+      const facts = trueFacts(stop, nights, prior);
+      const eligible = STORIES.flatMap((story, i) => story.finish === finish && facts.has(story.fact) ? [`story/${i + 1}`] : []);
+      if (!eligible.length) continue;
       const form = eligible.reduce((a, b) => used.lastIndexOf(b) < used.lastIndexOf(a) ? b : a);
-      return { town: night.town, form, repeat: false };
+      const edition = { town: stop.town, form, repeat: false };
+      if (!printed.has(form)) return edition;
+      if (!fallback || used.lastIndexOf(form) < used.lastIndexOf(fallback.form)) fallback = edition;
     }
+    // If the only possible column was in the last paper, use the plain account below.
+    if (fallback && fallback.form !== used.at(-1)) return fallback;
   }
   const options = [...new Set(forms.slice(0, again ? 4 : 2))];
   // Break ties with the same seeded choice as before. Never use "again" at the first stop.

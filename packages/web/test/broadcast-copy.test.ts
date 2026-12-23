@@ -1,7 +1,7 @@
 /** The broadcast desk's words (the text pilot, TEXT-PLAN §4): choices named by what they do, audiences against a target. */
 import { describe, expect, it } from 'vitest';
 import { cents, type Episode, type Television, renewalCount } from '@payoff/engine';
-import { airedBouts, airNote, airSlot, renewalLine, trialLine, choiceTitle, counterLead, counterTarget, deskOptionPick, LOCAL_SLOT_LABEL, reachText } from '../src/broadcast-copy';
+import { interviewLine, airedBouts, airNote, airSlot, renewalLine, trialLine, choiceTitle, counterLead, counterTarget, deskOptionPick, LOCAL_SLOT_LABEL, reachText } from '../src/broadcast-copy';
 import { LOCAL_SLOT, slotStart } from '../src/bidspaper';
 
 describe('the broadcast desk', () => {
@@ -83,4 +83,12 @@ describe('the broadcast as aired', () => {
     expect(airedBouts({ bout: null, second: b })).toEqual([b]);
     expect(airedBouts({ bout: null })).toEqual([]);
   });
+});
+
+it('names the pilot on its first broadcast and quotes the actual weekly cost thereafter', () => {
+  const tv = { from: 14, status: 'pilot' as const, production: cents(60000), pilotFee: cents(40000), fee: cents(90000) };
+  const money = (v: number) => '$' + v / 100;
+  expect(interviewLine(tv, 14, money)).toBe('Keeps every finish off TV · $200 net pilot cost');
+  for (const week of [15, 17, 26]) expect(interviewLine(tv, week, money)).toBe('Keeps every finish off TV · $200 net cost');
+  expect(interviewLine({ ...tv, status: 'renewed' }, 27, money)).toBe('Keeps every finish off TV · $300 net income');
 });
