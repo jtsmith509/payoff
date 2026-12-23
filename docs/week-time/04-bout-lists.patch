@@ -1,0 +1,42 @@
+--- a/packages/engine/src/sim/tick.ts
++++ b/packages/engine/src/sim/tick.ts
+@@ -1845,12 +1845,20 @@
+     } satisfies PromoEffect);
+   }
+
++  // Preserve the played order for development, longevity and loyalty.
++  const byWrestler = new Map<string, PlayedMatch[]>();
++  for (const bout of weekMatches) for (const id of bout.match.wrestlers) {
++    const list = byWrestler.get(id);
++    if (list) list.push(bout);
++    else byWrestler.set(id, [bout]);
++  }
++
+   // Development (§6.1) and payoffs (§6.2): one dynamic update per grade per wrestler, drivers summed over the week.
+   for (const id of roster) {
+     const x = w(id);
+     const ch = characters[id]!;
+     const we = traitValue(ch, 'workEthic'), charisma = traitValue(ch, 'charisma');
+-    const mine = weekMatches.filter((wm) => wm.match.wrestlers.includes(id));
++    const mine = (byWrestler.get(id) ?? []);
+     const career0 = x.careerMatches - mine.length;
+     const opp = (wm: (typeof mine)[number]) => frozen.wrestlers[wm.match.wrestlers[0] === id ? wm.match.wrestlers[1] : wm.match.wrestlers[0]]!.grades;
+     const drivers = (g: 'physicality' | 'storytelling' | 'persona') => {
+@@ -2056,7 +2064,7 @@
+   } else {
+     for (const id of roster) {
+       const x = w(id);
+-      const matches = weekMatches.filter((wm) => wm.match.wrestlers.includes(id)).map((wm) => {
++      const matches = (byWrestler.get(id) ?? []).map((wm) => {
+         const other = wm.match.wrestlers[0] === id ? wm.match.wrestlers[1] : wm.match.wrestlers[0];
+         const oc = wm.outcome.choices?.[other];
+         return { minutes: wm.outcome.minutes, opponentCompetedPhases: oc ? oc.filter((ok) => !ok).length : 0 };
+@@ -2103,7 +2111,7 @@
+     }
+     for (const id of roster) {
+       const x = w(id);
+-      const mine = weekMatches.filter((wm) => wm.match.wrestlers.includes(id));
++      const mine = (byWrestler.get(id) ?? []);
+       x.promoterLoyalty = promoterLoyaltyWeek({
+         promoterLoyalty: x.promoterLoyalty,
+         loyalty: traitValue(characters[id]!, 'loyalty'),

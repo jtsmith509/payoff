@@ -1,0 +1,38 @@
+--- a/packages/engine/src/ai/forecast.ts
++++ b/packages/engine/src/ai/forecast.ts
+@@ -101,6 +101,13 @@
+ export function recommendedMinutes(x: BookerRosterEntry, y: BookerRosterEntry, label: PositionLabel, c?: Constants): number {
+   const ideal = c?.LENGTH_RULE === 1 ? lengthRange(workOf(x), workOf(y), label).ideal : tOpt(label);
+   return Math.max(1, Math.round(Math.min(ideal, Math.floor(estimatedStamina(x, y)))));
++}
++
++// Crowd surprise needs only the midpoint at the actual booked length.
++export function expectedStars(view: BookerView, i: BoutForecastInput, c: Constants): number | null {
++  const x = view.roster.find(r => r.id === i.wrestlers[0]);
++  const y = view.roster.find(r => r.id === i.wrestlers[1]);
++  return x && y ? starsFrom(expectedM(view, x, y, i, i.minutes, c), c) : null;
+ }
+
+ function expectedM(view: BookerView, x: BookerRosterEntry, y: BookerRosterEntry, i: BoutForecastInput, minutes: number, c: Constants): number {
+--- a/packages/engine/src/sim/crowd-week.ts
++++ b/packages/engine/src/sim/crowd-week.ts
+@@ -1,5 +1,5 @@
+ import type { Constants } from '@payoff/constants';
+-import { boutForecast } from '../ai/forecast';
++import { expectedStars } from '../ai/forecast';
+ import type { BookerView } from '../ai/view';
+ import { starPowerGain } from '../dev/ratings';
+ import { occasionLift } from '../econ/event';
+@@ -60,10 +60,10 @@
+     const heat = frozen.relationships.get(key)?.heat ?? 1;
+     const ev = frozen.eventBudget;
+     const occasion = kind === 'tentpole' && ev?.year === year ? occasionLift(ev.production / 100, c) : 1;
+-    const forecast = boutForecast(view, { kind, wrestlers: match.wrestlers, label, matchCount, shares, minutes: match.minutes,
++    const forecast = expectedStars(view, { kind, wrestlers: match.wrestlers, label, matchCount, shares, minutes: match.minutes,
+       productionDial: frozen.dials.production, occasion, paced: pacedMatch(match, frozen.finishes), blowoff: match.blowoff === true, bout: match }, c);
+     // Under the night's rules (I411) a night swings wider, so less of each surprise may count (NIGHT.SURPRISE_SHARE).
+-    const surprise = (forecast && outcome.starsRaw !== null ? outcome.starsRaw - forecast.stars.mid : 0) * (view.nightRules ? NIGHT.SURPRISE_SHARE : 1);
++    const surprise = (forecast !== null && outcome.starsRaw !== null ? outcome.starsRaw - forecast : 0) * (view.nightRules ? NIGHT.SURPRISE_SHARE : 1);
+     const winner = outcome.winnerId, loser = winner === a ? b : a;
+     const perf = (id: string) => outcome.perf?.[id] ?? 0;
+     const sp = (id: string) => frozen.wrestlers[id]!.starPower;
