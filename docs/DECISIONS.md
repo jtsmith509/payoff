@@ -5988,6 +5988,14 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 - *Size.* With the draft file (I409), the page goes from 2,894,464 to 2,897,765 bytes, the hosted page from 2,897,359 to 2,900,660. Loop Home starts the car (6,560 bytes) and beam (5,710) alongside the road, 12,270 extra bytes on a fresh visit to that screen. December already uses the 70,588-byte winter base in place of the ordinary road (I405). No extra art loads on the title screen.
 - *Checks.* `portrait-load`, `scene-load`, `flash-plan`, `show-play` and `finish-load` cover waiting, failure, reuse and the opening deadline. Browser checks 720–739 hold files across play and repeat visits, inspect the frames, follow the live canvas and check both Motion settings. Checks 73, 171, 188, 431–433, 502, 504–505, 540–541, 543–544 and 560 now distinguish waiting, optional movement and confirmed failure.
 
+**I437 (2026-12-23). Bigger text and roomier tables (Version 304).** Q40, D132, backlog 29. Page only. Saves and simulation stay the same.
+
+- Settings offers Standard, Large and Largest (100%, 115% and 130%) and Comfortable or Compact tables. A line from the arena and a sample gate show the result as soon as the player picks it. Each choice stays in this browser. When storage is full the choice lasts until reload.
+- The page and frame share one stylesheet. Convert its fixed type sizes to rem once and apply the size through a CSS variable, including in responsive rules. Browser text preferences and zoom still work. Keep the title wordmark, printed posters and approved bills, handbills, tickets, programmes and the lettering inside illustrations such as the belt at their original proportions. Letters, reports, buttons and the week bar follow the player’s choice.
+- Names and instructions wrap at the larger steps. The running order and matchups grow to fit their contents. Compact leaves three pixels of padding above and below ordinary cells. Touch controls keep 44 pixels and a multi-line phone row can grow taller.
+
+*Checks.* Browser 1060 checks the samples, system text scaling, reload and reset. 1061 walks the opening, eight tabs, Office, the call, builder, matchups and results at 320, 390, 430, 768 and 1280 pixels, measuring text, overflow and focus above the dock. 1062 compares draft rows on a computer and a touch screen. 1063 covers refused storage. Ten phone views are in `design/text-size/`. No new unit tests.
+
 **I431 (2026-12-23). Play ahead in WebKit (Version 298).** Q31. Browser checks only. No game or save changes.
 
 - Open Delegate when the requested control belongs to the closed menu. WebKit can give a position to the hidden Play ahead summary. Using that position to decide that the menu was open sent the click to the bar beneath it. A player who opened Delegate could use the existing controls.
