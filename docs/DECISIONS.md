@@ -6458,3 +6458,10 @@ A station review with no counting shows is an early look. In the deciding week t
 - *Count.* The same twenty careers now have drawings in both views of all 1,920 finishes, up from 1,804. The additions are 71 decisions, 23 called off and 22 belts. The ten new files take 871,614 bytes beside a 2,897,195-byte page on release-next at `7bcb2a23`.
 
 *Checks.* `ringside-poses` covers all nine pairings, placement, colours and files. `finish-load` checks a late giant across visits. Browser 1250–1253 check both views in motion and held at 320 px, including two giants, a mask, the cage and a missing layer. Browser 1070–1075 still cover the earlier builds, a late official and the named championship.
+
+**I463 (2026-12-23). Then and now in the Books and on a feud (Version 330, Q80, BACKLOG 138).** Page only. No new saved figures or engine changes.
+
+- Weekly accounts compare closing cash and mean weekly gate and paid attendance, including Saturdays. Name the weeks and years. Show Current alone through four weeks, then compare with the opening four until all four corresponding weeks a year earlier are on the books. A gap shortens the current reading or removes the comparison.
+- An open feud uses only meetings since that feud began. Compare the first and last two matches, or the first and latest below four. A single match stands alone. Each appearance contributes its house and the critic’s rating. Heat is the booker’s estimate at the close of the last week in each group. On Champion keep the letter grade and the critic’s stars and leave out crowds.
+- Reuse the roster table and subtract the rounded readings. Earlier careers can use billed names without IDs. Mark inherited openings as the first on file. Leave an unknown figure blank with a dash and omit a measure missing on both sides.
+- *Checks.* `books-feud-comparison.test.ts` covers weekly and annual windows, gaps, restarts, single matches, old papers, rounding and grades. Browser 1330 checks both tables against the saved weeks after reload, 1331 checks Champion on phones and 1332 opens a 0.63.0 career.

@@ -1484,9 +1484,9 @@ The owner, on the Card tab after both cards are approved: "I'm not sure what we 
 
 ### 138. Then and now, on more pages (raised 2026-12-23)
 
-**Status:** partly built. Version 310 (I443) aligns the numeric averages and changes to one decimal on every roster comparison. Version 316 (I449) brings Opening, Current and Change to each town in the Circuit and each signed wrestler in the Talent File. [Q59](queue/Q59-last-of-the-old-art.md) replaces the masked face (101).
+**Status:** partly built. Version 310 (I443) aligns the numeric averages and changes to one decimal on every roster comparison. Version 316 (I449) brings Opening, Current and Change to each town in the Circuit and each signed wrestler in the Talent File. Version 330 (I463) compares four weeks in the Books and the first and latest matches of an open feud. [Q59](queue/Q59-last-of-the-old-art.md) replaces the masked face (101).
 
-**Open:** The comparisons below the town and wrestler rows remain design suggestions.
+**Open:** The results page remains a design suggestion alongside 130 and 133.
 
 The owner, on the roster's averages (Opening, Current, Change): "This Opening and Current comparison is great, and I'd like to find ways to incorporate the ideas elsewhere as appropriate."
 
@@ -1498,8 +1498,8 @@ The owner, on the roster's averages (Opening, Current, Change): "This Opening an
 | --- | --- | --- |
 | Circuit, each town | Opening feeling and average paid attendance and gate over the first four visits | Current feeling and the last four visits (I449) |
 | Talent File | Opening day or the latest signing | Current Star Power, Ring, Talk, Look, age and weekly pay (I449) |
-| Books | The same week last year, or the opening month | Cash, average gate and average crowd |
-| A feud | Its first match | Its heat, crowds and ratings now |
+| Books | The opening four weeks or the same four last year | Closing cash, average weekly gate and crowd over the last four weeks (I463) |
+| A feud | Its first two matches, or its first in a short run | Heat at week’s end, average crowd and rating over the last two or the latest (I463) |
 | The results page | What you expected | What happened, as in 130 and 133 |
 
 **Where it wouldn't:** pages where the player is choosing, such as Matchups. There, 135's "what it should do" is the better tool.

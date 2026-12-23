@@ -33168,6 +33168,110 @@ async function webkitOffice(browser) {
       && !errors.length, `The owner's choice of ${pick} at the desk goes on the air unchanged (${text})`);
   }
 
+  // 1330. Compare two four-week ledgers and a running pair's nights with the saved paper after a reload.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 24);
+    await page.waitForSelector('#confirm-owner');
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await playAheadTo(page, 'Week 45 ', '#recap');
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner');
+    const g = await saved(page);
+    const read = id => page.$$eval(id + ' tbody tr', rows => rows.map(tr => [...tr.cells].slice(1)
+      .map(c => Number(c.textContent.replace('−', '-').replace(/[$,★]/g, '')))));
+    const matches = (actual, a, b) => actual.length === 3 && actual.every((row, i) => row.length === 3
+      && row.every((n, k) => Math.abs(n - (i === 0 ? a[k] : i === 1 ? b[k] : b[k] - a[k])) < 1e-6));
+    const fits = async (id, widths) => {
+      for (const width of widths) {
+        await page.setViewportSize({ width, height: 844 });
+        await page.evaluate(async () => { document.documentElement.dataset.text = 'largest'; await document.fonts.ready; });
+        if (!await page.evaluate(sel => {
+          const t = document.querySelector(sel + ' table');
+          return t && t.getBoundingClientRect().right <= window.innerWidth && t.getBoundingClientRect().left >= 0
+            && [...t.querySelectorAll('td, th')].every(c => c.scrollWidth <= c.clientWidth + 1);
+        }, id)) return false;
+      }
+      return true;
+    };
+    await page.click('#tab-books');
+    const accounts = group => {
+      const nights = group.flatMap(w => w.nights);
+      return [Math.round(group.at(-1).cashAfter / 100), Math.round(nights.reduce((s, n) => s + n.gate, 0) / 400),
+        Number((nights.reduce((s, n) => s + n.attendance, 0) / 4).toFixed(1))];
+    };
+    const books = await read('#books-then');
+    check(g.reports.length === 5 && matches(books, accounts(g.reports.slice(0, 4)), accounts(g.reports.slice(1)))
+      && await fits('#books-then', [320, 390, 430, 1280]), 'The Books agree with all five saved weeks ' + JSON.stringify(books));
+    await page.click('#tab-feuds');
+    const pair = g.world.relationships.find(r => r.program && r.a === 'C0006' && r.b === 'C0010');
+    await page.click('#feud-toggle-' + pair.a + '-' + pair.b);
+    const bouts = [];
+    for (const w of g.reports) for (const n of w.nights) for (const m of n.matches) {
+      if (m.ids.includes(pair.a) && m.ids.includes(pair.b)) bouts.push({ ...m, paid: n.attendance });
+    }
+    const figures = (a, b, last) => [Number(last.weekly.heat[1].toFixed(2)), (a.paid + b.paid) / 2,
+      Number(((a.critic + b.critic) / 2).toFixed(2))];
+    const feud = await read('#feud-then');
+    check(bouts.length === 10 && matches(feud, figures(bouts[0], bouts[1], bouts[4]), figures(bouts[8], bouts[9], bouts[9]))
+      && await fits('#feud-then', [1280]) && !errors.length, 'The feud uses the first and last two nights, with weekly heat ' + JSON.stringify({ feud, errors }));
+    await ctx.close();
+  }
+
+  // 1331. On Champion a phone sheet keeps the grade and the critic's rating. No exact heat or house figures.
+  {
+    const { ctx, page, errors } = await fresh(browser, null, { touch: true });
+    await newRun(page, 24);
+    await page.waitForSelector('#confirm-owner');
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await playOfficeWeek(page);
+    const g = await saved(page);
+    g.difficulty = 'hard';
+    await page.evaluate(s => localStorage.setItem('payoff-road-to-december', JSON.stringify(s)), g);
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner');
+    await page.click('#tab-feuds');
+    await page.click('#feud-toggle-C0005-C0014');
+    await page.waitForSelector('#feud-sheet');
+    const cells = await page.$$eval('#feud-then tbody tr', rows => rows.map(tr => [...tr.cells].map(c => c.textContent)));
+    const bad = [];
+    for (const width of [320, 390, 430]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.evaluate(async () => { document.documentElement.dataset.text = 'largest'; await document.fonts.ready; });
+      if (!await page.evaluate(() => {
+        const sheet = document.querySelector('#feud-sheet');
+        return sheet.scrollWidth <= sheet.clientWidth && [...sheet.querySelectorAll('#feud-then td')].every(c => c.scrollWidth <= c.clientWidth + 1);
+      })) bad.push(width);
+    }
+    check(cells.length === 3 && cells.every(c => c.length === 3 && c[2].includes('★'))
+      && cells.slice(0, 2).every(c => /^[A-F][+−]?$/.test(c[1])) && cells[2][1] === '=' && !bad.length && !errors.length,
+      'Champion keeps the public figures at every phone width ' + JSON.stringify({ cells, bad, errors }));
+    await ctx.close();
+  }
+
+  // 1332. The older Road papers lack weekly heat. Their two weeks and the pair's houses and stars remain usable.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const raw = fs.readFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'road-0.63.0.json'), 'utf8');
+    await page.evaluate(s => localStorage.setItem('payoff-road-to-december', s), raw);
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner');
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#tab-books');
+    const books = await page.$$eval('#books-then tbody tr', rows => rows.map(tr => tr.innerText));
+    await page.click('#tab-feuds');
+    await page.click('#feud-toggle-C0004-C0011');
+    const headers = await page.$$eval('#feud-then thead th', cells => cells.map(c => c.textContent));
+    const rows = await page.$$eval('#feud-then tbody tr', trs => trs.map(t => t.innerText));
+    check(books.length === 1 && books[0].includes('Weeks 40–41, 1952') && rows.length === 3
+      && rows.every(r => r.includes('★') && !/NaN|undefined/.test(r)) && headers.join() === 'Matches,Avg. crowd,Avg. rating'
+      && !errors.length, 'Older reports keep every recorded figure ' + JSON.stringify({ books, headers, rows, errors }));
+    await ctx.close();
+  }
+
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }
