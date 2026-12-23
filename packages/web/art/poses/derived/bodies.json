@@ -48,22 +48,22 @@
       ]
     },
     "bheavy": {
-      "file": "pose-cast-decisive-1-b-heavy.a097d048.webp",
+      "file": "pose-cast-decisive-1-b-heavy.96bf6f7a.webp",
       "anchors": [
         [
-          532,
+          539,
           220,
           55,
           -18
         ],
         [
-          541,
+          548,
           193,
           55,
           -3
         ],
         [
-          552,
+          559,
           176,
           55,
           6
@@ -71,22 +71,22 @@
       ]
     },
     "blight": {
-      "file": "pose-cast-decisive-1-b-light.d52f533a.webp",
+      "file": "pose-cast-decisive-1-b-light.e6c18024.webp",
       "anchors": [
         [
-          534,
+          541,
           227,
           51,
           -17
         ],
         [
-          543,
+          550,
           201,
           51,
           -3
         ],
         [
-          552,
+          559,
           189,
           51,
           6
@@ -143,22 +143,22 @@
       ]
     },
     "bheavy": {
-      "file": "pose-cast-decisive-2-b-heavy.3ddd81f3.webp",
+      "file": "pose-cast-decisive-2-b-heavy.bede78ad.webp",
       "anchors": [
         [
-          554,
+          561,
           170,
           55,
           6
         ],
         [
-          541,
+          548,
           185,
           55,
           -2
         ],
         [
-          532,
+          539,
           202,
           55,
           -15
@@ -166,22 +166,22 @@
       ]
     },
     "blight": {
-      "file": "pose-cast-decisive-2-b-light.e9b9ec09.webp",
+      "file": "pose-cast-decisive-2-b-light.a75cc3de.webp",
       "anchors": [
         [
-          556,
+          563,
           186,
           51,
           6
         ],
         [
-          541,
+          548,
           200,
           51,
           -2
         ],
         [
-          536,
+          543,
           216,
           51,
           -15
@@ -190,191 +190,191 @@
     }
   },
   "belt-1": {
-    "ref": "pose-cast-belt-1-ref.f6e2d33a.webp",
+    "ref": "pose-cast-belt-1-ref.663e327c.webp",
     "aheavy": {
-      "file": "pose-cast-belt-1-a-heavy.1d6b8eab.webp",
+      "file": "pose-cast-belt-1-a-heavy.1cade7b7.webp",
       "anchors": [
         [
-          177,
-          112,
-          52,
-          10
+          150,
+          106,
+          55,
+          16
         ],
         [
-          177,
-          113,
-          52,
-          6
+          128,
+          96,
+          55,
+          5
         ],
         [
-          177,
-          114,
-          52,
-          2
+          119,
+          88,
+          55,
+          -2
         ]
       ]
     },
     "alight": {
-      "file": "pose-cast-belt-1-a-light.83abcfe0.webp",
+      "file": "pose-cast-belt-1-a-light.942f3121.webp",
       "anchors": [
         [
-          177,
-          116,
-          49,
-          10
+          146,
+          108,
+          51,
+          14
         ],
         [
-          177,
-          117,
-          49,
-          6
+          130,
+          97,
+          51,
+          4
         ],
         [
-          177,
-          118,
-          49,
-          2
+          123,
+          93,
+          51,
+          -3
         ]
       ]
     },
     "bheavy": {
-      "file": "pose-cast-belt-1-b-heavy.b7e850d1.webp",
+      "file": "pose-cast-belt-1-b-heavy.96bf6f7a.webp",
       "anchors": [
         [
-          571,
-          195,
-          54,
-          -9
+          539,
+          220,
+          55,
+          -18
         ],
         [
-          565,
-          189,
-          54,
-          -5
+          548,
+          193,
+          55,
+          -3
         ],
         [
           559,
-          183,
-          54,
-          -1
+          176,
+          55,
+          6
         ]
       ]
     },
     "blight": {
-      "file": "pose-cast-belt-1-b-light.b2b4f677.webp",
+      "file": "pose-cast-belt-1-b-light.e6c18024.webp",
       "anchors": [
         [
-          571,
-          201,
+          541,
+          227,
           51,
-          -9
+          -17
         ],
         [
-          565,
-          195,
+          550,
+          201,
           51,
-          -5
+          -3
         ],
         [
           559,
           189,
           51,
-          -1
+          6
         ]
       ]
     }
   },
   "belt-2": {
-    "ref": "pose-cast-belt-2-ref.e891f80f.webp",
+    "ref": "pose-cast-belt-2-ref.fef064f9.webp",
     "aheavy": {
-      "file": "pose-cast-belt-2-a-heavy.a7fee2e5.webp",
+      "file": "pose-cast-belt-2-a-heavy.703fd074.webp",
       "anchors": [
         [
-          177,
-          119,
-          52,
-          -2
+          132,
+          92,
+          55,
+          0
         ],
         [
-          177,
-          120,
-          52,
+          131,
+          126,
+          46,
+          0
+        ],
+        [
+          130,
+          126,
+          46,
           -6
-        ],
-        [
-          177,
-          121,
-          52,
-          -10
         ]
       ]
     },
     "alight": {
-      "file": "pose-cast-belt-2-a-light.62311e22.webp",
+      "file": "pose-cast-belt-2-a-light.c9cf0489.webp",
       "anchors": [
         [
-          177,
-          123,
-          49,
+          130,
+          100,
+          51,
+          1
+        ],
+        [
+          132,
+          129,
+          46,
           -2
         ],
         [
-          177,
-          124,
-          49,
-          -6
-        ],
-        [
-          177,
-          125,
-          49,
-          -10
+          129,
+          128,
+          46,
+          -7
         ]
       ]
     },
     "bheavy": {
-      "file": "pose-cast-belt-2-b-heavy.cef21e44.webp",
+      "file": "pose-cast-belt-2-b-heavy.bede78ad.webp",
       "anchors": [
         [
-          555,
-          180,
-          54,
-          -3
-        ],
-        [
-          558,
-          184,
-          54,
-          -6
-        ],
-        [
           561,
-          188,
-          54,
-          -9
+          170,
+          55,
+          6
+        ],
+        [
+          548,
+          185,
+          55,
+          -2
+        ],
+        [
+          539,
+          202,
+          55,
+          -15
         ]
       ]
     },
     "blight": {
-      "file": "pose-cast-belt-2-b-light.5c0044ca.webp",
+      "file": "pose-cast-belt-2-b-light.a75cc3de.webp",
       "anchors": [
         [
-          555,
+          563,
           186,
           51,
-          -3
+          6
         ],
         [
-          558,
-          190,
+          548,
+          200,
           51,
-          -6
+          -2
         ],
         [
-          561,
-          194,
+          543,
+          216,
           51,
-          -9
+          -15
         ]
       ]
     }
