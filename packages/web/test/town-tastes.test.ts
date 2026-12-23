@@ -117,6 +117,10 @@ describe('what the booker says about the town he is winning over', () => {
     const none = lean({ k: 0, did: [], bouts: [], short: 'style' });
     expect(line({ lean: none, have: 2 })).toBe('Millbrook wants a fight, and we\'ve got two brawlers. Sign me another.');
     expect(line({ lean: none, have: 1 })).toBe('Millbrook wants a fight, and we\'ve got one brawler. Sign me another.');
+    // He doesn't say "big names" twice.
+    const names = (have?: number) => line({ taste: { love: 'stars', hate: 'talk' }, lean: lean({ k: 0, did: [], bouts: [], short: 'names' }), have });
+    expect([names(3), names(1), names(0), names()]).toEqual(['Millbrook wants big names, and we\'ve got three. Sign me another.', 'Millbrook wants big names, and we\'ve got one. Sign me another.',
+      'Millbrook wants big names, and we haven\'t got one. Sign me one.', 'Millbrook wants big names, and we\'re short of them.']);
     expect(line({ lean: none, have: 0 })).toBe('Millbrook wants a fight, and we haven\'t got a brawler. Sign me one.');
     // He moved on something else, and still can't give it what it loves.
     expect(line({ lean: lean({ did: ['talk'], bouts: [], short: 'style' }), have: 2 })).toBe('I\'ve cut the talk. Millbrook hates a lot of it. It wants a fight, and we\'ve got two brawlers. Sign me another.');
