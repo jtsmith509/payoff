@@ -137,7 +137,7 @@ import type { GoalResult, ScenarioVerdict } from '@payoff/engine';
 import { payrollLine, renewalAdvice, renewalHelp } from './renewal-copy';
 import { raiseCostLine, replaceRaises, underpayFix, weeklyRaiseCost } from './underpay-copy';
 import { homeNames } from './port-quinlan';
-import { callRecordOk, careerFields, checkBuild, checkSave, describer, hallRateOf, settledTuneOf, rulesProblem, validTurn, winOverOf, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type PlanId, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog, type WinOverRecord } from './save';
+import { callRecordOk, savedEditions, careerFields, checkBuild, checkSave, describer, hallRateOf, settledTuneOf, rulesProblem, validTurn, winOverOf, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type PlanId, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog, type WinOverRecord } from './save';
 import { afterShow, homeLine, mayName, moodLine, moodOf, moreLine, tasteField, tasteKnown, tasteSentence, turnLine, underBout, underClock, winOverNote, TOWN_HOT } from './town-tastes';
 import { recordTowns, turnsNow, yearLine, yearMovers } from './town-years';
 import { EMERGENCY_WEEKS, emergency, recurring, under, weeklyCost } from './ahead';
@@ -405,6 +405,8 @@ let screen: 'title' | 'setup' | 'busy' | 'play' | 'end' | 'load' | 'draft' | 'ow
 let savedWeek: number | null = null;
 /** A message on the Load Game screen (an import, a rebuild that failed). */
 let loadNotice = '';
+// Keep a rejected file for export on this screen only. Never write it over a slot or backup.
+let rejectedImport: { text: string; name: string; game: string | null } | null = null;
 /** Load Game's picked save (D229): set out as the poster; null is the autosave, or the first save. */
 let loadPick: string | null = null;
 /** The save whose Delete is asking to be confirmed. */
@@ -2031,7 +2033,7 @@ function loadParsed(parsed: unknown): (Save & { dropped?: Dropped }) | string {
     const raw = parsed as PrintedSave, restored: PrintedSave = withRecords(s);
     if (raw.fileChoices) restored.fileChoices = readChoices(raw.fileChoices);
     else printedFiles(restored, true); // Keep the pre-I424 roster's generated choices.
-    if (raw.editions) restored.editions = readEditions(raw.editions);
+    if (raw.editions) restored.editions = savedEditions(raw.editions, s.world);
     if (typeof raw.briefFrom === 'number') restored.briefFrom = raw.briefFrom;
     if (raw.classicStart !== undefined) restored.classicStart = typeof raw.classicStart === 'string' ? raw.classicStart : '';
     const previous = readTry(raw.previousTry);
@@ -3690,7 +3692,7 @@ function resumeDetail(i: SaveInfo): string {
   return continueLine(p.promotion, p.when, i.finished && !i.closeDate && i.reviewYear === undefined);
 }
 function goSettings(): void { titleMenu = null; settingsTab = 'options'; screen = 'settings'; focusAfter = 'tab-options'; render(); window.scrollTo({ top: 0 }); }
-function goLoad(): void { titleMenu = null; screen = 'load'; loadNotice = ''; loadPick = null; loadDeleting = null; focusAfter = 'load-title'; render(); }
+function goLoad(): void { titleMenu = null; screen = 'load'; loadNotice = ''; rejectedImport = null; loadPick = null; loadDeleting = null; focusAfter = 'load-title'; render(); }
 /** The Start button's id: Promotion Mode's own, else the storyline's. */
 const startId = (id: string = setup.scenarioId): string => (id === PROMOTION.id ? 'start-promotion' : 'start-scenario');
 /** The wins record, read when needed: its own key, outside every save (Promotion Mode). Blocked storage reads as no wins. */
@@ -4019,8 +4021,15 @@ function loadScreen(): HTMLElement[] {
     if (!f) return;
     const fileBase = f.name.replace(/\.json$/i, '').slice(0, 60);
     void f.text().then((text) => {
+      rejectedImport = null;
       let parsed: unknown;
-      try { parsed = JSON.parse(text); } catch { loadNotice = `“${fileBase}” isn't a Payoff save.`; render(); return; }
+      const reject = (message: string) => {
+        rejectedImport = { text, name: fileBase, game: gameKey(parsed) };
+        loadNotice = message;
+        focusAfter = 'load-notice';
+        render();
+      };
+      try { parsed = JSON.parse(text); } catch { reject(`“${fileBase}” isn't a Payoff save.`); return; }
       // A progress file (Export progress): its wins merge into the record, and nothing else changes.
       const prog = progressFile(parsed);
       if (prog) {
@@ -4034,10 +4043,15 @@ function loadScreen(): HTMLElement[] {
       const i = infoOf(parsed);
       // The name it was saved and exported under, if it has one; else the file's name (D133).
       const name = i.name ?? fileBase;
-      if (i.status !== 'ok' && i.status !== 'rebuild') { loadNotice = `“${name}” can't be imported: ${i.reason ?? 'it isn\'t a Payoff save'}.`; render(); return; }
+      if (i.status !== 'ok' && i.status !== 'rebuild') {
+        const message = `“${name}” can't be imported: ${i.reason ?? 'it isn\'t a Payoff save'}.`;
+        if (i.status === 'damaged') reject(message);
+        else { loadNotice = message; render(); }
+        return;
+      }
       // An imported save never earns: its stamp and award go before anything is loaded or rebuilt (Promotion Mode §7.3).
       const s2 = loadParsed(unearned(parsed));
-      if (typeof s2 === 'string') { loadNotice = `“${name}” can't be imported: ${s2}.`; render(); return; }
+      if (typeof s2 === 'string') { reject(`“${name}” can't be imported: ${s2}.`); return; }
       // An imported save never earns: its stamp is dropped, and any award it carried (Promotion Mode §7.3).
       const { dropped: _d, award: _award, ...kept } = s2;
       const clean = stripStamp(kept);
@@ -4055,6 +4069,16 @@ function loadScreen(): HTMLElement[] {
   const picked = full.find((r) => r.id === loadPick) ?? full.find((r) => r.id === `promo-${autosaveKey().slice(PROMO_PREFIX.length)}`) ?? full.find((r) => r.kind === 'auto') ?? full[0];
   // Backups newest first: past the newest BACKUPS, one is dropped at the next new week unless this session holds it.
   const backups = full.filter((r) => r.kind === 'backup').map((r) => r.id);
+  const rejected = rejectedImport;
+  const backupLink = (game: string | null, source?: string) => {
+    const playable = full.filter(r => r.kind === 'backup' && r.id !== source && (r.info.status === 'ok' || r.info.status === 'rebuild'));
+    const same = game && playable.find(r => gameKey(r.parsed) === game);
+    const next = same || playable[0];
+    if (!next) return null;
+    return h('button', { class: 'ghost', id: source ? 'review-stored-backup' : 'review-backup', onclick: () => {
+      loadPick = next.id; loadDeleting = null; focusAfter = 'pick-' + next.id; render();
+    } }, same ? 'Review this game’s backup' : 'Review available backups');
+  };
   const statusText = (i: SaveInfo, parsed: unknown): string | null => i.status === 'ok' ? null : i.status === 'rebuild' ? `Made on version ${i.engine}: loading rebuilds it on this version by replaying your decisions, so results may differ.` : i.status === 'old' ? oldSaveText(i) : i.status === 'newer' ? `Made by a newer version (${i.engine ?? 'unknown'}). Open it there.` : i.status === 'dev' ? `A development save of the mixed divisions: it plays only in the development setup (open the page with ?mixed). You can still export it.` : i.status === 'redraft' ? `Played under the first mixed rules, when bouts could cross divisions, so it can't be continued. ${draftedOf(parsed) ? 'Restart it from the same draft, or export it.' : 'You can still export it.'}` : `It's damaged: ${i.reason ?? 'unreadable'}.`;
   const shortStatus = (i: SaveInfo): string | null => i.status === 'ok' ? null : i.status === 'rebuild' ? 'Rebuilds when loaded' : i.status === 'newer' ? 'Made by a newer version' : i.status === 'damaged' ? 'Damaged' : 'Can\'t be continued here';
   const importSave = () => h('label', { class: 'button-like import-label' }, 'Import save…',
@@ -4086,13 +4110,14 @@ function loadScreen(): HTMLElement[] {
           h('dt', {}, 'Last played'), h('dd', {}, playedWhen(r.savedAt, now))),
         status ? h('p', { class: 'note sp-status' }, status) : null,
         backupNote ? h('p', { class: 'note' }, backupNote) : null,
+        i.status === 'damaged' ? backupLink(gameKey(r.parsed), r.id) : null,
         h('div', { class: 'sp-actions' },
           i.status === 'ok' || i.status === 'rebuild' ? h('button', { class: 'primary', id: `load-${r.id}`, 'aria-label': `${loadText}: ${what}`, onclick: () => (r.kind === 'auto' ? loadAutoRow(AUTO_KEY) : r.kind === 'promo' ? loadAutoRow(PROMO_PREFIX + r.id.slice(6)) : loadRaw(r.text, false, r.promo)) }, loadText, ic('forward', 16)) : null,
           i.status === 'old' && i.territory !== null ? h('button', { class: 'primary', id: `restart-${r.id}`, 'aria-label': `${startOverLabel(i)}: ${what}`, onclick: () => startOver(i, r.parsed) }, startOverLabel(i)) : null,
           i.status === 'redraft' && i.territory !== null && draftedOf(r.parsed) ? h('button', { class: 'primary', id: `redraft-${r.id}`, 'aria-label': `Restart from the same draft: ${what}`, onclick: () => { setup.difficulty = i.difficulty; setup.seedText = String(i.territory); if (i.scenarioId && scenarioDef(i.scenarioId)) setup.scenarioId = i.scenarioId; newGame(i.territory!, draftedOf(r.parsed)!, rulesOf((r.parsed as { world?: World }).world)); } }, 'Restart from the same draft') : null),
         // The save's own business (BACKLOG 94): its file, and Delete, which asks first.
         h('div', { class: 'sp-file' },
-          h('button', { class: 'link', id: `export-${r.id}`, 'aria-label': `Export: ${what}`, onclick: (e: Event) => runExport(e.currentTarget as HTMLButtonElement, withName(r.text, r.kind === 'slot' ? r.label : null), fileName(i, r.kind === 'slot' ? r.label : null), (m) => { loadNotice = m; render(); }) }, i.status === 'old' ? 'Export original' : 'Export save'),
+          h('button', { class: 'link', id: `export-${r.id}`, 'aria-label': `Export: ${what}`, onclick: (e: Event) => runExport(e.currentTarget as HTMLButtonElement, i.status === 'damaged' ? r.text : withName(r.text, r.kind === 'slot' ? r.label : null), fileName(i, r.kind === 'slot' ? r.label : null), (m) => { loadNotice = m; render(); }) }, i.status === 'old' ? 'Export original' : 'Export save'),
           importSave(),
           r.kind !== 'auto' && loadDeleting !== r.id ? h('button', { class: 'link', id: `delete-${r.id}`, 'aria-label': `Delete: ${what}`, onclick: () => { loadDeleting = r.id; focusAfter = `delete-confirm-${r.id}`; render(); } }, 'Delete…') : null),
         loadDeleting === r.id ? h('div', { class: 'sp-confirm', role: 'alert' },
@@ -4129,8 +4154,12 @@ function loadScreen(): HTMLElement[] {
   }
   return [h('section', { class: 'panel desk load-screen', 'aria-labelledby': 'load-title' },
     h('div', { class: 'row load-head' }, h('h2', { id: 'load-title', tabindex: -1 }, 'Load Game'),
-      h('button', { class: 'ghost', id: 'load-back', onclick: () => goTitle('load-game') }, ic('back', 14), 'Back')),
-    loadNotice ? h('p', { class: 'msg', role: 'status', id: 'load-notice' }, loadNotice) : null,
+      h('button', { class: 'ghost', id: 'load-back', onclick: () => { rejectedImport = null; goTitle('load-game'); } }, ic('back', 14), 'Back')),
+    loadNotice ? h('p', { class: 'msg', role: 'status', tabindex: -1, id: 'load-notice' }, loadNotice) : null,
+    rejected ? h('div', { class: 'row' },
+      h('button', { class: 'ghost', id: 'export-rejected', onclick: (e: Event) =>
+        runExport(e.currentTarget as HTMLButtonElement, rejected.text, safeFileName(rejected.name), m => { loadNotice = m; render(); }) }, 'Export original'),
+      backupLink(rejected.game)) : null,
     full.length ? h('ul', { class: 'save-list', id: 'slot-list', role: 'list', 'aria-label': 'Saved games', style: `--rows: ${items.length}` }, items)
       : h('p', { class: 'note' }, 'No saved games yet. Import one from a file, or start a New Game.'),
     h('div', { class: 'load-foot' },

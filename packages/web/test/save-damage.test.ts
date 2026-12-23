@@ -1,0 +1,147 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { constantsHash, loadPinnedConstants } from '@payoff/constants';
+import { ENGINE_VERSION, RULESET_VERSION, calendarWeek } from '@payoff/engine';
+import { NEW_GAME, SCENARIOS, openingEconomy, scenarioIds } from '../src/scenarios';
+import { COMPATIBLE_ENGINES, checkSave, savedEditions, saveInfo, saveText } from '../src/save';
+
+const c = loadPinnedConstants();
+const id = { engine: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(c),
+  scenarioIds: scenarioIds(), compatible: COMPATIBLE_ENGINES, mixed: true };
+const read = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
+
+describe('records on the way into Load Game', () => {
+  for (const def of SCENARIOS) it(`checks one broken record at a time in ${def.id}`, () => {
+    const start = def.start(2, c, undefined, { ...NEW_GAME, economy: openingEconomy(def.id, false)! });
+    const raw = JSON.parse(JSON.stringify({ v: 2, engine: ENGINE_VERSION, ...start, reports: [], answers: {},
+      answersWeek: start.world.week + 1, draft: null, verdict: null }));
+    const w = raw.world;
+    expect(checkSave(raw, id)).toMatchObject({ world: { week: w.week } });
+    // Mutate one field, check the same entry point Load Game uses, then put it back.
+    const reject = (label: string, record: object, key: string | number, ...values: unknown[]) => {
+      const before = Object.getOwnPropertyDescriptor(record, key);
+      for (const value of values) {
+        if (value === undefined) Reflect.deleteProperty(record, key);
+        else Reflect.set(record, key, value);
+        const result = saveInfo(raw, id, calendarWeek);
+        expect.soft(result.status, `${label}/${key}/${String(value)}`).toBe('damaged');
+        if (before) Object.defineProperty(record, key, before);
+        else Reflect.deleteProperty(record, key);
+      }
+    };
+    const first = w.towns[0], roster = w.promotion.roster;
+    reject('town', w, 'towns', undefined, [], 'none', w.towns.slice(1));
+    reject('town', w.towns, 0, null, {}, 'town');
+    reject('town', first, 'id', undefined, '', w.towns[1].id, 'unknown');
+    reject('town', first, 'capacity', undefined, 'full', Infinity);
+    reject('town', first, 'buzz', NaN);
+    if (w.townRules) {
+      reject('taste', first, 'taste', undefined, {}, true);
+      reject('taste', first.taste, 'love', 'unknown', first.taste.hate, 'constructor');
+    }
+    const key = roster.find((x: string) => w.wrestlers[x].deal);
+    const worker = w.wrestlers[key];
+    reject('wrestler', w.wrestlers, key, undefined, {}, 2);
+    reject('wrestler', roster, 0, '', 'unknown', roster[1]);
+    reject('wrestler', worker, 'alignment', 'unknown');
+    reject('wrestler', worker.grades.physicality, 'value', -Infinity);
+    reject('wrestler', w.characters[key], 'traits', {}, null);
+    reject('deal', worker, 'deal', undefined, {}, false);
+    reject('deal', worker.deal, 'key', '');
+    reject('deal', worker.deal, 'guarantee', undefined, Infinity);
+    reject('deal', worker.deal, 'points', 'three');
+    reject('feud', w, 'relationships', undefined, [], 12);
+    reject('feud', w.relationships, 0, null, {});
+    const rel = w.relationships.find((r: { heat: unknown }) => r.heat);
+    reject('feud', rel, 'a', 'unknown');
+    reject('feud', rel.heat, 'base', NaN);
+    reject('feud', rel, 'program', { startWeek: 1, weeks: 1, how: 'unknown' });
+    reject('market', w, 'talentPool', undefined, {});
+    if (w.talentPool.length) {
+      reject('market', w.talentPool, 0, {});
+      reject('market', w.talentPool[0], 'id', 'unknown');
+    }
+    if (w.outside) {
+      reject('market', w.outside, 'cast', undefined, {}, []);
+      reject('market', w.outside.cast[0], 'officeId', 'unknown');
+      reject('market', w.outside.cast[0].wrestler, 'starPower', NaN);
+      reject('market', w.outside.stretch, 'kind', ['ordinary']);
+      const packed = JSON.parse(saveText(raw));
+      expect(saveInfo(packed, id, calendarWeek).status).toBe('ok');
+      packed.world.outside.people.pop();
+      expect(saveInfo(packed, id, calendarWeek).status).toBe('damaged');
+    }
+    if (w.tv) {
+      reject('television', w, 'tv', undefined, {}, false);
+      reject('television', w.tv, 'status', 'unknown');
+      reject('television', w.tv, 'episodes', undefined, [null]);
+      reject('television', w.tv.station, 'reach', {}, { 'T-A': NaN });
+      reject('television', w.tv, 'reviews', [{ kind: 'unknown' }]);
+      if (w.tv.episodes.length) reject('television', w.tv.episodes[0], 'pickedBy', 'unknown');
+    }
+    if (w.tvMarket) reject('television', w.tvMarket, 'fee', -Infinity);
+    reject('memo', w, 'inbox', undefined, [null], [{}]);
+    if (w.inbox.length) reject('memo', w.inbox[0], 'channel', 'unknown');
+    reject('history', w, 'history', undefined, [null], true);
+    if (w.history.length) {
+      reject('history', w.history[0], 'net', Infinity);
+      reject('history', w.history[0], 'shows', [{}]);
+    }
+    expect(saveInfo(raw, id, calendarWeek).status).toBe('ok');
+  });
+
+  it('checks the bookkeeper’s figures and the paper, dropping only damaged optional letters', () => {
+    const raw = read(join(__dirname, 'fixtures/road-0.63.0.json'));
+    const item = raw.reports[1].items[0];
+    for (const paper of [{}, { ...item.paper, kind: 'unknown' }, { ...item.paper, paragraphs: [42] }]) {
+      const copy = structuredClone(raw);
+      copy.reports[1].items[0].paper = paper;
+      expect(saveInfo(copy, id, calendarWeek).status).toBe('damaged');
+    }
+    const night = raw.reports[0].nights[0];
+    const money = night.money;
+    for (const broken of [{}, false, { ...money, payoffs: NaN }]) {
+      night.money = broken;
+      expect(saveInfo(raw, id, calendarWeek).status).toBe('damaged');
+    }
+    night.money = money;
+    const note = { week: 40, from: 'Office', office: 'Office', notes: [{ title: 'Cash', text: 'Payroll', to: 'books' }] };
+    raw.bookerMail = [note, { ...note, week: 41, balance: Infinity }, { ...note, week: 42, notes: [{}] }];
+    expect(checkSave(raw, id)).toHaveProperty('bookerMail', [note]);
+  });
+
+  it('keeps only editions with a known town, week and headline', () => {
+    const raw = read(join(__dirname, 'fixtures/road-0.63.0.json'));
+    const issue = { town: raw.world.towns[1].name, form: 'story/5', repeat: false };
+    const original = { '039': { ...issue, form: 'missing' }, 38: null, 39: issue, 40: { ...issue, form: 'story/99999' },
+      41: { ...issue, town: 'unknown' }, 42: issue, bad: issue };
+    expect(savedEditions(original, raw.world)).toEqual({ 39: issue });
+    expect(savedEditions({ 41: { ...issue, form: 'dirty/2' } }, raw.world)).toHaveProperty('41');
+    expect(savedEditions([], raw.world)).toEqual({});
+  });
+
+  it('refuses malformed lists the paper will print, including the archived weeks', () => {
+    const raw = read(join(__dirname, 'fixtures/road-0.63.0.json'));
+    const week = raw.reports[0];
+    for (const part of [{ crowd: [null] }, { decisions: [{}] }, { plans: 1 }, { titleChanges: [{}] },
+      { visitor: [false] }, { items: [{ ...raw.reports[1].items[0], subjects: 4 }] }]) {
+      expect.soft(saveInfo({ ...raw, reports: [{ ...week, ...part }] }, id, calendarWeek).status).toBe('damaged');
+    }
+    const long = read(join(__dirname, '../test-browser/fixtures/promo-w415.json'));
+    expect(long.reports[0].packed).toBe(1);
+    long.reports[0].decisions = [null];
+    expect(saveInfo(long, id, calendarWeek).status).toBe('damaged');
+  });
+
+  for (const dir of ['fixtures', '../test-browser/fixtures']) {
+    const folder = join(__dirname, dir);
+    for (const file of readdirSync(folder).filter(f => f.endsWith('.json'))) it(`keeps the load path for ${file}`, () => {
+      const raw = read(join(folder, file));
+      const text = JSON.stringify(raw);
+      const status = saveInfo(raw, id, calendarWeek).status;
+      expect(status).toBe(file === 'road-0.17.1-half-card.json' ? 'rebuild' : 'ok');
+      expect(JSON.stringify(raw)).toBe(text);
+    });
+  }
+});
