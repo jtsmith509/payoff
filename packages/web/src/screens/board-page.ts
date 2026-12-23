@@ -1,6 +1,13 @@
 import type { loadPinnedConstants } from '@payoff/constants';
 import type { calendarOf, OwnerRosterEntry, OwnerView, weeksToward } from '@payoff/engine';
-import type { FeudPage } from './feud-actions';
+import type { OwnerDecisions, PromotionProfile, Pronouns } from '@payoff/engine';
+import type { Difficulty } from '../save';
+import type { RosterMoves } from '../contracts';
+import type { MarkKind, markDetail } from '../marks';
+import type { Potential } from '../potential';
+import type { UnderpayFix } from '../underpay-copy';
+import type { OwnerDraft } from './television-bids';
+import type { Build, FeudPage } from './feud-actions';
 import type { BookerView, BoutForecast, Card, Decision, Division, FeudRoute, HeatForecast, PremiseKind, RoutePick, StepResult, WeekAnswers, WeekCards, World } from '@payoff/engine';
 import type { FeudDesk } from '../feud-table';
 import type { fitOf } from '../fit';
@@ -8,7 +15,7 @@ import type { HelpSection } from '../help-copy';
 import type { FeudForm } from './feuds';
 import type { PictureCard } from '../cards';
 import type { Child } from '../dom';
-import type { View } from '../hub/facts';
+import type { PanelKey, StepKind, View } from '../hub/facts';
 import type { WeekReport } from '../report';
 import type { MemoNight } from '../bookkeeper';
 
@@ -16,12 +23,9 @@ export type FeudProgram = Parameters<typeof weeksToward>[0];
 export type CardsDecision = Extract<Decision, { kind: 'cards' }>;
 
 /** Live values and actions shared by the boards. The page connects these once, before its first render. */
-export interface BoardPage extends FeudPage {
+export interface BoardPage extends FeudPage, TalentPage {
   readonly C: ReturnType<typeof loadPinnedConstants>;
   readonly lastOwnerView: OwnerView | null;
-  readonly missedSigning: { week: number; text: string } | null;
-  readonly talentSelected: string | null;
-  set talentShown(value: Set<string>);
   calendarWeek(week: number): ReturnType<typeof calendarOf>;
   pairKeyOf(a: string, b: string): string;
   nameOf(id: string | null | undefined): string;
@@ -109,6 +113,57 @@ export interface BoardPage extends FeudPage {
   cardFront(card: PictureCard, cls?: string): HTMLElement;
   cardsLink(card: PictureCard, bid: string, text: string): HTMLElement;
   wallAttrs(): { class: string; style: string };
+}
+
+type Deal = NonNullable<OwnerRosterEntry['deal']>;
+
+/** The roster and its offer sheet read the current Office and any edits still on the desk. */
+interface TalentPage {
+  talentTab: 'roster' | 'free' | 'other';
+  talentSelected: string | null;
+  talentShown: Set<string>;
+  talentOpen: boolean;
+  talentRefocus: boolean;
+  rosterPlace: { key: string; top: number } | null;
+  pendingRoster: { moves: RosterMoves; focus: string } | null;
+  readonly missedSigning: { week: number; text: string } | null;
+  readonly heldCards: { loop?: Build; big?: Build; draft?: WeekCards; proposal: WeekCards } | null;
+  readonly panel: PanelKey | null;
+  readonly playing: boolean;
+  set panelOpener(id: string | null);
+  readonly noPotential: Potential;
+  readonly recordShort: Record<string, string>;
+  readonly tradeHelp: HelpSection;
+  level(): Difficulty;
+  weekOfficeDraft(d: Extract<Decision, { kind: 'owner' }>): OwnerDraft;
+  ownerDraftOf(o: OwnerDecisions): OwnerDraft;
+  setDraft(key: string, value: unknown, rerender?: boolean): void;
+  actionBar(spec: { where: 'roster'; status: Child; actions: Child[] }, id?: string): HTMLElement;
+  changeAnswer(key: string, reviewOrder?: boolean): void;
+  reopenOffice(): void;
+  landOn(to: 'desk' | 'office'): void;
+  stepBefore(mine: StepKind): boolean;
+  pro(id: string): Pronouns;
+  bandRank(v: number): number;
+  tradeLine(deal?: Pick<Deal, 'traded'>): HTMLElement | null;
+  potentialFor(id: string, world?: World, entry?: OwnerRosterEntry | null): Potential | null;
+  styleShort(id: string): string;
+  mixedGame(): boolean;
+  shortWeeks(deal?: Deal): number;
+  underpaidCell(r: OwnerRosterEntry): HTMLElement | string;
+  dropPanel(): void;
+  statusWord(id: string, status: string): string;
+  dealText(r: OwnerRosterEntry, mark?: boolean): string;
+  bookedThisWeek(): Set<string>;
+  mark(kind: MarkKind, detail?: Parameters<typeof markDetail>[1], quiet?: boolean, inControl?: boolean): HTMLElement;
+  worthText(deal: Deal, id: string): string;
+  openPay(id: string, week: number, back: string): void;
+  shortOf(deal: Deal): 'no' | 'short' | 'sore';
+  profile(): PromotionProfile;
+  stepElsewhere(tab: 'card' | 'office', id?: string): HTMLElement;
+  detailsBox(id: string, summary: string, children: Child[]): HTMLElement;
+  sheetNow(): boolean;
+  underpaidNow(r: OwnerRosterEntry, wk: number): { state: NonNullable<UnderpayFix> | 'none'; renewalWeek: string | undefined };
 }
 
 export let board: BoardPage;
