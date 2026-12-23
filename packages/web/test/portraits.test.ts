@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadPinnedConstants } from '@payoff/constants';
-import { createDraftWorld, DEFAULT_HOOKS, generateDraftPool, isMaskedRingName, officeDraft, tick, type World } from '@payoff/engine';
+import { careerOpening, createDraftWorld, DEFAULT_HOOKS, generateDraftPool, isMaskedRingName, officeDraft, tick, type World } from '@payoff/engine';
 import { assignPortraits, EMPTY_PORTRAITS, NAMED_PORTRAITS, portraitFor, readPortraitData, type PortraitData, type PortraitPick } from '../src/portraits';
 import { ROAD, runIdentity, SANDBOX, SCENARIOS } from '../src/scenarios';
 
@@ -168,4 +168,20 @@ describe('no data', () => {
     const w = ROAD.start(2, C).world;
     for (const id of everyone(w)) expect(portraitFor(w, id, EMPTY_PORTRAITS).kind).toBe('drawn');
   });
+});
+
+it('uses saved faces and draws missing ones only for a living market', () => {
+  const pool = generateDraftPool(runIdentity(9, C), C);
+  const picks = officeDraft(pool, 'booker');
+  const w = createDraftWorld(pool, picks, C, { career: { ...careerOpening([]), draw: 'names-v1', market: 'living-v1' } });
+  const id = picks[0]!, next = picks[1]!;
+  const key = DATA.pool.find(f => f.division === 'men' && !f.masked && f.key !== w.wrestlers[id]?.face)!.key;
+  const wrestlers = { ...w.wrestlers, [id]: { ...w.wrestlers[id]!, face: key }, [next]: { ...w.wrestlers[next]!, face: undefined } };
+  const now = assignPortraits({ ...w, wrestlers }, DATA);
+  expect(now.get(id)).toEqual({ kind: 'pool', key });
+  expect(now.get(next)).toEqual({ kind: 'drawn' });
+  expect(now.get(w.promotion!.staff.booker.id)?.kind).toBe('staff');
+  expect(portraitFor({ ...w, wrestlers }, id, EMPTY_PORTRAITS)).toEqual({ kind: 'drawn' });
+  const old = createDraftWorld(pool, picks, C, { career: careerOpening([]) });
+  expect(assignPortraits({ ...old, wrestlers }, DATA)).toEqual(assignPortraits(pool, DATA));
 });

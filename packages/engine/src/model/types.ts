@@ -127,6 +127,7 @@ export interface WrestlerGrades {
 export type WrestlerStatus = 'prospect' | 'active' | 'suspended' | 'away' | 'retired' | 'released' | 'departed' | 'unsigned';
 
 export interface WrestlerState {
+  readonly face?: string;
   /** The character's ID. */
   readonly id: string;
   /** His legal name (on the office's records). */
@@ -528,6 +529,7 @@ export interface MatchOutcome {
 
 /** A prospect in the talent pool and the week he arrived (spec §9). */
 export interface PoolEntry {
+  readonly listing?: import('../sim/market').Listing;
   readonly id: string;
   readonly arrivedWeek: number;
 }

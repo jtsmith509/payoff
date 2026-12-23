@@ -1,6 +1,6 @@
 /**
- * Who gets which painted portrait (BACKLOG 76; the portraits design §2). Read from the world alone, so saves carry
- * nothing new: the fixed cast of territory 2 and its booker have their own portraits; every other wrestler gets one from
+ * Who gets which painted portrait (BACKLOG 76; the portraits design §2). Market careers keep their face keys.
+ * In all other worlds, the fixed cast of territory 2 and its booker have their own portraits; every other wrestler gets one from
  * the pool by division, mask, build and age; a booker elsewhere gets a stand-in of his age. Anyone with no match keeps
  * the drawn face.
  *
@@ -8,7 +8,7 @@
  * included, so nobody's face changes when someone arrives or leaves. Within a set of images, none is given twice before
  * every one has been given once.
  */
-import { billedWeight, isMaskedRingName, sizeLabel, type Character, type DraftPool, type World, type WrestlerState } from '@payoff/engine';
+import { buildOf, isMaskedRingName, type Character, type DraftPool, type World, type WrestlerState } from '@payoff/engine';
 import { portraitParts, seeded, type PaintedRef } from './art';
 
 interface Images { key: string; head: string; bust: string }
@@ -50,8 +50,7 @@ export const NAMED_PORTRAITS: ReadonlyArray<{ seed: number; id: string; legal: s
   ['C0037', 'Frank Kruger', 'professor-kruger'],
 ].map(([id, legal, key]) => ({ seed: 2, id: id!, legal: legal!, key: key! }));
 export const MASKED_NAMED = new Set(['phantom-terror', 'midnight-condor']);
-/** A woman's billed weight under this reads lean, at or over it strong: the women's mean in the body model, fixed. */
-export const WOMEN_LEAN_BELOW_LB = 140;
+export { buildOf, WOMEN_LEAN_BELOW_LB } from '@payoff/engine';
 
 const SKIN: Readonly<Record<string, string>> = {
   '#f3d5b9': 'light', '#e9bd94': 'light', '#d9a274': 'medium', '#c4885a': 'tan', '#a56b43': 'brown', '#7b4b2c': 'dark', '#5c3720': 'dark',
@@ -63,14 +62,6 @@ interface Traits { division: 'men' | 'women'; masked: boolean; build: PoolEntry[
 
 /** Age in whole years at the later of the world's first week and his 22nd birthday: fixed for the game. */
 const anchoredAge = (ch: Character) => Math.floor((Math.max(0, ch.birthWeek + 22 * 52) - ch.birthWeek) / 52);
-
-/** A wrestler's build, from his division and billed weight: the pool portrait's, and the painted finish's figure. */
-export function buildOf(seed: number, ch: Character): PoolEntry['build'] {
-  const lb = billedWeight(seed, ch, false);
-  if (ch.division === 'women') return lb < WOMEN_LEAN_BELOW_LB ? 'lean' : 'strong';
-  const size = sizeLabel(lb);
-  return size === 'Giant' ? 'giant' : size === 'Heavyweight' ? 'heavy' : 'light';
-}
 
 function traitsOf(seed: number, p: Person): Traits {
   const division = p.ch.division === 'women' ? 'women' : 'men';
@@ -126,6 +117,11 @@ export function assignPortraits(world: PortraitSource, data: PortraitData): Read
       return;
     }
     if (p.ch.source === 'staff' || !p.w) return;
+    if ('career' in world && world.career?.market) {
+      const key = p.w.face;
+      out.set(id, key && data.pool.some(e => e.key === key) ? { kind: 'pool', key } : { kind: 'drawn' });
+      return;
+    }
     const t = traitsOf(seed, p);
     const same = data.pool.filter((e) => e.division === t.division && e.masked === t.masked);
     const build = same.filter((e) => e.build === t.build);

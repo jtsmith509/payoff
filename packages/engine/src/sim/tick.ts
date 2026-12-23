@@ -3,7 +3,7 @@ import { chargeFor, openAllowance } from '../econ/allowance';
 import { BAND_EDGES } from '../core/grades';
 import { cents, type Cents } from '../core/money';
 import { assertFinite, clamp } from '../core/numeric';
-import { RngStream, openStreams, seedIndexedStream, snapshotStreams } from '../core/rng';
+import { RngStream, openStreams, seedKeyedStream, seedIndexedStream, snapshotStreams } from '../core/rng';
 import { committedPoints, offerablePoints, counterDraw, counterChance, counterGap, counterPoints, counterProblem, dealFor, isShort, judgedWorth, jumpedForMoney, jumpOffice, marketOf, moodOf, nextSigning, payrollOf, shortfall, underpayPull, worthOf, type RenewalAnswer } from '../econ/payroll';
 import { RAISE_CLEAR_WEEKS, nextSaturdayHouses, renewalPolicy, renewalRoom, seedSaturdayHouses } from '../ai/owner';
 import { showRevenue, payoffDialForArchetype, payoffPool, splitPayoffs, gatePayoff, type PayoffRecipient, rent, hallFee, travel, production, retainer, staffSalaries, promotionSpend, overhead, isValidPrice, payoffPct as payoffPctOf } from '../econ/settlement';
@@ -11,7 +11,7 @@ import { MEETINGS_KEPT, divisionOf } from '../model/types';
 import type { AllocationShare, Card, Division, SegmentBooking, EventBudget, FinishType, MatchBooking, MatchOutcome, Character, PastProspect, PhaseChoices, PoolEntry, Promotion, Relationship, ShowRecord, Town, WeekCards, Weekday, WeekRecord, WrestlerState, WrestlerStatus, YearRecord, YearToDate } from '../model/types';
 import { affinityMatchDelta, coopPrivate, heatValue, heatWeek, pairKey, affinityDrift, type PairWeek, type PairWeekMatch } from '../rel/relationships';
 import { BLOWOFF_MIN_MEETINGS, blowoffReady, boutRepeatMult, loopStreak } from '../rel/repeat';
-import { byKey, employees, ensureRelationships, freezeRelationship } from '../rel/employment';
+import { byKey, employees, ensureRelationships, freezeRelationship, restoreRelationships } from '../rel/employment';
 import { traitValue } from '../rel/relationships';
 import { PROMO_BEFORE_LIFT, PROMO_SHOWUP_SP, focusOf, placeOf, promoExposureMult, promoLifts, promoProblems, promoTerm, toneDrivers, toneOf, type PromoEffect } from '../rel/promos';
 import { bookerPremise, openPremise, premiseProblems, readPremise, type PremiseKind, type PremiseSubject, type ProgramPremise } from '../rel/premise';
@@ -40,7 +40,9 @@ import type { EventType, LedgerAccount, LedgerEntry, SimEvent } from './events';
 import type { FrozenWeek, SimHooks } from './hooks';
 import { DecisionRejected } from './errors';
 import { scoreboard } from '../score/method-b';
-import { departureProbability, drawArrivals, generateProspect } from './talent';
+import { appointment, LIVING, marketWeek, outsideDeal, stayWeeks, territoryPull } from './market';
+import { faceFor } from '../gen/faces';
+import { departureProbability, drawArrivals, generateProspect, poissonFromUniform } from './talent';
 import { drawName, drawWomanName } from '../gen/names';
 import { billedWomanName } from '../gen/women-ring';
 import { assignDebutAlignments } from '../ai/announcer';
@@ -49,7 +51,7 @@ import { changeFinish, FIRING, makeItRightCost, payoffCost, PAYOFF_RESOLVES, PRE
 import { discloseFacts, type Fact } from './disclosure';
 import { checkRecoveryPlan, recoveryLegal, reliabilityBand, type Incident } from '../ai/backstage';
 import { byDelivery, deliveredByStartOf, routeFacts, type Recipient } from '../info/channels';
-import { bookerFinding, contactAccount, rawDealChance, tieOf, tieWrestler, trulyReliable, unjustFiringLoyalty } from '../info/contacts';
+import { bookerFinding, contactAccount, rawDealChance, tieOf, tieTo, tieWrestler, trulyReliable, unjustFiringLoyalty } from '../info/contacts';
 import type { PendingRecovery } from '../model/world';
 import { billedName } from '../gen/ring';
 import { commissionProblems, commissionTitle, isTitleBout, resolveTitleMatch, titleEligible, titleIdOf, titleProblems, vacateTitle } from './title';
@@ -161,6 +163,8 @@ export interface TickResult {
   readonly facts: readonly Fact[];
   readonly ledger: readonly LedgerEntry[];
   readonly summary: WeekSummary;
+  /** Trial counts only. Kept out of the save and the office's view. */
+  readonly marketExits?: { readonly retired: number; readonly dropped: number };
 }
 
 type MutableWrestler = { -readonly [K in keyof WrestlerState]: WrestlerState[K] };
@@ -203,6 +207,16 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const pastProspects: PastProspect[] = [];
   /** Everyone who left the territory this week (their estimates are forgotten at the week's end). */
   const gone = new Set<string>();
+  let marketExits: TickResult['marketExits'];
+  let outside = world.career?.market ? world.outside : undefined;
+  let pastRelationships = world.pastRelationships;
+  const unlisted = new Set<string>();
+  const unsignedExits = new Set<string>();
+  const sendAway = (id: string, how: 'released' | 'left', office?: string) => {
+    if (!outside || w(id).attraction?.deal) return;
+    const p = outsideDeal({ character: characters[id]!, wrestler: w(id) }, how, world.identity.seed, cal.week, world.contacts, office);
+    outside = { ...outside, cast: [...outside.cast, p] };
+  };
   let nextCharacterSeq = world.nextCharacterSeq;
   const rng = openStreams(world.rng);
 
@@ -275,6 +289,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
       const leaving = x.leaving, office = x.jumpedTo ? world.contacts.find((k) => k.id === x.jumpedTo) : undefined;
       delete x.leaving;
       delete x.jumpedTo;
+      if (leaving !== 'tour_ended') sendAway(id, 'left', office?.id);
       emit('departure', null, [id], { promoterLoyalty: x.promoterLoyalty, weeksUnbooked: x.weeksUnbooked, ...(leaving ? { reason: leaving } : {}), ...(office ? { officeId: office.id, office: office.office, promoter: office.name } : {}), ...yearsOld(id) });
       refund(id, leaving === 'jumped' ? 'jumped' : 'departed', leaving);
     }
@@ -322,11 +337,17 @@ export function tick(world: World, ctx: TickContext): TickResult {
    */
   const billedNames = (): Set<string> => new Set([
     ...[...Object.values(world.wrestlers), ...Object.values(wrestlers)].map((x) => x.ringName ?? x.name),
-    ...(world.divisions ? world.pastProspects.map((pp) => pp.wrestler.ringName ?? pp.wrestler.name) : []),
+    ...(outside?.cast.map(p => appointment(p).billed) ?? []),
+    ...(world.divisions || outside ? world.pastProspects.map((pp) => pp.wrestler.ringName ?? pp.wrestler.name) : []),
   ]);
-  const arrivals = drawArrivals(c, rng.talent);
+  const legalNames = () => new Set([...Object.values(characters).map(ch => ch.name), ...world.pastProspects.map(pp => pp.character.name),
+    ...(outside ? [...outside.cast.map(p => appointment(p).name), ...contacts.map(x => x.name)] : [])]);
+  const arrivals = outside ? {
+    school: poissonFromUniform(LIVING.ARRIVALS.school, rng.talent.nextFloat()),
+    other: poissonFromUniform(LIVING.ARRIVALS.other, rng.talent.nextFloat()),
+  } : drawArrivals(c, rng.talent);
   if (arrivals.school + arrivals.other > 0) {
-    const taken = new Set([...Object.values(characters).map((ch) => ch.name), ...world.pastProspects.map((pp) => pp.character.name)]);
+    const taken = legalNames();
     const fresh: Array<Omit<WrestlerState, 'alignment'>> = [];
     for (const source of [...Array<'school'>(arrivals.school).fill('school'), ...Array<'other'>(arrivals.other).fill('other')]) {
       const id = characterId(nextCharacterSeq++);
@@ -354,7 +375,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
       wrestlers[x.id] = { ...x, alignment: align[x.id]!, ringName };
       talentPool.push({ id: x.id, arrivedWeek: cal.week });
       if (characters[x.id]!.source === 'other' && rng.info.nextFloat() < c.CONTACT_TIE_P_OTHER) contacts = tieWrestler(contacts, x.id, c, rng.info);
-      emit('arrival', null, [x.id], { wrestlerId: x.id, name: wrestlers[x.id]!.ringName ?? x.name, source: characters[x.id]!.source, alignment: align[x.id]!, age: ageAt(characters[x.id]!, cal.week) });
+      if (!outside) emit('arrival', null, [x.id], { wrestlerId: x.id, name: wrestlers[x.id]!.ringName ?? x.name, source: characters[x.id]!.source, alignment: align[x.id]!, age: ageAt(characters[x.id]!, cal.week) });
     }
   }
   // A mixed world's women's prospect (D143): one in week `from`, then every `every` weeks, through ordinary free agency.
@@ -363,7 +384,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const stream = world.divisions?.prospects;
   if (stream && cal.week >= stream.from && (cal.week - stream.from) % stream.every === 0) {
     const r = new RngStream(seedIndexedStream(world.identity.seed, 'women_prospect', cal.week));
-    const taken = new Set([...Object.values(characters).map((ch) => ch.name), ...world.pastProspects.map((pp) => pp.character.name)]);
+    const taken = legalNames();
     const id = characterId(nextCharacterSeq++);
     const name = drawWomanName(r, taken);
     const p = generateProspect({ id, name, source: 'school', week: cal.week }, r, { p: c.OTHER_BOOM_P, mean: c.OTHER_BOOM_MEAN });
@@ -377,19 +398,112 @@ export function tick(world: World, ctx: TickContext): TickResult {
     const ringName = billedWomanName(r, name, alignment, billedNames()).display;
     wrestlers[id] = { ...p.wrestler, alignment, ringName };
     talentPool.push({ id, arrivedWeek: cal.week });
-    emit('arrival', null, [id], { wrestlerId: id, name: ringName, source: 'school', alignment, age: ageAt(characters[id]!, cal.week) });
+    if (!outside) emit('arrival', null, [id], { wrestlerId: id, name: ringName, source: 'school', alignment, age: ageAt(characters[id]!, cal.week) });
   }
-  // Unsigned expiries: a prospect stays UNSIGNED_WEEKS weeks.
-  for (const e of talentPool) {
-    if (cal.week - e.arrivedWeek < c.UNSIGNED_WEEKS) continue;
-    w(e.id).status = 'unsigned';
-    pastProspects.push(Object.freeze({ character: characters[e.id]!, wrestler: Object.freeze({ ...w(e.id) }), arrivedWeek: e.arrivedWeek, leftWeek: cal.week }));
-    delete editCharacters()[e.id];
-    delete wrestlers[e.id];
-    gone.add(e.id);
-    emit('unsigned_expiry', null, [e.id], { wrestlerId: e.id, arrivedWeek: e.arrivedWeek });
+  let marketView: OwnerView['market'];
+  if (outside) {
+    const seed = world.identity.seed, week = cal.week;
+    const wearing = new Set<string>(), worn = new Map<string, 'around' | 'finished'>();
+    for (const pp of world.pastProspects) if (pp.wrestler.face) worn.set(pp.wrestler.face, 'finished');
+    for (const old of Object.values(world.wrestlers)) if (old.face) worn.set(old.face, 'finished');
+    for (const p of outside.cast) {
+      const { face } = appointment(p);
+      if (face) worn.set(face, 'around');
+    }
+    for (const id of [...roster, ...talentPool.map(e => e.id)]) {
+      const face = w(id).face;
+      if (face) { wearing.add(face); worn.set(face, 'around'); }
+    }
+    // The draft's schedule is already encoded as a synthetic arrival date.
+    talentPool = talentPool.map(e => {
+      if (e.listing || !w(e.id).face) return e;
+      return { ...e, listing: { why: 'undrafted', until: e.arrivedWeek + c.UNSIGNED_WEEKS } };
+    });
+    const listed = new Map(talentPool.map(e => [e.id, { character: characters[e.id]!, wrestler: w(e.id) }]));
+    const result = marketWeek({ seed, week, market: outside, pool: talentPool, listed, wearing, worn,
+      pull: territoryPull(world.history.flatMap(h => h.shows.filter(s => s.kind === 'loop').map(s => s.gate)), promo0.prestige),
+      contacts, nextSeq: nextCharacterSeq, c, ...(week % LIVING.QUARTER === 0 ? { names: legalNames(), billed: billedNames() } : {}) });
+    outside = result.market;
+    if (result.expired.length) {
+      const expired = new Set(result.expired);
+      book.forget(expired);
+      pastRelationships = Object.freeze(pastRelationships.filter(r => !expired.has(r.a) && !expired.has(r.b)));
+    }
+    marketExits = { retired: result.retired, dropped: result.out.length - result.retired };
+    nextCharacterSeq = result.nextSeq;
+    const offices = Object.fromEntries(contacts.map(x => [x.id, x.office]));
+    const stretch = outside.stretch;
+    if (result.started?.officeId) emit('market_stretch', null, [], { kind: stretch.kind, cause: stretch.cause,
+      officeId: result.started.officeId, office: offices[result.started.officeId] });
+    for (const { id, name, officeId } of result.gone) {
+      emit('market_signed', null, [id], { wrestlerId: id, name, officeId, office: offices[officeId] });
+      const x = w(id);
+      if (x.face) wearing.delete(x.face);
+      const yours = talentPool.find(e => e.id === id)?.listing?.yours;
+      if (yours) x.status = yours.how === 'released' ? 'released' : 'departed';
+      else { unlisted.add(id); delete editCharacters()[id]; delete wrestlers[id]; }
+    }
+    talentPool = talentPool.filter(e => !result.gone.some(x => x.id === e.id));
+    for (const p of result.out) {
+      gone.add(p.id);
+      if (!p.yours) unsignedExits.add(p.id);
+      if (p.listed && !p.yours) pastProspects.push(deepFreeze({ character: p.character,
+        wrestler: { ...p.wrestler, status: 'unsigned' as const }, arrivedWeek: p.since, leftWeek: week }));
+    }
+    const joined: string[] = [];
+    for (const { person, listing } of result.joined) {
+      const { id, character, wrestler } = person;
+      editCharacters()[id] = deepFreeze(character);
+      wrestlers[id] = { ...wrestler };
+      wearing.add(wrestler.face!);
+      talentPool.push({ id, arrivedWeek: week, listing });
+    }
+    let places = LIVING.LIST_LIMIT - talentPool.filter(e => e.listing).length;
+    const available: PoolEntry[] = [];
+    for (const e of talentPool) {
+      if (e.arrivedWeek !== week || e.listing?.why === 'undrafted') { available.push(e); continue; }
+      const x = w(e.id), character = characters[e.id]!, name = x.ringName ?? x.name;
+      let listing = e.listing;
+      if (!listing) {
+        const face = faceFor(seed, { character, ringName: name }, wearing, worn, week);
+        if (!face || places <= 0) {
+          // A school graduate or outsider with nowhere to debut takes a first deal away.
+          const r = new RngStream(seedKeyedStream(seed, 'market', 'debut/' + week + '/' + e.id));
+          const officeId = stretch.kind === 'thin' ? stretch.officeId! : contacts[Math.floor(r.nextFloat() * contacts.length)]!.id;
+          const [lo, hi] = LIVING.ELSEWHERE;
+          const until = week + lo + Math.floor(r.nextFloat() * (hi - lo + 1));
+          outside = { ...outside, cast: [...outside.cast, { id: e.id, character, wrestler: x, officeId, since: week, until, forgetAt: week + LIVING.REMEMBER }] };
+          delete editCharacters()[e.id];
+          delete wrestlers[e.id];
+          continue;
+        }
+        places--;
+        x.face = face;
+        wearing.add(face);
+        const rng = new RngStream(seedKeyedStream(seed, 'market', 'stay/' + week + '/' + e.id));
+        const until = week + stayWeeks(x.starPower, stretch.kind, rng.nextFloat());
+        listing = { why: character.source === 'school' ? 'school' : 'new', until };
+      }
+      available.push({ ...e, listing });
+      joined.push(e.id);
+      emit('market_joined', null, [e.id], { wrestlerId: e.id, name, why: listing.why, until: listing.until,
+        ...(listing.officeId ? { officeId: listing.officeId } : {}) });
+    }
+    talentPool = available;
+    marketView = deepFreeze({ stretch, offices, joined, gone: result.gone, ...(outside.last ? { last: outside.last } : {}) });
+  } else {
+    // Unsigned expiries: a prospect stays UNSIGNED_WEEKS weeks.
+    for (const e of talentPool) {
+      if (cal.week - e.arrivedWeek < c.UNSIGNED_WEEKS) continue;
+      w(e.id).status = 'unsigned';
+      pastProspects.push(Object.freeze({ character: characters[e.id]!, wrestler: Object.freeze({ ...w(e.id) }), arrivedWeek: e.arrivedWeek, leftWeek: cal.week }));
+      delete editCharacters()[e.id];
+      delete wrestlers[e.id];
+      gone.add(e.id);
+      emit('unsigned_expiry', null, [e.id], { wrestlerId: e.id, arrivedWeek: e.arrivedWeek });
+    }
+    talentPool = talentPool.filter((e) => cal.week - e.arrivedWeek < c.UNSIGNED_WEEKS);
   }
-  talentPool = talentPool.filter((e) => cal.week - e.arrivedWeek < c.UNSIGNED_WEEKS);
 
   // Owner decisions (§7.1): price, then roster changes, from the office view (brief §3.9).
   const ownerId = promo0.staff.owner.id;
@@ -430,7 +544,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
     payoffPct: payoffPctOf(payoffDialForArchetype(promo0.staff.owner.archetype), c),
     ...(pointLimit !== undefined ? { pointLimit } : {}),
     roster: Object.freeze(roster.map(ownerEntry)),
-    pool: Object.freeze(talentPool.map((e) => ownerEntry(e.id))),
+    ...(marketView ? { market: marketView } : {}),
+    pool: Object.freeze(talentPool.map(e => e.listing ? deepFreeze({ ...ownerEntry(e.id), listing: e.listing }) : ownerEntry(e.id))),
     history: world.history,
     lastTentpole: promo0.lastTentpole,
     // The hall rules (D198): the forecast nets each hall's own rent.
@@ -657,6 +772,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     if (!roster.includes(id) || w(id).status !== 'active') throw new DecisionRejected('owner', 'owner', `tick: the owner can't release ${id}: not an active roster wrestler`);
     if (pointLimit !== undefined && (w(id).leaving || !w(id).deal)) throw new DecisionRejected('owner', 'owner', `tick: the owner can't release ${id} from a visiting or departing contract`);
     w(id).status = 'released';
+    sendAway(id, 'released');
     roster = roster.filter((x) => x !== id);
     gone.add(id);
     emit('release', null, [ownerId, id], { wrestlerId: id });
@@ -667,13 +783,17 @@ export function tick(world: World, ctx: TickContext): TickResult {
     const charge = allowance ? chargeFor(w(id), allowance) : null;
     if (allowance && charge !== null && charge > allowance.left) throw new DecisionRejected('owner', 'owner', `tick: signing ${id} charges ${charge}¢ against an allowance with ${allowance.left}¢ left`);
     if (allowance && charge !== null) allowance = Object.freeze({ ...allowance, left: cents(allowance.left - charge), charged: Object.freeze({ ...(allowance.charged ?? {}), [id]: charge }) });
+    const listing = talentPool.find(e => e.id === id)?.listing;
+    if (listing?.officeId && !tieOf(contacts, id)) {
+      contacts = tieTo(contacts, id, listing.officeId, c, new RngStream(seedKeyedStream(world.identity.seed, 'market', 'tie/' + cal.week + '/' + id)));
+    }
     w(id).status = 'active';
     roster = [...roster, id].sort(byId);
     talentPool = talentPool.filter((e) => e.id !== id);
     emit('hire', null, [ownerId, id], { wrestlerId: id, ...(charge !== null ? { charge } : {}) });
     if (payroll) {
       const x = w(id);
-      x.deal = dealFor(world.identity.seed, x, characters[id]!, market, cal.week, cal.week + payroll.TERM, nextSigning(x.deal), payroll);
+      x.deal = dealFor(world.identity.seed, x, characters[id]!, market, cal.week, cal.week + payroll.TERM, listing?.yours ? listing.yours.signed + 1 : nextSigning(x.deal), payroll);
       emit('deal', null, [id], { kind: 'signed', key: x.deal.key, signedWeek: x.deal.signedWeek, guarantee: x.deal.guarantee, points: x.deal.points, endsWeek: x.deal.endsWeek });
     }
   }
@@ -830,6 +950,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const newcomers = world.relationships.length === 0 ? undefined : new Set(staffIds.filter((id) => !lastWeek.has(id)));
   if (!newcomers || newcomers.size > 0) {
     const map = new Map(rels.map((r) => [r.key, r] as const));
+    if (outside) for (const id of hires) pastRelationships = restoreRelationships(map, pastRelationships, id, employed);
     ensureRelationships(map, staffIds, characters, wrestlers, cal.week, rng.relationship, newcomers);
     rels = [...map.values()].sort(byKey);
   }
@@ -888,6 +1009,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     ...(world.settledMemory && world.settledMemory.booker !== false ? { settledMemory: true as const } : {}),
     ...(world.styleFit ? { styleFit: true as const } : {}),
     ...(world.repeatRules ? { repeatRules: world.repeatRules } : {}),
+    ...(world.career?.draw ? { draw: world.career.draw } : {}),
     ...(world.nightRules ? { nightRules: world.nightRules } : {}),
     ...leaningView(world, cal),
     ...(saturdays ? { saturdays } : {}),
@@ -1023,6 +1145,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   emit('cards_locked', null, [], { loop: cards.loop.id, big: cards.big?.id ?? null });
 
   const frozen: FrozenWeek = deepFreeze({
+    ...(world.career?.draw ? { draw: world.career.draw } : {}),
     calendar: cal,
     wrestlers: Object.fromEntries(roster.map((id) => {
       const x = w(id);
@@ -1239,7 +1362,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
         if (world.townMemory && !(pw.promoTowns ??= []).includes(town.id)) pw.promoTowns.push(town.id);
         // The speaker's Talk as the week began (D164); the best speaker of the week counts. A wrestler signed this week
         // isn't on the week's opening books: his Talk is the one he works the week with.
-        const talk = (world.wrestlers[seg.wrestlerId] ?? frozen.wrestlers[seg.wrestlerId]!).grades.storytelling.value;
+        const talk = (outside ? frozen.wrestlers[seg.wrestlerId]! : world.wrestlers[seg.wrestlerId] ?? frozen.wrestlers[seg.wrestlerId]!).grades.storytelling.value;
         pw.speaker = Math.max(pw.speaker ?? 0, talk);
       }
     }
@@ -1281,8 +1404,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
       const slot = slotOf.get(who);
       // A promo-only speaker weighs as the opener (D211).
       const wPos = positionWeight(slot === undefined ? 'opener' : labels[slot]!, c);
-      const rival = target !== undefined && focus === 'self' && world.relationships[relIndex.get(pairKey(who, target)) ?? -1]?.program ? target : undefined;
-      weekSegments.push({ wrestlerId: who, attendance, wPos, mult: promoExposureMult({ focus, streak: world.wrestlers[who]?.selfPromos ?? 0, afterWin }), ...(rival ? { rival } : {}), key });
+      const rival = target !== undefined && focus === 'self' && (outside ? rels : world.relationships)[relIndex.get(pairKey(who, target)) ?? -1]?.program ? target : undefined;
+      weekSegments.push({ wrestlerId: who, attendance, wPos, mult: promoExposureMult({ focus, streak: (outside ? w(who) : world.wrestlers[who])?.selfPromos ?? 0, afterWin }), ...(rival ? { rival } : {}), key });
       const d = toneDrivers({ side, tone: tn, charisma: traitValue(characters[who]!, 'charisma') });
       pw0.face += d.face; pw0.heel += d.heel;
       const tw = toneWeek.get(who) ?? { face: 0, heel: 0 };
@@ -1302,7 +1425,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
       pw.promoTerm = Math.max(pw.promoTerm ?? 0, term);
       if (world.townMemory && !(pw.promoTowns ??= []).includes(town.id)) pw.promoTowns.push(town.id);
       if (term > 0) {
-        const talk = (world.wrestlers[who] ?? frozen.wrestlers[who]!).grades.storytelling.value;
+        const talk = (outside ? frozen.wrestlers[who]! : world.wrestlers[who] ?? frozen.wrestlers[who]!).grades.storytelling.value;
         pw.speaker = Math.max(pw.speaker ?? 0, talk);
         if (pw0.feud === 'none') pw0.feud = 'built';
       }
@@ -1758,7 +1881,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     x.grades = { physicality, persona: personaG, storytelling, face, heel };
     // The self-push streak (D211): a week in the main event or semi-main, or a week without one, clears it.
     if (promoOn) {
-      if (selfPushed.has(id) && !topped.has(id)) x.selfPromos = (world.wrestlers[id]?.selfPromos ?? 0) + 1;
+      if (selfPushed.has(id) && !topped.has(id)) x.selfPromos = ((outside ? x : world.wrestlers[id])?.selfPromos ?? 0) + 1;
       else delete x.selfPromos;
     }
   }
@@ -1798,10 +1921,13 @@ export function tick(world: World, ctx: TickContext): TickResult {
   }
   // Then the week's other Do Business events (§6.3): doing business after a called bluff, suspension, firing.
   for (const [id, d] of [...dbEvents.entries()].sort(([a], [b]) => byId(a, b))) w(id).doBusiness = clamp(w(id).doBusiness + d, 0, 100);
+  // A fired wrestler takes both the Star Power and Do Business penalties to the next office.
+  if (outside) for (const id of fired) sendAway(id, 'released');
   // Estimates (§1.6): every observer saw this week's matches.
   book.observe(appearances);
   // Forget estimates of anyone who left the territory this week (retired, departed, released, unsigned) [override O75].
-  book.forget(gone);
+  // The living office keeps a former employee's full history, even after retirement.
+  book.forget(outside ? unsignedExits : gone);
   // Buzz, then popularity, each town once (spec §5.4, §5.8; brief §3a). A town without a show only decays.
   const townSummaries: TownWeekSummary[] = [];
   const towns: Town[] = world.towns.map((t) => {
@@ -2027,6 +2153,11 @@ export function tick(world: World, ctx: TickContext): TickResult {
       x.starPower = Math.max(0, x.starPower * (1 - (closeCrowdWeek ? c.WALK_DECAY : 0.005)));
       x.recentNights = [...x.recentNights.slice(-3), appearances[id] ?? 0];
     }
+    // A week on the local list is a week off, even when last month's work was elsewhere.
+    if (outside) for (const e of talentPool) {
+      const x = w(e.id);
+      if (x.recentNights.some(n => n > 0)) x.recentNights = [...x.recentNights.slice(-3), 0];
+    }
     // (Precedent decay: step 9. Week-52 scoring: step 11.)
   }
 
@@ -2101,6 +2232,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const pendingNext: PendingRecovery[] = folded ? [] : [...carried, ...newIncidents];
   const reactions = closeCrowdWeek?.();
   const frozenWrestlers: Record<string, WrestlerState> = { ...world.wrestlers };
+  for (const id of unlisted) delete frozenWrestlers[id];
   for (const pp of pastProspects) delete frozenWrestlers[pp.wrestler.id];
   for (const id of Object.keys(wrestlers)) frozenWrestlers[id] = Object.freeze({ ...wrestlers[id]! });
   // The sandbox's station (D174): a no, a pass or a show taken off the air puts its next offer a year off; otherwise it
@@ -2125,7 +2257,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
     nextLedgerSeq: ledgerSeq,
     wrestlers: Object.freeze(frozenWrestlers),
     relationships: Object.freeze(liveRels),
-    pastRelationships: archivedRels.length ? Object.freeze([...world.pastRelationships, ...archivedRels]) : world.pastRelationships,
+    ...(outside ? { outside: deepFreeze(outside) } : {}),
+    pastRelationships: archivedRels.length ? Object.freeze([...pastRelationships, ...archivedRels]) : pastRelationships,
     estimates: book.snapshot(),
     promotion: Object.freeze(saturdayHouses ? { ...promotion, saturdayHouses } : promotion),
     towns: Object.freeze(towns),
@@ -2148,6 +2281,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
 
   return {
     world: next,
+    ...(marketExits ? { marketExits } : {}),
     events,
     facts,
     ledger,
