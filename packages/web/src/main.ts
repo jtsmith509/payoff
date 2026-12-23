@@ -4,7 +4,7 @@
  * sees what an owner would: his own books, the office's estimates, the inbox, attributed advice, and a ringside critic.
  */
 import { basics, finishLesson, later as situations, officeLesson, reviewLesson, tipsFor, type Tip } from './coaching';
-import { biography } from './biography';
+import { dealFiles, readChoices, type FileChoices } from './biography';
 import { careerFile, openingAssessment } from './career-file';
 import { availableAtOpening, reportPick, issueReport, planThreat, reportDue, watchPlans, readBookerMail, activeNote, type Issue, type ReportNote } from './booker-reports';
 import { bookingBrief, readIntroductions, type BookingBrief } from './booking-intros';
@@ -14,7 +14,7 @@ import { batch, changePick, choices, namesFor, samePicks, type MoveKind, sampleW
 import { fitHeldPromos, mergeHeld, restoreEditedCard } from './held-cards';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
-  DRAFT, DRAFT_POOL_VERSION, ageAt, traitValue, divisionOf, type Division, type Pronouns, heightText, isDraftRecipe, type DraftRecipe, pronounsOf, RING_STYLE_WORDS, styleLine, wrestlerProfile, type ProfileRole, type WrestlerProfile, draftProblem, draftSpend, draftContracts, draftPoints, HALL_OPENING_CASH, type DraftContracts, generateDraftPool, officeDraft, type DraftPool, type DraftTier,
+  DRAFT, DRAFT_POOL_VERSION, ageAt, traitValue, divisionOf, type Division, type Pronouns, heightText, isDraftRecipe, type DraftRecipe, pronounsOf, RING_STYLE_WORDS, styleLine, type ProfileSubject, type ProfileRole, type WrestlerProfile, draftProblem, draftSpend, draftContracts, draftPoints, HALL_OPENING_CASH, type DraftContracts, generateDraftPool, officeDraft, type DraftPool, type DraftTier,
   ENGINE_VERSION, careerAllows, FIRST_CHAMPION, VACANT_BELT, THREE_SATURDAYS, TV_BIDS, COUNTER_BAR, givenKey, givenSince, SECOND_BOUT, classicFloorGate, type SaturdayHouse, offerTerms, townAtIndex, type OfferId, type Town, visitorDates, firstChampionCommission, promotionProfile, HOME_TOWN, HOME_PROMOTION, ROAD_TO_DECEMBER, RULESET_VERSION, barsOf, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
   hallFee, rent as hallRent, seedSaturdayHouses, nextSaturdayPrice, officeSaturday, calendarWeek as monthlyWeek, calendarOf, checkRecoveryPlan, isEventBudgetWeek, townFinishCost, weekNights, isValidPrice, letterBand, occasionLift, positionLabel,
   mainCutChance, cardMinutes, boutDrawEstimate, defaultAllocation, fHype, isMaskedRingName, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutForecast, bookerViewOf, canTurn, likelyHeadliners, heatPath, premisePaidOff, eventAdjustRates, eventWeeks, bookingWarnings, boutsToMatches, priceForecast, drawFactor, buildProblem, cardSizes, completeCard, feudGrade, feudOptions, freshness, heatForecast, keptSegments, promoHeatPart, promoCount, ringMinutes, suggestBout, boutIdeas,
@@ -131,7 +131,7 @@ import { signedFixed } from './signed';
 import { sortShown, TALENT_SORT_DEFAULTS, viewSort, type ViewSort } from './list-sort';
 import { plainName } from './plain-name';
 import { faceLine, faceProgress, markPct, knownTier, pctUnder } from './face-goal';
-import { boutGroups, business, loopLead, majorNews, samePair, sameResult, repeatSpan, weeklyLine } from './courier';
+import { boutGroups, business, chooseEdition, readEditions, type Editions, loopLead, majorNews, samePair, sameResult, repeatSpan, weeklyLine } from './courier';
 import { feudEndLine, ownerCalls, priceCallText, rosterCallText, soldCommon, soldTake, splitDecisions, thinTake } from './results-copy';
 import { closeYear, closesYear, compactReports, recordWeek, reviewDue, type YearFacts, type YearImproved, type YearReview } from './year';
 import { estimatedHeadline, filePotential, potentialOf, potentialSortKey, potentialText, type Level, type Potential } from './potential';
@@ -380,7 +380,9 @@ let boutIntoView = false;
 // ---- state -------------------------------------------------------------------
 
 
-let game: Save | null = null;
+// Optional print choices live beside the reports, outside the engine and the packed weeks (I416).
+type PrintedSave = Save & { fileChoices?: FileChoices; editions?: Editions };
+let game: PrintedSave | null = null;
 let step: StepResult | null = null;
 let screen: 'title' | 'setup' | 'busy' | 'play' | 'end' | 'load' | 'draft' | 'owner' | 'settings' = 'title';
 /** The week the autosave was last written at: a new week backs the old autosave up first (D132 K1). */
@@ -1385,31 +1387,29 @@ function openingRoles(): ReadonlyMap<string, ProfileRole> {
   rolesCache = { key, roles };
   return roles;
 }
-/**
- * A wrestler's profile (D161, D164 step 4): style, billing and the program's lines, from the catalog's own seeded source,
- * never a game stream. The manner line follows his side while he's signed; anyone else reads as unsigned.
- */
-const profileCache = new Map<string, WrestlerProfile>();
-function profileOf(id: string): WrestlerProfile | null {
-  const g = game, ch = g?.world.characters[id];
-  if (!g || !ch) return null;
-  const w = g.world.wrestlers[id];
-  const alignment = w && g.world.promotion?.roster.includes(id) ? w.alignment : null;
-  // A Special Attraction billed as a giant: his record says so (D164 step 5), whatever his body.
-  const role = openingRoles().get(id) ?? (w?.attraction?.kind === 'giant' ? { kind: 'giant' as const } : undefined);
-  const billedName = nameOf(id), seed = g.world.identity.seed;
-  const key = `${seed}|${id}|${billedName}|${alignment}|${role ? JSON.stringify(role) : ''}`;
-  let p = profileCache.get(key);
-  if (!p) {
-    p = wrestlerProfile({ seed, character: ch, billedName, alignment, ...(role ? { role } : {}) });
-    if (profileCache.size > 2000) profileCache.clear();
-    profileCache.set(key, p);
-  }
-  return p;
+// One deal per world. Each new week reuses the line numbers, including for wrestlers who left the roster.
+const fileCache = new WeakMap<World, ReturnType<typeof dealFiles>['files']>();
+function printedFiles(g: PrintedSave) {
+  const w = g.world, cached = fileCache.get(w);
+  if (cached) return cached;
+  const roles = openingRoles(), signed = new Set(w.promotion?.roster);
+  const ids = Object.keys(w.wrestlers).sort().sort((a, b) => Number(signed.has(b)) - Number(signed.has(a)));
+  const people = ids.flatMap((id): ProfileSubject[] => {
+    const character = w.characters[id], wrestler = w.wrestlers[id]!;
+    if (!character) return [];
+    const role = roles.get(id) ?? (wrestler.attraction?.kind === 'giant' ? { kind: 'giant' as const } : undefined);
+    return [{ seed: w.identity.seed, character, billedName: nameIn(w, id), alignment: wrestler.alignment, ...(role ? { role } : {}) }];
+  });
+  const { files, choices } = dealFiles(people, g.fileChoices);
+  g.fileChoices = choices;
+  fileCache.set(w, files);
+  return files;
 }
-function backgroundOf(id: string, pf: WrestlerProfile | null) {
-  const ch = game!.world.characters[id];
-  return ch && pf ? biography(game!.world.identity.seed, ch, pf) : null;
+function profileOf(id: string): WrestlerProfile | null {
+  return game ? printedFiles(game).get(id)?.profile ?? null : null;
+}
+function backgroundOf(id: string) {
+  return game ? printedFiles(game).get(id)?.background ?? null : null;
 }
 /** The Roster's and the planner's compact style: the style, with the size only for a giant. */
 function styleShort(id: string): string {
@@ -1981,7 +1981,12 @@ function loadParsed(parsed: unknown): (Save & { dropped?: Dropped }) | string {
   const status = infoOf(parsed);
   if (status.status === 'dev' || status.status === 'redraft') return status.reason!;
   const s = checkSave(parsed, SAVE_ID);
-  if (typeof s !== 'string') return withRecords(s);
+  if (typeof s !== 'string') {
+    const raw = parsed as PrintedSave, restored: PrintedSave = withRecords(s);
+    if (raw.fileChoices) restored.fileChoices = readChoices(raw.fileChoices);
+    if (raw.editions) restored.editions = readEditions(raw.editions);
+    return restored;
+  }
   if (status.status !== 'rebuild') return s;
   const r = rebuildSave(homeNames(parsed as Record<string, unknown>));
   return typeof r === 'string' ? r : withRecords(r);
@@ -2188,6 +2193,7 @@ function resume(saved: Save & { dropped?: Dropped }): void {
     if (saved.dropped) warn(droppedNotice(saved.dropped), saved.world.week);
     if (saved.rebuilt && !saved.rebuilt.seen) { let rb = `This game was made on version ${saved.rebuilt.from} and rebuilt on this version by replaying your decisions, so results may differ.${saved.rebuilt.fallbacks ? ` ${saved.rebuilt.fallbacks} decision${saved.rebuilt.fallbacks === 1 ? '' : 's'} no longer fit and went to the office.` : ''}`; if (saved.rebuilt.kept) rb += ' This week\'s decisions came with it.'; if (saved.rebuilt.reentry?.length) rb += ` Make again for this week: ${listNames([...new Set(saved.rebuilt.reentry.map(reentryWord))])}.`; warn(rb, saved.world.week); saved.rebuilt.seen = true; }
     game = saved;
+    printedFiles(game);
     prefetchPortraits();
     // A win the page closed on before it was handed to the record is granted now, once (Promotion Mode §7.3).
     try { settleLoad(saved, inTestNow(), localStorage); } catch { /* tried again next load */ }
@@ -2388,8 +2394,11 @@ function newGame(seed: number, drafted?: Drafted, inherit?: RunRules, started?: 
         render();
         return;
       }
+      const opening = drafted && drafting ? draftFiles(drafting).choices : null;
       drafting = null;
       game = { v: 2, engine: ENGINE_VERSION, difficulty: setup.difficulty, log: [], ...(setup.guide && def.guide ? { guide: { step: 'price' as const } } : {}), ...(drafted ? { drafted } : {}), world, scenario, answers: {}, answersWeek: world.week + 1, reports: [], verdict: null, draft: null };
+      if (opening) game.fileChoices = opening;
+      printedFiles(game);
       prefetchPortraits();
       if (fromCover) game.demoOpening = scenario.startWeek;
       // The record book's facts (D162): a new run, and the opening roster's Star Power at the takeover or the draft's end.
@@ -3076,6 +3085,18 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekR
   // The week's checks from its ledger (D179 slice 1), numbered on from the last.
   g.pay = recordPay(g.pay, rep.week, result.ledger, result.events);
   countSeen(g, result); // before this week's report joins, so an older save's count from its reports isn't doubled
+  // Only stories that reached the front page count. Older careers keep the editions their weeks originally used.
+  if (!rep.cancelled.length && !frontNews(rep) && rep.nights.every(n => n.kind === 'loop')) {
+    if (!g.editions) {
+      g.editions = {};
+      for (const r of g.reports) {
+        const old = !r.cancelled.length && !frontNews(r) && chooseEdition(r.nights, r.week);
+        if (old) g.editions[r.week] = old;
+      }
+    }
+    const edition = chooseEdition(rep.nights, rep.week, Object.values(g.editions));
+    if (edition) g.editions[rep.week] = edition;
+  }
   g.reports.push(rep);
   // A rebuild or a delegated start can reach the first commit without opening the Office.
   if (!g.rosterHistory) {
@@ -3098,6 +3119,7 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekR
     delete g.year;
   }
   g.world = result.world;
+  printedFiles(g);
   // A plan the deal signed this week rules out is no longer the owner's (the 0.58.0 review: a deal taken by hand).
   if (g.bidsAdvice && level() === 'easy' && officeAdvice()?.adv.why.kind === 'deal') delete g.bidsAdvice;
   // The record book's facts at the same post-week checkpoint (D162): the roster's Star Power, and the run's weeks.
@@ -13407,7 +13429,7 @@ function bookingIntro(d: CardsDecision, cards: WeekCards, a: string, b: string, 
       const profile = profileOf(id);
       return { id, name: nameOf(id), short: billing(id),
         starPower: r.starPower, careerMatches: r.careerMatches,
-        background: [profile?.billedFrom, profile && !onBill && styleShort(id), backgroundOf(id, profile)?.hook].filter(Boolean).join(' · ') };
+        background: [profile?.billedFrom, profile && !onBill && styleShort(id), backgroundOf(id)?.hook].filter(Boolean).join(' · ') };
     };
     const left = person(a), right = person(b);
     if (!left || !right) return null;
@@ -15513,13 +15535,21 @@ function talentIntro(x: {
 const draftPayLine = (deal: DraftContracts['terms'][string]) => `${dollars(deal.guarantee)} a week · ${deal.points.toFixed(2)} points`;
 
 /** The unsigned file reads only the frozen pool, even if an earlier game is still loaded. */
-function draftWrestlerFile(id: string, d: LiveDraft): HTMLElement {
+// Checking or unchecking a name never reshuffles the pool. Start the year with this very deal.
+function draftFiles(d: LiveDraft) {
   const { pool, seed } = d;
+  const opening = new Set(officeDraft(pool, 'booker', d.contracts));
+  const people = pool.characters.filter(ch => pool.wrestlers[ch.id]).map((character): ProfileSubject => {
+    const candidate = pool.wrestlers[character.id]!, specialist = pool.specialists?.find(s => s.id === character.id);
+    return { seed, character, billedName: candidate.ringName ?? candidate.name, alignment: candidate.alignment,
+      ...(specialist ? { role: { kind: 'specialist', skill: specialist.skill } } : {}) };
+  }).sort((a, b) => Number(opening.has(b.character.id)) - Number(opening.has(a.character.id)) || a.character.id.localeCompare(b.character.id));
+  return dealFiles(people);
+}
+function draftWrestlerFile(id: string, d: LiveDraft): HTMLElement {
+  const { pool } = d;
   const w = pool.wrestlers[id]!, name = w.ringName ?? w.name;
-  const ch = pool.characters.find(c => c.id === id);
-  const specialist = pool.specialists?.find(s => s.id === id);
-  const pf = ch ? wrestlerProfile({ seed, character: ch, billedName: name, alignment: null,
-    role: specialist ? { kind: 'specialist', skill: specialist.skill } : undefined }) : null;
+  const file = draftFiles(d).files.get(id);
   const photo = raw(portraitSvg(id, 128, { alignment: w.alignment, masked: isMaskedRingName(name), age: ageOf(id) }), 'pt');
   const booker = pool.characters.find(c => c.id === pool.staff.booker.id)?.name ?? 'your booker';
   const deal = d.contracts?.terms[id];
@@ -15527,7 +15557,7 @@ function draftWrestlerFile(id: string, d: LiveDraft): HTMLElement {
   const terms = deal ? draftPayLine(deal)
     : `${dollars(d.rules.economy ? draftOpeningPay(pool, C, d.rules.economy)[id]! : C.RETAINER_WEEKLY * 100)} a week · ${dollars(charge)} against the opening allowance`;
   return h('div', { class: 'tf-sheet' },
-    talentIntro({ name, photo, pf, story: ch && pf ? biography(seed, ch, pf).story : undefined, booker, assessment: openingAssessment(w.careerMatches) }),
+    talentIntro({ name, photo, pf: file?.profile ?? null, story: file?.background.story, booker, assessment: openingAssessment(w.careerMatches) }),
     talentSection('card-terms', 'Asking terms', h('p', { class: 'num' }, terms, tradeLine(deal))));
 }
 
@@ -15537,7 +15567,7 @@ function wrestlerFile(id: string, draft: LiveDraft | null): HTMLElement {
   const r = deskRoster()?.entries.find((x) => x.id === id) ?? lastOwnerView?.roster.find((x) => x.id === id) ?? lastOwnerView?.pool.find((x) => x.id === id);
   const feud = g.world.relationships.find((x) => x.program && (x.a === id || x.b === id));
   const ledger = ledgerOf(id), SHOWN = 4;
-  const background = backgroundOf(id, pf);
+  const background = backgroundOf(id);
   const rival = feud ? nameOf(feud.a === id ? feud.b : feud.a) : undefined;
   const { assessment, distinction, history } = careerFile({ id, name, level: level(), classic: classic(),
     reports: g.reports, title: titleOf(g.world), rival, careerMatches: g.world.wrestlers[id]?.careerMatches });
@@ -17335,7 +17365,7 @@ function weekHeadline(r: WeekReport): string {
     }
   }
   if (!big) {
-    const series = r.cancelled.length ? null : loopLead(loop, r.week);
+    const series = r.cancelled.length ? null : loopLead(loop, r.week, game?.editions?.[r.week]);
     if (series && !frontNews(r)) say.push(series.lead);
     else if (loop.length) {
       const fullest = loop.reduce((best, n) => n.attendance > best.attendance ? n : best);
@@ -17355,7 +17385,7 @@ function weekHeadline(r: WeekReport): string {
 function frontHeadline(r: WeekReport): string {
   const news = frontNews(r);
   if (news) return news;
-  const series = r.cancelled.length ? null : loopLead(r.nights, r.week);
+  const series = r.cancelled.length ? null : loopLead(r.nights, r.week, game?.editions?.[r.week]);
   if (series) return series.headline;
   const big = r.nights.find((n) => n.kind !== 'loop'), main = big?.matches.at(-1);
   if (main) return main.winner === null ? (main.finish === 'draw' && !main.broken ? `${main.minutes}-minute draw at ${big!.town}` : `No decision at ${big!.town}`) : bigLead(r, big!, main);
@@ -17604,7 +17634,7 @@ function resultsScreen(r: WeekReport): HTMLElement {
 /** The results line's headline (D180): the week's news when it's a title or a lost Saturday, else a sold-out house. */
 function resultsHeadline(r: WeekReport): string {
   const news = frontHeadline(r);
-  if (frontNews(r) || (!r.cancelled.length && loopLead(r.nights, r.week))) return news;
+  if (frontNews(r) || (!r.cancelled.length && loopLead(r.nights, r.week, game?.editions?.[r.week]))) return news;
   const full = [...new Set(r.nights.filter((n) => n.capacity > 0 && n.attendance >= n.capacity).map((n) => n.town))];
   return full.length ? `${listNames(full)} sold out` : news;
 }
@@ -17660,6 +17690,8 @@ function weekReportPanel(r: WeekReport, final: boolean, prefix = 'night', paperA
     h('div', { class: 'section-head row', style: 'justify-content: space-between; align-items: baseline' },
       h('div', {}, h('span', { class: 'label' }, heading), h('h3', prefix === 'night' ? {} : { id: 'dialog-title' }, weekLabel(r.week, false))),
       h('span', { class: 'num' }, `Cash ${dollars(r.cashBefore)} → ${dollars(r.cashAfter)} `, h('b', { class: net >= 0 ? 'good' : 'bad' }, `${net >= 0 ? '+' : '−'}${dollars(Math.abs(net))}`))),
+    prefix === 'past' && !r.cancelled.length && !frontNews(r) && loopLead(r.nights, r.week, game?.editions?.[r.week])
+      ? h('div', { class: 'past-paper' }, h('h4', {}, frontHeadline(r)), h('p', {}, weekHeadline(r))) : null,
     weekMoney(r, `${prefix}-week-money`),
     r.budget ? h('p', { class: 'note' }, `December budget ${r.budget.adjusted ? 'adjusted: now' : 'committed:'} ${dollars(r.budget.production)} production, ${dollars(r.budget.promotion)} promotion.`) : null,
     // The week's championship news, in an older week's report too (Codex R11).

@@ -292,7 +292,7 @@ export function ringStyleOf(seed: number, character: Character, giant: boolean):
   return chooseStyle(rng, character.traits, weightZ);
 }
 
-export function wrestlerProfile(s: ProfileSubject): WrestlerProfile {
+export function wrestlerProfile(s: ProfileSubject, deal?: (list: string, size: number) => number): WrestlerProfile {
   const ch = s.character, t = ch.traits, women = ch.division === 'women';
   const rng = profileStream(s.seed, ch.id);
   const giant = s.role?.kind === 'giant' && !women;
@@ -305,20 +305,22 @@ export function wrestlerProfile(s: ProfileSubject): WrestlerProfile {
   const total = towns.reduce((x, c) => x + HOME_TIER_WEIGHT[c.tier], 0);
   let u = rng.nextFloat() * total, home = towns[towns.length - 1]!;
   for (const c of towns) { u -= HOME_TIER_WEIGHT[c.tier]; if (u < 0) { home = c; break; } }
-  // the lines: each list drawn every time, so a turn or a mask changes only which list is read
-  const p = pronounsOf(ch);
-  const styleLine = pickOf(rng, STYLE_LINES[style]);
+  // Only the two printed lines can be dealt across a promotion. The original single-person draws stay available.
+  const p = pronounsOf(ch), styles = STYLE_LINES[style];
+  const styleLine = deal ? styles[deal(`style/${style}`, styles.length)]! : pickOf(rng, styles);
   const mannerIdx = rng.nextFloat(), maskLine = pickOf(rng, MASK_LINES), roleIdx = rng.nextFloat();
-  const manner = MANNER_LINES[s.alignment ?? 'unsigned'];
-  const second = masked ? maskLine : manner[Math.floor(mannerIdx * manner.length)]!;
-  let role: string | null = null, first = styleLine;
+  let role: string | null = null;
+  const blurb = [styleLine];
   if (s.role) {
     const lines = s.role.kind === 'roadTalker' ? ROAD_TALKER_LINES : s.role.kind === 'giant' ? GIANT_LINES : ROLE_LINES[s.role.skill];
     role = s.role.kind === 'roadTalker' ? ROLE_LABEL.storytelling : s.role.kind === 'giant' ? ATTRACTION_LABEL : ROLE_LABEL[s.role.skill];
-    first = lines[Math.floor(roleIdx * lines.length)]!;
+    const key = s.role.kind === 'specialist' ? s.role.skill : s.role.kind;
+    blurb.unshift(lines[deal ? deal(key, lines.length) : Math.floor(roleIdx * lines.length)]!);
+  } else if (masked) blurb.push(deal ? MASK_LINES[deal('mask', MASK_LINES.length)]! : maskLine);
+  else {
+    const side = s.alignment ?? 'unsigned', lines = MANNER_LINES[side];
+    blurb.push(lines[deal ? deal(side, lines.length) : Math.floor(mannerIdx * lines.length)]!);
   }
-  // a role's line leads, then his style; otherwise his style, then his manner (or the mask)
-  const blurb = s.role ? [first, styleLine] : [first, second];
   return {
     style, heightIn, weightLb, size: women ? null : giant ? 'Giant' : sizeLabel(weightLb),
     billedFrom: masked ? 'Parts Unknown' : cityText(home), masked, pronouns: p, role,
