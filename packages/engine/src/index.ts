@@ -56,6 +56,7 @@ export * from './sim/transfer';
 export * from './sim/crowd';
 export * from './sim/attraction';
 export * from './sim/tv';
+export * from './sim/broadcast';
 export * from './sim/bids';
 export * from './sim/presence';
 export * from './sim/moves';
