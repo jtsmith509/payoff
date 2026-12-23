@@ -4,6 +4,7 @@
  * sees what an owner would: his own books, the office's estimates, the inbox, attributed advice, and a ringside critic.
  */
 import { SLOT_TITLES, slotTitle, q4, dollars, cashFigure, price, countRange, grade, starText, FINISH_WORDS, worded, Cap, whenText, whenFile, cellText, domId, airName, score2, saturdayWords, quarterStars, cents2, cardLabel, billingOf, taglineOf, posterDate, slotName, countWord, listNames, pointsText, airedFinish, nightId } from './screens/formatters';
+import { bookFeudNow, openFeudBout, openPlan, type Build, type Builds, type FeudAsk, type FeudPage } from './screens/feud-actions';
 import { basics, finishLesson, later as situations, officeLesson, reviewLesson, tipsFor, type Tip } from './coaching';
 import { dealFiles, readChoices, type FileChoices } from './biography';
 import { downloadPoster } from './poster';
@@ -29,7 +30,7 @@ import {
   DEFAULT_HOOKS, PAYOFF_RESOLVES, PAYROLL, RAISE_CLEAR_WEEKS, careerOpening, judgedWorth, shortfall, isShort, counterEstimate, counterPoints, counterProblem, offerablePoints, recoveryKey, refusalKey, renewalKey, type Economy, type Mood, type RenewalAnswer, type SimHooks,
 } from '@payoff/engine';
 import { PAPER_KIND_LABEL, paperLead, paperName, RENDERED_CLAIMS, renderItem, type Paper, type SlipBox } from '@payoff/media';
-import { bookFeudSlot, cardSlots, feudCardOf, keepBouts, replaceFeudSlot } from './book-feud';
+import { keepBouts, replaceFeudSlot } from './book-feud';
 import { seasonHead } from './season-head';
 import { cashProgress, goalLabels, goalState, roadEvidence } from './campaign-goals';
 import { blockedStarts, blockedWords, bookedDeclarations, classicField, classicNotice, startedThisWeek, endedPairs, feudBlockers, feudDeskCards, feudOrigin, feudsEmpty, foldLines, labelsOf, needsEveryWeek, offScriptWeek, startCandidates, statusWords, type FeudDesk, type FeudOrigin } from './feud-table';
@@ -434,8 +435,7 @@ const rowButtonId = (which: 'loop' | 'big', key: string) => (key.startsWith('pro
 interface MatchupRow { a: string; b: string; f: BoutForecast; minutes: number; prog: FeudOption | null; hf: HeatForecast | null; same: boolean; warning: string | null }
 /** How many pairings the Matchups table shows by projected stars (running feuds are always added). */
 const MATCHUPS_SHOWN = 25;
-interface Build { slots: Array<BoutPlan | null>; active: number; pick: 'feuds' | 'wrestlers'; problems: string[]; fixes: CardFix[]; /** Phone flow (D126 F6): the feud list folds away once a feud is tapped. */ listOpen?: boolean; /** After a lock, the next empty slot first asks: book it, or let the booker complete the card (D126 F1). */ choose?: boolean; /** What the owner typed for the active bout's length, kept on screen when it isn't a valid length. */ typed?: { slot: number; text: string }; /** The owner chose a size other than the booker's (Codex, I138): an edit even with nothing booked. */ resized?: boolean; /** A chosen step the owner reopened to change (D131 J2); otherwise chosen steps fold to a line. */ stepOpen?: 'winner' | 'finish'; /** Slots holding the booker's suggestion as he made it (D166 polish 2). */ suggested?: number[]; /** The call of the main event (BACKLOG 78): the builder in its compact mode on the main event; still the booker's card. */ call?: true }
-let builds: { week: number; loop?: Build; big?: Build; /** The week's promos as the owner books them (D211), by card: absent while he hasn't touched a card's promos. */ promos?: { loop?: PromoDraft[]; big?: PromoDraft[] }; /** The big Saturday's builder has been opened for this week (D126 F1). */ started?: boolean; /** Feuds (pair keys) the owner told the booker to keep going when he finishes a card (D131 J1). */ keep?: string[] } = { week: -1 };
+let builds: Builds = { week: -1 };
 type CardsDecision = Extract<Decision, { kind: 'cards' }>;
 const baseCardOf = (d: CardsDecision, which: 'loop' | 'big') => (which === 'loop' ? d.proposal.loop : d.proposal.big!);
 /** The premises opening on this week's cards (D178), by pair key, so the booker books those feuds to their route. */
@@ -6748,51 +6748,11 @@ function feudActCell(x: { kind: string; a: string; b: string; r?: { status: stri
 }
 function bookFeudButton(a: string, b: string): HTMLElement {
   const why = bookFeudWhy(), id = `feud-book-${a}-${b}`;
-  const btn = h('button', { class: 'chip', id, disabled: why !== null, ...(why ? { 'aria-describedby': `why-${id}` } : { title: `Book ${nameOf(a)} vs ${nameOf(b)} on this week's card` }), onclick: () => bookFeudNow(a, b) }, 'Book this feud');
+  const btn = h('button', { class: 'chip', id, disabled: why !== null, ...(why ? { 'aria-describedby': `why-${id}` } : { title: `Book ${nameOf(a)} vs ${nameOf(b)} on this week's card` }), onclick: () => bookFeudNow(feudPage, a, b) }, 'Book this feud');
   return why ? whyPair(btn, whyNote(id, why, officeOrCards() === 'owner' ? toOffice : undefined)) : btn;
 }
 /** A full card's question (D209): which of this week's bouts the feud replaces; a locked one is asked about again. */
-let feudAsk: { a: string; b: string; which: 'loop' | 'big'; beat: ScriptBeat | null; blowoff: boolean; base: Array<BoutPlan | null>; fromCard: boolean; bouts: Array<{ at: number; wrestlers: readonly [string, string] | undefined; locked: boolean }>; confirm?: number; conflict?: boolean } | null = null;
-/**
- * Book this feud (D209): the pair into the next open bout of this week's card, the loop card unless this week is its
- * payoff at a big show, with this week's beat of its storyline locked; then the bout opens in the builder. A full card
- * asks which bout it replaces.
- */
-function bookFeudNow(a: string, b: string): void {
-  if (!game || step?.kind !== 'decision' || step.decision.kind !== 'cards') { render(); return; }
-  const d = step.decision, wk = game.world.week + 1, s = scriptOfPair(a, b);
-  const beat = s && scriptActive(s) ? s.beats[String(wk)] ?? null : null;
-  const big = !!(s && beat && s.end === wk && d.proposal.big);
-  // The payoff only once it's built long enough, as the scripted cards book it (D135 H).
-  const blowoff = big && feudReady(d.view.pairs.get(pairKey(a, b))?.program);
-  // A card being built has its open bouts; otherwise this week's card is the booker's (or the draft being edited), full,
-  // so the feud replaces one of his bouts and the rest of his card stays, his to change.
-  const base = handoffBase(d);
-  const slotsOf = (w: 'loop' | 'big'): Array<BoutPlan | null> | null => (touched(builds[w]) ? builds[w]!.slots : w === 'loop' ? cardSlots(base.loop.matches) : base.big ? cardSlots(base.big.matches) : null);
-  // Already on either card: that bout, unless this week is its payoff at the big show.
-  const which = big ? 'big' as const : feudCardOf({ loop: slotsOf('loop')!, big: slotsOf('big') }, [a, b])?.which ?? 'loop';
-  const cur = touched(builds[which]) ? builds[which]! : null;
-  const slots = slotsOf(which)!;
-  const res = bookFeudSlot(slots, [a, b], beat, blowoff);
-  if (res.kind === 'ask' || res.kind === 'conflict') {
-    const conflict = res.kind === 'conflict', one = conflict && res.bouts.length === 1 ? res.bouts[0]!.at : undefined;
-    feudAsk = { a, b, which, beat, blowoff, base: slots, fromCard: !cur, bouts: res.bouts, ...(conflict ? { conflict } : {}), ...(one !== undefined ? { confirm: one } : {}) };
-    focusAfter = 'feud-ask-title'; render(); return;
-  }
-  // Already on the card: its bout takes this week's beat, if the storyline has one.
-  const next = res.kind === 'placed' ? res.slots : beat ? replaceFeudSlot(slots, res.at, [a, b], beat, blowoff) : slots;
-  openFeudBout(which, next, res.at, cur, !cur, !!beat);
-}
-/** Open the feud's bout in the builder (D209); a builder started from the booker's card keeps his other bouts as his. */
-function openFeudBout(which: 'loop' | 'big', slots: Array<BoutPlan | null>, at: number, cur: Build | null, fromCard: boolean, locked: boolean): void {
-  const suggested = fromCard ? slots.map((_, k) => k).filter((k) => k !== at) : (cur?.suggested ?? []).filter((k) => k !== at);
-  builds = { ...builds, week: game!.world.week + 1, started: true, [which]: { ...(cur ?? { pick: 'feuds' as const, problems: [], fixes: [] }), slots, active: at, listOpen: false, problems: [], fixes: [], suggested } };
-  feudAsk = null;
-  cardTab = which;
-  showBuilder();
-  focusAfter = locked ? 'bout-title' : 'step-winner';
-  save(); render();
-}
+let feudAsk: FeudAsk | null = null;
 /** The shared feud row (D209): the pair, its heat bar, built bar and status, wherever a feud is chosen. */
 function feudShareRow(a: string | undefined, b: string | undefined, rowOf: ReadonlyMap<string, FeudRow>, lead?: HTMLElement | null, act?: HTMLElement | null): HTMLElement {
   const r = a && b ? rowOf.get(pairKey(a, b)) ?? null : null;
@@ -6813,7 +6773,7 @@ function feudAskPanel(): HTMLElement | null {
   const cancel = () => { feudAsk = null; focusAfter = `feud-book-${q.a}-${q.b}`; render(); };
   const replace = (at: number) => {
     const cur = touched(builds[q.which]) ? builds[q.which]! : null;
-    openFeudBout(q.which, replaceFeudSlot(q.fromCard ? q.base : cur?.slots ?? q.base, at, [q.a, q.b], q.beat, q.blowoff), at, q.fromCard ? null : cur, q.fromCard, !!q.beat);
+    openFeudBout(feudPage, q.which, replaceFeudSlot(q.fromCard ? q.base : cur?.slots ?? q.base, at, [q.a, q.b], q.beat, q.blowoff), at, q.fromCard ? null : cur, q.fromCard, !!q.beat);
   };
   const locked = q.confirm !== undefined ? q.bouts.find((x) => x.at === q.confirm) : undefined;
   return h('div', { class: 'feud-start feud-ask', id: 'feud-ask', role: 'region', 'aria-labelledby': 'feud-ask-title' },
@@ -6852,7 +6812,7 @@ function feudFold(r: FeudRow, tags: FeudTags): HTMLElement {
         : h('div', { class: 'row' },
           h('button', { class: 'primary', id: `feud-take-${a}-${b}`, onclick: () => { feudTake = { a, b, route: null, end: null }; focusAfter = `feud-route-${a}-${b}-${plannerView() ? routePick(plannerView()!, a, b).route : 'escape'}`; render(); } }, 'Take it over'),
           feudRulesOn() && prog ? h('button', { class: 'ghost', id: `feud-drop-${a}-${b}`, onclick: () => dropFeud(a, b) }, 'Drop') : null,
-          h('button', { class: 'link pin', id: `pin-${a}-${b}`, onclick: () => { planForm = null; dialogFor = { kind: 'plan', who: [a, b] }; dialogFocus = 'plan-pin'; render(); } }, ic('flag', 12), 'Pin a plan')),
+          h('button', { class: 'link pin', id: `pin-${a}-${b}`, onclick: () => openPlan(feudPage, [a, b]) }, ic('flag', 12), 'Pin a plan')),
       h('p', { class: 'note' }, prog?.how === 'grown' ? 'It grew from their matches: the booker books it, and ends it where he calls it.' : prog?.how === 'declared' ? 'The booker declared it: he books it, and ends it where he calls it.' : 'The booker books it, and ends it where he calls it.'));
   }
   if (s.state === 'missed') return h('div', { class: 'feud-fold', id: `feud-fold-${a}-${b}` },
@@ -15915,7 +15875,7 @@ function wrestlerFile(id: string, draft: LiveDraft | null): HTMLElement {
       kept.length ? h('div', { class: 'pp-kept', id: 'card-keepsakes' }, h('p', { class: 'tf-note' }, 'Kept in the file'),
         kept.map((k, i) => filePayItem(k, `card-keep-${i}`, false))) : null) : null))(fileChecks(g.pay, id)),
     g.world.promotion?.roster.includes(id) && g.world.week + 1 <= horizon()
-      ? h('footer', { class: 'tf-foot' }, h('button', { class: 'tf-btn', id: `pin-${id}`, onclick: () => { planForm = null; dialogFor = { kind: 'plan', who: [id] }; dialogFocus = 'plan-pin'; render(); } }, ic('flag', 13), 'Pin a plan')) : null);
+      ? h('footer', { class: 'tf-foot' }, h('button', { class: 'tf-btn', id: `pin-${id}`, onclick: () => openPlan(feudPage, [id]) }, ic('flag', 13), 'Pin a plan')) : null);
 }
 
 /** A wrestler's promos (D211) from the reports, newest first, once a week each (a loop promo runs on several nights). */
@@ -18711,6 +18671,21 @@ connectTelevisionBids({
   wkDated, lastShow, routeGoals, finalCard, verdictLink, exportFinale, storyTitle, foldReason, unsavedPanel,
   replayControls, weekReportPanel,
 });
+
+const feudPage: FeudPage = {
+  get game() { return game; },
+  get step() { return step; },
+  get builds() { return builds; },
+  get feudAsk() { return feudAsk; },
+  set builds(value: FeudPage['builds']) { builds = value; },
+  set feudAsk(value: FeudPage['feudAsk']) { feudAsk = value; },
+  set cardTab(value: FeudPage['cardTab']) { cardTab = value; },
+  set focusAfter(value: FeudPage['focusAfter']) { focusAfter = value; },
+  set planForm(value: FeudPage['planForm']) { planForm = value; },
+  set dialogFor(value: FeudPage['dialogFor']) { dialogFor = value; },
+  set dialogFocus(value: FeudPage['dialogFocus']) { dialogFocus = value; },
+  scriptOfPair, feudReady, handoffBase, touched, render, save, showBuilder,
+};
 
 // ---- boot -----------------------------------------------------------------------------------
 
