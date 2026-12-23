@@ -1710,7 +1710,7 @@ The main event is the best match on 71% of nights, so the card's order rarely su
 
 ### 145. The same game in every browser (raised 2026-12-23, from Q18)
 
-**Status:** the fix is queued as [Q26](queue/Q26-draft-check.md) for Version 297.
+**Status:** the fix ([Q26](queue/Q26-draft-check.md)) is built and reviewed. It waits on the next release as Version 297.
 
 [Q18](SAME-EVERYWHERE-REPORT.md) played 40 territories on a Mac in four ways and compared them with Linux. Every winner, crowd, star rating and bank balance matched for a year. The last digit of some hidden numbers doesn't, and one safety check reads that digit. A save moved between browsers can be refused a rebuild for no real reason.
 

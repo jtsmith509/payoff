@@ -13,7 +13,6 @@ Each lane works from the top.
 | Job | Lane | Branch | Version · decision · browser checks |
 |---|---|---|---|
 | [Q24 · The living market: the engine](Q24-living-market.md) | Build | `queue/q24-living-market` | 295 (part 1) · I428 · none |
-| [Q26 · A draft that's the same on every machine](Q26-draft-check.md) | Build | `queue/q26-draft-check` | 297 · I430 · 990–999 |
 | [Q33 · What five years wore out](Q33-year-five-fixes.md) | Build | `queue/q33-year-five-fixes` | 300 · I433 · 1020–1029 |
 | [Q37 · Make room in the page](Q37-page-room.md) | Build | `queue/q37-page-room` | 301 · I434 · 1030–1039 |
 | [Q39 · Undo the last change to a card](Q39-undo-last-edit.md) | Build | `queue/q39-undo-last-edit` | 303 · I436 · 1050–1059 |
