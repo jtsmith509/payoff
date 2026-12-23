@@ -74,3 +74,12 @@ it('also tries two of each common type on the same candidates and towns', () => 
   expect(few.pool.fingerprint).not.toBe(many.pool.fingerprint);
   sumGrades(few.original).forEach((v, i) => expect(sumGrades(few.pool)[i]).toBeCloseTo(v, 8));
 });
+
+it('can reserve a single place for each scarce type while varying the common four', () => {
+  for (const seed of [705, 800, 835]) {
+    const { pool } = deal(seed, 2, true);
+    const pounds = weights(pool);
+    const kinds = pool.candidates.map(({ id }) => dealtType(grades(pool.wrestlers[id]!), pounds[id]!));
+    expect(new Set(kinds.filter(k => k !== 'none')).size).toBe(6);
+  }
+});

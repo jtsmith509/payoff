@@ -55,7 +55,7 @@ function balance(free: Vector[], k: 0 | 1 | 2, delta: number) {
   }
 }
 
-export function deal(seed: number, copies = 3) {
+export function deal(seed: number, copies = 3, full = false) {
   if (copies !== 2 && copies !== 3) throw Error('choose two or three copies');
   const original = generateDraftPool(runIdentity(seed, c), c);
   const pounds = weights(original), rng = new RngStream(seedKeyedStream(seed, 'six_types', 'draft'));
@@ -70,9 +70,10 @@ export function deal(seed: number, copies = 3) {
   const guest = order.find(r => !common.includes(r) && (r !== 'giant' || heavyCount > 0))!;
   const fixed = new Map<string, Vector>();
   const size = (id: string) => clamp(Math.round((pounds[id]! - 225) / 8), -6, 8);
-  const plan = [...common, guest].sort((a, b) => roles.indexOf(a) - roles.indexOf(b));
+  if (full && !heavyCount) throw Error('no eligible giant in this pool');
+  const plan = (full ? [...roles] : [...common, guest]).sort((a, b) => roles.indexOf(a) - roles.indexOf(b));
   for (const r of plan) {
-    for (let i = 0; i < (r === guest ? 1 : copies); i++) {
+    for (let i = 0; i < (common.includes(r) ? copies : 1); i++) {
       const id = ids.find(id => !fixed.has(id) && (r === 'giant' ? heavy(id) : r !== 'idol' || !heavy(id)))!;
       const jitter = (n: number) => Math.floor(rng.nextFloat() * (2 * n + 1)) - n;
       const [a, b, l] = centre[r];
@@ -148,8 +149,8 @@ export function wins(profits: number[]) {
   return profits.indexOf(best) === profits.lastIndexOf(best) ? profits.indexOf(best) : -1;
 }
 
-export function trial(seed: number, copies = 3) {
-  const { pool, original, common, guest } = deal(seed, copies);
+export function trial(seed: number, copies = 3, full = false) {
+  const { pool, original, common, guest } = deal(seed, copies, full);
   const pounds = weights(pool);
   function counts(p: DraftPool, ids = p.candidates.map(x => x.id)) {
     return roles.map(r => ids.filter(id => dealtType(grades(p.wrestlers[id]!), pounds[id]!) === r).length);
@@ -165,7 +166,7 @@ export function trial(seed: number, copies = 3) {
   const year = [play(current, 'stock', 0, false, 52), play(current, 'stock', 0.2, false, 52, 'tickets'),
     play(next, 'stock', 0, false, 52), play(next, 'stock', 0.2, false, 52, 'tickets'),
     play(makeWorld(pool, 'mix'), 'stock', 0.2, false, 52, 'tickets')];
-  return { seed, copies, love: dealTaste(seed, 'T-A').love, common, guest, today: counts(original), dealt: counts(pool),
+  return { seed, copies, full, love: dealTaste(seed, 'T-A').love, common, guest, today: counts(original), dealt: counts(pool),
     rows, win: wins(rows.map(t => t.profit)), year };
 }
 
@@ -226,10 +227,10 @@ export function countTwins(here: File[], history: File[]) {
   return { local: local.size, prior: prior.size };
 }
 
-function survey(copies: number) {
+function survey(copies: number, full: boolean) {
   const today: File[][] = [], varied: File[][] = [];
   for (const seed of [...seeds].sort((a, b) => a - b)) {
-    const { pool, original } = deal(seed, copies);
+    const { pool, original } = deal(seed, copies, full);
     const compare = (p: DraftPool, history: File[][]) => {
       const files = twinFiles(p);
       const result = countTwins(files, history.slice(-3).flat());
@@ -241,15 +242,15 @@ function survey(copies: number) {
 }
 
 const file = fileURLToPath(import.meta.url);
-async function run(width: number, copies: number) {
+async function run(width: number, copies: number, full: boolean) {
   if (!Number.isInteger(width) || width < 1 || width > seeds.length) throw Error('invalid worker count');
   if (process.send) {
-    for (let i = Number(process.argv[4]); i < seeds.length; i += width) process.send(trial(seeds[i]!, copies));
+    for (let i = Number(process.argv[5]); i < seeds.length; i += width) process.send(trial(seeds[i]!, copies, full));
     return;
   }
   const started = Date.now(), seen = new Set<number>();
   await Promise.all(Array.from({ length: width }, (_, i) => new Promise<void>((resolve, reject) => {
-    const child = fork(file, [String(width), String(copies), String(i)]);
+    const child = fork(file, [String(width), String(copies), full ? 'full' : 'one', String(i)]);
     child.on('error', reject);
     child.on('message', (result: { seed: number }) => {
       seen.add(result.seed);
@@ -261,7 +262,7 @@ async function run(width: number, copies: number) {
   if (seen.size !== seeds.length) throw Error('missing seed');
 }
 if (process.argv[1] === file) {
-  const copies = Number(process.argv[3] ?? 3);
-  if (process.argv[2] === '--twins') survey(copies);
-  else void run(Number(process.argv[2] ?? Math.min(4, availableParallelism())), copies);
+  const copies = Number(process.argv[3] ?? 3), full = process.argv[4] === 'full';
+  if (process.argv[2] === '--twins') survey(copies, full);
+  else void run(Number(process.argv[2] ?? Math.min(4, availableParallelism())), copies, full);
 }
