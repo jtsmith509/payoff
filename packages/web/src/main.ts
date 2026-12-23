@@ -2850,13 +2850,14 @@ function playAhead(target: number, pause: boolean, prep: (a: WeekAnswers) => Wee
   badMinutes.clear();
   // In a long run, playing ahead also stops when the roster or the cash runway newly runs short (D135 S3): a warning
   // already true when the player pressed Play isn't repeated.
+  const cashCover = (cash: number, weeks: number) => `Cash ${dollars(cash)} covers less than ${countWord(weeks)} weeks of recent costs`;
   const shortOf = () => {
     const p = game!.world.promotion;
     if (!p) return null;
     const active = p.roster.filter((id) => game!.world.wrestlers[id]?.status === 'active').length;
     if (active < C.ROSTER_FLOOR) return { kind: 'roster', text: `your roster is down to ${active} active wrestlers` };
     // On recurring costs (the 0.53.0 review): a one-time payment doesn't make the runway look shorter than it is.
-    if (under(p.cash, weeklyCost(game!.world.history), C.FLOOR_RUNWAY_WEEKS)) return { kind: 'cash', text: `cash is down to ${dollars(p.cash)}, under ${C.FLOOR_RUNWAY_WEEKS} weeks of costs` };
+    if (under(p.cash, weeklyCost(game!.world.history), C.FLOOR_RUNWAY_WEEKS)) return { kind: 'cash', text: cashCover(p.cash, C.FLOOR_RUNWAY_WEEKS) };
     return null;
   };
   let shortAtStart = scorecard() ? shortOf() : null;
@@ -2942,7 +2943,7 @@ function playAhead(target: number, pause: boolean, prep: (a: WeekAnswers) => Wee
     const costNow = weeklyCost(s.result.world.history);
     const sos = books && s.result.world.status === 'running' ? emergency(rep.cashBefore, rep.cashAfter, books, costNow, wasThin) : null;
     wasThin = under(rep.cashAfter, costNow, EMERGENCY_WEEKS);
-    if (sos) { stop = `Paused after ${weekLabel(rep.week)}: ${sos.kind === 'drop' ? `the week lost ${dollars(sos.loss)}, a quarter or more of the cash, leaving ${dollars(rep.cashAfter)}` : `cash is down to ${dollars(rep.cashAfter)}, under ${EMERGENCY_WEEKS} weeks of costs`}. The Books show where it went.`; break; }
+    if (sos) { stop = `Paused after ${weekLabel(rep.week)}: ${sos.kind === 'drop' ? `the week lost ${dollars(sos.loss)}, a quarter or more of the cash, leaving ${dollars(rep.cashAfter)}. The Books show where it went` : cashCover(rep.cashAfter, EMERGENCY_WEEKS)}.`; break; }
     // A new champion or a vacancy is worth seeing as it happens, not found months later (Codex R11, D136).
     if (s.result.events.some((e) => e.type === 'title_change' || e.type === 'title_vacated')) { stop = `Paused after ${weekLabel(s.result.summary.calendar.week)}: ${titleOf(s.result.world)?.holder ? `${nameIn(s.result.world, titleOf(s.result.world)!.holder)} is the new champion` : `the ${titleOf(s.result.world)?.name ?? 'championship'} is vacant`}.`; break; }
     // The year's end is a checkpoint (D135 S3): playing stops at its review.

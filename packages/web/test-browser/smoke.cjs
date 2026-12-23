@@ -990,7 +990,7 @@ async function playAheadTo(page, label = '', until = '#year-review') {
     const recap = await page.textContent('#recap');
     // The sandbox's station (D174): its offer is answered at the Office; decline it and play on.
     if (/Channel 6's offer (is in the Inbox|needs your answer)/.test(recap)) { await toWeek(page); await takeRenewals(page); await page.click('#tv-decline'); await page.click('#confirm-owner'); continue; }
-    if (!/December's budget is committed|is the new champion|is vacant|cash is down to|your roster is down to/.test(recap)) return;
+    if (!/December's budget is committed|is the new champion|is vacant|covers less than (eight|two) weeks|your roster is down to/.test(recap)) return;
   }
 }
 /** The Version 313 playtest. Start the real week 47 Saturday call with the feud due to end at the Classic. */
@@ -5524,7 +5524,7 @@ async function webkitOffice(browser) {
       stop = await page.textContent('#recap');
       // The sandbox's station (D174): decline its offer at the Office and play on.
       if (/Channel 6's offer (is in the Inbox|needs your answer)/.test(stop)) { await page.click('#tv-decline'); await page.click('#confirm-owner'); continue; }
-      if (!/is the new champion|is vacant|cash is down to|your roster is down to/.test(stop)) break;
+      if (!/is the new champion|is vacant|covers less than (eight|two) weeks|your roster is down to/.test(stop)) break;
     }
     const at40 = await page.textContent('.tb-when');
     await playAheadTo(page);
@@ -32179,6 +32179,31 @@ async function webkitOffice(browser) {
       }
     }
     check(frames.every(Boolean) && !errors.length, 'Both sides of the lock-up, strike and slam stay in view at 320, 390 and 430 px');
+    await ctx.close();
+  }
+
+  // 1280. The week 22 Play ahead route in territory 94. The last two houses make money as costs rise.
+  {
+    const { ctx, page, errors } = await fresh(browser, null, { touch: true });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await scratchRun(page, { seed: 94, level: 'standard' });
+    await playAheadTo(page, 'Week 22 ', '#recap');
+    const g = await saved(page);
+    // Set only the starting reserve and recent costs in a copy. The office earns both gains.
+    g.world.promotion.cash = 4200000;
+    for (const w of g.world.history.slice(-4)) w.outflow = 80000;
+    await promotionRun(page, g);
+    await page.click('#play-ahead summary');
+    await page.selectOption('#play-target', '38');
+    await page.click('#play-go');
+    await page.waitForSelector('#recap');
+    const recap = await page.textContent('#recap');
+    const after = await saved(page);
+    const weeks = after.reports.slice(-2);
+    const cash = Math.round(after.world.promotion.cash / 100).toLocaleString('en-US');
+    check(after.world.week === 23 && weeks.every(r => r.cashAfter > r.cashBefore)
+      && recap.includes('Cash $' + cash + ' covers less than eight weeks of recent costs.') && !errors.length,
+      'Play ahead stops at week 24 and explains the cost of another eight weeks after two gains ' + recap);
     await ctx.close();
   }
 
