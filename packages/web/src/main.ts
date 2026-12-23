@@ -1024,7 +1024,7 @@ function cardCrowdLine(d: CardsDecision, mine: Card): HTMLElement {
   return summary ? h('details', { class: 'house-comparison' }, h('summary', {}, summary), h('p', {}, line)) : h('span', {}, line);
 }
 /** The loop card's crowd a night as `cardCrowd` shows it (BACKLOG 78), in figures; null on Hard or with no forecast. */
-function cardCrowdFigures(d: CardsDecision, mine: Card): { lo: number; hi: number } | null {
+function cardCrowdFigures(d: CardsDecision, mine: Card): CallRecord['crowd'] {
   const ov = lastOwnerView && lastOwnerView.calendar.week === d.view.calendar.week ? lastOwnerView : null;
   const pr = (game!.answers.owner?.ticketPrice ?? game!.world.promotion?.ticketPrice) as Cents | undefined;
   if (!ov || pr === undefined || blind()) return null;
@@ -1032,7 +1032,8 @@ function cardCrowdFigures(d: CardsDecision, mine: Card): { lo: number; hi: numbe
   if (!f || !f.towns.length) return null;
   // The forecast is the week's loop, summed over its towns; the lead sets it against the house a night.
   const n = f.towns.length, x = { low: f.crowd.low / n, mid: f.crowd.mid / n, high: f.crowd.high / n };
-  return level() === 'easy' ? { lo: Math.round(x.mid - (x.mid - x.low) * EASY_NARROW), hi: Math.round(x.mid + (x.high - x.mid) * EASY_NARROW) } : { lo: Math.round(x.low), hi: Math.round(x.high) };
+  const range = level() === 'easy' ? { lo: Math.round(x.mid - (x.mid - x.low) * EASY_NARROW), hi: Math.round(x.mid + (x.high - x.mid) * EASY_NARROW) } : { lo: Math.round(x.low), hi: Math.round(x.high) };
+  return { ...range, towns: f.towns.map(t => t.townId) };
 }
 /**
  * The forecasts a card's crowd reads (D183): the office's loop forecast at the chosen price with this card's draw
@@ -2732,7 +2733,7 @@ function callLeadOf(call: CallRecord, rep: WeekReport, world: World, used: WeekA
   const heatAfter = bookerOf(world)?.pairs.get(key)?.estHeat ?? null;
   // The guide also uses the lead by itself. Mark the pair whose weekly change it already reports.
   const inLead = call.heatBefore !== null && (ended || heatAfter !== null);
-  const lead = callLead(call, { winner: ran.winner, finish: ran.finish as FinishType | 'no_contest', crowd, heatAfter, ended }, { finish: (f) => CALL_FINISH[f] ?? f });
+  const lead = callLead(call, { winner: ran.winner, finish: ran.finish as FinishType | 'no_contest', crowd, nights, heatAfter, ended }, { finish: (f) => CALL_FINISH[f] ?? f });
   if (game!.demoOpening) {
     // The whole week's movement includes the rest of the show. Never attribute it all to a finish.
     const changes = m.wrestlers.flatMap(id => {
@@ -3201,7 +3202,7 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers, office
   const rep = weekReport(g.world, result, rebuilding ? 'rebuild' : 'live', {
     difficulty: level(), priorNights: id => townNights(id).length, constants: C,
     estimate: (world, key) => bookerOf(world)?.pairs.get(key)?.estHeat,
-  }, turnsNow(g.townBooks, result.summary.towns, result.world.week));
+  }, turnsNow(g.townBooks, result.summary.towns, result.world.week), scorecard() ? Infinity : g.scenario.endWeek);
   if (forecast) rep.forecast = forecast;
   // Keep the writers as they appeared on the desk, before a raise, release or change of market ends a complaint.
   const letters = underpaidGroups(payWriters(rep.week)).map(({ people }) => people.map(({ id, name }) => ({ id, name, raised: used.owner?.raises?.includes(id) === true })));
@@ -5663,14 +5664,15 @@ function weekReviewControls(week: NextAction | null): HTMLElement | null {
   if (week?.act !== 'approve' && week?.act !== 'run') return saturday;
   const cards = weekCardsNow();
   if (!cards || !game?.answers.owner || !game.world.promotion) return saturday;
-  const { rows, summary, staff } = pendingWeek(cards);
+  const { rows, summary, staff, adjustments } = pendingWeek(cards);
   const compact = rows.length > 0 && summary.length > 50 ? `This week: ${rows.length} changes` : summary;
   const fold = rows.length ? h('details', { id: 'week-list' },
     h('summary', { id: 'week-list-summary', 'aria-label': summary }, compact),
     h('div', { class: 'week-lines' },
       compact !== summary ? h('strong', {}, summary) : null,
       rows.map(({ source, text }, i) => h('button', { type: 'button', id: 'week-line-' + i, 'data-source': source.kind,
-        onclick: () => visitWeekLine(source) }, text)), h('p', {}, staff)))
+        onclick: () => visitWeekLine(source) }, text)), h('p', {}, staff),
+      adjustments.map(text => h('p', {}, text))))
     : h('span', { id: 'week-unchanged' }, summary);
   return h('div', { class: 'week-reviews' }, fold, saturday);
 }
@@ -10850,12 +10852,19 @@ function playAheadBox(edit: ReturnType<typeof pendingEdit> = null, build?: { fin
         : h('button', { id: 'play-go', onclick: go((a) => a) }, 'Play ahead')));
 }
 
+function recapTable(rows: Recap['rows']): HTMLElement | null {
+  const amount = { class: 'r num', style: 'white-space: nowrap; padding-inline: 5px' };
+  return rows.length ? h('div', { class: 'scroll' }, h('table', {},
+    h('tr', {}, h('th', {}, 'Week'), h('th', { class: 'r' }, 'Gate'), h('th', { class: 'r' }, 'Net'), h('th', { style: 'white-space: normal' }, 'What happened')),
+    rows.map(x => h('tr', {}, h('td', { style: 'overflow-wrap: normal' }, x.label), h('td', amount, dollars(x.gate)),
+      h('td', amount, `${x.net >= 0 ? '+' : '−'}${dollars(Math.abs(x.net))}`), h('td', { class: 'note', style: 'overflow-wrap: anywhere' }, x.notes.join('; ') || '—'))))) : null;
+}
+
 function recapPanel(r: Recap): HTMLElement {
   return h('section', { class: 'panel recap', id: 'recap', 'aria-label': 'What happened while you played ahead' },
     h('div', { class: 'row section-head', style: 'justify-content: space-between' }, h('h3', {}, r.rows.length ? `Played ${r.rows.length} week${r.rows.length === 1 ? '' : 's'}` : 'Play ahead'),
       h('button', { class: 'ghost', id: 'recap-close', onclick: () => { recap = null; render(); } }, 'Dismiss')),
-    r.rows.length ? h('div', { class: 'scroll' }, h('table', {}, h('tr', {}, h('th', {}, 'Week'), h('th', { class: 'r' }, 'Gate'), h('th', { class: 'r' }, 'Net'), h('th', {}, 'What happened')),
-      r.rows.map((x) => h('tr', {}, h('td', {}, x.label), h('td', { class: 'r num' }, dollars(x.gate)), h('td', { class: 'r num' }, `${x.net >= 0 ? '+' : '−'}${dollars(Math.abs(x.net))}`), h('td', { class: 'note' }, x.notes.join('; ') || '—'))))) : null,
+    recapTable(r.rows),
     h('p', { class: 'note' }, r.stop), beltRecapLine(), recapOffer(r));
 }
 /**
@@ -12992,7 +13001,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
           vacant ? h('p', { class: 'note', id: 'vacant-finish' }, VACANT_FINISH) : null,
           previousFinish(pair),
           finishTable, ((u) => (u ? whyNote('step-finish', u[0], u[1]) : null))(fopts.map((o) => (o.enabled || !o.why ? null : unlock(o.why, 'finish'))).find(Boolean) ?? null),
-          blind() ? h('p', { class: 'note booker-why' }, finWhy) : null,
+          blind() && finWhy ? h('p', { class: 'note booker-why' },
+            b.call ? h('b', {}, planned ? 'Your plan. ' : bookerShort(bookerName()) + '’s call. ') : null, h('span', {}, finWhy)) : null,
           ((f) => (f ? h('p', { class: 'note', id: 'fit-finish' }, `${fitWords(f, name)}, whichever finish you choose, if they both work it together.`) : null))(pairFit(d.view, pair))),
         ((fs) => {
           // The minutes plot above the buttons (spec §5): Easy the narrowed band and its centre, Normal the range, Hard none.
@@ -13304,8 +13314,16 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         guideTo('details', 'finish');
         rememberBout();
         const sl = b.slots[0]!, [x, y] = sl.wrestlers!, loser = sl.plannedWinner === x ? y : x;
-        setDraft('cards', { ...latest(), [which]: applyCall(cardOf(which), sl, C, keepTime()) }, false);
-        game!.called = { week: game!.world.week + 1, which, id: main.id };
+        const before = cardOf(which), kept = keepTime(), card = applyCall(before, sl, C, kept);
+        // The booker fitted these lengths around the call. A later manual edit changes the signature and takes credit.
+        const week = game!.world.week + 1;
+        const fitted = card.matches.slice(0, -1).filter((m, i) => !kept.has(m.id) && m.minutes !== before.matches[i]!.minutes);
+        if (fitted.length) {
+          const filled = game!.filled?.week === week ? game!.filled : { week, bouts: {} };
+          game!.filled = { ...filled, bouts: { ...filled.bouts, ...Object.fromEntries(fitted.map(m => [m.id, bookingSig(m)])) } };
+        }
+        setDraft('cards', { ...latest(), [which]: card }, false);
+        game!.called = { week, which, id: main.id };
         delete builds[which];
         clearBadMinutes(which);
         const how: Record<string, string> = { clean: ', clean', dirty: ' with a dirty finish', dq: ' by DQ' };
@@ -15047,11 +15065,13 @@ function broadcastPanel(d: BroadcastDecision): HTMLElement {
     if (hour && next.second != null && next.second === next.matchId) next.second = patch.matchId !== undefined ? pick.matchId : null;
     setDraft(d.key, next);
   };
+  // This desk affects only the following two weeks. A continuing promotion still has dates next year.
+  const lastAir = !scorecard() && wk >= horizon();
   const ep = tv.episodes.length + 1;
   const when = airNote(airSlot(tv.network?.slot.label, !!game!.world.bids), nightLabel(wk, night?.day ?? firstNight(wk)), town ?? null);
   const pm = ms.find((m) => m.id === d.proposal.matchId);
   const pm2 = d.proposal.second ? ms.find((m) => m.id === d.proposal.second) : undefined;
-  const advice = [pm ? `Put ${nameOf(pm.wrestlers[0])} and ${nameOf(pm.wrestlers[1])} on: keep the main event for the house.` : 'Keep the bouts off the air this week.', pm2 ? `${nameOf(pm2.wrestlers[0])} and ${nameOf(pm2.wrestlers[1])} fill out the hour.` : '', d.proposal.interview ? `Let ${nameOf(d.proposal.interview)} talk.` : ''].filter(Boolean).join(' ');
+  const advice = [pm ? `Put ${nameOf(pm.wrestlers[0])} and ${nameOf(pm.wrestlers[1])} on${lastAir ? '.' : ': keep the main event for the house.'}` : 'Keep the bouts off the air this week.', pm2 ? `${nameOf(pm2.wrestlers[0])} and ${nameOf(pm2.wrestlers[1])} fill out the hour.` : '', d.proposal.interview ? `Let ${nameOf(d.proposal.interview)} talk.` : ''].filter(Boolean).join(' ');
   const voices = Object.keys(d.talk).sort((a, b) => d.talk[b]! - d.talk[a]! || (nameOf(a) < nameOf(b) ? -1 : 1));
   const mineNow = pick.matchId !== d.proposal.matchId || pick.interview !== d.proposal.interview || (pick.second ?? null) !== (d.proposal.second ?? null);
   const air = () => answer((a) => ({ ...a, broadcast: pick }));
@@ -15078,7 +15098,9 @@ function broadcastPanel(d: BroadcastDecision): HTMLElement {
     const loss = m && risk(m);
     return loss ? h('strong', { class: 'bc-risk' }, loss) : null;
   };
-  const effect = (m: MatchBooking) => h('span', { class: 'bc-effect' }, airedFinish(m.finish), warning(m));
+  const finalEffect = (m: MatchBooking) => settlesOnAir(m)
+    ? 'The stars and a decisive finish both add to the audience.' : 'The bout’s stars count toward tonight’s audience.';
+  const effect = (m: MatchBooking) => h('span', { class: 'bc-effect' }, lastAir ? finalEffect(m) : airedFinish(m.finish), warning(m));
   const counterWeek = target !== null;
   const outlookOf = (p: BroadcastPick) => { const o = audienceOutlook(d, p); return counterWeek && o && !blind() ? `Audience about ${audienceReach(o, COUNTER_BAR)}` : outlookText(o); };
   const planNow = planPick(d);
@@ -15095,6 +15117,7 @@ function broadcastPanel(d: BroadcastDecision): HTMLElement {
   const headliner = (m: MatchBooking) => !!sept && sept.gap > 0 && sept.feuds.some((f) => samePairs([f.a, f.b], m.wrestlers));
   const helps = (p: BroadcastPick): string => {
     const m = ms.find((x) => x.id === (p.matchId ?? p.second));
+    if (lastAir) return m ? finalEffect(m) : offAir;
     const parts: string[] = [];
     if (!m) parts.push(offAir);
     else if (settlesOnAir(m) && headliner(m)) parts.push(`Settles a likely headliner of September's big show before it: the station's towns pay less to see ${nameOf(m.wrestlers[0])} and ${nameOf(m.wrestlers[1])} again`);
@@ -15111,7 +15134,8 @@ function broadcastPanel(d: BroadcastDecision): HTMLElement {
   const result = best(others.filter(settlesOnAir)), tease = best(others.filter((m) => !settlesOnAir(m)));
   const alt = pm && settlesOnAir(pm) ? tease ?? result : result ?? tease;
   // Each choice named by what it does (TEXT-PLAN §4): settles a pairing, keeps the rematch open, or an interview only.
-  const titleOf = (m?: MatchBooking) => choiceTitle(m ? m.finish as Finish : null, pick);
+  const titleOf = (m?: MatchBooking) => lastAir && m ? Cap(slotWord(m))
+    : choiceTitle(m ? m.finish as Finish : null, pick);
   // The owner's flagged bout leads, marked his, with the booker's pick beside it (answered: preselect it on the desk).
   const flagged = tvFlagged(d), yours = flagged && flagged.id !== d.proposal.matchId ? flagged : undefined;
   const options: Array<{ key: string; matchId: string | null; title: string; mark: string | null }> = [];
@@ -15136,7 +15160,7 @@ function broadcastPanel(d: BroadcastDecision): HTMLElement {
   const speakers = () => h('fieldset', { class: 'stack', id: 'broadcast-speakers' }, h('legend', { class: 'label' }, 'Who talks'),
     cands.map((id) => {
       const bout = ms.find((m) => m.wrestlers.includes(id)), opp = bout ? (bout.wrestlers[0] === id ? bout.wrestlers[1] : bout.wrestlers[0]) : null;
-      const facts = [blind() ? null : `+${(AUDIENCE.talk * (d.talk[id] ?? 0)).toFixed(1)} audience`, presFact(id), bout && opp ? `sells the ${slotWord(bout)} with ${nameOf(opp)}` : null, knownIn(id), spokeLast(id) ? `spoke last week (−${AUDIENCE.rerunVoice} for the repeat)` : null].filter(Boolean).join(' · ');
+      const facts = [blind() ? null : `+${(AUDIENCE.talk * (d.talk[id] ?? 0)).toFixed(1)} audience`, presFact(id), !lastAir && bout && opp ? `sells the ${slotWord(bout)} with ${nameOf(opp)}` : null, knownIn(id), spokeLast(id) ? `spoke last week (−${AUDIENCE.rerunVoice} for the repeat)` : null].filter(Boolean).join(' · ');
       return h('label', { class: 'bc-row', for: `bc-speaker-${id}` },
         h('input', { type: 'radio', name: 'bc-speaker', id: `bc-speaker-${id}`, checked: pick.interview === id, onchange: () => set({ interview: id }) }),
         h('span', {}, h('span', { class: 'bc-what' }, h('b', {}, nameOf(id)), h('span', { class: 'bc-meta' }, ` · ${talkWords(d.talk[id] ?? 0)}`), id === d.proposal.interview ? [' ', h('span', { class: 'badge' }, 'Booker\'s pick')] : null, planBadge(planRow?.pick.interview === id, 'bc-plan-speaker-badge')),
@@ -15161,7 +15185,8 @@ function broadcastPanel(d: BroadcastDecision): HTMLElement {
       target ? h('p', { id: 'broadcast-target' }, target) : null),
     septemberLeadUp(tv, wk),
     // How television works, open until the first episode has aired, folded after (TEXT-PLAN §4).
-    h('details', { class: easy ? 'bc-stakes' : 'note', id: 'broadcast-stakes', open: !tv.episodes.length && !game!.reports.some((r) => r.tv?.episode) },
+    lastAir ? h('p', { id: 'broadcast-stakes', class: 'note' }, `The station reaches ${reached.join(', ')}. The bout and the speaker decide tonight’s audience. The fee stays the same.`)
+      : h('details', { class: easy ? 'bc-stakes' : 'note', id: 'broadcast-stakes', open: !tv.episodes.length && !game!.reports.some((r) => r.tv?.episode) },
       h('summary', {}, 'How TV affects the gate'),
       h('p', {}, `The station reaches ${reached.join(', ')}. A good broadcast draws a bigger audience and makes the wrestlers on it known there, which sells tickets.`),
       homeReach ? h('p', {}, classicRules(homeReach)) : null,
@@ -15498,8 +15523,7 @@ function weekReview(r: WeekReport, recapNow: Recap | null = null, opts: { headli
     recapNow ? h('div', { class: 'recap-line', id: 'recap' }, h('span', {}, `Played ${recapNow.rows.length} week${recapNow.rows.length === 1 ? '' : 's'} ahead. `, h('span', { class: 'note' }, recapNow.stop)), ' ',
       h('button', { class: 'link', id: 'recap-close', onclick: () => { recap = null; render(); } }, 'Dismiss'), beltRecapLine(), recapOffer(recapNow)) : null,
     h('details', { class: 'week-details', id: 'week-details' }, h('summary', {}, 'The week\'s numbers'),
-    recapNow && recapNow.rows.length ? h('div', { class: 'scroll' }, h('table', {}, h('tr', {}, h('th', {}, 'Week'), h('th', { class: 'r' }, 'Gate'), h('th', { class: 'r' }, 'Net'), h('th', {}, 'What happened')),
-      recapNow.rows.map((x) => h('tr', {}, h('td', {}, x.label), h('td', { class: 'r num' }, dollars(x.gate)), h('td', { class: 'r num' }, `${x.net >= 0 ? '+' : '−'}${dollars(Math.abs(x.net))}`), h('td', { class: 'note' }, x.notes.join('; ') || '—'))))) : null,
+    recapNow ? recapTable(recapNow.rows) : null,
     h('div', { class: 'strip' },
       h('div', { class: 'stat' }, h('span', { class: 'label', id: 'review-title' }, 'Week in review'), h('b', {}, weekLabel(r.week, false))),
       h('div', { class: 'stat' }, h('span', { class: 'label' }, ic('trend'), 'Net'), h('b', { class: net >= 0 ? 'good' : 'bad' }, signedDollars(net))),

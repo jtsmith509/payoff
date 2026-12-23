@@ -1837,6 +1837,21 @@ The wall shows ten tiles and a button for the rest. Best rating and Most heat or
 
 Related: the owner also wants to see whether the broadcast offers' cards can be used elsewhere (135).
 
+### 156. Six things the last two playtests found (raised 2026-12-23)
+
+**Status:** fixed on [Q85](queue/reports/Q85.md) for review in Version 331 (I464).
+
+From [the first hour, by three newcomers](queue/reports/Q81.md) and [the Version 325 playtest](queue/reports/play-325.md).
+
+- **Different towns compared.** The paper sets a forecast for four towns against the crowd in all five, so the first trip to Port Quinlan looks like double the forecast.
+- **A draw chosen, a win described.** The booker's proposal stays under the choices without his name on it.
+- **One finish, "4 of your bouts".** The booker's own changes to lengths are counted as the player's.
+- **A last broadcast that can't sell anything** still offers to, in the older Wrestling on Channel 6.
+- **A minus on its own line.** At 320 px a loss in the Play ahead recap reads as a gain.
+- **Back in week 51** of a story that ends in week 38.
+
+**Kept for other items:** why a main event with a best guess of 4★ came in below the low end of 3★, and how many seats the promotion money bought (130); five of seven broadcasts between the same two (133, where the new offers should help).
+
 ## Long term
 
 Bigger directions for later: other eras and territories (the 1960s, Japan, the prequel), new systems still at the idea or design stage, expansions, and work the owner has parked or deferred. An item moves to Short term when the owner picks it up.

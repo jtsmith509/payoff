@@ -15,7 +15,7 @@ export interface CallRecord {
   winner: string | null;
   finish: FinishType;
   /** The card's crowd a night, as forecast (the loop on Easy and Normal); null when there's no figure to compare. */
-  crowd: { lo: number; hi: number } | null;
+  crowd: { lo: number; hi: number; /** Town IDs, absent from older calls. */ towns?: string[] } | null;
   /** The pair's heat going in, as the Feuds view reads it; null when not known. */
   heatBefore: number | null;
   level: 'easy' | 'normal' | 'hard';
@@ -26,11 +26,28 @@ export interface CallOutcome {
   winner: string | null;
   finish: FinishType | 'no_contest';
   crowd: number | null;
+  nights?: readonly { townId?: string; town: string; attendance: number }[];
   heatAfter: number | null;
   ended: boolean;
 }
 
 const n = (x: number) => Math.round(x).toLocaleString('en-US');
+
+function crowdLine(r: CallRecord, crowd: number, nights: CallOutcome['nights']): string {
+  if (!r.crowd) return `They drew ${n(crowd)} ${r.which === 'big' ? 'on Saturday' : 'a night'}.`;
+  const { lo, hi, towns } = r.crowd;
+  const forecast = `Forecast ${n(lo)}–${n(hi)} a night`;
+  // Earlier papers have no coverage list. Keep their original comparison on replay.
+  if (Array.isArray(towns) && towns.length && nights?.length && nights.every(x => x.townId)) {
+    const covered = nights.filter(x => towns.includes(x.townId!));
+    if (covered.length && covered.length < nights.length) {
+      const mean = covered.reduce((sum, x) => sum + x.attendance, 0) / covered.length;
+      const other = nights.filter(x => !towns.includes(x.townId!)).map(x => `${x.town} drew ${n(x.attendance)}.`);
+      return `${forecast} in ${towns.length} town${towns.length === 1 ? '' : 's'}. They drew ${n(mean)} a night. ${other.join(' ')}`;
+    }
+  }
+  return `${forecast}; they drew ${n(crowd)}.`;
+}
 
 /** The lead's lines, in order. */
 export function callLead(r: CallRecord, o: CallOutcome, words: { finish: (f: FinishType) => string }): string[] {
@@ -43,7 +60,7 @@ export function callLead(r: CallRecord, o: CallOutcome, words: { finish: (f: Fin
     : same ? `${o.winner} won.` : `${o.winner} won instead.`;
   out.push(`${called} ${result}`);
   if (r.level !== 'hard' && o.crowd !== null) {
-    out.push(r.crowd ? `Forecast ${n(r.crowd.lo)}–${n(r.crowd.hi)} a night; they drew ${n(o.crowd)}.` : `They drew ${n(o.crowd)} ${r.which === 'big' ? 'on Saturday' : 'a night'}.`);
+    out.push(crowdLine(r, o.crowd, o.nights));
   }
   if (r.heatBefore !== null) {
     if (o.ended) out.push('Their feud is over.');

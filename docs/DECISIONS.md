@@ -6435,3 +6435,13 @@ A station review with no counting shows is an early look. In the deciding week t
 - *Count.* The same twenty careers now have drawings in both views of all 1,920 finishes, up from 1,804. The additions are 71 decisions, 23 called off and 22 belts. The ten new files take 871,614 bytes beside a 2,897,195-byte page on release-next at `7bcb2a23`.
 
 *Checks.* `ringside-poses` covers all nine pairings, placement, colours and files. `finish-load` checks a late giant across visits. Browser 1250–1253 check both views in motion and held at 320 px, including two giants, a mask, the cage and a missing layer. Browser 1070–1075 still cover the earlier builds, a late official and the named championship.
+
+**I464 (2026-12-23). Six corrections from the first hour and Channel 6 (Version 331, Q85, backlog 156).** Page only. No change to the engine, attendance, bookings, prices, broadcast results or return dates.
+
+- The call records the town IDs in the road forecast. The Courier averages the matching houses before rounding, then gives each other town its own attendance. A call saved without those IDs keeps the old sentence. Champion still gives no counts.
+- On Champion the proposal under the finish choices names the booker or the plan. When a call changes lengths underneath, keep those bookings with the booker. This week lists the adjusted lengths after the booker’s name. A later edit by the player counts as a choice.
+- On the last broadcast of a fixed story the older desk describes the audience and fee. There is no later paid date. A continuing promotion can still sell tickets across New Year.
+- Both Play ahead recaps share one table. The date and heading can wrap. Each signed amount stays together.
+- If Loser leaves town runs past the last week of a story, the paper and its copy in the Books say the wrestler is out for the rest of the season. A return in the last week still has a date.
+
+*Checks.* Unit tests in `call-lead`, `week-list` and `report`. Browser 1340–1343 cover two forecasts, one call with three adjustments, switching finishes and calling again, the last broadcast and the 320 px recap. Check 880 still compares the quoted finish with the marked proposal, excluding the new attribution.
