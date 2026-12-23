@@ -1,6 +1,6 @@
 # Q6 · Can a good early match steal the show?
 
-**Lane** Study · **Branch** `queue/q6-early-match` · No version number
+**Lane** Test · **Branch** `queue/q6-early-match` · No version number
 
 ## Why
 

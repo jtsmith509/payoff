@@ -1,6 +1,6 @@
 # Q7 · How different are two wrestlers?
 
-**Lane** Study · **Branch** `queue/q7-character-distance` · No version number
+**Lane** Test · **Branch** `queue/q7-character-distance` · No version number
 
 ## Why
 
