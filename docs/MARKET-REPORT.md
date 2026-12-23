@@ -1,3 +1,39 @@
+**Q71 · Both samples miss the 15% limit.** Seeds 1–40 added 15.88% (0.88 percentage points over) and 201–240 added 17.88% (2.88 points over).
+
+## After the faster weeks in Version 321
+
+| Seeds | Original ms per week | Original change | Repeat ms per week | Repeat change | Repeat range | Extra opening time, original → repeat |
+|---|---:|---:|---:|---:|---:|---:|
+| 1–40 | 18.916 → 22.503 | +18.96% | 2.4169 → 2.8005 | +15.88% | +15.25% to +18.94% | 244.4 → 46.6 ms |
+| 201–240 | 21.385 → 24.768 | +15.82% | 2.4364 → 2.8719 | +17.88% | +14.79% to +19.14% | 277.5 → 46.5 ms |
+
+Each arrow for a week goes from the earlier market to the living market in the same build. Each week pair comes from the pass with the middle percentage. Both markets were under 30 ms in every repeat, so the 15% allowance applies. Holding the older market fixed, the living week would need to lose about 0.021 ms and 0.070 ms respectively on those passes. Opening time stays inside the extra 400 ms allowed.
+
+I ran the three timing passes printed below unchanged on `release-next` at `ae9d78f0` with Node 22.23.5 on the shared arm64 Mac. Both modes warmed on 77, then alternated within each seed over 104 weeks. Each pass had its own process. The original timing used a gate scale of 2.865 and the current one uses 2.7. Load on the Mac also varies. Compare the percentages within each trial. The difference in absolute times across trials cannot tell us how much Q62 saved.
+
+| Pass | 1–40 ms | Change | Extra opening | 201–240 ms | Change | Extra opening |
+|---|---:|---:|---:|---:|---:|---:|
+| 1 | 2.2220 → 2.6428 | +18.94% | 45.36 ms | 2.2384 → 2.6669 | +19.14% | 46.47 ms |
+| 2, reversed | 2.4169 → 2.8005 | +15.88% | 46.56 ms | 2.4364 → 2.8719 | +17.88% | 46.48 ms |
+| 3 | 2.4564 → 2.8311 | +15.25% | 48.49 ms | 2.5324 → 2.9069 | +14.79% | 48.92 ms |
+| 4, reversed, extra | 2.4614 → 2.8587 | +16.14% | 47.93 ms | 2.4356 → 2.9139 | +19.64% | 49.65 ms |
+| 5, extra | 2.3521 → 2.8268 | +20.18% | 48.21 ms | 2.3819 → 2.7931 | +17.26% | 48.18 ms |
+
+The first three passes span 3.68 and 4.35 percentage points. Only one of those six results passed, by 0.21 points. I repeated the loop with pass numbers 4 and 5 to check the borderline result. Both extra passes missed on both samples. Across all five the middle changes were +16.14% and +17.88%. Each of the 160 seed and mode pairs produced the same final world hash five times.
+
+At 4× slowdown [eight weeks in the browser](WEEK-TIME-REPORT.md#q71--two-shipped-markets-in-the-browser) took 46 ms less than when the market shipped. One ordinary week took about 9 ms longer. The engine took less time on both actions.
+
+### What to try next
+
+I sampled the stacks inside `tick` with the Node inspector at a requested 100 μs interval. After 26 warm weeks per mode on seed 77, I alternated the modes for seeds 1–10 and 201–210, 104 uninterrupted ticks each from the same harness openings. This separate run had 40,122 older-market and 47,807 living-market samples under `tick`. To put shares in milliseconds I used the first sample’s 2.4169 and 2.8005 ms times. Two large pieces of extra work can change without changing what the player gets.
+
+1. **Catching up people working elsewhere.** Of 2,607 living samples in `marketWeek`, 1,843 were inside `timeAway` and 1,461 of those were in `fastForwardVeteran`. The older market has no such calls. About 0.108 ms per week goes on catch-up. Every missed week creates the same list of opponents and sets up a one-week grade calculation again. Reuse the fixed inputs and carry the grades through the loop. Keep every age, grade change, draw and retirement check in order. Trimming a quarter of the catch-up cost would save **about 0.027 ms per week**.
+2. **Going through old scouting records.** Direct calls from `tick` to the estimate book constructor, `observe` and `snapshot` rose from 1,175 to 2,719 inclusive samples, about 0.071 to 0.159 ms. Keep the records of people who can return. Index by target so an appearance only touches the affected entries, and reuse unchanged frozen entries in sorted order. Removing a third of the extra work would save **about 0.030 ms per week**. Just combining two snapshot passes was inconclusive in Q56.
+
+Those are estimates to test. Samples in the body of `tick` mix many jobs and the two markets produce different cards. Neither proposal was built. Check every weekly world and a reload before trusting any speedup. Even both estimates together would fall short on the fresh sample.
+
+## Original release checks
+
 | Release limit | Seeds 1–40 (1–20 over eight years) | Fresh seeds 201–240 (201–220 over eight years) |
 |---|---|---|
 | Median list after week 17, 8–14 | 13 | 13 |
@@ -15,11 +51,11 @@
 | Week 104 save, growth ≤130,000 bytes | 612,595 → 556,914, max +52,073 B | 609,880 → 564,825, max +27,163 B |
 | Page under 3 MiB | 3,040,752 bytes | 3,040,752 bytes |
 
-## Hold the living market for review
+### Original recommendation before shipment
 
 The release owner set `SCALE` to 2.7 and reran every limit except timing at that setting. The list, the gate lift, the top draw, first-year profit and closures now pass in both samples. The weekly slowdown is the one miss, 3.4 to 3.6 thousandths of a second a week. Keep the rules off until the game's owner has seen these results.
 
-The timing, page and full-save rows above were measured at 2.865 on the build Mac and not repeated. The setting changes how many tickets a match sells, not how much work a week takes or what a save holds. At 2.7 the largest growth in the world part of any save was 19,808 bytes.
+The original timing, page and full-save rows above were measured at 2.865 on the build Mac. The setting changes how many tickets a match sells, not how much work a week takes or what a save holds. At 2.7 the largest growth in the world part of any save was 19,808 bytes.
 
 The arrows compare the current career with the living market, except for the row comparing years. Each two-year run used the same draft, office picks, trade terms, economy 2, latest night and rotation rules and default office decisions. A list is the one the owner could sign from, before this week's decisions. Count an empty list as zero Star Power. A folded world contributes only the weeks it played.
 

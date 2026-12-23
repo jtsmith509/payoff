@@ -12,13 +12,14 @@ Each lane works from the top.
 
 | Job | Lane | Branch | Version · decision · browser checks |
 |---|---|---|---|
-| [Q76 · Three small gaps around the broadcast](Q76-broadcast-gaps.md) | Build | `queue/q76-broadcast-gaps` | 328 · I461 · 1310–1319 |
+| [Q79 · Quicker weeks, second pass](Q79-quicker-weeks-2.md) | Build | `queue/q79-quicker-weeks-2` | 329 · I462 · 1320–1329 |
+| [Q80 · Then and now, in the Books and on a feud](Q80-then-and-now-in-the-books.md) | Build | `queue/q80-then-and-now-in-the-books` | 330 · I463 · 1330–1339 |
+| [Q78 · The same tests on a Mac](Q78-same-tests-on-a-mac.md) | Build | `queue/q78-same-tests-on-a-mac` | None |
 | [Q72 · Split the page file, part 5 (waits for Version 306)](Q72-split-page-5.md) | Build | `queue/q72-split-page-5` | 326 · I459 · 1290–1299 |
-| [Q70 · Play the broadcast before it ships](Q70-play-the-broadcast.md) | Test | `queue/q70-play-the-broadcast` | None |
-| [Q69 · Prove the paper again](Q69-prove-it-again.md) | Test | `queue/q69-prove-it-again` | None |
-| [Q74 · Ten tests that fail on a Mac](Q74-ten-mac-failures.md) | Test | `queue/q74-ten-mac-failures` | None |
-| [Q71 · Is the living market fast enough?](Q71-market-speed-check.md) | Test | `queue/q71-market-speed-check` | None |
-| [Q77 · The road, drawn](Q77-illustrated-route.md) | Art | `queue/q77-illustrated-route` | None |
+| [Q81 · The first hour, by somebody new](Q81-first-hour.md) | Test | `queue/q81-first-hour` | None |
+| [Q82 · When nobody's counting](Q82-when-nobodys-counting.md) | Test | `queue/q82-when-nobodys-counting` | None |
+| [Q83 · Meet the promotion](Q83-meet-the-promotion.md) | Art | `queue/q83-meet-the-promotion` | None |
+| [Q84 · Inside the five halls](Q84-inside-the-halls.md) | Art | `queue/q84-inside-the-halls` | None |
 
 **Standing job, Test lane.** With nothing else free, play the newest release once in the way [Q5](Q5-play-careers.md) describes, on the branch `queue/play-NNN` (NNN is the version). Skip it if that branch exists. The other lanes have no standing job.
 

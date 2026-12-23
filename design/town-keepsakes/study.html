@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Five nights with Dad · A Tidewater scrapbook</title>
+<style>
+@font-face{font-family:Block;src:url(../../packages/web/node_modules/@fontsource/big-shoulders-display/files/big-shoulders-display-latin-800-normal.woff2)}
+@font-face{font-family:Office;src:url(../../packages/web/node_modules/@fontsource/courier-prime/files/courier-prime-latin-700-normal.woff2)}
+@font-face{font-family:Pen;src:url(../../packages/web/node_modules/@fontsource/reenie-beanie/files/reenie-beanie-latin-400-normal.woff2)}
+@font-face{font-family:News;src:url(../../packages/web/node_modules/@fontsource/old-standard-tt/files/old-standard-tt-latin-700-normal.woff2)}
+@font-face{font-family:Sans;src:url(../../packages/web/node_modules/@fontsource/jost/files/jost-latin-600-normal.woff2)}
+*{box-sizing:border-box}
+body{margin:0;background:#26342e;color:#efe6d2;font:18px Sans,sans-serif}
+main{max-width:1280px;margin:auto}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 3%;flex-wrap:wrap}
+h1{margin:0;font:26px News,Georgia,serif}
+button{min-height:44px;min-width:44px;font:inherit;color:inherit;cursor:pointer;background:transparent;border:1px solid #a3a486;padding:.25em .68em}
+button[aria-pressed=true]{background:#efe6d2;color:#27382e}
+nav{display:flex;gap:8px;flex-wrap:wrap}
+#individual{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:30px;align-items:start;padding:26px 0}
+#individual figure{width:min(100%,320px);margin:auto;align-self:start}
+figcaption{margin:12px 0;font-size:17px;line-height:1.4}
+.piece{width:100%;container-type:inline-size;position:relative;margin:0;isolation:isolate}
+.piece img{width:100%;display:block}
+.field{position:absolute;display:flex;align-items:center;justify-content:center;color:#15243c;white-space:nowrap;font-family:Office,"Courier New",monospace;line-height:1;mix-blend-mode:multiply}
+.field span{display:block;flex:none}
+.pen{font-family:Pen,cursive;color:#123f72;-webkit-text-stroke:.12cqw}
+.block{font-family:Block,Impact,sans-serif}
+.news{font-family:News,Georgia,serif}
+.red{color:#ac2018}
+.green{color:#064631}
+.sans{font-family:Sans,sans-serif}
+.marked .field{outline:1.5px dashed #092c31;outline-offset:-1px;background:#75f2dfac;mix-blend-mode:normal;font:clamp(9px,4cqw,15px) Sans,sans-serif;color:#073236}
+.album{container-type:inline-size;position:relative;color:#152943;isolation:isolate;margin:auto}
+.leaf{position:relative;background:url(proofs/stock.webp) 0 0/100% 100%;height:66.67cqw;overflow:hidden}
+.heading,.entry,.final,.year,.folio{position:absolute}
+.heading,.final,.entry{font-family:Pen,cursive}
+.heading{left:9%;top:4%;font-size:5.8cqw;line-height:1;transform:rotate(-2deg);-webkit-text-stroke:.095cqw}
+.year{top:6%;right:5%;font:1.45cqw Office,monospace;letter-spacing:.07em;color:#843525;transform:rotate(2deg);border:double .32cqw;padding:.29em .65em .1em}
+.date-line{position:absolute;width:87%;left:8.5%;top:14.6%;border-top:.1cqw solid #3e3f4166}
+.entry{width:21%;font-size:2.13cqw;line-height:.94;-webkit-text-stroke:.036cqw;text-align:center}
+.entry .piece{box-shadow:.05cqw .2cqw .29cqw #1a151247,.22cqw .37cqw .8cqw #1a151229}
+.entry .piece:before,.entry .piece:after{content:"";position:absolute;z-index:2;background:linear-gradient(45deg,#665948,#25251f);width:8%;aspect-ratio:1;clip-path:polygon(0 0,100% 0,0 100%);top:-.4%;left:-.6%}
+.entry .piece:after{top:auto;left:auto;bottom:-.4%;right:-.6%;transform:rotate(180deg)}
+.entry.tape .piece:after{display:none}
+.entry.tape .piece:before{width:30%;height:7.5%;top:-3.6%;left:36%;transform:rotate(-4deg);background:#d5be8094;box-shadow:0 1px 1px #71694c3d;clip-path:polygon(0 0,100% 0,98% 12%,100% 35%,98% 55%,100% 80%,98% 100%,0 100%,1% 76%,0 49%,1% 24%)}
+.note{padding:.75cqw 0 0;transform:rotate(-1deg)}
+.e0{left:8.9%;top:19%;transform:rotate(-2.3deg)}
+.e1{left:9.5%;top:53%;width:20%;transform:rotate(2.5deg)}
+.e2{left:31.2%;top:18.3%;width:20%;transform:rotate(1deg)}
+.e3{left:53.7%;top:19.3%;transform:rotate(-1.7deg)}
+.e4{left:53.9%;top:55%;transform:rotate(-3deg)}
+.e5{left:76.2%;top:18.7%;width:19.4%;transform:rotate(1.7deg)}
+.final{left:10%;bottom:5.5%;font-size:3.55cqw;line-height:1;transform:rotate(-1.3deg);color:#223748;-webkit-text-stroke:.055cqw}
+.final em{white-space:nowrap;font-style:normal;border-bottom:.16cqw solid #7a402e}
+.folio{right:5.2%;bottom:6%;font:1.7cqw News,Georgia,serif;color:#614931}
+.last .e0{transform:rotate(2deg);top:20.2%}
+.last .e1{transform:rotate(-3deg);left:8.8%;width:21%}
+.last .e2{transform:rotate(-2deg);top:19.5%}
+.last .e3{transform:rotate(2.8deg)}
+.last .e4{transform:rotate(1.7deg)}
+.last .e5{transform:rotate(-1deg)}
+.last .stub{filter:sepia(.23) saturate(.76)}
+.phone{display:none}
+@container (max-width:700px){
+ .phone{display:block}
+ .leaf{background-image:url(proofs/portrait.webp);height:200cqw}
+ .heading{font-size:8.3cqw;top:5.2%;left:9.6%;-webkit-text-stroke:.17cqw}
+ .year{font-size:2.64cqw;top:1.9%;right:6%;padding:.27em .4em .1em;border-width:.65cqw}
+ .date-line{top:9.9%;left:9%;width:85%}
+ .entry{font-size:4.5cqw;-webkit-text-stroke:.08cqw}
+ .entry .piece{box-shadow:.18cqw .43cqw .59cqw #1a151257,.33cqw .68cqw 1.25cqw #1a151229}
+ .note{padding:1.2cqw 0 0}
+ .e0,.last .e0{left:9.6%;width:40.4%;top:13%}
+ .e1,.last .e1{left:10%;width:40%;top:32%}
+ .e2,.last .e2{left:54%;width:39%;top:13%}
+ .e3,.last .e3{left:54%;width:39%;top:51.5%}
+ .e4,.last .e4{left:53.7%;width:40.2%;top:70.95%}
+ .e5,.last .e5{left:10%;width:39.5%;top:51%}
+ .final{font-size:5.6cqw;bottom:3.3%;left:10%;width:77%;line-height:.98;-webkit-text-stroke:.095cqw}
+ .folio{font-size:3cqw;right:6%;bottom:4%}
+}
+</style>
+<main>
+<header><h1>Tidewater scrapbook</h1>
+<nav aria-label="Years and printing plates">
+<button data-view="early" aria-pressed="true">1952</button><button data-view="last">1959</button>
+<button data-view="filled">Filled</button><button data-view="blank">Blank</button><button data-view="marked">Fields</button>
+</nav></header>
+<div id="study"></div>
+</main>
+<script>
+// Each rectangle is x, y, width and height in original master pixels.
+const paper = [
+  ['millbrook-ticket', 'Millbrook Armory ticket stub', [
+    ['Date', 66,795,650,153, '9.4', '', 'FEB 5 1952'],
+    ['Price', 762,795,332,153, '9.4', 'red', '$1.50'],
+    ['Seat', 1130,795,292,153, '9.4', '', 'B-14']
+  ]],
+  ['millbrook-window', 'Millbrook window card', [
+    ['Day and date',56,1000,912,88,'7.9','sans red','TUESDAY • FEB. 5, 1952'],
+    ['Main event',55,1100,914,181,'14.3','block','BILL STROUD  vs  JAKE SLADE'],
+    ['Bell and admission',54,1301,916,95,'7.8','','8:30 P.M.  •  $1.50']
+  ]],
+  ['millbrook-program', 'Ringside program cover', [
+    ['Main event',66,1240,917,120,'8.9','news','Bill Stroud vs Jake Slade','Jake Slade vs Bill Stroud'],
+    ['Date and bell',68,1370,913,91,'6.7','','FEB. 5, 1952  •  8:30 P.M.','DEC. 15, 1959  •  8:30 P.M.']
+  ]],
+  ['port-quinlan-postcard', 'Port Quinlan postcard', [
+    ['Date and result',50,828,1432,162,'8.7','pen','Feb. 4, 1952 — Stroud pinned Slade.','Dec. 14, 1959 — Slade won in nine.']
+  ]],
+  ['fairview-pass', 'Fairview Sunday skate pass', [
+    ['Sunday and time',58,744,1420,160,'7.5','green','FEB. 10, 1952  •  2 P.M.','DEC. 20, 1959  •  2 P.M.']
+  ]],
+  ['cedar-falls-scorecard', 'The barber’s scorecard', [
+    ['Night',55,856,914,114,'7.3','','THURS. FEB. 7, 1952','THURS. DEC. 17, 1959'],
+    ['Opener',55,998,914,109,'9.6','pen','Logan beat Pruitt in 6','Pruitt won on a foul'],
+    ['Second bout',55,1137,914,114,'9.6','pen','Radford won in 12','Logan pinned Radford'],
+    ['Main event',55,1277,914,114,'9.6','pen','Slade beat Stroud in 18','Stroud and Slade drew']
+  ]],
+  ['lone-pine-supper', 'Lone Pine supper coupon', [
+    ['Friday',753,599,751,126,'7.5','green','FEB. 8, 1952','DEC. 18, 1959'],
+    ['Table',782,755,704,156,'9.1','green block','TABLE  4','TABLE  7']
+  ]]
+];
+const book = {
+  early: {
+    title:'Five nights with Dad', year:'FEBRUARY 1952', folio:'1',
+    line:'Dad bought the tickets.<br class="phone"> I paid for <em>the pie.</em>',
+    entries:[
+      [3,'Monday on the pier.'],
+      [0,'Dad had B-15.'],
+      [1,'Slade got even<br>on Tuesday.'],
+      [4,'A draw under the<br>tin roof.'],
+      [6,'Stroud in two falls.<br>Apple, still warm.'],
+      [5,'I kept score<br>on my knee.']
+    ]
+  },
+  last: {
+    title:'Back in row B', year:'DECEMBER 1959', folio:'84',
+    line:'This time I bought <em>both seats.</em><br class="phone"> Dad brought the pie.',
+    entries:[
+      [0,'My first stub.'],
+      [3,'Same tug at the pier.'],
+      [2,'Stroud in fourteen.<br>Dad called it in ten.'],
+      [6,'They kept a slice<br>for the referee.'],
+      [4,'Slade took the fall.<br>We kept the pass.'],
+      [5,'Dad took the pencil<br>for the last bout.']
+    ]
+  }
+};
+function piece(index,mode,late=false) {
+  const [name,description,boxes]=paper[index];
+  const [w,h]=[1,2,5].includes(index)?[1024,1536]:[1536,1024];
+  const fields=mode==='blank'?'':boxes.map(([label,x,y,width,height,size,font,first,last])=>{
+    const marked=mode==='marked';
+    const bounds='left:'+100*x/w+'%;top:'+100*y/h+'%;width:'+100*width/w+'%;height:'+100*height/h+'%;';
+    const text=marked?label:late&&last?last:first;
+    return '<div class="field '+font+'" style="'+bounds+(marked?'':'font-size:'+size+'cqw')+'"><span>'+text+'</span></div>';
+  }).join('');
+  return '<div class="piece '+mode+'"><img width="'+w+'" style="height:auto" src="masters/'+name+'.webp" alt="'+description+'">'+fields+'</div>';
+}
+function album(view) {
+  const page=book[view];
+  const bits=page.entries.map(([i,note],n)=>
+    '<div class="entry e'+n+([1,3].includes(n)||i===6?' tape':'')+(i===0?' stub':'')+'">'+piece(i,'filled',view==='last')+'<div class="note">'+note+'</div></div>').join('');
+  return '<article class="album '+view+'"><div class="leaf"><div class="heading">'+page.title+'</div><div class="year">'+page.year+
+    '</div><div class="date-line"></div>'+bits+'<div class="final">'+page.line+'</div><div class="folio">'+page.folio+'</div></div></article>';
+}
+function fitType() {
+  for(const field of document.querySelectorAll('.field')) {
+    const span=field.firstElementChild;
+    const ratio=Math.min(1,.98*field.clientWidth/span.offsetWidth,.99*field.clientHeight/span.offsetHeight);
+    span.style.transform='scale('+ratio+')';
+  }
+}
+async function show(view) {
+  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',String(view===b.dataset.view)));
+  document.querySelector('#study').innerHTML=book[view]?album(view):'<section id="individual">'+paper.map(([name,description],i)=>
+    '<figure id="'+name+'">'+piece(i,view)+'<figcaption>'+description+'</figcaption></figure>').join('')+'</section>';
+  await Promise.all(Array.from(document.images,img=>img.decode()));
+  await document.fonts.ready;
+  fitType();
+}
+document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>show(b.dataset.view)));
+new ResizeObserver(fitType).observe(document.querySelector('#study'));
+show('early');
+</script>
+</html>
