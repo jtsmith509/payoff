@@ -6002,6 +6002,12 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 
 *Checks.* Browser 1010 types and clears a length overrun at three phone widths. Tests in biography, broadcast-copy, premise, call-lead and courier cover the other five findings. The two older single-hall Courier tests now supply an ID only for the hall being tested so they still exercise reprints and the checks on last week's result.
 
+**I430 (2026-12-23). A draft that travels between browsers (Version 297, Q26).** The check changes. Recipe 4, its random draws, money and results stay the same. No simulation version change.
+
+- New ordinary drafts write a 5- prefix and hash the ordered candidates, wrestlers, characters, specialists and full starting recipe in canonical form at six decimal places. No unrounded grade is embedded as a string. Leave the older recipes alone.
+- Rebuild checks the original recipe and picks. As approved by the release owner, an older draft rebuilds only on an exact match or a verified Q18 equivalent for the entire pool, and every other mismatch stops at the save row.
+- *Checks.* draft.test.ts checks rounding, changed order, name and grade. opening-roster.test.ts checks Q18's four saved prints, a different territory, bad picks, another recipe and a full-point change in both formats. Browser 990 exports a week 3 career and forces an import rebuild. Set PAYOFF_DRAFT_BROWSERS=1 with all three browsers installed to test each direction. In seeds 1–200 every portable print matched across Node, Chromium, WebKit and Firefox.
+
 **I427 (2026-12-23). The approved cards as printed bills (Version 294).** Q23, backlog 137. Page only. No engine or save changes.
 
 - Show the approved road and Saturday bills together or stack them road first on a phone. A lone road card sits in the centre. Use the poster's inks and faces. Take the loop, hall, bell, ticket prices and Classic name from this week's game. See the poster opens Saturday's Show File on the wall poster.

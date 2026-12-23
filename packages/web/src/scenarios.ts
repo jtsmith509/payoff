@@ -7,7 +7,7 @@
 import { constantsHash, type Constants } from '@payoff/constants';
 import {
   CHANNEL_SIX, judgeChannelSix, RENEW_BAR, JUDGED_EPISODES, startChannelSix, withTvMarket,
-  DRAFT_POOL_VERSION, ENGINE_VERSION, FIRST_CHAMPION, judgeFirstChampion, startFirstChampion, createDraftWorld, draftCover, isDraftRecipe, draftFingerprint, generateDraftPool, officeDraft, ROAD_TO_DECEMBER, RULESET_VERSION, barsOf, STANDARD_SCENARIO, WEEKS_PER_YEAR, calendarWeek, judgeRoadToDecember, startRoadToDecember, draftContracts, draftTerms,
+  DRAFT, DRAFT_POOL_VERSION, ENGINE_VERSION, FIRST_CHAMPION, judgeFirstChampion, startFirstChampion, createDraftWorld, draftCover, isDraftRecipe, draftFingerprint, generateDraftPool, officeDraft, ROAD_TO_DECEMBER, RULESET_VERSION, barsOf, STANDARD_SCENARIO, WEEKS_PER_YEAR, calendarWeek, judgeRoadToDecember, startRoadToDecember, draftContracts, draftTerms,
   HARBOR_STYLE, VACANT_BELT, judgeVacantBelt, startVacantBelt, THREE_SATURDAYS, judgeThreeSaturdays, startThreeSaturdays,
   TV_BIDS, judgeTelevisionBids, startTelevisionBids, MARKET_TOWN,
   type DraftPool, type Economy, type CareerFeature, type CareerOpening, careerOpening, CAREER_LAST_TURN, type ScenarioState, type StyleChoice, type ScenarioVerdict, type SimEvent, type World, type HallRate, type SettledTune,
@@ -392,14 +392,26 @@ function savedPool(seed: number, c: Constants, d: Drafted | undefined): DraftPoo
   return pool;
 }
 /**
- * Why a saved sandbox draft can't be rebuilt on this version, or null: no draft recorded (the roster it started with
- * can't be known, and Booker's picks would be a guess, Codex R9), or a pool that no longer matches the draft's
- * fingerprint at its version (Codex R9: version 2 covers the whole recipe). Known before anything is replayed, so the
- * save's row says so instead of offering a rebuild that fails (the review after I218).
+ * Pre-5 draft records have no separate list of names or ranks. Only translate a different old print
+ * if we observed it for this exact canonical pool. Q18 recorded four readings of the same draft.
+ * A seed or a list of legal picks alone would also admit a changed wrestler.
  */
+const earlierPrints = new Map<string, readonly string[]>([
+  ['5-2baf2da0bd911c18', ['253d83b0a00d00fd', '2094256a0b7ca39e', '86a2e6defe9775ad', 'f2242c532376e69f']],
+]);
+
+/** Both the save row and replay ask here before offering a rebuild (I218, I430). */
 export function savedDraftProblem(seed: number, c: Constants, d: Drafted | undefined): string | null {
-  if (!d) return 'its draft isn\'t recorded, so the roster it started with can\'t be known';
-  return draftFingerprint(savedPool(seed, c, d), d.poolVersion) !== d.fingerprint ? 'this version drafts from a different pool of wrestlers' : null;
+  if (!d) return "its draft isn't recorded, so the roster it started with can't be known";
+  const pool = savedPool(seed, c, d);
+  const different = 'this version drafts from a different pool of wrestlers';
+  if (d.poolVersion !== 1 && !isDraftRecipe(d.poolVersion)) return different;
+  if (!Array.isArray(d.picks) || d.picks.length < DRAFT.MIN || new Set(d.picks).size !== d.picks.length ||
+      !d.picks.every(id => pool.candidates.some(x => x.id === id))) return 'its draft picks no longer fit this pool of wrestlers';
+  // The save's rules are checked before replay. createDraftWorld prices the picks on that economy.
+  if (d.poolVersion === pool.version && d.fingerprint === pool.fingerprint) return null;
+  if (d.poolVersion === 4 && earlierPrints.get(pool.fingerprint)?.includes(d.fingerprint)) return null;
+  return draftFingerprint(pool, d.poolVersion, 'legacy') === d.fingerprint ? null : different;
 }
 
 /** Only a fresh Promotion Mode draft uses direct points. Earlier drafts without stored rules used version 1. */

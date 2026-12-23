@@ -30254,6 +30254,68 @@ async function webkitOffice(browser) {
     await ctx.close();
   }
 
+  // 990. I430. Use PAYOFF_DRAFT_BROWSERS=1 for all six directions with Playwright's three browsers installed.
+  {
+    const browsers = new Map([['chromium', browser]]);
+    let home;
+    try {
+      if (process.env.PAYOFF_DRAFT_BROWSERS) {
+        const { webkit, firefox } = require('playwright');
+        browsers.set('webkit', await webkit.launch());
+        // Firefox needs a profile root even on a Mac where it has never been installed (Q18).
+        home = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'draft-browser-'));
+        for (const dir of ['Application Support', 'Caches']) fs.mkdirSync(path.join(home, 'Library', dir, 'Firefox', 'Profiles'), { recursive: true });
+        // Pre-create the download folders so macOS doesn't protect them from removal on exit.
+        for (const dir of ['Documents', 'Downloads']) fs.mkdirSync(path.join(home, dir));
+        browsers.set('firefox', await firefox.launch({ env: { ...process.env, HOME: home, CFFIXED_USER_HOME: home } }));
+      }
+      const open = b => fresh(b, () => localStorage.setItem('payoff-intro', 'off'));
+      for (const [from, source] of browsers) {
+        const { ctx, page, errors } = await open(source);
+        await tradeDraft(page);
+        await page.click('#draft-start');
+        await page.waitForSelector('#confirm-owner');
+        if (await page.$('#intro-close')) await page.click('#intro-close');
+        for (let week = 1; week <= 2; week++) {
+          await page.click('#delegate-run');
+          await page.waitForSelector('#confirm-owner');
+        }
+        await page.click('#to-menu');
+        await page.click('#load-game');
+        const [file] = await Promise.all([page.waitForEvent('download'), page.click('#export-auto')]);
+        const original = JSON.parse(fs.readFileSync(await file.path(), 'utf8'));
+        check(original.world.week === 2 && original.log.length === 2 && original.drafted.fingerprint.startsWith('5-') && !errors.length,
+          from + ' exports the week 3 career with a portable draft');
+        await ctx.close();
+        // Change only the engine label to exercise the importer's replay path instead of a same-build resume.
+        const buffer = require('node:buffer').Buffer.from(JSON.stringify({ ...original, engine: '0.16.0' }));
+        for (const [to, target] of browsers) {
+          if (from === to && browsers.size > 1) continue;
+          const dest = await open(target);
+          await dest.page.click('#load-game');
+          await dest.page.setInputFiles('#import-file', { name: 'week3.json', mimeType: 'application/json', buffer });
+          const notice = await dest.page.textContent('#load-notice');
+          const slot = await pickSave(dest.page, /./);
+          let same = false;
+          if (slot) {
+            await dest.page.click('#load-' + slot);
+            await dest.page.waitForSelector('#confirm-owner');
+            const after = await saved(dest.page);
+            same = after.world.week === 2 && after.log.length === 2 && after.world.promotion.cash === original.world.promotion.cash
+              && after.drafted.fingerprint === original.drafted.fingerprint && after.drafted.picks.join() === original.drafted.picks.join()
+              && after.world.promotion.roster.join() === original.world.promotion.roster.join();
+          }
+          check(/rebuilt on this version/.test(notice) && same && !dest.errors.length,
+            from + ' to ' + to + ' rebuilds week 3 with the same picks, roster and balance (' + notice + ', ' + dest.errors + ')');
+          await dest.ctx.close();
+        }
+      }
+    } finally {
+      for (const b of browsers.values()) if (b !== browser) await b.close();
+      if (home) fs.rmSync(home, { recursive: true, force: true });
+    }
+  }
+
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

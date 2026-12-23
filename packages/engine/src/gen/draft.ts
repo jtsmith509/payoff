@@ -187,8 +187,17 @@ export function poolFingerprint(wrestlers: Readonly<Record<string, WrestlerState
   });
   return sha256Hex(`1\n${rows.join('\n')}`).slice(0, 16);
 }
-/** A pool's fingerprint at a version (1: the candidates; 2: the whole starting recipe), or null for one this engine doesn't know. */
-export function draftFingerprint(pool: Omit<DraftPool, 'fingerprint' | 'version'>, version: number): string | null {
+/** Print 5 changes only the check, never recipe 4's draw. Like the mixed recipe, hash the actual
+ * numbers together, including the ordered candidates, instead of embedding a pre-hashed grade string. */
+export function draftFingerprint(pool: Omit<DraftPool, 'fingerprint' | 'version'>, version: number, format: 'current' | 'legacy' = 'current'): string | null {
+  if (version === 4 && format === 'current') {
+    const recipe = {
+      recipe: version, candidates: pool.candidates, characters: pool.characters, wrestlers: pool.wrestlers,
+      staff: pool.staff, allowance: pool.allowance, gain: pool.typicalWeeklyGain, rng: pool.rng,
+      estimates: pool.estimates, seq: pool.nextCharacterSeq, specialists: pool.specialists,
+    };
+    return '5-' + sha256Hex(`5\n${JSON.stringify(canonical(recipe))}`).slice(0, 16);
+  }
   const v1 = poolFingerprint(pool.wrestlers, pool.candidates.map((x) => x.id));
   if (version === 1) return v1;
   if (version === 3) return mixedFingerprint(pool);

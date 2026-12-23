@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loadPinnedConstants } from '@payoff/constants';
-import { DRAFT, createDraftWorld, draftProblem, draftTerms, generateDraftPool, officeDraft } from '@payoff/engine';
+import { DRAFT, createDraftWorld, draftFingerprint, draftProblem, draftTerms, generateDraftPool, officeDraft } from '@payoff/engine';
 import { NEW_GAME, PROMOTION, ROAD, SANDBOX, openingEconomy, runIdentity, savedDraftProblem } from '../src/scenarios';
 
 const C = loadPinnedConstants();
@@ -83,4 +83,35 @@ it('uses the same trial constants to quote an opening roster and issue its contr
   expect(preview.guarantee).toBeLessThan(usual.guarantee);
   const w = createDraftWorld(pool, picks, trial, opening);
   expect(w.wrestlers[picks[0]!]!.deal).toMatchObject({ points: preview.points, guarantee: preview.guarantee });
+});
+
+it('rebuilds territory 2 from all four recorded recipe 4 prints (Q18), keeping the original picks', () => {
+  const picks = officeDraft(pool, 'booker');
+  const fingerprints = ['253d83b0a00d00fd', '2094256a0b7ca39e', '86a2e6defe9775ad', 'f2242c532376e69f'];
+  for (const fingerprint of fingerprints) {
+    const drafted = { picks, poolVersion: 4, fingerprint };
+    expect(savedDraftProblem(seed, C, drafted)).toBeNull();
+    const rebuilt = PROMOTION.start(seed, C, { drafted }, NEW_GAME);
+    expect(rebuilt.world.promotion!.roster).toEqual(picks);
+    expect(rebuilt.drafted!.fingerprint).toBe(pool.fingerprint);
+    expect(savedDraftProblem(seed + 1, C, drafted)).toMatch(/different pool/);
+    expect(savedDraftProblem(seed, C, { ...drafted, poolVersion: 2 })).toMatch(/different pool/);
+    expect(savedDraftProblem(seed, C, { ...drafted, picks: [...picks, 'stranger'] })).toBeTruthy();
+  }
+});
+
+it('keeps an exact older print outside Q18 and rejects a real grade change in both formats', () => {
+  const other = generateDraftPool(runIdentity(17, C), C);
+  const picks = officeDraft(other, 'booker');
+  const who = picks[0]!, w = other.wrestlers[who]!;
+  const changed = { ...other, wrestlers: { ...other.wrestlers, [who]: { ...w, grades: { ...w.grades,
+    persona: { ...w.grades.persona, value: w.grades.persona.value + 1 },
+  } } } };
+  for (const format of ['legacy', 'current'] as const) {
+    const drafted = { picks, poolVersion: 4, fingerprint: draftFingerprint(other, 4, format)! };
+    expect(savedDraftProblem(17, C, drafted)).toBeNull();
+    const different = { ...drafted, fingerprint: draftFingerprint(changed, 4, format)! };
+    expect(savedDraftProblem(17, C, different)).toMatch(/different pool/);
+    expect(() => PROMOTION.start(17, C, { drafted: different })).toThrow(/different pool/);
+  }
 });
