@@ -401,9 +401,9 @@ The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game s
 
 ### 101. Art direction for the whole game (raised 2026-12-18)
 
-**Status:** art direction approved by the owner on 2026-12-18 (D237). Use the [four approved paintings](art/README.md) for all future artwork. Millbrook Armory sets the light and colour, the two Stroud–Slade strikes show faces in action and Wrestling on Channel 6 shows expression in conversation. The owner approved the first three match-show scenes in stills and in motion for Version 248 (I381). See 76, 90, 93 and 110–113.
+**Status:** art direction approved by the owner on 2026-12-18 (D237). Use the [four approved paintings](art/README.md) for all future artwork. Millbrook Armory sets the light and colour, the two Stroud–Slade strikes show faces in action and Wrestling on Channel 6 shows expression in conversation. The owner approved the first three match-show scenes in stills and in motion for Version 248 (I381). The [picture list](../design/art-list/README.md) records the playing copies, the drawings in code and the fallback views at Version 317 (I450). The opening’s three wrestling shots now use ink. See 76, 90, 93 and 110–113.
 
-**Open:** D238 (2026-12-22) amends the direction: wrestling action is drawn in ink, places stay painted. Compare the remaining pictures with D237 and D238 at playing size as each part of the game comes up. Use the approved match-show scenes in 110 for movement and expression.
+**Open:** D238 (2026-12-22) amends the direction: wrestling action is drawn in ink, places stay painted. Review the remaining painted bodies in motion with their inked heads under Q41. Keep the inventory current as pictures change. Use the approved match-show scenes in 110 for movement and expression.
 
 ### 102. Close a file from anywhere in it (raised 2026-12-18)
 
@@ -1292,7 +1292,7 @@ Where each feature stands at Version 268:
 
 ### 124. The opening, the New Game banners and Home: an outside art review (raised 2026-12-22)
 
-**Status:** The owner chose the house style (D238) and approved the road repaint and taller phone crop (Version 272, I405). The loading pass is built in Version 275 (I408). An outside review of Version 267 found that the opening and title screen bring Payoff close to a finished release, but that three art directions compete and a few framing, resolution and loading problems remain. Verify each finding at playing size before changing anything.
+**Status:** Version 317 (I450) adds the [whole-game picture list and comparisons](../design/art-list/README.md), replaces the opening’s lock-up, strike and slam with ink and gives a new free agent the usual portrait on arrival. Road to December already has a painted ticket window. The old marquee appears when the painting is missing. The owner chose the house style (D238) and approved the road repaint and taller phone crop (Version 272, I405). The loading pass is built in Version 275 (I408). An outside review of Version 267 found that the opening and title screen bring Payoff close to a finished release, but that three art directions compete and a few framing, resolution and loading problems remain. Verify each finding at playing size before changing anything.
 
 - **House style.** Two strong directions are on screen together: an inked 1950s screenprint or fight poster (the empty armory) and a painterly mid-century editorial oil (the snowy exterior and Promotion Mode's office). The proposed rule: painterly for places and environments, and inked poster or halftone print for wrestlers and wrestling action. This is the owner's decision. It revisits D237 and affects the finish poses in 110.
 - **Opening beats.** Quiet exterior, quiet empty ring, loud match, then back to the empty ring for the menu feels back and forth. Try exterior, match, then the empty ring settling into the menu, or two beats only. Hold the exterior at full clarity a little longer, or move slowly toward the lit doorway.
@@ -1301,13 +1301,11 @@ Where each feature stands at Version 268:
 - **New Game.** The Road to December banner looks like pixel art beside paintings. Its ARENA sign is cropped at the top, and its title sits over the bright marquee. Give every banner a dark scrim behind its title, and replace this one with a painted arena exterior.
 - **Home.** The MON–FRI · 5 TOWNS road picture looks soft beside sharp type and sharp road markings. Its green road sign is blank: paint period lettering on it or show the week's route there. On a fresh load the picture flashes an empty rectangle, and the matchup cards show flat cartoon portraits before the halftone portraits arrive. Preload them, or fade in from a plain placeholder.
 
-**Open:** The road and first stop (I405) and the [loading flashes](../design/picture-flashes/README.md) on Home and through play (I408) are done. No wrestler in the portrait pool has only flat art. The small venue icons on results are still drawings. A missing assignment, a failed file or a standalone page without its folders can still use the drawing.
+**Earlier work.** The road and first stop (I405) and the [loading flashes](../design/picture-flashes/README.md) on Home and through play (I408) are done. No wrestler in the portrait pool has only flat art. The small venue icons on results are still drawings. A missing assignment, a failed file or a standalone page without its folders can still use the drawing.
 
 **Five halls and the big night** (Version 288, I421). [Q14](../design/five-halls/README.md) replaced the five flat hall views, both seasons of New Game’s small hall, the harbor studies and the marquee close-up. Home’s big show uses an inked arena with an empty ring. The two little wrestlers are gone from the fallback too. The small venue icons on results come after the results page is redesigned (130).
 
-[Q59](queue/Q59-last-of-the-old-art.md) makes the list and replaces the worst eight.
-
-The opening, match, title and New Game notes above remain for review. List every picture the game shows with its style (painted, inked, or earlier flat art) and mark which need replacing under D238. Count the road and its December variant as painted. See 92, 101, 110, 112 and 113.
+**Open:** Review the opening’s pacing and the title menu grouping separately. Keep the remaining file-free drawings as substitutes for now. The older ring bodies belong with Q41 and the small results venues with 130. See 92, 101, 110, 112 and 113.
 
 ### 126. Heads that match the bodies in the match pictures (raised 2026-12-22)
 

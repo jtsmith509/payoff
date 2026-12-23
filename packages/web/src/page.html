@@ -2691,6 +2691,12 @@ button:disabled .kbd-hint { opacity: .5; }
 @media (max-width: 520px), (max-height: 520px) {
   .intro-shot { object-position: var(--phone-pos, center); transform-origin: var(--phone-pos, center); }
 }
+@media (max-aspect-ratio: 1/1) {
+  .intro-shot:is([data-beat="lockup"], [data-beat="chest"], [data-beat="slam"]) {
+    box-sizing: border-box; padding-block: calc(50dvh - 46vw); background: #0c1524; object-position: center; transform-origin: center;
+  }
+  .intro-shot[data-beat="slam"] { padding-block: calc(50dvh - 38vw); }
+}
 .intro-shot.crossfade { opacity: 0; transition: opacity .4s ease; }
 .intro-shot.crossfade.in { opacity: 1; }
 .intro-dark { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; }

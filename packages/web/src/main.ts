@@ -58,7 +58,7 @@ import { averages, closingReading, measureName, measures, officeReading, reading
 import { draftRow, draftScroll, draftSides } from './draft-controls';
 import { draftChange } from './draft-store';
 import { coverLine, draftOpeningPay, openingEconomy, womenWarning } from './scenarios';
-import { buildOf, castKey, paintedRef, readPortraitData, type PortraitData } from './portraits';
+import { buildOf, castKey, withArrivals, paintedRef, readPortraitData, type PortraitData } from './portraits';
 import { pictureIn } from './image-load';
 import { portraitBase, portraitLoader, repaintPortraits, withBust } from './portrait-load';
 import { drawnKey, fightersOf, planFinish, readFinishIndex, type Build as PaintedBuild, type Fighter as PaintedFighter, type FinishFiles, type FinishIndex, type FinishInput, type Layer, type PaintingPlan } from './finish-plan';
@@ -1659,7 +1659,10 @@ const portraitIndexRef = (id: string) => {
       : game.world.outside.cast.find(p => p.listed && p.id === id)?.wrestler.face;
     if (key) return portraitsOnPage().pool.find(p => p.key === key) ?? null;
   }
-  const source = screen === 'draft' ? drafting?.pool : game?.world;
+  // Without a living market the save has no record of this week's arrivals, so their class is worked out again.
+  const world = game?.world;
+  const source = screen === 'draft' ? drafting?.pool
+    : world && !world.outside && !world.characters[id] && lastOwnerView ? withArrivals(world, lastOwnerView, C) : world;
   return source ? paintedRef(source, id, portraitsOnPage()) : null;
 };
 setPaintedSource((id, part) => loadPortrait(portraitIndexRef(id), part));
