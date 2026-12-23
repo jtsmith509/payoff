@@ -112,8 +112,8 @@ export function loopLead(nights: readonly NightLine[], week: number): { headline
       : `${n} came out in ${T} on ${day}, the biggest crowd of the week, to see ${clause}.`;
   const thin = nights.filter(x => x !== night && x.capacity > 0 && x.attendance * 3 < x.capacity && x.attendance < night.attendance)
     .reduce<NightLine | null>((m, x) => !m || x.attendance < m.attendance ? x : m, null);
-  const contrast = thin ? `; only ${count(thin.attendance)} turned up in ${thin.town}` : '';
-  return { headline, lead: `${opener} It ended the same way ${nights.length === 2 ? 'both nights' : 'at every stop on the loop'}${contrast}.` };
+  const contrast = thin ? ` Only ${count(thin.attendance)} turned up in ${thin.town}.` : '';
+  return { headline, lead: `${opener} It ended the same way ${nights.length === 2 ? 'both nights' : 'at every stop on the loop'}.${contrast}` };
 }
 
 /** How a result repeated over the week reads (BACKLOG 127): '' for one night, else the week, both nights or each night it ran. */

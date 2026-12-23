@@ -33,7 +33,7 @@ describe('the Courier reads each night on the bill', () => {
     const lead = loopLead(nights, 12)!;
     expect(lead.headline).toMatch(/Port Quinlan/);
     expect(lead.headline).not.toMatch(/again|another|still|running|\btimes\b/);
-    expect(lead.lead).toBe('4,000 filled the hall in Port Quinlan on Monday, the best house of the week, to see Lefty Logan win on a disqualification. It ended the same way at every stop on the loop; only 142 turned up in Lone Pine.');
+    expect(lead.lead).toBe('4,000 filled the hall in Port Quinlan on Monday, the best house of the week, to see Lefty Logan win on a disqualification. It ended the same way at every stop on the loop. Only 142 turned up in Lone Pine.');
     const small = nights.map((n, i) => i === 0 ? { ...n, attendance: 3000 } : i === 4 ? { ...n, attendance: 600 } : n);
     expect(loopLead(small, 12)!.lead).toMatch(/^600 filled the hall in Lone Pine on Friday, a full house, to see /);
     expect(loopLead(small, 12)!.lead).not.toMatch(/best house/);

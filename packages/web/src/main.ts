@@ -17,7 +17,7 @@ import {
   DRAFT, DRAFT_POOL_VERSION, ageAt, traitValue, divisionOf, type Division, type Pronouns, heightText, isDraftRecipe, type DraftRecipe, pronounsOf, RING_STYLE_WORDS, styleLine, wrestlerProfile, type ProfileRole, type WrestlerProfile, draftProblem, draftSpend, draftContracts, draftPoints, HALL_OPENING_CASH, type DraftContracts, generateDraftPool, officeDraft, type DraftPool, type DraftTier,
   ENGINE_VERSION, careerAllows, FIRST_CHAMPION, VACANT_BELT, THREE_SATURDAYS, TV_BIDS, COUNTER_BAR, givenKey, givenSince, SECOND_BOUT, classicFloorGate, type SaturdayHouse, offerTerms, townAtIndex, type OfferId, type Town, visitorDates, firstChampionCommission, promotionProfile, HOME_TOWN, HOME_PROMOTION, ROAD_TO_DECEMBER, RULESET_VERSION, barsOf, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
   hallFee, rent as hallRent, seedSaturdayHouses, nextSaturdayPrice, officeSaturday, calendarWeek as monthlyWeek, calendarOf, checkRecoveryPlan, isEventBudgetWeek, townFinishCost, weekNights, isValidPrice, letterBand, occasionLift, positionLabel,
-  cardMinutes, boutDrawEstimate, defaultAllocation, fHype, isMaskedRingName, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutForecast, bookerViewOf, canTurn, likelyHeadliners, heatPath, premisePaidOff, eventAdjustRates, eventWeeks, bookingWarnings, boutsToMatches, priceForecast, drawFactor, buildProblem, cardSizes, completeCard, feudGrade, feudOptions, freshness, heatForecast, keptSegments, promoHeatPart, promoCount, ringMinutes, suggestBout, boutIdeas,
+  mainCutChance, cardMinutes, boutDrawEstimate, defaultAllocation, fHype, isMaskedRingName, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutForecast, bookerViewOf, canTurn, likelyHeadliners, heatPath, premisePaidOff, eventAdjustRates, eventWeeks, bookingWarnings, boutsToMatches, priceForecast, drawFactor, buildProblem, cardSizes, completeCard, feudGrade, feudOptions, freshness, heatForecast, keptSegments, promoHeatPart, promoCount, ringMinutes, suggestBout, boutIdeas,
   type BookingWarning, type BoutForecast, type FeudOption, type HeatPathWeek, type HeatForecast,
   type AssistCard, type BookerView, type SegmentBooking, type BoutPlan, type Card, type CardFix, type Cents, type Decision, type FinishType, type MatchBooking, type PositionLabel, type OwnerDecisions, type OwnerRosterEntry, type OwnerView, type RecoveryPlan,
   type RefusalResponse, type StepResult, type TickResult, type WeekAnswers, type WeekCards, type World, type WrestlerState,
@@ -2821,7 +2821,7 @@ function withProposal(a: WeekAnswers, d: Decision): WeekAnswers {
   }
 }
 
-/** How a bout came out across its nights, from the report: "Calder beat The Weasel by DQ on all four nights (3★ critic)". */
+/** How a bout came out across its nights, from the report: "Calder beat The Weasel by DQ all week (3★ critic)". */
 function boutOutcome(rep: WeekReport, id: string, nm: (id: string) => string = nameOf): string | null {
   const ms = rep.nights.flatMap((n) => n.matches.filter((m) => m.id === id));
   if (!ms.length) return null;
@@ -8340,12 +8340,13 @@ function feudRows(): { rows: FeudRow[]; heatWeek: number | null; ended: WeekRepo
     const path = feudPath(r, week, end, pv), timing = feudTiming(r.program!, path, end);
     const away = [r.a, r.b].filter(out);
     const need = C.BLOWOFF_MIN_WEEKS - weeks;
-    const built = `${weeks} completed week${weeks === 1 ? '' : 's'}`;
+    const built = `${weeks} completed week${weeks === 1 ? '' : 's'}`, short = need <= 0 ? matchesShort(matchesOwed(r.program)) : null;
     const status: FeudRow['status'] = away.length ? 'hold' : timing.eligible ? 'now' : timing.december ? 'december' : 'late';
     const statusText = away.length
       ? `On hold: ${away.map(nameOf).join(' and ')} can't work this week (${desk!.entries.find((x) => x.id === away[0])?.status ?? 'unavailable'})`
       : timing.eligible ? `Eligible for a payoff · ${built}`
-      : timing.december ? `${built} · ${need > 0 ? `needs ${need} more week${need === 1 ? '' : 's'}` : matchesShort(matchesOwed(r.program)) ?? 'needs one more week'}`
+      : short ? `${built} · ${short}`
+      : timing.december ? `${built} · ${need > 0 ? `needs ${need} more week${need === 1 ? '' : 's'}` : 'needs one more week'}`
       : `Not eligible ${byEnd()} · needs ${C.BLOWOFF_MIN_WEEKS} completed weeks by then`;
     let last: FeudRow['last'] = null;
     const na = nameOf(r.a), nb = nameOf(r.b);
@@ -13670,6 +13671,9 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     const talk = (id: string) => { const r = d.view.roster.find((x) => x.id === id); return r ? ` (Talk ${grade(r.est.storytelling)})` : ''; };
     return h('p', { id: `${which}-promos`, class: 'note' }, `On the microphone: ${segs.map((x) => `${nameOf(x.wrestlerId)}${talk(x.wrestlerId)} on ${nameOf(x.targetId!)}`).join('; ')}.`);
   };
+  // I412: at least one chance in five of losing six minutes (or the full cut possible on a short main event).
+  const cutWarning = (matches: readonly MatchBooking[], room: number) =>
+    d.view.nightRules && !blind() && mainCutChance(matches, room) >= 0.2 ? 'If a match runs over, the main event could be cut.' : '';
   /** The show's running time (D116): matches plus promos against its limit. */
   const timeOf = (card: Card) => {
     // Under the promo rules (D211) every promo row counts, ready or not.
@@ -13680,9 +13684,10 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     // The promos are on the running order (D191), so the line is the minutes.
     const text = `${used} of ${limit} min${used > limit ? ` · Cut ${used - limit} minute${used - limit === 1 ? '' : 's'} to approve.` : promoRules && tw.costsMatch ? ' · another promo costs a match' : ''}`;
     const ringText = `${ring} minutes in the ring${promos ? `, ${used - ring} on the microphone` : ''}; ${used > limit ? `${used - limit} over` : `${limit - used} to spare`}.`;
-    return { over: used > limit, text, ringText, used, limit };
+    const warning = used <= limit ? cutWarning(card.matches, limit - (used - ring)) : '';
+    return { over: used > limit, text, ringText, warning, tab: `${used}/${limit}${warning ? ' · Cut risk' : ''}` };
   };
-  /** Typing a length updates the running time and the Approve button in place (no re-render, so the field keeps focus). */
+  const clockLine = (t: ReturnType<typeof timeOf>) => t.warning ? [t.text, h('span', { class: 'warn-line cut-risk' }, t.warning)] : [t.text];
   /** Every booking the pair has on this week's cards as they stand, with the booker's forecast stars (D125 E2). */
   const weekBookings = (a: string, b: string): WeekBooking[] => {
     const out: WeekBooking[] = [];
@@ -13817,11 +13822,11 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
   };
   const refreshTime = (which: 'loop' | 'big') => {
     const t = timeOf(cardOf(which)), el = document.getElementById(`${which}-time`);
-    if (el) { el.textContent = t.text; el.className = `runtime num ${t.over ? 'error' : 'note'}`; }
+    if (el) { el.replaceChildren(...clockLine(t)); el.className = `runtime num ${t.over ? 'error' : 'note'}`; }
     const ringEl = document.getElementById(`${which}-ring`);
     if (ringEl) ringEl.textContent = t.ringText;
-    const tab = document.getElementById(`${which}-tab-time`), cd = cardOf(which);
-    if (tab) { tab.textContent = `${t.used}/${t.limit}`; tab.className = `num${t.over ? ' bad' : ''}`; void cd; }
+    const tab = document.getElementById(`${which}-tab-time`);
+    if (tab) { tab.textContent = t.tab; tab.className = `num${t.over ? ' bad' : ''}`; }
     // Review changes follows the draft too (Codex, I141); the week button is redrawn in place, so it reads Fix the card
     // with the reason as soon as a length breaks the card (hub T4a), and the field keeps its focus.
     document.getElementById('approve-wrap')?.replaceWith(approveButton(building().length > 0));
@@ -14044,7 +14049,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
           beltNote ? h('p', { class: 'card-note', id: `${which}-title-note` }, beltNote) : null),
         h('div', { class: 'stack', style: 'gap: 2px; justify-items: end' },
           // The numbers worth scanning on one line (D183); the rest behind Forecast details.
-          h('p', { class: 'card-sum num' }, h('span', { id: `${which}-time`, class: `runtime num ${t.over ? 'error' : 'note'}`, 'aria-live': 'polite' }, t.text),
+          h('p', { class: 'card-sum num' }, h('span', { id: `${which}-time`, class: `runtime num ${t.over ? 'error' : 'note'}`, 'aria-live': 'polite' }, ...clockLine(t)),
             which === 'loop' ? h('span', { id: 'loop-expect', class: 'note' }, expectShort()) : null),
           which === 'loop' ? h('p', { id: 'loop-tv', class: 'note' }, tvRematchLine(cardOf('loop'), d.view.calendar.week)) : null,
           ((t) => h('p', { id: `${which}-attraction`, class: `note attraction-line${/would save/.test(t) ? ' warn-line' : ''}` }, t))(attractionLine(cardOf(which), d.view.calendar.week)),
@@ -14121,6 +14126,10 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     /** Lock is held only to the promos the booked wrestlers guarantee (I121); the rest of the allowance is a warning. */
     const sure = promoRules ? promos : keptSegments(assist.segments, b.slots).length, hardRoom = ringMinutes(assist, C, sure);
     const minNow = () => { const m = b.slots[b.active]?.minutes; return validMin(m) ? m! : 0; };
+    const buildWarning = () => {
+      if (open || !live().wrestlers || !minNow() || otherMin + minNow() > room) return '';
+      return cutWarning(boutsToMatches(cardOf(which).id, b.slots as BoutPlan[]), room);
+    };
     const timeLine = () => {
       const left = room - otherMin - minNow();
       const promoNote = promos ? ` (after ${promos} promo${promos === 1 ? '' : 's'}${provisional ? `, provisional${sure < promos ? `; ${hardRoom} min if ${sure ? `only the ${sure} already set stay${sure === 1 ? 's' : ''}` : 'they all drop'}` : ''}` : ''})` : '';
@@ -14220,6 +14229,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     const refreshBout = () => {
       const t = document.getElementById(`${which}-time`), w = whyNot(), y = document.getElementById('lock-why'), btn = document.getElementById('lock-bout') as HTMLButtonElement | null;
       if (t) { t.textContent = timeLine(); t.className = `runtime num${t.closest('.tray-line') ? ' sr' : ''} ${otherMin + minNow() > hardRoom ? 'error' : 'note'}`; }
+      const risk = document.getElementById(`${which}-cut-risk`);
+      if (risk) risk.textContent = buildWarning();
       const ts = document.getElementById(`${which}-time-short`);
       if (ts) { ts.textContent = `${otherMin + minNow()}/${room} min`; ts.className = `runtime-short ${otherMin + minNow() > hardRoom ? 'error' : 'note'}`; }
       if (y) { y.textContent = ` · ${w?.text ?? readyLine()}`; y.className = whyClass(w); }
@@ -15022,6 +15033,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         cur.wrestlers ? [h('span', { id: 'bout-summary' }, summaryText()), ' · '] : null,
         h('span', { class: `runtime-short ${over ? 'error' : 'note'}`, id: `${which}-time-short`, 'aria-hidden': 'true' }, `${otherMin + minNow()}/${room} min`),
         h('span', { id: `${which}-time`, class: `runtime sr ${over ? 'error' : 'note'}`, 'aria-live': 'polite' }, timeLine()),
+        h('span', { id: `${which}-cut-risk`, class: 'warn-line cut-risk', 'aria-live': 'polite' }, buildWarning()),
         // What's missing is shown by the controls themselves; a reason they don't show (time, the feud call) stays visible.
         // Lock's reason and, while it's blocked, a link straight to what's missing (D133 L2; audit pass 2), one span Lock points at.
         h('span', { id: 'why-lock-bout', class: 'why' },
@@ -15155,9 +15167,9 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       'No match available. The shows will be cancelled unless two wrestlers in the same division can work.');
   }
   const tabs = latest().big ? h('div', { class: 'tabs card-tabs' }, (['loop', 'big'] as const).map((which) => {
-    const cd = cardOf(which), over = timeOf(cd).over;
+    const t = timeOf(cardOf(which));
     return h('button', { id: `card-tab-${which}`, class: 'tab', 'aria-pressed': String(active === which), 'aria-controls': `${which}-card`, onclick: () => { cardTab = which; render(); } },
-      `${cardName(which)} `, builds[which] ? h('span', { id: `${which}-tab-time`, class: 'num' }, 'building') : h('span', { id: `${which}-tab-time`, class: `num${over ? ' bad' : ''}` }, `${timeOf(cd).used}/${timeOf(cd).limit}`));
+      `${cardName(which)} `, builds[which] ? h('span', { id: `${which}-tab-time`, class: 'num' }, 'building') : h('span', { id: `${which}-tab-time`, class: `num${t.over ? ' bad' : ''}` }, t.tab));
   })) : null;
   /**
    * The feuds this week's cards will end (D131 J1): the booker's, which the owner can keep going from here, and his own.

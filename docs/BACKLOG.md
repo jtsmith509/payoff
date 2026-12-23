@@ -1270,7 +1270,7 @@ Where each feature stands at Version 268:
 
 ### 123. A simulation, not a set of levers (raised 2026-12-22)
 
-**Status:** Step 1 shipped in Version 273 (I406) after the owner's playtest ("much better than the older version"). The new career rules produced 1.33 breakouts and 0.61 year-end fades a year. The opening leader held first in 30.7% of years. See [the comparison and feud replay](SAMENESS-REPORT.md#as-built). The owner's playtest: the general shape of the game is right, but play feels mechanical, symmetrical and predictable. After a while it feels like pulling a series of established levers rather than managing a dynamic simulation, and it leads to repetition.
+**Status:** Version 279 (I412) adds the packed-card warning, fixes the likely minutes and night reports, fits the falls slip on a sideways phone and tells a late feud how many matches it owes. The replay check loads a saved copy. Step 1 shipped in Version 273 (I406) after the owner's playtest ("much better than the older version"). The new career rules produced 1.33 breakouts and 0.61 year-end fades a year. The opening leader held first in 30.7% of years. See [the comparison and feud replay](SAMENESS-REPORT.md#as-built). The owner's playtest: the general shape of the game is right, but play feels mechanical, symmetrical and predictable. After a while it feels like pulling a series of established levers rather than managing a dynamic simulation, and it leads to repetition.
 
 **Measured** (2026-12-22, [`SAMENESS-REPORT.md`](SAMENESS-REPORT.md)): 100 sandbox seeds over 5 years. The Star Power order hardly moves (rank correlation 0.93 from week 1 to 52), breakouts come once in about 8 years, the zero-sum win transfer decides who rises, and the build-and-rotate loop repeats last week's pairing in 70% of bouts. The owner set the order of six steps: Star Power first, then nights with a long tail, one-sided feuds, the rotate loop, match times and stipulations, and visible change over time.
 
@@ -1286,7 +1286,7 @@ Where each feature stands at Version 268:
 
 **Step 6 designed** (2026-12-23): [towns with tastes](superpowers/specs/2026-12-23-town-tastes-design.md). Every world deals each town one love and one hate, and you can name a town for the booker to win over. The owner approved it on 2026-12-23, and [the plan](superpowers/plans/2026-12-23-town-tastes.md) is written. Version 285 is reserved.
 
-**Open:** The release owner accepted 0.61 fades a year. Of the bottom-half wrestlers who beat one opening top-three rival in at least three weeks, 201 of 1,404 (14.3%) finished in the top three against a 40% target. Each loop counts once, with a second win for a separately booked Saturday. The owner shipped step 1 without that target; a challenger who keeps beating a star and goes nowhere is carried into step 3 (one-sided feuds), which should measure the same 40% figure. Step 6 is designed and not built, and step 3 is parked. The original brief: find where the sameness comes from before adding anything: weeks that play out alike, wrestlers who behave alike, advice that points the same way every time, results that follow the inputs too closely, and towns that respond alike. Measure it with long harness runs and the owner's play: how often the best choice is the same one, and how much two careers from different seeds differ. Candidates already in the lot: short-lived condition and form (45), the crowd's memory of predictable finishes (14), repetition and freshness (117), wrestlers with ambitions and ties (117), rivals and a moving market (88), returns and public promises (100 D) and events the promoter doesn't control. Keep every explanation honest (91).
+**Open:** The heat projection still carries this week’s repeat multiplier forward. The release owner accepted 0.61 fades a year. Of the bottom-half wrestlers who beat one opening top-three rival in at least three weeks, 201 of 1,404 (14.3%) finished in the top three against a 40% target. Each loop counts once, with a second win for a separately booked Saturday. The owner shipped step 1 without that target; a challenger who keeps beating a star and goes nowhere is carried into step 3 (one-sided feuds), which should measure the same 40% figure. Step 6 is designed and not built, and step 3 is parked. The original brief: find where the sameness comes from before adding anything: weeks that play out alike, wrestlers who behave alike, advice that points the same way every time, results that follow the inputs too closely, and towns that respond alike. Measure it with long harness runs and the owner's play: how often the best choice is the same one, and how much two careers from different seeds differ. Candidates already in the lot: short-lived condition and form (45), the crowd's memory of predictable finishes (14), repetition and freshness (117), wrestlers with ambitions and ties (117), rivals and a moving market (88), returns and public promises (100 D) and events the promoter doesn't control. Keep every explanation honest (91).
 
 ### 124. The opening, the New Game banners and Home: an outside art review (raised 2026-12-22)
 
@@ -1315,13 +1315,13 @@ The opening, match, title and New Game notes above remain for review. List every
 
 ### 127. A week on the road told as a story, not five copies (raised 2026-12-22)
 
-**Status:** built, Version 274 (I407). Words only: the owner chose one town's night told as the story.
+**Status:** built, Version 274 (I407). Version 279 (I412) gives the smallest house its own sentence in the Courier and corrects the note about a repeated result in Your Calls.
 
 The owner: the Courier and the results repeat "five nights running", "won dirty five times" and "on all five nights". Each town did see the same booked result, but the paper reads as if the five nights were identical. It should be told more subtly, within the story.
 
 **Found:** the booked winner and finish hold every night of the loop, but the crowd, the gate and the critic's stars differ by town. The lead (`packages/web/src/courier.ts`, `loopLead`) and the bout lines (`boutGroups`) count the repeats instead of using those differences. The same counting appears in the results recap and Your Calls (`packages/web/src/main.ts`).
 
-**Decided:** only the words change (I407). Varying the nights themselves within the booked result stays open for the sameness study (123).
+**Open:** No remaining copy fixes here. Version 278 (I411, item 123) varies the nights within the booked result.
 
 ### 128. An engine audit: do the variables interact the way they should? (raised 2026-12-22)
 

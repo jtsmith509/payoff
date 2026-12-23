@@ -19,7 +19,7 @@ const WHAT: Said = {
 const WHY: Readonly<Record<Exclude<NightCause, 'cut'>, Said>> = {
   full: {
     long: { good: 'They had a full house with them and kept going.', even: 'A full house kept them going.' },
-    short: { good: 'Short, and it tore down a full house.' },
+    short: { good: 'Short, and it had a full house on its feet.' },
     near: { good: 'A full house lifted it.' },
   },
   thin: {
@@ -50,7 +50,7 @@ export function nightLine(m: Night): string | null {
   if (!what) return null;
   const cause = m.night?.cause;
   if (cause === 'cut') return CUT;
-  return (cause && WHY[cause][length]?.[turn]) ?? what;
+  return (cause ? WHY[cause]?.[length]?.[turn] : undefined) ?? what;
 }
 
 /** The note on a match booked past the pair's stamina. Under the night's rules they tired only if it ran past it. */
@@ -64,7 +64,8 @@ export function tiredLine(m: Pick<MatchLine, 'minutes' | 'tiredAfter'>, night: b
 export const minutesText = (m: Pick<MatchLine, 'minutes' | 'booked'>): string => (Math.abs(minutesOff(m)) >= NIGHT.SURPRISE_MINUTES ? `${m.minutes} (booked ${m.booked})` : String(m.minutes));
 
 /** Where most nights would run a booking: "Likely 13–23 minutes". */
-export const likelyMinutes = (r: { readonly low: number; readonly high: number }): string => `Likely ${r.low}–${r.high} minutes`;
+export const likelyMinutes = (r: { readonly low: number; readonly high: number }): string =>
+  r.low === r.high ? `Likely ${r.low} minute${r.low === 1 ? '' : 's'}` : `Likely ${r.low}–${r.high} minutes`;
 
 /** The two stipulations whose rating swings widest. */
 export function gambleLine(stip: StipulationKind | undefined): string | null {

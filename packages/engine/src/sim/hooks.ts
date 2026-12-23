@@ -143,7 +143,7 @@ export interface MatchContext {
   readonly heatLift?: number;
   /** The promo ends (D218): a promo opened the show before this bout, the night's first: its rating × this. Absent: none. */
   readonly openerLift?: number;
-  /** The rotate loop (I410): the repeat's rating multiplier, below 1, on a weeknight repeat. Absent: no cost. */
+  /** The rotate loop (I410): weeknight repeats cost stars and a fresh pairing gets a lift. Absent: no adjustment. */
   readonly repeat?: number;
   /** The night decides (I411): tonight's roll and what leans it. Absent: no night rules, and the match runs as booked. */
   readonly roll?: NightRoll;

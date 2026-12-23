@@ -119,7 +119,7 @@ The release owner edits this table. Everyone else reads it.
 | Engine audit, report only (Codex 31, BACKLOG 128) | — | — | — |
 | The rotate loop: a repeat costs the match (BACKLOG 123 step 4) · **shipped** | 277 | I410 | 760–764 |
 | The night decides: match times and stipulations (BACKLOG 123 step 5) · **shipped** | 278 | I411 | 765–784 |
-| [Q1 · Clear the leftovers from 274 to 278](queue/Q1-leftovers.md) | 279 | I412 | 785–794 |
+| [Q1 · Clear the leftovers from 274 to 278](queue/Q1-leftovers.md) · **shipped** | 279 | I412 | 785–794 |
 | [Q2 · Split the page file, part 1](queue/Q2-split-page.md) | 280 | I413 | 795–799 |
 | [Q3 · Download the wall poster](queue/Q3-poster-download.md) (Review 37) | 281 | I414 | 800–819 |
 | [Q8 · The last six finish views in ink](queue/Q8-finish-views.md) (BACKLOG 110) | 282 | I415 | 820–829 |

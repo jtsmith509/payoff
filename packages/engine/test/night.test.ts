@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   ENGINE_VERSION, NIGHT, NIGHT_Z80, RULESET_VERSION, RngStream, STANDARD_SCENARIO, createDraftWorld, generateDraftPool, isGamble,
-  nightDraw, nightMinutes, nightNoise, nightPushes, nightRange, nightValue, officeDraft, plannedMinutes, seedKeyedStream, skewedNoise,
+  mainCutChance, nightDraw, nightMinutes, nightNoise, nightPushes, nightRange, nightValue, officeDraft, plannedMinutes, seedKeyedStream, skewedNoise,
 } from '../src/index';
 
 const c = loadPinnedConstants();
@@ -116,5 +116,24 @@ describe('the flag', () => {
     const pool = generateDraftPool(id, c), picks = officeDraft(pool, 'booker');
     expect(createDraftWorld(pool, picks, c, { nightRules: 'night-v1' }).nightRules).toBe('night-v1');
     expect(createDraftWorld(pool, picks, c, {})).not.toHaveProperty('nightRules');
+  });
+});
+
+describe('a cut that would surprise the crowd', () => {
+  const bout = { minutes: 25, finish: 'clean' } as const;
+  const full = [bout, bout, bout, bout];
+  it('counts the undercard, leaving the last booking intact until it runs short of time', () => {
+    expect(mainCutChance(full, 100)).toBeGreaterThan(0.25);
+    expect(mainCutChance(full, 115)).toBeLessThan(0.1);
+    expect(mainCutChance(full, 140)).toBe(0);
+    expect(mainCutChance([], 100)).toBe(0);
+  });
+  it('respects the limit for draws and the wider spread for falls', () => {
+    const draw = { ...bout, finish: 'draw' } as const;
+    expect(mainCutChance([bout, bout, bout, draw], 100)).toBe(0);
+    expect(mainCutChance([draw, draw, draw, bout], 100)).toBe(0);
+    // Six minutes over 25 starts at a roll of 5.5 / (25 × .27), with the wide tail about one night in twelve.
+    expect(mainCutChance([bout, bout], 50)).toBeCloseTo(0.224, 2);
+    expect(mainCutChance([{ ...bout, stip: 'falls' }, bout], 50)).toBeGreaterThan(0.29);
   });
 });

@@ -24,7 +24,7 @@ describe('the booker’s line', () => {
   it('adds why when something made the difference', () => {
     const said: Array<['long' | 'short' | 'near', Turn, NightCause, string]> = [
       ['long', 1, 'full', 'They had a full house with them and kept going.'], ['long', 0, 'full', 'A full house kept them going.'],
-      ['short', 1, 'full', 'Short, and it tore down a full house.'], ['near', 1, 'full', 'A full house lifted it.'],
+      ['short', 1, 'full', 'Short, and it had a full house on its feet.'], ['near', 1, 'full', 'A full house lifted it.'],
       ['long', -1, 'thin', 'It dragged in front of a thin house.'], ['short', 0, 'thin', 'They finished early in front of a thin house.'],
       ['short', -1, 'thin', 'It never got going in front of a thin house.'], ['near', -1, 'thin', 'A thin house took the life out of it.'],
       ['long', -1, 'after', 'It dragged after the match before it.'], ['short', 0, 'after', 'They had a hard act to follow and finished early.'],
@@ -36,6 +36,10 @@ describe('the booker’s line', () => {
 
   it('says the card ran long for a cut main event, whatever else happened', () => {
     for (const [length, turn] of [['short', -1], ['short', 0], ['near', -1]] as const) expect(line(length, turn, 'cut')).toBe('The card ran long, so the main event was cut short.');
+  });
+
+  it('keeps the result when a damaged report names an unknown cause', () => {
+    expect(line('long', 1, 'unknown' as NightCause)).toBe('It caught fire and kept going.');
   });
 
   it('gives no cause it has no words for', () => {
@@ -69,6 +73,11 @@ describe('minutes', () => {
     expect(minutesText({ minutes: 12, booked: 18 })).toBe('12 (booked 18)');
     expect(minutesText({ minutes: 23, booked: 18 })).toBe('23');
     expect(minutesText({ minutes: 18 })).toBe('18');
+  });
+
+  it('gives a fixed length once, with the right unit', () => {
+    expect(likelyMinutes({ low: 1, high: 1 })).toBe('Likely 1 minute');
+    expect(likelyMinutes({ low: 2, high: 2 })).toBe('Likely 2 minutes');
   });
 
   it('words a likely length and a gamble', () => {

@@ -162,3 +162,39 @@ export function nightRange(booked: number, o: { falls?: boolean; draw?: boolean 
   const { lo, hi } = bounds(booked), r = lengthSwing(o.falls) * NIGHT_Z80;
   return { low: clamp(Math.round(booked * (1 - r)), lo, hi), high: clamp(Math.round(booked * (1 + r)), lo, hi) };
 }
+
+/**
+ * Chance the undercard takes a surprising length off the main event (or as much as can be cut from a short one).
+ * Matches in running order, promos already deducted. Like nightRange, forecast an average house and predecessor:
+ * the centred roll is symmetric, so reversing its sign doesn't change the odds. No draws from the world's streams.
+ */
+export function mainCutChance(matches: readonly { minutes: number; finish?: string; stip?: StipulationKind | null }[], room: number): number {
+  const main = matches.at(-1);
+  if (!main || main.finish === 'draw') return 0;
+  const cut = Math.min(NIGHT.SURPRISE_MINUTES, main.minutes - bounds(main.minutes).lo);
+  if (!cut) return 0;
+  const target = room - main.minutes + cut;
+  const earlier = matches.slice(0, -1);
+  if (earlier.reduce((sum, m) => sum + (m.finish === 'draw' ? m.minutes : bounds(m.minutes).hi), 0) < target) return 0;
+
+  // Integrate both normal spreads through the real clock, then combine their whole-minute distributions.
+  let totals = [1];
+  for (const m of earlier) {
+    const times: number[] = [];
+    if (m.finish === 'draw') times[m.minutes] = 1;
+    else {
+      const clock = { against: false, falls: m.stip === 'falls' };
+      // Midpoints 0.01 standard deviations apart, covering over 99.9999% of the normal mass.
+      for (let i = -500; i < 500; i++) {
+        const z = (i + 0.5) / 100, mass = Math.exp(-z * z / 2) / (100 * Math.sqrt(2 * Math.PI));
+        const usual = nightMinutes(m.minutes, z, clock), wide = nightMinutes(m.minutes, z * NIGHT.WIDE, clock);
+        times[usual] = (times[usual] ?? 0) + mass * (1 - NIGHT.WIDE_CHANCE);
+        times[wide] = (times[wide] ?? 0) + mass * NIGHT.WIDE_CHANCE;
+      }
+    }
+    const next: number[] = [];
+    totals.forEach((a, i) => times.forEach((b, j) => { next[i + j] = (next[i + j] ?? 0) + a * b; }));
+    totals = next;
+  }
+  return totals.slice(Math.max(0, target)).reduce((sum, p) => sum + p, 0);
+}
