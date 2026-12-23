@@ -5992,7 +5992,7 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 
 Tab after the card heading reveals Jump to card actions. It takes the player to the live primary action or the first available action while a choice is outstanding. On a short screen the keyboard opens Delegate over the page, with one scroller. Opening Play ahead brings the confirmation into view. In Compare on a phone, the name stays pinned while the pay amount has keyboard focus. Let the browser finish scrolling before moving the amount clear of the name.
 
-*Checks.* Browser 890 walks all five screens in both directions, checks the sheet and shortcut, then tabs through the pay figures at 390 px and opens and closes both files. No saved or simulated values changed.
+*Checks.* Browser 312 checks the phone tap areas. Browser 890 walks all five screens in both directions, checks the sheet and the focused 44 px shortcut at 320, 390, 430 and 640 px, then tabs through the pay figures at 390 px and opens and closes both files. No saved or simulated values changed.
 
 **I419 (2026-12-23). One booking, one explanation (Version 286).** BACKLOG 78 and 91. Page only. The card or the player's plan supplies the marks. An idea supplies the reason only if winner and finish both match. Otherwise the booker explains the marked finish, including why to leave a draw level. The introduction and the call use the same names and finish. A broken promise names the cost. The booker signs the letters in the office.
 

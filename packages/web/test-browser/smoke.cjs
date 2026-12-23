@@ -28978,17 +28978,22 @@ async function roadSaturday(page) {
     await takeCall(page);
     await r.click('#tab-card');
     await tour('Cards', '#view-card');
-    await page.focus('#view-card #desk-title');
-    await page.keyboard.press('Tab');
-    const jump = await page.evaluate(() => {
-      const a = document.activeElement, b = a.getBoundingClientRect();
-      return a.textContent === 'Jump to card actions' && b.width > 70 && a.contains(document.elementFromPoint(b.left + 8, b.top + 8));
-    });
-    if (jump) await page.keyboard.press('Enter');
-    check(jump && await page.evaluate(() => {
-      const a = document.activeElement, b = a.getBoundingClientRect();
-      return a.closest('#action-bar, .week-dock') && a.contains(document.elementFromPoint(b.left + 8, b.top + 8));
-    }), 'One Tab after the card heading and Enter jump straight to the visible actions');
+    for (const width of [320, 390, 430, 640]) {
+      await page.setViewportSize({ width, height: width === 640 ? 360 : 720 });
+      await page.waitForTimeout(260);
+      await page.focus('#view-card #desk-title');
+      await page.keyboard.press('Tab');
+      const jump = await page.evaluate(() => {
+        const a = document.activeElement, b = a.getBoundingClientRect();
+        return a.textContent === 'Jump to card actions' && b.width > 70 && b.height >= 44
+          && [-21, 0, 21].every(d => a.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2 + d)));
+      });
+      if (jump) await page.keyboard.press('Enter');
+      check(jump && await page.evaluate(() => {
+        const a = document.activeElement, b = a.getBoundingClientRect();
+        return a.closest('#action-bar, .week-dock') && a.contains(document.elementFromPoint(b.left + 8, b.top + 8));
+      }), `At ${width} px the 44 px shortcut takes one Tab and Enter to reach the card actions`);
+    }
     await runCards(page);
     await page.waitForSelector('#results-continue',{ timeout: 60000 });
     await tour('Results', 'main');

@@ -3122,8 +3122,8 @@ button.link:hover, a:hover { text-decoration-thickness: 2px; }
 /* The Cards as a running order (D191): the show's name and dates, one line for the office, the main event billed, the
    rest ruled rows whose winner, finish and minutes read as values and open as controls. */
 .show-head { position: relative; }
-.jump-actions { position: absolute; z-index: 10; left: 0; top: 0; padding: 10px 14px; background: var(--surface); color: var(--ink); }
-.jump-actions:not(:focus) { clip-path: inset(50%); pointer-events: none; }
+.jump-actions { min-height: 44px; position: absolute; z-index: 10; left: 0; top: 0; padding: 10px 14px; background: var(--surface); color: var(--ink); }
+.jump-actions:not(:focus) { width: 0; padding: 0; overflow: hidden; white-space: nowrap; pointer-events: none; }
 .show-head .show-title { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 16px; margin-top: 4px; }
 .show-head h2 { font-family: var(--display); font-weight: 800; text-transform: uppercase; font-size: 30px; letter-spacing: .02em; line-height: 1; }
 .show-dates { font-family: var(--display); font-weight: 700; text-transform: uppercase; font-size: 18px; letter-spacing: .04em; color: var(--ink-2); }
