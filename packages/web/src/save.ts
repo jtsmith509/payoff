@@ -199,7 +199,8 @@ function checkReport(r: unknown, k: number): void {
       if (!(m.winner === null || isStr(m.winner)) || typeof m.blowoff !== 'boolean' || typeof m.broken !== 'boolean') throw bad('a match');
       if (m.weekly !== undefined) {
         const w = m.weekly;
-        if (!isObj(w) || (w.note !== undefined && !isStr(w.note)) || (w.ended !== undefined && w.ended !== true)
+        if (!isObj(w) || (w.otherTowns !== undefined && (!isArr(w.otherTowns) || !w.otherTowns.every(isStr)))
+          || (w.note !== undefined && !isStr(w.note)) || (w.ended !== undefined && w.ended !== true)
           || (w.heat !== undefined && (!isArr(w.heat) || w.heat.length !== 2 || !w.heat.every(isNum) || w.ended))) throw bad('a weekly bout report');
       }
       if (m.scene !== undefined && m.scene !== 'break-1' && m.scene !== 'blind-1' && m.scene !== 'decision-1') throw bad('a finish scene');

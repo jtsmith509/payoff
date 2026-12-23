@@ -29041,6 +29041,107 @@ async function roadSaturday(page) {
       JSON.stringify({ file, envelope, amounts, errors }));
     await ctx.close();
   }
+  // 910. Q13's seed 7 on the same weeknight cards. A dirty win then a DQ, or a week apart then the same escape.
+  {
+    const { tsImport } = require('tsx/esm/api');
+    const from = file => tsImport(file, path.join(__dirname, 'smoke.cjs'));
+    const { stepWeek, ENGINE_VERSION } = await from('../../engine/src/index.ts');
+    const { loadPinnedConstants } = await from('../../constants/src/index.ts');
+    const { SANDBOX } = await from('../src/scenarios.ts');
+    const { weekReport } = await from('../src/report.ts');
+    const c = loadPinnedConstants(), owner = { ticketPrice: 150, release: null, hire: null };
+    const start = SANDBOX.start(7, c, undefined, {
+      economy: { version: 1 }, tvOffers: true, style: { featureStyle: 'balanced', rosterStyle: 'mixed' },
+      premises: true, presence: true, townMemory: true, styleFit: true, settledMemory: true, halls: true,
+      admission: true, finishes: true, feuds: true, promos: true, promoEnds: true,
+      starPowerRules: 'walk-v1', repeatRules: 'rotate-v1', nightRules: 'night-v1',
+    });
+    const proposal = w => stepWeek(w, c, { owner }).decision.proposal;
+    const opening = proposal(start.world).loop.matches, main = opening.at(-1), [a,b] = main.wrestlers;
+    const cards = (w, how) => {
+      const p = proposal(w);
+      const bouts = [...opening.slice(0, -1), ...(how === 'off' ? [] : [{ ...main, finish: how, minutes: 9 }])];
+      return { loop: { id: p.loop.id, kind: 'loop', matches: bouts.map((m, i) => ({ ...m, id: p.loop.id + '-' + (i+1) })) },
+        ...(p.big ? { big: p.big } : {}), ...(w.week ? {} : { feuds: { declare: [{ a, b, by: 'owner' }] } }) };
+    };
+    const play = (w, how) => stepWeek(w, c, { owner, cards: cards(w, how) }).result;
+    const first = play(start.world, 'dirty'), off = play(first.world, 'off');
+    const prior = weekReport(start.world, first), tuesday = prior.nights.find(n => n.day === 'Tue');
+    for (const difficulty of ['easy', 'hard']) {
+      const { ctx, page, errors } = await fresh(browser);
+      const r = page.raw;
+      const open = async (world, reports, how) => {
+        const week = world.week + 1;
+        const game = { ...start, world, reports, difficulty, v: 2, engine: ENGINE_VERSION, verdict: null,
+          answers: { owner }, answersWeek: week, draft: how ? { key: 'cards', week, value: cards(world, how) } : null };
+        await page.evaluate(([key, g]) => {
+          localStorage.clear();
+          localStorage.setItem(key, JSON.stringify(g));
+        }, ['payoff-road-' + 'to-december', game]);
+        await page.reload();
+        await continueRun(page);
+        await page.waitForSelector('#approve-run, #call-lock, #run-booker');
+      };
+      const fits = async selector => {
+        for (const width of [320, 430, 390]) {
+          await page.setViewportSize({ width, height: 844 });
+          await page.waitForTimeout(250);
+          const ok = await page.evaluate(sel => {
+            const el = document.querySelector(sel), box = el?.getBoundingClientRect();
+            return box?.width >= 44 && box.height >= 44 && box.left >= 0 && box.right <= window.innerWidth
+              && document.documentElement.scrollWidth <= window.innerWidth;
+          }, selector);
+          check(ok, difficulty + ' ' + selector + ' fits and answers a 44 px tap at ' + width);
+        }
+      };
+      await page.setViewportSize({ width: 390, height: 844 });
+      await open(first.world, [prior], null);
+      await buildLoop(page);
+      await page.click(`#match-${a}-${b}, #match-${b}-${a}`);
+      await page.click('#step-winner .step-opt');
+      const last = await page.locator('#step-finish .last-meeting').allTextContents();
+      check(/Moose Malloy won dirty/.test(last.join()) && /dirty win or DQ/.test(last.join()), difficulty + ' shows the winner and the same escape beside Finish ' + last);
+      await open(first.world, [prior], 'dq');
+      await lineup(page);
+      await r.click('#tab-card');
+      await r.click('#loop-details > summary');
+      await fits('#loop-details > summary');
+      const town = await page.locator('#loop-details [data-last-town="T-B"]').allTextContents();
+      check(/Millbrook.*Moose Malloy.*dirty.*★/.test(town.join()) && town.join().includes(tuesday.attendance.toLocaleString('en-US')), difficulty + ' keeps the last Millbrook result, critic and paid ' + town);
+      await runCards(page);
+      await r.waitForSelector('#front-page');
+      await fits('#fp-night-Tue');
+      const current = (await saved(page)).reports.at(-1).nights.find(n => n.day === 'Tue');
+      const delta = current.attendance - tuesday.attendance;
+      const gate = await page.locator('#fp-night-Tue').textContent();
+      check(gate.includes(difficulty === 'easy' ? (delta > 0 ? '+' : '−') + Math.abs(delta) : (delta > 0 ? 'more paid' : 'fewer paid')), difficulty + ' compares the paid houses ' + gate);
+      const line = page.locator('#fp-nights .fp-weekly summary').filter({ hasText: 'Moose Malloy' });
+      if (await line.count()) {
+        await line.click();
+        await fits('#fp-nights .fp-weekly details[open] summary');
+      }
+      const towns = await page.locator('#fp-nights .fp-weekly details[open]').allInnerTexts();
+      check(['Port Quinlan', 'Millbrook', 'Fairview', 'Cedar Falls', 'Lone Pine'].every(t => towns.join().includes(t)), difficulty + ' opens every crowd that saw the escape ' + towns);
+      await page.reload();
+      await continueRun(page);
+      await r.waitForSelector('#front-page');
+      check((await line.count()) === 1, difficulty + ' keeps the town list in the saved paper');
+      await page.click('#results-continue');
+      await page.click('#confirm-owner');
+      await page.waitForSelector('#call-lock, #approve-run, #run-booker');
+      await page.click('#tab-feuds');
+      const feuds = await page.locator('#view-feuds').innerText();
+      check(/not booked.*promo/i.test(feuds), difficulty + ' explains a deliberate week apart ' + feuds.slice(-160));
+      await open(off.world, [prior, weekReport(first.world, off)], 'dirty');
+      await lineup(page);
+      await r.click('#tab-card');
+      const row = page.locator('#loop-card .bout-row').filter({ hasText: 'Moose Malloy' });
+      const text = await row.innerText();
+      check(/Fresh match/i.test(text) && /escape/i.test(text) && (difficulty === 'easy') === text.includes('+10%') && !errors.length,
+        difficulty + ' distinguishes a fresh pairing from the finish the town remembers ' + JSON.stringify({ text, errors }));
+      await ctx.close();
+    }
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

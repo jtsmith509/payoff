@@ -33,11 +33,11 @@ import { seasonHead } from './season-head';
 import { cashProgress, goalLabels, goalState, roadEvidence } from './campaign-goals';
 import { blockedStarts, blockedWords, bookedDeclarations, classicField, classicNotice, startedThisWeek, endedPairs, feudBlockers, feudDeskCards, feudOrigin, feudsEmpty, foldLines, labelsOf, needsEveryWeek, offScriptWeek, startCandidates, statusWords, type FeudDesk, type FeudOrigin } from './feud-table';
 import type { FeudEndReason } from '@payoff/engine';
-import { BLOWOFF_MIN_MEETINGS, blowoffReady, matchesNeeded, repeatFor, weeksToward } from '@payoff/engine';
+import { BLOWOFF_MIN_MEETINGS, blowoffReady, feudRestLine, matchesNeeded, repeatFor, weeksToward } from '@payoff/engine';
 import { freshNote, matchesShort, repeatNote, withRepeat } from './repeat-words';
 import { gambleLine, likelyMinutes, minutesText, nightLine, tiredLine } from './night-words';
 import { FIT_WORD, deskCards, premiseOpened, markWords, openingWords, optionMark, premiseFor, premiseGuide, premiseReads, premiseTaglines } from './premise';
-import { boutRepeat, repeatAdvice } from './towns';
+import { boutRepeat, meetingWords, paidChange, repeatAdvice } from './towns';
 import { fitLine, fitOf, fitWords } from './fit';
 import { h, type Child } from './dom';
 import { profilePanel, reviewAverages, yearAverages } from './roster-profile';
@@ -1269,16 +1269,17 @@ function fillStrip(capacity: number, fill: number | null, bracket: readonly [num
 function townStrips(v: OwnerView, pr: number): HTMLElement | null {
   const now = game!.world.week + 1, f = blind() ? null : roadForecast(v, pr).f;
   const rows = loopTowns(v.calendar).map((id) => townById(id)).filter((t): t is Town => !!t).map((t) => {
+    const lv = lastVisit(t.name, now);
+    const history = lv ? h('span', { class: 'note last-house' }, visitLine(lv.n)) : null;
     if (blind()) {
-      const lv = lastVisit(t.name, now);
       return lv ? h('div', { class: 'strip-row', 'data-town': t.id }, h('span', { class: 'strip-town' }, t.name),
-        fillStrip(lv.n.capacity, lv.n.attendance, null, `${stripLabel(lv.n.attendance, lv.n.capacity)} (week ${wkNo(lv.r.week)})`, lv.r.week)) : null;
+        fillStrip(lv.n.capacity, lv.n.attendance, null, `${stripLabel(lv.n.attendance, lv.n.capacity)} (week ${wkNo(lv.r.week)})`, lv.r.week), history) : null;
     }
     const x = f?.towns.find((y) => y.townId === t.id);
     if (!x) return null;
     const b: readonly [number, number] = x.floorOnly ? [x.low, x.capacity] : level() === 'easy' ? easyBand(x) : [x.low, x.high];
     return h('div', { class: 'strip-row', 'data-town': t.id }, h('span', { class: 'strip-town' }, t.name),
-      fillStrip(x.capacity, null, b, `Forecast ${x.floorOnly ? `${x.low.toLocaleString('en-US')}+` : countRange(b[0], b[1])} of ${x.capacity.toLocaleString('en-US')}`));
+      fillStrip(x.capacity, null, b, `Forecast ${x.floorOnly ? `${x.low.toLocaleString('en-US')}+` : countRange(b[0], b[1])} of ${x.capacity.toLocaleString('en-US')}`), history);
   }).filter((r): r is HTMLElement => !!r);
   return rows.length ? h('div', { class: 'price-strips', id: 'price-strips' }, h('p', { class: 'price-halls-head' }, blind() ? "Each town's last house" : `Each town's house at ${price(pr)}`), rows) : null;
 }
@@ -6923,7 +6924,17 @@ function feudsBoard(): HTMLElement {
   // On a phone (D227) an open feud's plan is a sheet over the board, in Rows and in Compare, never a fold in the table.
   const phone = phoneNow();
   const sheetRow = phone ? board.find((x) => x.kind !== 'ended' && x.key === feudOpen) ?? null : null;
-  const slotText = (x: BoardRow) => (x.kind === 'ended' ? '' : slotsThisWeek().get(x.key)?.join(', ') ?? 'not booked');
+  const slotText = (x: BoardRow) => {
+    if (x.kind === 'ended') return '';
+    const booked = slotsThisWeek().get(x.key);
+    if (booked) return booked.join(', ');
+    const note = step?.kind === 'decision' && step.decision.kind === 'cards' ? step.decision.notes?.loop : null;
+    // A gap alone could be an injury or the owner's edit. Only attribute the booker's own call.
+    if (note && [feudRestLine(nameOf(x.a), nameOf(x.b)), feudRestLine(nameOf(x.b), nameOf(x.a))].some(line => note.includes(line))) {
+      return "not booked · They met last week. The booker called for a promo instead.";
+    }
+    return 'not booked';
+  };
   const feudCell = (x: BoardRow) => h('span', { class: 'row', style: 'gap: 6px; flex-wrap: nowrap' }, pairFaces(x.a, x.b, 24),
     h('span', { class: 'cell-stack' },
       feudName(x),
@@ -6962,7 +6973,7 @@ function feudsBoard(): HTMLElement {
         cell: statusCol },
       ...(noClassic() ? [] : [{ key: 'december', cls: 'fb-detail', label: 'December', title: 'Fresh or stale at the Classic, for a feud eligible by then', cell: (x: BoardRow) => ((d) => (d ? h('span', { class: `fresh ${d[1]}` }, d[0]) : h('span', { class: 'note' }, '—')))(x.kind === 'run' ? decemberWords(x.r) : null) }]),
       { key: 'last', cls: 'fb-detail', label: 'Last result', sort: (x, y) => (run(x)?.last?.stars ?? -1) - (run(y)?.last?.stars ?? -1), cell: (x) => (x.kind === 'run' && x.r.last ? h('span', { class: 'cell-stack', title: x.r.last.text }, h('span', { class: 'stars' }, starText(x.r.last.stars)), h('span', { class: 'note' }, x.r.last.short)) : h('span', { class: 'note' }, '—')) },
-      { key: 'slot', label: 'This week', cell: (x) => (x.kind === 'ended' ? h('span', { class: 'note' }, '—') : ((sl) => (sl ? h('span', {}, sl) : h('span', { class: 'note' }, 'not booked')))(slotsThisWeek().get(x.key)?.join(', ') ?? null)) },
+      { key: 'slot', label: 'This week', cell: (x) => (x.kind === 'ended' ? h('span', { class: 'note' }, '—') : h('span', { class: slotsThisWeek().has(x.key) ? '' : 'note' }, slotText(x))) },
       { key: 'act', label: '', cls: 'pin-act', cell: (x) => (x.kind === 'ended' ? null : feudActCell(x)) },
     ], {
       fitTable: fitFeudPairs, sort: 'heat', caption: 'Feuds', empty: 'No feuds match.', noMatch: 'No feud matches this search or these filters.',
@@ -13773,10 +13784,23 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     const r = repeatFor(d.view, a, b, kind, false);
     return r && r.streak > 0 ? repeatNote(r.streak, r.mult, !blind()) : null;
   };
+  const previousFinish = (pair: readonly [string, string]): HTMLElement | null => {
+    const last = d.view.pairs.get(pairKeyOf(...pair))?.recent?.at(-1);
+    const text = meetingWords(last, nameOf, !!game!.world.townMemory);
+    return text ? h('p', { class: 'note last-meeting' }, text) : null;
+  };
   /** The running order's line under a pairing (D191): the feud and a length that works against it; the forecast is in the details. */
   const boutStory = (which: 'loop' | 'big', i: number): string => {
     const m = cardOf(which).matches[i]!, prog = programOf(m.wrestlers[0], m.wrestlers[1]), f = boutForecastOf(which, i);
-    return [prog ? `Feud, ${prog.weeks} wk` : null, metNote(cardOf(which).kind, m.wrestlers[0], m.wrestlers[1]), f?.length === 'long' ? `long for this pair (he'd book ${f.recommended})` : f?.length === 'short' ? `rushed (he'd book ${f.recommended})` : null].filter(Boolean).join(' · ');
+    const card = cardOf(which), key = pairKeyOf(...m.wrestlers);
+    const rotation = repeatFor(d.view, ...m.wrestlers, card.kind, false);
+    const fresh = rotation?.streak === 0 && d.view.pairs.get(key)?.recent?.some(x => x.loop);
+    const remembered = fresh && game!.world.townMemory && !m.blowoff && m.finish !== 'draw'
+      && (i === card.matches.length - 1 || (i === card.matches.length - 2 && card.matches.length >= 3))
+      && !card.segments?.some(p => p.targetId && pairKeyOf(p.wrestlerId, p.targetId) === key)
+      && boutRepeat(game!.world.relationships.find(r => r.key === key), loopTowns(d.view.calendar), m.plannedWinner, m.finish, d.view.calendar.week);
+    return [prog ? `Feud, ${prog.weeks} wk` : null, fresh ? freshNote(rotation.mult, level() === 'easy') : metNote(card.kind, ...m.wrestlers),
+      remembered ? m.finish === 'clean' ? 'Same clean win' : 'Same escape' : null, f?.length === 'long' ? `long for this pair (he'd book ${f.recommended})` : f?.length === 'short' ? `rushed (he'd book ${f.recommended})` : null].filter(Boolean).join(' · ');
   };
   /** The card's crowd on its summary line, without the comparison with his card (that's in the details, D191). */
   // It says what it covers, as the call's line does (final review of the trust pass): "6,345–7,495 expected · 5 nights".
@@ -14043,6 +14067,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
             open ? h('div', { class: 'bout-body', id: id('body') },
               h('p', { class: 'note bout-files' }, 'Files: ', who(a), ' · ', who(b)),
               bookingIntro(d, latest(), a, b, id('row')),
+              previousFinish(m.wrestlers),
               h('div', { class: 'bout-fields' },
                 h('div', { class: 'c-win' }, h('label', { class: 'cell-label', for: id('winner') }, 'Winner'),
                   h('select', { id: id('winner'), disabled: draw, 'aria-label': `${label}: winner`, onchange: (e: Event) => byId(which, m.id, (x) => ({ ...x, plannedWinner: (e.target as HTMLSelectElement).value })) },
@@ -14114,6 +14139,10 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
             h('p', { id: `${which}-ring`, class: 'note num' }, t.ringText),
             h('p', { id: `${which}-forecast`, class: 'note num' }, cardForecast(which)),
             which === 'loop' ? h('p', { id: 'loop-crowd', class: 'note num' }, cardCrowdLine(d, cardOf('loop'))) : null,
+            which === 'loop' ? loopTowns(d.view.calendar).map(id => {
+              const town = townNameOf(id), prior = lastVisit(town, d.view.calendar.week);
+              return prior ? h('p', { class: 'note', 'data-last-town': id }, h('b', {}, town), ' · ', visitLine(prior.n)) : null;
+            }) : null,
             h('ul', { class: 'plain bout-forecasts', id: `${which}-bout-forecasts` }, [...ms].reverse().map((m) => {
               const i = ms.indexOf(m);
               return h('li', { class: 'note num' }, `${SLOT_NAMES[positionLabel(i, ms.length)] ?? positionLabel(i, ms.length)} · ${nameOf(m.wrestlers[0])} vs ${nameOf(m.wrestlers[1])}: `, h('span', { id: `${which}-${m.id}-fc` }, boutMeta(which, i)));
@@ -14720,6 +14749,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         note ? h('p', { class: 'note pick-note', id: 'pick-note', role: 'status' }, note) : null,
         h('fieldset', { class: 'bout-step', id: 'step-finish', ...(vacant ? { 'aria-describedby': 'vacant-finish' } : {}) }, h('legend', {}, h('span', { class: 'step-n' }, stipStep && !b.call ? '3' : '2'), 'Finish'),
           vacant ? h('p', { class: 'note', id: 'vacant-finish' }, VACANT_FINISH) : null,
+          previousFinish(pair),
           finishTable, ((u) => (u ? whyNote('step-finish', u[0], u[1]) : null))(fopts.map((o) => (o.enabled || !o.why ? null : unlock(o.why, 'finish'))).find(Boolean) ?? null),
           blind() ? h('p', { class: 'note booker-why' }, finWhy) : null,
           ((f) => (f ? h('p', { class: 'note', id: 'fit-finish' }, `${fitWords(f, name)}, whichever finish you choose, if they both work it together.`) : null))(pairFit(d.view, pair))),
@@ -17482,6 +17512,15 @@ function bigLead(r: WeekReport, big: Night, main: Night['matches'][number]): str
 }
 type Night = WeekReport['nights'][number];
 
+function visitLine(night: Night): string {
+  const m = night.matches.find(x => x.slot === 'main');
+  const paid = `${night.attendance.toLocaleString('en-US')} paid`;
+  if (!m) return `Last visit · ${paid}`;
+  const result = m.winner ? `${m.winner} beat ${m.winner === m.a ? m.b : m.a} ${m.finish === 'dq' ? 'by DQ' : m.finish}`
+    : `${m.a} and ${m.b} · ${m.finish === 'draw' ? 'draw' : 'no contest'}`;
+  return `Last visit · ${result} · Critic ${starText(m.critic)} · ${paid}`;
+}
+
 /** One line per road pairing, then Saturday in running order. Keep the dated gate links with the bill. */
 function nightLines(r: WeekReport): HTMLElement[] {
   const loop = r.nights.filter(n => n.kind === 'loop');
@@ -17505,16 +17544,21 @@ function nightLines(r: WeekReport): HTMLElement[] {
           h('div', { class: 'fp-pair' }, m.id ? boutLink(r.week, m.id, linkId, label, n.day) : label),
           h('div', { class: 'fp-result' }, decision),
           h('div', { class: 'fp-grade' }, critic),
-          weekly ? h('div', { class: 'fp-weekly' }, weekly) : null);
+          weekly ? h('div', { class: 'fp-weekly' }, read?.weekly?.otherTowns?.length
+            ? h('details', {}, h('summary', {}, weekly), read.weekly.otherTowns.map(line => h('div', {}, line)))
+            : weekly) : null);
       }),
       group.map(n => {
         const date = nightDate(r.week, n.day as Weekday);
         const when = nightLabel(r.week, n.day as Weekday);
         const paid = `${n.attendance.toLocaleString('en-US')} of ${n.capacity.toLocaleString('en-US')}`;
+        const prev = road ? lastVisit(n.town, r.week)?.n : null;
         return h('button', { class: 'link night-link', id: `fp-night-${n.day}`, 'aria-label': `Open ${dayName(date)}’s card in ${n.town}`,
           'aria-describedby': `fp-house-${n.day}`, onclick: () => showNight(nightId(r, n.day)) },
           h('span', {}, `${when} · ${n.town} ›`),
-          h('span', { class: 'num', id: `fp-house-${n.day}` }, `${paid}${soldOutNight(n) ? ' · sold out' : ''}${n.attendance ? ' · ' + price(visitPrice(r, n)) : ''}`));
+          h('span', { class: 'num', id: `fp-house-${n.day}` }, `${paid}${soldOutNight(n) ? ' · sold out' : ''}${n.attendance ? ' · ' + price(visitPrice(r, n)) : ''}`,
+            prev ? h('span', { class: 'last-house' }, ` · ${paidChange(n.attendance, prev.attendance, level())} since last visit`) : null),
+          prev ? h('span', { class: 'note last-house' }, visitLine(prev)) : null);
       })),
       ...groupPromoLines(group).map(line => h('li', {}, line))];
   });

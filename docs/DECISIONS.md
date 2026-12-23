@@ -5988,6 +5988,14 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 - *Size.* With the draft file (I409), the page goes from 2,894,464 to 2,897,765 bytes, the hosted page from 2,897,359 to 2,900,660. Loop Home starts the car (6,560 bytes) and beam (5,710) alongside the road, 12,270 extra bytes on a fresh visit to that screen. December already uses the 70,588-byte winter base in place of the ordinary road (I405). No extra art loads on the title screen.
 - *Checks.* `portrait-load`, `scene-load`, `flash-plan`, `show-play` and `finish-load` cover waiting, failure, reuse and the opening deadline. Browser checks 720–739 hold files across play and repeat visits, inspect the frames, follow the live canvas and check both Motion settings. Checks 73, 171, 188, 431–433, 502, 504–505, 540–541, 543–544 and 560 now distinguish waiting, optional movement and confirmed failure.
 
+**I422 (2026-12-23). What this town saw last time (Version 289).** Q15, page only. Keep the engine and all results unchanged.
+
+- Tell the last result beside Finish on the call, in the builder and when editing a row. Dirty and DQ count as the same escape by the same winner. A returning pair can have a fresh match and still repeat that escape. Only a featured bout in a town that remembers it gets that warning. Keep the pairing's rating separate.
+- Show the previous weeknight main event, critic and paid house on the town's Office and forecast rows. In the paper compare the paid houses on the existing date link. Easy gives the difference, Normal and Hard the direction. A change in ticket sales gets no single cause.
+- Tie the reason for a week apart to the booker's own promo note. Keep every further confirmed town with the printed weekly note. Open it for the other results. Older papers keep their original line.
+
+*Checks.* Browser 910 plays the seed 7 cards from Q13 on Easy and Hard, including a reload and the week apart. Check the sizes at 320, 390 and 430 px. Unit tests in towns.test.ts cover the finish words, reset and paid changes. report.test.ts checks the list in packed weeks and rejects damaged entries.
+
 **I420 (2026-12-23). Play a week by keyboard in a short window (Version 287).** BACKLOG 61, D190 and D191. Page only. Keep the current bars and the talent file and envelope focus rules. The existing Office, call, Cards, results and Books already keep their controls in view at 640 × 360.
 
 Tab after the card heading reveals Jump to card actions. It takes the player to the live primary action or the first available action while a choice is outstanding. On a short screen the keyboard opens Delegate over the page, with one scroller. Opening Play ahead brings the confirmation into view. In Compare on a phone, the name stays pinned while the pay amount has keyboard focus. Let the browser finish scrolling before moving the amount clear of the name.
