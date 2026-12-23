@@ -1381,9 +1381,7 @@ const pro = (id: string): Pronouns => pronounsOf(game?.world.characters[id]);
  * read again from the pool's seed, so nothing is added to the save. Cached per run.
  */
 let rolesCache: { key: string; roles: ReadonlyMap<string, ProfileRole> } | null = null;
-function openingRoles(): ReadonlyMap<string, ProfileRole> {
-  const g = game;
-  if (!g) return new Map();
+function openingRoles(g: Save): ReadonlyMap<string, ProfileRole> {
   const d = g.drafted, key = `${g.scenario.id}|${g.scenario.seed}|${g.scenario.specialist ?? ''}|${d?.poolVersion ?? ''}`;
   if (rolesCache?.key === key) return rolesCache.roles;
   const roles = new Map<string, ProfileRole>();
@@ -1396,16 +1394,16 @@ function openingRoles(): ReadonlyMap<string, ProfileRole> {
 }
 // One deal per world. Each new week reuses the line numbers, including for wrestlers who left the roster.
 const fileCache = new WeakMap<World, ReturnType<typeof dealFiles>['files']>();
-function printedFiles(g: PrintedSave) {
+function printedFiles(g: PrintedSave, legacy = false) {
   const w = g.world, cached = fileCache.get(w);
   if (cached) return cached;
-  const roles = openingRoles(), signed = new Set(w.promotion?.roster);
+  const roles = openingRoles(g), signed = new Set(w.promotion?.roster);
   const ids = Object.keys(w.wrestlers).sort().sort((a, b) => Number(signed.has(b)) - Number(signed.has(a)));
-  const people = ids.flatMap((id): ProfileSubject[] => {
+  const people = ids.flatMap((id): (ProfileSubject & { careerMatches?: number })[] => {
     const character = w.characters[id], wrestler = w.wrestlers[id]!;
     if (!character) return [];
     const role = roles.get(id) ?? (wrestler.attraction?.kind === 'giant' ? { kind: 'giant' as const } : undefined);
-    return [{ seed: w.identity.seed, character, billedName: nameIn(w, id), alignment: wrestler.alignment, ...(role ? { role } : {}) }];
+    return [{ seed: w.identity.seed, character, billedName: nameIn(w, id), careerMatches: legacy ? undefined : wrestler.careerMatches, alignment: wrestler.alignment, ...(role ? { role } : {}) }];
   });
   const { files, choices } = dealFiles(people, g.fileChoices);
   g.fileChoices = choices;
@@ -1991,6 +1989,7 @@ function loadParsed(parsed: unknown): (Save & { dropped?: Dropped }) | string {
   if (typeof s !== 'string') {
     const raw = parsed as PrintedSave, restored: PrintedSave = withRecords(s);
     if (raw.fileChoices) restored.fileChoices = readChoices(raw.fileChoices);
+    else printedFiles(restored, true); // Keep the pre-I424 roster's generated choices.
     if (raw.editions) restored.editions = readEditions(raw.editions);
     return restored;
   }
@@ -3101,7 +3100,7 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekR
         if (old) g.editions[r.week] = old;
       }
     }
-    const edition = chooseEdition(rep.nights, rep.week, Object.values(g.editions));
+    const edition = chooseEdition(rep.nights, rep.week, Object.values(g.editions), g.reports.at(-1));
     if (edition) g.editions[rep.week] = edition;
   }
   g.reports.push(rep);
@@ -15635,9 +15634,9 @@ const draftPayLine = (deal: DraftContracts['terms'][string]) => `${dollars(deal.
 function draftFiles(d: LiveDraft) {
   const { pool, seed } = d;
   const opening = new Set(officeDraft(pool, 'booker', d.contracts));
-  const people = pool.characters.filter(ch => pool.wrestlers[ch.id]).map((character): ProfileSubject => {
+  const people = pool.characters.filter(ch => pool.wrestlers[ch.id]).map((character): ProfileSubject & { careerMatches: number } => {
     const candidate = pool.wrestlers[character.id]!, specialist = pool.specialists?.find(s => s.id === character.id);
-    return { seed, character, billedName: candidate.ringName ?? candidate.name, alignment: candidate.alignment,
+    return { seed, character, careerMatches: candidate.careerMatches, billedName: candidate.ringName ?? candidate.name, alignment: candidate.alignment,
       ...(specialist ? { role: { kind: 'specialist', skill: specialist.skill } } : {}) };
   }).sort((a, b) => Number(opening.has(b.character.id)) - Number(opening.has(a.character.id)) || a.character.id.localeCompare(b.character.id));
   return dealFiles(people);
@@ -15861,11 +15860,11 @@ function circuitCard(): HTMLElement {
     wcSec('circuit-stops', 'The route', h('ol', { class: 'wc-route' }, ordinary.map((n) => {
       const t = townAtIndex(w, n.townIndex);
       if (!t) return null;
-      const last = townNights(t.id)[0], b = buildingOf(t.id, t.name, t.capacity);
+      const visits = townNights(t.id), last = visits[0], b = buildingOf(t.id, t.name, t.capacity);
       return h('li', { class: 'wc-stop', id: `circuit-${t.id}` },
         h('span', { class: 'wc-town' }, townPrefix(t.name, venueOf(t.id, t.name).name), venueLink(t.id, t.name, `circuit-${t.id}-venue`),
-          ' · ', h('span', { class: 'wc-day' }, NIGHTS_OF[n.day] ?? n.day, n.townIndex === 0 ? ' and big Saturdays' : ''),
-          b.stop ? h('small', {}, b.stop) : null),
+          h('small', { class: 'wc-day' }, b.stop || NIGHTS_OF[n.day] || n.day),
+          w.style ? h('small', {}, 'Crowd · ', h('span', { id: `circuit-${t.id}-crowd` }, crowdField(t.smart, level(), visits.length))) : null),
         h('span', { class: 'wc-seats num' }, `${t.capacity.toLocaleString('en-US')} seats`,
           h('small', {}, last ? `last: ${last.n.attendance.toLocaleString('en-US')}, ${nightLabel(last.week, last.n.day as Weekday)}` : 'no shows yet')));
     }))));
@@ -15890,10 +15889,9 @@ function venueCard(townId: string): HTMLElement {
         h('dl', { class: 'tf-fields', id: 'venue-fields' },
           wcField('Capacity', t.capacity.toLocaleString('en-US'), 'venue-capacity'),
           wcField('Nights', `${usual ? NIGHTS_OF[usual.day] : '—'}${k === 0 ? ', and Saturday for the big shows' : ''}`, 'venue-nights'),
-          // The crowd's taste under the style rules (D158 step 4), by level.
-          g.world.style ? wcField('Crowd', crowdField(t.smart, level(), nights.length), 'venue-crowd') : null,
           wcField('Doors', `${v.doors} · bell ${v.bell}`, 'venue-doors')))),
     wcSec('venue-room', 'The room', h('p', { class: 'tf-blurb' }, b.passage)),
+    b.backstage ? wcSec('venue-backstage', 'Backstage · From the office', h('p', { class: 'tf-blurb' }, b.backstage)) : null,
     wcSec('venue-next', 'Next show here', h('p', { id: 'venue-next-show' }, next ? `${nightLabel(next.week, next.day as Weekday)}: ${next.card}` : 'Nothing booked here before the run ends.')),
     wcSec('venue-record', 'Houses', nights.length
       ? [h('dl', { class: 'tf-fields tf-record' },

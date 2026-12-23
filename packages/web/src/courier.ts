@@ -1,4 +1,7 @@
 /** The paper uses only the facts a reader could have known that week. */
+import { isMaskedRingName } from '@payoff/engine';
+import { venueOf } from './bill';
+import { STORIES, type RoadStory } from './road-stories';
 import { pickIndex } from '@payoff/media';
 import { lineWords } from './finish-words';
 import type { Difficulty } from './save';
@@ -90,8 +93,45 @@ export function readEditions(raw: unknown): Editions {
     typeof x.town === 'string' && typeof x.form === 'string' && typeof x.repeat === 'boolean'));
 }
 
+/** Compare the selected stop with all five results, including the towns resting this week. */
+function trueFacts(night: NightLine, loop: readonly NightLine[], previous: readonly NightLine[]) {
+  const m = night.matches.at(-1)!;
+  const facts = new Set<RoadStory['fact']>();
+  const rest = loop.filter(n => n !== night);
+  if (fullHouse(night)) facts.add('sold');
+  if (night.attendance < night.capacity && rest.every(n => n.attendance < night.attendance)) facts.add('biggest');
+  if (night.attendance * 2 < night.capacity) facts.add('thin');
+  const rating = m.critic;
+  if (rating !== null && rest.every(n => {
+    const other = criticOf(n);
+    return other !== null && other < rating;
+  })) facts.add('best');
+  if (!facts.size) facts.add('ordinary');
+  // A name alone could be a different person. Require the same two IDs and an unambiguous record.
+  const meetings = previous.flatMap(n => n.matches).filter(x => m.ids && x.ids && samePair(x, m));
+  if (meetings.some(x => x.slot === 'main')) facts.add('main');
+  if (meetings.length && m.winner && m.winnerId && meetings.every(x => !x.broken && x.winner && x.winnerId)) {
+    if (meetings.every(x => x.winnerId === m.winnerId && x.winner === m.winner)) facts.add('repeat');
+    if (meetings.every(x => x.winnerId !== m.winnerId && x.winner === (m.winner === m.a ? m.b : m.a))) facts.add('revenge');
+  }
+  return facts;
+}
+
+export function printStory(story: RoadStory, night: NightLine) {
+  const { a, b, winner, minutes } = night.matches.at(-1)!;
+  const loser = winner === a ? b : a;
+  const byline = (name: string) => isMaskedRingName(name) ? name : short(name);
+  const words: Record<string, string> = {
+    A: a, B: b, Winner: winner ?? '', Loser: loser, W: byline(winner ?? ''), L: byline(loser),
+    Town: night.town, Hall: venueOf(night.townId ?? '', night.town).name, Day: DAY_WORDS[night.day] ?? night.day,
+    Crowd: count(night.attendance), Minutes: String(minutes),
+  };
+  const fill = (s: string) => s.replace(/\{(\w+)\}/g, (token, key: string) => words[key] ?? token);
+  return { headline: fill(story.headline), lead: fill(story.lead) };
+}
+
 /** Omit history only when reconstructing an older edition. Plain headlines stay true after the first stop too. */
-export function chooseEdition(nights: readonly NightLine[], week: number, history?: readonly RoadEdition[]): RoadEdition | null {
+export function chooseEdition(nights: readonly NightLine[], week: number, history?: readonly RoadEdition[], previous?: Pick<WeekReport, 'week' | 'nights'>): RoadEdition | null {
   const night = storyNight(nights, history?.slice(-2).map(x => x.town));
   if (!night) return null;
   const finish = night.matches.at(-1)!.finish, again = night !== nights[0];
@@ -100,6 +140,14 @@ export function chooseEdition(nights: readonly NightLine[], week: number, histor
   const offset = pickIndex(`${week}/${night.day}`, 2);
   if (!history) return { town: night.town, form: forms[(again ? 2 : 0) + offset]!, repeat: true };
   const used = history.map(x => x.form);
+  if (night.townId) {
+    const facts = trueFacts(night, nights, previous?.week === week - 1 ? previous.nights : []);
+    const eligible = STORIES.flatMap((story, i) => story.finish === finish && facts.has(story.fact) ? [`story/${i + 1}`] : []);
+    if (eligible.length) {
+      const form = eligible.reduce((a, b) => used.lastIndexOf(b) < used.lastIndexOf(a) ? b : a);
+      return { town: night.town, form, repeat: false };
+    }
+  }
   const options = [...new Set(forms.slice(0, again ? 4 : 2))];
   // Break ties with the same seeded choice as before. Never use "again" at the first stop.
   if (offset) options.reverse();
@@ -115,6 +163,10 @@ export function loopLead(nights: readonly NightLine[], week: number, printed?: R
   const { a, b, winner, finish } = s.main;
   if (winner === null && finish !== 'draw') return null;
   if (winner !== null && winner !== a && winner !== b) return null;
+  if (edition.form.startsWith('story/')) {
+    const story = STORIES[Number(edition.form.slice(6)) - 1];
+    if (story?.finish === finish && night.town === edition.town) return printStory(story, night);
+  }
   const loser = winner === a ? b : a;
   const T = night.town;
   const W = winner === null ? '' : short(winner), L = short(loser);

@@ -5996,6 +5996,14 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 
 *Checks.* wrestler-wall.test.ts covers grouping, roster order and arrow navigation across short rows. Browser 940–943 cover the three levels, four clicks, changing a pair, keys, reload, absent and hurt wrestlers, phone widths and drawn portraits. Migrate 19, 64, 129, 170, 218, 222, 244, 257, 280, 320, 339, 342–343, 386–387 and 395 from the pick lists, including the Change link and visibility of warnings on the wall.
 
+**I424 (2026-12-23). Sixty lives, sixty stories and the halls (Version 291).** Q17. Page only. The simulation, profiles and results are unchanged.
+
+- Give the 17 members of the cast their existing stories first. Deal complete lives without replacement to the rest, by style and career band or by mask. Use the billed name and the wrestler's pronouns. Keep both program choices and the life index in a three-number row. The earlier two-number cast rows and longer generated rows retain their meanings. When no life fits, the generated file has 30 first trades to draw on.
+- The Courier still rests two towns. At the chosen stop, use the least recently printed story matching both the finish and a fact of the night. Check last week's results by the two wrestlers, the best main event by the critic and a full house by paid attendance. Fall back to I416 where needed. Story numbers and life indices are permanent. Append to the lists.
+- Each route stop gets its new line. Keep the level's crowd reading with the town on the route. Each hall gets a new caption, room description and Backstage note from the office. The hall makes no claim about the crowd's preferences.
+
+*Checks.* biography, courier, places and writing-seasons cover all 60 lives, 20 extra trades and 60 stories, including both divisions, a single name and a mask. Audit 60 seasons and reject a deliberately false sellout. Browser 930 reads all five booking sheets at 320, 390 and 430 px. Migrate 35, 104, 113, 114 and 326 for the new lead and the circuit. Recheck 830 and 831 for a saved life and a packed paper.
+
 **I422 (2026-12-23). What this town saw last time (Version 289).** Q15, page only. Keep the engine and all results unchanged.
 
 - Tell the last result beside Finish on the call, in the builder and when editing a row. Dirty and DQ count as the same escape by the same winner. A returning pair can have a fresh match and still repeat that escape. Only a featured bout in a town that remembers it gets that warning. Keep the pairing's rating separate.

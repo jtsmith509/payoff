@@ -1,8 +1,15 @@
 /** A background belongs to the original person. The current office, persona, estimates and results never seed it. */
-import { wrestlerProfile, type Character, type ProfileSubject, type RingStyle, type WrestlerProfile } from '@payoff/engine';
+import { experienceBand, isMaskedRingName, pronounsOf, wrestlerProfile, type Character, type ProfileSubject, type RingStyle, type WrestlerProfile } from '@payoff/engine';
 import { seeded } from './art';
 import { CAST_STORIES, type Background } from './cast-biographies';
 import { castKey } from './portraits';
+import { LIVES, MORE_TRADES } from './lives';
+
+export function fillLife(text: string, name: string, ch: Pick<Character, 'division'>): string {
+  const Last = name.startsWith('The ') || isMaskedRingName(name) ? name : name.split(' ').at(-1)!;
+  const words: Record<string, string> = { ...pronounsOf(ch), Name: name, Last };
+  return text.replace(/\{(\w+)\}/g, (token, key: string) => words[key] ?? token);
+}
 
 const origins = [
   'The family kept a boardinghouse where supper brought a new set of stories every evening.',
@@ -27,6 +34,7 @@ const trades: readonly [string, string][] = [
   ['Former lunch counter cook', 'The first job was flipping cakes at a lunch counter where the local athletes ate on credit.'],
   ['Worked in a bindery', 'Stitching the backs of account books paid by the dozen and left the evenings free.'],
 ];
+const allTrades = [...trades, ...MORE_TRADES];
 const schooling = [
   'A wrestling school offered evening classes in exchange for looking after the equipment and sweeping the floor.',
   'A notice in a sporting weekly led to a wrestling school with a single mat and a very exacting instructor.',
@@ -59,15 +67,15 @@ const masks = [
 ];
 
 export function biography(seed: number, ch: Pick<Character, 'id' | 'name' | 'birthWeek' | 'source' | 'division'>,
-  profile: Pick<WrestlerProfile, 'masked' | 'style'>, deal?: DrawLine): Background & { authored: boolean } {
+  profile: Pick<WrestlerProfile, 'masked' | 'style'>, deal?: DrawLine, expanded = false): Background & { authored: boolean } {
   const key = castKey(seed, ch, profile.masked);
   const story = key && CAST_STORIES[key];
   if (story) return { ...story, authored: true };
   const draw = seeded(`biography/v1/${seed}/${ch.id}/${ch.birthWeek}/${ch.division ?? 'men'}`);
   const pick = <T>(key: string, xs: readonly T[]) => xs[deal ? deal(key, xs.length) : Math.floor(draw() * xs.length)]!;
-  const [hook, work] = pick('trade', trades);
+  const [hook, work] = pick('trade', expanded ? allTrades : trades);
   const training = ch.source === 'school' ? pick('school', schooling) : pick('lesson', lessons);
-  const lines = [pick('origin', origins), work, training, pick('reason', reasons)];
+  const lines = [pick('origin', origins), fillLife(work, '', ch), training, pick('reason', reasons)];
   if (!deal || deal(`habit/${profile.style}`, 1) === 0) lines.push(manner[profile.style]);
   if (profile.masked) lines.push(pick('disguise', masks));
   return { authored: false, hook, story: lines.join(' ') };
@@ -87,9 +95,13 @@ export function readChoices(raw: unknown): FileChoices {
 /**
  * Deal to the opening roster first, then the other candidates. Count returning people before dealing to a newcomer.
  * Each saved row holds style, second program line, then trade, training, origin, reason, habit and (under a mask) disguise.
+ * A three-number row instead holds the two profile choices and the index of a complete life (I424).
  * A turn reads the same slot on the new side. A habit's second slot means silence.
  */
-export function dealFiles(people: readonly ProfileSubject[], previous: FileChoices = {}) {
+type Subject = ProfileSubject & { careerMatches?: number };
+export function dealFiles(people: readonly Subject[], previous: FileChoices = {}) {
+  // Count even people no longer in the office. A released wrestler still owns the story.
+  const taken = new Set(Object.values(previous).filter(r => r.length === 3).map(r => r[2]!));
   const counts = new Map<string, number[]>(), files = new Map<string, PrintedFile>();
   const choices = { ...previous };
   for (const person of [...people].sort((a, b) => Number(!!previous[b.character.id]) - Number(!!previous[a.character.id]))) {
@@ -114,7 +126,25 @@ export function dealFiles(people: readonly ProfileSubject[], previous: FileChoic
       return at;
     };
     const profile = wrestlerProfile(person, deal);
-    files.set(ch.id, { profile, background: biography(seed, ch, profile, deal) });
+    const key = castKey(seed, ch, profile.masked);
+    const fixed = key && CAST_STORIES[key];
+    const expanded = person.careerMatches !== undefined;
+    let index = saved?.length === 3 ? saved[2] : undefined;
+    if (!fixed && !saved && expanded) {
+      const style = profile.masked ? 'masked' : profile.style;
+      const band = experienceBand(person.careerMatches!);
+      const pool = LIVES.flatMap((life, i) => life.style === style && (!life.experience || life.experience === band) && !taken.has(i) ? [i] : []);
+      if (pool.length) index = pool[Math.floor(draw() * pool.length)];
+    }
+    const life = index === undefined ? undefined : LIVES[index];
+    if (!fixed && life && index !== undefined) {
+      taken.add(index);
+      row.push(index);
+      const fill = (text: string) => fillLife(text, person.billedName, ch);
+      files.set(ch.id, { profile, background: { authored: true, hook: fill(life.hook), story: fill(life.story) } });
+    } else {
+      files.set(ch.id, { profile, background: biography(seed, ch, profile, deal, expanded) });
+    }
     choices[ch.id] = row;
   }
   return { files, choices };

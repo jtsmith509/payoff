@@ -3344,7 +3344,7 @@ async function roadSaturday(page) {
       else break;
     }
     const h44 = await page.textContent('#week-headline');
-    check(/(filled the hall in|came out in .+ the biggest crowd of the week|the week's best main event|drew [\d,]+ on Monday)/.test(h41) && !/estimate/.test(h41) && /forecast/i.test(review) && closed && !/No forecast saved/.test(review) && folded
+    check(/^4,000 people packed Port Quinlan Memorial Hall to a sellout on Monday/.test(h41) && /Otto Rourke thrown out and Lefty Logan given the match/.test(h41) && !/estimate/.test(h41) && /forecast/i.test(review) && closed && !/No forecast saved/.test(review) && folded
       && /^Saturday in Port Quinlan: .* in the main event/.test(h44) && (refusal === null || /(loop card|big show|Lamplight Classic)/i.test(refusal) && /refused/.test(refusal)) && errors.length === 0,
       `ordinary weeks read as one headline (${h41.trim()}); the recap stands above last week's line; a big Saturday leads with the ring (${h44.slice(0, 90)}); a refusal names its card (${refusal ? refusal.replace(/\s+/g, ' ').slice(0, 60) : 'no refusal this run'})`);
     await ctx.close();
@@ -8347,7 +8347,7 @@ async function roadSaturday(page) {
     await page.waitForSelector('#venue-card');
     const reportSheet = await page.textContent('#dialog-title');
     await page.click('#dialog-close');
-    const DAYS = ['Mondays and big Saturdays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays'];
+    const DAYS = ['Home office, Mondays and big Saturdays.', 'Tuesdays on the National Guard drill floor.', 'Wednesdays at the Route 9 roller rink.', "Thursdays at the veterans' post on Main.", 'Fridays, the smallest room on the circuit.'];
     check(/PQW · Letterhead/.test(promo.tab) && promo.founded === '1946' && /Long-running grudges/.test(promo.known) && /Lamplight Classic/.test(promo.history) && / vs /.test(promo.best)
       && route.length === 5 && route.every(([d, n, s], k) => d === DAYS[k] && n.split(towns[k][1]).length === 2 && s === `${towns[k][2].toLocaleString('en-US')} seats`)
       && sheets.every((x, k) => x.cap === towns[k][2] && x.art && /: (Loop card|Big show|.*Classic)/.test(x.next) && x.shows > 0 && /Booking Sheet/.test(x.tab)) && crestBack === 'mast-crest'
@@ -8835,11 +8835,7 @@ async function roadSaturday(page) {
       await page.waitForSelector('#circuit-card');
       const fields = {};
       for (const id of ['T-A', 'T-B', 'T-C']) {
-        await page.click(`#circuit-${id}-venue`);
-        await page.waitForSelector('#venue-card');
-        fields[id] = await page.textContent('#venue-crowd');
-        await page.click('#venue-circuit');
-        await page.waitForSelector('#circuit-card');
+        fields[id] = await page.textContent(`#circuit-${id}-crowd`);
       }
       await page.click('#dialog-close');
       await ctx.close();
@@ -8902,9 +8898,7 @@ async function roadSaturday(page) {
         await t.page.click('#promo-circuit');
         out.fields = {};
         for (const id of ['T-A', 'T-B', 'T-C']) {
-          await t.page.click(`#circuit-${id}-venue`);
-          out.fields[id] = await t.page.textContent('#venue-crowd');
-          await t.page.click('#venue-circuit');
+          out.fields[id] = await t.page.textContent(`#circuit-${id}-crowd`);
         }
         await t.page.click('#dialog-close');
       }
@@ -21928,7 +21922,7 @@ async function roadSaturday(page) {
       await page.click('#dialog-close');
       await page.click('#tab-circuit');
       const circuit = await page.textContent('#circuit-card');
-      if (!circuit.includes('Port Quinlan Memorial Hall · Mondays and big Saturdays') || !circuit.includes('Out on Route 9, past the fairgrounds.')
+      if (!circuit.includes('Port Quinlan Memorial Hall') || !circuit.includes('Home office, Mondays and big Saturdays.') || !circuit.includes('Wednesdays at the Route 9 roller rink.')
         || /big building|open a building/.test(circuit) || !rep.nights.every(n => circuit.includes('last: ' + n.attendance.toLocaleString('en-US') + ','))) bad.push([width, circuit]);
       await fit('circuit');
       await page.click('#tab-books');
@@ -29315,6 +29309,38 @@ async function roadSaturday(page) {
       });
     });
     check(inspect, 'A hurt wrestler can be inspected on either side and cannot be picked even on a second click');
+    await ctx.close();
+  }
+
+  // 930. All five booking sheets can be read on a phone. The crowd reading belongs to the circuit.
+  {
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
+    await newRun(page, 2);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#mast-crest');
+    await page.click('#promo-circuit');
+    const problems = [];
+    for (const width of [320, 390, 430]) {
+      await page.setViewportSize({ width, height: 780 });
+      for (const id of ['T-A', 'T-B', 'T-C', 'T-D', 'T-E']) {
+        await page.click('#circuit-' + id + '-venue');
+        await page.waitForSelector('#venue-card');
+        const fits = await page.evaluate(() => {
+          const card = document.querySelector('#venue-card');
+          const content = ['figcaption', '#venue-room p', '#venue-backstage p'].map(s => card.querySelector(s));
+          return !card.querySelector('#venue-crowd') && /From the office/.test(card.querySelector('#venue-backstage-h')?.textContent)
+            && content.every((node, i) => {
+              if (!node || node.textContent.length < [30, 300, 90][i]) return false;
+              const r = node.getBoundingClientRect();
+              return r.left >= 0 && r.right <= window.innerWidth + 1 && r.height > 0 && node.scrollWidth <= node.clientWidth + 1 && node.scrollHeight <= node.clientHeight + 1;
+            });
+        });
+        if (!fits) problems.push([width, id]);
+        await page.click('#venue-circuit');
+      }
+    }
+    check(!problems.length && !errors.length, 'The complete captions, rooms and notes from the office fit on all five phone sheets (' + JSON.stringify(problems) + ', ' + errors + ')');
     await ctx.close();
   }
 

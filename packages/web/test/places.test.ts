@@ -14,13 +14,14 @@ describe('the circuit\'s buildings', () => {
   it('names a town once and keeps the directions at Fairview', () => {
     expect(townPrefix('Port Quinlan', 'Port Quinlan Memorial Hall')).toBe('');
     expect(townPrefix('Port Adair', 'Memorial Hall')).toBe('Port Adair · ');
-    expect(BUILDINGS['T-A']?.stop).toBe('');
-    expect(BUILDINGS['T-C']?.stop).toBe('Out on Route 9, past the fairgrounds.');
+    expect(BUILDINGS['T-A']?.stop).toBe('Home office, Mondays and big Saturdays.');
+    expect(BUILDINGS['T-C']?.stop).toBe('Wednesdays at the Route 9 roller rink.');
   });
   it('has a hand-written card for each of the five, by the same IDs as their halls', () => {
     expect(Object.keys(BUILDINGS).sort()).toEqual(STANDARD_LOOP.map((t) => t.id).sort());
     expect(Object.keys(VENUES).sort()).toEqual(Object.keys(BUILDINGS).sort());
     for (const b of Object.values(BUILDINGS)) {
+      expect(b.backstage?.length).toBeGreaterThan(80);
       expect(b.detail.length).toBeGreaterThan(10);
       expect(b.passage.length).toBeGreaterThan(b.detail.length);
       // no claim that a crowd rewards something the simulation doesn't model
