@@ -12,9 +12,9 @@ const picks = officeDraft(pool, 'booker');
 
 it('gives today’s pull at 400 and more to bigger names', () => {
   expect(starDraw(400, 400)).toBeCloseTo(2.7982, 4);
-  expect(starDraw(400, 400, 'names-v1')).toBeCloseTo(2.7968, 4);
-  expect(starDraw(700, 700, 'names-v1') / starDraw(700, 700)).toBeCloseTo(1.288, 3);
-  expect(starDraw(200, 200, 'names-v1') / starDraw(200, 200)).toBeCloseTo(0.816, 3);
+  expect(starDraw(400, 400, 'names-v1')).toBeCloseTo(2.762679, 4);
+  expect(starDraw(700, 700, 'names-v1') / starDraw(700, 700)).toBeCloseTo(1.449042, 3);
+  expect(starDraw(200, 200, 'names-v1') / starDraw(200, 200)).toBeCloseTo(0.671351, 3);
 });
 
 it('the tickets and the booker’s forecast rise together', () => {

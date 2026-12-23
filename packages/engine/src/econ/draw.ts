@@ -12,7 +12,7 @@ import { alignMult, fHype } from '../match/quality';
  */
 
 export type DrawRule = 'names-v1';
-export const NAMES = { SCALE: 2.865, FLAT: 0.5, REF: 420 } as const;
+export const NAMES = { SCALE: 2.865, FLAT: 0.25, REF: 420 } as const;
 
 export function starDraw(a: number, b: number, rule?: DrawRule): number {
   return rule === 'names-v1'
@@ -100,7 +100,7 @@ export const appealEntry = defineEntry<{ matches: MatchAppealInput[]; show: Omit
   description: 'How much a show draws: its three best-advertised matches (slot, heat, star power, alignment, hype), lifted by Prestige, promotion and buzz.',
   formulaText: [
     'match_appeal = w_pos × Heat^HEAT_APPEAL_EXP × (1 + 0.15 × (ln(1+S_i) + ln(1+S_j))) × ALIGN_MULT × f_hype',
-    'names-v1 replaces the logarithmic Star Power term with 2.865 × (0.5 + 0.5 × (S_i + S_j) / 840)',
+    'names-v1 replaces the logarithmic Star Power term with 2.865 × (0.25 + 0.75 × (S_i + S_j) / 840)',
     'appeal_show = Σ(top-3 advertised) match_appeal × (1 + 0.10 × ln(1 + OrgPrestige)) × (1 + 0.15 × (0.5 + Promotion_owner/100) × ln(1 + promo_spend/PROMO_BASE) × trust_m) × exp(buzz_m) × fatigue_m',
     'advertised = the three highest-appeal matches on the card [override O44];  fatigue_m = 1 − 0.20 × (extra shows in town m this week)',
     'promo_spend = the weekly dial\'s spend, plus the event budget\'s night share at the tentpole;  trust_m = reputation_m/50 on [0, 2]  [override O103]',
