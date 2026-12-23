@@ -1,8 +1,8 @@
 import { loadPinnedConstants } from '@payoff/constants';
-import type { AirChoice, AirOffer, AirOption } from '@payoff/engine';
+import type { AirChoice, AirOffer, AirOption, EpisodeOffer } from '@payoff/engine';
 import { describe, expect, it } from 'vitest';
 import { barSpots } from '../src/range-bar';
-import { airRows, airStart, chosenAir, deskAir, type AirDraft, type AirRowsInput } from '../src/screens/broadcast-desk';
+import { airRows, airStart, chosenAir, deskAir, gotRows, type AirDraft, type AirRowsInput } from '../src/screens/broadcast-desk';
 import { crowdFrom } from '../src/town-tastes';
 
 const C = loadPinnedConstants();
@@ -82,6 +82,54 @@ describe('the five measures', () => {
 
   it('gives Champion no range', () => {
     for (const o of offers) for (const r of airRows(o, o.options[0]!, input({ level: 'hard' }))) { expect(r.range).toBeUndefined(); expect(`${r.value} ${r.note ?? ''}`).not.toMatch(/ to |\+|−/); }
+  });
+});
+
+describe('what it did', () => {
+  const fairview = { name: 'Fairview', popularity: 50, population: 30_000, usual: 400 };
+  const input = (x: Partial<Parameters<typeof gotRows>[1]> = {}): Parameters<typeof gotRows>[1] => ({ level: 'standard', station: 'Channel 6', need: 20.5, audience: 23.44, town: fairview, nameOf: (id) => id.toUpperCase(), c: C, ...x });
+  const did = (o: AirOffer, x: Partial<EpisodeOffer> = {}): EpisodeOffer => ({
+    reason: o.reason, form: 'match', names: ['a', 'b'], result: 'good', hoped: o.options[0]!.read.range, flopChance: 0.2, did: { audience: 23.44 }, ...(o.show ? { show: o.show } : {}), ...(o.townId ? { townId: o.townId } : {}), ...x,
+  });
+  const labels = (o: EpisodeOffer, x: Partial<Parameters<typeof gotRows>[1]> = {}) => gotRows(o, input(x)).map((r) => `${r.main ? '*' : ''}${r.label} ${r.value}`);
+
+  it('leads with what it was for: what was hoped, and where it landed', () => {
+    const [first] = gotRows(did(audience), input());
+    expect(first).toMatchObject({ label: 'Audience', main: true, note: 'Hoped for 17 to 24', range: [17, 24], got: 23.44, value: '23.4', zero: 20.5 });
+    expect(labels(did(feud, { form: 'challenge', did: { audience: 17.9, heat: 0.171, power: 3.2 } }), { audience: 17.9 })).toEqual(['*Feud heat +0.17', 'Audience 17.9', 'Star Power +3']);
+  });
+
+  it('counts a sold show in people, against the seats', () => {
+    const [first] = gotRows(did(show, { form: 'faceoff', did: { audience: 20, want: 0.1 } }), input());
+    expect(first).toMatchObject({ label: 'People who want in', main: true, note: 'Hoped for 0 to +220', range: [1800, 2016], got: 1980, mark: 2000, zero: 1800, value: '+180' });
+  });
+
+  it('counts a town in people a night', () => {
+    const [first] = gotRows(did(town, { did: { audience: 20, popularity: 1.2 } }), input());
+    expect(first).toMatchObject({ label: 'Fairview', main: true, value: `+${Math.round(crowdFrom(fairview, 400, 1.2, C))}` });
+    expect(first!.got).toBeCloseTo(crowdFrom(fairview, 400, 1.2, C), 6);
+  });
+
+  it('leaves out what didn’t move, and tells the tickets apart', () => {
+    expect(labels(did(audience, { did: { audience: 23.44, heat: -0.001, power: 0 } }))).toEqual(['*Audience 23.4']);
+    expect(labels(did(audience, { tickets: { count: -31, cents: -4650 as never } }))).toEqual(['*Audience 23.4', 'Tickets −31']);
+    expect(gotRows(did(audience, { tickets: { count: -31, cents: -4650 as never } }), input())[1]!.note).toBe('−$47 the rest of the week');
+  });
+
+  it('still shows a miss, and a night that never happened', () => {
+    expect(labels(did(feud, { result: 'flop', did: { audience: 16 } }), { audience: 16 })).toEqual(['*Feud heat 0', 'Audience 16.0']);
+    expect(labels(did(show, { result: 'flop', lost: true, did: { audience: 19 } }), { audience: 19 })).toEqual(['*People who want in 0', 'Audience 19.0']);
+  });
+
+  it('tells Champion what happened, without the office’s guess or a number the level keeps', () => {
+    const [heat] = gotRows(did(feud, { form: 'challenge', did: { audience: 20, heat: 0.17 } }), input({ level: 'hard' }));
+    expect(heat).toMatchObject({ value: 'Hotter' });
+    expect(heat!.range).toBeUndefined(); expect(heat!.got).toBeUndefined(); expect(heat!.note).toBeUndefined();
+    expect(gotRows(did(feud, { did: { audience: 20, heat: -0.08 } }), input({ level: 'hard' }))[0]!.value).toBe('Cooler');
+    const [t] = gotRows(did(town, { did: { audience: 20, popularity: 1.2 } }), input({ level: 'hard' }));
+    expect(t).toMatchObject({ label: 'Fairview', value: 'Warmer' });
+    expect(gotRows(did(town, { result: 'flop', did: { audience: 20, popularity: -1 } }), input({ level: 'hard' }))[0]!.value).toBe('Colder');
+    expect(gotRows(did(audience), input({ level: 'hard' }))[0]).toMatchObject({ value: '23.4', got: 23.44 });
   });
 });
 

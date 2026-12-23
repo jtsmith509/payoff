@@ -3,9 +3,9 @@
  * it is one offer for each reason to be on, with its people and what the office expects; beside it are the five things a
  * broadcast can move. One button puts it on the air.
  */
-import { AIR, type AirChoice, type AirOffer, type AirOption, type AirReason, type AirWhy, type FinishType, type Town } from '@payoff/engine';
+import { AIR, type AirChoice, type AirForm, type AirOffer, type AirOption, type AirReason, type AirWhy, type EpisodeOffer, type FinishType, type Town } from '@payoff/engine';
 import type { Constants } from '@payoff/constants';
-import { aboutText, adviceText, alsoText, doingText, hatesText, movedText, oddsText, offerTitle, rangeText, signed, unitText } from '../air-words';
+import { aboutText, adviceText, alsoText, doingText, hatesText, movedText, oddsText, offerTitle, rangeText, signed, unitText, type MomentWords } from '../air-words';
 import { h, type Child } from '../dom';
 import { rangeBar, type RangeBar } from '../range-bar';
 import type { Difficulty } from '../save';
@@ -77,7 +77,7 @@ export function airRows(o: AirOffer, x: AirOption, i: AirRowsInput): RangeBar[] 
   if (o.reason === 'show' && o.show) {
     // People, against the seats: past the mark there's nowhere to put them.
     const { wanted, seats } = o.show, people = [Math.round(wanted * (1 + own[0])), Math.round(wanted * (1 + own[1]))] as const;
-    rows.push(row(true, 'People who want in', `${wanted.toLocaleString('en-US')} now, ${seats.toLocaleString('en-US')} seats`, [0, 1.06 * Math.max(seats, people[1])], wanted, people, rangeText('want', [people[0] - wanted, people[1] - wanted], i.level), seats));
+    rows.push(row(true, 'People who want in', `${wanted.toLocaleString('en-US')} now, ${seats.toLocaleString('en-US')} seats`, showScale(wanted, seats, people[1]), wanted, people, rangeText('want', [people[0] - wanted, people[1] - wanted], i.level), seats));
   } else {
     const pct = (v: number) => `${signed(v * 100)}%`;
     rows.push(row(false, 'Tickets', alsoWant ? 'To see them again this week' : null, SCALE.want, 0, alsoWant, alsoWant ? (pct(alsoWant[0]) === pct(alsoWant[1]) ? pct(alsoWant[0]) : `${pct(alsoWant[0])} to ${pct(alsoWant[1])}`) : null));
@@ -85,8 +85,99 @@ export function airRows(o: AirOffer, x: AirOption, i: AirRowsInput): RangeBar[] 
 
   const t = o.reason === 'town' ? i.town : undefined, people = (by: number) => crowdFrom(t!, t!.usual, by, i.c);
   const crowd = t ? ([people(own[0]), people(own[1])] as const) : undefined;
-  rows.push(row(o.reason === 'town', t ? t.name : 'Towns', t ? unitText('town') : null, t ? [people(AIR.SIZES.popularity.flop[0] * 1.4), people(AIR.SIZES.popularity.fire[1] * 1.15)] : [-1, 1], 0, crowd, crowd ? rangeText('popularity', crowd, i.level) : null));
+  rows.push(row(o.reason === 'town', t ? t.name : 'Towns', t ? unitText('town') : null, t ? townScale(people) : [-1, 1], 0, crowd, crowd ? rangeText('popularity', crowd, i.level) : null));
   return rows;
+}
+
+/** The ends of a show's line: from a little under who'd come anyway to a little past the last seat. */
+const showScale = (wanted: number, seats: number, most: number): readonly [number, number] => [0.8 * Math.min(wanted, seats), 1.04 * Math.max(seats, most)];
+/** The ends of a town's line, in people a night. */
+const townScale = (people: (by: number) => number): readonly [number, number] => [people(AIR.SIZES.popularity.flop[0] * 1.4), people(AIR.SIZES.popularity.fire[1] * 1.15)];
+
+export interface GotRowsInput extends Pick<AirRowsInput, 'level' | 'station' | 'need' | 'town' | 'nameOf' | 'c'> {
+  /** The station's figure for the night. */
+  readonly audience: number;
+}
+
+/** What a broadcast did: the thing it was for, first and large, with what was hoped for; then whatever else moved. */
+export function gotRows(o: EpisodeOffer, i: GotRowsInput): RangeBar[] {
+  const hard = i.level === 'hard', { did } = o, own = o.reason;
+  const row = (main: boolean, label: string, note: string | null, scale: readonly [number, number], zero: number, got: number, value: string, hoped?: readonly [number, number], mark?: number): RangeBar => ({
+    label, ...(note ? { note } : {}), scale, zero, ...(mark !== undefined ? { mark } : {}), main, ...(hoped && !hard ? { range: hoped } : {}), got, value });
+  /** The office's guess is Jobber's and Veteran's; so is the number behind a word. */
+  const hoped = (text: string | null, name?: string) => [name, hard || text === null ? null : `${name ? 'hoped' : 'Hoped'} for ${text}`].filter(Boolean).join(' · ') || null;
+  const word = (r: RangeBar, by: number, up: string, down: string): RangeBar => { if (!hard) return r; const { got: _g, ...rest } = r; return { ...rest, value: by > 0 ? up : by < 0 ? down : NO_CHANGE }; };
+  const main: RangeBar[] = [], rest: RangeBar[] = [], put = (r: RangeBar) => { (r.main ? main : rest).push(r); };
+
+  put(row(own === 'audience', 'Audience', own === 'audience' ? hoped(rangeText('audience', o.hoped, i.level)) : `${i.station} wants ${i.need.toFixed(1)}`, SCALE.audience, i.need, i.audience, i.audience.toFixed(1), own === 'audience' ? o.hoped : undefined));
+  const power = did.power ?? 0;
+  if (own === 'star') put(row(true, 'Star Power', hoped(rangeText('power', o.hoped, i.level), i.nameOf(o.names[0]!)), SCALE.power, 0, power, signed(power), o.hoped));
+  else if (signed(power) !== '0') put(row(false, 'Star Power', o.form === 'match' ? 'The winner' : null, SCALE.power, 0, power, signed(power)));
+  const heat = did.heat ?? 0;
+  if (own === 'feud' || signed(heat, 2) !== '0') put(word(row(own === 'feud', 'Feud heat', own === 'feud' ? hoped(rangeText('heat', o.hoped, i.level)) : null, SCALE.heat, 0, heat, signed(heat, 2), own === 'feud' ? o.hoped : undefined), heat, 'Hotter', 'Cooler'));
+  if (own === 'show' && o.show) {
+    const { wanted, seats } = o.show, people = (by: number) => Math.round(wanted * (1 + by)), got = people(did.want ?? 0), ends = [people(o.hoped[0]), people(o.hoped[1])] as const;
+    put(row(true, 'People who want in', hoped(rangeText('want', [ends[0] - wanted, ends[1] - wanted], i.level)), showScale(wanted, seats, Math.max(ends[1], got)), wanted, got, signed(got - wanted), ends, seats));
+  } else if (o.tickets?.count) {
+    const most = Math.max(100, Math.abs(o.tickets.count));
+    put(row(false, 'Tickets', `${o.tickets.cents < 0 ? '−' : '+'}$${Math.round(Math.abs(o.tickets.cents) / 100).toLocaleString('en-US')} the rest of the week`, [-most, most], 0, o.tickets.count, signed(o.tickets.count)));
+  }
+  if (own === 'town' && i.town) {
+    const t = i.town, people = (by: number) => crowdFrom(t, t.usual, by, i.c), by = did.popularity ?? 0;
+    put(word(row(true, t.name, hoped(rangeText('popularity', [people(o.hoped[0]), people(o.hoped[1])], i.level), unitText('town')), townScale(people), 0, people(by), signed(people(by)), [people(o.hoped[0]), people(o.hoped[1])]), by, 'Warmer', 'Colder'));
+  }
+  return [...main, ...rest];
+}
+
+/** One letter to a reason: its colour on the card, the bar and the set. */
+const TINT: Readonly<Record<AirReason, string>> = { audience: 'ad-a', feud: 'ad-b', star: 'ad-c', show: 'ad-d', town: 'ad-e' };
+
+// ---- the set -----------------------------------------------------------------------
+
+/** A faces' worth of the painted parlor: whoever is on, the caption under them and, afterwards, how it went. */
+function tvSet(i: { id: string; names: readonly string[]; cue: string; billed: string; room: string; bust: (id: string) => Node; stamp?: { readonly text: string; readonly miss: boolean } }): HTMLElement {
+  return h('div', { class: 'ad-room', role: 'img', 'aria-label': `On the set at home: ${i.cue}, ${i.billed}${i.stamp ? `. ${i.stamp.text}` : ''}`, id: i.id },
+    h('div', { class: 'ad-picture', style: `background-image: ${i.room}` },
+      h('div', { class: `ad-tube${i.names.length > 1 ? ' two' : ''}` }, i.names.map((id) => h('span', {}, i.bust(id))), h('div', { class: 'ad-caption' }, h('small', {}, i.cue), i.billed))),
+    i.stamp ? h('b', { class: `ad-stamp${i.stamp.miss ? ' miss' : ''}`, 'aria-hidden': 'true' }, i.stamp.text) : null);
+}
+const cueOf = (o: { reason: AirReason; show?: { day: string; townId: string }; townId?: string }, first: boolean, townName: (id: string) => string): string =>
+  o.reason === 'show' ? `${o.show!.day === 'Sat' ? 'Saturday' : 'This week'}, ${townName(o.show!.townId)}` : o.reason === 'town' ? `For ${townName(o.townId!)}` : first ? 'First time on television' : 'Tonight';
+function billedAs(form: AirForm, names: readonly string[], nameOf: (id: string) => string): string {
+  const [a, b] = names.map(nameOf);
+  return form === 'interview' ? a! : form === 'challenge' ? `${a} calls out ${b}` : form === 'brawl' ? `${a} and ${b}` : `${a} vs ${b}`;
+}
+
+// ---- the live moment ---------------------------------------------------------------
+
+/** The show has stopped, and somebody has to say something (I439): the set, what's happening on it, and two answers. */
+export function broadcastMoment(i: {
+  readonly offer: AirOffer; readonly option: AirOption; readonly words: MomentWords; readonly lean: string; readonly head: Child; readonly room: string;
+  readonly nameOf: (id: string) => string; readonly townName: (id: string) => string; readonly bust: (id: string) => Node; readonly answer: (x: 'bold' | 'safe') => void;
+}): HTMLElement {
+  const { offer, option, words } = i, choice = (which: 'bold' | 'safe') => h('button', { type: 'button', class: 'ad-answer', id: `moment-${which}`, onclick: () => i.answer(which) }, h('b', {}, words[which][0]), ' ', h('span', {}, words[which][1]));
+  return h('div', { class: `stack ad ${TINT[offer.reason]}`, id: 'broadcast' }, h('p', { class: 'lead', id: 'broadcast-head' }, i.head),
+    h('div', { class: 'ad-top ad-asks' },
+      tvSet({ id: 'broadcast-set', names: option.names, cue: cueOf(offer, false, i.townName), billed: billedAs(option.form, option.names, i.nameOf), room: i.room, bust: i.bust }),
+      h('div', { class: 'ad-moment', id: 'moment' }, h('p', { class: 'ad-live' }, 'Live'), h('h4', { id: 'moment-head' }, words.head), h('p', {}, words.text), h('p', { class: 'note', id: 'moment-lean' }, i.lean), choice('bold'), choice('safe'))));
+}
+
+// ---- what it did -------------------------------------------------------------------
+
+/** The week's broadcast, first in its results (I439): how it went, what it was for against what was hoped, the station's word, and the rest small. */
+export function broadcastResult(i: GotRowsInput & {
+  readonly offer: EpisodeOffer; readonly head: Child; readonly who: string; readonly stamp: string; readonly station: string; readonly said: string;
+  /** Tickets, a town won over, or an earlier broadcast's Saturday: a line each. */
+  readonly lines: readonly string[]; readonly townName: (id: string) => string; readonly room: string; readonly bust: (id: string) => Node;
+}): HTMLElement {
+  const { offer: o } = i;
+  return h('section', { class: `panel stack ad ${TINT[o.reason]}`, id: 'air-result', 'aria-labelledby': 'air-result-title' }, h('p', { class: 'lead', id: 'air-result-head' }, i.head),
+    h('div', { class: 'ad-top' },
+      tvSet({ id: 'air-result-set', names: o.names, cue: cueOf(o, false, i.townName), billed: billedAs(o.form, o.names, i.nameOf), room: i.room, bust: i.bust, stamp: { text: i.stamp, miss: o.result === 'flop' } }),
+      h('div', { class: 'ad-does ad-did' }, h('h3', { id: 'air-result-title' }, offerTitle(o, i.townName)), h('p', { class: 'ad-who', id: 'air-result-who' }, i.who),
+        h('blockquote', { class: 'ad-said', id: 'air-result-said' }, h('p', {}, `“${i.said}”`), h('p', { class: 'note' }, i.station)),
+        h('div', { class: 'ad-rows', id: 'air-result-rows' }, gotRows(o, i).map(rangeBar)),
+        i.lines.map((t) => h('p', { class: 'note ad-line' }, t)))));
 }
 
 // ---- the screen --------------------------------------------------------------------
@@ -115,9 +206,6 @@ export interface BroadcastDeskContext extends AirRowsInput {
   readonly air: (choice: AirChoice) => void;
 }
 
-/** One letter to a reason: its colour on the card, the bar and the set. */
-const TINT: Readonly<Record<AirReason, string>> = { audience: 'ad-a', feud: 'ad-b', star: 'ad-c', show: 'ad-d', town: 'ad-e' };
-
 export function broadcastDesk(i: BroadcastDeskContext): HTMLElement {
   const { offer, option } = deskAir(i.offers, i.proposal, i.draft), hard = i.level === 'hard';
   const townOf = (o: AirOffer) => (o.townId !== undefined && i.tasteKnown(o.townId) ? i.townName(o.townId) : null);
@@ -130,9 +218,7 @@ export function broadcastDesk(i: BroadcastDeskContext): HTMLElement {
     also ? ((t) => (t ? h('p', { class: 'ad-also' }, t) : null))(alsoText(o.reason, x, i.level)) : null];
 
   const faces = (ids: readonly string[]) => ids.map((id) => h('span', {}, i.bust(id)));
-  const cue = offer.reason === 'show' ? `${offer.show!.day === 'Sat' ? 'Saturday' : 'This week'}, ${i.townName(offer.show!.townId)}` : offer.reason === 'town' ? `For ${i.townName(offer.townId!)}`
-    : option.why.some((w) => w.fact === 'first') ? 'First time on television' : 'Tonight';
-  const [a, b] = option.names.map(i.nameOf), billed = option.form === 'interview' ? a! : option.form === 'challenge' ? `${a} calls out ${b}` : option.form === 'brawl' ? `${a} and ${b}` : `${a} vs ${b}`;
+  const cue = cueOf(offer, option.why.some((w) => w.fact === 'first'), i.townName), billed = billedAs(option.form, option.names, i.nameOf);
 
   const card = (o: AirOffer) => {
     const x = optionOf(o, i.proposal, i.draft), on = o.reason === offer.reason, at = o.options.indexOf(x);
@@ -154,9 +240,7 @@ export function broadcastDesk(i: BroadcastDeskContext): HTMLElement {
     i.notice ? h('p', { class: 'note', id: 'broadcast-notice', role: 'status' }, i.notice) : null,
     h('blockquote', { class: 'advice', id: 'broadcast-advice' }, i.booker.face, h('p', {}, `“${adviceText(i.why, i.nameOf, i.townName, i.level)}”`), h('p', { class: 'note' }, `${i.booker.name}, your booker`)),
     h('div', { class: 'ad-top' },
-      h('div', { class: 'ad-room', role: 'img', 'aria-label': `On the set at home: ${cue}, ${billed}`, id: 'broadcast-set' },
-        h('div', { class: 'ad-picture', style: `background-image: ${i.room}` },
-          h('div', { class: `ad-tube${option.names.length > 1 ? ' two' : ''}` }, faces(option.names), h('div', { class: 'ad-caption' }, h('small', {}, cue), billed)))),
+      tvSet({ id: 'broadcast-set', names: option.names, cue, billed, room: i.room, bust: i.bust }),
       h('div', { class: 'ad-does', id: 'broadcast-does', 'aria-live': 'polite' },
         h('h4', {}, hard ? 'What it could change' : 'What it should do'),
         h('div', { class: 'ad-story' }, story(offer, option, false)),

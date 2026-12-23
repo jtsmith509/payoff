@@ -2,11 +2,14 @@
  * The words of the broadcast desk (I439): what each offer is for, who does what, what it might do, what moves its
  * chances and why the booker would pick it. The numbers come from the engine; Champion gets none of them.
  */
-import { RENEW_BAR, type AirFact, type AirMeasure, type AirOffer, type AirOption, type AirReason, type AirWhy, type FinishType } from '@payoff/engine';
+import { LETTER_BANDS, RENEW_BAR, type AirFact, type AirMeasure, type AirOffer, type AirOption, type AirReason, type AirResult, type AirWhy, type EpisodeOffer, type FinishType, type Pronouns } from '@payoff/engine';
 import type { Difficulty } from './save';
+import { starText } from './screens/formatters';
 
 type Name = (id: string) => string;
 type Range = readonly [number, number];
+/** How the page names people and towns, and what it calls them after that. */
+export interface AirSay { readonly nameOf: Name; readonly townName: Name; readonly pro: (id: string) => Pronouns }
 
 /** "+290", "−0.05", "0": the sign is a true minus, and what rounds to nothing has none. */
 export const signed = (x: number, digits = 0): string => {
@@ -16,7 +19,7 @@ export const signed = (x: number, digits = 0): string => {
 const both = (names: readonly string[], nameOf: Name): string => names.map(nameOf).join(' and ');
 const list = (xs: readonly string[]): string => (xs.length < 3 ? xs.join(' and ') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
 
-export function offerTitle(o: AirOffer, townName: Name): string {
+export function offerTitle(o: Pick<AirOffer, 'reason' | 'show' | 'townId'>, townName: Name): string {
   switch (o.reason) {
     case 'audience': return 'Win the audience';
     case 'feud': return 'Heat up a feud';
@@ -27,7 +30,7 @@ export function offerTitle(o: AirOffer, townName: Name): string {
 }
 
 /** Who's on and what they do. `finish` is the match's own, as it's booked. */
-export function doingText(x: AirOption, finish: FinishType | null, nameOf: Name): string {
+export function doingText(x: Pick<AirOption, 'form' | 'names'>, finish: FinishType | null, nameOf: Name): string {
   const [a, b] = x.names.map(nameOf);
   switch (x.form) {
     case 'match': return `${a} vs ${b}, to a ${finish === 'dq' ? 'disqualification' : finish === 'draw' ? 'draw' : 'finish'}`;
@@ -125,4 +128,117 @@ export function alsoText(reason: AirReason, x: AirOption, level: Difficulty): st
     want ? `tickets to see them ${reason === 'feud' ? 'later' : 'again'} this week ${pct(want[0]) === pct(want[1]) ? pct(want[0]) : `${pct(want[0])} to ${pct(want[1])}`}` : null,
   ].filter((p): p is string => p !== null);
   return parts.length ? `Also: ${parts.join(', ')}.` : null;
+}
+
+// ---- the live moment -----------------------------------------------------------
+
+/** What the show stops to ask: the button and the line under it, for the bold answer and the safe one. */
+export interface MomentWords { readonly head: string; readonly text: string; readonly bold: readonly [string, string]; readonly safe: readonly [string, string] }
+
+/**
+ * By the engine's question. {A} is who it's about and {B} the other. A star's two have words of their own for a match,
+ * where nobody's holding a microphone.
+ */
+export const MOMENT_WORDS: Readonly<Record<string, MomentWords>> = {
+  'running-long': { head: 'They’re running long', text: 'The match is still going, and the half-hour is up in ninety seconds.',
+    bold: ['Stay with it', 'They’ll see how it ends, or the station cuts them off in the middle of it.'], safe: ['Tell them to wrap it up', 'It ends on time. Nobody will call it a classic.'] },
+  'crowd-cuts-in': { head: 'The front rows are on their feet', text: 'The camera can’t see the ring. All anybody has at home is hats.',
+    bold: ['Send a camera up close', 'The best seat in the house, or a very good look at somebody’s elbow.'], safe: ['Wait for them to sit', 'They’ll miss a minute of it at home. They’ll live.'] },
+  'lost-the-words': { head: '{A} has lost {his} place', text: '{He} has the microphone and nothing to say into it. The announcer is looking at you.',
+    bold: ['Give {him} a minute', '{He} finds the words, or everybody hears {him} not find them.'], safe: ['Send {B} out', 'A shove and a stare. It always works, and it’s never special.'] },
+  'wont-stop': { head: 'They won’t let go', text: '{A} and {B} were only supposed to get close. Now it’s taking four people to get between them.',
+    bold: ['Keep the camera on them', 'They’ll talk about it all week, or it looks like two people fighting over a coat.'], safe: ['Ring the bell until they stop', 'Everybody gets the idea, and you’re off on time.'] },
+  frozen: { head: '{A} has frozen', text: 'Nine seconds of dead air. The crowd’s starting to laugh.',
+    bold: ['Stay on {him}', '{He} finds {his} voice, or {he} never lives it down.'], safe: ['Cut to the ring', 'Nobody remembers this by Thursday.'] },
+  'frozen/match': { head: '{A} has frozen', text: 'The bell’s gone and {he} hasn’t moved. The crowd’s starting to laugh.',
+    bold: ['Don’t look away', '{He} wakes up, or {he} never lives it down.'], safe: ['Show the crowd', 'Nobody remembers this by Thursday.'] },
+  'ad-libs': { head: '{A} is making it up', text: 'That isn’t a word of what you gave {him}. The announcer has stopped trying to keep up.',
+    bold: ['Let {him} run with it', 'They’ll be repeating it on Monday, or you’ll be explaining it.'], safe: ['Wind {him} up', 'A polite good night, and no harm done.'] },
+  'ad-libs/match': { head: '{A} has found the camera', text: '{He} has stopped to wave at it. Twice.',
+    bold: ['Give {him} the close-up', 'They’ll love {him} for it, or they’ll laugh at {him}.'], safe: ['Pull the camera back', 'It’s a match like any other.'] },
+  'off-script': { head: '{A} has gone off the script', text: '{He}’s telling them what happens {when}, and it isn’t what you agreed.',
+    bold: ['Let {him} talk', 'It fills the hall, or it gives away the finish.'], safe: ['Go to the announcer', 'The date, the hall and the prices. It does the job.'] },
+  'swings-first': { head: '{A} has taken a swing', text: 'It was supposed to be words. The table’s over, and {B} is getting up.',
+    bold: ['Let them fight', 'They’ll pay to see the rest, or they’ll figure they just saw it.'], safe: ['Pull them apart', 'They’ll remember the date, if not much else.'] },
+  'station-wants-a-fight': { head: 'The station’s on the telephone', text: 'They say people at home are turning it off. They’d like something else, now.',
+    bold: ['Hang up on them', 'This one’s for {town}. They’ll stand up for it, or they’ll boo it.'], safe: ['Do as they say', '{town} gets half of what it came for. So does everybody else.'] },
+  'hall-drowns-it': { head: 'Nobody can hear the announcer', text: 'The hall is so loud that all anybody gets at home is a roar.',
+    bold: ['Let them roar', 'It’s the night {town} talks about, or it’s half an hour of noise.'], safe: ['Ask the hall for quiet', 'You’ll hear every word. Most of them are the prices.'] },
+};
+
+/** The question in full, about these people. */
+export function momentText(id: string, o: AirOffer, x: AirOption, i: AirSay): MomentWords {
+  const words = (x.form === 'match' ? MOMENT_WORDS[`${id}/match`] : undefined) ?? MOMENT_WORDS[id]!, { himself: _, ...p } = i.pro(x.names[0]!);
+  const say: Readonly<Record<string, string>> = { ...p, A: i.nameOf(x.names[0]!), B: i.nameOf(x.names.at(-1)!), town: o.townId === undefined ? '' : i.townName(o.townId), when: o.show ? showWhen(o.show, i.townName) : '' };
+  const fill = (t: string) => t.replace(/\{(\w+)\}/g, (_m, k: string) => say[k]!);
+  return { head: fill(words.head), text: fill(words.text), bold: [fill(words.bold[0]), fill(words.bold[1])], safe: [fill(words.safe[0]), fill(words.safe[1])] };
+}
+const showWhen = (s: NonNullable<AirOffer['show']>, townName: Name): string => (s.big ? 'Saturday' : `in ${townName(s.townId)}`);
+/** "a B", "an A" */
+const letter = (g: string): string => `${/^[AF]/.test(g) ? 'an' : 'a'} ${g}`;
+
+/** What there is to go on: how well whoever has the microphone talks, and how the hall is taking it. */
+export function leanText(lean: 'bold' | 'safe' | null, x: AirOption, i: AirSay & { talk: (id: string) => string | null }): string {
+  const id = x.names[0]!, alone = x.names.length === 1, p = i.pro(id), talk = x.form === 'match' || x.form === 'brawl' ? null : i.talk(id);
+  const crowd = lean === 'bold' ? `The crowd is with ${alone ? p.him : 'them'}.` : lean === 'safe' ? 'The crowd’s getting restless.' : 'The crowd hasn’t made up its mind.';
+  return `${talk ? `${alone ? p.His : `${i.nameOf(id)}’s`} Talk is ${letter(talk)}. ` : ''}${crowd}`;
+}
+
+// ---- what it did ---------------------------------------------------------------
+
+const STAMP: Readonly<Record<AirReason, Readonly<Record<AirResult, string>>>> = {
+  audience: { flop: 'A dud', fair: 'They watched', good: 'A big night', fire: 'Everybody watched' },
+  feud: { flop: 'Fell flat', fair: 'It landed', good: 'Hit home', fire: 'Caught fire' },
+  star: { flop: 'Bombed', fair: 'Held up', good: 'They noticed', fire: 'Broke out' },
+  show: { flop: 'No sale', fair: 'Selling', good: 'The phone’s ringing', fire: 'Sold it' },
+  town: { flop: 'Booed', fair: 'They liked it', good: 'They stood up', fire: 'They loved it' },
+};
+/** How it went in a couple of words, as it's stamped on the set. */
+export const stampText = (o: Pick<EpisodeOffer, 'reason' | 'result' | 'missing'>): string => (o.missing !== undefined ? 'Never happened' : STAMP[o.reason][o.result]);
+
+const SAID: Readonly<Record<AirReason, Readonly<Record<AirResult, string>>>> = {
+  audience: { flop: 'We lost them to the puppet show.', fair: 'They tuned in, and they stayed.', good: 'We had calls asking when they’re on again.', fire: 'Every set in town was on, and the ones in the store window.' },
+  feud: { flop: 'Nobody believed it, and neither did our cameraman.', fair: 'They were still on about it at the bus stop.', good: 'People were picking sides before the commercial.', fire: 'We had to take the telephone off the hook.' },
+  star: { flop: 'Half the county got up to see about supper.', fair: 'Nobody complained, and nobody called.', good: 'They’d know that face on the street now.', fire: 'We had ninety calls asking who that was.' },
+  show: { flop: 'They heard the date and forgot it.', fair: 'They heard the date and wrote it down.', good: 'They’re asking us where to buy a ticket.', fire: 'There’s a line at the box office already.' },
+  town: { flop: 'Even {town} sat on its hands.', fair: '{town} liked it. The rest of them were polite.', good: 'You could hear {town} from here.', fire: 'They’ll be telling it in {town} for a month.' },
+};
+
+/** What the page knows of somebody on a given day: letters, and whether the one for the camera is still a range. */
+export interface AirKnown { readonly talk: string | null; readonly presence: string | null; readonly exact: boolean }
+/** What a broadcast taught about somebody on it, in letters. */
+export interface AirLearned { readonly id: string; readonly talk?: string; readonly presence?: string }
+
+/** Only what reads differently now, or what was a guess and isn't any more. */
+export function learnedOf(id: string, was: AirKnown, now: AirKnown): AirLearned | undefined {
+  const talk = was.talk !== null && now.talk !== null && now.talk !== was.talk ? now.talk : undefined;
+  const presence = was.presence !== null && now.presence !== null && (now.presence !== was.presence || (now.exact && !was.exact)) ? now.presence : undefined;
+  return talk || presence ? { id, ...(talk ? { talk } : {}), ...(presence ? { presence } : {}) } : undefined;
+}
+
+/** The station's line: how it went, or who wasn't there, how a match came out, and what anybody learned by it. */
+export function lessonLine(o: EpisodeOffer, stars: number | null, learned: AirLearned | undefined, i: AirSay): string {
+  if (o.missing !== undefined) return `${i.nameOf(o.missing)} wasn’t there, so we filled the time. We’d rather not do that again.`;
+  const said = SAID[o.reason][o.result].replaceAll('{town}', o.townId === undefined ? '' : i.townName(o.townId));
+  const match = stars !== null ? ` The match came in at ${starText(stars)}.` : '';
+  if (!learned) return said + match;
+  const alone = o.names.length === 1, p = i.pro(learned.id), His = alone ? p.His : `${i.nameOf(learned.id)}’s`;
+  const [low, high] = (learned.presence ?? '').split('–'), band = (g: string) => (LETTER_BANDS as readonly string[]).indexOf(g), near = low && high && Math.abs(band(low) - band(high)) === 1;
+  const camera = !low ? null : !high ? letter(low) : near ? `${letter(low)} or ${letter(high)}` : `somewhere from ${letter(low)} to ${letter(high)}`;
+  const reads = [learned.talk ? `${His} Talk is ${letter(learned.talk)}` : null, camera ? `${learned.talk ? p.his : His} TV Presence is ${camera}` : null].filter(Boolean).join(', and ');
+  return `${said}${match} Now we know${high && !learned.talk ? ' a little more' : ''}. ${reads}.`;
+}
+
+/** What selling a show came to, once it's run; a Saturday still to come; or a match that never came off. `week` is the week just played. */
+export function ticketText(o: EpisodeOffer, i: Pick<AirSay, 'nameOf' | 'townName'> & { week: number }): string | null {
+  if (!o.show) return null;
+  const { big, townId, week } = o.show, there = `in ${i.townName(townId)}`;
+  if (o.lost) return `${both(o.names, i.nameOf)} never met ${big ? 'on Saturday' : there}, so the extra crowd stayed home.`;
+  if (o.tickets?.count) {
+    const n = Math.abs(o.tickets.count), up = o.tickets.count > 0, count = `${n.toLocaleString('en-US')} ${n === 1 ? 'ticket' : 'tickets'}`;
+    return `It ${up ? 'sold' : 'cost you'} ${count} ${big ? 'for Saturday' : there}, ${up ? 'worth' : 'about'} $${Math.round(Math.abs(o.tickets.cents) / 100).toLocaleString('en-US')}.`;
+  }
+  if (o.missing !== undefined || (o.did.want ?? 0) <= 0) return null;
+  if (o.tickets && week <= i.week) return `It sold no extra tickets ${big ? 'for Saturday' : there}. The hall would have filled without it.`;
+  return week > i.week ? 'Saturday’s still to come. Give them the match, or it’s sold for nothing.' : null;
 }

@@ -149,7 +149,7 @@ summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .ad { container-type: inline-size; }
 .ad-a { --rc: var(--air-a); } .ad-b { --rc: var(--air-b); } .ad-c { --rc: var(--air-c); } .ad-d { --rc: var(--air-d); } .ad-e { --rc: var(--air-e); }
 .ad p { margin: 0; }
-.ad h4 { margin: 0; font: 900 22px/1.02 var(--display); text-transform: uppercase; letter-spacing: .01em; }
+.ad h4, .ad-did h3 { margin: 0; font: 900 22px/1.02 var(--display); text-transform: uppercase; letter-spacing: .01em; }
 .ad-top { display: grid; grid-template-columns: minmax(0, 44fr) minmax(0, 56fr); gap: 16px; }
 .ad-room { position: relative; overflow: hidden; min-height: 300px; border: 2px solid var(--line-2); background: #11182c; }
 .ad-picture { position: absolute; left: 50%; top: 50%; height: 121%; aspect-ratio: 1920 / 1152; transform: translate(-50.2%, -45.6%); background: #11182c center / 100% 100% no-repeat; }
@@ -177,6 +177,16 @@ summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .rb-line i { position: absolute; } .rb-zero { top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--muted); }
 .rb-mark { top: -3px; bottom: -3px; width: 0; border-left: 2px dashed var(--ink); margin-left: -1px; }
 .rb-range { top: 3px; height: 10px; border-radius: 2px; background: var(--rc); }
+.rb-got { top: -4px; bottom: -4px; width: 8px; margin-left: -4px; background: var(--ink); border: 2px solid var(--surface); }
+.ad-did .rb-range { opacity: .4; }
+.ad-stamp { position: absolute; z-index: 2; left: 50%; bottom: 5%; transform: translateX(-50%) rotate(-4deg); padding: 6px 12px; border: 4px solid; background: #f4e8cf; color: #a03022; text-align: center; text-transform: uppercase; font: 900 26px/.95 var(--display); }
+.ad-stamp.miss { color: #4d4a44; }
+.ad-moment, .ad-did { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.ad-live { font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--bad); } .ad-live::before { content: "● "; }
+.ad-answer { display: block; width: 100%; padding: 11px 14px; text-align: left; white-space: normal; font-weight: 400; background: var(--surface); border: 2px solid var(--line-2); }
+.ad-answer:hover { border-color: var(--ink); } .ad-answer b { display: block; font: 800 19px/1.15 var(--display); }
+.ad-said { margin: 0; padding: 2px 0 2px 12px; border-left: 4px solid var(--rc); font-size: 17px; }
+.ad-did .ad-rows { margin-top: 0; } .ad-line { overflow-wrap: anywhere; }
 .ad-offers { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 9px; }
 .ad-offer { position: relative; display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 10px 11px 6px; background: var(--surface); border: 2px solid var(--line-2); border-top: 6px solid var(--rc); }
 .ad-offer:hover { border-color: var(--ink); border-top-color: var(--rc); }
@@ -204,7 +214,7 @@ summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 } }
 .ad-go { display: flex; justify-content: center; } .ad-go .primary { min-height: 50px; padding: 12px 24px; font-size: 18px; }
 @container (max-width: 700px) {
-  .ad-top { grid-template-columns: minmax(0, 1fr); } .ad-does { display: none; }
+  .ad-top { grid-template-columns: minmax(0, 1fr); } .ad-does:not(.ad-did) { display: none; } .ad-stamp { font-size: 21px; }
   .ad-caption { padding: 4px 6px 7px; font-size: 14px; } .ad-caption small { font-size: 11.5px; }
   .ad-room { min-height: 0; height: 212px; } .ad-picture { height: 163%; transform: translate(-50.2%, -37%); }
   .ad-offers { grid-template-columns: minmax(0, 1fr); }
@@ -214,6 +224,9 @@ summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   .ad-story.on-card { display: grid; } .ad-swap { margin: 0 0 -4px; }
   .ad-offer:not(.on) .ad-swap, .ad-offer:not(.on) .ad-odds { display: none; }
   .ad-go { position: sticky; z-index: 3; bottom: var(--dock-h, 0px); padding: 10px 0; background: var(--bg); box-shadow: -2px 0 var(--bg), 2px 0 var(--bg); } dialog .ad-go { bottom: -24px; } .ad-go .primary { width: 100%; justify-content: center; }
+}
+/* A short phone keeps both answers to a live moment near the set. */
+@media (max-width: 700px) and (max-height: 740px) { .ad-asks .ad-room { height: 116px; } .ad-asks .ad-picture { height: 230%; transform: translate(-50.2%, -36%); }
 }
 /* Channel 6's broadcast (D166, D172): the bout as rows to choose from, the voice, the stakes, the rundown in results. */
 #broadcast fieldset { border: 0; padding: 0; margin: 0; gap: 6px; }

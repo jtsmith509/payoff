@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
-  AIR, RngStream, TASTE_OF, airForecast, airOffers, bookerViewOf, boutAxes, boutTaste, markOf, readOption, resultAt, seedKeyedStream, weekNights,
+  AIR, RngStream, TASTE_OF, airForecast, airOffers, bookerViewOf, boutAxes, boutTaste, markOf, officeTalk, readOption, resultAt, seedKeyedStream, stepWeek, weekNights,
   type AirOffer, type AirReason, type OfferContext, type World,
 } from '../src/index';
 import { C, airCareer, aired, bout, cardOf, deskOf, feuding, playTo, spoke, tasting } from './air-career';
@@ -244,5 +244,17 @@ describe('what the office reads', () => {
       expect(new Set(x.why.map((y) => y.fact)).size).toBe(x.why.length);
       if (x.form !== 'match') expect(x.why.map((y) => y.fact)).not.toContain('forecast');
     }
+  });
+});
+
+describe('the office’s read of somebody’s Talk', () => {
+  it('is the one its roster shows that week, and sharpens with time on the microphone', () => {
+    const w = playTo(airCareer(7), 6), next = stepWeek(w, C, {});
+    if (next.kind !== 'decision' || next.decision.kind !== 'owner') throw new Error('expected the office');
+    for (const r of next.decision.view.roster) expect(officeTalk(w, r.id)).toBeCloseTo(r.est.storytelling, 9);
+    expect(next.decision.view.roster.length).toBeGreaterThan(10);
+  });
+  it('is nothing for somebody it never read', () => {
+    expect(officeTalk(playTo(airCareer(7), 2), 'nobody')).toBeNull();
   });
 });

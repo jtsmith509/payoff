@@ -304,6 +304,13 @@ export function bookerViewOf(world: World, c: Constants): BookerView | null {
   return { calendar: cal, roster, pairs, booker: g, ...(world.saturdays ? { saturdays: world.saturdays } : {}), ...(style ? { style } : {}), ...(rosterStyle ? { rosterStyle } : {}), ...(world.premises ? { premises: true as const } : {}), ...(world.feuds ? { feuds: true as const, feuding } : {}), ...(world.promos ? { promos: true as const } : {}), ...((e) => (e ? { promoEnds: e } : {}))(promoLifts(world)), ...(world.townMemory ? { townMemory: true as const } : {}), ...(world.settledMemory && world.settledMemory.booker !== false ? { settledMemory: true as const } : {}), ...(world.styleFit ? { styleFit: true as const } : {}), ...(world.repeatRules ? { repeatRules: world.repeatRules } : {}), ...(world.nightRules ? { nightRules: world.nightRules } : {}), ...leaningView(world, cal), ...airView(world, roster.map((r) => r.id), (id) => idx.get(estimateKey(bookerId, id, 'storytelling'))?.nObs ?? 0), ...finishesView(world, cal.week) };
 }
 
+/** The office's own read of a wrestler's Talk as it stands between weeks (I439), the one its roster shows. Null: it hasn't read them. */
+export function officeTalk(world: Pick<World, 'promotion' | 'estimates' | 'wrestlers'>, id: string): number | null {
+  const owner = world.promotion?.staff.owner, w = world.wrestlers[id];
+  const key = owner && estimateKey(owner.id, id, 'storytelling'), read = world.estimates.find((r) => r.key === key);
+  return owner && read && w ? estimateValue(w.grades.storytelling.value, read, owner.grades.talentEvaluation / 100) : null;
+}
+
 /** The broadcast's part of the booker's view (I439): empty without its rules or a deal. `seen`: how much of them the booker has seen. */
 export function airView(world: World, ids: readonly string[], seen: (id: string) => number): Pick<BookerView, 'presence' | 'talkDoubt' | 'sold'> {
   if (!world.tvRules || !world.tv) return {};

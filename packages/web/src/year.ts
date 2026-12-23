@@ -136,6 +136,13 @@ const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFin
 const isStr = (x: unknown): x is string => typeof x === 'string';
 const matchOk = (m: unknown) => m === null || (isObj(m) && isNum(m.week) && isStr(m.a) && isStr(m.b) && (m.winner === null || isStr(m.winner)) && isStr(m.finish) && isNum(m.official) && typeof m.blowoff === 'boolean');
 /** A week's or a year's payroll, kept only if whole. */
+/** What a broadcast was for and what it did (I439), as a save stores it. */
+const airOk = (o: unknown): boolean => isObj(o) && ['audience', 'feud', 'star', 'show', 'town'].includes(o.reason as string) && ['match', 'interview', 'challenge', 'brawl', 'faceoff'].includes(o.form as string)
+  && ['flop', 'fair', 'good', 'fire'].includes(o.result as string) && Array.isArray(o.names) && o.names.length > 0 && o.names.every(isStr) && Array.isArray(o.hoped) && o.hoped.length === 2 && o.hoped.every(isNum)
+  && isObj(o.did) && Object.values(o.did).every(isNum) && (o.tickets === undefined || (isObj(o.tickets) && isNum(o.tickets.count) && isNum(o.tickets.cents))) && (o.missing === undefined || isStr(o.missing))
+  && (o.reason !== 'town' || isStr(o.townId)) && (o.show === undefined ? o.reason !== 'show' : isObj(o.show) && isStr(o.show.townId) && ['week', 'wanted', 'seats'].every((k) => isNum((o.show as Record<string, unknown>)[k])))
+  && (o.town === undefined || (isObj(o.town) && isStr(o.town.name) && ['popularity', 'population', 'capacity', 'usual'].every((k) => isNum((o.town as Record<string, unknown>)[k]))))
+  && (o.learned === undefined || (isObj(o.learned) && ['id', 'talk', 'presence'].every((k) => { const v = (o.learned as Record<string, unknown>)[k]; return isStr(v) || (k !== 'id' && v === undefined); })));
 /** A week's television (D166, D172), as a save stores it: the station, the episode's rundown and money, the station's judgement. */
 export function tvOk(t: unknown): t is WeekTv {
   if (!isObj(t) || !isStr(t.station)) return false;
@@ -146,6 +153,8 @@ export function tvOk(t: unknown): t is WeekTv {
     if (!(b === null || (isObj(b) && isStr(b.a) && isStr(b.b) && (b.winner === null || isStr(b.winner)) && isStr(b.finish) && (b.stars === null || isNum(b.stars)) && typeof b.decisive === 'boolean'))) return false;
     if (!(i === null || (isObj(i) && isStr(i.name) && isNum(i.talk)))) return false;
   }
+  if (t.offer !== undefined && !airOk(t.offer)) return false;
+  if (t.late !== undefined && !(Array.isArray(t.late) && t.late.every(airOk))) return false;
   if (r !== undefined && !(isObj(r) && (r.kind === 'review' || r.kind === 'renewal') && ['score', 'bar', 'episodes', 'early', 'late'].every((k) => isNum(r[k])) && typeof r.ok === 'boolean')) return false;
   return true;
 }

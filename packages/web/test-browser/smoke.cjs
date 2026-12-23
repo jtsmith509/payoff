@@ -157,7 +157,7 @@ function shimResults(page) {
   // where it reads Finish the card. Either way a presence read through the shim (`page.$`, a wait) can press the week
   // button or switch tabs; a check about Home itself reads with `page.raw`. Home's own copies (hub T6: the big panel's
   // Delegate…, the Ready desk) are found where they are, before anything is pressed.
-  const HOSTED = /^(\.show-head|#confirm-owner|#win-over-(?!wait|state)|#call\b|#call-|#desk-title|#renewal|#decide-recovery|#take-advice|#recovery|#refusal|#broadcast|#tv-|#step-|\.step-opt|#winner-|#finish-|#minutes-|#stip-|#office-(?!change-tab)|#change-office|#change-decision|#price|#sat-|#hire|#talent-summary|#open-talent|#raise-office|#budget|#owner-|#underpaid|#delegate|#accept-rest|#keep-delegate|#complete-delegate|#play-|#counter-|#deal-|#lock-why|#plan-|#plans-strip|#manager-reply|#premise|#payroll|#visitor|#bids|#commission|#event-budget|#booker-|#cards-fault|#pilot|#station|#deck|#guide-coach|#steps-|\.bar|#action-bar|#desk)/;
+  const HOSTED = /^(\.show-head|#confirm-owner|#win-over-(?!wait|state)|#call\b|#call-|#desk-title|#renewal|#decide-recovery|#take-advice|#recovery|#refusal|#broadcast|#moment|#tv-|#step-|\.step-opt|#winner-|#finish-|#minutes-|#stip-|#office-(?!change-tab)|#change-office|#change-decision|#price|#sat-|#hire|#talent-summary|#open-talent|#raise-office|#budget|#owner-|#underpaid|#delegate|#accept-rest|#keep-delegate|#complete-delegate|#play-|#counter-|#deal-|#lock-why|#plan-|#plans-strip|#manager-reply|#premise|#payroll|#visitor|#bids|#commission|#event-budget|#booker-|#cards-fault|#pilot|#station|#deck|#guide-coach|#steps-|\.bar|#action-bar|#desk)/;
   const CARDED = /^(#view-bill|#show-bill|#style-call|\.attraction-line|#week-choice|\.sb-|#event-poster|\[id\^="loop-"\]|\[id\^="big-"\]|#loop-|#big-|#week-choice|#approve-cards|#reset-cards|#cards-|#revise-cards|#book-main|#build-|#bout-|#lock-bout|#complete-card|#suggest-bout|#slot-|#card-tab-|#card-status|#use-proposal|#choose-another|#pick-wrestlers|#match-|#quick-book|#back-to-call|#order-|#feud-call|#feud-continue|#feud-end|#promo|#seg-|\.lineup|\.slots|\.bout|#export-|#crowd|#planned|#keep-going|#sat-plan|#book-pair|#minutes|#bout)/;
   // This week's own panels are Home's (the headliner, the belt, the goals): a check using one from another tab goes Home,
   // and there (hub T6) opens them from the big date's tile, the headliner's row (copy deck §2: the row replaces the date's
@@ -1175,6 +1175,26 @@ async function toAir(page) {
     if (await page.$('#refusal-card')) await page.click('button[id^="refusal-"].suggested'); else await runCards(page);
   }
 }
+/** The desk's pick goes out (I439): `reason`'s card where it's offered, on to the week's results. Returns the live moment's words, if the show stopped for one; `bold` says which way it was answered. */
+async function airWeek(page, reason, bold = false) {
+  if (await page.$(`#air-pick-${reason}`)) await page.click(`#air-pick-${reason}`);
+  await page.click('#broadcast-air');
+  await page.waitForSelector('#moment-safe, #run-week');
+  const moment = await page.$('#moment-safe') ? await wordsAt(page, '#moment') : null;
+  if (moment) { await page.click(bold ? '#moment-bold' : '#moment-safe'); await page.waitForSelector('#run-week'); }
+  await page.click('#run-week');
+  await page.waitForSelector('#results-continue', { timeout: 120000 });
+  return moment;
+}
+/** From the results on to the next broadcast desk. */
+async function nextAir(page) {
+  await page.click('#results-continue');
+  await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+  await takeRenewals(page); await toWeek(page);
+  if (await page.$('#office-change')) { await page.click('#office-change'); await page.waitForSelector('#confirm-owner'); }
+  await page.click('#confirm-owner');
+  await toAir(page);
+}
 /** Towns with tastes (I418), checks 850 to 879: each career deals its five towns a love and a hate, and the booker can be set on one. */
 const TOWNS = ['T-A', 'T-B', 'T-C', 'T-D', 'T-E'];
 const wordsAt = (page, sel) => page.evaluate((x) => document.querySelector(x)?.textContent.replace(/\s+/g, ' ').trim() ?? null, sel);
@@ -1372,8 +1392,9 @@ async function playOfficeWeek(page) {
 async function finishWeek(page) {
   let receipt = '';
   for (let k = 0; k < 14; k++) {
-    await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #call-lock, #run-week, #results-continue, #end-goals', { timeout: 120000 });
+    await page.waitForSelector('#refusal-card, #broadcast-air, #moment-safe, #run-booker, #approve-run, #call-lock, #run-week, #results-continue, #end-goals', { timeout: 120000 });
     if (await page.$('#results-continue, #end-goals')) break;
+    if (await page.$('#moment-safe')) { await page.click('#moment-safe'); continue; }
     if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested'); continue; }
     if (await page.$('#broadcast-air')) { await page.click('#broadcast-air'); continue; }
     if (await page.$('#run-week')) { receipt = ((await page.textContent('#receipt').catch(() => '')) ?? '').replace(/\s+/g, ' '); await page.click('#run-week'); continue; }
@@ -30928,6 +30949,95 @@ async function webkitOffice(browser) {
     await ctx.close();
     check(fits.every((f) => !f.side && !f.inner && !f.out.length && f.button && f.taps) && path.every((x) => x.ring) && `air-pick-${picked.on?.replace('air-', '')}` === last && picked.focus === last && !errors.length,
       `the desk fits at 320, 390 and 1280 (${JSON.stringify(fits)}) and the keyboard works it (${path.map((x) => x.id + (x.ring ? '' : ' no ring')).join(', ')}; ${JSON.stringify(picked)})${errors.length ? ` errors: ${errors[0]}` : ''}`);
+  }
+  // 1082. The live moment (I439): never on the first broadcast; when it comes the show stops once with two answers, a reload
+  // asks the same thing, and either answer goes out and is kept.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await toBroadcast(page, { seed: 4 });
+    const first = await airWeek(page, 'star');
+    await nextAir(page);
+    const at = await page.evaluate(() => JSON.stringify(localStorage)), kept = {};
+    let asked = null, again = null, shown = null;
+    for (const which of ['bold', 'safe']) {
+      if (which === 'safe') { await page.evaluate((x) => { localStorage.clear(); for (const [k, v] of Object.entries(JSON.parse(x))) localStorage.setItem(k, v); }, at); await page.reload(); await continueRun(page); await page.toStep('#broadcast-air'); }
+      await page.click('#broadcast-air');
+      await page.waitForSelector('#moment-safe');
+      const words = await wordsAt(page, '#moment');
+      if (which === 'bold') {
+        asked = words;
+        shown = await page.evaluate(() => ({ buttons: document.querySelectorAll('#moment button').length, faces: document.querySelectorAll('#broadcast-set .ad-tube > span').length, next: !!document.querySelector('#run-week') }));
+        await page.reload(); await continueRun(page); await page.toStep('#moment-safe'); again = await wordsAt(page, '#moment');
+      } else kept.same = words === asked;
+      await page.click(`#moment-${which}`);
+      await page.waitForSelector('#run-week, #moment-safe');
+      kept[`${which} once`] = !(await page.$('#moment-safe'));
+      await page.click('#run-week');
+      await page.waitForSelector('#air-result');
+      kept[which] = (await saved(page)).world.tv.episodes.at(-1).offer.moment?.answer;
+    }
+    await ctx.close();
+    check(first === null && asked && !/[{}]|undefined/.test(asked) && again === asked && kept.same && shown.buttons === 2 && shown.faces >= 1 && !shown.next && kept['bold once'] && kept['safe once'] && kept.bold === 'bold' && kept.safe === 'safe' && !errors.length,
+      `the show stops once, a reload asks the same, and both answers go out: ${asked} (${JSON.stringify({ first, shown, kept })})${errors.length ? ` errors: ${errors[0]}` : ''}`);
+  }
+  // 1083. What a broadcast did comes first in the results (I439): its large number is the saved one, with the range hoped for
+  // and the station's line; a road show it sold tells its tickets, which are among that night's crowd.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await toBroadcast(page);
+    const want = ['star', 'feud', 'show', 'town', 'audience', 'show'], got = [];
+    let sold = null;
+    for (let k = 0; k < want.length; k++) {
+      await airWeek(page, want[k]);
+      const s = await saved(page), e = s.world.tv.episodes.at(-1), o = e.offer, rep = s.reports.at(-1);
+      const r = await page.evaluate(() => { const b = document.querySelector('#air-result'), main = b.querySelector('.rb.main');
+        return { first: document.querySelector('#results-screen').firstElementChild === b, value: main.querySelector('.rb-value').textContent, note: main.querySelector('small')?.textContent ?? '', bars: !!main.querySelector('.rb-range') && !!main.querySelector('.rb-got'),
+          audience: [...b.querySelectorAll('.rb')].find((x) => x.querySelector('.rb-name').firstChild.textContent === 'Audience')?.querySelector('.rb-value').textContent, stamp: b.querySelector('.ad-stamp').textContent, said: document.querySelector('#air-result-said p').textContent,
+          lines: [...b.querySelectorAll('.ad-line')].map((x) => x.textContent), line: document.querySelector('#night-tv-line')?.textContent ?? '' }; });
+      const num = (x) => Number(x.replace('−', '-').replace(/[+,]/g, ''));
+      const right = { audience: () => num(r.value) === Number(e.audience.toFixed(1)), star: () => num(r.value) === Math.round(o.did.power ?? 0), feud: () => Math.abs(num(r.value) - (o.did.heat ?? 0)) < 0.006,
+        show: () => num(r.value) === Math.round(o.show.wanted * (1 + (o.did.want ?? 0))) - o.show.wanted, town: () => num(r.value) >= 0 === (o.did.popularity ?? 0) >= 0 }[o.reason]();
+      got.push({ reason: o.reason, right, ...r });
+      if (o.tickets?.count && o.show && !o.show.big) { const n = rep.nights.find((x) => x.townId === o.show.townId); sold = { said: r.lines.some((x) => x.includes(`${Math.abs(o.tickets.count).toLocaleString('en-US')} ticket`)), among: Math.abs(o.tickets.count) <= n.attendance, money: o.tickets.cents % o.tickets.count === 0 }; }
+      if (k < want.length - 1) await nextAir(page);
+    }
+    await ctx.close();
+    check(got.every((x) => x.first && x.right && x.bars && /oped for .+ to /.test(x.note) && x.audience && x.stamp && x.said.length > 20 && !/undefined|[{}]/.test(JSON.stringify([x.said, x.note, x.lines, x.line])) && !/interview\.|no bout|mostly/.test(x.line))
+      && new Set(got.map((x) => x.reason)).size >= 4 && (!sold || Object.values(sold).every(Boolean)) && !errors.length,
+      `each broadcast's result comes first and says what the save holds: ${got.map((x) => `${x.reason} ${x.value} (${x.note}; ${x.stamp})${x.right ? '' : ' WRONG'}`).join('; ')}; tickets ${JSON.stringify(sold)}${errors.length ? ` errors: ${errors[0]}` : ''}`);
+  }
+  // 1088. The night is settled by the choice (I439): reloading before the week runs and choosing the same gives the same result.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await toBroadcast(page);
+    await airWeek(page, 'feud'); await nextAir(page);
+    const at = await page.evaluate(() => JSON.stringify(localStorage)), runs = [];
+    for (let k = 0; k < 2; k++) {
+      if (k) { await page.evaluate((x) => { localStorage.clear(); for (const [i, v] of Object.entries(JSON.parse(x))) localStorage.setItem(i, v); }, at); await page.reload(); await continueRun(page); await page.toStep('#broadcast-air'); }
+      await airWeek(page, 'star');
+      runs.push({ saved: JSON.stringify((await saved(page)).world.tv.episodes.at(-1)), shown: await wordsAt(page, '#air-result') });
+    }
+    await ctx.close();
+    check(runs[0].saved === runs[1].saved && runs[0].shown === runs[1].shown && !errors.length, `the same broadcast after a reload comes to the same: ${runs[1].shown?.slice(0, 160)}${errors.length ? ` errors: ${errors[0]}` : ''}`);
+  }
+  // 1089. Play ahead (I439) goes through eight broadcasts without stopping at the desk or for a live moment, on the booker's
+  // answers, and its lines say what each was and how it went.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await toBroadcast(page, { seed: 4 });
+    await airWeek(page, 'audience');
+    await page.click('#results-continue'); await page.waitForSelector('#confirm-owner'); await takeRenewals(page); await toWeek(page);
+    const before = (await saved(page)).world.tv.episodes.length, stops = [], lines = [];
+    for (let k = 0; k < 8 && (await saved(page)).world.tv.episodes.length < before + 8; k++) {
+      await playAheadTo(page, '', '#recap');
+      stops.push(((await wordsAt(page, '#recap')) ?? '').slice(0, 200));
+      lines.push(...((await wordsAt(page, '#recap')) ?? '').match(/Channel 6, [^:]+: [a-z][^,]+, audience [\d.]+/g) ?? []);
+      await toWeek(page); await takeRenewals(page);
+    }
+    const eps = (await saved(page)).world.tv.episodes.slice(before);
+    await ctx.close();
+    check(eps.length >= 8 && eps.every((e) => e.pickedBy === 'booker' && e.offer) && eps.filter((e) => e.offer.moment).length >= 1 && lines.length >= 5 && stops.every((x) => !/on the air|broadcast desk|station’s on|moment/i.test(x)) && !errors.length,
+      `Play ahead ran ${eps.length} broadcasts, ${eps.filter((e) => e.offer?.moment).length} with a live moment, stopping ${stops.length} times (${stops.map((x) => x.slice(0, 90)).join(' | ')}); ${lines.length} lines: ${lines.slice(0, 3).join('; ')}${errors.length ? ` errors: ${errors[0]}` : ''}`);
   }
 
   await browser.close();

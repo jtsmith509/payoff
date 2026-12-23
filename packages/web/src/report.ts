@@ -3,7 +3,7 @@
  * the world as it stands after the week (so a wrestler signed this week has his name). Pure: no DOM, tested directly.
  */
 import type { Constants } from '@payoff/constants';
-import { weeklyReactions, type NightCause, type NightResult, type Reaction, HOME_TOWN, HOME_PROMOTION, beatKind, JUDGED_EPISODES, pronounsOf, PACED_STAMINA, PREMISE_KINDS, calendarWeek, firstFallOf, pacedMatch, townFinishCost, type NightSummary, type WeekSummary, type FallScore, type FinishType, type StipulationKind, visitorDates, deliveredByStartOf, divisionOf, pairKey, type InboxItem, type PremiseKind, type PromoEffect, type PremiseVerdict, type ProgramPremise, type SimEvent, type TickResult, type Weekday, type World } from '@payoff/engine';
+import { weeklyReactions, type Cents, type EpisodeOffer, type NightCause, type NightResult, type Reaction, HOME_TOWN, HOME_PROMOTION, beatKind, JUDGED_EPISODES, pronounsOf, PACED_STAMINA, PREMISE_KINDS, calendarWeek, firstFallOf, pacedMatch, townFinishCost, type NightSummary, type WeekSummary, type FallScore, type FinishType, type StipulationKind, visitorDates, deliveredByStartOf, divisionOf, pairKey, type InboxItem, type PremiseKind, type PromoEffect, type PremiseVerdict, type ProgramPremise, type SimEvent, type TickResult, type Weekday, type World } from '@payoff/engine';
 import { RENDERED_CLAIMS, legacyPaper, letterFrom, paperName, paperText, renderItem, type Directory, type Paper } from '@payoff/media';
 import { premiseHeadline } from './premise';
 import { feudEndOf, type FeudEndHow } from './plans';
@@ -13,6 +13,7 @@ import { bidsEventLine } from './bids';
 import { dateFull, dateShort, morningAfter, nightDate, weekSpan } from './civil';
 import { venueOf } from './bill';
 import { promoResultLine } from './promos';
+import type { AirLearned } from './air-words';
 import { airSlot } from './broadcast-copy';
 import { crowdHeard } from './styles';
 import { saidOf } from './town-tastes';
@@ -193,6 +194,17 @@ export interface WeekTv {
     recovered?: true;
   };
   review?: { kind: 'review' | 'renewal'; score: number; bar: number; ok: boolean; episodes: number; early: number; late: number };
+  /** What the broadcast was for and what it did, as it stood that week (I439). */
+  offer?: WeekAir;
+  /** Earlier broadcasts whose Saturday came this week: the tickets each sold or cost there, or a match that never came off. */
+  late?: readonly WeekAir[];
+}
+/** A broadcast's own record, less what the towns keep of it, and what the page adds when the week is played. */
+export interface WeekAir extends Omit<EpisodeOffer, 'voices'> {
+  /** What it taught the office about somebody on it. */
+  learned?: AirLearned;
+  /** The town it was to win over, as it was that night. `usual`: what it drew on an ordinary one. */
+  town?: { name: string; popularity: number; population: number; capacity: number; usual: number };
 }
 
 /** The absolute week a wrestler who lost loser leaves town comes back (D207), or null if not away. `week` is the week just played. */
@@ -520,7 +532,7 @@ export function weekReport(before: World, r: TickResult, mode: 'live' | 'rebuild
       return [];
     }),
   } : undefined;
-  const tv = tvOf(after, r.events, mode);
+  const tv = tvOf(after, r.events, mode, before);
   const reactions = crowdLines(r.summary.reactions ?? [], nights);
   const changes = rosterEvents(r.events);
   // Only the name goes to print. A minor knock or a change of opponents alone is no injury story.
@@ -596,12 +608,22 @@ export const FINISH_TEXT: Record<string, string> = { clean: 'clean', dirty: 'dir
  * The week's television (D166, D172), from its events: the rundown of the episode, the station's judgement, and its
  * letters to the owner (the offer, the halfway review, the renewal), filed in the Inbox like the rest of the mail.
  */
-export function tvOf(after: World, events: readonly SimEvent[], mode: 'live' | 'rebuild' = 'live'): { week: WeekTv; letters: WeekReport['items'] } | null {
+const airOf = ({ voices: _v, ...row }: EpisodeOffer): WeekAir => row;
+/** The earlier broadcasts whose tickets came in this week, or whose promise was broken in it. */
+function lateAir(before: World | undefined, after: World): WeekAir[] {
+  const was = new Map((before?.tv?.episodes ?? []).map((e) => [e.week, e.offer]));
+  return (after.tv?.episodes ?? []).flatMap((e) => {
+    const old = was.get(e.week);
+    return e.offer && old && (e.offer.lost !== old.lost || e.offer.tickets?.count !== old.tickets?.count) ? [airOf({ ...e.offer, ...(e.offer.tickets && old.tickets ? { tickets: { count: e.offer.tickets.count - old.tickets.count, cents: (e.offer.tickets.cents - old.tickets.cents) as Cents } } : {}) })] : [];
+  });
+}
+export function tvOf(after: World, events: readonly SimEvent[], mode: 'live' | 'rebuild' = 'live', before?: World): { week: WeekTv; letters: WeekReport['items'] } | null {
   const offer = events.find((e) => e.type === 'tv_offer'), ep = events.find((e) => e.type === 'tv_episode');
   const judged = events.find((e) => e.type === 'tv_review' || e.type === 'tv_renewal');
   const answer = events.find((e) => e.type === 'tv_answer'), off = events.find((e) => e.type === 'tv_cancelled');
-  if (!offer && !ep && !judged && !answer && !off) return null;
-  const named = String((offer ?? ep ?? judged ?? answer ?? off)!.payload.station);
+  const late = lateAir(before, after);
+  if (!offer && !ep && !judged && !answer && !off && !late.length) return null;
+  const named = String((offer ?? ep ?? judged ?? answer ?? off)?.payload.station ?? after.tv!.station.name);
   // A network deal (D197) airs under the network's own name, and no station judges its audience.
   const network = !!after.tv?.network && named === after.tv.station.name;
   const station = network ? after.tv!.network!.name.replace(/^the /, 'The ') : named;
@@ -616,7 +638,7 @@ export function tvOf(after: World, events: readonly SimEvent[], mode: 'live' | '
   const letters: MailItem[] = [];
   // The slot it aired in: a network's; in the Television Bids the home station's Saturday half-hour (the bug release's review).
   const slot = airSlot(network ? after.tv!.network!.slot.label : null, !!after.bids);
-  const week: WeekTv = { station, ...(network ? { network: true } : {}), ...(slot ? { slot } : {}) };
+  const week: WeekTv = { station, ...(network ? { network: true } : {}), ...(slot ? { slot } : {}), ...(late.length ? { late } : {}) };
   if (offer) {
     const p = offer.payload as { reach: Record<string, number>; offered?: number; from: number; review: number; decide: number; until: number; production: number; pilotFee: number; fee: number };
     const towns = Object.entries(p.reach).filter(([, r]) => r > 0).sort((a, b) => b[1] - a[1]).map(([id]) => townIn(after, id));
@@ -642,6 +664,8 @@ export function tvOf(after: World, events: readonly SimEvent[], mode: 'live' | '
       ...(p.second !== undefined ? { second: p.second ? boutOf(p.second) : null } : {}),
       interview: p.interview ? { name: nameIn(after, p.interview.wrestlerId), talk: p.interview.talk } : null,
     };
+    const row = after.tv?.episodes.find((e) => e.week === ep.week)?.offer;
+    if (row) week.offer = airOf(row);
   }
   if (judged) {
     const p = judged.payload as { score: number; bar: number; ok: boolean; episodes: number; early: number; late: number; fee?: number; until?: number | null; first?: number; by?: number; counted?: number };
@@ -690,7 +714,7 @@ export function recoverTv(reports: WeekReport[], world: World): number {
       bout: e.bout ? { a: nameIn(world, e.bout.wrestlers[0]), b: nameIn(world, e.bout.wrestlers[1]), winner: e.bout.winnerId ? nameIn(world, e.bout.winnerId) : null, finish: e.bout.finish, stars: e.bout.starsRaw, decisive: e.bout.decisive } : null,
       interview: e.interview ? { name: nameIn(world, e.interview.wrestlerId), talk: e.interview.talk } : null,
       recovered: true,
-    } } };
+    }, ...(e.offer ? { offer: airOf(e.offer) } : {}) } };
     filled++;
   }
   for (const v of tv.reviews) {
