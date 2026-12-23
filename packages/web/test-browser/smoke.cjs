@@ -31088,7 +31088,17 @@ async function webkitOffice(browser) {
     w.tvMarket = { station, production: 60000, pilotFee: 40000, fee: 90000, next: 12 };
     w.tv = { ...w.tvMarket, offered: 40, from: 42, review: 48, decide: 54, until: 67, status: 'offered',
       rolling: true, episodes: [], reviews: [], recognition: {} };
+    // This Road fixture borrows the promotion's town rules. Deal territory 24's
+    // five preferences too, as dealTaste and smartOf do on a fresh draft.
     w.townRules = 'tastes-v1';
+    const tastes = { 'T-A': ['stars', 'faces'], 'T-B': ['stars', 'fight'], 'T-C': ['fresh', 'talk'],
+      'T-D': ['heels', 'talk'], 'T-E': ['heels', 'stars'] };
+    for (const town of w.towns) {
+      const [love, hate] = tastes[town.id];
+      town.taste = { love, hate };
+      if (town.id === 'T-B') town.smart = 75;
+      else delete town.smart;
+    }
     w.promotion.winOver = { town: 'T-B', keep: ['C0009'] };
     w.wrestlers.C0004.deal.endsWeek = 40;
     g.answers = { owner: { ticketPrice: 125, hire: 'C0027', release: 'C0020', television: 'accept', eventBudget: null },
@@ -31628,6 +31638,9 @@ async function webkitOffice(browser) {
     const grades = JSON.stringify(before.grades);
     w.promotion.roster = w.promotion.roster.filter(id => id !== old && id !== back);
     w.pastProspects.push({ character: w.characters[old], wrestler: { ...archived, status: 'unsigned' }, arrivedWeek: 0, leftWeek: 1 });
+    // Match the weekly archive when the opponent leaves the live character table.
+    w.pastRelationships.push(...w.relationships.filter(r => r.a === old || r.b === old));
+    w.relationships = w.relationships.filter(r => r.a !== old && r.b !== old);
     delete w.characters[old]; delete w.wrestlers[old];
     before.status = 'prospect'; delete before.deal;
     w.talentPool.push({ id: back, arrivedWeek: 1, listing: { why: 'released', until: 9, yours: { how: 'released', week: 1, signed: 1 } } });
@@ -32536,6 +32549,33 @@ async function webkitOffice(browser) {
         && await page.evaluate(entries => Object.entries(entries).every(([k, v]) => localStorage.getItem(k) === v), storage) && !errors.length,
       'Load Game preserves the damaged ' + id + ' beside its backup');
     }
+    await ctx.close();
+    betaApi = null;
+  }
+
+  // 1302. A bad letter and an invalid edition leave the other papers and the game readable.
+  {
+    betaApi = { requests: [], me: { tester: null, assignments: [], replies: [], progress: [] } };
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
+    page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    const data = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'road-0.63.0.json'), 'utf8'));
+    data.name = 'Earlier paper';
+    data.editions = { 40: { town: 'Millbrook', form: 'clean/0', repeat: false },
+      41: { town: 'Millbrook', form: 'story/99999', repeat: true } };
+    data.bookerMail = [{ week: 40, from: 'Office', office: 'Office', notes: [{ title: 'Cash', text: 'Payroll', to: 'books' }] },
+      { week: 41, from: 'Office', office: 'Office', notes: [null] }];
+    await page.click('#load-game');
+    await page.setInputFiles('#import-file', { name: 'earlier.json', mimeType: 'application/json',
+      buffer: require('node:buffer').Buffer.from(JSON.stringify(data)) });
+    await page.waitForSelector('#load-notice');
+    const slot = await pickSave(page, /Earlier paper/);
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#export-' + slot)]);
+    const copy = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
+    await page.click('#load-' + slot);
+    await page.waitForSelector('#to-menu');
+    check(copy.bookerMail?.length === 1 && copy.bookerMail[0].week === 40 && copy.editions?.[40]?.form === 'clean/0'
+      && !copy.editions[41] && copy.world.week === data.world.week && !errors.length,
+    'Load keeps the earlier edition and the good letter and opens the saved week');
     await ctx.close();
     betaApi = null;
   }

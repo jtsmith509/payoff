@@ -114,7 +114,7 @@ describe('records on the way into Load Game', () => {
   it('keeps only editions with a known town, week and headline', () => {
     const raw = read(join(__dirname, 'fixtures/road-0.63.0.json'));
     const issue = { town: raw.world.towns[1].name, form: 'story/5', repeat: false };
-    const original = { 38: null, 39: issue, 40: { ...issue, form: 'story/99999' },
+    const original = { '039': { ...issue, form: 'missing' }, 38: null, 39: issue, 40: { ...issue, form: 'story/99999' },
       41: { ...issue, town: 'unknown' }, 42: issue, bad: issue };
     expect(savedEditions(original, raw.world)).toEqual({ 39: issue });
     expect(savedEditions({ 41: { ...issue, form: 'dirty/2' } }, raw.world)).toHaveProperty('41');

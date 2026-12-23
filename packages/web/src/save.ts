@@ -209,15 +209,11 @@ export function savedEditions(raw: unknown, world: World): Editions {
   if (!isObj(raw)) return {};
   const towns = new Set(world.towns.map(t => t.name));
   towns.add('Harbor City');
-  const issues = readEditions(raw);
-  for (const [key, issue] of Object.entries(issues)) {
+  return Object.fromEntries(Object.entries(readEditions(raw)).filter(([key, issue]) => {
     const week = Number(key), form = issue.form;
-    if (!Number.isSafeInteger(week) || week < 1 || week > world.week || !towns.has(issue.town)
-      || (!/^(clean|dirty|dq|draw)\/[0-3]$/.test(form) && !(/^story\/[1-9]\d*$/.test(form) && Number(form.slice(6)) <= STORIES.length))) {
-      delete issues[week];
-    }
-  }
-  return issues;
+    if (!Number.isSafeInteger(week) || String(week) !== key || week < 1 || week > world.week || !towns.has(issue.town)) return false;
+    return /^(clean|dirty|dq|draw)\/[0-3]$/.test(form) || (/^story\/[1-9]\d*$/.test(form) && Number(form.slice(6)) <= STORIES.length);
+  }));
 }
 
 function checkReport(r: unknown, k: number): void {
