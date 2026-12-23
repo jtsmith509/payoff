@@ -4,17 +4,17 @@
 | Empty after week 17, under 1% | 0.00% | 0.00% |
 | Best ≥375 in ≥75% of weeks, all / after week 17 | 87.00% / 89.45% | 87.76% / 89.63% |
 | Median list ≥8 in each of eight years | 13, 14, 13, 13, 12, 12, 12, 11 | 13, 13, 13, 12, 12, 11, 11, 11 |
-| Median best in year 8 ≤ year 2, shown 2 → 8 | 574.89 → 573.22 | 617.46 → 524.98 |
+| Median best in year 8 ≤ year 2, shown 2 → 8 | 574.89 → 573.22 | 617.46 → 527.40 |
 | Gate from +200 Star Power, +8% to +14% | **+5.27% (miss)** | **+5.28% (miss)** |
 | Top draw after two years, gain ≥40 | 594.1 → 656.7 (+62.6) | 613.9 → 656.4 (+42.5) |
 | If measured by the median gain per pair, ≥40 | +74.3 | **+29.9 (miss)** |
 | Median first-year profit within 15% | $20,061 → $20,616 (+2.77%) | $19,043 → $17,576 (-7.70%) |
 | First-year closures, no increase | 0 → 0 | 0 → 0 |
-| Week, at most 10% longer | **19.67 → 22.28 ms (+13.25%) (miss)** | **8.63 → 9.56 ms (+10.82%) (miss)** |
-| New career, at most 400 ms extra | 219.6 → 442.9 ms (+223.2) | 89.1 → 195.5 ms (+106.5) |
+| Week, at most 10% longer | **19.25 → 22.46 ms (+16.72%) (miss)** | **8.65 → 9.73 ms (+12.45%) (miss)** |
+| New career, at most 400 ms extra | 169.2 → 410.8 ms (+241.6) | 83.6 → 193.4 ms (+109.9) |
 | Week 52 save, growth ≤130,000 bytes | **408,778 → 556,810, max +193,274 B (miss)** | **411,322 → 561,740, max +185,214 B (miss)** |
 | Week 104 save, growth ≤130,000 bytes | **612,595 → 762,800, max +275,548 B (miss)** | **609,880 → 782,207, max +274,084 B (miss)** |
-| Page under 3 MiB | 3,039,629 bytes | 3,039,629 bytes |
+| Page under 3 MiB | 3,039,763 bytes | 3,039,763 bytes |
 
 ## Hold the living market for review
 
@@ -37,10 +37,10 @@ The arrows compare the current career with the living market, except for the row
 
 | Sample | Local debuts | First deals outside | Retired outside | Dropped at quarterly trim | Weeks played |
 |---|---:|---:|---:|---:|---:|
-| 1–40, 2 years | 1,648 | 1 | 5 | 1,092 | 4,160 |
-| 1–20, 8 years | 3,307 | 3 | 21 | 2,698 | 8,320 |
-| 201–240, 2 years | 1,649 | 7 | 6 | 1,093 | 4,160 |
-| 201–220, 8 years | 3,330 | 6 | 22 | 2,747 | 8,320 |
+| 1–40, 2 years | 1,648 | 1 | 5 | 1,245 | 4,160 |
+| 1–20, 8 years | 3,307 | 3 | 21 | 3,043 | 8,320 |
+| 201–240, 2 years | 1,649 | 7 | 6 | 1,233 | 4,160 |
+| 201–220, 8 years | 3,329 | 6 | 22 | 3,070 | 8,320 |
 
 ## Tuning on the first sample
 
@@ -52,11 +52,13 @@ The arrows compare the current career with the living market, except for the row
 
 Kept 13–42 and 8–25. The longer deals reduced choice without saving space. Shorter deals broke the list limit. The quality target passed with the 0.7 intercept. With the original leans the median best grew from 594.98 in year two to 595.67 in year eight. Changed +30 to +20 under 28 and −45 to −75 at 37 or older. Kept the stretch odds and the approved draw formula. No fresh seed informed tuning.
 
-The gate comparison adds 200 once to each opening roster member, then lets both offices play 26 weeks. It compares total gate revenue across the same seeds. Pay, releases and card choices can diverge. A single territory can earn less. The top draw is the highest roster Star Power at the close of week 104. The first top draw row compares the two medians. The second takes the difference within each seed first. On the fresh sample the two readings disagree about passing. Use the stricter result until review.
+The gate comparison adds 200 once to each opening roster member, then lets both offices play 26 weeks. It compares total gate revenue across the same seeds. Pay, releases and card choices can diverge. Two territories in the first group and five in the second earned less. The top draw is the highest roster Star Power at the close of week 104. The first top draw row compares the two medians. The second takes the difference within each seed first. On the fresh sample the two readings disagree about passing. Use the stricter result until review.
+
+In a check of the first 40 pairs the largest hall already sold out 965 of 1,000 times. With the boost it sold out 990 times. Across all halls, 1,704 of 5,160 shows sold out before the boost and 2,034 after. Mean roster Star Power at the start of week 1 was 385.7 against 585.7. By week 26 it was 479.4 against 594.6. Both limited capacity and changes to the roster matter when comparing this with the original trial.
 
 ## Timing and storage
 
-Node 22.23.5 on the arm64 build Mac. Timed alternating current and living careers in a single process alongside the trials. Median opening wall time includes generating the draft. The weekly figure is the median of each world's mean time for 104 ticks. Report generation and serialization are outside that clock. Host contention affects timing. The CLI also prints its four-worker timings.
+Node 22.23.5 on the arm64 build Mac. Timed alternating current and living careers in a single process on a shared machine. Median opening wall time includes generating the draft. The weekly figure is the median of each world's mean time for 104 ticks. Report generation and serialization are outside that clock. Host contention affects timing. The table gives the second run after review. The first run, before fixing firing penalties and same-week cut counts, gave +13.25% and +10.82% per week and +223.2 and +106.5 ms at startup. Repeating both samples after those fixes kept the same two-year hashes and gate totals. The eight-year figures include the fixes. The CLI also prints its four-worker timings.
 
 Save sizes are median UTF-8 bytes. The maximum growth compares each seed with itself. A separate measurement ran the page's weekReport in rebuild mode, compactReports, recordWeek, closeYear and saveText on the same worlds, with the scenario and draft record. It excludes optional desk state and a player decision log. The week 104 worlds matched the harness by hash. Q25 owns the browser slot and backup tests.
 
@@ -66,6 +68,8 @@ Save sizes are median UTF-8 bytes. The maximum growth compares each seed with it
 | 1–40 | 104 | 159,090 | 36/40 | 268,239 → 433,125 |
 | 201–240 | 52 | 150,342 | 34/40 | 201,956 → 348,984 |
 | 201–240 | 104 | 172,056 | 37/40 | 265,186 → 446,620 |
+
+The largest week 104 save increases were in territories 15 and 230. The outside cast alone occupied 138,007 and 131,663 bytes of JSON. Past relationships added 45,154 and 65,418, and estimates added 41,460 and 49,400. A smaller cast record alone may leave the largest saves over budget.
 
 ## Reproduce the engine trials
 

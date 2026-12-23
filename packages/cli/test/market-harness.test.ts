@@ -27,3 +27,9 @@ it('repeats the same half-year rows, with an unflagged career for today', () => 
     }
   }
 }, 60_000);
+
+it('counts a quarterly cut even when the wrestler left the list this week', () => {
+  const row = measureMarket(1, 'living', 2, c);
+  // Includes C0093 and C0109, signed away and trimmed in week 78.
+  expect(row.retired + row.dropped).toBe(29);
+}, 30_000);

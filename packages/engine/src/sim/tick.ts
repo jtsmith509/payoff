@@ -159,6 +159,8 @@ export interface TickResult {
   readonly facts: readonly Fact[];
   readonly ledger: readonly LedgerEntry[];
   readonly summary: WeekSummary;
+  /** Trial counts only. Kept out of the save and the office's view. */
+  readonly marketExits?: { readonly retired: number; readonly dropped: number };
 }
 
 type MutableWrestler = { -readonly [K in keyof WrestlerState]: WrestlerState[K] };
@@ -201,6 +203,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const pastProspects: PastProspect[] = [];
   /** Everyone who left the territory this week (their estimates are forgotten at the week's end). */
   const gone = new Set<string>();
+  let marketExits: TickResult['marketExits'];
   let outside = world.career?.market ? world.outside : undefined;
   let pastRelationships = world.pastRelationships;
   const unlisted = new Set<string>();
@@ -413,6 +416,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
       pull: territoryPull(world.history.flatMap(h => h.shows.filter(s => s.kind === 'loop').map(s => s.gate)), promo0.prestige),
       contacts, nextSeq: nextCharacterSeq, c, ...(week % LIVING.QUARTER === 0 ? { names: legalNames(), billed: billedNames() } : {}) });
     outside = result.market;
+    marketExits = { retired: result.retired, dropped: result.out.length - result.retired };
     nextCharacterSeq = result.nextSeq;
     const offices = Object.fromEntries(contacts.map(x => [x.id, x.office]));
     const stretch = outside.stretch;
@@ -605,7 +609,6 @@ export function tick(world: World, ctx: TickContext): TickResult {
         x.suspendedWeeksLeft = 0;
         x.promoterLoyalty = 0;
         fired.add(o);
-        sendAway(o, 'released');
         gone.add(o);
         dbEvents.set(o, (dbEvents.get(o) ?? 0) + FIRING.doBusiness);
         roster = roster.filter((id) => id !== o);
@@ -1885,6 +1888,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
   }
   // Then the week's other Do Business events (§6.3): doing business after a called bluff, suspension, firing.
   for (const [id, d] of [...dbEvents.entries()].sort(([a], [b]) => byId(a, b))) w(id).doBusiness = clamp(w(id).doBusiness + d, 0, 100);
+  // A fired wrestler takes both the Star Power and Do Business penalties to the next office.
+  if (outside) for (const id of fired) sendAway(id, 'released');
   // Estimates (§1.6): every observer saw this week's matches.
   book.observe(appearances);
   // Forget estimates of anyone who left the territory this week (retired, departed, released, unsigned) [override O75].
@@ -2239,6 +2244,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
 
   return {
     world: next,
+    ...(marketExits ? { marketExits } : {}),
     events,
     facts,
     ledger,

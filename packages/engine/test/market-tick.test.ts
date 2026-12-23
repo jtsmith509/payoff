@@ -177,3 +177,20 @@ it('keeps newcomers outside when there are no places on the list', () => {
     expect(trial.world.outside!.cast.length + 20).toBe(70 + trial.world.nextCharacterSeq - initial.nextCharacterSeq);
   }
 });
+
+it('carries firing penalties into the next outside deal', () => {
+  const first = tick(career(1), { constants: c, hooks: { ...DEFAULT_HOOKS, resolveMatch(ctx) {
+    const result = DEFAULT_HOOKS.resolveMatch(ctx);
+    if (ctx.cardKind !== 'loop' || ctx.night.day !== 'Wed' || ctx.indexFromOpener !== ctx.matchCount - 1) return result;
+    const loser = ctx.match.wrestlers.find(id => id !== ctx.match.plannedWinner)!;
+    return { ...result, winnerId: null, finish: 'no_contest', starsRaw: 1, offenders: [loser] };
+  } } });
+  const second = tick(first.world, { constants: c, hooks: { ...DEFAULT_HOOKS, recoveryDecision: () =>
+    ({ storyAngle: false, suspendWeeks: 0, makeItRight: false, fire: true }) } });
+  const id = first.world.pendingRecoveries[0]!.offenders[0]!;
+  const record = second.world.wrestlers[id]!;
+  expect(record.status).toBe('released');
+  expect(second.world.outside!.cast.find(p => p.id === id)!.wrestler).toMatchObject({
+    starPower: record.starPower, doBusiness: record.doBusiness,
+  });
+});

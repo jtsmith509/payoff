@@ -157,6 +157,7 @@ export interface MarketWeek {
   joined: readonly { person: OutsideWrestler; listing: Listing }[];
   gone: readonly { id: string; name: string; officeId: string }[];
   out: readonly OutsideWrestler[];
+  retired: number;
   started?: Stretch;
   nextSeq: number;
 }
@@ -257,5 +258,5 @@ export function marketWeek(i: MarketWeekInput): MarketWeek {
     ? topUp(cast, seed, week, i.nextSeq, contacts, i.names ?? new Set(), i.billed ?? new Set())
     : { cast, dropped: [], nextSeq: i.nextSeq };
   return { market: { cast: result.cast, stretch, ...(last ? { last } : {}) }, joined, gone,
-    out: [...out, ...result.dropped], ...(started ? { started } : {}), nextSeq: result.nextSeq };
+    retired: out.length, out: [...out, ...result.dropped], ...(started ? { started } : {}), nextSeq: result.nextSeq };
 }

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { loadPinnedConstants, type Constants } from '@payoff/constants';
 import {
   careerOpening, createDraftWorld, DEFAULT_HOOKS, draftContracts, generateDraftPool, officeDraft, tick, withTvMarket,
-  RngStream, seedKeyedStream, timeAway, worldHash, type OwnerView, type Stretch, type World,
+  worldHash, type OwnerView, type Stretch, type World,
 } from '@payoff/engine';
 import { parseSeeds, runIdentity } from './run';
 
@@ -52,14 +52,8 @@ function play(initial: World, count: number, c: Constants, timing?: Timing): Row
       const fresh = w.outside.cast.filter(p => !before.characters[p.id] && Number(p.id.slice(1)) >= before.nextCharacterSeq).length;
       added += fresh;
       arrivals += w.nextCharacterSeq - before.nextCharacterSeq - fresh;
-      const remaining = new Set([...w.outside.cast.map(p => p.id), ...(view.market?.joined ?? [])]);
-      // Re-run only the missing people's deal stream, outside the clock. A quarterly cut is not a retirement.
-      for (const p of before.outside.cast) if (!remaining.has(p.id)) {
-        const r = new RngStream(seedKeyedStream(w.identity.seed, 'market', 'deal/' + i + '/' + p.id));
-        const due = p.until <= i || (w.outside.stretch.kind === 'rich' && w.outside.stretch.from === i && w.outside.stretch.officeId === p.officeId);
-        if (due && timeAway(p, i, c, r) === 'retired') retired++;
-        else dropped++;
-      }
+      retired += step.marketExits!.retired;
+      dropped += step.marketExits!.dropped;
     }
   }
   if (timing) timing.week /= weeks.length;
