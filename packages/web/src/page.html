@@ -1154,8 +1154,8 @@ button.crest:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
   .wc-stop { grid-template-columns: minmax(0, 1fr); }
   .wc-seats { text-align: left; white-space: normal; }
   .wc-seats small { display: inline; margin-left: 8px; }
-  #card-potential > summary, #card-pay summary, #card-file .help-btn, #card-file .help-close, .wc-stop .venue-link { min-height: 44px; }
-  #card-file .help-close { min-width: 44px; }
+  #card-potential > summary, #card-pay summary, #card-file .help-btn, #card-file .help-close, #venue-town .help-btn, #venue-town .help-close, .wc-stop .venue-link { min-height: 44px; }
+  :is(#card-file, #venue-town) .help-close { min-width: 44px; }
   .wc-letterhead { grid-template-columns: minmax(0, 1fr); }
 }
 /* ---- the Records (D162 part 2) ---- */

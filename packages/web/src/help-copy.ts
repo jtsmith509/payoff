@@ -52,3 +52,13 @@ export function forecastHelp(booker: string, starGoal: boolean, repeats = false,
     ...(repeats ? [{ title: 'Repeats and fresh matches', text: 'On weeknights, a pairing that met last week rates lower, and lower again for each week running, up to three. One that didn\'t meet rates higher. Big shows aren\'t affected.' }] : []),
     ...(night ? [{ title: 'How long a match runs', text: 'The time you book is a plan. A good night can run longer and a flat one shorter. No DQ and cage matches swing the most.' }] : [])];
 }
+
+/** What towns want (I418), from a town's page and beside the town being won over. `give` is the share of his crowd the booker keeps. */
+export function townsHelp(o: { give: number }): HelpSection[] {
+  return [
+    { title: 'Loves and hates', text: 'Every town loves one thing and hates another. They\'re dealt new in each world and never change.' },
+    { title: 'What a town counts', text: 'It judges the whole night, and the main event counts most. Talk is the number of promos.' },
+    { title: 'Warm and cold', text: 'A night it loves warms a town, and a night it hates cools it. Every town drifts back to fair, so a hot one has to be kept hot.' },
+    { title: 'Winning a town over', text: `Name a town and the booker leans its cards that way. He'll give up at most ${Math.round(100 * (1 - o.give))}% of the crowd he expects to do it. The road towns all see the same card, so what pleases one can cool another.` },
+  ];
+}

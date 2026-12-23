@@ -125,7 +125,7 @@ The release owner edits this table. Everyone else reads it.
 | [Q8 · The last six finish views in ink](queue/Q8-finish-views.md) (BACKLOG 110) | 282 | I415 | 820–829 |
 | [Q9 · Stop the writing repeating itself](queue/Q9-no-repeats.md) (BACKLOG 129) · **shipped** | 283 | I416 | 830–839 |
 | [Q10 · Inked heads in the finish pictures](queue/Q10-finish-heads.md) (BACKLOG 126) | 284 | I417 | 840–849 |
-| [Towns with tastes](superpowers/plans/2026-12-23-town-tastes.md) (BACKLOG 123 step 6, Review 23) | 285 | I418 | 850–879 |
+| [Towns with tastes](superpowers/plans/2026-12-23-town-tastes.md) (BACKLOG 123 step 6, Review 23) · **shipped** | 285 | I418 | 850–879 |
 | [Q11 · The booker says one thing at a time](queue/Q11-one-booker.md) (BACKLOG 78, 91) · **shipped** | 286 | I419 | 880–889 |
 | [Q12 · Keyboard play in a short window](queue/Q12-keyboard-short-window.md) (BACKLOG 61) · **shipped** | 287 | I420 | 890–899 |
 | [Q14 · Paint the five halls and the big night](queue/Q14-five-halls.md) (BACKLOG 124) | 288 | I421 | 900–909 |

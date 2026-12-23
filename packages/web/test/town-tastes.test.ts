@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadPinnedConstants } from '@payoff/constants';
 import { TASTE_OF, leaningFor, type BookerView, type MatchBooking, type Taste, type TasteBout, type Town, type WeekCards } from '@payoff/engine';
-import { afterShow, boutReaction, boutSuits, kindCount, mayName, moodLine, moodOf, moodTurn, moreSeats, tasteField, tasteKnown, tasteSentence, turnLine, underBout, underClock, upsetTown, winOverLine } from '../src/town-tastes';
+import { afterShow, boutReaction, boutSuits, kindCount, mayName, moodLine, moodOf, moodTurn, moreLine, moreSeats, tasteField, tasteKnown, tasteSentence, turnLine, underBout, underClock, upsetTown, winOverLine } from '../src/town-tastes';
 
 const C = loadPinnedConstants();
 const TASTES = Object.keys(TASTE_OF) as Taste[];
@@ -31,6 +31,17 @@ describe('how a town feels about you', () => {
     expect(moreSeats(t, 2500, C)).toBe(0);
     expect(moreSeats({ ...t, popularity: 65 }, 1830, C)).toBe(0);
     expect(moreSeats({ ...t, popularity: 80 }, 1830, C)).toBe(0);
+  });
+});
+
+describe('what winning a town over is worth', () => {
+  const t = { popularity: 50, capacity: 2500, population: 100000 } as unknown as Town;
+  it('gives the extra fans a night, a nearly won town a word instead of a handful, and a won or full one nothing', () => {
+    expect(moreLine(t, 1830, C)).toBe('Win them over and about 220 more would come out each night.');
+    expect(moreLine({ ...t, popularity: 64 }, 260, C)).toBe('You\'ve nearly won them over.');
+    expect(moreLine({ ...t, popularity: 40 }, 2494, C)).toBe('Win them over and about 6 more would come out each night.');
+    expect(moreLine(t, 2500, C)).toBeNull();
+    expect(moreLine({ ...t, popularity: 65 }, 1830, C)).toBeNull();
   });
 });
 
@@ -199,6 +210,26 @@ describe('who will love a match', () => {
   });
 });
 
+describe('the booker, week after week on the same town', () => {
+  const side = { taste: { love: 'heels', hate: 'talk' } as const, lean: lean({ did: ['side', 'talk'] }), upset: 'Fairview' };
+  it('says it all in the first week and every fourth, and is brief in between', () => {
+    const said = [0, 1, 2, 3, 4].map((weeks) => line({ ...side, weeks }));
+    expect(said[0]).toBe('Boyle goes over Becker. Millbrook likes to see a heel win. I\'ve cut the talk, too. Fairview won\'t thank us.');
+    expect(said.slice(1, 4)).toEqual(['Boyle goes over Becker for Millbrook.', 'Boyle over Becker is for Millbrook.', 'Millbrook gets Boyle over Becker.']);
+    expect(said[4]).toBe(said[0]);
+  });
+  it('is brief about a main event, another match, the talk and a roster that can\'t do it', () => {
+    const at = (x: Parameters<typeof line>[0]) => [1, 2, 3].map((weeks) => line({ ...x, weeks }));
+    expect(at({})).toEqual(['Boyle and Becker go on last for Millbrook.', 'The main event\'s for Millbrook: Boyle and Becker.', 'Millbrook gets Boyle and Becker on last.']);
+    expect(at({ lean: lean({ bouts: ['m2'] }) })).toEqual(['I\'ve put Hale and Ott on for Millbrook.', 'Hale and Ott are on for Millbrook.', 'Millbrook gets Hale and Ott.']);
+    expect(at({ lean: lean({ did: ['talk'], bouts: [] }) })).toEqual(['I\'ve cut the talk for Millbrook.', 'There\'s less talk this week, for Millbrook.', 'Millbrook gets less talk.']);
+    expect(at({ taste: { love: 'talk', hate: 'fight' }, lean: lean({ did: ['talk'], bouts: [] }) })).toEqual(['I\'ve put in more talk for Millbrook.', 'The extra talk\'s for Millbrook.', 'Millbrook gets its talk.']);
+    expect(at({ lean: lean({ did: [], bouts: [], short: 'style' }), have: 2 })).toEqual(['We\'re still short of brawlers for Millbrook.', 'This card won\'t do much for Millbrook. We need brawlers.', 'Millbrook will have to wait. We\'re short of brawlers.']);
+    expect(new Set(at({ level: 'hard', lean: lean({ did: [], bouts: [], short: 'style' }) })).size).toBe(3);
+    for (const said of at({ level: 'hard', lean: lean({ did: [], bouts: [], short: 'style' }) })) expect(said).not.toMatch(/brawler|short/);
+  });
+});
+
 describe('who loved the show', () => {
   const on = (t: Taste): Taste => TASTES.find((x) => TASTE_OF[x].pair !== TASTE_OF[t].pair)!;
   it('says nothing under three quarters of a taste', () => {
@@ -211,6 +242,14 @@ describe('who loved the show', () => {
     expect(new Set([...love, ...hate]).size).toBe(60);
     for (const line of [...love, ...hate]) expect(line).toMatch(/^[A-Z][^.]{8,48}\.$/);
     expect(afterShow({ love: 'fight', hate: 'talk' }, 1, 0, 3)).toBe(afterShow({ love: 'fight', hate: 'talk' }, 1, 0, 0));
+  });
+  it('doesn\'t say the same thing night after night: again only after three quiet ones', () => {
+    const t = { love: 'fight', hate: 'talk' } as const, full = { love: 1, hate: 0 }, plain = { love: 0, hate: 0 };
+    const says = [0, 1, 2, 3, 4, 5, 8].map((n) => afterShow(t, 1, 0, 0, Array.from({ length: n }, () => full)) !== null);
+    expect(says).toEqual([true, false, false, false, true, false, true]);
+    // An ordinary night in between makes it news again, and its hate is its own story.
+    expect(afterShow(t, 1, 0, 0, [plain, full])).toBe('On its feet for the fight.');
+    expect(afterShow(t, 1, 1, 0, [full])).toBe('Sat through too much talk.');
   });
   it('says both when a night gave it both', () => {
     expect(afterShow({ love: 'fight', hate: 'talk' }, 1, 0.8)).toBe('On its feet for the fight. Sat through too much talk.');

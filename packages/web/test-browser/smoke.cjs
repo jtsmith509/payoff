@@ -29768,14 +29768,17 @@ async function roadSaturday(page) {
       }
       return at;
     };
-    const week = async () => { await townCards(page); const calls = await call(); await lineup(page); return { calls, card: await read() }; };
+    // Before a winner is picked the call reads with the one marked for him, so the line never argues with the booker's.
+    const marked = () => page.evaluate(() => { const opts = [...document.querySelectorAll('#step-winner .step-opt')]; return { at: opts.findIndex((o) => o.querySelector('.booker-call')), says: document.querySelector('#call-tastes')?.textContent ?? null, picked: opts.some((o) => o.getAttribute('aria-pressed') === 'true') }; });
+    const week = async () => { await townCards(page); const mark = await marked(), calls = await call(); await lineup(page); return { mark, calls, card: await read() }; };
     const early = await week();
     await finishWeek(page);
     for (let k = 0; k < 3; k++) { await townCards(page); await finishWeek(page); }
     const late = await week();
     const said = (x) => x.card.filter(Boolean), silent = (x) => !said(x).length && x.calls.every((c) => c.says === null);
     const shape = /^(?:[A-Z][\w ,]+ will love it\.(?: [A-Z][\w ,]+ won't\.)?|[A-Z][\w ,]+ won't like it\.)$/;
-    const speaks = (x) => said(x).length > 0 && said(x).every((l) => shape.test(l) && NAMES.some((n) => l.includes(n)))
+    const agrees = (x) => !x.mark.picked && (x.mark.at < 0 || x.mark.says === x.calls[x.mark.at]?.says);
+    const speaks = (x) => agrees(x) && said(x).length > 0 && said(x).every((l) => shape.test(l) && NAMES.some((n) => l.includes(n)))
       && x.calls.length === 2 && x.calls[0].says !== x.calls[1].says && x.calls.every((c) => c.side === 'face' || (c.side === 'heel' && /will love it/.test(c.says ?? '')));
     const ok = level === 'hard' ? silent(early) && silent(late) : level === 'standard' ? silent(early) && speaks(late) : speaks(early) && speaks(late);
     check(ok && early.calls.length === 2 && early.card.length > 3 && errors.length === 0,
@@ -29809,9 +29812,11 @@ async function roadSaturday(page) {
       nights.push(...await page.evaluate((ns) => ns.map((n) => ({ town: n.town, got: n.taste ?? null, says: document.getElementById(`fp-said-${n.day}`)?.textContent ?? null })), played));
       await page.click('#results-continue');
     }
+    // The same thing two nights running is news once: the town speaks when it got something it hadn't got the night before.
+    const last = {}, news = nights.map((n) => { const was = last[n.town]; last[n.town] = n.got; return ['love', 'hate'].some((k) => (n.got?.[k] ?? 0) >= 0.75 && (was?.[k] ?? 0) < 0.75); });
     const spoke = nights.filter((n) => n.says), quiet = nights.filter((n) => !n.says);
-    check(spoke.length > 0 && quiet.length > 0 && spoke.every((n) => n.got && Math.max(n.got.love, n.got.hate) >= 0.75 && /^[A-Z].+\.$/.test(n.says)) && quiet.every((n) => !n.got) && errors.length === 0,
-      `856. A town that got a lot of what it loves or hates says so by its house, and an ordinary night says nothing, on Champion too (${spoke.length} of ${nights.length}: ${JSON.stringify(spoke)}, ${errors})`);
+    check(spoke.length > 0 && quiet.length > 0 && spoke.every((n) => /^[A-Z].+\.$/.test(n.says)) && nights.every((n, k) => (n.says !== null) === news[k]) && errors.length === 0,
+      `856. A town that got a lot of what it loves or hates says so by its house, once and not night after night, and an ordinary night says nothing, on Champion too (${spoke.length} of ${nights.length}: ${JSON.stringify(spoke)}, ${errors})`);
     await ctx.close();
   }
 
@@ -29875,6 +29880,82 @@ async function roadSaturday(page) {
     const same = JSON.stringify(await rows()) === JSON.stringify(review) && JSON.stringify(await story()) === JSON.stringify(year);
     check(began && told && moves[1].shows > 40 && named('Warmed most', moves[0], moves[0].by >= 3) && named('Cooled most', moves.at(-1), moves.at(-1).by <= -3) && Object.keys(review).length > 0 && same && errors.length === 0,
       `858. A town's page tells its year, the year in review names who warmed and cooled most, and a reload keeps both (${JSON.stringify({ began, told, same, first, year, review, moves })}, ${errors})`);
+    await ctx.close();
+  }
+
+  // 859. The town's page, This Week's note, the running order and the results fit from a small phone to a desktop.
+  {
+    const bad = [];
+    for (const [width, height] of [[320, 640], [390, 844], [768, 1024], [1280, 900]]) {
+      const { ctx, page, errors } = await fresh(browser);
+      await page.setViewportSize({ width, height });
+      await scratchRun(page, { seed: 8, level: 'easy' });
+      const phone = width < 700;
+      // Everything inside `sel` stays inside it and the window, and what can be tapped takes a 44 px tap on a phone.
+      const fits = async (where, sel, needs = []) => bad.push(...(await page.evaluate(({ sel, needs, phone }) => {
+        const box = document.querySelector(sel), out = [];
+        if (!box) return ['missing'];
+        const edge = Math.min(box.getBoundingClientRect().right, window.innerWidth) + 1;
+        for (const n of needs) if (!box.matches(n) && !box.querySelector(n)) out.push(`no ${n}`);
+        for (const e of box.querySelectorAll('*')) {
+          const r = e.getBoundingClientRect();
+          if (!r.width || !r.height || e.closest('svg')) continue;
+          if (r.right > edge || r.left < -1) out.push(`wide ${e.id || e.className || e.tagName}`);
+        }
+        // A tap 21 px above or below a control's middle still lands on it (a text link's area is drawn round it).
+        for (const e of phone ? box.querySelectorAll('button') : []) {
+          if (!e.getClientRects().length || e.closest('.help-card') !== box.closest('.help-card')) continue;
+          e.scrollIntoView({ block: 'center' });
+          const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+          if (![-21, 21].every((d) => e.contains(document.elementFromPoint(x, y + d)))) out.push(`short ${e.id || e.className} ${Math.round(r.height)}`);
+        }
+        if (document.documentElement.scrollWidth > window.innerWidth) out.push('the page scrolls sideways');
+        return out;
+      }, { sel, needs, phone })).map((x) => `${width} ${where}: ${x}`));
+      await townCards(page);
+      await fits('note', '#win-over-note', ['#win-over-town', '#win-over-change']);
+      await page.raw.click('#win-over-change');
+      await page.raw.click('#towns-help-open');
+      await fits('help', '#towns-help', ['h4']);
+      await page.keyboard.press('Escape');
+      await page.raw.click('#win-over-T-E');
+      if (!(await page.$('#win-over-list'))) await page.raw.click('#win-over-change');
+      await fits('list', '#win-over-note', ['#win-over-says', '#win-over-list', '#win-over-T-B', '#win-over-nobody']);
+      await fits('call', '#call-tastes');
+      await lineup(page);
+      await fits('running order', '#loop-card', ['[id$="-towns"]']);
+      await fits('talk', '#loop-talk');
+      await runCards(page);
+      await page.waitForSelector('#front-page');
+      const nights = (await saved(page)).reports.at(-1).nights;
+      const spoke = nights.find((n) => n.taste);
+      if (spoke) await fits('results', `#fp-said-${spoke.day}`);
+      await fits('nights', '.fp-nights');
+      await page.click('#results-continue');
+      await townPage(page, 'T-E', async () => {
+        await fits('town', '#venue-town', ['#venue-mood', '#venue-taste', '#venue-years', '#venue-more', '#win-over', '#town-help-open']);
+      });
+      if (!spoke) bad.push(`${width}: no town spoke`);
+      if (errors.length) bad.push(`${width}: ${errors}`);
+      await ctx.close();
+    }
+    check(bad.length === 0, `859. The town's page, This Week's note, the running order and the results fit at 320, 390, 768 and 1280 px (${[...new Set(bad)].join('; ')})`);
+  }
+
+  // 860. He gives his reasons in the first week on a town, and is brief the next.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 7, level: 'easy' });
+    await townCards(page);
+    await page.raw.click('#win-over-change');
+    await page.raw.click('#win-over-T-B');
+    const said = [];
+    for (let k = 0; k < 3; k++) {
+      if (k) { await finishWeek(page); await townCards(page); }
+      said.push(await wordsAt(page, '#win-over-says'));
+    }
+    const long = (x) => /(?:Millbrook (?:likes|wants|hates)|and Millbrook likes)/.test(x ?? '');
+    check(long(said[0]) && said.slice(1).every((x) => x && /Millbrook/.test(x) && !long(x) && x.length < 80) && said[1] !== said[2] && errors.length === 0, `860. The booker explains himself in the first week on a town and is brief after it (${JSON.stringify(said)}, ${errors})`);
     await ctx.close();
   }
 

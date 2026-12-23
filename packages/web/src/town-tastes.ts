@@ -30,6 +30,12 @@ export function moreSeats(t: Pick<Town, 'popularity' | 'population' | 'capacity'
   return Math.max(0, Math.round(Math.min(t.capacity, (usual * fans(t.population, TOWN_HOT, c)) / fans(t.population, t.popularity, c)) - usual));
 }
 
+/** What winning the town over is worth. A warm town a handful short is nearly won. */
+export function moreLine(t: Pick<Town, 'popularity' | 'population' | 'capacity'>, usual: number, c: Constants): string | null {
+  const more = moreSeats(t, usual, c);
+  return !more ? null : more < 10 && moodOf(t.popularity) === 'Warm' ? 'You\'ve nearly won them over.' : `Win them over and about ${more.toLocaleString('en-US')} more would come out each night.`;
+}
+
 // ---- what the player is told -------------------------------------------------
 
 /** Whether a town's taste is written down at this level: always on Jobber, after four shows there on Veteran, never on Champion. */
@@ -119,7 +125,11 @@ export interface WinOver {
   readonly have?: number;
   /** The town was named with a card already in hand. */
   readonly nextWeek?: boolean;
+  /** The full weeks he's been at it. He explains himself in the first and every fourth, and is brief in between. */
+  readonly weeks?: number;
 }
+/** How often he gives his reasons, and how many quiet nights a town's cheer or complaint takes to be news again. */
+const AGAIN = 4;
 
 /** What the booker says about the town he's winning over: what he changed, why, who won't like it and what's missing. On Champion, what he changed and no more. */
 export function winOverLine(i: WinOver): string {
@@ -133,27 +143,42 @@ export function winOverLine(i: WinOver): string {
       : i.have === 0 ? `${want}, and we haven't got ${one}. Sign me one.`
         : `${want}, and we've got ${i.have === 1 ? one.replace(/^an? /, 'one ') : `${COUNT[i.have] ?? i.have} ${many}`}. Sign me another.`;
   };
-  if (!did.length) return missing(i.town) || `I'm working on ${i.town}. This week's card stays as it was.`;
+  const brief = ((i.weeks ?? 0) % AGAIN) - 1;
+  if (!did.length) return (brief < 0 ? missing(i.town) || `I'm working on ${i.town}. This week's card stays as it was.` : waiting(i, short)[brief]!);
   const what = changeOf(i, did);
+  if (brief >= 0) return what.brief[brief]!;
   const too = what.pair && what.pair !== 'talk' && did.includes('talk') ? `${talkOf(i).slice(0, -1)}, too.` : '';
   if (hard || !what.pair) return [what.line, too].filter(Boolean).join(' ');
   const why = what.pair === love ? LIKES[i.taste.love](i.town) : SPARED[i.taste.hate](i.town);
   return [what.line, why, too, i.upset ? `${i.upset} won't thank us.` : '', short && !did.includes(short) ? missing('It') : ''].filter(Boolean).join(' ');
 }
 
+/** Three ways to say he did nothing for the town this week. */
+function waiting(i: WinOver, short: 'style' | 'side' | 'names' | undefined): readonly string[] {
+  const t = i.town, many = short && KIND[short][leaningFor(i.taste)[short]!][1];
+  return many ? [`We're still short of ${many} for ${t}.`, `This card won't do much for ${t}. We need ${many}.`, `${t} will have to wait. We're short of ${many}.`]
+    : [`I've left this week's card alone. ${t} will have to wait.`, `I didn't change anything for ${t} this week.`, `No changes for ${t} this week.`];
+}
+
 const talkOf = (i: WinOver): string => leaningFor(i.taste).talk === 1 ? 'I\'ve put more talk on the card.' : 'I\'ve cut the talk.';
 
 /** The change he names: the highest match on the card that gives the town its love, or keeps its hate away. The talk comes first only when it's the love and he left the main event alone. */
-function changeOf(i: WinOver, did: readonly TastePair[]): { readonly line: string; readonly pair?: TastePair } {
-  const top = i.bouts.length - 1;
+function changeOf(i: WinOver, did: readonly TastePair[]): { readonly line: string; readonly brief: readonly string[]; readonly pair?: TastePair } {
+  const top = i.bouts.length - 1, t = i.town;
   for (const pair of did.filter((p) => p !== 'talk')) {
     const at = i.bouts.map((m, k) => (i.lean!.bouts.includes(m.id) && i.suits(m, pair) ? k : -1)).reduce((a, b) => Math.max(a, b), -1), m = i.bouts[at];
     if (!m || (did[0] === 'talk' && at !== top)) continue;
-    const [a, b] = m.wrestlers;
-    if (pair === 'side') return { line: `${i.name(m.plannedWinner)} goes over ${i.name(m.plannedWinner === a ? b : a)}.`, pair };
-    return { line: at === top ? `${i.name(a)} and ${i.name(b)} go on last.` : `I've put ${i.name(a)} and ${i.name(b)} on.`, pair };
+    const [a, b] = m.wrestlers.map(i.name);
+    if (pair === 'side') {
+      const win = i.name(m.plannedWinner), lose = i.name(m.wrestlers[m.plannedWinner === m.wrestlers[0] ? 1 : 0]);
+      return { line: `${win} goes over ${lose}.`, brief: [`${win} goes over ${lose} for ${t}.`, `${win} over ${lose} is for ${t}.`, `${t} gets ${win} over ${lose}.`], pair };
+    }
+    return at === top ? { line: `${a} and ${b} go on last.`, brief: [`${a} and ${b} go on last for ${t}.`, `The main event's for ${t}: ${a} and ${b}.`, `${t} gets ${a} and ${b} on last.`], pair }
+      : { line: `I've put ${a} and ${b} on.`, brief: [`I've put ${a} and ${b} on for ${t}.`, `${a} and ${b} are on for ${t}.`, `${t} gets ${a} and ${b}.`], pair };
   }
-  return did.includes('talk') ? { line: talkOf(i), pair: 'talk' } : { line: `I've moved the card around for ${i.town}.` };
+  if (did.includes('talk')) return { line: talkOf(i), pair: 'talk', brief: leaningFor(i.taste).talk === 1 ? [`I've put in more talk for ${t}.`, `The extra talk's for ${t}.`, `${t} gets its talk.`] : [`I've cut the talk for ${t}.`, `There's less talk this week, for ${t}.`, `${t} gets less talk.`] };
+  const line = `I've moved the card around for ${t}.`;
+  return { line, brief: [line, line, line] };
 }
 
 // ---- who will love it ----------------------------------------------------------
@@ -218,9 +243,15 @@ const HATED: Readonly<Record<Taste, readonly string[]>> = {
   action: ['Missed the talk.', 'Wanted somebody to say something.', 'Went home without hearing a word.'],
 };
 
-/** What a town thought of a night, from how much of its love and its hate it got (0 to 1); null for an ordinary night. `turn` picks among each taste's three lines. */
-export function afterShow(t: TownTaste, love: number, hate: number, turn = 0): string | null {
-  const say = [love >= SAY ? LOVED[t.love][turn % 3] : null, hate >= SAY ? HATED[t.hate][turn % 3] : null].filter(Boolean);
+type Took = { readonly love: number; readonly hate: number };
+/**
+ * What a town thought of a night, from how much of its love and its hate it got (0 to 1); null for an ordinary night.
+ * `turn` picks among each taste's three lines. `before` is what it got on its earlier nights, latest first: a town that
+ * gets the same thing night after night says so on the first and every fourth.
+ */
+export function afterShow(t: TownTaste, love: number, hate: number, turn = 0, before: readonly Took[] = []): string | null {
+  const news = (k: keyof Took) => { const quiet = before.findIndex((x) => x[k] < SAY); return (quiet < 0 ? before.length : quiet) % AGAIN === 0; };
+  const say = [love >= SAY && news('love') ? LOVED[t.love][turn % 3] : null, hate >= SAY && news('hate') ? HATED[t.hate][turn % 3] : null].filter(Boolean);
   return say.length ? say.join(' ') : null;
 }
 

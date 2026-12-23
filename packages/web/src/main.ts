@@ -10,7 +10,7 @@ import { careerFile, openingAssessment } from './career-file';
 import { availableAtOpening, reportPick, issueReport, planThreat, reportDue, watchPlans, readBookerMail, activeNote, type Issue, type ReportNote } from './booker-reports';
 import { bookingBrief, readIntroductions, type BookingBrief } from './booking-intros';
 import { cardFaultWords, handoffAlert, plainRejection } from './rejection';
-import { boutTaste, leaningFor, nameTown, renewalRoom, sumPoints, type TownTaste } from '@payoff/engine';
+import { boutTaste, leaningFor, nameTown, renewalRoom, sumPoints, TASTE, type TownTaste } from '@payoff/engine';
 import { batch, changePick, choices, namesFor, samePicks, type MoveKind, sampleWeek, contractsDue, rosterImpact, type RosterMoves } from './contracts';
 import { fitHeldPromos, mergeHeld, restoreEditedCard } from './held-cards';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
@@ -117,7 +117,7 @@ import { MARKET_INDEX, bookerPromoCall, openerStars, promoForecast, promoLifts, 
 import { applyCall, askFor, asBlowoff, callSlot, drawMinutes, keepCall, finishOptions, minutesFloor, notBlowoff, pickFalls, pickFinish, pickMinutes, pickStip, stipOptions } from './finishes';
 import { canMoveUp, planDates, callLead, nextCall, type CallRecord } from './call-lead';
 import { callButton, officeLine as autoOfficeLine, officeOwed } from './opening';
-import { feudsHelp, fileHelp, forecastHelp, talentHelp, type HelpSection } from './help-copy';
+import { feudsHelp, fileHelp, forecastHelp, talentHelp, type HelpSection, townsHelp } from './help-copy';
 import { clearEchoedPicks, officeEdited, officeTalentAdvice } from './office-draft';
 import { routeRows, wonThrough, type RouteRole } from './verdict-rows';
 import { gateLead } from './gate-lead';
@@ -127,7 +127,7 @@ import { payrollLine, renewalAdvice, renewalHelp } from './renewal-copy';
 import { RAISE_HELP, fixLine, raiseCostLine, replaceRaises, underpayFix, weeklyRaiseCost, raiseRange } from './underpay-copy';
 import { homeNames } from './port-quinlan';
 import { callRecordOk, careerFields, checkBuild, checkSave, hallRateOf, settledTuneOf, rulesProblem, validTurn, winOverOf, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type PlanId, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog, type WinOverRecord } from './save';
-import { afterShow, boutSuits, kindCount, mayName, moodLine, moodOf, moreSeats, tasteField, tasteKnown, tasteSentence, turnLine, underBout, underClock, upsetTown, winOverLine, TOWN_HOT } from './town-tastes';
+import { afterShow, boutSuits, kindCount, mayName, moodLine, moodOf, moreLine, tasteField, tasteKnown, tasteSentence, turnLine, underBout, underClock, upsetTown, winOverLine, TOWN_HOT } from './town-tastes';
 import { recordTowns, turnsNow, yearLine, yearMovers } from './town-years';
 import { EMERGENCY_WEEKS, emergency, recurring, under, weeklyCost } from './ahead';
 import { airedBouts, airNote, airSlot, renewalLine, trialLine, choiceTitle, counterLead, counterTarget, deskOptionPick, reachText as audienceReach, type Finish } from './broadcast-copy';
@@ -15021,7 +15021,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         // The night decides (I411): how long the booking would usually run, and the two stipulations that swing widest.
         f.minutes && !blind() ? h('p', { class: 'note num', id: 'bout-likely' }, likelyMinutes(f.minutes)) : null,
         gamble ? h('p', { class: 'note', id: 'bout-gamble' }, gamble) : null,
-        ((say) => (say ? h('p', { id: 'bout-tastes' }, say) : null))(slotTowns(d, which, s)),
+        ((say) => (say ? h('p', { id: 'bout-tastes' }, say) : null))(slotTowns(d, which, s, ideasOf(s.wrestlers).advice)),
         h('p', { class: 'note', id: 'forecast-length' }, lengthLine(f.recommended, Math.floor(f.stamina), pitchLength(minutes, f.recommended))),
       ];
     };
@@ -15280,7 +15280,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         marked && advice.reason ? h('p', { class: 'note booker-why', id: 'call-why' },
           h('b', {}, planned ? 'Your plan. ' : bookerShort(bookerName()) + '’s call. '), advice.reason) : null,
         est.length ? h('p', { class: 'note num', id: 'call-estimate' }, est.join(' · ')) : null,
-        ((say) => (say ? h('p', { class: 'bout-says', id: 'call-tastes' }, say) : null))(slotTowns(d, which, s)),
+        ((say) => (say ? h('p', { class: 'bout-says', id: 'call-tastes' }, say) : null))(slotTowns(d, which, s, advice)),
         game!.demoOpening ? h('div', { class: 'row' },
           h('button', { class: 'link tap44', id: 'call-change', onclick: () => changePairing(which) }, 'Change matchup'),
           h('button', { class: 'link tap44', id: 'change-office', onclick: reopenOffice }, 'Open the Office'))
@@ -15635,7 +15635,7 @@ function winOverBox(d: CardsDecision, cards: WeekCards): HTMLElement | null {
     says ? h('p', { class: 'bout-says', id: 'win-over-says' }, h('b', {}, `${Cap(bookerName())}: `), `"${says}"`) : null,
     winOverOpen ? h('div', { class: 'win-over-list', id: 'win-over-list', role: 'group', 'aria-label': 'Which town?' },
       w.towns.map((x) => { const shows = townNights(x.id).length; return pick(x.id, x.name, x.taste && canName(x) ? tasteField(x.taste, level(), shows) : `${shows} of ${TASTE_READ_NIGHTS} shows`, !canName(x)); }),
-      pick(null, 'Nobody in particular', null)) : null);
+      pick(null, 'Nobody in particular', null), helpCard('towns-help', 'What towns want', townsHelp({ give: TASTE.GIVE }))) : null);
 }
 /** The towns a card plays whose tastes the player knows, in the week's order: none on Champion. */
 function knownTowns(d: CardsDecision, which: 'loop' | 'big'): { id: string; name: string; taste: TownTaste }[] {
@@ -15644,10 +15644,18 @@ function knownTowns(d: CardsDecision, which: 'loop' | 'big'): { id: string; name
     return t?.taste && tasteKnown(level(), townNights(t.id).length) ? [{ id: t.id, name: t.name, taste: t.taste }] : [];
   });
 }
-/** Which towns will care about a match still being chosen. Until it has a winner it is neither a face's night nor a heel's. */
-function slotTowns(d: CardsDecision, which: 'loop' | 'big', s: BoutPlan): string | null {
+/** Which towns will care about a match still being chosen. Until the player picks a winner it reads with the one marked for him; with neither it is no face's night and no heel's. */
+function slotTowns(d: CardsDecision, which: 'loop' | 'big', s: BoutPlan, mark: { winner?: string | null | undefined; finish?: FinishType | null | undefined }): string | null {
   if (!s.wrestlers) return null;
-  return underBout(knownTowns(d, which), boutTaste(d.view, { wrestlers: s.wrestlers, plannedWinner: s.plannedWinner ?? s.wrestlers[0], finish: s.plannedWinner ? s.finish ?? 'clean' : 'draw', ...(s.stip ? { stip: s.stip } : {}) }));
+  const winner = s.plannedWinner ?? mark.winner, finish = s.finish ?? (s.plannedWinner ? 'clean' : mark.finish ?? 'clean');
+  return underBout(knownTowns(d, which), boutTaste(d.view, { wrestlers: s.wrestlers, plannedWinner: winner ?? s.wrestlers[0], finish: winner ? finish : 'draw', ...(s.stip ? { stip: s.stip } : {}) }));
+}
+/** The full weeks he's been at the town named now: 0 in the first. */
+function winOverWeeks(): number {
+  const g = game!, now = g.world.week + 1, town = namedTown();
+  let from = now;
+  for (const e of [...(g.log ?? [])].reverse()) { if (!e.winOver) continue; if (e.winOver.town !== town) break; from = e.week; }
+  return now - from;
 }
 /** What he says about it this week, or null when nothing he did for the town is left on the card. */
 function winOverWords(d: CardsDecision, cards: WeekCards, t: Town, at: number): string | null {
@@ -15664,7 +15672,7 @@ function winOverWords(d: CardsDecision, cards: WeekCards, t: Town, at: number): 
   const lean = d.lean && { ...d.lean, bouts: d.lean.bouts.filter((id) => his.has(id)) };
   if (lean?.did.length && !lean.bouts.length && !lean.did.includes('talk')) return null;
   const others = knownTowns(d, which).filter((x) => x.id !== t.id);
-  return winOverLine({ ...base, lean, bouts, upset: lean ? upsetTown(others, leaningFor(taste), lean.did) : null, ...(lean?.short ? { have: kindCount(d.view, taste, lean.short) } : {}) });
+  return winOverLine({ ...base, weeks: winOverWeeks(), lean, bouts, upset: lean ? upsetTown(others, leaningFor(taste), lean.did) : null, ...(lean?.short ? { have: kindCount(d.view, taste, lean.short) } : {}) });
 }
 
 /** A wrestler's name that opens his file (D119 item 11). */
@@ -16072,7 +16080,7 @@ function townFeeling(t: Town, nights: ReturnType<typeof townNights>): HTMLElemen
   if (!t.taste || !g.world.townRules) return null;
   const lv = level(), shows = nights.length, may = mayName(lv, shows), named = namedTown() === t.id, over = g.world.status === 'folded' || !!g.verdict;
   const road = nights.filter((x) => x.n.kind === 'loop').slice(0, 4), usual = road.length ? road.reduce((a, x) => a + x.n.attendance, 0) / road.length : null;
-  const more = usual === null ? 0 : moreSeats(t, usual, C), home = g.world.towns[0]?.id === t.id;
+  const more = usual === null ? null : moreLine(t, usual, C), home = g.world.towns[0]?.id === t.id;
   const says = (line: string, pid: string) => h('p', { class: 'bout-says', id: pid }, h('b', {}, `${Cap(bookerName())}: `), `"${line}"`);
   return wcSec('venue-town', 'The town',
     h('p', { class: 'wc-known', id: 'venue-mood' }, moodLine(t.popularity, g.townBooks?.[t.id]?.recent ?? [])),
@@ -16080,10 +16088,11 @@ function townFeeling(t: Town, nights: ReturnType<typeof townNights>): HTMLElemen
     townStory(t),
     t.popularity >= TOWN_HOT ? null
       : home ? h('p', { class: 'tf-note', id: 'venue-more' }, 'Mondays here are nearly full already. Win them over and it pays on Saturdays: a steadier house, and a higher price.')
-        : more ? h('p', { class: 'tf-note', id: 'venue-more' }, `Win them over and about ${more.toLocaleString('en-US')} more would come out each night.`) : null,
+        : more ? h('p', { class: 'tf-note', id: 'venue-more' }, more) : null,
     over ? null : !may ? says(lv === 'hard' ? 'Four shows there and I can go to work on them.' : 'Four shows there and I\'ll know them.', 'win-over-wait')
       : [named ? says(g.winOverNext ? `I'll start on ${t.name} next week.` : `I'm working on ${t.name}.`, 'win-over-state') : null,
-        h('button', { class: 'tf-btn', id: 'win-over', onclick: () => { focusAfter = 'win-over'; nameToWin(named ? null : t.id); } }, named ? 'Stop working on them' : 'Win them over')]);
+        h('button', { class: 'tf-btn', id: 'win-over', onclick: () => { focusAfter = 'win-over'; nameToWin(named ? null : t.id); } }, named ? 'Stop working on them' : 'Win them over')],
+    helpCard('town-help', 'What towns want', townsHelp({ give: TASTE.GIVE })));
 }
 /** The town's story, a line for each year on the books. */
 function townStory(t: Town): HTMLElement | null {
@@ -17768,7 +17777,9 @@ function visitLine(night: Night): string {
 /** What a town thought of its night, and whether it has turned Hot or Cold (I418); null for an ordinary night. */
 function nightSaid(r: WeekReport, n: Night): string | null {
   const taste = n.taste && game!.world.towns.find((t) => t.id === n.townId)?.taste;
-  const says = taste ? afterShow(taste, n.taste!.love, n.taste!.hate, r.week + ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(n.day)) : null;
+  const at = (week: number, day: string) => week * 6 + ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(day), now = at(r.week, n.day);
+  const before = taste ? townNights(n.townId!).filter((x) => at(x.week, x.n.day) < now).sort((a, b) => at(b.week, b.n.day) - at(a.week, a.n.day)).map((x) => x.n.taste ?? { love: 0, hate: 0 }) : [];
+  const says = taste ? afterShow(taste, n.taste!.love, n.taste!.hate, r.week + now % 6, before) : null;
   return [says, n.turn && turnLine(n.turn)].filter(Boolean).join(' ') || null;
 }
 /** The Courier's line for each town that turned Hot or Cold this week. */
