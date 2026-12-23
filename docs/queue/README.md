@@ -12,18 +12,17 @@ Each lane works from the top.
 
 | Job | Lane | Branch | Version · decision · browser checks |
 |---|---|---|---|
-| [Q24 · The living market: the engine](Q24-living-market.md) | Build | `queue/q24-living-market` | 295 (part 1) · I428 · none |
-| [Q33 · What five years wore out](Q33-year-five-fixes.md) | Build | `queue/q33-year-five-fixes` | 300 · I433 · 1020–1029 |
-| [Q37 · Make room in the page](Q37-page-room.md) | Build | `queue/q37-page-room` | 301 · I434 · 1030–1039 |
-| [Q39 · Undo the last change to a card](Q39-undo-last-edit.md) | Build | `queue/q39-undo-last-edit` | 303 · I436 · 1050–1059 |
-| [Q38 · Split the page file, part 2](Q38-split-page-2.md) | Build | `queue/q38-split-page-2` | 302 · I435 · 1040–1049 |
+| [Q25 · The living market: the page](Q25-living-market-page.md) | Build | `queue/q25-living-market-page` | 295 (part 2) · I428 · 970–979 |
+| [Q42 · Everything this week will do, on one list](Q42-before-the-week-runs.md) | Build | `queue/q42-before-the-week-runs` | 308 · I441 · 1110–1119 |
+| [Q45 · Close the small gaps that are left](Q45-small-gaps.md) | Build | `queue/q45-small-gaps` | 311 · I444 · 1140–1149 |
 | [Q40 · Bigger text and roomier tables](Q40-text-size.md) | Build | `queue/q40-text-size` | 304 · I437 · 1060–1069 |
-| [Q36 · Play towns with tastes](Q36-play-towns.md) | Test | `queue/q36-play-towns` | None |
-| [Q34 · Stop one trick from winning](Q34-stop-the-trick.md) | Test | `queue/q34-stop-the-trick` | None |
-| [Q35 · Ring for the match, Talk for the heat, Look for both](Q35-ring-talk-look.md) | Test | `queue/q35-ring-talk-look` | None |
+| [Q44 · Finish the table work from the Polish Audit](Q44-tables-tidy.md) | Build | `queue/q44-tables-tidy` | 310 · I443 · 1130–1139 |
+| [Q43 · Split the page file, part 3](Q43-split-page-3.md) | Build | `queue/q43-split-page-3` | 309 · I442 · 1120–1129 |
+| [Q49 · Where should a trick stop paying?](Q49-where-a-trick-stops-paying.md) | Test | `queue/q49-where-a-trick-stops-paying` | None |
+| [Q47 · Can giants and idols win when the booker understands them?](Q47-types-that-win.md) | Test | `queue/q47-types-that-win` | None |
+| [Q46 · How often should the bookkeeper write?](Q46-bookkeepers-memo.md) | Test | `queue/q46-bookkeepers-memo` | None |
 | [Q41 · One inked body for each build](Q41-inked-bodies.md) | Art | `queue/q41-inked-bodies` | 305 · I438 · 1070–1079 |
-
-**Not open yet.** [Q25 · The living market: the page](Q25-living-market-page.md) follows Q24 in the Build lane. The release owner adds its row after checking Q24's numbers. Don't take it before then.
+| [Q48 · A street for every town](Q48-five-streets.md) | Art | `queue/q48-five-streets` | 312 · I445 · 1150–1159 |
 
 **Standing job, Test lane.** With nothing else free, play the newest release once in the way [Q5](Q5-play-careers.md) describes, on the branch `queue/play-NNN` (NNN is the version). Skip it if that branch exists. The other lanes have no standing job.
 

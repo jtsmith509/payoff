@@ -1,10 +1,14 @@
 # Q25 · The living market: the page
 
-**Lane** Build · **Branch** `queue/q25-living-market-page` · Starts from `queue/q24-living-market` · **Version** 295, part 2 of 2 · **Decision** I428 · **Browser checks** 970–979
+**Lane** Build · **Branch** `queue/q25-living-market-page` · Starts from `build/living-market` · **Version** 295, part 2 of 2 · **Decision** I428 · **Browser checks** 970–979
 
 ## Why
 
 [Q24](Q24-living-market.md) builds the market. This job switches it on for new careers and shows it: who's free, why, how long they'll stay, and where the others went.
+
+The engine is reviewed and joined to everything waiting to ship on `build/living-market`. The release owner is setting how strongly names draw (`NAMES.SCALE` in `packages/engine/src/econ/draw.ts`). Leave that number and the tests that pin it alone. If the branch moves while you work, merge it.
+
+[Q24's report](https://github.com/jtsmith509/payoff/blob/queue/q24-living-market/docs/queue/reports/Q24.md) lists what the page still has to handle. Call `writeMarketSave` when saving and `readMarketSave` before the page checks a loaded world. If it refuses, treat the save as one that can't be read. Cover signings still to come, the names and faces of people who have left, an empty list, storage for saves and backups, and reload and replay.
 
 ## What to build
 

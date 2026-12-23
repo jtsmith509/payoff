@@ -1548,7 +1548,7 @@ The owner, on the roster's averages (Opening, Current, Change): "This Opening an
 
 ### 140. Ring, Talk and Look, and clear types of wrestler (raised 2026-12-23)
 
-**Status:** raised and measured. The design comes next, for the owner to approve.
+**Status:** raised and measured twice. [Q35](RING-TALK-LOOK-REPORT.md) tried the owner's version: workers won 25 of 60 territories, mixed rosters 16, talkers 12, two stars 6, and giants and idols 1. [Q47](queue/Q47-types-that-win.md) asks if the last group trails because the booker still ranks pairs the old way. The design comes next, for the owner to approve.
 
 **How the owner thinks about them**
 - Ring mainly drives the match (star rating). Talk drives heat (letter grade). Look can enhance both: "a high Ring score with a good Look will also put on matches with better heat".
@@ -1730,7 +1730,7 @@ In WebKit, the engine behind Safari and every iPhone browser, **Play ahead** in 
 
 ### 148. One trick beats the booker (raised 2026-12-23, from Q28)
 
-**Status:** found and measured. [Q34](queue/Q34-stop-the-trick.md) is measuring the smallest changes that stop it. The owner then chooses.
+**Status:** open. [Q34](STOP-THE-TRICK-REPORT.md) tried three small rules in 60 new territories, and none stopped it: draws still won 47 to 53, disqualifications 53 or 54, and never settling 49 to 54. Today's rules stay for now. [Q49](queue/Q49-where-a-trick-stops-paying.md) finds how often each trick should pay and tries rules about a run of the same finish. The owner then chooses.
 
 [Q28](ONE-TRICK-REPORT.md) had the computer follow one rule blindly for three years in 60 territories. Three rules beat the booker nearly every time:
 
@@ -1774,6 +1774,18 @@ The owner: "We need a better 'onboarding' experience. Right now, the player draf
 - *What it replaces.* The note from the booker and the first-week guide say some of this now.
 - *Written storylines.* They have fixed towns and rosters, so they may need a shorter one.
 - *Room for later.* Rivals and different maps (131) and types of wrestler (140) would join the same introduction.
+
+### 151. Three lines the towns playtest caught (raised 2026-12-23, from Q36)
+
+**Status:** fixed in Version 307 (I440). Built and waiting for its release.
+
+[The towns playtest](queue/reports/Q36.md) asked to hold towns with tastes for two false claims. The towns had shipped a few minutes earlier, so the fix follows as its own version.
+
+- **Port Quinlan's crowd.** Monday's crowd is compared with the last Monday show, because Saturdays draw differently. After a big Saturday the page still called that Monday the "last visit". It now says "since the last Monday show".
+- **A disqualification called clean.** When the booker protects a star from a clean loss he books a DQ, but his reason still said "clean". Every reason now says the finish he booked.
+- **Two winners that read as one piece of advice.** In a week with a Saturday card, his line about the town you're winning over now starts "On the road" or "On Saturday".
+
+**Left alone:** the feuds that ended early in week 17 of two careers. The page warned first, and the player took the warning.
 
 ## Long term
 
