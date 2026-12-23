@@ -512,7 +512,7 @@ Step 4 makes a pairing on the weeknight card pay for meeting again the next week
 
 **The tuned numbers.** A bout whose pair met on last week's weeknight card rates 4% lower. Two weeks running is 8%, and three or more is 12%. A pair that didn't meet last week rates 10% higher. A feud needs two weeknight matches, as well as its weeks, before its blowoff. Big shows never carry the cost.
 
-All runs use the Version 273 world and counting rules, 100 seeds over 5 years: `pnpm exec tsx packages/cli/src/sameness-harness.ts after|rotate 1-100 5`. The cost was chosen on seeds 1–200 and then checked on seeds 201–300, which played no part in the choice.
+All runs use the Version 273 world and counting rules, 100 seeds over 5 years: `pnpm exec tsx packages/cli/src/sameness-harness.ts after|rotate 1-100 5`. They measure the booker's own cards, not a player's. The cost was chosen on seeds 1–200 and then checked on seeds 201–300, which played no part in the choice.
 
 | Measure | Seeds 1–100: before → after | Seeds 101–200 | Seeds 201–300 | Band or target |
 |---|---:|---:|---:|---|
@@ -547,6 +547,15 @@ All runs use the Version 273 world and counting rules, 100 seeds over 5 years: `
 **One band failed on one seed set.** On seeds 201–300 median cash rose 11.6%, past the 10% band. Over all 300 seeds it rises 1.9% ($223,621 → $227,786; 95% bootstrap interval −9% to +13%), and folds go from 58 to 52. Resampling the 300 seeds shows that a single set of 100 can read anywhere from −17% to +19% with this same rule. So 11.6% on one set doesn't show a real change, and one set can't settle a 10% cash band either. Future steps should judge cash on 300 seeds.
 
 **Feuds breathe.** A feud now has about 0.8 promo-only weeks (almost none before) and about 6.0 weeks with a match (7.0 before).
+
+**A player's storyline rotates too.** On weeks with a scripted feud match, the booker keeps his other bouts around it. The runs below cover 45 new careers over 20 weeks, with the hottest feud scripted into every weeknight main event. They count the other bouts in weeks without a big show. "Before the fix" is the version the final review tested.
+
+| Weeknight cards | Undercard repeats | Mean rating multiplier | Average bout, stars |
+|---|---:|---:|---:|
+| The booker's own | 30% | 1.046 | 2.267 |
+| Scripted feud, before the fix | 73% | 0.962 | 2.192 |
+| **Scripted feud, as shipped** | **31%** | **1.045** | **2.257** |
+| Scripted feud, without the rule | 75% | 1.000 | 2.295 |
 
 ### The trials
 
