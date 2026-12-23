@@ -545,7 +545,9 @@ const airBout = (x: unknown) => x === null || (isObj(x) && text(x.matchId) && is
 function televisionOk(w: World, scenario: string): boolean {
   const m = w.tvMarket, tv = w.tv;
   if (m !== undefined && (!airTerms(m) || !isInt(m.next))) return false;
-  if (tv === undefined) return scenario !== CHANNEL6.id && scenario !== BIDS.id;
+  // A folded office can have closed before its first broadcast. Its last paper
+  // is still readable. Both television scenarios need the deal to run a week.
+  if (tv === undefined) return w.status === 'folded' || (scenario !== CHANNEL6.id && scenario !== BIDS.id);
   if (!airTerms(tv) || !isInt(tv.offered) || !isInt(tv.from) || !isInt(tv.review) || !isInt(tv.decide) || !isInt(tv.until)
     || !Object.keys(tv.station.reach).length || !Object.keys(tv.station.reach).every(onMap)
     || !['offered', 'pilot', 'renewed', 'passed', 'declined', 'cancelled'].includes(tv.status)
