@@ -214,3 +214,136 @@ pnpm exec tsx packages/cli/src/ring-talk-look.ts --follow-up > /tmp/payoff-q47.j
 pnpm exec tsx packages/cli/src/ring-talk-look.ts --tables < /tmp/payoff-q47.jsonl
 pnpm exec tsx packages/cli/src/ring-talk-look.ts --pools
 ```
+
+## Part three · Six clear types at the draft table
+
+**Yes. Reserve ten places in 28. Give four types two candidates each and the other two one each.** Technicians and workers who can talk won 11 of 60 territories apiece, idols 10 and all-rounders 8. All four actually signed the target type in every win. Mixed won 9. Giants won 6 and talkers 3.<br>
+**I would pair this pool with the mixed draft and retest the ordinary booker.** With Q47’s rules the mixed draft kept every first-year mean within 5%. The booker’s usual draft lost 15.9% of first-year profit on the same pools. Changing grades alone leaves that risk open.
+
+### Two-year wins in the same 60 territories
+
+| Guaranteed places | Giants | Idols | Talkers | Technicians | Workers | All-rounders | Mixed | Ties | Six in pool |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Three each, one guest | 8 | 5 | 10 | 7 | 10 | 7 | 11 | 2 | 15 |
+| Two each, one guest | 10 | 8 | 8 | 6 | 4 | 11 | 10 | 3 | 14 |
+| Two each, both guests | 6 | 10 | 3 | 11 | 11 | 8 | 9 | 2 | 60 |
+
+“Three each” reserves three candidates for each of four common types. One guest means a single place for a fifth type. Both guests means one place apiece for the two scarcer types. The final column counts pools with all six types after measuring every candidate. The ordinary pools never had all six. All 15 possible sets of four common types appeared.
+
+A draft could win without finding the exact type it wanted. In the first trial four of the talkers’ ten wins came without a true talker. Here are the wins where the roster included at least one exact match, using the same Backlog 140 cutoffs as Q47.
+
+| Winners with the target type | Giants | Idols | Talkers | Technicians | Workers | All-rounders |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Three each, one guest | 8 | 5 | 6 | 7 | 9 | 7 |
+| Two each, one guest | 10 | 7 | 6 | 6 | 3 | 11 |
+| Two each, both guests | 6 | 10 | 3 | 11 | 11 | 8 |
+
+The nine-place trial also produced four strategies with at least eight wins before counting mixed. Only two cleared eight with a qualifying hire. The ten-place trial is the only one where four clear both tests. Even then, the all-rounders were one territory above seven. The result merits a second set of worlds.
+
+### Earnings and the roster behind them
+
+The first three columns are mean two-year profits for each number of guaranteed places. The remaining columns describe the ten-place pool, which guarantees all six types. Grades are opening roster means. Each strategy makes the best use it can of the available slots.
+
+| Draft | 13 places $ | 9 places $ | 10 places $ | Gate $ | Stars | Heat | Closures | Picked type | Ring / Talk / Look |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Giants | 68,017 | 71,497 | 67,493 | 1,338,371 | 2.058 | 1.369 | 0 | 1.70 | 42.7 / 43.6 / 55.1 |
+| Idols | 64,518 | 72,617 | 68,075 | 1,353,790 | 2.065 | 1.381 | 0 | 1.62 | 43.2 / 44.7 / 55.9 |
+| Talkers | 65,499 | 63,491 | 59,878 | 1,332,541 | 2.071 | 1.403 | 0 | 1.57 | 43.7 / 51.5 / 46.3 |
+| Technicians | 64,262 | 68,900 | 67,989 | 1,373,777 | 2.220 | 1.373 | 0 | 1.88 | 54.7 / 42.2 / 41.9 |
+| Workers | 62,953 | 60,890 | 69,407 | 1,381,072 | 2.241 | 1.384 | 1 | 1.57 | 53.9 / 48.7 / 42.0 |
+| All-rounders | 61,457 | 67,789 | 70,481 | 1,355,917 | 2.142 | 1.387 | 0 | 7.60 | 47.5 / 46.2 / 48.0 |
+| Mixed | 66,936 | 65,938 | 63,661 | 1,379,699 | 2.171 | 1.392 | 0 | — | 49.2 / 49.1 / 49.9 |
+
+### Does the crowd change the winner?
+
+| Pool and home crowd | Giants | Idols | Talkers | Technicians | Workers | All-rounders | Mixed | Ties |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Three each, one guest · talk | 0 | 0 | 2 | 3 | 5 | 3 | 2 | 0 |
+| Three each, one guest · wrestling | 2 | 1 | 3 | 3 | 4 | 2 | 0 | 0 |
+| Three each, one guest · fight | 3 | 2 | 3 | 1 | 0 | 0 | 4 | 2 |
+| Three each, one guest · stars | 3 | 2 | 2 | 0 | 1 | 2 | 5 | 0 |
+| Two each, one guest · talk | 2 | 1 | 3 | 2 | 2 | 3 | 2 | 0 |
+| Two each, one guest · wrestling | 0 | 2 | 3 | 0 | 1 | 2 | 5 | 2 |
+| Two each, one guest · fight | 2 | 2 | 2 | 3 | 0 | 3 | 3 | 0 |
+| Two each, one guest · stars | 6 | 3 | 0 | 1 | 1 | 3 | 0 | 1 |
+| Two each, both guests · talk | 0 | 3 | 2 | 2 | 3 | 3 | 2 | 0 |
+| Two each, both guests · wrestling | 1 | 3 | 0 | 4 | 3 | 0 | 2 | 2 |
+| Two each, both guests · fight | 1 | 2 | 1 | 2 | 4 | 2 | 3 | 0 |
+| Two each, both guests · stars | 4 | 2 | 0 | 3 | 1 | 3 | 2 | 0 |
+
+The winner varies by world. In the nine-place pools giants won six of fifteen where Town A loved stars and none where it loved wrestling. Yet they won only three in star towns with thirteen assigned places. Even talk-loving crowds often rewarded workers. With only fifteen cases per group, and different bodies, staff and other towns, this cannot separate the effect of changing one crowd’s taste.
+
+### The first year against today
+
+The ordinary office follows its usual draft order. Mixed pursues types in rotation. The current rules use the live match and attendance formulas. Q47 adds the different work and heat formulas, forecasts and the Look multiplier on demand. Changes in parentheses are against today’s office. The last column gives mean paired profit differences plus or minus two standard errors across 60 territories. The 5% aim concerns the means. Wide ranges still matter.
+
+| Draft and rules | Gate $ | Stars | Heat | Closures | Profit $ | Profit change $ |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Today | 672,622 | 2.317 | 1.396 | 0 | 21,512 | — |
+| Today · Q47 | 667,381 (−0.8%) | 2.292 (−1.1%) | 1.381 (−1.1%) | 0 | 23,931 (+11.2%) | +2,419 ± 4,240 |
+| Three each, one guest · current rules | 657,971 (−2.2%) | 2.216 (−4.4%) | 1.393 (−0.2%) | 0 | 22,320 (+3.8%) | +808 ± 4,397 |
+| Three each, one guest · Q47 | 642,223 (−4.5%) | 2.214 (−4.4%) | 1.374 (−1.6%) | 0 | 17,214 (−20.0%) | −4,299 ± 4,942 |
+| Three each, one guest · mixed Q47 | 636,022 (−5.4%) | 2.218 (−4.3%) | 1.386 (−0.8%) | 0 | 22,129 (+2.9%) | +617 ± 6,017 |
+| Two each, one guest · current rules | 658,783 (−2.1%) | 2.259 (−2.5%) | 1.390 (−0.5%) | 0 | 19,262 (−10.5%) | −2,251 ± 4,378 |
+| Two each, one guest · Q47 | 656,702 (−2.4%) | 2.254 (−2.7%) | 1.402 (+0.4%) | 0 | 21,380 (−0.6%) | −133 ± 4,872 |
+| Two each, one guest · mixed Q47 | 640,855 (−4.7%) | 2.225 (−4.0%) | 1.386 (−0.7%) | 0 | 24,136 (+12.2%) | +2,623 ± 4,812 |
+| Two each, both guests · current rules | 656,560 (−2.4%) | 2.247 (−3.0%) | 1.391 (−0.4%) | 0 | 17,921 (−16.7%) | −3,591 ± 4,246 |
+| Two each, both guests · Q47 | 655,549 (−2.5%) | 2.261 (−2.4%) | 1.389 (−0.5%) | 0 | 18,098 (−15.9%) | −3,415 ± 4,286 |
+| Two each, both guests · mixed Q47 | 647,573 (−3.7%) | 2.229 (−3.8%) | 1.389 (−0.5%) | 0 | 22,297 (+3.6%) | +784 ± 5,271 |
+
+With nine assigned places the usual draft under Q47 stayed within 5% on every measure. With ten, mixed did the same. The ranges for both profit changes extend well beyond 5% of $21,512, so the averages are encouraging but imprecise. Neither the revised pool alone nor Q47 alone kept profit in that band consistently. No one-year office closed in any trial.
+
+### Who was available
+
+| Type | Common | In today’s pool | In 13 | In 9 | In 10 | Per pool of 28 with 10 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Giants | 41 | 0 | 54 | 54 | 60 | 1.70 |
+| Idols | 36 | 1 | 49 | 48 | 60 | 1.62 |
+| Talkers | 36 | 0 | 46 | 46 | 60 | 1.60 |
+| Technicians | 49 | 4 | 56 | 56 | 60 | 1.90 |
+| Workers | 34 | 0 | 50 | 50 | 60 | 1.57 |
+| All-rounders | 44 | 60 | 60 | 60 | 60 | 8.78 |
+
+“Common” counts the territories where that type had several reserved places. The next four columns count territories with at least one qualifying candidate at the desk. The last is the actual count per ten-place pool, including people who fit without a reserved place.
+
+I also checked all 1,680 opening candidates per trial, including unsigned wrestlers, against [Q7’s distance](CHARACTER-DISTANCE-REPORT.md#a-distance-for-a-booking-decision). A person counts once within each comparison at distance 0.36 or below. I used the opening grade bands, portrait assignments, billing, style, build, background and other Q7 weights. There were **no near-twins inside a single draft** in any version. Against the preceding three drafts in ascending seed order, 59 of 1,652 candidates matched today (3.57%). The thirteen-, nine- and ten-place pools gave 59, 52 and 54 respectively (3.57%, 3.15% and 3.27%). This measures the opening men’s pool only. Q7 also measured women and years of later arrivals.
+
+### What a draft could buy
+
+I took the first 15 seeds from 701 upward in each of four groups, classified by what Town A loves. All seven strategies saw the same 28 people in each territory. Today's candidates supplied the bodies, sides, starting Star Power, card tiers, warm-up and scouting errors. The new grades go in before the contracts, estimates and relationships are set. Every study pool preserved all three grade totals to within 0.0000001. No change goes into a game or a save.
+
+I shuffled the types on a separate seeded stream. Four were common and a fifth had a single guaranteed place. The others could arise naturally. Giants needed enough actual 250 lb candidates, idols someone lighter. Three of each common type meant 13 assigned places. Two meant nine. I tried the thinner pool after seeing first-year profit fall in the first trial. I then kept two of each and gave **both** remaining types one place each, for ten. Reusing the same seeds makes this an exploratory comparison. It needs independent confirmation.
+
+Each strategy filled the booker’s fourteen places by tier and side. It took exact matches first, then the nearest three grades by squared distance. A giant draft preferred available size. Mixed took turns through the six targets, starting at a different one by seed. Each exchange had to fit the real point limit. This measures a preference with full knowledge of grades. A player reading estimates could miss some of those choices. “Picked type” counts exact matches on the roster, averaged even over pools without one. For example, a giant draft still signs support for the main act.
+
+For the contest I used Q47’s ticket arm unchanged, including the informed booker, the 0.2 Look strength and the full card’s mean Look on demand. The study passes the actual drafted roster straight through. Q47’s fixed lineups are off. Two-year profit is cash above the start, with the closing balance on a fold. A win requires beating all six alternatives. A shared best result earns no win. Gate and profit are dollars per career. Stars and heat are mean readings per bout, then averaged over careers.
+
+### Repeating the comparison
+
+The numeric arguments are workers and copies per common type. Add `full` to guarantee the sixth type. The three surveys use the same 60 pools in ascending seed order. Each command prints one JSON record per seed. Compare the seven rows by profit. The five one-year controls are in the order shown in the tables.
+
+```sh
+pnpm exec tsx packages/cli/src/six-types.ts 4 3
+pnpm exec tsx packages/cli/src/six-types.ts 4 2
+pnpm exec tsx packages/cli/src/six-types.ts 3 2 full
+pnpm exec tsx packages/cli/src/six-types.ts --twins 3
+pnpm exec tsx packages/cli/src/six-types.ts --twins 2
+pnpm exec tsx packages/cli/src/six-types.ts --twins 2 full
+```
+
+### The recipe I would build
+
+I would start with **ten guaranteed places in 28** and the mixed draft. Shuffle the six types. Give the first four two places each and the remaining two one apiece. Keep three 250 lb candidates as the threshold to make giants common, as in all three trials. Choose bodies for the giant and idol first. A pool without a single eligible giant would need one heavy recruit before assigning grades. All 60 here had at least one. Keep the other 18 candidates and the normal point limit.
+
+This gives every territory all six choices while varying which can be drafted in depth. Giants were common in 41 of 60 territories and workers in 34. Test the same choices on fresh seeds before making them the default. The following ranges apply to the assigned places.
+
+| Type | Ring | Talk | Look before size | Size |
+| --- | ---: | ---: | ---: | --- |
+| Giant | 22–34 | 33–45 | 76–86 | At least 250 lb |
+| Idol | 39–45 | 40–50 | 73–83 | Below 250 lb |
+| Talker | 24–36 | 74–86 | 38–48 | Any |
+| Technician | 75–87 | 24–36 | 28–38 | Any |
+| Worker who can talk | 68–80 | 65–77 | 22–32 | Any |
+| All-rounder | 46–58 | 46–58 | 47–57 | Any |
+
+Draw each assigned grade uniformly in its range. Add one point of Look per eight pounds above 225 and subtract one below, rounding to the nearest point and limiting the adjustment to −6 through +8. Keep Look at 20–95, cap technicians at 45 and keep all-rounders at 40–60. Apply the size adjustment to the remaining candidates too. Share each column’s correction evenly among those remaining, redistributing any excess at 20 or 90. Shift grade floors and ceilings with the new grade and keep them around it within 0–100.
