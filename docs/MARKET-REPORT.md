@@ -76,6 +76,8 @@ The engine writes differences from draft recipe 4 and its two outside pools. It 
 
 Save sizes are median UTF-8 bytes. The maximum growth compares each seed with itself. A separate measurement ran the page's weekReport in rebuild mode, compactReports, recordWeek, closeYear and saveText on the same worlds, with the scenario and draft record. It excludes optional desk state and a player decision log. All week 52 and 104 saves were expanded and compared with the original world by hash. The week 104 worlds also matched the four-worker trials. Q25 owns the browser slot and backup tests.
 
+A save rebuilds the opening cast from the seed. Browsers can differ in the last digits of `Math.log` and `Math.exp`, so a check on the exact numbers would refuse a save moved from one browser to another, or opened after a browser update. The save instead keeps a hash of its own text, which catches damage, and a brief of the rebuilt cast: a hash of its words and the total of its numbers, compared within 0.01. A test loads a save with `Math.log` and `Math.exp` changed in the last digit.
+
 | Sample | Week | Median extra bytes per pair | Pairs over 130 KB | Median world bytes today → living |
 |---|---:|---:|---:|---:|
 | 1–40 | 52 | -24,398 | 0/40 | 196,712 → 173,762 |
