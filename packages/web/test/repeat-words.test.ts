@@ -1,17 +1,22 @@
 /** The rotate loop's words (I410): what the page says about a pairing that met last week, one that didn't, and a feud short of its matches. */
 import { describe, expect, it } from 'vitest';
+import { MEETINGS_KEPT } from '@payoff/engine';
 import { freshNote, matchesShort, repeatNote, repeatResultLine, withRepeat } from '../src/repeat-words';
 
 describe('repeatNote', () => {
   it('says how many weeks in a row, and the cost as a figure', () => {
     expect(repeatNote(1, 0.9, true)).toBe('Met last week · −10%');
     expect(repeatNote(2, 0.8, true)).toBe('Met two weeks running · −20%');
-    expect(repeatNote(3, 0.7, true)).toBe('Met three weeks running · −30%');
+    expect(repeatNote(3, 0.7, true)).toBe('Met three or more weeks running · −30%');
     expect(repeatNote(1, 0.95, true)).toBe('Met last week · −5%');
+  });
+  it('says "or more" at three, since a pair\'s record keeps only its last three meetings', () => {
+    expect(repeatNote(MEETINGS_KEPT, 0.88, true)).toBe('Met three or more weeks running · −12%');
+    expect(MEETINGS_KEPT).toBe(3);
   });
   it('keeps the figure off Hard', () => {
     expect(repeatNote(1, 0.9, false)).toBe('Met last week');
-    expect(repeatNote(3, 0.7, false)).toBe('Met three weeks running');
+    expect(repeatNote(3, 0.7, false)).toBe('Met three or more weeks running');
   });
 });
 

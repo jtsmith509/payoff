@@ -676,6 +676,15 @@ async function toShowRun(browser, { motionOff = false, muted = false, ordinary =
   return x;
 }
 /**
+ * The Midnight Condor's bout moved to the opener or the main event of the big card (checks 371, 372), found by name: which
+ * bout the booker gives him depends on the career's rules.
+ */
+async function moveCondor(page, to) {
+  const order = await boutIds(page, 'big');
+  const at = await page.$$eval('#big-card .bout', xs => xs.findIndex(x => x.textContent.includes('The Midnight Condor')));
+  for (let i = at; to === 'main' ? i > 0 : i < order.length - 1; i += to === 'main' ? -1 : 1) await page.click(`#big-${order[at]}-${to === 'main' ? 'up' : 'down'}`);
+}
+/**
  * The Regulars' checks (267, 268): a new Road run (territory 1) to its first big Saturday with the show on, its main event
  * the first pairing with a feud to call, booked as a blowoff in best two falls of three, a clean win by `score`. A falls
  * bout always holds a near fall in the show's plan, and a feud's pairing is a face against a heel, so the crowd's cover
@@ -24071,7 +24080,7 @@ async function roadSaturday(page) {
   }
   // 371. The first decision in territory 2. The Midnight Condor's own mask as Keene lifts the wrist.
   {
-    const { ctx, page, errors } = await toShowRun(browser, { muted: true, viewport: { width: 390, height: 844 } });
+    const { ctx, page, errors } = await toShowRun(browser, { muted: true, viewport: { width: 390, height: 844 }, beforeFinish: page => moveCondor(page, 'opener') });
     await showUp(page);
     const flashData = JSON.parse(nodeUnpack(await page.textContent('#flash-data')));
     await page.evaluate((bursts) => {
@@ -24099,8 +24108,7 @@ async function roadSaturday(page) {
     let release;
     const hold = new Promise(resolve => { release = resolve; });
     const { ctx, page, errors } = await toShowRun(browser, { muted: true, beforeFinish: async page => {
-      const order = await boutIds(page, 'big');
-      for (let i = 1; i < order.length; i++) await page.click(`#big-${order.at(-1)}-up`);
+      await moveCondor(page, 'main');
       await page.route('**/finishes/pose-condor-*', async route => { await hold; await route.continue(); });
     } });
     await showUp(page);
@@ -28302,6 +28310,27 @@ async function roadSaturday(page) {
       [[1.25, 2.25, 1.75, 3, 3.5, 3.25], [2.25, 1.5, 2.5, 2.75, 2.75, 3], [1.75, 1.25, 2, 2.25, 2.25, 3.5], [1.5, 1.75, 2.25, 2.25, 2.25, 3], [1.75, 1, 2.75, 2.75, 2.75, 2.75]]];
     check(rules === null && notes === 0 && JSON.stringify(weeks) === JSON.stringify(before) && !errors.length,
       `An older save plays as it did before the rotate loop (${JSON.stringify({ rules, notes, weeks, errors })})`);
+    await ctx.close();
+  }
+  // 764. A storyline's match on a weeknight (I410, the final review): the booker's other bouts stand around it as he booked
+  // them, so the undercard still rotates and his rested feuds rest.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page);
+    await playOfficeWeek(page);
+    const g = await saved(page);
+    const card = async (save) => {
+      await promotionRun(page, save);
+      await page.click('#confirm-owner');
+      await lineup(page);
+      return (await saved(page)).draft.value.loop.matches.map(m => [...m.wrestlers].sort().join('-'));
+    };
+    const own = await card(g), wk = g.world.week + 1, a = own.at(-1).split('-')[0], b = own[0].split('-')[0];
+    const story = JSON.parse(JSON.stringify(g));
+    story.scripts = [{ id: 'check-764', who: [a, b], start: wk, end: wk + 4, beats: { [wk]: { winner: a, finish: 'dirty' } } }];
+    const around = await card(story), others = own.filter(k => !k.includes(a) && !k.includes(b));
+    check(around.includes([a, b].sort().join('-')) && around.length === own.length && others.length === own.length - 2 && others.every(k => around.includes(k)) && !errors.length,
+      `A storyline's match keeps the booker's other bouts (${JSON.stringify({ a, b, own, around, errors })})`);
     await ctx.close();
   }
   await browser.close();

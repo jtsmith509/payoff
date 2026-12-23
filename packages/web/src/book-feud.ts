@@ -67,3 +67,23 @@ export function cardSlots(matches: readonly MatchBooking[]): BoutPlan[] {
     ...(m.stip ? { stip: m.stip } : {}), ...(m.falls ? { falls: m.falls } : {}), ...(m.moves ? { moves: m.moves } : {}),
   }));
 }
+
+/**
+ * The booker's other bouts kept around a storyline's (I410), so a week with a scripted match keeps the pairings he rotated
+ * and the feuds he rested: each in its own place as he booked it; one whose place the storyline took goes to the highest
+ * open one, its details his to call again. A bout that books a wrestler already on the card is dropped, its slot left open.
+ */
+export function keepBouts(slots: ReadonlyArray<BoutPlan | null>, matches: readonly MatchBooking[]): Array<BoutPlan | null> {
+  const out = [...slots], moved: BoutPlan[] = [];
+  for (const [k, bout] of cardSlots(matches).entries()) {
+    if (slots.some((x) => x && booksEither(x, bout.wrestlers!))) continue;
+    if (k < out.length && out[k] === null) out[k] = bout;
+    else moved.push({ wrestlers: bout.wrestlers! });
+  }
+  for (const bout of moved) {
+    const k = out.indexOf(null);
+    if (k < 0) break;
+    out[k] = bout;
+  }
+  return out;
+}

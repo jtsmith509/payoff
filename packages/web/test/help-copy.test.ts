@@ -47,6 +47,18 @@ describe('the Feuds help card (audit pass 2)', () => {
   });
 });
 
+describe('the rotate loop in the help cards (I410)', () => {
+  const said = (s: ReadonlyArray<{ title: string; text: string }>, title: string) => s.find((x) => x.title === title)?.text;
+  it('adds the weeknight matches a payoff needs, only in a career with the rule', () => {
+    expect(said(feudsHelp({ minWeeks: 4, staleWeeks: 10, minMatches: 2 }), 'Heat, stars and payoffs')).toBe('Heat helps sell tickets. Stars measure the match. A payoff needs 4 completed weeks and two weeknight matches.');
+    expect(said(feudsHelp({ minWeeks: 4, staleWeeks: 10 }), 'Heat, stars and payoffs')).toBe('Heat helps sell tickets. Stars measure the match. A payoff needs 4 completed weeks.');
+  });
+  it('explains the repeat cost and the fresh lift beside the forecast, only in a career with the rule', () => {
+    expect(said(forecastHelp('Stan', false, true), 'Repeats and fresh matches')).toBe('On weeknights, a pairing that met last week rates lower, and lower again for each week running, up to three. One that didn\'t meet rates higher. Big shows aren\'t affected.');
+    expect(titles(forecastHelp('Stan', false))).toEqual(['The forecast']);
+  });
+});
+
 describe('the forecast help card (the copy deck §5)', () => {
   const text = (s: ReadonlyArray<{ text: string }>) => s.map((x) => x.text).join(' ');
   it('says whose estimate it is, and that official stars decide a star goal', () => {

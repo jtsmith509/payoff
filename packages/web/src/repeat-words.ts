@@ -2,6 +2,8 @@
  * The rotate loop on the page (I410): what it says about a pairing that met on last week's weeknight card, one that
  * didn't, and a feud still short of the weeknight matches its blowoff needs. Hard keeps the words and drops the figure.
  */
+import { MEETINGS_KEPT } from '@payoff/engine';
+
 const COUNT = ['no', 'one', 'two', 'three', 'four', 'five', 'six'];
 const count = (n: number): string => COUNT[n] ?? String(n);
 /** A multiplier as a signed percentage, with a typographic minus. */
@@ -10,9 +12,12 @@ const percent = (mult: number): string => {
   return `${p < 0 ? '−' : '+'}${Math.abs(p)}%`;
 };
 
-/** "Met last week · −4%", "Met three weeks running · −12%". */
+/**
+ * "Met last week · −4%", "Met two weeks running · −8%". A pair's record keeps its last MEETINGS_KEPT meetings, so a
+ * streak that long may be longer: "Met three or more weeks running · −12%".
+ */
 export function repeatNote(streak: number, mult: number, showFigure: boolean): string {
-  const met = streak <= 1 ? 'Met last week' : `Met ${count(streak)} weeks running`;
+  const met = streak <= 1 ? 'Met last week' : `Met ${count(streak)}${streak >= MEETINGS_KEPT ? ' or more' : ''} weeks running`;
   return showFigure ? `${met} · ${percent(mult)}` : met;
 }
 

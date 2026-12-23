@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   BLOWOFF_MIN_MEETINGS, DEFAULT_HOOKS, ENGINE_VERSION, FRESH_LIFT, REPEAT_CAP, REPEAT_COST, RULESET_VERSION, STANDARD_SCENARIO, blowoffReady, bookerViewOf,
-  calendarWeek, createDraftWorld, generateDraftPool, heatForecast, heatPath, loopStreak, matchesNeeded, officeDraft, pairKey, repeatMult, runningPrograms,
+  calendarWeek, completeCard, createDraftWorld, generateDraftPool, heatForecast, heatPath, loopStreak, matchesNeeded, officeDraft, pairKey, repeatMult, runningPrograms,
   scriptedHeatPath, syntheticBookerView, tick, weeksToward, type BookerView, type Meeting, type SimHooks, type WeekCards, type World,
 } from '../src/index';
 
@@ -210,5 +210,39 @@ describe('two weeknight matches before a blowoff', () => {
   it('a world without the rules never writes it', () => {
     follow(false, true);
     follow(false, false);
+  });
+});
+
+describe('the owner\'s help with a card (I410, the final review)', () => {
+  it('fills open bouts around his main event with fewer of last week\'s pairings than without the rules', () => {
+    // The same weeks' cards filled twice, once by a booker whose view has no rules: standalone bouts that met last week.
+    const again = { rules: 0, without: 0 };
+    let bouts = 0;
+    for (const seed of [7, 10, 11]) {
+      let w = draft(true, seed);
+      for (let k = 0; k < 13; k++) {
+        const hooks: SimHooks = { ...DEFAULT_HOOKS, bookCards: (input) => {
+          const cards = DEFAULT_HOOKS.bookCards(input), main = cards.loop.matches.at(-1)!;
+          if (input.view.calendar.isBigShowWeek || k === 0) return cards;
+          const { repeatRules: _rules, ...plain } = input.view;
+          for (const [key, view] of [['rules', input.view], ['without', plain]] as const) {
+            const slots = [{ wrestlers: main.wrestlers, plannedWinner: main.plannedWinner, finish: main.finish, minutes: main.minutes, locked: true }, ...cards.loop.matches.slice(1).map(() => null)];
+            const done = completeCard({ view, kind: 'loop', segments: cards.loop.segments ?? [] }, slots, c);
+            expect(done.problems).toEqual([]);
+            for (const s of done.slots.slice(1)) {
+              const pair = view.pairs.get(pairKey(s.wrestlers![0], s.wrestlers![1]));
+              if (pair?.program) continue;
+              if (key === 'rules') bouts++;
+              if (loopStreak(pair?.recent, view.calendar.week) > 0) again[key]++;
+            }
+          }
+          return cards;
+        } };
+        w = tick(w, { constants: c, hooks }).world;
+      }
+    }
+    expect(bouts).toBeGreaterThan(60);
+    expect(again.without).toBeGreaterThan(10);
+    expect(again.rules).toBeLessThan(again.without * 0.75);
   });
 });

@@ -27,12 +27,12 @@ import {
   DEFAULT_HOOKS, PAYOFF_RESOLVES, PAYROLL, RAISE_CLEAR_WEEKS, careerOpening, judgedWorth, shortfall, isShort, counterEstimate, counterPoints, counterProblem, offerablePoints, recoveryKey, refusalKey, renewalKey, type Economy, type Mood, type RenewalAnswer, type SimHooks,
 } from '@payoff/engine';
 import { PAPER_KIND_LABEL, paperLead, paperName, RENDERED_CLAIMS, renderItem, type Paper, type SlipBox } from '@payoff/media';
-import { bookFeudSlot, cardSlots, feudCardOf, replaceFeudSlot } from './book-feud';
+import { bookFeudSlot, cardSlots, feudCardOf, keepBouts, replaceFeudSlot } from './book-feud';
 import { seasonHead } from './season-head';
 import { cashProgress, goalLabels, goalState, roadEvidence, type GoalState } from './campaign-goals';
 import { blockedStarts, blockedWords, bookedDeclarations, classicField, classicNotice, startedThisWeek, endedPairs, feudBlockers, feudDeskCards, feudOrigin, feudsEmpty, foldLines, labelsOf, needsEveryWeek, offScriptWeek, startCandidates, statusWords, type FeudDesk, type FeudOrigin } from './feud-table';
 import type { FeudEndReason } from '@payoff/engine';
-import { blowoffReady, matchesNeeded, repeatFor, weeksToward } from '@payoff/engine';
+import { BLOWOFF_MIN_MEETINGS, blowoffReady, matchesNeeded, repeatFor, weeksToward } from '@payoff/engine';
 import { freshNote, matchesShort, repeatNote, withRepeat } from './repeat-words';
 import { FIT_WORD, deskCards, premiseOpened, markWords, openingWords, optionMark, premiseFor, premiseGuide, premiseReads, premiseTaglines } from './premise';
 import { boutRepeat, repeatAdvice } from './towns';
@@ -486,7 +486,10 @@ function scriptedProposal(d: CardsDecision): WeekCards | null {
       const minutes = Math.max(f?.recommended ?? 12, beat.finish === 'draw' ? DRAW_MIN_MINUTES : 0);
       slots[k] = { wrestlers: script.who, plannedWinner: beat.winner, finish: beat.finish, minutes, minutesBy: 'booker', blowoff: ends && beat.finish !== 'draw', blowoffBy: 'owner', locked: true };
     }
-    const res = completeCard(assistOf(d, which), slots, C);
+    // Under the rotate loop (I410) his other weeknight bouts stand, so the undercard still rotates and his rested feuds
+    // rest; when they can't fit around the script he fills the card afresh, as he does without the rules.
+    const kept = which === 'loop' && game?.world.repeatRules ? completeCard(assistOf(d, which), keepBouts(slots, base.matches), C) : null;
+    const res = kept && !kept.problems.length ? kept : completeCard(assistOf(d, which), slots, C);
     if (res.problems.length) continue;
     out = which === 'loop' ? { ...out, loop: builtCardOf(d, 'loop', res.slots) } : { ...out, big: builtCardOf(d, 'big', res.slots) };
     changed = true;
@@ -6915,7 +6918,7 @@ function feudsBoard(): HTMLElement {
   // sentence and the ended rows shown as they are, with the saved filter left alone, so a feud started next is listed.
   const running = board.filter((x) => x.kind !== 'ended').length;
   const state = feudsEmpty({ running, ended: board.length - running, candidates: running ? 1 : startPairs()?.length ?? 0 });
-  const help = helpCard('feuds-help', 'How feuds work', feudsHelp({ minWeeks: C.BLOWOFF_MIN_WEEKS, staleWeeks: C.MAX_RUN }).filter((x) => feudRulesOn() || x.title !== 'How a feud starts and ends'));
+  const help = helpCard('feuds-help', 'How feuds work', feudsHelp({ minWeeks: C.BLOWOFF_MIN_WEEKS, staleWeeks: C.MAX_RUN, ...(game?.world.repeatRules ? { minMatches: BLOWOFF_MIN_MEETINGS } : {}) }).filter((x) => feudRulesOn() || x.title !== 'How a feud starts and ends'));
   return h('div', { class: 'stack' },
     h('div', { class: 'row section-head', style: 'justify-content: space-between' }, h('div', { class: 'row', style: 'gap: 8px' }, h('h2', { id: 'feuds-board-title', tabindex: -1 }, 'All feuds'), help),
       feudStart || state === 'none-blocked' ? null : h('button', { class: 'primary', id: 'feud-start', onclick: () => { feudStart = { form: null }; focusAfter = 'feud-start-title'; render(); } }, ic('edit', 13), 'Start a feud')),
@@ -14760,7 +14763,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         blind() ? h('p', {}, h('b', {}, 'The booker\'s read: '), `${bookerWords(f)}${heat ? `; ${heat}` : ''}.${fresh ? ` ${fresh}.` : ''}`)
           : h('p', { class: 'num' }, h('b', {}, 'The booker\'s forecast: '), `${starRange(f)}${heat ? ` · ${heat}` : ''}${fresh ? ` · ${fresh}` : ''}`),
         // How the forecast works is the help card's (the copy deck §5), not a note under the figure.
-        helpCard('forecast-help', 'About the forecast', forecastHelp(bookerShort(bookerName()), starGoalRun())),
+        helpCard('forecast-help', 'About the forecast', forecastHelp(bookerShort(bookerName()), starGoalRun(), !!game?.world.repeatRules)),
         h('p', { class: 'note', id: 'forecast-length' }, lengthLine(f.recommended, Math.floor(f.stamina), pitchLength(minutes, f.recommended))),
       ];
     };
