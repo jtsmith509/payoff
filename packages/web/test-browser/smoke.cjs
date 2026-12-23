@@ -29646,7 +29646,8 @@ async function roadSaturday(page) {
     await finishWeek(page);
     at.push(await read());
     if (await page.raw.$('#win-over-change')) await page.raw.click('#win-over-change');
-    const list = await wordsAt(page, '#win-over-list');
+    // Only the towns' own rows: the help card below them says "Loves and hates" at every level.
+    const list = await page.evaluate(() => [...document.querySelectorAll('#win-over-list button[id^="win-over-"]')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()).join(' | '));
     const [first, third, fourth] = at, hard = level === 'hard';
     const waiting = hard ? /Four shows there and I can go to work on them\./ : /Four shows there and I'll know them\./;
     const early = [first, third].every((x) => !x.town.taste && !x.town.name && !x.note && waiting.test(x.town.wait ?? '') && !tell.test(JSON.stringify(x)));
