@@ -26,6 +26,7 @@ export type Role = 'owner' | 'booker' | 'announcer';
 export type Basis = 'observed' | 'announced' | 'reported' | 'records';
 
 export type FactClaim =
+  | 'market_stretch'
   | 'retirement' | 'departure' | 'prospect_available' | 'prospect_gone' | 'show_cancelled' | 'price_change' | 'event_budget'
   | 'release' | 'hire' | 'turn' | 'refusal' | 'recovery' | 'suspension' | 'suspension_end' | 'cards_locked'
   | 'show' | 'segment' | 'match_result' | 'finish_deviation' | 'injured_in_match' | 'injury_report'
@@ -116,6 +117,9 @@ const POLICIES: Readonly<Record<EventType, Policy>> = {
     // A jump for money (D157) is news the booker brings the office: who, and where he went.
     ...(p.reason === 'jumped' ? [{ claim: 'jumped' as const, audience: 'office' as const, inCharacter: false, subjects: e.participants, content: { wrestlerId: e.participants[0], ...pick(p, ['office', 'promoter', 'officeId', 'age']) } }] : []),
   ],
+  market_joined: (e, p) => [{ claim: 'prospect_available', audience: 'office', inCharacter: false, subjects: e.participants, content: pick(p, ['name', 'why', 'officeId']) }],
+  market_signed: (e, p) => [{ claim: 'prospect_gone', audience: 'office', inCharacter: false, subjects: e.participants, content: pick(p, ['name', 'officeId', 'office']) }],
+  market_stretch: (e, p) => [{ claim: 'market_stretch', audience: 'public', inCharacter: false, subjects: e.participants, content: pick(p, ['kind', 'cause', 'officeId', 'office']) }],
   arrival: (e, p) => [{ claim: 'prospect_available', audience: 'office', inCharacter: false, subjects: e.participants, content: { ...pick(p, ['name', 'source', 'alignment']), age: typeof p.age === 'number' ? Math.floor(p.age) : null } }],
   unsigned_expiry: (e) => [{ claim: 'prospect_gone', audience: 'office', inCharacter: false, subjects: e.participants, content: {} }],
   show_cancelled: (_e, p) => [{ claim: 'show_cancelled', audience: 'public', inCharacter: false, crowd: true, content: pick(p, ['cardId']) }],

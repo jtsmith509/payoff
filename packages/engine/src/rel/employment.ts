@@ -70,3 +70,14 @@ export function ensureRelationships(
   }
   return rels;
 }
+
+/** Re-employment revives personal history. A program and its momentum belong to the old run. */
+export function restoreRelationships(live: Map<string, Relationship>, archive: readonly Relationship[],
+  id: string, employed: ReadonlySet<string>): readonly Relationship[] {
+  return archive.filter(r => {
+    if ((r.a !== id && r.b !== id) || !employed.has(r.a) || !employed.has(r.b)) return true;
+    const { lastLoopStars: _last, ...kept } = r;
+    live.set(r.key, freezeRelationship({ ...kept, program: null, heat: r.heat ? { ...r.heat, exponent: 0 } : null, storyAngleWeeksLeft: 0 }));
+    return false;
+  });
+}

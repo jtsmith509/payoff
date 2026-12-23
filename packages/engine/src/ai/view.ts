@@ -156,6 +156,7 @@ export interface BookerView {
 }
 
 export interface OwnerRosterEntry {
+  readonly listing?: import('../sim/market').Listing;
   readonly id: string;
   /** The name he's billed under (public), so a prospect who arrived this week can be named (D114, D118). */
   readonly name?: string;
@@ -201,7 +202,15 @@ export interface OwnerRosterEntry {
 }
 
 /** What the owner may see when making the week's decisions. */
+export interface MarketView {
+  readonly stretch: import('../sim/market').Stretch;
+  readonly joined: readonly string[];
+  readonly gone: import('../sim/market').MarketWeek['gone'];
+  readonly last?: import('../sim/market').OutsideMarket['last'];
+  readonly offices: Readonly<Record<string, string>>;
+}
 export interface OwnerView {
+  readonly market?: MarketView;
   readonly calendar: CalendarWeek;
   readonly cash: Cents;
   readonly ticketPrice: Cents;

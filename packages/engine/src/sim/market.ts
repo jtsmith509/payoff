@@ -16,7 +16,7 @@ import { traitValue } from '../rel/relationships';
 import { generateProspect } from './talent';
 
 export const LIVING = {
-  CAST: 56, MOST: 70, FIRST_DEAL: [3, 52], ELSEWHERE: [8, 25], AFTER_LIST: [13, 42],
+  CAST: 56, MOST: 70, LIST_LIMIT: 20, FIRST_DEAL: [3, 52], ELSEWHERE: [8, 25], AFTER_LIST: [13, 42],
   STAY: [3, 10], BACK_AFTER: 12, SWING: 90, YOUNG: 28, OLD: 37, LEAN_YOUNG: 30, LEAN_OLD: -45,
   TOP: 900, STRETCH: [8, 16], ARRIVALS: { school: 0.25, other: 0.15 }, QUARTER: 13,
   BASE_GATE: 2000, GATE_REF: 2200, PRESTIGE_REF: 2000, PREMIUM: 0.25, POWER_REF: 450,
@@ -239,7 +239,9 @@ export function marketWeek(i: MarketWeekInput): MarketWeek {
     const aged = timeAway(p, week, c, rng);
     if (aged === 'retired') { out.push(p); continue; }
     const w = aged.wrestler;
-    if ((!p.yours || week >= p.yours.week + LIVING.BACK_AFTER) && rng.nextFloat() < joinChance(w.starPower, i.pull, stretch.kind)) {
+    // Honour all advertised stays. At capacity, a fresh outside deal waits for its next expiry.
+    const room = i.pool.length - gone.length + joined.length < LIVING.LIST_LIMIT;
+    if (room && (!p.yours || week >= p.yours.week + LIVING.BACK_AFTER) && rng.nextFloat() < joinChance(w.starPower, i.pull, stretch.kind)) {
       const face = w.face ?? faceFor(seed, { character: p.character, ringName: w.ringName ?? w.name }, wearing, i.worn, week);
       if (face && !wearing.has(face)) {
         wearing.add(face);

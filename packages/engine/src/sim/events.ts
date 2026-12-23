@@ -12,6 +12,7 @@ export type EventType =
   | 'retirement'
   | 'allowance_refund'
   | 'departure'
+  | 'market_joined' | 'market_signed' | 'market_stretch'
   | 'arrival'
   | 'unsigned_expiry'
   | 'show_cancelled'
