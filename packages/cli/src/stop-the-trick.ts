@@ -581,7 +581,9 @@ const endsOnly = [ordinary, monthly, drawAll, dqAll, never];
 const full: Policy[] = [...endsOnly, ...(['draw', 'dq'] as const).flatMap(kind =>
   [10, 20, 35, 50].map(share => ({ kind, share }))), ...[4, 6, 8, 12, 16].map(age => ({ kind: 'end' as const, age }))];
 
-async function runCurves(path: string) {
+async function runCurves(path: string, limit = workers) {
+  if (!Number.isInteger(limit) || limit < 1) throw Error('worker limit must be a positive integer');
+  const width = Math.min(workers, limit);
   if (!path) throw Error('supply the path to a dedicated Q49 checkpoint file');
   const started = Date.now(), seconds = () => (Date.now() - started) / 1000;
   const cache = checkpoint(path);
@@ -596,7 +598,7 @@ async function runCurves(path: string) {
     }
     console.error(stage, jobs.length, 'left at', seconds(), 's');
     let done = 0;
-    await Promise.all(Array.from({ length: Math.min(workers, jobs.length) }, (_, i) =>
+    await Promise.all(Array.from({ length: Math.min(width, jobs.length) }, (_, i) =>
       new Promise<void>((resolve, reject) => {
         const child = fork(file, ['--curve-worker']);
         child.on('error', reject);
@@ -605,7 +607,7 @@ async function runCurves(path: string) {
           if (++done % 40 === 0 || done === jobs.length) console.error(stage, done, '/', jobs.length, seconds(), 's');
         });
         child.on('close', code => code === 0 ? resolve() : reject(Error('worker exit ' + code)));
-        child.send(jobs.filter((_, j) => j % workers === i));
+        child.send(jobs.filter((_, j) => j % width === i));
       })));
     if (jobs.some(job => !cache.data.has(idOf(job)))) throw Error('missing pair');
   }
@@ -645,7 +647,7 @@ async function runCurves(path: string) {
 }
 
 if (process.argv[1] === file) {
-  if (process.argv[2] === '--curves') void runCurves(process.argv[3]!);
+  if (process.argv[2] === '--curves') void runCurves(process.argv[3]!, process.argv[4] ? Number(process.argv[4]) : undefined);
   else if (process.argv[2] === '--curve-worker') curveWorker();
   else void run();
 }
