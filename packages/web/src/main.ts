@@ -84,7 +84,6 @@ import { sceneLoader } from './scene-load';
 import { admissionText, coverNeed, saturdayForecast } from './saturday';
 import { priceCompare, rentWarning, roadConsequence, satMode, stepPrice, type HallRow, outputUnits } from './price-row';
 import { classicChips, forecastGap } from './crowd-scope';
-import { weekMoneyLine } from './week-money';
 import { barWidths, plotScale, stripGeometry, stripLabel, type PlotCol } from './pictures';
 import { strayPress, type BarPress } from './tapguard';
 import { contractDue, markDetail, type MarkKind } from './marks';
@@ -2864,13 +2863,14 @@ function playAhead(target: number, pause: boolean, prep: (a: WeekAnswers) => Wee
   badMinutes.clear();
   // In a long run, playing ahead also stops when the roster or the cash runway newly runs short (D135 S3): a warning
   // already true when the player pressed Play isn't repeated.
+  const cashCover = (cash: number, weeks: number) => `Cash ${dollars(cash)} covers less than ${countWord(weeks)} weeks of recent costs`;
   const shortOf = () => {
     const p = game!.world.promotion;
     if (!p) return null;
     const active = p.roster.filter((id) => game!.world.wrestlers[id]?.status === 'active').length;
     if (active < C.ROSTER_FLOOR) return { kind: 'roster', text: `your roster is down to ${active} active wrestlers` };
     // On recurring costs (the 0.53.0 review): a one-time payment doesn't make the runway look shorter than it is.
-    if (under(p.cash, weeklyCost(game!.world.history), C.FLOOR_RUNWAY_WEEKS)) return { kind: 'cash', text: `cash is down to ${dollars(p.cash)}, under ${C.FLOOR_RUNWAY_WEEKS} weeks of costs` };
+    if (under(p.cash, weeklyCost(game!.world.history), C.FLOOR_RUNWAY_WEEKS)) return { kind: 'cash', text: cashCover(p.cash, C.FLOOR_RUNWAY_WEEKS) };
     return null;
   };
   let shortAtStart = scorecard() ? shortOf() : null;
@@ -2958,7 +2958,7 @@ function playAhead(target: number, pause: boolean, prep: (a: WeekAnswers) => Wee
     const costNow = weeklyCost(s.result.world.history);
     const sos = books && s.result.world.status === 'running' ? emergency(rep.cashBefore, rep.cashAfter, books, costNow, wasThin) : null;
     wasThin = under(rep.cashAfter, costNow, EMERGENCY_WEEKS);
-    if (sos) { stop = `Paused after ${weekLabel(rep.week)}: ${sos.kind === 'drop' ? `the week lost ${dollars(sos.loss)}, a quarter or more of the cash, leaving ${dollars(rep.cashAfter)}` : `cash is down to ${dollars(rep.cashAfter)}, under ${EMERGENCY_WEEKS} weeks of costs`}. The Books show where it went.`; break; }
+    if (sos) { stop = `Paused after ${weekLabel(rep.week)}: ${sos.kind === 'drop' ? `the week lost ${dollars(sos.loss)}, a quarter or more of the cash, leaving ${dollars(rep.cashAfter)}. The Books show where it went` : cashCover(rep.cashAfter, EMERGENCY_WEEKS)}.`; break; }
     // A new champion or a vacancy is worth seeing as it happens, not found months later (Codex R11, D136).
     if (s.result.events.some((e) => e.type === 'title_change' || e.type === 'title_vacated')) { stop = `Paused after ${weekLabel(s.result.summary.calendar.week)}: ${titleOf(s.result.world)?.holder ? `${nameIn(s.result.world, titleOf(s.result.world)!.holder)} is the new champion` : `the ${titleOf(s.result.world)?.name ?? 'championship'} is vacant`}.`; break; }
     // The year's end is a checkpoint (D135 S3): playing stops at its review.
@@ -4899,6 +4899,7 @@ function frameBrand(): FrameBrand {
 }
 /** The scenario's countdown on the top bar (D121): the Bids' answer, the station's or the visitor's next date, the belt's, or the Classic. */
 function countdown(): FrameFacts['countdown'] {
+  if (game!.verdict && !scorecard()) return { id: 'mast-result', label: game!.verdict.won ? 'Won' : 'Lost', weeks: 0 };
   const w = game!.world;
   const to = (id: string, next: { label: string; week: number }) => ({ id, label: next.label, weeks: Math.max(0, next.week - w.week) });
   // The First Champion counts to its next Saturday for the belt (D168), not to a Classic past the run's end.
@@ -9460,7 +9461,9 @@ function showName(week: number): string {
 /** What the plans need from the page (D132 K3): names, blowoff eligibility, and who's on the roster after the Office. */
 function planCtx(): PlanContext {
   const w = game!.world;
-  const roster = step?.kind === 'decision' && step.decision.kind === 'cards' ? new Set(step.decision.view.roster.map((r) => r.id)) : new Set(w.promotion?.roster ?? []);
+  const roster = step?.kind === 'decision' && step.decision.kind === 'cards'
+    ? new Set(step.decision.view.roster.map((r) => r.id))
+    : new Set([...(w.promotion?.roster ?? []), ...namesFor(game!.answers.owner, 'hire')]);
   return {
     name: nameOf,
     pronouns: pro,
@@ -9533,6 +9536,8 @@ function attractionLine(card: Card, week: number): string {
  */
 function unavailableWhy(id: string, available: ReadonlySet<string>): string | null {
   const w = game!.world, x = w.wrestlers[id];
+  // The save still carries the last departure until settlement. Use the approved signing at the call and at Run Week.
+  if (available.has(id) && namesFor(game!.answers.owner, 'hire').includes(id)) return null;
   if (!x || !(w.promotion?.roster ?? []).includes(id)) return x?.status === 'retired' ? 'has retired' : x?.status === 'released' ? 'was released' : x?.attraction ? `has finished ${pro(id).his} tour of the territory` : 'has left the promotion';
   const week = w.week + 1, ov = lastOwnerView && lastOwnerView.calendar.week === week ? lastOwnerView : null;
   // A Special Attraction outside his window, or with his dates spent (D164 step 5).
@@ -15523,18 +15528,26 @@ function nightBooks(n: Night, id: string): HTMLElement | null {
     ' = ', h('b', { class: `nb-net ${m.net < 0 ? 'bad' : 'good'}` }, `${m.net >= 0 ? '+' : '−'}${usd(Math.abs(m.net))} on the night`), '.');
 }
 /**
- * The week's money as one line that adds up (the 0.66.0 playtest (proposal A)): the nights' net, the week's other money
- * and the week's net, once at the head of the results. A week saved before the nights carried their money has no nights'
- * net to add, so it shows no line.
+ * The Books and both copies of the paper use the cash change, even at a negative half-dollar.
+ * Work out the unnamed costs in cents before rounding, so they never absorb a rounding difference.
  */
 function weekMoney(r: WeekReport, id: string): HTMLElement | null {
   if (!r.nights.length || !r.nights.every((x) => x.money)) return null;
-  return h('p', { class: 'note week-money', id }, weekMoneyLine(r.nights.reduce((s, x) => s + x.money!.net, 0), r.cashAfter - r.cashBefore, {
-    // Named only where the report carries the figure and the tick pays it whole: a committed budget (not an adjustment,
-    // which pays a raise and refunds a cut), and a broadcast week's rights less production (final review of the trust pass).
-    ...(r.budget && !r.budget.adjusted ? { budget: r.budget.production + r.budget.promotion } : {}),
-    ...(r.tv?.episode ? { tv: r.tv.episode.rights - r.tv.episode.production } : {}),
-  }), '.');
+  const net = r.cashAfter - r.cashBefore;
+  const nights = r.nights.reduce((s, x) => s + x.money!.net, 0);
+  const budget = r.budget && !r.budget.adjusted ? r.budget.production + r.budget.promotion : 0;
+  const tv = r.tv?.episode ? r.tv.episode.rights - r.tv.episode.production : 0;
+  const other = net - nights + budget - tv;
+  const parts: [string, number][] = [['Nights', nights]];
+  if (budget) parts.push(['the December budget', -budget]);
+  if (tv) parts.push(['television, rights less production', tv]);
+  if (other) parts.push([other < 0 ? "the week's other costs" : "the week's other money", other]);
+  const whole = (cents: number) => Math.sign(cents) * Math.round(Math.abs(cents) / 100);
+  const rounded = parts.reduce((sum, [, cents]) => sum + whole(cents), 0) !== whole(net);
+  const line = parts.map(([name, cents]) => `${name} ${signedDollars(cents)}`).join(' · ');
+  return h('div', { class: 'note' },
+    h('p', { class: 'week-money', id }, `${line} · week ${signedDollars(net)}.`),
+    rounded ? h('p', {}, 'Rounded to the dollar') : null);
 }
 /** A night's hall rent (D198), as the books settled it, or by the run's rules for a night the history let go. */
 function nightRent(week: number, night: Night): number {
@@ -15891,6 +15904,14 @@ function tvFlagged(d: BroadcastDecision): MatchBooking | undefined {
   const f = game!.tvFlag;
   return f && f.week === game!.world.week + 1 ? d.card.matches.find((m) => samePairs(m.wrestlers, f.pair)) : undefined;
 }
+/** Explain a lost mark at either desk. A reshuffled card alone doesn't mean a wrestler left. */
+function markedMatchOff(d: BroadcastDecision): string | null {
+  const f = game!.tvFlag;
+  if (!f || f.week !== game!.world.week + 1 || tvFlagged(d)) return null;
+  const roster = reportRoster();
+  const [gone] = departedOf(f.pair, id => unavailableWhy(id, roster));
+  return gone ? `${nameOf(gone)} is gone, so the match you marked for ${airName(d.tv)} is off.` : null;
+}
 /** Where the desk starts: the owner's flagged bout with the booker's speaker, or the booker's pick. */
 function deskStart(d: BroadcastDecision): BroadcastPick {
   const f = tvFlagged(d);
@@ -16145,8 +16166,10 @@ function broadcastPanel(d: BroadcastDecision): HTMLElement {
     return m ? `${nameOf(m.wrestlers[0])} vs ${nameOf(m.wrestlers[1])} · ${slotWord(m)} · ${plannedWords(m) ?? `${nameOf(m.plannedWinner)} wins ${FINISH_WORDS[m.finish] ?? m.finish}`}` : 'No bout';
   };
   const line = (p: BroadcastPick) => [boutLine(p), p.interview ? `${nameOf(p.interview)} talks` : 'no interview'].join(' · ');
+  const off = markedMatchOff(d);
   return h('div', { class: 'stack', id: 'broadcast' },
     h('p', { class: 'lead' }, `${tv.network ? Cap(tv.network.name) : tv.station.name} · ${when} · ${slotLimit(hour ? 2 : 1)} from the loop card`),
+    off ? h('p', { class: 'msg warn' }, off) : null,
     h('div', { class: 'bc-phase' }, h('p', { id: 'broadcast-status' }, h('b', { id: 'broadcast-phase' }, phase),
       !rc ? ` · Broadcast ${ep}${tv.network ? ' of the network deal' : ''}` : null, status.filter(Boolean).map((x) => ` · ${x}`)),
       needs ? h('p', { id: 'broadcast-need' }, needs) : null,
@@ -16494,7 +16517,7 @@ function weekReview(r: WeekReport, recapNow: Recap | null = null, opts: { headli
       recapNow.rows.map((x) => h('tr', {}, h('td', {}, x.label), h('td', { class: 'r num' }, dollars(x.gate)), h('td', { class: 'r num' }, `${x.net >= 0 ? '+' : '−'}${dollars(Math.abs(x.net))}`), h('td', { class: 'note' }, x.notes.join('; ') || '—'))))) : null,
     h('div', { class: 'strip' },
       h('div', { class: 'stat' }, h('span', { class: 'label', id: 'review-title' }, 'Week in review'), h('b', {}, weekLabel(r.week, false))),
-      h('div', { class: 'stat' }, h('span', { class: 'label' }, ic('trend'), 'Net'), h('b', { class: net >= 0 ? 'good' : 'bad' }, `${net >= 0 ? '+' : '−'}${dollars(Math.abs(net))}`)),
+      h('div', { class: 'stat' }, h('span', { class: 'label' }, ic('trend'), 'Net'), h('b', { class: net >= 0 ? 'good' : 'bad' }, signedDollars(net))),
       h('div', { class: 'stat' }, h('span', { class: 'label' }, ic('ticket'), 'Gate'), h('b', {}, dollars(r.nights.reduce((x, n) => x + n.gate, 0))))),
     h('div', { class: 'review-grid' },
       h('div', { class: 'stack', style: 'gap: 4px' }, h('h3', {}, blind() || !fcTowns ? 'Crowds' : 'Crowds against the forecast'),
@@ -16938,7 +16961,7 @@ function weekReportPanel(r: WeekReport, final: boolean, prefix = 'night', paperA
   return h('section', { class: 'panel report' },
     h('div', { class: 'section-head row', style: 'justify-content: space-between; align-items: baseline' },
       h('div', {}, h('span', { class: 'label' }, heading), h('h3', prefix === 'night' ? {} : { id: 'dialog-title' }, weekLabel(r.week, false))),
-      h('span', { class: 'num' }, `Cash ${dollars(r.cashBefore)} → ${dollars(r.cashAfter)} `, h('b', { class: net >= 0 ? 'good' : 'bad' }, `${net >= 0 ? '+' : '−'}${dollars(Math.abs(net))}`))),
+      h('span', { class: 'num' }, `Cash ${dollars(r.cashBefore)} → ${dollars(r.cashAfter)} `, h('b', { class: net >= 0 ? 'good' : 'bad' }, signedDollars(net)))),
     prefix === 'past' && !r.cancelled.length && !frontNews(r) && loopLead(r.nights, r.week, game?.editions?.[r.week])
       ? h('div', { class: 'past-paper' }, h('h4', {}, frontHeadline(r)), h('p', {}, weekHeadline(r))) : null,
     weekMoney(r, `${prefix}-week-money`),

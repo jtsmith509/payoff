@@ -6399,3 +6399,11 @@ A station review with no counting shows is an early look. In the deciding week t
 - Use one midpoint calculation for the displayed forecast and the crowd's surprise. Only the display needs bounds, stamina, recommended minutes and stars at that length. Leave the played-bout lists and estimates alone.
 - Delegate and Play ahead reuse an open Office decision when the answers are unchanged. Carry the week's proposal through to the result to credit the player's decisions and record openings, then let it go. Manual weeks and rebuilds can still recover it. Keep the next Office and card previews.
 - *Checks:* engine `week-lookups` and browser 1240 (Promotion Mode, seed 2, four calls for one week and 25 for eight). See [the measurements and save comparison](queue/reports/Q62.md).
+
+**I458 (2026-12-23). The two playtests’ six fixes (Version 325, Q68).** Page only. No change to the engine, saved figures, pause thresholds, verdicts, bookings or broadcast picks.
+
+- Play ahead gives the cash and the weeks of recent costs it covers at both limits. Only the separate loss of a quarter or more says the week lost money.
+- The paper and the reopened week use the Books’ signed change in cash. Calculate other costs in cents first. Show “Rounded to the dollar” once under the parts if their whole dollars differ from the net. The ledger keeps each amount together and wraps the two smaller figures onto separate rows when space runs short.
+- Goals keeps its place after the last show. The story’s result replaces the countdown.
+- The call and Run Week read the approved signings before an old departure. The broadcast desk names a departed wrestler when the match marked this week can’t air. It still starts with the booker’s pick in that case.
+- *Checks.* Browser 1280–1283 cover two gains before the pause, Channel 6’s week 38 loss and six-figure gate at 320 px, both Road verdicts, a marked match with a missing wrestler and the same wrestler signed back. The Play ahead helpers recognize the new cash line.
