@@ -5991,7 +5991,7 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 **I436 (2026-12-23). Undo the last change to a card (Version 303, Q39).** Backlog 30, first part. Page only. No engine or save format change.
 
 - Keep ten changes to the current week's road and Saturday cards in one stack. Take a copy before the change, including held locks, unfinished promos, typed lengths and who booked each bout. One fill is one change. After a fill closes the builder the same Undo is on the confirmation.
-- Put the named 44 px control in the flow above the card. Ctrl+Z and Command+Z work on the Card tab outside fields. Return to the restored bout or promo and redraw the warnings and crowd forecast. Forget the stack on reload, a new career or week, and when a different proposal comes back from the Office. Leave the separate suggested finish and signings controls alone.
+- Put the named 44 px control in the heading or above the unfinished builder. Ctrl+Z and Command+Z work on the Card tab outside fields. Return to the restored bout or promo and redraw the warnings and crowd forecast. Forget the stack on reload, a new career or week, and when a different proposal comes back from the Office. Leave the separate suggested finish and signings controls alone.
 
 *Checks.* card-history covers the ten-entry limit, independent copies and the week boundary. Browser 1050 checks locks on both cards, a whole fill, both shortcuts, typing, warnings, crowd and reload on a 320 px screen. 1051 compares ten saved bills while stepping back through edits. 1052 covers a promo and a cleared semi-main, including focus.
 
