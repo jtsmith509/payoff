@@ -5,7 +5,7 @@ import type { Fighter, Head, Layer, PaintingPlan } from './finish-plan';
 /** Three registered cels per layer. A close shot of the raised wrist has no opponent in frame.
  * The casting keys are the actual portrait and build, independent of seed, billing and name. */
 interface BodyStrip { file: string; anchors: number[][] }
-type BodyBuild = 'heavy' | 'light' | 'lean' | 'strong';
+type BodyBuild = 'heavy' | 'light' | 'lean' | 'strong' | 'giant';
 type Cast = { ref: string } & Partial<Record<`${'a' | 'b'}${BodyBuild}`, BodyStrip>>;
 const casts: Partial<Record<string, Cast>> = bodies;
 export interface Pose {
@@ -14,7 +14,7 @@ export interface Pose {
   house: string;
   layers: string[];
   gear?: { file: string; colour: string }[];
-  bodies?: (BodyStrip & { head: Head; trunks: string })[];
+  bodies?: (BodyStrip & { head: Head; trunks: string; scale?: number })[];
   cage?: Layer;
 }
 type Dressed = { fighter: Fighter; trunks: string };
@@ -72,11 +72,15 @@ export function withPose(plan: PaintingPlan, first: Dressed, second: Dressed, th
   }
   // Use the original view key here. Several unrelated results resolve to knee-2.
   const cast = view && casts[view];
-  if (!cast || !cast.ref || a.build === 'giant' || b.build === 'giant') return plan;
+  if (!cast || !cast.ref) return plan;
   const body = (side: 'a' | 'b', strip: BodyStrip | undefined, trunks: string) => {
     const step = plan.steps.find(s => s.op === 'head' && s.head.side === side);
     if (step?.op !== 'head' || !strip?.file || strip.anchors?.length !== 3) return null;
-    return { ...strip, head: step.head, trunks };
+    // The wave-off alone has both athletes standing. Keep the giant at full height
+    // and leave a head and a half above the shorter wrestler, measured from the mat.
+    const other = side === 'a' ? b : a, own = side === 'a' ? a : b;
+    const shorter = view.startsWith('called_off-') && other.build === 'giant' && own.build !== 'giant';
+    return { ...strip, head: step.head, trunks, ...(shorter ? { scale: .86 } : {}) };
   };
   const left = body('a', cast[`a${a.build}`], first.trunks);
   const right = body('b', cast[`b${b.build}`], second.trunks);

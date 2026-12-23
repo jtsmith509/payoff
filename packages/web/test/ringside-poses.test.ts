@@ -185,11 +185,12 @@ describe('interchangeable ink drawings', () => {
   });
 
   for (const kind of ['decisive', 'belt', 'called_off'] as const) {
-    it(`draws both ${kind} views for all four heavy and light combinations`, async () => {
+    it(`draws both ${kind} views for all nine heavy, light and giant combinations`, async () => {
       const { default: sharp } = await import('sharp');
       const { createHash } = await import('node:crypto');
       const mask = fighter('m-light-any-mask-02', 'light');
-      for (const a of [bill, mask]) for (const b of [jake, flash]) {
+      const giant = fighter('m-giant-any-03', 'giant');
+      for (const a of [bill, mask, abe]) for (const b of [jake, flash, giant]) {
         const { moment, result } = cast(a, b, kind);
         expect(moment.pose?.hit).toBe(kind === 'belt' ? 300 : 350);
         expect(result.pose?.scene).toBe('raise');
@@ -200,7 +201,14 @@ describe('interchangeable ink drawings', () => {
           expect(drawings?.map(d => d.head.skin)).toEqual([index.heads[a.head]!.skin, index.heads[b.head]!.skin]);
           expect(drawings?.map(d => d.head.side)).toEqual(['a', 'b']);
           for (const [slot, body] of drawings!.entries()) {
-            expect(body.file).toContain(`pose-cast-${kind}-${i + 1}-${slot ? 'b' : 'a'}-${slot ? b.build : a.build}.`);
+            const source = slot && kind === 'belt' && b.build === 'giant' ? 'decisive' : kind;
+            expect(body.file).toContain(`pose-cast-${source}-${i + 1}-${slot ? 'b' : 'a'}-${slot ? b.build : a.build}.`);
+            const [own, other] = slot ? [b, a] : [a, b];
+            const shouldScale = kind === 'called_off' && other.build === 'giant' && own.build !== 'giant';
+            expect(body.scale).toBe(shouldScale ? .86 : undefined);
+            if (own.build === 'giant') {
+              for (const anchor of body.anchors) expect(anchor[1]! - anchor[2]!).toBeGreaterThan(0);
+            }
             expect(body.anchors).toHaveLength(3);
             expect(body.anchors.every(p => p.length === 4 && p.every(Number.isFinite))).toBe(true);
           }
@@ -247,7 +255,7 @@ describe('interchangeable ink drawings', () => {
   it('preserves named casts, unsupported pairs, incomplete heads and aliases for other kinds', () => {
     for (const { a, b, kind, view } of finishes) expect(cast(a, b, kind)[view].pose).toEqual(cast(a, b, kind, false)[view].pose);
     for (const kind of ['slam', 'knee', 'stoppage', 'tap'] as const) expect(cast(jake, bill, kind).result.pose).toBeUndefined();
-    for (const p of [cast(abe, bill), cast(fighter('w-lean-u30-01', 'lean'), fighter('w-strong-u30-01', 'strong'), 'belt', false), finish(bill, jake)]) {
+    for (const p of [cast(abe, bill, 'decisive', false), cast(fighter('w-lean-u30-01', 'lean'), fighter('w-strong-u30-01', 'strong'), 'belt', false), finish(bill, jake)]) {
       expect(p.moment.pose).toBeUndefined();
       expect(p.result.pose).toBeUndefined();
     }

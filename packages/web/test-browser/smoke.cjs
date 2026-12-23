@@ -575,10 +575,14 @@ const finishCasts = {
   decisive: ['w-strong-u30-01', 'strong', 'w-lean-u30-01', 'lean'],
   tap: ['abe-slade', 'giant', 'flash-radford', 'light'],
 };
-async function checkBodies(browser, kind, missing = false, women = false) {
-  const pairs = women ? [
+async function checkBodies(browser, kind, missing = false, who = '') {
+  const pairs = who === 'women' ? [
     [flashCast('w-strong-any-mask-01', 'strong'), flashCast('w-lean-30s-01', 'lean')],
     [flashCast('w-lean-any-mask-01', 'lean'), flashCast('w-strong-30s-02', 'strong')],
+  ] : who === 'giants' ? [
+    [flashCast('m-giant-any-01', 'giant'), flashCast('m-heavy-u30-02', 'heavy')],
+    [flashCast('m-light-30s-03', 'light'), flashCast('m-giant-any-mask-01', 'giant')],
+    [flashCast('m-giant-any-04', 'giant'), flashCast('m-giant-any-02', 'giant')],
   ] : [
     [flashCast('m-heavy-any-mask-04', 'heavy'), flashCast('lefty-logan', 'light')],
     [flashCast('m-light-any-mask-02', 'light'), flashCast('m-heavy-any-mask-03', 'heavy')],
@@ -630,12 +634,13 @@ async function checkBodies(browser, kind, missing = false, women = false) {
       if (missing) return same && JSON.stringify(frames) === JSON.stringify(still) && faces.length === 2 && frames.every(([f]) => !f.startsWith('pose-'))
         && frames.some(([f]) => f === (moment ? kind + '-1' : kind === 'decisive' ? 'knee-2' : kind + '-2'));
       const rows = (list, file) => list.filter(([f]) => f === file).map(([, y]) => y).join();
-      const other = women && kind === 'belt' ? key.replace('belt', 'decisive') : key;
+      // The kneeling giant and both women share one drawing between a decision and a title change.
+      const other = kind === 'belt' && ['giant', 'strong', 'lean'].includes(b.build) ? key.replace('belt', 'decisive') : key;
       return same !== moment && faces.length === 6 && frames.at(-1)?.[0] === 'cage'
         && [key + 'ref', key + 'a-' + a.build, other + 'b-' + b.build].every(file => rows(frames, file) === '0,432,864'
           && rows(still, file) === (moment ? '432' : '864'));
     });
-    check(correct, (women ? 'Women’s ' : '') + kind + (missing ? ' keeps the ordinary drawing when a body is missing'
+    check(correct, ({ women: 'Women’s ', giants: 'A giant in the ' }[who] ?? '') + kind + (missing ? ' keeps the ordinary drawing when a body is missing'
       : ' uses both builds, the right mask, the three cuts and a cage above the held drawing'));
   }, { width: 320, block: missing ? '**/finishes/pose-cast-*-b-*.webp' : undefined });
 }
@@ -32521,13 +32526,13 @@ async function webkitOffice(browser) {
     await ctx.close();
   }
   // 1260. In both views the decision raises the woman's own hand.
-  await checkBodies(browser, 'decisive', false, true);
+  await checkBodies(browser, 'decisive', false, 'women');
   // 1261. The official separates two women after a draw or a no contest.
-  await checkBodies(browser, 'called_off', false, true);
+  await checkBodies(browser, 'called_off', false, 'women');
   // 1262. Only the new champion's figure carries the belt.
-  await checkBodies(browser, 'belt', false, true);
+  await checkBodies(browser, 'belt', false, 'women');
   // 1263. A missing opponent leaves the earlier picture complete, including the cage.
-  for (const kind of ['decisive', 'called_off', 'belt']) await checkBodies(browser, kind, true, true);
+  for (const kind of ['decisive', 'called_off', 'belt']) await checkBodies(browser, kind, true, 'women');
 
   // 1300. Damage one town, contract or feud. Keep the exact file and offer a working backup at phone width.
   {
@@ -32618,6 +32623,15 @@ async function webkitOffice(browser) {
     await ctx.close();
     betaApi = null;
   }
+
+  // 1250. Raise a giant’s hand or beat one, with both heads showing in each drawing.
+  await checkBodies(browser, 'decisive', false, 'giants');
+  // 1251. A giant on either side steps back from the official.
+  await checkBodies(browser, 'called_off', false, 'giants');
+  // 1252. A giant wins the belt or yields it on one knee.
+  await checkBodies(browser, 'belt', false, 'giants');
+  // 1253. A missing body still gives a whole finish.
+  for (const kind of ['decisive', 'called_off', 'belt']) await checkBodies(browser, kind, true, 'giants');
 
   await browser.close();
   server.close();
