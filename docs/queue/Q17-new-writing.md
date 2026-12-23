@@ -1,14 +1,14 @@
-# Q17 · Sixty lives, sixty stories and the halls
+# Q17 · Sixty lives, eighty stories and the halls
 
 **Lane** Build · **Branch** `queue/q17-new-writing` · **Version** 291 · **Decision** I424 · **Browser checks** 930–939
 
 ## Why
 
-The owner finds the Courier's stories repetitive and the wrestlers' lives too much alike. Q9 stopped the game picking the same lines so often. The halls' pages read flat too. This job gives the game more to pick from: the owner chose this writer in a blind trial, and the first sixty of each are edited and in the repo, with new pages for the five halls and twenty new trades.
+The owner finds the Courier's stories repetitive and the wrestlers' lives too much alike. Q9 stopped the game picking the same lines so often. The halls' pages read flat too. This job gives the game more to pick from: the owner chose this writer in a blind trial, and sixty bios and eighty stories are edited and in the repo, with new pages for the five halls and twenty new trades.
 
 ## Read first
 
-- [BIOS.txt](../writing/BIOS.txt) and [COURIER.txt](../writing/COURIER.txt), sixty of each. The bios are finished. Twenty more stories will be added to the end of the other.
+- [BIOS.txt](../writing/BIOS.txt) and [COURIER.txt](../writing/COURIER.txt), sixty bios and eighty stories. Both are finished.
 - [HALLS-AND-TRADES.txt](../writing/HALLS-AND-TRADES.txt) and [its brief](../writing/HALLS-AND-JOBS-BRIEF.md)
 - [The bios brief](../writing/FULL-BIOS-BRIEF.md) and [the Courier brief](../writing/FULL-COURIER-BRIEF.md). Each has a numbered list that says **who a bio fits** and **what must be true of the night** for a story. Turn those lists into data. Don't guess from the text.
 - I416, and `biography.ts` and `courier.ts` as Q9 left them
@@ -24,7 +24,7 @@ The owner finds the Courier's stories repetitive and the wrestlers' lives too mu
 
 **Halls.** Each hall's page takes the new caption, stop line and room. Backstage is new: put it under a small heading of its own, as a note from the office. A hall's page never says what its crowd likes, because the towns' tastes are coming in Version 285 and will differ from game to game.
 
-**Room to grow.** Twenty more stories are coming, and other writers may follow. Adding them should mean adding to the end of a list and nothing else. A saved paper or a wrestler already on the roster keeps the words they were given.
+**Room to grow.** Other writers may follow. Adding them should mean adding to the end of a list and nothing else. A saved paper or a wrestler already on the roster keeps the words they were given.
 
 **Keep the page inside its budget.** It's 2.92 MB of 3 MiB now, and this adds about 65 KB.
 

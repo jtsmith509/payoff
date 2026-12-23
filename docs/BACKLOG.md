@@ -1351,9 +1351,9 @@ The owner's playtest: "it is clear that we need a lot of help writing. Our stori
 
 **How many:** measured on Q9's branch. In 60 opening pools of 28, a style never had more than 15 brawlers, 9 of any other style or 6 masks. The set covers that without a repeat, plus two bios for newcomers in each unmasked style. Over 832 booker weeks, 47% of road stories were steals and 45% disqualifications. In 60% the same two had headlined the week before. The full set has 33 steals, 30 disqualifications, 19 clean wins and 8 draws, and picking the true one that has waited longest should bring each back about once a year.
 
-**So far** (2026-12-23): edited and kept are all [sixty bios](writing/BIOS.txt), [sixty of the eighty stories](writing/COURIER.txt), and [the five halls' pages and twenty new trades](writing/HALLS-AND-TRADES.txt). The owner flagged the halls' pages, and [the character study](CHARACTER-DISTANCE-REPORT.md) says the trades would halve the near-twins. [Q17](queue/Q17-new-writing.md) puts all of it in the game (Version 291, I424).
+**So far** (2026-12-23): edited and kept are all [sixty bios](writing/BIOS.txt), [eighty stories](writing/COURIER.txt), and [the five halls' pages and twenty new trades](writing/HALLS-AND-TRADES.txt). The owner flagged the halls' pages, and [the character study](CHARACTER-DISTANCE-REPORT.md) says the trades would halve the near-twins. [Q17](queue/Q17-new-writing.md) puts all of it in the game (Version 291, I424).
 
-**Open:** [the last twenty stories](writing/NEXT-BATCHES.md). Later voices for the paper are in 117 (Reviews 32 and 40).
+**Open:** later voices for the paper are in 117 (Reviews 32 and 40).
 
 ### 130. A results page you can act on (raised 2026-12-23)
 
@@ -1396,7 +1396,7 @@ Today the tab is two pick lists of names, with a box to hide matchups that carry
 
 ### 133. Make the broadcast pick a real choice (raised 2026-12-23)
 
-**Status:** three directions are with the owner. Nothing is designed yet.
+**Status:** the owner chose offers, one for each reason to be on television. [The sketch](../design/broadcast-offers/broadcast-desk.html) is with the owner. Nothing is built.
 
 The owner, on the Broadcast Pick for Channel 6: "This needs a UI/UX/gameplay redesign. At the moment, I just pick the highest rated match, and the highest rated talker, maybe tweaking for facts and circumstances if glaring. There's no sense of choice or tradeoff, no big upside, no busts. It's just kind of rote. It needs a complete redesign in how it works, both visually and within the game."
 
@@ -1407,7 +1407,7 @@ The owner, on the Broadcast Pick for Channel 6: "This needs a UI/UX/gameplay red
 - *The cost is out of sight.* Tuesday's broadcast does nothing for that Saturday's house. Giving a match away hurts the same pairing one and two weeks later.
 - *Little is at stake.* In the last test (100 territories, engine 0.32.2), the best way of using television beat the worst by about $8,500 over 25 broadcasts, in territories finishing with about $120,000. The home hall was sold out on over 90% of nights, so a match given away hardly shows at the gate.
 
-**Three directions:**
+**Three directions** (the owner chose the first):
 
 1. *Three offers.* Each week the desk holds three ways to use the half-hour, each somebody's idea and each good for something different: win the audience by giving away a match people would pay for, sell Saturday with a challenge that lands or falls flat, or take a chance on somebody who may die on the air or come out a star. The names can be swapped. About half a minute a week. **Recommended,** with a live moment from the second on some nights.
 2. *Run it live.* The player directs the show piece by piece while a dial shows who's still watching. The most drama, the most time each week, and the hardest to keep fresh.
@@ -1417,7 +1417,50 @@ With any of them, Tuesday's broadcast has to move that Saturday's house, and the
 
 **Related:** 82 (the production screen, the network's notes, and "stars that make it on TV should get a noticeable bump"), 80 (the two announcers) and 58 (Channel 6's numbers).
 
-**Open:** which direction.
+**One offer for each reason** (the owner, 2026-12-23): "Let's also think about the various purposes of putting matches on TV in this historical era, and have the game reflect that. You would put a match on because it would draw viewers, but also to build stars, to promote local feuds or visiting champions, etc. We can have more than three offers, if they each are designed to accomplish a unique goal. But we have to measure and display those effects." On the sketch: it "looks excellent so far."
+
+| Offer | What it's for | How it's measured | What can go wrong |
+| --- | --- | --- | --- |
+| Win the audience | Give the station a match people would pay to see | Audience, against the 20.5 the station wants | The feud cools, and Saturday sells less if it's the same match |
+| Heat up a feud | A challenge or an attack | The feud's heat | It falls flat and the feud cools |
+| Make a star | Somebody new on the air | The newcomer's Drawing Power | The newcomer freezes, and fewer watch |
+| Sell Saturday | The big card's main event, face to face | Tickets | It sells nothing |
+| Bring in the visitor | A visiting star before his date | Tickets for that date | The local who loses to him draws less |
+| Win over a town | What the station's own town loves (Version 285) | That town's popularity | They boo it |
+
+Only the offers that fit the week come up. Each shows a range before the broadcast and the result after it, and a running table keeps what television has done. Some nights a live moment asks for one more decision.
+
+**From the period,** as far as web searches can check it: promoters used free television to advertise paid cards, local title matches and [visiting world champions](https://en.wikipedia.org/wiki/National_Wrestling_Alliance_on_television). [Chicago's promoter](https://en.wikipedia.org/wiki/Fred_Kohler_Enterprises) made stars on a national show and hired them out to other territories. In Southern California some of the best main events were [kept off the air](https://legacyofwrestling.com/BeatChamp.html) to protect the gate. Buying television time to starve a rival is one for 58's rival promotions, if they come.
+
+**Next:** the design, with numbers from testing.
+
+### 134. Rename Star Power (raised 2026-12-23)
+
+**Status:** the owner is deciding the name. Nothing is changed.
+
+The owner: "I'm also afraid 'Star Power' of a wrestler is too similar to 'star rating' of a match. Should we change 'Star Power' to 'Draw Power'?" **Recommended:** Drawing Power. "Draw" already means a match nobody wins, on about 135 lines.
+
+**Size** (main at `0d721baf`): about 65 lines the player reads, in 16 files. The short label SP would be DP. About 150 lines in tests change with them. The code can keep its own name for it. The new name is three letters longer, so table headings and phone rows need a look. One Build job.
+
+**Also to decide:** the tier called "Star" on the roster, in promos and in the records.
+
+### 135. Pick a reason, on other screens (raised 2026-12-23)
+
+**Status:** raised. Waits for 133.
+
+The owner, on the broadcast sketch: "Once its done, I want to explore whether we can carry any of this over to other parts of the game. It gives the player clear but useful directions, the ability to see the consequences of their choices, and breaks up spreadsheet heavy feel. I'm not sure whether we want to give that on Hard mode."
+
+**What carries over:** choose what you're trying to do, see what it should do, then see what it did.
+
+**First to look at:** booking the main event, starting a feud, and ticket prices.
+
+**On Hard,** recommended: keep the reasons and the results, and hide the forecast ranges and the odds. To settle with 133's design, since the broadcast is the first screen to need it.
+
+### 136. Jobber, Veteran, Champion (raised 2026-12-23)
+
+**Status:** queued as [Q22](queue/Q22-level-names.md) (Version 293, I426).
+
+The owner: "The difficulty levels should be changed to 'Jobber', 'Veteran', and 'Champion'." They replace Easy, Normal and Hard. What each level shows stays the same.
 
 ## Long term
 

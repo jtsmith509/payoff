@@ -18,8 +18,9 @@ Each lane works from the top.
 | [Q12 · Keyboard play in a short window](Q12-keyboard-short-window.md) | Build | `queue/q12-keyboard-short` | 287 · I420 · 890–899 |
 | [Q15 · What this town saw last time](Q15-last-time-here.md) | Build | `queue/q15-last-time-here` | 289 · I422 · 910–919 |
 | [Q21 · Pick wrestlers from a wall of faces](Q21-face-wall.md) | Build | `queue/q21-face-wall` | 292 · I425 · 940–949 |
-| [Q17 · Sixty lives, sixty stories and the halls](Q17-new-writing.md) | Build | `queue/q17-new-writing` | 291 · I424 · 930–939 |
+| [Q17 · Sixty lives, eighty stories and the halls](Q17-new-writing.md) | Build | `queue/q17-new-writing` | 291 · I424 · 930–939 |
 | [Q16 · Run Classic week again](Q16-classic-retry.md) | Build | `queue/q16-classic-retry` | 290 · I423 · 920–929 |
+| [Q22 · Jobber, Veteran, Champion](Q22-level-names.md) | Build | `queue/q22-level-names` | 293 · I426 · 950–959 |
 | [Q18 · Does a territory play the same on every machine?](Q18-same-everywhere.md) | Test | `queue/q18-same-everywhere` | None |
 | [Q20 · What could the results page tell you?](Q20-what-worked.md) | Test | `queue/q20-what-worked` | None |
 | [Q19 · Check the opener's share on fresh territories](Q19-opener-share.md) | Test | `queue/q19-opener-share` | None |
