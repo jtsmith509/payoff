@@ -609,8 +609,10 @@ Each one is a call the design or the plan left open, with what it costs to chang
 - The tester's question for Channel 6 week 14 now asks what they'd use the broadcast for — the old one named two matches the new desk doesn't pit against each other — costs one line of words.
 - Check 293 reads both Books tables from one career, the older by taking the offers out of the save — the older table, with its Net column, still serves careers under way — costs nothing.
 
-**Small gaps left for later**
+**Three small gaps, closed by Q76 before this shipped** (I461)
 
-- Play ahead can land on the week of the first broadcast and say only "Stopped at [week]"; December's budget stop has the same gap.
-- Play ahead stops with "something needs your attention" when a kept broadcast answer no longer fits the cards, where the office alone would drop it and carry on.
-- An office playing by itself may release somebody it sold a Saturday on. Q76 closes this one.
+- Play ahead said only "Stopped at [week]" when it landed on the week of the first broadcast or December's budget. It names what's due.
+- Play ahead stopped with "something needs your attention" when a kept broadcast answer no longer fit the cards. The booker picks a new one, and the week says so once.
+- An office playing by itself could release somebody it had sold a Saturday on. It waits until after the show.
+
+Q76 also found that the new desk said nothing when a match marked for Channel 6 couldn't happen because somebody had left. It now has the older desk's line.

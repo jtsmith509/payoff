@@ -32890,15 +32890,16 @@ async function webkitOffice(browser) {
     await takeRenewals(page);
     await page.waitForSelector('#confirm-owner');
     const g = await saved(page), w = g.world, crane = 'C0026', sutter = 'C0004';
-    // The older desk is still used by every career begun before the offers (Q68).
-    delete w.tvRules;
+    // The older desk is still used by every career begun before the offers (Q68). Both have to say what happened to the mark.
+    const { tvRules } = w;
     const who = [crane, sutter];
     g.plans = [{ id: 'promise', kind: 'clean-win', who: [crane], made: 4, until: 17 },
       { id: 'script-crane', kind: 'end', who, made: 4, until: 17 }];
     g.scripts = [{ id: 'crane', who, start: 14, end: 17,
       beats: Object.fromEntries([14, 15, 16, 17].map(week => [week, { winner: crane, finish: 'clean' }])) }];
     g.tvFlag = { week: 14, pair: who };
-    for (const signed of [false, true]) {
+    for (const [signed, offers] of [[false, true], [false, false], [true, false]]) {
+      if (offers) w.tvRules = tvRules; else delete w.tvRules;
       if (signed) {
         // The same-week listing in the playtest. The old release stays on file until the week runs.
         w.outside.cast = w.outside.cast.filter(x => x.id !== crane);
@@ -32924,8 +32925,9 @@ async function webkitOffice(browser) {
       const desk = await wordsAt(page, '#broadcast');
       const off = 'Bulldog Crane is gone, so the match you marked for Channel 6 is off.';
       if (!signed) {
-        check(plans.includes('Bulldog Crane was released') && desk.includes(off) && !errors.length,
-          'The call keeps the release warning and the broadcast desk explains why the marked bout is off ' + desk.slice(0, 220));
+        const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+        check(!!tvRules && !!await page.$('#air-help') === offers && plans.includes('Bulldog Crane was released') && desk.split(off).length === 2 && fits && !errors.length,
+          `The call keeps the release warning and the ${offers ? 'new' : 'older'} broadcast desk explains why the marked bout is off ` + desk.slice(0, 220));
         continue;
       }
       await page.click('#broadcast-air');

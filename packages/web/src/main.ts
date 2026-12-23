@@ -15084,7 +15084,7 @@ function airPanel(d: AirDecision): HTMLElement {
     help: helpCard('air-help', 'What television can do', airHelp({ station: tv.station.name, counts: JUDGED_EPISODES, need: RENEW_BAR, towns: !!g.world.townRules })),
     status: h('div', { class: 'bc-phase' }, h('p', { id: 'broadcast-status' }, h('b', { id: 'broadcast-phase' }, tvPhase(tv, rc, wk).replace(/\.$/, '')), status.filter(Boolean).map((x) => ` · ${x}`)), needs ? h('p', { id: 'broadcast-need' }, needs) : null),
     nameOf: short, townName: townNameOf, tasteKnown: (id) => tasteKnown(level(), townNights(id).length), finishOf: (id) => finishIn(d.card, id),
-    bust: bustOf, room: sceneBackground('tv-parlor'), booker: { face: bookerFace(), name: bookerName() }, notice: airNotice, icon: ic('tv', 15),
+    bust: bustOf, room: sceneBackground('tv-parlor'), booker: { face: bookerFace(), name: bookerName() }, notice: [markedMatchOff(d), airNotice].filter(Boolean).join(' '), icon: ic('tv', 15),
     set: (x) => setDraft(d.key, x), air: (air) => answer((a) => ({ ...a, air })),
   });
 }
@@ -15094,7 +15094,7 @@ function tvFlagged(d: BroadcastDecision | AirDecision): MatchBooking | undefined
   return f && f.week === game!.world.week + 1 ? d.card.matches.find((m) => samePairs(m.wrestlers, f.pair)) : undefined;
 }
 /** Explain a lost mark at either desk. A reshuffled card alone doesn't mean a wrestler left. */
-function markedMatchOff(d: BroadcastDecision): string | null {
+function markedMatchOff(d: BroadcastDecision | AirDecision): string | null {
   const f = game!.tvFlag;
   if (!f || f.week !== game!.world.week + 1 || tvFlagged(d)) return null;
   const roster = reportRoster();
