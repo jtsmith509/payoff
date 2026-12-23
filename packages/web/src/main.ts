@@ -41,6 +41,7 @@ import { boutRepeat, meetingWords, paidChange, repeatAdvice } from './towns';
 import { fitLine, fitOf, fitWords } from './fit';
 import { h, type Child } from './dom';
 import { readTry, replayClassic, type ClassicTry } from './classic-retry';
+import { approvedCard } from './approved-cards';
 import { wrestlerWall } from './wrestler-wall';
 import { profilePanel, reviewAverages, yearAverages } from './roster-profile';
 import { averages, closingReading, measureName, measures, officeReading, readingText, recordRosterWeek, startHistory } from './roster-history';
@@ -5230,19 +5231,50 @@ function officeOffStep(where: 'panel' | 'tab'): HTMLElement {
       h('table', { class: 'office-report-rows' }, rows.map((r) => h('tr', {}, h('th', { scope: 'row' }, r.label), h('td', {}, r.text))))),
     h('div', { class: 'row end' }, h('button', { class: 'link', id: `office-reopen${sfx}`, onclick: reopenOffice }, 'Reopen the office')));
 }
-/** The cards as approved (the Card tab past the cards step): their receipt row and a Change that reopens them. */
+/** The submitted cards on the Card tab. Change restores both cards before selecting the requested one. */
 function cardsOffStep(): HTMLElement {
-  const row = receipt().find((x) => x.key === 'cards');
-  if (!row) return stepElsewhere('card');
+  const g = game!, cards = g.answers.cards, office = g.answers.owner;
+  if (!cards) return stepElsewhere('card');
+  const week = g.world.week + 1, cal = calendarOf(g.world, week), belt = titleOf(g.world);
+  const nights = weekNights(cal);
+  const loop = nights.filter(n => n.card === 'loop').map(n => `${n.day} ${townAtIndex(g.world, n.townIndex)!.name}`);
+  const route = [loop.slice(0, 2), loop.slice(2)].map(group => group.join(' · ')).filter(Boolean);
+  const saturday = townAtIndex(g.world, nights.find(n => n.card === 'big')?.townIndex ?? 0)!;
+  const venue = venueOf(saturday.id, saturday.name);
+  const date = `Saturday, ${dateFull(saturdayOf(week)).replace(/, \d{4}$/, '')}`;
+  const show = (card: Card) => {
+    const road = card.kind === 'loop', which = road ? 'loop' : 'big';
+    const event = card.kind === 'tentpole' ? classic() : null;
+    return approvedCard(card, C, {
+      title: road ? 'On the road' : event ?? date,
+      lines: road ? route : [...(event ? [date] : []), venue.name, `Bell at ${venue.bell}`],
+      price: price(road ? office?.ticketPrice ?? g.world.promotion?.ticketPrice ?? 0 : satPriceOf(office, g.world.promotion)),
+      owned: g.mine?.week === week ? g.mine.ids : null,
+      name: nameOf, face: id => raw(inkPortraitSvg(id, 88, portraitOpts(id), SF_INK, SF_PAPER), 'sf-face'),
+      billing: m => {
+        const visitor = m.wrestlers.some(id => {
+          const a = g.world.wrestlers[id]?.attraction;
+          return a && attractionOpen(a, week);
+        });
+        return [m.title || (belt && carriesTitle(m, belt)) ? 'For the title' : '',
+          m.stip && STIPULATION_RULES[m.stip].name, visitor && 'Special attraction', m.blowoff && 'Feud payoff'].filter(Boolean).join(' · ');
+      },
+      result: m => {
+        const score = fallScoreOf(m);
+        if (m.finish === 'draw') return score === '1-1' ? 'A draw, a fall apiece' : 'A draw, time limit';
+        const winner = shortName(m.wrestlers[0]) === shortName(m.wrestlers[1]) ? nameOf(m.plannedWinner) : shortName(m.plannedWinner);
+        const falls = score === '2-0' ? ' in straight falls' : score === '2-1' ? ' two falls to one' : '';
+        return `${winner} wins ${m.finish === 'dq' ? 'by DQ' : FINISH_WORDS[m.finish]}${falls}`;
+      },
+      change: () => {
+        changeAnswer('cards', true);
+        if (atCardsStep()) toCardControl(which, () => document.getElementById(`card-tab-${which}`) ?? document.getElementById(`${which}-card`));
+      },
+      ...(!road ? { poster: () => { showSheet = 'poster'; openShow(week, 'approved-poster'); } } : {}),
+    });
+  };
   return h('section', { class: 'stack off-step', id: 'cards-answered', 'aria-label': 'The cards as approved' },
-    receiptRows([row], 'cards-receipt'),
-    h('p', { class: 'note', id: 'card-change-line' }, 'Changing the cards reopens them as you approved them; the week waits until you approve them again.'),
-    h('div', { class: 'row' }, h('button', { id: 'card-change', 'aria-describedby': 'card-change-line', onclick: () => changeAnswer('cards') }, ic('edit', 14), 'Change the cards')));
-}
-/** Receipt rows read-only (the off-step views): what was answered and whose it is. */
-function receiptRows(rows: readonly ReceiptRow[], id: string): HTMLElement {
-  return h('ul', { class: 'receipt', id }, rows.map((x) => h('li', {},
-    h('b', {}, x.what), h('span', { class: 'note' }, x.detail), h('span', { class: `whose${x.mine ? ' mine' : ''}` }, x.mine ? 'yours' : 'office'))));
+    h('h2', {}, 'This week’s cards'), h('div', { class: 'ab-bills' }, show(cards.loop), cards.big && show(cards.big)));
 }
 /** What each panel hosts (spec §3): today's section renderers, unchanged. */
 function panelContent(k: PanelKey): { title: string; nodes: Node[] } {

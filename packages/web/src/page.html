@@ -757,6 +757,46 @@ legend { padding: 0 0 6px; }
 .sf-sheet { justify-self: center; width: min(100%, 520px); background: var(--sf-paper); color: var(--sf-ink); text-align: center; font-family: var(--display); text-transform: uppercase; box-shadow: 0 1px 0 rgba(0, 0, 0, .1), 0 10px 24px rgba(0, 0, 0, .2); }
 .sf-sheet p { margin: 0; }
 .sf-poster { display: grid; gap: 6px; padding: 22px 24px 16px; border: 3px solid var(--sf-ink); outline: 1px solid var(--sf-ink); outline-offset: -9px; }
+/* Submitted cards use the poster's two inks. Size each bill to its column, including beside the files. */
+#cards-answered { container-type: inline-size; --sf-ink: #1f3a5f; --sf-red: #a3302b; --sf-paper: #efe6d2; }
+#cards-answered > h2 { margin: 0; font: 900 30px/1.1 var(--display); text-transform: uppercase; }
+.ab-bills { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; max-width: 1062px; width: 100%; margin-inline: auto; }
+.ab-column { container-type: inline-size; min-width: 0; display: grid; grid-template-rows: 1fr auto auto; gap: 10px; }
+.ab-column:only-child { grid-column: 1 / -1; width: min(100%, 520px); justify-self: center; }
+.ab-column > .note { margin: 0; }
+#cards-answered .ab-column button { min-height: 44px; }
+.ab-column button.link::after { content: none; }
+.sf-sheet.approved-bill { display: flex; flex-direction: column; gap: 0; width: 100%; min-width: 0; padding: 22px 22px 18px; font: 14px/1.4 var(--body); text-transform: none; overflow-wrap: anywhere; }
+.approved-bill header { position: relative; text-align: left; border-bottom: 4px double; padding: 0 102px 10px 0; font-weight: 700; }
+.approved-bill h3, .approved-bill .ab-stamp, .approved-bill .ab-slot, .approved-bill .sf-names { margin: 0; color: var(--sf-red); text-transform: uppercase; font: 900 32px/1.06 var(--display); }
+.approved-bill h3 { margin-bottom: 4px; }
+.approved-bill .ab-stamp { position: absolute; top: 3px; right: 0; transform: rotate(6deg); border: 3px solid; padding: 5px 7px; font-size: 18px; letter-spacing: .06em; }
+.ab-main { padding: 12px 0; border-bottom: 2px solid; font-size: 15px; }
+.approved-bill .ab-slot { font-size: 17px; letter-spacing: .05em; }
+.approved-bill .sf-pair { margin: 9px 0; }
+.approved-bill .sf-names { display: grid; color: var(--sf-ink); font-size: clamp(20px, 5.2cqi, 28px); }
+.approved-bill .sf-names em { font-size: 16px; padding-block: 3px; }
+.approved-bill .sf-face svg { width: clamp(54px, 19cqi, 88px); height: auto; }
+.ab-main .ab-result, .ab-names, .approved-bill footer { font-weight: 700; }
+.approved-bill ul { list-style: none; margin: 0; padding: 0; flex: 1; text-align: left; }
+.approved-bill li { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr) auto; align-items: baseline; gap: 8px; border-bottom: 1px solid #1f3a5f40; padding: 8px 0; }
+.ab-names em, .ab-names small { font-style: normal; color: var(--sf-red); }
+.ab-names small { display: block; font-size: 13px; }
+.ab-minutes { grid-column: -2; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.approved-bill footer { border-top: 4px double; padding-top: 9px; margin-top: 10px; }
+@container (max-width: 705px) {
+  .ab-bills { grid-template-columns: minmax(0, 1fr); max-width: 520px; }
+}
+@container (max-width: 435px) {
+  .sf-sheet.approved-bill { padding: 18px 15px 14px; }
+  .approved-bill h3 { font-size: 26px; }
+  .approved-bill header { padding-right: 0; font-size: 13px; }
+  .approved-bill h3 { padding-right: 83px; min-height: 32px; }
+  .approved-bill .ab-stamp { padding: 4px 5px; font-size: 15px; }
+  .approved-bill .sf-pair { gap: 5px; }
+  .approved-bill li { grid-template-columns: minmax(0, 1fr) auto; gap: 3px 6px; }
+  .ab-names { grid-column: 1 / -1; }
+}
 .sf-presents { font-weight: 800; font-size: 13px; letter-spacing: .18em; }
 .sf-slogan { font-style: italic; font-size: 12px; letter-spacing: .04em; margin-top: 2px !important; }
 .sf-event { color: var(--sf-red); font-weight: 900; font-size: 24px; letter-spacing: .06em; }

@@ -29434,6 +29434,115 @@ async function roadSaturday(page) {
     await ctx.close();
   }
 
+  // 960. The two approved bills reproduce the submitted cards. Each Change returns to that card alone.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const raw = page.raw;
+    await roadSaturday(page);
+    await more(page);
+    await page.click('#approve-cards');
+    await raw.click('#tab-card');
+    const approved = await saved(page);
+    const problems = [];
+    const name = id => approved.world.wrestlers[id].ringName ?? approved.world.wrestlers[id].name;
+    for (const which of ['loop', 'big']) {
+      const bill = '#approved-' + which, card = approved.answers.cards[which];
+      const ms = await page.$$eval(bill + ' [data-bout]', rows => rows.map(r => ({
+        id: r.dataset.bout, names: [...r.querySelectorAll('.sf-names span, .ab-names span')].map(x => x.textContent),
+        result: r.querySelector('.ab-result').textContent, time: r.querySelector('.ab-minutes').textContent
+      })));
+      if (ms.length !== card.matches.length) problems.push([which, 'count']);
+      for (const [i, m] of [...card.matches].reverse().entries()) {
+        const row = ms[i], win = m.finish === 'draw' ? 'A draw' : name(m.plannedWinner).replace(/["“”]/g, '').split(' ').at(-1) + ' wins';
+        const how = { draw: 'time limit', clean: 'clean', dirty: 'dirty', dq: 'by DQ' }[m.finish];
+        if (row?.id !== m.id || row.names.join('|') !== m.wrestlers.map(name).join('|') ||
+            !row.result.includes(win) || !row.result.includes(how) || row.time !== m.minutes + ' min') problems.push([m.id, row]);
+      }
+      for (const s of card.segments ?? []) {
+        if (!(await page.textContent(bill + ' [data-promo="' + s.id + '"]')).includes(name(s.wrestlerId))) problems.push(s.id);
+      }
+      const total = card.matches.reduce((n, m) => n + m.minutes, 0) + 3 * (card.segments?.length ?? 0);
+      const price = which === 'loop' ? approved.answers.owner.ticketPrice : approved.answers.owner.saturdayPrice;
+      const foot = await page.textContent(bill + ' footer');
+      if (!foot.startsWith(total + ' minutes') || !foot.includes(priceText(price))) problems.push(foot);
+    }
+    const text = await page.textContent('#cards-answered');
+    if (!['Tue Millbrook', 'Wed Fairview', 'Thu Cedar Falls', 'Fri Lone Pine', 'Saturday, October 25',
+      'Port Quinlan Memorial Hall', 'Bell at 8:30', 'Promo', 'Special attraction', 'A draw'].every(x => text.includes(x))) problems.push('bill details');
+    await raw.click('#approved-poster');
+    await page.waitForSelector('#sf-poster');
+    if (!(await page.textContent('#sf-poster')).includes(name(approved.answers.cards.big.matches.at(-1).wrestlers[0]))) problems.push('poster');
+    await page.keyboard.press('Escape');
+    for (const width of [320, 390, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      const fits = await page.evaluate(() => {
+        const [road, sat] = [...document.querySelectorAll('.approved-bill')].map(el => el.getBoundingClientRect());
+        return document.documentElement.scrollWidth <= innerWidth &&
+          (innerWidth < 700 ? sat.top > road.bottom : sat.left > road.right) &&
+          [...document.querySelectorAll('#cards-answered button')].every(el => el.offsetHeight >= 44);
+      });
+      if (!fits) problems.push(width);
+    }
+    check(!problems.length && !errors.length, 'Approved bills show the submitted bouts, promos, route, totals, prices and poster (' + JSON.stringify(problems) + ')');
+    for (const which of ['big', 'loop']) {
+      const before = await saved(page), last = before.answers.cards, other = which === 'big' ? 'loop' : 'big';
+      await raw.click('#change-' + which);
+      const landed = await page.$('#card-tab-' + which + '[aria-pressed="true"]');
+      const exact = JSON.stringify((await saved(page)).draft?.value) === JSON.stringify(last);
+      const match = last[which].matches[1], sel = '#' + which + '-' + match.id;
+      await raw.click(sel + '-row');
+      const finish = match.finish === 'dirty' ? 'clean' : 'dirty';
+      await page.selectOption(sel + '-finish', finish);
+      await more(page);
+      await page.click('#approve-cards');
+      const savedAgain = await saved(page), next = savedAgain.answers.cards;
+      const sameLock = before.called?.which !== other || JSON.stringify(savedAgain.called) === JSON.stringify(before.called);
+      await raw.click('#tab-card');
+      check(landed && exact && sameLock && next[which].matches[1].finish === finish && JSON.stringify(next[other]) === JSON.stringify(last[other]) && !errors.length,
+        'Changing ' + which + ' returns both approved cards and preserves every byte of ' + other + ' (' + errors + ')');
+    }
+    await ctx.close();
+  }
+
+  // 961. A road-only week has one centred bill. A crowning and the Classic keep their own billing.
+  {
+    for (const kind of ['road', 'title', 'classic']) {
+      const { ctx, page, errors } = await fresh(browser);
+      if (kind === 'title') {
+        await sandboxRun(page);
+        await page.click('#play-ahead summary');
+        await page.click('#play-go');
+        await page.waitForSelector('#recap');
+      } else {
+        await page.click('#new-game');
+        await page.click('#scenario-road-to-december');
+        await page.click('#difficulty-hard');
+        await page.click('#start-scenario, #start-promotion');
+        await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+        if (await page.$('#intro-close')) await page.click('#intro-close');
+        if (kind === 'classic') {
+          await page.click('#play-ahead summary');
+          await page.selectOption('#play-target', await page.$$eval('#play-target option', os => os.at(-1).value));
+          await page.click('#play-go');
+          await page.waitForSelector('#recap', { timeout: 120000 });
+        }
+      }
+      await page.click('#confirm-owner');
+      await lineup(page);
+      await more(page);
+      await page.click('#approve-cards');
+      await page.raw.click('#tab-card');
+      const text = await page.textContent('#cards-answered');
+      const correct = kind === 'road' ? await page.evaluate(() => {
+        const road = document.querySelector('#approved-loop').getBoundingClientRect();
+        const box = document.querySelector('.ab-bills').getBoundingClientRect();
+        return !document.querySelector('#approved-big, #approved-poster') && road.width <= 520 && Math.abs(road.left + road.right - box.left - box.right) < 2;
+      }) : (await page.textContent('#approved-big')).includes(kind === 'classic' ? 'Lamplight Classic' : 'For the title');
+      check(correct && !/★|forecast|projected/i.test(text) && !errors.length, 'The approved ' + kind + ' bill keeps its billing and gives away no forecasts (' + errors + ')');
+      await ctx.close();
+    }
+  }
+
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }
