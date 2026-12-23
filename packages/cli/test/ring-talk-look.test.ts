@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { qbasePair } from '@payoff/engine';
-import { classify, follow, forecastShift, ticketFactor, base, cast, debut, grades, look, plans, play, rosters, types } from '../src/ring-talk-look';
+import { dealtType, pairedProfit, classify, follow, forecastShift, ticketFactor, base, cast, debut, grades, look, plans, play, rosters, types } from '../src/ring-talk-look';
 
 it('splits match skill three to one and keeps Ring out of starting heat', () => {
   for (const s of [0.1, 0.2, 0.3]) {
@@ -116,3 +116,21 @@ it('replays the original draft and tests each finish from the first week', () =>
   expect(rows.slice(-2).every(r => r.blocks[0]?.weeks === 3)).toBe(true);
   expect(w.week).toBe(0);
 }, 30000);
+
+it('uses the backlog cutoffs, resolving a giant who also qualifies as an idol only once', () => {
+  expect(dealtType([40, 40, 70], 250)).toBe('giant');
+  expect(dealtType([40, 40, 70], 249)).toBe('idol');
+  expect(dealtType([60, 60, 45], 220)).toBe('worker');
+  expect(dealtType([65, 45, 45], 220)).toBe('technician');
+  expect(dealtType([40, 65, 45], 220)).toBe('talker');
+  expect(dealtType([40, 60, 50], 220)).toBe('all');
+  expect(dealtType([40, 61, 50], 220)).toBe('none');
+});
+
+it('takes the margin on matched differences, rejecting a shuffled or incomplete comparison', () => {
+  const a = Array.from({ length: 60 }, (_, i) => ({ seed: i + 1, profit: 1000 * i }));
+  const b = a.map(r => ({ ...r, profit: r.profit - 10 }));
+  expect(pairedProfit(a, b)).toEqual({ mean: 10, margin95: 0 });
+  expect(() => pairedProfit(a, b.slice(1))).toThrow();
+  expect(() => pairedProfit(a, b.reverse())).toThrow();
+});

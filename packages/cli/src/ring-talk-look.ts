@@ -1,10 +1,11 @@
 /** Q35. pnpm exec tsx packages/cli/src/ring-talk-look.ts */
+import { readFileSync } from 'node:fs';
 import { fork } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { loadPinnedConstants } from '@payoff/constants';
 import {
-  fitToShow, generateDraftPool, RngStream, seedStream, STIPULATION_RULES, type BookerView, type MatchBooking,
+  billedWeight, fitToShow, generateDraftPool, RngStream, seedStream, STIPULATION_RULES, type BookerView, type MatchBooking,
   DEFAULT_HOOKS, FIT_PHASE_INDEX, PHASE_WEIGHTS, boothCall, boothSkill, boothValue, cardMinutes,
   clamp, damageControlled, dilemmaMult, pairGrade, pairKey, qbasePair, showMinutes, starsDisplay,
   starsFrom, tick, withTastes, type BoundedGrade, type Card, type MatchContext, type MatchOutcome,
@@ -233,21 +234,48 @@ export function classify(g: Triple, tolerance: number): Profile {
   return nearest;
 }
 
+// Backlog 140 in its published order. In particular a giant matching the idol cutoffs
+// occupies only one slot. Use the backlog's 40–60 band for the all-rounder.
+export function dealtType([r, t, l]: Triple, pounds: number): Profile {
+  if (pounds >= 250 && r <= 40 && l >= 70) return 'giant';
+  if (r >= 60 && t >= 60 && l <= 45) return 'worker';
+  if (r >= 65 && t <= 45 && l <= 45) return 'technician';
+  if (t >= 65 && r <= 40) return 'talker';
+  if (l >= 65 && r <= 45 && t <= 50) return 'idol';
+  return [r, t, l].every(v => v >= 40 && v <= 60) ? 'all' : 'none';
+}
+
+const md = (...fields: (string | number)[]) => '| ' + fields.join(' | ') + ' |';
+const roles = [...Object.keys(types), 'none'] as Profile[];
 function survey() {
   const pools = Array.from({ length: 200 }, (_, i) => {
     const pool = generateDraftPool(runIdentity(1 + i, c), c);
-    return pool.candidates.map(p => grades(pool.wrestlers[p.id]!));
-  });
-  const roles = Object.keys(types) as (keyof typeof types)[];
-  return [15, 20, 25].map(tolerance => {
-    const groups = pools.map(pool => pool.map(g => classify(g, tolerance)));
-    const counts = [...roles, 'none' as const].map(role => {
-      const n = groups.map(g => g.filter(r => r === role).length);
-      return { role, total: n.reduce((a, b) => a + b, 0), pools: n.filter(v => v > 0).length };
+    return pool.candidates.map(({ id }) => {
+      const x = pool.wrestlers[id]!, g = grades(x);
+      const pounds = billedWeight(i + 1, pool.characters.find(ch => ch.id === id)!, x.attraction?.kind === 'giant');
+      return { g, pounds };
     });
-    return { tolerance, candidates: groups.flat().length, counts,
-      complete: groups.filter(g => roles.every(r => g.includes(r))).length };
   });
+  const panel = (tolerance?: number) => {
+    const groups = pools.map(pool => pool.map(({ g, pounds }) =>
+      tolerance ? classify(g, tolerance) : dealtType(g, pounds)));
+    const counts = roles.map(role => {
+      const n = groups.map(group => group.filter(r => r === role).length);
+      return { total: n.reduce((a, b) => a + b, 0), pools: n.filter(v => v > 0).length };
+    });
+    const complete = groups.filter(g => roles.every(r => r === 'none' || g.includes(r))).length;
+    return { counts, complete };
+  };
+  const panels = [panel(), panel(15), panel(20), panel(25)];
+  return [
+    md('Type', 'Backlog 140', 'Within 15', 'Within 20', 'Within 25'),
+    md('---', '---:', '---:', '---:', '---:'),
+    ...roles.map((r, i) => md(r, ...panels.map(p => {
+      const row = p.counts[i]!;
+      return row.total + ' / ' + row.pools;
+    }))),
+    md('Pools with all six', ...panels.map(p => p.complete)),
+  ].join('\n');
 }
 
 export function play(w: World, team: Team, s: number, trial = false, weeks = 104, arm: Arm = 'original') {
@@ -346,6 +374,66 @@ function compare(rows: Result[], control: Result[]) {
     marginPct: 100 * meanAndMargin(paired).margin95 / b.gate, sp: a.sp - b.sp, folds: a.folds };
 }
 
+type Cash = Pick<Result, 'seed' | 'profit'>;
+export function pairedProfit(a: Cash[], b: Cash[]) {
+  if (a.length !== 60 || b.length !== 60) throw Error('Need all sixty territories');
+  return meanAndMargin(a.map((r, i) => {
+    if (r.seed !== i + 1 || r.seed !== b[i]!.seed) throw Error('Unmatched territory');
+    return r.profit - b[i]!.profit;
+  }));
+}
+
+const money = (n: number) => (n < 0 ? '−$' : '$') + Math.round(Math.abs(n)).toLocaleString('en-US');
+const difference = (a: Cash[], b: Cash[]) => {
+  const d = pairedProfit(a, b);
+  return (d.mean > 0 ? '+' : '') + money(d.mean) + ' ± ' + money(d.margin95);
+};
+const names = { workers: 'Workers', talkers: 'Talkers', looks: 'Giants and idols', stars: 'Two stars', mix: 'Mixed' };
+
+function followTables(rows: Result[]) {
+  const group = (team: Roster, arm: Arm) => rows.filter(r => r.team === team && r.arm === arm);
+  const tables: string[] = [];
+  for (const arm of ['original', 'aware', 'wide', 'tickets', 'short'] as const) {
+    const field = rosters.map(t => group(t, arm));
+    const stats = field.map(describe);
+    const leaders = field[0]!.map((_, i) => {
+      const best = Math.max(...field.map(t => t[i]!.profit));
+      return field.filter(t => t[i]!.profit === best);
+    });
+    const rank = field.map((_, i) => i).sort((a, b) => stats[b]!.profit.mean - stats[a]!.profit.mean);
+    const first = rank[0]!, second = rank[1]!;
+    tables.push(md('Draft · ' + arm, 'Wins', 'Profit', 'Change', 'vs best other', 'Stars', 'Heat', 'Folds'),
+      md('---', '---:', '---:', '---:', '---:', '---:', '---:', '---:'));
+    rosters.forEach((team, i) => {
+      const groupRows = field[i]!, st = stats[i]!;
+      const wins = leaders.filter(ts => ts.length === 1 && ts[0] === groupRows).length;
+      const ties = leaders.filter(ts => ts.length > 1 && ts.includes(groupRows)).length;
+      const ref = group(team, arm === 'aware' ? 'original' : 'aware');
+      tables.push(md(names[team], ties ? wins + ' (+' + ties + ' tied)' : wins, money(st.profit.mean),
+        arm === 'original' ? '—' : difference(groupRows, ref), difference(groupRows, field[i === first ? second : first]!),
+        st.stars.toFixed(3), st.heat.toFixed(3), st.folds));
+    });
+    tables.push('');
+  }
+  tables.push(md('Draft', 'First / second', 'First profit', 'Second profit', 'Difference', 'First wins', 'Applied', 'Folds'),
+    md('---', '---', '---:', '---:', '---:', '---:', '---:', '---:'));
+  const used = (rs: Result[]) => {
+    const n = (k: 'applied' | 'cards') => rs.reduce((a, r) => a + r.blocks[0]![k], 0);
+    return n('applied') + '/' + n('cards');
+  };
+  for (const team of rosters) {
+    const a = group(team, 'first'), b = group(team, 'second');
+    const left = describe(a), right = describe(b);
+    const diff = difference(a, b);
+    const wins = a.filter((r, i) => r.profit > b[i]!.profit).length;
+    const ties = a.filter((r, i) => r.profit === b[i]!.profit).length;
+    const plan = season[team];
+    tables.push(md(names[team], plan[1] + ' / ' + plan[2], money(left.profit.mean), money(right.profit.mean),
+      diff, ties ? wins + ' (+' + ties + ' tied)' : wins, used(a) + ' · ' + used(b), left.folds + ' / ' + right.folds));
+  }
+  return tables.join('\n');
+}
+
 function cards(rows: Result[]) {
   // Charge each scheduled arm for eight weeks. A folded promotion has zero further cash flow.
   const schedules = rows.map(r => plans(r.seed));
@@ -402,6 +490,11 @@ function runSeed(seed: number, pilot: boolean, followup: boolean) {
   return { rows, prices: pilot ? [] : costs(w) };
 }
 async function main() {
+  if (process.argv[2] === '--pools') return console.log(survey());
+  if (process.argv[2] === '--tables') {
+    const data = JSON.parse(readFileSync(0, 'utf8')) as { rows: Result[] };
+    return console.log(followTables(data.rows));
+  }
   if (process.send) {
     const lo = Number(process.argv[2]), stride = Number(process.argv[3]), first = Number(process.argv[4]);
     if (first === 101) for (const s of strengths) scales[s] = [1, 1, 1];
@@ -426,6 +519,7 @@ async function main() {
   })));
   if (rows.length !== (followup ? rosters.length * arms.length : first === 101 ? 4 : 23) * 60) throw Error('Missing rows');
   rows.sort((a, b) => a.seed - b.seed);
-  console.log(JSON.stringify({ summary: followup ? { pools: survey() } : summary(rows, prices), rows }));
+  if (followup) return console.log(JSON.stringify({ rows }));
+  console.log(JSON.stringify({ summary: summary(rows, prices), rows }));
 }
 if (process.argv[1] === file) void main();
