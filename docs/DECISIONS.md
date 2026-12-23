@@ -6011,6 +6011,13 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 
 *Checks.* Existing offline-build and finish-plan tests and browser checks 188, 227, 409, 505, 560 and 565. Q37 records the pixel comparisons at two widths, old saves, startup and Continue readings and fallback checks. No change to the browser suite.
 
+**I435 (2026-12-23). Split the page file, part 2 (Version 302, Q38).** Page only. No change to words, controls, saves or rules.
+
+- Move the shared formatters to screens/formatters.ts. Put booking a feud and opening a plan in screens/feud-actions.ts. One typed object connects these actions to the live page, which still holds the draft, focus and pending question.
+- Stop after the second move. The disk page grew by 560 bytes. Moving the Feuds table too would exceed the 2 KB allowance. Keep its rendering in main.ts for now.
+
+*Checks.* The browser suite is unchanged. Checks 39 and 160 cover pinning a plan from either screen, booking and reopening a feud, and dropping it. Q38 compares the rendered Feuds pixels at 390 and 1280 px.
+
 **I431 (2026-12-23). Play ahead in WebKit (Version 298).** Q31. Browser checks only. No game or save changes.
 
 - Open Delegate when the requested control belongs to the closed menu. WebKit can give a position to the hidden Play ahead summary. Using that position to decide that the menu was open sent the click to the bar beneath it. A player who opened Delegate could use the existing controls.
