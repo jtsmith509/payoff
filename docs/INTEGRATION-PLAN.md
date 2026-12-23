@@ -154,7 +154,11 @@ The release owner edits this table. Everyone else reads it.
 | [Q45 · Close the small gaps that are left](queue/Q45-small-gaps.md) (BACKLOG 55) | 311 | I444 | 1140–1149 |
 | [Q48 · A street for every town](queue/Q48-five-streets.md) (BACKLOG 111) | 312 | I445 | 1150–1159 |
 | [A plan's finish that can always run](queue/reports/play-299.md) (BACKLOG 152) · **shipped** | 313 | I446 | 1160–1169 |
-| Next free | 314 | I447 | 1170 onward |
+| [Q52 · A payoff stays on its date](queue/Q52-payoff-stays-on-its-date.md) (BACKLOG 153) | 314 | I447 | 1170–1179 |
+| [Q53 · A memo from the bookkeeper](queue/Q53-bookkeepers-memo.md) (BACKLOG 53) | 315 | I448 | 1180–1189 |
+| [Q54 · Then and now, for towns and wrestlers](queue/Q54-then-and-now.md) (BACKLOG 138) | 316 | I449 | 1190–1199 |
+| [Q59 · The last of the old art](queue/Q59-last-of-the-old-art.md) (BACKLOG 124) | 317 | I450 | 1200–1209 |
+| Next free | 318 | I451 | 1210 onward |
 
 ## Shared files
 

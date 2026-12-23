@@ -1,11 +1,13 @@
-/** Q34. pnpm exec tsx packages/cli/src/stop-the-trick.ts > study.json */
+/** Q34. pnpm exec tsx packages/cli/src/stop-the-trick.ts > study.json
+ * Q49. Add --curves <checkpoint.jsonl> to run or resume the follow-up. */
+import { appendFileSync, existsSync, readFileSync, truncateSync } from 'node:fs';
 import { fork } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { loadPinnedConstants } from '@payoff/constants';
 import {
   DEFAULT_HOOKS as booker, DecisionRejected, DRAW_MIN_MINUTES, REPEAT_CAP,
-  cardMinutes, loopReset, isEventBudgetWeek, loopStreak, pairKey, showMinutes, tick,
+  cardMinutes, loopReset, isEventBudgetWeek, loopStreak, pairKey, showMinutes, starsDisplay, tick,
   type Card, type Cents, type MatchBooking, type SimHooks, type WeekCards, type World,
 } from '@payoff/engine';
 import { habits, opening, relative } from './one-trick';
@@ -189,7 +191,14 @@ interface Row {
   clean: number; dirty: number; dq: number; draw: number; nc: number; triggers: number;
 }
 
-export function study(start: World, player: Player, rules: Rules, weeks = 156, firstYear?: (row: Row) => void): Row {
+interface Experiment {
+  book?: SimHooks['bookCards'];
+  matches: SimHooks['resolveMatch'];
+  attendance: SimHooks['attendance'];
+  close: (result: ReturnType<typeof tick>) => World;
+}
+
+export function study(start: World, player: Player, rules: Rules, weeks = 156, firstYear?: (row: Row) => void, trial?: Experiment): Row {
   const set = new Set<Habit>(player === 'booker' || player === 'sensible' ? [] : [player]);
   const counts = { clean: 0, dirty: 0, dq: 0, draw: 0, nc: 0 };
   const mains = new Map<string, boolean>(), escapes = new Map<string, boolean>();
@@ -200,12 +209,13 @@ export function study(start: World, player: Player, rules: Rules, weeks = 156, f
   const hooks: SimHooks = {
     ...booker,
     ownerDecisions: office(set),
-    bookCards: player === 'sensible' ? sensible() : set.size ? booking(set, { blocked: 0, promos: 0 }) : booker.bookCards,
+    bookCards: trial?.book ?? (player === 'sensible' ? sensible() : set.size ? booking(set, { blocked: 0, promos: 0 }) : booker.bookCards),
     recoveryDecision(x) {
       const answer = booker.recoveryDecision(x);
       return set.has('noRelease') && answer.fire ? { ...answer, fire: false } : answer;
     },
     attendance(x) {
+      if (trial) return trial.attendance(x);
       // Apply demand before noise and the capacity cap. A legal advertised
       // blowoff has already met the engine's build requirement.
       const cut = mains.get(x.town.id) ? rules.tickets ?? 0 : 0;
@@ -215,12 +225,13 @@ export function study(start: World, player: Player, rules: Rules, weeks = 156, f
       return booker.attendance({ ...x, crowdLift: (1 + (x.crowdLift ?? 0)) * (1 - cut) * (1 + lift) - 1 });
     },
     resolveMatch(x) {
-      const out = booker.resolveMatch(x);
+      const out = trial ? trial.matches(x) : booker.resolveMatch(x);
       if (out.starsRaw === null) return out;
       const draw = out.finish === 'draw', escape = out.finish === 'dirty' || out.finish === 'dq';
       counts[out.finish === 'no_contest' ? 'nc' : out.finish]++;
       stars += out.starsRaw;
       bouts++;
+      if (trial) return out; // The follow-up tracks its own history.
       if (x.indexFromOpener === x.matchCount - 1) mains.set(x.town.id, draw);
       const pair = key(x.match.wrestlers), local = x.town.id + '/' + pair;
       const record = pairs.get(pair) ?? { draw: 0, escape: 0, n: 0, stars: 0, drawn: 0, last: false, end: false };
@@ -243,8 +254,9 @@ export function study(start: World, player: Player, rules: Rules, weeks = 156, f
     if (w.week === 52 && firstYear) firstYear(snapshot());
     pairs.clear();
     const result = tick(w, { constants: c, hooks });
-    w = result.world;
+    w = trial ? trial.close(result) : result.world;
     for (const n of result.summary.nights) gate += n.gate;
+    if (trial) continue;
     for (const [pair, p] of pairs) lastDraw.set(pair, p.last);
     if (!(rules.cap || rules.spend || rules.fade || rules.escape !== undefined)) continue;
     const updates = new Map<string, number>();
@@ -368,4 +380,274 @@ async function run() {
   console.log(JSON.stringify({ seconds: (Date.now() - started) / 1000, half, combined, rows,
     sensible: describe(read('sensible', combined), read('sensible', {})), booker: describe(read('booker', combined), read('booker', {})) }));
 }
-if (process.argv[1] === file) void run();
+
+// Q49. Keep the earlier study's CLI and published rows intact. Only the
+// main-event experiments use these policies. All four rules are opt-in.
+type Call = 'draw' | 'dq';
+type Policy = { kind: Call; share: number } | { kind: 'end'; age: number } | { kind: 'policy'; name: Player };
+interface Changes { town?: number; build?: number; fade?: number; legacy?: number }
+
+export const dueFinish = (n: number, pct: number) =>
+  Math.round(n * pct / 100) > Math.round((n - 1) * pct / 100);
+
+export function townCost(history: string[], finish: string, cost: number) {
+  return finish === 'draw' || finish === 'dq' ? cost * history.slice(-4).filter(x => x === finish).length : 0;
+}
+
+function mainBooking(policy: Policy, stats: { eligible: number; forced: number }): SimHooks['bookCards'] | undefined {
+  if (policy.kind === 'policy') return undefined;
+  if (policy.kind === 'end') {
+    // Alter the advice only. The engine still enforces the real meetings,
+    // big-show dates, availability and four-week minimum.
+    return x => booker.bookCards({ ...x, constants: { ...x.constants, BLOWOFF_MIN_WEEKS: policy.age,
+      MAX_RUN: Math.max(c.MAX_RUN, policy.age + 6), TENTPOLE_SAVED_FEUDS: 0 } });
+  }
+  return x => {
+    let cards = booker.bookCards(x);
+    for (const side of ['loop', 'big'] as const) {
+      const card = cards[side], m = card?.matches.at(-1);
+      if (!card || !m || (policy.kind === 'draw' && m.blowoff)) continue;
+      const finish = policy.kind;
+      const changed: MatchBooking = { ...m, finish, minutes: finish === 'draw' ? Math.max(DRAW_MIN_MINUTES, m.minutes) : m.minutes,
+        ...(m.falls ? { falls: finish === 'draw' ? '1-1' : '2-1' } : {}) };
+      const proposed = { ...cards, [side]: { ...card, matches: [...card.matches.slice(0, -1), changed] } };
+      try { x.check!(proposed); }
+      catch (e) { if (e instanceof DecisionRejected) continue; throw e; }
+      if (dueFinish(++stats.eligible, policy.share)) { cards = proposed; stats.forced++; }
+    }
+    return cards;
+  };
+}
+
+export function curve(start: World, policy: Policy, rules: Changes, weeks: number) {
+  const metrics = { eligible: 0, forced: 0, mains: 0, mainDraw: 0, mainDq: 0, settled: 0, ageSum: 0 };
+  // A road card runs in several towns. Each house remembers its result,
+  // but a week of that booking counts only once against future buildup.
+  const memories = new Map<string, string[]>(), nextHouse = new Map<string, number>();
+  const won = new Map<string, number>(), bank = new Map<string, number>(), warm = new Set<string>();
+  const headliners = new Set<string>(), endings = new Map<string, string>(), unresolved = new Set<string>();
+  const recent: number[] = [], used = new Set<string>();
+  let before = start;
+  const trial: Experiment = {
+    book: mainBooking(policy, metrics),
+    attendance(x) {
+      const cut = nextHouse.get(x.town.id) ?? 0;
+      nextHouse.delete(x.town.id);
+      return booker.attendance(cut ? { ...x, crowdLift: (1 + (x.crowdLift ?? 0)) * (1 - cut) - 1 } : x);
+    },
+    matches(x) {
+      const out = booker.resolveMatch(x), f = out.finish;
+      if (f === 'clean' && out.winnerId) {
+        won.set(out.winnerId, before.week + 1);
+        if (x.match.blowoff) endings.set(key(x.match.wrestlers), out.winnerId);
+      }
+      if (x.indexFromOpener !== x.matchCount - 1) return out;
+      metrics.mains++;
+      metrics.mainDraw += Number(f === 'draw');
+      metrics.mainDq += Number(f === 'dq');
+      for (const id of x.match.wrestlers) headliners.add(id);
+      if (f === 'draw' || f === 'dq') {
+        unresolved.add(key(x.match.wrestlers));
+        used.add(x.match.id); // one call, even when it ran on five road nights
+      }
+      if (!rules.town) return out;
+      const id = x.town.id, history = memories.get(id) ?? [];
+      const cut = townCost(history, f, rules.town);
+      memories.set(id, [...history.slice(-3), f]);
+      if (!cut || out.starsRaw === null) return out;
+      nextHouse.set(id, cut);
+      const starsRaw = out.starsRaw * (1 - 1.5 * cut);
+      return { ...out, starsRaw, starsDisplay: starsDisplay(starsRaw) };
+    },
+    close(result) {
+      const now = result.world;
+      const old = new Map(before.relationships.map(r => [r.key, r]));
+      const awards = new Map<string, number>();
+      // Carry only the adjusted exponent into the next tick. No second
+      // pass through the current week or change to a settled program.
+      const charge = Math.min(1, (rules.build ?? 0) * recent.reduce((a, b) => a + b, 0));
+      const relationships = now.relationships.map(r => {
+        const prev = old.get(r.key);
+        if (!r.heat) return r;
+        const age = prev?.program?.weeks ?? 0;
+        const payoff = r.feudEnd?.reason === 'blowoff' && r.feudEnd.week === now.week;
+        if (payoff) {
+          metrics.settled++;
+          metrics.ageSum += age;
+          const winner = endings.get(r.key);
+          if (winner && rules.legacy && age >= c.BLOWOFF_MIN_WEEKS && age <= c.MAX_RUN) {
+            awards.set(winner, (awards.get(winner) ?? 0) + rules.legacy);
+          }
+          return r;
+        }
+        let exponent = r.heat.exponent;
+        if (charge && unresolved.has(r.key)) exponent -= charge * Math.max(0, exponent - (prev?.heat?.exponent ?? 0));
+        if (rules.legacy && r.program && !prev?.program && (warm.has(r.a) || warm.has(r.b))) {
+          exponent = Math.min(c.HEAT_E_MAX, exponent + rules.legacy / 40);
+          warm.delete(r.a);
+          warm.delete(r.b);
+        }
+        return exponent === r.heat.exponent ? r : { ...r, heat: { ...r.heat, exponent } };
+      });
+      if (rules.legacy) for (const [pair, id] of endings) {
+        const r = old.get(pair);
+        if (r?.program && awards.has(id) && r.program.weeks >= c.BLOWOFF_MIN_WEEKS && r.program.weeks <= c.MAX_RUN) {
+          warm.add(r.a);
+          warm.add(r.b);
+        }
+      }
+      const wrestlers = { ...now.wrestlers };
+      for (const id of now.promotion!.roster) {
+        const w = wrestlers[id]!;
+        const bonus = awards.get(id) ?? 0;
+        const protectedSP = bank.get(id) ?? 0;
+        const fade = rules.fade && headliners.has(id) && now.week - (won.get(id) ?? 0) >= 8 ? rules.fade : 0;
+        if (bonus || protectedSP || fade) {
+          // The normal walk-v1 decay already ran. Refund the decay on awards only.
+          const power = (1 - fade) * w.starPower + bonus + protectedSP * c.WALK_DECAY;
+          wrestlers[id] = { ...w, starPower: power };
+          bank.set(id, bonus + protectedSP);
+        }
+      }
+      recent.push(used.size);
+      if (recent.length > 4) recent.shift();
+      used.clear();
+      unresolved.clear();
+      endings.clear();
+      headliners.clear();
+      before = { ...now, relationships, wrestlers };
+      return before;
+    },
+  };
+  const row = study(start, policy.kind === 'policy' ? policy.name : 'booker', {}, weeks, undefined, trial);
+  return { ...row, ...metrics };
+}
+
+type Reading = ReturnType<typeof curve>;
+export function curveTable(rows: Reading[], refs: Reading[]) {
+  if (!rows.length || rows.length !== refs.length || rows.some((r, i) => r.seed !== refs[i]!.seed)) {
+    throw Error('missing or mismatched territory');
+  }
+  const totals = (field: keyof Omit<Reading, 'fold'>) => rows.reduce((n, r) => n + r[field], 0);
+  return { ...describe(rows, refs), drawPct: 100 * totals('mainDraw') / totals('mains'),
+    dqPct: 100 * totals('mainDq') / totals('mains'), eligible: totals('eligible'), forced: totals('forced'),
+    payoffs: totals('settled') / rows.length, age: totals('settled') ? totals('ageSum') / totals('settled') : null };
+}
+
+type Job = [number, Policy, Changes, number];
+type Entry = [string, Reading];
+const idOf = (job: Job) => JSON.stringify(job);
+
+// Each complete line is one career. A kill in the middle of the last
+// write must neither lose the previous careers nor spoil the next append.
+export function checkpoint(path: string) {
+  const data = new Map<string, Reading>();
+  if (existsSync(path)) {
+    const lines = readFileSync(path, 'utf8').split('\n');
+    const tail = lines.pop();
+    for (const line of lines) {
+      const [id, row] = JSON.parse(line) as Entry;
+      if (!id || !Number.isFinite(row?.profit) || row.seed !== JSON.parse(id)[0]) throw Error('wrong checkpoint');
+      data.set(id, row);
+    }
+    if (tail) {
+      if (!data.size && !tail.startsWith('["[')) throw Error('use a fresh checkpoint path');
+      // A valid prefix can be read back after another interrupted restart.
+      const length = Buffer.byteLength(lines.join('\n')) + Number(lines.length > 0);
+      truncateSync(path, length);
+    }
+  }
+  return { data, save(entry: Entry) {
+    appendFileSync(path, JSON.stringify(entry) + '\n');
+    data.set(...entry);
+  } };
+}
+
+function curveWorker() {
+  process.once('message', (jobs: Job[]) => {
+    let start: World | undefined;
+    for (const job of jobs) {
+      const [seed, policy, rule, weeks] = job;
+      if (start?.identity.seed !== seed) start = opening(seed);
+      process.send!([idOf(job), curve(start, policy, rule, weeks)]);
+    }
+  });
+}
+
+const role = (name: Player): Policy => ({ kind: 'policy', name });
+const ordinary = role('booker'), monthly = role('sensible'), never = role('keep');
+const drawAll: Policy = { kind: 'draw', share: 100 }, dqAll: Policy = { kind: 'dq', share: 100 };
+const endsOnly = [ordinary, monthly, drawAll, dqAll, never];
+const full: Policy[] = [...endsOnly, ...(['draw', 'dq'] as const).flatMap(kind =>
+  [10, 20, 35, 50].map(share => ({ kind, share }))), ...[4, 6, 8, 12, 16].map(age => ({ kind: 'end' as const, age }))];
+
+async function runCurves(path: string, limit = workers) {
+  if (!Number.isInteger(limit) || limit < 1) throw Error('worker limit must be a positive integer');
+  const width = Math.min(workers, limit);
+  if (!path) throw Error('supply the path to a dedicated Q49 checkpoint file');
+  const started = Date.now(), seconds = () => (Date.now() - started) / 1000;
+  const cache = checkpoint(path);
+  const rows = (policy: Policy, rules: Changes, pilot = false, weeks = 156) =>
+    Array.from({ length: pilot ? 20 : territoryCount }, (_, i) =>
+      cache.data.get(idOf([(pilot ? 181 : seed0) + i, policy, rules, weeks]))!);
+  async function batch(stage: string, changes: Changes[], policies: Policy[], pilot = false, weeks = 156) {
+    const jobs: Job[] = [];
+    for (let i = 0; i < (pilot ? 20 : territoryCount); i++) for (const rule of changes) for (const p of policies) {
+      const job: Job = [(pilot ? 181 : seed0) + i, p, rule, weeks];
+      if (!cache.data.has(idOf(job))) jobs.push(job);
+    }
+    console.error(stage, jobs.length, 'left at', seconds(), 's');
+    let done = 0;
+    await Promise.all(Array.from({ length: Math.min(width, jobs.length) }, (_, i) =>
+      new Promise<void>((resolve, reject) => {
+        const child = fork(file, ['--curve-worker']);
+        child.on('error', reject);
+        child.on('message', (entry: Entry) => {
+          cache.save(entry);
+          if (++done % 40 === 0 || done === jobs.length) console.error(stage, done, '/', jobs.length, seconds(), 's');
+        });
+        child.on('close', code => code === 0 ? resolve() : reject(Error('worker exit ' + code)));
+        child.send(jobs.filter((_, j) => j % width === i));
+      })));
+    if (jobs.some(job => !cache.data.has(idOf(job)))) throw Error('missing pair');
+  }
+
+  // No held-out result enters selection. One point per excess win and
+  // one per percentage point lost by the monthly player beyond 3%.
+  const strengths: Changes[][] = [[{ town: 0.01 }, { town: 0.02 }], [{ build: 0.15 }, { build: 0.3 }],
+    [{ fade: 0.005 }, { fade: 0.01 }], [{ legacy: 10 }, { legacy: 20 }]];
+  const score = (r: Changes) => {
+    const test = (p: Policy) => rows(p, r, true);
+    const wins = [drawAll, dqAll, never].map(p => describe(test(p), test(ordinary)).wins);
+    const base = rows(monthly, {}, true);
+    const change = 100 * describe(test(monthly), base).gap / avg(base.map(x => x.profit));
+    const loss = wins.reduce((sum, n) => sum + Math.max(0, n - 12), 0) + Math.max(0, -3 - change);
+    return { r, wins, change, loss };
+  };
+  const choose = (group: Changes[]) => group.map(score).sort((a, b) => a.loss - b.loss || avg(a.wins) - avg(b.wins))[0]!.r;
+  await batch('pilot', [{}, ...strengths.flat()], endsOnly, true);
+  const singles = strengths.map(choose);
+  const pairs = singles.flatMap((r, i) => singles.slice(i + 1).map(s => ({ ...r, ...s })));
+  await batch('pairs', pairs, endsOnly, true);
+  const pair = choose(pairs);
+  console.error('Chosen', singles, pair);
+  await batch('curves', [{}, pair], full);
+  await batch('singles', singles, endsOnly);
+  const guards = [ordinary, monthly, ...habits.filter(h => h !== 'draw' && h !== 'dq' && h !== 'keep').map(role)];
+  await batch('one year', [{}, pair], guards, false, 52);
+
+  const table = (rules: Changes, policies: Policy[], weeks = 156) => policies.map(p => {
+    const sample = rows(p, rules, false, weeks), base = rows(p, {}, false, weeks);
+    return { p, ...curveTable(sample, rows(ordinary, rules, false, weeks)),
+      ...(base.every(Boolean) ? { vsToday: describe(sample, base) } : {}) };
+  });
+  console.log(JSON.stringify({ seconds: seconds(), pilot: [{}, ...strengths.flat(), ...pairs].map(score), pair,
+    today: table({}, full), combined: table(pair, full), singles: singles.map(r => ({ r, results: table(r, endsOnly) })),
+    year: table({}, guards, 52), yearCombined: table(pair, guards, 52) }));
+}
+
+if (process.argv[1] === file) {
+  if (process.argv[2] === '--curves') void runCurves(process.argv[3]!, process.argv[4] ? Number(process.argv[4]) : undefined);
+  else if (process.argv[2] === '--curve-worker') curveWorker();
+  else void run();
+}

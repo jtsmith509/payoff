@@ -1305,6 +1305,8 @@ Where each feature stands at Version 268:
 
 **Five halls and the big night** (Version 288, I421). [Q14](../design/five-halls/README.md) replaced the five flat hall views, both seasons of New Game’s small hall, the harbor studies and the marquee close-up. Home’s big show uses an inked arena with an empty ring. The two little wrestlers are gone from the fallback too. The small venue icons on results come after the results page is redesigned (130).
 
+[Q59](queue/Q59-last-of-the-old-art.md) makes the list and replaces the worst eight.
+
 The opening, match, title and New Game notes above remain for review. List every picture the game shows with its style (painted, inked, or earlier flat art) and mark which need replacing under D238. Count the road and its December variant as painted. See 92, 101, 110, 112 and 113.
 
 ### 126. Heads that match the bodies in the match pictures (raised 2026-12-22)
@@ -1482,9 +1484,9 @@ The owner, on the Card tab after both cards are approved: "I'm not sure what we 
 
 ### 138. Then and now, on more pages (raised 2026-12-23)
 
-**Status:** partly built. Version 310 (I443) aligns the numeric averages and changes to one decimal on every roster comparison.
+**Status:** partly built. Version 310 (I443) aligns the numeric averages and changes to one decimal on every roster comparison. [Q54](queue/Q54-then-and-now.md) takes the first two rows below, towns and wrestlers. [Q59](queue/Q59-last-of-the-old-art.md) replaces the masked face (101).
 
-**Open:** The additional comparisons below remain design suggestions. Track the masked free agent under 101.
+**Open:** The other comparisons below remain design suggestions.
 
 The owner, on the roster's averages (Opening, Current, Change): "This Opening and Current comparison is great, and I'd like to find ways to incorporate the ideas elsewhere as appropriate."
 
@@ -1552,7 +1554,7 @@ The owner, on the roster's averages (Opening, Current, Change): "This Opening an
 
 ### 140. Ring, Talk and Look, and clear types of wrestler (raised 2026-12-23)
 
-**Status:** raised and measured twice. [Q35](RING-TALK-LOOK-REPORT.md) tried the owner's version: workers won 25 of 60 territories, mixed rosters 16, talkers 12, two stars 6, and giants and idols 1. [Q47](queue/Q47-types-that-win.md) asks if the last group trails because the booker still ranks pairs the old way. The design comes next, for the owner to approve.
+**Status:** raised and measured twice. [Q35](RING-TALK-LOOK-REPORT.md) tried the owner's version: workers won 25 of 60 territories, mixed rosters 16, talkers 12, two stars 6, and giants and idols 1. [Q47](RING-TALK-LOOK-REPORT.md#q47--can-the-booker-make-giants-and-idols-win) gave the booker the new way of ranking pairs and that alone changed nothing (3 wins of 60). Counting Look at the gate gave giants and idols 12 and cut the workers’ lead from $34,996 to $5,806. None of 200 real drafts held all six types. [Q57](queue/Q57-six-types.md) tries a more varied draft. The design comes next, for the owner to approve.
 
 **How the owner thinks about them**
 - Ring mainly drives the match (star rating). Talk drives heat (letter grade). Look can enhance both: "a high Ring score with a good Look will also put on matches with better heat".
@@ -1734,7 +1736,7 @@ In WebKit, the engine behind Safari and every iPhone browser, **Play ahead** in 
 
 ### 148. One trick beats the booker (raised 2026-12-23, from Q28)
 
-**Status:** open. [Q34](STOP-THE-TRICK-REPORT.md) tried three small rules in 60 new territories, and none stopped it: draws still won 47 to 53, disqualifications 53 or 54, and never settling 49 to 54. Today's rules stay for now. [Q49](queue/Q49-where-a-trick-stops-paying.md) finds how often each trick should pay and tries rules about a run of the same finish. The owner then chooses.
+**Status:** open. [Q34](STOP-THE-TRICK-REPORT.md) tried three small rules in 60 new territories, and none stopped it: draws still won 47 to 53, disqualifications 53 or 54, and never settling 49 to 54. Today's rules stay for now. [Q49](STOP-THE-TRICK-REPORT.md#part-two--where-does-a-trick-stop-paying) tried rules about a run of the same finish. The best pair cut what draws add from $47,045 to $17,543 and disqualifications from $27,536 to $9,834. Never settling still won 45 of 47 and kept $69,659, so today’s rules stay. [Q58](queue/Q58-what-settling-costs.md) asks the other question: what does a player lose by settling? The owner then chooses.
 
 [Q28](ONE-TRICK-REPORT.md) had the computer follow one rule blindly for three years in 60 territories. Three rules beat the booker nearly every time:
 
@@ -1801,6 +1803,23 @@ In [the playtest](queue/reports/play-299.md), a feud plan called for a disqualif
 - **The other one-click fixes had the same gap.** "Make it the blowoff" and "Give them the clean win" could leave a two-out-of-three-falls match with a drawn score. Swapping a feud into the main event left each match's rule behind. All of them now leave a card that can run.
 
 **Left alone:** a plan's week doesn't stop the booker from ending the feud early. The call offers "Keep it going", and the plan warns.
+
+### 153. The plan said December, the card said November (raised 2026-12-23, from the Version 313 playtest)
+
+**Status:** queued as [Q52](queue/Q52-payoff-stays-on-its-date.md).
+
+[The playtest](queue/reports/play-313.md) finished three careers on Version 313. The planned disqualification now runs (152). Two High problems came up twice each:
+
+- **Book it as scripted** said the December plan was on track, then put the end of the feud on the November card. The warning at approval asked for the winner and finish already chosen. **Keep it going** cleared it.
+- After Channel 6 ended in September, Load Game said "Classic finished".
+
+It also found stretches of three to five weeks with little to decide: 13–16 and 26–29 in Promotion Mode, 48–50 in Road to December, 31–33 and 35–37 on Channel 6. The TV offers (133) should help the last. See 123 for the rest.
+
+### 154. How long a week takes (raised 2026-12-23)
+
+**Status:** queued as a study, [Q56](queue/Q56-where-a-week-goes.md).
+
+The living market adds 16 to 19% to a week, just over its limit, and the TV offers and the share of the gate come next. Before trimming rules, find out if the same results can be worked out faster.
 
 ## Long term
 
@@ -2186,7 +2205,7 @@ Five slices: feud premises (Cut Him Down to Size, Last Word, The Old Guard); TV 
 
 **Status:** partly built — slice 1 (the check and the envelope, I248) is built; slices 2–5 remain · D179, `docs/PAPER-PLAN.md`
 
-One wrestling night from both sides of the curtain: the payoff check and pay envelope, the office's memo, the booker's marked-up card, a ticket for every town, feud clippings in the scrapbook. Planned in `docs/PAPER-PLAN.md`. Slice 1 (the check and the envelope) is built (I248); slice 2 (the bookkeeper's memo, only when a rule fires) is next, after a harness counts how often each rule fires over a season.
+One wrestling night from both sides of the curtain: the payoff check and pay envelope, the office's memo, the booker's marked-up card, a ticket for every town, feud clippings in the scrapbook. Planned in `docs/PAPER-PLAN.md`. Slice 1 (the check and the envelope) is built (I248); slice 2 (the bookkeeper's memo, only when a rule fires) is next. [Q46](MEMO-REPORT.md) counted: a gate short of payoffs and rent first, then a hall under a third full after two poor visits, gives 15.6 memos a year. [Q53](queue/Q53-bookkeepers-memo.md) builds it.
 
 ### 64. Signature moves (raised 2026-12-06, D196)
 
