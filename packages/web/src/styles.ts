@@ -2,6 +2,7 @@
  * The booking philosophy in words (D158, docs/STYLE-PLAN.md step 3): what each choice is called, what it does in one
  * line, and what the promotion's paper says about it. Pure: no DOM or storage.
  */
+import { thisWeek } from './ideas';
 import { letterBand, smartFactor, type FeatureStyle, type FinishType, type RosterStyle, type StyleChoice, type TownTaste } from '@payoff/engine';
 
 export interface StyleWords {
@@ -101,13 +102,21 @@ export interface TasteNight {
  * character's voice): a mark-leaning town will wait, a smart one wants a decision. Short enough to join several towns in
  * one note. Null for an ordinary crowd or a clean card. Normal says it only once the town is read (`crowdHeard`).
  */
-export function crowdSay(town: string, smart: number | undefined, finishes: readonly FinishType[]): string | null {
+type House = { attendance: number; capacity: number };
+export function crowdSay(town: string, smart: number | undefined, finishes: readonly FinishType[],
+  seed = 0, week = 0, last?: House, prior?: House): string | null {
   const taste = tasteOf(smart);
   if (taste === 'ordinary' || !finishes.length) return null;
-  // The copy deck §5 and audit A05: a mark town takes one screwy finish by name, and two or more on its patience.
-  if (taste === 'mark') return finishes.length > 1 ? `${town} usually gives us some leeway.`
-    : `${town}'ll take ${finishes[0] === 'dq' ? 'a DQ' : finishes[0] === 'draw' ? 'a draw' : 'a dirty finish'}.`;
-  return `${town}'s had enough.`;
+  const finish = finishes[0] === 'dq' ? 'a DQ' : finishes[0] === 'draw' ? 'a draw' : 'a dirty finish';
+  const say = (lines: string) => thisWeek(lines, seed, week).replace(/\b[TF]\b/g, t => t === 'T' ? town : finish);
+  if (last && last.capacity > 0 && last.attendance >= last.capacity)
+    return say("We filled the hall in T.|We sold the last seat in T.|We filled every seat in T.|No empty seats in T.|We sold out in T.|We packed T last time.|They bought every seat in T.|A full house in T.|No room left in T last time.");
+  if (taste === 'mark') return finishes.length > 1
+    ? say("We get some leeway in T.|I'd risk those finishes in T.|T can wait for a fall.|They'll stand for more in T.|I'd take my chances in T.|We get room to work in T.|We can stretch a point in T.|T will put up with plenty.|I'd risk a little trouble in T.")
+    : say("They'll take F in T.|I'd risk F in T.|We can get by with F in T.|T can live with F.|I'd try F in T.|I'd let T see F.|There's room for F in T.|We can sell T F.|T won't mind F much.");
+  const down = last && prior && last.attendance < prior.attendance;
+  return say((down ? "They've had enough in T." : "They want a decision in T.") +
+    "|I'd give T a fall.|They like it straight in T.|Watch that finish in T.|Give them a square deal in T.|I don't like that for T.|Give T a clear winner.|I'd keep it honest in T.|Play it straight in T.");
 }
 
 /**

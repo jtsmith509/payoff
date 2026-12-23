@@ -29,13 +29,13 @@ describe('a crowd\'s taste', () => {
   });
   it('puts the booker\'s judgment in a short line a town', () => {
     // The copy deck §5 and audit A05: a mark town takes one screwy finish by name, two or more on its patience.
-    expect(crowdSay('Port Quinlan', 35, ['dq'])).toBe('Port Quinlan\'ll take a DQ.');
-    expect(crowdSay('Port Quinlan', 35, ['dirty'])).toBe('Port Quinlan\'ll take a dirty finish.');
-    expect(crowdSay('Port Quinlan', 35, ['draw'])).toBe('Port Quinlan\'ll take a draw.');
-    expect(crowdSay('Port Quinlan', 35, ['dirty', 'dq'])).toBe('Port Quinlan usually gives us some leeway.');
-    expect(crowdSay('Port Quinlan', 35, ['dirty', 'dirty'])).toBe('Port Quinlan usually gives us some leeway.');
-    expect(crowdSay('Millbrook', 75, ['dirty', 'dq'])).toBe('Millbrook\'s had enough.');
-    expect(crowdSay('Millbrook', 75, ['dirty'])).toBe('Millbrook\'s had enough.');
+    expect(crowdSay('Port Quinlan', 35, ['dq'])).toBe('They\'ll take a DQ in Port Quinlan.');
+    expect(crowdSay('Port Quinlan', 35, ['dirty'])).toBe('They\'ll take a dirty finish in Port Quinlan.');
+    expect(crowdSay('Port Quinlan', 35, ['draw'])).toBe('They\'ll take a draw in Port Quinlan.');
+    expect(crowdSay('Port Quinlan', 35, ['dirty', 'dq'])).toBe('We get some leeway in Port Quinlan.');
+    expect(crowdSay('Port Quinlan', 35, ['dirty', 'dirty'])).toBe('We get some leeway in Port Quinlan.');
+    expect(crowdSay('Millbrook', 75, ['dirty', 'dq'])).toBe('They want a decision in Millbrook.');
+    expect(crowdSay('Millbrook', 75, ['dirty'])).toBe('They want a decision in Millbrook.');
     expect(crowdSay('Ashford', 50, ['dq'])).toBeNull();
     expect(crowdSay('Millbrook', 75, [])).toBeNull();
   });
@@ -66,4 +66,18 @@ describe('a crowd in a career where towns have tastes (I418)', () => {
     expect([3, 4].map((n) => crowdHeard('standard', n, true))).toEqual([false, true]);
     expect(crowdHeard('easy', 0, true)).toBe(true);
   });
+});
+
+it('gives a full house the benefit of the doubt even in a smaller hall', () => {
+  const house = (attendance: number) => ({ attendance, capacity: 900 });
+  for (let week = 1; week <= 9; week++) {
+    expect(crowdSay('Millbrook', 75, ['dq'], 1, week, house(900), house(1100)) ?? '').not.toMatch(/had enough/);
+    expect(crowdSay('Millbrook', 75, ['dq'], 1, week, house(700), house(680)) ?? '').not.toMatch(/had enough/);
+  }
+});
+it('never repeats a town warning inside eight weeks', () => {
+  for (const smart of [35, 75]) {
+    const lines = Array.from({ length: 18 }, (_, i) => crowdSay('Hill', smart, ['dq'], 17, 48 + i));
+    for (let i = 0; i < 10; i++) expect(new Set(lines.slice(i, i + 9)).size).toBe(9);
+  }
 });
