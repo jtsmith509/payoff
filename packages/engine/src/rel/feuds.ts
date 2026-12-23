@@ -88,7 +88,7 @@ export function feudProblems(
 
 /** One pair's week under the feud rules. */
 export interface FeudWeekInput {
-  readonly rel: Pick<Relationship, 'heat' | 'program' | 'storyAngleWeeksLeft' | 'feudEnd'>;
+  readonly rel: Pick<Relationship, 'heat' | 'program' | 'storyAngleWeeksLeft' | 'feudEnd' | 'lastLoopStars'>;
   readonly week: number;
   readonly record: PairWeek | null;
   readonly staff: { longTermPlanning: number; framing: number };

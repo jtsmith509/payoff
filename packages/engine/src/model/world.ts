@@ -157,7 +157,7 @@ export interface World {
   readonly finishes?: FinishRules;
   /** Only a draft started with the walk draws reactions. Absence retains the symmetric transfer and old decay. */
   readonly starPowerRules?: 'walk-v1';
-  /** The rotate loop (I410): a weeknight pairing repeated week to week costs the match. Absent: no cost, as before. */
+  /** The rotate loop (I410): weeknight repeats cost stars and a fresh pairing gets a lift. Absent: no adjustment. */
   readonly repeatRules?: 'rotate-v1';
   /** The night decides (I411): one roll per match per town sets its length and its rating. Absent: every match runs as booked, as before. */
   readonly nightRules?: 'night-v1';

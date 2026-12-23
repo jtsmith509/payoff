@@ -125,7 +125,7 @@ export function resolveMatchModel(ctx: MatchContext): MatchOutcome {
   const MOVE = ctx.moves?.lift ?? 1;
   // The promo ends (D218): a promo that opened the show warms the house for its first bout; 1 otherwise.
   const OPENER = ctx.openerLift ?? 1;
-  // The rotate loop (I410): a weeknight repeat costs the bout; 1 without the rules.
+  // The rotate loop (I410): a weeknight repeat costs the bout and a fresh pairing gets a lift. Without the rules the factor is 1.
   const REPEAT = ctx.repeat ?? 1;
   const qualityOf = (work: number, built: number): number => work * HEAT * ALIGN * built * OCCASION * STIP * MOVE * OPENER * REPEAT;
   const M = qualityOf(raw, BUILD);

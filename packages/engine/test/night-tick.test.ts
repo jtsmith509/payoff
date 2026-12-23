@@ -48,7 +48,9 @@ describe('a week under the night’s rules', () => {
   }
 
   it('gives the same week twice from the same save', () => {
-    const once = tick(sixth, { constants: c, hooks: DEFAULT_HOOKS }), again = tick(sixth, { constants: c, hooks: DEFAULT_HOOKS });
+    const loaded = JSON.parse(JSON.stringify(sixth)) as World;
+    expect(loaded).not.toBe(sixth);
+    const once = tick(sixth, { constants: c, hooks: DEFAULT_HOOKS }), again = tick(loaded, { constants: c, hooks: DEFAULT_HOOKS });
     expect(rows(again.events)).toEqual(rows(once.events));
     expect(worldHash(again.world)).toBe(worldHash(once.world));
   });

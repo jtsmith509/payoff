@@ -350,6 +350,7 @@ ul.plain.underpaid { list-style: none; padding-left: 0; gap: 6px; }
 .card-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 16px; }
 .card-head .bill { font-family: var(--display); font-weight: 800; text-transform: uppercase; font-size: 22px; letter-spacing: .02em; line-height: 1; }
 .card-head .runtime { font-size: 13px; }
+.cut-risk:not(:empty) { display: block; text-wrap: balance; }
 .card-head .runtime.error { font-weight: 600; }
 .card-sum { margin: 0; font-size: 13px; text-align: right; }
 .card-sum #loop-expect { color: var(--ink-2, inherit); }
@@ -2803,6 +2804,12 @@ button:disabled .kbd-hint { opacity: .5; }
 @media (orientation: landscape) and (max-height: 520px) {
   .match-show[open]:has(.ms-slip) { grid-template-rows: 1fr auto auto max-content auto auto 1fr; grid-template-areas: "pic ." "pic night" "pic bout" "pic result" "pic bar" "pic slip" "pic ."; }
   .match-show[data-notes]:has(.ms-slip) .ms-result { min-height: 2.6em; } /* no room to keep the booker's row under a slip: the line takes it when it comes */
+  /* Keep the controls in one row beside the picture. Extra lines on smaller phones can scroll. */
+  .match-show[open]:has(.ms-slip) { row-gap: 3px; overflow-y: auto; }
+  .match-show:has(.ms-slip) .ms-night { letter-spacing: .08em; font-size: 11px; }
+  .match-show:has(.ms-slip) .ms-bar { gap: 4px; }
+  .match-show:has(.ms-slip) .ms-bar button { padding-inline: 5px; font-size: 13px; }
+  .match-show:has(.ms-slip) .ms-result { line-height: 1.25; }
   .match-show .ms-slip { grid-area: slip; width: 100%; padding: 4px 8px; }
   .match-show .ms-slip-table th, .match-show .ms-slip-table td { height: 16px; padding: 1px 3px; }
   .match-show:has(.ms-slip) .ms-canvas { width: min(100%, calc((100dvh - 24px) * 5 / 3)); }

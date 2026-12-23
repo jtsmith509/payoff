@@ -24,6 +24,11 @@ const lineCrossedBy = (r: Rel, record: PairWeek) => {
 };
 
 describe('feudWeek: how a feud begins', () => {
+  it('carries the last weeknight rating into a promo without a match', () => {
+    const r = feudWeek(input({ rel: rel({ lastLoopStars: 4 }), declared: 'owner', record: { matches: [], segment: true } }));
+    expect(r.chapter).toBeCloseTo(1.18);
+  });
+
   it('owner declaration opens a program with no match', () => {
     const r = feudWeek(input({ declared: 'owner' }));
     expect(r.program).toEqual({ startWeek: WEEK, weeks: 0, how: 'declared', by: 'owner', unbooked: 0 });

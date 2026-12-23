@@ -22104,7 +22104,7 @@ async function roadSaturday(page) {
     check(substitute === 'Lefty Logan vs Sam Hale' && tied.banner === 'Wrestling on the loop' && injury.banner === 'Sam Hale injured in the ring' && !injury.lead.includes(injury.banner),
       `a replacement opens the right bout, tied results have no leader and an injury gets the headline once (${JSON.stringify({ substitute, tie: tied.banner, injury: injury.banner })})`);
     check(/PORT QUINLAN/.test(facts.banner.toUpperCase()) && !/RUNNING|AGAIN|ANOTHER|TIMES/.test(facts.banner.toUpperCase())
-      && facts.lead === '4,000 filled the hall in Port Quinlan on Monday, the best house of the week, to see Lefty Logan win on a disqualification. It ended the same way at every stop on the loop; only 142 turned up in Lone Pine.'
+      && facts.lead === '4,000 filled the hall in Port Quinlan on Monday, the best house of the week, to see Lefty Logan win on a disqualification. It ended the same way at every stop on the loop. Only 142 turned up in Lone Pine.'
       && facts.strip === '6,648 paid · $14,958 gate · +$616 net' && /Critic · 2\.5★ (every night|average)/.test(facts.rows)
       && facts.feuds.includes('Feuds ended') && facts.feuds.includes('Hale and Boyle stopped working together.')
       && facts.cards.length === 5 && facts.cards[0] === 'Open Monday’s card in Port Quinlan' && night && focus && credit.includes('Stan’s pick') && !credit.includes('You approved')
@@ -28569,7 +28569,8 @@ async function roadSaturday(page) {
     await page.waitForFunction(() => (document.querySelector('#ms-result')?.textContent ?? '').trim().length > 0, null, { timeout: 60000 });
     const box = await page.evaluate(() => {
       const d = document.querySelector('#match-show'), r = (q) => d.querySelector(q).getBoundingClientRect();
-      const read = () => ({ note: d.querySelector('#ms-note') ? Math.round(r('#ms-note').bottom) : null, buttons: Math.round(r('.ms-bar').top), slip: Math.round(r('.ms-slip').top), picture: Math.round(r('#ms-canvas').width) });
+      const read = () => ({ note: d.querySelector('#ms-note') ? Math.round(r('#ms-note').bottom) : null, buttons: Math.round(r('.ms-bar').top), slip: Math.round(r('.ms-slip').top), bottom: Math.ceil(r('.ms-slip').bottom),
+        reachable: [...d.querySelectorAll('.ms-bar button')].every(b => { const t = b.getBoundingClientRect(); return t.top >= 0 && t.bottom <= window.innerHeight && t.width >= 44 && t.height >= 44; }), picture: Math.round(r('#ms-canvas').width) });
       const before = read();
       d.setAttribute('data-notes', '');
       const reserved = read(), n = document.createElement('span');
@@ -28578,7 +28579,7 @@ async function roadSaturday(page) {
       return { before, reserved, said: read() };
     });
     await ctx.close();
-    check(box.said.note <= box.said.buttons && box.reserved.slip === box.before.slip && box.said.picture === box.before.picture && !errors.length,
+    check(box.said.bottom <= 390 && box.said.reachable && box.said.note <= box.said.buttons && box.reserved.slip === box.before.slip && box.said.picture === box.before.picture && !errors.length,
       `On a sideways phone the booker's line stays clear of the buttons beside a falls slip (${JSON.stringify({ box, errors })})`);
   }
   // 773. A match booked past the pair's stamina (I411): the results say they tired only when it ran past it. One the night
@@ -28599,6 +28600,78 @@ async function roadSaturday(page) {
     check(JSON.stringify(rows) === JSON.stringify([['27', 'Booked long for this pair: they tired before the end, and the match paid for it.', null],
       ['14 (booked 26)', 'Booked long for this pair, and the match paid for it.', 'It ended early, and was no better or worse for it.']]) && !errors.length,
       `Only a pair that ran past its stamina is called tired (${JSON.stringify({ rows, errors })})`);
+  }
+  // 785. A packed undercard warns beside the clock, without holding Run week. An edit clears it in place.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page);
+    await page.click('#confirm-owner');
+    await lineup(page);
+    const g = await saved(page), ms = g.draft.value.loop.matches;
+    const [used, limit] = (await page.textContent('#loop-time')).match(/\d+/g).map(Number);
+    const room = limit - used + ms.reduce((n, m) => n + m.minutes, 0);
+    ms.forEach((m, i) => {
+      m.minutes = Math.floor((room + i) / ms.length);
+      m.finish = 'clean';
+      delete m.stip; delete m.falls;
+    });
+    const read = async () => {
+      await page.evaluate(s => {
+        for (const k of Object.keys(localStorage)) if (k === 'payoff-last' || k.startsWith('payoff-promo-')) localStorage.removeItem(k);
+        localStorage.setItem('payoff-road-to-december', JSON.stringify(s));
+      }, g);
+      await page.reload();
+      await continueRun(page);
+      await lineup(page);
+      return page.textContent('#loop-time');
+    };
+    const warned = s => /main event (?:gets|could be) cut/.test(s);
+    await read();
+    for (const width of [320, 390, 430, 1280]) {
+      await page.setViewportSize({ width, height: 844 });
+      const text = await page.innerText('#loop-time');
+      check(warned(text) && !(await runHeld(page)) && await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+        `At ${width}px a full card warns without blocking Run week or overflowing (${text})`);
+    }
+    const field = '#loop-' + ms[0].id + '-minutes';
+    await page.fill(field, '3');
+    const loose = await page.textContent('#loop-time');
+    await page.fill(field, String(ms[0].minutes));
+    const full = await page.textContent('#loop-time');
+    g.difficulty = 'hard';
+    const hard = await read();
+    g.difficulty = 'easy';
+    const easy = await read();
+    ms.at(-1).finish = 'draw';
+    const draw = await read();
+    ms.at(-1).finish = 'clean';
+    delete g.world.nightRules;
+    const old = await read();
+    check(!warned(loose) && warned(full) && !warned(hard) && warned(easy) && !warned(draw) && !warned(old) && !errors.length,
+      `The warning follows edits, difficulty, the main event's finish and the save's rules (${JSON.stringify({ loose, full, hard, easy, draw, old, errors })})`);
+    await ctx.close();
+  }
+  // 786. In the final week a feud with enough weeks can still owe a weeknight match.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner');
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#play-ahead summary');
+    await page.selectOption('#play-target', await page.$$eval('#play-target option', os => os.at(-1).value));
+    await page.click('#play-go');
+    await page.waitForSelector('#recap', { timeout: 120000 });
+    const g = await saved(page);
+    g.world.repeatRules = 'rotate-v1';
+    const pair = g.world.relationships.find(r => r.program && g.world.wrestlers[r.a].status === 'active' && g.world.wrestlers[r.b].status === 'active');
+    Object.assign(pair.program, { weeks: 5, loopMeetings: 1 });
+    await promotionRun(page, g);
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#tab-feuds');
+    await page.raw.waitForSelector('#feuds-board-title');
+    const title = await page.getAttribute(`#feud-row-${pair.a}-${pair.b} .fresh[title]`, 'title');
+    check(/needs one more weeknight match/.test(title) && !errors.length, `Feuds names the missing match after five weeks (${title}, ${errors})`);
+    await ctx.close();
   }
   await browser.close();
   server.close();
