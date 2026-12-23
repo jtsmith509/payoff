@@ -17,7 +17,7 @@ const draft = (repeatRules: boolean, seed = 7, feuds = true): World => {
   return createDraftWorld(pool, officeDraft(pool, 'booker'), c, { halls: true, admission: true, finishes: true, feuds, promos: true, starPowerRules: 'walk-v1', ...(repeatRules ? { repeatRules: 'rotate-v1' as const } : {}) });
 };
 const m = (week: number, opts: { loop?: boolean; big?: boolean } = { loop: true }): Meeting => ({
-  week, winner: null, finish: 'pinfall', minutes: 10, big: opts.big === true, blowoff: false, ...(opts.loop ? { loop: true as const } : {}),
+  week, winner: null, finish: 'clean', minutes: 10, big: opts.big === true, blowoff: false, ...(opts.loop ? { loop: true as const } : {}),
 });
 
 describe('repeatMult', () => {
@@ -169,7 +169,7 @@ describe('two weeknight matches before a blowoff', () => {
   it('the booker\'s heat forecast reads it for a promo-only week, as the tick does', () => {
     let w = draft(true);
     for (let k = 0; k < 4; k++) w = tick(w, { constants: c, hooks: DEFAULT_HOOKS }).world;
-    const view = bookerViewOf(w, c);
+    const view = bookerViewOf(w, c)!;
     const pair = [...view.pairs.values()].find((p) => p.program && p.lastLoopStars !== undefined)!;
     const { lastLoopStars, ...without } = pair;
     const bare = { ...view, pairs: new Map(view.pairs).set(pairKey(pair.a, pair.b), without) };

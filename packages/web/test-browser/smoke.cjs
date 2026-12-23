@@ -28251,7 +28251,7 @@ async function roadSaturday(page) {
         return [x.querySelector('button[id^="match-"]').id, { sum: lo + hi, met: /Met two weeks running · −8%/.test(x.textContent), any: /Met |Fresh/.test(x.textContent) }];
       })));
     };
-    const withRule = await forecasts(g), old = structuredClone(g);
+    const withRule = await forecasts(g), old = JSON.parse(JSON.stringify(g));
     delete old.world.repeatRules;
     const without = await forecasts(old), twice = Object.keys(withRule).filter(id => withRule[id].met);
     check(repeated.includes('main') && said > 0 && twice.length > 0 && twice.every(id => withRule[id].sum <= without[id].sum) && twice.some(id => withRule[id].sum < without[id].sum)
