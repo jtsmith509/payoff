@@ -14,9 +14,11 @@
 
 **Hold the rule.** Chasing names paid best at 30% in both samples. It beat the best steady office by **$29,147** on the first forty seeds and **$27,378** on the second forty. The steady office did best at 40% and 45% respectively. Raising the points factor helped the top draw, but did not close the profit gap.
 
-The current game had no closures. The alternating office folded on seed 22 in week 94. The fresh sample lost the steady 30% office on seed 205 in week 100 and the office reacting to losses on seed 223 in week 57. Keep the limits in place and review the incentive to replace a worker every week before enabling the rule.
+The ordinary office under today's rules had no closures in the original trial. The alternating office folded on seed 22 in week 94. The fresh sample lost the steady 30% office on seed 205 in week 100 and the office reacting to losses on seed 223 in week 57. Keep the limits in place and review the incentive to replace a worker every week before enabling the rule.
 
 Subtracting the two group medians gives top draw gains of 88.4 and 84.7. The table uses the paired measure from the living market trial. Renewal differences are in percentage points, calculated before rounding. Dollar amounts are rounded after taking differences.
+
+**The owner's follow-up.** With the current 75 points, chasing loses to the ordinary office in 33 of 40 territories in each sample. Under the proposed shares, even paying half the remaining guarantee leaves chasing at 60% ahead by $1,521 and $2,406. [The comparison, the money and the three closures](#is-chasing-already-a-winning-strategy) follow the original figures.
 
 ## Two-year results
 
@@ -25,6 +27,7 @@ Net cash and top Star Power are medians. Closures count promotions that folded. 
 | Office | Net 1–40 | Top | Closed | Renewed | Net 201–240 | Top | Closed | Renewed |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | Current game | $60,910 | 649.8 | 0 | 496/565 | $60,137 | 667.5 | 0 | 497/547 |
+| Chasing at today's 75 points | $13,692 | 783.3 | **5** | 309/351 | −$2,153 | 733.7 | **13** | 280/319 |
 | Steady 30% | $92,241 | 554.4 | 0 | 479/514 | $81,449 | 540.6 | **1** | 521/555 |
 | Steady 35% | $91,661 | 592.6 | 0 | 454/509 | $81,904 | 572.0 | 0 | 482/528 |
 | Steady 40% | $92,862 | 608.2 | 0 | 446/510 | $84,809 | 589.8 | 0 | 487/536 |
@@ -49,6 +52,82 @@ Net cash and top Star Power are medians. Closures count promotions that folded. 
 | Alternating, changes / refused cuts | 218 / 62 | 245 / 35 |
 | After a loss, changes / refused cuts | 86 / 41 | 82 / 36 |
 | Nights checked under the new rule | 332,110 | 331,905 |
+
+## Is chasing already a winning strategy?
+
+**No, in these trials the advantage appears under the proposed pay rules.** On seeds 1–40, under today's 75 points, swapping for stronger names won only seven territories and closed five promotions. The ordinary office kept all forty open. The chasing roster's median top draw rose from 649.8 to 783.3, yet its median profit fell by $47,218. With a 40% gate share the same strategy won 28 times and earned a median $15,408 more within the same territory. The share changes the offers and sometimes the draft as well as the nightly split.
+
+| 75 points | Ordinary net | Chasing net | Difference | Paired difference | Chasing wins | Swaps, total (median) | Closures, ordinary → chasing |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 1–40 | $60,910 | $13,692 | −$47,218 | −$48,544 | 7/40 | 1,051 (26) | 0 → 5 |
+| 201–240 | $60,137 | −$2,153 | −$62,290 | −$38,203 | 7/40 | 947 (24) | 0 → 13 |
+
+The first difference subtracts the two medians. The paired figure subtracts ordinary profit from chasing profit in each seed before taking the median. Swaps count a qualifying replacement. An ordinary cut to save money also counts as a release in the payment trial below. The original closure limit above covers the offices in the original trial. The additional 75-point chasing comparison uses the same starting game as the ordinary office.
+
+### Where the 40% lead comes from
+
+At 40%, better houses brought in $184,303 more at the door. Nightly pay rose by $73,722 and guarantees by $80,934. That left $29,647 before concessions and other costs. Travel and overhead took most of the rest.
+
+| Two years, seeds 1–40 | Steady 40% | Chasing 40% | Change in median result | Mean change in the same 40 territories |
+|---|---:|---:|---:|---:|
+| Gate | $1,477,182 | $1,661,484 | +$184,303 | +$181,045 |
+| Concessions | $200,690 | $200,036 | −$654 | +$7,326 |
+| Guarantees | −$349,505 | −$430,438 | −$80,934 | −$97,829 |
+| Nightly points and even split | −$590,850 | −$664,572 | −$73,722 | −$72,418 |
+| Other income and costs | −$644,655 | −$660,389 | −$15,734 | +$12 |
+| **Net** | $92,862 | $106,121 | +$13,259 | +$18,135 |
+
+To reconcile to median net, sort each office by profit and average the books for the two middle results. These are seeds 10 and 7 for steady, 34 and 11 for chasing. The last column checks the result across all 40 pairs. Costs have a minus sign. Other costs include rent, travel, staff, production, promotion, overhead and one-off payments. Figures are rounded separately. Nightly pay includes promised points and the rest of the share split evenly.
+
+### What a broken deal costs
+
+**At 50% of the remaining guarantee, chasing still wins by $1,521.** The best steady office also pays for early releases. Against that office, the first price that stops chasing at all three tested shares is **100%**. That price closes 27 of 280 steady promotions and two ordinary offices under today's rules. Against the original $92,862 steady benchmark held fixed, 50% is enough. For chasers at 30% and 40% alone, 25% is enough under either comparison. At 60% the smaller guarantees make it much cheaper to swap.
+
+For each chasing office the cell gives median net and closures out of 40. The best steady result is the highest median among all seven fixed shares at the same release price. The lead compares the strongest of the three tested chasing shares with that result. The last column counts closures across the seven steady offices.
+
+| Seeds | Price | Chasing at 75 points | Chasing 30% | Chasing 40% | Chasing 60% | Best steady | Chasing lead | Steady closures |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1–40 | 0% | $13,692 / **5** | $122,009 / 0 | $106,121 / 0 | $112,981 / 0 | 40% · $92,862 | +$29,147 | 0/280 |
+| 1–40 | 25% | −$50,368 / **23** | $78,735 / 0 | $53,862 / 0 | $96,020 / 0 | 30% · $86,754 | +$9,266 | 0/280 |
+| 1–40 | 50% | −$51,154 / **36** | $8,884 / **14** | −$14,829 / **16** | $80,145 / 0 | 45% · $78,624 | +$1,521 | 2/280 |
+| 1–40 | 100% | −$54,137 / **40** | −$52,924 / **38** | −$54,960 / **38** | $28,107 / **1** | 45% · $69,144 | −$41,037 | 27/280 |
+| 201–240 | 0% | −$2,153 / **13** | $115,522 / 0 | $101,466 / 0 | $114,701 / 0 | 45% · $88,143 | +$27,378 | 1/280 |
+| 201–240 | 50% | −$51,440 / **33** | $7,185 / **18** | −$21,960 / **15** | $80,862 / 0 | 50% · $78,456 | +$2,406 | 2/280 |
+
+I chose 50% for the one fresh sample. It came closest to parity and kept all ordinary 75-point offices open in the first sample. At that price two steady 30% offices closed, as did 14 chasing at 30% and 16 chasing at 40%. The computer kept making its usual moves, even when a cut cost more than keeping the wrestler that week.
+
+**Keep the rule off.** In the single fresh sample at 50%, chasing at a 60% share still beat the best steady office by **$2,406**. The ordinary 75-point office lost one promotion and the seven steady shares lost two. No tested price across the first forty seeds both ended the advantage and kept the steady offices open. I would leave today's contracts alone. A payment based on guarantees alone is cheapest where those guarantees are smallest.
+
+### The ordinary office also cuts the roster
+
+On seeds 1–40, the current office made 336 releases in 40 territories over two years, a median of seven. The fixed list column prices exactly those releases without changing the office's choices. The remaining columns run each price through the books. The office sees its reduced cash next week and may act differently. Some offices close early.
+
+| Seeds | Price | Releases, total (median) | Fixed list, median | Paid, median | Paid, total | Median net | Closed |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 1–40 | 0% | 336 (7) | $0 | $0 | $0 | $60,910 | 0 |
+| 1–40 | 25% | 308 (7) | $9,078 | $9,861 | $512,755 | $51,604 | 0 |
+| 1–40 | 50% | 283 (6.5) | $18,155 | $18,099 | $887,969 | $42,679 | 0 |
+| 1–40 | 100% | 272 (7) | $36,311 | $35,010 | $1,670,207 | $28,252 | 2 |
+| 201–240 | 0% | 298 (7) | $0 | $0 | $0 | $60,137 | 0 |
+| 201–240 | 50% | 287 (7) | $16,645 | $17,295 | $831,125 | $42,414 | 1 |
+
+Only the trial pays for an early release. It uses the active deal after renewals, taking the weekly guarantee times the weeks until the next renewal, times the chosen price. A natural expiry is free. It credits the released wrestler that week, records the one-time expense and takes the payment out of closing cash before checking for a closure. There is no charge for a retirement, a suspended stint away or declining to renew. The guarantee table and points factor are unchanged.
+
+### The three original closures
+
+These are closing balances for the last ten weeks with free releases. W is the final week. The weekly books show the losses and cash left after each week.
+
+| Seed | Weeks | W−9 | W−8 | W−7 | W−6 | W−5 | W−4 | W−3 | W−2 | W−1 | W |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 22 | 85–94 | $9,148 | $7,597 | $6,524 | $5,230 | $4,786 | $4,802 | $3,427 | $2,114 | $826 | −$370 |
+| 205 | 91–100 | $8,313 | $6,480 | $5,345 | $5,120 | $6,242 | $4,238 | $1,333 | $411 | $232 | −$381 |
+| 223 | 48–57 | $2,419 | $2,405 | $2,797 | $3,424 | $3,476 | $3,034 | $2,339 | $1,580 | $1,108 | −$68 |
+
+**22, alternating.** Cash opened week 85 at $9,873 and fell in nine of ten weeks. Rent was $2,727 each week. At week 92 the share doubled to 60%. Weekly guarantees fell from $2,218 to $428, but nightly pay rose from $2,622 to $6,179 as the gate improved. The last three weeks each lost about $1,200 to $1,300. The office had only $826 left going into the last one.
+
+**205, steady 30%.** Cash opened week 91 at $10,991. Ten weeks of guarantees and rent took $54,579, then the wrestlers took $30,178 of the $100,600 gate. Week 95 brought the only profit. The next two gates fell to $9,062 and $7,893. Even after weekly guarantees dropped to $2,371, the office had just $411 at the end of week 98. Two more losses finished it. The falling balance gave several weeks of warning.
+
+**223, after a loss.** The promotion stayed at 60% for these ten weeks. It recovered to $3,476 at year end, then lost cash five weeks running. The share took $78,350 of $130,587 at the door. Rent and travel cost $40,086 together. Week 57's gate fell by $1,886, leaving a $1,176 weekly loss against $1,108 in cash. The three profitable weeks made the turn harder to spot until the new year's losses began.
 
 ## What the figures mean
 
@@ -84,10 +163,17 @@ With those steps fixed, the paired top draw gains at points factors 3.5, 3.8 and
 
 ## Repeat the trial
 
-Use the repository root. The four workers group whole seeds so all policies for a world stay together. The command prints the pass or miss for every limit, aggregate figures and one row per policy and seed.
+Use the repository root. The four workers group whole seeds so all policies for a world stay together. The original commands print the pass or miss for every limit, aggregate figures and one row per policy and seed.
 
 ```sh
 pnpm exec tsx packages/cli/src/share-harness.ts 1-40 office
 pnpm exec tsx packages/cli/src/share-harness.ts 1-40 all
 pnpm exec tsx packages/cli/src/share-harness.ts 201-240 all
+```
+
+The follow-up uses the same four workers. The first run covers 49 policies for each of 40 seeds. The second covers 25 per seed including the single price selected in advance and the no-charge comparisons. Each output includes the paired differences, all accounts in cents, and the final ten weeks for any office that closed. In each set all 480 unpriced cases shared with the original trial matched every recorded figure.
+
+```sh
+pnpm exec tsx packages/cli/src/share-harness.ts 1-40 prices
+pnpm exec tsx packages/cli/src/share-harness.ts 201-240 confirm-50
 ```
