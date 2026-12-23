@@ -325,3 +325,76 @@ The record stays small: one row per town per year, kept for good, so it survives
 - [ ] **Step 4: Run** `pnpm check`, `pnpm build:web` and the browser suite in five parts at once. Expected: all pass, with the page under its 3 MiB budget.
 - [ ] **Step 5:** Write I418, update the backlog and plan rows, and commit.
 - [ ] **Step 6:** One fresh reviewer reads the whole branch against the spec and Review Focus. Fix what's Critical or Important in one pass, each with a test that failed first. Then ask the owner to ship Version 285.
+
+## Calls made while building
+
+The plan and the design left these open, or were wrong about them. Each says what was decided, why, and what it costs if the call was wrong.
+
+**Task 1**
+
+- The test bound for one night is NIGHT × 1.4, not NIGHT. Each taste's usual share differs, so a full love with none of a hate gives up to 0.606. *If wrong:* nothing.
+
+**Task 2**
+
+- A feud counts only if it was running when the week began, and "met recently" reads the pair's last meeting. One started tonight is still news. *If wrong:* a feud's first week reads as a fresh or recent match.
+
+**Task 3**
+
+- His bouts with a pinned wrestler, an owner's feud, a blowoff or the title are copied from the plain card and placed first. The plan's "equal the plain card's" can't hold otherwise, since finishes depend on the slot. *If wrong:* a slightly weaker lean.
+- Toward talk, promos go in while the show still fits with minutes trimmed as fitToShow trims them (about 3 minutes off the card), Saturdays included. The plan says "inside the show's minutes" and road cards are already near full. *If wrong:* a few shorter undercard matches.
+
+**Task 4**
+
+- `--name love` is dropped, T-A to T-E only. Each town's love is dealt by the seed, so naming the five towns over 200 worlds covers every taste. *If wrong:* nothing.
+- The report is docs/TOWN-TASTES-REPORT.md, not docs/reports/. That folder doesn't exist and every other study sits in docs/. *If wrong:* a moved link.
+- Two yardsticks, road and big Saturday. Saturdays carry no promos and more feuds, and one yardstick made Port Quinlan drift by its taste. *If wrong:* Port Quinlan warms or cools on its own.
+- He tries every strength in LEANS and keeps the card the town likes best. Leaning harder doesn't always give more. *If wrong:* slower booking on a named week.
+- NIGHT is one number per taste, not one for all. It evens the waits, which the "not twice as long" limit asks for. *If wrong:* some tastes warm faster than they should.
+- He weighs love and hate at what each is worth to the town, not equally. *If wrong:* a weaker lean.
+- With a town named, the rating and leader limits are judged on the five-town average, as the spec does for cash. Port Quinlan alone misses both by a little (rating −2.2% against 2%, leader 26% against 30%). *If wrong:* winning over Port Quinlan costs a little more than it should. The owner is asked to accept it, or a smaller lean there.
+- Nobody named, the leader limit (30–45%) reads 29% over 300 worlds against Version 278's own 31%. Within the spread between samples (26–36% before). *If wrong:* a limit the live game already sits on.
+
+**Task 5**
+
+- Tastes stay dealt town by town, as the approved spec says. Measured over 20,000 worlds: 8.3% have three towns sharing a love, 11.9% have two towns with the same love and hate. *If wrong:* a duller circuit in about one career in eight. Dealing no twins would be a small change and a new measurement.
+- A main event he's already been told how to finish counts as work in hand, so a town named after it starts next week. The player's call is never rewritten. *If wrong:* one week.
+- `town-years.ts` starts here with the last eight weeks of each town's mood (the plan put it in Task 7) because "and warming" needs it; the save field is `townBooks`, not `townYears`. *If wrong:* a rename.
+- Champion has its own waiting line, "Four shows there and I can go to work on them", since "I'll know them" would promise a taste that level never shows. *If wrong:* nothing.
+- When he changed the main event for the town he says that first and the talk after, even where talk is what they love. The design says he names what he did, and the main event is what the player sees change. *If wrong:* one extra sentence.
+
+**Task 6**
+
+- A match is said to please or upset a town when it holds the whole of the taste (names: both men in the top or bottom half); 80-85% of road matches get a line, about two towns each. The design's rule gives this, and quieter would hide the point of the feature. *If wrong:* raise the bar in one place (boutReaction).
+- A slot with no winner chosen is read as a draw, so no town is promised a face's or a heel's night before the player picks. *If wrong:* one line appears a click late.
+- A match a town both loves and hates says nothing. Two opposite lines for one town read as a mistake. *If wrong:* a rare silence.
+- The after-show line and the turn sit by the town's house on the front page, and in the night's own record only for past weeks. Said once per screen. *If wrong:* move one line.
+
+**Task 7**
+
+- The record is recordTowns(books, towns, report) and the best house is stored as a list, not named fields. Ten years of five towns came to 9.2 KB against the 8 KB limit. *If wrong:* nothing the player sees.
+- "Hot all year." only when the town never felt any other way; one that left and came back reads "Fair in January and again by December." The plan's wording would have been untrue. *If wrong:* one sentence.
+- A year still running reads "Fair in January, warm now." and shows from the first week. *If wrong:* hide the current year.
+- A full house replaces the best house ("Full twelve times."), as in the design's 1953 example. *If wrong:* one more sentence.
+
+**Task 8**
+
+- He explains himself in the first week on a town and every fourth, and is brief in between. The play-through read the same three sentences for a hundred weeks. *If wrong:* a player who missed week one sees the reasons three weeks later.
+- A town that gets the same thing night after night speaks on the first and every fourth. Same cause. *If wrong:* a week's silence can look like an ordinary night.
+- An open call without a winner reads with the winner marked for it. It contradicted the booker's note on the same screen. *If wrong:* a player sees the booker's choice's towns before making his own.
+- A warm town fewer than ten fans short is "nearly won over", with no number. "about 2 more would come out" read as a mistake. *If wrong:* nothing.
+- The old lifts (good matches in a full house, screwy finishes) still move a town beside its taste. I418 said otherwise in draft and the code is what was measured. *If wrong:* towns warm a little for reasons the page doesn't name.
+
+**Final review**
+
+- A town that turns Hot or Cold in a week without a show there is never announced. Its page and the circuit list show the new mood at once. *If wrong:* a missed line in the Courier.
+- Good matches in a full house, screwy finishes and the drift to 50 still move a town beside its taste. They're the live game's rules and what was measured. *If wrong:* a small move the page doesn't explain.
+- Two towns can share a love and a hate. The spec deals them one by one (12% of worlds). *If wrong:* a duller circuit in those worlds.
+- The reviewer didn't re-measure the size of each taste, the yardsticks or the report. The report names the commands that make it, so anyone can run it again. *If wrong:* a wrong number in the report.
+- The best-liked town after year one is still best after year five in 37% of careers. The design's "about half" was a target for change and this changes more, against 86% before. *If wrong:* a less settled map.
+- Wrestling and fight towns don't reach 60 in two years. The design exempts them. *If wrong:* a slower climb there.
+- Check 859 (layout) and the save, report and scenario tests were only partly read by the reviewer. They run in CI on every push. *If wrong:* an untested edge.
+- Port Quinlan named misses two limits a little (rating −2.2% against 2%, leader 26% against 30%). Judged on the five-town average as cash is. *If wrong:* the same cost as in Task 4. The owner is asked before release.
+
+**Left for later**
+
+- A save edited by hand with a broken town record (`winOver.keep`, `taste` or a `townBooks` week) can stop the page. The game never writes one.
