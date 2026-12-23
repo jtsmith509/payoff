@@ -1,0 +1,1697 @@
+[
+  {
+    "seed": 1,
+    "weeks": 416,
+    "years": 8,
+    "opener": 4,
+    "middle": 163,
+    "semi": 403,
+    "main": 1510,
+    "shows": 2080,
+    "top": {
+      "opener": 47,
+      "middle": 23,
+      "semi": 80,
+      "main": 10,
+      "shows": 160
+    },
+    "net": 1290715.3899999997,
+    "full": 237,
+    "titles": 39,
+    "breakouts": 5,
+    "predictions": 12463,
+    "error": 2905.179645387915,
+    "covered": 9911,
+    "draw": 166.84481069556853,
+    "straight": 88.8131790385334,
+    "comparisons": 55,
+    "examples": [
+      {
+        "seed": 1,
+        "week": 11,
+        "town": "Millbrook",
+        "base": [
+          {
+            "pair": "Hank Varga / The Bison",
+            "minutes": 3,
+            "stars": 2.4845617762012333
+          },
+          {
+            "pair": "Bulldog Crane / \"Bull\" Pat Barlow",
+            "minutes": 18,
+            "stars": 2.031211513897425
+          },
+          {
+            "pair": "Hangman Cassidy / Otis Colter",
+            "minutes": 15,
+            "stars": 2.007650846904627
+          },
+          {
+            "pair": "The Crimson Defender / Sergei Morozov",
+            "minutes": 11,
+            "stars": 2.5192968360190626
+          },
+          {
+            "pair": "Red Sutter / Boris Belov",
+            "minutes": 18,
+            "stars": 2.217350694048682
+          },
+          {
+            "pair": "Art Logan / Earl Kruger",
+            "minutes": 9,
+            "stars": 2.615442841975993
+          }
+        ],
+        "changed": [
+          {
+            "pair": "Hank Varga / The Bison",
+            "minutes": 3,
+            "stars": 2.813639924545555
+          },
+          {
+            "pair": "Bulldog Crane / \"Bull\" Pat Barlow",
+            "minutes": 18,
+            "stars": 2.031211513897425
+          },
+          {
+            "pair": "Hangman Cassidy / Otis Colter",
+            "minutes": 15,
+            "stars": 2.007650846904627
+          },
+          {
+            "pair": "The Crimson Defender / Sergei Morozov",
+            "minutes": 11,
+            "stars": 2.5192968360190626
+          },
+          {
+            "pair": "Red Sutter / Boris Belov",
+            "minutes": 18,
+            "stars": 2.217350694048682
+          },
+          {
+            "pair": "Art Logan / Earl Kruger",
+            "minutes": 9,
+            "stars": 2.615442841975993
+          }
+        ]
+      },
+      {
+        "seed": 1,
+        "week": 176,
+        "town": "Millbrook",
+        "base": [
+          {
+            "pair": "Earl Walsh / Mr. Mystery",
+            "minutes": 12,
+            "stars": 2.4186868887253308
+          },
+          {
+            "pair": "Bulldog Crane / Sir Stan Lusk",
+            "minutes": 11,
+            "stars": 1.4117537671050193
+          },
+          {
+            "pair": "The Crimson Defender / Boris Belov",
+            "minutes": 10,
+            "stars": 2.06436346028459
+          },
+          {
+            "pair": "Red Sutter / Earl Kruger",
+            "minutes": 16,
+            "stars": 2.4028153627636772
+          },
+          {
+            "pair": "Hangman Cassidy / Otis Colter",
+            "minutes": 10,
+            "stars": 2.209072217983402
+          },
+          {
+            "pair": "Art Logan / \"Pretty Boy\" Buck Wade",
+            "minutes": 21,
+            "stars": 2.537790226533146
+          }
+        ],
+        "changed": [
+          {
+            "pair": "Earl Walsh / Mr. Mystery",
+            "minutes": 12,
+            "stars": 2.737106909735736
+          },
+          {
+            "pair": "Bulldog Crane / Sir Stan Lusk",
+            "minutes": 11,
+            "stars": 1.4117537671050193
+          },
+          {
+            "pair": "The Crimson Defender / Boris Belov",
+            "minutes": 10,
+            "stars": 2.06436346028459
+          },
+          {
+            "pair": "Red Sutter / Earl Kruger",
+            "minutes": 16,
+            "stars": 2.4028153627636772
+          },
+          {
+            "pair": "Hangman Cassidy / Otis Colter",
+            "minutes": 10,
+            "stars": 2.209072217983402
+          },
+          {
+            "pair": "Art Logan / \"Pretty Boy\" Buck Wade",
+            "minutes": 21,
+            "stars": 2.537790226533146
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "seed": 2,
+    "weeks": 416,
+    "years": 8,
+    "opener": 6,
+    "middle": 136,
+    "semi": 376,
+    "main": 1562,
+    "shows": 2080,
+    "top": {
+      "opener": 48,
+      "middle": 32,
+      "semi": 72,
+      "main": 8,
+      "shows": 160
+    },
+    "net": 796128.8299999991,
+    "full": 225,
+    "titles": 27,
+    "breakouts": 8,
+    "predictions": 12384,
+    "error": 3079.495513062387,
+    "covered": 9869,
+    "draw": 125.8199768777715,
+    "straight": 75.51095033989957,
+    "comparisons": 45,
+    "examples": []
+  },
+  {
+    "seed": 3,
+    "weeks": 416,
+    "years": 8,
+    "opener": 10,
+    "middle": 177,
+    "semi": 505,
+    "main": 1388,
+    "shows": 2080,
+    "top": {
+      "opener": 57,
+      "middle": 30,
+      "semi": 65,
+      "main": 8,
+      "shows": 160
+    },
+    "net": 248256.45000000007,
+    "full": 242,
+    "titles": 28,
+    "breakouts": 9,
+    "predictions": 11659,
+    "error": 2783.4911879345927,
+    "covered": 9147,
+    "draw": 199.87014461272346,
+    "straight": 116.16284839625456,
+    "comparisons": 75,
+    "examples": [
+      {
+        "seed": 3,
+        "week": 15,
+        "town": "Port Quinlan",
+        "base": [
+          {
+            "pair": "Sam Wade / Professor Wilder",
+            "minutes": 18,
+            "stars": 2.5374852401717183
+          },
+          {
+            "pair": "Ernie Kowalski / The Iron Cobra",
+            "minutes": 11,
+            "stars": 2.480573483699841
+          },
+          {
+            "pair": "Elmer Novak / \"Gentleman\" Don Bruno",
+            "minutes": 15,
+            "stars": 1.5923949720057933
+          },
+          {
+            "pair": "Herb Baker / The Gladiator",
+            "minutes": 19,
+            "stars": 2.7152553567806454
+          }
+        ],
+        "changed": [
+          {
+            "pair": "Sam Wade / Professor Wilder",
+            "minutes": 18,
+            "stars": 2.8747580073630594
+          },
+          {
+            "pair": "Ernie Kowalski / The Iron Cobra",
+            "minutes": 11,
+            "stars": 2.480573483699841
+          },
+          {
+            "pair": "Elmer Novak / \"Gentleman\" Don Bruno",
+            "minutes": 15,
+            "stars": 1.5923949720057933
+          },
+          {
+            "pair": "Herb Baker / The Gladiator",
+            "minutes": 19,
+            "stars": 2.7152553567806454
+          }
+        ]
+      },
+      {
+        "seed": 3,
+        "week": 16,
+        "town": "Cedar Falls",
+        "base": [
+          {
+            "pair": "Sam Wade / The Iron Cobra",
+            "minutes": 16,
+            "stars": 2.827797343157602
+          },
+          {
+            "pair": "Professor Wilder / Ernie Kowalski",
+            "minutes": 19,
+            "stars": 2.5257572810419724
+          },
+          {
+            "pair": "Elmer Novak / \"Gentleman\" Don Bruno",
+            "minutes": 7,
+            "stars": 1.3689126323332543
+          },
+          {
+            "pair": "Herb Baker / The Gladiator",
+            "minutes": 17,
+            "stars": 3.060013380228713
+          }
+        ],
+        "changed": [
+          {
+            "pair": "Sam Wade / The Iron Cobra",
+            "minutes": 16,
+            "stars": 3.203568672920335
+          },
+          {
+            "pair": "Professor Wilder / Ernie Kowalski",
+            "minutes": 19,
+            "stars": 2.5257572810419724
+          },
+          {
+            "pair": "Elmer Novak / \"Gentleman\" Don Bruno",
+            "minutes": 7,
+            "stars": 1.3689126323332543
+          },
+          {
+            "pair": "Herb Baker / The Gladiator",
+            "minutes": 17,
+            "stars": 3.060013380228713
+          }
+        ]
+      },
+      {
+        "seed": 3,
+        "week": 75,
+        "town": "Port Quinlan",
+        "base": [
+          {
+            "pair": "The Iron Cobra / \"Scrappy\" Dean Hale",
+            "minutes": 12,
+            "stars": 2.6899008422271615
+          },
+          {
+            "pair": "\"Gentleman\" Don Bruno / Sonny Rourke",
+            "minutes": 10,
+            "stars": 1.5350303759310726
+          },
+          {
+            "pair": "The Gladiator / Dale Cassidy",
+            "minutes": 16,
+            "stars": 2.127856808671816
+          },
+          {
+            "pair": "Herb Baker / Otto Steiger",
+            "minutes": 12,
+            "stars": 1.9036093241737342
+          },
+          {
+            "pair": "Sam Wade / Professor Wilder",
+            "minutes": 20,
+            "stars": 3.0207742318043214
+          }
+        ],
+        "changed": [
+          {
+            "pair": "The Iron Cobra / \"Scrappy\" Dean Hale",
+            "minutes": 12,
+            "stars": 3.0488099524775447
+          },
+          {
+            "pair": "\"Gentleman\" Don Bruno / Sonny Rourke",
+            "minutes": 10,
+            "stars": 1.5350303759310726
+          },
+          {
+            "pair": "The Gladiator / Dale Cassidy",
+            "minutes": 16,
+            "stars": 2.127856808671816
+          },
+          {
+            "pair": "Herb Baker / Otto Steiger",
+            "minutes": 12,
+            "stars": 1.9036093241737342
+          },
+          {
+            "pair": "Sam Wade / Professor Wilder",
+            "minutes": 20,
+            "stars": 3.0207742318043214
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "seed": 4,
+    "weeks": 416,
+    "years": 8,
+    "opener": 4,
+    "middle": 247,
+    "semi": 485,
+    "main": 1344,
+    "shows": 2080,
+    "top": {
+      "opener": 43,
+      "middle": 31,
+      "semi": 78,
+      "main": 8,
+      "shows": 160
+    },
+    "net": 121371.77999999998,
+    "full": 202,
+    "titles": 25,
+    "breakouts": 9,
+    "predictions": 12157,
+    "error": 2712.7835935761354,
+    "covered": 9254,
+    "draw": 142.24176551607204,
+    "straight": 80.26531121985329,
+    "comparisons": 55,
+    "examples": [
+      {
+        "seed": 4,
+        "week": 340,
+        "town": "Port Quinlan",
+        "base": [
+          {
+            "pair": "Killer Decker / Ken Zeller",
+            "minutes": 10,
+            "stars": 1.9993399036901025
+          },
+          {
+            "pair": "The Juggernaut / The Gladiator",
+            "minutes": 30,
+            "stars": 1.7416893010247063
+          },
+          {
+            "pair": "The Grim Viper / \"Pistol\" Otis Bruno",
+            "minutes": 12,
+            "stars": 1.5689872456045642
+          },
+          {
+            "pair": "Ivan Popov / Flash Zeller",
+            "minutes": 20,
+            "stars": 1.2502138585944833
+          },
+          {
+            "pair": "Butcher Brennan / Duke Colter",
+            "minutes": 10,
+            "stars": 2.1092279452318374
+          },
+          {
+            "pair": "Moose Hadley / \"Cyclone\" Dewey Boyle",
+            "minutes": 9,
+            "stars": 2.2093964653477363
+          }
+        ],
+        "changed": [
+          {
+            "pair": "Killer Decker / Ken Zeller",
+            "minutes": 10,
+            "stars": 2.2398722489724467
+          },
+          {
+            "pair": "The Juggernaut / The Gladiator",
+            "minutes": 30,
+            "stars": 1.7416893010247063
+          },
+          {
+            "pair": "The Grim Viper / \"Pistol\" Otis Bruno",
+            "minutes": 12,
+            "stars": 1.5689872456045642
+          },
+          {
+            "pair": "Ivan Popov / Flash Zeller",
+            "minutes": 20,
+            "stars": 1.2502138585944833
+          },
+          {
+            "pair": "Butcher Brennan / Duke Colter",
+            "minutes": 10,
+            "stars": 2.1092279452318374
+          },
+          {
+            "pair": "Moose Hadley / \"Cyclone\" Dewey Boyle",
+            "minutes": 9,
+            "stars": 2.2093964653477363
+          }
+        ]
+      },
+      {
+        "seed": 4,
+        "week": 409,
+        "town": "Fairview",
+        "base": [
+          {
+            "pair": "Moose Hadley / Butcher Brennan",
+            "minutes": 14,
+            "stars": 2.17370299085637
+          },
+          {
+            "pair": "The Juggernaut / \"Cyclone\" Dewey Boyle",
+            "minutes": 30,
+            "stars": 1.8755661036579283
+          },
+          {
+            "pair": "The Grim Viper / Ted Dolan",
+            "minutes": 7,
+            "stars": 1.1969239143220092
+          },
+          {
+            "pair": "Duke Colter / The Gladiator",
+            "minutes": 10,
+            "stars": 2.136878394309633
+          },
+          {
+            "pair": "Ivan Popov / \"Gentleman\" Glenn Kincaid",
+            "minutes": 14,
+            "stars": 1.821388212805166
+          },
+          {
+            "pair": "Killer Decker / \"Rugged\" Ralph Sutter",
+            "minutes": 16,
+            "stars": 2.373134548073253
+          }
+        ],
+        "changed": [
+          {
+            "pair": "Moose Hadley / Butcher Brennan",
+            "minutes": 14,
+            "stars": 2.448489340870816
+          },
+          {
+            "pair": "The Juggernaut / \"Cyclone\" Dewey Boyle",
+            "minutes": 30,
+            "stars": 1.8755661036579283
+          },
+          {
+            "pair": "The Grim Viper / Ted Dolan",
+            "minutes": 7,
+            "stars": 1.1969239143220092
+          },
+          {
+            "pair": "Duke Colter / The Gladiator",
+            "minutes": 10,
+            "stars": 2.136878394309633
+          },
+          {
+            "pair": "Ivan Popov / \"Gentleman\" Glenn Kincaid",
+            "minutes": 14,
+            "stars": 1.821388212805166
+          },
+          {
+            "pair": "Killer Decker / \"Rugged\" Ralph Sutter",
+            "minutes": 16,
+            "stars": 2.373134548073253
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "seed": 5,
+    "weeks": 416,
+    "years": 8,
+    "opener": 5,
+    "middle": 168,
+    "semi": 393,
+    "main": 1514,
+    "shows": 2080,
+    "top": {
+      "opener": 55,
+      "middle": 49,
+      "semi": 42,
+      "main": 14,
+      "shows": 160
+    },
+    "net": 1291254.780000001,
+    "full": 287,
+    "titles": 24,
+    "breakouts": 3,
+    "predictions": 12470,
+    "error": 3293.2498465058443,
+    "covered": 9434,
+    "draw": 212.85977141164653,
+    "straight": 129.41584103256898,
+    "comparisons": 65,
+    "examples": [
+      {
+        "seed": 5,
+        "week": 9,
+        "town": "Fairview",
+        "base": [
+          {
+            "pair": "\"Rough House\" Karl Archer / Professor Pruitt",
+            "minutes": 18,
+            "stars": 2.5784418068078065
+          },
+          {
+            "pair": "\"Mean\" Gus Farrell / Del Zane",
+            "minutes": 13,
+            "stars": 2.589767789819815
+          },
+          {
+            "pair": "\"Flying\" Jim Conley / Floyd Boyle",
+            "minutes": 15,
+            "stars": 2.460541957399423
+          },
+          {
+            "pair": "\"Gentleman\" Gus Maddox / Red Graves",
+            "minutes": 14,
+            "stars": 1.9299604771066778
+          },
+          {
+            "pair": "Sailor Walt Talbot / \"Fighting\" Wes Kowalski",
+            "minutes": 21,
+            "stars": 1.1669680081625549
+          },
+          {
+            "pair": "Gus Flynn / Baron Ludwig von Kronach",
+            "minutes": 13,
+            "stars": 2.8879373043784278
+          }
+        ],
+        "changed": [
+          {
+            "pair": "\"Rough House\" Karl Archer / Professor Pruitt",
+            "minutes": 18,
+            "stars": 2.9218215085836223
+          },
+          {
+            "pair": "\"Mean\" Gus Farrell / Del Zane",
+            "minutes": 13,
+            "stars": 2.589767789819815
+          },
+          {
+            "pair": "\"Flying\" Jim Conley / Floyd Boyle",
+            "minutes": 15,
+            "stars": 2.460541957399423
+          },
+          {
+            "pair": "\"Gentleman\" Gus Maddox / Red Graves",
+            "minutes": 14,
+            "stars": 1.9299604771066778
+          },
+          {
+            "pair": "Sailor Walt Talbot / \"Fighting\" Wes Kowalski",
+            "minutes": 21,
+            "stars": 1.1669680081625549
+          },
+          {
+            "pair": "Gus Flynn / Baron Ludwig von Kronach",
+            "minutes": 13,
+            "stars": 2.8879373043784278
+          }
+        ]
+      },
+      {
+        "seed": 5,
+        "week": 355,
+        "town": "Millbrook",
+        "base": [
+          {
+            "pair": "Sailor Walt Talbot / Professor Pruitt",
+            "minutes": 15,
+            "stars": 2.183816562410013
+          },
+          {
+            "pair": "\"Whirlwind\" Art Oakes / The Bison",
+            "minutes": 14,
+            "stars": 1.7831971626998686
+          },
+          {
+            "pair": "Baron Ludwig von Kronach / Doc Mullins",
+            "minutes": 12,
+            "stars": 2.421219581557133
+          },
+          {
+            "pair": "The Mangler / Carl Zane",
+            "minutes": 13,
+            "stars": 1.6688700225842106
+          },
+          {
+            "pair": "\"Gentleman\" Gus Maddox / Sergeant Milt Zane",
+            "minutes": 17,
+            "stars": 2.3707307275271203
+          },
+          {
+            "pair": "Del Zane / Mad Dog Volkov",
+            "minutes": 16,
+            "stars": 2.4603194590187845
+          }
+        ],
+        "changed": [
+          {
+            "pair": "Sailor Walt Talbot / Professor Pruitt",
+            "minutes": 15,
+            "stars": 2.4605163774758623
+          },
+          {
+            "pair": "\"Whirlwind\" Art Oakes / The Bison",
+            "minutes": 14,
+            "stars": 1.7831971626998686
+          },
+          {
+            "pair": "Baron Ludwig von Kronach / Doc Mullins",
+            "minutes": 12,
+            "stars": 2.421219581557133
+          },
+          {
+            "pair": "The Mangler / Carl Zane",
+            "minutes": 13,
+            "stars": 1.6688700225842106
+          },
+          {
+            "pair": "\"Gentleman\" Gus Maddox / Sergeant Milt Zane",
+            "minutes": 17,
+            "stars": 2.3707307275271203
+          },
+          {
+            "pair": "Del Zane / Mad Dog Volkov",
+            "minutes": 16,
+            "stars": 2.4603194590187845
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "seed": 6,
+    "weeks": 416,
+    "years": 8,
+    "opener": 11,
+    "middle": 122,
+    "semi": 416,
+    "main": 1531,
+    "shows": 2080,
+    "top": {
+      "opener": 64,
+      "middle": 23,
+      "semi": 62,
+      "main": 11,
+      "shows": 160
+    },
+    "net": 71787.86999999998,
+    "full": 164,
+    "titles": 33,
+    "breakouts": 13,
+    "predictions": 10317,
+    "error": 2422.769005269863,
+    "covered": 7529,
+    "draw": 154.82259865437774,
+    "straight": 87.98777962814992,
+    "comparisons": 59,
+    "examples": []
+  },
+  {
+    "seed": 7,
+    "weeks": 416,
+    "years": 8,
+    "opener": 12,
+    "middle": 143,
+    "semi": 428,
+    "main": 1497,
+    "shows": 2080,
+    "top": {
+      "opener": 57,
+      "middle": 36,
+      "semi": 51,
+      "main": 16,
+      "shows": 160
+    },
+    "net": 281010.07999999996,
+    "full": 210,
+    "titles": 29,
+    "breakouts": 5,
+    "predictions": 12123,
+    "error": 2804.0316764879562,
+    "covered": 9340,
+    "draw": 181.20756430010684,
+    "straight": 99.79423350609123,
+    "comparisons": 65,
+    "examples": []
+  },
+  {
+    "seed": 8,
+    "weeks": 416,
+    "years": 8,
+    "opener": 5,
+    "middle": 181,
+    "semi": 509,
+    "main": 1385,
+    "shows": 2080,
+    "top": {
+      "opener": 50,
+      "middle": 29,
+      "semi": 66,
+      "main": 15,
+      "shows": 160
+    },
+    "net": 449844.44999999966,
+    "full": 236,
+    "titles": 34,
+    "breakouts": 8,
+    "predictions": 12187,
+    "error": 2944.3183823081263,
+    "covered": 9518,
+    "draw": 166.97654914579167,
+    "straight": 94.97960071796012,
+    "comparisons": 60,
+    "examples": []
+  },
+  {
+    "seed": 9,
+    "weeks": 234,
+    "years": 4,
+    "opener": 12,
+    "middle": 79,
+    "semi": 278,
+    "main": 801,
+    "shows": 1170,
+    "top": {
+      "opener": 24,
+      "middle": 18,
+      "semi": 36,
+      "main": 12,
+      "shows": 90
+    },
+    "net": -50249.15999999996,
+    "full": 159,
+    "titles": 24,
+    "breakouts": 9,
+    "predictions": 5556,
+    "error": 1445.6376760939163,
+    "covered": 4200,
+    "draw": 136.80330985994908,
+    "straight": 77.00689501148935,
+    "comparisons": 50,
+    "examples": []
+  },
+  {
+    "seed": 10,
+    "weeks": 416,
+    "years": 8,
+    "opener": 2,
+    "middle": 234,
+    "semi": 378,
+    "main": 1466,
+    "shows": 2080,
+    "top": {
+      "opener": 38,
+      "middle": 38,
+      "semi": 82,
+      "main": 2,
+      "shows": 160
+    },
+    "net": 457909.8999999994,
+    "full": 152,
+    "titles": 24,
+    "breakouts": 11,
+    "predictions": 12296,
+    "error": 2793.5349075379436,
+    "covered": 9214,
+    "draw": 188.20554128288694,
+    "straight": 102.38912112777709,
+    "comparisons": 65,
+    "examples": []
+  },
+  {
+    "seed": 11,
+    "weeks": 278,
+    "years": 5,
+    "opener": 13,
+    "middle": 102,
+    "semi": 282,
+    "main": 993,
+    "shows": 1390,
+    "top": {
+      "opener": 30,
+      "middle": 27,
+      "semi": 37,
+      "main": 16,
+      "shows": 110
+    },
+    "net": -50620.410000000025,
+    "full": 126,
+    "titles": 25,
+    "breakouts": 6,
+    "predictions": 6640,
+    "error": 1626.9958209894778,
+    "covered": 5174,
+    "draw": 82.90034643969383,
+    "straight": 50.744594044441655,
+    "comparisons": 30,
+    "examples": []
+  },
+  {
+    "seed": 12,
+    "weeks": 294,
+    "years": 5,
+    "opener": 11,
+    "middle": 82,
+    "semi": 266,
+    "main": 1111,
+    "shows": 1470,
+    "top": {
+      "opener": 35,
+      "middle": 13,
+      "semi": 50,
+      "main": 17,
+      "shows": 115
+    },
+    "net": -50390.44000000001,
+    "full": 132,
+    "titles": 17,
+    "breakouts": 8,
+    "predictions": 7193,
+    "error": 1802.6069183027807,
+    "covered": 5446,
+    "draw": 152.95536598594276,
+    "straight": 83.19976558487237,
+    "comparisons": 50,
+    "examples": []
+  },
+  {
+    "seed": 13,
+    "weeks": 416,
+    "years": 8,
+    "opener": 2,
+    "middle": 157,
+    "semi": 343,
+    "main": 1578,
+    "shows": 2080,
+    "top": {
+      "opener": 47,
+      "middle": 46,
+      "semi": 67,
+      "main": 0,
+      "shows": 160
+    },
+    "net": 833119.5000000002,
+    "full": 237,
+    "titles": 30,
+    "breakouts": 2,
+    "predictions": 12368,
+    "error": 3190.544587598053,
+    "covered": 9460,
+    "draw": 170.12514718450817,
+    "straight": 88.48205884674974,
+    "comparisons": 50,
+    "examples": []
+  },
+  {
+    "seed": 14,
+    "weeks": 403,
+    "years": 7,
+    "opener": 9,
+    "middle": 106,
+    "semi": 399,
+    "main": 1501,
+    "shows": 2015,
+    "top": {
+      "opener": 63,
+      "middle": 10,
+      "semi": 76,
+      "main": 6,
+      "shows": 155
+    },
+    "net": -50295.579999999994,
+    "full": 143,
+    "titles": 26,
+    "breakouts": 7,
+    "predictions": 9732,
+    "error": 2546.9957372609056,
+    "covered": 7299,
+    "draw": 186.75522531591662,
+    "straight": 106.63974542904137,
+    "comparisons": 65,
+    "examples": []
+  },
+  {
+    "seed": 15,
+    "weeks": 416,
+    "years": 8,
+    "opener": 6,
+    "middle": 184,
+    "semi": 423,
+    "main": 1467,
+    "shows": 2080,
+    "top": {
+      "opener": 59,
+      "middle": 34,
+      "semi": 64,
+      "main": 3,
+      "shows": 160
+    },
+    "net": 826915.7499999997,
+    "full": 232,
+    "titles": 25,
+    "breakouts": 7,
+    "predictions": 12385,
+    "error": 2789.231113004823,
+    "covered": 9574,
+    "draw": 306.9630360724463,
+    "straight": 187.15472733903846,
+    "comparisons": 100,
+    "examples": []
+  },
+  {
+    "seed": 16,
+    "weeks": 416,
+    "years": 8,
+    "opener": 5,
+    "middle": 162,
+    "semi": 399,
+    "main": 1514,
+    "shows": 2080,
+    "top": {
+      "opener": 51,
+      "middle": 42,
+      "semi": 61,
+      "main": 6,
+      "shows": 160
+    },
+    "net": 402566.3499999995,
+    "full": 199,
+    "titles": 34,
+    "breakouts": 11,
+    "predictions": 12038,
+    "error": 2864.901535277652,
+    "covered": 9213,
+    "draw": 165.88541377205684,
+    "straight": 97.3767535717576,
+    "comparisons": 59,
+    "examples": []
+  },
+  {
+    "seed": 17,
+    "weeks": 416,
+    "years": 8,
+    "opener": 8,
+    "middle": 175,
+    "semi": 402,
+    "main": 1495,
+    "shows": 2080,
+    "top": {
+      "opener": 70,
+      "middle": 29,
+      "semi": 57,
+      "main": 4,
+      "shows": 160
+    },
+    "net": 723879.9099999996,
+    "full": 163,
+    "titles": 31,
+    "breakouts": 8,
+    "predictions": 12140,
+    "error": 2922.334809394119,
+    "covered": 9089,
+    "draw": 178.8505079488556,
+    "straight": 101.4352941069316,
+    "comparisons": 60,
+    "examples": []
+  },
+  {
+    "seed": 18,
+    "weeks": 416,
+    "years": 8,
+    "opener": 14,
+    "middle": 213,
+    "semi": 451,
+    "main": 1402,
+    "shows": 2080,
+    "top": {
+      "opener": 43,
+      "middle": 43,
+      "semi": 67,
+      "main": 7,
+      "shows": 160
+    },
+    "net": 423253.6399999996,
+    "full": 231,
+    "titles": 34,
+    "breakouts": 10,
+    "predictions": 12391,
+    "error": 2864.2405275159326,
+    "covered": 9604,
+    "draw": 165.59093961061964,
+    "straight": 92.61453064805607,
+    "comparisons": 60,
+    "examples": []
+  },
+  {
+    "seed": 19,
+    "weeks": 416,
+    "years": 8,
+    "opener": 19,
+    "middle": 198,
+    "semi": 452,
+    "main": 1411,
+    "shows": 2080,
+    "top": {
+      "opener": 66,
+      "middle": 30,
+      "semi": 49,
+      "main": 15,
+      "shows": 160
+    },
+    "net": 282094.30000000005,
+    "full": 228,
+    "titles": 26,
+    "breakouts": 8,
+    "predictions": 11987,
+    "error": 2971.6930784285405,
+    "covered": 9412,
+    "draw": 216.70872363414372,
+    "straight": 118.8174115037561,
+    "comparisons": 70,
+    "examples": []
+  },
+  {
+    "seed": 20,
+    "weeks": 416,
+    "years": 8,
+    "opener": 3,
+    "middle": 218,
+    "semi": 504,
+    "main": 1355,
+    "shows": 2080,
+    "top": {
+      "opener": 56,
+      "middle": 40,
+      "semi": 55,
+      "main": 6,
+      "shows": 157
+    },
+    "net": 185845.79999999993,
+    "full": 226,
+    "titles": 22,
+    "breakouts": 5,
+    "predictions": 12306,
+    "error": 3204.773784595527,
+    "covered": 9254,
+    "draw": 172.84870235053933,
+    "straight": 109.98011362995295,
+    "comparisons": 55,
+    "examples": []
+  },
+  {
+    "seed": 21,
+    "weeks": 416,
+    "years": 8,
+    "opener": 14,
+    "middle": 146,
+    "semi": 405,
+    "main": 1515,
+    "shows": 2080,
+    "top": {
+      "opener": 50,
+      "middle": 23,
+      "semi": 77,
+      "main": 10,
+      "shows": 160
+    },
+    "net": 127050.09999999999,
+    "full": 193,
+    "titles": 19,
+    "breakouts": 9,
+    "predictions": 10361,
+    "error": 2445.0363317266865,
+    "covered": 7915,
+    "draw": 171.92704426292207,
+    "straight": 97.29444666336984,
+    "comparisons": 65,
+    "examples": []
+  },
+  {
+    "seed": 22,
+    "weeks": 166,
+    "years": 3,
+    "opener": 11,
+    "middle": 78,
+    "semi": 138,
+    "main": 603,
+    "shows": 830,
+    "top": {
+      "opener": 31,
+      "middle": 9,
+      "semi": 13,
+      "main": 12,
+      "shows": 65
+    },
+    "net": -50866.149999999994,
+    "full": 132,
+    "titles": 12,
+    "breakouts": 8,
+    "predictions": 4025,
+    "error": 1146.0462213538076,
+    "covered": 2879,
+    "draw": 67.9320880534973,
+    "straight": 42.585174875054875,
+    "comparisons": 25,
+    "examples": []
+  },
+  {
+    "seed": 23,
+    "weeks": 416,
+    "years": 8,
+    "opener": 6,
+    "middle": 224,
+    "semi": 373,
+    "main": 1477,
+    "shows": 2080,
+    "top": {
+      "opener": 57,
+      "middle": 32,
+      "semi": 59,
+      "main": 12,
+      "shows": 160
+    },
+    "net": 303923.85000000027,
+    "full": 123,
+    "titles": 23,
+    "breakouts": 6,
+    "predictions": 12146,
+    "error": 2592.6325484898266,
+    "covered": 9718,
+    "draw": 170.04318017750774,
+    "straight": 110.47373003952275,
+    "comparisons": 65,
+    "examples": []
+  },
+  {
+    "seed": 24,
+    "weeks": 416,
+    "years": 8,
+    "opener": 8,
+    "middle": 161,
+    "semi": 354,
+    "main": 1557,
+    "shows": 2080,
+    "top": {
+      "opener": 61,
+      "middle": 29,
+      "semi": 68,
+      "main": 2,
+      "shows": 160
+    },
+    "net": 589466.0400000003,
+    "full": 217,
+    "titles": 25,
+    "breakouts": 8,
+    "predictions": 12368,
+    "error": 2903.953796563203,
+    "covered": 9573,
+    "draw": 152.11832398599708,
+    "straight": 85.94996509450664,
+    "comparisons": 50,
+    "examples": []
+  },
+  {
+    "seed": 25,
+    "weeks": 416,
+    "years": 8,
+    "opener": 10,
+    "middle": 180,
+    "semi": 373,
+    "main": 1517,
+    "shows": 2080,
+    "top": {
+      "opener": 47,
+      "middle": 30,
+      "semi": 77,
+      "main": 6,
+      "shows": 160
+    },
+    "net": 435565.27000000014,
+    "full": 218,
+    "titles": 29,
+    "breakouts": 9,
+    "predictions": 12351,
+    "error": 3166.9068343530944,
+    "covered": 9508,
+    "draw": 178.3706073674171,
+    "straight": 97.90365949833617,
+    "comparisons": 55,
+    "examples": []
+  },
+  {
+    "seed": 26,
+    "weeks": 416,
+    "years": 8,
+    "opener": 11,
+    "middle": 180,
+    "semi": 451,
+    "main": 1438,
+    "shows": 2080,
+    "top": {
+      "opener": 43,
+      "middle": 26,
+      "semi": 71,
+      "main": 20,
+      "shows": 160
+    },
+    "net": 98157.28999999996,
+    "full": 185,
+    "titles": 35,
+    "breakouts": 10,
+    "predictions": 11738,
+    "error": 3030.1683242710433,
+    "covered": 8697,
+    "draw": 240.06092801696033,
+    "straight": 130.36385896888197,
+    "comparisons": 85,
+    "examples": []
+  },
+  {
+    "seed": 27,
+    "weeks": 416,
+    "years": 8,
+    "opener": 2,
+    "middle": 226,
+    "semi": 452,
+    "main": 1400,
+    "shows": 2080,
+    "top": {
+      "opener": 58,
+      "middle": 36,
+      "semi": 60,
+      "main": 3,
+      "shows": 157
+    },
+    "net": 599961.78,
+    "full": 272,
+    "titles": 21,
+    "breakouts": 6,
+    "predictions": 12443,
+    "error": 3051.4097438168155,
+    "covered": 9816,
+    "draw": 232.88488182881244,
+    "straight": 156.97068558337983,
+    "comparisons": 80,
+    "examples": []
+  },
+  {
+    "seed": 28,
+    "weeks": 416,
+    "years": 8,
+    "opener": 0,
+    "middle": 138,
+    "semi": 377,
+    "main": 1565,
+    "shows": 2080,
+    "top": {
+      "opener": 63,
+      "middle": 16,
+      "semi": 79,
+      "main": 2,
+      "shows": 160
+    },
+    "net": 234815.53000000014,
+    "full": 197,
+    "titles": 27,
+    "breakouts": 5,
+    "predictions": 12386,
+    "error": 2628.620625090817,
+    "covered": 9700,
+    "draw": 205.8822202324637,
+    "straight": 118.47049220996054,
+    "comparisons": 70,
+    "examples": []
+  },
+  {
+    "seed": 29,
+    "weeks": 416,
+    "years": 8,
+    "opener": 7,
+    "middle": 136,
+    "semi": 366,
+    "main": 1571,
+    "shows": 2080,
+    "top": {
+      "opener": 61,
+      "middle": 25,
+      "semi": 71,
+      "main": 3,
+      "shows": 160
+    },
+    "net": 359375.1800000003,
+    "full": 174,
+    "titles": 22,
+    "breakouts": 9,
+    "predictions": 12157,
+    "error": 2795.593754651103,
+    "covered": 9353,
+    "draw": 218.81331592632446,
+    "straight": 127.96556216891308,
+    "comparisons": 75,
+    "examples": []
+  },
+  {
+    "seed": 30,
+    "weeks": 260,
+    "years": 5,
+    "opener": 19,
+    "middle": 138,
+    "semi": 318,
+    "main": 825,
+    "shows": 1300,
+    "top": {
+      "opener": 29,
+      "middle": 11,
+      "semi": 48,
+      "main": 12,
+      "shows": 100
+    },
+    "net": -52080.980000000025,
+    "full": 132,
+    "titles": 26,
+    "breakouts": 8,
+    "predictions": 5972,
+    "error": 1611.2568181470238,
+    "covered": 4402,
+    "draw": 154.6901186232258,
+    "straight": 91.96480434415979,
+    "comparisons": 55,
+    "examples": []
+  },
+  {
+    "seed": 31,
+    "weeks": 416,
+    "years": 8,
+    "opener": 2,
+    "middle": 149,
+    "semi": 448,
+    "main": 1481,
+    "shows": 2080,
+    "top": {
+      "opener": 47,
+      "middle": 36,
+      "semi": 75,
+      "main": 2,
+      "shows": 160
+    },
+    "net": 211432.50999999995,
+    "full": 183,
+    "titles": 26,
+    "breakouts": 7,
+    "predictions": 12425,
+    "error": 2563.5274046915038,
+    "covered": 9482,
+    "draw": 225.5809473503772,
+    "straight": 141.99519574583385,
+    "comparisons": 85,
+    "examples": []
+  },
+  {
+    "seed": 32,
+    "weeks": 416,
+    "years": 8,
+    "opener": 7,
+    "middle": 205,
+    "semi": 392,
+    "main": 1476,
+    "shows": 2080,
+    "top": {
+      "opener": 65,
+      "middle": 35,
+      "semi": 54,
+      "main": 6,
+      "shows": 160
+    },
+    "net": 555909.9699999997,
+    "full": 243,
+    "titles": 26,
+    "breakouts": 7,
+    "predictions": 12181,
+    "error": 3199.083602572625,
+    "covered": 9455,
+    "draw": 213.9673786370131,
+    "straight": 142.08910538436106,
+    "comparisons": 65,
+    "examples": []
+  },
+  {
+    "seed": 33,
+    "weeks": 416,
+    "years": 8,
+    "opener": 9,
+    "middle": 170,
+    "semi": 465,
+    "main": 1436,
+    "shows": 2080,
+    "top": {
+      "opener": 42,
+      "middle": 35,
+      "semi": 77,
+      "main": 6,
+      "shows": 160
+    },
+    "net": 228831.68000000002,
+    "full": 268,
+    "titles": 19,
+    "breakouts": 10,
+    "predictions": 11554,
+    "error": 3341.765486951137,
+    "covered": 8680,
+    "draw": 251.28323065943155,
+    "straight": 172.2420201327062,
+    "comparisons": 75,
+    "examples": []
+  },
+  {
+    "seed": 34,
+    "weeks": 416,
+    "years": 8,
+    "opener": 1,
+    "middle": 156,
+    "semi": 476,
+    "main": 1447,
+    "shows": 2080,
+    "top": {
+      "opener": 69,
+      "middle": 29,
+      "semi": 61,
+      "main": 1,
+      "shows": 160
+    },
+    "net": 550266.8500000004,
+    "full": 265,
+    "titles": 27,
+    "breakouts": 4,
+    "predictions": 12224,
+    "error": 3245.670196574107,
+    "covered": 9527,
+    "draw": 190.34967876637086,
+    "straight": 111.57321216716726,
+    "comparisons": 60,
+    "examples": []
+  },
+  {
+    "seed": 35,
+    "weeks": 416,
+    "years": 8,
+    "opener": 6,
+    "middle": 122,
+    "semi": 490,
+    "main": 1462,
+    "shows": 2080,
+    "top": {
+      "opener": 61,
+      "middle": 20,
+      "semi": 65,
+      "main": 14,
+      "shows": 160
+    },
+    "net": 143495.49,
+    "full": 253,
+    "titles": 35,
+    "breakouts": 7,
+    "predictions": 10762,
+    "error": 2577.392270728403,
+    "covered": 8258,
+    "draw": 246.06529347469362,
+    "straight": 144.9498416665328,
+    "comparisons": 85,
+    "examples": []
+  },
+  {
+    "seed": 36,
+    "weeks": 416,
+    "years": 8,
+    "opener": 18,
+    "middle": 182,
+    "semi": 430,
+    "main": 1450,
+    "shows": 2080,
+    "top": {
+      "opener": 59,
+      "middle": 46,
+      "semi": 42,
+      "main": 13,
+      "shows": 160
+    },
+    "net": 91171.08999999995,
+    "full": 175,
+    "titles": 27,
+    "breakouts": 12,
+    "predictions": 11087,
+    "error": 3173.7672926954733,
+    "covered": 8517,
+    "draw": 190.80534496823307,
+    "straight": 108.90097366484616,
+    "comparisons": 70,
+    "examples": []
+  },
+  {
+    "seed": 37,
+    "weeks": 416,
+    "years": 8,
+    "opener": 13,
+    "middle": 190,
+    "semi": 362,
+    "main": 1515,
+    "shows": 2080,
+    "top": {
+      "opener": 61,
+      "middle": 34,
+      "semi": 57,
+      "main": 8,
+      "shows": 160
+    },
+    "net": 130570.53000000003,
+    "full": 186,
+    "titles": 14,
+    "breakouts": 8,
+    "predictions": 11218,
+    "error": 2665.3250731643243,
+    "covered": 8809,
+    "draw": 185.95599316238608,
+    "straight": 119.95667791228048,
+    "comparisons": 60,
+    "examples": []
+  },
+  {
+    "seed": 38,
+    "weeks": 416,
+    "years": 8,
+    "opener": 7,
+    "middle": 161,
+    "semi": 376,
+    "main": 1536,
+    "shows": 2080,
+    "top": {
+      "opener": 55,
+      "middle": 28,
+      "semi": 68,
+      "main": 9,
+      "shows": 160
+    },
+    "net": 89091.55999999988,
+    "full": 236,
+    "titles": 33,
+    "breakouts": 7,
+    "predictions": 12268,
+    "error": 2792.9568659439897,
+    "covered": 9146,
+    "draw": 201.46618629211537,
+    "straight": 113.19591145625121,
+    "comparisons": 70,
+    "examples": []
+  },
+  {
+    "seed": 39,
+    "weeks": 416,
+    "years": 8,
+    "opener": 5,
+    "middle": 236,
+    "semi": 481,
+    "main": 1358,
+    "shows": 2080,
+    "top": {
+      "opener": 59,
+      "middle": 35,
+      "semi": 51,
+      "main": 15,
+      "shows": 160
+    },
+    "net": 349982.5700000003,
+    "full": 190,
+    "titles": 29,
+    "breakouts": 8,
+    "predictions": 12357,
+    "error": 3089.575882292218,
+    "covered": 9481,
+    "draw": 133.49522911410125,
+    "straight": 74.58762970908099,
+    "comparisons": 45,
+    "examples": []
+  },
+  {
+    "seed": 40,
+    "weeks": 106,
+    "years": 2,
+    "opener": 0,
+    "middle": 42,
+    "semi": 115,
+    "main": 373,
+    "shows": 530,
+    "top": {
+      "opener": 14,
+      "middle": 16,
+      "semi": 11,
+      "main": 4,
+      "shows": 45
+    },
+    "net": -50324.01000000001,
+    "full": 67,
+    "titles": 6,
+    "breakouts": 3,
+    "predictions": 2572,
+    "error": 649.049915531621,
+    "covered": 1980,
+    "draw": 41.70356466691772,
+    "straight": 25.94437778611,
+    "comparisons": 15,
+    "examples": []
+  }
+]

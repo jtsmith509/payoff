@@ -1,3 +1,5 @@
+import { earlyTrial } from './early-trial';
+export { withEarlyTrial, type EarlyTrial } from './early-trial';
 import type { Constants } from '@payoff/constants';
 import { PACED_STAMINA } from '../sim/stipulation';
 import { defineEntry } from '../registry/types';
@@ -127,6 +129,7 @@ export function tOpt(label: PositionLabel): number {
 }
 
 export function positionMult(label: PositionLabel): number {
+  if (label === 'opener' && earlyTrial && 'opener' in earlyTrial) return earlyTrial.opener;
   return F_POS[label];
 }
 
@@ -168,6 +171,10 @@ export function fTime(minutes: number, label: PositionLabel, meanPhysicality: nu
   const stamina = (10 + 25 * (clamp(meanPhysicality, 0, 100) / 100)) * (paced ? PACED_STAMINA : 1);
   const length = !range ? Math.sqrt(Math.min(1, minutes / T_OPT[label]))
     : minutes < range.low ? Math.sqrt(Math.max(0, minutes) / range.low) : minutes > range.high && !paced ? Math.exp(-(minutes - range.high) / RANGE_PAST) : 1;
+  if (earlyTrial && 'relief' in earlyTrial && range && !paced && minutes > Math.max(stamina, range.high)) {
+    const overlap = minutes - Math.max(stamina, range.high);
+    return length * Math.exp(-(minutes - stamina - overlap * earlyTrial.relief) / 10);
+  }
   return length * (minutes > stamina ? Math.exp(-(minutes - stamina) / 10) : 1);
 }
 

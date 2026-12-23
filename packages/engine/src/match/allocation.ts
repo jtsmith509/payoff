@@ -1,3 +1,4 @@
+import { earlyTrial } from './early-trial';
 import type { Constants } from '@payoff/constants';
 import { defineEntry } from '../registry/types';
 import type { AllocationShare } from '../model/types';
@@ -11,7 +12,16 @@ import { positionWeight, type PositionLabel } from '../sim/card';
 export function defaultAllocation(labels: readonly PositionLabel[], c: Constants): AllocationShare[] {
   const w = labels.map((l) => positionWeight(l, c));
   const total = w.reduce((a, b) => a + b, 0);
-  return w.map((x) => ({ focus: x / total, production: x / total, hype: x / total }));
+  const shares = w.map((x) => ({ focus: x / total, production: x / total, hype: x / total }));
+  if (earlyTrial && 'move' in earlyTrial) {
+    const first = shares[labels.indexOf('opener')], last = shares[labels.indexOf('main')];
+    if (first && last) {
+      const delta = last.production * earlyTrial.move;
+      first.production += delta;
+      last.production -= delta;
+    }
+  }
+  return shares;
 }
 
 const TOL = 1e-9;
