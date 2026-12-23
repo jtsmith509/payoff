@@ -9,7 +9,7 @@ const D = [
   ['a first main event', 'A first main event', [['fifty-five', 'a man who mostly loses, and loses this too', 18, 18], ['none in a row', 'he was on a long winning run, and it ends', 21, 10], ['sat down', 'he waited a long time and won them all', 7, 30], ['home early', 'he lost them all']]],
   ['the favorite is thrown out', 'The favorite is thrown out', [['came to see', 'three towns or more, against a villain', 34, 13]]],
   ['a feud is settled', 'A feud is settled', [['everybody agrees', 'the man who was behind wins the last one', 8, 38], ['closer', 'the man who was ahead wins again', 7, 43], ['shut out', 'one of them never won', 33, 17], ['by one', 'they were level before the last one', 20, 8]]],
-  ['an old main event comes back', 'An old main event comes back', [['last week', 'it was gone one week', 21, 37], ['remember', 'a town buys far fewer tickets than before', 17, 48], ['always this good', 'a town buys far more', 30, 9], ['complaining', 'it was gone a few weeks']]],
+  ['an old main event comes back', 'An old main event comes back', [['last week', 'it was gone one week', 21, 37], ['remember', 'a town buys far fewer tickets than before', 17, 48], ['always this good', 'a town buys far more', 30, 9]]],
   ['town fills up at last', 'A town fills up at last', [['were there', 'the best match there was in front of a small house', 4, 8], ['two seats', 'it was half empty not long ago', 33, 6]]],
   ['a new main event', 'A new main event', [['poster', 'Port Quinlan sells out either way', 8, 11], ['up', 'a town likes the new one better', 35, 2], ['available', 'a town liked the old one better', 34, 9], ['likes wednesdays', 'it makes no difference']]],
   ['the favorite cheats', 'The favorite cheats', [['a rule', 'the villain did it to him last week', 34, 3], ['saw it', 'any other time', 12, 2]]],
@@ -46,7 +46,7 @@ for (const [kind, title, ids] of D) {
 const run = [...paper(careers.find((c) => c.seed === 34), rare)].slice(0, 13);
 out.push(`# The first stories
 
-**Status:** written 2026-12-23 for the owner to read. Step 4 of [Writing that knows the story](VOICE-PLAN.md), in the editor's [approved voice](VOICES.md). Nothing here is in the game.
+**Status:** written 2026-12-23. The owner asked for a judgment call on which ones miss, so one is cut and six are rewritten. Step 4 of [Writing that knows the story](VOICE-PLAN.md), in the editor's [approved voice](VOICES.md). Nothing here is in the game.
 
 These cover the twenty-four situations that lead the paper most often, from [the measurements](SITUATIONS.md). There are ${n} stories, because some situations can go more than one way. Each is numbered, so a note can say "drop 12" or "17 is too long".
 

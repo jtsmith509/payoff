@@ -45,7 +45,7 @@ const V = {
     ['home early', (f) => f.lost === f.n && f.n >= 3, (f, w) => ({ h: `${w.s(f.who)} goes on last`, t: `${w.n(f.who)} wrestled here ${num(f.before)} times before he got the main event. ${w.n(f.opp)} beat him in ${num(f.n)} towns. He used to lose early and get a good night's sleep.` }), (f) => f.losses > f.wins],
   ],
   'the favorite is thrown out': [
-    ['came to see', (f) => f.oppSide === 'heel' && f.nights.length >= 3, (f, w) => ({ h: `${w.s(f.who)} thrown out, by popular demand`, t: `${w.n(f.who)} was thrown out in ${num(f.nights.length)} towns this week for what he did to ${w.n(f.opp)}. Those towns had bought ${people(f.nights.reduce((s, n) => s + n.att, 0))} tickets to see him do it.` })],
+    ['came to see', (f) => f.oppSide === 'heel' && f.nights.length >= 3, (f, w) => ({ h: `${w.s(f.who)} gets thrown out`, t: `${w.n(f.who)} was thrown out in ${num(f.nights.length)} towns this week for what he did to ${w.n(f.opp)}. Those towns had bought ${people(f.nights.reduce((s, n) => s + n.att, 0))} tickets to see him do it.` })],
   ],
   'a feud is settled': [
     ['everybody agrees', (f) => f.last?.w && f.winner.wins < f.loser.wins - 1, (f, w) => ({ h: `${w.s(f.winner.id)} wins it, ${num(f.winner.wins)} to ${num(f.loser.wins)}`, t: `${w.n(f.loser.id)} beat ${w.n(f.winner.id)} ${times(f.loser.wins)} since ${w.month(f.firstMet.week)}. ${w.n(f.winner.id)} only beat him ${times(f.winner.wins)}. But ${f.winner.wins === 1 ? 'that' : 'one of those'} was Saturday, and it was the last one, so everybody agrees ${w.n(f.winner.id)} won.` })],
@@ -57,7 +57,6 @@ const V = {
     ['last week', (f) => f.gap === 2 && f.ran.length >= 3, (f, w) => ({ h: 'Back to normal', t: `For one week, the main event was somebody besides ${w.n(f.pair.a)} and ${w.n(f.pair.b)}. That was last week.` })],
     ['remember', (f) => f.gap >= 6 && f.memory && f.memory.now < f.memory.then * 0.75, (f, w) => ({ h: `${w.s(f.pair.a)} and ${w.s(f.pair.b)} again`, t: `${w.n(f.pair.a)} and ${w.n(f.pair.b)} last had the main event in ${w.month(f.ran.at(-1).week)}. They had it again this week. ${f.memory.town} bought ${people(f.memory.then)} tickets for them in ${w.month(f.ran.at(-1).week)} and ${people(f.memory.now)} on ${f.memory.day}. People remember.` })],
     ['always this good', (f) => f.gap >= 5 && f.memory && f.memory.now > f.memory.then * 1.2, (f, w) => ({ h: `${w.s(f.pair.a)} and ${w.s(f.pair.b)} again`, t: `In ${w.month(f.ran.at(-1).week)}, ${f.memory.town} bought ${people(f.memory.then)} tickets to see ${w.n(f.pair.a)} and ${w.n(f.pair.b)}. They had the main event again this week, and it bought ${people(f.memory.now)}. ${w.n(f.pair.a)} and ${w.n(f.pair.b)} say they were always this good.` })],
-    ['complaining', (f) => f.gap >= 2 && f.gap <= 8 && f.ran.length >= 3, (f, w) => ({ h: `${w.s(f.pair.a)} and ${w.s(f.pair.b)} are back`, t: `${w.n(f.pair.a)} and ${w.n(f.pair.b)} had the main event for ${num(f.ran.length)} weeks, and then other people had it for ${f.gap === 2 ? 'one' : num(f.gap - 1)}. This week they got it back. I'd started to miss complaining about them.` })],
   ],
   'town fills up at last': [
     ['were there', (f) => f.better, (f, w) => ({ h: `${f.house.town} sells out`, t: `Every seat in ${f.house.town} was sold on ${f.house.day}, all ${people(f.house.cap)}. The best match I've seen there was in ${w.month(f.better.week)}. There were ${people(f.better.att)} of us.` })],
@@ -89,7 +88,7 @@ const V = {
     ['four thousand', (f) => f.pq && f.pq.critic < f.night.critic && f.pq.att >= 3000, (f, w) => ({ h: `You should have gone to ${f.night.town}`, t: `${w.n(f.pair.a)} and ${w.n(f.pair.b)} had the best match of the week in ${f.night.town} on ${f.night.day}. ${people(f.night.att)} people saw it. On ${f.pq.day} in Port Quinlan they had a worse one for ${people(f.pq.att)}.` }), (f) => f.isBest],
   ],
   'a very short main event': [
-    ['same ticket', (f) => f.long, (f, w) => ({ h: `${Num(f.nights[0].min)} minutes`, t: `${f.nights[0].town} got ${num(f.nights[0].min)} minutes of ${w.n(f.pair.a)} and ${w.n(f.pair.b)} on ${f.nights[0].day}. ${f.long.town} got ${num(f.long.min)} on ${f.long.day}, for the same ticket. If I lived in ${f.nights[0].town} I'd write to somebody.` })],
+    ['same ticket', (f) => f.long, (f, w) => ({ h: `${Num(f.nights[0].min)} minutes`, t: `${f.nights[0].town} got ${num(f.nights[0].min)} minutes of ${w.n(f.pair.a)} and ${w.n(f.pair.b)} on ${f.nights[0].day}. ${f.long.town} got ${num(f.long.min)} on ${f.long.day}, for the same ticket. Somebody owes ${f.nights[0].town} ${num(f.long.min - f.nights[0].min)} minutes.` })],
   ],
   'same main event, same town, again': [
     ['in line', (f) => f.night.full && f.past.every((p) => p.att >= p.cap), (f, w) => ({ h: `${f.night.town} has had enough`, t: `${f.night.town} has seen ${w.n(f.pair.a)} and ${w.n(f.pair.b)} in the main event ${times(f.here)}, and it's sold out every time. Everybody I asked on ${f.night.day} was tired of it. I asked them in the ticket line.` })],
@@ -115,10 +114,10 @@ const V = {
     ['nobody said', (f) => f.gone, (f, w) => ({ h: `${w.s(f.who)} is back`, t: `In ${w.month(f.gone.week)}, ${w.n(f.who)} lost a match to ${w.n(f.gone.by)}, and the loser had to leave town. He left. It turns out nobody wrote down for how long.` })],
   ],
   'still on top, week after week': [
-    ['jobs', (f) => true, (f, w) => ({ h: `${Num(f.run)} weeks on top`, t: `${w.n(f.pair.a)} and ${w.n(f.pair.b)} have had the main event for ${num(f.run)} weeks. That's ${num(f.nightsRun)} matches. I've had jobs that didn't last that long.` })],
+    ['jobs', (f) => true, (f, w) => ({ h: `${Num(f.run)} weeks on top`, t: `${w.n(f.pair.a)} and ${w.n(f.pair.b)} have had the main event for ${num(f.run)} weeks. That's ${num(f.nightsRun)} matches with the same man. By now I'd think they could do it by mail.` })],
   ],
   'a wrestler is let go': [
-    ['a winning streak', (f) => f.p.wins >= 3 && f.p.streak === f.p.wins && f.p.losses >= 8 && !f.p.draws, (f, w) => ({ h: `${w.s(f.who)} let go`, t: `${w.n(f.who)} lost his first ${num(f.p.losses)} matches here. Then he won ${num(f.p.wins)} in a row, and they let him go.` })],
+    ['a winning streak', (f) => f.p.wins >= 3 && f.p.streak === f.p.wins && f.p.losses >= 8 && !f.p.draws, (f, w) => ({ h: `${Num(f.p.wins)} in a row for ${w.s(f.who)}`, t: `${w.n(f.who)} lost his first ${num(f.p.losses)} matches here. Then he won ${num(f.p.wins)} in a row, and they let him go.` })],
     ['found the five', (f) => f.p.wins >= 10 && f.p.wins >= 2 * f.p.losses && f.p.losses >= 1, (f, w) => ({ h: `${w.s(f.who)} let go`, t: `${w.n(f.who)} won ${num(f.p.wins)} of his ${num(f.p.matches)} matches here, and this week they let him go. I went looking for the reason. I found ${f.p.losses === 1 ? 'the one he lost' : `the ${num(f.p.losses)} he lost`}.` })],
     ['came with', (f) => f.p.wins >= 5 && f.p.wins === f.p.losses, (f, w) => ({ h: `${w.s(f.who)} let go`, t: `${w.n(f.who)} won ${num(f.p.wins)} matches here and lost ${num(f.p.losses)}. They let him go this week. He's leaving with what he came with.` })],
     ['somebody has to', (f) => f.p.losses >= 2 * f.p.wins && f.p.losses >= 10 && f.beat >= 2, (f, w) => ({ h: `${w.s(f.who)} let go`, t: `${w.n(f.who)} was let go this week. He lost ${num(f.p.losses)} matches here. The ${num(f.beat)} people he lost to all said he was very good.` })],
@@ -126,8 +125,8 @@ const V = {
   ],
   'the same winner two weeks running': [
     ['closer', (f) => f.sameOpp && f.pair.nights.every((n) => n.f !== 'dq'), (f, w) => ({ h: `${w.s(f.who)} again`, t: `${w.n(f.who)} beat ${w.n(f.opp)} everywhere they went last week. This week he beat him everywhere again. ${w.n(f.opp)} says he's getting closer.` })],
-    ['thrown out', (f) => f.sameOpp && f.pair.nights.every((n) => n.f === 'dq'), (f, w) => ({ h: `${w.s(f.who)} again`, t: `${w.n(f.who)} has beaten ${w.n(f.opp)} two weeks running, and this week he didn't have to do anything. ${w.n(f.opp)} got himself thrown out in ${num(f.pair.nights.length)} towns.` })],
-    ['same road', (f) => !f.sameOpp, (f, w) => ({ h: `${w.s(f.who)} makes the rounds`, t: `Last week ${w.n(f.who)} beat ${w.n(f.prevOpp)} in every town on the road. This week he beat ${w.n(f.opp)} in every town on the road. He stopped at the same diners.` })],
+    ['thrown out', (f) => f.sameOpp && f.pair.nights.every((n) => n.f === 'dq'), (f, w) => ({ h: `Easy work for ${w.s(f.who)}`, t: `${w.n(f.who)} has beaten ${w.n(f.opp)} two weeks running, and this week he didn't have to do anything. ${w.n(f.opp)} got himself thrown out in ${num(f.pair.nights.length)} towns.` })],
+    ['same road', (f) => !f.sameOpp, (f, w) => ({ h: `${w.s(f.who)} makes the rounds`, t: `Last week ${w.n(f.who)} beat ${w.n(f.prevOpp)} in every town on the road. This week he beat ${w.n(f.opp)} in every town on the road. If you missed last week, that's about what it looked like.` })],
   ],
   'a draw in the main event': [
     ['grateful', (f) => f.lastDraw && f.lastDraw > f.nights[0].min, (f, w) => ({ h: 'Still a draw', t: `Last week ${w.n(f.pair.a)} and ${w.n(f.pair.b)} wrestled ${num(f.lastDraw)} minutes a night and nobody won. This week it was ${num(f.nights[0].min)} minutes a night, and nobody won. I call that an improvement.` })],

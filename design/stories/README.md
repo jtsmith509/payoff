@@ -9,6 +9,7 @@ These fill and check [the first stories](../../docs/writing/STORIES.md). They ar
 | `stories.mjs` | The stories, and which one leads the paper each week |
 | `verify.py` | Recounts the scores, streaks and records from the saved results, without using `memory.mjs` |
 | `mkdoc.mjs` | Writes `STORIES.md` |
+| `feud-trial-sealed.txt` | One entry in the [blind trial](../../docs/writing/FEUD-TRIAL-BRIEF.md), packed so nobody reads it by accident. It was finished before the brief went out |
 
 To run them, from the top of the project:
 

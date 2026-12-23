@@ -106,7 +106,7 @@ The writer gets a whole feud, week by week, and writes it in order, as above. Th
 - Be short. A dull week gets one line: "Farrell won in Millbrook. He cheated. I'll let you know if that changes."
 - A biography tells one thing about a person that you'd repeat to somebody else.
 
-I write the voice pages and the first two dozen stories with the owner. Then Gemini and I each write the same feud, and the owner picks without knowing whose is whose, as before. The winner writes the rest. **Written 2026-12-23:** [the first stories](STORIES.md), for the owner to read.
+I write the voice pages and the first two dozen stories with the owner. Then Gemini and I each write the same feud, and the owner picks without knowing whose is whose, as before. The winner writes the rest. **Written 2026-12-23:** [the first stories](STORIES.md), then edited on the owner's word to make a judgment call. **Next:** the blind trial, on [one feud from start to finish](FEUD-TRIAL-BRIEF.md).
 
 ### 5. Prove it before it ships
 
