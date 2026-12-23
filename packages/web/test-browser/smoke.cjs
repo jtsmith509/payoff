@@ -32202,8 +32202,8 @@ async function webkitOffice(browser) {
           await takeRenewals(page);
           await page.click('#tv-decline');
           await page.click('#confirm-owner');
-          week--;
-          continue;
+          // The offer may be the target itself. Only retry a week that has not played.
+          if ((await saved(page)).world.week < week) { week--; continue; }
         }
         await inspect();
       }
@@ -32851,7 +32851,7 @@ async function webkitOffice(browser) {
   {
     const { ctx, page, errors } = await fresh(browser);
     await scratchRun(page, { seed: 1, level: 'standard' });
-    await playAheadTo(page, 'Week 12 ', '#recap');
+    await playAheadTo(page, null, '#recap-accept');
     await toWeek(page);
     await takeRenewals(page);
     await page.click('#tv-accept');
@@ -32862,6 +32862,8 @@ async function webkitOffice(browser) {
     await takeRenewals(page);
     await page.waitForSelector('#confirm-owner');
     const g = await saved(page), w = g.world, crane = 'C0026', sutter = 'C0004';
+    // The older desk is still used by every career begun before the offers (Q68).
+    delete w.tvRules;
     const who = [crane, sutter];
     g.plans = [{ id: 'promise', kind: 'clean-win', who: [crane], made: 4, until: 17 },
       { id: 'script-crane', kind: 'end', who, made: 4, until: 17 }];
