@@ -1,6 +1,6 @@
 # Writing that knows the story
 
-**Status:** approved 2026-12-23: "go ahead with this plan, in the voice of these samples". Step 1 is [Q61](../queue/Q61-stop-the-repeats.md), for Codex. Nothing here is in the game yet.
+**Status:** approved 2026-12-23: "go ahead with this plan, in the voice of these samples". Step 1 is live (Version 320, [Q61](../queue/Q61-stop-the-repeats.md)). Steps 2 and 3 are measured and approved, and step 4 has its [first stories](STORIES.md). None of the new writing is in the game yet.
 
 The owner, 2026-12-23: "Our Gemini copy was a decent improvement. But it's still feeling very mechanical, wooden, rote and formulaic."
 
@@ -95,7 +95,7 @@ Before anyone writes, I measure how often each one happens over 40 careers, so t
 
 ### 3. Four people, with a page each
 
-The Courier's editor, the booker, the crowd, and whoever keeps the wrestlers' files. Each page says what they want, what they find funny, what they never say, and gives ten approved lines to match. **Drafted:** [Four voices](VOICES.md) waits for the owner's word on the lines.
+The Courier's editor, the booker, the crowd, and whoever keeps the wrestlers' files. Each page says what they want, what they find funny, what they never say, and gives ten approved lines to match. **Approved 2026-12-23:** [Four voices](VOICES.md).
 
 ### 4. Write runs
 
@@ -106,7 +106,7 @@ The writer gets a whole feud, week by week, and writes it in order, as above. Th
 - Be short. A dull week gets one line: "Farrell won in Millbrook. He cheated. I'll let you know if that changes."
 - A biography tells one thing about a person that you'd repeat to somebody else.
 
-I write the voice pages and the first two dozen stories with the owner. Then Gemini and I each write the same feud, and the owner picks without knowing whose is whose, as before. The winner writes the rest.
+I write the voice pages and the first two dozen stories with the owner. Then Gemini and I each write the same feud, and the owner picks without knowing whose is whose, as before. The winner writes the rest. **Written 2026-12-23:** [the first stories](STORIES.md), for the owner to read.
 
 ### 5. Prove it before it ships
 
