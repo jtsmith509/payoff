@@ -4,7 +4,7 @@
  * stands and, when another choice had to give way, a note saying which. Without the rules nothing new is offered.
  */
 import {
-  DRAW_MIN_MINUTES, STIPULATION_RULES, STIPULATIONS, drawLimits, fitToShow,
+  DRAW_MIN_MINUTES, STIPULATION_RULES, STIPULATIONS, drawLimits, showMinutes, SQUEEZE_MINUTES,
   type BoutPlan, type Card, type CardKind, type FallScore, type FinishRules, type FinishType, type MatchBooking, type StipulationKind,
 } from '@payoff/engine';
 import type { Constants } from '@payoff/constants';
@@ -81,11 +81,10 @@ export function callSlot(m: MatchBooking, plan: { winner: string; finish: Finish
 
 /**
  * The call written onto the booker's card: his main event takes the player's winner, finish, fall score, blowoff and
- * length (a draw at least its time limit); every other bout stays as he booked it, unless a called draw's length would run
- * the show long: then, given the constants, his undercard is fitted to the show as he fits his own (fitToShow). The main
- * event keeps his keys in his order, so a call identical to his reads as his card, not an edit (BACKLOG 79).
+ * length. Only automatic bouts can make room. Check callShortfall first. The main event keeps the original key order
+ * so accepting the booker's exact call still counts as his card (BACKLOG 79).
  */
-export function applyCall(card: Card, slot: BoutPlan, c?: Constants): Card {
+export function applyCall(card: Card, slot: BoutPlan, c?: Constants, locked = new Set<string>()): Card {
   const main = card.matches.at(-1);
   if (!main) return card;
   // A call left on another pair would write its winner onto this main event, an illegal card (the 0.66.0 playtest
@@ -100,7 +99,35 @@ export function applyCall(card: Card, slot: BoutPlan, c?: Constants): Card {
   if (stip && slot.falls) next.falls = slot.falls; else delete next.falls;
   if (slot.blowoff) next.blowoff = true; else delete next.blowoff;
   const matches = [...card.matches.slice(0, -1), next];
-  return { ...card, matches: c ? fitToShow(matches, card.segments?.length ?? 0, card.kind, c) : matches };
+  if (!c) return { ...card, matches };
+  // Give the caller the full time promised. Underneath, shorten only automatic
+  // bouts. Draws move between legal limits, never one minute at a time.
+  const room = showMinutes(card.kind, c) - c.PROMO_MINUTES * (card.segments?.length ?? 0);
+  const free = matches.slice(0, -1).flatMap((m, i) => locked.has(m.id) ? [] : [i]);
+  const floor = (m: MatchBooking) => Math.max(SQUEEZE_MINUTES, minutesFloor(m));
+  for (const i of free) {
+    const m = matches[i]!;
+    if (m.minutes < floor(m)) matches[i] = { ...m, minutes: floor(m) };
+  }
+  let over = matches.reduce((sum, m) => sum + m.minutes, 0) - room;
+  while (over > 0) {
+    const i = free.filter(k => matches[k]!.minutes > floor(matches[k]!))
+      .sort((a, b) => matches[b]!.minutes - matches[a]!.minutes)[0];
+    if (i === undefined) break;
+    const m = matches[i]!;
+    const shorter = m.finish === 'draw' ? drawLimits(card.kind).findLast(n => n < m.minutes && n >= floor(m)) : m.minutes - 1;
+    if (shorter === undefined) break;
+    matches[i] = { ...m, minutes: shorter };
+    over -= m.minutes - shorter;
+  }
+  return { ...card, matches };
+}
+
+/** Check the same fit before enabling Lock. */
+export function callShortfall(card: Card, slot: BoutPlan, c: Constants, locked = new Set<string>()): number {
+  const out = applyCall(card, slot, c, locked);
+  const used = out.matches.reduce((sum, m) => sum + m.minutes, c.PROMO_MINUTES * (out.segments?.length ?? 0));
+  return Math.max(0, used - showMinutes(card.kind, c));
 }
 
 /** A pick on the call still stands when the main event's pairing is the same, either way round. */

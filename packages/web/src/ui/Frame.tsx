@@ -122,7 +122,7 @@ function Stat({ stat, id, label, value }: { stat: string; id?: string; label: st
 
 function Countdown({ frame }: { frame: FrameModel }) {
   const c = frame.countdown;
-  return c ? <span class="tb-stat" data-stat="countdown" id={c.id}><small>{c.label}</small> <b>{c.weeks} wk</b></span> : null;
+  return c ? <span class="tb-stat" data-stat="countdown" id={c.id}><small>{c.label}</small> <b>{c.weeks} {c.id === 'mast-classic' ? (c.weeks === 1 ? 'card' : 'cards') : 'wk'}</b></span> : null;
 }
 
 /**

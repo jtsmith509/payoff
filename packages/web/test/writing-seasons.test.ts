@@ -90,8 +90,6 @@ it('checks sixty opening pools and sixty seasons of actual nights, including arc
     }
   }
   expect(flipped).toBe(true);
-  expect(gaps.length).toBeGreaterThan(0);
-  gaps.sort((a, b) => a - b);
-  console.log({ lives, people, signedLives, signed, columns, papers, weeks, returns: gaps.length, shortest: gaps[0],
-    median: gaps[Math.floor(gaps.length / 2)], average: gaps.reduce((a, b) => a + b, 0) / gaps.length });
+  expect(gaps).toHaveLength(0);
+  console.log({ lives, people, signedLives, signed, columns, papers, weeks, returns: gaps.length });
 }, 180_000);

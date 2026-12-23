@@ -5988,6 +5988,15 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 - *Size.* With the draft file (I409), the page goes from 2,894,464 to 2,897,765 bytes, the hosted page from 2,897,359 to 2,900,660. Loop Home starts the car (6,560 bytes) and beam (5,710) alongside the road, 12,270 extra bytes on a fresh visit to that screen. December already uses the 70,588-byte winter base in place of the ordinary road (I405). No extra art loads on the title screen.
 - *Checks.* `portrait-load`, `scene-load`, `flash-plan`, `show-play` and `finish-load` cover waiting, failure, reuse and the opening deadline. Browser checks 720–739 hold files across play and repeat visits, inspect the frames, follow the live canvas and check both Motion settings. Checks 73, 171, 188, 431–433, 502, 504–505, 540–541, 543–544 and 560 now distinguish waiting, optional movement and confirmed failure.
 
+**I433 (2026-12-23). What five years wore out (Version 300, Q33).** Page only. No new save fields or changes to the simulation.
+
+- Date a broken finish from its show key, even after the booker investigates. Count the cards before the Classic from the open week, excluding the Classic itself. Put the Saturday date on Home and the call. In a promotion with a belt, Choose a headliner opens the Classic plan, while Goals keeps the championship candidates.
+- Keep the called length and every owned bout. Reserve promo time and at least five minutes or the stipulation minimum for each automatic bout. Move automatic draws only to legal shorter limits. Before Lock, show the missing time if the card still cannot fit.
+- In both review columns give the result, using only that main event's belt record. Base the monthly note on the previous Saturday's public gate and official rating. Use four openings in calendar order. Station offers and their answers call the run a trial.
+- Look back 52 completed weeks for Courier openings, including last December. With no rested, true story left, print the plain account. Identify earlier cheating and disqualifications from the same wrestler's road main events. Keep the paper's stored form and town.
+
+*Checks.* year-five, hub-calls, card-advice, builder-finishes, writing-seasons and courier cover the dates, timing, review, booker and returns. Browser 1020 chooses a headliner with a reigning champion at three widths. Migrate 101, 103, 105 for the trial and 190, 197 for the card count. A third-year save from the previous build advanced unchanged through load. Three five-year surveys are in the Q33 report.
+
 **I431 (2026-12-23). Play ahead in WebKit (Version 298).** Q31. Browser checks only. No game or save changes.
 
 - Open Delegate when the requested control belongs to the closed menu. WebKit can give a position to the hidden Play ahead summary. Using that position to decide that the menu was open sent the click to the bar beneath it. A player who opened Delegate could use the existing controls.

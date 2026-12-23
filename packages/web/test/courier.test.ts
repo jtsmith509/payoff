@@ -218,7 +218,7 @@ describe('the road editor checks the available facts before choosing a column', 
     const history: RoadEdition[] = [];
     const count = STORIES.filter(s => s.finish === 'dq' && s.fact === 'sold').length;
     for (let i = 0; i <= count; i++) {
-      const ed = chooseEdition(loop, i + 1, history)!;
+      const ed = chooseEdition(loop, i + 1, history, undefined, [])!;
       expect(story(ed.form).fact).toBe('sold');
       history.push(ed, { ...ed, town: 'Millbrook', form: 'clean/1' }, { ...ed, town: 'Fairview', form: 'clean/2' });
     }
@@ -230,7 +230,7 @@ describe('the road editor checks the available facts before choosing a column', 
   });
   it('requires the same two people, last week, with no conflicting results', () => {
     const forms = STORIES.flatMap((s, i) => s.fact === 'sold' ? [{ town: 'Fairview', form: 'story/' + (i + 1), repeat: false }] : []);
-    const read = (matches: MatchLine[], week = 10) => story(chooseEdition(loop, 11, forms, { week, nights: [{ ...loop[0]!, matches }] })!.form).fact;
+    const read = (matches: MatchLine[], week = 10) => story(chooseEdition(loop, 11, forms, { week, nights: [{ ...loop[0]!, matches }] }, [])!.form).fact;
     const other = { ...top, winnerId: 'R', winner: top.b };
     expect(read([top])).toBe('repeat');
     expect(read([other])).toBe('revenge');
@@ -258,4 +258,15 @@ it('looks for an unused truthful column at a rested stop before repeating the se
   expect(loopLead(loop, 22, next)!.lead).toContain('Millbrook');
   // Last season's columns do not force the editor away from this season's biggest story.
   expect(chooseEdition(loop, 53, history, undefined, [])!.town).toBe(loop[0]!.town);
+});
+
+it('rests the opening for the previous 52 weeks and recalls the same offender by month', () => {
+  const loop = nights.map((n, i) => i === 0 ? { ...n, townId: 'T-A' } : n);
+  const recent = STORIES.flatMap((s, i) => s.finish === 'dq' ? [{ form: 'story/' + (i + 1), town: 'Fairview', repeat: false }] : []);
+  const plain = chooseEdition(loop, 256, recent, undefined, recent)!;
+  expect(plain.form).toMatch(/^dq\//);
+  const rested = chooseEdition(loop, 257, recent, undefined, [])!;
+  expect(rested.form).toMatch(/^story\//);
+  expect(loopLead(loop, 257, rested, [{ week: 204, nights: loop }])!.lead).toMatch(/Otto Rourke.*again.*November/);
+  expect(loopLead(loop, 257, rested, [{ week: 258, nights: loop }])!.lead).not.toMatch(/again, as on/);
 });

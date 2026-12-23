@@ -95,7 +95,7 @@ import { bidsBroadcast, bidsFiguresOf, recordWeek as bidsRecordWeek, type BidsPl
 import { SATURDAYS_PLANS, saturdaysAdvice, saturdaysFiguresOf, type SaturdaysAdvice, type SaturdaysBout, type SaturdaysFigures, type SaturdaysPlanAdvice, type SaturdaysPlanId } from '@payoff/engine';
 import { FEUD_ROUTES, pickRoute, routeBeats, routeLead, type FeudRoute, type RoutePick, type RouteWeek } from '@payoff/engine';
 import { officeReportRows } from './office-report';
-import { MONTH_NAMES, civilYear, dateFull, dateLong, dateLongLocal, dateShort, dayDate, dayName, fromIsoDay, isoDay, morningAfter, nightDate, nightLabel, saturdayOf, weekSpan, yearName } from './civil';
+import { incidentNight, cardsBefore, MONTH_NAMES, civilYear, dateFull, dateLong, dateLongLocal, dateShort, dayDate, dayName, fromIsoDay, isoDay, morningAfter, nightDate, nightLabel, saturdayOf, weekSpan, yearName } from './civil';
 import { closeLines } from './career-close';
 import { featureRows, FEATURE_FOOTER } from './feature-list';
 import { awardRun, earnedFeatures, settleLoad, grantWin, progressFile, readWins, storyGate, stripStamp, type PlayerRecord, type Win } from './wins';
@@ -114,7 +114,7 @@ import { slipEffect, slipKind, slipQuote } from './promo-slip';
 import { alternativePair, matchupList, matchupWarning } from './matchup-warnings';
 import { bookersMarks, bookersPair, bookersSuggestion } from './booker-main';
 import { MARKET_INDEX, bookerPromoCall, openerStars, promoForecast, promoLifts, promoSpot } from '@payoff/engine';
-import { applyCall, askFor, asBlowoff, callSlot, drawMinutes, keepCall, finishOptions, minutesFloor, notBlowoff, pickFalls, pickFinish, pickMinutes, pickStip, stipOptions } from './finishes';
+import { callShortfall, applyCall, askFor, asBlowoff, callSlot, drawMinutes, keepCall, finishOptions, minutesFloor, notBlowoff, pickFalls, pickFinish, pickMinutes, pickStip, stipOptions } from './finishes';
 import { canMoveUp, planDates, callLead, nextCall, type CallRecord } from './call-lead';
 import { callButton, officeLine as autoOfficeLine, officeOwed } from './opening';
 import { feudsHelp, fileHelp, forecastHelp, talentHelp, type HelpSection, townsHelp } from './help-copy';
@@ -139,12 +139,12 @@ import { plainName } from './plain-name';
 import { faceLine, faceProgress, markPct, knownTier } from './face-goal';
 import { boutGroups, business, chooseEdition, readEditions, type Editions, loopLead, majorNews, samePair, sameResult, repeatSpan, turnNews, weeklyLine } from './courier';
 import { feudEndLine, ownerCalls, priceCallText, rosterCallText, soldCommon, soldTake, splitDecisions, thinTake } from './results-copy';
-import { closeYear, closesYear, compactReports, recordWeek, reviewDue, type YearFacts, type YearImproved, type YearReview } from './year';
+import { classicReviewLine, closeYear, closesYear, compactReports, recordWeek, reviewDue, type YearFacts, type YearImproved, type YearReview } from './year';
 import { estimatedHeadline, filePotential, potentialOf, potentialSortKey, potentialText, type Level, type Potential } from './potential';
 import { bookingBelt, canBeTitleBout, carriesTitle, keepTitleLegal, legacyDqLine, setTitleBout, titleNote, titleOf, withTitleMatch } from './title';
 import { buildingOf, companyOf, townPrefix } from './places';
 import { bestMatches, biggestCrowds, newRecords, newRunId, peakStars, premiseFeudNote, premiseFeuds, recordSeasons, runWeek, sampleStars, seasonOfWeek, startRun, validRunRecord, type RunRecord } from './records';
-import { PROMOTION, ROAD, SANDBOX, SCENARIOS, VACANT, menuListed, nextTentpole, runIdentity, savedCareer, scenarioDef, scenarioIds, yearEnd, yearOf, type Drafted, type ScenarioDef } from './scenarios';
+import { PROMOTION, ROAD, SANDBOX, SCENARIOS, VACANT, menuListed, nextTentpole, runIdentity, savedCareer, scenarioDef, scenarioIds, yearEnd, type Drafted, type ScenarioDef } from './scenarios';
 import { activePlans, applyEdits, departedOf, feudEndOf, headlinerOut, unavailableConflict, pairKey, planConflicts, planText, replanScript, scriptActive, scriptBeats, scriptConflicts, settlePlans, settleScripts, validPlans, withScriptConflicts, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
 import { gameKey, groupSaves, playedWhen } from './load-list';
 import { campaignLength, careerSaves, continueLine, keptName, tabStep } from './front';
@@ -1554,7 +1554,7 @@ const profile = () => promotionProfile(game?.world.promotion);
 /** "Port Quinlan Lamplight Classic" and "the Lamplight Classic", for the December tentpole. */
 const classic = () => profile().tentpoleName;
 /** One date on Home, whether the headliner is waiting for a pick or already chosen. */
-const classicDated = () => scorecard() ? classic() : `${classic()} · Week ${wkNo(classicWeek())} · ${nightLabel(classicWeek(), 'Sat')}`;
+const classicDated = () => scorecard() ? `${classic()} · ${nightLabel(classicWeek(), 'Sat')}` : `${classic()} · Week ${wkNo(classicWeek())} · ${nightLabel(classicWeek(), 'Sat')}`;
 const classicShort = () => { const n = profile().tentpoleName, home = homeTown(); return `the ${home && n.startsWith(`${home} `) ? n.slice(home.length + 1) : n}`; };
 const homeTown = () => game?.world.towns.find((t) => t.id === profile().homeTownId)?.name ?? 'the home town';
 const Cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
@@ -3136,8 +3136,8 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekR
         if (old) g.editions[r.week] = old;
       }
     }
-    const season = Object.entries(g.editions).filter(([week]) => yearOf(Number(week)) === yearOf(rep.week)).map(([, e]) => e);
-    const edition = chooseEdition(rep.nights, rep.week, Object.values(g.editions), g.reports.at(-1), season);
+    const resting = Object.entries(g.editions).filter(([week]) => rep.week - Number(week) <= 52).map(([, e]) => e);
+    const edition = chooseEdition(rep.nights, rep.week, Object.values(g.editions), g.reports.at(-1), resting);
     if (edition) g.editions[rep.week] = edition;
   }
   g.reports.push(rep);
@@ -4730,7 +4730,7 @@ function countdown(): FrameFacts['countdown'] {
     const next = championCountdown(championTiming());
     return next ? to('mast-champ', next) : null;
   }
-  return to('mast-classic', { label: `To ${classicShort()}`, week: classicWeek() });
+  return to('mast-classic', { label: `Before ${classicShort()}`, week: classicWeek() - 1 });
 }
 
 /** The next big show; its link opens the Feuds page at its heading (the old calendar lives there now; D119 item 12). */
@@ -5388,10 +5388,10 @@ function saturdayReview(week: NextAction | null): HTMLElement | null {
 
 /** Only offer a finish on a verified booker row. A call, a locked slot or an owner's
  * edit takes priority even when it happens to match the original proposal. */
-function saturdayCredit(m: MatchBooking, proposal: Card | undefined): 'locked' | 'mine' | 'booker' {
+function bookingCredit(m: MatchBooking, proposal: Card | undefined, which: 'big' | 'loop' = 'big'): 'locked' | 'mine' | 'booker' {
   const g = game!, week = g.world.week + 1;
   const filled = g.filled?.week === week ? g.filled : undefined;
-  if ((g.called?.week === week && g.called.which === 'big' && g.called.id === m.id) || filled?.owned?.[m.id] === bookingSig(m)) return 'locked';
+  if ((g.called?.week === week && g.called.which === which && g.called.id === m.id) || filled?.owned?.[m.id] === bookingSig(m)) return 'locked';
   if (g.draft?.finishEdit?.id === m.id || (g.mine?.week === week && g.mine.ids.includes(m.id))) return 'mine';
   // At Ready the submission records who booked each bout, including a booker fill around a script.
   // The raw engine proposal would attribute that entire fill to the player.
@@ -5409,7 +5409,7 @@ function saturdayOffer(cards: WeekCards) {
   if (decision && cardsRules(decision).blocked()) return { reason: 'rules' as const };
   const proposal = decision?.proposal.big;
   return finishOffer(cards, { ...booking, plans: g.plans, scripts: g.scripts, refusals: g.answers.refusals,
-    booker: m => saturdayCredit(m, proposal) === 'booker' }, C);
+    booker: m => bookingCredit(m, proposal) === 'booker' }, C);
 }
 
 const finishBlocked = {
@@ -5499,7 +5499,7 @@ function saturdayOrder(): HTMLElement {
     h('ol', {}, ms.map((m, i) => h('li', {}, h('button', { 'data-bout': m.id, onclick: review(m) },
       h('span', {}, `${i + 1}. ${m.wrestlers.map(nameOf).join(' vs ')}`),
       h('b', { class: 'num' }, boutResult(m, shortName)),
-      h('span', { class: 'note' }, labels[saturdayCredit(m, proposed)]))))),
+      h('span', { class: 'note' }, labels[bookingCredit(m, proposed)]))))),
     left.length ? [h('h3', {}, 'Feuds left out this week'), h('ul', {}, left.map(({ a, b, ends }) =>
       h('li', {}, `${nameOf(a)}–${nameOf(b)} · ${ends || !g.world.feuds ? 'Ends this week' : 'At risk'}`)))] : null);
 }
@@ -5633,7 +5633,7 @@ function hubFacts(wf: WeekFacts, calls: readonly Call[]): HubFacts {
   const nextTown = nextNight ? townAtIndex(w, nextNight.townIndex)?.name : undefined;
   const tentNext = next <= horizon() && calendarWeek(next).isTentpole;
   const date: HubFacts['date'] = classicOn || tentNext
-    ? { label: classicDated(), weeks: Math.max(0, end - w.week), classic: true, headliner: !!headlinerPlan(), headlinerOut: headlinerOutOf(headlinerPlan()), where: null,
+    ? { label: classicDated(), weeks: Math.max(0, end - wk), classic: true, headliner: !!headlinerPlan(), headlinerOut: headlinerOutOf(headlinerPlan()), where: null,
       // B3: the shortlist's feuds that exist on the date and are old enough by then.
       carry: headlinerCandidates().filter((x) => x.running && !droppedNow(x.a, x.b) && towardOf(x.a, x.b) + (end - wk) >= C.BLOWOFF_MIN_WEEKS).length }
     : next <= horizon() ? { label: 'Next big show', weeks: Math.max(0, next - w.week), classic: false, headliner: false, headlinerOut: null, carry: 0, where: `${next === wk ? 'This Saturday' : nightLabel(next, 'Sat')}${nextTown ? ` · ${nextTown}` : ''}` } : null;
@@ -7880,7 +7880,7 @@ function introPanel(): HTMLElement {
     beltRun() ? beltIntro() : null,
     satRun() ? satIntro() : null,
     bidsRun() ? bidsIntro() : null,
-    tvRun() ? h('p', { id: 'intro-tv' }, `Nobody has ever put it on television. Channel 6 is watching: expect its offer in week ${wkNo(CHANNEL_SIX.offerWeek)}, a weekly pilot from week ${wkNo(CHANNEL_SIX.pilotWeek)}, and its decision at the end of week ${wkNo(CHANNEL_SIX.decideWeek)}. The year's test is September's big show, week ${wkNo(CHANNEL_SIX.endWeek)}: what airs free mustn't empty the house.`) : null,
+    tvRun() ? h('p', { id: 'intro-tv' }, `Nobody has ever put it on television. Channel 6 is watching: expect its offer in week ${wkNo(CHANNEL_SIX.offerWeek)}, a weekly trial from week ${wkNo(CHANNEL_SIX.pilotWeek)}, and its decision at the end of week ${wkNo(CHANNEL_SIX.decideWeek)}. The year's test is September's big show, week ${wkNo(CHANNEL_SIX.endWeek)}: what airs free mustn't empty the house.`) : null,
     tvRun() ? presenceIntro() : null,
     h('p', { class: 'note' }, `Known for: ${p.bookingIdentity.charAt(0).toLowerCase()}${p.bookingIdentity.slice(1)}. Home: ${w.towns.find((t) => t.id === p.homeTownId)?.name ?? '?'}, on ${p.circuitName}.${noClassic() ? '' : ` The ${classic()} is in week ${wkNo(classicWeek())}.`}`));
 }
@@ -8080,7 +8080,14 @@ function storyGoals(): HTMLElement {
 
 const factMatch = (m: YearFacts['best']) => (m ? `${m.a} vs ${m.b}, ${starText(m.official)} official${m.blowoff ? ' (a blowoff)' : ''}, week ${wkNo(m.week)}` : '—');
 const factCrowd = (c: YearFacts['crowd']) => (c ? `${c.attendance.toLocaleString('en-US')} in ${c.town}, week ${wkNo(c.week)}` : '—');
-const factClassic = (k: YearFacts['classic']) => (k ? `${Math.round((100 * k.attendance) / Math.max(1, k.capacity))}% of the house${k.main ? `; ${k.main.a} vs ${k.main.b}, ${starText(k.main.official)} official` : ''}` : 'not run');
+function factClassic(k: YearFacts['classic']): string {
+  if (!k) return 'not run';
+  const house = `${Math.round(100 * k.attendance / Math.max(1, k.capacity))}% of the house`;
+  if (!k.main) return house;
+  const report = game!.reports.find(r => r.week === k.week);
+  const belt = report?.nights.find(n => n.kind === 'tentpole')?.matches.at(-1)?.belt;
+  return `${house} · ${classicReviewLine(k.main, belt)}, ${starText(k.main.official)} official`;
+}
 const factPlans = (f: YearFacts) => (f.plans.length ? `${f.plans.filter((p) => p.met).length} of ${f.plans.length} kept` : 'none settled');
 const factTitle = (t: YearReview['title']) => (!t ? '—' : `${t.holder ? `${t.holder}, champion since ${dated(t.since ?? 0)}` : 'vacant'} · ${t.changes === 0 ? 'no reign began' : `${t.changes} reign${t.changes === 1 ? '' : 's'} began`} · Prestige ${Math.round(t.prestige)}`);
 /** A week with its year, for history that spans years (Codex R11, I202): "week 4 of 1953". */
@@ -9493,6 +9500,8 @@ function fileReport(): void {
   const town = next <= horizon() ? hall(next)?.name : undefined;
   const road = g.scenario.id === ROAD.id ? roadEvidence(w, hall(end)?.capacity ?? 0, undefined) : null;
   const objective = road || scorecard() ? undefined : tvRun() ? tvGateText(week, false) : satRun() ? nextTourDate() : goalLine();
+  const saturday = g.reports.findLast(r => r.week < week && r.nights.some(n => n.day === 'Sat'))?.nights.find(n => n.day === 'Sat');
+  const top = saturday?.matches.at(-1);
   const r = issueReport({ week, office: p.name, from: bookerName(), level: level(), takeover,
     star: best && { id: best.id, name: best.name, power: Math.round(best.starPower) },
     newDraw: best?.id !== previous?.draw,
@@ -9500,6 +9509,8 @@ function fileReport(): void {
       forecast: f ? starRange(f) : undefined } : undefined,
     newFeud: !!(a && b && pick?.program && previous?.rivals !== JSON.stringify([a.id, b.id].sort())),
     show: town ? { week: next, town } : undefined,
+    saturday: saturday && top && top.official !== null ? { town: saturday.town, attendance: saturday.attendance,
+      capacity: saturday.capacity, a: top.a, b: top.b, stars: top.official } : undefined,
     cash: p.cash, costs: weeklyCost(w.history), change: previous?.balance === undefined ? undefined : p.cash - previous.balance,
     classic: road ? { name: classic(), needed: road.needed, target: road.target, week: end,
       margin: cashProgress(p.cash, g.scenario.startCash).margin } : undefined,
@@ -11101,8 +11112,7 @@ const headlinerPlan = (): Plan | undefined => game?.plans?.find((p) => p.headlin
 function headlinerRow(): WeekFacts['headliner'] {
   const w = game!.world, wk = w.week + 1;
   if (champRun() || beltRun() || tvRun() || satRun() || wk > classicWeek() || !decemberOpen()) return null;
-  // Counted as the top bar counts (check 198), except the Classic's own week, which reads This week (final review M3).
-  const p = headlinerPlan(), weeks = wk >= classicWeek() ? 0 : classicWeek() - w.week;
+  const p = headlinerPlan(), weeks = classicWeek() - wk;
   if (!p) return { label: classicDated(), weeks, out: null };
   if (!headlinerOutOf(p)) return null;
   const why = planCtx().unavailable;
@@ -11216,7 +11226,8 @@ function headlinerTiming(x: Headliner, end: number): HTMLElement {
     clash ? ` It could end ${clash} unless those wrestlers keep working together each week too. A promo counts.` : '');
 }
 function headlinerPanel(): HTMLElement | null {
-  if (champRun() || beltRun() || (careerBelt() && titleOf(game!.world))) return championPanel();
+  // A career can have a championship and a Classic plan. Keep challengers under Goals.
+  if (champRun() || beltRun() || (panel !== 'headliner' && careerBelt() && titleOf(game!.world))) return championPanel();
   if (tvRun()) return stationPanel();
   if (satRun()) return visitorPanel();
   const g = game!, now = g.world.week + 1, end = classicWeek();
@@ -11421,7 +11432,7 @@ function stationPanel(): HTMLElement | null {
     h('p', { class: 'note' }, `The station has been asking about your shows. Its offer is expected in week ${wkNo(tv.offered)}.`));
   const known = knownOnAir(tv);
   return h('section', { class: 'headliner', id: 'station', tabindex: -1, 'aria-labelledby': 'station-title' }, head,
-    h('p', { class: 'note', id: 'station-status' }, tv.status === 'renewed' ? `Renewed: it airs to week ${wkNo(tv.until)} at ${dollars(tv.fee)} a week.` : tv.status === 'passed' ? 'It passed on the show: no more broadcasts.' : now < tv.from ? `The pilot starts in week ${wkNo(tv.from)}.` : `The pilot: it decides at the end of week ${wkNo(tv.decide)}.`),
+    h('p', { class: 'note', id: 'station-status' }, tv.status === 'renewed' ? `Renewed: it airs to week ${wkNo(tv.until)} at ${dollars(tv.fee)} a week.` : tv.status === 'passed' ? 'It passed on the show: no more broadcasts.' : now < tv.from ? `The trial starts in week ${wkNo(tv.from)}.` : `The trial: it decides at the end of week ${wkNo(tv.decide)}.`),
     h('p', { class: 'note' }, stationLine(tv)),
     known.length ? h('div', {}, h('span', { class: 'label' }, 'Known from television'),
       knownMark(), h('ul', { class: 'plain', id: 'station-known' }, known.slice(0, 5).map((k) => h('li', {}, who(k.id), h('span', { class: 'note' }, ' · ', knownWhere(k)))))) : null);
@@ -11474,7 +11485,7 @@ function tvPriorities(): Priority[] {
     : { id: 'priority-go', label: 'See the station', to: () => { openFile('books'); focusAfter = 'books-tv'; render(); } };
   const toOffer = { id: 'priority-go', label: 'Answer it', to: () => { const el = document.getElementById('tv-offer'); el?.scrollIntoView({ block: 'center' }); (document.getElementById('tv-accept') as HTMLElement | null)?.focus({ preventScroll: true }); } };
   if (g.world.tvMarket && tv.status === 'offered' && now === tv.offered) {
-    out.push(officeStep() ? { tier: 1, kind: 'tv-offer', icon: 'tv', text: `${tv.station.name} offers a weekly pilot: accept or decline it here this week. No answer is a no.`, go: toOffer }
+    out.push(officeStep() ? { tier: 1, kind: 'tv-offer', icon: 'tv', text: `${tv.station.name} offers a weekly trial: accept or decline it here this week. No answer is a no.`, go: toOffer }
       : { tier: 1, kind: 'tv-offer', icon: 'tv', text: `You answered ${tv.station.name}'s offer at the Office.` });
     return out;
   }
@@ -11563,8 +11574,8 @@ const pilotNet = (tv: Television): number => pilotWeeks(tv) * (tv.production - t
  */
 function pilotMoney(tv: Television): string {
   const week = tv.production - tv.pilotFee, n = pilotWeeks(tv);
-  if (week === 0) return `Pilot breaks even: the station's ${dollars(tv.pilotFee)} a week covers production`;
-  return `Pilot ${week > 0 ? 'costs us' : 'pays us'} ${dollars(Math.abs(week))} a week · ${dollars(Math.abs(pilotNet(tv)))} over ${n} weeks`;
+  if (week === 0) return `Trial breaks even: the station's ${dollars(tv.pilotFee)} a week covers production`;
+  return `Trial ${week > 0 ? 'costs us' : 'pays us'} ${dollars(Math.abs(week))} a week · ${dollars(Math.abs(pilotNet(tv)))} over ${n} weeks`;
 }
 /** What this week's episode costs or earns, net, in words. */
 const episodeNetText = (tv: Television): string => { const net = tv.production - (tv.status === 'renewed' ? tv.fee : tv.pilotFee); return net > 0 ? `costs ${dollars(net)} net` : `earns ${dollars(-net)} net`; };
@@ -12329,7 +12340,7 @@ function officePriorities(): Priority[] {
   const due = december ? (december.running ? end : Math.max(now, december.start)) : null;
   const plan = { id: 'plan-december', label: 'Choose a headliner', to: () => toSection('headliner', 'plan-december') };
   if (december && due !== null && due <= now + 4) out.push({ tier: 2, kind: 'december', icon: 'flag', go: plan,
-    text: december.running ? `${Cap(classicShort())} is ${end - now === 0 ? 'this week' : `${end - now} week${end - now === 1 ? '' : 's'} away`}: choose its headliner.` : `December's headliner: ${nameOf(december.a)} vs ${nameOf(december.b)} ${due === now ? 'should start this week' : `should start in week ${wkNo(due)}`} to be ready for ${classicShort()}.` });
+    text: december.running ? `${Cap(classicShort())} · ${nightLabel(end, 'Sat')} · ${cardsBefore(end - now)}.` : `December's headliner: ${nameOf(december.a)} vs ${nameOf(december.b)} ${due === now ? 'should start this week' : `should start in week ${wkNo(due)}`} to be ready for ${classicShort()} on ${nightLabel(end, 'Sat')}.` });
   // 3. A warning from last week: towns under a third full at the price, a feud going stale.
   const r = g.reports.at(-1);
   if (r && r.week === now - 1) {
@@ -12348,7 +12359,7 @@ function officePriorities(): Priority[] {
     go: { id: 'priority-go', label: 'Open Feuds', to: () => openFile('feuds') } });
   // 4. December's headliner, while the shortlist is open and nothing's due.
   if (december && !(due !== null && due <= now + 4)) out.push({ tier: 4, kind: 'december', icon: 'flag', go: plan,
-    text: `Plan December: choose the feud to headline ${classic()}, and the office will track what it needs each week.` });
+    text: `Plan December: choose the feud to headline ${classic()} on ${nightLabel(end, 'Sat')}.` });
   return out.sort((x, y) => x.tier - y.tier);
 }
 function officePriority(): HTMLElement | null {
@@ -12726,9 +12737,9 @@ function recapOffer(r: Recap): HTMLElement | null {
   const { target, pause } = r.offer;
   const go = (x: 'accept' | 'decline') => () => { recap = null; playAhead(target, pause, (a) => a, x); };
   return h('div', { class: 'stack', id: 'recap-offer' },
-    h('p', { class: 'note' }, `${tv.station.name} offers a weekly pilot from ${wkDated(tv.from)}, and its decision at the end of ${wkDated(tv.decide)}. ${pilotMoney(tv)}.`),
+    h('p', { class: 'note' }, `${tv.station.name} offers a weekly trial from ${wkDated(tv.from)}, and its decision at the end of ${wkDated(tv.decide)}. ${pilotMoney(tv)}.`),
     h('div', { class: 'row' },
-      h('button', { class: 'primary', id: 'recap-accept', onclick: go('accept') }, 'Accept the pilot and play on'),
+      h('button', { class: 'primary', id: 'recap-accept', onclick: go('accept') }, 'Accept the trial and play on'),
       h('button', { id: 'recap-decline', onclick: go('decline') }, 'Decline and play on'),
       h('button', { class: 'ghost', id: 'recap-office', onclick: () => { recap = null; toStepDesk(); const el = document.getElementById('tv-offer'); el?.scrollIntoView({ block: 'center' }); (document.getElementById('tv-accept') as HTMLElement | null)?.focus({ preventScroll: true }); } }, 'Open the Office')));
 }
@@ -12817,7 +12828,7 @@ function officeCalls(o: OwnerDecisions, cards: boolean): string[] {
     noClassic() ? null : o.eventBudget !== undefined ? (o.eventBudget ? `December budget ${dollars(o.eventBudget.production + o.eventBudget.promotion)}` : 'no December budget')
       : o.eventBudgetChange ? 'budget changed' : cards ? null : 'budget unchanged',
     o.commission ? `announce the ${o.commission.name}` : null,
-    o.television === 'accept' ? 'accept the pilot' : o.television === 'decline' ? 'decline the pilot' : o.television === 'off' ? 'take the show off the air' : null,
+    o.television === 'accept' ? 'accept the trial' : o.television === 'decline' ? 'decline the trial' : o.television === 'off' ? 'take the show off the air' : null,
     visitorWords(o.visitor),
     bidsWords(o.bids),
   ].filter((x): x is string => !!x);
@@ -13125,10 +13136,10 @@ function tvOfficeSection(o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerend
     const choice = (x: 'accept' | 'decline', label: string) => h('label', { class: 'check-row', for: `tv-${x}` },
       h('input', { type: 'radio', name: 'tv-answer', id: `tv-${x}`, checked: o.television === x, onchange: () => set({ television: x }) }), h('span', {}, label));
     return h('div', { class: 'form-sub', id: 'tv-offer' }, h('h3', {}, `${tv.station.name}'s offer`),
-      h('p', { class: 'note', id: 'tv-offer-terms' }, `A weekly pilot from week ${wkNo(tv.from)}: one bout and one interview from the loop card, aired free across ${reached.join(', ')}. You pay ${dollars(tv.production)} a week to produce it; the station pays ${dollars(tv.pilotFee)} a week, and ${dollars(tv.fee)} once renewed. It decides at the end of week ${wkNo(tv.decide)} on the last ${JUDGED_EPISODES} broadcasts; renewed, it runs in ${SEASON_WEEKS}-week seasons, each judged the same way.`),
+      h('p', { class: 'note', id: 'tv-offer-terms' }, `A weekly trial from week ${wkNo(tv.from)}: one bout and one interview from the loop card, aired free across ${reached.join(', ')}. You pay ${dollars(tv.production)} a week to produce it; the station pays ${dollars(tv.pilotFee)} a week, and ${dollars(tv.fee)} once renewed. It decides at the end of week ${wkNo(tv.decide)} on the last ${JUDGED_EPISODES} broadcasts; renewed, it runs in ${SEASON_WEEKS}-week seasons, each judged the same way.`),
       h('ul', { class: 'plain tv-dates', id: 'tv-offer-dates' },
         h('li', {}, h('span', { class: 'label' }, 'First broadcast '), `${nightLabel(tv.from, firstLoopNight(tv.from))}, ${yearName(calendarWeek(tv.from).year)} (${wkDated(tv.from)})`),
-        h('li', {}, h('span', { class: 'label' }, 'The whole pilot '), `${pilotWeeks(tv)} broadcasts. ${pilotMoney(tv)} (${dollars(tv.production)} production less the station's ${dollars(tv.pilotFee)} fee)`),
+        h('li', {}, h('span', { class: 'label' }, 'The whole trial '), `${pilotWeeks(tv)} broadcasts. ${pilotMoney(tv)} (${dollars(tv.production)} production less the station's ${dollars(tv.pilotFee)} fee)`),
         h('li', {}, h('span', { class: 'label' }, 'Its decision '), `at the end of ${wkDated(tv.decide)}`)),
       h('fieldset', { class: 'stack', id: 'tv-answer' }, h('legend', { class: 'label' }, 'Your answer'),
         choice('accept', `Accept: the first broadcast goes out live in week ${wkNo(tv.from)}`),
@@ -13364,7 +13375,7 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
     !budgetWeek && budgetDelta < 0 ? `${dollars(-budgetDelta * 100)} less for December` : null,
     // Answers that commit something whether or not they were changed: a championship announced, the station's offer.
     o.commission ? `announce the ${o.commission.name}, crowned in week ${wkNo(o.commission.crowning)}` : null,
-    tvOfferDue(game!.world) ? (o.television === 'accept' ? `accept ${game!.world.tv!.station.name}'s pilot` : o.television === 'decline' ? `decline ${game!.world.tv!.station.name}'s pilot` : null) : o.television === 'off' && tvAnswerOpen('off') ? 'take the show off the air after this week' : null,
+    tvOfferDue(game!.world) ? (o.television === 'accept' ? `accept ${game!.world.tv!.station.name}'s trial` : o.television === 'decline' ? `decline ${game!.world.tv!.station.name}'s trial` : null) : o.television === 'off' && tvAnswerOpen('off') ? 'take the show off the air after this week' : null,
     visitorWords(visitorAsk(o.visitor)),
     bidsWords(bidsAsk(o.bids)),
   ].filter(Boolean).join(' · '));
@@ -13380,7 +13391,7 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
     o.raises?.filter((id) => !namesFor(o, 'release').includes(id)).length ? `raise ${listNames(o.raises.filter((id) => !namesFor(o, 'release').includes(id)).map((id) => nameOf(id)))}` : null,
     budgetWeek ? `December budget ${dollars(ownerTotal(o) * 100)}` : (o.prodChange ?? 0) || (o.promoChange ?? 0) ? 'a change to the December budget' : null,
     o.commission ? `announce the ${o.commission.name}, crowned in week ${wkNo(o.commission.crowning)}` : null,
-    tvOfferDue(game!.world) ? (o.television === 'accept' ? `accept ${game!.world.tv!.station.name}'s pilot` : o.television === 'decline' ? `decline ${game!.world.tv!.station.name}'s pilot` : null) : o.television === 'off' && tvAnswerOpen('off') ? 'take the show off the air after this week' : null,
+    tvOfferDue(game!.world) ? (o.television === 'accept' ? `accept ${game!.world.tv!.station.name}'s trial` : o.television === 'decline' ? `decline ${game!.world.tv!.station.name}'s trial` : null) : o.television === 'off' && tvAnswerOpen('off') ? 'take the show off the air after this week' : null,
     visitorWords(visitorAsk(o.visitor)),
     bidsWords(bidsAsk(o.bids)),
   ].filter(Boolean).join(' · ');
@@ -14353,6 +14364,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
   const builderView = (which: 'loop' | 'big') => {
     const b = builds[which]!;
     const assist = assistOf(d, which);
+    const keepTime = () => new Set(cardOf(which).matches.filter(m => bookingCredit(m, d.proposal[which], which) !== 'booker').map(m => m.id));
     const size = b.slots.length;
     const cur: BoutPlan = b.slots[b.active] ?? {};
     const reservedBy = new Map<string, number>();
@@ -14438,6 +14450,10 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       if (!validMin(s.minutes)) return r('minutes', 'Book it in whole minutes, 1 to 60.');
       if (s.stip && s.minutes! < STIPULATION_RULES[s.stip].minMinutes) return r('stip-min', `${STIPULATION_RULES[s.stip].name} needs ${STIPULATION_RULES[s.stip].minMinutes} minutes.`);
       if (s.finish === 'draw' && s.minutes! < DRAW_MIN_MINUTES) return r('draw-min', `A time-limit draw needs ${DRAW_MIN_MINUTES} minutes.`);
+      if (b.call) {
+        const short = callShortfall(cardOf(which), s, C, keepTime());
+        if (short) return r('room', `The other bouts need ${short} more minute${short === 1 ? '' : 's'}. Shorten this bout or book the card yourself.`);
+      }
       if (eligibleOf(s) && s.blowoffBy !== 'owner' && !b.call) return r('feud-call', 'Choose whether the feud continues or ends tonight.');
       if (otherMin + s.minutes! > hardRoom) return r('room', `That puts ${otherMin + s.minutes!} minutes in the ring; the show has ${hardRoom}${sure ? ` after the ${sure} promo${sure === 1 ? '' : 's'} already set` : ''}. Shorten this bout or an earlier one.`);
       return null;
@@ -15259,7 +15275,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         if (whyNot()) return;
         guideTo('details', 'finish');
         const sl = b.slots[0]!, [x, y] = sl.wrestlers!, loser = sl.plannedWinner === x ? y : x;
-        setDraft('cards', { ...latest(), [which]: applyCall(cardOf(which), sl, C) }, false);
+        setDraft('cards', { ...latest(), [which]: applyCall(cardOf(which), sl, C, keepTime()) }, false);
         game!.called = { week: game!.world.week + 1, which, id: main.id };
         delete builds[which];
         clearBadMinutes(which);
@@ -17047,7 +17063,7 @@ const airedFinish = (f: FinishType) => f === 'clean' ? 'Settles it on the air. T
 function stationLine(tv: Television): string {
   const eps = tv.episodes, last = eps.at(-1), season = tv.rolling && tv.status === 'renewed';
   const s = stationScore(season ? seasonEpisodes(tv) : eps), by = tv.status === 'pilot' ? tv.decide : season ? tv.until : null;
-  if (!last) return `No broadcasts yet. ${tv.station.name} judges the pilot's last ${JUDGED_EPISODES} broadcasts at the end of ${wkDated(tv.decide)}: an average audience of ${score2(RENEW_BAR)} or better renews it.`;
+  if (!last) return `No broadcasts yet. ${tv.station.name} judges the trial's last ${JUDGED_EPISODES} broadcasts at the end of ${wkDated(tv.decide)}: an average audience of ${score2(RENEW_BAR)} or better renews it.`;
   // The same count as the Office, the Books and the desk (D184).
   const now = game!.world.week + 1, r = renewalCount(tv, now);
   if (r) return `${eps.length} broadcast${eps.length === 1 ? '' : 's'} aired; last week's audience ${last.audience.toFixed(1)}. ${Cap(renewalStatus(r, now))}${now < r.first ? '' : `, decided at the end of ${wkDated(r.by)}`}.`;
@@ -17059,8 +17075,8 @@ function stationStatus(tv: Television): string {
   const g = game!, now = g.world.week + 1, m = g.world.tvMarket, home = g.world.towns.find((t) => t.id === Object.entries(tv.station.reach).sort((a, b) => b[1] - a[1])[0]?.[0])?.name ?? 'the home town';
   const again = m && !tvActive(tv, now) ? ` It may write again from ${wkDated(Math.max(m.next, now))} if ${home} keeps drawing.` : '';
   switch (tv.status) {
-    case 'offered': return `Its offer is waiting for your answer at the Office in ${wkDated(tv.offered)}: a pilot from ${wkDated(tv.from)}.`;
-    case 'pilot': return now < tv.from ? `The pilot starts in ${wkDated(tv.from)}; the station decides at the end of ${wkDated(tv.decide)}.` : `The pilot: the station decides at the end of ${wkDated(tv.decide)}. You can take it off the air at the Office.`;
+    case 'offered': return `Its offer is waiting for your answer at the Office in ${wkDated(tv.offered)}: a trial from ${wkDated(tv.from)}.`;
+    case 'pilot': return now < tv.from ? `The trial starts in ${wkDated(tv.from)}; the station decides at the end of ${wkDated(tv.decide)}.` : `The trial: the station decides at the end of ${wkDated(tv.decide)}. You can take it off the air at the Office.`;
     case 'renewed': return `Renewed to the end of ${wkDated(tv.until)}, when it judges the season's last ${JUDGED_EPISODES} broadcasts and renews for another ${SEASON_WEEKS} weeks or passes.`;
     case 'passed': return `It passed on the show.${again}`;
     case 'declined': return `You declined its offer.${again}`;
@@ -17453,14 +17469,14 @@ function recoveryPanel(d: Extract<Decision, { kind: 'recovery' }>): HTMLElement 
   const w = game!.world;
   const items = d.items.filter((it) => it.incident === inc.id).map((it) => ({ ...asMail(it.id, it.channel, it.subjects, renderItem(it, directory(w))), id: it.id, channel: it.channel, subjects: it.subjects }));
   const record = (id: string) => ({ reliable: 'a reliable record', doubts: 'a mixed record', trouble: 'a record of trouble' })[inc.reliability[id] ?? 'doubts'];
-  const day = /^W\d+-(\w+)\//.exec(inc.id)?.[1];
+  const day = incidentNight(inc.id);
   // Discipline falls on every offender (I116): name them all wherever it's offered or confirmed.
-  const names = inc.offenders.length ? listNames(inc.offenders.map(nameOf)) : 'him';
+  const names = inc.offenders.length ? listNames(inc.offenders.map(nameOf)) : 'the offenders';
   const describe = (p: RecoveryPlan) => p.verify ? 'look into it first' : [p.storyAngle && 'make it a story angle', p.suspendWeeks > 0 && `suspend ${names} for ${p.suspendWeeks} weeks`, p.makeItRight && 'make it right with the town', p.fire && `fire ${names}`].filter(Boolean).join(', ') || 'do nothing';
   const row = (title: Child, body: Child, extra?: Child) => h('details', { class: 'evidence' }, h('summary', {}, title), h('div', { class: 'stack', style: 'gap: 6px' }, body, extra));
   return h('div', { class: 'stack' },
     h('p', { class: 'lead' }, inc.offenders.length
-      ? [`${day ? `${day} in ` : 'In '}${townIn(w, inc.townId)}, last week: `, ...inc.offenders.flatMap((id, k) => [k ? (k === inc.offenders.length - 1 ? ' and ' : ', ') : '', who(id)]), ` broke the finish${inc.victim ? '' : '.'}`, inc.victim ? [', at the cost of ', who(inc.victim), '.'] : null]
+      ? [`${day ? `${day} in ` : 'In '}${townIn(w, inc.townId)}: `, ...inc.offenders.flatMap((id, k) => [k ? (k === inc.offenders.length - 1 ? ' and ' : ', ') : '', who(id)]), ` broke the finish${inc.victim ? '' : '.'}`, inc.victim ? [', at the cost of ', who(inc.victim), '.'] : null]
       : `The finish ${day ? `on ${day} ` : ''}in ${townIn(w, inc.townId)} went wrong, and everyone involved has left. Only the town is left to answer to.`),
     h('div', { class: 'stack evidence-list', style: 'gap: 4px' }, h('span', { class: 'label' }, 'The evidence'),
       inc.offenders.map((id) => row([h('b', {}, 'Record'), ` · ${nameOf(id)}: ${record(id)}`], fileOn(d.view, id, inc.reliability[id]))),
@@ -17742,7 +17758,7 @@ function weekHeadline(r: WeekReport): string {
     }
   }
   if (!big) {
-    const series = r.cancelled.length ? null : loopLead(loop, r.week, game?.editions?.[r.week]);
+    const series = r.cancelled.length ? null : loopLead(loop, r.week, game?.editions?.[r.week], game?.reports);
     if (series && !frontNews(r)) say.push(series.lead);
     else if (loop.length) {
       const fullest = loop.reduce((best, n) => n.attendance > best.attendance ? n : best);

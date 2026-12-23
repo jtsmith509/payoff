@@ -7,6 +7,14 @@
 import { calendarWeek, type FallScore, type StipulationKind, type World } from '@payoff/engine';
 import { nameIn, type MatchLine, type NightLine, type WeekPayroll, type WeekReport, type WeekTv } from './report';
 
+export function classicReviewLine(m: Pick<FactMatch, 'a' | 'b' | 'winner' | 'finish'>, belt?: MatchLine['belt']): string {
+  const result = m.winner ? m.winner + ' beat ' + (m.winner === m.a ? m.b : m.a) + (m.finish === 'dq' ? ' by DQ' : '')
+    : m.a + ' and ' + m.b + (m.finish === 'draw' ? ' drew' : ' went to a no contest');
+  if (!belt) return result;
+  if (!belt.holder) return result + '. The belt stayed vacant';
+  return belt.from === belt.to ? result + '. ' + belt.holder + ' kept the belt' : result + ' for the belt';
+}
+
 /** A match worth remembering: who, the result and its official rating. */
 export interface FactMatch { week: number; a: string; b: string; winner: string | null; finish: string; official: number; blowoff: boolean }
 /** What a year has held so far (D135). Names are as they were that week. */
