@@ -1510,7 +1510,7 @@ The owner, on the roster's averages (Opening, Current, Change): "This Opening an
 
 ### 139. A living talent market, and a share of the gate you set (raised 2026-12-23)
 
-**Status:** release 1 shipped in Version 295 (I428, [Q24](queue/Q24-living-market.md) and [Q25](queue/Q25-living-market-page.md)). New Promotion Mode careers have a living market and names that draw. [Measurements](MARKET-REPORT.md) and [the page report](queue/reports/Q25.md) cover the owner's [approved design](superpowers/specs/2026-12-23-talent-market-design.md). This item takes over the wider market in 88.
+**Status:** release 1 shipped in Version 295 (I428, [Q24](queue/Q24-living-market.md) and [Q25](queue/Q25-living-market-page.md)). New Promotion Mode careers have a living market and names that draw. [Measurements](MARKET-REPORT.md) and [the page report](queue/reports/Q25.md) cover the owner's [approved design](superpowers/specs/2026-12-23-talent-market-design.md). This item takes over the wider market in 88. Release 2, the share of the gate (Version 296, [Q50](queue/Q50-gate-share.md)), is built and switched off: a player who keeps swapping for bigger names earns about $29,000 more over two years than the best steady share. Q50 is finding out how much of that the market already allowed.
 
 **Open:** release 2 lets the player set the wrestlers' share of the gate. [Q50](queue/Q50-gate-share.md) and [Q51](queue/Q51-gate-share-page.md) follow [the Version 296 plan](superpowers/plans/2026-12-23-gate-share.md).
 
@@ -1558,7 +1558,7 @@ The owner, on the roster's averages (Opening, Current, Change): "This Opening an
 
 ### 140. Ring, Talk and Look, and clear types of wrestler (raised 2026-12-23)
 
-**Status:** raised and measured twice. [Q35](RING-TALK-LOOK-REPORT.md) tried the owner's version: workers won 25 of 60 territories, mixed rosters 16, talkers 12, two stars 6, and giants and idols 1. [Q47](RING-TALK-LOOK-REPORT.md#q47--can-the-booker-make-giants-and-idols-win) gave the booker the new way of ranking pairs and that alone changed nothing (3 wins of 60). Counting Look at the gate gave giants and idols 12 and cut the workers’ lead from $34,996 to $5,806. None of 200 real drafts held all six types. [Q57](queue/Q57-six-types.md) tries a more varied draft. The design comes next, for the owner to approve.
+**Status:** raised and measured twice. [Q35](RING-TALK-LOOK-REPORT.md) tried the owner's version: workers won 25 of 60 territories, mixed rosters 16, talkers 12, two stars 6, and giants and idols 1. [Q47](RING-TALK-LOOK-REPORT.md#q47--can-the-booker-make-giants-and-idols-win) gave the booker the new way of ranking pairs and that alone changed nothing (3 wins of 60). Counting Look at the gate gave giants and idols 12 and cut the workers’ lead from $34,996 to $5,806. None of 200 real drafts held all six types. [Q57](RING-TALK-LOOK-REPORT.md#part-three--six-clear-types-at-the-draft-table) saved ten draft places in 28 for the six types. Every pool then held all six, and four of them won at least 8 of 60 territories. The ordinary booker earned 15.9% less in the first year, so the draft and the booker have to change together. The design comes next, for the owner to approve.
 
 **How the owner thinks about them**
 - Ring mainly drives the match (star rating). Talk drives heat (letter grade). Look can enhance both: "a high Ring score with a good Look will also put on matches with better heat".
@@ -1740,7 +1740,7 @@ In WebKit, the engine behind Safari and every iPhone browser, **Play ahead** in 
 
 ### 148. One trick beats the booker (raised 2026-12-23, from Q28)
 
-**Status:** open. [Q34](STOP-THE-TRICK-REPORT.md) tried three small rules in 60 new territories, and none stopped it: draws still won 47 to 53, disqualifications 53 or 54, and never settling 49 to 54. Today's rules stay for now. [Q49](STOP-THE-TRICK-REPORT.md#part-two--where-does-a-trick-stop-paying) tried rules about a run of the same finish. The best pair cut what draws add from $47,045 to $17,543 and disqualifications from $27,536 to $9,834. Never settling still won 45 of 47 and kept $69,659, so today’s rules stay. [Q58](queue/Q58-what-settling-costs.md) asks the other question: what does a player lose by settling? The owner then chooses.
+**Status:** open. [Q34](STOP-THE-TRICK-REPORT.md) tried three small rules in 60 new territories, and none stopped it: draws still won 47 to 53, disqualifications 53 or 54, and never settling 49 to 54. Today's rules stay for now. [Q49](STOP-THE-TRICK-REPORT.md#part-two--where-does-a-trick-stop-paying) tried rules about a run of the same finish. The best pair cut what draws add from $47,045 to $17,543 and disqualifications from $27,536 to $9,834. Never settling still won 45 of 47 and kept $69,659, so today’s rules stay. [Q58](STOP-THE-TRICK-REPORT.md#part-three--what-does-settling-a-feud-cost) asked what a player loses by settling: $2,255 at the gate over four weeks and $5,941 over 26, because the next feud starts cold. Stopping a feud’s growth after six weeks cut the gap from $75,473 to $41,061, and never settling still won 32 of 40. The owner chooses next. A quicker start for the feud that follows a payoff is the untested half.
 
 [Q28](ONE-TRICK-REPORT.md) had the computer follow one rule blindly for three years in 60 territories. Three rules beat the booker nearly every time:
 
@@ -1821,13 +1821,13 @@ It also found stretches of three to five weeks with little to decide: 13–16 an
 
 ### 154. How long a week takes (raised 2026-12-23)
 
-**Status:** queued as a study, [Q56](queue/Q56-where-a-week-goes.md).
+**Status:** measured in [Q56](WEEK-TIME-REPORT.md). Five changes cut the engine’s time for a week by 16.7% with every save the same, and looking up a wrestler’s ring style once a week gives 9.4% alone. [Q62](queue/Q62-faster-weeks.md) (Version 321) builds the best of them.
 
 The living market adds 16 to 19% to a week, just over its limit, and the TV offers and the share of the gate come next. Before trimming rules, find out if the same results can be worked out faster.
 
 ### 155. Matchups as a face-off, not a table (raised 2026-12-23)
 
-**Status:** the owner approved [the sketch](../design/matchups/matchups.html) on 2026-12-23. Queued as [Q60](queue/Q60-matchups-face-off.md) (Version 319).
+**Status:** the owner approved [the sketch](../design/matchups/matchups.html) on 2026-12-23. Built in [Q60](queue/Q60-matchups-face-off.md) (Version 319) and waiting for the next release.
 
 The owner, on the Cards screen: "The Matchups Page needs the same UI/UX improvements as the Pick Wrestlers page, with showing the two portraits larger, details about the match, etc. Again, I like this experience better than the table/spreadsheet."
 

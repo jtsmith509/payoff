@@ -12,16 +12,14 @@ Each lane works from the top.
 
 | Job | Lane | Branch | Version · decision · browser checks |
 |---|---|---|---|
-| [Q60 · Matchups as a face-off, not a table](Q60-matchups-face-off.md) | Build | `queue/q60-matchups-face-off` | 319 · I452 · 1220–1229 |
 | [Q61 · Stop the obvious repeats](Q61-stop-the-repeats.md) | Build | `queue/q61-stop-the-repeats` | 320 · I453 · 1230–1239 |
 | [Q50 · A share of the gate you set: the engine](Q50-gate-share.md) | Build | `queue/q50-gate-share` | 296 (part 1) · I429 · none |
-| [Q53 · A memo from the bookkeeper](Q53-bookkeepers-memo.md) | Build | `queue/q53-bookkeepers-memo` | 315 · I448 · 1180–1189 |
-| [Q54 · Then and now, for towns and wrestlers](Q54-then-and-now.md) | Build | `queue/q54-then-and-now` | 316 · I449 · 1190–1199 |
-| [Q58 · What does settling a feud cost?](Q58-what-settling-costs.md) | Test | `queue/q58-what-settling-costs` | None |
-| [Q57 · Six clear types in every draft](Q57-six-types.md) | Test | `queue/q57-six-types` | None |
-| [Q56 · Where does a week's time go?](Q56-where-a-week-goes.md) | Test | `queue/q56-where-a-week-goes` | None |
-| [Q41 · One inked body for each build](Q41-inked-bodies.md) | Art | `queue/q41-inked-bodies` | 305 · I438 · 1070–1079 |
-| [Q59 · The last of the old art](Q59-last-of-the-old-art.md) | Art | `queue/q59-last-of-the-old-art` | 317 · I450 · 1200–1209 |
+| [Q62 · Faster weeks](Q62-faster-weeks.md) | Build | `queue/q62-faster-weeks` | 321 · I454 · 1240–1249 |
+| [Q65 · Split the page file, part 4](Q65-split-page-4.md) | Build | `queue/q65-split-page-4` | 324 · I457 · 1270–1279 |
+| [Q66 · The living market's corners](Q66-market-corners.md) | Test | `queue/q66-market-corners` | None |
+| [Q67 · Prove the paper](Q67-prove-the-paper.md) | Test | `queue/q67-prove-the-paper` | None |
+| [Q63 · The giant, inked](Q63-inked-giant.md) | Art | `queue/q63-inked-giant` | 322 · I455 · 1250–1259 |
+| [Q64 · The women's finishes, inked](Q64-inked-women.md) | Art | `queue/q64-inked-women` | 323 · I456 · 1260–1269 |
 
 **Standing job, Test lane.** With nothing else free, play the newest release once in the way [Q5](Q5-play-careers.md) describes, on the branch `queue/play-NNN` (NNN is the version). Skip it if that branch exists. The other lanes have no standing job.
 

@@ -161,7 +161,11 @@ The release owner edits this table. Everyone else reads it.
 | Heat in the face-off, `build/face-off-heat` (BACKLOG 132) · **shipped** | 318 | I451 | 1210–1219 |
 | [Q60 · Matchups as a face-off, not a table](queue/Q60-matchups-face-off.md) (BACKLOG 155) | 319 | I452 | 1220–1229 |
 | [Q61 · Stop the obvious repeats](queue/Q61-stop-the-repeats.md) (BACKLOG 129) | 320 | I453 | 1230–1239 |
-| Next free | 321 | I454 | 1240 onward |
+| [Q62 · Faster weeks](queue/Q62-faster-weeks.md) (BACKLOG 154) | 321 | I454 | 1240–1249 |
+| [Q63 · The giant, inked](queue/Q63-inked-giant.md) | 322 | I455 | 1250–1259 |
+| [Q64 · The women's finishes, inked](queue/Q64-inked-women.md) | 323 | I456 | 1260–1269 |
+| [Q65 · Split the page file, part 4](queue/Q65-split-page-4.md) | 324 | I457 | 1270–1279 |
+| Next free | 325 | I458 | 1280 onward |
 
 ## Shared files
 
