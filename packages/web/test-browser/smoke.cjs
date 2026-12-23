@@ -564,6 +564,9 @@ async function flashSheet(browser, play, options = {}) {
 // The review sheet uses the built planner, loader and compositor. Stage the recorded submission
 // here because Slade does not have a deciding submission in a current game.
 const finishCasts = {
+  belt: ['m-heavy-u30-03', 'heavy', 'm-light-30s-02', 'light'],
+  called_off: ['m-heavy-37p-08', 'heavy', 'm-giant-any-02', 'giant'],
+  stoppage: ['w-strong-u30-01', 'strong', 'w-lean-u30-01', 'lean'],
   slam: ['m-heavy-37p-06', 'heavy', 'm-heavy-u30-06', 'heavy'],
   knee: ['midnight-condor', 'light', 'flash-radford', 'light'],
   decisive: ['w-strong-u30-01', 'strong', 'w-lean-u30-01', 'lean'],
@@ -27855,6 +27858,60 @@ async function roadSaturday(page) {
     }), null, { timeout: 30000 }).then(() => true, () => false);
     check(mixed && !errors.length, 'Saturday keeps the Condor’s painted mask beside the opponent in ink when the strip is blocked');
     await ctx.close();
+  }
+  // 820. A new champion takes the belt.
+  {
+    const opts = { view: 'moment', width: 320 };
+    const motion = await reviewFinish(browser, 'belt', opts);
+    const held = await reviewFinish(browser, 'belt', { ...opts, still: true });
+    const missing = await reviewFinish(browser, 'belt', { ...opts, block: 'a' });
+    check(motion.matches('0,432,864') && held.matches('432') && missing.fallback,
+      'A new champion takes the belt in three drawings, a still or the complete fallback');
+  }
+  // 821. Only the new champion lifts the belt.
+  {
+    const opts = { view: 'result', width: 320 };
+    const motion = await reviewFinish(browser, 'belt', opts);
+    const held = await reviewFinish(browser, 'belt', { ...opts, still: true });
+    const missing = await reviewFinish(browser, 'belt', { ...opts, block: 'kit-b' });
+    check(motion.matches('0,432,864') && held.matches('864') && missing.fallback,
+      'Only the new champion lifts the belt in three drawings, a still or the complete fallback');
+  }
+  // 822. The referee steps between both wrestlers.
+  {
+    const opts = { view: 'moment', width: 390 };
+    const motion = await reviewFinish(browser, 'called_off', opts);
+    const held = await reviewFinish(browser, 'called_off', { ...opts, still: true });
+    const missing = await reviewFinish(browser, 'called_off', { ...opts, block: 'body' });
+    check(motion.matches('0,432,864') && held.matches('432') && missing.fallback,
+      'The referee steps between both wrestlers in three drawings, a still or the complete fallback');
+  }
+  // 823. Both leave without a decision.
+  {
+    const opts = { view: 'result', width: 390 };
+    const motion = await reviewFinish(browser, 'called_off', opts);
+    const held = await reviewFinish(browser, 'called_off', { ...opts, still: true });
+    const missing = await reviewFinish(browser, 'called_off', { ...opts, block: 'b' });
+    check(motion.matches('0,432,864') && held.matches('864') && missing.fallback,
+      'Both leave without a decision in three drawings, a still or the complete fallback');
+  }
+  // 824. The referee stops the bout.
+  {
+    const opts = { view: 'moment', width: 430 };
+    const motion = await reviewFinish(browser, 'stoppage', opts);
+    const held = await reviewFinish(browser, 'stoppage', { ...opts, still: true });
+    const missing = await reviewFinish(browser, 'stoppage', { ...opts, block: 'kit-a' });
+    check(motion.matches('0,432,864') && held.matches('432') && missing.fallback,
+      'The referee stops the bout in three drawings, a still or the complete fallback');
+  }
+  // 825. The referee checks the seated wrestler.
+  {
+    const opts = { view: 'result', width: 430 };
+    const motion = await reviewFinish(browser, 'stoppage', opts);
+    const held = await reviewFinish(browser, 'stoppage', { ...opts, still: true });
+    const missing = await reviewFinish(browser, 'stoppage', { ...opts, block: 'body' });
+    check(motion.matches('0,432,864') && held.matches('864') && missing.fallback,
+      'The referee checks the seated wrestler in three drawings, a still or the complete fallback');
   }
   // 840. See a finish in the show and the identical inked result in the paper.
   {

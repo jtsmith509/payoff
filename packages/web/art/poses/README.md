@@ -2,6 +2,18 @@
 
 Read the [art direction guide](../../../../docs/art/README.md) and look at all four approved paintings before drawing or reviewing. D238 keeps the places painted and puts new wrestling action in ink. Compare at 200, 480 and 720 px across, in motion and on the held drawing.
 
+## Six more finish views · Version 282
+
+[Compare the held views and loops at three sizes](../../../../design/finish-poses/batch-2/README.md). Each pair has three drawings for the moment and three for the result. The moment holds its second drawing, with cuts at the finish's hit and 230 ms later. The result holds its third drawing, with cuts at 250 and 525 ms.
+
+| Views | A | B | Action |
+|---|---|---|---|
+| `belt-1`, `belt-2` | `m-heavy-u30-03`, heavy | `m-light-30s-02`, light | The new champion takes the belt and raises it. |
+| `called_off-1`, `called_off-2` | `m-heavy-37p-08`, heavy | `m-giant-any-02`, giant | The referee separates the wrestlers and crosses both arms. Neither wins. |
+| `stoppage-1`, `stoppage-2` | `w-strong-u30-01`, strong | `w-lean-u30-01`, lean | The referee waves off the bout and checks the seated opponent. |
+
+The stoppage comparison is staged. Only a recorded sleeper finish selects it. A decision with those same wrestlers keeps the first batch's signal and raised wrist. The two rooms are shared across both batches.
+
 ## Finish drawings in ink · Version 269
 
 [Review all twelve drawings, the loops and the faces](../../../../design/finish-poses/batch/README.md). The [approved throw](../../../../design/finish-poses/style-check-ink-2/README.md) keeps its silhouette and all three masks. Keep the lit planes of skin and faces flat. Screen the shadows and the mat.
@@ -33,14 +45,13 @@ Each numbered 1920 × 1152 drawing has a body layer and a layer for each visible
 
 From `packages/web`, run `pnpm exec tsx art/derive-poses.ts` to make `derived/index.json`, the 720 × 432 rooms and 720 × 1296 strips of figures and clothing. Check the clothing outlines against all three positions when revising a master. Only the hashed WebP copies go beside the finishes in the build.
 
-## Inked heads in flashes (I403)
+## Inked heads in flashes and finishes (I403 and I417)
 
 The [95 flash masters](../flashes/heads/) each hold two drawings of the same portrait in equal cells. A faces right and B faces left. Keep the chin and crown local to each cell and the same in both. The [manifest](../flashes/manifest.json) uses the existing file, portrait, chin and crown fields. Run `pnpm art:flashes` to pack one hashed WebP per key. The derived source rectangle selects the A or B drawing. The compositor aligns chin and crown and applies the existing turn, light and shade. See the [six pictures and turns](../../../../design/inked-heads/batch/README.md).
 
-The complete strike and working hold above still take precedence for the listed pairs. When the show draws a layered flash, a missing, late or unreadable strip leaves that wrestler’s own painted cut-out in place. The finishes keep their own files. The seven inserts have no head layer.
+Complete named drawings take precedence. All other layered wide shots and finishes use the inked views. A failed strip permits a painted cut-out on that side. Pending strips keep the ordinary picture waiting. The show can pass over the beat and the results remain usable until the art arrives. The seven inserts have no head layer.
 
 ## Still using the earlier paintings
 
-- Other casts and reversals use the earlier bodies, with the new inked heads on wide flashes. If any optional layer is absent, late or unreadable when a beat starts, the complete earlier painting stays in place for that beat.
+- Other casts and reversals use the earlier bodies with inked heads on wide flashes and finishes. If any optional layer is absent, late or unreadable when a beat starts, the complete earlier painting stays in place for that beat.
 - The rooms, bodies and inserts for `chop`, `lockup`, `nearfall`, `comeback`, `cheat`, `bell`, `mat`, `count`, `crowd`, `crowd-hush` and `crowd-two`. A working hold must never show a tap.
-- Both views of `belt`, `stoppage` and `called_off`. Keep the actual finish and result distinct.

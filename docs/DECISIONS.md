@@ -5988,6 +5988,12 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 - *Size.* With the draft file (I409), the page goes from 2,894,464 to 2,897,765 bytes, the hosted page from 2,897,359 to 2,900,660. Loop Home starts the car (6,560 bytes) and beam (5,710) alongside the road, 12,270 extra bytes on a fresh visit to that screen. December already uses the 70,588-byte winter base in place of the ordinary road (I405). No extra art loads on the title screen.
 - *Checks.* `portrait-load`, `scene-load`, `flash-plan`, `show-play` and `finish-load` cover waiting, failure, reuse and the opening deadline. Browser checks 720–739 hold files across play and repeat visits, inspect the frames, follow the live canvas and check both Motion settings. Checks 73, 171, 188, 431–433, 502, 504–505, 540–541, 543–544 and 560 now distinguish waiting, optional movement and confirmed failure.
 
+**I415 (2026-12-23). The belt, the wave-off and the stoppage in ink (Version 282).** BACKLOG 110, D238, I402 and I417. Page and art only. Engine, results and saves unchanged.
+
+- *Action.* The champion alone raises the belt. Crossed arms end a bout without a decision. The referee signals the stoppage and checks the seated wrestler. Each of the six views has three drawings. Cast by both portrait keys, builds and order. A missing or late layer leaves the complete I417 picture for that beat.
+- *Casting.* [Twenty careers and all eighteen drawings](../design/finish-poses/batch-2/README.md). The most frequent belt pair and the leading wave-off with a giant raise full drawing coverage from 10 to 18 of 1,920 finishes. Staged the women's stoppage with the decision pair. A new game has no sleeper finish under I302.
+- *Checks.* `ringside-poses.test.ts` checks casts, strips, timing, kit, cage and fallbacks. Browser 820–825 check all six views in motion, held and missing a layer. The page is 2,923,657 bytes and the thirty optional strips total 1,316,220 bytes.
+
 **I417 (2026-12-23). Inked faces in every finish (Version 284).** BACKLOG 110 and 126, D238, I402 and I403. Page only. No change to match results, saves or art files.
 
 - *Casting.* The show, including an earlier bout's raised hand, the results and the review sheet use the two views of each of the 95 inked heads. A looks right and B looks left. The crown already sets the lean. Ease the extra turn on six pictures, especially both called-off views. Fade light at the back of the neck into the skin swatch in the finishes and the six wide flashes.
