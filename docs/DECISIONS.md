@@ -6000,8 +6000,8 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 - *Places.* Under D237 and D238 the five venue cards now show Water Street, Millbrook’s twin towers, the Quonset roof by the fairgrounds, the post flag and the grange on the county road. Memorial Hall and the small civic hall have winter paintings. Both waterfront studies and the close view of the marquee changed too. The studies stay out of the build.
 - *Ring.* The title’s ink treatment carries through to the big show on Home. The two figures are gone from both the painting and the fallback drawing. The crowd sections, cheers, ring lights and belt still arrive separately.
 - *Type.* The game sets the words on blank signs. Narrow cards enlarge the boards and their letters together. On a phone New Game crops the small hall a little closer to keep its opening notice above the title.
-- *Size.* The page is 2,920,843 bytes of 3 MiB. The 48 scene files total 1,554,692 bytes of 1.5 MiB. The frame sizes and loading rules stay the same.
-- *Checks.* Check 900 reads all five hall cards at four widths. Check 544 covers both signs on the returning sandbox draft. Checks 725, 728, 729, 732 and 737 cover delayed files. Scene tests check the empty canvas and copy sizes.
+- *Size.* The page is 2,920,937 bytes of 3 MiB. The 48 scene files total 1,554,692 bytes of 1.5 MiB. The frame sizes and loading rules stay the same.
+- *Checks.* Check 900 reads all five hall cards at four widths and checks ARENA clears the bulbs. Check 544 covers both signs on the returning sandbox draft and the [winter board alignment](../design/five-halls/signs.jpg) above 680 px. Checks 725, 728, 729, 732 and 737 cover delayed files. Scene tests check the empty canvas and copy sizes.
 
 **I412 (2026-12-23). A warning for a packed card and the remaining fixes from Versions 274–278 (Version 279).** BACKLOG 123 and 127. Page and read-only forecast. No change to match results, constants, engine version or saves.
 

@@ -11,6 +11,12 @@ Each column shows the picture at the width in the link. The left side is the gam
 
 ![The four stops after Port Quinlan](circuit-390.webp)
 
+## Lettering after review
+
+These close views supersede the sign positions in the original sheets above. The first and last A sit inside the two rows of bulbs in both seasons. On the snowy notice board the words sit on either side of the divider. Checks 900 and 544 measure these positions above 680 px.
+
+![Memorial Hall in both seasons and the small hall’s winter notice](signs.jpg)
+
 ## What to look for
 
 Memorial Hall and the empty ring came first. We checked them at all three widths against the approved [Millbrook painting](../../docs/art/references/millbrook-armory.png) and the title screen before painting the other towns. Water Street looks down the wharf toward a tug. The ticket window, walkers and marquee are in the left part of the frame so the Saturday crop keeps all three. The close view uses the same amber lights and red brick. At a sellout the old balcony rail, standing row and ringside seats meet the new ink drawing. The belt stays on the right and the ring stays empty.

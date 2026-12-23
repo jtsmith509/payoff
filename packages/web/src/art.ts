@@ -726,14 +726,16 @@ function pixelSnow(r: () => number, w: number, h: number, n: number): string {
 const hallType = '<style>@media(max-width:680px){.venue-scene .hall-sign{transform:var(--sign)}'
   + '.hall-scene .civic-front{transform:translate(-32px,-3.6px) scale(1.08)}'
   + '.venue-scene .hall-sign rect{opacity:1}.venue-scene .hall-sign text{transform:scaleX(var(--stretch))}}</style>';
-function hallSign(sc: SceneEntry, name: string, words: string | readonly string[], width: number, height: number, dx = 0, dy = 0): string {
+function hallSign(sc: SceneEntry, name: string, words: string | readonly string[], width: number, height: number, dx = 0, dy = 0, deskTransform = ''): string {
   const t = sc.text[name];
   if (!t) return '';
   const [x, y, w, h] = t.box;
   const transform = `translate(${dx}px,${dy}px) scale(${width / w},${height / h})`;
   // A two-line board grows more in height than in width. Keep the letters from narrowing with it.
   const stretch = Math.min(2, (height / h) / (width / w));
-  return `<g transform="translate(${x + w / 2} ${y + h / 2})"><g class="hall-sign" style="--sign:${transform};--stretch:${stretch}">`
+  // The phone rule replaces this transform when it draws its own larger board.
+  const offset = deskTransform ? ` transform="${deskTransform}"` : '';
+  return `<g transform="translate(${x + w / 2} ${y + h / 2})"><g class="hall-sign"${offset} style="--sign:${transform};--stretch:${stretch}">`
     + `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" fill="${t.ground}" stroke="#64442a" stroke-width=".5" opacity="0"/>`
     + sceneText({ ...t, box: [-w / 2, -h / 2, w, h] }, words) + '</g></g>';
 }
@@ -751,7 +753,7 @@ function paintedVenue(sc: SceneEntry, v: VenueSceneInfo): string {
   s += sceneLayer(sc, 'bulbs', 'pv-bulbs', ' transform="translate(1.5 6) scale(.98 .82)"') + sceneLayer(sc, 'walker-1', 'pv-walk') + sceneLayer(sc, 'walker-2', 'pv-walk');
   if (W === 280) {
     s += hallType + hallSign(sc, 'marquee-1', v.top, 76, 14, -9, -6)
-      + hallSign(sc, 'marquee-2', v.bill, 76, 14, -9, 3) + hallSign(sc, 'blade', 'ARENA', 15, 59, 3.5, 13);
+      + hallSign(sc, 'marquee-2', v.bill, 76, 14, -9, 3) + hallSign(sc, 'blade', 'ARENA', 15, 59, 3.5, 13.875);
   } else {
     s += sceneWords(sc, 'marquee-1', v.top) + sceneWords(sc, 'marquee-2', v.bill) + sceneWords(sc, 'blade', 'ARENA');
   }
@@ -1268,9 +1270,10 @@ export function smallHallSvg(v: { key: string; label: string; width?: number; sn
   if (sc === undefined) return sceneGround('venue-scene hall-scene', [W, 90], '#141a29', v.label);
   if (sc && W <= sc.units[0]) {
     // On phones crop the left edge too, so both live signs stay on their boards and clear of the title.
+    const board = v.snow ? 'translate(0 .25) scale(1 .9)' : '';
     return `<svg class="venue-scene hall-scene painted" viewBox="0 0 ${W} 90" preserveAspectRatio="xMinYMax slice" role="img" aria-label="${esc(v.label)}">`
       + hallType + '<g class="civic-front">' + sceneImage(sc.base, sc)
-      + hallSign(sc, 'sign', 'CIVIC HALL', 42, 8) + hallSign(sc, 'letter-board', ['OPENING', 'NIGHT'], 32, 15) + '</g>'
+      + hallSign(sc, 'sign', 'CIVIC HALL', 42, 8) + hallSign(sc, 'letter-board', ['OPENING', 'NIGHT'], 32, 15, 0, 0, board) + '</g>'
       + `${v.snow ? softSnow(seeded(`hall-snow:${v.key}`), W, 90) : ''}</svg>`;
   }
   const r = seeded(`hall:${v.key}`);
