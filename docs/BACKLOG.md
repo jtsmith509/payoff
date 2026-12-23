@@ -1462,6 +1462,40 @@ The owner, on the broadcast sketch: "Once its done, I want to explore whether we
 
 The owner: "The difficulty levels should be changed to 'Jobber', 'Veteran', and 'Champion'." They replace Easy, Normal and Hard. What each level shows stays the same.
 
+### 137. The approved cards look unfinished (raised 2026-12-23)
+
+**Status:** [sketched](../design/approved-cards/approved-cards.html) and with the owner. Nothing is built.
+
+The owner, on the Card tab after both cards are approved: "I'm not sure what we want here, but I know this definitely doesn't look finished."
+
+**Why:** the week's work shrinks to one receipt line ("loop: … on top (the booker's, approved), 76 min · Saturday: …"), one button, and an empty page (`cardsOffStep` in `packages/web/src/main.ts`). The Office's page in the same state got its own Approved report. This one never did.
+
+**Recommended:** two printed bills side by side, stamped Approved. One is the road card with its four towns, the other the big Saturday. Each shows the main event's two faces, every match with who wins, how and how long, the running time and the ticket price. Under each: who booked it, and a button that reopens that card alone. Saturday also opens the wall poster. On a week without a big Saturday, there's one bill. The level's own rules decide what's shown.
+
+**To check when it's built:** today's button reopens both cards. Reopening one mustn't disturb the other.
+
+### 138. Then and now, on more pages (raised 2026-12-23)
+
+**Status:** raised. A list to design from.
+
+The owner, on the roster's averages (Opening, Current, Change): "This Opening and Current comparison is great, and I'd like to find ways to incorporate the ideas elsewhere as appropriate."
+
+**Why it works:** the same few numbers twice, one under the other, with the change worked out. No chart to read, and no advice.
+
+**Where it would help:**
+
+| Page | Then | Now |
+| --- | --- | --- |
+| Circuit, each town | The town's popularity and last house when you took over | Today. Version 285's yearly record of what each town thinks is a start |
+| A wrestler's own page | The day they signed | Today: the same five numbers, and their pay |
+| Books | The same week last year, or the opening month | Cash, average gate and average crowd |
+| A feud | Its first match | Its heat, crowds and ratings now |
+| The results page | What you expected | What happened, as in 130 and 133 |
+
+**Where it wouldn't:** pages where the player is choosing, such as Matchups. There, 135's "what it should do" is the better tool.
+
+**Small fixes on the page the owner likes:** a whole number drops its decimal ("55" under "54.8", "+3" beside "+48.2"), so the columns don't line up. A masked free agent (The Iron Challenger) still has the old drawn face, which is one for 101's list of old art.
+
 ## Long term
 
 Bigger directions for later: other eras and territories (the 1960s, Japan, the prequel), new systems still at the idea or design stage, expansions, and work the owner has parked or deferred. An item moves to Short term when the owner picks it up.
