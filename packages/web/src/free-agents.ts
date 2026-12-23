@@ -1,4 +1,5 @@
 import type { Listing, MarketView, Stretch, StretchCause } from '@payoff/engine';
+import { listNames } from './screens/formatters';
 import type { Difficulty } from './save';
 
 /** Contacts store the full phrase, such as “the High Desert office”. */
@@ -49,12 +50,19 @@ export function stretchClipping(s: Stretch, office: string): { headline: string;
   };
 }
 
-export function sinceLastWeek(m: MarketView, nameOf: (id: string) => string): string | null {
-  const changes = [
-    ...m.joined.map(id => `+ ${nameOf(id)}`),
-    ...m.gone.map(x => `− ${x.name}, signed with ${officeName(m.offices[x.officeId]!)}`),
-  ];
-  return changes.length ? `Since last week: ${changes.join(' · ')}` : null;
+export function sinceLastWeek(m: MarketView, nameOf: (id: string) => string, opening = false): string | null {
+  const changes = m.joined.map(id => `+ ${nameOf(id)}`);
+  const signed = new Map<string, string[]>();
+  for (const x of m.gone) {
+    const names = signed.get(x.officeId) ?? [];
+    names.push(x.name);
+    signed.set(x.officeId, names);
+  }
+  for (const [id, names] of signed) {
+    const where = officeName(m.offices[id]!);
+    changes.push(`− ${listNames(names)}${names.length === 1 ? ',' : ''} signed with ${where}`);
+  }
+  return changes.length ? `${opening ? 'New this week' : 'Since last week'}: ${changes.join(' · ')}` : null;
 }
 
 export function emptyList(m: MarketView): string {

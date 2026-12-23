@@ -45,4 +45,11 @@ describe('I428 · a week on the free agents list', () => {
     expect(emptyList({ ...m, last })).toContain('Buck Farrow signed with High Desert');
     expect(emptyList(m)).toBe('Nobody is free this week.');
   });
+  it('names a shared destination once and starts a career without a previous week', () => {
+    const m: MarketView = { offices: { X2: 'the Gulf Plains office' }, stretch: ordinary, joined: ['P3'], gone: [
+      { id: 'P1', name: 'The Crimson Mangler', officeId: 'X2' }, { id: 'P2', name: 'The Masked Stranger', officeId: 'X2' },
+    ] };
+    expect(sinceLastWeek(m, () => 'Rose Tully')).toBe('Since last week: + Rose Tully · − The Crimson Mangler and The Masked Stranger signed with Gulf Plains');
+    expect(sinceLastWeek({ ...m, gone: [] }, () => 'Rose Tully', true)).toBe('New this week: + Rose Tully');
+  });
 });

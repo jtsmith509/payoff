@@ -30789,6 +30789,11 @@ async function webkitOffice(browser) {
       return problems;
     }, sel);
     const problems = await inspect('#free-agents');
+    if ((await wordsAt(page, '#market-changes'))?.startsWith('Since last week')) problems.push('no previous week');
+    if (width <= 430) {
+      const row = await page.$eval('#free-agents .phone-row', el => el.innerText);
+      if ((row.match(/\b(face|heel)\b/gi) ?? []).length !== 1) problems.push('side repeated or missing');
+    }
     const id = await page.evaluate(() => document.querySelector('#free-agents tr[data-id]')?.dataset.id ?? document.querySelector('#free-agents .phone-row').id.split('-row-').pop());
     const first = await wordsAt(page, '#free-agents-tr-' + id + ', #free-agents-row-' + id);
     await talentRow(page, id);

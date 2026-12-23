@@ -9242,7 +9242,8 @@ function talentScreen(): HTMLElement {
         key: (x) => x.r.id, name: (x) => x.name, title: (x) => wrestlerCell(x.r, x.name, true), skip: ['name'],
         items: (x) => [
           ...((line) => line ? [{ key: 'reason', label: '', text: line.reason }, { key: 'leaves', label: '', text: line.leaves ?? '' }] : [])(listingOf(x.r)),
-          { key: 'side', label: '', text: x.r.alignment ?? '' },
+          // The name already carries the side in the market row.
+          { key: 'side', label: '', text: market ? '' : x.r.alignment ?? '' },
           ...gradeCols<FreeRow>().filter((c) => ['ring', 'talk', 'look', 'pot'].includes(c.key)).map((c) => ({ key: c.key, label: c.key === 'pot' ? 'Pot' : c.name ?? c.key, text: cellText(c.cell(x)) })),
           ...(x.r.ask ? [{ key: 'ask', label: 'asks', text: `${dollars(x.r.ask.guarantee)} · ${pointsText(x.r.ask.points)} pts` }] : []),
           ...(al ? [{ key: 'charge', label: 'charge', text: dollars(al.charges[x.r.id] ?? 0) }] : []),
@@ -9254,7 +9255,7 @@ function talentScreen(): HTMLElement {
     const said = al ? h('p', { class: 'ledger-line', id: 'allowance-left' }, allowanceLine(al.left, allowanceUntil!)) : room ? h('p', { class: 'ledger-line', id: 'room-to-hire' }, roomLine(room)) : null;
     if (market && office) {
       const stretch = stretchLine(market.stretch, market.offices[market.stretch.officeId ?? ''] ?? null);
-      const changes = sinceLastWeek(market, nameOf);
+      const changes = sinceLastWeek(market, nameOf, office.calendar.week === 1);
       const tip = worthALook(office);
       const missed = missedSigning?.week === office.calendar.week ? missedSigning.text : null;
       body = h('div', { class: 'stack', style: 'gap: 6px; min-width: 0' },
