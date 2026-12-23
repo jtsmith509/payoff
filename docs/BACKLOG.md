@@ -2,7 +2,7 @@
 
 Every development idea not yet built lives here, in one list. Each entry has a status line (raised, designed or partly built) and a pointer to its plan, report or decision where one exists. An idea leaves the lot only when the owner picks it up or drops it; built items move to **Shipped** at the bottom. Open items are split into **Short term** and **Long term**, each in number order, with the Talent follow-ups at the end of Long term; **Shipped** follows, also in number order. This file was formerly the backlog, and its entry numbers are kept, so old references ("backlog 57") still resolve.
 
-**December 23 notes** — The owner raised 130 (a results page you can act on) and 131 (rival promotions, more towns, and a different map in every world), and flagged the old art now in 124.
+**December 23 notes** — The owner raised 130 (a results page you can act on) and 131 (rival promotions, more towns, and a different map in every world), asked for 132 (pick wrestlers from a wall of faces), and flagged the old art now in 124.
 
 **December 22 notes** — The owner raised 120–126: storylines for every feature, the draft and the cast, the sameness of play, an outside art review and a character generator, and heads that match the bodies.
 
@@ -1357,7 +1357,7 @@ The owner's playtest: "it is clear that we need a lot of help writing. Our stori
 
 ### 130. A results page you can act on (raised 2026-12-23)
 
-**Status:** raised. The design is under way with the owner.
+**Status:** sketched on 2026-12-23 and with the owner. Nothing is built.
 
 The owner, on the page after a week is run: "This page, especially its layout, and especially its art placement, need review. It also needs to be more practical, about what worked, what didn't, and why, so its actionable."
 
@@ -1365,7 +1365,34 @@ The owner, on the page after a week is run: "This page, especially its layout, a
 - [Q15](queue/Q15-last-time-here.md) adds what each town saw last time, inside the rows the page has now.
 - See 24 and 117 (Reviews 19, 24, 29 and 30) for earlier requests along the same lines, and 124 for the art.
 
-**Open:** the design.
+**The sketch** (`design/results-page/`, the owner's own week 14; the changes since last time and some stars are stand-ins):
+
+1. The Courier's story with the main event's finish beside it, and the week's money once. Today the page gives the money three or four times and puts its largest picture, the couple watching television, halfway down.
+2. *What worked* and *What didn't*, at most three each. Each has the fact, the reason and one button that goes to the place to act on it. Today the clearest lesson ("Another sellout at $1.25, up from $1.00") is a small grey line where the paper ends.
+3. Night by night: seats filled as a bar, the change since last time, the main event's stars and what the night made.
+4. The card in one line a match, and Channel 6 in its own box with a small picture.
+
+**Open:** the owner's answer to the sketch, and which reasons Q20 finds the game can give honestly.
+
+### 132. Pick wrestlers from a wall of faces (raised 2026-12-23)
+
+**Status:** sketched on 2026-12-23 and with the owner. Nothing is built.
+
+The owner, on the Cards screen's Pick wrestlers tab: "This 'Pick Wrestlers' screen should show your wrestlers' portraits in a grid like classic Street Fighter. When you click on a face, it should show you stats about that wrestler. Once you select them, you click on a second wrestler, and that shows a proposed matchup between the two."
+
+Today the tab is two pick lists of names, with a box to hide matchups that carry a warning. The painted portraits are already in the game for every wrestler, so this needs no new art.
+
+**The sketch** (`design/pick-wrestlers/pick-wrestlers.html` can be clicked; the faces are the game's, the numbers are made up):
+
+- *The wall:* every wrestler on the roster, strongest names first, with Star Power on each. Anyone hurt or already on the card is dark and says why.
+- *The first click* puts a wrestler in the left corner with side, style, age, Star Power, Ring, Talk, Look and the running feud. Another click swaps them. Pick, or a second click on the same face, keeps them.
+- *Then every other face shows the match it would make,* with the booker's choice marked. A click fills the right corner and the proposed match appears between them: the rating, one line on why, any warning, and Book this match. Clicking other faces compares opponents.
+- *After that* the winner, finish and length are chosen as they are now.
+- *Phones:* the corners sit side by side over a wall four across, and a pick brings the face-off back into view.
+
+**My calls:** the wall replaces both pick lists. It never hides anyone, so Hide matchups with warnings leaves this tab and the warning is given in the face-off. Each level shows only what it shows now: on Hard there's no rating on the faces and no booker's choice. In a mixed game the wall has men and women in two groups, and the first pick darkens the other group. The arrow keys move around the wall.
+
+**Open:** the owner's go-ahead. It would then go to the Build lane as Q21 (Version 292, I425, checks 940–949).
 
 ## Long term
 
