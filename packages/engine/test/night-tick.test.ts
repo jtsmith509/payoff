@@ -36,7 +36,8 @@ describe('a week under the night’s rules', () => {
       const r = tick(w, { constants: c, hooks: DEFAULT_HOOKS });
       for (const m of rows(r.events)) { expect(m.minutes).toBe(m.booked.minutes); expect(m).not.toHaveProperty('night'); }
       w = r.world;
-      if (BEFORE[k]) expectReplay({ ...w, identity: { ...w.identity, engineVersion: 'x' } }, BEFORE[k]);
+      const expected = BEFORE[k];
+      if (expected) expectReplay({ ...w, identity: { ...w.identity, engineVersion: 'x' } }, expected);
     }
   });
 

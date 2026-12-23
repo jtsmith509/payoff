@@ -123,7 +123,8 @@ describe('a week in towns with tastes', () => {
       const r = run(w);
       for (const t of r.summary.towns) expect(t).not.toHaveProperty('taste');
       w = r.world;
-      if (BEFORE[k]) expectReplay({ ...w, identity: { ...w.identity, engineVersion: 'x' } }, BEFORE[k]);
+      const expected = BEFORE[k];
+      if (expected) expectReplay({ ...w, identity: { ...w.identity, engineVersion: 'x' } }, expected);
     }
   });
 });
