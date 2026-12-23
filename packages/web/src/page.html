@@ -1322,6 +1322,7 @@ button.crest:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
 .roster-paper .avg-block { --muted: #5d564b; --accent-text: #742f35; --line: #d3c4a6; --line-2: #a8977a; margin: 14px 0; }
 .avg-heading, .avg-bill li { display: flex; flex-wrap: wrap; gap: 2px 16px; align-items: baseline; }
 .avg-heading h3 { margin: 0; }
+#card-then, #venue-then { container-type: inline-size; }
 .avg-table th, .avg-table td { padding: 4px; text-align: right; white-space: normal; font-size: 14px; }
 .avg-table th:first-child { text-align: left; padding-left: 0; width: 25%; }
 .avg-table tbody th { color: inherit; }
@@ -1344,6 +1345,10 @@ button.crest:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
   .avg-table th, .avg-table td { padding: 2px 0; font-size: 13px; text-align: center; overflow-wrap: anywhere; }
   .avg-table th:first-child { grid-column: 1 / -1; width: auto; border: 0; }
   .avg-table thead th:first-child { display: none; }
+  #venue-then tr { grid-template-columns: 1fr 1fr 1.3fr; }
+  #card-then thead th:last-child { display: none; }
+  #card-then td:last-child { grid-column: 1 / -1; text-align: right; }
+  #card-then td:last-child::before { content: 'Weekly pay '; font-weight: 400; }
 }
 .talent .roster-move, #roster-bar button, #roster-sheet button { min-width: 44px; min-height: 44px; }
 .talent .roster-move { padding: 6px 10px; font-size: 14px; }

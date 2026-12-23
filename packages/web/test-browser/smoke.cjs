@@ -31247,6 +31247,78 @@ async function webkitOffice(browser) {
     await ctx.close();
   }
 
+  // 1190. The Circuit and the Talent File start with one row. After five visits, compare across a reload.
+  {
+    const { ctx, page, errors } = await fresh(browser, null, { touch: true });
+    await newRun(page, 24);
+    await page.waitForSelector('#confirm-owner');
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const hall = async () => {
+      await page.click('#mast-crest');
+      await page.click('#promo-circuit');
+      await page.click('#circuit-T-A-venue');
+      await page.waitForSelector('#venue-card');
+    };
+    const file = async () => {
+      await page.click('#tab-roster');
+      await page.locator('#roster-board .phone-row.pickable .pr-line').first().tap();
+      await page.click('#talent-open-file');
+      await page.waitForSelector('#card-scouting');
+    };
+    const rows = id => page.evaluate(s => [...document.querySelectorAll(s + ' tbody tr')].map(tr =>
+      [...tr.cells].map(c => c.textContent)), id);
+    await hall();
+    const start = await rows('#venue-then');
+    await page.keyboard.press('Escape');
+    await file();
+    const talent = await rows('#card-then');
+    check(start.length === 1 && start[0][0] === 'Current' && talent.length === 1 && talent[0][0] === 'Current',
+      'Only current on opening day ' + JSON.stringify({ start, talent }));
+    await page.keyboard.press('Escape');
+    await talentClose(page);
+    await toWeek(page);
+    for (let i = 0; i < 5; i++) await playOfficeWeek(page);
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner');
+    const problems = [];
+    const fit = async (id, widths = [320, 390, 430]) => {
+      for (const width of widths) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.evaluate(async () => { document.documentElement.dataset.text = 'largest'; await document.fonts.ready; });
+        if (!await page.evaluate(s => {
+          const table = document.querySelector(s + ' table');
+          return table && table.closest('dialog').scrollWidth <= table.closest('dialog').clientWidth + 1
+            && [...table.querySelectorAll('td, th')].every(c => c.scrollWidth <= c.clientWidth + 1)
+            && table.getBoundingClientRect().right <= window.innerWidth;
+        }, id)) problems.push([id, width]);
+      }
+      await page.setViewportSize({ width: 390, height: 844 });
+    };
+    await hall();
+    await fit('#venue-then', [320, 390, 430, 1280]);
+    const town = await rows('#venue-then');
+    const visits = (await saved(page)).reports.flatMap(r => r.nights.filter(n => n.townId === 'T-A'));
+    const paid = list => (list.reduce((sum, n) => sum + n.attendance, 0) / 4).toFixed(1);
+    check(town.length === 3 && town[0][0] === 'Opening' && town[0][2] === paid(visits.slice(0, 4))
+      && town[1][2] === paid(visits.slice(-4)) && town[2][0] === 'Change', 'First and latest houses ' + JSON.stringify(town));
+    await page.keyboard.press('Escape');
+    await file();
+    await fit('#card-then');
+    const wrestler = await rows('#card-then');
+    const grades = await page.evaluate(() => [...document.querySelectorAll('#card-scouting .tf-v')].slice(0, 3).map(e => e.textContent.replace('-', '−')));
+    await page.keyboard.press('Escape');
+    await talentClose(page);
+    await toWeek(page);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.click('#tile-star');
+    await page.waitForSelector('#card-scouting');
+    await fit('#card-then', [1280]);
+    check(wrestler.length === 3 && wrestler[1].slice(2, 5).join() === grades.join() && wrestler[1][6].startsWith('$')
+      && !problems.length && !errors.length, 'Visible letters and pay, both tables fit at Largest ' + JSON.stringify({ grades, wrestler, problems, errors }));
+    await ctx.close();
+  }
+
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

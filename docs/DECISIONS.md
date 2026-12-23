@@ -6324,3 +6324,10 @@ A station review with no counting shows is an early look. In the deciding week t
 - The list reads the current draft or approved cards, Office terms and renewal answers. It compares the active plans and town with their last entry in the weekly log. A deferred town says next week. The road has one shared price. Saturday has its own when set. The booker gets credit for filled bouts. The last line counts unchanged towns and staff work.
 - There is no new stop. The existing plan and booking checks still decide when the week can run. Play ahead keeps its own choices because they can replace the pending cards.
 - *Checks:* unit `week-list` and browser 1110 (phone touch, keyboard and three levels), 1111 (all categories in one save through approval and Run), 1112 (Undo and a staff week).
+
+**I449 (2026-12-23). Then and now on the Circuit and in the Talent File (Version 316, BACKLOG 138).** Page only. The engine and its estimates stay the same.
+
+- Each town compares its opening feeling with today’s. Paid attendance and gate use the first four visits and the latest four. The two groups may overlap. Gate and pay round to whole dollars before subtraction.
+- The Talent File starts with the opening Office or the offer when a wrestler signs. Weekly pay is the guarantee or the old flat retainer before nightly payoffs. The file keeps Ring, Talk and Look as letters at every level. A renewal keeps the comparison. A departure clears it, so a return starts a new one.
+- The roster, town and wrestler share one table. Show Current alone through four weeks, until a town’s fifth visit or while the first reading is still today’s. A later start names the week and year. Keep the current roster’s first visible readings and one starting point per town. On an older save use the first town book and the first available Office assessment.
+- *Checks.* `then-now.test.ts` covers all three levels, five visits, older and damaged records, a week-ten signing, a return and eight years of turnover. The save tests check the first reading on load. Browser 1190 opens both files, plays five weeks, reloads and checks figures and fit at the largest text size from 320 to 1280 px.

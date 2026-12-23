@@ -1484,9 +1484,9 @@ The owner, on the Card tab after both cards are approved: "I'm not sure what we 
 
 ### 138. Then and now, on more pages (raised 2026-12-23)
 
-**Status:** partly built. Version 310 (I443) aligns the numeric averages and changes to one decimal on every roster comparison. [Q54](queue/Q54-then-and-now.md) takes the first two rows below, towns and wrestlers. [Q59](queue/Q59-last-of-the-old-art.md) replaces the masked face (101).
+**Status:** partly built. Version 310 (I443) aligns the numeric averages and changes to one decimal on every roster comparison. Version 316 (I449) brings Opening, Current and Change to each town in the Circuit and each signed wrestler in the Talent File. [Q59](queue/Q59-last-of-the-old-art.md) replaces the masked face (101).
 
-**Open:** The other comparisons below remain design suggestions.
+**Open:** The comparisons below the town and wrestler rows remain design suggestions.
 
 The owner, on the roster's averages (Opening, Current, Change): "This Opening and Current comparison is great, and I'd like to find ways to incorporate the ideas elsewhere as appropriate."
 
@@ -1496,8 +1496,8 @@ The owner, on the roster's averages (Opening, Current, Change): "This Opening an
 
 | Page | Then | Now |
 | --- | --- | --- |
-| Circuit, each town | The town's popularity and last house when you took over | Today. Version 285's yearly record of what each town thinks is a start |
-| A wrestler's own page | The day they signed | Today: the same five numbers, and their pay |
+| Circuit, each town | Opening feeling and average paid attendance and gate over the first four visits | Current feeling and the last four visits (I449) |
+| Talent File | Opening day or the latest signing | Current Star Power, Ring, Talk, Look, age and weekly pay (I449) |
 | Books | The same week last year, or the opening month | Cash, average gate and average crowd |
 | A feud | Its first match | Its heat, crowds and ratings now |
 | The results page | What you expected | What happened, as in 130 and 133 |
