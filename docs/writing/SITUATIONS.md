@@ -52,8 +52,23 @@ Step 2 of [Writing that knows the story](VOICE-PLAN.md), measured 2026-12-23 on 
 | Every hall full | under 1% | 0.1 | 2 |
 | A thin week everywhere | under 1% | 0.1 | 1 |
 | A wrestler retires | under 1% | 0.1 | 1 |
+| Belt won | 8.3% | 1.9 | 4 |
+| Champion beaten for the belt | 6.2% | 2.5 | 4 |
+| Belt kept | 12.5% | 3.3 | 5 |
+| Belt vacated | 0.2% | 0.1 | 1 |
+| Title rematch | 8.5% | 2.4 | 4 |
+| First broadcast | 1.9% | 1.0 | 1 |
+| Renewed | 2.7% | 1.4 | 3 |
+| Refused | 1.2% | 0.7 | 1 |
+| Audience at or above bar | 29.9% | 2.5 | 5 |
+| Audience below bar | 21.4% | 1.9 | 4 |
+
+## Belt and television sample
+
+The last ten rows come from [40 more seasons](PROOF-REPORT.md), with championships earned, a week 1 commission and the station’s offers accepted. A change from one holder to another makes both a win and a loss. A vacancy requires a vacating event. A rematch brings the same pair back in another title bout. A refusal is the station’s decision against renewal. An interim review does not count. A good broadcast reaches the station’s 20.50 bar on its own, including pilot weeks.
+
+The ten additions compete with each other for one lead each week. The rarest eligible pitch goes first, with ties in table order. Rest its kind for six weeks and its named subject or broadcast town for three. This gives a separate estimate of writing demand. Do not add its leads to the original survey.
 
 ## Not counted yet
 
-- **Titles and television.** The booker's careers never started a championship or took the station's offer. Stories about a title won, a long reign and a first broadcast still need counting.
 - **What the paper itself said before.** Any lead can have a sequel, so that doesn't need a row.
