@@ -13,20 +13,20 @@ export const NIGHT = {
   WIDE_CHANCE: 0.08,
   WIDE: 3.75,
   /** The rating's spread, and its extra bad side; skill narrows both, as skewedNoise's are. */
-  SIGMA: 0.15,
-  KAPPA: 0.5,
+  SIGMA: 0.19,
+  KAPPA: 0.4,
   /** The length's spread as a share of the booking, and a falls match's share of that. */
-  LENGTH: 0.22,
+  LENGTH: 0.27,
   FALLS_LENGTH: 1.5,
   /** The share of matches whose length goes the other way: short and hot, long and dragging. */
   AGAINST: 1 / 6,
   /** No DQ and cage: how much wider their rating swings. */
-  GAMBLE: 2,
+  GAMBLE: 1.5,
   /** What leans the roll, on the roll's own scale, and the average push taken back out. */
   FULL: 0.35,
   THIN: -0.35,
   AFTER: -0.35,
-  PUSH_MEAN: 0,
+  PUSH_MEAN: -0.085,
   /** A nearly full house and a thin one, as shares of the building. */
   FULL_HOUSE: 0.95,
   THIN_HOUSE: 0.4,

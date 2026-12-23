@@ -162,9 +162,12 @@ describe('one match', () => {
   });
 
   it('names the house for a long match that only it made long', () => {
-    // 6 minutes over a booking of 20 with the push, 5 without it.
-    const z = 1.2, long = run({ trust: 'sure', roll: { occupancy: 1 }, z });
-    expect([long.minutes, run({ trust: 'sure', z }).minutes]).toEqual([nightMinutes(20, z + NIGHT.FULL, plain), nightMinutes(20, z, plain)]);
+    // The smallest roll that takes a booking of 20 to 6 minutes over with the push. Without the push it falls short.
+    const full = { trust: 'sure', roll: { occupancy: 1 } } as const;
+    let z = 0;
+    while (run({ ...full, z }).minutes < 20 + NIGHT.SURPRISE_MINUTES) z += 0.01;
+    const long = run({ ...full, z });
+    expect(run({ trust: 'sure', z }).minutes).toBeLessThan(20 + NIGHT.SURPRISE_MINUTES);
     expect(long.minutes - 20).toBeGreaterThanOrEqual(NIGHT.SURPRISE_MINUTES);
     expect(long.night!.cause).toBe('full');
   });
