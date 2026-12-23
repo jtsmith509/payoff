@@ -30018,6 +30018,31 @@ async function webkitOffice(browser) {
     await ctx.close();
   }
 
+  // 1010. Q32. One length warning, next to the disabled lock. Correcting the number clears it immediately.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await toCards(page);
+    await buildLoop(page);
+    await page.click('#suggest-bout');
+    await callFeud(page);
+    await page.fill('#bout-minutes', '56');
+    await page.click('#lock-bout');
+    await page.click('#suggest-bout');
+    await callFeud(page);
+    for (const width of [320, 390, 430]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.fill('#bout-minutes', '54');
+      const why = await page.$eval('#why-lock-bout', el => el.innerText);
+      const count = await page.evaluate(() => (document.body.innerText.match(/That puts 110 minutes/g) ?? []).length);
+      check(count === 1 && /That puts 110 minutes/.test(why) && await page.isDisabled('#lock-bout'),
+        'One explanation beside Lock when the show runs over at ' + width + ' (' + count + ')');
+      await page.fill('#bout-minutes', '12');
+      check(!await page.isDisabled('#lock-bout') && !(await page.innerText('body')).includes('That puts 110 minutes') && !errors.length,
+        'Shorten the bout to lock it at ' + width);
+    }
+    await ctx.close();
+  }
+
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

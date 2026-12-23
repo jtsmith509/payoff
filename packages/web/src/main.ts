@@ -36,7 +36,7 @@ import type { FeudEndReason } from '@payoff/engine';
 import { BLOWOFF_MIN_MEETINGS, blowoffReady, feudRestLine, matchesNeeded, repeatFor, weeksToward } from '@payoff/engine';
 import { freshNote, matchesShort, repeatNote, withRepeat } from './repeat-words';
 import { gambleLine, likelyMinutes, minutesText, nightLine, tiredLine } from './night-words';
-import { FIT_WORD, deskCards, premiseOpened, markWords, openingWords, optionMark, premiseFor, premiseGuide, premiseReads, premiseTaglines } from './premise';
+import { FIT_WORD, boutPremise, deskCards, premiseOpened, markWords, openingWords, optionMark, premiseFor, premiseGuide, premiseReads, premiseTaglines } from './premise';
 import { boutRepeat, meetingWords, paidChange, repeatAdvice } from './towns';
 import { fitLine, fitOf, fitWords } from './fit';
 import { h, type Child } from './dom';
@@ -130,7 +130,7 @@ import { callRecordOk, careerFields, checkBuild, checkSave, hallRateOf, settledT
 import { afterShow, boutSuits, kindCount, mayName, moodLine, moodOf, moreLine, tasteField, tasteKnown, tasteSentence, turnLine, underBout, underClock, upsetTown, winOverLine, TOWN_HOT } from './town-tastes';
 import { recordTowns, turnsNow, yearLine, yearMovers } from './town-years';
 import { EMERGENCY_WEEKS, emergency, recurring, under, weeklyCost } from './ahead';
-import { airedBouts, airNote, airSlot, renewalLine, trialLine, choiceTitle, counterLead, counterTarget, deskOptionPick, reachText as audienceReach, type Finish } from './broadcast-copy';
+import { interviewLine, airedBouts, airNote, airSlot, renewalLine, trialLine, choiceTitle, counterLead, counterTarget, deskOptionPick, reachText as audienceReach, type Finish } from './broadcast-copy';
 import { airedCell, episodeParts as partsOf, outlookRange } from './episode-parts';
 import { audienceComparison, recapNotes, stationTerms } from './recap-notes';
 import { signedFixed } from './signed';
@@ -144,7 +144,7 @@ import { estimatedHeadline, filePotential, potentialOf, potentialSortKey, potent
 import { bookingBelt, canBeTitleBout, carriesTitle, keepTitleLegal, legacyDqLine, setTitleBout, titleNote, titleOf, withTitleMatch } from './title';
 import { buildingOf, companyOf, townPrefix } from './places';
 import { bestMatches, biggestCrowds, newRecords, newRunId, peakStars, premiseFeudNote, premiseFeuds, recordSeasons, runWeek, sampleStars, seasonOfWeek, startRun, validRunRecord, type RunRecord } from './records';
-import { PROMOTION, ROAD, SANDBOX, SCENARIOS, VACANT, menuListed, nextTentpole, runIdentity, savedCareer, scenarioDef, scenarioIds, yearEnd, type Drafted, type ScenarioDef } from './scenarios';
+import { PROMOTION, ROAD, SANDBOX, SCENARIOS, VACANT, menuListed, nextTentpole, runIdentity, savedCareer, scenarioDef, scenarioIds, yearEnd, yearOf, type Drafted, type ScenarioDef } from './scenarios';
 import { activePlans, applyEdits, departedOf, feudEndOf, headlinerOut, unavailableConflict, pairKey, planConflicts, planText, replanScript, scriptActive, scriptBeats, scriptConflicts, settlePlans, settleScripts, validPlans, withScriptConflicts, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
 import { gameKey, groupSaves, playedWhen } from './load-list';
 import { campaignLength, careerSaves, continueLine, keptName, tabStep } from './front';
@@ -3133,7 +3133,8 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekR
         if (old) g.editions[r.week] = old;
       }
     }
-    const edition = chooseEdition(rep.nights, rep.week, Object.values(g.editions), g.reports.at(-1));
+    const season = Object.entries(g.editions).filter(([week]) => yearOf(Number(week)) === yearOf(rep.week)).map(([, e]) => e);
+    const edition = chooseEdition(rep.nights, rep.week, Object.values(g.editions), g.reports.at(-1), season);
     if (edition) g.editions[rep.week] = edition;
   }
   g.reports.push(rep);
@@ -14437,14 +14438,14 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     const nextLink = (w: LockWhy | null): HTMLElement[] | null => {
       const to = nextTo(w);
       if (!w || !to) return null;
-      return [h('span', {}, ' · '), h('button', { class: 'link', id: 'goto-next', onclick: () => { focusAfter = nextTo(w) ?? to; render(); } }, w.text.replace(/\.$/, ''))];
+      return [h('span', {}, ' · '), h('button', { class: 'link', id: 'goto-next', onclick: () => { focusAfter = nextTo(w) ?? to; render(); } }, w.key === 'room' ? 'Change length' : w.text.replace(/\.$/, ''))];
     };
     // A reason the link carries in its own words is read once (sr beside it); one with no link is shown (audit pass 2).
     const whyClass = (w: LockWhy | null) => `${w ? 'note' : 'note good'}${w && nextTo(w) && (w.key === 'winner' || w.key === 'finish' || w.key === 'length') ? ' sr' : ''}`;
     /** Lock & next's twin by the booker's ideas, and its reason beside it (audit pass 2). */
     const ideasLock = (w: LockWhy | null) => [
       h('button', { class: 'primary', id: 'ideas-lock', disabled: w !== null, ...(w ? { 'aria-describedby': 'why-ideas-lock' } : {}), onclick: lock, title: `${lastOpen ? 'Lock & finish card' : 'Lock & next'} (${LOCK_KEY_LONG})` }, ic('lock', 14), lastOpen ? 'Lock & finish card' : 'Lock & next'),
-      w ? whyNote('ideas-lock', w.text.replace(/\.$/, ''), nextTo(w) ?? undefined) : null];
+      w ? whyNote('ideas-lock', w.key === 'room' ? 'Change length' : w.text.replace(/\.$/, ''), nextTo(w) ?? undefined) : null];
     const over = otherMin + minNow() > hardRoom;
     // A length edit keeps the chosen finish and updates its heat estimate without replacing the input.
     let finishHelp: (() => string) | undefined;
@@ -14754,7 +14755,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         const m = optionMark(prem.premise, winner, finish, s.blowoff === true, premSeg);
         return h('span', { class: `premise-mark ${m}` }, markWords(m, PREMISE_TITLE[prem.premise.kind], level() === 'easy'));
       };
-      const premLine = prem ? `Sold as ${PREMISE_TITLE[prem.premise.kind]}: ${s.blowoff ? `the payoff is ${premiseGuide(prem.premise, pair[0], pair[1], name).payoff.replace(/\.$/, '')}` : premiseGuide(prem.premise, pair[0], pair[1], name).route.replace(/\.$/, '')}.` : null;
+      const billing = prem ? `Sold as ${PREMISE_TITLE[prem.premise.kind]}. ` : '';
+      const premLine = prem ? boutPremise(prem.premise, pair[0], pair[1], name, !!s.blowoff) : null;
       // 1. Winner: the star power the win moves this week (at the finish chosen, or a clean one).
       const winnerOpts = pair.map((w) => {
         const loser = pair[0] === w ? pair[1] : pair[0];
@@ -14776,7 +14778,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       const [recIdea] = called.ideas;
       // The Finish table's Star Power numbers are the booker's winner's until the owner picks one (spec 2026-12-13).
       const spWin = s.plannedWinner ?? markWinner ?? recIdea.winner, spLoser = pair[0] === spWin ? pair[1] : pair[0];
-      const winWhy = [advice.winWhy, premLine].filter(Boolean).join(' ');
+      const winWhy = [advice.winWhy, premLine && billing + premLine].filter(Boolean).join(' ');
       const rec0 = forecastBout(d, base.kind, pair, b.active, size, 20, builtShares(base, b.active, size))?.recommended ?? 12;
       // 2. Finish: the same labelled lines on every option, in the same places (D159): the heat it leaves, the star power
       // it moves, and the crowd's view; Hard in words. Options within 0.05 of each other's heat say so.
@@ -14891,7 +14893,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       }
       return [
         // Direct controls (D146): all three always open, any order; the chosen option stays pressed in place.
-        prem && !blind() ? h('p', { class: 'note premise-bout', id: 'premise-bout' }, h('b', {}, `Sold as ${PREMISE_TITLE[prem.premise.kind]}. `), premLine!.replace(/^Sold as [^:]+: /, '').replace(/^./, (c) => c.toUpperCase())) : null,
+        prem && !blind() ? h('p', { class: 'note premise-bout', id: 'premise-bout' }, h('b', {}, billing), premLine) : null,
         boutCoach(lockWhy, finishHelp?.()),
         step(1, 'step-winner', 'Winner', s.finish !== 'draw', 'None: a draw goes to the time limit with both still standing.', winnerOpts, winWhy),
         stipStep,
@@ -14971,7 +14973,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     const warningNodes = (reason: LockWhy | null, forecast: ReturnType<typeof activeForecast>): HTMLElement[] => {
       const s = b.slots[b.active];
       if (!s?.wrestlers) return [];
-      const block = reason && ['minutes', 'stip-min', 'draw-min', 'room', 'stale-call'].includes(reason.key) ? reason : null;
+      const block = reason && ['minutes', 'stip-min', 'draw-min', 'stale-call'].includes(reason.key) ? reason : null;
       const advice = forecast && lengthAdvice(forecast.f, forecast.minutes);
       const ws = bookingWarnings(d.view, base.kind, b.slots.map((x) => x ?? {}), C, headlinerWarn()).filter((w) => w.index === b.active || (w.kind === 'main-short' && b.active === 0));
       // The towns' memory (D182 release 2): a featured bout that shows its towns the beat they saw last time.
@@ -15840,7 +15842,7 @@ function draftFiles(d: LiveDraft) {
     return { seed, character, careerMatches: candidate.careerMatches, billedName: candidate.ringName ?? candidate.name, alignment: candidate.alignment,
       ...(specialist ? { role: { kind: 'specialist', skill: specialist.skill } } : {}) };
   }).sort((a, b) => Number(opening.has(b.character.id)) - Number(opening.has(a.character.id)) || a.character.id.localeCompare(b.character.id));
-  return dealFiles(people);
+  return dealFiles(people, {}, pool.candidates.map(c => c.id));
 }
 function draftWrestlerFile(id: string, d: LiveDraft): HTMLElement {
   const { pool } = d;
@@ -17240,8 +17242,7 @@ function broadcastPanel(d: BroadcastDecision): HTMLElement {
   // Easy marks the plan's pick on the desk's rows (a followed plan is Easy's only).
   const planRow = easy ? planNow : null;
   const slotWord = (m: MatchBooking) => { const sl = positionLabel(ms.indexOf(m), n); return sl === 'main' ? 'main event' : sl === 'semi' ? 'semi-main' : sl === 'opener' ? 'opener' : `${sl} bout`; };
-  const net = tv.production - tv.pilotFee;
-  const offAir = tv.status === 'pilot' ? `Keeps every finish off TV · ${dollars(net)} net pilot cost` : 'Keeps every finish off TV';
+  const offAir = interviewLine(tv, wk, dollars);
   // The next big show the station's towns can see in the next two weeks: a paid date a tease builds toward.
   const ahead = [1, 2].map((k) => wk + k).find((w) => calendarWeek(w).isBigShowWeek);
   const bigNight = ahead ? weekNights(calendarWeek(ahead)).find((x) => x.card === 'big') : undefined;

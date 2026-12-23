@@ -145,3 +145,17 @@ describe('whole lives and first trades', () => {
     expect(seen.size).toBeGreaterThan(25);
   });
 });
+
+it('deals distinct childhoods in draft order, using all eight before repeating and preserving saved rows', () => {
+  const people = Array.from({ length: 28 }, (_, i) => ({
+    seed: 17, character: { ...person, id: 'test' + i }, billedName: 'Val Vale', alignment: 'face' as const,
+  }));
+  const order = people.map(p => p.character.id).sort();
+  const { files, choices } = dealFiles(people, {}, order);
+  const starts = order.map(id => files.get(id)!.background.story.split('. ')[0]);
+  for (let i = 0; i < starts.length; i += 8) expect(new Set(starts.slice(i, i + 8)).size).toBe(Math.min(8, starts.length - i));
+  expect(starts.some((s, i) => i > 0 && starts[i - 1] === s)).toBe(false);
+  const old = dealFiles(people);
+  expect(dealFiles(people, old.choices, order).choices).toEqual(old.choices);
+  expect(dealFiles([...people].reverse(), choices).choices).toEqual(choices);
+});

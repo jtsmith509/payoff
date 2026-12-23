@@ -10,7 +10,7 @@ import {
   type PremiseSubject, type WeekCards, type World,
 } from '@payoff/engine';
 import {
-  deskCards, fitWhy, markWords, openingWords, optionMark, premiseGuide, premiseHeadline, premiseOpened, premiseTagline, premiseTaglines, validDesk,
+  boutPremise, deskCards, fitWhy, markWords, openingWords, optionMark, premiseGuide, premiseHeadline, premiseOpened, premiseTagline, premiseTaglines, validDesk,
 } from '../src/premise';
 import { premisesOf, weekReport, type WeekReport } from '../src/report';
 import { premiseFeuds } from '../src/records';
@@ -175,4 +175,14 @@ describe('the bill', () => {
     // main event first: it gets the first line, the semi-main the second, the opener none
     expect(bill.bouts.map((b) => b.premise)).toEqual(['Line one?', 'Line two?', undefined]);
   });
+});
+
+it('joins the billing to a complete payoff sentence for each premise', () => {
+  for (const kind of ['size', 'oldGuard', 'lastWord'] as const) {
+    const read = { kind, favoured: 'K' };
+    expect(boutPremise(read, 'K', 'G', name, true)).toBe(kind === 'lastWord'
+      ? 'A clean finish at the blowoff settles the argument, whoever wins.'
+      : 'Kid Nolan wins clean at the blowoff.');
+    expect(boutPremise(read, 'K', 'G', name, false)).toMatch(/^[A-Z].+\.$/);
+  }
 });

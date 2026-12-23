@@ -64,3 +64,9 @@ it('dates both attempts at a season plan', () => {
   expect(planDates({ made: 41, result: { week: 43, met: false } }, String)).toBe('Made Week 41 · Dropped Week 43');
   expect(planDates({ made: 46, result: { week: 51, met: true } }, String)).toBe('Made Week 46 · Kept Week 51');
 });
+
+it('gives a single Saturday house its day and keeps the average for the road', () => {
+  const big = { ...rec, which: 'big' as const, crowd: null };
+  expect(callLead(big, { ...out, crowd: 4000 }, words)[1]).toBe('They drew 4,000 on Saturday.');
+  expect(callLead({ ...rec, crowd: null }, out, words)[1]).toBe('They drew 2,140 a night.');
+});

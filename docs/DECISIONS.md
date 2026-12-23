@@ -5993,6 +5993,15 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 - Open Delegate when the requested control belongs to the closed menu. WebKit can give a position to the hidden Play ahead summary. Using that position to decide that the menu was open sent the click to the bar beneath it. A player who opened Delegate could use the existing controls.
 - *Checks.* Run `pnpm test:webkit` by hand with Playwright's WebKit installed. Check 1000 starts the sandbox used by 55 and 961. Each of three window sizes gets a fresh run by click, tap and keyboard. Check the two weeks in the recap and the save. The five Chromium jobs in CI keep their usual command.
 
+**I432 (2026-12-23). Six findings from the next-ten playtest (Version 299, Q32).** Page only. No change to the simulation, stored formats or the choices already made for a file or an edition.
+
+- Keep the overrun beside Lock. The links take the player to Change length. A correction clears it. A single Saturday has a Saturday house. A called feud reads as two sentences, with its billing first and the route or payoff next.
+- The first broadcast names the pilot. Subsequent interviews quote net cost or income using the fee in effect. The Office and Play ahead still describe the offered pilot before any broadcast.
+- Signings keep first choice of whole lives. For a fresh draft, deal the eight generated childhoods in the order the default table shows them. Exhaust each set before restarting and keep adjacent openings distinct. Preserve existing rows.
+- Before repeating a column this season, check for an unused one at another rested town. Recheck every fact for that stop against the whole week and the preceding results. If all choices have appeared already, take the longest waiting. Print the plain account if the last paper would repeat immediately. Keep old editions as printed.
+
+*Checks.* Browser 1010 types and clears a length overrun at three phone widths. Tests in biography, broadcast-copy, premise, call-lead and courier cover the other five findings. The two older single-hall Courier tests now supply an ID only for the hall being tested so they still exercise reprints and the checks on last week's result.
+
 **I427 (2026-12-23). The approved cards as printed bills (Version 294).** Q23, backlog 137. Page only. No engine or save changes.
 
 - Show the approved road and Saturday bills together or stack them road first on a phone. A lone road card sits in the centre. Use the poster's inks and faces. Take the loop, hall, bell, ticket prices and Classic name from this week's game. See the poster opens Saturday's Show File on the wall poster.

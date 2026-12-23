@@ -99,7 +99,7 @@ export function readChoices(raw: unknown): FileChoices {
  * A turn reads the same slot on the new side. A habit's second slot means silence.
  */
 type Subject = ProfileSubject & { careerMatches?: number };
-export function dealFiles(people: readonly Subject[], previous: FileChoices = {}) {
+export function dealFiles(people: readonly Subject[], previous: FileChoices = {}, draftOrder?: readonly string[]) {
   // Count even people no longer in the office. A released wrestler still owns the story.
   const taken = new Set(Object.values(previous).filter(r => r.length === 3).map(r => r[2]!));
   const counts = new Map<string, number[]>(), files = new Map<string, PrintedFile>();
@@ -146,6 +146,22 @@ export function dealFiles(people: readonly Subject[], previous: FileChoices = {}
       files.set(ch.id, { profile, background: biography(seed, ch, profile, deal, expanded) });
     }
     choices[ch.id] = row;
+  }
+  // Signings get first choice of whole lives. Deal just the fallback childhoods in the
+  // order the player reads them. Never redeal a saved file, even when two openings match.
+  if (draftOrder && !Object.keys(previous).length) {
+    let remaining: number[] = [], last = -1;
+    for (const id of draftOrder) {
+      const row = choices[id], file = files.get(id);
+      if (!row || !file || file.background.authored) continue;
+      if (!remaining.length) remaining = origins.map((_, i) => i);
+      const old = row[4]!;
+      const next = remaining.includes(old) && old !== last ? old : remaining.find(i => i !== last)!;
+      remaining.splice(remaining.indexOf(next), 1);
+      last = next;
+      row[4] = next;
+      file.background.story = origins[next]! + file.background.story.slice(origins[old]!.length);
+    }
   }
   return { files, choices };
 }

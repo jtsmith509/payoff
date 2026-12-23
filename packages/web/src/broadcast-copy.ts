@@ -1,5 +1,13 @@
 /** The broadcast desk's words (the text pilot, TEXT-PLAN §4). Pure, so the wording can be tested on its own. */
-import { AUDIENCE, JUDGED_EPISODES, RENEW_BAR, calendarWeek, type RenewalCount } from '@payoff/engine';
+import { AUDIENCE, JUDGED_EPISODES, RENEW_BAR, calendarWeek, type Television, type RenewalCount } from '@payoff/engine';
+
+// 'pilot' lasts through the renewal decision. Only the first night is the pilot broadcast.
+export function interviewLine(tv: Pick<Television, 'status' | 'from' | 'production' | 'fee' | 'pilotFee'>, week: number, money: (v: number) => string): string {
+  const net = tv.production - (tv.status === 'renewed' ? tv.fee : tv.pilotFee);
+  const pilot = tv.status === 'pilot' && week === tv.from ? 'pilot ' : '';
+  const amount = net === 0 ? 'Breaks even' : `${money(Math.abs(net))} net ${pilot}${net > 0 ? 'cost' : 'income'}`;
+  return `Keeps every finish off TV · ${amount}`;
+}
 
 /** A trial belongs to the pilot. A renewed season keeps its name. The six counted broadcasts have their own average. */
 export const trialLine = (r: RenewalCount): string =>
