@@ -12,17 +12,14 @@ Each lane works from the top.
 
 | Job | Lane | Branch | Version · decision · browser checks |
 |---|---|---|---|
-| [Q68 · What the last two playtests found](Q68-play-318-fixes.md) | Build | `queue/q68-play-318-fixes` | 325 · I458 · 1280–1289 |
-| [Q65 · Split the page file, part 4](Q65-split-page-4.md) | Build | `queue/q65-split-page-4` | 324 · I457 · 1270–1279 |
-| [Q73 · A damaged save says so](Q73-damaged-saves.md) | Build | `queue/q73-damaged-saves` | 327 · I460 · 1300–1309 |
-| [Q72 · Split the page file, part 5 (waits for Q65, Q68 and Version 306)](Q72-split-page-5.md) | Build | `queue/q72-split-page-5` | 326 · I459 · 1290–1299 |
-| [Q70 · Play the broadcast before it ships](Q70-play-the-broadcast.md) | Test | `queue/q70-play-the-broadcast` | None |
-| [Q69 · Prove the paper again](Q69-prove-it-again.md) | Test | `queue/q69-prove-it-again` | None |
-| [Q74 · Ten tests that fail on a Mac](Q74-ten-mac-failures.md) | Test | `queue/q74-ten-mac-failures` | None |
-| [Q71 · Is the living market fast enough?](Q71-market-speed-check.md) | Test | `queue/q71-market-speed-check` | None |
-| [Q63 · The giant, inked](Q63-inked-giant.md) | Art | `queue/q63-inked-giant` | 322 · I455 · 1250–1259 |
-| [Q64 · The women's finishes, inked](Q64-inked-women.md) | Art | `queue/q64-inked-women` | 323 · I456 · 1260–1269 |
-| [Q75 · A keepsake from every town](Q75-town-keepsakes.md) | Art | `queue/q75-town-keepsakes` | None |
+| [Q79 · Quicker weeks, second pass](Q79-quicker-weeks-2.md) | Build | `queue/q79-quicker-weeks-2` | 329 · I462 · 1320–1329 |
+| [Q80 · Then and now, in the Books and on a feud](Q80-then-and-now-in-the-books.md) | Build | `queue/q80-then-and-now-in-the-books` | 330 · I463 · 1330–1339 |
+| [Q78 · The same tests on a Mac](Q78-same-tests-on-a-mac.md) | Build | `queue/q78-same-tests-on-a-mac` | None |
+| [Q72 · Split the page file, part 5 (waits for Version 306)](Q72-split-page-5.md) | Build | `queue/q72-split-page-5` | 326 · I459 · 1290–1299 |
+| [Q81 · The first hour, by somebody new](Q81-first-hour.md) | Test | `queue/q81-first-hour` | None |
+| [Q82 · When nobody's counting](Q82-when-nobodys-counting.md) | Test | `queue/q82-when-nobodys-counting` | None |
+| [Q83 · Meet the promotion](Q83-meet-the-promotion.md) | Art | `queue/q83-meet-the-promotion` | None |
+| [Q84 · Inside the five halls](Q84-inside-the-halls.md) | Art | `queue/q84-inside-the-halls` | None |
 
 **Standing job, Test lane.** With nothing else free, play the newest release once in the way [Q5](Q5-play-careers.md) describes, on the branch `queue/play-NNN` (NNN is the version). Skip it if that branch exists. The other lanes have no standing job.
 

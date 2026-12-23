@@ -160,15 +160,18 @@ The release owner edits this table. Everyone else reads it.
 | [Q59 · The last of the old art](queue/Q59-last-of-the-old-art.md) (BACKLOG 124) · **shipped** | 317 | I450 | 1200–1209 |
 | Heat in the face-off, `build/face-off-heat` (BACKLOG 132) · **shipped** | 318 | I451 | 1210–1219 |
 | [Q60 · Matchups as a face-off, not a table](queue/Q60-matchups-face-off.md) (BACKLOG 155) · **shipped** | 319 | I452 | 1220–1229 |
-| [Q61 · Stop the obvious repeats](queue/Q61-stop-the-repeats.md) (BACKLOG 129) | 320 | I453 | 1230–1239 |
-| [Q62 · Faster weeks](queue/Q62-faster-weeks.md) (BACKLOG 154) | 321 | I454 | 1240–1249 |
+| [Q61 · Stop the obvious repeats](queue/Q61-stop-the-repeats.md) (BACKLOG 129) · **shipped** | 320 | I453 | 1230–1239 |
+| [Q62 · Faster weeks](queue/Q62-faster-weeks.md) (BACKLOG 154) · **shipped** | 321 | I454 | 1240–1249 |
 | [Q63 · The giant, inked](queue/Q63-inked-giant.md) | 322 | I455 | 1250–1259 |
 | [Q64 · The women's finishes, inked](queue/Q64-inked-women.md) | 323 | I456 | 1260–1269 |
-| [Q65 · Split the page file, part 4](queue/Q65-split-page-4.md) | 324 | I457 | 1270–1279 |
-| [What the last two playtests found](queue/Q68-play-318-fixes.md) | 325 | I458 | 1280–1289 |
+| [Q65 · Split the page file, part 4](queue/Q65-split-page-4.md) · **shipped** | 324 | I457 | 1270–1279 |
+| [What the last two playtests found](queue/Q68-play-318-fixes.md) · **shipped** | 325 | I458 | 1280–1289 |
 | [Split the page file, part 5](queue/Q72-split-page-5.md) | 326 | I459 | 1290–1299 |
 | [A damaged save says so](queue/Q73-damaged-saves.md) | 327 | I460 | 1300–1309 |
-| Next free | 328 | I461 | 1310 onward |
+| [Three small gaps around the broadcast](queue/Q76-broadcast-gaps.md) (BACKLOG 133), ships inside Version 306 | 328 | I461 | 1310–1319 |
+| [Quicker weeks, second pass](queue/Q79-quicker-weeks-2.md) (BACKLOG 154) | 329 | I462 | 1320–1329 |
+| [Then and now, in the Books and on a feud](queue/Q80-then-and-now-in-the-books.md) (BACKLOG 138) | 330 | I463 | 1330–1339 |
+| Next free | 331 | I464 | 1340 onward |
 
 ## Shared files
 
