@@ -2,6 +2,19 @@
 
 Read the [art direction guide](../../../../docs/art/README.md) and look at all four approved paintings before drawing or reviewing. D238 keeps the places painted and puts new wrestling action in ink. Compare at 200, 480 and 720 px across, in motion and on the held drawing.
 
+## Interchangeable bodies · Version 305
+
+[The three finishes, six heads and four build combinations](../../../../design/finish-poses/bodies/README.md) use the actual head strips on both sides. Keep named casts first. The six new views are `decisive-1/2`, `belt-1/2` and `called_off-1/2` for heavy and light wrestlers. Use the requested kind before following aliases. A slam or knee has its own result rules even though its painted fallback is shared. The official lifts one wrist, the new champion alone handles the belt and crossed arms mean neither won.
+
+The thirteen [transparent masters](cels/) are lossless WebP sheets, 1536 × 1024 each. Read each row from left to right. A wrestler sheet carries the heavy build above the light one. A referee sheet carries the moment above the result. The kneeling opponent serves both the decision and the title change. The [cut and placement tables](bodies.ts) use coordinates from the original drawings. Keep each figure whole from its collar to its boots. Align the soles and the grip before setting the chin. See [sources and prompts](../../../../design/finish-poses/bodies/prompts.md).
+
+ From `packages/web` use `pnpm exec tsx art/derive-poses.ts --bodies` for these alone or omit the flag to rebuild all poses. The new index is `derived/bodies.json`. Check for superseded hashed copies before committing a revision.
+
+- Cut the head away along the collar, separate the red cloth, keep the boots and the title plate in their original colours, then fit the figure into its 360 × 432 half. Each role and build has a 1080 × 1296 strip. The rows are successive drawings and the columns are skin, trunks and fixed details. The referee has a 720 × 1296 strip over the two wrestlers. His fingers meet the same wrist on both builds. The cage goes last.
+- Skin grey 169 gives the exact head swatch, 29 gives ink. Multiply the cloth separately by the trunks colour or mask swatch. Each anchor records chin x and y on the full stage, height to crown and turn in degrees. Keep the taper below the ear local to these bodies.
+- Use the original hit and hit plus 230 ms, or 250 and 525 ms for a result. Hold the middle drawing of the moment and the last of the result. Keep the whole earlier picture for a beat missing either strip, either body or the official.
+- All thirty new files together take 2,350,712 bytes. The game requests just the needed layers. Other builds, other finishes and missing strips retain the previous rules.
+
 ## Six more finish views · Version 282
 
 [Compare the held views and loops at three sizes](../../../../design/finish-poses/batch-2/README.md). Each pair has three drawings for the moment and three for the result. The moment holds its second drawing, with cuts at the finish's hit and 230 ms later. The result holds its third drawing, with cuts at 250 and 525 ms.
@@ -53,5 +66,5 @@ Complete named drawings take precedence. All other layered wide shots and finish
 
 ## Still using the earlier paintings
 
-- Other casts and reversals use the earlier bodies with inked heads on wide flashes and finishes. If any optional layer is absent, late or unreadable when a beat starts, the complete earlier painting stays in place for that beat.
+- Casts and reversals without a named or interchangeable drawing use the earlier bodies with inked heads on wide flashes and finishes. If any optional layer is absent, late or unreadable when a beat starts, the complete earlier painting stays in place for that beat.
 - The rooms, bodies and inserts for `chop`, `lockup`, `nearfall`, `comeback`, `cheat`, `bell`, `mat`, `count`, `crowd`, `crowd-hush` and `crowd-two`. A working hold must never show a tap.

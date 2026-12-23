@@ -401,9 +401,9 @@ The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game s
 
 ### 101. Art direction for the whole game (raised 2026-12-18)
 
-**Status:** art direction approved by the owner on 2026-12-18 (D237). Use the [four approved paintings](art/README.md) for all future artwork. Millbrook Armory sets the light and colour, the two Stroud–Slade strikes show faces in action and Wrestling on Channel 6 shows expression in conversation. The owner approved the first three match-show scenes in stills and in motion for Version 248 (I381). See 76, 90, 93 and 110–113.
+**Status:** art direction approved by the owner on 2026-12-18 (D237). Use the [four approved paintings](art/README.md) for all future artwork. Millbrook Armory sets the light and colour, the two Stroud–Slade strikes show faces in action and Wrestling on Channel 6 shows expression in conversation. The owner approved the first three match-show scenes in stills and in motion for Version 248 (I381). The [picture list](../design/art-list/README.md) records the playing copies, the drawings in code and the fallback views at Version 317 (I450). The opening’s three wrestling shots now use ink. See 76, 90, 93 and 110–113.
 
-**Open:** D238 (2026-12-22) amends the direction: wrestling action is drawn in ink, places stay painted. Compare the remaining pictures with D237 and D238 at playing size as each part of the game comes up. Use the approved match-show scenes in 110 for movement and expression.
+**Open:** D238 (2026-12-22) amends the direction: wrestling action is drawn in ink, places stay painted. Review the remaining painted bodies in motion with their inked heads under Q41. Keep the inventory current as pictures change. Use the approved match-show scenes in 110 for movement and expression.
 
 ### 102. Close a file from anywhere in it (raised 2026-12-18)
 
@@ -431,9 +431,9 @@ The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game s
 
 ### 110. Faces that belong in the action (raised 2026-12-18)
 
-**Status:** Version 248 (I381) added the forearm strike, arm lock and raised wrist. Version 269 (I402) adds [three inked drawings per view](../design/finish-poses/batch/README.md) for the slam, knee drop, referee's signal and submission result. The cast includes the Midnight Condor and a women's division pairing. The submission comparison is staged. A working hold stops at the reach. Version 282 (I415) adds [six more views](../design/finish-poses/batch-2/README.md) for the belt, a match called off and a stoppage, including a giant and the women’s division. Version 284 (I417) gives the other casts and incomplete sets their own inked faces on the earlier figures. See 101, D213, D237 and D238.
+**Status:** Version 248 (I381) added the forearm strike, arm lock and raised wrist. Version 269 (I402) adds [three inked drawings per view](../design/finish-poses/batch/README.md) for the slam, knee drop, referee's signal and submission result. The cast includes the Midnight Condor and a women's division pairing. The submission comparison is staged. A working hold stops at the reach. Version 282 (I415) adds [six more views](../design/finish-poses/batch-2/README.md) for the belt, a match called off and a stoppage, including a giant and the women’s division. Version 284 (I417) gives the other casts and incomplete sets their own inked faces on the earlier figures. Version 305 (I438) adds [whole figures for heavy and light wrestlers](../design/finish-poses/bodies/README.md) in both views of decisions, title changes and matches called off. The same twenty careers go from 18 to 1,804 fully drawn finishes out of 1,920. See 101, D213, D237 and D238.
 
-**Open:** Extend the inked bodies to [more builds and pairings](../packages/web/art/poses/README.md). Only 18 of 1,920 featured finishes in twenty careers matched a complete drawing. Try reusable bodies taking I417's heads, starting with two heavyweights at the belt. Keep the places painted. See 124 and 126.
+**Open:** Draw the [giant](../packages/web/art/poses/README.md) next. That build is in all 116 remaining finishes, including 71 decisions, 22 title changes and 23 wave-offs. The sample has no women's division matches. Check those separately. Keep the places painted. See 124 and 126.
 
 ### 111. A Circuit worth revisiting (raised 2026-12-18)
 
@@ -1292,7 +1292,7 @@ Where each feature stands at Version 268:
 
 ### 124. The opening, the New Game banners and Home: an outside art review (raised 2026-12-22)
 
-**Status:** The owner chose the house style (D238) and approved the road repaint and taller phone crop (Version 272, I405). The loading pass is built in Version 275 (I408). An outside review of Version 267 found that the opening and title screen bring Payoff close to a finished release, but that three art directions compete and a few framing, resolution and loading problems remain. Verify each finding at playing size before changing anything.
+**Status:** Version 317 (I450) adds the [whole-game picture list and comparisons](../design/art-list/README.md), replaces the opening’s lock-up, strike and slam with ink and gives a new free agent the usual portrait on arrival. Road to December already has a painted ticket window. The old marquee appears when the painting is missing. The owner chose the house style (D238) and approved the road repaint and taller phone crop (Version 272, I405). The loading pass is built in Version 275 (I408). An outside review of Version 267 found that the opening and title screen bring Payoff close to a finished release, but that three art directions compete and a few framing, resolution and loading problems remain. Verify each finding at playing size before changing anything.
 
 - **House style.** Two strong directions are on screen together: an inked 1950s screenprint or fight poster (the empty armory) and a painterly mid-century editorial oil (the snowy exterior and Promotion Mode's office). The proposed rule: painterly for places and environments, and inked poster or halftone print for wrestlers and wrestling action. This is the owner's decision. It revisits D237 and affects the finish poses in 110.
 - **Opening beats.** Quiet exterior, quiet empty ring, loud match, then back to the empty ring for the menu feels back and forth. Try exterior, match, then the empty ring settling into the menu, or two beats only. Hold the exterior at full clarity a little longer, or move slowly toward the lit doorway.
@@ -1301,13 +1301,11 @@ Where each feature stands at Version 268:
 - **New Game.** The Road to December banner looks like pixel art beside paintings. Its ARENA sign is cropped at the top, and its title sits over the bright marquee. Give every banner a dark scrim behind its title, and replace this one with a painted arena exterior.
 - **Home.** The MON–FRI · 5 TOWNS road picture looks soft beside sharp type and sharp road markings. Its green road sign is blank: paint period lettering on it or show the week's route there. On a fresh load the picture flashes an empty rectangle, and the matchup cards show flat cartoon portraits before the halftone portraits arrive. Preload them, or fade in from a plain placeholder.
 
-**Open:** The road and first stop (I405) and the [loading flashes](../design/picture-flashes/README.md) on Home and through play (I408) are done. No wrestler in the portrait pool has only flat art. The small venue icons on results are still drawings. A missing assignment, a failed file or a standalone page without its folders can still use the drawing.
+**Earlier work.** The road and first stop (I405) and the [loading flashes](../design/picture-flashes/README.md) on Home and through play (I408) are done. No wrestler in the portrait pool has only flat art. The small venue icons on results are still drawings. A missing assignment, a failed file or a standalone page without its folders can still use the drawing.
 
 **Five halls and the big night** (Version 288, I421). [Q14](../design/five-halls/README.md) replaced the five flat hall views, both seasons of New Game’s small hall, the harbor studies and the marquee close-up. Home’s big show uses an inked arena with an empty ring. The two little wrestlers are gone from the fallback too. The small venue icons on results come after the results page is redesigned (130).
 
-[Q59](queue/Q59-last-of-the-old-art.md) makes the list and replaces the worst eight.
-
-The opening, match, title and New Game notes above remain for review. List every picture the game shows with its style (painted, inked, or earlier flat art) and mark which need replacing under D238. Count the road and its December variant as painted. See 92, 101, 110, 112 and 113.
+**Open:** Review the opening’s pacing and the title menu grouping separately. Keep the remaining file-free drawings as substitutes for now. The older ring bodies belong with Q41 and the small results venues with 130. See 92, 101, 110, 112 and 113.
 
 ### 126. Heads that match the bodies in the match pictures (raised 2026-12-22)
 
@@ -1341,6 +1339,8 @@ The owner asked how much the two wrestlers' styles and numbers affect their heat
 **Open:** the audit's scope and method. Start from the interaction map (`packages/engine/src/registry/interactions.ts`, D182) and the sameness measures (123), and look for variables that are read nowhere, read too weakly to matter, or swamp everything else.
 
 ### 129. Writing that repeats, falls flat or reads oddly (raised 2026-12-23)
+
+**Reopened** 2026-12-23. After playing with the new writing, the owner says it's better but "still feeling very mechanical, wooden, rote and formulaic." [Writing that knows the story](writing/VOICE-PLAN.md) has the causes, eight real weeks before and after, and a five-step plan. The owner approved it the same day, in the voice of its samples. Step 1 is [Q61](queue/Q61-stop-the-repeats.md) (Version 320, I453).
 
 **Status:** the line-picking fix shipped in [Q9](queue/Q9-no-repeats.md) (Version 283, I416). The 60 new pools had no premature style repeats. The lists still share sentences, and 65% of wrestlers share at least one program line. The owner chose Gemini from the blind trial on 2026-12-23. [Its twenty pieces](writing/SET-1.txt) are kept, and two briefs ask for the rest: [sixty bios](writing/FULL-BIOS-BRIEF.md) and [eighty Courier stories](writing/FULL-COURIER-BRIEF.md). Q33 (Version 300, I433) rests a column for 52 weeks and varies the monthly Saturday advice with the last house and rating.
 
@@ -1380,7 +1380,7 @@ The owner, on the page after a week is run: "This page, especially its layout, a
 
 ### 132. Pick wrestlers from a wall of faces (raised 2026-12-23)
 
-**Status:** shipped in [Q21](queue/Q21-face-wall.md) (Version 292, I425). The owner approved the sketch on 2026-12-23.
+**Status:** shipped in [Q21](queue/Q21-face-wall.md) (Version 292, I425). The owner approved the sketch on 2026-12-23. Version 318 (I451) adds the pair's heat, which the owner missed on the wall.
 
 The owner, on the Cards screen's Pick wrestlers tab: "This 'Pick Wrestlers' screen should show your wrestlers' portraits in a grid like classic Street Fighter. When you click on a face, it should show you stats about that wrestler. Once you select them, you click on a second wrestler, and that shows a proposed matchup between the two."
 
@@ -1484,9 +1484,9 @@ The owner, on the Card tab after both cards are approved: "I'm not sure what we 
 
 ### 138. Then and now, on more pages (raised 2026-12-23)
 
-**Status:** partly built. Version 310 (I443) aligns the numeric averages and changes to one decimal on every roster comparison. [Q54](queue/Q54-then-and-now.md) takes the first two rows below, towns and wrestlers. [Q59](queue/Q59-last-of-the-old-art.md) replaces the masked face (101).
+**Status:** partly built. Version 310 (I443) aligns the numeric averages and changes to one decimal on every roster comparison. Version 316 (I449) brings Opening, Current and Change to each town in the Circuit and each signed wrestler in the Talent File. [Q59](queue/Q59-last-of-the-old-art.md) replaces the masked face (101).
 
-**Open:** The other comparisons below remain design suggestions.
+**Open:** The comparisons below the town and wrestler rows remain design suggestions.
 
 The owner, on the roster's averages (Opening, Current, Change): "This Opening and Current comparison is great, and I'd like to find ways to incorporate the ideas elsewhere as appropriate."
 
@@ -1496,8 +1496,8 @@ The owner, on the roster's averages (Opening, Current, Change): "This Opening an
 
 | Page | Then | Now |
 | --- | --- | --- |
-| Circuit, each town | The town's popularity and last house when you took over | Today. Version 285's yearly record of what each town thinks is a start |
-| A wrestler's own page | The day they signed | Today: the same five numbers, and their pay |
+| Circuit, each town | Opening feeling and average paid attendance and gate over the first four visits | Current feeling and the last four visits (I449) |
+| Talent File | Opening day or the latest signing | Current Star Power, Ring, Talk, Look, age and weekly pay (I449) |
 | Books | The same week last year, or the opening month | Cash, average gate and average crowd |
 | A feud | Its first match | Its heat, crowds and ratings now |
 | The results page | What you expected | What happened, as in 130 and 133 |
@@ -1508,9 +1508,9 @@ The owner, on the roster's averages (Opening, Current, Change): "This Opening an
 
 ### 139. A living talent market, and a share of the gate you set (raised 2026-12-23)
 
-**Status:** release 1 is built for Version 295, pending review (I428, [Q24](queue/Q24-living-market.md) and [Q25](queue/Q25-living-market-page.md)). New Promotion Mode careers have a living market and names that draw. [Measurements](MARKET-REPORT.md) and [the page report](queue/reports/Q25.md) cover the owner's [approved design](superpowers/specs/2026-12-23-talent-market-design.md). This item takes over the wider market in 88.
+**Status:** release 1 shipped in Version 295 (I428, [Q24](queue/Q24-living-market.md) and [Q25](queue/Q25-living-market-page.md)). New Promotion Mode careers have a living market and names that draw. [Measurements](MARKET-REPORT.md) and [the page report](queue/reports/Q25.md) cover the owner's [approved design](superpowers/specs/2026-12-23-talent-market-design.md). This item takes over the wider market in 88.
 
-**Open:** release 2 lets the player set the wrestlers' share of the gate. [Q50](queue/Q50-gate-share.md) and [Q51](queue/Q51-gate-share-page.md) follow [the Version 296 plan](superpowers/plans/2026-12-23-gate-share.md) once release 1 is in.
+**Open:** release 2 lets the player set the wrestlers' share of the gate. [Q50](queue/Q50-gate-share.md) and [Q51](queue/Q51-gate-share-page.md) follow [the Version 296 plan](superpowers/plans/2026-12-23-gate-share.md).
 
 **What the owner asked for**
 - Hiring and firing from day 1.
@@ -1808,7 +1808,7 @@ In [the playtest](queue/reports/play-299.md), a feud plan called for a disqualif
 
 ### 153. The plan said December, the card said November (raised 2026-12-23, from the Version 313 playtest)
 
-**Status:** the two High findings below are fixed in Version 314 (I447). The quiet weeks stay open under 123 and 133.
+**Status:** the two High findings below are fixed in Version 314 (I447), now live. The quiet weeks stay open under 123 and 133.
 
 [The playtest](queue/reports/play-313.md) finished three careers on Version 313. The planned disqualification now runs (152). Two High problems came up twice each:
 
@@ -1825,18 +1825,13 @@ The living market adds 16 to 19% to a week, just over its limit, and the TV offe
 
 ### 155. Matchups as a face-off, not a table (raised 2026-12-23)
 
-**Status:** [a sketch](../design/matchups/matchups.html) is ready for the owner to approve. Nothing is built.
+**Status:** Built for Version 319 (I452, Q60) from the [approved sketch](../design/matchups/matchups.html). Champion keeps the booker's pairing, as agreed in Q60.
 
 The owner, on the Cards screen: "The Matchups Page needs the same UI/UX improvements as the Pick Wrestlers page, with showing the two portraits larger, details about the match, etc. Again, I like this experience better than the table/spreadsheet."
 
-Matchups lists up to 25 pairings, plus every running feud, as rows with two tiny faces, a rating, heat and a length. Pick wrestlers starts from one wrestler. Matchups should still answer "what are the best matches I could book?", but show them as matches.
+Matchups suggests matches. Pick wrestlers starts with a wrestler. Both show the same large portraits, details and warnings. Matchups opens on a booked pairing, a due plan, the booker's pick or the first tile. Selecting a tile previews the match. Book this match takes it to Winner.
 
-The sketch:
-- One match is in the ring at a time, laid out as on Pick wrestlers: two large portraits with their numbers, then the rating, heat now and after, length, one line of reasons, any warning, and Book this match.
-- It opens on the plan that is due, or on the booker's pick. The step before the table, "The booker's pairing" or "Choose another matchup", goes away.
-- Under it, every other match is a tile with both faces, the rating and the heat. Tags mark the booker's pick, the best match on paper, the hottest feud and a feud that can end tonight. A "!" marks a warning.
-- Best rating or Most heat sets the order. Feuds only and Hide warnings narrow the list.
-- The numbers are the forecast the table uses today. Champion still shows no ratings and no booker's pick.
+The wall shows ten tiles and a button for the rest. Best rating and Most heat order the best 25 plus every running feud. Feuds only and Hide warnings narrow the list. Champion lists every pairing with the feuds first, shows current heat and hides ratings and forecasts.
 
 Related: the owner also wants to see whether the broadcast offers' cards can be used elsewhere (135).
 
@@ -2222,9 +2217,11 @@ Five slices: feud premises (Cut Him Down to Size, Last Word, The Old Guard); TV 
 
 ### 53. The office's paper (raised 2026-12-05, D179)
 
-**Status:** partly built — slice 1 (the check and the envelope, I248) is built; slices 2–5 remain · D179, `docs/PAPER-PLAN.md`
+**Status:** partly built — the payoff check and envelope (I248) and the bookkeeper's memo (I448) are in. Slices 3–5 remain · D179, [paper plan](PAPER-PLAN.md)
 
-One wrestling night from both sides of the curtain: the payoff check and pay envelope, the office's memo, the booker's marked-up card, a ticket for every town, feud clippings in the scrapbook. Planned in `docs/PAPER-PLAN.md`. Slice 1 (the check and the envelope) is built (I248); slice 2 (the bookkeeper's memo, only when a rule fires) is next. [Q46](MEMO-REPORT.md) counted: a gate short of payoffs and rent first, then a hall under a third full after two poor visits, gives 15.6 memos a year. [Q53](queue/Q53-bookkeepers-memo.md) builds it.
+The bookkeeper files one folded note under the night's results and keeps it with that week in the Books. The biggest gate shortfall comes first, then a hall under a third full on at least the third poor visit in a row. Skipping last week's town unless the shortfall grew brought [Q46's](MEMO-REPORT.md) 15.6 memos a year to 10.7 in ordinary careers.
+
+**Open:** The next paper is the booker's marked-up card, followed by tickets and feud clippings.
 
 ### 64. Signature moves (raised 2026-12-06, D196)
 

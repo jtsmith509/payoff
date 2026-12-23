@@ -6,8 +6,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadPinnedConstants } from '@payoff/constants';
-import { careerOpening, createDraftWorld, DEFAULT_HOOKS, generateDraftPool, isMaskedRingName, officeDraft, tick, type World } from '@payoff/engine';
-import { assignPortraits, EMPTY_PORTRAITS, NAMED_PORTRAITS, portraitFor, readPortraitData, type PortraitData, type PortraitPick } from '../src/portraits';
+import { careerOpening, createDraftWorld, DEFAULT_HOOKS, generateDraftPool, isMaskedRingName, officeDraft, stepWeek, tick, type World } from '@payoff/engine';
+import { assignPortraits, EMPTY_PORTRAITS, NAMED_PORTRAITS, portraitFor, readPortraitData, withArrivals, type PortraitData, type PortraitPick } from '../src/portraits';
 import { ROAD, runIdentity, SANDBOX, SCENARIOS } from '../src/scenarios';
 
 const C = loadPinnedConstants();
@@ -18,6 +18,29 @@ const DATA: PortraitData = { version: 1, named: fake(index.named), pool: fake(in
 const entryOf = (key: string) => DATA.pool.find((e) => e.key === key);
 const everyone = (w: World) => [...Object.keys(w.characters), ...w.pastProspects.map((p) => p.character.id)];
 const keyed = (p: PortraitPick | undefined) => (p && p.kind !== 'drawn' ? `${p.kind}:${p.key}` : 'drawn');
+
+describe('the Office before the week commits', () => {
+  it('gives both arrivals their eventual portraits, including the masked free agent, without changing the save', () => {
+    const w = ROAD.start(5, C, undefined, { economy: { version: 1 }, style: ROAD.style, premises: true, townMemory: true,
+      styleFit: true, halls: true, admission: true, finishes: true, feuds: true, promos: true, promoEnds: true }).world;
+    const before = JSON.stringify(w);
+    const s = stepWeek(w, C, {});
+    if (s.kind !== 'decision' || s.decision.kind !== 'owner') throw Error('Expected the Office');
+    const arrivals = s.decision.view.pool.filter(r => !w.characters[r.id]);
+    expect(arrivals.map(r => r.id)).toEqual(['C0034', 'C0035']);
+    expect(arrivals[0]?.name).toBe('The Black Spectre');
+    const preview = withArrivals(w, s.decision.view, C);
+    const later = tick(w, { constants: C, hooks: DEFAULT_HOOKS }).world;
+    for (const r of arrivals) {
+      const p = portraitFor(preview, r.id, DATA);
+      expect(p.kind).toBe('pool');
+      expect(p).toEqual(portraitFor(later, r.id, DATA));
+      if (p.kind === 'pool') expect(entryOf(p.key)?.masked).toBe(isMaskedRingName(r.name!));
+    }
+    for (const [id, pick] of assignPortraits(w, DATA)) expect(portraitFor(preview, id, DATA)).toEqual(pick);
+    expect(JSON.stringify(w)).toBe(before);
+  });
+});
 
 describe('the named cast on territory 2', () => {
   for (const def of SCENARIOS) {

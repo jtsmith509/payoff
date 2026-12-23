@@ -508,9 +508,6 @@ details.more-details > p { margin: 2px 0; }
 .bout-warnings:not(:empty) ~ * :is(button, select, input, summary, .bout-step), .bout-warnings:not(:empty) ~ .bout-step { scroll-margin-top: var(--warning-height); }
 @media (min-width: 761px) { .bout-warnings { top: var(--top-h, 0px); } }
 .bout-editor > * { min-width: 0; }
-.matchups .sim-table td { vertical-align: middle; }
-.matchups .sim-table td b { font-weight: 600; }
-@media (max-width: 640px) { .matchups .wide-only { display: none; } .matchups .sim-table td, .matchups .sim-table th { padding-left: 4px; padding-right: 4px; } }
 .bout-editor > h3 { font-size: 17px; }
 .bout-editor > h3:focus { outline: none; } .bout-editor > h3:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 .feud-pick { display: grid; border-top: 1px solid var(--line); }
@@ -1408,6 +1405,7 @@ button.crest:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
 .roster-paper .avg-block { --muted: #5d564b; --accent-text: #742f35; --line: #d3c4a6; --line-2: #a8977a; margin: 14px 0; }
 .avg-heading, .avg-bill li { display: flex; flex-wrap: wrap; gap: 2px 16px; align-items: baseline; }
 .avg-heading h3 { margin: 0; }
+#card-then, #venue-then { container-type: inline-size; }
 .avg-table th, .avg-table td { padding: 4px; text-align: right; white-space: normal; font-size: 14px; }
 .avg-table th:first-child { text-align: left; padding-left: 0; width: 25%; }
 .avg-table tbody th { color: inherit; }
@@ -1430,6 +1428,10 @@ button.crest:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
   .avg-table th, .avg-table td { padding: 2px 0; font-size: 13px; text-align: center; overflow-wrap: anywhere; }
   .avg-table th:first-child { grid-column: 1 / -1; width: auto; border: 0; }
   .avg-table thead th:first-child { display: none; }
+  #venue-then tr { grid-template-columns: 1fr 1fr 1.3fr; }
+  #card-then thead th:last-child { display: none; }
+  #card-then td:last-child { grid-column: 1 / -1; text-align: right; }
+  #card-then td:last-child::before { content: 'Weekly pay '; font-weight: 400; }
 }
 .talent .roster-move, #roster-bar button, #roster-sheet button { min-width: 44px; min-height: 44px; }
 .talent .roster-move { padding: 6px 10px; font-size: 14px; }
@@ -1480,7 +1482,7 @@ button.crest:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
 .talent-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 320px); gap: 16px; align-items: start; }
 .talent-table { min-width: 0; }
 .talent-side { display: grid; gap: 10px; align-content: start; }
-aside.talent-side { position: sticky; top: 72px; padding: 12px 14px; border: 1px solid var(--line-2); border-radius: 6px; background: var(--raised, var(--surface)); max-height: calc(100vh - 96px); overflow-y: auto; }
+aside.talent-side { position: sticky; top: calc(var(--top-h, 60px) + 12px); padding: 12px 14px; border: 1px solid var(--line-2); border-radius: 6px; background: var(--raised, var(--surface)); max-height: calc(100vh - var(--top-h, 60px) - 36px); overflow-y: auto; }
 .talent-side h3 { margin: 0; font-size: 18px; overflow-wrap: anywhere; }
 .tp-head { display: flex; gap: 12px; align-items: flex-start; }
 .tp-head > :first-child { flex: none; }
@@ -1596,12 +1598,7 @@ tr.picked .cal-day .cal-cell { border-color: var(--ink-2); }
 .phone-row:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
 .pr-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .pr-title { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
-/* A row's title keeps a stacked cell's lines stacked (a cooling pair's note under the names), and the matchups' pair
-   cell drops the table's fixed rows, clamp and ellipsis so long names wrap in full (the final review). */
 .phone-rows .cell-stack { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
-#matchups .phone-rows .mu-names { display: block; }
-#matchups .phone-rows .mu-names > b { display: block; -webkit-line-clamp: unset; overflow: visible; }
-#matchups .phone-rows .mu-names > .note { white-space: normal; overflow: visible; }
 .pr-acts { flex: none; display: flex; gap: 4px; align-items: center; }
 .pr-acts button { min-height: 44px; min-width: 44px; }
 /* A row's unavailable action keeps its reason (D232) under the button, so the row still fits 360 px (check 240). */
@@ -2179,32 +2176,6 @@ body:has(.settings) { background: #142337; }
 .season-plans ul { margin: 4px 0 0; display: grid; gap: 3px; }
 .season-plans li i { font-style: normal; font-weight: 700; }
 .season-plans li.met i { color: var(--ok); } .season-plans li.miss i { color: var(--bad); }
-/* The featured bout (D133 L2): choices first; on a phone, each matchup is one full-width row */
-.mu-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; }
-.mu-filter label { display: flex; align-items: center; gap: 7px; cursor: pointer; font-weight: 600; min-height: 44px; }
-.mu-filter input { flex: none; }
-.mu-filter button.link { min-width: 44px; min-height: 44px; }
-.mu-reason { display: block; font-size: 13px; white-space: normal; overflow-wrap: anywhere; }
-.quick-picks { display: grid; gap: 8px; }
-.quick-pick { display: grid; gap: 4px; padding: 8px 10px; border: 1px solid var(--line-2); border-radius: 4px; }
-.quick-pick > button { justify-self: start; }
-@media (max-width: 600px) {
-  #matchups .scroll { overflow: visible; }
-  #matchups .sim-table, #matchups .sim-table tbody { display: block; width: 100%; }
-  #matchups .sim-table thead { display: none; }
-  #matchups .sim-table tr { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; grid-template-areas: "pair pair pair act" "stars heat feud feud"; gap: 4px 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
-  #matchups .sim-table td { padding: 0; border: 0; min-width: 0; text-align: left; font-size: 12.5px; }
-  #matchups td.mu-pair { grid-area: pair; font-size: 13.5px; }
-  #matchups td.mu-pair > .row, #matchups td.mu-pair .stack { min-width: 0; }
-  #matchups td.mu-pair, #matchups td.mu-pair * { white-space: normal; }
-  #matchups td.mu-pair b { overflow-wrap: anywhere; }
-  #matchups td.mu-act { grid-area: act; align-self: center; }
-  #matchups td.mu-stars { grid-area: stars; }
-  #matchups td.mu-heat { grid-area: heat; }
-  #matchups td.mu-feud { grid-area: feud; }
-  #matchups td.mu-heat::before { content: 'Heat '; color: var(--muted); }
-  #matchups td.wide-only { display: none; }
-}
 /* The December plan (D133 L1) */
 .headliner { border: 1px solid var(--line-2); border-left: 3px solid var(--accent); border-radius: 0 4px 4px 0; padding: 8px 10px; display: grid; gap: 6px; margin-bottom: 8px; }
 .headliner:focus { outline: none; } .headliner:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
@@ -2420,7 +2391,8 @@ html:has(.action-bar) { scroll-padding-bottom: calc(var(--bar-h, 150px) + 16px);
 .build-grid { display: grid; gap: 14px; align-items: start; grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 980px) {
   .build-grid { grid-template-columns: minmax(260px, 330px) minmax(0, 1fr); gap: 18px; }
-  .running-order { position: sticky; top: 52px; max-height: calc(100vh - 140px); overflow: auto; }
+  /* Below the header, however many rows it takes. */
+  .running-order { position: sticky; top: calc(var(--top-h, 40px) + 12px); max-height: calc(100vh - var(--top-h, 40px) - 100px); overflow: auto; }
 }
 .running-order { display: grid; gap: 8px; align-content: start; padding: 12px; border: 1px solid var(--line-2); border-radius: 4px; background: var(--bg); }
 .running-order .card-head h3 { font-size: 14.5px; }
@@ -2566,32 +2538,12 @@ dialog.panel #call .fo-side .name { white-space: normal; overflow-wrap: anywhere
   .versus.face-off .fo-side .name { white-space: normal; }
   .versus.face-off > em { align-self: center; }
 }
-/* ---- standard sizes (D147), the lists and forms: the Matchups table keeps fixed columns and one row height, a
-   matchup's names take a two-line slot over its sides; in the Office every control fills the control column at one
-   height, every note sits in the note column, clamped, and every row is one height ---- */
-#matchups .sim-table { table-layout: fixed; width: 100%; }
-#matchups .sim-table td:first-child { min-width: 0; }
-#matchups .sim-table th, #matchups .sim-table td { padding-left: 6px; padding-right: 6px; }
-#matchups .mu-act { width: 78px; }
-#matchups .mu-stars { width: 108px; }
-#matchups .mu-heat { width: 96px; }
-#matchups .mu-feud { width: 100px; }
-#matchups .mu-fresh { width: 88px; }
-#matchups .mu-mins { width: 34px; }
-#matchups .sim-table tbody tr { height: 68px; }
-#matchups .sim-table td { white-space: nowrap; overflow: hidden; }
-#matchups .mu-who { display: flex; align-items: center; gap: 6px; min-width: 0; }
-#matchups .mu-who > :first-child { flex: none; }
-#matchups .mu-names { display: grid; grid-template-rows: 36px 17px; align-content: center; min-width: 0; line-height: 18px; }
-#matchups tbody:has(.mu-reason) .mu-names { grid-template-rows: 36px 17px minmax(18px, auto); }
-#matchups .mu-names > b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; white-space: normal; align-self: end; }
-#matchups .mu-names > .note { line-height: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#matchups .mu-feudline { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+/* Standard control sizes (D147). */
 .sim-tools input[type="search"] { height: 30px; min-height: 30px; box-sizing: border-box; padding-top: 0; padding-bottom: 0; }
 /* Touch targets (Version 227): on a phone, and on any touch screen at any width, the decision screens' controls are at
    least 44 px high and wide. Sizes only: the Filters button and the phone rows still follow the width. */
 @media (max-width: 760px), (pointer: coarse) {
-  .sim-tools .chip, .sim-filter-panel .chip, .view-toggle .chip, .talent-views .view-tab, [id^="feud-start-pick-"], #matchups [id^="match-"],
+  .sim-tools .chip, .sim-filter-panel .chip, .view-toggle .chip, .talent-views .view-tab, [id^="feud-start-pick-"],
   [id^="feud-book-"], #falls-score .chip { min-height: 44px; min-width: 44px; padding-left: 14px; padding-right: 14px; }
   .sim-tools input[type="search"], .sim-tools select, .sim-filters-btn { min-height: 44px; }
   .sim-sort button.ghost, .fs-head :is(#feud-sheet-close, #talent-sheet-close) { min-height: 44px; min-width: 44px; }
@@ -2613,18 +2565,6 @@ dialog.panel #call .fo-side .name { white-space: normal; overflow-wrap: anywhere
 #talent-row #talent-summary { color: var(--ink-2); }
 @media (max-width: 640px) {
   .form-row { grid-template-columns: minmax(0, 1fr); min-height: 0; }
-}
-@media (max-width: 600px) {
-  /* A phone's matchup card: faces and a two-line name slot over its sides, Book at the right, then one line of stars,
-     heat and feud; every card one height */
-  #matchups .sim-table tbody tr { height: 92px; grid-template-rows: 56px 18px; align-content: start; padding: 6px 0; box-sizing: border-box; }
-  #matchups td.mu-pair, #matchups td.mu-pair * { white-space: nowrap; }
-  #matchups td.mu-pair .mu-names > b { white-space: normal; overflow-wrap: normal; }
-  #matchups td.mu-stars, #matchups td.mu-heat { align-self: center; white-space: nowrap; overflow: visible; }
-  #matchups td.mu-feud { align-self: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #matchups .sim-table tbody tr { column-gap: 10px; }
-  #matchups .sim-table td { width: auto; }
-  #matchups td.mu-act { overflow: visible; }
 }
 /* ---- the phone's running order (Codex, after D146): one summary line, "Main event locked · 1 of 6", and a button that
    opens the whole card in place; on a desktop the running order stays beside the bout and the summary is hidden ---- */
@@ -2771,6 +2711,13 @@ button:disabled .kbd-hint { opacity: .5; }
 .intro-shot { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 @media (max-width: 520px), (max-height: 520px) {
   .intro-shot { object-position: var(--phone-pos, center); transform-origin: var(--phone-pos, center); }
+}
+@media (max-aspect-ratio: 1/1) {
+  .intro-shot:is([data-beat="lockup"], [data-beat="chest"], [data-beat="slam"]) {
+    box-sizing: border-box; padding-block: calc(50dvh - 46vw); background: #0c1524; object-position: center; transform-origin: center;
+  }
+  .intro-shot[data-beat="slam"] { padding-block: calc(50dvh - 38vw); }
+  .intro-shot[data-beat="chest"] { padding-block: calc(50dvh - 39vw); object-position: 92% 50%; transform-origin: 70% 50%; }
 }
 .intro-shot.crossfade { opacity: 0; transition: opacity .4s ease; }
 .intro-shot.crossfade.in { opacity: 1; }
@@ -3655,6 +3602,22 @@ select, input[type="number"], input[type="search"], #seed { box-shadow: var(--fi
 .paper-memo dt { font-weight: 700; }
 .paper-memo dd { margin: 0; }
 .paper-memo .initial { margin: 0; font-size: 32px; text-align: right; }
+/* The folded edge leaves the subject and the office's one figure in view. */
+.gate-memo { margin: 6px auto 14px; padding: 0; border: 1px solid #b8ac90; box-shadow: 0 3px 8px #241a1021; line-height: 1.45; }
+.gate-memo > summary { position: relative; list-style: none; cursor: pointer; padding: 10px 38px 12px 14px; background: linear-gradient(to top, #46311411, transparent 6px); }
+.gate-memo > summary::-webkit-details-marker { display: none; }
+.gate-memo > summary::after { content: ''; position: absolute; top: 16px; right: 14px; width: 7px; height: 7px; border: solid; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.gate-memo[open] > summary::after { transform: rotate(225deg); }
+.gm-heading { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; font: 700 13px/1.5 var(--letterhead); text-transform: uppercase; letter-spacing: .09em; }
+.gm-heading span { font-weight: 500; letter-spacing: .03em; }
+.gate-memo summary b { text-transform: uppercase; margin-right: 4px; }
+.gate-memo u { display: inline-block; text-decoration: underline #982d26 2px; text-underline-offset: 3px; font-weight: bold; }
+.gm-body { padding: 12px clamp(14px, 3vw, 26px) 6px; border-top: 1px solid #b8ac90; }
+.gm-body .memo-head { font-size: 13px; letter-spacing: .07em; }
+.gm-body p { margin: 0 0 8px; }
+.gm-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.gm-foot button.link { min-height: 44px; color: #25386b; font: 600 15px/1.3 var(--letterhead); text-align: left; }
+.gm-foot .initial { flex: none; }
 /* the switchboard's slip */
 .paper-slip { max-width: 380px; padding: 16px 18px 18px; background: #f6d6cf; color: #7a2a22; font: 500 13px/1.4 var(--headline); letter-spacing: .03em; text-transform: uppercase; }
 .paper-slip .slip-title { margin-bottom: 10px; padding-bottom: 4px; border-bottom: 2px solid #7a2a22; font-weight: 700; font-size: 22px; letter-spacing: .14em; text-align: center; }
@@ -3759,13 +3722,13 @@ select, input[type="number"], input[type="search"], #seed { box-shadow: var(--fi
 #booker-paper .link:focus-visible { outline: 3px solid #1c3e6e; }
 #booker-paper .signature { overflow-wrap: anywhere; }
 /* I425. A constant navy ground for both colour schemes, like the ink behind the portraits. */
-#wrestler-wall {
+:is(#wrestler-wall, #matchups) {
   --red-corner: #f18a7d; --blue-corner: #98bdd7; --belt: #edba51;
   background: #1a2446; color: #f9edd5; padding: 10px; container-type: inline-size;
   overflow-wrap: anywhere; --focus: #ffcf65; --muted: #c2cadd; --line: #46577f;
 }
-#wrestler-wall button { min-height: 44px; min-width: 44px; border-radius: 0; }
-#wrestler-wall :focus-visible { outline: 3px solid #fff; outline-offset: 1px; z-index: 1; }
+:is(#wrestler-wall, #matchups) button { min-height: 44px; min-width: 44px; border-radius: 0; }
+:is(#wrestler-wall, #matchups) :focus-visible { outline: 3px solid #fff; outline-offset: 1px; z-index: 1; }
 .ww-ring { display: grid; grid-template-columns: minmax(0,1fr) 24% minmax(0,1fr); gap: 10px; scroll-margin-block-start: 76px; }
 .ww-ring strong, .ww-heading strong, .ww-grid button, .ww-versus button:not(.link) {
   font: 900 21px/1.04 var(--display); text-transform: uppercase;
@@ -3784,19 +3747,19 @@ select, input[type="number"], input[type="search"], #seed { box-shadow: var(--fi
 .ww-feud { border-top: 1px solid var(--line); padding-top: 5px; }
 .ww-versus { display: flex; flex-direction: column; gap: 7px; align-items: center; justify-content: center; text-align: center; font-size: 14px; }
 .ww-ring .ww-vs { color: var(--belt); font-size: 50px; }
-#wall-stars { font-size: 30px; }
-#wall-heat { color: var(--muted); }
-#wall-heat b { color: #f9edd5; font-size: 18px; }
+:is(#wall-stars, .mu-stars) { font-size: 30px; }
+:is(#wall-heat, .mu-heat) { color: var(--muted); }
+:is(#wall-heat, .mu-heat) b { color: #f9edd5; font-size: 18px; }
 /* The wall is dark in both themes. */
-#wall-heat .good { color: #8fd6a0; }
-#wall-heat .bad { color: var(--red-corner); }
-#wall-warning, #wall-unavailable { color: var(--belt); }
+:is(#wall-heat, .mu-heat) .good { color: #8fd6a0; }
+:is(#wall-heat, .mu-heat) .bad { color: var(--red-corner); }
+:is(#wall-warning, .mu-warning), #wall-unavailable { color: var(--belt); }
 .ww-versus button:not(.link) { max-width: 100%; font-size: 19px; color: #111a34; background: var(--red-corner); border: none; padding: 8px; }
 .ww-versus button:not(.link):hover { background: #ffab9f; }
 #wall-reset { color: inherit; text-decoration-color: currentColor; }
 .ww-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px; margin: 16px 0 9px; }
 .ww-heading span { font-size: 13px; color: var(--muted); }
-#wrestler-wall h4 { margin: 12px 0 6px; color: #f9edd5; }
+:is(#wrestler-wall, #matchups) h4 { margin: 12px 0 6px; color: #f9edd5; }
 .ww-grid { display: grid; gap: 6px; grid-template-columns: repeat(10, minmax(0,1fr)); }
 .ww-grid .ww-face { position: relative; background: #121a32; border: 2px solid var(--line); display: flex; flex-direction: column;
   gap: 0; padding: 0; color: inherit; text-align: left; font-size: clamp(13px, 1.6cqw, 16px); }
@@ -3823,7 +3786,7 @@ select, input[type="number"], input[type="search"], #seed { box-shadow: var(--fi
   .ww-ring .ww-vs { display: none; }
   .ww-corner { grid-template-columns: 1fr; grid-template-rows: auto 1fr; min-height: 118px; }
   .ww-right .ww-bust { order: 0; }
-  .ww-bust { height: min(38cqw,180px); }
+  .ww-bust { height: 38cqw; }
   .ww-bust img { object-position: 50% 18%; }
   .ww-info { padding: 6px; }
   .ww-grid { grid-template-columns: repeat(6,minmax(0,1fr)); }
@@ -3836,7 +3799,45 @@ select, input[type="number"], input[type="search"], #seed { box-shadow: var(--fi
   .ww-head .ww-heat { padding-top: 0; }
   .ww-head .ww-flag { top: 0; bottom: auto; }
 }
-@media (max-width: 480px) { #wrestler-wall { margin-inline: -8px; padding: 6px; } }
+/* Matchups shares the face-off. Keep the pair together on a small card. */
+.mu-tags, .mu-tools { display: flex; flex-wrap: wrap; gap: 6px; }
+.mu-tags { justify-content: center; }
+.mu-pair .mu-tag, .mu-tags .mu-tag, .mu-grid button.mu-tile {
+  font: 900 16px/1.1 var(--display); text-transform: uppercase;
+}
+.mu-tools button { border: 1px solid #7788ad; padding: 5px 12px; background: transparent; color: #f9edd5; font-size: 14px; }
+#matchups .mu-tools button { border-radius: 24px; }
+.mu-tools button:hover { border-color: var(--belt); }
+.mu-tools button[aria-pressed="true"] { color: #101832; background: #f9edd5; font-weight: 700; }
+.mu-status, .mu-note { color: var(--muted); font-size: 13px; margin: 6px 0; }
+.mu-grid { display: grid; gap: 8px; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.mu-grid button.mu-tile {
+  display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; text-align: left;
+  padding: 0; border: 2px solid var(--line); color: #f9edd5; background: #121a32; gap: 0; white-space: normal;
+}
+.mu-grid button.mu-tile:hover { border-color: var(--belt); }
+.mu-pair { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; }
+.mu-pair .ww-head { aspect-ratio: 5 / 6; overflow: hidden; background: #303f52; }
+.mu-pair .ww-head .pt, .mu-pair .ww-head .pt svg { height: 100%; }
+.mu-tag { background: var(--belt); color: #101832; padding: 3px 6px; }
+.mu-pair span.mu-tag { position: absolute; left: 0; top: 0; max-width: calc(100% - 23px); font-size: 14px; }
+.mu-pair i { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); }
+.mu-pair .ww-flag { top: 0; bottom: auto; color: #101832; background: var(--red-corner); }
+.mu-numbers { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 2px; background: #263457; padding: 5px; }
+.mu-names { padding: 5px; }
+.mu-names em { color: var(--muted); font-style: normal; }
+#matchups .mu-grid button.mu-tile[aria-pressed="true"] { background: #121a32; color: #f9edd5; box-shadow: none; outline: 2px solid #f9edd5; border-color: #f9edd5; }
+.mu-tile[aria-pressed="true"] .mu-numbers { background: #f9edd5; color: #101832; }
+#matchups .mu-grid button:focus-visible { outline: 3px solid var(--belt); outline-offset: 1px; }
+#matchups #mu-more { display: block; margin: 5px auto; padding: 8px 14px; color: #f9edd5; background: none; border: none; text-decoration: underline; }
+#matchups #mu-more[hidden] { display: none; }
+@container (max-width: 740px) { .mu-grid { grid-template-columns: repeat(3,minmax(0,1fr)); } }
+@container (max-width: 500px) {
+  .mu-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
+  .mu-grid button.mu-tile { font-size: 14px; }
+  .mu-tools button { padding-inline: 9px; }
+}
+@media (max-width: 480px) { :is(#wrestler-wall, #matchups) { margin-inline: -8px; padding: 6px; } }
 /* Reading preferences (I437). The actual type sizes, including the frame's, are
    converted to relative units by readingSettings. The ink on printed props stays put. */
 :root { --type-scale: 1; }
@@ -3868,10 +3869,10 @@ select, input[type="number"], input[type="search"], #seed { box-shadow: var(--fi
   :root[data-text] nav.bottombar > .tab,
   :root[data-text] nav.bottombar .frame-sheet > summary { min-width: 44px; padding-inline: 2px; letter-spacing: .01em; }
 }
-:root[data-text] :is(.order-toggle .ot-text, .so-top b, .versus.face-off .fo-side .name, #matchups .mu-names > *) {
+:root[data-text] :is(.order-toggle .ot-text, .so-top b, .versus.face-off .fo-side .name) {
   white-space: normal; overflow: visible; -webkit-line-clamp: none; line-height: 1.3;
 }
-:root[data-text] #matchups .mu-names { grid-template-rows: auto; line-height: 1.3; }
+:root[data-text] #matchups .mu-names { line-height: 1.3; }
 :root[data-text] .step-opt .so-detail { overflow: visible; -webkit-line-clamp: none; }
 :root[data-text] .so-top { flex-wrap: wrap; grid-template-rows: auto auto; }
 :root[data-text] .running-order .slot-row { height: auto; min-height: 68px; }
@@ -3881,10 +3882,6 @@ select, input[type="number"], input[type="search"], #seed { box-shadow: var(--fi
   :root[data-text] .sim-table :is(th, td) { padding-inline: 4px; }
 }
 /* Let the actual rating, price or name determine the row height. */
-:root[data-text] #matchups .sim-table { table-layout: auto; }
-:root[data-text] #matchups .sim-table tbody tr { height: auto; grid-template-rows: auto auto; }
-:root[data-text] #matchups .sim-table td { white-space: normal; }
-:root[data-text] #matchups .mu-feudline { flex-wrap: wrap; white-space: normal; }
 :root[data-text] .form-row > :is(.form-value, button, .help), :root[data-text] .paper-clipping.compact .story {
   height: auto; white-space: normal; overflow: visible; -webkit-line-clamp: none;
 }

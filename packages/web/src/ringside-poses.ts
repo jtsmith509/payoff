@@ -1,18 +1,23 @@
 import art from '../art/poses/derived/index.json';
-import type { Fighter, Layer, PaintingPlan } from './finish-plan';
+import bodies from '../art/poses/derived/bodies.json';
+import type { Fighter, Head, Layer, PaintingPlan } from './finish-plan';
 
 /** Three registered cels per layer. A close shot of the raised wrist has no opponent in frame.
  * The casting keys are the actual portrait and build, independent of seed, billing and name. */
+interface BodyStrip { file: string; anchors: number[][] }
+type Cast = { ref: string } & Partial<Record<`${'a' | 'b'}${'heavy' | 'light'}`, BodyStrip>>;
+const casts: Partial<Record<string, Cast>> = bodies;
 export interface Pose {
   scene: 'strike' | 'hold' | 'tap' | 'raise' | 'impact';
   hit?: number;
   house: string;
   layers: string[];
   gear?: { file: string; colour: string }[];
+  bodies?: (BodyStrip & { head: Head; trunks: string })[];
   cage?: Layer;
 }
 type Dressed = { fighter: Fighter; trunks: string };
-export function withPose(plan: PaintingPlan, first: Dressed, second: Dressed, thin: boolean, cage?: Layer, hit?: number): PaintingPlan {
+export function withPose(plan: PaintingPlan, first: Dressed, second: Dressed, thin: boolean, cage?: Layer, hit?: number, view?: string): PaintingPlan {
   const a = first.fighter, b = second.fighter;
   const set = (scene: Pose['scene'], key: keyof typeof art.gear, rooms: typeof art.ink = art): PaintingPlan => ({
     ...plan, pose: {
@@ -64,8 +69,23 @@ export function withPose(plan: PaintingPlan, first: Dressed, second: Dressed, th
       if (a.build === 'light' && a.head === 'midnight-condor') return set('raise', 'condor');
       if (a.build === 'strong' && a.head === 'w-strong-u30-01') return set('raise', 'victory');
   }
-  return plan;
+  // Use the original view key here. Several unrelated results resolve to knee-2.
+  const cast = view && casts[view];
+  if (!cast || !cast.ref || (a.build !== 'heavy' && a.build !== 'light') || (b.build !== 'heavy' && b.build !== 'light')) return plan;
+  const body = (side: 'a' | 'b', strip: BodyStrip | undefined, trunks: string) => {
+    const step = plan.steps.find(s => s.op === 'head' && s.head.side === side);
+    if (step?.op !== 'head' || !strip?.file || strip.anchors?.length !== 3) return null;
+    return { ...strip, head: step.head, trunks };
+  };
+  const left = body('a', cast[`a${a.build}`], first.trunks);
+  const right = body('b', cast[`b${b.build}`], second.trunks);
+  if (!left || !right || !art.ink?.[thin ? 'thin' : 'hall']) return plan;
+  const moment = view.endsWith('-1');
+  return { ...plan, pose: {
+    scene: moment ? 'impact' : 'raise', hit: moment ? hit : undefined, house: thin ? art.ink.thin : art.ink.hall,
+    layers: [cast.ref], bodies: [left, right], cage,
+  } };
 }
 
 /** Keep these out of the required file list. A late or missing cel never holds up a show. */
-export const poseFiles = (p: PaintingPlan): string[] => p.pose ? [p.pose.house, ...p.pose.layers, ...(p.pose.gear ?? []).map(g => g.file)] : [];
+export const poseFiles = (p: PaintingPlan): string[] => p.pose ? [p.pose.house, ...p.pose.layers, ...(p.pose.bodies ?? []).map(b => b.file), ...(p.pose.gear ?? []).map(g => g.file)] : [];
