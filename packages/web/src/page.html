@@ -743,6 +743,11 @@ legend { padding: 0 0 6px; }
 .sf-head h2:focus { outline: none; }
 .sf-head h2:focus-visible { outline: 2px solid var(--tf-ox); outline-offset: 2px; }
 .sf .note { margin: 2px 0 0; color: var(--tf-muted); }
+.sf-print { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.sf-print .note { color: var(--tf-ink); }
+#sf-download { min-height: 44px; min-width: 44px; padding: 8px 14px; background: var(--sf-ink); border: 1px solid var(--sf-ink); color: var(--sf-paper); }
+#sf-download:focus-visible { outline: 3px solid var(--tf-ox); outline-offset: 2px; }
+#sf-download[aria-disabled="true"] { cursor: progress; }
 .sf-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--tf-rule); }
 .tabs.sf-tabs .tab { color: var(--tf-muted); background: transparent; border: 0; border-bottom: 3px solid transparent; border-radius: 0; padding: 6px 10px; font-weight: 650; }
 /* Above the shell's .tabs rules (the review after I218): the selected piece reads in the file's dark ink, underlined in oxblood. */

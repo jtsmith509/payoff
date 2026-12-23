@@ -28674,6 +28674,127 @@ async function roadSaturday(page) {
     check(/needs one more weeknight match/.test(title) && !errors.length, `Feuds names the missing match after five weeks (${title}, ${errors})`);
     await ctx.close();
   }
+  // 800. The Show File sends the public bill to a real PNG. No result or private line goes to the printer.
+  for (const classic of [false, true]) {
+    const { ctx, page, errors } = await fresh(browser, () => {
+      const write = window.CanvasRenderingContext2D.prototype.fillText;
+      window.printedLines = [];
+      window.CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
+        if (this.canvas.width === 2400 && this.canvas.height === 3200) window.printedLines.push(text);
+        return write.call(this, text, ...args);
+      };
+    });
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await playTo(page, classic ? 51 : 47);
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#view-bill');
+    await page.click('#view-bill');
+    await page.waitForSelector('#sf-poster');
+    const button = '#sf-download';
+    if (!(await page.$(button))) {
+      check(false, 'The Show File offers Download poster');
+      await ctx.close();
+      continue;
+    }
+    const print = async (proof) => {
+      await page.evaluate(() => { window.printedLines = []; });
+      const previous = await page.evaluate(() => localStorage.getItem('payoff-road-to-december'));
+      const pending = page.waitForEvent('download', { timeout: 30000 });
+      await page.focus(button);
+      await page.keyboard.press('Enter');
+      const file = await pending;
+      const bytes = fs.readFileSync(await file.path());
+      const name = file.suggestedFilename();
+      await page.waitForFunction(() => document.querySelector('#sf-print-note')?.textContent === 'Poster saved.');
+      const info = await page.evaluate(async (base64) => {
+        const im = new Image();
+        im.src = 'data:image/png;base64,' + base64;
+        await im.decode();
+        const c = document.createElement('canvas');
+        c.width = 120; c.height = 160;
+        const pen = c.getContext('2d');
+        pen.drawImage(im, 0, 0, 120, 160);
+        const colours = new Set(new Uint32Array(pen.getImageData(0, 0, 120, 160).data.buffer));
+        return { size: [im.naturalWidth, im.naturalHeight], colours: colours.size, focus: document.activeElement?.id,
+          text: window.printedLines.join(' ').toLowerCase(), saved: localStorage.getItem('payoff-road-to-december') };
+      }, bytes.toString('base64'));
+      const chunks = [];
+      for (let i = 8; i + 12 <= bytes.length; i += 12 + bytes.readUInt32BE(i)) chunks.push(bytes.toString('ascii', i + 4, i + 8));
+      check(bytes.readUInt32BE(0) === 0x89504e47 && info.size.join('x') === '2400x3200' && info.colours > 50 &&
+        !chunks.some(k => /text|exif/i.test(k)) && info.focus === 'sf-download' && info.saved === previous &&
+        /^port-quinlan-wrestling-[a-z-]+-1952-\d\d-\d\d\.png$/.test(name) && /lamplight/.test(name) === classic &&
+        info.text.includes('proof') === proof && info.text.includes('main event') && info.text.includes('card subject to change') &&
+        !/\b(won|winner|lost|defeated|finish|rating|forecast|gate|profit|results?|save|seed|payroll)\b/i.test(info.text + ' ' + name),
+      `The ${classic ? 'Classic' : 'wall poster'} downloads at print size with only public billing (${name}, ${info.size}, ${info.colours}, ${info.focus})`);
+      return info.text;
+    };
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.waitForSelector(button);
+    const target = await page.$eval(button, b => { const r = b.getBoundingClientRect(); return r.width >= 44 && r.height >= 44 && r.left >= 0 && r.right <= window.innerWidth; });
+    check(target, 'Download poster fits a 44-pixel tap on the narrowest phone');
+    const before = await print(true);
+    await page.click('#sf-ticket-tab');
+    check(!(await page.$(button)), 'The ticket has no poster download');
+    await page.click('#sf-poster-tab');
+    if (!classic) {
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await page.click('#dialog-close');
+      await runCards(page);
+      await page.waitForSelector('#results-bill', { timeout: 120000 });
+      await page.click('#results-bill');
+      await page.waitForSelector('#sf-rulings');
+      const after = await print(false);
+      const issued = (await saved(page)).bills.find(b => b.week === 47);
+      const names = issued.bouts.flatMap(b => [b.a, b.b]);
+      // Feud selling lines can first become available when the card is committed.
+      const publicLines = issued.bouts.flatMap(b => [b.a, b.b, b.title, b.stip, b.premise].filter(Boolean));
+      check(names.every(n => before.includes(n.toLowerCase())) && publicLines.every(n => after.includes(n.toLowerCase())),
+        'The finished show prints every advertised name and selling line, including premises set when the card was issued');
+    }
+    const original = await saved(page);
+    await page.evaluate(() => { window.HTMLCanvasElement.prototype.toBlob = function (fn) { fn(null); }; });
+    await page.click(button);
+    await page.waitForFunction(() => /couldn.t/i.test(document.querySelector('#sf-print-note')?.textContent ?? ''));
+    check(JSON.stringify(original) === JSON.stringify(await saved(page)) && await page.$eval(button, b => b === document.activeElement && b.getAttribute('aria-disabled') !== 'true') && !errors.length,
+      `The printer explains a failed download and leaves the file ready to retry (${errors})`);
+    await ctx.close();
+  }
+
+  // 801. The viewer declines the poster. One request, no browser fallback, no edit, ready to try again.
+  {
+    const { ctx, page, errors } = await fresh(browser, () => {
+      window.printJobs = [];
+      window.claude = { use: async name => name === 'downloads' ? { save: async ({ data, filename }) => {
+        window.printJobs.push({ filename, png: data instanceof Uint8Array && data[0] === 137 && data[1] === 80 });
+        await new Promise(resolve => { window.declinePrint = resolve; });
+        throw Object.assign(new Error('declined'), { code: 'declined' });
+      } } : null };
+    }, { touch: true });
+    let browserDownloads = 0;
+    page.on('download', () => browserDownloads++);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await playTo(page, 47);
+    await page.click('#confirm-owner');
+    await page.click('#view-bill');
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.waitForSelector('#sf-download');
+    const before = await saved(page);
+    await page.locator('#sf-download').tap();
+    await page.waitForFunction(() => window.printJobs.length === 1);
+    await page.setViewportSize({ width: 430, height: 800 });
+    await page.waitForSelector('#sf-download[aria-disabled="true"]');
+    await page.locator('#sf-download').tap({ force: true });
+    await page.evaluate(() => window.declinePrint());
+    await page.waitForFunction(() => document.querySelector('#sf-print-note')?.textContent === 'Download cancelled.');
+    const jobs = await page.evaluate(() => window.printJobs);
+    check(jobs.length === 1 && jobs[0].png && jobs[0].filename.endsWith('.png') && !browserDownloads &&
+      JSON.stringify(before) === JSON.stringify(await saved(page)) && await page.$('#sf-download[aria-disabled="false"]') && !errors.length,
+    `The viewer receives one PNG and cancelling leaves the same bill and save (${JSON.stringify(jobs)}, ${errors})`);
+    await ctx.close();
+  }
+
   // 830. The draft and signed roster tell the same story, including after a reload.
   {
     const { ctx, page, errors } = await fresh(browser);

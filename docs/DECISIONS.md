@@ -5995,6 +5995,13 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 - *The paper.* Rest the last two towns where possible. Keep the sellout, standout main event and attendance order. Describe an ordinary night by the crowd, place and day alone. Print the least recently used true wording, counting the two identical clean headlines as one, and allow the repeated ending only every third story.
 - *Checks.* Profile and Courier tests, browser checks 830 and 831, a Version 278 save, 60 opening pools and 20 booker-run years. The worst share for one town in a year fell to 35%. The short lists still share individual sentences.
 
+**I414 (2026-12-23). Take home the Show File’s poster (Version 281).** Review 37, first printing. Page only. No saved field, new font or new library.
+
+- *The public bill.* Download poster appears on the wall poster and the Classic’s deluxe bill. The printing reads the Show File’s bill, never the result or the forecast. Mark the working card Proof and identify an older reconstruction. Keep the advertised card after a change of bill.
+- *The press.* Set type on a 2400 × 3200 canvas after the fonts load. The wall poster prints the two busts in blue on warm paper. The Classic sets the names in cream on oxblood, with aged gold and the skyline. Fit each name inside its own line. Leave room for the printer’s credit.
+- *The file.* Name it for the promotion, event or town, and civil date. Strip text and camera metadata from the PNG. A browser gets a file link. A viewer gets one download request and can decline it. No changes to the card, career or printed piece on failure.
+- *Checks.* Poster unit tests and browser checks 800–801 cover both designs, earlier cards, the issued bill, keyboard and phone use, a failed print and a cancelled save. See the Q3 report for Chromium and WebKit samples.
+
 **I413 (2026-12-23). The Television Bids screen leaves the page file (Version 280).** A move only. BACKLOG and save data unchanged.
 
 - *The boundary.* `screens/television-bids.ts` takes one typed object before boot. Getters read the current career, screen, storage warning and way out of the finale. Page helpers keep their names. The module never imports the page.

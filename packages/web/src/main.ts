@@ -5,6 +5,7 @@
  */
 import { basics, finishLesson, later as situations, officeLesson, reviewLesson, tipsFor, type Tip } from './coaching';
 import { dealFiles, readChoices, type FileChoices } from './biography';
+import { downloadPoster } from './poster';
 import { careerFile, openingAssessment } from './career-file';
 import { availableAtOpening, reportPick, issueReport, planThreat, reportDue, watchPlans, readBookerMail, activeNote, type Issue, type ReportNote } from './booker-reports';
 import { bookingBrief, readIntroductions, type BookingBrief } from './booking-intros';
@@ -16436,6 +16437,32 @@ function clipping(r: WeekReport, night: Night): HTMLElement {
     h('figcaption', {}, night.crew && f ? officialResult(f.m, 'press') : weekHeadline(r)),
     night.crew && f?.stole ? h('p', {}, 'Main event · ', officialResult(night.matches.at(-1)!, 'press')) : null);
 }
+let printingPoster: ShowBill | null = null;
+function posterButton(bill: ShowBill, proof: boolean): HTMLElement {
+  const busy = printingPoster?.week === bill.week;
+  const button = h('button', { type: 'button', id: 'sf-download', 'aria-describedby': 'sf-print-note',
+    'aria-disabled': String(busy), onclick: async () => {
+      if (printingPoster) return;
+      printingPoster = bill;
+      button.focus({ preventScroll: true });
+      button.setAttribute('aria-disabled', 'true');
+      note.textContent = 'Preparing poster…';
+      const art = bill.kind === 'tentpole' ? [scenes.get('classic-skyline')?.base] : (bill.bouts[0]?.ids ?? []).map(id => {
+        const bust = id && portraitIndexRef(id)?.bust;
+        return bust ? portraitBase(location) + bust : undefined;
+      });
+      const message = await downloadPoster(bill, proof, art);
+      printingPoster = null;
+      // A resize can replace the button and live region while the viewer is deciding.
+      const current = document.getElementById('sf-download');
+      if (!current || dialogFor?.kind !== 'show' || dialogFor.week !== bill.week) return;
+      current.setAttribute('aria-disabled', 'false');
+      document.getElementById('sf-print-note')!.textContent = message;
+      if (document.activeElement === document.body || document.activeElement === current) current.focus({ preventScroll: true });
+    } }, 'Download poster');
+  const note = h('span', { class: 'note', id: 'sf-print-note', role: 'status' }, busy ? 'Preparing poster…' : '');
+  return h('div', { class: 'sf-print' }, button, note);
+}
 /**
  * A big night's Show File (I202): its bill as a wall poster or a handbill, from the same booking; after the night, any
  * change of bill, the box office's tally and the Courier's clipping. Before the week runs, the bill is a proof.
@@ -16455,6 +16482,7 @@ function showFile(week: number): HTMLElement {
       h('h2', { id: 'dialog-title', tabindex: -1 }, `${bill.event ?? (bill.kind === 'tentpole' ? 'The Classic' : 'Saturday night')} · ${dateLong(fromIsoDay(bill.date))}`),
       h('p', { class: 'note', id: 'sf-status' }, `${bill.venue.name}, ${bill.town} · ${status}`)),
     h('div', { class: 'tabs sf-tabs', role: 'group', 'aria-label': 'Printed piece' }, sheetBtn('poster', bill.kind === 'tentpole' ? 'Deluxe bill' : 'Wall poster'), sheetBtn('handbill', 'Handbill'), sheetBtn('ticket', 'Ticket'), sheetBtn('program', 'Program'), sheetBtn('ad', 'Courier ad'), issued ? sheetBtn('cards', 'Picture cards') : null),
+    showSheet === 'poster' ? posterButton(bill, !r) : null,
     // A ticket and the Thursday ad carry no change of bill: the other pieces are snipe'd across a corner.
     showSheet === 'cards' ? cardsSheet(week) : h('div', { class: `sf-sheet sf-frame-${showSheet}${changes.length && showSheet !== 'ticket' && showSheet !== 'ad' ? ' sf-sniped' : ''}` },
       showSheet === 'poster' ? (bill.kind === 'tentpole' ? deluxeSheet(bill) : posterSheet(bill)) : showSheet === 'handbill' ? handbillSheet(bill) : showSheet === 'ticket' ? ticketSheet(bill, night) : showSheet === 'program' ? programSheet(bill) : adSheet(bill),
