@@ -589,7 +589,7 @@ Each one is a call the design or the plan left open, with what it costs to chang
 - GIVEAWAY doubled and FEWER one less, PICK.WORTH.power 2, a dearer Saturday counted in dollars — measured — cost: retune.
 - SIZES kept; Star Power gains of 4–5x still didn't pay within a year — cost: "make a star" stays a long bet.
 - The fee left alone; it barely moves the year's cash — cost: the cash limit is missed.
-- Channel 6 keeps its goals, no new layer — no September bar brings the booker back without taking the season from a good player — cost: the booker wins 31%, not 22%.
+- Channel 6 keeps its goals, no new layer — no September bar brings the booker back without taking the season from a good player — cost: the booker wins 32%, not 22%.
 - Week time 12% over (1.4 ms), against 2% — repeated work removed, the rest is the offers themselves — cost: none a player can see; to the owner.
 
 **Task 11**
@@ -613,4 +613,4 @@ Each one is a call the design or the plan left open, with what it costs to chang
 
 - Play ahead can land on the week of the first broadcast and say only "Stopped at [week]"; December's budget stop has the same gap.
 - Play ahead stops with "something needs your attention" when a kept broadcast answer no longer fits the cards, where the office alone would drop it and carry on.
-- an office playing by itself may release somebody it sold a Saturday on.
+- An office playing by itself may release somebody it sold a Saturday on. Q76 closes this one.
