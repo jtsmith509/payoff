@@ -191,6 +191,9 @@ writeFileSync(join(siteDir, '_headers'), `/*
 /sw.js
   Cache-Control: no-cache
 
+/streets/*
+  Cache-Control: public, max-age=31536000, immutable
+
 /scenes/*
   Cache-Control: public, max-age=31536000, immutable
 
@@ -224,7 +227,7 @@ function ship(name: string, files: { src: string; name: string }[]): number {
 }
 checkPortraitBudget(ship('portraits', portraits.files));
 checkSceneBudget(ship('scenes', scenes.files));
-for (const [name, dir, ext] of [['finishes', 'art/finishes/derived', '.webp'], ['flashes', 'art/flashes/derived', '.webp'], ['sounds', 'art/sounds/b', '.mp3'], ['intro', 'art/intro/derived', '.webp']] as const) {
+for (const [name, dir, ext] of [['finishes', 'art/finishes/derived', '.webp'], ['flashes', 'art/flashes/derived', '.webp'], ['sounds', 'art/sounds/b', '.mp3'], ['intro', 'art/intro/derived', '.webp'], ['streets', 'art/streets/derived', '.webp']] as const) {
   const src = join(here, dir);
   const bytes = ship(name, readdirSync(src).filter(f => f.endsWith(ext)).map(f => ({ src: join(src, f), name: f })));
   if (name === 'intro') checkIntroBudget(bytes);

@@ -6000,6 +6000,28 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 - The page supplies one typed object before the first render. The boards read the current game and selections through its accessors. The table keeps its sort, filters, search and Show more state across screen changes.
 - The browser checks, simulation and saved games stay as they were. Q25 has the Free agents page.
 
+**I444 (2026-12-23). Close the small gaps (Version 311, D181, BACKLOG 55).** Page only. No new save fields or simulation changes.
+
+- *Saves.* Once a week has run, the bar uses the confirmed week's number and stage. A failed write keeps its warning. Each Load Game row opens with the promotion, scenario, date and stage. The selected file carries Export save beside Import save. An empty list still offers Import.
+- *Returning.* The Roster keeps the last opened row and its position when that row is still visible. The Books remembers which towns are open and the chosen night in each week. A new career or a reload clears these places. The Roster already shows every row. Start a feud keeps its Show more count, and Feuds keeps the selected week.
+- *Keyboard.* Lock & next goes to Winner for an unfinished pairing. On a blank bout the keyboard lands on Book next. Choosing the pair then goes to Winner. No wrestler is chosen for the player. A wrestler file shows Esc beside Close.
+- *At the desk.* Existing general advice leads with the call or the balance. The last result beside Finish counts matching decisions on recorded nights, including split results. Without the old night's detail it names only the dated result. An empty tray and a first visit give a reason to return.
+- *Checks.* `towns.test.ts` and `booker-reports.test.ts` cover split results, missing reports and opening lines. Browser checks 37 and 42 follow the reordered save list, 252 checks the tray and 910 the dated result. Checks 1140–1143 cover confirmed saves, load and file controls, remembered places, Escape and an entire keyboard card at 1280 × 800 and 640 × 360.
+
+**I443 (2026-12-23). The remaining Polish Audit tables (Version 310, BACKLOG 97 and 138).** Page only. No change to saves, ratings or the simulation.
+
+- *Active feuds.* The phone keeps the two-line rows and Compare. Sort, direction and filters share one button. This week sorts by presence on the card. Escape closes the controls and returns to their button.
+- *Contracts.* Weekly guarantee, points, end week, last week’s pay and weeks underpaid can be read and sorted separately. The pay envelope, renewal mark and pay adjustment stay with their figures. Free agents have distinct weekly asks and points. The renewal uses the same guarantee heading.
+- *Figures.* Display numeric roster averages and changes to one decimal throughout, including zeros. Keep letters, arrows and missing values. A whole week in the Books now keeps the same Back button above the report as a single date.
+- *Crowds.* For a changed loop card, keep both estimates and the difference under one sentence. A midpoint difference below 3% of the booker's estimate is a near tie. Above it, touching or overlapping displayed ranges still give neither card the edge. Hard keeps the qualitative office call.
+- *Checks.* `card-advice.test.ts`, `talent-views.test.ts` and `roster-history.test.ts` cover comparisons, column sets and decimals. Browser checks 43, 74, 75, 306, 365 and 368 follow the new headings, fold or precision. Checks 1130–1132 cover Feuds on phones, the two Contracts tables, decimals and Back.
+
+**I445 (2026-12-23). A street for every town (Version 312, BACKLOG 111).** Page and art only. The engine, saves, booking and town tastes are unchanged. [See the five streets beside their halls](../design/five-streets/README.md).
+
+- *The approach.* The Circuit shows the afternoon street above each hall. The tug, canal bridge, fairground wheel, barber pole and farm windmill belong to their towns in every career. The paintings follow D237 and D238. Signs are blank and say nothing about what the crowd likes. The hall keeps its own lettering.
+- *Delivery.* Each card requests one 1,296 × 432 WebP. The five pictures total 531,720 bytes in their own folder beside the page. The page grew 904 bytes to 2,821,148. A missing picture leaves the hall and booking details at the top.
+- *Checks.* The offline route and build tests cover the new files. Browser check 1150 opens all five cards at 320, 390, 430, 720 and 1280 px and checks the address, capacity, nights and doors. Check 1151 blocks the street and checks that the hall moves up.
+
 **I440 (2026-12-23). Three lines from the towns playtest (Version 307, BACKLOG 151).** Page only. No change to the simulation, saves or what the booker chooses.
 
 - *The crowd comparison.* A road crowd is still compared with the town's last road show. When a big Saturday has been on there since, the results, the price strips and the forecast details call it by its day ("last Monday show") instead of "last visit". The week in review's column is "vs last road show", and the line beside the price is "Last road shows". `lastRoadShow` and `visitName` in `towns.ts` hold the rule.
@@ -6301,3 +6323,9 @@ A station review with no counting shows is an early look. In the deciding week t
 - *Budgets.* The new files are derived at 1600 px and quality 74, the setting the README measured: 538,010 bytes of paintings and 68,946 of layers. No other scene was re-encoded. The scene limit rises from 1.25 MiB to 1.5 MiB (1,572,864 bytes), the owner's call; the folder is 48 files and 1,458,202 bytes. The page is 2,891,808 bytes, 253,920 under the 3 MiB limit.
 - *Checks.* `scene-art.test.ts` maps every choice to its picture and alt text. Browser checks 540–544 cover seven distinct paintings at 390 px, the drawn fallback with the folder blocked, both ways of reducing motion, quick switching while files are slow, and the old sandbox returning from a roster draft. Checks 171 and 502 follow the new pictures.
 - *Release.* Shipped ahead of Version 265 (the opening's minor fixes), which keeps its number.
+
+**I441 (2026-12-23). This week before it runs (Version 308, D132, backlog 30).** Page only. The engine and save format are unchanged.
+- The shared week button has one closed list when the player can approve the cards or run the answered week. On phones it shares the row above Run with Review Saturday. With no edits it becomes one sentence. A visit to a line opens the relevant file, tab, letter, panel, booking or submitted bill without taking back an answer.
+- The list reads the current draft or approved cards, Office terms and renewal answers. It compares the active plans and town with their last entry in the weekly log. A deferred town says next week. The road has one shared price. Saturday has its own when set. The booker gets credit for filled bouts. The last line counts unchanged towns and staff work.
+- There is no new stop. The existing plan and booking checks still decide when the week can run. Play ahead keeps its own choices because they can replace the pending cards.
+- *Checks:* unit `week-list` and browser 1110 (phone touch, keyboard and three levels), 1111 (all categories in one save through approval and Run), 1112 (Undo and a staff week).

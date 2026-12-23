@@ -73,26 +73,25 @@ export function issueReport(b: Brief): Issue {
   const notes: ReportNote[] = [];
   const say = (easy: string, normal: string, hard: string) => b.level === 'easy' ? easy : b.level === 'standard' ? normal : hard;
   if (star && (takeover || b.newDraw)) {
-    const lead = star.name + (takeover ? '' : ' now') + (b.level === 'hard' ? ' heads the active list.' : ' leads the available wrestlers at ' + star.power + ' Star Power.');
-    notes.push({ title: 'The draw', to: 'file', who: [star.id], text: prose(lead, say(
-      'I’d put that name on the big bill. Too many rematches could wear it out.',
-      'There’s a draw for Saturday, if the road crowds don’t see too much of the same match.', 'The name still carries weight.')) });
+    const lead = b.level === 'hard' ? 'Top of the active list.' : `${star.power} Star Power, ${takeover ? '' : 'now '}the best on the active list.`;
+    notes.push({ title: 'The draw', to: 'file', who: [star.id], text: prose(say(
+      `I’d put ${star.name} on the big bill.`, `${star.name} could draw on Saturday.`, `${star.name} can carry a bill.`), lead) });
   }
   if (pair && (takeover || b.newFeud)) {
     const [a, c] = pair.names;
     const record = pair.weeks ? 'The feud has run ' + pair.weeks + (pair.weeks === 1 ? ' week.' : ' weeks.') : 'There’s no feud running between them.';
     notes.push({ title: a + ' and ' + c, to: pair.weeks ? 'feud' : 'card', who: pair.ids,
-      text: prose(pair.last, record, pair.forecast && b.level !== 'hard' ? 'For fifteen minutes on the road I make it ' + pair.forecast + '.' : '',
-        pair.weeks ? say('I’d save the payoff for Saturday. Too many return bouts on the road could wear it out.',
+      text: prose(pair.weeks ? say('I’d save the payoff for Saturday. Too many return bouts on the road could wear it out.',
           'A rematch could build the gate, but another week of the same finish could wear it out.', 'There’s unfinished business here.')
           : say('I’d try them on the road before staking a Saturday gate on them.',
-            'We could try them on the road or hold the match back for Saturday.', 'There might be a bill in this pair.')) });
+            'We could try them on the road or hold the match back for Saturday.', 'There might be a bill in this pair.'),
+        pair.last, record, pair.forecast && b.level !== 'hard' ? 'For fifteen minutes on the road I make it ' + pair.forecast + '.' : '') });
   }
   const money = change ? 'Cash ' + (change < 0 ? 'fell ' : 'rose ') + goalMoney(Math.abs(change)) + ' since my last report.' : '';
   if (takeover || change) {
     const cost = b.costs && b.level !== 'hard' ? 'Recurring expenses have averaged ' + goalMoney(Math.round(b.costs)) + ' a week lately.' : '';
     const short = b.level !== 'hard' && b.costs && b.cash < b.costs;
-    notes.push({ title: 'The books', to: 'books', text: prose(money, 'We have ' + goalMoney(b.cash) + ' on hand.',
+    notes.push({ title: 'The books', to: 'books', text: prose(goalMoney(b.cash) + ' on hand.', money,
       cost, short ? 'That won’t cover an average week.' : '',
       change && change > 0 ? say('I’d keep a week’s expenses back before adding to the payroll.',
         'We have more room, but another guarantee stays on the books.', '') :
@@ -113,7 +112,7 @@ export function issueReport(b: Brief): Issue {
         say('I’d check the payoff bout first. A better match elsewhere on the card won’t count.',
           'A full house alone won’t carry us.', 'The payoff is the one that counts.')) });
   } else if (b.objective) notes.push({ title: 'On the calendar', text: b.objective, to: 'goals' });
-  if (!notes.length) notes.push({ title: 'The books', text: 'Nothing pressing this month. We have ' + goalMoney(b.cash) + ' on hand.', to: 'books' });
+  if (!notes.length) notes.push({ title: 'The books', text: goalMoney(b.cash) + ' on hand.', to: 'books' });
   return { ...bill(b), notes, balance: b.cash, ...(star ? { draw: star.id } : {}),
     ...(pair ? { rivals: JSON.stringify([...pair.ids].sort()) } : {}) };
 }

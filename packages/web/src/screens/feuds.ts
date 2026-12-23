@@ -593,7 +593,7 @@ export function feudsBoard(): HTMLElement {
         cell: statusCol },
       ...(page.noClassic() ? [] : [{ key: 'december', cls: 'fb-detail', label: 'December', title: 'Fresh or stale at the Classic, for a feud eligible by then', cell: (x: BoardRow) => ((d) => (d ? h('span', { class: `fresh ${d[1]}` }, d[0]) : h('span', { class: 'note' }, '—')))(x.kind === 'run' ? decemberWords(x.r) : null) }]),
       { key: 'last', cls: 'fb-detail', label: 'Last result', sort: (x, y) => (run(x)?.last?.stars ?? -1) - (run(y)?.last?.stars ?? -1), cell: (x) => (x.kind === 'run' && x.r.last ? h('span', { class: 'cell-stack', title: x.r.last.text }, h('span', { class: 'stars' }, starText(x.r.last.stars)), h('span', { class: 'note' }, x.r.last.short)) : h('span', { class: 'note' }, '—')) },
-      { key: 'slot', label: 'This week', cell: (x) => (x.kind === 'ended' ? h('span', { class: 'note' }, '—') : h('span', { class: slotsThisWeek().has(x.key) ? '' : 'note' }, slotText(x))) },
+      { key: 'slot', label: 'This week', sort: (x, y) => Number(slotsThisWeek().has(x.key)) - Number(slotsThisWeek().has(y.key)), cell: (x) => (x.kind === 'ended' ? h('span', { class: 'note' }, '—') : h('span', { class: slotsThisWeek().has(x.key) ? '' : 'note' }, slotText(x))) },
       { key: 'act', label: '', cls: 'pin-act', cell: (x) => (x.kind === 'ended' ? null : feudActCell(x)) },
     ], {
       fitTable: fitFeudPairs, sort: 'heat', caption: 'Feuds', empty: 'No feuds match.', noMatch: 'No feud matches this search or these filters.',

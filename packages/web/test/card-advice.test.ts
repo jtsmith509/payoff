@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  attractionAdvice, attractionUrgency, blowoffAdvice, headlinerAdvice, houseForecast, planClash,
+  attractionAdvice, attractionUrgency, compareHouses, blowoffAdvice, headlinerAdvice, houseForecast, planClash,
   promoTime, titleAdvice, type PlanClash,
 } from '../src/card-advice';
 
@@ -291,4 +291,15 @@ describe('plan clashes after the dated commitment', () => {
     expect(planClash(stan, { kind: 'last-start', min: 1, show: classic }).why).toBe('Cal says, “I need 1 full week before the Harbor Classic. We can’t miss this one.”');
     expect(planClash(stan, { kind: 'too-late', left: 2, min: 4, headliner: true, night: 'Saturday' }).why).toBe('2 of 4 weeks available. Cal says, “I’d choose another headliner.”');
   });
+});
+
+it('keeps close card forecasts together and calls a lead only for separate ranges', () => {
+  const base = { low: 900, mid: 1000, high: 1100 };
+  const pair = (low: number, mid: number, high: number) => compareHouses({ low, mid, high }, base);
+  expect(pair(920, 1029, 1120)).toBe('close');
+  expect(pair(1000, 1150, 1300)).toBe('overlap');
+  expect(pair(1100, 1170, 1300)).toBe('overlap');
+  expect(pair(1101, 1170, 1300)).toBe('higher');
+  expect(pair(600, 700, 890)).toBe('lower');
+  expect(compareHouses({ low: 0, mid: 0, high: 0 }, { low: 0, mid: 0, high: 0 })).toBe('close');
 });

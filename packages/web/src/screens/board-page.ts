@@ -8,6 +8,7 @@ import type { HelpSection } from '../help-copy';
 import type { FeudForm } from './feuds';
 import type { PictureCard } from '../cards';
 import type { Child } from '../dom';
+import type { View } from '../hub/facts';
 import type { WeekReport } from '../report';
 
 export type FeudProgram = Parameters<typeof weeksToward>[0];
@@ -32,7 +33,7 @@ export interface BoardPage extends FeudPage {
   matchesOwed(p: FeudProgram): number;
   atEnd(): string;
   step: StepResult | null;
-  set view(value: 'office');
+  view: View;
   feudOpen: string | null;
   feudTake: FeudForm | null;
   feudStart: { form: FeudForm | null } | null;

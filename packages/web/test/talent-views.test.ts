@@ -33,16 +33,16 @@ describe('Talent\'s views', () => {
     expect(VIEW_COLUMNS).toEqual({
       booking: ['style', 'star', 'feud', 'slot', 'grade'],
       scouting: ['age', 'ring', 'talk', 'look', 'pot', 'prog'],
-      contracts: ['deal', 'pay', 'short'],
+      contracts: ['deal', 'points', 'ends', 'pay', 'short'],
       performance: ['record', 'star', 'face', 'heel'],
       all: null,
     });
   });
   it('free agents show only Booking, Scouting, Contracts and All attributes', () => {
     expect(FREE_VIEW_COLUMNS).toEqual({
-      booking: ['style', 'star', 'ask'],
+      booking: ['style', 'star', 'ask', 'points'],
       scouting: ['age', 'ring', 'talk', 'look', 'pot', 'prog'],
-      contracts: ['ask', 'charge'],
+      contracts: ['ask', 'points', 'charge'],
       all: null,
     });
   });

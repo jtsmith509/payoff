@@ -48,7 +48,9 @@ export function columnChart(id: string, title: string, rows: ReadonlyArray<{ lab
   return h('figure', { class: `trend-chart tone-${tone}`, id }, h('figcaption', { class: 'label' }, title), page.raw(svg, 'tc-svg'));
 }
 /** Open a week's report at one night, from the Books (D159, flow pass 2); Back returns to that week in the Books. */
+export const bookNights = new Map<number, string>();
 function openWeekNight(week: number, day: string, back = `books-week-${week}`): void {
+  if (page.view === 'books') bookNights.set(week, day);
   page.dialogFor = { kind: 'week', week, night: day, back };
   page.render();
 }
@@ -142,7 +144,7 @@ function occupancyGrid(reports: readonly WeekReport[]): HTMLElement | null {
       group: { label: 'Town', all: 'All towns' },
       head: () => h('tr', {}, h('th', {}, 'Town'), h('th', { class: 'wide-only' }, 'Week'), h('th', { class: 'r' }, 'Seats filled'), h('th', { class: 'r wide-only' }, 'Full')),
       row: (x) => h('tr', { class: 'occ-row', 'data-group': x.group, 'data-week': String(x.week), 'data-fill': String(x.values.fullest), 'data-seats': String(x.att) },
-        h('td', {}, h('button', { class: 'link', id: `occ-${x.week}-${x.day}`, onclick: (e: Event) => openWeekNight(x.week, x.day, (e.currentTarget as HTMLElement).id) }, x.label), h('span', { class: 'ph-only note' }, trendLabel(x.week))),
+        h('td', {}, h('button', { class: 'link', id: `occ-${x.week}-${x.day}`, 'aria-current': bookNights.get(x.week) === x.day ? 'date' : undefined, onclick: (e: Event) => openWeekNight(x.week, x.day, (e.currentTarget as HTMLElement).id) }, x.label), h('span', { class: 'ph-only note' }, trendLabel(x.week))),
         h('td', { class: 'wide-only' }, trendLabel(x.week)),
         h('td', { class: 'r num' }, `${x.att.toLocaleString('en-US')} of ${x.cap.toLocaleString('en-US')}`, h('span', { class: 'ph-only note' }, `${x.values.fullest}% full`)),
         h('td', { class: 'r num wide-only' }, `${x.values.fullest}%`)),
@@ -199,7 +201,7 @@ function circuitReturns(towns: readonly string[], picked: boolean): HTMLElement 
     // the nights don't share one, goes on a row of its own under the visit (mainRow).
     const fc = () => f ? [f.floorOnly ? `${f.low.toLocaleString('en-US')}+` : countRange(f.low, f.high), ' · ', h('span', { class: v === 'below' ? 'bad' : v === 'above' ? 'good' : '' }, v === 'below' ? 'Below' : v === 'above' ? 'Above' : 'As forecast')] : '—';
     return [
-      h('td', { class: 'when' }, h('button', { class: 'link', id: `visit-${r.week}-${n.day}-${slug(t)}`, onclick: (e: Event) => openWeekNight(r.week, n.day, (e.currentTarget as HTMLElement).id) }, nightLabel(r.week, n.day as Weekday)),
+      h('td', { class: 'when' }, h('button', { class: 'link', id: `visit-${r.week}-${n.day}-${slug(t)}`, 'aria-current': bookNights.get(r.week) === n.day ? 'date' : undefined, onclick: (e: Event) => openWeekNight(r.week, n.day, (e.currentTarget as HTMLElement).id) }, nightLabel(r.week, n.day as Weekday)),
         forecasts ? h('span', { class: 'ph-only note fc-line' }, fc()) : null),
       // The house as a strip (spec §4): the actual fill, the office's range for it as the bracket where the level shows one.
       h('td', { class: 'house' }, page.fillStrip(n.capacity, n.attendance, f ? [f.low, f.floorOnly ? n.capacity : f.high] : null, stripLabel(n.attendance, n.capacity), r.week),
@@ -220,7 +222,7 @@ function circuitReturns(towns: readonly string[], picked: boolean): HTMLElement 
       per.flatMap(({ t, visits }) => {
         const open = openTowns.has(t), earlier = visits.length - 1;
         const name = earlier ? h('button', { class: 'link town-toggle', id: `visits-town-${slug(t)}`, 'aria-expanded': String(open), onclick: () => { if (open) openTowns.delete(t); else openTowns.add(t); page.focusAfter = `visits-town-${slug(t)}`; page.render(); } },
-          t, h('span', { class: 'note' }, ` ${open ? '▾' : '▸'}`, h('span', { class: 'earlier-n' }, ` ${earlier} earlier`))) : t;
+          t, h('span', { class: 'note' }, ` ${open ? '▾' : '▸'}`, h('span', { class: 'earlier-n' }, ` ${earlier} earlier`))) : [t, h('div', { class: 'note' }, '1 visit on file. Compare after the next show here.')];
         return [h('tr', { class: 'town-row' }, h('td', { class: 'town' }, name), ...cells(t, visits[0]!.r, visits[0]!.n)), ...mainRow(visits[0]!.n),
           ...(open ? visits.slice(1).flatMap(({ r, n }) => [h('tr', { class: 'history' }, h('td', { class: 'town note' }, 'earlier'), ...cells(t, r, n)), ...mainRow(n)]) : [])];
       }))),
@@ -293,7 +295,7 @@ export function booksFile(): HTMLElement {
     yearReports.slice().reverse().map((r) => {
       const net = r.cashAfter - r.cashBefore;
       return h('tr', {},
-        h('td', {}, h('button', { class: 'link', id: `books-week-${r.week}`, onclick: () => { page.dialogFor = { kind: 'week', week: r.week, back: `books-week-${r.week}` }; page.render(); } }, page.weekLabel(r.week, false)),
+        h('td', {}, h('button', { class: 'link', id: `books-week-${r.week}`, onclick: () => { page.dialogFor = { kind: 'week', week: r.week, night: bookNights.get(r.week), back: `books-week-${r.week}` }; page.render(); } }, page.weekLabel(r.week, false)),
           r.nights.some((n) => n.kind !== 'loop') ? h('button', { class: 'link books-bill', id: `books-bill-${r.week}`, 'aria-label': `Show File, ${page.weekLabel(r.week, false)}`, onclick: () => page.openShow(r.week, `books-bill-${r.week}`) }, page.ic('ticket', 12), 'Show File') : null),
         h('td', { class: 'r num' }, weekCrowd(r).toLocaleString('en-US')),
         h('td', { class: 'r num' }, dollars(weekGate(r))), h('td', { class: `r num ${net >= 0 ? 'up' : 'down'}` }, signedDollars(net)));

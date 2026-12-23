@@ -1,6 +1,9 @@
+import { appendFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { opening, play } from '../src/one-trick';
-import { adjust, study, type Rules } from '../src/stop-the-trick';
+import { adjust, checkpoint, curve, curveTable, dueFinish, study, townCost, type Rules } from '../src/stop-the-trick';
 
 it('keeps the first draw, caps a repeat and never restores heat already lost', () => {
   const d = { draw: 1, escape: 0, share: 1, stars: 4, reset: 0, stale: false };
@@ -58,4 +61,74 @@ it('takes the one-year control from the longer career, including early folds', (
     study(start, player, rules, 54, row => snapshots.push(row));
     expect(snapshots).toEqual([year]);
   }
+}, 30000);
+
+it('spreads the interventions over eligible mains without changing a zero share', () => {
+  for (const pct of [0, 10, 20, 35, 50, 100]) {
+    const picks = Array.from({ length: 100 }, (_, i) => dueFinish(i + 1, pct));
+    expect(picks.filter(Boolean)).toHaveLength(pct);
+    for (let i = 1; i <= 100; i++) expect(Math.abs(picks.slice(0, i).filter(Boolean).length - i * pct / 100)).toBeLessThanOrEqual(0.50001);
+  }
+  const w = opening(125);
+  const r = curve(w, { kind: 'draw', share: 0 }, {}, 8);
+  expect(r.profit).toBe(study(w, 'booker', {}, 8).profit);
+  expect(r.forced).toBe(0);
+  const all = curve(w, { kind: 'draw', share: 100 }, {}, 8);
+  expect(all.forced).toBeGreaterThan(0);
+  expect(all.forced).toBe(all.eligible);
+  expect(all.mainDraw).toBeGreaterThanOrEqual(r.mainDraw);
+  expect(() => curveTable([all], [{ ...r, seed: 126 }])).toThrow('mismatched territory');
+  expect(curveTable([all], [r]).gap).toBeCloseTo(all.profit - r.profit);
+}, 30000);
+
+it('charges only a repeat of that finish in the same four-show window', () => {
+  expect(townCost(['clean', 'dq'], 'draw', 0.01)).toBe(0);
+  expect(townCost(['draw', 'dq', 'draw', 'clean', 'draw'], 'draw', 0.01)).toBe(0.02);
+  expect(townCost(['dq', 'dq', 'dq'], 'dq', 0.02)).toBe(0.06);
+  expect(townCost(['clean', 'clean'], 'clean', 0.02)).toBe(0);
+});
+
+it('resumes completed careers exactly once when interrupted in the next line', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'payoff-q49-'));
+  try {
+    const path = join(dir, 'resume.jsonl');
+    const row = curve(opening(121), { kind: 'policy', name: 'booker' }, {}, 1);
+    const complete = JSON.stringify([121, { kind: 'policy', name: 'booker' }, {}, 1]);
+    checkpoint(path).save([complete, row]);
+    appendFileSync(path, '["[122,');
+    const recovered = checkpoint(path);
+    expect([...recovered.data]).toEqual([[complete, row]]);
+    const second = JSON.stringify([122, { kind: 'policy', name: 'booker' }, {}, 1]);
+    recovered.save([second, { ...row, seed: 122 }]);
+    expect([...checkpoint(path).data.keys()]).toEqual([complete, second]);
+    expect(readFileSync(path, 'utf8').trim().split('\n')).toHaveLength(2);
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+});
+
+it('keeps legal payoff dates, monthly control and never-settle decisions', () => {
+  const start = opening(122);
+  const monthly = curve(start, { kind: 'policy', name: 'sensible' }, {}, 12);
+  expect(monthly).toMatchObject(study(start, 'sensible', {}, 12));
+  const early = curve(start, { kind: 'end', age: 4 }, {}, 30);
+  const late = curve(start, { kind: 'end', age: 16 }, {}, 30);
+  expect(early.settled).toBeGreaterThan(late.settled);
+  expect(late.settled).toBeGreaterThan(0);
+  expect(late.ageSum).toBeGreaterThanOrEqual(16 * late.settled);
+  const keep = { kind: 'policy', name: 'keep' } as const;
+  const unchanged = curve(start, keep, {}, 22);
+  expect(unchanged.settled).toBe(0);
+  expect(curve(start, keep, { legacy: 20 }, 22)).toEqual(unchanged);
+}, 30000);
+
+it('applies a penalty only after enough history, and never rewrites an opening', () => {
+  const start = opening(123);
+  const all = { kind: 'dq', share: 100 } as const;
+  const today = curve(start, all, {}, 7);
+  expect(curve(start, all, { fade: 0.01 }, 7)).toEqual(today);
+  expect(curve(start, all, { town: 0.02 }, 7).stars).toBeLessThan(today.stars);
+  expect(curve(start, all, { build: 0.3 }, 1)).toEqual(curve(start, all, {}, 1));
+  expect(curve(start, all, {}, 7)).toEqual(today);
+  expect(start.week).toBe(0);
 }, 30000);

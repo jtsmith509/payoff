@@ -61,6 +61,11 @@ export function simTable<T>(id: string, rows: readonly T[], allCols: ReadonlyArr
   const choices = phone ? sortChoices(rowsCols) : [];
   const sortSel = phone ? h('select', { id: `${id}-sort`, 'aria-label': 'Sort by', onchange: (e: Event) => setSort({ sort: (e.target as HTMLSelectElement).value, dir: -1 }) }, choices.map((c) => h('option', { value: c.key }, c.name))) as HTMLSelectElement : null;
   const sortDir = phone ? h('button', { class: 'ghost', id: `${id}-sort-dir`, 'aria-label': 'Reverse the order', onclick: () => { const a = activeSort(rowsCols); setSort({ sort: a.sort, dir: a.dir === 1 ? -1 : 1 }); } }) : null;
+  const foldSort = id === 'feuds-board';
+  const filterName = (keys: string[]) => {
+    const text = filtersLabel(st.on, keys);
+    return foldSort && viewOf(st) === 'rows' ? 'Sort and ' + text.toLowerCase() : text;
+  };
   const sortBox = phone ? h('span', { class: 'sim-sort row' }, sortSel, sortDir) : null;
   const viewBtn = (v: BoardView, label: string) => h('button', { class: 'chip', id: `${id}-view-${v}`, onclick: () => { st.view = v; keepListState(id); draw(); } }, label);
   const views = phone && !phone.noCompare ? [viewBtn('rows', 'Rows'), viewBtn('compare', 'Compare')] : [];
@@ -106,7 +111,7 @@ export function simTable<T>(id: string, rows: readonly T[], allCols: ReadonlyArr
       if (col) sortSel!.value = col.key;
       sortDir!.textContent = dir === 1 ? '↑' : '↓';
     }
-    if (filterParts) { filterParts.btn.textContent = filtersLabel(st.on, filterParts.keys); filterParts.clear.hidden = !st.on.some((k) => filterParts!.keys.includes(k)); }
+    if (filterParts) { filterParts.btn.textContent = filterName(filterParts.keys); filterParts.clear.hidden = !st.on.some((k) => filterParts!.keys.includes(k)); }
     const shown = rows.filter((r) => (!opts.only || !opts.only.test(r) || st.on.includes(opts.only.key)) && [...groups.values()].every((g) => g.some((f) => f.test(r))) && (!q || !opts.search || opts.search(r).toLowerCase().includes(q)));
     if (sel !== null && opts.select && !shown.some((r) => opts.select!.key(r) === sel)) { sel = null; opts.select.hidden?.(); }
     if (col?.sort) sortShown(shown, col.sort, dir, col.missing ?? (() => false), opts.tie ?? (() => ''));
@@ -168,15 +173,15 @@ export function simTable<T>(id: string, rows: readonly T[], allCols: ReadonlyArr
     const btn = h('button', { class: 'secondary sim-filters-btn', id: `${id}-filters`, 'aria-expanded': String(!shut), 'aria-controls': `${id}-filter-panel`, onclick: () => {
       const open = panel.hasAttribute('hidden');
       panel.hidden = !open; btn.setAttribute('aria-expanded', String(open)); filtersOpen.set(id, open);
-    } }, filtersLabel(st.on, keys));
+    } }, filterName(keys));
     const clear = h('button', { class: 'ghost', id: `${id}-filters-clear`, onclick: clearFilters, hidden: !st.on.some((k) => keys.includes(k)) }, 'Clear filters');
-    const panel: HTMLElement = h('div', { class: 'row sim-filter-panel', id: `${id}-filter-panel`, role: 'group', 'aria-label': 'Filters', hidden: shut }, chips, clear);
+    const panel: HTMLElement = h('div', { class: 'row sim-filter-panel', id: `${id}-filter-panel`, role: 'group', 'aria-label': foldSort ? 'Sort and filters' : 'Filters', hidden: shut }, foldSort ? sortBox : null, chips, clear);
     // Escape anywhere in the tools (the chips, Clear filters, the button itself) closes an open panel, and only the panel.
     const escClose = (e: KeyboardEvent) => { if (e.key !== 'Escape' || panel.hidden) return; e.preventDefault(); e.stopPropagation(); panel.hidden = true; btn.setAttribute('aria-expanded', 'false'); filtersOpen.set(id, false); btn.focus(); };
     filterParts = { btn, clear, keys };
     draw();
     return h('div', { class: 'sim-list', id },
-      h('div', { class: 'row sim-tools sim-phone', onkeydown: escClose }, searchBox(), sortBox, btn, count, views.length ? h('span', { class: 'view-toggle row', role: 'group', 'aria-label': 'View' }, views) : null, panel),
+      h('div', { class: 'row sim-tools sim-phone', onkeydown: escClose }, searchBox(), foldSort ? null : sortBox, btn, count, views.length ? h('span', { class: 'view-toggle row', role: 'group', 'aria-label': 'View' }, views) : null, panel),
       body, more);
   }
   draw();

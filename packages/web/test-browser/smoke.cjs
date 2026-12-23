@@ -92,7 +92,7 @@ function serve() {
     }
     // Portraits, scenes, the match show's art and sounds, and the opening's paintings are served as the finishes are.
     // `globalThis.__flashBlock` is the test hook, from Node: 'block' answers every /flashes/ file 404.
-    const beside = /^\/(portraits|scenes|flashes|sounds|intro)\//.exec(req.url);
+    const beside = /^\/(portraits|scenes|streets|flashes|sounds|intro)\//.exec(req.url);
     if (beside) {
       const dir = beside[1], name = safeDecode(req.url.slice(beside[0].length).split('?')[0]);
       const file = path.join(site, dir, name === deployment?.next ? deployment.old : name ?? '');
@@ -3558,7 +3558,7 @@ async function webkitOffice(browser) {
     await page.click('#to-menu');
     await page.click('#load-game');
     await page.waitForSelector('#slot-list');
-    const rows = await page.$$eval('#slot-list .save-row', (els) => els.map((e) => e.textContent.replace(/\s+/g, ' ')));
+    const rows = await page.$$eval('#slot-list .save-row .save-top b', els => els.map(e => e.textContent));
     const backup = rows.some((t) => /^(Kept b|B)ackup/.test(t.trim()));
     // the named save, picked: its poster carries the promotion, scenario, difficulty and week
     const namedId = await pickSave(page, /My Champion level run/);
@@ -4418,7 +4418,7 @@ async function webkitOffice(browser) {
     await page.setInputFiles('#import-file', file);
     await page.waitForSelector('#load-notice');
     const notice = await page.textContent('#load-notice');
-    check(change && backAtCards && rows.some((t) => /Before Saturday.+Week 40, 1952\s*At the Office/.test(t)) && rows.some((t) => /Autosave.+Week 40, 1952\s*(Office done|Cards approved|Changing the booker's cards|Booking the loop · \d+ bouts? locked)/.test(t)) && /Imported “Before Saturday”/.test(notice) && errors.length === 0,
+    check(change && backAtCards && rows.some((t) => /Week 40, 1952 · At the Office.*Before Saturday/.test(t)) && rows.some((t) => /Week 40, 1952 · (Office done|Cards approved|Changing the booker's cards|Booking the loop · \d+ bouts? locked).*Autosave/.test(t)) && /Imported “Before Saturday”/.test(notice) && errors.length === 0,
       `Change the cards sits beside Run anyway; saves show their stage; a save's name comes back with its import (${notice.trim()} | ${rows.find((t) => /Autosave/.test(t)) ?? ''})`);
     await ctx.close();
   }
@@ -4439,6 +4439,8 @@ async function webkitOffice(browser) {
     const plain = (await plainBouts(page)).map((b) => `loop-${b}-minutes`).find((x) => mm.includes(x)) ?? mm[0];
     await page.fill('#' + plain, String(Number(await page.inputValue('#' + plain)) - 3));
     const lengthOnly = await page.textContent('#loop-crowd');
+    const close = await page.locator('#loop-crowd details:not([open]) summary').allTextContents();
+    check(close.length === 1 && /same crowd/.test(close[0]) && /expected crowd/i.test(lengthOnly), 'Like forecasts keep a single short verdict above the figures');
     await page.click('#' + mm[0].replace(/-minutes$/, '-change'));
     await page.click('#' + mm[0].replace(/-minutes$/, '-down'));
     const moved = await page.textContent('#loop-crowd');
@@ -4952,6 +4954,7 @@ async function webkitOffice(browser) {
     await page.click('#load-game');
     await page.waitForSelector('#slot-list');
     const yearOne = await pickSave(page, /Year one done/);
+    const pendingLine = await page.textContent(`#slot-${yearOne} .save-week`);
     const pendingRow = (await page.textContent(`#slot-${yearOne}`)).replace(/\s+/g, ' ');
     const exportId = `export-${yearOne}`;
     const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#' + exportId)]);
@@ -4980,7 +4983,7 @@ async function webkitOffice(browser) {
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const y2 = await page.textContent('.tb-when');
     const s2 = await saved(page);
-    check(reviewHome && /Imported/.test(imported) && /Week 52, 1952\s*1952 review pending/.test(pendingRow) && /Difficulty\s*Veteran level/.test(pendingRow) && /^payoff-year-one-done-.+-week-52\.json$/.test(fileName) && packedSlots >= 2 && /Week\s*1\s*(Dec\.|Jan\.) \d+/.test(y2) && s2.world.week === 52 && s2.lastReviewedYear === 1 && s2.reviews.length === 1 && s2.drafted.picks.length === 14
+    check(reviewHome && /Imported/.test(imported) && /Week 52, 1952 · 1952 review pending$/.test(pendingLine) && /Difficulty\s*Veteran level/.test(pendingRow) && /^payoff-year-one-done-.+-week-52\.json$/.test(fileName) && packedSlots >= 2 && /Week\s*1\s*(Dec\.|Jan\.) \d+/.test(y2) && s2.world.week === 52 && s2.lastReviewedYear === 1 && s2.reviews.length === 1 && s2.drafted.picks.length === 14
       && s2.reports.filter((r) => r.packed === 1).length === 44 && errors.length === 0,
       `the review survives a reload, Save As, export and import; On to the new year from the Feuds leads Home to year 2's week 1 (${fileName}; ${s2.reports.length} weeks kept, 44 packed; away ${JSON.stringify(awayWb)}, home ${reviewHome})`);
     // the save list names the year; a rebuild by replay crosses the year's end and keeps the review read
@@ -5130,7 +5133,7 @@ async function webkitOffice(browser) {
     }
     await talentClose(page);
     await toWeek(page);
-    check(allow === 'Hiring allowance: $0 left, for signings through week 8' && /Charge/.test(free) && /\$5,000/.test(free) && signs[0] > 0 && signs[0] === signs[1] && errors.length === 0,
+    check(allow === 'Hiring allowance: $0 left, for signings through week 8' && /Allowance used/.test(free) && /\$5,000/.test(free) && signs[0] > 0 && signs[0] === signs[1] && errors.length === 0,
       `through week 8 the free agents show their charge against the allowance, and Sign is off when it can't pay (${signs[1]} of ${signs[0]} off)`);
     await page.click('#play-ahead summary');
     await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.find((o) => o.textContent.startsWith('Week 6 ')).value));
@@ -6583,7 +6586,7 @@ async function webkitOffice(browser) {
     await page.click('#load-auto');
     await page.waitForSelector('#confirm-owner', { timeout: 120000 });
     const rebuilt = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); return { state: JSON.stringify({ w: s.world.wrestlers, r: s.world.promotion.roster, cash: s.world.promotion.cash }), fallbacks: s.rebuilt?.fallbacks ?? null, economy: s.world.economy ?? null }; });
-    check(atShown.problem === null && atShown.read && panel.terms.includes(Number(shownPts).toFixed(2)) && /^Payroll: \$[\d,]+ in guarantees this week/.test(receipt0) && /Deals/.test(steps) && / · Contract up this week/.test(panel.title) && /ask, for 52 weeks/.test(panel.terms)
+    check(atShown.problem === null && atShown.read && panel.terms.includes('Weekly guarantee') && panel.terms.includes(Number(shownPts).toFixed(2)) && /^Payroll: \$[\d,]+ in guarantees this week/.test(receipt0) && /Deals/.test(steps) && / · Contract up this week/.test(panel.title) && /ask, for 52 weeks/.test(panel.terms)
       && panel.help && /^Payroll at the ask: (\$[\d,]+ a week (less|more)|no change)/.test(panel.change) && /between \d+% and \d+% of the time/.test(panel.read) && /works this week as advertised/.test(panel.letGo)
       && kept === offer && /Deals ✓/.test(stepsAfter) && ans?.kind === 'counter' && ans.guarantee === offer * 100 && JSON.stringify(after.logged) === JSON.stringify(answered)
       && outcome !== 'wrong' && rebuilt.state === after.state && rebuilt.fallbacks === 0 && rebuilt.economy?.version === 1 && errors.length === 0,
@@ -6641,10 +6644,10 @@ async function webkitOffice(browser) {
     await legacy.page.click('#tab-books');
     const legacyBooks = !!(await legacy.page.$('#books-payroll'));
     await legacy.ctx.close();
-    check(head.includes('Deal') && deals.length >= 8 && worth.length === deals.length && overlap === 0 && /contract runs out the week of \S+ \d+/.test(inbox) && /You'll have to decide that week/.test(inbox)
+    check(head.includes('Weekly guarantee') && head.includes('Points') && head.includes('Ends') && deals.length >= 8 && worth.length === deals.length && overlap === 0 && /contract runs out the week of \S+ \d+/.test(inbox) && /You'll have to decide that week/.test(inbox)
       && fileName !== null && file.title.includes(fileName) && file.back === fileLink.id
       && /Guarantees\$[\d,]+/.test(books) && /Payoffs\$[\d,]+/.test(books) && /Renewals/.test(books)
-      && !legacyHead.includes('Deal') && !legacyBooks && errors.length === 0 && legacy.errors.length === 0,
+      && !legacyHead.includes('Weekly guarantee') && !legacyBooks && errors.length === 0 && legacy.errors.length === 0,
       `pay pressure: the Roster's deals with a worth range, the booker's heads-up in the Inbox, the Books' payroll; none of it on ?legacy (${JSON.stringify({ head, deals: deals.length, worth: worth.length, heads: (inbox.match(/[^.]*contract runs out[^.]*\./g) ?? []).slice(0, 2), fileLink, file: { ...file, title: file.title.slice(0, 60) }, overlap, books, legacyHead, legacyBooks, errors, legacyErrors: legacy.errors })})`);
   }
   // 76. From the choice to the paper (D159, flow pass 1), Road on Veteran: the owner's loop main event is on the paper's
@@ -6944,7 +6947,9 @@ async function webkitOffice(browser) {
     const buttons = marked.length !== 1 ? [] : await page.$$eval('#talent-panel [id^="raise-"]:not([id^="raise-fold-"]):not([id^="raise-undo-"])', (bs) => bs.map((b) => ({ id: b.id.replace(/^raise-/, ''), title: b.title, pressed: b.getAttribute('aria-pressed') })));
     const who = buttons[0]?.id;
     if (who) await page.click(`#short-${who} summary`);
-    const before = who ? await page.$eval(`#short-${who}`, (d) => ({ badge: d.querySelector('summary').textContent, why: d.querySelector('p').textContent, deal: d.parentElement.querySelector('.num').textContent,
+    const guarantee = (id) => page.$eval(`tr[data-id="${id}"]`, tr => tr.cells[tr.closest('table').querySelector('#roster-board-sort-deal').closest('th').cellIndex].textContent);
+    const oldGuarantee = who ? await guarantee(who) : null;
+    const before = who ? await page.$eval(`#short-${who}`, (d) => ({ badge: d.querySelector('summary').textContent, why: d.querySelector('p').textContent,
       fold: d.querySelector('[id^="raise-fold-"]')?.textContent ?? null, cost: d.querySelector('.raise-cost')?.textContent ?? null })) : null;
     // Settled from the mark (2026-12-11): the fold's own Raise, not the row's chip.
     if (who) await page.click(`#raise-fold-${who}`);
@@ -6965,13 +6970,13 @@ async function webkitOffice(browser) {
     await page.click('#talent-tab-roster');
     await contractsView(page); // Version 227: All attributes opens a wrestler in a modal drawer; Contracts has the deal and its mark, with the panel beside the table
     if (who) await talentRow(page, who);
-    const after = who ? { mark: !!(await page.$(`#short-${who}`)), button: !!(await page.$(`#raise-${who}`)), release: !!(await page.$(`#talent-panel #release-${who}`)), deal: await page.$eval(`tr[data-id="${who}"] .deal-cell .num`, (n) => n.textContent) } : null;
+    const after = who ? { mark: !!(await page.$(`#short-${who}`)), button: !!(await page.$(`#raise-${who}`)), release: !!(await page.$(`#talent-panel #release-${who}`)), deal: await guarantee(who) } : null;
     const money = (t) => Number((/\$([\d,]+)/.exec(t ?? '') ?? [])[1]?.replace(/,/g, ''));
     check(buttons.length === 1 && buttons[0].pressed === 'false' && /Re-sign/.test(buttons[0].title) && /^Underpaid/.test(before?.badge ?? '') && !/at the Office to settle/.test(before?.why ?? '')
       && /^Raise to /.test(before?.fold ?? '') && /a week on the payroll, for a year/.test(before?.cost ?? '') && office === 'true'
       && !/raise/i.test(bar0) && pressed === 'true' && /^Raise /.test(bar1)
       && /has a new contract: \$[\d,]+ a week .* up from \$[\d,]+\. That settles/.test(inbox)
-      && earlier === 1 && after && !after.mark && !after.button && after.release && money(after.deal) > money(before.deal),
+      && earlier === 1 && after && !after.mark && !after.button && after.release && money(after.deal) > money(oldGuarantee),
       `Raise re-signs the stale star at his worth, from the mark's fold (buttons ${JSON.stringify(buttons)}; before ${JSON.stringify(before)}; office ${office}; bar "${bar1}"; after ${JSON.stringify(after)}; memo ${/has a new contract[^.]*\./.exec(inbox)?.[0]})`);
     check(errors.length === 0, `no page errors (${errors.join(' | ')})`);
     await ctx.close();
@@ -17103,7 +17108,7 @@ async function webkitOffice(browser) {
     const narrow = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: window.innerWidth }));
     await ctx.close();
     check(/Port Quinlan Wrestling|Wrestling|Athletic|Club/.test(desk.mast) && /Office of the Promoter/.test(desk.mast) && desk.empty.trim() === 'No other mail.' && desk.art
-      && !/arrive here as the weeks run/.test(desk.text) && narrow.sw <= narrow.iw && errors.length === 0,
+      && /Check back after the next show/.test(desk.text) && !/arrive here as the weeks run/.test(desk.text) && narrow.sw <= narrow.iw && errors.length === 0,
       `the Inbox as a desk: the masthead, an empty tray, "No other mail.", no overflow at 360px (${JSON.stringify({ desk: { ...desk, text: desk.text.slice(0, 200) }, narrow, errors })})`);
   }
   // 253. Replies on the letters (audit pass 2): at the first renewal the week button opens the Inbox with the booker's
@@ -20488,8 +20493,8 @@ async function webkitOffice(browser) {
     await R.click('#tab-roster');
     const record = (await saved(page)).rosterHistory;
     const last = await page.$$eval('#roster-profile [data-reading="close"] td', xs => xs.slice(0, 5).map(x => x.textContent));
-    check(record?.months.at(-1)?.week === 416 && last[0] === String(record.months.at(-1).reading.star)
-      && last[4] === String(record.months.at(-1).reading.age), 'The archive keeps the final December roster and ages after reload');
+    check(record?.months.at(-1)?.week === 416 && last[0] === record.months.at(-1).reading.star.toFixed(1)
+      && last[4] === record.months.at(-1).reading.age.toFixed(1), 'The archive keeps the final December roster and ages after reload');
     await R.click('#tab-home');
     await R.waitForSelector('#promotion-close', { timeout: 30000 });
     const [dl] = await Promise.all([page.waitForEvent('download'), R.click('#close-export')]);
@@ -24017,7 +24022,7 @@ async function webkitOffice(browser) {
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Space');
     const both = await read();
-    check(first === '668|57|83|56|38' && both === '656|59|67.5|56|34.5' && await page.evaluate(id => document.activeElement.id === id, b),
+    check(first === '668.0|57.0|83.0|56.0|38.0' && both === '656.0|59.0|67.5|56.0|34.5' && await page.evaluate(id => document.activeElement.id === id, b),
       'The first two picks give the playtest averages and leave focus on Zane (' + first + ', ' + both + ')');
     await page.click('#draft-sort-talk');
     await page.reload();
@@ -24125,7 +24130,7 @@ async function webkitOffice(browser) {
     await playAheadTo(page);
     const g = await saved(page);
     const star = await page.$$eval('#roster-year [data-reading="close"] td', xs => xs[0]?.textContent);
-    check(g.rosterHistory?.months.at(-1)?.week === 52 && String(g.rosterHistory.months.at(-1).reading.star) === star && !!await page.raw.$('#year-review #roster-year [data-reading="change"]') && !errors.length,
+    check(g.rosterHistory?.months.at(-1)?.week === 52 && g.rosterHistory.months.at(-1).reading.star.toFixed(1) === star && !!await page.raw.$('#year-review #roster-year [data-reading="change"]') && !errors.length,
       'The December review compares closing averages with the first Office assessment');
     await ctx.close();
   }
@@ -29345,7 +29350,7 @@ async function webkitOffice(browser) {
       await page.click(`#match-${a}-${b}, #match-${b}-${a}`);
       await page.click('#step-winner .step-opt');
       const last = await page.locator('#step-finish .last-meeting').allTextContents();
-      check(/Moose Malloy won dirty/.test(last.join()) && /dirty win or DQ/.test(last.join()), difficulty + ' shows the winner and the same escape beside Finish ' + last);
+      check(/Last week · Moose Malloy won dirty on all five nights/.test(last.join()) && /dirty win or DQ/.test(last.join()), difficulty + ' shows the winner and the same escape beside Finish ' + last);
       await open(first.world, [prior], 'dq');
       await lineup(page);
       await r.click('#tab-card');
@@ -30800,6 +30805,445 @@ async function webkitOffice(browser) {
     check(focus === 'tables-compact' && await page.isVisible('#text-large[aria-pressed=true]') &&
       await page.isVisible('#tables-compact[aria-pressed=true]') && /until you reload/.test(await page.textContent('#settings [role=status]')) &&
       !errors.length, 'A full store keeps focus, text size and table spacing until reload');
+    await ctx.close();
+  }
+
+  // 1110. Three ways back to the work, by touch and keyboard. The week saved is the one on the list.
+  for (const [width, level] of [[320, 'easy'], [390, 'standard'], [430, 'hard']]) {
+    const { ctx, page, errors } = await fresh(browser, null, { touch: true });
+    const raw = page.raw;
+    await page.click('#new-game');
+    await page.click('#scenario-road-to-december');
+    await page.click('label[for="difficulty-' + level + '"]');
+    await page.click('#advanced summary');
+    await page.fill('#seed', '24');
+    await page.click('#start-scenario, #start-promotion');
+    await page.waitForSelector('#confirm-owner');
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const initial = await saved(page);
+    const options = await priceListOf(page, '#price');
+    const amount = options.find(x => +x !== initial.world.promotion.ticketPrice);
+    await pickPrice(page, '#price', amount);
+    await page.click('#confirm-owner');
+    await lineup(page);
+    await page.setViewportSize({ width, height: 740 });
+    await raw.click('#tab-card');
+    const ids = await boutIds(page, 'loop');
+    const key = '#loop-' + ids.at(-1) + '-minutes';
+    const minutes = Number(await page.inputValue(key));
+    await page.fill(key, String(minutes > 5 ? minutes - 1 : minutes + 1));
+    await page.keyboard.press('Tab');
+    await raw.click('#tab-home');
+    const before = await saved(page);
+    const pending = s => JSON.stringify([s.answers, s.draft?.value, s.called, s.plans]);
+    const problems = [...errors];
+    if (!(await raw.$('#week-list:not([open])'))) problems.push('missing closed list');
+    else {
+      const lines = await page.$$eval('#week-list button', xs => xs.map(x => x.textContent));
+      if (!lines.some(x => x.includes(priceText(amount))) || /star power|estimate|forecast|rating|worth|potential|heat [0-9]|%/i.test(lines.join(' '))) problems.push(lines);
+      const paths = ['office', 'bout', 'bout'];
+      for (const keyboard of [false, true]) {
+        for (const [i, path] of paths.entries()) {
+          const visit = async sel => {
+            if (keyboard) { await page.locator(sel).focus(); await page.keyboard.press('Enter'); }
+            else await page.locator(sel).tap({ timeout: 4500 });
+          };
+          await visit('#week-list-summary');
+          const links = await page.$$eval('#week-list button', xs => xs.map(x => [x.dataset.source, '#' + x.id]));
+          const link = links.filter(([k]) => k === path)[i === 2 ? 1 : 0]?.[1];
+          if (!link) { problems.push(links); await visit('#week-list-summary'); continue; }
+          const fit = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth &&
+            [...document.querySelectorAll('#week-list button, #week-list summary')].every(el => el.offsetHeight >= 44 && el.scrollWidth <= el.clientWidth + 1));
+          if (!fit) problems.push('fit ' + width);
+          await visit(link);
+          if (!(await raw.$(path === 'office' ? '#office-answered' : '#view-card .bout-row[aria-expanded="true"]'))) problems.push('open ' + link);
+          await visit('#tab-home');
+          if (pending(await saved(page)) !== pending(before)) problems.push('lost work');
+        }
+      }
+      await raw.click('[data-week-button]');
+      await raw.waitForSelector('#results-continue, #refusal-card, #run-week', { timeout: 10000 });
+      if (await raw.$('#refusal-card')) await page.click('button[id^="refusal-"].suggested');
+      if (await raw.$('#run-week')) await page.click('#run-week');
+      await raw.waitForSelector('#results-continue', { timeout: 10000 });
+      const after = await saved(page), log = after.log.at(-1);
+      if (log.answers.owner.ticketPrice !== +amount || JSON.stringify(log.answers.cards.loop.matches) !== JSON.stringify(before.draft.value.loop.matches) ||
+          pricesOf(after, log.week).loop.some(x => x !== +amount)) problems.push('saved week');
+    }
+    check(!problems.length && !errors.length, '1110 ' + level + ' at ' + width + ' shows the booked week and keeps edits on each return ' + JSON.stringify([problems, errors]));
+    await ctx.close();
+  }
+
+  // 1111. Put the rare decisions into the same week. Read the list on both sides of Review changes,
+  // then compare with the actual saved log and the new contracts, gate and station after Run.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 24);
+    await page.waitForSelector('#confirm-owner');
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    await lineup(page);
+    const g = await saved(page), w = g.world, cards = g.draft.value;
+    const station = { name: 'Channel 6', callSign: 'WHCV', reach: { 'T-A': 1, 'T-B': 0.55, 'T-C': 0.3 } };
+    w.tvMarket = { station, production: 60000, pilotFee: 40000, fee: 90000, next: 12 };
+    w.tv = { ...w.tvMarket, offered: 40, from: 42, review: 48, decide: 54, until: 67, status: 'offered',
+      rolling: true, episodes: [], reviews: [], recognition: {} };
+    w.townRules = 'tastes-v1';
+    w.promotion.winOver = { town: 'T-B', keep: ['C0009'] };
+    w.wrestlers.C0004.deal.endsWeek = 40;
+    g.answers = { owner: { ticketPrice: 125, hire: 'C0027', release: 'C0020', television: 'accept', eventBudget: null },
+      renewals: { ['renewal:' + w.wrestlers.C0004.deal.key]: { kind: 'accept' } } };
+    g.feudDesk = { week: 40, declare: [{ a: 'C0008', b: 'C0016' }], drop: [{ a: 'C0004', b: 'C0007' }] };
+    g.plans = [{ id: 'pin', kind: 'protect', who: ['C0009'], until: 43, made: 40 }];
+    cards.feuds = { declare: [{ ...g.feudDesk.declare[0], by: 'owner' }], drop: [{ ...g.feudDesk.drop[0], by: 'owner' }] };
+    cards.loop.matches[0].minutes = 9;
+    cards.loop.segments[0].tone = 'heat';
+    await saveTradeState(page, g);
+    await continueRun(page);
+    const raw = page.raw, lines = () => page.locator('#week-list button').allTextContents();
+    const draft = await lines(), problems = [];
+    for (const part of ['$1.50 → $1.25', 'Sign Mad Dog Bruno · 52 weeks · $15 a week', 'Release Wild Man Wade · $15 a week',
+      'Renew Pete Mullins · $37 a week', 'Accept Channel 6', 'Win over · nobody → Millbrook', 'The Grim Spectre',
+      'Start feud · "Honest" Cliff Yates and Jim Crane', 'End feud · Pete Mullins and "Iron" Otis Farrell', '9 min', 'Promo · Duke Decker', 'boos']) {
+      if (!draft.some(x => x.includes(part))) problems.push(part);
+    }
+    await raw.click('#tab-card');
+    await more(page);
+    await page.click('#approve-cards');
+    const ready = await lines();
+    if (JSON.stringify(draft) !== JSON.stringify(ready)) problems.push(ready);
+    await raw.click('#run-week');
+    await raw.waitForSelector('#results-continue', { timeout: 15000 });
+    const after = await saved(page), entry = after.log.at(-1), a = entry.answers, world = after.world;
+    if (a.owner.hire !== 'C0027' || a.owner.release !== 'C0020' || world.promotion.roster.includes('C0020') ||
+        world.wrestlers.C0027.deal?.guarantee !== 1500 || world.wrestlers.C0027.deal.endsWeek !== 92 ||
+        world.wrestlers.C0004.deal.endsWeek !== 92 || world.wrestlers.C0004.deal.guarantee !== 3700 ||
+        world.tv.status !== 'pilot' || entry.winOver.town !== 'T-B' || entry.plans[0].who[0] !== 'C0009' ||
+        a.cards.loop.matches[0].minutes !== 9 || a.cards.loop.segments[0].tone !== 'heat' ||
+        JSON.stringify(a.cards.feuds) !== JSON.stringify(cards.feuds) || pricesOf(after, 40).loop.join() !== '125') problems.push('saved week');
+    check(!errors.length && !problems.length, '1111 Every kind of change agrees with the submitted cards and saved week ' + JSON.stringify({ problems, errors, draft }));
+    await ctx.close();
+  }
+
+  // 1112. Undo removes just the new line, and a staff week has no fold.
+  {
+    const { ctx, page, errors, g, open } = await octoberReview(browser);
+    const rows = () => page.locator('#week-list button').allTextContents();
+    await open(g);
+    const before = await rows();
+    await page.raw.click('#apply-finish');
+    const edited = await rows();
+    await page.raw.click('#undo-finish');
+    const restored = await rows();
+    check(edited.length === before.length + 1 && JSON.stringify(before) === JSON.stringify(restored) && !errors.length,
+      '1112 Undo takes the suggested clean finish off the week list and leaves the rest alone');
+    await ctx.close();
+  }
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 24);
+    await page.waitForSelector('#confirm-owner');
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    await lineup(page);
+    const g = await saved(page);
+    g.answers.owner.ticketPrice = g.world.promotion.ticketPrice;
+    g.answers.owner.eventBudget = null;
+    g.answers.cards = g.draft.value;
+    g.draft = null;
+    delete g.called;
+    g.mine = { week: 40, ids: [] };
+    await saveTradeState(page, g);
+    await continueRun(page);
+    check(!!await page.raw.$('#week-unchanged') && !await page.raw.$('#week-list') && !!await page.raw.$('#run-week') && !errors.length,
+      'A week with no changes has one sentence, no fold and the same Run button');
+    await ctx.close();
+  }
+
+  // 1140. The confirmed save and the place to resume tell the same story before opening a file.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 24);
+    await playOfficeWeek(page);
+    const bar = await page.textContent('#save-state');
+    const fits = async () => {
+      for (const width of [320, 390, 430, 1280]) {
+        await page.setViewportSize({ width, height: 800 });
+        if (!await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)) return false;
+      }
+      return true;
+    };
+    const savedFits = await fits();
+    await page.click('#to-menu');
+    await page.click('#load-game');
+    const first = await page.locator('#pick-auto > :first-child').textContent();
+    const actions = await page.evaluate(() => document.querySelector('#export-auto')?.parentElement?.querySelector('#import-file') != null);
+    const loadFits = await fits();
+    check(/Week 41 saved · at the Office/.test(bar) && /Wrestling.*Road to December.*Week 41.*At the Office/i.test(first)
+      && actions && savedFits && loadFits && !errors.length, 'Week and place in the bar, the same game first on Load and both file actions together ' + JSON.stringify({ bar, first, actions, savedFits, loadFits, errors }));
+    await ctx.close();
+  }
+
+  // 1141. The first visit has a cue. Come back to the opened history and the night that led to the week.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 24);
+    await playOfficeWeek(page);
+    await page.click('#tab-books');
+    const first = (await page.textContent('#books-visits')).includes('1 visit on file');
+    for (let i = 0; i < 3 && !await page.raw.$('.town-toggle'); i++) {
+      await toWeek(page);
+      await playOfficeWeek(page);
+      await page.click('#tab-books');
+    }
+    await page.locator('.town-toggle').first().click();
+    const link = page.locator('tr.history [id^="visit-"]').first();
+    const id = await link.getAttribute('id');
+    const [, week, day] = id.split('-');
+    await link.click();
+    await page.keyboard.press('Escape');
+    await page.raw.waitForSelector('#file-dialog', { state: 'hidden' });
+    await toWeek(page);
+    await page.click('#tab-books');
+    const open = !!await page.raw.$('tr.history #' + id + '[aria-current="date"]');
+    await page.click('#books-week-' + week);
+    const night = !!await page.raw.$('#past-' + week + '-' + day + '[open]');
+    check(first && open && night && !errors.length, 'Books keeps the date and open town after Home, and marks one visit ' + JSON.stringify({ first, open, night, id, errors }));
+    await ctx.close();
+  }
+
+  // 1142. Reach the end of the Roster, open a file, Escape to the sheet and row, then visit Home and return.
+  {
+    const { ctx, page, errors } = await fresh(browser, null, { touch: true });
+    await newRun(page, 24);
+    await page.waitForSelector('#confirm-owner');
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#tab-roster');
+    if (await page.raw.$('#roster-board-more')) await page.click('#roster-board-more');
+    const rows = page.locator('#roster-board .phone-row.pickable');
+    const count = await rows.count(), row = rows.last();
+    const id = await row.getAttribute('id');
+    await row.evaluate(el => el.scrollIntoView({ block: 'center' }));
+    const y = await row.evaluate(el => el.getBoundingClientRect().top);
+    await row.locator('.pr-line').tap();
+    await page.click('#talent-open-file');
+    const hint = await page.textContent('#dialog-close');
+    await page.keyboard.press('Escape');
+    await page.raw.waitForSelector('#talent-open-file:focus');
+    await page.keyboard.press('Escape');
+    await page.raw.waitForSelector('#' + id + ':focus');
+    await toWeek(page);
+    await page.click('#tab-roster');
+    const back = await page.evaluate(() => [document.activeElement.id, document.activeElement.getBoundingClientRect().top]);
+    check(/Esc/.test(hint) && count > 1 && await rows.count() === count && back[0] === id && Math.abs(back[1] - y) <= 2 && !errors.length,
+      'Roster keeps the opened row and position after a tab visit ' + JSON.stringify({ hint, id, y, back, errors }));
+    await ctx.close();
+  }
+
+  // 1143. From a blank card, choose every pair and every decision by key, including an unfinished second bout.
+  for (const [width, height] of [[1280, 800], [640, 360]]) {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width, height });
+    await newRun(page, 24);
+    await page.waitForSelector('#confirm-owner');
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    const press = key => page.keyboard.press(key);
+    const at = selector => page.evaluate(s => document.activeElement.matches(s), selector);
+    const reach = async selector => {
+      for (let i = 0; i < 140; i++) {
+        if (await at(selector)) return;
+        await press(selector === '#finish-clean' ? 'Shift+Tab' : 'Tab');
+      }
+      throw Error('Tab did not reach ' + selector + ' at ' + width + ' from ' + await page.title());
+    };
+    const choose = async selector => { await reach(selector); await press('Enter'); };
+    await choose('#tab-card');
+    if (!await page.raw.$('#loop-card.builder')) await choose('#call-book-all, #book-main, #build-loop');
+    await page.raw.waitForSelector('#loop-card.builder');
+    const size = (await saved(page)).build.loop.slots.length;
+    let ready = true, vacant = true;
+    for (let n = 0; n < size; n++) {
+      if (n) {
+        vacant &&= await at('#book-next');
+        await choose('#book-next');
+      }
+      await choose('[id^="quick-book-"]');
+      if (n === 1) {
+        if (!await page.isVisible('#slot-0-edit')) await choose('#order-toggle');
+        await choose('#slot-0-edit');
+        await press('Control+Enter');
+      }
+      ready &&= await at('#step-winner button');
+      await choose('#step-winner button');
+      await choose('#finish-clean');
+      await reach('#bout-minutes');
+      await press('8');
+      if (await page.raw.$('#feud-call') && !await page.raw.$('#lock-bout:enabled')) await choose('#feud-call button');
+      await press('Control+Enter');
+    }
+    const card = await saved(page);
+    const rows = card.draft.value.loop.matches.filter(m => m.minutes === 8 && m.finish === 'clean' && m.plannedWinner).length;
+    check(size > 1 && !card.build?.loop && rows === size && ready && vacant && !errors.length, 'Booked the whole card by key at ' + width + ' ' + JSON.stringify({ size, rows, ready, vacant, errors }));
+    await ctx.close();
+  }
+
+  // 1130. Active feuds put sorting and filters behind the same button. The list stays usable after either changes.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 320, height: 800 });
+    await newRun(page, 24);
+    await page.waitForSelector('#confirm-owner');
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    await lineup(page);
+    await page.click('#tab-feuds');
+    await page.raw.waitForSelector('#feuds-board');
+    for (const width of [320, 390, 430]) {
+      await page.setViewportSize({ width, height: 800 });
+      const controls = page.locator('#feuds-board-filters');
+      const sort = page.locator('#feuds-board-sort');
+      const rows = page.locator('#feuds-board .phone-row');
+      const hidden = !await sort.isVisible();
+      await controls.click();
+      const grouped = await page.evaluate(() => !!document.querySelector('#feuds-board-filter-panel #feuds-board-sort'));
+      const separate = await rows.evaluateAll(els => els.every(el => {
+        const action = el.querySelector('.pr-acts')?.getBoundingClientRect();
+        return [...el.querySelectorAll('.feud-toggle, .feud-labels .badge')].every(label => {
+          const r = label.getBoundingClientRect();
+          return r.right <= window.innerWidth && (!action || r.right <= action.left || r.bottom <= action.top);
+        });
+      }));
+      const order = () => rows.evaluateAll(els => els.map(el => el.id));
+      await sort.selectOption('weeks');
+      const a = await order();
+      await page.raw.click('#feuds-board-sort-dir');
+      const b = await order();
+      await page.raw.click('#feuds-board-chip-booked');
+      const onCard = await rows.count();
+      await page.raw.click('#feuds-board-filters-clear');
+      await page.keyboard.press('Escape');
+      const focus = await controls.evaluate(b => document.activeElement === b);
+      check(hidden && grouped && separate && a.length > 1 && a.join() !== b.join() && onCard < a.length && await rows.count() === a.length
+        && focus && !await sort.isVisible() && await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth) && !errors.length,
+        'Feuds sort, direction, cards, reset and Escape at ' + width + ' ' + JSON.stringify({ hidden, grouped, separate, a, b, onCard, focus, errors }));
+    }
+    await ctx.close();
+  }
+
+  // 1131. Separate deal figures and align numeric averages, including no change.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await newRun(page, 24);
+    await page.waitForSelector('#confirm-owner');
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#tab-roster');
+    await contractsView(page);
+    const headings = async id => page.locator('#' + id + ' th').allTextContents();
+    const own = (await headings('roster-board')).join('|');
+    const fixed = async () => page.evaluate(() => {
+      const cells = [...document.querySelectorAll('#roster-profile .avg-table:first-of-type > tbody > tr > td')];
+      const numbers = cells.map(x => x.textContent).filter(t => /\d/.test(t));
+      return numbers.length >= 6 && numbers.includes('0.0') && numbers.every(t => /^[+−]?\d+\.\d$/.test(t))
+        && document.documentElement.scrollWidth <= window.innerWidth;
+    });
+    const widths = [];
+    for (const width of [1280, 320, 390, 430]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.waitForTimeout(200);
+      widths.push(await fixed());
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.click('#talent-tab-free');
+    await contractsView(page);
+    const pool = (await headings('free-agents')).join('|');
+    check(['Weekly guarantee', 'Points', 'Ends', 'Last week’s pay', 'Weeks underpaid'].every(h => own.includes(h))
+      && pool.includes('Weekly ask') && pool.includes('Points') && widths.every(Boolean) && !errors.length,
+      'Contracts and roster decimals ' + JSON.stringify({ own, pool, widths, errors }));
+    await ctx.close();
+  }
+
+  // 1132. A whole week and a date both keep the same Back button in reach when scrolled.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 24);
+    await playOfficeWeek(page);
+    await page.click('#tab-books');
+    for (const [width, height] of [[320, 568], [390, 800], [430, 800], [640, 360], [1280, 720]]) {
+      await page.setViewportSize({ width, height });
+      await page.click('#books-week-40');
+      const spot = () => page.evaluate(() => {
+        const b = document.querySelector('#dialog-close'), r = b.getBoundingClientRect();
+        return [r.x, r.y, r.width, r.height, b.textContent.trim()];
+      });
+      const top = await spot();
+      await page.locator('#file-dialog').evaluate(d => { d.scrollTop = d.scrollHeight; });
+      const bottom = await spot();
+      await page.keyboard.press('Escape');
+      await page.raw.waitForSelector('#file-dialog', { state: 'hidden' });
+      await page.raw.waitForSelector('#books-week-40:focus', { timeout: 5000 });
+      check(top[4] === 'Back to the Books' && top[3] >= 44 && Math.abs(top[1] - bottom[1]) <= 1 && top[0] === bottom[0]
+        && await page.evaluate(() => document.activeElement.id === 'books-week-40') && !errors.length,
+        'Night by night at ' + width + ' ' + JSON.stringify({ top, bottom, errors }));
+    }
+    await ctx.close();
+  }
+
+  // 1150. Each street leads to the right hall. The booking details stay on the first screen.
+  {
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
+    await openPortraitGame(page);
+    await page.click('#mast-crest');
+    await page.click('#promo-circuit');
+    const towns = { A: 'port-quinlan', B: 'millbrook', C: 'fairview', D: 'cedar-falls', E: 'lone-pine' };
+    for (const [width, height] of [[320, 568], [390, 844], [430, 932], [720, 900], [1280, 800]]) {
+      await page.setViewportSize({ width, height });
+      const problems = [];
+      for (const [id, street] of Object.entries(towns)) {
+        await page.click('#circuit-T-' + id + '-venue');
+        await page.waitForSelector('#venue-art svg.painted');
+        const result = await page.evaluate(async () => {
+          const card = document.querySelector('#venue-card'), pic = card.querySelector('#venue-street');
+          if (pic) await pic.decode().catch(() => {});
+          await document.fonts.ready;
+          const road = pic?.getBoundingClientRect(), hall = card.querySelector('#venue-art svg').getBoundingClientRect();
+          const fields = ['where', 'capacity', 'nights', 'doors'].map(id => card.querySelector('#venue-' + id));
+          const dialog = card.closest('dialog'), frame = dialog.getBoundingClientRect();
+          const edge = Math.min(window.innerHeight, frame.bottom);
+          return {
+            file: pic?.getAttribute('src'), alt: pic?.alt,
+            above: pic?.naturalWidth > 0 && road.height > 0 && road.top >= -1 && road.bottom <= hall.top + 1,
+            details: fields.every(el => el?.textContent.trim() && el.getBoundingClientRect().bottom <= edge + 1),
+            fits: card.scrollWidth <= card.clientWidth + 1 && dialog.scrollWidth <= dialog.clientWidth + 1 &&
+              frame.left >= -1 && frame.right <= window.innerWidth + 1 && road?.left >= frame.left - 1 && road.right <= frame.right + 1,
+          };
+        });
+        if (!result.file?.includes('streets/' + street + '.') || !result.alt || !result.above || !result.details || !result.fits) problems.push([id, result]);
+        await page.click('#venue-circuit');
+      }
+      check(!problems.length && !errors.length, `All five streets fit above the hall with the booking details in sight at ${width} (${JSON.stringify(problems)}, ${errors})`);
+    }
+    await ctx.close();
+  }
+
+  // 1151. With the street missing the hall still opens at the top, with no broken picture or empty space.
+  {
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
+    let requested = false;
+    await page.route('**/streets/*', route => { requested = true; return route.abort(); });
+    await openPortraitGame(page);
+    await page.click('#mast-crest');
+    await page.click('#promo-circuit');
+    await page.click('#circuit-T-B-venue');
+    await page.waitForSelector('#venue-art svg.painted');
+    await page.waitForSelector('#venue-street', { state: 'detached' });
+    const together = await page.evaluate(() => {
+      const figure = document.querySelector('#venue-art'), hall = figure.querySelector('svg');
+      return Math.abs(figure.getBoundingClientRect().top - hall.getBoundingClientRect().top) <= 1 &&
+        !!document.querySelector('#venue-doors')?.textContent && !figure.querySelector('img');
+    });
+    check(requested && together && !errors.length, 'The Armory and its door time stay in place when the street fails to load');
     await ctx.close();
   }
 
