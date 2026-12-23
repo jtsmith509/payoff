@@ -16,7 +16,7 @@ export interface FeudPage {
   set cardTab(value: 'loop' | 'big');
   set focusAfter(value: string | null);
   set planForm(value: null);
-  set dialogFor(value: { kind: 'plan'; who: string[] } | { kind: 'week'; week: number; night?: string; back: string } | { kind: 'wrestler'; id: string; back: string });
+  set dialogFor(value: { kind: 'plan'; who: string[] } | { kind: 'week'; week: number; night?: string; back: string } | { kind: 'wrestler'; id: string; back: string } | null);
   set dialogFocus(value: string);
   scriptOfPair(a: string, b: string): FeudScript | undefined;
   feudReady(p: Parameters<typeof weeksToward>[0]): boolean;

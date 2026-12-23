@@ -990,7 +990,7 @@ async function playAheadTo(page, label = '', until = '#year-review') {
     const recap = await page.textContent('#recap');
     // The sandbox's station (D174): its offer is answered at the Office; decline it and play on.
     if (/Channel 6's offer (is in the Inbox|needs your answer)/.test(recap)) { await toWeek(page); await takeRenewals(page); await page.click('#tv-decline'); await page.click('#confirm-owner'); continue; }
-    if (!/December's budget is committed|is the new champion|is vacant|cash is down to|your roster is down to/.test(recap)) return;
+    if (!/December's budget is committed|is the new champion|is vacant|covers less than (eight|two) weeks|your roster is down to/.test(recap)) return;
   }
 }
 /** The Version 313 playtest. Start the real week 47 Saturday call with the feud due to end at the Classic. */
@@ -1473,6 +1473,36 @@ function lowContrast(page, selector) {
       return [el.textContent, +((x + .05) / (y + .05)).toFixed(2)];
     }).filter(([, ratio]) => ratio < 4.5);
   }, selector);
+}
+
+/** Play the Version 318 story through its last Saturday. Read a copy with the playtest's closing figures. */
+async function playtestFinal(page, story, level, seed, week, price) {
+  await page.click('#new-game');
+  await page.click('#scenario-' + story);
+  await page.click('#difficulty-' + level);
+  await page.click('#advanced summary');
+  await page.fill('#seed', String(seed));
+  await page.click('#start-scenario');
+  await championPlay1(page);
+  for (let k = 0; k < 10 && (await saved(page)).world.week < week - 1; k++) {
+    await playAheadTo(page, 'Week ' + week + ' ', '#recap');
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+  }
+  await pickPrice(page, '#sat-price', price);
+  await playOfficeWeek(page);
+  const g = await saved(page);
+  if (g.world.week !== week || !g.verdict) throw new Error('Expected the final paper in week ' + week);
+  delete g.resultsDue;
+  return g;
+}
+async function readPlaytestFinal(page, g) {
+  await page.evaluate(s => { localStorage.clear(); localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); }, g);
+  await page.reload();
+  await page.raw.click('#load-game');
+  await page.raw.click('#save-poster button:has-text("Read the final paper")');
+  await page.raw.waitForSelector(g.resultsDue ? '#results-books' : '.verdict');
 }
 
 async function buildLoop(page) {
@@ -5568,7 +5598,7 @@ async function webkitOffice(browser) {
       stop = await page.textContent('#recap');
       // The sandbox's station (D174): decline its offer at the Office and play on.
       if (/Channel 6's offer (is in the Inbox|needs your answer)/.test(stop)) { await page.click('#tv-decline'); await page.click('#confirm-owner'); continue; }
-      if (!/is the new champion|is vacant|cash is down to|your roster is down to/.test(stop)) break;
+      if (!/is the new champion|is vacant|covers less than (eight|two) weeks|your roster is down to/.test(stop)) break;
     }
     const at40 = await page.textContent('.tb-when');
     await playAheadTo(page);
@@ -32758,6 +32788,162 @@ async function webkitOffice(browser) {
       && /Make a star: /.test(books) && !/points? of the interview|\bbase\b|no bout/.test(books) && !errors.length,
       `a broadcast waiting on the owner: ${JSON.stringify({ pick: pick.steps, live: live.steps, done: done.steps, says: live.home.slice(0, 220), books: books.slice(0, 500) })}${errors.length ? ` errors: ${errors[0]}` : ''}`);
   }
+  // 1280. The week 22 Play ahead route in territory 94. The last two houses make money as costs rise.
+  {
+    const { ctx, page, errors } = await fresh(browser, null, { touch: true });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await scratchRun(page, { seed: 94, level: 'standard' });
+    await playAheadTo(page, 'Week 22 ', '#recap');
+    const g = await saved(page);
+    // Set only the starting reserve and recent costs in a copy. The office earns both gains.
+    g.world.promotion.cash = 4200000;
+    for (const w of g.world.history.slice(-4)) w.outflow = 80000;
+    await promotionRun(page, g);
+    await page.click('#play-ahead summary');
+    await page.selectOption('#play-target', '38');
+    await page.click('#play-go');
+    await page.waitForSelector('#recap');
+    const recap = await page.textContent('#recap');
+    const after = await saved(page);
+    const weeks = after.reports.slice(-2);
+    const cash = Math.round(after.world.promotion.cash / 100).toLocaleString('en-US');
+    check(after.world.week === 23 && weeks.every(r => r.cashAfter > r.cashBefore)
+      && recap.includes('Cash $' + cash + ' covers less than eight weeks of recent costs.') && !errors.length,
+      'Play ahead stops at week 24 and explains the cost of another eight weeks after two gains ' + recap);
+    await ctx.close();
+  }
+
+  // 1281. The Channel 6 paper, the Books and the opened week share one loss. Gate so far never splits.
+  {
+    const { ctx, page, errors } = await fresh(browser, null, { touch: true });
+    const g = await playtestFinal(page, 'channel-6', 'hard', 116, 38, 250);
+    // Recreate the half-dollar boundary in the report. Rounded separately, the parts total −$595.
+    const r = g.reports.at(-1);
+    g.resultsDue = 38;
+    r.cashAfter = g.world.promotion.cash = 8303607;
+    r.cashBefore = r.cashAfter + 59550;
+    const last = r.nights.at(-1);
+    last.money.net += 182780 - r.nights.reduce((s, n) => s + n.money.net, 0);
+    last.gate += 46017700 - g.reports.flatMap(x => x.nights).reduce((s, n) => s + n.gate, 0);
+    await page.setViewportSize({ width: 320, height: 568 });
+    await readPlaytestFinal(page, g);
+    const money = id => page.evaluate(id => {
+      const panel = document.getElementById(id).closest('.report');
+      return [panel.querySelector('.section-head b').textContent, panel.querySelector('.week-money').textContent,
+        (panel.textContent.match(/Rounded to the dollar/g) ?? []).length];
+    }, id);
+    const paper = await money('night-week-money');
+    await page.raw.click('#results-books');
+    const net = await wordsAt(page, '#fig-last .ledger-value');
+    const row = await page.$eval('#books-week-38', b => b.closest('tr').cells[3].textContent);
+    const fits = [];
+    for (const width of [320, 390, 430, 568, 320]) {
+      await page.setViewportSize({ width, height: width === 568 ? 320 : 568 });
+      fits.push(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth &&
+        document.querySelector('#fig-gate .ledger-value').textContent === '$460,177' &&
+        (window.innerWidth !== 320 || document.querySelector('#fig-gate').offsetTop > document.querySelector('#fig-last').offsetTop) &&
+        [...document.querySelectorAll('#books-summary .ledger-value')].every(el => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          return range.getClientRects().length === 1 && el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= window.innerWidth;
+        })));
+    }
+    check(fits.every(Boolean), 'The whole $460,177 gate fits, including at 320 px after rotation ' + fits);
+    await page.click('#books-week-38');
+    await page.raw.waitForSelector('#past-week-money');
+    const past = await money('past-week-money');
+    check([paper, past].every(([sum, line, notes]) => sum === '−$596' && line.includes('Nights +$1,828')
+      && line.includes('−$2,723 · week −$596.') && notes === 1) && row === net && net === '−$596' && !errors.length,
+      'The paper, the Books and week 38 agree on −$596 and explain the rounded parts once ' + JSON.stringify({ paper, past, row, net, errors }));
+    await ctx.close();
+  }
+  // 1282. At the end of Road to December the verdict replaces the countdown, with Goals still at hand.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const g = await playtestFinal(page, 'road-to-december', 'easy', 105, 51, 175);
+    for (const won of [false, true]) {
+      g.verdict.won = won;
+      g.verdict.goals.find(x => x.id === 'blowoff').met = won;
+      await readPlaytestFinal(page, g);
+      const label = await wordsAt(page, '#goals-open [data-stat="countdown"]');
+      await page.raw.click('#goals-open');
+      await page.raw.waitForSelector('#campaign-goals[open] .goal');
+      check(label === (won ? 'Won' : 'Lost') && !errors.length, 'The last Classic shows the result and still opens Goals ' + label);
+      await page.keyboard.press('Escape');
+    }
+    await ctx.close();
+  }
+
+  // 1283. Territory 1, week 14. A departed pick and a return to the very same card.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 1, level: 'standard' });
+    await playAheadTo(page, 'Week 12 ', '#recap');
+    await toWeek(page);
+    await takeRenewals(page);
+    await page.click('#tv-accept');
+    await page.click('#confirm-owner');
+    await playAheadTo(page, 'Week 14 ', '#recap');
+    await page.reload();
+    await continueRun(page);
+    await takeRenewals(page);
+    await page.waitForSelector('#confirm-owner');
+    const g = await saved(page), w = g.world, crane = 'C0026', sutter = 'C0004';
+    const who = [crane, sutter];
+    g.plans = [{ id: 'promise', kind: 'clean-win', who: [crane], made: 4, until: 17 },
+      { id: 'script-crane', kind: 'end', who, made: 4, until: 17 }];
+    g.scripts = [{ id: 'crane', who, start: 14, end: 17,
+      beats: Object.fromEntries([14, 15, 16, 17].map(week => [week, { winner: crane, finish: 'clean' }])) }];
+    g.tvFlag = { week: 14, pair: who };
+    for (const signed of [false, true]) {
+      if (signed) {
+        // The same-week listing in the playtest. The old release stays on file until the week runs.
+        w.outside.cast = w.outside.cast.filter(x => x.id !== crane);
+        w.talentPool.push({ id: crane, arrivedWeek: 14, listing: { why: 'released', until: 18, yours: { how: 'released', week: 14, signed: 1 } } });
+      }
+      await promotionRun(page, g);
+      await openOffice(page);
+      if (signed) {
+        await page.click('#open-talent');
+        await page.raw.click('#row-sign-' + crane);
+        await applyRoster(page);
+      }
+      await page.click('#confirm-owner');
+      await page.waitForSelector('#call-lock');
+      const plans = await wordsAt(page, '#plans-strip');
+      if (signed) {
+        await page.click('#winner-' + crane);
+        await page.click('#finish-clean');
+        await page.click('#call-lock');
+      } else await takeCall(page);
+      await page.click('#approve-run');
+      await page.waitForSelector('#broadcast-air');
+      const desk = await wordsAt(page, '#broadcast');
+      const off = 'Bulldog Crane is gone, so the match you marked for Channel 6 is off.';
+      if (!signed) {
+        check(plans.includes('Bulldog Crane was released') && desk.includes(off) && !errors.length,
+          'The call keeps the release warning and the broadcast desk explains why the marked bout is off ' + desk.slice(0, 220));
+        continue;
+      }
+      await page.click('#broadcast-air');
+      await page.waitForSelector('#run-week');
+      await page.click('#run-week');
+      await page.waitForSelector('#plan-ask, #results-continue');
+      const warning = await wordsAt(page, '#plan-ask');
+      if (warning) await page.click('#plan-anyway');
+      await page.waitForSelector('#results-continue');
+      const after = await saved(page);
+      // The separate feud is still one week short. Its true warning survives at both steps.
+      check(plans.includes('Bulldog Crane') && plans.includes('on track') && !plans.includes('was released') && !desk.includes(off) &&
+        warning?.includes('3 of 4 weeks') && !warning.includes('was released') &&
+        after.plans.find(p => p.id === 'promise')?.result?.met && !after.plans.find(p => p.id === 'script-crane')?.result &&
+        after.world.promotion.roster.includes(crane) && !errors.length,
+        'Crane signs back, works the marked bout and keeps the clean-win promise without a release warning ' + JSON.stringify({ plans, warning, errors }));
+    }
+    await ctx.close();
+  }
+
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }
