@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
+  DEFAULT_HOOKS, FIXED_OWNER, careerOpening, createDraftWorld, officeDraft, priceForecast, shareGate, tick, type GateShare, type OwnerView, type SimHooks, type World,
   ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, PAYROLL, cents, dealFor, draftTerms,
   generateDraftPool, tradeTerms, worthOf, type Deal,
 } from '../src/index';
@@ -49,5 +50,78 @@ describe('terms at a share of the gate', () => {
       '1af7fe621d8e9ca7060cd392f4f3f3be758d3d936d4476727d6c8d257c74da99',
       '563b3cfaf210b328395323bea1bb7a3a4672974a53abc8843696c3c435a9136b',
     ]);
+  });
+});
+
+/** Sign at the reference rate first so the nightly tests can hold the roster fixed. */
+function atShare(share: GateShare = 40, seed = 5): World {
+  const pool = generateDraftPool(identity(seed), c);
+  const draft = createDraftWorld(pool, officeDraft(pool, 'booker'), c, { economy, promos: true });
+  const wrestlers = { ...draft.wrestlers };
+  for (const id of draft.promotion!.roster) {
+    const w = wrestlers[id]!;
+    const deal = dealFor(seed, w, draft.characters[id]!, 1, 0, w.deal!.endsWeek, 1, PAYROLL[2], share);
+    wrestlers[id] = { ...w, deal };
+  }
+  return { ...draft, wrestlers, career: { ...careerOpening([]), gateShare: 'share-v1' },
+    promotion: { ...draft.promotion!, gateShare: share } };
+}
+
+describe('the nightly share', () => {
+  const pay = (gate: number, share: GateShare, points: number[]) =>
+    shareGate(cents(gate), share, points.map((p, i) => ({ id: String(i), points: p }))).map(x => x.amount);
+  it('pays a point first, then gives the same remainder to everyone working', () => {
+    const amounts = pay(250_000, 40, [0, 1, 2, 2, 3, 3, 3, 3, 4, 4]);
+    expect(amounts.reduce((a, b) => a + b, 0)).toBe(100_000);
+    expect(amounts[0]).toBe(3_750);
+    expect(amounts[1]).toBe(6_250);
+    expect(pay(100_001, 35, [0, 0, 0])).toEqual([11_666, 11_666, 11_666]);
+  });
+  it('keeps an entirely promised share inside the cap, including cent roundoff', () => {
+    expect(pay(250_000, 40, [12, 8, 15, 5])).toEqual([30_000, 20_000, 37_500, 12_500]);
+    for (let gate = 100_000; gate < 100_100; gate++) {
+      const points = [10.11, 10.14, 10.15, 9.60];
+      const amounts = pay(gate, 40, points);
+      expect(amounts.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(Math.floor(gate * 40 / 100));
+      amounts.forEach((amount, i) => expect(amount).toBeGreaterThanOrEqual(Math.floor(gate * points[i]! / 100)));
+    }
+  });
+  it('pays both a speaker alone and a speaker in a match just once', () => {
+    const world = atShare();
+    let speaker = '', wrestler = '';
+    const step = tick(world, { constants: c, hooks: { ...DEFAULT_HOOKS, ownerDecisions: FIXED_OWNER,
+      rollInjuries: () => [],
+      bookCards(input) {
+        const cards = DEFAULT_HOOKS.bookCards(input), on = cards.loop.matches.flatMap(m => m.wrestlers);
+        wrestler = on[0]!;
+        speaker = world.promotion!.roster.find(id => !on.includes(id))!;
+        const segments = [speaker, wrestler].map((wrestlerId, i) => ({ id: 'p' + i, wrestlerId, focus: 'self' as const, tone: 'over' as const }));
+        const matches = cards.loop.matches.map(m => ({ ...m, minutes: Math.min(m.minutes, 10) }));
+        return { ...cards, loop: { ...cards.loop, matches, segments } };
+      } } });
+    for (const night of step.summary.nights) {
+      const paid = step.ledger.filter(e => e.day === night.day && e.account === 'payoff');
+      for (const id of [speaker, wrestler]) expect(paid.filter(e => e.party === id)).toHaveLength(1);
+      expect(night.gate * 0.4 - night.payoffPool).toBeLessThan(paid.length);
+    }
+  });
+  it('settles twelve weeks to the cent per worker and forecasts with the new share', () => {
+    let world = atShare(50), view!: OwnerView;
+    const hooks: SimHooks = { ...DEFAULT_HOOKS, ownerDecisions(input) { view = input.view; return FIXED_OWNER(input); } };
+    for (let week = 0; week < 12; week++) {
+      const step = tick(world, { constants: c, hooks });
+      expect(view).toMatchObject({ gateShare: 50, payoffPct: 0.5, pointLimit: 50 });
+      for (const night of step.summary.nights) {
+        const pay = step.ledger.filter(e => e.account === 'payoff' && e.day === night.day);
+        expect(pay.reduce((s, e) => s - e.amount, 0)).toBe(night.payoffPool);
+        expect(night.gate / 2 - night.payoffPool).toBeGreaterThanOrEqual(0);
+        expect(night.gate / 2 - night.payoffPool).toBeLessThan(pay.length);
+      }
+      world = step.world;
+    }
+    const predicted = priceForecast(view, view.ticketPrice, c)!;
+    const more = priceForecast({ ...view, gateShare: 60, payoffPct: 0.6 }, view.ticketPrice, c)!;
+    expect(more.gate).toEqual(predicted.gate);
+    expect(more.take.mid).toBeLessThan(predicted.take.mid);
   });
 });

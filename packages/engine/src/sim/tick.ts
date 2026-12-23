@@ -6,7 +6,7 @@ import { assertFinite, clamp } from '../core/numeric';
 import { RngStream, openStreams, seedKeyedStream, seedIndexedStream, snapshotStreams } from '../core/rng';
 import { committedPoints, offerablePoints, counterDraw, counterChance, counterGap, counterPoints, counterProblem, dealFor, isShort, judgedWorth, jumpedForMoney, jumpOffice, marketOf, moodOf, nextSigning, payrollOf, shortfall, underpayPull, worthOf, type RenewalAnswer } from '../econ/payroll';
 import { RAISE_CLEAR_WEEKS, nextSaturdayHouses, renewalPolicy, renewalRoom, seedSaturdayHouses } from '../ai/owner';
-import { showRevenue, payoffDialForArchetype, payoffPool, splitPayoffs, gatePayoff, type PayoffRecipient, rent, hallFee, travel, production, retainer, staffSalaries, promotionSpend, overhead, isValidPrice, payoffPct as payoffPctOf } from '../econ/settlement';
+import { showRevenue, payoffDialForArchetype, payoffPool, splitPayoffs, gatePayoff, shareGate, type PayoffRecipient, rent, hallFee, travel, production, retainer, staffSalaries, promotionSpend, overhead, isValidPrice, payoffPct as payoffPctOf } from '../econ/settlement';
 import { MEETINGS_KEPT, divisionOf } from '../model/types';
 import type { AllocationShare, Card, Division, SegmentBooking, EventBudget, FinishType, MatchBooking, MatchOutcome, Character, PastProspect, PhaseChoices, PoolEntry, Promotion, Relationship, ShowRecord, Town, WeekCards, Weekday, WeekRecord, WrestlerState, WrestlerStatus, YearRecord, YearToDate } from '../model/types';
 import { affinityMatchDelta, coopPrivate, heatValue, heatWeek, pairKey, affinityDrift, type PairWeek, type PairWeekMatch } from '../rel/relationships';
@@ -312,7 +312,9 @@ export function tick(world: World, ctx: TickContext): TickResult {
     else { x.status = 'active'; delete x.awayWeeksLeft; x.returnedWeek = cal.week; emit('returned', null, [id], {}); }
   }
   // Personal deals (D156, D157). Economy 2 commits points against the gate instead of weighting a pool.
-  const pointLimit = world.economy?.version === 2 ? c.CONTRACT_POINT_CAP : undefined;
+  const gateShare = world.career?.gateShare === 'share-v1' ? promo0.gateShare : undefined;
+  if (world.career?.gateShare && (gateShare === undefined || world.economy?.version !== 2)) throw new Error('Missing gate share or direct contracts');
+  const pointLimit = world.economy?.version === 2 ? gateShare ?? c.CONTRACT_POINT_CAP : undefined;
   const payroll = world.economy ? payrollOf(world.economy, c) : null;
   const market = payroll ? marketOf(world, payroll) : 1;
   if (payroll) for (const id of roster) if (!w(id).deal && !w(id).attraction?.deal) throw new Error(`tick: ${id} is on a personal-deal roster without a deal`);
@@ -544,7 +546,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
   let allowance = allowance0;
   const ownerView: OwnerView = Object.freeze({
     calendar: cal, cash: promo0.cash, ticketPrice: promo0.ticketPrice, archetype: promo0.staff.owner.archetype, owner: promo0.staff.owner.grades,
-    payoffPct: payoffPctOf(payoffDialForArchetype(promo0.staff.owner.archetype), c),
+    payoffPct: gateShare !== undefined ? gateShare / 100 : payoffPctOf(payoffDialForArchetype(promo0.staff.owner.archetype), c),
+    ...(gateShare !== undefined ? { gateShare } : {}),
     ...(pointLimit !== undefined ? { pointLimit } : {}),
     roster: Object.freeze(roster.map(ownerEntry)),
     ...(marketView ? { market: marketView } : {}),
@@ -1614,7 +1617,9 @@ export function tick(world: World, ctx: TickContext): TickResult {
     const rev = showRevenue({ attendance, ticketPrice: price }, c);
     post('gate', rev.gate, night.day, town.id);
     post('concessions', rev.concessions, night.day, town.id);
-    const payments = pointLimit === undefined
+    const payments = gateShare !== undefined
+      ? shareGate(rev.gate, gateShare, recipients.sort((a, b) => byId(a.id, b.id)).map(r => ({ id: r.id, points: r.points! })))
+      : pointLimit === undefined
       ? splitPayoffs(payoffPool(rev.gate, payoffDial, c, promo0.staff.owner.grades.negotiation), recipients)
       : recipients.sort((a, b) => byId(a.id, b.id)).map((r) => ({ id: r.id, amount: gatePayoff(rev.gate, r.points!) }));
     const pool = cents(payments.reduce((sum, p) => sum + p.amount, 0));

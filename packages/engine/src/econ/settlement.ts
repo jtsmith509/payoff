@@ -1,3 +1,4 @@
+import type { GateShare } from './share';
 import type { Constants } from '@payoff/constants';
 import { defineEntry } from '../registry/types';
 import { cents, splitLargestRemainder, toCents, type Cents } from '../core/money';
@@ -106,6 +107,25 @@ export const payoffPoolEntry = defineEntry<{ gate: Cents; dial: DialLevel; negot
 export function gatePayoff(gate: Cents, points: number): Cents {
   const share = BigInt(Math.round(points * 100));
   return cents(Number((BigInt(gate) * share + 5_000n) / 10_000n));
+}
+
+export interface ShareRecipient { readonly id: string; readonly points: number }
+
+/** Pay each worker's points first. The even split leaves fewer odd cents than workers. */
+export function shareGate(gate: Cents, share: GateShare, worked: readonly ShareRecipient[]): readonly { readonly id: string; readonly amount: Cents }[] {
+  if (!worked.length) return [];
+  const budget = Number(BigInt(gate) * BigInt(share) / 100n);
+  const promised = worked.map(r => gatePayoff(gate, r.points));
+  const left = budget - promised.reduce((a, b) => a + b, 0);
+  if (left < 0) {
+    // A full card can round up past the cap. Undo only upward roundings, smallest fraction first.
+    const fractions = worked.map(({ points }, i) => ({ i, part: gate % 10_000 * Math.round(points * 100) % 10_000 }))
+      .filter(x => x.part >= 5_000).sort((a, b) => a.part - b.part);
+    if (fractions.length < -left) throw new Error('Promised points exceed the gate share');
+    for (const { i } of fractions.slice(0, -left)) promised[i] = cents(promised[i]! - 1);
+  }
+  const extra = Math.floor(Math.max(0, left) / worked.length);
+  return worked.map(({ id }, i) => ({ id, amount: cents(promised[i]! + extra) }));
 }
 
 /** One appearance in the night's split. `points`, set in an economy-1 world (D156), replaces the Star Power term. */

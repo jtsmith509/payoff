@@ -67,7 +67,7 @@ export function priceForecast(view: OwnerView, price: Cents, c: Constants, sched
   const skill = clamp(view.owner.financialMgmt, 0, 100) / 100;
   // The payoff pool's share of the gate, as the books show it (it carries the owner's negotiation and the cap).
   const read = weeks.flatMap((wk) => wk.shows).filter((s) => s.gate > 0);
-  const payoffShare = read.length ? read.reduce((a, s) => a + s.payoffPool, 0) / read.reduce((a, s) => a + s.gate, 0) : view.payoffPct;
+  const payoffShare = view.gateShare !== undefined ? view.payoffPct : read.length ? read.reduce((a, s) => a + s.payoffPool, 0) / read.reduce((a, s) => a + s.gate, 0) : view.payoffPct;
   const pfNew = priceFactor(price, c);
   const towns: TownPriceForecast[] = [];
   let sigmaSum = 0;

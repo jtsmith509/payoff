@@ -4,6 +4,7 @@
  * ledger and the worked week require. Character core traits, relationships,
  * estimates and AI views are added in steps 3, 4 and 8.
  */
+import type { GateShare } from '../econ/share';
 import type { NightResult } from '../match/night';
 import type { CrowdState } from '../sim/crowd';
 import type { MoveCall, SignatureMove } from '../sim/moves';
@@ -262,6 +263,7 @@ export type FeatureStyle = 'ring' | 'feud' | 'attraction' | 'balanced';
 export type RosterStyle = 'veteran' | 'mixed' | 'develop';
 
 export interface Promotion {
+  readonly gateShare?: GateShare;
   readonly id: string;
   readonly name: string;
   readonly staff: StaffSet;

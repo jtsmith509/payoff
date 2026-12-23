@@ -1,3 +1,4 @@
+import type { GateShare } from '../econ/share';
 import { leaningView, type Leaning } from './leaning';
 import type { TownTaste } from '../rel/tastes';
 import { promoLifts } from '../rel/promos';
@@ -225,6 +226,7 @@ export interface OwnerView {
   readonly archetype: OwnerArchetype;
   readonly owner: OwnerGrades;
   readonly payoffPct: number;
+  readonly gateShare?: GateShare;
   /** Economy 2 limits points on all contracts, including the bench. */
   readonly pointLimit?: number;
   readonly roster: readonly OwnerRosterEntry[];
