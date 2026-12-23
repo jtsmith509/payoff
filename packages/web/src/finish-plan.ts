@@ -5,6 +5,7 @@ import { withPose, type Pose } from './ringside-poses';
  * follow the art's composite method: base, react, then each figure whole in `order` (the referee as ink only; a
  * wrestler as ink, skin, trunks, head, over, over-skin, over-trunks), ropes, and the cage last.
  */
+import type { FlashHead, FlashIndex } from './flash-index';
 import type { House, MomentKind, RingMoment } from './moment';
 
 export interface Rect { x: number; y: number; w: number; h: number }
@@ -20,7 +21,9 @@ export interface Painting {
   id: string; hit: number; order: ('a' | 'b' | 'ref')[]; base: Layer; thin?: Layer; react: Layer; ropes: Layer; cage?: Layer;
   ref: Layer; figures: { a: Partial<Record<Build, FigureBuild>>; b: Partial<Record<Build, FigureBuild>> };
 }
-export interface Head { file: string; src: Rect; chin: [number, number]; crown: [number, number]; skin: string; mask?: string }
+export interface Head { file: string; src: Rect; chin: [number, number]; crown: [number, number]; skin: string; mask?: string; side?: 'a' | 'b' }
+/** Each side has its own drawing. Keep the portrait's skin and mask swatches on either side. */
+export const inkHead = (head: Head, ink: FlashHead, side: 'a' | 'b'): Head => ({ ...head, ...ink, src: ink.src[side], side });
 export interface FinishIndex { version: 1; size: [720, 432]; paintings: Record<string, Painting | { same: string; hit: number }>; heads: Record<string, Head> }
 
 export interface Fighter { id: string; build: Build; head: string /* portrait stem */; trunks: string /* hex */ }
@@ -28,11 +31,15 @@ export interface FinishInput { kind: MomentKind; a: Fighter; b: Fighter; house: 
 export type DrawStep =
   | { op: 'layer'; layer: Layer; fadeAt?: number }
   | { op: 'tint'; layer: Layer; colour: string }
-  | { op: 'head'; head: Head; place: FigureBuild['head'] };
+  | { op: 'head'; head: Head; fallback?: Head; inkRotate?: number; place: FigureBuild['head'] };
 export interface PaintingPlan { id: string; steps: DrawStep[]; pose?: Pose }
 /** What a painting shows, as a string: the reveal key with the two plans' draw steps (fighters, heads, trunks, house, cage), so two bouts that share a reveal key but not a picture never share a cache entry. */
 export const drawnKey = (key: string, plans: readonly PaintingPlan[]): string => `${key}|${JSON.stringify(plans.map((p) => [p.id, p.steps, p.pose]))}`;
-export type FinishPlan = { ok: true; files: string[]; moment: PaintingPlan; result: PaintingPlan } | { ok: false; reason: string };
+export interface FinishFiles {
+  files: string[];
+  strips: { file: string; fallback: string }[];
+}
+export type FinishPlan = FinishFiles & { ok: true; moment: PaintingPlan; result: PaintingPlan } | { ok: false; reason: string };
 
 const WOMEN: readonly Build[] = ['lean', 'strong'];
 export const isWomen = (b: Build) => WOMEN.includes(b);
@@ -48,7 +55,22 @@ const resolve = (index: FinishIndex, id: string): Resolved | null => {
   return { painting: p, hit: p.hit };
 };
 
-interface Dressed { fighter: Fighter; head: Head; trunks: string }
+interface Dressed { fighter: Fighter; head: Head; trunks: string; strip?: FlashHead }
+
+// The crown already sets the lean. A long inked nape needs less extra turn than a cropped portrait,
+// especially on the two standing figures either side of the referee. Keep the original angles on the mat.
+function inkTurn(id: string, side: 'a' | 'b', build: Build, rotate: number): number {
+  if (id === 'called_off-1') return side === 'b' ? 5 : build === 'giant' ? -6 : -5;
+  if (id === 'called_off-2') return side === 'b' ? 6 : -1;
+  if (side === 'b') return rotate;
+  switch (id) {
+    case 'decisive-1': return build === 'giant' ? -7 : -5;
+    case 'belt-1': return 0;
+    case 'knee-1': return 3;
+    case 'slam-1': return build === 'giant' ? 6 : 9;
+    default: return rotate;
+  }
+}
 
 function paint(r: Resolved, input: FinishInput, who: { a: Dressed; b: Dressed }, fade: boolean): PaintingPlan | string {
   const { painting: p } = r;
@@ -70,7 +92,9 @@ function paint(r: Resolved, input: FinishInput, who: { a: Dressed; b: Dressed },
     steps.push({ op: 'layer', layer: f.ink });
     if (f.skin) { steps.push({ op: 'layer', layer: f.skin }); steps.push({ op: 'tint', layer: f.skin, colour: d.head.skin }); }
     if (f.trunks) { steps.push({ op: 'layer', layer: f.trunks }); steps.push({ op: 'tint', layer: f.trunks, colour: d.trunks }); }
-    steps.push({ op: 'head', head: d.head, place: f.head });
+    steps.push({ op: 'head', place: f.head, ...(d.strip
+      ? { head: inkHead(d.head, d.strip, s), inkRotate: inkTurn(p.id, s, d.fighter.build, f.head.rotate), fallback: d.head }
+      : { head: d.head }) });
     if (f.over) steps.push({ op: 'layer', layer: f.over });
     if (f.overSkin) { steps.push({ op: 'layer', layer: f.overSkin }); steps.push({ op: 'tint', layer: f.overSkin, colour: tone.head.skin }); }
     if (f.overTrunks) { steps.push({ op: 'layer', layer: f.overTrunks }); steps.push({ op: 'tint', layer: f.overTrunks, colour: tone.trunks }); }
@@ -81,13 +105,20 @@ function paint(r: Resolved, input: FinishInput, who: { a: Dressed; b: Dressed },
 }
 
 const filesOf = (steps: DrawStep[], into: Set<string>) => {
-  for (const s of steps) into.add(s.op === 'head' ? s.head.file : s.layer.file);
+  for (const s of steps) {
+    if (s.op !== 'head') into.add(s.layer.file);
+    else if (!s.fallback) into.add(s.head.file);
+  }
 };
 
-export function planFinish(input: FinishInput, index: FinishIndex): FinishPlan {
+export function planFinish(input: FinishInput, index: FinishIndex, ink?: FlashIndex['heads']): FinishPlan {
+  const strips = new Map<string, string>();
   const dress = (f: Fighter): Dressed | string => {
     const head = index.heads[f.head];
-    return head ? { fighter: f, head, trunks: head.mask ?? f.trunks } : `no head for ${f.head}`;
+    if (!head) return `no head for ${f.head}`;
+    const strip = ink?.[f.head];
+    if (strip) strips.set(strip.file, head.file);
+    return { fighter: f, head, trunks: head.mask ?? f.trunks, ...(strip ? { strip } : {}) };
   };
   const a = dress(input.a);
   if (typeof a === 'string') return { ok: false, reason: a };
@@ -106,7 +137,7 @@ export function planFinish(input: FinishInput, index: FinishIndex): FinishPlan {
   }
   const files = new Set<string>();
   for (const p of plans) filesOf(p.steps, files);
-  return { ok: true, files: [...files], moment: plans[0]!, result: plans[1]! };
+  return { ok: true, files: [...files], strips: Array.from(strips, ([file, fallback]) => ({ file, fallback })), moment: plans[0]!, result: plans[1]! };
 }
 
 /** The two fighters of a moment: winner as `a` (called off: the billed first), or null when either has a drawn face. */

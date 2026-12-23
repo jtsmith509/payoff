@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { anyFailed, finishBase, loadImages, loadedImages, prefetch, retryFailed } from '../src/finish-load';
+import { loadFinishImages, readyFinishImages, anyFailed, finishBase, loadImages, loadedImages, prefetch, retryFailed } from '../src/finish-load';
 
 /**
  * A stand-in for the browser's Image: it loads (or errors, for a name with "missing" in it) a tick after `src` is set,
@@ -116,4 +116,27 @@ describe('finish-load', () => {
     expect(FakeImage.made.filter((s) => s.includes('missing.dddddddd'))).toHaveLength(2);
     expect(FakeImage.made.filter((s) => s.includes('keep.cccccccc'))).toHaveLength(1);
   });
+});
+
+it('waits for ink and loads a substitute only for a file that actually failed', async () => {
+  const p = { files: ['base10.webp'], strips: [{ file: 'left10.webp', fallback: 'unused10.webp' },
+    { file: 'missing10.webp', fallback: 'right10.webp' }] };
+  const loading = loadFinishImages(p, 'fin/', 'flash/');
+  expect(readyFinishImages(p, 'fin/', 'flash/')).toBeNull();
+  expect(FakeImage.made).not.toContain('fin/right10.webp');
+  const images = await loading;
+  expect([...images.keys()].sort()).toEqual(['base10.webp', 'left10.webp', 'right10.webp']);
+  expect(FakeImage.made.sort()).toEqual(['fin/base10.webp', 'fin/right10.webp', 'flash/left10.webp', 'flash/missing10.webp']);
+  expect(readyFinishImages(p, 'fin/', 'flash/')).toEqual(images);
+});
+
+it('can play a complete pair independently of strips, but needs the cage and all requested views', async () => {
+  const p = { files: ['waiting.webp'], strips: [{ file: 'later.webp', fallback: 'portrait.webp' }] };
+  const pose = { id: 'raise', steps: [], pose: { scene: 'raise' as const, house: 'hall.webp', layers: ['wrist.webp'],
+    cage: { file: 'wire.webp', at: [0, 0] as [number, number], src: { x: 0, y: 0, w: 5, h: 5 } } } };
+  await loadImages(['hall.webp', 'wrist.webp'], 'ring/');
+  expect(readyFinishImages(p, 'ring/', 'flash/', [pose])).toBeNull();
+  await loadImages(['wire.webp'], 'ring/');
+  expect(readyFinishImages(p, 'ring/', 'flash/', [pose])?.size).toBe(3);
+  expect(readyFinishImages(p, 'ring/', 'flash/', [pose, { id: 'other', steps: [] }])).toBeNull();
 });

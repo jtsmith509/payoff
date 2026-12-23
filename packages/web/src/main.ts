@@ -47,7 +47,7 @@ import { coverLine, draftOpeningPay, openingEconomy, womenWarning } from './scen
 import { buildOf, paintedRef, readPortraitData, type PortraitData } from './portraits';
 import { pictureIn } from './image-load';
 import { portraitBase, portraitLoader, repaintPortraits, withBust } from './portrait-load';
-import { drawnKey, fightersOf, planFinish, readFinishIndex, type Build as PaintedBuild, type Fighter as PaintedFighter, type FinishIndex, type FinishInput, type Layer, type PaintingPlan } from './finish-plan';
+import { drawnKey, fightersOf, planFinish, readFinishIndex, type Build as PaintedBuild, type Fighter as PaintedFighter, type FinishFiles, type FinishIndex, type FinishInput, type Layer, type PaintingPlan } from './finish-plan';
 import { markStrength, type WinTransferInput, type CrowdMark } from '@payoff/engine';
 import { powerForecast, spSigned, SP_NOTE, spHead, spMoved, spNowAfter, spNum, spSides } from './sp-numbers';
 import { flashBase, readFlashIndex, type FlashId, type FlashIndex } from './flash-index';
@@ -61,7 +61,7 @@ import { mountIntro } from './intro-view';
 import { guardedPlay, guardedShow, showDue } from './show-after';
 import { poseFiles } from './ringside-poses';
 import { drawPainting } from './finish-draw';
-import { anyFailed, finishBase, loadedImages, loadImages, prefetch, retryFailed } from './finish-load';
+import { anyFailed, finishBase, loadFinishImages, readyFinishImages, wholeDrawings, loadedImages, loadImages, prefetch, retryFailed } from './finish-load';
 import { NEW_GAME_SCENES, readSceneData } from './scenes';
 import { sceneLoader } from './scene-load';
 import { admissionText, coverNeed, saturdayForecast } from './saturday';
@@ -7282,16 +7282,24 @@ if (/[?&]sheet\b/.test(location.search)) {
         const frame = flashIndex()?.frames.hold;
         if (!frame) return { ok: false, reason: 'no hold on the page' };
         const cage = input.cage ? cageLayer(index) : null;
-        const p = planFlash(frame, input.a, input.b, index.heads, { thin: input.house === 'light', cage });
+        const make = () => planFlash(frame, input.a, input.b, index.heads,
+          { thin: input.house === 'light', cage, ink: flashIndex()?.heads, failed: flashInkFailed });
+        const first = make();
+        if (!first.ok) return first;
+        await Promise.allSettled((first.ink ?? []).map(file => loadImages([file], flashBase(location))));
+        const p = make();
         if (!p.ok) return p;
         view = p.plan;
         images = await loadImages(p.files, flashBase(location));
         for (const [file, img] of await loadImages(cage ? [...p.heads, cage.file] : p.heads, base)) images.set(file, img);
       } else {
-        const p = planFinish(input, index);
+        const p = planFinish(input, index, flashIndex()?.heads);
         if (!p.ok) return p;
         view = p[which];
-        images = await loadImages(p.files, base);
+        // The sheet always waits for the named drawing, even when an ordinary layer loads first.
+        const whole = wholeDrawings([view]);
+        const drawing = whole.length ? await loadImages(whole, base).catch(() => null) : null;
+        images = drawing ?? await loadFinishImages(p, base, flashBase(location));
       }
       await loadImages(poseFiles(view), base).catch(() => {});
       const c = document.createElement('canvas');
@@ -7310,7 +7318,7 @@ const finishNoted = new Set<string>();
 const finishNote = (key: string, reason: string) => { if (!finishNoted.has(key)) { finishNoted.add(key); console.info(`finish: ${reason}`); } };
 /** The last shot's canvases, kept across the page's redraws so each is painted once a visit (drawPainting recolours per call). */
 let finishCanvases: { key: string; resultImages?: Map<string, HTMLImageElement>; moment?: HTMLCanvasElement; react?: HTMLCanvasElement; result?: HTMLCanvasElement } | null = null;
-type FinishReady = { ok: true; files: string[]; moment: PaintingPlan; result: PaintingPlan; fighters: [string, string] };
+type FinishReady = FinishFiles & { ok: true; moment: PaintingPlan; result: PaintingPlan; fighters: [string, string] };
 /** A wrestler as the paintings draw him, by ID: his build, his painted head (null: drawn only in pixels) and his trunks. */
 function fighterLook(id: string): { build: PaintedBuild; head: string | null; trunks: string } {
   const world = game!.world, ch = world.characters[id];
@@ -7331,7 +7339,7 @@ function planFinishOf(m: RingMoment): FinishReady | { ok: false; reason: string 
   // m.winner, m.loser and m.ids only: a substitute's own figure, never the billed name's.
   const f = fightersOf(m, fighterLook);
   if (!f) return { ok: false, reason: 'a wrestler without a painted portrait' };
-  const p = planFinish({ kind: m.kind, a: f.a, b: f.b, house: m.house, cage: m.bout.stip === 'cage' }, index);
+  const p = planFinish({ kind: m.kind, a: f.a, b: f.b, house: m.house, cage: m.bout.stip === 'cage' }, index, flashIndex()?.heads);
   return p.ok ? { ...p, fighters: [f.a.id, f.b.id] } : p;
 }
 /** Pending ink keeps the wide shot out of play. Only a failed strip permits a cut-out. */
@@ -7457,21 +7465,25 @@ function matchShowOf(r: WeekReport): PlayOpts | null {
     return [...p.files, ...p.heads, ...poseFiles(p.plan)];
   });
   load(boutFiles(0));
-  if (fin?.ok) prefetch([...fin.files, ...poseFiles(fin.moment), ...poseFiles(fin.result)], finBase);
+  const requestFinish = (p: FinishFiles, views: PaintingPlan[]) => {
+    prefetch(views.flatMap(poseFiles), finBase);
+    void loadFinishImages(p, finBase, flashDir).catch(() => {});
+  };
+  if (fin?.ok) requestFinish(fin, [fin.moment, fin.result]);
   for (let i = 1; i < plan.bouts.length; i++) load(boutFiles(i));
   // A clean win below the featured bout needs a signal too. Use the existing raised-hand
   // picture on the decision beat, with no extra time or effect on the featured reveal.
-  const decisions = new Map<number, { files: string[]; result: PaintingPlan }>();
+  const decisions = new Map<number, FinishFiles & { result: PaintingPlan }>();
   for (const bt of plan.bouts) {
     if (bt.finish || !bt.captionAtBell || !bt.caption) continue;
     const line = big.matches[bt.index]!, winner = line.winnerId;
     if (!winner || !bt.ids.includes(winner)) continue;
     const a = fighter(winner), b = fighter(bt.ids[0] === winner ? bt.ids[1] : bt.ids[0]);
     if (!a || !b) continue;
-    const p = planFinish({ kind: 'decisive', a, b, house: state, cage: line.stip === 'cage' }, finIdx);
+    const p = planFinish({ kind: 'decisive', a, b, house: state, cage: line.stip === 'cage' }, finIdx, flashes.heads);
     if (!p.ok) continue;
     decisions.set(bt.index, p);
-    prefetch([...p.files, ...poseFiles(p.result)], finBase);
+    requestFinish(p, [p.result]);
   }
   const ringKey = fin?.ok && m ? ringRevealKey(m) : null;
   return {
@@ -7482,13 +7494,13 @@ function matchShowOf(r: WeekReport): PlayOpts | null {
     decision: (ctx, index, later) => {
       const p = decisions.get(index);
       if (!p) return false;
-      const images = loadedImages(p.files, finBase);
+      const images = readyFinishImages(p, finBase, flashDir, [p.result]);
       if (!images) return false;
       drawPainting(ctx, p.result, withPoseImages(p.result, images, finBase), { react: 1, later });
       return true;
     },
     finish: fin?.ok ? (ctx, which, later) => {
-      const images = loadedImages(fin.files, finBase);
+      const images = readyFinishImages(fin, finBase, flashDir, [fin[which]]);
       if (!images) return false;
       const view = fin[which];
       const ready = withPoseImages(view, images, finBase);
@@ -7582,8 +7594,9 @@ function finishFrame(fig: HTMLElement, m: RingMoment, key: string, plan: FinishR
     fallBack(reason);
     frame.replaceWith(pixel(seen));
   };
-  prefetch([...poseFiles(plan.result), ...(play ? poseFiles(plan.moment) : [])], base);
-  const ready = loadedImages(plan.files, base);
+  const views = play ? [plan.moment, plan.result] : [plan.result];
+  prefetch(views.flatMap(poseFiles), base);
+  const ready = (!play && kept.resultImages) || readyFinishImages(plan, base, flashBase(location), views);
   if (ready) {
     // Not in the page yet: a painting that can't be drawn hands back the pixel shot in its place.
     if (!draw(ready)) return pixel(false);
@@ -7591,7 +7604,7 @@ function finishFrame(fig: HTMLElement, m: RingMoment, key: string, plan: FinishR
   } else {
     fig.dataset.art = 'waiting';
     // A frame the player has left (the page redrawn without it) does nothing: no paint, no pixel for the visit.
-    loadImages(plan.files, base).then((images) => {
+    loadFinishImages(plan, base, flashBase(location), views).then((images) => {
       if (!frame.isConnected) return;
       if (draw(images)) { painted(); pictureIn(frame); }
       else frame.replaceWith(pixel(seen));
@@ -7614,6 +7627,8 @@ function prefetchHeads(ids: readonly (string | undefined)[] | undefined): void {
   if (!index || !game || !ids) return;
   const files = ids.flatMap((id) => {
     const k = id ? paintedRef(game!.world, id, portraitsOnPage())?.key : undefined;
+    const ink = k ? flashIndex()?.heads?.[k] : undefined;
+    if (ink) { prefetch([ink.file], flashBase(location)); return []; }
     const head = k ? index.heads[k] : undefined;
     return head ? [head.file] : [];
   });

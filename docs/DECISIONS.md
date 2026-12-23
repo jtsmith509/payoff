@@ -5988,6 +5988,12 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 - *Size.* With the draft file (I409), the page goes from 2,894,464 to 2,897,765 bytes, the hosted page from 2,897,359 to 2,900,660. Loop Home starts the car (6,560 bytes) and beam (5,710) alongside the road, 12,270 extra bytes on a fresh visit to that screen. December already uses the 70,588-byte winter base in place of the ordinary road (I405). No extra art loads on the title screen.
 - *Checks.* `portrait-load`, `scene-load`, `flash-plan`, `show-play` and `finish-load` cover waiting, failure, reuse and the opening deadline. Browser checks 720–739 hold files across play and repeat visits, inspect the frames, follow the live canvas and check both Motion settings. Checks 73, 171, 188, 431–433, 502, 504–505, 540–541, 543–544 and 560 now distinguish waiting, optional movement and confirmed failure.
 
+**I417 (2026-12-23). Inked faces in every finish (Version 284).** BACKLOG 110 and 126, D238, I402 and I403. Page only. No change to match results, saves or art files.
+
+- *Casting.* The show, including an earlier bout's raised hand, the results and the review sheet use the two views of each of the 95 inked heads. A looks right and B looks left. The crown already sets the lean. Ease the extra turn on six pictures, especially both called-off views. Fade light at the back of the neck into the skin swatch in the finishes and the six wide flashes.
+- *Waiting.* A complete named drawing can play without the strips. Otherwise wait for both heads, fetching a portrait cut-out only for a strip that failed. The show passes over a beat still loading. Results remain playable and draw once when ready. Keep the choice made at the bell.
+- *Checks.* Finish plan, loading and pixel tests, browser 840–844 and the [twelve comparisons at both sizes](../design/finish-heads/README.md). The self-contained page is 2,921,971 bytes.
+
 **I416 (2026-12-23). Deal the program and let a different town lead the Courier (Version 283).** BACKLOG 127 and 129. Page and profile wording only.
 
 - *The files.* Give each list's least used line to the next name, with a seeded draw for ties. Deal to the booker's opening picks first and then the rest of the pool, independent of the player's checkboxes. One habit per style. Leave the common closing sentence out. The 17 written lives stay intact.

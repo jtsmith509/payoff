@@ -502,23 +502,35 @@ const flatRoster = page => page.$$eval(rosterPortraits, faces => faces.length >=
 
 /** Follow the actual crop into the recolouring canvas, then the transformed face onto the picture. */
 function watchFlashHeads() {
-  const source = new WeakMap();
+  const source = new WeakMap(), finish = new WeakSet();
   window.__faces = [];
   for (const type of [window.OffscreenCanvasRenderingContext2D, window.CanvasRenderingContext2D]) {
     if (!type) continue;
     const draw = type.prototype.drawImage;
     type.prototype.drawImage = function (img, ...args) {
       const result = draw.call(this, img, ...args);
+      if (img.src?.includes('/finishes/') && /\/(belt|called_off|decisive|knee|slam|stoppage|tap)-/.test(img.src)) finish.add(this.canvas);
+      if (img.src?.includes('/flashes/') && !img.src.includes('/ink-')) finish.delete(this.canvas);
       const file = img.src?.match(/\/(flashes\/ink|finishes\/head)-(.+)\.[0-9a-f]{8}\.webp$/);
       if (file) source.set(this.canvas, { ink: file[1] === 'flashes/ink', key: file[2], x: args[0], w: args[2] });
       const face = source.get(img);
       if (face && this.canvas.width === 720 && this.canvas.height === 432) {
         const { a, b, c, d } = this.getTransform();
-        window.__faces.push({ ...face, det: a * d - b * c, live: this.canvas.id === 'ms-canvas' });
+        window.__faces.push({ ...face, det: a * d - b * c, live: this.canvas.id === 'ms-canvas',
+          finish: finish.has(this.canvas), result: this.canvas.classList?.contains('fp-result') });
       }
       return result;
     };
   }
+}
+
+async function finishFaces(page, kind, a, b, view = 'moment') {
+  return page.evaluate(async ([input, which]) => {
+    window.__faces = [];
+    const picture = await window.__finishSheet.render(input, which);
+    if (!picture.ok || picture.url.length < 10000) throw new Error('No finish picture');
+    return window.__faces;
+  }, [{ kind, a, b, house: 'strong', cage: false }, view]);
 }
 
 const flashCast = (head, build) => ({ head, build, id: head, trunks: '#1f3a6b' });
@@ -27844,6 +27856,52 @@ async function roadSaturday(page) {
     check(mixed && !errors.length, 'Saturday keeps the Condor’s painted mask beside the opponent in ink when the strip is blocked');
     await ctx.close();
   }
+  // 840. See a finish in the show and the identical inked result in the paper.
+  {
+    const { ctx, page, errors } = await toShowRun(browser, { muted: true, beforeFinish: p => p.evaluate(watchFlashHeads) });
+    await showUp(page);
+    await toLastBout(page);
+    await page.raw.click('#ms-next');
+    await page.waitForFunction(() => document.querySelector('#ms-result')?.textContent, null, { timeout: 15000 });
+    const last = await page.evaluate(() => document.querySelector('#ms-canvas').toDataURL());
+    await page.raw.click('#ms-next');
+    await resultsTop(page, 30000);
+    await page.waitForSelector('#ring-moment .fp-result[data-drawn]', { state: 'attached' });
+    const [same, live, result] = await page.evaluate(url => [document.querySelector('#ring-moment .fp-result').toDataURL() === url,
+      window.__faces.filter(f => f.live && f.finish), window.__faces.filter(f => f.result)], last);
+    check(same && live.length >= 2 && result.length >= 2 && [...live, ...result].every(f => f.ink && f.det > 0) && !errors.length,
+      'The finish and the paper use the same inward inked faces');
+    await ctx.close();
+  }
+  // 841. The two slots can use the same portrait, facing in, even on an aliased second beat.
+  await flashSheet(browser, async (_, page) => {
+    const faces = await finishFaces(page, 'slam', sladeInk, sladeInk, 'result');
+    check(flashPair(faces, sladeInk, sladeInk), 'The shared raised hand uses both views without reflecting either');
+  }, { width: 320 });
+  // 842. A failed strip loses only its own inked head.
+  await flashSheet(browser, async (_, page) => {
+    const faces = await finishFaces(page, 'called_off', sladeInk, radfordInk);
+    check(faces.length === 2 && faces.some(f => !f.ink && f.key === sladeInk.head) && faces.some(f => f.ink && f.key === radfordInk.head),
+      'Only the unreadable strip uses a painted cut-out');
+  }, { width: 390, block: '**/flashes/ink-abe-slade.*', broken: true });
+  // 843. A pending strip is never a reason to paint the old face.
+  await flashSheet(browser, async (_, page) => {
+    const pending = await delayPictures(page, '**/flashes/ink-abe-slade.*');
+    const pair = finishFaces(page, 'belt', sladeInk, radfordInk);
+    try {
+      await page.waitForFunction(() => window.performance.getEntriesByType('resource').some(e => e.name.includes('/flashes/ink-flash-radford.')),
+        null, { timeout: 5000 }).catch(() => {});
+      check(pending.files.length === 1 && await page.evaluate(() => !window.__faces.length), 'Wait for the second inked head');
+    } finally { pending.release(); }
+    check(flashPair(await pair, sladeInk, radfordInk), 'Both strips draw together once the second arrives');
+  }, { width: 430 });
+  // 844. The complete drawn pair wins over either kind of cut-out.
+  await flashSheet(browser, async (_, page) => {
+    const [a, buildA, b, buildB] = finishCasts.slam;
+    const faces = await finishFaces(page, 'slam', flashCast(a, buildA), flashCast(b, buildB));
+    const strip = await page.evaluate(() => window.performance.getEntriesByType('resource').some(e => e.name.includes('/flashes/ink-')));
+    check(!faces.length && !strip && (await reviewFinish(browser, 'slam')).matches('0,432,864'), 'The named slam still uses its three whole drawings');
+  });
   // 580. The two heavyweights turn through the slam at phone width.
   check((await reviewFinish(browser, 'slam', { width: 320 })).matches('0,432,864'),
     'The thrower lifts, releases and lands the slam with both faces in place');

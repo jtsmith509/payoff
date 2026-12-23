@@ -205,3 +205,30 @@ describe('drawnKey', () => {
     expect(key({}, 'ring:1:2:m:b:clean')).not.toBe(base);
   });
 });
+
+it('pairs inward ink views with the right skin, even when the second beat uses another painting', () => {
+  const strip = { file: 'ink-abe.webp', chin: [2, 4] as [number, number], crown: [2, 0] as [number, number],
+    src: { a: { x: 0, y: 0, w: 5, h: 5 }, b: { x: 6, y: 0, w: 5, h: 5 } } };
+  const pair = ok(planFinish(input({ kind: 'slam', b: { ...fb, head: 'abe' } }), index, { abe: strip }));
+  expect(pair.strips).toEqual([{ file: strip.file, fallback: 'head-abe.webp' }]);
+  expect(pair.files).not.toContain('head-abe.webp');
+  for (const view of [pair.moment, pair.result]) {
+    const faces = view.steps.filter(s => s.op === 'head');
+    expect(faces.map(s => s.head.src.x)).toEqual(view.id === 'slam-1' ? [0, 6] : [6, 0]);
+    expect(faces.every(s => s.head.skin === '#875c3e' && s.fallback === index.heads.abe)).toBe(true);
+  }
+  const partial = ok(planFinish(input(), index, { abe: strip }));
+  expect(partial.files).toContain('head-flash.webp');
+  expect(partial.files).not.toContain(strip.file);
+});
+
+it('turns both views toward the referee without tilting the fallback cut-outs', () => {
+  const strip = { file: 'ink-abe.webp', chin: [2, 4] as [number, number], crown: [2, 0] as [number, number],
+    src: { a: { x: 0, y: 0, w: 5, h: 5 }, b: { x: 6, y: 0, w: 5, h: 5 } } };
+  const shapes = { ...index, paintings: { 'called_off-1': painting('called_off-1'), 'called_off-2': painting('called_off-2') } };
+  const p = ok(planFinish(input({ kind: 'called_off', b: { ...fb, head: 'abe' } }), shapes, { abe: strip }));
+  const heads = p.moment.steps.filter(s => s.op === 'head');
+  expect(heads.map(s => s.inkRotate)).toEqual([-6, 5]);
+  expect(heads.map(s => s.place.rotate)).toEqual([-6, -6]);
+  expect(p.result.steps.filter(s => s.op === 'head').map(s => s.inkRotate)).toEqual([-1, 6]);
+});

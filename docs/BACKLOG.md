@@ -429,7 +429,7 @@ The owner's audit (Next-Round notes and the Ringside Audit PDF) found the game s
 
 ### 110. Faces that belong in the action (raised 2026-12-18)
 
-**Status:** Version 248 (I381) added the forearm strike, arm lock and raised wrist. Version 269 (I402) adds [three inked drawings per view](../design/finish-poses/batch/README.md) for the slam, knee drop, referee's signal and submission result. The cast includes the Midnight Condor and a women's division pairing. The submission comparison is staged. A working hold stops at the reach. Other casts and incomplete sets keep the earlier paintings. See 101, D213, D237 and D238.
+**Status:** Version 248 (I381) added the forearm strike, arm lock and raised wrist. Version 269 (I402) adds [three inked drawings per view](../design/finish-poses/batch/README.md) for the slam, knee drop, referee's signal and submission result. The cast includes the Midnight Condor and a women's division pairing. The submission comparison is staged. A working hold stops at the reach. Version 284 (I417) gives the other casts and incomplete sets their own inked faces on the earlier figures. See 101, D213, D237 and D238.
 
 **Open:** Extend the inked drawings to the [remaining views, builds and pairings](../packages/web/art/poses/README.md). Redraw the earlier painted action in ink, keeping each wrestler's likeness and the places painted. See 124 and 126.
 
@@ -1307,11 +1307,11 @@ The opening, match, title and New Game notes above remain for review. List every
 
 ### 126. Heads that match the bodies in the match pictures (raised 2026-12-22)
 
-**Status:** Built in Version 270 (I403). The owner approved Slade and Radford beside the pin referee at 200 px. All 95 portrait keys now have both inward views in ink for the six wide match-show flashes. [Held pictures and cast](../design/inked-heads/batch/README.md).
+**Status:** Complete in Versions 270 (I403) and 284 (I417). The owner approved Slade and Radford beside the pin referee at 200 px. All 95 portrait keys now have both inward views in ink in the [six wide flashes](../design/inked-heads/batch/README.md) and [all twelve finish pictures](../design/finish-heads/README.md). The pale edge at the neck is toned down in both.
 
-**Decided** (the owner, 2026-12-22): an inked head set drawn from each portrait key, so every wrestler keeps their own face. Version 270 (I403) is reserved for it.
+**Decided** (the owner, 2026-12-22) to draw each head from its portrait key so every wrestler keeps the right face. A failed strip keeps its painted cut-out.
 
-**Open:** The finish pictures still put the painted head on a drawn body for almost every pair (the owner, 2026-12-22, on the raised-hand picture). A trial shows the [same inked heads fit all twelve](../design/finish-heads/trial.jpg). Queued as [Q10](queue/Q10-finish-heads.md), Version 284. The pale edge behind the neck on darker heads is part of it. In the flashes, the painted cut-outs remain for a missing or unreadable strip. Fully drawn finish pairs are tracked under 110.
+**Open:** Complete. Fully drawn pairs continue under 110.
 
 ### 127. A week on the road told as a story, not five copies (raised 2026-12-22)
 
