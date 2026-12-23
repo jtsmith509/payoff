@@ -121,3 +121,15 @@ Batch 3
 FORMAT
 
 Plain text. Number the bios Bio 1 to Bio 60, each with its hook line and then the bio, as one paragraph. Write Batch 1 now, Bio 1 to Bio 20.
+
+SENT AFTER BATCH 1
+
+Next. Write Batch 2, Bio 21 to Bio 40, with the same brief and these extra rules, which hold for the rest of the batches:
+
+- Describe the wrestling in a new way each time. Don't begin that sentence with "{He} brawls" or "{He} works", and don't always put it next to last.
+- My directions for the ending are not wording. Don't write "the referee's patience", "win or lose", "will never", "superstition", "habit" or "expect". Show what {he} does and stop there.
+- These endings are used: knocking on a ring post, measuring the other wrestler by eye, wiping {his} palms, counting under {his} breath, fixing a mask's laces or seams. Find others.
+- Don't say what {he} wears in the ring, or its color. The game draws that. An object {he} brings is fine.
+- The wrestler may be a hero or a villain, so don't end on a handshake or on fair play.
+- For a veteran, say many years on the road, never years on this circuit.
+- Don't reuse a trade, a setting or an object from Batch 1.

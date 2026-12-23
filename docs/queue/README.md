@@ -57,6 +57,8 @@ Each lane works from the top.
 
 Push when you claim a job, when you finish, and in between about every two hours. Every push builds two sites from a monthly allowance and runs the whole test suite, so don't push each commit.
 
+When a push changes only files in `docs/`, such as a claim, a study or a playtest report, put `[skip ci]` at the end of its last commit's subject. GitHub then leaves its test machines to the pushes that change the game. Never use it on a push that carries code.
+
 ## Limits
 
 These hold for every job. No brief changes them.

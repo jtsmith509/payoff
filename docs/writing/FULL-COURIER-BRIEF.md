@@ -152,3 +152,14 @@ Batch 4
 FORMAT
 
 Plain text. Number the stories Story 1 to Story 80, each with its headline and then the copy as one paragraph. Write Batch 1 now, Story 1 to Story 20.
+
+SENT AFTER BATCH 1
+
+Next. Write Batch 2, Story 21 to Story 40, with the same brief and these extra rules, which hold for the rest of the batches:
+
+- Tell each stolen win and each disqualification in a new way. In Batch 1 these kept coming back: "steal the bout from", "past the referee", "got thrown out", "handing {Winner} a disqualification". Use each of them once at most in a batch.
+- Never suggest how last week's match was won. "A second straight win by disqualification" and "steal another win" both do.
+- {Day} can be Monday, the first night of the week. Never say another town has already run its show.
+- No jokes about the referee's eyesight or spectacles. We have enough.
+- Use "yet" in two stories of a batch at most.
+- Don't put the facts in the same order every time. The result can come first, last or in the middle.
