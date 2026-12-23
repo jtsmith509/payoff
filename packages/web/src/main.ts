@@ -127,8 +127,8 @@ import { payrollLine, renewalAdvice, renewalHelp } from './renewal-copy';
 import { RAISE_HELP, fixLine, raiseCostLine, replaceRaises, underpayFix, weeklyRaiseCost, raiseRange } from './underpay-copy';
 import { homeNames } from './port-quinlan';
 import { callRecordOk, careerFields, checkBuild, checkSave, hallRateOf, settledTuneOf, rulesProblem, validTurn, winOverOf, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type PlanId, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog, type WinOverRecord } from './save';
-import { afterShow, boutSuits, kindCount, mayName, moodLine, moreSeats, tasteField, tasteKnown, tasteSentence, turnLine, underBout, underClock, upsetTown, winOverLine, TOWN_HOT } from './town-tastes';
-import { recordTowns, turnsNow } from './town-years';
+import { afterShow, boutSuits, kindCount, mayName, moodLine, moodOf, moreSeats, tasteField, tasteKnown, tasteSentence, turnLine, underBout, underClock, upsetTown, winOverLine, TOWN_HOT } from './town-tastes';
+import { recordTowns, turnsNow, yearLine, yearMovers } from './town-years';
 import { EMERGENCY_WEEKS, emergency, recurring, under, weeklyCost } from './ahead';
 import { airedBouts, airNote, airSlot, renewalLine, trialLine, choiceTitle, counterLead, counterTarget, deskOptionPick, reachText as audienceReach, type Finish } from './broadcast-copy';
 import { airedCell, episodeParts as partsOf, outlookRange } from './episode-parts';
@@ -3166,7 +3166,7 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekR
     const next = g.winOverNext;
     delete g.winOverNext;
     if (!rebuilding) workOn(next ? next.town : winOverNow(g.world).town);
-    g.townBooks = recordTowns(g.townBooks, result.summary.towns, result.world.week);
+    g.townBooks = recordTowns(g.townBooks, result.summary.towns, rep);
   }
   // The record book's facts at the same post-week checkpoint (D162): the roster's Star Power, and the run's weeks.
   g.stars = sampleStars(g.stars, result.world, result.world.week);
@@ -8130,6 +8130,18 @@ function dealsLine(p: YearFacts['payroll'] | undefined): HTMLElement | null {
     signing ? `Newest signing: ${signing.name} at ${dollars(signing.to)} a week.` : 'No new signings yet.');
 }
 
+/** The towns that warmed and cooled most over the year (I418), and how far. */
+function townRows(r: YearReview, prev: YearReview | undefined): Array<[string, string, string, string]> {
+  const g = game!, now = yearMovers(g.townBooks, r.year), was = prev ? yearMovers(g.townBooks, prev.year) : {};
+  const fact = (id: string | undefined, year: number) => {
+    const y = id && g.townBooks?.[id]?.years.find((x) => x.year === year);
+    if (!y) return '—';
+    const a = moodOf(y.start), b = moodOf(y.end);
+    return `${townById(id)?.name ?? '—'}${a === b ? `, still ${a.toLowerCase()}` : `, from ${a.toLowerCase()} to ${b.toLowerCase()}`}`;
+  };
+  return ([['Warmed most', 'warmed'], ['Cooled most', 'cooled']] as const).flatMap(([label, k]) => (now[k] || was[k] ? [[label, fact(now[k], r.year), prev ? fact(was[k], prev.year) : '—', ''] as [string, string, string, string]] : []));
+}
+
 /** The year's review (D135 S3): this year against the one before, then Continue into the new year. */
 function reviewPanel(r: YearReview): HTMLElement {
   const g = game!, prev = g.reviews?.find((x) => x.year === r.year - 1);
@@ -8143,6 +8155,7 @@ function reviewPanel(r: YearReview): HTMLElement {
     ['Feuds blown off', String(r.blowoffs), prev ? String(prev.blowoffs) : '—', prev ? better(r.blowoffs, prev.blowoffs) : ''],
     ...(r.title || prev?.title ? [['Championship', factTitle(r.title), prev ? factTitle(prev.title) : '—', prev?.title && r.title ? better(r.title.prestige, prev.title.prestige) : ''] as [string, string, string, string]] : []),
     ...(r.improved || prev?.improved ? [['Most improved', factImproved(r.improved), prev ? factImproved(prev.improved) : '—', ''] as [string, string, string, string]] : []),
+    ...townRows(r, prev),
     ['Your plans', factPlans(r), prev ? factPlans(prev) : '—', ''],
     ...(r.payroll || prev?.payroll ? [
       ['Payroll', factPayroll(r.payroll), prev ? factPayroll(prev.payroll) : '—', ''],
@@ -16064,12 +16077,19 @@ function townFeeling(t: Town, nights: ReturnType<typeof townNights>): HTMLElemen
   return wcSec('venue-town', 'The town',
     h('p', { class: 'wc-known', id: 'venue-mood' }, moodLine(t.popularity, g.townBooks?.[t.id]?.recent ?? [])),
     tasteKnown(lv, shows) ? h('p', { id: 'venue-taste' }, tasteSentence(t.taste)) : null,
+    townStory(t),
     t.popularity >= TOWN_HOT ? null
       : home ? h('p', { class: 'tf-note', id: 'venue-more' }, 'Mondays here are nearly full already. Win them over and it pays on Saturdays: a steadier house, and a higher price.')
         : more ? h('p', { class: 'tf-note', id: 'venue-more' }, `Win them over and about ${more.toLocaleString('en-US')} more would come out each night.`) : null,
     over ? null : !may ? says(lv === 'hard' ? 'Four shows there and I can go to work on them.' : 'Four shows there and I\'ll know them.', 'win-over-wait')
       : [named ? says(g.winOverNext ? `I'll start on ${t.name} next week.` : `I'm working on ${t.name}.`, 'win-over-state') : null,
         h('button', { class: 'tf-btn', id: 'win-over', onclick: () => { focusAfter = 'win-over'; nameToWin(named ? null : t.id); } }, named ? 'Stop working on them' : 'Win them over')]);
+}
+/** The town's story, a line for each year on the books. */
+function townStory(t: Town): HTMLElement | null {
+  const g = game!, years = g.townBooks?.[t.id]?.years ?? [], now = calendarWeek(g.world.week + 1).year;
+  const date = (w: number, day: string) => dateFull(nightDate(w, day as Weekday)).replace(/, \d{4}$/, ''), say = { date, month: (w: number) => date(w, 'Fri').split(' ')[0]! };
+  return years.length ? h('dl', { class: 'town-years', id: 'venue-years' }, years.map((y) => [h('dt', {}, yearName(y.year)), h('dd', {}, yearLine(y, say, y.year === now && g.world.status === 'running'))])) : null;
 }
 /** A building's card (D161): the room in pixels, its capacity, nights and next show, then its houses from the record. */
 function venueCard(townId: string): HTMLElement {

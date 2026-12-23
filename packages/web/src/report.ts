@@ -577,7 +577,7 @@ const lettered = (week: number) => `the week of ${dateShort(nightDate(week, 'Mon
 type Judged = { score: number; bar: number; episodes: number; first?: number; by?: number; counted?: number };
 const judgedSpan = (p: Judged) => `${lettered(p.first!)} through ${lettered(p.by!)}`;
 const COUNT_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen'];
-const countWord = (n: number) => COUNT_WORDS[n] ?? String(n);
+export const countWord = (n: number) => COUNT_WORDS[n] ?? String(n);
 function judgedWords(p: Judged): string {
   if (p.first === undefined || p.by === undefined || p.counted === undefined) return 'Your last six programs';
   return `The ${countWord(p.counted)} programs we judged, ${judgedSpan(p)},`;

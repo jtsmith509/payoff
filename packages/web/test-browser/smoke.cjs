@@ -29846,6 +29846,38 @@ async function roadSaturday(page) {
     await ctx.close();
   }
 
+  // 858. A year on, each town's page tells its year and the year in review names the towns that warmed and cooled most.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 7, level: 'easy' });
+    await townCards(page);
+    await page.raw.click('#win-over-change');
+    await page.raw.click('#win-over-T-B');
+    await finishWeek(page);
+    const story = async () => {
+      const at = {};
+      for (const id of TOWNS) await townPage(page, id, async () => { at[id] = await wordsAt(page, '#venue-years'); });
+      return at;
+    };
+    const first = await story();
+    await playAheadTo(page);
+    await page.waitForSelector('#year-review', { timeout: 120000 });
+    const rows = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('#review-table tr')].map((r) => [...r.children].map((c) => c.textContent.trim())).filter((r) => /(Warmed|Cooled) most/.test(r[0])).map((r) => [r[0], r[1]])));
+    const review = await rows(), s = await saved(page), books = s.townBooks, year = await story();
+    const moves = TOWNS.map((id) => { const y = books[id].years[0]; return { id, by: y.end - y.start, shows: y.shows, full: y.full, best: y.best?.[2] }; }).sort((a, b) => b.by - a.by);
+    const NAMES = { 'T-A': 'Port Quinlan', 'T-B': 'Millbrook', 'T-C': 'Fairview', 'T-D': 'Cedar Falls', 'T-E': 'Lone Pine' };
+    const named = (row, m, moved) => (moved ? review[row]?.startsWith(`${NAMES[m.id]}, `) : review[row] === undefined);
+    const told = TOWNS.every((id) => /^1952(?:Cold|Cool|Fair|Warm|Hot) (?:in January(?:, (?:cold|cool|fair|warm|hot)| and again) by December|all year)\. (?:Full [\w ]+\.|Best house: [\d,]+ for \S+ and \S+, [A-Z][a-z]+ \d+\.)$/.test(year[id] ?? ''));
+    const began = TOWNS.slice(1).every((id) => /^1952\S+ so far\. Best house: [\d,]+ for \S+ and \S+, January \d+\.$/.test(first[id] ?? ''));
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#year-review', { timeout: 60000 });
+    const same = JSON.stringify(await rows()) === JSON.stringify(review) && JSON.stringify(await story()) === JSON.stringify(year);
+    check(began && told && moves[1].shows > 40 && named('Warmed most', moves[0], moves[0].by >= 3) && named('Cooled most', moves.at(-1), moves.at(-1).by <= -3) && Object.keys(review).length > 0 && same && errors.length === 0,
+      `858. A town's page tells its year, the year in review names who warmed and cooled most, and a reload keeps both (${JSON.stringify({ began, told, same, first, year, review, moves })}, ${errors})`);
+    await ctx.close();
+  }
+
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }
