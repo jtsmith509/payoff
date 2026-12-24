@@ -3,7 +3,7 @@
  * the world as it stands after the week (so a wrestler signed this week has his name). Pure: no DOM, tested directly.
  */
 import type { Constants } from '@payoff/constants';
-import { weeklyReactions, type Cents, type EpisodeOffer, type NightCause, type NightResult, type Reaction, HOME_TOWN, HOME_PROMOTION, beatKind, JUDGED_EPISODES, pronounsOf, PACED_STAMINA, PREMISE_KINDS, calendarWeek, firstFallOf, pacedMatch, townFinishCost, type NightSummary, type WeekSummary, type FallScore, type FinishType, type StipulationKind, visitorDates, deliveredByStartOf, divisionOf, pairKey, type InboxItem, type PremiseKind, type PromoEffect, type PremiseVerdict, type ProgramPremise, type SimEvent, type TickResult, type Weekday, type World } from '@payoff/engine';
+import { weeklyReactions, type Cents, type EpisodeOffer, type HouseCause, type HouseEffects, type RatingCause, type RatingEffects, type NightCause, type NightResult, type Reaction, HOME_TOWN, HOME_PROMOTION, beatKind, JUDGED_EPISODES, pronounsOf, PACED_STAMINA, PREMISE_KINDS, calendarWeek, firstFallOf, pacedMatch, townFinishCost, type NightSummary, type WeekSummary, type FallScore, type FinishType, type StipulationKind, visitorDates, deliveredByStartOf, divisionOf, pairKey, type InboxItem, type PremiseKind, type PromoEffect, type PremiseVerdict, type ProgramPremise, type SimEvent, type TickResult, type Weekday, type World } from '@payoff/engine';
 import { RENDERED_CLAIMS, legacyPaper, letterFrom, paperName, paperText, renderItem, type Directory, type Paper } from '@payoff/media';
 import { stretchClipping } from './free-agents';
 import { premiseHeadline } from './premise';
@@ -136,7 +136,8 @@ export interface WeekReport {
   /** The week's premise feuds (D178): how each week went against its premise, by name. */
   premises?: PremiseLine[];
   /** The forecasts the player saw before the week ran (D125 E5), kept to set the results against. */
-  forecast?: WeekForecast;
+  // These comparisons share the forecasts' retention window. Archived weeks drop both.
+  forecast?: WeekForecast & { causes?: WeekCauses };
   /** The owner's plans this week settled (D132 K3). */
   plans?: Array<{ text: string; met: boolean; why: string }>;
   /** What the owner's decisions changed this week (D133 L3), each with a file worth opening, if any. */
@@ -236,6 +237,52 @@ export interface WeekPayroll {
 }
 /** One deal signed in a week: a renewal kept (`from` is the old guarantee) or a new signing (no `from`). */
 export interface DealLine { name: string; to: number; from?: number }
+
+// Save order, append only. Each bout carries just the effects that cleared a quarter star.
+// The thousands digit gives the cause, the rest signed hundredths. No grade or extra copy of a name.
+export const ratingKeys: readonly RatingCause[] = ['heat', 'partner', 'sides', 'repeat', 'time', 'pace', 'cut', 'luck'];
+
+export function packRating(row: RatingEffects): number[] {
+  const packed: number[] = [];
+  for (let i = 0; i < ratingKeys.length; i++) {
+    const value = row[ratingKeys[i]!];
+    if (value !== undefined) packed.push(Math.sign(value) * i * 1000 + value);
+  }
+  return packed;
+}
+
+export function readRating(row: readonly number[]): RatingEffects | null {
+  const effects: RatingEffects = {};
+  for (const code of row) {
+    if (!Number.isSafeInteger(code)) return null;
+    const key = ratingKeys[Math.floor(Math.abs(code) / 1000)], value = code % 1000;
+    if (!key || effects[key] !== undefined || Math.abs(value) < 25 || Math.abs(value) > 500) return null;
+    effects[key] = value;
+  }
+  return effects;
+}
+
+export type CauseRest = [(HouseCause | RatingCause)[], (HouseCause | RatingCause)[]];
+
+export interface WeekCauses {
+  /** Leads one and two weeks ago. Preserve the reading when the earlier forecasts leave the archive window. */
+  rest?: CauseRest;
+  /** One row per played night, house first, then one array per bout in card order. */
+  readonly nights: readonly [HouseEffects, ...number[][]][];
+  /** Public whole points, before the office opens and after the last adjustment (including decay). */
+  readonly power: Record<string, [number, number]>;
+}
+
+function weekCauses(before: World, r: TickResult): WeekCauses {
+  const power: WeekCauses['power'] = {};
+  for (const [id, w] of Object.entries(r.world.wrestlers)) {
+    const prior = before.wrestlers[id]?.starPower ?? r.summary.starPower[id]?.before;
+    if (prior === undefined || prior === w.starPower) continue;
+    const a = Math.round(prior), b = Math.round(w.starPower);
+    if (a !== b) power[id] = [a, b];
+  }
+  return { nights: r.causes.map(({ house, ratings }) => [house, ...ratings.map(packRating)]), power };
+}
 
 /** What the office and the booker forecast for a week: crowds by town name, and stars by match ID (I125). */
 export interface WeekForecast {
@@ -573,6 +620,7 @@ export function weekReport(before: World, r: TickResult, mode: 'live' | 'rebuild
     ...(tv ? { tv: tv.week } : {}),
     ...(champ ? { champ } : {}),
     ...(titleChanges.length ? { titleChanges } : {}),
+    ...(r.causes ? { forecast: { causes: weekCauses(before, r) } } : {}),
     ...(prem.lines.length ? { premises: prem.lines } : {}),
     week: r.summary.calendar.week, label: weekLabel(r.summary.calendar.week, true, r.summary.calendar.quietMonday), nights, cancelled, cashBefore: r.summary.openingCash, cashAfter: r.summary.closingCash,
     budget: budget ? { production: Number(budget.payload.production), promotion: Number(budget.payload.promotion), ...(budget.payload.change ? { adjusted: true } : {}) } : null, folded: after.status === 'folded' || !after.promotion, items: [...(tv?.letters ?? []), ...marketMail, ...prem.clips, ...items], feudsEnded,

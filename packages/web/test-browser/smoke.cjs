@@ -5966,7 +5966,7 @@ async function webkitOffice(browser) {
     await page.click('#delegate-run');
     await page.waitForSelector('#results-screen', { timeout: 120000 });
     // a thin house on the final paper, so the price takeaway shows: it mustn't offer the Office's price
-    await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); const n = s.reports.at(-1).nights.find((x) => x.kind === 'loop' && x.capacity > 0); n.attendance = 1; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
+    await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); const n = s.reports.at(-1).nights.find((x) => x.kind === 'loop' && x.capacity > 0); n.attendance = 1; delete s.reports.at(-1).forecast?.causes; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
     await page.reload();
     await page.waitForSelector('#continue', { timeout: 30000 });
     const label = await page.textContent('#continue'), detail = await continueDetail(page);
@@ -22427,6 +22427,7 @@ async function webkitOffice(browser) {
     r.cashAfter = r.cashBefore + 61600;
     delete r.injured; delete r.call;
     r.feudsEnded = [{ a: 'Hale', b: 'Boyle', how: 'apart' }];
+    delete r.forecast?.causes; // The fixture changes the played card or house.
     r.nights.forEach((n, k) => {
       n.attendance = [4000, 1308, 800, 398, 142][k]; n.capacity = [4000, 2400, 1600, 1200, 600][k]; n.gate = 225 * n.attendance;
       n.town = ['Port Quinlan', 'Millbrook', 'Fairview', 'Cedar Falls', 'Lone Pine'][k];
@@ -22643,6 +22644,7 @@ async function webkitOffice(browser) {
     await page.waitForSelector('#recap', { timeout: 120000 });
     const start = await saved(page);
     const old = start.reports.at(-1);
+    delete old.forecast?.causes; // The fixture changes the played card or house.
     old.nights = old.nights.filter(n => n.town !== 'Fairview');
     old.cancelled.push('Wed · Fairview');
     const run = async difficulty => {
@@ -23226,6 +23228,7 @@ async function webkitOffice(browser) {
     const issues = [];
     r.week = 43;
     g.resultsDue = 43;
+    delete r.forecast?.causes; // The fixture changes the played card or house.
     for (const fourth of ['dq', 'clean']) {
       saturday.matches = names.map(([a, b], i) => ({
         id: 'S' + i, slot: ['opener', 'fifth', 'fourth', 'third', 'semi', 'main'][i], a, b, winner: a, minutes: [11, 16, 15, 16, 18, 17][i],
@@ -29077,6 +29080,7 @@ async function webkitOffice(browser) {
     await scratchRun(page);
     await playOfficeWeek(page);
     const g = await saved(page), r = g.reports.at(-1);
+    delete r.forecast?.causes; // The fixture changes the played card or house.
     r.nights = [r.nights[0]];
     const main = r.nights[0].matches.at(-1);
     for (const k of ['booked', 'night', 'tiredAfter', 'repeat']) delete main[k];
@@ -33735,6 +33739,26 @@ async function webkitOffice(browser) {
     });
     check(at.top >= at.under && at.top < at.tall / 2 && at.faces.every(y => y < at.tall / 2) && at.focus && !errors.length,
       'On a phone the main event opens on its question with both faces under it (' + view + '): ' + JSON.stringify(at));
+    await ctx.close();
+  }
+
+  // 1510. The first takeaway explains one measured change. Champion keeps the old paper.
+  for (const [level, width] of [['easy', 320], ['standard', 390], ['hard', 430]]) {
+    const { ctx, page, errors } = await fresh(browser, null, { touch: true });
+    await page.setViewportSize({ width, height: 780 });
+    await scratchRun(page, { seed: 7, level });
+    await page.click('#delegate-run');
+    await page.waitForSelector('#results-screen', { timeout: 60000 });
+    const stored = (await saved(page)).reports.at(-1);
+    const read = () => page.evaluate(() => document.querySelector('#lead-take .week-cause')?.textContent ?? '');
+    const text = await read();
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#results-screen', { timeout: 60000 });
+    const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+    check(stored.forecast?.causes?.nights.length === stored.nights.length && (level === 'hard' ? !text : /★|paid/.test(text))
+      && text === await read() && fits && !errors.length, '1510. A saved explanation leads the paper below Champion ' +
+      JSON.stringify({ level, width, text, errors }));
     await ctx.close();
   }
   await browser.close();
