@@ -605,6 +605,24 @@ The tester: "After eight years of championships, betrayals, financial recoveries
 
 **To settle:** what it's made of (the paper's last front page, the office wall coming down, the people who were there), how long it runs, and what a promotion that went broke gets.
 
+### 200. The full card, in pictures (raised 2026-12-24)
+
+**Status:** the owner, on the full card in week one of a new career: "This page needs a UI/UX/visuals upgrade." A sketch comes first, then the owner's yes, then the build.
+
+This is the Card tab once the bouts are booked, the last look before *Approve & Run*. It's the one booking screen still made of text.
+
+**What's wrong with it, from the owner's screen (1,000 px wide):**
+
+- **The card starts halfway down.** The road's name, its first date, the price, *Winning over*, the premises, the minutes, the undo button, the warnings and *Add a promo* all come before the main event.
+- **Nobody is pictured** except two tiny pairs in the premises. The main event is a line of type.
+- **Things sit far from what they're about.** Two warnings at the top are about the third bout and the fifth. Each premise is about one match, and one was for a pair who weren't booked against each other at all.
+- **The order misleads.** The promo row stands above the main event and says it comes after it.
+- **Small faults to fix with it:** a warning says "in the third bout" and then "(third)"; it has a bullet and a triangle; the main event's forecast begins with a stray dot; the undo button floats alone in the middle.
+
+**To draw:** the main event large with both faces, every other bout with its faces, each warning and premise on its own match, the promos where they happen in the night, and the minutes as one strip. Reads at 320 px.
+
+Next to it: 183 (choose who talks) changes the promos here, and 164 (shorter first screens) asks for a Card tab that opens on the match.
+
 ## Long term
 
 Bigger directions for later: other eras and territories (the 1960s, Japan, the prequel), new systems still at the idea or design stage, expansions, and work the owner has parked or deferred. An item moves to Short term when the owner picks it up.
