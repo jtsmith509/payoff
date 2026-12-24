@@ -136,7 +136,7 @@ The release owner edits this table. Everyone else reads it.
 | [Q22 · Jobber, Veteran, Champion](queue/Q22-level-names.md) (BACKLOG 136) · **shipped** | 293 | I426 | 950–959 |
 | [Q23 · The approved cards as printed bills](queue/Q23-approved-cards.md) (BACKLOG 137) · **shipped** | 294 | I427 | 960–969 |
 | [Q24](queue/Q24-living-market.md) and [Q25](queue/Q25-living-market-page.md) · A living market and names that draw (BACKLOG 139, release 1) · **shipped** | 295 | I428 | 970–979 |
-| [Q50](queue/Q50-gate-share.md) and [Q51](queue/Q51-gate-share-page.md) · [A share of the gate you set](superpowers/plans/2026-12-23-gate-share.md) (BACKLOG 139, held until 295 is in) | 296 | I429 | 980–989 |
+| [Q50](queue/Q50-gate-share.md) and [Q51](queue/Q51-gate-share-page.md) · [A share of the gate you set](superpowers/plans/2026-12-23-gate-share.md) (BACKLOG 139, shelved by D239 until rival promotions) | 296 | I429 | 980–989 |
 | [Q26 · A draft that's the same on every machine](queue/Q26-draft-check.md) (BACKLOG 145) · **shipped** | 297 | I430 | 990–999 |
 | [Q31 · Play ahead in Safari](queue/Q31-safari-play-ahead.md) (BACKLOG 146) · **shipped** | 298 | I431 | 1000–1009 |
 | [Q32 · Six small fixes from the next-ten playtest](queue/Q32-playtest-fixes.md) (BACKLOG 147) · **shipped** | 299 | I432 | 1010–1019 |
@@ -190,7 +190,11 @@ The release owner edits this table. Everyone else reads it.
 | [A finished card worth looking at](queue/Q106-the-finished-card.md) (BACKLOG 159) | 347 | I480 | 1500–1509 |
 | [Why it went that way](queue/Q107-why-it-went-that-way.md) (BACKLOG 130) | 348 | I481 | 1510–1519 |
 | [The paper in pictures](queue/Q108-the-paper-in-pictures.md) (BACKLOG 130) | 349 | I482 | 1520–1529 |
-| Next free | 350 | I483 | 1530 onward |
+| [Repair the phone](queue/Q110-repair-the-phone.md) (BACKLOG 162) | 350 | I483 | 1530–1539 |
+| [Drawing Power](queue/Q111-drawing-power.md) (BACKLOG 134) | 351 | I484 | 1540–1549 |
+| [The opener can steal the show](queue/Q112-the-opener-can-steal-it.md) (BACKLOG 144) | 352 | I485 | 1550–1559 |
+| [A stub from Millbrook](queue/Q113-a-stub-from-millbrook.md) (BACKLOG 111) | 353 | I486 | 1560–1569 |
+| Next free | 354 | I487 | 1570 onward |
 
 ## Shared files
 

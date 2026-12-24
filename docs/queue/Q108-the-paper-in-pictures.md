@@ -11,7 +11,7 @@ The owner, on the Courier after a week: "No graphics, no visuals, nothing to eng
 ## What to build
 
 1. **The front page.** The photograph is Q105's still of the ending as it happened, substitutes and broken finishes included. The headline, the story and the names' rule stay exactly as they are. The week's money appears once.
-2. **What worked, what didn't,** at most three each, from Q107's causes. Each has a picture, the fact, the reason and one button that lands on the right control. A cause used in the last two weeks for the same pair or town gives way to the next one, so the page doesn't repeat itself.
+2. **What worked, what didn't,** at most three each, from Q107's causes. Each has a picture, the fact, the reason and one button that lands on the right control. A cause that led either list in the last two weeks rests, whatever the pair or town, and the next one takes its place. Use the function Q107 is adding for this ([its answer](https://github.com/jtsmith509/payoff/blob/queue/q107-why-it-went-that-way/docs/queue/reports/Q107.md), 2026-12-24). Without the rest, feud heat led 13 weeks running in one career. A heat line names the feud.
 3. **The matches** as photo results, main event first. Pressing one opens its record.
 4. **Around the circuit.** Each hall coloured in as far as it filled, with the figures in words too. Pressing one opens the night.
 5. **Who's moving,** from Q107's Star Power figures.
