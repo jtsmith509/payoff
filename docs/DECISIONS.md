@@ -6512,3 +6512,9 @@ A station review with no counting shows is an early look. In the deciding week t
 - Also on joining: the booker gives his reason once. The endings load one bout's pictures at a time. On a short screen each picture sits beside its words. The demo no longer shows the pair twice.
 - The main event opens on its question. A step taller than the screen now shows from its heading down (`showStep` in `main.ts`). It used to be centred, which hid *Who wins?* under the panel's title on a phone. Browser 1492 checks both routes at 393×659.
 - *Checks.* `ring-still.test.ts` covers the five views, swapped wrestlers, missing heads and reuse across careers. Browser 1490 checks both routes, switching winners and a draw. Browser 1491 books by keyboard at 320 px with images blocked, including an invalid length and a correction. Migrated 29, 66, 70, 71, 76, 92, 155, 177, 178, 187, 241, 287, 290 and 321 for the new order, labels, positions, screen widths and draw. The [report](queue/reports/Q105.md) includes the picture comparisons.
+
+**I483 (2026-12-24). Repair the phone (Version 350, Q110, backlog 162).** Page only. No change to bookings, saves or the words in the bars.
+
+- The Card editor lays out its own fields at every panel width. Winner takes the first line in a narrow panel. The bell and count sit above the tab's name. More measures the space between both bars and scrolls inside it.
+- On narrow screens and touch devices, text fields and lists use at least 16 px at every reading size. Pinch zoom stays available. Give buttons and names 44 px in both directions. Roster names use the spare space around the line. Two names in the feud picker share the row, each with its own target.
+- *Checks.* Browser 1530 walks the phone screens at three sizes with Standard and Largest type, measuring the controls, the bell, More and the width of the page. Browser 1531 checks the three Card fields at 320, 393, 768 and 1024 px. No new unit test for browser layout.

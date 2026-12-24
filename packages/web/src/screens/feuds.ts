@@ -462,7 +462,7 @@ function feudStartPanel(): HTMLElement {
   interface StartRow { a: string; b: string; cooling?: true; p: FbPair; heat: number | null; fit: ReturnType<typeof page.pairFit> }
   const rows: StartRow[] = pairs.map((x) => { const p = fbPair(pv, x.a, x.b); return { ...x, p, heat: pv.pairs.get(page.pairKeyOf(x.a, x.b))?.estHeat ?? null, fit: page.pairFit(pv, [x.a, x.b]) }; });
   const f = st.form;
-  const pairCell = (r: StartRow) => h('span', { class: 'row', style: 'gap: 6px; flex-wrap: nowrap' }, page.pairFaces(r.a, r.b, 24), h('span', { class: 'cell-stack' }, h('span', {}, page.who(r.a), h('span', { class: 'note' }, ' vs '), page.who(r.b)), r.cooling ? h('span', { class: 'note' }, 'Cooling down: only you can start it') : null));
+  const pairCell = (r: StartRow) => h('span', { class: 'row', style: 'gap: 6px; flex-wrap: nowrap' }, page.pairFaces(r.a, r.b, 24), h('span', { class: 'cell-stack' }, h('span', { class: 'feud-names' }, page.who(r.a), h('span', { class: 'note' }, ' vs '), page.who(r.b)), r.cooling ? h('span', { class: 'note' }, 'Cooling down: only you can start it') : null));
   const startBtn = (r: StartRow) => h('button', { class: 'chip', id: `feud-start-pick-${r.a}-${r.b}`, 'aria-pressed': String(f?.a === r.a && f.b === r.b), onclick: () => { st.form = { a: r.a, b: r.b, route: null, end: null }; page.focusAfter = reachableEnds(r.a, r.b).length ? 'feud-start-go' : 'feud-start-cancel'; page.render(); } }, 'Start');
   return h('div', { class: 'feud-start stack', id: 'feud-start-panel' },
     h('div', { class: 'row', style: 'justify-content: space-between' }, h('h3', { id: 'feud-start-title', tabindex: -1 }, 'Start a feud'), close),
@@ -576,7 +576,7 @@ export function feudsBoard(): HTMLElement {
     return w === null ? null : h('span', { class: 'bad off-script', id: `feud-off-${x.a}-${x.b}` }, `⚑ Week ${page.wkNo(w)} off script`);
   };
   const toggle = (x: BoardRow) => { page.feudOpen = page.feudOpen === x.key ? null : x.key; if (page.feudOpen === null) page.feudTake = null; page.focusAfter = `feud-toggle-${x.a}-${x.b}`; page.render(); };
-  const feudName = (x: BoardRow) => (x.kind === 'ended' ? h('span', {}, page.who(x.a), h('span', { class: 'note' }, ' vs '), page.who(x.b))
+  const feudName = (x: BoardRow) => (x.kind === 'ended' ? h('span', { class: 'feud-names' }, page.who(x.a), h('span', { class: 'note' }, ' vs '), page.who(x.b))
     : h('button', { class: 'link feud-toggle', id: `feud-toggle-${x.a}-${x.b}`, 'aria-expanded': String(page.feudOpen === x.key), 'aria-controls': `feud-fold-${x.a}-${x.b}`, onclick: () => toggle(x) }, `${page.nameOf(x.a)} vs ${page.nameOf(x.b)}`));
   const labelBadge = (l: string) => h('span', { class: `badge ${l === 'Eligible for a payoff' ? 'ok tag-ends' : l === 'Hottest feud' ? 'tag-hot' : 'tag-paper'}` }, l);
   const labelsFor = (x: BoardRow) => (x.kind === 'run' && x.r.status !== 'hold' ? labelsOf(x.key, tags) : []);

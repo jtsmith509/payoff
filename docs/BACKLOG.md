@@ -615,6 +615,12 @@ In Road to December, 26 of 100 territories still reach the Lamplight Classic wit
 
 **Recommended:** build both for Road to December only. The final night of a story called Road to December should have a payoff on it.
 
+### 162. Repair the phone (raised 2026-12-24, by the owner)
+
+**Status:** built in Version 350 (I483, [Q110](queue/reports/Q110.md)). The Card fields stay apart, the bell clears Home and More fits between the bars. Touch controls have room for a thumb and the text in boxes stays at least 16 px.
+
+**Open:** nothing for this repair. The next two phone releases cover labels and the first screen of each view (163 and 164).
+
 ## Long term
 
 Bigger directions for later: other eras and territories (the 1960s, Japan, the prequel), new systems still at the idea or design stage, expansions, and work the owner has parked or deferred. An item moves to Short term when the owner picks it up.
