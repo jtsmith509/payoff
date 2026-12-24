@@ -19,6 +19,7 @@ Each lane works from the top.
 | [Q111 · Drawing Power](Q111-drawing-power.md) · follows Q106, Q108 and Q110 | Build | `queue/q111-drawing-power` | 351 · I484 · 1540–1549 |
 | [Q112 · The opener can steal the show](Q112-the-opener-can-steal-it.md) | Build | `queue/q112-the-opener-can-steal-it` | 352 · I485 · 1550–1559 |
 | [Q113 · A stub from Millbrook](Q113-a-stub-from-millbrook.md) | Build | `queue/q113-a-stub-from-millbrook` | 353 · I486 · 1560–1569 |
+| [Q114 · The office music](Q114-the-office-music.md) | Build | `queue/q114-the-office-music` | 354 · I487 · 1570–1579 |
 | [Q87 · The show's controls](Q87-show-controls.md) | Build | `queue/q87-show-controls` | 333 · I466 · 1360–1369 |
 | [Q88 · The booker and the paper remember](Q88-booker-remembers.md) | Build | `queue/q88-booker-remembers` | 334 · I467 · 1370–1379 |
 | [Q89 · Theme, Back and safe keys](Q89-theme-back-and-keys.md) | Build | `queue/q89-theme-back-and-keys` | 335 · I468 · 1380–1389 |
