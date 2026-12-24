@@ -1928,12 +1928,12 @@ function lastSaveLine(): string {
 
 function saveIndicator(): HTMLElement {
   const state = localSave?.state;
-  let label = state === 'failed' ? 'Save failed' : state === 'saving' ? 'Saving' : state === 'unsaved' ? 'Unsaved' : 'Saved';
+  let label = state === 'failed' ? 'Save failed' : state === 'saving' ? 'Saving' : state === 'unsaved' ? 'Unsaved' : 'Saved', at = '';
   if ((state === 'saved' || state === 'unchanged') && game?.reports.length && savedWeek === game.world.week) {
     const { week, stage } = infoOf(game);
-    if (week && stage) label = `Week ${week} saved · ${stage === 'At the Office' ? 'at the Office' : stage}`;
+    if (week && stage) [label, at] = [`Week ${week} saved`, ` · ${stage === 'At the Office' ? 'at the Office' : stage}`];
   }
-  return h('span', { class: 'tb-when', id: 'save-state', tabindex: -1, title: lastSaveLine(), 'data-saved-at': localSave?.confirmed?.savedAt }, label);
+  return h('span', { class: 'tb-when', id: 'save-state', tabindex: -1, title: lastSaveLine(), 'data-saved-at': localSave?.confirmed?.savedAt }, label, at ? h('span', { class: 'tb-stage' }, at) : null);
 }
 
 /** Keep the last successful time in view while newer work is only in memory. */
@@ -6531,7 +6531,9 @@ function homeProps(): HomeProps {
     strips: [!introDismissed && !g.reports.length && !wasPutAway(g.run?.id) ? introPanel() : null, recap ? recapPanel(recap) : null,
       // While the first-week guide shows how it went, the full review is on Home (D140); otherwise the Courier has it.
       ...(guideReview ? [weekReview(last, recap), resultCoach()] : []),
-      g.guide && d && !panel && !builds.loop && !builds.big ? cardCoach(weekAction(wf, calls)) : null, homeCommit(), reportEntry()].filter((x): x is HTMLElement => x !== null),
+      g.guide && d && !panel && !builds.loop && !builds.big ? cardCoach(weekAction(wf, calls)) : null].filter((x): x is HTMLElement => x !== null),
+    // The short ones, together: beside the road's picture on a wide window, one under another on a phone (I510).
+    notes: ((all) => (all.length ? h('div', { class: 'strip-notes' }, all) : null))([homeCommit(), reportEntry()].filter((x): x is HTMLElement => x !== null)),
     // The Ready desk at the run (spec §2): the receipt, its Change links and Start the week over, so the week button runs
     // straight from Home; a plan stop's ask is in its plans strip.
     receipt: s?.kind === 'done' ? desk() : null,
@@ -8510,19 +8512,20 @@ function reportEntry(archive = false): HTMLElement | null {
   const mail = game!.bookerMail;
   if (!mail?.length) return null;
   const issue = reportPick(mail)!;
+  if (!archive && (issue.dismissed || issue.closed)) return null;
   const urgent = issue.alert && !issue.closed && !issue.dismissed;
   const id = archive ? 'report-archive' : 'report-home';
   const read = h('button', { id, class: 'link' + (urgent ? ' urgent' : ''), 'aria-haspopup': 'dialog',
     onclick: () => showReport(read, mail, issue) },
     urgent ? 'Urgent · ' : '', archive ? 'Booker’s reports (' + mail.length + ')' :
-      issue.dismissed || issue.closed ? 'Booker’s reports' : 'Booker’s report · ' + dayDate(openDate(issue.week)));
-  return h('div', { class: 'report-entry' }, read, archive || issue.dismissed || issue.closed ? null :
+      'Booker’s report · ' + dayDate(openDate(issue.week)));
+  return h('div', { class: 'report-entry' }, read, archive ? null :
     h('button', { class: 'ghost', id: 'report-dismiss', 'aria-label': 'Dismiss report', onclick: () => {
       issue.dismissed = true;
       save();
-      const entry = reportEntry()!;
-      read.parentElement?.replaceWith(entry);
-      entry.querySelector('button')?.focus({ preventScroll: true });
+      // Put away: the Inbox keeps it, and Home gives the line back (I510).
+      read.parentElement?.remove();
+      document.querySelector<HTMLElement>('[data-week-button]')?.focus({ preventScroll: true });
     } }, 'Dismiss'));
 }
 
@@ -16109,7 +16112,7 @@ function continueFromResults(): void {
   resultsOpen = false;
   replayShow = null;
   // The week ahead opens on the Office, or, with nothing owed there, on the call of its main event (BACKLOG 78).
-  const wk = weekLabel(game.world.week + 1).replace(/^Year \d+ · /, '');
+  const wk = `Week ${calendarWeek(game.world.week + 1).weekOfYear}`;
   const calling = game.officeAuto === game.world.week + 1 && (builds.big?.call || builds.loop?.call);
   const note = wasOpen ? undefined : calling ? `Results filed. ${wk} opens on the call of ${builds.big?.call ? 'Saturday\'s' : 'its'} main event.` : `Results filed. ${wk} opens on the office.`;
   if (!wasOpen && !dueReview() && screen !== 'end') pickTurn();

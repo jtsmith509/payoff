@@ -6604,6 +6604,26 @@ A station review with no counting shows is an early look. In the deciding week t
 - Watch again uses the same plan while the results are open. It gives focus back to its button, without running the week or handing over the results again. Motion off and leaving the page keep their existing behavior. Highlights stays open.
 - *Checks.* show-play and show-after cover a minute on pause, remaining time at 2×, the bells, navigation and a title change on the undercard. Browser checks 1360–1362 cover focus, keys, taps, screen sizes, the three choices, replay and the stored bytes. On a sideways phone with a two-row control bar the falls slip uses tighter line spacing. Check 772 covers a wrapped heading and result as well as the booker’s note.
 
+**I510 (2026-12-24). Pages fit the window (Version 376, backlog 205).** Page only. The engine, the save format and the words stay the same, apart from one shorter notice.
+
+- **Why.** The owner, on Home in a big show's week: "I want to see if we can avoid getting away from the bottom cutting off pages unnecessarily. There's not much below the line, so we should be able to fix this." At their window (about 1656 × 930) Home ran 95 px past the bottom, and nothing under the line was worth the scroll.
+- **The top bar keeps one row from 1280 px.** The save state stood beside the date and could reach 270 px ("Week 4 saved · Calling Saturday's main event"), so a big show's longer date sent the week button to a second row. It stands under the date now. The bar went from 152 px to 85. Under 1440 px the stage drops out of the save state, since the week button beside it says the same. When the week's own review and Saturday's are in the bar, *Next big show* gives them its place. The bar can still wrap when it has to, for a long button or the largest text.
+- **Home's notices share a line.** The road's picture, what was just filed and the booker's report stood one under another, 222 px in all. The last two stand beside the picture now, 112 px. With the card called, the notice, its Undo and the report are one line of 44 px instead of three rows. "Results filed" leaves out the dates, which the bar shows.
+- **Dismiss gives the line back.** It used to leave a *Booker's reports* link in the same place. The Inbox keeps the reports, as before.
+- **Less empty paper.** From 761 px wide the page ends 20 px under its last line. It was 56, and a tab's own page added 32 more. The phone keeps its room for the dock.
+- **A short window** (800 px tall or less, from 1001 px wide) trims the pictures on Home: the two busts, the sky over the road and the Courier's photograph.
+- **Measured** in the fourth week of a career, how far the page runs past the bottom, before and after:
+
+| | 1656 × 930 | 1440 × 789 | 1280 × 719 |
+|---|---:|---:|---:|
+| Home | 95 → 0 | 236 → 0 | 306 → 0 |
+| Circuit | 0 → 0 | 75 → 0 | 145 → 0 |
+| Feuds | 0 → 0 | 25 → 0 | 147 → 0 |
+| Inbox | 9 → 0 | 150 → 0 | 220 → 52 |
+
+- **Still longer than a window:** the Card, the Roster and the Books, which hold more than one screen of real content (backlog 200, 202 and 186), Home once the card is finished (164), and a long letter in the Inbox on a small laptop. Between 761 and 1279 px the bar still takes two rows.
+- **Checks:** 1790 for the bar and every tab at four sizes, and that no button on Home lies under anything. 1791 for the bar and the notices once the card is called, and where Dismiss leaves the focus.
+
 **I509 (2026-12-24). Road to December asks for a 3.75★ payoff (Version 375, D249).** The page and the story's goals. New Road to December games only.
 
 - **Why.** Since I489 every season reaches the Classic with a feud to settle, and the booker won the story in about two territories of three when he made every choice. The owner chose to raise the goals until that's about half.

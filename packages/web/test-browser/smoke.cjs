@@ -36977,6 +36977,78 @@ async function webkitOffice(browser) {
       `a season begun before keeps its 3.25★ (${JSON.stringify({ then, rules: kept.world.decemberRules, errors })})`);
     await ctx.close();
   }
+  // 1790. Pages fit the window (I510): in a big show's week the top bar keeps one row on a laptop, Home, Circuit and Feuds
+  // need no scrolling at the owner's window, and no page scrolls only to show empty paper under its last line.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const raw = ctx.pages()[0];
+    await raw.setViewportSize({ width: 1656, height: 930 });
+    await scratchRun(page, { seed: 2 });
+    await playAheadTo(page, 'Week 4 ', '#recap');
+    await page.click('#recap-close, #recap-accept').catch(() => {});
+    await toWeek(page);
+    const seen = [], bad = [];
+    const read = () => raw.evaluate(() => {
+      window.scrollTo(0, 0);
+      const tall = document.documentElement.scrollHeight, view = window.innerHeight;
+      const bar = document.querySelector('header.topbar').getBoundingClientRect();
+      const parts = [...document.querySelectorAll('header.topbar > div')].map((e) => e.getBoundingClientRect()).filter((b) => b.height);
+      const end = [...document.querySelectorAll('#app *')].filter((e) => !e.children.length && e.getClientRects().length && window.getComputedStyle(e).position !== 'fixed')
+        .map((e) => e.getBoundingClientRect().bottom).filter((y) => y <= tall).reduce((m, y) => Math.max(m, y), 0);
+      return { over: tall - view, blank: Math.round(tall - Math.max(end, view)), bar: Math.round(bar.height),
+        // Nothing on Home lies under anything else: every button in the strips answers a press.
+        under: [...document.querySelectorAll('.home-strips button')].filter((e) => { const b = e.getBoundingClientRect(); return b.height && !e.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)); }).map((e) => e.id),
+        row: Math.max(...parts.map((b) => b.top)) < Math.min(...parts.map((b) => b.bottom)), wide: document.documentElement.scrollWidth <= window.innerWidth };
+    });
+    if (await page.raw.$('dialog.panel[open] .panel-close')) await page.raw.click('dialog.panel[open] .panel-close');
+    for (const tab of ['home', 'circuit', 'feuds', 'inbox', 'card', 'books', 'office']) {
+      await raw.click(`#tab-${tab}`);
+      for (const [width, height] of [[1656, 930], [1440, 789], [1280, 719], [1100, 760]]) {
+        await raw.setViewportSize({ width, height });
+        await page.waitForTimeout(120);
+        const r = await read(), what = `${tab} ${width}`;
+        seen.push([what, r.over, r.blank, r.bar]);
+        if (!r.wide || r.under.length || r.blank > 80) bad.push([what, r]);
+        if (width >= 1280 && (!r.row || r.bar > 96)) bad.push([what, r]);
+        if (r.over > 0 && width >= 1280 && ['home', 'circuit', 'feuds'].includes(tab)) bad.push([what, r]);
+      }
+    }
+    check(!bad.length && !errors.length, `The top bar keeps one row and pages with little on them need no scrolling (${JSON.stringify(bad.slice(0, 5))}, ${errors})`);
+    await ctx.close();
+  }
+  // 1791. Once the card is called: the bar still keeps one row, the notice, its Undo and the booker's report share one line,
+  // and putting the report away gives the line back and hands the focus to the week button (I510).
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const raw = ctx.pages()[0], bad = [];
+    await raw.setViewportSize({ width: 1440, height: 789 });
+    await scratchRun(page, { seed: 3 });
+    await playAheadTo(page, 'Week 4 ', '#recap');
+    await page.click('#recap-close, #recap-accept').catch(() => {});
+    await toWeek(page);
+    if (await page.$('#home-call')) await page.click('#home-call');
+    await takeCall(page);
+    await toWeek(page);
+    await page.raw.waitForSelector('#home .finished-card');
+    for (const [width, height] of [[1656, 930], [1440, 789], [1280, 719]]) {
+      await raw.setViewportSize({ width, height });
+      await page.waitForTimeout(150);
+      const r = await raw.evaluate(() => {
+        const box = (s) => document.querySelector(s)?.getBoundingClientRect(), mid = (b) => b && Math.round(b.top + b.height / 2);
+        return { bar: Math.round(box('header.topbar').height), strips: Math.round(box('.home-strips').height), mids: [mid(box('#home-commit')), mid(box('#report-home'))],
+          wide: document.documentElement.scrollWidth <= window.innerWidth };
+      });
+      if (r.bar > 96 || r.strips > 56 || !r.wide || Math.abs(r.mids[0] - r.mids[1]) > 6) bad.push([width, r]);
+    }
+    const before = await raw.evaluate(() => document.querySelector('.home-strips .strip-notes').children.length);
+    await page.raw.click('#report-dismiss');
+    const after = await raw.evaluate(() => ({ report: !!document.querySelector('#report-home'), focus: document.activeElement.hasAttribute('data-week-button'), kids: document.querySelector('.home-strips .strip-notes').children.length }));
+    await page.click('#tab-inbox');
+    const kept = await page.textContent('#report-archive');
+    check(!bad.length && before === 2 && after.kids === 1 && !after.report && after.focus && /Booker’s reports \(1\)/.test(kept) && !errors.length,
+      `With the card called the bar keeps one row, the notices one line, and Dismiss leaves the report in the Inbox (${JSON.stringify({ bad, before, after, kept })}, ${errors})`);
+    await ctx.close();
+  }
 
   await browser.close();
   server.close();

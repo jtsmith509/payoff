@@ -115,6 +115,8 @@ export interface HomeNodes {
   turn: Node | null;
   /** The strips above the big panel: the takeover, Play ahead's recap (B6), the guide's review and coach, the commit line. */
   strips: readonly Node[];
+  /** The short notices (what was just filed, the booker's report), in one box that stands beside the turn on a wide window. */
+  notes: Node | null;
   /** The Ready desk at the run: the receipt, its Change links, Start the week over, and a plan stop's ask (`#plan-ask`). */
   receipt: Node | null;
   /** A plan stop's ask when the Ready desk doesn't carry it; null otherwise. */
@@ -317,7 +319,7 @@ export function Home({ home, calls, face, onCall, promotion, phone }: CallListPr
   return (
     <section class="home layout" id="home" aria-labelledby="home-title">
       <h2 id="home-title" class="visually-hidden" tabindex={-1}>This week at {promotion}</h2>
-      {n.turn || n.strips.length ? <div class="home-strips"><Legacy nodes={[...(n.turn ? [n.turn] : []), ...n.strips]} /></div> : null}
+      {n.turn || n.strips.length || n.notes ? <div class={`home-strips${n.turn && n.notes ? ' paired' : ''}`}><Legacy nodes={[n.turn, ...n.strips, n.notes].filter((x) => x !== null)} /></div> : null}
       <div class="home-grid">
         <div class="home-main" data-kind={lists.decision?.kind} data-key={lists.decision?.key}>
           <h3 class="home-head visually-hidden" id="decision-title">The main event</h3>
