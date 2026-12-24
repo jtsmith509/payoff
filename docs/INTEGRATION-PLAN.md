@@ -204,7 +204,8 @@ The release owner edits this table. Everyone else reads it.
 | Results that open on the headline (BACKLOG 173) · **shipped** | 361 | I494 | 1640–1649 |
 | Advice that follows the match you tap (BACKLOG 174) · **shipped** | 362 | I495 | 1650–1659 |
 | A card for every wrestler (BACKLOG 129) · **shipped** | 363 | I496 | 1660–1669 |
-| Next free | 364 | I497 | 1670 onward |
+| The music plays on (BACKLOG 187) | 364 | I497 | 1573 changed |
+| Next free | 365 | I498 | 1670 onward |
 
 ## Shared files
 
