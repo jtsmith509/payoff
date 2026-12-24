@@ -35192,6 +35192,26 @@ async function webkitOffice(browser) {
       `in ${pairs.length} pairings of a hero and a heel, the heel gets away with it and the hero has the last word (${JSON.stringify([g.world.premises, told, errors])})`);
     await ctx.close();
   }
+  // 1680. The station finds something new to say (I499, a tester's eight seasons): ten broadcasts in a row for the audience, and no
+  // remark comes back; a week looked at again after a reload says what it said the first time.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await toBroadcast(page);
+    const heard = [];
+    for (let k = 0; k < 10; k++) {
+      await airWeek(page, 'audience');
+      heard.push(await page.textContent('#air-result-said p'));
+      if (k < 9) await nextAir(page);
+    }
+    await page.reload();
+    await continueRun(page);
+    const again = await page.raw.$('#air-result-said') ? await page.textContent('#air-result-said p') : null;
+    // The match's stars follow the remark; only the remark has to be new.
+    const said = heard.map((t) => t.replace(/ The match came in at .*$/, ''));
+    check(new Set(said).size === 10 && said.every((t) => /^“[^{}]+/.test(t)) && (again === null || again === heard[9]) && errors.length === 0,
+      `ten broadcasts, ten remarks from the station (${JSON.stringify({ said, again, errors })})`);
+    await ctx.close();
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

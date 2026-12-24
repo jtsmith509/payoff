@@ -202,6 +202,7 @@ import {
 import { airPanel as renderOffers, broadcastPanel as renderPicks, samePairs } from './screens/broadcast-panels';
 import { type AirDraft, airStart, broadcastMoment, broadcastResult, chosenAir } from './screens/broadcast-desk';
 import { type AirKnown, doingText, heldText, leanText, learnedOf, lessonLine, momentResult, momentText, offerTitle, promiseText, soldLine, stampText, ticketText } from './air-words';
+import type { StationTurn } from './station-lines';
 import { type AirRow, airBooks, gotText, hopedText, REASON_TITLE, seasonTotals, totalText } from './air-books';
 
 const C = loadPinnedConstants();
@@ -15104,6 +15105,11 @@ function momentPanel(d: Extract<Decision, { kind: 'moment' }>): HTMLElement {
     answer: (moment) => answer((a) => ({ ...a, air: { ...a.air!, moment } })),
   });
 }
+/** Whose broadcast a week's is, and the deal's earlier ones: what the station has said already (I499). */
+function stationTurn(week: number): StationTurn {
+  const w = game!.world;
+  return { career: `${w.identity.seed}|${w.tv?.from ?? 0}`, before: (w.tv?.episodes ?? []).filter((e) => e.week < week).flatMap((e) => (e.offer ? [e.offer] : [])) };
+}
 /** What the week's broadcast did, first in its results (I439); or what an earlier one's Saturday came to. */
 function airResult(r: WeekReport): HTMLElement | null {
   const t = r.tv, o = t?.offer, late = t?.late ?? [], say = { townName: townNameOf, pro, week: r.week };
@@ -15116,7 +15122,7 @@ function airResult(r: WeekReport): HTMLElement | null {
   const bout = t.episode.bout;
   return broadcastResult({
     offer: o, level: level(), station: t.station, need: RENEW_BAR, audience: t.episode.audience, ...(town ? { town } : {}), nameOf, townName: townNameOf, c: C,
-    head: airHead(t.station, r.week), who: `${bout ? airedResult(bout) : doingText(o, null, nameOf)}.`, stamp: stampText(o), said: lessonLine(o, bout?.stars ?? null, o.learned, { ...say, nameOf }),
+    head: airHead(t.station, r.week), who: `${bout ? airedResult(bout) : doingText(o, null, nameOf)}.`, stamp: stampText(o), said: lessonLine(o, bout?.stars ?? null, o.learned, { ...say, nameOf }, stationTurn(r.week)),
     lines: [momentResult(o), heldText(o), ticketText(o, { ...say, nameOf }), moved ? blind() ? `${moved.name} is ${moodOf(moved.popularity).toLowerCase()} ${moodOf(moved.popularity) === 'Hot' ? 'on' : 'to'} you.` : moreLine(moved, moved.usual, C) : null,
       cooled.length ? `They didn’t like it in ${listNames(cooled)}.` : null, ...before].filter((x) => x !== null),
     bust: bustOf, room: sceneBackground('tv-parlor'),

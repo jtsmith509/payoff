@@ -6625,6 +6625,14 @@ A station review with no counting shows is an early look. In the deciding week t
 - **A Lock that stays grey says why in a failed check.** GitHub's browser job 3 stuck once at check 305 on Version 365; 23 repeats here, up to 20 times slower, never did.
 - **Checks:** unit tests for each rule; browser checks 1700 (match types), 1701 (refusals), 1702 (the December shortlist), 1703 (big news); check 1280 rewritten, since it had fixed the false cash warning in place.
 
+**I499 (2026-12-24). The station finds something new to say (Version 366, backlog 191).** "Channel 6 blaming disappointing ratings on a rival puppet show was hilarious the first time. By the third consecutive appearance, the illusion was wearing thin."
+
+- **180 remarks in place of 20** (`station-lines.ts`; the owner's copy is [STATION-LINES.md](writing/STATION-LINES.md)). Twelve for every ordinary result, and for the weak ones a player who sticks to one kind of broadcast meets most. Six to ten for the rest.
+- **A career uses every line it has for a result before one comes back**, in an order of its own. In 20 four-year careers that always went for the audience, the same result came up as many as ten times in ten broadcasts, so six lines each would not have been enough.
+- **Nothing new is saved.** The turn is counted from the broadcasts the career keeps, so a week looked at again says what it said the first time. The live game's weeks already played may read differently.
+- **The stamp on the set stays.** The backlog asked for three of each. *A dud* and *Fell flat* also head the Books' list and *What didn't work*, where they are the result's name. A name shouldn't change from week to week.
+- **Checks:** `station-lines.test.ts`; browser check 1680 plays ten broadcasts in a row and hears ten remarks.
+
 **I498 (2026-12-24). The office follows the December plan (Version 365, backlog 190).** Page only. A tester, after eight seasons: "the computerized office sometimes works against your long-term plans. During my final season, I repeatedly had to resolve conflicts between my planned December main event and the office's proposed bookings." Four of four new careers showed it. The player pinned a headliner in week 40 and took the office's cards to the Classic. All four stopped in week 47, and one pair never started its feud at all.
 
 - *Both cards follow the plan.* In a big show's week the plan's result went onto the road card only. Saturday's card kept the booker's own version, with another winner or finish, or an early payoff. Now each match the pair has before the payoff takes that week's result, on both cards.
