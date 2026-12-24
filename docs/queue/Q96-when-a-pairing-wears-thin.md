@@ -17,6 +17,7 @@ Read Review 19 in full. Build points 1 to 4 and point 6, on today's rules:
 3. **Finish advice that's right.** Preview only legal choices, and redo the affected towns after every edit.
 4. **What each cost is.** A local repeat, a settled feud and a feud losing steam are three different things. Say which one, how long it lasts and what clears it. Read the active rules for every figure.
 5. **A pairing that's merely familiar gets no warning.**
+6. **Say what's fresh and what's worn.** [Q116](reports/Q116.md) found one line in the list of matches that called a pairing "Fresh now" and also "Met three or more weeks running · −12%". The feud was fresh, and the match in that town was worn out. Name both, so the two never read as one claim.
 
 Hide matchups with warnings and Show all keep working, including getting back when every choice is hidden.
 

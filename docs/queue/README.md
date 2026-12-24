@@ -1,6 +1,8 @@
 # The job queue
 
-**Queue: open**
+**Queue: paused**
+
+The owner paused every lane on 2026-12-24, because Codex is low on usage. The jobs below keep their places. Until the owner starts it again, a quiet lane isn't a stalled one, and the release owner builds the most urgent fixes.
 
 Jobs that are designed, approved by the owner and ready to build. An agent takes the next one in its lane, finishes it, and takes the one after without waiting for an answer. The release owner keeps at least eight jobs here, reviews what comes back and merges it. Nobody else pushes to `main`.
 

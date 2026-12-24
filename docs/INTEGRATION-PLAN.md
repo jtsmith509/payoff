@@ -199,7 +199,10 @@ The release owner edits this table. Everyone else reads it.
 | [A payoff at every December Classic](queue/Q117-a-payoff-in-december.md) (BACKLOG 161) | 356 | I489 | 1590–1599 |
 | Your main event stays, and the paper pictures its headline (from [Q116](queue/reports/Q116.md)) | 357 | I490 | 1600–1609 |
 | [Reasons you can act on](queue/Q118-reasons-you-can-act-on.md) (BACKLOG 169) | 358 | I491 | 1610–1619 |
-| Next free | 359 | I492 | 1620 onward |
+| Heat as a number in the list of matches (BACKLOG 171) | 359 | I492 | 1620–1629 |
+| Faces that match their bodies (BACKLOG 172) | 360 | I493 | 1630–1639 |
+| Results that open on the headline (BACKLOG 173) | 361 | I494 | 1640–1649 |
+| Next free | 362 | I495 | 1650 onward |
 
 ## Shared files
 

@@ -226,7 +226,7 @@ An outside audit played all six storylines and proposed Promotion Mode: an eight
 
 **Reopened** 2026-12-23. After playing with the new writing, the owner says it's better but "still feeling very mechanical, wooden, rote and formulaic." [Writing that knows the story](writing/VOICE-PLAN.md) has the causes, eight real weeks before and after, and a five-step plan. The owner approved it the same day, in the voice of its samples. Step 1 is [Q61](queue/Q61-stop-the-repeats.md) (Version 320, I453).
 
-**Status:** Step 1 of the writing plan is live (Version 320, I453, Q61). The owner approved the [voice pages](writing/VOICES.md) on 2026-12-23, and [the first stories](writing/STORIES.md) are written and edited; the [blind trial with Gemini](writing/FEUD-TRIAL-BRIEF.md) is ready to run. Each career draws fresh eligible stories in its own order. The booker rests a wording for eight weeks and checks the last two houses. The paper shortens repeat mentions and prints only reactions it can explain. The line-picking fix shipped in [Q9](queue/Q9-no-repeats.md) (Version 283, I416). The 60 new pools had no premature style repeats. The lists still share sentences, and 65% of wrestlers share at least one program line. The owner chose Gemini from the blind trial on 2026-12-23. [Its twenty pieces](writing/SET-1.txt) are kept, and two briefs ask for the rest: [sixty bios](writing/FULL-BIOS-BRIEF.md) and [eighty Courier stories](writing/FULL-COURIER-BRIEF.md). Q33 (Version 300, I433) rests a column for 52 weeks and varies the monthly Saturday advice with the last house and rating.
+**Status:** Step 1 of the writing plan is live (Version 320, I453, Q61). The owner approved the [voice pages](writing/VOICES.md) on 2026-12-23, and [the first 55 stories](writing/STORIES.md) are written and edited. The owner picked Gemini in [the blind trial](writing/FEUD-TRIAL-RESULT.md) (D246), and [the brief for the next 84](writing/REST-BRIEF.md) went to the owner on 2026-12-24. Belt and television stories come after those. Each career draws fresh eligible stories in its own order. The booker rests a wording for eight weeks and checks the last two houses. The paper shortens repeat mentions and prints only reactions it can explain. The line-picking fix shipped in [Q9](queue/Q9-no-repeats.md) (Version 283, I416). The 60 new pools had no premature style repeats. The lists still share sentences, and 65% of wrestlers share at least one program line. The owner chose Gemini from the blind trial on 2026-12-23. [Its twenty pieces](writing/SET-1.txt) are kept, and two briefs ask for the rest: [sixty bios](writing/FULL-BIOS-BRIEF.md) and [eighty Courier stories](writing/FULL-COURIER-BRIEF.md). Q33 (Version 300, I433) rests a column for 52 weeks and varies the monthly Saturday advice with the last house and rating.
 
 The owner's playtest: "it is clear that we need a lot of help writing. Our stories are repetitive, and some are bland, and some are weird." Wrestler bios repeat too.
 
@@ -634,6 +634,24 @@ The owner bought credits "to make more songs or sound effects. Ring announcing, 
 - *Loaded when needed,* like the tunes, so the page doesn't grow.
 
 **Ties:** 89 (sound), 93 (the big nights), 143 (office music), 165 (an honest line in Credits, which has to cover the voice too).
+
+### 171. Heat as a number in the list of matches (raised 2026-12-24)
+
+**Status:** being built as Version 359.
+
+The owner, on the list of matches: "this screen needs to show the numerical delta on Heat so the user can know if its worth exploring without clicking on it." Each match and each face shows the week's change beside the heat letter, and it's the same figure the match sheet gives once you book it.
+
+### 172. Faces that don't blend with their bodies (raised 2026-12-24)
+
+**Status:** next, as Version 360.
+
+The owner, on a picture from the show: "Some of the faces still are not blending well." The heads are paler and more finely shaded than the bodies they sit on. In the owner's picture Harv Kruger has a light face on a dark body, and the Jackal's face is lighter than his neck.
+
+### 173. The results page opens on pictures, and the headline comes third (raised 2026-12-24)
+
+**Status:** next, as Version 361.
+
+The owner: "This layout is not very useful. Three images stacked on top of each other, various sizes, the headline is in the middle of the page, etc." After a show the page stacks the full hall, the referee's decision and then the paper with two more faces. Put the headline first with one main picture, and what the week means straight after it. [The paper in pictures](queue/Q108-the-paper-in-pictures.md) (Version 349) already rebuilt the paper itself.
 
 ## Long term
 
