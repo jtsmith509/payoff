@@ -1361,7 +1361,7 @@ The owner's playtest: "it is clear that we need a lot of help writing. Our stori
 
 ### 130. A results page you can act on (raised 2026-12-23)
 
-**Status:** approved on 2026-12-24. [Q107](queue/Q107-why-it-went-that-way.md) (Version 348, I481) keeps the reasons with each result and leads the review with the strongest on Jobber and Veteran.
+**Status:** approved on 2026-12-24. [Q107](queue/Q107-why-it-went-that-way.md) (Version 348, I481) keeps the reasons with each result. [Q108](queue/Q108-the-paper-in-pictures.md) (Version 349, I482) puts the played finish, gains and losses, photo results, houses and changes in Star Power in the Courier.
 
 The owner, on the page after a week is run: "This page, especially its layout, and especially its art placement, need review. It also needs to be more practical, about what worked, what didn't, and why, so its actionable."
 
@@ -1376,7 +1376,7 @@ The owner, on the page after a week is run: "This page, especially its layout, a
 3. Night by night: seats filled as a bar, the change since last time, the main event's stars and what the night made.
 4. The card in one line a match, and Channel 6 in its own box with a small picture.
 
-**Open:** [Q108](queue/Q108-the-paper-in-pictures.md) lays out the paper, gives each reason its picture and control, and shows who moved.
+**Open:** None. The release owner has the twelve comparisons and the six special editions for review.
 
 ### 132. Pick wrestlers from a wall of faces (raised 2026-12-23)
 
