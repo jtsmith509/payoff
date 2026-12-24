@@ -34,7 +34,7 @@ describe('the office between shows', () => {
   });
   it('leaves the career byte for byte the same through the first year', async () => {
     const c = loadPinnedConstants();
-    const start = () => PROMOTION.start(301, c, undefined, { ...NEW_GAME, career: [], tvOffers: true, economy: openingEconomy(PROMOTION.id, false),
+    const start = () => PROMOTION.start(301, c, undefined, { ...NEW_GAME, career: [], tvOffers: true, economy: openingEconomy(PROMOTION.id, false) ?? undefined,
       style: { featureStyle: 'balanced', rosterStyle: 'mixed' }, premises: true, presence: true, townMemory: true, styleFit: true, settledMemory: true }).world;
     // Drive the real switch, player, fetch, storage and show transitions. The audio
     // sink counts starts. The browser checks below the unit suite cover real decoding.
