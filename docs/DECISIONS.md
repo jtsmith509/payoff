@@ -508,6 +508,12 @@ The designer answered 52 questions through a Codex interview chat while travelin
 - *A phone:* one column; the poster opens in place under its row. At 900 px and up, the list is the left column and the poster stays beside it (my call: the poster is inside its row in the page, laid beside the list with `display: contents`, so one tree serves both widths and a screen reader meets it after its row).
 
 
+**D243. The first year stays as it is** (the owner, 2026-12-24: "Yes, leave the first year as it is"). Closes BACKLOG 28.
+
+- *The miss, accepted:* Promotion Mode fills 83.5% of its seats in year one, over the 40–80% target (D78). Sandbox fills 77.1%. Port Quinlan does it alone, selling out 94% of its nights. By year three Promotion is at 69.3%.
+- *Why:* the one start that got under 80% halved every wrestler's opening popularity. It cost about $28,000 of first-year profit and more than half the wins in The First Champion and Channel 6 ([Q99](queue/reports/Q99.md)).
+- *From now on:* the target still guards every year after the first. A later change that pushes year one well past 84% needs a fresh look.
+
 **D242. The opener keeps today's money** (the owner, 2026-12-24: "Keep today's pay split."). Replaces the opener line in D239 and closes BACKLOG 144.
 
 - *Why:* D239 said yes to moving 30% of the main event's production money to the opener when the measured cost was 1.8% of weekly profit. On today's rules [Q112](queue/reports/Q112.md) measured 7.8%, anywhere from 15.8% to nothing, against a 5% limit.

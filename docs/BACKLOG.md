@@ -12,18 +12,6 @@ Every development idea not yet built lives here, in one list. Each entry has a s
 
 What comes next on the 1952 game: jobs already queued, fixes from playtests, and features with a concrete next step. Tidied on 2026-12-24. Finished items moved to Shipped, overlapping ones were folded together, and the biggest ideas moved to Long term.
 
-### 28. Launch-year occupancy, with headroom (raised 2026-11-30)
-
-**Status:** raised — owner prices filled 80.2% of seats in year one over 100 standard territories (Version 278, engine 0.73.0, I411). The 40–80% target still misses at the top (D78, I129, I138). Checked 2026-12-22 on Version 278.
-
-**Measured again (Q99, 100 territories):** [Promotion Mode fills 83.5% of seats in year one and Sandbox 77.1%](queue/reports/Q99.md). The squeeze is Port Quinlan, which sells out 94% of its nights; the other four towns fill 73.3%. By year three Promotion is down to 69.3%. The only start that gets Promotion under 80% halves opening popularity, and that costs $28,000 of first-year profit and more than half of the First Champion and Channel 6 wins.
-
-**Recommended:** leave the start alone and close this. Needs the owner's yes.
-
-- **Why:** since O106 (finishes move heat, engine 0.16.0), year-1 occupancy at owner prices is 80.4%, just over the 40–80% target. Paired 100-territory reruns (in the calibration report) put the shipped rule at 80.4%, neutral finish factors at 79.2%, and the two re-centred sets at 80.2% and 80.0%. The rule stays, as the designer chose; the miss is recorded (I129, I138).
-- **What to do:** tune launch occupancy against the known launch-year peak (D78, O76: year 1 beats the mature territory) so it sits with some headroom below 80%, not on the edge, without touching O106. Candidates: the starting world (roster careers, starting prestige or popularity), not the finish factors.
-- **Codex's reading (I138):** the shipped factor averages 0.980 across non-blowoff pair-weeks, yet stock runs had 2,292 blowoffs against 2,274 with neutral factors. That supports O106 as the cause through the simulation's feedback, without identifying a single driver.
-
 ### 29. Settings and dependable keyboard controls (raised 2026-11-30, D132)
 
 **Status:** partly built — Settings keeps presentation switches and supports keyboard tabs (I350, Version 217). The draft gained short-window fixes (I382, Version 249) and the Books and Office gained focus fixes (I396, Version 263). Settings also keeps text size and table spacing on this device (I437, Version 304). Colours follow the system.
@@ -2320,6 +2308,18 @@ Built in full, or built in part with the rest folded into another item, which it
 
 Era-agnostic traits (athleticism, the grades) appear as letter grades. Measures that must compare across eras (money, organization value) appear as numbers. Matches appear in stars at half- or quarter-star steps (step to choose).
 - *Replaced by D195 (2026-12-06):* grades for judgments against the standards of the day; numbers for quantities with units and for ratings held constant across eras; stars for matches. The follow-ups are item 65.
+
+### 28. Launch-year occupancy, with headroom (raised 2026-11-30)
+
+**Closed** on 2026-12-24. The owner leaves the first year as it is (D243).
+
+Before that: owner prices filled 80.2% of seats in year one over 100 standard territories (Version 278, engine 0.73.0, I411). The 40–80% target still misses at the top (D78, I129, I138). Checked 2026-12-22 on Version 278.
+
+**Measured again (Q99, 100 territories):** [Promotion Mode fills 83.5% of seats in year one and Sandbox 77.1%](queue/reports/Q99.md). The squeeze is Port Quinlan, which sells out 94% of its nights; the other four towns fill 73.3%. By year three Promotion is down to 69.3%. The only start that gets Promotion under 80% halves opening popularity, and that costs $28,000 of first-year profit and more than half of the First Champion and Channel 6 wins.
+
+- **Why:** since O106 (finishes move heat, engine 0.16.0), year-1 occupancy at owner prices is 80.4%, just over the 40–80% target. Paired 100-territory reruns (in the calibration report) put the shipped rule at 80.4%, neutral finish factors at 79.2%, and the two re-centred sets at 80.2% and 80.0%. The rule stays, as the designer chose; the miss is recorded (I129, I138).
+- **What to do:** tune launch occupancy against the known launch-year peak (D78, O76: year 1 beats the mature territory) so it sits with some headroom below 80%, not on the edge, without touching O106. Candidates: the starting world (roster careers, starting prestige or popularity), not the finish factors.
+- **Codex's reading (I138):** the shipped factor averages 0.980 across non-blowoff pair-weeks, yet stock runs had 2,292 blowoffs against 2,274 with neutral factors. That supports O106 as the cause through the simulation's feedback, without identifying a single driver.
 
 ### 30. Undo for unsubmitted decisions (raised 2026-11-30, D132)
 
