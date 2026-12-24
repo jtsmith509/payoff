@@ -510,7 +510,7 @@ The designer answered 52 questions through a Codex interview chat while travelin
 
 **D240. The office gets a set of tunes** (the owner, 2026-12-24: "I want enough music so it's not noticeably repetitive."). Amends D239's one looping tune (BACKLOG 143).
 - Twelve original tunes of two to three minutes by one small 1952 band, each with its own speed, key and lead instrument. A minute of quiet follows each, so the first repeat comes after about 40 minutes. The order changes each round and no tune comes back in under about 25. The number and the quiet are the release owner's call from what the owner asked for.
-- The owner makes them from [the brief](MUSIC-BRIEF.md) and they go in one at a time. The first arrived with this decision. None goes into the repository until its license is on file.
+- The owner makes them from [the brief](MUSIC-BRIEF.md) and they go in one at a time. The first arrived with this decision, and the owner chose it as the sound for the whole set. None goes into the repository until its license is on file.
 - [Q114](queue/Q114-the-office-music.md) builds the player now. Music stays off until there are six, and the owner then decides whether a new player hears it.
 
 **D239. Five short answers** (the owner, 2026-12-24: "Yes, go ahead with all five."). They clear five items off the short-term backlog.
@@ -6539,6 +6539,21 @@ A station review with no counting shows is an early look. In the deciding week t
 - Up to three stakes, in order of title, payoff, pinned date, refusal warning, biggest heat rise, biggest Star Power move and next story beat. The same forecasts drive Home and the running order. Heat accounts for both cards and the pair's interview. The Star Power figure belongs to the winner.
 - The road gets a separate crowd for each stop with an estimate. A new town says “Your first visit”. Only a known taste gets a reading of the card. Champion keeps the faces, halls, finishes, prices, dates and appointments without forecasts or tastes. The Classic keeps its burgundy and gold.
 - *Checks.* Browser 1500 compares the bill to the chosen finish and the running order on all three levels, checks the narrow phone and opens the opener. Browser 1501 switches between Saturday and the road, visits a hall and opens the main event. Browser 1502 follows a refusal warning through the receipt. Browser 1503 checks the Classic’s sellout and switch. See the [pictures and checks](queue/reports/Q106.md).
+
+**I482 (2026-12-24). The paper in pictures (Version 349, Q108, backlog 130).** Page only. The newspaper lives in `screens/paper.ts`. No further save or rule changes.
+
+- Keep the edition, headline, story and naming rules. Print one weekly total beside the dated still of the played finish. Look up the pair that worked, including a substitution. An injury on the road gets the injured wrestler's last bout. On Saturday a standout undercard bout still earns the photograph.
+- Use I481's selector for up to three gains and three losses. The leads rest across towns and opponents. A fact stays on Champion without the measured reason or heat. An old week opens with its saved material and earlier advice. A live link opens a price, previews a pair, opens an editable time, or goes to a record. A fall to luck offers the bout record alone. Leave an existing draft intact.
+- Main event first on each card. Keep the critic's average and best night, the pairing's result and the link to its actual appearances. Shade a hall to the share of seats it filled and also print the head count and capacity. Open that night from the hall. The six largest movements in whole Star Power open the wrestlers' files.
+- On joining: the result's stamp sits on the winner's half. It was always on the left, over the loser whenever the second name won. A dirty finish is stamped *Dirty win*, the game's own name for it.
+- *Checks.* The shared selector and archive cases are covered in I481. Browser 1520–1522 cover the layout, links, actual finishes, earlier advice and Champion. Migrated 170, 180, 225, 340, 341, 700, 730, 731 and 1281 for the card order, photos and single money strip.
+
+**I486 (2026-12-24). A stub from Millbrook (Version 353, Q113, BACKLOG 111, D239).** Page and art only. The engine and saves stay the same.
+
+- Millbrook Armory keeps the first show and a second ticket only if a later crowd exceeds the first. A tie keeps the earlier night. Press a stub to open that week. A missing opening in the books changes the first label to “Oldest on file”.
+- The report supplies the date, the gate divided by paid attendance, the billed winner or decision and the house. An empty house with no price shows a dash. A seat chosen from the territory seed stays the same. Older packed weeks retain every field this needs.
+- The street build makes one 600 × 400 copy of the Q75 master. The sheet requests it only when it has a ticket. On disk or if the picture fails the ticket prints on plain stock. Each button names the visit in one sentence.
+- *Checks.* The keepsakes tests compare 104 played weeks, pack and read the archive, and cover ties, gaps, two visits in one week, draws, no contests and empty houses. Browser 1560 covers the first two weeks, the link, missing art, truncated history, one shared picture and a $10.50 ticket at 320, 390, 430 and 1280 px.
 
 **I483 (2026-12-24). Repair the phone (Version 350, Q110, backlog 162).** Page only. No change to bookings, saves or the words in the bars.
 

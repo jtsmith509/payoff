@@ -1,0 +1,177 @@
+/** The printed week. Every line and picture refers to the night actually played. */
+import { h, type Child } from '../dom';
+import { business, boutGroups, weeklyLine, storyNight } from '../courier';
+import { paperPicks, type PaperPick } from '../recap-notes';
+import type { WeekReport, NightLine, MatchLine } from '../report';
+import type { Difficulty } from '../save';
+import { signedDollars } from '../week-money';
+import type { Weekday } from '@payoff/engine';
+import { dayName, dateLong, nightDate, nightLabel } from '../civil';
+import type { RingShot } from '../ring-still';
+import { paidChange, visitName, type RoadVisit } from '../towns';
+import { SLOT_TITLES, starText, price } from './formatters';
+
+interface Paper {
+  level: Difficulty;
+  history: readonly WeekReport[];
+  mast: Child;
+  headline: string;
+  story: string;
+  town?: string;
+  featuredBout(n: NightLine): { m: MatchLine; stole: boolean } | null;
+  idByName(name: string): string | undefined | null;
+  classicShort(): string;
+  still(a: string, b: string, top: string, shot: RingShot): HTMLElement;
+  calls: Child;
+  money: Child;
+  news: Child;
+  extra: Child;
+  name(id: string): string;
+  face(id: string): HTMLElement;
+  street(n: NightLine): HTMLElement | null;
+  action(p: PaperPick, id: string): HTMLElement | null;
+  file(id: string, back: string): void;
+  bout(m: MatchLine, night: NightLine, id: string, label: string): Child;
+  show(n: NightLine): void;
+  nightSaid(r: WeekReport, n: NightLine): string | null;
+  visitPrice(r: WeekReport, n: NightLine): number;
+  lastVisit(town: string, week: number): RoadVisit<WeekReport, NightLine> | null;
+  visitLine(prev: RoadVisit<WeekReport, NightLine>): string;
+  soldOutNight(n: NightLine): boolean;
+  promos(nights: NightLine[]): string[];
+}
+
+function paperPhoto(r: WeekReport, p: Paper): HTMLElement | null {
+  const big = r.nights.find(n => n.kind !== 'loop');
+  const loop = r.nights.filter(n => n.kind === 'loop');
+  const hurt = (m: MatchLine) => m.a === r.injured || m.b === r.injured;
+  const lastSeen = r.injured ? loop.findLast(n => n.matches.some(hurt)) : null;
+  const n = big ?? lastSeen ?? loop.find(n => n.town === p.town) ?? storyNight(loop) ?? loop[0];
+  if (!n) return null;
+  const feature = big ? p.featuredBout(n) : null;
+  const m = feature?.m ?? (lastSeen ? lastSeen.matches.find(hurt) : n.matches.at(-1));
+  if (!m) return null;
+  const [a, b] = m.ids ?? [p.idByName(m.a), p.idByName(m.b)];
+  if (!a || !b) return null;
+  const top = m.winnerId ?? (m.winner === m.b ? b : a);
+  const shot = m.winner === null ? 'draw' : m.finish === 'dirty' || m.finish === 'dq' || m.finish === 'draw' ? m.finish : 'clean';
+  const date = nightDate(r.week, n.day as Weekday);
+  const caption = feature?.stole ? `${m.a} and ${m.b} stole the show on the undercard${m.critic !== null ? ', ' + starText(m.critic) + ' by our critic' : ''}`
+    : m.slot !== 'main' ? `${m.a} and ${m.b} on the undercard`
+    : `${m.a} and ${m.b}, ${n.kind === 'tentpole' ? p.classicShort() + "'s " : 'the '}main event`;
+  return h('figure', { class: 'fp-photo', id: 'fp-photo' },
+    p.still(a, b, top, shot),
+    h('figcaption', {}, caption + '. ' + (m.broken ? 'Broken finish. ' : '') + (!m.winner && m.finish !== 'draw' ? 'No contest. ' : '') + dayName(date) + ' in ' + n.town + ', ' + dateLong(date) + '.'));
+}
+
+const heading = (title: string, key = '') => h('h3', { class: 'ink-rule' }, title, h('span'), key && h('small', {}, key));
+const stamp = (m: MatchLine) => m.broken ? 'Broken finish' : !m.winner && m.finish !== 'draw' ? 'No contest'
+  : m.finish === 'draw' ? 'Draw' : m.finish === 'dq' ? 'By DQ' : m.finish === 'dirty' ? 'Dirty win' : 'Won';
+
+function matches(r: WeekReport, paper: Paper, group: NightLine[]) {
+  const first = group[0]!, road = first.kind === 'loop';
+  const bouts = boutGroups(group).reverse();
+  return h('section', { class: road ? 'fp-road' : 'fp-saturday' },
+    h('h4', { class: 'fp-card-title' }, road ? 'On the road' : nightLabel(r.week, first.day as Weekday) + ' · ' + first.town),
+    !bouts.length ? 'No matches' : h('div', { class: 'ink-grid' }, bouts.map(({ runs, decision, critic }, i) => {
+      const { n, m } = runs[0]!;
+      const linkId = m.slot === 'main' ? `series-${n.day}` : `series-${n.day}-${i + 1}`;
+      const where = runs.length < group.length ? runs.map(x => x.n.town).join(', ') : '';
+      const slot = ['main', 'semi', 'opener'].includes(m.slot) ? SLOT_TITLES[m.slot] : `Bout ${n.matches.indexOf(m) + 1}`;
+      const read = runs.find(x => x.m.weekly)?.m;
+      const hidden = paper.level === 'hard';
+      const onCall = read?.ids && r.call?.heatPair === [...read.ids].sort().join('|');
+      const weekly = hidden || onCall ? read?.weekly?.note : weeklyLine(read?.weekly, paper.level);
+      const same = runs.every(x => x.m.winner === m.winner && x.m.finish === m.finish && x.m.broken === m.broken);
+      const winner = same && m.winner ? m.winner : null;
+      const mine = r.decisions?.some(x => x.kind === 'call' && x.bout && x.bout === m.id);
+      const faces = m.ids?.map((id, j) => h('span', { class: winner && winner !== (j ? m.b : m.a) ? 'ink-loser' : '' }, paper.face(id)));
+      const label = m.a + ' vs ' + m.b;
+      const heat = !hidden && read?.weekly?.heat;
+      return h('div', { class: 'fp-bout' },
+        h('div', { class: 'ink-photo', 'aria-hidden': 'true' }, faces,
+          h('span', { class: 'fp-slot' }, slot, where ? ' · ' + where : ''),
+          h('b', { class: 'ink-stamp' + (winner && winner === m.b ? ' ink-right' : '') }, same ? stamp(m) : 'Split results')),
+        h('div', { class: 'fp-pair' }, m.id ? paper.bout(m, n, linkId, label) : label),
+        h('div', { class: 'fp-result' }, decision),
+        h('div', { class: 'fp-grade' }, critic),
+        heat ? h('div', { class: 'ink-heat', 'aria-hidden': 'true', style: `--before:${Math.min(100, heat[0] * 35)}%;--now:${Math.min(100, heat[1] * 35)}%` }) : null,
+        mine ? h('b', { class: 'ink-mine' }, 'Your call') : null,
+        weekly ? h('div', { class: 'fp-weekly' }, read?.weekly?.otherTowns?.length
+          ? h('details', {}, h('summary', {}, weekly), read.weekly.otherTowns.map(line => h('div', {}, line)))
+          : weekly) : null);
+    })), paper.promos(group).map(line => h('p', { class: 'note' }, line)));
+}
+
+function hall(r: WeekReport, n: NightLine, paper: Paper) {
+  const fill = n.capacity ? Math.round(100 * n.attendance / n.capacity) : 0;
+  const { visitPrice, soldOutNight, nightSaid, lastVisit, visitLine } = paper;
+  const said = nightSaid(r, n);
+  const date = nightDate(r.week, n.day as Weekday);
+  const when = nightLabel(r.week, n.day as Weekday);
+  const paid = `${n.attendance.toLocaleString('en-US')} of ${n.capacity.toLocaleString('en-US')}`;
+  const prev = n.kind === 'loop' ? lastVisit(n.town, r.week) : null;
+  const button = h('button', { class: 'link night-link', id: `fp-night-${n.day}`, 'aria-label': `Open ${dayName(date)}’s card in ${n.town}`,
+    'aria-describedby': `fp-house-${n.day}`, onclick: () => paper.show(n) },
+    h('b', {}, `${when} · ${n.town} ›`),
+    h('span', { class: 'num', id: `fp-house-${n.day}` }, `${paid}${soldOutNight(n) ? ' · sold out' : ''}${n.attendance ? ' · ' + price(visitPrice(r, n)) : ''}`,
+      prev ? h('span', { class: 'last-house' }, ` · ${paidChange(n.attendance, prev.n.attendance, paper.level)} since ${prev.since ? 'the ' : ''}${visitName(prev)}`) : null),
+    prev ? h('span', { class: 'note last-house' }, visitLine(prev)) : null);
+  const main = n.matches.find(m => m.slot === 'main');
+  button.prepend(h('span', { class: 'hall-fill', style: `--fill:${fill}%`, 'aria-hidden': 'true' },
+    paper.street(n), h('span', { class: 'hall-mono' }, paper.street(n)), h('b', {}, fill + '%')));
+  button.append(h('span', { class: 'hall-bottom' }, main ? 'Main event ' + starText(main.critic) : '',
+    n.money ? h('b', { class: n.money.net < 0 ? 'bad' : 'good' }, signedDollars(n.money.net)) : null));
+  return h('div', { class: 'ink-hall' }, button,
+    said ? h('p', { class: 'night-said', id: `fp-said-${n.day}` }, said) : null);
+}
+
+function findings(r: WeekReport, paper: Paper) {
+  const { up, down } = paperPicks(r, paper.history, paper.level === 'hard');
+  const group = (title: string, side: string, rows: PaperPick[]) => !rows.length ? null :
+    h('section', { class: 'ink-' + side }, heading(title), rows.map((x, i) => {
+      const id = 'ink-' + side + '-' + i;
+      return h('div', { class: 'ink-pick' },
+        h('span', { class: 'ink-thumb', 'aria-hidden': 'true' }, x.match?.ids ? x.match.ids.map(paper.face) : paper.street(x.night)),
+        h('div', {}, h('strong', {}, x.fact), x.reason && h('div', { class: 'ink-reason' }, x.reason)),
+        paper.action(x, id));
+    }));
+  return !up.length && !down.length ? null : h('div', { class: 'ink-findings' },
+    group('What worked', 'up', up), group('What didn’t', 'down', down));
+}
+
+function movers(r: WeekReport, p: Paper) {
+  const people = Object.entries(r.forecast?.causes?.power ?? {}).map(([id, [a, b]]) => ({ id, a, b, change: b - a }))
+    .sort((x, y) => Math.abs(y.change) - Math.abs(x.change)).slice(0, 6);
+  return !people.length ? null : h('section', {}, heading('Who’s moving', 'Star Power this week'),
+    h('div', { class: 'ink-movers' }, people.map(({ id, a, b, change }) => {
+      const back = 'ink-mover-' + id, name = p.name(id);
+      return h('button', { id: back, class: 'ink-mover', 'aria-label': name + ', Star Power ' + a + ' to ' + b, onclick: () => p.file(id, back) },
+        p.face(id), h('span', {}, name), h('b', { class: change < 0 ? 'bad' : 'good' }, change < 0 ? '▼ ' : '▲ ', Math.abs(change)));
+    })));
+}
+
+export function illustratedPaper(r: WeekReport, p: Paper) {
+  const photograph = paperPhoto(r, p);
+  const road = r.nights.filter(n => n.kind === 'loop');
+  const cards = [...(road.length ? [road] : []), ...r.nights.filter(n => n.kind !== 'loop').map(n => [n])];
+  const net = r.cashAfter - r.cashBefore;
+  const money = business(r.nights, net).split(' · ');
+  return h('article', { class: 'front-page ink-paper', id: 'front-page', 'aria-labelledby': 'results-title' },
+    p.mast,
+    h('div', { class: 'ink-cover' + (photograph ? ' paired' : '') }, photograph,
+      h('div', { class: 'ink-story' },
+        h('h2', { class: 'fp-banner', id: 'results-title', tabindex: -1 }, p.headline),
+        h('p', { class: 'fp-lead headline', id: 'week-headline' }, p.story),
+        h('div', { class: 'fp-money' }, h('div', { class: 'num results-money', id: 'results-money' },
+          money.map((item, i) => {
+            const [figure, label] = item.split(' ');
+            return [i ? h('span', { class: 'sr' }, ' · ') : null, h('span', {}, h('b', { class: i === 2 && net < 0 ? 'bad' : '' }, figure), ' ', label)];
+          })), p.money))),
+    p.calls, p.news, findings(r, p),
+    h('div', { class: 'fp-nights', id: 'fp-nights' },
+      cards.length ? heading('The matches', 'The critic’s stars') : null, cards.map(group => matches(r, p, group)),
+      cards.length ? heading('Around the circuit', 'Color shows how full each hall was') : null,
+      h('div', { class: 'ink-halls' }, r.nights.map(n => hall(r, n, p)))),
+    movers(r, p), p.extra);
+}

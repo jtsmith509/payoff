@@ -12748,7 +12748,7 @@ async function webkitOffice(browser) {
       const names = [out.placed.p1, out.placed.p2].map((t) => /^Promo (.+?)(?: on .+?)? · /.exec(t)?.[1] ?? t);
       out.results = await page.evaluate(() => ({
         rows: [...document.querySelectorAll('tr.promo-result')].map((r) => r.textContent.replace(/\s+/g, ' ')),
-        nights: [...document.querySelectorAll('#fp-nights li')].map((l) => l.textContent.replace(/\s+/g, ' ')).join(' | '),
+        nights: [...document.querySelectorAll('#fp-nights section')].map((l) => l.textContent.replace(/\s+/g, ' ')).join(' | '),
       }));
       out.names = names;
       await page.click('#results-continue');
@@ -13354,7 +13354,7 @@ async function webkitOffice(browser) {
     await toResults(a.page);
     const courier = ((await a.page.textContent('#courier-call').catch(() => '')) ?? '').replace(/\s+/g, ' ').trim();
     const review = ((await a.page.textContent('#review-call').catch(() => '')) ?? '').replace(/\s+/g, ' ').trim();
-    const main = await a.page.locator('#fp-nights .fp-bout').last().innerText();
+    const main = await a.page.locator('#fp-nights .fp-bout').first().innerText();
     const once = courier.includes("Their feud's heat went from") && !main.includes('Heat this week');
     // Reloaded, the paper still leads with the call: the lead is kept with the week's report.
     await a.page.reload();
@@ -17172,7 +17172,7 @@ async function webkitOffice(browser) {
     const got = await page.evaluate(() => {
       const lines = [...document.querySelectorAll('.week-money')];
       const panel = lines[0]?.closest('.report');
-      return { lines: lines.map((e) => e.textContent ?? ''), head: panel?.querySelector('.section-head b')?.textContent ?? '',
+      return { lines: lines.map((e) => e.textContent ?? ''), head: document.querySelector('#results-money span:last-child b')?.textContent ?? '',
         nets: [...(panel?.querySelectorAll('.night-books .nb-net') ?? [])].map((e) => e.textContent ?? '') };
     });
     await ctx.close();
@@ -23178,8 +23178,8 @@ async function webkitOffice(browser) {
     await reload();
     const text = () => page.$$eval('#fp-nights .fp-bout', rows => rows.map(row => row.innerText.replace(/\s+/g, ' ')));
     const rows = await text();
-    if (rows.length !== 2 || !/Becker.*Mercer.*clean three times.*by DQ/.test(rows[0]) || !rows[0].includes('3 of 4 rated')
-      || !/Zaitsev.*Zane.*clean all week.*3\.5★ every night.*1.10 → 1.32/.test(rows[1])
+    if (rows.length !== 2 || !/Becker.*Mercer.*clean three times.*by DQ/i.test(rows[1]) || !rows[1].includes('3 of 4 rated')
+      || !/Zaitsev.*Zane.*clean all week.*3\.5★ every night.*1.10 → 1.32/i.test(rows[0])
       || await page.locator('#fp-nights .night-link').count() !== 4) issues.push(rows);
     for (const colorScheme of ['light', 'dark']) for (const width of [320, 390, 430]) {
       await page.emulateMedia({ colorScheme });
@@ -23190,13 +23190,13 @@ async function webkitOffice(browser) {
       }))) issues.push([width, colorScheme]);
     }
     if (rows.length) {
-      const opener = page.locator('#fp-nights .open-bout').first();
+      const opener = page.locator('#fp-nights .open-bout').last();
       await opener.click();
       const detail = await page.innerText('#bout-nights');
       if (!detail.includes('Millbrook') || !detail.includes('Lone Pine') || !detail.includes('unrated') || !detail.includes('Mercer')
         || await page.$eval('#bout-nights', table => table.scrollWidth > table.parentElement.clientWidth + 1)) issues.push(['detail', detail]);
       await page.keyboard.press('Escape');
-      if (!await page.waitForFunction(() => document.activeElement === document.querySelector('#fp-nights .open-bout'), null, { timeout: 3000 }).catch(() => null)) issues.push('focus');
+      if (!await page.waitForFunction(() => document.activeElement === [...document.querySelectorAll('#fp-nights .open-bout')].at(-1), null, { timeout: 3000 }).catch(() => null)) issues.push('focus');
     }
     // A substitute takes the same number. An old report can lack its number and its weekly read.
     for (const n of r.nights) {
@@ -23210,13 +23210,13 @@ async function webkitOffice(browser) {
     r.cancelled = ['Mon · Port Quinlan'];
     await reload();
     const changed = await text();
-    if (!/Rourke.*DQ/.test(changed[1]) || changed.some(t => /Heat this week|four times/.test(t))
-      || !changed.some(t => /Lone Pine/.test(t)) || !(await page.innerText('#front-page')).includes('Cancelled')) issues.push(changed);
+    if (!changed.some(t => /Rourke.*DQ/i.test(t)) || changed.some(t => /Heat this week|four times/.test(t))
+      || !changed.some(t => /Lone Pine/i.test(t)) || !(await page.innerText('#front-page')).includes('Cancelled')) issues.push(changed);
     const reviewed = await page.textContent('.review-bouts');
     if (!reviewed.includes('unrated') || reviewed.includes('0★')) issues.push(['review', reviewed]);
     if (changed.length) {
       await page.setViewportSize({ width: 320, height: 800 });
-      const button = page.locator('#fp-nights .open-bout').first();
+      const button = page.locator('#fp-nights .open-bout').last();
       await button.click();
       if (await page.$eval('#file-dialog', d => {
         const rect = d.querySelector('#dialog-close').getBoundingClientRect();
@@ -23224,7 +23224,7 @@ async function webkitOffice(browser) {
         return rect.width < 44 || rect.height < 44 || d.scrollWidth > d.clientWidth + 1 || table.scrollWidth > table.parentElement.clientWidth + 1;
       })) issues.push('long names or Close at 320');
       await page.raw.click('#dialog-close');
-      if (!await page.waitForFunction(() => document.activeElement === document.querySelector('#fp-nights .open-bout'), null, { timeout: 3000 }).catch(() => null)) issues.push('Close focus');
+      if (!await page.waitForFunction(() => document.activeElement === [...document.querySelectorAll('#fp-nights .open-bout')].at(-1), null, { timeout: 3000 }).catch(() => null)) issues.push('Close focus');
     }
     check(!issues.length && !errors.length, `Four road nights give each pairing one entry, separate changed opponents and keep dated details within reach (${JSON.stringify(issues)}, ${errors})`);
     await ctx.close();
@@ -23251,11 +23251,11 @@ async function webkitOffice(browser) {
       await page.evaluate(data => localStorage.setItem('payoff-road-to-december', JSON.stringify(data)), g);
       await page.reload(); await continueRun(page); await page.raw.waitForSelector('#front-page', { timeout: 60000 });
       const rows = await page.$$eval('#fp-nights .fp-saturday .fp-bout', els => els.map(e => e.textContent));
-      if (rows.length !== 6 || rows.some((t, i) => !t.includes(names[i][0]) || !t.includes(names[i][1]) || !t.includes(saturday.matches[i].critic + '★'))
+      if (rows.length !== 6 || rows.slice().reverse().some((t, i) => !t.includes(names[i][0]) || !t.includes(names[i][1]) || !t.includes(saturday.matches[i].critic + '★'))
         || rows.filter(t => t.includes('by DQ')).length !== (fourth === 'dq' ? 3 : 2)
         || rows.some(t => /boo|lost the crowd|heat this week/i.test(t)) || await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)) issues.push([fourth, rows]);
     }
-    check(!errors.length && !issues.length, `Saturday prints the whole card in order and the real fourth finish without inventing a reaction (${JSON.stringify(issues)}, ${errors})`);
+    check(!errors.length && !issues.length, `Saturday prints the whole card main event first and the real fourth finish without inventing a reaction (${JSON.stringify(issues)}, ${errors})`);
     await ctx.close();
   }
   // 342. Hide warned matchups before picking, including a same-side call. Keep the sort, the first wrestler and the next slot.
@@ -26634,17 +26634,20 @@ async function webkitOffice(browser) {
     const ring = await delayPictures(page, '**/scenes/courier-ring.*');
     await runCards(page);
     await page.waitForSelector('#results-bill', { timeout: 60000 });
-    await waitingPicture(page, '#fp-photo .courier-photo');
+    await page.raw.waitForSelector('#fp-photo .ring-still img');
     await page.raw.click('#results-bill');
     await waitingPicture(page, '.sf-clip-pic .courier-photo');
     await page.keyboard.press('Escape');
     await page.raw.click('#results-continue');
+    // Measure after the paper has settled. Its tilt changes the bounding box as it lands.
+    await page.locator('.tile-courier .fp-photo').evaluate(el => Promise.allSettled(el.getAnimations().map(a => a.finished)));
     const arrives = await waitingPicture(page, '.tile-courier .courier-photo');
     ring.release();
     await arrives('image[href*="courier-ring."]');
     await page.raw.click('#see-results');
-    check(!!await page.raw.$('#fp-photo .courier-photo.painted') && ring.files.length === 1 && !errors.length,
-      'Reopening the paper reuses its photograph');
+    await page.raw.waitForSelector('#fp-photo .ring-still img');
+    check(ring.files.length === 1 && !errors.length,
+      'Reopening the paper keeps the finish and the clipping reuses its ring');
     await ctx.close();
   }
   // 731. A cold Show File uses the same loaded heads in the poster, program, clipping and collectible.
@@ -26657,8 +26660,8 @@ async function webkitOffice(browser) {
     const busts = await delayPictures(page, /\/portraits\/.*\.bust\./);
     await continueRun(page);
     await page.waitForSelector('#results-bill');
-    await page.raw.waitForSelector('#fp-photo image[href*=".head."]');
-    const paper = await waitingPicture(page, '#fp-photo svg svg', 'preview');
+    await page.raw.waitForSelector('#fp-nights .fp-bout image[href*=".head."]');
+    const paper = await waitingPicture(page, '#fp-nights .fp-bout .pt-svg', 'preview');
     await page.raw.click('#results-bill');
     await waitingPicture(page, '#sf-main .ink-portrait', 'preview');
     await waitingPicture(page, '.sf-clip-pic svg svg', 'preview');
@@ -26670,7 +26673,7 @@ async function webkitOffice(browser) {
     await card('image[href*=".bust."]');
     await page.keyboard.press('Escape');
     await paper('image[href*=".bust."]');
-    check(!await page.raw.$('#fp-photo [data-wait-face]') && !errors.length, 'The print filter keeps its crop as the bust arrives');
+    check(!await page.raw.$('#fp-nights .fp-bout [data-wait-face]') && !errors.length, 'The print filter keeps its crop as the bust arrives');
     await ctx.close();
   }
   // 732. A substitution needs the whole letter board, including the ladder.
@@ -28799,7 +28802,7 @@ async function webkitOffice(browser) {
       return page.evaluate(() => {
         const t = s => document.querySelector(s)?.textContent.trim().replace(/\s+/g, ' ') ?? '';
         // The main event's row only: a mixed undercard still counts its results ("clean three times").
-        const main = [...document.querySelectorAll('#fp-nights .fp-bout')].at(-1)?.textContent.trim().replace(/\s+/g, ' ') ?? '';
+        const main = document.querySelector('#fp-nights .fp-bout')?.textContent.trim().replace(/\s+/g, ' ') ?? '';
         return { banner: t('#results-title'), lead: t('#week-headline'), main, calls: t('#fp-calls') };
       });
     };
@@ -32921,7 +32924,8 @@ async function webkitOffice(browser) {
     await readPlaytestFinal(page, g);
     const money = id => page.evaluate(id => {
       const panel = document.getElementById(id).closest('.report');
-      return [panel.querySelector('.section-head b').textContent, panel.querySelector('.week-money').textContent,
+      const total = panel.closest('#file-dialog, #results-screen').querySelector('#results-money span:last-child b');
+      return [total.textContent, panel.querySelector('.week-money').textContent,
         (panel.textContent.match(/Rounded to the dollar/g) ?? []).length];
     }, id);
     const paper = await money('night-week-money');
@@ -33904,6 +33908,192 @@ async function webkitOffice(browser) {
     check(!await page.raw.$('.fc-classic') && !/sellout/i.test(await page.locator('.fc-price').textContent()) && !errors.length,
       'The road has its own colours and price');
     await ctx.close();
+  }
+
+  // 1520. The illustrated paper opens with the actual finish and starts each card with the main event.
+  {
+    const { ctx, page, errors } = await fresh(browser, null, { touch: true });
+    await scratchRun(page, { seed: 2, level: 'standard' });
+    await page.click('#delegate-run');
+    await page.waitForSelector('#front-page');
+    for (const width of [320, 390, 430, 768, 1280]) {
+      await page.setViewportSize({ width, height: 840 });
+      const view = await page.evaluate(() => ({
+        main: document.querySelector('.fp-bout .fp-slot')?.textContent,
+        shot: !!document.querySelector('#fp-photo .ring-still'),
+        reasons: document.querySelectorAll('.ink-reason').length,
+        seats: document.querySelectorAll('.hall-fill').length,
+        power: document.querySelectorAll('.ink-mover').length,
+        fits: document.documentElement.scrollWidth <= window.innerWidth,
+        // The stamp stays off the dimmed loser, whichever side lost.
+        stamps: [...document.querySelectorAll('.ink-photo')].filter(x => x.querySelector('.ink-loser')).map(x => {
+          const l = x.querySelector('.ink-loser').getBoundingClientRect(), r = x.querySelector('.ink-stamp').getBoundingClientRect();
+          return { side: l.left > x.getBoundingClientRect().left + 5 ? 'right lost' : 'left lost', clear: l.left + l.width / 2 < (r.left + r.right) / 2 ? r.left >= l.right - 3 : r.right <= l.left + 3 };
+        }),
+      }));
+      check(view.shot && /main/i.test(view.main) && view.reasons && view.seats === 4 && view.power === 6
+        && new Set(view.stamps.map(x => x.side)).size === 2 && view.stamps.every(x => x.clear)
+        && view.fits && !errors.length, '1520. The illustrated paper at ' + width + ' ' + JSON.stringify({view, errors}));
+    }
+    await ctx.close();
+  }
+
+  // 1521. The buttons act on the actual pair, price, town, night and wrestler. Older papers still offer their advice.
+  {
+    const { ctx, page, errors } = await fresh(browser, null, { touch: true });
+    await scratchRun(page, { seed: 7, level: 'standard' });
+    await page.click('#delegate-run');
+    await page.raw.waitForSelector('#front-page', { timeout: 60000 });
+    const g = await saved(page), r = g.reports.at(-1);
+    // Isolate each route from the relative ranking of the week's other causes.
+    const nights = r.forecast.causes.nights = r.nights.map(n => [{}, ...n.matches.map(() => [])]);
+    nights[0][0] = { price: 120, gate: -2500 };
+    nights[1][0] = { heat: 85 };
+    nights[0][nights[0].length - 1] = [-4095];
+    nights[0][1] = [-1075];
+    nights[0][2] = [2110];
+    const reload = async () => {
+      await page.evaluate(data => localStorage.setItem('payoff-road-to-december', JSON.stringify(data)), g);
+      await page.reload();
+      await continueRun(page);
+      await page.raw.waitForSelector('#front-page');
+    };
+    await reload();
+    const issues = [];
+    const press = async (id, selector) => {
+      await page.raw.click(id);
+      await page.raw.waitForSelector(selector, { timeout: 5000 });
+    };
+    await press('#ink-up-1', '#venue-card');
+    if (!(await page.textContent('#file-dialog')).includes(r.nights[1].town)) issues.push('town');
+    await page.keyboard.press('Escape');
+    await press('#ink-down-1', '#file-dialog.talent-file');
+    if (!(await page.textContent('#dialog-title')).includes(r.nights[0].matches[0].a)) issues.push('wrestler');
+    await page.keyboard.press('Escape');
+    await press('.ink-mover', '#file-dialog.talent-file');
+    await page.keyboard.press('Escape');
+    await press('.fp-bout .open-bout', '#bout-nights');
+    if (!(await page.textContent('#bout-nights')).includes(r.nights[0].matches.at(-1).a)) issues.push('bout');
+    await page.keyboard.press('Escape');
+    await press('.ink-hall .night-link', '.night[open]');
+    if (!await page.evaluate(town => document.activeElement.closest('.night[open]')?.textContent.includes(town), r.nights[0].town)) issues.push('night');
+    await press('#ink-up-0', '#mu-ring');
+    const selected = await page.$eval('#mu-ring', ring => [ring.dataset.a, ring.dataset.b].sort());
+    if (selected.join() !== [...r.nights[0].matches[1].ids].sort().join()) issues.push(['wrong pair', selected]);
+    await reload();
+    await press('#ink-down-0', '#bout-minutes:focus');
+    await reload();
+    await press('#ink-up-2', '#price:focus');
+    const played = r.nights[0].kind;
+    r.nights[0].kind = 'big';
+    await reload();
+    await press('#ink-up-2', '#sat-price:focus');
+    r.nights[0].kind = played;
+    delete r.forecast.causes;
+    r.nights[0].attendance = 50; // A thin house still earns the earlier advice.
+    await reload();
+    if (await page.raw.$('.ink-findings, .ink-movers') || !await page.raw.$('#lead-take')) issues.push('old paper');
+    const edition = g.editions[r.week];
+    const night = r.nights.find(n => n.town === edition.town);
+    const main = night.matches.at(-1);
+    Object.assign(main, { winner: null, finish: 'no_contest', broken: true });
+    delete main.winnerId;
+    await reload();
+    if (!/Broken finish.*No contest/.test(await page.textContent('#fp-photo figcaption'))
+      || !await page.raw.$('#fp-photo [data-shot="draw"]')) issues.push('broken finish');
+    const other = night.matches[0];
+    Object.assign(main, { winner: other.a, winnerId: other.ids[0], finish: 'clean', broken: false,
+      b: other.a, ids: [main.ids[0], other.ids[0]] });
+    await reload();
+    if (!(await page.textContent('#fp-photo figcaption')).includes(other.a)
+      || await page.getAttribute('#fp-photo .ring-still', 'data-top') !== other.ids[0]) issues.push('substitute');
+    check(!errors.length && !issues.length, '1521. Each finding opens the right control ' + JSON.stringify({ issues, errors }));
+    await ctx.close();
+  }
+  // 1522. Champion gets the same facts, with the causes and heat kept private.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 7, level: 'hard' });
+    await page.click('#delegate-run');
+    await page.raw.waitForSelector('#front-page', { timeout: 60000 });
+    const text = await page.textContent('#front-page');
+    check(!!await page.raw.$('.ink-pick button') && !await page.raw.$('.ink-reason, .ink-heat') && !/heat/i.test(text) && !errors.length,
+      '1522. Champion sees facts and controls ' + JSON.stringify(errors));
+    await ctx.close();
+  }
+
+  // 1560. The Millbrook keepsakes come from played shows. A new high replaces only the second ticket.
+  {
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
+    const requests = new Set();
+    page.on('request', r => { if (r.url().includes('millbrook-ticket.')) requests.add(r.url()); });
+    await scratchRun(page, { seed: 27 });
+    const open = async () => {
+      await page.click('#mast-crest');
+      await page.raw.click('#promo-circuit');
+      await page.raw.click('#circuit-T-B-venue');
+      await page.raw.waitForSelector('#venue-card');
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        const section = document.querySelector('#venue-kept');
+        if (section) {
+          section.scrollIntoView({ block: 'center', behavior: 'instant' });
+          await Promise.all([...section.querySelectorAll('img')].map(img => img.decode().catch(() => {})));
+        }
+      });
+    };
+    const read = () => page.evaluate(() => [...document.querySelectorAll('#venue-kept button')].map(b => ({
+      line: b.getAttribute('aria-label'), seat: b.querySelector('.stub-seat').textContent,
+      image: !!b.querySelector('img')?.naturalWidth,
+      fits: b.getBoundingClientRect().height >= 44 && b.scrollWidth <= b.clientWidth + 1 &&
+        [...b.querySelectorAll('.stub-print span')].every(s => s.scrollWidth <= s.clientWidth + 1)
+        && document.querySelector('#venue-card').scrollWidth <= document.querySelector('#venue-card').clientWidth + 1,
+    })));
+    const close = () => page.raw.click('#dialog-close');
+    await open();
+    const empty = !await page.raw.$('#venue-kept') && !requests.size;
+    await close();
+    await playOfficeWeek(page);
+    const g = await saved(page), first = g.reports.at(-1).nights.find(n => n.town === 'Millbrook');
+    const lazy = !requests.size;
+    await open();
+    const one = await read();
+    await close();
+    await playOfficeWeek(page);
+    const twoWeeks = await saved(page);
+    // A record night with a long price, keeping its own main event.
+    const second = twoWeeks.reports.at(-1).nights.find(n => n.town === 'Millbrook');
+    Object.assign(twoWeeks.reports[0].nights.find(n => n.town === 'Millbrook'), { attendance: 345, gate: 345 * 150 });
+    second.attendance = 1234; second.gate = 1234 * 1050;
+    await promotionRun(page, twoWeeks);
+    await open();
+    const two = await read();
+    let fit = true;
+    for (const [width, height] of [[320, 568], [390, 844], [430, 932], [1280, 800]]) {
+      await page.setViewportSize({ width, height });
+      fit &&= (await read()).every(row => row.fits);
+    }
+    let linked = false;
+    if (two.length === 2) {
+      await page.raw.click('#venue-kept button:last-child');
+      linked = !!await page.raw.$('dialog[open] .report');
+    }
+    await page.raw.click('#dialog-close');
+    await page.route('**/streets/millbrook-ticket.*', route => route.abort());
+    twoWeeks.reports.shift();
+    await promotionRun(page, twoWeeks);
+    await open();
+    const old = await read();
+    await ctx.close();
+    check(old.length === 1 && old[0].line.startsWith('Oldest on file') && !old[0].image && old[0].fits
+      && old[0].line.includes('$10.50') && old[0].seat === one[0]?.seat,
+      `An older Millbrook file names the oldest surviving ticket and prints it without its picture (${JSON.stringify(old)})`);
+    check(empty && lazy && one.length === 1 && one[0].image && one[0].line.includes(first.matches.at(-1).winner ?? 'Main event')
+      && two.length === 2 && two[0].seat === one[0].seat && two[1].seat === two[0].seat && requests.size === 1
+      && two[0].line.includes('$1.50') && two[0].line.includes('345 paid') && two[1].line.includes('$10.50')
+      && two[1].line.includes('1,234 paid') && two[1].line.includes(second.matches.at(-1).winner ?? 'Main event')
+      && fit && linked && !errors.length,
+      `Millbrook keeps the first stub and best house in the same seat, with a way back to the week (${JSON.stringify({ empty, lazy, one, two, fit, linked, errors })})`);
   }
 
   // 1530. Walk a touch week at both reading sizes. Measure the rendered controls, including the ones off screen.
