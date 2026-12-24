@@ -1043,7 +1043,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     booker: bookerGrades,
     ...(styleOf(world) ? { style: styleOf(world)! } : {}),
     ...(rosterStyleOf(world) ? { rosterStyle: rosterStyleOf(world)! } : {}),
-    ...(world.premises ? { premises: true as const } : {}),
+    ...(world.premises ? { premises: world.premises.version === 2 ? 2 as const : true as const } : {}),
     ...(world.feuds ? { feuds: true as const, feuding: Object.freeze([...feudingIds].sort()) } : {}),
     ...(world.promos ? { promos: true as const } : {}),
     ...((e) => (e ? { promoEnds: e } : {}))(promoLifts(world)),
@@ -1183,7 +1183,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
       if (!s) throw cardRejected(`tick: premise: ${id} isn't on the active roster`);
       return s;
     };
-    for (const p of cards.premises) opening.set(pairKey(p.a, p.b), openPremise(readPremise(p.kind, subject(p.a), subject(p.b))));
+    for (const p of cards.premises) opening.set(pairKey(p.a, p.b), openPremise(readPremise(p.kind, subject(p.a), subject(p.b), world.premises?.version ?? 1)));
   }
   validateCards(cards.loop, cards.big, cal, roster, wrestlers, c, shortage, programOf, title, (id) => !title || (titleEligible(title, characters[id]) && !w(id).attraction?.deal), (id) => characters[id]?.division, world.finishes, world.promos !== undefined, world.repeatRules);
   emit('cards_locked', null, [], { loop: cards.loop.id, big: cards.big?.id ?? null });
@@ -1837,7 +1837,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
       premisesInUse = new Map();
       for (const r of rels) if (r.program?.premise) premisesInUse.set(r.program.premise.kind, (premisesInUse.get(r.program.premise.kind) ?? 0) + 1);
     }
-    const read = bookerPremise(x, y, premisesInUse);
+    const read = bookerPremise(x, y, premisesInUse, world.premises?.version ?? 1);
     if (!read) return undefined;
     premisesInUse.set(read.kind, (premisesInUse.get(read.kind) ?? 0) + 1);
     return openPremise(read);

@@ -35072,6 +35072,126 @@ async function webkitOffice(browser) {
     check(errors.length === 0, `and nothing on the page fails (${errors.join('; ')})`);
     await ctx.close();
   }
+  // 1710. A contract memo says what it's about (I502, the owner's testing: some had no body text): the deal that ends, the ask,
+  // and what no deal means; the same words once answered, and after a reload, when the slip has gone.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.goto(PAGE);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await playTo(page, 45);
+    await page.waitForSelector('#renewal', { timeout: 60000 });
+    await openLetterWith(page, '#renewal');
+    const memo = () => page.evaluate(() => { const a = [...document.querySelectorAll('#inbox-desk article.paper')].find((e) => /^inbox-renewal/.test(e.id)); return { id: a?.id ?? null, body: [...a?.querySelectorAll('.body p') ?? []].map((p) => p.textContent).join(' '), slip: !!a?.querySelector('#renewal') }; });
+    const asked = await memo(), terms = await page.textContent('#deal-terms');
+    await page.click('#renewal-accept');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const again = async () => { await page.click('#tab-inbox'); await page.raw.click('#' + asked.id.replace('inbox-', 'inbox-row-')); return memo(); };
+    const answered = await again();
+    await page.reload(); await continueRun(page); await page.waitForTimeout(500);
+    const reloaded = await again();
+    const m = /^(.+)'s deal runs out this week\. It pays (\$[\d,]+) a week and ([\d.]+) points\. The ask is (\$[\d,]+) and ([\d.]+) points, for another year\. Without a new deal, this is the last week that name is on the bill(, and the .+ is vacant)?\.$/.exec(asked.body);
+    check(!!m && m.slice(2, 6).every((x) => terms.includes(x)) && asked.slip && !answered.slip && answered.body === asked.body && reloaded.body === asked.body && errors.length === 0,
+      `the contract memo gives the deal, the ask and what no deal means, the slip's own figures, and reads the same once answered and after a reload (${JSON.stringify({ asked, answered: answered.body === asked.body, reloaded: reloaded.body, errors })})`);
+    await ctx.close();
+  }
+
+  // 1711. A feud taken back takes its premise with it (I502, the owner's testing: undone, it was still there), and so does a start
+  // form that's cancelled or turned to another pair.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 3 });
+    await page.click('#tab-feuds');
+    await page.click('#feud-start');
+    await page.waitForSelector('#feud-start-table');
+    const ids = await page.$$eval('#feud-start-table tbody button[id^="feud-start-pick-"]', (bs) => bs.map((b) => b.id));
+    const open = async (id) => { await page.click('#' + id); await page.waitForSelector('#feud-start-form'); const [a, b] = id.replace('feud-start-pick-', '').split('-'); return { sel: `#feud-premise-${a}-${b}`, k: `${a}-${b}` }; };
+    const value = (f) => page.$eval(f.sel, (e) => e.value);
+    const one = await open(ids[0]);
+    const kind = await page.$eval(one.sel, (s) => [...s.options].map((o) => o.value).find((v) => v && v !== 'none'));
+    await page.selectOption(one.sel, kind);
+    const picked = await value(one);
+    await page.click('#feud-start-cancel');
+    const cancelled = await value(await open(ids[0]));
+    await page.selectOption(one.sel, kind);
+    await open(ids.at(-1));
+    const turned = await value(await open(ids[0]));
+    await page.selectOption(one.sel, kind);
+    await page.click('#feud-start-go');
+    await page.waitForSelector(`#feud-toggle-${one.k}`);
+    if (!(await page.$(`#feud-undo-${one.k}`))) await page.click(`#feud-toggle-${one.k}`);
+    await page.click(`#feud-undo-${one.k}`);
+    await page.waitForSelector('#feud-start');
+    await page.click('#feud-start');
+    await page.waitForSelector('#feud-start-table');
+    const undone = await value(await open(ids[0]));
+    check(picked === kind && cancelled === '' && turned === '' && undone === '' && errors.length === 0,
+      `a premise picked for a new feud goes when the form is cancelled, turned to another pair, or the feud is undone (${JSON.stringify({ kind, picked, cancelled, turned, undone, errors })})`);
+    await ctx.close();
+  }
+
+  // 1712. No match or hall is under both "What worked" and "What didn't" (I502, the owner's testing): it's in the list where it
+  // mattered more, and its reason the other way stands beside it.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 6 });
+    const both = [], buts = []; let papers = 0;
+    for (let k = 0; k < 8; k++) {
+      await playOfficeWeek(page);
+      await page.click('#see-results');
+      await page.raw.waitForSelector('#results-screen', { timeout: 60000 });
+      const { up, down, but } = await page.evaluate(() => { const g = (s) => [...document.querySelectorAll(`.ink-${s} .ink-pick strong`)].map((e) => e.textContent); return { up: g('up'), down: g('down'), but: [...document.querySelectorAll('.ink-reason')].map((e) => e.textContent).filter((t) => / But /.test(t)) }; });
+      papers += up.length && down.length ? 1 : 0;
+      both.push(...up.filter((x) => down.includes(x))); buts.push(...but);
+      await page.click('#results-continue');
+    }
+    check(papers >= 3 && !both.length && buts.length > 0 && buts.every((t) => /^[A-Z].*\. But [a-z].*\.$/.test(t)) && errors.length === 0,
+      `eight papers never file one match or hall under both lists, and one that went both ways says both (${JSON.stringify({ papers, both, buts: buts.slice(0, 3), errors })})`);
+    await ctx.close();
+  }
+
+  // 1713. The talent tables keep their last figures clear of the week's button at every window width (I502, the owner's testing:
+  // at about 1,000 pixels the free agents' Points were cut off).
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 4 });
+    const bad = [], seen = [];
+    for (const [tab, box] of [['free', 'free-agents-body'], ['roster', 'roster-board-body']]) for (const v of ['booking', 'scouting', 'contracts', 'performance']) {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.click('#tab-roster'); await page.click('#talent-tab-' + tab); await page.raw.waitForSelector('#' + box, { timeout: 10000 });
+      if (!(await page.raw.$('#talent-view-' + v))) continue;
+      await page.click('#talent-view-' + v); seen.push(`${tab} ${v}`);
+      for (const w of [780, 900, 1000, 1010, 1040, 1100, 1160, 1180, 1200, 1366]) {
+        await page.setViewportSize({ width: w, height: 800 }); await page.waitForTimeout(50);
+        const r = await page.evaluate((id) => { const t = document.querySelector(`#${id} table`); if (!t) return null; const c = [...t.querySelector('tbody tr').children]; return Math.max(t.scrollWidth - t.parentElement.clientWidth, Math.round(c.at(-2).getBoundingClientRect().right - c.at(-1).getBoundingClientRect().left)); }, box);
+        if (r === null || r > 0) bad.push(`${tab} ${v} at ${w}: ${r}`);
+      }
+    }
+    check(seen.length === 7 && !bad.length && errors.length === 0, `the free agents and the roster show every figure beside the week's button from 780 to 1,366 pixels wide (${JSON.stringify({ seen: seen.length, bad, errors })})`);
+    await ctx.close();
+  }
+  // 1714. Cut Him Down to Size never makes the hero the cheat (I502, the owner's testing): in every pairing of a hero and a heel the
+  // booker offers, it's the heel who keeps getting away with it, whoever is bigger.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 4 });
+    const g = await saved(page), of = (id) => g.world.wrestlers[id], who = (id) => of(id).ringName ?? of(id).name;
+    await page.click('#tab-feuds');
+    await page.click('#feud-start');
+    await page.waitForSelector('#feud-start-table');
+    const pairs = (await page.$$eval('#feud-start-table tbody button[id^="feud-start-pick-"]', (bs) => bs.map((b) => b.id.replace('feud-start-pick-', '').split('-')))).filter(([a, b]) => of(a).alignment !== of(b).alignment);
+    const told = [];
+    for (const [a, b] of pairs) {
+      await page.click(`#feud-start-pick-${a}-${b}`);
+      await page.waitForSelector(`#feud-premise-${a}-${b}`);
+      await page.selectOption(`#feud-premise-${a}-${b}`, 'size');
+      const [heel, hero] = of(a).alignment === 'heel' ? [a, b] : [b, a], text = (await page.textContent('#feud-start-form')).replace(/\s+/g, ' ');
+      if (!text.includes(`${who(heel)} keeps getting away with it until ${who(hero)} cuts`)) told.push((text.match(/Cut Him Down to Size: [^.]*/) ?? [text])[0].slice(0, 160));
+    }
+    check(g.world.premises.version === 2 && pairs.length >= 10 && !told.length && !errors.length,
+      `in ${pairs.length} pairings of a hero and a heel, the heel gets away with it and the hero has the last word (${JSON.stringify([g.world.premises, told, errors])})`);
+    await ctx.close();
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

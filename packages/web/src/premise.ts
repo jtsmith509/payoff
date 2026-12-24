@@ -23,7 +23,7 @@ export const subjectOf = (r: BookerRosterEntry): PremiseSubject => ({
 export function premiseReads(view: BookerView, a: string, b: string): PremiseRead[] | null {
   const x = view.roster.find((r) => r.id === a), y = view.roster.find((r) => r.id === b);
   if (!x || !y) return null;
-  return PREMISE_KINDS.map((k) => readPremise(k, subjectOf(x), subjectOf(y)));
+  return PREMISE_KINDS.map((k) => readPremise(k, subjectOf(x), subjectOf(y), view.premises === 2 ? 2 : 1));
 }
 
 /** The pair a premise reads, by role: the favoured (underdog, talker, prospect) and the other (big man, other, veteran). */
@@ -40,6 +40,9 @@ export function fitWhy(read: PremiseRead, a: string, b: string, name: (id: strin
       case 'small_reputation': return `${F} is already the bigger name, so it isn't much of an upset.`;
       case 'underdog_face': return `${F} is a face the crowd will get behind.`;
       case 'underdog_heel': return `${F} is a heel: the crowd won't root for the underdog.`;
+      case 'hero_size': return `${F} has the size on ${O}, so ${O} has to steal every win.`;
+      case 'heel_name': return `${O} has the bigger name, and the crowd wants to see it taken away.`;
+      case 'hero_name': return `${F} is already the bigger name, so there isn't much of ${O} to cut down.`;
       case 'two_talkers': return `Both of them can talk, so ${F} and ${O} can carry an argument week to week.`;
       case 'talker_vs_worker': return `${F} can talk, and ${O} works well enough to answer in the ring.`;
       case 'one_talker': return `${F} can talk, but ${O} can't hold up the other end.`;
@@ -57,7 +60,7 @@ export function premiseGuide(read: Pick<PremiseRead, 'kind' | 'favoured'>, a: st
   const { fav, other } = roles(read, a, b), F = name(fav), O = name(other);
   switch (read.kind) {
     case 'size': return {
-      route: `${F} survives: a dirty finish, a DQ or a draw, or ${O} winning any way but clean.`,
+      route: `Neither wins clean yet: a dirty finish, a DQ or a draw keeps it going.`,
       stall: `${O} winning clean two weeks running, or ${F} winning clean before the payoff.`,
       payoff: `${F} wins clean at the blowoff.`,
     };
@@ -133,7 +136,7 @@ export function premiseHeadline(p: Pick<ProgramPremise, 'kind' | 'favoured'>, a:
   const { fav, other } = roles(p, a, b), F = name(fav), O = name(other);
   if (what === 'stall') {
     switch (p.kind) {
-      case 'size': return { headline: `Is anyone left to cut ${O} down to size?`, body: `The fans who came to see ${F} pull the upset went home doubting it will ever come.` };
+      case 'size': return { headline: `Is anyone left to cut ${O} down to size?`, body: `The fans who came to see ${F} do it went home doubting it will ever happen.` };
       case 'lastWord': return { headline: `Not a word between ${F} and ${O}`, body: `The argument that filled the halls has gone quiet, and the crowd has noticed.` };
       case 'oldGuard': return { headline: `${F} beats ${O} already`, body: `The crowd wanted ${F} to earn it; they got the ending before the story.` };
     }

@@ -207,7 +207,7 @@ function bookWeek(view: BookerView, c: Constants, rng: RngSource, lean?: Lean): 
       const running = view.pairs.get(pairKey(p.a, p.b))?.program;
       if (running?.premise) { premiseOn.set(pairKey(p.a, p.b), running.premise); continue; }
       if (p.weeks !== 0 || running) continue;
-      const read = bookerPremise(subject(byId.get(p.a)!), subject(byId.get(p.b)!), inUse);
+      const read = bookerPremise(subject(byId.get(p.a)!), subject(byId.get(p.b)!), inUse, view.premises === 2 ? 2 : 1);
       if (!read) continue;
       use(read.kind);
       const [a, b] = p.a < p.b ? [p.a, p.b] : [p.b, p.a];

@@ -6,7 +6,7 @@ import { withFeuds } from '../rel/feuds';
 import { withPromoEnds, withPromos } from '../rel/promos';
 import { withStyle, type StyleChoice } from '../ai/style';
 import { withPresence } from '../sim/presence';
-import { withPremises } from '../rel/premise';
+import { withPremises, type PremiseVersion } from '../rel/premise';
 import { withTownMemory } from '../rel/towns';
 import { settledTuneOf, withSettledMemory, type SettledTune } from '../rel/settled';
 import { withStyleFit } from '../match/fit';
@@ -536,7 +536,7 @@ export function draftSpend(pool: Pick<DraftPool, 'candidates' | 'allowance'>, pi
  * The sandbox's world from the pool and the picks. It opens with a vacant championship (D138) unless `title` is false:
  * runs drafted before titles (engine 0.18.0) rebuild without one.
  */
-export function createDraftWorld(pool: DraftPool, picks: readonly string[], c: Constants, opts: { title?: boolean; economy?: Economy; style?: StyleChoice; premises?: boolean; presence?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean | SettledTune; moves?: boolean; halls?: boolean | HallRate; admission?: boolean; finishes?: boolean; feuds?: boolean; promos?: boolean; promoEnds?: boolean; starPowerRules?: World['starPowerRules']; repeatRules?: World['repeatRules']; nightRules?: World['nightRules']; townRules?: World['townRules']; tvRules?: World['tvRules']; career?: CareerOpening } = {}): World {
+export function createDraftWorld(pool: DraftPool, picks: readonly string[], c: Constants, opts: { title?: boolean; economy?: Economy; style?: StyleChoice; premises?: boolean | PremiseVersion; presence?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean | SettledTune; moves?: boolean; halls?: boolean | HallRate; admission?: boolean; finishes?: boolean; feuds?: boolean; promos?: boolean; promoEnds?: boolean; starPowerRules?: World['starPowerRules']; repeatRules?: World['repeatRules']; nightRules?: World['nightRules']; townRules?: World['townRules']; tvRules?: World['tvRules']; career?: CareerOpening } = {}): World {
   const contracts = draftContracts(pool, c, opts.economy, opts.career?.openingPay);
   const problem = draftProblem(pool, picks, contracts);
   if (problem) throw new Error(`createDraftWorld: ${problem}`);
@@ -545,7 +545,7 @@ export function createDraftWorld(pool: DraftPool, picks: readonly string[], c: C
   const start = assemble(pool.identity, c, pool, [...picks].sort(), { title: opts.career ? false : opts.title ?? true, allowance: !contracts });
   const world = withStyle(withEconomy(start, opts.economy, c, contracts?.terms), opts.style);
   // The premise rules (D178), with the style rules; the Presence rules (slice 2) for the station that may come.
-  const premised0 = opts.premises ? withPremises(world) : world;
+  const premised0 = opts.premises ? withPremises(world, opts.premises) : world;
   // The town rules (D182 release 2), with them.
   const premised1 = opts.townMemory ? withTownMemory(premised0) : premised0;
   const premised2 = opts.styleFit ? withStyleFit(premised1) : premised1;

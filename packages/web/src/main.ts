@@ -38,10 +38,10 @@ import {
   mainCutChance, cardTaste, cardMinutes, boutDrawEstimate, defaultAllocation, fHype, isMaskedRingName, showMinutes, stepWeek, decemberNotes, leavesClassicBare, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutForecast, bookerViewOf, heatPath, premisePaidOff, eventAdjustRates, eventWeeks, bookingWarnings, boutsToMatches, priceForecast, drawFactor, buildProblem, cardSizes, completeCard, feudGrade, feudOptions, freshness, heatForecast, keptSegments, promoHeatPart, promoCount, ringMinutes, suggestBout, boutIdeas,
   type BookingWarning, type BoutForecast, type HeatPathWeek, type HeatForecast,
   type AssistCard, type BookerView, type SegmentBooking, type BoutPlan, type Card, type CardFix, type Cents, type Decision, type FinishType, type MatchBooking, type PositionLabel, type OwnerDecisions, type OwnerRosterEntry, type OwnerView, type RecoveryPlan,
-  type RefusalResponse, type StepResult, type TickResult, type WeekAnswers, type WeekCards, type World, type WrestlerState, officeTalk, presenceRead, styleChoiceOf, type StyleChoice, PREMISE_TITLE, PREMISE_KINDS as PREMISE_KINDS_PAGE, premiseOf, type PremiseChoice, type PremiseKind, type ProgramPremise,
+  type RefusalResponse, type PremiseVersion, type StepResult, type TickResult, type WeekAnswers, type WeekCards, type World, type WrestlerState, officeTalk, presenceRead, styleChoiceOf, type StyleChoice, PREMISE_TITLE, PREMISE_KINDS as PREMISE_KINDS_PAGE, premiseOf, type PremiseChoice, type PremiseKind, type ProgramPremise,
   ATTRACTION_APPEAL, attractionDatesLeft, attractionOpen, heldAttractions, lossAgreedFor, legalPairCount, ROAD_OPENINGS, type Attraction,
   CHANNEL_SIX, AFTERGLOW, AUDIENCE, BUILD, JUDGED_EPISODES, OFFER, RENEW_BAR, SEASON_WEEKS, SPEND, SPEND_DIRTY, freezeTv, homeTown as stationHome, onAir, renewalCount, seasonEpisodes, stationScore, tvActive, type AirChoice, type BroadcastPick, type Episode, type RenewalCount, type Television,
-  draftFaces, DEFAULT_HOOKS, PAYOFF_RESOLVES, PAYROLL, RAISE_CLEAR_WEEKS, careerOpening, judgedWorth, shortfall, isShort, counterEstimate, counterPoints, counterProblem, offerablePoints, recoveryKey, refusalKey, renewalKey, type Economy, type Mood, type RenewalAnswer, type SimHooks,
+  draftFaces, DEFAULT_HOOKS, PAYOFF_RESOLVES, PAYROLL, RAISE_CLEAR_WEEKS, type DealTerms, type RenewalSituation, careerOpening, judgedWorth, shortfall, isShort, counterEstimate, counterPoints, counterProblem, offerablePoints, recoveryKey, refusalKey, renewalKey, type Economy, type Mood, type RenewalAnswer, type SimHooks,
 } from '@payoff/engine';
 import { PAPER_KIND_LABEL, paperLead, paperName, RENDERED_CLAIMS, renderItem, type Paper, type SlipBox } from '@payoff/media';
 import { keepBouts } from './book-feud';
@@ -2156,7 +2156,7 @@ function rebuildSave(raw: Record<string, unknown>, retry?: PrintedSave): (Printe
     const rules = rulesProblem(raw.world);
     if (rules) throw new Error(rules);
     // The run's premise rules (D178): a save without them rebuilds without premises.
-    const premises = !!(raw.world as { premises?: unknown }).premises;
+    const premises = (raw.world as Partial<World>).premises?.version ?? false;
     // Its Presence rules (D178 slice 2): a save without them rebuilds without Presence.
     const presence = !!(raw.world as { presence?: unknown }).presence;
     // Its town rules (D182 release 2): a save without them rebuilds without them.
@@ -2489,15 +2489,15 @@ const thinTowns = (r: WeekReport): string[] => [...new Set(r.nights.filter((n) =
  * A run's own rules, as a choice to inherit (D160, D158): its pay rules (null: the legacy economy) and its style (null:
  * the legacy booker).
  */
-interface RunRules { careerRecord?: Drafted['careerRecord']; economy: Economy | null; style: StyleChoice | null; /** The premise rules (D178). */ premises: boolean; /** The Presence rules (D178 slice 2). */ presence: boolean; /** The town rules (D182 release 2). */ townMemory: boolean; /** The style rules for the ring (D182 release 3). */ styleFit: boolean; /** The settled rules (D187), with the run's tuning. */ settledMemory: boolean | SettledTune; /** The move rules (D196). */ moves: boolean; /** The hall rules (D198), at the run's rate. */ halls: true | HallRate | null; /** The admission rules (D199). */ admission: boolean; /** The finishes rules (D207). */ finishes: boolean; /** The feud rules (D209). */ feuds: boolean; /** The promo rules (D211). */ promos: boolean; /** The promo ends (D218). */ promoEnds: boolean; starPowerRules?: World['starPowerRules']; /** The rotate loop (I410). */ repeatRules?: World['repeatRules']; /** The night decides (I411). */ nightRules?: World['nightRules']; /** Towns with tastes (I418). */ townRules?: World['townRules']; /** The broadcast's offers (I439). */ tvRules?: World['tvRules']; /** A feud for the Classic (I489). */ decemberRules?: World['decemberRules'] }
-const rulesOf = (w: Partial<Pick<World, 'career' | 'economy' | 'style' | 'promotion' | 'premises' | 'presence' | 'townMemory' | 'styleFit' | 'settledMemory' | 'moves' | 'halls' | 'admission' | 'finishes' | 'feuds' | 'promos' | 'promoEnds' | 'starPowerRules' | 'repeatRules' | 'nightRules' | 'townRules' | 'tvRules' | 'decemberRules'>> | null | undefined, drafted?: Drafted): RunRules => ({ careerRecord: savedCareer(drafted) ?? w?.career, economy: w?.economy ?? null, style: styleChoiceOf(w as World | undefined), premises: !!w?.premises, presence: !!w?.presence, townMemory: !!w?.townMemory, styleFit: !!w?.styleFit, settledMemory: settledTuneOf(w?.settledMemory) ?? false, moves: !!w?.moves, halls: hallRateOf(w?.halls), admission: !!w?.admission, finishes: !!w?.finishes, feuds: !!w?.feuds, promos: !!w?.promos, promoEnds: !!w?.promoEnds, ...(w?.starPowerRules ? { starPowerRules: w.starPowerRules } : {}), ...(w?.repeatRules ? { repeatRules: w.repeatRules } : {}), ...(w?.nightRules ? { nightRules: w.nightRules } : {}), ...(w?.townRules ? { townRules: w.townRules } : {}), ...(w?.tvRules ? { tvRules: w.tvRules } : {}), ...(w?.decemberRules ? { decemberRules: w.decemberRules } : {}) });
+interface RunRules { careerRecord?: Drafted['careerRecord']; economy: Economy | null; style: StyleChoice | null; /** The premise rules (D178), at the run's version (I502). */ premises: false | PremiseVersion; /** The Presence rules (D178 slice 2). */ presence: boolean; /** The town rules (D182 release 2). */ townMemory: boolean; /** The style rules for the ring (D182 release 3). */ styleFit: boolean; /** The settled rules (D187), with the run's tuning. */ settledMemory: boolean | SettledTune; /** The move rules (D196). */ moves: boolean; /** The hall rules (D198), at the run's rate. */ halls: true | HallRate | null; /** The admission rules (D199). */ admission: boolean; /** The finishes rules (D207). */ finishes: boolean; /** The feud rules (D209). */ feuds: boolean; /** The promo rules (D211). */ promos: boolean; /** The promo ends (D218). */ promoEnds: boolean; starPowerRules?: World['starPowerRules']; /** The rotate loop (I410). */ repeatRules?: World['repeatRules']; /** The night decides (I411). */ nightRules?: World['nightRules']; /** Towns with tastes (I418). */ townRules?: World['townRules']; /** The broadcast's offers (I439). */ tvRules?: World['tvRules']; /** A feud for the Classic (I489). */ decemberRules?: World['decemberRules'] }
+const rulesOf = (w: Partial<Pick<World, 'career' | 'economy' | 'style' | 'promotion' | 'premises' | 'presence' | 'townMemory' | 'styleFit' | 'settledMemory' | 'moves' | 'halls' | 'admission' | 'finishes' | 'feuds' | 'promos' | 'promoEnds' | 'starPowerRules' | 'repeatRules' | 'nightRules' | 'townRules' | 'tvRules' | 'decemberRules'>> | null | undefined, drafted?: Drafted): RunRules => ({ careerRecord: savedCareer(drafted) ?? w?.career, economy: w?.economy ?? null, style: styleChoiceOf(w as World | undefined), premises: w?.premises?.version ?? false, presence: !!w?.presence, townMemory: !!w?.townMemory, styleFit: !!w?.styleFit, settledMemory: settledTuneOf(w?.settledMemory) ?? false, moves: !!w?.moves, halls: hallRateOf(w?.halls), admission: !!w?.admission, finishes: !!w?.finishes, feuds: !!w?.feuds, promos: !!w?.promos, promoEnds: !!w?.promoEnds, ...(w?.starPowerRules ? { starPowerRules: w.starPowerRules } : {}), ...(w?.repeatRules ? { repeatRules: w.repeatRules } : {}), ...(w?.nightRules ? { nightRules: w.nightRules } : {}), ...(w?.townRules ? { townRules: w.townRules } : {}), ...(w?.tvRules ? { tvRules: w.tvRules } : {}), ...(w?.decemberRules ? { decemberRules: w.decemberRules } : {}) });
 /** The draft keeps the rules in force when it opened, including the pay rules on an older unfinished draft.
  * A restart or replay takes the original run's rules instead. Moves stay parked (D203). */
 function openingRules(def: ScenarioDef, oldDraft = false): RunRules {
   return {
     ...(def === PROMOTION && !oldDraft && !LEGACY_DEV ? { careerRecord: careerOpening(earnedFeatures(winsNow()), 'trade-v1', 'living-v1') } : {}),
     economy: openingEconomy(def.id, LEGACY_DEV, oldDraft), style: STYLE_ON ? def.style ?? setup.style : null,
-    premises: STYLE_ON, presence: STYLE_ON, townMemory: STYLE_ON, styleFit: STYLE_ON, settledMemory: STYLE_ON,
+    premises: STYLE_ON && (oldDraft ? 1 : 2), presence: STYLE_ON, townMemory: STYLE_ON, styleFit: STYLE_ON, settledMemory: STYLE_ON,
     moves: false, halls: STYLE_ON ? true : null, admission: STYLE_ON, finishes: STYLE_ON, feuds: STYLE_ON,
     promos: STYLE_ON, promoEnds: STYLE_ON,
     ...(def.drafts && !oldDraft && STYLE_ON ? { starPowerRules: 'walk-v1' as const, repeatRules: 'rotate-v1' as const, nightRules: 'night-v1' as const, townRules: 'tastes-v1' as const } : {}),
@@ -8452,6 +8452,23 @@ function earlierPayLetters(reports: WeekReport[]): InboxEntry[] {
   return out;
 }
 
+/**
+ * What each of this week's renewals was about (I502): kept when it's asked, and after a reload read back by asking the
+ * week again without its answer. The memo keeps its words when the reply goes in.
+ */
+let renewalsAsked: { world: World; by: Map<string, RenewalSituation | null> } | null = null;
+function renewalAsked(key: string, d: Decision | null): RenewalSituation | null {
+  const g = game!;
+  if (renewalsAsked?.world !== g.world) renewalsAsked = { world: g.world, by: new Map() };
+  const { by } = renewalsAsked;
+  if (d?.kind === 'renewal' && d.key === key) by.set(key, d.situation);
+  else if (!by.has(key)) {
+    const { [key]: _answered, ...renewals } = g.answers.renewals ?? {};
+    const s = stepWeek(g.world, C, { ...g.answers, renewals });
+    by.set(key, s.kind === 'decision' && s.decision.kind === 'renewal' && s.decision.key === key ? s.decision.situation : null);
+  }
+  return by.get(key) ?? null;
+}
 /** This week's letters (audit pass 2), made from the owed calls and the answers already given. Nothing is saved. */
 function deskLettersNow(): DeskLetter[] {
   const g = game;
@@ -8459,6 +8476,10 @@ function deskLettersNow(): DeskLetter[] {
   const wk = g.world.week + 1, d = step.kind === 'decision' ? step.decision : null, a = g.answers;
   const renewals: DeskInput['renewals'][number][] = Object.entries(a.renewals ?? {}).map(([key, answer]) => ({ key, name: nameOf(key.slice('renewal:'.length).split('/')[0] ?? ''), answer, pending: false }));
   if (d?.kind === 'renewal' && !renewals.some((r) => r.key === d.key)) renewals.push({ key: d.key, name: nameOf(d.situation.wrestlerId), answer: null, pending: true });
+  for (const r of renewals) {
+    const s = renewalAsked(r.key, d), terms = (t: DealTerms) => ({ pay: dollars(t.guarantee), points: pointsText(t.points) });
+    if (s) Object.assign(r, { now: terms(s.deal), ask: terms(s.ask), ...(s.holdsTitle && g.world.promotion?.title ? { title: g.world.promotion.title.name } : {}) });
+  }
   const refusals: DeskInput['refusals'][number][] = Object.entries(a.refusals ?? {}).map(([key, answer]) => ({ key, name: nameOf(key.split(':')[2] ?? ''), answer, pending: false }));
   if (d?.kind === 'refusal' && !refusals.some((r) => r.key === d.key)) refusals.push({ key: d.key, name: nameOf(d.situation.wrestlerId), answer: null, pending: true });
   const wf = weekFacts();

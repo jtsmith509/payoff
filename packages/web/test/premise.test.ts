@@ -30,6 +30,14 @@ describe("the booker's words", () => {
     expect(why.join(' ')).toContain('the Giant has the size on Kid Nolan');
     expect(why.every((s) => /[.:]/.test(s) && !/\b(he|him|his|she|her)\b/i.test(s))).toBe(true);
   });
+  it('a big hero against a small heel: every line has the hero winning in the end, and nobody calling the hero an underdog (I502)', () => {
+    const hero = readPremise('size', subj({ id: 'G', weightLb: 300, starPower: 40 }), subj({ id: 'K', weightLb: 210, starPower: 70, alignment: 'heel' }));
+    expect(fitWhy(hero, 'G', 'K', name)).toEqual(['the Giant has the size on Kid Nolan, so Kid Nolan has to steal every win.', 'Kid Nolan has the bigger name, and the crowd wants to see it taken away.']);
+    expect(fitWhy({ ...hero, reasons: ['hero_name'] }, 'G', 'K', name)).toEqual(["the Giant is already the bigger name, so there isn't much of Kid Nolan to cut down."]);
+    expect(premiseGuide(hero, 'G', 'K', name)).toMatchObject({ payoff: 'the Giant wins clean at the blowoff.', route: 'Neither wins clean yet: a dirty finish, a DQ or a draw keeps it going.' });
+    expect(premiseHeadline(hero, 'G', 'K', { paidOff: true, winner: 'G' }, name).headline).toBe('the Giant cuts Kid Nolan down to size');
+    expect(JSON.stringify([premiseHeadline(hero, 'G', 'K', 'stall', name), premiseTaglines(hero, 'G', 'K', name)])).not.toMatch(/upset|underdog/);
+  });
   it('say how to book it, what stalls it and the payoff', () => {
     const g = premiseGuide(size, 'G', 'K', name);
     expect(g.payoff).toBe('Kid Nolan wins clean at the blowoff.');

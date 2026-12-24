@@ -1605,6 +1605,11 @@ tr.picked .cal-day .cal-cell { border-color: var(--ink-2); }
   :is(#roster-board-body, #free-agents-body) .sim-table tr.pickable:hover td:first-child { background: var(--hover, var(--sunken)); }
   :is(#roster-board-body, #free-agents-body) .sim-table tr[aria-selected="true"] td:first-child { background: var(--accent-soft); }
 }
+/* Beside the panel, or in a narrow window, the headings take two lines: on one, they pushed the last figures under the week's button (I502). */
+@media (min-width: 641px) and (max-width: 1180px) {
+  :is(#roster-board-body, #free-agents-body) .sim-table :is(th, th button) { white-space: normal; }
+  :is(#roster-board-body, #free-agents-body) .sim-table :is(th, td) { padding-inline: 6px; }
+}
 .sim-table td.num, .sim-table td.r { white-space: nowrap; }
 @media (max-width: 640px) { .sim-table td:not(:first-child) { white-space: nowrap; } }
 .sim-tools { gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }

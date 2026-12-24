@@ -87,7 +87,9 @@ export function fbStage(): 'cards' | 'before' | 'past' {
 // ---- the Feuds table (D209) ------------------------------------------------------------------------------------------
 
 /** A storyline and an ending being chosen (D209): Start a feud's pair, or Take it over on a running feud. */
-export interface FeudForm { a: string; b: string; route: FeudRoute | null; end: number | null; start?: number }
+export interface FeudForm { a: string; b: string; route: FeudRoute | null; end: number | null; start?: number;
+  /** The premise desk's word on the pair before this form changed it, null for the booker's call; absent when it hasn't (I502). */
+  premiseWas?: PremiseKind | 'none' | null }
 /** The run plays under the feud rules (D209). */
 export const feudRulesOn = (): boolean => !!page.game?.world.feuds;
 /** The Classic's blowoff mark: the Road's bar moves with the rules (3.25★ under the feud rules, D209); another game's Classic keeps 4★. */
@@ -147,6 +149,21 @@ function dropFeud(a: string, b: string): void {
   if (feudRulesOn()) setFeudCall('drop', a, b, true);
   page.focusAfter = `feud-row-${a}-${b}`;
   if (s) page.removeScript(s.id); else { page.save(); page.render(); }
+}
+/** What the premise desk says for a pair this week: the owner's choice, or null for the booker's call. */
+const premiseMine = (a: string, b: string): PremiseKind | 'none' | null => {
+  const g = page.game!;
+  return (g.premiseDesk?.week === g.world.week + 1 ? g.premiseDesk.set[pairKey(a, b)] : undefined) ?? null;
+};
+/** Put a pair's premise back as it was before the feud's form changed it (I502, the owner's testing: undone, a feud kept its premise for the next one). */
+function premiseBack(a: string, b: string, was: PremiseKind | 'none' | null | undefined): void {
+  if (was !== undefined && premiseMine(a, b) !== was) page.setPremise(a, b, was);
+}
+/** Close the start form, or turn it to another pair: a premise picked on it goes with it. */
+function leaveForm(st: { form: FeudForm | null }, next: FeudForm | null): void {
+  const f = st.form;
+  st.form = next;
+  if (f) premiseBack(f.a, f.b, f.premiseWas);
 }
 /** Take back a feud started or dropped this week (D209): the call goes, and so does a storyline started with it. */
 function undoFeudCall(kind: 'declare' | 'drop', a: string, b: string): void {
@@ -306,7 +323,7 @@ function feudChoices(f: FeudForm, act: { id: string; label: string; go: () => vo
     endSelect(`feud-end-${f.a}-${f.b}`, f.a, f.b, f.end, ends, (wk) => { f.end = wk; page.focusAfter = `feud-end-${f.a}-${f.b}`; page.render(); }),
     f.start !== undefined && !feudRulesOn() ? h('p', { class: 'note' }, `Starts week ${page.wkNo(f.start)}, the shortlist's best start: started sooner, it runs stale by ${page.classicShort()}.`) : null,
     reads ? h('label', { class: 'field' }, h('span', { class: 'label' }, 'Premise'),
-      h('select', { id: `feud-premise-${f.a}-${f.b}`, onchange: (e: Event) => { const v = (e.target as HTMLSelectElement).value; page.focusAfter = `feud-premise-${f.a}-${f.b}`; page.setPremise(f.a, f.b, v === '' ? null : v as PremiseKind | 'none'); } },
+      h('select', { id: `feud-premise-${f.a}-${f.b}`, onchange: (e: Event) => { const v = (e.target as HTMLSelectElement).value; if (f.premiseWas === undefined) f.premiseWas = premiseMine(f.a, f.b); page.focusAfter = `feud-premise-${f.a}-${f.b}`; page.setPremise(f.a, f.b, v === '' ? null : v as PremiseKind | 'none'); } },
         h('option', { value: '', selected: chosen === null }, 'The booker\'s call'),
         reads.map((x) => h('option', { value: x.kind, selected: chosen === x.kind }, `${PREMISE_TITLE[x.kind]} · ${FIT_WORD[x.fit].toLowerCase()}`)),
         h('option', { value: 'none' }, 'No premise'))) : null,
@@ -405,7 +422,7 @@ function feudFold(r: FeudRow, tags: FeudTags): HTMLElement {
     const taking = page.feudTake && pairKey(page.feudTake.a, page.feudTake.b) === r.key ? page.feudTake : null;
     return h('div', { class: 'feud-fold', id: `feud-fold-${a}-${b}` },
       bookerCall, premiseStrip(a, b, r.weeks), last,
-      taking ? feudChoices(taking, { id: `feud-take-go-${a}-${b}`, label: 'Take it over', go: () => takeFeud(taking), cancel: () => { page.feudTake = null; page.focusAfter = `feud-take-${a}-${b}`; page.render(); }, cancelId: `feud-take-cancel-${a}-${b}` })
+      taking ? feudChoices(taking, { id: `feud-take-go-${a}-${b}`, label: 'Take it over', go: () => takeFeud(taking), cancel: () => { premiseBack(a, b, taking.premiseWas); page.feudTake = null; page.focusAfter = `feud-take-${a}-${b}`; page.render(); }, cancelId: `feud-take-cancel-${a}-${b}` })
         : h('div', { class: 'row' },
           h('button', { class: 'primary', id: `feud-take-${a}-${b}`, onclick: () => { page.feudTake = { a, b, route: null, end: null }; page.focusAfter = `feud-route-${a}-${b}-${plannerView() ? page.routePick(plannerView()!, a, b).route : 'escape'}`; page.render(); } }, 'Take it over'),
           feudRulesOn() && prog ? h('button', { class: 'ghost', id: `feud-drop-${a}-${b}`, onclick: () => dropFeud(a, b) }, 'Drop') : null,
@@ -460,7 +477,7 @@ const NONE_FREE = 'Everyone available is already in a rivalry.';
 function feudStartPanel(): HTMLElement {
   const pv = plannerView();
   const st = page.feudStart!;
-  const close = h('button', { class: 'ghost', id: 'feud-start-close', onclick: () => { page.feudStart = null; page.focusAfter = 'feud-start'; page.render(); } }, 'Close');
+  const close = h('button', { class: 'ghost', id: 'feud-start-close', onclick: () => { leaveForm(st, null); page.feudStart = null; page.focusAfter = 'feud-start'; page.render(); } }, 'Close');
   const pairs = startPairs();
   if (!pv || !pairs) return h('div', { class: 'feud-start', id: 'feud-start-panel' }, h('p', { class: 'note' }, 'The booker has no read on the roster yet.'), close);
   // A pair laid out from the shortlist keeps its form though nobody else is free (check 77).
@@ -471,14 +488,14 @@ function feudStartPanel(): HTMLElement {
   const rows: StartRow[] = pairs.map((x) => { const p = fbPair(pv, x.a, x.b); return { ...x, p, heat: pv.pairs.get(page.pairKeyOf(x.a, x.b))?.estHeat ?? null, fit: page.pairFit(pv, [x.a, x.b]) }; });
   const f = st.form;
   const pairCell = (r: StartRow) => h('span', { class: 'row', style: 'gap: 6px; flex-wrap: nowrap' }, page.pairFaces(r.a, r.b, 24), h('span', { class: 'cell-stack' }, h('span', { class: 'feud-names' }, page.who(r.a), h('span', { class: 'note' }, ' vs '), page.who(r.b)), r.cooling ? h('span', { class: 'note' }, 'Cooling down: only you can start it') : null));
-  const startBtn = (r: StartRow) => h('button', { class: 'chip', id: `feud-start-pick-${r.a}-${r.b}`, 'aria-pressed': String(f?.a === r.a && f.b === r.b), onclick: () => { st.form = { a: r.a, b: r.b, route: null, end: null }; page.focusAfter = reachableEnds(r.a, r.b).length ? 'feud-start-go' : 'feud-start-cancel'; page.render(); } }, 'Start');
+  const startBtn = (r: StartRow) => h('button', { class: 'chip', id: `feud-start-pick-${r.a}-${r.b}`, 'aria-pressed': String(f?.a === r.a && f.b === r.b), onclick: () => { leaveForm(st, { a: r.a, b: r.b, route: null, end: null }); page.focusAfter = reachableEnds(r.a, r.b).length ? 'feud-start-go' : 'feud-start-cancel'; page.render(); } }, 'Start');
   return h('div', { class: 'feud-start stack', id: 'feud-start-panel' },
     h('div', { class: 'row', style: 'justify-content: space-between' }, h('h3', { id: 'feud-start-title', tabindex: -1 }, 'Start a feud'), close),
     h('p', { class: 'note' }, feudRulesOn() ? 'Pairs that aren\'t feuding, in the same division and both able to work. Starting one declares it this week; the booker books it every week to the ending you choose.' : 'Pairs that aren\'t feuding, in the same division and both able to work. The booker books it every week to the ending you choose.'),
     page.shortlistBack ? page.shortlistBackLink() : null,
     f ? h('div', { class: 'feud-start-form', id: 'feud-start-form' },
       h('div', { class: 'fp-head' }, page.pairFaces(f.a, f.b, 22), h('b', {}, `${page.nameOf(f.a)} vs ${page.nameOf(f.b)}`)),
-      feudChoices(f, { id: 'feud-start-go', label: 'Start this feud', go: () => startFeud(f), cancel: () => { st.form = null; page.focusAfter = 'feud-start-title'; page.render(); }, cancelId: 'feud-start-cancel' })) : null,
+      feudChoices(f, { id: 'feud-start-go', label: 'Start this feud', go: () => startFeud(f), cancel: () => { leaveForm(st, null); page.focusAfter = 'feud-start-title'; page.render(); }, cancelId: 'feud-start-cancel' })) : null,
     simTable<StartRow>('feud-start-table', rows, [
       { key: 'pair', label: 'Pair', sort: (x, y) => (page.nameOf(y.a) < page.nameOf(x.a) ? 1 : -1), cell: pairCell },
       { key: 'heat', label: 'Heat', title: 'Their heat now, the booker\'s estimate', sort: (x, y) => (x.heat ?? 0) - (y.heat ?? 0), cell: (r) => h('span', { class: 'num' }, r.heat === null ? '—' : page.blind() ? feudGrade(r.heat) : r.heat.toFixed(2)) },
@@ -505,7 +522,8 @@ function pendingFold(p: PendingFeud): HTMLElement {
   const warning = rowWarning(a, b);
   const options = s && warning && !s.headliner ? reachableEnds(a, b, s.start) : [];
   const lines = s && !warning ? foldLines({ script: s, week: now, ahead: 4, name: page.nameOf, end: s.end, wk: page.wkNo }) : [];
-  const undo = () => (feudRulesOn() && calledOn('declare', a, b) ? undoFeudCall('declare', a, b) : s ? (page.focusAfter = 'feud-start', page.removeScript(s.id)) : undefined);
+  const undo = () => { premiseBack(a, b, premiseMine(a, b) === null ? undefined : null); return undoStart(); };
+  const undoStart = () => (feudRulesOn() && calledOn('declare', a, b) ? undoFeudCall('declare', a, b) : s ? (page.focusAfter = 'feud-start', page.removeScript(s.id)) : undefined);
   return h('div', { class: 'feud-fold', id: `feud-fold-${a}-${b}` },
     s ? h('p', {}, h('b', {}, 'Storyline: '), s.route ? page.routeLabel(s.route, plannerView() ? routeLead(plannerView()!, a, b, s.route, page.routePick(plannerView()!, a, b)).lead : a) : 'laid out week by week', h('span', { class: 'note' }, ` · ends at ${page.showWords(s.end)} (${dateShort(nightDate(s.end, 'Sat'))})`)) : null,
     lines.length ? h('p', { class: 'num fold-lines', id: `feud-lines-${a}-${b}` }, lines.join(' · ')) : null,

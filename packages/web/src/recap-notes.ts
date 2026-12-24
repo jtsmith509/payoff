@@ -125,7 +125,7 @@ function heatLine(night: NightLine, heat: Map<string, number>, delta: number, pe
     : `The feuds on the bill meant ${people} paid.`;
 }
 
-type Candidate = Pick<PaperPick, 'subject' | 'score' | 'night'> & { delta: number } & (
+type Candidate = Pick<PaperPick, 'subject' | 'score' | 'night'> & { delta: number; /** The same match or hall's best reason the other way (I502). */ but?: Candidate } & (
   { key: HouseCause; gate: number; match?: undefined } | { key: RatingCause; match: MatchLine }
 );
 
@@ -154,7 +154,14 @@ function candidates(report: WeekReport): Candidate[] {
   return rows;
 }
 
-function explain(row: Candidate, report: WeekReport, blind: boolean): PaperPick {
+/** One reason in words; with a second the other way, both: "The feud added 0.40★. But bad luck cost 0.25★." */
+function explain({ but, ...row }: Candidate, report: WeekReport, blind: boolean): PaperPick {
+  const pick = explainOne(row as Candidate, report, blind);
+  const other = but && !blind ? explainOne(but, report, blind).reason : '';
+  return other ? { ...pick, reason: `${pick.reason} But ${other[0]!.toLowerCase()}${other.slice(1)}` } : pick;
+}
+
+function explainOne(row: Candidate, report: WeekReport, blind: boolean): PaperPick {
   const { key, night, match, delta } = row;
   if (match) {
     const words = key === 'repeat' ? delta > 0 ? 'a fresh pairing' : 'the repeat' : ratingWords[key];
@@ -192,7 +199,10 @@ function choose(r: WeekReport, rest: CauseRest) {
   const led = new Set(rest.flat());
   for (const row of candidates(r).sort(order)) {
     if (led.has(row.key)) continue;
-    const side = row.score > 0 ? up : down;
+    const [side, against] = row.score > 0 ? [up, down] : [down, up];
+    // One match, or one hall, is in one list (I502, the owner's testing: it was in both): where it matters more, with its best reason the other way beside it.
+    const twin = against.find((x) => x.night === row.night && x.match === row.match);
+    if (twin) { twin.but ??= row; continue; }
     if (side.length === 3 || side.some(x => x.subject === row.subject || x.key === row.key)) continue;
     side.push(row);
     if (side.length === 1) led.add(row.key);

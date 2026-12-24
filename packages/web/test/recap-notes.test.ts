@@ -107,6 +107,16 @@ describe('the two-week rest (I481)', () => {
     expect(paperPicks(b, [a], false).up.map(x => x.key)).toEqual(['heat', 'sides']);
     expect(paperPicks({ ...b, week: 7 }, [a], false).up[0]?.key).toBe('price');
   });
+  it('says a match or a hall once, in the list that matters more, with the other reason beside it (I502)', () => {
+    const a = reported(1, { price: -60, gate: -3000, heat: 90 }, [{ pace: 150, sides: -38 }, { partner: -110, heat: 40 }]);
+    const { up, down } = paperPicks(a, [], false);
+    const names = (xs: typeof up) => xs.map((x) => x.fact);
+    expect(names(up).filter((x) => names(down).includes(x))).toEqual([]);
+    expect(up[0]).toMatchObject({ key: 'pace', reason: 'The pace over those minutes added 1.50★. But the wrestlers’ roles cost 0.38★.' });
+    expect(down[0]).toMatchObject({ key: 'partner', reason: 'The gap between the two wrestlers cost 1.10★. But the feud added 0.40★.' });
+    expect(up[1]!.reason).toMatch(/90 more paid\. But at the new price, 60 fewer paid/);
+    expect(paperPicks(a, [], true).up.every((x) => x.reason === '')).toBe(true);
+  });
   it('gives bad luck no remedy, hides all explanations on Champion and never invents one on an old paper', () => {
     const a = reported(1, {}, [{ luck: -95, time: -40 }, { luck: -36 }]);
     expect(paperPicks(a, [], false).down.map(x => x.action)).toEqual(['time', null]);

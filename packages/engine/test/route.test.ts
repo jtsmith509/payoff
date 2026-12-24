@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadPinnedConstants } from '@payoff/constants';
 import {
-  FEUD_ROUTES, HOLD_RATIO, NEWCOMER_MATCHES, VETERAN_MATCHES, bookerPremise, openPremise, pickRoute, protectedStarsOf, routeBeats, routeDraw, routeLead, syntheticBookerView,
+  FEUD_ROUTES, HOLD_RATIO, NEWCOMER_MATCHES, VETERAN_MATCHES, bookerPremise, openPremise, pickRoute, protectedStarsOf, readPremise, routeBeats, routeDraw, routeLead, syntheticBookerView,
   type BookerView, type FeudRoute, type PremiseSubject, type RouteBeat, type RouteWeek,
 } from '../src';
 
@@ -44,6 +44,11 @@ describe('the booker picks a route (D182)', () => {
     expect(pickRoute(view, 'W13', 'W14', 1, { kind: 'size', favoured: 'W13' })).toMatchObject({ route: 'escape', lead: 'W14', other: 'W13' });
     expect(pickRoute(view, 'W13', 'W14', 1, { kind: 'oldGuard', favoured: 'W14' })).toMatchObject({ route: 'hold', lead: 'W13', other: 'W14' });
     expect(pickRoute(view, 'W13', 'W14', 1, { kind: 'lastWord', favoured: 'W13' }).route).toBe('trade');
+    // A big hero cutting a small heel down: the heel gets away with it, and the hero gets the last one (I502).
+    const at = (id: string, alignment: 'face' | 'heel', weightLb: number): PremiseSubject => ({ id, alignment, weightLb, starPower: 20, careerMatches: 600, est: { physicality: 50, storytelling: 50 } });
+    const hero = readPremise('size', at('W13', 'face', 290), at('W14', 'heel', 215)), pick = pickRoute(view, 'W13', 'W14', 1, hero);
+    expect(pick).toMatchObject({ route: 'escape', lead: 'W14', other: 'W13' });
+    expect(routeBeats(view, 'W13', 'W14', pick.route, routeLead(view, 'W13', 'W14', pick.route, pick), weeks, C).at(-1)).toMatchObject({ winner: 'W13', finish: 'clean' });
   });
   it('a close call is the same in either order and on every asking, and differs between pairs and seeds', () => {
     // A heel and a face within a hair: escape or trade, by the pair's keyed stream.

@@ -80,7 +80,7 @@ function againstRoute(cards: WeekCards, premiseOf: (a: string, b: string) => { k
 
 export function playPremise(start: World, years: number, c: Constants, arm: PremiseArm): Omit<PremiseRun, 'seed' | 'world' | 'arm'> {
   let w = withStyle(start, HARBOR_STYLE);
-  if (arm !== 'without') w = withPremises(w);
+  if (arm !== 'without') w = withPremises(w, 2);
   const rels = () => new Map(w.relationships.map((r) => [r.key, r] as const));
   let byKey = rels();
   const hooks: SimHooks = {
