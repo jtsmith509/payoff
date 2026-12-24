@@ -1867,6 +1867,12 @@ From [the first hour, by three newcomers](queue/reports/Q81.md) and [the Version
 
 **Kept for other items:** why a main event with a best guess of 4★ came in below the low end of 3★, and how many seats the promotion money bought (130); five of seven broadcasts between the same two (133, where the new offers should help).
 
+### 158. Book the bout face to face (raised 2026-12-24)
+
+**Status:** Built for Version 346 in Q105 (I479). Both the call and the full builder start with the two faces, the booker's ideas and an illustrated choice of endings. The kind of match and the length follow, with a rating strip where the level allows it.
+
+**Open:** The finished card and the paper use the same stills in Q106 and Q108.
+
 ## Long term
 
 Bigger directions for later: other eras and territories (the 1960s, Japan, the prequel), new systems still at the idea or design stage, expansions, and work the owner has parked or deferred. An item moves to Short term when the owner picks it up.
