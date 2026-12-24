@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   DEFAULT_HOOKS, ENGINE_VERSION, NIGHT, RULESET_VERSION, STANDARD_SCENARIO, ScriptedRng, createDraftWorld, draftContracts, generateDraftPool,
-  nightMinutes, officeDraft, pairKey, resolveMatchModel, tick, withTvMarket, worldHash,
+  attendanceModel, nightMinutes, officeDraft, pairKey, resolveMatchModel, tick, withTvMarket, worldHash,
   type FrozenWeek, type MatchBooking, type MatchContext, type NightRoll, type SimEvent, type SimHooks, type World,
 } from '../src/index';
 
@@ -104,7 +104,7 @@ describe('one match', () => {
     } as FrozenWeek;
     const { roll: _roll, ...rest } = main; void _roll;
     return resolveMatchModel({
-      ...rest, frozen, match: { id: 'M', wrestlers: [a, b], plannedWinner: a, finish: 'clean', minutes: 20, ...o.match },
+      ...rest, compare: true, frozen, match: { id: 'M', wrestlers: [a, b], plannedWinner: a, finish: 'clean', minutes: 20, ...o.match },
       ...(o.roll === null ? {} : { roll: { ...plain, ...o.roll } }),
       rng: new ScriptedRng({ normals: [o.z ?? 0, 0, 0] }), aiRng: new ScriptedRng({ floats: o.floats ?? allWork }),
     });
@@ -164,6 +164,15 @@ describe('one match', () => {
     expect(run({ match: { finish: 'draw' }, roll: { left: 5 } })).not.toHaveProperty('judged');
   });
 
+  it('measures a roll or a cut against the same bout with just that factor removed', () => {
+    const plain = run(), lucky = run({ z: 3 }), short = run({ roll: { left: 5 } });
+    const difference = (other: typeof plain) => Math.round(100 * (other.starsRaw! - plain.starsRaw!));
+    expect(lucky.effects?.luck).toBe(difference(lucky));
+    expect(short.effects?.cut).toBe(difference(short));
+    expect(plain.effects?.luck).toBeUndefined();
+    expect(plain.effects?.cut).toBeUndefined();
+  });
+
   it('does not cut a time-limit draw', () => {
     const r = run({ match: { finish: 'draw' }, roll: { left: 5 } });
     expect(r.minutes).toBe(20);
@@ -219,5 +228,38 @@ describe('one match', () => {
       expect(() => rng.normal()).toThrow();
     };
     count({}); count(null);
+  });
+});
+
+describe('the causes kept for the paper (I481)', () => {
+  it('can still measure a settled rematch when the town withholds its whole draw', () => {
+    let checked = 0;
+    tick(draft(true), { constants: c, hooks: { ...DEFAULT_HOOKS, attendance(x) {
+      const draw = (settled: number) => attendanceModel({ ...x, compare: null, rng: new ScriptedRng({ normals: [0] }),
+        frozen: { ...x.frozen, relationships: new Map([...x.frozen.relationships].map(([key, r]) => [key, { ...r, settled }])) } });
+      const full = draw(0), spent = draw(1);
+      expect(spent.attendance).toBe(0);
+      expect(spent.effects?.settled).toBe(-full.attendance);
+      checked++;
+      return DEFAULT_HOOKS.attendance(x);
+    } } });
+    expect(checked).toBeGreaterThan(0);
+  });
+
+  it('uses the actual visit, rerates the same work and draws no extra numbers', () => {
+    const world = draft(true), r = tick(world, { constants: c, hooks: DEFAULT_HOOKS });
+    expect(r.causes).toHaveLength(r.summary.nights.length);
+    expect(r.causes.every(n => n.house.price === undefined)).toBe(true);
+    expect(r.causes.flatMap(n => n.ratings).some(m => m.luck !== undefined)).toBe(true);
+    expect(r.world).not.toHaveProperty('causes');
+    const copy = tick(world, { constants: c, hooks: {
+      ...DEFAULT_HOOKS,
+      attendance: x => DEFAULT_HOOKS.attendance({ ...x, compare: undefined } as typeof x),
+      resolveMatch: x => DEFAULT_HOOKS.resolveMatch({ ...x, compare: undefined } as typeof x),
+    } });
+    expect(r.world.rng).toEqual(copy.world.rng);
+    expect(r.events).toEqual(copy.events);
+    expect(r.summary).toEqual(copy.summary);
+    expect(worldHash(r.world)).toBe(worldHash(copy.world));
   });
 });
