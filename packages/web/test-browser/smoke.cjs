@@ -12824,11 +12824,11 @@ async function webkitOffice(browser) {
     await page.click('#circuit-T-C-venue');
     await page.waitForSelector('#venue-card');
     await page.waitForSelector('#venue-art svg.painted');
-    const fairview = await page.evaluate(() => { const s = document.querySelector('#venue-art svg'); return { painted: !!s?.classList.contains('painted'), webp: !!s?.querySelector('image[href*="scenes/"]'), words: [...(s?.querySelectorAll('.scene-words') ?? [])].map((t) => t.textContent).join(' ') }; });
+    const fairview = await page.evaluate(() => { const s = document.querySelector('#venue-art svg'); return { painted: !!s?.classList.contains('painted'), webp: !!s?.querySelector('image[href*="scenes/bld-fairview-arena."]'), set: s?.querySelectorAll('text').length }; });
     await ctx.close();
     check(title.painted && title.webp && desk && decoded.n >= 2 && decoded.bad === 0
-      && phone.n === 2 && phone.inside && phone.width <= 390 && fairview.painted && fairview.webp && /SPORTS ARENA/.test(fairview.words) && errors.length === 0,
-      `painted scenes: the title and the winter queue are painted, every image decodes, the words stay in the frame at 390 px, Fairview's building is painted (${JSON.stringify({ title, desk, decoded, phone, fairview, errors })})`);
+      && phone.n === 2 && phone.inside && phone.width <= 390 && fairview.painted && fairview.webp && fairview.set === 0 && errors.length === 0,
+      `painted scenes: the title and the winter queue are painted, every image decodes, the words stay in the frame at 390 px, Fairview's building is painted, its signs with it (${JSON.stringify({ title, desk, decoded, phone, fairview, errors })})`);
   }
 
   // 172. A second tap does not run the week (the mobile playtest, High 01): on a 390px phone, Review cards and the
@@ -30430,41 +30430,73 @@ async function webkitOffice(browser) {
     await ctx.close();
   }
 
-  // 900. The painted hall cards keep the bill, the vertical ARENA and both skating lines in frame on a phone.
+  // 900. The five halls on the venue cards (I504): every sign is part of its painting and only the marquee's bill is set by
+  // the page. Each sign is on its board (a blank board is one flat colour), inside the frame from 320 px up and large
+  // enough to read; the bill hangs on the glass; a phone's closer view leaves the frame's shape as it was.
   {
     const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
     await openPortraitGame(page);
     await page.click('#mast-crest');
     await page.click('#promo-circuit');
-    const problems = [];
-    const signs = { A: /PRESENTS WRESTLING A R E N A/, B: /ARMORY/, C: /SPORTS ARENA SKATING SUN 2PM/, D: /LEGION HALL/, E: /GRANGE/ };
+    const problems = [], blank = [];
+    // Each board in the picture's own units: left, top, right, bottom.
+    const boards = {
+      A: [[102, 13, 109, 32.4]], B: [[152.5, 28, 189, 33]], C: [[146.6, 28.6, 191.7, 34.4], [223.3, 42, 250, 45.4], [223.3, 46.6, 250, 50.4]],
+      D: [[122.6, 34, 165.4, 39]], E: [[82, 25, 105.4, 30.7]],
+    };
+    const glass = [47.2, 38.8, 110.2, 48.3];
     for (const width of [320, 390, 430, 720]) {
       await page.setViewportSize({ width, height: 780 });
-      for (const [town, expected] of Object.entries(signs)) {
+      for (const [town, signs] of Object.entries(boards)) {
         await page.click('#circuit-T-' + town + '-venue');
         await page.waitForSelector('#venue-art svg.painted');
-        const result = await page.$eval('#venue-art svg.painted', svg => {
-          const bounds = svg.getBoundingClientRect(), text = [...svg.querySelectorAll('text')];
-          const fits = text.every(t => {
-            const r = t.getBoundingClientRect();
-            return r.height >= 9 && r.width > 0 && r.left >= bounds.left && r.right <= bounds.right && r.top >= bounds.top && r.bottom <= bounds.bottom;
-          });
-          return { fits, words: text.map(t => t.textContent).join(' ') };
-        });
-        if (!result.fits || !expected.test(result.words)) problems.push([width, town, result]);
-        if (town === 'A' && width > 680) {
-          const ends = await page.$eval('#venue-art svg.painted', svg => {
-            const blade = [...svg.querySelectorAll('text')].slice(-5), frame = svg.getScreenCTM().inverse();
-            return [blade[0], blade[4]].map(t =>
-              new window.DOMPoint(0, t.y.baseVal[0].value).matrixTransform(t.getScreenCTM()).matrixTransform(frame).y);
-          });
-          // Both paintings use the same bulb rows at 11.74 and 33.47. Leave room for each A and the bulb radius.
-          check(ends[0] > 14.3 && ends[1] < 31, 'ARENA clears both rows of bulbs at ' + width + ' (' + ends + ')');
+        const seen = await page.$eval('#venue-art svg.painted', (svg, [signs, glass]) => {
+          const frame = svg.getBoundingClientRect(), image = svg.querySelector('image'), m = image.getScreenCTM();
+          const at = ([l, t, r, b]) => {
+            const p = new window.DOMPoint(l, t).matrixTransform(m), q = new window.DOMPoint(r, b).matrixTransform(m);
+            return { left: p.x, top: p.y, right: q.x, bottom: q.y };
+          };
+          const within = (r, o) => r.left >= o.left - 0.5 && r.right <= o.right + 0.5 && r.top >= o.top - 0.5 && r.bottom <= o.bottom + 0.5;
+          const lines = [...svg.querySelectorAll('text')], panel = at(glass);
+          return {
+            shape: frame.width / frame.height, words: lines.map(t => t.textContent),
+            high: signs.map(b => { const r = at(b); return within(r, frame) ? r.bottom - r.top : 0; }),
+            hung: lines.every(t => { const r = t.getBoundingClientRect(); return r.height >= 6 && r.left >= panel.left && r.right <= panel.right && within(panel, frame); }),
+          };
+        }, [signs, glass]);
+        const bill = town === 'A' ? seen.words.length === 2 && /PRESENTS$/.test(seen.words[0]) && seen.words[1] === 'WRESTLING' : seen.words.length === 0;
+        // The skating board is a second, smaller board: it is read up close, not across a phone.
+        if (!bill || !seen.hung || Math.abs(seen.shape - 280 / 90) > 0.05 || seen.high[0] < 7 || seen.high.some(h => h < 4)) problems.push([width, town, seen]);
+        if (width === 720) {
+          const flat = await page.evaluate(async ([town, signs]) => {
+            const contrast = async (src, boxes, units) => {
+              const im = new window.Image(); im.src = src; await im.decode();
+              const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
+              const g = c.getContext('2d'); g.drawImage(im, 0, 0);
+              const k = im.naturalWidth / units;
+              return boxes.map(([l, t, r, b]) => {
+                const d = g.getImageData(Math.round(l * k), Math.round(t * k), Math.round((r - l) * k), Math.round((b - t) * k)).data;
+                let n = 0, sum = 0, sq = 0;
+                for (let i = 0; i < d.length; i += 4) { const y = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; n++; sum += y; sq += y * y; }
+                return Math.round(Math.sqrt(Math.max(0, sq / n - (sum / n) ** 2)));
+              });
+            };
+            // 1730: the same signs in the town pictures above the halls, in pixels of the 2172-wide painting.
+            const streets = {
+              A: [[270, 206, 368, 250], [380, 318, 424, 335], [590, 322, 754, 343], [739, 240, 758, 298]], B: [[400, 190, 470, 230], [1388, 280, 1470, 292]],
+              C: [[710, 351, 770, 364], [1608, 322, 1788, 346], [1916, 376, 2030, 410]], D: [[572, 304, 708, 319]], E: [[522, 276, 610, 296]],
+            };
+            const hall = document.querySelector('#venue-art svg.painted image').getAttribute('href');
+            const from = document.querySelector('#venue-art img[src*="streets/"]')?.src;
+            return { hall: await contrast(hall, signs, { A: 400, B: 280, C: 280, D: 280, E: 280 }[town]), street: from ? await contrast(from, streets[town], 2172) : null };
+          }, [town, signs]);
+          if (!flat.street || [...flat.hall, ...flat.street].some(x => x < 18)) blank.push([town, flat]);
         }
         await page.click('#venue-circuit');
       }
     }
-    check(!problems.length && !errors.length, 'The five venue cards keep their signs legible and inside the frame (' + JSON.stringify(problems) + ', ' + errors + ')');
+    check(!problems.length && !errors.length, 'The five venue cards keep their painted signs in the frame and large enough to read, with only the bill set by the page, on its glass (' + JSON.stringify(problems) + ', ' + errors + ')');
+    check(!blank.length, '1730: every sign is lettered in the halls and in the town pictures above them (' + JSON.stringify(blank) + ')');
     await ctx.close();
   }
 

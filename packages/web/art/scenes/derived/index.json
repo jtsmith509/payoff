@@ -85,18 +85,7 @@
    "base": "bld-cedar-falls-legion.webp",
    "variants": {},
    "layers": {},
-   "text": {
-    "sign": {
-     "box": [
-      120.66666666666667,
-      33,
-      46.666666666666664,
-      7
-     ],
-     "ink": "#F3EBDD",
-     "ground": "#142338"
-    }
-   }
+   "text": {}
   },
   {
    "id": "bld-fairview-arena",
@@ -107,28 +96,7 @@
    "base": "bld-fairview-arena.webp",
    "variants": {},
    "layers": {},
-   "text": {
-    "sign": {
-     "box": [
-      144.66666666666666,
-      27.666666666666668,
-      48.333333333333336,
-      7.666666666666667
-     ],
-     "ink": "#142338",
-     "ground": "#F3EBDD"
-    },
-    "skating-board": {
-     "box": [
-      222,
-      41.333333333333336,
-      29,
-      9.333333333333334
-     ],
-     "ink": "#142338",
-     "ground": "#F3EBDD"
-    }
-   }
+   "text": {}
   },
   {
    "id": "bld-lone-pine-grange",
@@ -139,18 +107,7 @@
    "base": "bld-lone-pine-grange.webp",
    "variants": {},
    "layers": {},
-   "text": {
-    "sign": {
-     "box": [
-      80.33333333333333,
-      24,
-      26.333333333333332,
-      7.666666666666667
-     ],
-     "ink": "#F3EBDD",
-     "ground": "#8B302B"
-    }
-   }
+   "text": {}
   },
   {
    "id": "bld-millbrook-armory",
@@ -161,18 +118,7 @@
    "base": "bld-millbrook-armory.webp",
    "variants": {},
    "layers": {},
-   "text": {
-    "sign": {
-     "box": [
-      149.75,
-      26.25,
-      41,
-      8
-     ],
-     "ink": "#142338",
-     "ground": "#F3EBDD"
-    }
-   }
+   "text": {}
   },
   {
    "id": "card-stock",
@@ -314,29 +260,18 @@
       62,
       5
      ],
-     "ink": "#142338",
+     "ink": "#8f2a1f",
      "ground": "#F3EBDD"
     },
     "marquee-2": {
      "box": [
       47.75,
-      44,
+      43.5,
       62,
       4.5
      ],
-     "ink": "#142338",
+     "ink": "#221c18",
      "ground": "#F3EBDD"
-    },
-    "blade": {
-     "box": [
-      101.5,
-      12.5,
-      8,
-      20.25
-     ],
-     "ink": "#C59A50",
-     "ground": "#142338",
-     "vertical": true
     }
    }
   },
@@ -385,7 +320,7 @@
       138.5,
       8.25
      ],
-     "ink": "#142338",
+     "ink": "#8f2a1f",
      "ground": "#F3EBDD"
     },
     "name-left": {
@@ -395,7 +330,7 @@
       59.25,
       8.75
      ],
-     "ink": "#142338",
+     "ink": "#221c18",
      "ground": "#F3EBDD"
     },
     "name-right": {
@@ -405,7 +340,7 @@
       58.75,
       8.75
      ],
-     "ink": "#142338",
+     "ink": "#221c18",
      "ground": "#F3EBDD"
     }
    }

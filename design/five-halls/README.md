@@ -13,6 +13,8 @@ Each column shows the picture at the width in the link. The left side is the gam
 
 ## Lettering after review
 
+**Since Version 371 the signs are part of the paintings,** each in its own hand: see [The halls' signs](../hall-signs/README.md). The sheets on this page show the page's lettering from before.
+
 These close views supersede the sign positions in the original sheets above. The first and last A sit inside the two rows of bulbs in both seasons. On the snowy notice board the words sit on either side of the divider. Checks 900 and 544 measure these positions above 680 px.
 
 ![Memorial Hall in both seasons and the small hall’s winter notice](signs.jpg)
@@ -27,6 +29,6 @@ Millbrook keeps the two towers and the view over the shoulders of arriving fans.
 
 [Painting prompts and inputs](prompts.md) · [Masters, layers and manifest](../../packages/web/art/scenes/) · [Game copies](../../packages/web/art/scenes/derived/)
 
-The built-in image generator made the paintings and the season and lighting edits. The sign faces were left blank. WebP masters use quality 82, or 87 for the two unshipped waterfront studies. Millbrook and the layered scenes keep four source pixels per game unit. Three pixels per unit for the three smaller towns and the civic hall kept detail in the wide pictures within the existing scene budget. Run `pnpm art:scenes` and `pnpm build:web` to reproduce the game copies and check both size limits.
+The built-in image generator made the paintings and the season and lighting edits. The sign faces were left blank; `design/hall-signs/` letters them (Version 371). WebP masters use quality 82, or 87 for the two unshipped waterfront studies. Millbrook and the layered scenes keep four source pixels per game unit. Three pixels per unit for the three smaller towns and the civic hall kept detail in the wide pictures within the existing scene budget. Run `pnpm art:scenes` and `pnpm build:web` to reproduce the game copies and check both size limits.
 
 Check 900 opens each venue at 320, 390, 430 and 720 px. Check 544 returns through the old sandbox draft and watches the two boards clear the title at the three phone widths. Checks 725, 728, 729, 732 and 737 delay individual files, including the last walker, the ring light and the ladder, and check that the frame stays put.

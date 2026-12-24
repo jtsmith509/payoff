@@ -3959,7 +3959,7 @@ function settingsScreen(): HTMLElement[] {
       betaMe ? h('p', { id: 'tester-line' }, `Signed in${betaMe.tester.name ? ` as ${betaMe.tester.name}` : ''}${betaMe.tester.cohort ? ` · cohort ${betaMe.tester.cohort}` : ''}`,
         betaMe.tester.owner ? [' · ', h('button', { class: 'link', id: 'owner-open', onclick: openOwner }, 'Reports and testers')] : null) : null)]
     : settingsTab === 'credits' ? [h('div', { id: 'credits' },
-      h('p', {}, 'Typefaces: Big Shoulders Display, Public Sans and IBM Plex Mono; for the mail, Cutive Mono, Courier Prime, Jost, Old Standard TT, Oswald, Mrs Saint Delafield and Reenie Beanie. Each is under the SIL Open Font License 1.1.'),
+      h('p', {}, 'Typefaces: Big Shoulders Display, Public Sans and IBM Plex Mono; for the mail, Cutive Mono, Courier Prime, Jost, Old Standard TT, Oswald, Mrs Saint Delafield and Reenie Beanie; on the painted signs, Bowlby One, Cinzel, Fjalla One, Libre Caslon Text, Libre Franklin, Lilita One, Oleo Script and Vollkorn SC. Each is under the SIL Open Font License 1.1.'),
       h('p', {}, 'Every name, promotion and event in the game is invented.'))]
     : [h('p', { id: 'feedback-note' }, betaMe ? h('button', { class: 'link', id: 'feedback-title', onclick: () => openFeedback('feedback-title') }, 'Send feedback') : feedbackLink('feedback-title', SITE_MODE === 'demo' ? 'Payoff demo feedback' : 'Payoff playtest feedback', 'Send feedback'))];
   return [h('section', { class: 'settings', id: 'settings', 'aria-labelledby': 'settings-title' },

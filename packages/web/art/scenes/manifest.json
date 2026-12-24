@@ -93,21 +93,14 @@
         {
           "id": "marquee-1",
           "box": [191, 156, 248, 20],
-          "ink": "#142338",
+          "ink": "#8f2a1f",
           "ground": "#F3EBDD"
         },
         {
           "id": "marquee-2",
-          "box": [191, 176, 248, 18],
-          "ink": "#142338",
+          "box": [191, 174, 248, 18],
+          "ink": "#221c18",
           "ground": "#F3EBDD"
-        },
-        {
-          "id": "blade",
-          "box": [406, 50, 32, 81],
-          "ink": "#C59A50",
-          "ground": "#142338",
-          "vertical": true
         }
       ]
     },
@@ -168,19 +161,19 @@
         {
           "id": "top",
           "box": [22, 47, 554, 33],
-          "ink": "#142338",
+          "ink": "#8f2a1f",
           "ground": "#F3EBDD"
         },
         {
           "id": "name-left",
           "box": [22, 89, 237, 35],
-          "ink": "#142338",
+          "ink": "#221c18",
           "ground": "#F3EBDD"
         },
         {
           "id": "name-right",
           "box": [341, 89, 235, 35],
-          "ink": "#142338",
+          "ink": "#221c18",
           "ground": "#F3EBDD"
         }
       ]
@@ -238,63 +231,25 @@
     {
       "id": "bld-millbrook-armory",
       "file": "bld-millbrook-armory.webp",
-      "size": [1120, 360],
-      "text": [
-        {
-          "id": "sign",
-          "box": [599, 105, 164, 32],
-          "ink": "#142338",
-          "ground": "#F3EBDD"
-        }
-      ]
+      "size": [1120, 360]
     },
     {
       "id": "bld-fairview-arena",
       "file": "bld-fairview-arena.webp",
       "size": [840, 270],
-      "pixelsPerUnit": 3,
-      "text": [
-        {
-          "id": "sign",
-          "box": [434, 83, 145, 23],
-          "ink": "#142338",
-          "ground": "#F3EBDD"
-        },
-        {
-          "id": "skating-board",
-          "box": [666, 124, 87, 28],
-          "ink": "#142338",
-          "ground": "#F3EBDD"
-        }
-      ]
+      "pixelsPerUnit": 3
     },
     {
       "id": "bld-cedar-falls-legion",
       "file": "bld-cedar-falls-legion.webp",
       "size": [840, 270],
-      "pixelsPerUnit": 3,
-      "text": [
-        {
-          "id": "sign",
-          "box": [362, 99, 140, 21],
-          "ink": "#F3EBDD",
-          "ground": "#142338"
-        }
-      ]
+      "pixelsPerUnit": 3
     },
     {
       "id": "bld-lone-pine-grange",
       "file": "bld-lone-pine-grange.webp",
       "size": [840, 270],
-      "pixelsPerUnit": 3,
-      "text": [
-        {
-          "id": "sign",
-          "box": [241, 72, 79, 23],
-          "ink": "#F3EBDD",
-          "ground": "#8B302B"
-        }
-      ]
+      "pixelsPerUnit": 3
     },
     {
       "id": "wall-bare",

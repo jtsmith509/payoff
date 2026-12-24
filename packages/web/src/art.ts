@@ -12,7 +12,7 @@
  */
 
 import { HOME_PROMOTION } from '@payoff/engine';
-import { letterTiles, sceneText, tileCentres, type SceneEntry } from './scenes';
+import { letterTiles, railLine, sceneText, tileCentres, type SceneEntry } from './scenes';
 
 // ---- a seeded picker ---------------------------------------------------------------
 
@@ -723,9 +723,16 @@ function pixelSnow(r: () => number, w: number, h: number, n: number): string {
 
 /** A small print needs larger lettering. Enlarge the boards with their type on narrow hall cards.
  * Keep one set of live words and the same frame while the window is resized or the picture arrives. */
-const hallType = '<style>@media(max-width:680px){.venue-scene .hall-sign{transform:var(--sign)}'
+const hallType = '<style>@media(max-width:680px){.venue-scene .hall-view{transform:var(--view)}.venue-scene .hall-sign{transform:var(--sign)}'
   + '.hall-scene .civic-front{transform:translate(-32px,-3.6px) scale(1.08)}'
   + '.venue-scene .hall-sign rect{opacity:1}.venue-scene .hall-sign text{transform:scaleX(var(--stretch))}}</style>';
+/**
+ * On a phone a hall fills its frame (I504): the picture is drawn 1.45 times the size from `x`, `y`, so the painted sign
+ * can be read with the building round it. Every other width shows the whole street.
+ */
+const HALL_ZOOM = 1.45;
+const hallView = (x: number, y: number, inside: string) =>
+  `${hallType}<g class="hall-view" style="--view:translate(${(-x * HALL_ZOOM).toFixed(2)}px,${(-y * HALL_ZOOM).toFixed(2)}px) scale(${HALL_ZOOM})">${inside}</g>`;
 function hallSign(sc: SceneEntry, name: string, words: string | readonly string[], width: number, height: number, dx = 0, dy = 0, deskTransform = ''): string {
   const t = sc.text[name];
   if (!t) return '';
@@ -743,20 +750,17 @@ function hallSign(sc: SceneEntry, name: string, words: string | readonly string[
 /**
  * The Port Quinlan arena before the show, painted (BACKLOG 76, scenes): the same frame and crop as the pixels (the
  * building in the left 160 units), the snow variant in December, the marquee's bulbs and two walkers as layers the page
- * animates as before, and the bill set on the marquee and ARENA down the blade. Every state draws the same painting: the
- * game shows only the night before.
+ * animates as before, and the bill hung on the marquee's rails (I504; ARENA down the blade is painted). Every state
+ * draws the same painting: the game shows only the night before.
  */
 function paintedVenue(sc: SceneEntry, v: VenueSceneInfo): string {
   const W = v.width ?? 160;
   let s = `<svg class="venue-scene vs-${v.state} painted" viewBox="0 0 ${W} 90" preserveAspectRatio="xMinYMax slice" role="img" aria-label="${esc(v.label)}">`;
-  s += sceneImage(sc.base, sc);
-  s += sceneLayer(sc, 'bulbs', 'pv-bulbs', ' transform="translate(1.5 6) scale(.98 .82)"') + sceneLayer(sc, 'walker-1', 'pv-walk') + sceneLayer(sc, 'walker-2', 'pv-walk');
-  if (W === 280) {
-    s += hallType + hallSign(sc, 'marquee-1', v.top, 76, 14, -9, -6)
-      + hallSign(sc, 'marquee-2', v.bill, 76, 14, -9, 3) + hallSign(sc, 'blade', 'ARENA', 15, 59, 3.5, 13.875);
-  } else {
-    s += sceneWords(sc, 'marquee-1', v.top) + sceneWords(sc, 'marquee-2', v.bill) + sceneWords(sc, 'blade', 'ARENA');
-  }
+  const over = sc.text['marquee-1'], bill = sc.text['marquee-2'];
+  const street = sceneImage(sc.base, sc)
+    + sceneLayer(sc, 'bulbs', 'pv-bulbs', ' transform="translate(1.5 6) scale(.98 .82)"') + sceneLayer(sc, 'walker-1', 'pv-walk') + sceneLayer(sc, 'walker-2', 'pv-walk')
+    + (over ? railLine(over, v.top) : '') + (bill ? railLine(bill, v.bill) : '');
+  s += W === 280 ? hallView(0, 8.5, street) : street;
   if (v.snow) s += softSnow(seeded(`venue-snow:${v.key}`), W, 90);
   return `${s}</svg>`;
 }
@@ -1470,12 +1474,12 @@ function board(x: number, y: number, w: number, lines: readonly string[], fill: 
   return s;
 }
 
-/** The circuit's painted buildings (BACKLOG 76, scenes): each town's scene and the words on its signs. */
-const PAINTED_BUILDINGS: Readonly<Record<string, { scene: string; words: Readonly<Record<string, string | readonly string[]>> }>> = {
-  'T-B': { scene: 'bld-millbrook-armory', words: { sign: 'ARMORY' } },
-  'T-C': { scene: 'bld-fairview-arena', words: { sign: 'SPORTS ARENA', 'skating-board': ['SKATING', 'SUN 2PM'] } },
-  'T-D': { scene: 'bld-cedar-falls-legion', words: { sign: 'LEGION HALL' } },
-  'T-E': { scene: 'bld-lone-pine-grange', words: { sign: 'GRANGE' } },
+/** The circuit's painted buildings (BACKLOG 76, scenes): each town's scene, signs and all (I504), and where a phone's closer view of it starts. */
+const PAINTED_BUILDINGS: Readonly<Record<string, { scene: string; from: readonly [number, number] }>> = {
+  'T-B': { scene: 'bld-millbrook-armory', from: [48, 6] },
+  'T-C': { scene: 'bld-fairview-arena', from: [74, 14] },
+  'T-D': { scene: 'bld-cedar-falls-legion', from: [56, 9] },
+  'T-E': { scene: 'bld-lone-pine-grange', from: [36, 6] },
 };
 /**
  * One of the circuit's buildings at dusk (D161 world cards), in the pixel world's frame (viewBox 160×90): each a
@@ -1491,12 +1495,9 @@ export function buildingSvg(townId: string, label: string, width = 160): string 
   const sc = painted ? paintedScene(painted.scene) : null;
   if (sc === undefined) return sceneGround(`venue-scene building-scene b-${townId}`, [W, 90], '#202539', label);
   if (sc && painted) {
-    // painted (BACKLOG 76, scenes): the building centred in the frame, its signs set by the game
+    // painted (BACKLOG 76, scenes): the building centred in the frame, its signs painted with it (I504)
     return `<svg class="venue-scene building-scene b-${townId} painted" viewBox="0 0 ${W} 90" preserveAspectRatio="xMidYMax meet" role="img" aria-label="${esc(label)}">`
-      + `<g transform="translate(${(W - sc.units[0]) / 2} 0)">${sceneImage(sc.base, sc)}`
-      + hallType + Object.entries(painted.words).map(([sign, lines]) => sign === 'skating-board'
-        ? hallSign(sc, sign, lines, 46, 28)
-        : hallSign(sc, sign, lines, townId === 'T-E' ? 42 : 62, 15)).join('') + '</g></svg>';
+      + `<g transform="translate(${(W - sc.units[0]) / 2} 0)">${hallView(...painted.from, sceneImage(sc.base, sc))}</g></svg>`;
   }
   let s = `<svg class="venue-scene building-scene b-${townId}" viewBox="0 0 ${W} 90" preserveAspectRatio="xMidYMax meet" shape-rendering="crispEdges" role="img" aria-label="${esc(label)}">` + duskStreet(r, W) + `<g transform="translate(${dx} 0)">`;
   const course = (x: number, y0: number, w: number, y1: number, fill: string, line: string, step: number, bond: number) => {

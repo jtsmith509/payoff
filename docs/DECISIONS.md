@@ -6604,6 +6604,16 @@ A station review with no counting shows is an early look. In the deciding week t
 - Watch again uses the same plan while the results are open. It gives focus back to its button, without running the week or handing over the results again. Motion off and leaving the page keep their existing behavior. Highlights stays open.
 - *Checks.* show-play and show-after cover a minute on pause, remaining time at 2×, the bells, navigation and a title change on the undercard. Browser checks 1360–1362 cover focus, keys, taps, screen sizes, the three choices, replay and the stored bytes. On a sideways phone with a two-row control bar the falls slip uses tighter line spacing. Check 772 covers a wrapped heading and result as well as the booker’s note.
 
+**I504 (2026-12-24). The halls' signs are painted on (Version 371, backlog 184).** Page only. The owner, on the Millbrook Armory: "The way the word "Armory" is pasted on looks cheap. And the problem is persistent across the other venues."
+
+- **A word that never changes belongs to the painting.** *Armory*, *Sports Arena*, *Skating · Sun 2 PM*, *Legion Hall*, *Grange* and the upright *Arena* are lettered into the pictures, each in its own hand: cut stone, a sign painter's block letters, gold leaf, cream capitals, lit gold. Each follows its board's corners and takes the picture's light, grain and wear. The page set all of them in one flat face before.
+- **The bill does change, so the page still hangs it.** The marquee's glass and its letter rails are painted, and each letter gets its own place on them (`railLine`), spaced by its real width and a hair off level and square, the same way on every redraw. A long bill shrinks to stay on the glass. The close-up of a change of bill matches.
+- **On a phone the whole hall comes closer** (1.45 times), where before only the boards were blown up over the painting. The frame doesn't change shape.
+- **The town pictures above the halls had blank boards.** They carry the same signs in the same hands, and the shops have names: a ship chandler, a cafe, shoe repair, the fair's gate.
+- **Left alone:** the road sign, whose towns change, and the small civic hall that only an old unfinished draft can still show.
+- **How it's made:** `design/hall-signs/` letters the blank paintings out of git, so it can be run again. The eight sign faces are under the Open Font License and named in Credits. The game's copies weigh 2,086 bytes less than before.
+- **Checks:** `railLine` in `scenes.test.ts`, `places.test.ts`, `scene-art.test.ts`; browser check 900 rewritten (signs in the frame from 320 px, bill on its glass), 1730 inside it (every board lettered; it fails with a blank painting put back), 171's Fairview line.
+
 **I503 (2026-12-24). Several saves at once (Version 370, backlog 179).** Page only. The owner: "We need checkboxes for bulk export and deletion."
 
 - **A tick stands beside each save, not on it.** Pressing the row still opens the save. A heading over two saves or more ticks everything under it. With nothing ticked there is no bar.
