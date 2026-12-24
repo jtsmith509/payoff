@@ -68,7 +68,9 @@ export function nextAction(f: WeekFacts, calls: readonly Call[]): NextAction | n
       : f.classicAsk ? { label: 'Check the card', sub: 'Nothing left for the Classic', id: 'week-answer', act: 'panel', panel: 'plans' }
       : { label: 'Review plan', sub: null, id: 'week-answer', act: 'panel', panel: 'plans' };
   }
-  if (f.step === 'run') return { label: 'Run week ▶', sub: null, id: 'run-week', act: 'run' };
+  // The broadcast, on the way out of Cards and at the run (I469): next, or set.
+  const aired = f.broadcastSet ? 'Broadcast set' : null;
+  if (f.step === 'run') return { label: 'Run week ▶', sub: aired, id: 'run-week', act: 'run' };
   if (f.cardsBlocked) return { label: 'Fix the card', sub: f.cardsBlocked.reason, id: 'week-card', act: 'card', focus: f.cardsBlocked.focus };
   if (f.call === 'open') return { label: 'Call the main event', sub: 'Pick the finish, or book every bout', id: 'week-call', act: 'panel', panel: 'call' };
   if (f.call === 'building') return { label: 'Finish card', sub: null, id: 'week-card', act: 'card' };
@@ -76,5 +78,5 @@ export function nextAction(f: WeekFacts, calls: readonly Call[]): NextAction | n
   const proposal = f.call === 'booker';
   return f.broadcastLater
     ? { label: proposal ? 'Approve the booker’s card ▶' : 'Approve card ▶', sub: 'Broadcast next', id: 'approve-run', act: 'approve' }
-    : { label: proposal ? 'Run the booker’s card ▶' : 'Approve & run ▶', sub: null, id: 'approve-run', act: 'approve' };
+    : { label: proposal ? 'Run the booker’s card ▶' : 'Approve & run ▶', sub: aired, id: 'approve-run', act: 'approve' };
 }

@@ -199,10 +199,10 @@ export function feudComparison(reports: WeekReport[], start: number, ids: string
 }
 
 /** Use the roster's narrow layout, with one track per available figure. */
-export function comparisonBlock(id: string, title: string, data: Comparison | null): HTMLElement | null {
+export function comparisonBlock(id: string, title: string, data: Comparison | null, note: string | null = null): HTMLElement | null {
   if (!data) return null;
   const table = comparisonTable(title, data.heads, data.rows);
   for (const row of table.querySelectorAll('tr')) row.style.gridTemplateColumns = `repeat(${data.heads.length - 1}, 1fr)`;
   return h('div', { id, style: 'container-type: inline-size; margin-block: 8px' },
-    h('h4', { class: 'label', style: 'margin: 0 0 4px' }, 'Then and now'), table);
+    h('h4', { class: 'label', style: 'margin: 0 0 4px' }, 'Then and now'), table, note ? h('p', { class: 'note', style: 'margin: 4px 0 0' }, note) : null);
 }

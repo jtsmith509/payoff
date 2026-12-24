@@ -10,7 +10,7 @@ describe('Draft and Office readings', () => {
     const a = averages([pyotr, jake], 'easy');
     expect(a).toEqual({ count: 2, star: 656, ring: 59, talk: 67.5, look: 56, age: 34.5 });
     expect(averages([jake, pyotr], 'easy')).toEqual(a);
-    expect(readingText(a, 'talk', 'easy')).toBe('67.5');
+    expect(readingText(a, 'talk', 'easy')).toBe('B 67.5');
     expect(changeText(a, averages([jake], 'easy'), 'star', 'easy')).toBe('−12.0');
   });
   it('leaves an empty selection and an unknown age blank', () => {

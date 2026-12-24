@@ -58,19 +58,33 @@ export function experienceBand(careerMatches: number): Experience {
   return careerMatches < NEWCOMER_MATCHES ? 'newcomer' : careerMatches >= VETERAN_MATCHES ? 'veteran' : 'journeyman';
 }
 const estSum = (x: BookerRosterEntry) => x.est.physicality + x.est.storytelling + x.est.persona;
-const credible = new WeakMap<BookerView, BookerRosterEntry | null>();
+const newcomers = new WeakMap<BookerView, readonly BookerRosterEntry[]>();
 /**
  * Develop prospects' credible newcomer (D158): the newcomer the booker rates best (estimated Ring, Talk and Look), not a
  * Special Attraction. Null under any other philosophy, or with no newcomer on the roster.
  */
-export function credibleNewcomer(view: BookerView): BookerRosterEntry | null {
-  if (view.rosterStyle !== 'develop') return null;
-  if (!credible.has(view)) {
-    const best = view.roster.filter((r) => !r.attraction && experienceBand(r.careerMatches) === 'newcomer')
-      .sort((x, y) => estSum(y) - estSum(x) || (x.id < y.id ? -1 : 1))[0] ?? null;
-    credible.set(view, best);
+export const credibleNewcomer = (view: BookerView): BookerRosterEntry | null => newcomersOf(view)[0] ?? null;
+/** Every newcomer who could be the credible one, best first by the booker's estimates; ties by ID. */
+function newcomersOf(view: BookerView): readonly BookerRosterEntry[] {
+  if (view.rosterStyle !== 'develop') return [];
+  let out = newcomers.get(view);
+  if (!out) newcomers.set(view, out = view.roster.filter((r) => !r.attraction && experienceBand(r.careerMatches) === 'newcomer')
+    .sort((x, y) => estSum(y) - estSum(x) || (x.id < y.id ? -1 : 1)));
+  return out;
+}
+/**
+ * Develop prospects' regular spot this week (I240): the best newcomer's bout, across the alignments if he can. When
+ * nobody can work with him the next newcomer has it (I473), and so on down. Null once one of them is on the card.
+ */
+export function newcomerSpot<T extends readonly [string, string, number]>(view: BookerView, free: (id: string) => boolean, candidates: (opposite: boolean) => readonly T[]): T | null {
+  if (!newcomersOf(view).length) return null;
+  const across = candidates(true), within = candidates(false);
+  for (const nc of newcomersOf(view)) {
+    if (!free(nc.id)) return null;
+    const spot = newcomerBout(view, nc, across) ?? newcomerBout(view, nc, within);
+    if (spot) return spot;
   }
-  return credible.get(view)!;
+  return null;
 }
 /**
  * Develop prospects' regular spot (D158, I240): the credible newcomer's bout among the candidates (a pair and the booker's
@@ -282,9 +296,10 @@ export function styleNote(view: BookerView, decision: StyleDecision, record?: (p
         ['I want the better talker selling it', 'A mouth like that sells tickets', 'That voice can bring them to the window']);
     }
   }
-  const nc = view.rosterStyle === 'develop' ? credibleNewcomer(view) : null;
   for (const [a, b] of decision.roster ?? []) {
-    const [young, other] = nc?.id === b ? [b, a] : [a, b];
+    // Of two newcomers, the better is the one being brought on.
+    const rank = (id: string) => { const k = newcomersOf(view).findIndex((r) => r.id === id); return k < 0 ? Infinity : k; };
+    const [young, other] = rank(b) < rank(a) ? [b, a] : [a, b];
     const pair = `${name(young)} and ${name(other)}`;
     const slot: [string, string, string] = [`Book ${pair}`, `Give ${pair} a spot`, `Find room for ${pair}`];
     if (view.rosterStyle === 'veteran') say(a, b, slot, ['Take experience first', 'I want steady hands here', 'Let the regulars earn the gate']);

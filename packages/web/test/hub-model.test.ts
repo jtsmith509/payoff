@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { feudGrade } from '@payoff/engine';
-import { HARD_HEAT_WIDTHS, bookerShort, changeMark, callAction, frameModel, heatShown, homeLists, hubModel, loopSpan, prestigeText, roadLine, tileFeud } from '../src/hub/model';
+import { HARD_HEAT_WIDTHS, bookerShort, changeMark, callAction, frameModel, heatShown, homeLists, hottestFeud, hubModel, loopSpan, prestigeText, roadLine, tileFeud } from '../src/hub/model';
 import type { BigState } from '../src/hub/model';
 import type { FrameFacts, HubFacts } from '../src/hub/facts';
 import type { Call } from '../src/hub/facts';
@@ -78,7 +78,7 @@ const hf: HubFacts = {
   heat: { text: '1.56', arrow: '▲', pct: 28 }, price: '$1.75', house: null, take: null, road: { kind: 'range', lo: 2754, hi: 3100, nights: 4 }, classic: null,
   called: null, bookerName: 'Stan', goal: null, plannedEnd: null,
   star: { id: 's', name: 'Condor', power: 71 },
-  feud: { aId: 'a', bId: 'b', aName: 'Condor', bName: 'Tully', heat: { text: '1.56', arrow: '', pct: 28 } },
+  feud: { aId: 'a', bId: 'b', aName: 'Condor', bName: 'Tully', heat: { text: '1.56', arrow: '', pct: 28 }, hottest: true },
   gate: { lately: 410000, weeks: [300000, 350000, 410000], n: 4 },
   date: { label: 'The Classic', weeks: 6, classic: true, headliner: false, headlinerOut: null, carry: 2, where: null },
   courier: true, letter: null,
@@ -140,11 +140,21 @@ describe('hubModel', () => {
     expect(loopSpan(['Wed'])).toBe('Wed');
     expect(loopSpan([])).toBe('');
   });
-  it('tileFeud: the hottest feud that isn\'t the hero\'s own pair', () => {
-    const x = { a: 'x', b: 'y' }, p = { a: 'p', b: 'q' };
-    expect(tileFeud([x, p], ['y', 'x'])).toBe(p);
+  it('tileFeud: the hottest feud that isn\'t the hero\'s own pair, called the hottest only when it is (I488)', () => {
+    const f = (a: string, b: string, heat: number | null) => ({ a, b, heat }), x = f('x', 'y', 1.594), p = f('p', 'q', 1.591);
+    expect(hottestFeud([p, x])).toBe(x);
+    // The face-off shows the hottest: the tile's is another.
+    expect(tileFeud([x, p], ['y', 'x'])).toEqual({ feud: p, hottest: false });
+    expect(tileFeud([x, p], ['p', 'q'])).toEqual({ feud: x, hottest: true });
     expect(tileFeud([x], ['x', 'y'])).toBeNull();
-    expect(tileFeud([x, p], null)).toBe(x);
+    expect(tileFeud([x, p], null)).toEqual({ feud: x, hottest: true });
+    // Level, to the last digit, and neither is the hottest.
+    expect(tileFeud([f('p', 'q', 1.6), f('x', 'y', 1.6)], ['x', 'y'])).toEqual({ feud: f('p', 'q', 1.6), hottest: false });
+    // One on hold isn't in the running, as in Feuds: it's shown only when nothing else is.
+    const held = f('h', 'i', 2.9);
+    expect(tileFeud([p], null, [held])).toEqual({ feud: p, hottest: true });
+    expect(tileFeud([], null, [held])).toEqual({ feud: held, hottest: false });
+    expect(tileFeud([f('n', 'm', null)], null)).toBeNull();
   });
   it('big panel state follows the step and the call', () => {
     const st = (o: Partial<HubFacts>) => big(o).state;

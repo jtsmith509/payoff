@@ -4,6 +4,7 @@ import { type MatchOption, matchWall } from '../match-wall';
 import { activePlans } from '../plans';
 import { matchesShort } from '../repeat-words';
 import { plannerView } from './board-rows';
+import { hottestPair } from './feuds';
 import { Cap } from './formatters';
 import { wallPeople, type PairPicker } from './pick-wrestlers';
 import { type Card, suggestBout, freshness } from '@payoff/engine';
@@ -46,7 +47,7 @@ export function matchups(
   const project = projectPair();
   const rows: MatchOption[] = [];
   const byPair = new Map(feuds.map(p => [page.pairKeyOf(p.a, p.b), p]));
-  const pick = Cap(bookerShort(page.bookerName()));
+  const pick = Cap(bookerShort(page.bookerName())), hottest = hottestPair();
   for (const pair of availablePairs()) {
     const projection = project(pair);
     if (!projection) continue;
@@ -57,9 +58,9 @@ export function matchups(
     // Project in roster order as on Pick wrestlers. The displayed pair is also the one sent to Winner.
     const [a, other] = (booked && cur.wrestlers) || plan?.pair || called || pair;
     rows.push({ a, b: other, names: `${page.nameOf(a)} ${page.nameOf(other)}`, score: f.stars.mid,
-      stars: page.blind() ? undefined : page.starRangeShort(f), centre: page.level() === 'easy' ? `Centre ${f.stars.mid.toFixed(2)}★` : undefined,
+      stars: page.blind() ? undefined : page.starRangeShort(f), about: page.level() === 'easy' ? `About ${f.stars.mid.toFixed(2)}★` : undefined,
       hf: cleanHeat(pair, f), minutes, warning: warningFor(...pair), prog: !!prog, canEnd: !!prog?.canBlowoff,
-      booked, plan, pick: called ? pick : undefined });
+      booked, plan, pick: called ? pick : undefined, hottest: key === hottest });
   }
   return matchWall({
     matches: rows, people: wallPeople(picker), hide: page.hideMatchupWarnings, champion: page.blind(), motion: page.motionOn(),

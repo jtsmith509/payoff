@@ -265,7 +265,7 @@ function TileBody({ t, nodes }: { t: Tile; nodes: HomeNodes }) {
       <small class="tile-act">Read it</small>
     </>;
     case 'feud': return <>
-      <span class="tile-head">Hottest feud</span>
+      <span class="tile-head">{t.hottest ? 'Hottest feud' : 'Another hot feud'}</span>
       {nodes.feudFaces ? <span class="tile-pair" aria-hidden="true"><Legacy nodes={[nodes.feudFaces[0]]} /><i>vs</i><Legacy nodes={[nodes.feudFaces[1]]} /></span> : null}
       <b class="tile-name">{t.aName} vs {t.bName}</b>
       <span class="tile-bar" aria-hidden="true"><span style={{ width: `${t.heat.pct}%` }} /></span>

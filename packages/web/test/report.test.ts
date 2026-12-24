@@ -33,7 +33,10 @@ describe('one cause at a time (I481)', () => {
   it('keeps each recorded rating with its bout and public power changes with their wrestler', () => {
     const r = play(start), paper = weekReport(start, r);
     const causes = paper.forecast!.causes!;
-    expect(causes.nights.map(([house, ...rows]) => ({ house, ratings: rows.map(readRating) }))).toEqual(r.causes);
+    expect(causes.nights.map(([house, ...rows]) => ({ house, ratings: rows.map(readRating) }))).toEqual(r.causes.map(({ house, ratings }) => ({ house, ratings })));
+    // Which matches were behind a hall's reasons goes in beside them (I491).
+    expect(causes.by).toEqual(r.causes.map((n) => n.by ?? {}));
+    expect(causes.by!.some((n) => Object.keys(n).length)).toBe(true);
     expect(causes.nights.map(row => row.length - 1)).toEqual(paper.nights.map(n => n.matches.length));
     expect(causes.power).toEqual(Object.fromEntries(Object.entries(start.wrestlers).flatMap(([id, w]) => {
       const a = Math.round(w.starPower), b = Math.round(r.world.wrestlers[id]!.starPower);
@@ -464,12 +467,20 @@ describe('Channel 6 in a saved run (Codex, channel-6 review)', () => {
     const loaded = checkSave(JSON.parse(saveText(saveOf(rs))), id);
     if (typeof loaded === 'string') throw new Error(loaded);
     expect(loaded.reports.at(-1)?.forecast?.causes).toEqual(saved);
+    // A report from before the paper named a match has no list, and still loads.
+    const { by: _by, ...older } = saved!; void _by;
+    Object.assign(rs.at(-1)!.forecast!, { causes: older });
+    expect(typeof checkSave(JSON.parse(saveText(saveOf(rs))), id)).toBe('object');
+    const at = saved!.by!.findIndex((n) => Object.keys(n).length), cause = Object.keys(saved!.by![at]!)[0]!;
+    const named = (list: unknown) => ({ ...saved, by: saved!.by!.map((n, i) => (i === at ? { ...n, [cause]: list } : n)) });
     const withHouse = (house: unknown) => ({ ...saved, nights: saved!.nights.map(([, ...r]) => [house, ...r]) });
     for (const broken of [null, {}, withHouse({ price: 25 }), withHouse({ gate: 123 }), withHouse({ unknown: 300 }),
       withHouse({ price: 1, gate: 'free' }), withHouse({ heat: 0 }), { ...saved, power: { C0004: [22, 22] } }, { ...saved, power: { C0004: [2.3, 8] } },
       { ...saved, nights: [] }, { ...saved, rest: [['gate'], []] }, { ...saved, rest: [['time', 'time'], []] },
       { ...saved, rest: [['time'], ['time']] }, { ...saved, rest: ['price'] }, { ...saved, rest: [[], [], []] },
-      { ...saved, nights: saved!.nights.map(([h, ...r]) => [h, ...r.map(() => [7013])]) }]) {
+      { ...saved, nights: saved!.nights.map(([h, ...r]) => [h, ...r.map(() => [7013])]) },
+      // The matches behind a hall's reasons (I491): one entry a night, only for a reason the night has, and only real matches.
+      { ...saved, by: [] }, { ...saved, by: {} }, { ...saved, by: saved!.nights.map(() => ({ closer: [0] })) }, named([99]), named([]), named([0, 0]), named([-1]), named(['0']), named(0)]) {
       Object.assign(rs.at(-1)!.forecast!, { causes: broken });
       expect(checkSave(JSON.parse(saveText(saveOf(rs))), id)).toMatch(/causes/);
     }

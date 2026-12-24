@@ -39,7 +39,7 @@ import { calendarOf, weekNights, type CalendarWeek, type NightPlan } from './cal
 import { cardMinutes, cardShapeProblems, checkCard, divisionProblems, legalPairCount, positionLabel, showMinutes, positionWeight, refusalStakes, significantMatches, substitutionTiers, type PositionLabel, type SubCandidate } from './card';
 import type { EventType, LedgerAccount, LedgerEntry, SimEvent } from './events';
 import type { RatingEffects, MatchRead } from '../match/resolve';
-import type { HouseEffects, HouseRead } from '../econ/attendance-model';
+import type { HouseEffects, HouseRead, HouseSource } from '../econ/attendance-model';
 import type { AttendanceResult, FrozenWeek, SimHooks } from './hooks';
 import { DecisionRejected } from './errors';
 import { scoreboard } from '../score/method-b';
@@ -170,6 +170,8 @@ const homesByWorld = new WeakMap<World, ReturnType<typeof homeLookup>>();
 
 export interface NightEffects {
   readonly house: HouseEffects;
+  /** The matches behind each of them (I491), by their place on the card. */
+  readonly by?: HouseSource;
   /** Same order as the night's results, including unrated bouts. */
   readonly ratings: readonly RatingEffects[];
 }
@@ -1043,7 +1045,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     booker: bookerGrades,
     ...(styleOf(world) ? { style: styleOf(world)! } : {}),
     ...(rosterStyleOf(world) ? { rosterStyle: rosterStyleOf(world)! } : {}),
-    ...(world.premises ? { premises: true as const } : {}),
+    ...(world.premises ? { premises: world.premises.version === 2 ? 2 as const : true as const } : {}),
     ...(world.feuds ? { feuds: true as const, feuding: Object.freeze([...feudingIds].sort()) } : {}),
     ...(world.promos ? { promos: true as const } : {}),
     ...((e) => (e ? { promoEnds: e } : {}))(promoLifts(world)),
@@ -1183,7 +1185,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
       if (!s) throw cardRejected(`tick: premise: ${id} isn't on the active roster`);
       return s;
     };
-    for (const p of cards.premises) opening.set(pairKey(p.a, p.b), openPremise(readPremise(p.kind, subject(p.a), subject(p.b))));
+    for (const p of cards.premises) opening.set(pairKey(p.a, p.b), openPremise(readPremise(p.kind, subject(p.a), subject(p.b), world.premises?.version ?? 1)));
   }
   validateCards(cards.loop, cards.big, cal, roster, wrestlers, c, shortage, programOf, title, (id) => !title || (titleEligible(title, characters[id]) && !w(id).attraction?.deal), (id) => characters[id]?.division, world.finishes, world.promos !== undefined, world.repeatRules);
   emit('cards_locked', null, [], { loop: cards.loop.id, big: cards.big?.id ?? null });
@@ -1413,7 +1415,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     const read: HouseRead = { compare: previous, constants: c, night, town: frozenTown, card, labels, shares, extraShows, frozen, rng: rng.draw,
       ...(crowdLift !== undefined ? { crowdLift } : {}), ...(airLift !== undefined ? { airLift } : {}) };
     const marketAt = (ticket: Cents) => marketHouse(town.capacity, card, id => tv0?.recognition[id]?.[town.id] ?? 0, world.admission ? { price: ticket, c } : undefined);
-    const drawn: number | (AttendanceResult & { effects?: HouseEffects }) = inMarket ? marketAt(price) : hooks.attendance(read);
+    const drawn: number | (AttendanceResult & { effects?: HouseEffects; by?: HouseSource }) = inMarket ? marketAt(price) : hooks.attendance(read);
     const house: HouseEffects = typeof drawn === 'number' ? {} : drawn.effects ?? {};
     if (inMarket && previous !== null && price !== previous && typeof drawn === 'number') {
       const other = marketAt(previous);
@@ -1422,7 +1424,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
         house.gate = drawn * price - other * previous;
       }
     }
-    causes.push({ house, ratings });
+    causes.push({ house, ratings, ...(typeof drawn !== 'number' && drawn.by ? { by: drawn.by } : {}) });
     const attendance = typeof drawn === 'number' ? drawn : drawn.attendance;
     const appeal = typeof drawn === 'number' ? null : drawn.appeal ?? null;
     const demandM = typeof drawn === 'number' ? null : drawn.demand ?? null;
@@ -1837,7 +1839,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
       premisesInUse = new Map();
       for (const r of rels) if (r.program?.premise) premisesInUse.set(r.program.premise.kind, (premisesInUse.get(r.program.premise.kind) ?? 0) + 1);
     }
-    const read = bookerPremise(x, y, premisesInUse);
+    const read = bookerPremise(x, y, premisesInUse, world.premises?.version ?? 1);
     if (!read) return undefined;
     premisesInUse.set(read.kind, (premisesInUse.get(read.kind) ?? 0) + 1);
     return openPremise(read);

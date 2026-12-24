@@ -7,7 +7,16 @@
  */
 import { describe, expect, it } from 'vitest';
 import { letterBand, type WrestlerState } from '@payoff/engine';
-import { estimatedHeadline, filePotential, matchesSeen, paceOf, potentialOf, potentialSigma, potentialSortKey, potentialText, progressWord, truePeak } from '../src/potential';
+import { estimatedHeadline, filePotential, letterScores, matchesSeen, paceOf, potentialOf, potentialSigma, potentialSortKey, potentialText, progressWord, truePeak } from '../src/potential';
+
+describe('the scores a letter covers, for Jobber (I471)', () => {
+  it('gives every whole score one letter, and the letter the page already shows for it', () => {
+    expect([0, 50, 72, 75, 80, 100].map((v) => [letterBand(v), letterScores(v)])).toEqual([['F-', '0–6'], ['C', '47–53'], ['B', '67–73'], ['B+', '74–79'], ['A-', '80–86'], ['A+', '94–100']]);
+    let next = 0;
+    for (const s of new Set(Array.from({ length: 101 }, (_, v) => letterScores(v)))) { const [a, b] = s.split('–').map(Number); expect(a).toBe(next); next = b! + 1; }
+    expect(next).toBe(101);
+  });
+});
 
 const g = (value: number, ceiling: number) => ({ value, floor: 0, ceiling });
 const man = (ceiling: number, careerMatches = 200, sides: [number, number] = [ceiling, 20]): Pick<WrestlerState, 'grades' | 'careerMatches'> => ({

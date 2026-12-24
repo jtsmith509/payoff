@@ -4,7 +4,9 @@
  * rating or a size.
  */
 import { NIGHT, type NightCause, type StipulationKind } from '@payoff/engine';
-import type { MatchLine } from './report';
+import { DAY_NAMES } from './civil';
+import type { MatchLine, WeekReport } from './report';
+import { starText } from './screens/formatters';
 
 type Length = 'long' | 'short' | 'near';
 type Turn = 'good' | 'even' | 'flat';
@@ -62,6 +64,19 @@ export function tiredLine(m: Pick<MatchLine, 'minutes' | 'tiredAfter'>, night: b
 
 /** A result's minutes, with the booking beside them when it ran 6 or more minutes off it: "24 (booked 18)". */
 export const minutesText = (m: Pick<MatchLine, 'minutes' | 'booked'>): string => (Math.abs(minutesOff(m)) >= NIGHT.SURPRISE_MINUTES ? `${m.minutes} (booked ${m.booked})` : String(m.minutes));
+
+/** What the pair's match ran last week, beside the empty minutes box (I491): on the same kind of show when they worked both. */
+export function lastMinutes(r: WeekReport, pair: readonly [string, string], which: 'loop' | 'big'): string | null {
+  const met = r.nights.flatMap((n) => n.matches.filter((m) => m.ids && pair.every((id) => m.ids!.includes(id))).map((m) => ({ n, m })));
+  const same = met.filter(({ n }) => (n.kind === 'loop') === (which === 'loop')), ran = same.length ? same : met;
+  if (!ran.length) return null;
+  const minutes = ran.map(({ m }) => m.minutes), lo = Math.min(...minutes), hi = Math.max(...minutes), booked = ran[0]!.m.booked;
+  const length = `Last week they ${booked === undefined ? `ran ${lo === hi ? lo : `${lo} to ${hi}`} minutes` : `were booked for ${booked} minutes and ran ${lo === hi ? lo : `${lo} to ${hi}`}`}`;
+  const rated = ran.filter(({ m }) => m.critic !== null).sort((a, b) => b.m.critic! - a.m.critic!), best = rated[0], worst = rated.at(-1);
+  if (!best) return `${length}.`;
+  return best.m.critic === worst!.m.critic ? `${length}, for ${starText(best.m.critic)}${ran.length > 1 ? ' each night' : ''}.`
+    : `${length}. Best night: ${DAY_NAMES[best.n.day] ?? best.n.day}, ${best.m.minutes} minutes, ${starText(best.m.critic)}.`;
+}
 
 /** Where most nights would run a booking: "Likely 13–23 minutes". */
 export const likelyMinutes = (r: { readonly low: number; readonly high: number }): string =>

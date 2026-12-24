@@ -5,6 +5,7 @@
 import { AIR, LETTER_BANDS, RENEW_BAR, type AirFact, type AirMeasure, type AirOffer, type AirOption, type AirReason, type AirResult, type AirWhy, type EpisodeOffer, type FinishType, type Pronouns } from '@payoff/engine';
 import type { Difficulty } from './save';
 import { starText } from './screens/formatters';
+import { stationLine, type StationTurn } from './station-lines';
 
 type Name = (id: string) => string;
 type Range = readonly [number, number];
@@ -259,14 +260,6 @@ const STAMP: Readonly<Record<AirReason, Readonly<Record<AirResult, string>>>> = 
 /** How it went in a couple of words, as it's stamped on the set. */
 export const stampText = (o: Pick<EpisodeOffer, 'reason' | 'result' | 'missing'>): string => (o.missing !== undefined ? 'Never happened' : STAMP[o.reason][o.result]);
 
-const SAID: Readonly<Record<AirReason, Readonly<Record<AirResult, string>>>> = {
-  audience: { flop: 'We lost them to the puppet show.', fair: 'They tuned in, and they stayed.', good: 'We had calls asking when they’re on again.', fire: 'Every set in town was on, and the ones in the store window.' },
-  feud: { flop: 'Nobody believed it, and neither did our cameraman.', fair: 'They were still on about it at the bus stop.', good: 'People were picking sides before the commercial.', fire: 'We had to take the telephone off the hook.' },
-  star: { flop: 'Half the county got up to see about supper.', fair: 'Nobody complained, and nobody called.', good: 'They’d know that face on the street now.', fire: 'We had ninety calls asking who that was.' },
-  show: { flop: 'They heard the date and forgot it.', fair: 'They heard the date and wrote it down.', good: 'They’re asking us where to buy a ticket.', fire: 'There’s a line at the box office already.' },
-  town: { flop: 'Even {town} sat on its hands.', fair: '{town} liked it. The rest of them were polite.', good: 'You could hear {town} from here.', fire: 'They’ll be telling it in {town} for a month.' },
-};
-
 /** What the page knows of somebody on a given day: letters, and whether the one for the camera is still a range. */
 export interface AirKnown { readonly talk: string | null; readonly presence: string | null; readonly exact: boolean }
 /** What a broadcast taught about somebody on it, in letters. */
@@ -279,10 +272,10 @@ export function learnedOf(id: string, was: AirKnown, now: AirKnown): AirLearned 
   return talk || presence ? { id, ...(talk ? { talk } : {}), ...(presence ? { presence } : {}) } : undefined;
 }
 
-/** The station's line: how it went, or who wasn't there, how a match came out, and what anybody learned by it. */
-export function lessonLine(o: EpisodeOffer, stars: number | null, learned: AirLearned | undefined, i: AirSay): string {
+/** The station's line: how it went, or who wasn't there, how a match came out, and what anybody learned by it. `turn`: what the station has said already. */
+export function lessonLine(o: EpisodeOffer, stars: number | null, learned: AirLearned | undefined, i: AirSay, turn?: StationTurn): string {
   if (o.missing !== undefined) return `${i.nameOf(o.missing)} wasn’t there, so we filled the time. We’d rather not do that again.`;
-  const said = SAID[o.reason][o.result].replaceAll('{town}', o.townId === undefined ? '' : i.townName(o.townId));
+  const said = stationLine(o, turn).replaceAll('{town}', o.townId === undefined ? '' : i.townName(o.townId)).replaceAll('{A}', () => i.nameOf(o.names[0]!));
   const match = stars !== null ? ` The match came in at ${starText(stars)}.` : '';
   if (!learned) return said + match;
   const alone = o.names.length === 1, p = i.pro(learned.id), His = alone ? p.His : `${i.nameOf(learned.id)}’s`;
@@ -309,7 +302,8 @@ export function ticketText(o: EpisodeOffer, i: Pick<AirSay, 'nameOf' | 'townName
   const { big, townId, week } = o.show, there = `in ${i.townName(townId)}`;
   if (o.lost) return `${both(o.names, i.nameOf)} never met ${big ? 'on Saturday' : there}, so the extra crowd stayed home.`;
   const dearer = o.tickets?.dearer;
-  if (dearer) return `It let us charge ${centsText(dearer)} more a seat ${big ? 'on Saturday' : there}, worth $${Math.round(o.tickets!.cents / 100).toLocaleString('en-US')}.`;
+  // The sum counts the seats it filled or emptied too, so it's never put on the price alone (I488).
+  if (dearer) return `It let us charge ${centsText(dearer)} more a seat ${big ? 'on Saturday' : there}. Price and tickets together, the broadcast ${o.tickets!.cents < 0 ? 'cost us' : 'was worth'} $${Math.round(Math.abs(o.tickets!.cents) / 100).toLocaleString('en-US')}.`;
   if (o.tickets?.count) {
     const n = Math.abs(o.tickets.count), up = o.tickets.count > 0, count = `${n.toLocaleString('en-US')} ${n === 1 ? 'ticket' : 'tickets'}`;
     return `It ${up ? 'sold' : 'cost you'} ${count} ${big ? 'for Saturday' : there}, ${up ? 'worth' : 'about'} $${Math.round(Math.abs(o.tickets.cents) / 100).toLocaleString('en-US')}.`;

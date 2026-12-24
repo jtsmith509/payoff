@@ -79,7 +79,7 @@ export interface AirRow {
 export function airOpening(seed: number, c: Constants, tvRules = true): World {
   const pool = generateDraftPool(runIdentity(seed, c), c), economy = { version: 2 } as const, career = careerOpening([], 'trade-v1', 'living-v1');
   return withTvMarket(createDraftWorld(pool, officeDraft(pool, 'booker', draftContracts(pool, c, economy, career.openingPay)), c, {
-    career, economy, style: HARBOR_STYLE, premises: true, presence: true, townMemory: true, styleFit: true, settledMemory: true, halls: true, admission: true, finishes: true,
+    career, economy, style: HARBOR_STYLE, premises: 2, presence: true, townMemory: true, styleFit: true, settledMemory: true, halls: true, admission: true, finishes: true,
     feuds: true, promos: true, promoEnds: true, starPowerRules: 'walk-v1', repeatRules: 'rotate-v1', nightRules: 'night-v1', townRules: 'tastes-v1', ...(tvRules ? { tvRules: 'offers-v1' as const } : {}),
   }));
 }

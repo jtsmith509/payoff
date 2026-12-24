@@ -64,15 +64,16 @@ describe('the circuit\'s buildings, painted (BACKLOG 76, scenes)', () => {
   it('draws today\'s pixels without a source', () => {
     expect(buildingSvg('T-C', 'x', 280)).not.toContain('painted');
   });
-  it('paints each named hall with its own sign, and the small hall for any other town', () => {
+  it('shows each named hall as painted, its sign part of the picture (I504), and the small hall for any other town', () => {
     setSceneSource(fakeSource);
     const fairview = buildingSvg('T-C', 'x', 280);
     expect(fairview).toContain('building-scene b-T-C painted');
     expect(fairview).toContain('<image href="data:base" x="0" y="0" width="280" height="90"');
-    expect(fairview).toContain('>SPORTS ARENA</text>');
-    expect(fairview).toContain('>SKATING</text>');
-    expect(fairview).toContain('>SUN 2PM</text>');
-    for (const [id, word] of [['T-B', 'ARMORY'], ['T-D', 'LEGION HALL'], ['T-E', 'GRANGE']] as const) expect(buildingSvg(id, 'x', 280)).toContain(`>${word}</text>`);
+    for (const id of ['T-B', 'T-C', 'T-D', 'T-E']) {
+      const hall = buildingSvg(id, 'x', 280);
+      expect(hall).toContain('class="hall-view"');
+      expect(hall).not.toContain('<text');
+    }
     const narrow = buildingSvg('T-B', 'x', 160);
     expect(narrow).toContain('viewBox="0 0 160 90"');
     expect(narrow).toContain('translate(-60 0)');

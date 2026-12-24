@@ -57,6 +57,12 @@ describe('nextCall', () => {
   it('keeps building otherwise', () => {
     expect(nextCall(base)).toBe('Next week: keep building Condor–Tully.');
   });
+  it('says who has gone and who needs a new opponent, before anything else (I488)', () => {
+    expect(nextCall({ ...base, gone: ['Tully'] })).toBe('Next week: Tully has gone. Find Condor a new opponent.');
+    expect(nextCall({ ...base, gone: ['Condor'], ended: true })).toBe('Next week: Condor has gone. Find Tully a new opponent.');
+    expect(nextCall({ ...base, gone: ['Condor'], ready: true, need: 'the blowoff at the Classic' })).toBe('Next week: Condor has gone. Find Tully a new opponent.');
+    expect(nextCall({ ...base, gone: ['Condor', 'Tully'] })).toBe('Next week: Condor and Tully have gone. Find a new main event.');
+  });
 });
 
 it('distinguishes a no contest from a draw and a changed finish from a matching winner', () => {

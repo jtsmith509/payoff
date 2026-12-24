@@ -24,7 +24,7 @@
  */
 import { HARBOR_STYLE } from '@payoff/engine';
 
-export interface PageRules { style?: typeof HARBOR_STYLE; premises?: true; townMemory?: true; styleFit?: true; moves?: true; halls?: true; admission?: true; finishes?: true; feuds?: true; promos?: true; promoEnds?: true; decemberRules?: 'feud-v1' }
+export interface PageRules { style?: typeof HARBOR_STYLE; premises?: 2; townMemory?: true; styleFit?: true; moves?: true; halls?: true; admission?: true; finishes?: true; feuds?: true; promos?: true; promoEnds?: true; decemberRules?: 'feud-v1' }
 let mode: 'on' | 'off' | null = null;
 let halls: 'on' | 'off' | null = null;
 let admission: 'on' | 'off' | null = null;
@@ -70,7 +70,7 @@ export const harnessHalls = (): 'on' | 'off' | null => halls;
 /** The new game's rules to spread into a scenario start, or nothing when no `--moves`, `--halls` or `--admission` was given. */
 export function pageRules(): PageRules {
   if (mode === null) return {};
-  return { style: HARBOR_STYLE, premises: true, townMemory: true, styleFit: true, ...(mode === 'on' ? { moves: true as const } : {}), ...(halls === 'on' ? { halls: true as const } : {}), ...(admission === 'on' ? { admission: true as const } : {}), ...(finishes === 'on' ? { finishes: true as const } : {}), ...(feuds === 'on' ? { feuds: true as const } : {}), ...(promos === 'on' ? { promos: true as const } : {}), ...(promos === 'on' && promoEnds === 'on' ? { promoEnds: true as const } : {}), ...(december ? { decemberRules: 'feud-v1' as const } : {}) };
+  return { style: HARBOR_STYLE, premises: 2, townMemory: true, styleFit: true, ...(mode === 'on' ? { moves: true as const } : {}), ...(halls === 'on' ? { halls: true as const } : {}), ...(admission === 'on' ? { admission: true as const } : {}), ...(finishes === 'on' ? { finishes: true as const } : {}), ...(feuds === 'on' ? { feuds: true as const } : {}), ...(promos === 'on' ? { promos: true as const } : {}), ...(promos === 'on' && promoEnds === 'on' ? { promoEnds: true as const } : {}), ...(december ? { decemberRules: 'feud-v1' as const } : {}) };
 }
 /** What `barsOf` reads off a harness's runs: the rules they start under. */
 export const pageWorld = (): { moves?: true; halls?: true; admission?: true; finishes?: true; feuds?: true; promos?: true; promoEnds?: true } => { const r = pageRules(); return { ...(r.moves ? { moves: r.moves } : {}), ...(r.halls ? { halls: r.halls } : {}), ...(r.admission ? { admission: r.admission } : {}), ...(r.finishes ? { finishes: r.finishes } : {}), ...(r.feuds ? { feuds: r.feuds } : {}), ...(r.promos ? { promos: r.promos } : {}), ...(r.promoEnds ? { promoEnds: r.promoEnds } : {}) }; };

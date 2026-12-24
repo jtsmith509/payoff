@@ -24,6 +24,67 @@ export function moodLine(popularity: number, recent: readonly number[]): string 
   return `${mood} ${mood === 'Hot' ? 'on' : 'to'} you${move >= MOOD_MOVE ? ', and warming' : move <= -MOOD_MOVE ? ', and cooling' : ''}.`;
 }
 
+/**
+ * Local appetite (I471): the same feeling as a letter, for the hall's sheet. A is Hot, B Warm, C Fair, D Cool and F Cold,
+ * each split in three, so the letter and the word can't disagree. Every town opens a career at C.
+ */
+const APPETITE = [[75, 'A+'], [70, 'A'], [65, 'A-'], [185 / 3, 'B+'], [175 / 3, 'B'], [55, 'B-'], [155 / 3, 'C+'], [145 / 3, 'C'], [45, 'C-'], [125 / 3, 'D+'], [115 / 3, 'D'], [35, 'D-'], [30, 'F+'], [25, 'F'], [0, 'F-']] as const;
+export const appetiteLetter = (popularity: number): string => (APPETITE.find(([from]) => popularity >= from) ?? APPETITE.at(-1)!)[1];
+
+export interface AppetiteInput {
+  readonly level: Difficulty;
+  /** Shows run in the town so far. */
+  readonly shows: number;
+  readonly popularity: number;
+  /** The last week played. */
+  readonly week: number;
+  /** The town's popularity as each of the last weeks began, oldest first, where the books keep it. */
+  readonly recent: readonly number[];
+  /** The first reading the office has: the week about to be played, and the popularity. */
+  readonly opening?: { readonly week: number; readonly popularity: number } | undefined;
+}
+export interface Appetite {
+  /** The letter as this level reads it, or null when there's no reading to give yet. */
+  readonly letter: string | null;
+  /** The town's feeling behind it, for a sheet that doesn't say it in words. */
+  readonly mood: TownMood | null;
+  /** When it was judged: before a week's shows, or after them. */
+  readonly judged: { readonly week: number; readonly before: boolean } | null;
+  /** What it was before, and which way it has gone since. */
+  readonly then: { readonly letter: string; readonly week: number; readonly move: 'up' | 'down' | null } | null;
+  /** Shows run there so far, while the office still goes by its first reading. */
+  readonly waiting: number | null;
+}
+
+/**
+ * What the sheet can say about a town's appetite (I471). A town's taste moves its popularity, and it's for the player to
+ * find out, so off Jobber the office keeps to its first reading until four shows have been run there: two worlds that
+ * differ only in tastes show the same letters until then. Champion gets the letter without its sign, which tells no more
+ * than the word does.
+ */
+export function appetite(i: AppetiteInput): Appetite {
+  const say = (p: number) => (i.level === 'hard' ? appetiteLetter(p)[0]! : appetiteLetter(p).replace('-', '−'));
+  const o = i.opening, waits = !mayName(i.level, i.shows);
+  if (waits) return { letter: o ? say(o.popularity) : null, mood: o ? moodOf(o.popularity) : null, judged: o ? { week: o.week, before: true } : null, then: null, waiting: i.shows };
+  const now = say(i.popularity), fresh = o !== undefined && o.week > i.week;
+  const was = i.recent.length ? { week: i.week - i.recent.length + 1, popularity: i.recent[0]! } : fresh ? undefined : o;
+  const by = was ? i.popularity - was.popularity : 0, before = was ? say(was.popularity) : now;
+  return {
+    letter: now, mood: moodOf(i.popularity), waiting: null,
+    judged: fresh ? { week: o.week, before: true } : { week: i.week, before: false },
+    then: was ? { letter: before, week: was.week, move: before !== now ? (by > 0 ? 'up' : 'down') : by >= MOOD_MOVE ? 'up' : by <= -MOOD_MOVE ? 'down' : null } : null,
+  };
+}
+
+/** "Judged June 14: up from B on April 21.": when the letter was judged and which way it's going. */
+export function appetiteNote(a: Appetite, say: { readonly before: (week: number) => string; readonly after: (week: number) => string }): string {
+  const judged = a.judged ? `Judged ${a.judged.before ? say.before(a.judged.week) : say.after(a.judged.week)}` : 'Not judged yet';
+  if (a.waiting !== null) return `${judged}. The office looks again after ${COUNT[TASTE_READ_NIGHTS]} shows there${a.waiting ? ` (${COUNT[a.waiting] ?? a.waiting} so far)` : ''}.`;
+  if (!a.then) return `${judged}.`;
+  const { letter, week, move } = a.then, on = say.before(week);
+  return `${judged}: ${letter !== a.letter ? `${move} from ${letter} on ${on}` : move ? `${move === 'up' ? 'rising' : 'slipping'} since ${on}` : `no change since ${on}`}.`;
+}
+
 /** About how many more a night the town would send once it's Hot, held to what the hall seats. `usual`: a night there now. */
 export function moreSeats(t: Pick<Town, 'popularity' | 'population' | 'capacity'>, usual: number, c: Constants): number {
   if (t.popularity >= TOWN_HOT) return 0;

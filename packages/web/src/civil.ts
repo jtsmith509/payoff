@@ -21,3 +21,6 @@ export function incidentNight(id: string): string {
 }
 
 export const cardsBefore = (n: number) => n <= 0 ? 'This week' : n + (n === 1 ? ' card' : ' cards') + ' to book before it';
+
+/** A night's day as the page says it, from the engine's short name. */
+export const DAY_NAMES: Record<string, string> = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday' };

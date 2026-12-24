@@ -383,20 +383,20 @@ export function boutGroups(nights: readonly NightLine[]) {
     const partial = rated.length && rated.length < runs.length ? ` (${rated.length} of ${runs.length} rated)` : '';
     const grade = !top ? 'unrated' : rated.length === 1 ? `${stars[0]}★`
       : stars.every(x => x === stars[0]) ? (partial ? `${stars[0]}★ average` : `${stars[0]}★ ${!span || span === 'all week' ? 'every night' : span}`)
-        : `${avg}★ average, best ${top.m.critic}★ in ${top.n.town}`;
+        : `${avg}★ average${top.m.critic! > avg! ? `, best ${top.m.critic}★ in ${top.n.town}` : ''}`;
     return { runs, decision: outcomes.join(' · '), critic: `Critic · ${grade}${partial}` };
   });
 }
 
 /** Never use a later week's estimates. Hard hears the call in words, as in the lead. */
-export function weeklyLine(week: MatchLine['weekly'], level: Difficulty): string | null {
+export function weeklyLine(week: MatchLine['weekly'], level: Difficulty, reached: string | null = null): string | null {
   if (!week) return null;
   let trend = week.ended ? 'Feud settled.' : '';
   if (!week.ended && week.heat) {
     const [from, to] = week.heat;
     const delta = to - from;
     trend = level === 'hard' ? `Heat ${delta > 0.05 ? 'rose' : delta < -0.05 ? 'fell' : 'held steady'} this week.`
-      : `Heat this week ${from.toFixed(2)} → ${to.toFixed(2)}`;
+      : `Heat this week ${from.toFixed(2)} → ${to.toFixed(2)}${reached ? `, ${reached}` : ''}`;
   }
   return [trend, week.note, week.rematch].filter(Boolean).join(trend.endsWith('.') ? ' ' : ' · ') || null;
 }

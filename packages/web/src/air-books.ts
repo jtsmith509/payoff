@@ -75,7 +75,7 @@ export function gotText({ offer: { reason, tickets: sold }, got, cents }: AirRow
     case 'audience': return got.toFixed(1);
     case 'feud': return level === 'hard' ? word(got, 'Hotter', 'Cooler') : `${signed(got, 2)} heat`;
     case 'star': return `${signed(got)} Drawing Power`;
-    case 'show': return sold?.dearer ? `Dearer seats, ${dollars(cents)}` : tickets(got);
+    case 'show': return sold?.dearer ? `Price and tickets, ${cents < 0 ? '−' : ''}${dollars(cents)}` : tickets(got);
     case 'town': return level === 'hard' ? word(got, 'Warmer', 'Colder') : `${signed(got)} a night`;
   }
 }
@@ -85,7 +85,7 @@ export const REASON_TITLE: Readonly<Record<AirReason, string>> = { audience: 'Wi
 /** What a reason brought in over the season, and what it did at the gate. */
 export function totalText(reason: AirReason, t: AirTotal, level: Difficulty): string {
   const money = dollars(t.cents);
-  if (reason === 'show') return `${t.dearer ? (t.got ? `${tickets(t.got)} and dearer seats` : 'Dearer seats') : tickets(t.got)}${t.got || t.dearer ? `, ${t.cents < 0 ? '−' : ''}${money}` : ''}`;
+  if (reason === 'show') return `${t.dearer ? (t.got ? `${tickets(t.got)} and dearer seats` : 'Price and tickets') : tickets(t.got)}${t.got || t.dearer ? `, ${t.cents < 0 ? '−' : ''}${money}` : ''}`;
   const worked = (how: string) => `${t.up} of ${t.broadcasts} left it ${how}`;
   const did = {
     audience: () => `${(t.got / t.broadcasts).toFixed(1)} on average`,

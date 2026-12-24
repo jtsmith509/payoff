@@ -3,9 +3,13 @@
  * television did (what aired, how it drew, a station's review) and the networks', the visitor's and the town's lines,
  * which the week's report held and the recap left out. Pure, so the words can be tested on their own.
  */
+import { DAY_NAMES } from './civil';
 import { doingText, stampText } from './air-words';
 import { bigNews } from './big-news';
-import type { HouseCause, RatingCause } from '@payoff/engine';
+import type { Constants } from '@payoff/constants';
+import { plannedMinutes, showMinutes, type CardKind, type HouseCause, type RatingCause } from '@payoff/engine';
+import type { StepKind } from './hub/facts';
+import { dollars, price, starText } from './screens/formatters';
 import { readRating, type WeekReport, type CauseRest, type NightLine, type MatchLine, type WeekTv } from './report';
 
 /** The parts of a week's report the notes read. */
@@ -97,10 +101,8 @@ const houseWords: Record<HouseCause, string> = {
   returns: 'a returning wrestler', special: 'the special match', closer: 'the last closing speech',
   price: 'the change from last visit’s price',
 };
-const ratingWords: Record<RatingCause, string> = {
-  heat: 'the feud', partner: 'the gap between the two wrestlers', sides: 'the wrestlers’ roles',
-  repeat: 'the pairing', time: 'the length of the match', pace: 'the pace over those minutes',
-  cut: 'the cut for time', luck: 'bad luck',
+const ratingWords: Record<Exclude<RatingCause, 'time' | 'pace' | 'cut' | 'repeat'>, string> = {
+  heat: 'the feud', partner: 'the gap between the two wrestlers', sides: 'the wrestlers’ roles', luck: 'bad luck',
 };
 
 export interface PaperPick {
@@ -108,12 +110,18 @@ export interface PaperPick {
   subject: string;
   night: NightLine;
   match?: MatchLine;
+  /** A hall's reason: the match that did most of it, so its button can open that match on that night (I491). */
+  behind?: MatchLine;
+  /** The hall's night lost money, so its fact is never in green. */
+  lost: boolean;
   fact: string;
   reason: string;
   action: 'price' | 'time' | 'pair' | 'town' | 'file' | null;
   score: number;
 }
 
+const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
+const versus = (m: MatchLine) => `${m.a} vs ${m.b}`;
 const pairing = (m: MatchLine) => [...(m.ids ?? [m.a, m.b])].sort().join('|');
 
 /** Heat is measured for the whole bill. Name a feud on it without assigning the entire house to one match.
@@ -125,8 +133,53 @@ function heatLine(night: NightLine, heat: Map<string, number>, delta: number, pe
     : `The feuds on the bill meant ${people} paid.`;
 }
 
-type Candidate = Pick<PaperPick, 'subject' | 'score' | 'night'> & { delta: number } & (
-  { key: HouseCause; gate: number; match?: undefined } | { key: RatingCause; match: MatchLine }
+/** A price against the one before it, in tickets and money (I491). The old price is worked back from the night's books, which don't keep it. */
+export function priceLine(night: NightLine, delta: number, gate: number): string {
+  const now = Math.round(night.gate / night.attendance), was = Math.round((night.gate - gate) / (night.attendance - delta)), n = Math.abs(delta);
+  const prices = Number.isFinite(now) && Number.isFinite(was) ? `At ${price(now)} instead of ${price(was)}` : 'At the new price';
+  const money = gate ? `$${(Math.abs(gate) / 100).toLocaleString('en-US', { minimumFractionDigits: gate % 100 ? 2 : 0 })} ${gate > 0 ? 'more' : 'less'}` : 'the same money';
+  return `${prices}, this show sold ${n.toLocaleString('en-US')} ${delta > 0 ? 'extra' : 'fewer'} ticket${n === 1 ? '' : 's'} and took ${money}.`;
+}
+
+/** Everything else that moves a hall works through its matches: say which did most of it, or which did it alone (I491). */
+function hallLine(key: HouseCause, people: string, behind: readonly MatchLine[]): string {
+  const [first, ...rest] = behind, words = houseWords[key], meant = `meant ${people} paid`;
+  if (!first) return `${cap(words)} ${meant}.`;
+  const pair = versus(first);
+  if (key === 'sides') return `${cap(words)} ${meant}, ${rest.length ? `${pair} most of all` : `because of ${pair}`}.`;
+  if (rest.length) return `${key === 'settled' ? 'Rematches the crowd had seen settled' : key === 'returns' ? 'Returning wrestlers' : 'The special matches'} ${meant}, ${pair} most of all.`;
+  return key === 'returns' ? `${cap(words)} in ${pair} ${meant}.` : `${cap(words)}, ${pair}, ${meant}.`;
+}
+
+/** The minutes a rating judged: the booking, or what was left of the show when it reached the main event. */
+function judgedMinutes(n: NightLine, m: MatchLine, c: Constants): number {
+  if (m.booked === undefined || m !== n.matches.at(-1)) return m.booked ?? m.minutes;
+  const worked = n.matches.reduce((sum, x) => sum + (x === m ? 0 : x.minutes), 0);
+  return plannedMinutes(m.booked, { draw: m.finish === 'draw', left: showMinutes(n.kind as CardKind, c) - c.PROMO_MINUTES * (n.promos?.length ?? 0) - worked });
+}
+
+/** A match's length in the minutes the rating judged (I491). */
+function lengthLine(key: 'time' | 'pace' | 'cut', n: NightLine, m: MatchLine, cost: string, c: Constants): string {
+  const booked = m.booked ?? m.minutes, judged = judgedMinutes(n, m, c);
+  if (key === 'cut') return `The card ran long: only ${judged} of its ${booked} minutes were left, and that ${cost}.`;
+  if (key === 'pace') return `The pace over ${judged} minutes ${cost}.`;
+  return judged < booked ? `Its length, with only ${judged} of its ${booked} minutes left, ${cost}.`
+    : `The length, ${m.booked === undefined ? '' : 'booked for '}${booked} minutes, ${cost}.`;
+}
+
+/** Above a match's nights: the one the paper's reason means, and the reason again (I491). */
+export const markedNight = (n: NightLine, m: MatchLine, reason: string): string =>
+  `${DAY_NAMES[n.day] ?? n.day}, ${n.town}: ${m.critic === null ? '' : `${starText(m.critic)} in `}${m.minutes} minute${m.minutes === 1 ? '' : 's'}.${reason && ` ${reason}`}`;
+
+/** When a price on the paper can be changed, for a week that asks for something else first; null when it already can. */
+export function priceWait(step: StepKind | null, review: boolean): string | null {
+  return review ? 'You can change the price after the year’s review.'
+    : step === 'renewal' ? 'You can change the price once the contract on your desk is settled.'
+    : step === 'recovery' ? 'You can change the price once the broken finish is settled.' : null;
+}
+
+type Candidate = Pick<PaperPick, 'subject' | 'score' | 'night'> & { delta: number; /** The same match or hall's best reason the other way (I502). */ but?: Candidate } & (
+  { key: HouseCause; gate: number; behind: readonly MatchLine[]; match?: undefined } | { key: RatingCause; match: MatchLine }
 );
 
 // When the office plays ahead it needs only the keys. Leave the copy and number formatting to the page.
@@ -137,7 +190,8 @@ function candidates(report: WeekReport): Candidate[] {
     for (const key of Object.keys(house) as (HouseCause | 'gate')[]) {
       if (key === 'gate') continue;
       const delta = house[key]!;
-      rows.push({ key, subject: night.townId ?? night.town, night, delta, gate: house.gate ?? 0,
+      const by = key === 'closer' || key === 'price' ? undefined : report.forecast!.causes!.by?.[i]?.[key];
+      rows.push({ key, subject: night.townId ?? night.town, night, delta, gate: house.gate ?? 0, behind: (by ?? []).map((k) => night.matches[k]!),
         score: 20 * delta / Math.max(1, night.attendance) });
     }
     ratings.forEach((row, j) => {
@@ -154,28 +208,35 @@ function candidates(report: WeekReport): Candidate[] {
   return rows;
 }
 
-function explain(row: Candidate, report: WeekReport, blind: boolean): PaperPick {
+/** One reason in words; with a second the other way, both: "The feud added 0.40★. But bad luck cost 0.25★." */
+function explain({ but, ...row }: Candidate, report: WeekReport, blind: boolean, c: Constants): PaperPick {
+  const pick = explainOne(row as Candidate, report, blind, c);
+  const other = but && !blind ? explainOne(but, report, blind, c).reason : '';
+  return other ? { ...pick, reason: `${pick.reason} But ${other[0]!.toLowerCase()}${other.slice(1)}` } : pick;
+}
+
+function explainOne(row: Candidate, report: WeekReport, blind: boolean, c: Constants): PaperPick {
   const { key, night, match, delta } = row;
   if (match) {
-    const words = key === 'repeat' ? delta > 0 ? 'a fresh pairing' : 'the repeat' : ratingWords[key];
-    const reason = `${words[0]!.toUpperCase() + words.slice(1)} ${delta > 0 ? 'added' : 'cost'} ${(Math.abs(delta) / 100).toFixed(2)}★.`;
+    const cost = `${delta > 0 ? 'added' : 'cost'} ${(Math.abs(delta) / 100).toFixed(2)}★`;
+    const reason = key === 'time' || key === 'pace' || key === 'cut' ? lengthLine(key, night, match, cost, c)
+      : `${cap(key === 'repeat' ? delta > 0 ? 'a fresh pairing' : 'the repeat' : ratingWords[key])} ${cost}.`;
     const mark = match.critic == null ? '' : ` (${match.critic}★)`;
-    return { ...row, fact: `${match.a} vs ${match.b} in ${night.town}${mark}`, reason: blind ? '' : reason,
+    return { ...row, lost: false, fact: `${versus(match)} in ${night.town}${mark}`, reason: blind ? '' : reason,
       action: key === 'luck' ? null : key === 'time' || key === 'cut' || key === 'pace' ? 'time' : key === 'partner' ? 'file' : 'pair' };
   }
   const people = Math.abs(delta).toLocaleString('en-US') + (delta > 0 ? ' more' : ' fewer');
-  let reason = `${houseWords[key][0]!.toUpperCase() + houseWords[key].slice(1)} meant ${people} paid.`;
-  if (key === 'price') {
-    const gate = row.gate;
-    const dollars = (Math.abs(gate) / 100).toLocaleString('en-US', { minimumFractionDigits: gate % 100 ? 2 : 0 });
-    const ticket = gate ? `$${dollars} ${gate > 0 ? 'more' : 'less'} at the gate` : 'the same gate';
-    reason = `At the new price, ${people} paid and the office took ${ticket}.`;
-  } else if (key === 'heat' && !blind) {
+  const { behind, ...hall } = row, net = night.money?.net;
+  let reason = key === 'price' ? priceLine(night, delta, row.gate) : key === 'heat' && behind[0] ? `With ${versus(behind[0])} on the bill, the feuds meant ${people} paid.` : hallLine(key, people, behind);
+  if (key === 'heat' && !behind.length) {
     const heat = new Map<string, number>();
     for (const n of report.nights) for (const m of n.matches) if (m.weekly?.heat) heat.set(pairing(m), m.weekly.heat[0]);
     reason = heatLine(night, heat, delta, people);
   }
-  return { ...row, fact: `${night.town} drew ${night.attendance.toLocaleString('en-US')}`, reason: blind ? '' : reason,
+  // Champion gets no reason, so the night's result goes with the seats (I491).
+  const made = net === undefined || !blind ? '' : Math.abs(net) < 50 ? ' and broke even' : ` and ${net < 0 ? 'lost' : 'made'} ${dollars(Math.abs(net))}`;
+  return { ...hall, ...(behind[0] && !blind ? { behind: behind[0] } : {}), lost: net !== undefined && net < 0,
+    fact: `${night.town} drew ${night.attendance.toLocaleString('en-US')} of ${night.capacity.toLocaleString('en-US')}${made}`, reason: blind ? '' : reason,
     action: key === 'price' ? 'price' : 'town' };
 }
 
@@ -192,7 +253,10 @@ function choose(r: WeekReport, rest: CauseRest) {
   const led = new Set(rest.flat());
   for (const row of candidates(r).sort(order)) {
     if (led.has(row.key)) continue;
-    const side = row.score > 0 ? up : down;
+    const [side, against] = row.score > 0 ? [up, down] : [down, up];
+    // One match, or one hall, is in one list (I502, the owner's testing: it was in both): where it matters more, with its best reason the other way beside it.
+    const twin = against.find((x) => x.night === row.night && x.match === row.match);
+    if (twin) { twin.but ??= row; continue; }
     if (side.length === 3 || side.some(x => x.subject === row.subject || x.key === row.key)) continue;
     side.push(row);
     if (side.length === 1) led.add(row.key);
@@ -212,15 +276,15 @@ export function restingCauses(week: number, history: readonly WeekReport[]): Cau
   return previous.week === week - 2 ? [[], keys] : [keys, rest[0]];
 }
 
-export function paperPicks(report: WeekReport, history: readonly WeekReport[], blind: boolean) {
+export function paperPicks(report: WeekReport, history: readonly WeekReport[], blind: boolean, c: Constants) {
   if (!report.forecast?.causes) return { up: [], down: [] };
   const { up, down } = choose(report, report.forecast.causes.rest ?? restingCauses(report.week, history));
-  const print = (row: Candidate) => explain(row, report, blind);
+  const print = (row: Candidate) => explain(row, report, blind, c);
   return { up: up.map(print), down: down.map(print) };
 }
 
-export function firstCause(r: WeekReport, history: readonly WeekReport[] = []): string | null {
-  const { up, down } = paperPicks(r, history, false);
+export function firstCause(r: WeekReport, history: readonly WeekReport[], c: Constants): string | null {
+  const { up, down } = paperPicks(r, history, false, c);
   const top = [...up, ...down].sort(order)[0];
   if (!top) return null;
   const place = top.match ? `${top.match.a} vs ${top.match.b} in ${top.night.town}` : top.night.town;

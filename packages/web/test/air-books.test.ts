@@ -48,12 +48,12 @@ describe('a Saturday the office charged more for', () => {
   it('is told in money, not in tickets', () => {
     const [r] = books(aired(7, 'show', dearer));
     expect(r!.got).toBe(0);
-    expect(gotText(r!, 'standard')).toBe('Dearer seats, $1,000');
+    expect(gotText(r!, 'standard')).toBe('Price and tickets, $1,000');
   });
   it('adds to the season without hiding the tickets', () => {
     const one = seasonTotals(books(aired(7, 'show', dearer))).show!, both = seasonTotals(books(aired(4, 'show', { tickets: tickets(84, 126) }), aired(7, 'show', dearer))).show!;
     expect(one).toEqual({ broadcasts: 1, got: 0, up: 1, cents: 100_000, dearer: true });
-    expect(totalText('show', one, 'standard')).toBe('Dearer seats, $1,000');
+    expect(totalText('show', one, 'standard')).toBe('Price and tickets, $1,000');
     expect(both).toEqual({ broadcasts: 2, got: 84, up: 2, cents: 112_600, dearer: true });
     expect(totalText('show', both, 'standard')).toBe('84 tickets and dearer seats, $1,126');
   });

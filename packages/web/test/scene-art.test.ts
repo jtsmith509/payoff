@@ -90,8 +90,9 @@ describe('the scene copies', () => {
     expect(entry('road')!.units).toEqual([200, 48]);
     expect(entry('road')!.text.route!.box).toEqual([125.25, 10, 58, 11.5]);
     expect(entry('road')!.text.route!.ink).toBe('#F3EBDD');
-    expect(entry('harbor-venue')!.text.blade!.vertical).toBe(true);
-    expect(entry('harbor-venue')!.text['marquee-1']!.vertical).toBeUndefined();
+    // Signs that never change are painted into the picture (I504): a scene keeps boxes only for words the page sets.
+    expect(Object.keys(entry('harbor-venue')!.text)).toEqual(['marquee-1', 'marquee-2']);
+    for (const id of ['bld-millbrook-armory', 'bld-fairview-arena', 'bld-cedar-falls-legion', 'bld-lone-pine-grange']) expect(entry(id)!.text).toEqual({});
     expect(entry('harbor-venue')!.variants).toEqual({ snow: 'harbor-venue-snow.webp' });
   });
 

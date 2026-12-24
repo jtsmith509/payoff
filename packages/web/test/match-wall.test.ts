@@ -19,13 +19,19 @@ it('opens on the booked pair, first due plan, booker or first tile, in that orde
 });
 
 it('retains 25 plus every feud, puts tags first and ranks heat by the forecast', () => {
-  const last = match(32, { prog: true, canEnd: true, pick: 'Stan', plan: { rank: 0, label: 'Due' } });
+  const last = match(32, { prog: true, canEnd: true, pick: 'Stan', plan: { rank: 0, label: 'Due' }, hottest: true });
   const choices = view([...list, last]);
   expect(choices.rows).toHaveLength(26);
   expect(choices.rows.slice(0, 3).map(r => r.b)).toEqual(['0', '32', '1']);
   expect(choices.tags(last)).toEqual(['Due', 'Stan’s pick', 'Can end tonight', 'Hottest feud']);
   expect(view([...list, last], { heat: true }).rows[0]).toBe(last);
   expect(view([...list, last], { feuds: true }).rows).toEqual([last]);
+});
+
+it('calls a feud the hottest only when it’s the one Feuds names, not the hottest still free (I488)', () => {
+  const free = match(31, { prog: true, hf: { now: 1.8, after: 2 } });
+  expect(view([...list, free]).tags(free)).not.toContain('Hottest feud');
+  expect(view([...list, { ...free, hottest: true }]).tags({ ...free, hottest: true })).toContain('Hottest feud');
 });
 
 it('filters before cutting off at 25, preserves edits, and leaves a way back from no hits', () => {

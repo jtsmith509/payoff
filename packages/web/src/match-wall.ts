@@ -4,10 +4,11 @@ import { heatWords } from './pair-heat';
 import { corner, heatMark, moveFace, type Face } from './wrestler-wall';
 
 export interface MatchOption {
-  a: string; b: string; names: string; score: number; stars?: string; centre?: string;
+  a: string; b: string; names: string; score: number; stars?: string; /** Jobber's likeliest rating, for the tooltip. */ about?: string;
   minutes: number; prog: boolean; canEnd: boolean; warning: string | null;
   hf: { now: number; after: number } | null;
   plan?: { rank: number; label: string }; pick?: string; booked?: boolean;
+  /** The feud Feuds calls the hottest (I488). It may be booked already, and then no tile says so. */ hottest?: boolean;
 }
 interface Filters { champion: boolean; hide: boolean; feuds: boolean; heat: boolean }
 
@@ -18,10 +19,9 @@ export function matchChoices(rows: MatchOption[], filters: Filters) {
     : (p, q) => q.score - p.score);
   const { eligible, shown, hidden } = matchupList(ranked, hide, champion, 25);
   const top = !champion && eligible[0];
-  const hot = eligible.filter(m => m.prog && m.hf).sort((p, q) => q.hf!.now - p.hf!.now)[0];
   const tags = (m: MatchOption) => [
     m.plan?.label, m.pick && `${m.pick}’s pick`, m.canEnd && 'Can end tonight',
-    top === m && 'Best on paper', hot === m && 'Hottest feud',
+    top === m && 'Best on paper', m.hottest && 'Hottest feud',
   ].filter((s): s is string => !!s);
   const wall = shown.filter(m => !feuds || m.prog);
   if (!champion) wall.sort(heat
@@ -66,7 +66,7 @@ export function matchWall(w: Wall): HTMLElement {
       h('div', { class: 'ww-versus' },
         tags.length > 0 && h('div', { class: 'mu-tags' }, tags.map(tag => h('span', { class: 'mu-tag' }, tag))),
         h('strong', { class: 'ww-vs', 'aria-hidden': 'true' }, 'VS'),
-        m.stars && h('strong', { class: 'mu-stars', title: m.centre }, m.stars),
+        m.stars && h('strong', { class: 'mu-stars', title: m.about }, m.stars),
         words && h('div', { class: 'mu-heat' }, 'Heat ', h('b', {}, words.line,
           heatMark(words))),
         h('div', { class: 'mu-mins' }, `${m.minutes} minutes`),
@@ -98,7 +98,7 @@ export function matchWall(w: Wall): HTMLElement {
       h('span', { class: 'ww-head' }, w.head(m.a)), h('span', { class: 'ww-head' }, w.head(m.b)),
       h('i', { class: 'mu-tag' }, 'VS'), tags[0] && h('span', { class: 'mu-tag' }, m.plan ? 'Your plan' : tags[0]),
       m.warning && h('span', { class: 'ww-flag' }, '!')),
-    (m.stars || words?.tile) && h('span', { class: 'mu-numbers' }, h('span', { title: m.centre }, m.stars), words?.tile && h('span', {}, 'Heat ' + words.tile, heatMark(words))),
+    (m.stars || words?.tile) && h('span', { class: 'mu-numbers' }, h('span', { title: m.about }, m.stars), words?.tile && h('span', {}, 'Heat ' + words.tile, heatMark(words))),
     h('span', { class: 'mu-names' }, a.name, h('br'), h('em', {}, 'vs '), b.name));
     return el;
   };

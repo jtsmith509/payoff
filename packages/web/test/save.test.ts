@@ -98,6 +98,8 @@ describe('checking a save', () => {
     expect(rulesProblem({ decemberRules: 'feud-v1' })).toBeNull();
     expect(rulesProblem({ decemberRules: 'feud-v2' })).toBe(rulesProblem({ starPowerRules: 'unknown' }));
     expect(rulesProblem({ decemberRules: true })).not.toBeNull();
+    for (const version of [1, 2]) expect(rulesProblem({ premises: { version } })).toBeNull();
+    for (const premises of [{ version: 3 }, {}, true]) expect(rulesProblem({ premises })).toBe(rulesProblem({ starPowerRules: 'unknown' }));
   });
   it('reads the town he is winning over, and nothing else in its place (I418)', () => {
     const towns = [{ id: 'T-A' }, { id: 'T-B' }];
