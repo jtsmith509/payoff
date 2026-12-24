@@ -38,7 +38,7 @@ What comes next on the 1952 game: jobs already queued, fixes from playtests, and
 
 **Status:** open — checked 2026-12-15: the Vacant Belt's price lesson is built (the price ladder beside the choice: "$1.75 needs a sellout · $2.00 needs 3,500 paid"); the others are not, and `credibleNewcomer` still picks before checking for a free opponent · I245
 
-**Queued:** [The booker and the paper remember](queue/Q88-booker-remembers.md) (Q88) and [Three small leftovers](queue/Q94-three-leftovers.md) (Q94).
+**Built for Version 334 and joined to the next release:** [the booker and the paper remember](queue/Q88-booker-remembers.md) (Q88). **Queued:** [Three small leftovers](queue/Q94-three-leftovers.md) (Q94).
 
 The review's findings are fixed in I245. These are its suggestions that change how styled runs play, or that are new features, so each needs its own decision:
 
@@ -68,7 +68,7 @@ A playtest of Wrestling on Channel 6 (0.45.0): put the answers beside the decisi
 
 **Status:** partly built — the settled rules are built for new sandbox runs (D187, D188, I260, I261); the booker's and the Courier's lines, the authored scenarios and the other items remain · D185, `docs/SETTLED-PLAN.md`
 
-**Queued:** [The booker and the paper remember](queue/Q88-booker-remembers.md) (Q88) and [A career's last edition](queue/Q91-last-edition.md) (Q91).
+**Built for Version 334 and joined to the next release:** [the booker and the paper remember](queue/Q88-booker-remembers.md) (Q88). **Queued:** [A career's last edition](queue/Q91-last-edition.md) (Q91).
 
 - **Stan remembers what a payoff settled.** A longer record of settled pairs than the town rules' (a blowoff clears those): a recent settlement costs a pair when Stan starts a feud or picks a challenger; a title claim, a disputed result or another identifiable development lifts it, and becomes the Courier's headline when the pair returns. The test case: one pair holding all five reigns of a year, and a pair blown off twice still billed "finally catches". Measure first, as D182 did: how often a settled pair returns, and how soon. *Built for new sandbox runs (D187, D188, I260, I261, docs/SETTLED-PLAN.md): the crowd and the booker both remember; returns within 26 weeks 73% → 14%. Still to do: the booker's line when he passes over or brings back a settled pair, and the Courier's headline naming what reopened it (step 3); and the authored scenarios, each once its goals are measured with the rules (Road's December blowoff and Channel 6's renewal lean on the best pair: AI wins 13 → 5 and 11 → 1).*
 - **Stan spreads the payoffs.** On a big show, which feud the night sells, which finishes underneath, which waits for another town or month (roster, crowd and calendar pressure); a second or third payoff still makes the card when it earns it. Today a feud due ends on the next big show (`runningPrograms`).
@@ -414,7 +414,7 @@ The belt had about 8 reigns in two years, close to a new champion every three mo
 
 ### 143. Music (raised 2026-12-23)
 
-**Status:** the owner wants "enough music so it's not noticeably repetitive" (2026-12-24, D240). [The brief](MUSIC-BRIEF.md) now plans twelve tunes by one small band, about 40 minutes before a repeat. Five arrived on 2026-12-24. The first is the sound for the whole set, and the free credits cover one more, so the first set is six. The player is queued as [Q114](queue/Q114-the-office-music.md) (Version 354). **With the owner:** the sixth, and the generator's license terms, since free plans often rule out a game that's sold.
+**Status:** the owner wants "enough music so it's not noticeably repetitive" (2026-12-24, D240). [The brief](MUSIC-BRIEF.md) now plans twelve tunes by one small band, about 40 minutes before a repeat. Five arrived on 2026-12-24. The first is the sound for the whole set, and the free credits cover one more, so the first set is six. The player is queued as [Q114](queue/Q114-the-office-music.md) (Version 354). **With the owner:** the sixth, and the generator's license terms, which now turn on one fact: which of MegaScenes' two music makers made them ([the brief](MUSIC-BRIEF.md)).
 
 **What the owner asked for:** "high quality but synthetic era appropriate music. I'm thinking just instrumentals, maybe slow jazz or big band, something that repeats simply so we're not having to make massive amounts of music."
 
@@ -437,17 +437,6 @@ The belt had about 8 reigns in two years, close to a new champion every three mo
 **Try first:** six office tunes, for an hour of play.
 
 **Ties:** 89 (sound), 93 and 100 (the big nights), and the entrance music in the long-term list.
-
-### 144. A good early match can steal the show (raised 2026-12-22, from Q6)
-
-**Status:** on hold, with the owner. They said yes on 2026-12-24 (D239), when the measured cost was 1.8% of weekly profit. [Q112](queue/Q112-the-opener-can-steal-it.md) measured it again on today’s rules first and stopped: the cost is 7.8% (likely between 15.8% and none), over the 5% limit in its brief. Nothing in the game changed. **Recommended:** keep today’s split and close this.
-
-The main event is the best match on 71% of nights, so the card's order rarely surprises anyone. [Q6](EARLY-MATCH-REPORT.md) tried moving some of the main event's production money to the opener. [Q19](OPENER-SHARE-REPORT.md) checked the answer on 200 fresh territories.
-
-- **At 30%,** an early match is the best of the night 10.2% of the time, up from 8.7%. The main still wins 66%. Put your best pair on first and it steals the show 24% of the time, up from 19%.
-- **The cost** is about 1.8% of weekly profit, and could be anywhere from a 6% loss to a 3% gain. At 40% the loss is 5.7%, so Q6's first answer doesn't hold.
-
-**Recommended:** build it at 30%, with a line in the booker's voice so the player knows an opener can be worth a good pair. It changes ratings in every new career, so it should ship away from the towns (backlog 123, step 6) and the living market (139), one at a time.
 
 ### 148. One trick beats the booker (raised 2026-12-23, from Q28)
 
@@ -3027,6 +3016,17 @@ The owner, on the roster's averages (Opening, Current, Change): "This Opening an
 **Where it wouldn't:** pages where the player is choosing, such as Matchups. There, 135's "what it should do" is the better tool.
 
 **Small fixes on the page the owner likes:** I443 keeps the decimal on whole numbers ("55.0" under "54.8", "+3.0" beside "+48.2"). A masked free agent (The Iron Challenger) still has the old drawn face, which is one for 101's list of old art.
+
+### 144. A good early match can steal the show (raised 2026-12-22, from Q6)
+
+**Closed** on 2026-12-24. The owner keeps today's split (D242). On today's rules the change would cost 7.8% of weekly profit ([Q112](queue/reports/Q112.md)). The numbers below are the older study's.
+
+The main event is the best match on 71% of nights, so the card's order rarely surprises anyone. [Q6](EARLY-MATCH-REPORT.md) tried moving some of the main event's production money to the opener. [Q19](OPENER-SHARE-REPORT.md) checked the answer on 200 fresh territories.
+
+- **At 30%,** an early match is the best of the night 10.2% of the time, up from 8.7%. The main still wins 66%. Put your best pair on first and it steals the show 24% of the time, up from 19%.
+- **The cost** is about 1.8% of weekly profit, and could be anywhere from a 6% loss to a 3% gain. At 40% the loss is 5.7%, so Q6's first answer doesn't hold.
+
+**Recommended:** build it at 30%, with a line in the booker's voice so the player knows an opener can be worth a good pair. It changes ratings in every new career, so it should ship away from the towns (backlog 123, step 6) and the living market (139), one at a time.
 
 ### 145. The same game in every browser (raised 2026-12-23, from Q18)
 

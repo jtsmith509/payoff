@@ -115,3 +115,37 @@ Each row gives a pooled estimate and a 95% interval in brackets. I drew whole te
 With Node 22 and the frozen install on this study branch, run `pnpm exec tsx packages/cli/src/early-match.ts --opener-share`. Four workers split seeds 101–300, with all four settings together for each seed. The script reads the two archived Q6 samples and writes [one summary](../design/early-match/opener-share.json) with denominators, counts and intervals. It leaves the original Q6 files alone. The experiment uses Q6's default-off switch. No game or save changes are proposed for integration from the study branch.
 
 The script and its test stay on the branch `queue/q19-opener-share`. They aren't on `main`.
+
+## 2026-12-24 · Q112 on current Promotion Mode careers
+
+**Hold the change.** Average weekly profit fell $38.78 (7.77%). The limit was 5%. The advertised main pair won from the opening spot 5.99 percentage points more often. The main still led every other spot in all 100 territories on the ordinary cards. All 200 offices reached the end of the fourth year.
+
+| Measure | Current | 30% | Change | Limit |
+|---|---:|---:|---:|---|
+| Main pair wins from first spot (%) | 10.71 [9.79, 11.62] | 16.70 [15.55, 17.88] | +5.99 [+4.72, +7.33] | Gain ≥3 points |
+| Main wins on ordinary cards (%) | 72.27 [71.59, 72.93] | 66.51 [65.74, 67.27] | −5.76 [−6.38, −5.14] | ≥60%, most of any spot |
+| Weekly profit ($) | 498.82 [439.36, 557.92] | 460.04 [398.58, 522.40] | −7.77 [−15.76, +0.36] | Loss ≤5% |
+| Offices closing early (of 100) | 0 [0, 0] | 0 [0, 0] | 0 [0, 0] | ≤4 extra |
+
+Brackets give paired 95% ranges from 2,000 draws of 100 whole territories with replacement. Each draw used the same territories in both groups and recomputed the totals. Changes are percentage points for rates, percent for profit, and extra offices for closures. The profit range includes a small gain. The direction is uncertain across samples, but the brief sets the limit on the observed average. Weekly profit improved in 48 of 100 territories. No early closures in this sample gives no estimate of how often rare closures happen elsewhere.
+
+### Other spots and the booker's forecast
+
+| Measure | Current | 30% | Change |
+|---|---:|---:|---:|
+| Ordinary opener wins (%) | 0.37 [0.33, 0.42] | 0.67 [0.60, 0.75] | +0.30 [+0.24, +0.37] |
+| Middle wins (%) | 8.03 [7.71, 8.36] | 9.74 [9.38, 10.09] | +1.70 [+1.38, +2.05] |
+| Semi wins (%) | 19.32 [18.84, 19.80] | 23.08 [22.55, 23.62] | +3.76 [+3.21, +4.26] |
+| Opener error (stars) | 0.189 [0.187, 0.192] | 0.203 [0.200, 0.206] | +0.014 [+0.012, +0.016] |
+| Opener inside range (%) | 78.15 [77.78, 78.49] | 78.23 [77.84, 78.62] | +0.08 [−0.28, +0.43] |
+| Main error (stars) | 0.416 [0.410, 0.421] | 0.407 [0.402, 0.413] | −0.008 [−0.012, −0.005] |
+| Main inside range (%) | 75.99 [75.27, 76.65] | 75.99 [75.25, 76.71] | +0.01 [−0.40, +0.42] |
+
+Error is the mean absolute distance in stars from the booker's midpoint. Coverage counts scored bouts inside the forecast range, excluding no contests. Opener error rose 0.014 stars and main error fell 0.008. Coverage barely moved. These are the estimates for the production actually allocated on the night.
+
+### How to repeat the comparison
+
+- Use engine 0.76.0 on `9888ab0b`, territories 301–400, with a new Promotion Mode draft, the booker's picks, balanced shows, a mixed roster and no earlier wins. Use the page's new game rules, including the living market, town tastes and television offers. Run the ordinary office for 208 weeks. Repeat each seed with only Q19's 30% transfer in `defaultAllocation`. Existing explicit allocations stay in force, including the 400 December Classics. Focus, hype and total production stay fixed. These careers differ from Q19's eight-year Sandbox sample.
+- Count every night's highest unrounded score, earlier bout first on a tie. The ordinary office ran 103,900 nights and 20,800 weeks in each group. Its mains won 75,092 and 69,105 nights. Net cash was $10,375,516.12 and $9,568,862.42, divided by active weeks.
+- Every 13 weeks starting with week one, replay the same week from its opening world. Let the booker draw the same card, then exchange the first and last loop bookings, carrying minutes and finishes with the pairs. Count only loop nights where the advertised main went on first. It won 845 of 7,890 nights and 1,317 of 7,885 with the transfer. Discard the replay before the next week.
+- Resample the paired rows in seed order (Python random seed 112, choices with replacement, sorted values 50 and 1,950 of 2,000). A separate unmodified run of territory 301 agreed on each of 1,039 best bouts and the four-year cash change.

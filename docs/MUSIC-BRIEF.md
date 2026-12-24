@@ -35,6 +35,17 @@ The owner sent one on 2026-12-24 and chose it as **the sound for the whole set**
 
 Five tunes, eleven minutes of music. **The owner's free credits cover one more, so the first set is six,** which is enough to switch music on. The sixth should be the piano alone (11): all five so far are the whole band, between 60 and 89 beats a minute, and a tune without bass or drums is the biggest change in one try. The other prompts wait for more credits. None is in the repository. That waits for the license terms. All five are recorded hot enough to clip, tune 3 the most, so a WAV or a quieter export is worth having if the generator offers one.
 
+## License
+
+The generator is [MegaScenes](https://megascenes.com/legal/terms). Its terms claim no ownership of what you make. Its home page allows commercial use within the rules of whoever makes the model. It offers two music makers, and their rules differ. This is from their published pages on 2026-12-24, read through search because this project's network can't open the site. It isn't legal advice.
+
+| Made with | In a game that's sold |
+|---|---|
+| Stable Audio 3 | Allowed while the business earns under $1 million a year ([Stability AI](https://stability.ai/explainers/can-ai-generated-music-be-used-commercially)) |
+| ElevenLabs Music | Allowed as an "Indie Game": under $500,000 over the game's life and under $1 million a year across all the developer's games. Past that it needs a bigger plan within 60 days ([terms](https://elevenlabs.io/music-terms)). These rules are for ElevenLabs' own customers, and these tunes came through MegaScenes, so ask MegaScenes to confirm a game is covered |
+
+**Still needed:** which one made these five, and the owner's saved copy of the two terms pages. We found no line that treats free credits differently, but haven't read every page.
+
 ## Paste this
 
 **If the generator can start from a tune you already have,** start each one from the first tune. That holds the band and the room together better than words can. Then paste the first block and add one line from the list under it. If the words you used for the first tune were different, send them and this block will be rewritten to match.
@@ -84,7 +95,7 @@ Keep the ones you forgot were on.
 
 - Each whole file, WAV if the generator offers it, or the best MP3. A link that runs out in an hour is fine if it comes while we're talking.
 - The generator's name, the date and the plan you're on.
-- **Its license terms, once, saved as a page or a PDF.** They have to allow music in a game that's sold. Free plans often don't, and paying later may not cover tunes already made, so check before making more. **These five were made on free credits, so this is the open question.** No tune goes into the game or its repository until we have this.
+- **Its license terms, once, saved as a page or a PDF.** They have to allow music in a game that's sold. Free plans often don't, and paying later may not cover tunes already made, so check before making more. See License above for what we know so far. No tune goes into the game or its repository until we have this.
 
 ## What happens next
 

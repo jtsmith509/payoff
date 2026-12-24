@@ -508,6 +508,12 @@ The designer answered 52 questions through a Codex interview chat while travelin
 - *A phone:* one column; the poster opens in place under its row. At 900 px and up, the list is the left column and the poster stays beside it (my call: the poster is inside its row in the page, laid beside the list with `display: contents`, so one tree serves both widths and a screen reader meets it after its row).
 
 
+**D242. The opener keeps today's money** (the owner, 2026-12-24: "Keep today's pay split."). Replaces the opener line in D239 and closes BACKLOG 144.
+
+- *Why:* D239 said yes to moving 30% of the main event's production money to the opener when the measured cost was 1.8% of weekly profit. On today's rules [Q112](queue/reports/Q112.md) measured 7.8%, anywhere from 15.8% to nothing, against a 5% limit.
+- *What it gives up:* a best pair booked first would have been the match of the night 17% of the time instead of 11%.
+- *What stays:* nothing in the game changes. Version 352 won't be built, and its numbers stay unused.
+
 **D241. Every Road to December ends with a feud to settle** (the owner, 2026-12-24: "Yes", to "Should the booker make sure every Road to December ends with a feud to settle?"). BACKLOG 161, from [Q100](queue/reports/Q100.md).
 
 - *What changes:* in new Road to December games the booker starts a third feud in the weeks before December when both of his will be too old, and in November he saves the hottest one if his card would settle them all.
@@ -522,7 +528,7 @@ The designer answered 52 questions through a Codex interview chat while travelin
 
 **D239. Five short answers** (the owner, 2026-12-24: "Yes, go ahead with all five."). They clear five items off the short-term backlog.
 - *Star Power becomes Drawing Power* (BACKLOG 134). It sounded too much like a match's star rating. The short label is DP. The roster tier called Star keeps its name, and so does the code's.
-- *The opener gets 30% of the main event's production money* (144), in new Promotion Mode and Sandbox careers. The best pair steals the show from the opening spot 24% of the time instead of 19%, for about 1.8% of weekly profit. The storylines keep today's split.
+- *The opener gets 30% of the main event's production money* (144; withdrawn by D242), in new Promotion Mode and Sandbox careers. The best pair steals the show from the opening spot 24% of the time instead of 19%, for about 1.8% of weekly profit. The storylines keep today's split.
 - *Wrestler pay stays as it is* (139). The share of the gate a player sets is shelved until rival promotions arrive. Under it, a player who keeps swapping for bigger names earns about $29,000 more over two years than the best steady share. Version 296 stays reserved and its branch is kept.
 - *Music starts with one slow office tune* (143) with its own switch, from [the brief](MUSIC-BRIEF.md). The owner picks the take. (Amended by D240: a set of twelve.)
 - *The first town keepsake is a ticket stub* (111), from a show the player ran, starting with Millbrook.

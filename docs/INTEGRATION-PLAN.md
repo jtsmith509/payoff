@@ -192,7 +192,7 @@ The release owner edits this table. Everyone else reads it.
 | [The paper in pictures](queue/Q108-the-paper-in-pictures.md) (BACKLOG 130) | 349 | I482 | 1520–1529 |
 | [Repair the phone](queue/Q110-repair-the-phone.md) (BACKLOG 162) | 350 | I483 | 1530–1539 |
 | [Drawing Power](queue/Q111-drawing-power.md) (BACKLOG 134) | 351 | I484 | 1540–1549 |
-| [The opener can steal the show](queue/Q112-the-opener-can-steal-it.md) (BACKLOG 144) | 352 | I485 | 1550–1559 |
+| [The opener can steal the show](queue/Q112-the-opener-can-steal-it.md) (BACKLOG 144, closed by D242, won't be built) | 352 | I485 | 1550–1559 |
 | [A stub from Millbrook](queue/Q113-a-stub-from-millbrook.md) (BACKLOG 111) | 353 | I486 | 1560–1569 |
 | [The office music](queue/Q114-the-office-music.md) (BACKLOG 143) | 354 | I487 | 1570–1579 |
 | [One answer on every page](queue/Q115-one-answer.md) (BACKLOG 168) | 355 | I488 | 1580–1589 |
