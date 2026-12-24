@@ -202,7 +202,8 @@ The release owner edits this table. Everyone else reads it.
 | Heat as a number in the list of matches (BACKLOG 171) | 359 | I492 | 1620–1629 |
 | Faces that match their bodies (BACKLOG 172) | 360 | I493 | 1630–1639 |
 | Results that open on the headline (BACKLOG 173) | 361 | I494 | 1640–1649 |
-| Next free | 362 | I495 | 1650 onward |
+| Advice that follows the match you tap (BACKLOG 174) | 362 | I495 | 1650–1659 |
+| Next free | 363 | I496 | 1660 onward |
 
 ## Shared files
 

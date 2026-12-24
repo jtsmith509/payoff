@@ -26,4 +26,17 @@ Made with ElevenLabs v3 through MegaScenes, voice Brian, 2026-12-24. The owner c
 
 Use the second take of "new champion" and "still champion". The first take of "new champion" falls away.
 
+## The crowd
+
+Made with ElevenLabs Sound Effects through MegaScenes, 2026-12-24.
+
+| File | For | Length | Measured |
+|---|---|---|---|
+| `crowd-waiting.mp3` | A packed hall before the bell and between matches | 0:22, loops | −23.2 LUFS, no clipping. The two ends match in level and tone. The middle is about 4 dB louder than the ends, so a script should even it out before it plays for long |
+| `crowd-cheer.mp3` | A big win | 0:10 | −13.4 LUFS. Full volume by 0.9 seconds, then a smooth fade to nothing. Trim the 0.35 seconds of silence at the front |
+| `crowd-boo.mp3` | The villain wins, or cheats | 0:10 | −10.8 LUFS, peaking at −0.1 dBFS: turn it down about 3 dB to match the cheer. Builds for 1.5 seconds, holds for 3, then dies away |
+| `crowd-uneasy.mp3` | A tense moment, under a close count | 0:05 | −16.6 LUFS. Asked for as a gasp, but it is one level murmur with no hush. It stops mid-sound, so fade the last half second |
+| `crowd-gasp.mp3` | A shock: a foul the referee missed, a stolen win | 0:05 | −9.0 LUFS, peaking at 0.4 dBFS: turn it down about 5 dB. One sharp gasp at 0.3 seconds, gone by 2.5. Cut the silence after that |
+| `crowd-swell.mp3` | The build to a main event's finish | 0:22 | −16.9 LUFS. Low for fifteen seconds, then a swell that peaks at sixteen and eases off. Asked for as a steady roar, and it isn't one |
+
 Terms: https://megascenes.com/legal/terms, https://ai.google.dev/gemini-api/terms and https://elevenlabs.io/terms-of-use
