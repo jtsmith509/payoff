@@ -567,7 +567,7 @@ Nobody needed the locked storylines, the list of openings or another reminder th
 
 ### 157. A payoff booked after the visitor has gone (raised 2026-12-24, from the Version 327 playtest)
 
-**Status:** queued as [Q86](queue/Q86-payoff-in-reach.md), Version 332.
+**Status:** built in Version 332 ([Q86](queue/Q86-payoff-in-reach.md)), on `release-next`, waiting to ship.
 
 In [Road to December](queue/reports/play-327.md) (territory 333, Jobber) the booker told the player to hold a feud's payoff until December 20, week 51. The opponent was a visiting star whose tour ended in week 49, with three dates left. The plan read "on track" until week 45. The booker should count the visitor's last date and the dates left before naming a payoff, and the plan should say so as soon as the two no longer fit.
 
@@ -596,7 +596,7 @@ The owner, on Home with the whole card set and not yet run: "This page also need
 
 ### 160. The dropped feud and the silent call (raised 2026-12-24, from the Version 306 playtest)
 
-**Status:** queued as [Q104](queue/Q104-the-dropped-feud.md), Version 345.
+**Status:** built in Version 345 ([Q104](queue/Q104-the-dropped-feud.md)), on `release-next`, waiting to ship.
 
 From [the first playtest of the new broadcast](queue/reports/play-306.md), where the offers earned their place: the last sales pitch was the difference between a September gate of $10,000 and one of $9,425, against a goal of $9,500.
 
