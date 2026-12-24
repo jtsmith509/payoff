@@ -649,7 +649,7 @@ The owner, on a picture from the show: "Some of the faces still are not blending
 
 ### 173. The results page opens on pictures, and the headline comes third (raised 2026-12-24)
 
-**Status:** next, as Version 361.
+**Built for Version 361 and joined to the next release:** I494, checks 1640 and 1641. The headline runs across the top, one large picture sits under it, and the story, the three figures and your call stand beside the picture. A broadcast's result comes right under that.
 
 The owner: "This layout is not very useful. Three images stacked on top of each other, various sizes, the headline is in the middle of the page, etc." After a show the page stacks the full hall, the referee's decision and then the paper with two more faces. Put the headline first with one main picture, and what the week means straight after it. [The paper in pictures](queue/Q108-the-paper-in-pictures.md) (Version 349) already rebuilt the paper itself.
 

@@ -203,7 +203,8 @@ The release owner edits this table. Everyone else reads it.
 | Faces that match their bodies (BACKLOG 172) | 360 | I493 | 1630–1639 |
 | Results that open on the headline (BACKLOG 173) | 361 | I494 | 1640–1649 |
 | Advice that follows the match you tap (BACKLOG 174) | 362 | I495 | 1650–1659 |
-| Next free | 363 | I496 | 1660 onward |
+| A card for every wrestler (BACKLOG 129) | 363 | I496 | 1660–1669 |
+| Next free | 364 | I497 | 1670 onward |
 
 ## Shared files
 
