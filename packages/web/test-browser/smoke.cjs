@@ -722,7 +722,7 @@ function musicSite(files) {
 }
 async function listenForMusic(page, missAt = 0) {
   const requests = [];
-  const wav = Buffer.alloc(44 + 8000 * 2 * 17);
+  const wav = require('node:buffer').Buffer.alloc(44 + 8000 * 2 * 17);
   wav.write('RIFF'); wav.writeUInt32LE(wav.length - 8, 4); wav.write('WAVEfmt ', 8);
   wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22);
   wav.writeUInt32LE(8000, 24); wav.writeUInt32LE(16000, 28); wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34);
@@ -734,8 +734,8 @@ async function listenForMusic(page, missAt = 0) {
   });
   await page.evaluate(() => {
     const events = window.musicTrace = { starts: [], stops: [], fades: [] };
-    const p = AudioBufferSourceNode.prototype, start = p.start, stop = p.stop;
-    const ramp = AudioParam.prototype.linearRampToValueAtTime;
+    const p = window.AudioBufferSourceNode.prototype, start = p.start, stop = p.stop;
+    const ramp = window.AudioParam.prototype.linearRampToValueAtTime;
     p.start = function (...args) {
       if (Math.abs(this.buffer?.duration - 17) < .02) { events.starts.push(args[1] || 0); window.tone = this; window.lastStart = this.context.currentTime; }
       return start.apply(this, args);
@@ -744,7 +744,7 @@ async function listenForMusic(page, missAt = 0) {
       if (this === window.tone) events.stops.push((args[0] ?? this.context.currentTime) - this.context.currentTime);
       return stop.apply(this, args);
     };
-    AudioParam.prototype.linearRampToValueAtTime = function (value, end) {
+    window.AudioParam.prototype.linearRampToValueAtTime = function (value, end) {
       if (window.tone && value === 0) events.fades.push(end - window.tone.context.currentTime);
       return ramp.call(this, value, end);
     };
@@ -33724,7 +33724,7 @@ async function webkitOffice(browser) {
     await page.waitForFunction(() => window.tone?.context.currentTime > window.lastStart + .1);
     const hide = hidden => page.evaluate(value => {
       Object.defineProperty(document, 'hidden', { configurable: true, value });
-      document.dispatchEvent(new Event('visibilitychange'));
+      document.dispatchEvent(new window.Event('visibilitychange'));
     }, hidden);
     await hide(true);
     const paused = await page.evaluate(() => window.musicTrace.stops.length === 1);
@@ -33803,9 +33803,9 @@ async function webkitOffice(browser) {
       await page.setViewportSize({ width, height: 844 });
       fits.push(await page.evaluate(() => {
         const rect = id => document.getElementById(id).getBoundingClientRect();
-        return document.scrollingElement.scrollWidth <= innerWidth && ['music-toggle', 'music-volume'].every(id => {
+        return document.scrollingElement.scrollWidth <= window.innerWidth && ['music-toggle', 'music-volume'].every(id => {
           const r = rect(id);
-          return r.left >= 0 && r.right <= innerWidth && r.width >= 44 && r.height >= 44;
+          return r.left >= 0 && r.right <= window.innerWidth && r.width >= 44 && r.height >= 44;
         });
       }));
     }
