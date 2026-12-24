@@ -15,9 +15,7 @@ Each lane works from the top.
 | Job | Lane | Branch | Version · decision · browser checks |
 |---|---|---|---|
 | [Q91 · A career's last edition](Q91-last-edition.md) | Build | `queue/q91-last-edition` | 337 · I470 · 1400–1409 |
-| [Q95 · The Circuit Report](Q95-circuit-report.md), **being built by the release owner: leave it** | Build | `build/circuit-report-341` | 341 · I474 · 1440–1449 |
-| [Q96 · When a pairing wears thin](Q96-when-a-pairing-wears-thin.md) | Build | `queue/q96-when-a-pairing-wears-thin` | 342 · I475 · 1450–1459 |
-| [Q97 · Compare two periods](Q97-compare-two-periods.md) | Build | `queue/q97-compare-two-periods` | 343 · I476 · 1460–1469 |
+| [Q97 · Compare two periods](Q97-compare-two-periods.md), **being built by the release owner: leave it** | Build | `build/two-periods-343` | 343 · I476 · 1460–1469 |
 | [Q98 · A wrestler's career record](Q98-career-record.md) | Build | `queue/q98-career-record` | 344 · I477 · 1470–1479 |
 | [Q102 · Cheating in full view, and a photograph](Q102-cheats-and-a-photograph.md) | Art | `queue/q102-cheats-and-a-photograph` | None |
 | [Q103 · A slip, a telephone and a dark set](Q103-slip-phone-and-set.md) | Art | `queue/q103-slip-phone-and-set` | None |

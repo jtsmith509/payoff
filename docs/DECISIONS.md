@@ -508,6 +508,16 @@ The designer answered 52 questions through a Codex interview chat while travelin
 - *A phone:* one column; the poster opens in place under its row. At 900 px and up, the list is the left column and the poster stays beside it (my call: the poster is inside its row in the page, laid beside the list with `display: contents`, so one tree serves both widths and a screen reader meets it after its row).
 
 
+**D249. The owner's answers of 24 December 2026.** Asked "What else are you waiting on me for? Let's resolve them.", the owner settled these:
+- **The fifteen finished versions ship** (335, 336, 338 to 341, 355, 358 and 365 to 371). The Channel 6 manager's 180 lines went out unread; the owner may strike any of them later.
+- **The sound of show night** is built as backlog 170 proposes. The announcer never says a wrestler's name, and double speed stays silent.
+- **The lock-up drawing comes off the finished card** (182). Two large portraits facing each other take its place. The drawings are repainted later for the shows that still use them.
+- **Cloudflare's visit counter stays out of the page** (198). The owner turns Web Analytics off in Cloudflare.
+- **The logo is number 3, the ticket** (176). [The five sketches](../design/logo/five-sketches.png) are kept.
+- **How Payoff was made, in these words everywhere** (165, 175, D247): "AI wrote Payoff's code, painted its pictures and made its music, its announcer and its crowd. It wrote most of the words, too. A person decided what the game should be, tested it and chose what stayed. Every name is invented." Until the show's sound is live, Credits leaves out the announcer and the crowd.
+- **Road to December's goals go up** until a booker left to make every choice wins about half of the territories. It was 46.5% before every season was given a feud to settle (D241), and 65% after.
+- **The farewell after eight years (192) is the next design,** ahead of the introduction (150), choosing who talks (183) and the week's figures (186).
+
 **D248. A game that people who hate AI-coded games don't hate** (the owner, 2026-12-24). In the owner's words: "I don't know if its my primary goal. But one of my main goals is to make an AI-coded game that people who hate AI-coded games don't hate." So it's a main goal, not necessarily the first. It asks more than D247, which is about telling the truth: the game has to win those people over by being good, particular and tested. It's a question for the work as well as the marketing. Before something ships, ask what a skeptic would point to, and fix that first. The complaints are collected in [the phone and forum review](PHONE-REVIEW.md) and in [backlog](BACKLOG.md) 129, 148 and 162 to 167; the reports that score a game are in 175.
 
 **D247. Payoff says how it was made, and leans into it** (the owner, 2026-12-24). Part of the website will tell the story of the game's development and say outright where AI was used. The aim, in the owner's words: "I want to build Payoff so that people who still dislike AI-coded games as an inherent matter will still dislike it, but people who dislike AI-coded games for specific reasons will have no basis on which to object to Payoff." One disclosure, worded the same everywhere, and evidence a stranger can check (backlog 175 and 176).

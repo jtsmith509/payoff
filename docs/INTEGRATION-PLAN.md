@@ -214,7 +214,11 @@ The release owner edits this table. Everyone else reads it.
 | Smaller fixes from the owner's testing (BACKLOG 198: contract memos, undone feuds, the hero cast as the cheat, one match in both lists, the Points column) · **shipped** | 369 | I502 | 1710–1719 |
 | Export or delete several saves at once (BACKLOG 179) · **shipped** | 370 | I503 | 1720–1729 |
 | The halls' signs are painted on (BACKLOG 184) · **shipped** | 371 | I504 | 1730–1739 |
-| Next free | 372 | I506 | 1750 onward |
+| The sound of show night (BACKLOG 170) | 372 | I506 | 1750–1759 |
+| Portraits on the finished card (BACKLOG 182, the quick step) | 373 | I507 | 1760–1769 |
+| How Payoff was made, in Credits (BACKLOG 165) | 374 | I508 | 1770–1779 |
+| Road to December's goals (BACKLOG 161, D249) | 375 | I509 | 1780–1789 |
+| Next free | 376 | I510 | 1790 onward |
 
 ## Shared files
 
