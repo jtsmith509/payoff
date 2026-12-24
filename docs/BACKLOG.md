@@ -825,6 +825,66 @@ The tester: "After eight years of championships, betrayals, financial recoveries
 
 **To settle:** what it's made of (the paper's last front page, the office wall coming down, the people who were there), how long it runs, and what a promotion that went broke gets.
 
+### 193. The office's refusal loop on a pinned plan (raised 2026-12-24, from the owner's testing)
+
+**Status:** a bug. **Fix first.** Next after Version 365, with 194, 195, 196 and 197. Not reproduced yet.
+
+A wrestler refuses a finish. The office settles it by changing the finish, and that breaks the plan you pinned, so Play ahead stops. *Book it as scripted* puts the refused finish back, he refuses again, and it goes round. Only *Run anyway* got the tester out. Version 365 doesn't cover this: it keeps the office's own bookings on the plan, and a refusal comes after them.
+
+**To build:** reproduce it first. Then either the plan takes the settled finish and moves on, or the stop offers a way out that he won't refuse. A fix button must never lead back to the same question.
+
+**Done when:** a refusal on a planned match can be settled with one press, and Play ahead goes on.
+
+### 194. The December list recommends a start it calls stale (raised 2026-12-24, from the owner's testing)
+
+**Status:** a bug, seen in our own check. **Fix first.**
+
+The list says "best start Week 41 · last start Week 47. Stale by December." for one pair. The best start is the week that builds the most, and nothing weighs that against the feud going stale by the Classic.
+
+**To build:** recommend the week that brings the pair to the Classic hottest, staleness counted. Say *stale* only of a start the player picks against the advice, or of a feud already running too long.
+
+**Done when:** no pair is recommended a start that the same line calls stale, across at least 20 careers.
+
+### 195. Low-cash warnings that aren't true (raised 2026-12-24, from the owner's testing)
+
+**Status:** a bug, cause found. **Fix first.**
+
+Play ahead paused again and again over low cash, once with $141,113 in the bank. The warning divides cash by the last four weeks' costs and ignores what those weeks brought in, so a promotion making money every week is told that it's running short. Costs of about $17,700 a week are enough to set it off at that balance. It also comes back each time cash crosses the line.
+
+**To build:** judge the runway by what's being lost each week, costs less income. A promotion that isn't losing money doesn't get the warning. The two emergency stops stay (a severe one-week drop, and under two weeks of costs).
+
+**Done when:** no pause for low cash in a career that made money over its last four weeks, and one still comes in time for a career that is going broke.
+
+### 196. The crowd estimate doesn't move with the match type (raised 2026-12-24, from the owner's testing)
+
+**Status:** a bug to reproduce. **Fix first.** Close to 168 and to 185.
+
+*Loser leaves town* promises 30% more, and the crowd estimate stayed at 2,182–3,372. The night sold 4,000. The engine does count the match type when tickets sell, so the estimate and the night are using different facts, or the page isn't asking again.
+
+**To build:** the estimate changes when the match type does, by what the engine will count. If 30% is the match's own pull and not the crowd's, the words say so. Compare estimates with results for every match type.
+
+**Done when:** each match type moves the estimate, and the houses land inside the range about as often with one as without.
+
+### 197. Big news is buried (raised 2026-12-24, from the owner's testing)
+
+**Status:** ready to build. **Fix first.**
+
+Tully's retirement was only in his file. A cancellation was only in the Inbox. Both change what you can book.
+
+**To build:** a retirement, a departure and a cancelled show each lead the week's news, or stand beside the lead, on the paper and on Home that week, with a link to the file or the letter. Play ahead says it in its summary.
+
+**Done when:** every retirement, departure and cancelled show in 20 careers is on that week's paper.
+
+### 198. Five smaller things from the owner's testing (raised 2026-12-24)
+
+**Status:** ready to build, after 193–197.
+
+1. **Contract memos with no text.** A *Contract up this week* memo is made with an empty body. It should say who, what he asks and by when.
+2. **Undoing a feud keeps its old premise.** Start one, undo it, and *Cut Him Down to Size* is still there the next time. The premise also made the tester's hero the cheat: check who it casts.
+3. **One match under both *What worked* and *What didn't*.** Good for one reason and bad for another. Say it once, in the list that matters more, with the other reason beside it.
+4. **The free agents' Points column is cut off at about 1,000 pixels wide.**
+5. **The site's security policy blocks Cloudflare's visit counter,** so visits may not be counted. The page allows no outside scripts and talks only to its own address. Letting the counter in is the owner's choice, because the page would then load a script from Cloudflare on every visit. The other way is to turn the counter off in Cloudflare and count visits there from its own traffic figures, with no script.
+
 ## Long term
 
 Bigger directions for later: other eras and territories (the 1960s, Japan, the prequel), new systems still at the idea or design stage, expansions, and work the owner has parked or deferred. An item moves to Short term when the owner picks it up.
