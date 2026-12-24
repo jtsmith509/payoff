@@ -16,16 +16,16 @@ It's a weekday night in 1952. The show's over in the next town, the phone has st
 
 ## The first tune
 
-The owner sent one on 2026-12-24. Nobody here can hear it, so these are measurements.
+The owner sent one on 2026-12-24 and chose it as **the sound for the whole set**: "Yes, use this sound for the whole set." Every other tune is the same band on another night. Nobody here can hear it, so these are measurements.
 
 - 76 seconds at 75 beats a minute, with B flat as its home chord. The brief asked for 76 and F. Either key is fine.
 - The loudness is even all the way through, which suits reading. It's recorded very hot and touches the ceiling in about 20 places, so we turn it down. If the generator offers a WAV, send that instead.
-- What looks like a horn leads the first 40 seconds and is the strongest thing in it. The piano leads from there. If the horn pulls you off the page, that's the thing to change.
+- What looks like a horn leads the first 40 seconds and is the strongest thing in it. The piano leads from there. The owner likes it that way. Keep the horn at that level in the tunes that have one, and no louder.
 - It has a proper ending, so it doesn't need to loop. **It's short for the set.** If the generator has an *extend* button, take it to about two and a half minutes.
 
 ## Paste this
 
-Paste the first block, then add one line from the list under it.
+**If the generator can start from a tune you already have,** start each one from the first tune. That holds the band and the room together better than words can. Then paste the first block and add one line from the list under it. If the words you used for the first tune were different, send them and this block will be rewritten to match.
 
 ```text
 Instrumental only. Early 1950s small-group jazz, after hours in a small wooden room. Brushes on snare, upright bass, warm upright piano. Sparse and unhurried, lots of space. Mono-era ribbon-microphone warmth, no vinyl crackle. Steady volume. Starts straight in, ends quietly on its own, no fade. About two and a half minutes.
@@ -63,7 +63,7 @@ Play each one for ten minutes while you do something else.
 - Could you read a page of the game over it?
 - Does it sound like a room in 1952, or like a film about one?
 - Is it the same loudness all the way through?
-- Does it sound like the same band as the others?
+- Play it straight after the first tune. Is it the same band in the same room?
 - Play it to a song-recognition app. If it names a record, bin it.
 
 Keep the ones you forgot were on.

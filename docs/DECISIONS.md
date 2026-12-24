@@ -510,7 +510,7 @@ The designer answered 52 questions through a Codex interview chat while travelin
 
 **D240. The office gets a set of tunes** (the owner, 2026-12-24: "I want enough music so it's not noticeably repetitive."). Amends D239's one looping tune (BACKLOG 143).
 - Twelve original tunes of two to three minutes by one small 1952 band, each with its own speed, key and lead instrument. A minute of quiet follows each, so the first repeat comes after about 40 minutes. The order changes each round and no tune comes back in under about 25. The number and the quiet are the release owner's call from what the owner asked for.
-- The owner makes them from [the brief](MUSIC-BRIEF.md) and they go in one at a time. The first arrived with this decision. None goes into the repository until its license is on file.
+- The owner makes them from [the brief](MUSIC-BRIEF.md) and they go in one at a time. The first arrived with this decision, and the owner chose it as the sound for the whole set. None goes into the repository until its license is on file.
 - [Q114](queue/Q114-the-office-music.md) builds the player now. Music stays off until there are six, and the owner then decides whether a new player hears it.
 
 **D239. Five short answers** (the owner, 2026-12-24: "Yes, go ahead with all five."). They clear five items off the short-term backlog.
