@@ -30,8 +30,36 @@ The owner sent one on 2026-12-24 and chose it as **the sound for the whole set**
 | 1 | 1:16 | 75 beats a minute, B flat, a horn then the piano | 1 |
 | 2 | 2:29 | 65 beats a minute, F minor, exactly as loud as the first, darker, and the lead sits further back. The bass drops out for about ten seconds at two minutes, then the band comes back and it rings to a close | 5 |
 | 3 | 2:27 | 89 beats a minute, B flat, an easy walk, very even. Sounds closest to tune 2. It stops for half a second near the end, then one last chord | 3 |
+| 4 | 2:28 | 86 beats a minute, C major, steady, with a quiet last 25 seconds. It has the speed and key of the waltz but it's in four, not three | 4, without the waltz |
+| 5 | 2:29 | 60 beats a minute with a slow swing, F major. The lead waits 24 seconds. It's the furthest from the others in sound, and it grows: the middle is about 6 dB louder than the opening | 12 |
+| 6 | 2:31 | 86 beats a minute, F major, the piano alone. By far the most different from the rest: hardly any bass and almost nothing above the middle, like an old record. It thins out for the last 45 seconds | 11 |
 
-Three of twelve, a little over six minutes of music. None is in the repository. That waits for the license terms. All three are recorded hot enough to clip, tune 3 the most, so a WAV or a quieter export is worth having if the generator offers one.
+**Six tunes, a little under 14 minutes of music: the first set is complete.** With a minute of quiet after each, about 20 minutes pass before a repeat. That's enough to switch music on. The owner will buy credits for more if six aren't enough. The three that would sound least like these are 7 (guitar, no drums), 10 (the organ) and 6 (a light swing with a low clarinet). The six went into the repository on 2026-12-24 for Version 354, trimmed and brought to one loudness. All six are recorded hot enough to clip, tune 3 the most, so a WAV or a quieter export is worth having if the generator offers one.
+
+## The next ones
+
+The owner bought 1,000 credits on 2026-12-24. Lyria 3 Pro costs 23 a tune, so that's 43 tries. The order:
+
+1. **Three more office tunes:** 7 (guitar, no drums), then 10 (the organ), then 6 (a light swing with a low clarinet). They drop into the player with no new code.
+2. **Show night and the big moments:** a big band before the bell and on the results, a short piece for a title change, and an opening for the December Classic. The player only covers the office, so these need a small job first.
+3. **The ring announcer.** Lyria makes music, not speech. MegaScenes [lists ElevenLabs v3](https://megascenes.com/models) at about 6 credits for 1,000 characters. Wrestlers' names are made up fresh in every territory, so the lines have to be general, such as "This is the main event of the evening."
+4. **Sound effects,** only for gaps in the recorded bells, crowds and impacts the show already has. MegaScenes lists ElevenLabs Sound Effects from 1 credit.
+
+ElevenLabs has its own rules. Check that MegaScenes' yes covers them before a voice or an effect goes in.
+
+## License
+
+All six tunes were made with **Google's Lyria 3 Pro through [MegaScenes](https://megascenes.com/legal/terms)**, on free credits (the owner, 2026-12-24). This comes from the published pages that day, read through search because this project's network can't open them. It isn't legal advice.
+
+| Whose rules | What they say |
+|---|---|
+| MegaScenes | It claims no ownership of what you make. Commercial use is allowed within the rules of whoever makes the model. |
+| Google, for its developer service | It [claims no ownership](https://ai.google.dev/gemini-api/terms) of what's generated. No line says yes or no to selling music. A general clause limits redistributing content that comes back from Google's services, and people have asked whether it reaches music without an answer from Google. |
+| Google, for its cloud service | The [Lyria 3 page](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/lyria/lyria-3) says customers may use it "for production or commercial purposes". |
+
+MegaScenes doesn't say which of the two Google services it uses, and that decides whether the clear yes applies. **The owner settled it on 2026-12-24: "Confirmed we can use the songs."** A license note sits beside each tune in `packages/web/art/music/`. Keep whatever MegaScenes sent with your own records, and send a copy to go with the notes.
+
+Every Lyria tune carries an inaudible mark that says it was made by AI (Google calls it SynthID). That fits the honest line planned for Credits (backlog 165). Google may also make something similar for someone else.
 
 ## Paste this
 
@@ -82,12 +110,12 @@ Keep the ones you forgot were on.
 
 - Each whole file, WAV if the generator offers it, or the best MP3. A link that runs out in an hour is fine if it comes while we're talking.
 - The generator's name, the date and the plan you're on.
-- **Its license terms, once, saved as a page or a PDF.** They have to allow music in a game that's sold. Free plans often don't, so check before you make all twelve. No tune goes into the game or its repository until we have this.
+- **Its license terms, once, saved as a page or a PDF.** They have to allow music in a game that's sold. The six Lyria tunes are settled (see License above). A different maker needs its own check.
 
 ## What happens next
 
 - We match the loudness across the set and trim the silence at each end.
 - Each tune is its own file, about 2 MB, fetched one at a time and only when music is on. The game's page grows only by the switch. The offline single file has no music.
 - **Music** gets a switch and a volume in Settings, apart from Sound. It starts only after the player presses something, as browsers require. It drops out for the show, where the crowd and the bell do the work, and comes back at the office.
-- **On or off the first time?** We ask the owner once there are six tunes to hear.
+- **It's on for a new player** (D244). The first tune brings a note with *Turn it off*, and the menu in a game has the same button.
 - Credits says how the music was made, in the same line as the pictures (backlog 165).

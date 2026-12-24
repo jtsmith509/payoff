@@ -12,18 +12,6 @@ Every development idea not yet built lives here, in one list. Each entry has a s
 
 What comes next on the 1952 game: jobs already queued, fixes from playtests, and features with a concrete next step. Tidied on 2026-12-24. Finished items moved to Shipped, overlapping ones were folded together, and the biggest ideas moved to Long term.
 
-### 28. Launch-year occupancy, with headroom (raised 2026-11-30)
-
-**Status:** raised — owner prices filled 80.2% of seats in year one over 100 standard territories (Version 278, engine 0.73.0, I411). The 40–80% target still misses at the top (D78, I129, I138). Checked 2026-12-22 on Version 278.
-
-**Measured again (Q99, 100 territories):** [Promotion Mode fills 83.5% of seats in year one and Sandbox 77.1%](queue/reports/Q99.md). The squeeze is Port Quinlan, which sells out 94% of its nights; the other four towns fill 73.3%. By year three Promotion is down to 69.3%. The only start that gets Promotion under 80% halves opening popularity, and that costs $28,000 of first-year profit and more than half of the First Champion and Channel 6 wins.
-
-**Recommended:** leave the start alone and close this. Needs the owner's yes.
-
-- **Why:** since O106 (finishes move heat, engine 0.16.0), year-1 occupancy at owner prices is 80.4%, just over the 40–80% target. Paired 100-territory reruns (in the calibration report) put the shipped rule at 80.4%, neutral finish factors at 79.2%, and the two re-centred sets at 80.2% and 80.0%. The rule stays, as the designer chose; the miss is recorded (I129, I138).
-- **What to do:** tune launch occupancy against the known launch-year peak (D78, O76: year 1 beats the mature territory) so it sits with some headroom below 80%, not on the edge, without touching O106. Candidates: the starting world (roster careers, starting prestige or popularity), not the finish factors.
-- **Codex's reading (I138):** the shipped factor averages 0.980 across non-blowoff pair-weeks, yet stock runs had 2,292 blowoffs against 2,274 with neutral factors. That supports O106 as the cause through the simulation's feedback, without identifying a single driver.
-
 ### 29. Settings and dependable keyboard controls (raised 2026-11-30, D132)
 
 **Status:** partly built — Settings keeps presentation switches and supports keyboard tabs (I350, Version 217). The draft gained short-window fixes (I382, Version 249) and the Books and Office gained focus fixes (I396, Version 263). Settings also keeps text size and table spacing on this device (I437, Version 304). Colours follow the system.
@@ -36,16 +24,16 @@ What comes next on the 1952 game: jobs already queued, fixes from playtests, and
 
 ### 52. After the 0.38.0 review (raised 2026-12-05, I245)
 
-**Status:** partly built. I467 explains each style choice on the proposal, in Matchups and beside the affected bout. The Vacant Belt already shows its price ladder beside the choice. The other work below remains open, including checking for a free opponent before `credibleNewcomer` makes a pick (I245).
+**Status:** open — checked 2026-12-15: the Vacant Belt's price lesson is built (the price ladder beside the choice: "$1.75 needs a sellout · $2.00 needs 3,500 paid"); the others are not, and `credibleNewcomer` still picks before checking for a free opponent · I245
 
-**Queued:** [The booker and the paper remember](queue/Q88-booker-remembers.md) (Q88) and [Three small leftovers](queue/Q94-three-leftovers.md) (Q94).
+**Built for Version 334 and joined to the next release:** [the booker and the paper remember](queue/Q88-booker-remembers.md) (Q88). **Queued:** [Three small leftovers](queue/Q94-three-leftovers.md) (Q94).
 
 The review's findings are fixed in I245. These are its suggestions that change how styled runs play, or that are new features, so each needs its own decision:
 
 - **Develop's second newcomer:** `credibleNewcomer` picks the best-rated newcomer before checking that he has a legal, free opponent; when he can't be used, a bookable second newcomer is skipped that week. Fixing it changes Develop runs, so rerun `sim style` with it.
 - **Feud-first, measured apart:** the style report's Feud-first floor credits nearly any change (1,202 of 1,229 changed sandbox weeks were the promo speaker). Count speaker changes, headline changes and blowoff timing separately, and decide whether Feud-first should sometimes protect a headliner or carry a feud to the better date.
 - **The style harness on the shipping game:** run it with personal deals (New Game's default) and add an explicit Smart 50 arm. For literal neutral parity, route a factor of 1 through the legacy buzz arithmetic and test events, ledger and the normalized world separately.
-- **The booker's line names the change it made.** I467 names all changes and puts each reason beside the pair on Suggest this bout and the finished card. The paper reads the bouts that ran.
+- **The booker's line names the change it made:** `styleNote` picks one reason by priority, so an extension can hide a changed main event or speaker. For the assistant and owner edits, put the explanation beside the choice it influenced (a style reason beside Suggest this bout and Booker finishes card), and use the settled finishes after the show.
 - **Attraction-led's trade, beside the headliner:** show "better draw / weaker match outlook" next to the proposed headliner when that is the trade.
 - **The Vacant Belt's price lesson:** teach it outright ($1.75 needs a sellout for $7,000; $2.00 needs 3,500 tickets). The reviewer's policy sweep: the office at its own price won 0%, raising the price 40%, the veteran 48%, crowning the prospect in May at $1.75 45%.
 - **A second circuit with one difference:** smaller regular halls and a scarce large Saturday date, the weekly schedule kept. The owner decides which feud gets the room, how long to build it and what price the gate can stand. Defer per-town loop cards, changing the number or order of shows, the scenario editor, a Mark grade and crowd drift until players can explain Millbrook against Harbor City from the booking screen.
@@ -66,16 +54,16 @@ A playtest of Wrestling on Channel 6 (0.45.0): put the answers beside the decisi
 
 ### 59. A year from scratch: the booking's memory and the office's screens (raised 2026-12-05, D185)
 
-**Status:** partly built. New sandbox runs use the settled rules (D187, D188, I260, I261). I467 names the pair passed over, dates a return, gives the Courier its recorded cause and credits the owner for moving the main event. The authored scenarios and other items remain · D185, `docs/SETTLED-PLAN.md`
+**Status:** partly built — the settled rules are built for new sandbox runs (D187, D188, I260, I261); the booker's and the Courier's lines, the authored scenarios and the other items remain · D185, `docs/SETTLED-PLAN.md`
 
-**Queued:** [The booker and the paper remember](queue/Q88-booker-remembers.md) (Q88) and [A career's last edition](queue/Q91-last-edition.md) (Q91).
+**Built for Version 334 and joined to the next release:** [the booker and the paper remember](queue/Q88-booker-remembers.md) (Q88). **Queued:** [A career's last edition](queue/Q91-last-edition.md) (Q91).
 
-- **Stan remembers what a payoff settled.** A longer record of settled pairs than the town rules' (a blowoff clears those): a recent settlement costs a pair when Stan starts a feud or picks a challenger; a title claim, a disputed result or another identifiable development lifts it, and becomes the Courier's headline when the pair returns. The test case: one pair holding all five reigns of a year, and a pair blown off twice still billed "finally catches". Measure first, as D182 did: how often a settled pair returns, and how soon. *Built for new sandbox runs (D187, D188, I260, I261, docs/SETTLED-PLAN.md): the crowd and the booker both remember; returns within 26 weeks 73% → 14%. I467 adds the booker's lines and the Courier headline (step 3). Still open are the authored scenarios, each once its goals are measured with the rules (Road's December blowoff and Channel 6's renewal lean on the best pair: AI wins 13 → 5 and 11 → 1).*
+- **Stan remembers what a payoff settled.** A longer record of settled pairs than the town rules' (a blowoff clears those): a recent settlement costs a pair when Stan starts a feud or picks a challenger; a title claim, a disputed result or another identifiable development lifts it, and becomes the Courier's headline when the pair returns. The test case: one pair holding all five reigns of a year, and a pair blown off twice still billed "finally catches". Measure first, as D182 did: how often a settled pair returns, and how soon. *Built for new sandbox runs (D187, D188, I260, I261, docs/SETTLED-PLAN.md): the crowd and the booker both remember; returns within 26 weeks 73% → 14%. Still to do: the booker's line when he passes over or brings back a settled pair, and the Courier's headline naming what reopened it (step 3); and the authored scenarios, each once its goals are measured with the rules (Road's December blowoff and Channel 6's renewal lean on the best pair: AI wins 13 → 5 and 11 → 1).*
 - **Stan spreads the payoffs.** On a big show, which feud the night sells, which finishes underneath, which waits for another town or month (roster, crowd and calendar pressure); a second or third payoff still makes the card when it earns it. Today a feud due ends on the next big show (`runningPrograms`).
 - **Development as an assignment.** "Give Logan six minutes with a steady hand on the road for a month", then a short report: did he earn another look. And the trade on the books between dates for tomorrow's draw and the names who fill the hall now.
 - **Balance, over several starts:** cash doubled and every renewal kept in one Normal run; check across seeds before tuning.
 - **The December budget leads with the house:** the projected house and the last comparable gate first; the production multiplier in the detail.
-- **Reserve the main event and the title bout from the feud plan.** The reservation remains open. I467 credits the owner for moving the match on top.
+- **Reserve the main event and the title bout from the feud plan;** and the results credit the owner's main event when the owner moved it (the results said "his main event" after the player put the payoff on top and added the title).
 - **The year-end review as an artifact:** the accountant's close, the title's lineage, the December clipping, Most Improved with before and after; name the critic's and the official stars wherever both appear.
 
 **From 60** (2026-12-24): a prospect's plan is the same tool as a development assignment. Say who the prospect works with, who talks, where and for how long, then what changed and whether to move them up.
@@ -130,9 +118,9 @@ The playtest (three campaigns at 360–430 px, Chromium and WebKit with touch) f
 
 ### 93. After the 0.67.0 playtest: the match show tells the match's story (raised 2026-12-15)
 
-**Status:** quick fixes shipped (I346); three bugs fixed (I347); the headliner is the owner's (I348); playback built (I466); the rest waits for design with the owner, one question at a time. From the owner's review of two campaigns on Normal (Road to December 2/3, The First Champion 3/3; six big shows, every one with a match show), desktop, laptop and simulated phones. Overall 8.5; the match show is "the right direction"; the First Champion's crowning, from the booking to the photograph on the office wall, is the benchmark for every big moment.
+**Status:** quick fixes shipped (I346); three bugs fixed (I347); the headliner is the owner's (I348); the rest waits for design with the owner, one question at a time. From the owner's review of two campaigns on Normal (Road to December 2/3, The First Champion 3/3; six big shows, every one with a match show), desktop, laptop and simulated phones. Overall 8.5; the match show is "the right direction"; the First Champion's crowning, from the booking to the photograph on the office wall, is the benchmark for every big moment.
 
-**Built (I466, Version 333):** [The show's controls](queue/Q87-show-controls.md). Full show is the default. Main event only keeps a title change lower on the card. Results only goes straight to the paper. Space pauses and plays, Left goes back, and Main event jumps to the last bout. The browser remembers the choice and speed (1× or silent 2×). Watch again replays the settled night from its results.
+**Built for Version 333 and joined to the next release:** [the show's controls](queue/Q87-show-controls.md) (Q87).
 
 **Shipped (I346):** the picture up to 720px on the arena's dark; Next bout ends a bout on its closing picture; the result line holds 2.5 s; the show's buttons 44px; a landscape phone puts the picture beside the words; the stipulations wrap on a phone instead of clipping.
 
@@ -143,8 +131,10 @@ The playtest (three campaigns at 360–430 px, Chromium and WebKit with touch) f
 
 **Decided and shipped (I348):** making a running feud the December headliner takes it over, so the office can't drop it at ten weeks.
 
-**Open:**
-- Highlights. The other playback choices from 2026-12-15 are built (I466).
+**Decided (playback, the owner, 2026-12-15):** the first playback release has all four: a standing choice of how much to watch (Full show, Main event only, Results only), beside Motion and Sound and remembered in the browser; in-show controls (Pause/Play on Space, Previous bout on the left arrow, Jump to the main event); Watch again from the results; and Speed 1×/2×. Highlights is still open. Not yet specified or built.
+
+**For design with the owner:**
+- Playback: Highlights (the rest is decided above).
 - The finish you can see: the decisive move, the cover, the count, the crowd; a near fall unlike the real one; now and then a doubt whether the finish called will happen.
 - Two out of three falls: a fall scoreboard and a title card at each fall.
 - Title ceremonies: a first champion, a defense ("And still"), a change of hands, a disputed retention; the result line says so first.
@@ -187,7 +177,7 @@ An outside audit played all six storylines and proposed Promotion Mode: an eight
 
 **Status:** Millbrook Armory approved as the visual reference under 101. The owner wants more pictures, local writing and memorabilia for each stop. Version 312 (I445) adds a [painted street for each stop](../design/five-streets/README.md) above the hall on the booking sheet. The practical details stay on the first phone screen. See 41, 44, 53, 99 and 100.
 
-**Queued:** the first keepsake, a ticket stub from a Millbrook show the player ran ([Q113](queue/Q113-a-stub-from-millbrook.md), D239). The other six drawings are in [Q75’s study](../design/town-keepsakes/README.md).
+**Built for Version 353 and joined to the next release:** the first keepsake, a ticket stub from a Millbrook show the player ran ([Q113](queue/Q113-a-stub-from-millbrook.md), D239). The other six drawings are in [Q75’s study](../design/town-keepsakes/README.md).
 
 **Open:** Give each stop its own interior, local voices and memorabilia. Try an illustrated route and a scrapbook of tickets, bills, clippings and gate tallies drawn from shows the promotion actually ran. Start with Millbrook Armory under 101.
 
@@ -285,13 +275,13 @@ The second sketch replaced this one.
 
 ### 134. Rename Star Power (raised 2026-12-23)
 
-**Status:** the owner chose Drawing Power on 2026-12-24 (D239). Built in Version 351 (I484, [Q111](queue/reports/Q111.md)). The short label is DP. The tier called Star and the broadcast goal *Make a star* keep their names.
-
-**Open:** none.
+**Status:** the owner chose Drawing Power on 2026-12-24 (D239). Queued as [Q111](queue/Q111-drawing-power.md). The tier called Star keeps its name.
 
 The owner: "I'm also afraid 'Star Power' of a wrestler is too similar to 'star rating' of a match. Should we change 'Star Power' to 'Draw Power'?" **Recommended:** Drawing Power. "Draw" already means a match nobody wins, on about 135 lines.
 
 **Size** (main at `0d721baf`): about 65 lines the player reads, in 16 files. The short label SP would be DP. About 150 lines in tests change with them. The code can keep its own name for it. The new name is three letters longer, so table headings and phone rows need a look. One Build job.
+
+**Also to decide:** the tier called "Star" on the roster, in promos and in the records.
 
 ### 135. Pick a reason, on other screens (raised 2026-12-23)
 
@@ -412,7 +402,7 @@ The belt had about 8 reigns in two years, close to a new champion every three mo
 
 ### 143. Music (raised 2026-12-23)
 
-**Status:** the owner wants "enough music so it's not noticeably repetitive" (2026-12-24, D240). [The brief](MUSIC-BRIEF.md) now plans twelve tunes by one small band, about 40 minutes before a repeat. Three arrived on 2026-12-24. The first is the sound for the whole set. The player is queued as [Q114](queue/Q114-the-office-music.md) (Version 354). **With the owner:** the other nine, and the generator's license terms.
+**Status:** the owner wants "enough music so it's not noticeably repetitive" (2026-12-24, D240). [The brief](MUSIC-BRIEF.md) now plans twelve tunes by one small band, about 40 minutes before a repeat. **The player and the first six tunes are built for Version 354 and joined to the next release** ([Q114's report](queue/reports/Q114.md)): about 20 minutes before a repeat, on for a new player and easy to turn off (D244). The owner confirmed the tunes can be used. **With the owner:** more tunes, one prompt at a time, from 1,000 credits.
 
 **What the owner asked for:** "high quality but synthetic era appropriate music. I'm thinking just instrumentals, maybe slow jazz or big band, something that repeats simply so we're not having to make massive amounts of music."
 
@@ -426,7 +416,7 @@ The belt had about 8 reigns in two years, close to a new champion every three mo
   - The year's biggest night: its own opening, for item 93.
 - **One small band through all of them,** so many tunes still sound like one game.
 - **Quiet during matches.** The crowd and the bell carry those.
-- **Its own switch and volume,** apart from Sound. It starts only after the player presses something, as browsers require. Whether it's on by default is the owner's call.
+- **Its own switch and volume,** apart from Sound. It starts only after the player presses something, as browsers require. It's on for a new player (D244).
 - **Separate files, loaded when needed.** The page has almost no room left under its 3 MiB limit. A tune is about 2 MB. The offline single file plays without music.
 - **How it gets made:** the owner runs a generator from a brief we write, then picks from a few tries. Ask for an original tune, never a named song, band or player. Keep the generator's license terms with the files, and check they allow a game that's sold.
 
@@ -435,17 +425,6 @@ The belt had about 8 reigns in two years, close to a new champion every three mo
 **Try first:** six office tunes, for an hour of play.
 
 **Ties:** 89 (sound), 93 and 100 (the big nights), and the entrance music in the long-term list.
-
-### 144. A good early match can steal the show (raised 2026-12-22, from Q6)
-
-**Status:** on hold, with the owner. They said yes on 2026-12-24 (D239), when the measured cost was 1.8% of weekly profit. [Q112](queue/Q112-the-opener-can-steal-it.md) measured it again on today’s rules first and stopped: the cost is 7.8% (likely between 15.8% and none), over the 5% limit in its brief. Nothing in the game changed. **Recommended:** keep today’s split and close this.
-
-The main event is the best match on 71% of nights, so the card's order rarely surprises anyone. [Q6](EARLY-MATCH-REPORT.md) tried moving some of the main event's production money to the opener. [Q19](OPENER-SHARE-REPORT.md) checked the answer on 200 fresh territories.
-
-- **At 30%,** an early match is the best of the night 10.2% of the time, up from 8.7%. The main still wins 66%. Put your best pair on first and it steals the show 24% of the time, up from 19%.
-- **The cost** is about 1.8% of weekly profit, and could be anywhere from a 6% loss to a 3% gain. At 40% the loss is 5.7%, so Q6's first answer doesn't hold.
-
-**Recommended:** build it at 30%, with a line in the booker's voice so the player knows an opener can be worth a good pair. It changes ratings in every new career, so it should ship away from the towns (backlog 123, step 6) and the living market (139), one at a time.
 
 ### 148. One trick beats the booker (raised 2026-12-23, from Q28)
 
@@ -557,7 +536,7 @@ From [the first playtest of the new broadcast](queue/reports/play-306.md), where
 
 ### 161. A payoff at every December Classic (raised 2026-12-24, from Q100)
 
-**Status:** measured; needs the owner's yes. Nothing is built.
+**Status:** the owner said yes on 2026-12-24 (D241). Queued as [Q117](queue/Q117-a-payoff-in-december.md) (Version 356).
 
 In Road to December, 26 of 100 territories still reach the Lamplight Classic with no feud ready to settle. [Q100](queue/reports/Q100.md) found one cause for 23 of them: the booker settles every feud he has in November, and a new one can't be ready in the weeks left. An ordinary career doesn't have the problem. All 100 had a feud ready for their first December.
 
@@ -565,13 +544,13 @@ In Road to December, 26 of 100 territories still reach the Lamplight Classic wit
 
 **The catch:** the same two people headline November and December in 38 territories, up from 21.
 
-**Recommended:** build both for Road to December only. The final night of a story called Road to December should have a payoff on it.
+**Decided:** build both, for Road to December only. The final night of a story called Road to December should have a payoff on it.
 
 ### 162. Repair the phone (raised 2026-12-24, by the owner)
 
-**Status:** built in Version 350 (I483, [Q110](queue/reports/Q110.md)). The Card fields stay apart, the bell clears Home and More fits between the bars. Touch controls have room for a thumb and the text in boxes stays at least 16 px.
+**Status:** approved by the owner on 2026-12-24 and queued as [Q110](queue/Q110-repair-the-phone.md). The findings are in [the phone review](PHONE-REVIEW.md).
 
-**Open:** nothing for this repair. The next two phone releases cover labels and the first screen of each view (163 and 164).
+"Let's do an audit of the iPhone mobile layout. The buttons and text are still a little confusing, and haven't adapted perfectly." This is the first of three releases: the Card tab's overlapping boxes, the bell over HOME, the More sheet's cut row, the boxes that make Safari zoom, and buttons too small for a thumb.
 
 ### 163. One look, one name on the phone (raised 2026-12-24, from the phone review)
 
@@ -2330,6 +2309,18 @@ Built in full, or built in part with the rest folded into another item, which it
 Era-agnostic traits (athleticism, the grades) appear as letter grades. Measures that must compare across eras (money, organization value) appear as numbers. Matches appear in stars at half- or quarter-star steps (step to choose).
 - *Replaced by D195 (2026-12-06):* grades for judgments against the standards of the day; numbers for quantities with units and for ratings held constant across eras; stars for matches. The follow-ups are item 65.
 
+### 28. Launch-year occupancy, with headroom (raised 2026-11-30)
+
+**Closed** on 2026-12-24. The owner leaves the first year as it is (D243).
+
+Before that: owner prices filled 80.2% of seats in year one over 100 standard territories (Version 278, engine 0.73.0, I411). The 40–80% target still misses at the top (D78, I129, I138). Checked 2026-12-22 on Version 278.
+
+**Measured again (Q99, 100 territories):** [Promotion Mode fills 83.5% of seats in year one and Sandbox 77.1%](queue/reports/Q99.md). The squeeze is Port Quinlan, which sells out 94% of its nights; the other four towns fill 73.3%. By year three Promotion is down to 69.3%. The only start that gets Promotion under 80% halves opening popularity, and that costs $28,000 of first-year profit and more than half of the First Champion and Channel 6 wins.
+
+- **Why:** since O106 (finishes move heat, engine 0.16.0), year-1 occupancy at owner prices is 80.4%, just over the 40–80% target. Paired 100-territory reruns (in the calibration report) put the shipped rule at 80.4%, neutral finish factors at 79.2%, and the two re-centred sets at 80.2% and 80.0%. The rule stays, as the designer chose; the miss is recorded (I129, I138).
+- **What to do:** tune launch occupancy against the known launch-year peak (D78, O76: year 1 beats the mature territory) so it sits with some headroom below 80%, not on the edge, without touching O106. Candidates: the starting world (roster careers, starting prestige or popularity), not the finish factors.
+- **Codex's reading (I138):** the shipped factor averages 0.980 across non-blowoff pair-weeks, yet stock runs had 2,292 blowoffs against 2,274 with neutral factors. That supports O106 as the cause through the simulation's feedback, without identifying a single driver.
+
 ### 30. Undo for unsubmitted decisions (raised 2026-11-30, D132)
 
 **Shipped:** built. Suggested finishes and roster moves have Undo (I368, I378). Q39 (I436, Version 303) covers the last ten card edits across both cards, including a fill. I441 (Version 308) puts the pending changes and the staff’s remaining work beside Run week.
@@ -2435,8 +2426,6 @@ Two reviews: the planner books every feud the same way, and the engine reads lit
 ### 57. Who says it (raised 2026-12-05, D183)
 
 **Shipped:** partly built — the text pilot shipped (`docs/TEXT-PLAN.md`, I300), and the Office's plans said once (I301); rollout slice 2 (the other scenarios' opening screens: Road to December, Channel 6, First Champion, Vacant Belt, Television Bids) is paused mid-design: the Bids letters option (a) chosen; still open whether the scenarios share one layout or get per-scenario rewrites · `docs/TEXT-PLAN.md`, I300, I301
-
-**Built in I467.** Each booking change has a reason beside the choice. A missed payoff gets the next reachable Saturday from the completed week. If a tour rules it out the results say so. The opening screens and accountant’s voice remain open in 129.
 
 **What was left** moved on 2026-12-24: the reasons in the week's own terms and the slipped payoff are in [Q88](queue/Q88-booker-remembers.md). The other storylines' opening screens and the accountant's voice are in 129.
 
@@ -3027,6 +3016,17 @@ The owner, on the roster's averages (Opening, Current, Change): "This Opening an
 **Where it wouldn't:** pages where the player is choosing, such as Matchups. There, 135's "what it should do" is the better tool.
 
 **Small fixes on the page the owner likes:** I443 keeps the decimal on whole numbers ("55.0" under "54.8", "+3.0" beside "+48.2"). A masked free agent (The Iron Challenger) still has the old drawn face, which is one for 101's list of old art.
+
+### 144. A good early match can steal the show (raised 2026-12-22, from Q6)
+
+**Closed** on 2026-12-24. The owner keeps today's split (D242). On today's rules the change would cost 7.8% of weekly profit ([Q112](queue/reports/Q112.md)). The numbers below are the older study's.
+
+The main event is the best match on 71% of nights, so the card's order rarely surprises anyone. [Q6](EARLY-MATCH-REPORT.md) tried moving some of the main event's production money to the opener. [Q19](OPENER-SHARE-REPORT.md) checked the answer on 200 fresh territories.
+
+- **At 30%,** an early match is the best of the night 10.2% of the time, up from 8.7%. The main still wins 66%. Put your best pair on first and it steals the show 24% of the time, up from 19%.
+- **The cost** is about 1.8% of weekly profit, and could be anywhere from a 6% loss to a 3% gain. At 40% the loss is 5.7%, so Q6's first answer doesn't hold.
+
+**Recommended:** build it at 30%, with a line in the booker's voice so the player knows an opener can be worth a good pair. It changes ratings in every new career, so it should ship away from the towns (backlog 123, step 6) and the living market (139), one at a time.
 
 ### 145. The same game in every browser (raised 2026-12-23, from Q18)
 

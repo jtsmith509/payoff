@@ -508,6 +508,30 @@ The designer answered 52 questions through a Codex interview chat while travelin
 - *A phone:* one column; the poster opens in place under its row. At 900 px and up, the list is the left column and the poster stays beside it (my call: the poster is inside its row in the page, laid beside the list with `display: contents`, so one tree serves both widths and a screen reader meets it after its row).
 
 
+**D244. Music is on for a new player, and easy to turn off** (the owner, 2026-12-24: "Yes. On, and easy to turn off."; then "Confirmed we can use the songs."). Settles the question D239 and D240 left open, and clears the first six tunes for the game. Version 354.
+- *The first tune brings its own off button:* a small note, *Music is on*, with *Turn it off* and *Keep it*. It shows once in a browser.
+- *After that:* the menu in a game has *Turn music off*. The switch and volume are in Settings too, which only opens from the title page.
+- *More music is coming:* the owner bought 1,000 credits, about 43 tunes. Three more office tunes come first, then show night. Ring announcing and sound effects go to other makers ([the brief](MUSIC-BRIEF.md)).
+
+**D243. The first year stays as it is** (the owner, 2026-12-24: "Yes, leave the first year as it is"). Closes BACKLOG 28.
+
+- *The miss, accepted:* Promotion Mode fills 83.5% of its seats in year one, over the 40–80% target (D78). Sandbox fills 77.1%. Port Quinlan does it alone, selling out 94% of its nights. By year three Promotion is at 69.3%.
+- *Why:* the one start that got under 80% halved every wrestler's opening popularity. It cost about $28,000 of first-year profit and more than half the wins in The First Champion and Channel 6 ([Q99](queue/reports/Q99.md)).
+- *From now on:* the target still guards every year after the first. A later change that pushes year one well past 84% needs a fresh look.
+
+**D242. The opener keeps today's money** (the owner, 2026-12-24: "Keep today's pay split."). Replaces the opener line in D239 and closes BACKLOG 144.
+
+- *Why:* D239 said yes to moving 30% of the main event's production money to the opener when the measured cost was 1.8% of weekly profit. On today's rules [Q112](queue/reports/Q112.md) measured 7.8%, anywhere from 15.8% to nothing, against a 5% limit.
+- *What it gives up:* a best pair booked first would have been the match of the night 17% of the time instead of 11%.
+- *What stays:* nothing in the game changes. Version 352 won't be built, and its numbers stay unused.
+
+**D241. Every Road to December ends with a feud to settle** (the owner, 2026-12-24: "Yes", to "Should the booker make sure every Road to December ends with a feud to settle?"). BACKLOG 161, from [Q100](queue/reports/Q100.md).
+
+- *What changes:* in new Road to December games the booker starts a third feud in the weeks before December when both of his will be too old, and in November he saves the hottest one if his card would settle them all.
+- *What it's worth:* seasons that reach the Classic with nothing ready fall from 26 in 100 to none, for about the same December gate.
+- *What it costs:* November's main event is back at the Classic in 38 of 100 seasons, up from 21. The owner was told this before saying yes.
+- *What stays:* ordinary careers, games already under way, the story's goals, and the player's own plans, which always come first.
+
 **D240. The office gets a set of tunes** (the owner, 2026-12-24: "I want enough music so it's not noticeably repetitive."). Amends D239's one looping tune (BACKLOG 143).
 - Twelve original tunes of two to three minutes by one small 1952 band, each with its own speed, key and lead instrument. A minute of quiet follows each, so the first repeat comes after about 40 minutes. The order changes each round and no tune comes back in under about 25. The number and the quiet are the release owner's call from what the owner asked for.
 - The owner makes them from [the brief](MUSIC-BRIEF.md) and they go in one at a time. The first arrived with this decision, and the owner chose it as the sound for the whole set. None goes into the repository until its license is on file.
@@ -515,7 +539,7 @@ The designer answered 52 questions through a Codex interview chat while travelin
 
 **D239. Five short answers** (the owner, 2026-12-24: "Yes, go ahead with all five."). They clear five items off the short-term backlog.
 - *Star Power becomes Drawing Power* (BACKLOG 134). It sounded too much like a match's star rating. The short label is DP. The roster tier called Star keeps its name, and so does the code's.
-- *The opener gets 30% of the main event's production money* (144), in new Promotion Mode and Sandbox careers. The best pair steals the show from the opening spot 24% of the time instead of 19%, for about 1.8% of weekly profit. The storylines keep today's split.
+- *The opener gets 30% of the main event's production money* (144; withdrawn by D242), in new Promotion Mode and Sandbox careers. The best pair steals the show from the opening spot 24% of the time instead of 19%, for about 1.8% of weekly profit. The storylines keep today's split.
 - *Wrestler pay stays as it is* (139). The share of the gate a player sets is shelved until rival promotions arrive. Under it, a player who keeps swapping for bigger names earns about $29,000 more over two years than the best steady share. Version 296 stays reserved and its branch is kept.
 - *Music starts with one slow office tune* (143) with its own switch, from [the brief](MUSIC-BRIEF.md). The owner picks the take. (Amended by D240: a set of twelve.)
 - *The first town keepsake is a ticket stub* (111), from a show the player ran, starting with Millbrook.
