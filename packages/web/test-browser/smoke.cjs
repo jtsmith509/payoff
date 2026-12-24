@@ -32449,7 +32449,7 @@ async function webkitOffice(browser) {
       const shown = await tile.locator('.ww-heat').allTextContents();
       await tile.click();
       const line = (await page.textContent('#wall-heat')).trim();
-      const grade = heat.replace(/ [▲▼]$/, '').split(' → ').at(-1);
+      const grade = heat.split(' → ').at(-1); // with the week's change beside it (I492)
       const want = grade === 'new' ? [] : ['Heat ' + grade];
       if (line !== 'Heat ' + heat || shown.join() !== want.join() || said.includes('Heat') !== want.length > 0) issues.push([heat, line, shown, said]);
     }
@@ -32462,7 +32462,7 @@ async function webkitOffice(browser) {
     }
     for (const width of [320, 390, 1280]) {
       await page.setViewportSize({ width, height: 900 });
-      const over = await page.$$eval('.ww-head', heads => heads.filter(head => {
+      const over = await page.$$eval('.ww-face', heads => heads.filter(head => {
         const [heat, ...rest] = ['.ww-heat', '.ww-flag', '.ww-mark'].map(s => head.querySelector(s)?.getBoundingClientRect());
         return heat && rest.some(r => r && heat.right > r.left && r.right > heat.left && heat.bottom > r.top && r.bottom > heat.top);
       }).length);
@@ -32505,7 +32505,7 @@ async function webkitOffice(browser) {
           const tileHeat = opponent.querySelector('.ww-heat')?.textContent ?? '';
           if (r.rating !== rating || r.tileStars !== rating || r.heat !== heat || r.tileHeat !== tileHeat ||
             r.warning !== warning || r.flag !== !!warning || corners.some((el, i) => r.corners[i] !== el.textContent) ||
-            ![...words, rating, heat.replace(/ [▲▼]$/, ''), warning, ...r.tags].every(t => !t || r.label.includes(t)) ||
+            ![...words, rating, heat.replace(/ [▲▼±].*$/, ''), warning, ...r.tags].every(t => !t || r.label.includes(t)) ||
             r.tileTag !== r.tags[0] || !/^\d+ minutes$/.test(r.minutes)) bad.push([r.id, r.label, rating, heat, tileHeat, warning]);
         }
         return bad;
@@ -34858,6 +34858,50 @@ async function webkitOffice(browser) {
       '1601. The first sentence tells the injury the headline names ' + JSON.stringify(injury));
     check(!errors.length && !b.errors.length, 'No errors printing the title and the injury ' + [...errors, ...b.errors].join());
     await b.ctx.close();
+  }
+  // 1620. Every matchup and every face says how far the week moves the pair's heat, the same number the match sheet works out
+  // to. Champion still hides the forecast (I492).
+  for (const level of ['standard', 'hard']) {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await scratchRun(page, { seed: 3, level });
+    await playAheadTo(page, 'Week 9 ', '#confirm-owner');
+    await page.click('#confirm-owner');
+    await buildLoop(page);
+    if (await page.$('#hide-matchup-warnings[aria-pressed="true"]')) await page.click('#hide-matchup-warnings');
+    const rows = await matchReadings(page), issues = [];
+    const by = text => / (▲|▼|±)\s?(\d+\.\d\d)$/.exec(text)?.slice(1).join('') ?? null;
+    if (level === 'hard') {
+      if (rows.some(r => /[▲▼±]/.test(r.tileHeat + r.heat) || /up \d|down \d|no change/.test(r.label))) issues.push('a forecast on Champion');
+    } else {
+      for (const r of rows) {
+        const said = by(r.heat)?.replace('▲', 'up ').replace('▼', 'down ').replace('±0.00', 'no change');
+        if (!said || by(r.tileHeat) !== by(r.heat) || !r.label.includes(said)) issues.push([r.id, r.tileHeat, r.heat, r.label]);
+      }
+      const picks = [rows.find(r => r.reason.includes('Feud in week')), rows.find(r => r.reason.includes('A new pairing')), rows.at(-1)];
+      for (const r of picks.filter(Boolean)) {
+        await bookMatch(page, '#' + r.id);
+        if (await page.$('#step-winner .step-opt')) await page.click('#step-winner .step-opt');
+        if (await page.$('#finish-clean')) await page.click('#finish-clean');
+        const [, now, after] = /heat ([\d.]+) → ([\d.]+)/.exec(await page.textContent('#bout-forecast')) ?? [];
+        const moved = Number(after) - Number(now), want = `${Math.abs(moved) < 0.005 ? '±' : moved > 0 ? '▲' : '▼'}${Math.abs(moved).toFixed(2)}`;
+        if (by(r.tileHeat) !== want) issues.push(['match sheet', r.tileHeat, now, after]);
+        await page.click('#change-feud');
+        await openList(page);
+      }
+      for (const theme of ['light', 'dark']) {
+        await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
+        const low = await lowContrast(page, '.mu-tile .heat-by, .mu-heat .heat-by');
+        if (low.length) issues.push([theme, low]);
+      }
+      for (const width of [320, 390, 1280]) {
+        await page.setViewportSize({ width, height: 900 });
+        const over = await page.$$eval('.mu-numbers, .mu-numbers > span', els => els.filter(el => el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== 'inline').length);
+        if (over || await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)) issues.push(['fit', width, over]);
+      }
+    }
+    check(rows.length >= 20 && !issues.length && !errors.length, `1620. ${level}: every matchup says how far the week moves its heat (${JSON.stringify({ rows: rows.length, some: rows.slice(0, 3).map(r => r.tileHeat), issues: issues.slice(0, 4), errors })})`);
+    await ctx.close();
   }
   await browser.close();
   server.close();

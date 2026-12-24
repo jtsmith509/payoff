@@ -156,6 +156,7 @@ import { audienceComparison, firstCause, restingCauses, recapNotes, stationTerms
 import { signedFixed } from './signed';
 import { compareHouses } from './card-advice';
 import { plainName } from './plain-name';
+import { heatChange } from './pair-heat';
 import { faceLine, faceProgress, markPct, knownTier } from './face-goal';
 import { airNews, chooseEdition, readEditions, mentions, newsBout, newsLine, onBill, type Editions, loopLead, majorNews, samePair, sameResult, repeatSpan, turnNews } from './courier';
 import { feudEndLine, ownerCalls, priceCallText, rosterCallText, soldCommon, soldTake, splitDecisions, thinTake } from './results-copy';
@@ -755,7 +756,7 @@ function heatLine(hf: HeatForecast | null): string | null {
   if (!hf) return null;
   if (blind()) return hf.ends ? 'ends the feud' : hf.after > hf.now + 0.005 ? 'the feud should build' : hf.after < hf.now - 0.005 ? 'the feud may cool' : null;
   if (hf.ends) return `heat ${hf.now.toFixed(2)} → ${hf.after.toFixed(2)} · ends the feud`;
-  const arrow = hf.after > hf.now + 0.005 ? '▲' : hf.after < hf.now - 0.005 ? '▼' : '–';
+  const { good } = heatChange(hf.now, hf.after), arrow = good === null ? '–' : good ? '▲' : '▼';
   return `heat ${hf.now.toFixed(2)} → ${hf.after.toFixed(2)} ${arrow}${hf.stale ? ' (stale)' : ''}`;
 }
 /** Plain-language advice on a bout's length against the booker's recommendation (D126 F4), or null when it's fine. */
@@ -13170,42 +13171,44 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       return forecasts.get(slot) ?? null;
     };
     /**
-     * The active pair's heat after the week if this bout ends the feud or not: one set of bookings (the other card's
-     * bouts for the pair, this one at its forecast, and any promo they have), so the forecast and both calls agree (I126).
+     * What else the week holds for a pair: its bouts on the other card, and any promo one cuts on the other (I126). The
+     * match sheet and the lists both add this bout to it, so a pairing reads the same before and after it's booked (I492).
      */
-    const pairHeat = (blowoff: boolean, finish?: FinishType): HeatForecast | null => {
-      const x = activeForecast(), s = b.slots[b.active];
-      if (!x || !s?.wrestlers) return null;
+    const restOfWeek = () => {
       const otherWhich = which === 'loop' ? 'big' : 'loop';
-      const key = pairKeyOf(s.wrestlers[0], s.wrestlers[1]);
-      const others: WeekBooking[] = [];
       const ob = builds[otherWhich];
       const otherBase = otherWhich === 'big' ? (latest().big ? baseCardOf(d, 'big') : null) : baseCardOf(d, 'loop');
-      let otherSegments: readonly SegmentBooking[];
-      if (ob && otherBase) {
+      const other = ob && otherBase ? null : otherWhich === 'big' ? latest().big : latest().loop;
+      // Under the promo rules the owner's promo rows are the promos (their places wait for the rebuilt card's bouts); a week
+      // with no Saturday card has none there.
+      const rows = (w: 'loop' | 'big') => (w === 'loop' || latest().big ? draftsOf(w).flatMap((p) => toSegment(p) ?? []) : []);
+      const mine = game?.world.promos ? rows(which) : null;
+      const others = game?.world.promos ? rows(otherWhich) : ob && otherBase ? keptSegments(otherBase.segments, ob.slots) : other?.segments ?? [];
+      return (pair: readonly [string, string]) => {
+        const key = pairKeyOf(...pair), bouts: WeekBooking[] = [];
         // The other card is being built: read its builder, not the booker's proposal.
-        ob.slots.forEach((x, k) => {
+        if (ob && otherBase) ob.slots.forEach((x, k) => {
           if (!x?.wrestlers || pairKeyOf(x.wrestlers[0], x.wrestlers[1]) !== key) return;
           const shares = builtShares(otherBase, k, ob.slots.length);
           const mins = validMin(x.minutes) ? x.minutes! : (forecastBout(d, otherBase.kind, x.wrestlers, k, ob.slots.length, 20, shares, x)?.recommended ?? 15);
           const g = forecastBout(d, otherBase.kind, x.wrestlers, k, ob.slots.length, mins, shares, x);
-          if (g) others.push({ card: otherWhich, stars: g.stars.mid, finish: x.finish ?? 'clean', blowoff: x.blowoff === true });
+          if (g) bouts.push({ card: otherWhich, stars: g.stars.mid, finish: x.finish ?? 'clean', blowoff: x.blowoff === true });
         });
-        otherSegments = keptSegments(otherBase.segments, ob.slots);
-      } else {
-        const other = otherWhich === 'big' ? latest().big : latest().loop;
-        other?.matches.forEach((m, i) => {
+        else other?.matches.forEach((m, i) => {
           if (pairKeyOf(m.wrestlers[0], m.wrestlers[1]) !== key) return;
           const g = forecastBout(d, other.kind, m.wrestlers, other.matches.length - 1 - i, other.matches.length, m.minutes, other.allocation?.[i], m);
-          if (g) others.push({ card: otherWhich, stars: g.stars.mid, finish: m.finish, blowoff: m.blowoff === true });
+          if (g) bouts.push({ card: otherWhich, stars: g.stars.mid, finish: m.finish, blowoff: m.blowoff === true });
         });
-        otherSegments = other?.segments ?? [];
-      }
-      // Under the promo rules the owner's promo rows are the promos (their places wait for the rebuilt card's bouts); a week
-      // with no Saturday card has none there.
-      const segsOf = (w: 'loop' | 'big', kept: readonly SegmentBooking[]) => (game?.world.promos && (w === 'loop' || latest().big) ? draftsOf(w).flatMap((p) => toSegment(p) ?? []) : kept);
-      const promo = pairPromoOf([{ matches: [], segments: segsOf(which, keptSegments(base.segments, b.slots)) }, { matches: [], segments: segsOf(otherWhich, otherSegments) }], s.wrestlers[0], s.wrestlers[1]);
-      return heatAfter(d, s.wrestlers, [...others, { card: which, stars: x.f.stars.mid, finish: finish ?? s.finish ?? 'clean', blowoff }], promo);
+        const slots = b.slots.map((x, k) => (k === b.active ? { ...x, wrestlers: pair } : x));
+        return { bouts, promo: pairPromoOf([{ matches: [], segments: mine ?? keptSegments(base.segments, slots) }, { matches: [], segments: others }], ...pair) };
+      };
+    };
+    /** The active pair's heat after the week if this bout ends the feud or not, so the forecast and both calls agree. */
+    const pairHeat = (blowoff: boolean, finish?: FinishType): HeatForecast | null => {
+      const x = activeForecast(), s = b.slots[b.active];
+      if (!x || !s?.wrestlers) return null;
+      const { bouts, promo } = restOfWeek()(s.wrestlers);
+      return heatAfter(d, s.wrestlers, [...bouts, { card: which, stars: x.f.stars.mid, finish: finish ?? s.finish ?? 'clean', blowoff }], promo);
     };
     // Only warnings known from the pairing itself. The booker's view already accounts for turns, champions and time.
     const sideOf = new Map(roster.map((r) => [r.id, r.alignment] as const));
@@ -13237,8 +13240,12 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         return f ? { f, minutes } : null;
       };
     };
-    /** The pair's heat after the week if they meet on this card only, with a clean finish. */
-    const cleanHeat = (pair: readonly [string, string], f: BoutForecast) => heatAfter(d, pair, [{ card: which, stars: f.stars.mid, finish: 'clean', blowoff: false }], null);
+    /** The pair's heat after the week with a clean finish here, for the lists. */
+    let rest: ReturnType<typeof restOfWeek> | undefined;
+    const cleanHeat = (pair: readonly [string, string], f: BoutForecast) => {
+      const { bouts, promo } = (rest ??= restOfWeek())(pair);
+      return heatAfter(d, pair, [...bouts, { card: which, stars: f.stars.mid, finish: 'clean', blowoff: false }], promo);
+    };
     const boutSteps = () => {
       const s = live(), pair = s.wrestlers!, lockWhy = whyNot();
       const { advice, planned, ideas } = ideasOf(pair);

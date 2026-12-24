@@ -6596,6 +6596,14 @@ A station review with no counting shows is an early look. In the deciding week t
 - Watch again uses the same plan while the results are open. It gives focus back to its button, without running the week or handing over the results again. Motion off and leaving the page keep their existing behavior. Highlights stays open.
 - *Checks.* show-play and show-after cover a minute on pause, remaining time at 2×, the bells, navigation and a title change on the undercard. Browser checks 1360–1362 cover focus, keys, taps, screen sizes, the three choices, replay and the stored bytes. On a sideways phone with a two-row control bar the falls slip uses tighter line spacing. Check 772 covers a wrapped heading and result as well as the booker’s note.
 
+**I492 (2026-12-24). Heat as a number in the lists of matches (Version 359, backlog 171).** Page only. The owner, on the list of matches: "this screen needs to show the numerical delta on Heat so the user can know if its worth exploring without clicking on it." No engine, save or balance change.
+- Every match tile and every face on Pick wrestlers shows the week's change beside the heat letter: `Heat F- ▲ 0.09`. Green rises and red falls. A change that rounds to nothing reads `±0.00`.
+- It's the figure the match sheet shows. Both now read what else the week holds for the two (`restOfWeek` in `main.ts`): their bouts on the other card and any promo. Before, a running feud could show one figure in the list and another once booked.
+- The arrow comes from the two printed figures, so it can't point up between two numbers that read the same.
+- Champion still hides every heat forecast, so nothing shows there.
+- On a face, heat has its own row under the picture. It used to share a corner with the warning flag and covered it at 1280 px.
+- *Checks:* browser check 1620 opens both lists at Veteran and Champion. Checks 1210 and 1220 now look for heat in its new place. `pair-heat.test.ts` has the rounding and the arrow.
+
 **I490 (2026-12-24). Your main event stays yours, and the headline gets its match (Version 357, Q116).** Page only. The two serious problems from the test of the next release. No engine, save or booking changes.
 
 - A main event changed on the call now goes with the player into *Book every bout myself*, with its pair, winner, finish and length. The list folds to say it's booked. The booker's own pick, left alone, still leaves the slot open, so nobody inherits a match they didn't choose. A call that no longer fits this week's card is left behind, by the same rule the call itself uses.
