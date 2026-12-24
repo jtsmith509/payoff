@@ -661,6 +661,40 @@ Most of this was read through search results, because the sites themselves are b
 
 **And take away:** "Booked" on every row (mark who *isn't*), the pay trade under each name outside the Contracts view, and a Release button on every row (it belongs with the wrestler it's about).
 
+### 203. The circuit as a map you can walk (raised 2026-12-24)
+
+**Status:** the owner: "I'd like some more interconnectivity amongst the venues in the circuit. At the very least, I want to be able to use arrows or buttons to scroll through the other cities without having to go back to the main screen. Also, it might be fun to have a map of the Tidewater Circuit, instead of a table." A sketch comes first, then the owner's yes.
+
+**What's wrong today:** the Circuit tab is a list of five links on an empty page. Each hall's page goes back to the list and nowhere else, so looking at all five takes ten presses. On the list, every town says "no shows yet" in week one, and the hall paintings aren't there at all.
+
+**What there is to use:** the painted map from the air is finished ([`design/illustrated-route`](../design/illustrated-route/README.md)): the five halls, the road between them, places for each town's name, night and taste, and marks for *Tonight* and *Played*. It was made for the introduction (150), which can share it.
+
+**To draw:**
+
+- **The map is the page.** Press a hall to go in. Each label has the town, its night, what it loves, and how its houses have been: empty in week one, "Sold out" or "Half full" after that.
+- **Every hall has a way on.** *‹ Port Quinlan* and *Fairview ›* on each hall's page, in the order the road runs, with the arrow keys and a swipe doing the same. From Friday's hall it goes round to Monday's.
+- **A small strip of the five halls** at the top of each page, so any town is one press from any other.
+- Port Adair joins the map in Television Bids. The studio (204) has its own place on it.
+- On Champion the tastes stay hidden, as they are now.
+
+### 204. The television studio (raised 2026-12-24)
+
+**Status:** the owner: "We also need an entry in the circuit page for the TV studio, with art, images, artifacts, sounds, etc. The filming aspect is completely ignored in the game." It takes in the open parts of 82 (a painted view of the televised hour, with its cameras) and 80 (the commentator as somebody). A sketch comes first with 203's, then the owner's yes.
+
+**What's wrong today:** a broadcast is a choice at a desk and a letter from the station. The only picture is a couple at home watching a set. Nobody sees a camera, the lights, the man in the booth, or a wrestler finding out the red light is on.
+
+**To draw:**
+
+- **A place on the map:** the station's building, with its mast, joined to the road once a station carries you.
+- **The studio's own page,** like a hall's: the floor painted with the cameras, the lights and the interview corner; who works there; your record on the air; the next broadcast.
+- **Things to look at,** which fill up over a career: the run sheet for the last hour, the cue cards, the sponsor's product, a photograph of the first broadcast.
+- **The hour itself, seen from the booth:** what goes out on the two cameras, with the commentator's line, on the night of a broadcast. It should tell you something you can use: who the camera likes.
+- **Sound:** the floor manager's count, the hum of the lights, a station jingle.
+
+**To settle with the owner:** in the game now, the station sends its cameras to a hall and carries part of that night's card. In 1952 many stations put wrestling on from their own studio, with a ring and a few dozen people on folding chairs. Either works on the page. A studio with its own ring would also be a sixth night of work, and that changes the money.
+
+Shows went out live then, so the page's words stay live: no tape (`era-words.test.ts` holds this).
+
 ## Long term
 
 Bigger directions for later: other eras and territories (the 1960s, Japan, the prequel), new systems still at the idea or design stage, expansions, and work the owner has parked or deferred. An item moves to Short term when the owner picks it up.
