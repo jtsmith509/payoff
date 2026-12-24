@@ -262,7 +262,9 @@ The owner's playtest: "it is clear that we need a lot of help writing. Our stori
 
 ### 130. A results page you can act on (raised 2026-12-23)
 
-**Status:** approved by the owner on 2026-12-24 and queued as [Q107](queue/Q107-why-it-went-that-way.md), which saves why each result happened, and [Q108](queue/Q108-the-paper-in-pictures.md), which builds the page. They approved the second sketch: [page 3 of A week in pictures](../design/week-in-pictures/week-in-pictures.html) ([still](../design/week-in-pictures/paper.webp)). See [the design](superpowers/specs/2026-12-24-week-in-pictures-design.md).
+**Status:** approved on 2026-12-24. [Q107](queue/Q107-why-it-went-that-way.md) (Version 348, I481) keeps the reasons with each result. [Q108](queue/Q108-the-paper-in-pictures.md) (Version 349, I482) puts the played finish, gains and losses, photo results, houses and changes in Star Power in the Courier.
+
+**Open:** None. The release owner has the twelve comparisons and the six special editions for review.
 
 The owner, on the page after a week is run: "This page, especially its layout, and especially its art placement, need review. It also needs to be more practical, about what worked, what didn't, and why, so its actionable." On 2026-12-24, on the Courier after week 1: "Same thing with this page. No graphics, no visuals, nothing to engage the player."
 
