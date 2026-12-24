@@ -29,8 +29,9 @@ The owner sent one on 2026-12-24 and chose it as **the sound for the whole set**
 |---|---|---|---|
 | 1 | 1:16 | 75 beats a minute, B flat, a horn then the piano | 1 |
 | 2 | 2:29 | 65 beats a minute, F minor, exactly as loud as the first, darker, and the lead sits further back. The bass drops out for about ten seconds at two minutes, then the band comes back and it rings to a close | 5 |
+| 3 | 2:27 | 89 beats a minute, B flat, an easy walk, very even. Sounds closest to tune 2. It stops for half a second near the end, then one last chord | 3 |
 
-Two of twelve, 3 minutes 45 seconds of music. Neither is in the repository. That waits for the license terms.
+Three of twelve, a little over six minutes of music. None is in the repository. That waits for the license terms. All three are recorded hot enough to clip, tune 3 the most, so a WAV or a quieter export is worth having if the generator offers one.
 
 ## Paste this
 
@@ -44,7 +45,7 @@ Instrumental only. Early 1950s small-group jazz, after hours in a small wooden r
 |---|---|
 | 1 | Slow blues with a lazy swing, 76 BPM, B flat major, muted trumpet far back in the room. *(The one the owner sent.)* |
 | 2 | Slow ballad, 64 BPM, D flat major, piano leads, a few notes at a time. |
-| 3 | Easy walking blues, 92 BPM, G major, soft vibraphone leads. |
+| 3 | Easy walking blues, 92 BPM, G major, soft vibraphone leads. *(The third one sent is closest to this.)* |
 | 4 | Slow waltz in three, 84 BPM, C major, piano leads, no horn. |
 | 5 | Minor blues, 70 BPM, C minor, muted trumpet, a little lonely. *(The second one sent is closest to this.)* |
 | 6 | Light easy swing, 104 BPM, E flat major, clarinet in its low register, very soft. |

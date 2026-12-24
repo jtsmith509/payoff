@@ -414,7 +414,7 @@ The belt had about 8 reigns in two years, close to a new champion every three mo
 
 ### 143. Music (raised 2026-12-23)
 
-**Status:** the owner wants "enough music so it's not noticeably repetitive" (2026-12-24, D240). [The brief](MUSIC-BRIEF.md) now plans twelve tunes by one small band, about 40 minutes before a repeat. Two arrived on 2026-12-24. The first is the sound for the whole set. The player is queued as [Q114](queue/Q114-the-office-music.md) (Version 354). **With the owner:** the other ten, and the generator's license terms.
+**Status:** the owner wants "enough music so it's not noticeably repetitive" (2026-12-24, D240). [The brief](MUSIC-BRIEF.md) now plans twelve tunes by one small band, about 40 minutes before a repeat. Three arrived on 2026-12-24. The first is the sound for the whole set. The player is queued as [Q114](queue/Q114-the-office-music.md) (Version 354). **With the owner:** the other nine, and the generator's license terms.
 
 **What the owner asked for:** "high quality but synthetic era appropriate music. I'm thinking just instrumentals, maybe slow jazz or big band, something that repeats simply so we're not having to make massive amounts of music."
 
