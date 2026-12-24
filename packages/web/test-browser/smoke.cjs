@@ -4754,7 +4754,7 @@ async function webkitOffice(browser) {
     await page.setInputFiles('#import-file', file);
     await page.waitForSelector('#load-notice');
     const notice = await page.textContent('#load-notice');
-    check(change && backAtCards && rows.some((t) => /Week 40, 1952 · At the Office.*Before Saturday/.test(t)) && rows.some((t) => /Week 40, 1952 · (Office done|Cards approved|Changing the booker's cards|Booking the loop · \d+ bouts? locked).*Autosave/.test(t)) && /Imported “Before Saturday”/.test(notice) && errors.length === 0,
+    check(change && backAtCards && rows.some((t) => /Before Saturday.*Week 40, 1952 · At the Office/.test(t)) && rows.some((t) => /Autosave.*Week 40, 1952 · (Office done|Cards approved|Changing the booker's cards|Booking the loop · \d+ bouts? locked)/.test(t)) && /Imported “Before Saturday”/.test(notice) && errors.length === 0,
       `Change the cards sits beside Run anyway; saves show their stage; a save's name comes back with its import (${notice.trim()} | ${rows.find((t) => /Autosave/.test(t)) ?? ''})`);
     await ctx.close();
   }
@@ -19790,7 +19790,7 @@ async function webkitOffice(browser) {
     const moved = await page.evaluate((k) => ({ story: localStorage.getItem(k), last: localStorage.getItem('payoff-last'), keys: Object.keys(localStorage).filter((x) => x.startsWith('payoff-promo-')) }), STORY);
     await page.click('#load-game');
     await page.waitForSelector('#slot-list');
-    const listed = await page.evaluate(() => ({ heads: [...document.querySelectorAll('#slot-list .load-group h3')].map((h) => h.textContent), rows: [...document.querySelectorAll('#slot-list .save-row .save-top b')].map((b) => b.textContent) }));
+    const listed = await page.evaluate(() => ({ heads: [...document.querySelectorAll('#slot-list .load-group h3')].map((h) => h.textContent), rows: [...document.querySelectorAll('#slot-list .save-row .save-top b')].map((b) => b.textContent), line: document.querySelector('#slot-list .save-row .save-week')?.textContent }));
     await page.click('#load-back');
     await continueRun(page);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -19799,7 +19799,7 @@ async function webkitOffice(browser) {
     const sandboxId = moved.keys[0];
     const sandboxRaw = await page.evaluate((k) => localStorage.getItem(k), sandboxId);
     const sandboxSave = JSON.parse(nodeUnpack(sandboxRaw.slice(sandboxRaw.indexOf('\n') + 1)));
-    check(moved.story === null && moved.keys.length === 1 && moved.last === sandboxId && listed.heads[0] === 'Promotions' && listed.rows[0] === 'Port Quinlan Wrestling · 1952 · Week 1'
+    check(moved.story === null && moved.keys.length === 1 && moved.last === sandboxId && listed.heads[0] === 'Promotions' && listed.rows[0] === 'Port Quinlan Wrestling' && /^Sandbox · Week 1, 1952 · /.test(listed.line)
       && /Heavyweight Championship/.test(vacant) && /Vacant/.test(vacant) && sandboxSave.scenario.id === 'sandbox-year' && !sandboxSave.promo && errors.length === 0,
       `a sandbox autosave moves beside the promotions, is listed there, and Continue plays it on its own rules with its belt vacant (${JSON.stringify({ moved: { story: moved.story === null, keys: moved.keys.length, last: moved.last === sandboxId }, listed, vacant: vacant.replace(/\s+/g, ' ').slice(0, 80), errors })})`);
     // 1b. The sandbox loaded from its backup (the final fix wave, F9) plays on under its own promotion key: the story's key
@@ -19857,7 +19857,7 @@ async function webkitOffice(browser) {
     await continueRun(page);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const resumed = (await saved(page)).promo.id;
-    check(both.head === 'Promotions' && both.ids.length === 3 && both.ids.includes(`promo-${idA}`) && both.ids.includes(`promo-${idB}`) && /Port Quinlan Wrestling · 1952 · Week 1/.test(both.text) && /begun [A-Z][a-z]{2} \d/.test(both.text) && /Begun/.test(pickedBegun)
+    check(both.head === 'Promotions' && both.ids.length === 3 && both.ids.includes(`promo-${idA}`) && both.ids.includes(`promo-${idB}`) && /Port Quinlan Wrestling \S.*?Week 1, 1952/.test(both.text) && /begun [A-Z][a-z]{2} \d/.test(both.text) && /Begun/.test(pickedBegun)
       && nowA === idA && resumed === idA && idA !== idB && errors.length === 0,
       `Load Game lists each promotion with when it was begun, loading one makes it the last played, and Continue opens it after a reload (${JSON.stringify({ ids: both.ids.length, nowA: nowA === idA, resumed: resumed === idA, errors })})`);
     // 4. A second tab on the same promotion: the tab left behind gets the other-tab refusal, and the newer week stands.
@@ -31445,7 +31445,7 @@ async function webkitOffice(browser) {
     const savedFits = await fits();
     await page.click('#to-menu');
     await page.click('#load-game');
-    const first = await page.locator('#pick-auto > :first-child').textContent();
+    const first = await page.textContent('#pick-auto');
     const actions = await page.evaluate(() => document.querySelector('#export-auto')?.parentElement?.querySelector('#import-file') != null);
     const loadFits = await fits();
     check(/Week 41 saved · at the Office/.test(bar) && /Wrestling.*Road to December.*Week 41.*At the Office/i.test(first)
@@ -35455,6 +35455,109 @@ async function webkitOffice(browser) {
       await ctx.close();
     }
     check(!issues.length, `1695. Champion and a week played ahead make no comparison (${JSON.stringify(issues)})`);
+  }
+  // 1720. Load Game picks several saves at once (BACKLOG 179, I503): a tick beside each row and over each group, a bar once
+  // something is ticked, one file that Import reads back, and one Delete that lists what goes and leaves the game being played.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await scratchRun(page, { seed: 4 });
+    await page.evaluate(() => {
+      const k = Object.keys(localStorage).find((x) => x.startsWith('payoff-promo-')), v = localStorage.getItem(k), nl = v.indexOf('\n'), meta = JSON.parse(v.slice(0, nl));
+      for (let i = 1; i < 4; i++) localStorage.setItem('payoff-promo-copy' + i, JSON.stringify({ ...meta, id: 'copy' + i, savedAt: Date.now() - i * 86400000 }) + v.slice(nl));
+      const s = JSON.parse(window.__payoffUnpack(v.slice(nl + 1)));
+      delete s.promo; s.run = { ...s.run, id: 'ab'.repeat(16) };
+      const put = (id, kind, name, text, ago, extra) => localStorage.setItem('payoff-save-' + id, JSON.stringify({ id, kind, name, savedAt: Date.now() - ago * 86400000, ...extra }) + '\n' + text);
+      put('slot-o1', 'slot', 'Before the Classic', JSON.stringify(s), 2);
+      put('backup-o3', 'backup', 'Backup', JSON.stringify(s), 4, { promo: 'copy1' });
+      put('slot-bad', 'slot', 'Broken one', '{"world":{"we', 9);
+    });
+    await page.reload();
+    await page.click('#load-game');
+    await page.waitForSelector('#slot-list');
+    const open = (await page.$$eval('#slot-list .save-row', (els) => els.map((e) => e.id.replace(/^slot-/, '')))).find((id) => id.startsWith('promo-') && !id.startsWith('promo-copy'));
+    const words = await page.$$eval('#slot-list .save-pick', (els) => els.map((e) => e.textContent.replace(/\s+/g, ' ')));
+    const box = (id) => page.$eval(id, (b) => (b.indeterminate ? 'some' : b.checked ? 'all' : 'none'));
+    const count = () => page.$eval('#bulk-count', (p) => p.textContent).catch(() => null);
+    const start = { bar: !!(await page.$('#load-bar')), twice: words.filter((w) => (w.match(/Port Quinlan Wrestling|Week 1, 1952/g) ?? []).length > 2), damaged: words.find((w) => /Broken one/.test(w)) };
+    // Ticking doesn't open the row, opening it doesn't tick, and the heading's tick covers what's under it.
+    const shown = await page.getAttribute('[id^="pick-"][aria-current]', 'id');
+    await page.click('#tick-promo-copy1');
+    const one = { count: await count(), shown: await page.getAttribute('[id^="pick-"][aria-current]', 'id') === shown, group: await box('#tick-all-promotions'), focus: await page.evaluate(() => document.activeElement?.id) };
+    await page.click('#pick-promo-copy2');
+    const opened = { count: await count(), shown: await page.getAttribute('[id^="pick-"][aria-current]', 'id') };
+    await page.click('#tick-all-promotions');
+    await page.focus('#tick-slot-bad');
+    await page.keyboard.press('Space');
+    await page.click('#tick-slot-o1');
+    const all = { count: await count(), group: await box('#tick-all-promotions'), others: await box('#tick-all-others') };
+    check(!start.bar && !start.twice.length && /^Broken one[^·]*Damaged$/.test(start.damaged) && one.count === '1 save picked' && one.shown && one.group === 'some' && one.focus === 'tick-promo-copy1' &&
+      opened.count === '1 save picked' && opened.shown === 'pick-promo-copy2' && all.count === '6 saves picked' && all.group === 'all' && all.others === 'some' && !errors.length,
+      `1720. Saves are ticked one by one or by the group, apart from opening them (${JSON.stringify({ start, one, opened, all, errors })})`);
+    // One file of the six; Delete asks, lists the five that go, says who stays and that a backup goes too.
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#bulk-export')]);
+    const file = await dl.path(), many = JSON.parse(fs.readFileSync(file, 'utf8'));
+    await page.click('#bulk-delete');
+    const ask = await page.evaluate(() => ({ q: document.getElementById('bulk-ask')?.textContent, n: document.querySelectorAll('#bulk-list li').length, stays: document.getElementById('bulk-stays')?.textContent, focus: document.activeElement?.id, first: document.getElementById('bulk-export-first')?.textContent }));
+    await page.keyboard.press('Escape');
+    const kept = { count: await count(), rows: (await page.$$('#slot-list .save-row')).length };
+    await page.click('#bulk-delete');
+    await page.click('#bulk-delete-yes');
+    const after = { rows: await page.$$eval('#slot-list .save-row', (els) => els.map((e) => e.id.replace(/^slot-/, ''))), notice: await page.textContent('#load-notice'), bar: !!(await page.$('#load-bar')) };
+    check(/^payoff-6-saves-\d{4}-\d\d-\d\d\.json$/.test(dl.suggestedFilename()) && many.saves.length === 6 && many.saves.filter((s) => s.save).length === 5 && many.saves.find((s) => s.name === 'Broken one').text === '{"world":{"we' &&
+      ask.q === 'Delete 5 saves? They can\'t be brought back. One backup goes too.' && ask.n === 5 && /^Port Quinlan Wrestling stays: it's the game you're playing\.$/.test(ask.stays) && ask.focus === 'bulk-keep' && ask.first === 'Export them first' &&
+      kept.count === '6 saves picked' && kept.rows === 7 && after.rows.join() === open && after.notice === 'Deleted 5 saves.' && !after.bar && !errors.length,
+      `Export puts them in one file; Delete lists them, keeps the game being played, and takes the rest (${JSON.stringify({ name: dl.suggestedFilename(), ask, kept, after, open, errors })})`);
+    // The file brings back all but the damaged one, by name, and what came back loads.
+    await page.setInputFiles('#import-file', file);
+    await page.waitForFunction(() => /^Imported/.test(document.getElementById('load-notice')?.textContent ?? ''), null, { timeout: 30000 });
+    const back = { notice: await page.textContent('#load-notice'), names: await page.$$eval('#slot-list .save-row[id^="slot-slot-"] .save-top b', (els) => els.map((e) => e.textContent).sort()) };
+    const id = await pickSave(page, /Before the Classic/);
+    await page.click(`#load-${id}`);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const loaded = (await saved(page)).run.id;
+    check(back.notice === 'Imported 5 of 6 saves. “Broken one” can\'t be imported: it\'s damaged.' && back.names.length === 5 && back.names[0] === 'Before the Classic' && back.names.slice(1).every((n) => n === 'Port Quinlan Wrestling · Week 1, 1952') &&
+      loaded === 'ab'.repeat(16) && !errors.length, `Import reads the file back and says what didn't come in (${JSON.stringify({ back, loaded, errors })})`);
+    await ctx.close();
+  }
+  // 1721. The same on a phone (I503): a 44 px tick, the open save folded away while you tick, nothing moving under the
+  // finger, the bar and its question inside the window at the largest text, and the autosave never deleted.
+  {
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
+    await newRun(page, 3);
+    await page.evaluate(() => {
+      const text = localStorage.getItem('payoff-road-to-december');
+      for (let i = 0; i < 7; i++) localStorage.setItem('payoff-save-slot-m' + i, JSON.stringify({ id: 'slot-m' + i, kind: 'slot', name: 'Save number ' + (i + 1), savedAt: Date.now() - (i + 1) * 3600000 }) + '\n' + text);
+    });
+    const issues = [];
+    for (const [width, height, size] of [[390, 844, 'standard'], [320, 568, 'largest']]) {
+      await page.setViewportSize({ width, height });
+      await page.reload();
+      await page.click('#load-game');
+      await page.waitForSelector('#slot-list');
+      await page.evaluate((s) => { document.documentElement.dataset.text = s; }, size);
+      const poster = await page.$eval('#save-poster', (e) => e.getBoundingClientRect().height);
+      const small = await page.$$eval('.save-tick', (els) => els.map((e) => e.getBoundingClientRect()).filter((r) => r.width < 44 || r.height < 43.5).length);
+      if (small || poster < 200) issues.push([width, 'start', { small, poster }]);
+      await page.$eval('#tick-slot-m2', (e) => e.scrollIntoView({ block: 'center' }));
+      const before = await page.$eval('#tick-slot-m2', (e) => e.getBoundingClientRect().top);
+      await page.click('#tick-slot-m2');
+      const now = await page.evaluate(() => ({ top: document.getElementById('tick-slot-m2').getBoundingClientRect().top, y: window.scrollY, poster: document.getElementById('save-poster').getBoundingClientRect().height }));
+      if (now.poster || (now.y > 0 && Math.abs(now.top - before) > 2)) issues.push([width, 'moved', { before, now }]);
+      await page.click('#tick-auto');
+      await page.click('#bulk-delete');
+      const ask = await page.evaluate(() => { const r = document.getElementById('load-bar').getBoundingClientRect(); return { top: r.top, bottom: r.bottom, wide: document.documentElement.scrollWidth, h: window.innerHeight, q: document.getElementById('bulk-ask').textContent, stays: document.getElementById('bulk-stays').textContent }; });
+      if (ask.top < 0 || ask.bottom > ask.h + 1 || ask.wide > width || ask.q !== 'Delete 1 save? It can\'t be brought back.' || ask.stays !== 'The autosave stays.') issues.push([width, 'asked', ask]);
+      await page.click('#bulk-keep');
+      await page.click('#pick-slot-m1');
+      if (!(await page.$eval('#save-poster', (e) => e.getBoundingClientRect().height > 200))) issues.push([width, 'a pressed row stays folded']);
+      await page.click('#tick-slot-m2');
+      if (!await page.isDisabled('#bulk-delete') || !/autosave can't be deleted/.test(await page.textContent('#bulk-stays'))) issues.push([width, 'only the autosave']);
+      await page.click('#bulk-clear');
+      if (await page.$('#load-bar')) issues.push([width, 'clear']);
+    }
+    check(!issues.length && !errors.length, `1721. On a phone saves are ticked without the page moving, and the bar fits (${JSON.stringify({ issues, errors })})`);
+    await ctx.close();
   }
   await browser.close();
   server.close();

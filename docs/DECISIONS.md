@@ -6604,6 +6604,15 @@ A station review with no counting shows is an early look. In the deciding week t
 - Watch again uses the same plan while the results are open. It gives focus back to its button, without running the week or handing over the results again. Motion off and leaving the page keep their existing behavior. Highlights stays open.
 - *Checks.* show-play and show-after cover a minute on pause, remaining time at 2×, the bells, navigation and a title change on the undercard. Browser checks 1360–1362 cover focus, keys, taps, screen sizes, the three choices, replay and the stored bytes. On a sideways phone with a two-row control bar the falls slip uses tighter line spacing. Check 772 covers a wrapped heading and result as well as the booker’s note.
 
+**I503 (2026-12-24). Several saves at once (Version 370, backlog 179).** Page only. The owner: "We need checkboxes for bulk export and deletion."
+
+- **A tick stands beside each save, not on it.** Pressing the row still opens the save. A heading over two saves or more ticks everything under it. With nothing ticked there is no bar.
+- **Export writes one file** (`save-bundle.ts`: `payoff-3-saves-2026-12-24.json`), and *Import save…* reads it back, each save checked on its own, then says how many came in and names what didn't. A damaged save goes into the file as the text it is. One save ticked exports as its own ordinary file.
+- **Delete asks once,** lists what goes and offers *Export them first*. The autosave can't be deleted, as before. The promotion last played stays too, and is named; its own *Delete…* still works. A promotion's backups were always deleted with it and nothing said so. Both questions now count them.
+- **A row says things once.** A promotion's name and week stood on it twice. Now it's the name, then the week and where it was left, and the heading above names the game. The autosave goes by its game's name. A damaged save claims nothing but its name.
+- **On a phone** the open save folds away while you tick, so the list stays whole, and the page doesn't move under the finger. Pressing a row opens it again.
+- **Checks:** `save-bundle.test.ts`, `load-list.test.ts`; browser checks 1720 (ticks, one file, Delete, Import) and 1721 (a phone, and the largest text). Four older checks read the rows' new words.
+
 **I502 (2026-12-24). Smaller things from the owner's testing (Version 369, backlog 198).** Engine 0.78.0, for the second of them.
 
 - **A contract memo says what it is about.** *Contract up this week* had no body. It now gives the pay and points today, the ask, and what happens without a new deal, with the title if there is one.

@@ -546,17 +546,33 @@ details.more-details > p { margin: 2px 0; }
 .load-head { justify-content: space-between; align-items: center; }
 .save-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
 .save-list > li { min-width: 0; }
-.load-group h3 { margin: 14px 0 4px; font-family: var(--display); font-weight: 800; text-transform: uppercase; letter-spacing: .08em; font-size: 13px; color: var(--muted); }
-.load-group:first-child h3 { margin-top: 0; }
-.load-group-top h3 { margin-top: 22px; padding-top: 12px; border-top: 1px solid var(--line-2); color: var(--ink); font-size: 14px; }
-.load-group.load-sub h3 { margin-top: 8px; font-family: var(--body); font-weight: 650; text-transform: none; letter-spacing: 0; font-size: 12.5px; }
+.load-group-line { display: flex; align-items: center; min-height: 32px; margin-top: 8px; }
+.load-group h3 { flex: 1 1 auto; margin: 0; font-family: var(--display); font-weight: 800; text-transform: uppercase; letter-spacing: .08em; font-size: 13px; color: var(--muted); }
+.load-group:first-child .load-group-line { margin-top: 0; }
+.load-group-top .load-group-line { margin-top: 18px; padding-top: 6px; border-top: 1px solid var(--line-2); }
+.load-group-top h3 { color: var(--ink); font-size: 14px; }
+/* A save's tick stands beside its row, not on it (I503). */
+.save-line { display: grid; grid-template-columns: 44px minmax(0, 1fr); min-width: 0; }
+.save-tick { display: grid; place-items: center; width: 44px; min-height: 44px; cursor: pointer; }
+.save-tick input { width: 18px; height: 18px; vertical-align: 0; }
+.load-group .save-tick { flex: none; min-height: 32px; }
+.save-tick:hover { background: var(--sunken); }
+.save-row.ticked .save-line { background: var(--sunken); }
+.save-line .save-pick, .save-tick input { scroll-margin-bottom: 110px; }
+.load-bar { position: sticky; bottom: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-top: 14px; padding: 10px 14px; border: 1px solid var(--line-2); border-radius: 6px 6px 0 0; background: var(--surface); box-shadow: 0 -4px 14px rgba(0, 0, 0, .14); }
+.load-bar p { margin: 0; }
+.load-bar > p:first-child { font-weight: 700; }
+.load-bar .row { gap: 10px; flex-wrap: wrap; }
+.load-bar.asking { display: grid; gap: 8px; border-color: var(--bad); }
+#bulk-list { margin: 0; padding: 0 0 0 18px; max-height: 26vh; overflow-y: auto; font-size: 13.5px; }
+.load-group.load-sub h3 { font-family: var(--body); font-weight: 650; text-transform: none; letter-spacing: 0; font-size: 12.5px; }
 .save-pick { display: grid; gap: 1px; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 9px 10px 9px 13px; font-weight: 400; color: var(--ink); box-shadow: inset 3px 0 0 transparent; }
 .save-pick:hover { background: var(--sunken); }
 .save-row.picked .save-pick { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
 .save-top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
 .save-top b { min-width: 0; overflow-wrap: anywhere; }
 .save-played { flex: none; font-size: 12px; color: var(--muted); }
-.save-week { font-size: 13.5px; }
+.save-week { font-size: 13px; color: var(--ink-2); overflow-wrap: anywhere; }
 .save-step { font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
 .save-row:not(.ok):not(.rebuild) .save-step { color: var(--warn); }
 .save-poster { display: grid; border: 1px solid var(--line-2); border-radius: 6px; overflow: hidden; background: var(--surface); box-shadow: var(--p-shadow); margin: 8px 0 14px; min-width: 0; }
@@ -596,10 +612,11 @@ details.more-details > p { margin: 2px 0; }
 .load-local { max-width: 460px; display: grid; gap: 4px; }
 .load-local p { margin: 0; }
 #backup-help summary { cursor: pointer; font-size: 13px; color: var(--ink-2); }
+@media (max-width: 899.98px) { .load-screen.picking .save-poster { display: none; } }
 @media (min-width: 900px) {
   .save-list { grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); grid-template-rows: repeat(var(--rows), min-content) 1fr; column-gap: 24px; }
   .save-list > li { display: contents; }
-  .load-group h3, .save-pick { grid-column: 1; }
+  .load-group-line, .save-line { grid-column: 1; }
   .save-poster { grid-column: 2; grid-row: 1 / -1; align-self: start; margin: 0; position: sticky; top: 12px; }
   .sp-art { min-height: 200px; }
 }
@@ -3623,7 +3640,8 @@ select, input[type="number"], input[type="search"], #seed { box-shadow: var(--fi
   :is(#talent-screen, #feuds-board-panel) .help-btn, #feud-start {
     min-height: 44px; min-width: 44px; box-sizing: border-box;
   }
-  #feedback-title { display: inline-flex; align-items: center; }
+  #feedback-title, .load-screen .import-label { display: inline-flex; align-items: center; }
+  .load-group .save-tick { min-height: 44px; }
   .title-rare summary, .load-screen summary { align-content: center; }
 }
 

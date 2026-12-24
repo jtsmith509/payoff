@@ -64,3 +64,35 @@ export function playedWhen(savedAt: number | null, now: number): string {
   if (days < 7) return d.toLocaleDateString('en-US', { weekday: 'long' });
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(d.getFullYear() !== new Date(now).getFullYear() ? { year: 'numeric' } : {}) });
 }
+
+/** What a row stands for (I503). `headed`: the heading above it names the game. `mode`: said only of an unusual promotion. */
+export interface RowFacts {
+  kind: LoadEntry['kind'] | 'promo';
+  name: string;
+  promotion: string;
+  scenario: string;
+  when: string | null;
+  stage: string | null;
+  begun?: string | null;
+  headed?: boolean;
+  mode?: string | null;
+}
+/** A row's two lines: its name once, then what the name and the heading leave out (I503). */
+export function rowWords(r: RowFacts): { name: string; line: string } {
+  const when = r.when ?? 'Week unknown';
+  // The autosave is the game you're in, so it goes by that game's name.
+  return { name: r.kind === 'auto' ? r.promotion : r.name, line: [
+    r.kind === 'promo' ? r.mode : r.kind === 'auto' ? r.scenario : r.headed ? null : `${r.promotion} · ${r.scenario}`,
+    r.name.includes(when) ? null : when, r.stage, r.begun ? `begun ${r.begun}` : null,
+  ].filter(Boolean).join(' · ') };
+}
+
+/**
+ * What Delete takes of the saves ticked (I503). The autosave and the game being played stay. A promotion's backups go
+ * with it, so those that aren't ticked are counted and said.
+ */
+export function deletePlan(rows: ReadonlyArray<{ id: string; kind: RowFacts['kind']; promo?: string | undefined }>, ticked: ReadonlySet<string>, playing: string | null): { go: string[]; stay: string[]; backups: number } {
+  const mine = rows.filter((r) => ticked.has(r.id)), stays = (r: { id: string; kind: string }) => r.kind === 'auto' || r.id === playing;
+  const go = mine.filter((r) => !stays(r)).map((r) => r.id), gone = new Set(go);
+  return { go, stay: mine.filter(stays).map((r) => r.id), backups: rows.filter((r) => r.kind === 'backup' && r.promo !== undefined && gone.has(`promo-${r.promo}`) && !gone.has(r.id)).length };
+}

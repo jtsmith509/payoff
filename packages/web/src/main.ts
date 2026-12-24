@@ -169,7 +169,8 @@ import { buildingOf, companyOf, townPrefix } from './places';
 import { bestMatches, biggestCrowds, newRunId, recordSeasons, runWeek, sampleStars, startRun, validRunRecord, type RunRecord } from './records';
 import { PROMOTION, ROAD, SANDBOX, SCENARIOS, VACANT, menuListed, nextTentpole, runIdentity, savedCareer, scenarioDef, scenarioIds, yearEnd, type Drafted, type ScenarioDef } from './scenarios';
 import { activePlans, applyEdits, departedOf, feudEndOf, followBeats, headlinerOut, officeDrop, unavailableConflict, pairKey, planConflicts, planText, replanScript, scriptActive, scriptBeats, scriptConflicts, settlePlans, settleScripts, validPlans, withScriptConflicts, changedFinishes, refusedConflicts, refusedStories, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
-import { gameKey, groupSaves, playedWhen } from './load-list';
+import { deletePlan, gameKey, groupSaves, playedWhen, rowWords } from './load-list';
+import { bundleName, bundleText, importNotice, readBundle } from './save-bundle';
 import { campaignLength, careerSaves, continueLine, keptName, tabStep } from './front';
 import { recoveryWeek, separateCareer } from './recovery';
 import { CardHistory } from './card-history';
@@ -430,6 +431,10 @@ let rejectedImport: { text: string; name: string; game: string | null } | null =
 let loadPick: string | null = null;
 /** The save whose Delete is asking to be confirmed. */
 let loadDeleting: string | null = null;
+/** The saves ticked to export or delete together, and whether their Delete is asking (I503). */
+let loadTicks = new Set<string>(), bulkAsking = false;
+/** On a phone the save set out under its row folds away while saves are being ticked, until a row is pressed (I503). */
+let loadFolded = false;
 /** The views across the top (D134 M1): this week's desk and result, the feuds, the roster, the inbox and the books. */
 /** The tab on screen (hub T4): Home is the week as it stands; the others are pages in the frame. */
 let view: View = 'home';
@@ -3836,7 +3841,7 @@ function resumeDetail(i: SaveInfo): string {
   return continueLine(p.promotion, p.when, i.finished && !i.closeDate && i.reviewYear === undefined);
 }
 function goSettings(): void { titleMenu = null; settingsTab = 'options'; screen = 'settings'; focusAfter = 'tab-options'; render(); window.scrollTo({ top: 0 }); }
-function goLoad(): void { titleMenu = null; screen = 'load'; loadNotice = ''; rejectedImport = null; loadPick = null; loadDeleting = null; focusAfter = 'load-title'; render(); }
+function goLoad(): void { titleMenu = null; screen = 'load'; loadNotice = ''; rejectedImport = null; loadPick = null; loadDeleting = null; loadTicks = new Set(); bulkAsking = false; loadFolded = false; focusAfter = 'load-title'; render(); }
 /** The Start button's id: Promotion Mode's own, else the storyline's. */
 const startId = (id: string = setup.scenarioId): string => (id === PROMOTION.id ? 'start-promotion' : 'start-scenario');
 /** The wins record, read when needed: its own key, outside every save (Promotion Mode). Blocked storage reads as no wins. */
@@ -4124,9 +4129,11 @@ function selectLast(): void {
   if (newest) usePromotion(newest.id); else useStory();
 }
 /** When a promotion began, in the player's own calendar (not the game's): its record's `begun`, or null for a save without one. */
-function begunOf(parsed: unknown): string | null {
+function begunOf(parsed: unknown, short = false): string | null {
   const b = (parsed as { promo?: { begun?: unknown } } | null)?.promo?.begun;
-  return typeof b === 'number' && Number.isFinite(b) ? new Date(b).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : null;
+  // On a list's row this year goes without saying.
+  const year = !(short && typeof b === 'number' && new Date(b).getFullYear() === new Date().getFullYear());
+  return typeof b === 'number' && Number.isFinite(b) ? new Date(b).toLocaleDateString('en-US', { ...(year ? { year: 'numeric' } : {}), month: 'short', day: 'numeric' }) : null;
 }
 /** Delete a Load Game row: a promotion's key, or a slot. A promotion open on this page is closed with it (its key would be written again). */
 function deleteRow(id: string): void {
@@ -4165,13 +4172,30 @@ function loadScreen(): HTMLElement[] {
    * (re-serialized, not verbatim); one from an older version with a complete record is rebuilt now and stored rebuilt;
    * anything else is turned away with the reason, and nothing is stored.
    */
+  /** One save from a file, checked and kept: its name, and why it couldn't be (null: it's on the list). */
+  const bringIn = (parsed: unknown, fallback: string): { name: string; why: string | null; damaged?: boolean; full?: boolean; rebuilt?: string } => {
+    const i = infoOf(parsed);
+    // The name it was saved and exported under, if it has one; else the file's name (D133).
+    const name = i.name ?? fallback;
+    if (i.status !== 'ok' && i.status !== 'rebuild') return { name, why: i.reason ?? 'it isn\'t a Payoff save', damaged: i.status === 'damaged' };
+    // An imported save never earns: its stamp and award go before anything is loaded or rebuilt (Promotion Mode §7.3).
+    const s2 = loadParsed(unearned(parsed));
+    if (typeof s2 === 'string') return { name, why: s2, damaged: true };
+    // An imported save never earns: its stamp is dropped, and any award it carried (Promotion Mode §7.3).
+    const { dropped: _d, award: _award, ...kept } = s2;
+    const clean = stripStamp(kept);
+    if (clean.rebuilt) clean.rebuilt = { ...clean.rebuilt, seen: true };
+    return writeSlot({ id: newSlotId('slot'), kind: 'slot', name, savedAt: Date.now(), ...(gameKey(clean) ? { game: gameKey(clean)! } : {}) }, saveText(clean), heldBackups, packsSlot(clean))
+      ? { name, why: null, ...(clean.rebuilt ? { rebuilt: clean.rebuilt.from } : {}) }
+      : { name, why: 'There\'s no room left in this browser to keep that save. Delete an old save, then try again.', full: true };
+  };
   const importFile = (e: Event) => {
     const input = e.target as HTMLInputElement;
     const f = input.files?.[0];
     input.value = '';
     if (!f) return;
     const fileBase = f.name.replace(/\.json$/i, '').slice(0, 60);
-    void f.text().then((text) => {
+    void f.text().then(async (text) => {
       rejectedImport = null;
       let parsed: unknown;
       const reject = (message: string) => {
@@ -4191,24 +4215,27 @@ function loadScreen(): HTMLElement[] {
           : 'The progress couldn\'t be imported: this browser\'s wins record was written by a newer version of Payoff, or its storage is full. Nothing was changed.';
         focusAfter = 'load-notice'; render(); return;
       }
-      const i = infoOf(parsed);
-      // The name it was saved and exported under, if it has one; else the file's name (D133).
-      const name = i.name ?? fileBase;
-      if (i.status !== 'ok' && i.status !== 'rebuild') {
-        const message = `“${name}” can't be imported: ${i.reason ?? 'it isn\'t a Payoff save'}.`;
-        if (i.status === 'damaged') reject(message);
+      // A file of several (I503): each is checked and kept on its own, so one bad save doesn't turn the rest away.
+      const several = readBundle(parsed);
+      if (several && several.length > 1) {
+        // A long career takes a moment to check, so the page says what it's doing first.
+        loadNotice = `Reading ${several.length} saves…`; focusAfter = 'load-notice'; render();
+        await new Promise((r) => setTimeout(r, 30));
+      }
+      if (several) {
+        const got = several.map((s) => (s.save ? bringIn(s.save, s.name) : { name: s.name, why: 'it\'s damaged' }));
+        loadNotice = importNotice(got.map((s) => (s.why === null ? s : { ...s, why: s.full ? 'there\'s no room left in this browser' : s.why })));
+        if (screen !== 'load') return;
+        focusAfter = 'load-notice'; render(); return;
+      }
+      const one = bringIn(parsed, fileBase);
+      if (one.why !== null && !one.full) {
+        const message = `“${one.name}” can't be imported: ${one.why}.`;
+        if (one.damaged) reject(message);
         else { loadNotice = message; render(); }
         return;
       }
-      // An imported save never earns: its stamp and award go before anything is loaded or rebuilt (Promotion Mode §7.3).
-      const s2 = loadParsed(unearned(parsed));
-      if (typeof s2 === 'string') { reject(`“${name}” can't be imported: ${s2}.`); return; }
-      // An imported save never earns: its stamp is dropped, and any award it carried (Promotion Mode §7.3).
-      const { dropped: _d, award: _award, ...kept } = s2;
-      const clean = stripStamp(kept);
-      if (clean.rebuilt) clean.rebuilt = { ...clean.rebuilt, seen: true };
-      loadNotice = writeSlot({ id: newSlotId('slot'), kind: 'slot', name, savedAt: Date.now(), ...(gameKey(clean) ? { game: gameKey(clean)! } : {}) }, saveText(clean), heldBackups, packsSlot(clean))
-        ? `Imported “${name}”${clean.rebuilt ? `, rebuilt on this version from ${clean.rebuilt.from}` : ''}.` : 'There\'s no room left in this browser to keep that save. Delete an old save, then try again.';
+      loadNotice = one.why === null ? `Imported “${one.name}”${one.rebuilt ? `, rebuilt on this version from ${one.rebuilt}` : ''}.` : one.why;
       focusAfter = 'load-notice';
       render();
     });
@@ -4234,6 +4261,8 @@ function loadScreen(): HTMLElement[] {
   const shortStatus = (i: SaveInfo): string | null => i.status === 'ok' ? null : i.status === 'rebuild' ? 'Rebuilds when loaded' : i.status === 'newer' ? 'Made by a newer version' : i.status === 'damaged' ? 'Damaged' : 'Can\'t be continued here';
   const importSave = () => h('label', { class: 'button-like import-label' }, 'Import save…',
     h('input', { type: 'file', id: 'import-file', accept: '.json,application/json', class: 'sr', onchange: importFile }));
+  /** A promotion's backups are deleted with it, so Delete says how many. */
+  const withIt = (backups: number, games: number) => !backups ? '' : backups === 1 ? ' One backup goes too.' : ` ${games === 1 ? 'Its' : 'Their'} ${backups} backups go too.`;
   const poster = (r: typeof full[number]): HTMLElement => {
     const i = r.info, p = infoParts(i), prof = promotionProfile((r.parsed as { world?: World } | null)?.world?.promotion);
     const what = `${r.label}, ${[p.promotion, p.scenario, whenText(i)].filter(Boolean).join(', ')}`;
@@ -4272,38 +4301,108 @@ function loadScreen(): HTMLElement[] {
           importSave(),
           r.kind !== 'auto' && loadDeleting !== r.id ? h('button', { class: 'link', id: `delete-${r.id}`, 'aria-label': `Delete: ${what}`, onclick: () => { loadDeleting = r.id; focusAfter = `delete-confirm-${r.id}`; render(); } }, 'Delete…') : null),
         loadDeleting === r.id ? h('div', { class: 'sp-confirm', role: 'alert' },
-          h('p', {}, `Delete “${r.label}”? It can't be brought back.`),
+          h('p', {}, `Delete “${r.label}”? It can't be brought back.${withIt(deletePlan(full, new Set([r.id]), null).backups, 1)}`),
           h('div', { class: 'row' },
             h('button', { class: 'primary danger', id: `delete-confirm-${r.id}`, onclick: () => { deleteRow(r.id); loadDeleting = null; loadPick = null; focusAfter = 'load-title'; render(); } }, 'Delete it'),
             h('button', { class: 'ghost', id: `delete-cancel-${r.id}`, onclick: () => { loadDeleting = null; focusAfter = `delete-${r.id}`; render(); } }, 'Keep it'))) : null,
         // A save is the whole game, so it holds what the office can't see (I142): said where it's exported.
         h('p', { class: 'note', id: 'save-contents' }, 'The file holds the whole game, including wrestlers\' true ratings your office can\'t see.')));
   };
-  const row = (r: typeof full[number]): HTMLElement => {
-    const on = r.id === picked?.id, i = r.info, details = infoParts(i);
-    return h('li', { class: `save-row ${i.status}${on ? ' picked' : ''}`, id: `slot-${r.id}`, role: 'listitem' },
-      h('button', { class: 'save-pick', id: `pick-${r.id}`, ...(on ? { 'aria-current': 'true' } : {}), onclick: () => { loadPick = r.id; loadDeleting = null; focusAfter = `pick-${r.id}`; render(); } },
-        h('span', { class: 'save-week' }, [details.promotion, details.scenario, details.when ?? 'Week unknown', details.stage].filter(Boolean).join(' · ')),
-        h('span', { class: 'save-top' }, h('b', {}, r.label), h('span', { class: 'save-played' }, playedWhen(r.savedAt, now))),
-        h('span', { class: 'save-step' }, shortStatus(i) ?? (r.kind === 'promo' && begunOf(r.parsed) ? `begun ${begunOf(r.parsed)}` : null))),
+  /** A row's words: its name once, then its week and where it was left (I503). `headed`: the heading above names the game. */
+  const wordsOf = (r: typeof full[number], headed: boolean) => {
+    const p = infoParts(r.info);
+    // Nothing about a damaged save can be told but its name.
+    if (r.info.status === 'damaged') return { name: r.kind === 'promo' ? r.meta?.name ?? r.label : r.label, line: '' };
+    return rowWords({ kind: r.kind, name: r.kind === 'promo' ? r.meta?.name ?? p.promotion : r.label, promotion: p.promotion, scenario: p.scenario, when: p.when, stage: p.stage, headed,
+      ...(r.kind === 'promo' ? { begun: begunOf(r.parsed, true), mode: r.info.scenarioId === PROMOTION.id ? null : p.scenario } : {}) });
+  };
+  /** A tick box for one save, or for every save under a heading (I503). Pressing the row still opens it. */
+  const tick = (id: string, ids: readonly string[], label: string): HTMLElement => {
+    const on = ids.filter((x) => loadTicks.has(x)).length;
+    const box = h('input', { type: 'checkbox', id, 'aria-label': label, checked: on > 0 && on === ids.length, onchange: (e: Event) => {
+      const want = (e.target as HTMLInputElement).checked, top = (e.target as HTMLElement).getBoundingClientRect().top;
+      if (want && !loadTicks.size) loadFolded = true;
+      for (const x of ids) if (want) loadTicks.add(x); else loadTicks.delete(x);
+      bulkAsking = false; focusAfter = id; render();
+      // What folds away above it doesn't move the box from under the finger.
+      const now = document.getElementById(id)?.getBoundingClientRect().top;
+      if (now !== undefined) window.scrollBy(0, now - top);
+    } }) as HTMLInputElement;
+    box.indeterminate = on > 0 && on < ids.length;
+    return h('label', { class: 'save-tick' }, box);
+  };
+  const row = (r: typeof full[number], headed = false): HTMLElement => {
+    const on = r.id === picked?.id, i = r.info, words = wordsOf(r, headed), status = shortStatus(i);
+    return h('li', { class: `save-row ${i.status}${on ? ' picked' : ''}${loadTicks.has(r.id) ? ' ticked' : ''}`, id: `slot-${r.id}`, role: 'listitem' },
+      h('div', { class: 'save-line' }, tick(`tick-${r.id}`, [r.id], `Pick ${[words.name, words.line].filter(Boolean).join(', ')}`),
+        h('button', { class: 'save-pick', id: `pick-${r.id}`, ...(on ? { 'aria-current': 'true' } : {}), onclick: () => { loadPick = r.id; loadDeleting = null; loadFolded = false; focusAfter = `pick-${r.id}`; render(); } },
+          h('span', { class: 'save-top' }, h('b', {}, words.name), h('span', { class: 'save-played' }, r.kind === 'auto' ? 'Autosave' : playedWhen(r.savedAt, now))),
+          words.line ? h('span', { class: 'save-week' }, words.line) : null,
+          status ? h('span', { class: 'save-step' }, status) : null)),
       on ? poster(r) : null);
   };
+  /** A heading, with a tick for everything under it where there's more than one save. */
+  const heading = (cls: string, title: string, ids: readonly string[], id: string): HTMLElement => h('li', { class: `load-group${cls}`, role: 'presentation' },
+    h('div', { class: 'load-group-line' }, ids.length > 1 ? tick(id, ids, `Pick all ${ids.length} under ${title}`) : null, h('h3', {}, title)));
   const byId = new Map(full.map((r) => [r.id, r]));
   const items: HTMLElement[] = [];
   const recovered = full.filter((r) => r.kind === 'promo' && r.meta?.recovery);
   if (recovered.length) {
-    items.push(h('li', { class: 'load-group load-group-top', role: 'presentation' }, h('h3', {}, 'Recovered careers')));
+    items.push(heading(' load-group-top', 'Recovered careers', recovered.map((r) => r.id), 'tick-all-recovered'));
     for (const r of recovered) items.push(row(r));
   }
   const promoRows = full.filter((r) => r.kind === 'promo' && !r.meta?.recovery);
-  if (promoRows.length) { items.push(h('li', { class: 'load-group load-group-top', role: 'presentation' }, h('h3', {}, 'Promotions'))); for (const r of promoRows) items.push(row(r)); }
+  if (promoRows.length) { items.push(heading(' load-group-top', 'Promotions', promoRows.map((r) => r.id), 'tick-all-promotions')); for (const r of promoRows) items.push(row(r)); }
   let others = false;
-  for (const g of groups) {
-    if (g.kind === 'other' && !others) { others = true; items.push(h('li', { class: 'load-group load-group-top', role: 'presentation' }, h('h3', {}, full.some((r) => r.kind === 'auto' || r.kind === 'promo') ? 'Other games' : 'Saved games'))); }
-    items.push(h('li', { class: `load-group${g.kind === 'other' ? ' load-sub' : ''}`, role: 'presentation' }, h('h3', {}, g.title)));
-    for (const id of g.ids) { const r = byId.get(id); if (r) items.push(row(r)); }
-  }
-  return [h('section', { class: 'panel desk load-screen', 'aria-labelledby': 'load-title' },
+  const strangers = groups.filter((g) => g.kind === 'other');
+  groups.forEach((g, n) => {
+    if (g.kind === 'other' && !others) {
+      others = true;
+      // Its own tick only over two games or more; under one, that game's heading has the same one.
+      items.push(heading(' load-group-top', full.some((r) => r.kind === 'auto' || r.kind === 'promo') ? 'Other games' : 'Saved games', strangers.length > 1 ? strangers.flatMap((x) => x.ids) : [], 'tick-all-others'));
+    }
+    items.push(heading(g.kind === 'other' ? ' load-sub' : '', g.title, g.ids, `tick-all-${n}`));
+    // A save under Other saves says which game it is; the rest stand under their game's name.
+    for (const id of g.ids) { const r = byId.get(id); if (r) items.push(row(r, gameKey(r.parsed) !== null)); }
+  });
+  // A tick on a save that's gone (deleted here, or in another tab) is dropped.
+  for (const id of loadTicks) if (!byId.has(id)) loadTicks.delete(id);
+  /** What to do with the saves ticked (I503): one file of them, or Delete, which asks once and lists them. */
+  const pickedBar = (): HTMLElement => {
+    const mine = full.filter((r) => loadTicks.has(r.id)), n = mine.length, saves = (x: number) => (x === 1 ? '1 save' : `${x} saves`);
+    const playing = autosaveKey().startsWith(PROMO_PREFIX) ? `promo-${autosaveKey().slice(PROMO_PREFIX.length)}` : null;
+    const plan = deletePlan(full, loadTicks, playing), going = plan.go.length;
+    const nameOf1 = (r: typeof full[number]) => { const w = wordsOf(r, gameKey(r.parsed) !== null); return [w.name, w.line].filter(Boolean).join(' · '); };
+    const auto = plan.stay.includes('auto'), open = plan.stay.find((id) => id !== 'auto'), openName = open ? wordsOf(byId.get(open)!, true).name : '';
+    const stays = auto && open ? `The autosave and ${openName}, the game you're playing, stay.` : auto ? 'The autosave stays.' : open ? `${openName} stays: it's the game you're playing.` : '';
+    const say = (m: string) => { loadNotice = m; render(); };
+    const exportThem = (e: Event) => {
+      const btn = e.currentTarget as HTMLButtonElement, one = mine[0]!;
+      const text = (r: typeof full[number]) => (r.info.status === 'damaged' ? r.text : withName(r.text, r.kind === 'slot' ? r.label : null));
+      if (n === 1) { runExport(btn, text(one), fileName(one.info, one.kind === 'slot' ? one.label : null), say); return; }
+      runExport(btn, bundleText(mine.map((r) => ({ name: r.kind === 'slot' ? r.label : [r.kind === 'promo' ? wordsOf(r, true).name : r.label, whenText(r.info)].filter(Boolean).join(' · '), text: text(r) }))), bundleName(n, Date.now()), say);
+    };
+    const keep = () => { bulkAsking = false; focusAfter = 'bulk-delete'; render(); };
+    if (bulkAsking && going) return h('div', { class: 'load-bar asking', id: 'load-bar', role: 'alertdialog', 'aria-labelledby': 'bulk-ask', onkeydown: (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); keep(); } } },
+      h('p', { id: 'bulk-ask' }, `Delete ${saves(going)}? ${going === 1 ? 'It' : 'They'} can't be brought back.${withIt(plan.backups, plan.go.filter((id) => id.startsWith('promo-')).length)}`),
+      h('ul', { id: 'bulk-list', tabindex: 0, 'aria-label': 'Saves to delete' }, plan.go.map((id) => h('li', {}, nameOf1(byId.get(id)!)))),
+      stays ? h('p', { class: 'note', id: 'bulk-stays' }, stays) : null,
+      h('div', { class: 'row' },
+        h('button', { class: 'primary danger', id: 'bulk-delete-yes', onclick: () => {
+          for (const id of plan.go) deleteRow(id);
+          loadNotice = `Deleted ${saves(going)}.`; loadTicks = new Set(); bulkAsking = false; loadPick = null; loadDeleting = null; focusAfter = 'load-notice'; render();
+        } }, going === 1 ? 'Delete it' : `Delete all ${going}`),
+        h('button', { id: 'bulk-export-first', onclick: exportThem }, n === 1 ? 'Export it first' : 'Export them first'),
+        h('button', { class: 'ghost', id: 'bulk-keep', onclick: keep }, going === 1 ? 'Keep it' : 'Keep them')));
+    return h('div', { class: 'load-bar', id: 'load-bar', role: 'region', 'aria-label': 'Saves picked' },
+      h('p', { id: 'bulk-count', role: 'status' }, `${saves(n)} picked`),
+      h('div', { class: 'row' },
+        h('button', { id: 'bulk-export', onclick: exportThem }, 'Export'),
+        h('button', { id: 'bulk-delete', disabled: !going, ...(going ? {} : { 'aria-describedby': 'bulk-stays' }), onclick: () => { bulkAsking = true; loadDeleting = null; focusAfter = 'bulk-keep'; render(); } }, 'Delete…'),
+        h('button', { class: 'ghost', id: 'bulk-clear', onclick: () => { loadTicks = new Set(); bulkAsking = false; focusAfter = 'load-title'; render(); } }, 'Clear')),
+      going ? null : h('p', { class: 'note', id: 'bulk-stays' }, plan.stay.length > 1 ? 'The games you have open can\'t be deleted here.' : plan.stay[0] === 'auto' ? 'The autosave can\'t be deleted.' : 'The game you\'re playing can\'t be deleted here.'));
+  };
+  return [h('section', { class: `panel desk load-screen${loadFolded && loadTicks.size ? ' picking' : ''}`, 'aria-labelledby': 'load-title' },
     h('div', { class: 'row load-head' }, h('h2', { id: 'load-title', tabindex: -1 }, 'Load Game'),
       h('button', { class: 'ghost', id: 'load-back', onclick: () => { rejectedImport = null; goTitle('load-game'); } }, ic('back', 14), 'Back')),
     loadNotice ? h('p', { class: 'msg', role: 'status', tabindex: -1, id: 'load-notice' }, loadNotice) : null,
@@ -4313,6 +4412,7 @@ function loadScreen(): HTMLElement[] {
       backupLink(rejected.game)) : null,
     full.length ? h('ul', { class: 'save-list', id: 'slot-list', role: 'list', 'aria-label': 'Saved games', style: `--rows: ${items.length}` }, items)
       : h('p', { class: 'note' }, 'No saved games yet. Import one from a file, or start a New Game.'),
+    loadTicks.size ? pickedBar() : null,
     h('div', { class: 'load-foot' },
       picked ? null : importSave(),
       h('button', { id: 'export-progress', onclick: (e: Event) => runExport(e.currentTarget as HTMLButtonElement, JSON.stringify(winsNow()), 'payoff-progress.json', (m) => { loadNotice = m; render(); }) }, 'Export progress'),
