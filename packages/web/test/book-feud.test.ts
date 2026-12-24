@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BoutPlan, MatchBooking } from '@payoff/engine';
-import { bookFeudSlot, cardSlots, feudCardOf, keepBouts, replaceFeudSlot } from '../src/book-feud';
+import { payoffProblem, bookFeudSlot, cardSlots, feudCardOf, keepBouts, replaceFeudSlot } from '../src/book-feud';
 
 const pair: [string, string] = ['A', 'B'];
 const open = (n: number): Array<BoutPlan | null> => new Array<BoutPlan | null>(n).fill(null);
@@ -119,5 +119,31 @@ describe('keepBouts (I410): the booker\'s other bouts around a storyline\'s', ()
     const slots: Array<BoutPlan | null> = [story, null, null];
     keepBouts(slots, card);
     expect(slots).toEqual([story, null, null]);
+  });
+});
+
+describe('payoff dates (I465)', () => {
+  const tour = { hook: 'Tour', from: 40, to: 49, dates: 3 };
+  it('counts the remaining matches at each desk from the first promise until the dates run out', () => {
+    for (let now = 42; now <= 45; now++) {
+      const worked = [42, 43, 44].filter(w => w < now);
+      const issue = payoffProblem({ tour: { ...tour, worked } }, 'Dean', now, 42, 51, String);
+      expect(issue?.week).toBe(45);
+      expect(issue?.why).toContain(`${45 - now} date`);
+    }
+  });
+  it('charges a week once, even on the final Saturday, and flags an extra appearance before the start', () => {
+    expect(payoffProblem({ tour, booked: true }, 'Dean', 47, 47, 49, String)).toBeNull();
+    expect(payoffProblem({ tour, booked: false }, 'Dean', 46, 47, 49, String)).toBeNull();
+    expect(payoffProblem({ tour, booked: true }, 'Dean', 46, 47, 49, String)).toMatchObject({ week: 49, saveDate: true });
+    expect(payoffProblem({ tour: { ...tour, worked: [45, 46] } }, 'Dean', 47, 49, 49, String)).toBeNull();
+  });
+  it('honours the last working Saturday, first week back and known departure without a date cap', () => {
+    expect(payoffProblem({ tour: { hook: 'Tour', from: 40, to: 49 } }, 'Dean', 40, 40, 51, String)?.week).toBe(50);
+    expect(payoffProblem({ last: 42 }, 'Dean', 42, 42, 42, String)).toBeNull();
+    expect(payoffProblem({ last: 42 }, 'Dean', 42, 42, 47, String)?.week).toBe(43);
+    expect(payoffProblem({ suspended: 6 }, 'Dean', 42, 47, 47, String)?.why).toContain('suspended through week 47');
+    expect(payoffProblem({ suspended: 5 }, 'Dean', 42, 47, 47, String)).toBeNull();
+    expect(payoffProblem({ away: 2 }, 'Dean', 42, 42, 47, String)?.week).toBe(42);
   });
 });

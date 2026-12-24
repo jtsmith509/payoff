@@ -567,7 +567,7 @@ Nobody needed the locked storylines, the list of openings or another reminder th
 
 ### 157. A payoff booked after the visitor has gone (raised 2026-12-24, from the Version 327 playtest)
 
-**Status:** queued as [Q86](queue/Q86-payoff-in-reach.md), Version 332.
+**Status:** built in Version 332 (I465, [Q86](queue/reports/Q86.md)). Start a feud and the booker offer only the shows both wrestlers can reach. If none fits, the page says why, with the last week and the dates left. An older plan warns before the first match that would break it, and offers an earlier Saturday when there is one.
 
 In [Road to December](queue/reports/play-327.md) (territory 333, Jobber) the booker told the player to hold a feud's payoff until December 20, week 51. The opponent was a visiting star whose tour ended in week 49, with three dates left. The plan read "on track" until week 45. The booker should count the visitor's last date and the dates left before naming a payoff, and the plan should say so as soon as the two no longer fit.
 

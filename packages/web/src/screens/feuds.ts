@@ -10,6 +10,7 @@ import { h } from '../dom';
 import { dateShort, nightDate } from '../civil';
 import { feudsHelp } from '../help-copy';
 import { pairKey, scriptActive, type FeudScript } from '../plans';
+import { payoffLimit, payoffWarning, reachableEnds } from '../plan-status';
 import { startItems } from '../phone-rows';
 import { phoneNow, simTable, type SimCol } from './table';
 import { feudRows, plannerView, type FeudRow, payoffDate, heatBar, builtBar, statusChip, slotsThisWeek, decemberWords } from './board-rows';
@@ -64,8 +65,8 @@ export const settledWords = (view: BookerView, a: string, b: string, name: (id: 
 /** A show a pairing could end at, booked every week from now: the heat going in by the booker's path, and whether it'd be stale by then. */
 interface FbPlanShow { wk: number; heatIn: number; stale: boolean }
 /** The shows the pair could end at (`endOptions`), each with the booker's heat going in (heatPath, his first-match stars every loop night). */
-function fbPlanShows(pv: BookerView, a: string, b: string): FbPlanShow[] {
-  const now = page.game!.world.week + 1, ends = page.endOptions(a, b);
+function fbPlanShows(pv: BookerView, a: string, b: string, ends: number[]): FbPlanShow[] {
+  const now = page.game!.world.week + 1;
   if (!ends.length) return [];
   const p = fbPair(pv, a, b), running = !!pv.pairs.get(page.pairKeyOf(a, b))?.program;
   const path = running ? heatPath(pv, a, b, pv.calendar.week, ends.at(-1)!, p.f?.stars.mid ?? 2.25, page.C, page.loopNightsOf)
@@ -187,6 +188,22 @@ function setFeudEnd(s: FeudScript, end: number): void {
   page.addScript(s.who[0], s.who[1], Math.max(s.start, page.game!.world.week + 1), end, s.headliner === true, s.route);
 }
 
+// The date on a row, the December list and the booker's advice all read the same path.
+function reachableRows(): FeudRow[] {
+  const now = page.game!.world.week + 1, end = page.feudEndWeek();
+  return feudRows().rows.map(r => {
+    if (!payoffLimit(r.a, r.b, now, end)) return r;
+    const path = r.path.map(p => p.canEnd && payoffLimit(r.a, r.b, now, p.week) ? { ...p, canEnd: false } : p);
+    const next = path.find(p => p.canEnd)?.week ?? reachableEnds(r.a, r.b)[0] ?? null;
+    return { ...r, path, timing: { ...r.timing, next, december: false, eligible: r.timing.eligible && next !== null } };
+  });
+}
+
+function rowWarning(a: string, b: string): string | null {
+  const plan = page.game!.plans?.find(p => !p.result && p.kind === 'end' && p.who.includes(a) && p.who.includes(b));
+  return plan ? payoffWarning(plan) : null;
+}
+
 /** The Feud column's labels and the Classic's picks (D131 J3), worked out once for the table and This week. */
 interface FeudTags { hottest?: string; paper?: string; eligible: Set<string>; saved: Set<string> }
 function feudTags(rows: readonly FeudRow[]): FeudTags {
@@ -212,14 +229,14 @@ export const buildWeek = (week: number) => `Week ${page.wkNo(week)} · ${page.sp
 
 /** The Classic strip (D131 J3): eligibility and freshness at the show, and whom the booker would save. */
 export function classicStrip(): HTMLElement | null {
-  const rows = feudRows().rows.filter((r) => !calledOn('drop', r.a, r.b));
+  const rows = reachableRows().filter((r) => !calledOn('drop', r.a, r.b));
   if (!rows.length && !page.decemberOpen()) return null;
   const g = page.game!, now = g.world.week + 1, end = page.feudEndWeek(), tonight = now === end;
   const tags = feudTags(rows), heatText = (v: number) => (page.blind() ? feudGrade(v) : v.toFixed(2));
   const classicOf = (r: FeudRow) => r.path.find((p) => p.week === end);
   const { eligible, fresh, stale } = classicField(rows, end);
   const notice = page.decemberOpen() && !page.noClassic() ? classicNotice({
-    now, end, minWeeks: page.C.BLOWOFF_MIN_WEEKS, fresh: fresh.length, canStart: !fresh.length && !!startPairs()?.length,
+    now, end, minWeeks: page.C.BLOWOFF_MIN_WEEKS, fresh: fresh.length, canStart: !fresh.length && !!startPairs()?.some(p => !payoffLimit(p.a, p.b, now, end)),
   }, buildWeek) : null;
   const names = (r: FeudRow) => `${page.nameOf(r.a)} vs ${page.nameOf(r.b)}`;
   const list = (xs: readonly FeudRow[], withHeat: boolean) => xs.map((x, k) => [k ? ', ' : '', h('span', { class: 'cand' }, names(x)), withHeat && !page.blind() ? h('span', { class: 'note num' }, ` (heat ${heatText(classicOf(x)!.heatIn)} going in)`) : null]);
@@ -252,23 +269,33 @@ function routeButtons(a: string, b: string, cur: FeudRoute | null, end: number |
     end !== null ? h('p', { class: 'note' }, on === bp.route ? 'The booker\'s pick. ' : 'Your storyline. The booker\'s pick: ', page.routeReason(bp, end)) : null);
 }
 /** The ending shows (D209): the big shows the feud can end at if it's booked every week, the booker's marked. */
-function endSelect(id: string, a: string, b: string, cur: number | null, pick: (wk: number) => void): HTMLElement {
-  const pv = plannerView(), ends = page.endOptions(a, b), bk = pv ? fbBookerEnd(fbPlanShows(pv, a, b)) : null;
+function endSelect(id: string, a: string, b: string, cur: number | null, ends: number[], pick: (wk: number) => void): HTMLElement {
+  const pv = plannerView(), bk = pv ? fbBookerEnd(fbPlanShows(pv, a, b, ends)) : null;
   // No show left to end it at (audit pass 2): the field says so in a word, no greyed select.
   if (!ends.length) return h('div', { class: 'field' }, h('span', { class: 'label' }, 'Ending'), h('span', { class: 'note status-word', id: `${id}-none` }, 'No big show left'));
   return h('label', { class: 'field' }, h('span', { class: 'label' }, 'Ending'),
     h('select', { id, onchange: (e: Event) => pick(Number((e.target as HTMLSelectElement).value)) },
+      cur !== null && !ends.includes(cur) ? h('option', { value: '', disabled: true, selected: true }, 'Choose another show') : null,
       ends.map((wk) => h('option', { value: wk, selected: wk === cur }, `${Cap(page.showWords(wk))} (${dateShort(nightDate(wk, 'Sat'))})${wk === bk ? ' · booker\'s pick' : ''}`))));
 }
 /** Where a feud's choices are made: a storyline, an ending and, under the premise rules, the premise; then the action. */
 function feudChoices(f: FeudForm, act: { id: string; label: string; go: () => void; cancel: () => void; cancelId: string }): HTMLElement {
-  const g = page.game!, pv = plannerView(), ends = page.endOptions(f.a, f.b);
-  if (f.end === null || !ends.includes(f.end)) f.end = (pv ? fbBookerEnd(fbPlanShows(pv, f.a, f.b)) : null) ?? ends[0] ?? null;
+  const g = page.game!, pv = plannerView(), start = !feudRulesOn() && f.start ? f.start : g.world.week + 1;
+  const ends = reachableEnds(f.a, f.b, start);
+  if (f.end === null || !ends.includes(f.end)) f.end = (pv ? fbBookerEnd(fbPlanShows(pv, f.a, f.b, ends)) : null) ?? ends[0] ?? null;
   const reads = g.world.premises && pv ? premiseReads(pv, f.a, f.b) : null, chosen = page.premiseChosen(f.a, f.b);
+  const first = page.endOptions(f.a, f.b)[0] ?? page.feudEndWeek();
+  const limit = ends.length ? null : payoffLimit(f.a, f.b, start, first);
+  if (limit) {
+    return h('div', { class: 'feud-choices stack' },
+      h('p', { role: 'status', class: 'warn-line' }, `No big show fits. ${limit.why}`),
+      h('p', { class: 'note' }, h('b', {}, "The booker's call · "), "I'd give them one night on the road. Keep the big show for another pair."),
+      h('button', { class: 'ghost', style: 'min-height: 44px', id: act.cancelId, onclick: act.cancel }, 'Cancel'));
+  }
   const why = !ends.length ? 'There\'s no big show left that this feud would be ready for.' : null;
   return h('div', { class: 'feud-choices stack' },
     h('div', {}, h('span', { class: 'label' }, 'Storyline'), routeButtons(f.a, f.b, f.route, f.end, (r) => { f.route = r; page.focusAfter = `feud-route-${f.a}-${f.b}-${r}`; page.render(); })),
-    endSelect(`feud-end-${f.a}-${f.b}`, f.a, f.b, f.end, (wk) => { f.end = wk; page.focusAfter = `feud-end-${f.a}-${f.b}`; page.render(); }),
+    endSelect(`feud-end-${f.a}-${f.b}`, f.a, f.b, f.end, ends, (wk) => { f.end = wk; page.focusAfter = `feud-end-${f.a}-${f.b}`; page.render(); }),
     f.start !== undefined && !feudRulesOn() ? h('p', { class: 'note' }, `Starts week ${page.wkNo(f.start)}, the shortlist's best start: started sooner, it runs stale by ${page.classicShort()}.`) : null,
     reads ? h('label', { class: 'field' }, h('span', { class: 'label' }, 'Premise'),
       h('select', { id: `feud-premise-${f.a}-${f.b}`, onchange: (e: Event) => { const v = (e.target as HTMLSelectElement).value; page.focusAfter = `feud-premise-${f.a}-${f.b}`; page.setPremise(f.a, f.b, v === '' ? null : v as PremiseKind | 'none'); } },
@@ -327,7 +354,7 @@ export function feudShareRow(a: string | undefined, b: string | undefined, rowOf
 function feudAskPanel(): HTMLElement | null {
   const q = page.feudAsk;
   if (!q || page.step?.kind !== 'decision' || page.step.decision.kind !== 'cards') return null;
-  const rowOf = new Map(feudRows().rows.map((r) => [r.key, r]));
+  const rowOf = new Map(reachableRows().map((r) => [r.key, r]));
   const size = q.base.length; // the whole card's, so a conflict's one bout keeps its place's name
   const cancel = () => { page.feudAsk = null; page.focusAfter = `feud-book-${q.a}-${q.b}`; page.render(); };
   const replace = (at: number) => {
@@ -362,7 +389,8 @@ function feudFold(r: FeudRow, tags: FeudTags): HTMLElement {
   const comparison = prog && feudComparison(g.reports, prog.startWeek, r.key, pairKey(page.nameOf(a), page.nameOf(b)), page.blind());
   const last = [r.last ? h('p', { class: 'note' }, `Last time: ${r.last.text}`, r.last.id ? [' ', page.boutLink(r.last.week, r.last.id, `feud-last-${r.key}`)] : null) : null,
     comparisonBlock('feud-then', 'This feud then and now', comparison)];
-  const bookerCall = h('p', { class: `fp-plan ${call.cls}` }, h('b', {}, 'The booker\'s call: '), call.text);
+  const warning = rowWarning(a, b);
+  const bookerCall = warning ? null : h('p', { class: `fp-plan ${call.cls}` }, h('b', {}, 'The booker\'s call: '), call.text);
   if (dropped) return h('div', { class: 'feud-fold', id: `feud-fold-${a}-${b}` },
     h('p', {}, h('b', {}, 'Dropped this week. '), 'It ends when the week runs.', ' ', h('button', { class: 'link', id: `feud-undrop-${a}-${b}`, onclick: () => undoFeudCall('drop', a, b) }, 'Undo')), last);
   if (!s || page.feudTake?.a === a && page.feudTake.b === b) {
@@ -376,20 +404,26 @@ function feudFold(r: FeudRow, tags: FeudTags): HTMLElement {
           h('button', { class: 'link pin', id: `pin-${a}-${b}`, onclick: () => openPlan(page, [a, b]) }, page.ic('flag', 12), 'Pin a plan')),
       h('p', { class: 'note' }, prog?.how === 'grown' ? 'It grew from their matches: the booker books it, and ends it where he calls it.' : prog?.how === 'declared' ? 'The booker declared it: he books it, and ends it where he calls it.' : 'The booker books it, and ends it where he calls it.'));
   }
-  if (s.state === 'missed') return h('div', { class: 'feud-fold', id: `feud-fold-${a}-${b}` },
-    h('div', { class: 'msg warn script-missed', id: `script-missed-${s.id}`, role: 'status' },
-      h('p', {}, h('b', {}, `Off script since week ${page.wkNo(s.settled?.week ?? now)}: `), s.settled?.why ?? 'it slipped.', ' The booker books nothing more for it until you reschedule.'),
-      h('div', { class: 'row' }, ((x) => ('why' in x ? h('span', { class: 'note', id: `script-reschedule-why-${s.id}` }, x.why) : h('button', { class: 'primary', id: `script-reschedule-${s.id}`, onclick: () => page.rescheduleScript(s.id) }, 'Reschedule from this week')))(page.reschedulePlan(s.id)),
-        h('button', { class: 'ghost', id: `feud-drop-${a}-${b}`, onclick: () => dropFeud(a, b) }, 'Drop'))), last);
-  const lines = foldLines({ script: s, week: now, ahead: 4, name: page.nameOf, end: s.end, wk: page.wkNo });
+  if (s.state === 'missed') {
+    const move = page.reschedulePlan(s.id);
+    const limit = 'end' in move && payoffLimit(a, b, now, move.end);
+    const why = 'why' in move ? move.why : limit ? `No big show fits. ${limit.why}` : null;
+    return h('div', { class: 'feud-fold', id: `feud-fold-${a}-${b}` },
+      h('div', { class: 'msg warn script-missed', id: `script-missed-${s.id}`, role: 'status' },
+        h('p', {}, h('b', {}, `Off script since week ${page.wkNo(s.settled?.week ?? now)}: `), s.settled?.why ?? 'it slipped.', ' The booker books nothing more for it until you reschedule.'),
+        h('div', { class: 'row' }, why ? h('span', { class: 'note', id: `script-reschedule-why-${s.id}` }, why)
+          : h('button', { class: 'primary', id: `script-reschedule-${s.id}`, onclick: () => page.rescheduleScript(s.id) }, 'Reschedule from this week'),
+          h('button', { class: 'ghost', id: `feud-drop-${a}-${b}`, onclick: () => dropFeud(a, b) }, 'Drop'))), last);
+  }
+  const lines = warning ? [] : foldLines({ script: s, week: now, ahead: 4, name: page.nameOf, end: s.end, wk: page.wkNo });
   return h('div', { class: 'feud-fold', id: `feud-fold-${a}-${b}` },
     h('p', {}, h('b', {}, 'Storyline: '), s.route ? page.routeLabel(s.route, plannerView() ? routeLead(plannerView()!, a, b, s.route, page.routePick(plannerView()!, a, b)).lead : a) : 'laid out week by week', h('span', { class: 'note' }, ` · ends at ${page.showWords(s.end)} (${dateShort(nightDate(s.end, 'Sat'))})${s.headliner ? ', your headliner' : ''}`)),
     s.start > now ? h('p', { class: 'note' }, `It starts in week ${page.wkNo(s.start)}: until then the booker books his own cards.`) : null,
     lines.length ? h('p', { class: 'num fold-lines', id: `feud-lines-${a}-${b}` }, lines.join(' · ')) : null,
     bookerCall, premiseStrip(a, b, r.weeks), last,
     h('div', { class: 'stack fold-acts' },
-      h('div', {}, h('span', { class: 'label' }, 'Change storyline'), routeButtons(a, b, s.route ?? null, s.end, (rt) => page.setRoute(s.id, rt))),
-      h('div', { class: 'row', style: 'align-items: flex-end' }, endSelect(`feud-end-${a}-${b}`, a, b, s.end, (wk) => setFeudEnd(s, wk)),
+      warning ? null : h('div', {}, h('span', { class: 'label' }, 'Change storyline'), routeButtons(a, b, s.route ?? null, s.end, (rt) => page.setRoute(s.id, rt))),
+      h('div', { class: 'row', style: 'align-items: flex-end' }, endSelect(`feud-end-${a}-${b}`, a, b, s.end, reachableEnds(a, b, s.start), (wk) => setFeudEnd(s, wk)),
         h('button', { class: 'ghost', id: `feud-drop-${a}-${b}`, onclick: () => dropFeud(a, b) }, 'Drop'))));
 }
 
@@ -429,7 +463,7 @@ function feudStartPanel(): HTMLElement {
   const rows: StartRow[] = pairs.map((x) => { const p = fbPair(pv, x.a, x.b); return { ...x, p, heat: pv.pairs.get(page.pairKeyOf(x.a, x.b))?.estHeat ?? null, fit: page.pairFit(pv, [x.a, x.b]) }; });
   const f = st.form;
   const pairCell = (r: StartRow) => h('span', { class: 'row', style: 'gap: 6px; flex-wrap: nowrap' }, page.pairFaces(r.a, r.b, 24), h('span', { class: 'cell-stack' }, h('span', {}, page.who(r.a), h('span', { class: 'note' }, ' vs '), page.who(r.b)), r.cooling ? h('span', { class: 'note' }, 'Cooling down: only you can start it') : null));
-  const startBtn = (r: StartRow) => h('button', { class: 'chip', id: `feud-start-pick-${r.a}-${r.b}`, 'aria-pressed': String(f?.a === r.a && f.b === r.b), onclick: () => { st.form = { a: r.a, b: r.b, route: null, end: null }; page.focusAfter = 'feud-start-go'; page.render(); } }, 'Start');
+  const startBtn = (r: StartRow) => h('button', { class: 'chip', id: `feud-start-pick-${r.a}-${r.b}`, 'aria-pressed': String(f?.a === r.a && f.b === r.b), onclick: () => { st.form = { a: r.a, b: r.b, route: null, end: null }; page.focusAfter = reachableEnds(r.a, r.b).length ? 'feud-start-go' : 'feud-start-cancel'; page.render(); } }, 'Start');
   return h('div', { class: 'feud-start stack', id: 'feud-start-panel' },
     h('div', { class: 'row', style: 'justify-content: space-between' }, h('h3', { id: 'feud-start-title', tabindex: -1 }, 'Start a feud'), close),
     h('p', { class: 'note' }, feudRulesOn() ? 'Pairs that aren\'t feuding, in the same division and both able to work. Starting one declares it this week; the booker books it every week to the ending you choose.' : 'Pairs that aren\'t feuding, in the same division and both able to work. The booker books it every week to the ending you choose.'),
@@ -460,11 +494,14 @@ const END_WORDS: Record<FeudEndReason, string> = { blowoff: 'blown off', dropped
 function pendingFold(p: PendingFeud): HTMLElement {
   const now = page.game!.world.week + 1, s = p.script, { a, b } = p;
   const blockers = blockersOf(a, b);
-  const lines = s ? foldLines({ script: s, week: now, ahead: 4, name: page.nameOf, end: s.end, wk: page.wkNo }) : [];
+  const warning = rowWarning(a, b);
+  const options = s && warning && !s.headliner ? reachableEnds(a, b, s.start) : [];
+  const lines = s && !warning ? foldLines({ script: s, week: now, ahead: 4, name: page.nameOf, end: s.end, wk: page.wkNo }) : [];
   const undo = () => (feudRulesOn() && calledOn('declare', a, b) ? undoFeudCall('declare', a, b) : s ? (page.focusAfter = 'feud-start', page.removeScript(s.id)) : undefined);
   return h('div', { class: 'feud-fold', id: `feud-fold-${a}-${b}` },
     s ? h('p', {}, h('b', {}, 'Storyline: '), s.route ? page.routeLabel(s.route, plannerView() ? routeLead(plannerView()!, a, b, s.route, page.routePick(plannerView()!, a, b)).lead : a) : 'laid out week by week', h('span', { class: 'note' }, ` · ends at ${page.showWords(s.end)} (${dateShort(nightDate(s.end, 'Sat'))})`)) : null,
     lines.length ? h('p', { class: 'num fold-lines', id: `feud-lines-${a}-${b}` }, lines.join(' · ')) : null,
+    s && options.length ? endSelect(`feud-end-${a}-${b}`, a, b, s.end, options, wk => setFeudEnd(s, wk)) : null,
     h('p', { class: 'note' }, blockers.length ? `${blockedWords(blockers, page.nameOf).why}.` : s && s.start > now ? `Starts in ${buildWeek(s.start)}.` : feudRulesOn() ? 'Declared this week: it starts when the week runs.' : 'It starts with their first match.', ' ',
       h('button', { class: 'link', id: `feud-undo-${a}-${b}`, onclick: undo }, 'Undo')));
 }
@@ -519,7 +556,7 @@ function fitFeudPairs(box: HTMLElement): void {
   observer.observe(box);
 }
 export function feudsBoard(): HTMLElement {
-  const { rows } = feudRows();
+  const rows = reachableRows();
   const g = page.game!, now = g.world.week + 1, tags = feudTags(rows);
   const rels = feudRulesOn() ? g.world.relationships : [];
   const board: BoardRow[] = [
@@ -566,6 +603,8 @@ export function feudsBoard(): HTMLElement {
         ls.map(labelBadge)) : null))(origin(x), labelsFor(x))));
   const statusCol = (x: BoardRow): HTMLElement => {
     if (x.kind === 'ended') return h('span', { class: 'cell-stack' }, h('span', { class: 'fresh stale' }, 'Ended'), h('span', { class: 'note num' }, `Week ${page.wkNo(x.week)} · ${END_WORDS[x.reason]}`));
+    const warning = !calledOn('drop', x.a, x.b) && rowWarning(x.a, x.b);
+    if (warning) return h('span', { class: 'bad', id: `feud-dates-${x.a}-${x.b}` }, warning);
     if (x.kind === 'pending') {
       const block = blockNote(x.a, x.b, 'row'), start = x.p.script?.start ?? now;
       return h('span', { class: 'cell-stack' },
@@ -573,6 +612,9 @@ export function feudsBoard(): HTMLElement {
         block, offFlag(x));
     }
     if (calledOn('drop', x.a, x.b)) return h('span', { class: 'fresh stale' }, 'Dropped this week');
+    if (x.r.status !== 'hold' && !x.r.timing.next && payoffLimit(x.a, x.b, now, page.feudEndWeek())) {
+      return h('span', { class: 'cell-stack' }, 'No big show fits', offFlag(x));
+    }
     return h('span', { class: 'cell-stack' }, statusChip(x.r.status, x.r.timing.next, x.r.statusText), offFlag(x));
   };
   const heatCol: SimCol<BoardRow> = { key: 'heat', label: 'Heat', title: 'The booker\'s estimate, and its change since last week', sort: (x, y) => rank(y) - rank(x) || (run(x)?.heat ?? 0) - (run(y)?.heat ?? 0), cell: (x) => (x.kind === 'run' ? heatBar(x.r) : h('span', { class: 'note' }, '—')) };
@@ -640,6 +682,8 @@ function feudPlan(r: FeudRow, path: readonly HeatPathWeek[], end: number, saved:
   const show = (w: number) => (w === end ? page.classicShort() : `the week-${wk(w)} big show`);
   const at = (p: HeatPathWeek) => (page.blind() ? '' : ` (heat about ${p.heatIn.toFixed(2)} going in)`);
   const ends = path.filter((p) => p.canEnd), first = ends[0];
+  const limit = !first && payoffLimit(r.a, r.b, page.game!.world.week + 1, end);
+  if (limit) return { text: `${limit.why} No big show fits. I'd give them one match and move on.`, cls: 'warn' };
   const atClassic = path.find((p) => p.week === end);
   const staleFrom = path.find((p) => p.stale)?.week;
   const earlier = ends.filter((p) => !p.stale && p.week !== end);
