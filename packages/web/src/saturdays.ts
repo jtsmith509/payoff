@@ -171,7 +171,7 @@ const originalHouses = (f: SatEndingFacts): string => f.without3 === undefined ?
 /** The three endings, written once for the opening and for Goals (TEXT-PLAN §1): title, then the condition. */
 export const satEndings = (f: SatEndingFacts): Array<{ id: 'money' | 'star' | 'town'; title: string; text: string }> => [
   { id: 'money', title: 'The money', text: `After the visitor’s cut, beat three full ${f.hall} houses at the original price by at least ${goalMoney(f.money)}.${originalHouses(f)}` },
-  { id: 'star', title: 'A local star', text: `Have a local who faced the visitor gain at least ${f.starGain} Star Power since takeover and headline the return before ${n(f.starHouse)} or more.` },
+  { id: 'star', title: 'A local star', text: `Have a local who faced the visitor gain at least ${f.starGain} Drawing Power since takeover and headline the return before ${n(f.starHouse)} or more.` },
   { id: 'town', title: f.town, text: `Run one of the visitor’s dates in ${f.town} and draw at least ${n(f.townHouse)} there on the return.` },
 ];
 

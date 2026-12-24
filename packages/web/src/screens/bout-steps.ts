@@ -135,8 +135,8 @@ export function boutSteps(slot: Slot, minutesBox: HTMLElement): Array<HTMLElemen
     const t = swing(w, s.finish ?? 'clean').winner;
     const risk = bookingWarnings(d.view, base.kind, b.slots.map((y, k) => (k === b.active ? { ...s, plannedWinner: w, finish: s.finish ?? 'clean' } : y ?? {})), C, warnings).find((x) => x.index === b.active && x.kind === 'refusal-risk');
     const detail = blind() ? (risk ? `${name(loser)} may refuse to lose` : null)
-      : page.game!.world.starPowerRules ? `Expected Star Power change this week ${spSigned(t, easy)}${risk ? `. ${name(loser)} may refuse to lose` : ''}`
-      : `${t >= 0.05 ? `takes about ${spNum(t, easy)} star power from ${name(loser)} this week${s.finish ? '' : ' (clean)'}` : 'moves little star power'}${risk ? `; ${name(loser)} may refuse to lose` : ''}`;
+      : page.game!.world.starPowerRules ? `Expected Drawing Power change this week ${spSigned(t, easy)}${risk ? `. ${name(loser)} may refuse to lose` : ''}`
+      : `${t >= 0.05 ? `takes about ${spNum(t, easy)} Drawing Power from ${name(loser)} this week${s.finish ? '' : ' (clean)'}` : 'moves little Drawing Power'}${risk ? `; ${name(loser)} may refuse to lose` : ''}`;
     const mark = premMark(w, s.finish ?? 'clean');
     // Their star power now and after the win (the finish chosen, or a clean one); none on Hard. It is the card's one
     // star power line (the owner, 2026-12-14: the call fits a 360-px phone); the sentence stays in the tooltip, and a
@@ -145,7 +145,7 @@ export function boutSteps(slot: Slot, minutesBox: HTMLElement): Array<HTMLElemen
     const down = !draw && !!s.plannedWinner && !on;
     const change = down ? swing(loser, s.finish ?? 'clean').loser : t;
     const now = sp.get(w) ?? 0;
-    const powerLine = down ? `Star power ${spNum(now, easy)} → ${spNum(now + change, easy)}` : spNowAfter(now, change, s.finish ?? 'clean', easy);
+    const powerLine = down ? `Drawing Power ${spNum(now, easy)} → ${spNum(now + change, easy)}` : spNowAfter(now, change, s.finish ?? 'clean', easy);
     const profile = page.profileOf(w);
     const bio = [d.view.roster.find(r => r.id === w)?.alignment === 'heel' ? 'Heel' : 'Face', page.styleShort(w), profile?.billedFrom].filter(Boolean).join(' · ');
     const file = page.who(w);
@@ -189,7 +189,7 @@ export function boutSteps(slot: Slot, minutesBox: HTMLElement): Array<HTMLElemen
     const heat = !hf ? '—' : hf.ends ? 'ends the feud' : `${hf.after.toFixed(2)} (${signedFixed(d0, 2)})`;
     const rows: Array<[string, string]> = blind()
       ? [['Feud', f === 'clean' ? 'settles it' : f === 'draw' ? 'keeps them even' : 'leaves it unresolved'], ['Crowd', CROWD[f]!]]
-      : [['Heat', heat], ['Star Power', spSide.join(', ')], ['Crowd', CROWD[f]!]];
+      : [['Heat', heat], ['Drawing Power', spSide.join(', ')], ['Crowd', CROWD[f]!]];
     const detail = rows.map(([k, v]) => `${k} ${v}`).join(' · ');
     const label = f === 'draw' ? 'Time-limit draw' : FINISH_WORDS[f]!;
     // Keep the labels with the picture so the same information is available without its files.
@@ -205,8 +205,8 @@ export function boutSteps(slot: Slot, minutesBox: HTMLElement): Array<HTMLElemen
         s.finish === f ? h('span', { class: 'ft-picked', 'aria-hidden': 'true' }, '✓ Selected') : null,
         off ? h('span', { class: 'note ft-off', id: `finish-${f}-why` }, off) : null),
       rows.map(([k, v]) => h('span', { class: 'ft-cell' }, h('span', { class: 'so-k sr' }, `${k} `),
-        k === 'Star Power' ? h('span', { class: 'sp-bar', 'aria-hidden': 'true', 'data-w': spW[fi]!.toFixed(3), style: `--w: ${spW[fi]!.toFixed(3)}` }) : null,
-        k === 'Star Power'
+        k === 'Drawing Power' ? h('span', { class: 'sp-bar', 'aria-hidden': 'true', 'data-w': spW[fi]!.toFixed(3), style: `--w: ${spW[fi]!.toFixed(3)}` }) : null,
+        k === 'Drawing Power'
           ? h('span', { class: 'so-v num' }, h('span', { class: 'sp-side' }, spSide[0]), h('span', { class: 'sr' }, ', '), h('span', { class: 'sp-side' }, spSide[1]))
           : h('span', { class: 'so-v num' }, v))),
       premMark(spWin, f));
@@ -220,12 +220,12 @@ export function boutSteps(slot: Slot, minutesBox: HTMLElement): Array<HTMLElemen
   const level0 = FINS.map((f) => heats.get(f)).filter((x): x is HeatForecast => !!x && !x.ends);
   const sameHeat = level0.length === FINS.length && Math.max(...level0.map((x) => x.after)) - Math.min(...level0.map((x) => x.after)) < 0.05;
   const pairs = sameHeat ? [] : FINS.flatMap((f, i) => FINS.slice(i + 1).filter((g) => { const p = heats.get(f), q = heats.get(g); return !!p && !!q && !p.ends && !q.ends && Math.abs(p.after - q.after) < 0.05; }).map((g) => [f, g] as const));
-  const tieNote = sameHeat ? 'Similar heat across finishes: choose on star power and the crowd.' : pairs.length ? `${pairs.map(([f, g]) => `${FINISH_WORDS[f]} and ${FINISH_WORDS[g]}`).join('; ')} leave about the same heat.` : null;
+  const tieNote = sameHeat ? 'The finishes have similar heat. Compare Drawing Power and the crowd’s reaction.' : pairs.length ? `${pairs.map(([f, g]) => `${FINISH_WORDS[f]} and ${FINISH_WORDS[g]}`).join('; ')} leave about the same heat.` : null;
   const finishTable = h('div', { class: 'finish-table', role: 'group', 'aria-label': 'Finishes compared', style: `--ft-cols: ${blind() ? 2 : 3}` },
     h('div', { class: 'ft-head', 'aria-hidden': 'true' }, h('span', {}, 'Finish'), (blind() ? ['Feud', 'Crowd'] : ['Heat', spHead(shortName(spWin)), 'Crowd']).map((k) => h('span', {}, k))),
     h('div', { class: 'finish-cards', style: `--shots: ${finishOpts.length}` }, finishOpts),
     tieNote ? h('p', { class: 'note ft-tie', id: 'finish-tie' }, tieNote) : null, fallsPick,
-    !blind() ? h('p', { class: 'note ft-sp-note', id: 'finish-sp-note' }, page.game!.world.starPowerRules ? 'Star Power estimates include the expected crowd reaction for each night.' : SP_NOTE) : null);
+    !blind() ? h('p', { class: 'note ft-sp-note', id: 'finish-sp-note' }, page.game!.world.starPowerRules ? 'Drawing Power estimates include the expected crowd reaction for each night.' : SP_NOTE) : null);
   const finWhy = advice.finWhy;
   const chosen = s.finish ?? markFinish ?? recIdea.finish;
   const heat = heats.get(chosen);

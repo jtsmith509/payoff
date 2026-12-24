@@ -2787,7 +2787,7 @@ function callLeadOf(call: CallRecord, rep: WeekReport, world: World, used: WeekA
       const before = game!.world.wrestlers[id], after = world.wrestlers[id];
       return before && after ? [`${nameOf(id)} ${signedFixed(after.starPower - before.starPower, 1)}`] : [];
     });
-    if (changes.length) lead.push(`Star power this week · ${changes.join(' · ')}`);
+    if (changes.length) lead.push(`Drawing Power this week · ${changes.join(' · ')}`);
     lead.push(`Paid this week · ${nights.map(n => `${n.town} ${n.attendance.toLocaleString('en-US')}`).join(' · ')}`);
   }
   // The headliner plan's next milestone: its blowoff, when that is next week's.
@@ -4719,7 +4719,7 @@ function draftScreen(): HTMLElement[] {
   // The grades' keys are negated, so the first order shows high to low: say what is shown (Version 226), ▼ descending, ▲ ascending.
   const shownDown = (k: DraftSort) => (['sp', 'ring', 'talk', 'look', 'pot'].includes(k) ? !d.desc : d.desc);
   const head = (k: DraftSort, label: string, cls = '', short?: string) => h('th', { class: cls, 'aria-sort': d.sort === k ? (shownDown(k) ? 'descending' : 'ascending') : 'none' },
-    h('button', { class: 'link sort', id: `draft-sort-${k}`, 'aria-label': `Sort by ${label.toLowerCase()}`, onclick: () => { if (d.sort === k) d.desc = !d.desc; else { d.sort = k; d.desc = false; } keepDraft(); focusAfter = `draft-sort-${k}`; render(); } },
+    h('button', { class: 'link sort', id: `draft-sort-${k}`, 'aria-label': `Sort by ${k === 'sp' ? label : label.toLowerCase()}`, onclick: () => { if (d.sort === k) d.desc = !d.desc; else { d.sort = k; d.desc = false; } keepDraft(); focusAfter = `draft-sort-${k}`; render(); } },
       short ? [h('span', { class: 'wide-only' }, label), h('span', { class: 'narrow-only' }, short)] : label, d.sort === k ? (shownDown(k) ? ' ▼' : ' ▲') : ''));
   const toggle = (id: string) => { if (d.picks.has(id)) d.picks.delete(id); else d.picks.add(id); keepDraft(); focusAfter = `draft-pick-${id}`; render(); };
   const n = picks.length;
@@ -4771,7 +4771,7 @@ function draftScreen(): HTMLElement[] {
         h('button', { id: 'draft-booker', onclick: () => { d.picks = new Set(officeDraft(pool, 'booker', contracts)); keepDraft(); focusAfter = 'draft-booker'; render(); } }, ic('desk', 14), drafter ? `${bookerShort(drafter.name)}’s picks` : 'Booker’s picks'),
         h('button', { class: 'ghost', id: 'draft-clear', onclick: () => { d.picks = new Set(); keepDraft(); focusAfter = 'draft-clear'; render(); } }, 'Clear'))),
     h('div', { class: 'scroll draft-scroll' }, h('table', { class: trades ? 'draft-table trades' : 'draft-table', id: 'draft-table' },
-      h('tr', {}, h('th', {}, h('span', { class: 'sr-only' }, 'Pick')), head('name', 'Wrestler'), head('tier', 'Tier'), head('side', 'Side', 'wide-only'), head('sp', 'Star power', 'r', 'SP'), head('ring', 'Ring', 'r'), head('talk', 'Talk', 'r'), head('look', 'Look', 'r wide-only'), head('pot', 'Potential', 'r', 'Pot'), head('age', 'Age', 'r wide-only')),
+      h('tr', {}, h('th', {}, h('span', { class: 'sr-only' }, 'Pick')), head('name', 'Wrestler'), head('tier', 'Tier'), head('side', 'Side', 'wide-only'), head('sp', 'Drawing Power', 'r', 'DP'), head('ring', 'Ring', 'r'), head('talk', 'Talk', 'r'), head('look', 'Look', 'r wide-only'), head('pot', 'Potential', 'r', 'Pot'), head('age', 'Age', 'r wide-only')),
       rows.map((id, index) => {
         const w = pool.wrestlers[id]!, c = pool.candidates.find((x) => x.id === id)!, on = d.picks.has(id);
         const deal = contracts?.terms[id];
@@ -4785,7 +4785,7 @@ function draftScreen(): HTMLElement[] {
           h('td', { class: 'r num' }, draftGrade(w.grades.physicality.value)), h('td', { class: 'r num' }, draftGrade(w.grades.storytelling.value)),
           h('td', { class: 'r num wide-only' }, draftGrade(w.grades.persona.value)), h('td', { class: 'r num', id: `draft-pot-${id}` }, potCell(draftPotential(id), setup.difficulty, draftDivision(pool, id))), h('td', { class: 'r num wide-only' }, String(ageOf(id))));
       }))),
-    h('p', { class: 'note' }, `Ring, Talk and Look are what the territory knows of each ${mixed ? 'wrestler' : 'man'}'s work; your booker's own read starts once they're signed. Star power is drawing power: the crowds a name brings. Potential is your booker's guess at how good each can become, and progress how close each is now (100: at the peak); the guess sharpens with each bout worked for you.`),
+    h('p', { class: 'note' }, `Ring, Talk and Look are what the territory knows of each ${mixed ? 'wrestler' : 'man'}'s work; your booker's own read starts once they're signed. Potential is your booker's guess at how good each can become, and progress how close each is now (100: at the peak); the guess sharpens with each bout worked for you.`),
     h('div', { class: 'row draft-foot' },
       d.status === 'unsaved' ? h('div', { class: 'row', id: 'draft-unsaved', role: 'alert' },
         h('b', { class: 'bad' }, 'Unsaved picks. Changes are only in this tab.'),
@@ -6179,7 +6179,7 @@ function stakesOf(d: CardRead, rows: BillRead[], big: boolean) {
     `Heat ${hot.heat.now.toFixed(2)} → ${hot.heat.after.toFixed(2)}. The biggest rise on the card.`);
   const star = [...rows].sort((a, b) => Math.abs(b.power ?? 0) - Math.abs(a.power ?? 0))[0];
   if (star?.power && spSigned(star.power, level() === 'easy') !== '0') add('power', star.winner, nameOf(star.winner),
-    `Star Power ${spSigned(star.power, level() === 'easy')} expected against ${shortName(star.loser)}.`);
+    `Drawing Power ${spSigned(star.power, level() === 'easy')} expected against ${shortName(star.loser)}.`);
   const step = rows.find(r => r.story && !r.m.blowoff);
   if (step?.story) {
     const pair = step.m.wrestlers.map(shortName).join(' and ');
@@ -6265,7 +6265,7 @@ function finishedCard(live: CardsDecision | null, panel: HomeProps['big']): HTML
         h('span', { class: 'face-off', 'data-a': a, 'data-b': b }, names(a), h('span', { class: 'fc-vs' }, 'vs'), names(b)))
         : h('span', { class: 'fc-pair' }, photos(draw ? a : winner), photos(draw ? b : loser), h('b', { class: 'fc-ribbon' }, r.slot)),
       h('span', { class: 'fc-line' }, h('b', {}, hero && !draw ? `${shortName(winner)} wins` : win), h('span', {}, type),
-        power === null ? null : h('span', { class: 'fc-power' }, `Star Power ${spSigned(power, level() === 'easy')}`)),
+        power === null ? null : h('span', { class: 'fc-power' }, `Drawing Power ${spSigned(power, level() === 'easy')}`)),
       rating || heat ? h('span', { class: 'fc-stats' },
         rating ? h('b', { class: 'fc-stars' }, starRangeShort(rating)) : null,
         heat ? h('span', { class: 'fc-heat' }, heatLine(heat)) : null) : null);
@@ -7902,7 +7902,7 @@ function goalLine(): string | null {
   }
   if (beltRun()) {
     const wk = beltNext(now).week, holder = titleOf(w)?.holder;
-    return holder ? milestone(wk, `${goalMoney(VACANT_BELT.houseGate)} gate · ${nameOf(holder)} needs ${VACANT_BELT.starPower} Star Power`)
+    return holder ? milestone(wk, `${goalMoney(VACANT_BELT.houseGate)} gate · ${nameOf(holder)} needs ${VACANT_BELT.starPower} Drawing Power`)
       : milestone(wk, 'Crown a champion');
   }
   if (tvRun()) {
@@ -9689,12 +9689,12 @@ function visitorPanel(): HTMLElement | null {
   const faced = (a.met ?? []).filter((m) => g.world.promotion?.roster.includes(m.id));
   return h('section', { class: 'panel headliner', id: 'visitor-panel' },
     h('h3', {}, `${nameOf(id)} in person`),
-    h('p', { class: 'note' }, `${Cap(a.hook)}. Star Power ${spOf(id)}. ${worked.size >= x.dates.length ? `${Cap(pro(id).his)} dates are done.` : `${pro(id).He} works ${sats.filter((s) => !worked.has(s.week)).map((s) => `${saturdayWords(s.week)} in ${townAt(s.townIndex)}`).join(', ')}.`}`),
+    h('p', { class: 'note' }, `${Cap(a.hook)}. Drawing Power ${spOf(id)}. ${worked.size >= x.dates.length ? `${Cap(pro(id).his)} dates are done.` : `${pro(id).He} works ${sats.filter((s) => !worked.has(s.week)).map((s) => `${saturdayWords(s.week)} in ${townAt(s.townIndex)}`).join(', ')}.`}`),
     faced.length ? h('div', { class: 'scroll' }, h('table', { class: 'visitor-faced', id: 'visitor-faced' },
-      h('tr', {}, h('th', {}, `Faced ${pro(id).him}`), h('th', {}, 'First match'), h('th', { class: 'r' }, 'House'), h('th', { class: 'r' }, 'Stars'), h('th', { class: 'r' }, 'Star Power since the takeover')),
+      h('tr', {}, h('th', {}, `Faced ${pro(id).him}`), h('th', {}, 'First match'), h('th', { class: 'r' }, 'House'), h('th', { class: 'r' }, 'Stars'), h('th', { class: 'r' }, 'Drawing Power since the takeover')),
       faced.map((m) => h('tr', {}, h('th', { scope: 'row' }, who(m.id)), h('td', {}, `week ${wkNo(m.week)}`), h('td', { class: 'r num' }, m.house.toLocaleString('en-US')), h('td', { class: 'r num' }, starsText(m.stars)),
         h('td', { class: `r num ${satGain(m.id) >= x.starGain ? 'good' : ''}` }, `${spOf(m.id)} (${gainWords(satGain(m.id), x.starGain)})`)))))
-      : h('p', { class: 'note' }, `Nobody has faced the star yet. Whoever does, then headlines week ${wkNo(x.endWeek)}'s Saturday ${x.starGain} Star Power better than at the takeover, is the local star the run is looking for.`),
+      : h('p', { class: 'note' }, `Nobody has faced the star yet. Find a local who can face the visitor and headline on Saturday of week ${wkNo(x.endWeek)} with Drawing Power up ${x.starGain} points since the takeover.`),
     a.manager && faced.length ? h('p', { class: 'note' }, managerTerms(a.manager)) : null);
 }
 
@@ -10363,8 +10363,8 @@ function beltIntro(): HTMLElement {
     h('p', {}, `${gone ? nameOf(sc.departed!) : 'The champion'} has gone to ${office ?? 'another office'}, and the ${t?.name ?? 'championship'} is vacant. It was the office's draw, crowned on January's Saturday.`),
     slip.length ? h('p', { id: 'intro-books' }, slipStory(slip)) : null,
     h('p', {}, `Two Saturdays decide what comes next: April's (week ${wkNo(VACANT_BELT.aprilWeek)}) and May's (week ${wkNo(VACANT_BELT.endWeek)}). `,
-      veteran ? h('span', { id: 'intro-veteran' }, `${nameOf(veteran)} is the veteran who does business, Star Power ${spOf(veteran)}. `) : null,
-      prospect ? h('span', { id: 'intro-prospect' }, `${nameOf(prospect)} is the newcomer worth building, Star Power ${spOf(prospect)}: ${pro(prospect).he} draws, but the crowd hasn't made ${pro(prospect).him} a star yet.`) : null));
+      veteran ? h('span', { id: 'intro-veteran' }, `${nameOf(veteran)} is the veteran who does business, Drawing Power ${spOf(veteran)}. `) : null,
+      prospect ? h('span', { id: 'intro-prospect' }, `${nameOf(prospect)} is the newcomer worth building. With Drawing Power at ${spOf(prospect)}, ${pro(prospect).he} already sells tickets, but the crowd hasn't made ${pro(prospect).him} a star yet.`) : null));
 }
 /** The Vacant Belt's goals (D177), each with where it stands. */
 function beltGoals(): HTMLElement {
@@ -10376,13 +10376,13 @@ function beltGoals(): HTMLElement {
       goalRow('crowned', `Have a champion by the end of the Week ${wkNo(x.endWeek)} show. ${nightLabel(x.endWeek, 'Sat')}`, 'feuds',
         { state: holder ? 'current' : 'pending', progress: holder ? `${nameOf(holder)} holds the belt.` : 'Vacant.' }),
       goalRow('gate', `Take at least ${goalMoney(x.houseGate)} at that gate.`, 'office', { progress: final ? `Gate ${goalMoney(final.gate)}` : null }),
-      goalRow('star', `Finish the show with a champion at ${x.starPower} Star Power or higher.`, 'roster',
-        { state: power !== undefined && power >= x.starPower ? 'current' : 'pending', progress: power === undefined ? null : `${powerAt(power, x.starPower)} Star Power` })));
+      goalRow('star', `Finish the show with a champion at ${x.starPower} Drawing Power or higher.`, 'roster',
+        { state: power !== undefined && power >= x.starPower ? 'current' : 'pending', progress: power === undefined ? null : `${powerAt(power, x.starPower)} Drawing Power` })));
 }
 /** The Feuds tab's lead for the Vacant Belt (D177). */
 function beltLead(t: NonNullable<ReturnType<typeof titleOf>>, holder: string | null, now: number): string {
   const may = VACANT_BELT.endWeek;
-  if (holder) return now <= may ? `May's Saturday (week ${wkNo(may)}) decides the run: ${pro(holder).his} Star Power is ${spOf(holder)} against the ${VACANT_BELT.starPower} it needs, and the house has to gross ${dollars(VACANT_BELT.houseGate)}. Defend it on top, or let it be won again.` : 'The challengers.';
+  if (holder) return now <= may ? `May's Saturday (week ${wkNo(may)}) decides the run: ${pro(holder).his} Drawing Power is ${spOf(holder)} against the ${VACANT_BELT.starPower} it needs, and the house has to gross ${dollars(VACANT_BELT.houseGate)}. Defend it on top, or let it be won again.` : 'The challengers.';
   const left = [VACANT_BELT.aprilWeek, may].filter((wk) => wk >= now);
   return `${t.lineage.length ? `${nameOf(t.lineage.at(-1)!.holder)} took it to ${game!.scenario.departedTo ?? 'another office'}. ` : ''}It's won in the main event of a big show${left.length ? `: ${left.map((wk) => (wk === now ? 'this Saturday' : `week ${wkNo(wk)}'s`)).join(' or ')}` : ''}. A clean or a dirty finish crowns the winner; a DQ, a draw or a no contest leaves it vacant.`;
 }
@@ -10390,7 +10390,7 @@ function beltLead(t: NonNullable<ReturnType<typeof titleOf>>, holder: string | n
 function beltPair(): HTMLElement | null {
   const { veteran, prospect } = beltMen();
   if (!veteran && !prospect) return null;
-  const row = (id: string, role: string, why: string) => h('div', { class: 'fp-head', id: `belt-${role}` }, face(id, 22), h('b', {}, nameOf(id)), h('span', { class: 'note' }, ` · the ${role}, Star Power ${spOf(id)} · ${why}`));
+  const row = (id: string, role: string, why: string) => h('div', { class: 'fp-head', id: `belt-${role}` }, face(id, 22), h('b', {}, nameOf(id)), h('span', { class: 'note' }, ` · the ${role}, Drawing Power ${spOf(id)} · ${why}`));
   return h('div', { class: 'belt-pair', id: 'belt-pair' },
     veteran ? row(veteran, 'veteran', 'reliable, and a star already') : null,
     prospect ? row(prospect, 'prospect', `a newcomer${spOf(prospect) < VACANT_BELT.starPower ? `, ${VACANT_BELT.starPower - spOf(prospect)} short of the ${VACANT_BELT.starPower} May needs` : ''}: wins, and a title, make him a star`) : null);
@@ -10405,7 +10405,7 @@ function beltPriorities(): Priority[] {
     if (now === next) out.push({ tier: 1, kind: 'crowning', icon: 'trophy', text: `The ${t.name} is vacant: it can be won in Saturday's main event${now === may ? ', the last chance' : ''}.`, short: 'Vacant title · this Saturday', go: toBelt('See the candidates') });
     else if (next - now <= 4) out.push({ tier: 2, kind: 'crowning', icon: 'trophy', text: `The ${t.name} is vacant: it can be won at week ${wkNo(next)}'s show, ${next - now === 1 ? 'next week' : `in ${next - now} weeks`}.`, short: `Vacant title · ${saturdayWords(next)}`, go: toBelt('See the candidates') });
   }
-  if (now === may) out.push({ tier: 1, kind: 'may', icon: 'ticket', text: `May's Saturday decides the run: it has to gross ${dollars(VACANT_BELT.houseGate)}, and the champion needs Star Power ${VACANT_BELT.starPower}. The ticket price is set at the Office.` });
+  if (now === may) out.push({ tier: 1, kind: 'may', icon: 'ticket', text: `May's Saturday decides the run: it has to gross ${dollars(VACANT_BELT.houseGate)}, and the champion needs Drawing Power ${VACANT_BELT.starPower}. The ticket price is set at the Office.` });
   return out;
 }
 
@@ -10447,7 +10447,7 @@ function satIntro(): HTMLElement {
   const booker = satBookerLine({ easy: level() === 'easy', prospect: prospect ? nameOf(prospect) : null, hedgeTown });
   return h('div', { id: 'intro-sat' },
     h('p', { class: 'telegram', id: 'intro-telegram' }, `${nameOf(sc.visitor).toUpperCase()} AVAILABLE THREE SATURDAYS STOP GUARANTEE PLUS SHARE OF GATE STOP SEND DATES AND PROPOSED OPPONENTS`),
-    h('p', {}, `A national name, Star Power ${visitor ? spOf(visitor) : '?'}: more than anyone you have.`),
+    h('p', {}, `A national name, Drawing Power ${visitor ? spOf(visitor) : '?'}: more than anyone you have.`),
     h('dl', { class: 'intro-facts', id: 'intro-facts' },
       h('dt', {}, 'The dates'), h('dd', {}, `Sat. ${saturdayWords(d1)} · ${saturdayWords(d2)} · ${saturdayWords(d3)}`),
       h('dt', {}, 'After the tour'), h('dd', {}, `Sat. ${saturdayWords(x.endWeek)}`),
@@ -10601,7 +10601,7 @@ function satWhyText(adv: SaturdaysAdvice, fig: SaturdaysFigures): string {
   // His last date (I330): the manager will put the prospect over, but the prospect is too far under the takeover.
   if (w.kind === 'switch' && w.reason === 'gain') {
     const down = Math.round(Math.abs(fig.prospectGain ?? 0));
-    return `${v}'s manager will put ${pro} over at this week's date, but ${pro} is ${down} Star Power under the takeover, too far from the +${fig.bars.starGain} the star ending needs. One of ${vp.his} dates is in ${satPlanName('town')}, so the Office would send the Saturday after there too.`;
+    return `${v}'s manager will put ${pro} over at this week's date, but ${pro} has lost ${down} points of Drawing Power since the takeover. The star ending needs a gain of ${fig.bars.starGain}. One of ${vp.his} dates is in ${satPlanName('town')}, so the Office would send the Saturday after there too.`;
   }
   if (w.kind === 'switch' && w.reason === 'closed') return `${v}'s manager won't put ${pro} over, ${vp.his} dates are behind the money's pace, and none of them can reach ${satPlanName('town')} now. The money is the one ending still open, so the Office plays the rest for it.`;
   if (w.kind === 'switch') return w.reason === 'manager'
@@ -10621,7 +10621,7 @@ function satCheckText(p: SaturdaysPlanAdvice, fig: SaturdaysFigures): { text: st
     // plan's way there, not the ending (the 0.58.0 review): his refusal closes the clean loss, and the ending still
     // judges the prospect's gain and the Saturday after's house, so both are said either way.
     const gain = fig.prospectGain, needs = fig.prospect
-      ? `${pro} at Star Power +${fig.bars.starGain} on the takeover${gain !== null ? ` (${gainWords(gain, fig.bars.starGain)} so far)` : ''}, headlining ${saturdayWords(fig.endWeek)}'s show before ${fig.bars.starHouse.toLocaleString('en-US')} or more` : '';
+      ? `${pro} up ${fig.bars.starGain} points in Drawing Power since the takeover${gain !== null ? ` (${gainWords(gain, fig.bars.starGain)} so far)` : ''}, headlining ${saturdayWords(fig.endWeek)}'s show before ${fig.bars.starHouse.toLocaleString('en-US')} or more` : '';
     if (cp.state === 'ahead') return { text: `${pro}'s first match with ${vp.him} rated ${starsText(cp.now ?? 0)} before ${(cp.house ?? 0).toLocaleString('en-US')}: ${vp.his} manager will have ${vp.him} put ${pro} over at the last date.${needs ? ` The ending still needs ${needs}.` : ''}`, fix: null };
     if (cp.state === 'lost') {
       const a = fig.visitor.attraction, met = (a.met ?? []).some((x) => x.id === fig.prospect);
@@ -12350,9 +12350,9 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
   /** A focus's effects by difficulty (H3): Easy the range, Normal the numbers, Hard none (the booker's words instead). */
   const focusDetail = (f: ReturnType<typeof promoCast>, p: PromoDraft): string | null => {
     if (!f || blind()) return null;
-    const sp = level() === 'easy' ? `Star Power ${starPowerText(f.ranges.starPower[0])} to ${starPowerText(f.ranges.starPower[1])}` : `Star Power ${starPowerText(f.starPower)}`;
+    const sp = level() === 'easy' ? `Drawing Power ${starPowerText(f.ranges.starPower[0])} to ${starPowerText(f.ranges.starPower[1])}` : `Drawing Power ${starPowerText(f.starPower)}`;
     const heat = f.heatAfter !== null && f.heatWithout !== null ? `feud heat ${f.heatAfter.toFixed(2)} (${signedText(f.heatAfter - f.heatWithout, 2)})` : null;
-    const target = p.targetId && f.targetStarPower !== 0 ? `${shortName(p.targetId)} ${starPowerText(f.targetStarPower)} Star Power` : null;
+    const target = p.targetId && f.targetStarPower !== 0 ? `${shortName(p.targetId)} ${starPowerText(f.targetStarPower)} Drawing Power` : null;
     const rep = f.streak >= 2 ? `${pro(p.wrestlerId!).his} ${({ 2: 'second', 3: 'third', 4: 'fourth', 5: 'fifth' } as Record<number, string>)[f.streak] ?? `${f.streak}th`} self-promo in a row: pays less` : null;
     return [sp, heat, target, rep].filter(Boolean).join(' · ');
   };
@@ -13530,8 +13530,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
           const t = forecastPower(d.view, which, pair, s.plannedWinner, b.active, size, validMin(s.minutes) ? s.minutes : undefined, { sWinner: sp.get(s.plannedWinner) ?? 0, sLoser: sp.get(loser) ?? 0, finish: s.finish, kind: base.kind,
             falls: finishOptions(s, game!.world.finishes).find((o) => o.finish === s.finish)?.falls, blowoff: s.blowoff === true,
             paidOff: !!pm && premisePaidOff(pm.premise, { winner: s.plannedWinner, finish: s.finish, blowoff: true }) }).winner;
-          if (game!.world.starPowerRules) est.push(`${name(s.plannedWinner)} ${spSigned(t, level() === 'easy')} Star Power expected`);
-          else est.push(`${level() === 'easy' ? t.toFixed(1) : Math.round(t)} star power to ${name(s.plannedWinner)}`);
+          if (game!.world.starPowerRules) est.push(`${name(s.plannedWinner)} ${spSigned(t, level() === 'easy')} Drawing Power expected`);
+          else est.push(`${level() === 'easy' ? t.toFixed(1) : Math.round(t)} Drawing Power to ${name(s.plannedWinner)}`);
         }
       }
       return est.join(' · ');
@@ -14064,7 +14064,7 @@ function presenceIntro(): HTMLElement | null {
   const g = game!, { draw, breakout } = g.scenario;
   if (!g.world.presence || !draw || !breakout || !g.world.wrestlers[draw] || !g.world.wrestlers[breakout]) return null;
   const d = pro(draw), b = pro(breakout);
-  return h('p', { id: 'intro-presence' }, `${nameOf(draw)} is your draw: Star Power ${spOf(draw)}, the best on the roster, and the halls know what ${d.he} brings. Whether the camera does is another matter. ${nameOf(breakout)}, Star Power ${spOf(breakout)}, is the one nobody books on top; on a small screen ${b.he} might be someone else. The Talent File gives the office's read of each one's TV Presence, the broadcast desk puts them on, and the Books show who each town comes to know and who draws where.`);
+  return h('p', { id: 'intro-presence' }, `${nameOf(draw)} leads the roster with ${spOf(draw)} Drawing Power. The halls know what ${d.he} brings. Whether the camera does is another matter. ${nameOf(breakout)}, Drawing Power ${spOf(breakout)}, is the one nobody books on top; on a small screen ${b.he} might be someone else. The Talent File gives the office's read of each one's TV Presence, the broadcast desk puts them on, and the Books show who each town comes to know and who draws where.`);
 }
 
 
@@ -14977,7 +14977,7 @@ function fileOn(view: OwnerView, id: string, band?: string): HTMLElement | null 
   const r = view.roster.find((x) => x.id === id);
   if (!r) return null;
   return h('p', { class: 'file' }, h('b', {}, who(id), ': '),
-    `ring ${grade(r.est.physicality)}, talk ${grade(r.est.storytelling)}, look ${grade(r.est.persona)} · star power ${Math.round(r.starPower)}`,
+    `ring ${grade(r.est.physicality)}, talk ${grade(r.est.storytelling)}, look ${grade(r.est.persona)} · Drawing Power ${Math.round(r.starPower)}`,
     (band ?? r.record) ? ` · ${RECORD_WORDS(pro(id))[band ?? r.record!] ?? band ?? r.record}` : '');
 }
 
@@ -15798,7 +15798,7 @@ function ringsideNotes(r: WeekReport, prefix: string): HTMLElement | null {
       return h('div', { class: 'crowd-bout' },
         h('div', {}, boutLink(r.week, matchId, `${prefix}-reaction-${i}`, result, day),
           h('span', { class: 'note' }, ` · ${n.town}, ${nightLabel(r.week, day)}`)),
-        h('p', { class: 'crowd-reaction' }, read(line)));
+        h('p', { class: 'crowd-reaction' }, read(line.replace(/\bStar Power\b/g, 'Drawing Power'))));
     }));
 }
 
@@ -16407,12 +16407,12 @@ function beltEnd(): HTMLElement[] {
         if (goal.id === 'crowned' && t && holder) return t.lineage.filter(r => r.won >= sc.startWeek)
           .map(r => `${nameOf(r.holder)} · ${nightLabel(r.won, r.day)}`).join(' → ') || nameOf(holder);
         return goal.detail;
-      }, goal => goal.id === 'gate' ? finalCard(may) : goal.id === 'star' ? verdictLink('Star Power', '#end-star') : reign && verdictLink('Champion', '#end-champion')),
+      }, goal => goal.id === 'gate' ? finalCard(may) : goal.id === 'star' ? verdictLink('Drawing Power', '#end-star') : reign && verdictLink('Champion', '#end-champion')),
       reign && !folded ? h('figure', { class: 'title-wall', id: 'end-champion' }, h('div', wallAttrs(), championPhoto(reign, false, 'tw-new')),
         h('figcaption', { class: 'tw-copy' }, h('span', { class: 'label' }, 'The newest photograph on the office wall'), h('b', {}, `${nameOf(reign.holder)}, champion${who ? `: ${who}` : ''}`), h('span', {}, wonLine(reign)))) : null,
       !folded ? h('div', { class: 'headline-stats' },
         h('div', { id: 'end-house' }, h('span', { class: 'label' }, 'May\'s Saturday'), may ? [h('b', { class: `num ${met('gate') ? 'good' : 'bad'}` }, amount(may.gate)), h('span', { class: 'note num' }, `${may.attendance.toLocaleString('en-US')} of ${may.capacity.toLocaleString('en-US')}${before ? ` · March's: ${dollars(before.gate)}` : ''}`)] : h('span', { class: 'note' }, may === null ? 'The show didn’t run' : 'Gate unavailable')),
-        h('div', { id: 'end-star' }, h('span', { class: 'label' }, 'The champion\'s Star Power'), sp !== null ? [h('b', { class: `num ${met('star') ? 'good' : 'bad'}` }, String(sp)), h('span', { class: 'note num' }, `against ${VACANT_BELT.starPower}`)] : h('span', { class: 'note' }, 'no champion')),
+        h('div', { id: 'end-star' }, h('span', { class: 'label' }, 'The champion\'s Drawing Power'), sp !== null ? [h('b', { class: `num ${met('star') ? 'good' : 'bad'}` }, String(sp)), h('span', { class: 'note num' }, `against ${VACANT_BELT.starPower}`)] : h('span', { class: 'note' }, 'no champion')),
         h('div', {}, h('span', { class: 'label' }, 'Cash'), cashFigure(gained, v.goals), h('span', { class: 'note num' }, `${moneyResult(cash)} from ${amount(sc.startCash)}`))) : null,
       unsavedPanel(),
       replayControls()),
@@ -16466,7 +16466,7 @@ function satEnd(): HTMLElement[] {
   const { g, v, sc, x, folded, last, final, dates, over, met, cash, gained, town, heading, rows } = tourEvidence();
   const labels = {
     money: `Tour net after the visitor’s cut · ${amount(x.money)} over three sellouts`,
-    star: `A local who faced the visitor headlines · gain ${x.starGain} Star Power and draw ${x.starHouse.toLocaleString('en-US')}`,
+    star: `A local who faced the visitor headlines · gain ${x.starGain} points of Drawing Power and sell ${x.starHouse.toLocaleString('en-US')} tickets`,
     town: `A ${town} Saturday of its own · ${x.townHouse.toLocaleString('en-US')} or more`,
   };
   const ends = routeGoals(v, ['money', 'star', 'town'], [], y => {

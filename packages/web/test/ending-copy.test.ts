@@ -94,7 +94,7 @@ describe('The Vacant Belt', () => {
     expect(beltHeading({ ...base, won: true, star: true, sp: 501 })).toBe('Bell holds the belt. May drew $7,000.');
     expect(beltHeading({ ...base, crowned: false, gateMet: false })).toBe('The belt is still vacant.');
     expect(beltHeading({ ...base, gateMet: false, gate: 699899 })).toBe('May’s gate fell $1.01 short.');
-    expect(beltHeading(base)).toBe('Bell needed 0.1 more Star Power.');
+    expect(beltHeading(base)).toBe('Bell needed 0.1 more Drawing Power.');
     expect(beltHeading({ ...base, folded: true })).toBe('The promotion went out of business');
   });
 });
@@ -123,7 +123,7 @@ describe('Three Saturdays', () => {
     const r = tourResult(miss);
     expect(r.heading).toBe('The tour ended without a win.');
     expect(r.rows.money).toContain('$0.01 short');
-    expect(r.rows.star).toContain('0.1 more Star Power');
+    expect(r.rows.star).toContain('0.1 more Drawing Power');
     expect(r.rows.star).toContain('601 more');
     expect(r.rows.town).toContain('1 more');
   });

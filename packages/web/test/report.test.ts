@@ -159,7 +159,7 @@ describe('the ringside critic', () => {
     expect([plain.stip, plain.falls, plain.firstFall]).toEqual([undefined, undefined, undefined]);
   });
 
-  it('marks an upset when the smaller name wins, by Star Power before the week (D182)', () => {
+  it('marks an upset when the smaller name wins, by Drawing Power before the week (D182)', () => {
     const ids = Object.values(start.wrestlers).filter((x) => x.starPower > 0).sort((x, y) => x.starPower - y.starPower);
     const small = ids[0]!, big = ids.at(-1)!;
     expect(small.starPower).toBeLessThanOrEqual(UPSET_SHARE * big.starPower);
@@ -454,7 +454,7 @@ describe('Channel 6 in a saved run (Codex, channel-6 review)', () => {
   const id = { engine: ENGINE_VERSION, compatible: [] as string[], constantsHash: constantsHash(C), rulesetVersion: RULESET_VERSION, scenarioIds: [CHANNEL_SIX.id as string] };
   const saveOf = (rs: WeekReport[]): Save => ({ v: 2, engine: ENGINE_VERSION, world, scenario, answers: {}, answersWeek: world.week + 1, reports: rs, verdict: null, draft: null });
 
-  it('keeps the comparisons only with full reports, including rounded changes in Star Power', () => {
+  it('keeps the comparisons only with full reports, including rounded changes in Drawing Power', () => {
     const rs = compactReports(structuredClone(reports));
     const saved = rs.at(-1)!.forecast?.causes;
     expect(saved?.power).toBeDefined();
@@ -634,8 +634,8 @@ describe('the promo ends in the week report (D218)', () => {
     expect(n.closerLift).toBe(0.02);
     const p1 = n.promos!.find((p) => p.segmentId === 'P1')!, p2 = n.promos!.find((p) => p.segmentId === 'P2')!;
     expect(p1.closedTowns).toEqual([townIn(r.world, town)]);
-    expect(promoNightLine(p1, 'standard')).toBe(`${nameIn(r.world, x)}'s promo: Star Power +1; closed the show, next crowd +2% in ${townIn(r.world, town)}`);
-    expect(promoNightLine(p2, 'standard')).toBe(`${nameIn(r.world, y)}'s promo: Star Power +1; opened the show, first bout +0.03★`);
+    expect(promoNightLine(p1, 'standard')).toBe(`${nameIn(r.world, x)}'s promo: Drawing Power +1; closed the show, next crowd +2% in ${townIn(r.world, town)}`);
+    expect(promoNightLine(p2, 'standard')).toBe(`${nameIn(r.world, y)}'s promo: Drawing Power +1; opened the show, first bout +0.03★`);
     // A week without the ends has neither.
     const plain = weekReport(start, r).nights.find((m) => m.day === n0.day)!;
     expect(plain.closerLift).toBeUndefined();
@@ -665,7 +665,7 @@ describe('promos in the week report (D211)', () => {
     expect(rows[k2 - 1]).toEqual({ kind: 'bout', m: n.matches[0] });
     expect(rows.filter((row) => row.kind === 'bout').length).toBe(n.matches.length);
     const p1 = (rows[k1] as { p: Parameters<typeof promoNightLine>[0] }).p, p2 = (rows[k2] as { p: Parameters<typeof promoNightLine>[0] }).p;
-    expect(promoNightLine(p1, 'standard')).toBe(`${nameIn(r.world, x)}'s promo: Star Power +1; the feud built`);
+    expect(promoNightLine(p1, 'standard')).toBe(`${nameIn(r.world, x)}'s promo: Drawing Power +1; the feud built`);
     expect(promoNightLine(p2, 'standard')).toBe(`${nameIn(r.world, z)}'s promo didn't go on: ${nameIn(r.world, z)} wasn't there`);
     // The week's biggest promo is one that went on.
     expect(biggestPromo(weekReport(start, r2))?.segmentId).toBe('P1');

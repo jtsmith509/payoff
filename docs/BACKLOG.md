@@ -285,13 +285,13 @@ The second sketch replaced this one.
 
 ### 134. Rename Star Power (raised 2026-12-23)
 
-**Status:** the owner chose Drawing Power on 2026-12-24 (D239). Queued as [Q111](queue/Q111-drawing-power.md). The tier called Star keeps its name.
+**Status:** the owner chose Drawing Power on 2026-12-24 (D239). Built in Version 351 (I484, [Q111](queue/reports/Q111.md)). The short label is DP. The tier called Star and the broadcast goal *Make a star* keep their names.
+
+**Open:** none.
 
 The owner: "I'm also afraid 'Star Power' of a wrestler is too similar to 'star rating' of a match. Should we change 'Star Power' to 'Draw Power'?" **Recommended:** Drawing Power. "Draw" already means a match nobody wins, on about 135 lines.
 
 **Size** (main at `0d721baf`): about 65 lines the player reads, in 16 files. The short label SP would be DP. About 150 lines in tests change with them. The code can keep its own name for it. The new name is three letters longer, so table headings and phone rows need a look. One Build job.
-
-**Also to decide:** the tier called "Star" on the roster, in promos and in the records.
 
 ### 135. Pick a reason, on other screens (raised 2026-12-23)
 

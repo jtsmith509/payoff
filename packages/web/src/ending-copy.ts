@@ -79,7 +79,7 @@ export function beltHeading(x: Result & {
     if (x.gate === null) return 'May’s show didn’t run.';
     return x.gate !== undefined && x.gate < x.floor ? `May’s gate fell ${amount(x.floor - x.gate)} short.` : 'May’s gate missed its target.';
   }
-  if (!x.star && x.name && x.sp !== undefined && x.sp < x.target) return `${x.name} needed ${points(x.target - x.sp)} more Star Power.`;
+  if (!x.star && x.name && x.sp !== undefined && x.sp < x.target) return `${x.name} needed ${points(x.target - x.sp)} more Drawing Power.`;
   return '';
 }
 
@@ -111,8 +111,8 @@ export function tourResult(x: Tour) {
   const money = over === undefined ? missing : over === null ? 'No tour dates.'
     : `${cashCell(over).text} against three sellouts · ${resultMargin(over, x.target)}`;
   const star = house === undefined ? noShow : local === undefined ? missing : local === null ? 'No headliner faced the visitor.'
-    : [`${local.name} · ${local.gain > 0 ? '+' : ''}${points(local.gain)} Star Power · ${count(house)} paid`,
-      local.gain < x.starGain ? `${points(x.starGain - local.gain)} more Star Power needed` : resultMargin(local.gain, x.starGain, n => `${points(n)} Star Power`),
+    : [`${local.name} · ${local.gain > 0 ? '+' : ''}${points(local.gain)} Drawing Power · ${count(house)} paid`,
+      local.gain < x.starGain ? `${points(x.starGain - local.gain)} more Drawing Power needed` : resultMargin(local.gain, x.starGain, n => `${points(n)} Drawing Power`),
       ticketMargin(house, x.starHouse)].join(' · ');
   const town = x.visited === undefined ? missing : !x.visited ? `No tour date in ${x.place}.`
     : !final ? noShow : final.town !== x.place ? `The return was in ${final.town}.`

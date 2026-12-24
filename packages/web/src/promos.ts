@@ -152,9 +152,9 @@ export function promoResultLine(e: PromoEffect, nameOf: (id: string) => string, 
   const who = nameOf(e.wrestlerId);
   if (!e.ran) return `${who}'s promo didn't go on: ${who} wasn't there`;
   const hard = level === 'hard';
-  const parts = [`Star Power ${hard ? muchly(e.starPower) : signed(e.starPower)}`];
+  const parts = [`Drawing Power ${hard ? muchly(e.starPower) : signed(e.starPower)}`];
   if (e.feud !== 'none') parts.push(`the feud ${e.feud}`);
-  if (e.targetId && e.targetStarPower !== 0) parts.push(`${nameOf(e.targetId)} ${hard ? muchly(e.targetStarPower) : `${signed(e.targetStarPower)} Star Power`}`);
+  if (e.targetId && e.targetStarPower !== 0) parts.push(`${nameOf(e.targetId)} ${hard ? muchly(e.targetStarPower) : `${signed(e.targetStarPower)} Drawing Power`}`);
   // The promo ends (D218): the lift where it landed.
   if (e.opened !== undefined) parts.push(`opened the show, ${hard ? 'warmed the house for the first bout' : `first bout ${openerText(e.opened)}`}`);
   if (e.closed && e.closed.towns.length) parts.push(`closed the show, ${hard ? 'sent the crowd home wanting the next show' : `next crowd ${liftShare(e.closed.lift)} in ${andList(e.closed.towns.map(townOf))}`}`);

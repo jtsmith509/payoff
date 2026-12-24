@@ -431,7 +431,7 @@ function recordsSection(): HTMLElement | null {
   const since = g.stars && g.stars.since > (g.reports[0]?.week ?? 0) ? g.stars.since : null;
   const notes = [
     g.run?.rebuilt ? `Rebuilt from a save made on ${g.run.rebuilt}: these records are the rebuilt run's.` : null,
-    since !== null ? `Star Power tracked since ${page.weekLabel(since, false).replace(/^Year \d+ · /, '')}${page.calendarWeek(since).year !== season ? `, ${yearName(page.calendarWeek(since).year)}` : ''}.` : null,
+    since !== null ? `Drawing Power tracked since ${page.weekLabel(since, false).replace(/^Year \d+ · /, '')}${page.calendarWeek(since).year !== season ? `, ${yearName(page.calendarWeek(since).year)}` : ''}.` : null,
   ].filter((x): x is string => !!x);
   return ledgerSection('books-records', 'Records',
     both ? h('div', { class: 'tabs rec-tabs', role: 'group', 'aria-label': 'Records for' },
@@ -447,11 +447,11 @@ function recordsSection(): HTMLElement | null {
         rank(c.rank, crowds), h('b', { class: 'rec-value num' }, c.attendance.toLocaleString('en-US')),
         h('span', { class: 'rec-what' }, page.venueLink(c.townId, c.town, `rec-crowd-${k}-venue`), h('small', {}, `of ${c.capacity.toLocaleString('en-US')}${c.attendance >= c.capacity ? ', sold out' : ''} · ${page.showWord(c.kind)}`)),
         h('span', { class: 'rec-when' }, recordShow(c.week, c.day, c.town, `rec-crowd-${k}-show`)))), 'No shows yet.'),
-      board('rec-stars', 'Peak Star Power', 'Each wrestler\'s highest, once, kept after leaving.', stars.map((x, k) => h('li', { class: 'rec-row', id: `rec-star-${k}` },
+      board('rec-stars', 'Peak Drawing Power', 'Each wrestler\'s highest, once, kept after leaving.', stars.map((x, k) => h('li', { class: 'rec-row', id: `rec-star-${k}` },
         rank(x.rank, stars), h('b', { class: 'rec-value num' }, String(x.sp)),
         h('span', { class: 'rec-what rec-who' }, g.world.wrestlers[x.id] ? page.face(x.id, 24) : null, billedName(x.id, x.name, `rec-star-${k}-name`),
           h('small', {}, g.world.promotion?.roster.includes(x.id) ? 'on the roster' : 'no longer on the roster')),
-        h('span', { class: 'rec-when note' }, `Week ${page.calendarWeek(Math.max(1, x.week)).weekOfYear} · ${page.spanOf(Math.max(1, x.week)).replace(/, \d{4}$/, '')}${page.calendarWeek(Math.max(1, x.week)).year !== season ? `, ${yearName(page.calendarWeek(Math.max(1, x.week)).year)}` : ''}`))), 'No Star Power recorded yet.'),
+        h('span', { class: 'rec-when note' }, `Week ${page.calendarWeek(Math.max(1, x.week)).weekOfYear} · ${page.spanOf(Math.max(1, x.week)).replace(/, \d{4}$/, '')}${page.calendarWeek(Math.max(1, x.week)).year !== season ? `, ${yearName(page.calendarWeek(Math.max(1, x.week)).year)}` : ''}`))), 'No Drawing Power recorded yet.'),
       // The feuds sold on a premise (D178), newest first: each names its premise and whether it paid off as the crowd wanted.
       prem.length ? board('rec-premises', 'Premise feuds', 'Feuds sold on a premise, newest first, and whether the blowoff was the payoff the crowd wanted.', prem.map((x, k) => h('li', { class: 'rec-row', id: `rec-premise-${k}` },
         h('span', { class: `rec-rank premise-mark ${x.paidOff ? 'payoff' : x.paidOff === false ? 'nopayoff' : ''}` }, x.paidOff ? '✓' : x.paidOff === false ? '✗' : '·'),

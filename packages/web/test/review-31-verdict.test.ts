@@ -151,7 +151,7 @@ it('Review 31 · Three Saturdays shows exact gains on every winning route and cr
     over: 450001, target: 450000, final: { attendance: 3000, town: 'Millbrook' }, visited: true,
     local: { name: 'Reed', gain: 12.25 }, starGain: 10, starHouse: 3000, townHouse: 2400 });
   expect(rows.money).toContain('$0.01 over');
-  expect(rows.star).toContain('2.25 Star Power over');
+  expect(rows.star).toContain('2.25 Drawing Power over');
   expect(rows.star).toContain('Right on target');
   expect(rows.town).toContain('600 tickets over');
 });

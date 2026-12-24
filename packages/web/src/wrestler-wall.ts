@@ -48,7 +48,7 @@ export function corner(p: Face | undefined, side: 'left' | 'right', bust: Wall['
     h('div', { class: 'ww-bust', 'aria-hidden': 'true' }, bust(p.id)),
     h('div', { class: 'ww-info' }, h('strong', {}, p.name),
       h('div', {}, [p.side, p.style, p.age].filter(Boolean).join(' · ')),
-      stat('Star Power', Math.round(p.power)), stat('Ring', p.ring), stat('Talk', p.talk), stat('Look', p.look),
+      stat('Drawing Power', Math.round(p.power)), stat('Ring', p.ring), stat('Talk', p.talk), stat('Look', p.look),
       h('div', { class: 'ww-feud' }, p.feud ?? 'No running feud')),
   ] : h('strong', { class: 'ww-empty' }, side === 'left' ? 'Pick a wrestler' : 'Opponent'));
 }
@@ -88,7 +88,7 @@ export function wrestlerWall(w: Wall): HTMLElement {
   };
   const tile = (p: Face) => {
     const held = p === first, m = p.match;
-    const label = [p.name, p.side, `Star Power ${Math.round(p.power)}`, p.unavailable, held && 'Picked',
+    const label = [p.name, p.side, `Drawing Power ${Math.round(p.power)}`, p.unavailable, held && 'Picked',
       m?.stars, m?.heat?.tile && `Heat ${m.heat.tile}`, m?.choice && `${m.choice}’s pick`, m?.warning].filter(Boolean).join(', ');
     const el = h('button', { class: 'ww-face', type: 'button', value: p.id, id: `wall-face-${p.id}`,
       'aria-label': label, 'data-name': p.name, 'data-reason': p.unavailable, 'data-held': held && 'true',

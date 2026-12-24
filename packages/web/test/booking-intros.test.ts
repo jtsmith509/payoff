@@ -13,16 +13,16 @@ describe('meeting the wrestlers in a booking', () => {
   it('introduces just the new names, with a new slate in another career', () => {
     const first = visit()!;
     expect(first.lines.map(x => x.id)).toEqual(['a', 'b']);
-    expect(first.lines[0]!.text).toMatch(/Brawler from Dover.*24 bouts.*Star Power 125/);
+    expect(first.lines[0]!.text).toMatch(/Brawler from Dover.*24 bouts.*Drawing Power 125/);
     expect(first.stan).toMatch(/Ace.*Kit|Kit.*Ace/);
     expect(visit({ seen: first.marks, pair: [b, a] })).toBeNull();
     expect(visit({ seen, pair: [a, c] })?.lines.map(x => x.id)).toEqual(['c']);
     expect(visit()).toEqual(first);
   });
-  it('keeps the record without repeating Star Power already shown beside each portrait', () => {
+  it('keeps the record without repeating Drawing Power already shown beside each portrait', () => {
     const intro = visit({ powerOnBill: true })!;
     expect(intro.lines[0]!.text).toContain('24 bouts');
-    expect(intro.lines.every(line => !line.text.includes('Star Power'))).toBe(true);
+    expect(intro.lines.every(line => !line.text.includes('Drawing Power'))).toBe(true);
     expect(intro.marks).toEqual(visit()!.marks);
   });
   it('contrasts an untested newcomer with a veteran and respects a reigning champion', () => {
