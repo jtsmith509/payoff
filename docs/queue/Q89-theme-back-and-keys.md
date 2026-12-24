@@ -14,7 +14,7 @@ Look at the current game first. If a part is already there, say so in the report
 2. **Back closes what's open.** With a wrestler's file, a help card or a sheet open, the browser's Back and a phone's back gesture close it. A second Back does what it does today.
 3. **No accidental approval.** Check every shortcut and every Enter and Space path on the Office, the cards, the call, the broadcast desk and Delegate. A key held down, or pressed as the page changes, never confirms, runs a week or spends money. Fix what fails.
 4. **Focus comes back** to the control that opened a panel, on every panel.
-5. **Room to tap and read at 320 and 390 px.** Every action is at least 44 px, and the small print on the back of a picture card is at least 12 px.
+5. **Room to read at 320 and 390 px.** The small print on the back of a picture card is at least 12 px. [Q110](Q110-repair-the-phone.md) gives every action its 44 px, so leave that to it.
 
 Start from `origin/release-next`.
 

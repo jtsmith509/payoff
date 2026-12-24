@@ -508,6 +508,18 @@ The designer answered 52 questions through a Codex interview chat while travelin
 - *A phone:* one column; the poster opens in place under its row. At 900 px and up, the list is the left column and the poster stays beside it (my call: the poster is inside its row in the page, laid beside the list with `display: contents`, so one tree serves both widths and a screen reader meets it after its row).
 
 
+**D240. The office gets a set of tunes** (the owner, 2026-12-24: "I want enough music so it's not noticeably repetitive."). Amends D239's one looping tune (BACKLOG 143).
+- Twelve original tunes of two to three minutes by one small 1952 band, each with its own speed, key and lead instrument. A minute of quiet follows each, so the first repeat comes after about 40 minutes. The order changes each round and no tune comes back in under about 25. The number and the quiet are the release owner's call from what the owner asked for.
+- The owner makes them from [the brief](MUSIC-BRIEF.md) and they go in one at a time. The first arrived with this decision, and the owner chose it as the sound for the whole set. None goes into the repository until its license is on file.
+- [Q114](queue/Q114-the-office-music.md) builds the player now. Music stays off until there are six, and the owner then decides whether a new player hears it.
+
+**D239. Five short answers** (the owner, 2026-12-24: "Yes, go ahead with all five."). They clear five items off the short-term backlog.
+- *Star Power becomes Drawing Power* (BACKLOG 134). It sounded too much like a match's star rating. The short label is DP. The roster tier called Star keeps its name, and so does the code's.
+- *The opener gets 30% of the main event's production money* (144), in new Promotion Mode and Sandbox careers. The best pair steals the show from the opening spot 24% of the time instead of 19%, for about 1.8% of weekly profit. The storylines keep today's split.
+- *Wrestler pay stays as it is* (139). The share of the gate a player sets is shelved until rival promotions arrive. Under it, a player who keeps swapping for bigger names earns about $29,000 more over two years than the best steady share. Version 296 stays reserved and its branch is kept.
+- *Music starts with one slow office tune* (143) with its own switch, from [the brief](MUSIC-BRIEF.md). The owner picks the take. (Amended by D240: a set of twelve.)
+- *The first town keepsake is a ticket stub* (111), from a show the player ran, starting with Millbrook.
+
 **D238. Wrestling action is drawn in ink; places stay painted** (the owner, 2026-12-22, after an outside art review of Version 267; BACKLOG 124). Amends D237.
 - *The rule.* Places and environments keep D237's painted look, set by Millbrook Armory: armory exteriors, the promoter's office, towns and roads. Wrestling action is drawn as an inked 1952 fight poster or halftone print, like a printed arena program or newspaper: the match flashes, the finishes, the opening's match beat and any other picture in the ring. The halftone portraits already fit.
 - *The reference.* Until an inked action frame is approved, the title screen's empty armory sets the ink style: deep navy-black, warm amber light, muted brick red, cream canvas and bold inked line. The Stroud–Slade strikes still set proportions, expression and contact. Their painted rendering no longer sets the look of action.
@@ -6513,13 +6525,6 @@ A station review with no counting shows is an early look. In the deciding week t
 - The main event opens on its question. A step taller than the screen now shows from its heading down (`showStep` in `main.ts`). It used to be centred, which hid *Who wins?* under the panel's title on a phone. Browser 1492 checks both routes at 393×659.
 - *Checks.* `ring-still.test.ts` covers the five views, swapped wrestlers, missing heads and reuse across careers. Browser 1490 checks both routes, switching winners and a draw. Browser 1491 books by keyboard at 320 px with images blocked, including an invalid length and a correction. Migrated 29, 66, 70, 71, 76, 92, 155, 177, 178, 187, 241, 287, 290 and 321 for the new order, labels, positions, screen widths and draw. The [report](queue/reports/Q105.md) includes the picture comparisons.
 
-**I480 (2026-12-24). A finished card worth looking at (Version 347, Q106, backlog 159).** Home shows the bill once the last match is set. The rules, saves and week's action stay the same.
-
-- The main event uses the booking desk's lockup. Other matches run from the semi-main to the opener. Both faces stay bright on a draw. A match opens its row, a town its booking sheet. Saturday comes first when there are two cards. Switching to the road changes only the view.
-- Up to three stakes, in order of title, payoff, pinned date, refusal warning, biggest heat rise, biggest Star Power move and next story beat. The same forecasts drive Home and the running order. Heat accounts for both cards and the pair's interview. The Star Power figure belongs to the winner.
-- The road gets a separate crowd for each stop with an estimate. A new town says “Your first visit”. Only a known taste gets a reading of the card. Champion keeps the faces, halls, finishes, prices, dates and appointments without forecasts or tastes. The Classic keeps its burgundy and gold.
-- *Checks.* Browser 1500 compares the bill to the chosen finish and the running order on all three levels, checks the narrow phone and opens the opener. Browser 1501 switches between Saturday and the road, visits a hall and opens the main event. Browser 1502 follows a refusal warning through the receipt. Browser 1503 checks the Classic’s sellout and switch. See the [pictures and checks](queue/reports/Q106.md).
-
 **I481 (2026-12-24). Why it went that way (Version 348, Q107, backlog 130).** The week supplies the paper with comparisons. Same rules, engine version and saves. An old paper keeps its old advice.
 
 - Compare one thing at a time with the same draw, cap, workers and decisions. For a house, rank the card again and count the difference in people, keeping 5% of the actual crowd or more. A price change compares with the town's last visit and keeps the change in gate too. No visit means no price line.
@@ -6528,18 +6533,33 @@ A station review with no counting shows is an early look. In the deciding week t
 - Jobber and Veteran lead with the largest multiple of its threshold, in show order on ties. Give the biggest gain and loss two weeks off across the circuit. Choose from the rest on reopening, using the same earlier papers. A loss to luck can lead if no eligible booking clears the bar. Without a cause, keep the earlier advice. Name a feud with a recorded reading on a heat line. The people gained belong to the whole bill. Never add causes. Champion keeps the same page.
 - *Checks.* Added comparisons and replay in `night-tick`, public figures, gate, compact rows, save damage and archive in `report`, and price, luck, named feuds and both leads resting across towns in `recap-notes`. Browser 1510 checks all three levels after reload. The invented results in 60, 328, 333, 341 and 770 leave out comparisons from the card they replace.
 
+**I480 (2026-12-24). A finished card worth looking at (Version 347, Q106, backlog 159).** Home shows the bill once the last match is set. The rules, saves and week's action stay the same.
+
+- The main event uses the booking desk's lockup. Other matches run from the semi-main to the opener. Both faces stay bright on a draw. A match opens its row, a town its booking sheet. Saturday comes first when there are two cards. Switching to the road changes only the view.
+- Up to three stakes, in order of title, payoff, pinned date, refusal warning, biggest heat rise, biggest Star Power move and next story beat. The same forecasts drive Home and the running order. Heat accounts for both cards and the pair's interview. The Star Power figure belongs to the winner.
+- The road gets a separate crowd for each stop with an estimate. A new town says “Your first visit”. Only a known taste gets a reading of the card. Champion keeps the faces, halls, finishes, prices, dates and appointments without forecasts or tastes. The Classic keeps its burgundy and gold.
+- *Checks.* Browser 1500 compares the bill to the chosen finish and the running order on all three levels, checks the narrow phone and opens the opener. Browser 1501 switches between Saturday and the road, visits a hall and opens the main event. Browser 1502 follows a refusal warning through the receipt. Browser 1503 checks the Classic’s sellout and switch. See the [pictures and checks](queue/reports/Q106.md).
+
 **I482 (2026-12-24). The paper in pictures (Version 349, Q108, backlog 130).** Page only. The newspaper lives in `screens/paper.ts`. No further save or rule changes.
 
 - Keep the edition, headline, story and naming rules. Print one weekly total beside the dated still of the played finish. Look up the pair that worked, including a substitution. An injury on the road gets the injured wrestler's last bout. On Saturday a standout undercard bout still earns the photograph.
 - Use I481's selector for up to three gains and three losses. The leads rest across towns and opponents. A fact stays on Champion without the measured reason or heat. An old week opens with its saved material and earlier advice. A live link opens a price, previews a pair, opens an editable time, or goes to a record. A fall to luck offers the bout record alone. Leave an existing draft intact.
 - Main event first on each card. Keep the critic's average and best night, the pairing's result and the link to its actual appearances. Shade a hall to the share of seats it filled and also print the head count and capacity. Open that night from the hall. The six largest movements in whole Star Power open the wrestlers' files.
+- On joining: the result's stamp sits on the winner's half. It was always on the left, over the loser whenever the second name won. A dirty finish is stamped *Dirty win*, the game's own name for it.
 - *Checks.* The shared selector and archive cases are covered in I481. Browser 1520–1522 cover the layout, links, actual finishes, earlier advice and Champion. Migrated 170, 180, 225, 340, 341, 700, 730, 731 and 1281 for the card order, photos and single money strip.
+
+**I486 (2026-12-24). A stub from Millbrook (Version 353, Q113, BACKLOG 111, D239).** Page and art only. The engine and saves stay the same.
+
+- Millbrook Armory keeps the first show and a second ticket only if a later crowd exceeds the first. A tie keeps the earlier night. Press a stub to open that week. A missing opening in the books changes the first label to “Oldest on file”.
+- The report supplies the date, the gate divided by paid attendance, the billed winner or decision and the house. An empty house with no price shows a dash. A seat chosen from the territory seed stays the same. Older packed weeks retain every field this needs.
+- The street build makes one 600 × 400 copy of the Q75 master. The sheet requests it only when it has a ticket. On disk or if the picture fails the ticket prints on plain stock. Each button names the visit in one sentence.
+- *Checks.* The keepsakes tests compare 104 played weeks, pack and read the archive, and cover ties, gaps, two visits in one week, draws, no contests and empty houses. Browser 1560 covers the first two weeks, the link, missing art, truncated history, one shared picture and a $10.50 ticket at 320, 390, 430 and 1280 px.
 
 **I483 (2026-12-24). Repair the phone (Version 350, Q110, backlog 162).** Page only. No change to bookings, saves or the words in the bars.
 
 - The Card editor lays out its own fields at every panel width. Winner takes the first line in a narrow panel. The bell and count sit above the tab's name. More measures the space between both bars and scrolls inside it.
 - On narrow screens and touch devices, text fields and lists use at least 16 px at every reading size. Pinch zoom stays available. Give buttons and names 44 px in both directions. Roster names use the spare space around the line. Two names in the feud picker share the row, each with its own target.
-- *Checks.* Browser 1530 walks the phone screens at three sizes with Standard and Largest type, measuring the controls, the bell, More and the width of the page. Browser 1531 checks the three Card fields at 320, 393, 768 and 1024 px. No new unit test for browser layout.
+- *Checks.* Browser 1530 walks the phone screens at three sizes with Standard and Largest type, measuring the controls, the bell, More and the width of the page. Browser 1531 checks the three Card fields at 320, 393, 768 and 1024 px. Browser 890 covers the pinned name beside pay in Compare and 463 covers the night report. The promo setup in 170 chooses the two calls by keyboard and waits for each selection. No new unit test for browser layout.
 
 **I484 (2026-12-24). Drawing Power (Version 351, Q111, backlog 134, D239).** A wrestler has Drawing Power and a match earns stars. DP is the short label. The Star tier and *Make a star* on the broadcast desk keep their names.
 

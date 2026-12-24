@@ -1,0 +1,93 @@
+# The office music
+
+Twelve short tunes for the hours between shows, with their own on and off switch. The owner asked for "enough music so it's not noticeably repetitive" on 2026-12-24 ([D240](DECISIONS.md), backlog 143). The owner makes the tunes in a music generator. Codex builds [the player](queue/Q114-the-office-music.md).
+
+## What it's for
+
+It's a weekday night in 1952. The show's over in the next town, the phone has stopped, and the promoter is at the desk with next week's card. The player will hear this for an hour at a time while reading, so it has to sit behind the reading. A tune you'd whistle on the way out is too much. You should notice it when it stops.
+
+## How it stays fresh
+
+- **Twelve tunes of two to three minutes,** with about a minute of quiet after each. That's roughly 40 minutes before you hear anything twice.
+- **The order changes every time round.** Every tune plays once before a new round starts, and a tune from the end of one round never opens the next. After the first 40 minutes no tune comes back in less than about 25. The game remembers where it was between sessions.
+- **Each has its own speed, key and lead instrument,** so two in a row don't sound like the same tune.
+- **One small band plays them all,** so it still sounds like one game.
+- Tunes can be added one at a time. Six is enough to switch music on, at about 20 minutes before a repeat.
+
+## The first tune
+
+The owner sent one on 2026-12-24 and chose it as **the sound for the whole set**: "Yes, use this sound for the whole set." Every other tune is the same band on another night. Nobody here can hear it, so these are measurements.
+
+- 76 seconds at 75 beats a minute, with B flat as its home chord. The brief asked for 76 and F. Either key is fine.
+- The loudness is even all the way through, which suits reading. It's recorded very hot and touches the ceiling in about 20 places, so we turn it down. If the generator offers a WAV, send that instead.
+- What looks like a horn leads the first 40 seconds and is the strongest thing in it. The piano leads from there. The owner likes it that way. Keep the horn at that level in the tunes that have one, and no louder.
+- It has a proper ending, so it doesn't need to loop. **It's short for the set.** If the generator has an *extend* button, take it to about two and a half minutes.
+
+## In hand
+
+| Tune | Length | What we measured | Closest to |
+|---|---|---|---|
+| 1 | 1:16 | 75 beats a minute, B flat, a horn then the piano | 1 |
+| 2 | 2:29 | 65 beats a minute, F minor, exactly as loud as the first, darker, and the lead sits further back. The bass drops out for about ten seconds at two minutes, then the band comes back and it rings to a close | 5 |
+| 3 | 2:27 | 89 beats a minute, B flat, an easy walk, very even. Sounds closest to tune 2. It stops for half a second near the end, then one last chord | 3 |
+
+Three of twelve, a little over six minutes of music. None is in the repository. That waits for the license terms. All three are recorded hot enough to clip, tune 3 the most, so a WAV or a quieter export is worth having if the generator offers one.
+
+## Paste this
+
+**If the generator can start from a tune you already have,** start each one from the first tune. That holds the band and the room together better than words can. Then paste the first block and add one line from the list under it. If the words you used for the first tune were different, send them and this block will be rewritten to match.
+
+```text
+Instrumental only. Early 1950s small-group jazz, after hours in a small wooden room. Brushes on snare, upright bass, warm upright piano. Sparse and unhurried, lots of space. Mono-era ribbon-microphone warmth, no vinyl crackle. Steady volume. Starts straight in, ends quietly on its own, no fade. About two and a half minutes.
+```
+
+| | Add this line |
+|---|---|
+| 1 | Slow blues with a lazy swing, 76 BPM, B flat major, muted trumpet far back in the room. *(The one the owner sent.)* |
+| 2 | Slow ballad, 64 BPM, D flat major, piano leads, a few notes at a time. |
+| 3 | Easy walking blues, 92 BPM, G major, soft vibraphone leads. *(The third one sent is closest to this.)* |
+| 4 | Slow waltz in three, 84 BPM, C major, piano leads, no horn. |
+| 5 | Minor blues, 70 BPM, C minor, muted trumpet, a little lonely. *(The second one sent is closest to this.)* |
+| 6 | Light easy swing, 104 BPM, E flat major, clarinet in its low register, very soft. |
+| 7 | Trio with no drums, 80 BPM, A minor, hollow-body jazz guitar leads, played gently. |
+| 8 | Slow rumba, 88 BPM, F minor, soft hand drum in place of the brushes, piano leads. |
+| 9 | Slow swing, 72 BPM, A flat major, the upright bass carries the tune and the piano answers it. |
+| 10 | Slow blues, 78 BPM, F major, small electric organ, very soft, in place of the piano. |
+| 11 | Solo upright piano, 86 BPM, G major, old stride style played slowly, no bass or drums. |
+| 12 | Last-call ballad, 60 BPM, B flat major, tenor saxophone, low and breathy, no showing off. |
+
+**Leave out**
+
+```text
+vocals, humming, crowd noise, applause, drum solo, showy solos, strings, synthesizer, lo-fi hip hop beat, modern drums, vinyl crackle, tempo change, build-up, dramatic ending
+```
+
+If there's one box for everything, paste the first block and your line, then add "No vocals."
+
+Make two or three of each and keep the best. Don't name a song, a band or a player in the box, even as "in the style of". They have to be original tunes.
+
+## How to choose
+
+Play each one for ten minutes while you do something else.
+
+- Could you read a page of the game over it?
+- Does it sound like a room in 1952, or like a film about one?
+- Is it the same loudness all the way through?
+- Play it straight after the first tune. Is it the same band in the same room?
+- Play it to a song-recognition app. If it names a record, bin it.
+
+Keep the ones you forgot were on.
+
+## What to send
+
+- Each whole file, WAV if the generator offers it, or the best MP3. A link that runs out in an hour is fine if it comes while we're talking.
+- The generator's name, the date and the plan you're on.
+- **Its license terms, once, saved as a page or a PDF.** They have to allow music in a game that's sold. Free plans often don't, so check before you make all twelve. No tune goes into the game or its repository until we have this.
+
+## What happens next
+
+- We match the loudness across the set and trim the silence at each end.
+- Each tune is its own file, about 2 MB, fetched one at a time and only when music is on. The game's page grows only by the switch. The offline single file has no music.
+- **Music** gets a switch and a volume in Settings, apart from Sound. It starts only after the player presses something, as browsers require. It drops out for the show, where the crowd and the bell do the work, and comes back at the office.
+- **On or off the first time?** We ask the owner once there are six tunes to hear.
+- Credits says how the music was made, in the same line as the pictures (backlog 165).

@@ -66,7 +66,7 @@ function paperPhoto(r: WeekReport, p: Paper): HTMLElement | null {
 
 const heading = (title: string, key = '') => h('h3', { class: 'ink-rule' }, title, h('span'), key && h('small', {}, key));
 const stamp = (m: MatchLine) => m.broken ? 'Broken finish' : !m.winner && m.finish !== 'draw' ? 'No contest'
-  : m.finish === 'draw' ? 'Draw' : m.finish === 'dq' ? 'By DQ' : m.finish === 'dirty' ? 'Stole it' : 'Won';
+  : m.finish === 'draw' ? 'Draw' : m.finish === 'dq' ? 'By DQ' : m.finish === 'dirty' ? 'Dirty win' : 'Won';
 
 function matches(r: WeekReport, paper: Paper, group: NightLine[]) {
   const first = group[0]!, road = first.kind === 'loop';
@@ -91,7 +91,7 @@ function matches(r: WeekReport, paper: Paper, group: NightLine[]) {
       return h('div', { class: 'fp-bout' },
         h('div', { class: 'ink-photo', 'aria-hidden': 'true' }, faces,
           h('span', { class: 'fp-slot' }, slot, where ? ' · ' + where : ''),
-          h('b', { class: 'ink-stamp' }, same ? stamp(m) : 'Split results')),
+          h('b', { class: 'ink-stamp' + (winner && winner === m.b ? ' ink-right' : '') }, same ? stamp(m) : 'Split results')),
         h('div', { class: 'fp-pair' }, m.id ? paper.bout(m, n, linkId, label) : label),
         h('div', { class: 'fp-result' }, decision),
         h('div', { class: 'fp-grade' }, critic),
@@ -171,7 +171,7 @@ export function illustratedPaper(r: WeekReport, p: Paper) {
     p.calls, p.news, findings(r, p),
     h('div', { class: 'fp-nights', id: 'fp-nights' },
       cards.length ? heading('The matches', 'The critic’s stars') : null, cards.map(group => matches(r, p, group)),
-      cards.length ? heading('Around the circuit', 'Colour shows how full each hall was') : null,
+      cards.length ? heading('Around the circuit', 'Color shows how full each hall was') : null,
       h('div', { class: 'ink-halls' }, r.nights.map(n => hall(r, n, p)))),
     movers(r, p), p.extra);
 }

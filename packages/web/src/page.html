@@ -1232,6 +1232,21 @@ details[open] > summary.tf-line .tf-when::before { content: "▾"; }
 .wc-building .wc-pic svg { display: block; width: 100%; height: auto; aspect-ratio: 280 / 90; border: 1px solid var(--tf-rule); image-rendering: pixelated; }
 .wc-building .wc-pic svg.painted { image-rendering: auto; }
 .wc-building figcaption { line-height: 1.4; padding: 6px 10px 0; font-style: italic; }
+.wc-kept { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 222px), 1fr)); align-items: start; gap: 18px; }
+#venue-kept .stub { background: transparent; border: 0; box-shadow: none; display: grid; gap: 7px; width: 100%; max-width: 318px; text-align: left; padding: 0; white-space: normal; color: var(--tf-navy); font: 15px/1.35 var(--serif); }
+.stub-caption { text-decoration: underline; text-underline-offset: 3px; }
+.stub:hover .stub-caption { color: var(--tf-ox); }
+.stub-print { container-type: inline-size; position: relative; width: 100%; aspect-ratio: 3 / 2; display: grid; grid-template-columns: 46% 24% 22%; padding-left: 2%; align-items: end; background: #ffd39e; box-shadow: 0 2px 5px #2d1d1238; color: #142034; text-align: center; text-transform: uppercase; }
+.stub-print img { position: absolute; width: 100%; height: 100%; inset: 0; }
+.stub-print span { position: relative; white-space: nowrap; font: bold 5.3cqi/1 "Courier New", monospace; margin-bottom: 4.7cqi; }
+.stub-print span:nth-of-type(2) { color: #862517; }
+.stub-print b { position: absolute; inset: 5%; border: 3px double; font: bold 7cqi/1.4 var(--serif); padding-top: 6%; }
+.stub-print small { display: block; font: bold 4.6cqi/2 var(--body); color: #862517; }
+.stub-print img + b { display: none; }
+.stub-print:not(:has(img)) { aspect-ratio: 2.2; }
+.stub-print:not(:has(img)) b { padding-top: 1%; }
+.stub-print:not(:has(img)) span { margin-bottom: 5cqi; border-top: 1px dashed; padding-top: 2cqi; }
+.stub-print:not(:has(img)) .stub-seat::before { content: "Seat "; font-size: 3cqi; }
 .wc-houses { margin: 6px 0 0; padding: 0; list-style: none; }
 .wc-houses li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-bottom: 1px dotted var(--tf-rule); font-size: 13.5px; }
 .venue-link.small { font-size: 12.5px; font-weight: 500; }
@@ -4067,32 +4082,6 @@ select, input[type="number"], input[type="search"], #seed { box-shadow: var(--fi
   #step-finish .ft-row { display:grid; grid-template-columns:42% minmax(0,1fr); align-content:start; }
   #step-finish .ft-row > :not(.ring-still, .ft-name) { grid-column:1/-1; }
 }
-@container lineup (max-width: 470px) {
-  .bout-fields { grid-template-columns: minmax(0, 1fr) 76px; }
-  .bout .bout-fields > .c-win { grid-column: 1 / -1; }
-}
-/* I483. Keep the reading size on touch screens, with a floor for Safari focus zoom. */
-@media (max-width: 760px), (pointer: coarse) {
-  :root :is(select, textarea, input:not([type=checkbox], [type=radio], [type=range], [type=file], [type=hidden])) {
-    font-size: max(16px, 1em) !important; min-height: 44px !important; min-width: 44px;
-  }
-  /* WebKit sizes a native menu to its font despite min-height. Keep a long option inside the closed box. */
-  :root select:not([multiple], [size]) { height: max(44px, 2em); overflow: hidden; text-overflow: ellipsis; }
-  #talent-row .label #open-talent { height: 44px; min-height: 44px; }
-  :is(#app, dialog) :is(button:not(.link, .name), summary):where(:not(.tab, .crest, #more-open)),
-  :is(#app, dialog) :is(.feud-toggle, .business-line .link, .tw-ring .name, .feud-names .name, .wc-town button, [id^="office-reopen"]),
-  .draft-table th button.sort, .draft-table button.name, #fp-records,
-  #next-show, #change-office, #office-change, #priority-go, .draft-table td label {
-    min-height: 44px; min-width: 44px; align-content: center;
-  }
-  .draft-table td label { display: inline-grid; justify-content: center; }
-  /* Borrow the space above and below a ring name. The lines beside it are plain text. */
-  .tw-ring .name { margin-block: -10px; }
-  .phone-rows .cell-stack { min-width: 0; }
-  .feud-names { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 4px; align-items: center; }
-  .feud-names .name { overflow-wrap: anywhere; line-height: 1.15; }
-  #feud-start-table .phone-row { padding-block: 4px; }
-}
 /* I482. The Courier fits the reader's column, including a back issue in the Books. */
 .ink-paper { --press:#182640; --print-red:#9b3028; color:var(--press); container:paper / inline-size; grid-template-columns:minmax(0,1fr); gap:16px; padding:clamp(10px,2vw,26px); overflow-wrap:anywhere }
 .ink-paper *, .ink-paper section { min-width:0 }
@@ -4135,6 +4124,7 @@ select, input[type="number"], input[type="search"], #seed { box-shadow: var(--fi
 .ink-photo .fp-slot, .ink-stamp, .ink-mine, .hall-fill b { font:800 15px/1.1 var(--display); color:#fff8dd; padding:4px 7px; background:var(--press); text-transform:uppercase }
 .ink-photo .fp-slot { position:absolute; top:0; left:0; max-width:90% }
 .ink-stamp { position:absolute; bottom:8px; left:9px; border:2px solid; background:var(--print-red); transform:rotate(-9deg); font-size:18px }
+.ink-stamp.ink-right { left:auto; right:9px }
 .ink-mine { align-self:start; background:var(--ok); font-size:13px }
 .ink-grid .fp-pair button.link { font:850 21px/1.05 var(--display); text-transform:uppercase; color:var(--press); text-decoration:none; border:none; border-radius:0; position:static }
 .ink-grid .fp-pair button::after { content:""; position:absolute; inset:0 }
@@ -4181,6 +4171,34 @@ select, input[type="number"], input[type="search"], #seed { box-shadow: var(--fi
 @container paper (max-width:475px) {
   .ink-grid { grid-template-columns:1fr }
   .ink-movers { grid-template-columns:repeat(2,1fr) }
+}
+@container lineup (max-width: 470px) {
+  .bout-fields { grid-template-columns: minmax(0, 1fr) 76px; }
+  .bout .bout-fields > .c-win { grid-column: 1 / -1; }
+}
+/* I483. Keep the reading size on touch screens, with a floor for Safari focus zoom. */
+@media (max-width: 760px), (pointer: coarse) {
+  :root :is(select, textarea, input:not([type=checkbox], [type=radio], [type=range], [type=file], [type=hidden])) {
+    font-size: max(16px, 1em) !important; min-height: 44px !important; min-width: 44px;
+  }
+  /* WebKit sizes a native menu to its font despite min-height. Keep a long option inside the closed box. */
+  :root select:not([multiple], [size]) { height: max(44px, 2em); overflow: hidden; text-overflow: ellipsis; }
+  #talent-row .label #open-talent { height: 44px; min-height: 44px; }
+  :is(#app, dialog) :is(button:not(.link, .name), summary):where(:not(.tab, .crest, #more-open)),
+  :is(#app, dialog) :is(.feud-toggle, .business-line .link, .pay-open, .tw-ring .name, .feud-names .name, .wc-town button, [id^="office-reopen"]),
+  .draft-table th button.sort, .draft-table button.name, #fp-records,
+  #next-show, #change-office, #office-change, #priority-go, .draft-table td label {
+    min-height: 44px; min-width: 44px; align-content: center;
+  }
+  .draft-table td label { display: inline-grid; justify-content: center; }
+  /* Borrow space only on a compact row. Keep the target above the legal name. Compare has room for both. */
+  .phone-rows .tw-ring .name { position: relative; margin-block: -10px; }
+  /* The booked marker must leave the portrait (40), gap (8) and name (44) their own space. */
+  .sim-table .tw-cell { min-width: 92px; }
+  .phone-rows .cell-stack { min-width: 0; }
+  .feud-names { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 4px; align-items: center; }
+  .feud-names .name { overflow-wrap: anywhere; line-height: 1.15; }
+  #feud-start-table .phone-row { padding-block: 4px; }
 }
 </style>
 <div id="app" class="wrap"><p class="busy">Loading the office…</p></div>

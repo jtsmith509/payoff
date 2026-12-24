@@ -12644,6 +12644,13 @@ async function webkitOffice(browser) {
       await page.waitForSelector('#confirm-owner', { timeout: 60000 });
       if (await page.$('#intro-close')) await page.$eval('#intro-close', (x) => x.click());
       await page.click('#confirm-owner');
+      // Set up the promo card by keyboard so the opening portraits can settle without moving a pointer target.
+      await page.waitForSelector('#call-lock', { timeout: 60000 });
+      for (const step of ['winner', 'finish']) {
+        const chosen = '#step-' + step + ' .step-opt[aria-pressed="true"]';
+        if (!(await page.$(chosen))) await page.locator('#step-' + step + ' .step-opt:has(.booker-call)').press('Enter');
+        await page.waitForSelector(chosen);
+      }
       await lineup(page);
       await page.waitForSelector('#loop-add-promo');
       // A four-bout card leaves wrestlers free to speak without a bout.
@@ -13875,13 +13882,20 @@ async function webkitOffice(browser) {
       backArt = await watchArt(lr.page, 3000);
       back = { ...(await state(lr.page)), errors: [...lr.errors, ...lw.errors], notes: lw.notes };
       await lr.ctx.close();
-      // Behind the Show File: the files 5 s each, the Show File held open 9 s with the picture in place behind it. The
-      // wait starts once the picture can be seen, after it closes: the painted finish, no swap.
-      hook(5000);
+      // Hold every answer across the Show File, including the booking desk's new stills.
+      // A per-file delay multiplies by the number of batches on a six-connection host.
+      const covered = Promise.withResolvers();
+      hook(covered.promise);
       const sf = await fresh(browser);
       const sw = watch(sf.page);
-      await toRing(sf.page, false, 9000);
-      heldArt = await watchArt(sf.page, 5500);
+      try {
+        await toRing(sf.page, false, 9000);
+        heldArt = await watchArt(sf.page, 4500);
+      } finally {
+        covered.resolve();
+      }
+      await until(sf.page, '#ring-moment[data-art="painted"]', 8000);
+      heldArt.push(...await watchArt(sf.page, 300));
       held = { ...(await state(sf.page)), behind, errors: [...sf.errors, ...sw.errors], notes: sw.notes };
       await sf.ctx.close();
       // The art missing on a first visit (the pixel shot in view), back by the next: leave the results and open them
@@ -25146,8 +25160,9 @@ async function webkitOffice(browser) {
       if (guide) await r.click('#confirm-replace');
       await r.waitForSelector('#call #step-winner', { timeout: 60000 });
       const ids = await page.$$eval('#call [data-introduce]', rows => rows.map(x => x.dataset.introduce));
-      const actual = await page.$$eval('#call [data-wrestler]', rows => rows.map(x => x.dataset.wrestler));
-      if (ids.length === 2 && ids.join() === actual.join() && !!await r.$('#guide-coach') === guide) meetings.push(ids.join());
+      const actual = await page.$$eval('#call .demo-pair [data-wrestler]', rows => rows.map(x => x.dataset.wrestler));
+      const picks = await page.$$eval('#step-winner [data-wrestler]', rows => rows.map(x => x.dataset.wrestler));
+      if (ids.length === 2 && ids.join() === actual.join() && ids.join() === picks.join() && !!await r.$('#guide-coach') === guide) meetings.push(ids.join());
       await page.click('#to-menu');
     }
     check(meetings.length === 2 && meetings[0] === meetings[1], 'The same suggested main event gets fresh introductions in a new demo career with or without the guide');
@@ -25176,7 +25191,7 @@ async function webkitOffice(browser) {
     await page.raw.click('#play-demo');
     await page.raw.waitForSelector('#mast-week', { state: 'attached', timeout: 60000 });
     const opening = await page.evaluate(() => ({
-      faces: document.querySelectorAll('#call .name[data-wrestler]').length,
+      faces: document.querySelectorAll('#call .demo-pair .name[data-wrestler]').length,
       intro: document.querySelector('#demo-intro')?.textContent,
       prior: document.querySelector('#call-history')?.textContent,
       clear: !document.querySelector('#price, #guide-coach, #step-winner [aria-pressed=true], #step-finish [aria-pressed=true]'),
@@ -33746,6 +33761,27 @@ async function webkitOffice(browser) {
       'On a phone the main event opens on its question with both faces under it (' + view + '): ' + JSON.stringify(at));
     await ctx.close();
   }
+
+  // 1510. The first takeaway explains one measured change. Champion keeps the old paper.
+  for (const [level, width] of [['easy', 320], ['standard', 390], ['hard', 430]]) {
+    const { ctx, page, errors } = await fresh(browser, null, { touch: true });
+    await page.setViewportSize({ width, height: 780 });
+    await scratchRun(page, { seed: 7, level });
+    await page.click('#delegate-run');
+    await page.waitForSelector('#results-screen', { timeout: 60000 });
+    const stored = (await saved(page)).reports.at(-1);
+    const read = () => page.evaluate(() => document.querySelector('#lead-take .week-cause')?.textContent ?? '');
+    const text = await read();
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#results-screen', { timeout: 60000 });
+    const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+    check(stored.forecast?.causes?.nights.length === stored.nights.length && (level === 'hard' ? !text : /★|paid/.test(text))
+      && text === await read() && fits && !errors.length, '1510. A saved explanation leads the paper below Champion ' +
+      JSON.stringify({ level, width, text, errors }));
+    await ctx.close();
+  }
+
   // 1500. The finished card shows the same estimates as the running order and links straight to each match (I480).
   for (const difficulty of ['easy', 'standard', 'hard']) {
     const { ctx, page, errors } = await fresh(browser);
@@ -33874,30 +33910,10 @@ async function webkitOffice(browser) {
     await ctx.close();
   }
 
-  // 1510. The first takeaway explains one measured change. Champion keeps the old paper.
-  for (const [level, width] of [['easy', 320], ['standard', 390], ['hard', 430]]) {
-    const { ctx, page, errors } = await fresh(browser, null, { touch: true });
-    await page.setViewportSize({ width, height: 780 });
-    await scratchRun(page, { seed: 7, level });
-    await page.click('#delegate-run');
-    await page.waitForSelector('#results-screen', { timeout: 60000 });
-    const stored = (await saved(page)).reports.at(-1);
-    const read = () => page.evaluate(() => document.querySelector('#lead-take .week-cause')?.textContent ?? '');
-    const text = await read();
-    await page.reload();
-    await continueRun(page);
-    await page.waitForSelector('#results-screen', { timeout: 60000 });
-    const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
-    check(stored.forecast?.causes?.nights.length === stored.nights.length && (level === 'hard' ? !text : /★|paid/.test(text))
-      && text === await read() && fits && !errors.length, '1510. A saved explanation leads the paper below Champion ' +
-      JSON.stringify({ level, width, text, errors }));
-    await ctx.close();
-  }
-
   // 1520. The illustrated paper opens with the actual finish and starts each card with the main event.
   {
     const { ctx, page, errors } = await fresh(browser, null, { touch: true });
-    await scratchRun(page, { seed: 7, level: 'standard' });
+    await scratchRun(page, { seed: 2, level: 'standard' });
     await page.click('#delegate-run');
     await page.waitForSelector('#front-page');
     for (const width of [320, 390, 430, 768, 1280]) {
@@ -33909,8 +33925,14 @@ async function webkitOffice(browser) {
         seats: document.querySelectorAll('.hall-fill').length,
         power: document.querySelectorAll('.ink-mover').length,
         fits: document.documentElement.scrollWidth <= window.innerWidth,
+        // The stamp stays off the dimmed loser, whichever side lost.
+        stamps: [...document.querySelectorAll('.ink-photo')].filter(x => x.querySelector('.ink-loser')).map(x => {
+          const l = x.querySelector('.ink-loser').getBoundingClientRect(), r = x.querySelector('.ink-stamp').getBoundingClientRect();
+          return { side: l.left > x.getBoundingClientRect().left + 5 ? 'right lost' : 'left lost', clear: l.left + l.width / 2 < (r.left + r.right) / 2 ? r.left >= l.right - 3 : r.right <= l.left + 3 };
+        }),
       }));
       check(view.shot && /main/i.test(view.main) && view.reasons && view.seats === 4 && view.power === 6
+        && new Set(view.stamps.map(x => x.side)).size === 2 && view.stamps.every(x => x.clear)
         && view.fits && !errors.length, '1520. The illustrated paper at ' + width + ' ' + JSON.stringify({view, errors}));
     }
     await ctx.close();
@@ -33998,6 +34020,80 @@ async function webkitOffice(browser) {
     check(!!await page.raw.$('.ink-pick button') && !await page.raw.$('.ink-reason, .ink-heat') && !/heat/i.test(text) && !errors.length,
       '1522. Champion sees facts and controls ' + JSON.stringify(errors));
     await ctx.close();
+  }
+
+  // 1560. The Millbrook keepsakes come from played shows. A new high replaces only the second ticket.
+  {
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
+    const requests = new Set();
+    page.on('request', r => { if (r.url().includes('millbrook-ticket.')) requests.add(r.url()); });
+    await scratchRun(page, { seed: 27 });
+    const open = async () => {
+      await page.click('#mast-crest');
+      await page.raw.click('#promo-circuit');
+      await page.raw.click('#circuit-T-B-venue');
+      await page.raw.waitForSelector('#venue-card');
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        const section = document.querySelector('#venue-kept');
+        if (section) {
+          section.scrollIntoView({ block: 'center', behavior: 'instant' });
+          await Promise.all([...section.querySelectorAll('img')].map(img => img.decode().catch(() => {})));
+        }
+      });
+    };
+    const read = () => page.evaluate(() => [...document.querySelectorAll('#venue-kept button')].map(b => ({
+      line: b.getAttribute('aria-label'), seat: b.querySelector('.stub-seat').textContent,
+      image: !!b.querySelector('img')?.naturalWidth,
+      fits: b.getBoundingClientRect().height >= 44 && b.scrollWidth <= b.clientWidth + 1 &&
+        [...b.querySelectorAll('.stub-print span')].every(s => s.scrollWidth <= s.clientWidth + 1)
+        && document.querySelector('#venue-card').scrollWidth <= document.querySelector('#venue-card').clientWidth + 1,
+    })));
+    const close = () => page.raw.click('#dialog-close');
+    await open();
+    const empty = !await page.raw.$('#venue-kept') && !requests.size;
+    await close();
+    await playOfficeWeek(page);
+    const g = await saved(page), first = g.reports.at(-1).nights.find(n => n.town === 'Millbrook');
+    const lazy = !requests.size;
+    await open();
+    const one = await read();
+    await close();
+    await playOfficeWeek(page);
+    const twoWeeks = await saved(page);
+    // A record night with a long price, keeping its own main event.
+    const second = twoWeeks.reports.at(-1).nights.find(n => n.town === 'Millbrook');
+    Object.assign(twoWeeks.reports[0].nights.find(n => n.town === 'Millbrook'), { attendance: 345, gate: 345 * 150 });
+    second.attendance = 1234; second.gate = 1234 * 1050;
+    await promotionRun(page, twoWeeks);
+    await open();
+    const two = await read();
+    let fit = true;
+    for (const [width, height] of [[320, 568], [390, 844], [430, 932], [1280, 800]]) {
+      await page.setViewportSize({ width, height });
+      fit &&= (await read()).every(row => row.fits);
+    }
+    let linked = false;
+    if (two.length === 2) {
+      await page.raw.click('#venue-kept button:last-child');
+      linked = !!await page.raw.$('dialog[open] .report');
+    }
+    await page.raw.click('#dialog-close');
+    await page.route('**/streets/millbrook-ticket.*', route => route.abort());
+    twoWeeks.reports.shift();
+    await promotionRun(page, twoWeeks);
+    await open();
+    const old = await read();
+    await ctx.close();
+    check(old.length === 1 && old[0].line.startsWith('Oldest on file') && !old[0].image && old[0].fits
+      && old[0].line.includes('$10.50') && old[0].seat === one[0]?.seat,
+      `An older Millbrook file names the oldest surviving ticket and prints it without its picture (${JSON.stringify(old)})`);
+    check(empty && lazy && one.length === 1 && one[0].image && one[0].line.includes(first.matches.at(-1).winner ?? 'Main event')
+      && two.length === 2 && two[0].seat === one[0].seat && two[1].seat === two[0].seat && requests.size === 1
+      && two[0].line.includes('$1.50') && two[0].line.includes('345 paid') && two[1].line.includes('$10.50')
+      && two[1].line.includes('1,234 paid') && two[1].line.includes(second.matches.at(-1).winner ?? 'Main event')
+      && fit && linked && !errors.length,
+      `Millbrook keeps the first stub and best house in the same seat, with a way back to the week (${JSON.stringify({ empty, lazy, one, two, fit, linked, errors })})`);
   }
 
   // 1530. Walk a touch week at both reading sizes. Measure the rendered controls, including the ones off screen.
