@@ -186,7 +186,11 @@ The release owner edits this table. Everyone else reads it.
 | [Compare two periods](queue/Q97-compare-two-periods.md) (BACKLOG 117, Review 30) | 343 | I476 | 1460–1469 |
 | [A wrestler's career record](queue/Q98-career-record.md) (BACKLOG 117, Review 34) | 344 | I477 | 1470–1479 |
 | [A date you pinned is a date he keeps](queue/Q104-the-dropped-feud.md) (BACKLOG 160) | 345 | I478 | 1480–1489 |
-| Next free | 346 | I479 | 1490 onward |
+| [Book the bout face to face](queue/Q105-book-the-bout.md) (BACKLOG 158) | 346 | I479 | 1490–1499 |
+| [A finished card worth looking at](queue/Q106-the-finished-card.md) (BACKLOG 159) | 347 | I480 | 1500–1509 |
+| [Why it went that way](queue/Q107-why-it-went-that-way.md) (BACKLOG 130) | 348 | I481 | 1510–1519 |
+| [The paper in pictures](queue/Q108-the-paper-in-pictures.md) (BACKLOG 130) | 349 | I482 | 1520–1529 |
+| Next free | 350 | I483 | 1530 onward |
 
 ## Shared files
 

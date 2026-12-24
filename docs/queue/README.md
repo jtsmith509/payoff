@@ -14,6 +14,10 @@ Each lane works from the top.
 |---|---|---|---|
 | [Q86 · A payoff the visitor can reach](Q86-payoff-in-reach.md) | Build | `queue/q86-payoff-in-reach` | 332 · I465 · 1350–1359 |
 | [Q104 · A date you pinned is a date he keeps](Q104-the-dropped-feud.md) | Build | `queue/q104-the-dropped-feud` | 345 · I478 · 1480–1489 |
+| [Q105 · Book the bout face to face](Q105-book-the-bout.md) | Build | `queue/q105-book-the-bout` | 346 · I479 · 1490–1499 |
+| [Q107 · Why it went that way](Q107-why-it-went-that-way.md) | Build | `queue/q107-why-it-went-that-way` | 348 · I481 · 1510–1519 |
+| [Q106 · A finished card worth looking at](Q106-the-finished-card.md) · follows Q105 | Build | `queue/q106-the-finished-card` | 347 · I480 · 1500–1509 |
+| [Q108 · The paper in pictures](Q108-the-paper-in-pictures.md) · follows Q105 and Q107 | Build | `queue/q108-the-paper-in-pictures` | 349 · I482 · 1520–1529 |
 | [Q87 · The show's controls](Q87-show-controls.md) | Build | `queue/q87-show-controls` | 333 · I466 · 1360–1369 |
 | [Q88 · The booker and the paper remember](Q88-booker-remembers.md) | Build | `queue/q88-booker-remembers` | 334 · I467 · 1370–1379 |
 | [Q89 · Theme, Back and safe keys](Q89-theme-back-and-keys.md) | Build | `queue/q89-theme-back-and-keys` | 335 · I468 · 1380–1389 |
@@ -41,6 +45,7 @@ Each lane works from the top.
 
    | What you find | What to do |
    |---|---|
+   | The row says *follows* another job | It's free once that job's report says `State: ready`, or its row has left the table. Until then, try the next row. |
    | No branch | It's free. Take it. |
    | Report says `State: go on` | The release owner answered a question or asked for changes. Take it, and read the end of the report first. |
    | Report says `State: working`, last commit under 3 hours old | Another run has it. Try the next row. Two runs at once is the most a lane takes: if you meet a second job in this state, end the run. |

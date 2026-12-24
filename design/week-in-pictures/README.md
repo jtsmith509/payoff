@@ -1,6 +1,6 @@
 # A week in pictures
 
-A clickable sketch of three pages for the owner, made on 2026-12-24. Open [week-in-pictures.html](week-in-pictures.html) in a browser.
+A clickable sketch of three pages for the owner, made on 2026-12-24. Open [week-in-pictures.html](week-in-pictures.html) in a browser. The owner approved it the same day, and [the design](../../docs/superpowers/specs/2026-12-24-week-in-pictures-design.md) says how it's built.
 
 1. **Book the bout** ([still](book-the-bout.webp), backlog 158)
 2. **The finished card** ([still](finished-card.webp), backlog 159)

@@ -262,7 +262,7 @@ The owner's playtest: "it is clear that we need a lot of help writing. Our stori
 
 ### 130. A results page you can act on (raised 2026-12-23)
 
-**Status:** a second sketch, with far more pictures, is with the owner: [page 3 of A week in pictures](../design/week-in-pictures/week-in-pictures.html) ([still](../design/week-in-pictures/paper.webp)). It replaces the first one. Nothing is built.
+**Status:** approved by the owner on 2026-12-24 and queued as [Q107](queue/Q107-why-it-went-that-way.md), which saves why each result happened, and [Q108](queue/Q108-the-paper-in-pictures.md), which builds the page. They approved the second sketch: [page 3 of A week in pictures](../design/week-in-pictures/week-in-pictures.html) ([still](../design/week-in-pictures/paper.webp)). See [the design](superpowers/specs/2026-12-24-week-in-pictures-design.md).
 
 The owner, on the page after a week is run: "This page, especially its layout, and especially its art placement, need review. It also needs to be more practical, about what worked, what didn't, and why, so its actionable." On 2026-12-24, on the Courier after week 1: "Same thing with this page. No graphics, no visuals, nothing to engage the player."
 
@@ -279,7 +279,7 @@ The owner, on the page after a week is run: "This page, especially its layout, a
 3. Night by night: seats filled as a bar, the change since last time, the main event's stars and what the night made.
 4. The card in one line a match, and Channel 6 in its own box with a small picture.
 
-**Open:** the owner's answer to the sketch. The page also needs the game to save each cause with its result, because most aren't kept today.
+The second sketch replaced this one.
 
 ### 134. Rename Star Power (raised 2026-12-23)
 
@@ -622,7 +622,7 @@ In [Road to December](queue/reports/play-327.md) (territory 333, Jobber) the boo
 
 ### 158. Book the bout face to face (raised 2026-12-24)
 
-**Status:** sketched and with the owner: [page 1 of A week in pictures](../design/week-in-pictures/week-in-pictures.html) ([still](../design/week-in-pictures/book-the-bout.webp), [the phone](../design/week-in-pictures/phone.webp)). Nothing is built.
+**Status:** approved by the owner on 2026-12-24 and queued as [Q105](queue/Q105-book-the-bout.md). The sketch is [page 1 of A week in pictures](../design/week-in-pictures/week-in-pictures.html) ([still](../design/week-in-pictures/book-the-bout.webp), [the phone](../design/week-in-pictures/phone.webp)). See [the design](superpowers/specs/2026-12-24-week-in-pictures-design.md).
 
 The owner, on the screen that sets a bout's winner, stipulation and finish: "This page needs a UI/UX enhancement like the other booking pages. It's still a text screen/spreadsheet/table." The wall of faces (132) and Matchups (155) show the way: two large portraits, the key facts between them and one choice at a time. The screenshot is week 1, the main event of a new Promotion Mode career, with The Phantom Terror against Bob Tully.
 
@@ -635,7 +635,7 @@ The owner, on the screen that sets a bout's winner, stipulation and finish: "Thi
 
 ### 159. A finished card worth looking at (raised 2026-12-24)
 
-**Status:** sketched and with the owner: [page 2 of A week in pictures](../design/week-in-pictures/week-in-pictures.html) ([still](../design/week-in-pictures/finished-card.webp)). Nothing is built.
+**Status:** approved by the owner on 2026-12-24 and queued as [Q106](queue/Q106-the-finished-card.md), after Q105. The sketch is [page 2 of A week in pictures](../design/week-in-pictures/week-in-pictures.html) ([still](../design/week-in-pictures/finished-card.webp)). See [the design](superpowers/specs/2026-12-24-week-in-pictures-design.md).
 
 The owner, on Home with the whole card set and not yet run: "This page also needs a UI/UX upgrade. We just selected a whole card, and we just show two photos and a bit of info. We need to get people excited about the card, about the circuit, about the matchups, about the impact the matches will have on the feuds and the wrestlers, etc."
 
