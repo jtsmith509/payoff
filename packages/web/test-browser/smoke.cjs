@@ -26775,6 +26775,8 @@ async function webkitOffice(browser) {
     await championPlay1(page);
     const older = await saved(page);
     delete older.world.tvRules;
+    // Home can load the guest on the finished bill. Hold the portrait from the reload, before any card can cache it.
+    const guest = await delayPictures(page, /\/portraits\/.*\.bust\./);
     await marketPosition(page, older);
     for (let i = 0; i < 2; i++) {
       await toWeek(page);
@@ -26792,7 +26794,6 @@ async function webkitOffice(browser) {
     await page.click('#broadcast-air');
     await page.waitForSelector('#run-week');
     const room = await delayPictures(page, '**/scenes/tv-parlor.*');
-    const guest = await delayPictures(page, /\/portraits\/.*\.bust\./);
     await page.click('#run-week');
     await page.waitForSelector('#see-results, #results-continue', { timeout: 60000 });
     if (await page.$('#results-continue')) await page.click('#results-continue');
