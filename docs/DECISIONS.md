@@ -6547,3 +6547,10 @@ A station review with no counting shows is an early look. In the deciding week t
 - Main event first on each card. Keep the critic's average and best night, the pairing's result and the link to its actual appearances. Shade a hall to the share of seats it filled and also print the head count and capacity. Open that night from the hall. The six largest movements in whole Star Power open the wrestlers' files.
 - On joining: the result's stamp sits on the winner's half. It was always on the left, over the loser whenever the second name won. A dirty finish is stamped *Dirty win*, the game's own name for it.
 - *Checks.* The shared selector and archive cases are covered in I481. Browser 1520–1522 cover the layout, links, actual finishes, earlier advice and Champion. Migrated 170, 180, 225, 340, 341, 700, 730, 731 and 1281 for the card order, photos and single money strip.
+
+**I486 (2026-12-24). A stub from Millbrook (Version 353, Q113, BACKLOG 111, D239).** Page and art only. The engine and saves stay the same.
+
+- Millbrook Armory keeps the first show and a second ticket only if a later crowd exceeds the first. A tie keeps the earlier night. Press a stub to open that week. A missing opening in the books changes the first label to “Oldest on file”.
+- The report supplies the date, the gate divided by paid attendance, the billed winner or decision and the house. An empty house with no price shows a dash. A seat chosen from the territory seed stays the same. Older packed weeks retain every field this needs.
+- The street build makes one 600 × 400 copy of the Q75 master. The sheet requests it only when it has a ticket. On disk or if the picture fails the ticket prints on plain stock. Each button names the visit in one sentence.
+- *Checks.* The keepsakes tests compare 104 played weeks, pack and read the archive, and cover ties, gaps, two visits in one week, draws, no contests and empty houses. Browser 1560 covers the first two weeks, the link, missing art, truncated history, one shared picture and a $10.50 ticket at 320, 390, 430 and 1280 px.

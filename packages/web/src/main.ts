@@ -83,6 +83,8 @@ import { guardedPlay, guardedShow, showDue } from './show-after';
 import { poseFiles } from './ringside-poses';
 import { drawPainting } from './finish-draw';
 import { anyFailed, finishBase, loadFinishImages, readyFinishImages, loadDrawing, loadedImages, loadImages, prefetch, retryFailed } from './finish-load';
+import { millbrookStubs } from './keepsakes';
+import ticketFile from '../art/streets/derived/ticket.json';
 import streetIndex from '../art/streets/derived/index.json';
 import { NEW_GAME_SCENES, readSceneData } from './scenes';
 import { sceneLoader } from './scene-load';
@@ -14144,6 +14146,20 @@ function venueCard(townId: string): HTMLElement {
   const art = () => t.id === 'T-A' || k === 0
     ? harborVenueSvg({ key: `card:${t.id}`, state: 'before', fill: 0, top: `${profile().shortName} PRESENTS`, bill: 'WRESTLING', width: 280, label: `${v.name}, ${t.name}, at dusk` })
     : buildingSvg(t.id, `${v.name}, ${t.name}, at dusk`, 280);
+  const kept = t.id === 'T-B' ? millbrookStubs(g.reports, g.scenario.startWeek, g.world.identity.seed) : [];
+  const ticket = (s: typeof kept[number]) => {
+    const cost = s.price === null ? '—' : price(s.price), paid = s.paid.toLocaleString('en-US') + ' paid';
+    const pic = location.protocol === 'file:' ? null : h('img', { alt: '', width: 600, height: 400,
+      onerror: () => pic?.remove(), src: 'streets/' + ticketFile });
+    return h('button', { class: 'stub', type: 'button',
+      'aria-label': `${s.label} at Millbrook Armory, ${s.date}, ${s.price === null ? 'price unknown' : cost}, seat ${s.seat}, ${s.result}, ${paid}.`,
+      onclick: () => { dialogFor = { kind: 'week', week: s.week, night: s.day }; render(); } },
+      h('b', {}, s.label),
+      h('span', { class: 'stub-print', 'aria-hidden': 'true' },
+        pic, h('b', {}, 'Millbrook Armory', h('small', {}, 'Wrestling · Admit one')),
+        h('span', {}, s.date.replace(/[.,]/g, '')), h('span', {}, cost), h('span', { class: 'stub-seat' }, s.seat)),
+      h('span', { class: 'stub-caption' }, s.result + ' · ' + paid));
+  };
   const SHOWN = 4;
   return h('div', { class: 'tf-sheet wc-sheet', id: 'venue-card' },
     h('figure', { class: 'wc-building', id: 'venue-art' }, streetView(t.id), sceneSvg(art, 'wc-pic'), h('figcaption', { class: 'tf-note' }, b.detail)),
@@ -14169,6 +14185,7 @@ function venueCard(townId: string): HTMLElement {
           h('span', {}, `${nightLabel(x.week, x.n.day as Weekday)}${x.n.kind !== 'loop' ? ` · ${x.n.kind === 'tentpole' ? classic() : 'Big show'}` : ''}`),
           h('span', { class: 'num' }, `${x.n.attendance.toLocaleString('en-US')} of ${x.n.capacity.toLocaleString('en-US')}`, x.n.attendance >= x.n.capacity ? h('b', { class: 'good sold' }, ' sold out') : null))))]
       : h('p', { class: 'tf-note' }, 'No shows here yet.')),
+    kept.length ? wcSec('venue-kept', 'Kept', h('div', { class: 'wc-kept' }, kept.map(ticket))) : null,
     h('footer', { class: 'tf-foot' }, h('button', { class: 'tf-btn', id: 'venue-circuit', onclick: () => openWorldCard({ kind: 'circuit' }) }, ic('pin', 13), Cap(profile().circuitName))));
 }
 
