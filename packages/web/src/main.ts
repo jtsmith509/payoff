@@ -5440,6 +5440,7 @@ function weekFacts(): WeekFacts {
     // A broadcast pick follows the cards and any refusal (the engine's order), until it is answered.
     live: d?.kind === 'moment',
     broadcastLater: (before || at === 'cards' || at === 'refusal') && !g.answers.broadcast && !airStands() && onAir(w.tv, wk),
+    broadcastSet: (at === 'run' || (at === 'cards' && (!!g.answers.broadcast || airStands()))) && onAir(w.tv, wk),
     results,
     review: !results && !!dueReview(),
     finished: screen === 'end' && !reviewFirst(),
@@ -10664,7 +10665,7 @@ function satCheckText(p: SaturdaysPlanAdvice, fig: SaturdaysFigures): { text: st
     };
   }
   if (cp.metric === 'pace') return {
-    text: cp.now === null ? `Three full houses without ${vp.him} net ${goalMoney(fig.line * fig.dates.length)}; ${vp.his} dates need ${goalMoney(fig.bars.money)} over that.` : `${vp.His} dates are on pace for ${goalMoney(cp.now)}; the ending needs ${goalMoney(cp.target)}.`,
+    text: cp.now === null ? `Three full houses without ${vp.him} net ${goalMoney(fig.line * fig.dates.length)}; ${vp.his} dates need ${goalMoney(fig.bars.money)} over that.` : `${vp.His} dates ${cp.state === 'ahead' || cp.state === 'lost' ? 'netted' : 'are on pace for'} ${goalMoney(cp.now)}; the ending needs ${goalMoney(cp.target)}.`,
     fix: cp.state === 'behind' ? `Charge ${price(350)} on ${vp.his} dates.` : null,
   };
   return {

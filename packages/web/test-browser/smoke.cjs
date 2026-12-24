@@ -11197,6 +11197,8 @@ async function webkitOffice(browser) {
       && ((lc) => !!lc && /^With .+ on top(?: and .+ below)?, as they're known there today: about [\d,]+ of [\d,]+ at \$\d\.\d\d\. The ending needs 1,300\.$/.test(lc.before.draw)
         && (lc.before.plan === null || lc.before.draw.match(/about ([\d,]+)/)?.[1] === lc.before.plan) && !lc.before.use && lc.before.set
         && /[\d,]+ short at this price\. Last chance to book\./.test(lc.raised.draw) && !/lost/i.test(lc.raised.draw)
+        // What taking the short house anyway would bring and cost (I469): the three figures add up.
+        && ((m) => !!m && Math.abs(Number(m[2].replace(/,/g, '')) - Number(m[1].replace(/,/g, '')) - (m[3] === 'loss' ? 1 : -1) * Number(m[4].replace(/,/g, ''))) === 0)(lc.raised.draw.match(/Booked anyway, it takes in about \$([\d,]+) and costs about \$([\d,]+): a (profit|loss) of about \$([\d,]+)\./)) && !/Booked anyway/.test(lc.before.draw)
         && (lc.raised.plan === null || lc.raised.draw.match(/about ([\d,]+)/)?.[1] === lc.raised.plan) && !lc.raised.use && !lc.raised.set && lc.back.draw === lc.before.draw && lc.back.set)(seen.lastCall)
       && seen.counterDesk?.target === 'Your counter needs 22.5 this week.' && seen.counterDesk.outs.length > 0 && seen.counterDesk.outs.every((o) => /, (short of|can reach|clears) 22\.5$/.test(o))
       && seen.badges.length > 0 && !seen.badges.includes('wrong')
@@ -36200,6 +36202,140 @@ async function webkitOffice(browser) {
     await page.reload(); await start();
     out.next = await up();
     check(out.new && out.unread && !out.read && out.next && !errors.length, `the opening letter stays closed for its career (${JSON.stringify({ out, errors })})`);
+    await ctx.close();
+  }
+  // 1390. What the Classic must gross for the money ending (I469), on Jobber's money plan in territory 4: "on pace" in the
+  // week after November's big Saturday gives way to what's there before the Classic sells a ticket and what that leaves it
+  // to gross, said once; the week's own line says it at the Classic; and it's right about the finale, where a full house
+  // still leaves the deal short. Veteran, with no plan, has it on a line of its own; Champion has none of it. Run week
+  // says the broadcast is set.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-tv-bids');
+    await page.click('label[for="difficulty-easy"]');
+    await page.click('#advanced summary');
+    await page.fill('#seed', '4');
+    await page.click('#start-scenario, #start-promotion');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const words = (p) => p.evaluate(() => ({
+      app: document.querySelector('#app').textContent,
+      classic: document.querySelector('.office-priority[data-kind="bids-classic"]')?.textContent ?? null,
+      money: document.querySelector('.office-priority[data-kind="bids-money"]')?.textContent ?? null,
+    }));
+    const HAND = /About \$([\d,]+) before the Classic sells a ticket; the ending needs \$26,500\./i;
+    const OVER = /After the wrestlers' share, the Classic would have to gross about \$([\d,]+), more than a full house pays at \$(\d\.\d\d)\./;
+    const seen = {}, runs = [], amount = (t) => Number(t.replace(/,/g, ''));
+    let kept = null;
+    for (let wk = 40; wk <= 51; wk++) {
+      await page.waitForSelector('#confirm-owner, #end-goals', { timeout: 120000 });
+      if (await page.$('#end-goals')) break;
+      if (wk <= 41 && await page.$('#bids-plan-money-use')) await page.click('#bids-plan-money-use');
+      if (wk >= 47) {
+        await openOffice(page);
+        const w = await words(page), hand = w.app.match(HAND), over = w.app.match(OVER);
+        seen[wk] = { pace: /On pace for \$/.test(w.app), times: (w.app.match(/sells a ticket/g) ?? []).length, hand: hand?.[1] ?? null, over: over ? [over[1], over[2]] : null, classic: w.classic };
+      }
+      if (wk === 50) kept = JSON.stringify(await saved(page));
+      await page.click('#confirm-owner');
+      for (let k = 0; k < 12; k++) {
+        await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #call-lock, #run-week, #results-continue, #end-goals', { timeout: 120000 });
+        if (await page.$('#results-continue, #end-goals')) break;
+        if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested, #refusal-change_finish'); continue; }
+        if (await page.$('#run-week')) { runs.push([wk, await page.evaluate(() => document.querySelector('#week-sub')?.textContent ?? '')]); await page.click('#run-week'); continue; }
+        if (await page.$('#broadcast-air')) { await page.click('#broadcast-air'); continue; }
+        await runCards(page);
+      }
+      if (await page.$('#end-goals')) break;
+      if (await page.$('#results-continue')) await page.click('#results-continue');
+      await page.waitForSelector('#confirm-owner, #end-goals', { timeout: 120000 });
+      await takeRenewals(page);
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+    }
+    await page.waitForSelector('#end-goals', { timeout: 120000 });
+    const goals = await page.$$eval('#end-goals .goal', (els) => els.map((e) => e.textContent));
+    const short = goals.map((t) => t.match(/\$26,500 or more[^$]*\$([\d,.]+)[^$]*\$([\d,.]+) short/)).find(Boolean) ?? null;
+    const needed = seen[51]?.classic?.match(/The money ending needs about \$([\d,]+), more than a full house pays at \$\d\.\d\d\./)?.[1] ?? null;
+    const gates = goals.map((t) => t.match(/\$([\d,.]+) at the Classic/)?.[1]).find(Boolean) ?? null;
+    check(seen[47]?.pace && !seen[47].hand && [48, 49, 50].every((w) => !seen[w].pace && seen[w].times === 1 && seen[w].hand && seen[w].over) && !!short && !!needed && !!gates && amount(needed) > amount(gates)
+      && runs.length > 0 && runs.every(([, t]) => t === 'Broadcast set') && !errors.length,
+      `the money plan says what the Classic must gross, and the finale agrees (${JSON.stringify({ seen, goals, runs, errors })})`);
+    await ctx.close();
+    // The same week as Veteran and as Champion would see it.
+    const other = {};
+    for (const lvl of ['standard', 'hard']) {
+      const t = await fresh(browser), s = JSON.parse(kept);
+      s.difficulty = lvl; delete s.bidsAdvice;
+      await t.page.evaluate((x) => { localStorage.removeItem('payoff-last'); localStorage.setItem('payoff-road-to-december', x); }, JSON.stringify(s));
+      await t.page.reload();
+      await continueRun(t.page);
+      await t.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      await openOffice(t.page);
+      const w = await words(t.page);
+      other[lvl] = { level: (await saved(t.page)).difficulty ?? 'standard', hand: w.app.match(HAND)?.[1] ?? null, over: w.app.match(OVER)?.[1] ?? null, money: w.money, says: /sells a ticket|Booked anyway|money ending/i.test(w.app), errors: t.errors };
+      await t.ctx.close();
+    }
+    check(other.standard.level === 'standard' && /^(\w[\w ]* · )?The money ending: about \$/.test(other.standard.money ?? '') && other.standard.hand === seen[50].hand && other.standard.over === seen[50].over?.[0]
+      && other.hard.level === 'hard' && !other.hard.says && !other.standard.errors.length && !other.hard.errors.length,
+      `Veteran has the figure on a line of its own, Champion none of it (${JSON.stringify(other)})`);
+  }
+  // 1391. Three Saturdays, a main event changed against the plan's and a date missed (backlog 69, I469), on Jobber in
+  // territory 16: the plan's match is booked and says so; changed by hand for one without the visitor, the line offers it
+  // again; with him on none of the card his date goes by unworked; and the money plan then counts the dates still to come,
+  // not one more, and after the last says what they netted, which the finale agrees with.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-three-saturdays');
+    await page.click('label[for="difficulty-easy"]');
+    await page.click('#advanced summary');
+    await page.fill('#seed', '16');
+    await page.click('#start-scenario, #start-promotion');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const plans = {}, card = {};
+    let visitor = null;
+    for (let wk = 23; wk <= 28; wk++) {
+      await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+      if (await page.$('#sat-plan-star-use')) await page.click('#sat-plan-star-use');
+      plans[wk] = await page.evaluate(() => ({ money: document.querySelector('#sat-plan-money-check')?.textContent ?? null, rec: document.querySelector('#sat-recommend')?.textContent ?? '' }));
+      if (wk !== 25) { await playOfficeWeek(page); continue; }
+      visitor = (await saved(page)).scenario.visitor;
+      await page.click('#confirm-owner');
+      await page.waitForSelector('#sat-plan-book', { timeout: 60000 });
+      await page.click('#sat-plan-book');
+      await page.waitForSelector('#sat-plan-booked', { timeout: 60000 });
+      card.booked = { line: (await page.textContent('#sat-plan-card')).replace(/\s+/g, ' '), again: !!(await page.$('#sat-plan-book')) };
+      await openBig(page);
+      for (let k = 0; k < 7 && await page.$('.mu-tile'); k++) {
+        const pick = (await page.$$eval('.mu-tile', (els) => els.map((e) => e.id))).find((t) => !t.includes(visitor));
+        if (!pick) break;
+        await bookMatch(page, `#${pick}`);
+        await page.click('#step-winner [id^="winner-"]');
+        await page.click('#finish-clean');
+        await lengthAtLeast(page, 1);
+        await callFeud(page);
+        await page.click('#lock-bout');
+        await page.waitForTimeout(200);
+        if (k === 0) card.changed = { again: !!(await page.$('#sat-plan-book')), booked: !!(await page.$('#sat-plan-booked')) };
+        if (await page.$('#book-next')) await page.click('#book-next');
+        await openList(page);
+      }
+      if (await page.$('#complete-card')) await page.click('#complete-card');
+      await page.waitForSelector('#big-card:not(.builder)', { timeout: 60000 });
+      card.made = { again: !!(await page.$('#sat-plan-book')), on: await page.evaluate((v) => !!document.querySelector(`#big-card [data-wrestler="${v}"]`), visitor) };
+      await finishWeek(page);
+      card.worked = (await saved(page)).world.wrestlers[visitor].attraction.worked ?? [];
+    }
+    await page.waitForSelector('#end-goals', { timeout: 120000 });
+    const goals = await page.$$eval('#end-goals .goal', (els) => els.map((e) => e.textContent));
+    const worked = (await saved(page)).world.wrestlers[visitor]?.attraction.worked ?? null, cents = (t) => Math.round(Number(t.replace(/[^\d.]/g, '')) * 100) * (/^[−-]/.test(t) ? -1 : 1);
+    const last = plans[28].money?.match(/dates netted (−?\$[\d,.]+); the ending needs \$([\d,.]+)\./) ?? null;
+    const short = goals.map((t) => t.match(/\$([\d,.]+) short/)?.[1]).find(Boolean) ?? null;
+    check(/ Booked\./.test(card.booked.line) && !card.booked.again && card.changed.again && !card.changed.booked && card.made.again && !card.made.on && card.worked.length === 0
+      && /Three full houses without/.test(plans[26].money) && /are on pace for \$/.test(plans[27].money) && !!last && !!short && cents(last[2]) - cents(last[1]) === cents(short) && /No other plan can|no other plan can/.test(plans[28].rec) && !errors.length,
+      `a main event changed against the plan's offers it again, and a missed date isn't counted as one to come (${JSON.stringify({ card, plans, goals, worked, errors })})`);
     await ctx.close();
   }
 

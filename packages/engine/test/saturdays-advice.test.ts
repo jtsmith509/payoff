@@ -121,6 +121,35 @@ describe('the checkpoint after his first date', () => {
   });
 });
 
+describe('a date he missed (I469)', () => {
+  it("counts only the dates still to come in the money's pace", () => {
+    // He was left off his first date's card and worked the second: one date is left, not two.
+    const at = (net: number) => saturdaysAdvice(figures(27, { datesNet: [net], worked: [{ week: 26, townIndex: 0 }] }, met(1.4))).plans.money.checkpoint;
+    expect(at(500_000)).toMatchObject({ metric: 'pace', now: 1_000_000, state: 'behind' });
+    // $8,000 a date would have made it over three.
+    expect(at(800_000)).toMatchObject({ now: 1_600_000, state: 'behind' });
+    expect(at(1_200_000)).toMatchObject({ now: 2_400_000, state: 'on' });
+  });
+
+  it('settles the money once his last date has gone by, however many he worked', () => {
+    const over = figures(END, { datesNet: [500_000, 500_000], worked: [26, 27].map((week) => ({ week, townIndex: 0 })) });
+    const a = saturdaysAdvice(over, 'star');
+    expect(a.plans.money).toMatchObject({ open: false, checkpoint: { state: 'lost', now: 1_000_000 } });
+    expect(a.why).toEqual({ kind: 'lost', plan: 'star' });
+    expect(saturdaysAdvice({ ...over, datesNet: [1_200_000, 1_200_000] }, 'star').plans.money.checkpoint).toMatchObject({ state: 'ahead' });
+    expect(saturdaysAdvice(figures(END), 'star')).toMatchObject({ why: { kind: 'lost', plan: 'star' }, plans: { money: { open: false, checkpoint: { state: 'lost', now: null } } } });
+  });
+
+  it('stops saying his first date decides it once that date went by without him', () => {
+    // The prospect can still meet him at the second date; after two missed, only the last is left and the star plan is gone.
+    expect(saturdaysAdvice(figures(26, { firstStars: 1.7 }), 'star').why).toEqual({ kind: 'kept', plan: 'star' });
+    expect(saturdaysAdvice(figures(26, { firstStars: 1.7 })).why).toEqual({ kind: 'pick', plan: 'star' });
+    const two = saturdaysAdvice(figures(27, { firstStars: 1.7 }), 'star');
+    expect(two.plans.money.checkpoint).toMatchObject({ state: 'behind', now: null });
+    expect(two.why).toEqual({ kind: 'switch', from: 'star', to: 'money', reason: 'closed' });
+  });
+});
+
 describe('the last date: the prospect\'s gain (BACKLOG 72, I330)', () => {
   // His second date played in Millbrook (the star plan's hedge); this is his last date's week and the manager agrees.
   const hedged = [25, 26, 27, END].map((w) => ({ week: w, townIndex: w === 26 ? MB : 0 }));

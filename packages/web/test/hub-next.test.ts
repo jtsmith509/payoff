@@ -56,6 +56,11 @@ describe('nextAction', () => {
   it('cards/called with a broadcast pick to follow: Approve card, Broadcast next', () => {
     expect(next({ call: 'called', broadcastLater: true })).toEqual({ label: 'Approve card ▶', sub: 'Broadcast next', id: 'approve-run', act: 'approve' });
   });
+  it('a broadcast already picked says so on the way out of Cards, and at the run (I469)', () => {
+    expect(next({ call: 'called', broadcastSet: true })).toEqual({ label: 'Approve & run ▶', sub: 'Broadcast set', id: 'approve-run', act: 'approve' });
+    expect(next({ call: 'booker', broadcastSet: true })).toEqual({ label: 'Run the booker’s card ▶', sub: 'Broadcast set', id: 'approve-run', act: 'approve' });
+    expect(next({ step: 'run', call: 'called', broadcastSet: true })).toEqual({ label: 'Run week ▶', sub: 'Broadcast set', id: 'run-week', act: 'run' });
+  });
   it('cards/mine behaves as cards/called', () => {
     expect(next({ call: 'mine' })).toEqual({ label: 'Approve & run ▶', sub: null, id: 'approve-run', act: 'approve' });
     expect(next({ call: 'mine', broadcastLater: true })).toEqual({ label: 'Approve card ▶', sub: 'Broadcast next', id: 'approve-run', act: 'approve' });

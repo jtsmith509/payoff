@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { loadPinnedConstants } from '@payoff/constants';
 import { TV_BIDS, offerTerms, type Television } from '@payoff/engine';
 import { BIDS } from '../src/scenarios';
-import { counterLabel, offerSummary, classicLoss, classicRules, afterRun, bidsAskOf, bidsDraftOf, bidsEventLine, bidsOpen, broadcastsBefore, broadcastsWord, counterOpen, givenAway, givenList, marketFloorLine, marketOpen, marketReachText, marketWeeks, moneyText, reachOf, reachText, reachWord } from '../src/bids';
+import { classicLines, counterLabel, marketAnyway, offerSummary, classicLoss, classicRules, afterRun, bidsAskOf, bidsDraftOf, bidsEventLine, bidsOpen, broadcastsBefore, broadcastsWord, counterOpen, givenAway, givenList, marketFloorLine, marketOpen, marketReachText, marketWeeks, moneyText, reachOf, reachText, reachWord } from '../src/bids';
 
 const C = loadPinnedConstants();
 const { world, scenario } = BIDS.start(3, C, undefined, { economy: { version: 1 }, style: BIDS.style!, presence: true, moves: true });
@@ -49,6 +49,35 @@ describe('The Television Bids at the Office', () => {
     expect(weeks[0]).toBe(41);
     expect(weeks.at(-1)).toBe(TV_BIDS.endWeek - 1);
     expect(weeks).not.toContain(43);
+  });
+  it('says what the Classic must gross, in dollars and in tickets at the price it has today (I469)', () => {
+    const need = { kind: 'made', before: 3_012_340, bar: 2_650_000, gate: 600_000, tickets: 3_000, price: 200, seats: 4_000, market: null } as const;
+    expect(classicLines(need, 'Port Adair')).toEqual({
+      hand: 'About $30,100 before the Classic sells a ticket; the ending needs $26,500.',
+      need: 'So the Classic only has to gross the $6,000 every ending needs.',
+      last: 'The money ending needs no more than that.',
+    });
+    // A house the hall holds.
+    const house = classicLines({ ...need, kind: 'house', before: 2_214_900, gate: 743_800, tickets: 3_719 }, 'Port Adair');
+    expect(house.need).toBe('After the wrestlers\' share, the Classic has to gross about $7,400: 3,720 tickets at $2.00.');
+    expect(house.last).toBe('The money ending needs about $7,400: 3,720 tickets.');
+    // More than a full one.
+    const beyond = classicLines({ ...need, kind: 'beyond', before: 1_900_000, gate: 980_000, tickets: 4_900 }, 'Port Adair');
+    expect(beyond.need).toBe('After the wrestlers\' share, the Classic would have to gross about $9,800, more than a full house pays at $2.00.');
+    expect(beyond.last).toBe('The money ending needs about $9,800, more than a full house pays at $2.00.');
+    // A Saturday booked in the new market is counted, and said, whichever way it goes.
+    expect(classicLines({ ...need, market: 31_000 }, 'Port Adair').hand).toContain('That counts about $300 from the Saturday in Port Adair.');
+    expect(classicLines({ ...need, market: -14_900 }, 'Port Adair').hand).toContain('That counts a loss of about $100 on the Saturday in Port Adair.');
+    expect(classicLines({ ...need, market: 2_000 }, 'Port Adair').hand).toContain('The Saturday in Port Adair about pays for itself.');
+    // Behind before a ticket is sold reads as a loss, not as minus dollars.
+    expect(classicLines({ ...need, kind: 'beyond', before: -120_000 }, 'Port Adair').hand).toBe('About $1,200 down before the Classic sells a ticket; the ending needs $26,500.');
+  });
+  it('gives the figures of booking a weak house anyway, and leaves the choice alone (I469)', () => {
+    expect(marketAnyway({ house: 900, gate: 180_000, costs: 189_250, net: 13_250 })).toBe('Booked anyway, it takes in about $2,000 and costs about $1,900: a profit of about $100.');
+    expect(marketAnyway({ house: 700, gate: 105_000, costs: 154_120, net: -31_620 })).toBe('Booked anyway, it takes in about $1,200 and costs about $1,500: a loss of about $300.');
+    expect(marketAnyway({ house: 800, gate: 120_000, costs: 138_000, net: 2_000 })).toBe('Booked anyway, it takes in about $1,400 and costs about the same.');
+    // The three figures add up as printed: $2,560 in and $2,430 out would round to a $200 gap beside a $100 profit.
+    expect(marketAnyway({ house: 731, gate: 237_575, costs: 243_000, net: 13_000 })).toBe('Booked anyway, it takes in about $2,600 and costs about $2,500: a profit of about $100.');
   });
   it('counts the broadcasts before each Saturday in the new market, and says what one before the first draws (the 0.54.0 packet)', () => {
     // A deal from week 41 airs after Saturday's show, so week 41's Saturday comes before any broadcast.

@@ -17,6 +17,8 @@ export interface WeekFacts {
   /** The main event at the cards step and after it; 'mine' = the player's own card (a draft or answer that differs from the proposal, or bouts of their own) without a call. */
   call: 'open' | 'building' | 'called' | 'mine' | 'booker';
   broadcastLater: boolean;              // a broadcast pick follows this week (at the cards and refusal steps, and before them)
+  /** This week's broadcast is already picked, and stands on the card as it is (I469). */
+  broadcastSet?: boolean;
   /** The broadcast has started and stopped for an answer: what goes on it was picked before that. */
   live?: boolean;
   results: boolean; review: boolean; finished: boolean; /** The run is over (a promotion's last review still leads to its close): the year's review reads On to the close. */ closing?: boolean;
