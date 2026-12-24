@@ -9,7 +9,7 @@
  * the Ring, Talk, Look and side columns beside it; Codex R11), never his true current score. So the read moves only when
  * it sharpens or when the truth changes (age lowers his Ring ceiling from 32), never because a guess proved right.
  */
-import { letterBand, pronouns, type Division, type WrestlerState } from '@payoff/engine';
+import { BAND_EDGES, bandIndex, letterBand, pronouns, type Division, type WrestlerState } from '@payoff/engine';
 
 export interface PotentialInput {
   seed: number;
@@ -112,6 +112,12 @@ export function potentialOf(p: PotentialInput): Potential {
   const near = p.age >= 32 && !past && current >= low;
   const word: ProgressWord = past ? 'past his peak' : near ? 'near his peak' : progressWord(progress);
   return { peak, low, high, progress, progressLow: pct(current, high), progressHigh: pct(current, low), past, near, word, pace: paceOf(p.workEthic, p.age, p.truth.careerMatches) };
+}
+
+/** The whole scores a letter covers, "74–79" (the top runs to 100), which Jobber shows beside it in place of the raw score (I471). */
+export function letterScores(v: number): string {
+  const k = bandIndex(v), to = BAND_EDGES[k + 1], up = (x: number) => Math.ceil(x - 1e-9);
+  return `${up(BAND_EDGES[k]!)}–${to === undefined ? 100 : up(to) - 1}`;
 }
 
 export type Level = 'easy' | 'standard' | 'hard';

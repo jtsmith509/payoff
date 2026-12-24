@@ -26,6 +26,21 @@ describe('deskLetters', () => {
     expect(l!.paper).toMatchObject({ kind: 'memo', from: 'Stan Colter', re: 'Sid Tully · Contract up this week', date: 'March 3, 1952' });
   });
 
+  it('the memo says what the deal pays, what the ask is and when it ends, and keeps its words once answered (I502)', () => {
+    const r = { key: 'renewal:k1', name: 'Sid Tully', now: { pay: '$425', points: '1.20' }, ask: { pay: '$460', points: '1.35' } };
+    const [open] = deskLetters(x({ renewals: [{ ...r, answer: null, pending: true }] })), [done] = deskLetters(x({ renewals: [{ ...r, answer: { kind: 'accept' }, pending: false }] }));
+    expect((open!.paper as unknown as { paragraphs: string[] }).paragraphs).toEqual([
+      "Sid Tully's deal runs out this week. It pays $425 a week and 1.20 points. The ask is $460 and 1.35 points, for another year.",
+      'Without a new deal, this is the last week that name is on the bill.',
+    ]);
+    expect(done!.paper).toEqual(open!.paper);
+    const [champ] = deskLetters(x({ renewals: [{ ...r, title: 'Heavyweight Championship', answer: null, pending: true }] }));
+    expect(words(champ!.paper)).toMatch(/on the bill, and the Heavyweight Championship is vacant\./);
+    // Terms that can't be read back leave the memo the facts it has, never an empty page.
+    const [bare] = deskLetters(x({ renewals: [{ key: 'renewal:k1', name: 'Sid Tully', answer: null, pending: true }] }));
+    expect((bare!.paper as unknown as { paragraphs: string[] }).paragraphs[0]).toBe("Sid Tully's deal runs out this week.");
+  });
+
   it('two renewals: the answered one stamped, the next waiting', () => {
     const ls = deskLetters(x({ renewals: [
       { key: 'renewal:k1', name: 'Sid Tully', answer: { kind: 'accept' }, pending: false },

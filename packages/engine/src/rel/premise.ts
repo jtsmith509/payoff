@@ -8,7 +8,8 @@ import { VETERAN_MATCHES, NEWCOMER_MATCHES } from '../ai/style';
  * game already keeps:
  * - **Cut Him Down to Size** (`size`): a big man with the reputation against a smaller face the crowd can believe in.
  *   The underdog surviving builds it; the big man winning clean twice running, or the underdog winning clean too early,
- *   stalls it. The crowd wants the underdog's clean win at the blowoff.
+ *   stalls it. The crowd wants the underdog's clean win at the blowoff. A big face against a small heel turns it round
+ *   (I502): the heel steals the wins and the hero gets the last one, so the hero is the one favoured.
  * - **Last Word** (`lastWord`): two talkers, or a talker against someone the crowd wants to see answer in the ring. A
  *   promo between them builds it; two weeks running with none stalls it. The crowd wants a decisive (clean) finish.
  * - **The Old Guard** (`oldGuard`): a veteran against a newcomer or a mid-career hand. The veteran making him earn it
@@ -83,6 +84,7 @@ export interface PremiseSubject {
 /** Why a premise fits or doesn't, for the booker's words (the page) and the tests. */
 export type PremiseReason =
   | 'size_gap' | 'no_size_gap' | 'big_reputation' | 'small_reputation' | 'underdog_face' | 'underdog_heel'
+  | 'hero_size' | 'heel_name' | 'hero_name'
   | 'two_talkers' | 'talker_vs_worker' | 'one_talker' | 'no_talker'
   | 'veteran_newcomer' | 'veteran_midcareer' | 'no_veteran' | 'two_veterans';
 
@@ -96,7 +98,7 @@ export interface PremiseRead {
 const band = (n: number) => (n >= VETERAN_MATCHES ? 'veteran' : n < NEWCOMER_MATCHES ? 'newcomer' : 'mid');
 
 /** How well a premise fits a pair, by the office's read (D178). Pure; the order of `x` and `y` doesn't matter. */
-export function readPremise(kind: PremiseKind, x: PremiseSubject, y: PremiseSubject): PremiseRead {
+export function readPremise(kind: PremiseKind, x: PremiseSubject, y: PremiseSubject, rules: PremiseVersion = 2): PremiseRead {
   const [p, q] = x.id < y.id ? [x, y] : [y, x];
   if (kind === 'size') {
     const wp = p.weightLb ?? 0, wq = q.weightLb ?? 0;
@@ -104,6 +106,11 @@ export function readPremise(kind: PremiseKind, x: PremiseSubject, y: PremiseSubj
     const gap = (big.weightLb ?? 0) - (small.weightLb ?? 0);
     const classes = !big.women && !small.women && big.weightLb !== undefined && small.weightLb !== undefined && sizeLabel(big.weightLb) !== sizeLabel(small.weightLb);
     const mismatch = gap >= SIZE_GAP_LB || classes;
+    // A big hero is nobody's bully: the small heel is the one to be cut down, a story worth selling when he has the name (version 2, I502).
+    if (rules === 2 && big.alignment === 'face' && small.alignment === 'heel') {
+      const name = small.starPower > big.starPower;
+      return { kind, favoured: big.id, fit: mismatch && name ? 'fair' : 'weak', reasons: [mismatch ? 'hero_size' : 'no_size_gap', name ? 'heel_name' : 'hero_name'] };
+    }
     const rep = big.starPower > small.starPower, face = small.alignment === 'face';
     const reasons: PremiseReason[] = [mismatch ? 'size_gap' : 'no_size_gap', rep ? 'big_reputation' : 'small_reputation', face ? 'underdog_face' : 'underdog_heel'];
     const fit: PremiseFit = !mismatch ? 'weak' : rep && face ? 'strong' : rep || face ? 'fair' : 'weak';
@@ -125,8 +132,8 @@ export function readPremise(kind: PremiseKind, x: PremiseSubject, y: PremiseSubj
 }
 
 /** Every premise's read for a pair, in `PREMISE_KINDS` order. */
-export function readPremises(x: PremiseSubject, y: PremiseSubject): readonly PremiseRead[] {
-  return PREMISE_KINDS.map((k) => readPremise(k, x, y));
+export function readPremises(x: PremiseSubject, y: PremiseSubject, rules: PremiseVersion = 2): readonly PremiseRead[] {
+  return PREMISE_KINDS.map((k) => readPremise(k, x, y, rules));
 }
 
 /**
@@ -135,8 +142,8 @@ export function readPremises(x: PremiseSubject, y: PremiseSubject): readonly Pre
  * prefers the one the promotion is running least right now (D182: `inUse`, the premises on its running programs and the
  * ones he has already picked this week), then the first in `PREMISE_KINDS` order; without `inUse` it's the first.
  */
-export function bookerPremise(x: PremiseSubject, y: PremiseSubject, inUse?: ReadonlyMap<PremiseKind, number>): PremiseRead | null {
-  const reads = readPremises(x, y);
+export function bookerPremise(x: PremiseSubject, y: PremiseSubject, inUse?: ReadonlyMap<PremiseKind, number>, rules: PremiseVersion = 2): PremiseRead | null {
+  const reads = readPremises(x, y, rules);
   const pick = (fit: PremiseFit) => {
     const fits = reads.filter((r) => r.fit === fit);
     if (!inUse || fits.length < 2) return fits[0];
@@ -193,14 +200,16 @@ export function openPremise(read: Pick<PremiseRead, 'kind' | 'favoured' | 'fit'>
   return Object.freeze({ kind: read.kind, favoured: read.favoured, fit: read.fit, streak: 0, routes: 0, stalls: 0 });
 }
 
-/** The premise rules' version (D178). */
+/** 1 (D178); 2 (I502) reads Cut Him Down to Size the other way round for a big face against a small heel. */
+export type PremiseVersion = 1 | 2;
+/** The premise rules a world plays under: its own from the day it starts, so a career under way isn't recast. */
 export interface PremiseRules {
-  readonly version: 1;
+  readonly version: PremiseVersion;
 }
 
 /** A world under the premise rules (D178): set where the style rules start (`withStyle`). */
-export function withPremises<T extends Pick<World, 'premises'>>(world: T): T {
-  return Object.freeze({ ...world, premises: Object.freeze({ version: 1 as const }) });
+export function withPremises<T extends Pick<World, 'premises'>>(world: T, rules: true | PremiseVersion = 1): T {
+  return Object.freeze({ ...world, premises: Object.freeze({ version: rules === 2 ? 2 as const : 1 as const }) });
 }
 
 /** A wrestler's premise subject from the world (the giant's billing follows his Special Attraction record). */

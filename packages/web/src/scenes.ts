@@ -80,6 +80,40 @@ export function sceneText(t: SceneTextBox, lines: string | readonly string[]): s
   }).join('');
 }
 
+/** How wide each letter runs, in thousandths of its size, in the display face at 800. */
+const RUNS: Readonly<Record<string, number>> = {
+  A: 443, B: 441, C: 455, D: 461, E: 382, F: 378, G: 457, H: 455, I: 216, J: 422, K: 458, L: 374, M: 690, N: 508, O: 462, P: 436,
+  Q: 462, R: 444, S: 441, T: 384, U: 453, V: 456, W: 732, X: 436, Y: 430, Z: 388, 1: 256, ' ': 217, '.': 238, ',': 240, "'": 190,
+};
+const run = (c: string) => (RUNS[c] ?? 470) / 1000;
+/** A steady number from -1 to 1 for one letter in one place, so a sign is a little uneven and the same on every redraw. */
+function nudge(key: string): number {
+  let n = 2166136261;
+  for (let i = 0; i < key.length; i++) n = Math.imul(n ^ key.charCodeAt(i), 16777619);
+  n = Math.imul(n ^ (n >>> 15), 2246822507);
+  return ((n ^ (n >>> 13)) >>> 0) / 2147483648 - 1;
+}
+
+/**
+ * A line of the marquee's bill (I504), hung on the rails painted behind it: one `<text>`, so it's read as a line, with
+ * every letter placed on its own. They're spaced by width, a hair off level and square, and shrink to stay on the glass.
+ */
+export function railLine(t: SceneTextBox, line: string): string {
+  const [x, y, w, h] = t.box;
+  const letters = [...line.toUpperCase()], gap = 0.095;
+  const long = letters.reduce((a, c) => a + run(c) + gap, -gap);
+  const size = Math.min(0.86 * h, (0.94 * w) / Math.max(long, 1));
+  let at = x + (w - long * size) / 2;
+  const xs: string[] = [], ys: string[] = [], tilt: string[] = [];
+  letters.forEach((c, k) => {
+    xs.push(f(at + (run(c) / 2 + 0.018 * nudge(`x${k}${c}${line}`)) * size));
+    ys.push(f(y + h / 2 + 0.022 * size * nudge(`y${k}${c}${line}`)));
+    tilt.push((1.6 * nudge(`r${k}${c}${line}`)).toFixed(1));
+    at += (run(c) + gap) * size;
+  });
+  return `<text x="${xs.join(' ')}" y="${ys.join(' ')}" rotate="${tilt.join(' ')}" ${attrs(t, size)}>${esc(letters.join(''))}</text>`;
+}
+
 /**
  * A word as marquee letters: one `<text>` a letter, each centred in an equal tile (0.62 of the box's height wide, or
  * narrower so the word fits), set from the box's start, middle or end. With `cls`, each letter takes that class and
@@ -107,6 +141,7 @@ export function letterTiles(
   return letters.map((c, k) => {
     if (!c.trim()) return '';
     const extra = cls ? ` style="--i:${(slots?.from ?? 0) + k}"` : '';
-    return `<text x="${f(xs[k]!)}" y="${f(y + h / 2)}" ${attrs(t, size, cls?.(k) ?? '')}${extra}>${esc(c)}</text>`;
+    const tilt = (1.3 * nudge(`r${k}${c}${word}`)).toFixed(1), drop = 0.016 * size * nudge(`y${k}${c}${word}`);
+    return `<text x="${f(xs[k]!)}" y="${f(y + h / 2 + drop)}" rotate="${tilt}" ${attrs(t, size, cls?.(k) ?? '')}${extra}>${esc(c)}</text>`;
   }).join('');
 }

@@ -74,9 +74,10 @@ describe('the forecast help card (the copy deck §5)', () => {
 describe('the towns help card (I418)', () => {
   it('says what a town loves, what it counts, how it cools and what naming one costs', () => {
     const s = townsHelp({ give: 0.97 });
-    expect(titles(s)).toEqual(['Loves and hates', 'What a town counts', 'Warm and cold', 'Winning a town over']);
+    expect(titles(s)).toEqual(['Loves and hates', 'What a town counts', 'Warm and cold', 'Local appetite', 'Winning a town over']);
     expect(s[1]!.text).toBe('It judges the whole night, and the main event counts most. Talk is the number of promos.');
-    expect(s[3]!.text).toBe('Name a town and the booker leans its cards that way. He\'ll give up at most 3% of the crowd he expects to do it. The road towns all see the same card, so what pleases one can cool another.');
+    expect(s[3]!.text).toBe('The same feeling as a letter: A is hot, B warm, C fair, D cool and F cold.');
+    expect(s[4]!.text).toBe('Name a town and the booker leans its cards that way. He\'ll give up at most 3% of the crowd he expects to do it. The road towns all see the same card, so what pleases one can cool another.');
   });
 });
 

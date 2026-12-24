@@ -16,7 +16,9 @@ export type HouseCause = 'heat' | 'sides' | 'settled' | 'returns' | 'special' | 
 export type HouseEffects = Partial<Record<HouseCause | 'gate', number>>;
 export interface HouseRead extends AttendanceContext { readonly compare?: number | null }
 type BillCause = Exclude<HouseCause, 'closer' | 'price'>;
-type Bill = { rows: Partial<Record<BillCause, number[]>> };
+/** The matches that moved the crowd the way their reason did, by their place on the card, the one that moved it most first (I491). */
+export type HouseSource = Partial<Record<BillCause, number[]>>;
+type Bill = { rows: Partial<Record<BillCause, number[]>>; /** The bill with one match's reason taken away and the others left as they were. */ without?: (cause: BillCause, match: number) => number[] };
 
 type CardInputs = Pick<AttendanceContext, 'constants' | 'frozen' | 'card' | 'labels' | 'shares'> & {
   /** Tonight's town, for a Special Attraction's market (D164 step 5); absent: only a circuit-wide attraction lifts. */
@@ -75,7 +77,11 @@ function billOf(ctx: CardInputs, compare?: Bill): number[] {
     return actual;
   });
   if (compare) {
-    const visitor = lifted.some(x => x > 0);
+    const visitor = lifted.some(x => x > 0), one = Object.fromEntries(Object.entries(compare.rows).map(([cause, row]) => [cause, [...row]]));
+    compare.without = (cause, match) => {
+      const row = appeals.map((a, k) => (k === match ? one[cause]?.[k] ?? a : a));
+      return visitor ? withAttraction(row, lifted) : row;
+    };
     for (const row of Object.values(compare.rows)) {
       for (let k = 0; k < n; k++) row[k] ??= appeals[k]!;
       if (visitor) row.splice(0, n, ...withAttraction(row, lifted));
@@ -102,7 +108,7 @@ export function nightPromoSpend(frozen: FrozenWeek, night: NightPlan, c: Constan
  * Star Power, alignment, hype, Prestige, promotion, the town's buzz, popularity
  * and reputation, and the ticket price. Draws one normal from the `draw` stream.
  */
-export function attendanceModel(ctx: HouseRead): AttendanceResult & { effects?: HouseEffects } {
+export function attendanceModel(ctx: HouseRead): AttendanceResult & { effects?: HouseEffects; by?: HouseSource } {
   const c = ctx.constants;
   const { frozen } = ctx;
   const bill: Bill | undefined = ctx.compare === undefined ? undefined : { rows: {} };
@@ -123,7 +129,7 @@ export function attendanceModel(ctx: HouseRead): AttendanceResult & { effects?: 
   const attendance = paid(d * air);
   const result = { attendance, appeal, demand: d * air, ...(ctx.airLift === undefined ? {} : { at: (lift: number) => paid(d * (1 + lift)) }) };
   if (!bill) return result;
-  const effects: HouseEffects = {};
+  const effects: HouseEffects = {}, by: HouseSource = {};
   const keep = (cause: HouseCause, other: number) => {
     const delta = attendance - other;
     if (delta && Math.abs(delta) * 20 >= attendance) effects[cause] = delta;
@@ -131,6 +137,11 @@ export function attendanceModel(ctx: HouseRead): AttendanceResult & { effects?: 
   for (const cause of Object.keys(bill.rows) as BillCause[]) {
     const other = showAppeal({ ...inputs, matchAppeals: bill.rows[cause]! }, c);
     keep(cause, paid(demand(count, other, price / 100, c, rep) * closer * air));
+    const delta = effects[cause];
+    if (delta === undefined) continue;
+    const moved = ctx.card.map((_, k) => ({ k, by: Math.sign(delta) * (appeal - showAppeal({ ...inputs, matchAppeals: bill.without!(cause, k) }, c)) }));
+    const behind = moved.filter(x => x.by > 1e-9 * Math.max(1, appeal)).sort((x, y) => y.by - x.by).map(x => x.k);
+    if (behind.length) by[cause] = behind;
   }
   if (closer !== 1) keep('closer', paid(base * air));
   if (ctx.compare != null && ctx.compare !== price) {
@@ -138,5 +149,5 @@ export function attendanceModel(ctx: HouseRead): AttendanceResult & { effects?: 
     keep('price', other);
     if (effects.price !== undefined) effects.gate = attendance * price - other * ctx.compare;
   }
-  return { ...result, effects };
+  return { ...result, effects, ...(Object.keys(by).length ? { by } : {}) };
 }

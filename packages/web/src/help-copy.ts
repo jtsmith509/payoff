@@ -60,6 +60,7 @@ export function townsHelp(o: { give: number }): HelpSection[] {
     { title: 'Loves and hates', text: 'Every town loves one thing and hates another. They\'re dealt new in each world and never change.' },
     { title: 'What a town counts', text: 'It judges the whole night, and the main event counts most. Talk is the number of promos.' },
     { title: 'Warm and cold', text: 'A night it loves warms a town, and a night it hates cools it. Every town drifts back to fair, so a hot one has to be kept hot.' },
+    { title: 'Local appetite', text: 'The same feeling as a letter: A is hot, B warm, C fair, D cool and F cold.' },
     { title: 'Winning a town over', text: `Name a town and the booker leans its cards that way. He'll give up at most ${Math.round(100 * (1 - o.give))}% of the crowd he expects to do it. The road towns all see the same card, so what pleases one can cool another.` },
   ];
 }

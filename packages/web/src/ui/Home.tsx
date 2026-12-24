@@ -13,7 +13,7 @@ import { Legacy } from './legacy';
 /** Each kind's icon, where no wrestler's portrait stands for the call. */
 const ICON: Record<CallKind, string> = {
   renewal: 'edit', recovery: 'alert', office: 'desk', call: 'ticket', broadcast: 'tv', refusal: 'hand',
-  underpaid: 'cash', prices: 'ticket', headliner: 'trophy', plans: 'flag', fault: 'alert',
+  underpaid: 'cash', prices: 'ticket', headliner: 'trophy', plans: 'flag', fault: 'alert', news: 'memo',
 };
 
 /** A row's id (its button's): `call-open-<kind>`, and one underpaid wrestler's own call `call-open-underpaid-<id>` (the group's is `call-open-underpaid`). */
@@ -265,7 +265,7 @@ function TileBody({ t, nodes }: { t: Tile; nodes: HomeNodes }) {
       <small class="tile-act">Read it</small>
     </>;
     case 'feud': return <>
-      <span class="tile-head">Hottest feud</span>
+      <span class="tile-head">{t.hottest ? 'Hottest feud' : 'Another hot feud'}</span>
       {nodes.feudFaces ? <span class="tile-pair" aria-hidden="true"><Legacy nodes={[nodes.feudFaces[0]]} /><i>vs</i><Legacy nodes={[nodes.feudFaces[1]]} /></span> : null}
       <b class="tile-name">{t.aName} vs {t.bName}</b>
       <span class="tile-bar" aria-hidden="true"><span style={{ width: `${t.heat.pct}%` }} /></span>

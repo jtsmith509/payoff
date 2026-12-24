@@ -6,6 +6,10 @@ import { h, type Child } from '../dom';
 import { type WeekReport } from '../report';
 import { dateShort, nightDate, saturdayOf } from '../civil';
 import { heatShown } from '../hub/model';
+import { namesFor, type RosterMoves } from '../contracts';
+import { latelyCause } from '../crowd-words';
+import { turnedWorld } from '../turned-world';
+import { type OwnerDraft } from './television-bids';
 import { board, type FeudProgram } from './board-page';
 
 /** Where a wrestler pair is booked this week, on the cards as they stand ("Loop main", "Sat semi"). */
@@ -52,7 +56,7 @@ function feudTiming(program: NonNullable<FeudProgram>, path: readonly HeatPathWe
   let next = path.find((p) => p.canEnd)?.week ?? null;
   if (next === null && !path.length) for (let wk = now; wk <= end; wk++) if (board.calendarWeek(wk).isBigShowWeek && toward + (wk - now) >= board.C.BLOWOFF_MIN_WEEKS) { next = wk; break; }
   const atEnd = path.find((p) => p.week === end);
-  return { eligible: o.now, next, december: atEnd ? atEnd.canEnd : o.december, staleDecember: atEnd ? atEnd.canEnd && atEnd.stale : o.december && o.stale };
+  return { eligible: o.now, next, december: atEnd ? atEnd.canEnd : o.december, staleDecember: atEnd ? atEnd.canEnd && atEnd.staleIn : o.december && o.stale };
 }
 /** A payoff date as the desk says it: the big show's Saturday, "Oct. 25", "this Saturday, Oct. 25" in its own week. */
 export const payoffDate = (wk: number) => `${wk === board.game!.world.week + 1 ? 'this Saturday, ' : ''}${dateShort(nightDate(wk, 'Sat'))}`;
@@ -119,10 +123,21 @@ export function builtBar(weeks: number): HTMLElement {
     h('span', { class: 'num' }, `${weeks} wk`));
 }
 
-/** The booker's read for planning (D130): this week's cards view when there is one, else rebuilt from the world. */
+/** Who turns this week: waiting in the Office, or sent with its answer. Nobody who's being released (the Office drops it). */
+export function turnsThisWeek(): readonly string[] {
+  const g = board.game;
+  if (!g) return [];
+  const d = board.step?.kind === 'decision' && board.step.decision.kind === 'owner' ? board.step.decision : null;
+  const o: (RosterMoves & { readonly turns?: readonly string[] }) | undefined = !d ? g.answers.owner : g.draft?.key === 'owner' && g.draft.week === g.world.week + 1 ? g.draft.value as OwnerDraft : d.proposal;
+  return (o?.turns ?? []).filter((id) => !namesFor(o!, 'release').includes(id));
+}
+/**
+ * The booker's read for planning (D130): this week's cards view when there is one, else rebuilt from the world with this
+ * week's turns made (I488), so a feud is pitched on the sides they'll be on the night.
+ */
 export function plannerView(): BookerView | null {
   if (board.step?.kind === 'decision' && board.step.decision.kind === 'cards') return board.step.decision.view;
-  return board.game ? bookerViewOf(board.game.world, board.C) : null;
+  return board.game ? bookerViewOf(turnedWorld(board.game.world, turnsThisWeek()), board.C) : null;
 }
 
 /** A feud's projected path from this week to the Lamplight Classic (D130), from the booker's current view. */
@@ -155,11 +170,7 @@ export function lately(id: string): HTMLElement | null {
   const mark = crowdMark(id);
   if (!mark) return null;
   const { first, count, reason, opponent, direction } = mark;
-  const cause = {
-    classic: 'a bout that beat the forecast', upset: opponent ? `the upset of ${board.nameOf(opponent)}` : 'an upset',
-    home: 'a hometown bout', signature: 'a signature finish', back: 'a return to the ring',
-    wins: 'a winning streak', losses: 'a losing streak', stale: 'four weeks of heavy bookings', luck: '',
-  }[reason];
+  const cause = latelyCause(reason, first, board.game!.scenario.startWeek, opponent && board.nameOf(opponent));
   const nights = `${Cap(countWord(count))} ${direction === 'hot' ? 'big' : 'quiet'} night${count === 1 ? '' : 's'}`;
   const start = `${first === mark.week ? 'in' : 'since'} ${board.buildWeek(first)}`;
   return h('p', { id: 'card-lately', class: 'tf-lately' }, h('b', { class: 'tf-k' }, 'Lately'), ' ',

@@ -12,6 +12,7 @@ import { execSync } from 'node:child_process';
 import { deflateRawSync, gzipSync } from 'node:zlib';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { packTables } from './art/page-tables';
 import { checkIntroBudget, checkPageBudget, checkPortraitBudget, checkSceneBudget, packFinishIndex, packPortraits, packScenes } from './art/pack';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -21,7 +22,10 @@ const BUILD_SHA = ((): string => {
   if (ci) return ci.slice(0, 7);
   try { return execSync('git rev-parse --short=7 HEAD', { cwd: here, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim() || 'local'; } catch { return 'local'; }
 })();
+// The longest lists travel squeezed beside the script (I505): the script holds a stand-in for each file.
+const tables = await packTables();
 const out = await build({
+  plugins: [{ name: 'page-tables', setup: (b) => { b.onLoad({ filter: /\.ts$/ }, ({ path }) => tables.standIns.has(path) ? { contents: tables.standIns.get(path)!, resolveDir: join(here, 'src') } : undefined); } }],
   define: { __BUILD_SHA__: JSON.stringify(BUILD_SHA) },
   stdin: { contents: `import './packed-page'; import './main';`, resolveDir: join(here, 'src'), sourcefile: 'page.ts' },
   bundle: true,
@@ -98,6 +102,7 @@ const styled = shell.replace('/* UI */', () => uiCss).replace(/<style>([\s\S]*?)
   const packed = packPageData(minify(css.slice(split)));
   return `<script type="text/plain" id="style-data">${packed}</script>\n`
     + `<script type="text/plain" id="finish-data">${finishes}</script>\n`
+    + `<script type="text/plain" id="table-data">${packPageData(tables.text)}</script>\n`
     + `<script>${preload}</script>\n<style>${fontFaces}\n${base}</style>`;
 });
 const portraits = packPortraits(join(here, 'art/portraits/derived'));

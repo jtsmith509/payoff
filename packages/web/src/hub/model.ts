@@ -68,7 +68,7 @@ export type BigState = 'office-first' | 'call' | 'building' | 'locked' | 'mine' 
 export type Tile =
   | { kind: 'star'; id: string; name: string; power: string }
   | { kind: 'letter'; from: string; heading: string }
-  | { kind: 'feud'; aId: string; bId: string; aName: string; bName: string; heat: HeatShown }
+  | { kind: 'feud'; aId: string; bId: string; aName: string; bName: string; heat: HeatShown; hottest: boolean }
   | { kind: 'gate'; head: string; figure: string; weeks: readonly number[] }
   /** `where`: the line is the next big show's night and town, which the top bar shows on a wide screen. */
   | { kind: 'date'; label: string; weeks: number; line: string | null; where: boolean; opens: 'headliner' | 'goals' }
@@ -106,10 +106,19 @@ export function roadLine(weekOfYear: number, days: readonly string[], towns: num
   return `On the road · Week ${weekOfYear}${span ? ` · ${span}` : ''}${towns > 0 ? ` · ${towns} town${towns === 1 ? '' : 's'}` : ''}`;
 }
 
-/** The hottest feud for the tile, skipping the hero's own pair (copy pass release 1: the face-off already shows it). */
-export function tileFeud<T extends { a: string; b: string }>(ranked: readonly T[], pair: readonly [string, string] | null): T | null {
-  const same = (x: T) => !!pair && ((x.a === pair[0] && x.b === pair[1]) || (x.a === pair[1] && x.b === pair[0]));
-  return ranked.find((x) => !same(x)) ?? null;
+/** The hottest of the running feuds, for every page that names one (I488): the unrounded heat, and the first of a tie. */
+export function hottestFeud<T extends { heat: number | null }>(live: readonly T[]): T | null {
+  return live.reduce<T | null>((best, x) => (x.heat !== null && (!best || x.heat > best.heat!) ? x : best), null);
+}
+/**
+ * The feud on Home's tile: the hottest the face-off isn't already showing (copy pass release 1). It's called the hottest
+ * only when Feuds calls it that and the face-off isn't level with it (I488). One on hold shows when nothing else does.
+ */
+export function tileFeud<T extends { a: string; b: string; heat: number | null }>(live: readonly T[], pair: readonly [string, string] | null, held: readonly T[] = []): { feud: T; hottest: boolean } | null {
+  const shown = (x: T) => !!pair && ((x.a === pair[0] && x.b === pair[1]) || (x.a === pair[1] && x.b === pair[0]));
+  const feud = hottestFeud(live.filter((x) => !shown(x))) ?? hottestFeud(held.filter((x) => !shown(x)));
+  if (!feud) return null;
+  return { feud, hottest: feud === hottestFeud(live) && !live.some((x) => shown(x) && x.heat === feud.heat) };
 }
 
 /** The big panel's night line (spec §2, B4): the Saturday's or the Classic's date, town and seats; the loop's days and towns. */
@@ -186,6 +195,7 @@ export function callAction(c: Call): string | null {
     case 'headliner': return c.act ?? 'Choose headliner';
     case 'plans': return 'Check your plans';
     case 'fault': return 'Fix it';
+    case 'news': return c.act ?? 'Read the paper';
   }
 }
 

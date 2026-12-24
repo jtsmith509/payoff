@@ -327,8 +327,11 @@ describe('the tickets', () => {
   });
   it('are dearer when the office charged more for it', () => {
     const more = (count: number, dearer: number, dollars: number): NonNullable<EpisodeOffer['tickets']> => ({ count, cents: (dollars * 100) as Cents, dearer: dearer as Cents });
-    expect(at(did('show', { show: saturday, tickets: more(0, 25, 1000), did: { want: 0.12 } }), 8)).toBe('It let us charge 25¢ more a seat on Saturday, worth $1,000.');
-    expect(at(did('show', { show: saturday, tickets: more(-30, 100, 3800), did: { want: 0.25 } }), 8)).toBe('It let us charge $1.00 more a seat on Saturday, worth $3,800.');
+    expect(at(did('show', { show: saturday, tickets: more(0, 25, 1000), did: { want: 0.12 } }), 8)).toBe('It let us charge 25¢ more a seat on Saturday. Price and tickets together, the broadcast was worth $1,000.');
+    expect(at(did('show', { show: saturday, tickets: more(-30, 100, 3800), did: { want: 0.25 } }), 8)).toBe('It let us charge $1.00 more a seat on Saturday. Price and tickets together, the broadcast was worth $3,800.');
+    // 3,333 at 25¢ more is $833.25. The other $35 is seats it filled, so the sum is never the price's alone (I488).
+    expect(at(did('show', { show: saturday, tickets: more(12, 25, 868), did: { want: 0.12 } }), 8)).not.toMatch(/seat[^.]*, worth/);
+    expect(at(did('show', { show: saturday, tickets: more(-400, 25, -90), did: { want: 0.02 } }), 8)).toBe('It let us charge 25¢ more a seat on Saturday. Price and tickets together, the broadcast cost us $90.');
   });
   it('stay home when the match never came off', () => {
     expect(at(did('show', { show: saturday, lost: true }), 8)).toBe('Boyle and Becker never met on Saturday, so the extra crowd stayed home.');

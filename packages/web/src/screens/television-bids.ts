@@ -1,5 +1,5 @@
 import {
-  type OwnerDecisions, type Town, officeSaturday, type OfferId, offerTerms, marketToday, COUNTER_BAR, barsOf, TV_BIDS,
+  type OwnerDecisions, type Town, officeSaturday, type OfferId, offerTerms, marketToday, marketNight, classicNeed, COUNTER_BAR, barsOf, TV_BIDS,
   HOME_TOWN, classicFloorGate, type GoalResult, type BidsFigures, type BidsAdvice, bidsFiguresOf, bidsAdvice,
   type BidsPlanId, type BidsPlanAdvice, type BidsDecision, BIDS_PLANS, type Decision, type OwnerView,
   type SaturdaysPlanId, type Pronouns, type ScenarioVerdict,
@@ -8,7 +8,7 @@ import { knownTier, pctUnder, faceProgress } from '../face-goal';
 import {
   type BidsDraft, bidsOpen, counterOpen as bidCounterOpen, marketOpen, marketReachText, afterRun, reachText,
   offerSummary, originalOffer, reachOf, slotHours, slotLimit, afterRunOf, counterLabel, marketWeeks, broadcastsBefore,
-  broadcastsWord, marketFloorLine, givenList, lossPct, classicRules, moneyText,
+  broadcastsWord, classicLines, marketAnyway, marketFloorLine, givenList, lossPct, classicRules, moneyText,
 } from '../bids';
 import { h, type Child } from '../dom';
 import { LOCAL_SLOT_LABEL, counterTarget } from '../broadcast-copy';
@@ -223,7 +223,7 @@ function bidsSection(o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerender?:
     if (!fig) return null;
     const est = marketToday(fig), bar = fig.bars.marketHouse, last = fig.freeWeeks.at(-1), lastCall = last === undefined || now >= last - 1;
     return `With ${nameOf(known[0]!.id)} and ${nameOf(known[1]!.id)} on top and the next two below, as they're known there today: about ${est.toLocaleString('en-US')} of ${mkt.capacity.toLocaleString('en-US')} at ${ctx.price(fig.saturdayPrice ?? satNowPrice)}. The ending needs ${bar.toLocaleString('en-US')}.`
-      + (est >= bar ? '' : lastCall ? ` ${(bar - est).toLocaleString('en-US')} short at this price. Last chance to book.` : ' The broadcasts have weeks yet to teach the faces.');
+      + (est >= bar ? '' : lastCall ? ` ${(bar - est).toLocaleString('en-US')} short at this price. Last chance to book.${anywayText(fig)}` : ' The broadcasts have weeks yet to teach the faces.');
   })(officeAdvice()?.fig) : null;
   return h('div', { class: 'form-sub', id: 'bids', tabindex: -1 }, h('h3', {}, open ? 'The networks\' letters' : `A Saturday in ${mkt?.name ?? 'the new market'}`),
     open ? [
@@ -428,6 +428,16 @@ function planWhyText(adv: BidsAdvice): string {
   if (w.kind === 'deal') return `On the deal you took, ${PLAN_NAMES[w.plan].replace(/^./, (c) => c.toLowerCase())} is the plan that can still make its ending.`;
   return 'No plan can make its ending on the deal you took. The Office keeps the Classic full and the costs down.';
 }
+/** What a new market booked short of its house at the last call would bring and cost (I469), once the books can say. */
+function anywayText(fig: BidsFigures): string {
+  const night = marketNight(fig);
+  return night ? ` ${marketAnyway(night)}` : '';
+}
+/** What the Classic must gross for the money ending (I469), at Saturday's price as the Office holds it. */
+function classicSays(fig: BidsFigures): { hand: string; need: string; last: string } | null {
+  const n = classicNeed(fig, classicFloorGate(ctx.game!.scenario));
+  return n && classicLines(n, ctx.game!.world.market?.name ?? 'the new market');
+}
 /** A plan's checkpoint as the Office states it, and its fix when it's behind. */
 function planCheckText(p: BidsPlanAdvice, fig: BidsFigures): { text: string; fix: string | null } | null {
   const { wkNo, dollars } = ctx;
@@ -456,13 +466,15 @@ function planCheckText(p: BidsPlanAdvice, fig: BidsFigures): { text: string; fix
     const lastCall = !fig.bids.market && cp.state === 'behind' && cp.week === fig.week;
     return {
       text: cp.state === 'ahead' ? `${town} would draw about ${now} today${basis}, over the ${bar.toLocaleString('en-US')} the ending needs.`
-        : lastCall ? `${town} would draw about ${now} today${basis}: ${(bar - Math.round(cp.now ?? 0)).toLocaleString('en-US')} short at this price. Last chance to book.`
+        : lastCall ? `${town} would draw about ${now} today${basis}: ${(bar - Math.round(cp.now ?? 0)).toLocaleString('en-US')} short at this price. Last chance to book.${anywayText(fig)}`
           : `${town} would draw about ${now} today${basis}. The plan wants ${cp.target.toLocaleString('en-US')} by ${by}${cp.target < bar ? ` and ${bar.toLocaleString('en-US')} by the last call` : ''}.`,
       fix: cp.state === 'behind' ? lastCall ? 'A lower Saturday price draws more there.' : 'Let the main event\'s less known wrestler talk, so both are known there (the plan\'s pick on the broadcast).' : null,
     };
   }
+  // From the week after November's big Saturday the books can say what the Classic itself has to bring (I469).
+  const says = classicSays(fig);
   return {
-    text: `On pace for ${dollars(cp.now ?? 0)} with the deal's guaranteed weeks; the ending needs ${dollars(cp.target)}.`,
+    text: says ? `${says.hand} ${says.need}` : `On pace for ${dollars(cp.now ?? 0)} with the deal's guaranteed weeks; the ending needs ${dollars(cp.target)}.`,
     fix: cp.state === 'behind' ? 'The money plan has no lever left on the air: keep the costs down, and the Classic full.' : null,
   };
 }
@@ -529,13 +541,15 @@ function bidsPriorities(): Priority[] {
           ...(officeStep() ? { go: toOffice('Read the letters') } : {}) }
       : { tier: 2, kind: 'bids', icon: 'tv', text: `You answered the networks at the Office: ${bidsWords(ctx.game!.answers.owner!.bids) ?? ''}.` });
   }
-  const ch = b.chosen, f = followedPlan();
+  const ch = b.chosen, f = followedPlan(), read = officeAdvice()?.fig, says = read ? classicSays(read) : null;
   // Easy's plan carries the new market's checkpoint and its one action (the 0.57.0 review); without a plan, this line.
   if (!f && ch && ch.offer !== 'local' && !b.market && mk && officeStep() && marketOpen(b, undefined, mk.id, now)) out.push({ tier: 2, kind: 'bids-market', icon: 'ticket', text: `${ctx.Cap(ctx.offerName(ch.offer))} reaches ${mk.name}. Book a Saturday there at the Office, before the Classic.`, go: toOffice(`Book ${mk.name}`) });
   if (b.market?.week === now && mk) out.push({ tier: 1, kind: 'bids-market', icon: 'ticket', short: `${mk.name} · this Saturday`, text: marketKnown().length
     ? `The Saturday in ${mk.name} is this week. Its house is only who its viewers know: put the best known there on top.`
     : `The Saturday in ${mk.name} is this week, and nobody there knows the faces yet: it draws the hall's floor whoever is on top.` });
-  if (now === TV_BIDS.endWeek) out.push({ tier: 1, kind: 'bids-classic', icon: 'ticket', text: `Every ending needs the Classic to gross ${ctx.dollars(classicFloorGate(g.scenario))} this Saturday.` });
+  if (now === TV_BIDS.endWeek) out.push({ tier: 1, kind: 'bids-classic', icon: 'ticket', text: [`Every ending needs the Classic to gross ${ctx.dollars(classicFloorGate(g.scenario))} this Saturday.`, says?.last].filter(Boolean).join(' ') });
+  // Normal has no plan to carry the figure, so it has its own line once the books can say it (I469).
+  else if (!f && says) out.push({ tier: 2, kind: 'bids-money', icon: 'ticket', text: `The money ending: ${says.hand.replace(/^./, (c) => c.toLowerCase())} ${says.need}` });
   // Easy (D201): the plan followed, its checkpoint, and its fix or switch when it slips; at the last call, its booking.
   if (f && now <= TV_BIDS.endWeek - 1) {
     const ck = planCheckText(f.p, f.a.fig), sw = f.a.adv.why.kind === 'switch', slip = f.p.checkpoint?.state === 'behind';

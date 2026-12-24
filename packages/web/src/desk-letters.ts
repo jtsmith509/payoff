@@ -32,7 +32,9 @@ export interface DeskInput {
   promoter: string;             // the TO: line ("The promoter")
   office: string;               // the memo's office line: the promotion's name
   /** Keys are the engine's decision keys (`renewal:…`, `refusal:…`), so a letter's key is its decision's. */
-  renewals: ReadonlyArray<{ key: string; name: string; answer: RenewalAnswer | null; pending: boolean }>;
+  renewals: ReadonlyArray<{ key: string; name: string; answer: RenewalAnswer | null; pending: boolean;
+    /** The deal that ends and what's asked for the next, as printed; and the title that goes with the wrestler (I502). */
+    now?: { pay: string; points: string }; ask?: { pay: string; points: string }; title?: string }>;
   refusals: ReadonlyArray<{ key: string; name: string; answer: RefusalResponse | null; pending: boolean }>;
   underpaid: ReadonlyArray<{ key: string; names: ReadonlyArray<{ id: string; name: string; raisable: boolean; raised: boolean }> }>;
   prices: { key: 'prices'; was: string; now: string; kept: boolean; changed: boolean } | null;
@@ -68,7 +70,11 @@ function memo(x: DeskInput, re: string, paragraphs: string[]): Paper {
 export function deskLetters(x: DeskInput, money?: (cents: number) => string): DeskLetter[] {
   const out: DeskLetter[] = [];
   for (const r of x.renewals) {
-    const paper = memo(x, `${r.name} · Contract up this week`, []);
+    // The terms are on the slip below too; the memo stands on its own once the slip is gone (the owner's testing: it was blank).
+    const paper = memo(x, `${r.name} · Contract up this week`, [
+      `${r.name}'s deal runs out this week.${r.now && r.ask ? ` It pays ${r.now.pay} a week and ${r.now.points} points. The ask is ${r.ask.pay} and ${r.ask.points} points, for another year.` : ''}`,
+      `Without a new deal, this is the last week that name is on the bill${r.title ? `, and the ${r.title} is vacant` : ''}.`,
+    ]);
     const stamp = r.answer ? dated(replyStamp('renewal', r.answer, money), x) : null;
     out.push({ key: r.key, kind: 'renewal', paper, waiting: r.pending && !r.answer, owed: r.pending && !r.answer, stamp });
   }

@@ -15,8 +15,8 @@ describe('a crowd\'s taste', () => {
     expect(finishWords(['dq', 'draw', 'dirty'])).toBe('a dirty finish, a DQ and a draw');
   });
   it('gives Easy the grade and what the finishes do to demand against an ordinary town', () => {
-    expect(crowdLine(millbrook, 'easy', 0)).toBe('Millbrook (Smart 75, smart): two dirty finishes and a DQ on the loop card lower demand there by about 1.8%, against 1.2% in an ordinary town.');
-    expect(crowdLine(harbor, 'easy', 0)).toBe('Port Quinlan (Smart 35, mark-leaning): a dirty finish on the Saturday card lowers demand there by about 0.2%, against 0.3% in an ordinary town.');
+    expect(crowdLine(millbrook, 'easy', 0)).toBe('Millbrook (Smart B+, smart): two dirty finishes and a DQ on the loop card lower demand there by about 1.8%, against 1.2% in an ordinary town.');
+    expect(crowdLine(harbor, 'easy', 0)).toBe('Port Quinlan (Smart D+, mark-leaning): a dirty finish on the Saturday card lowers demand there by about 0.2%, against 0.3% in an ordinary town.');
   });
   it('gives Normal what the crowd wants, in words, only once the promotion has run there enough', () => {
     expect(crowdLine(millbrook, 'standard', TASTE_READ_NIGHTS - 1)).toBeNull();
@@ -44,9 +44,9 @@ describe('a crowd\'s taste', () => {
     expect(crowdLine({ ...millbrook, finishes: [] }, 'easy', 9)).toBeNull();
   });
   it('fills the venue card\'s Crowd field by level', () => {
-    expect(crowdField(75, 'easy', 0)).toBe('Smart 75: a screwy finish costs 1.5× here');
-    expect(crowdField(35, 'easy', 0)).toBe('Smart 35: a screwy finish costs 0.7× here');
-    expect(crowdField(undefined, 'easy', 0)).toBe('Smart 50: an ordinary crowd');
+    expect(crowdField(75, 'easy', 0)).toBe('Smart B+ (74–79): a screwy finish costs 1.5× here');
+    expect(crowdField(35, 'easy', 0)).toBe('Smart D+ (34–39): a screwy finish costs 0.7× here');
+    expect(crowdField(undefined, 'easy', 0)).toBe('Smart C (47–53): an ordinary crowd');
     expect(crowdField(75, 'standard', 2)).toBe(`Not read yet (2 of ${TASTE_READ_NIGHTS} nights)`);
     expect(crowdField(75, 'standard', 4)).toBe('Smart B+ · wants results');
     expect(crowdField(35, 'standard', 4)).toBe('Smart D+ · forgives a screwy finish');

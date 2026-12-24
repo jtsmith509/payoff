@@ -1,6 +1,7 @@
 /** Plain types the game hub's frame reads. No logic: main.ts gathers these, the view models in this folder decide from them. */
 import type { UnderpayFix } from '../underpay-copy';
 import type { RoadCrowd } from '../crowd-scope';
+import type { NewsLine } from '../big-news';
 
 export type View = 'home' | 'card' | 'roster' | 'feuds' | 'circuit' | 'books' | 'inbox' | 'office';
 /** What a panel hosts: the current step's desk, the call, the Office as answered, or a standalone section. */
@@ -16,6 +17,8 @@ export interface WeekFacts {
   /** The main event at the cards step and after it; 'mine' = the player's own card (a draft or answer that differs from the proposal, or bouts of their own) without a call. */
   call: 'open' | 'building' | 'called' | 'mine' | 'booker';
   broadcastLater: boolean;              // a broadcast pick follows this week (at the cards and refusal steps, and before them)
+  /** This week's broadcast is already picked, and stands on the card as it is (I469). */
+  broadcastSet?: boolean;
   /** The broadcast has started and stopped for an answer: what goes on it was picked before that. */
   live?: boolean;
   results: boolean; review: boolean; finished: boolean; /** The run is over (a promotion's last review still leads to its close): the year's review reads On to the close. */ closing?: boolean;
@@ -38,6 +41,8 @@ export interface WeekFacts {
   underpaid: ReadonlyArray<{ id: string; name: string; sore: boolean; champ: boolean; state?: NonNullable<UnderpayFix> | 'none'; renewalWeek?: string }>;
   pricesDiffer: boolean;                // the office's suggested price differs from last week's
   pricesKept: boolean;                  // the promoter answered the price letter with Keep: no call for it (final review)
+  /** Last week's big news (I501): who left, a show called off, a program dropped. */
+  news?: readonly NewsLine[];
   /** The Classic's headliner row: week 40+ with no plan, or the plan's wrestler out (`out`, their name). */
   headliner: { label: string; weeks: number; out: string | null } | null;
   planWarnings: number;                 // plans with a warning or a fix
@@ -48,7 +53,7 @@ export interface WeekFacts {
   refusalKey: string | null;
 }
 
-export type CallKind = 'renewal' | 'recovery' | 'office' | 'call' | 'broadcast' | 'refusal' | 'underpaid' | 'prices' | 'headliner' | 'plans' | 'fault';
+export type CallKind = 'renewal' | 'recovery' | 'office' | 'call' | 'broadcast' | 'refusal' | 'underpaid' | 'prices' | 'headliner' | 'plans' | 'fault' | 'news';
 /**
  * One call on the week's list; `tab` opens that tab rather than a panel (the card in progress opens the Card tab);
  * `letter` opens that Inbox letter (audit pass 2: a question someone put to the promoter is answered on its letter).
@@ -126,7 +131,7 @@ export interface HubFacts {
   goal: { line: string } | null;
   /** Star Power as the Roster shows it (rounded). */
   star: { id: string; name: string; power: number } | null;
-  feud: { aId: string; bId: string; aName: string; bName: string; heat: HeatShown } | null;
+  feud: { aId: string; bId: string; aName: string; bName: string; heat: HeatShown; /** Feuds calls it the hottest too (I488). */ hottest: boolean } | null;
   /** The gate lately, in cents, as the Office's status line has it, and recent weeks' gates for the columns. */
   gate: { lately: number; weeks: readonly number[]; /** Weeks averaged into `lately`. */ n: number } | null;
   /** The Classic (with its headliner and the feuds that could carry it) or the next big show, and the weeks to it. */

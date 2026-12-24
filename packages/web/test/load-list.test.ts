@@ -2,7 +2,7 @@
  * Load Game's list (D229, BACKLOG 94): saves grouped by game, the current game first, and when each was last played.
  */
 import { describe, expect, it } from 'vitest';
-import { gameKey, groupSaves, playedWhen, type LoadEntry } from '../src/load-list';
+import { deletePlan, gameKey, groupSaves, playedWhen, rowWords, type LoadEntry } from '../src/load-list';
 
 const e = (id: string, kind: LoadEntry['kind'], savedAt: number | null, game: string | null, gameName = 'Road to December · PQW'): LoadEntry => ({ id, kind, savedAt, game, gameName });
 
@@ -60,5 +60,46 @@ describe('playedWhen', () => {
   });
   it('says Unknown for a slot from before saves were dated', () => {
     expect(playedWhen(0, now)).toBe('Unknown');
+  });
+});
+
+describe('what a row says (I503)', () => {
+  const at = { promotion: 'Port Quinlan Wrestling', scenario: 'Promotion Mode', when: 'Week 2, 1952', stage: 'Booking the card' };
+  it('names a promotion once, then its week, where it was left and when it began', () => {
+    expect(rowWords({ ...at, kind: 'promo', name: 'Port Quinlan Wrestling', begun: 'Dec 3, 2026' })).toEqual({ name: 'Port Quinlan Wrestling', line: 'Week 2, 1952 · Booking the card · begun Dec 3, 2026' });
+  });
+  it('says which kind of promotion only when it isn\'t the usual one', () => {
+    expect(rowWords({ ...at, kind: 'promo', name: 'Port Quinlan Wrestling', scenario: 'Sandbox', mode: 'Sandbox' }).line).toBe('Sandbox · Week 2, 1952 · Booking the card');
+  });
+  it('leaves the game out where the heading above names it', () => {
+    expect(rowWords({ ...at, kind: 'slot', name: 'Before the first week', headed: true })).toEqual({ name: 'Before the first week', line: 'Week 2, 1952 · Booking the card' });
+    expect(rowWords({ ...at, kind: 'backup', name: 'Backup', headed: true }).line).toBe('Week 2, 1952 · Booking the card');
+  });
+  it('names the game where nothing above does', () => {
+    expect(rowWords({ ...at, kind: 'slot', name: 'An old one' }).line).toBe('Port Quinlan Wrestling · Promotion Mode · Week 2, 1952 · Booking the card');
+  });
+  it('gives the autosave its game\'s name', () => {
+    expect(rowWords({ ...at, scenario: 'Road to December', kind: 'auto', name: 'Autosave' })).toEqual({ name: 'Port Quinlan Wrestling', line: 'Road to December · Week 2, 1952 · Booking the card' });
+  });
+  it('doesn\'t repeat a week the save\'s own name gives', () => {
+    expect(rowWords({ ...at, kind: 'slot', name: 'PQW · Veteran · Week 2, 1952', headed: true }).line).toBe('Booking the card');
+    expect(rowWords({ ...at, stage: null, kind: 'slot', name: 'PQW · Veteran · Week 2, 1952', headed: true }).line).toBe('');
+  });
+  it('says so when the week can\'t be told', () => {
+    expect(rowWords({ ...at, when: null, stage: null, kind: 'slot', name: 'Old one', headed: true }).line).toBe('Week unknown');
+  });
+});
+
+describe('what Delete takes (I503)', () => {
+  const rows = [
+    { id: 'promo-a', kind: 'promo' as const }, { id: 'promo-b', kind: 'promo' as const }, { id: 'auto', kind: 'auto' as const },
+    { id: 'slot-1', kind: 'slot' as const, promo: 'a' }, { id: 'backup-1', kind: 'backup' as const, promo: 'a' }, { id: 'backup-2', kind: 'backup' as const, promo: 'b' }, { id: 'backup-3', kind: 'backup' as const },
+  ];
+  it('takes what\'s ticked, but never the autosave or the game being played', () => {
+    expect(deletePlan(rows, new Set(['promo-a', 'promo-b', 'auto', 'slot-1']), 'promo-b')).toEqual({ go: ['promo-a', 'slot-1'], stay: ['promo-b', 'auto'], backups: 1 });
+  });
+  it('counts the backups that go with a promotion, unless they\'re ticked themselves', () => {
+    expect(deletePlan(rows, new Set(['promo-a', 'backup-1']), null)).toEqual({ go: ['promo-a', 'backup-1'], stay: [], backups: 0 });
+    expect(deletePlan(rows, new Set(['slot-1', 'backup-3']), null).backups).toBe(0);
   });
 });

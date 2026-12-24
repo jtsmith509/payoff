@@ -1,6 +1,6 @@
 import { slotTitle, starText, Cap, cellText } from './formatters';
 import { bookFeudNow, openFeudBout, openPlan } from './feud-actions';
-import { ROAD_TO_DECEMBER, barsOf, stepWeek, heatPath, feudGrade, type BoutForecast, type HeatPathWeek, type HeatForecast, type BookerView, type Card, type WeekCards, PREMISE_TITLE, premiseOf, type PremiseKind, type FeudEndReason, BLOWOFF_MIN_MEETINGS, feudRestLine, FEUD_ROUTES, routeLead, type FeudRoute } from '@payoff/engine';
+import { ROAD_TO_DECEMBER, barsOf, sameSide, stepWeek, heatPath, feudGrade, type BoutForecast, type HeatPathWeek, type HeatForecast, type BookerView, type Card, type WeekCards, PREMISE_TITLE, premiseOf, type PremiseKind, type FeudEndReason, BLOWOFF_MIN_MEETINGS, feudRestLine, FEUD_ROUTES, routeLead, type FeudRoute } from '@payoff/engine';
 import { replaceFeudSlot } from '../book-feud';
 import { blockedWords, classicField, classicNotice, endedPairs, feudBlockers, feudDeskCards, feudOrigin, feudsEmpty, foldLines, labelsOf, offScriptWeek, startCandidates, type FeudDesk, type FeudOrigin } from '../feud-table';
 import { matchesShort } from '../repeat-words';
@@ -10,11 +10,13 @@ import { h } from '../dom';
 import { dateShort, nightDate } from '../civil';
 import { feudsHelp } from '../help-copy';
 import { pairKey, scriptActive, type FeudScript } from '../plans';
+import { withoutFactor } from '../running-order';
 import { payoffLimit, payoffWarning, reachableEnds } from '../plan-status';
 import { startItems } from '../phone-rows';
 import { phoneNow, simTable, type SimCol } from './table';
-import { feudRows, plannerView, type FeudRow, payoffDate, heatBar, builtBar, statusChip, slotsThisWeek, decemberWords } from './board-rows';
+import { feudRows, plannerView, turnsThisWeek, type FeudRow, payoffDate, heatBar, builtBar, statusChip, slotsThisWeek, decemberWords } from './board-rows';
 import { comparisonBlock, feudComparison } from '../then-now';
+import { hottestFeud } from '../hub/model';
 import { board as page, type CardsDecision } from './board-page';
 
 // ---- kept from Book a Feud (D160): the first match, the booker's payoff show ---------------------------------------
@@ -34,7 +36,7 @@ const FB_SLOT = 0, FB_SIZE = 6;
 let fbMemo: { key: string; pairs: Map<string, FbPair> } | null = null;
 /** The pair's first match on this week's loop and the heat after the week (the booker's forecast), memoized per view. */
 function fbPair(pv: BookerView, a: string, b: string): FbPair {
-  const g = page.game!, key = `${g.world.identity.seed}|${g.world.week}|${page.step?.kind === 'decision' ? page.step.decision.key : page.step?.kind}|${pv.calendar.week}`;
+  const g = page.game!, key = `${g.world.identity.seed}|${g.world.week}|${page.step?.kind === 'decision' ? page.step.decision.key : page.step?.kind}|${pv.calendar.week}|${turnsThisWeek().join()}`;
   if (fbMemo?.key !== key) fbMemo = { key, pairs: new Map() };
   const k = page.pairKeyOf(a, b), had = fbMemo.pairs.get(k);
   if (had) return had.a === a ? had : { ...had, a, b };
@@ -71,7 +73,7 @@ function fbPlanShows(pv: BookerView, a: string, b: string, ends: number[]): FbPl
   const p = fbPair(pv, a, b), running = !!pv.pairs.get(page.pairKeyOf(a, b))?.program;
   const path = running ? heatPath(pv, a, b, pv.calendar.week, ends.at(-1)!, p.f?.stars.mid ?? 2.25, page.C, page.loopNightsOf)
     : heatPath(page.startedView(pv, a, b, now), a, b, now, ends.at(-1)!, p.f?.stars.mid ?? 2.25, page.C, page.loopNightsOf);
-  return ends.map((wk) => ({ wk, heatIn: path.find((q) => q.week === wk)?.heatIn ?? 0, stale: path.find((q) => q.week === wk - 1)?.stale ?? false }));
+  return ends.map((wk) => ({ wk, heatIn: path.find((q) => q.week === wk)?.heatIn ?? 0, stale: path.find((q) => q.week === wk)?.staleIn ?? false }));
 }
 /** The booker's payoff show (the designer's choice): the most heat going in before it goes stale; ties go to the sooner show. */
 function fbBookerEnd(shows: readonly FbPlanShow[]): number | null {
@@ -87,7 +89,9 @@ export function fbStage(): 'cards' | 'before' | 'past' {
 // ---- the Feuds table (D209) ------------------------------------------------------------------------------------------
 
 /** A storyline and an ending being chosen (D209): Start a feud's pair, or Take it over on a running feud. */
-export interface FeudForm { a: string; b: string; route: FeudRoute | null; end: number | null; start?: number }
+export interface FeudForm { a: string; b: string; route: FeudRoute | null; end: number | null; start?: number;
+  /** The premise desk's word on the pair before this form changed it, null for the booker's call; absent when it hasn't (I502). */
+  premiseWas?: PremiseKind | 'none' | null }
 /** The run plays under the feud rules (D209). */
 export const feudRulesOn = (): boolean => !!page.game?.world.feuds;
 /** The Classic's blowoff mark: the Road's bar moves with the rules (3.25★ under the feud rules, D209); another game's Classic keeps 4★. */
@@ -113,7 +117,7 @@ export function setFeudCall(kind: 'declare' | 'drop', a: string, b: string, on: 
     const { feuds: _f, ...bare } = g.draft.value as WeekCards;
     const base = page.bookerFeuds.week === wk && page.bookerFeuds.feuds ? { ...bare, feuds: page.bookerFeuds.feuds } : bare;
     // A storyline his call frees to start is declared in the draft too, as in the proposal (BACKLOG 78).
-    const tries = g.world.feuds ? page.deskTries(g.world, d) : [d];
+    const tries = g.world.feuds ? page.deskTries(g.world, d, base) : [d];
     const fits = tries.map((t) => feudDeskCards(base, t, wk)).find((p) => stepWeek(g.world, page.C, { ...g.answers, cards: p }).kind !== 'invalid');
     g.draft = { ...g.draft, value: fits ?? feudDeskCards(base, d, wk) };
   }
@@ -148,6 +152,21 @@ function dropFeud(a: string, b: string): void {
   page.focusAfter = `feud-row-${a}-${b}`;
   if (s) page.removeScript(s.id); else { page.save(); page.render(); }
 }
+/** What the premise desk says for a pair this week: the owner's choice, or null for the booker's call. */
+const premiseMine = (a: string, b: string): PremiseKind | 'none' | null => {
+  const g = page.game!;
+  return (g.premiseDesk?.week === g.world.week + 1 ? g.premiseDesk.set[pairKey(a, b)] : undefined) ?? null;
+};
+/** Put a pair's premise back as it was before the feud's form changed it (I502, the owner's testing: undone, a feud kept its premise for the next one). */
+function premiseBack(a: string, b: string, was: PremiseKind | 'none' | null | undefined): void {
+  if (was !== undefined && premiseMine(a, b) !== was) page.setPremise(a, b, was);
+}
+/** Close the start form, or turn it to another pair: a premise picked on it goes with it. */
+function leaveForm(st: { form: FeudForm | null }, next: FeudForm | null): void {
+  const f = st.form;
+  st.form = next;
+  if (f) premiseBack(f.a, f.b, f.premiseWas);
+}
 /** Take back a feud started or dropped this week (D209): the call goes, and so does a storyline started with it. */
 function undoFeudCall(kind: 'declare' | 'drop', a: string, b: string): void {
   setFeudCall(kind, a, b, false);
@@ -155,13 +174,21 @@ function undoFeudCall(kind: 'declare' | 'drop', a: string, b: string): void {
   page.focusAfter = kind === 'declare' ? 'feud-start' : `feud-row-${a}-${b}`;
   if (s && s.start >= page.game!.world.week + 1) page.removeScript(s.id); else { page.save(); page.render(); }
 }
-/** What keeps a pair's feud from starting (D209, one feud each), as this week's cards stand: none under the old rule. */
-export const blockersOf = (a: string, b: string) => (feudRulesOn() && page.game ? feudBlockers(page.game.world.relationships, feudDeskNow().drop, a, b) : []);
+/** The pair is the Classic's headliner, laid out week by week: the office ends a feud of its own that's in the way (I498). */
+const officeYields = (a: string, b: string): boolean => { const s = page.game ? scriptOfPair(a, b) : undefined; return !!s?.headliner && scriptActive(s); };
+/** What keeps a pair's feud from starting (D209, one feud each), as this week's cards stand: none under the old rule. `headliner`: as it would be once pinned. */
+export const blockersOf = (a: string, b: string, headliner = officeYields(a, b)) => (feudRulesOn() && page.game ? feudBlockers(page.game.world.relationships, feudDeskNow().drop, a, b, headliner) : []);
+/** The office's own feuds that end so a headliner can start (I498), in words: "Otis Colter vs Bulldog Crane". Null with none. */
+export function officeEnds(a: string, b: string): string | null {
+  const own = new Set(blockersOf(a, b, true).map((x) => pairKey(x.a, x.b)));
+  const pairs = new Map(blockersOf(a, b, false).filter((x) => !own.has(pairKey(x.a, x.b))).map((x) => [pairKey(x.a, x.b), `${page.nameOf(x.a)} vs ${page.nameOf(x.b)}`]));
+  return pairs.size ? [...pairs.values()].join(' and ') : null;
+}
 /**
  * The one-click end (the 0.64.0 playtest): every feud that keeps the pair's from starting is dropped this week, its
  * storyline with it, so the pair's own declaration goes through.
  */
-function clearBlockers(a: string, b: string, focus: string): void {
+export function clearBlockers(a: string, b: string, focus: string): void {
   const g = page.game!;
   for (const x of blockersOf(a, b)) {
     const s = scriptOfPair(x.a, x.b);
@@ -204,13 +231,16 @@ function rowWarning(a: string, b: string): string | null {
   return plan ? payoffWarning(plan) : null;
 }
 
+/** The feuds in the running: neither on hold nor being dropped this week. */
+const liveFeuds = (rows: readonly FeudRow[]): FeudRow[] => rows.filter((r) => r.status !== 'hold' && !calledOn('drop', r.a, r.b));
+/** The pair every page calls the hottest feud (I488). */
+export const hottestPair = (): string | null => hottestFeud(liveFeuds(feudRows().rows))?.key ?? null;
 /** The Feud column's labels and the Classic's picks (D131 J3), worked out once for the table and This week. */
 interface FeudTags { hottest?: string; paper?: string; eligible: Set<string>; saved: Set<string> }
 function feudTags(rows: readonly FeudRow[]): FeudTags {
   const g = page.game!, now = g.world.week + 1, pv = plannerView();
   const end = page.noClassic() ? Math.min(page.classicWeek(), page.horizon()) : page.classicWeek();
-  const live = rows.filter((r) => r.status !== 'hold' && !calledOn('drop', r.a, r.b));
-  const hottest = live.reduce<FeudRow | null>((b, x) => (x.heat !== null && (!b || x.heat > (b.heat ?? 0)) ? x : b), null);
+  const live = liveFeuds(rows), hottest = hottestFeud(live);
   const nextBig = (() => { let wk = now; while (wk <= end && !page.calendarWeek(wk).isBigShowWeek) wk++; return wk <= end ? wk : null; })();
   const bigKind: Card['kind'] = nextBig === end ? 'tentpole' : 'big';
   const paperOf = (r: FeudRow) => (pv ? ((f0) => (f0 ? page.forecastBout({ view: pv } as CardsDecision, bigKind, [r.a, r.b], 0, 6, f0.recommended)?.stars.mid ?? -1 : -1))(page.forecastBout({ view: pv } as CardsDecision, bigKind, [r.a, r.b], 0, 6, 20)) : -1);
@@ -218,7 +248,7 @@ function feudTags(rows: readonly FeudRow[]): FeudTags {
   const classicOf = (r: FeudRow) => r.path.find((p) => p.week === end);
   const heatRank = (r: FeudRow) => (page.blind() ? GRADE_ORDER.indexOf(feudGrade(r.heat ?? 1)) : classicOf(r)?.heatIn ?? 0);
   const atClassic = live.filter((r) => classicOf(r)?.canEnd).sort((x, y) => heatRank(y) - heatRank(x) || (page.nameOf(x.a) < page.nameOf(y.a) ? -1 : 1));
-  const saved = new Set((now === end ? atClassic : atClassic.filter((r) => !classicOf(r)!.stale)).slice(0, 2).map((r) => r.key));
+  const saved = new Set((now === end ? atClassic : atClassic.filter((r) => !classicOf(r)!.staleIn)).slice(0, 2).map((r) => r.key));
   return { ...(hottest ? { hottest: hottest.key } : {}), ...(paper ? { paper: paper.r.key } : {}), eligible: new Set(live.filter((r) => r.timing.eligible).map((r) => r.key)), saved };
 }
 /** Heat grades low to high, for orders on Hard by what the office can see. */
@@ -293,12 +323,15 @@ function feudChoices(f: FeudForm, act: { id: string; label: string; go: () => vo
       h('button', { class: 'ghost', style: 'min-height: 44px', id: act.cancelId, onclick: act.cancel }, 'Cancel'));
   }
   const why = !ends.length ? 'There\'s no big show left that this feud would be ready for.' : null;
+  // The main event's own warning, given while the pair is easy to change (I488), and the turn behind it named.
+  const same = pv ? sameSide(pv, f.a, f.b) : null, turning = [f.a, f.b].filter((id) => turnsThisWeek().includes(id)).map(page.nameOf);
   return h('div', { class: 'feud-choices stack' },
+    same ? h('p', { class: 'warn-line booking-warn', id: `feud-side-${f.a}-${f.b}` }, page.ic('alert', 12), ' ', ((said) => (page.blind() ? withoutFactor(said) : said))(same.text(turning.length ? `once ${turning.join(' and ')} turn${turning.length === 1 ? 's' : ''}` : undefined))) : null,
     h('div', {}, h('span', { class: 'label' }, 'Storyline'), routeButtons(f.a, f.b, f.route, f.end, (r) => { f.route = r; page.focusAfter = `feud-route-${f.a}-${f.b}-${r}`; page.render(); })),
     endSelect(`feud-end-${f.a}-${f.b}`, f.a, f.b, f.end, ends, (wk) => { f.end = wk; page.focusAfter = `feud-end-${f.a}-${f.b}`; page.render(); }),
     f.start !== undefined && !feudRulesOn() ? h('p', { class: 'note' }, `Starts week ${page.wkNo(f.start)}, the shortlist's best start: started sooner, it runs stale by ${page.classicShort()}.`) : null,
     reads ? h('label', { class: 'field' }, h('span', { class: 'label' }, 'Premise'),
-      h('select', { id: `feud-premise-${f.a}-${f.b}`, onchange: (e: Event) => { const v = (e.target as HTMLSelectElement).value; page.focusAfter = `feud-premise-${f.a}-${f.b}`; page.setPremise(f.a, f.b, v === '' ? null : v as PremiseKind | 'none'); } },
+      h('select', { id: `feud-premise-${f.a}-${f.b}`, onchange: (e: Event) => { const v = (e.target as HTMLSelectElement).value; if (f.premiseWas === undefined) f.premiseWas = premiseMine(f.a, f.b); page.focusAfter = `feud-premise-${f.a}-${f.b}`; page.setPremise(f.a, f.b, v === '' ? null : v as PremiseKind | 'none'); } },
         h('option', { value: '', selected: chosen === null }, 'The booker\'s call'),
         reads.map((x) => h('option', { value: x.kind, selected: chosen === x.kind }, `${PREMISE_TITLE[x.kind]} · ${FIT_WORD[x.fit].toLowerCase()}`)),
         h('option', { value: 'none' }, 'No premise'))) : null,
@@ -388,7 +421,7 @@ function feudFold(r: FeudRow, tags: FeudTags): HTMLElement {
   const dropped = calledOn('drop', a, b);
   const comparison = prog && feudComparison(g.reports, prog.startWeek, r.key, pairKey(page.nameOf(a), page.nameOf(b)), page.blind());
   const last = [r.last ? h('p', { class: 'note' }, `Last time: ${r.last.text}`, r.last.id ? [' ', page.boutLink(r.last.week, r.last.id, `feud-last-${r.key}`)] : null) : null,
-    comparisonBlock('feud-then', 'This feud then and now', comparison)];
+    comparisonBlock('feud-then', 'This feud then and now', comparison, page.blind() ? 'Each night’s crowd is in that night’s report.' : null)];
   const warning = rowWarning(a, b);
   const bookerCall = warning ? null : h('p', { class: `fp-plan ${call.cls}` }, h('b', {}, 'The booker\'s call: '), call.text);
   if (dropped) return h('div', { class: 'feud-fold', id: `feud-fold-${a}-${b}` },
@@ -397,7 +430,7 @@ function feudFold(r: FeudRow, tags: FeudTags): HTMLElement {
     const taking = page.feudTake && pairKey(page.feudTake.a, page.feudTake.b) === r.key ? page.feudTake : null;
     return h('div', { class: 'feud-fold', id: `feud-fold-${a}-${b}` },
       bookerCall, premiseStrip(a, b, r.weeks), last,
-      taking ? feudChoices(taking, { id: `feud-take-go-${a}-${b}`, label: 'Take it over', go: () => takeFeud(taking), cancel: () => { page.feudTake = null; page.focusAfter = `feud-take-${a}-${b}`; page.render(); }, cancelId: `feud-take-cancel-${a}-${b}` })
+      taking ? feudChoices(taking, { id: `feud-take-go-${a}-${b}`, label: 'Take it over', go: () => takeFeud(taking), cancel: () => { premiseBack(a, b, taking.premiseWas); page.feudTake = null; page.focusAfter = `feud-take-${a}-${b}`; page.render(); }, cancelId: `feud-take-cancel-${a}-${b}` })
         : h('div', { class: 'row' },
           h('button', { class: 'primary', id: `feud-take-${a}-${b}`, onclick: () => { page.feudTake = { a, b, route: null, end: null }; page.focusAfter = `feud-route-${a}-${b}-${plannerView() ? page.routePick(plannerView()!, a, b).route : 'escape'}`; page.render(); } }, 'Take it over'),
           feudRulesOn() && prog ? h('button', { class: 'ghost', id: `feud-drop-${a}-${b}`, onclick: () => dropFeud(a, b) }, 'Drop') : null,
@@ -452,7 +485,7 @@ const NONE_FREE = 'Everyone available is already in a rivalry.';
 function feudStartPanel(): HTMLElement {
   const pv = plannerView();
   const st = page.feudStart!;
-  const close = h('button', { class: 'ghost', id: 'feud-start-close', onclick: () => { page.feudStart = null; page.focusAfter = 'feud-start'; page.render(); } }, 'Close');
+  const close = h('button', { class: 'ghost', id: 'feud-start-close', onclick: () => { leaveForm(st, null); page.feudStart = null; page.focusAfter = 'feud-start'; page.render(); } }, 'Close');
   const pairs = startPairs();
   if (!pv || !pairs) return h('div', { class: 'feud-start', id: 'feud-start-panel' }, h('p', { class: 'note' }, 'The booker has no read on the roster yet.'), close);
   // A pair laid out from the shortlist keeps its form though nobody else is free (check 77).
@@ -463,14 +496,14 @@ function feudStartPanel(): HTMLElement {
   const rows: StartRow[] = pairs.map((x) => { const p = fbPair(pv, x.a, x.b); return { ...x, p, heat: pv.pairs.get(page.pairKeyOf(x.a, x.b))?.estHeat ?? null, fit: page.pairFit(pv, [x.a, x.b]) }; });
   const f = st.form;
   const pairCell = (r: StartRow) => h('span', { class: 'row', style: 'gap: 6px; flex-wrap: nowrap' }, page.pairFaces(r.a, r.b, 24), h('span', { class: 'cell-stack' }, h('span', { class: 'feud-names' }, page.who(r.a), h('span', { class: 'note' }, ' vs '), page.who(r.b)), r.cooling ? h('span', { class: 'note' }, 'Cooling down: only you can start it') : null));
-  const startBtn = (r: StartRow) => h('button', { class: 'chip', id: `feud-start-pick-${r.a}-${r.b}`, 'aria-pressed': String(f?.a === r.a && f.b === r.b), onclick: () => { st.form = { a: r.a, b: r.b, route: null, end: null }; page.focusAfter = reachableEnds(r.a, r.b).length ? 'feud-start-go' : 'feud-start-cancel'; page.render(); } }, 'Start');
+  const startBtn = (r: StartRow) => h('button', { class: 'chip', id: `feud-start-pick-${r.a}-${r.b}`, 'aria-pressed': String(f?.a === r.a && f.b === r.b), onclick: () => { leaveForm(st, { a: r.a, b: r.b, route: null, end: null }); page.focusAfter = reachableEnds(r.a, r.b).length ? 'feud-start-go' : 'feud-start-cancel'; page.render(); } }, 'Start');
   return h('div', { class: 'feud-start stack', id: 'feud-start-panel' },
     h('div', { class: 'row', style: 'justify-content: space-between' }, h('h3', { id: 'feud-start-title', tabindex: -1 }, 'Start a feud'), close),
     h('p', { class: 'note' }, feudRulesOn() ? 'Pairs that aren\'t feuding, in the same division and both able to work. Starting one declares it this week; the booker books it every week to the ending you choose.' : 'Pairs that aren\'t feuding, in the same division and both able to work. The booker books it every week to the ending you choose.'),
     page.shortlistBack ? page.shortlistBackLink() : null,
     f ? h('div', { class: 'feud-start-form', id: 'feud-start-form' },
       h('div', { class: 'fp-head' }, page.pairFaces(f.a, f.b, 22), h('b', {}, `${page.nameOf(f.a)} vs ${page.nameOf(f.b)}`)),
-      feudChoices(f, { id: 'feud-start-go', label: 'Start this feud', go: () => startFeud(f), cancel: () => { st.form = null; page.focusAfter = 'feud-start-title'; page.render(); }, cancelId: 'feud-start-cancel' })) : null,
+      feudChoices(f, { id: 'feud-start-go', label: 'Start this feud', go: () => startFeud(f), cancel: () => { leaveForm(st, null); page.focusAfter = 'feud-start-title'; page.render(); }, cancelId: 'feud-start-cancel' })) : null,
     simTable<StartRow>('feud-start-table', rows, [
       { key: 'pair', label: 'Pair', sort: (x, y) => (page.nameOf(y.a) < page.nameOf(x.a) ? 1 : -1), cell: pairCell },
       { key: 'heat', label: 'Heat', title: 'Their heat now, the booker\'s estimate', sort: (x, y) => (x.heat ?? 0) - (y.heat ?? 0), cell: (r) => h('span', { class: 'num' }, r.heat === null ? '—' : page.blind() ? feudGrade(r.heat) : r.heat.toFixed(2)) },
@@ -497,7 +530,8 @@ function pendingFold(p: PendingFeud): HTMLElement {
   const warning = rowWarning(a, b);
   const options = s && warning && !s.headliner ? reachableEnds(a, b, s.start) : [];
   const lines = s && !warning ? foldLines({ script: s, week: now, ahead: 4, name: page.nameOf, end: s.end, wk: page.wkNo }) : [];
-  const undo = () => (feudRulesOn() && calledOn('declare', a, b) ? undoFeudCall('declare', a, b) : s ? (page.focusAfter = 'feud-start', page.removeScript(s.id)) : undefined);
+  const undo = () => { premiseBack(a, b, premiseMine(a, b) === null ? undefined : null); return undoStart(); };
+  const undoStart = () => (feudRulesOn() && calledOn('declare', a, b) ? undoFeudCall('declare', a, b) : s ? (page.focusAfter = 'feud-start', page.removeScript(s.id)) : undefined);
   return h('div', { class: 'feud-fold', id: `feud-fold-${a}-${b}` },
     s ? h('p', {}, h('b', {}, 'Storyline: '), s.route ? page.routeLabel(s.route, plannerView() ? routeLead(plannerView()!, a, b, s.route, page.routePick(plannerView()!, a, b)).lead : a) : 'laid out week by week', h('span', { class: 'note' }, ` · ends at ${page.showWords(s.end)} (${dateShort(nightDate(s.end, 'Sat'))})`)) : null,
     lines.length ? h('p', { class: 'num fold-lines', id: `feud-lines-${a}-${b}` }, lines.join(' · ')) : null,
@@ -685,20 +719,21 @@ function feudPlan(r: FeudRow, path: readonly HeatPathWeek[], end: number, saved:
   const limit = !first && payoffLimit(r.a, r.b, page.game!.world.week + 1, end);
   if (limit) return { text: `${limit.why} No big show fits. I'd give them one match and move on.`, cls: 'warn' };
   const atClassic = path.find((p) => p.week === end);
-  const staleFrom = path.find((p) => p.stale)?.week;
-  const earlier = ends.filter((p) => !p.stale && p.week !== end);
+  // A payoff at the Classic itself is no later than its peak while it goes in fresh (I501).
+  const staleFrom = path.find((p) => p.stale && !(p.week === end && p.canEnd && !p.staleIn))?.week;
+  const earlier = ends.filter((p) => !p.staleIn && p.week !== end);
   const best = earlier.reduce<HeatPathWeek | null>((b, p) => (!b || p.heatIn > b.heatIn ? p : b), null);
   const ready = r.timing.eligible, short = r.weeks >= page.C.BLOWOFF_MIN_WEEKS ? matchesShort(page.matchesOwed(page.programNow(r.a, r.b))) : null;
   const from = first && !ready && first.week !== end ? `Next payoff date: ${payoffDate(first.week)}, ${show(first.week)}. ` : '';
   let text: string;
   if (!path.length) text = 'No read yet: the booker projects feuds once he has a read on both wrestlers.';
   else if (path[0]!.week === end) text = !first ? `Not eligible for a payoff tonight: it ${short ?? `needs ${page.C.BLOWOFF_MIN_WEEKS} completed weeks`}.`
-    : `Eligible for a payoff tonight at ${page.classicShort()}${path[0]!.stale ? ', and should: it\'s stale and its heat is draining' : ''}.${saved ? ' The booker would end it tonight.' : ' The booker would give the featured bouts to hotter feuds.'}`;
+    : `Eligible for a payoff tonight at ${page.classicShort()}${path[0]!.staleIn ? ', and should: it\'s stale and its heat is draining' : ''}.${saved ? ' The booker would end it tonight.' : ' The booker would give the featured bouts to hotter feuds.'}`;
   else if (!first) text = `Not eligible ${page.byEnd()} (${r.weeks} wk built): ${page.noClassic() ? 'it can still build heat, but it can\'t be paid off before the run ends' : 'use it to build heat for next year, or let it go'}.`;
   else if (path[0]!.stale) text = `Past its peak at ${r.weeks} weeks: its heat is draining. End it at ${show(first.week)}.`;
-  else if (atClassic?.canEnd && !atClassic.stale && saved) text = `${from}Save it for ${page.classicShort()}: it's eligible there and fresh ${page.atEnd()}${at(atClassic)}.`;
-  else if (best) text = `${from}Blow it off at ${show(best.week)}${at(best)}${staleFrom ? `, before it goes stale in week ${wk(staleFrom)}` : atClassic?.canEnd && !atClassic.stale ? `: ${page.classicShort()}'s featured bouts go to hotter feuds` : ''}.`;
-  else if (atClassic?.canEnd && !atClassic.stale) text = `${from}It's eligible at ${page.classicShort()} too, lower on the card${at(atClassic)}.`;
+  else if (atClassic?.canEnd && !atClassic.staleIn && saved) text = `${from}Save it for ${page.classicShort()}: it's eligible there and fresh ${page.atEnd()}${at(atClassic)}.`;
+  else if (best) text = `${from}Blow it off at ${show(best.week)}${at(best)}${staleFrom ? `, before it goes stale in week ${wk(staleFrom)}` : atClassic?.canEnd && !atClassic.staleIn ? `: ${page.classicShort()}'s featured bouts go to hotter feuds` : ''}.`;
+  else if (atClassic?.canEnd && !atClassic.staleIn) text = `${from}It's eligible at ${page.classicShort()} too, lower on the card${at(atClassic)}.`;
   else text = `It goes stale${staleFrom ? ` from week ${wk(staleFrom)}` : ''}: end it at ${show(first.week)}.`;
   return { text: warn + text, cls: warn ? 'bad' : '' };
 }

@@ -12,7 +12,7 @@ import { payoffWarning } from './plan-status';
 import { minutesFloor, planFits } from './finishes';
 import { dateShort, saturdayOf } from './civil';
 import { matchesShort } from './repeat-words';
-import { FEUD_LAPSE_WEEKS, pronouns, type Card, type MatchBooking, type Pronouns, type WeekCards } from '@payoff/engine';
+import { FEUD_LAPSE_WEEKS, pronouns, type Card, type MatchBooking, type Pronouns, type RefusalResponse, type WeekCards } from '@payoff/engine';
 
 export type PlanKind = 'keep' | 'end' | 'protect' | 'clean-win';
 export const PLAN_KINDS: readonly PlanKind[] = ['keep', 'end', 'protect', 'clean-win'];
@@ -58,18 +58,20 @@ export interface PlanContext {
   feudRules?: boolean;
   /**
    * Why the pair can't be declared yet, if either is still in another feud ("A is still feuding with C"), else null. Under
-   * the feud rules such a pair gets no start fix (the engine would refuse the declaration): the reason, and the desk's
-   * one-click end, instead. Default: never blocked.
+   * the feud rules such a pair gets no start fix (the engine would refuse the declaration): the reason, and the
+   * one-click end (`act`, its label), instead. Default: never blocked.
    */
-  blocked?: (a: string, b: string) => string | null;
+  blocked?: (a: string, b: string) => { why: string; act: string } | null;
 }
 
 /** One bout's change, by its match ID, applied to whatever the cards are when the fix is clicked (Codex, I141). */
 export interface BoutEdit { id: string; set: Partial<Pick<MatchBooking, 'wrestlers' | 'plannedWinner' | 'finish' | 'minutes' | 'blowoff' | 'stip' | 'falls'>> }
 /** A way to keep the plan with one click: edits to named bouts, or (when the feud isn't booked) a pair to book. */
 export type PlanFix = { label: string; take: [string, string] } | { label: string; edits: BoutEdit[] } | { label: string; book: [string, string]; /** Start the feud (a loop bout), rather than book its blowoff. */ start?: boolean }
+  | { label: string; /** End the owner's feuds that keep this pair's from starting (I498). */ clear: [string, string] }
   | { label: string; /** Move a feud script's blowoff to the next show the feud can reach (D135 H). */ reschedule: string }
-  | { label: string; /** Keep this week's booked result and lay out the script's later weeks from it (D209). */ replan: { script: string; week: number; beat: ScriptBeat } };
+  | { label: string; /** Keep this week's booked result and lay out the script's later weeks from it (D209). */ replan: { script: string; week: number; beat: ScriptBeat } }
+  | { label: string; /** Take back the answer to this refusal, which changed the finish the plan needs (I501). */ settle: string };
 
 /** Apply a fix's bout edits to the cards as they are now; bouts the edits don't name are left exactly as they are. A field set to undefined comes off. */
 export function applyEdits(cards: WeekCards, edits: readonly BoutEdit[]): WeekCards {
@@ -101,6 +103,12 @@ function ruled(m: MatchBooking, finish: MatchBooking['finish'], ends: boolean): 
   if (!m.stip) return {};
   const { stip, falls } = planFits(m, finish, ends);
   return { stip, falls };
+}
+
+/** The cards with these pairs' matches ending no feud (I498): the payoff comes off, and a stipulation only a payoff carries. */
+export function withoutPayoff(cards: WeekCards, pairs: ReadonlyArray<{ a: string; b: string }>): WeekCards {
+  const edits = cardsOf(cards).flatMap(([, cd]) => cd.matches).filter((m) => m.blowoff && pairs.some((x) => isPair(m, [x.a, x.b]))).map((m) => ({ id: m.id, set: { blowoff: false, ...ruled(m, m.finish, false) } }));
+  return edits.length ? applyEdits(cards, edits) : cards;
 }
 
 /** Plans still running on `week` (not settled, and the show not past). */
@@ -215,7 +223,7 @@ export function planConflicts(plans: readonly Plan[], cards: WeekCards, week: nu
           const last = p.until - ctx.minWeeks, show = p.headliner ? 'the Classic' : 'its show';
           if (week === last) {
             const block = ctx.feudRules ? ctx.blocked?.(p.who[0]!, p.who[1]!) ?? null : null;
-            out.push({ plan: p, text: `${x} and ${y} haven't started their feud, and this is the last week it can start: a blowoff needs ${ctx.minWeeks} weeks, so if it doesn't start this week it can't end at ${show}${p.headliner ? ', and the Classic loses its headliner' : ''}.${block ? ` ${block}: end that feud first.` : ''}`, ...(!block && p.who.every(available) ? { fix: { label: 'Book this pairing', book: [p.who[0]!, p.who[1]!] as [string, string], start: true } } : {}) });
+            out.push({ plan: p, text: `${x} and ${y} haven't started their feud, and this is the last week it can start: a blowoff needs ${ctx.minWeeks} weeks, so if it doesn't start this week it can't end at ${show}${p.headliner ? ', and the Classic loses its headliner' : ''}.${block ? ` ${block.why}: end that feud first.` : ''}`, ...(block ? { fix: { label: block.act, clear: [p.who[0]!, p.who[1]!] as [string, string] } } : p.who.every(available) ? { fix: { label: 'Book this pairing', book: [p.who[0]!, p.who[1]!] as [string, string], start: true } } : {}) });
           } else if (week > last) {
             out.push({ plan: p, text: `${x} vs ${y} can no longer be ready for ${show}: started now it would have ${p.until - week} of ${ctx.minWeeks} weeks. ${p.headliner ? 'Choose another headliner' : 'Move the blowoff to a later show'}.` });
           }
@@ -290,8 +298,13 @@ export function feudEndWhy(how: Exclude<FeudEndHow, 'blowoff'>): string {
     case 'left': return 'one of them left the roster';
   }
 }
+/** Said once, the week the headliner's last start goes by (I498), so a plan that can't happen stops asking. Any other feud has a later show to move to. */
+const TOO_LATE = "didn't start in time to end at the show.";
+/** A pair whose feud isn't running after `week`, with too few weeks left to build it by `until`. False unless the page says both. */
+const tooLate = (who: readonly string[], week: number, until: number, ctx: Pick<PlanContext, 'running' | 'minWeeks'>): boolean =>
+  ctx.minWeeks !== undefined && ctx.running !== undefined && week >= until - ctx.minWeeks && !ctx.running(who[0]!, who[1]!);
 export interface EndedFeud { a: string; b: string; how: FeudEndHow; /** A blowoff booked as a big show's main event (its last bout). */ main?: boolean }
-export function settlePlans(plans: readonly Plan[], week: number, played: readonly PlayedMatch[], ended: readonly EndedFeud[], onRoster: (id: string) => boolean, ctx: Pick<PlanContext, 'name' | 'pronouns'> & { afterMiss?: (a: string, b: string) => string }): { plans: Plan[]; settled: Plan[] } {
+export function settlePlans(plans: readonly Plan[], week: number, played: readonly PlayedMatch[], ended: readonly EndedFeud[], onRoster: (id: string) => boolean, ctx: Pick<PlanContext, 'name' | 'pronouns' | 'running' | 'minWeeks'> & { afterMiss?: (a: string, b: string) => string }): { plans: Plan[]; settled: Plan[] } {
   const settled: Plan[] = [];
   const next = plans.map((p) => {
     if (p.result || week > p.until || week < p.made) return p;
@@ -320,6 +333,7 @@ export function settlePlans(plans: readonly Plan[], week: number, played: readon
         const miss = [x + ' vs ' + y + " didn't end at the show.", x + ' and ' + y + ' missed the payoff.', 'No payoff for ' + x + ' and ' + y + '.'];
         return missed(miss[ctx.afterMiss ? week % 3 : 0]!);
       }
+      if (p.headliner && tooLate(p.who, week, p.until, ctx)) return done(false, `${x} vs ${y} ${TOO_LATE}`);
       return p;
     }
     const me = p.who[0]!;
@@ -400,6 +414,22 @@ export function scriptBeats(scripts: readonly FeudScript[], week: number): Array
   return scripts.filter((s) => scriptActive(s) && week >= s.start && week <= s.end && s.beats[String(week)]).map((s) => ({ script: s, beat: s.beats[String(week)]!, blowoff: week === s.end }));
 }
 
+/** A bout booked to a script's beat. The scripted finish always leaves a match that can run (I446): a stipulation that bars it comes off. */
+function scriptedBout(m: MatchBooking, beat: ScriptBeat): BoutEdit {
+  const minutes = minutesFloor({ finish: beat.finish });
+  return { id: m.id, set: { plannedWinner: beat.winner, finish: beat.finish, blowoff: false, ...ruled(m, beat.finish, false), ...(minutes > m.minutes ? { minutes } : {}) } };
+}
+/**
+ * The cards with each script's beat on every bout its pair has before the payoff's week (I498): a big show's card as well
+ * as the road's, where the booker had written his own result, or paid the feud off early. Each bout keeps its place, and
+ * no bout is added. The same cards when nothing strays.
+ */
+export function followBeats(cards: WeekCards, beats: ReturnType<typeof scriptBeats>): WeekCards {
+  const edits = beats.filter((x) => !x.blowoff).flatMap(({ script, beat }) => cardsOf(cards).flatMap(([, cd]) => cd.matches)
+    .filter((m) => isPair(m, script.who) && (m.plannedWinner !== beat.winner || m.finish !== beat.finish || m.blowoff)).map((m) => scriptedBout(m, beat)));
+  return edits.length ? applyEdits(cards, edits) : cards;
+}
+
 /**
  * Where this week's cards stray from a script's beat before its last week (D134 M2): the pair not booked, or booked with
  * another winner or finish, or ended early. Each with a fix; the last week (the blowoff) is the companion End plan's.
@@ -430,7 +460,7 @@ export function scriptConflicts(scripts: readonly FeudScript[], plans: readonly 
     const bouts = all.filter((m) => isPair(m, script.who));
     if (!bouts.length) {
       const block = ctx.feudRules ? ctx.blocked?.(script.who[0], script.who[1]) ?? null : null;
-      out.push({ plan, text: `${x} and ${y} aren't booked: ${said}.${block ? ` ${block}: end that feud first.` : ''}`, ...(!block && script.who.every(available) ? { fix: { label: 'Book this pairing', book: [script.who[0], script.who[1]] as [string, string], start: true } } : {}) });
+      out.push({ plan, text: `${x} and ${y} aren't booked: ${said}.${block ? ` ${block.why}: end that feud first.` : ''}`, ...(block ? { fix: { label: block.act, clear: [script.who[0], script.who[1]] as [string, string] } } : script.who.every(available) ? { fix: { label: 'Book this pairing', book: [script.who[0], script.who[1]] as [string, string], start: true } } : {}) });
       continue;
     }
     // The companion plan gives both dates and offers Keep it going. Only a different result needs the script's fix.
@@ -440,14 +470,9 @@ export function scriptConflicts(scripts: readonly FeudScript[], plans: readonly 
     const off = bouts.filter((m) => stray(m) || m.blowoff);
     const ends = bouts.filter(m => m.blowoff);
     const early = ends.length ? earlyPayoff(plan, week, ends) : null;
-    // The scripted finish always leaves a match that can run (I446): a stipulation that bars it comes off, and the line says so.
-    const scripted = (m: MatchBooking): BoutEdit => {
-      const minutes = minutesFloor({ finish: beat.finish });
-      return { id: m.id, set: { plannedWinner: beat.winner, finish: beat.finish, blowoff: false, ...ruled(m, beat.finish, false), ...(minutes > m.minutes ? { minutes } : {}) } };
-    };
     const rule = off.map((m) => planFits(m, beat.finish, false).off).find(Boolean);
     const result = `The card strays from the script: ${said}.${rule ? ` Booking that takes off the ${rule}.` : ''}`;
-    out.push({ plan, text: early ? `${early.text} ${result}` : result, fix: { label: 'Book it as scripted', edits: off.map(scripted) },
+    out.push({ plan, text: early ? `${early.text} ${result}` : result, fix: { label: 'Book it as scripted', edits: off.map((m) => scriptedBout(m, beat)) },
       alt: early ? early.fix : { label: 'Re-plan from here', replan: { script: script.id, week, beat: { winner: booked.plannedWinner, finish: booked.finish } } } });
   }
   return out;
@@ -466,12 +491,51 @@ export function withScriptConflicts(plan: readonly PlanConflict[], script: reado
   return [...plan.filter(c => !explained.has(c.plan.id)), ...beats];
 }
 
+/** A refusal answered by changing the finish: its key (`refusal:BOUT:WRESTLER`), the bout, and who wouldn't lose it. */
+export interface ChangedFinish { readonly key: string; readonly bout: string; readonly who: string }
+export const changedFinishes = (refusals: Readonly<Record<string, RefusalResponse>> | undefined): ChangedFinish[] =>
+  Object.entries(refusals ?? {}).filter(([, r]) => r === 'change_finish').map(([key]) => ({ key, bout: key.split(':')[1] ?? '', who: key.split(':')[2] ?? '' }));
+const bookedBout = (cards: WeekCards, id: string): MatchBooking | undefined => cardsOf(cards).flatMap(([, cd]) => cd.matches).find((m) => m.id === id);
+const refusedWords = (m: MatchBooking, who: string, name: (id: string) => string): string =>
+  `${name(who)} refused to lose${m.finish === 'clean' ? ' clean' : m.finish === 'dq' ? ' by DQ' : ''} to ${name(m.wrestlers[0] === who ? m.wrestlers[1] : m.wrestlers[0])}`;
+
+/**
+ * What a changed finish did to the plans (I501, the owner's testing): `found` is where the week that will run breaks one,
+ * `before` where the cards as approved already did. A plan only the refusal broke says so, and its fix is to settle the
+ * refusal another way: the cards were right, so booking them again brought the same refusal round for ever.
+ */
+export function refusedConflicts(found: readonly PlanConflict[], before: readonly PlanConflict[], approved: WeekCards, changed: readonly ChangedFinish[], name: (id: string) => string): PlanConflict[] {
+  return found.map((c) => {
+    if (before.some((b) => b.plan.id === c.plan.id && b.text === c.text)) return c;
+    const hit = changed.map((x) => ({ x, m: bookedBout(approved, x.bout) })).find(({ m }) => m && c.plan.who.every((id) => m.wrestlers.includes(id)));
+    if (!hit?.m) return c;
+    const text = c.text.replace(/^The card strays from the script: this/, 'This');
+    return { plan: c.plan, text: `${refusedWords(hit.m, hit.x.who, name)}, so the finish was changed. ${text}`, fix: { label: 'Settle the refusal another way', settle: hit.x.key },
+      ...(c.alt && 'replan' in c.alt ? { alt: c.alt } : {}) };
+  });
+}
+
+/**
+ * The storylines that can take a changed finish as it went (I501): before the payoff, that week's beat becomes what ran
+ * and every other week stands as it was laid out. A payoff, a clean win or a protected wrestler can't: the owner settles it.
+ */
+export function refusedStories(scripts: readonly FeudScript[], found: readonly PlanConflict[], name: (id: string) => string): { scripts: FeudScript[]; notes: string[] } {
+  const notes: string[] = [];
+  return { notes, scripts: scripts.map((s) => {
+    const c = found.find((x) => x.fix && 'settle' in x.fix && x.alt && 'replan' in x.alt && x.alt.replan.script === s.id);
+    if (!c?.alt || !('replan' in c.alt)) return s;
+    const { week, beat } = c.alt.replan;
+    notes.push(`${c.text.split(', so the finish was changed.')[0]}, so ${name(beat.winner)} won${beat.finish === 'dq' ? ' by DQ' : ''} instead. The storyline goes on from there.`);
+    return { ...s, beats: { ...s.beats, [String(week)]: beat } };
+  }) };
+}
+
 /**
  * Settle the scripts after week `week` ran (D135 H): one whose pair didn't work together that week, whose feud ended
  * early, or whose wrestler left is `missed`; one blown off in its last week is `completed`, and one that reached its last
  * week without the blowoff is `missed`. Returns the scripts, changed where settled.
  */
-export function settleScripts(scripts: readonly FeudScript[], week: number, played: readonly PlayedMatch[], ended: readonly EndedFeud[], onRoster: (id: string) => boolean, ctx: Pick<PlanContext, 'name'>, feudRules = false): FeudScript[] {
+export function settleScripts(scripts: readonly FeudScript[], week: number, played: readonly PlayedMatch[], ended: readonly EndedFeud[], onRoster: (id: string) => boolean, ctx: Pick<PlanContext, 'name' | 'running' | 'minWeeks'>, feudRules = false): FeudScript[] {
   return scripts.map((s) => {
     if (!scriptActive(s) || week < s.start || week > s.end) return s;
     const [x, y] = s.who.map(ctx.name);
@@ -486,7 +550,8 @@ export function settleScripts(scripts: readonly FeudScript[], week: number, play
     if (gone) return miss(`${ctx.name(gone)} left the roster.`);
     if (week === s.end) return miss(`${x} vs ${y} wasn't blown off at its show.`);
     // Under the feud rules (D209) a week apart doesn't end a feud: only the engine's own ending misses the script.
-    if (feudRules) return end && end.how !== 'apart' ? miss(`${x} vs ${y} ended: ${feudEndWhy(end.how)}.`) : s;
+    if (feudRules) return end && end.how !== 'apart' ? miss(`${x} vs ${y} ended: ${feudEndWhy(end.how)}.`)
+      : s.headliner && tooLate(s.who, week, s.end, ctx) ? miss(`${x} vs ${y} ${TOO_LATE}`) : s;
     if (end?.how === 'apart' || !worked) return miss(`${x} and ${y} weren't booked together, so the feud stopped.`);
     return s;
   });

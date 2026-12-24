@@ -215,13 +215,16 @@ function managerWill(f: SaturdaysFigures): boolean | null {
   return managerAnswer({ datesLeft: datesLeftAtLast(f), askedBefore: false, first }, f.manager).agreed;
 }
 
-/** The money plan's pace: his dates' net so far, projected over all of them, against three lines and the bar. */
+/**
+ * The money plan's pace: his dates' net so far and as much again for each date still to come, against three lines and the
+ * bar. A date he was left off is neither (I469), and once none is left the money is made or lost.
+ */
 function pace(f: SaturdaysFigures): SaturdaysCheckpoint {
-  const n = f.dates.length, k = worked(f), target = f.line * n + f.bars.money;
-  if (!k) return { metric: 'pace', state: 'on', now: null, target };
+  const n = f.dates.length, k = worked(f), target = f.line * n + f.bars.money, left = f.dates.filter((w) => w >= f.week).length;
+  if (!k) return { metric: 'pace', state: left === n ? 'on' : left ? 'behind' : 'lost', now: null, target };
   const net = f.datesNet.reduce((s, x) => s + x, 0);
-  const projected = net + ((n - k) * net) / k;
-  return { metric: 'pace', state: k === n ? (net >= target ? 'ahead' : 'lost') : projected >= target ? 'on' : 'behind', now: Math.round(projected), target };
+  const projected = net + (left * net) / k;
+  return { metric: 'pace', state: !left ? (net >= target ? 'ahead' : 'lost') : projected >= target ? 'on' : 'behind', now: Math.round(projected), target };
 }
 
 /** The star plan's checkpoint: the forecast for the first meeting before it, the manager's answer after. */
@@ -302,7 +305,8 @@ function plan(f: SaturdaysFigures, id: SaturdaysPlanId, lossAgreed: boolean): Sa
  */
 export function saturdaysAdvice(f: SaturdaysFigures, followed: SaturdaysPlanId | null = null, lossAgreed = false): SaturdaysAdvice {
   const plans = { money: plan(f, 'money', lossAgreed), star: plan(f, 'star', lossAgreed), town: plan(f, 'town', lossAgreed) };
-  if (!worked(f)) {
+  // Once his first date has gone by without him it decides nothing (I469): the checkpoints below read the dates left.
+  if (!worked(f) && f.week <= f.dates[0]!) {
     // The star plan until the first meeting whatever the forecast says: on seeds 1–40 the forecast ran under the
     // meeting's stars two times in three, and money taken on his first date costs the star plan (D202). The forecast is
     // shown, and the checkpoint after his first date decides. Clears null: the forecast comes with his first week.

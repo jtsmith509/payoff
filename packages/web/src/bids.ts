@@ -5,7 +5,7 @@
  */
 import {
   GIVEN_CAP, GIVEN_CLEAN, GIVEN_DIRTY, MARKET, bidsProblems, calendarWeek, counterScore, givenKey, givenSince, guaranteedAfter, marketHouse, offerTerms, reachesMarket,
-  type AddedSaturday, type BidsDecision, type Cents, type BidsState, type CounterId, type FinishType, type NetworkOffer, type OfferId, type Television,
+  type AddedSaturday, type BidsDecision, type Cents, type BidsState, type ClassicNeed, type MarketNight, type CounterId, type FinishType, type NetworkOffer, type OfferId, type Television,
 } from '@payoff/engine';
 
 /** The Office's draft of the owner's word on the bids: an answer, a counter (instead of an answer), the new market's Saturday. */
@@ -30,6 +30,33 @@ export function marketFloorLine(capacity: number, price: number, rent: number, c
   const gate = Math.round(house * price);
   const short = gate < rent;
   return { short, text: `Nobody there knows the faces before the first broadcast: about ${house.toLocaleString('en-US')} of ${capacity.toLocaleString('en-US')} at $${(price / 100).toFixed(2)} (${Math.round(MARKET.floor * 100)}% of the hall at $1.50), a gate of about ${dollars(gate)} against the hall's ${dollars(rent)}${short ? ': a loss before anyone is paid' : ''}.` };
+}
+/** "$7,400" to the nearest hundred: the money still to come is an estimate, and reads as one. */
+const nearly = (cents: number) => dollars(Math.round(Math.abs(cents) / 10_000) * 10_000);
+
+/**
+ * What the Classic must gross for the money ending (I469): `hand`, what's there before it sells a ticket; `need`, what
+ * that leaves the Classic, in dollars and in tickets at Saturday's price; `last`, the same after the week's own line has
+ * said what every ending needs.
+ */
+export function classicLines(n: ClassicNeed, market: string): { hand: string; need: string; last: string } {
+  const at = `$${(n.price / 100).toFixed(2)}`, over = `more than a full house pays at ${at}.`;
+  const counted = n.market === null ? '' : Math.abs(n.market) < 5_000 ? ` The Saturday in ${market} about pays for itself.`
+    : ` That counts ${n.market > 0 ? `about ${nearly(n.market)} from` : `a loss of about ${nearly(n.market)} on`} the Saturday in ${market}.`;
+  const hand = `About ${nearly(n.before)}${n.before < 0 ? ' down' : ''} before the Classic sells a ticket; the ending needs ${dollars(n.bar)}.${counted}`;
+  // The Saturday price's own row says that line in tickets.
+  if (n.kind === 'made') return { hand, need: `So the Classic only has to gross the ${dollars(n.gate)} every ending needs.`, last: 'The money ending needs no more than that.' };
+  const gate = nearly(n.gate), tickets = Math.min(n.seats, Math.ceil(n.tickets / 10) * 10).toLocaleString('en-US');
+  if (n.kind === 'house') return { hand, need: `After the wrestlers' share, the Classic has to gross about ${gate}: ${tickets} tickets at ${at}.`, last: `The money ending needs about ${gate}: ${tickets} tickets.` };
+  return { hand, need: `After the wrestlers' share, the Classic would have to gross about ${gate}, ${over}`, last: `The money ending needs about ${gate}, ${over}` };
+}
+
+/** Booking the new market at the last call with the house still short (I469): what it would bring and cost, no advice. */
+export function marketAnyway(n: MarketNight): string {
+  // The costs are the other two apart, so the three add up as printed.
+  const hundreds = (cents: number) => Math.round(cents / 10_000) * 10_000, takes = hundreds(n.costs + n.net), net = hundreds(n.net);
+  const out = net ? `about ${nearly(takes - net)}: a ${net > 0 ? 'profit' : 'loss'} of about ${nearly(net)}` : 'about the same';
+  return `Booked anyway, it takes in about ${nearly(takes)} and costs ${out}.`;
 }
 /** The price terms `marketHouse` reads. */
 export type MarketPricing = { readonly LAMBDA: number; readonly PRICE_REF: number };

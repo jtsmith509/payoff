@@ -3,23 +3,23 @@ import { alternativePair, matchupList, matchupWarning } from '../src/matchup-war
 
 describe('warnings before a pairing is booked', () => {
   it('flags the Calder–Maddox settlement in either order and leaves the figure off Hard', () => {
-    for (const sides of [['face', 'heel'], ['heel', 'face']] as const) {
-      const pair = { sides, settledCost: 0.48, missesGoal: false };
+    for (const side of [null, undefined]) {
+      const pair = { side, settledCost: 0.48, missesGoal: false };
       expect(matchupWarning(pair, false)).toBe('Settled · 48% less');
       expect(matchupWarning(pair, true)).toBe('Settled');
       expect(matchupWarning({ ...pair, settledCost: 0 }, false)).toBeNull();
-      expect(matchupWarning({ sides, missesGoal: false }, false)).toBeNull();
+      expect(matchupWarning({ side, missesGoal: false }, false)).toBeNull();
     }
   });
 
   it('names two faces, two heels and a missed Classic goal even if reasons overlap', () => {
     for (const side of ['face', 'heel'] as const) {
-      const pair = { sides: [side, side] as const, missesGoal: false };
+      const pair = { side, missesGoal: false };
       const same = side === 'face' ? 'Two faces' : 'Two heels';
       expect(matchupWarning(pair, false)).toBe(same);
       expect(matchupWarning({ ...pair, missesGoal: true, settledCost: 0.48 }, true)).toBe(same + ' · Settled · No blowoff');
     }
-    expect(matchupWarning({ sides: ['heel', 'face'], missesGoal: true }, false)).toBe('No blowoff');
+    expect(matchupWarning({ side: null, missesGoal: true }, false)).toBe('No blowoff');
   });
 });
 

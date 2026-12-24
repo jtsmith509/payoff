@@ -25,7 +25,7 @@ import type { AddedSaturday } from '../sim/calendar';
 import { channelSix, OFFER, openTelevision, type Television } from '../sim/tv';
 import { guaranteedAfter, MARKET_TOWN, openBids } from '../sim/bids';
 import { NEWCOMER_MATCHES, VETERAN_MATCHES, withStyle, type StyleChoice } from '../ai/style';
-import { withPremises } from '../rel/premise';
+import { withPremises, type PremiseVersion } from '../rel/premise';
 import { withTownMemory } from '../rel/towns';
 import { withStyleFit } from '../match/fit';
 import { settledTuneOf, withSettledMemory, type SettledTune } from '../rel/settled';
@@ -151,7 +151,7 @@ export const ROAD_OPENINGS: readonly number[] = [1, 2, 3];
 export const ROAD_OPENING = 3;
 
 /** Generates the territory and plays it on the AI until the player's first week (40) is next. */
-export function startRoadToDecember(identity: RunIdentity, c: Constants, opts: { economy?: Economy; opening?: number; style?: StyleChoice; premises?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean | SettledTune; moves?: boolean; halls?: boolean | HallRate; admission?: boolean; finishes?: boolean; feuds?: boolean; promos?: boolean; promoEnds?: boolean; decemberRules?: World['decemberRules'] } = {}): { world: World; scenario: ScenarioState } {
+export function startRoadToDecember(identity: RunIdentity, c: Constants, opts: { economy?: Economy; opening?: number; style?: StyleChoice; premises?: boolean | PremiseVersion; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean | SettledTune; moves?: boolean; halls?: boolean | HallRate; admission?: boolean; finishes?: boolean; feuds?: boolean; promos?: boolean; promoEnds?: boolean; decemberRules?: World['decemberRules'] } = {}): { world: World; scenario: ScenarioState } {
   const opening = opts.opening ?? ROAD_OPENING;
   if (!ROAD_OPENINGS.includes(opening)) throw new Error(`startRoadToDecember: this engine has no opening ${opening}`);
   let world = generateWorld(identity, c, opts.economy ? { economy: opts.economy } : {});
@@ -167,7 +167,7 @@ export function startRoadToDecember(identity: RunIdentity, c: Constants, opts: {
   // The style rules from the takeover (D158): the territory's past is the AI's under either rules.
   world = withStyle(world, opts.style);
   // The premise rules (D178) start with the style rules, where the run is handed over.
-  if (opts.premises) world = withPremises(world);
+  if (opts.premises) world = withPremises(world, opts.premises);
   // The town rules (D182 release 2) start there too.
   if (opts.townMemory) world = withTownMemory(world);
   if (opts.styleFit) world = withStyleFit(world);
@@ -391,7 +391,7 @@ export const FIRST_CHAMPION = {
 } as const;
 
 /** Generates the territory and plays it on the AI until the player's first week (14) is next. No belt: the AI never makes one. */
-export function startFirstChampion(identity: RunIdentity, c: Constants, opts: { economy?: Economy; style?: StyleChoice; premises?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean | SettledTune; moves?: boolean; halls?: boolean | HallRate; admission?: boolean; finishes?: boolean; feuds?: boolean; promos?: boolean; promoEnds?: boolean } = {}): { world: World; scenario: ScenarioState } {
+export function startFirstChampion(identity: RunIdentity, c: Constants, opts: { economy?: Economy; style?: StyleChoice; premises?: boolean | PremiseVersion; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean | SettledTune; moves?: boolean; halls?: boolean | HallRate; admission?: boolean; finishes?: boolean; feuds?: boolean; promos?: boolean; promoEnds?: boolean } = {}): { world: World; scenario: ScenarioState } {
   let world = generateWorld(identity, c, opts.economy ? { economy: opts.economy } : {});
   while (world.week < FIRST_CHAMPION.startWeek - 1 && world.status === 'running') world = tick(world, { constants: c, hooks: DEFAULT_HOOKS }).world;
   if (world.status !== 'running' || !world.promotion) throw new Error(`startFirstChampion: seed ${identity.seed} folded before week ${FIRST_CHAMPION.startWeek}`);
@@ -399,7 +399,7 @@ export function startFirstChampion(identity: RunIdentity, c: Constants, opts: { 
   if (world.economy) world = squareDeals(world, FIRST_CHAMPION.endWeek);
   world = withStyle(world, opts.style);
   // The premise rules (D178) start with the style rules, where the run is handed over.
-  if (opts.premises) world = withPremises(world);
+  if (opts.premises) world = withPremises(world, opts.premises);
   // The town rules (D182 release 2) start there too.
   if (opts.townMemory) world = withTownMemory(world);
   if (opts.styleFit) world = withStyleFit(world);
@@ -483,7 +483,7 @@ export function authorCrossover(world: World): { world: World; draw: string; bre
   return { world: Object.freeze({ ...world, wrestlers: Object.freeze(wrestlers) }), draw, breakout };
 }
 
-export function startChannelSix(identity: RunIdentity, c: Constants, opts: { economy?: Economy; style?: StyleChoice; premises?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean | SettledTune; moves?: boolean; halls?: boolean | HallRate; admission?: boolean; presence?: boolean; finishes?: boolean; feuds?: boolean; promos?: boolean; promoEnds?: boolean; tvRules?: World['tvRules'] } = {}): { world: World; scenario: ScenarioState } {
+export function startChannelSix(identity: RunIdentity, c: Constants, opts: { economy?: Economy; style?: StyleChoice; premises?: boolean | PremiseVersion; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean | SettledTune; moves?: boolean; halls?: boolean | HallRate; admission?: boolean; presence?: boolean; finishes?: boolean; feuds?: boolean; promos?: boolean; promoEnds?: boolean; tvRules?: World['tvRules'] } = {}): { world: World; scenario: ScenarioState } {
   let world = generateWorld(identity, c, opts.economy ? { economy: opts.economy } : {});
   if (!world.promotion) throw new Error('startChannelSix: no promotion');
   if (world.economy) world = squareDeals(world, CHANNEL_SIX.endWeek);
@@ -491,7 +491,7 @@ export function startChannelSix(identity: RunIdentity, c: Constants, opts: { eco
   const tv = openTelevision({ station: channelSix(world.towns.map((t) => t.id)), offered: x.offerWeek, from: x.pilotWeek, review: x.reviewWeek, decide: x.decideWeek, until: x.endWeek, production: x.production, pilotFee: x.pilotFee, fee: x.fee });
   world = withStyle(Object.freeze({ ...world, tv }), opts.style);
   // The premise rules (D178) start with the style rules, where the run is handed over.
-  if (opts.premises) world = withPremises(world);
+  if (opts.premises) world = withPremises(world, opts.premises);
   // The town rules (D182 release 2) start there too.
   if (opts.townMemory) world = withTownMemory(world);
   if (opts.styleFit) world = withStyleFit(world);
@@ -658,7 +658,7 @@ export function authorBeltProspect(world: World, endWeek: number = VACANT_BELT.e
  * champion jump to an outside office (he leaves at the start of week 13, and the title is vacated), plays week 13 on
  * the AI, then authors the prospect, makes the veteran reliable, squares the contracts and applies the style.
  */
-export function startVacantBelt(identity: RunIdentity, c: Constants, opts: { economy?: Economy; style?: StyleChoice; premises?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean | SettledTune; moves?: boolean; halls?: boolean | HallRate; admission?: boolean; finishes?: boolean; feuds?: boolean; promos?: boolean; promoEnds?: boolean } = {}): { world: World; scenario: ScenarioState } {
+export function startVacantBelt(identity: RunIdentity, c: Constants, opts: { economy?: Economy; style?: StyleChoice; premises?: boolean | PremiseVersion; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean | SettledTune; moves?: boolean; halls?: boolean | HallRate; admission?: boolean; finishes?: boolean; feuds?: boolean; promos?: boolean; promoEnds?: boolean } = {}): { world: World; scenario: ScenarioState } {
   const x = VACANT_BELT;
   let world = generateWorld(identity, c, opts.economy ? { economy: opts.economy } : {});
   world = Object.freeze({ ...world, promotion: Object.freeze({ ...world.promotion!, title: newTitle() }) });
@@ -703,7 +703,7 @@ export function startVacantBelt(identity: RunIdentity, c: Constants, opts: { eco
   if (world.economy) world = squareDeals(world, x.endWeek);
   world = withStyle(world, opts.style);
   // The premise rules (D178) start with the style rules, where the run is handed over.
-  if (opts.premises) world = withPremises(world);
+  if (opts.premises) world = withPremises(world, opts.premises);
   // The town rules (D182 release 2) start there too.
   if (opts.townMemory) world = withTownMemory(world);
   if (opts.styleFit) world = withStyleFit(world);
@@ -902,7 +902,7 @@ export const threeSaturdaysCalendar = (): readonly AddedSaturday[] =>
  * champion is the AI's (or, if no title match ever had a winner, the roster's biggest star); then the contracts are
  * squared, the prospect and the visiting star are authored, and the Saturdays are scheduled.
  */
-export function startThreeSaturdays(identity: RunIdentity, c: Constants, opts: { economy?: Economy; style?: StyleChoice; premises?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean | SettledTune; moves?: boolean; halls?: boolean | HallRate; admission?: boolean; finishes?: boolean; feuds?: boolean; promos?: boolean; promoEnds?: boolean } = {}): { world: World; scenario: ScenarioState } {
+export function startThreeSaturdays(identity: RunIdentity, c: Constants, opts: { economy?: Economy; style?: StyleChoice; premises?: boolean | PremiseVersion; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean | SettledTune; moves?: boolean; halls?: boolean | HallRate; admission?: boolean; finishes?: boolean; feuds?: boolean; promos?: boolean; promoEnds?: boolean } = {}): { world: World; scenario: ScenarioState } {
   const x = THREE_SATURDAYS;
   let world = generateWorld(identity, c, opts.economy ? { economy: opts.economy } : {});
   world = Object.freeze({ ...world, promotion: Object.freeze({ ...world.promotion!, title: newTitle() }) });
@@ -922,7 +922,7 @@ export function startThreeSaturdays(identity: RunIdentity, c: Constants, opts: {
   const visitor = authorVisitor(world);
   world = Object.freeze({ ...visitor.world, saturdays: threeSaturdaysCalendar() });
   world = withStyle(world, opts.style);
-  if (opts.premises) world = withPremises(world);
+  if (opts.premises) world = withPremises(world, opts.premises);
   if (opts.townMemory) world = withTownMemory(world);
   if (opts.styleFit) world = withStyleFit(world);
   if (opts.settledMemory) world = withSettledMemory(world, settledTuneOf(opts.settledMemory));
@@ -1063,7 +1063,7 @@ function renewedLocal(tv: Television): Television {
  * each broadcast) until week 40 is next. Channel 6 renews whatever its audience (the scenario's premise); then the
  * contracts are squared, the new market is placed outside the circuit, and the letters are on the desk.
  */
-export function startTelevisionBids(identity: RunIdentity, c: Constants, opts: { economy?: Economy; style?: StyleChoice; premises?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean | SettledTune; moves?: boolean; halls?: boolean | HallRate; admission?: boolean; presence?: boolean; finishes?: boolean; feuds?: boolean; promos?: boolean; promoEnds?: boolean } = {}): { world: World; scenario: ScenarioState } {
+export function startTelevisionBids(identity: RunIdentity, c: Constants, opts: { economy?: Economy; style?: StyleChoice; premises?: boolean | PremiseVersion; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean | SettledTune; moves?: boolean; halls?: boolean | HallRate; admission?: boolean; presence?: boolean; finishes?: boolean; feuds?: boolean; promos?: boolean; promoEnds?: boolean } = {}): { world: World; scenario: ScenarioState } {
   const x = TV_BIDS, ch6 = CHANNEL_SIX;
   let world = generateWorld(identity, c, opts.economy ? { economy: opts.economy } : {});
   if (!world.promotion) throw new Error('startTelevisionBids: no promotion');
@@ -1080,7 +1080,7 @@ export function startTelevisionBids(identity: RunIdentity, c: Constants, opts: {
   const market = Object.freeze({ ...MARKET_TOWN, buzz: 0, popularity: 50, reputation: 50 });
   world = Object.freeze({ ...world, market, bids: openBids(world.towns.map((t) => t.id), market.id, x.letters, x.deadline, x.endWeek) });
   world = withStyle(world, opts.style);
-  if (opts.premises) world = withPremises(world);
+  if (opts.premises) world = withPremises(world, opts.premises);
   if (opts.townMemory) world = withTownMemory(world);
   if (opts.styleFit) world = withStyleFit(world);
   if (opts.settledMemory) world = withSettledMemory(world, settledTuneOf(opts.settledMemory));

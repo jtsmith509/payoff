@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { loadPinnedConstants } from '@payoff/constants';
-import { TASTE_OF, type BookerView, type MatchBooking, type Taste, type TasteBout, type Town, type WeekCards } from '@payoff/engine';
-import { afterShow, boutReaction, boutSuits, homeLine, kindCount, mayName, moodLine, moodOf, moodTurn, moreLine, moreSeats, suiting, tasteField, tasteKnown, tasteSentence, turnLine, underBout, underClock, upsetTown, winOverLine } from '../src/town-tastes';
+import { DEFAULT_HOOKS, TASTE_OF, tick, type BookerView, type MatchBooking, type Taste, type TasteBout, type Town, type WeekCards, type World } from '@payoff/engine';
+import { NEW_GAME, PROMOTION } from '../src/scenarios';
+import { afterShow, appetite, appetiteLetter, appetiteNote, boutReaction, boutSuits, homeLine, kindCount, mayName, moodLine, moodOf, moodTurn, moreLine, moreSeats, suiting, tasteField, tasteKnown, tasteSentence, turnLine, underBout, underClock, upsetTown, winOverLine } from '../src/town-tastes';
 
 const C = loadPinnedConstants();
 const TASTES = Object.keys(TASTE_OF) as Taste[];
@@ -31,6 +32,73 @@ describe('how a town feels about you', () => {
     expect(moreSeats(t, 2500, C)).toBe(0);
     expect(moreSeats({ ...t, popularity: 65 }, 1830, C)).toBe(0);
     expect(moreSeats({ ...t, popularity: 80 }, 1830, C)).toBe(0);
+  });
+});
+
+describe('local appetite, the same feeling as a letter (I471)', () => {
+  const MOOD = { A: 'Hot', B: 'Warm', C: 'Fair', D: 'Cool', F: 'Cold' } as const;
+  it('never disagrees with the word on the sheet', () => {
+    for (let p = 0; p <= 100; p += 0.05) expect(MOOD[appetiteLetter(p)[0] as keyof typeof MOOD]).toBe(moodOf(p));
+  });
+  it('splits each word in three, an example town in each', () => {
+    const at: Array<[number, string]> = [[20, 'F-'], [25, 'F'], [31.8, 'F+'], [35, 'D-'], [38.4, 'D'], [44.92, 'D+'], [45, 'C-'], [50, 'C'], [51.95, 'C+'], [55.03, 'B-'], [58.5, 'B'], [61.7, 'B+'], [65, 'A-'], [70.09, 'A'], [75, 'A+'], [100, 'A+']];
+    expect(at.map(([p]) => appetiteLetter(p))).toEqual(at.map(([, l]) => l));
+  });
+  const say = { after: (w: number) => `Saturday ${w}`, before: (w: number) => `Monday ${w}` };
+  const read = (x: Partial<Parameters<typeof appetite>[0]> = {}) => appetite({ level: 'standard', shows: 9, popularity: 63, week: 12, recent: [57, 58, 60], opening: { week: 1, popularity: 50 }, ...x });
+  const note = (x: Partial<Parameters<typeof appetite>[0]> = {}) => appetiteNote(read(x), say);
+  it('says when it was judged and what it was up to eight weeks before', () => {
+    expect([read().letter, note()]).toEqual(['B+', 'Judged Saturday 12: up from B− on Monday 10.']);
+    expect(note({ popularity: 52, recent: [57, 58, 60] })).toBe('Judged Saturday 12: down from B− on Monday 10.');
+    expect(note({ popularity: 64.5, recent: [61.8] })).toBe('Judged Saturday 12: rising since Monday 12.');
+    expect(note({ popularity: 61.8, recent: [64.5] })).toBe('Judged Saturday 12: slipping since Monday 12.');
+    expect(note({ popularity: 62, recent: [63] })).toBe('Judged Saturday 12: no change since Monday 12.');
+  });
+  it('goes by the opening where the weeks between aren\'t kept, and by the opening alone before the first show', () => {
+    expect(note({ recent: [] })).toBe('Judged Saturday 12: up from C on Monday 1.');
+    expect(note({ level: 'easy', week: 0, shows: 0, popularity: 50, recent: [] })).toBe('Judged Monday 1.');
+    expect(note({ recent: [], opening: undefined })).toBe('Judged Saturday 12.');
+  });
+  it('gives the plain letter on Champion, which tells no more than the word', () => {
+    expect((['easy', 'standard', 'hard'] as const).map((level) => read({ level }).letter)).toEqual(['B+', 'B+', 'B']);
+    expect(note({ level: 'hard' })).toBe('Judged Saturday 12: rising since Monday 10.');
+    expect(note({ level: 'hard', popularity: 52 })).toBe('Judged Saturday 12: down from B on Monday 10.');
+  });
+  it('holds the opening letter until four shows have been run there, except on Jobber', () => {
+    for (const level of ['standard', 'hard'] as const) {
+      expect([0, 1, 2, 3].map((shows) => read({ level, shows }).letter)).toEqual(['C', 'C', 'C', 'C']);
+      expect(note({ level, shows: 0 })).toBe('Judged Monday 1. The office looks again after four shows there.');
+      expect(note({ level, shows: 2 })).toBe('Judged Monday 1. The office looks again after four shows there (two so far).');
+      expect(read({ level, shows: 4 }).letter).toBe(level === 'hard' ? 'B' : 'B+');
+    }
+    expect(read({ level: 'easy', shows: 0 }).letter).toBe('B+');
+    // A save from before the opening was kept has nothing to hold it to.
+    expect(note({ shows: 2, opening: undefined })).toBe('Not judged yet. The office looks again after four shows there (two so far).');
+  });
+});
+
+describe('two worlds that differ only in what the towns love and hate (I471)', () => {
+  it('show the same letters until four shows have been run there', () => {
+    const flip: Readonly<Record<Taste, Taste>> = { wrestling: 'fight', fight: 'wrestling', faces: 'heels', heels: 'faces', stars: 'blood', blood: 'stars', feud: 'fresh', fresh: 'feud', talk: 'action', action: 'talk' };
+    const start = PROMOTION.start(3, C, undefined, { ...NEW_GAME, economy: { version: 2 } }).world;
+    const other: World = { ...start, towns: start.towns.map((t) => ({ ...t, taste: { love: flip[t.taste!.love], hate: flip[t.taste!.hate] } })) };
+    const play = (w: World) => {
+      const opening = w.towns.map((t) => t.popularity), shows = w.towns.map(() => 0), out: Array<{ shows: number; p: number; easy: string | null; standard: string | null; hard: string | null }[]> = [];
+      for (let k = 1; k <= 8; k++) {
+        const r = tick(w, { constants: C, hooks: DEFAULT_HOOKS });
+        w = r.world;
+        for (const n of r.summary.nights) if (n.townId && n.attendance > 0) shows[w.towns.findIndex((t) => t.id === n.townId)]!++;
+        const at = (level: 'easy' | 'standard' | 'hard', i: number) => appetite({ level, shows: shows[i]!, popularity: w.towns[i]!.popularity, week: k, recent: [], opening: { week: 1, popularity: opening[i]! } }).letter;
+        out.push(w.towns.map((t, i) => ({ shows: shows[i]!, p: t.popularity, easy: at('easy', i), standard: at('standard', i), hard: at('hard', i) })));
+      }
+      return out;
+    };
+    const a = play(start).flat(), b = play(other).flat();
+    const early = a.flatMap((x, i) => (x.shows < 4 ? [[x, b[i]!] as const] : []));
+    // The towns themselves have moved apart, so a letter read straight from them would give the taste away.
+    expect(early.some(([x, y]) => Math.abs(x.p - y.p) > 0.5)).toBe(true);
+    expect(early.length).toBeGreaterThan(10);
+    for (const [x, y] of early) expect([x.standard, x.hard]).toEqual([y.standard, y.hard]);
   });
 });
 

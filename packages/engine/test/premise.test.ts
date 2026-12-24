@@ -29,10 +29,24 @@ describe('the fit tests (readPremise)', () => {
     const r = readPremise('size', big, small);
     expect(r).toMatchObject({ kind: 'size', favoured: 'S', fit: 'strong' });
     expect(readPremise('size', small, big)).toEqual(r);
-    expect(readPremise('size', big, { ...small, alignment: 'heel' }).fit).toBe('fair');
+    expect(readPremise('size', big, { ...small, alignment: 'heel' })).toMatchObject({ favoured: 'S', fit: 'fair' });
     expect(readPremise('size', { ...big, starPower: 30 }, { ...small, alignment: 'heel' }).fit).toBe('weak');
     expect(readPremise('size', { ...big, weightLb: 240 }, { ...small, weightLb: 225 }).fit).toBe('weak'); // no gap, same class
     expect(readPremise('size', big, small).reasons).toContain('size_gap');
+  });
+  it('a big face against a small heel: the hero is the one who wins in the end, and it is worth selling only when the heel has the name (I502)', () => {
+    const hero = subj({ id: 'B', weightLb: 290, starPower: 40 }), rat = subj({ id: 'S', weightLb: 215, starPower: 70, alignment: 'heel' });
+    const r = readPremise('size', hero, rat);
+    expect(r).toEqual({ kind: 'size', favoured: 'B', fit: 'fair', reasons: ['hero_size', 'heel_name'] });
+    expect(readPremise('size', rat, hero)).toEqual(r);
+    expect(readPremise('size', { ...hero, starPower: 70 }, { ...rat, starPower: 40 })).toEqual({ kind: 'size', favoured: 'B', fit: 'weak', reasons: ['hero_size', 'hero_name'] });
+    expect(readPremise('size', { ...hero, weightLb: 225 }, rat).fit).toBe('weak');
+    // The heel stealing wins builds it, the hero's clean win pays it off, and his clean win too soon stalls it.
+    const p = openPremise(r);
+    expect(premiseWeek(p, { matches: [{ winner: 'S', finish: 'dirty', blowoff: false }], segment: false }).verdict).toBe('route');
+    expect(premiseWeek(p, { matches: [{ winner: 'B', finish: 'clean', blowoff: false }], segment: false }).verdict).toBe('stall');
+    expect(premisePaidOff(p, { winner: 'B', finish: 'clean', blowoff: true })).toBe(true);
+    expect(premisePaidOff(p, { winner: 'S', finish: 'clean', blowoff: true })).toBe(false);
   });
 
   it('Last Word: two talkers or a lead talker against a worker is strong; one talker is fair; none is weak', () => {
@@ -177,6 +191,31 @@ describe('the AI office under the premise rules', () => {
     const quiet: SimHooks = { ...DEFAULT_HOOKS, bookCards: (input) => { const { premises: _p, ...rest } = DEFAULT_HOOKS.bookCards(input); return rest; } };
     const q = play(withPremises(start), weeks, quiet);
     expect(JSON.stringify(q.events)).toBe(JSON.stringify(without.events));
+  });
+
+  it('a career keeps the casting it began with: version 1 has the small heel win in the end, version 2 the big hero (I502)', () => {
+    // Who the premise has winning in the end, and over whom, the week the office opens its feuds.
+    const cast = (seed: number, rules: 1 | 2) => {
+      const w = withStyle(generateWorld(id(seed), c), HARBOR_STYLE), side = (x: string) => {
+        const giant = w.wrestlers[x]!.attraction?.kind === 'giant';
+        return `${billedWeight(w.identity.seed, w.characters[x]!, giant)} lb ${w.wrestlers[x]!.alignment}`;
+      };
+      return play(withPremises(w, rules), 1).events.flatMap((e) => {
+        const p = e.payload as { premise?: string; favoured?: string };
+        return e.type === 'program_start' && p.premise === 'size' ? [[p.favoured!, (e.participants as string[]).find((x) => x !== p.favoured)!].map(side).join(' over ')] : [];
+      });
+    };
+    expect([cast(6, 1), cast(6, 2)]).toEqual([[expect.stringMatching(/heel over .*face/)], []]);
+    const hero = cast(4, 2);
+    expect([cast(4, 1), hero]).toEqual([[], [expect.stringMatching(/face over .*heel/)]]);
+    const [f, o] = hero[0]!.split(' over ').map(parseFloat);
+    expect(f).toBeGreaterThan(o!);
+    expect(withPremises(start).premises).toEqual({ version: 1 });
+    expect(withPremises(start, 2).premises).toEqual({ version: 2 });
+    const heel = subj({ id: 'S', weightLb: 215, starPower: 70, alignment: 'heel' }), big = subj({ id: 'B', weightLb: 290 });
+    expect(readPremise('size', big, heel, 1)).toMatchObject({ favoured: 'S', fit: 'weak' });
+    expect(readPremise('size', big, heel, 2)).toMatchObject({ favoured: 'B', fit: 'fair' });
+    expect([1, 2].map((v) => bookerPremise(big, heel, undefined, v as 1 | 2)?.favoured)).toEqual([undefined, 'B']);
   });
 
   it('refuses a premise the world has no rules for', () => {

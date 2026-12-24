@@ -41,6 +41,16 @@ export interface BookingWarning {
   readonly stan?: string;
 }
 
+/**
+ * Two of one side, and what the crowd makes of it: null for a face against a heel. The pitch for a feud, the matchup and
+ * the match all read it here (I488), so none can warn of what another passes over. `where` follows "Two heels".
+ */
+export function sameSide(view: Pick<BookerView, 'roster'>, a: string, b: string): { readonly side: 'face' | 'heel'; readonly factor: number; readonly text: (where?: string) => string } | null {
+  const x = view.roster.find((r) => r.id === a), y = view.roster.find((r) => r.id === b);
+  if (!x || !y || x.alignment !== y.alignment) return null;
+  const side = x.alignment, factor = alignMult(x.est.face, y.est.heel, true);
+  return { side, factor, text: (where) => `Two ${side}s${where ? ` ${where}` : ''}: with nobody to ${side === 'face' ? 'boo' : 'cheer'}, the crowd holds back (×${factor}). Put a face against a heel to give them a side.` };
+}
 
 /** Warnings for one card. */
 export function bookingWarnings(view: BookerView, kind: CardKind, bouts: readonly (CheckedBout | null)[], c: Constants, opts: WarningOptions = {}): BookingWarning[] {
@@ -61,15 +71,16 @@ export function bookingWarnings(view: BookerView, kind: CardKind, bouts: readonl
     const [a, bb] = b.wrestlers;
     const x = byId.get(a), y = byId.get(bb);
     if (!x || !y) return;
-    if (x.alignment === y.alignment) {
-      const faces = x.alignment === 'face';
+    const same = sameSide(view, a, bb);
+    if (same) {
+      const faces = same.side === 'face';
       const side = faces ? 'faces' : 'heels', crowd = faces ? 'boo' : 'cheer', other = faces ? 'heel' : 'face';
-      const factor = alignMult(x.est.face, y.est.heel, true);
-      const feuds = kept[x.alignment];
+      const factor = same.factor;
+      const feuds = kept[same.side];
       const his = feuds.size > 0 && a !== bb && feuds.has(pairKey(a, bb));
       out.push({
         index: k, kind: 'same-side',
-        text: `Two ${side} in the ${title(k)}: with nobody to ${crowd}, the crowd holds back (×${factor}). Put a face against a heel to give them a side.`,
+        text: same.text(`in the ${title(k)}`),
         short: `Two ${side} · The crowd holds back`, why: `Same side · ×${factor}`,
         stan: his
           ? `Nobody to ${crowd}. I’d usually put a ${other} across the ring. I’m keeping ${feuds.size === 1 ? 'this feud' : 'those feuds'} on the bill.`

@@ -260,6 +260,33 @@ describe('the roster philosophy (step 2)', () => {
     expect(fill()).not.toContain(nc.id);
   });
 
+  it('Develop prospects gives the regular spot to the next newcomer when the best one has nobody to work with (I473)', () => {
+    // The best newcomer is the only woman on the roster; the next is a rookie the card would otherwise leave off.
+    const weak = { physicality: 5, storytelling: 5, persona: 5 };
+    const more = view0.roster.slice(0, 5).map((r, k) => ({ ...r, id: `ZX${k}`, name: `Extra ${k}` }));
+    const rost: BookerRosterEntry[] = [...view0.roster, ...more].map((r, k) => (k === 0 ? { ...r, careerMatches: 0, division: 'women' as const }
+      : k === 1 ? { ...r, careerMatches: 0, est: { ...r.est, ...weak } } : { ...r, careerMatches: VETERAN_MATCHES }));
+    const alone = rost[0]!, next = rost[1]!;
+    const view = (rosterStyle?: 'develop'): BookerView => ({ ...view0, roster: rost, ...(rosterStyle ? { rosterStyle } : {}) });
+    expect(credibleNewcomer(view('develop'))?.id).toBe(alone.id);
+    const card = (rosterStyle?: 'develop') => greedyBooker(view(rosterStyle), c, openStreams(seedStreams(12)).ai);
+    const on = (wc: WeekCards, id: string) => wc.loop.matches.find((m) => m.wrestlers.includes(id));
+    expect(on(card(), next.id)).toBeUndefined();
+    const dev = card('develop'), bout = on(dev, next.id);
+    expect(bout).toBeDefined();
+    expect(on(dev, alone.id)).toBeUndefined();
+    const vet = rost.find((r) => r.id === bout!.wrestlers.find((w) => w !== next.id))!;
+    expect(dev.notes?.loop).toMatch(new RegExp(`${next.name} and ${vet.name}\\. Let ${vet.name} show the youngster the ropes\\.`));
+    const slots: (BoutPlan | null)[] = Array.from({ length: dev.loop.matches.length }, () => null);
+    for (let k = slots.length - 1; k >= 0; k--) slots[k] = suggestBout({ kind: 'loop', view: view('develop') }, slots, k, c);
+    expect(slots.flatMap((p) => p?.wrestlers ?? [])).toContain(next.id);
+    // Already on the card, the best newcomer has his spot, and the next gets no second one.
+    const working = [...rost]; working[0] = { ...alone, division: undefined } as BookerRosterEntry;
+    const both = greedyBooker({ ...view('develop'), roster: working }, c, openStreams(seedStreams(12)).ai);
+    expect(on(both, alone.id)).toBeDefined();
+    expect(on(both, next.id)).toBeUndefined();
+  });
+
   it('under Develop prospects the office never releases a newcomer, even the least value for the money (I240)', () => {
     // An office losing money below its buffer releases its least value per dollar: here the rookie (no Star Power).
     const entry = (id: string, sp: number, careerMatches: number): OwnerView['roster'][number] => ({ id, starPower: sp, status: 'active', careerMatches, est: { physicality: 50, storytelling: 50, persona: 50 } });
