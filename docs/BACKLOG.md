@@ -248,7 +248,7 @@ The owner's playtest: "it is clear that we need a lot of help writing. Our stori
 - The booker may disagree or be wrong, but the reasons show an understanding of the week.
 - The other storylines' opening screens (Road to December, Channel 6, The First Champion, The Vacant Belt, The Television Bids) in the approved voices, and the accountant's voice for the gate.
 
-**Bios** (the owner, 2026-12-24): "I also want to break the formulaic nature of the wrestler bios." Of the 60 complete lives, 52 have exactly five sentences, 50 give a job, 44 a way into wrestling and 54 a ring style to match. The [approved voice](writing/VOICES.md) for the files drops that pattern. Vary the length and the form too, and use facts from the wrestler's own file.
+**Bios** (the owner, 2026-12-24): "I also want to break the formulaic nature of the wrestler bios." Of the 60 complete lives, 52 have exactly five sentences, 50 give a job, 44 a way into wrestling and 54 a ring style to match. The [approved voice](writing/VOICES.md) for the files drops that pattern. Vary the length and the form too, and use facts from the wrestler's own file. [The new brief](writing/FILES-BRIEF.md) went to the owner for Gemini on 2026-12-24: forty cards, each tied to something true of the wrestler, of many lengths and shapes.
 
 **From the forum scan** (2026-12-24): players name the same voice everywhere and lines that repeat as signs of a machine. Ringside still repeats. In the reading test one cheer came back 636 times. Give the crowd’s lines the same rest the booker’s have.
 
