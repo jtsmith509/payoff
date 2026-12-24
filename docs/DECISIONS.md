@@ -6604,6 +6604,23 @@ A station review with no counting shows is an early look. In the deciding week t
 - Watch again uses the same plan while the results are open. It gives focus back to its button, without running the week or handing over the results again. Motion off and leaving the page keep their existing behavior. Highlights stays open.
 - *Checks.* show-play and show-after cover a minute on pause, remaining time at 2×, the bells, navigation and a title change on the undercard. Browser checks 1360–1362 cover focus, keys, taps, screen sizes, the three choices, replay and the stored bytes. On a sideways phone with a two-row control bar the falls slip uses tighter line spacing. Check 772 covers a wrapped heading and result as well as the booker’s note.
 
+**I509 (2026-12-24). Road to December asks for a 3.75★ payoff (Version 375, D249).** The page and the story's goals. New Road to December games only.
+
+- **Why.** Since I489 every season reaches the Classic with a feud to settle, and the booker won the story in about two territories of three when he made every choice. The owner chose to raise the goals until that's about half.
+- **One goal moves.** The feud payoff at the Classic now has to rate 3.75★ or better, up from 3.25★. The hall still has to sell out and the promotion still has to finish with more cash than it had in week 40.
+- **Measured** on territories 101–700, the booker making every choice (`sim road --december on`):
+
+| Payoff goal | Won, 101–300 | Won, 301–500 | Won, 501–700 | All 600 |
+|---|---:|---:|---:|---:|
+| 3.25★ (before) | 130 | 134 | 142 | 406 (68%) |
+| 3.5★ | 108 | 119 | 128 | 355 (59%) |
+| **3.75★** | **89** | **100** | **101** | **290 (48%)** |
+
+- **Why not 3.5★.** On the first 200 territories it looked nearer to half. The next 400 showed it wasn't.
+- **A season under way keeps its goals.** New games carry `decemberRules: 'feud-v2'`. The booker books the same under both versions, which a test proves week by week, so the engine's version stays 0.79.0. A season saved with `feud-v1` is still judged at 3.25★.
+- **Everywhere it's named.** New Game, Goals, the headliner shortlist, the bout page's advice, the finale and the study all read the same goal.
+- **Checks:** 1780; 15, 17, 42, 321, 383 and 1590 ask for the new goal, and 322 still reads the old one from an older season.
+
 **I506 (2026-12-24). The sound of show night (Version 372, backlog 170).** Page only. The owner approved the design on 2026-12-24: "Build it that way." The recordings are the owner's own, made with MegaScenes (D244, D245); `design/show-sounds/` keeps the originals.
 
 - **Before the first bell** the hall fills under the night's title while the band plays three bars and the announcer welcomes the town. The Classic has its own piece, and "This is the December Classic" ends just before its last chord. A town without a recorded welcome gets "Ladies and gentlemen".

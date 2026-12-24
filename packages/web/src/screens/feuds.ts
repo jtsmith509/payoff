@@ -80,7 +80,7 @@ export interface FeudForm { a: string; b: string; route: FeudRoute | null; end: 
   premiseWas?: PremiseKind | 'none' | null }
 /** The run plays under the feud rules (D209). */
 export const feudRulesOn = (): boolean => !!page.game?.world.feuds;
-/** The Classic's blowoff mark: the Road's bar moves with the rules (3.25★ under the feud rules, D209); another game's Classic keeps 4★. */
+/** The Classic's blowoff mark: the Road's bar moves with the rules (3.75★ in a new game, I509; 3.25★ in one begun before it, D209); another game's Classic keeps 4★. */
 export const classicMark = (): number => (page.game!.scenario.id === ROAD_TO_DECEMBER.id ? barsOf(ROAD_TO_DECEMBER, page.game!.world).blowoffStars : 4);
 /** The owner's script for a pair, if one runs (or slipped and waits to be rescheduled). */
 export const scriptOfPair = (a: string, b: string): FeudScript | undefined => (page.game!.scripts ?? []).find((s) => (scriptActive(s) || s.state === 'missed') && pairKey(s.who[0], s.who[1]) === pairKey(a, b));

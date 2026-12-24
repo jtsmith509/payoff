@@ -173,7 +173,7 @@ import { estimatedHeadline, letterScores, potentialOf, potentialSortKey, potenti
 import { bookingBelt, canBeTitleBout, carriesTitle, keepTitleLegal, legacyDqLine, setTitleBout, titleNote, titleOf, withTitleMatch } from './title';
 import { buildingOf, companyOf, townPrefix } from './places';
 import { bestMatches, biggestCrowds, newRunId, recordSeasons, runWeek, sampleStars, startRun, validRunRecord, type RunRecord } from './records';
-import { PROMOTION, ROAD, SANDBOX, SCENARIOS, VACANT, menuListed, nextTentpole, runIdentity, savedCareer, scenarioDef, scenarioIds, yearEnd, type Drafted, type ScenarioDef } from './scenarios';
+import { PROMOTION, ROAD, ROAD_RULES, SANDBOX, SCENARIOS, VACANT, menuListed, nextTentpole, runIdentity, savedCareer, scenarioDef, scenarioIds, yearEnd, type Drafted, type ScenarioDef } from './scenarios';
 import { activePlans, applyEdits, departedOf, feudEndOf, followBeats, headlinerOut, officeDrop, unavailableConflict, pairKey, planConflicts, planText, replanScript, scriptActive, scriptBeats, scriptConflicts, settlePlans, settleScripts, validPlans, withScriptConflicts, changedFinishes, refusedConflicts, refusedStories, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
 import { deletePlan, gameKey, groupSaves, playedWhen, rowWords } from './load-list';
 import { bundleName, bundleText, importNotice, readBundle } from './save-bundle';
@@ -2540,7 +2540,7 @@ function openingRules(def: ScenarioDef, oldDraft = false): RunRules {
     promos: STYLE_ON, promoEnds: STYLE_ON,
     ...(def.drafts && !oldDraft && STYLE_ON ? { starPowerRules: 'walk-v1' as const, repeatRules: 'rotate-v1' as const, nightRules: 'night-v1' as const, townRules: 'tastes-v1' as const } : {}),
     ...((def.drafts || def.id === CHANNEL_SIX.id) && !oldDraft && STYLE_ON ? { tvRules: 'offers-v1' as const } : {}),
-    ...(def === ROAD && STYLE_ON ? { decemberRules: 'feud-v1' as const } : {}),
+    ...(def === ROAD && STYLE_ON ? { decemberRules: ROAD_RULES.decemberRules } : {}),
   };
 }
 

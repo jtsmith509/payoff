@@ -2696,10 +2696,10 @@ async function webkitOffice(browser) {
     const end = await page.textContent('.panel.desk');
     check(/(The feud payoff|Best feud payoff|Main event and feud payoff)/.test(end) && /The house/.test(end) && /Cash/.test(end) && !!(await page.$('#replay')) && !!(await page.$('#main-menu')), 'the end leads with the deciding match, the house and the cash, and offers Replay');
     // The featured match is the one the goal judged, by its official grade, with how close it came (D126 F3). Road's
-    // blowoff bar is 3.25★ under the feud rules every new game has (D209; 4★ before).
+    // blowoff bar is 3.75★ in a new game (I509; 3.25★ before it, and 4★ before the feud rules).
     const judged = await page.textContent('#judged-match');
     const goal = (await saved(page)).verdict.goals.find(g => g.id === 'blowoff').detail.match(/best blowoff: ([\d.]+)★/);
-    check(!goal || (new RegExp(`${goal[1].replace('.', '\\.')}★ official`).test(judged) && /(short of|over|Right on) the 3\.25★ target/.test(judged)), `the end features the match the goal judged, and how close it came (${judged.trim()} | ${goal?.[0]})`);
+    check(!goal || (new RegExp(`${goal[1].replace('.', '\\.')}★ official`).test(judged) && /(short of|over|Right on) the 3\.75★ target/.test(judged)), `the end features the match the goal judged, and how close it came (${judged.trim()} | ${goal?.[0]})`);
     await page.click('#replay');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     check(Number(await page.textContent('#mast-week')) === 40 && errors.length === 0, `Replay starts the same territory over at week 40 (${errors.join('; ')})`);
@@ -2775,7 +2775,7 @@ async function webkitOffice(browser) {
   // Under the feud rules (D209) the opening's programs stay feuds, so The Grim Spectre vs Mike Zeller is one of the
   // booker's three hottest at week 43's big show, due and too old to save, and he blows it off there; the long feud
   // eligible at the Classic is Bob Zane vs Mikhail Sobolev, booked at 16 minutes (they tire after about 17), and Road's
-  // blowoff goal is 3.25★ (4★ before).
+  // blowoff goal is 3.75★ (3.25★ before I509).
   {
     const { ctx, page, errors } = await fresh(browser, undefined, { opening: 2 });
     await newRun(page, 24);
@@ -2816,8 +2816,8 @@ async function webkitOffice(browser) {
       `picking a feud folds the list; the feud call is required; the forecast, the booker's length and a long-bout warning show (${JSON.stringify(folded)} | ${forecast.trim()} | ${longAdvice.trim().slice(0, 70)} | ${summary.trim()})`);
     const time = await page.textContent('#big-time');
     const call = { end: await page.textContent('#feud-cost-end'), cont: await page.textContent('#feud-cost-continue'), advice: await page.$eval('#feud-end', (e) => e.closest('label').textContent) };
-    check(/Ends it tonight\. At about [\d.]+★ expected, it's (short of the 3.25★ goal|on course for the 3.25★ goal|able to clear the 3.25★ goal: the range [\d.]+–[\d.]+★ crosses it)\. Heat [\d.]+ → [\d.]+ as it's paid off/.test(call.end) && /Tonight is the tentpole/.test(call.cont)
-      && /Booker's advice: the 3.25★ goal needs a blowoff tonight/.test(call.advice),
+    check(/Ends it tonight\. At about [\d.]+★ expected, it's (short of the 3.75★ goal|on course for the 3.75★ goal|able to clear the 3.75★ goal: the range [\d.]+–[\d.]+★ crosses it)\. Heat [\d.]+ → [\d.]+ as it's paid off/.test(call.end) && /Tonight is the tentpole/.test(call.cont)
+      && /Booker's advice: the 3.75★ goal needs a blowoff tonight/.test(call.advice),
       `the feud call says what ending costs against the goal, and the booker advises ending it at the tentpole (${call.end.trim()} | ${call.advice.trim()})`);
     await page.click('#lock-bout');
     const atSemi = await page.evaluate(() => document.activeElement?.textContent);
@@ -4660,8 +4660,8 @@ async function webkitOffice(browser) {
     const tags = await page.$$eval('#headliner-list .badge', (els) => els.map((e) => e.textContent));
     const best = await page.$eval('#headliner-list li:has(.tag-paper)', (e) => e.id).catch(() => null);
     const hot = await page.$eval('#headliner-list li:has(.tag-hot)', (e) => e.id).catch(() => null);
-    // The best shot names Road's blowoff bar, 3.25★ under the feud rules (D209; 4★ before).
-    check(introFirst && /over \d loop nights? at \$/.test(attendance) && nudge && cands.length >= 2 && cands.length <= 3 && tags.includes('Best shot at 3.25★') && tags.includes('Hottest going in') && best !== hot && errors.length === 0,
+    // The best shot names Road's blowoff bar, 3.75★ in a new game (I509).
+    check(introFirst && /over \d loop nights? at \$/.test(attendance) && nudge && cands.length >= 2 && cands.length <= 3 && tags.includes('Best shot at 3.75★') && tags.includes('Hottest going in') && best !== hot && errors.length === 0,
       `a new game opens on the takeover; the Office's top line names what needs the owner; the shortlist offers ${cands.length} picked for different reasons, the best shot and the hottest kept apart (${tags.join(', ')})`);
     await page.click('#' + best.replace(/^cand-/, 'headline-'));
     await page.waitForSelector('#headliner-steps');
@@ -14789,7 +14789,7 @@ async function webkitOffice(browser) {
     // The count is its page's (B3): the running feuds on the shortlist the tile opens. Veteran and Champion reach the same
     // game state and the shortlist is the same on every level (D216): the same pairs, in the same order, with the same
     // tags, and the tile's line equal on both. Champion still shows no figure: no star figure or heat decimal in a row or
-    // its aria-labels, and the tags carry none beyond the goal mark ("Best shot at 3.25★" names the Classic's own bar).
+    // its aria-labels, and the tags carry none beyond the goal mark ("Best shot at 3.75★" names the Classic's own bar).
     // The headliner's row names the date and its cards left to book (the copy deck §2); the shortlist it opens has the running feuds.
     const carries = (x) => /Classic.*cards? to book before it/.test(x?.t?.head ?? '') && (x.t.short?.running ?? 0) > 0;
     const rowsOf = (x) => JSON.stringify((x?.t?.short?.list ?? []).map((r) => [r.id, r.tags]));
@@ -21597,8 +21597,8 @@ async function webkitOffice(browser) {
       const text = await page.evaluate(() => document.querySelector('dialog.panel .goals')?.parentElement?.textContent ?? '');
       const sc = (await saved(page)).scenario;
       const wins = {
-        'road-to-december': /Week 51.*Dec\. 20/.test(home) && text.includes('Sell out the Week 51 Classic.') && text.includes('3.25 official stars'),
-        legacy: /Week 51.*Dec\. 20/.test(home) && text.includes('4 official stars') && !text.includes('3.25 official stars'),
+        'road-to-december': /Week 51.*Dec\. 20/.test(home) && text.includes('Sell out the Week 51 Classic.') && text.includes('3.75 official stars'),
+        legacy: /Week 51.*Dec\. 20/.test(home) && text.includes('4 official stars') && !text.includes('3.75 official stars'),
         'first-champion': /Week 17 · Announce · Sat\. April 26/.test(home) && /Week 21 · Crown.*May 24.*Week 25 · Defend.*June 21/.test(text) && text.includes('3 official stars') && text.includes('A June title change counts.'),
         'channel-6': /Week 12.*March 17/.test(home) && text.includes('20.50 average over the last six broadcasts, Weeks 21–26') && text.includes('$9,500'),
         'vacant-belt': /Week 17.*April 26/.test(home) && /end of the Week 21 show.*\$7,000.*500 Drawing Power/.test(text),
@@ -24747,7 +24747,7 @@ async function webkitOffice(browser) {
           return { text: sheet.textContent, note: sheet.querySelector('.goal-note')?.textContent, links: sheet.querySelectorAll('.goal-link').length,
             settled: !!sheet.querySelector('.done'), pending: sheet.querySelectorAll('[data-state="pending"]').length, focus: document.activeElement.id };
         });
-        if (!/12 weeks left.*Week 51.*Sat\. Dec\. 20/.test(state.text) || !state.text.includes('4,000 paid needed') || !state.text.includes('3.25 official stars')
+        if (!/12 weeks left.*Week 51.*Sat\. Dec\. 20/.test(state.text) || !state.text.includes('4,000 paid needed') || !state.text.includes('3.75 official stars')
           || !state.text.includes('$0.01 needed') || state.links !== 3 || state.settled || state.pending !== 3 || state.focus !== 'campaign-title'
           || (difficulty === 'hard' ? state.note || /forecast|would gross|estimate|~|odds|pick a pair/i.test(state.text)
             : !state.text.includes('a sellout would gross') || !state.note?.includes(difficulty === 'easy' ? 'Pick a pair' : 'crowd can cool'))) bad.push([difficulty, tab, state]);
@@ -34860,7 +34860,7 @@ async function webkitOffice(browser) {
     const held = await page.evaluate(() => localStorage.getItem('payoff-road-to-december'));
     const v = JSON.parse(held), nm = (id) => v.world.wrestlers[id].ringName ?? v.world.wrestlers[id].name;
     const running = v.world.relationships.filter((r) => r.program);
-    check(v.world.decemberRules === 'feud-v1' && v.world.week === 46, 'a new Road to December takes the December rules');
+    check(v.world.decemberRules === 'feud-v2' && v.world.week === 46, 'a new Road to December takes the December rules');
     // Read the closed fold's own words: `innerText` leaves them out.
     const reasons = async () => { await takeCall(page); await page.click('#card-tab-big'); return page.$eval('#style-call', (e) => [...e.querySelectorAll('p')].map((p) => p.textContent)).catch(() => []); };
     const lines = await reasons();
@@ -36940,6 +36940,41 @@ async function webkitOffice(browser) {
       return [n, away, window.musicTrace.starts.length];
     });
     check(left[1] === left[0] && left[2] === left[0] + 1 && !errors.length, `leaving the page ends the piece, and the office's music is there on the way back ${left} ${JSON.stringify(errors)}`);
+    await ctx.close();
+  }
+  // 1780. Road to December's goals went up (D249, I509). New Game and the season itself ask for a 3.75★ payoff; a season
+  // begun before that keeps the 3.25★ it was promised, after a reload and in every place that names it.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-road-to-december');
+    const offer = await page.evaluate(() => document.querySelector('#app').textContent);
+    await page.click('#start-scenario, #start-promotion');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    // The goal as the season's own pages say it: Goals, and the shortlist for the Classic.
+    const named = async () => {
+      await page.click('#goals-open');
+      await page.raw.waitForSelector('#campaign-goals[open] #road-goals', { timeout: 10000 });
+      const goals = await page.evaluate(() => document.querySelector('#campaign-goals').textContent);
+      await page.keyboard.press('Escape');
+      await page.raw.waitForSelector('#campaign-goals', { state: 'detached' });
+      await openOffice(page);
+      await page.waitForSelector('#headliner-list');
+      const tags = await page.$$eval('#headliner-list .badge', (els) => els.map((e) => e.textContent));
+      return { goals: goals.match(/([\d.]+) official stars/)?.[1], shot: tags.join(' ').match(/Best shot at ([\d.]+)★/)?.[1] };
+    };
+    const now = await named(), mine = await saved(page);
+    check(offer.includes('rated at least 3.75 official stars') && !offer.includes('3.25 official') && now.goals === '3.75' && now.shot === '3.75' && mine.world.decemberRules === 'feud-v2',
+      `New Game, Goals and the headliner shortlist all ask a new season for 3.75★ (${JSON.stringify({ now, rules: mine.world.decemberRules })})`);
+    const older = { ...mine, world: { ...mine.world, decemberRules: 'feud-v1' } };
+    await page.evaluate((g) => localStorage.setItem('payoff-road-to-december', JSON.stringify(g)), older);
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#home, #confirm-owner', { timeout: 60000 });
+    const then = await named(), kept = await saved(page);
+    check(then.goals === '3.25' && then.shot === '3.25' && kept.world.decemberRules === 'feud-v1' && errors.length === 0,
+      `a season begun before keeps its 3.25★ (${JSON.stringify({ then, rules: kept.world.decemberRules, errors })})`);
     await ctx.close();
   }
 

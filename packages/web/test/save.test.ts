@@ -96,7 +96,8 @@ describe('checking a save', () => {
     expect(rulesProblem({ tvRules: 'offers-v2' })).toBe(rulesProblem({ starPowerRules: 'unknown' }));
     expect(rulesProblem({ tvRules: true })).not.toBeNull();
     expect(rulesProblem({ decemberRules: 'feud-v1' })).toBeNull();
-    expect(rulesProblem({ decemberRules: 'feud-v2' })).toBe(rulesProblem({ starPowerRules: 'unknown' }));
+    expect(rulesProblem({ decemberRules: 'feud-v2' })).toBeNull();
+    expect(rulesProblem({ decemberRules: 'feud-v3' })).toBe(rulesProblem({ starPowerRules: 'unknown' }));
     expect(rulesProblem({ decemberRules: true })).not.toBeNull();
     for (const version of [1, 2]) expect(rulesProblem({ premises: { version } })).toBeNull();
     for (const premises of [{ version: 3 }, {}, true]) expect(rulesProblem({ premises })).toBe(rulesProblem({ starPowerRules: 'unknown' }));
