@@ -37,14 +37,17 @@ Five tunes, eleven minutes of music. **The owner's free credits cover one more, 
 
 ## License
 
-The generator is [MegaScenes](https://megascenes.com/legal/terms). Its terms claim no ownership of what you make. Its home page allows commercial use within the rules of whoever makes the model. It offers two music makers, and their rules differ. This is from their published pages on 2026-12-24, read through search because this project's network can't open the site. It isn't legal advice.
+All five tunes were made with **Google's Lyria 3 Pro through [MegaScenes](https://megascenes.com/legal/terms)**, on free credits (the owner, 2026-12-24). This comes from the published pages that day, read through search because this project's network can't open them. It isn't legal advice.
 
-| Made with | In a game that's sold |
+| Whose rules | What they say |
 |---|---|
-| Stable Audio 3 | Allowed while the business earns under $1 million a year ([Stability AI](https://stability.ai/explainers/can-ai-generated-music-be-used-commercially)) |
-| ElevenLabs Music | Allowed as an "Indie Game": under $500,000 over the game's life and under $1 million a year across all the developer's games. Past that it needs a bigger plan within 60 days ([terms](https://elevenlabs.io/music-terms)). These rules are for ElevenLabs' own customers, and these tunes came through MegaScenes, so ask MegaScenes to confirm a game is covered |
+| MegaScenes | It claims no ownership of what you make. Commercial use is allowed within the rules of whoever makes the model. |
+| Google, for its developer service | It [claims no ownership](https://ai.google.dev/gemini-api/terms) of what's generated. No line says yes or no to selling music. A general clause limits redistributing content that comes back from Google's services, and people have asked whether it reaches music without an answer from Google. |
+| Google, for its cloud service | The [Lyria 3 page](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/lyria/lyria-3) says customers may use it "for production or commercial purposes". |
 
-**Still needed:** which one made these five, and the owner's saved copy of the two terms pages. We found no line that treats free credits differently, but haven't read every page.
+MegaScenes doesn't say which of the two Google services it uses, and that decides whether the clear yes applies. **Needed before a tune goes in the repository:** a written yes from MegaScenes that Lyria 3 Pro music can ship inside a game that's sold, including tunes made on free credits, and the owner's saved copy of the terms.
+
+Every Lyria tune carries an inaudible mark that says it was made by AI (Google calls it SynthID). That fits the honest line planned for Credits (backlog 165). Google may also make something similar for someone else.
 
 ## Paste this
 
