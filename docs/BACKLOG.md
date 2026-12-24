@@ -568,7 +568,7 @@ One line for the week, one row above the tabs, a Card tab that opens on the matc
 
 **Status:** on the list at the owner’s request (2026-12-24). It needs the owner’s words. Nothing is built.
 
-Players' angriest complaint is finding AI pictures nobody told them about. Credits lists the typefaces and says every name is invented, but not that the pictures were made with AI. One plain line in Credits, and the same on the store page if there is one. Steam asks for it there. Music (143) belongs in the same line.
+Players' angriest complaint is finding AI pictures nobody told them about. Credits lists the typefaces and says every name is invented, but not that the pictures were made with AI. One plain line in Credits, and the same on the store page if there is one. Steam asks for it there. Music (143) belongs in the same line, and so do the code, the voices and the writing: it is the short version of the disclosure in 175, in the same words.
 
 ### 166. Look like nobody else (raised 2026-12-24, from the forum scan)
 
@@ -658,6 +658,35 @@ The owner: "This layout is not very useful. Three images stacked on top of each 
 **Built for Version 362 and joined to the next release:** I495, check 1650. While a list is open, the match on show says its own notes and the pinned advice stays away.
 
 The owner, on the Matchups list in week 5: "The "met last week" banner does not update properly." The advice above the list is about the pair already in the slot. Tapping another match changes only the face-off, so the advice goes on about the old pair, and because it's pinned to the top it covers the names. While a list is open, the match you've tapped already carries its own notes.
+
+### 175. How Payoff was made (raised 2026-12-24)
+
+**Status:** the owner asked for it (D247). It needs a design with the owner before anything is built.
+
+A part of the website that tells how the game was made and says outright where AI was used: the code, the pictures, the music, the announcer's voice, the crowd and the writing. The owner's aim: "people who still dislike AI-coded games as an inherent matter will still dislike it, but people who dislike AI-coded games for specific reasons will have no basis on which to object to Payoff." So every specific complaint gets a fix, or a plain answer about where the game falls short.
+
+- **One disclosure, word for word the same everywhere:** the site, Credits (165), any store page, the profiles and every post. Write it first; the rest quotes it. It names each part and who did what: what the owner decided, wrote and tested, and what the tools made. A short version may leave detail out, never a whole use of AI.
+- **Start from [the forum scan](PHONE-REVIEW.md#what-players-complain-about):** each common complaint, what Payoff did about it, and what's still open.
+- **Score ourselves on VibeCodingScore before anybody else does.** GM Games, which also keeps [a list of games credited with AI](https://gmgames.org/developer/artificial-intelligence-ai/), posts one under new games on r/gmgames. It says a high score isn't held against a game, so the two to win are Transparency and Product Maturity. Its headings, read on 2026-12-24 from a report on another game:
+
+  | Heading | What it looks for | What we can show |
+  | --- | --- | --- |
+  | Scope vs Build | how much game for how many people, how fast | the dated history, and one person directing it |
+  | AI Development Evidence | what the maker says, and whether it's the same in each place | the one disclosure |
+  | AI-Native Stack & Workflow | the tools and the pace | the tools by name and what each did |
+  | AI Transparency (yes or no) | whether AI's part in the game itself is admitted, not only the edges | the code comes first in the disclosure |
+  | Overall score | the four above | it will be high, and we say so |
+  | Product Maturity | bugs after launch, saves kept, quality reports, time spent testing | how many checks run on every change, the save tests, what went wrong and when it was fixed (167) |
+  | Estimated Footprint | a guess at the AI use, and what testing it should have bought | a real figure if we have one, and the simulations we ran |
+
+  It also asks whether the process burdens players: testing, old bugs coming back, odd cases, and saves. Each needs something a stranger can check.
+- **Show the work, not only the claim:** a few decisions with the pictures that were turned down, a study that changed the game, a bug and how it was found.
+
+### 176. The promotional kit (raised 2026-12-24)
+
+**Status:** the owner asked for it. The logo waits for the owner's pick; the rest follows it.
+
+Payoff needs a logo, its social profiles and the artwork to go with them before anybody is invited in. The logo comes first, because the profile picture, the banners and the store art are cut from it. Then: the r/PayoffWrestlingGame page and the other profiles in the game's own voice, a short and a long description, screenshots taken at the right sizes, and a press page. The disclosure in 175 goes on every one of them. The older lists are under Reviews 37 to 39 in the long-term section.
 
 ## Long term
 

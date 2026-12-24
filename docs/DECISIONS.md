@@ -508,6 +508,8 @@ The designer answered 52 questions through a Codex interview chat while travelin
 - *A phone:* one column; the poster opens in place under its row. At 900 px and up, the list is the left column and the poster stays beside it (my call: the poster is inside its row in the page, laid beside the list with `display: contents`, so one tree serves both widths and a screen reader meets it after its row).
 
 
+**D247. Payoff says how it was made, and leans into it** (the owner, 2026-12-24). Part of the website will tell the story of the game's development and say outright where AI was used. The aim, in the owner's words: "I want to build Payoff so that people who still dislike AI-coded games as an inherent matter will still dislike it, but people who dislike AI-coded games for specific reasons will have no basis on which to object to Payoff." One disclosure, worded the same everywhere, and evidence a stranger can check (backlog 175 and 176).
+
 **D246. Gemini writes the rest of the paper's stories** (the owner, 2026-12-24: "Set 2", shown two unsigned sets of the same eight weeks). Set 2 was Gemini's and Set 1 was Claude's. Both are now [printed with the brief](writing/FEUD-TRIAL-RESULT.md). [The brief for the next 84](writing/REST-BRIEF.md) gives each story a real week's facts, and every fact is checked against the saved results before it goes in.
 
 **D245. The announcer's voice can be used in the game** (the owner, 2026-12-24: "Confirmed I can", asked whether MegaScenes' ElevenLabs voices can go in a commercial game). The voice is ElevenLabs' Brian. Where he speaks is backlog 170 and still needs the owner's yes.
