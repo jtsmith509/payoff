@@ -22958,7 +22958,7 @@ async function webkitOffice(browser) {
     await reload();
     const changed = await text();
     if (!changed.some(t => /Rourke.*DQ/i.test(t)) || changed.some(t => /Heat this week|four times/.test(t))
-      || !changed.some(t => /Lone Pine/i.test(t)) || !(await page.innerText('#front-page')).includes('Cancelled')) issues.push(changed);
+      || !changed.some(t => /Lone Pine/i.test(t)) || !/Monday’s show in Port Quinlan was called off, for want of wrestlers/.test(await page.textContent('#fp-also'))) issues.push(changed);
     const reviewed = await page.textContent('.review-bouts');
     if (!reviewed.includes('unrated') || reviewed.includes('0★')) issues.push(['review', reviewed]);
     if (changed.length) {
@@ -31040,7 +31040,9 @@ async function webkitOffice(browser) {
       await airWeek(page, want[k]);
       const s = await saved(page), e = s.world.tv.episodes.at(-1), o = e.offer, rep = s.reports.at(-1);
       const r = await page.evaluate(() => { const b = document.querySelector('#air-result'), main = b.querySelector('.rb.main');
-        return { first: document.querySelector('#front-page .ink-cover').nextElementSibling === b, value: main.querySelector('.rb-value').textContent, note: main.querySelector('small')?.textContent ?? '', bars: !!main.querySelector('.rb-range') && !!main.querySelector('.rb-got'),
+        // Only the week's big news, a line each, comes between them (I501).
+        let next = document.querySelector('#front-page .ink-cover').nextElementSibling; if (next.id === 'fp-also') next = next.nextElementSibling;
+        return { first: next === b, news: !!document.querySelector('#fp-also'), value: main.querySelector('.rb-value').textContent, note: main.querySelector('small')?.textContent ?? '', bars: !!main.querySelector('.rb-range') && !!main.querySelector('.rb-got'),
           audience: [...b.querySelectorAll('.rb')].find((x) => x.querySelector('.rb-name').firstChild.textContent === 'Audience')?.querySelector('.rb-value').textContent, stamp: b.querySelector('.ad-stamp').textContent, said: document.querySelector('#air-result-said p').textContent,
           lines: [...b.querySelectorAll('.ad-line')].map((x) => x.textContent), line: document.querySelector('#night-tv-line')?.textContent ?? '' }; });
       const num = (x) => Number(x.replace('−', '-').replace(/[+,]/g, ''));
@@ -31053,7 +31055,7 @@ async function webkitOffice(browser) {
     await ctx.close();
     check(got.every((x) => x.first && x.right && x.bars && /oped for .+ to /.test(x.note) && x.audience && x.stamp && x.said.length > 20 && !/undefined|[{}]/.test(JSON.stringify([x.said, x.note, x.lines, x.line])) && !/interview\.|no bout|mostly/.test(x.line))
       && new Set(got.map((x) => x.reason)).size >= 4 && (!sold || Object.values(sold).every(Boolean)) && !errors.length,
-      `each broadcast's result comes right under the lead and says what the save holds: ${got.map((x) => `${x.reason} ${x.value} (${x.note}; ${x.stamp})${x.right ? '' : ' WRONG'}`).join('; ')}; tickets ${JSON.stringify(sold)}${errors.length ? ` errors: ${errors[0]}` : ''}`);
+      `each broadcast's result comes right under the lead and says what the save holds: ${got.map((x) => `${x.reason} ${x.value} (${x.note}; ${x.stamp})${x.right ? '' : ' WRONG'}${x.news ? ' after the news' : ''}${x.first ? '' : ' NOT FIRST'}`).join('; ')}; tickets ${JSON.stringify(sold)}${errors.length ? ` errors: ${errors[0]}` : ''}`);
   }
   // 1088. The night is settled by the choice (I439): reloading before the week runs and choosing the same gives the same result.
   {
