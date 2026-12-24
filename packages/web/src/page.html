@@ -2363,6 +2363,8 @@ button, summary, .tab, .running-order, .slots, .slot-row, .lineup, .price-steppe
   .bout-nights td:nth-child(3), .night td:nth-child(2) { flex-basis: 100%; }
   .bout-nights td[data-label]::before { content: attr(data-label) " "; color: var(--muted); }
   .night > .scroll tr { justify-content: space-between; gap: 2px 12px; padding-block: 6px; }
+  /* A name's touch target reaches 4px beyond its ink. Keep it inside the night report. */
+  .night > .scroll tr td.res { padding-inline-end: 4px; }
   .night td.res + td::before { content: "Finish "; }
   .night td.r:not(.stars)::after { content: " min"; }
   .night td.stars::before { content: "Official "; }
@@ -4072,14 +4074,16 @@ select, input[type="number"], input[type="search"], #seed { box-shadow: var(--fi
   :root select:not([multiple], [size]) { height: max(44px, 2em); overflow: hidden; text-overflow: ellipsis; }
   #talent-row .label #open-talent { height: 44px; min-height: 44px; }
   :is(#app, dialog) :is(button:not(.link, .name), summary):where(:not(.tab, .crest, #more-open)),
-  :is(#app, dialog) :is(.feud-toggle, .business-line .link, .tw-ring .name, .feud-names .name, .wc-town button, [id^="office-reopen"]),
+  :is(#app, dialog) :is(.feud-toggle, .business-line .link, .pay-open, .tw-ring .name, .feud-names .name, .wc-town button, [id^="office-reopen"]),
   .draft-table th button.sort, .draft-table button.name, #fp-records,
   #next-show, #change-office, #office-change, #priority-go, .draft-table td label {
     min-height: 44px; min-width: 44px; align-content: center;
   }
   .draft-table td label { display: inline-grid; justify-content: center; }
-  /* Borrow the space above and below a ring name. The lines beside it are plain text. */
-  .tw-ring .name { margin-block: -10px; }
+  /* Borrow space only on a compact row. Keep the target above the legal name. Compare has room for both. */
+  .phone-rows .tw-ring .name { position: relative; margin-block: -10px; }
+  /* The booked marker must leave the portrait (40), gap (8) and name (44) their own space. */
+  .sim-table .tw-cell { min-width: 92px; }
   .phone-rows .cell-stack { min-width: 0; }
   .feud-names { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 4px; align-items: center; }
   .feud-names .name { overflow-wrap: anywhere; line-height: 1.15; }

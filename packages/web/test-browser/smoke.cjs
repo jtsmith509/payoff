@@ -12644,6 +12644,13 @@ async function webkitOffice(browser) {
       await page.waitForSelector('#confirm-owner', { timeout: 60000 });
       if (await page.$('#intro-close')) await page.$eval('#intro-close', (x) => x.click());
       await page.click('#confirm-owner');
+      // Set up the promo card by keyboard so the opening portraits can settle without moving a pointer target.
+      await page.waitForSelector('#call-lock', { timeout: 60000 });
+      for (const step of ['winner', 'finish']) {
+        const chosen = '#step-' + step + ' .step-opt[aria-pressed="true"]';
+        if (!(await page.$(chosen))) await page.locator('#step-' + step + ' .step-opt:has(.booker-call)').press('Enter');
+        await page.waitForSelector(chosen);
+      }
       await lineup(page);
       await page.waitForSelector('#loop-add-promo');
       // A four-bout card leaves wrestlers free to speak without a bout.
