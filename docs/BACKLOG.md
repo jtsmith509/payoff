@@ -16,9 +16,9 @@ What comes next on the 1952 game: jobs already queued, fixes from playtests, and
 
 **Status:** raised — owner prices filled 80.2% of seats in year one over 100 standard territories (Version 278, engine 0.73.0, I411). The 40–80% target still misses at the top (D78, I129, I138). Checked 2026-12-22 on Version 278.
 
-**Queued:** [Room in the first year](queue/Q99-first-year-room.md) (Q99).
+**Measured again (Q99, 100 territories):** [Promotion Mode fills 83.5% of seats in year one and Sandbox 77.1%](queue/reports/Q99.md). The squeeze is Port Quinlan, which sells out 94% of its nights; the other four towns fill 73.3%. By year three Promotion is down to 69.3%. The only start that gets Promotion under 80% halves opening popularity, and that costs $28,000 of first-year profit and more than half of the First Champion and Channel 6 wins.
 
-**Open:** Tune the starting world for room below 80% and rerun the same seeds. Keep the finish factors (O106).
+**Recommended:** leave the start alone and close this. Needs the owner's yes.
 
 - **Why:** since O106 (finishes move heat, engine 0.16.0), year-1 occupancy at owner prices is 80.4%, just over the 40–80% target. Paired 100-territory reruns (in the calibration report) put the shipped rule at 80.4%, neutral finish factors at 79.2%, and the two re-centred sets at 80.2% and 80.0%. The rule stays, as the designer chose; the miss is recorded (I129, I138).
 - **What to do:** tune launch occupancy against the known launch-year peak (D78, O76: year 1 beats the mature territory) so it sits with some headroom below 80%, not on the edge, without touching O106. Candidates: the starting world (roster careers, starting prestige or popularity), not the finish factors.
@@ -499,9 +499,9 @@ The main event is the best match on 71% of nights, so the card's order rarely su
 
 ### 148. One trick beats the booker (raised 2026-12-23, from Q28)
 
-**Status:** open. [Q34](STOP-THE-TRICK-REPORT.md) tried three small rules in 60 new territories, and none stopped it: draws still won 47 to 53, disqualifications 53 or 54, and never settling 49 to 54. Today's rules stay for now. [Q49](STOP-THE-TRICK-REPORT.md#part-two--where-does-a-trick-stop-paying) tried rules about a run of the same finish. The best pair cut what draws add from $47,045 to $17,543 and disqualifications from $27,536 to $9,834. Never settling still won 45 of 47 and kept $69,659, so today’s rules stay. [Q58](STOP-THE-TRICK-REPORT.md#part-three--what-does-settling-a-feud-cost) asked what a player loses by settling: $2,255 at the gate over four weeks and $5,941 over 26, because the next feud starts cold. Stopping a feud’s growth after six weeks cut the gap from $75,473 to $41,061, and never settling still won 32 of 40. The owner chooses next. A quicker start for the feud that follows a payoff is the untested half.
+**Status:** open. [Q34](STOP-THE-TRICK-REPORT.md) tried three small rules in 60 new territories, and none stopped it: draws still won 47 to 53, disqualifications 53 or 54, and never settling 49 to 54. Today's rules stay for now. [Q49](STOP-THE-TRICK-REPORT.md#part-two--where-does-a-trick-stop-paying) tried rules about a run of the same finish. The best pair cut what draws add from $47,045 to $17,543 and disqualifications from $27,536 to $9,834. Never settling still won 45 of 47 and kept $69,659, so today’s rules stay. [Q58](STOP-THE-TRICK-REPORT.md#part-three--what-does-settling-a-feud-cost) asked what a player loses by settling: $2,255 at the gate over four weeks and $5,941 over 26, because the next feud starts cold. Stopping a feud’s growth after six weeks cut the gap from $75,473 to $41,061, and never settling still won 32 of 40. [Q101](STOP-THE-TRICK-REPORT.md#part-four--a-quicker-start-after-a-payoff) tried the other half, a quicker start for the feud that follows a payoff. Never settling still won 31 to 37 of 40, because fewer than seven of the booker's 24 feuds a year are declared and only a declared one gets the help. Today's rules stay.
 
-**Queued:** [A quicker start after a payoff](queue/Q101-quicker-start.md) (Q101).
+**Next:** a design with the owner. Five studies of small rules have not stopped it, so the answer is a bigger idea about what a crowd does with a feud that never ends.
 
 [Q28](ONE-TRICK-REPORT.md) had the computer follow one rule blindly for three years in 60 territories. Three rules beat the booker nearly every time:
 
@@ -602,6 +602,18 @@ From [the first playtest of the new broadcast](queue/reports/play-306.md), where
 
 1. The office dropped its own feud in week 49 while the player's pinned December ending read "on track". Pinning an ending should take the feud over, as *Make it the headliner* does, and the card should warn before approval.
 2. After a live call, nothing says what reached the people at home. One sentence belongs beside the audience figure.
+
+### 161. A payoff at every December Classic (raised 2026-12-24, from Q100)
+
+**Status:** measured; needs the owner's yes. Nothing is built.
+
+In Road to December, 26 of 100 territories still reach the Lamplight Classic with no feud ready to settle. [Q100](queue/reports/Q100.md) found one cause for 23 of them: the booker settles every feud he has in November, and a new one can't be ready in the weeks left. An ordinary career doesn't have the problem. All 100 had a feud ready for their first December.
+
+**Tested:** he starts a third feud in weeks 44 to 47 when both of his would be past ten weeks by December. If November would still use up every feud, he saves the hottest one. Together these gave all 100 territories a payoff at the Classic, for about the same gate.
+
+**The catch:** the same two people headline November and December in 38 territories, up from 21.
+
+**Recommended:** build both for Road to December only. The final night of a story called Road to December should have a payoff on it.
 
 ## Long term
 
@@ -2346,7 +2358,7 @@ A playtest of 0.41.0: close the places a player wonders what just happened, whet
 
 **Shipped:** partly built — releases 1–3, the interaction map (I251–I254) and feuds that grow (I309) are built; title history in demand and the waiting items remain · D182, `docs/VARIETY-PLAN.md`
 
-**What was left** moved on 2026-12-24: title history in demand to 141, a feud ready by December to [Q100](queue/Q100-ready-by-december.md), and the waiting items to 26.
+**What was left** moved on 2026-12-24: title history in demand to 141, a feud ready by December to 161 (measured in [Q100](queue/reports/Q100.md)), and the waiting items to 26.
 
 Two reviews: the planner books every feud the same way, and the engine reads little of what a fan can see. Planned in `docs/VARIETY-PLAN.md`.
 

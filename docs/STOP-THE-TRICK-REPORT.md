@@ -393,3 +393,89 @@ Run these from the repository root. Each command emits one JSON line per seed. J
 pnpm exec tsx packages/cli/src/settling-cost.ts pairs 3
 pnpm exec tsx packages/cli/src/settling-cost.ts careers 4
 ```
+
+## Part four · A quicker start after a payoff
+
+**Keep today's rules.** A warmer start still leaves never settling ahead in **31 to 37 of 40** territories. The smallest average gap came with two extra points of heat exponent and the six-week cap. Never settling won 33 times and led by $43,588 over three years [$28,929 to $58,246]. With the cap alone it won 32 times and led by $45,138 [$29,844 to $60,433].
+
+A player would feel a winner's next rivalry catch on faster, but would still have a strong reason to leave the old rivalry running.
+
+- **What the bonus buys.** With the cap already in place, adding two points changed the booker's profit by +$1,551 [−$7,514 to +$10,615]. The smallest lift plus the cap gave never settling its fewest wins, 31, still with a $44,012 advantage. Removing the one pair that closed in the two-point capped comparison leaves 33 wins in 39 and a $44,728 advantage.
+- **Why it rarely helps the office.** At two points with the cap the booker started 23.8 feuds per year, only 6.9 by declaration. Just 3.7 got the benefit, against 23.6 for the frequent player. An on-time payoff policy won 18 times and trailed the booker by $2,501 [−$11,589 to +$6,587].
+- **No new winning trick in this test.** The frequent player won at most 17 of 40, or 42.5%, below the 60% limit. The biggest uncapped lift still raised that count from four to 17. It also brought the booker $41,758 more gate [$11,228 to $72,287], but only $5,099 more profit [−$6,981 to +$17,178]. The same pair headlined consecutive visits to a town 61.7% of the time, up from 58.5%.
+
+### Three years against the booker
+
+Each gap is the player's profit less the booker's in the same territory. The zero lift without the cap is today's game. The zero lift with the cap repeats Part three's six-week rule on the new sample.
+
+| Cap | Lift | Never W / T | Never gap $ | On time W / T | On time gap $ | Frequent W / T | Frequent gap $ |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| No | 0 | 38 / 0 | 67,494 [54,850, 80,138] | 23 / 0 | 743 [−8,367, 9,853] | 4 / 0 | −43,454 [−56,891, −30,017] |
+| No | 0.5 | 36 / 0 | 71,030 [56,315, 85,746] | 18 / 0 | −3,216 [−12,564, 6,131] | 8 / 0 | −34,976 [−46,084, −23,869] |
+| No | 2 | 36 / 0 | 65,360 [49,937, 80,784] | 17 / 0 | −6,640 [−17,746, 4,465] | 12 / 0 | −23,104 [−39,081, −7,128] |
+| No | 4 | 37 / 0 | 62,396 [47,096, 77,695] | 15 / 0 | −8,791 [−19,675, 2,092] | 17 / 0 | −11,349 [−23,792, 1,094] |
+| Yes | 0 | 32 / 0 | 45,138 [29,844, 60,433] | 21 / 0 | 2,077 [−4,522, 8,675] | 6 / 0 | −39,376 [−52,968, −25,783] |
+| Yes | 0.5 | 31 / 0 | 44,012 [28,661, 59,363] | 14 / 0 | −9,427 [−18,934, 81] | 9 / 0 | −35,079 [−49,114, −21,044] |
+| Yes | 2 | 33 / 0 | 43,588 [28,929, 58,246] | 18 / 0 | −2,501 [−11,589, 6,587] | 9 / 0 | −23,771 [−38,956, −8,585] |
+| Yes | 4 | 34 / 0 | 45,521 [30,625, 60,417] | 20 / 0 | −636 [−10,894, 9,621] | 14 / 0 | −8,656 [−24,000, 6,689] |
+
+### Crowds, matches and the pace of new feuds
+
+For Never, the zero-lift row applies to every size with the same cap. A player who never settles earns no lift.
+
+| Cap | Lift | Strategy | Profit $ | Gate $ | Stars | Starts / year | Payoffs / year | Lifts / year | Repeat tops | Folds |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| No | 0 | Booker | 102,872 | 2,115,329 | 2.158 | 24.2 | 20.9 | 0.0 | 58.5% | 1 |
+| No | 0 | Never | 170,366 | 2,352,475 | 2.307 | 4.5 | 0.0 | 0.0 | 37.8% | 1 |
+| No | 0 | On time | 103,615 | 2,105,887 | 2.153 | 24.8 | 21.9 | 0.0 | 59.0% | 1 |
+| No | 0 | Frequent | 59,418 | 1,942,028 | 2.121 | 37.4 | 30.6 | 0.0 | 51.6% | 2 |
+| No | 0.5 | Booker | 99,336 | 2,105,693 | 2.148 | 24.0 | 20.9 | 3.8 | 59.1% | 1 |
+| No | 0.5 | On time | 96,119 | 2,118,739 | 2.165 | 24.8 | 21.7 | 4.2 | 59.3% | 1 |
+| No | 0.5 | Frequent | 64,359 | 1,978,012 | 2.105 | 37.6 | 30.5 | 22.7 | 53.3% | 2 |
+| No | 2 | Booker | 105,006 | 2,120,613 | 2.151 | 24.0 | 20.9 | 4.0 | 60.1% | 1 |
+| No | 2 | On time | 98,366 | 2,126,879 | 2.157 | 24.5 | 21.6 | 4.1 | 60.9% | 1 |
+| No | 2 | Frequent | 81,901 | 2,079,830 | 2.107 | 38.9 | 32.2 | 23.9 | 56.3% | 0 |
+| No | 4 | Booker | 107,971 | 2,157,087 | 2.163 | 23.9 | 20.8 | 3.8 | 61.7% | 1 |
+| No | 4 | On time | 99,179 | 2,173,761 | 2.164 | 25.1 | 22.3 | 3.9 | 62.5% | 1 |
+| No | 4 | Frequent | 96,622 | 2,148,869 | 2.119 | 39.6 | 32.8 | 24.3 | 56.7% | 0 |
+| Yes | 0 | Booker | 101,198 | 2,124,914 | 2.174 | 24.0 | 20.9 | 0.0 | 58.4% | 1 |
+| Yes | 0 | Never | 146,337 | 2,269,742 | 2.284 | 5.6 | 0.0 | 0.0 | 36.4% | 1 |
+| Yes | 0 | On time | 103,275 | 2,092,564 | 2.151 | 24.8 | 21.9 | 0.0 | 59.1% | 2 |
+| Yes | 0 | Frequent | 61,823 | 1,966,324 | 2.116 | 37.5 | 30.8 | 0.0 | 50.8% | 1 |
+| Yes | 0.5 | Booker | 102,325 | 2,136,067 | 2.173 | 24.0 | 20.9 | 3.8 | 59.6% | 1 |
+| Yes | 0.5 | On time | 92,898 | 2,103,613 | 2.160 | 24.6 | 21.8 | 4.2 | 59.7% | 1 |
+| Yes | 0.5 | Frequent | 67,246 | 1,987,497 | 2.117 | 37.5 | 30.9 | 22.9 | 54.1% | 1 |
+| Yes | 2 | Booker | 102,749 | 2,111,743 | 2.140 | 23.8 | 20.6 | 3.7 | 59.9% | 1 |
+| Yes | 2 | On time | 100,248 | 2,124,532 | 2.164 | 24.5 | 21.7 | 4.1 | 60.0% | 1 |
+| Yes | 2 | Frequent | 78,978 | 2,070,524 | 2.110 | 38.5 | 31.7 | 23.6 | 55.8% | 0 |
+| Yes | 4 | Booker | 100,816 | 2,151,309 | 2.161 | 23.8 | 20.6 | 3.6 | 61.6% | 1 |
+| Yes | 4 | On time | 100,179 | 2,138,087 | 2.166 | 24.8 | 21.9 | 3.9 | 61.7% | 1 |
+| Yes | 4 | Frequent | 92,160 | 2,145,211 | 2.125 | 39.5 | 32.8 | 24.5 | 56.2% | 0 |
+
+### The rule and the four players
+
+Only the winner of a marked payoff booked clean, won clean by the planned winner and recorded as ending the feud earns a chance. It lasts for the six weeks after the payoff. At the first weekly close of that winner's next newly declared feud, add the lift to the new pair's heat exponent, up to the usual ceiling of eight. The opening match has already happened. A naturally grown feud gets nothing. Declaring the old pairing spends the chance for no gain. A later win replaces an unused chance. Two winners meeting each other spend both chances and get one lift between them.
+
+The optional cap is the one from Part three. After six completed weeks the pair can lose heat but cannot add to it while that feud continues. There is no change to pay, fame or ticket prices in the rule.
+
+- **Booker** follows the ordinary office.
+- **Never** keeps Part three's refusal to settle. With no payoff the bonus can do nothing, so each cap setting uses its one holdout result at every size.
+- **On time** keeps the proposed pairings and starts, then calls a clean payoff on every eligible big-show meeting, even when the booker would wait.
+- **Frequent** makes the same clean calls, asks the booker for three active programs, saves none for December and declares extra free, eligible pairs already on the loop. It uses the regular card checks and must build the feud. Refusals, substitutions and broken finishes still count.
+
+### How to read the comparisons
+
+The pilot used four territories, 41101–41104, at lifts of 0.5, 1, 2 and 4. Without the cap, never settling won all four at 0.5, 1 and 4 and three at 2. I kept the smallest, the only size that changed that count, and the largest to test the risk of repeated settlements. With the cap each nonzero size gave never settling three wins. These four territories do not enter the tables.
+
+I used 40 fresh seeds, 41001–41040, with Part three's balanced, mixed office draft and town tastes. Every policy starts from the identical territory and runs 156 weeks or to closure. A closed office adds no more receipts or profit. Profit is the change in cash. A win means strictly more profit than the booker in the same seed with the same bonus and cap. W / T gives wins and ties out of 40. Gaps are the mean profit difference in dollars, with the mean plus or minus two standard errors of the 40 paired differences in brackets. A frequent player winning 25 or more is over the 60% limit.
+
+Gate is mean total receipts in dollars. Stars are the mean of each territory's match ratings. Starts include declared and naturally grown feuds. Starts, completed payoffs and lifts are per 52 weeks played. Repeat tops counts nights when the same pair headlined that town's previous show, in either order. The first visit has no comparison. Folds are out of 40. The Never row applies to every lift under its cap setting.
+
+### Repeating Part four
+
+The script is on the branch `queue/q101-quicker-start`. The last arguments are the lifts to test alongside zero. The harness runs both cap settings and prints one JSON line per seed, player, lift and cap. Join on seed within each rule.
+
+```sh
+pnpm exec tsx packages/cli/src/quicker-start.ts 41101 41104 0.5 1 2 4
+pnpm exec tsx packages/cli/src/quicker-start.ts 41001 41040 0.5 2 4
+```

@@ -30,9 +30,7 @@ Each lane works from the top.
 | [Q96 · When a pairing wears thin](Q96-when-a-pairing-wears-thin.md) | Build | `queue/q96-when-a-pairing-wears-thin` | 342 · I475 · 1450–1459 |
 | [Q97 · Compare two periods](Q97-compare-two-periods.md) | Build | `queue/q97-compare-two-periods` | 343 · I476 · 1460–1469 |
 | [Q98 · A wrestler's career record](Q98-career-record.md) | Build | `queue/q98-career-record` | 344 · I477 · 1470–1479 |
-| [Q99 · Room in the first year](Q99-first-year-room.md) | Test | `queue/q99-first-year-room` | None |
-| [Q100 · A feud ready by December](Q100-ready-by-december.md) | Test | `queue/q100-ready-by-december` | None |
-| [Q101 · A quicker start after a payoff](Q101-quicker-start.md) | Test | `queue/q101-quicker-start` | None |
+| [Q109 · Does the game agree with itself?](Q109-agree-with-itself.md) | Test | `queue/q109-agree-with-itself` | None |
 | [Q102 · Cheating in full view, and a photograph](Q102-cheats-and-a-photograph.md) | Art | `queue/q102-cheats-and-a-photograph` | None |
 | [Q103 · A slip, a telephone and a dark set](Q103-slip-phone-and-set.md) | Art | `queue/q103-slip-phone-and-set` | None |
 
@@ -54,7 +52,7 @@ Each lane works from the top.
 
 3. Claim it. In your own worktree, run `git switch --detach origin/main` (or the branch you're starting from) and `pnpm install --frozen-lockfile`. Stay on that detached HEAD, so two worktrees never fight over a branch. Add `docs/queue/reports/QN.md` with `State: working`, commit it and push with `git push origin HEAD:refs/heads/queue/...`. If a push is refused, fetch and return to step 2. Never force it.
 4. Do the work in the brief.
-5. Set `State: ready`, finish the report, push, and take the next job in the same run.
+5. Set `State: ready`, finish the report, push, and take the next job in the same run. GitHub's checks finish later than you do. At the start of each run, look at the checks on your lane's `ready` branches that aren't in `release-next` yet. A red one is yours to fix first.
 6. **A Build run with nothing free in its own lane takes the first free Art job.** It follows the same steps. If an Art run already has that job, try the next one. No other lane crosses over.
 7. With nothing free after that, end the run with one line.
 
@@ -117,7 +115,7 @@ Add saved data, page size or screenshots when the brief asks for them.
 
 ## For the release owner
 
-- Look at the queue about every four hours. Review `ready` branches, answer `blocked` ones by adding to the report on that branch and setting `State: go on`.
+- Look at the queue about every four hours. Review `ready` branches once GitHub's checks on them have finished, and send a red one back whatever its report says. Answer `blocked` ones by adding to the report on that branch and setting `State: go on`.
 - Reports, studies and backlog status merge to `main` after review. A version ships only after the owner's go-ahead.
 - Take a merged job out of the table, delete nothing, and add new briefs so that eight stay ready.
 - Send the owner one list a day: what's ready to ship, what needs an answer, and what's next.
