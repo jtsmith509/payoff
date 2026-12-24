@@ -507,7 +507,7 @@ People assume an AI-made game was made in a weekend and left. Payoff has had mor
 
 ### 168. Five places where two pages disagree (raised 2026-12-24, from Q109 and the Version 331 playtest)
 
-**Status:** queued as [Q115](queue/Q115-one-answer.md) (Version 355).
+**Status:** being built here as Version 355, from [Q115's brief](queue/Q115-one-answer.md), while the Codex queue is paused.
 
 [Q109](queue/reports/Q109.md) compared 6,663 pairs of readings of the same fact on Version 331 and found four disagreements. [The playtest of the same version](queue/reports/play-331.md) met one of them in another career and added another. A fifth turned up on 2026-12-24 while joining the new paper.
 
@@ -634,7 +634,7 @@ Today it has five controls: difficulty, what you feature, how you build the rost
 
 ### 179. Export or delete several saves at once (raised 2026-12-24)
 
-**Status:** the owner asked for it: "We need checkboxes for bulk export and deletion." Being built here as Version 370.
+**Status:** the owner asked for it: "We need checkboxes for bulk export and deletion." **Built for Version 370** on `build/save-list-370`; it ships after Version 367, with the owner's go-ahead.
 
 Load Game exports and deletes one save at a time, each from its own poster. The owner's list runs off the bottom of the screen, eight promotions and more, so clearing it takes a pick, a *Delete…* and a *Delete it* for every one.
 
@@ -710,7 +710,7 @@ Managers and valets as speakers stay in 75.
 
 ### 184. The halls' signs look stuck on (raised 2026-12-24)
 
-**Status:** ready to build here. The owner, on the Millbrook Armory's sheet: "The way the word "Armory" is pasted on looks cheap. And the problem is persistent across the other venues."
+**Status:** **built for Version 371** on `build/hall-signs-371`; it ships after Version 370, with the owner's go-ahead. The owner, on the Millbrook Armory's sheet: "The way the word "Armory" is pasted on looks cheap. And the problem is persistent across the other venues."
 
 All five halls have it. Each picture was painted with a blank sign, and the page sets the word on top in its own headline typeface: flat, dead level, one colour, with clean edges on a soft painting. The Armory's wall runs away at an angle and its letters don't. All five signs also share one typeface, so a stone lintel, a wartime hut and a farmers' hall look lettered by the same hand.
 
