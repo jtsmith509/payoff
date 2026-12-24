@@ -36090,8 +36090,8 @@ async function webkitOffice(browser) {
       `Back shuts what's open and stays in the game (${JSON.stringify({ out, errors: [run.errors, show.errors] })})`);
   }
 
-  // 1382. A held key presses once: leaning on Enter or Space at the week's call opens it and picks nothing. It used to go
-  // on through the winner to a disqualification (I468).
+  // 1382. A held key presses once: leaning on Enter or Space at the week's call opens it and picks nothing (it used to go
+  // on through the winner to a disqualification), and at Lock it locks, and doesn't run the week as it did (I468).
   {
     const out = {};
     for (const key of ['Enter', ' ']) {
@@ -36109,10 +36109,17 @@ async function webkitOffice(browser) {
       await P.waitForSelector('#week-call');
       await hold('#week-call', 1500);
       const picked = await P.evaluate(() => ({ open: !!document.querySelector('#step-winner'), picks: document.querySelectorAll('#step-winner [aria-pressed="true"], .finish-cards [aria-pressed="true"]').length }));
-      out[key === ' ' ? 'space' : key] = { ...picked, errors: errors.length };
+      for (const st of ['winner', 'finish']) {
+        await page.click(`#step-${st} .step-opt:not(.idea):has(.booker-call)`);
+        await P.waitForSelector(`#step-${st} .step-opt[aria-pressed="true"]`);
+      }
+      await P.waitForSelector('#call-lock:not([disabled])');
+      await hold('#call-lock', 2500);
+      const locked = await P.evaluate(() => !!document.querySelector('#approve-run'));
+      out[key === ' ' ? 'space' : key] = { ...picked, locked, weeks: (await saved(page)).reports.length, errors: errors.length };
       await ctx.close();
     }
-    check([out.Enter, out.space].every((o) => o.open && o.picks === 0 && !o.errors), `a held key opens the call and answers nothing (${JSON.stringify(out)})`);
+    check([out.Enter, out.space].every((o) => o.open && o.picks === 0 && o.locked && o.weeks === 0 && !o.errors), `a held key opens the call and answers nothing, and locks it without running the week (${JSON.stringify(out)})`);
   }
 
   // 1383. A dialog gives the focus back even when the page was redrawn under it: Save As, and the letter's First Champion (I468).
