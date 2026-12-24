@@ -32,12 +32,13 @@ The owner sent one on 2026-12-24 and chose it as **the sound for the whole set**
 | 3 | 2:27 | 89 beats a minute, B flat, an easy walk, very even. Sounds closest to tune 2. It stops for half a second near the end, then one last chord | 3 |
 | 4 | 2:28 | 86 beats a minute, C major, steady, with a quiet last 25 seconds. It has the speed and key of the waltz but it's in four, not three | 4, without the waltz |
 | 5 | 2:29 | 60 beats a minute with a slow swing, F major. The lead waits 24 seconds. It's the furthest from the others in sound, and it grows: the middle is about 6 dB louder than the opening | 12 |
+| 6 | 2:31 | 86 beats a minute, F major, the piano alone. By far the most different from the rest: hardly any bass and almost nothing above the middle, like an old record. It thins out for the last 45 seconds | 11 |
 
-Five tunes, eleven minutes of music. **The owner's free credits cover one more, so the first set is six,** which is enough to switch music on. The sixth should be the piano alone (11): all five so far are the whole band, between 60 and 89 beats a minute, and a tune without bass or drums is the biggest change in one try. The other prompts wait for more credits. None is in the repository. That waits for the license terms. All five are recorded hot enough to clip, tune 3 the most, so a WAV or a quieter export is worth having if the generator offers one.
+**Six tunes, a little under 14 minutes of music: the first set is complete.** With a minute of quiet after each, about 20 minutes pass before a repeat. That's enough to switch music on. The owner will buy credits for more if six aren't enough. The three that would sound least like these are 7 (guitar, no drums), 10 (the organ) and 6 (a light swing with a low clarinet). None is in the repository. That waits for the license terms. All six are recorded hot enough to clip, tune 3 the most, so a WAV or a quieter export is worth having if the generator offers one.
 
 ## License
 
-All five tunes were made with **Google's Lyria 3 Pro through [MegaScenes](https://megascenes.com/legal/terms)**, on free credits (the owner, 2026-12-24). This comes from the published pages that day, read through search because this project's network can't open them. It isn't legal advice.
+All six tunes were made with **Google's Lyria 3 Pro through [MegaScenes](https://megascenes.com/legal/terms)**, on free credits (the owner, 2026-12-24). This comes from the published pages that day, read through search because this project's network can't open them. It isn't legal advice.
 
 | Whose rules | What they say |
 |---|---|

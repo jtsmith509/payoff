@@ -120,7 +120,7 @@ The playtest (three campaigns at 360–430 px, Chromium and WebKit with touch) f
 
 **Status:** quick fixes shipped (I346); three bugs fixed (I347); the headliner is the owner's (I348); the rest waits for design with the owner, one question at a time. From the owner's review of two campaigns on Normal (Road to December 2/3, The First Champion 3/3; six big shows, every one with a match show), desktop, laptop and simulated phones. Overall 8.5; the match show is "the right direction"; the First Champion's crowning, from the booking to the photograph on the office wall, is the benchmark for every big moment.
 
-**Queued:** [The show's controls](queue/Q87-show-controls.md) (Q87).
+**Built for Version 333 and joined to the next release:** [the show's controls](queue/Q87-show-controls.md) (Q87).
 
 **Shipped (I346):** the picture up to 720px on the arena's dark; Next bout ends a bout on its closing picture; the result line holds 2.5 s; the show's buttons 44px; a landscape phone puts the picture beside the words; the stipulations wrap on a phone instead of clipping.
 
@@ -402,7 +402,7 @@ The belt had about 8 reigns in two years, close to a new champion every three mo
 
 ### 143. Music (raised 2026-12-23)
 
-**Status:** the owner wants "enough music so it's not noticeably repetitive" (2026-12-24, D240). [The brief](MUSIC-BRIEF.md) now plans twelve tunes by one small band, about 40 minutes before a repeat. Five arrived on 2026-12-24. The first is the sound for the whole set, and the free credits cover one more, so the first set is six. The player is queued as [Q114](queue/Q114-the-office-music.md) (Version 354). **With the owner:** the sixth, and the generator's license terms, which need one written yes from MegaScenes: they were made with Google's Lyria 3 Pro ([the brief](MUSIC-BRIEF.md)).
+**Status:** the owner wants "enough music so it's not noticeably repetitive" (2026-12-24, D240). [The brief](MUSIC-BRIEF.md) now plans twelve tunes by one small band, about 40 minutes before a repeat. The first six arrived on 2026-12-24, about 20 minutes before a repeat, which is enough to switch music on. More can follow. The player is queued as [Q114](queue/Q114-the-office-music.md) (Version 354). **With the owner:** the generator's license terms, which need one written yes from MegaScenes: they were made with Google's Lyria 3 Pro ([the brief](MUSIC-BRIEF.md)).
 
 **What the owner asked for:** "high quality but synthetic era appropriate music. I'm thinking just instrumentals, maybe slow jazz or big band, something that repeats simply so we're not having to make massive amounts of music."
 
