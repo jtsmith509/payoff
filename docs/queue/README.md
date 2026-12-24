@@ -12,10 +12,12 @@ Each lane works from the top.
 
 | Job | Lane | Branch | Version · decision · browser checks |
 |---|---|---|---|
-| [Q105 · Book the bout face to face](Q105-book-the-bout.md) | Build | `queue/q105-book-the-bout` | 346 · I479 · 1490–1499 |
-| [Q107 · Why it went that way](Q107-why-it-went-that-way.md) | Build | `queue/q107-why-it-went-that-way` | 348 · I481 · 1510–1519 |
-| [Q106 · A finished card worth looking at](Q106-the-finished-card.md) · follows Q105 | Build | `queue/q106-the-finished-card` | 347 · I480 · 1500–1509 |
-| [Q108 · The paper in pictures](Q108-the-paper-in-pictures.md) · follows Q105 and Q107 | Build | `queue/q108-the-paper-in-pictures` | 349 · I482 · 1520–1529 |
+| [Q108 · The paper in pictures](Q108-the-paper-in-pictures.md) | Build | `queue/q108-the-paper-in-pictures` | 349 · I482 · 1520–1529 |
+| [Q110 · Repair the phone](Q110-repair-the-phone.md) | Build | `queue/q110-repair-the-phone` | 350 · I483 · 1530–1539 |
+| [Q111 · Drawing Power](Q111-drawing-power.md) · follows Q108 and Q110 | Build | `queue/q111-drawing-power` | 351 · I484 · 1540–1549 |
+| [Q112 · The opener can steal the show](Q112-the-opener-can-steal-it.md) | Build | `queue/q112-the-opener-can-steal-it` | 352 · I485 · 1550–1559 |
+| [Q113 · A stub from Millbrook](Q113-a-stub-from-millbrook.md) | Build | `queue/q113-a-stub-from-millbrook` | 353 · I486 · 1560–1569 |
+| [Q114 · The office music](Q114-the-office-music.md) | Build | `queue/q114-the-office-music` | 354 · I487 · 1570–1579 |
 | [Q87 · The show's controls](Q87-show-controls.md) | Build | `queue/q87-show-controls` | 333 · I466 · 1360–1369 |
 | [Q88 · The booker and the paper remember](Q88-booker-remembers.md) | Build | `queue/q88-booker-remembers` | 334 · I467 · 1370–1379 |
 | [Q89 · Theme, Back and safe keys](Q89-theme-back-and-keys.md) | Build | `queue/q89-theme-back-and-keys` | 335 · I468 · 1380–1389 |

@@ -109,6 +109,8 @@ export type BigAct = 'first' | 'call' | 'book-all' | 'pairing' | 'continue' | 'c
 
 /** What main.ts builds for Home: today's elements, hosted as they are, and the pictures. */
 export interface HomeNodes {
+  /** The whole bill once the last bout is set. */
+  finished?: Node | null;
   /** The week turn (the road or the program's page), folded to one line on a phone (`foldLine`). */
   turn: Node | null;
   /** The strips above the big panel: the takeover, Play ahead's recap (B6), the guide's review and coach, the commit line. */
@@ -179,6 +181,17 @@ function BigActions({ state, phone, nodes, canChange, decision, onBig }: { state
 
 /** The big panel (spec §2): the night over the arena, the face-off, the chips, the state's line and its buttons. */
 function BigPanel({ model, nodes, phone, canChange, decision, onBig }: { model: HubModel['big']; nodes: HomeNodes; phone: boolean; canChange: boolean; decision: Call | null; onBig: (a: BigAct) => void }) {
+  if (nodes.finished) return (
+    <section class={`big-panel big-${model.state} finished-panel`} aria-labelledby="big-night">
+      <div class="big-foot">
+        {model.line ? <p class="big-line" id="big-line">{model.line}</p> : null}
+        <div class="big-acts"><BigActions state={model.state} phone={phone} nodes={nodes} canChange={canChange} decision={decision} onBig={onBig} /></div>
+      </div>
+      {nodes.planAsk ? <div class="big-plan"><Legacy nodes={[nodes.planAsk]} /></div> : null}
+      <Legacy nodes={[nodes.finished]} />
+      {nodes.receipt ? <div class="big-receipt"><Legacy nodes={[nodes.receipt]} /></div> : null}
+    </section>
+  );
   const [a, b] = model.pair ?? [null, null];
   const road = typeof nodes.art === 'string' ? null : nodes.art;
   return (
