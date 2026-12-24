@@ -586,13 +586,9 @@ The owner, on the screen that sets a bout's winner, stipulation and finish: "Thi
 
 ### 159. A finished card worth looking at (raised 2026-12-24)
 
-**Status:** approved by the owner on 2026-12-24 and queued as [Q106](queue/Q106-the-finished-card.md), after Q105. The sketch is [page 2 of A week in pictures](../design/week-in-pictures/week-in-pictures.html) ([still](../design/week-in-pictures/finished-card.webp)). See [the design](superpowers/specs/2026-12-24-week-in-pictures-design.md).
+**Status:** Built for Version 347 in Q106 (I480). Home shows the main event, the stakes, the rest of the bill, each stop on the trip and the microphone spots. On a big Saturday the road card is one press away.
 
-The owner, on Home with the whole card set and not yet run: "This page also needs a UI/UX upgrade. We just selected a whole card, and we just show two photos and a bit of info. We need to get people excited about the card, about the circuit, about the matchups, about the impact the matches will have on the feuds and the wrestlers, etc."
-
-- Today the page shows one road painting with the main event's two faces, the ticket price, the top star and the date of the next big show. The other five matches, the towns ahead and what each match could change aren't there.
-- **The sketch:** the main event drawn in the ring, with what's riding on it: whose Star Power moves, how hot the feud gets and what happens to the story. Then the other five matches as photo pairs, the four towns with what each one likes and whether this card gives it to them, the microphone spots, and the weeks left to the next big show.
-- Keep *Approve & Run* as the page's one main button, and keep *Change the card*, *Undo*, the booker's report and the week's notices. Every figure comes from forecasts the game already makes. A town shows an expected crowd only after its first show, and Champion hides the figures and the tastes.
+**Open:** None on the finished card. The paper follows in Q108.
 
 ### 160. The dropped feud and the silent call (raised 2026-12-24, from the Version 306 playtest)
 

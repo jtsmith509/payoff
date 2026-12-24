@@ -6513,6 +6513,13 @@ A station review with no counting shows is an early look. In the deciding week t
 - The main event opens on its question. A step taller than the screen now shows from its heading down (`showStep` in `main.ts`). It used to be centred, which hid *Who wins?* under the panel's title on a phone. Browser 1492 checks both routes at 393×659.
 - *Checks.* `ring-still.test.ts` covers the five views, swapped wrestlers, missing heads and reuse across careers. Browser 1490 checks both routes, switching winners and a draw. Browser 1491 books by keyboard at 320 px with images blocked, including an invalid length and a correction. Migrated 29, 66, 70, 71, 76, 92, 155, 177, 178, 187, 241, 287, 290 and 321 for the new order, labels, positions, screen widths and draw. The [report](queue/reports/Q105.md) includes the picture comparisons.
 
+**I480 (2026-12-24). A finished card worth looking at (Version 347, Q106, backlog 159).** Home shows the bill once the last match is set. The rules, saves and week's action stay the same.
+
+- The main event uses the booking desk's lockup. Other matches run from the semi-main to the opener. Both faces stay bright on a draw. A match opens its row, a town its booking sheet. Saturday comes first when there are two cards. Switching to the road changes only the view.
+- Up to three stakes, in order of title, payoff, pinned date, refusal warning, biggest heat rise, biggest Star Power move and next story beat. The same forecasts drive Home and the running order. Heat accounts for both cards and the pair's interview. The Star Power figure belongs to the winner.
+- The road gets a separate crowd for each stop with an estimate. A new town says “Your first visit”. Only a known taste gets a reading of the card. Champion keeps the faces, halls, finishes, prices, dates and appointments without forecasts or tastes. The Classic keeps its burgundy and gold.
+- *Checks.* Browser 1500 compares the bill to the chosen finish and the running order on all three levels, checks the narrow phone and opens the opener. Browser 1501 switches between Saturday and the road, visits a hall and opens the main event. Browser 1502 follows a refusal warning through the receipt. Browser 1503 checks the Classic’s sellout and switch. See the [pictures and checks](queue/reports/Q106.md).
+
 **I483 (2026-12-24). Repair the phone (Version 350, Q110, backlog 162).** Page only. No change to bookings, saves or the words in the bars.
 
 - The Card editor lays out its own fields at every panel width. Winner takes the first line in a narrow panel. The bell and count sit above the tab's name. More measures the space between both bars and scrolls inside it.
