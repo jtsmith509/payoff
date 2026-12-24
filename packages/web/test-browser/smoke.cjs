@@ -35005,6 +35005,7 @@ async function webkitOffice(browser) {
   {
     const { ctx, page, errors } = await fresh(browser);
     await newRun(page, 7);
+    await page.waitForSelector('#headliner-list > li');
     const rows = await page.$$eval('#headliner-list > li', (xs) => xs.map((x) => x.textContent.replace(/\s+/g, ' ')));
     const starts = rows.filter((r) => /A new pairing · best start/.test(r));
     check(starts.length > 0 && starts.every((r) => !/Stale by December/.test(r)), `every new pairing on the shortlist has a start worth taking (${rows.map((r) => r.slice(0, 200)).join(' | ')})`);
