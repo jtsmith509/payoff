@@ -4,7 +4,7 @@ import { HOME_PROMOTION, isMaskedRingName, PREMISE_TITLE, type Weekday } from '@
 import { h, type Child } from '../dom';
 import { stripLabel } from '../pictures';
 import { townIn, type WeekReport } from '../report';
-import { dateShort, fromIsoDay, nightLabel, yearName } from '../civil';
+import { dateShort, fromIsoDay, nightDate, nightLabel, yearName } from '../civil';
 import { type YearFacts } from '../year';
 import { titleOf } from '../title';
 import { bestMatches, biggestCrowds, newRecords, peakStars, premiseFeudNote, premiseFeuds, recordSeasons, seasonOfWeek } from '../records';
@@ -12,6 +12,7 @@ import { championPhotoSvg } from '../art';
 import { cashSummary, closedWeek, countLine, currentSection, groupChoices, JUMP_NAMES, LEDGER_PAGE, type LedgerRow as ListRow, ledgerRows, shortName as jumpName } from '../books-ledger';
 import { booksComparison, comparisonBlock } from '../then-now';
 import { board as page } from './board-page';
+import { afterBell, roadWeek, tourLine, whyChanged } from './circuit-report';
 
 /** Money (in cents) or counts in a few characters for a chart: $13.7k, 3.2k, 950. */
 const compact = (n0: number, money: boolean) => { const n = money ? n0 / 100 : n0; const a = Math.abs(n), sign = n < 0 ? '−' : ''; const v = a >= 1000 ? `${(a / 1000).toFixed(a >= 10000 ? 0 : 1)}k` : String(Math.round(a)); return `${sign}${money ? '$' : ''}${v}`; };
@@ -170,8 +171,11 @@ function townVisits(t: string): Array<{ r: WeekReport; n: WeekReport['nights'][n
   const memo = page.booksMemoNight;
   const visits = page.game!.reports.flatMap((r) => r.nights.filter((n) => n.town === t && n.capacity > 0 && (memo || n.kind === 'loop')).map((n) => ({ r, n }))).reverse();
   const start = memo ? Math.max(0, visits.findIndex((v) => v.n === memo)) : 0;
-  return visits.slice(start, start + 6);
+  // One more than the six shown, so the oldest has the show before it to be set against.
+  return visits.slice(start, start + 7);
 }
+/** The last show of the same kind before a visit: a road show is set beside a road show (I474). */
+const showBefore = (visits: readonly TownVisit[], v: TownVisit) => visits.slice(visits.indexOf(v) + 1).find((x) => (x.n.kind === 'loop') === (v.n.kind === 'loop'));
 const fullPct = (n: WeekReport['nights'][number]) => Math.round(Math.min(1, n.attendance / n.capacity) * 100);
 /** A visit against the office's forecast for it (none on Hard, or before forecasts were kept). */
 function townVerdict(r: WeekReport, t: string, n: WeekReport['nights'][number]): 'below' | 'as' | 'above' | null {
@@ -192,7 +196,7 @@ function circuitReturns(towns: readonly string[], picked: boolean): HTMLElement 
   const per = towns.map((t) => ({ t, visits: townVisits(t) })).filter((x) => x.visits.length);
   if (!per.length) return null;
   const forecasts = per.some((x) => x.visits.some((v) => townVerdict(v.r, x.t, v.n) !== null));
-  const latest = per.map((x) => ({ t: x.t, ...x.visits[0]! }));
+  const latest = per.map((x) => ({ t: x.t, ...x.visits[0]! })), week = latest[0]!.r;
   const memo = page.booksMemoNight;
   const said = memo
     ? `Bookkeeper’s memo · ${page.weekLabel(latest[0]!.r.week, false)} · ${memo.town} drew ${memo.attendance.toLocaleString('en-US')} of ${memo.capacity.toLocaleString('en-US')}.`
@@ -202,7 +206,21 @@ function circuitReturns(towns: readonly string[], picked: boolean): HTMLElement 
   const mains = latest.map((v) => mainOf(v.n));
   const shared = latest.length > 1 && mains.every((m) => m && m === mains[0]);
   const slug = (t: string) => t.replace(/[^A-Za-z0-9]+/g, '-');
-  const cells = (t: string, r: WeekReport, n: WeekReport['nights'][number]) => {
+  // Gate and net are printed to be added up, so all of a column is in whole dollars or none of it is.
+  const tour = !memo && latest.every((x) => x.r === week) && latest.length > 1 && latest.length === week.nights.filter((n) => n.kind === 'loop').length ? roadWeek(week) : null;
+  const money = sumDollars(...per.flatMap((x) => x.visits.flatMap(({ n }) => [n.gate, n.money?.net ?? 0])));
+  const signed = (c: number | null | undefined) => (c == null ? '—' : `${c < 0 ? '−' : '+'}${money(Math.abs(c))}`);
+  const people = (d: number | null) => (d === null ? '—' : d === 0 ? 'Same' : `${d > 0 ? '+' : '−'}${Math.abs(d).toLocaleString('en-US')}`);
+  const since = (v: TownVisit, visits: readonly TownVisit[]) => { const was = showBefore(visits, v); return was ? v.n.attendance - was.n.attendance : null; };
+  /** A row's figures: columns where there's room for them, otherwise one line under the house. */
+  const figures = (d: number | null, ticket: string, gate: number, net: number | null | undefined) => ({
+    phone: h('span', { class: 'ph-only note num figures' }, [d === null ? null : d === 0 ? 'Same house' : `${Math.abs(d).toLocaleString('en-US')} ${d > 0 ? 'more' : 'fewer'} paid`, ticket, `${money(gate)} gate`, net == null ? null : `${signed(net)} net`]
+      .filter(Boolean).map((x, i) => [i ? ' · ' : '', h('span', { class: x!.startsWith('−') ? 'bad' : '' }, x)])),
+    wide: [h('td', { class: 'r num fig' }, people(d)), h('td', { class: 'r num fig' }, ticket), h('td', { class: 'r num fig' }, money(gate)),
+      h('td', { class: `r num fig${net != null && net < 0 ? ' bad' : ''}` }, signed(net))],
+  });
+  const cells = (t: string, v0: TownVisit, visits: readonly TownVisit[]) => {
+    const { r, n } = v0, row = figures(since(v0, visits), price(page.visitPrice(r, n)), n.gate, n.money?.net);
     const f = forecasts && n.kind === 'loop' ? r.forecast?.towns?.[t] : undefined, v = townVerdict(r, t, n);
     const m = n.matches.find((x) => x.slot === 'main');
     // On a phone (Version 228) the ticket goes under the house strip and the forecast under the night; the main event, when
@@ -213,29 +231,43 @@ function circuitReturns(towns: readonly string[], picked: boolean): HTMLElement 
         forecasts ? h('span', { class: 'ph-only note fc-line' }, fc()) : null),
       // The house as a strip (spec §4): the actual fill, the office's range for it as the bracket where the level shows one.
       h('td', { class: 'house' }, page.fillStrip(n.capacity, n.attendance, f ? [f.low, f.floorOnly ? n.capacity : f.high] : null, stripLabel(n.attendance, n.capacity), r.week),
-        h('span', { class: 'ph-only note num' }, price(page.visitPrice(r, n)))),
-      h('td', { class: 'r num wide-only' }, price(page.visitPrice(r, n))),
+        row.phone), ...row.wide,
       forecasts ? h('td', { class: 'fc num wide-only' }, fc()) : null,
       shared ? null : h('td', { class: 'main wide-only' }, mainText(m)),
     ];
   };
   const mainText = (m: WeekReport['nights'][number]['matches'][number] | undefined) => m ? [`${m.a} vs ${m.b}`, m.critic !== null ? h('span', { class: 'note' }, ` · ${starText(q4(m.critic))}`) : null] : h('span', { class: 'note' }, '—');
   const mainRow = (n: WeekReport['nights'][number]) => shared ? [] : [h('tr', { class: 'ph-row' }, h('td', { colspan: '3', class: 'main' }, mainText(n.matches.find((x) => x.slot === 'main'))))];
-  const history = per.some((x) => x.visits.length > 1);
+  const history = per.some((x) => x.visits.length > 1), columns = 7 + (forecasts ? 1 : 0) + (shared ? 0 : 1);
+  /** An open town's answer: what sold its tickets against the show before, apart from what happened in the ring. Champion reads the figures alone. */
+  const why = (v: TownVisit, visits: readonly TownVisit[]) => {
+    if (page.blind() || v.n.kind !== 'loop') return [];
+    const was = showBefore(visits, v), { kind, lines } = whyChanged(v, was), d = since(v, visits);
+    return [h('tr', { class: 'why-row' }, h('td', { colspan: String(columns) }, h('div', { class: 'town-why', 'data-kind': kind },
+      h('p', {}, h('b', { class: 'label' }, 'At the box office:'), ' ', was && d ? h('b', {}, `${Math.abs(d).toLocaleString('en-US')} ${d > 0 ? 'more' : 'fewer'} than on ${dateShort(nightDate(was.r.week, was.n.day as Weekday))}. `) : null, lines.map((x, i) => [i ? ' ' : '', h('span', { class: 'why-line' }, x)])),
+      h('p', {}, h('b', { class: 'label' }, 'After the bell:'), ' ', afterBell(v.n, page.level())))))];
+  };
+  const roadTotal = (x: NonNullable<typeof tour>) => {
+    const moved = per.map(({ visits }) => since(visits[0]!, visits)), row = figures(moved.some((d) => d === null) ? null : moved.reduce((a, d) => a! + d!, 0), '', x.gate, x.net);
+    return h('tr', { class: 'road-total' }, h('td', { class: 'town' }, 'The road'), h('td', { class: 'when' }, `${x.nights} nights`),
+      h('td', { class: 'house' }, h('span', { class: 'num' }, `${x.paid.toLocaleString('en-US')} of ${x.seats.toLocaleString('en-US')}`), row.phone), ...row.wide, forecasts ? h('td', { class: 'wide-only' }) : null, shared ? null : h('td', { class: 'wide-only' }));
+  };
   const nights = ['', 'one', 'both', 'all three', 'all four', 'all five', 'all six'][latest.length] ?? `all ${latest.length}`;
   return ledgerSection('books-visits', 'Circuit returns', picked ? h('button', { class: 'link', id: 'books-visits-all', onclick: () => { page.booksTowns = null; page.booksMemoNight = undefined; openTowns.clear(); page.focusAfter = 'books-visits-title'; page.render(); } }, 'Show all the circuit') : null,
     h('p', { class: 'ledger-said', id: 'books-visits-said' }, said),
-    h('div', { class: 'scroll' }, h('table', { class: 'visits-table ledger-table' },
-      h('tr', {}, h('th', {}, 'Town'), h('th', {}, 'Night'), h('th', {}, 'House'), h('th', { class: 'r wide-only' }, 'Ticket'), forecasts ? h('th', { class: 'wide-only' }, 'Office forecast') : null, shared ? null : h('th', { class: 'wide-only' }, 'Main event')),
+    tour && !page.blind() ? ((x) => (x ? h('p', { id: 'books-tour' }, x) : null))(tourLine(week)) : null,
+    h('div', { class: 'scroll' }, h('table', { class: `visits-table ledger-table${forecasts && !shared ? ' busy' : ''}` },
+      h('tr', {}, h('th', {}, 'Town'), h('th', {}, 'Night'), h('th', {}, 'House'), ...['Since last', 'Ticket', 'Gate', 'Net'].map((x) => h('th', { class: 'r fig' }, x)), forecasts ? h('th', { class: 'wide-only' }, 'Office forecast') : null, shared ? null : h('th', { class: 'wide-only' }, 'Main event')),
       per.flatMap(({ t, visits }) => {
-        const open = openTowns.has(t), earlier = visits.length - 1;
+        const open = openTowns.has(t), shown = visits.slice(0, 6), earlier = shown.length - 1;
         const name = earlier ? h('button', { class: 'link town-toggle', id: `visits-town-${slug(t)}`, 'aria-expanded': String(open), onclick: () => { if (open) openTowns.delete(t); else openTowns.add(t); page.focusAfter = `visits-town-${slug(t)}`; page.render(); } },
           t, h('span', { class: 'note' }, ` ${open ? '▾' : '▸'}`, h('span', { class: 'earlier-n' }, ` ${earlier} earlier`))) : [t, h('div', { class: 'note' }, '1 visit on file. Compare after the next show here.')];
-        return [h('tr', { class: 'town-row' }, h('td', { class: 'town' }, name), ...cells(t, visits[0]!.r, visits[0]!.n)), ...mainRow(visits[0]!.n),
-          ...(open ? visits.slice(1).flatMap(({ r, n }) => [h('tr', { class: 'history' }, h('td', { class: 'town note' }, 'earlier'), ...cells(t, r, n)), ...mainRow(n)]) : [])];
-      }))),
+        return [h('tr', { class: 'town-row' }, h('td', { class: 'town' }, name), ...cells(t, visits[0]!, visits)), ...mainRow(visits[0]!.n),
+          ...(open && earlier ? [...why(visits[0]!, visits), ...shown.slice(1).flatMap((v) => [h('tr', { class: 'history' }, h('td', { class: 'town note' }, 'earlier'), ...cells(t, v, visits)), ...mainRow(v.n)])] : [])];
+      }), tour ? roadTotal(tour) : null)),
     h('p', { class: 'note' }, shared ? [h('span', { class: 'label' }, `Main event on ${nights} nights `), mains[0]!, '. '] : null,
-      `Open a night for its card${history ? '; a town with earlier visits opens its history' : ''}.`));
+      `Open a night for its card${history ? page.blind() ? '; a town with earlier visits opens its history' : '; open a town for what changed there, and its history' : ''}.`,
+      tour?.net == null ? null : ` The road’s nights came to ${signed(tour.net)}, and the whole week to ${signedDollars(week.cashAfter - week.cashBefore)} with everything else in it.`));
 }
 type TownVisit = { r: WeekReport; n: WeekReport['nights'][number] };
 /**
@@ -316,7 +348,7 @@ export function booksFile(): HTMLElement {
   const lineage = lineageTable();
   const sections = [
     // The towns the Books were opened for, or else last week's whole circuit (I208).
-    page.booksTowns?.length ? circuitReturns(page.booksTowns, true) : circuitReturns([...new Set(last.nights.filter((n) => n.kind === 'loop').map((n) => n.town))], false),
+    page.booksTowns?.length ? circuitReturns(page.booksTowns, !!page.booksMemoNight || last.nights.some((n) => n.kind === 'loop' && !page.booksTowns!.includes(n.town))) : circuitReturns([...new Set(last.nights.filter((n) => n.kind === 'loop').map((n) => n.town))], false),
     ledgerSection('books-money', 'Weekly accounts', null,
       comparisonBlock('books-then', 'Weekly accounts then and now', booksComparison(g.reports, g.scenario.startWeek)),
       weeks, weeksNote,

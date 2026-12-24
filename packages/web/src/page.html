@@ -1753,6 +1753,18 @@ dialog.talent-sheet.drawer::backdrop { background: rgba(0, 0, 0, .18); }
 .visits-table td.main { min-width: 11em; }
 .visits-table tr.history td { background: var(--sunken); font-size: 13.5px; }
 .visits-table .town { font-weight: 600; }
+/* The Circuit Report (I474): an open town's answer reads as a note pinned to its row, and the road adds up under the last town. */
+.visits-table tr.why-row td { padding: 10px 12px 12px; background: var(--sunken); white-space: normal; }
+.town-why { display: grid; gap: 6px; max-width: 68ch; padding-left: 12px; border-left: 3px solid var(--accent); font-size: 14.5px; line-height: 1.45; }
+.town-why p, #books-tour { margin: 0; }
+.visits-table tr.road-total td { border-top: 2px solid var(--ink); border-bottom: 0; font-weight: 700; }
+.visits-table td.bad, .visits-table .figures .bad { color: var(--bad); }
+/* Four columns of figures where the page has room for them; otherwise a line under the house, which takes the width the strip gives it. */
+.visits-table .figures { margin-top: 2px; contain: inline-size; }
+:root:not([data-text="largest"]) .visits-table .figures span { white-space: nowrap; }
+.visits-table.busy .fig { display: none; } .visits-table.busy .figures { display: block; }
+@media (max-width: 1140px) { .visits-table .fig { display: none; } .ledger .visits-table .figures { display: block; } }
+@media (min-width: 761px) { .visits-table .town-toggle { white-space: nowrap; } }
 #view-books button[aria-current="date"] { font-weight: 700; text-decoration: underline 2px; text-underline-offset: 3px; }
 /* Keep the Office forecast on the sheet. Where space runs short the count can sit below its house strip. */
 .visits-table .fill-strip { flex-wrap: wrap; }
@@ -1788,7 +1800,6 @@ dialog.talent-sheet.drawer::backdrop { background: rgba(0, 0, 0, .18); }
   .ledger tr.ph-row { display: table-row; }
   .occ-table td:nth-child(n+2) { white-space: normal; }
   .visits-table td.when { white-space: normal; }
-  .visits-table td.house .ph-only { margin-top: 2px; }
   .visits-table .fill-strip svg { width: 88px; height: auto; }
   #payroll-table th, #payroll-table td:not(.num) { white-space: normal; overflow-wrap: anywhere; }
   #payroll-table td.num { white-space: nowrap; }

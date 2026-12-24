@@ -49,6 +49,8 @@ interface Paper {
   show(n: NightLine): void;
   nightSaid(r: WeekReport, n: NightLine): string | null;
   visitPrice(r: WeekReport, n: NightLine): number;
+  /** To the Books' Circuit returns, open at every town of this week's road (I474); null once the week isn't the latest. */
+  compare: (() => void) | null;
   lastVisit(town: string, week: number): RoadVisit<WeekReport, NightLine> | null;
   visitLine(prev: RoadVisit<WeekReport, NightLine>): string;
   soldOutNight(n: NightLine): boolean;
@@ -241,6 +243,7 @@ export function illustratedPaper(r: WeekReport, p: Paper) {
     h('div', { class: 'fp-nights', id: 'fp-nights' },
       cards.length ? heading('The matches', 'The critic’s stars') : null, cards.map(({ group, rows }) => matches(r, p, group, rows)),
       cards.length ? heading('Around the circuit', 'Color shows how full each hall was') : null,
-      h('div', { class: 'ink-halls' }, r.nights.map(n => hall(r, n, p)))),
+      h('div', { class: 'ink-halls' }, r.nights.map(n => hall(r, n, p))),
+      p.compare && road.length > 1 ? h('p', { class: 'note' }, h('button', { class: 'link', id: 'fp-compare', onclick: p.compare }, 'Compare the towns in the Books')) : null),
     movers(r, p), p.extra);
 }

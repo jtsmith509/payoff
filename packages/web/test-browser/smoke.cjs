@@ -19397,7 +19397,7 @@ async function webkitOffice(browser) {
   // 294. Every Books ledger fits from 320 px (Version 228). On Road at the year's end (a town's history open, the
   // occupancy table open) and on Channel 6 at week 38 (Who draws where, the TV tables), from phones through tablets
   // every table under the Books fits its box and the page, and nothing in a cell runs out of it. At 390 px the Circuit
-  // returns put the ticket under the house strip, the forecast under the night, and (with no main event shared) the main
+  // returns put each night's figures under the house strip, the forecast under the night, and (with no main event shared) the main
   // event on a row of its own; at 1440 px they keep their columns, the payroll its three and the draws table its four.
   {
     const out = { road: {}, c6: {} };
@@ -19503,8 +19503,8 @@ async function webkitOffice(browser) {
     const fits = (f) => Object.values(f).every((x) => x.bad.length === 0 && x.page && x.n >= 3);
     const ok = fits(out.road.fit) && fits(out.c6.fit) && out.road.fit[320].names.includes('visits-table') && out.road.fit[320].names.includes('payroll-table')
       && out.c6.fit[320].names.includes('draws-table') && out.c6.fit[320].names.includes('tv-table') && out.road.history
-      && /^\$\d/.test(out.road.phone.tick) && out.road.phone.fc && out.road.phone.ph
-      && /^Town,Night,House,Ticket(,Office forecast)?(,Main event)?$/.test(out.road.wide.heads) && out.road.wide.phRows === 0 && out.road.wide.payroll === 3 && out.c6.draws === 4
+      && /(^| · )\$\d/.test(out.road.phone.tick) && out.road.phone.fc && out.road.phone.ph
+      && /^Town,Night,House(,Since last,Ticket,Gate,Net(,Office forecast)?|(,Office forecast)?,Main event|,Since last,Ticket,Gate,Net,Main event)$/.test(out.road.wide.heads) && out.road.wide.phRows === 0 && out.road.wide.payroll === 3 && out.c6.draws === 4
       && out.c6.ph.rows > 0 && (/,Main event$/.test(out.c6.wide.heads) ? out.c6.ph.ok : out.c6.ph.none) && out.c6.wide.phRows === 0
       && out.road.errors.length === 0 && out.c6.errors.length === 0;
     check(ok, `every Books ledger fits from 320 px, with forecasts in view and 44 px links on touch screens (${JSON.stringify(out)})`);
@@ -36513,8 +36513,69 @@ async function webkitOffice(browser) {
       told.push({ ...gone, story: await wordsAt(page, '#card-biography'), errors: errors.join('; ') });
       await ctx.close();
     }
-    check(told[0].table && told[1].table && !told[0].old && told[1].old && told.every((t) => !t.errors), `the page's lists are read and put away in both kinds of browser (${JSON.stringify(told.map(({ story, ...t }) => t))})`);
+    check(told[0].table && told[1].table && !told[0].old && told[1].old && told.every((t) => !t.errors), `the page's lists are read and put away in both kinds of browser (${JSON.stringify(told.map(({ table, old }) => ({ table, old })))})`);
     check(told[0].story.length > 80 && told[0].story === told[1].story, `and a wrestler's story is the same in both: "${told[0].story.slice(0, 90)}…"`);
+  }
+  // 1440. The Circuit Report (I474, backlog 117's Review 24): the paper opens the Books at every town of the week's road.
+  // The rows add up to the road's own line and to the saved nights, to the cent. An open town says what sold its tickets
+  // against its last road show, or that luck covers it, apart from what happened after the bell; what the town loves and
+  // hates is never among the reasons. It fits from 320 px. Champion keeps the figures and gets no reasons at all.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 3 });
+    await playAheadTo(page, 'Week 6 ', '#recap');
+    if (await page.$('#recap-close')) await page.click('#recap-close');
+    await playOfficeWeek(page);
+    if (await page.$('#see-results')) await page.click('#see-results');
+    await page.raw.waitForSelector('#fp-compare');
+    await page.raw.click('#fp-compare');
+    const read = () => page.evaluate(() => {
+      const cents = (t) => t === 'Same' ? 0 : Math.round(Number(t.replace('−', '-').replace(/[+$,]/g, '')) * 100);
+      const cell = (r, i) => cents([...r.querySelectorAll('.fig')][i]?.textContent ?? '0');
+      const rows = [...document.querySelectorAll('.visits-table tr.town-row')], road = document.querySelector('.visits-table tr.road-total');
+      const sum = (i) => rows.reduce((a, r) => a + cell(r, i), 0);
+      return { towns: rows.map((r) => r.querySelector('.town').textContent.split(' ▸')[0]), focus: document.activeElement?.id, all: !!document.querySelector('#books-visits-all'),
+        gate: [sum(2), road ? cell(road, 2) : null], net: [sum(3), road ? cell(road, 3) : null], since: [sum(0) / 100, road ? cell(road, 0) / 100 : null],
+        tour: document.querySelector('#books-tour')?.textContent ?? '', note: document.querySelector('#books-visits > p.note:last-child')?.textContent ?? '', why: document.querySelectorAll('.why-row').length };
+    });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const paper = await read();
+    const save = await saved(page), last = save.reports.at(-1), road = last.nights.filter((n) => n.kind === 'loop');
+    const books = { gate: road.reduce((a, n) => a + n.gate, 0), net: road.reduce((a, n) => a + n.money.net, 0), towns: road.map((n) => n.town) };
+    // Millbrook, set by hand: 1,500 with the feuds selling 500, against 1,000 with none. Fairview: ten fewer than last time.
+    const before = save.reports.at(-2), night = (r, town) => r.nights.findIndex((n) => n.town === town);
+    const set = (r, town, people, house) => { const i = night(r, town), n = r.nights[i]; n.gate = Math.round(n.gate / n.attendance) * people; n.attendance = people; n.taste = { love: 1, hate: 0 }; r.forecast.causes.nights[i][0] = house; if (r.forecast.causes.by) r.forecast.causes.by[i] = {}; };
+    set(last, 'Millbrook', 1500, { heat: 500 }); set(before, 'Millbrook', 1000, {});
+    set(last, 'Fairview', 990, {}); set(before, 'Fairview', 1000, {});
+    const open = async (level) => {
+      const g = JSON.parse(JSON.stringify(save)); if (level) g.difficulty = level;
+      await promotionRun(page, g);
+      await page.click('#tab-books'); await page.waitForSelector('#books-visits');
+      const at = await read();
+      for (const id of ['#visits-town-Millbrook', '#visits-town-Fairview']) await page.click(id);
+      return { at, why: await page.evaluate(() => [...document.querySelectorAll('.town-why')].map((x) => ({ kind: x.dataset.kind, text: x.textContent }))), earlier: await page.evaluate(() => document.querySelectorAll('tr.history').length) };
+    };
+    const veteran = await open(), fits = {};
+    for (const [w, text] of [[320, 'standard'], [320, 'largest'], [390, 'standard'], [768, 'standard'], [1024, 'standard'], [1141, 'standard'], [1280, 'standard']]) {
+      await page.setViewportSize({ width: w, height: 800 });
+      fits[`${w} ${text}`] = await page.evaluate(async (t) => { document.documentElement.dataset.text = t; await new Promise((r) => window.requestAnimationFrame(() => window.requestAnimationFrame(r)));
+        const box = document.querySelector('#books-visits .scroll'), net = [...document.querySelectorAll('.visits-table tr.town-row')].every((r) => [...r.querySelectorAll('.figures, .fig')].filter((x) => x.getClientRects().length && /[+−]\$/.test(x.textContent)).length === 1);
+        document.documentElement.dataset.text = 'standard'; return net && box.scrollWidth <= box.clientWidth + 1 && document.documentElement.scrollWidth <= window.innerWidth; }, text);
+    }
+    const champion = await open('hard');
+    await ctx.close();
+    check(paper.focus === 'books-visits-title' && !paper.all && books.towns.length > 3 && JSON.stringify(paper.towns) === JSON.stringify(books.towns)
+      && paper.gate[0] === books.gate && paper.gate[1] === books.gate && paper.net[0] === books.net && paper.net[1] === books.net && paper.since[0] === paper.since[1]
+      && /The road’s nights came to [+−]\$[\d,.]+, and the whole week to [+−]\$[\d,]+ with everything else in it\.$/.test(paper.note),
+      `1440. The paper's link opens the week's road in the Books, where five rows add up to the road, and the road to the saved nights ${JSON.stringify({ paper, books })}`);
+    const [milly, fair] = veteran.why;
+    check(veteran.why.length === 2 && milly.kind === 'reasons' && /^At the box office: 500 more than on [A-Z][a-z.]+ \d+\. The feuds on the bill sold 500 tickets here; last time they made no difference to speak of\.After the bell: .+ was the best of the night, [\d.]+★\./.test(milly.text)
+      && fair.kind === 'even' && /10 fewer than on [A-Z][a-z.]+ \d+\. Nothing in it\. A house moves that much by itself\./.test(fair.text)
+      && /^The feuds on the bill sold [\d,]+ of the road’s [\d,]+ tickets/.test(veteran.at.tour) && !veteran.why.some((x) => /\blov|\bhate|taste/i.test(x.text)) && veteran.earlier > 4,
+      `1440. An open town says what sold the difference, or that there's nothing in it, and keeps the night itself apart ${JSON.stringify(veteran)}`);
+    check(Object.values(fits).every(Boolean), `1440. The report fits, with each night's money in sight once, from 320 px ${JSON.stringify(fits)}`);
+    check(champion.why.length === 0 && champion.at.tour === '' && champion.earlier > 4 && champion.at.gate[0] === champion.at.gate[1] && champion.at.net[1] !== null && !errors.length,
+      `1440. Champion gets the figures and no reasons ${JSON.stringify({ champion, errors })}`);
   }
 
   await browser.close();

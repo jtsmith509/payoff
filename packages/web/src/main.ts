@@ -15989,6 +15989,7 @@ function frontPage(r: WeekReport, past = false): HTMLElement {
     },
     action: (pick, id) => paperAction(r, pick, id, past),
     bout: (m, n, id, label) => boutLink(r.week, m.id!, id, label, n.day),
+    compare: past || r !== game!.reports.at(-1) ? null : () => openFile('books', r.nights.filter((n) => n.kind === 'loop').map((n) => n.town)),
     promos: groupPromoLines, newsLink, lastVisit, visitLine, visitPrice, nightSaid, soldOutNight,
     show: n => showNight(nightId(r, n.day, past ? 'past' : 'night')),
     extra: [recordLine(r), ringsideNotes(r, 'paper'),

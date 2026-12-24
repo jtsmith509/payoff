@@ -134,7 +134,7 @@ function heatLine(night: NightLine, heat: Map<string, number>, delta: number, pe
 }
 
 /** A price against the one before it, in tickets and money (I491). The old price is worked back from the night's books, which don't keep it. */
-function priceLine(night: NightLine, delta: number, gate: number): string {
+export function priceLine(night: NightLine, delta: number, gate: number): string {
   const now = Math.round(night.gate / night.attendance), was = Math.round((night.gate - gate) / (night.attendance - delta)), n = Math.abs(delta);
   const prices = Number.isFinite(now) && Number.isFinite(was) ? `At ${price(now)} instead of ${price(was)}` : 'At the new price';
   const money = gate ? `$${(Math.abs(gate) / 100).toLocaleString('en-US', { minimumFractionDigits: gate % 100 ? 2 : 0 })} ${gate > 0 ? 'more' : 'less'}` : 'the same money';

@@ -6604,11 +6604,27 @@ A station review with no counting shows is an early look. In the deciding week t
 - Watch again uses the same plan while the results are open. It gives focus back to its button, without running the week or handing over the results again. Motion off and leaving the page keep their existing behavior. Highlights stays open.
 - *Checks.* show-play and show-after cover a minute on pause, remaining time at 2×, the bells, navigation and a title change on the undercard. Browser checks 1360–1362 cover focus, keys, taps, screen sizes, the three choices, replay and the stored bytes. On a sideways phone with a two-row control bar the falls slip uses tighter line spacing. Check 772 covers a wrapped heading and result as well as the booker’s note.
 
+**I474 (2026-12-24). The Circuit Report (Version 341, backlog 117's Review 24).** Page only. The same card goes to five towns in a week and draws five different houses. The game saved the reasons and only the paper's top findings used them. The Books' *Circuit returns* now says why, and it only reports: no attendance, booking or money rule changed, and nothing new is saved.
+
+- **The road adds up.** Each town's row gains the change since its last road show, the gate and the night's net, and a last row adds up the week's road. Figures printed to be added are in whole dollars or all to the cent, as before (0.54.0). A line underneath sets the road's net beside the whole week's. It appears only when the rows are one week's whole road.
+- **What sold the tour is said once,** above the table: "The feuds on the bill sold 1,281 of the road's 4,398 tickets, Count Gunther von Brandenhoff vs Buster Barlow most of all."
+- **An open town gets its reasons,** at most three, strongest first. A saved figure is a house beside the same house without that reason, so what counts is how far its share moved. Feuds that sold more tickets only because more people came are no reason. A price is a reason only when it was set against that same road show's price, not a Saturday's in between. A broadcast that sold the town's show is one too, and a match shown free on television is named for what it cost the road.
+- **Luck gets no reason.** A house moves about an eighth by itself, as far as the office's own forecast reaches either way. Inside that: "Nothing in it. A house moves that much by itself." Past it with nothing on file, it says so, and says whether luck could cover it. Two nights each move by themselves, so luck covers a quarter between them. A part left over is mentioned only past that.
+- **A full hall hides its own answer.** Two sellouts say "Sold out again. A full hall can't show how many more wanted in."
+- **The night itself is kept apart.** *After the bell* gives the critic's best match and which way the town's interest went. Neither sold a ticket that night.
+- **A town's taste is never a reason,** at any level. A taste never moves a house directly, so nothing is hidden and nothing is missing from the list. Champion gets the figures and no reasons, as on the paper (I491).
+- **Popularity isn't a reason either.** Over 1,644 visits it never moved a house by even one part in a hundred between two shows.
+- **Two ways in:** the Books, and *Compare the towns in the Books* under the paper's halls.
+- **On a phone** the figures go on a line under the house. The same goes for any width where the columns don't fit.
+- **Proof:** twelve territories over 26 weeks, 1,476 nights. Every printed reason was recounted from the saved causes with no fault, and the gate and net of all 312 weeks match the engine's own settlement to the cent. The page grew by 7,140 bytes, against a limit of 14 KB.
+- **Checks:** 1440; 294 follows the new columns. Unit tests in `circuit-report.test.ts`.
+
 **I505 (2026-12-24). Room in the page (with Version 341, backlog 199).** Page only. The page may weigh 3 MiB, and after Version 339 it was 20,013 bytes short of it, with four more pages from backlog 117 to come.
 - **Four long lists travel squeezed:** the wrestlers' lives, the road's stories, the named cast's backgrounds and the constants' table. They are only words and figures, so the build lifts them out of the script, packs them as one block and leaves a stand-in that reads each back under the same name. The files, their tests and the engine's own tools don't change.
 - **Nothing can be lost on the way.** The build stops if a list holds anything that text can't carry. Adding another file is one line in `packages/web/art/page-tables.ts`.
 - **What it saves:** 66,956 bytes. The page goes from 3,125,715 to 3,058,759 bytes, 86,969 under the limit. Zipped for the trip it is 1,399 bytes smaller. The title comes up as fast as before: medians of 1,048 and 1,069 ms on a processor slowed six times, inside the runs' own spread of 500 ms.
 - **Checks:** 1740 (a browser that can't unpack the lists itself opens the game and tells the same story). Unit tests cover the lists coming back word for word and the build's refusal.
+
 **I472 (2026-12-24). Two more picture cards (Version 339, backlog 63).** Page only. The first pass (D194, I265) left two later issues in the plan.
 
 - **The Classic's card of two.** The big show that is the Lamplight Classic now prints one card with both main eventers, each in his own half of the picture, under the names on the bill. The back has the date, the hall, who won and how, and the belt if it was for one. The night's cards are "handed out on the way out", because this one knows the result.
