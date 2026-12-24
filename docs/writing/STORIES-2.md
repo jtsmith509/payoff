@@ -169,3 +169,271 @@ All [4,000] seats in [Port Quinlan] were sold on [Monday] for ["Honest" Gus Thor
 [Port Quinlan] has now seen [Dewey Cassidy] and [the Midnight Terror] in the main event [four] times, and [the Terror] has won all [four]. [4,000] people came on [Monday]. You'd think the town knew how this goes, but they keep coming to check.
 
 *Runs when the town has seen it four times or more, and the same man won every one.*
+
+## A full house, night after night
+
+**84. [Port Quinlan] makes it [fifteen]**  
+[Port Quinlan] has sold all [4,000] seats [fifteen] times running, for [five] different main events. Somebody ought to tell them they're allowed to have a favorite.
+
+*Runs when five, ten or fifteen sellouts running, in a town where the main event keeps changing.*
+
+**85. Full again in [Millbrook]**  
+[Millbrook] has sold all [2,500] seats [five] times running. The first card there this year drew [1,253]. I miss the elbow room.
+
+*Runs when five or more sellouts running, in a town that started with small houses.*
+
+## Free agents get scarce or plentiful
+
+**86. No shortage of wrestlers**  
+The [Lakeshore] office cut its roster this week, so there are more wrestlers than usual looking for work. If ours ever wanted one who can win without cheating, now's the time to ask.
+
+*Runs when another office is letting wrestlers go, so there are plenty looking for work.*
+
+**87. [Gulf Plains] is hiring**  
+The [Gulf Plains] office got a television program and is hiring, which leaves fewer wrestlers than usual to be had. If you're tired of the faces on our card, you've picked a poor week for it.
+
+*Runs when another office is hiring, so there are few wrestlers to be had.*
+
+## The biggest house yet, and not full
+
+**88. A record in [Lone Pine]**  
+[Lone Pine] drew [537] on [Friday], beating the [March] record of [456]. The hall holds [600]. It's the best night they've ever had there, and just close enough to a sellout to annoy everybody.
+
+*Runs when a town has its biggest house yet, and there are fewer than a hundred seats empty.*
+
+**89. New high in [Lone Pine]**  
+[Lone Pine] drew [246] on [Friday], beating its [January] record of [209]. The hall holds [600]. It's the biggest crowd they've ever had there, and the empty seats still won.
+
+*Runs when a town has its biggest house yet, and it is still less than half full.*
+
+**90. Another record in [Fairview]**  
+[Fairview] drew [1,366] on [Wednesday] to see [Captain Jim McCall] and [Mikhail Lebedev], the most yet. The old record was [1,024], and that was [McCall] and [Lebedev] too. Usually you have to change the bill to get a bigger crowd.
+
+*Runs when a town has its biggest house yet, for the same main event that set the old record.*
+
+## The house falls away
+
+**91. Once was enough for [Millbrook]**  
+[Millbrook] drew [2,500] the last time, and the best match got [three and a half] stars. On [Tuesday], [1,392] came back. That's what you get for putting on a good match.
+
+*Runs when the last house there was close to full, this one is about half that, and the last main event was a good one.*
+
+## Somebody comes back
+
+**92. Back after [twelve] weeks**  
+[The Black Phantom] is back. [Twelve] weeks ago he lost a match where the loser had to leave town. He left here with [twenty-one] losses, and only one of them came with a trip.
+
+*Runs when a man is back after losing a match where the loser leaves town, twelve weeks ago.*
+
+## Still on top, week after week
+
+**93. [Six] weeks and climbing**  
+[Ralph Cordell] and [Nick Wade] have had the main event for [six] weeks running. The first week sold [6,666] tickets on the road, and this week sold [8,669]. Everybody talks about wanting something new, right up until they buy a ticket.
+
+*Runs when the same two have had the main event for four weeks or more, and the crowds have grown.*
+
+**94. [Easton] stays ahead**  
+[Roy Easton] and [Mad Dog Pike] have had the main event for [four] weeks running. In [nineteen] matches, [Easton] has won [fourteen] and [Pike] has won [none]. You'd think the question had been answered by now.
+
+*Runs when the same two have had the main event for four weeks or more, and one man has won nearly all of them.*
+
+**95. [Crane] and [Steinach] again**  
+[Bill Crane] and [Rudolf von Steinach] have had the main event for [four] weeks running. After [twenty-five] matches, [Crane] is ahead [eleven] to [ten]. At this rate we'll know who's better about the time they retire.
+
+*Runs when the same two have had the main event for four weeks or more, and there is hardly anything between them.*
+
+## A wrestler is let go
+
+**96. [Calder] is let go**  
+[Ace Calder] was let go this week after [120] matches here. [Five] of them were the main event, and he won [none] of those. Around here, the top of the card isn't far from the door.
+
+*Runs when he had been in the main event here, and now he is let go.*
+
+## The same winner two weeks running
+
+**97. [Crane] sweeps [Lusk] again**  
+[Captain Floyd Crane] beat [Elmer Lusk] in every town last week and every town this week. He cheated in all [ten], and the referee missed all [ten]. He's only shown us the one way, and so far one has been plenty.
+
+*Runs when he beat the same man in every town two weeks running, and cheated every time.*
+
+## A draw in the main event
+
+**98. A [Saturday] draw in [Port Quinlan]**  
+All [4,000] seats in [Port Quinlan] were sold on [Saturday] for [Lee Hadley] and [Cannonball Cassidy], who went [twenty] minutes to a draw. Everybody came to find out who's better, and now they'll all have to come back.
+
+*Runs when a big Saturday ends in a draw, in front of a full house.*
+
+## A feud fizzles
+
+**99. [Baranov] and [the Spartan] part ways**  
+[Fyodor Baranov] and [the Spartan] had met [thirty-four] times since [January], with [nine] wins for [Baranov], [one] for [the Spartan] and [twenty-four] draws. This week the office stopped matching them, with no last match. Around here, a grudge doesn't end. It just wanders off.
+
+*Runs when the main event stops being these two, and nothing was settled.*
+
+**100. [Baker] and [Zane] stop at [fourteen]**  
+["Red" Harv Baker] and [Fred Zane] had met [fourteen] times since [January]. [Baker] won [five], [Zane] won [five], and [four] were draws. This week it stopped, with no last match. I always like it when they quit right before you find out who's better.
+
+*Runs when nothing was settled, and they had won the same number each or within one.*
+
+## A very long main event
+
+**101. [Thirty] minutes in [Fairview]**  
+[Pete Rourke] and [Lefty Calder] went [thirty] minutes on [Wednesday] in [Fairview], in front of [1,294]. Nobody won. I don't mind a long match, if somebody bothers to win it.
+
+*Runs when a main event goes thirty minutes or more and nobody wins.*
+
+**102. [Keller] wins a long one**  
+["Battling" Gil Keller] beat [Lefty Oakes] in [Port Quinlan] on [Saturday], in front of [3,970]. It took [thirty] minutes. Around here, once a match runs that long, I'm surprised anybody remembers how to finish it.
+
+*Runs when a main event goes thirty minutes or more and somebody wins.*
+
+**103. The long and the short of it**  
+[Sailor Dan Reilly] won the main event in [seventeen] minutes in [Fairview] on [Wednesday]. In [Lone Pine] on [Friday], against the same opponent, it took [thirty]. I don't know why one town gets the full version and the other gets the summary.
+
+*Runs when one town gets thirty minutes or more, and another gets under twenty from the same two.*
+
+## Somebody is hurt
+
+**104. [Farrell] wins in [Millbrook]**  
+["Rocky" Homer Farrell] beat [Otto von Dornbach] on [Tuesday] in [Millbrook], was hurt doing it, and missed the rest of the week. The record book puts down a win and leaves it at that.
+
+*Runs when he was hurt in a match he won, and missed the rest of the week.*
+
+**105. [Steiger] is hurt in [Cedar Falls]**  
+[Professor Steiger] was hurt in the main event on [Thursday] in [Cedar Falls] and missed the rest of the week. [Stan Hogan] got the win. Having to replace a main event is the one thing that makes the office move fast.
+
+*Runs when he was hurt in the main event.*
+
+**106. [Vance] is out for the week**  
+["Lefty" Barney Vance] was hurt on [Wednesday] in [Fairview] against [Max Marsh], before the main event, and missed the rest of the week. He'd wrestled here [137] times. The early matches don't get the big type, but you notice when a regular is missing.
+
+*Runs when he was hurt early on the card, and he had wrestled here thirty times or more.*
+
+## Many meetings, never a clean one
+
+**107. [Fifty] matches, still waiting**  
+[The Scarlet Terror] and [Barney Sutter] have met [fifty] times, and nobody has won one fair. Of the [twenty-one] wins, [eleven] came when one of them was thrown out. The surest way to win is to wait for the other one to get caught.
+
+*Runs when ten matches or more, none won fair, and most of the wins came when one man was thrown out.*
+
+**108. [Doyle] and [the Marauder] reach [forty]**  
+[Buster Doyle] and [the Black Marauder] have met [forty] times, with nobody winning fair. [Doyle] has cheated and won [five] times, and [the Marauder] has done it [fourteen]. At least neither one can act surprised when it happens.
+
+*Runs when ten matches or more, none won fair, and both men have stolen some.*
+
+**109. [Barlow] and [the Vulture] hit [twenty]**  
+[Art Barlow] and [the Vulture] have now met [twenty] times. [Barlow] has won [nine], [the Vulture] has won [ten], and nobody has won one fair. You'd think one of them might do it by accident.
+
+*Runs when twenty matches or more, and none won fair.*
+
+## A wrestler leaves
+
+**110. [The Centurion] moves on**  
+[The Centurion]'s contract ran out, and he's left the territory. In [229] matches here he won [95] and lost [70]. Some other territory can try beating him now, since ours didn't do it often enough.
+
+*Runs when his contract ran out and he left, having won more than he lost.*
+
+**111. [Fenton] leaves the territory**  
+[Sonny Fenton]'s contract ran out, and he's left the territory. He wrestled here [twenty-four] times and lost [twenty-four]. He kept showing up until the last day of it, which takes a certain kind of patience.
+
+*Runs when his contract ran out and he left, having lost more than he won.*
+
+## A new champion
+
+**140. The new belt**  
+[Max Kruger] is the first to hold the new belt. He beat [Pyotr Vorobyov] for it on [Saturday] in [Port Quinlan]. They cheer for him, so for one night nobody's mad. It's an odd way to start a championship.
+
+*Runs when the belt is brand new, and the first man to win it is one they cheer for.*
+
+**141. Who got the belt**  
+[The Crimson Executioner] beat ["Smilin'" Jack Abbott] on [Saturday] in [Port Quinlan] to become the first champion. They boo him. The belt is brand new, and they already want it off him.
+
+*Runs when the belt is brand new, and the first man to win it is one they boo.*
+
+**142. The belt changes hands**  
+[Sergei Vinogradov] cheated and beat [the Tempest] on [Saturday] in [Port Quinlan], and that makes him the champion. [The Tempest] had held the belt since [February]. Anywhere but a wrestling hall, taking something while nobody's looking has a shorter name.
+
+*Runs when the challenger cheats and takes the belt.*
+
+**143. Not the main event**  
+[The Midnight Condor] beat [the Iron Stranger] on [Saturday] in [Port Quinlan] to take the belt. It wasn't the main event. [The Phantom Terror] and [Bob Tully] had that, so whatever they were settling must have been bigger than the championship.
+
+*Runs when the belt changes hands, and it was not the main event.*
+
+**144. Back with the belt**  
+[Dan Dunbar] beat [Ed Colter] on [Saturday] in [Port Quinlan] to take the belt. It's the [second] time he's won it. Winning it again sounds grand until you remember he had to lose it in between.
+
+*Runs when he wins the belt for the second time or more.*
+
+## A champion loses the belt
+
+**145. [Radford] puts it up**  
+[Stan Slade] beat [Chet Radford] for the belt on [Saturday] in [Port Quinlan]. [Radford] had held it since [July], and this was the first time he put it up. Holding it is easy until you have to wrestle for it.
+
+*Runs when the champion loses the belt the first time he puts it up.*
+
+**146. A long run ends**  
+["Rawhide" Curt Becker] beat [Russ Harlan] on [Saturday] in [Port Quinlan] to take the belt. [Harlan] had held it [eighteen] weeks and kept it [three] times. After that long, I'd almost forgotten somebody else was allowed to have it.
+
+*Runs when the champion loses the belt after fifteen weeks or more.*
+
+**147. Done by the rules**  
+[Homer Dolan], the one they cheer for, beat [Captain Wes Burke] fair on [Saturday] in [Port Quinlan] to take the belt. I've been asking for a finish like that, and it still caught me off guard.
+
+*Runs when a champion they boo is beaten fair by one they cheer for.*
+
+**148. Back to [Reilly]**  
+[Cyclone Reilly] beat [Rudolf von Steinach] on [Saturday] in [Port Quinlan] to take back the belt he'd lost to him in [October]. They've done a lot of wrestling to end up where they started.
+
+*Runs when the champion loses the belt back to the same man he won it from.*
+
+**149. Lost at the [December Classic]**  
+[Baron Klaus von Rosenau] beat [Hal Quinn] for the belt on [Saturday] at the [December Classic], the biggest show of the year. [Quinn] had held it since [October]. If you're going to lose it, it might as well be in front of everybody.
+
+*Runs when the champion loses the belt at the December Classic.*
+
+## The champion keeps the belt
+
+**150. A win without the belt**  
+[Tornado Landry] was thrown out on [Saturday] in [Port Quinlan], giving [Duke Boyle] the win. [Landry] is the champion, so he keeps the belt anyway. It's a strange rule that lets you keep it by getting caught breaking the others.
+
+*Runs when the champion is thrown out, and keeps the belt because of it.*
+
+**151. Even after [forty-five] minutes**  
+["Bulldog" Tom Dunbar] and ["Crafty" Karl Lusk] went [forty-five] minutes to a draw on [Saturday] in [Port Quinlan]. That means [Dunbar] keeps the belt. Nobody won, which turns out to be plenty when you brought it with you.
+
+*Runs when nobody wins, so the champion keeps the belt.*
+
+**152. The belt stays put**  
+[Otto von Brandenhoff] cheated and beat [Bud Walsh] on [Saturday] in [Port Quinlan] to keep the belt. [Brandenhoff] has now kept it [twice]. You'd think a champion could do it while the referee was watching.
+
+*Runs when the champion cheats to keep the belt.*
+
+**153. A clean win for [Morozov]**  
+[Sergei Morozov], the champion they boo, beat [the Crimson Defender] fair on [Saturday] in [Port Quinlan] to keep the belt. It takes the fun out of booing him when he won't even cheat for you.
+
+*Runs when the champion keeps the belt fair, and it is one they boo.*
+
+**154. No change again**  
+[Merle Kowalski] beat [Bob Talbot] on [Saturday] in [Port Quinlan] to keep the belt. He won it in [March] and has now kept it [four] times. If he's trying to give it away, he isn't very good at it.
+
+*Runs when the champion has now kept the belt four times or more.*
+
+**155. Every seat taken**  
+[Mr. Mystery] beat [Norm Zane] on [Saturday] in [Port Quinlan] to keep the belt. All [4,000] seats were sold for it, and the match got [two] stars. Everybody came to see the belt, and at least they saw that.
+
+*Runs when a match for the belt gets two stars or less, in front of a full house.*
+
+## Nobody has the belt
+
+**156. [Harlan] is gone**  
+[Moose Harlan] has left after his contract ran out, and nobody holds the belt now. [Harlan] had held it since [June], [twenty-four] weeks in all. At least nobody can complain about the champion now.
+
+*Runs when the champion has gone, and nobody holds the belt.*
+
+## The same two, for the belt again
+
+**157. [Baranov] tries again**  
+["Flying" Fred Nolan] beat [Fyodor Baranov] on [Saturday] in [Port Quinlan] to keep the belt. [Baranov] has now tried [three] times to take it from him. If the answer hasn't changed by now, asking again probably won't help.
+
+*Runs when the same two have now fought for the belt three times or more, and the champion has kept it every time.*
