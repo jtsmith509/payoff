@@ -714,6 +714,44 @@ async function fresh(browser, init, opts = {}) {
   }
   return { ctx, page, errors };
 }
+// I487. A short test signal followed by silence, long enough to exercise a pause and fade.
+// The two paths have distinct names. No recordings or test hooks ship in the page.
+function musicSite(files) {
+  const html = fs.readFileSync(path.join(__dirname, '../dist/site/index.html'), 'utf8').replace(/<meta name="office-music"[^>]*>/, '');
+  return { html: html.replace('</head>', '<meta name="office-music" content="' + files + '"></head>') };
+}
+async function listenForMusic(page, missAt = 0) {
+  const requests = [];
+  const wav = Buffer.alloc(44 + 8000 * 2 * 17);
+  wav.write('RIFF'); wav.writeUInt32LE(wav.length - 8, 4); wav.write('WAVEfmt ', 8);
+  wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(8000, 24); wav.writeUInt32LE(16000, 28); wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34);
+  wav.write('data', 36); wav.writeUInt32LE(wav.length - 44, 40);
+  for (let i = 0; i < 400; i++) wav.writeInt16LE(Math.round(64 * Math.sin(i / 4)), 44 + 2 * i);
+  await page.route('**/music/**', r => {
+    requests.push(r.request().url().split('/').pop());
+    return r.fulfill(requests.length === missAt ? { status: 404, body: '' } : { contentType: 'audio/wav', body: wav });
+  });
+  await page.evaluate(() => {
+    const events = window.musicTrace = { starts: [], stops: [], fades: [] };
+    const p = AudioBufferSourceNode.prototype, start = p.start, stop = p.stop;
+    const ramp = AudioParam.prototype.linearRampToValueAtTime;
+    p.start = function (...args) {
+      if (Math.abs(this.buffer?.duration - 17) < .02) { events.starts.push(args[1] || 0); window.tone = this; window.lastStart = this.context.currentTime; }
+      return start.apply(this, args);
+    };
+    p.stop = function (...args) {
+      if (this === window.tone) events.stops.push((args[0] ?? this.context.currentTime) - this.context.currentTime);
+      return stop.apply(this, args);
+    };
+    AudioParam.prototype.linearRampToValueAtTime = function (value, end) {
+      if (window.tone && value === 0) events.fades.push(end - window.tone.context.currentTime);
+      return ramp.call(this, value, end);
+    };
+  });
+  return requests;
+}
+
 /**
  * The match show's checks (the match-show plan, Task 7). A new sandbox game played to its first big Saturday and run,
  * with the show on (`{ show: true }`): the main event a clean finish, so a vacant title is crowned and the night has
@@ -33646,6 +33684,134 @@ async function webkitOffice(browser) {
       await championPlay1(page);
     }
     await ctx.close();
+  }
+
+  // 1570. No library means no switch. An installed library starts off and leaves Sound alone.
+  {
+    const load = async files => {
+      deployment = musicSite(files);
+      try { return await fresh(browser); } finally { deployment = null; }
+    };
+    const empty = await load('');
+    await titleInfo(empty.page);
+    const hidden = !(await empty.page.$('#music-toggle'));
+    await empty.ctx.close();
+    const { ctx, page, errors } = await load('one.mp3 two.mp3');
+    const requests = await listenForMusic(page, 1);
+    await titleInfo(page);
+    const off = await page.getAttribute('#music-toggle', 'aria-checked') === 'false' && requests.length === 0;
+    const sound = await page.getAttribute('#sound-toggle', 'aria-checked');
+    await page.click('#music-toggle');
+    await page.waitForFunction(() => window.musicTrace.starts.length === 1, null, { timeout: 12000 });
+    await page.locator('#music-volume').press('ArrowRight');
+    const active = await page.evaluate(() => localStorage.getItem('payoff-music-volume') === '5' && window.tone.context.state === 'running');
+    const separate = sound === await page.getAttribute('#sound-toggle', 'aria-checked');
+    await page.click('#music-toggle');
+    const stopped = await page.evaluate(() => window.musicTrace.stops.length === 1 && localStorage.getItem('payoff-music') === 'off');
+    await ctx.close();
+    check(hidden && off && separate && active && stopped && requests.length === 2 && new Set(requests).size === 2 && !errors.length,
+      'Music starts off, skips a missing tune, changes volume and stops apart from Sound ' + JSON.stringify({ hidden, off, separate, active, stopped, requests, errors }));
+  }
+
+  // 1571. A saved choice still waits for a press. A hidden page returns to its place in the same track.
+  {
+    deployment = musicSite('one.mp3 two.mp3');
+    const { ctx, page, errors } = await fresh(browser, () => localStorage.setItem('payoff-music', 'on'));
+    deployment = null;
+    const requests = await listenForMusic(page);
+    const quiet = await page.evaluate(() => !localStorage.getItem('payoff-music-round'));
+    await titleInfo(page);
+    await page.waitForFunction(() => window.tone?.context.currentTime > window.lastStart + .1);
+    const hide = hidden => page.evaluate(value => {
+      Object.defineProperty(document, 'hidden', { configurable: true, value });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, hidden);
+    await hide(true);
+    const paused = await page.evaluate(() => window.musicTrace.stops.length === 1);
+    await hide(false);
+    await page.waitForFunction(() => window.musicTrace.starts.length === 2);
+    const trace = await page.evaluate(() => window.musicTrace);
+    await ctx.close();
+    check(quiet && paused && trace.starts[1] > 0 && requests.length === 1 && !errors.length,
+      'The first press starts the office and returning resumes the same tune ' + JSON.stringify({ quiet, paused, trace, requests, errors }));
+  }
+
+  // 1572. A real show fades the office down and its results start the next tune.
+  {
+    deployment = musicSite('one.mp3 two.mp3');
+    let requests;
+    const { ctx, page, errors } = await toShowRun(browser, { beforeFinish: async p => {
+      requests = await listenForMusic(p);
+      await p.evaluate(() => localStorage.setItem('payoff-music', 'on'));
+      await p.keyboard.press('Shift');
+      await p.waitForFunction(() => window.musicTrace.starts.length === 1);
+    } });
+    deployment = null;
+    await page.raw.waitForSelector('#ms-skip');
+    const fade = await page.evaluate(() => window.musicTrace);
+    await page.raw.click('#ms-skip');
+    await page.waitForFunction(() => window.musicTrace.starts.length === 2);
+    const results = !!(await page.raw.$('#results-screen'));
+    await ctx.close();
+    const two = t => Math.abs(t - 2) < .1;
+    check(fade.fades.some(two) && fade.stops.some(two) && fade.starts.length === 1 && results && new Set(requests).size === 2 && !errors.length,
+      'The show fades the office for two seconds and results bring up the next tune ' + JSON.stringify({ fade, requests, results, errors }));
+  }
+
+  // 1573. A broken prefetch must not spend the quiet minute. Only the following tune waits in memory.
+  {
+    deployment = musicSite('one.mp3 two.mp3 three.mp3');
+    const { ctx, page, errors } = await fresh(browser);
+    deployment = null;
+    const requests = await listenForMusic(page, 2);
+    await titleInfo(page);
+    await page.click('#music-toggle');
+    await page.waitForFunction(() => !!window.tone);
+    await page.evaluate(() => {
+      const later = window.setTimeout;
+      window.setTimeout = function (fn, wait, ...args) {
+        if (wait >= 44000 && wait <= 75000) window.waitForTune = wait;
+        return later.call(this, fn, wait, ...args);
+      };
+      window.tone.stop();
+    });
+    await page.waitForFunction(() => !!window.waitForTune || window.musicTrace.starts.length > 1);
+    const gap = await page.evaluate(() => ({ wait: window.waitForTune, plays: window.musicTrace.starts.length }));
+    await page.click('#music-toggle');
+    await ctx.close();
+    check(gap.wait >= 44000 && gap.wait <= 75000 && gap.plays === 1 && requests.length === 3 && !errors.length,
+      'The next good tune waits out the quiet after a failed prefetch ' + JSON.stringify({ gap, requests, errors }));
+  }
+
+  // 1574. The opening owns its sound. The desk waits for the title and its controls fit on a phone.
+  {
+    deployment = musicSite('one.mp3 two.mp3');
+    const { ctx, page, errors } = await fresh(browser, () => localStorage.setItem('payoff-music', 'on'), { intro: true });
+    deployment = null;
+    const requests = await listenForMusic(page);
+    await page.waitForSelector('#intro-press');
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('#intro-skip');
+    await page.waitForTimeout(600);
+    const silent = requests.length === 0;
+    await page.keyboard.press('x');
+    await page.waitForFunction(() => window.musicTrace.starts.length === 1 && !document.getElementById('intro-overlay'));
+    await page.waitForTimeout(400);
+    await titleInfo(page);
+    const fits = [];
+    for (const width of [320, 390, 430]) {
+      await page.setViewportSize({ width, height: 844 });
+      fits.push(await page.evaluate(() => {
+        const rect = id => document.getElementById(id).getBoundingClientRect();
+        return document.scrollingElement.scrollWidth <= innerWidth && ['music-toggle', 'music-volume'].every(id => {
+          const r = rect(id);
+          return r.left >= 0 && r.right <= innerWidth && r.width >= 44 && r.height >= 44;
+        });
+      }));
+    }
+    await ctx.close();
+    check(silent && requests.length === 1 && fits.every(Boolean) && !errors.length,
+      'Music waits until the opening ends and the switch and volume fit the phone ' + JSON.stringify({ silent, requests, fits, errors }));
   }
 
   // 1490. The call and the full builder book the same illustrated bout (I479).

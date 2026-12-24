@@ -74,6 +74,7 @@ import { planShow } from './show-plan';
 import { playShow, type PlayOpts } from './show-play';
 import { browserSwitch } from './browser-switch';
 import { readingSettings } from './reading';
+import { officeMusic } from './office-music';
 import { SOUND_SETTING_TEXT, firstForWeek, makeMixer, playDesk, sound, soundBase, type Mixer } from './show-sound';
 import { introBase, introDue, readIntroIndex } from './intro';
 import { mountIntro } from './intro-view';
@@ -3394,7 +3395,7 @@ function commitWeek(result: TickResult, office?: OfficeDecision): void {
   const ran = game.reports.at(-1)!;
   // A big night plays out first (the match show), over its results; the Show File and the reveals wait for it to end.
   const show = showDue({ resultsDue: game.resultsDue, week: ran.week, bigNight: bigNightOf(ran) !== null, motion: motionOn(), testOff: matchShowOff() }) ? guardedShow(() => matchShowOf(ran)) : null;
-  if (show) showPlaying = ran.week;
+  if (show) { showPlaying = ran.week; music?.hold(true); }
   else if (game.resultsDue === ran.week && ran.nights.some((n) => n.kind !== 'loop') && !showAutoOff() && billOfWeek(ran.week)) {
     // The 0.66.0 playtest (proposal A): closing lands on the results' heading, so the finish picture below it is in view, not centred on the link under it. The player's own open (openShow) still returns to its link.
     dialogFor = { kind: 'show', week: ran.week, back: 'results-title' };
@@ -3847,12 +3848,18 @@ function settingsScreen(): HTMLElement[] {
       sound.set(on);
       showAudio?.mixer.mute(!on);
     }),
+    ...(music ? [
+      sw('music-toggle', 'Music', music.on(), null, () => music.set(!music.on())),
+      h('label', { class: 'set-row' }, h('span', { class: 'set-name' }, 'Music volume'),
+        h('input', { id: 'music-volume', type: 'range', min: 0, max: 10, step: 1, value: music.volume(), style: 'height:44px;width:min(36vw,160px)',
+          oninput: (e: Event) => music.adjust((e.target as HTMLInputElement).valueAsNumber) })),
+    ] : []),
     sw('motion-toggle', 'Motion', motionOn(), motionOn() ? 'Scenes play once, then hold still.' : 'Scenes are drawn still.', () => setMotion(!motionOn())),
     ...reading.rows(id => { focusAfter = id; render(); }),
     sw('tips-toggle', 'Later tips', !!tipsOn, 'Show short explanations after the first week. Dismissed tips stay in the lesson book.', () => setTips(!tipsOn)),
     detailsBox('guide-library', 'Lesson book', [...Object.values(basics), ...Object.values(situations)].map(([title, text]) =>
       h('div', {}, h('h4', {}, title), h('p', {}, text)))),
-    h('p', { class: 'note', role: 'status' }, temporaryTips || reading.temporary() || sound.temporary() || motion.temporary() ? 'Changes last until you reload.' : 'Saved in this browser.')]
+    h('p', { class: 'note', role: 'status' }, temporaryTips || reading.temporary() || music?.temporary() || sound.temporary() || motion.temporary() ? 'Changes last until you reload.' : 'Saved in this browser.')]
     : settingsTab === 'about' ? [h('div', { class: 'title-foot', id: 'title-foot' },
       h('p', { class: 'num', id: 'build-stamp' }, `Build ${BUILD_STAMP}`),
       h('p', { id: 'privacy-note' }, betaMe
@@ -7445,6 +7452,7 @@ function showMixer(): Mixer {
 }
 /** Whether the player has clicked or pressed a key in this page life: a browser lets a page sound only after one. */
 let uiClicked = false;
+const music = officeMusic(() => { showMixer(); return showAudio?.ctx ?? null; });
 try { for (const t of ['pointerdown', 'keydown']) document.addEventListener(t, () => { uiClicked = true; }, { capture: true }); } catch { /* no document */ }
 /**
  * One of the desk's own sounds (the Regulars): the turnstile on a week's box office, the wire desk on a telegram. Only
@@ -7593,6 +7601,7 @@ function matchShowOf(r: WeekReport): PlayOpts | null {
 function matchShowEnded(g: Save, week: number, seen: string | null): void {
   if (showPlaying !== week) return;
   showPlaying = null;
+  music?.hold(false);
   if (game === g) {
     if (seen) firstReveal(seen);
     focusAfter = 'results-title';
@@ -16591,8 +16600,9 @@ function startIntro(): void {
     if (!painting || !app) return;
     introPlayed = true;
     const touch = ((): boolean => { try { return matchMedia('(hover: none) and (pointer: coarse)').matches; } catch { return false; } })();
-    mountIntro({ painting, index: () => readIntroIndex(document), base: introBase(location), mixer: showMixer, soundOn: sound.on, motion: motionOn, touch, titleRoot: app, onDone: () => {} });
-  } catch { /* the title stands as it is */ }
+    music?.hold(true);
+    mountIntro({ painting, index: () => readIntroIndex(document), base: introBase(location), mixer: showMixer, soundOn: sound.on, motion: motionOn, touch, titleRoot: app, onDone: () => music?.hold(false) });
+  } catch { music?.hold(false); }
 }
 
 connectTelevisionBids({
