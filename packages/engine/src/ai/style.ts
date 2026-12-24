@@ -241,41 +241,44 @@ export interface StyleDecision {
 
 /** Each decision carries the names it affected. Three openings and three reasons
  * give each kind nine turns without drawing on a simulation stream. */
-export function styleNote(view: BookerView, decision: StyleDecision): string | null {
+export function styleNote(view: BookerView, decision: StyleDecision, record?: (pair: readonly [string, string], text: string) => void): string | null {
   if (!view.style && !view.rosterStyle) return null;
   const byId = new Map(view.roster.map(r => [r.id, r] as const));
   const name = (id: string) => byId.get(id)?.name ?? id;
   const lines = new Set<string>();
   const turn = (view.calendar.week - 1) % 9;
-  const say = (choice: [string, string, string], why: [string, string, string]) =>
-    lines.add(`${choice[turn % 3]}. ${why[(turn + Math.floor(turn / 3)) % 3]}.`);
+  const say = (a: string, b: string, choice: [string, string, string], why: [string, string, string]) => {
+    const text = choice[turn % 3] + '. ' + why[(turn + Math.floor(turn / 3)) % 3] + '.';
+    record?.([a, b], text);
+    lines.add(text);
+  };
   for (const [a, b] of decision.featured) {
     const pair = `${name(a)} and ${name(b)}`;
     const slot: [string, string, string] = [`Feature ${pair}`, `Give ${pair} the billing`, `Put ${pair} up the bill`];
-    if (view.style === 'ring') say(slot, [
+    if (view.style === 'ring') say(a, b, slot, [
       'I want the best match we can give them', 'Let the wrestling sell the next ticket', 'Those two know how to work together',
     ]);
-    if (view.style === 'feud') say(slot, [
+    if (view.style === 'feud') say(a, b, slot, [
       'Make them pay to see the next round', 'The house still wants a winner between those two', 'We can sell another night on that score',
     ]);
-    if (!view.style && view.rosterStyle === 'veteran') say(slot, [
+    if (!view.style && view.rosterStyle === 'veteran') say(a, b, slot, [
       'I want experience up there', 'Give me two steady hands for that spot', 'That spot calls for a pair who know the ropes',
     ]);
     const x = byId.get(a), y = byId.get(b);
     if (view.style === 'attraction' && x && y) {
       const [star, other] = billedStar(x, y);
-      say([`Put ${star.name} on the poster`, `Sell the house on ${star.name}`, `Bill ${star.name} in big type`],
+      say(a, b, [`Put ${star.name} on the poster`, `Sell the house on ${star.name}`, `Bill ${star.name} in big type`],
         [`${other.name} can carry the match`, `Let ${other.name} do the work`, `Count on ${other.name} to hold it together`]);
     }
   }
   if (view.style === 'feud') {
     for (const [a, b] of decision.extended) {
       const pair = `${name(a)} and ${name(b)}`;
-      say([`Save ${pair} for the next big show`, `Give ${pair} another month`, `Hold off on settling ${pair}`],
+      say(a, b, [`Save ${pair} for the next big show`, `Give ${pair} another month`, `Hold off on settling ${pair}`],
         ['Those two still sell tickets', 'There’s another gate in that quarrel', 'I can still draw a house on that score']);
     }
     for (const [a, b] of decision.speakers) {
-      say([`Give ${name(a)} the microphone against ${name(b)}`, `Let ${name(a)} call out ${name(b)}`, `Have ${name(a)} do the talking against ${name(b)}`],
+      say(a, b, [`Give ${name(a)} the microphone against ${name(b)}`, `Let ${name(a)} call out ${name(b)}`, `Have ${name(a)} do the talking against ${name(b)}`],
         ['I want the better talker selling it', 'A mouth like that sells tickets', 'That voice can bring them to the window']);
     }
   }
@@ -284,10 +287,10 @@ export function styleNote(view: BookerView, decision: StyleDecision): string | n
     const [young, other] = nc?.id === b ? [b, a] : [a, b];
     const pair = `${name(young)} and ${name(other)}`;
     const slot: [string, string, string] = [`Book ${pair}`, `Give ${pair} a spot`, `Find room for ${pair}`];
-    if (view.rosterStyle === 'veteran') say(slot, ['Take experience first', 'I want steady hands here', 'Let the regulars earn the gate']);
+    if (view.rosterStyle === 'veteran') say(a, b, slot, ['Take experience first', 'I want steady hands here', 'Let the regulars earn the gate']);
     if (view.rosterStyle === 'develop') {
       const vet = byId.get(other);
-      say(slot, vet && experienceBand(vet.careerMatches) === 'veteran'
+      say(a, b, slot, vet && experienceBand(vet.careerMatches) === 'veteran'
         ? [`${name(other)} can teach the newcomer`, `A steady hand for ${name(young)} to learn from`, `Let ${name(other)} show the youngster the ropes`]
         : ['A newcomer needs dates', 'Give the new blood some work', 'We need fresh names on this bill']);
     }

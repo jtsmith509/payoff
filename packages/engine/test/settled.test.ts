@@ -6,11 +6,12 @@ import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, SETTLED_COST, SETTLED_WEEKS, STANDARD_SCENARIO,
-  boutDrawEstimate, generateWorld, greedyBooker, openStreams, pairKey, reopened, returnReason, settledCost, settledValue, settlementExpired, settlementOf, startRoadToDecember, startThreeSaturdays, syntheticBookerView, tick, withSettledMemory,
+  bookingReasons, boutDrawEstimate, generateWorld, greedyBooker, openStreams, pairKey, reopened, returnReason, settledCost, settledValue, settlementExpired, settlementOf, startRoadToDecember, startThreeSaturdays, syntheticBookerView, tick, withSettledMemory,
   type BookerView, type SettledRules, type SimEvent, type World,
 } from '../src';
 
 const C = loadPinnedConstants();
+const id = (seed: number) => ({ seed, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(C) });
 const RULES: SettledRules = { version: 1 };
 const never = () => undefined;
 
@@ -56,7 +57,6 @@ describe('what reopens a settled pair', () => {
 });
 
 describe('the tick under the settled rules', () => {
-  const id = (seed: number) => ({ seed, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(C) });
   const play = (world: World, weeks: number) => {
     const events: SimEvent[] = [];
     for (let k = 0; k < weeks; k++) { const r = tick(world, { constants: C, hooks: DEFAULT_HOOKS }); events.push(...r.events); world = r.world; }
@@ -97,6 +97,14 @@ describe('the crowd and the booker under the settled rules', () => {
     expect(boutDrawEstimate(settledView(0.5), ['W10', 'W11'], 'main', 1, C)).toBeCloseTo(before * 0.5);
     expect(settledValue(10, 0.5)).toBe(5);
     expect(settledValue(10, undefined)).toBe(10);
+  });
+  it('only reports a pair beaten out because of the settlement, without putting the explanation in a save', () => {
+    const card = (v: BookerView) => greedyBooker(v, C, openStreams(generateWorld(id(1), C).rng).ai).loop;
+    const lost = card(settledView(0.9));
+    expect(bookingReasons(lost).skipped).toEqual([['W10', 'W11']]);
+    expect(bookingReasons(card(settledView(0.001))).skipped).toEqual([]);
+    expect(bookingReasons(card(base)).skipped).toEqual([]);
+    expect(bookingReasons(JSON.parse(JSON.stringify(lost))).skipped).toEqual([]);
   });
   it('a settled top pair loses the main event to the next pairing', () => {
     const main = (v: BookerView) => greedyBooker(v, C, openStreams(generateWorld({ seed: 1, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(C) }, C).rng).ai).loop.matches.at(-1)!.wrestlers;
