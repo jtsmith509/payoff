@@ -4200,6 +4200,12 @@ select, input[type="number"], input[type="search"], #seed { box-shadow: var(--fi
   .feud-names .name { overflow-wrap: anywhere; line-height: 1.15; }
   #feud-start-table .phone-row { padding-block: 4px; }
 }
+@media (max-width: 360px) {
+  /* Leave both names 44px and keep the separator clear, even at Largest. */
+  #feud-start-table .pr-head { gap: 4px; }
+  #feud-start-table .pr-title .pair-faces { margin-right: 0; }
+  #feud-start-table .pr-acts .chip { padding-inline: 4px; }
+}
 </style>
 <div id="app" class="wrap"><p class="busy">Loading the office…</p></div>
 <!-- SCRIPT -->

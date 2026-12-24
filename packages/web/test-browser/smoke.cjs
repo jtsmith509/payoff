@@ -34133,6 +34133,11 @@ async function webkitOffice(browser) {
           }
           boxes.push([target, b, layer, key]);
         }
+        for (const vs of root.querySelectorAll('#feud-start-table .phone-row .feud-names .note')) {
+          if ([vs.previousElementSibling, vs.nextElementSibling].some(name => touches(rect(vs), rect(name)))) {
+            problems.add('Pairing overlaps the separator');
+          }
+        }
         for (const mark of root.querySelectorAll('nav.bottombar .tab .mark')) {
           const label = mark.parentElement.querySelector('.tab-label');
           if (label && touches(rect(mark), rect(label))) problems.add('bell on ' + label.textContent);
