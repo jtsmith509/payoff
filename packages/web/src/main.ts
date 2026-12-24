@@ -6,7 +6,8 @@
 import { listStateOf, phoneNow, closeRowMenus } from './screens/table';
 import { weekCardsNow, payoffDate, feudRows, plannerView, rosterRows } from './screens/board-rows';
 import { settledWords, fbStage, type FeudForm, feudRulesOn, classicMark, scriptOfPair, feudDeskNow, calledOn, setFeudCall, blockersOf, blockNote, buildWeek, classicStrip, whyNote, toOffice, feudShareRow, feudsBoard } from './screens/feuds';
-import { trendLabel, svgText, columnChart, bookNights, ledgerView, ledgerList, signedDollars, sumDollars, openTowns, booksFile, fitBooksJump, openRecords, recordLine, type Reign, reignOf, wonLine, championPhoto, titleWall } from './screens/books';
+import { signedDollars, weekMoneySummary } from './week-money';
+import { trendLabel, svgText, columnChart, bookNights, ledgerView, ledgerList, sumDollars, openTowns, booksFile, fitBooksJump, openRecords, recordLine, type Reign, reignOf, wonLine, championPhoto, titleWall } from './screens/books';
 import { restoreRosterPlace, withMoves, officeStep, moveNames, talentScreen, payControls, rosterFigures, officeSatPrice } from './screens/talent';
 import { draftFiles, wrestlerFile, draftPayLine, decidingFinish, counted, presenceLine } from './screens/talent-file';
 import { pickWrestlers, type PairPicker } from './screens/pick-wrestlers';
@@ -14435,16 +14436,9 @@ function weekMoney(r: WeekReport, id: string): HTMLElement | null {
   const nights = r.nights.reduce((s, x) => s + x.money!.net, 0);
   const budget = r.budget && !r.budget.adjusted ? r.budget.production + r.budget.promotion : 0;
   const tv = r.tv?.episode ? r.tv.episode.rights - r.tv.episode.production : 0;
-  const other = net - nights + budget - tv;
-  const parts: [string, number][] = [['Nights', nights]];
-  if (budget) parts.push(['the December budget', -budget]);
-  if (tv) parts.push(['television, rights less production', tv]);
-  if (other) parts.push([other < 0 ? "the week's other costs" : "the week's other money", other]);
-  const whole = (cents: number) => Math.sign(cents) * Math.round(Math.abs(cents) / 100);
-  const rounded = parts.reduce((sum, [, cents]) => sum + whole(cents), 0) !== whole(net);
-  const line = parts.map(([name, cents]) => `${name} ${signedDollars(cents)}`).join(' · ');
+  const { line, rounded } = weekMoneySummary(nights, net, { budget, tv });
   return h('div', { class: 'note' },
-    h('p', { class: 'week-money', id }, `${line} · week ${signedDollars(net)}.`),
+    h('p', { class: 'week-money', id }, `${line}.`),
     rounded ? h('p', {}, 'Rounded to the dollar') : null);
 }
 /** A night's hall rent (D198), as the books settled it, or by the run's rules for a night the history let go. */
