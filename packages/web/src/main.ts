@@ -151,7 +151,7 @@ import { payrollLine, renewalAdvice, renewalHelp } from './renewal-copy';
 import { raiseCostLine, replaceRaises, underpayFix, weeklyRaiseCost } from './underpay-copy';
 import { homeNames } from './port-quinlan';
 import { callRecordOk, savedEditions, careerFields, checkBuild, checkSave, describer, hallRateOf, settledTuneOf, rulesProblem, validTurn, winOverOf, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type PlanId, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog, type WinOverRecord } from './save';
-import { afterShow, crowdFrom, homeLine, mayName, moodLine, moodOf, moreLine, tasteField, tasteKnown, tasteSentence, turnLine, suiting, boutReaction, underBout, underClock, winOverNote, TOWN_HOT } from './town-tastes';
+import { afterShow, appetite, appetiteNote, crowdFrom, homeLine, mayName, moodLine, moodOf, moreLine, tasteField, tasteKnown, tasteSentence, turnLine, suiting, boutReaction, underBout, underClock, winOverNote, TOWN_HOT } from './town-tastes';
 import { recordTowns, turnsNow, yearLine, yearMovers } from './town-years';
 import { EMERGENCY_WEEKS, emergency, runway, under, weeklyCost, weeklyLoss } from './ahead';
 import { airedBouts, airNote, airSlot, renewalLine, trialLine } from './broadcast-copy';
@@ -166,7 +166,7 @@ import { airNews, chooseEdition, readEditions, mentions, newsBout, newsLine, onB
 import { printedRange, rangeText } from './expected';
 import { feudEndLine, ownerCalls, priceCallText, rosterCallText, soldCommon, soldTake, splitDecisions, thinTake } from './results-copy';
 import { classicReviewLine, closeYear, closesYear, compactReports, recordWeek, reviewDue, type YearFacts, type YearImproved, type YearReview } from './year';
-import { estimatedHeadline, potentialOf, potentialSortKey, potentialText, type Level, type Potential } from './potential';
+import { estimatedHeadline, letterScores, potentialOf, potentialSortKey, potentialText, type Level, type Potential } from './potential';
 import { bookingBelt, canBeTitleBout, carriesTitle, keepTitleLegal, legacyDqLine, setTitleBout, titleNote, titleOf, withTitleMatch } from './title';
 import { buildingOf, companyOf, townPrefix } from './places';
 import { bestMatches, biggestCrowds, newRunId, recordSeasons, runWeek, sampleStars, startRun, validRunRecord, type RunRecord } from './records';
@@ -4802,7 +4802,7 @@ function prepareDraft(seed: number, saved: string | null, inherit?: RunRules, re
 
 const TIER_WORDS: Record<DraftTier, string> = { star: 'Star', regular: 'Regular', prospect: 'Prospect' };
 /** A grade as the draft shows it: the number on Easy, its letter otherwise. */
-const draftGrade = (v: number) => (setup.difficulty === 'easy' ? String(Math.round(v)) : grade(v));
+const draftGrade = (v: number): Child => (setup.difficulty === 'easy' ? [grade(v), h('small', { class: 'draft-scores' }, letterScores(v))] : grade(v));
 /** A grade's letter band as a rank, so Hard sorts by what it shows and a tie inside a band leaks nothing (Codex R9). */
 const bandRank = (v: number) => { const l = grade(v); return 'FEDCBA'.indexOf(l[0]!) * 3 + (l[1] === '+' ? 1 : l[1] === '-' ? -1 : 0); };
 
@@ -4952,7 +4952,7 @@ function draftScreen(): HTMLElement[] {
           h('td', { class: 'r num' }, draftGrade(w.grades.physicality.value)), h('td', { class: 'r num' }, draftGrade(w.grades.storytelling.value)),
           h('td', { class: 'r num wide-only' }, draftGrade(w.grades.persona.value)), h('td', { class: 'r num', id: `draft-pot-${id}` }, potCell(draftPotential(id), setup.difficulty, draftDivision(pool, id))), h('td', { class: 'r num wide-only' }, String(ageOf(id))));
       }))),
-    h('p', { class: 'note' }, `Ring, Talk and Look are what the territory knows of each ${mixed ? 'wrestler' : 'man'}'s work; your booker's own read starts once they're signed. Potential is your booker's guess at how good each can become, and progress how close each is now (100: at the peak); the guess sharpens with each bout worked for you.`),
+    h('p', { class: 'note' }, `Ring, Talk and Look are what the territory knows of each ${mixed ? 'wrestler' : 'man'}'s work; your booker's own read starts once they're signed. Potential is your booker's guess at how good each can become, and progress how close each is now (100: at the peak); the guess sharpens with each bout worked for you.${setup.difficulty === 'easy' ? ' Under each letter are the scores it covers, out of 100.' : ''}`),
     h('div', { class: 'row draft-foot' },
       d.status === 'unsaved' ? h('div', { class: 'row', id: 'draft-unsaved', role: 'alert' },
         h('b', { class: 'bad' }, 'Unsaved picks. Changes are only in this tab.'),
@@ -4962,7 +4962,7 @@ function draftScreen(): HTMLElement[] {
         sample ? h('span', { class: sample.net < 0 ? 'warn' : '' }, ` · Est. ${signedDollars(sample.net)} a week`) : null,
         h('div', { class: 'draft-profile' }, h('b', {}, 'Averages'),
           h('dl', { id: 'draft-averages', 'aria-label': 'Roster averages' },
-            measures.map(k => h('div', {}, h('dt', {}, measureName[k]), h('dd', {}, readingText(profile, k, setup.difficulty)))))),
+            measures.map(k => h('div', {}, h('dt', {}, k === 'star' ? [h('span', { class: 'wide-only' }, measureName[k]), h('span', { class: 'narrow-only' }, 'DP')] : measureName[k]), h('dd', {}, readingText(profile, k, setup.difficulty)))))),
         problem ? h('p', { class: 'bad' }, `${Cap(problem)}.`) : null,
         warnings.length ? h('p', { class: 'warn' }, warnings.map((w) => w.split(':')[0]).join(' · ')) : null),
       h('button', { class: 'ghost', id: 'draft-back', 'aria-haspopup': 'dialog', onclick: () => draftDialog() }, ic('back', 14), 'Back'),
@@ -8017,10 +8017,10 @@ function championLine(): string | null {
   const reign = t.holder ? t.lineage.at(-1) : undefined;
   return `${t.holder ? `${nameOf(t.holder)}, since ${dated(reign?.won ?? 0)}${reign && reign.defenses ? ` (${reign.defenses} defense${reign.defenses === 1 ? '' : 's'})` : ''}` : 'Vacant: it\'s won in a title match at a big show'} · Prestige ${Math.round(t.prestige)}`;
 }
-/** The year's most improved: who, the booker's grade for him now (a number on Easy, a letter otherwise), over how many bouts. */
+/** The year's most improved: who, the booker's grade for him now (with the scores it covers on Easy), over how many bouts. */
 const factImproved = (c: YearReview['improved']) => {
   if (!c) return '—';
-  return `${c.name}: now ${level() === 'easy' ? Math.round(c.to) : letterBand(c.to)}, over ${c.bouts} bouts`;
+  return `${c.name}: now ${letterBand(c.to)}${level() === 'easy' ? ` (${letterScores(c.to)})` : ''}, over ${c.bouts} bouts`;
 };
 const factCash = (f: YearFacts) => { const d = f.cashEnd - f.cashStart; return `${dollars(f.cashEnd)} (${d >= 0 ? '+' : '−'}${dollars(Math.abs(d))})`; };
 
@@ -14318,6 +14318,10 @@ function venueCard(townId: string): HTMLElement {
       h('span', { class: 'stub-caption' }, s.result + ' · ' + paid));
   };
   const SHOWN = 4;
+  // How keen the town is, as a letter (I471). The town's own section says it in words where the world deals tastes.
+  const keen = appetite({ level: level(), shows: nights.length, popularity: t.popularity, week: g.world.week, recent: g.townBooks?.[t.id]?.recent ?? [], opening: g.openings?.towns[t.id] });
+  const day = (d: Date) => dateFull(d).replace(/, \d{4}$/, '');
+  const words = keen.mood && !(t.taste && g.world.townRules) ? `${keen.mood} ${keen.mood === 'Hot' ? 'on' : 'to'} you. ` : '';
   return h('div', { class: 'tf-sheet wc-sheet', id: 'venue-card' },
     h('figure', { class: 'wc-building', id: 'venue-art' }, streetView(t.id), sceneSvg(art, 'wc-pic'), h('figcaption', { class: 'tf-note' }, b.detail)),
     h('header', { class: 'wc-booking' },
@@ -14325,7 +14329,10 @@ function venueCard(townId: string): HTMLElement {
         h('dl', { class: 'tf-fields', id: 'venue-fields' },
           wcField('Capacity', t.capacity.toLocaleString('en-US'), 'venue-capacity'),
           wcField('Nights', `${usual ? NIGHTS_OF[usual.day] : '—'}${k === 0 ? ', and Saturday for the big shows' : ''}`, 'venue-nights'),
-          wcField('Doors', `${v.doors} · bell ${v.bell}`, 'venue-doors')))),
+          wcField('Doors', `${v.doors} · bell ${v.bell}`, 'venue-doors'),
+          h('div', { class: 'tf-field wc-keen', id: 'venue-appetite' }, h('dt', {}, 'Local appetite'),
+            h('dd', {}, h('b', { id: 'venue-appetite-letter' }, keen.letter ?? '—'),
+              h('p', { class: 'tf-note', id: 'venue-appetite-note' }, words, appetiteNote(keen, { before: (w) => day(openDate(w)), after: (w) => day(saturdayOf(w)) }))))))),
     townFeeling(t, nights),
     wcSec('venue-then', 'Then and now',
       comparisonTable('Town since opening', ['Town', 'Feeling', 'Paid', 'Gate'], townComparisonRows(g, t, nights)),

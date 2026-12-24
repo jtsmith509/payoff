@@ -1189,6 +1189,8 @@ button.pay-open { font-variant-numeric: tabular-nums; }
 .tf-style { margin: 0 0 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14.5px; font-weight: 650; color: var(--ink-2); }
 .tf-role { padding: 1px 7px; border: 1.5px solid var(--tf-ox); border-radius: 2px; color: var(--tf-ox); font-family: var(--display); font-weight: 800; font-size: 11.5px; letter-spacing: .1em; text-transform: uppercase; }
 .tf-fields { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; gap: 6px 30px; margin: 0; }
+.wc-keen { grid-column: 1 / -1; }
+.wc-keen .tf-note { margin: 0; font-weight: 400; }
 .tf-field { display: grid; gap: 1px; min-width: 0; }
 .tf-field dt { font-size: 10.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--tf-muted); }
 .tf-field dd { margin: 0; font-size: 15px; font-weight: 600; }
@@ -2109,16 +2111,23 @@ body:has(.settings) { background: #142337; }
 .meter.over > span { background: var(--bad); }
 .draft-profile { display: flex; align-items: center; gap: 16px; margin-top: 4px; max-width: 660px; }
 #draft-averages { flex: 1; display: flex; justify-content: space-between; gap: 4px; margin: 0; }
+#draft-averages dt, #draft-averages dd { overflow-wrap: normal; word-break: normal; }
 #draft-averages dt { font-weight: 600; }
+#draft-averages .narrow-only { display: none; }
 #draft-averages dd { margin: 0; font-weight: 700; color: var(--ink); }
 @media (max-width: 580px) {
   .draft-profile { display: block; font-size: .875rem; }
+  #draft-averages .wide-only { display: none; }
+  #draft-averages .narrow-only { display: inline; }
 }
 .draft-table { width: 100%; }
 .trade-line { display: block; white-space: normal; font-variant-numeric: tabular-nums; }
 .tw-cell .trade-line { max-width: 24ch; }
 .draft-table th button.sort { font-weight: 700; text-decoration: none; color: inherit; padding: 0; }
 .draft-table button.name { font-size: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.draft-scores { display: block; font-size: 12px; font-weight: 400; color: var(--muted); line-height: 1.2; white-space: nowrap; letter-spacing: 0; }
+/* The scores under a letter shouldn't push the first pick under the running costs on a small phone. */
+.draft-table td:has(.draft-scores) { line-height: 1.2; }
 .draft-table tr.picked td { background: var(--accent-soft); }
 .draft-table tr:focus-within { outline: 2px solid var(--focus); outline-offset: -2px; }
 .draft :is(.draft-foot, .draft-actions) button { min-height: 44px; }
@@ -2157,7 +2166,7 @@ body:has(.settings) { background: #142337; }
 @media (max-width: 540px) {
   /* Fit the sort keys and the figures beneath the name and charge. */
   .draft-table, .draft-table tbody { display: block; }
-  .draft-table tr { display: grid; grid-template-columns: 44px repeat(3, minmax(0, 1fr)) minmax(78px, 1.4fr); border-bottom: 1px solid var(--line); }
+  .draft-table tr { display: grid; grid-template-columns: 44px minmax(0, .8fr) repeat(2, minmax(0, 1.1fr)) minmax(78px, 1.4fr); border-bottom: 1px solid var(--line); }
   .draft-table tr > :first-child { grid-row: span 2; }
   .draft-table tr > :nth-child(2) { grid-column: span 3; overflow-wrap: anywhere; }
   .draft-table tr > :is(td, th) { display: grid; align-content: center; border: 0; padding: 3px 2px; }

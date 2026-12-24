@@ -3,6 +3,7 @@
  * line, and what the promotion's paper says about it. Pure: no DOM or storage.
  */
 import * as lines from './booker-lines';
+import { letterScores } from './potential';
 import { letterBand, smartFactor, type FeatureStyle, type FinishType, type RosterStyle, type StyleChoice, type TownTaste } from '@payoff/engine';
 
 export interface StyleWords {
@@ -144,14 +145,14 @@ export function crowdLine(n: TasteNight, level: 'easy' | 'standard' | 'hard', ni
   const taste = tasteOf(n.smart);
   if (taste === 'ordinary' || !n.finishes.length || level === 'hard' || !crowdHeard(level, nightsThere)) return null;
   const on = `${finishWords(n.finishes)} on the ${n.card === 'Loop' ? 'loop' : n.card} card`;
-  if (level === 'easy') return `${n.town} (${n.taste ? finishTaste(n.taste) : `Smart ${Math.round(n.smart)}, ${taste === 'smart' ? 'smart' : 'mark-leaning'}`}): ${on} ${n.finishes.length === 1 ? 'lowers' : 'lower'} demand there by about ${houseOff(n.cost)}, against ${houseOff(n.plain)} in an ordinary town.`;
+  if (level === 'easy') return `${n.town} (${n.taste ? finishTaste(n.taste) : `Smart ${letterBand(n.smart)}, ${taste === 'smart' ? 'smart' : 'mark-leaning'}`}): ${on} ${n.finishes.length === 1 ? 'lowers' : 'lower'} demand there by about ${houseOff(n.cost)}, against ${houseOff(n.plain)} in an ordinary town.`;
   return `${taste === 'smart' ? `${n.town} wants a decisive finish` : `${n.town} forgives a screwy finish`}: ${on} will cost ${taste === 'smart' ? 'more' : 'less'} there than in an ordinary town.`;
 }
 
 /** The venue card's Crowd field, by level: Easy the grade and its scale, Normal a letter band once read, Hard the booker's words. */
 export function crowdField(smart: number | undefined, level: 'easy' | 'standard' | 'hard', nightsThere: number): string {
   const taste = tasteOf(smart), g = smart ?? 50;
-  if (level === 'easy') return taste === 'ordinary' ? `Smart ${Math.round(g)}: an ordinary crowd` : `Smart ${Math.round(g)}: a screwy finish costs ${smartFactor(g).toFixed(1).replace(/\.0$/, '')}× here`;
+  if (level === 'easy') return taste === 'ordinary' ? `Smart ${letterBand(g)} (${letterScores(g)}): an ordinary crowd` : `Smart ${letterBand(g)} (${letterScores(g)}): a screwy finish costs ${smartFactor(g).toFixed(1).replace(/\.0$/, '')}× here`;
   if (level === 'standard') {
     if (nightsThere < TASTE_READ_NIGHTS) return `Not read yet (${Math.min(nightsThere, TASTE_READ_NIGHTS)} of ${TASTE_READ_NIGHTS} nights)`;
     return `Smart ${letterBand(g)}${taste === 'smart' ? ' · wants results' : taste === 'mark' ? ' · forgives a screwy finish' : ''}`;

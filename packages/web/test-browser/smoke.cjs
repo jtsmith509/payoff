@@ -5614,7 +5614,7 @@ async function webkitOffice(browser) {
     await page.click('#draft-start');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const intro = await page.textContent('#intro');
-    check(heads.includes('Look') && heads.includes('Talk') && !heads.includes('Story') && /^\d+$/.test(ring) && kept === 13 && /You drafted 13 wrestlers/.test(intro) && (await saved(page)).drafted.mine === true && errors.length === 0,
+    check(heads.includes('Look') && heads.includes('Talk') && !heads.includes('Story') && /^[A-F][+-]?\d+–\d+$/.test(ring) && kept === 13 && /You drafted 13 wrestlers/.test(intro) && (await saved(page)).drafted.mine === true && errors.length === 0,
       `the draft reads the new game's difficulty (Jobber: ${ring}), shows Ring, Talk and Look, keeps its picks when the start finds no room, and credits the player's draft`);
     // the log keeps the plans in force when they change; a rebuild replays them week by week, to the same plans and results
     const roster = (await saved(page)).world.promotion.roster;
@@ -9286,9 +9286,9 @@ async function webkitOffice(browser) {
     const millbrook = (r) => r.call.find(([id]) => id === 'crowd-T-B')?.[1] ?? '';
     const say = (r) => r.call.find(([id]) => id === 'booker-crowds')?.[1] ?? '';
     check(!easy.intro && easy.towns.join() === '35,75,,,'
-      && /^Millbrook \(Smart 75, smart\): .+ on the loop card lowers? demand there by about \d+\.\d%, against \d+\.\d% in an ordinary town\.$/.test(millbrook(easy))
+      && /^Millbrook \(Smart B\+, smart\): .+ on the loop card lowers? demand there by about \d+\.\d%, against \d+\.\d% in an ordinary town\.$/.test(millbrook(easy))
       && /Millbrook/.test(say(easy)) && !/had enough/.test(say(easy)) && !easy.detailsOpen
-      && easy.fields['T-B'] === 'Smart 75: a screwy finish costs 1.5× here' && easy.fields['T-A'] === 'Smart 35: a screwy finish costs 0.7× here' && easy.fields['T-C'] === 'Smart 50: an ordinary crowd'
+      && easy.fields['T-B'] === 'Smart B+ (74–79): a screwy finish costs 1.5× here' && easy.fields['T-A'] === 'Smart D+ (34–39): a screwy finish costs 0.7× here' && easy.fields['T-C'] === 'Smart C (47–53): an ordinary crowd'
       && /Millbrook/.test(say(hard)) && !/had enough/.test(say(hard)) && !millbrook(hard)
       && hard.fields['T-B'] === 'Knows its wrestling and wants results.' && hard.fields['T-A'] === 'Comes for the show; forgives a screwy finish.'
       && !plainCall && plainTowns.every((x) => x === null) && easy.errors.length === 0 && hard.errors.length === 0 && plain.errors.length === 0,
@@ -9396,7 +9396,7 @@ async function webkitOffice(browser) {
       && ring.run && feud.run
       && dev.bout && dev.opponentMatches >= 1500 && !dev.office.includes(`release ${dev.name}`) && !mix.bout && mix.office.includes(`release ${mix.name}`) && /^\d+ on roster · \d+ free agents?$/.test(mix.summary)
       && mb > mbPlain && hc < hcPlain && mbPlain === hcPlain && what(ring.crowds['crowd-T-B']) === what(ring.crowds['crowd-T-A'])
-      && ring.fields['T-B'] === 'Smart 75: a screwy finish costs 1.5× here' && ring.fields['T-A'] === 'Smart 35: a screwy finish costs 0.7× here' && ring.fields['T-C'] === 'Smart 50: an ordinary crowd'
+      && ring.fields['T-B'] === 'Smart B+ (74–79): a screwy finish costs 1.5× here' && ring.fields['T-A'] === 'Smart D+ (34–39): a screwy finish costs 0.7× here' && ring.fields['T-C'] === 'Smart C (47–53): an ordinary crowd'
       && [ring, feud, dev, mix].every((r) => r.errors.length === 0),
       `the acceptance test: Ring-first and Feud-first book different main events and the booker names his pair; Develop keeps and books a newcomer against a veteran where Mixed lets him go; the same finishes cost Millbrook more and Port Quinlan less than an ordinary town (${JSON.stringify({ ring, feud, dev, mix })})`);
   }
@@ -24093,7 +24093,7 @@ async function webkitOffice(browser) {
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Space');
     const both = await read();
-    check(first === '668.0|57.0|83.0|56.0|38.0' && both === '656.0|59.0|67.5|56.0|34.5' && await page.evaluate(id => document.activeElement.id === id, b),
+    check(first === '668.0|C+ 57.0|A− 83.0|C+ 56.0|38.0' && both === '656.0|C+ 59.0|B 67.5|C+ 56.0|34.5' && await page.evaluate(id => document.activeElement.id === id, b),
       'The first two picks give the playtest averages and leave focus on Zane (' + first + ', ' + both + ')');
     await page.click('#draft-sort-talk');
     await page.reload();
@@ -24230,7 +24230,7 @@ async function webkitOffice(browser) {
       const text = await page.textContent('#roster-profile');
       const values = await page.$$eval('#roster-profile [data-reading="current"] td', xs => xs.slice(1, 4).map(el => el.textContent));
       check(text.includes('Jan. 1, 1952') && text.includes('No main events recorded yet') && values.length === 3 &&
-        values.every(x => (level === 'hard' ? /^[A-F][+−]?$/ : /^\d+(\.\d+)?$/).test(x)),
+        values.every(x => (level === 'hard' ? /^[A-F][+−]?$/ : /^[A-F][+−]? \d+\.\d$/).test(x)),
         'The opening Tuesday shows only the appropriate Office readings on ' + level + ' (' + values + ')');
       if (level === 'hard') {
         await toWeek(page);
@@ -31676,7 +31676,7 @@ async function webkitOffice(browser) {
     const fixed = async () => page.evaluate(() => {
       const cells = [...document.querySelectorAll('#roster-profile .avg-table:first-of-type > tbody > tr > td')];
       const numbers = cells.map(x => x.textContent).filter(t => /\d/.test(t));
-      return numbers.length >= 6 && numbers.includes('0.0') && numbers.every(t => /^[+−]?\d+\.\d$/.test(t))
+      return numbers.length >= 6 && numbers.includes('0.0') && numbers.every(t => /^([A-F][+−]? |[+−])?\d+\.\d$/.test(t))
         && document.documentElement.scrollWidth <= window.innerWidth;
     });
     const widths = [];
@@ -36337,6 +36337,113 @@ async function webkitOffice(browser) {
       && /Three full houses without/.test(plans[26].money) && /are on pace for \$/.test(plans[27].money) && !!last && !!short && cents(last[2]) - cents(last[1]) === cents(short) && /No other plan can|no other plan can/.test(plans[28].rec) && !errors.length,
       `a main event changed against the plan's offers it again, and a missed date isn't counted as one to come (${JSON.stringify({ card, plans, goals, worked, errors })})`);
     await ctx.close();
+  }
+  // 1410. A hall's sheet gives the town's appetite as a letter that agrees with the word beside it and says when it was
+  // judged. Off Jobber it holds the opening letter until four shows have been run there; Champion's has no sign (I471).
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 3, guide: false });
+    // The same career, with the level and how Millbrook feels set by hand.
+    const as = async (level, popularity, recent) => {
+      await page.evaluate(([lv, p, r]) => {
+        const s = JSON.parse(localStorage.getItem('payoff-road-to-december'));
+        if (lv === 'standard') delete s.difficulty; else s.difficulty = lv;
+        s.world.towns.find((t) => t.id === 'T-B').popularity = p;
+        if (r) s.townBooks['T-B'].recent = r;
+        localStorage.setItem('payoff-road-to-december', JSON.stringify(s));
+      }, [level, popularity, recent]);
+      await page.reload();
+      await continueRun(page);
+      await page.waitForSelector('#home, #confirm-owner');
+      let read = '';
+      await townPage(page, 'T-B', async () => { read = [await wordsAt(page, '#venue-appetite-letter'), await wordsAt(page, '#venue-appetite-note'), await wordsAt(page, '#venue-mood')].join(' | '); });
+      return read;
+    };
+    const wait = 'Judged January 1. The office looks again after four shows there.', mood = 'Warm to you.';
+    const early = [await as('easy', 63), await as('standard', 63), await as('hard', 63)];
+    await as('standard', 50);
+    for (let k = 0; k < 4; k++) {
+      await playOfficeWeek(page);
+      if (await page.$('#results-continue')) await page.click('#results-continue');
+      await page.waitForSelector('#confirm-owner');
+      await takeRenewals(page);
+    }
+    const four = [50, 50, 50, 50], up = 'Judged January 26: up from C on January 1. | Warm to you, and warming.';
+    const read = [await as('easy', 63, four), await as('standard', 63, four), await as('hard', 63, four)];
+    const cooling = await as('standard', 46, [51, 50, 49, 48]);
+    const fits = [];
+    for (const size of ['Standard', 'Largest']) {
+      await page.evaluate((s) => { document.documentElement.dataset.text = s.toLowerCase(); }, size);
+      await page.setViewportSize({ width: 320, height: 800 });
+      await townPage(page, 'T-B', async () => {
+        fits.push(await page.evaluate(() => {
+          const box = document.querySelector('#venue-card').getBoundingClientRect(), inside = [...document.querySelectorAll('#venue-fields dt, #venue-fields dd, #venue-appetite-note')].every((x) => { const r = x.getBoundingClientRect(); return r.width > 0 && r.left >= box.left - 1 && r.right <= box.right + 1 && x.scrollWidth <= x.clientWidth + 1; });
+          return inside && document.documentElement.scrollWidth <= window.innerWidth;
+        }));
+      });
+    }
+    check(JSON.stringify(early) === JSON.stringify([`B+ | Judged January 1. | ${mood}`, `C | ${wait} | ${mood}`, `C | ${wait} | ${mood}`])
+      && JSON.stringify(read) === JSON.stringify([`B+ | ${up}`, `B+ | ${up}`, `B | ${up}`])
+      && cooling === 'C− | Judged January 26: down from C on January 1. | Fair to you, and cooling.' && fits.every(Boolean) && !errors.length,
+      `a hall's sheet gives the town's appetite as a dated letter (${JSON.stringify({ early, read, cooling, fits, errors })})`);
+    await ctx.close();
+  }
+
+  // 1411. A story's towns have no loves and hates to say how they feel, so the letter's note says it, in the same word as
+  // Then and now (I471).
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const LETTER = { Hot: 'A', Warm: 'B', Fair: 'C', Cool: 'D', Cold: 'F' }, out = [];
+    for (const id of ['T-A', 'T-B', 'T-E']) {
+      await townPage(page, id, async () => {
+        out.push(await page.evaluate(() => ({
+          letter: document.querySelector('#venue-appetite-letter')?.textContent ?? null, note: document.querySelector('#venue-appetite-note')?.textContent ?? null,
+          feeling: document.querySelector('#venue-then [data-reading="current"] td')?.textContent ?? null, mood: !!document.querySelector('#venue-mood'),
+        })));
+      });
+    }
+    check(out.every((x) => !x.mood && x.letter?.[0] === LETTER[x.feeling] && x.note.startsWith(`${x.feeling} ${x.feeling === 'Hot' ? 'on' : 'to'} you. Judged `)) && !errors.length,
+      `a story's halls say how the town feels beside its letter (${JSON.stringify({ out, errors })})`);
+    await ctx.close();
+  }
+
+  // 1412. Jobber reads the letters everybody else does, with the scores each covers in the draft and the average beside its
+  // letter, and it all fits a small phone at the largest text (I471).
+  {
+    const draft = async (level, act) => {
+      const { ctx, page, errors } = await fresh(browser);
+      await page.click('#new-game');
+      await page.click('#scenario-promotion-1952');
+      await page.click(`label[for="difficulty-${level}"]`);
+      await page.click('#start-scenario, #start-promotion');
+      await page.waitForSelector('#draft-table', { timeout: 60000 });
+      const read = await page.evaluate(() => ({
+        cells: [...document.querySelectorAll('#draft-table tr')].filter((tr) => tr.querySelector('td')).map((tr) => [...tr.children].slice(5, 8).map((td) => [td.firstChild.textContent, td.querySelector('.draft-scores')?.textContent ?? null])),
+        averages: [...document.querySelectorAll('#draft-averages dd')].map((x) => x.textContent),
+      }));
+      if (act) await act(page);
+      await ctx.close();
+      return { ...read, errors };
+    };
+    const fits = [];
+    const easy = await draft('easy', async (page) => {
+      for (const text of ['standard', 'largest']) for (const width of [390, 320]) {
+        await page.evaluate((t) => { document.documentElement.dataset.text = t; }, text);
+        await page.setViewportSize({ width, height: 800 });
+        fits.push(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth && [...document.querySelectorAll('.draft-scores')].every((x) => !x.offsetWidth || x.scrollWidth <= x.parentElement.clientWidth + 1)
+          // No figure or name in the averages breaks across lines.
+          && [...document.querySelectorAll('#draft-averages dt, #draft-averages dd')].map((x) => x.querySelector('.narrow-only') ?? x).every((x) => { const longest = Math.max(...x.textContent.split(' ').map((w) => { const r = document.createRange(), at = x.firstChild.data.indexOf(w); r.setStart(x.firstChild, at); r.setEnd(x.firstChild, at + w.length); return r.getClientRects().length; })); return longest === 1; })));
+      }
+    });
+    const normal = await draft('standard');
+    const LETTERS = ['F-', 'F', 'F+', 'D-', 'D', 'D+', 'C-', 'C', 'C+', 'B-', 'B', 'B+', 'A-', 'A', 'A+'], scores = ['0–6', '7–13', '14–19', '20–26', '27–33', '34–39', '40–46', '47–53', '54–59', '60–66', '67–73', '74–79', '80–86', '87–93', '94–100'];
+    const flat = easy.cells.flat(), same = easy.cells.length === normal.cells.length;
+    check(flat.length > 60 && flat.every(([l, s]) => s === scores[LETTERS.indexOf(l)]) && new Set(flat.map(([l]) => l)).size > 5
+      && same && normal.cells.flat().every(([l, s]) => LETTERS.includes(l) && s === null) && fits.every(Boolean)
+      && easy.averages.slice(1, 4).every((x) => /^[A-F][+−]? \d+\.\d$/.test(x)) && !easy.errors.length && !normal.errors.length,
+      `Jobber's draft gives letters with the scores they cover (${JSON.stringify({ first: flat.slice(0, 4), averages: easy.averages, letters: normal.cells.slice(0, 1), fits, errors: [easy.errors, normal.errors] })})`);
   }
 
   await browser.close();

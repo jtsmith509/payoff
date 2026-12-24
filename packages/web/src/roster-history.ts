@@ -1,4 +1,4 @@
-import { ageAt, bandIndex, calendarWeek, estimateIndex, estimateKey, estimateValue, LETTER_BANDS, MONTH_LENGTHS,
+import { ageAt, bandIndex, calendarWeek, estimateIndex, estimateKey, estimateValue, letterBand, LETTER_BANDS, MONTH_LENGTHS,
   type OwnerRosterEntry, type OwnerView, type Weekday, type World } from '@payoff/engine';
 import { namesFor, type RosterMoves } from './contracts';
 import type { Difficulty } from './save';
@@ -39,7 +39,9 @@ function summarize(rows: readonly Ratings[], level: Difficulty): RosterReading {
 export function readingText(r: Ratings, key: Measure, level: Difficulty): string {
   const value = r[key];
   if (value === null) return '—';
-  return banded(key, level) ? LETTER_BANDS[value]!.replace('-', '−') : value.toFixed(1);
+  if (banded(key, level)) return LETTER_BANDS[value]!.replace('-', '−');
+  // Jobber reads the letter everybody else does, with the average itself beside it (I471).
+  return `${key === 'star' || key === 'age' ? '' : `${letterBand(value).replace('-', '−')} `}${value.toFixed(1)}`;
 }
 
 export function changeText(from: Ratings, to: Ratings, key: Measure, level: Difficulty): string {
