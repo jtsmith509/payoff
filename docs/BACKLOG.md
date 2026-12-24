@@ -686,6 +686,16 @@ A part of the website that tells how the game was made and says outright where A
   - **The announcement is read by itself.** One studio had owned up to its AI use elsewhere and still got the "NO", because the release post didn't say so. Every post carries the disclosure in its own text, with the code named first. A link isn't enough.
   - **Saying less in one place than another counts against you.** The other maker named the tools for tests and statistics in one post, and called all the code human-written on the store page.
   - **Bugs fixed after launch count as volatility,** even with good reviews: rules that treated the player and the computer differently, sums that were wrong, slow or broken long saves, and a phone version out after six days of testing. Before launch we show what we tested for each of those, and for how long. For ours that means the same rules for the player and the booker, the money, saves over many years, and the phone.
+- **A third report used other headings, and scored the pitch itself.** Plan for both kinds:
+
+  | Marker | What raised suspicion or lowered it | For Payoff |
+  | --- | --- | --- |
+  | Launch copy | "the old games are dead, so I'm building the modern one", then a list of features | open with a wrestling decision the player makes, not the state of the genre |
+  | Features against proof | a big scope is fine if the maker says what isn't done | say what's built and what isn't, in the same post |
+  | Address | a custom domain helps; a default hosting address hurts | link only to payoffwrestling.com |
+  | Genre authenticity | the working language of the sport, and how the rules were tested against it | the booking: who can afford to lose, why a feud pays once, what a town remembers, the 1950s sources |
+  | Account history | an older account that already talks about the subject | post from an account the owner already uses |
+  | Evidence elsewhere | an AI mention found on another page counted most against that game | nothing to find, because the post already says it |
 - **Show the work, not only the claim:** a few decisions with the pictures that were turned down, a study that changed the game, a bug and how it was found.
 
 ### 176. The promotional kit (raised 2026-12-24)
