@@ -654,6 +654,24 @@ Load Game exports and deletes one save at a time, each from its own poster. The 
 - **Delete asks once,** names how many and lists them, and offers *Export them first*. The game you're playing can't be ticked for deletion, as it can't be deleted today.
 - **While we're there, each row says things twice.** "Port Quinlan Wrestling · Promotion Mode · Week 2, 1952" sits over "Port Quinlan Wrestling · 1952 · Week 2". One name, then the week and where you left off, so more saves fit and the ticks line up.
 
+### 180. See what your picks do without scrolling (raised 2026-12-24)
+
+**Status:** the owner asked for it, looking at the page where you book one bout: "This layout isn't good. You should be able to see the results without scrolling." Their picture was the old page. Version 346 replaced it the same day and fixes only part of this. Next to build here, after 161.
+
+Measured on the new page in a window the size of the owner's (1373 × 771):
+
+- The page is three screens tall. The full forecast starts about 2,100 px down, and the finishes about 1,300.
+- The rating and heat sit between the two faces, so you see them while you pick the winner. They scroll away before you reach the finish, the kind of match and the length, which all change them.
+- About 520 px come before the bout: the week's date and price, the premises, the undo button. *Meet the wrestlers* takes another 120 before the first choice.
+
+**What to build**
+
+1. **The result follows you.** One strip stays at the foot of the window for as long as a bout is open: rating, heat before and after, each wrestler's Drawing Power change, what the crowd will think, and *Lock & next*. It changes with every pick. It takes the place of the forecast box and the bar at the bottom of the page, so nothing is said twice.
+2. **The bout comes first.** The premises, the price and the undo go under the running order at the left, or fold to one line on a phone. *Meet the wrestlers* folds once you've read it for that pair.
+3. **Winner and finish on one screen.** At 1280 × 720 the faces and the four finishes both show without scrolling.
+
+**Done when:** at 1373 × 771, 1280 × 720 and 390 × 844, every choice on the page can be made with the rating and heat in view.
+
 ## Long term
 
 Bigger directions for later: other eras and territories (the 1960s, Japan, the prequel), new systems still at the idea or design stage, expansions, and work the owner has parked or deferred. An item moves to Short term when the owner picks it up.
