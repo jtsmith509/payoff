@@ -12185,7 +12185,7 @@ async function webkitOffice(browser) {
       `Feuds, declared or grown: one table; a feud started from it is declared, booked locked from its row, run, opened on its next weeks, dropped and Ended; a 0.63.0 save opens it on the old rule; 390px fits (${JSON.stringify({ tab, form, declared: declared.slice(0, 120), openedOnStart, pendingFold: pendingFold.slice(0, 120), booked, week1, running: { row: running.row.slice(0, 160), lines: running.lines }, dropped: dropped.slice(0, 80), week2, runningAfter, ended: ended.slice(0, 200), phone, old, errors })})`);
   }
   // 161. A storyline that can't start (the 0.64.0 playtest): territory 2 opens with nearly everyone feuding. A headliner
-  // storyline laid from next week for a man still in another feud stops Play ahead the week it comes due, says why on
+  // storyline laid from next week for a man still in another feud of the player's stops Play ahead the week it comes due, says why on
   // the Feuds row and the headliner panel, and one click ends the other feud, so the storyline's declaration goes through.
   {
     const { ctx, page, errors } = await fresh(browser);
@@ -12204,6 +12204,8 @@ async function webkitOffice(browser) {
       const b = roster.find((y) => y !== a && y !== other && !feudOf(y)) ?? roster.find((y) => y !== a && y !== other);
       const start = s.world.week + 2, id = `${a}-${b}-${E}`, beats = {};
       for (let wk = start; wk <= E; wk++) beats[wk] = wk === E ? { winner: b, finish: 'clean' } : { winner: a, finish: 'dirty' };
+      // The player's own feuds: the office ends one of its own for a headliner (I498).
+      for (const q of s.world.relationships) if (q.program && [q.a, q.b].some((x) => x === a || x === b)) q.program = { ...q.program, how: 'declared', by: 'owner', unbooked: 0 };
       s.scripts = [{ id, who: [a, b], start, end: E, beats, headliner: true }];
       s.plans = [{ id: `script-${id}`, kind: 'end', who: [a, b], until: E, made: s.world.week + 1, headliner: true }];
       localStorage.setItem('payoff-road-to-december', JSON.stringify(s));
@@ -19629,6 +19631,8 @@ async function webkitOffice(browser) {
       const b = roster.find((y) => y !== a && y !== other && !feudOf(y)) ?? roster.find((y) => y !== a && y !== other);
       const start = s.world.week + 2, id = `${a}-${b}-${E}`, beats = {};
       for (let wk = start; wk <= E; wk++) beats[wk] = wk === E ? { winner: b, finish: 'clean' } : { winner: a, finish: 'dirty' };
+      // The player's own feuds: the office ends one of its own for a headliner (I498).
+      for (const q of s.world.relationships) if (q.program && [q.a, q.b].some((x) => x === a || x === b)) q.program = { ...q.program, how: 'declared', by: 'owner', unbooked: 0 };
       s.scripts = [{ id, who: [a, b], start, end: E, beats, headliner: true }];
       s.plans = [{ id: `script-${id}`, kind: 'end', who: [a, b], until: E, made: s.world.week + 1, headliner: true }];
       localStorage.setItem('payoff-road-to-december', JSON.stringify(s));
@@ -34821,6 +34825,108 @@ async function webkitOffice(browser) {
     check(!(await page.$('#classic-bare')), 'he says it once: the next week runs without it');
     check(errors.length === 0, 'no page errors after the warning');
     await ctx.close();
+  }
+  // 1670. The office follows a pinned December main event (I498). Territory 4, week 40: both of the pair are in feuds the
+  // office is running. The shortlist says those end for it, they do, nothing stops the run to the Classic, and November's
+  // Saturday card gives the pair the plan's own result as well as the road card.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 4 });
+    await playAheadTo(page, 'Week 40 ', '#recap');
+    await toWeek(page); await takeRenewals(page);
+    await page.click('#tab-feuds');
+    const pick = await page.$$eval('#headliner-list > li', (rows) => rows.filter((x) => /ends .+ to start it\./.test(x.textContent)).map((x) => x.querySelector('[id^="headline-"]').id)[0]);
+    const listed = (await page.textContent(`li:has(> .row > #${pick}) .so-v:last-of-type`)).replace(/\s+/g, ' ');
+    const [a, b] = pick.replace('headline-', '').split('-');
+    const inFeud = async () => (await saved(page)).world.relationships.filter((r) => r.program && [r.a, r.b].some((x) => x === a || x === b)).map((r) => [r.a, r.b].sort().join());
+    const before = await inFeud(), pair = [a, b].sort().join();
+    await page.click('#' + pick);
+    const strip = async () => { await toWeek(page); await takeRenewals(page); await page.click('#confirm-owner'); await page.waitForSelector('#call-lock', { timeout: 60000 }); await page.click('#tab-card'); return (await page.textContent('#plans-strip')).replace(/\s+/g, ' '); };
+    const soon = await strip();
+    await toWeek(page); await runCards(page); await finishWeek(page);
+    const due = await strip();
+    check(before.length > 0 && !before.includes(pair) && /can't start/i.test(listed) === false && /ends .+ vs .+ to start it/.test(listed), `the shortlist says which of the office's feuds end for the headliner (${JSON.stringify({ before, listed })})`);
+    check(/starts in week 41\. \S+ ends .+ to start it\./.test(soon) && /starts this week ✓\. \S+ ends .+ to start it\./.test(due), `the plan's line says when it starts, and what ends for it (${JSON.stringify([soon, due])})`);
+    await toWeek(page); await runCards(page); await finishWeek(page);
+    const after = await inFeud();
+    check(after.join() === pair, `the office's feuds ended and the pair's began, with nothing pressed (${JSON.stringify({ before, after })})`);
+    await toWeek(page);
+    await playAheadTo(page, 'Week 47', '#recap');
+    const at = (await saved(page)).world.week + 1;
+    await toWeek(page); await takeRenewals(page);
+    if (await page.$('#tv-decline')) await page.click('#tv-decline');
+    await page.click('#confirm-owner'); await page.waitForSelector('#call-lock', { timeout: 60000 });
+    await takeCall(page);
+    const s = await saved(page), beat = s.scripts[0].beats[47], v = s.draft.value;
+    const bouts = ['loop', 'big'].map((w) => v[w].matches.filter((m) => [...m.wrestlers].sort().join() === pair).map((m) => [m.plannedWinner, m.finish, !!m.blowoff]));
+    check(at === 47 && bouts.every((x) => x.length === 1 && x[0].join() === [beat.winner, beat.finish, false].join()), `November's two cards both follow the plan (${JSON.stringify({ at, beat, bouts })})`);
+    const night = (await page.textContent('#plans-strip')).replace(/\s+/g, ' ');
+    if (await page.$('#approve-run')) await page.click('#approve-run'); else await page.click('#run-week');
+    await page.waitForSelector('#plan-ask, #refusal-card, #broadcast-air, #results-continue, #ms-canvas', { timeout: 60000 });
+    check(/on track ✓/.test(night) && !(await page.$('#plan-ask')), `the big show's week runs without a question (${night})`);
+    check(errors.length === 0, `no page errors on the way to the Classic (${errors})`);
+    await ctx.close();
+  }
+  // 1671. A headliner kept waiting by a feud of the player's own (I498): the Card page says so from the week it's due, with
+  // the button that ends that feud, and asks nothing. In the last week it can start the question carries the same button.
+  // Run anyway, and the plan is closed once, on that week's paper; the next week starts clean, with the shortlist back.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 4 });
+    await playAheadTo(page, 'Week 40 ', '#recap');
+    await toWeek(page); await takeRenewals(page);
+    await page.click('#tab-feuds');
+    const pick = await page.$$eval('#headliner-list > li', (rows) => rows.filter((x) => /ends .+ to start it\./.test(x.textContent)).map((x) => x.querySelector('[id^="headline-"]').id)[0]);
+    await page.click('#' + pick);
+    const [a, b] = pick.replace('headline-', '').split('-'), of = (r) => [r.a, r.b].some((x) => x === a || x === b);
+    await toWeek(page); await page.click('#confirm-owner'); await page.waitForSelector('#call-lock', { timeout: 60000 }); await runCards(page); await finishWeek(page);
+    // Its first week, with those feuds the player's own: only the player may end them.
+    const mine = await saved(page);
+    for (const r of mine.world.relationships) if (r.program && of(r)) r.program = { ...r.program, how: 'declared', by: 'owner', unbooked: 0 };
+    const strip = async () => ((await page.$('#plans-strip')) ? (await page.textContent('#plans-strip')).replace(/\s+/g, ' ') : null);
+    const atCall = async () => { await takeRenewals(page); if (await page.$('#tv-decline')) await page.click('#tv-decline'); await page.click('#confirm-owner'); await page.waitForSelector('#call-lock', { timeout: 60000 }); };
+    await promotionRun(page, mine);
+    await atCall();
+    await page.click('#tab-card');
+    const due = await strip(), end = await page.$eval('#plans-strip [id^="plan-clear-"]', (x) => [x.textContent, Math.round(x.getBoundingClientRect().height)]).catch(() => null);
+    check(/Can't start: .+ is still feuding with .+\./.test(due) && !/on track/.test(due) && /^End /.test(end?.[0] ?? ''), `the plan's line says what's in its way, and offers to end it (${JSON.stringify({ due, end })})`);
+    await toWeek(page); await runCards(page);
+    check(!(await page.$('#plan-ask')), 'and the week runs without a question');
+    await finishWeek(page);
+    // The last week it can start (week 47), the player's feuds still running and the pair's not begun.
+    await toWeek(page);
+    await playAheadTo(page, 'Week 47', '#recap');
+    const late = await page.evaluate((t) => JSON.parse(window.__payoffExpand(t)), JSON.stringify(await saved(page)));
+    const wanted = new Map(mine.world.relationships.filter((r) => r.program && of(r)).map((r) => [r.key, r.program])), pair = [a, b].sort().join();
+    for (const r of late.world.relationships) if (of(r)) { delete r.feudEnd; r.program = wanted.get(r.key) ?? null; }
+    const running = async () => (await page.evaluate((t) => JSON.parse(window.__payoffExpand(t)), JSON.stringify(await saved(page)))).world.relationships.filter((r) => r.program && of(r)).map((r) => [r.a, r.b].sort().join());
+    const ask = async () => {
+      await promotionRun(page, late);
+      await atCall(); await takeCall(page);
+      await page.click((await page.$('#approve-run')) ? '#approve-run' : '#run-week');
+      await page.waitForSelector('#plan-ask', { timeout: 60000 });
+      return (await page.textContent('#plan-ask')).replace(/\s+/g, ' ');
+    };
+    const asked = await ask(), fix = await page.textContent('#plan-ask [id^="plan-askfix-"]').catch(() => null);
+    await page.click('#plan-ask [id^="plan-askfix-"]');
+    await page.waitForFunction(() => !document.querySelector('#plan-ask'));
+    const then = await strip();
+    await finishWeek(page);
+    const now = await running();
+    check(late.world.week === 46 && /this is the last week it can start/.test(asked) && /^End /.test(fix ?? '') && /starts this week ✓/.test(then) && now.join() === pair,
+      `in the last week it can start, one press ends the player's feud and the pair's begins (${JSON.stringify({ asked, fix, then, now })})`);
+    await ask();
+    await page.click('#plan-anyway');
+    await finishWeek(page);
+    const told = (await saved(page)).reports.at(-1).plans?.map((x) => [x.met, x.why]);
+    await toWeek(page);
+    const gone = await strip();
+    await page.click('#tab-feuds');
+    const list = await page.$$eval('#headliner-list [id^="headline-"]', (x) => x.length);
+    check(told?.length === 1 && told[0][0] === false && /didn't start in time to end at the show\./.test(told[0][1]) && gone === null && list > 0,
+      `run anyway, and the plan is closed once, with the shortlist back (${JSON.stringify({ told, gone, list })})`);
+    await ctx.close();
+    check(errors.length === 0, `no page errors (${errors})`);
   }
   await browser.close();
   server.close();

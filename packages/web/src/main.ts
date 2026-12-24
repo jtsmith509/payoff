@@ -5,7 +5,7 @@
  */
 import { listStateOf, phoneNow, closeRowMenus } from './screens/table';
 import { weekCardsNow, payoffDate, feudRows, plannerView, rosterRows } from './screens/board-rows';
-import { settledWords, fbStage, type FeudForm, feudRulesOn, classicMark, scriptOfPair, feudDeskNow, calledOn, setFeudCall, blockersOf, blockNote, buildWeek, classicStrip, whyNote, toOffice, feudShareRow, feudsBoard } from './screens/feuds';
+import { settledWords, fbStage, type FeudForm, feudRulesOn, classicMark, scriptOfPair, feudDeskNow, calledOn, setFeudCall, blockersOf, blockNote, clearBlockers, officeEnds, buildWeek, classicStrip, whyNote, toOffice, feudShareRow, feudsBoard } from './screens/feuds';
 import { signedDollars, weekMoneySummary } from './week-money';
 import { trendLabel, svgText, columnChart, bookNights, ledgerView, ledgerList, sumDollars, openTowns, booksFile, fitBooksJump, openRecords, recordLine, type Reign, reignOf, wonLine, championPhoto, titleWall } from './screens/books';
 import { restoreRosterPlace, withMoves, officeStep, moveNames, talentScreen, payControls, rosterFigures, officeSatPrice } from './screens/talent';
@@ -47,7 +47,7 @@ import { PAPER_KIND_LABEL, paperLead, paperName, RENDERED_CLAIMS, renderItem, ty
 import { keepBouts } from './book-feud';
 import { seasonHead } from './season-head';
 import { cashProgress, goalLabels, goalState, roadEvidence } from './campaign-goals';
-import { blockedStarts, blockedWords, bookedDeclarations, startedThisWeek, feudBlockers, feudDeskCards, needsEveryWeek, type FeudDesk } from './feud-table';
+import { blockedStarts, blockedWords, bookedDeclarations, headlinerStart, startedThisWeek, feudBlockers, feudDeskCards, needsEveryWeek, type FeudDesk } from './feud-table';
 import { blowoffReady, matchesNeeded, repeatFor, weeksToward } from '@payoff/engine';
 import { freshNote, matchesShort, repeatNote, withRepeat } from './repeat-words';
 import { gambleLine, likelyMinutes, minutesText, nightLine, tiredLine } from './night-words';
@@ -166,7 +166,7 @@ import { bookingBelt, canBeTitleBout, carriesTitle, keepTitleLegal, legacyDqLine
 import { buildingOf, companyOf, townPrefix } from './places';
 import { bestMatches, biggestCrowds, newRunId, recordSeasons, runWeek, sampleStars, startRun, validRunRecord, type RunRecord } from './records';
 import { PROMOTION, ROAD, SANDBOX, SCENARIOS, VACANT, menuListed, nextTentpole, runIdentity, savedCareer, scenarioDef, scenarioIds, yearEnd, type Drafted, type ScenarioDef } from './scenarios';
-import { activePlans, applyEdits, departedOf, feudEndOf, headlinerOut, officeDrop, unavailableConflict, pairKey, planConflicts, planText, replanScript, scriptActive, scriptBeats, scriptConflicts, settlePlans, settleScripts, validPlans, withScriptConflicts, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
+import { activePlans, applyEdits, departedOf, feudEndOf, followBeats, headlinerOut, officeDrop, unavailableConflict, pairKey, planConflicts, planText, replanScript, scriptActive, scriptBeats, scriptConflicts, settlePlans, settleScripts, validPlans, withScriptConflicts, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
 import { gameKey, groupSaves, playedWhen } from './load-list';
 import { campaignLength, careerSaves, continueLine, keptName, tabStep } from './front';
 import { recoveryWeek, separateCareer } from './recovery';
@@ -526,6 +526,9 @@ function scriptedProposal(d: CardsDecision): WeekCards | null {
     out = which === 'loop' ? { ...out, loop: builtCardOf(d, 'loop', res.slots) } : { ...out, big: builtCardOf(d, 'big', res.slots) };
     changed = true;
   }
+  // His own version of a scripted match, on whichever card it's left, takes the script's result too (I498).
+  const followed = followBeats(out, beats);
+  if (followed !== out) { out = followed; changed = true; }
   return changed ? out : null;
 }
 /** The engine's next step, with a cards decision's proposal following the owner's scripts (D134 M2). */
@@ -550,6 +553,9 @@ function stepScripted(world: World, answers: WeekAnswers): StepResult {
 }
 /** The week as the booker booked it (I418), before the owner's scripts went on: he speaks for no match that isn't his. */
 let bookerCards: { week: number; cards: WeekCards | null } = { week: -1, cards: null };
+/** A bout as the booker had it before the plans were put on his cards (I498): the same bout and pair on his own, else as it is. */
+const bookersOwn = (m: MatchBooking): MatchBooking => (bookerCards.cards ? [...bookerCards.cards.loop.matches, ...(bookerCards.cards.big?.matches ?? [])] : [])
+  .find((x) => x.id === m.id && pairKeyOf(x.wrestlers[0], x.wrestlers[1]) === pairKeyOf(m.wrestlers[0], m.wrestlers[1])) ?? m;
 /** The booker's own premise picks this week (D178), before the owner's desk: what clearing a choice goes back to. */
 let bookerPicks: { week: number; list: readonly PremiseChoice[] } = { week: -1, list: [] };
 /**
@@ -565,7 +571,7 @@ function withDesk(world: World, answers: WeekAnswers, s: Extract<StepResult, { k
   // The owner's feud calls (D209), and a storyline of his whose start has come with no feud running yet: his declaration.
   if (world.feuds) {
     const desk = game.feudDesk?.week === wk ? game.feudDesk : { week: wk, declare: [], drop: [] };
-    for (const t of deskTries(world, desk)) { const p = feudDeskCards(proposal, t, wk); if (p === proposal) break; if (ok(p)) { proposal = p; break; } }
+    for (const t of deskTries(world, desk, proposal)) { const p = feudDeskCards(proposal, t, wk); if (p === proposal) break; if (ok(p)) { proposal = p; break; } }
   }
   if (proposal === d.proposal) return s;
   return { ...s, decision: { ...d, proposal } };
@@ -573,16 +579,26 @@ function withDesk(world: World, answers: WeekAnswers, s: Extract<StepResult, { k
 /**
  * The owner's feud calls for the week as the cards take them (D209): with his storylines whose start has come and no feud
  * running yet declared too, then without them should that card be turned away. The proposal and a draft of the cards
- * read the same calls (BACKLOG 78: the call locks from the draft).
+ * read the same calls (BACKLOG 78: the call locks from the draft). A headliner's start ends the office's own feud that's
+ * in its way (I498), unless `cards` pay that feud off this week.
  */
-function deskTries(world: World, desk: FeudDesk): FeudDesk[] {
+function deskTries(world: World, desk: FeudDesk, cards?: WeekCards): FeudDesk[] {
   const wk = world.week + 1;
   const running = new Set(world.relationships.filter((r) => r.program).map((r) => pairKey(r.a, r.b)));
   const due = (game!.scripts ?? []).filter((x) => scriptActive(x) && x.start <= wk && x.end >= wk && !running.has(pairKey(x.who[0], x.who[1]))
-    && ![...desk.declare, ...desk.drop].some((y) => pairKey(y.a, y.b) === pairKey(x.who[0], x.who[1]))
-    // One feud each (the 0.64.0 playtest): a storyline whose pair is still in another feud can't start; the page says so.
-    && !feudBlockers(world.relationships, desk.drop, x.who[0], x.who[1]).length).map((x) => ({ a: x.who[0], b: x.who[1] }));
-  return due.length ? [{ ...desk, declare: [...desk.declare, ...due] }, desk] : [desk];
+    && ![...desk.declare, ...desk.drop].some((y) => pairKey(y.a, y.b) === pairKey(x.who[0], x.who[1])));
+  const paid = [cards?.loop, cards?.big].flatMap((cd) => cd?.matches.filter((m) => m.blowoff).map((m) => ({ a: m.wrestlers[0], b: m.wrestlers[1] })) ?? []);
+  // One feud each (the 0.64.0 playtest): a storyline whose pair is still in another feud can't start; the page says so.
+  const starts = due.flatMap((x) => {
+    const [a, b] = x.who;
+    const s = x.headliner ? headlinerStart(x, world.relationships, desk.drop, paid, wk, C.BLOWOFF_MIN_WEEKS)
+      : feudBlockers(world.relationships, desk.drop, a, b).length ? null : { ends: [] };
+    return s ? [{ a, b, ends: s.ends }] : [];
+  });
+  const withStarts = (list: typeof starts): FeudDesk => ({ ...desk, declare: [...desk.declare, ...list.map(({ a, b }) => ({ a, b }))],
+    drop: [...desk.drop, ...list.flatMap((x) => x.ends.map((d) => ({ ...d, by: 'booker' as const })))] });
+  const free = starts.filter((x) => !x.ends.length);
+  return [...(free.length < starts.length ? [withStarts(starts)] : []), ...(free.length ? [withStarts(free)] : []), desk];
 }
 /**
  * The owner's premise for a pair this week (D178): a kind, 'none' to sell it on nothing, or null to leave it to the
@@ -3316,10 +3332,12 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers, office
     const mainBlowoffs = new Set(result.events.filter((e) => e.type === 'match_result' && e.payload.cardKind !== 'loop' && e.payload.index === Number(e.payload.matchCount) - 1 && (e.payload.booked as { blowoff?: boolean } | undefined)?.blowoff === true).map((e) => pairKeyOf(e.participants[0]!, e.participants[1]!)));
     const ended = result.events.flatMap((e) => ((how) => (how ? [{ how, e }] : []))(feudEndOf(e))).map(({ how, e }) => ({ a: e.participants[0]!, b: e.participants[1]!, how, ...(e.type === 'blowoff' && mainBlowoffs.has(pairKeyOf(e.participants[0]!, e.participants[1]!)) ? { main: true } : {}) }));
     const roster = new Set(result.world.promotion?.roster ?? []);
-    const out = settlePlans(g.plans ?? [], g.world.week + 1, played, ended, (id) => roster.has(id), { name: (id) => nameIn(result.world, id), pronouns: (id) => pronounsOf(result.world.characters[id]),
+    // A plan whose feud never started, with too few weeks left to build it, is closed once (I498).
+    const startedBy = { minWeeks: C.BLOWOFF_MIN_WEEKS, running: (a: string, b: string) => !!result.world.relationships.find((r) => pairKey(r.a, r.b) === pairKey(a, b))?.program };
+    const out = settlePlans(g.plans ?? [], g.world.week + 1, played, ended, (id) => roster.has(id), { name: (id) => nameIn(result.world, id), pronouns: (id) => pronounsOf(result.world.characters[id]), ...startedBy,
       afterMiss: (a, b) => afterMiss(result.world, a, b, g.scenario.endWeek, id => nameIn(result.world, id), C) });
     g.plans = out.plans;
-    if (g.scripts?.length) g.scripts = settleScripts(g.scripts, g.world.week + 1, played, ended, (id) => roster.has(id), { name: (id) => nameIn(result.world, id) }, !!g.world.feuds);
+    if (g.scripts?.length) g.scripts = settleScripts(g.scripts, g.world.week + 1, played, ended, (id) => roster.has(id), { name: (id) => nameIn(result.world, id), ...startedBy }, !!g.world.feuds);
     if (out.settled.length) rep.plans = out.settled.map((p) => ({ text: planText(p, { name: (id) => nameIn(result.world, id) }, showName), met: p.result!.met, why: p.result!.why }));
   }
   // The Saturday's bill as it was advertised (I202): the approved card, the names as billed that week, the week's price.
@@ -8912,7 +8930,7 @@ function planCtx(): PlanContext {
     minWeeks: C.BLOWOFF_MIN_WEEKS,
     feudRules: feudRulesOn(),
     // Still in another feud (a drop on this week's desk frees them): no start fix, the reason instead (Version 229 review).
-    blocked: (a, b) => { const bl = feudBlockers(w.relationships, feudDeskNow().drop, a, b); return bl.length ? blockedWords(bl, nameOf).why : null; },
+    blocked: (a, b) => { const bl = blockersOf(a, b); return bl.length ? blockedWords(bl, nameOf) : null; },
   };
 }
 /** The house a Special Attraction adds where there's room (D164 step 5): demand goes as appeal^0.8. */
@@ -9162,6 +9180,19 @@ function applyPlanFix(c0: PlanConflict): void {
     save(); render();
     return;
   }
+  if ('clear' in fix) {
+    const approved = game.answers.cards;
+    clearBlockers(...fix.clear, 'plans-strip');
+    if (!approved) return;
+    // Cards already approved take the feud calls as they stand now, so the week that runs is the one the plan needs.
+    const g = game, wk = g.world.week + 1;
+    const fits = deskTries(g.world, feudDeskNow(), approved).map((t) => feudDeskCards(approved, t, wk)).find((p) => stepWeek(g.world, C, { ...g.answers, cards: p }).kind !== 'invalid');
+    if (fits) g.answers = { ...g.answers, cards: fits };
+    afterChange();
+    focusAfter = 'plans-strip';
+    save(); render();
+    return;
+  }
   if ('reschedule' in fix) { rescheduleScript(fix.reschedule); return; }
   if ('replan' in fix) { replanFrom(fix.replan); return; }
   if (fix.start) {
@@ -9209,7 +9240,7 @@ function plansStrip(withAsk = false): HTMLElement | null {
     // Reschedule only when there's somewhere to move it; otherwise say why (Codex R9).
     if ('reschedule' in c.fix) { const r = reschedulePlan(c.fix.reschedule); if ('why' in r) return h('span', { class: 'note', id: `${at}-why-${c.plan.id}` }, r.why); }
     const alt = c.alt ? h('button', { class: 'link', id: `${at}-alt-${c.plan.id}`, onclick: () => applyPlanFix({ ...c, fix: c.alt! }) }, c.alt.label) : null;
-    return ('take' in c.fix) || ('edits' in c.fix) || ('reschedule' in c.fix) || atCards ? [h('button', { class: 'take' in c.fix ? 'link tap44' : 'link', id: `${at}-${c.plan.id}`, onclick: () => applyPlanFix(c) }, c.fix.label), alt ? [' · ', alt] : null] : null;
+    return ('take' in c.fix) || ('edits' in c.fix) || ('reschedule' in c.fix) || ('clear' in c.fix) || atCards ? [h('button', { class: 'take' in c.fix ? 'link tap44' : 'link', id: `${at}-${c.plan.id}`, onclick: () => applyPlanFix(c) }, c.fix.label), alt ? [' · ', alt] : null] : null;
   };
   const only = !!ask && classicOnly();
   return h('aside', { class: 'plans-strip', id: 'plans-strip', tabindex: -1, 'aria-label': only ? 'The Classic' : 'Your plans' },
@@ -9240,10 +9271,27 @@ function plansStrip(withAsk = false): HTMLElement | null {
       const last = p.until === wk;
       return h('li', { id: `plan-${p.id}`, class: c ? 'clash' : '' },
         h('span', {}, planText(p, ctx, showName)), ' ',
-        c ? [h('span', { class: 'bad' }, `· ${c.text} `), fixBtn(c)] : h('span', { class: 'note' }, checked ? (last ? '· this week ✓' : '· on track ✓') : last ? '· this week' : ''),
+        c ? [h('span', { class: 'bad' }, `· ${c.text} `), fixBtn(c)] : planWaits(p) ?? h('span', { class: 'note' }, checked ? (last ? '· this week ✓' : '· on track ✓') : last ? '· this week' : ''),
         ' ', h('button', { class: 'link unpin', id: `unpin-${p.id}`, 'aria-label': `Unpin: ${planText(p, ctx, showName)}`, onclick: () => { g.plans = (g.plans ?? []).filter((x) => x.id !== p.id); dropScriptOf(p.id); focusAfter = 'plans-strip'; afterScriptChange(); } }, 'Unpin'));
     })));
 }
+/**
+ * Where a plan stands whose feud hasn't started (I498): the week it starts, and the office's own feud that ends for it; or
+ * the owner's feud that's in the way, with the button that ends it. Null for every other plan.
+ */
+function planWaits(p: Plan): Child | null {
+  if (p.kind !== 'end' || p.who.length !== 2 || !feudRulesOn()) return null;
+  const [a, b] = p.who as [string, string], wk = game!.world.week + 1, s = scriptOfPair(a, b);
+  if (programNow(a, b) || !s || !scriptActive(s)) return null;
+  const starts = s.start > wk, bl = blockersOf(a, b), ends = officeEnds(a, b);
+  if (bl.length && !starts) { const w = blockedWords(bl, nameOf); return [h('span', { class: 'bad' }, `· Can't start: ${w.why}. `), h('button', { class: 'link tap44', id: `plan-clear-${p.id}`, onclick: () => clearBlockers(a, b, 'plans-strip') }, w.act)]; }
+  const now = !!(cardsNow() ?? game!.answers.cards)?.feuds?.declare?.some((d) => pairKey(d.a, d.b) === pairKey(a, b));
+  if (starts || now) return h('span', { class: 'note' }, `· ${starts ? `starts in week ${wkNo(s.start)}` : 'starts this week ✓'}${ends ? `. ${officeEndsWords(ends)}` : ''}`);
+  // Due, and nothing of the owner's in the way: the office pays its own feud off on this week's cards first.
+  return h('span', { class: 'note' }, ends ? `· not started yet: ${ends} pays off first` : '· not started yet');
+}
+/** Said wherever a headliner takes a wrestler out of a feud the office is running (I498). */
+const officeEndsWords = (pairs: string) => `${Cap(bookerShort(bookerName()))} ends ${pairs} to start it.`;
 /**
  * Book a pairing this week (D133 L1): into the loop card's builder, as its main event when that slot is free, else the
  * slot being built or the first open one. The player then chooses (or hands the booker) the winner, finish and length.
@@ -9490,9 +9538,11 @@ function weeklyBooking(start: number, end: number, built: number): string {
 
 /** A new pair under the feud rules must first be free to start. Older saves can keep both feuds going. */
 function headlinerTiming(x: Headliner, end: number): HTMLElement {
-  const block = x.running ? [] : blockersOf(x.a, x.b);
+  // Pinned, it's laid out week by week and the office gives way (I498); a clash with another storyline makes it a plan only.
+  const yields = !x.running && !scriptClash([x.a, x.b], x.start, end);
+  const block = x.running ? [] : blockersOf(x.a, x.b, yields), ends = yields && !block.length ? officeEnds(x.a, x.b) : null;
   const clash = !feudRulesOn() && x.breaks?.length ? x.breaks.map(([a, b]) => `${nameOf(a)} vs ${nameOf(b)}`).join(' and ') : null;
-  const risk = block.length ? `Can't start yet. ${blockedWords(block, nameOf).why}. ` : '';
+  const risk = block.length ? `Can't start yet. ${blockedWords(block, nameOf).why}. ` : ends ? `${officeEndsWords(ends)} ` : '';
   const timing = x.running
     ? `${x.stale ? 'Stale by December' : 'Fresh in December'} · ${x.weeks + end - x.start} weeks built by then.`
     : `A new pairing · best start ${buildWeek(x.start)}${x.lastStart === x.start ? ' (last possible start)' : ` · last start ${buildWeek(x.lastStart)}`}.${x.stale ? ' Stale by December.' : ''}`;
@@ -9544,6 +9594,7 @@ function headlinerPanel(): HTMLElement | null {
         h('button', { class: 'link', id: 'headliner-change', onclick: () => { g.plans = (g.plans ?? []).filter((x) => x.id !== hp.id); g.scripts = (g.scripts ?? []).filter((x) => `script-${x.id}` !== hp.id); focusAfter = 'headliner'; afterScriptChange(); } }, 'Choose another')),
       h('div', { class: 'fp-head' }, pairFaces(a, b, 22), h('b', {}, names(a, b)), h('span', { class: 'note' }, running ? ` · ${rel!.program!.weeks} wk built${yours ? ' · yours' : ''}` : ' · not started')),
       yours ? h('p', { class: 'note', id: 'headliner-yours' }, `Yours now: the office won't drop it before ${classicShort()}.`) : null,
+      !running && planned !== undefined && !block && officeEnds(a, b) ? h('p', { class: 'note', id: 'headliner-ends' }, officeEndsWords(officeEnds(a, b)!)) : null,
       block,
       h('p', { class: held || block || !tc || (start === now && together === false) ? 'warn-line' : 'note', id: 'headliner-need' }, h('b', {}, 'Next: '), need),
       path.length ? h('ul', { class: 'plain hl-steps', id: 'headliner-steps' }, path.map((x) => h('li', { class: x.week === now ? 'now' : '' },
@@ -13356,7 +13407,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       const endIt = () => { const { finish: f, ...x } = live(); const keep = (builds.keep ?? []).filter((k) => k !== pk); set({ ...x, ...(f && f !== 'draw' ? { finish: f } : {}), blowoff: true, blowoffBy: 'booker' }, { keep }); };
       const blowoff = s.blowoff && s.blowoffBy === 'booker'
         ? h('p', { class: 'call-blowoff', id: 'call-blowoff' }, ic('trophy', 13), `${Cap(bookerName())} ends the feud tonight · `, h('button', { class: 'link', id: 'call-keep', onclick: keepOn }, 'Keep it going'))
-        : main.blowoff && s.blowoffBy === 'owner' && !s.blowoff
+        // His own card may have ended it tonight, where the plan carries on (I498).
+        : !s.blowoff && (main.blowoff ? s.blowoffBy === 'owner' : bookersOwn(main).blowoff)
         ? h('p', { class: 'call-blowoff', id: 'call-blowoff' }, 'The feud keeps going · ', h('button', { class: 'link', id: 'call-end', onclick: endIt }, 'End it tonight'))
         : null;
       // The main event as it stands on screen (the playtest's Critical, BACKLOG 95): the crowd note follows the owner's pick,
@@ -13408,7 +13460,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       };
       return h('section', { class: 'stack call', id: 'call', 'aria-labelledby': 'call-title' },
         callNote ? h('p', { class: 'msg warn', id: 'call-note', role: 'status' }, callNote) : null,
-        ((note) => (note && s.stip === null ? h('p', { class: 'note', id: 'call-plan-stip' }, note) : null))(planOf(main) && planStipNote(main, planOf(main)!.finish, bookerName())),
+        ((note) => (note && !s.stip ? h('p', { class: 'note', id: 'call-plan-stip' }, note) : null))(planOf(main) && planStipNote(bookersOwn(main), planOf(main)!.finish, bookerName())),
         goal ? h('p', { class: 'note call-goal', id: 'call-goal' }, goal) : null,
         h('header', { class: 'call-head' },
           show ? h('p', { class: 'call-show bill', id: 'call-show' }, show) : null,

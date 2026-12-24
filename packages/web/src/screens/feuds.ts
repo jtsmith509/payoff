@@ -113,7 +113,7 @@ export function setFeudCall(kind: 'declare' | 'drop', a: string, b: string, on: 
     const { feuds: _f, ...bare } = g.draft.value as WeekCards;
     const base = page.bookerFeuds.week === wk && page.bookerFeuds.feuds ? { ...bare, feuds: page.bookerFeuds.feuds } : bare;
     // A storyline his call frees to start is declared in the draft too, as in the proposal (BACKLOG 78).
-    const tries = g.world.feuds ? page.deskTries(g.world, d) : [d];
+    const tries = g.world.feuds ? page.deskTries(g.world, d, base) : [d];
     const fits = tries.map((t) => feudDeskCards(base, t, wk)).find((p) => stepWeek(g.world, page.C, { ...g.answers, cards: p }).kind !== 'invalid');
     g.draft = { ...g.draft, value: fits ?? feudDeskCards(base, d, wk) };
   }
@@ -155,13 +155,21 @@ function undoFeudCall(kind: 'declare' | 'drop', a: string, b: string): void {
   page.focusAfter = kind === 'declare' ? 'feud-start' : `feud-row-${a}-${b}`;
   if (s && s.start >= page.game!.world.week + 1) page.removeScript(s.id); else { page.save(); page.render(); }
 }
-/** What keeps a pair's feud from starting (D209, one feud each), as this week's cards stand: none under the old rule. */
-export const blockersOf = (a: string, b: string) => (feudRulesOn() && page.game ? feudBlockers(page.game.world.relationships, feudDeskNow().drop, a, b) : []);
+/** The pair is the Classic's headliner, laid out week by week: the office ends a feud of its own that's in the way (I498). */
+const officeYields = (a: string, b: string): boolean => { const s = page.game ? scriptOfPair(a, b) : undefined; return !!s?.headliner && scriptActive(s); };
+/** What keeps a pair's feud from starting (D209, one feud each), as this week's cards stand: none under the old rule. `headliner`: as it would be once pinned. */
+export const blockersOf = (a: string, b: string, headliner = officeYields(a, b)) => (feudRulesOn() && page.game ? feudBlockers(page.game.world.relationships, feudDeskNow().drop, a, b, headliner) : []);
+/** The office's own feuds that end so a headliner can start (I498), in words: "Otis Colter vs Bulldog Crane". Null with none. */
+export function officeEnds(a: string, b: string): string | null {
+  const own = new Set(blockersOf(a, b, true).map((x) => pairKey(x.a, x.b)));
+  const pairs = new Map(blockersOf(a, b, false).filter((x) => !own.has(pairKey(x.a, x.b))).map((x) => [pairKey(x.a, x.b), `${page.nameOf(x.a)} vs ${page.nameOf(x.b)}`]));
+  return pairs.size ? [...pairs.values()].join(' and ') : null;
+}
 /**
  * The one-click end (the 0.64.0 playtest): every feud that keeps the pair's from starting is dropped this week, its
  * storyline with it, so the pair's own declaration goes through.
  */
-function clearBlockers(a: string, b: string, focus: string): void {
+export function clearBlockers(a: string, b: string, focus: string): void {
   const g = page.game!;
   for (const x of blockersOf(a, b)) {
     const s = scriptOfPair(x.a, x.b);

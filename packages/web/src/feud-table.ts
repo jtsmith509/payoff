@@ -3,7 +3,7 @@
  * (the next weeks' results and the payoff), the off-script flag and the Feud column's labels.
  */
 import { cooling, FEUD_COOL_WEEKS, pairKey, type FeudEndReason, type HeatPathWeek, type Relationship, type WeekCards } from '@payoff/engine';
-import { scriptActive, type FeudScript } from './plans';
+import { scriptActive, withoutPayoff, type FeudScript } from './plans';
 
 /** Who started a feud: the owner, the booker, the pair's heat, or (the old rule) a program. */
 export type FeudOrigin = 'owner' | 'booker' | 'grown' | 'program';
@@ -85,8 +85,8 @@ export function labelsOf(key: string, tags: { hottest?: string; paper?: string; 
   return out;
 }
 
-/** The owner's feud calls this week (D209): feuds he declares and drops, merged into the week's cards. */
-export interface FeudDesk { week: number; declare: Array<{ a: string; b: string }>; drop: Array<{ a: string; b: string }> }
+/** The owner's feud calls this week (D209): feuds he declares and drops, merged into the week's cards. `by` marks a drop as the office's own, made for a headliner (I498). */
+export interface FeudDesk { week: number; declare: Array<{ a: string; b: string }>; drop: Array<{ a: string; b: string; by?: 'booker' }> }
 
 const isPair = (x: unknown): x is { a: string; b: string } => !!x && typeof x === 'object' && typeof (x as { a?: unknown }).a === 'string' && typeof (x as { b?: unknown }).b === 'string';
 export function validFeudDesk(x: unknown): x is FeudDesk {
@@ -134,9 +134,11 @@ export function feudDeskCards(cards: WeekCards, desk: FeudDesk | undefined, week
   ];
   const drop = [
     ...(cards.feuds?.drop ?? []).filter((d) => !dropped.has(pairKey(d.a, d.b)) && !taken.has(pairKey(d.a, d.b))),
-    ...desk.drop.map((d) => ({ a: d.a, b: d.b, by: 'owner' as const })),
+    ...desk.drop.map((d) => ({ a: d.a, b: d.b, by: d.by ?? 'owner' as const })),
   ];
-  return { ...cards, feuds: { ...(declare.length ? { declare } : {}), ...(drop.length ? { drop } : {}) } };
+  // A feud the office ends for the headliner isn't also paid off on the same cards (I498).
+  const over = desk.drop.filter((d) => d.by === 'booker');
+  return { ...(over.length ? withoutPayoff(cards, over) : cards), feuds: { ...(declare.length ? { declare } : {}), ...(drop.length ? { drop } : {}) } };
 }
 
 /** A feud that keeps one of a pair from starting theirs (one feud each, D209): who, and the pair of that feud. */
@@ -144,15 +146,29 @@ export interface FeudBlocker { who: string; a: string; b: string }
 /**
  * What keeps a pair's feud from starting (D209: one feud each): each of the two already in another running feud that
  * isn't dropped this week. Empty when nothing stands in the way. The engine refuses the declaration otherwise.
+ * `headliner`: the pair is pinned for the Classic, and the office ends a feud of its own for it (I498), so only the owner's count.
  */
-export function feudBlockers(rels: readonly Relationship[], drops: ReadonlyArray<{ a: string; b: string }>, a: string, b: string): FeudBlocker[] {
+export function feudBlockers(rels: readonly Relationship[], drops: ReadonlyArray<{ a: string; b: string }>, a: string, b: string, headliner = false): FeudBlocker[] {
   const own = pairKey(a, b), dropped = new Set(drops.map((d) => pairKey(d.a, d.b)));
   const out: FeudBlocker[] = [];
   for (const who of [a, b]) {
     const r = rels.find((x) => x.program && (x.a === who || x.b === who) && pairKey(x.a, x.b) !== own && !dropped.has(pairKey(x.a, x.b)));
+    if (headliner && r?.program?.by !== 'owner') continue;
     if (r) out.push({ who, a: who, b: r.a === who ? r.b : r.a });
   }
   return out;
+}
+/**
+ * A pinned headliner's start this week (I498): the office feuds to end so it can, once each, or null when it can't start:
+ * a feud of the owner's stands in the way, or the office has booked the payoff of its own this week (`paid`), which the
+ * pair waits for unless this is the last week it can start.
+ */
+export function headlinerStart(s: FeudScript, rels: readonly Relationship[], drops: ReadonlyArray<{ a: string; b: string }>, paid: ReadonlyArray<{ a: string; b: string }>, week: number, minWeeks: number): { ends: Array<{ a: string; b: string }> } | null {
+  const [a, b] = s.who;
+  if (feudBlockers(rels, drops, a, b, true).length) return null;
+  const inWay = feudBlockers(rels, drops, a, b), paying = new Set(paid.map((x) => pairKey(x.a, x.b)));
+  if (week < s.end - minWeeks && inWay.some((x) => paying.has(pairKey(x.a, x.b)))) return null;
+  return { ends: [...new Map(inWay.map((x) => [pairKey(x.a, x.b), { a: x.a, b: x.b }])).values()] };
 }
 /**
  * The owner's storylines due to start by `week` that can't (D209): active, started, not yet running, and blocked by
@@ -163,7 +179,7 @@ export function blockedStarts(scripts: readonly FeudScript[], rels: readonly Rel
   return scripts.flatMap((s) => {
     const [a, b] = s.who;
     if (!scriptActive(s) || s.start > week || s.end < week || running.has(pairKey(a, b))) return [];
-    const blockers = feudBlockers(rels, drops, a, b);
+    const blockers = feudBlockers(rels, drops, a, b, s.headliner === true);
     // The last week it can start and still be built long enough to end at its show.
     return blockers.length ? [{ a, b, ...(s.headliner ? { headliner: true as const } : {}), blockers, lastStart: s.end - minWeeks }] : [];
   });

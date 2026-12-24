@@ -177,6 +177,29 @@ describe('settlePlans', () => {
   });
 });
 
+describe('a plan whose feud never started (I498)', () => {
+  const lost = { ...ctx, running: () => false, minWeeks: 4 };
+  const head = plan('end', ['a', 'b'], 51, { headliner: true });
+  it('is closed once, the week its last start goes by, and not before', () => {
+    expect(settlePlans([head], 46, [], [], () => true, lost).settled).toEqual([]);
+    expect(settlePlans([head], 47, [], [], () => true, lost).settled[0]?.result).toEqual({ week: 47, met: false, why: "A vs B didn't start in time to end at the show." });
+    expect(settlePlans([head], 47, [], [], () => true, { ...lost, running: () => true }).settled).toEqual([]);
+    // without the week's end known, as before
+    expect(settlePlans([head], 47, [], [], () => true, ctx).settled).toEqual([]);
+    // Any other feud's plan has a later show to move to, so it stays open.
+    expect(settlePlans([plan('end', ['a', 'b'], 51)], 47, [], [], () => true, lost).settled).toEqual([]);
+  });
+  it('its storyline stops with it', async () => {
+    const { settleScripts } = await import('../src/plans');
+    const s = { id: 'ab', who: ['a', 'b'] as [string, string], start: 41, end: 51, beats: {}, headliner: true as const };
+    expect(settleScripts([s], 46, [], [], () => true, lost, true)[0]).toBe(s);
+    expect(settleScripts([s], 47, [], [], () => true, lost, true)[0]).toMatchObject({ state: 'missed', settled: { week: 47, why: "A vs B didn't start in time to end at the show." } });
+    expect(settleScripts([s], 47, [], [], () => true, { ...lost, running: () => true }, true)[0]).toBe(s);
+    const { headliner: _h, ...other } = s;
+    expect(settleScripts([other], 47, [], [], () => true, lost, true)[0]).toBe(other);
+  });
+});
+
 describe('the Classic headliner (D133 L1)', () => {
   const cards: WeekCards = { loop: card('loop', [m('l1', 'c', 'd')]), big: card('big', [m('b1', 'e', 'f')]) };
   const notRunning: PlanContext = { ...ctx, running: () => false, minWeeks: 4 };
@@ -208,12 +231,12 @@ describe('the Classic headliner (D133 L1)', () => {
     // the old rules: booking the pair together starts it
     expect(planConflicts(head, booked, 47, notRunning)).toEqual([]);
   });
-  it('under the feud rules a pairing blocked by another feud gets no start fix, only the reason (Version 229 review)', () => {
-    const rules: PlanContext = { ...notRunning, feudRules: true, blocked: (a, b) => (a === 'x' || b === 'x' ? 'X is still feuding with Z' : null) };
+  it('under the feud rules a pairing blocked by another feud gets the reason and the button that ends it, not a start fix (Version 229 review, I498)', () => {
+    const rules: PlanContext = { ...notRunning, feudRules: true, blocked: (a, b) => (a === 'x' || b === 'x' ? { why: 'X is still feuding with Z', act: 'End X vs Z' } : null) };
     const [c] = planConflicts([plan('end', ['x', 'y'], 51, { headliner: true })], cards, 47, rules);
     expect(c?.text).toMatch(/last week it can start/);
     expect(c?.text).toMatch(/X is still feuding with Z: end that feud first\./);
-    expect(c?.fix).toBeUndefined();
+    expect(c?.fix).toEqual({ label: 'End X vs Z', clear: ['x', 'y'] });
     // unblocked, the fix stays
     expect(planConflicts([plan('end', ['x', 'y'], 51, { headliner: true })], cards, 47, { ...rules, blocked: () => null })[0]?.fix).toEqual({ label: 'Book this pairing', book: ['x', 'y'], start: true });
     // the old rules don't declare, so a block doesn't matter there
@@ -262,13 +285,32 @@ describe('feud scripts (D134 M2)', () => {
     const [d] = scriptConflicts([script()], [companion], { loop: card('loop', [m('l1', 'c', 'd')]) }, 44, ctx);
     expect(d).toMatchObject({ text: 'B and H aren\'t booked: this week\'s script has H beat B, dirty.', fix: { label: 'Book this pairing', book: ['b', 'h'], start: true } });
     // under the feud rules a pair still in another feud gets the reason, not a start fix the engine would refuse (Version 229 review)
-    const [e] = scriptConflicts([script()], [companion], { loop: card('loop', [m('l1', 'c', 'd')]) }, 44, { ...ctx, feudRules: true, blocked: () => 'B is still feuding with C' });
+    const [e] = scriptConflicts([script()], [companion], { loop: card('loop', [m('l1', 'c', 'd')]) }, 44, { ...ctx, feudRules: true, blocked: () => ({ act: 'End B vs C', why: 'B is still feuding with C' }) });
     expect(e?.text).toBe('B and H aren\'t booked: this week\'s script has H beat B, dirty. B is still feuding with C: end that feud first.');
-    expect(e?.fix).toBeUndefined();
+    expect(e?.fix).toEqual({ label: 'End B vs C', clear: ['b', 'h'] });
     // the last week is the blowoff: the companion End plan checks it, not the script
     expect(scriptConflicts([script()], [companion], cards(), 46, ctx)).toEqual([]);
     // without its End plan (settled or unpinned) a script asks nothing
     expect(scriptConflicts([script()], [], cards({ plannedWinner: 'b' }), 44, ctx)).toEqual([]);
+  });
+  it('the office books the week\'s beat on both cards, wherever the pair works, and never pays the feud off early (I498)', async () => {
+    const { followBeats, scriptBeats, scriptConflicts } = await import('../src/plans');
+    const beats = scriptBeats([script()], 44);
+    const wrong: WeekCards = {
+      loop: card('loop', [m('l1', 'c', 'd'), m('l2', 'h', 'b', { plannedWinner: 'h', finish: 'dirty' })]),
+      big: card('big', [m('b1', 'e', 'f'), m('b2', 'b', 'h', { plannedWinner: 'b', finish: 'dq', minutes: 17 }), m('b3', 'g', 'i')]),
+    };
+    const out = followBeats(wrong, beats);
+    expect(out.big!.matches[1]).toEqual({ ...wrong.big!.matches[1], plannedWinner: 'h', finish: 'dirty', blowoff: false });
+    // every other bout, and its place on the card, is the booker's
+    expect([out.loop, out.big!.matches[0], out.big!.matches[2]]).toEqual([wrong.loop, wrong.big!.matches[0], wrong.big!.matches[2]]);
+    expect(scriptConflicts([script()], [companion], out, 44, ctx)).toEqual([]);
+    const early = followBeats({ ...wrong, big: card('big', [m('b2', 'b', 'h', { plannedWinner: 'h', finish: 'clean', blowoff: true })]) }, beats);
+    expect(early.big!.matches[0]).toMatchObject({ plannedWinner: 'h', finish: 'dirty', blowoff: false });
+    // nothing to change: the same cards; and the last week is the payoff's own
+    const right = cards();
+    expect(followBeats(right, beats)).toBe(right);
+    expect(followBeats(wrong, scriptBeats([script()], 46))).toBe(wrong);
   });
   it('Book it as scripted always leaves a match that can run (I446)', async () => {
     const { scriptConflicts } = await import('../src/plans');

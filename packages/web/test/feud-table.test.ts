@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { Relationship, WeekCards } from '@payoff/engine';
-import { classicField, classicNotice, needsEveryWeek, blockedStarts, startedThisWeek, blockedWords, bookedDeclarations, endedPairs, feudBlockers, feudDeskCards, feudOrigin, feudsEmpty, foldLines, labelsOf, offScriptWeek, startCandidates, statusWords, validFeudDesk } from '../src/feud-table';
+import { classicField, classicNotice, needsEveryWeek, blockedStarts, startedThisWeek, blockedWords, bookedDeclarations, endedPairs, feudBlockers, feudDeskCards, headlinerStart, feudOrigin, feudsEmpty, foldLines, labelsOf, offScriptWeek, startCandidates, statusWords, validFeudDesk } from '../src/feud-table';
 import type { FeudScript } from '../src/plans';
 
 const rel = (a: string, b: string, o: Partial<Relationship> = {}): Relationship => ({
@@ -12,6 +12,8 @@ const rel = (a: string, b: string, o: Partial<Relationship> = {}): Relationship 
   program: null, storyAngleWeeksLeft: 0, lastWorkedWeek: null, ...o,
 } as Relationship);
 const prog = (o: Partial<NonNullable<Relationship['program']>> = {}): NonNullable<Relationship['program']> => ({ startWeek: 10, weeks: 3, ...o });
+
+const script = (a: string, b: string, start: number, end: number, o: Partial<FeudScript> = {}): FeudScript => ({ id: `${a}-${b}-${end}`, who: [a, b], start, end, beats: {}, ...o });
 
 describe('feudOrigin', () => {
   it('names who started it', () => {
@@ -125,8 +127,17 @@ describe('feudDeskCards', () => {
     expect(feudDeskCards(base, undefined, 5)).toBe(base);
   });
   it('a pair the owner drops is not declared by the booker', () => {
+    expect(feudDeskCards(base, { week: 5, declare: [], drop: [{ a: 'p', b: 'q', by: 'booker' }] }, 5).feuds?.drop?.find((d) => d.a === 'p')).toEqual({ a: 'p', b: 'q', by: 'booker' });
     const out = feudDeskCards(base, { week: 5, declare: [], drop: [{ a: 'p', b: 'q' }] }, 5);
     expect(out.feuds?.declare).toEqual([{ a: 'x', b: 'y', by: 'booker' }]);
+  });
+  it('a feud the office ends for the headliner is not paid off on the same cards (I498)', () => {
+    const paid = { ...base, big: { kind: 'big', matches: [{ id: 'b1', wrestlers: ['q', 'p'], plannedWinner: 'q', finish: 'clean', minutes: 14, blowoff: true, stip: 'cage' }, { id: 'b2', wrestlers: ['x', 'y'], plannedWinner: 'x', finish: 'clean', minutes: 14, blowoff: true }] } } as unknown as WeekCards;
+    const out = feudDeskCards(paid, { week: 5, declare: [], drop: [{ a: 'p', b: 'q', by: 'booker' }] }, 5);
+    expect(out.big!.matches.map((m) => m.blowoff)).toEqual([false, true]);
+    expect(out.big!.matches[1]).toBe(paid.big!.matches[1]);
+    // the owner's own drop leaves the cards as they are
+    expect(feudDeskCards(paid, { week: 5, declare: [], drop: [{ a: 'p', b: 'q' }] }, 5).big).toBe(paid.big);
   });
   it('a pair the owner declares is not dropped by the booker, in either order (taking over his feud)', () => {
     const out = feudDeskCards(base, { week: 5, declare: [{ a: 'n', b: 'm' }], drop: [] }, 5);
@@ -175,8 +186,7 @@ describe('feudBlockers (one feud each, D209)', () => {
 });
 
 describe('blockedStarts', () => {
-  const script = (a: string, b: string, start: number, end: number, o: Partial<FeudScript> = {}): FeudScript => ({ id: `${a}-${b}-${end}`, who: [a, b], start, end, beats: {}, ...o });
-  const rels = [rel('c', 't', { program: prog({ how: 'declared', by: 'booker' }) }), rel('c', 'r')];
+  const rels = [rel('c', 't', { program: prog({ how: 'declared', by: 'owner' }) }), rel('c', 'r')];
   it("a storyline whose start has come, not yet running, that one feud each keeps from starting", () => {
     expect(blockedStarts([script('c', 'r', 41, 51, { headliner: true })], rels, [], 41, 4)).toEqual([{ a: 'c', b: 'r', headliner: true, blockers: [{ who: 'c', a: 'c', b: 't' }], lastStart: 47 }]);
   });
@@ -185,6 +195,35 @@ describe('blockedStarts', () => {
     expect(blockedStarts([script('c', 'r', 41, 51, { state: 'missed' } as Partial<FeudScript>)], rels, [], 41, 4)).toEqual([]);
     expect(blockedStarts([script('c', 't', 41, 51)], rels, [], 41, 4)).toEqual([]);
     expect(blockedStarts([script('c', 'r', 41, 51)], rels, [{ a: 'c', b: 't' }], 41, 4)).toEqual([]);
+  });
+});
+
+describe('the office gives way to a pinned headliner (I498)', () => {
+  const rels = [rel('c', 't', { program: prog({ how: 'declared', by: 'booker' }) }), rel('r', 'x', { program: prog({ how: 'declared', by: 'owner' }) }), rel('g', 'h', { program: prog() })];
+  const pinned = (a: string, b: string, start = 41) => script(a, b, start, 51, { headliner: true });
+  it("only the owner's own feuds stand in a headliner's way", () => {
+    expect(feudBlockers(rels, [], 'c', 'r', true)).toEqual([{ who: 'r', a: 'r', b: 'x' }]);
+    expect(feudBlockers(rels, [], 'c', 'g', true)).toEqual([]);
+    expect(feudBlockers(rels, [], 'c', 'g')).toHaveLength(2);
+  });
+  it("Play ahead stops for the owner's feud, not for one the office will end", () => {
+    expect(blockedStarts([pinned('c', 'p')], rels, [], 41, 4)).toEqual([]);
+    expect(blockedStarts([pinned('p', 'r')], rels, [], 41, 4)).toHaveLength(1);
+    // any other storyline still waits for the office's feud to end
+    expect(blockedStarts([script('c', 'p', 41, 51)], rels, [], 41, 4)).toHaveLength(1);
+  });
+  it('a due headliner names the office feuds to end with it', () => {
+    expect(headlinerStart(pinned('c', 'p'), rels, [], [], 41, 4)).toEqual({ ends: [{ a: 'c', b: 't' }] });
+    expect(headlinerStart(pinned('c', 'g'), rels, [], [], 41, 4)).toEqual({ ends: [{ a: 'c', b: 't' }, { a: 'g', b: 'h' }] });
+    expect(headlinerStart(pinned('p', 'q'), rels, [], [], 41, 4)).toEqual({ ends: [] });
+    // the two of them in one feud with each other's rival is ended once; the owner's own feud stands
+    expect(headlinerStart(pinned('p', 'r'), rels, [], [], 41, 4)).toBeNull();
+    expect(headlinerStart(pinned('p', 'r'), rels, [{ a: 'r', b: 'x' }], [], 41, 4)).toEqual({ ends: [] });
+  });
+  it("waits a week for a payoff the office has booked, except in the last week it can start", () => {
+    const paid = [{ a: 't', b: 'c' }];
+    expect(headlinerStart(pinned('c', 'p'), rels, [], paid, 43, 4)).toBeNull();
+    expect(headlinerStart(pinned('c', 'p'), rels, [], paid, 47, 4)).toEqual({ ends: [{ a: 'c', b: 't' }] });
   });
 });
 

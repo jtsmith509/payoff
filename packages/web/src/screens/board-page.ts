@@ -67,7 +67,7 @@ export interface BoardPage extends FeudPage, TalentPage {
   classicWeek(): number;
   horizon(): number;
   forecastBout(d: { view: BookerView }, kind: Card['kind'], pair: readonly [string, string], at: number, size: number, minutes: number): BoutForecast | null;
-  deskTries(world: World, desk: FeudDesk): FeudDesk[];
+  deskTries(world: World, desk: FeudDesk, cards?: WeekCards): FeudDesk[];
   stepScripted(world: World, answers: WeekAnswers): StepResult;
   pairFaces(a: string, b: string, size?: number): HTMLElement;
   setPremise(a: string, b: string, v: PremiseKind | 'none' | null): void;
