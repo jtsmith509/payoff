@@ -1954,6 +1954,18 @@ details.night > .scroll { padding: 0 0 8px 14px; }
 .help-card h4 { margin: 10px 0 2px; font: 600 13.5px/1.3 var(--body); color: var(--ink); }
 .help-card p { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--ink-2); }
 .ledger-line { margin: 0; font-variant-numeric: tabular-nums; }
+/* A pair's file (I475): the help card's shape on plain paper, since it's their record and not how the game works. */
+.pair-file { border-color: var(--line-2); border-top-color: var(--accent-text); background: var(--surface); }
+.pair-file :is(.help-kicker, .help-close) { color: var(--muted); }
+.pair-file ul { margin: 0; padding: 0; list-style: none; font-size: 13.5px; line-height: 1.5; color: var(--ink-2); }
+.pair-file li + li, .pair-file p + p, .pair-file p + ul { margin-top: 4px; }
+.pair-file li b, .pair-file p b { color: var(--ink); }
+.pair-file .again { padding-left: 8px; border-left: 3px solid var(--warn); }
+.pair-file .note { margin-top: 6px; font-size: 12.5px; }
+#pair-file-open { text-align: inherit; }
+@media (max-width: 640px) { .last-meeting #pair-file-open { display: flex; } }
+/* The longest finish keeps its word whole on the narrowest phones, however large the text. */
+@media (max-width: 359px) { #step-finish .ft-name b { --type-scale: 1; } }
 /* ---- dialogs ---- */
 .file-dialog { border: 1px solid var(--line-2); border-radius: 6px; background: var(--surface); color: var(--ink); padding: 18px 20px; width: min(620px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow: auto; display: grid; gap: 12px; box-shadow: 0 20px 50px rgba(0, 0, 0, .25); }
 .file-dialog::backdrop { background: rgba(10, 12, 18, .5); }
@@ -3760,6 +3772,8 @@ select, input[type="number"], input[type="search"], #seed { box-shadow: var(--fi
 .heat-by.bad { color: var(--red-corner); }
 .mu-tile[aria-pressed="true"] .heat-by { color: inherit; }
 :is(#wall-warning, .mu-warning), #wall-unavailable { color: var(--belt); }
+.ww-ring .pair-file { text-align: left; }
+.ww-ring #pair-file-open { display: block; width: 100%; min-height: 32px; text-align: center; color: #f9edd5; }
 .ww-versus button:not(.link) { max-width: 100%; font-size: 19px; color: #111a34; background: var(--red-corner); border: none; padding: 8px; }
 .ww-versus button:not(.link):hover { background: #ffab9f; }
 #wall-reset { color: inherit; text-decoration-color: currentColor; }
@@ -3994,6 +4008,7 @@ select, input[type="number"], input[type="search"], #seed { box-shadow: var(--fi
 #step-finish .ft-row .ft-picked { display:inline; color:inherit; font-size:12px; margin-left:0; }
 #step-finish .ft-row .premise-mark { padding:6px 7px 0; margin-top:auto; color:inherit; border-top:1px solid currentColor; }
 #step-finish .ft-row.on .note { color:inherit; }
+.ft-again { margin-top:auto; padding:6px 7px 0; border-top:1px solid currentColor; font-size:12px; font-weight:700; line-height:1.3; }
 .ring-still { position:relative; display:flex; width:100%; aspect-ratio:5/3; overflow:hidden; background:linear-gradient(160deg,#354566,#10182c); }
 .ring-still > img { width:100%; height:100%; position:absolute; inset:0; }
 .ring-still > span { display:grid; width:50%; place-items:center; }

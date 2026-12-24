@@ -50,20 +50,6 @@ function fbPair(pv: BookerView, a: string, b: string): FbPair {
   fbMemo.pairs.set(k, out);
   return out;
 }
-/** How long ago a week was, from the week being played: "last week", "3 weeks ago". */
-const agoWords = (wk: number): string => { const n = page.game!.world.week + 1 - wk; return n <= 0 ? 'this week' : n === 1 ? 'last week' : `${n} weeks ago`; };
-/**
- * What a recent payoff settled (D187), in words: who won it clean and when, what the crowd holds back for the rematch
- * (a share on Normal and Easy, words on Hard) and what would reopen it. Null without the settled rules or nothing settled.
- */
-export const settledWords = (view: BookerView, a: string, b: string, name: (id: string) => string): string | null => {
-  const cost = view.pairs.get(pairKey(a, b))?.settledCost;
-  const st = cost ? page.game!.world.relationships.find((r) => pairKey(r.a, r.b) === pairKey(a, b))?.settled : undefined;
-  if (!cost || !st) return null;
-  const loser = st.winner === a ? b : a;
-  const less = page.blind() ? 'a good deal less' : `about ${Math.round(cost * 100)}% less`;
-  return `Settled ${agoWords(st.week)}: ${name(st.winner)} beat ${name(loser)} clean in the blowoff. The crowd pays ${less} to see it again; that fades over the months, and a turn or a new champion between them reopens it.`;
-};
 /** A show a pairing could end at, booked every week from now: the heat going in by the booker's path, and whether it'd be stale by then. */
 interface FbPlanShow { wk: number; heatIn: number; stale: boolean }
 /** The shows the pair could end at (`endOptions`), each with the booker's heat going in (heatPath, his first-match stars every loop night). */

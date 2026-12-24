@@ -5,7 +5,7 @@
  */
 import { listStateOf, phoneNow, closeRowMenus } from './screens/table';
 import { weekCardsNow, payoffDate, feudRows, plannerView, rosterRows } from './screens/board-rows';
-import { settledWords, fbStage, type FeudForm, feudRulesOn, classicMark, scriptOfPair, feudDeskNow, calledOn, setFeudCall, blockersOf, blockNote, clearBlockers, officeEnds, buildWeek, classicStrip, whyNote, toOffice, feudShareRow, feudsBoard } from './screens/feuds';
+import { fbStage, type FeudForm, feudRulesOn, classicMark, scriptOfPair, feudDeskNow, calledOn, setFeudCall, blockersOf, blockNote, clearBlockers, officeEnds, buildWeek, classicStrip, whyNote, toOffice, feudShareRow, feudsBoard } from './screens/feuds';
 import { signedDollars, weekMoneySummary } from './week-money';
 import { trendLabel, svgText, columnChart, bookNights, ledgerView, ledgerList, sumDollars, openTowns, booksFile, fitBooksJump, openRecords, recordLine, type Reign, reignOf, wonLine, championPhoto, titleWall } from './screens/books';
 import { restoreRosterPlace, withMoves, officeStep, moveNames, talentScreen, payControls, rosterFigures, officeSatPrice } from './screens/talent';
@@ -48,11 +48,12 @@ import { keepBouts } from './book-feud';
 import { seasonHead } from './season-head';
 import { cashProgress, goalLabels, goalState, roadEvidence } from './campaign-goals';
 import { blockedStarts, blockedWords, bookedDeclarations, headlinerStart, startedThisWeek, feudBlockers, feudDeskCards, needsEveryWeek, type FeudDesk } from './feud-table';
-import { blowoffReady, matchesNeeded, repeatFor, weeksToward } from '@payoff/engine';
+import { SETTLED_WEEKS, blowoffReady, matchesNeeded, repeatFor, weeksToward } from '@payoff/engine';
 import { freshNote, matchesShort, repeatNote, withRepeat } from './repeat-words';
 import { gambleLine, lastMinutes, likelyMinutes, minutesText, nightLine, tiredLine } from './night-words';
 import { FIT_WORD, deskCards, premiseOpened, openingWords, optionMark, premiseFor, premiseReads, premiseTaglines } from './premise';
-import { boutRepeat, lastRoadShow, meetingWords, repeatAdvice, visitName, type RoadVisit } from './towns';
+import { boutRepeat, lastRoadShow, meetingWords, visitName, type RoadVisit } from './towns';
+import { againWords, bookedWeek, goesStale, pairRecord, recordBrief, recordWords, tiredHeat, townLines as roadLines, townReads, wears, wearStrip, weekLines, weekRepeats, type PairWeek, type Wear } from './pair-wear';
 import { fitLine, fitOf } from './fit';
 import { h, type Child } from './dom';
 import { readTry, replayClassic, type ClassicTry } from './classic-retry';
@@ -289,6 +290,9 @@ const calendarWeek = (week: number) => calendarOf(game?.world ?? {}, week);
 const firstNight = (week: number): Weekday => (calendarWeek(week).quietMonday ? 'Tue' : 'Mon');
 /** A week's first night's date: its Monday, or Tuesday in a career's Week 1. */
 const openDate = (week: number): Date => nightDate(week, firstNight(week));
+/** The week's first show night: "Jan. 15", with the year once it isn't this one; and as part of a sentence. */
+const weekDate = (week: number): string => { const at = openDate(Math.max(1, week)), now = openDate((game?.world.week ?? week - 1) + 1); return at.getUTCFullYear() === now.getUTCFullYear() ? dateShort(at) : dateLong(at); };
+const weekWords = (week: number): string => (week === game?.world.week ? 'last week' : `the week of ${weekDate(week)}`);
 /** A week as the desk names it, with a career's Week 1 starting on Tuesday. */
 const weekLabel = (week: number, withYear = true): string => reportWeekLabel(week, withYear, calendarWeek(week).quietMonday);
 /** A week's span, from its first night to Saturday. */
@@ -758,12 +762,13 @@ const pacedOf = (m: { stip?: StipulationKind | null; finish?: FinishType }, view
 /** A built tentpole splits its production and hype between the main event and the semi-main (as `builtCardOf`). */
 const builtShares = (base: Card, t: number, size: number) => (base.allocation ? { production: size >= 2 ? (t <= 1 ? 0.5 : 0) : 1, hype: size >= 2 ? (t <= 1 ? 0.5 : 0) : 1 } : undefined);
 /** One of a pair's bookings this week: on the loop card (every loop night) or on Saturday's. */
-interface WeekBooking { card: 'loop' | 'big'; stars: number; finish: FinishType; blowoff: boolean }
+interface WeekBooking { card: 'loop' | 'big'; stars: number; finish: FinishType; blowoff: boolean; /** Who wins, once it's booked, and whether it's a main event or semi-main: what a town remembers (D182). */ winner?: string; featured?: boolean }
 /**
  * The pair's heat after the week by the booker's forecast (D125 E2), from every booking it has on the week's cards and
  * its promo, if one of them cuts one on the other: `speaker` is who's on the microphone, whose Talk scales it (D164).
+ * A finish a town saw last time costs what the week will charge (I475); `towns` false leaves that out, to size it.
  */
-function heatAfter(d: CardRead, pair: readonly [string, string], bookings: readonly WeekBooking[], promo: PairPromo | null): HeatForecast | null {
+function heatAfter(d: CardRead, pair: readonly [string, string], bookings: readonly WeekBooking[], promo: PairPromo | null, towns = true): HeatForecast | null {
   const nights = weekNights(d.view.calendar);
   const each = bookings.flatMap((x) => nights.filter((n) => n.card === x.card).map((n) => ({ stars: x.stars, finish: x.finish, blowoff: x.blowoff, townId: `town-${n.townIndex}` })));
   const speaker = promo?.seg.wrestlerId;
@@ -772,10 +777,22 @@ function heatAfter(d: CardRead, pair: readonly [string, string], bookings: reado
   const part = promo && game?.world.promos
     ? promoHeatPart(promo.seg, promo.card.matches, d.view.roster.find((r) => r.id === speaker)?.alignment ?? 'face', !!d.view.pairs.get(pairKey(pair[0], pair[1]))?.program)
     : undefined;
-  return heatForecast(d.view, pair[0], pair[1], each, speaker !== undefined, C, speaker, part);
+  const repeats = towns && bookings.some((x) => x.winner) ? weekRepeats(townsOf(pair), pairWeek(d, bookings, promo), d.view.calendar.week) : 0;
+  return heatForecast(d.view, pair[0], pair[1], each, speaker !== undefined, C, speaker, part, repeats);
 }
+/** What the towns remember of a pair, under the town rules. */
+const townsOf = (pair: readonly [string, string]) => (game?.world.townMemory ? game.world.relationships.find((r) => r.key === pairKey(pair[0], pair[1])) : undefined);
+/** The pair's week as the towns will see it: every night they work, in order, and where one cuts a promo on the other. */
+const pairWeek = (d: CardRead, bookings: readonly WeekBooking[], promo: PairPromo | null): PairWeek =>
+  bookedWeek(weekNights(d.view.calendar).map((n) => ({ card: n.card, townId: townAtIndex(game!.world, n.townIndex)!.id })), bookings, promo?.on ?? []);
+const featuredAt = (i: number, size: number): boolean => ['main', 'semi'].includes(positionLabel(i, size));
 /** A promo one of a pair cuts on the other (D164), with the bouts of its card (where its place is read). */
-type PairPromo = { readonly seg: SegmentBooking; readonly card: { readonly matches: readonly MatchBooking[] } };
+type PairPromo = { readonly seg: SegmentBooking; readonly card: { readonly matches: readonly MatchBooking[] }; /** Every card with one: a town they cut it in forgets the finish it saw. */ readonly on: readonly ('loop' | 'big')[] };
+type PromoCard = { readonly matches: readonly MatchBooking[]; readonly segments?: readonly SegmentBooking[] };
+function weekPromo(cards: { readonly loop?: PromoCard; readonly big?: PromoCard }, a: string, b: string, order: readonly ('loop' | 'big')[] = ['loop', 'big']): PairPromo | null {
+  const found = pairPromoOf(order.map((k) => cards[k]), a, b);
+  return found && { ...found, on: order.filter((k) => pairPromoOf([cards[k]], a, b)) };
+}
 /** "heat 1.90 → 2.05 ▲" for a heat forecast; "ends the feud" for a blowoff. */
 function heatLine(hf: HeatForecast | null): string | null {
   if (!hf) return null;
@@ -3277,7 +3294,7 @@ function forecastFor(g: Save, answers: WeekAnswers): WeekForecast {
         const f = forecastBout({ view: lastBookerView!.view }, cd.kind, m.wrestlers, cd.matches.length - 1 - i, cd.matches.length, m.minutes, cd.allocation?.[i], m);
         if (f) bouts[m.id] = { low: f.stars.low, mid: f.stars.mid, high: f.stars.high, recommended: f.recommended, pair: [nameIn(g.world, m.wrestlers[0]), nameIn(g.world, m.wrestlers[1])] };
         // The heat and the Drawing Power the booking page showed, kept to set beside what happened (I500).
-        const [a, b] = m.wrestlers, heat = heatAfter(d, m.wrestlers, pairBookings(d, cards, a, b), pairPromoOf([cards.loop, cards.big], a, b));
+        const [a, b] = m.wrestlers, heat = heatAfter(d, m.wrestlers, pairBookings(d, cards, a, b), weekPromo(cards, a, b));
         if (heat && !heat.ends) after[pairKeyOf(a, b)] = round2(heat.after);
         const moved = cardPower(d, cards, which, i);
         if (moved) for (const id of m.wrestlers) power[id] = round2((power[id] ?? 0) + (id === m.plannedWinner ? moved.winner : moved.loser));
@@ -6306,7 +6323,7 @@ function pairBookings(d: CardRead, cards: WeekCards, a: string, b: string): Week
     cd.matches.forEach((m, i) => {
       if (pairKeyOf(m.wrestlers[0], m.wrestlers[1]) !== pairKeyOf(a, b)) return;
       const f = scheduledForecast(d, cd, i);
-      if (f) out.push({ card: which, stars: f.stars.mid, finish: m.finish, blowoff: m.blowoff === true });
+      if (f) out.push({ card: which, stars: f.stars.mid, finish: m.finish, blowoff: m.blowoff === true, winner: m.plannedWinner, featured: featuredAt(i, cd.matches.length) });
     });
   }
   return out;
@@ -6342,7 +6359,7 @@ function billRead(d: CardRead, cards: WeekCards, which: 'loop' | 'big') {
   const warnings = bookingWarnings(d.view, cd.kind, [...cd.matches].reverse(), C, headlinerWarn());
   return cd.matches.map((m, i) => {
     const [a, b] = m.wrestlers, winner = m.plannedWinner, loser = winner === a ? b : a;
-    const promo = pairPromoOf([cards.loop, cards.big], a, b);
+    const promo = weekPromo(cards, a, b);
     const premise = game!.world.premises ? premiseFor(d.view, cards, a, b)?.premise : null;
     const story = premise ? { title: PREMISE_TITLE[premise.kind], mark: optionMark(premise, winner, m.finish, !!m.blowoff, !!promo) } : null;
     const risk = warnings.find(w => w.index === size - 1 - i && w.kind === 'refusal-risk');
@@ -12372,7 +12389,11 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       const card = cardOf(which), refs = refsOf(card.matches);
       const q: PromoDraft = { ...p, focus, tone, at: p.at ?? { after: refs[0]!.id } };
       const segments = segmentsOf(draftsOf(which).map((x) => (x.id === p.id ? q : x)), refs).filter((s) => s.id === p.id || s.wrestlerId !== p.wrestlerId);
-      return promoForecast(d.view, { kind: card.kind, matches: card.matches, segments }, p.id, C);
+      const pair = p.targetId ? [p.wrestlerId, p.targetId] as const : null;
+      const bouts = pair ? card.matches.flatMap((m, i): WeekBooking[] => (pairKeyOf(m.wrestlers[0], m.wrestlers[1]) === pairKeyOf(...pair)
+        ? [{ card: which, stars: 0, finish: m.finish, blowoff: m.blowoff === true, winner: m.plannedWinner, featured: featuredAt(i, card.matches.length) }] : [])) : [];
+      const repeats = pair && bouts.length ? weekRepeats(townsOf(pair), pairWeek(d, bouts, null), d.view.calendar.week) : 0;
+      return promoForecast(d.view, { kind: card.kind, matches: card.matches, segments }, p.id, C, { repeats });
     } catch { return null; }
   };
   const promoCall = (p: PromoDraft) => {
@@ -12528,7 +12549,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
   };
   const clockLine = (t: ReturnType<typeof timeOf>) => t.warning ? [t.text, h('span', { class: 'warn-line cut-risk' }, t.warning)] : [t.text];
   const weekBookings = (a: string, b: string) => pairBookings(d, latest(), a, b);
-  const promoFor = (a: string, b: string) => pairPromoOf([latest().loop, latest().big], a, b);
+  const promoFor = (a: string, b: string) => weekPromo(latest(), a, b);
   const boutForecastOf = (which: 'loop' | 'big', i: number) => scheduledForecast(d, cardOf(which), i);
   /** A bout's forecast line in the lineup: stars, heat now → after, and a note when its length works against it. */
   const boutMeta = (which: 'loop' | 'big', i: number): string => {
@@ -12541,14 +12562,15 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     const r = repeatFor(d.view, a, b, kind, false);
     return r && r.streak > 0 ? repeatNote(r.streak, r.mult, !blind()) : null;
   };
-  const previousFinish = (pair: readonly [string, string]): HTMLElement | null => {
+  const previousFinish = (pair: readonly [string, string], file: HTMLElement | null = null): HTMLElement | null => {
     const last = d.view.pairs.get(pairKeyOf(...pair))?.recent?.at(-1);
     if (!last) return null;
     const g = game!, report = g.reports.find(r => r.week === last.week);
-    const text = meetingWords(last, nameOf, !!g.world.townMemory, {
+    // The builder marks each finish a town would see again, so the line there needs no rule (I475).
+    const text = meetingWords(last, nameOf, !file && !!g.world.townMemory, {
       pair, when: last.week === g.world.week ? 'Last week' : weekLabel(last.week, false), nights: report?.nights ?? [],
     });
-    return text ? h('p', { class: 'note last-meeting' }, text) : null;
+    return text ? h('p', { class: 'note last-meeting' }, text, file && [' ', file]) : null;
   };
   /** The running order's line under a pairing (D191): the feud and a length that works against it; the forecast is in the details. */
   const boutStory = (which: 'loop' | 'big', i: number): string => {
@@ -13217,23 +13239,67 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
           const shares = builtShares(otherBase, k, ob.slots.length);
           const mins = validMin(x.minutes) ? x.minutes! : (forecastBout(d, otherBase.kind, x.wrestlers, k, ob.slots.length, 20, shares, x)?.recommended ?? 15);
           const g = forecastBout(d, otherBase.kind, x.wrestlers, k, ob.slots.length, mins, shares, x);
-          if (g) bouts.push({ card: otherWhich, stars: g.stars.mid, finish: x.finish ?? 'clean', blowoff: x.blowoff === true });
+          if (g) bouts.push({ card: otherWhich, stars: g.stars.mid, finish: x.finish ?? 'clean', blowoff: x.blowoff === true, winner: x.plannedWinner, featured: featuredAt(ob.slots.length - 1 - k, ob.slots.length) });
         });
         else other?.matches.forEach((m, i) => {
           if (pairKeyOf(m.wrestlers[0], m.wrestlers[1]) !== key) return;
           const g = forecastBout(d, other.kind, m.wrestlers, other.matches.length - 1 - i, other.matches.length, m.minutes, other.allocation?.[i], m);
-          if (g) bouts.push({ card: otherWhich, stars: g.stars.mid, finish: m.finish, blowoff: m.blowoff === true });
+          if (g) bouts.push({ card: otherWhich, stars: g.stars.mid, finish: m.finish, blowoff: m.blowoff === true, winner: m.plannedWinner, featured: featuredAt(i, other.matches.length) });
         });
         const slots = b.slots.map((x, k) => (k === b.active ? { ...x, wrestlers: pair } : x));
-        return { bouts, promo: pairPromoOf([{ matches: [], segments: mine ?? keptSegments(base.segments, slots) }, { matches: [], segments: others }], ...pair) };
+        return { bouts, promo: weekPromo({ [which]: { matches: [], segments: mine ?? keptSegments(base.segments, slots) }, [otherWhich]: { matches: [], segments: others } }, ...pair, [which, otherWhich]) };
       };
     };
     /** The active pair's heat after the week if this bout ends the feud or not, so the forecast and both calls agree. */
-    const pairHeat = (blowoff: boolean, finish?: FinishType): HeatForecast | null => {
+    const pairHeat = (blowoff: boolean, finish?: FinishType, winner?: string, towns = true): HeatForecast | null => {
       const x = activeForecast(), s = b.slots[b.active];
       if (!x || !s?.wrestlers) return null;
       const { bouts, promo } = restOfWeek()(s.wrestlers);
-      return heatAfter(d, s.wrestlers, [...bouts, { card: which, stars: x.f.stars.mid, finish: finish ?? s.finish ?? 'clean', blowoff }], promo);
+      return heatAfter(d, s.wrestlers, [...bouts, tonight(x.f.stars.mid, finish ?? s.finish ?? 'clean', blowoff, winner ?? s.plannedWinner)], promo, towns);
+    };
+    const tonight = (stars: number, finish: FinishType, blowoff: boolean, winner: string | undefined): WeekBooking => ({ card: which, stars, finish, blowoff, winner, featured: featuredAt(size - 1 - b.active, size) });
+    /** The pair's nights this week with this bout as booked (or left open), and what each town on this card would make of it (I475). */
+    const roadOf = (pair: readonly [string, string], s: BoutPlan | null, winner = s?.plannedWinner, finish = s?.finish) => {
+      const rest = s && restOfWeek()(pair);
+      const booked = pairWeek(d, [...(rest?.bouts ?? []), ...(s && winner && finish ? [tonight(0, finish, s.blowoff === true, winner)] : [])], rest?.promo ?? null);
+      const towns = [...new Set(weekNights(d.view.calendar).filter((n) => n.card === which).map((n) => n.townIndex))].map((i) => townAtIndex(game!.world, i)!);
+      return townReads(townsOf(pair), towns, d.view.calendar.week, booked);
+    };
+    const topTwo = featuredAt(size - 1 - b.active, size);
+    /** Each thing that wears this pairing, by its own name: the worst first. */
+    const wearOf = (pair: readonly [string, string], s: BoutPlan | null): Wear[] => {
+      const bp = d.view.pairs.get(pairKey(...pair)), blowoff = s?.blowoff === true, met = repeatFor(d.view, ...pair, base.kind, blowoff);
+      const st = bp?.settledCost ? game!.world.relationships.find((r) => r.key === pairKey(...pair))?.settled : undefined;
+      const reads = s?.plannedWinner && s.finish && s.finish !== 'draw' ? roadOf(pair, s) : [];
+      const again = reads.some((r) => r.times > 1), tired = goesStale(bp?.program, blowoff || droppedNow(...pair), C.MAX_RUN);
+      // The heat each takes is read off the forecast shown beside it, so only where this match is on the page as booked.
+      const less = s && (again || tired) && !blind() ? pairHeat(blowoff) : null, full = less && again ? pairHeat(blowoff, undefined, undefined, false) : null;
+      return wears({
+        streak: met && met.mult < 1 ? met.streak : 0, mult: met?.mult ?? 1,
+        settled: st ? { week: st.week, winner: st.winner, loser: pair[0] === st.winner ? pair[1] : pair[0], cost: bp!.settledCost!, until: st.week + (game!.world.settledMemory?.weeks ?? SETTLED_WEEKS) } : null,
+        stale: tired ? { weeks: bp!.program!.weeks, run: C.MAX_RUN, heat: less ? tiredHeat(bp!.estBase, less.after, C) : 0 } : null,
+        again: again ? { reads, winner: s!.plannedWinner!, finish: s!.finish!, heat: full && less ? full.after - less.after : 0 } : null,
+      }, name, weekWords, !blind());
+    };
+    /** The pair's file (I475): what wears them, what the road last saw, and every night they've worked. One press from the match, wherever it's chosen. */
+    const pairFile = (pair: readonly [string, string], s: BoutPlan | null = null): { link: HTMLElement; card: HTMLElement } | null => {
+      const record = pairRecord(game!.reports, ...pair), all = wearOf(pair, s), id = 'pair-file';
+      if (!record.nights.length && !all.length) return null;
+      const booked = !!s?.plannedWinner && !!s.finish && topTwo && !s.blowoff;
+      const seen = roadOf(pair, s), remembers = seen.some((r) => r.last);
+      const note = s && !topTwo ? 'Only a main event or a semi-main is remembered, so nothing here repeats for a town.'
+        : s?.blowoff ? 'A blowoff costs no heat, and every town forgets what it saw.' : remembers ? 'A dirty win and a DQ are the same escape to a town.' : null;
+      const part = (title: string, ...rows: Child[]) => h('section', {}, h('h4', {}, title), rows);
+      return {
+        link: h('button', { class: 'link tap44', id: 'pair-file-open', type: 'button', popovertarget: id, 'aria-haspopup': 'dialog' }, record.nights.length ? recordBrief(record, pair, shortName) : 'What wears it thin'),
+        card: h('div', { class: 'help-card pair-file', id, popover: 'auto', role: 'dialog', 'aria-labelledby': `${id}-title` },
+          h('div', { class: 'help-head' }, h('span', { class: 'help-kicker' }, 'On file'), h('button', { class: 'help-close', id: `${id}-close`, type: 'button', popovertarget: id, popovertargetaction: 'hide', 'aria-label': 'Close the file' }, ic('close', 14))),
+          h('h3', { id: `${id}-title` }, `${name(pair[0])} vs ${name(pair[1])}`),
+          all.length ? part('What wears it thin', all.map((w) => h('p', { id: `wear-${w.kind}` }, h('b', {}, `${w.head}. `), w.text))) : null,
+          game!.world.townMemory ? part('What the crowds last saw', h('ul', { id: 'pair-towns' }, roadLines(seen, name, weekWords, booked).map((x) => h('li', x.again ? { class: 'again' } : {}, x.text))), note && h('p', { class: 'note' }, note)) : null,
+          record.nights.length ? part('Every night they’ve worked', h('p', { id: 'pair-record' }, recordWords(record, pair, shortName, weekWords)),
+            h('ul', { id: 'pair-weeks' }, weekLines(record, shortName).map((w) => h('li', {}, h('b', {}, `${weekDate(w.week)}: `), `${w.text}.`)))) : null),
+      };
     };
     // Only warnings known from the pairing itself. The booker's view already accounts for turns, champions and time.
     const sideOf = new Map(roster.map((r) => [r.id, r.alignment] as const));
@@ -13291,7 +13357,9 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       const { steps, strip } = renderBoutSteps({
         still: (top, shot) => ringStill(fighters, top, shot, id => face(id, 72), () => ({ finishes: finishIndex(), flashes: flashIndex() })),
         ideas: ideasBlock(),
-        d, base, b, which, s, live, set, pairHeat, previousFinish, shortName, lockWhy,
+        d, base, b, which, s, live, set, pairHeat, shortName, lockWhy,
+        previousFinish: (pair) => { const file = pairFile(pair, s); return file && h('div', { class: 'last-time' }, previousFinish(pair, file.link) ?? h('p', { class: 'note last-meeting' }, file.link), file.card); },
+        again: (winner, finish) => (topTwo && !s.blowoff && game!.world.townMemory ? againWords(roadOf(pair, s, winner, finish)) : null),
         // On the call the other matches are already his; in the builder they wait for the player.
         card: b.call ? { booked: 0, room, open: base.matches.length - 1, whose: `${bookerShort(bookerName())} has booked` } : { booked: otherMin, room, open },
         read: bookerWords, ...forecastParts(activeForecast()),
@@ -13379,24 +13447,12 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       // While a list is open the match on show may be another one, and it says its own notes (I495): only an error stays.
       if (b.listOpen !== false) return block ? [h('p', { class: 'error' }, ic('lock', 13), ' ', block.text)] : [];
       const ws = bookingWarnings(d.view, base.kind, b.slots.map((x) => x ?? {}), C, headlinerWarn()).filter((w) => w.index === b.active && w.kind !== 'main-short');
-      // The towns' memory (D182 release 2): a featured bout that shows its towns the beat they saw last time.
-      const towns = ((): HTMLElement | null => {
-        const g = game!;
-        if (!g.world.townMemory || s.blowoff || !s.plannedWinner || !s.finish || s.finish === 'draw' || !(b.active === 0 || (b.active === 1 && size >= 3))) return null;
-        const pair = s.wrestlers!;
-        if ((base.segments ?? []).some((x) => x.targetId !== undefined && pairKeyOf(x.wrestlerId, x.targetId) === pairKeyOf(pair[0], pair[1]))) return null;
-        const ids = weekNights(d.view.calendar).filter((n) => n.card === which).map((n) => townAtIndex(g.world, n.townIndex)!.id);
-        const rel = g.world.relationships.find((r) => pairKey(r.a, r.b) === pairKey(pair[0], pair[1]));
-        const r = boutRepeat(rel, ids, s.plannedWinner, s.finish, d.view.calendar.week);
-        return r ? h('p', { class: 'warn-line', id: 'bout-towns' }, ic('alert', 12), ` ${repeatAdvice(r, townNameOf, ids.length, name(s.plannedWinner), s.finish, !blind())}`) : null;
-      })();
-      const settled = settledWords(d.view, s.wrestlers[0], s.wrestlers[1], name);
+      // What wears the pairing, the worst first and the others by name; the file has them all (I475).
+      const wear = wearStrip(wearOf(s.wrestlers, s));
       return [
         block ? h('p', { class: 'error' }, ic('lock', 13), ' ', block.text) : null,
         ...ws.map((w) => h('p', { class: 'warn-line booking-warn' }, ic('alert', 12), ` ${warnText(w.text)}`)),
-        towns,
-        ((met) => (met ? h('p', { class: 'warn-line', id: 'bout-repeat' }, ic('alert', 12), ` ${met}`) : null))(metNote(base.kind, s.wrestlers[0], s.wrestlers[1])),
-        settled ? h('p', { class: 'warn-line', id: 'bout-settled' }, ic('alert', 12), ` ${settled}`) : null,
+        wear ? h('p', { class: 'warn-line', id: 'bout-wear' }, ic('alert', 12), ' ', h('b', {}, `${wear.head}: `), wear.text, wear.also && ['. ', h('span', { class: 'note' }, `${wear.also}.`)]) : null,
         // December's goal is judged on a blowoff at the Classic: a pair who can't have one is said so here (the 0.67.0
         // review: the headliner plan's pair, with no feud, was booked on the night and the goal was out of reach unseen).
         needsBlowoff && !program?.canBlowoff
@@ -13523,6 +13579,11 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     const name = (id: string) => nameOf(id);
     const picker: PairPicker = {
       roster, reservedBy, size, sideOf, usable, cur, projectPair, assist, b, feuds, warningFor, cleanHeat, pickPair,
+      file: (pair) => pairFile(pair), wear: (...pair) => {
+        // A settled feud has the wall's warning to itself.
+        const w = wearStrip(wearOf(pair, null).filter((x) => x.kind !== 'settled'));
+        return w && `${w.head}: ${w.text}${w.also ? `. ${w.also}` : ''}`;
+      },
     };
     /** A slot in the running order (D146): the pairing, then what was booked in it, on its own line. */
     const slotLine = (s: BoutPlan) => s.wrestlers
@@ -13777,7 +13838,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         b.choose && !cur.wrestlers && !cur.one ? null : b.listOpen === false && cur.wrestlers
           ? null
           : b.pick === 'feuds'
-          ? matchups(paperPair && usable(...paperPair) ? { ...picker, cur: { wrestlers: paperPair } } : picker, { base, d, availablePairs, programOf, metNote, hasAlternative: () => !!suggestionFilter().alternative })
+          ? matchups(paperPair && usable(...paperPair) ? { ...picker, cur: { wrestlers: paperPair } } : picker, { base, d, availablePairs, programOf, hasAlternative: () => !!suggestionFilter().alternative })
           : pickWrestlers(picker, set),
         cur.wrestlers && cur.wrestlers[0] && cur.wrestlers[1] ? h('div', { class: 'stack', style: 'gap: 8px', id: 'bout-details', tabindex: -1, 'aria-label': 'The bout' },
           ...(booking?.steps ?? []),

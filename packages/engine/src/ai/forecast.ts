@@ -22,6 +22,7 @@ import { heatValue, heatWeek, pairKey } from '../rel/relationships';
 import type { BookerRosterEntry, BookerView } from './view';
 import { FIT_PHASE_INDEX, fitFactor, styleFit } from '../match/fit';
 import { blowoffReady, boutRepeatMult, loopStreak } from '../rel/repeat';
+import { REPEAT_BEAT } from '../rel/towns';
 
 /**
  * What the dilemma and the booth typically do to a match, as a factor on its base quality: most phases are worked
@@ -196,9 +197,11 @@ export interface HeatForecast {
  * The feud's heat after the week, by the engine's own weekly update (§3.2) run on the booker's estimate of the heat
  * and the forecast stars of every booking the pair has this week (one per loop night, plus the big show).
  * Announcer Framing is unknown to the booker and taken as average. Under the promo rules (D211) `promo` is the week's
- * promo term on the pair (in place of [segment]) and the self pushes that show the rival up.
+ * promo term on the pair (in place of [segment]) and the self pushes that show the rival up. `repeats` is the week's
+ * count from `townWeek` (I475): finishes its towns saw last time, charged after the update as the week charges them. The
+ * booker's own reads leave it at none, as they always have, so his picks don't change.
  */
-export function heatForecast(view: BookerView, a: string, b: string, bookings: readonly PairBooking[], segment: boolean, c: Constants, speaker?: string, promo?: { readonly term: number; readonly showUp: number }): HeatForecast | null {
+export function heatForecast(view: BookerView, a: string, b: string, bookings: readonly PairBooking[], segment: boolean, c: Constants, speaker?: string, promo?: { readonly term: number; readonly showUp: number }, repeats = 0): HeatForecast | null {
   const pair = view.pairs.get(pairKey(a, b));
   if (!pair) return null;
   const r = heatWeek(
@@ -208,7 +211,7 @@ export function heatForecast(view: BookerView, a: string, b: string, bookings: r
     { longTermPlanning: view.booker.longTermPlanning, framing: 50 },
     c,
   );
-  return { now: pair.estHeat, after: heatValue(pair.estBase, r.heat.exponent), ends: r.blowoff, stale: r.stale };
+  return { now: pair.estHeat, after: heatValue(pair.estBase, repeats && !r.blowoff ? Math.max(0, r.heat.exponent - REPEAT_BEAT * repeats) : r.heat.exponent), ends: r.blowoff, stale: r.stale };
 }
 
 /** The booker's estimate of a promo speaker's Talk (D164), if the speaker is on his roster. */

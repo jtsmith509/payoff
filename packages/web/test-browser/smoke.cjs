@@ -9940,22 +9940,24 @@ async function webkitOffice(browser) {
     await toWeek(page);
     if (await page.$('#confirm-owner')) await page.click('#confirm-owner');
     await buildLoop(page);
-    let line = '', pair = null;
+    let line = '', brief = '', pair = null;
     for (const [a, b] of settled) {
       if (!(await page.$(`#match-${a}-${b}`))) continue;
       const preview = await page.$eval(`#match-${a}-${b}`, button => button.getAttribute('aria-label'));
       check(preview.includes('Settled'), 'A rematch after a clean blowoff is marked in Matchups before the promoter books it');
       await bookMatch(page, `#match-${a}-${b}`);
       await pickDetails(page);
-      line = await page.textContent('#bout-settled').catch(() => '');
+      line = await wordsAt(page, '#wear-settled');
+      brief = await wordsAt(page, '#bout-wear');
       pair = [a, b];
       break;
     }
     await ctx.close();
     check(rules?.version === 1 && settled.length > 0 && !!pair
-      && /^ ?Settled (last week|\d+ weeks ago): .+ beat .+ clean in the blowoff\. The crowd pays about \d+% less to see it again; that fades over the months, and a turn or a new champion between them reopens it\.$/.test(line.trim() ? ` ${line.trim()}` : '')
+      && /^Settled feud\. .+ beat .+ clean in the blowoff \((last week|the week of .+)\)\. The crowd pays about \d+% less to see it again, less each week, and nothing less from the week of .+\. A turn, or a title change that makes one of them champion, clears it now\.$/.test(line)
+      && /Settled feud: the crowd pays about \d+% less/.test(brief)
       && errors.length === 0,
-      `a settled pair's bout says what was settled, what the crowd holds back and what reopens it (${JSON.stringify({ rules, settled: settled.length, pair, line: line.trim() })})`);
+      `a settled pair's bout says what was settled, what the crowd holds back and what reopens it (${JSON.stringify({ rules, settled: settled.length, pair, line, brief })})`);
   }
 
 
@@ -23153,8 +23155,8 @@ async function webkitOffice(browser) {
       if (!right(await page.textContent('#wall-warning'))) issues.push('reverse warning');
       await page.click('#wall-book');
       const chosen = await page.$$eval('.face-off [data-wrestler]', els => els.map(e => e.dataset.wrestler));
-      const line = await page.textContent('#bout-settled');
-      if (!line.includes('Settled 2 weeks ago') || (difficulty === 'hard' ? line.includes('%') : !line.includes('48% less'))
+      const line = await wordsAt(page, '#wear-settled'), brief = await wordsAt(page, '#bout-wear');
+      if (![line, brief].every(t => t.includes('Settled feud') && (difficulty === 'hard' ? !/\d%/.test(t) : t.includes('48% less')))
         || chosen.join() !== [b, a].join()) issues.push('deliberate rematch');
     }
     check(!issues.length && !errors.length, `${difficulty}: a settled rematch is marked before the pick and Show all restores it even with every pair hidden (${JSON.stringify(issues)}, ${errors})`);
@@ -23189,7 +23191,7 @@ async function webkitOffice(browser) {
     await page.click('#hide-matchup-warnings');
     const otherPairs = await picks.count();
     await page.click('#suggest-bout');
-    const suggestion = !!(await page.$('#bout-details')) && !(await page.$('#bout-settled, #bout-warnings .booking-warn'));
+    const suggestion = !!(await page.$('#bout-details')) && !(await page.$('#bout-wear, #bout-warnings .booking-warn'));
     check(before > 0 && kept && empty && restored && otherPairs > 0 && suggestion && !errors.length,
       `Feuds stays selected when every feud is hidden, and the booker can still find an unflagged pairing (${JSON.stringify({ before, kept, empty, restored, otherPairs, suggestion, errors })})`);
     await ctx.close();
@@ -28623,12 +28625,12 @@ async function webkitOffice(browser) {
     const noted = rows.filter(r => /Met last week · −4%/.test(r.text)), wrong = rows.filter(r => /Met last week/.test(r.text) !== both(r.names));
     const open = async (id) => {
       await bookMatch(page, '#' + id); await page.click('#step-winner [id^="winner-"]');
-      const r = await page.evaluate(() => ({ note: document.querySelector('#bout-repeat')?.textContent.trim() ?? '', forecast: document.querySelector('#bout-forecast')?.textContent.replace(/\s+/g, ' ') ?? '' }));
+      const r = await page.evaluate(() => ({ note: document.querySelector('#bout-wear')?.textContent.trim() ?? '', forecast: document.querySelector('#bout-forecast')?.textContent.replace(/\s+/g, ' ') ?? '' }));
       await page.click('#change-feud'); await openList(page);
       return r;
     };
     const again = await open(noted[0].id), anew = await open(rows.find(r => !both(r.names)).id);
-    check(noted.length > 0 && order > 0 && !wrong.length && again.note === 'Met last week · −4%' && !/Fresh match/.test(again.forecast)
+    check(noted.length > 0 && order > 0 && !wrong.length && again.note === 'Same match again: Met last week · −4%' && !/Fresh match/.test(again.forecast)
       && anew.note === '' && /Fresh match · \+10%/.test(anew.forecast) && !errors.length,
       `Last week's pairings carry the repeat cost and a new one its lift (${JSON.stringify({ noted: noted.length, order, wrong, again, anew, errors })})`);
     await ctx.close();
@@ -29479,9 +29481,14 @@ async function webkitOffice(browser) {
       await open(first.world, [prior], null);
       await buildLoop(page);
       await bookMatch(page, `#match-${a}-${b}, #match-${b}-${a}`);
-      await page.click('#step-winner [id^="winner-"]');
+      await page.click('#winner-' + main.plannedWinner);
       const last = await page.locator('#step-finish .last-meeting').allTextContents();
-      check(/Last week · Moose Malloy won dirty on all five nights/.test(last.join()) && /dirty win or DQ/.test(last.join()), difficulty + ' shows the winner and the same escape beside Finish ' + last);
+      const marks = await page.evaluate(() => ['clean', 'dirty', 'dq', 'draw'].map(f => document.querySelector('#finish-' + f + ' .ft-again')?.textContent ?? ''));
+      // An interview between them stands on this card, so no finish is marked and their file says why (I475; 1450 books it without one).
+      const file = await wordsAt(page, '#pair-file');
+      check(/Last week · Moose Malloy won dirty on all five nights/.test(last.join()) && !marks.join('')
+        && /Port Quinlan, Millbrook, Fairview, Cedar Falls and Lone Pine last saw Moose Malloy escape \(last week\)\. This week's interview there clears it\./.test(file),
+        difficulty + ' shows the winner beside Finish, and the file says what the towns saw and that the interview clears it ' + JSON.stringify([last, marks, file]));
       await open(first.world, [prior], 'dq');
       await lineup(page);
       await r.click('#tab-card');
@@ -36583,6 +36590,159 @@ async function webkitOffice(browser) {
     check(Object.values(fits).every(Boolean), `1440. The report fits, with each night's money in sight once, from 320 px ${JSON.stringify(fits)}`);
     check(champion.why.length === 0 && champion.at.tour === '' && champion.earlier > 4 && champion.at.gate[0] === champion.at.gate[1] && champion.at.net[1] !== null && !errors.length,
       `1440. Champion gets the figures and no reasons ${JSON.stringify({ champion, errors })}`);
+  }
+  // 1450. What a repeat costs, before it's booked and after it's played (I475). Week one's two top matches come back in
+  // week two: one with the same winner and the same kind of finish, one with an interview between them on the card.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 3, level: 'standard' });
+    await playOfficeWeek(page);
+    const before = await saved(page), issues = [], night = before.reports.at(-1).nights[0].matches;
+    const met = slot => night.find(m => m.slot === slot), again = met('main'), talked = met('semi');
+    const pick = ([a, b]) => `#match-${a}-${b}, #match-${b}-${a}`;
+    const marks = () => page.evaluate(() => ['clean', 'dirty', 'dq', 'draw'].map(f => document.querySelector(`#finish-${f} .ft-again`)?.textContent ?? ''));
+    await page.click('#confirm-owner');
+    await lineup(page);
+    // Karl has both pairs talking this week. Drop the interview between the first two, and leave the other on the card.
+    const names = before.world.wrestlers, short = id => (names[id].ringName ?? names[id].name).split(' ').at(-1);
+    const row = page.locator('[id^="loop-promo-"][id$="-row"]').filter({ hasText: short(again.ids[0]) }).filter({ hasText: short(again.ids[1]) });
+    const promo = (await row.getAttribute('id')).slice(0, -4);
+    await row.click();
+    await page.click(`#${promo}-drop`);
+    await buildLoop(page);
+    await openList(page);
+    await bookMatch(page, pick(again.ids));
+    const loser = again.ids.find(id => id !== again.winnerId);
+    await page.click('#winner-' + loser);
+    await page.click('#finish-dirty');
+    const other = await marks(), heat = await wordsAt(page, '#finish-dirty');
+    if (other.join('')) issues.push(['a new winner is marked', other]);
+    if (/Same finish/.test(await wordsAt(page, '#bout-wear'))) issues.push('a new winner is warned about');
+    await page.click('#winner-' + again.winnerId);
+    const same = await marks(), strip = await wordsAt(page, '#bout-wear');
+    if (same.join('|') !== '|Same again in 4 of 5 towns|Same again in 4 of 5 towns|') issues.push(['marks', same]);
+    if (await page.locator('#bout-warnings #bout-wear').count() !== 1 || !/^Same finish again: .+ Also: same match again\.$/.test(strip)) issues.push(['strip', strip]);
+    const file = await wordsAt(page, '#pair-file'), warned = await page.locator('#pair-towns li.again').count();
+    if (!/Same finish again\. .+ off the week's heat\./.test(file) || !/Same match again\. Met last week · −4%/.test(file) || !warned) issues.push(['file', file]);
+    const count = id => before.reports.flatMap(r => r.nights).flatMap(n => n.matches).filter(m => again.ids.every(x => m.ids.includes(x)) && m.winnerId === id).length;
+    if (!(await wordsAt(page, '#pair-record')).includes(`${short(again.winnerId)} ${count(again.winnerId)}`)) issues.push(['record', await wordsAt(page, '#pair-record'), count(again.winnerId)]);
+    const lock = async (id) => {
+      await lengthAtLeast(page, 1);
+      await callFeud(page);
+      await page.click(id);
+    };
+    await lock('#lock-bout');
+    await page.click('#book-next');
+    await page.click('#pick-wrestlers');
+    await wallPick(page, 'a', talked.ids[0]);
+    await wallPick(page, 'b', talked.ids[1]);
+    await page.click('#winner-' + talked.winnerId);
+    await page.click('#finish-dirty');
+    const cleared = await marks(), towns = await wordsAt(page, '#pair-towns');
+    if (cleared.join('') || !/This week's interview (there clears it|clears it in every town)\./.test(towns)) issues.push(['interview', cleared, towns]);
+    await lock('#lock-bout');
+    await page.click('#complete-card');
+    await page.waitForSelector('#loop-card:not(.builder)');
+    await finishWeek(page);
+    const after = (await saved(page)).world.relationships, beats = ids => after.find(r => ids.every(id => [r.a, r.b].includes(id))).townBeats.map(t => t.count).sort().join();
+    if (beats(again.ids) !== '1,2,2,2,2' || beats(talked.ids) !== '1,1,1,1,1') issues.push(['played', beats(again.ids), beats(talked.ids)]);
+    check(!issues.length && !errors.length, `1450. A repeat is marked on the finishes that repeat it, an interview clears it, and the towns remember what the page said they would (${JSON.stringify({ issues, same, strip, heat, errors })})`);
+    await ctx.close();
+  }
+  // 1451. Every cost under its own name (I475): one pair whose feud is settled and tired, whose finish two towns have seen,
+  // and who met last week. Both walls, the bout and the file agree; Champion says it all without a figure.
+  for (const level of ['standard', 'hard']) {
+    const { ctx, page, errors } = await fresh(browser), raw = ctx.pages()[0], issues = [];
+    await scratchRun(page, { seed: 3, level });
+    await playOfficeWeek(page);
+    const g = await saved(page), week = g.world.week, main = g.reports.at(-1).nights[0].matches.find(m => m.slot === 'main'), [a, b] = main.ids;
+    const pair = r => [r.a, r.b].every(id => main.ids.includes(id)), rel = g.world.relationships.find(pair), other = g.world.relationships.find(r => r.program);
+    const beat = (townId, winner, kind) => ({ townId, week, winner, kind, count: 1 });
+    rel.townBeats = [beat('T-A', a, 'clean'), beat('T-B', a, 'clean'), beat('T-C', b, 'escape')];
+    rel.settled = { week, winner: a, holder: null };
+    rel.program = { ...other.program, weeks: 10, loopMeetings: 4, by: 'owner' };
+    delete rel.program.premise;
+    await promotionRun(page, g);
+    await page.click('#confirm-owner');
+    await lineup(page);
+    // Without the interview the booker has for them, the towns keep what they saw.
+    const talk = page.locator('[id^="loop-promo-"][id$="-row"]').filter({ hasText: main.a.split(' ').at(-1) }).filter({ hasText: main.b.split(' ').at(-1) });
+    if (await talk.count()) {
+      const id = (await talk.getAttribute('id')).slice(0, -4);
+      await talk.click();
+      await page.click(`#${id}-drop`);
+    }
+    await buildLoop(page);
+    await openList(page);
+    const button = page.locator(`#match-${a}-${b}, #match-${b}-${a}`).first();
+    await button.click();
+    const ring = await wordsAt(page, '#mu-ring');
+    await page.click('#pick-wrestlers');
+    await wallPick(page, 'a', a);
+    await page.raw.click('#wall-face-' + b);
+    const faces = await wordsAt(page, '.ww-ring');
+    for (const [where, text] of [['matchups', ring], ['faces', faces]]) {
+      if (!/Settled/.test(text) || !/Tired feud: /.test(text) || !/same match again/i.test(text) || !/\d+ nights?: /.test(text)) issues.push([where, text]);
+      if (/Fresh now/.test(text) && !/feud[^.]*Fresh now/i.test(text)) issues.push([where, 'fresh and worn read as one claim', text]);
+    }
+    await page.raw.click('#wall-book');
+    await page.click('#winner-' + a);
+    await page.click('#finish-clean');
+    const strip = await wordsAt(page, '#bout-wear'), marks = await page.evaluate(() => ['clean', 'dirty', 'dq', 'draw'].map(f => document.querySelector(`#finish-${f} .ft-again`)?.textContent ?? '').join('|'));
+    if (!/^Settled feud: .+ Also: tired feud, same finish again, same match again\.$/.test(strip)) issues.push(['strip', strip]);
+    if (marks !== 'Same again in 2 of 5 towns|||') issues.push(['marks', marks]);
+    const heads = await page.$$eval('#pair-file p[id^="wear-"] b', xs => xs.map(x => x.textContent.trim()).join('|'));
+    if (heads !== 'Settled feud.|Tired feud.|Same finish again.|Same match again.') issues.push(['heads', heads]);
+    const tired = await wordsAt(page, '#wear-feud');
+    if (/about \d\.\d\d this week, already in the forecast/.test(tired) !== (level === 'standard')) issues.push(['tired', tired]);
+    const towns = await page.$$eval('#pair-towns li', xs => xs.map(x => [x.textContent, x.className])), all = towns.map(x => x[0]).join(' ');
+    if (!['Port Quinlan', 'Millbrook', 'Fairview', 'Cedar Falls', 'Lone Pine'].every(t => all.includes(t)) || towns.filter(x => x[1] === 'again').length !== 1 || !/again/.test(towns[0]?.[1])) issues.push(['towns', towns]);
+    const file = await wordsAt(page, '#pair-file');
+    if (level === 'hard' ? /%|\$|★|\d\.\d/.test(file + strip + ring + faces) : !/about \d+% less/.test(file) || !/off the week's heat/.test(file)) issues.push(['figures', file, strip]);
+    await page.click('#winner-' + b);
+    await page.click('#finish-clean');
+    if (/same finish/i.test(await wordsAt(page, '#bout-wear')) || !/settled feud/i.test(await wordsAt(page, '#bout-wear'))) issues.push(['a new finish clears only its own cost', await wordsAt(page, '#bout-wear')]);
+    // The file opens from the keyboard, closes on Escape, and gives the focus back.
+    const shown = () => raw.evaluate(() => document.querySelector('#pair-file').matches(':popover-open'));
+    await raw.focus('#pair-file-open');
+    await raw.keyboard.press('Enter');
+    const opened = await shown();
+    await raw.keyboard.press('Escape');
+    if (!opened || await shown() || await raw.evaluate(() => document.activeElement?.id) !== 'pair-file-open') issues.push(['keyboard', opened, await raw.evaluate(() => document.activeElement?.id)]);
+    for (const [width, text] of [[390, 'standard'], [320, 'largest']]) {
+      await page.setViewportSize({ width, height: 844 });
+      await raw.evaluate(t => { document.documentElement.dataset.text = t; }, text);
+      await raw.waitForTimeout(300);
+      await raw.click('#pair-file-open');
+      const fits = await raw.evaluate(() => {
+        const box = document.querySelector('#pair-file'), r = box.getBoundingClientRect(), lines = [...document.querySelectorAll('#step-finish .ft-name b')].filter(el => /^Disq/.test(el.textContent)).map(el => { const s = document.createRange(); s.selectNodeContents(el); return s.getClientRects().length; });
+        return { page: document.documentElement.scrollWidth <= window.innerWidth, card: r.left >= 0 && r.right <= window.innerWidth && r.bottom <= window.innerHeight + 1 && box.scrollWidth <= box.clientWidth + 1, lines };
+      });
+      if (!fits.page || !fits.card || fits.lines.join() !== '1') issues.push([width, text, fits]);
+      await raw.click('#pair-file-close');
+    }
+    check(!issues.length && !errors.length, `1451. ${level}: a worn pair's costs each have a name, on both walls, the bout and their file (${JSON.stringify({ issues, strip, heads, errors })})`);
+    await ctx.close();
+  }
+  // 1452. A width that changes while the frame first draws (I475). The frame decides on its first drawing whether it is a
+  // phone's, and starts listening for a change a moment later. A screen turned in between kept the phone's bottom bar,
+  // hidden at the new width, and with it the week button: so it looks again when it starts listening.
+  {
+    const { ctx, page, errors } = await fresh(browser, () => {
+      // Every width question answers "phone" until the bottom bar is first drawn, then the truth, and no change is announced.
+      const ask = window.matchMedia.bind(window);
+      window.__turned = false;
+      window.matchMedia = (q) => {
+        const m = ask(q);
+        return q !== '(max-width: 760px)' ? m : { get matches() { return !window.__turned || m.matches; }, addEventListener: m.addEventListener.bind(m), removeEventListener: m.removeEventListener.bind(m) };
+      };
+      new window.MutationObserver((_, o) => { if (document.querySelector('.week-dock')) { window.__turned = true; o.disconnect(); } }).observe(document, { childList: true, subtree: true });
+    });
+    await newRun(page, 1);
+    const seen = await page.waitForFunction(() => document.querySelector('header [data-week-button]')?.getClientRects().length > 0, null, { timeout: 10000 }).then(() => true, () => false);
+    const at = await page.evaluate(() => ({ turned: window.__turned, docks: document.querySelectorAll('.week-dock').length, buttons: document.querySelectorAll('[data-week-button]').length }));
+    check(seen && at.turned && at.docks === 0 && at.buttons === 1 && errors.length === 0, `a screen turned as the frame first draws keeps its week button (${JSON.stringify({ seen, ...at, errors })})`);
+    await ctx.close();
   }
 
   await browser.close();

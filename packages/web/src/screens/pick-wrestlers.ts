@@ -21,6 +21,9 @@ export interface PairPicker {
   warningFor(a: string, other: string): string | null;
   cleanHeat(pair: readonly [string, string], f: BoutForecast): HeatForecast | null;
   pickPair(a: string, other: string): void;
+  /** The same match on last week's road card, by name; and the pair's file, with the link that opens it (I475). */
+  wear(a: string, other: string): string | null;
+  file(pair: readonly [string, string]): { link: HTMLElement; card: HTMLElement } | null;
 }
 
 export function wallPeople(
@@ -77,6 +80,6 @@ export function pickWrestlers(picker: PairPicker, set: (patch: BoutPlan | null) 
       requestAnimationFrame(() => document.querySelector('.ww-ring')?.scrollIntoView({ block: 'nearest', behavior: page.motionOn() ? 'smooth' : 'instant' }));
     },
     reset: () => { page.focusAfter = 'wrestler-wall'; set(null); },
-    book: pickPair,
+    book: pickPair, wear: picker.wear, file: (a, id) => picker.file([a, id]),
   });
 }

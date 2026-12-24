@@ -233,6 +233,11 @@ describe('the drafts and the card (Task 7)', () => {
     expect(out).toEqual([{ id: 'p1', wrestlerId: 'c', at: { before: 'n1' } }, { id: 'p2', wrestlerId: 'a', left: true }]);
     expect(remapPromos([{ id: 'p3', wrestlerId: 'c', left: true, at: { after: 'm2' } }], bouts, to)).toEqual([{ id: 'p3', wrestlerId: 'c', at: { after: 'n1' } }]);
   });
+  it('a promo between two who still meet follows them when the bout it stood by has gone', () => {
+    const to = [{ id: 'n1', wrestlers: ['c', 'd'] }, { id: 'n2', wrestlers: ['b', 'a'] }];
+    expect(remapPromos([{ id: 'p1', wrestlerId: 'a', targetId: 'b', at: { after: 'm3' } }], bouts, to)).toEqual([{ id: 'p1', wrestlerId: 'a', targetId: 'b', at: { after: 'n2' } }]);
+    expect(remapPromos([{ id: 'p1', wrestlerId: 'a', targetId: 'c', at: { after: 'm3' } }], bouts, to)).toEqual([{ id: 'p1', wrestlerId: 'a', targetId: 'c', left: true }]);
+  });
   it('a target who left the card is dropped, and named', () => {
     const r = fitTargets([{ id: 'p1', wrestlerId: 'a', targetId: 'g' }, { id: 'p2', wrestlerId: 'g', targetId: 'c' }, { id: 'p3', wrestlerId: 'e', targetId: 'g' }], new Set(['a', 'b', 'c', 'd']));
     expect(r.drafts).toEqual([{ id: 'p1', wrestlerId: 'a', targetId: 'g' }, { id: 'p2', wrestlerId: 'g', targetId: 'c' }, { id: 'p3', wrestlerId: 'e', targetId: 'g' }]);

@@ -32,7 +32,7 @@ interface Slot {
   ask(plan: BoutPlan): BoutPlan | null;
   live(): BoutPlan;
   set(plan: BoutPlan, options?: { clearMinutes?: boolean; note?: string }): void;
-  pairHeat(blowoff: boolean, finish?: FinishType): HeatForecast | null;
+  pairHeat(blowoff: boolean, finish?: FinishType, winner?: string): HeatForecast | null;
   forecast(minutes: number, bout?: BoutPlan): BoutForecast | null;
   power(winner: string, change: WinTransferInput): { winner: number; loser: number };
   still(winner: string, finish: FinishType): HTMLElement;
@@ -46,7 +46,10 @@ interface Slot {
   lengthNotes: HTMLElement[];
   tastes: HTMLElement | null;
   gamble: HTMLElement | null;
+  /** What they did last time, with their file a press away. */
   previousFinish(pair: Pair): HTMLElement | null;
+  /** Where this winner and finish would show a town what it saw last time (I475). */
+  again(winner: string, finish: FinishType): string | null;
   shortName(id: string): string;
   lockWhy: LockWhy | null;
   note: string | null;
@@ -181,7 +184,7 @@ export function boutSteps(slot: Slot, minutesBox: HTMLInputElement): { steps: Ar
   // Under the finishes rules (D207) the table gains a time-limit draw, a falls bout's rows carry its score, and a
   // finish the stipulation turns away is closed with the reason.
   const FINS = fopts.map((o) => o.finish);
-  const heats = new Map(FINS.map((f) => [f, blind() ? null : pairHeat(s.blowoff === true, f)] as const));
+  const heats = new Map(FINS.map((f) => [f, blind() ? null : pairHeat(s.blowoff === true, f, spWin)] as const));
   const CROWD: Record<string, string> = { clean: 'doesn\'t mind', dirty: 'minds a little', dq: 'minds more', draw: 'wants a rematch' };
   // The Star Power bar (spec §5): the winner's gain at each finish (the booker's winner until one is picked); one
   // scale over the table; the numbers stay beside it. Hard has no Star Power column, so no bar.
@@ -216,6 +219,7 @@ export function boutSteps(slot: Slot, minutesBox: HTMLInputElement): { steps: Ar
         k === 'Drawing Power'
           ? h('span', { class: 'so-v num' }, h('span', { class: 'sp-side' }, spSide[0]), h('span', { class: 'sr' }, ', '), h('span', { class: 'sp-side' }, spSide[1]))
           : h('span', { class: 'so-v num' }, v))),
+      enabled ? ((again) => again && h('span', { class: 'ft-again' }, again))(slot.again(spWin, f)) : null,
       sameMark ? null : premMark(spWin, f));
   });
   // A falls bout won: 2–1, or 2–0 in straight falls (a sweep moves more Star Power and rates a little lower).

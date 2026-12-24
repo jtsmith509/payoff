@@ -11,6 +11,7 @@ interface Wall {
   people: Face[]; first?: string; second?: string;
   head: (id: string) => Node; bust: (id: string) => Node;
   pick: (id: string) => void; book: (a: string, b: string) => void; reset: () => void;
+  wear: (a: string, b: string) => string | null; file: (a: string, b: string) => { link: HTMLElement; card: HTMLElement } | null;
   motion: boolean;
 }
 
@@ -80,6 +81,8 @@ export function wrestlerWall(w: Wall): HTMLElement {
             m.heat && h('div', { id: 'wall-heat', title: 'The booker’s estimate after the week, with a clean finish' }, 'Heat ',
               h('b', {}, m.heat.line, heatMark(m.heat))),
             m.why && h('div', {}, m.why),
+            ((wear) => wear && h('div', { class: 'mu-wear' }, wear))(w.wear(first.id, p.id)),
+            ((file) => file && [file.link, file.card])(w.file(first.id, p.id)),
             m.warning && h('b', { id: 'wall-warning' }, m.warning),
             action('wall-book', 'Book this match', () => w.book(first.id, p.id)),
           ] : h('span', {}, first ? 'Choose an opponent to compare.' : 'Choose a face to see the stats.'),
