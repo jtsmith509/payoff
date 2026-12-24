@@ -30,8 +30,9 @@ The owner sent one on 2026-12-24 and chose it as **the sound for the whole set**
 | 1 | 1:16 | 75 beats a minute, B flat, a horn then the piano | 1 |
 | 2 | 2:29 | 65 beats a minute, F minor, exactly as loud as the first, darker, and the lead sits further back. The bass drops out for about ten seconds at two minutes, then the band comes back and it rings to a close | 5 |
 | 3 | 2:27 | 89 beats a minute, B flat, an easy walk, very even. Sounds closest to tune 2. It stops for half a second near the end, then one last chord | 3 |
+| 4 | 2:28 | 86 beats a minute, C major, steady, with a quiet last 25 seconds. It has the speed and key of the waltz but it's in four, not three | 4, without the waltz |
 
-Three of twelve, a little over six minutes of music. None is in the repository. That waits for the license terms. All three are recorded hot enough to clip, tune 3 the most, so a WAV or a quieter export is worth having if the generator offers one.
+Four of twelve, eight and a half minutes of music. All four are in four, so the waltz (4) is still worth asking for, with "three beats to the bar" in the words. The most different from these would be 7 (no drums), 10 (the organ) and 11 (piano alone). None is in the repository. That waits for the license terms. All four are recorded hot enough to clip, tune 3 the most, so a WAV or a quieter export is worth having if the generator offers one.
 
 ## Paste this
 
