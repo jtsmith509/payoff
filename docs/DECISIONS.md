@@ -6458,3 +6458,10 @@ A station review with no counting shows is an early look. In the deciding week t
 - *Count.* The same twenty careers now have drawings in both views of all 1,920 finishes, up from 1,804. The additions are 71 decisions, 23 called off and 22 belts. The ten new files take 871,614 bytes beside a 2,897,195-byte page on release-next at `7bcb2a23`.
 
 *Checks.* `ringside-poses` covers all nine pairings, placement, colours and files. `finish-load` checks a late giant across visits. Browser 1250–1253 check both views in motion and held at 320 px, including two giants, a mask, the cage and a missing layer. Browser 1070–1075 still cover the earlier builds, a late official and the named championship.
+
+**I459 (2026-12-23). Split the page file, part 5 (Version 326, Q72).** Page structure only. The engine, saves, player choices and screen text stay the same.
+
+- `screens/bout-steps.ts` builds Winner, Stipulation, Finish, Minutes and the length plot for the call and the full card. The builder supplies the slot, the booker’s suggestion and the actions. It keeps editing, validation, undo and commit.
+- `screens/broadcast-panels.ts` builds the earlier pick desk and connects the offers desk to its controls. The page still owns the draft, the marked bout, the warning about a missing wrestler and the answer.
+- `week-money.ts` works out other costs in cents, keeps the Books’ signed dollars and flags when the printed parts round differently. Removed the unused calculation that assigned the rounding difference to other costs.
+- *Checks.* Migrated the six weekly money cases and added the Channel 6 week 38 half-dollar loss and a case where the rounded parts agree. No browser check changed. See [the report](queue/reports/Q72.md) for the four-width comparison and page size.
