@@ -248,7 +248,7 @@ The owner's playtest: "it is clear that we need a lot of help writing. Our stori
 - The booker may disagree or be wrong, but the reasons show an understanding of the week.
 - The other storylines' opening screens (Road to December, Channel 6, The First Champion, The Vacant Belt, The Television Bids) in the approved voices, and the accountant's voice for the gate.
 
-**Bios** (the owner, 2026-12-24): "I also want to break the formulaic nature of the wrestler bios." Of the 60 complete lives, 52 have exactly five sentences, 50 give a job, 44 a way into wrestling and 54 a ring style to match. The [approved voice](writing/VOICES.md) for the files drops that pattern. Vary the length and the form too, and use facts from the wrestler's own file. [The new brief](writing/FILES-BRIEF.md) went to the owner for Gemini on 2026-12-24. [The forty cards](writing/CARDS.md) came back the same day and were cut from 48 words to 29 on average. They find a home for a median of 24 of the 28 opening wrestlers, but many of the same cards would turn up in every career, so [a second brief](writing/CARDS-BRIEF-2.md) asks for sixty more. Dealing a card by the line that says who it fits is its own version, after those.
+**Bios** (the owner, 2026-12-24): "I also want to break the formulaic nature of the wrestler bios." Of the 60 complete lives, 52 have exactly five sentences, 50 give a job, 44 a way into wrestling and 54 a ring style to match. The [approved voice](writing/VOICES.md) for the files drops that pattern. Vary the length and the form too, and use facts from the wrestler's own file. [The new brief](writing/FILES-BRIEF.md) went to the owner for Gemini on 2026-12-24. [A hundred cards](writing/CARDS.md) came back the same day, from that brief and [a second](writing/CARDS-BRIEF-2.md), and were cut to about 26 words each. Every one of the 28 opening wrestlers gets a card that's true of them. Dealing them in the game is next, as its own version.
 
 **From the forum scan** (2026-12-24): players name the same voice everywhere and lines that repeat as signs of a machine. Ringside still repeats. In the reading test one cheer came back 636 times. Give the crowd’s lines the same rest the booker’s have.
 
@@ -622,7 +622,7 @@ Two more from the playtest are already fixed on the next release: what happened 
 
 The owner bought credits "to make more songs or sound effects. Ring announcing, etc." The office music (143) stops when a show starts, and the show has only a bell, a crowd and impacts.
 
-**In hand** ([originals and notes](../design/show-sounds/README.md)): a big band for before the bell, a short piece for a new champion, an opening for the December Classic, and nineteen calls by a ring announcer, with a welcome for each of the five towns. The crowd came on 2026-12-24: waiting, a cheer, a boo, a gasp, an uneasy murmur, a swell and a level roar. Today's crowd is built from cloth, footsteps and filtered instruments, because no free recording of a real crowd was found (89).
+**In hand** ([originals and notes](../design/show-sounds/README.md)): a big band for before the bell, a short piece for a new champion, an opening for the December Classic, and nineteen calls by a ring announcer, with a welcome for each of the five towns. The crowd came on 2026-12-24: waiting, a cheer, a boo, a gasp, an uneasy murmur, a swell and a level roar (the owner: "That recording sounds great"). Today's crowd is built from cloth, footsteps and filtered instruments, because no free recording of a real crowd was found (89).
 
 **Proposed**
 - *Before the first bell:* the band plays under the night's title. The Classic has its own opening. The announcer welcomes the town.
@@ -643,7 +643,7 @@ The owner, on the list of matches: "this screen needs to show the numerical delt
 
 ### 172. Faces that don't blend with their bodies (raised 2026-12-24)
 
-**Status:** built for Version 360, with the full checks running.
+**Status:** **Built for Version 360 and joined to the next release:** I493.
 
 The owner, on a picture from the show: "Some of the faces still are not blending well." The heads are paler and more finely shaded than the bodies they sit on. In the owner's picture Harv Kruger has a light face on a dark body, and the Jackal's face is lighter than his neck.
 
