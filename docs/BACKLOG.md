@@ -634,7 +634,7 @@ Today it has five controls: difficulty, what you feature, how you build the rost
 
 ### 179. Export or delete several saves at once (raised 2026-12-24)
 
-**Status:** the owner asked for it: "We need checkboxes for bulk export and deletion." Ready to build.
+**Status:** the owner asked for it: "We need checkboxes for bulk export and deletion." Being built here as Version 370.
 
 Load Game exports and deletes one save at a time, each from its own poster. The owner's list runs off the bottom of the screen, eight promotions and more, so clearing it takes a pick, a *Delete…* and a *Delete it* for every one.
 
@@ -646,7 +646,7 @@ Load Game exports and deletes one save at a time, each from its own poster. The 
 
 ### 180. See what your picks do without scrolling (raised 2026-12-24)
 
-**Status:** the owner asked for it, looking at the page where you book one bout: "This layout isn't good. You should be able to see the results without scrolling." Their picture was the old page. Version 346 replaced it the same day and fixes only part of this. Next to build here, after 161.
+**Status:** the owner asked for it, looking at the page where you book one bout: "This layout isn't good. You should be able to see the results without scrolling." Their picture was the old page. Version 346 replaced it the same day and fixes only part of this. **Built for Version 367** on `build/booking-page-367`; it ships after Version 366, with the owner's go-ahead.
 
 Measured on the new page in a window the size of the owner's (1373 × 771):
 
@@ -666,7 +666,7 @@ Measured on the new page in a window the size of the owner's (1373 × 771):
 
 ### 181. Match length needs a real choice (raised 2026-12-24)
 
-**Status:** the owner: "The UI/UX for match length is not helpful at all." The first half is ready to build with 180, on the same page. The second half needs a design and the owner's yes.
+**Status:** the owner: "The UI/UX for match length is not helpful at all." **The first half is built for Version 367**, with 180. The second half needs a design and the owner's yes.
 
 In the owner's picture 20, 23, 26 and 30 minutes all read 3–3.75★. Only 59 reads differently. The page is telling the truth: those lengths really are worth the same, so there's nothing to choose.
 
@@ -725,7 +725,7 @@ Four of the five words never change: *Armory*, *Sports Arena*, *Legion Hall* and
 
 ### 185. What you expected, beside what you got (raised 2026-12-24)
 
-**Status:** ready to build here. The owner, on the results: "This page should show projected and actual, so you know if your bouts lived up to your plans or not. Otherwise, this page is much better now."
+**Status:** **built for Version 367**, with 180. The owner, on the results: "This page should show projected and actual, so you know if your bouts lived up to your plans or not. Otherwise, this page is much better now."
 
 Each match card on the results says what the critic gave it, and the heat before and after. It doesn't say what the booking page promised, so a good call and a lucky one read alike.
 

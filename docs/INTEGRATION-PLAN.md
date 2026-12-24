@@ -212,7 +212,8 @@ The release owner edits this table. Everyone else reads it.
 | The booking page on one screen (BACKLOG 180, 181, 185) | 367 | I500 | 1690–1699 |
 | Tell the truth, and don't trap the player (BACKLOG 193–197: the refusal loop, a stale best start, false cash warnings, the crowd estimate and match types, buried news), before 366 and 367 | 368 | I501 | 1700–1709 |
 | Smaller fixes from the owner's testing (BACKLOG 198: contract memos, undone feuds, the hero cast as the cheat, one match in both lists, the Points column) | 369 | I502 | 1710–1719 |
-| Next free | 370 | I503 | 1720 onward |
+| Export or delete several saves at once (BACKLOG 179) | 370 | I503 | 1720–1729 |
+| Next free | 371 | I504 | 1730 onward |
 
 ## Shared files
 
