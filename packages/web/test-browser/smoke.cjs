@@ -9502,7 +9502,7 @@ async function webkitOffice(browser) {
       && opts.length === 5 && opts.filter((o) => / · (strong|fair|weak) fit$/.test(o.text)).length === 3 && weak !== null
       && chosen !== null && chosen.value === weak && chosen.focus === `feud-premise-${a}-${b}`
       && bout !== null && /^Sold as (Cut Him Down to Size|Last Word|The Old Guard)\. /.test(bout.line) && bout.win.length === 2 && [...bout.win, ...fin].every((x) => MARK.test(x))
-      && fin.length === 3 && fin.some((x) => /on its route/.test(x)) && [...bout.win, ...fin].some((x) => /^(stalls|doesn't move) /.test(x)) && /on its route/.test(placed.winner) && /on its route/.test(placed.finish)
+      && fin.length === 4 && fin.some((x) => /on its route/.test(x)) && [...bout.win, ...fin].some((x) => /^(stalls|doesn't move) /.test(x)) && /on its route/.test(placed.winner) && /on its route/.test(placed.finish)
       && /Weak fit· your pick/.test(mine.text) && /^A weak fit opens weaker/.test(mine.open)
       && rep.some((x) => x.opened && x.verdict === 'route' && x.ids.includes(a) && x.ids.includes(b)) && label.length > 0
       && strip.some((s) => s.id === `fp-premise-${a}-${b}` && /^Sold as .+ · weak fit · \d+ weeks? on its route/.test(s.head) && s.weeks.length >= 3 && /route/.test(s.weeks[0]) && s.weeks.every((w) => /^premise-mark (route|stall|neither)$/.test(w)))
@@ -13340,7 +13340,7 @@ async function webkitOffice(browser) {
     if (await a.page.$('#intro-close')) await a.page.click('#intro-close');
     await a.page.click('#confirm-owner');
     await a.page.waitForSelector('#call', { timeout: 60000 });
-    const pair = await a.page.$$eval('#call .fo-side', (es) => es.map((e) => e.innerText.replace(/\s+/g, ' ').trim()));
+    const pair = await a.page.$$eval('#step-winner .fo-side .so-top b', (es) => es.map((e) => e.textContent.trim()));
     await toResults(a.page);
     const courier = ((await a.page.textContent('#courier-call').catch(() => '')) ?? '').replace(/\s+/g, ' ').trim();
     const review = ((await a.page.textContent('#review-call').catch(() => '')) ?? '').replace(/\s+/g, ' ').trim();
@@ -13872,13 +13872,20 @@ async function webkitOffice(browser) {
       backArt = await watchArt(lr.page, 3000);
       back = { ...(await state(lr.page)), errors: [...lr.errors, ...lw.errors], notes: lw.notes };
       await lr.ctx.close();
-      // Behind the Show File: the files 5 s each, the Show File held open 9 s with the picture in place behind it. The
-      // wait starts once the picture can be seen, after it closes: the painted finish, no swap.
-      hook(5000);
+      // Hold every answer across the Show File, including the booking desk's new stills.
+      // A per-file delay multiplies by the number of batches on a six-connection host.
+      const covered = Promise.withResolvers();
+      hook(covered.promise);
       const sf = await fresh(browser);
       const sw = watch(sf.page);
-      await toRing(sf.page, false, 9000);
-      heldArt = await watchArt(sf.page, 5500);
+      try {
+        await toRing(sf.page, false, 9000);
+        heldArt = await watchArt(sf.page, 4500);
+      } finally {
+        covered.resolve();
+      }
+      await until(sf.page, '#ring-moment[data-art="painted"]', 8000);
+      heldArt.push(...await watchArt(sf.page, 300));
       held = { ...(await state(sf.page)), behind, errors: [...sf.errors, ...sw.errors], notes: sw.notes };
       await sf.ctx.close();
       // The art missing on a first visit (the pixel shot in view), back by the next: leave the results and open them
@@ -25143,8 +25150,9 @@ async function webkitOffice(browser) {
       if (guide) await r.click('#confirm-replace');
       await r.waitForSelector('#call #step-winner', { timeout: 60000 });
       const ids = await page.$$eval('#call [data-introduce]', rows => rows.map(x => x.dataset.introduce));
-      const actual = await page.$$eval('#call [data-wrestler]', rows => rows.map(x => x.dataset.wrestler));
-      if (ids.length === 2 && ids.join() === actual.join() && !!await r.$('#guide-coach') === guide) meetings.push(ids.join());
+      const actual = await page.$$eval('#call .demo-pair [data-wrestler]', rows => rows.map(x => x.dataset.wrestler));
+      const picks = await page.$$eval('#step-winner [data-wrestler]', rows => rows.map(x => x.dataset.wrestler));
+      if (ids.length === 2 && ids.join() === actual.join() && ids.join() === picks.join() && !!await r.$('#guide-coach') === guide) meetings.push(ids.join());
       await page.click('#to-menu');
     }
     check(meetings.length === 2 && meetings[0] === meetings[1], 'The same suggested main event gets fresh introductions in a new demo career with or without the guide');
@@ -25173,7 +25181,7 @@ async function webkitOffice(browser) {
     await page.raw.click('#play-demo');
     await page.raw.waitForSelector('#mast-week', { state: 'attached', timeout: 60000 });
     const opening = await page.evaluate(() => ({
-      faces: document.querySelectorAll('#call .name[data-wrestler]').length,
+      faces: document.querySelectorAll('#call .demo-pair .name[data-wrestler]').length,
       intro: document.querySelector('#demo-intro')?.textContent,
       prior: document.querySelector('#call-history')?.textContent,
       clear: !document.querySelector('#price, #guide-coach, #step-winner [aria-pressed=true], #step-finish [aria-pressed=true]'),

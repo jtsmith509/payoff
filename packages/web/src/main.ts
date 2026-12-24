@@ -13018,23 +13018,28 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     };
     /** An idea's length on this card: cut by the squeeze, never under a bout's least or its stipulation's (2 out of 3 falls needs 20, D228). */
     const ideaMinutes = (m: number, squeeze: number): number => Math.max(MATCH_MINUTES_MIN, live().stip ? STIPULATION_RULES[live().stip!].minMinutes : 0, m - squeeze);
+    const followsPick = (s: BoutPlan, advice: ReturnType<typeof markedAdvice>) =>
+      (!s.plannedWinner || s.plannedWinner === advice.winner || advice.finish === 'draw') && (!s.finish || s.finish === advice.finish);
     const ideasBlock = (): HTMLElement | null => {
       const s = live(), pair = s.wrestlers;
       if (!pair?.[0] || !pair[1]) return null;
       const { ideas, squeeze, advice } = ideasOf(pair);
       const lvl = level() as IdeaLevel;
       return h('div', { class: 'booker-ideas', id: 'booker-ideas' },
-        h('div', { class: 'ideas-head' }, bookerFace(), h('p', {}, h('b', {}, `${bookerShort(bookerName())} · `), advice.reason || advice.finWhy || "The booker's ideas")),
+        h('div', { class: 'ideas-head' }, bookerFace(), h('p', {}, h('b', {}, `${bookerShort(bookerName())} · `), b.call || blind() ? 'Two ways I’d book it.' : advice.reason || advice.finWhy || "The booker's ideas")),
         h('div', { class: 'idea-options' }, ideas.map((x, k) => {
           const minutes = ideaMinutes(x.minutes, squeeze);
           const read = mentions([...namesOn(base), ...pair.map(name)]);
           const decision = read(ideaLine(x, minutes, name));
+          // The call already gives the marked idea's reason below the choices. Keep it with the idea after a change.
+          const why = reasonAdds(x.why) ? read(ideaReason(x.why, x.finish, name, pro, lvl, ...voice)) : '';
+          const repeated = b.call && followsPick(s, advice) && advice.reason.includes(why);
           const on = s.plannedWinner === x.winner && s.finish === x.finish && s.minutes === minutes;
           const blocked = finishOptions(s, game!.world.finishes).find(f => f.finish === x.finish && !f.enabled);
           return h('button', { class: `step-opt idea${on ? ' on' : ''}`, id: `idea-${k}`, 'aria-pressed': String(on), disabled: !!blocked, onclick: () => { focusAfter = `idea-${k}`; set(pickFinish({ ...live(), plannedWinner: x.winner, minutes, minutesBy: 'booker' }, x.finish), { clearMinutes: true }); } },
             // One line per idea (the copy deck §5): the decision itself; the booker's own pick badged; the reason only when it adds.
             h('span', { class: 'so-top' }, h('b', { class: 'num' }, decision), k === advice.pick ? h('span', { class: 'badge booker-call' }, `${bookerShort(bookerName())}'s pick`) : null),
-            blocked ? h('span', { class: 'note idea-why' }, blocked.why) : reasonAdds(x.why) ? h('span', { class: 'note idea-why' }, read(ideaReason(x.why, x.finish, name, pro, lvl, ...voice))) : null);
+            blocked ? h('span', { class: 'note idea-why' }, blocked.why) : why && !repeated ? h('span', { class: 'note idea-why' }, why) : null);
         })));
     };
     /** When the length booked is one of his pitches and not the pair's ideal, why it differs (the desk review): two facts, not one. */
@@ -13288,8 +13293,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       const changed = mainNow.plannedWinner !== main.plannedWinner || mainNow.finish !== main.finish;
       // The warnings read the call as made, its blowoff included (Keep it going, End it tonight).
       const ends = s.blowoff ?? main.blowoff, warnMain = changed || ends !== main.blowoff ? { ...mainNow, blowoff: ends } as MatchBooking : undefined;
-      const marked = (!s.plannedWinner || s.plannedWinner === advice.winner || advice.finish === 'draw')
-        && (!s.finish || s.finish === advice.finish);
+      const marked = followsPick(s, advice);
       const est = callEstimate();
       const goal = goalLine();
       // A big week calls Saturday's main event: the heading names the night, or the Classic.
