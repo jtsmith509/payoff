@@ -91,7 +91,7 @@ function matches(r: WeekReport, paper: Paper, group: NightLine[]) {
       return h('div', { class: 'fp-bout' },
         h('div', { class: 'ink-photo', 'aria-hidden': 'true' }, faces,
           h('span', { class: 'fp-slot' }, slot, where ? ' · ' + where : ''),
-          h('b', { class: 'ink-stamp' }, same ? stamp(m) : 'Split results')),
+          h('b', { class: 'ink-stamp' + (winner && winner === m.b ? ' ink-right' : '') }, same ? stamp(m) : 'Split results')),
         h('div', { class: 'fp-pair' }, m.id ? paper.bout(m, n, linkId, label) : label),
         h('div', { class: 'fp-result' }, decision),
         h('div', { class: 'fp-grade' }, critic),

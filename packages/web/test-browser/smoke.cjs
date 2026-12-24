@@ -33906,7 +33906,7 @@ async function webkitOffice(browser) {
   // 1520. The illustrated paper opens with the actual finish and starts each card with the main event.
   {
     const { ctx, page, errors } = await fresh(browser, null, { touch: true });
-    await scratchRun(page, { seed: 7, level: 'standard' });
+    await scratchRun(page, { seed: 2, level: 'standard' });
     await page.click('#delegate-run');
     await page.waitForSelector('#front-page');
     for (const width of [320, 390, 430, 768, 1280]) {
@@ -33918,8 +33918,14 @@ async function webkitOffice(browser) {
         seats: document.querySelectorAll('.hall-fill').length,
         power: document.querySelectorAll('.ink-mover').length,
         fits: document.documentElement.scrollWidth <= window.innerWidth,
+        // The stamp stays off the dimmed loser, whichever side lost.
+        stamps: [...document.querySelectorAll('.ink-photo')].filter(x => x.querySelector('.ink-loser')).map(x => {
+          const l = x.querySelector('.ink-loser').getBoundingClientRect(), r = x.querySelector('.ink-stamp').getBoundingClientRect();
+          return { side: l.left > x.getBoundingClientRect().left + 5 ? 'right lost' : 'left lost', clear: l.left + l.width / 2 < (r.left + r.right) / 2 ? r.left >= l.right - 3 : r.right <= l.left + 3 };
+        }),
       }));
       check(view.shot && /main/i.test(view.main) && view.reasons && view.seats === 4 && view.power === 6
+        && new Set(view.stamps.map(x => x.side)).size === 2 && view.stamps.every(x => x.clear)
         && view.fits && !errors.length, '1520. The illustrated paper at ' + width + ' ' + JSON.stringify({view, errors}));
     }
     await ctx.close();
