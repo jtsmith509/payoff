@@ -508,6 +508,14 @@ The designer answered 52 questions through a Codex interview chat while travelin
 - *A phone:* one column; the poster opens in place under its row. At 900 px and up, the list is the left column and the poster stays beside it (my call: the poster is inside its row in the page, laid beside the list with `display: contents`, so one tree serves both widths and a screen reader meets it after its row).
 
 
+**D248. A game that people who hate AI-coded games don't hate** (the owner, 2026-12-24). In the owner's words: "I don't know if its my primary goal. But one of my main goals is to make an AI-coded game that people who hate AI-coded games don't hate." So it's a main goal, not necessarily the first. It asks more than D247, which is about telling the truth: the game has to win those people over by being good, particular and tested. It's a question for the work as well as the marketing. Before something ships, ask what a skeptic would point to, and fix that first. The complaints are collected in [the phone and forum review](PHONE-REVIEW.md) and in [backlog](BACKLOG.md) 129, 148 and 162 to 167; the reports that score a game are in 175.
+
+**D247. Payoff says how it was made, and leans into it** (the owner, 2026-12-24). Part of the website will tell the story of the game's development and say outright where AI was used. The aim, in the owner's words: "I want to build Payoff so that people who still dislike AI-coded games as an inherent matter will still dislike it, but people who dislike AI-coded games for specific reasons will have no basis on which to object to Payoff." One disclosure, worded the same everywhere, and evidence a stranger can check (backlog 175 and 176).
+
+**D246. Gemini writes the rest of the paper's stories** (the owner, 2026-12-24: "Set 2", shown two unsigned sets of the same eight weeks). Set 2 was Gemini's and Set 1 was Claude's. Both are now [printed with the brief](writing/FEUD-TRIAL-RESULT.md). [The brief for the next 84](writing/REST-BRIEF.md) gives each story a real week's facts, and every fact is checked against the saved results before it goes in.
+
+**D245. The announcer's voice can be used in the game** (the owner, 2026-12-24: "Confirmed I can", asked whether MegaScenes' ElevenLabs voices can go in a commercial game). The voice is ElevenLabs' Brian. Where he speaks is backlog 170 and still needs the owner's yes.
+
 **D244. Music is on for a new player, and easy to turn off** (the owner, 2026-12-24: "Yes. On, and easy to turn off."; then "Confirmed we can use the songs."). Settles the question D239 and D240 left open, and clears the first six tunes for the game. Version 354.
 - *The first tune brings its own off button:* a small note, *Music is on*, with *Turn it off* and *Keep it*. It shows once in a browser.
 - *After that:* the menu in a game has *Turn music off*. The switch and volume are in Settings too, which only opens from the title page.

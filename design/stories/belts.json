@@ -1,0 +1,409 @@
+[
+ {
+  "n": 140,
+  "title": "A new champion",
+  "when": "the belt is brand new, and the first man to win it is one they cheer for",
+  "seed": 26,
+  "week": 8,
+  "facts": [
+   "Pyotr Vorobyov is the one they boo. Max Kruger is the one they cheer for.",
+   "The belt is new. Nobody had held it before.",
+   "Saturday, Port Quinlan, for the belt: Kruger beat Vorobyov fair. 18 minutes. 4,000 people (every seat sold)."
+  ]
+ },
+ {
+  "n": 141,
+  "title": "A new champion",
+  "when": "the belt is brand new, and the first man to win it is one they boo",
+  "seed": 4,
+  "week": 34,
+  "facts": [
+   "\"Smilin'\" Jack Abbott is the one they cheer for. The Crimson Executioner is the one they boo.",
+   "The belt is new. Nobody had held it before.",
+   "Saturday, Port Quinlan, for the belt: the Executioner cheated and beat Abbott. 13 minutes. 4,000 people (every seat sold)."
+  ]
+ },
+ {
+  "n": 142,
+  "title": "A new champion",
+  "when": "the challenger cheats and takes the belt",
+  "seed": 11,
+  "week": 12,
+  "facts": [
+   "The Tempest is the one they cheer for. Sergei Vinogradov is the one they boo.",
+   "Saturday, Port Quinlan, for the belt: Vinogradov cheated and beat the Tempest. 16 minutes. 4,000 people (every seat sold).",
+   "The Tempest had held it since February, 4 weeks, and this was the first time he put it up."
+  ]
+ },
+ {
+  "n": 143,
+  "title": "A new champion",
+  "when": "the belt changes hands, and it was not the main event",
+  "seed": 2,
+  "week": 43,
+  "facts": [
+   "The Midnight Condor is the one they boo. The Iron Stranger is the one they cheer for.",
+   "Saturday, Port Quinlan, for the belt: the Condor beat the Stranger fair. 16 minutes. 4,000 people (every seat sold).",
+   "The main event was the Phantom Terror and Bob Tully."
+  ]
+ },
+ {
+  "n": 144,
+  "title": "A new champion",
+  "when": "he wins the belt for the second time or more",
+  "seed": 38,
+  "week": 25,
+  "facts": [
+   "They cheer for them both.",
+   "Saturday, Port Quinlan, for the belt: Dan Dunbar beat Ed Colter fair. 24 minutes. 4,000 people (every seat sold).",
+   "It's the second time Dunbar has won it.",
+   "Colter had held it since May, 4 weeks, and this was the first time he put it up."
+  ]
+ },
+ {
+  "n": 145,
+  "title": "A champion loses the belt",
+  "when": "the champion loses the belt the first time he puts it up",
+  "seed": 31,
+  "week": 34,
+  "facts": [
+   "They cheer for them both.",
+   "Saturday, Port Quinlan, for the belt: Stan Slade beat Chet Radford fair. 7 minutes. 4,000 people (every seat sold).",
+   "Radford had held it since July, 4 weeks, and this was the first time he put it up."
+  ]
+ },
+ {
+  "n": 146,
+  "title": "A champion loses the belt",
+  "when": "the champion loses the belt after fifteen weeks or more",
+  "seed": 7,
+  "week": 43,
+  "facts": [
+   "\"Rawhide\" Curt Becker is the one they boo. Russ Harlan is the one they cheer for.",
+   "Saturday, Port Quinlan, for the belt: Becker beat Harlan fair. 17 minutes. 4,000 people (every seat sold).",
+   "Harlan had held it since June, 18 weeks, and had kept it three times."
+  ]
+ },
+ {
+  "n": 147,
+  "title": "A champion loses the belt",
+  "when": "a champion they boo is beaten fair by one they cheer for",
+  "seed": 34,
+  "week": 17,
+  "facts": [
+   "Homer Dolan is the one they cheer for. Captain Wes Burke is the one they boo.",
+   "Saturday, Port Quinlan, for the belt: Dolan beat Burke fair. 23 minutes. 4,000 people (every seat sold).",
+   "Burke had held it since February, 9 weeks, and had kept it once."
+  ]
+ },
+ {
+  "n": 148,
+  "title": "A champion loses the belt",
+  "when": "the champion loses the belt back to the same man he won it from",
+  "seed": 36,
+  "week": 47,
+  "facts": [
+   "Cyclone Reilly is the one they cheer for. Rudolf von Steinach is the one they boo.",
+   "Steinach won the belt from Reilly in October.",
+   "Saturday, Port Quinlan, for the belt: Reilly beat Steinach fair. 21 minutes. 4,000 people (every seat sold)."
+  ]
+ },
+ {
+  "n": 149,
+  "title": "A champion loses the belt",
+  "when": "the champion loses the belt at the December Classic",
+  "seed": 33,
+  "week": 51,
+  "facts": [
+   "Hal Quinn is the one they cheer for. Baron Klaus von Rosenau is the one they boo.",
+   "Saturday was the December Classic, the biggest show of the year.",
+   "Saturday, Port Quinlan, for the belt: Rosenau beat Quinn fair. 23 minutes. 4,000 people (every seat sold).",
+   "Quinn had held it since October, 8 weeks, and had kept it once."
+  ]
+ },
+ {
+  "n": 150,
+  "title": "The champion keeps the belt",
+  "when": "the champion is thrown out, and keeps the belt because of it",
+  "seed": 23,
+  "week": 12,
+  "facts": [
+   "Duke Boyle is the one they boo. Tornado Landry is the one they cheer for.",
+   "Saturday, Port Quinlan, for the belt: Landry was thrown out, so Boyle won. 18 minutes. 4,000 people (every seat sold).",
+   "Landry is the champion, and he keeps the belt. It only changes hands when the champion is beaten."
+  ]
+ },
+ {
+  "n": 151,
+  "title": "The champion keeps the belt",
+  "when": "nobody wins, so the champion keeps the belt",
+  "seed": 28,
+  "week": 12,
+  "facts": [
+   "\"Bulldog\" Tom Dunbar is the one they cheer for. \"Crafty\" Karl Lusk is the one they boo.",
+   "Saturday, Port Quinlan, for the belt: Dunbar and Lusk went to a draw. 45 minutes. 4,000 people (every seat sold).",
+   "Dunbar is the champion, and a draw means he keeps the belt."
+  ]
+ },
+ {
+  "n": 152,
+  "title": "The champion keeps the belt",
+  "when": "the champion cheats to keep the belt",
+  "seed": 16,
+  "week": 38,
+  "facts": [
+   "Bud Walsh is the one they cheer for. Otto von Brandenhoff is the one they boo.",
+   "Saturday, Port Quinlan, for the belt: Brandenhoff cheated and beat Walsh. 24 minutes. 4,000 people (every seat sold).",
+   "Brandenhoff is the champion. He has now kept the belt twice."
+  ]
+ },
+ {
+  "n": 153,
+  "title": "The champion keeps the belt",
+  "when": "the champion keeps the belt fair, and it is one they boo",
+  "seed": 1,
+  "week": 25,
+  "facts": [
+   "The Crimson Defender is the one they cheer for. Sergei Morozov is the one they boo.",
+   "Saturday, Port Quinlan, for the belt: Morozov beat the Defender fair. 15 minutes. 4,000 people (every seat sold).",
+   "Morozov is the champion. He has now kept the belt once."
+  ]
+ },
+ {
+  "n": 154,
+  "title": "The champion keeps the belt",
+  "when": "the champion has now kept the belt four times or more",
+  "seed": 22,
+  "week": 30,
+  "facts": [
+   "They cheer for them both.",
+   "Saturday, Port Quinlan, for the belt: Merle Kowalski beat Bob Talbot fair. 17 minutes. 4,000 people (every seat sold).",
+   "Kowalski is the champion. He won the belt in March, and has now kept it four times."
+  ]
+ },
+ {
+  "n": 155,
+  "title": "The champion keeps the belt",
+  "when": "a match for the belt gets two stars or less, in front of a full house",
+  "seed": 12,
+  "week": 30,
+  "facts": [
+   "Norm Zane is the one they cheer for. Mr. Mystery is the one they boo.",
+   "Saturday, Port Quinlan, for the belt: Mystery beat Zane fair. 22 minutes. 4,000 people (every seat sold).",
+   "2 stars. Mystery is the champion, and he keeps the belt."
+  ]
+ },
+ {
+  "n": 156,
+  "title": "Nobody has the belt",
+  "when": "the champion has gone, and nobody holds the belt",
+  "seed": 20,
+  "week": 49,
+  "facts": [
+   "Moose Harlan was the champion. He'd held the belt since June, 24 weeks.",
+   "His contract ran out, and he has left, and nobody holds the belt now."
+  ]
+ },
+ {
+  "n": 157,
+  "title": "The same two, for the belt again",
+  "when": "the same two have now fought for the belt three times or more, and the champion has kept it every time",
+  "seed": 17,
+  "week": 30,
+  "facts": [
+   "Fyodor Baranov is the one they boo. \"Flying\" Fred Nolan is the one they cheer for.",
+   "Nolan is the champion. Baranov has now tried to take the belt from him three times. He hasn't done it yet.",
+   "Saturday, Port Quinlan, for the belt: Nolan beat Baranov fair. 24 minutes. 4,000 people (every seat sold)."
+  ]
+ },
+ {
+  "n": 158,
+  "title": "The same two, for the belt again",
+  "when": "the old champion gets another try at the belt, and does not get it",
+  "seed": 14,
+  "week": 21,
+  "facts": [
+   "The Sinister Spectre is the one they boo. \"Iron\" Harv Yates is the one they cheer for.",
+   "Yates won the belt from the Spectre in March.",
+   "Saturday, Port Quinlan, for the belt: Yates cheated and beat the Spectre. 27 minutes. 4,000 people (every seat sold).",
+   "Yates still has it."
+  ]
+ },
+ {
+  "n": 159,
+  "title": "The same two, for the belt again",
+  "when": "the same two have fought for the belt three times or more, and it has gone back and forth",
+  "seed": 29,
+  "week": 51,
+  "facts": [
+   "Marv Hadley is the one they boo. Cowboy Elmer Mercer is the one they cheer for.",
+   "They've now fought for the belt three times, and it has changed hands three times.",
+   "Saturday, Port Quinlan, for the belt: Hadley beat Mercer fair. 17 minutes. 4,000 people (every seat sold)."
+  ]
+ },
+ {
+  "n": 160,
+  "title": "The first program goes out",
+  "when": "the first program goes out, and the audience is as big as the station wants",
+  "seed": 24,
+  "week": 14,
+  "facts": [
+   "The station has started showing our wrestling. This was the first program.",
+   "This week's program, filmed on Monday in Port Quinlan: the Crimson Stranger and the Wolf stood face to face. There was no match.",
+   "The audience figure was 26.2. The station wants 20.5."
+  ]
+ },
+ {
+  "n": 161,
+  "title": "The first program goes out",
+  "when": "the first program goes out, and the audience is smaller than the station wants",
+  "seed": 19,
+  "week": 14,
+  "facts": [
+   "The station has started showing our wrestling. This was the first program.",
+   "This week's program, filmed on Monday in Port Quinlan: Harv Baker and Glenn Dawes stood face to face. There was no match.",
+   "The audience figure was 16.2. The station wants 20.5."
+  ]
+ },
+ {
+  "n": 162,
+  "title": "The station keeps the program",
+  "when": "the station keeps the program, and the audience only just cleared what it wanted",
+  "seed": 15,
+  "week": 26,
+  "facts": [
+   "The station looked at the last six programs and has decided to keep us on. They averaged 20.7, and it wanted 20.5."
+  ]
+ },
+ {
+  "n": 163,
+  "title": "The station keeps the program",
+  "when": "the station keeps the program, and the audience was well over what it wanted",
+  "seed": 3,
+  "week": 52,
+  "facts": [
+   "The station looked at the last six programs and has decided to keep us on. They averaged 24.2, and it wanted 20.5."
+  ]
+ },
+ {
+  "n": 164,
+  "title": "The station drops the program",
+  "when": "the station drops the program, and it missed by less than a point",
+  "seed": 10,
+  "week": 39,
+  "facts": [
+   "The station looked at the last six programs and has decided to stop showing us. They averaged 20.1, and it wanted 20.5. There were twenty-six programs in all."
+  ]
+ },
+ {
+  "n": 165,
+  "title": "The station drops the program",
+  "when": "the station drops the program, and it was not close",
+  "seed": 28,
+  "week": 39,
+  "facts": [
+   "The station looked at the last six programs and has decided to stop showing us. They averaged 18.9, and it wanted 20.5. There were twenty-six programs in all."
+  ]
+ },
+ {
+  "n": 166,
+  "title": "A good night on television",
+  "when": "the biggest audience yet, for a program with no match on it",
+  "seed": 5,
+  "week": 20,
+  "facts": [
+   "This week's program, filmed on Monday in Port Quinlan: the Grizzly and \"Flying\" Jim Conley got into a brawl. There was no match.",
+   "The audience figure was 24.6. The station wants 20.5. It's the most any program has had. The old best was 19.2."
+  ]
+ },
+ {
+  "n": 167,
+  "title": "A good night on television",
+  "when": "the biggest audience yet, for a match",
+  "seed": 9,
+  "week": 24,
+  "facts": [
+   "This week's program, filmed on Monday in Port Quinlan: the Scarlet Terror against Glenn Nolan. The Terror was thrown out, so Nolan won. 25 minutes. 4 stars.",
+   "The audience figure was 24.6. The station wants 20.5. It's the most any program has had. The old best was 21.1."
+  ]
+ },
+ {
+  "n": 168,
+  "title": "A good night on television",
+  "when": "a match gets two and a half stars or less, and the audience is as big as the station wants",
+  "seed": 35,
+  "week": 52,
+  "facts": [
+   "This week's program, filmed on Monday in Port Quinlan: \"Rocky\" Frank Walsh against \"Wild\" Don Graves. Graves cheated and won. 10 minutes. 2.25 stars.",
+   "The audience figure was 21.4. The station wants 20.5."
+  ]
+ },
+ {
+  "n": 169,
+  "title": "A good night on television",
+  "when": "a big audience for one man talking",
+  "seed": 27,
+  "week": 17,
+  "facts": [
+   "This week's program, filmed on Tuesday in Millbrook: Sid Shea talked. There was no match.",
+   "The audience figure was 25.5. The station wants 20.5."
+  ]
+ },
+ {
+  "n": 170,
+  "title": "A bad night on television",
+  "when": "the smallest audience yet",
+  "seed": 8,
+  "week": 45,
+  "facts": [
+   "This week's program, filmed on Monday in Port Quinlan: \"Lefty\" Barney Vance and the Cougar stood face to face. There was no match.",
+   "The audience figure was 12.5. The station wants 20.5. It's the least any program has had."
+  ]
+ },
+ {
+  "n": 171,
+  "title": "A bad night on television",
+  "when": "a match gets three and a half stars or more, and the audience is smaller than the station wants",
+  "seed": 6,
+  "week": 17,
+  "facts": [
+   "This week's program, filmed on Tuesday in Millbrook: Harv Flynn against Mad Dog Reilly. Reilly was thrown out, so Flynn won. 18 minutes. 4.75 stars.",
+   "The audience figure was 17.2. The station wants 20.5."
+  ]
+ },
+ {
+  "n": 172,
+  "title": "A bad night on television",
+  "when": "the third week in a row with a smaller audience than the station wants",
+  "seed": 30,
+  "week": 19,
+  "facts": [
+   "This week's program, filmed on Monday in Port Quinlan: Sailor Ken Zane and the Phantom Executioner stood face to face. There was no match.",
+   "The audience figure was 16.5. The two before it were 18.4 and 15.8. The station wants 20.5."
+  ]
+ },
+ {
+  "n": 173,
+  "title": "A bad night on television",
+  "when": "two men come to blows on the program, and hardly anybody watches",
+  "seed": 13,
+  "week": 19,
+  "facts": [
+   "This week's program, filmed on Monday in Port Quinlan: \"Iron\" Herb Doyle and Karl Easton got into a brawl. There was no match.",
+   "The audience figure was 13.8. The station wants 20.5."
+  ]
+ },
+ {
+  "n": 174,
+  "title": "The champion is beaten on television",
+  "when": "the champion loses on the program, in a match that was not for the belt",
+  "seed": 40,
+  "week": 23,
+  "facts": [
+   "\"Bulldog\" Frank Baker is the champion.",
+   "This week's program, filmed on Monday in Port Quinlan: Baker against Pat Cullen. Cullen cheated and won. 19 minutes. 5 stars.",
+   "The match was not for the belt, so he still has it.",
+   "The audience figure was 33.9. The station wants 20.5."
+  ]
+ }
+]

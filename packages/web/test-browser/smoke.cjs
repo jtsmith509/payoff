@@ -8807,7 +8807,7 @@ async function webkitOffice(browser) {
       `Play ahead's stop accepts the trial and plays on to the first episode (${JSON.stringify({ stop1: stop1.slice(-200), offer, stop2: stop2.slice(-200), air, letters: letters.slice(0, 200), answered, errors })})`);
   }
   // 106. The Show File after a big show (I225): a big-show week the player runs opens on its Show File, over the results,
-  // the arena waiting behind it; On to the results closes it onto the results. Play ahead across a big show doesn't
+  // which play nothing behind it (I494 took their hall picture away); On to the results closes it onto the paper. Play ahead across a big show doesn't
   // open it. Opened by hand, it says nothing of going on, and its Don't open box turns the auto-open off: the Classic
   // then goes straight to its results.
   {
@@ -8842,8 +8842,8 @@ async function webkitOffice(browser) {
     await page.click('#sf-continue');
     await page.waitForSelector('#file-dialog', { state: 'detached' });
     await page.waitForTimeout(300);
-    const closed = await page.evaluate(() => ({ focus: document.activeElement?.id ?? '', results: !!document.querySelector('#results-screen') }));
-    const after = await revealedNow();
+    const closed = await page.evaluate(() => ({ focus: document.activeElement?.id ?? '', results: !!document.querySelector('#results-screen'),
+      headline: document.querySelector('#results-title')?.textContent ?? '', picture: !!document.querySelector('#fp-photo .ring-still') }));
     await page.click('#results-bill');
     await page.waitForSelector('#sf-auto');
     const byHand = await page.evaluate(() => ({ onward: !!document.querySelector('#sf-continue'), box: document.querySelector('#sf-auto').checked }));
@@ -8857,9 +8857,9 @@ async function webkitOffice(browser) {
     const classic = !!(await page.$('#file-dialog'));
     await ctx.close();
     check(!acrossBig && auto.open && /Saturday night/.test(auto.title) && auto.tally && auto.behind && auto.box === false && /On to the results/.test(auto.onward)
-      && during === before && after > before && closed.results && closed.focus === 'results-title'
+      && during === before && closed.results && closed.headline && closed.picture && closed.focus === 'results-title'
       && !byHand.onward && byHand.box === false && stored === 'off' && !classic && errors.length === 0,
-      `the Show File opens after a big show you run, over the results, and closes onto them; Play ahead and the Don't open box skip it (${JSON.stringify({ acrossBig, auto, before, during, after, closed, byHand, stored, classic, errors })})`);
+      `the Show File opens after a big show you run, over the results, and closes onto them; Play ahead and the Don't open box skip it (${JSON.stringify({ acrossBig, auto, before, during, closed, byHand, stored, classic, errors })})`);
   }
   // 107. Prepared test positions (D176): the title's Playtests prepare Channel 6's first broadcast from its seed under a
   // separate autosave; the banner names the test and asks its question; the desk shows each option's audience; Back to

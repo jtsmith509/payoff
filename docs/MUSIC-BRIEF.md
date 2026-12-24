@@ -33,23 +33,31 @@ The owner sent one on 2026-12-24 and chose it as **the sound for the whole set**
 | 4 | 2:28 | 86 beats a minute, C major, steady, with a quiet last 25 seconds. It has the speed and key of the waltz but it's in four, not three | 4, without the waltz |
 | 5 | 2:29 | 60 beats a minute with a slow swing, F major. The lead waits 24 seconds. It's the furthest from the others in sound, and it grows: the middle is about 6 dB louder than the opening | 12 |
 | 6 | 2:31 | 86 beats a minute, F major, the piano alone. By far the most different from the rest: hardly any bass and almost nothing above the middle, like an old record. It thins out for the last 45 seconds | 11 |
+| 7 | 2:28 | 81 beats a minute, D minor, the guitar trio with no drums. Even all the way through and it doesn't clip. The guitar plays the melody through, then again a minute later. Closest in sound to tune 1 | 7 |
 
-**Six tunes, a little under 14 minutes of music: the first set is complete.** With a minute of quiet after each, about 20 minutes pass before a repeat. That's enough to switch music on. The owner will buy credits for more if six aren't enough. The three that would sound least like these are 7 (guitar, no drums), 10 (the organ) and 6 (a light swing with a low clarinet). The six went into the repository on 2026-12-24 for Version 354, trimmed and brought to one loudness. All six are recorded hot enough to clip, tune 3 the most, so a WAV or a quieter export is worth having if the generator offers one.
+| 8 | 2:37 | 74 beats a minute, E major, the organ blues. The steadiest of the set. Closest in sound to tune 1 | 10 |
+| 9 | 2:28 | 108 beats a minute, D, a light swing with a clarinet. The quickest of the nine, and very quiet for its first eight seconds. Closest in sound to tune 1 | 6 |
+
+**Nine office tunes, 21 minutes of music.** With a minute of quiet after each, about 30 minutes pass before a repeat. All nine are in the repository for Version 354, trimmed and brought to one loudness. Most are recorded hot enough to clip, tune 3 the most, so a WAV or a quieter export is worth having if the generator offers one.
+
+**Show night (backlog 170).** Three pieces and the ring announcer are in hand. The originals are in [design/show-sounds](../design/show-sounds/README.md). Nothing plays them yet.
 
 ## The next ones
 
 The owner bought 1,000 credits on 2026-12-24. Lyria 3 Pro costs 23 a tune, so that's 43 tries. The order:
 
-1. **Three more office tunes:** 7 (guitar, no drums), then 10 (the organ), then 6 (a light swing with a low clarinet). They drop into the player with no new code.
-2. **Show night and the big moments:** a big band before the bell and on the results, a short piece for a title change, and an opening for the December Classic. The player only covers the office, so these need a small job first.
-3. **The ring announcer.** Lyria makes music, not speech. MegaScenes [lists ElevenLabs v3](https://megascenes.com/models) at about 6 credits for 1,000 characters. Wrestlers' names are made up fresh in every territory, so the lines have to be general, such as "This is the main event of the evening."
-4. **Sound effects,** only for gaps in the recorded bells, crowds and impacts the show already has. MegaScenes lists ElevenLabs Sound Effects from 1 credit.
+1. **Done: three more office tunes** (7, 10 and 6 in the list below).
+2. **Done: show night and the big moments.** A big band before the bell, a short piece for a new champion and an opening for the December Classic.
+3. **Done: the ring announcer.** Lyria makes music, not speech, so these come from ElevenLabs v3 through MegaScenes, at [29 credits for 1,000 characters](https://megascenes.com/pricing). Wrestlers' names are made up fresh in every territory, so the lines have to be general, such as "This is the main event of the evening."
+4. **Next: sound effects.** The bells and ring sounds are real recordings and stay. The crowd is built from other sounds (backlog 89), so a real one comes first: the hall murmur, a cheer, a boo, a gasp and a full house. MegaScenes lists ElevenLabs Sound Effects from 1 credit.
 
-ElevenLabs has its own rules. Check that MegaScenes' yes covers them before a voice or an effect goes in.
+**The voice is Brian.** The owner tried George first, whom ElevenLabs' help pages suggest is British. Brian is one of ElevenLabs' [default voices](https://elevenlabs.io/docs/voices/default-voices), and those [expire on December 31, 2026](https://elevenlabs.io/docs/help-center/product/voices/my-voices/what-are-default-voices), so his calls need to be recorded before then. The voice settles as a take goes on, so put the biggest line first.
+
+The owner confirmed on 2026-12-24 that the voices can be used in the game (D245).
 
 ## License
 
-All six tunes were made with **Google's Lyria 3 Pro through [MegaScenes](https://megascenes.com/legal/terms)**, on free credits (the owner, 2026-12-24). This comes from the published pages that day, read through search because this project's network can't open them. It isn't legal advice.
+All the music was made with **Google's Lyria 3 Pro through [MegaScenes](https://megascenes.com/legal/terms)**, the first six tunes on free credits and the rest on bought ones (the owner, 2026-12-24). This comes from the published pages that day, read through search because this project's network can't open them. It isn't legal advice.
 
 | Whose rules | What they say |
 |---|---|

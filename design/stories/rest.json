@@ -1,0 +1,931 @@
+[
+ {
+  "n": 56,
+  "title": "The favorite is thrown out",
+  "when": "the favorite is thrown out in one town only, and wins in none that week",
+  "seed": 2,
+  "week": 4,
+  "facts": [
+   "The Phantom Terror is the one they boo. Bob Tully is the one they cheer for.",
+   "Tuesday, Millbrook: the Terror cheated and won.",
+   "Wednesday, Fairview: the Terror cheated and won.",
+   "Thursday, Cedar Falls: the Terror cheated and won.",
+   "Friday, Lone Pine: the Terror cheated and won.",
+   "Saturday, Port Quinlan: Tully was thrown out, so the Terror won."
+  ]
+ },
+ {
+  "n": 57,
+  "title": "The favorite is thrown out",
+  "when": "last week the villain was thrown out in every town, and this week the favorite was",
+  "seed": 22,
+  "week": 46,
+  "facts": [
+   "\"Tiger\" Curt Cassidy is the one they boo. Fred Reilly is the one they cheer for.",
+   "Last week Cassidy was thrown out in five towns.",
+   "This week Reilly was thrown out in five.",
+   "All told, 47 matches: Cassidy has won 40, Reilly 7."
+  ]
+ },
+ {
+  "n": 58,
+  "title": "The favorite is thrown out",
+  "when": "the favorite is thrown out on a big Saturday in front of a full house",
+  "seed": 29,
+  "week": 4,
+  "facts": [
+   "Sir Milt Nolan is the one they boo. \"Honest\" Hal Zane is the one they cheer for.",
+   "Saturday, Port Quinlan: Zane was thrown out, so Nolan won. 20 minutes. 4,000 people (every seat sold).",
+   "All told, 19 matches: Nolan has won 9, Zane 0, with 10 draws."
+  ]
+ },
+ {
+  "n": 59,
+  "title": "The favorite is thrown out",
+  "when": "the favorite had never been thrown out against this man before, after at least five matches",
+  "seed": 15,
+  "week": 16,
+  "facts": [
+   "Red Sutter is the one they boo. The Masked Shadow is the one they cheer for.",
+   "They'd met thirty-five times before this week, and the Shadow had never been thrown out.",
+   "This week the Shadow was thrown out in five towns: Port Quinlan, Millbrook, Fairview, Cedar Falls, Lone Pine."
+  ]
+ },
+ {
+  "n": 60,
+  "title": "Ten stolen wins over one man",
+  "when": "a villain has now stolen ten or more, and the other man has never beaten him",
+  "seed": 32,
+  "week": 43,
+  "facts": [
+   "\"Rocky\" Joe Marsh is the one they cheer for. Bill Fenton is the one they boo.",
+   "Fenton has cheated and won thirteen times against Marsh. The referee missed every one.",
+   "All told, 50 matches: Marsh has won 0, Fenton 34, with 16 draws."
+  ]
+ },
+ {
+  "n": 61,
+  "title": "Ten stolen wins over one man",
+  "when": "a villain has now stolen ten or more, and has also beaten the same man fair at least once",
+  "seed": 40,
+  "week": 45,
+  "facts": [
+   "The Scarlet Shadow is the one they boo. Johnny Easton is the one they cheer for.",
+   "The Shadow has cheated and won ten times against Easton, and beaten him fair once.",
+   "All told, 37 matches: the Shadow has won 11, Easton 17, with 9 draws."
+  ]
+ },
+ {
+  "n": 62,
+  "title": "A feud is settled",
+  "when": "the villain wins the last one",
+  "seed": 34,
+  "week": 43,
+  "facts": [
+   "\"Fighting\" Barney Lusk is the one they cheer for. Captain Wes Burke is the one they boo.",
+   "They've agreed Saturday was the last one. Saturday, Port Quinlan: Burke won fair. 9 minutes. 4,000 people (every seat sold).",
+   "They first met in May. All told, 45 matches: Lusk has won 20, Burke 16, with 9 draws."
+  ]
+ },
+ {
+  "n": 63,
+  "title": "A feud is settled",
+  "when": "none of their matches before Saturday had been won fair, and the last one was",
+  "seed": 26,
+  "week": 8,
+  "facts": [
+   "Pyotr Vorobyov is the one they boo. Max Kruger is the one they cheer for.",
+   "They've agreed Saturday was the last one. Saturday, Port Quinlan: Kruger won fair. 20 minutes.",
+   "None of the thirty-eight before it was won fair. All told, 39 matches: Vorobyov has won 9, Kruger 19, with 11 draws."
+  ]
+ },
+ {
+  "n": 64,
+  "title": "An old main event comes back",
+  "when": "the same two had the main event two to five weeks ago",
+  "seed": 5,
+  "week": 23,
+  "facts": [
+   "\"Rough House\" Karl Archer is the one they boo. Professor Pruitt is the one they cheer for.",
+   "They had the main event for two weeks this year and stopped two weeks ago. This week they had it again.",
+   "The main event in between was Red Graves and \"Fighting\" Wes Kowalski.",
+   "All told, 60 matches: Archer has won 15, the Professor 40, with 5 draws."
+  ]
+ },
+ {
+  "n": 65,
+  "title": "A town fills up at last",
+  "when": "a town sells every seat for the first time ever",
+  "seed": 12,
+  "week": 7,
+  "facts": [
+   "Wednesday, Fairview: every seat sold, 1,800 of them. It had never sold out before.",
+   "The smallest house there in the last ten weeks was 754.",
+   "The main event was Chuck Kincaid and the Falcon: the Falcon was thrown out, so Kincaid won. 25 minutes."
+  ]
+ },
+ {
+  "n": 66,
+  "title": "A town fills up at last",
+  "when": "a town sells every seat, and the main event is over in ten minutes or less",
+  "seed": 21,
+  "week": 31,
+  "facts": [
+   "Tuesday, Millbrook: every seat sold, 2,500 of them. The smallest house there in the last ten weeks was 1,420.",
+   "The main event was Professor Rocco Harlan and \"Killer\" Ted Reilly: the Professor cheated and won. It lasted 10 minutes."
+  ]
+ },
+ {
+  "n": 67,
+  "title": "A first main event",
+  "when": "a man wins his first main event by cheating, or because the other man is thrown out",
+  "seed": 27,
+  "week": 49,
+  "facts": [
+   "\"Red\" Jack Kowalski had wrestled here forty-five times, never in the main event.",
+   "His first main event was Monday in Port Quinlan, against Cannonball Tully: Kowalski cheated and won. 14 minutes."
+  ]
+ },
+ {
+  "n": 68,
+  "title": "The favorite cheats",
+  "when": "the favorite has beaten this man before without cheating, and this week he cheated",
+  "seed": 4,
+  "week": 11,
+  "facts": [
+   "Bulldog Hadley is the one they cheer for. The Crimson Executioner is the one they boo.",
+   "Before this week Hadley had beaten the Executioner fair eight times.",
+   "This week he cheated and won in five towns: Port Quinlan, Millbrook, Fairview, Cedar Falls, Lone Pine. The referee missed it every time."
+  ]
+ },
+ {
+  "n": 69,
+  "title": "The favorite cheats",
+  "when": "the favorite cheats and wins on a big Saturday",
+  "seed": 33,
+  "week": 25,
+  "facts": [
+   "The Crimson Menace is the one they boo. Cyclone Graves is the one they cheer for.",
+   "Saturday, Port Quinlan: Graves cheated and won. 17 minutes. 4,000 people (every seat sold).",
+   "All told, 25 matches: the Menace has won 5, Graves 15, with 5 draws."
+  ]
+ },
+ {
+  "n": 70,
+  "title": "Two rivals dead level",
+  "when": "they have won the same number each, and there have been more draws than either man has wins",
+  "seed": 35,
+  "week": 45,
+  "facts": [
+   "\"Bulldog\" Rocco Easton is the one they boo. \"Flying\" Chuck Sawyer is the one they cheer for.",
+   "All told, 20 matches: Easton has won 5, Sawyer 5, with 10 draws."
+  ]
+ },
+ {
+  "n": 71,
+  "title": "Two rivals dead level",
+  "when": "they have won the same number each, and none of the wins was fair",
+  "seed": 1,
+  "week": 12,
+  "facts": [
+   "Art Logan is the one they cheer for. Sergei Morozov is the one they boo.",
+   "All told, 20 matches: Logan has won 10, Morozov 10.",
+   "None of the wins was fair. Logan stole five and Morozov stole five. The rest came when the other man was thrown out."
+  ]
+ },
+ {
+  "n": 72,
+  "title": "Two rivals dead level",
+  "when": "one man was ahead by four or five a week ago, and now they have won the same number each",
+  "seed": 9,
+  "week": 50,
+  "facts": [
+   "Sailor Floyd Bruno is the one they cheer for. Stomper Pike is the one they boo.",
+   "A week ago Pike was ahead twenty-five to twenty.",
+   "All told, 50 matches: Bruno has won 25, Pike 25."
+  ]
+ },
+ {
+  "n": 73,
+  "title": "A new signing",
+  "when": "he was signed this week and has not wrestled yet",
+  "seed": 31,
+  "week": 52,
+  "facts": [
+   "The Comet signed to work here this week. He hasn't had a match yet."
+  ]
+ },
+ {
+  "n": 74,
+  "title": "The villain wins fair",
+  "when": "the villain wins fair on a big Saturday",
+  "seed": 23,
+  "week": 25,
+  "facts": [
+   "Duke Boyle is the one they boo. Lee Fenton is the one they cheer for.",
+   "Saturday, Port Quinlan: Boyle won fair. 31 minutes. 4,000 people (every seat sold).",
+   "All told, 45 matches: Boyle has won 11, Fenton 34."
+  ]
+ },
+ {
+  "n": 75,
+  "title": "The villain wins fair",
+  "when": "the villain wins fair in every town, against a man the crowd cheers for",
+  "seed": 3,
+  "week": 42,
+  "facts": [
+   "The Iron Cobra is the one they boo. Buster Barlow is the one they cheer for.",
+   "This week the Cobra won fair in five towns: Port Quinlan, Millbrook, Fairview, Cedar Falls, Lone Pine.",
+   "All told, 70 matches: the Cobra has won 25, Barlow 19, with 26 draws."
+  ]
+ },
+ {
+  "n": 76,
+  "title": "A fine match in an empty hall",
+  "when": "a match gets three and a half stars or more, and the hall is less than half full",
+  "seed": 16,
+  "week": 44,
+  "facts": [
+   "Friday, Lone Pine, the main event: \"Killer\" Chuck Farrell and Bud Tully. Farrell cheated and won. 16 minutes. 3.5 stars. 160 people in a hall that holds 600."
+  ]
+ },
+ {
+  "n": 77,
+  "title": "A fine match in an empty hall",
+  "when": "a match gets three and a half stars or more, and the hall is less than half full",
+  "seed": 19,
+  "week": 27,
+  "facts": [
+   "Wednesday, Fairview, the main event: \"Slippery\" Bill Talbot and \"Pretty Boy\" Homer Boyle. Boyle was thrown out, so Talbot won. 21 minutes. 3.5 stars. 869 people in a hall that holds 1,800."
+  ]
+ },
+ {
+  "n": 78,
+  "title": "A fine match in an empty hall",
+  "when": "a match gets three and a half stars or more, and the hall is less than half full",
+  "seed": 13,
+  "week": 48,
+  "facts": [
+   "Friday, Lone Pine, the main event: Bronco Talbot and \"Tiger\" Dale Zeller. Zeller cheated and won. 25 minutes. 4.5 stars. 260 people in a hall that holds 600."
+  ]
+ },
+ {
+  "n": 79,
+  "title": "A very short main event",
+  "when": "a main event is over in nine minutes or less, and the hall was full",
+  "seed": 30,
+  "week": 32,
+  "facts": [
+   "\"Honest\" Gus Thorne is the one they cheer for. The Phantom Executioner is the one they boo.",
+   "Monday, Port Quinlan: the Executioner was thrown out, so Thorne won. 9 minutes. 4,000 people (every seat sold)."
+  ]
+ },
+ {
+  "n": 80,
+  "title": "A very short main event",
+  "when": "a main event is over in nine minutes or less because one man is thrown out",
+  "seed": 8,
+  "week": 9,
+  "facts": [
+   "\"Smilin'\" Chet Brennan is the one they cheer for. Al Drummond is the one they boo.",
+   "Monday, Port Quinlan: Brennan was thrown out, so Drummond won. 9 minutes. 4,000 people (every seat sold)."
+  ]
+ },
+ {
+  "n": 81,
+  "title": "A very short main event",
+  "when": "the main event is over in nine minutes or less in two towns or more",
+  "seed": 11,
+  "week": 5,
+  "facts": [
+   "The Tempest is the one they cheer for. The Iron Menace is the one they boo.",
+   "Tuesday, Millbrook: the Tempest cheated and won. 8 minutes.",
+   "Friday, Lone Pine: the Tempest cheated and won. 9 minutes."
+  ]
+ },
+ {
+  "n": 82,
+  "title": "A very short main event",
+  "when": "a main event is over in nine minutes or less, and won fair",
+  "seed": 39,
+  "week": 4,
+  "facts": [
+   "Curt Drummond is the one they boo. \"Scrappy\" Bob Quinn is the one they cheer for.",
+   "Saturday, Port Quinlan: Quinn won fair. 9 minutes. 4,000 people (every seat sold)."
+  ]
+ },
+ {
+  "n": 83,
+  "title": "The same main event in the same town again",
+  "when": "the town has seen it four times or more, and the same man won every one",
+  "seed": 18,
+  "week": 39,
+  "facts": [
+   "Port Quinlan has seen Dewey Cassidy and the Midnight Terror in the main event four times. The Terror won all four.",
+   "3,762 people came the first time and 4,000 came on Monday."
+  ]
+ },
+ {
+  "n": 84,
+  "title": "A full house, night after night",
+  "when": "five, ten or fifteen sellouts running, in a town where the main event keeps changing",
+  "seed": 25,
+  "week": 16,
+  "facts": [
+   "Port Quinlan has sold every seat fifteen times running, 4,000 each time.",
+   "In that stretch it has seen five different main events."
+  ]
+ },
+ {
+  "n": 85,
+  "title": "A full house, night after night",
+  "when": "five or more sellouts running, in a town that started with small houses",
+  "seed": 17,
+  "week": 33,
+  "facts": [
+   "Millbrook has sold every seat five times running, 2,500 each time.",
+   "The first card there this year drew 1,253."
+  ]
+ },
+ {
+  "n": 86,
+  "title": "Free agents get scarce or plentiful",
+  "when": "another office is letting wrestlers go, so there are plenty looking for work",
+  "seed": 14,
+  "week": 11,
+  "facts": [
+   "The Lakeshore office cut its roster. There are more wrestlers than usual looking for work."
+  ]
+ },
+ {
+  "n": 87,
+  "title": "Free agents get scarce or plentiful",
+  "when": "another office is hiring, so there are few wrestlers to be had",
+  "seed": 28,
+  "week": 51,
+  "facts": [
+   "The Gulf Plains office got a television program and is hiring. There are fewer wrestlers than usual to be had."
+  ]
+ },
+ {
+  "n": 88,
+  "title": "The biggest house yet, and not full",
+  "when": "a town has its biggest house yet, and there are fewer than a hundred seats empty",
+  "seed": 38,
+  "week": 15,
+  "facts": [
+   "Friday, Lone Pine: 537 people. That's the most yet. The hall holds 600.",
+   "The old record was 456, in March."
+  ]
+ },
+ {
+  "n": 89,
+  "title": "The biggest house yet, and not full",
+  "when": "a town has its biggest house yet, and it is still less than half full",
+  "seed": 24,
+  "week": 5,
+  "facts": [
+   "Friday, Lone Pine: 246 people. That's the most yet. The hall holds 600.",
+   "The old record was 209, in January."
+  ]
+ },
+ {
+  "n": 90,
+  "title": "The biggest house yet, and not full",
+  "when": "a town has its biggest house yet, for the same main event that set the old record",
+  "seed": 7,
+  "week": 4,
+  "facts": [
+   "Wednesday, Fairview: 1,366 people came to see Captain Jim McCall and Mikhail Lebedev. That's the most yet.",
+   "The old record was 1,024, and it was the same two. The hall holds 1,800."
+  ]
+ },
+ {
+  "n": 91,
+  "title": "The house falls away",
+  "when": "the last house there was close to full, this one is about half that, and the last main event was a good one",
+  "seed": 20,
+  "week": 52,
+  "facts": [
+   "Millbrook drew 2,500 the last time and 1,392 on Tuesday. The hall holds 2,500.",
+   "The best match there the last time got 3.5 stars."
+  ]
+ },
+ {
+  "n": 92,
+  "title": "Somebody comes back",
+  "when": "a man is back after losing a match where the loser leaves town, twelve weeks ago",
+  "seed": 6,
+  "week": 25,
+  "facts": [
+   "The Black Phantom is back at work here this week. He'd lost a match where the loser has to leave town, and was gone twelve weeks.",
+   "Before he left he had wrestled here fifty-nine times: 19 wins, 21 losses, 19 draws."
+  ]
+ },
+ {
+  "n": 93,
+  "title": "Still on top, week after week",
+  "when": "the same two have had the main event for four weeks or more, and the crowds have grown",
+  "seed": 37,
+  "week": 36,
+  "facts": [
+   "Ralph Cordell is the one they cheer for. Nick Wade is the one they boo.",
+   "They've had the main event for six weeks running.",
+   "The first of those weeks sold 6,666 tickets on the road. This week sold 8,669."
+  ]
+ },
+ {
+  "n": 94,
+  "title": "Still on top, week after week",
+  "when": "the same two have had the main event for four weeks or more, and one man has won nearly all of them",
+  "seed": 10,
+  "week": 4,
+  "facts": [
+   "Mad Dog Pike is the one they boo. Roy Easton is the one they cheer for.",
+   "They've had the main event for four weeks running.",
+   "All told, 19 matches: Pike has won 0, Easton 14, with 5 draws."
+  ]
+ },
+ {
+  "n": 95,
+  "title": "Still on top, week after week",
+  "when": "the same two have had the main event for four weeks or more, and there is hardly anything between them",
+  "seed": 36,
+  "week": 34,
+  "facts": [
+   "Rudolf von Steinach is the one they boo. Bill Crane is the one they cheer for.",
+   "They've had the main event for four weeks running.",
+   "All told, 25 matches: Steinach has won 10, Crane 11, with 4 draws."
+  ]
+ },
+ {
+  "n": 96,
+  "title": "A wrestler is let go",
+  "when": "he had been in the main event here, and now he is let go",
+  "seed": 40,
+  "week": 32,
+  "facts": [
+   "Ace Calder was let go this week after a hundred and twenty matches here: 11 wins, 109 losses.",
+   "Five of them were the main event, and he won none of those."
+  ]
+ },
+ {
+  "n": 97,
+  "title": "The same winner two weeks running",
+  "when": "he beat the same man in every town two weeks running, and cheated every time",
+  "seed": 6,
+  "week": 22,
+  "facts": [
+   "Captain Floyd Crane is the one they boo. Elmer Lusk is the one they cheer for.",
+   "Crane beat Lusk in every town last week and in every town this week, ten matches in all. He cheated in every one, and the referee missed every one."
+  ]
+ },
+ {
+  "n": 98,
+  "title": "A draw in the main event",
+  "when": "a big Saturday ends in a draw, in front of a full house",
+  "seed": 36,
+  "week": 21,
+  "facts": [
+   "Lee Hadley is the one they boo. Cannonball Cassidy is the one they cheer for.",
+   "Saturday, Port Quinlan: a draw. 20 minutes. 4,000 people (every seat sold).",
+   "All told, 40 matches: Hadley has won 19, Cassidy 20, with 1 draw."
+  ]
+ },
+ {
+  "n": 99,
+  "title": "A feud fizzles",
+  "when": "the main event stops being these two, and nothing was settled",
+  "seed": 17,
+  "week": 14,
+  "facts": [
+   "Fyodor Baranov is the one they boo. The Spartan is the one they cheer for.",
+   "They first met in January. This week the office stopped matching them, and there was no last match.",
+   "All told, 34 matches: Baranov has won 9, the Spartan 1, with 24 draws."
+  ]
+ },
+ {
+  "n": 100,
+  "title": "A feud fizzles",
+  "when": "nothing was settled, and they had won the same number each or within one",
+  "seed": 35,
+  "week": 6,
+  "facts": [
+   "\"Red\" Harv Baker is the one they boo. Fred Zane is the one they cheer for.",
+   "They first met in January. This week it stopped, and there was no last match.",
+   "All told, 14 matches: Baker has won 5, Zane 5, with 4 draws."
+  ]
+ },
+ {
+  "n": 101,
+  "title": "A very long main event",
+  "when": "a main event goes thirty minutes or more and nobody wins",
+  "seed": 22,
+  "week": 44,
+  "facts": [
+   "Pete Rourke is the one they cheer for. Lefty Calder is the one they boo.",
+   "Wednesday, Fairview: a draw. 30 minutes. 1,294 people in a hall that holds 1,800."
+  ]
+ },
+ {
+  "n": 102,
+  "title": "A very long main event",
+  "when": "a main event goes thirty minutes or more and somebody wins",
+  "seed": 28,
+  "week": 38,
+  "facts": [
+   "Lefty Oakes is the one they boo. \"Battling\" Gil Keller is the one they cheer for.",
+   "Saturday, Port Quinlan: Keller won fair. 30 minutes. 3,970 people in a hall that holds 4,000."
+  ]
+ },
+ {
+  "n": 103,
+  "title": "A very long main event",
+  "when": "one town gets thirty minutes or more, and another gets under twenty from the same two",
+  "seed": 34,
+  "week": 43,
+  "facts": [
+   "They cheer for both men.",
+   "Friday, Lone Pine: Sailor Dan Reilly cheated and won. 30 minutes.",
+   "Wednesday, Fairview: Reilly cheated and won. 17 minutes."
+  ]
+ },
+ {
+  "n": 104,
+  "title": "Somebody is hurt",
+  "when": "he was hurt in a match he won, and missed the rest of the week",
+  "seed": 25,
+  "week": 3,
+  "facts": [
+   "\"Rocky\" Homer Farrell was hurt on Tuesday in Millbrook, against Otto von Dornbach: Farrell cheated and won. He missed the rest of the week, 3 towns.",
+   "He has wrestled here eleven times."
+  ]
+ },
+ {
+  "n": 105,
+  "title": "Somebody is hurt",
+  "when": "he was hurt in the main event",
+  "seed": 27,
+  "week": 46,
+  "facts": [
+   "Professor Steiger was hurt on Thursday in Cedar Falls, in the main event against Stan Hogan: Hogan cheated and won. He missed the rest of the week, 1 town."
+  ]
+ },
+ {
+  "n": 106,
+  "title": "Somebody is hurt",
+  "when": "he was hurt early on the card, and he had wrestled here thirty times or more",
+  "seed": 8,
+  "week": 29,
+  "facts": [
+   "\"Lefty\" Barney Vance was hurt on Wednesday in Fairview, against Max Marsh, before the main event. He missed the rest of the week, 2 towns.",
+   "He has wrestled here a hundred and thirty-seven times."
+  ]
+ },
+ {
+  "n": 107,
+  "title": "Many meetings, never a clean one",
+  "when": "ten matches or more, none won fair, and most of the wins came when one man was thrown out",
+  "seed": 9,
+  "week": 37,
+  "facts": [
+   "The Scarlet Terror is the one they boo. Barney Sutter is the one they cheer for.",
+   "All told, 50 matches: the Terror has won 11, Sutter 10, with 29 draws.",
+   "Nobody has won one fair. The Terror has been thrown out five times and Sutter six."
+  ]
+ },
+ {
+  "n": 108,
+  "title": "Many meetings, never a clean one",
+  "when": "ten matches or more, none won fair, and both men have stolen some",
+  "seed": 20,
+  "week": 16,
+  "facts": [
+   "Buster Doyle is the one they cheer for. The Black Marauder is the one they boo.",
+   "All told, 40 matches: Doyle has won 5, the Marauder 25, with 10 draws.",
+   "Nobody has won one fair. Doyle has cheated and won five times and the Marauder fourteen."
+  ]
+ },
+ {
+  "n": 109,
+  "title": "Many meetings, never a clean one",
+  "when": "twenty matches or more, and none won fair",
+  "seed": 24,
+  "week": 14,
+  "facts": [
+   "Art Barlow is the one they cheer for. The Vulture is the one they boo.",
+   "All told, 20 matches: Barlow has won 9, the Vulture 10, with 1 draw.",
+   "Nobody has won one fair."
+  ]
+ },
+ {
+  "n": 110,
+  "title": "A wrestler leaves",
+  "when": "his contract ran out and he left, having won more than he lost",
+  "seed": 31,
+  "week": 47,
+  "facts": [
+   "The Centurion's contract ran out, and he's left the territory. He wrestled here 229 times: 95 wins, 70 losses, 64 draws."
+  ]
+ },
+ {
+  "n": 111,
+  "title": "A wrestler leaves",
+  "when": "his contract ran out and he left, having lost more than he won",
+  "seed": 18,
+  "week": 9,
+  "facts": [
+   "Sonny Fenton's contract ran out, and he's left the territory. He wrestled here twenty-four times: 0 wins, 24 losses."
+  ]
+ },
+ {
+  "n": 112,
+  "title": "A wrestler leaves",
+  "when": "his contract ran out and he left, and he had been in the main event ten times or more",
+  "seed": 29,
+  "week": 50,
+  "facts": [
+   "\"Cyclone\" Frank Cassidy's contract ran out, and he's left the territory. He wrestled here 244 times, sixty of them in the main event. He won twenty-six of those."
+  ]
+ },
+ {
+  "n": 113,
+  "title": "A long losing run ends",
+  "when": "twelve losses or more in a row, and then he wins fair",
+  "seed": 26,
+  "week": 21,
+  "facts": [
+   "\"Red\" Harv Zeller had lost fifteen matches in a row. On Tuesday in Millbrook he beat \"Sunny\" Earl Slade fair. 12 minutes."
+  ]
+ },
+ {
+  "n": 114,
+  "title": "A long losing run ends",
+  "when": "twelve losses or more in a row, and then he cheats and wins",
+  "seed": 5,
+  "week": 39,
+  "facts": [
+   "Floyd Boyle had lost fifteen matches in a row. On Monday in Port Quinlan he cheated \"Flying\" Jim Conley and won. The referee missed it. 17 minutes."
+  ]
+ },
+ {
+  "n": 115,
+  "title": "A long losing run ends",
+  "when": "twelve losses or more in a row, and then the other man is thrown out",
+  "seed": 14,
+  "week": 47,
+  "facts": [
+   "Lou Conley had lost fifteen matches in a row. On Tuesday in Millbrook, \"Iron\" Bert Tully was thrown out, so Conley won. 12 minutes."
+  ]
+ },
+ {
+  "n": 116,
+  "title": "A poor match in a full hall",
+  "when": "the main event gets a star and three quarters or less, and every seat was sold",
+  "seed": 32,
+  "week": 7,
+  "facts": [
+   "Tuesday, Millbrook, the main event: Ted Archer and Harv Baker. Baker cheated and won. 7 minutes. 0.75 stars. 2,500 people (every seat sold)."
+  ]
+ },
+ {
+  "n": 117,
+  "title": "A poor match in a full hall",
+  "when": "the main event gets a star and three quarters or less, and every seat was sold",
+  "seed": 39,
+  "week": 37,
+  "facts": [
+   "Monday, Port Quinlan, the main event: the Sinister Mangler and Chuck Yates. The Mangler cheated and won. 11 minutes. 1.75 stars. 4,000 people (every seat sold)."
+  ]
+ },
+ {
+  "n": 118,
+  "title": "A poor match in a full hall",
+  "when": "the main event gets a star and three quarters or less, and every seat was sold",
+  "seed": 19,
+  "week": 5,
+  "facts": [
+   "Monday, Port Quinlan, the main event: Marv Roarke and \"Dirty\" Earl Kruger. Roarke cheated and won. 8 minutes. 1.25 stars. 4,000 people (every seat sold)."
+  ]
+ },
+ {
+  "n": 119,
+  "title": "The first clean win after all that",
+  "when": "the villain wins the first fair one, after six or more that were not",
+  "seed": 33,
+  "week": 12,
+  "facts": [
+   "The Steamroller is the one they boo. \"Big\" Buck Colter is the one they cheer for.",
+   "They'd met forty-four times and nobody had won one fair. Saturday, Port Quinlan: the Steamroller won fair. 16 minutes."
+  ]
+ },
+ {
+  "n": 120,
+  "title": "The first clean win after all that",
+  "when": "the favorite wins the first fair one, after six or more that were not",
+  "seed": 16,
+  "week": 25,
+  "facts": [
+   "Bud Walsh is the one they cheer for. Otto von Brandenhoff is the one they boo.",
+   "They'd met thirty-nine times and nobody had won one fair. Saturday, Port Quinlan: Walsh won fair. 13 minutes."
+  ]
+ },
+ {
+  "n": 121,
+  "title": "The first clean win after all that",
+  "when": "the man who was well behind wins the first fair one",
+  "seed": 37,
+  "week": 30,
+  "facts": [
+   "\"Lefty\" Pat Hogan is the one they cheer for. Dale Barlow is the one they boo.",
+   "They'd met forty-four times and nobody had won one fair. Hogan was ahead twenty-five to fourteen.",
+   "Saturday, Port Quinlan: Barlow won fair. 19 minutes."
+  ]
+ },
+ {
+  "n": 122,
+  "title": "The best match since the doors opened",
+  "when": "the best match yet, in a hall with plenty of empty seats",
+  "seed": 3,
+  "week": 14,
+  "facts": [
+   "Friday, Lone Pine: Brute Burke and \"Mad Dog\" Otto Wade. Wade was thrown out, so Burke won. 19 minutes. 4.5 stars, the most any match has had here. 339 people in a hall that holds 600."
+  ]
+ },
+ {
+  "n": 123,
+  "title": "The best match since the doors opened",
+  "when": "the best match yet, by the same two men who had the old best",
+  "seed": 10,
+  "week": 12,
+  "facts": [
+   "Saturday, Port Quinlan: Sonny Bruno and Mr. Mystery. Mystery was thrown out, so Bruno won. 22 minutes. 4.75 stars, the most any match has had here.",
+   "The old best was 4.5 stars, in February in Cedar Falls. It was the same two."
+  ]
+ },
+ {
+  "n": 124,
+  "title": "The best match since the doors opened",
+  "when": "the best match yet, and it ended in a draw or with one man thrown out",
+  "seed": 21,
+  "week": 23,
+  "facts": [
+   "Thursday, Cedar Falls: \"Mad Dog\" Elmer Carver and Gene Logan. Logan was thrown out, so Carver won. 28 minutes. 4.5 stars, the most any match has had here."
+  ]
+ },
+ {
+  "n": 125,
+  "title": "A long losing run",
+  "when": "fifteen losses or more in a row, and he has won here before",
+  "seed": 4,
+  "week": 11,
+  "facts": [
+   "Homer Kruger has now lost twenty matches in a row. His last win here was in February."
+  ]
+ },
+ {
+  "n": 126,
+  "title": "A long losing run",
+  "when": "fifteen losses or more in a row, and he has never won here",
+  "seed": 11,
+  "week": 5,
+  "facts": [
+   "Captain Irv Zeller has now lost nineteen matches in a row. He hasn't won one here yet."
+  ]
+ },
+ {
+  "n": 127,
+  "title": "Last week’s loser wins them all back",
+  "when": "he lost to this man in every town last week, and beat him in every town this week, some fair and some not",
+  "seed": 23,
+  "week": 38,
+  "facts": [
+   "\"Cyclone\" Dewey Jansen is the one they boo. Rex Logan is the one they cheer for.",
+   "Last week Jansen beat Logan in five towns. This week Logan beat Jansen in five towns: Millbrook, cheated and won; Fairview, cheated and won; Cedar Falls, cheated and won; Lone Pine, cheated and won; Port Quinlan, won fair."
+  ]
+ },
+ {
+  "n": 128,
+  "title": "Last week’s loser wins them all back",
+  "when": "he lost to this man in every town last week, and this week he cheated and won in every town",
+  "seed": 12,
+  "week": 33,
+  "facts": [
+   "Floyd Roarke is the one they boo. Hal Garrity is the one they cheer for.",
+   "Last week Roarke beat Garrity in five towns, because Garrity was thrown out of every one. This week Garrity cheated and won in five towns."
+  ]
+ },
+ {
+  "n": 129,
+  "title": "Last week’s loser wins them all back",
+  "when": "he lost to this man in every town last week, and this week the other man was thrown out in every town",
+  "seed": 13,
+  "week": 3,
+  "facts": [
+   "The Sinister Panther is the one they boo. Hank Wilder is the one they cheer for.",
+   "Last week the Panther beat Wilder in five towns. This week the Panther was thrown out in five towns, so Wilder won them all."
+  ]
+ },
+ {
+  "n": 130,
+  "title": "Saturday breaks the tie",
+  "when": "they had won the same number each, and Saturday decided it",
+  "seed": 2,
+  "week": 17,
+  "facts": [
+   "The Midnight Condor is the one they boo. The Iron Stranger is the one they cheer for.",
+   "Before Saturday they'd won twenty-four each. Saturday, Port Quinlan: the Condor won fair. 21 minutes. 4,000 people (every seat sold)."
+  ]
+ },
+ {
+  "n": 131,
+  "title": "A long winning run ends",
+  "when": "twelve wins or more in a row, and then he is thrown out",
+  "seed": 38,
+  "week": 41,
+  "facts": [
+   "Sailor Merle Hale had won twenty-five matches in a row. On Monday in Port Quinlan he was thrown out against Brick Varga. 14 minutes."
+  ]
+ },
+ {
+  "n": 132,
+  "title": "A long winning run ends",
+  "when": "twelve wins or more in a row, and then somebody beats him fair",
+  "seed": 1,
+  "week": 51,
+  "facts": [
+   "The Crimson Defender had won fifteen matches in a row. On Saturday in Port Quinlan, Hangman Cassidy beat him fair. 19 minutes."
+  ]
+ },
+ {
+  "n": 133,
+  "title": "An upset",
+  "when": "he had lost every match he ever had with this man, eight or more, and now he wins one",
+  "seed": 15,
+  "week": 31,
+  "facts": [
+   "Rex Pike is the one they cheer for. Cyclone Decker is the one they boo.",
+   "Pike had beaten Decker ten times and never lost to him. Monday, Port Quinlan: Decker cheated and won. 14 minutes."
+  ]
+ },
+ {
+  "n": 134,
+  "title": "A long winning run",
+  "when": "fifteen wins or more in a row, for a man they boo",
+  "seed": 7,
+  "week": 43,
+  "facts": [
+   "\"Bull\" Harv Flynn is one they boo. He has now won twenty matches in a row."
+  ]
+ },
+ {
+  "n": 135,
+  "title": "A long winning run",
+  "when": "fifteen wins or more in a row, for a man they cheer for",
+  "seed": 4,
+  "week": 11,
+  "facts": [
+   "Moose Hadley is one they cheer for. He has now won fifteen matches in a row."
+  ]
+ },
+ {
+  "n": 136,
+  "title": "A finish goes wrong",
+  "when": "the referee stops the match and gives no decision",
+  "seed": 30,
+  "week": 2,
+  "facts": [
+   "Tuesday, Millbrook: Sailor Ken Zane and Bull Becker. The referee threw the match out after nineteen minutes. No winner, and no reason given. 1,392 people in a hall that holds 2,500."
+  ]
+ },
+ {
+  "n": 137,
+  "title": "Every hall full",
+  "when": "every seat in every town is sold in the same week",
+  "seed": 6,
+  "week": 51,
+  "facts": [
+   "Every seat was sold in five towns this week: Millbrook 2,500, Fairview 1,800, Cedar Falls 1,200, Lone Pine 600, Port Quinlan 4,000. 10,100 tickets in all."
+  ]
+ },
+ {
+  "n": 138,
+  "title": "A thin week everywhere",
+  "when": "less than half the seats in all the towns are sold in the same week",
+  "seed": 20,
+  "week": 39,
+  "facts": [
+   "This week's houses: Port Quinlan 2,432, Millbrook 982, Fairview 534, Cedar Falls 232, Lone Pine 96. That's 4,276 tickets for 10,100 seats."
+  ]
+ },
+ {
+  "n": 139,
+  "title": "A wrestler retires",
+  "when": "a man retires",
+  "seed": 31,
+  "week": 32,
+  "facts": [
+   "The Stallion has retired at thirty-seven. He wrestled here a hundred and fifty-three times: 90 wins, 38 losses, 25 draws. He had the main event seventy-four times."
+  ]
+ }
+]
