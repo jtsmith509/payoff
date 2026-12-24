@@ -78,7 +78,7 @@ const hf: HubFacts = {
   heat: { text: '1.56', arrow: '▲', pct: 28 }, price: '$1.75', house: null, take: null, road: { kind: 'range', lo: 2754, hi: 3100, nights: 4 }, classic: null,
   called: null, bookerName: 'Stan', goal: null, plannedEnd: null,
   star: { id: 's', name: 'Condor', power: 71 },
-  feud: { aId: 'a', bId: 'b', aName: 'Condor', bName: 'Tully', heat: { text: '1.56', arrow: '', pct: 28 } },
+  feud: { aId: 'a', bId: 'b', aName: 'Condor', bName: 'Tully', heat: { text: '1.56', arrow: '', pct: 28 }, hottest: true },
   gate: { lately: 410000, weeks: [300000, 350000, 410000], n: 4 },
   date: { label: 'The Classic', weeks: 6, classic: true, headliner: false, headlinerOut: null, carry: 2, where: null },
   courier: true, letter: null,

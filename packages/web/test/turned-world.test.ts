@@ -12,12 +12,12 @@ describe('the booker’s read with a turn waiting in the Office (I488)', () => {
     const world = start(341), owner = stepWeek(world, C, {});
     if (owner.kind !== 'decision' || owner.decision.kind !== 'owner') throw new Error('the Office should be first');
     const { proposal } = owner.decision, id = [...world.promotion!.roster].sort().find(x => world.wrestlers[x]!.alignment === 'face' && !world.wrestlers[x]!.attraction)!;
-    const answers: WeekAnswers = { owner: { ...proposal, turns: [id] } };
+    let answers: WeekAnswers = { owner: { ...proposal, turns: [id] } };
     let at = stepWeek(world, C, answers);
     // Take whatever stands between the Office and the cards as proposed.
     for (let k = 0; k < 6 && at.kind === 'decision' && at.decision.kind !== 'cards'; k++) {
       const d = at.decision;
-      if (d.kind === 'air') answers.air = d.proposal;
+      if (d.kind === 'air') answers = { ...answers, air: d.proposal };
       else throw new Error('unexpected ' + d.kind);
       at = stepWeek(world, C, answers);
     }
