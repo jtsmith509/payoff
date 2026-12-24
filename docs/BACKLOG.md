@@ -642,6 +642,18 @@ Today it has five controls: difficulty, what you feature, how you build the rost
 
 **Fits with:** 37 (Create a Promotion and a small editor), 71 (one open sandbox), 131 (rivals and a different map), 150 (the introduction, which can show what the settings made).
 
+### 179. Export or delete several saves at once (raised 2026-12-24)
+
+**Status:** the owner asked for it: "We need checkboxes for bulk export and deletion." Ready to build.
+
+Load Game exports and deletes one save at a time, each from its own poster. The owner's list runs off the bottom of the screen, eight promotions and more, so clearing it takes a pick, a *Delete…* and a *Delete it* for every one.
+
+- **A checkbox on every row,** beside the save, not on top of it: pressing the row still opens its poster. At least 44 px on a phone, and it works from the keyboard. Each group's heading gets one that ticks the whole group.
+- **A bar appears once something is ticked:** "3 saves picked", *Export*, *Delete…* and *Clear*. With nothing ticked the page looks as it does now.
+- **Export gives one file** holding every save picked, and *Import save…* reads it back and says how many came in. A damaged save still goes in as it stands.
+- **Delete asks once,** names how many and lists them, and offers *Export them first*. The game you're playing can't be ticked for deletion, as it can't be deleted today.
+- **While we're there, each row says things twice.** "Port Quinlan Wrestling · Promotion Mode · Week 2, 1952" sits over "Port Quinlan Wrestling · 1952 · Week 2". One name, then the week and where you left off, so more saves fit and the ticks line up.
+
 ## Long term
 
 Bigger directions for later: other eras and territories (the 1960s, Japan, the prequel), new systems still at the idea or design stage, expansions, and work the owner has parked or deferred. An item moves to Short term when the owner picks it up.
