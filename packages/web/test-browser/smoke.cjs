@@ -36502,6 +36502,20 @@ async function webkitOffice(browser) {
     check(errors.length === 0, `and nothing on the page fails (${errors.join('; ')})`);
     await ctx.close();
   }
+  // 1740. The page's longest lists travel squeezed (I505): a browser that can't unpack them itself still opens the game, and a wrestler's own story reads the same.
+  {
+    const told = [];
+    for (const old of [false, true]) {
+      const { ctx, page, errors } = await fresh(browser, old ? () => { delete window.DecompressionStream; delete Uint8Array.fromBase64; } : undefined);
+      const gone = await page.evaluate(() => ({ table: !document.getElementById('table-data'), old: !('DecompressionStream' in window) }));
+      await page.click('#new-game'); await page.click('#scenario-promotion-1952'); await page.click('#start-scenario, #start-promotion');
+      await page.waitForSelector('#draft-table'); await page.click('#draft-table button.name'); await page.waitForSelector('#card-biography p');
+      told.push({ ...gone, story: await wordsAt(page, '#card-biography'), errors: errors.join('; ') });
+      await ctx.close();
+    }
+    check(told[0].table && told[1].table && !told[0].old && told[1].old && told.every((t) => !t.errors), `the page's lists are read and put away in both kinds of browser (${JSON.stringify(told.map(({ story, ...t }) => t))})`);
+    check(told[0].story.length > 80 && told[0].story === told[1].story, `and a wrestler's story is the same in both: "${told[0].story.slice(0, 90)}…"`);
+  }
 
   await browser.close();
   server.close();
