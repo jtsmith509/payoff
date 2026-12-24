@@ -1867,6 +1867,23 @@ From [the first hour, by three newcomers](queue/reports/Q81.md) and [the Version
 
 **Kept for other items:** why a main event with a best guess of 4★ came in below the low end of 3★, and how many seats the promotion money bought (130); five of seven broadcasts between the same two (133, where the new offers should help).
 
+### 157. A payoff booked after the visitor has gone (raised 2026-12-24, from the Version 327 playtest)
+
+**Status:** queued as [Q86](queue/Q86-payoff-in-reach.md), Version 332.
+
+In [Road to December](queue/reports/play-327.md) (territory 333, Jobber) the booker told the player to hold a feud's payoff until December 20, week 51. The opponent was a visiting star whose tour ended in week 49, with three dates left. The plan read "on track" until week 45. The booker should count the visitor's last date and the dates left before naming a payoff, and the plan should say so as soon as the two no longer fit.
+
+### 158. Book the bout face to face (raised 2026-12-24)
+
+**Status:** to be sketched for the owner before anything is built.
+
+The owner, on the screen that sets a bout's winner, stipulation and finish: "This page needs a UI/UX enhancement like the other booking pages. It's still a text screen/spreadsheet/table." The wall of faces (132) and Matchups (155) show the way: two large portraits, the key facts between them and one choice at a time. The screenshot is week 1, the main event of a new Promotion Mode career, with The Phantom Terror against Bob Tully.
+
+- The wrestlers are introduced in two lines of text under two small portraits. One name sits below its picture and the other above, and the right third of the header is empty.
+- The finish is a table of heat, Star Power and the crowd's reaction, one tall row each.
+- The booker's two ideas, the way the match is sold and the first choice all say who might win, one after another.
+- Keep every figure the screen shows today, the keyboard order, Easy's narrower ranges and what Champion hides.
+
 ## Long term
 
 Bigger directions for later: other eras and territories (the 1960s, Japan, the prequel), new systems still at the idea or design stage, expansions, and work the owner has parked or deferred. An item moves to Short term when the owner picks it up.

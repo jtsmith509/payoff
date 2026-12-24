@@ -12,14 +12,24 @@ Each lane works from the top.
 
 | Job | Lane | Branch | Version · decision · browser checks |
 |---|---|---|---|
-| [Q79 · Quicker weeks, second pass](Q79-quicker-weeks-2.md) | Build | `queue/q79-quicker-weeks-2` | 329 · I462 · 1320–1329 |
-| [Q80 · Then and now, in the Books and on a feud](Q80-then-and-now-in-the-books.md) | Build | `queue/q80-then-and-now-in-the-books` | 330 · I463 · 1330–1339 |
-| [Q85 · Six things the last two playtests found](Q85-first-hour-fixes.md) | Build | `queue/q85-first-hour-fixes` | 331 · I464 · 1340–1349 |
-| [Q78 · The same tests on a Mac](Q78-same-tests-on-a-mac.md) | Build | `queue/q78-same-tests-on-a-mac` | None |
-| [Q72 · Split the page file, part 5](Q72-split-page-5.md) | Build | `queue/q72-split-page-5` | 326 · I459 · 1290–1299 |
-| [Q82 · When nobody's counting](Q82-when-nobodys-counting.md) | Test | `queue/q82-when-nobodys-counting` | None |
-| [Q83 · Meet the promotion](Q83-meet-the-promotion.md) | Art | `queue/q83-meet-the-promotion` | None |
-| [Q84 · Inside the five halls](Q84-inside-the-halls.md) | Art | `queue/q84-inside-the-halls` | None |
+| [Q86 · A payoff the visitor can reach](Q86-payoff-in-reach.md) | Build | `queue/q86-payoff-in-reach` | 332 · I465 · 1350–1359 |
+| [Q87 · The show's controls](Q87-show-controls.md) | Build | `queue/q87-show-controls` | 333 · I466 · 1360–1369 |
+| [Q88 · The booker and the paper remember](Q88-booker-remembers.md) | Build | `queue/q88-booker-remembers` | 334 · I467 · 1370–1379 |
+| [Q89 · Theme, Back and safe keys](Q89-theme-back-and-keys.md) | Build | `queue/q89-theme-back-and-keys` | 335 · I468 · 1380–1389 |
+| [Q90 · What the Classic must gross](Q90-what-the-classic-must-gross.md) | Build | `queue/q90-what-the-classic-must-gross` | 336 · I469 · 1390–1399 |
+| [Q91 · A career's last edition](Q91-last-edition.md) | Build | `queue/q91-last-edition` | 337 · I470 · 1400–1409 |
+| [Q92 · The town's card](Q92-town-card-grades.md) | Build | `queue/q92-town-card-grades` | 338 · I471 · 1410–1419 |
+| [Q93 · Two more picture cards](Q93-two-more-cards.md) | Build | `queue/q93-two-more-cards` | 339 · I472 · 1420–1429 |
+| [Q94 · Three small leftovers](Q94-three-leftovers.md) | Build | `queue/q94-three-leftovers` | 340 · I473 · 1430–1439 |
+| [Q95 · The Circuit Report](Q95-circuit-report.md) | Build | `queue/q95-circuit-report` | 341 · I474 · 1440–1449 |
+| [Q96 · When a pairing wears thin](Q96-when-a-pairing-wears-thin.md) | Build | `queue/q96-when-a-pairing-wears-thin` | 342 · I475 · 1450–1459 |
+| [Q97 · Compare two periods](Q97-compare-two-periods.md) | Build | `queue/q97-compare-two-periods` | 343 · I476 · 1460–1469 |
+| [Q98 · A wrestler's career record](Q98-career-record.md) | Build | `queue/q98-career-record` | 344 · I477 · 1470–1479 |
+| [Q99 · Room in the first year](Q99-first-year-room.md) | Test | `queue/q99-first-year-room` | None |
+| [Q100 · A feud ready by December](Q100-ready-by-december.md) | Test | `queue/q100-ready-by-december` | None |
+| [Q101 · A quicker start after a payoff](Q101-quicker-start.md) | Test | `queue/q101-quicker-start` | None |
+| [Q102 · Cheating in full view, and a photograph](Q102-cheats-and-a-photograph.md) | Art | `queue/q102-cheats-and-a-photograph` | None |
+| [Q103 · A slip, a telephone and a dark set](Q103-slip-phone-and-set.md) | Art | `queue/q103-slip-phone-and-set` | None |
 
 **Standing job, Test lane.** With nothing else free, play the newest release once in the way [Q5](Q5-play-careers.md) describes, on the branch `queue/play-NNN` (NNN is the version). Skip it if that branch exists. The other lanes have no standing job.
 

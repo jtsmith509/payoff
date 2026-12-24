@@ -172,7 +172,20 @@ The release owner edits this table. Everyone else reads it.
 | [Quicker weeks, second pass](queue/Q79-quicker-weeks-2.md) (BACKLOG 154) | 329 | I462 | 1320–1329 |
 | [Then and now, in the Books and on a feud](queue/Q80-then-and-now-in-the-books.md) (BACKLOG 138) | 330 | I463 | 1330–1339 |
 | [Six things the last two playtests found](queue/Q85-first-hour-fixes.md) (BACKLOG 156) | 331 | I464 | 1340–1349 |
-| Next free | 332 | I465 | 1350 onward |
+| [A payoff the visitor can reach](queue/Q86-payoff-in-reach.md) (BACKLOG 157) | 332 | I465 | 1350–1359 |
+| [The show's controls](queue/Q87-show-controls.md) (BACKLOG 93) | 333 | I466 | 1360–1369 |
+| [The booker and the paper remember](queue/Q88-booker-remembers.md) (BACKLOG 59, 52 and 57) | 334 | I467 | 1370–1379 |
+| [Theme, Back and safe keys](queue/Q89-theme-back-and-keys.md) (BACKLOG 29 and 78) | 335 | I468 | 1380–1389 |
+| [What the Classic must gross](queue/Q90-what-the-classic-must-gross.md) (BACKLOG 69 and 58) | 336 | I469 | 1390–1399 |
+| [A career's last edition](queue/Q91-last-edition.md) (BACKLOG 98 and 59) | 337 | I470 | 1400–1409 |
+| [The town's card](queue/Q92-town-card-grades.md) (BACKLOG 65) | 338 | I471 | 1410–1419 |
+| [Two more picture cards](queue/Q93-two-more-cards.md) (BACKLOG 63) | 339 | I472 | 1420–1429 |
+| [Three small leftovers](queue/Q94-three-leftovers.md) (BACKLOG 52, 60 and 94) | 340 | I473 | 1430–1439 |
+| [The Circuit Report](queue/Q95-circuit-report.md) (BACKLOG 117, Review 24) | 341 | I474 | 1440–1449 |
+| [When a pairing wears thin](queue/Q96-when-a-pairing-wears-thin.md) (BACKLOG 117, Review 19) | 342 | I475 | 1450–1459 |
+| [Compare two periods](queue/Q97-compare-two-periods.md) (BACKLOG 117, Review 30) | 343 | I476 | 1460–1469 |
+| [A wrestler's career record](queue/Q98-career-record.md) (BACKLOG 117, Review 34) | 344 | I477 | 1470–1479 |
+| Next free | 345 | I478 | 1480 onward |
 
 ## Shared files
 
