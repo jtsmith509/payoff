@@ -465,18 +465,6 @@ Nobody needed the locked storylines, the list of openings or another reminder th
 
 **From 122** (2026-12-24): a line each for ring name, side, tier and what the wrestler is good for; ambition and ties to others on the roster; and the same view kept in reach from the Roster.
 
-### 161. A payoff at every December Classic (raised 2026-12-24, from Q100)
-
-**Status:** the owner said yes on 2026-12-24 (D241). **Built for Version 356 and joined to the next release** (I489, [the report](queue/reports/Q117.md)). It lifts the season's win rate with the booker making every choice from 46.5% to 65%, more than the 15 points the brief allowed, so the owner decides whether the story's goals should be harder.
-
-In Road to December, 26 of 100 territories still reach the Lamplight Classic with no feud ready to settle. [Q100](queue/reports/Q100.md) found one cause for 23 of them: the booker settles every feud he has in November, and a new one can't be ready in the weeks left. An ordinary career doesn't have the problem. All 100 had a feud ready for their first December.
-
-**Tested:** he starts a third feud in weeks 44 to 47 when both of his would be past ten weeks by December. If November would still use up every feud, he saves the hottest one. Together these gave all 100 territories a payoff at the Classic, for about the same gate.
-
-**The catch:** the same two people headline November and December in 38 territories, up from 21.
-
-**Decided:** build both, for Road to December only. The final night of a story called Road to December should have a payoff on it.
-
 ### 163. One look, one name on the phone (raised 2026-12-24, from the phone review)
 
 **Status:** on the list at the owner’s request (2026-12-24). It needs a sketch and the owner’s yes before anything is built.
@@ -488,6 +476,8 @@ An outline only on what you can press, three button styles, one name for each st
 **Status:** on the list at the owner’s request (2026-12-24). It needs a sketch and the owner’s yes, and it waits for the three pages in pictures (Q105, Q106 and Q108), which change the same screens.
 
 One line for the week, one row above the tabs, a Card tab that opens on the match, Draft and Roster rows rebuilt for a phone, and one note at a time on Home. See [the phone review](PHONE-REVIEW.md).
+
+**A tester, after eight seasons** (2026-12-24): "The interface can become overwhelming. Important features are buried beneath expandable menus". That was said of the whole game, not only the phone. Before the sketch, list every fold on Home, Card, Feuds and Talent, with what's in it and how often a career needs it.
 
 ### 165. Say how the game is made (raised 2026-12-24, from the forum scan)
 
@@ -672,6 +662,8 @@ Measured on the new page in a window the size of the owner's (1373 × 771):
 
 **Done when:** at 1373 × 771, 1280 × 720 and 390 × 844, every choice on the page can be made with the rating and heat in view.
 
+**A tester, after eight seasons** (2026-12-24): "Important features are buried beneath expandable menus, and booking a single match sometimes involves considerably more scrolling than necessary."
+
 ### 181. Match length needs a real choice (raised 2026-12-24)
 
 **Status:** the owner: "The UI/UX for match length is not helpful at all." The first half is ready to build with 180, on the same page. The second half needs a design and the owner's yes.
@@ -764,17 +756,48 @@ The results page is about 4,200 px tall. The newspaper takes the first 3,150. Un
 
 **Fits with:** 185. "Crowds against the forecast" and "Bouts against the booker's forecast" are already on this page, folded shut under *The week's numbers*. They belong on the tiles and cards.
 
-### 187. The music stops, and it's choppy (raised 2026-12-24)
+### 190. The office works against the December main event you pinned (raised 2026-12-24, from a tester's eight seasons)
 
-**Status:** **built for Version 364 and joined to the next release** (I497). The stutter wasn't reproduced, so the owner's ear on Safari decides whether it's gone.
+**Status:** a bug, reproduced in Version 364's build. Next to fix.
 
-**What the owner said:** "The second song doesn't seem to play automatically.", then "It did, it's just choppy".
+The tester: "During my final season, I repeatedly had to resolve conflicts between my planned December main event and the office's proposed bookings."
 
-**What was wrong:** the game left 45 to 75 seconds of silence between songs on purpose, which sounded like the music had stopped. Songs also played through the mixer that keeps the show's bells and falls on time, which holds only a sliver of sound ready.
+**Tried in four new careers** (territories 1, 4, 5 and 7, Veteran). Play ahead to week 40, press *Make it the headliner* on a pair from the December list, then take the office's cards every week.
 
-**Now:** three seconds between songs, played through the browser's own audio player, which reads well ahead.
+- **All four hit a conflict in week 47, November's big show.** In 4 and 5 the booker suggested a different winner or finish from the one his own plan set down. In 7 he settled the feud that night, a month before the date you pinned.
+- **In 1 the plan never had a chance.** One of the pair was in a feud of the office's. The office never ended it, so yours never started. Home said *on track* from week 41 to 46, and the first warning came in the last week it could start, with nothing to press.
+- After that it asked you to stop the week four more times about a plan that was already lost.
 
-**If it still sounds choppy:** after a show the music starts a new song instead of finishing the one it was on. In a quick week that cuts every song short. It could pick up where it left off.
+**What it should do**
+
+1. The booker's suggested call follows the plan you made with him, at the big shows too.
+2. Pinning a December main event ends any feud of the office's that's in the way, and says so when you press it. If that feud is yours, it asks.
+3. A plan that has missed its start says so that week, with the fix beside it.
+4. A plan that can't happen is said once.
+
+**Done when** the same four careers reach the Classic with the pinned main event and no warning the player didn't cause.
+
+### 191. The station says the same thing every time (raised 2026-12-24, from a tester's eight seasons)
+
+**Status:** ready to build. The words need the owner's eye.
+
+The tester: "Channel 6 blaming disappointing ratings on a rival puppet show was hilarious the first time. By the third consecutive appearance, the illusion was wearing thin."
+
+After a broadcast the station has 20 things to say: one for each of the five reasons and four results. Any two weak nights in a row for the same reason get the same line, and a career airs about 50 broadcasts a year.
+
+**Build:** six lines for each, and never one it used in its last ten broadcasts. The best jokes come up once a year at most. The stamp on the set (*A dud*, *Fell flat*) gets the same treatment, three to each. Part of 129.
+
+### 192. A farewell worth eight years (raised 2026-12-24, from a tester's eight seasons)
+
+**Status:** needs a design with the owner. First of the tester's four, because it's the last thing a player sees.
+
+The tester: "After eight years of championships, betrayals, financial recoveries and memorable rivalries, the game presented a surprisingly understated career summary. A promotion with this much history deserves a more elaborate farewell."
+
+**Today** the last page is the promotion's name, a date, one line of figures for each year, the stories you've won, and three buttons. No faces, no belt, no matches, and nothing about how you ran the place.
+
+**The game already keeps** each year's best match, biggest crowd, Classic and closing cash, every title reign, every feud and how it ended, and who left and why. So a farewell can be about this career, not a set of figures. A goodbye that could belong to any other career hasn't done its job.
+
+**To settle:** what it's made of (the paper's last front page, the office wall coming down, the people who were there), how long it runs, and what a promotion that went broke gets.
 
 ## Long term
 
@@ -3413,6 +3436,18 @@ From [the first playtest of the new broadcast](queue/reports/play-306.md), where
 1. The office dropped its own feud in week 49 while the player's pinned December ending read "on track". Pinning an ending should take the feud over, as *Make it the headliner* does, and the card should warn before approval.
 2. After a live call, nothing says what reached the people at home. One sentence belongs beside the audience figure.
 
+### 161. A payoff at every December Classic (raised 2026-12-24, from Q100)
+
+**Shipped:** in Version 356 (I489, checks 1590 and 1591, [the report](queue/reports/Q117.md)). The owner said yes on 2026-12-24 (D241). With the booker making every choice, the season is won in 65% of territories, up from 46.5%, more than the 15 points the brief allowed. **Still for the owner:** should the story's goals be harder?
+
+In Road to December, 26 of 100 territories still reach the Lamplight Classic with no feud ready to settle. [Q100](queue/reports/Q100.md) found one cause for 23 of them: the booker settles every feud he has in November, and a new one can't be ready in the weeks left. An ordinary career doesn't have the problem. All 100 had a feud ready for their first December.
+
+**Tested:** he starts a third feud in weeks 44 to 47 when both of his would be past ten weeks by December. If November would still use up every feud, he saves the hottest one. Together these gave all 100 territories a payoff at the Classic, for about the same gate.
+
+**The catch:** the same two people headline November and December in 38 territories, up from 21.
+
+**Decided:** build both, for Road to December only. The final night of a story called Road to December should have a payoff on it.
+
 ### 162. Repair the phone (raised 2026-12-24, by the owner)
 
 **Shipped:** in Version 350 (I483, [Q110's report](queue/reports/Q110.md)). The findings are in [the phone review](PHONE-REVIEW.md). The next two releases are 163 and 164.
@@ -3442,3 +3477,15 @@ The owner: "This layout is not very useful. Three images stacked on top of each 
 **Shipped:** in Version 362 (I495, check 1650). While a list is open, the match on show says its own notes and the pinned advice stays away.
 
 The owner, on the Matchups list in week 5: "The "met last week" banner does not update properly." The advice above the list is about the pair already in the slot. Tapping another match changes only the face-off, so the advice goes on about the old pair, and because it's pinned to the top it covers the names. While a list is open, the match you've tapped already carries its own notes.
+
+### 187. The music stops, and it's choppy (raised 2026-12-24)
+
+**Shipped:** in Version 364 (I497, checks 1570 to 1577). The stutter wasn't reproduced, so the owner's ear on Safari decides whether it's gone.
+
+**What the owner said:** "The second song doesn't seem to play automatically.", then "It did, it's just choppy".
+
+**What was wrong:** the game left 45 to 75 seconds of silence between songs on purpose, which sounded like the music had stopped. Songs also played through the mixer that keeps the show's bells and falls on time, which holds only a sliver of sound ready.
+
+**Now:** three seconds between songs, played through the browser's own audio player, which reads well ahead.
+
+**If it still sounds choppy:** after a show the music starts a new song instead of finishing the one it was on. In a quick week that cuts every song short. It could pick up where it left off.
