@@ -130,9 +130,9 @@ The playtest (three campaigns at 360–430 px, Chromium and WebKit with touch) f
 
 ### 93. After the 0.67.0 playtest: the match show tells the match's story (raised 2026-12-15)
 
-**Status:** quick fixes shipped (I346); three bugs fixed (I347); the headliner is the owner's (I348); the rest waits for design with the owner, one question at a time. From the owner's review of two campaigns on Normal (Road to December 2/3, The First Champion 3/3; six big shows, every one with a match show), desktop, laptop and simulated phones. Overall 8.5; the match show is "the right direction"; the First Champion's crowning, from the booking to the photograph on the office wall, is the benchmark for every big moment.
+**Status:** quick fixes shipped (I346); three bugs fixed (I347); the headliner is the owner's (I348); playback built (I466); the rest waits for design with the owner, one question at a time. From the owner's review of two campaigns on Normal (Road to December 2/3, The First Champion 3/3; six big shows, every one with a match show), desktop, laptop and simulated phones. Overall 8.5; the match show is "the right direction"; the First Champion's crowning, from the booking to the photograph on the office wall, is the benchmark for every big moment.
 
-**Queued:** [The show's controls](queue/Q87-show-controls.md) (Q87).
+**Built (I466, Version 333):** [The show's controls](queue/Q87-show-controls.md). Full show is the default. Main event only keeps a title change lower on the card. Results only goes straight to the paper. Space pauses and plays, Left goes back, and Main event jumps to the last bout. The browser remembers the choice and speed (1× or silent 2×). Watch again replays the settled night from its results.
 
 **Shipped (I346):** the picture up to 720px on the arena's dark; Next bout ends a bout on its closing picture; the result line holds 2.5 s; the show's buttons 44px; a landscape phone puts the picture beside the words; the stipulations wrap on a phone instead of clipping.
 
@@ -143,10 +143,8 @@ The playtest (three campaigns at 360–430 px, Chromium and WebKit with touch) f
 
 **Decided and shipped (I348):** making a running feud the December headliner takes it over, so the office can't drop it at ten weeks.
 
-**Decided (playback, the owner, 2026-12-15):** the first playback release has all four: a standing choice of how much to watch (Full show, Main event only, Results only), beside Motion and Sound and remembered in the browser; in-show controls (Pause/Play on Space, Previous bout on the left arrow, Jump to the main event); Watch again from the results; and Speed 1×/2×. Highlights is still open. Not yet specified or built.
-
-**For design with the owner:**
-- Playback: Highlights (the rest is decided above).
+**Open:**
+- Highlights. The other playback choices from 2026-12-15 are built (I466).
 - The finish you can see: the decisive move, the cover, the count, the crowd; a near fall unlike the real one; now and then a doubt whether the finish called will happen.
 - Two out of three falls: a fall scoreboard and a title card at each fall.
 - Title ceremonies: a first champion, a defense ("And still"), a change of hands, a disputed retention; the result line says so first.

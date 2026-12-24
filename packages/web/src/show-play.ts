@@ -17,6 +17,7 @@ import { RESPONSE_MS, soundTakes } from './show-cues';
 
 export interface PlayOpts {
   plan: ShowPlan; nightLine: string;
+  speed?: 1 | 2; onSpeed?: (speed: 1 | 2) => void;
   waitingForInk?: () => boolean;
   frame: (bout: number, frame: number) => FlashPlan;
   finish: ((ctx: CanvasRenderingContext2D, which: 'moment' | 'result', later?: ScheduleCel) => boolean) | null;
@@ -65,7 +66,18 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
   let sound = o.soundOn;
   const soundBtn = el('button', { id: 'ms-sound', type: 'button', class: 'link', 'aria-pressed': String(sound) }, `Sound: ${sound ? 'on' : 'off'}`);
   const bar = el('div', { class: 'ms-bar' });
-  bar.append(next, skipBtn, soundBtn);
+  const pause = el('button', { id: 'ms-pause', type: 'button', 'aria-keyshortcuts': 'Space' }, 'Pause');
+  const prev = el('button', { id: 'ms-prev', type: 'button', 'aria-keyshortcuts': 'ArrowLeft' }, 'Previous bout');
+  const main = el('button', { id: 'ms-main', type: 'button' }, 'Main event');
+  let speed = o.speed ?? 1;
+  const pace = el('button', { id: 'ms-speed', type: 'button', title: 'Change speed. Silent at 2×.' });
+  const markSpeed = () => {
+    pace.textContent = `${speed}×`;
+    pace.setAttribute('aria-label', speed === 2 ? 'Speed 2×, silent. Play at 1×' : 'Speed 1×. Play silently at 2×');
+    pace.setAttribute('data-speed', String(speed));
+  };
+  markSpeed();
+  bar.append(prev, pause, next, pace, main, skipBtn, soundBtn);
   dlg.append(night, boutLine, canvas, result, bar, live);
   // A show with a booker's line keeps its row for the whole show, so the buttons don't move when one comes up (I411).
   if (o.plan.bouts.some((b) => b.note)) dlg.setAttribute('data-notes', '');
@@ -73,13 +85,25 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
 
   const ctx = canvas.getContext('2d') as CanvasRenderingContext2D | null;
   const beats: Beat[] = showTimeline(o.plan, FINISH_MS);
-  let timers: unknown[] = [];
+  // All callbacks share the same show clock, including the drawings within a frame.
+  // Hold their due times fixed when the player pauses or changes speed.
+  let paused = false, elapsed = 0, anchor = now();
+  const clock = () => elapsed + (paused ? 0 : (now() - anchor) * speed);
+  type Timer = { due: number; fn: () => void; handle?: unknown };
+  const timers = new Set<Timer>();
+  const arm = (t: Timer) => {
+    if (!paused) t.handle = schedule(() => {
+      if (timers.delete(t)) t.fn();
+    }, Math.max(0, (t.due - clock()) / speed));
+  };
   let ended = false;
   let pos = 0;
   let finishShown = false;
-  const openedAt = now();
-
-  const later = (fn: () => void, ms: number): void => { timers.push(schedule(fn, ms)); };
+  const later = (fn: () => void, ms: number): void => {
+    const t = { due: clock() + ms, fn };
+    timers.add(t);
+    arm(t);
+  };
 
   // The falls slip (The Regulars): game paper over the picture's corner, from the bout's `bell` to the next bout's.
   let slip: { el: HTMLElement; bout: ShowBout; m: MatchLine; marked: Set<number>; cells: Map<string, HTMLElement>; standing: HTMLElement; say: HTMLElement } | null = null;
@@ -139,7 +163,7 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
   const playQuiet = (id: string, quiet: boolean | undefined): void => { if (quiet) o.mixer.play(id, THIN_GAIN); else o.mixer.play(id); };
   let generation = 0;
   let opened = -1, ruled = -1;
-  const audible = (stamp: number) => !ended && sound && stamp === generation;
+  const audible = (stamp: number) => !ended && sound && !paused && speed === 1 && stamp === generation;
   // A deciding cover, painted decision and written result can all describe the same finish.
   const rule = (bout: number, stamp: number, lead = 0) => {
     if (ruled === bout) return;
@@ -152,7 +176,7 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
       if (audible(stamp)) o.mixer.play(reaction, o.plan.thin ? THIN_GAIN : 1, left - RESPONSE_MS);
     }, RESPONSE_MS);
   };
-  const clearTimers = (): void => { timers.forEach((t) => cancel(t)); timers = []; };
+  const clearTimers = (): void => { if (!paused) timers.forEach(t => cancel(t.handle)); timers.clear(); };
 
   const end = (skipped: boolean): void => {
     if (ended) return;
@@ -191,7 +215,7 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
     const bt = o.plan.bouts[bout]!;
     if (opened !== bout) {
       opened = bout;
-      if (sound && f.frame !== 'bell') o.mixer.play('bell-open');
+      if (audible(generation) && f.frame !== 'bell') o.mixer.play('bell-open');
     }
     const stamp = generation;
     if (bt.caption && !bt.captionAtBell && frame === bt.frames.length - 1) boutLine.textContent = bt.caption;
@@ -233,7 +257,7 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
           const anyNow = () => bt.frames.some((_, f) => drawable(0, f) !== null);
           const wait = (): void => {
             if (ended) return;
-            const left = openedAt + FIRST_WAIT_MS - now();
+            const left = FIRST_WAIT_MS - clock();
             // A ready insert must not spend the first wide shot's chance to get its ink.
             if ((left <= 0 || !o.waitingForInk?.()) && anyNow()) { run(i + 1); return; }
             if (left <= 0) { end(false); return; }
@@ -242,7 +266,7 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
           wait();
           return;
         }
-        go(GAP_MS);
+        go(paused ? 0 : GAP_MS);
         return;
       }
       case 'frame': go(drawFrame(b.bout, b.frame)); return;
@@ -251,7 +275,7 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
         paper();
         if (!ctx || !fin || !tryFinish(fin, ctx, 'moment', true)) { go(0); return; }
         const stamp = generation;
-        if (sound && o.plan.bouts[b.bout]!.ending.pin) o.mixer.play('count-fast');
+        if (audible(generation) && o.plan.bouts[b.bout]!.ending.pin) o.mixer.play('count-fast');
         later(() => {
           if (ended) return;
           const shown = tryFinish(fin, ctx, 'result', true);
@@ -271,7 +295,7 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
         live.textContent = [bt.caption, bt.result, bt.note].filter(Boolean).join(' ');
         rule(b.bout, generation);
         // a deciding fall no frame marked (a DQ, a painted finish) gets its pencil here; Next bout settled quietly first
-        if (settleSlip(b.bout) > 0 && sound) o.mixer.play('pencil-tick');
+        if (settleSlip(b.bout) > 0 && audible(generation)) o.mixer.play('pencil-tick');
         go(resultMs(bt));
         return;
       }
@@ -307,7 +331,7 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
     clearTimers();
     generation++;
     o.mixer.stop();
-    if (sound && o.bed) o.mixer.bed(o.bed);
+    if (audible(generation) && o.bed) o.mixer.bed(o.bed);
 
     if (cur.kind === 'bout' || cur.kind === 'frame' || cur.kind === 'finish') {
       ruled = cur.bout;
@@ -323,17 +347,54 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
   // show. Only the house can start late. Never replay a cue from a missed beat.
   let requested = false;
   const startSound = (): void => {
+    if (!audible(generation)) return;
     if (o.bed) o.mixer.bed(o.bed);
     if (requested) return;
     requested = true;
     // A missing cue must never hold up the house or the show.
-    if (o.bed) void o.mixer.ready([o.bed]).then(() => { if (!ended && sound && o.bed) o.mixer.bed(o.bed); }, () => {});
+    if (o.bed) void o.mixer.ready([o.bed]).then(() => { if (audible(generation) && o.bed) o.mixer.bed(o.bed); }, () => {});
     const ids = new Set<string>(['bell-open', 'bell-finish', ...takes.values()]);
     if (o.plan.bouts.some(bt => bt.finish && bt.ending.pin)) ids.add('count-fast');
     if (o.plan.bouts.some((bt) => bt.slip?.order)) ids.add('pencil-tick');
     void o.mixer.ready([...ids]).catch(() => {});
   };
 
+  const retime = (hold: boolean, rate: 1 | 2) => {
+    if (ended) return;
+    elapsed = clock();
+    anchor = now();
+    if (!paused) timers.forEach(t => cancel(t.handle));
+    paused = hold;
+    if (rate !== speed) {
+      speed = rate;
+      generation++; // Never revive a sound skipped during fast play.
+      markSpeed();
+      o.onSpeed?.(speed);
+    }
+    pause.textContent = paused ? 'Play' : 'Pause';
+    if (audible(generation)) startSound();
+    else { o.mixer.stop(); o.mixer.bed(null); }
+    timers.forEach(arm);
+  };
+  const toggle = () => retime(!paused, speed);
+  const jump = (bout: number) => {
+    const target = beats.findIndex(b => b.kind === 'bout' && b.bout === bout);
+    if (ended || target < 0) return;
+    clearTimers();
+    generation++;
+    opened = ruled = -1;
+    o.mixer.stop();
+    startSound();
+    run(target);
+  };
+  const previous = () => {
+    const cur = beats[pos];
+    jump(cur && 'bout' in cur ? Math.max(0, cur.bout - 1) : 0);
+  };
+  pause.addEventListener('click', toggle);
+  pace.addEventListener('click', () => retime(paused, speed === 1 ? 2 : 1));
+  prev.addEventListener('click', previous);
+  main.addEventListener('click', () => jump(total - 1));
   next.addEventListener('click', advance);
   skipBtn.addEventListener('click', skip);
   canvas.addEventListener('click', advance);
@@ -348,8 +409,10 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
   });
   dlg.addEventListener('keydown', (e) => {
     const k = (e as KeyboardEvent).key;
-    const onButton = ((e.target as HTMLElement | null)?.tagName ?? '').toLowerCase() === 'button';
-    if (k === 'Escape') { e.preventDefault(); skip(); } else if (k === 'ArrowRight' || (k === ' ' && !onButton)) { e.preventDefault(); advance(); }
+    if (k === 'Escape') { e.preventDefault(); skip(); }
+    else if (k === 'ArrowRight') { e.preventDefault(); advance(); }
+    else if (k === 'ArrowLeft') { e.preventDefault(); previous(); }
+    else if (k === ' ') { e.preventDefault(); if (!e.repeat) toggle(); }
   });
   // the dialog's own Escape arrives as `cancel`; it ends the show the same way
   dlg.addEventListener('cancel', (e) => { e.preventDefault(); skip(); });

@@ -1,6 +1,6 @@
 /** When the match show opens after Run, and what follows it (the match-show plan, Task 6). */
 import { describe, expect, it } from 'vitest';
-import { guardedPlay, guardedShow, showDue } from '../src/show-after';
+import { guardedPlay, guardedShow, showDue, mainCard } from '../src/show-after';
 
 describe('showDue', () => {
   const due = { resultsDue: 12, week: 12, bigNight: true, motion: true, testOff: false };
@@ -36,4 +36,11 @@ describe('the show never blocks the results (guards)', () => {
     guardedPlay(() => undefined, () => { failed++; });
     expect(failed).toBe(1);
   });
+});
+
+it('keeps only this night’s title change and main event in their card order', () => {
+  const matches = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+  const keep = mainCard({ day: 'Sat', matches }, [{ matchId: 'a', day: 'Fri' }, { matchId: 'b', day: 'Sat' }]);
+  expect([0, 1, 2].filter(index => keep({ index }))).toEqual([1, 2]);
+  expect([0, 1, 2].filter(index => mainCard({ day: 'Sat', matches })({ index }))).toEqual([2]);
 });

@@ -17,3 +17,9 @@ export function guardedShow<T>(build: () => T | null): T | null {
 export function guardedPlay(play: () => void, onFail: () => void): void {
   try { play(); } catch { onFail(); }
 }
+
+/** Select from the finished plan. Keep card indexes for slips, cage pictures and decisions. */
+export function mainCard(night: { day: string; matches: readonly { id?: string }[] }, changes?: readonly { day: string; matchId: string }[]) {
+  return ({ index }: { index: number }) => index === night.matches.length - 1 ||
+    !!changes?.some(c => c.day === night.day && c.matchId === night.matches[index]?.id);
+}
