@@ -2068,7 +2068,7 @@ button.primary.danger { background: var(--bad); border-color: var(--bad); color:
 /* Settings (BACKLOG 94 pass 1): the system's own screen in the title's navy, tabs down the side (a row on a phone),
    Sound and Motion as switches. The same navy in either theme. */
 body:has(.settings) { background: #142337; }
-.settings { --ink: #f3ead8; --ink-2: #e6dcc6; --muted: #aab6c8; --line: rgba(243, 234, 216, .16); --line-2: rgba(243, 234, 216, .32); --surface: #1b2d45; --sunken: #20354f; --accent-text: #f0b9a3; --focus: #f0b9a3;
+.settings { --ink: #f3ead8; --ink-2: #e6dcc6; --muted: #aab6c8; --line: rgba(243, 234, 216, .16); --line-2: rgba(243, 234, 216, .32); --surface: #1b2d45; --sunken: #20354f; --accent-text: #f0b9a3; --focus: #f0b9a3; --raised: #20354f; --hover: #2b4363; --pressed: #101c2e; --ink-line: #8794a8;
   color: var(--ink); max-width: 880px; margin: 0 auto; padding-top: 18px; display: grid; gap: 18px; }
 .settings-head { display: flex; align-items: center; gap: 14px; border-bottom: 1px solid var(--line-2); padding-bottom: 10px; }
 .settings-head .wordmark { font-family: var(--display); font-weight: 800; font-size: 26px; text-transform: uppercase; line-height: 1; }
@@ -2085,6 +2085,8 @@ body:has(.settings) { background: #142337; }
 .settings-pane p { margin: 0; }
 .settings-pane a { color: var(--accent-text); }
 .settings-pane .title-foot, .settings-pane #credits { display: grid; gap: 10px; font-size: 14px; color: var(--ink-2); }
+.settings-pane #credits h3 { margin: 6px 0 -4px; }
+.settings-pane #how-made { font-size: 16px; line-height: 1.5; max-width: 62ch; color: inherit; }
 .set-head { margin: 0; font-family: var(--display); font-weight: 800; text-transform: uppercase; letter-spacing: .06em; font-size: 14px; color: var(--muted); }
 #show-length { min-height: 44px; width: auto; max-width: 100%; }
 .set-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--line); }

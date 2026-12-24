@@ -33946,9 +33946,9 @@ async function webkitOffice(browser) {
     const bouts = await card.locator('[data-bout]').evaluateAll(rows => rows.map(x => ({
       key: x.dataset.bout, power: x.querySelector('.fc-power')?.textContent.split(' ').at(-1), stars: x.querySelector('.fc-stars')?.textContent, heat: x.querySelector('.fc-heat')?.textContent,
     })));
-    check(bouts.length > 1 && await card.locator('.ring-still[data-shot="lockup"]').count() === 1 &&
+    check(bouts.length > 1 && await card.locator('.fc-corner').count() === 2 &&
       await card.locator('.fc-stop').count() > 1 && await card.locator('.fc-stake').count() <= 3,
-      difficulty + ' shows the lockup, the rest of the bill, the stakes and the trip');
+      difficulty + ' shows both corners, the rest of the bill, the stakes and the trip');
     if (bouts.length > 1) {
       const blind = difficulty === 'hard';
       check(blind ? !/heat|Drawing Power|★|Loves|Hates/i.test(await card.innerText()) : bouts.every(x => x.stars && x.heat),
@@ -36743,6 +36743,93 @@ async function webkitOffice(browser) {
     const at = await page.evaluate(() => ({ turned: window.__turned, docks: document.querySelectorAll('.week-dock').length, buttons: document.querySelectorAll('[data-week-button]').length }));
     check(seen && at.turned && at.docks === 0 && at.buttons === 1 && errors.length === 0, `a screen turned as the frame first draws keeps its week button (${JSON.stringify({ seen, ...at, errors })})`);
     await ctx.close();
+  }
+  // 1760. The finished card's main event is two portraits turned to face each other, in the order they're billed, at every
+  // width, and the lock-up drawing is never asked for (backlog 182). Without the paintings, the drawn portraits stand in.
+  {
+    const { ctx, page, errors } = await fresh(browser); const asked = [];
+    ctx.on('request', (r) => { if (/lockup/.test(r.url())) asked.push(r.url()); });
+    await newRun(page, 2);
+    await page.click('#confirm-owner');
+    await takeCall(page);
+    await toWeek(page);
+    await page.waitForSelector('#home .finished-card');
+    const read = () => page.evaluate(() => {
+      const card = document.querySelector('#home .finished-card'), off = card.querySelector('.fc-main .face-off');
+      const corners = [...card.querySelectorAll('.fc-corner')].map((c) => {
+        const box = c.getBoundingClientRect(), pic = c.querySelector('img, svg'), art = pic?.getBoundingClientRect();
+        return { id: c.dataset.id, w: Math.round(box.width), fills: !!art && art.width >= box.width - 1 && art.height >= box.height - 1,
+          painted: pic?.tagName === 'IMG' && pic.naturalWidth > 0, turned: !!pic && new window.DOMMatrix(window.getComputedStyle(c.firstElementChild).transform).a === -1 };
+      });
+      return { corners, billed: [off.dataset.a, off.dataset.b], names: [...off.querySelectorAll('.fo-name')].every((n) => n.scrollWidth <= n.clientWidth + 1),
+        fits: document.documentElement.scrollWidth <= window.innerWidth, still: !!card.querySelector('.ring-still') };
+    });
+    const seen = [];
+    for (const width of [320, 390, 768, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (let i = 0; i < 20 && !(await read()).corners.every((c) => c.painted); i++) await page.waitForTimeout(100);
+      seen.push({ width, ...(await read()) });
+    }
+    const bad = seen.filter((s) => s.still || !s.fits || !s.names || s.corners.length !== 2 || s.corners.map((c) => c.id).join() !== s.billed.join()
+      || s.corners.some((c) => !c.fills || !c.painted) || s.corners[0].turned || !s.corners[1].turned || Math.abs(s.corners[0].w - s.corners[1].w) > 1);
+    check(!bad.length && !errors.length, `The two in the main event face each other, painted, at every width (${seen.map((s) => `${s.width}: ${s.corners[0]?.w} px each`).join(', ')}${bad.length ? '; ' + JSON.stringify(bad) : ''})`);
+    check(!asked.length, `The finished card doesn't fetch the lock-up (${asked.length} asked)`);
+    await ctx.close();
+  }
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await ctx.route(/\/portraits\//, (r) => r.abort());
+    await newRun(page, 2);
+    await page.click('#confirm-owner');
+    await takeCall(page);
+    await toWeek(page);
+    await page.waitForSelector('#home .finished-card');
+    await page.waitForTimeout(500);
+    const drawn = await page.evaluate(() => [...document.querySelectorAll('.finished-card .fc-corner')].map((c) => {
+      const b = c.getBoundingClientRect(), s = c.querySelector('svg')?.getBoundingClientRect(); return !!s && s.width >= b.width - 1 && s.height >= b.height - 1;
+    }));
+    check(drawn.length === 2 && drawn.every(Boolean), `With no paintings, both corners fill with the drawn portraits (${JSON.stringify(drawn)}; ${errors.length} logged)`);
+    await ctx.close();
+  }
+  // 1770. Credits open with how Payoff was made, in the owner's approved words, and the page keeps its licences (backlog 165).
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 320, height: 700 });
+    await titleInfo(page, 'credits');
+    const said = await page.evaluate(() => ({ first: document.querySelector('#credits p').textContent, all: document.querySelector('#credits').textContent,
+      size: parseFloat(window.getComputedStyle(document.querySelector('#how-made')).fontSize), fits: document.documentElement.scrollWidth <= 320 }));
+    const words = "AI wrote Payoff's code, painted its pictures and made its music. It wrote most of the words, too. A person decided what the game should be, tested it and chose what stayed. Every name is invented.";
+    check(said.first === words && /SIL Open Font License/.test(said.all) && said.size >= 16 && said.fits && !(await lowContrast(page, '#how-made')).length && !errors.length,
+      `Credits say how the game was made, first and in full (${JSON.stringify(said.first)}, ${said.size} px)`);
+    await ctx.close();
+  }
+  // 1771. Settings is navy in either theme, so every control in it stays readable under the mouse in either theme: 4.5:1 or
+  // better. With light colours the tabs and choices used to turn cream on cream.
+  {
+    const bad = []; let n = 0;
+    for (const scheme of ['light', 'dark']) {
+      const { ctx, page } = await fresh(browser); const raw = ctx.pages()[0];
+      await raw.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' }); await raw.setViewportSize({ width: 1000, height: 1400 });
+      const sweep = async (where, scope) => {
+        const els = await raw.$$(scope + ' :is(button, a, summary)');
+        for (const el of els) {
+          if (!(await el.isVisible())) continue;
+          await el.hover({ timeout: 1000 }).catch(() => {}); await raw.waitForTimeout(220); n++;
+          const r = await el.evaluate((e) => {
+            const rgb = (c) => { const m = c.match(/[\d.]+/g)?.map(Number) ?? [0, 0, 0, 0]; if (/^color\(srgb/.test(c)) return [m[0] * 255, m[1] * 255, m[2] * 255, m[3] ?? 1]; return [m[0], m[1], m[2], m[3] ?? 1]; };
+            let ground = [255, 255, 255]; const chain = []; for (let x = e; x; x = x.parentElement) chain.push(rgb(window.getComputedStyle(x).backgroundColor));
+            for (const [a, b, c, o] of chain.reverse()) ground = ground.map((g, i) => g * (1 - o) + [a, b, c][i] * o);
+            const lum = (c) => { const [r1, g1, b1] = c.map((v) => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r1 + .7152 * g1 + .0722 * b1; };
+            const [l1, l2] = [lum(rgb(window.getComputedStyle(e).color).slice(0, 3)), lum(ground)].sort((a, b) => b - a);
+            return { id: e.id || e.textContent.trim().slice(0, 30), hover: e.matches(':hover'), off: e.disabled, ratio: +((l1 + .05) / (l2 + .05)).toFixed(2) };
+          });
+          if (r.hover && !r.off && r.ratio < 4.5) bad.push(`${scheme} ${where} ${r.id} ${r.ratio}`);
+        }
+      };
+      for (const tab of ['options', 'credits']) { await titleInfo(page, tab); await sweep(tab, '#settings'); await settingsBack(page); }
+      await ctx.close();
+    }
+    check(n > 20 && !bad.length, `Every Settings control reads under the mouse, light and dark (${n} looked at; faint: ${JSON.stringify([...new Set(bad)])})`);
   }
 
   await browser.close();

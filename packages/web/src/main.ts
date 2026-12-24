@@ -14,6 +14,7 @@ import { pickWrestlers, type PairPicker } from './screens/pick-wrestlers';
 import { matchups } from './screens/matchups';
 import { coverShot, illustratedPaper } from './screens/paper';
 import type { PaperPick } from './recap-notes';
+import { HOW_MADE } from './how-made';
 import { ringStill, type RingShot, type StillNight } from './ring-still';
 import { boutSteps as renderBoutSteps } from './screens/bout-steps';
 import { connectBoards, type BoardPage } from './screens/board-page';
@@ -3991,8 +3992,9 @@ function settingsScreen(): HTMLElement[] {
       betaMe ? h('p', { id: 'tester-line' }, `Signed in${betaMe.tester.name ? ` as ${betaMe.tester.name}` : ''}${betaMe.tester.cohort ? ` · cohort ${betaMe.tester.cohort}` : ''}`,
         betaMe.tester.owner ? [' · ', h('button', { class: 'link', id: 'owner-open', onclick: openOwner }, 'Reports and testers')] : null) : null)]
     : settingsTab === 'credits' ? [h('div', { id: 'credits' },
-      h('p', {}, 'Typefaces: Big Shoulders Display, Public Sans and IBM Plex Mono; for the mail, Cutive Mono, Courier Prime, Jost, Old Standard TT, Oswald, Mrs Saint Delafield and Reenie Beanie; on the painted signs, Bowlby One, Cinzel, Fjalla One, Libre Caslon Text, Libre Franklin, Lilita One, Oleo Script and Vollkorn SC. Each is under the SIL Open Font License 1.1.'),
-      h('p', {}, 'Every name, promotion and event in the game is invented.'))]
+      h('h3', {}, 'How Payoff was made'), h('p', { id: 'how-made' }, HOW_MADE),
+      h('h3', {}, 'Typefaces'),
+      h('p', {}, 'Big Shoulders Display, Public Sans and IBM Plex Mono; for the mail, Cutive Mono, Courier Prime, Jost, Old Standard TT, Oswald, Mrs Saint Delafield and Reenie Beanie; on the painted signs, Bowlby One, Cinzel, Fjalla One, Libre Caslon Text, Libre Franklin, Lilita One, Oleo Script and Vollkorn SC. Each is under the SIL Open Font License 1.1.'))]
     : [h('p', { id: 'feedback-note' }, betaMe ? h('button', { class: 'link', id: 'feedback-title', onclick: () => openFeedback('feedback-title') }, 'Send feedback') : feedbackLink('feedback-title', SITE_MODE === 'demo' ? 'Payoff demo feedback' : 'Payoff playtest feedback', 'Send feedback'))];
   return [h('section', { class: 'settings', id: 'settings', 'aria-labelledby': 'settings-title' },
     h('div', { class: 'settings-head' },
@@ -6478,7 +6480,7 @@ function finishedCard(live: CardsDecision | null, panel: HomeProps['big']): HTML
     const type = [m.stip ? STIPULATION_RULES[m.stip].name : '', draw ? '' : m.finish === 'dq' ? 'DQ' : m.finish, `${m.minutes} min`].filter(Boolean).join(' · ');
     return h('button', { class: hero ? 'fc-main' : 'fc-bout', type: 'button', 'data-bout': `${which}-${m.id}`, onclick: () => open(m.id) },
       hero ? h('span', { class: 'fc-ring' },
-        ringStill(paintedPair(m.wrestlers), a, 'lockup', id => face(id, 72), () => ({ finishes: finishIndex(), flashes: flashIndex() })),
+        h('span', { class: 'fc-corners' }, m.wrestlers.map(id => h('span', { class: 'fc-corner', 'data-id': id }, bustOf(id)))),
         h('b', { class: 'fc-ribbon' }, 'Main event', stops.length > 1 ? ` · All ${stops.length} towns` : ''),
         h('span', { class: 'face-off', 'data-a': a, 'data-b': b }, names(a), h('span', { class: 'fc-vs' }, 'vs'), names(b)))
         : h('span', { class: 'fc-pair' }, photos(draw ? a : winner), photos(draw ? b : loser), h('b', { class: 'fc-ribbon' }, r.slot)),

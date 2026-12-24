@@ -6604,6 +6604,21 @@ A station review with no counting shows is an early look. In the deciding week t
 - Watch again uses the same plan while the results are open. It gives focus back to its button, without running the week or handing over the results again. Motion off and leaving the page keep their existing behavior. Highlights stays open.
 - *Checks.* show-play and show-after cover a minute on pause, remaining time at 2×, the bells, navigation and a title change on the undercard. Browser checks 1360–1362 cover focus, keys, taps, screen sizes, the three choices, replay and the stored bytes. On a sideways phone with a two-row control bar the falls slip uses tighter line spacing. Check 772 covers a wrapped heading and result as well as the booker’s note.
 
+**I508 (2026-12-24). How Payoff was made, in Credits (Version 374, backlog 165).** Page only. The owner approved the words (D249). They're kept in one place, `how-made.ts`, for every page that says it.
+
+- **First in Credits,** at reading size: "AI wrote Payoff's code, painted its pictures and made its music. It wrote most of the words, too. A person decided what the game should be, tested it and chose what stayed. Every name is invented."
+- **The announcer and the crowd** join the sentence with the version that plays them (372).
+- **Fixed on the way:** Settings is navy in either theme, but it borrowed the light theme's colour for a control under the mouse. With light colours, its tabs and choices turned cream on cream. It has its own colours now. No other screen had the fault.
+- **Checks:** 1770 for the words, at 320 px. 1771 for every Settings control under the mouse, in light and dark.
+
+**I507 (2026-12-24). Two portraits on the finished card (Version 373, backlog 182's quick step).** Page only. The owner, on the card's main event: "The heads are terrible on this page." Then: "The pasted on heads."
+
+- **The lock-up drawing is gone from this card.** The two wrestlers' portraits take its place, one to a corner, in the order they're billed, split by a gold line.
+- **They face each other.** Most portraits were painted looking a little to the right, so the second is mirrored.
+- **Both stay lit.** The matches below still show the winner in the light. The main event reads as a poster, and its result is in the line under it.
+- **The drawing stays** in the opening show and on big Saturdays until its necks and faces are repainted.
+- **Checks:** 1760, painted and drawn, at four widths. Check 1500 asks for the two corners in place of the lock-up.
+
 **I475 (2026-12-24). When a pairing wears thin (Version 342, backlog 117's Review 19).** Page only, except that two of the engine's forecasts now count a repeat they left out. No rule changed, the booker picks as he did, and nothing new is saved. The game had the warnings and kept the history to itself, and three of its own figures were wrong.
 
 - **Four costs, four names.** The same match two weeks running takes from its rating. The same finish twice in one town takes from the feud's heat. A settled feud takes from the box office. A feud past its ten weeks loses heat every week. They used to read as one complaint. Now each has a name (*Same match again*, *Same finish again*, *Settled feud*, *Tired feud*), its size, how long it lasts and what clears it, read from the rules the save plays by.
