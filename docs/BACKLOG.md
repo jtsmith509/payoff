@@ -672,6 +672,50 @@ Measured on the new page in a window the size of the owner's (1373 × 771):
 
 **Done when:** at 1373 × 771, 1280 × 720 and 390 × 844, every choice on the page can be made with the rating and heat in view.
 
+### 181. Match length needs a real choice (raised 2026-12-24)
+
+**Status:** the owner: "The UI/UX for match length is not helpful at all." The first half is ready to build with 180, on the same page. The second half needs a design and the owner's yes.
+
+In the owner's picture 20, 23, 26 and 30 minutes all read 3–3.75★. Only 59 reads differently. The page is telling the truth: those lengths really are worth the same, so there's nothing to choose.
+
+Measured on 774 pairs from twelve territories, a plain main event in the middle of the week:
+
+- The best length is 13 to 18 minutes for most pairs, and about nine different lengths come within 0.05★ of it.
+- Six minutes short of the best costs about 0.15★. Thirty minutes costs about 1.2★, because the wrestlers tire at about 21.
+- Two out of three falls is paced, so a pair tires much later. That's why the owner's four choices matched.
+- The other effects are small or hidden: six minutes or less counts as a squash, which costs the loser more, and minutes come out of the card's 100.
+
+**First half: show it straight.** One line from short to long in place of five boxes. It marks where this pair is best, where they start to tire, and how many minutes the card has left for the matches still open. Move along it and the rating moves with you. Lengths that come out the same aren't offered as separate choices.
+
+**Second half: make it matter.** Give short and long matches something of their own, so the best rating isn't the only answer. A quick win could make a new star look dangerous and leave him fresh. A long one could warm a feud more and leave both men tired for Saturday. Each needs measuring first, so that no one length always wins.
+
+### 182. The heads look pasted on (raised 2026-12-24)
+
+**Status:** the owner, on the finished card's main event: "The heads are terrible on this page." Then: "The pasted on heads." The fix has a quick step and a proper one. The quick step needs the owner's yes.
+
+**What's wrong,** from the owner's picture and the bare drawing:
+
+- Every body in the lock-up is painted with its own cut neck. The head sits forward of it, so the end of a second neck shows behind Varga's ear and behind Flynn's.
+- The heads are the wrestlers' portraits redrawn in ink. Flynn smiles and Varga looks past the referee, while their arms are straining.
+- The drawing was approved at 200 and 480 px wide. This page shows it at about 865, where every join shows.
+
+**Quick step:** take the lock-up off this page. Put the two portraits in its place, large and facing each other over the hall, as the booking page does. The owner likes those faces, and the four matches below already use them.
+
+**Proper step:** repaint the necks of the wide drawings so a head covers the whole joint, move the heads back onto them, and draw a second, straining face for each wrestler to use in holds. Check them at the size each page shows them. The lock-up is used in the opening show and on big Saturdays too, so this fixes all three. It follows 126 and 173.
+
+### 183. Choose who talks (raised 2026-12-24)
+
+**Status:** the owner: "We need to make sure we have user selection of promos performers on the to do list." Ready to design with the promo card (75's editor is the base).
+
+The game can do this today, and hardly anyone will find it. The full card has a small *Add a promo* link that opens a speaker, a target, a subject and a tone (75, D211). Book your card match by match and it never comes up. In a new career's first week the booker added two promos himself, and the only sign was "94 left for 5 open bouts (after 2 promos)".
+
+- **Ask on the way.** After the last match is booked, one step: who talks this week? The booker's pick is ready, so it's one press to agree.
+- **Pick from faces,** as on Pick wrestlers: each with a Talk grade, who they're feuding with, and what the talk would do to the heat.
+- **Then who it's aimed at,** or no one. No promo is a choice too, and gives the minutes back to the matches.
+- **Say it in the summary.** "This week: 1 bout, 2 promos" becomes who is talking about whom.
+
+Managers and valets as speakers stay in 75.
+
 ## Long term
 
 Bigger directions for later: other eras and territories (the 1960s, Japan, the prequel), new systems still at the idea or design stage, expansions, and work the owner has parked or deferred. An item moves to Short term when the owner picks it up.
