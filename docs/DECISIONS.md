@@ -6475,3 +6475,10 @@ A station review with no counting shows is an early look. In the deciding week t
 - If Loser leaves town runs past the last week of a story, the paper and its copy in the Books say the wrestler is out for the rest of the season. A return in the last week still has a date.
 
 *Checks.* Unit tests in `call-lead`, `week-list` and `report`. Browser 1340–1343 cover two forecasts, one call with three adjustments, switching finishes and calling again, the last broadcast and the 320 px recap. Check 880 still compares the quoted finish with the marked proposal, excluding the new attribution.
+
+**I462 (2026-12-23). Quicker weeks, second pass (Version 329, Q79).** Engine performance only. Same rules, save format and engine version 0.75.0.
+
+- People working elsewhere share the fixed opponents. Carry their grades through an absence, keeping each week’s age, four development draws, longevity draw and retirement check in order.
+- For scouting, keep lookup positions outside the save. Update the records of those who worked, reuse unchanged entries and rebuild the positions after a load or a change of keys. A single appearance never counts as an observation of a pair.
+- Keep the results page as it is. Skipping the header measurement moved the layout work to focus. See the [timings and comparison](MARKET-REPORT.md#quicker-weeks-in-version-329).
+- *Checks.* No test changed. Existing `market-tick`, `week-lookups`, `ai` and browser 970–977 and 1240. The same 8,320 weekly worlds, 20 midpoint saves and 1,040 reloaded weeks as `ae9d78f0`.

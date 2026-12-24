@@ -6,12 +6,14 @@ import { ageAt, characterId } from '../gen/character';
 import { generateDraftPool, type DraftPool } from '../gen/draft';
 import { drawName } from '../gen/names';
 import { billedName } from '../gen/ring';
-import { fastForwardVeteran } from '../gen/veteran';
+import { FAST_FORWARD_MATCHES_PER_WEEK, FAST_FORWARD_OPPONENT_GRADE } from '../gen/veteran';
+import { dynamicUpdate } from '../core/dynamic-update';
+import { agePhysicalityWeek, alignmentDriver, devDrivers, DEV_SIGMA } from '../dev/development';
 import type { OutsideContact } from '../info/contacts';
 import type { Cents } from '../core/money';
 import { nextSigning } from '../econ/payroll';
 import { faceFor, type Worn } from '../gen/faces';
-import type { Character, PoolEntry, WrestlerState } from '../model/types';
+import type { BoundedGrade, Character, PoolEntry, WrestlerState } from '../model/types';
 import { traitValue } from '../rel/relationships';
 import { generateProspect } from './talent';
 
@@ -101,21 +103,40 @@ export function openingCast(pool: DraftPool, contacts: readonly OutsideContact[]
   return { market, nextSeq: seq };
 }
 
-const nights = Array.from({ length: 5 }, () => ({ minutes: 15, opponentCompetedPhases: 0 }));
+const opponents = Array.from({ length: FAST_FORWARD_MATCHES_PER_WEEK }, () => FAST_FORWARD_OPPONENT_GRADE);
+const nights = opponents.map(() => ({ minutes: 15, opponentCompetedPhases: 0 }));
 
 /** Reckon the intervening weeks only when the outside deal comes due. */
 export function timeAway(p: OutsideWrestler, week: number, c: Constants, rng: RngStream): OutsideWrestler | 'retired' {
   const { character: ch, wrestler: w } = p;
-  let { grades, careerMatches, longevity } = w;
-  const charisma = traitValue(ch, 'charisma'), workEthic = traitValue(ch, 'workEthic');
+  let { careerMatches, longevity } = w;
+  const { grades, alignment } = w;
+  const workEthic = traitValue(ch, 'workEthic');
+  const align = alignmentDriver(traitValue(ch, 'charisma'), nights.length);
+  // The same schedule as fastForwardVeteran, with a longevity draw and possible
+  // retirement between weeks. Only Physicality changes its bounds while away.
+  let physicality = grades.physicality;
+  let persona = grades.persona.value, storytelling = grades.storytelling.value, active = grades[alignment].value;
+  const develop = (g: number, { floor, ceiling }: BoundedGrade,
+    drivers = devDrivers({ grade: g, opponents, workEthic, careerMatches })) =>
+    dynamicUpdate({ g, floor, ceiling, drivers, sigma: DEV_SIGMA }, c, rng);
   for (let t = p.since; t < week; t++) {
     const ageYears = ageAt(ch, t);
-    ({ grades, careerMatches } = fastForwardVeteran({ grades, alignment: w.alignment, charisma, workEthic,
-      entryAgeYears: ageYears, weeks: 1, careerMatches }, c, rng));
+    const aged = agePhysicalityWeek(physicality, ageYears, c);
+    physicality = { ...aged, value: develop(aged.value, aged) };
+    persona = develop(persona, grades.persona);
+    storytelling = develop(storytelling, grades.storytelling);
+    active = develop(active, grades[alignment], align);
+    careerMatches += nights.length;
     longevity = longevityWeek({ longevity, longevityStart: w.longevityStart, ageYears,
-      physicality: grades.physicality.value, matches: nights, nightsWorked: nights.length }, rng.normal(), c).next;
+      physicality: physicality.value, matches: nights, nightsWorked: nights.length }, rng.normal(), c).next;
     if (longevity < BAND_EDGES[1]!) return 'retired';
   }
+  const developed = week <= p.since ? grades : {
+    physicality, persona: { ...grades.persona, value: persona }, storytelling: { ...grades.storytelling, value: storytelling },
+    face: alignment === 'face' ? { ...grades.face, value: active } : grades.face,
+    heel: alignment === 'heel' ? { ...grades.heel, value: active } : grades.heel,
+  };
   const age = ageAt(ch, week);
   const lean = age < LIVING.YOUNG ? LIVING.LEAN_YOUNG : age >= LIVING.OLD ? LIVING.LEAN_OLD : 0;
   const starPower = Math.min(LIVING.TOP, Math.max(0, w.starPower + rng.normal() * LIVING.SWING + lean));
@@ -126,7 +147,7 @@ export function timeAway(p: OutsideWrestler, week: number, c: Constants, rng: Rn
   const worked = Array.from({ length: Math.min(4, week - p.since) }, () => nights.length);
   const recentNights = [...w.recentNights, ...worked].slice(-4);
   return { ...person, since: week, ...(starPower < w.starPower ? { fading: true } : {}),
-    wrestler: { ...kept, careerMatches, grades, longevity, starPower, recentNights,
+    wrestler: { ...kept, careerMatches, grades: developed, longevity, starPower, recentNights,
       ...(w.crowd ? { crowd: { ...w.crowd, recent: [] } } : {}) } };
 }
 

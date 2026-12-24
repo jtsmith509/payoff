@@ -225,3 +225,61 @@ JS
 ```
 
 </details>
+
+## Quicker weeks in Version 329
+
+**Both samples met 15% in the three prescribed passes.** Seeds 1–40 added **12.15%** (2.85 percentage points under) and 201–240 added **14.92%** (0.08 under). Q71 measured 15.88% and 17.88% on the starting build. The second sample has little room to spare.
+
+| Pass | 1–40, ms per week | Change | Extra opening | 201–240, ms per week | Change | Extra opening |
+|---|---:|---:|---:|---:|---:|---:|
+| 1 | 13.8463 → 17.4826 | +26.26% | 210.71 ms | 13.9940 → 16.0816 | +14.92% | 232.28 ms |
+| 2, reversed | 12.7963 → 14.0837 | +10.06% | 163.12 ms | 13.3793 → 14.3074 | +6.94% | 151.43 ms |
+| 3 | 7.6002 → 8.5235 | +12.15% | 97.51 ms | 7.0203 → 8.3313 | +18.68% | 118.49 ms |
+
+Each arrow compares the older market with the living market on the same build. I repeated the three timing passes printed above without changing the loop, using Node 22.23.5 on the shared arm64 Mac. Each pass gets a fresh process, warms on 77, alternates the two modes and interleaves the samples. Each cell gives the median across 40 careers of the mean tick time over 104 weeks. Take the middle of the three relative changes. The extra opening time is the difference between median openings. Its middle value was 163.12 and 151.43 ms, inside 400 ms.
+
+The weekly percentages spanned 16.20 and 11.74 points. This job’s other tests had finished, but the machine’s one-minute load average went from 338 to 82 during the three passes. Both markets took less than 30 ms in all six comparisons. The time in milliseconds across runs is a poor guide to the gain.
+
+### A second look on the quieter Mac
+
+Following Q71, I tried two more passes separately. The fourth passed twice and the fifth missed twice. The five-pass medians were still +12.15% and +14.92%. The fifth ran under much lighter load, so I then repeated the whole three-pass loop, beginning with pass 1 again. The one-minute load average fell from 13 to 4 during this last set.
+
+| Pass | 1–40, ms per week | Change | Extra opening | 201–240, ms per week | Change | Extra opening |
+|---|---:|---:|---:|---:|---:|---:|
+| 4, reversed, extra | 12.9183 → 14.3952 | +11.43% | 173.18 ms | 12.8739 → 14.7422 | +14.51% | 177.86 ms |
+| 5, extra | 2.9791 → 3.5649 | +19.66% | 49.37 ms | 2.8975 → 3.5268 | +21.72% | 49.55 ms |
+| Repeat 1 | 2.6653 → 3.0642 | +14.97% | 47.80 ms | 2.7011 → 3.0815 | +14.08% | 49.04 ms |
+| Repeat 2, reversed | 2.6637 → 2.9276 | +9.90% | 46.53 ms | 2.6308 → 2.9992 | +14.00% | 45.58 ms |
+| Repeat 3 | 2.6574 → 3.2353 | +21.75% | 46.04 ms | 2.7973 → 3.1298 | +11.89% | 46.11 ms |
+
+The repeat gave **+14.97% and +14.00%**, inside by 0.03 and 1.00 percentage points. The spans were 11.85 and 2.19 points. Across all eight passes each of the 160 seed and mode pairs kept its final hash. Both three-pass sets meet the rule, with one sample very close each time. Keep checking after changes to the weekly simulation.
+
+### Same careers after a save
+
+In separate trees at `ae9d78f0` and `fadb7b85` I started `opening(seed, living, c)` from the market harness on seeds 1–40 in each mode. Run `tick` with the pinned constants and default hooks for 104 weeks. Compare SHA-256 of `JSON.stringify(world)` every week, retaining field order. At week 52 also write `writeMarketSave` for seeds 1–10 in each mode. Pass it through JSON text, parse it and resume with `readMarketSave` in parallel with the original. Check `worldHash` against uninterrupted play after every step.
+
+All 8,320 regular weeks matched across builds. All 20 saved texts and 1,040 further weeks matched too, including every comparison with uninterrupted play. No rule, version or stored field changed.
+
+### What changed inside a week
+
+Two independent changes on `ae9d78f0`, with the same engine version and save format.
+
+- **Outside contracts (`32ade3fb`).** Share the five opponents and prepare the alignment driver once per absence. Carry the grades through the weeks. Age Physicality first, draw four grade changes and one longevity change, and check for retirement before going on. In six paired batches of 3,360 absences of 32 weeks (seed 4’s outside cast, repeated 60 times), the middle times were 275.1 and 184.5 ms. The 56 wrestlers at gaps of 0, 1, 52, 105 and 420 weeks gave the same 280 results and next draws.
+- **Scouting (`fadb7b85`).** Index the sorted records by key and by target. A match updates only its wrestlers’ records. Keep pair records separate, discard them if either side is forgotten and draw new errors in the ordinary book. Reuse the positions until a key comes or goes. A loaded world rebuilds them. In seed 4’s living career 41,988 of 55,748 entries stayed the same across weeks. The old book copied every one. The new book reused all 41,988.
+
+In a separate exercise I replayed additions, counts and removals derived from seed 4’s 104 snapshots, including the cost of taking the next snapshot. Each of six alternating pairs repeated that workload 14 times. Median thread time in microseconds per week fell from 129.8 to 59.3 with the older market and 289.5 to 127.4 with the living market. These isolate the parts that changed. The full-week trial above decides the limit.
+
+### What a player waits for on Delegate
+
+In a temporary build of `fadb7b85`, a click to the frame after the results appeared took **367.8 ms** (346.7–804.3). The shared Mac was much busier than in Q71. Compare the parts within this run. The difference from Q71’s 206 ms cannot measure the effect of the engine changes.
+
+| Work | Median ms | Where the time went |
+|---|---:|---|
+| Four engine calls | 78.6 | Two for this week’s decisions and two to prepare the next week |
+| Save | 48.7 | 15.0 packing the living world and 28.7 writing the autosave, including compression |
+| Draw | 138.9 | 38.4 building the page, 12.6 preparing the frame, 7.2 mounting it and 80.5 for the first layout read |
+| Other | 104.9 | 24.2 applying the week, 4.0 preparing the next decisions outside the engine, 8.9 before the first frame outside the click handler and 63.2 between the two frame callbacks |
+
+The obvious suspect was the header measurement in `renderScreen`. The height matters only when returning to a bout editor. I tried skipping it when no editor was open. The cost moved to giving the results heading focus, from 0.9 to 87.1 ms. The browser still needs to lay out the new page. The trial took 363.4 ms (350.0–720.2), quicker in four pairs and slower in four. I dropped it. The rest is spread across building the results, saving and waiting for paint. No single avoidable cost stood out.
+
+I used the [week-time procedure](WEEK-TIME-REPORT.md#how-to-repeat-it) in Chromium 153.0.8010.12, 1280 × 900, 4× slowdown, Promotion Mode, seed 2, default picks. Guide, motion and match show were off. After eight exploratory clicks I ran eight pairs in fresh contexts, alternating which version went first. Each had four calls to `tick`. I timed the nested calls in the table with the same start and end marks, and marked the header read, focus and both animation frame callbacks. Each row has its own median. The timers stayed in the temporary build.
