@@ -508,11 +508,16 @@ The designer answered 52 questions through a Codex interview chat while travelin
 - *A phone:* one column; the poster opens in place under its row. At 900 px and up, the list is the left column and the poster stays beside it (my call: the poster is inside its row in the page, laid beside the list with `display: contents`, so one tree serves both widths and a screen reader meets it after its row).
 
 
+**D240. The office gets a set of tunes** (the owner, 2026-12-24: "I want enough music so it's not noticeably repetitive."). Amends D239's one looping tune (BACKLOG 143).
+- Twelve original tunes of two to three minutes by one small 1952 band, each with its own speed, key and lead instrument. A minute of quiet follows each, so the first repeat comes after about 40 minutes. The order changes each round and no tune comes back in under about 25. The number and the quiet are the release owner's call from what the owner asked for.
+- The owner makes them from [the brief](MUSIC-BRIEF.md) and they go in one at a time. The first arrived with this decision. None goes into the repository until its license is on file.
+- [Q114](queue/Q114-the-office-music.md) builds the player now. Music stays off until there are six, and the owner then decides whether a new player hears it.
+
 **D239. Five short answers** (the owner, 2026-12-24: "Yes, go ahead with all five."). They clear five items off the short-term backlog.
 - *Star Power becomes Drawing Power* (BACKLOG 134). It sounded too much like a match's star rating. The short label is DP. The roster tier called Star keeps its name, and so does the code's.
 - *The opener gets 30% of the main event's production money* (144), in new Promotion Mode and Sandbox careers. The best pair steals the show from the opening spot 24% of the time instead of 19%, for about 1.8% of weekly profit. The storylines keep today's split.
 - *Wrestler pay stays as it is* (139). The share of the gate a player sets is shelved until rival promotions arrive. Under it, a player who keeps swapping for bigger names earns about $29,000 more over two years than the best steady share. Version 296 stays reserved and its branch is kept.
-- *Music starts with one slow office tune* (143) with its own switch, from [the brief](MUSIC-BRIEF.md). The owner picks the take.
+- *Music starts with one slow office tune* (143) with its own switch, from [the brief](MUSIC-BRIEF.md). The owner picks the take. (Amended by D240: a set of twelve.)
 - *The first town keepsake is a ticket stub* (111), from a show the player ran, starting with Millbrook.
 
 **D238. Wrestling action is drawn in ink; places stay painted** (the owner, 2026-12-22, after an outside art review of Version 267; BACKLOG 124). Amends D237.

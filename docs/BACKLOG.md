@@ -266,7 +266,7 @@ The owner's playtest: "it is clear that we need a lot of help writing. Our stori
 
 ### 130. A results page you can act on (raised 2026-12-23)
 
-**Status:** approved by the owner on 2026-12-24 and queued as [Q107](queue/Q107-why-it-went-that-way.md), which saves why each result happened, and [Q108](queue/Q108-the-paper-in-pictures.md), which builds the page. They approved the second sketch: [page 3 of A week in pictures](../design/week-in-pictures/week-in-pictures.html) ([still](../design/week-in-pictures/paper.webp)). See [the design](superpowers/specs/2026-12-24-week-in-pictures-design.md).
+**Status:** the reasons behind each result are built for Version 348 ([Q107](queue/Q107-why-it-went-that-way.md)) and joined to the next release. The page itself is [Q108](queue/Q108-the-paper-in-pictures.md), finished by Codex and in review. They approved the second sketch: [page 3 of A week in pictures](../design/week-in-pictures/week-in-pictures.html) ([still](../design/week-in-pictures/paper.webp)). See [the design](superpowers/specs/2026-12-24-week-in-pictures-design.md).
 
 The owner, on the page after a week is run: "This page, especially its layout, and especially its art placement, need review. It also needs to be more practical, about what worked, what didn't, and why, so its actionable." On 2026-12-24, on the Courier after week 1: "Same thing with this page. No graphics, no visuals, nothing to engage the player."
 
@@ -414,27 +414,27 @@ The belt had about 8 reigns in two years, close to a new champion every three mo
 
 ### 143. Music (raised 2026-12-23)
 
-**Status:** the owner chose one slow office tune with its own switch on 2026-12-24 (D239). [The brief](MUSIC-BRIEF.md) is written. **With the owner:** make a few tries and pick one. The switch gets its Build job when there’s a tune.
+**Status:** the owner wants "enough music so it's not noticeably repetitive" (2026-12-24, D240). [The brief](MUSIC-BRIEF.md) now plans twelve tunes by one small band, about 40 minutes before a repeat. The first arrived on 2026-12-24. The player is queued as [Q114](queue/Q114-the-office-music.md) (Version 354). **With the owner:** the other eleven, and the generator's license terms.
 
 **What the owner asked for:** "high quality but synthetic era appropriate music. I'm thinking just instrumentals, maybe slow jazz or big band, something that repeats simply so we're not having to make massive amounts of music."
 
 **What exists:** the show has a bell, a crowd and impacts, all recorded (89). One Sound switch covers them. The opening montage uses the same sounds. Nothing in the game is music.
 
 **Direction**
-- **Three or four loops, no more,** each 60 to 90 seconds with an ending that runs into its start:
-  - The office, for most of the week: slow and quiet, a brush kit, a bass and a piano or a muted trumpet.
-  - The road: the same tune, a little quicker.
+- **The office first:** twelve tunes for most of the week, slow and quiet, with a minute of silence after each. This replaces the single loop first planned.
+- **Later, one piece each:**
+  - The road: one of the office tunes, a little quicker.
   - Show night: a big band, before the bell and on the results.
   - The year's biggest night: its own opening, for item 93.
-- **One tune through all of them,** so a few tracks sound like one game.
+- **One small band through all of them,** so many tunes still sound like one game.
 - **Quiet during matches.** The crowd and the bell carry those.
 - **Its own switch and volume,** apart from Sound. It starts only after the player presses something, as browsers require. Whether it's on by default is the owner's call.
-- **Separate files, loaded when needed.** The page has almost no room left under its 3 MiB limit. A 90-second loop is about 1 MB. The offline single file plays without music.
+- **Separate files, loaded when needed.** The page has almost no room left under its 3 MiB limit. A tune is about 2 MB. The offline single file plays without music.
 - **How it gets made:** the owner runs a generator from a brief we write, then picks from a few tries. Ask for an original tune, never a named song, band or player. Keep the generator's license terms with the files, and check they allow a game that's sold.
 
 **The owner's reference** (2026-12-24): the opening music of [this video](https://youtu.be/Wn5ydAVyUz8), "a potential inspiration". Ask what to take from it (tempo, instruments or mood) before writing the brief. The brief still asks for an original tune.
 
-**Try first:** the office loop on its own, for an hour of play. If it wears thin, a second version of it matters more than a new place for music.
+**Try first:** six office tunes, for an hour of play.
 
 **Ties:** 89 (sound), 93 and 100 (the big nights), and the entrance music in the long-term list.
 
@@ -540,7 +540,7 @@ The owner, on the screen that sets a bout's winner, stipulation and finish: "Thi
 
 ### 159. A finished card worth looking at (raised 2026-12-24)
 
-**Status:** approved by the owner on 2026-12-24 and queued as [Q106](queue/Q106-the-finished-card.md), after Q105. The sketch is [page 2 of A week in pictures](../design/week-in-pictures/week-in-pictures.html) ([still](../design/week-in-pictures/finished-card.webp)). See [the design](superpowers/specs/2026-12-24-week-in-pictures-design.md).
+**Status:** built for Version 347 ([Q106](queue/Q106-the-finished-card.md)) and joined to the next release, waiting to ship. Home shows the main event drawn in the ring, what's at stake, the rest of the matches as photo pairs, each stop on the trip and the microphone spots. The sketch is [page 2 of A week in pictures](../design/week-in-pictures/week-in-pictures.html) ([still](../design/week-in-pictures/finished-card.webp)). See [the design](superpowers/specs/2026-12-24-week-in-pictures-design.md).
 
 The owner, on Home with the whole card set and not yet run: "This page also needs a UI/UX upgrade. We just selected a whole card, and we just show two photos and a bit of info. We need to get people excited about the card, about the circuit, about the matchups, about the impact the matches will have on the feuds and the wrestlers, etc."
 
