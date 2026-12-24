@@ -29127,10 +29127,15 @@ async function webkitOffice(browser) {
       const reserved = read(), n = document.createElement('span');
       n.id = 'ms-note'; n.className = 'ms-note'; n.textContent = 'They had a hard act to follow and finished early.';
       d.querySelector('#ms-result').append(n);
-      return { before, reserved, said: read() };
+      const said = read();
+      // Allow for wider type on other platforms. Exercise a wrapped heading and result on every machine.
+      d.querySelector('.ms-slip-promo').textContent = 'Port Quinlan Championship Wrestling';
+      d.querySelector('#ms-result').prepend('By two falls to one, ');
+      return { before, reserved, said, longer: read() };
     });
     await ctx.close();
-    check(box.said.bottom <= 390 && box.said.reachable && box.said.note <= box.said.buttons && box.reserved.slip === box.before.slip && box.said.picture === box.before.picture && !errors.length,
+    check([box.said, box.longer].every(b => b.bottom <= 390 && b.reachable && b.note <= b.buttons && b.picture === box.before.picture)
+      && box.reserved.slip === box.before.slip && !errors.length,
       `On a sideways phone the booker's line stays clear of the buttons beside a falls slip (${JSON.stringify({ box, errors })})`);
   }
   // 773. A match booked past the pair's stamina (I411): the results say they tired only when it ran past it. One the night
