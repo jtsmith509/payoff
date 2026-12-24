@@ -25160,9 +25160,8 @@ async function webkitOffice(browser) {
       if (guide) await r.click('#confirm-replace');
       await r.waitForSelector('#call #step-winner', { timeout: 60000 });
       const ids = await page.$$eval('#call [data-introduce]', rows => rows.map(x => x.dataset.introduce));
-      const actual = await page.$$eval('#call .demo-pair [data-wrestler]', rows => rows.map(x => x.dataset.wrestler));
       const picks = await page.$$eval('#step-winner [data-wrestler]', rows => rows.map(x => x.dataset.wrestler));
-      if (ids.length === 2 && ids.join() === actual.join() && ids.join() === picks.join() && !!await r.$('#guide-coach') === guide) meetings.push(ids.join());
+      if (ids.length === 2 && ids.join() === picks.join() && !!await r.$('#guide-coach') === guide) meetings.push(ids.join());
       await page.click('#to-menu');
     }
     check(meetings.length === 2 && meetings[0] === meetings[1], 'The same suggested main event gets fresh introductions in a new demo career with or without the guide');
@@ -25191,7 +25190,7 @@ async function webkitOffice(browser) {
     await page.raw.click('#play-demo');
     await page.raw.waitForSelector('#mast-week', { state: 'attached', timeout: 60000 });
     const opening = await page.evaluate(() => ({
-      faces: document.querySelectorAll('#call .demo-pair .name[data-wrestler]').length,
+      faces: [...document.querySelectorAll('#call #step-winner .fo-side')].filter(s => s.querySelector('.name[data-wrestler]') && s.querySelector('img, svg')).length,
       intro: document.querySelector('#demo-intro')?.textContent,
       prior: document.querySelector('#call-history')?.textContent,
       clear: !document.querySelector('#price, #guide-coach, #step-winner [aria-pressed=true], #step-finish [aria-pressed=true]'),
