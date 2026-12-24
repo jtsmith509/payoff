@@ -507,7 +507,7 @@ People assume an AI-made game was made in a weekend and left. Payoff has had mor
 
 ### 168. Five places where two pages disagree (raised 2026-12-24, from Q109 and the Version 331 playtest)
 
-**Status:** being built here as Version 355, from [Q115's brief](queue/Q115-one-answer.md), while the Codex queue is paused.
+**Status:** **built for Version 355** on `build/one-answer-355`, from [Q115's brief](queue/Q115-one-answer.md); it ships after Version 371, with the owner's go-ahead.
 
 [Q109](queue/reports/Q109.md) compared 6,663 pairs of readings of the same fact on Version 331 and found four disagreements. [The playtest of the same version](queue/reports/play-331.md) met one of them in another career and added another. A fifth turned up on 2026-12-24 while joining the new paper.
 
@@ -521,7 +521,7 @@ Two more from the playtest are already fixed on the next release: what happened 
 
 ### 169. Five smaller things from the test of the next release (raised 2026-12-24, from Q116)
 
-**Status:** queued as [Q118](queue/Q118-reasons-you-can-act-on.md) (Version 358).
+**Status:** being built here as Version 358, from [Q118's brief](queue/Q118-reasons-you-can-act-on.md), while the Codex queue is paused.
 
 [Q116](queue/reports/Q116.md) played the next release for three 12-week careers. It found seven problems. The two serious ones are fixed in Version 357: taking over the card wiped the main event just chosen, and the paper could picture the wrong match under a new champion's headline. The rest:
 
