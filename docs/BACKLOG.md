@@ -661,7 +661,7 @@ The owner, on the Matchups list in week 5: "The "met last week" banner does not 
 
 ### 175. How Payoff was made (raised 2026-12-24)
 
-**Status:** the owner asked for it (D247). It needs a design with the owner before anything is built.
+**Status:** the owner asked for it (D247, and the goal behind it, D248). It needs a design with the owner before anything is built.
 
 A part of the website that tells how the game was made and says outright where AI was used: the code, the pictures, the music, the announcer's voice, the crowd and the writing. The owner's aim: "people who still dislike AI-coded games as an inherent matter will still dislike it, but people who dislike AI-coded games for specific reasons will have no basis on which to object to Payoff." So every specific complaint gets a fix, or a plain answer about where the game falls short.
 
