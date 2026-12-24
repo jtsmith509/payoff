@@ -2038,6 +2038,7 @@ body:has(.settings) { background: #142337; }
 .settings-pane a { color: var(--accent-text); }
 .settings-pane .title-foot, .settings-pane #credits { display: grid; gap: 10px; font-size: 14px; color: var(--ink-2); }
 .set-head { margin: 0; font-family: var(--display); font-weight: 800; text-transform: uppercase; letter-spacing: .06em; font-size: 14px; color: var(--muted); }
+#show-length { min-height: 44px; width: auto; max-width: 100%; }
 .set-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .set-text { display: grid; gap: 2px; min-width: 0; }
 .set-name { font-weight: 650; font-size: 16px; }
@@ -2880,13 +2881,25 @@ button:disabled .kbd-hint { opacity: .5; }
 .match-show[data-notes] { --ms-note: 20px; } /* the row below, taken off the picture's height where it stands above the words */
 .match-show[data-notes] .ms-result { min-height: 3.9em; }
 .match-show .ms-bar { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 12px; }
-.match-show .ms-bar button { min-height: 44px; min-width: 44px; padding-inline: 16px; }
-.match-show #ms-sound { color: var(--ms-ink); background: none; border-color: transparent; box-shadow: none; text-decoration: underline; text-underline-offset: 3px; } /* a link on the dark: not the pressed-toggle fill, which put pale ink on cream */
+.match-show .ms-bar button { min-height: 44px; min-width: 44px; padding-inline: 10px; }
+.match-show #ms-pause { min-width: 72px; }
+@media (max-width: 840px), (max-height: 520px) {
+  .match-show .ms-bar { display: grid; grid-template-columns: 1.2fr 1fr 1.2fr .7fr; gap: 5px; width: min(100%, 440px); }
+  .match-show .ms-bar button { padding: 3px; font-size: 13px; line-height: 1.15; white-space: normal; }
+  .match-show #ms-skip { grid-column: span 2; }
+  .match-show #ms-pause { min-width: 44px; }
+  .match-show[open] { gap: 6px; overflow-y: auto; align-content: safe center; }
+  .match-show .ms-canvas { width: min(100%, 720px, calc((100dvh - 282px - var(--ms-note, 0px)) * 5 / 3)); }
+}
+#watch-again { align-self: center; justify-self: center; min-height: 44px; }
+.match-show #ms-speed { padding: 3px; }
+.match-show #ms-speed[data-speed="2"]::after { content: "Silent"; display: block; font-size: 11px; }
+.match-show #ms-sound { text-align: center; color: var(--ms-ink); background: none; border-color: transparent; box-shadow: none; text-decoration: underline; text-underline-offset: 3px; } /* a link on the dark: not the pressed-toggle fill, which put pale ink on cream */
 .match-show #ms-sound:hover { color: #fff; }
 @media (orientation: landscape) and (max-height: 520px) {
-  .match-show[open] { grid-template-columns: minmax(0, 1fr) minmax(190px, 34%); grid-template-rows: 1fr auto auto auto auto 1fr; grid-template-areas: "pic ." "pic night" "pic bout" "pic result" "pic bar" "pic ."; column-gap: 16px; row-gap: 8px; align-content: stretch; }
+  .match-show[open] { grid-template-columns: minmax(0, 1fr) minmax(268px, 36%); grid-template-rows: 1fr auto auto auto auto 1fr; grid-template-areas: "pic ." "pic night" "pic bout" "pic result" "pic bar" "pic ."; column-gap: 16px; row-gap: 8px; align-content: stretch; }
   .match-show .ms-canvas { grid-area: pic; align-self: center; width: min(100%, calc((100dvh - 24px) * 5 / 3)); }
-  .match-show .ms-night { grid-area: night; } .match-show .ms-bout { grid-area: bout; font-size: 17px; } .match-show .ms-result { grid-area: result; font-size: 14px; } .match-show .ms-bar { grid-area: bar; }
+  .match-show .ms-night { grid-area: night; letter-spacing: .1em; } .match-show .ms-bout { grid-area: bout; font-size: 17px; } .match-show .ms-result { grid-area: result; font-size: 14px; } .match-show .ms-bar { grid-area: bar; }
 }
 /* The falls slip (the Regulars, spec §4): the owner's fall-slip design as game paper (cream stock, navy rules, the red label
    and edition, the names in Georgia, a pencil-grey check). It sits in the top right corner when the screen has room beside
@@ -2922,14 +2935,16 @@ button:disabled .kbd-hint { opacity: .5; }
 @media (orientation: landscape) and (max-height: 520px) {
   .match-show[open]:has(.ms-slip) { grid-template-rows: 1fr auto auto max-content auto auto 1fr; grid-template-areas: "pic ." "pic night" "pic bout" "pic result" "pic bar" "pic slip" "pic ."; }
   .match-show[data-notes]:has(.ms-slip) .ms-result { min-height: 2.6em; } /* no room to keep the booker's row under a slip: the line takes it when it comes */
-  /* Keep the controls in one row beside the picture. Extra lines on smaller phones can scroll. */
-  .match-show[open]:has(.ms-slip) { row-gap: 3px; overflow-y: auto; }
+  /* Two rows of controls leave less leading on the slip. Keep both lines of a long heading. */
+  .match-show[open]:has(.ms-slip) { padding-block: 4px; row-gap: 2px; overflow-y: auto; }
   .match-show:has(.ms-slip) .ms-night { letter-spacing: .08em; font-size: 11px; }
   .match-show:has(.ms-slip) .ms-bar { gap: 4px; }
-  .match-show:has(.ms-slip) .ms-bar button { padding-inline: 5px; font-size: 13px; }
+  .match-show:has(.ms-slip) .ms-bar button { padding-inline: 3px; font-size: 13px; }
   .match-show:has(.ms-slip) .ms-result { line-height: 1.25; }
-  .match-show .ms-slip { grid-area: slip; width: 100%; padding: 4px 8px; }
-  .match-show .ms-slip-table th, .match-show .ms-slip-table td { height: 16px; padding: 1px 3px; }
+  .match-show .ms-slip { grid-area: slip; width: 100%; padding: 4px 8px; line-height: 1.15; }
+  .match-show .ms-slip-head { padding-bottom: 2px; }
+  .match-show .ms-slip-label, .match-show .ms-slip-standing { margin-top: 2px; }
+  .match-show .ms-slip-table th, .match-show .ms-slip-table td { height: 16px; padding: 0 3px; }
   .match-show:has(.ms-slip) .ms-canvas { width: min(100%, calc((100dvh - 24px) * 5 / 3)); }
 }
 .match-show .ms-live, .match-show .ms-slip-live { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

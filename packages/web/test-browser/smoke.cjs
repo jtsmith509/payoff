@@ -720,10 +720,11 @@ async function fresh(browser, init, opts = {}) {
  * its ring moment. `motionOff` switches Motion off on the title page first; `ordinary` runs week 1 instead.
  * Resolves with the page after Run's click, so the show (or the Show File) is on its way.
  */
-async function toShowRun(browser, { motionOff = false, muted = false, ordinary = false, viewport = null, beforeFinish = null } = {}) {
-  const x = await fresh(browser, undefined, { show: true });
+async function toShowRun(browser, { motionOff = false, muted = false, ordinary = false, viewport = null, beforeFinish = null, length = null, touch = false } = {}) {
+  const x = await fresh(browser, undefined, { show: true, touch });
   const { page } = x;
   if (viewport) await page.setViewportSize(viewport);
+  if (length) { await titleInfo(page); await page.selectOption('#show-length', length); await settingsBack(page); }
   if (muted) { await titleInfo(page); await page.click('#sound-toggle'); await settingsBack(page); }
   if (motionOff) { await titleInfo(page); await page.click('#motion-toggle'); await settingsBack(page); }
   await page.click('#new-game');
@@ -29154,10 +29155,15 @@ async function webkitOffice(browser) {
       const reserved = read(), n = document.createElement('span');
       n.id = 'ms-note'; n.className = 'ms-note'; n.textContent = 'They had a hard act to follow and finished early.';
       d.querySelector('#ms-result').append(n);
-      return { before, reserved, said: read() };
+      const said = read();
+      // Allow for wider type on other platforms. Exercise a wrapped heading and result on every machine.
+      d.querySelector('.ms-slip-promo').textContent = 'Port Quinlan Championship Wrestling';
+      d.querySelector('#ms-result').prepend('By two falls to one, ');
+      return { before, reserved, said, longer: read() };
     });
     await ctx.close();
-    check(box.said.bottom <= 390 && box.said.reachable && box.said.note <= box.said.buttons && box.reserved.slip === box.before.slip && box.said.picture === box.before.picture && !errors.length,
+    check([box.said, box.longer].every(b => b.bottom <= 390 && b.reachable && b.note <= b.buttons && b.picture === box.before.picture)
+      && box.reserved.slip === box.before.slip && !errors.length,
       `On a sideways phone the booker's line stays clear of the buttons beside a falls slip (${JSON.stringify({ box, errors })})`);
   }
   // 773. A match booked past the pair's stamina (I411): the results say they tired only when it ran past it. One the night
@@ -34155,6 +34161,94 @@ async function webkitOffice(browser) {
       && two[1].line.includes('1,234 paid') && two[1].line.includes(second.matches.at(-1).winner ?? 'Main event')
       && fit && linked && !errors.length,
       `Millbrook keeps the first stub and best house in the same seat, with a way back to the week (${JSON.stringify({ empty, lazy, one, two, fit, linked, errors })})`);
+  }
+
+  // 1360. Transport, keyboard focus and Watch again on the settled Saturday (I466).
+  {
+    const { ctx, page, errors } = await toShowRun(browser);
+    await showUp(page);
+    const p = page.raw;
+    await page.raw.waitForSelector('#ms-canvas[data-frame]');
+    await page.keyboard.press('Space');
+    const paused = await page.evaluate(() => [document.activeElement.id, document.querySelector('#ms-pause').textContent]);
+    await p.click('#ms-main');
+    const main = await page.textContent('#ms-bout');
+    await page.keyboard.press('ArrowLeft');
+    const prev = await page.textContent('#ms-bout');
+    await page.keyboard.press('ArrowRight');
+    const result = await page.textContent('#ms-result');
+    await p.click('#ms-speed');
+    await page.keyboard.press('Space');
+    await p.click('#ms-skip');
+    const top = await resultsTop(page);
+    // Compare the actual stored string, including packing and metadata.
+    const bytes = () => page.evaluate(() => localStorage.getItem(localStorage.getItem('payoff-last') || ['payoff', 'road-to-december'].join('-')));
+    const before = await bytes();
+    await p.click('#watch-again');
+    await showUp(page);
+    const fast = await page.textContent('#ms-speed');
+    await page.keyboard.press('Space');
+    await p.click('#ms-main');
+    await p.click('#ms-prev');
+    await p.click('#ms-next');
+    const repeated = await page.textContent('#ms-result');
+    await page.keyboard.press('Escape');
+    const focused = await page.evaluate(() => document.activeElement.id);
+    const same = !!before && before === await bytes();
+    await ctx.close();
+    check(paused.join() === 'ms-next,Play' && /Main event/.test(main) && prev !== main && result && topOk(top) && fast === '2×'
+      && result === repeated && focused === 'watch-again' && same && !errors.length,
+      `Space holds focus, the arrows step, Watch again keeps speed, the decision and every saved byte (${JSON.stringify({ paused, main, prev, result, top, fast, repeated, focused, same, errors })})`);
+  }
+  // 1361. A shorter show on a touch screen, with the controls clear of the picture and the decision.
+  {
+    const { ctx, page, errors } = await toShowRun(browser, { length: 'main', touch: true });
+    await showUp(page);
+    await page.raw.waitForSelector('#ms-canvas[data-frame]');
+    await page.locator('#ms-pause').tap();
+    const opening = await page.textContent('#ms-bout');
+    for (const id of ['prev', 'main', 'speed', 'sound', 'next']) await page.locator('#ms-' + id).tap();
+    const decision = await page.textContent('#ms-result');
+    const boxes = [];
+    for (const [width, height] of [[320, 568], [390, 844], [430, 932], [568, 320], [844, 390], [1280, 720]]) {
+      await page.setViewportSize({ width, height });
+      boxes.push(await page.evaluate(() => {
+        const d = document.querySelector('#match-show'), box = s => d.querySelector(s).getBoundingClientRect();
+        const bar = box('.ms-bar'), pic = box('#ms-canvas'), line = box('#ms-result');
+        const clear = b => b.bottom <= bar.top + 1 || b.right <= bar.left + 1;
+        const fits = [...d.querySelectorAll('.ms-bar button')].every(button => {
+          const b = button.getBoundingClientRect();
+          return b.height >= 44 && b.width >= 44 && b.left >= 0 && b.right <= window.innerWidth && b.top >= 0 && b.bottom <= window.innerHeight;
+        });
+        return { width: window.innerWidth, fits, clear: clear(pic) && clear(line), scroll: d.scrollHeight > d.clientHeight || d.scrollWidth > d.clientWidth };
+      }));
+    }
+    await page.locator('#ms-skip').tap();
+    await resultsTop(page);
+    await page.locator('#watch-again').tap();
+    await showUp(page);
+    await page.raw.waitForSelector('#ms-canvas[data-frame]');
+    await page.locator('#ms-pause').tap();
+    const paused = await page.textContent('#ms-pause');
+    await page.focus('#ms-pause');
+    await page.keyboard.press('Enter');
+    const playing = await page.textContent('#ms-pause');
+    await page.raw.waitForSelector('#match-show', { state: 'detached', timeout: 45000 });
+    const back = await page.evaluate(() => document.activeElement.id);
+    await page.reload();
+    await titleInfo(page);
+    const saved = await page.inputValue('#show-length');
+    await ctx.close();
+    check(/Main event/.test(opening) && decision && paused === 'Play' && playing === 'Pause' && back === 'watch-again' && saved === 'main' && boxes.every(b => b.fits && b.clear && !b.scroll) && !errors.length,
+      `Main event only persists, taps work and the controls fit (${JSON.stringify({ opening, decision, paused, playing, back, saved, boxes, errors })})`);
+  }
+  // 1362. Results only goes straight to the paper, without a show or an unplayed replay.
+  {
+    const { ctx, page, errors } = await toShowRun(browser, { length: 'results' });
+    const top = await resultsTop(page);
+    const extra = await page.evaluate(() => !!document.querySelector('#match-show, #watch-again, #file-dialog'));
+    await ctx.close();
+    check(topOk(top) && !extra && !errors.length, `Results only opens the paper directly (${JSON.stringify({ top, extra, errors })})`);
   }
   await browser.close();
   server.close();

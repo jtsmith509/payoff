@@ -79,7 +79,7 @@ import { readingSettings } from './reading';
 import { SOUND_SETTING_TEXT, firstForWeek, makeMixer, playDesk, sound, soundBase, type Mixer } from './show-sound';
 import { introBase, introDue, readIntroIndex } from './intro';
 import { mountIntro } from './intro-view';
-import { guardedPlay, guardedShow, showDue } from './show-after';
+import { guardedPlay, guardedShow, mainCard, showDue } from './show-after';
 import { poseFiles } from './ringside-poses';
 import { drawPainting } from './finish-draw';
 import { anyFailed, finishBase, loadFinishImages, readyFinishImages, loadDrawing, loadedImages, loadImages, prefetch, retryFailed } from './finish-load';
@@ -912,6 +912,29 @@ let showFileFirst = false;
  * is the browser suite's switch, never shown in the game.
  */
 let showPlaying: number | null = null;
+let replayShow: { report: WeekReport; player: PlayOpts } | null = null;
+const doubleTime = browserSwitch('payoff-double-time', () => false);
+const showSpeed = () => doubleTime.on() ? 2 : 1;
+const lengths = { full: 'Full show', main: 'Main event only', results: 'Results only' };
+let temporaryLength: string | null = null;
+function showLength(): string {
+  if (temporaryLength) return temporaryLength;
+  try {
+    const value = localStorage.getItem('payoff-show-length');
+    return value === 'main' || value === 'results' ? value : 'full';
+  } catch { return 'full'; }
+}
+function lengthRow(): HTMLElement {
+  const choice = showLength();
+  return h('label', { class: 'set-row reading' }, h('span', { class: 'set-name' }, 'Big nights'),
+    h('select', { id: 'show-length', onchange: (e: Event) => {
+      const value = (e.target as HTMLSelectElement).value;
+      try { localStorage.setItem('payoff-show-length', value); temporaryLength = null; }
+      catch { temporaryLength = value; }
+      focusAfter = 'show-length';
+      render();
+    } }, Object.entries(lengths).map(([value, label]) => h('option', { value, selected: choice === value }, label))));
+}
 const matchShowOff = (): boolean => { try { return localStorage.getItem('payoff-match-show') === 'off'; } catch { return false; } };
 const SHOW_AUTO_KEY = 'payoff-show-file-auto';
 const showAutoOff = (): boolean => { try { return localStorage.getItem(SHOW_AUTO_KEY) === 'off'; } catch { return false; } };
@@ -2370,6 +2393,7 @@ function resetViews(): void {
   closeBrowse = false;
   // A paper reopened in one run doesn't open in the next (Codex R12).
   resultsOpen = false;
+  replayShow = null;
   decemberAsked = null;
   lastOwnerView = null;
   missedSigning = null;
@@ -3399,9 +3423,11 @@ function commitWeek(result: TickResult, office?: OfficeDecision): void {
   resultsOpen = false;
   const ran = game.reports.at(-1)!;
   // A big night plays out first (the match show), over its results; the Show File and the reveals wait for it to end.
-  const show = showDue({ resultsDue: game.resultsDue, week: ran.week, bigNight: bigNightOf(ran) !== null, motion: motionOn(), testOff: matchShowOff() }) ? guardedShow(() => matchShowOf(ran)) : null;
+  const resultsOnly = showLength() === 'results';
+  const show = !resultsOnly && showDue({ resultsDue: game.resultsDue, week: ran.week, bigNight: bigNightOf(ran) !== null, motion: motionOn(), testOff: matchShowOff() }) ? guardedShow(() => matchShowOf(ran)) : null;
+  replayShow = show ? { report: ran, player: show } : null;
   if (show) showPlaying = ran.week;
-  else if (game.resultsDue === ran.week && ran.nights.some((n) => n.kind !== 'loop') && !showAutoOff() && billOfWeek(ran.week)) {
+  else if (!resultsOnly && game.resultsDue === ran.week && ran.nights.some((n) => n.kind !== 'loop') && !showAutoOff() && billOfWeek(ran.week)) {
     // The 0.66.0 playtest (proposal A): closing lands on the results' heading, so the finish picture below it is in view, not centred on the link under it. The player's own open (openShow) still returns to its link.
     dialogFor = { kind: 'show', week: ran.week, back: 'results-title' };
     showSheet = 'poster';
@@ -3854,11 +3880,12 @@ function settingsScreen(): HTMLElement[] {
       showAudio?.mixer.mute(!on);
     }),
     sw('motion-toggle', 'Motion', motionOn(), motionOn() ? 'Scenes play once, then hold still.' : 'Scenes are drawn still.', () => setMotion(!motionOn())),
+    lengthRow(),
     ...reading.rows(id => { focusAfter = id; render(); }),
     sw('tips-toggle', 'Later tips', !!tipsOn, 'Show short explanations after the first week. Dismissed tips stay in the lesson book.', () => setTips(!tipsOn)),
     detailsBox('guide-library', 'Lesson book', [...Object.values(basics), ...Object.values(situations)].map(([title, text]) =>
       h('div', {}, h('h4', {}, title), h('p', {}, text)))),
-    h('p', { class: 'note', role: 'status' }, temporaryTips || reading.temporary() || sound.temporary() || motion.temporary() ? 'Changes last until you reload.' : 'Saved in this browser.')]
+    h('p', { class: 'note', role: 'status' }, temporaryTips || temporaryLength || doubleTime.temporary() || reading.temporary() || sound.temporary() || motion.temporary() ? 'Changes last until you reload.' : 'Saved in this browser.')]
     : settingsTab === 'about' ? [h('div', { class: 'title-foot', id: 'title-foot' },
       h('p', { class: 'num', id: 'build-stamp' }, `Build ${BUILD_STAMP}`),
       h('p', { id: 'privacy-note' }, betaMe
@@ -7515,6 +7542,7 @@ function matchShowOf(r: WeekReport): PlayOpts | null {
     thin: state === 'light',
     hits: Object.fromEntries(Object.entries(flashes.frames).map(([k, f]) => [k, f.hit])) as Partial<Record<FlashId, number>>,
   }, sounds, showResultLine, nightLine);
+  if (showLength() === 'main') plan.bouts = plan.bouts.filter(mainCard(big, r.titleChanges));
   if (!plan.bouts.length) return null;
   const frameAt = (bout: number, frame: number): FlashPlan => {
     const bt = plan.bouts[bout], f = bt?.frames[frame];
@@ -7587,6 +7615,7 @@ function matchShowOf(r: WeekReport): PlayOpts | null {
       load(files);
       return null;
     },
+    speed: showSpeed(), onSpeed: speed => doubleTime.set(speed === 2),
     mixer: showMixer(), bed: `house-${state}`, soundOn: sound.on(), onSound: sound.set,
     name: (id) => nameOf(id),
     // The falls slip's heading: the promotion, then the night's weekday and year in the calendar's words.
@@ -15856,6 +15885,7 @@ function continueFromResults(): void {
   if (game.resultsDue && game.guide?.step === 'result') { delete game.guide; setFlag(GUIDE_KEY); }
   delete game.resultsDue;
   resultsOpen = false;
+  replayShow = null;
   // The week ahead opens on the Office, or, with nothing owed there, on the call of its main event (BACKLOG 78).
   const wk = weekLabel(game.world.week + 1).replace(/^Year \d+ · /, '');
   const calling = game.officeAuto === game.world.week + 1 && (builds.big?.call || builds.loop?.call);
@@ -15867,6 +15897,15 @@ function continueFromResults(): void {
   window.scrollTo({ top: 0 });
 }
 /** The week's results screen (D140): the front page, then the office's review, the night-by-night report and the money. */
+// Reuse the original night, including the chosen frames. No second Run or results handover.
+function watchAgain(r: WeekReport): HTMLElement | null {
+  if (replayShow?.report !== r || !motionOn()) return null;
+  const { player } = replayShow;
+  const back = () => button.focus();
+  const button = h('button', { id: 'watch-again', onclick: () => guardedPlay(() =>
+    playShow(document.body, { ...player, speed: showSpeed(), soundOn: sound.on(), onEnd: back }), back) }, 'Watch again');
+  return button;
+}
 function resultsScreen(r: WeekReport): HTMLElement {
   const memos = mailOf(r).filter((it) => it.channel !== 'sports_page').length;
   // One way on (D146): the week button (hub T4); the bar says where it leads, with the Books and the Inbox; the paper keeps its own look.
@@ -15875,6 +15914,7 @@ function resultsScreen(r: WeekReport): HTMLElement {
     marqueeChange(r),
     nightScene(r),
     ringScene(r),
+    watchAgain(r),
     titleWall(r),
     frontPage(r),
     game?.guide?.step === 'result' ? resultCoach() : r.week > game!.scenario.startWeek ? tipsFor(r).map(key => laterTip(key)) : null,
