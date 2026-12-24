@@ -12152,7 +12152,9 @@ async function webkitOffice(browser) {
     const tab = await page.evaluate(() => ({ old: ['#planner-quick', '#book-feud', '#plan-strip', '#running-feuds', '.heat-strip'].filter((s) => document.querySelector(s)), table: !!document.querySelector('#feuds-board-body'), start: !!document.querySelector('#feud-start') }));
     await page.click('#feud-start');
     await page.waitForSelector('#feud-start-table');
-    const pick = await page.$eval('#feud-start-table button[id^="feud-start-pick-"]', (x) => x.id);
+    // I465: the first pair can include the visiting giant, whose three dates cannot cover a new storyline.
+    const visitor = (await saved(page)).scenario.attraction;
+    const pick = await page.$$eval('#feud-start-table button[id^="feud-start-pick-"]', (xs, id) => xs.find(x => !x.id.includes(id)).id, visitor);
     const [a, b] = pick.replace('feud-start-pick-', '').split('-');
     await page.click('#' + pick);
     const form = await page.evaluate(() => ({ routes: document.querySelectorAll('#feud-start-form .route-buttons button').length, end: !!document.querySelector('#feud-start-form select[id^="feud-end-"]'), focus: document.activeElement?.id ?? '' }));
