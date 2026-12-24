@@ -150,12 +150,19 @@ export interface ScenarioState {
 export const ROAD_OPENINGS: readonly number[] = [1, 2, 3];
 export const ROAD_OPENING = 3;
 
+/** Harness only. Apply a starting-world comparison before the authored lead-in and at the close of week one. */
+type OpeningStudy = { readonly studyOpening?: (world: World) => World };
+
+function studied(world: World, opts: OpeningStudy): World {
+  return world.week <= 1 && opts.studyOpening ? opts.studyOpening(world) : world;
+}
+
 /** Generates the territory and plays it on the AI until the player's first week (40) is next. */
-export function startRoadToDecember(identity: RunIdentity, c: Constants, opts: { economy?: Economy; opening?: number; style?: StyleChoice; premises?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean | SettledTune; moves?: boolean; halls?: boolean | HallRate; admission?: boolean; finishes?: boolean; feuds?: boolean; promos?: boolean; promoEnds?: boolean } = {}): { world: World; scenario: ScenarioState } {
+export function startRoadToDecember(identity: RunIdentity, c: Constants, opts: OpeningStudy & { economy?: Economy; opening?: number; style?: StyleChoice; premises?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean | SettledTune; moves?: boolean; halls?: boolean | HallRate; admission?: boolean; finishes?: boolean; feuds?: boolean; promos?: boolean; promoEnds?: boolean } = {}): { world: World; scenario: ScenarioState } {
   const opening = opts.opening ?? ROAD_OPENING;
   if (!ROAD_OPENINGS.includes(opening)) throw new Error(`startRoadToDecember: this engine has no opening ${opening}`);
-  let world = generateWorld(identity, c, opts.economy ? { economy: opts.economy } : {});
-  while (world.week < ROAD_TO_DECEMBER.startWeek - 1 && world.status === 'running') world = tick(world, { constants: c, hooks: DEFAULT_HOOKS }).world;
+  let world = studied(generateWorld(identity, c, opts.economy ? { economy: opts.economy } : {}), opts);
+  while (world.week < ROAD_TO_DECEMBER.startWeek - 1 && world.status === 'running') world = studied(tick(world, { constants: c, hooks: DEFAULT_HOOKS }).world, opts);
   if (world.status !== 'running' || !world.promotion) throw new Error(`startRoadToDecember: seed ${identity.seed} folded before week ${ROAD_TO_DECEMBER.startWeek}`);
   // The specialist first, so the office's deals price him as the proven name he is.
   const authored = opening >= 2 ? authorRoadSpecialist(world) : null;
@@ -389,9 +396,9 @@ export const FIRST_CHAMPION = {
 } as const;
 
 /** Generates the territory and plays it on the AI until the player's first week (14) is next. No belt: the AI never makes one. */
-export function startFirstChampion(identity: RunIdentity, c: Constants, opts: { economy?: Economy; style?: StyleChoice; premises?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean | SettledTune; moves?: boolean; halls?: boolean | HallRate; admission?: boolean; finishes?: boolean; feuds?: boolean; promos?: boolean; promoEnds?: boolean } = {}): { world: World; scenario: ScenarioState } {
-  let world = generateWorld(identity, c, opts.economy ? { economy: opts.economy } : {});
-  while (world.week < FIRST_CHAMPION.startWeek - 1 && world.status === 'running') world = tick(world, { constants: c, hooks: DEFAULT_HOOKS }).world;
+export function startFirstChampion(identity: RunIdentity, c: Constants, opts: OpeningStudy & { economy?: Economy; style?: StyleChoice; premises?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean | SettledTune; moves?: boolean; halls?: boolean | HallRate; admission?: boolean; finishes?: boolean; feuds?: boolean; promos?: boolean; promoEnds?: boolean } = {}): { world: World; scenario: ScenarioState } {
+  let world = studied(generateWorld(identity, c, opts.economy ? { economy: opts.economy } : {}), opts);
+  while (world.week < FIRST_CHAMPION.startWeek - 1 && world.status === 'running') world = studied(tick(world, { constants: c, hooks: DEFAULT_HOOKS }).world, opts);
   if (world.status !== 'running' || !world.promotion) throw new Error(`startFirstChampion: seed ${identity.seed} folded before week ${FIRST_CHAMPION.startWeek}`);
   if (world.promotion.title) throw new Error('startFirstChampion: the territory already has a championship');
   if (world.economy) world = squareDeals(world, FIRST_CHAMPION.endWeek);
@@ -481,8 +488,8 @@ export function authorCrossover(world: World): { world: World; draw: string; bre
   return { world: Object.freeze({ ...world, wrestlers: Object.freeze(wrestlers) }), draw, breakout };
 }
 
-export function startChannelSix(identity: RunIdentity, c: Constants, opts: { economy?: Economy; style?: StyleChoice; premises?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean | SettledTune; moves?: boolean; halls?: boolean | HallRate; admission?: boolean; presence?: boolean; finishes?: boolean; feuds?: boolean; promos?: boolean; promoEnds?: boolean; tvRules?: World['tvRules'] } = {}): { world: World; scenario: ScenarioState } {
-  let world = generateWorld(identity, c, opts.economy ? { economy: opts.economy } : {});
+export function startChannelSix(identity: RunIdentity, c: Constants, opts: OpeningStudy & { economy?: Economy; style?: StyleChoice; premises?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean | SettledTune; moves?: boolean; halls?: boolean | HallRate; admission?: boolean; presence?: boolean; finishes?: boolean; feuds?: boolean; promos?: boolean; promoEnds?: boolean; tvRules?: World['tvRules'] } = {}): { world: World; scenario: ScenarioState } {
+  let world = studied(generateWorld(identity, c, opts.economy ? { economy: opts.economy } : {}), opts);
   if (!world.promotion) throw new Error('startChannelSix: no promotion');
   if (world.economy) world = squareDeals(world, CHANNEL_SIX.endWeek);
   const x = CHANNEL_SIX;
@@ -656,16 +663,16 @@ export function authorBeltProspect(world: World, endWeek: number = VACANT_BELT.e
  * champion jump to an outside office (he leaves at the start of week 13, and the title is vacated), plays week 13 on
  * the AI, then authors the prospect, makes the veteran reliable, squares the contracts and applies the style.
  */
-export function startVacantBelt(identity: RunIdentity, c: Constants, opts: { economy?: Economy; style?: StyleChoice; premises?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean | SettledTune; moves?: boolean; halls?: boolean | HallRate; admission?: boolean; finishes?: boolean; feuds?: boolean; promos?: boolean; promoEnds?: boolean } = {}): { world: World; scenario: ScenarioState } {
+export function startVacantBelt(identity: RunIdentity, c: Constants, opts: OpeningStudy & { economy?: Economy; style?: StyleChoice; premises?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean | SettledTune; moves?: boolean; halls?: boolean | HallRate; admission?: boolean; finishes?: boolean; feuds?: boolean; promos?: boolean; promoEnds?: boolean } = {}): { world: World; scenario: ScenarioState } {
   const x = VACANT_BELT;
-  let world = generateWorld(identity, c, opts.economy ? { economy: opts.economy } : {});
+  let world = studied(generateWorld(identity, c, opts.economy ? { economy: opts.economy } : {}), opts);
   world = Object.freeze({ ...world, promotion: Object.freeze({ ...world.promotion!, title: newTitle() }) });
   // The AI's big Saturdays with the belt, for the takeover letter: what it charged and what it took.
   const slip: { week: number; price: Cents; gate: Cents; attendance: number; capacity: number }[] = [];
   const run = (to: number) => {
     while (world.week < to && world.status === 'running') {
       const r = tick(world, { constants: c, hooks: DEFAULT_HOOKS });
-      world = r.world;
+      world = studied(r.world, opts);
       const show = r.events.find((e) => e.type === 'show' && e.payload.kind !== 'loop');
       const night = show ? r.events.find((e) => e.type === 'night_settled' && e.day === show.day) : undefined;
       if (show && night) slip.push({ week: world.week, price: show.payload.price as Cents, gate: night.payload.gate as Cents, attendance: show.payload.attendance as number, capacity: show.payload.capacity as number });
@@ -900,11 +907,11 @@ export const threeSaturdaysCalendar = (): readonly AddedSaturday[] =>
  * champion is the AI's (or, if no title match ever had a winner, the roster's biggest star); then the contracts are
  * squared, the prospect and the visiting star are authored, and the Saturdays are scheduled.
  */
-export function startThreeSaturdays(identity: RunIdentity, c: Constants, opts: { economy?: Economy; style?: StyleChoice; premises?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean | SettledTune; moves?: boolean; halls?: boolean | HallRate; admission?: boolean; finishes?: boolean; feuds?: boolean; promos?: boolean; promoEnds?: boolean } = {}): { world: World; scenario: ScenarioState } {
+export function startThreeSaturdays(identity: RunIdentity, c: Constants, opts: OpeningStudy & { economy?: Economy; style?: StyleChoice; premises?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean | SettledTune; moves?: boolean; halls?: boolean | HallRate; admission?: boolean; finishes?: boolean; feuds?: boolean; promos?: boolean; promoEnds?: boolean } = {}): { world: World; scenario: ScenarioState } {
   const x = THREE_SATURDAYS;
-  let world = generateWorld(identity, c, opts.economy ? { economy: opts.economy } : {});
+  let world = studied(generateWorld(identity, c, opts.economy ? { economy: opts.economy } : {}), opts);
   world = Object.freeze({ ...world, promotion: Object.freeze({ ...world.promotion!, title: newTitle() }) });
-  while (world.week < x.startWeek - 1 && world.status === 'running') world = tick(world, { constants: c, hooks: DEFAULT_HOOKS }).world;
+  while (world.week < x.startWeek - 1 && world.status === 'running') world = studied(tick(world, { constants: c, hooks: DEFAULT_HOOKS }).world, opts);
   if (world.status !== 'running' || !world.promotion) throw new Error(`startThreeSaturdays: seed ${identity.seed} folded before week ${x.startWeek}`);
   let promo = world.promotion;
   let champ = promo.title!.holder;
@@ -1061,14 +1068,14 @@ function renewedLocal(tv: Television): Television {
  * each broadcast) until week 40 is next. Channel 6 renews whatever its audience (the scenario's premise); then the
  * contracts are squared, the new market is placed outside the circuit, and the letters are on the desk.
  */
-export function startTelevisionBids(identity: RunIdentity, c: Constants, opts: { economy?: Economy; style?: StyleChoice; premises?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean | SettledTune; moves?: boolean; halls?: boolean | HallRate; admission?: boolean; presence?: boolean; finishes?: boolean; feuds?: boolean; promos?: boolean; promoEnds?: boolean } = {}): { world: World; scenario: ScenarioState } {
+export function startTelevisionBids(identity: RunIdentity, c: Constants, opts: OpeningStudy & { economy?: Economy; style?: StyleChoice; premises?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean | SettledTune; moves?: boolean; halls?: boolean | HallRate; admission?: boolean; presence?: boolean; finishes?: boolean; feuds?: boolean; promos?: boolean; promoEnds?: boolean } = {}): { world: World; scenario: ScenarioState } {
   const x = TV_BIDS, ch6 = CHANNEL_SIX;
-  let world = generateWorld(identity, c, opts.economy ? { economy: opts.economy } : {});
+  let world = studied(generateWorld(identity, c, opts.economy ? { economy: opts.economy } : {}), opts);
   if (!world.promotion) throw new Error('startTelevisionBids: no promotion');
   const tv = openTelevision({ station: channelSix(world.towns.map((t) => t.id)), offered: ch6.offerWeek, from: ch6.pilotWeek, review: ch6.reviewWeek, decide: ch6.decideWeek, until: ch6.endWeek, production: ch6.production, pilotFee: ch6.pilotFee, fee: ch6.fee });
   world = Object.freeze({ ...world, tv });
   while (world.week < x.startWeek - 1 && world.status === 'running') {
-    world = tick(world, { constants: c, hooks: DEFAULT_HOOKS }).world;
+    world = studied(tick(world, { constants: c, hooks: DEFAULT_HOOKS }).world, opts);
     // The station renews at its decision (authored), so the signal stays on through the autumn.
     if (world.tv && world.week >= ch6.decideWeek && world.tv.status !== 'renewed') world = Object.freeze({ ...world, tv: renewedLocal(world.tv) });
   }

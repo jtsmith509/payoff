@@ -122,7 +122,7 @@ function editCards(answers: WeekAnswers, wk: number, x: Ctx, holder: string | nu
 }
 
 /** One week under a policy; a change the rules refuse falls back to the office's answers for that decision. */
-function playWeek(world: World, x: Ctx): { world: World; events: readonly SimEvent[] } {
+export function playWeek(world: World, x: Ctx): { world: World; events: readonly SimEvent[] } {
   const wk = world.week + 1;
   let answers: WeekAnswers = {};
   let fellBack = false;

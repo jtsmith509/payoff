@@ -66,7 +66,7 @@ function titleOnTop(matches: readonly MatchBooking[]): MatchBooking[] {
 const titleWeek = (wk: number) => wk === FIRST_CHAMPION.crownWeek || wk === FIRST_CHAMPION.defenseWeek;
 
 /** One week under a policy; a change the rules refuse falls back to the office's answers for that decision. */
-function playWeek(world: World, c: Constants, policy: ChampionPolicy, tally: { fallbacks: number }): { world: World; events: readonly SimEvent[] } {
+export function playWeek(world: World, c: Constants, policy: ChampionPolicy, tally: { fallbacks: number }): { world: World; events: readonly SimEvent[] } {
   const wk = world.week + 1;
   let answers: WeekAnswers = {};
   for (let guard = 0; guard < 50; guard++) {
