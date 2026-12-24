@@ -197,7 +197,9 @@ The release owner edits this table. Everyone else reads it.
 | [The office music](queue/Q114-the-office-music.md) (BACKLOG 143) | 354 | I487 | 1570–1579 |
 | [One answer on every page](queue/Q115-one-answer.md) (BACKLOG 168) | 355 | I488 | 1580–1589 |
 | [A payoff at every December Classic](queue/Q117-a-payoff-in-december.md) (BACKLOG 161) | 356 | I489 | 1590–1599 |
-| Next free | 357 | I490 | 1600 onward |
+| Your main event stays, and the paper pictures its headline (from [Q116](queue/reports/Q116.md)) | 357 | I490 | 1600–1609 |
+| [Reasons you can act on](queue/Q118-reasons-you-can-act-on.md) (BACKLOG 169) | 358 | I491 | 1610–1619 |
+| Next free | 359 | I492 | 1620 onward |
 
 ## Shared files
 

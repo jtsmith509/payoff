@@ -12,10 +12,9 @@ Each lane works from the top.
 
 | Job | Lane | Branch | Version · decision · browser checks |
 |---|---|---|---|
-| [Q110 · Repair the phone](Q110-repair-the-phone.md) | Build | `queue/q110-repair-the-phone` | 350 · I483 · 1530–1539 |
-| [Q111 · Drawing Power](Q111-drawing-power.md) · follows Q110 | Build | `queue/q111-drawing-power` | 351 · I484 · 1540–1549 |
 | [Q115 · One answer on every page](Q115-one-answer.md) | Build | `queue/q115-one-answer` | 355 · I488 · 1580–1589 |
 | [Q117 · A payoff at every December Classic](Q117-a-payoff-in-december.md) | Build | `queue/q117-a-payoff-in-december` | 356 · I489 · 1590–1599 |
+| [Q118 · Reasons you can act on](Q118-reasons-you-can-act-on.md) | Build | `queue/q118-reasons-you-can-act-on` | 358 · I491 · 1610–1619 |
 | [Q89 · Theme, Back and safe keys](Q89-theme-back-and-keys.md) | Build | `queue/q89-theme-back-and-keys` | 335 · I468 · 1380–1389 |
 | [Q90 · What the Classic must gross](Q90-what-the-classic-must-gross.md) | Build | `queue/q90-what-the-classic-must-gross` | 336 · I469 · 1390–1399 |
 | [Q91 · A career's last edition](Q91-last-edition.md) | Build | `queue/q91-last-edition` | 337 · I470 · 1400–1409 |
@@ -26,7 +25,6 @@ Each lane works from the top.
 | [Q96 · When a pairing wears thin](Q96-when-a-pairing-wears-thin.md) | Build | `queue/q96-when-a-pairing-wears-thin` | 342 · I475 · 1450–1459 |
 | [Q97 · Compare two periods](Q97-compare-two-periods.md) | Build | `queue/q97-compare-two-periods` | 343 · I476 · 1460–1469 |
 | [Q98 · A wrestler's career record](Q98-career-record.md) | Build | `queue/q98-career-record` | 344 · I477 · 1470–1479 |
-| [Q116 · Play the next release before it ships](Q116-play-the-next-release.md) | Test | `queue/q116-play-the-next-release` | None |
 | [Q102 · Cheating in full view, and a photograph](Q102-cheats-and-a-photograph.md) | Art | `queue/q102-cheats-and-a-photograph` | None |
 | [Q103 · A slip, a telephone and a dark set](Q103-slip-phone-and-set.md) | Art | `queue/q103-slip-phone-and-set` | None |
 

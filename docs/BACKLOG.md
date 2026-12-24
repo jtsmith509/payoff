@@ -275,7 +275,7 @@ The second sketch replaced this one.
 
 ### 134. Rename Star Power (raised 2026-12-23)
 
-**Status:** the owner chose Drawing Power on 2026-12-24 (D239). Queued as [Q111](queue/Q111-drawing-power.md). The tier called Star keeps its name.
+**Status:** the owner chose Drawing Power on 2026-12-24 (D239). **Built for Version 351 and joined to the next release** ([Q111's report](queue/reports/Q111.md)). The tier called Star keeps its name.
 
 The owner: "I'm also afraid 'Star Power' of a wrestler is too similar to 'star rating' of a match. Should we change 'Star Power' to 'Draw Power'?" **Recommended:** Drawing Power. "Draw" already means a match nobody wins, on about 135 lines.
 
@@ -402,7 +402,7 @@ The belt had about 8 reigns in two years, close to a new champion every three mo
 
 ### 143. Music (raised 2026-12-23)
 
-**Status:** the owner wants "enough music so it's not noticeably repetitive" (2026-12-24, D240). [The brief](MUSIC-BRIEF.md) now plans twelve tunes by one small band, about 40 minutes before a repeat. **The player and the first six tunes are built for Version 354 and joined to the next release** ([Q114's report](queue/reports/Q114.md)): about 20 minutes before a repeat, on for a new player and easy to turn off (D244). The owner confirmed the tunes can be used. **With the owner:** more tunes, one prompt at a time, from 1,000 credits.
+**Status:** the owner wants "enough music so it's not noticeably repetitive" (2026-12-24, D240). [The brief](MUSIC-BRIEF.md) now plans twelve tunes by one small band, about 40 minutes before a repeat. **The player and nine tunes are built for Version 354 and joined to the next release** ([Q114's report](queue/reports/Q114.md)): about 30 minutes before a repeat, on for a new player and easy to turn off (D244). The owner confirmed the tunes can be used. Music for show night is item 170.
 
 **What the owner asked for:** "high quality but synthetic era appropriate music. I'm thinking just instrumentals, maybe slow jazz or big band, something that repeats simply so we're not having to make massive amounts of music."
 
@@ -548,7 +548,7 @@ In Road to December, 26 of 100 territories still reach the Lamplight Classic wit
 
 ### 162. Repair the phone (raised 2026-12-24, by the owner)
 
-**Status:** approved by the owner on 2026-12-24 and queued as [Q110](queue/Q110-repair-the-phone.md). The findings are in [the phone review](PHONE-REVIEW.md).
+**Status:** approved by the owner on 2026-12-24. **Built for Version 350 and joined to the next release** ([Q110's report](queue/reports/Q110.md)). The findings are in [the phone review](PHONE-REVIEW.md).
 
 "Let's do an audit of the iPhone mobile layout. The buttons and text are still a little confusing, and haven't adapted perfectly." This is the first of three releases: the Card tab's overlapping boxes, the bell over HOME, the More sheet's cut row, the boxes that make Safari zoom, and buttons too small for a thumb.
 
@@ -603,6 +603,37 @@ People assume an AI-made game was made in a weekend and left. Payoff has had mor
 - In a career's first week the paper can blame four weeks of heavy bookings.
 
 Two more from the playtest are already fixed on the next release: what happened after your live television call (160, Version 345), and a loss whose minus sign broke away from the figure (the new paper, checked over five losing weeks at 320 px).
+
+### 169. Five smaller things from the test of the next release (raised 2026-12-24, from Q116)
+
+**Status:** queued as [Q118](queue/Q118-reasons-you-can-act-on.md) (Version 358).
+
+[Q116](queue/reports/Q116.md) played the next release for three 12-week careers. It found seven problems. The two serious ones are fixed in Version 357: taking over the card wiped the main event just chosen, and the paper could picture the wrong match under a new champion's headline. The rest:
+
+- The same paper can say 46 more paid and 63 fewer paid. Both are right, but they compare different things.
+- A timing reason opens a record without marking the night, or a minutes box without last week's figure.
+- Two opposite reasons open the same page about a hall, and neither names the match behind it.
+- A steel cage match gets a picture with open ropes.
+- One line calls a pairing fresh and says it's wearing thin. This goes into [Q96](queue/Q96-when-a-pairing-wears-thin.md).
+
+### 170. The sound of show night (raised 2026-12-24)
+
+**Status:** the sounds are nearly all in hand. **The design needs the owner's yes** before anything is built.
+
+The owner bought credits "to make more songs or sound effects. Ring announcing, etc." The office music (143) stops when a show starts, and the show has only a bell, a crowd and impacts.
+
+**In hand** ([originals and notes](../design/show-sounds/README.md)): a big band for before the bell, a short piece for a new champion, an opening for the December Classic, and nineteen calls by a ring announcer, with a welcome for each of the five towns. Still to come: real crowd sounds. Today's crowd is built from cloth, footsteps and filtered instruments, because no free recording of a real crowd was found (89).
+
+**Proposed**
+- *Before the first bell:* the band plays under the night's title. The Classic has its own opening. The announcer welcomes the town.
+- *Each match:* "This contest is scheduled for one fall", or the call for its kind of match. The main event gets its own.
+- *At the finish:* the winner, a disqualification, a draw, and "still" or "new champion". The page prints the names, because every career makes up new ones.
+- *A new champion* gets the short piece, once, over the belt.
+- *Quiet in between.* Matches keep the crowd and the bell. Double speed stays silent.
+- *One switch.* The Sound switch covers all of it. The announcer needs his own only if he wears thin.
+- *Loaded when needed,* like the tunes, so the page doesn't grow.
+
+**Ties:** 89 (sound), 93 (the big nights), 143 (office music), 165 (an honest line in Credits, which has to cover the voice too).
 
 ## Long term
 

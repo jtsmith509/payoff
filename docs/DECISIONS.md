@@ -508,6 +508,8 @@ The designer answered 52 questions through a Codex interview chat while travelin
 - *A phone:* one column; the poster opens in place under its row. At 900 px and up, the list is the left column and the poster stays beside it (my call: the poster is inside its row in the page, laid beside the list with `display: contents`, so one tree serves both widths and a screen reader meets it after its row).
 
 
+**D245. The announcer's voice can be used in the game** (the owner, 2026-12-24: "Confirmed I can", asked whether MegaScenes' ElevenLabs voices can go in a commercial game). The voice is ElevenLabs' Brian. Where he speaks is backlog 170 and still needs the owner's yes.
+
 **D244. Music is on for a new player, and easy to turn off** (the owner, 2026-12-24: "Yes. On, and easy to turn off."; then "Confirmed we can use the songs."). Settles the question D239 and D240 left open, and clears the first six tunes for the game. Version 354.
 - *The first tune brings its own off button:* a small note, *Music is on*, with *Turn it off* and *Keep it*. It shows once in a browser.
 - *After that:* the menu in a game has *Turn music off*. The switch and volume are in Settings too, which only opens from the title page.
