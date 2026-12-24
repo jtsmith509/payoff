@@ -510,7 +510,7 @@ export function titleWall(r: WeekReport): HTMLElement | null {
   if (!x || !t) return null;
   const k = t.lineage.indexOf(x), before = t.lineage.slice(Math.max(0, k - 3), k);
   return h('figure', { class: 'title-wall', id: 'title-wall', onclick: (e: Event) => page.skipReveal(e.currentTarget as HTMLElement) },
-    h('div', page.wallAttrs(), before.map((p) => championPhoto(p, false, 'tw-old')), championPhoto(x, page.firstReveal(`champ:${r.week}`), 'tw-new')),
+    h('div', page.wallAttrs(), before.map((p) => championPhoto(p, false, 'tw-old')), page.startWhenSeen(championPhoto(x, page.firstReveal(`champ:${r.week}`), 'tw-new'))),
     h('figcaption', { class: 'tw-copy' },
       h('span', { class: 'label' }, `On the office wall · ${t.name}`),
       h('b', { id: 'tw-name' }, `${page.nameOf(x.holder)}, champion`),

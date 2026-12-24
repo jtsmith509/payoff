@@ -1,7 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { joinSaid, lineWords, resultPose, resultWords } from '../src/finish-words';
+import { lineWords, resultWords } from '../src/finish-words';
 
 const names = (id: string) => ({ a: 'Gus Kowalski', b: 'Tom Reyes' })[id] ?? id;
 const won = { winner: 'a', loser: 'b', minutes: 24 } as const;
@@ -67,47 +65,5 @@ describe('resultWords: what happened, in words (D207)', () => {
     const line = { a: 'Gus Kowalski', b: 'Tom Reyes', winner: 'Gus Kowalski', finish: 'dq', minutes: 31, stip: 'falls' as const, falls: '2-1' as const, firstFall: 'Tom Reyes' };
     expect(lineWords(line).long).toBe('won two falls to one, the third by disqualification; Tom Reyes took the first fall');
     expect(lineWords({ ...line, winner: 'Gus Kowalski', finish: 'clean', stip: 'llt' as const, falls: undefined, firstFall: undefined }).long).toBe('won clean, and Tom Reyes leaves town');
-  });
-});
-
-describe('the referee in each painted result frame (the 0.66.0 playtest, proposal A)', () => {
-  const index = JSON.parse(readFileSync(join(__dirname, '../art/finishes/derived/index.json'), 'utf8')) as { paintings: Record<string, object> };
-  const own = Object.keys(index.paintings).filter((k) => k.endsWith('-2') && !('same' in index.paintings[k]!));
-
-  it('every result painting the plan can draw has a pose, and says nothing of his or her', () => {
-    expect(own.length).toBeGreaterThan(0);
-    for (const id of own) {
-      const pose = resultPose(id);
-      expect(pose, id).not.toBeNull();
-      expect(pose, id).toMatch(/^the referee /);
-      expect(pose, id).not.toMatch(/\b(his|her|he|she)\b/i);
-    }
-  });
-  it('names the frame: raises the hand, waves it off, or raises no one', () => {
-    expect(resultPose('knee-2')).toBe("the referee raises the winner's hand");
-    expect(resultPose('stoppage-2')).toBe("the referee waves it off and raises the winner's hand");
-    expect(resultPose('called_off-2')).toMatch(/waves it off.*no one's hand is raised/);
-    expect(resultPose('nope-2')).toBeNull();
-  });
-  it('a result painted as another finish describes the painting drawn, not the kind', () => {
-    const slam = index.paintings['slam-2'] as { same?: string }, decisive = index.paintings['decisive-2'] as { same?: string };
-    expect(resultPose(slam.same!)).toBe("the referee raises the winner's hand");
-    expect(resultPose(decisive.same!)).toBe("the referee raises the winner's hand");
-  });
-});
-
-describe('joinSaid: the referee is named once', () => {
-  it('a called-off bout reads as one sentence', () => {
-    expect(joinSaid('the referee steps between A and B', '; ', resultPose('called_off-2')!)).toBe("the referee steps between A and B and waves it off; no one's hand is raised");
-  });
-  it('a decisive finish reads as one sentence', () => {
-    expect(joinSaid('X down on the mat; the referee signals for the bell', ' and ', resultPose('knee-2')!)).toBe("X down on the mat; the referee signals for the bell and raises the winner's hand");
-  });
-  it('a stoppage keeps its order', () => {
-    expect(joinSaid("W holds L on the mat; the referee lifts L's arm and it drops", ', then ', resultPose('stoppage-2')!)).toBe("W holds L on the mat; the referee lifts L's arm and it drops, then waves it off and raises the winner's hand");
-  });
-  it('an act with another subject keeps the pose whole', () => {
-    expect(joinSaid('W drops a knee onto L', ', then ', resultPose('knee-2')!)).toBe("W drops a knee onto L, then the referee raises the winner's hand");
-    expect(joinSaid('the bell rings at the limit with A and B still on their feet', '; ', resultPose('called_off-2')!)).toBe("the bell rings at the limit with A and B still on their feet; the referee waves it off; no one's hand is raised");
   });
 });

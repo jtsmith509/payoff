@@ -33,8 +33,9 @@ export type DrawStep =
   | { op: 'tint'; layer: Layer; colour: string; skin?: true }
   | { op: 'head'; head: Head; fallback?: Head; inkRotate?: number; place: FigureBuild['head'] };
 export interface PaintingPlan { id: string; steps: DrawStep[]; pose?: Pose }
-/** What a painting shows, as a string: the reveal key with the two plans' draw steps (fighters, heads, trunks, house, cage), so two bouts that share a reveal key but not a picture never share a cache entry. */
-export const drawnKey = (key: string, plans: readonly PaintingPlan[]): string => `${key}|${JSON.stringify(plans.map((p) => [p.id, p.steps, p.pose]))}`;
+/** The cage every cage match shares. Its file sits with the finishes, whichever picture it is laid over. */
+export const cageLayer = (index: FinishIndex): Layer | null =>
+  Object.values(index.paintings).map(p => 'cage' in p ? p.cage : undefined).find(x => !!x) ?? null;
 export interface FinishFiles {
   files: string[];
   strips: { file: string; fallback: string }[];

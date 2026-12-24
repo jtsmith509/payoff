@@ -120,8 +120,8 @@ the source or implemented a second light direction.
 ### Body colours
 
 These are the literal constants in `early`. They match the seeded swatches from
-`portraitParts` in [art.ts](../../src/art.ts) and `lookOf` in
-[ringshot.ts](../../src/ringshot.ts) using the keys below. Skin comes from the first
+`portraitParts` in [art.ts](../../src/art.ts) and `trunksOf` in
+[trunks.ts](../../src/trunks.ts) using the keys below. Skin comes from the first
 weighted `SKIN` draw for `portrait:<key>`. Unmasked gear comes from the first
 `gear:<key>` draw into `TRUNKS`. Condor uses the masked look's gold `mask` swatch.
 The compositor used the saved constants directly. It never estimated skin from the

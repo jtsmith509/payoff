@@ -67,7 +67,7 @@ import { coverLine, draftOpeningPay, openingEconomy, womenWarning } from './scen
 import { buildOf, castKey, withArrivals, paintedRef, readPortraitData, type PortraitData } from './portraits';
 import { pictureIn } from './image-load';
 import { portraitBase, portraitLoader, repaintPortraits, withBust } from './portrait-load';
-import { drawnKey, fightersOf, planFinish, readFinishIndex, type Build as PaintedBuild, type Fighter as PaintedFighter, type FinishFiles, type FinishIndex, type FinishInput, type Layer, type PaintingPlan } from './finish-plan';
+import { cageLayer, fightersOf, planFinish, readFinishIndex, type Build as PaintedBuild, type Fighter as PaintedFighter, type FinishFiles, type FinishIndex, type FinishInput, type PaintingPlan } from './finish-plan';
 import { type WinTransferInput } from '@payoff/engine';
 import { powerForecast, spSigned, spMoved } from './sp-numbers';
 import { flashBase, readFlashIndex, type FlashId, type FlashIndex } from './flash-index';
@@ -123,7 +123,7 @@ import { FEATURE_ORDER, FEATURE_WORDS, ROSTER_ORDER, ROSTER_WORDS, TASTE_READ_NI
 import { cardFrontSvg, championCard, guestCard, nextCard, openingSeries, seriesInk, sponsorLine, CARD_CREAM, type CardNight, type CardSubject, type PictureCard } from './cards';
 import { admission, billChanges, billFromReport, billOf, type BillBout, type BillChange, type BillSource, type ShowBill, venueOf } from './bill';
 import { refundLine } from './allowance-copy';
-import { joinSaid, keptFalls, RESULT_POSE, resultPose } from './finish-words';
+import { keptFalls } from './finish-words';
 import { closerNightLine, defaultPlace, fitTargets, spotLine, flipPlace, insertPromo, newPromoId, orderRows, pairPromoOf, promoReady, promoRowWords, remapPromos, seedDrafts, segmentsOf, starPowerText, timeWithPromos, toSegment, type BoutRef, type PromoDraft } from './promos';
 import { crewLine, FALL_WORDS, officialResult } from './official';
 import { finishOffer, reviewBooking, undoFinish, type FinishEdit } from './finish-change';
@@ -175,8 +175,8 @@ import { beginSave, finishSave, saveStatus, type SaveStatus } from './save-statu
 import { storeClassicTry, AUTO_KEY, BACKUPS_PROMO, LAST_KEY as LAST_GAME_KEY, clearReturn, inTest, readReturn, setReturn, PROMO_PREFIX, PROMO_ROOM, autoData, autosaveKey, backUp, BACKUPS, clearAuto, clearTest, copyId, createRecovery, deletePromotion, deleteSlot, exportSave, inPromotion, lastKey, listPromotions, listSlots, loadKeyFor, migrateSandboxAutosave, newPromotionId, newSlotId, packsSlot, readAuto, readAutoSnapshot, readPromotion, readSlot, readStory, readTest, roomFor, safeFileName, setLast, useAutosave, useKey, usePromotion, useStory, writeAuto, writeSlot, type PromoMeta, type SlotMeta } from './slots';
 import { POSITIONS, positionFor, type Position } from './positions';
 import { pinnedPath, type Assignment } from './assignments';
-import { bigNightOf, ringMoment, ringRevealKey, type RingMoment } from './moment';
-import { HIT, LENGTH, lookOf, ringShotSvg } from './ringshot';
+import { bigNightOf, ringMoment, type RingMoment } from './moment';
+import { trunksOf } from './trunks';
 import { parlorFor, parlorSvg } from './parlor';
 import { arenaInsideSvg, buildingSvg, wallPlaceSvg, marqueeSwapSvg, type MarqueeSide, roadSceneSvg, classicPosterSvg, classicSkylineSvg, clippingPhotoSvg, courierPhotoSvg, drawnVenueSvg, harborVenueSvg, newGamePainting, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, portraitSvg, setPaintedSource, trayArt, sceneGround, sceneOf, setSceneSource, smallHallSvg, TALL_TITLE_QUERY, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
 import { showGoals } from './ui/Panel';
@@ -3430,7 +3430,7 @@ function commitWeek(result: TickResult, office?: OfficeDecision): void {
   replayShow = show ? { report: ran, player: show } : null;
   if (show) { showPlaying = ran.week; music?.hold(true); }
   else if (!resultsOnly && game.resultsDue === ran.week && ran.nights.some((n) => n.kind !== 'loop') && !showAutoOff() && billOfWeek(ran.week)) {
-    // The 0.66.0 playtest (proposal A): closing lands on the results' heading, so the finish picture below it is in view, not centred on the link under it. The player's own open (openShow) still returns to its link.
+    // The 0.66.0 playtest (proposal A): closing lands on the headline, with the paper's picture under it, not on the link further down. The player's own open (openShow) still returns to its link.
     dialogFor = { kind: 'show', week: ran.week, back: 'results-title' };
     showSheet = 'poster';
     showFileFirst = true;
@@ -3440,7 +3440,7 @@ function commitWeek(result: TickResult, office?: OfficeDecision): void {
   save();
   render();
   window.scrollTo({ top: 0 });
-  if (show) guardedPlay(() => playShow(document.body, show), () => matchShowEnded(game!, ran.week, null));
+  if (show) guardedPlay(() => playShow(document.body, show), () => matchShowEnded(game!, ran.week));
 }
 
 /** The two tabs are one bill. Keep its drafts and the credit for each booking
@@ -3605,8 +3605,8 @@ function renderScreen(): void {
   framePanel = frameContent ? panelProps() : null;
   mountApp(app, frameContent ? { inGame: true, content: frameContent, ...frameProps() } : { inGame: false, content });
   fitBooksJump();
-  // A screen without the ring shot ends the results visit: the next one tries the painted finish afresh (a pixel fallback, a failed file).
-  if (!app.querySelector('#ring-moment')) { finishPixel.clear(); finishNoted.clear(); retryFailed(); }
+  // Leaving the results asks again for any picture file that failed: the next visit tries the ring's picture afresh.
+  if (!app.querySelector('#results-screen')) retryFailed();
   // A feud's plan on a phone (D227): its sheet opens over the board; focus stays inside it.
   // A wrestler's sheet on a phone (audit pass 3) opens the same way, focus on the wrestler's name.
   const sheet = document.querySelector<HTMLDialogElement>('dialog#feud-sheet, dialog#talent-sheet');
@@ -7188,10 +7188,7 @@ try {
 } catch { /* no media queries */ }
 /** A scene's reveal is skipped by a click on it, or Escape anywhere: it goes straight to its still. */
 const skipReveal = (root: ParentNode = document) => {
-  root.querySelectorAll('.night-scene .pv-anim, .ring-moment .pv-anim, .marquee-change .pv-anim, .title-wall .pv-anim, .arena-preview .pv-anim, .week-turn.pv-anim, .week-turn .pv-anim').forEach((e) => e.classList.remove('pv-anim'));
-  // A ring shot still waiting for its art remembers the skip (BACKLOG 90): what arrives later shows its still.
-  const rings = root instanceof HTMLElement && root.matches('.ring-moment') ? [root] : [...root.querySelectorAll<HTMLElement>('.ring-moment')];
-  rings.forEach((f) => { f.dataset.skipped = '1'; });
+  root.querySelectorAll('.marquee-change .pv-anim, .title-wall .pv-anim, .arena-preview .pv-anim, .week-turn.pv-anim, .week-turn .pv-anim').forEach((e) => e.classList.remove('pv-anim'));
 };
 // Not the match show's own Escape: it has just ended the show, and the results under it reveal now.
 try { document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !(e.target instanceof Element && e.target.closest('#match-show'))) skipReveal(); }); } catch { /* no document */ }
@@ -7242,129 +7239,6 @@ function showArt(kind: Card['kind'], main: readonly [string, string] | null, whe
   if (!atHome) return h('div', { class: 'stack sb-wrap' }, bill, viewBill);
   return h('div', { class: `show-stage in-${where}` }, venueBefore(c.week, town.name, names), bill, viewBill);
 }
-/**
- * The big night at the home arena, after it (D152): the crowd it drew against its own seats, from a light crowd to a
- * sellout, with the numbers beside the picture. Only the actual sellout hangs the SOLD OUT card. The tall scene is kept
- * for the Classic, a title change and a new attendance record; any other big week gets a short strip, the street and the
- * queue with the house beside it, so the paper's lead fits on the first screen (D159, flow pass 2).
- */
-/** Whether a week's big night at home drew more than any earlier one in the books. */
-function homeRecord(r: WeekReport, big: Night): boolean {
-  const earlier = game!.reports.filter((x) => x.week < r.week).flatMap((x) => x.nights.filter((n) => n.kind !== 'loop' && n.town === big.town));
-  return earlier.length > 0 && earlier.every((n) => big.attendance > n.attendance);
-}
-function nightScene(r: WeekReport): HTMLElement | null {
-  const big = r.nights.find((n) => n.kind !== 'loop');
-  if (!big || big.town !== homeTown() || big.capacity <= 0) return null;
-  const state = venueState(big.attendance, big.capacity), main = big.matches.at(-1);
-  const pct = Math.round((100 * big.attendance) / big.capacity);
-  const what = state === 'sellout' ? 'Sold out' : state === 'strong' ? 'A strong house' : 'Seats to spare';
-  const title = big.kind === 'tentpole' ? classic() : `Saturday in ${big.town}`;
-  const record = homeRecord(r, big), tall = big.kind === 'tentpole' || r.champ !== undefined || record;
-  // Inside the arena (D167 slice 1): the house it drew, seat for seat against the hall; the outside stays the pre-show picture.
-  const t = titleOf(game?.world);
-  const crowning = !!t && (t.crowning === r.week || t.lineage.some((x) => x.won === r.week && x.from === null));
-  const svg = () => arenaInsideSvg({ key: `w${r.week}`, attendance: big.attendance, capacity: big.capacity, ...(crowning ? { belt: true } : {}),
-    label: `Inside the ${big.town} arena on the night${main ? `, ${main.a} against ${main.b} in the ring` : ''}${crowning ? `, the ${t!.name} on a table at ringside` : ''}: ${what.toLowerCase()}, ${big.attendance.toLocaleString('en-US')} of ${big.capacity.toLocaleString('en-US')}` });
-  return h('figure', { class: `night-scene ns-${state}${tall ? '' : ' ns-strip'}`, id: 'night-scene', 'data-state': state, 'data-size': tall ? 'tall' : 'strip', onclick: (e: Event) => skipReveal(e.currentTarget as HTMLElement) },
-    sceneSvg(svg, `venue-pic${firstReveal(`inside:${r.week}`) ? ' pv-anim' : ''}`),
-    h('figcaption', { class: 'ns-stats' },
-      h('span', { class: 'label' }, title),
-      h('b', { class: 'num ns-house' }, `${big.attendance.toLocaleString('en-US')} / ${big.capacity.toLocaleString('en-US')}`),
-      h('span', { class: `ns-what${state === 'sellout' ? ' good' : ''}` }, state === 'sellout' ? [ic('check', 14), ' ', what] : `${what} · ${pct}% full`),
-      h('span', { class: 'note' }, `Gate ${dollars(big.gate)}${record ? ' · a new attendance record' : ''}`)));
-}
-/**
- * The moment in the ring (D200): a close shot of the big night's featured bout, played once when it first comes into view
- * on the results and kept as its still afterwards (a reload, a reopened paper). A holder change gets the belt raise; any
- * other night shows its main event's finish as the result recorded it (moment.ts). The result is in words beside it.
- */
-function ringScene(r: WeekReport): HTMLElement | null {
-  const t = titleOf(game?.world);
-  const m = ringMoment(r, t?.lineage ?? []);
-  if (!m) return null;
-  // A full house is on its feet for a result (the 0.57.0 review), not for a disqualification, a draw or a broken finish.
-  const settled = m.kind !== 'called_off';
-  const houseWords = m.house === 'sellout' ? `a full house${settled ? ' on its feet' : ''} behind the ropes` : m.house === 'strong' ? 'a good house behind the ropes' : 'rows of empty seats behind the ropes';
-  const crowdWords = m.reaction === 'mixed' ? ', the crowd split between cheers and fists' : m.reaction === 'burst' ? ', the crowd in short, uneven bursts' : '';
-  const b = m.bout, min = `${b.minutes} min.`;
-  let label: string, head: string, line: string, act: string, end: string, tie = ', then ';
-  if (m.kind === 'belt') {
-    const who = nameOf(m.winner!), loser = m.loser ? nameOf(m.loser) : null;
-    label = m.title!.from ? 'The title changes hands' : m.title!.first ? 'A first champion' : 'A new champion';
-    head = `${who}, ${m.title!.name}`;
-    line = `${m.title!.from ? `Beat ${loser ?? nameOf(m.title!.from)} for it` : `Won the vacant title${loser ? ` against ${loser}` : ''}`}, ${b.finish === 'dirty' ? 'with a dirty finish' : 'clean'}, ${min}`;
-    act = `${who} holds the ${m.title!.name} overhead`; end = "the referee raises the winner's hand"; tie = ' while ';
-  } else {
-    const big = m.night;
-    label = big.kind === 'tentpole' ? `${Cap(classicShort())}'s main event` : `${big.day === 'Sat' ? 'Saturday' : big.day}'s main event`;
-    // the billed names, in the order of the IDs the bout was wrestled under (a substitute's own)
-    const na = b.a, nb = b.b;
-    const w = m.winner ? (m.winner === m.ids[0] ? na : nb) : null, l = m.winner ? (m.winner === m.ids[0] ? nb : na) : null;
-    // No move named, in any run (D203: saved runs under the move rules too): the finish says how the winner won.
-    const plain = `${b.finish === 'dirty' ? 'With a dirty finish' : 'Clean'}, ${min}`;
-    head = w ? `${w} beat ${l}` : `${na} and ${nb}`;
-    switch (m.kind) {
-      case 'knee': line = plain; act = `${w} drops a knee onto ${l}`; end = "the referee raises the winner's hand"; break;
-      case 'slam': line = plain; act = `${w} slams ${l} and presses ${l} to the mat`; end = "the referee raises the winner's hand"; break;
-      case 'tap': line = `${l} gave up, ${min}`; act = `${w} holds ${l} on the mat until ${l} slaps the mat`; end = "the referee raises the winner's hand"; break;
-      case 'stoppage': line = `The referee stopped it, ${min}`; act = `${w} holds ${l} on the mat; the referee lifts ${l}'s arm and it drops`; end = RESULT_POSE['stoppage-2']!; break;
-      case 'decisive': line = plain; act = `${l} down on the mat; the referee signals for the bell`; end = "the referee raises the winner's hand"; tie = ' and '; break;
-      default:
-        line = b.broken ? `The finish broke down${b.winner ? `; ${b.winner} got the decision` : ''}, ${min}`
-          : b.finish === 'dq' ? `${b.winner ? `${b.winner} won by disqualification` : 'A disqualification'}, ${min}`
-          : `${Cap(FINISH_WORDS[b.finish] ?? b.finish.replace(/_/g, ' '))}, ${min}`;
-        act = b.finish === 'draw' && !b.broken ? `the bell rings at the time limit with ${na} and ${nb} still on their feet` : `the referee steps between ${na} and ${nb}`;
-        end = b.finish === 'draw' && !b.broken ? "no one's hand is raised" : "the referee waves it off; no one's hand is raised"; tie = '; ';
-    }
-  }
-  // A stipulation or a draw says what happened (D207): the fall score, the time limit, the cage.
-  const wd = worded(b);
-  if (wd) line = `${Cap(wd.long)}${b.finish === 'draw' ? '.' : `, ${min}`}`;
-  if (m.night.crew) {
-    if (m.kind !== 'belt') head = 'Official decision';
-    line = officialResult(b);
-  }
-  const look = (id: string) => lookOf(id, portraitOpts(id));
-  const [wid, lid] = m.winner ? [m.winner, m.loser] : [m.ids[0], m.ids[1]];
-  // The painted finish (I323) where its two wrestlers are painted and its files load; otherwise the pixel shot.
-  const plan = finishPlanOf(m), base = finishBase(location);
-  // The referee's last pose is the painted result frame's (the 0.66.0 playtest (proposal A)), not the kind of finish's: the
-  // action before it is the moment, the ending is what the picture on the page shows. The pixel shot keeps the kind's own.
-  const pose = plan.ok ? resultPose(plan.result.id) : null;
-  if (pose) end = pose;
-  const said = joinSaid(act, tie, end);
-  const alt = `In the ring: ${said}; ${houseWords}${crowdWords}.`;
-  const svg = ringShotSvg({ key: m.key, kind: m.kind, winner: look(wid), ...(lid ? { loser: look(lid) } : {}), house: m.house, fill: m.fill, reaction: m.reaction, label: alt });
-  const key = ringRevealKey(m), anim = firstReveal(key), shown = Date.now();
-  // The pixel shot: held until it's on screen, or, when it takes over from a painted frame already in view, played now.
-  const pixel = (seen: boolean): HTMLElement => {
-    const play = anim && !fig.dataset.skipped;
-    const pic = raw(svg, `ring-pic${play ? ` pv-anim${seen ? '' : ' pv-wait'}` : ''}`);
-    if (play && seen) pic.style.setProperty('--rs0', leadIn(shown));
-    else if (play) startWhenSeen(pic);
-    return pic;
-  };
-  const fig = h('figure', { class: 'ring-moment', id: 'ring-moment', 'data-kind': m.kind, 'data-key': m.key, onclick: (e: Event) => skipReveal(e.currentTarget as HTMLElement) },
-    h('figcaption', { class: 'rm-copy' },
-      h('span', { class: 'label' }, label),
-      h('b', { id: 'rm-head' }, head),
-      h('span', { id: 'rm-line' }, line),
-      m.kind === 'belt' && m.reaction === 'mixed' ? h('span', { class: 'note' }, 'A dirty finish: the house split between cheers and fists.') : null));
-  // What is drawn, not the reveal key alone: another game, a replay or a re-run week can share the key and not the picture.
-  const dkey = plan.ok ? drawnKey(key, [plan.moment, plan.result]) : key;
-  const failed = plan.ok && anyFailed(plan.files, base);
-  if (!plan.ok || failed || finishPixel.has(dkey)) {
-    if (!plan.ok) finishNote(dkey, plan.reason);
-    else if (failed) { finishPixel.add(dkey); finishNote(dkey, 'a finish file failed to load'); }
-    fig.dataset.art = 'pixel';
-    fig.prepend(pixel(false));
-    return fig;
-  }
-  fig.dataset.fighters = plan.fighters.join(' ');
-  fig.prepend(finishFrame(fig, m, dkey, plan, base, anim, alt, shown, pixel));
-  return fig;
-}
 /** The painted finishes' index, shipped in the page (`#finish-data`), read once. */
 let finishIdx: FinishIndex | null | undefined;
 const finishIndex = (): FinishIndex | null => (finishIdx === undefined ? (finishIdx = readFinishIndex(document)) : finishIdx);
@@ -7373,8 +7247,6 @@ function withPoseImages(p: PaintingPlan, images: Map<string, HTMLImageElement>, 
   const extra = p.pose && loadedImages(poseFiles(p), base);
   return extra ? new Map([...images, ...extra]) : images;
 }
-
-const cageLayer = (index: FinishIndex) => Object.values(index.paintings).map((p) => ('cage' in p ? p.cage : undefined)).find((x): x is Layer => !!x) ?? null;
 
 /** The owner's review sheet (painted-finishes plan, Task 6): with `?sheet` on the address, `window.__finishSheet.render`
  * composites a painting for any two fighters through the game's own planner and compositor and answers a PNG data URL
@@ -7420,26 +7292,19 @@ if (/[?&]sheet\b/.test(location.search)) {
     },
   };
 }
-/** Ring shots that fell back to pixels this results visit (a file failed, or came past the wait), by what is drawn: pixel until the results are left; the next visit tries the art again. */
-const finishPixel = new Set<string>();
-/** One console note a shot a visit (by what is drawn) for why it plays in pixels (I323): for us, never shown to the player. */
-const finishNoted = new Set<string>();
-const finishNote = (key: string, reason: string) => { if (!finishNoted.has(key)) { finishNoted.add(key); console.info(`finish: ${reason}`); } };
-/** The last shot's canvases, kept across the page's redraws so each is painted once a visit (drawPainting recolours per call). */
-let finishCanvases: { key: string; resultImages?: Map<string, HTMLImageElement>; moment?: HTMLCanvasElement; react?: HTMLCanvasElement; result?: HTMLCanvasElement } | null = null;
 type FinishReady = FinishFiles & { ok: true; moment: PaintingPlan; result: PaintingPlan; fighters: [string, string] };
-/** A wrestler as the paintings draw him, by ID: his build, his painted head (null: drawn only in pixels) and his trunks. */
+/** A wrestler as the paintings draw him, by ID: his build, his painted head (null: he has none) and his trunks. */
 function paintedFighter(id: string): PaintedFighter {
   const f = fighterLook(id);
   return { id, ...f, head: f.head ?? '' };
 }
 function fighterLook(id: string): { build: PaintedBuild; head: string | null; trunks: string } {
   const world = game!.world, ch = world.characters[id];
-  return { build: ch ? buildOf(world.identity.seed, ch) : 'light', head: ch ? paintedRef(world, id, portraitsOnPage())?.key ?? null : null, trunks: lookOf(id, portraitOpts(id)).trunks };
+  return { build: ch ? buildOf(world.identity.seed, ch) : 'light', head: ch ? paintedRef(world, id, portraitsOnPage())?.key ?? null : null, trunks: trunksOf(id, portraitOpts(id)) };
 }
 /** The painted finish for a ring moment: its files and draw steps, the two wrestlers by ID as the bout was wrestled, or why not. */
 function finishPlanOf(m: RingMoment): FinishReady | { ok: false; reason: string } {
-  // A throw (a bad index, say) gives the pixel shot, never a blank results screen (BACKLOG 90).
+  // A throw (a bad index, say) leaves the show without this picture, never the week without its results (BACKLOG 90).
   try {
     return planFinishOf(m);
   } catch (e) {
@@ -7615,7 +7480,6 @@ function matchShowOf(r: WeekReport): PlayOpts | null {
     decisions.set(bt.index, p);
     requestFinish(p, [p.result]);
   }
-  const ringKey = fin?.ok && m ? ringRevealKey(m) : null;
   return {
     plan,
     nightLine: `${big.kind === 'tentpole' ? classic() : dayName(nightDate(r.week, big.day as Weekday))} · ${big.town} · ${big.attendance.toLocaleString('en-US')} / ${big.capacity.toLocaleString('en-US')}`,
@@ -7633,13 +7497,7 @@ function matchShowOf(r: WeekReport): PlayOpts | null {
       const images = readyFinishImages(fin, finBase, flashDir, [fin[which]]);
       if (!images) return false;
       const view = fin[which];
-      const ready = withPoseImages(view, images, finBase);
-      drawPainting(ctx, view, ready, { react: which === 'moment' ? 0 : 1, later });
-      // The covered results may have painted before the poses arrived. Keep the exact choice at the bell,
-      // even if the missing files arrive between the decision and the end of the show.
-      if (which === 'result' && view.pose && ringKey) {
-        finishCanvases = { key: drawnKey(ringKey, [fin.moment, fin.result]), resultImages: ready };
-      }
+      drawPainting(ctx, view, withPoseImages(view, images, finBase), { react: which === 'moment' ? 0 : 1, later });
       return true;
     } : null,
     images: (files) => {
@@ -7654,104 +7512,20 @@ function matchShowOf(r: WeekReport): PlayOpts | null {
     // The falls slip's heading: the promotion, then the night's weekday and year in the calendar's words.
     slipHead: { promotion: world.promotion?.name ?? profile().shortName, edition: `${dayName(nightDate(r.week, big.day as Weekday)).toUpperCase()} • ${yearName(calendarWeek(r.week).year)}` },
     matches: big.matches,
-    onEnd: ({ finishShown }) => matchShowEnded(g, r.week, finishShown ? ringKey : null),
+    onEnd: () => matchShowEnded(g, r.week),
   };
 }
 /**
- * The match show is over, played out or skipped (spec: the order of screens): the ring moment is seen when its finish
- * drew (`seen`, its reveal key), so the results show its still, and a skip before it leaves it to play its own reveal;
- * then always the results from the top with focus on their heading (the Show File stays a click away on the results).
+ * The match show is over, played out or skipped (spec: the order of screens): always the results from the top, with
+ * focus on their headline (the Show File stays a click away on the results).
  */
-function matchShowEnded(g: Save, week: number, seen: string | null): void {
+function matchShowEnded(g: Save, week: number): void {
   if (showPlaying !== week) return;
   showPlaying = null;
   music?.hold(false);
-  if (game === g) {
-    if (seen) firstReveal(seen);
-    focusAfter = 'results-title';
-  }
+  if (game === g) focusAfter = 'results-title';
   render();
   window.scrollTo({ top: 0 });
-}
-/**
- * The painted finish in the ring shot's 5:3 place (the painted-finishes plan, I323), dark while its files load. Once
- * the art arrives the moment can play. Only a failed file or an undrawable painting uses the pixel shot.
- * Nothing swaps once something has played in view. Each canvas is painted once: the moment, the moment with the rows
- * up, and the result, crossfaded by CSS; a second visit and reduced motion paint the result only.
- */
-function finishFrame(fig: HTMLElement, m: RingMoment, key: string, plan: FinishReady, base: string, anim: boolean, alt: string, shown: number, pixel: (seen: boolean) => HTMLElement): HTMLElement {
-  const play = anim && motionOn();
-  const kinds = play ? (['moment', 'react', 'result'] as const) : (['result'] as const);
-  const kept = finishCanvases?.key === key ? finishCanvases : (finishCanvases = { key });
-  const cs = kinds.map((k) => (kept[k] ??= h('canvas', { class: `finish-paint fp-${k}`, width: '720', height: '432' }) as HTMLCanvasElement));
-  const fade = plan.moment.steps.find((x) => x.op === 'layer' && x.fadeAt !== undefined);
-  const hit = fade?.op === 'layer' && fade.fadeAt !== undefined ? fade.fadeAt : HIT[m.kind];
-  const frame = h('div', { class: 'ring-pic finish-frame', role: 'img', 'aria-label': alt, style: `--hit:${hit}s;--cut:${LENGTH[m.kind]}s` }, cs);
-  let seen = false;
-  // The visit's fallback: the shot stays pixel until a reload, with one note for us.
-  const fallBack = (reason: string) => {
-    finishPixel.add(key);
-    finishNote(key, reason);
-    fig.dataset.art = 'pixel';
-    if (finishCanvases?.key === key) finishCanvases = null;
-  };
-  /** Paints the canvases; false when the painting can't be drawn (its pixels unreadable, say). */
-  const draw = (images: Map<string, HTMLImageElement>): boolean => {
-    try {
-      kinds.forEach((k, i) => {
-        const c = cs[i]!, ctx = c.getContext('2d');
-        if (c.dataset.drawn) return;
-        if (!ctx) throw new Error('no 2d canvas');
-        const view = k === 'result' ? plan.result : plan.moment;
-        const ready = k === 'result' && kept.resultImages ? kept.resultImages : withPoseImages(view, images, base);
-        drawPainting(ctx, view, ready, { react: k === 'moment' ? 0 : 1 });
-        c.dataset.drawn = '1';
-      });
-      return true;
-    } catch (e) {
-      fallBack(`the painting could not be drawn (${e instanceof Error ? e.message : String(e)})`);
-      return false;
-    }
-  };
-  const painted = () => {
-    frame.classList.add('fp-drawn');
-    fig.dataset.art = 'painted';
-    // Skipped while it loaded (a click or Escape): the result still, the moment not played.
-    if (!play || fig.dataset.skipped) return;
-    frame.classList.add('pv-anim');
-    if (seen) frame.style.setProperty('--rs0', leadIn(shown));
-    else frame.classList.add('pv-wait');
-  };
-  const toPixel = (reason: string) => {
-    fallBack(reason);
-    frame.replaceWith(pixel(seen));
-  };
-  const views = play ? [plan.moment, plan.result] : [plan.result];
-  prefetch(views.flatMap(poseFiles), base);
-  const ready = (!play && kept.resultImages) || readyFinishImages(plan, base, flashBase(location), views);
-  if (ready) {
-    // Not in the page yet: a painting that can't be drawn hands back the pixel shot in its place.
-    if (!draw(ready)) return pixel(false);
-    painted();
-  } else {
-    fig.dataset.art = 'waiting';
-    // A frame the player has left (the page redrawn without it) does nothing: no paint, no pixel for the visit.
-    loadFinishImages(plan, base, flashBase(location), views).then((images) => {
-      if (!frame.isConnected) return;
-      if (draw(images)) { painted(); pictureIn(frame); }
-      else frame.replaceWith(pixel(seen));
-    }, (e: unknown) => { if (frame.isConnected) toPixel(e instanceof Error ? e.message : 'a finish file failed to load'); });
-  }
-  startWhenSeen(frame, () => { seen = true; }, coveredBy);
-  return frame;
-}
-/**
- * What covers the page from the player, so a picture "in view" behind it isn't seen yet: the open modal dialog, or
- * true while the Show File is due over the results (I225) before its dialog is up. Null when nothing does.
- */
-function coveredBy(): HTMLDialogElement | true | null {
-  const d = [...document.querySelectorAll<HTMLDialogElement>('dialog[open]')].find((x) => { try { return x.matches(':modal'); } catch { return true; } });
-  return d ?? (showFileFirst ? true : null);
 }
 /** The heads of a big night's main event, fetched ahead (I323): known when the card is locked, whatever the finish. */
 function prefetchHeads(ids: readonly (string | undefined)[] | undefined): void {
@@ -7766,48 +7540,20 @@ function prefetchHeads(ids: readonly (string | undefined)[] | undefined): void {
   });
   if (files.length) prefetch(files, finishBase(location));
 }
-/** A scene's lead-in once seen: while the arena's own reveal is still filling the house (from `shown`), what's left of it. */
-function leadIn(shown: number): string {
-  const filling = !!document.querySelector('.night-scene .pv-anim') && Date.now() - shown < 1400;
-  return filling ? `${(1400 - (Date.now() - shown)) / 1000}s` : '.15s';
-}
 /**
- * The scenes still waiting to be seen, by observer, each kept from the frame it was first observed on the page: one that
- * has since left the page unseen is let go at the next watch (BACKLOG 90). A scene built but not yet attached is never
- * counted as left.
+ * A picture further down the page holds its reveal until most of it is on screen (D200), so the player sees it. Only a
+ * picture with a reveal to play waits; one that has left the page is let go.
  */
-const watching = new Map<IntersectionObserver, HTMLElement>();
-function letGoUnseen(): void {
-  for (const [io, el] of watching) if (!el.isConnected) { io.disconnect(); watching.delete(io); }
-}
-/**
- * A scene that waits to be seen (D200): its animation is held until most of it is on screen, so a shot below the fold
- * plays when the player scrolls to it. While the arena's own reveal is still filling the house, it waits for that.
- */
-function startWhenSeen(el: HTMLElement, then?: () => void, covered?: () => HTMLDialogElement | true | null): void {
-  const shown = Date.now();
-  const go = () => {
-    el.style.setProperty('--rs0', leadIn(shown));
+function startWhenSeen(el: HTMLElement): HTMLElement {
+  if (!el.classList.contains('pv-anim') || typeof IntersectionObserver === 'undefined') return el;
+  el.classList.add('pv-wait');
+  const io = new IntersectionObserver(seen => {
+    if (el.isConnected && !seen.some(x => x.isIntersecting)) return;
+    io.disconnect();
     el.classList.remove('pv-wait');
-    then?.();
-  };
-  if (typeof IntersectionObserver === 'undefined') { go(); return; }
-  // On screen behind something that covers it (`covered`): watched again once a dialog over it closes; under the Show
-  // File not at all, as the page is redrawn when it closes.
-  const watch = () => {
-    letGoUnseen();
-    const io = new IntersectionObserver((xs) => {
-      if (!el.isConnected) { io.disconnect(); watching.delete(io); return; }
-      if (!xs.some((x) => x.isIntersecting)) return;
-      io.disconnect();
-      watching.delete(io);
-      const over = covered?.() ?? null;
-      if (over === null) go();
-      else if (over !== true) over.addEventListener('close', () => { if (el.isConnected) watch(); }, { once: true });
-    }, { threshold: 0.5 });
-    requestAnimationFrame(() => { io.observe(el); if (el.isConnected) watching.set(io, el); });
-  };
-  watch();
+  }, { threshold: .5 });
+  requestAnimationFrame(() => io.observe(el));
+  return el;
 }
 /**
  * The bout the paper photographs (D152): the main event, unless another match on the big card beat it by half a star
@@ -14797,7 +14543,7 @@ function marqueeChange(r: WeekReport): HTMLElement | null {
   if (!x || !art) return null;
   const title = x.big.kind === 'tentpole' ? classic() : `Saturday in ${x.big.town}`;
   return h('figure', { class: 'marquee-change', id: 'marquee-change', onclick: (e: Event) => skipReveal(e.currentTarget as HTMLElement) },
-    art,
+    startWhenSeen(art),
     h('figcaption', { class: 'mc-copy' },
       h('span', { class: 'label' }, `Change of bill · ${title}`),
       h('b', { id: 'mc-line' }, changeLine(x.bill, x.change)),
@@ -15900,15 +15646,15 @@ function frontPage(r: WeekReport, past = false): HTMLElement {
   const kinds = splitDecisions(r.decisions);
   return illustratedPaper(r, {
     level: level(), history: game!.reports, name: nameOf, face: id => face(id, 160), file: paperFile,
-    headline: frontHeadline(r), story: weekHeadline(r), town: game!.editions?.[r.week]?.town, featuredBout, idByName, classicShort,
-    still: (a, b, top, shot) => ringStill([paintedFighter(a), paintedFighter(b)], top, shot,
-      id => face(id, 144), () => ({ finishes: finishIndex(), flashes: flashIndex() })),
+    again: past ? null : watchAgain(r), headline: frontHeadline(r), story: weekHeadline(r), town: game!.editions?.[r.week]?.town, featuredBout, idByName, classicShort,
+    still: (a, b, top, shot, night) => ringStill([paintedFighter(a), paintedFighter(b)], top, shot,
+      id => face(id, 144), () => ({ finishes: finishIndex(), flashes: flashIndex() }), night),
     mast: h('div', { class: 'fp-mast' }, h('span', { class: 'fp-paper' }, paperName(home)), h('span', { class: 'fp-date' }, `${dayName(morningAfter(r.week))}, ${dateFull(morningAfter(r.week))} · ${big ? (big.kind === 'tentpole' ? 'the Classic edition' : 'the big-show edition') : 'weekend edition'}`)),
     money: kinds.money.map(x => h('p', { class: 'note fp-money-line' },
       x.text.startsWith('Cash ') ? (x.text.includes('December budget') ? 'December budget paid. ' : '') : x.text + ' ',
       x.go === 'inbox' ? h('button', { class: 'link', onclick: () => openFile('inbox') }, 'Open the Inbox')
         : h('button', { class: 'link', onclick: () => openFile('books', thinTowns(r)) }, 'Open the Books'))),
-    calls: [callLeadView(r, 'courier-call', 'lead'), callLines(r, true)],
+    lead: callLeadView(r, 'courier-call', 'lead'), air: past ? null : airResult(r), calls: callLines(r, true),
     news: [titleLines(r, 'title-lines'), visitorLines(r, 'visitor-lines'), bidsLines(r, 'bids-lines'), townLines(r, 'town-lines'), turnLines(r, 'turn-lines'), airLine(r)],
     street: n => {
       const pic = streets[n.townId ?? townOf(n.townId, n.town)?.id ?? ''];
@@ -15970,13 +15716,9 @@ function resultsScreen(r: WeekReport): HTMLElement {
   const memos = mailOf(r).filter((it) => it.channel !== 'sports_page').length;
   // One way on (D146): the week button (hub T4); the bar says where it leads, with the Books and the Inbox; the paper keeps its own look.
   return h('section', { class: 'results-screen stack', id: 'results-screen' },
-    airResult(r),
-    marqueeChange(r),
-    nightScene(r),
-    ringScene(r),
-    watchAgain(r),
-    titleWall(r),
     frontPage(r),
+    marqueeChange(r),
+    titleWall(r),
     game?.guide?.step === 'result' ? resultCoach() : r.week > game!.scenario.startWeek ? tipsFor(r).map(key => laterTip(key)) : null,
     weekReview(r, null, { headline: false }),
     weekReportPanel(r, false, 'night', true),
@@ -16821,7 +16563,7 @@ const feudPage: BoardPage = {
   get booksTowns() { return booksTowns; }, set booksTowns(value: string[] | null) { booksTowns = value; },
   get booksMemoNight() { return booksMemoNight; }, set booksMemoNight(value: MemoNight | undefined) { booksMemoNight = value; },
   get recordScope() { return recordScope; }, set recordScope(value: 'season' | 'all') { recordScope = value; },
-  sceneSvg, openDetails, announce, visitPrice, raw, fillStrip, scorecard, face, firstReveal, openFile, openShow, openDate,
+  sceneSvg, openDetails, announce, visitPrice, raw, fillStrip, scorecard, face, firstReveal, startWhenSeen, openFile, openShow, openDate,
   skipReveal, dated, championLine, payrollTable, tvBooks, drawsPanel, showWord, venueLink, cardFront, cardsLink, wallAttrs,
 };
 connectBoards(feudPage);

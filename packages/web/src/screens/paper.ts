@@ -7,7 +7,8 @@ import type { Difficulty } from '../save';
 import { signedDollars } from '../week-money';
 import type { Weekday } from '@payoff/engine';
 import { dayName, dateLong, nightDate, nightLabel } from '../civil';
-import type { RingShot } from '../ring-still';
+import { venueState } from '../art';
+import type { RingShot, StillNight } from '../ring-still';
 import { paidChange, visitName, type RoadVisit } from '../towns';
 import { SLOT_TITLES, starText, price } from './formatters';
 
@@ -15,13 +16,17 @@ interface Paper {
   level: Difficulty;
   history: readonly WeekReport[];
   mast: Child;
+  again: Child;
   headline: string;
   story: string;
   town?: string;
   featuredBout(n: NightLine): { m: MatchLine; stole: boolean } | null;
   idByName(name: string): string | undefined | null;
   classicShort(): string;
-  still(a: string, b: string, top: string, shot: RingShot): HTMLElement;
+  still(a: string, b: string, top: string, shot: RingShot, night: StillNight): HTMLElement;
+  lead: Child;
+  /** What the week's broadcast did, right under the lead. */
+  air: Child;
   calls: Child;
   money: Child;
   news: Child;
@@ -54,13 +59,13 @@ function paperPhoto(r: WeekReport, p: Paper): HTMLElement | null {
   const [a, b] = m.ids ?? [p.idByName(m.a), p.idByName(m.b)];
   if (!a || !b) return null;
   const top = m.winnerId ?? (m.winner === m.b ? b : a);
-  const shot = m.winner === null ? 'draw' : m.finish === 'dirty' || m.finish === 'dq' || m.finish === 'draw' ? m.finish : 'clean';
+  const shot = m.winner === null ? 'draw' : news?.change ? 'belt' : m.finish === 'dirty' || m.finish === 'dq' || m.finish === 'draw' ? m.finish : 'clean';
   const date = nightDate(r.week, n.day as Weekday);
   const caption = feature?.stole ? `${m.a} and ${m.b} stole the show on the undercard${m.critic !== null ? ', ' + starText(m.critic) + ' by our critic' : ''}`
     : m.slot !== 'main' ? `${m.a} and ${m.b}${news?.change ? ', the title match,' : ''} on the undercard`
     : `${m.a} and ${m.b}, ${n.kind === 'tentpole' ? p.classicShort() + "'s " : 'the '}main event`;
   return h('figure', { class: 'fp-photo', id: 'fp-photo' },
-    p.still(a, b, top, shot),
+    p.still(a, b, top, shot, { cage: m.stip === 'cage', thin: venueState(n.attendance, n.capacity) === 'light' }), p.again,
     h('figcaption', {}, caption + '. ' + (m.broken ? 'Broken finish. ' : '') + (!m.winner && m.finish !== 'draw' ? 'No contest. ' : '') + dayName(date) + ' in ' + n.town + ', ' + dateLong(date) + '.'));
 }
 
@@ -159,16 +164,16 @@ export function illustratedPaper(r: WeekReport, p: Paper) {
   const money = business(r.nights, net).split(' · ');
   return h('article', { class: 'front-page ink-paper', id: 'front-page', 'aria-labelledby': 'results-title' },
     p.mast,
+    h('h2', { class: 'fp-banner', id: 'results-title', tabindex: -1 }, p.headline),
     h('div', { class: 'ink-cover' + (photograph ? ' paired' : '') }, photograph,
       h('div', { class: 'ink-story' },
-        h('h2', { class: 'fp-banner', id: 'results-title', tabindex: -1 }, p.headline),
         h('p', { class: 'fp-lead headline', id: 'week-headline' }, p.story),
         h('div', { class: 'fp-money' }, h('div', { class: 'num results-money', id: 'results-money' },
           money.map((item, i) => {
             const [figure, label] = item.split(' ');
             return [i ? h('span', { class: 'sr' }, ' · ') : null, h('span', {}, h('b', { class: i === 2 && net < 0 ? 'bad' : '' }, figure), ' ', label)];
-          })), p.money))),
-    p.calls, p.news, findings(r, p),
+          })), p.money), p.lead)),
+    p.air, findings(r, p), p.calls, p.news,
     h('div', { class: 'fp-nights', id: 'fp-nights' },
       cards.length ? heading('The matches', 'The critic’s stars') : null, cards.map(group => matches(r, p, group)),
       cards.length ? heading('Around the circuit', 'Color shows how full each hall was') : null,

@@ -863,7 +863,7 @@ export function drawnVenueSvg(v: VenueSceneInfo): string {
 }
 
 /** The arena inside (D167 slice 1): a dark house, the ring lit, red seats that read as empty at a glance. */
-export const AI = {
+const AI = {
   dark: '#070910', wall: '#121726', truss: '#2a2f3d', can: '#454b5b', lamp: '#ffe9b0', floor: '#181c29',
   riser: '#202536', riserHi: '#2e3448', aisle: '#2a3043', rail: '#5a6072', seat: '#6a2d2e', seatTop: '#8a3d37', seatLeg: '#3c1c1e',
   mat: '#ddd5c3', matShade: '#c3baa5', apron: '#24406a', apronHi: '#3a5f92', post: '#c9ccd3', ropes: ['#c0392f', '#ece7dc', '#3569a8'],
@@ -873,13 +873,13 @@ export const AI = {
 };
 /**
  * One of the crowd in a seat (D167): a hat or a tuft of hair, a face and a coat, 3 pixels wide, standing on `base`. With
- * `arms`, both arms up in a group of that class (the page shows them when the house reacts); `fist`, one arm only.
+ * `arms`, both arms up in a group of that class (the page shows them when the house reacts).
  */
-export function crowdPerson(r: () => number, x: number, base: number, arms?: string, fist = false): string {
+function crowdPerson(r: () => number, x: number, base: number, arms?: string): string {
   const coat = AI.coats[Math.floor(r() * AI.coats.length)]!, skin = AI.skin[Math.floor(r() * AI.skin.length)]!;
   const hat = r() < 0.45;
   const top = hat ? `<rect x="${x}" y="${base - 5}" width="3" height="1" fill="${AI.hat}"/>` : `<rect x="${x + 1}" y="${base - 5}" width="1" height="1" fill="${AI.hair[Math.floor(r() * AI.hair.length)]!}"/>`;
-  const raised = !arms ? '' : `<g class="${arms}">${fist ? '' : `<rect x="${x - 1}" y="${base - 6}" width="1" height="2" fill="${skin}"/>`}<rect x="${x + 3}" y="${base - 6}" width="1" height="2" fill="${skin}"/></g>`;
+  const raised = !arms ? '' : `<g class="${arms}"><rect x="${x - 1}" y="${base - 6}" width="1" height="2" fill="${skin}"/><rect x="${x + 3}" y="${base - 6}" width="1" height="2" fill="${skin}"/></g>`;
   return `${top}<rect x="${x + 1}" y="${base - 4}" width="1" height="1" fill="${skin}"/><rect x="${x}" y="${base - 3}" width="3" height="2" fill="${coat}"/>${raised}`;
 }
 /** One seat in the house: where it is, and when it fills (a lower rank fills first). */

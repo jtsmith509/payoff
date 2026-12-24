@@ -79,7 +79,7 @@ function serve() {
       return;
     }
     if (req.url.startsWith('/finishes/')) {
-      // Check 188 can request a 404, delay each file in ms or hold all answers until the player skips.
+      // Checks 140 and 188 can request a 404, delay each file in ms or hold all answers until they let go.
       const name = safeDecode(req.url.slice('/finishes/'.length).split('?')[0]);
       const hook = globalThis.__finishBlock;
       const file = path.join(site, 'finishes', name ?? '');
@@ -521,7 +521,7 @@ function watchFlashHeads() {
       if (face && this.canvas.width === 720 && this.canvas.height === 432) {
         const { a, b, c, d } = this.getTransform();
         window.__faces.push({ ...face, det: a * d - b * c, live: this.canvas.id === 'ms-canvas',
-          finish: finish.has(this.canvas), result: this.canvas.classList?.contains('fp-result') });
+          finish: finish.has(this.canvas) });
       }
       return result;
     };
@@ -1132,6 +1132,32 @@ async function sandboxRun(page, name = 'sandbox-week1-0.68.0.json') {
   await page.waitForSelector('#confirm-owner', { timeout: 60000 });
   if (await page.$('#intro-close')) await page.click('#intro-close');
 }
+/**
+ * The first big Saturday of a sandbox career whose belt is vacant, its main event booked to `finish` and run: a clean win
+ * crowns a champion, a disqualification leaves the belt where it was (checks 140, 141, 188, 1641).
+ */
+async function crownNight(page, finish = 'clean') {
+  await sandboxRun(page);
+  await page.click('#play-ahead summary');
+  await page.click('#play-go');
+  await page.waitForSelector('#recap');
+  await page.click('#confirm-owner');
+  await page.waitForSelector('#card-tab-big', { timeout: 60000 });
+  await page.click('#card-tab-big');
+  await page.waitForSelector('#big-card .bout.main');
+  await page.selectOption('#big-card .bout.main select[id$="-finish"]', finish);
+  await runCards(page);
+}
+/** The paper's one picture as the page has it (I494): what it shows, who is on top, its art or its two portraits, its size. */
+const paperStill = () => {
+  const s = document.querySelector('#fp-photo .ring-still');
+  if (!s) return null;
+  const img = s.querySelector('img[data-art]'), q = s.getBoundingClientRect(), faces = s.querySelectorAll(':scope > span');
+  return { shot: s.dataset.shot, top: s.dataset.top, art: img ? `${img.naturalWidth}x${img.naturalHeight}` : null, faces: faces.length,
+    down: [...faces].filter((x) => x.classList.contains('down')).length, size: [Math.round(q.width), Math.round(q.height)].join(),
+    moving: document.querySelector('#fp-photo').getAnimations({ subtree: true }).length };
+};
+const paperPainted = (page, timeout = 15000) => page.raw.waitForSelector('#fp-photo .ring-still img[data-art]', { timeout });
 /** Loads a promotion save as given, in place of the run on the page, and continues it: boot moves it from the story's key. */
 async function promotionRun(page, save) {
   await page.evaluate(([k, text]) => {
@@ -6691,9 +6717,8 @@ async function webkitOffice(browser) {
   }
 
   // 72. Port Quinlan on a Saturday night (D152): before the show the home arena stands beside the bill, with both faces
-  // on the bill once the main event is set; after it, the arena shows the crowd against its own seats (a sellout at the
-  // cheapest ticket hangs SOLD OUT), the paper photographs the featured bout with a dated caption, and reduced motion
-  // gets the still.
+  // on the bill once the main event is set; after it, the paper reports the sold-out house, with its one picture of the
+  // featured bout over a dated caption, the same after a reload.
   {
     const { ctx, page, errors } = await fresh(browser);
     await newRun(page);
@@ -6704,25 +6729,17 @@ async function webkitOffice(browser) {
     await page.waitForSelector('#show-bill');
     const before = { scene: !!(await page.$('.show-stage .venue-pic svg.vs-before')), scale: await page.$eval('.show-stage .venue-pic svg', (v) => v.getBoundingClientRect().width / v.viewBox.baseVal.width), faces: await page.$$eval('#show-bill .sb-face svg', (s) => s.length) };
     await page.click('#delegate-run');
-    await page.waitForSelector('#night-scene', { timeout: 120000 });
-    await page.raw.waitForSelector('#night-scene .arena-inside.painted');
-    const night = await page.$eval('#night-scene', (e) => ({ state: e.dataset.state, text: e.textContent, label: e.querySelector('svg').getAttribute('aria-label'), anim: e.querySelector('.venue-pic').classList.contains('pv-anim'),
-      inside: !!e.querySelector('svg.arena-inside.ai-sellout .ai-sro'), shares: [...e.querySelectorAll('svg.arena-inside [data-share]')].map((x) => x.dataset.share),
-      ring: window.getComputedStyle(e.querySelector('.ai-ring')).animationName, scale: e.querySelector('svg').getBoundingClientRect().width / e.querySelector('svg').viewBox.baseVal.width }));
-    const photo = await page.$eval('#fp-photo figcaption', (e) => e.textContent).catch(() => '');
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.waitForFunction(() => document.documentElement.dataset.motion === 'off', null, { timeout: 5000 }).catch(() => {});
-    const still = await page.$eval('#night-scene .ai-ring', (e) => window.getComputedStyle(e).animationName);
-    await page.emulateMedia({ reducedMotion: 'no-preference' });
-    // The reveal is recorded in the save (D167): after a reload the same night is its still.
+    await page.waitForSelector('#front-page', { timeout: 120000 });
+    const paper = async () => { await paperPainted(page); return { still: await page.evaluate(paperStill), house: await page.textContent('#fp-house-Sat'), story: await page.textContent('#week-headline'), photo: await page.textContent('#fp-photo figcaption') }; };
+    const night = await paper();
     await page.waitForTimeout(300);
     await page.reload();
     await continueRun(page);
-    await page.waitForSelector('#night-scene', { timeout: 60000 });
-    const again = await page.$eval('#night-scene .venue-pic', (e) => e.classList.contains('pv-anim'));
-    check(before.scene && Number.isInteger(before.scale) && before.faces === 2 && night.state === 'sellout' && /4,000 \/ 4,000/.test(night.text) && /Sold out/.test(night.text) && /^Inside the .+ arena on the night.*4,000 of 4,000/.test(night.label)
-      && night.inside && night.shares.length === 3 && night.shares.every((x) => Number(x) === 1) && night.anim && night.ring === 'ai-in' && Number.isInteger(night.scale) && still === 'none' && !again && /(Oct\.|October) 25, 1952\./.test(photo) && errors.length === 0,
-      `a Port Quinlan Saturday: the arena before the show beside a bill with both faces, then inside it a sold-out house, every seat filled and a row standing at the rail, against the hall's seats; a dated photo; a still for reduced motion, and a still after a reload (${JSON.stringify({ before, night: { ...night, text: night.text.slice(0, 60) }, photo: photo.slice(0, 80), still, again })})`);
+    await page.waitForSelector('#front-page', { timeout: 60000 });
+    const again = await paper();
+    check(before.scene && Number.isInteger(before.scale) && before.faces === 2 && /^4,000 of 4,000 · sold out/.test(night.house) && /sold-out house/.test(night.story)
+      && /(Oct\.|October) 25, 1952\./.test(night.photo) && JSON.stringify(again) === JSON.stringify(night) && errors.length === 0,
+      `a Port Quinlan Saturday: the arena before the show beside a bill with both faces, then a sold-out house in the paper under one dated picture, the same after a reload (${JSON.stringify({ before, night, again: again.photo, errors })})`);
     await ctx.close();
   }
   // 73. New Game (D154): each scenario shows one scene and its title, in the selected row on phones; the premise is up
@@ -7059,15 +7076,14 @@ async function webkitOffice(browser) {
       await page.waitForTimeout(300);
     }
     await page.waitForSelector('#front-page', { timeout: 60000 });
-    const scene = await page.evaluate(() => ({ size: document.getElementById('night-scene')?.dataset.size ?? null, champ: !!document.getElementById('title-lines'), h: Math.round(document.getElementById('night-scene')?.getBoundingClientRect().height ?? 0) }));
     await ctx.close();
     check(lines40.length <= 1 && bar.review === 'Review changes' && bar.run === 'Approve & run ▶'
       && rows.keys.join('|') === 'Rating outlook|Heat|Timing risk' && new Set(rows.tops).size === 1 && backTo === cand
       && office43.kind === 'main-event' && /This week · /.test(office43.text) && /Saturday's main event: .+ vs .+ is on the bill\./.test(cards43) && builder
       && night.includes(`past-${cell.week}-${cell.day}`) && close === 'Back to the Books' && returned === `books-week-${cell.week}`
       && ['Ring', 'Talk', 'Look', 'Drawing Power'].every((w) => heads.includes(w)) && named.includes('Sort by Ring') && named.includes('Sort by Drawing Power')
-      && (scene.size === 'strip' || (scene.size === 'tall' && scene.champ)) && errors.length === 0,
-      `pass 2: one Office line (week 43: ${office43.text.trim().slice(0, 80)}), the bar's new names, the shortlist's lined-up rows and the way back, an occupancy cell to its night and back, named Roster headers, and the short strip (${JSON.stringify({ lines40, bar, rows, backTo, kind43: office43.kind, cards43: cards43.slice(0, 80), builder, cell, night, close, returned, heads, scene })})`);
+      && errors.length === 0,
+      `pass 2: one Office line (week 43: ${office43.text.trim().slice(0, 80)}), the bar's new names, the shortlist's lined-up rows and the way back, an occupancy cell to its night and back, and named Roster headers (${JSON.stringify({ lines40, bar, rows, backTo, kind43: office43.kind, cards43: cards43.slice(0, 80), builder, cell, night, close, returned, heads, errors })})`);
   }
   // 78. A run keeps its own economy (D160, Codex): Replay and Load Game's restart start the same economy the run had,
   // whatever the page was opened with. Road on personal deals (the default, D175), finished and reopened from Load Game on a ?legacy page, stays on
@@ -8141,7 +8157,7 @@ async function webkitOffice(browser) {
     await page.raw.waitForSelector('#marquee-change .marquee-swap.painted');
     const mc = await page.evaluate(() => ({
       anim: !!document.querySelector('#marquee-change .pv-anim'), line: document.querySelector('#mc-line')?.textContent ?? '', label: document.querySelector('#marquee-change svg')?.getAttribute('aria-label') ?? '',
-      fresh: document.querySelectorAll('#marquee-change .mq-new').length, crate: !!document.querySelector('#marquee-change .mq-crate'), before: !!document.querySelector('#marquee-change + #night-scene'),
+      fresh: document.querySelectorAll('#marquee-change .mq-new').length, crate: !!document.querySelector('#marquee-change .mq-crate'), after: !!document.querySelector('#front-page ~ #marquee-change'),
       link: document.querySelector('#results-bill')?.textContent ?? '' }));
     await page.keyboard.press('Escape');
     const skipped = await page.$$eval('#marquee-change .pv-anim', (e) => e.length);
@@ -8158,7 +8174,7 @@ async function webkitOffice(browser) {
     const again = await page.$$eval('#marquee-change .pv-anim', (e) => e.length);
     const rec = (await saved(page)).revealed ?? [];
     await ctx.close();
-    check(!plain.marquee && /the bill, the house/.test(plain.link) && mc.anim && /replaced Billed Man in the main event, against /.test(mc.line) && /marquee after a change of bill/.test(mc.label) && mc.fresh > 0 && mc.crate && mc.before
+    check(!plain.marquee && /the bill, the house/.test(plain.link) && mc.anim && /replaced Billed Man in the main event, against /.test(mc.line) && /marquee after a change of bill/.test(mc.label) && mc.fresh > 0 && mc.crate && mc.after
       && /the change of bill/.test(mc.link) && skipped === 0 && /The management announces/.test(sf.slip) && /replaced Billed Man/.test(sf.slip) && sf.still && !sf.anim && /Change of bill/i.test(sf.snipe)
       && /Billed Man/.test(sf.poster) && back === 'mc-file' && again === 0 && rec.includes('marquee:47') && errors.length === 0,
       `the marquee substitution: the name changed on the marquee once, skippable, with the Show File's slip, snipe and still, and a still after a reload (${JSON.stringify({ plain, mc, skipped, sf: { ...sf, slip: sf.slip.slice(0, 160) }, back, again, rec })})`);
@@ -8272,9 +8288,8 @@ async function webkitOffice(browser) {
     await page.waitForSelector('#title-wall', { timeout: 120000 });
     const champ = (await page.textContent('#tw-name')).replace(/, champion$/, '');
     await page.keyboard.press('Escape');
-    const inside = await page.$eval('#night-scene svg', (s) => s.getAttribute('aria-label')).catch(() => '');
-    // The belt raise (D200): the crowning gets the ring shot, the new champion raised by the referee.
-    const ring = await page.evaluate(() => ({ kind: document.querySelector('#ring-moment')?.dataset.kind ?? null, label: document.querySelector('#ring-moment .label')?.textContent ?? '', head: document.querySelector('#rm-head')?.textContent ?? '' }));
+    // The crowning is the paper's picture (I494), the new champion wearing the belt; the office wall gets its first photograph.
+    const ring = await page.evaluate(() => ({ shot: document.querySelector('#fp-photo .ring-still')?.dataset.shot ?? null, photo: document.querySelector('#fp-photo figcaption')?.textContent ?? '', news: document.querySelector('#title-lines')?.textContent ?? '', wall: document.querySelector('#title-wall')?.textContent ?? '' }));
     await page.click('#results-bill');
     await page.waitForSelector('#file-dialog.show-file[open]');
     const bill = await page.textContent('#file-dialog');
@@ -8312,11 +8327,11 @@ async function webkitOffice(browser) {
     check(/never had a champion/.test(start.intro) && start.goals === 3 && start.form && start.on === false && start.prio === 'commission' && /bare place where a champion's photograph would hang/.test(bare) && /bare place on the office wall/.test(wall0) && /hanging by its strap/.test(wall1)
       && /championship is announced this week/.test(stop1) && office.on === true && office.name === 'Heavyweight Championship' && office.dates.length >= 2 && office.dates.some((d) => /week 21$/.test(d)) && office.when === '21' && office.prio === 'commission'
       && /no first defense/.test(warn) && /announced the Heavyweight Championship/.test(announced) && cands.length >= 2
-      && /first champion is crowned this Saturday/.test(stop2) && prio2 === 'crowning' && titled === 'For the vacant Heavyweight Championship' && champ.length > 0 && /on a table at ringside/.test(inside) && /First Champion to Be Crowned/i.test(bill) && ring.kind === 'belt' && ring.label === 'A first champion' && ring.head.startsWith(`${champ}, `) && lineageNight
+      && /first champion is crowned this Saturday/.test(stop2) && prio2 === 'crowning' && titled === 'For the vacant Heavyweight Championship' && champ.length > 0 && /First Champion to Be Crowned/i.test(bill) && ring.shot === 'belt' && ring.photo.includes(champ) && ring.news.includes(`${champ} won the vacant`) && /The first photograph on the wall/.test(ring.wall) && lineageNight
       && crowned.goals.length === 3 && crowned.goals[0].done && crowned.goals[0].text.startsWith(`✓The first champion: ${champ}, crowned Week 21 · Sat. May 24Confirmed`) && !crowned.goals[1].done && crowned.goals[1].text.includes('3 official stars') && crowned.dates.endsWith(`${champ} defending`)
       && /Week 25 · Defend · Sat\. June 21.*3 official stars needed/.test(crowned.tile) && !/Crown the first/.test(crowned.tile)
       && /^(You won .+ became Port Quinlan’s first champion\.|You lost (The defense earned [\d.]+ stars?\. You needed [\d.]+|No title defense in June|The office broke even|The office lost \$[\d,.]+)\.)$/.test(end.heading) && end.pic.includes(champ) && end.goals.length === 3 && /^✓Crown the first champion/.test(end.goals[0]) && /%/.test(end.crown) && /%/.test(end.defense) && errors.length === 0,
-      `the First Champion: announced at the April Saturday, crowned by the player's pairing on crowning night, judged at the third Saturday (${JSON.stringify({ start, crowned, bare, stop1, office, warn, announced: announced.slice(0, 120), cands: cands.length, wall0, wall1, inside, bill: /First Champion to Be Crowned/i.test(bill), ring, lineageNight, stop2, prio2, pair, titled, champ, end, errors })})`);
+      `the First Champion: announced at the April Saturday, crowned by the player's pairing on crowning night, judged at the third Saturday (${JSON.stringify({ start, crowned, bare, stop1, office, warn, announced: announced.slice(0, 120), cands: cands.length, wall0, wall1, bill: /First Champion to Be Crowned/i.test(bill), ring, lineageNight, stop2, prio2, pair, titled, champ, end, errors })})`);
   }
   // 101. Wrestling on Channel 6 (D166, D172): New Game offers it; it opens in January with the station's dates in the
   // intro, goals and masthead. Play ahead stops after the offer (a letter in the Inbox) and before the first episode;
@@ -9419,8 +9434,8 @@ async function webkitOffice(browser) {
     await runCards(page);
     // The belt has a past (the jumped champion's reign), so its April winner is a new champion, not the first (the
     // Promotion Mode audit, Version 229).
-    await page.waitForSelector('#ring-moment', { timeout: 120000, state: 'attached' }).catch(() => {});
-    const ring = await page.evaluate(() => ({ kind: document.querySelector('#ring-moment')?.dataset.kind ?? null, label: document.querySelector('#ring-moment .label')?.textContent ?? '' }));
+    await page.waitForSelector('#title-lines', { timeout: 120000, state: 'attached' }).catch(() => {});
+    const ring = await page.evaluate(() => ({ shot: document.querySelector('#fp-photo .ring-still')?.dataset.shot ?? null, news: document.querySelector('#title-lines')?.textContent ?? '' }));
     let holder = '';
     for (let k = 0; k < 40 && !(await page.$('.verdict')); k++) {
       if (await page.isVisible('dialog[open], [role="dialog"]').catch(() => false)) { await page.keyboard.press('Escape'); await page.waitForTimeout(200); continue; }
@@ -9451,7 +9466,7 @@ async function webkitOffice(browser) {
       && panel.vet.includes(vetName) && /the veteran, Drawing Power/.test(panel.vet) && panel.pro.includes(proName) && /the prospect, Drawing Power \d+ · a newcomer, \d+ short of the 500 May needs/.test(panel.pro)
       && panel.cands >= 3
       && april.week === '17' && /^To April's Saturday/.test(april.mast) && booked !== null && picked.startsWith(proName)
-      && holder === `${proName} holds the Heavyweight Championship` && ring.kind === 'belt' && ring.label === 'A new champion'
+      && holder === `${proName} holds the Heavyweight Championship` && ring.shot === 'belt' && ring.news.includes(proName) && /new champion/.test(ring.news) && !/first champion/.test(ring.news)
       && /^(You won .+ holds the belt\. May drew \$[\d,.]+|You lost (The belt is still vacant|May’s gate fell \$[\d,.]+ short|.+ needed [\d.]+ more Drawing Power))\.$/.test(end.heading)
       && end.goals.length === 3 && /^.Crown a new champion: /.test(end.goals[0]) && /^.May's Saturday grosses \$7,000 or more: /.test(end.goals[1]) && /^.A champion with Drawing Power 500 or more: /.test(end.goals[2])
       && /^May's Saturday\$[\d,]+(?:\.\d\d)?[\d,]+ of 4,000 · March's: \$4,000$/.test(end.house) && /^The champion's Drawing Power([\d.]+(, [\d.]+ short of 500)?against 500|no champion)$/.test(end.star)
@@ -10964,143 +10979,54 @@ async function webkitOffice(browser) {
       && /^The office's price \(\$\d+\.\d\d\)$/.test(steps.office.opt) && steps.office.by === 'office' && steps.office.sel === 'office' && errors.length === 0,
       `Saturday's own price over the calendar: set, held through the loop weeks, reset with "Same as the road" and executed, the road raised and followed, a price that survives the five weeks from week 12's Saturday to week 17's, and handed back to the office (${JSON.stringify({ road0, want, road1, want2, steps, errors })})`);
   }
-  // 140. The belt raise (D200): a vacant title won on the big night gets the ring shot on the week's results. Behind the
-  // Show File that opens after a big show it waits as its still; closed, it plays once, from when it's on screen: the
-  // referee raises the hand, then the belt goes up and a glint crosses it, the house reacting at the raise. Continue is
-  // there throughout; a click settles it to its last pose; a reload shows the still, recorded in the save; with reduced
-  // motion it's the still from the start. This is the pixel shot: the painted finish's files are held back (a 404 from
-  // the test server), so it falls back as a missing file would (check 188 has the painted one).
+  // 140. The new champion's picture without its files (D200, I494). With the finish art missing (a 404 from the test server)
+  // the paper keeps the two portraits in the picture's place, the beaten one dimmed, with Continue there and no error. The
+  // next visit asks again, and the new champion is wearing the belt.
   {
     globalThis.__finishBlock = 'block';
     try {
       const { ctx, page, errors } = await fresh(browser);
-      await sandboxRun(page);
-      await page.click('#play-ahead summary');
-      await page.click('#play-go');
-      await page.waitForSelector('#recap');
-      await page.click('#confirm-owner');
-      await page.waitForSelector('#card-tab-big', { timeout: 60000 });
-      await page.click('#card-tab-big');
-      await page.waitForSelector('#big-card .bout.main');
-      await page.selectOption('#big-card .bout.main select[id$="-finish"]', 'clean');
-      await runCards(page);
+      await crownNight(page);
       await page.waitForSelector('#sf-continue', { timeout: 120000 });
-      const behind = await page.evaluate(() => ({ there: !!document.querySelector('#ring-moment'), anim: !!document.querySelector('#ring-moment .pv-anim') }));
       await page.click('#sf-continue');
       await page.waitForSelector('#file-dialog', { state: 'detached' });
-      await page.waitForSelector('#ring-moment');
-      await page.waitForFunction(() => !!document.querySelector('#ring-moment svg.ring-shot'), null, { timeout: 10000 });
-      const shot = await page.evaluate(() => {
-        const f = document.querySelector('#ring-moment');
-        return { kind: f.dataset.kind, key: f.dataset.key, anim: !!f.querySelector('.ring-pic.pv-anim'), label: f.querySelector('svg').getAttribute('aria-label'), head: f.querySelector('#rm-head')?.textContent ?? '',
-          line: f.querySelector('#rm-line')?.textContent ?? '', poses: f.querySelectorAll('.rs-pose').length, continueOn: !!document.querySelector('#results-continue:not([disabled])') };
-      });
-      await page.$eval('#ring-moment', (e) => e.scrollIntoView({ block: 'center' }));
-      await page.waitForFunction(() => !document.querySelector('#ring-moment .pv-wait'), null, { timeout: 5000 }).catch(() => {});
-      // Every animation of the shot held at a moment from its start (the lead-in --rs0 included): which pose shows, and
-      // whether the house has its arms up yet.
-      const at = (t) => page.evaluate((t) => {
-        const pic = document.querySelector('#ring-moment .ring-pic');
-        const rs0 = parseFloat(window.getComputedStyle(pic).getPropertyValue('--rs0')) || 0;
-        for (const a of pic.getAnimations({ subtree: true })) { a.pause(); a.currentTime = (rs0 + t) * 1000; }
-        const op = (e) => Number(window.getComputedStyle(e).opacity);
-        return { rs0, poses: [...pic.querySelectorAll('.rs-pose')].map(op), arms: Math.max(0, ...[...pic.querySelectorAll('.rs-sec .rs-arms')].map(op)), glint: op(pic.querySelector('.rs-glint')) };
-      }, t);
-      const waiting = await page.evaluate(() => !!document.querySelector('#ring-moment .pv-wait'));
-      const frames = { start: await at(0.1), raise: await at(0.5), aloft: await at(0.75), held: await at(3) };
-      await page.click('#ring-moment');
-      const settled = await page.evaluate(() => ({ anim: document.querySelectorAll('#ring-moment .pv-anim').length, poses: [...document.querySelectorAll('#ring-moment .rs-pose')].map((e) => Number(window.getComputedStyle(e).opacity)) }));
-      await page.reload();
-      await continueRun(page);
-      await page.waitForSelector('#ring-moment', { timeout: 60000 });
-      await page.waitForFunction(() => !!document.querySelector('#ring-moment svg.ring-shot'), null, { timeout: 10000 });
-      const again = await page.evaluate(() => ({ anim: document.querySelectorAll('#ring-moment .pv-anim').length, final: Number(window.getComputedStyle(document.querySelector('#ring-moment .rs-final')).opacity) }));
-      const rec = (await saved(page)).revealed ?? [];
+      await page.raw.waitForSelector('#fp-photo .ring-still');
+      await page.waitForTimeout(2500);
+      const missing = await page.evaluate(paperStill), onward = !!(await page.$('#results-continue:not([disabled])'));
+      const champ = (await saved(page)).world.promotion?.title?.holder ?? null;
+      globalThis.__finishBlock = undefined;
+      await page.click('#results-continue');
+      await page.waitForSelector('#last-week-line', { timeout: 60000 });
+      await page.click('#see-results');
+      await paperPainted(page).catch(() => {});
+      const next = await page.evaluate(paperStill);
       await ctx.close();
-      // Reduced motion: the still, with nothing moving.
-      const rm = await fresh(browser);
-      await rm.page.emulateMedia({ reducedMotion: 'reduce' });
-      await rm.page.click('#new-game');
-      await rm.page.click('#scenario-promotion-1952');
-      await rm.page.click('#start-scenario, #start-promotion');
-      await rm.page.waitForSelector('#draft-start', { timeout: 60000 });
-      await rm.page.click('#draft-start');
-      await rm.page.waitForSelector('#confirm-owner', { timeout: 60000 });
-      await rm.page.click('#intro-close');
-      await rm.page.click('#play-ahead summary');
-      await rm.page.click('#play-go');
-      await rm.page.waitForSelector('#recap');
-      await rm.page.click('#confirm-owner');
-      await rm.page.waitForSelector('#card-tab-big', { timeout: 60000 });
-      await rm.page.click('#card-tab-big');
-      await rm.page.waitForSelector('#big-card .bout.main');
-      await rm.page.selectOption('#big-card .bout.main select[id$="-finish"]', 'clean');
-      await runCards(rm.page);
-      await rm.page.waitForSelector('#ring-moment', { timeout: 120000 });
-      await rm.page.waitForFunction(() => !!document.querySelector('#ring-moment svg.ring-shot'), null, { timeout: 10000 });
-      const still = await rm.page.evaluate(() => ({ motion: document.documentElement.dataset.motion, running: document.querySelector('#ring-moment .ring-pic').getAnimations({ subtree: true }).length,
-        poses: [...document.querySelectorAll('#ring-moment .rs-pose')].map((e) => Number(window.getComputedStyle(e).opacity)) }));
-      await rm.ctx.close();
-      const only = (ps, k) => ps.every((o, i) => (i === k ? o === 1 : o === 0));
-      check(behind.there && !behind.anim && shot.kind === 'belt' && /^\d+:Sat:/.test(shot.key) && shot.anim && shot.poses === 3 && shot.continueOn && !waiting
-        && /holds the Heavyweight Championship overhead while the referee raises the winner's hand/.test(shot.label) && /, Heavyweight Championship$/.test(shot.head) && /^.+ beat .+ · \d+ min\. .+ wins the Heavyweight Championship as first champion\.$/.test(shot.line)
-        && only(frames.start.poses, 0) && frames.start.arms === 0 && frames.start.glint === 0 && only(frames.raise.poses, 1) && frames.raise.arms > 0 && frames.raise.glint === 0 && only(frames.aloft.poses, 2) && frames.aloft.glint === 1 && only(frames.held.poses, 2) && frames.held.glint === 0 && frames.held.arms === 1
-        && settled.anim === 0 && only(settled.poses, 2) && again.anim === 0 && again.final === 1 && rec.some((k) => k.startsWith(`ring:${shot.key}:`))
-        && still.motion === 'off' && still.running === 0 && only(still.poses, 2) && errors.length === 0 && rm.errors.length === 0,
-        `the belt raise: held behind the Show File, played once when seen (hand raised, then the belt aloft with a glint, the house up at the raise), skippable, Continue there throughout, the still after a reload and under reduced motion (${JSON.stringify({ behind, shot, waiting, frames, settled, again, rec: rec.filter((k) => k.startsWith('ring:')), still })})`);
+      check(champ && missing?.shot === 'belt' && missing.top === champ && missing.art === null && missing.faces === 2 && missing.down === 1 && onward
+        && next?.shot === 'belt' && next.top === champ && next.art === '720x432' && next.size === missing.size && errors.length === 0,
+        `the new champion's picture: two portraits in its place while the files are missing, the champion wearing the belt on the next visit (${JSON.stringify({ champ, missing, onward, next, errors })})`);
     } finally {
       globalThis.__finishBlock = undefined;
     }
   }
-  // 141. A finish the referee calls off (D200): the same crowning night booked as a disqualification keeps the belt
-  // vacant, so there is no belt raise; the ring shows the main event's finish as it was settled: the referee steps in and
-  // waves it off, no one's hand raised, the house in short bursts with fists among the cheers. Its words beside it say
-  // what happened. At a phone's width it sits under its words' column without pushing the page sideways. The pixel shot,
-  // the painted finish's files held back as in check 140.
+  // 141. A finish the referee calls off (D200): the same crowning night booked as a disqualification keeps the belt vacant,
+  // so nobody wears it in the paper. The picture is the disqualification, the story says so, the title news says the belt
+  // is still vacant, and no photograph goes up on the wall. At a phone's width the picture fills the column without
+  // pushing the page sideways.
   {
-    globalThis.__finishBlock = 'block';
-    try {
-      const { ctx, page, errors } = await fresh(browser);
-      await page.setViewportSize({ width: 390, height: 844 });
-      await sandboxRun(page);
-      await page.click('#play-ahead summary');
-      await page.click('#play-go');
-      await page.waitForSelector('#recap');
-      await page.click('#confirm-owner');
-      await page.waitForSelector('#card-tab-big', { timeout: 60000 });
-      await page.click('#card-tab-big');
-      await page.waitForSelector('#big-card .bout.main');
-      await page.selectOption('#big-card .bout.main select[id$="-finish"]', 'dq');
-      await runCards(page);
-      await page.waitForSelector('#sf-continue', { timeout: 120000 });
-      await page.click('#sf-continue');
-      await page.waitForSelector('#file-dialog', { state: 'detached' });
-      await page.waitForSelector('#ring-moment');
-      await page.waitForFunction(() => !!document.querySelector('#ring-moment svg.ring-shot'), null, { timeout: 10000 });
-      await page.$eval('#ring-moment', (e) => e.scrollIntoView({ block: 'center' }));
-      await page.waitForFunction(() => !document.querySelector('#ring-moment .pv-wait'), null, { timeout: 5000 }).catch(() => {});
-      const shot = await page.evaluate(() => {
-        const f = document.querySelector('#ring-moment'), pic = f.querySelector('.ring-pic');
-        const hit = parseFloat(window.getComputedStyle(f.querySelector('svg')).getPropertyValue('--hit')) || 0;
-        const rs0 = parseFloat(window.getComputedStyle(pic).getPropertyValue('--rs0')) || 0;
-        const at = (t) => { for (const a of pic.getAnimations({ subtree: true })) { a.pause(); a.currentTime = (rs0 + t) * 1000; } return [...pic.querySelectorAll('.rs-pose')].map((e) => Number(window.getComputedStyle(e).opacity)); };
-        const early = at(0.1), later = at(hit + 0.05), held = at(3);
-        const r = f.getBoundingClientRect(), art = pic.getBoundingClientRect();
-        return { kind: f.dataset.kind, label: f.querySelector('svg').getAttribute('aria-label'), head: f.querySelector('#rm-head').textContent, line: f.querySelector('#rm-line').textContent, lab: f.querySelector('.label').textContent,
-          poses: f.querySelectorAll('.rs-pose').length, fists: f.querySelectorAll('.rs-fist').length, early, later, held, hit,
-          fits: document.documentElement.scrollWidth <= window.innerWidth, width: Math.round(r.width), artWidth: Math.round(art.width), continueOn: !!document.querySelector('#results-continue:not([disabled])') };
-      });
-      const champ = (await saved(page)).world.promotion?.title?.holder ?? null;
-      await ctx.close();
-      const only = (ps, k) => ps.every((o, i) => (i === k ? o === 1 : o === 0));
-      check(shot.kind === 'called_off' && champ === null && shot.poses === 3 && shot.fists > 0 && /^Saturday's main event$/.test(shot.lab)
-        && shot.head === 'Official decision' && /^.+ beat .+ by disqualification · \d+ min\. .+ refused to break\. The Heavyweight Championship is still vacant\.$/.test(shot.line)
-        && /the referee steps between .+ and .+ and waves it off; no one's hand is raised/.test(shot.label) && /burst/.test(shot.label)
-        && only(shot.early, 0) && only(shot.later, 1) && only(shot.held, 2) && shot.fits && shot.artWidth >= 320 && shot.continueOn && errors.length === 0,
-        `a DQ keeps the belt vacant and the ring shows the referee calling it off, no one raised, the house in bursts, at a phone's width (${JSON.stringify({ shot, champ, errors })})`);
-    } finally {
-      globalThis.__finishBlock = undefined;
-    }
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await crownNight(page, 'dq');
+    await page.waitForSelector('#sf-continue', { timeout: 120000 });
+    await page.click('#sf-continue');
+    await page.waitForSelector('#file-dialog', { state: 'detached' });
+    await paperPainted(page);
+    const still = await page.evaluate(paperStill);
+    const words = await page.evaluate(() => ({ story: document.querySelector('#week-headline').textContent, news: document.querySelector('#title-lines')?.textContent ?? '', wall: !!document.querySelector('#title-wall'),
+      fits: document.documentElement.scrollWidth <= window.innerWidth, onward: !!document.querySelector('#results-continue:not([disabled])') }));
+    const champ = (await saved(page)).world.promotion?.title?.holder ?? null;
+    await ctx.close();
+    check(champ === null && still?.shot === 'dq' && still.art === '720x432' && Number(still.size.split(',')[0]) >= 320 && /by disqualification/.test(words.story) && /still vacant/.test(words.news) && !words.wall && words.fits && words.onward && errors.length === 0,
+      `a DQ keeps the belt vacant: the paper shows the disqualification at a phone's width and nobody wearing it (${JSON.stringify({ champ, still, words, errors })})`);
   }
   // 142. Jobber's advice in the Television Bids (D201): on territory 21 on Jobber the Office's plans sit with the letters, one
   // recommended with its reason (the face, while the hour with the fourth station reaches three towns). Following it
@@ -13722,295 +13648,81 @@ async function webkitOffice(browser) {
     check(rows.length === 4 && rows.every((r) => r.word === 'Locked' && r.clear && (/draw$/.test(r.what) ? r.title === 'Locked in' : /^Locked in: .+ wins$/.test(r.title) && / wins/.test(r.what))) && errors.length === 0,
       `the running order's locked rows read "Locked", clear of Change, the winner beneath (${JSON.stringify(rows)}; ${errors.join(' | ').slice(0, 200)})`);
   }
-  // 188. The painted finish (the painted-finishes plan, Task 5; I323): check 140's crowning night, its two wrestlers
-  // painted, shows the painted moment, the front rows rising at the impact, then a cut to its result, on canvases in the
-  // pixel shot's 5:3 place; the figures are the bout's own wrestlers by ID (the new champion first), not the billed
-  // names. A reload shows the result still, the moment not replayed. With the finish files missing (a pinned build whose
-  // hashed file is gone), the pixel shot and no error, one console note; with them slower than 4 s once the picture is in
-  // view, only the dark ground until they arrive. Reduced motion draws the result only. Leaving the results before
-  // the art arrives and opening them again shows the painted result, never a swap while in view. Slow files,
-  // even with the Show File held open, still give the painted
-  // finish. A painting that can't be drawn (its pixels unreadable) falls back to the pixel shot, whether it is drawn as
-  // the files arrive or at once from files already in. Skipped (Escape) while the art loads, the painting that arrives
-  // shows its result still; a planner that throws gives the pixel shot (BACKLOG 90).
+  // 188. One picture, however its files arrive (I323, I494). On check 140's crowning night it is behind the Show File, then
+  // in the paper: the new champion, belted, still, and the same after a reload and under reduced motion. Slow files leave the
+  // two portraits in its place until they come, then the picture takes the same frame. Leaving while they load and opening
+  // the paper again ends on the picture. A painting whose pixels can't be read, or one that can't be planned (BACKLOG 90),
+  // keeps the portraits. The page never reports an error.
   {
     const hook = (v) => { globalThis.__finishBlock = v; };
-    // Waits that must not take the harness's way past the results (shimResults continues when a selector is absent).
-    const until = (page, sel, ms) => page.waitForFunction((x) => !!document.querySelector(x), sel, { timeout: ms }).catch(() => {});
-    // The page's own console: errors (the browser's line for a missing file apart, which no page code writes) and notes.
-    const watch = (page) => {
-      const out = { errors: [], notes: [], loads: 0 };
-      page.on('console', (m) => { const t = m.text(); if (m.type() === 'error') { if (/^Failed to load resource/.test(t)) out.loads++; else out.errors.push(t); } else if (/^finish: /.test(t)) out.notes.push(t); });
-      return out;
-    };
-    // hold: ms with the Show File left open, the picture scrolled into place behind it; what the picture was then.
-    let behind = null;
-    const toRing = async (page, reduced, hold = 0) => {
-      if (reduced) await page.emulateMedia({ reducedMotion: 'reduce' });
-      await sandboxRun(page);
-      await page.click('#play-ahead summary');
-      await page.click('#play-go');
-      await page.waitForSelector('#recap');
-      await page.click('#confirm-owner');
-      await page.waitForSelector('#card-tab-big', { timeout: 60000 });
-      await page.click('#card-tab-big');
-      await page.waitForSelector('#big-card .bout.main');
-      await page.selectOption('#big-card .bout.main select[id$="-finish"]', 'clean');
-      await runCards(page);
-      await page.waitForSelector('#sf-continue', { timeout: 120000 });
-      if (hold) {
-        behind = await page.evaluate(() => {
-          const f = document.querySelector('#ring-moment');
-          f?.scrollIntoView({ block: 'center' });
-          const r = f?.getBoundingClientRect();
-          return { art: f?.dataset.art ?? null, inView: !!r && r.top >= 0 && r.bottom <= window.innerHeight, modal: !!document.querySelector('#file-dialog[open]') };
-        });
-        await page.waitForTimeout(hold);
-      }
-      await page.click('#sf-continue');
-      await page.waitForSelector('#file-dialog', { state: 'detached' });
-      await page.waitForSelector('#ring-moment', { timeout: 120000 });
-      await page.$eval('#ring-moment', (e) => e.scrollIntoView({ block: 'center' }));
-    };
-    const state = (page) => page.evaluate(() => {
-      const f = document.querySelector('#ring-moment');
-      if (!f) return null;
-      const cs = [...f.querySelectorAll('canvas.finish-paint')], res = f.querySelector('canvas.fp-result');
-      let paint = false;
-      try { if (res) { const d = res.getContext('2d').getImageData(0, 0, res.width, res.height).data; for (let i = 3; i < d.length; i += 4 * 101) if (d[i] > 0) { paint = true; break; } } } catch { paint = 'unreadable'; }
-      const r = res?.getBoundingClientRect();
-      return { art: f.dataset.art ?? null, fighters: f.dataset.fighters ?? '', canvases: cs.map((c) => [...c.classList].filter((k) => k !== 'finish-paint').join(' ')),
-        anim: !!f.querySelector('.finish-frame.pv-anim'), svg: !!f.querySelector('svg.ring-shot'), paint,
-        visible: !!res && res.checkVisibility() && r.width >= 200 && Math.abs(r.width / r.height - 5 / 3) < 0.02, result: res ? Number(getComputedStyle(res).opacity) : null,
-        label: f.querySelector('.finish-frame, svg.ring-shot')?.getAttribute('aria-label') ?? '' };
-    });
-    // The art's state while the picture is in view, every 100 ms for `ms`.
-    const watchArt = async (page, ms) => { const out = [], t0 = Date.now(); while (Date.now() - t0 <= ms) { out.push([Date.now() - t0, await page.$eval('#ring-moment', (f) => f.dataset.art ?? null)]); await page.waitForTimeout(100); } return out; };
+    // The page's own console errors (the browser's line for a missing file apart, which no page code writes).
+    const watch = (page) => { const out = []; page.on('console', (m) => { if (m.type() === 'error' && !/^Failed to load resource/.test(m.text())) out.push(m.text()); }); return out; };
     // A fresh browser on the same save: nothing cached, the files asked for again.
     const reopen = async (store, v, init) => {
       hook(v);
-      const x = await fresh(browser, init);
-      const w = watch(x.page);
-      await x.page.evaluate((s) => { localStorage.clear(); for (const [k, val] of Object.entries(s)) localStorage.setItem(k, val); }, store);
+      const x = await fresh(browser, init), log = watch(x.page);
+      await x.page.evaluate((all) => { localStorage.clear(); for (const [k, val] of Object.entries(all)) localStorage.setItem(k, val); }, store);
       await x.page.reload();
       await continueRun(x.page);
-      await x.page.waitForSelector('#ring-moment', { timeout: 60000 });
-      await x.page.$eval('#ring-moment', (e) => e.scrollIntoView({ block: 'center' }));
-      return { ...x, w };
+      await x.page.raw.waitForSelector('#fp-photo .ring-still', { timeout: 60000 });
+      return { ...x, look: async () => ({ ...(await x.page.evaluate(paperStill)), errors: [...x.errors, ...log] }) };
     };
-    // A painting whose pixels can't be read: getImageData throws (on either kind of canvas) while window.__failPaint is set.
-    const failPaint = (on) => `(() => { for (const C of [globalThis.CanvasRenderingContext2D, globalThis.OffscreenCanvasRenderingContext2D]) { if (!C) continue; const g = C.prototype.getImageData; C.prototype.getImageData = function (...a) { if (window.__failPaint) throw new DOMException('test: pixels unreadable', 'SecurityError'); return g.apply(this, a); }; } window.__failPaint = ${on}; })()`;
-    // A planner that throws (BACKLOG 90): the page's finish index with no figures in any painting.
+    // A painting whose pixels can't be read, and a planner that throws (no figures in any painting).
+    const failPaint = `for (const C of [globalThis.CanvasRenderingContext2D, globalThis.OffscreenCanvasRenderingContext2D]) if (C) C.prototype.getImageData = () => { throw new DOMException('test: pixels unreadable', 'SecurityError'); };`;
     const noFigures = `document.addEventListener('DOMContentLoaded', () => { const el = document.getElementById('finish-data'); if (!el) return; const d = JSON.parse(el.textContent); for (const p of Object.values(d.paintings)) if (!('same' in p)) p.figures = {}; el.textContent = JSON.stringify(d); });`;
-    let painted, frames, fighters, expected, reload, blocked, slow, slowArt, reduced, left, back, backArt, heldArt, held, broke, brokeNow, retry, again, swapped, skipped, unplanned;
+    const seen = {};
+    let champ;
     try {
       hook(undefined);
-      const { ctx, page, errors } = await fresh(browser);
-      const w = watch(page);
-      await toRing(page);
-      await until(page, '#ring-moment[data-art="painted"] .finish-frame.pv-anim:not(.pv-wait)', 8000);
-      painted = await state(page);
-      // Every animation of the frame held at a moment from its start (the lead-in --rs0 included).
-      const at = (t) => page.evaluate((t) => {
-        const fr = document.querySelector('#ring-moment .finish-frame');
-        if (!fr) return null;
-        const v = (k) => parseFloat(getComputedStyle(fr).getPropertyValue(k)) || 0, rs0 = v('--rs0'), hit = v('--hit'), cut = v('--cut');
-        const when = t === 'start' ? 0.05 : t === 'risen' ? cut - 0.02 : 3;
-        for (const a of fr.getAnimations({ subtree: true })) { a.pause(); a.currentTime = (rs0 + when) * 1000; }
-        const op = (k) => Number(getComputedStyle(fr.querySelector(`.${k}`)).opacity);
-        return { hit, cut, moment: op('fp-moment'), react: op('fp-react'), result: op('fp-result') };
-      }, t);
-      frames = { start: await at('start'), risen: await at('risen'), held: await at('held') };
-      const sv = await saved(page);
-      const holder = sv.world.promotion?.title?.holder ?? null;
-      const main = sv.reports.at(-1)?.nights.find((n) => n.kind !== 'loop')?.matches.find((m) => m.ids?.includes(holder));
-      expected = main ? [holder, main.ids.find((x) => x !== holder)].join(' ') : null;
-      fighters = { errors: [...errors, ...w.errors], notes: w.notes };
+      const { ctx, page, errors } = await fresh(browser), log = watch(page);
+      await crownNight(page);
+      await page.waitForSelector('#sf-continue', { timeout: 120000 });
+      seen.behind = await page.evaluate(() => ({ shot: document.querySelector('#fp-photo .ring-still')?.dataset.shot, modal: !!document.querySelector('#file-dialog[open]') }));
+      await page.click('#sf-continue');
+      await page.waitForSelector('#file-dialog', { state: 'detached' });
+      await paperPainted(page);
+      seen.first = { ...(await page.evaluate(paperStill)), errors: [...errors, ...log] };
+      champ = (await saved(page)).world.promotion?.title?.holder ?? null;
+      const store = await page.evaluate(() => Object.fromEntries(Object.keys(localStorage).map((k) => [k, localStorage.getItem(k)])));
+      await page.emulateMedia({ reducedMotion: 'reduce' });
       await page.reload();
       await continueRun(page);
-      await page.waitForSelector('#ring-moment', { timeout: 60000 });
-      await page.$eval('#ring-moment', (e) => e.scrollIntoView({ block: 'center' }));
-      await until(page, '#ring-moment[data-art="painted"]', 8000);
-      reload = { ...(await state(page)), errors: [...errors, ...w.errors] };
-      const store = await page.evaluate(() => Object.fromEntries(Object.keys(localStorage).map((k) => [k, localStorage.getItem(k)])));
+      await paperPainted(page);
+      seen.again = { ...(await page.evaluate(paperStill)), errors: [...errors, ...log] };
       await ctx.close();
-      // The files missing: a true 404 here (a real host's HTML answer errors the same way in an <img>).
-      const b = await reopen(store, 'block');
-      await until(b.page, '#ring-moment[data-art="pixel"]', 8000);
-      await b.page.waitForTimeout(500);
-      blocked = { ...(await state(b.page)), errors: [...b.errors, ...b.w.errors], notes: b.w.notes, loads: b.w.loads };
-      await b.ctx.close();
-      // The files take longer than the former four-second cutoff. No pixel shot before arrival.
-      const late = Promise.withResolvers();
-      const s = await reopen(store, late.promise);
-      const frame = s.page.locator('#ring-moment .finish-frame');
-      const before = await frame.evaluate(pictureSize);
-      slowArt = await watchArt(s.page, 4500);
-      const ground = await state(s.page);
+      // Slow: every answer held past four seconds.
+      const late = Promise.withResolvers(), slow = await reopen(store, late.promise);
+      await slow.page.waitForTimeout(4500);
+      seen.waiting = await slow.look();
       late.resolve();
-      await until(s.page, '#ring-moment[data-art="painted"]', 8000);
-      slowArt.push(...await watchArt(s.page, 300));
-      check(ground.art === 'waiting' && !ground.svg && before.every(Boolean) && before.join() === (await frame.evaluate(pictureSize)).join(),
-        'Even after four seconds the dark finish frame holds its place for the painting');
-      slow = { ...(await state(s.page)), errors: [...s.errors, ...s.w.errors], notes: s.w.notes };
-      await s.ctx.close();
-      hook(undefined);
-      // A painting that throws as the files arrive: the pixel shot, one note, no unhandled rejection.
-      const bp = await reopen(store, undefined, failPaint(true));
-      await until(bp.page, '#ring-moment[data-art="pixel"]', 8000);
-      broke = { ...(await state(bp.page)), errors: [...bp.errors, ...bp.w.errors], notes: bp.w.notes };
-      await bp.ctx.close();
-      // A painting that throws when drawn at once from files already in (results left while they loaded, then opened
-      // again): the pixel shot, the page drawn.
-      const bn = await reopen(store, 3000, failPaint(false));
-      await bn.page.click('#results-continue');
-      await bn.page.waitForSelector('#last-week-line', { timeout: 60000 });
-      await bn.page.waitForTimeout(7000);
-      await bn.page.evaluate(() => { window.__failPaint = true; });
-      await bn.page.click('#see-results');
-      await until(bn.page, '#ring-moment[data-art="pixel"]', 8000);
-      brokeNow = { ...(await state(bn.page)), errors: [...bn.errors, ...bn.w.errors], notes: bn.w.notes };
-      await bn.ctx.close();
-      hook(undefined);
-      // Skip while the art loads (BACKLOG 90). Hold the files until Escape.
-      const first = { ...store };
-      // The game's own key (a promotion's autosave has its description line first, Task 5): the story's key for a Road run.
-      { const key = Object.keys(first).find((k) => k.startsWith('payoff-promo-')) ?? 'payoff-road-' + 'to-december'; const at = key.startsWith('payoff-promo-') ? first[key].indexOf('\n') + 1 : 0;
-        const sv = JSON.parse(nodeUnpack(first[key].slice(at))); sv.revealed = []; first[key] = first[key].slice(0, at) + JSON.stringify(sv); }
-      const art = Promise.withResolvers();
-      const sk = await reopen(first, art.promise);
-      let skWait;
-      try {
-        await sk.page.waitForFunction(() => !!document.querySelector('#ring-moment .finish-frame[style*="--rs0"]'), null, { timeout: 5000 });
-        skWait = await sk.page.$eval('#ring-moment', (f) => f.dataset.art ?? null);
-        await sk.page.keyboard.press('Escape');
-      } finally {
-        art.resolve();
+      await paperPainted(slow.page);
+      seen.late = await slow.look();
+      await slow.ctx.close();
+      // Left while it loads, then opened again.
+      const away = Promise.withResolvers(), back = await reopen(store, away.promise);
+      await back.page.waitForTimeout(500);
+      await back.page.click('#results-continue');
+      await back.page.waitForSelector('#last-week-line', { timeout: 60000 });
+      away.resolve();
+      await back.page.waitForTimeout(1000);
+      await back.page.click('#see-results');
+      await paperPainted(back.page);
+      seen.back = await back.look();
+      await back.ctx.close();
+      for (const [name, init] of [['unread', failPaint], ['unplanned', noFigures]]) {
+        const x = await reopen(store, undefined, init);
+        await x.page.waitForTimeout(3000);
+        seen[name] = await x.look();
+        await x.ctx.close();
       }
-      await until(sk.page, '#ring-moment[data-art="painted"]', 8000);
-      await sk.page.waitForTimeout(300);
-      skipped = { ...(await state(sk.page)), wait: skWait, errors: [...sk.errors, ...sk.w.errors], notes: sk.w.notes };
-      await sk.ctx.close();
-      hook(undefined);
-      // A planner that throws (BACKLOG 90): the pixel shot, one note, the page drawn.
-      try {
-        const pg = await reopen(store, undefined, noFigures);
-        await until(pg.page, '#ring-moment[data-art="pixel"]', 8000);
-        unplanned = { ...(await state(pg.page)), errors: [...pg.errors, ...pg.w.errors], notes: pg.w.notes };
-        await pg.ctx.close();
-      } catch (e) { unplanned = { threw: String(e).slice(0, 200) }; }
-      // Reduced motion, on the first visit: the result canvas only.
-      const rm = await fresh(browser);
-      const rw = watch(rm.page);
-      await toRing(rm.page, true);
-      await until(rm.page, '#ring-moment[data-art="painted"]', 8000);
-      reduced = { ...(await state(rm.page)), motion: await rm.page.evaluate(() => document.documentElement.dataset.motion), errors: [...rm.errors, ...rw.errors] };
-      await rm.ctx.close();
-      // Leave and return: in view and waiting, Continue while the art is still on its way; stay away past the wait (the
-      // left frame's timer runs out, the art arrives), then See the results.
-      hook(3000);
-      const lr = await fresh(browser);
-      const lw = watch(lr.page);
-      await toRing(lr.page);
-      await until(lr.page, '#ring-moment .finish-frame[style*="--rs0"]', 5000);
-      left = await state(lr.page);
-      await lr.page.click('#results-continue');
-      await lr.page.waitForSelector('#last-week-line', { timeout: 60000 });
-      await lr.page.waitForTimeout(7000);
-      await lr.page.click('#see-results');
-      await lr.page.waitForSelector('#ring-moment', { timeout: 60000 });
-      await lr.page.$eval('#ring-moment', (e) => e.scrollIntoView({ block: 'center' }));
-      backArt = await watchArt(lr.page, 3000);
-      back = { ...(await state(lr.page)), errors: [...lr.errors, ...lw.errors], notes: lw.notes };
-      await lr.ctx.close();
-      // Hold every answer across the Show File, including the booking desk's new stills.
-      // A per-file delay multiplies by the number of batches on a six-connection host.
-      const covered = Promise.withResolvers();
-      hook(covered.promise);
-      const sf = await fresh(browser);
-      const sw = watch(sf.page);
-      try {
-        await toRing(sf.page, false, 9000);
-        heldArt = await watchArt(sf.page, 4500);
-      } finally {
-        covered.resolve();
-      }
-      await until(sf.page, '#ring-moment[data-art="painted"]', 8000);
-      heldArt.push(...await watchArt(sf.page, 300));
-      held = { ...(await state(sf.page)), behind, errors: [...sf.errors, ...sw.errors], notes: sw.notes };
-      await sf.ctx.close();
-      // The art missing on a first visit (the pixel shot in view), back by the next: leave the results and open them
-      // again, and the painted finish shows (the pixel fallback and the failed files last one visit, not the page).
-      hook('block');
-      const rt = await fresh(browser);
-      const rtw = watch(rt.page);
-      await toRing(rt.page);
-      await until(rt.page, '#ring-moment[data-art="pixel"]', 8000);
-      retry = { ...(await state(rt.page)), notes: rtw.notes.length };
-      hook(undefined);
-      await rt.page.click('#results-continue');
-      await rt.page.waitForSelector('#last-week-line', { timeout: 60000 });
-      await rt.page.click('#see-results');
-      await rt.page.waitForSelector('#ring-moment', { timeout: 60000 });
-      await until(rt.page, '#ring-moment[data-art="painted"]', 8000);
-      again = { ...(await state(rt.page)), errors: [...rt.errors, ...rtw.errors] };
-      // The same reveal key over another opponent, in the same tab (a replay, another save): the painting is drawn afresh
-      // for the new pair, not the last bout's canvases kept under the new caption.
-      await rt.page.evaluate(() => { const c = document.querySelector('#ring-moment canvas.fp-result'); window.__old = c; window.__oldUrl = c.toDataURL(); });
-      const sv2 = await saved(rt.page);
-      const night = sv2.reports.at(-1).nights.find((n) => n.kind !== 'loop');
-      const bout = night.matches.find((m) => m.ids?.includes(sv2.world.promotion?.title?.holder ?? null));
-      const was = bout.ids.join(' ');
-      const others = Object.keys(sv2.world.characters).filter((id) => !bout.ids.includes(id));
-      swapped = { tried: 0, was };
-      for (const cand of others.slice(0, 40)) {
-        // Out to the menu and back in, the page kept (no reload): the saved game's bout now has another loser.
-        if (await rt.page.$('#results-continue')) { await rt.page.click('#results-continue'); await rt.page.waitForSelector('#last-week-line', { timeout: 60000 }); }
-        await rt.page.click('#to-menu');
-        await rt.page.waitForSelector('#continue', { timeout: 30000 });
-        const sv3 = await saved(rt.page);
-        const mm = sv3.reports.at(-1).nights.flatMap((n) => n.matches).find((m) => m.id === bout.id);
-        mm.ids = mm.ids[0] === bout.winner ? [bout.winner, cand] : [cand, bout.winner];
-        mm.loser = cand;
-        sv3.revealed = [];
-        await rt.page.evaluate((x) => localStorage.setItem('payoff-road-to-december', JSON.stringify(x)), sv3);
-        await continueRun(rt.page);
-        await rt.page.waitForSelector('#see-results, #ring-moment', { timeout: 60000 });
-        if (!(await rt.page.$('#ring-moment'))) await rt.page.click('#see-results');
-        await rt.page.waitForSelector('#ring-moment', { timeout: 60000 });
-        swapped.tried++;
-        await until(rt.page, '#ring-moment[data-art="painted"], #ring-moment[data-art="pixel"]', 8000);
-        const now = await state(rt.page);
-        if (now?.art === 'painted' && now.fighters.endsWith(cand)) {
-          await rt.page.waitForTimeout(500);
-          swapped = { ...swapped, cand, fighters: now.fighters, fresh: await rt.page.evaluate(() => { const c = document.querySelector('#ring-moment canvas.fp-result'); return { newCanvas: c !== window.__old, newPixels: c.toDataURL() !== window.__oldUrl, label: document.querySelector('#ring-moment .finish-frame')?.getAttribute('aria-label') ?? '' }; }), errors: rt.errors };
-          break;
-        }
-      }
-      await rt.ctx.close();
     } finally {
       hook(undefined);
     }
-    const noSwap = (seq, to) => { const k = seq.findIndex(([, a]) => a === to); return k >= 0 && seq.slice(0, k).every(([, a]) => a === 'waiting') && seq.slice(k).every(([, a]) => a === to); };
-    const ok = painted?.art === 'painted' && painted.canvases.join(',') === 'fp-moment,fp-react,fp-result' && painted.visible && painted.paint === true && !painted.svg && painted.anim
-      && /holds the Heavyweight Championship overhead while the referee raises the winner's hand/.test(painted.label)
-      && frames.start?.moment === 1 && frames.start.react === 0 && frames.start.result === 0 && frames.risen?.moment === 1 && frames.risen.react === 1 && frames.risen.result === 0
-      && frames.held?.moment === 0 && frames.held.react === 0 && frames.held.result === 1 && frames.start.cut > frames.start.hit
-      && expected !== null && painted.fighters === expected && fighters.errors.length === 0 && fighters.notes.length === 0
-      && reload?.art === 'painted' && reload.canvases.join(',') === 'fp-result' && !reload.anim && reload.visible && reload.result === 1 && reload.paint === true && !reload.svg && reload.errors.length === 0
-      && blocked?.art === 'pixel' && blocked.svg && blocked.canvases.length === 0 && blocked.errors.length === 0 && blocked.notes.length === 1
-      && slow?.art === 'painted' && !slow.svg && slow.paint && noSwap(slowArt, 'painted') && slow.errors.length === 0 && !slow.notes.length
-      && reduced?.motion === 'off' && reduced.art === 'painted' && reduced.canvases.join(',') === 'fp-result' && !reduced.anim && reduced.result === 1 && reduced.paint === true && reduced.errors.length === 0
-      && held?.behind?.modal === true && held.behind.inView && held.behind.art === 'waiting' && held.art === 'painted' && held.canvases.join(',') === 'fp-moment,fp-react,fp-result' && !held.svg
-      && noSwap(heldArt, 'painted') && held.errors.length === 0 && held.notes.length === 0
-      && broke?.art === 'pixel' && broke.svg && broke.canvases.length === 0 && broke.errors.length === 0 && broke.notes.length === 1
-      && brokeNow?.art === 'pixel' && brokeNow.svg && brokeNow.canvases.length === 0 && brokeNow.errors.length === 0 && brokeNow.notes.length === 1
-      && retry?.art === 'pixel' && retry.svg && retry.notes === 1 && again?.art === 'painted' && again.paint === true && !again.svg && again.errors.length === 0
-      && swapped?.fresh?.newCanvas === true && swapped.fresh.newPixels === true && swapped.errors.length === 0
-      && left?.art === 'waiting' && back?.art === 'painted' && back.canvases.join(',') === 'fp-result' && back.result === 1 && back.paint === true && !back.svg && noSwap(backArt, 'painted') && back.errors.length === 0
-      && skipped?.wait === 'waiting' && skipped.art === 'painted' && skipped.canvases.join(',') === 'fp-moment,fp-react,fp-result' && !skipped.anim && skipped.result === 1 && skipped.paint === true && skipped.errors.length === 0
-      && unplanned?.art === 'pixel' && unplanned.svg && unplanned.canvases.length === 0 && unplanned.errors.length === 0 && unplanned.notes.length === 1 && /could not be planned/.test(unplanned.notes[0]);
-    check(ok, `the painted finish: the moment then the result for the bout's own wrestlers, the result still after a reload, the pixel shot with missing files and the painting with slow ones, the result only under reduced motion, painted after leaving and returning, the painting behind the Show File, the pixel shot when the painting can't be drawn or planned, the result still when skipped while it loads (${JSON.stringify({ painted, frames, expected, fighters, reload, blocked, slow, slowArt: slowArt?.filter((x, k, xs) => k === 0 || xs[k - 1][1] !== x[1]), reduced, left, back, backArt: backArt?.filter((x, k, xs) => k === 0 || xs[k - 1][1] !== x[1]), held, heldArt: heldArt?.filter((x, k, xs) => k === 0 || xs[k - 1][1] !== x[1]), broke, brokeNow, retry, again, swapped, skipped, unplanned }).slice(-3500)})`);
+    const belted = (x) => x?.shot === 'belt' && x.top === champ && x.art === '720x432' && x.faces === 0 && x.moving === 0 && !x.errors.length;
+    const faces = (x) => x?.shot === 'belt' && x.top === champ && x.art === null && x.faces === 2 && x.down === 1 && !x.errors.length;
+    check(champ && seen.behind.shot === 'belt' && seen.behind.modal && belted(seen.first) && belted(seen.again) && seen.again.size === seen.first.size
+      && faces(seen.waiting) && belted(seen.late) && seen.late.size === seen.waiting.size && belted(seen.back) && faces(seen.unread) && faces(seen.unplanned),
+      `the paper's picture: the new champion belted, the same after a reload and with motion reduced, in the portraits' own frame when its files are slow, there after leaving and returning, and the portraits when it can't be painted (${JSON.stringify({ champ, seen })})`);
   }
   // 189. The frame's Preact root carries today's screens (hub T1): `#app` holds one persistent `#frame-root` with the
   // Office inside it; a wrestler card, the Feedback form and the stale-tab screen come and go around it without leaving a
@@ -15742,7 +15454,7 @@ async function webkitOffice(browser) {
       `the title fits one screen: menu on the painting, Continue opens your game, fine print in Settings (${JSON.stringify({ bad, errors }).slice(0, 2400)})`);
   }
   // 230. The match show opens after a big Saturday's Run (the match-show plan, Task 7): the bout line, a painted frame,
-  // then Show results now closes it onto the results from the top, and the results' arena reveal plays only after that. Sound is
+  // then Show results now closes it onto the results from the top, with the paper's one picture under its headline. Sound is
   // toggled mid-show: the button's aria-pressed changes at once, and the title's Settings agrees after.
   {
     const { ctx, page, errors } = await toShowRun(browser);
@@ -15755,23 +15467,23 @@ async function webkitOffice(browser) {
     const total = Number(/of (\d+)/.exec(open.live)?.[1] ?? 0);
     await page.waitForFunction(() => { const c = document.querySelector('#ms-canvas'); if (!c) return false; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 4 * 97) if (d[i] > 0) return true; return false; }, null, { timeout: 20000 });
     const painted = await showPainted(page);
-    const behind = await page.evaluate(() => ({ scene: !!document.querySelector('.night-scene'), anim: document.querySelectorAll('.night-scene .pv-anim, .ring-moment .pv-anim').length }));
+    const behind = await page.evaluate(() => ({ results: !!document.querySelector('#results-screen'), moving: document.querySelector('#results-screen')?.getAnimations({ subtree: true }).length }));
     await page.raw.click('#ms-sound');
     const muted = await page.evaluate(() => ({ pressed: document.querySelector('#ms-sound').getAttribute('aria-pressed'), label: document.querySelector('#ms-sound').textContent, stored: localStorage.getItem('payoff-sound') }));
     await page.raw.click('#ms-skip');
     const top = await resultsTop(page);
-    const file = await page.evaluate(() => ({ show: !!document.querySelector('#match-show'), results: !!document.querySelector('#results-screen'), anim: document.querySelectorAll('.night-scene .pv-anim').length }));
-    await page.waitForFunction(() => document.querySelectorAll('.night-scene .pv-anim').length > 0, null, { timeout: 8000, polling: 'raf' }).catch(() => {});
-    const after = await page.evaluate(() => ({ anim: document.querySelectorAll('.night-scene .pv-anim').length, results: !!document.querySelector('#results-screen') }));
+    const shown = await page.evaluate(() => !!document.querySelector('#match-show'));
+    await paperPainted(page);
+    const still = await page.evaluate(paperStill);
     await page.reload();
     await titleInfo(page);
     await page.waitForSelector('#sound-toggle');
     const foot = await page.evaluate(() => ({ pressed: document.querySelector('#sound-toggle').getAttribute('aria-checked'), label: document.querySelector('#sound-toggle').textContent }));
     await ctx.close();
-    check(open.modal && total >= 2 && /^Bout 1 of \d+/.test(open.live) && first.length > 0 && painted === true && open.sound === 'true' && behind.scene && behind.anim === 0
+    check(open.modal && total >= 2 && /^Bout 1 of \d+/.test(open.live) && first.length > 0 && painted === true && open.sound === 'true' && behind.results && behind.moving === 0
       && muted.pressed === 'false' && muted.stored === 'off' && /off/.test(muted.label)
-      && topOk(top) && !file.show && file.results && after.results && after.anim > 0 && foot.pressed === 'false' && /Off$/.test(foot.label.trim()) && errors.length === 0,
-      `a big Saturday's Run opens the match show on its first bout with a painted frame; Show results now lands on the results from the top (no Show File opens, its link is there), whose arena reveal plays once the show is gone; Sound toggled mid-show agrees in the footer (${JSON.stringify({ open, first, painted, behind, muted, top, file, after, foot, errors })})`);
+      && topOk(top) && !shown && still.art && foot.pressed === 'false' && /Off$/.test(foot.label.trim()) && errors.length === 0,
+      `a big Saturday's Run opens the match show on its first bout with a painted frame; Show results now lands on the results from the top (no Show File opens, its link is there), with the paper's picture under the headline; Sound toggled mid-show agrees in the footer (${JSON.stringify({ open, first, painted, behind, muted, top, shown, still, foot, errors })})`);
   }
   // 231. Next bout and Escape, on a 360 × 800 phone (Task 7): the Next bout button moves from bout to bout; the dialog
   // is no taller than the screen and its Next and Show results now buttons are in view; Escape ends the show onto the
@@ -15809,7 +15521,7 @@ async function webkitOffice(browser) {
       `Next bout moves the show from bout to bout; at 360 × 800 the show fits the screen with Next bout and Show results now in view; Escape ends it onto the results from the top, no Show File opened (${JSON.stringify({ lines, names, box, cut, gone, top, errors })})`);
   }
   // 232. Let it run to its end (Task 7): the show plays the night's last bout to its painted finish and ends by itself;
-  // the results follow from the top, and the ring moment on the results is then its still, with no reveal to play.
+  // the results follow from the top, the featured bout in the paper's picture.
   {
     const { ctx, page, errors } = await toShowRun(browser);
     await showUp(page);
@@ -15825,17 +15537,15 @@ async function webkitOffice(browser) {
     await page.evaluate(() => { window.__finishAt = null; });
     await page.waitForFunction(() => window.__finishAt !== null, null, { timeout: 60000 });
     const top = await resultsTop(page, 60000);
-    const shown = await page.evaluate(() => ({ show: !!document.querySelector('#match-show'), stored: (JSON.parse(localStorage.getItem('payoff-road-to-december')).revealed ?? []).filter((k) => k.startsWith('ring:')).length }));
-    await page.waitForSelector('#ring-moment', { timeout: 30000 });
-    await page.waitForFunction(() => document.querySelector('#ring-moment')?.dataset.art === 'painted' || !!document.querySelector('#ring-moment svg.ring-shot'), null, { timeout: 10000 });
-    await page.waitForTimeout(500);
-    const still = await page.evaluate(() => ({ anim: document.querySelectorAll('#ring-moment .pv-anim').length, wait: document.querySelectorAll('#ring-moment .pv-wait').length, art: document.querySelector('#ring-moment').dataset.art ?? null }));
+    const shown = await page.evaluate(() => !!document.querySelector('#match-show'));
+    await paperPainted(page);
+    const still = await page.evaluate(paperStill);
     await ctx.close();
-    check(total >= 2 && topOk(top) && !shown.show && shown.stored >= 1 && still.anim === 0 && still.wait === 0 && errors.length === 0,
-      `the show played to its painted finish and ended by itself onto the results from the top (no Show File opened), and the ring moment on the results is its still (${JSON.stringify({ total, shown, top, still, errors })})`);
+    check(total >= 2 && topOk(top) && !shown && still.moving === 0 && errors.length === 0,
+      `the show played to its painted finish and ended by itself onto the results from the top (no Show File opened), with the paper's still picture (${JSON.stringify({ total, shown, top, still, errors })})`);
   }
-  // 233. Skipping during the finish (Task 7): the finish was on the canvas but not yet at its result, so the ring moment is
-  // not marked seen and plays its own reveal on the results.
+  // 233. Skipping during the finish (Task 7): the finish was on the canvas but not yet at its result. The show still gives
+  // way to the results from the top, with the featured bout in the paper's picture.
   {
     const { ctx, page, errors } = await toShowRun(browser);
     await showUp(page);
@@ -15851,18 +15561,12 @@ async function webkitOffice(browser) {
     await page.waitForTimeout(300);
     await page.raw.click('#ms-skip');
     await page.waitForFunction(() => !document.querySelector('#match-show'), null, { timeout: 20000 });
-    // (The results are visible at once now, so the reveal marks itself seen as it starts: what shows the skip left it
-    // unseen is that it plays, where check 232's finished show leaves only the still.)
-    const stored = await page.evaluate(() => (JSON.parse(localStorage.getItem('payoff-road-to-december')).revealed ?? []).filter((k) => k.startsWith('ring:')).length);
     const top = await resultsTop(page);
-    await page.waitForSelector('#ring-moment', { timeout: 30000 });
-    await page.$eval('#ring-moment', (e) => e.scrollIntoView({ block: 'center' }));
-    await page.waitForFunction(() => document.querySelector('#ring-moment')?.dataset.art === 'painted' || !!document.querySelector('#ring-moment svg.ring-shot'), null, { timeout: 10000 });
-    await page.waitForFunction(() => document.querySelectorAll('#ring-moment .pv-anim').length > 0, null, { timeout: 5000 }).catch(() => {});
-    const plays = await page.evaluate(() => ({ anim: document.querySelectorAll('#ring-moment .pv-anim').length, art: document.querySelector('#ring-moment').dataset.art ?? null }));
+    await paperPainted(page);
+    const still = await page.evaluate(paperStill);
     await ctx.close();
-    check(total >= 2 && topOk(top) && plays.anim > 0 && errors.length === 0,
-      `skipping during the finish leaves the ring moment unseen: it plays its own reveal on the results, shown from the top (${JSON.stringify({ total, stored, top, plays, errors })})`);
+    check(total >= 2 && topOk(top) && still.moving === 0 && errors.length === 0,
+      `skipping during the finish lands on the results from the top, with the paper's still picture (${JSON.stringify({ total, top, still, errors })})`);
   }
   // 234. Motion off (Task 7): set on the title page, a big Saturday's Run goes to the Show File with no match show.
   {
@@ -17145,8 +16849,8 @@ async function webkitOffice(browser) {
   }
   // 224. The big night shows the finish first (the 0.66.0 playtest (proposal A)): at 1280x720, closing the automatic Show File
   // with On to the results lands on the results' heading at the top, the finish picture below it still in view (the page
-  // scrolled above the picture, not past it), focus on #results-title; the finish is described as the frame on the page
-  // shows the referee, with no his or her; a File the player reopens from #results-bill returns focus to that link.
+  // scrolled above the picture, not past it), focus on #results-title; a File the player reopens from #results-bill returns
+  // focus to that link.
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.setViewportSize({ width: 1280, height: 720 });
@@ -17170,13 +16874,11 @@ async function webkitOffice(browser) {
     await page.waitForSelector('#sf-continue', { timeout: 120000 });
     await page.click('#sf-continue');
     await page.waitForSelector('#file-dialog', { state: 'detached' });
-    await page.waitForSelector('#ring-moment', { timeout: 20000 });
+    await page.raw.waitForSelector('#fp-photo .ring-still', { timeout: 20000 });
     await page.waitForTimeout(600);
     const top = await page.evaluate(() => {
-      const fig = document.querySelector('#ring-moment'), pic = fig?.querySelector('.ring-pic');
-      const label = (pic?.getAttribute('aria-label') ?? pic?.querySelector('svg')?.getAttribute('aria-label') ?? pic?.querySelector('svg title')?.textContent ?? '');
-      const tt = document.querySelector('#results-title'); return { titleTop: tt ? tt.getBoundingClientRect().top + window.scrollY : null, headerH: document.querySelector('.masthead, header.topbar')?.getBoundingClientRect().height ?? 0, scrollY: window.scrollY, picTop: pic ? pic.getBoundingClientRect().top + window.scrollY : null, picVisible: pic ? pic.getBoundingClientRect().top < window.innerHeight : false,
-        focus: document.activeElement?.id ?? '', art: fig?.dataset.art ?? '', kind: fig?.dataset.kind ?? '', label };
+      const box = (sel) => document.querySelector(sel).getBoundingClientRect(), title = box('#results-title'), pic = box('#fp-photo .ring-still');
+      return { title: Math.round(title.bottom), pic: Math.round(pic.top), scroll: Math.round(window.scrollY), view: window.innerHeight, focus: document.activeElement?.id ?? '' };
     });
     await page.click('#results-bill');
     await page.waitForSelector('#sf-auto');
@@ -17185,10 +16887,8 @@ async function webkitOffice(browser) {
     await page.waitForTimeout(300);
     const back = await page.evaluate(() => document.activeElement?.id ?? '');
     await ctx.close();
-    const ref = top.kind === 'called_off' ? /waves it off; no one's hand is raised/ : /the referee [^;]*raises the winner's hand/;
-    check(top.picTop !== null && top.scrollY < top.picTop && top.picVisible && top.focus === 'results-title' && ref.test(top.label) && !/\b(his|her)\b/i.test(top.label)
-      && back === 'results-bill' && errors.length === 0,
-      `after a big show the results open at the top with the finish in view and described as painted; a File reopened from its link returns to it (${JSON.stringify({ top, back, errors })})`);
+    check(top.title > 0 && top.title <= top.pic && top.pic < top.view && top.scroll <= 40 && top.focus === 'results-title' && back === 'results-bill' && errors.length === 0,
+      `after a big show the results open at the top with the headline over the finish, both in view; a File reopened from its link returns to it (${JSON.stringify({ top, back, errors })})`);
   }
   // 225. The week's money adds up (the 0.66.0 playtest (proposal A)): after a week's results the nights' working ends in one
   // line, "Nights +$X · [the December budget -$B · ][the week's other costs -$Y · ]week +$Z", and the figures satisfy nights + parts = week. The
@@ -24568,12 +24268,12 @@ async function webkitOffice(browser) {
     });
     release();
     await page.waitForFunction(() => document.querySelector('#ms-result')?.textContent, null, { timeout: 45000 });
-    const last = await page.evaluate(() => [document.querySelector('#ms-result').textContent, document.querySelector('#ms-canvas').toDataURL(), window.__sawLift]);
+    const last = await page.evaluate(() => [document.querySelector('#ms-result').textContent, window.__sawLift]);
     await resultsTop(page, 30000);
-    await page.waitForSelector('#ring-moment .fp-result[data-drawn]', { state: 'attached' });
-    const matches = await page.evaluate(ended => document.querySelector('#ring-moment .fp-result').toDataURL() === ended, last[1]);
-    check(last[0].startsWith('The Midnight Condor beat') && last[2] && matches && !errors.length,
-      "The Midnight Condor’s last drawing stays on the results when the new art arrives during the show (" + last[0] + ", " + matches + ")");
+    await paperPainted(page);
+    const still = await page.evaluate(paperStill), bout = (await saved(page)).reports.at(-1).nights.at(-1).matches.at(-1);
+    check(last[0].startsWith('The Midnight Condor beat') && last[1] && still.top === bout.ids[bout.winner === bout.a ? 0 : 1] && !errors.length,
+      'The Midnight Condor’s own drawing plays when its art arrives during the show, and the paper pictures the winner (' + JSON.stringify([last, still]) + ')');
     await ctx.close();
   }
   // 373. The first pick in territory 19688 fits above the running costs without any scrolling.
@@ -26650,21 +26350,21 @@ async function webkitOffice(browser) {
     check(await page.locator('.show-stage image.pv-walk').count() === 2 && !errors.length, 'The lit arena and both walkers arrive together');
     await ctx.close();
   }
-  // 729. The house needs ring light. It can open before the cheers arrive.
+  // 729. The house needs ring light. It can open before the cheers arrive. (On the arena preview: the results page no
+  // longer draws the hall, I494.)
   {
     const { ctx, page, errors } = await fresh(browser);
-    await roadSaturday(page);
     const light = await delayPictures(page, '**/scenes/arena-inside-ringlight.*');
     const cheers = await delayPictures(page, '**/scenes/arena-inside-cheer.*');
-    await runCards(page);
-    await page.waitForSelector('#night-scene', { timeout: 60000 });
-    const arrives = await waitingPicture(page, '#night-scene .arena-inside');
+    // The held files keep the page's load event back too.
+    await page.goto(PAGE + '?arena', { waitUntil: 'domcontentloaded' });
+    const arrives = await waitingPicture(page, '#ap-c .arena-inside');
     light.release();
     await arrives('.ai-ring');
-    const base = await page.raw.$('#night-scene image');
+    const base = await page.raw.$('#ap-c image');
     cheers.release();
     await arrives('.ai-cheer');
-    check(await base.evaluate(el => el.isConnected) && await page.locator('#night-scene .ai-cheer').evaluate(el => getComputedStyle(el).opacity === '1') && !errors.length, 'Cheers join the same house without replacing the base');
+    check(await base.evaluate(el => el.isConnected) && await page.locator('#ap-c .ai-cheer').evaluate(el => getComputedStyle(el).opacity === '1') && !errors.length, 'Cheers join the same house without replacing the base');
     await ctx.close();
   }
   // 730. The ring waits on its own ground in the Courier, the clipping and the next Home.
@@ -27032,7 +26732,7 @@ async function webkitOffice(browser) {
       'Both page folders have the complete set of decodable scene files and only the title paintings are inline');
     await ctx.close();
   }
-  // 501. A fresh Road season shows the painted road, the paper stock and the Saturday crowd.
+  // 501. A fresh Road season shows the painted road, the paper stock and the Saturday crowd behind Home's big date.
   for (const blocked of [false, true]) {
     const { ctx, page, errors } = await fresh(browser);
     const attempts = [], cache = new Set();
@@ -27059,19 +26759,19 @@ async function webkitOffice(browser) {
     }
     await page.waitForSelector('#confirm-owner');
     await playTo(page, 43);
+    await page.raw.click('#tab-home');
+    await page.raw.waitForSelector('#home .big-panel');
+    const hall = () => page.evaluate(() => getComputedStyle(document.querySelector('#home .big-panel')).backgroundImage);
+    if (!blocked) await page.waitForFunction(() => getComputedStyle(document.querySelector('#home .big-panel')).backgroundImage.includes('/scenes/arena-inside.'), null, { timeout: 8000 }).catch(() => {});
+    const crowd = blocked ? !(await hall()).includes('/scenes/') : (await hall()).includes('/scenes/arena-inside.');
     await page.click('#confirm-owner');
     await page.click('#delegate-run');
-    await page.waitForSelector('#night-scene', { timeout: 120000 });
-    if (!blocked) await page.raw.waitForSelector('#night-scene .arena-inside.painted', { timeout: 5000 }).catch(() => {});
-    const house = await page.$eval('#night-scene', (n, flat) => {
-      const s = n.querySelector('svg.arena-inside');
-      return /Inside the .+ arena/.test(s.getAttribute('aria-label')) && !!n.querySelector('.ns-house')?.textContent &&
-        (flat ? !s.querySelector('image') && !!s.querySelector('rect') : !!s.querySelector('image[href*="scenes/arena-inside."]') && !!s.querySelector('.ai-ring'));
-    }, blocked);
+    await page.waitForSelector('#front-page', { timeout: 120000 });
+    const house = crowd && / of 4,000/.test(await page.textContent('#fp-house-Sat'));
     const files = blocked ? stock === 'none' && attempts.length > 3 && new Set(attempts).size === attempts.length
       : stock.includes('/scenes/card-stock.') && cache.size === 1 && cache.has('public, max-age=31536000, immutable');
     check(files && road && house && !errors.length, (blocked
-      ? 'Missing scenes leave the paper plain, road and arena drawn with their words, and the week playable without retries'
+      ? 'Missing scenes leave the paper and Home plain, the road drawn with its words, and the week playable without retries'
       : 'The road, Saturday crowd and card stock appear from year-cached files in a fresh game') + JSON.stringify({ files, road, house, errors }));
     await ctx.close();
   }
@@ -28344,10 +28044,8 @@ async function webkitOffice(browser) {
       const last = await page.evaluate(() => [document.querySelector('#ms-canvas').toDataURL(), window.__faces.filter(f => f.live)]);
       delayed.release();
       await page.waitForFunction(() => window.performance.getEntriesByType('resource').some(r => /pose-cast-.*-2-ref\./.test(r.name)));
-      await page.raw.click('#ms-next');
-      await resultsTop(page, 30000);
-      await page.waitForSelector('#ring-moment .fp-result[data-drawn]', { state: 'attached' });
-      const same = await page.evaluate(url => document.querySelector('#ring-moment .fp-result').toDataURL() === url, last[0]);
+      await page.waitForTimeout(300);
+      const same = await page.evaluate(url => document.querySelector('#ms-canvas')?.toDataURL() === url, last[0]);
       check(same && delayed.files.length && last[1].length >= 2 && last[1].every(f => f.ink) && !errors.length,
         'The late referee leaves the complete earlier drawing on the result');
     } finally { delayed.release(); await ctx.close(); }
@@ -28412,21 +28110,21 @@ async function webkitOffice(browser) {
     check(motion.matches('0,432,864') && held.matches('864') && missing.fallback,
       'The referee checks the seated wrestler in three drawings, a still or the complete fallback');
   }
-  // 840. See a finish in the show and the identical inked result in the paper.
+  // 840. See a finish in the show, and the same two inked faces in the paper's picture. The booking page may have drawn
+  // that picture already, so the recorder starts with the page.
   {
-    const { ctx, page, errors } = await toShowRun(browser, { muted: true, beforeFinish: p => p.evaluate(watchFlashHeads) });
+    const { ctx, page, errors } = await toShowRun(browser, { muted: true, init: watchFlashHeads });
     await showUp(page);
     await toLastBout(page);
     await page.raw.click('#ms-next');
     await page.waitForFunction(() => document.querySelector('#ms-result')?.textContent, null, { timeout: 15000 });
-    const last = await page.evaluate(() => document.querySelector('#ms-canvas').toDataURL());
     await page.raw.click('#ms-next');
     await resultsTop(page, 30000);
-    await page.waitForSelector('#ring-moment .fp-result[data-drawn]', { state: 'attached' });
-    const [same, live, result] = await page.evaluate(url => [document.querySelector('#ring-moment .fp-result').toDataURL() === url,
-      window.__faces.filter(f => f.live && f.finish), window.__faces.filter(f => f.result)], last);
-    check(same && live.length >= 2 && result.length >= 2 && [...live, ...result].every(f => f.ink && f.det > 0) && !errors.length,
-      'The finish and the paper use the same inward inked faces');
+    await paperPainted(page);
+    const [live, drawn] = await page.evaluate(() => [true, false].map(live => window.__faces.filter(f => f.live === live && f.finish)));
+    const pair = [...new Set(live.map(f => f.key).reverse())].slice(0, 2), still = drawn.filter(f => pair.includes(f.key));
+    check(pair.length === 2 && pair.every(k => still.some(f => f.key === k)) && [...live, ...still].every(f => f.ink && f.det > 0) && !errors.length,
+      'The finish and the paper use the same inward inked faces ' + JSON.stringify([pair, still.length]));
     await ctx.close();
   }
   // 841. The two slots can use the same portrait, facing in, even on an aliased second beat.
@@ -31325,7 +31023,7 @@ async function webkitOffice(browser) {
     check(first === null && asked && !/[{}]|undefined/.test(asked) && again === asked && kept.same && shown.buttons === 2 && shown.faces >= 1 && !shown.next && kept['bold once'] && kept['safe once'] && kept.bold === 'bold' && kept.safe === 'safe' && !errors.length,
       `the show stops once, a reload asks the same, and both answers go out: ${asked} (${JSON.stringify({ first, shown, kept })})${errors.length ? ` errors: ${errors[0]}` : ''}`);
   }
-  // 1083. What a broadcast did comes first in the results (I439): its large number is the saved one, with the range hoped for
+  // 1083. What a broadcast did comes right under the paper's lead (I439, I494): its large number is the saved one, with the range hoped for
   // and the station's line; a road show it sold tells its tickets, which are among that night's crowd.
   {
     const { ctx, page, errors } = await fresh(browser);
@@ -31336,7 +31034,7 @@ async function webkitOffice(browser) {
       await airWeek(page, want[k]);
       const s = await saved(page), e = s.world.tv.episodes.at(-1), o = e.offer, rep = s.reports.at(-1);
       const r = await page.evaluate(() => { const b = document.querySelector('#air-result'), main = b.querySelector('.rb.main');
-        return { first: document.querySelector('#results-screen').firstElementChild === b, value: main.querySelector('.rb-value').textContent, note: main.querySelector('small')?.textContent ?? '', bars: !!main.querySelector('.rb-range') && !!main.querySelector('.rb-got'),
+        return { first: document.querySelector('#front-page .ink-cover').nextElementSibling === b, value: main.querySelector('.rb-value').textContent, note: main.querySelector('small')?.textContent ?? '', bars: !!main.querySelector('.rb-range') && !!main.querySelector('.rb-got'),
           audience: [...b.querySelectorAll('.rb')].find((x) => x.querySelector('.rb-name').firstChild.textContent === 'Audience')?.querySelector('.rb-value').textContent, stamp: b.querySelector('.ad-stamp').textContent, said: document.querySelector('#air-result-said p').textContent,
           lines: [...b.querySelectorAll('.ad-line')].map((x) => x.textContent), line: document.querySelector('#night-tv-line')?.textContent ?? '' }; });
       const num = (x) => Number(x.replace('−', '-').replace(/[+,]/g, ''));
@@ -31349,7 +31047,7 @@ async function webkitOffice(browser) {
     await ctx.close();
     check(got.every((x) => x.first && x.right && x.bars && /oped for .+ to /.test(x.note) && x.audience && x.stamp && x.said.length > 20 && !/undefined|[{}]/.test(JSON.stringify([x.said, x.note, x.lines, x.line])) && !/interview\.|no bout|mostly/.test(x.line))
       && new Set(got.map((x) => x.reason)).size >= 4 && (!sold || Object.values(sold).every(Boolean)) && !errors.length,
-      `each broadcast's result comes first and says what the save holds: ${got.map((x) => `${x.reason} ${x.value} (${x.note}; ${x.stamp})${x.right ? '' : ' WRONG'}`).join('; ')}; tickets ${JSON.stringify(sold)}${errors.length ? ` errors: ${errors[0]}` : ''}`);
+      `each broadcast's result comes right under the lead and says what the save holds: ${got.map((x) => `${x.reason} ${x.value} (${x.note}; ${x.stamp})${x.right ? '' : ' WRONG'}`).join('; ')}; tickets ${JSON.stringify(sold)}${errors.length ? ` errors: ${errors[0]}` : ''}`);
   }
   // 1088. The night is settled by the choice (I439): reloading before the week runs and choosing the same gives the same result.
   {
@@ -34901,6 +34599,64 @@ async function webkitOffice(browser) {
       }
     }
     check(rows.length >= 20 && !issues.length && !errors.length, `1620. ${level}: every matchup says how far the week moves its heat (${JSON.stringify({ rows: rows.length, some: rows.slice(0, 3).map(r => r.tileHeat), issues: issues.slice(0, 4), errors })})`);
+    await ctx.close();
+  }
+  // 1640. The headline first, then one picture (I494). The first thing on the results page is the paper: its headline from
+  // edge to edge, one large picture under it, and the story, the week's figures and the owner's call beside the picture.
+  // On a phone the same things follow in one column. No hall strip or second ring picture stands above or between them.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const r = await walkPaper(page, 4), seen = [], issues = [];
+    if (!r.nights.some(n => n.kind !== 'loop')) issues.push('no big night to show');
+    await page.raw.waitForSelector('#fp-photo .ring-still img');
+    for (const [width, height] of [[1280, 900], [390, 844], [320, 700]]) {
+      await page.setViewportSize({ width, height });
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.waitForTimeout(150);
+      const at = await page.evaluate(() => {
+        const box = sel => { const q = document.querySelector(sel)?.getBoundingClientRect(); return q && { x: Math.round(q.left), r: Math.round(q.right), y: Math.round(q.top), b: Math.round(q.bottom) }; };
+        const shown = el => { const q = el.getBoundingClientRect(); return q.width >= 200 && q.height >= 60 && q.top < window.innerHeight && q.bottom > 0; };
+        return { first: document.querySelector('#results-screen')?.firstElementChild?.id, paper: box('#front-page .fp-mast'), title: box('#results-title'), photo: box('#fp-photo .ring-still'), story: box('#week-headline'),
+          money: box('#results-money'), call: box('#courier-call'), old: document.querySelectorAll('.night-scene, .ring-moment').length,
+          pictures: [...document.querySelectorAll('#results-screen .ring-still, #results-screen .venue-pic, #results-screen .ring-pic')].filter(shown).length,
+          wide: document.documentElement.scrollWidth > window.innerWidth, focus: document.activeElement?.id };
+      });
+      seen.push([width, at]);
+      const { paper, title, photo, story, money, call } = at;
+      if (at.first !== 'front-page' || at.old || at.pictures !== 1 || at.wide) issues.push([width, 'one picture, the paper first', at.first, at.old, at.pictures, at.wide]);
+      if (!paper || !title || !photo || !story || !money || !call) { issues.push([width, 'something is missing']); continue; }
+      if (Math.abs(title.x - paper.x) > 2 || Math.abs(title.r - paper.r) > 2 || title.y > height / 3) issues.push([width, 'the headline runs across the top', title, paper]);
+      if (title.b > photo.y + 1) issues.push([width, 'the picture is under the headline']);
+      const order = width > 700 ? [story, money, call].every(q => q.x >= photo.r) && story.y < money.y && money.y < call.y && call.b <= photo.b + 60 && photo.r - photo.x > (paper.r - paper.x) / 2
+        : photo.b <= story.y && story.b <= money.y && money.b <= call.y && photo.r - photo.x >= (paper.r - paper.x) - 6;
+      if (!order) issues.push([width, 'the story, the figures and the call', photo, story, money, call]);
+    }
+    check(!issues.length && !errors.length, `1640. The results open on the headline and one picture, with the story, the figures and the call beside it (${JSON.stringify({ issues, errors, seen: issues.length ? seen : seen.map(x => x[0]) })})`);
+    await ctx.close();
+  }
+  // 1641. A new champion (I494): the paper's picture is the champion wearing the belt, with Watch again under it. The office
+  // wall comes after the paper, and its new photograph waits to be hung until the player gets down to it.
+  {
+    const { ctx, page, errors } = await fresh(browser, undefined, { show: true });
+    await crownNight(page);
+    await showUp(page);
+    await page.raw.click('#ms-skip');
+    await resultsTop(page, 30000);
+    await page.raw.waitForSelector('#fp-photo .ring-still img');
+    const look = () => page.evaluate(() => {
+      const pic = document.querySelector('#fp-photo .ring-still'), again = document.querySelector('#watch-again'), wall = document.querySelector('#title-wall .pv-anim');
+      const after = (a, b) => !!(a && b && a.compareDocumentPosition(b) & window.Node.DOCUMENT_POSITION_FOLLOWING);
+      return { shot: pic?.dataset.shot, top: pic?.dataset.top, again: !!again && document.querySelector('#fp-photo').contains(again) && again.getBoundingClientRect().top >= pic.getBoundingClientRect().bottom,
+        order: after(document.querySelector('#front-page'), document.querySelector('#title-wall')) && !document.querySelector('#front-page').contains(document.querySelector('#title-wall')),
+        wall: wall ? wall.getAnimations({ subtree: true }).map(a => a.playState) : null, scroll: Math.round(window.scrollY) };
+    });
+    const at = await look(), champ = (await saved(page)).reports.at(-1).titleChanges?.at(-1)?.to;
+    await page.$eval('#title-wall', el => el.scrollIntoView({ block: 'center' }));
+    await page.waitForFunction(() => { const w = document.querySelector('#title-wall .pv-anim'); return w && !w.getAnimations({ subtree: true }).some(a => a.playState === 'paused'); }, null, { timeout: 5000 }).catch(() => {});
+    const down = await look();
+    check(at.shot === 'belt' && at.top === champ && at.again && at.order && at.wall?.length && at.wall.every(x => x === 'paused') && down.wall?.length && down.wall.every(x => x !== 'paused') && !errors.length,
+      `1641. A new champion wears the belt in the paper's picture, and the photograph on the wall is hung when it is seen (${JSON.stringify({ at, champ, down, errors })})`);
     await ctx.close();
   }
   // 1650. The advice at the top of a bout is about the pair in the slot (I495). While the lists are open, the pair on show
