@@ -291,7 +291,7 @@ export function feudEndWhy(how: Exclude<FeudEndHow, 'blowoff'>): string {
   }
 }
 export interface EndedFeud { a: string; b: string; how: FeudEndHow; /** A blowoff booked as a big show's main event (its last bout). */ main?: boolean }
-export function settlePlans(plans: readonly Plan[], week: number, played: readonly PlayedMatch[], ended: readonly EndedFeud[], onRoster: (id: string) => boolean, ctx: Pick<PlanContext, 'name' | 'pronouns'>): { plans: Plan[]; settled: Plan[] } {
+export function settlePlans(plans: readonly Plan[], week: number, played: readonly PlayedMatch[], ended: readonly EndedFeud[], onRoster: (id: string) => boolean, ctx: Pick<PlanContext, 'name' | 'pronouns'> & { afterMiss?: (a: string, b: string) => string }): { plans: Plan[]; settled: Plan[] } {
   const settled: Plan[] = [];
   const next = plans.map((p) => {
     if (p.result || week > p.until || week < p.made) return p;
@@ -308,11 +308,18 @@ export function settlePlans(plans: readonly Plan[], week: number, played: readon
     }
     if (p.kind === 'end') {
       // Only a blowoff at the show keeps it: a feud that went cold that week ended, but not as planned (Codex, I141).
-      if (isEnded && end.how !== 'blowoff') return done(false, `${x} vs ${y} ended because ${feudEndWhy(end.how)}, not with a blowoff.`);
+      const missed = (line: string) => {
+        const next = week === p.until && !gone ? ctx.afterMiss?.(p.who[0]!, p.who[1]!) : undefined;
+        return done(false, next ? line + ' ' + next : line);
+      };
+      if (isEnded && end.how !== 'blowoff') return missed(`${x} vs ${y} ended because ${feudEndWhy(end.how)}, not with a blowoff.`);
       if (isEnded && week === p.until && p.headliner && !end.main) return done(false, `${x} vs ${y} ended at the show, but not as its main event.`);
       if (isEnded) return done(week === p.until, week === p.until ? `${x} vs ${y} ended at the show${p.headliner ? ' as its main event' : ''}, as planned.` : `${x} vs ${y} ended early.`);
       if (gone) return done(false, `${ctx.name(gone)} left the roster.`);
-      if (week === p.until) return done(false, `${x} vs ${y} didn't end at the show.`);
+      if (week === p.until) {
+        const miss = [x + ' vs ' + y + " didn't end at the show.", x + ' and ' + y + ' missed the payoff.', 'No payoff for ' + x + ' and ' + y + '.'];
+        return missed(miss[ctx.afterMiss ? week % 3 : 0]!);
+      }
       return p;
     }
     const me = p.who[0]!;

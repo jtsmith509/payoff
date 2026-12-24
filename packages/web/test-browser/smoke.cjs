@@ -9303,7 +9303,7 @@ async function webkitOffice(browser) {
       return out;
     };
     const dev = await develop('develop'), mix = await develop('mixed');
-    check(ring.main && feud.main && ring.main.join() !== feud.main.join() && ring.call.toUpperCase().includes(`A better-working pair on top: ${ra} and ${rb} should have the best match on the card.`.toUpperCase())
+    check(ring.main && feud.main && ring.main.join() !== feud.main.join() && ring.call.toUpperCase().includes(`Feature ${ra} and ${rb}. I want the best match we can give them.`.toUpperCase())
       && ring.run && feud.run
       && dev.bout && dev.opponentMatches >= 1500 && !dev.office.includes(`release ${dev.name}`) && !mix.bout && mix.office.includes(`release ${mix.name}`) && /^\d+ on roster · \d+ free agents?$/.test(mix.summary)
       && mb > mbPlain && hc < hcPlain && mbPlain === hcPlain && what(ring.crowds['crowd-T-B']) === what(ring.crowds['crowd-T-A'])
@@ -33649,6 +33649,75 @@ async function webkitOffice(browser) {
       await championPlay1(page);
     }
     await ctx.close();
+  }
+
+  // 1370. Replay a fixture week with a saved clean payoff and a turn since it. A rematch makes the paper.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 2);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const prior = await saved(page);
+    await page.click('#confirm-owner');
+    await runCards(page);
+    await untilResults(page);
+    const first = (await saved(page)).reports.at(-1);
+    const pair = first.nights[0].matches.at(-1).ids;
+    const w = prior.world, rel = w.relationships.find(r => pair.includes(r.a) && pair.includes(r.b));
+    w.settledMemory = { version: 1 };
+    rel.settled = { week: w.week - 2, winner: pair[0], holder: w.promotion.title?.holder ?? null };
+    rel.meetings = (rel.meetings ?? []).filter(m => m.week <= w.week - 2);
+    w.wrestlers[pair[1]].turnedWeek = w.week;
+    await marketPosition(page, prior);
+    await page.click('#confirm-owner');
+    await runCards(page);
+    await untilResults(page);
+    const rep = (await saved(page)).reports.at(-1);
+    const title = await page.textContent('#results-title');
+    const played = rep.nights.flatMap(n => n.matches).find(m => m.weekly?.rematch);
+    await ctx.close();
+    check(!first.returnNews && rep.returnNews && title === rep.returnNews && /sides|aisle/.test(title)
+      && played?.ids.every(id => pair.includes(id)) && /3 weeks ago/.test(played.weekly.rematch) && !errors.length,
+      `The paper names a turn only on a played return, with the clean win dated on the bout (${JSON.stringify({ title, note: played?.weekly.rematch, errors })})`);
+  }
+
+  // 1371. Moving the semi-main to the top is the owner's call even when the finishes stay put.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    await lineup(page);
+    const [main, semi] = await boutIds(page, 'loop');
+    await page.click(`#loop-${main}-down`);
+    await runCards(page);
+    await untilResults(page);
+    const rep = (await saved(page)).reports.at(-1);
+    const credit = rep.decisions?.find(x => x.bout === semi);
+    await ctx.close();
+    check(rep.nights[0].matches.at(-1).id === semi && /^Your loop main event/.test(credit?.text) && !errors.length,
+      `Moving a bout on top earns the owner the main event (${JSON.stringify({ semi, credit, errors })})`);
+  }
+
+  // 1372. Ring-first explains the chosen pair beside Suggest and on the filled card.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await sandboxRun(page, 'sandbox-s4-easy-ring-mixed-0.68.0.json');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#week-choice, #run-booker');
+    await buildLoop(page);
+    await page.click('#suggest-bout');
+    const reasons = await page.$$eval('#booker-ideas .choice-reason', els => els.map(e => e.textContent));
+    const one = await page.locator('#booker-reason').count();
+    await page.click('#complete-card');
+    await page.waitForSelector('#loop-card .bout-row');
+    const main = (await boutIds(page, 'loop'))[0];
+    await page.openRowFor('#loop-' + main + '-winner');
+    const filled = await page.$$eval('#loop-card .choice-reason', els => els.map(e => e.textContent));
+    await ctx.close();
+    check(one === 1 && reasons.some(line => line.includes('Feature ') && filled.includes(line)) && !errors.length,
+      'The changed main event keeps its own reason from the suggestion to the filled card ' + JSON.stringify({ one, reasons, filled, errors }));
   }
 
   // 1490. The call and the full builder book the same illustrated bout (I479).

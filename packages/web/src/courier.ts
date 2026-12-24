@@ -1,6 +1,6 @@
 /** The paper uses only the facts a reader could have known that week. */
 import { MONTH_NAMES, nightDate } from './civil';
-import { isMaskedRingName, type EpisodeOffer } from '@payoff/engine';
+import { type ReturnReason, isMaskedRingName, type EpisodeOffer } from '@payoff/engine';
 import type { AirSay } from './air-words';
 import { venueOf } from './bill';
 import { STORIES, type RoadStory } from './road-stories';
@@ -23,8 +23,25 @@ export function business(nights: readonly NightLine[], net: number): string {
   return `${count(paid)} paid · $${dollars(gate)} gate · ${net < 0 ? '−' : '+'}$${dollars(net)} net`;
 }
 
+/** The paper gets the public cause, never the booker's valuation or the booking plan. */
+export function returnHeadline(week: number, pair: string, why: Exclude<ReturnReason, { kind: 'settled' }>, who: string): string {
+  const issue = why.kind === 'turn' ? [`${who} changed sides`, `${who} switched sides`, `${who} crossed the aisle`]
+    : why.kind === 'title' ? [`${who} came in with the belt`, `${who} arrived as champion`, `${who} brought the title along`]
+    : why.finish === 'draw' ? ['The last one was a draw', 'Nobody won the last one', 'The last meeting ended even']
+    : why.finish === 'dq' ? ['A disqualification decided the last one', 'The last one ended on a foul', 'A foul settled the last meeting']
+    : why.finish === 'dirty' ? ['The last win came dirty', 'The last winner cheated', 'There was trickery last time']
+    : ['The last one went without a decision', 'There was no decision last time', 'The last meeting settled nothing'];
+  const again = [`${pair} meet again`, `${pair} are back`, `${pair} get another night`];
+  return `${issue[week % 3]}. ${again[(week + Math.floor(week / 3)) % 3]}`;
+}
+
 /** A change of bill proves a substitution or a missing match, but never its cause. */
-export function majorNews(r: Pick<WeekReport, 'champ' | 'title' | 'cancelled' | 'injured'>, change: BillChange | null): string | null {
+export function majorNews(r: Pick<WeekReport, 'champ' | 'title' | 'cancelled' | 'injured' | 'returnNews'>, change: BillChange | null): string | null {
+  const first = otherNews(r, change);
+  return first && r.returnNews ? `${first} · ${r.returnNews}` : first ?? r.returnNews ?? null;
+}
+
+function otherNews(r: Pick<WeekReport, 'champ' | 'title' | 'cancelled' | 'injured'>, change: BillChange | null): string | null {
   if (r.champ) return r.champ.kind === 'new' ? `${r.champ.name} is champion` : `${r.champ.title} vacant`;
   // Before 0.19.2 only the title lines were saved.
   const crowned = (r.title ?? []).map(t => /^(.+?) (?:won the vacant|beat .+ and won)/.exec(t)?.[1]).find(Boolean);
@@ -351,5 +368,5 @@ export function weeklyLine(week: MatchLine['weekly'], level: Difficulty): string
     trend = level === 'hard' ? `Heat ${delta > 0.05 ? 'rose' : delta < -0.05 ? 'fell' : 'held steady'} this week.`
       : `Heat this week ${from.toFixed(2)} → ${to.toFixed(2)}`;
   }
-  return [trend, week.note].filter(Boolean).join(trend.endsWith('.') ? ' ' : ' · ') || null;
+  return [trend, week.note, week.rematch].filter(Boolean).join(trend.endsWith('.') ? ' ' : ' · ') || null;
 }

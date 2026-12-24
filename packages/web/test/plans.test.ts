@@ -14,6 +14,17 @@ const show = (w: number) => `week ${w}`;
 /** A fix's cards: its edits applied to `cards`. */
 const fixed = (fix: PlanFix | undefined, cards: WeekCards): WeekCards => applyEdits(cards, (fix as { edits: Parameters<typeof applyEdits>[1] }).edits);
 
+it('records the next open date only on an actual miss', () => {
+  const p = plan('end', ['a', 'b']);
+  const run = (week: number) => settlePlans([p], week, [], [], () => true,
+    { ...ctx, afterMiss: (a, b) => 'Settle ' + ctx.name(a) + ' and ' + ctx.name(b) + ' on Saturday, Dec. 20.' });
+  expect(run(47).settled).toEqual([]);
+  const faded = settlePlans([p], 48, [], [{ a: 'a', b: 'b', how: 'faded' }], () => true,
+    { ...ctx, afterMiss: () => 'Settle A and B on Saturday, Dec. 20.' });
+  expect(faded.settled[0]?.result?.why).toContain('Settle A and B on Saturday, Dec. 20.');
+  expect(run(48).settled[0]?.result).toMatchObject({ met: false, why: expect.stringContaining('Settle A and B on Saturday, Dec. 20.') });
+});
+
 describe('planConflicts', () => {
   const cards: WeekCards = {
     loop: card('loop', [m('l1', 'c', 'd'), m('l2', 'h', 'b')]),

@@ -143,11 +143,11 @@ describe('the booker\'s line', () => {
   it('names what decided the card, and nothing when the style changed nothing', () => {
     expect(styleNote(view0, { ...none, featured: [[x.id, y.id]] })).toBeNull();
     expect(styleNote({ ...view0, style: 'ring' }, none)).toBeNull();
-    expect(styleNote({ ...view0, style: 'ring' }, { ...none, featured: [[x.id, y.id]] })).toContain(`${x.name} and ${y.name} should have the best match`);
-    expect(styleNote({ ...view0, style: 'feud' }, { ...none, featured: [[x.id, y.id]] })).toContain('keep the feud on top');
-    expect(styleNote({ ...view0, style: 'feud' }, { ...none, extended: [[x.id, y.id]] })).toContain(`One more month for ${x.name} and ${y.name}`);
-    expect(styleNote({ ...view0, style: 'feud' }, { ...none, speakers: [[x.id, y.id]] })).toContain(`${x.name} takes the microphone`);
-    expect(styleNote({ ...view0, style: 'attraction' }, { ...none, featured: [[x.id, y.id]] })).toContain('is the name on the poster');
+    expect(styleNote({ ...view0, style: 'ring' }, { ...none, featured: [[x.id, y.id]] })).toContain(`Feature ${x.name} and ${y.name}. Those two know how to work together.`);
+    expect(styleNote({ ...view0, style: 'feud' }, { ...none, featured: [[x.id, y.id]] })).toContain('We can sell another night on that score');
+    expect(styleNote({ ...view0, style: 'feud' }, { ...none, extended: [[x.id, y.id]] })).toContain(`Save ${x.name} and ${y.name} for the next big show.`);
+    expect(styleNote({ ...view0, style: 'feud' }, { ...none, speakers: [[x.id, y.id]] })).toContain(`Give ${x.name} the microphone against ${y.name}`);
+    expect(styleNote({ ...view0, style: 'attraction' }, { ...none, featured: [[x.id, y.id]] })).toContain('on the poster');
   });
 
   it('comes with every card the style changed, week after week', () => {
@@ -247,7 +247,7 @@ describe('the roster philosophy (step 2)', () => {
     const dev = card('develop'), bout = on(dev)!;
     expect(bout).toBeDefined();
     expect(experienceBand(rost.find((r) => r.id === bout.wrestlers.find((w) => w !== nc.id))!.careerMatches)).toBe('veteran');
-    expect(dev.notes?.loop).toMatch(/gets a regular spot, with .+ across the ring: a veteran to bring the newcomer along\./);
+    expect(dev.notes?.loop).toMatch(/Book .+ and .+\. Let .+ show the youngster the ropes\./);
     expect(dev.loop.matches.length).toBe(card().loop.matches.length);
     // The booking assistant, filling a card slot by slot, keeps his spot too (after the feuds), and only under Develop.
     const fill = (rosterStyle?: 'develop') => {
@@ -299,10 +299,10 @@ describe('the roster philosophy (step 2)', () => {
   it('names the newcomer and his veteran, or the proven hands', () => {
     const none = { featured: [], extended: [], speakers: [] };
     const named = (v: BookerView) => ({ ...v, roster: roster.map((r, k) => ({ ...r, name: `N${k}` })) });
-    expect(styleNote(named({ ...view0, rosterStyle: 'develop' }), { ...none, roster: [[vet.id, best.id]] })).toBe('N2 gets a regular spot, with N0 across the ring: a veteran to bring the newcomer along.');
-    expect(styleNote(named({ ...view0, rosterStyle: 'develop' }), { ...none, roster: [[best.id, mid.id]] })).toBe('N2 gets a regular spot on the undercard, against N1.');
-    expect(styleNote(named({ ...view0, rosterStyle: 'veteran' }), { ...none, roster: [[vet.id, mid.id]] })).toContain('Proven hands first: N0 and N1');
-    expect(styleNote(named({ ...view0, rosterStyle: 'veteran' }), { ...none, featured: [[vet.id, mid.id]] })).toContain('Proven hands on top');
+    expect(styleNote(named({ ...view0, rosterStyle: 'develop' }), { ...none, roster: [[vet.id, best.id]] })).toBe('Book N2 and N0. Let N0 show the youngster the ropes.');
+    expect(styleNote(named({ ...view0, rosterStyle: 'develop' }), { ...none, roster: [[best.id, mid.id]] })).toBe('Book N2 and N1. We need fresh names on this bill.');
+    expect(styleNote(named({ ...view0, rosterStyle: 'veteran' }), { ...none, roster: [[vet.id, mid.id]] })).toContain('Book N0 and N1. Let the regulars earn the gate.');
+    expect(styleNote(named({ ...view0, rosterStyle: 'veteran' }), { ...none, featured: [[vet.id, mid.id]] })).toContain('Feature N0 and N1. That spot calls for a pair who know the ropes.');
     expect(styleNote(named({ ...view0, rosterStyle: 'veteran' }), none)).toBeNull();
   });
 
@@ -448,4 +448,21 @@ describe('the Smart grade (step 4)', () => {
     expect(buzz(tasted, 'T-A')).toBeGreaterThan(buzz(plain, 'T-A'));
     for (const t of ['T-C', 'T-D', 'T-E']) expect(buzz(tasted, t)).toBe(buzz(plain, t));
   });
+});
+
+it('gives every changed pairing, delay and speaker a reason for eight weeks without repeating a line', () => {
+  const [a, b, x, y] = view0.roster;
+  const decision = { featured: [[a!.id, b!.id] as const], extended: [[x!.id, y!.id] as const], speakers: [[b!.id, x!.id] as const] };
+  const seen = new Set<string>();
+  for (let week = 1; week <= 9; week++) {
+    const note = styleNote({ ...view0, style: 'feud', calendar: calendarWeek(week) }, decision)!;
+    for (const r of [a!, b!, x!, y!]) expect(note).toContain(r.name);
+    expect(note).not.toMatch(/\bfeud\b/i);
+    const lines = note.split('\n');
+    expect(lines).toHaveLength(3);
+    for (const line of lines) {
+      expect(seen.has(line)).toBe(false);
+      seen.add(line);
+    }
+  }
 });
