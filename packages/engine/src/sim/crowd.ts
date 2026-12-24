@@ -90,7 +90,7 @@ export function sharpSwing(recent: readonly number[], after: number, leader: num
 }
 
 export function reactionLine(reason: Cause, side: Direction, name: string, opponent: string, town: string, run: number, sharp = false) {
-  const response = sharp ? `${name} moved ${side === 'hot' ? 'up' : 'down'} in Star Power` : side === 'hot' ? `${town} cheered ${name}` : `${town} went quiet for ${name}`;
+  const response = sharp ? `${name} moved ${side === 'hot' ? 'up' : 'down'} in Drawing Power` : side === 'hot' ? `${town} cheered ${name}` : `${town} went quiet for ${name}`;
   switch (reason) {
     case 'classic': return `${response} after the bout with ${opponent} beat the booker’s forecast.`;
     case 'upset': return `${response} after the upset of ${opponent}.`;

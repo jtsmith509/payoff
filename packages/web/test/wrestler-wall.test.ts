@@ -5,7 +5,7 @@ const people = [
   { id: 'a', group: 'Men', power: 56 }, { id: 'b', group: 'Women', power: 79 },
   { id: 'c', group: 'Men', power: 71 }, { id: 'd', group: 'Women', power: 80 },
 ];
-it('orders every division by Star Power and leaves the booker’s ordering intact', () => {
+it('orders every division by Drawing Power and leaves the booker’s ordering intact', () => {
   expect(faceGroups(people).map(([name, rows]) => [name, rows.map(r => r.id)])).toEqual([
     ['Men', ['c', 'a']], ['Women', ['d', 'b']],
   ]);

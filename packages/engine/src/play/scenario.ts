@@ -778,7 +778,7 @@ export function judgeVacantBelt(scenario: ScenarioState, world: World, lastWeekE
   const goals: GoalResult[] = [
     { id: 'crowned', label: `Crown a new champion`, met: !folded && !!holder, detail: holder ? `${name(holder)} won it in week ${calendarWeek(reign!.won).weekOfYear}${chain}` : `the ${title?.name ?? 'title'} is still vacant` },
     { id: 'gate', label: `May's Saturday grosses ${money(x.houseGate)} or more`, met: !!show && gate >= x.houseGate, detail: show ? `${belowLine(gate, x.houseGate, money, cents)} from ${attendance.toLocaleString('en-US')} of ${capacity.toLocaleString('en-US')}` : 'the show did not run' },
-    { id: 'star', label: `A champion with Star Power ${x.starPower} or more`, met: !!holder && sp >= x.starPower, detail: holder ? `${name(holder)}: ${belowLine(sp, x.starPower, one, tenth)}` : 'no champion' },
+    { id: 'star', label: `A champion with Drawing Power ${x.starPower} or more`, met: !!holder && sp >= x.starPower, detail: holder ? `${name(holder)}: ${belowLine(sp, x.starPower, one, tenth)}` : 'no champion' },
   ];
   return { finished, won: finished && !folded && goals.every((g) => g.met), goals };
 }
@@ -995,7 +995,7 @@ export function judgeThreeSaturdays(scenario: ScenarioState, world: World, lastW
   const vp = pronounsOf(scenario.visitor ? world.characters[scenario.visitor] : undefined);
   const goals: GoalResult[] = [
     { id: 'money', label: `${vp.His} dates net ${money(x.money)} more after ${vp.his} cut than ${x.dates.length} full houses without ${vp.him}`, met: !folded && dates.length > 0 && net - without >= x.money, detail: dates.length ? `${money(net)} from ${dates.length} date${dates.length === 1 ? '' : 's'} before production and travel, against ${money(without)} without him (${net >= without ? '+' : '−'}${money(Math.abs(net - without))})` : 'he worked no dates' },
-    { id: 'star', label: `A local who faced ${vp.him} headlines ${x.starGain} Star Power better than at the takeover, before ${x.starHouse.toLocaleString('en-US')}`, met: !folded && !!headliner && up >= x.starGain && house >= x.starHouse, detail: headliner ? `${name(headliner)}: ${signed(up)} Star Power (now ${Math.round(sp)}), before ${house.toLocaleString('en-US')}` : show ? `no one who faced ${vp.him} is in the main event` : 'the final Saturday did not run' },
+    { id: 'star', label: `A local who faced ${vp.him} gains ${x.starGain} points of Drawing Power since the takeover and headlines before ${x.starHouse.toLocaleString('en-US')}`, met: !folded && !!headliner && up >= x.starGain && house >= x.starHouse, detail: headliner ? `${name(headliner)}: ${signed(up)} Drawing Power (now ${Math.round(sp)}), before ${house.toLocaleString('en-US')}` : show ? `no one who faced ${vp.him} is in the main event` : 'the final Saturday did not run' },
     { id: 'town', label: `A ${town?.name ?? 'second'} Saturday of its own, ${x.townHouse.toLocaleString('en-US')} or more`, met: !folded && wentThere && finalThere && house >= x.townHouse, detail: !wentThere ? `none of ${vp.his} dates was in ${town?.name ?? 'the second town'}` : finalThere ? `${house.toLocaleString('en-US')} in ${town!.name}` : `the final Saturday wasn't in ${town!.name}` },
   ];
   const ordered = [...goals.filter((g) => g.met), ...goals.filter((g) => !g.met)];

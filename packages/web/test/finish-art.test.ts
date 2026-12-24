@@ -138,6 +138,14 @@ describe('a head\'s skin', () => {
     for (const n of NAMED_PORTRAITS) if (idx.heads[n.key] && !overrides[n.key]?.skin) expect(idx.heads[n.key]!.skin, n.key).toBe(portraitParts(castId(n.key)).skin);
   });
 
+  it('matches the portrait where the drawn swatch did not', () => {
+    // The seeded swatch predates the portraits. These five were plainly lighter or darker than the painted man.
+    const want: Record<string, string> = {
+      'cliff-calder': CATEGORY_SKIN.brown!, 'lefty-logan': CATEGORY_SKIN.dark!, 'otto-rourke': CATEGORY_SKIN.light!, 'sunny-sam-hale': CATEGORY_SKIN.medium!, 'vern-graves': CATEGORY_SKIN.light!,
+    };
+    for (const [k, skin] of Object.entries(want)) expect(idx.heads[k]!.skin, k).toBe(skin);
+  });
+
   it('is the painted category\'s swatch for a pool head', () => {
     expect(idx.heads['w-strong-u30-01']!.skin).toBe('#a56b43');
     expect(idx.heads['w-lean-u30-01']!.skin).toBe('#e9bd94');

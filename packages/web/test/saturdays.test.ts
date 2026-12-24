@@ -65,7 +65,7 @@ describe('Three Saturdays at the Office', () => {
     expect(visitorDateLine('Vane', { townName: 'Port Quinlan', attendance: 4000, gate: 1_400_000, fee: 205_000, net: -10_000 }, 'her'))
       .toBe('Vane in Port Quinlan: 4,000 paid $14,000; her cut $2,050, and the office kept −$100 before production and travel.');
   });
-  it('says a Star Power gain in whole points, signed (the 0.66.0 playtest: −16.471518930457194 so far)', () => {
+  it('says a Drawing Power gain in whole points, signed (the 0.66.0 playtest: −16.471518930457194 so far)', () => {
     expect(gainWords(-16.471518930457194)).toBe('−16');
     expect(gainWords(3.5)).toBe('+4');
     expect(gainWords(-0.2)).toBe('+0');
@@ -115,7 +115,7 @@ describe('the text pilot: the opening and the slip', () => {
   it('writes the three endings once, for the opening and for Goals', () => {
     expect(satEndings({ money: 450000, hall: 'Port Quinlan', without3: 994300, originalPrice: 175, starGain: 10, starHouse: 3000, town: 'Millbrook', townHouse: 2350 })).toEqual([
       { id: 'money', title: 'The money', text: 'After the visitor’s cut, beat three full Port Quinlan houses at the original price by at least $4,500. Three full houses at $1.75 net $9,943.' },
-      { id: 'star', title: 'A local star', text: 'Have a local who faced the visitor gain at least 10 Star Power since takeover and headline the return before 3,000 or more.' },
+      { id: 'star', title: 'A local star', text: 'Have a local who faced the visitor gain at least 10 Drawing Power since takeover and headline the return before 3,000 or more.' },
       { id: 'town', title: 'Millbrook', text: 'Run one of the visitor’s dates in Millbrook and draw at least 2,350 there on the return.' },
     ]);
   });

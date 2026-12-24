@@ -5,7 +5,7 @@ import type { Difficulty } from './save';
 
 export const measures = ['star', 'ring', 'talk', 'look', 'age'] as const;
 export type Measure = typeof measures[number];
-export const measureName: Record<Measure, string> = { star: 'Star Power', ring: 'Ring', talk: 'Talk', look: 'Look', age: 'Age' };
+export const measureName: Record<Measure, string> = { star: 'Drawing Power', ring: 'Ring', talk: 'Talk', look: 'Look', age: 'Age' };
 export type Ratings = Record<Measure, number | null>;
 export interface RosterReading extends Ratings { count: number }
 
@@ -85,7 +85,7 @@ interface ResultNight {
 }
 
 /** Read the completed week with the Office's existing observations, without creating estimates or drawing again. */
-function weeklyRatings(world: World) {
+export function weeklyRatings(world: World) {
   const { week } = world;
   const owner = world.promotion?.staff.owner, index = estimateIndex(world.estimates);
   return (id: string): Ratings => {

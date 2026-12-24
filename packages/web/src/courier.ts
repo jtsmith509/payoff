@@ -1,6 +1,6 @@
 /** The paper uses only the facts a reader could have known that week. */
-import { MONTH_NAMES, nightDate } from './civil';
-import { isMaskedRingName, type EpisodeOffer } from '@payoff/engine';
+import { dayName, MONTH_NAMES, nightDate } from './civil';
+import { type ReturnReason, isMaskedRingName, type EpisodeOffer, type Weekday } from '@payoff/engine';
 import type { AirSay } from './air-words';
 import { venueOf } from './bill';
 import { STORIES, type RoadStory } from './road-stories';
@@ -8,7 +8,8 @@ import { pickIndex } from '@payoff/media';
 import { lineWords } from './finish-words';
 import type { Difficulty } from './save';
 import type { BillChange } from './bill';
-import type { MatchLine, NightLine, WeekReport } from './report';
+import type { MatchLine, NightLine, TitleChange, WeekReport } from './report';
+import { titleBout } from './moment';
 
 const count = (n: number) => n.toLocaleString('en-US');
 const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
@@ -23,17 +24,63 @@ export function business(nights: readonly NightLine[], net: number): string {
   return `${count(paid)} paid · $${dollars(gate)} gate · ${net < 0 ? '−' : '+'}$${dollars(net)} net`;
 }
 
+/** The paper gets the public cause, never the booker's valuation or the booking plan. */
+export function returnHeadline(week: number, pair: string, why: Exclude<ReturnReason, { kind: 'settled' }>, who: string): string {
+  const issue = why.kind === 'turn' ? [`${who} changed sides`, `${who} switched sides`, `${who} crossed the aisle`]
+    : why.kind === 'title' ? [`${who} came in with the belt`, `${who} arrived as champion`, `${who} brought the title along`]
+    : why.finish === 'draw' ? ['The last one was a draw', 'Nobody won the last one', 'The last meeting ended even']
+    : why.finish === 'dq' ? ['A disqualification decided the last one', 'The last one ended on a foul', 'A foul settled the last meeting']
+    : why.finish === 'dirty' ? ['The last win came dirty', 'The last winner cheated', 'There was trickery last time']
+    : ['The last one went without a decision', 'There was no decision last time', 'The last meeting settled nothing'];
+  const again = [`${pair} meet again`, `${pair} are back`, `${pair} get another night`];
+  return `${issue[week % 3]}. ${again[(week + Math.floor(week / 3)) % 3]}`;
+}
+
 /** A change of bill proves a substitution or a missing match, but never its cause. */
-export function majorNews(r: Pick<WeekReport, 'champ' | 'title' | 'cancelled' | 'injured'>, change: BillChange | null): string | null {
+export function majorNews(r: Pick<WeekReport, 'champ' | 'title' | 'cancelled' | 'injured' | 'returnNews'>, change: BillChange | null): string | null {
+  const first = otherNews(r, change);
+  return first && r.returnNews ? `${first} · ${r.returnNews}` : first ?? r.returnNews ?? null;
+}
+
+function otherNews(r: Pick<WeekReport, 'champ' | 'title' | 'cancelled' | 'injured'>, change: BillChange | null): string | null {
   if (r.champ) return r.champ.kind === 'new' ? `${r.champ.name} is champion` : `${r.champ.title} vacant`;
   // Before 0.19.2 only the title lines were saved.
   const crowned = (r.title ?? []).map(t => /^(.+?) (?:won the vacant|beat .+ and won)/.exec(t)?.[1]).find(Boolean);
   if (crowned) return `${crowned} is champion`;
   const sat = r.cancelled.find(c => c.startsWith('Sat'));
   if (sat) return `Saturday show off in ${sat.replace(/^Sat · /, '')}`;
-  if (r.injured) return `${r.injured} injured in the ring`;
+  if (r.injured) return injuryNews(r.injured);
   if (change) return `${change.was[0]}–${change.was[1]} off the bill`;
   return null;
+}
+
+const injuryNews = (name: string) => `${name} injured in the ring`;
+
+/** The match a headline is about, when a new champion or an injury leads the paper (I490). */
+export interface NewsBout { n: NightLine; m: MatchLine; change?: Pick<TitleChange, 'from' | 'title'> }
+type NewsWeek = Pick<WeekReport, 'week' | 'nights' | 'champ' | 'title' | 'titleChanges' | 'cancelled' | 'injured'>;
+export function newsBout(r: NewsWeek): NewsBout | null {
+  if (r.champ?.kind === 'new') {
+    for (const n of r.nights.toReversed()) {
+      const hit = titleBout(r, n);
+      if (hit && hit.bout.winner === r.champ.name) return { n, m: hit.bout, change: hit.change };
+    }
+    return null;
+  }
+  // Someone hurt badly enough to print was out for the rest of the week, so their last match is where it happened.
+  if (!r.injured || otherNews(r, null) !== injuryNews(r.injured)) return null;
+  const n = r.nights.findLast(x => x.matches.some(m => m.a === r.injured || m.b === r.injured));
+  return n ? { n, m: n.matches.findLast(m => m.a === r.injured || m.b === r.injured)! } : null;
+}
+/** That match in a sentence, or null when the main event's own sentence already tells it. */
+export function newsLine(r: NewsWeek, { n, m, change }: NewsBout): string | null {
+  const day = dayName(nightDate(r.week, n.day as Weekday)), where = `in ${n.town} on ${day}`;
+  if (!change) {
+    const missed = r.nights.indexOf(n) < r.nights.length - 1;
+    return `${r.injured} was hurt against ${m.a === r.injured ? m.b : m.a} ${where}${missed ? ' and missed the rest of the week' : ''}.`;
+  }
+  if (n.kind !== 'loop' && m === n.matches.at(-1)) return null;
+  return `${m.winner} beat ${m.winner === m.a ? m.b : m.a} for the ${change.from === null ? 'vacant ' : ''}${change.title} ${n.kind === 'loop' ? where : `on ${day}’s undercard`}.`;
 }
 
 /** A town turning on the promotion (I418), as the paper has it. */
@@ -351,5 +398,5 @@ export function weeklyLine(week: MatchLine['weekly'], level: Difficulty): string
     trend = level === 'hard' ? `Heat ${delta > 0.05 ? 'rose' : delta < -0.05 ? 'fell' : 'held steady'} this week.`
       : `Heat this week ${from.toFixed(2)} → ${to.toFixed(2)}`;
   }
-  return [trend, week.note].filter(Boolean).join(trend.endsWith('.') ? ' ' : ' · ') || null;
+  return [trend, week.note, week.rematch].filter(Boolean).join(trend.endsWith('.') ? ' ' : ' · ') || null;
 }

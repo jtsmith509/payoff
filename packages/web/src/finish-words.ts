@@ -70,30 +70,3 @@ export function lineWords(m: Pick<MatchLine, 'a' | 'b' | 'winner' | 'finish' | '
     ...(m.stip ? { stip: m.stip } : {}), ...(m.falls ? { falls: m.falls } : {}), ...(m.firstFall ? { firstFall: m.firstFall } : {}),
   }, (x) => x);
 }
-
-/**
- * What the referee does in each painted result frame, by the painting's id (finish-plan's `plan.result.id`, which names the
- * painting actually drawn: `slam` and `decisive` draw `knee-2`). The 0.66.0 playtest (proposal A): the picture's description
- * follows the frame on the page, not the kind of finish, so a finish whose result is painted as another's says what is seen.
- * The poses are the art brief's table (docs/art/FINISH-BRIEF.md), the result column.
- */
-export const RESULT_POSE: Readonly<Record<string, string>> = {
-  'belt-2': "the referee raises the winner's hand",
-  'knee-2': "the referee raises the winner's hand",
-  'tap-2': "the referee raises the winner's hand",
-  'stoppage-2': "the referee waves it off and raises the winner's hand",
-  'called_off-2': "the referee waves it off; no one's hand is raised",
-};
-/** The referee's pose in the painted result frame, or null when the frame is not one the art brief lists. */
-export const resultPose = (paintingId: string): string | null => RESULT_POSE[paintingId] ?? null;
-
-/**
- * The ring shot's words: what happens (`act`), a joint, and the referee's last pose (`end`). When the act's last clause
- * already has the referee as its subject, the pose drops its own "the referee" so the sentence names the referee once
- * (the 0.66.0 playtest (proposal A)): "the referee steps between A and B and waves it off", not "...; the referee waves it off".
- */
-export function joinSaid(act: string, tie: string, end: string): string {
-  const cut = act.lastIndexOf('; '), lastClause = cut < 0 ? act : act.slice(cut + 2);
-  if (lastClause.startsWith('the referee ') && end.startsWith('the referee ')) return `${act}${tie === '; ' ? ' and ' : tie}${end.slice('the referee '.length)}`;
-  return `${act}${tie}${end}`;
-}

@@ -8,7 +8,7 @@ export type SpFinish = 'clean' | 'dirty' | 'dq' | 'draw';
 
 const WIN = { clean: 'with a clean win', dirty: 'with a dirty win', dq: 'winning by DQ' } as const;
 
-export const SP_NOTE = 'Star power before what the match itself earns them.';
+export const SP_NOTE = 'Drawing Power before gains from the match itself.';
 
 /** Easy one decimal, otherwise whole numbers. */
 export const spNum = (x: number, easy: boolean): string => (easy ? x.toFixed(1) : String(Math.round(x)));
@@ -22,13 +22,13 @@ export const spSigned = (x: number, easy: boolean): string => {
 export const spSides = (winner: string, loser: string, t: number, easy: boolean, loserChange = -t): [string, string] =>
   [`${winner} ${spSigned(t, easy)}`, `${loser} ${spSigned(loserChange, easy)}`];
 
-export const spHead = (winner: string | null): string => (winner ? `Star Power, if ${winner} wins` : 'Star Power');
+export const spHead = (winner: string | null): string => (winner ? `Drawing Power, if ${winner} wins` : 'Drawing Power');
 
 /** What the bout moves this week: the engine's own transfer (its falls, payoff and move factors), for each night it runs. */
 export const spMoved = (nights: number, x: WinTransferInput, c: Constants): number => nights * winTransfer(x, c);
 
 export const spNowAfter = (now: number, t: number, finish: SpFinish, easy: boolean): string =>
-  Math.abs(t) < 0.05 || finish === 'draw' || spNum(now, easy) === spNum(now + t, easy) ? `Star power ${spNum(now, easy)}` : `Star power ${spNum(now, easy)} → ${spNum(now + t, easy)} ${WIN[finish]}`;
+  Math.abs(t) < 0.05 || finish === 'draw' || spNum(now, easy) === spNum(now + t, easy) ? `Drawing Power ${spNum(now, easy)}` : `Drawing Power ${spNum(now, easy)} → ${spNum(now + t, easy)} ${WIN[finish]}`;
 
 
 export interface PowerForm {

@@ -1,6 +1,6 @@
 /**
  * The owner's pinned plans (D132 K3): a few promises he keeps across weeks, set against each week's cards before they
- * run and settled by what happened after. Pure: no DOM, tested directly.
+ * run and settled by what happened after. The live desk supplies known payoff dates through plan-status.
  *
  * Four kinds, each with the show it runs to (an absolute week, always a big show or the tentpole):
  *  - keep:      a feud isn't ended before that show (ending it at the show is fine);
@@ -8,6 +8,7 @@
  *  - protect:   a wrestler doesn't lose, through that show;
  *  - clean-win: a wrestler wins clean at least once, by that show.
  */
+import { payoffWarning } from './plan-status';
 import { minutesFloor, planFits } from './finishes';
 import { dateShort, saturdayOf } from './civil';
 import { matchesShort } from './repeat-words';
@@ -66,7 +67,7 @@ export interface PlanContext {
 /** One bout's change, by its match ID, applied to whatever the cards are when the fix is clicked (Codex, I141). */
 export interface BoutEdit { id: string; set: Partial<Pick<MatchBooking, 'wrestlers' | 'plannedWinner' | 'finish' | 'minutes' | 'blowoff' | 'stip' | 'falls'>> }
 /** A way to keep the plan with one click: edits to named bouts, or (when the feud isn't booked) a pair to book. */
-export type PlanFix = { label: string; edits: BoutEdit[] } | { label: string; book: [string, string]; /** Start the feud (a loop bout), rather than book its blowoff. */ start?: boolean }
+export type PlanFix = { label: string; take: [string, string] } | { label: string; edits: BoutEdit[] } | { label: string; book: [string, string]; /** Start the feud (a loop bout), rather than book its blowoff. */ start?: boolean }
   | { label: string; /** Move a feud script's blowoff to the next show the feud can reach (D135 H). */ reschedule: string }
   | { label: string; /** Keep this week's booked result and lay out the script's later weeks from it (D209). */ replan: { script: string; week: number; beat: ScriptBeat } };
 
@@ -122,7 +123,9 @@ const DEPARTED = /left|leaving|retired|released|finished/;
  * A plan a wrestler can't work for this week (Codex R10): a feud plan can't be kept, and a wrestler who has left can't be
  * protected or given a win. Known at the Office as well as the Cards.
  */
-export function unavailableConflict(p: Plan, ctx: Pick<PlanContext, 'name' | 'unavailable'>): PlanConflict | null {
+export function unavailableConflict(p: Plan, ctx: Pick<PlanContext, 'name' | 'unavailable'>, cards?: WeekCards): PlanConflict | null {
+  const warning = payoffWarning(p, cards);
+  if (warning) return { plan: p, text: warning };
   const out1 = p.who.map((id) => [id, ctx.unavailable?.(id) ?? null] as const).find(([, why]) => why !== null);
   if (!out1 || !(p.who.length === 2 || DEPARTED.test(out1[1]!))) return null;
   const [x, y] = p.who.map(ctx.name);
@@ -153,6 +156,15 @@ function earlyPayoff(plan: Plan, week: number, ends: MatchBooking[]): PlanConfli
   return { plan, text, fix: { label: 'Keep it going', edits } };
 }
 
+/** A booked match doesn't save a feud the office has marked to drop (I478). Keep is fulfilled on its date. */
+export function officeDrop(plan: Plan, cards: WeekCards | null, week: number, ctx: Pick<PlanContext, 'name'>): PlanConflict | null {
+  if (plan.kind !== 'end' && !(plan.kind === 'keep' && week < plan.until)) return null;
+  const a = plan.who[0]!, b = plan.who[1]!;
+  if (!cards?.feuds?.drop?.some(d => d.by === 'booker' && pairKey(d.a, d.b) === pairKey(a, b))) return null;
+  return { plan, text: `The office will drop the feud between ${ctx.name(a)} and ${ctx.name(b)} this week.`,
+    fix: { label: 'Take it over', take: [a, b] } };
+}
+
 /**
  * Where this week's cards break a running plan, each with a one-click fix when there is one. `week` is the week the
  * cards are for (absolute).
@@ -165,8 +177,10 @@ export function planConflicts(plans: readonly Plan[], cards: WeekCards, week: nu
   const available = ctx.available ?? (() => true);
   const protectedHere = new Set(live.filter((p) => p.kind === 'protect').map((p) => p.who[0]!));
   for (const p of live) {
+    const drop = officeDrop(p, cards, week, ctx);
+    if (drop) { out.push(drop); continue; }
     const [x, y] = p.who.map(ctx.name);
-    const gone = unavailableConflict(p, ctx);
+    const gone = unavailableConflict(p, ctx, cards);
     if (gone) { out.push(gone); continue; }
     if (p.kind === 'keep' || p.kind === 'end') {
       const ends = all.filter(({ m }) => isPair(m, p.who) && m.blowoff);
@@ -277,7 +291,7 @@ export function feudEndWhy(how: Exclude<FeudEndHow, 'blowoff'>): string {
   }
 }
 export interface EndedFeud { a: string; b: string; how: FeudEndHow; /** A blowoff booked as a big show's main event (its last bout). */ main?: boolean }
-export function settlePlans(plans: readonly Plan[], week: number, played: readonly PlayedMatch[], ended: readonly EndedFeud[], onRoster: (id: string) => boolean, ctx: Pick<PlanContext, 'name' | 'pronouns'>): { plans: Plan[]; settled: Plan[] } {
+export function settlePlans(plans: readonly Plan[], week: number, played: readonly PlayedMatch[], ended: readonly EndedFeud[], onRoster: (id: string) => boolean, ctx: Pick<PlanContext, 'name' | 'pronouns'> & { afterMiss?: (a: string, b: string) => string }): { plans: Plan[]; settled: Plan[] } {
   const settled: Plan[] = [];
   const next = plans.map((p) => {
     if (p.result || week > p.until || week < p.made) return p;
@@ -294,11 +308,18 @@ export function settlePlans(plans: readonly Plan[], week: number, played: readon
     }
     if (p.kind === 'end') {
       // Only a blowoff at the show keeps it: a feud that went cold that week ended, but not as planned (Codex, I141).
-      if (isEnded && end.how !== 'blowoff') return done(false, `${x} vs ${y} ended because ${feudEndWhy(end.how)}, not with a blowoff.`);
+      const missed = (line: string) => {
+        const next = week === p.until && !gone ? ctx.afterMiss?.(p.who[0]!, p.who[1]!) : undefined;
+        return done(false, next ? line + ' ' + next : line);
+      };
+      if (isEnded && end.how !== 'blowoff') return missed(`${x} vs ${y} ended because ${feudEndWhy(end.how)}, not with a blowoff.`);
       if (isEnded && week === p.until && p.headliner && !end.main) return done(false, `${x} vs ${y} ended at the show, but not as its main event.`);
       if (isEnded) return done(week === p.until, week === p.until ? `${x} vs ${y} ended at the show${p.headliner ? ' as its main event' : ''}, as planned.` : `${x} vs ${y} ended early.`);
       if (gone) return done(false, `${ctx.name(gone)} left the roster.`);
-      if (week === p.until) return done(false, `${x} vs ${y} didn't end at the show.`);
+      if (week === p.until) {
+        const miss = [x + ' vs ' + y + " didn't end at the show.", x + ' and ' + y + ' missed the payoff.', 'No payoff for ' + x + ' and ' + y + '.'];
+        return missed(miss[ctx.afterMiss ? week % 3 : 0]!);
+      }
       return p;
     }
     const me = p.who[0]!;
@@ -392,7 +413,7 @@ export function scriptConflicts(scripts: readonly FeudScript[], plans: readonly 
     if (!plan) continue;
     const [x, y] = script.who.map(ctx.name);
     // Said once, by the plan check (Codex R10): a script whose wrestler can't work adds no second warning.
-    if (script.who.some((id) => (ctx.unavailable?.(id) ?? null) !== null)) continue;
+    if (unavailableConflict(plan, ctx, cards)) continue;
     if (blowoff) {
       // The blowoff needs a running feud built long enough; one that slipped (a missed week restarts it) can't have it yet (D135 H).
       const built = ctx.built ? ctx.built(script.who[0], script.who[1]) : Infinity;
@@ -438,8 +459,11 @@ export function scriptConflicts(scripts: readonly FeudScript[], plans: readonly 
  */
 export function withScriptConflicts(plan: readonly PlanConflict[], script: readonly PlanConflict[]): PlanConflict[] {
   // One commitment, one warning (Codex R10): a script's own warning, with its fix, stands for its End plan's.
-  const explained = new Set(script.map((c) => c.plan.id));
-  return [...plan.filter((c) => !explained.has(c.plan.id)), ...script];
+  // A script edit can't save a feud the office drops. Check the script again after the takeover.
+  const drops = new Set(plan.filter(c => c.fix && 'take' in c.fix).map(c => c.plan.id));
+  const beats = script.filter(c => !drops.has(c.plan.id));
+  const explained = new Set(beats.map(c => c.plan.id));
+  return [...plan.filter(c => !explained.has(c.plan.id)), ...beats];
 }
 
 /**

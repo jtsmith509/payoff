@@ -74,7 +74,7 @@ export function gotText({ offer: { reason, tickets: sold }, got, cents }: AirRow
   switch (reason) {
     case 'audience': return got.toFixed(1);
     case 'feud': return level === 'hard' ? word(got, 'Hotter', 'Cooler') : `${signed(got, 2)} heat`;
-    case 'star': return `${signed(got)} Star Power`;
+    case 'star': return `${signed(got)} Drawing Power`;
     case 'show': return sold?.dearer ? `Dearer seats, ${dollars(cents)}` : tickets(got);
     case 'town': return level === 'hard' ? word(got, 'Warmer', 'Colder') : `${signed(got)} a night`;
   }
@@ -89,7 +89,7 @@ export function totalText(reason: AirReason, t: AirTotal, level: Difficulty): st
   const worked = (how: string) => `${t.up} of ${t.broadcasts} left it ${how}`;
   const did = {
     audience: () => `${(t.got / t.broadcasts).toFixed(1)} on average`,
-    star: () => `${signed(t.got)} Star Power`,
+    star: () => `${signed(t.got)} Drawing Power`,
     feud: () => (level === 'hard' ? worked('hotter') : `${signed(t.got, 2)} heat`),
     town: () => (level === 'hard' ? worked('warmer') : `${signed(t.got)} a night`),
   }[reason]();

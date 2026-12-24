@@ -48,10 +48,14 @@ export function corner(p: Face | undefined, side: 'left' | 'right', bust: Wall['
     h('div', { class: 'ww-bust', 'aria-hidden': 'true' }, bust(p.id)),
     h('div', { class: 'ww-info' }, h('strong', {}, p.name),
       h('div', {}, [p.side, p.style, p.age].filter(Boolean).join(' · ')),
-      stat('Star Power', Math.round(p.power)), stat('Ring', p.ring), stat('Talk', p.talk), stat('Look', p.look),
+      stat('Drawing Power', Math.round(p.power)), stat('Ring', p.ring), stat('Talk', p.talk), stat('Look', p.look),
       h('div', { class: 'ww-feud' }, p.feud ?? 'No running feud')),
   ] : h('strong', { class: 'ww-empty' }, side === 'left' ? 'Pick a wrestler' : 'Opponent'));
 }
+
+/** The week's change beside a heat grade, on a face, a matchup and the face-off. */
+export const heatMark = ({ change }: HeatWords) => change
+  && h('span', { class: `heat-by${change.good === null ? '' : change.good ? ' good' : ' bad'}` }, ` ${change.text}`);
 
 /** A preview lives only here. The parent owns the kept wrestler and the booked pair. */
 export function wrestlerWall(w: Wall): HTMLElement {
@@ -73,8 +77,8 @@ export function wrestlerWall(w: Wall): HTMLElement {
           : !first && p ? action('wall-pick', `Pick ${p.name}`, () => w.pick(p.id))
           : first && p && m ? [
             m.stars && h('strong', { id: 'wall-stars' }, m.stars),
-            m.heat && h('div', { id: 'wall-heat', title: 'The booker’s estimate, if they meet on this card only, with a clean finish' }, 'Heat ',
-              h('b', {}, m.heat.line, m.heat.turn && h('span', { class: m.heat.turn === '▲' ? 'good' : 'bad' }, ` ${m.heat.turn}`))),
+            m.heat && h('div', { id: 'wall-heat', title: 'The booker’s estimate after the week, with a clean finish' }, 'Heat ',
+              h('b', {}, m.heat.line, heatMark(m.heat))),
             m.why && h('div', {}, m.why),
             m.warning && h('b', { id: 'wall-warning' }, m.warning),
             action('wall-book', 'Book this match', () => w.book(first.id, p.id)),
@@ -88,8 +92,8 @@ export function wrestlerWall(w: Wall): HTMLElement {
   };
   const tile = (p: Face) => {
     const held = p === first, m = p.match;
-    const label = [p.name, p.side, `Star Power ${Math.round(p.power)}`, p.unavailable, held && 'Picked',
-      m?.stars, m?.heat?.tile && `Heat ${m.heat.tile}`, m?.choice && `${m.choice}’s pick`, m?.warning].filter(Boolean).join(', ');
+    const label = [p.name, p.side, `Drawing Power ${Math.round(p.power)}`, p.unavailable, held && 'Picked',
+      m?.stars, m?.heat?.tile && [`Heat ${m.heat.tile}`, m.heat.change?.said].filter(Boolean).join(', '), m?.choice && `${m.choice}’s pick`, m?.warning].filter(Boolean).join(', ');
     const el = h('button', { class: 'ww-face', type: 'button', value: p.id, id: `wall-face-${p.id}`,
       'aria-label': label, 'data-name': p.name, 'data-reason': p.unavailable, 'data-held': held && 'true',
       onfocus: () => focusAt(el),
@@ -104,8 +108,8 @@ export function wrestlerWall(w: Wall): HTMLElement {
       } },
     h('span', { class: 'ww-head', 'aria-hidden': 'true' }, w.head(p.id),
       (p.unavailable || !first || held || m?.stars) && h('span', { class: 'ww-mark' }, p.unavailable ?? m?.stars ?? Math.round(p.power)),
-      m?.heat?.tile && h('span', { class: 'ww-heat' }, `Heat ${m.heat.tile}`),
       m?.warning && h('span', { class: 'ww-flag' }, '!')),
+    m?.heat?.tile && h('span', { class: 'ww-heat' }, `Heat ${m.heat.tile}`, heatMark(m.heat)),
     m?.choice && h('span', { class: 'ww-choice' }, m.choice),
     h('span', { class: 'ww-name' }, p.name));
     buttons.push(el);

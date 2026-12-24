@@ -23,7 +23,7 @@ import { titleOf } from '../title';
 import { lately } from './board-rows';
 import { openPlan } from './feud-actions';
 import { quarterStars, FINISH_WORDS, grade, Cap, dollars, listNames } from './formatters';
-import { type FinishType, STIPULATION_RULES, type Weekday, type PresenceRead, type WrestlerProfile, styleLine, heightText, type DraftContracts, type DraftPool, type Economy, officeDraft, type ProfileSubject, isMaskedRingName, signatureMoveId, presenceRead, type OwnerRosterEntry } from '@payoff/engine';
+import { type FinishType, STIPULATION_RULES, type Weekday, type PresenceRead, type WrestlerProfile, styleLine, heightText, type DraftContracts, type DraftPool, type Economy, officeDraft, isMaskedRingName, signatureMoveId, presenceRead, type OwnerRosterEntry } from '@payoff/engine';
 import { board as page } from './board-page';
 
 /** Only the pool and its terms belong in the unsigned file. */
@@ -142,7 +142,7 @@ function talentIntro(x: {
           talentField('Billed from', pf.billedFrom, 'card-from'), talentField('Height', heightText(pf.heightIn), 'card-height'), talentField('Weight', `${pf.weightLb} lb`, 'card-weight')) : null,
         x.billingExtra)),
     x.afterBilling ?? null,
-    story?.trim() ? talentSection('card-biography', 'Personal biography', h('p', { class: 'tf-bio' }, story)) : null,
+    story?.trim() ? talentSection('card-biography', 'What the office knows', h('p', { class: 'tf-bio' }, story)) : null,
     program || x.programExtra ? talentSection('card-program', 'From the program',
       program ? h('p', { class: 'tf-blurb' }, program) : null, x.programExtra) : null,
     talentSection('card-assessment', "The booker's assessment", h('p', {}, h('b', {}, Cap(x.booker)), ` says, “${x.assessment}”`)),
@@ -156,9 +156,10 @@ export const draftPayLine = (deal: DraftContracts['terms'][string]) => `${dollar
 export function draftFiles(d: DraftForFile) {
   const { pool, seed } = d;
   const opening = new Set(officeDraft(pool, 'booker', d.contracts));
-  const people = pool.characters.filter(ch => pool.wrestlers[ch.id]).map((character): ProfileSubject & { careerMatches: number } => {
+  const people = pool.characters.filter(ch => pool.wrestlers[ch.id]).map((character): Parameters<typeof dealFiles>[0][number] => {
     const candidate = pool.wrestlers[character.id]!, specialist = pool.specialists?.find(s => s.id === character.id);
     return { seed, character, careerMatches: candidate.careerMatches, billedName: candidate.ringName ?? candidate.name, alignment: candidate.alignment,
+      talk: candidate.grades.storytelling.value, look: candidate.grades.persona.value,
       ...(specialist ? { role: { kind: 'specialist', skill: specialist.skill } } : {}) };
   }).sort((a, b) => Number(opening.has(b.character.id)) - Number(opening.has(a.character.id)) || a.character.id.localeCompare(b.character.id));
   return dealFiles(people, {}, pool.candidates.map(c => c.id));
@@ -225,7 +226,7 @@ export function wrestlerFile(id: string, draft: DraftForFile | null): HTMLElemen
     r ? talentSection('card-file', 'Office record', h('dl', { class: 'tf-fields tf-record' },
       talentField('Legal name', r.legalName ?? name, 'card-legal'), talentField('Age', r.age !== undefined ? String(r.age) : '—', 'card-age'),
       talentField('Alignment', r.alignment ? Cap(r.alignment) : 'Unsigned', 'card-alignment'), talentField('Record', r.record ? Cap(r.record === 'doubts' ? 'mixed' : r.record) : '—', 'card-record'),
-      talentField('Star Power', String(Math.round(r.starPower)), 'card-sp'),
+      talentField('Drawing Power', String(Math.round(r.starPower)), 'card-sp'),
       r.status !== 'active' ? talentField('Status', Cap(page.statusWord(id, r.status)), 'card-status') : null),
       page.helpCard('file-help', 'How to read this file', fileHelp(name)))
       : talentSection('card-file', 'Office record', h('p', { class: 'tf-note' }, `${he.He} isn't on your books.`)),

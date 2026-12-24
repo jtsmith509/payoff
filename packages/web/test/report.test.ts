@@ -4,9 +4,10 @@
  */
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
-import { DEFAULT_HOOKS, ENGINE_VERSION, HARBOR_STYLE, RULESET_VERSION, STANDARD_SCENARIO, startChannelSix, startRoadToDecember, stepWeek, takeProposal, withStyle, type InboxItem, type SimEvent, type SimHooks, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
-import { UPSET_SHARE, buzzLine, criticStars, mailPaper, newestFirst, matchLine, nameIn, ownsMail, recoverTv, tvOf, weekReport, type MatchLine, type NightLine, type WeekReport } from '../src/report';
-import { boutGroups, loopLead } from '../src/courier';
+import { DEFAULT_HOOKS, ENGINE_VERSION, HARBOR_STYLE, RULESET_VERSION, STANDARD_SCENARIO, startChannelSix, startRoadToDecember, stepWeek, takeProposal, withStyle, type InboxItem, type SimEvent, type SimHooks, type TickResult, type WeekAnswers, type World, bookingReasons, greedyBooker, openStreams, syntheticBookerView, tick, generateWorld, pairKey, withSettledMemory } from '@payoff/engine';
+import { packRating, readRating, UPSET_SHARE, buzzLine, criticStars, mailPaper, newestFirst, matchLine, nameIn, ownsMail, recoverTv, tvOf, weekReport, type MatchLine, type NightLine, type WeekReport } from '../src/report';
+import { boutGroups, loopLead, majorNews } from '../src/courier';
+import { proposalLines } from '../src/booker-main';
 import type { LetterPaper } from '@payoff/media';
 import { dateFull, dateShort, nightDate } from '../src/civil';
 import { compactReports, packReports, tvOk, unpackReports } from '../src/year';
@@ -27,6 +28,36 @@ function play(world: World, base: SimHooks = DEFAULT_HOOKS, owner?: (p: import('
   }
   throw new Error('too many decisions');
 }
+
+describe('one cause at a time (I481)', () => {
+  it('keeps each recorded rating with its bout and public power changes with their wrestler', () => {
+    const r = play(start), paper = weekReport(start, r);
+    const causes = paper.forecast!.causes!;
+    expect(causes.nights.map(([house, ...rows]) => ({ house, ratings: rows.map(readRating) }))).toEqual(r.causes);
+    expect(causes.nights.map(row => row.length - 1)).toEqual(paper.nights.map(n => n.matches.length));
+    expect(causes.power).toEqual(Object.fromEntries(Object.entries(start.wrestlers).flatMap(([id, w]) => {
+      const a = Math.round(w.starPower), b = Math.round(r.world.wrestlers[id]!.starPower);
+      return a === b ? [] : [[id, [a, b]]];
+    })));
+    const row = { heat: 25, time: -25, cut: 500, partner: -500, sides: 37, luck: -86, pace: 137, repeat: -42 };
+    expect(readRating(packRating(row))).toEqual(row);
+    for (const invalid of [[0], [1010], [25, -25], [-7501], [8000], [30.2]]) expect(readRating(invalid)).toBeNull();
+  });
+
+  it('compares the same town at its previous price and keeps both gate and paid', () => {
+    const first = play(start, DEFAULT_HOOKS, p => ({ ...p, ticketPrice: 225 as typeof p.ticketPrice }));
+    const next = play(first.world, DEFAULT_HOOKS, p => ({ ...p, ticketPrice: 125 as typeof p.ticketPrice }));
+    const priced = next.causes.filter(n => n.house.price !== undefined);
+    expect(priced.length).toBeGreaterThan(0);
+    next.causes.forEach(({ house }, i) => {
+      if (house.price === undefined) return;
+      const n = next.summary.nights[i]!;
+      const prior = first.summary.nights.findLast(x => x.townId === n.townId)!;
+      expect(house.price * 20).toBeGreaterThanOrEqual(n.attendance);
+      expect(house.gate).toBe(n.gate - (n.attendance - house.price) * prior.price);
+    });
+  });
+});
 
 describe('the ringside critic', () => {
   it('is deterministic, on quarter stars within 0–5, and judges each night of a loop match on its own', () => {
@@ -128,7 +159,7 @@ describe('the ringside critic', () => {
     expect([plain.stip, plain.falls, plain.firstFall]).toEqual([undefined, undefined, undefined]);
   });
 
-  it('marks an upset when the smaller name wins, by Star Power before the week (D182)', () => {
+  it('marks an upset when the smaller name wins, by Drawing Power before the week (D182)', () => {
     const ids = Object.values(start.wrestlers).filter((x) => x.starPower > 0).sort((x, y) => x.starPower - y.starPower);
     const small = ids[0]!, big = ids.at(-1)!;
     expect(small.starPower).toBeLessThanOrEqual(UPSET_SHARE * big.starPower);
@@ -423,6 +454,27 @@ describe('Channel 6 in a saved run (Codex, channel-6 review)', () => {
   const id = { engine: ENGINE_VERSION, compatible: [] as string[], constantsHash: constantsHash(C), rulesetVersion: RULESET_VERSION, scenarioIds: [CHANNEL_SIX.id as string] };
   const saveOf = (rs: WeekReport[]): Save => ({ v: 2, engine: ENGINE_VERSION, world, scenario, answers: {}, answersWeek: world.week + 1, reports: rs, verdict: null, draft: null });
 
+  it('keeps the comparisons only with full reports, including rounded changes in Drawing Power', () => {
+    const rs = compactReports(structuredClone(reports));
+    const saved = rs.at(-1)!.forecast?.causes;
+    expect(saved?.power).toBeDefined();
+    saved!.rest = [['heat', 'time'], ['price']];
+    expect(rs[0]?.forecast).toBeUndefined();
+    expect(Object.values(saved!.power).every(([a, b]) => Number.isInteger(a) && Number.isInteger(b) && a !== b)).toBe(true);
+    const loaded = checkSave(JSON.parse(saveText(saveOf(rs))), id);
+    if (typeof loaded === 'string') throw new Error(loaded);
+    expect(loaded.reports.at(-1)?.forecast?.causes).toEqual(saved);
+    const withHouse = (house: unknown) => ({ ...saved, nights: saved!.nights.map(([, ...r]) => [house, ...r]) });
+    for (const broken of [null, {}, withHouse({ price: 25 }), withHouse({ gate: 123 }), withHouse({ unknown: 300 }),
+      withHouse({ price: 1, gate: 'free' }), withHouse({ heat: 0 }), { ...saved, power: { C0004: [22, 22] } }, { ...saved, power: { C0004: [2.3, 8] } },
+      { ...saved, nights: [] }, { ...saved, rest: [['gate'], []] }, { ...saved, rest: [['time', 'time'], []] },
+      { ...saved, rest: [['time'], ['time']] }, { ...saved, rest: ['price'] }, { ...saved, rest: [[], [], []] },
+      { ...saved, nights: saved!.nights.map(([h, ...r]) => [h, ...r.map(() => [7013])]) }]) {
+      Object.assign(rs.at(-1)!.forecast!, { causes: broken });
+      expect(checkSave(JSON.parse(saveText(saveOf(rs))), id)).toMatch(/causes/);
+    }
+  });
+
   it('keeps all the repeat towns with the printed week and rejects a damaged list', () => {
     const rs = compactReports(structuredClone(reports));
     const m = rs[0]!.nights[0]!.matches[0]!;
@@ -582,8 +634,8 @@ describe('the promo ends in the week report (D218)', () => {
     expect(n.closerLift).toBe(0.02);
     const p1 = n.promos!.find((p) => p.segmentId === 'P1')!, p2 = n.promos!.find((p) => p.segmentId === 'P2')!;
     expect(p1.closedTowns).toEqual([townIn(r.world, town)]);
-    expect(promoNightLine(p1, 'standard')).toBe(`${nameIn(r.world, x)}'s promo: Star Power +1; closed the show, next crowd +2% in ${townIn(r.world, town)}`);
-    expect(promoNightLine(p2, 'standard')).toBe(`${nameIn(r.world, y)}'s promo: Star Power +1; opened the show, first bout +0.03★`);
+    expect(promoNightLine(p1, 'standard')).toBe(`${nameIn(r.world, x)}'s promo: Drawing Power +1; closed the show, next crowd +2% in ${townIn(r.world, town)}`);
+    expect(promoNightLine(p2, 'standard')).toBe(`${nameIn(r.world, y)}'s promo: Drawing Power +1; opened the show, first bout +0.03★`);
     // A week without the ends has neither.
     const plain = weekReport(start, r).nights.find((m) => m.day === n0.day)!;
     expect(plain.closerLift).toBeUndefined();
@@ -613,7 +665,7 @@ describe('promos in the week report (D211)', () => {
     expect(rows[k2 - 1]).toEqual({ kind: 'bout', m: n.matches[0] });
     expect(rows.filter((row) => row.kind === 'bout').length).toBe(n.matches.length);
     const p1 = (rows[k1] as { p: Parameters<typeof promoNightLine>[0] }).p, p2 = (rows[k2] as { p: Parameters<typeof promoNightLine>[0] }).p;
-    expect(promoNightLine(p1, 'standard')).toBe(`${nameIn(r.world, x)}'s promo: Star Power +1; the feud built`);
+    expect(promoNightLine(p1, 'standard')).toBe(`${nameIn(r.world, x)}'s promo: Drawing Power +1; the feud built`);
     expect(promoNightLine(p2, 'standard')).toBe(`${nameIn(r.world, z)}'s promo didn't go on: ${nameIn(r.world, z)} wasn't there`);
     // The week's biggest promo is one that went on.
     expect(biggestPromo(weekReport(start, r2))?.segmentId).toBe('P1');
@@ -694,5 +746,69 @@ describe('a pair’s week in the Courier', () => {
       expect(notes(issued([{ ...heat, payload: { paidOff } }, settled]))).toEqual([{ ended: true,
         note: paidOff ? 'The crowd got the finish it wanted.' : 'The crowd wanted a different finish.' }]);
     }
+  });
+});
+
+describe('the booker and the paper remember', () => {
+  it('names the lost pairing from the actual choice and the clean result from the record alone', () => {
+    const seen = new Set<string>();
+    for (let week = 10; week < 19; week++) {
+      const view = syntheticBookerView({ week, roster: [['face', 60, 60, 60], ['heel', 55, 60, 60], ['face', 30, 60, 50], ['heel', 25, 60, 50]] });
+      const [a, b] = ['W10', 'W11'] as const, key = pairKey(a, b);
+      const pairs = new Map([...view.pairs].map(([k, p]) => [k, k === key ? { ...p, settledCost: 0.9 } : p] as const));
+      const card = greedyBooker({ ...view, pairs, settledMemory: true }, C, openStreams(generateWorld({ ...start.identity, seed: 1 }, C).rng).ai).loop;
+      expect(bookingReasons(card).skipped).toEqual([[a, b]]);
+      const rel = { ...start.relationships[0]!, a, b, key, settled: { week: week - 2, winner: b, holder: null } };
+      const before = withSettledMemory({ ...start, week: week - 1, relationships: [rel] });
+      const note = proposalLines(before, card, String);
+      const line = note.memory[0]!;
+      expect(line).toMatch(/W11 (beat|took a clean win over) W10|W10 lost clean to W11/);
+      expect(line).toContain('2 weeks ago');
+      expect(note.forPair(b, a)).toEqual([line]);
+      expect(proposalLines({ ...before, relationships: [] }, card, String).memory).toEqual([]);
+      expect(proposalLines(before, structuredClone(card), String).memory).toEqual([]);
+      seen.add(line);
+    }
+    expect(seen.size).toBe(9);
+  });
+  it('plays eight weeks in four territories, checking every return against the record before Run', () => {
+    // Let each territory build and settle its own pairings before reading weeks 28 through 35.
+    for (const seed of [1, 2, 5, 6]) {
+      let world = withSettledMemory(generateWorld({ ...start.identity, seed }, C));
+      const lines = new Set<string>();
+      for (let i = 0; i < 35; i++) {
+        const before = world;
+        const ran = tick(before, { constants: C, hooks: DEFAULT_HOOKS });
+        world = ran.world;
+        if (i < 27) continue;
+        const rep = weekReport(before, ran);
+        for (const m of rep.nights.flatMap(n => n.matches)) {
+          if (!m.weekly?.rematch) continue;
+          const rel = before.relationships.find(r => m.ids?.includes(r.a) && m.ids.includes(r.b))!;
+          const settled = rel.settled ?? rel.meetings!.slice(0, -1).reverse().find(x => x.blowoff && x.finish === 'clean')!;
+          const line = m.weekly.rematch;
+          expect(line).toContain(nameIn(before, settled.winner!));
+          expect(line).toContain(nameIn(before, settled.winner === rel.a ? rel.b : rel.a));
+          const age = world.week - settled.week;
+          expect(line).toContain(age === 1 ? 'last week' : `${age} weeks ago`);
+          expect(lines.has(line)).toBe(false);
+          lines.add(line);
+        }
+      }
+      expect(lines.size).toBeGreaterThan(0);
+    }
+  });
+
+  it('prints a change of sides only on a played return and keeps silent without evidence', () => {
+    const ran = play(start);
+    const m = weekReport(start, ran).nights[0]!.matches.at(-1)!;
+    const [a, b] = m.ids!;
+    const rel = start.relationships.find(r => [a, b].includes(r.a) && [a, b].includes(r.b))!;
+    const before = withSettledMemory({ ...start, relationships: [{ ...rel, a, b, key: pairKey(a, b), meetings: [],
+      settled: { week: start.week - 2, winner: a, holder: null } }], wrestlers: { ...start.wrestlers, [b]: { ...start.wrestlers[b]!, turnedWeek: start.week } } });
+    const rep = weekReport(before, ran);
+    expect(rep.returnNews).toContain(nameIn(before, b));
+    expect(majorNews(rep, null)).toContain(rep.returnNews);
+    expect(weekReport(start, ran).returnNews).toBeUndefined();
   });
 });

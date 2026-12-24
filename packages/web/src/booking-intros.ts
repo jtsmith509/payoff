@@ -108,7 +108,7 @@ export function bookingBrief(ctx: IntroContext): BookingBrief | null {
     const champ = title?.holder === w.id;
     if (!before) {
       const text = [w.background, `${w.careerMatches.toLocaleString('en-US')} ${w.careerMatches === 1 ? 'bout' : 'bouts'}`,
-        champ ? 'Champion' : '', ctx.powerOnBill ? '' : `Star Power ${power}`, recent ? `Last time out, ${lastResult(recent)}` : ''].filter(Boolean).join(' · ');
+        champ ? 'Champion' : '', ctx.powerOnBill ? '' : `Drawing Power ${power}`, recent ? `Last time out, ${lastResult(recent)}` : ''].filter(Boolean).join(' · ');
       lines.push({ id: w.id, first: true, text });
       mark(w);
       continue;
@@ -129,7 +129,7 @@ export function bookingBrief(ctx: IntroContext): BookingBrief | null {
     } else if (upset) {
       reason = 'upset'; text = `Clean upset over ${upset.opponent}`;
     } else if (Math.abs(power - before.power) >= 50) {
-      reason = power > before.power ? 'rise' : 'fall'; text = `Star Power ${before.power} → ${power}`;
+      reason = power > before.power ? 'rise' : 'fall'; text = `Drawing Power ${before.power} → ${power}`;
     } else continue;
     lines.push({ id: w.id, first: false, text });
     mark(w);

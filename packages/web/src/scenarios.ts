@@ -224,7 +224,7 @@ export const VACANT: ScenarioDef = {
   victory: [
     `Have a champion by the end of the Week ${VACANT_BELT.endWeek} show (${saturday(VACANT_BELT.endWeek)}).`,
     `Take at least ${money(VACANT_BELT.houseGate)} at that gate.`,
-    `Finish the show with a champion at ${VACANT_BELT.starPower} Star Power or higher.`,
+    `Finish the show with a champion at ${VACANT_BELT.starPower} Drawing Power or higher.`,
   ],
   goals: 'verdict',
   firstWeek: VACANT_BELT.startWeek,
@@ -249,7 +249,7 @@ export const SATURDAYS: ScenarioDef = {
   requirement: `Any one in Week ${THREE_SATURDAYS.endWeek} · ${saturday(THREE_SATURDAYS.endWeek)}`,
   victory: [
     `After the visitor’s cut, beat ${count(THREE_SATURDAYS.dates.length)} full Port Quinlan houses at the original price by at least ${money(TOUR.money)}.`,
-    `Or have a local who faced the visitor gain at least ${TOUR.starGain} Star Power since takeover and headline the return before ${TOUR.starHouse.toLocaleString('en-US')} or more.`,
+    `Or have a local who faced the visitor gain at least ${TOUR.starGain} Drawing Power since takeover and headline the return before ${TOUR.starHouse.toLocaleString('en-US')} or more.`,
     `Or run one of the visitor’s dates in Millbrook and draw at least ${TOUR.townHouse.toLocaleString('en-US')} there on the return.`,
   ],
   goals: 'verdict',

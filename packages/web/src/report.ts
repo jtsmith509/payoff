@@ -3,7 +3,9 @@
  * the world as it stands after the week (so a wrestler signed this week has his name). Pure: no DOM, tested directly.
  */
 import type { Constants } from '@payoff/constants';
-import { weeklyReactions, type Cents, type EpisodeOffer, type NightCause, type NightResult, type Reaction, HOME_TOWN, HOME_PROMOTION, beatKind, JUDGED_EPISODES, pronounsOf, PACED_STAMINA, PREMISE_KINDS, calendarWeek, firstFallOf, pacedMatch, townFinishCost, type NightSummary, type WeekSummary, type FallScore, type FinishType, type StipulationKind, visitorDates, deliveredByStartOf, divisionOf, pairKey, type InboxItem, type PremiseKind, type PromoEffect, type PremiseVerdict, type ProgramPremise, type SimEvent, type TickResult, type Weekday, type World } from '@payoff/engine';
+import { weeklyReactions, type Cents, type EpisodeOffer, type HouseCause, type HouseEffects, type RatingCause, type RatingEffects, type NightCause, type NightResult, type Reaction, HOME_TOWN, HOME_PROMOTION, beatKind, JUDGED_EPISODES, pronounsOf, PACED_STAMINA, PREMISE_KINDS, calendarWeek, firstFallOf, pacedMatch, townFinishCost, type NightSummary, type WeekSummary, type FallScore, type FinishType, type StipulationKind, visitorDates, deliveredByStartOf, divisionOf, pairKey, type InboxItem, type PremiseKind, type PromoEffect, type PremiseVerdict, type ProgramPremise, type SimEvent, type TickResult, type Weekday, type World, returnReason } from '@payoff/engine';
+import { rematchLine } from './booker-lines';
+import { returnHeadline } from './courier';
 import { RENDERED_CLAIMS, legacyPaper, letterFrom, paperName, paperText, renderItem, type Directory, type Paper } from '@payoff/media';
 import { stretchClipping } from './free-agents';
 import { premiseHeadline } from './premise';
@@ -26,7 +28,7 @@ import { ringside, type Scene, type BeltResult } from './official';
 
 export interface MatchLine {
   /** On the pair's last appearance only. Heat is the booker's estimate for the whole week. */
-  weekly?: { heat?: [number, number]; ended?: true; note?: string; otherTowns?: string[] };
+  weekly?: { rematch?: string; heat?: [number, number]; ended?: true; note?: string; otherTowns?: string[] };
   scene?: Scene;
   belt?: BeltResult;
   /** The match's ID on its card (from 0.15.0 saves made after I125). */ id?: string; slot: string; a: string; b: string; winner: string | null; finish: string; minutes: number; blowoff: boolean; critic: number | null; official: number | null; broken: boolean; /** The two wrestlers' IDs, for their portraits (D152; absent in older saves). */ ids?: [string, string]; /** Minutes the pair could work before tiring, when the bout ran past it (D126 F4). */ tiredAfter?: number; /** The winner came in the smaller name: his public Star Power before the week under UPSET_SHARE of the loser's (D182; absent in older saves). */ upset?: true; /** The winner took the deciding fall with his signature move, this one (D196). */ fall?: string; /** The winner's ID as the result recorded it (the 0.57.0 review; absent in older reports, read from the billed names then). */ winnerId?: string; /** The stipulation (D207; absent on a plain bout and in older reports). */ stip?: StipulationKind; /** A falls match's score as it went (D207). */ falls?: FallScore; /** Who took the first fall of a falls match, by billed name (D207). */ firstFall?: string; /** The pair met on last week's weeknight card too, and it cost the bout (I410). */ repeat?: true; /** The minutes booked, when the match ran a different length (I411; absent in older reports). */ booked?: number; /** Which way the night turned the rating by half a star or more, and what made the difference (I411). Never its size. */ night?: { turn: -1 | 0 | 1; cause?: NightCause } }
@@ -119,6 +121,7 @@ export function newestFirst<T extends { paper: { date: string } }>(mail: readonl
 }
 
 export interface WeekReport {
+  returnNews?: string;
   /** At most two reasons. The first town to give a repeated response owns the date and bout link. */
   crowd?: { day: Weekday; matchId: string; line: string }[];
   /** Dated personnel notices for the private Talent File. Earlier reports may have no notices. */
@@ -136,7 +139,8 @@ export interface WeekReport {
   /** The week's premise feuds (D178): how each week went against its premise, by name. */
   premises?: PremiseLine[];
   /** The forecasts the player saw before the week ran (D125 E5), kept to set the results against. */
-  forecast?: WeekForecast;
+  // These comparisons share the forecasts' retention window. Archived weeks drop both.
+  forecast?: WeekForecast & { causes?: WeekCauses };
   /** The owner's plans this week settled (D132 K3). */
   plans?: Array<{ text: string; met: boolean; why: string }>;
   /** What the owner's decisions changed this week (D133 L3), each with a file worth opening, if any. */
@@ -236,6 +240,52 @@ export interface WeekPayroll {
 }
 /** One deal signed in a week: a renewal kept (`from` is the old guarantee) or a new signing (no `from`). */
 export interface DealLine { name: string; to: number; from?: number }
+
+// Save order, append only. Each bout carries just the effects that cleared a quarter star.
+// The thousands digit gives the cause, the rest signed hundredths. No grade or extra copy of a name.
+export const ratingKeys: readonly RatingCause[] = ['heat', 'partner', 'sides', 'repeat', 'time', 'pace', 'cut', 'luck'];
+
+export function packRating(row: RatingEffects): number[] {
+  const packed: number[] = [];
+  for (let i = 0; i < ratingKeys.length; i++) {
+    const value = row[ratingKeys[i]!];
+    if (value !== undefined) packed.push(Math.sign(value) * i * 1000 + value);
+  }
+  return packed;
+}
+
+export function readRating(row: readonly number[]): RatingEffects | null {
+  const effects: RatingEffects = {};
+  for (const code of row) {
+    if (!Number.isSafeInteger(code)) return null;
+    const key = ratingKeys[Math.floor(Math.abs(code) / 1000)], value = code % 1000;
+    if (!key || effects[key] !== undefined || Math.abs(value) < 25 || Math.abs(value) > 500) return null;
+    effects[key] = value;
+  }
+  return effects;
+}
+
+export type CauseRest = [(HouseCause | RatingCause)[], (HouseCause | RatingCause)[]];
+
+export interface WeekCauses {
+  /** Leads one and two weeks ago. Preserve the reading when the earlier forecasts leave the archive window. */
+  rest?: CauseRest;
+  /** One row per played night, house first, then one array per bout in card order. */
+  readonly nights: readonly [HouseEffects, ...number[][]][];
+  /** Public whole points, before the office opens and after the last adjustment (including decay). */
+  readonly power: Record<string, [number, number]>;
+}
+
+function weekCauses(before: World, r: TickResult): WeekCauses {
+  const power: WeekCauses['power'] = {};
+  for (const [id, w] of Object.entries(r.world.wrestlers)) {
+    const prior = before.wrestlers[id]?.starPower ?? r.summary.starPower[id]?.before;
+    if (prior === undefined || prior === w.starPower) continue;
+    const a = Math.round(prior), b = Math.round(w.starPower);
+    if (a !== b) power[id] = [a, b];
+  }
+  return { nights: r.causes.map(({ house, ratings }) => [house, ...ratings.map(packRating)]), power };
+}
 
 /** What the office and the booker forecast for a week: crowds by town name, and stars by match ID (I125). */
 export interface WeekForecast {
@@ -476,6 +526,32 @@ function crowdLines(reactions: readonly Reaction[], nights: readonly NightLine[]
   return lines;
 }
 
+/** Check the actual contestants on the last appearance, before this week's
+ * turn of the belt or blowoff can erase the previous record. */
+function recordReturns(before: World, nights: NightLine[], week: number): string | undefined {
+  if (!before.settledMemory) return;
+  const last = new Map<string, MatchLine>();
+  for (const night of nights) for (const m of night.matches) if (m.ids) last.set(pairKey(...m.ids), m);
+  const title = before.promotion?.title;
+  const reign = title?.holder ? title.lineage.at(-1) : undefined;
+  const name = (id: string) => nameIn(before, id);
+  let headline: string | undefined;
+  for (const rel of before.relationships) {
+    const m = last.get(rel.key);
+    if (!m) continue;
+    const why = returnReason(rel, week, before.settledMemory, id => before.wrestlers[id]?.turnedWeek,
+      reign && reign.holder === title?.holder ? reign : undefined);
+    if (!why) continue;
+    const winner = name(why.winner), loser = name(why.winner === rel.a ? rel.b : rel.a);
+    const who = 'who' in why ? name(why.who) : '';
+    m.weekly = { ...m.weekly, rematch: rematchLine(week, why.week, winner, loser, why.kind, who) };
+    if (why.kind !== 'settled' && (!headline || m.slot === 'main')) {
+      headline = returnHeadline(week, `${winner} and ${loser}`, why, who);
+    }
+  }
+  return headline;
+}
+
 /** The report of a played week. Names come from the world after. Rebuilding leaves later presentation facts out. */
 export function weekReport(before: World, r: TickResult, mode: 'live' | 'rebuild' = 'live', crowd?: CrowdReport, turns: Readonly<Record<string, Turn>> = {}, seasonEnd = Infinity): WeekReport {
   const after = r.world, seed = before.identity.seed;
@@ -501,6 +577,7 @@ export function weekReport(before: World, r: TickResult, mode: 'live' | 'rebuild
     };
   });
   if (mode === 'live') recordPairWeeks(nights, before, r, crowd?.estimate);
+  const returnNews = mode === 'live' ? recordReturns(before, nights, r.summary.calendar.week) : undefined;
   const cancelled = r.events.filter((e) => e.type === 'show_cancelled').map((e) => `${e.day ?? ''} · ${townIn(after, String(e.payload.townId))}`);
   const budget = r.events.find((e) => e.type === 'event_budget');
   // The week's mail: what arrived during it, what's on the desk the next morning (a Saturday's clipping, Codex R13), and
@@ -562,6 +639,7 @@ export function weekReport(before: World, r: TickResult, mode: 'live' | 'rebuild
   // Only the name goes to print. A minor knock or a change of opponents alone is no injury story.
   const injury = r.events.find(e => e.type === 'injury' && e.participants[0] && e.payload.unavailableRestOfWeek === true);
   return {
+    ...(returnNews ? { returnNews } : {}),
     ...(reactions.length ? { crowd: reactions } : {}),
     ...(injury ? { injured: nameIn(after, injury.participants[0]) } : {}),
     ...(changes.length ? { rosterEvents: changes } : {}),
@@ -573,6 +651,7 @@ export function weekReport(before: World, r: TickResult, mode: 'live' | 'rebuild
     ...(tv ? { tv: tv.week } : {}),
     ...(champ ? { champ } : {}),
     ...(titleChanges.length ? { titleChanges } : {}),
+    ...(r.causes ? { forecast: { causes: weekCauses(before, r) } } : {}),
     ...(prem.lines.length ? { premises: prem.lines } : {}),
     week: r.summary.calendar.week, label: weekLabel(r.summary.calendar.week, true, r.summary.calendar.quietMonday), nights, cancelled, cashBefore: r.summary.openingCash, cashAfter: r.summary.closingCash,
     budget: budget ? { production: Number(budget.payload.production), promotion: Number(budget.payload.promotion), ...(budget.payload.change ? { adjusted: true } : {}) } : null, folded: after.status === 'folded' || !after.promotion, items: [...(tv?.letters ?? []), ...marketMail, ...prem.clips, ...items], feudsEnded,

@@ -21,7 +21,7 @@ describe('story goals in play', () => {
     expect(goalMoney(-1)).toBe('−$0.01');
   });
 
-  it('keeps a narrow Star Power miss below the belt target', () => {
+  it('keeps a narrow Drawing Power miss below the belt target', () => {
     expect(powerAt(501, 500)).toBe('501');
     expect(powerAt(499.6, 500)).toBe('499.6, 0.4 short of 500');
     expect(powerAt(499.99, 500)).toBe('499.99, 0.01 short of 500');

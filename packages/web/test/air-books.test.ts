@@ -18,11 +18,11 @@ describe('what each broadcast did', () => {
       aired(8, 'show', { hoped: [0.1, 0.25], did: { want: 0.12 }, tickets: tickets(84, 126) }), aired(9, 'town', { hoped: [-1, 2.5], did: { popularity: 1.2 } }));
     expect(rows.map((r) => r.week)).toEqual([9, 8, 7, 6, 5]);
     expect(rows.map((r) => r.got)).toEqual([12, 84, 34, 0.21, 24]);
-    expect(rows.map((r) => gotText(r, 'standard'))).toEqual(['+12 a night', '84 tickets', '+34 Star Power', '+0.21 heat', '24.0']);
+    expect(rows.map((r) => gotText(r, 'standard'))).toEqual(['+12 a night', '84 tickets', '+34 Drawing Power', '+0.21 heat', '24.0']);
     expect(rows.map((r) => hopedText(r, 'standard'))).toEqual(['−10 to +25 a night', '+30 to +75 people', '+5 to +67', '−0.06 to +0.28', '20 to 28']);
   });
   it('is nothing for a broadcast nobody made, and leaves out one from before the offers', () => {
-    expect(books(aired(5, 'star', { result: 'flop', missing: 'a' })).map((r) => gotText(r, 'easy'))).toEqual(['0 Star Power']);
+    expect(books(aired(5, 'star', { result: 'flop', missing: 'a' })).map((r) => gotText(r, 'easy'))).toEqual(['0 Drawing Power']);
     const { offer: _o, ...old } = aired(5, 'star');
     expect(books(old)).toEqual([]);
   });
@@ -39,7 +39,7 @@ describe('what each broadcast did', () => {
   it('has no hopes on Champion, and says heat and towns in a word', () => {
     const rows = books(aired(5, 'town', { did: { popularity: -1 } }), aired(6, 'feud', { did: { heat: 0.2 } }), aired(7, 'feud'), aired(8, 'star', { did: { power: 30 } }));
     expect(rows.map((r) => hopedText(r, 'hard'))).toEqual([null, null, null, null]);
-    expect(rows.map((r) => gotText(r, 'hard'))).toEqual(['+30 Star Power', 'No change', 'Hotter', 'Colder']);
+    expect(rows.map((r) => gotText(r, 'hard'))).toEqual(['+30 Drawing Power', 'No change', 'Hotter', 'Colder']);
   });
 });
 
@@ -76,7 +76,7 @@ describe('what each reason brought in', () => {
     expect(totalText('show', totals.show!, 'standard')).toBe('84 tickets, $126');
     expect(totalText('audience', totals.audience!, 'standard')).toBe('22.8 on average, and cost you $113 in tickets');
     expect(totalText('town', totals.town!, 'standard')).toBe('+20 a night');
-    expect(totalText('star', { broadcasts: 1, got: 0, up: 0, cents: 0 }, 'standard')).toBe('0 Star Power');
+    expect(totalText('star', { broadcasts: 1, got: 0, up: 0, cents: 0 }, 'standard')).toBe('0 Drawing Power');
     expect(totalText('show', { broadcasts: 1, got: 0, up: 0, cents: 0 }, 'standard')).toBe('No tickets');
   });
   it('counts what worked on Champion, where heat and towns have no numbers', () => {

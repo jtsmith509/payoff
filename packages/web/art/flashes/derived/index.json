@@ -5128,7 +5128,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#d8a070"
   },
   "ed-easton": {
    "file": "ink-ed-easton.a8d52edc.webp",
@@ -5153,7 +5154,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#edd0b3"
   },
   "abe-slade": {
    "file": "ink-abe-slade.93c5289d.webp",
@@ -5178,7 +5180,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#d59f71"
   },
   "flash-radford": {
    "file": "ink-flash-radford.2f97b87d.webp",
@@ -5203,7 +5206,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#e3b88e"
   },
   "w-strong-u30-01": {
    "file": "ink-w-strong-u30-01.19134e9a.webp",
@@ -5228,7 +5232,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#af7247"
   },
   "w-lean-u30-01": {
    "file": "ink-w-lean-u30-01.2d2f4521.webp",
@@ -5253,7 +5258,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#e3b88e"
   },
   "cliff-calder": {
    "file": "ink-cliff-calder.dc442492.webp",
@@ -5278,7 +5284,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#e3b88e"
   },
   "lefty-logan": {
    "file": "ink-lefty-logan.6154464b.webp",
@@ -5303,7 +5310,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#6c4124"
   },
   "otto-rourke": {
    "file": "ink-otto-rourke.6914796b.webp",
@@ -5328,7 +5336,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#89542f"
   },
   "phantom-terror": {
    "file": "ink-phantom-terror.8a4dc9ff.webp",
@@ -5353,7 +5362,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#f3d5b2"
   },
   "professor-kruger": {
    "file": "ink-professor-kruger.cdf71c17.webp",
@@ -5378,7 +5388,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#d59f72"
   },
   "red-gil-boyle": {
    "file": "ink-red-gil-boyle.50788ef6.webp",
@@ -5403,7 +5414,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#d59f72"
   },
   "rocky-oakes": {
    "file": "ink-rocky-oakes.a481ca5e.webp",
@@ -5428,7 +5440,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#c38658"
   },
   "sailor-pat-conley": {
    "file": "ink-sailor-pat-conley.f5612f54.webp",
@@ -5453,7 +5466,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#edd0b3"
   },
   "sid-tully": {
    "file": "ink-sid-tully.89858e47.webp",
@@ -5478,7 +5492,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#d59f72"
   },
   "steady-sam-calder": {
    "file": "ink-steady-sam-calder.10c17836.webp",
@@ -5503,7 +5518,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#edd0b3"
   },
   "sunny-sam-hale": {
    "file": "ink-sunny-sam-hale.7a406584.webp",
@@ -5528,7 +5544,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#b07147"
   },
   "vern-graves": {
    "file": "ink-vern-graves.bdff79c8.webp",
@@ -5553,7 +5570,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#89542f"
   },
   "weasel": {
    "file": "ink-weasel.6700971a.webp",
@@ -5578,7 +5596,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#d59f72"
   },
   "m-giant-any-01": {
    "file": "ink-m-giant-any-01.975b38c0.webp",
@@ -5603,7 +5622,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#c38658"
   },
   "m-giant-any-02": {
    "file": "ink-m-giant-any-02.98115ca3.webp",
@@ -5628,7 +5648,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#e3b88e"
   },
   "m-giant-any-03": {
    "file": "ink-m-giant-any-03.13400ba9.webp",
@@ -5653,7 +5674,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#895430"
   },
   "m-giant-any-04": {
    "file": "ink-m-giant-any-04.afce2904.webp",
@@ -5678,7 +5700,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#d59f72"
   },
   "m-giant-any-mask-01": {
    "file": "ink-m-giant-any-mask-01.c9eb78de.webp",
@@ -5703,7 +5726,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#b98661"
   },
   "m-giant-any-mask-02": {
    "file": "ink-m-giant-any-mask-02.a7bb5b5b.webp",
@@ -5728,7 +5752,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#cb9060"
   },
   "m-heavy-30s-01": {
    "file": "ink-m-heavy-30s-01.cfbe4e05.webp",
@@ -5753,7 +5778,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#d59f71"
   },
   "m-heavy-30s-02": {
    "file": "ink-m-heavy-30s-02.f930d240.webp",
@@ -5778,7 +5804,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#af7147"
   },
   "m-heavy-30s-03": {
    "file": "ink-m-heavy-30s-03.ea2a7520.webp",
@@ -5803,7 +5830,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#e3b88f"
   },
   "m-heavy-30s-04": {
    "file": "ink-m-heavy-30s-04.8cb15d02.webp",
@@ -5828,7 +5856,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#c38658"
   },
   "m-heavy-30s-05": {
    "file": "ink-m-heavy-30s-05.9a2dd8b8.webp",
@@ -5853,7 +5882,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#e3b88e"
   },
   "m-heavy-30s-06": {
    "file": "ink-m-heavy-30s-06.2c638b9e.webp",
@@ -5878,7 +5908,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#885330"
   },
   "m-heavy-30s-07": {
    "file": "ink-m-heavy-30s-07.6b8f7662.webp",
@@ -5903,7 +5934,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#d59f72"
   },
   "m-heavy-30s-08": {
    "file": "ink-m-heavy-30s-08.3e227860.webp",
@@ -5928,7 +5960,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#c38758"
   },
   "m-heavy-30s-09": {
    "file": "ink-m-heavy-30s-09.11101010.webp",
@@ -5953,7 +5986,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#b07247"
   },
   "m-heavy-30s-10": {
    "file": "ink-m-heavy-30s-10.a7812d9e.webp",
@@ -5978,7 +6012,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#e3b88e"
   },
   "m-heavy-30s-11": {
    "file": "ink-m-heavy-30s-11.a5403e73.webp",
@@ -6003,7 +6038,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#895430"
   },
   "m-heavy-30s-12": {
    "file": "ink-m-heavy-30s-12.cf3f0ae3.webp",
@@ -6028,7 +6064,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#d59f72"
   },
   "m-heavy-37p-01": {
    "file": "ink-m-heavy-37p-01.14c84973.webp",
@@ -6053,7 +6090,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#e3b88e"
   },
   "m-heavy-37p-02": {
    "file": "ink-m-heavy-37p-02.b901d214.webp",
@@ -6078,7 +6116,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#af7147"
   },
   "m-heavy-37p-03": {
    "file": "ink-m-heavy-37p-03.14eebfa6.webp",
@@ -6103,7 +6142,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#c48759"
   },
   "m-heavy-37p-04": {
    "file": "ink-m-heavy-37p-04.01f3e056.webp",
@@ -6128,7 +6168,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#d59f72"
   },
   "m-heavy-37p-05": {
    "file": "ink-m-heavy-37p-05.bf3fc214.webp",
@@ -6153,7 +6194,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#895430"
   },
   "m-heavy-37p-06": {
    "file": "ink-m-heavy-37p-06.de527ca7.webp",
@@ -6178,7 +6220,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#e3b88e"
   },
   "m-heavy-37p-07": {
    "file": "ink-m-heavy-37p-07.adad22fc.webp",
@@ -6203,7 +6246,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#c38658"
   },
   "m-heavy-37p-08": {
    "file": "ink-m-heavy-37p-08.23c7efbd.webp",
@@ -6228,7 +6272,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#d59f72"
   },
   "m-heavy-any-mask-01": {
    "file": "ink-m-heavy-any-mask-01.54c82ff1.webp",
@@ -6253,7 +6298,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#edcba6"
   },
   "m-heavy-any-mask-02": {
    "file": "ink-m-heavy-any-mask-02.0932f2d0.webp",
@@ -6278,7 +6324,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#bf8354"
   },
   "m-heavy-any-mask-03": {
    "file": "ink-m-heavy-any-mask-03.d7b7e46a.webp",
@@ -6303,7 +6350,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#e4b181"
   },
   "m-heavy-any-mask-04": {
    "file": "ink-m-heavy-any-mask-04.da73b2ef.webp",
@@ -6328,7 +6376,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#a17452"
   },
   "m-heavy-u30-01": {
    "file": "ink-m-heavy-u30-01.98c3cf9c.webp",
@@ -6353,7 +6402,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#e3b88e"
   },
   "m-heavy-u30-02": {
    "file": "ink-m-heavy-u30-02.b9f1d41d.webp",
@@ -6378,7 +6428,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#895430"
   },
   "m-heavy-u30-03": {
    "file": "ink-m-heavy-u30-03.25de612a.webp",
@@ -6403,7 +6454,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#d59f72"
   },
   "m-heavy-u30-04": {
    "file": "ink-m-heavy-u30-04.8c25664c.webp",
@@ -6428,7 +6480,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#c48758"
   },
   "m-heavy-u30-05": {
    "file": "ink-m-heavy-u30-05.e0f80e3d.webp",
@@ -6453,7 +6506,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#b07147"
   },
   "m-heavy-u30-06": {
    "file": "ink-m-heavy-u30-06.ffa8d118.webp",
@@ -6478,7 +6532,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#e3b88e"
   },
   "m-heavy-u30-07": {
    "file": "ink-m-heavy-u30-07.37fa79b3.webp",
@@ -6503,7 +6558,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#c38658"
   },
   "m-heavy-u30-08": {
    "file": "ink-m-heavy-u30-08.d36acc43.webp",
@@ -6528,7 +6584,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#d59f72"
   },
   "m-heavy-u30-09": {
    "file": "ink-m-heavy-u30-09.7c437837.webp",
@@ -6553,7 +6610,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#89542f"
   },
   "m-heavy-u30-10": {
    "file": "ink-m-heavy-u30-10.b4d249d5.webp",
@@ -6578,7 +6636,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#e3b88e"
   },
   "m-heavy-u30-11": {
    "file": "ink-m-heavy-u30-11.bbe7e391.webp",
@@ -6603,7 +6662,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#af7247"
   },
   "m-heavy-u30-12": {
    "file": "ink-m-heavy-u30-12.8b1f5be4.webp",
@@ -6628,7 +6688,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#d59f72"
   },
   "m-light-30s-01": {
    "file": "ink-m-light-30s-01.fc9b30ba.webp",
@@ -6653,7 +6714,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#af7247"
   },
   "m-light-30s-02": {
    "file": "ink-m-light-30s-02.c29ec635.webp",
@@ -6678,7 +6740,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#e3b88e"
   },
   "m-light-30s-03": {
    "file": "ink-m-light-30s-03.abf0c8b1.webp",
@@ -6703,7 +6766,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#d59f72"
   },
   "m-light-30s-04": {
    "file": "ink-m-light-30s-04.c078cc63.webp",
@@ -6728,7 +6792,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#c38658"
   },
   "m-light-30s-05": {
    "file": "ink-m-light-30s-05.6712b173.webp",
@@ -6753,7 +6818,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#e3b88f"
   },
   "m-light-30s-06": {
    "file": "ink-m-light-30s-06.1a671726.webp",
@@ -6778,7 +6844,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#895330"
   },
   "m-light-30s-07": {
    "file": "ink-m-light-30s-07.751723a4.webp",
@@ -6803,7 +6870,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#d59f72"
   },
   "m-light-30s-08": {
    "file": "ink-m-light-30s-08.d0f3f6cf.webp",
@@ -6828,7 +6896,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#c38759"
   },
   "m-light-37p-01": {
    "file": "ink-m-light-37p-01.a7f3d148.webp",
@@ -6853,7 +6922,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#e3b88e"
   },
   "m-light-37p-02": {
    "file": "ink-m-light-37p-02.26da75da.webp",
@@ -6878,7 +6948,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#c38758"
   },
   "m-light-37p-03": {
    "file": "ink-m-light-37p-03.54244d8b.webp",
@@ -6903,7 +6974,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#af7247"
   },
   "m-light-37p-04": {
    "file": "ink-m-light-37p-04.9d7b58f4.webp",
@@ -6928,7 +7000,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#d59f72"
   },
   "m-light-37p-05": {
    "file": "ink-m-light-37p-05.2840e79d.webp",
@@ -6953,7 +7026,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#895330"
   },
   "m-light-37p-06": {
    "file": "ink-m-light-37p-06.b735b798.webp",
@@ -6978,7 +7052,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#e3b88e"
   },
   "m-light-any-mask-01": {
    "file": "ink-m-light-any-mask-01.371410a7.webp",
@@ -7003,7 +7078,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#e2b891"
   },
   "m-light-any-mask-02": {
    "file": "ink-m-light-any-mask-02.034dc7ba.webp",
@@ -7028,7 +7104,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#cb986e"
   },
   "m-light-any-mask-03": {
    "file": "ink-m-light-any-mask-03.e7fa2819.webp",
@@ -7053,7 +7130,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#dba270"
   },
   "m-light-any-mask-04": {
    "file": "ink-m-light-any-mask-04.0b16d7f4.webp",
@@ -7078,7 +7156,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#d09460"
   },
   "m-light-u30-01": {
    "file": "ink-m-light-u30-01.0d9ce9ae.webp",
@@ -7103,7 +7182,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#e3b88e"
   },
   "m-light-u30-02": {
    "file": "ink-m-light-u30-02.a29b3d62.webp",
@@ -7128,7 +7208,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#895431"
   },
   "m-light-u30-03": {
    "file": "ink-m-light-u30-03.964e1a47.webp",
@@ -7153,7 +7234,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#d59f72"
   },
   "m-light-u30-04": {
    "file": "ink-m-light-u30-04.36cbb81d.webp",
@@ -7178,7 +7260,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#c48759"
   },
   "m-light-u30-05": {
    "file": "ink-m-light-u30-05.030a476f.webp",
@@ -7203,7 +7286,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#e3b88e"
   },
   "m-light-u30-06": {
    "file": "ink-m-light-u30-06.9ca9a364.webp",
@@ -7228,7 +7312,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#b07147"
   },
   "m-light-u30-07": {
    "file": "ink-m-light-u30-07.ef03cd40.webp",
@@ -7253,7 +7338,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#d59f72"
   },
   "m-light-u30-08": {
    "file": "ink-m-light-u30-08.4d88d440.webp",
@@ -7278,7 +7364,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#c48759"
   },
   "w-lean-30s-01": {
    "file": "ink-w-lean-30s-01.819ff54a.webp",
@@ -7303,7 +7390,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#c38658"
   },
   "w-lean-30s-02": {
    "file": "ink-w-lean-30s-02.831afbe0.webp",
@@ -7328,7 +7416,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#d59f72"
   },
   "w-lean-any-mask-01": {
    "file": "ink-w-lean-any-mask-01.5fa14798.webp",
@@ -7353,7 +7442,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#da9e6c"
   },
   "w-lean-u30-02": {
    "file": "ink-w-lean-u30-02.3ad08cbe.webp",
@@ -7378,7 +7468,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#895431"
   },
   "w-strong-30s-01": {
    "file": "ink-w-strong-30s-01.5e613023.webp",
@@ -7403,7 +7494,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#af7247"
   },
   "w-strong-30s-02": {
    "file": "ink-w-strong-30s-02.01ef81a5.webp",
@@ -7428,7 +7520,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#c48758"
   },
   "w-strong-any-mask-01": {
    "file": "ink-w-strong-any-mask-01.37bfcb0d.webp",
@@ -7453,7 +7546,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#9b613a"
   },
   "w-strong-u30-02": {
    "file": "ink-w-strong-u30-02.16b8f8ea.webp",
@@ -7478,7 +7572,8 @@
    "crown": [
     69,
     5
-   ]
+   ],
+   "tone": "#e3b88f"
   }
  }
 }

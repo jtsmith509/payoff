@@ -38,7 +38,9 @@ import type { World } from '../model/world';
 import { calendarOf, weekNights, type CalendarWeek, type NightPlan } from './calendar';
 import { cardMinutes, cardShapeProblems, checkCard, divisionProblems, legalPairCount, positionLabel, showMinutes, positionWeight, refusalStakes, significantMatches, substitutionTiers, type PositionLabel, type SubCandidate } from './card';
 import type { EventType, LedgerAccount, LedgerEntry, SimEvent } from './events';
-import type { FrozenWeek, SimHooks } from './hooks';
+import type { RatingEffects, MatchRead } from '../match/resolve';
+import type { HouseEffects, HouseRead } from '../econ/attendance-model';
+import type { AttendanceResult, FrozenWeek, SimHooks } from './hooks';
 import { DecisionRejected } from './errors';
 import { scoreboard } from '../score/method-b';
 import { appointment, LIVING, marketWeek, outsideDeal, stayWeeks, territoryPull } from './market';
@@ -166,7 +168,15 @@ export interface WeekSummary {
 // Keyed by the exact output world, never by seed or a shared draft pool.
 const homesByWorld = new WeakMap<World, ReturnType<typeof homeLookup>>();
 
+export interface NightEffects {
+  readonly house: HouseEffects;
+  /** Same order as the night's results, including unrated bouts. */
+  readonly ratings: readonly RatingEffects[];
+}
+
 export interface TickResult {
+  /** Explanations for this report only. Never copied into the world, events or decision log. */
+  readonly causes: readonly NightEffects[];
   readonly world: World;
   readonly events: readonly SimEvent[];
   /** What the week's events disclose, and to whom [override O88]. The interface for anything character- or player-facing. */
@@ -1296,6 +1306,17 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const appearances: Record<string, number> = {};
   const injuryLoss: Record<string, number> = {};
   const nights: NightSummary[] = [];
+  const causes: NightEffects[] = [];
+  const lastPrice = (id: string) => {
+    const same = (s: ShowRecord) => s.townId === id;
+    const earlier = showRecords.findLast(same);
+    if (earlier) return earlier.price;
+    for (let i = world.history.length - 1; i >= 0; i--) {
+      const old = world.history[i]!.shows.findLast(same);
+      if (old) return old.price;
+    }
+    return null;
+  };
   const pairWeeks = new Map<string, { matches: PairWeekMatch[]; segment: boolean; speaker?: number; promoTowns?: string[]; promoTerm?: number; showUp?: number; showUpKeys?: string[] }>();
   const matchChoices: Array<{ i: string; j: string; ci: PhaseChoices; cj: PhaseChoices; offenders: readonly string[] }> = [];
   /** Every match worked this week, in order, with what end-of-week ratings need. */
@@ -1387,8 +1408,20 @@ export function tick(world: World, ctx: TickContext): TickResult {
     const free = onTheAir && airWaiting(onTheAir, { week: cal.week, reach: tv0!.station.reach, ...(saturdays ? { saturdays } : {}), towns: world.towns });
     const counted = night.card === 'big' && !inMarket ? countsOn([...waited, ...(free ? [free] : [])], cal.week, card) : [];
     const airLift = weeksLift === undefined && !counted.length ? undefined : (weeksLift ?? 0) + counted.reduce((a, x) => a + x.lift, 0);
-    const drawn = inMarket ? marketHouse(town.capacity, card, (id) => tv0?.recognition[id]?.[town.id] ?? 0, world.admission ? { price, c } : undefined)
-      : hooks.attendance({ constants: c, night, town: frozenTown, card, labels, shares, extraShows, frozen, rng: rng.draw, ...(crowdLift !== undefined ? { crowdLift } : {}), ...(airLift !== undefined ? { airLift } : {}) });
+    const previous = lastPrice(town.id), ratings: RatingEffects[] = [];
+    const read: HouseRead = { compare: previous, constants: c, night, town: frozenTown, card, labels, shares, extraShows, frozen, rng: rng.draw,
+      ...(crowdLift !== undefined ? { crowdLift } : {}), ...(airLift !== undefined ? { airLift } : {}) };
+    const marketAt = (ticket: Cents) => marketHouse(town.capacity, card, id => tv0?.recognition[id]?.[town.id] ?? 0, world.admission ? { price: ticket, c } : undefined);
+    const drawn: number | (AttendanceResult & { effects?: HouseEffects }) = inMarket ? marketAt(price) : hooks.attendance(read);
+    const house: HouseEffects = typeof drawn === 'number' ? {} : drawn.effects ?? {};
+    if (inMarket && previous !== null && price !== previous && typeof drawn === 'number') {
+      const other = marketAt(previous);
+      if (other !== drawn && Math.abs(drawn - other) * 20 >= drawn) {
+        house.price = drawn - other;
+        house.gate = drawn * price - other * previous;
+      }
+    }
+    causes.push({ house, ratings });
     const attendance = typeof drawn === 'number' ? drawn : drawn.attendance;
     const appeal = typeof drawn === 'number' ? null : drawn.appeal ?? null;
     const demandM = typeof drawn === 'number' ? null : drawn.demand ?? null;
@@ -1562,7 +1595,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
       const moveCtx = tries.some((t) => t.tried) ? { lift: tries.reduce((a, t) => a * t.lift, 1), perf: Object.fromEntries(tries.map((t) => [t.id, t.lift])) } : undefined;
       const streakAt = frozen.relationships.get(pairKey(m.wrestlers[0], m.wrestlers[1]))?.streak ?? 0;
       const repeatAt = boutRepeatMult(world.repeatRules, locked.kind, m.blowoff === true, streakAt);
-      const outcome = hooks.resolveMatch({
+      const matchRead: MatchRead = { compare: true,
         constants: c, match: m, night, town, cardKind: locked.kind, position: label, indexFromOpener: i, matchCount: card.length,
         shares: shares[i]!, frozen, rng: rng.match, aiRng: rng.ai, announcerEstimate, ...(forcedFinish ? { forcedFinish } : {}), ...(moveCtx ? { moves: moveCtx } : {}),
         ...(lift.has(m.id) ? { heatLift: lift.get(m.id)! } : {}),
@@ -1575,7 +1608,9 @@ export function tick(world: World, ctx: TickContext): TickResult {
             ...(i === card.length - 1 ? { left: showMinutes(locked.kind, c) - c.PROMO_MINUTES * (locked.segments?.length ?? 0) - worked } : {}),
           },
         } : {}),
-      });
+      };
+      const outcome: MatchOutcome & { effects?: RatingEffects } = hooks.resolveMatch(matchRead);
+      ratings.push(outcome.starsRaw == null ? {} : outcome.effects ?? {});
       worked += outcome.minutes;
       hot = outcome.night?.turn === 1;
       // What the opener's lift added to the bout (D218): its stars against the same rating without the lift, capped as it was.
@@ -2411,7 +2446,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   for (const id of [...new Set([...promo0.roster, ...Object.keys(injuryLoss)])].sort(byId)) longevity[id] = { injury: injuryLoss[id] ?? 0, drift: drift[id] ?? 0 };
 
   return {
-    world: next,
+    world: next, causes,
     ...(marketExits ? { marketExits } : {}),
     events,
     facts,

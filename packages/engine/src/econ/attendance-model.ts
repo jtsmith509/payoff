@@ -3,13 +3,20 @@ import { pairKey } from '../rel/relationships';
 import type { AttendanceContext, AttendanceResult, FrozenWeek } from '../sim/hooks';
 import type { NightPlan } from '../sim/calendar';
 import type { CardKind } from '../model/types';
-import { ADVERTISED_MATCHES, attendanceAt, attendanceFrom, demand, fans, matchAppeal, promoSpendDollars, showAppeal } from './draw';
+import { ADVERTISED_MATCHES, attendanceAt, demand, fans, matchAppeal, promoSpendDollars, showAppeal } from './draw';
 import { alignMult, fHype } from '../match/quality';
 import { promotionPlan, reputationDemand, trust } from './event';
 import { RETURN_APPEAL, stipAppealMult } from '../sim/stipulation';
 import { attractionLift, withAttraction } from '../sim/attraction';
 import { tvAppealMult } from '../sim/tv';
 import { nightPrice } from '../sim/admission';
+
+// Signed people, except gate (cents). One change at a time, against the same draw and capacity.
+export type HouseCause = 'heat' | 'sides' | 'settled' | 'returns' | 'special' | 'closer' | 'price';
+export type HouseEffects = Partial<Record<HouseCause | 'gate', number>>;
+export interface HouseRead extends AttendanceContext { readonly compare?: number | null }
+type BillCause = Exclude<HouseCause, 'closer' | 'price'>;
+type Bill = { rows: Partial<Record<BillCause, number[]>> };
 
 type CardInputs = Pick<AttendanceContext, 'constants' | 'frozen' | 'card' | 'labels' | 'shares'> & {
   /** Tonight's town, for a Special Attraction's market (D164 step 5); absent: only a circuit-wide attraction lifts. */
@@ -22,6 +29,10 @@ type CardInputs = Pick<AttendanceContext, 'constants' | 'frozen' | 'card' | 'lab
 
 /** Each match's appeal on tonight's card (spec §5.2), from the week's frozen heat, Star Power, alignment and hype, and any stipulation or return (D150). */
 export function cardAppeals(ctx: CardInputs): number[] {
+  return billOf(ctx);
+}
+
+function billOf(ctx: CardInputs, compare?: Bill): number[] {
   const c = ctx.constants;
   const { frozen, card } = ctx;
   const n = card.length;
@@ -37,17 +48,39 @@ export function cardAppeals(ctx: CardInputs): number[] {
     // A stipulation (faded by how recently it ran) and a wrestler's return from being away lift the match's draw (D150).
     // Television (D166): his recognition in this town, and the pairing's recent episodes.
     // A settled rematch (D187): the crowd has seen how it ends, until something reopens it.
-    const lift = (1 - (rel?.settled ?? 0)) * stipAppealMult(m, frozen.stipFresh, frozen.finishes, ctx.cardKind) * (1 + RETURN_APPEAL * ((wi.returnFade ?? 0) + (wj.returnFade ?? 0))) * (frozen.tv ? tvAppealMult(frozen.tv, i, j, ctx.townId, ctx.tentpole === true) : 1);
-    return lift * matchAppeal({
+    const settled = 1 - (rel?.settled ?? 0), special = stipAppealMult(m, frozen.stipFresh, frozen.finishes, ctx.cardKind);
+    const returns = 1 + RETURN_APPEAL * ((wi.returnFade ?? 0) + (wj.returnFade ?? 0));
+    const sides = alignMult(face.grades.face.value * (face.turnShare ?? 1), heel.grades.heel.value * (heel.turnShare ?? 1), same);
+    const television = frozen.tv ? tvAppealMult(frozen.tv, i, j, ctx.townId, ctx.tentpole === true) : 1;
+    const appeal = matchAppeal({
       draw: frozen.draw,
       label: ctx.labels[k]!,
       heat: rel?.heat ?? 1,
       starPowerI: wi.starPower,
       starPowerJ: wj.starPower,
-      alignMult: alignMult(face.grades.face.value * (face.turnShare ?? 1), heel.grades.heel.value * (heel.turnShare ?? 1), same),
+      alignMult: sides,
       fHype: fHype(ctx.shares[k]!.hype, n, rel?.storyAngle ?? false),
     }, c);
+    const actual = settled * special * returns * television * appeal;
+    if (compare) {
+      // Keep the original order until after removing the factor. A different match can enter the top three.
+      const rows = compare.rows;
+      (rows.sides ??= [])[k] = actual / sides;
+      if (rel?.heat && rel.heat !== 1) (rows.heat ??= [])[k] = actual / Math.pow(rel.heat, c.HEAT_APPEAL_EXP);
+      // A tuned career can withhold the entire draw, so division cannot recover it.
+      if (settled !== 1) (rows.settled ??= [])[k] = special * returns * television * appeal;
+      if (special !== 1) (rows.special ??= [])[k] = actual / special;
+      if (returns !== 1) (rows.returns ??= [])[k] = actual / returns;
+    }
+    return actual;
   });
+  if (compare) {
+    const visitor = lifted.some(x => x > 0);
+    for (const row of Object.values(compare.rows)) {
+      for (let k = 0; k < n; k++) row[k] ??= appeals[k]!;
+      if (visitor) row.splice(0, n, ...withAttraction(row, lifted));
+    }
+  }
   return lifted.some((x) => x > 0) ? withAttraction(appeals, lifted) : appeals;
 }
 
@@ -69,22 +102,41 @@ export function nightPromoSpend(frozen: FrozenWeek, night: NightPlan, c: Constan
  * Star Power, alignment, hype, Prestige, promotion, the town's buzz, popularity
  * and reputation, and the ticket price. Draws one normal from the `draw` stream.
  */
-export function attendanceModel(ctx: AttendanceContext): AttendanceResult {
+export function attendanceModel(ctx: HouseRead): AttendanceResult & { effects?: HouseEffects } {
   const c = ctx.constants;
   const { frozen } = ctx;
-  const appeal = showAppeal({
-    matchAppeals: cardAppeals({ ...ctx, townId: ctx.town.id, tentpole: ctx.night.cardKind === 'tentpole', cardKind: ctx.night.cardKind }),
+  const bill: Bill | undefined = ctx.compare === undefined ? undefined : { rows: {} };
+  const inputs = {
+    matchAppeals: billOf({ ...ctx, townId: ctx.town.id, tentpole: ctx.night.cardKind === 'tentpole', cardKind: ctx.night.cardKind }, bill),
     prestige: frozen.prestige,
     ownerPromotion: frozen.staff.owner.grades.promotion,
     promoSpend: nightPromoSpend(frozen, ctx.night, c),
     buzz: ctx.town.buzz,
     extraShows: ctx.extraShows,
     trust: trust(ctx.town.reputation),
-  }, c);
-  // The promo ends (D218): a closing promo's lift waiting in the town comes in with tonight's crowd.
-  const d = demand(fans(ctx.town.population, ctx.town.popularity, c), appeal, nightPrice(frozen, ctx.night) / 100, c, reputationDemand(ctx.town.reputation, c)) * (1 + (ctx.crowdLift ?? 0));
-  if (ctx.airLift === undefined) return { attendance: attendanceFrom(d, ctx.town.capacity, ctx.rng), appeal, demand: d };
-  // Broadcasts (I439): the same night's luck with and without each, so what one sold is the difference.
-  const z = ctx.rng.normal(), at = (lift: number) => attendanceAt(d * (1 + lift), ctx.town.capacity, z);
-  return { attendance: at(ctx.airLift), appeal, demand: d * (1 + ctx.airLift), at };
+  };
+  const appeal = showAppeal(inputs, c);
+  const price = nightPrice(frozen, ctx.night), count = fans(ctx.town.population, ctx.town.popularity, c);
+  const rep = reputationDemand(ctx.town.reputation, c), closer = 1 + (ctx.crowdLift ?? 0), air = 1 + (ctx.airLift ?? 0);
+  const base = demand(count, appeal, price / 100, c, rep), d = base * closer;
+  const z = ctx.rng.normal(), paid = (wanted: number) => attendanceAt(wanted, ctx.town.capacity, z);
+  const attendance = paid(d * air);
+  const result = { attendance, appeal, demand: d * air, ...(ctx.airLift === undefined ? {} : { at: (lift: number) => paid(d * (1 + lift)) }) };
+  if (!bill) return result;
+  const effects: HouseEffects = {};
+  const keep = (cause: HouseCause, other: number) => {
+    const delta = attendance - other;
+    if (delta && Math.abs(delta) * 20 >= attendance) effects[cause] = delta;
+  };
+  for (const cause of Object.keys(bill.rows) as BillCause[]) {
+    const other = showAppeal({ ...inputs, matchAppeals: bill.rows[cause]! }, c);
+    keep(cause, paid(demand(count, other, price / 100, c, rep) * closer * air));
+  }
+  if (closer !== 1) keep('closer', paid(base * air));
+  if (ctx.compare != null && ctx.compare !== price) {
+    const other = paid(demand(count, appeal, ctx.compare / 100, c, rep) * closer * air);
+    keep('price', other);
+    if (effects.price !== undefined) effects.gate = attendance * price - other * ctx.compare;
+  }
+  return { ...result, effects };
 }

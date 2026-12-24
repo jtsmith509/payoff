@@ -47,6 +47,31 @@ export function tintPixels(grey: Uint8ClampedArray, colour: string): Uint8Clampe
   return out;
 }
 
+/** The grey the art paints a body's main flat skin in (measured over its 267 skin layers). Lighter greys are highlights. */
+const BODY_PLANE = 208;
+
+/** A body's skin layer in the wrestler's colour: the main flat tone becomes that colour exactly, and anything lighter leans toward the paper. */
+export function tintSkin(grey: Uint8ClampedArray, colour: string): Uint8ClampedArray {
+  const skin = hex(colour);
+  const ramp = Array.from({ length: 256 }, (_, v) => v <= BODY_PLANE ? skin.map((c) => (c * v) / BODY_PLANE) as RGB : mix(skin, STOCK, v / BODY_PLANE - 1));
+  const out = new Uint8ClampedArray(grey.length);
+  for (let i = 0; i < grey.length; i += 4) { out.set(ramp[grey[i] ?? 0]!, i); out[i + 3] = grey[i + 3] ?? 0; }
+  return out;
+}
+
+/** Painted skin, from pale to dark: warm, never as strong as a mask's red or gold. */
+export function isSkin(r: number, g: number, b: number): boolean {
+  const c = r - b;
+  return r >= g && g >= b && c > 18 && c < 130 && (g - b) > c * 0.28 && (g - b) < c * 0.78;
+}
+
+/** A painted skin pixel moved from the head's own painted tone to the wrestler's colour: shading keeps its depth, and a highlight leans toward the paper. */
+function reskin(px: RGB, tone: RGB, skin: RGB): RGB {
+  const v = (0.24 * px[0] + 0.66 * px[1] + 0.1 * px[2]) / (0.24 * tone[0] + 0.66 * tone[1] + 0.1 * tone[2]);
+  if (v > 1) return mix(skin, STOCK, 0.42 * (v - 1) / (v - 0.2)); // eases off, so bright highlights keep their shape and never go white
+  return px.map((c, k) => Math.min(skin[k]!, (c * skin[k]!) / tone[k]!)) as RGB;
+}
+
 /** How far toward the ink a head pixel at cutout column `u` (of width `w`) is shaded: 0.24·shade at the lit edge, `shade` at the far edge. */
 export function shadeAmount(u: number, w: number, shade: number, light: 'left' | 'right'): number {
   const x = light === 'right' ? w - u : u;
@@ -60,16 +85,18 @@ export function neckShade(x: number, y: number, w: number, chin: number, side: '
   return sat((0.45 - back) / 0.16) * sat((y / chin - 0.68) / 0.28);
 }
 
-/** The head recolour for one pixel: the source's luminance ramped from ink to a highlight mixed from the body's swatch; a saturated pixel keeps its colour; then shaded. */
-export function headPixel(rgb: [number, number, number], u: number, w: number, skin: string, shade: number, light: 'left' | 'right', nape = 0): [number, number, number] {
+/** The head recolour for one pixel: the source's luminance ramped from ink to a highlight mixed from the body's swatch; painted skin moves from the head's own `tone` to the body's swatch; any other saturated pixel keeps its colour; then shaded. */
+export function headPixel(rgb: [number, number, number], u: number, w: number, skin: string, shade: number, light: 'left' | 'right', nape = 0, tone?: string): [number, number, number] {
   const [r, g, b] = rgb;
   const t = sat((0.24 * r + 0.66 * g + 0.1 * b - 29) / 200);
   const sk = hex(skin);
   const face = t < 0.7 ? mix(INK, sk, Math.pow(t / 0.7, 1.13)) : mix(sk, STOCK, (t - 0.7) * 0.85 * (1 - nape));
   // Some strips already have a warm rim light in the source. Keep the saturated reds and blues of the gear.
   const rim = r > g && g > b && g - b < 85 ? nape * sat((g - 90) / 65) : 0;
-  const q: RGB = Math.max(r, g, b) - Math.min(r, g, b) > 45 ? mix(rgb, face, rim) : face;
-  const out = mix(q, INK, 0.65 * shadeAmount(u, w, shade, light));
+  const flesh = tone !== undefined && isSkin(r, g, b);
+  const q: RGB = flesh ? mix(reskin(rgb, hex(tone), sk), face, rim) : Math.max(r, g, b) - Math.min(r, g, b) > 45 ? mix(rgb, face, rim) : face;
+  // An inked head brings its own shading, so it takes only a third of the ring's: any more and the face goes grey beside its body.
+  const out = mix(q, INK, (tone === undefined ? 0.65 : 0.22) * shadeAmount(u, w, shade, light));
   return [Math.round(out[0]), Math.round(out[1]), Math.round(out[2])];
 }
 
@@ -104,7 +131,7 @@ const drawHead = (ctx: CanvasRenderingContext2D, img: CanvasImageSource, head: H
     for (let i = 0; i < px.length; i += 4) {
       const u = (i / 4) % w;
       const nape = head.side ? neckShade(u, Math.floor(i / 4 / w), w, head.chin[1], head.side) : 0;
-      const [r, g, b] = headPixel([px[i] ?? 0, px[i + 1] ?? 0, px[i + 2] ?? 0], u, w, head.skin, place.shade, place.light, nape);
+      const [r, g, b] = headPixel([px[i] ?? 0, px[i + 1] ?? 0, px[i + 2] ?? 0], u, w, head.skin, place.shade, place.light, nape, head.tone);
       out[i] = r; out[i + 1] = g; out[i + 2] = b;
       let alpha = px[i + 3] ?? 0;
       if (fitted) {
@@ -203,7 +230,7 @@ export function drawPainting(ctx: CanvasRenderingContext2D, plan: PaintingPlan, 
     const img = images.get(step.layer.file);
     if (!img) return;
     if (step.op === 'tint') {
-      place(redrawn(img, step.layer.src, px => tintPixels(px, step.colour)), { ...step.layer, src: { ...step.layer.src, x: 0, y: 0 } });
+      place(redrawn(img, step.layer.src, px => (step.skin ? tintSkin : tintPixels)(px, step.colour)), { ...step.layer, src: { ...step.layer.src, x: 0, y: 0 } });
       return;
     }
     const next = plan.steps[i + 1];

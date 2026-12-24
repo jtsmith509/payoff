@@ -112,6 +112,7 @@ export interface BoardPage extends FeudPage, TalentPage {
   scorecard(): boolean;
   face(id: string, size?: number): HTMLElement;
   firstReveal(key: string): boolean;
+  startWhenSeen(el: HTMLElement): HTMLElement;
   openFile(tab: 'books'): void;
   openShow(week: number, back: string): void;
   openDate(week: number): Date;

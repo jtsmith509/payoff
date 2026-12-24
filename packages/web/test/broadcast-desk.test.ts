@@ -49,7 +49,7 @@ describe('the five measures', () => {
   it('shows all five for every offer, with one made large', () => {
     for (const o of offers) {
       const rows = airRows(o, o.options[0]!, input());
-      expect(rows.map((r) => r.label)).toEqual(['Audience', 'Star Power', 'Feud heat', expect.stringMatching(/^(Tickets|People)/), o === town ? 'Fairview' : 'Towns']);
+      expect(rows.map((r) => r.label)).toEqual(['Audience', 'Drawing Power', 'Feud heat', expect.stringMatching(/^(Tickets|People)/), o === town ? 'Fairview' : 'Towns']);
       expect(rows.filter((r) => r.main)).toHaveLength(1);
       for (const r of rows) if (r.range) { expect(r.range[0]).toBeGreaterThanOrEqual(r.scale[0]); expect(r.range[1]).toBeLessThanOrEqual(r.scale[1]); }
     }
@@ -96,7 +96,7 @@ describe('what it did', () => {
   it('leads with what it was for: what was hoped, and where it landed', () => {
     const [first] = gotRows(did(audience), input());
     expect(first).toMatchObject({ label: 'Audience', main: true, note: 'Hoped for 17 to 24', range: [17, 24], got: 23.44, value: '23.4', zero: 20.5 });
-    expect(labels(did(feud, { form: 'challenge', did: { audience: 17.9, heat: 0.171, power: 3.2 } }), { audience: 17.9 })).toEqual(['*Feud heat +0.17', 'Audience 17.9', 'Star Power +3']);
+    expect(labels(did(feud, { form: 'challenge', did: { audience: 17.9, heat: 0.171, power: 3.2 } }), { audience: 17.9 })).toEqual(['*Feud heat +0.17', 'Audience 17.9', 'Drawing Power +3']);
   });
 
   it('counts a sold show in people, against the seats', () => {

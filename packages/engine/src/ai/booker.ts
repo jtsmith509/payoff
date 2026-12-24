@@ -66,6 +66,18 @@ export const feudRestLine = (a: string, b: string): string => `${a} and ${b} met
 /** A promo goes to the better talker by the booker's read when the two are this far apart in Talk (D164); closer, the heel. */
 export const SPEAKER_MARGIN = 10;
 
+// I467. Only the live proposal carries the evidence behind the booker's lines.
+// Keep it off the enumerable card, so answers, saves and replays have their original shape.
+const reasons = Symbol('booking reasons');
+type Pair = readonly [string, string];
+interface BookingReasons {
+  readonly skipped: readonly Pair[];
+  readonly choices: readonly { pair: Pair; text: string }[];
+}
+export function bookingReasons(card: Card): BookingReasons {
+  return (card as Card & { [reasons]?: BookingReasons })[reasons] ?? { skipped: [], choices: [] };
+}
+
 export function greedyBooker(view: BookerView, c: Constants, rng: RngSource, check?: (cards: WeekCards) => void): WeekCards {
   if (!view.leaning) return bookWeek(view, c, rng).cards;
   // Winning over a town (I418): the usual week's draws, replayed for each leaned one, so leaning never moves them.
@@ -99,7 +111,11 @@ function bookWeek(view: BookerView, c: Constants, rng: RngSource, lean?: Lean): 
     for (const o of roster) if (o.id !== r.id) { const k = pairKey(r.id, o.id); value.set(k, value.get(k)! * (1 + (r.attraction.appeal ?? ATTRACTION_APPEAL))); }
   }
   // What a recent payoff settled (D187): the rematch is worth less to him while it lasts. After the draws, so it never moves them.
-  if (view.settledMemory === true) for (const [k, p] of view.pairs) if (p.settledCost && value.has(k)) value.set(k, settledValue(value.get(k)!, p.settledCost));
+  const costs = new Map<string, number>();
+  if (view.settledMemory === true) for (const [k, p] of view.pairs) if (p.settledCost && value.has(k)) {
+    costs.set(k, p.settledCost);
+    value.set(k, settledValue(value.get(k)!, p.settledCost));
+  }
   // The rotate loop (I410): on a weeknight-only week, a pair that met on last week's weeknight card is worth the repeat
   // cost less, and every other pair, on record or never met, the fresh lift more. After the draws, so it never moves
   // them; a big week books as before (its loop and big cards share pairs).
@@ -150,11 +166,28 @@ function bookWeek(view: BookerView, c: Constants, rng: RngSource, lean?: Lean): 
     for (const id of view.feuding ?? []) if (!freed.has(id)) inFeud.add(id);
   }
   const mayStart = (a: string, b: string) => !view.feuds || (!inFeud.has(a) && !inFeud.has(b) && !view.pairs.get(pairKey(a, b))?.cooling);
+  // Observe the actual choice, before taking either wrestler. Every subsequent weight is
+  // multiplicative. Count a loss only if removing this cost alone would win the spot outright.
+  type Candidate = readonly [string, string, number];
+  const skipped: Pair[] = [];
+  const observe = (pool: readonly Candidate[], taken: ReadonlySet<string>, chosen: Candidate,
+    last: boolean, score: (p: Candidate) => number = p => p[2]) => {
+    if (!costs.size) return;
+    for (const p of pool) {
+      const [a, b] = p;
+      if (taken.has(a) || taken.has(b) || (a === chosen[0] && b === chosen[1])) continue;
+      if (!last && a !== chosen[0] && a !== chosen[1] && b !== chosen[0] && b !== chosen[1]) continue;
+      const cost = costs.get(pairKey(a, b));
+      if (cost && score(p) < score(chosen) && score(p) > settledValue(score(chosen), cost)) skipped.push([a, b]);
+    }
+  };
   if (programs.length < c.PROGRAMS_MIN) {
     const starts = candidates(true).filter(([a, b]) => !byId.get(a)!.attraction && !byId.get(b)!.attraction && mayStart(a, b)).map(([a, b, v]) => [a, b, v * (view.pairs.get(pairKey(a, b))?.estBase ?? 1)] as const).sort((p, q) => q[2] - p[2] || (p[0] < q[0] ? -1 : 1));
-    for (const [a, b] of starts) {
+    for (const pick of starts) {
+      const [a, b] = pick;
       if (programs.length >= c.PROGRAMS_MIN) break;
       if (used.has(a) || used.has(b)) continue;
+      observe(starts, used, pick, programs.length + 1 === c.PROGRAMS_MIN);
       programs.push({ a, b, weeks: 0, blowoff: false });
       used.add(a).add(b);
     }
@@ -188,8 +221,10 @@ function bookWeek(view: BookerView, c: Constants, rng: RngSource, lean?: Lean): 
   const pairs: Array<{ a: string; b: string; program: boolean; blowoff: boolean }> = [];
   const feuding = new Set([...view.pairs.values()].filter((p) => p.program).flatMap((p) => [p.a, p.b]));
   const usedBefore = new Set(used);
+  const startLosses = skipped.length;
   /** The card with the given feuds rested (I410): their wrestlers go back in the pool, never against each other. */
   const assemble = (rest: ReadonlySet<string>) => {
+    skipped.length = startLosses; // Discard the trial cards in the rotate loop.
     resting = rest;
     const off = new Set(programs.filter((p) => rest.has(pairKey(p.a, p.b))).flatMap((p) => [p.a, p.b]).filter((x) => !fixed.some((p) => p.a === x || p.b === x)));
     used.clear();
@@ -211,6 +246,10 @@ function bookWeek(view: BookerView, c: Constants, rng: RngSource, lean?: Lean): 
     const best = opts.sort((p, q) => q[2] - p[2] || (p[0] < q[0] ? -1 : p[0] > q[0] ? 1 : p[1] < q[1] ? -1 : 1))[0];
     const opposite = opts.filter(([a, b]) => byId.get(a)!.alignment !== byId.get(b)!.alignment)[0] ?? best;
     if (!opposite) continue;
+    if (costs.size) {
+      const across = ([a, b]: Candidate) => byId.get(a)!.alignment !== byId.get(b)!.alignment;
+      observe(opts.filter(p => across(p) === across(opposite)), used, opposite, true);
+    }
     pairs.push({ a: opposite[0], b: opposite[1], program: false, blowoff: false });
     used.add(opposite[0]).add(opposite[1]);
   } };
@@ -228,9 +267,11 @@ function bookWeek(view: BookerView, c: Constants, rng: RngSource, lean?: Lean): 
     for (const opposite of [true, false]) {
       const weigh = ([a, b, v]: readonly [string, string, number]) => (lifted ? v * rosterLift(view, byId.get(a)!, byId.get(b)!) : v);
       const fill = candidates(opposite, taken).sort((p, q) => weigh(q) - weigh(p) || (p[0] < q[0] ? -1 : p[0] > q[0] ? 1 : p[1] < q[1] ? -1 : 1));
-      for (const [a, b] of fill) {
+      for (const pick of fill) {
+        const [a, b] = pick;
         if (pairs.length + out.length >= c.MAX_CARD_MATCHES) break;
         if (taken.has(a) || taken.has(b)) continue;
+        if (lifted === !!view.rosterStyle) observe(fill, taken, pick, pairs.length + out.length + 1 === c.MAX_CARD_MATCHES, weigh);
         out.push({ a, b, program: false, blowoff: false });
         taken.add(a).add(b);
       }
@@ -379,8 +420,9 @@ function bookWeek(view: BookerView, c: Constants, rng: RngSource, lean?: Lean): 
     if (view.promos && kind === 'loop') segments = promoPlan(view, matches, segments, [...loopBase.filter((p) => p.program), ...rested].flatMap((p) => [p.a, p.b]), c);
     if (leaning) segments = leanPromos(view, leaning, kind, matches, segments, (promos) => cardMinutes({ matches: fitToShow(matches, promos, kind, c) }, c) + c.PROMO_MINUTES * promos <= showMinutes(kind, c), view.style === 'feud' ? FEUD_SPEAKER_MARGIN : SPEAKER_MARGIN);
     const card: Card = { id, kind, matches: fitToShow(matches, segments.length, kind, c), ...(segments.length ? { segments } : {}) };
-    // The booker's one line for what his philosophy decided here (D158). A feud run on keeps its promo on the loop too.
-    const styled = styleNote(view, { featured: decided.map((p) => [p.a, p.b] as const), extended, speakers, roster: [...rosterChanged, ...moved.filter((p) => !rosterChanged.some((q) => q[0] === p[0] && q[1] === p[1]))] });
+    // Keep each style line with its pair as well as in the card's summary.
+    const choices: { pair: Pair; text: string }[] = [];
+    const styled = styleNote(view, { featured: decided.map((p) => [p.a, p.b] as const), extended, speakers, roster: [...rosterChanged, ...moved.filter((p) => !rosterChanged.some((q) => q[0] === p[0] && q[1] === p[1]))] }, (pair, text) => choices.push({ pair, text }));
     // His premise lines (D178): what he's selling a feud he starts on (on the loop), and a bout he booked to its route.
     const name = (id: string) => byId.get(id)?.name ?? id;
     const lines = [
@@ -391,7 +433,11 @@ function bookWeek(view: BookerView, c: Constants, rng: RngSource, lean?: Lean): 
       ...matches.filter((m) => reason(m)).map((m) => finishLine(reason(m)!, m, name)),
     ];
     const note = lines.length ? [styled, ...lines].filter(Boolean).join(' ') : styled;
-    return { card: kind === 'tentpole' ? { ...card, ...concentrate(n) } : card, note, why: new Map(matches.flatMap((m) => { const r = reason(m); return r ? [[pairKey(...m.wrestlers), r] as const] : []; })) };
+    const bill = kind === 'tentpole' ? { ...card, ...concentrate(n) } : card;
+    const passed = skipped.filter(([a, b], i) => !matches.some(m => m.wrestlers.includes(a) && m.wrestlers.includes(b))
+      && skipped.findIndex(([x, y]) => x === a && y === b) === i);
+    if (choices.length || passed.length) Object.defineProperty(bill, reasons, { value: { choices, skipped: passed } });
+    return { card: bill, note, why: new Map(matches.flatMap((m) => { const r = reason(m); return r ? [[pairKey(...m.wrestlers), r] as const] : []; })) };
   };
 
   // 6. Tentpole concentration: the main event and the semi-final split everything 50/50 [override O98].

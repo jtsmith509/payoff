@@ -172,9 +172,9 @@ The release owner edits this table. Everyone else reads it.
 | [Quicker weeks, second pass](queue/Q79-quicker-weeks-2.md) (BACKLOG 154) · **shipped** | 329 | I462 | 1320–1329 |
 | [Then and now, in the Books and on a feud](queue/Q80-then-and-now-in-the-books.md) (BACKLOG 138) · **shipped** | 330 | I463 | 1330–1339 |
 | [Six things the last two playtests found](queue/Q85-first-hour-fixes.md) (BACKLOG 156) · **shipped** | 331 | I464 | 1340–1349 |
-| [A payoff the visitor can reach](queue/Q86-payoff-in-reach.md) (BACKLOG 157) | 332 | I465 | 1350–1359 |
-| [The show's controls](queue/Q87-show-controls.md) (BACKLOG 93) | 333 | I466 | 1360–1369 |
-| [The booker and the paper remember](queue/Q88-booker-remembers.md) (BACKLOG 59, 52 and 57) | 334 | I467 | 1370–1379 |
+| [A payoff the visitor can reach](queue/Q86-payoff-in-reach.md) (BACKLOG 157) · **shipped** | 332 | I465 | 1350–1359 |
+| [The show's controls](queue/Q87-show-controls.md) (BACKLOG 93) · **shipped** | 333 | I466 | 1360–1369 |
+| [The booker and the paper remember](queue/Q88-booker-remembers.md) (BACKLOG 59, 52 and 57) · **shipped** | 334 | I467 | 1370–1379 |
 | [Theme, Back and safe keys](queue/Q89-theme-back-and-keys.md) (BACKLOG 29 and 78) | 335 | I468 | 1380–1389 |
 | [What the Classic must gross](queue/Q90-what-the-classic-must-gross.md) (BACKLOG 69 and 58) | 336 | I469 | 1390–1399 |
 | [A career's last edition](queue/Q91-last-edition.md) (BACKLOG 98 and 59) | 337 | I470 | 1400–1409 |
@@ -185,25 +185,25 @@ The release owner edits this table. Everyone else reads it.
 | [When a pairing wears thin](queue/Q96-when-a-pairing-wears-thin.md) (BACKLOG 117, Review 19) | 342 | I475 | 1450–1459 |
 | [Compare two periods](queue/Q97-compare-two-periods.md) (BACKLOG 117, Review 30) | 343 | I476 | 1460–1469 |
 | [A wrestler's career record](queue/Q98-career-record.md) (BACKLOG 117, Review 34) | 344 | I477 | 1470–1479 |
-| [A date you pinned is a date he keeps](queue/Q104-the-dropped-feud.md) (BACKLOG 160) | 345 | I478 | 1480–1489 |
-| [Book the bout face to face](queue/Q105-book-the-bout.md) (BACKLOG 158) | 346 | I479 | 1490–1499 |
-| [A finished card worth looking at](queue/Q106-the-finished-card.md) (BACKLOG 159) | 347 | I480 | 1500–1509 |
-| [Why it went that way](queue/Q107-why-it-went-that-way.md) (BACKLOG 130) | 348 | I481 | 1510–1519 |
-| [The paper in pictures](queue/Q108-the-paper-in-pictures.md) (BACKLOG 130) | 349 | I482 | 1520–1529 |
-| [Repair the phone](queue/Q110-repair-the-phone.md) (BACKLOG 162) | 350 | I483 | 1530–1539 |
-| [Drawing Power](queue/Q111-drawing-power.md) (BACKLOG 134) | 351 | I484 | 1540–1549 |
+| [A date you pinned is a date he keeps](queue/Q104-the-dropped-feud.md) (BACKLOG 160) · **shipped** | 345 | I478 | 1480–1489 |
+| [Book the bout face to face](queue/Q105-book-the-bout.md) (BACKLOG 158) · **shipped** | 346 | I479 | 1490–1499 |
+| [A finished card worth looking at](queue/Q106-the-finished-card.md) (BACKLOG 159) · **shipped** | 347 | I480 | 1500–1509 |
+| [Why it went that way](queue/Q107-why-it-went-that-way.md) (BACKLOG 130) · **shipped** | 348 | I481 | 1510–1519 |
+| [The paper in pictures](queue/Q108-the-paper-in-pictures.md) (BACKLOG 130) · **shipped** | 349 | I482 | 1520–1529 |
+| [Repair the phone](queue/Q110-repair-the-phone.md) (BACKLOG 162) · **shipped** | 350 | I483 | 1530–1539 |
+| [Drawing Power](queue/Q111-drawing-power.md) (BACKLOG 134) · **shipped** | 351 | I484 | 1540–1549 |
 | [The opener can steal the show](queue/Q112-the-opener-can-steal-it.md) (BACKLOG 144, closed by D242, won't be built) | 352 | I485 | 1550–1559 |
-| [A stub from Millbrook](queue/Q113-a-stub-from-millbrook.md) (BACKLOG 111) | 353 | I486 | 1560–1569 |
-| [The office music](queue/Q114-the-office-music.md) (BACKLOG 143) | 354 | I487 | 1570–1579 |
+| [A stub from Millbrook](queue/Q113-a-stub-from-millbrook.md) (BACKLOG 111) · **shipped** | 353 | I486 | 1560–1569 |
+| [The office music](queue/Q114-the-office-music.md) (BACKLOG 143) · **shipped** | 354 | I487 | 1570–1579 |
 | [One answer on every page](queue/Q115-one-answer.md) (BACKLOG 168) | 355 | I488 | 1580–1589 |
 | [A payoff at every December Classic](queue/Q117-a-payoff-in-december.md) (BACKLOG 161) | 356 | I489 | 1590–1599 |
-| Your main event stays, and the paper pictures its headline (from [Q116](queue/reports/Q116.md)) | 357 | I490 | 1600–1609 |
+| Your main event stays, and the paper pictures its headline (from [Q116](queue/reports/Q116.md)) · **shipped** | 357 | I490 | 1600–1609 |
 | [Reasons you can act on](queue/Q118-reasons-you-can-act-on.md) (BACKLOG 169) | 358 | I491 | 1610–1619 |
-| Heat as a number in the list of matches (BACKLOG 171) | 359 | I492 | 1620–1629 |
-| Faces that match their bodies (BACKLOG 172) | 360 | I493 | 1630–1639 |
-| Results that open on the headline (BACKLOG 173) | 361 | I494 | 1640–1649 |
-| Advice that follows the match you tap (BACKLOG 174) | 362 | I495 | 1650–1659 |
-| A card for every wrestler (BACKLOG 129) | 363 | I496 | 1660–1669 |
+| Heat as a number in the list of matches (BACKLOG 171) · **shipped** | 359 | I492 | 1620–1629 |
+| Faces that match their bodies (BACKLOG 172) · **shipped** | 360 | I493 | 1630–1639 |
+| Results that open on the headline (BACKLOG 173) · **shipped** | 361 | I494 | 1640–1649 |
+| Advice that follows the match you tap (BACKLOG 174) · **shipped** | 362 | I495 | 1650–1659 |
+| A card for every wrestler (BACKLOG 129) · **shipped** | 363 | I496 | 1660–1669 |
 | Next free | 364 | I497 | 1670 onward |
 
 ## Shared files

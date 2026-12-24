@@ -70,7 +70,7 @@ export function airRows(o: AirOffer, x: AirOption, i: AirRowsInput): RangeBar[] 
   const rows = [row(o.reason === 'audience', 'Audience', `${i.station} wants ${i.need.toFixed(1)}`, SCALE.audience, i.need, x.read.audience, rangeText('audience', x.read.audience, i.level))];
 
   const starNow = o.reason === 'star' ? i.now.power(x.names[0]!) : null;
-  rows.push(row(o.reason === 'star', 'Star Power', starNow !== null ? `${i.nameOf(x.names[0]!)}, now ${starNow}` : power ? 'The winner' : null, SCALE.power, 0, power, power ? rangeText('power', power, i.level) : null));
+  rows.push(row(o.reason === 'star', 'Drawing Power', starNow !== null ? `${i.nameOf(x.names[0]!)}, now ${starNow}` : power ? 'The winner' : null, SCALE.power, 0, power, power ? rangeText('power', power, i.level) : null));
   const heatNow = heat ? i.now.heat(x.names) : null;
   rows.push(row(o.reason === 'feud', 'Feud heat', heatNow ? `Now ${heatNow}` : null, SCALE.heat, 0, heat, heat ? rangeText('heat', heat, i.level) : null));
 
@@ -112,8 +112,8 @@ export function gotRows(o: EpisodeOffer, i: GotRowsInput): RangeBar[] {
 
   put(row(own === 'audience', 'Audience', own === 'audience' ? hoped(rangeText('audience', o.hoped, i.level)) : `${i.station} wants ${i.need.toFixed(1)}`, SCALE.audience, i.need, i.audience, i.audience.toFixed(1), own === 'audience' ? o.hoped : undefined));
   const power = did.power ?? 0;
-  if (own === 'star') put(row(true, 'Star Power', hoped(rangeText('power', o.hoped, i.level), i.nameOf(o.names[0]!)), SCALE.power, 0, power, signed(power), o.hoped));
-  else if (signed(power) !== '0') put(row(false, 'Star Power', o.form === 'match' ? 'The winner' : null, SCALE.power, 0, power, signed(power)));
+  if (own === 'star') put(row(true, 'Drawing Power', hoped(rangeText('power', o.hoped, i.level), i.nameOf(o.names[0]!)), SCALE.power, 0, power, signed(power), o.hoped));
+  else if (signed(power) !== '0') put(row(false, 'Drawing Power', o.form === 'match' ? 'The winner' : null, SCALE.power, 0, power, signed(power)));
   const heat = did.heat ?? 0;
   if (own === 'feud' || signed(heat, 2) !== '0') put(word(row(own === 'feud', 'Feud heat', own === 'feud' ? hoped(rangeText('heat', o.hoped, i.level)) : null, SCALE.heat, 0, heat, signed(heat, 2), own === 'feud' ? o.hoped : undefined), heat, 'Hotter', 'Cooler'));
   if (own === 'show' && o.show) {

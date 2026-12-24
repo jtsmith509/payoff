@@ -52,6 +52,13 @@ row was copied into both slots.
 
 ### Grey layers
 
+**Skin is measured, not multiplied (Version 360, I493).** The game's skin layers treat a grey of
+208, the main flat of every body, as the full skin colour. Darker greys shade it and lighter ones
+lean toward the paper. An inked head carries a `tone`, the main colour its own skin was painted in,
+and is moved from that tone to the wrestler's. Its hair, mask and lines keep their colours, and its
+ring shade is 0.22 where a painted head's is 0.65. The rules below still hold for trunks, clothing
+and painted heads.
+
 **White gives the full chosen colour.** For each decoded channel `s` and tint channel `c`
 use `s*c/255`. Mid-grey gives approximately half the colour. Use `c=255` for full-colour
 ink. There is no gamma, contrast, levels or other adjustment to the greys. The multiply
@@ -113,8 +120,8 @@ the source or implemented a second light direction.
 ### Body colours
 
 These are the literal constants in `early`. They match the seeded swatches from
-`portraitParts` in [art.ts](../../src/art.ts) and `lookOf` in
-[ringshot.ts](../../src/ringshot.ts) using the keys below. Skin comes from the first
+`portraitParts` in [art.ts](../../src/art.ts) and `trunksOf` in
+[trunks.ts](../../src/trunks.ts) using the keys below. Skin comes from the first
 weighted `SKIN` draw for `portrait:<key>`. Unmasked gear comes from the first
 `gear:<key>` draw into `TRUNKS`. Condor uses the masked look's gold `mask` swatch.
 The compositor used the saved constants directly. It never estimated skin from the

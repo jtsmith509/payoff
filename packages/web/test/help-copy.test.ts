@@ -30,8 +30,8 @@ describe('the Talent help card', () => {
     expect(s[1]!.text).toBe('Ring work, talk and look are your office\'s estimates. Face and Heel are the booker\'s read of each side. The current side is in bold. A ? is a grade nobody has read yet.');
     expect(s[3]!.text).toBe('A wrestler\'s reputation for doing business as booked: Reliable, Mixed or Trouble.');
   });
-  it('names the wrestler whose Star Power the file shows', () => {
-    expect(fileHelp('The Weasel')[0]?.text).toBe('Star Power measures how much the crowd cares about The Weasel today.');
+  it('names the wrestler whose Drawing Power the file shows', () => {
+    expect(fileHelp('The Weasel')[0]?.text).toBe('Drawing Power shows how well The Weasel’s name sells tickets.');
   });
 });
 

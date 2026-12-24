@@ -41,10 +41,10 @@ export function planFlash(frame: FlashFrame, a: Fighter, b: Fighter, heads: Fini
   const headFiles = new Set<string>();
   const strips = new Set<string>();
   const layer = (l: Layer) => steps.push({ op: 'layer', layer: l });
-  const tinted = (l: Layer | undefined, colour: string) => {
+  const tinted = (l: Layer | undefined, colour: string, skin = false) => {
     if (!l) return;
     layer(l);
-    steps.push({ op: 'tint', layer: l, colour });
+    steps.push({ op: 'tint', layer: l, colour, ...(skin ? { skin: true as const } : {}) });
   };
   layer(o.thin && frame.thin ? frame.thin : frame.base);
   if (frame.kind === 'wide') {
@@ -56,7 +56,7 @@ export function planFlash(frame: FlashFrame, a: Fighter, b: Fighter, heads: Fini
       if (!f) return { ok: false, reason: `no ${s} ${d.fighter.build} in ${frame.id}` };
       const tone = who[f.tone ?? s];
       layer(f.ink);
-      tinted(f.skin, d.head.skin);
+      tinted(f.skin, d.head.skin, true);
       tinted(f.trunks, d.trunks);
       const ink = o.ink?.[d.fighter.head];
       let head = d.head;
@@ -69,7 +69,7 @@ export function planFlash(frame: FlashFrame, a: Fighter, b: Fighter, heads: Fini
       }
       steps.push({ op: 'head', head, place: f.head });
       if (f.over) layer(f.over);
-      tinted(f.overSkin, tone.head.skin);
+      tinted(f.overSkin, tone.head.skin, true);
       tinted(f.overTrunks, tone.trunks);
     }
     if (frame.ropes) layer(frame.ropes);
@@ -80,7 +80,7 @@ export function planFlash(frame: FlashFrame, a: Fighter, b: Fighter, heads: Fini
       const part = women ? (p?.w ?? p) : p;
       if (!part) continue;
       layer(part.ink);
-      tinted(part.skin, who[s].head.skin);
+      tinted(part.skin, who[s].head.skin, true);
       tinted(part.trunks, who[s].trunks);
     }
   }

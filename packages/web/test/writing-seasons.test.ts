@@ -3,6 +3,7 @@ import { DEFAULT_HOOKS, generateDraftPool, tick } from '@payoff/engine';
 import { loadPinnedConstants } from '@payoff/constants';
 import { chooseEdition, loopLead, majorNews, type RoadEdition } from '../src/courier';
 import { dealFiles } from '../src/biography';
+import { CARD_AT } from '../src/office-cards';
 import { STORIES, type RoadStory } from '../src/road-stories';
 import { NEW_GAME, PROMOTION, runIdentity } from '../src/scenarios';
 import { nameIn, weekReport, type NightLine, type WeekReport } from '../src/report';
@@ -31,7 +32,7 @@ function verify(column: RoadStory, n: NightLine, week: WeekReport, prior?: WeekR
 
 it('checks sixty opening pools and sixty seasons of actual nights, including archived copies', () => {
   const constants = loadPinnedConstants();
-  let lives = 0, people = 0, signed = 0, signedLives = 0, papers = 0, columns = 0, weeks = 0, flipped = false;
+  let cards = 0, people = 0, papers = 0, columns = 0, weeks = 0, flipped = false;
   const gaps: number[] = [], openings: string[][] = [];
   for (let seed = 1; seed <= 60; seed++) {
     let { world } = PROMOTION.start(seed, constants, undefined, {
@@ -44,19 +45,20 @@ it('checks sixty opening pools and sixty seasons of actual nights, including arc
     const { choices } = dealFiles(ids.map(id => {
       const w = world.wrestlers[id]!, specialist = pool.specialists?.find(x => x.id === id);
       return { seed, character: world.characters[id]!, billedName: nameIn(world, id), alignment: w.alignment, careerMatches: w.careerMatches,
+        talk: w.grades.storytelling.value, look: w.grades.persona.value,
         ...(specialist ? { role: { kind: 'specialist' as const, skill: specialist.skill } } : {}) };
     }));
     const used = new Set<number>();
     for (const id of ids) {
       const row = choices[id]!;
       people++;
-      if (roster.has(id)) signed++;
       if (row.length === 3) {
         expect(used.has(row[2]!)).toBe(false);
         used.add(row[2]!);
-        lives++;
-        if (roster.has(id)) signedLives++;
-      }
+        // Everybody has a card of the office's (I496) except the written cast, who keep their biographies.
+        expect(row[2]).toBeGreaterThanOrEqual(CARD_AT);
+        cards++;
+      } else expect(row).toHaveLength(2);
     }
     const history: RoadEdition[] = [], last = new Map<string, number>();
     let previous: WeekReport | undefined;
@@ -95,5 +97,5 @@ it('checks sixty opening pools and sixty seasons of actual nights, including arc
   expect(common.reduce((a, b) => a + b, 0) / common.length).toBeLessThanOrEqual(4);
   expect(flipped).toBe(true);
   expect(gaps).toHaveLength(0);
-  console.log({ lives, people, signedLives, signed, columns, papers, weeks, returns: gaps.length });
+  console.log({ cards, people, columns, papers, weeks, returns: gaps.length });
 }, 180_000);

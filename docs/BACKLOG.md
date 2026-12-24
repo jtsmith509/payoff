@@ -26,7 +26,7 @@ What comes next on the 1952 game: jobs already queued, fixes from playtests, and
 
 **Status:** open — checked 2026-12-15: the Vacant Belt's price lesson is built (the price ladder beside the choice: "$1.75 needs a sellout · $2.00 needs 3,500 paid"); the others are not, and `credibleNewcomer` still picks before checking for a free opponent · I245
 
-**Built for Version 334 and joined to the next release:** [the booker and the paper remember](queue/Q88-booker-remembers.md) (Q88). **Queued:** [Three small leftovers](queue/Q94-three-leftovers.md) (Q94).
+**Shipped in Version 334 (I467):** [the booker and the paper remember](queue/Q88-booker-remembers.md) (Q88). **Queued:** [Three small leftovers](queue/Q94-three-leftovers.md) (Q94).
 
 The review's findings are fixed in I245. These are its suggestions that change how styled runs play, or that are new features, so each needs its own decision:
 
@@ -56,7 +56,7 @@ A playtest of Wrestling on Channel 6 (0.45.0): put the answers beside the decisi
 
 **Status:** partly built — the settled rules are built for new sandbox runs (D187, D188, I260, I261); the booker's and the Courier's lines, the authored scenarios and the other items remain · D185, `docs/SETTLED-PLAN.md`
 
-**Built for Version 334 and joined to the next release:** [the booker and the paper remember](queue/Q88-booker-remembers.md) (Q88). **Queued:** [A career's last edition](queue/Q91-last-edition.md) (Q91).
+**Shipped in Version 334 (I467):** [the booker and the paper remember](queue/Q88-booker-remembers.md) (Q88). **Queued:** [A career's last edition](queue/Q91-last-edition.md) (Q91).
 
 - **Stan remembers what a payoff settled.** A longer record of settled pairs than the town rules' (a blowoff clears those): a recent settlement costs a pair when Stan starts a feud or picks a challenger; a title claim, a disputed result or another identifiable development lifts it, and becomes the Courier's headline when the pair returns. The test case: one pair holding all five reigns of a year, and a pair blown off twice still billed "finally catches". Measure first, as D182 did: how often a settled pair returns, and how soon. *Built for new sandbox runs (D187, D188, I260, I261, docs/SETTLED-PLAN.md): the crowd and the booker both remember; returns within 26 weeks 73% → 14%. Still to do: the booker's line when he passes over or brings back a settled pair, and the Courier's headline naming what reopened it (step 3); and the authored scenarios, each once its goals are measured with the rules (Road's December blowoff and Channel 6's renewal lean on the best pair: AI wins 13 → 5 and 11 → 1).*
 - **Stan spreads the payoffs.** On a big show, which feud the night sells, which finishes underneath, which waits for another town or month (roster, crowd and calendar pressure); a second or third payoff still makes the card when it earns it. Today a feud due ends on the next big show (`runningPrograms`).
@@ -120,7 +120,7 @@ The playtest (three campaigns at 360–430 px, Chromium and WebKit with touch) f
 
 **Status:** quick fixes shipped (I346); three bugs fixed (I347); the headliner is the owner's (I348); the rest waits for design with the owner, one question at a time. From the owner's review of two campaigns on Normal (Road to December 2/3, The First Champion 3/3; six big shows, every one with a match show), desktop, laptop and simulated phones. Overall 8.5; the match show is "the right direction"; the First Champion's crowning, from the booking to the photograph on the office wall, is the benchmark for every big moment.
 
-**Built for Version 333 and joined to the next release:** [the show's controls](queue/Q87-show-controls.md) (Q87).
+**Shipped in Version 333 (I466):** [the show's controls](queue/Q87-show-controls.md) (Q87).
 
 **Shipped (I346):** the picture up to 720px on the arena's dark; Next bout ends a bout on its closing picture; the result line holds 2.5 s; the show's buttons 44px; a landscape phone puts the picture beside the words; the stipulations wrap on a phone instead of clipping.
 
@@ -177,7 +177,7 @@ An outside audit played all six storylines and proposed Promotion Mode: an eight
 
 **Status:** Millbrook Armory approved as the visual reference under 101. The owner wants more pictures, local writing and memorabilia for each stop. Version 312 (I445) adds a [painted street for each stop](../design/five-streets/README.md) above the hall on the booking sheet. The practical details stay on the first phone screen. See 41, 44, 53, 99 and 100.
 
-**Built for Version 353 and joined to the next release:** the first keepsake, a ticket stub from a Millbrook show the player ran ([Q113](queue/Q113-a-stub-from-millbrook.md), D239). The other six drawings are in [Q75’s study](../design/town-keepsakes/README.md).
+**Shipped in Version 353 (I486):** the first keepsake, a ticket stub from a Millbrook show the player ran ([Q113](queue/Q113-a-stub-from-millbrook.md), D239). The other six drawings are in [Q75’s study](../design/town-keepsakes/README.md).
 
 **Open:** Give each stop its own interior, local voices and memorabilia. Try an illustrated route and a scrapbook of tickets, bills, clippings and gate tallies drawn from shows the promotion actually ran. Start with Millbrook Armory under 101.
 
@@ -248,40 +248,9 @@ The owner's playtest: "it is clear that we need a lot of help writing. Our stori
 - The booker may disagree or be wrong, but the reasons show an understanding of the week.
 - The other storylines' opening screens (Road to December, Channel 6, The First Champion, The Vacant Belt, The Television Bids) in the approved voices, and the accountant's voice for the gate.
 
-**Bios** (the owner, 2026-12-24): "I also want to break the formulaic nature of the wrestler bios." Of the 60 complete lives, 52 have exactly five sentences, 50 give a job, 44 a way into wrestling and 54 a ring style to match. The [approved voice](writing/VOICES.md) for the files drops that pattern. Vary the length and the form too, and use facts from the wrestler's own file. [The new brief](writing/FILES-BRIEF.md) went to the owner for Gemini on 2026-12-24. [A hundred cards](writing/CARDS.md) came back the same day, from that brief and [a second](writing/CARDS-BRIEF-2.md), and were cut to about 26 words each. Every one of the 28 opening wrestlers gets a card that's true of them. **Built for Version 363 and joined to the next release:** I496, check 1660. Everyone in a new career has a card except the written cast, and so did all 167 hires over twelve careers of three years.
+**Bios** (the owner, 2026-12-24): "I also want to break the formulaic nature of the wrestler bios." Of the 60 complete lives, 52 have exactly five sentences, 50 give a job, 44 a way into wrestling and 54 a ring style to match. The [approved voice](writing/VOICES.md) for the files drops that pattern. Vary the length and the form too, and use facts from the wrestler's own file. [The new brief](writing/FILES-BRIEF.md) went to the owner for Gemini on 2026-12-24. [A hundred cards](writing/CARDS.md) came back the same day, from that brief and [a second](writing/CARDS-BRIEF-2.md), and were cut to about 26 words each. Every one of the 28 opening wrestlers gets a card that's true of them. **Shipped in Version 363** (I496, check 1660). Everyone in a new career has a card except the written cast, and so did all 167 hires over twelve careers of three years.
 
 **From the forum scan** (2026-12-24): players name the same voice everywhere and lines that repeat as signs of a machine. Ringside still repeats. In the reading test one cheer came back 636 times. Give the crowd’s lines the same rest the booker’s have.
-
-### 130. A results page you can act on (raised 2026-12-23)
-
-**Status:** the reasons behind each result are built for Version 348 ([Q107](queue/Q107-why-it-went-that-way.md)) and joined to the next release. The page itself is built for Version 349 ([Q108](queue/Q108-the-paper-in-pictures.md)) and joined to the next release. They approved the second sketch: [page 3 of A week in pictures](../design/week-in-pictures/week-in-pictures.html) ([still](../design/week-in-pictures/paper.webp)). See [the design](superpowers/specs/2026-12-24-week-in-pictures-design.md).
-
-The owner, on the page after a week is run: "This page, especially its layout, and especially its art placement, need review. It also needs to be more practical, about what worked, what didn't, and why, so its actionable." On 2026-12-24, on the Courier after week 1: "Same thing with this page. No graphics, no visuals, nothing to engage the player."
-
-**The second sketch** keeps the first one's order and shows it: the finish as the front-page photograph, what worked and what didn't with a face or a hall and one button each, every match as a photo result with the loser in shadow, the halls coloured in as far as they filled, and the wrestlers whose Star Power moved.
-
-- [Q20's study](WHAT-WORKED-REPORT.md) ranks the causes on 15,600 nights. Over 12 weeks, today's page never named the biggest thing the player could have changed. The causes worth a line, in order: feud heat (moved 85% of houses and 31% of ratings), the ticket price (63% of houses), the weaker partner (27% of ratings), sides and roles (22% of houses, 13% of ratings), and a pairing that needs a rest (16% of ratings). Chance alone moved 31% of ratings by more than a quarter star, so one bad night shouldn't be blamed on the booking. The report has a line written for each of the 12 weeks.
-- [Q15](queue/Q15-last-time-here.md) adds what each town saw last time, inside the rows the page has now.
-- See 24 and 117 (Reviews 19, 24, 29 and 30) for earlier requests along the same lines, and 124 for the art.
-
-**The first sketch** (`design/results-page/`, the owner's own week 14; the changes since last time and some stars are stand-ins):
-
-1. The Courier's story with the main event's finish beside it, and the week's money once. Today the page gives the money three or four times and puts its largest picture, the couple watching television, halfway down.
-2. *What worked* and *What didn't*, at most three each. Each has the fact, the reason and one button that goes to the place to act on it. Today the clearest lesson ("Another sellout at $1.25, up from $1.00") is a small grey line where the paper ends.
-3. Night by night: seats filled as a bar, the change since last time, the main event's stars and what the night made.
-4. The card in one line a match, and Channel 6 in its own box with a small picture.
-
-The second sketch replaced this one.
-
-### 134. Rename Star Power (raised 2026-12-23)
-
-**Status:** the owner chose Drawing Power on 2026-12-24 (D239). **Built for Version 351 and joined to the next release** ([Q111's report](queue/reports/Q111.md)). The tier called Star keeps its name.
-
-The owner: "I'm also afraid 'Star Power' of a wrestler is too similar to 'star rating' of a match. Should we change 'Star Power' to 'Draw Power'?" **Recommended:** Drawing Power. "Draw" already means a match nobody wins, on about 135 lines.
-
-**Size** (main at `0d721baf`): about 65 lines the player reads, in 16 files. The short label SP would be DP. About 150 lines in tests change with them. The code can keep its own name for it. The new name is three letters longer, so table headings and phone rows need a look. One Build job.
-
-**Also to decide:** the tier called "Star" on the roster, in promos and in the records.
 
 ### 135. Pick a reason, on other screens (raised 2026-12-23)
 
@@ -402,7 +371,7 @@ The belt had about 8 reigns in two years, close to a new champion every three mo
 
 ### 143. Music (raised 2026-12-23)
 
-**Status:** the owner wants "enough music so it's not noticeably repetitive" (2026-12-24, D240). [The brief](MUSIC-BRIEF.md) now plans twelve tunes by one small band, about 40 minutes before a repeat. **The player and nine tunes are built for Version 354 and joined to the next release** ([Q114's report](queue/reports/Q114.md)): about 30 minutes before a repeat, on for a new player and easy to turn off (D244). The owner confirmed the tunes can be used. Music for show night is item 170.
+**Status:** the owner wants "enough music so it's not noticeably repetitive" (2026-12-24, D240). [The brief](MUSIC-BRIEF.md) now plans twelve tunes by one small band, about 40 minutes before a repeat. **The player and nine tunes shipped in Version 354** (I487, [Q114's report](queue/reports/Q114.md)): about 30 minutes before a repeat, on for a new player and easy to turn off (D244). The owner confirmed the tunes can be used. Music for show night is item 170.
 
 **What the owner asked for:** "high quality but synthetic era appropriate music. I'm thinking just instrumentals, maybe slow jazz or big band, something that repeats simply so we're not having to make massive amounts of music."
 
@@ -496,44 +465,6 @@ Nobody needed the locked storylines, the list of openings or another reminder th
 
 **From 122** (2026-12-24): a line each for ring name, side, tier and what the wrestler is good for; ambition and ties to others on the roster; and the same view kept in reach from the Roster.
 
-### 157. A payoff booked after the visitor has gone (raised 2026-12-24, from the Version 327 playtest)
-
-**Status:** built in Version 332 ([Q86](queue/Q86-payoff-in-reach.md)), on `release-next`, waiting to ship.
-
-In [Road to December](queue/reports/play-327.md) (territory 333, Jobber) the booker told the player to hold a feud's payoff until December 20, week 51. The opponent was a visiting star whose tour ended in week 49, with three dates left. The plan read "on track" until week 45. The booker should count the visitor's last date and the dates left before naming a payoff, and the plan should say so as soon as the two no longer fit.
-
-### 158. Book the bout face to face (raised 2026-12-24)
-
-**Status:** built in Version 346 (I479, Q105), on `release-next`, waiting to ship. The sketch is [page 1 of A week in pictures](../design/week-in-pictures/week-in-pictures.html). See [the design](superpowers/specs/2026-12-24-week-in-pictures-design.md).
-
-The owner, on the screen that sets a bout's winner, stipulation and finish: "This page needs a UI/UX enhancement like the other booking pages. It's still a text screen/spreadsheet/table." The wall of faces (132) and Matchups (155) show the way: two large portraits, the key facts between them and one choice at a time. The screenshot is week 1, the main event of a new Promotion Mode career, with The Phantom Terror against Bob Tully.
-
-- The wrestlers are introduced in two lines of text under two small portraits. One name sits below its picture and the other above, and the right third of the header is empty.
-- The finish is a table of heat, Star Power and the crowd's reaction, one tall row each.
-- The booker's two ideas, the way the match is sold and the first choice all say who might win, one after another.
-- Keep every figure the screen shows today, the keyboard order, Easy's narrower ranges and what Champion hides.
-
-**The sketch:** tap the face of the wrestler who wins, then one of four drawn endings of this very match. Each ending carries its heat, Star Power, the crowd's reaction and what it does to the story. The kind of match, the length and the booker's two ideas follow, and *Lock & next* stays beside the result.
-
-### 159. A finished card worth looking at (raised 2026-12-24)
-
-**Status:** built for Version 347 ([Q106](queue/Q106-the-finished-card.md)) and joined to the next release, waiting to ship. Home shows the main event drawn in the ring, what's at stake, the rest of the matches as photo pairs, each stop on the trip and the microphone spots. The sketch is [page 2 of A week in pictures](../design/week-in-pictures/week-in-pictures.html) ([still](../design/week-in-pictures/finished-card.webp)). See [the design](superpowers/specs/2026-12-24-week-in-pictures-design.md).
-
-The owner, on Home with the whole card set and not yet run: "This page also needs a UI/UX upgrade. We just selected a whole card, and we just show two photos and a bit of info. We need to get people excited about the card, about the circuit, about the matchups, about the impact the matches will have on the feuds and the wrestlers, etc."
-
-- Today the page shows one road painting with the main event's two faces, the ticket price, the top star and the date of the next big show. The other five matches, the towns ahead and what each match could change aren't there.
-- **The sketch:** the main event drawn in the ring, with what's riding on it: whose Star Power moves, how hot the feud gets and what happens to the story. Then the other five matches as photo pairs, the four towns with what each one likes and whether this card gives it to them, the microphone spots, and the weeks left to the next big show.
-- Keep *Approve & Run* as the page's one main button, and keep *Change the card*, *Undo*, the booker's report and the week's notices. Every figure comes from forecasts the game already makes. A town shows an expected crowd only after its first show, and Champion hides the figures and the tastes.
-
-### 160. The dropped feud and the silent call (raised 2026-12-24, from the Version 306 playtest)
-
-**Status:** built in Version 345 ([Q104](queue/Q104-the-dropped-feud.md)), on `release-next`, waiting to ship.
-
-From [the first playtest of the new broadcast](queue/reports/play-306.md), where the offers earned their place: the last sales pitch was the difference between a September gate of $10,000 and one of $9,425, against a goal of $9,500.
-
-1. The office dropped its own feud in week 49 while the player's pinned December ending read "on track". Pinning an ending should take the feud over, as *Make it the headliner* does, and the card should warn before approval.
-2. After a live call, nothing says what reached the people at home. One sentence belongs beside the audience figure.
-
 ### 161. A payoff at every December Classic (raised 2026-12-24, from Q100)
 
 **Status:** the owner said yes on 2026-12-24 (D241). Queued as [Q117](queue/Q117-a-payoff-in-december.md) (Version 356).
@@ -545,12 +476,6 @@ In Road to December, 26 of 100 territories still reach the Lamplight Classic wit
 **The catch:** the same two people headline November and December in 38 territories, up from 21.
 
 **Decided:** build both, for Road to December only. The final night of a story called Road to December should have a payoff on it.
-
-### 162. Repair the phone (raised 2026-12-24, by the owner)
-
-**Status:** approved by the owner on 2026-12-24. **Built for Version 350 and joined to the next release** ([Q110's report](queue/reports/Q110.md)). The findings are in [the phone review](PHONE-REVIEW.md).
-
-"Let's do an audit of the iPhone mobile layout. The buttons and text are still a little confusing, and haven't adapted perfectly." This is the first of three releases: the Card tab's overlapping boxes, the bell over HOME, the More sheet's cut row, the boxes that make Safari zoom, and buttons too small for a thumb.
 
 ### 163. One look, one name on the phone (raised 2026-12-24, from the phone review)
 
@@ -634,30 +559,6 @@ The owner bought credits "to make more songs or sound effects. Ring announcing, 
 - *Loaded when needed,* like the tunes, so the page doesn't grow.
 
 **Ties:** 89 (sound), 93 (the big nights), 143 (office music), 165 (an honest line in Credits, which has to cover the voice too).
-
-### 171. Heat as a number in the list of matches (raised 2026-12-24)
-
-**Built for Version 359 and joined to the next release:** I492.
-
-The owner, on the list of matches: "this screen needs to show the numerical delta on Heat so the user can know if its worth exploring without clicking on it." Each match and each face shows the week's change beside the heat letter, and it's the same figure the match sheet gives once you book it.
-
-### 172. Faces that don't blend with their bodies (raised 2026-12-24)
-
-**Status:** **Built for Version 360 and joined to the next release:** I493.
-
-The owner, on a picture from the show: "Some of the faces still are not blending well." The heads are paler and more finely shaded than the bodies they sit on. In the owner's picture Harv Kruger has a light face on a dark body, and the Jackal's face is lighter than his neck.
-
-### 173. The results page opens on pictures, and the headline comes third (raised 2026-12-24)
-
-**Built for Version 361 and joined to the next release:** I494, checks 1640 and 1641. The headline runs across the top, one large picture sits under it, and the story, the three figures and your call stand beside the picture. A broadcast's result comes right under that.
-
-The owner: "This layout is not very useful. Three images stacked on top of each other, various sizes, the headline is in the middle of the page, etc." After a show the page stacks the full hall, the referee's decision and then the paper with two more faces. Put the headline first with one main picture, and what the week means straight after it. [The paper in pictures](queue/Q108-the-paper-in-pictures.md) (Version 349) already rebuilt the paper itself.
-
-### 174. "Met last week" stays up when you tap another match (raised 2026-12-24)
-
-**Built for Version 362 and joined to the next release:** I495, check 1650. While a list is open, the match on show says its own notes and the pinned advice stays away.
-
-The owner, on the Matchups list in week 5: "The "met last week" banner does not update properly." The advice above the list is about the pair already in the slot. Tapping another match changes only the face-off, so the advice goes on about the old pair, and because it's pinned to the top it covers the names. While a list is open, the match you've tapped already carries its own notes.
 
 ### 175. How Payoff was made (raised 2026-12-24)
 
@@ -3054,6 +2955,27 @@ The owner asked how much the two wrestlers' styles and numbers affect their heat
 - **Ring styles** matter very little. Only three pairs fit (Brawler and Technical, Technical and Aerial, Power and Aerial), each worth about 5% of the match, and only in bouts of 14 minutes or more. Every other pairing, including the same style twice, gets nothing.
 - **Heat** starts from the pair's mean Storytelling and Persona plus a random draw, then builds each week from that week's stars, a framed promo, the booker's Long-Term Planning, a story angle and the finish. Styles, Physicality, size and weight play no part in it.
 
+### 130. A results page you can act on (raised 2026-12-23)
+
+**Shipped:** in Version 348 (I481, [Q107](queue/Q107-why-it-went-that-way.md)), the reasons behind each result, and Version 349 (I482, [Q108](queue/Q108-the-paper-in-pictures.md)), the page itself. Version 361 (I494) then put the headline first, over one picture (173). The owner approved the second sketch: [page 3 of A week in pictures](../design/week-in-pictures/week-in-pictures.html) ([still](../design/week-in-pictures/paper.webp)). See [the design](superpowers/specs/2026-12-24-week-in-pictures-design.md).
+
+The owner, on the page after a week is run: "This page, especially its layout, and especially its art placement, need review. It also needs to be more practical, about what worked, what didn't, and why, so its actionable." On 2026-12-24, on the Courier after week 1: "Same thing with this page. No graphics, no visuals, nothing to engage the player."
+
+**The second sketch** keeps the first one's order and shows it: the finish as the front-page photograph, what worked and what didn't with a face or a hall and one button each, every match as a photo result with the loser in shadow, the halls coloured in as far as they filled, and the wrestlers whose Star Power moved.
+
+- [Q20's study](WHAT-WORKED-REPORT.md) ranks the causes on 15,600 nights. Over 12 weeks, today's page never named the biggest thing the player could have changed. The causes worth a line, in order: feud heat (moved 85% of houses and 31% of ratings), the ticket price (63% of houses), the weaker partner (27% of ratings), sides and roles (22% of houses, 13% of ratings), and a pairing that needs a rest (16% of ratings). Chance alone moved 31% of ratings by more than a quarter star, so one bad night shouldn't be blamed on the booking. The report has a line written for each of the 12 weeks.
+- [Q15](queue/Q15-last-time-here.md) adds what each town saw last time, inside the rows the page has now.
+- See 24 and 117 (Reviews 19, 24, 29 and 30) for earlier requests along the same lines, and 124 for the art.
+
+**The first sketch** (`design/results-page/`, the owner's own week 14; the changes since last time and some stars are stand-ins):
+
+1. The Courier's story with the main event's finish beside it, and the week's money once. Today the page gives the money three or four times and puts its largest picture, the couple watching television, halfway down.
+2. *What worked* and *What didn't*, at most three each. Each has the fact, the reason and one button that goes to the place to act on it. Today the clearest lesson ("Another sellout at $1.25, up from $1.00") is a small grey line where the paper ends.
+3. Night by night: seats filled as a bar, the change since last time, the main event's stars and what the night made.
+4. The card in one line a match, and Channel 6 in its own box with a small picture.
+
+The second sketch replaced this one.
+
 ### 132. Pick wrestlers from a wall of faces (raised 2026-12-23)
 
 **Shipped:** in [Q21](queue/Q21-face-wall.md) (Version 292, I425). The owner approved the sketch on 2026-12-23. Version 318 (I451) adds the pair's heat, which the owner missed on the wall.
@@ -3111,6 +3033,16 @@ Only the offers that fit the week come up. Each shows a range before the broadca
 **From the period,** as far as web searches can check it: promoters used free television to advertise paid cards, local title matches and [visiting world champions](https://en.wikipedia.org/wiki/National_Wrestling_Alliance_on_television). [Chicago's promoter](https://en.wikipedia.org/wiki/Fred_Kohler_Enterprises) made stars on a national show and hired them out to other territories. In Southern California some of the best main events were [kept off the air](https://legacyofwrestling.com/BeatChamp.html) to protect the gate. Buying television time to starve a rival is one for 58's rival promotions, if they come.
 
 **Next:** the owner's approval, then the plan. Two things changed from the sketch. Big Saturdays sell out 82% of the time, so Saturday is sold a week ahead, while its price can still be raised. Ordinary careers have no visiting stars, so "Bring in the visitor" waits for them (6).
+
+### 134. Rename Star Power (raised 2026-12-23)
+
+**Shipped:** in Version 351 (I484, [Q111's report](queue/reports/Q111.md)). The owner chose Drawing Power on 2026-12-24 (D239). The tier called Star keeps its name.
+
+The owner: "I'm also afraid 'Star Power' of a wrestler is too similar to 'star rating' of a match. Should we change 'Star Power' to 'Draw Power'?" **Recommended:** Drawing Power. "Draw" already means a match nobody wins, on about 135 lines.
+
+**Size** (main at `0d721baf`): about 65 lines the player reads, in 16 files. The short label SP would be DP. About 150 lines in tests change with them. The code can keep its own name for it. The new name is three letters longer, so table headings and phone rows need a look. One Build job.
+
+**Also to decide:** the tier called "Star" on the roster, in promos and in the records.
 
 ### 136. Jobber, Veteran, Champion (raised 2026-12-23)
 
@@ -3253,3 +3185,71 @@ From [the first hour, by three newcomers](queue/reports/Q81.md) and [the Version
 - **Back in week 51** of a story that ends in week 38.
 
 **Kept for other items:** why a main event with a best guess of 4★ came in below the low end of 3★, and how many seats the promotion money bought (130); five of seven broadcasts between the same two (133, where the new offers should help).
+
+### 157. A payoff booked after the visitor has gone (raised 2026-12-24, from the Version 327 playtest)
+
+**Shipped:** in Version 332 (I465, [Q86](queue/Q86-payoff-in-reach.md)).
+
+In [Road to December](queue/reports/play-327.md) (territory 333, Jobber) the booker told the player to hold a feud's payoff until December 20, week 51. The opponent was a visiting star whose tour ended in week 49, with three dates left. The plan read "on track" until week 45. The booker should count the visitor's last date and the dates left before naming a payoff, and the plan should say so as soon as the two no longer fit.
+
+### 158. Book the bout face to face (raised 2026-12-24)
+
+**Shipped:** in Version 346 (I479, [Q105](queue/Q105-book-the-bout.md)). The sketch is [page 1 of A week in pictures](../design/week-in-pictures/week-in-pictures.html). See [the design](superpowers/specs/2026-12-24-week-in-pictures-design.md).
+
+The owner, on the screen that sets a bout's winner, stipulation and finish: "This page needs a UI/UX enhancement like the other booking pages. It's still a text screen/spreadsheet/table." The wall of faces (132) and Matchups (155) show the way: two large portraits, the key facts between them and one choice at a time. The screenshot is week 1, the main event of a new Promotion Mode career, with The Phantom Terror against Bob Tully.
+
+- The wrestlers are introduced in two lines of text under two small portraits. One name sits below its picture and the other above, and the right third of the header is empty.
+- The finish is a table of heat, Star Power and the crowd's reaction, one tall row each.
+- The booker's two ideas, the way the match is sold and the first choice all say who might win, one after another.
+- Keep every figure the screen shows today, the keyboard order, Easy's narrower ranges and what Champion hides.
+
+**The sketch:** tap the face of the wrestler who wins, then one of four drawn endings of this very match. Each ending carries its heat, Star Power, the crowd's reaction and what it does to the story. The kind of match, the length and the booker's two ideas follow, and *Lock & next* stays beside the result.
+
+### 159. A finished card worth looking at (raised 2026-12-24)
+
+**Shipped:** in Version 347 (I480, [Q106](queue/Q106-the-finished-card.md)). Home shows the main event drawn in the ring, what's at stake, the rest of the matches as photo pairs, each stop on the trip and the microphone spots. The sketch is [page 2 of A week in pictures](../design/week-in-pictures/week-in-pictures.html) ([still](../design/week-in-pictures/finished-card.webp)). See [the design](superpowers/specs/2026-12-24-week-in-pictures-design.md).
+
+The owner, on Home with the whole card set and not yet run: "This page also needs a UI/UX upgrade. We just selected a whole card, and we just show two photos and a bit of info. We need to get people excited about the card, about the circuit, about the matchups, about the impact the matches will have on the feuds and the wrestlers, etc."
+
+- Today the page shows one road painting with the main event's two faces, the ticket price, the top star and the date of the next big show. The other five matches, the towns ahead and what each match could change aren't there.
+- **The sketch:** the main event drawn in the ring, with what's riding on it: whose Star Power moves, how hot the feud gets and what happens to the story. Then the other five matches as photo pairs, the four towns with what each one likes and whether this card gives it to them, the microphone spots, and the weeks left to the next big show.
+- Keep *Approve & Run* as the page's one main button, and keep *Change the card*, *Undo*, the booker's report and the week's notices. Every figure comes from forecasts the game already makes. A town shows an expected crowd only after its first show, and Champion hides the figures and the tastes.
+
+### 160. The dropped feud and the silent call (raised 2026-12-24, from the Version 306 playtest)
+
+**Shipped:** in Version 345 (I478, [Q104](queue/Q104-the-dropped-feud.md)).
+
+From [the first playtest of the new broadcast](queue/reports/play-306.md), where the offers earned their place: the last sales pitch was the difference between a September gate of $10,000 and one of $9,425, against a goal of $9,500.
+
+1. The office dropped its own feud in week 49 while the player's pinned December ending read "on track". Pinning an ending should take the feud over, as *Make it the headliner* does, and the card should warn before approval.
+2. After a live call, nothing says what reached the people at home. One sentence belongs beside the audience figure.
+
+### 162. Repair the phone (raised 2026-12-24, by the owner)
+
+**Shipped:** in Version 350 (I483, [Q110's report](queue/reports/Q110.md)). The findings are in [the phone review](PHONE-REVIEW.md). The next two releases are 163 and 164.
+
+"Let's do an audit of the iPhone mobile layout. The buttons and text are still a little confusing, and haven't adapted perfectly." This is the first of three releases: the Card tab's overlapping boxes, the bell over HOME, the More sheet's cut row, the boxes that make Safari zoom, and buttons too small for a thumb.
+
+### 171. Heat as a number in the list of matches (raised 2026-12-24)
+
+**Shipped:** in Version 359 (I492).
+
+The owner, on the list of matches: "this screen needs to show the numerical delta on Heat so the user can know if its worth exploring without clicking on it." Each match and each face shows the week's change beside the heat letter, and it's the same figure the match sheet gives once you book it.
+
+### 172. Faces that don't blend with their bodies (raised 2026-12-24)
+
+**Shipped:** in Version 360 (I493).
+
+The owner, on a picture from the show: "Some of the faces still are not blending well." The heads are paler and more finely shaded than the bodies they sit on. In the owner's picture Harv Kruger has a light face on a dark body, and the Jackal's face is lighter than his neck.
+
+### 173. The results page opens on pictures, and the headline comes third (raised 2026-12-24)
+
+**Shipped:** in Version 361 (I494, checks 1640 and 1641). The headline runs across the top, one large picture sits under it, and the story, the three figures and your call stand beside the picture. A broadcast's result comes right under that.
+
+The owner: "This layout is not very useful. Three images stacked on top of each other, various sizes, the headline is in the middle of the page, etc." After a show the page stacks the full hall, the referee's decision and then the paper with two more faces. Put the headline first with one main picture, and what the week means straight after it. [The paper in pictures](queue/Q108-the-paper-in-pictures.md) (Version 349) already rebuilt the paper itself.
+
+### 174. "Met last week" stays up when you tap another match (raised 2026-12-24)
+
+**Shipped:** in Version 362 (I495, check 1650). While a list is open, the match on show says its own notes and the pinned advice stays away.
+
+The owner, on the Matchups list in week 5: "The "met last week" banner does not update properly." The advice above the list is about the pair already in the slot. Tapping another match changes only the face-off, so the advice goes on about the old pair, and because it's pinned to the top it covers the names. While a list is open, the match you've tapped already carries its own notes.

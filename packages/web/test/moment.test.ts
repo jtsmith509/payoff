@@ -11,9 +11,8 @@ import { loadPinnedConstants } from '@payoff/constants';
 import { DEFAULT_HOOKS, tick, type World } from '@payoff/engine';
 import { SANDBOX } from '../src/scenarios';
 import { weekReport, type MatchLine, type NightLine, type WeekReport } from '../src/report';
-import { finishKind, reactionTo, ringMoment, ringRevealKey, titleBout, winnerIdOf } from '../src/moment';
+import { finishKind, ringMoment, titleBout, winnerIdOf } from '../src/moment';
 import { packWeek, unpackWeek } from '../src/year';
-import { BELT_HIT, HIT, LENGTH, lookOf, ringShotSvg, type ShotKind } from '../src/ringshot';
 import { arenaInsideSvg } from '../src/art';
 
 const C = loadPinnedConstants();
@@ -28,28 +27,15 @@ describe('which nights raise a belt', () => {
     const m = ringMoment(week([loop, night([bout({ id: 'M1' }), bout()])], { champ: { kind: 'new', name: 'Ace', title: change.title }, titleChanges: [change] }))!;
     expect(m.kind).toBe('belt');
     expect(m.bout.id).toBe('M3');
-    expect([m.winner, m.loser, m.title!.from, m.title!.name]).toEqual(['a', 'b', 'b', 'Heavyweight Championship']);
-    expect([m.house, m.fill, m.reaction]).toEqual(['strong', 0.75, 'full']);
-    expect(m.key).toBe('9:Sat:M3');
+    expect([m.winner, m.loser, m.house]).toEqual(['a', 'b', 'strong']);
   });
-  it('a dirty win that changes the holder still gets the raise, with a mixed crowd', () => {
+  it('a dirty win that changes the holder still gets the raise', () => {
     const m = ringMoment(week([night([bout({ finish: 'dirty' })])], { titleChanges: [{ ...change, finish: 'dirty' }] }))!;
     expect(m.kind).toBe('belt');
-    expect(m.reaction).toBe('mixed');
   });
-  it('the vacant title won: a first champion, from nobody', () => {
+  it('the vacant title won: the winner raises it, over the one who lost', () => {
     const m = ringMoment(week([night([bout()], { attendance: 4000 })], { titleChanges: [{ ...change, from: null }] }))!;
-    expect(m.title!.from).toBeNull();
-    expect(m.loser).toBe('b');
-    expect(m.house).toBe('sellout');
-    expect(m.title!.first).toBe(true);
-  });
-  // The Promotion Mode audit: the Vacant Belt's April winner was "A first champion" beside a lineage of reigns.
-  it('a vacant title with a past is a new champion, not the first', () => {
-    const r = week([night([bout()], { attendance: 4000 })], { titleChanges: [{ ...change, from: null }] });
-    expect(ringMoment(r, [{ holder: 'x', won: 3, day: 'Sat', from: null }])!.title!.first).toBe(false);
-    expect(ringMoment(r, [{ holder: 'a', won: 9, day: 'Sat', from: null }])!.title!.first).toBe(true);
-    expect(ringMoment(r, [])!.title!.first).toBe(true);
+    expect([m.kind, m.winner, m.loser, m.house]).toEqual(['belt', 'a', 'b', 'sellout']);
   });
   it('a substitute who wins it is the one raised: by the IDs of the men who wrestled', () => {
     const m = ringMoment(week([night([bout({ a: 'Sub', ids: ['s', 'b'], winner: 'Sub' })])], { titleChanges: [{ ...change, to: 's' }] }))!;
@@ -106,16 +92,6 @@ describe('which nights raise a belt', () => {
       expect([m.winner, m.loser]).toEqual(w === 'a' ? ['a', 'b'] : ['b', 'a']);
     }
   });
-  it('the reveal key carries the outcome: a rebuild that settles the bout another way plays its own shot', () => {
-    const m = ringMoment(week([night([bout()])]))!;
-    expect(ringRevealKey(m)).toBe(ringRevealKey(ringMoment(week([night([bout()])]))!));
-    expect(ringRevealKey(m).startsWith(`ring:${m.key}:`)).toBe(true);
-    const other = ringMoment(week([night([bout({ winner: 'Brute', winnerId: 'b' })])]))!;
-    expect(other.key).toBe(m.key);
-    expect(ringRevealKey(other)).not.toBe(ringRevealKey(m));
-    const dirty = ringMoment(week([night([bout({ finish: 'dirty' })])]))!;
-    expect(ringRevealKey(dirty)).not.toBe(ringRevealKey(m));
-  });
 });
 
 describe('which finish the shot shows', () => {
@@ -137,15 +113,13 @@ describe('which finish the shot shows', () => {
     for (const b of [bout({ finish: 'dq' }), bout({ broken: true, fall: 'knee_drop' }), bout({ finish: 'no_contest', winner: null }), bout({ winner: null })]) {
       expect(finishKind(b)).toBe('called_off');
       const m = ringMoment(week([night([b])]))!;
-      expect([m.kind, m.winner, m.loser, m.fall]).toEqual(['called_off', null, null, undefined]);
+      expect([m.kind, m.winner, m.loser]).toEqual(['called_off', null, null]);
       expect(m.ids).toEqual(['a', 'b']);
-      expect(m.reaction).toBe('burst');
     }
   });
-  it('the main event of the big night, keyed by its bout; the move kept only as the deciding fall', () => {
+  it('the main event of the big night, by the move that decided it', () => {
     const m = ringMoment(week([loop, night([bout({ id: 'M1', fall: 'sleeper' }), bout({ fall: 'knee_drop', winner: 'Brute' })])]))!;
-    expect([m.kind, m.why, m.bout.id, m.winner, m.loser, m.fall, m.key]).toEqual(['knee', 'main', 'M3', 'b', 'a', 'knee_drop', '9:Sat:M3']);
-    expect(m.title).toBeUndefined();
+    expect([m.kind, m.bout.id, m.winner, m.loser]).toEqual(['knee', 'M3', 'b', 'a']);
   });
   it('a substitute is drawn as the man who wrestled, by the IDs the bout kept', () => {
     const m = ringMoment(week([night([bout({ a: 'Sub', ids: ['s', 'b'], winner: 'Sub' })])]))!;
@@ -155,14 +129,6 @@ describe('which finish the shot shows', () => {
     expect(ringMoment(week([night([bout({ b: 'Ace' })])]))).toBeNull();
     const { ids: _ids, ...noIds } = bout();
     expect(ringMoment(week([night([noIds])]))).toBeNull();
-  });
-  it('the house reacts to the finish: a payoff gets everything, a clean win a cheer, a dirty one or a DQ bursts', () => {
-    expect(reactionTo('decisive', bout({ blowoff: true }))).toBe('full');
-    expect(reactionTo('knee', bout())).toBe('cheer');
-    expect(reactionTo('decisive', bout({ finish: 'dirty' }))).toBe('burst');
-    expect(reactionTo('called_off', bout({ finish: 'dq' }))).toBe('burst');
-    expect(reactionTo('belt', bout({ finish: 'dirty' }))).toBe('mixed');
-    expect(reactionTo('belt', bout())).toBe('full');
   });
 });
 
@@ -200,97 +166,7 @@ describe('a year of results', () => {
   });
 });
 
-describe('the ring shot', () => {
-  const look = lookOf('w-ab12');
-  const shot = (o: Partial<Parameters<typeof ringShotSvg>[0]> = {}) => ringShotSvg({ key: '9:Sat:M3', kind: 'belt', winner: look, loser: lookOf('w-cd34'), house: 'strong', fill: 0.75, reaction: 'full', label: 'the moment', ...o });
-  it('draws the same night the same way, from the result alone', () => {
-    expect(shot()).toBe(shot());
-    expect(shot({ key: '10:Sat:M3' })).not.toBe(shot());
-  });
-  it('three poses, the last the still; the referee raises the hand at the impact, and a glint crosses the plate after', () => {
-    const s = shot();
-    expect(s.match(/class="rs-pose/g)).toHaveLength(3);
-    expect(s.match(/class="rs-pose rs-final"/g)).toHaveLength(1);
-    expect(s).toContain(`--hit:${BELT_HIT}s`);
-    expect(s).toMatch(/class="rs-glint"[^>]*opacity="0"/);
-    expect(s).toContain('aria-label="the moment"');
-    // the belt's plate gold in every pose
-    expect(s.split('class="rs-pose').slice(1).every((p) => p.includes('#d8b45a'))).toBe(true);
-  });
-  it('the wrestler as his portrait draws him: a mask, or his skin and hair', () => {
-    const masked = lookOf('w-ab12', { masked: true });
-    expect(masked.face).toBe(masked.hair);
-    expect(masked.face).not.toBe(look.face);
-    expect(masked.trunks).toBe(masked.face);
-    expect(shot({ winner: masked })).toContain(masked.face);
-  });
-  it('the house it drew: a thin one leaves empty rows and one small cluster reacting; a sellout stands and ripples', () => {
-    const count = (s: string, re: RegExp) => (s.match(re) ?? []).length;
-    const thin = shot({ house: 'light', fill: 0.3 }), full = shot({ house: 'sellout', fill: 1 }), good = shot();
-    expect(count(thin, /fill="#6a2d2e"/g)).toBeGreaterThan(count(good, /fill="#6a2d2e"/g));
-    expect(count(full, /fill="#6a2d2e"/g)).toBe(0);
-    expect(count(thin, /class="rs-sec"/g)).toBe(1);
-    expect(count(good, /class="rs-sec"/g)).toBe(3);
-    expect(count(full, /class="rs-sec"/g)).toBeGreaterThan(3);
-    expect(full).toContain('class="rs-sro"');
-    expect(good).not.toContain('class="rs-sro"');
-    expect(count(thin, /class="rs-arms"/g)).toBeLessThan(count(good, /class="rs-arms"/g));
-    expect(count(good, /class="rs-arms"/g)).toBeLessThan(count(full, /class="rs-arms"/g));
-  });
-  it('a dirty crowning splits the house between cheers and fists; a clean one shakes no fists', () => {
-    expect(shot({ reaction: 'mixed' })).toContain('class="rs-fist"');
-    expect(shot()).not.toContain('class="rs-fist"');
-  });
-  it('the house reacts to the finish: a payoff gets three sections of a good house, a cheer two; a payoff widens a thin house\'s cluster', () => {
-    const count = (s: string, re: RegExp) => (s.match(re) ?? []).length;
-    for (const key of ['9:Sat:M3', '10:Sat:M1', '22:Sat:C1']) {
-      const full = shot({ key, kind: 'decisive' }), cheer = shot({ key, kind: 'decisive', reaction: 'cheer' });
-      expect(count(full, /class="rs-sec"/g)).toBe(3);
-      expect(count(cheer, /class="rs-sec"/g)).toBe(2);
-      const thinFull = shot({ key, kind: 'decisive', house: 'light', fill: 0.3 }), thinCheer = shot({ key, kind: 'decisive', house: 'light', fill: 0.3, reaction: 'cheer' });
-      expect(count(thinFull, /class="rs-arms"/g)).toBeGreaterThanOrEqual(count(thinCheer, /class="rs-arms"/g));
-    }
-  });
-  it('a dirty win, a DQ or a broken finish gets short, uneven bursts: fewer people, each on his own beat, fists among them', () => {
-    const count = (s: string, re: RegExp) => (s.match(re) ?? []).length;
-    const burst = shot({ kind: 'called_off', reaction: 'burst', house: 'sellout', fill: 1 }), full = shot({ kind: 'decisive', house: 'sellout', fill: 1 });
-    expect(burst).toContain('class="rs-sec rs-burst"');
-    expect(full).not.toContain('rs-burst');
-    expect(count(burst, /class="rs-fist"/g)).toBeGreaterThan(0);
-    expect(count(burst, /class="rs-(arms|fist)"/g)).toBeLessThan(count(full, /class="rs-(arms|fist)"/g));
-    // more distinct beats than the ripple's sections: each burst on its own delay
-    const beats = (s: string) => new Set([...s.matchAll(/class="rs-sec[^"]*" style="--at:([\d.]+)s"/g)].map((m) => m[1])).size;
-    expect(beats(burst)).toBeGreaterThan(3);
-  });
-  it('every finish: three or four poses inside 1.2 s, the last the still, the impact before the end', () => {
-    const kinds: ShotKind[] = ['belt', 'knee', 'slam', 'tap', 'stoppage', 'decisive', 'called_off'];
-    for (const kind of kinds) {
-      const s = shot({ kind });
-      const n = (s.match(/class="rs-pose/g) ?? []).length;
-      expect(n, kind).toBeGreaterThanOrEqual(3);
-      expect(n, kind).toBeLessThanOrEqual(4);
-      expect(s).toContain(`--hit:${HIT[kind]}s`);
-      expect(s).toContain(`class="ring-shot rs-${kind}"`);
-      expect(HIT[kind]).toBeLessThan(LENGTH[kind]);
-      expect(LENGTH[kind]).toBeLessThanOrEqual(1.2);
-      expect(s).toMatch(new RegExp(`class="rs-pose rs-final" data-pose="${n - 1}" style="--a:${LENGTH[kind]}s"`));
-      // the glint is the belt's alone
-      expect(s.includes('rs-glint')).toBe(kind === 'belt');
-    }
-  });
-  it('the knee drop and the slam move the mat a pixel at the impact; nothing else does', () => {
-    expect(shot({ kind: 'knee' })).toContain('class="rs-jolt"');
-    expect(shot({ kind: 'slam' })).toContain('class="rs-jolt"');
-    for (const kind of ['belt', 'tap', 'decisive', 'called_off'] as const) expect(shot({ kind })).not.toContain('rs-jolt');
-  });
-  it('a called-off bout raises no one: no arm up in the last pose', () => {
-    const fin = (kind: ShotKind) => shot({ kind }).split('class="rs-pose rs-final"')[1]!;
-    // the referee's raising hand is drawn only in a won finish's last pose
-    expect(fin('decisive')).toContain(`fill="#e9bd94"`);
-    const loser = lookOf('w-cd34');
-    expect(fin('called_off')).toContain(loser.trunks);
-    expect(fin('called_off')).not.toMatch(/height="7"/);
-  });
+describe('the arena inside', () => {
   it('keeps the crowd in the same order around the empty fallback ring', () => {
     // I421 removes the two wrestlers. Both crowds, the belt and the lights stay in place.
     const s = arenaInsideSvg({ key: 'w43', attendance: 4000, capacity: 4000, label: 'x' });

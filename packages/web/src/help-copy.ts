@@ -10,7 +10,7 @@ export interface HelpSection { readonly title: string; readonly text: string }
 /** Star Power is part of the office record. The grades are scouting estimates. */
 export function fileHelp(name: string): HelpSection[] {
   return [
-    { title: 'Star Power', text: `Star Power measures how much the crowd cares about ${name} today.` },
+    { title: 'Drawing Power', text: `Drawing Power shows how well ${name}’s name sells tickets.` },
     { title: 'Potential', text: 'The booker estimates how good a wrestler can become. Progress measures how close they are to that peak, with 100 at the peak.' },
   ];
 }
@@ -74,7 +74,7 @@ export function airHelp(o: { station: string; counts: number; need: number; town
   return [
     { title: 'Win the audience', text: `${o.station} looks at your last ${COUNT[o.counts] ?? o.counts} broadcasts before it renews, and wants them to average ${o.need}. In the other weeks you can spend the time on something else.` },
     { title: 'Heat up a feud', text: 'Heat sells tickets wherever the two of them meet, and it carries over to next week.' },
-    { title: 'Make a star', text: 'Star Power stays with a wrestler and sells tickets in every town. It moves a little most weeks, and a lot when a broadcast catches fire.' },
+    { title: 'Make a star', text: 'A wrestler carries Drawing Power from town to town. It changes a little most weeks, and a lot when a broadcast catches fire.' },
     { title: 'Sell a show', text: 'More people want to come to that one night. A full hall can’t hold them, but you can charge more for the seats.' },
     ...(o.towns ? [{ title: 'Win over a town', text: 'Put on what a town loves and it warms to you, so more people come each time you’re there. It cools again if you leave it alone.' }] : []),
     { title: 'Giving a match away', text: 'A clean win on television settles things, so the feud cools and fewer people pay to see it again. A dirty win costs half as much. A draw or a disqualification costs nothing.' },

@@ -1,7 +1,7 @@
 import { h } from './dom';
 import { matchupList } from './matchup-warnings';
 import { heatWords } from './pair-heat';
-import { corner, moveFace, type Face } from './wrestler-wall';
+import { corner, heatMark, moveFace, type Face } from './wrestler-wall';
 
 export interface MatchOption {
   a: string; b: string; names: string; score: number; stars?: string; centre?: string;
@@ -68,7 +68,7 @@ export function matchWall(w: Wall): HTMLElement {
         h('strong', { class: 'ww-vs', 'aria-hidden': 'true' }, 'VS'),
         m.stars && h('strong', { class: 'mu-stars', title: m.centre }, m.stars),
         words && h('div', { class: 'mu-heat' }, 'Heat ', h('b', {}, words.line,
-          words.turn && h('span', { class: words.turn === '▲' ? 'good' : 'bad' }, ` ${words.turn}`))),
+          heatMark(words))),
         h('div', { class: 'mu-mins' }, `${m.minutes} minutes`),
         h('div', { class: 'mu-reason' }, w.reason(m)),
         m.warning && h('b', { class: 'mu-warning' }, m.warning),
@@ -79,7 +79,7 @@ export function matchWall(w: Wall): HTMLElement {
   const tab = (el: HTMLElement) => { for (const b of buttons) b.tabIndex = b === el ? 0 : -1; };
   const tile = (m: MatchOption) => {
     const a = people.get(m.a)!, b = people.get(m.b)!, tags = choices.tags(m), words = heat(m);
-    const label = [a.name, a.side, 'against ' + b.name, b.side, m.stars, words && 'Heat ' + words.line,
+    const label = [a.name, a.side, 'against ' + b.name, b.side, m.stars, words && 'Heat ' + words.line, words?.change?.said,
       ...tags, m.warning].filter(Boolean).join(', ');
     const el = h('button', { type: 'button', id: `match-${m.a}-${m.b}`, class: 'mu-tile', 'aria-label': label,
       'aria-pressed': String(selected === m), 'data-feud': String(m.prog), 'data-warning': m.warning,
@@ -98,7 +98,7 @@ export function matchWall(w: Wall): HTMLElement {
       h('span', { class: 'ww-head' }, w.head(m.a)), h('span', { class: 'ww-head' }, w.head(m.b)),
       h('i', { class: 'mu-tag' }, 'VS'), tags[0] && h('span', { class: 'mu-tag' }, m.plan ? 'Your plan' : tags[0]),
       m.warning && h('span', { class: 'ww-flag' }, '!')),
-    (m.stars || words?.tile) && h('span', { class: 'mu-numbers' }, h('span', { title: m.centre }, m.stars), words?.tile && h('span', {}, 'Heat ' + words.tile)),
+    (m.stars || words?.tile) && h('span', { class: 'mu-numbers' }, h('span', { title: m.centre }, m.stars), words?.tile && h('span', {}, 'Heat ' + words.tile, heatMark(words))),
     h('span', { class: 'mu-names' }, a.name, h('br'), h('em', {}, 'vs '), b.name));
     return el;
   };
@@ -143,5 +143,5 @@ export function matchWall(w: Wall): HTMLElement {
     h('div', { class: 'ww-heading' }, h('strong', { id: 'mu-heading' }, 'Or book another match'), tools),
     status, grid, more, h('div', { class: 'mu-note' }, w.champion
       ? 'Feuds first, then by name. The booker keeps the ratings and heat forecast private.'
-      : 'The booker estimates ratings at the suggested length and heat for a clean finish on this card alone. Pick wrestlers for anyone else.'));
+      : 'The booker estimates ratings at the suggested length, and heat after the week with a clean finish. The number beside it is the change. Pick wrestlers for anyone else.'));
 }

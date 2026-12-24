@@ -1,4 +1,4 @@
-import { bookersPair } from '../booker-main';
+import { bookersPair, proposalLines } from '../booker-main';
 import { bookerShort } from '../hub/model';
 import { type MatchOption, matchWall } from '../match-wall';
 import { activePlans } from '../plans';
@@ -42,6 +42,7 @@ export function matchups(
   // On the main event the booker's pairing is the one he called (audit pass 3), while it can still be booked.
   const mine = suggestBout(assist, b.slots, b.active, page.C);
   const his = bookersPair(b.active, base.matches.at(-1), usable, mine?.wrestlers as readonly [string, string] | undefined);
+  const reasons = proposalLines(page.game!.world, base.kind === 'loop' ? d.proposal.loop : d.proposal.big!, page.nameOf);
   const project = projectPair();
   const rows: MatchOption[] = [];
   const byPair = new Map(feuds.map(p => [page.pairKeyOf(p.a, p.b), p]));
@@ -74,7 +75,7 @@ export function matchups(
       const owed = prog && !prog.canBlowoff && (weeks && weeks > 0
         ? `${weeks} more week${weeks === 1 ? '' : 's'}` : matchesShort(page.matchesOwed(programOf(a, other))));
       const line = prog ? `Feud in week ${prog.weeks} · ${page.freshnessWords[freshness(prog.weeks, page.C)]}` : page.noFeudLine(a, other);
-      return [line, owed, metNote(base.kind, a, other), page.tvTag(a, other, d.view.calendar.week)].filter(Boolean).join(' · ');
+      return [line, owed, metNote(base.kind, a, other), page.tvTag(a, other, d.view.calendar.week), ...reasons.forPair(a, other)].filter(Boolean).join(' · ');
     },
   });
 }

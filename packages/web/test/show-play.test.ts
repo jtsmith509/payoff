@@ -717,3 +717,86 @@ describe('registered drawings in the player', () => {
     show.skip();
   });
 });
+
+describe('the transport', () => {
+  it('keeps the rest of the frame, its hit and the ending after a minute on pause', async () => {
+    const { doc, root } = setup();
+    const { o, m, ends } = opts();
+    playShow(root as unknown as HTMLElement, o);
+    vi.advanceTimersByTime(OPEN_MS + 50);
+    id(doc, 'ms-next').fire('keydown', { key: ' ' });
+    expect(id(doc, 'ms-pause').text).toBe('Play');
+    const calls = id(doc, 'ms-canvas').calls.length;
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(id(doc, 'ms-canvas').calls).toHaveLength(calls);
+    expect(m.play.mock.calls).toEqual([['bell-open']]);
+    expect(m.bed).toHaveBeenLastCalledWith(null);
+    id(doc, 'ms-pause').fire('click');
+    vi.advanceTimersByTime(WIDE_MS * 2 - 51);
+    expect(id(doc, 'ms-result').text).toBe('');
+    vi.advanceTimersByTime(1);
+    expect(id(doc, 'ms-result').text).toBe('Result 0');
+    expect(m.play).toHaveBeenCalledWith('snd-0-0');
+    await vi.runAllTimersAsync();
+    expect(ends).toEqual([{ skipped: false, finishShown: false }]);
+    expect(id(doc, 'ms-result').text).toBe('Result 1');
+  });
+
+  it('seeks while paused, drops abandoned timers and keeps the original Next behavior', async () => {
+    const { doc, root } = setup();
+    const { o, ends } = opts();
+    playShow(root as unknown as HTMLElement, o);
+    vi.advanceTimersByTime(OPEN_MS + 10);
+    id(doc, 'ms-pause').fire('click');
+    id(doc, 'ms-main').fire('click');
+    expect(id(doc, 'ms-bout').text).toContain('Main event');
+    id(doc, 'ms-main').fire('keydown', { key: 'ArrowLeft' });
+    expect(id(doc, 'ms-bout').text).toContain('A0');
+    id(doc, 'ms-next').fire('click');
+    await vi.runAllTimersAsync();
+    expect(id(doc, 'ms-result').text).toBe('Result 0');
+    expect(ends).toHaveLength(0);
+    id(doc, 'ms-pause').fire('keydown', { key: ' ' });
+    await vi.runAllTimersAsync();
+    expect(ends).toHaveLength(1);
+  });
+
+  it('retimes the remaining interval at double speed, with no late sound', async () => {
+    const { doc, root } = setup();
+    const onSpeed = vi.fn();
+    const { o, m } = opts({ onSpeed });
+    playShow(root as unknown as HTMLElement, o);
+    vi.advanceTimersByTime(OPEN_MS + 100);
+    id(doc, 'ms-speed').fire('click');
+    expect(onSpeed).toHaveBeenCalledWith(2);
+    vi.advanceTimersByTime(WIDE_MS - 51);
+    expect(id(doc, 'ms-result').text).toBe('');
+    vi.advanceTimersByTime(1);
+    expect(id(doc, 'ms-result').text).toBe('Result 0');
+    await vi.runAllTimersAsync();
+    expect(m.play.mock.calls).toEqual([['bell-open']]);
+    expect(m.bed.mock.calls.filter(c => c[0])).toHaveLength(1);
+  });
+});
+
+it('a minute between the two finish pictures changes neither the decision nor its sound order', async () => {
+  async function play(hold: boolean) {
+    const { doc, root } = setup();
+    const finish = vi.fn(() => true);
+    const { o, m, ends } = opts({ finish, plan: { bouts: [bout(0, 1, { finish: true })] } });
+    playShow(root as unknown as HTMLElement, o);
+    await vi.advanceTimersByTimeAsync(OPEN_MS + WIDE_MS + 100);
+    if (hold) {
+      id(doc, 'ms-pause').fire('click');
+      await vi.advanceTimersByTimeAsync(60000);
+      expect(finish).toHaveBeenCalledTimes(1);
+      expect(ends).toEqual([]);
+      id(doc, 'ms-pause').fire('click');
+    }
+    await vi.runAllTimersAsync();
+    return { ends, result: id(doc, 'ms-result').text, sounds: m.play.mock.calls, draws: finish.mock.calls.length };
+  }
+  const uninterrupted = await play(false);
+  expect(uninterrupted.ends).toEqual([{ skipped: false, finishShown: true }]);
+  expect(await play(true)).toEqual(uninterrupted);
+});

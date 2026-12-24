@@ -41,7 +41,7 @@ export function doingText(x: Pick<AirOption, 'form' | 'names'>, finish: FinishTy
   }
 }
 
-const UNIT: Readonly<Record<AirReason, string>> = { audience: 'Audience', feud: 'Feud heat', star: 'Star Power', show: 'More who want in', town: 'More each night' };
+const UNIT: Readonly<Record<AirReason, string>> = { audience: 'Audience', feud: 'Feud heat', star: 'Drawing Power', show: 'More who want in', town: 'More each night' };
 /** What an offer's own number counts. */
 export const unitText = (reason: AirReason): string => UNIT[reason];
 
@@ -137,7 +137,7 @@ export function alsoText(reason: AirReason, x: AirOption, level: Difficulty): st
   if (level === 'hard') return null;
   const parts = [
     heat ? `feud heat ${rangeText('heat', heat, level)}` : null,
-    power ? `Star Power ${rangeText('power', power, level)}` : null,
+    power ? `Drawing Power ${rangeText('power', power, level)}` : null,
     want ? `tickets to see them ${reason === 'feud' ? 'on Saturday' : 'again this week'} ${both(want)}` : null,
     saturday ? `${want ? 'and' : 'tickets to see them'} at the next big Saturday ${both(saturday)}` : null,
   ].filter((p): p is string => p !== null);
@@ -153,36 +153,85 @@ export interface MomentWords { readonly head: string; readonly text: string; rea
  * By the engine's question. {A} is who it's about and {B} the other. A star's two have words of their own for a match,
  * where nobody's holding a microphone.
  */
-export const MOMENT_WORDS: Readonly<Record<string, MomentWords>> = {
+export const MOMENT_WORDS: Readonly<Record<string, MomentWords & {
+  readonly worked: string; readonly missed: string; readonly playedSafe: string;
+}>> = {
   'running-long': { head: 'They’re running long', text: 'The match is still going, and the half-hour is up in ninety seconds.',
-    bold: ['Stay with it', 'They’ll see how it ends, or the station cuts them off in the middle of it.'], safe: ['Tell them to wrap it up', 'It ends on time. Nobody will call it a classic.'] },
+    bold: ['Stay with it', 'They’ll see how it ends, or the station cuts them off in the middle of it.'], safe: ['Tell them to wrap it up', 'It ends on time. Nobody will call it a classic.'],
+    worked: 'You stayed with the match and the folks at home saw the finish.',
+    missed: 'You stayed with the match and the station cut away before the finish.',
+    playedSafe: 'You called for a quick finish and the folks at home saw it in time.' },
   'crowd-cuts-in': { head: 'The front rows are on their feet', text: 'The camera can’t see the ring. All anybody has at home is hats.',
-    bold: ['Send a camera up close', 'The best seat in the house, or a very good look at somebody’s elbow.'], safe: ['Wait for them to sit', 'They’ll miss a minute of it at home. They’ll live.'] },
+    bold: ['Send a camera up close', 'The best seat in the house, or a very good look at somebody’s elbow.'], safe: ['Wait for them to sit', 'They’ll miss a minute of it at home. They’ll live.'],
+    worked: 'You sent the camera in close and every set had a ringside seat.',
+    missed: 'You sent the camera in close and every set got a fine view of an elbow.',
+    playedSafe: 'You waited for the crowd to sit and every set showed hats for a minute.' },
   'lost-the-words': { head: '{A} has lost {his} place', text: '{He} has the microphone and nothing to say into it. The announcer is looking at you.',
-    bold: ['Give {him} a minute', '{He} finds the words, or everybody hears {him} not find them.'], safe: ['Send {B} out', 'A shove and a stare. It always works, and it’s never special.'] },
+    bold: ['Give {him} a minute', '{He} finds the words, or everybody hears {him} not find them.'], safe: ['Send {B} out', 'A shove and a stare. It always works, and it’s never special.'],
+    worked: 'You gave it a minute and the challenge came through loud and clear.',
+    missed: 'You gave it a minute and a minute of silence went out over the air.',
+    playedSafe: 'You sent the other wrestler out and a shove and a stare went on the air.' },
   'wont-stop': { head: 'They won’t let go', text: '{A} and {B} were only supposed to get close. Now it’s taking four people to get between them.',
-    bold: ['Keep the camera on them', 'They’ll talk about it all week, or it looks like two people fighting over a coat.'], safe: ['Ring the bell until they stop', 'Everybody gets the idea, and you’re off on time.'] },
+    bold: ['Keep the camera on them', 'They’ll talk about it all week, or it looks like two people fighting over a coat.'], safe: ['Ring the bell until they stop', 'Everybody gets the idea, and you’re off on time.'],
+    worked: 'You kept the camera on the fight long enough to show four people trying to stop it.',
+    missed: 'You kept the camera on the fight and it looked like a tussle over a coat.',
+    playedSafe: 'You rang the bell and the folks at home saw the two pulled apart.' },
   frozen: { head: '{A} has frozen', text: 'Nine seconds of dead air. The crowd’s starting to laugh.',
-    bold: ['Stay on {him}', '{He} finds {his} voice, or {he} never lives it down.'], safe: ['Cut to the ring', 'Nobody remembers this by Thursday.'] },
+    bold: ['Stay on {him}', '{He} finds {his} voice, or {he} never lives it down.'], safe: ['Cut to the ring', 'Nobody remembers this by Thursday.'],
+    worked: 'You held the shot and the folks at home heard the first words over the laughter.',
+    missed: 'You held the shot and all anybody heard was the crowd laughing.',
+    playedSafe: 'You cut to the ring and the picture went back to the ropes.' },
   'frozen/match': { head: '{A} has frozen', text: 'The bell’s gone and {he} hasn’t moved. The crowd’s starting to laugh.',
-    bold: ['Don’t look away', '{He} wakes up, or {he} never lives it down.'], safe: ['Show the crowd', 'Nobody remembers this by Thursday.'] },
+    bold: ['Don’t look away', '{He} wakes up, or {he} never lives it down.'], safe: ['Show the crowd', 'Nobody remembers this by Thursday.'],
+    worked: 'You held the shot and the first hold stopped the laughter on the air.',
+    missed: 'You held the shot and the folks at home saw a wrestler rooted to the canvas.',
+    playedSafe: 'You turned the camera on the crowd and caught the front row laughing.' },
   'ad-libs': { head: '{A} is making it up', text: 'That isn’t a word of what you gave {him}. The announcer has stopped trying to keep up.',
-    bold: ['Let {him} run with it', 'They’ll be repeating it on Monday, or you’ll be explaining it.'], safe: ['Wind {him} up', 'A polite good night, and no harm done.'] },
+    bold: ['Let {him} run with it', 'They’ll be repeating it on Monday, or you’ll be explaining it.'], safe: ['Wind {him} up', 'A polite good night, and no harm done.'],
+    worked: 'You let the talk run and the folks at home got a line worth repeating.',
+    missed: 'You let the talk run until it trailed off in midair.',
+    playedSafe: 'You gave the sign to wind up and a polite good night went out.' },
   'ad-libs/match': { head: '{A} has found the camera', text: '{He} has stopped to wave at it. Twice.',
-    bold: ['Give {him} the close-up', 'They’ll love {him} for it, or they’ll laugh at {him}.'], safe: ['Pull the camera back', 'It’s a match like any other.'] },
+    bold: ['Give {him} the close-up', 'They’ll love {him} for it, or they’ll laugh at {him}.'], safe: ['Pull the camera back', 'It’s a match like any other.'],
+    worked: 'You gave the wave a close-up and every set got a grin with it.',
+    missed: 'You gave the wave a close-up and the laughter came through clear as a bell.',
+    playedSafe: 'You pulled the camera back and the match filled the screen again.' },
   'off-script': { head: '{A} has gone off the script', text: '{He}’s telling them what happens {when}, and it isn’t what you agreed.',
-    bold: ['Let {him} talk', 'It fills the hall, or it gives away the finish.'], safe: ['Go to the announcer', 'The date, the hall and the prices. It does the job.'] },
+    bold: ['Let {him} talk', 'It fills the hall, or it gives away the finish.'], safe: ['Go to the announcer', 'The date, the hall and the prices. It does the job.'],
+    worked: 'You let the talk go on and the folks at home heard a fine pitch for the show.',
+    missed: 'You let the talk go on and the folks at home heard the finish given away.',
+    playedSafe: 'You went to the announcer for the date, the hall and the prices.' },
   'swings-first': { head: '{A} has taken a swing', text: 'It was supposed to be words. The table’s over, and {B} is getting up.',
-    bold: ['Let them fight', 'They’ll pay to see the rest, or they’ll figure they just saw it.'], safe: ['Pull them apart', 'They’ll remember the date, if not much else.'] },
+    bold: ['Let them fight', 'They’ll pay to see the rest, or they’ll figure they just saw it.'], safe: ['Pull them apart', 'They’ll remember the date, if not much else.'],
+    worked: 'You let them fight and the folks at home saw just enough to want the rest.',
+    missed: 'You let them fight and the folks at home saw the whole show for free.',
+    playedSafe: 'You pulled them apart and the date of the match filled the screen.' },
   'station-wants-a-fight': { head: 'The station’s on the telephone', text: 'They say people at home are turning it off. They’d like something else, now.',
-    bold: ['Hang up on them', 'This one’s for {town}. They’ll stand up for it, or they’ll boo it.'], safe: ['Do as they say', '{town} gets half of what it came for. So does everybody else.'] },
+    bold: ['Hang up on them', 'This one’s for {town}. They’ll stand up for it, or they’ll boo it.'], safe: ['Do as they say', '{town} gets half of what it came for. So does everybody else.'],
+    worked: 'You hung up on the station and the folks at home saw the hall get to its feet.',
+    missed: 'You hung up on the station and the boos came over loud and clear.',
+    playedSafe: 'You took the station’s advice and the folks at home saw the change of bill.' },
   'hall-drowns-it': { head: 'Nobody can hear the announcer', text: 'The hall is so loud that all anybody gets at home is a roar.',
-    bold: ['Let them roar', 'It’s the night {town} talks about, or it’s half an hour of noise.'], safe: ['Ask the hall for quiet', 'You’ll hear every word. Most of them are the prices.'] },
+    bold: ['Let them roar', 'It’s the night {town} talks about, or it’s half an hour of noise.'], safe: ['Ask the hall for quiet', 'You’ll hear every word. Most of them are the prices.'],
+    worked: 'You let the crowd roar and every set in town shook with the hall.',
+    missed: 'You let the crowd roar and it drowned out the announcement at home.',
+    playedSafe: 'You asked for quiet and every price came through loud and clear.' },
 };
+
+const momentWords = (id: string, form: AirOption['form']) =>
+  (form === 'match' ? MOMENT_WORDS[`${id}/match`] : undefined) ?? MOMENT_WORDS[id];
+
+/** The broadcast has only one roll (I439). A flop is the risk that came off badly, not a second toss. */
+export function momentResult(o: EpisodeOffer): string | null {
+  if (!o.moment || o.missing) return null;
+  const words = momentWords(o.moment.id, o.form);
+  if (!words) return null;
+  return o.moment.answer === 'safe' ? words.playedSafe : o.result === 'flop' ? words.missed : words.worked;
+}
 
 /** The question in full, about these people. */
 export function momentText(id: string, o: AirOffer, x: AirOption, i: AirSay): MomentWords {
-  const words = (x.form === 'match' ? MOMENT_WORDS[`${id}/match`] : undefined) ?? MOMENT_WORDS[id]!, { himself: _, ...p } = i.pro(x.names[0]!);
+  const words = momentWords(id, x.form)!, { himself: _, ...p } = i.pro(x.names[0]!);
   const say: Readonly<Record<string, string>> = { ...p, A: i.nameOf(x.names[0]!), B: i.nameOf(x.names.at(-1)!), town: o.townId === undefined ? '' : i.townName(o.townId), when: o.show ? showWhen(o.show, i.townName) : '' };
   const fill = (t: string) => t.replace(/\{(\w+)\}/g, (_m, k: string) => say[k]!);
   return { head: fill(words.head), text: fill(words.text), bold: [fill(words.bold[0]), fill(words.bold[1])], safe: [fill(words.safe[0]), fill(words.safe[1])] };
