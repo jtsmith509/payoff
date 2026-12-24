@@ -141,12 +141,25 @@ async function script(name: string, define: Record<string, string> = {}): Promis
   });
   return result.outputFiles[0]!.text;
 }
+// Only the site has an office library. No catalogue request, music in the single file,
+// or music files in the service worker's artwork list.
+const library = join(here, 'art/music/derived');
+const index = join(library, 'index.json');
+const tracks: { file: string; bytes: number }[] = existsSync(index) ? JSON.parse(readFileSync(index, 'utf8')) : [];
+const musicDir = join(siteDir, 'music');
+rmSync(musicDir, { recursive: true, force: true });
+if (tracks.length) mkdirSync(musicDir);
+for (const { file, bytes } of tracks) {
+  if (!/^[a-f0-9]{16}\.mp3$/.test(file) || statSync(join(library, file)).size !== bytes || bytes > 2500000) throw Error('Invalid office music index');
+  copyFileSync(join(library, file), join(musicDir, file));
+}
+const catalogue = tracks.length ? '<meta name="office-music" content="' + tracks.map(t => t.file).join(' ') + '">' : '';
 // The worker and its registration belong only to the two hosted sites.
 const registration = await script('register-offline.ts');
 const hosted = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="${DESCRIPTION}">
+${catalogue}<meta name="description" content="${DESCRIPTION}">
 <meta name="payoff-site" content="${SITE_MODE}">
 <meta name="payoff-build" content="${BUILD_SHA}">
 <meta property="og:type" content="website">

@@ -76,6 +76,7 @@ import { planShow } from './show-plan';
 import { playShow, type PlayOpts } from './show-play';
 import { browserSwitch } from './browser-switch';
 import { readingSettings } from './reading';
+import { officeMusic } from './office-music';
 import { SOUND_SETTING_TEXT, firstForWeek, makeMixer, playDesk, sound, soundBase, type Mixer } from './show-sound';
 import { introBase, introDue, readIntroIndex } from './intro';
 import { mountIntro } from './intro-view';
@@ -3426,7 +3427,7 @@ function commitWeek(result: TickResult, office?: OfficeDecision): void {
   const resultsOnly = showLength() === 'results';
   const show = !resultsOnly && showDue({ resultsDue: game.resultsDue, week: ran.week, bigNight: bigNightOf(ran) !== null, motion: motionOn(), testOff: matchShowOff() }) ? guardedShow(() => matchShowOf(ran)) : null;
   replayShow = show ? { report: ran, player: show } : null;
-  if (show) showPlaying = ran.week;
+  if (show) { showPlaying = ran.week; music?.hold(true); }
   else if (!resultsOnly && game.resultsDue === ran.week && ran.nights.some((n) => n.kind !== 'loop') && !showAutoOff() && billOfWeek(ran.week)) {
     // The 0.66.0 playtest (proposal A): closing lands on the results' heading, so the finish picture below it is in view, not centred on the link under it. The player's own open (openShow) still returns to its link.
     dialogFor = { kind: 'show', week: ran.week, back: 'results-title' };
@@ -3879,13 +3880,19 @@ function settingsScreen(): HTMLElement[] {
       sound.set(on);
       showAudio?.mixer.mute(!on);
     }),
+    ...(music ? [
+      sw('music-toggle', 'Music', music.on(), null, () => music.set(!music.on())),
+      h('label', { class: 'set-row' }, h('span', { class: 'set-name' }, 'Music volume'),
+        h('input', { id: 'music-volume', type: 'range', min: 0, max: 10, step: 1, value: music.volume(), style: 'height:44px;width:min(36vw,160px)',
+          oninput: (e: Event) => music.adjust((e.target as HTMLInputElement).valueAsNumber) })),
+    ] : []),
     sw('motion-toggle', 'Motion', motionOn(), motionOn() ? 'Scenes play once, then hold still.' : 'Scenes are drawn still.', () => setMotion(!motionOn())),
     lengthRow(),
     ...reading.rows(id => { focusAfter = id; render(); }),
     sw('tips-toggle', 'Later tips', !!tipsOn, 'Show short explanations after the first week. Dismissed tips stay in the lesson book.', () => setTips(!tipsOn)),
     detailsBox('guide-library', 'Lesson book', [...Object.values(basics), ...Object.values(situations)].map(([title, text]) =>
       h('div', {}, h('h4', {}, title), h('p', {}, text)))),
-    h('p', { class: 'note', role: 'status' }, temporaryTips || temporaryLength || doubleTime.temporary() || reading.temporary() || sound.temporary() || motion.temporary() ? 'Changes last until you reload.' : 'Saved in this browser.')]
+    h('p', { class: 'note', role: 'status' }, temporaryTips || temporaryLength || doubleTime.temporary() || reading.temporary() || music?.temporary() || sound.temporary() || motion.temporary() ? 'Changes last until you reload.' : 'Saved in this browser.')]
     : settingsTab === 'about' ? [h('div', { class: 'title-foot', id: 'title-foot' },
       h('p', { class: 'num', id: 'build-stamp' }, `Build ${BUILD_STAMP}`),
       h('p', { id: 'privacy-note' }, betaMe
@@ -5011,6 +5018,7 @@ function frameBrand(): FrameBrand {
       h('span', { class: 'note', id: 'save-time' }, lastSaveLine()),
       h('button', { class: 'link', id: 'save-as', onclick: openSaveAs }, 'Save as…'),
       ...(!inTest() ? [h('button', { class: 'link', id: 'recovery-menu', onclick: () => recoveryPreview(back()) }, 'Recovery options')] : []),
+      ...(music ? [h('button', { class: 'link', id: 'music-menu', onclick: () => { music.set(!music.on()); focusAfter = back(); render(); } }, music.on() ? 'Turn music off' : 'Turn music on')] : []),
       h('button', { class: 'link', id: 'feedback-open', onclick: () => openFeedback(back()) }, 'Feedback'),
       h('button', { class: 'link to-menu', id: 'to-menu', title: storageWarning ? 'Your game isn\'t saved: you\'ll be asked first' : 'Your game is saved', onclick: () => leaveFinale(() => goTitle('continue')) }, ic('home'), 'Main menu')],
   };
@@ -7482,6 +7490,22 @@ function showMixer(): Mixer {
 }
 /** Whether the player has clicked or pressed a key in this page life: a browser lets a page sound only after one. */
 let uiClicked = false;
+const music = officeMusic(() => { showMixer(); return showAudio?.ctx ?? null; }, musicNote);
+/** The first tune in this browser comes with its off button (D244). Later the menu and Settings have the switch. It
+ * leaves on its own after a while, but not while the pointer or the focus is on it, nor before an open panel that hides
+ * it has closed. */
+function musicNote(): void {
+  const close = () => { clearInterval(timer); note.remove(); };
+  const note = h('div', { id: 'music-note', role: 'status' }, h('span', {}, 'Music is on.'),
+    h('button', { id: 'music-off', onclick: () => { close(); music?.set(false); render(); } }, 'Turn it off'),
+    h('button', { class: 'quiet', id: 'music-keep', onclick: close }, 'Keep it'));
+  let left = 15;
+  const timer = window.setInterval(() => {
+    if (document.querySelector('dialog[open]')) left = 15;
+    else if (!note.matches(':hover, :focus-within') && --left <= 0) close();
+  }, 1000);
+  document.body.append(note);
+}
 try { for (const t of ['pointerdown', 'keydown']) document.addEventListener(t, () => { uiClicked = true; }, { capture: true }); } catch { /* no document */ }
 /**
  * One of the desk's own sounds (the Regulars): the turnstile on a week's box office, the wire desk on a telegram. Only
@@ -7632,6 +7656,7 @@ function matchShowOf(r: WeekReport): PlayOpts | null {
 function matchShowEnded(g: Save, week: number, seen: string | null): void {
   if (showPlaying !== week) return;
   showPlaying = null;
+  music?.hold(false);
   if (game === g) {
     if (seen) firstReveal(seen);
     focusAfter = 'results-title';
@@ -15901,9 +15926,9 @@ function continueFromResults(): void {
 function watchAgain(r: WeekReport): HTMLElement | null {
   if (replayShow?.report !== r || !motionOn()) return null;
   const { player } = replayShow;
-  const back = () => button.focus();
-  const button = h('button', { id: 'watch-again', onclick: () => guardedPlay(() =>
-    playShow(document.body, { ...player, speed: showSpeed(), soundOn: sound.on(), onEnd: back }), back) }, 'Watch again');
+  const back = () => { music?.hold(false); button.focus(); };
+  const button = h('button', { id: 'watch-again', onclick: () => { music?.hold(true); guardedPlay(() =>
+    playShow(document.body, { ...player, speed: showSpeed(), soundOn: sound.on(), onEnd: back }), back); } }, 'Watch again');
   return button;
 }
 function resultsScreen(r: WeekReport): HTMLElement {
@@ -16692,8 +16717,9 @@ function startIntro(): void {
     if (!painting || !app) return;
     introPlayed = true;
     const touch = ((): boolean => { try { return matchMedia('(hover: none) and (pointer: coarse)').matches; } catch { return false; } })();
-    mountIntro({ painting, index: () => readIntroIndex(document), base: introBase(location), mixer: showMixer, soundOn: sound.on, motion: motionOn, touch, titleRoot: app, onDone: () => {} });
-  } catch { /* the title stands as it is */ }
+    music?.hold(true);
+    mountIntro({ painting, index: () => readIntroIndex(document), base: introBase(location), mixer: showMixer, soundOn: sound.on, motion: motionOn, touch, titleRoot: app, onDone: () => music?.hold(false) });
+  } catch { music?.hold(false); }
 }
 
 connectTelevisionBids({
