@@ -2920,14 +2920,15 @@ button:disabled .kbd-hint { opacity: .5; }
   .match-show[open]:has(.ms-slip) { grid-template-rows: 1fr auto auto max-content auto auto 1fr; grid-template-areas: "pic ." "pic night" "pic bout" "pic result" "pic bar" "pic slip" "pic ."; }
   .match-show[data-notes]:has(.ms-slip) .ms-result { min-height: 2.6em; } /* no room to keep the booker's row under a slip: the line takes it when it comes */
   /* Two rows of controls leave less leading on the slip. Keep both lines of a long heading. */
-  .match-show[open]:has(.ms-slip) { padding-block: 6px; row-gap: 3px; overflow-y: auto; }
+  .match-show[open]:has(.ms-slip) { padding-block: 4px; row-gap: 2px; overflow-y: auto; }
   .match-show:has(.ms-slip) .ms-night { letter-spacing: .08em; font-size: 11px; }
   .match-show:has(.ms-slip) .ms-bar { gap: 4px; }
   .match-show:has(.ms-slip) .ms-bar button { padding-inline: 3px; font-size: 13px; }
   .match-show:has(.ms-slip) .ms-result { line-height: 1.25; }
   .match-show .ms-slip { grid-area: slip; width: 100%; padding: 4px 8px; line-height: 1.15; }
+  .match-show .ms-slip-head { padding-bottom: 2px; }
   .match-show .ms-slip-label, .match-show .ms-slip-standing { margin-top: 2px; }
-  .match-show .ms-slip-table th, .match-show .ms-slip-table td { height: 16px; padding: 1px 3px; }
+  .match-show .ms-slip-table th, .match-show .ms-slip-table td { height: 16px; padding: 0 3px; }
   .match-show:has(.ms-slip) .ms-canvas { width: min(100%, calc((100dvh - 24px) * 5 / 3)); }
 }
 .match-show .ms-live, .match-show .ms-slip-live { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
