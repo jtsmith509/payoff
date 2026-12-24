@@ -302,7 +302,8 @@ export function ticketText(o: EpisodeOffer, i: Pick<AirSay, 'nameOf' | 'townName
   const { big, townId, week } = o.show, there = `in ${i.townName(townId)}`;
   if (o.lost) return `${both(o.names, i.nameOf)} never met ${big ? 'on Saturday' : there}, so the extra crowd stayed home.`;
   const dearer = o.tickets?.dearer;
-  if (dearer) return `It let us charge ${centsText(dearer)} more a seat ${big ? 'on Saturday' : there}, worth $${Math.round(o.tickets!.cents / 100).toLocaleString('en-US')}.`;
+  // The sum counts the seats it filled or emptied too, so it's never put on the price alone (I488).
+  if (dearer) return `It let us charge ${centsText(dearer)} more a seat ${big ? 'on Saturday' : there}. Price and tickets together, the broadcast ${o.tickets!.cents < 0 ? 'cost us' : 'was worth'} $${Math.round(Math.abs(o.tickets!.cents) / 100).toLocaleString('en-US')}.`;
   if (o.tickets?.count) {
     const n = Math.abs(o.tickets.count), up = o.tickets.count > 0, count = `${n.toLocaleString('en-US')} ${n === 1 ? 'ticket' : 'tickets'}`;
     return `It ${up ? 'sold' : 'cost you'} ${count} ${big ? 'for Saturday' : there}, ${up ? 'worth' : 'about'} $${Math.round(Math.abs(o.tickets.cents) / 100).toLocaleString('en-US')}.`;

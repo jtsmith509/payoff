@@ -1,6 +1,6 @@
 import { slotTitle, starText, Cap, cellText } from './formatters';
 import { bookFeudNow, openFeudBout, openPlan } from './feud-actions';
-import { ROAD_TO_DECEMBER, barsOf, stepWeek, heatPath, feudGrade, type BoutForecast, type HeatPathWeek, type HeatForecast, type BookerView, type Card, type WeekCards, PREMISE_TITLE, premiseOf, type PremiseKind, type FeudEndReason, BLOWOFF_MIN_MEETINGS, feudRestLine, FEUD_ROUTES, routeLead, type FeudRoute } from '@payoff/engine';
+import { ROAD_TO_DECEMBER, barsOf, sameSide, stepWeek, heatPath, feudGrade, type BoutForecast, type HeatPathWeek, type HeatForecast, type BookerView, type Card, type WeekCards, PREMISE_TITLE, premiseOf, type PremiseKind, type FeudEndReason, BLOWOFF_MIN_MEETINGS, feudRestLine, FEUD_ROUTES, routeLead, type FeudRoute } from '@payoff/engine';
 import { replaceFeudSlot } from '../book-feud';
 import { blockedWords, classicField, classicNotice, endedPairs, feudBlockers, feudDeskCards, feudOrigin, feudsEmpty, foldLines, labelsOf, offScriptWeek, startCandidates, type FeudDesk, type FeudOrigin } from '../feud-table';
 import { matchesShort } from '../repeat-words';
@@ -13,8 +13,9 @@ import { pairKey, scriptActive, type FeudScript } from '../plans';
 import { payoffLimit, payoffWarning, reachableEnds } from '../plan-status';
 import { startItems } from '../phone-rows';
 import { phoneNow, simTable, type SimCol } from './table';
-import { feudRows, plannerView, type FeudRow, payoffDate, heatBar, builtBar, statusChip, slotsThisWeek, decemberWords } from './board-rows';
+import { feudRows, plannerView, turnsThisWeek, type FeudRow, payoffDate, heatBar, builtBar, statusChip, slotsThisWeek, decemberWords } from './board-rows';
 import { comparisonBlock, feudComparison } from '../then-now';
+import { hottestFeud } from '../hub/model';
 import { board as page, type CardsDecision } from './board-page';
 
 // ---- kept from Book a Feud (D160): the first match, the booker's payoff show ---------------------------------------
@@ -34,7 +35,7 @@ const FB_SLOT = 0, FB_SIZE = 6;
 let fbMemo: { key: string; pairs: Map<string, FbPair> } | null = null;
 /** The pair's first match on this week's loop and the heat after the week (the booker's forecast), memoized per view. */
 function fbPair(pv: BookerView, a: string, b: string): FbPair {
-  const g = page.game!, key = `${g.world.identity.seed}|${g.world.week}|${page.step?.kind === 'decision' ? page.step.decision.key : page.step?.kind}|${pv.calendar.week}`;
+  const g = page.game!, key = `${g.world.identity.seed}|${g.world.week}|${page.step?.kind === 'decision' ? page.step.decision.key : page.step?.kind}|${pv.calendar.week}|${turnsThisWeek().join()}`;
   if (fbMemo?.key !== key) fbMemo = { key, pairs: new Map() };
   const k = page.pairKeyOf(a, b), had = fbMemo.pairs.get(k);
   if (had) return had.a === a ? had : { ...had, a, b };
@@ -229,13 +230,16 @@ function rowWarning(a: string, b: string): string | null {
   return plan ? payoffWarning(plan) : null;
 }
 
+/** The feuds in the running: neither on hold nor being dropped this week. */
+const liveFeuds = (rows: readonly FeudRow[]): FeudRow[] => rows.filter((r) => r.status !== 'hold' && !calledOn('drop', r.a, r.b));
+/** The pair every page calls the hottest feud (I488). */
+export const hottestPair = (): string | null => hottestFeud(liveFeuds(feudRows().rows))?.key ?? null;
 /** The Feud column's labels and the Classic's picks (D131 J3), worked out once for the table and This week. */
 interface FeudTags { hottest?: string; paper?: string; eligible: Set<string>; saved: Set<string> }
 function feudTags(rows: readonly FeudRow[]): FeudTags {
   const g = page.game!, now = g.world.week + 1, pv = plannerView();
   const end = page.noClassic() ? Math.min(page.classicWeek(), page.horizon()) : page.classicWeek();
-  const live = rows.filter((r) => r.status !== 'hold' && !calledOn('drop', r.a, r.b));
-  const hottest = live.reduce<FeudRow | null>((b, x) => (x.heat !== null && (!b || x.heat > (b.heat ?? 0)) ? x : b), null);
+  const live = liveFeuds(rows), hottest = hottestFeud(live);
   const nextBig = (() => { let wk = now; while (wk <= end && !page.calendarWeek(wk).isBigShowWeek) wk++; return wk <= end ? wk : null; })();
   const bigKind: Card['kind'] = nextBig === end ? 'tentpole' : 'big';
   const paperOf = (r: FeudRow) => (pv ? ((f0) => (f0 ? page.forecastBout({ view: pv } as CardsDecision, bigKind, [r.a, r.b], 0, 6, f0.recommended)?.stars.mid ?? -1 : -1))(page.forecastBout({ view: pv } as CardsDecision, bigKind, [r.a, r.b], 0, 6, 20)) : -1);
@@ -318,7 +322,10 @@ function feudChoices(f: FeudForm, act: { id: string; label: string; go: () => vo
       h('button', { class: 'ghost', style: 'min-height: 44px', id: act.cancelId, onclick: act.cancel }, 'Cancel'));
   }
   const why = !ends.length ? 'There\'s no big show left that this feud would be ready for.' : null;
+  // The main event's own warning, given while the pair is easy to change (I488), and the turn behind it named.
+  const same = pv ? sameSide(pv, f.a, f.b) : null, turning = [f.a, f.b].filter((id) => turnsThisWeek().includes(id)).map(page.nameOf);
   return h('div', { class: 'feud-choices stack' },
+    same ? h('p', { class: 'warn-line booking-warn', id: `feud-side-${f.a}-${f.b}` }, page.ic('alert', 12), ` ${same.text(turning.length ? `once ${turning.join(' and ')} turn${turning.length === 1 ? 's' : ''}` : undefined)}`) : null,
     h('div', {}, h('span', { class: 'label' }, 'Storyline'), routeButtons(f.a, f.b, f.route, f.end, (r) => { f.route = r; page.focusAfter = `feud-route-${f.a}-${f.b}-${r}`; page.render(); })),
     endSelect(`feud-end-${f.a}-${f.b}`, f.a, f.b, f.end, ends, (wk) => { f.end = wk; page.focusAfter = `feud-end-${f.a}-${f.b}`; page.render(); }),
     f.start !== undefined && !feudRulesOn() ? h('p', { class: 'note' }, `Starts week ${page.wkNo(f.start)}, the shortlist's best start: started sooner, it runs stale by ${page.classicShort()}.`) : null,
@@ -413,7 +420,7 @@ function feudFold(r: FeudRow, tags: FeudTags): HTMLElement {
   const dropped = calledOn('drop', a, b);
   const comparison = prog && feudComparison(g.reports, prog.startWeek, r.key, pairKey(page.nameOf(a), page.nameOf(b)), page.blind());
   const last = [r.last ? h('p', { class: 'note' }, `Last time: ${r.last.text}`, r.last.id ? [' ', page.boutLink(r.last.week, r.last.id, `feud-last-${r.key}`)] : null) : null,
-    comparisonBlock('feud-then', 'This feud then and now', comparison)];
+    comparisonBlock('feud-then', 'This feud then and now', comparison, page.blind() ? 'Each night’s crowd is in that night’s report.' : null)];
   const warning = rowWarning(a, b);
   const bookerCall = warning ? null : h('p', { class: `fp-plan ${call.cls}` }, h('b', {}, 'The booker\'s call: '), call.text);
   if (dropped) return h('div', { class: 'feud-fold', id: `feud-fold-${a}-${b}` },

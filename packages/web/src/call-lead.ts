@@ -75,10 +75,14 @@ export function callLead(r: CallRecord, o: CallOutcome, words: { finish: (f: Fin
 }
 
 /**
- * The one decision the call leaves for next week, in order: a feud that ended needs a new opponent for its winner, a
- * headliner plan names its next need, a feud ready for its blowoff is run back or ended, else it keeps building.
+ * The one decision the call leaves for next week, in order: somebody who has gone leaves the other without an opponent
+ * (I488), a feud that ended needs a new opponent for its winner, a headliner plan names its next need, a feud ready for
+ * its blowoff is run back or ended, else it keeps building.
  */
-export function nextCall(x: { a: string; b: string; winner: string | null; ended: boolean; ready: boolean; need: string | null }): string | null {
+export function nextCall(x: { a: string; b: string; winner: string | null; ended: boolean; ready: boolean; need: string | null; /** Who can't be booked again: off the roster, or a visitor out of dates. */ gone?: readonly string[] }): string | null {
+  const gone = [x.a, x.b].filter((name) => x.gone?.includes(name));
+  if (gone.length === 2) return `Next week: ${x.a} and ${x.b} have gone. Find a new main event.`;
+  if (gone.length) return `Next week: ${gone[0]} has gone. Find ${gone[0] === x.a ? x.b : x.a} a new opponent.`;
   if (x.ended) return x.winner ? `Next week: find ${x.winner} a new opponent.` : `Next week: find ${x.a} and ${x.b} new opponents.`;
   if (x.need) return `Next week: ${x.need}${/[.!?]$/.test(x.need) ? '' : '.'}`;
   if (x.ready) return `Next week: run ${x.a}–${x.b} back or end it.`;

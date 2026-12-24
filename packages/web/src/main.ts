@@ -142,7 +142,8 @@ import { clearEchoedPicks, officeEdited, officeTalentAdvice } from './office-dra
 import { routeRows, wonThrough, type RouteRole } from './verdict-rows';
 import { gateLead } from './gate-lead';
 import { bidsNext, championCountdown, championSchedule, goalMoney, milestone, powerAt, roadGoals, stationNext, VACANT_FINISH } from './story-goals';
-import { soldFor, type AirReason } from '@payoff/engine';
+import { sameSide, soldFor, type AirReason } from '@payoff/engine';
+import { crowdWords } from './crowd-words';
 import type { GoalResult, ScenarioVerdict } from '@payoff/engine';
 import { payrollLine, renewalAdvice, renewalHelp } from './renewal-copy';
 import { raiseCostLine, replaceRaises, underpayFix, weeklyRaiseCost } from './underpay-copy';
@@ -686,19 +687,16 @@ let orderOpen = false;
 let dialogFocus: string | null = null;
 /** The booker's star forecast as a range, e.g. "2.5–3.25★" (D125 E2). */
 function starRange(f: BoutForecast): string {
-  if (level() === 'easy') {
-    const m = f.stars.mid, lo = q4(m - (m - f.stars.low) * EASY_NARROW), hi = q4(m + (f.stars.high - m) * EASY_NARROW);
-    return `${lo === hi ? `about ${starText(lo)}` : `${starText(lo).replace('★', '')}–${starText(hi)}`} (centre ${m.toFixed(2)})`;
-  }
-  const lo = q4(f.stars.low), hi = q4(f.stars.high);
-  return lo === hi ? `about ${starText(lo)}` : `${starText(lo).replace('★', '')}–${starText(hi)}`;
+  const range = starRangeShort(f), mid = f.stars.mid.toFixed(2);
+  return level() !== 'easy' ? range : range.startsWith('about') ? `about ${mid}★` : `${range} (about ${mid})`;
 }
 /**
- * The range alone, for a table cell (D166 polish): the full range always fits its column; Easy's centre goes in the
- * cell's title and the picked bout's forecast instead.
+ * The range alone, for a table cell (D166 polish): the full range always fits its column; Easy's likeliest rating goes in
+ * the cell's title and the picked bout's forecast instead.
  */
 function starRangeShort(f: BoutForecast): string {
-  return level() === 'easy' ? starRange(f).replace(/ \(centre [\d.]+\)$/, '') : starRange(f);
+  const m = f.stars.mid, k = level() === 'easy' ? EASY_NARROW : 1, lo = q4(m - (m - f.stars.low) * k), hi = q4(m + (f.stars.high - m) * k);
+  return lo === hi ? `about ${starText(lo)}` : `${starText(lo).replace('★', '')}–${starText(hi)}`;
 }
 /** Hard (D128 H3): the booker's view of a pairing in words, not stars. */
 function bookerWords(f: BoutForecast): string {
@@ -1449,7 +1447,7 @@ function priceAssumptions(v: OwnerView, chosen: number): string | null {
   if (!f) return [lastText, 'The office has no books yet to estimate the crowd from.'].filter(Boolean).join(' ');
   const [cl, ch] = easyBand(f.crowd), [gl, gh] = easyBand(f.gate);
   const range = level() === 'easy'
-    ? `A central planning range of ${countRange(cl, ch)} on the loop (centre ${Math.round(f.crowd.mid).toLocaleString('en-US')})${big ? ', Saturday aside' : ''}, about ${dollars(gl)}–${dollars(gh)} at the gate.`
+    ? `A central planning range of ${countRange(cl, ch)} on the loop, about ${Math.round(f.crowd.mid).toLocaleString('en-US')}${big ? ' with Saturday aside' : ''}, and ${dollars(gl)}–${dollars(gh)} at the gate.`
     : `About ${countRange(f.crowd.low, f.crowd.high)} on the loop${big ? ', Saturday aside' : ''}.`;
   return [lastText, range].filter(Boolean).join(' ');
 }
@@ -2834,7 +2832,9 @@ function callLeadOf(call: CallRecord, rep: WeekReport, world: World, used: WeekA
   // The headliner plan's next milestone: its blowoff, when that is next week's.
   const head = (game!.plans ?? []).find((p) => p.headliner && pairKeyOf(p.who[0]!, p.who[1]!) === key && p.until === rep.week + 1);
   const ready = feudReady(world.relationships.find((r) => pairKey(r.a, r.b) === key)?.program);
-  const next = nextCall({ a: call.a, b: call.b, winner: ran.winner, ended, ready, need: head ? `the blowoff at ${showWords(head.until)}` : null });
+  // Off the roster, or a visitor who has worked the last date (I488): nothing is left to build.
+  const gone = m.wrestlers.filter((id) => !world.promotion?.roster.includes(id) || !attractionOpen(world.wrestlers[id]?.attraction, rep.week + 1)).map((id) => nameOf(id));
+  const next = nextCall({ a: call.a, b: call.b, winner: ran.winner, ended, ready, need: head ? `the blowoff at ${showWords(head.until)}` : null, gone });
   return { lead, next, ...(inLead ? { heatPair: key } : {}) };
 }
 /** A booking as the owner sees it: the pair, the winner, the finish, the length and the blowoff call. */
@@ -6216,8 +6216,9 @@ function hubFacts(wf: WeekFacts, calls: readonly Call[]): HubFacts {
   const rec = cards && g.called?.week === wk ? callRecordOf(d, cards, wk) : null;
   // The tiles: the Roster's Star Power, the Feuds view's heat, the Office's gate lately.
   const star = (rosterRows() ?? []).filter((x) => !x.out).sort((x, y) => y.r.starPower - x.r.starPower)[0];
-  // The Hottest feud tile skips the face-off's own pair (copy pass release 1): no tile when it is the only feud.
-  const hot = tileFeud(fr.filter((r) => r.heat !== null && !droppedNow(r.a, r.b)), ids ? [ids[0], ids[1]] : null);
+  // The feud tile skips the face-off's own pair (copy pass release 1): no tile when it is the only feud.
+  const running = fr.filter((r) => !droppedNow(r.a, r.b));
+  const hot = tileFeud(running.filter((r) => r.status !== 'hold'), ids ? [ids[0], ids[1]] : null, running.filter((r) => r.status === 'hold'));
   const hist = lastOwnerView?.history ?? [], gateOf = (x: (typeof hist)[number]) => x.shows.reduce((a, sh) => a + sh.gate, 0);
   const last4 = hist.slice(-4);
   // The big date: the Classic once December's plan is open (or a headliner is set), else the next big show.
@@ -6250,7 +6251,7 @@ function hubFacts(wf: WeekFacts, calls: readonly Call[]): HubFacts {
     plannedEnd: callSlotNow?.blowoff && callSlotNow.blowoffBy === 'booker' ? { booker: Cap(bookerName()) } : null,
     goal: gl ? { line: gl } : null,
     star: star ? { id: star.r.id, name: star.name, power: star.r.starPower } : null,
-    feud: hot ? { aId: hot.a, bId: hot.b, aName: nameOf(hot.a), bName: nameOf(hot.b), heat: heatShown(hot.heat!, hot.prev, hard) } : null,
+    feud: hot ? { aId: hot.feud.a, bId: hot.feud.b, aName: nameOf(hot.feud.a), bName: nameOf(hot.feud.b), heat: heatShown(hot.feud.heat!, hot.feud.prev, hard), hottest: hot.hottest } : null,
     gate: hist.length ? { lately: last4.reduce((a, x) => a + gateOf(x), 0) / Math.max(1, last4.length), weeks: hist.slice(-8).map(gateOf), n: last4.length } : null,
     date,
     courier: !!g.reports.at(-1) && !guideReview,
@@ -13235,7 +13236,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     const free = new Set([...sideOf.keys()].filter(id => !reservedBy.has(id)));
     const usable = (a: string, other: string) => a !== other && free.has(a) && free.has(other) && canMeet(a, other);
     const warningFor = (a: string, other: string) => matchupWarning({
-      sides: [sideOf.get(a)!, sideOf.get(other)!],
+      side: sameSide(d.view, a, other)?.side,
       settledCost: d.view.pairs.get(pairKey(a, other))?.settledCost,
       missesGoal: needsBlowoff && !eligibleOf({ wrestlers: [a, other] }),
     }, blind());
@@ -15852,7 +15853,7 @@ function callLeadView(r: WeekReport, id: string, part: 'all' | 'lead' | 'next' =
   return h('div', { class: 'call-lead', id }, lines.map((l, k) => h('p', { class: k ? 'note' : 'call-lead-first' }, k ? l : h('b', {}, l))), next);
 }
 function ringsideNotes(r: WeekReport, prefix: string): HTMLElement | null {
-  const notes = r.crowd?.filter(x => !x.line.startsWith('Nobody can say why'));
+  const notes = r.crowd?.filter(x => !x.line.startsWith('Nobody can say why')), start = game!.scenario.startWeek;
   if (!notes?.length) return null;
   return h('section', { class: 'crowd-notes', 'aria-label': 'At ringside' },
     h('h3', { class: 'fp-kicker' }, 'At ringside'),
@@ -15865,7 +15866,7 @@ function ringsideNotes(r: WeekReport, prefix: string): HTMLElement | null {
       return h('div', { class: 'crowd-bout' },
         h('div', {}, boutLink(r.week, matchId, `${prefix}-reaction-${i}`, result, day),
           h('span', { class: 'note' }, ` · ${n.town}, ${nightLabel(r.week, day)}`)),
-        h('p', { class: 'crowd-reaction' }, read(line.replace(/\bStar Power\b/g, 'Drawing Power'))));
+        h('p', { class: 'crowd-reaction' }, read(crowdWords(line.replace(/\bStar Power\b/g, 'Drawing Power'), r.week, start))));
     }));
 }
 

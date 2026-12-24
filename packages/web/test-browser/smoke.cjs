@@ -3421,7 +3421,7 @@ async function webkitOffice(browser) {
     await ctx.close();
   }
 
-  // 28. Difficulty (D128 H3): Champion shows no projected numbers; Jobber shows the likeliest range, its centre and the gate.
+  // 28. Difficulty (D128 H3): Champion shows no projected numbers; Jobber shows the likeliest range, its likeliest figure and the gate.
   for (const lvl of ['hard', 'easy']) {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
@@ -3437,15 +3437,15 @@ async function webkitOffice(browser) {
     await page.waitForSelector('#loop-card.builder #matchups', { timeout: 60000 });
     const heads = await page.$$eval('#matchups .mu-stars', els => els.map(e => e.textContent));
     await page.click('.mu-tile');
-    const first = await page.$eval('#mu-ring', r => ({ text: r.textContent, centre: r.querySelector('.mu-stars')?.title ?? '' }));
+    const first = await page.$eval('#mu-ring', r => ({ text: r.textContent, about: r.querySelector('.mu-stars')?.title ?? '' }));
     await page.click('#mu-book');
     const forecast = await page.textContent('#bout-forecast');
     if (lvl === 'hard') {
       check(/Champion level/.test(mast) && /^last week [\d,]+ at \$\d\.\d\d$/.test(price) && !/–/.test(price) && /doesn't guess the crowd/.test(assume) && heads.length === 0 && !/★|→/.test(first.text) && /^If you go with \w+\w+'s read/.test(forecast) && !/★|\d/.test(forecast) && errors.length === 0,
         `Champion: no attendance forecast, no projected stars in the matchups, and the booker's read in words (${price.trim()} | ${forecast.trim().slice(0, 80)})`);
     } else {
-      check(/Jobber level/.test(mast) && /^~[\d,]+ paid · \$[\d,]+–\$[\d,]+ at the gate$/.test(price) && /central planning range of [\d,]+–[\d,]+ on the loop \(centre [\d,]+\)/.test(assume) && /^Centre \d\.\d\d★$/.test(first.centre) && !/centre/.test(first.text) && /Expected rating[\d.–]+★(centre \d\.\d\d)/.test(forecast) && errors.length === 0,
-        `Jobber: a central planning range for the crowd with its centre and the gate; the matchup's centre on the rating in the ring, the forecast's in words (${price.trim().slice(0, 90)})`);
+      check(/Jobber level/.test(mast) && /^~[\d,]+ paid · \$[\d,]+–\$[\d,]+ at the gate$/.test(price) && /central planning range of [\d,]+–[\d,]+ on the loop, about [\d,]+, and \$/.test(assume) && /^About \d\.\d\d★$/.test(first.about) && !/\d\.\d\d★/.test(first.text.replace(/\d(\.\d+)?–\d(\.\d+)?★/g, '')) && /Expected rating[\d.–]+★about \d\.\d\d/.test(forecast) && errors.length === 0,
+        `Jobber: a central planning range for the crowd with its likeliest figure and the gate; the matchup's on the rating in the ring, the forecast's in words (${price.trim().slice(0, 90)})`);
     }
     await ctx.close();
   }
@@ -3486,13 +3486,16 @@ async function webkitOffice(browser) {
     await page.focus('#minutes-line');
     await page.keyboard.press('Home');
     const ready = !(await page.$eval('#lock-bout', (b) => b.disabled));
-    const calls = (await page.$$('.bout-step .booker-call')).length + (await page.$$('#minutes-booker')).length, strip = await page.textContent('#bout-forecast');
+    const calls = (await page.$$('.bout-step .booker-call')).length + (await page.$$('#minutes-booker')).length;
+    // At a length where the range is a range, Jobber's likeliest rating stands beside it.
+    await page.fill('#bout-minutes', '14');
+    const strip = await page.textContent('#bout-forecast');
     const base = start.pressed === 0 && start.finishOpen && /Choose winner\./.test(start.why) && winners.length === 2 && finishes.length === 4 && /Time-limit draw/.test(finishes[3]) && steps === 'step-winner,step-finish,step-stip,step-minutes' && lengths.length >= 3 && calls >= 1 && folded && ready && errors.length === 0;
     if (lvl === 'hard') {
       check(base && !lengths.some((t) => /★/.test(t)) && !finishes.some((t) => /heat|Drawing Power/.test(t)) && whys.length >= 2 && last.length === 2 && new Set(last).size === 2 && !whys.some((t) => /★/.test(t)),
         `Champion: the three steps show no projections, only the booker's call and his reasons (${last.join(' | ').slice(0, 120)})`);
     } else {
-      check(base && winners.every((t) => /Drawing Power \d/.test(t)) && finishes.every((t) => /Heat.+Drawing Power.+Crowd/.test(t)) && lengths.every((t) => /★$/.test(t)) && new Set(lengths).size > 2 && lengths.every((t, k) => t !== lengths[k - 1]) && finishes.some((t) => /Heat ?\d\.\d\d \([+−]\d\.\d\d\)|Heat ?ends the feud/.test(t)) && /centre/.test(strip) === (lvl === 'easy'),
+      check(base && winners.every((t) => /Drawing Power \d/.test(t)) && finishes.every((t) => /Heat.+Drawing Power.+Crowd/.test(t)) && lengths.every((t) => /★$/.test(t)) && new Set(lengths).size > 2 && lengths.every((t, k) => t !== lengths[k - 1]) && finishes.some((t) => /Heat ?\d\.\d\d \([+−]\d\.\d\d\)|Heat ?ends the feud/.test(t)) && /★ ?about \d\.\d\d/.test(strip) === (lvl === 'easy'),
         `${lvl}: winner, finish and minutes are chosen in turn, chosen steps stay pressed, each option with its outcome (${finishes[1].replace(/\s+/g, ' ')} | ${lengths[0]})`);
     }
     await ctx.close();
@@ -7859,7 +7862,7 @@ async function webkitOffice(browser) {
       heads: [...document.querySelectorAll('#feud-start-table thead th')].map((t) => t.textContent.replace(/[▲▼]/g, '').trim()),
       rows: [...document.querySelectorAll('#feud-start-table tbody tr')].map((r) => ({ id: r.querySelector('button[id^="feud-start-pick-"]').id, names: [...r.querySelectorAll('td')[0].querySelectorAll('button.name')].map((x) => x.textContent),
         heat: Number((r.querySelectorAll('td')[1].textContent.match(/([\d.]+)/) || [])[1] ?? -1),
-        stars: Number((r.querySelectorAll('td')[2].textContent.match(/centre ([\d.]+)/) || [])[1] ?? -1) })),
+        stars: Number((r.querySelectorAll('td')[2].textContent.match(/about ([\d.]+)/) || [])[1] ?? -1) })),
     }));
     const first = await read();
     const total = Number((first.count.match(/(\d+) in all/) || first.count.match(/of (\d+)/) || [])[1]);
@@ -7947,7 +7950,7 @@ async function webkitOffice(browser) {
     await ctx.close();
   }
 
-  // 93. The first wall in a fresh sandbox has no feud marks. Every estimate fits and gives Jobber the centre on hover.
+  // 93. The first wall in a fresh sandbox has no feud marks. Every estimate fits and gives Jobber the likeliest rating on hover.
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.setViewportSize({ width: 1280, height: 720 });
@@ -7967,7 +7970,7 @@ async function webkitOffice(browser) {
       cells: [...document.querySelectorAll('.mu-numbers > span:first-child')].map(td => ({ text: td.textContent, fits: td.scrollWidth <= td.clientWidth + 1, title: td.title })),
     }));
     check(t.feuds === 0
-      && t.cells.length > 5 && t.cells.every((c) => c.fits && /★$/.test(c.text.trim()) && /^Centre \d\.\d\d★$/.test(c.title)) && errors.length === 0,
+      && t.cells.length > 5 && t.cells.every((c) => c.fits && /★$/.test(c.text.trim()) && /^About \d\.\d\d★$/.test(c.title)) && errors.length === 0,
       `A fresh sandbox shows no feud marks and every estimate fits its tile (${JSON.stringify(t.cells[0])})`);
     await ctx.close();
   }
@@ -28367,15 +28370,16 @@ async function webkitOffice(browser) {
     check(!await page.raw.$('#finish-sp-note, .sp-side, .so-sp') && !errors.length, 'Champion keeps both Drawing Power predictions off the call');
     await ctx.close();
   }
-  // 687. Print a reason immediately under the result from its actual night.
+  // 687. Print a reason immediately under the result from its actual night. In week one the four busy weeks were
+  // somebody else's booking (I488).
   {
     const { ctx, page, errors } = await fresh(browser);
     const r = await walkPaper(page, 1);
     const at = r.crowd.findIndex(c => /after four weeks of heavy bookings/.test(c.line)), x = r.crowd[at];
     const n = r.nights.find(n => n.day === x.day), m = n.matches.find(m => m.id === x.matchId);
     const printed = await page.locator('.crowd-reaction').nth(at).evaluate(el => [el.previousElementSibling.innerText, el.innerText]);
-    check([n.town, m.a, m.b].every(t => printed[0].includes(t)) && printed[1] === x.line.replace('The Phantom Terror', 'the Terror') && !/Nobody can say why/.test(printed[1]) && !errors.length,
-      'The paper puts the true town and pairing over a candid reason');
+    check([n.town, m.a, m.b].every(t => printed[0].includes(t)) && printed[1] === x.line.replace('The Phantom Terror', 'the Terror').replace(' after four weeks of heavy bookings.', '. The town had seen plenty of that act before you took over.') && !/Nobody can say why|four weeks/.test(printed[1]) && !errors.length,
+      `The paper puts the true town and pairing over a candid reason (${printed[1]})`);
     await ctx.close();
   }
   // 688. The same response on the road gets one full line, starting with the first town.
@@ -33089,7 +33093,8 @@ async function webkitOffice(browser) {
     await ctx.close();
   }
 
-  // 1331. On Champion a phone sheet keeps the grade and the critic's rating. No exact heat or house figures.
+  // 1331. On Champion a phone sheet keeps the grade and the critic's rating. No exact heat or house figures, and a line says where
+  // the crowds are (I488).
   {
     const { ctx, page, errors } = await fresh(browser, null, { touch: true });
     await newRun(page, 24);
@@ -33106,7 +33111,7 @@ async function webkitOffice(browser) {
     await page.click('#feud-toggle-C0005-C0014');
     await page.waitForSelector('#feud-sheet');
     const cells = await page.$$eval('#feud-then tbody tr', rows => rows.map(tr => [...tr.cells].map(c => c.textContent)));
-    const bad = [];
+    const crowds = await page.$eval('#feud-then .note', (e) => e.textContent).catch(() => null), bad = [];
     for (const width of [320, 390, 430]) {
       await page.setViewportSize({ width, height: 844 });
       await page.evaluate(async () => { document.documentElement.dataset.text = 'largest'; await document.fonts.ready; });
@@ -33116,8 +33121,8 @@ async function webkitOffice(browser) {
       })) bad.push(width);
     }
     check(cells.length === 3 && cells.every(c => c.length === 3 && c[2].includes('★'))
-      && cells.slice(0, 2).every(c => /^[A-F][+−]?$/.test(c[1])) && cells[2][1] === '=' && !bad.length && !errors.length,
-      'Champion keeps the public figures at every phone width ' + JSON.stringify({ cells, bad, errors }));
+      && cells.slice(0, 2).every(c => /^[A-F][+−]?$/.test(c[1])) && cells[2][1] === '=' && crowds === 'Each night’s crowd is in that night’s report.' && !bad.length && !errors.length,
+      'Champion keeps the public figures at every phone width ' + JSON.stringify({ cells, crowds, bad, errors }));
     await ctx.close();
   }
 
@@ -35612,6 +35617,163 @@ async function webkitOffice(browser) {
     check(!issues.length && !errors.length, `1721. On a phone saves are ticked without the page moving, and the bar fits (${JSON.stringify({ issues, errors })})`);
     await ctx.close();
   }
+  // 1580. The pitch for a new feud judges the pair on the sides they'll be on the night (I488): a turn waiting in the Office
+  // brings the main event's own warning into the pitch, and undoing it takes the warning back.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 3 });
+    const w = (await saved(page)).world, ids = w.promotion.roster;
+    const billed = (id) => w.wrestlers[id].ringName ?? w.wrestlers[id].name;
+    // Whoever may turn this week, and somebody on the other side to meet.
+    await page.click('#tab-roster');
+    await page.click('#talent-tab-roster');
+    let hero = null;
+    for (const id of ids.filter((x) => w.wrestlers[x].alignment === 'face')) { await talentRow(page, id); if (await page.$(`#turn-${id}:not([disabled])`)) { hero = id; break; } }
+    const heels = ids.filter((x) => w.wrestlers[x].alignment === 'heel' && w.wrestlers[x].division === w.wrestlers[hero].division);
+    const turn = async () => { await page.click('#tab-roster'); await page.click('#talent-tab-roster'); await talentRow(page, hero); await page.click(`#turn-${hero}`); };
+    const pitch = async () => {
+      await page.click('#tab-feuds');
+      if (await page.$('#feud-start-cancel')) await page.click('#feud-start-cancel');
+      if (!(await page.$('#feud-start-table'))) await page.click('#feud-start');
+      await page.waitForSelector('#feud-start-table');
+      await page.fill('#feud-start-table-search', billed(hero));
+      const pick = await page.$$eval('#feud-start-table tbody button[id^="feud-start-pick-"]', (bs, [h, hs]) => bs.map((b) => b.id).find((id) => { const p = id.replace('feud-start-pick-', '').split('-'); return p.includes(h) && hs.some((x) => p.includes(x)); }), [hero, heels]);
+      if (!pick) return { pick: null };
+      await page.click('#' + pick);
+      await page.waitForSelector('#feud-start-form');
+      return { pick, side: await page.$eval('[id^="feud-side-"]', (e) => e.textContent.trim()).catch(() => null), start: !!(await page.$('#feud-start-go')) };
+    };
+    const before = await pitch();
+    await turn();
+    const turned = await pitch();
+    await turn();
+    const undone = await pitch();
+    // Booked as the main event with the turn agreed, the booking page gives the same warning.
+    await turn();
+    await toWeek(page);
+    await page.click('#confirm-owner');
+    await buildLoop(page);
+    const [a, b] = (turned.pick ?? '').replace('feud-start-pick-', '').split('-');
+    await page.click('#pick-wrestlers');
+    await wallPick(page, 'a', a); await wallPick(page, 'b', b);
+    if (await page.raw.$('#mu-book')) await page.click('#mu-book');
+    await page.waitForSelector('#step-winner');
+    const booked = await page.$eval('#bout-warnings', (e) => e.textContent.trim()).catch(() => null);
+    const why = (t) => (t ?? '').split(': ').slice(1).join(': ').split('. ')[0].replace(/\.$/, '');
+    check(before.pick !== null && before.pick === turned.pick && !before.side && !undone.side && turned.start && turned.side?.includes(`once ${billed(hero)} turns: `) && why(turned.side).length > 20 && (booked ?? '').includes(why(turned.side)) && errors.length === 0,
+      `the pitch judges a pair on the sides they'll be on the night (${JSON.stringify({ before, turned, undone, booked, errors })})`);
+    await ctx.close();
+  }
+
+  // 1581. Home and Feuds name the same hottest feud (I488). Home's tile skips the pair in the face-off, and says "Another
+  // hot feud" when that pair is the hotter; Matchups' tag names Feuds' pair or nobody.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 3);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const seen = [];
+    for (let k = 0; k < 6; k++) {
+      if (k % 2 === 0 && k) { await page.click('#home-call'); await finishWeek(page); }
+      // Every other look is with the Office answered, when the face-off shows the main event on offer.
+      if (k % 2) { await page.click('#confirm-owner'); await page.waitForSelector('#call-lock, #run-booker', { timeout: 60000 }); }
+      await toWeek(page);
+      await page.raw.waitForSelector('#home', { timeout: 30000 });
+      const home = await page.evaluate(() => { const t = document.querySelector('#tile-feud'); return { head: t?.querySelector('.tile-head')?.textContent.trim() ?? null, pair: t ? [t.dataset.a, t.dataset.b].sort().join('|') : null }; });
+      await page.click('#tab-feuds');
+      await page.waitForSelector('#feuds-board-body');
+      const feuds = await page.evaluate(() => [...document.querySelectorAll('#feuds-board-body tbody tr')].filter((r) => [...r.querySelectorAll('.feud-labels .badge')].some((b) => b.textContent === 'Hottest feud')).map((r) => (r.querySelector('[id^="feud-toggle-"]')?.id ?? '').replace('feud-toggle-', '').split('-').sort().join('|')));
+      seen.push({ week: (await saved(page)).world.week + 1, ...home, feuds });
+      await toWeek(page);
+    }
+    const wrong = seen.filter((s) => s.feuds.length !== 1 || (s.head !== null && (s.head === 'Hottest feud') !== (s.pair === s.feuds[0])) || (s.head !== null && !['Hottest feud', 'Another hot feud'].includes(s.head)));
+    check(!wrong.length && seen.some((s) => s.head === 'Another hot feud') && errors.length === 0, `Home's tile calls a feud the hottest only when Feuds does (${JSON.stringify({ seen, errors })})`);
+    await ctx.close();
+  }
+
+  // 1582. The paper's line for next week knows when somebody has gone (I488): a visitor on the last date of the tour, in the
+  // main event the player calls, leaves nothing to build.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 333);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const start = await saved(page), tour = Object.values(start.world.wrestlers).find((w) => w.attraction)?.attraction;
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#call-lock', { timeout: 60000 });
+    const called = () => page.$$eval('.face-off [data-wrestler]', (xs) => xs.map((x) => x.dataset.wrestler));
+    const first = await called();
+    // One of the pair is on tour, with one date to go.
+    await page.evaluate(([id, a]) => { const k = 'payoff-road-to-december', g = JSON.parse(localStorage.getItem(k)); g.world.wrestlers[id].attraction = { ...a, dates: 1 }; localStorage.setItem(k, JSON.stringify(g)); }, [first[1], tour]);
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#call-lock', { timeout: 60000 });
+    const pair = await called(), before = await saved(page), billed = (id) => before.world.wrestlers[id].ringName ?? before.world.wrestlers[id].name;
+    await finishWeek(page);
+    const after = await saved(page), next = after.reports.at(-1).call?.next, visitor = first[1], other = pair.find((id) => id !== visitor);
+    check(pair.includes(visitor) && next === `Next week: ${billed(visitor)} has gone. Find ${billed(other)} a new opponent.` && errors.length === 0,
+      `after a visitor's last date the paper asks for a new opponent (${JSON.stringify({ tour, pair: pair.map(billed), next, errors })})`);
+    await ctx.close();
+  }
+
+  // 1583. Four busy weeks before the player arrived aren't the player's bookings (I488): the first paper and the Talent File
+  // both say so.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const r = await walkPaper(page, 1);
+    const lines = await page.$$eval('#results-screen .crowd-reaction', (els) => els.map((e) => e.textContent));
+    const g = await saved(page), stale = Object.keys(g.world.wrestlers).filter((id) => g.world.wrestlers[id].crowd?.mark?.reason === 'stale' && g.world.promotion.roster.includes(id));
+    await walkRoster(page);
+    const files = [];
+    for (const id of stale.slice(0, 2)) {
+      await page.raw.click(`#roster-board-tr-${id} button.name`);
+      await page.raw.waitForSelector('#card-lately');
+      files.push(await page.textContent('#card-lately'));
+      await page.keyboard.press('Escape');
+    }
+    check(r.crowd.some((c) => /four weeks of heavy bookings/.test(c.line)) && lines.some((l) => / seen plenty of that act before you took over\.$/.test(l)) && !lines.some((l) => /heavy bookings/.test(l))
+      && files.length > 0 && files.every((f) => /a heavy schedule before you took over/.test(f) && !/four weeks/.test(f)) && errors.length === 0,
+      `the first paper and the Talent File say whose heavy bookings they were (${JSON.stringify({ lines, files, errors })})`);
+    await ctx.close();
+  }
+
+  // 1584. On the booking page each portrait's corner says it opens the file (I488), at 44 px, on phones and at a desk.
+  {
+    const issues = [], seen = [];
+    for (const [width, height, size] of [[1280, 800, 'standard'], [390, 844, 'standard'], [320, 568, 'largest']]) {
+      const { ctx, page, errors } = await fresh(browser);
+      await page.setViewportSize({ width, height });
+      await scratchRun(page, { seed: 3 });
+      await page.click('#confirm-owner');
+      await page.waitForSelector('#step-winner', { timeout: 60000 });
+      await page.evaluate((s) => { document.documentElement.dataset.text = s; }, size);
+      const marks = await page.$$eval('#step-winner .pick-side .name', (els) => els.map((e) => { const r = e.getBoundingClientRect(), m = e.querySelector('.file-mark'), t = m?.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), text: m?.textContent ?? null, icon: !!m?.querySelector('svg'), inside: !!t && t.left >= r.left - 1 && t.right <= r.right + 1 && t.top >= r.top - 1 && t.bottom <= r.bottom + 1, name: e.textContent }; }));
+      seen.push([width, marks]);
+      if (marks.length !== 2 || marks.some((m) => m.w < 44 || m.h < 44 || m.text !== 'File' || !m.icon || !m.inside)) issues.push([width, marks]);
+      await page.$eval('#step-winner', (e) => e.scrollIntoView({ block: 'center' }));
+      await page.raw.click('#step-winner .pick-side .name');
+      if (!(await page.raw.waitForSelector('#file-dialog[open], dialog[open] #card-biography', { timeout: 10000 }).catch(() => null))) issues.push([width, 'no file']);
+      if (errors.length) issues.push([width, errors]);
+      await ctx.close();
+    }
+    check(!issues.length, `the portrait's corner says it opens the file (${JSON.stringify(issues.length ? issues : seen)})`);
+  }
+
+  // 1585. Jobber's likeliest figure is "about", never "centre" (I488).
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 3, level: 'easy' });
+    const pages = {}, read = async (name) => { pages[name] = await page.evaluate(() => [...[...document.body.children].filter((e) => !['SCRIPT', 'STYLE', 'TEMPLATE'].includes(e.tagName)).map((e) => e.textContent), ...[...document.querySelectorAll('[title], [aria-label]')].map((e) => `${e.title} ${e.getAttribute('aria-label') ?? ''}`)].join(' ')); };
+    await page.click('#tab-feuds'); await page.click('#feud-start'); await page.waitForSelector('#feud-start-table');
+    await read('feuds');
+    await toWeek(page);
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#step-winner', { timeout: 60000 });
+    await read('call');
+    await buildLoop(page);
+    await read('matchups');
+    const british = Object.entries(pages).filter(([, t]) => /\bcentre\b/i.test(t)).map(([k, t]) => [k, t.match(/.{0,30}\bcentre\b.{0,30}/i)[0]]);
+    const said = Object.fromEntries(Object.entries(pages).map(([k, t]) => [k, (t.match(/★ ?\(?about \d\.\d\d|About \d\.\d\d★/) ?? [null])[0]]));
+    check(!british.length && Object.values(said).every(Boolean) && errors.length === 0, `Jobber's likeliest figures say "about" on three pages (${JSON.stringify({ british, said, errors })})`);
+    await ctx.close();  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

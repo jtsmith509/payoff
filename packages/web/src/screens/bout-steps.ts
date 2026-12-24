@@ -71,8 +71,9 @@ export function boutSteps(slot: Slot, minutesBox: HTMLInputElement): { steps: Ar
   const { d, base, b, which, s, call, ask, live, set, pairHeat, forecast, power, previousFinish, shortName,
     lockWhy, note, warnings, card, boutCoach, tvConsider } = slot;
   const { C, bookerName, pairKeyOf, level, blind, starRange, nameOf: name } = page;
-  // Jobber's centre stands beside the range, never in it: a hundredth of a star isn't another length (I500).
-  const rangeOf = (f: BoutForecast) => starRange(f).replace(/ \(centre [\d.]+\)$/, ''), centreOf = (f: BoutForecast) => /centre [\d.]+/.exec(starRange(f))?.[0] ?? null;
+  // Jobber's likeliest rating stands beside the range, never in it: a hundredth of a star isn't another length (I500).
+  const rangeOf = page.starRangeShort, likeliest = (f: BoutForecast) => (level() === 'easy' && !rangeOf(f).startsWith('about') ? `about ${f.stars.mid.toFixed(2)}` : null),
+    ratingOf = (f: BoutForecast) => (rangeOf(f).startsWith('about') ? starRange(f) : rangeOf(f));
   const pair = s.wrestlers!;
   const rules = page.game!.world.finishes;
   // The booker's call on each step, asked with the owner's choices before it (BACKLOG 77): the winner and finish against
@@ -153,7 +154,8 @@ export function boutSteps(slot: Slot, minutesBox: HTMLInputElement): { steps: Ar
     const file = page.who(w);
     file.setAttribute('aria-label', `Talent File for ${name(w)}`);
     file.title = `Open ${name(w)}’s Talent File`;
-    file.replaceChildren(page.face(w, 36), h('span', { class: 'visually-hidden' }, name(w)));
+    // The portrait beside it has the face. This says what the corner opens (I488).
+    file.replaceChildren(h('span', { class: 'file-mark', 'aria-hidden': 'true' }, page.ic('files', 18), 'File'), h('span', { class: 'visually-hidden' }, name(w)));
     const pick = () => {
       page.focusAfter = s.finish && !draw ? `winner-${w}` : `finish-${markFinish && markFinish !== 'draw' ? markFinish : 'clean'}`;
       const next = { ...live(), plannedWinner: w };
@@ -237,7 +239,7 @@ export function boutSteps(slot: Slot, minutesBox: HTMLInputElement): { steps: Ar
     const f = forecast(booked ?? hisLength ?? ideal, asBooked), change = swing(spWin, chosen), ends = heats.get(chosen) ?? null;
     if (blind()) return resultStrip(stripFacts({ stars: null, heat: null, power: null, read: f ? slot.read(f) : 'no read yet', reader: bookerShort(bookerName()),
       feud: chosen === 'clean' ? 'settles it' : chosen === 'draw' ? 'keeps them even' : 'leaves it unresolved', crowd: CROWD[chosen]! }), whose);
-    return resultStrip(stripFacts({ stars: f ? rangeOf(f) : null, note: [f && centreOf(f), slot.fresh].filter(Boolean).join(' · '), heat: ends, power: spSides(shortName(spWin), shortName(spLoser), change.winner, easy, change.loser), crowd: CROWD[chosen]! }), whose);
+    return resultStrip(stripFacts({ stars: f ? ratingOf(f) : null, note: [f && likeliest(f), slot.fresh].filter(Boolean).join(' · '), heat: ends, power: spSides(shortName(spWin), shortName(spLoser), change.winner, easy, change.loser), crowd: CROWD[chosen]! }), whose);
   };
   const centre = h('div', { class: 'pick-vs' },
     h('span', { class: 'pick-bill' }, slotTitle(b.active, b.slots.length)),

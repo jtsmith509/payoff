@@ -1,15 +1,16 @@
 import type { Alignment } from '@payoff/engine';
 
 interface PairFacts {
-  sides: readonly [Alignment, Alignment];
+  /** The side they share, from the engine's `sameSide`; none for a face against a heel. */
+  side: Alignment | null | undefined;
   settledCost?: number;
   missesGoal: boolean;
 }
 
 /** Only reasons that hold before the promoter makes any further choices. */
-export function matchupWarning({ sides, settledCost, missesGoal }: PairFacts, hard: boolean): string | null {
+export function matchupWarning({ side, settledCost, missesGoal }: PairFacts, hard: boolean): string | null {
   const reasons: string[] = [];
-  if (sides[0] === sides[1]) reasons.push(sides[0] === 'face' ? 'Two faces' : 'Two heels');
+  if (side) reasons.push(side === 'face' ? 'Two faces' : 'Two heels');
   if (settledCost) reasons.push(hard ? 'Settled' : `Settled · ${Math.round(100 * settledCost)}% less`);
   if (missesGoal) reasons.push('No blowoff');
   return reasons.join(' · ') || null;

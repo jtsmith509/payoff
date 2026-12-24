@@ -129,7 +129,7 @@ export interface HubFacts {
   goal: { line: string } | null;
   /** Star Power as the Roster shows it (rounded). */
   star: { id: string; name: string; power: number } | null;
-  feud: { aId: string; bId: string; aName: string; bName: string; heat: HeatShown } | null;
+  feud: { aId: string; bId: string; aName: string; bName: string; heat: HeatShown; /** Feuds calls it the hottest too (I488). */ hottest: boolean } | null;
   /** The gate lately, in cents, as the Office's status line has it, and recent weeks' gates for the columns. */
   gate: { lately: number; weeks: readonly number[]; /** Weeks averaged into `lately`. */ n: number } | null;
   /** The Classic (with its headliner and the feuds that could carry it) or the next big show, and the weeks to it. */
