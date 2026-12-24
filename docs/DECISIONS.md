@@ -6596,6 +6596,12 @@ A station review with no counting shows is an early look. In the deciding week t
 - Watch again uses the same plan while the results are open. It gives focus back to its button, without running the week or handing over the results again. Motion off and leaving the page keep their existing behavior. Highlights stays open.
 - *Checks.* show-play and show-after cover a minute on pause, remaining time at 2×, the bells, navigation and a title change on the undercard. Browser checks 1360–1362 cover focus, keys, taps, screen sizes, the three choices, replay and the stored bytes. On a sideways phone with a two-row control bar the falls slip uses tighter line spacing. Check 772 covers a wrapped heading and result as well as the booker’s note.
 
+**I495 (2026-12-24). Advice follows the match you tap (Version 362, backlog 174).** The owner, on the Matchups list: "The "met last week" banner does not update properly."
+
+- **The cause.** The advice above a bout is about the pair in the slot. Reopening the list keeps that pair until another is booked, and tapping a match changes only the face-off, so the advice went on about the old pair. It's pinned to the top on a wide screen, so it covered the new names too.
+- **While a list is open, only an error shows there.** The match on show already carries its own notes: when the pair last met, its feud and any warning. The advice returns with the bout's own page.
+- Checks: 1650 books a pair that met last week, reopens the list, taps another match, opens the faces and books the other match.
+
 **I493 (2026-12-24). A face and its body are one colour (Version 360, backlog 172).** Pictures only; no result or save changes. The owner, on the live show: "Some of the faces still are not blending well."
 
 - **The cause.** The inked heads (Version 270) are painted in full colour. The drawing code left any strongly coloured pixel alone, to protect masks, and painted skin counts as strongly coloured: on a typical head 98% of the face was never brought to the wrestler's own colour. Bodies had the opposite fault: their main flat grey is 208 of 255, so they printed about a fifth darker than the colour asked for. Five named wrestlers were far off: Cliff Calder's face was much paler than his body, and Otto Rourke, Vern Graves, Sunny Sam Hale and Lefty Logan were darker.

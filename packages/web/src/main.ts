@@ -13355,6 +13355,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       const s = b.slots[b.active];
       if (!s?.wrestlers) return [];
       const block = reason && ['minutes', 'stip-min', 'draw-min', 'stale-call'].includes(reason.key) ? reason : null;
+      // While a list is open the match on show may be another one, and it says its own notes (I495): only an error stays.
+      if (b.listOpen !== false) return block ? [h('p', { class: 'error' }, ic('lock', 13), ' ', block.text)] : [];
       const advice = forecast && lengthAdvice(forecast.f, forecast.minutes);
       const ws = bookingWarnings(d.view, base.kind, b.slots.map((x) => x ?? {}), C, headlinerWarn()).filter((w) => w.index === b.active || (w.kind === 'main-short' && b.active === 0));
       // The towns' memory (D182 release 2): a featured bout that shows its towns the beat they saw last time.

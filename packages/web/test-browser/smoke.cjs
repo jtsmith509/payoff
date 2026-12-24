@@ -34903,6 +34903,34 @@ async function webkitOffice(browser) {
     check(rows.length >= 20 && !issues.length && !errors.length, `1620. ${level}: every matchup says how far the week moves its heat (${JSON.stringify({ rows: rows.length, some: rows.slice(0, 3).map(r => r.tileHeat), issues: issues.slice(0, 4), errors })})`);
     await ctx.close();
   }
+  // 1650. The advice at the top of a bout is about the pair in the slot (I495). While the lists are open, the pair on show
+  // speaks for itself: a repeat note never hangs over another match, or covers the names below it.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await scratchRun(page);
+    await playOfficeWeek(page);
+    await page.click('#confirm-owner');
+    await buildLoop(page); await openList(page);
+    const rows = await matchReadings(page), issues = [];
+    const met = rows.find(r => /Met last week/.test(r.text)), other = rows.find(r => !/Met last week/.test(r.text));
+    const banner = () => page.$eval('#bout-warnings', el => el.textContent.replace(/\s+/g, ' ').trim());
+    const ring = () => page.$eval('#matchups', el => el.textContent.replace(/\s+/g, ' ').trim());
+    await bookMatch(page, '#' + met.id);
+    if (!/Met last week/.test(await banner())) issues.push(['booked', await banner()]);
+    await page.click('#change-feud'); await openList(page);
+    if (/Met last week/.test(await banner())) issues.push(['list open', await banner()]);
+    if (!/Met last week/.test(await ring())) issues.push('the pair on show says nothing');
+    await page.click('#' + other.id);
+    if (/Met last week/.test(await banner())) issues.push(['another match on show', await banner()]);
+    await page.click('#pick-wrestlers');
+    if (/Met last week/.test(await banner())) issues.push(['faces', await banner()]);
+    await page.click('#pick-feuds'); await openList(page);
+    await bookMatch(page, '#' + other.id);
+    if (/Met last week/.test(await banner())) issues.push(['another match booked', await banner()]);
+    check(!issues.length && !errors.length, `1650. The advice above a bout follows the match it is about (${JSON.stringify({ met: met.names, other: other.names, issues, errors })})`);
+    await ctx.close();
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }
