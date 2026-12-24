@@ -75,7 +75,8 @@ import { powerForecast, spSigned, spMoved } from './sp-numbers';
 import { flashBase, readFlashIndex, type FlashId, type FlashIndex } from './flash-index';
 import { planFlash, type FlashPlan } from './flash-plan';
 import { planShow } from './show-plan';
-import { playShow, type PlayOpts } from './show-play';
+import { openingFiles, playShow, type PlayOpts } from './show-play';
+import { openingFor } from './show-cues';
 import { browserSwitch } from './browser-switch';
 import { readingSettings } from './reading';
 import { guardHeldKeys } from './held-keys';
@@ -3496,7 +3497,7 @@ function commitWeek(result: TickResult, office?: OfficeDecision): void {
   const resultsOnly = showLength() === 'results';
   const show = !resultsOnly && showDue({ resultsDue: game.resultsDue, week: ran.week, bigNight: bigNightOf(ran) !== null, motion: motionOn(), testOff: matchShowOff() }) ? guardedShow(() => matchShowOf(ran)) : null;
   replayShow = show ? { report: ran, player: show } : null;
-  if (show) { showPlaying = ran.week; music?.hold(true); }
+  if (show) { showPlaying = ran.week; holdMusic(true); }
   else if (!resultsOnly && game.resultsDue === ran.week && ran.nights.some((n) => n.kind !== 'loop') && !showAutoOff() && billOfWeek(ran.week)) {
     // The 0.66.0 playtest (proposal A): closing lands on the headline, with the paper's picture under it, not on the link further down. The player's own open (openShow) still returns to its link.
     dialogFor = { kind: 'show', week: ran.week, back: 'results-title' };
@@ -3965,10 +3966,11 @@ function settingsScreen(): HTMLElement[] {
     h('button', { class: `switch${on ? ' on' : ''}`, id, role: 'switch', 'aria-checked': String(on), 'aria-labelledby': `${id}-name`, 'aria-describedby': note ? `${id}-note` : null, onclick: () => { flip(); focusAfter = id; render(); } },
       h('span', { class: 'switch-track', 'aria-hidden': 'true' }, h('span', { class: 'switch-knob' })), h('span', { class: 'switch-word', 'aria-hidden': 'true' }, on ? 'On' : 'Off')));
   const pane = settingsTab === 'options' ? [h('h3', { class: 'set-head' }, 'Presentation'),
-    sw('sound-toggle', SOUND_SETTING_TEXT, sound.on(), null, () => {
+    sw('sound-toggle', SOUND_SETTING_TEXT, sound.on(), 'The announcer, the band and the crowd on show night.', () => {
       const on = !sound.on();
       sound.set(on);
       showAudio?.mixer.mute(!on);
+      if (musicBack) holdMusic(false);
     }),
     ...(music ? [
       sw('music-toggle', 'Music', music.on(), null, () => music.set(!music.on())),
@@ -7575,6 +7577,21 @@ function showMixer(): Mixer {
 /** Whether the player has clicked or pressed a key in this page life: a browser lets a page sound only after one. */
 let uiClicked = false;
 const music = officeMusic(() => { showMixer(); return showAudio?.ctx ?? null; }, musicNote);
+/** A show takes the office music away. It comes back when the show is over and the band has finished (backlog 170). */
+let musicBack: number | undefined;
+function holdMusic(on: boolean): void {
+  window.clearTimeout(musicBack);
+  musicBack = undefined;
+  const left = on ? 0 : showAudio?.mixer.bandLeft() ?? 0;
+  if (left) musicBack = window.setTimeout(() => holdMusic(false), left + 1000);
+  else music?.hold(on);
+}
+// Leaving the page while the band plays on ends the piece, as it does the office's tunes.
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden || musicBack === undefined) return;
+  showAudio?.mixer.band(null, 200);
+  holdMusic(false);
+});
 /** The first tune in this browser comes with its off button (D244). Later the menu and Settings have the switch. It
  * leaves on its own after a while, but not while the pointer or the focus is on it, nor before an open panel that hides
  * it has closed. */
@@ -7717,7 +7734,13 @@ function matchShowOf(r: WeekReport): PlayOpts | null {
       return null;
     },
     speed: showSpeed(), onSpeed: speed => doubleTime.set(speed === 2),
-    mixer: showMixer(), bed: `house-${state}`, soundOn: sound.on(), onSound: sound.set,
+    // A thin house keeps the older, smaller crowd. Anything fuller gets the packed hall, and a roar under the main event.
+    mixer: showMixer(), ...(state === 'light' ? { bed: 'house-light' } : { bed: 'hall', mainBed: 'roar' }), soundOn: sound.on(), onSound: sound.set,
+    opening: {
+      ...openingFor(big.town, big.kind === 'tentpole'),
+      title: big.kind === 'tentpole' ? classic() : venueOf(big.townId ?? '', big.town).name,
+      hall: () => sceneSvg(() => arenaInsideSvg({ key: `show-${r.week}`, attendance: big.attendance, capacity: big.capacity, label: 'The hall before the first bell' }), 'ms-hall pv-anim'),
+    },
     name: (id) => nameOf(id),
     // The falls slip's heading: the promotion, then the night's weekday and year in the calendar's words.
     slipHead: { promotion: world.promotion?.name ?? profile().shortName, edition: `${dayName(nightDate(r.week, big.day as Weekday)).toUpperCase()} • ${yearName(calendarWeek(r.week).year)}` },
@@ -7732,7 +7755,7 @@ function matchShowOf(r: WeekReport): PlayOpts | null {
 function matchShowEnded(g: Save, week: number): void {
   if (showPlaying !== week) return;
   showPlaying = null;
-  music?.hold(false);
+  holdMusic(false);
   if (game === g) focusAfter = 'results-title';
   render();
   window.scrollTo({ top: 0 });
@@ -7749,6 +7772,9 @@ function prefetchHeads(ids: readonly (string | undefined)[] | undefined): void {
     return head ? [head.file] : [];
   });
   if (files.length) prefetch(files, finishBase(location));
+  // The band and the welcome too, so they're ready when the lights go down.
+  const n = sound.on() ? weekNights(calendarWeek(game.world.week + 1)).find(x => x.card === 'big') : undefined, t = n && townAtIndex(game.world, n.townIndex);
+  if (n && t) void showMixer().ready(openingFiles(openingFor(t.name, n.cardKind === 'tentpole')));
 }
 /**
  * A picture further down the page holds its reveal until most of it is on screen (D200), so the player sees it. Only a
@@ -16097,8 +16123,8 @@ function continueFromResults(): void {
 function watchAgain(r: WeekReport): HTMLElement | null {
   if (replayShow?.report !== r || !motionOn()) return null;
   const { player } = replayShow;
-  const back = () => { music?.hold(false); button.focus(); };
-  const button = h('button', { id: 'watch-again', onclick: () => { music?.hold(true); guardedPlay(() =>
+  const back = () => { holdMusic(false); button.focus(); };
+  const button = h('button', { id: 'watch-again', onclick: () => { holdMusic(true); guardedPlay(() =>
     playShow(document.body, { ...player, speed: showSpeed(), soundOn: sound.on(), onEnd: back }), back); } }, 'Watch again');
   return button;
 }

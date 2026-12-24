@@ -6604,6 +6604,19 @@ A station review with no counting shows is an early look. In the deciding week t
 - Watch again uses the same plan while the results are open. It gives focus back to its button, without running the week or handing over the results again. Motion off and leaving the page keep their existing behavior. Highlights stays open.
 - *Checks.* show-play and show-after cover a minute on pause, remaining time at 2×, the bells, navigation and a title change on the undercard. Browser checks 1360–1362 cover focus, keys, taps, screen sizes, the three choices, replay and the stored bytes. On a sideways phone with a two-row control bar the falls slip uses tighter line spacing. Check 772 covers a wrapped heading and result as well as the booker’s note.
 
+**I506 (2026-12-24). The sound of show night (Version 372, backlog 170).** Page only. The owner approved the design on 2026-12-24: "Build it that way." The recordings are the owner's own, made with MegaScenes (D244, D245); `design/show-sounds/` keeps the originals.
+
+- **Before the first bell** the hall fills under the night's title while the band plays three bars and the announcer welcomes the town. The Classic has its own piece, and "This is the December Classic" ends just before its last chord. A town without a recorded welcome gets "Ladies and gentlemen".
+- **Before each match** the announcer calls it: one fall, two out of three falls, a steel cage, no disqualification, loser leaves town, a title match or the main event. The match's first picture is the timekeeper's hand over the bell, and it waits there until the announcer is done.
+- **At the finish** come the bell, then the crowd, then the verdict a second later: the winner, a disqualification or a draw, and "still" or "new champion". The page prints the names. He never says them.
+- **A new champion** gets the band's piece once. The belt stays up 3.6 seconds, the piece carries on over the results, and the office's music waits until it's over. Leaving the page ends it.
+- **The house:** strong and sold-out houses get the packed hall, with a roar under the main event. A thin house keeps the smaller crowd it had, because four thousand voices would lie about four hundred seats.
+- **Nothing waits for what can't be heard.** With Sound off, at double speed, or when a recording doesn't arrive within a second and a half, the show keeps its old pace. Next bout, Main event and Show results now cut a call short.
+- **One switch.** Sound covers all of it, and Settings says so. The recordings load when the big card is locked, never with the page: 27 files, 1.7 MB in all, and a night asks only for its own.
+- **Credits** now names the announcer and the crowd (D249).
+- **Known limit:** there's one take of each call. On a six-match card "This contest is scheduled for one fall" is heard up to five times.
+- **Checks:** 1750 a night in order at two widths, and double speed. 1751 with Sound off. 1752 a new champion and the music's return. `show-calls.test.ts` for every kind of match and finish, `show-play.test.ts` for each wait.
+
 **I508 (2026-12-24). How Payoff was made, in Credits (Version 374, backlog 165).** Page only. The owner approved the words (D249). They're kept in one place, `how-made.ts`, for every page that says it.
 
 - **First in Credits,** at reading size: "AI wrote Payoff's code, painted its pictures and made its music. It wrote most of the words, too. A person decided what the game should be, tested it and chose what stayed. Every name is invented."

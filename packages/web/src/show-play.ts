@@ -13,7 +13,7 @@ import { drawPainting, type ScheduleCel } from './finish-draw';
 import type { MatchLine } from './report';
 import { FINISH_MS, FIRST_WAIT_MS, GAP_MS, OPEN_MS, THIN_GAIN, resultMs, showTimeline, type Beat, type ShowBout, type ShowPlan, type SlipMark } from './show-plan';
 import type { Mixer } from './show-sound';
-import { RESPONSE_MS, soundTakes } from './show-cues';
+import { RESPONSE_MS, soundTakes, type Opening } from './show-cues';
 
 export interface PlayOpts {
   plan: ShowPlan; nightLine: string;
@@ -24,6 +24,10 @@ export interface PlayOpts {
   /** A clean undercard decision, painted in the result's own time. */
   decision?: (ctx: CanvasRenderingContext2D, index: number, later?: ScheduleCel) => boolean;
   images: (files: readonly string[]) => Map<string, CanvasImageSource> | null;
+  /** Before the first bell (backlog 170): the band, the welcome, the night's title and its hall. With Sound off, only the picture, for a second. */
+  opening?: Opening & { title: string; hall?: () => Element | null };
+  /** The house under the main event, when it's louder than the rest of the night's. */
+  mainBed?: string | null;
   mixer: Mixer; bed: string | null; soundOn: boolean; onSound: (on: boolean) => void;
   onEnd: (r: { skipped: boolean; finishShown: boolean }) => void;
   /** The fighter's display name for an id; the id itself when absent. */
@@ -37,6 +41,16 @@ export interface PlayOpts {
 
 const POLL_MS = 100;
 const DEFAULT_HIT = 0.25;
+/** The opening's files have this long to arrive before the show goes on without them. */
+const OPENING_WAIT_MS = 1500;
+/** The announcer gives the verdict this long after the bell, over the end of the cheer. */
+export const SAY_MS = 1000;
+const BREATH_MS = 120;
+/** A new champion holds the belt up this long, once the announcer is done, before the show moves on. */
+export const CROWN_MS = 3600;
+
+/** Fetched ahead when the card is locked, so the band is ready when the lights go down. */
+export const openingFiles = (o: Opening): string[] => [o.music, ...o.says.map(s => s.id)];
 
 export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip(): void } {
   const doc = root.ownerDocument;
@@ -162,14 +176,34 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
   /** A thin house plays the crowd's own sounds at THIN_GAIN; everything else at its level. */
   const playQuiet = (id: string, quiet: boolean | undefined): void => { if (quiet) o.mixer.play(id, THIN_GAIN); else o.mixer.play(id); };
   let generation = 0;
-  let opened = -1, ruled = -1;
+  let called = -1, opened = -1, ruled = -1;
+  let bed = o.bed;
+  /** On the show's clock: the verdict's last word, or the last of the belt. */
+  let heldUntil = 0;
   const audible = (stamp: number) => !ended && sound && !paused && speed === 1 && stamp === generation;
+  /** Calls one after another, from `from` ms on. How long until the last one ends, or 0 when they can't be heard: nothing waits for them then. */
+  const speak = (ids: readonly string[], from = 0): number => {
+    if (!ids.length || !audible(generation) || !o.mixer.length(ids)) return 0;
+    const stamp = generation;
+    let at = from;
+    for (const id of ids) {
+      const ms = o.mixer.length([id]);
+      const say = () => { if (audible(stamp)) o.mixer.say(id, ms); };
+      if (at > 0) later(say, at); else say();
+      at += ms + BREATH_MS;
+    }
+    return at;
+  };
   // A deciding cover, painted decision and written result can all describe the same finish.
   const rule = (bout: number, stamp: number, lead = 0) => {
     if (ruled === bout) return;
     ruled = bout;
     if (!audible(stamp)) return;
-    const left = lead + resultMs(o.plan.bouts[bout]!);
+    const b = o.plan.bouts[bout]!, crowned = !!b.calls?.crowned;
+    const said = speak(b.calls?.after ?? [], SAY_MS);
+    if (crowned) later(() => { if (audible(stamp)) o.mixer.band('champion'); }, said || SAY_MS);
+    const left = Math.max(lead + resultMs(b), said && said + (crowned ? CROWN_MS : 0));
+    heldUntil = clock() + left;
     o.mixer.play('bell-finish', 1, left);
     const reaction = takes.get(o.plan.bouts[bout]!);
     if (reaction) later(() => {
@@ -183,13 +217,18 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
     ended = true;
     clearTimers();
     doc.defaultView?.removeEventListener('pagehide', skip);
-    if (skipped) o.mixer.stop();
+    if (skipped) { o.mixer.stop(); o.mixer.band(null, 250); }
     o.mixer.bed(null);
+    dropHall();
     dropSlip();
     try { dlg.close(); } catch { /* already closed */ }
     dlg.remove();
     o.onEnd({ skipped, finishShown });
   };
+
+  /** The hall fills while the band plays, over the picture's place. The first picture takes it down. */
+  let hall: Element | null = null;
+  const dropHall = (): void => { hall?.remove(); hall = null; };
 
   /** What `frame` needs to be drawn right now, or null. */
   const drawable = (bout: number, frame: number): { fp: Extract<FlashPlan, { ok: true }>; images: Map<string, CanvasImageSource> } | null => {
@@ -209,26 +248,33 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
     const f = o.plan.bouts[bout]!.frames[frame]!;
     const d = ctx ? drawable(bout, frame) : null;
     if (!d || !ctx) return 0;
-    const at = Math.max(0, Math.min(1, d.fp.hit ?? DEFAULT_HIT)) * f.ms;
+    // The timekeeper waits for the call: the match's first picture holds until the announcer is done, then moves.
+    const lead = called === bout ? 0 : speak(o.plan.bouts[bout]!.calls?.before ?? []);
+    called = bout;
+    const at = lead + Math.max(0, Math.min(1, d.fp.hit ?? DEFAULT_HIT)) * f.ms;
     try { paper(); drawPainting(ctx, d.fp.plan, d.images, { react: 1, later, hit: at }); } catch { return 0; }
     canvas.setAttribute('data-frame', f.frame);
-    const bt = o.plan.bouts[bout]!;
+    dropHall();
+    const bt = o.plan.bouts[bout]!, stamp = generation;
     if (opened !== bout) {
       opened = bout;
-      if (audible(generation) && f.frame !== 'bell') o.mixer.play('bell-open');
+      o.mixer.band(null, 1200);
+      if (f.frame !== 'bell') {
+        if (lead) later(() => { if (audible(stamp)) o.mixer.play('bell-open'); }, lead);
+        else if (audible(stamp)) o.mixer.play('bell-open');
+      }
     }
-    const stamp = generation;
     if (bt.caption && !bt.captionAtBell && frame === bt.frames.length - 1) boutLine.textContent = bt.caption;
     if (f.words) live.textContent = f.words;
     // the plan's timed sounds; each fires once, never after Next bout, skip or the end (cleared), never with Sound off
-    for (const c of f.cues ?? []) later(() => { if (audible(stamp)) o.mixer.play(takes.get(c)!, c.quiet ? THIN_GAIN : 1); }, c.at);
+    for (const c of f.cues ?? []) later(() => { if (audible(stamp)) o.mixer.play(takes.get(c)!, c.quiet ? THIN_GAIN : 1); }, lead + c.at);
     const ruling = f.rulingAt;
-    if (ruling !== undefined) later(() => rule(bout, stamp, f.ms - ruling), ruling);
-    if (f.mark) { const mk = f.mark; later(() => markFall(mk, true), mk.at); }
+    if (ruling !== undefined) later(() => rule(bout, stamp, f.ms - ruling), lead + ruling);
+    if (f.mark) { const mk = f.mark; later(() => markFall(mk, true), lead + mk.at); }
     later(() => {
       if (f.sound && audible(stamp)) playQuiet(takes.get(f)!, f.quiet);
     }, at);
-    return f.ms;
+    return lead + f.ms;
   };
 
   const tryFinish = (fin: NonNullable<PlayOpts['finish']>, c: CanvasRenderingContext2D, which: 'moment' | 'result', animate = false): boolean => {
@@ -242,13 +288,32 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
     if (!b) { end(false); return; }
     const go = (ms: number): void => { if (ms <= 0) run(i + 1); else later(() => run(i + 1), ms); };
     switch (b.kind) {
-      case 'open': go(OPEN_MS); return;
+      case 'open': {
+        const op = o.opening;
+        if (!op) { go(OPEN_MS); return; }
+        boutLine.textContent = op.title;
+        hall = op.hall?.() ?? null;
+        if (hall) dlg.append(hall);
+        const stamp = generation, ids = op.says.map(s => s.id);
+        const start = (): void => {
+          if (audible(stamp) && o.mixer.length([op.music, ...ids])) {
+            o.mixer.band(op.music);
+            for (const s of op.says) later(() => { if (audible(stamp)) o.mixer.say(s.id, o.mixer.length([s.id])); }, s.at);
+            go(op.ms);
+          } else if (audible(stamp) && clock() < OPENING_WAIT_MS) later(start, POLL_MS);
+          else go(Math.max(0, OPEN_MS - clock()));
+        };
+        start();
+        return;
+      }
       case 'bout': {
         const bt = o.plan.bouts[b.bout]!;
         const [x, y] = [nameOf(bt.ids[0]), nameOf(bt.ids[1])];
         boutLine.textContent = `${bt.title} · ${x} vs. ${y}`;
         result.textContent = '';
         openSlip(bt);
+        const house = b.bout === total - 1 && o.mainBed ? o.mainBed : o.bed;
+        if (house !== bed) { bed = house; if (house && audible(generation) && o.mixer.length([house])) o.mixer.bed(house); }
         live.textContent = `Bout ${b.bout + 1} of ${total}, ${x} against ${y}`;
 
         paper();
@@ -296,7 +361,7 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
         rule(b.bout, generation);
         // a deciding fall no frame marked (a DQ, a painted finish) gets its pencil here; Next bout settled quietly first
         if (settleSlip(b.bout) > 0 && audible(generation)) o.mixer.play('pencil-tick');
-        go(resultMs(bt));
+        go(Math.max(resultMs(bt), heldUntil - clock()));
         return;
       }
       case 'end': end(false); return;
@@ -330,8 +395,11 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
     if (target < 0) return;
     clearTimers();
     generation++;
+    heldUntil = 0;
     o.mixer.stop();
-    if (audible(generation) && o.bed) o.mixer.bed(o.bed);
+    // A new champion's piece carries on into the results. Anything else the band is playing ends here.
+    if (!(cur.kind === 'result' && beats[target]?.kind === 'end')) o.mixer.band(null, 400);
+    if (audible(generation) && bed) o.mixer.bed(bed);
 
     if (cur.kind === 'bout' || cur.kind === 'frame' || cur.kind === 'finish') {
       ruled = cur.bout;
@@ -348,12 +416,16 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
   let requested = false;
   const startSound = (): void => {
     if (!audible(generation)) return;
-    if (o.bed) o.mixer.bed(o.bed);
+    if (bed) o.mixer.bed(bed);
     if (requested) return;
     requested = true;
     // A missing cue must never hold up the house or the show.
-    if (o.bed) void o.mixer.ready([o.bed]).then(() => { if (audible(generation) && o.bed) o.mixer.bed(o.bed); }, () => {});
+    if (o.bed) void o.mixer.ready([o.bed]).then(() => { if (audible(generation) && bed) o.mixer.bed(bed); }, () => {});
+    if (o.opening) void o.mixer.ready(openingFiles(o.opening)).catch(() => {});
     const ids = new Set<string>(['bell-open', 'bell-finish', ...takes.values()]);
+    for (const bt of o.plan.bouts) for (const id of [...bt.calls?.before ?? [], ...bt.calls?.after ?? []]) ids.add(id);
+    if (o.plan.bouts.some(bt => bt.calls?.crowned)) ids.add('champion');
+    if (o.mainBed) ids.add(o.mainBed);
     if (o.plan.bouts.some(bt => bt.finish && bt.ending.pin)) ids.add('count-fast');
     if (o.plan.bouts.some((bt) => bt.slip?.order)) ids.add('pencil-tick');
     void o.mixer.ready([...ids]).catch(() => {});
@@ -373,7 +445,7 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
     }
     pause.textContent = paused ? 'Play' : 'Pause';
     if (audible(generation)) startSound();
-    else { o.mixer.stop(); o.mixer.bed(null); }
+    else { o.mixer.stop(); o.mixer.bed(null); o.mixer.band(null, 200); }
     timers.forEach(arm);
   };
   const toggle = () => retime(!paused, speed);
@@ -382,8 +454,10 @@ export function playShow(root: HTMLElement, o: PlayOpts): { next(): void; skip()
     if (ended || target < 0) return;
     clearTimers();
     generation++;
-    opened = ruled = -1;
+    called = opened = ruled = -1;
+    heldUntil = 0;
     o.mixer.stop();
+    o.mixer.band(null, 400);
     startSound();
     run(target);
   };

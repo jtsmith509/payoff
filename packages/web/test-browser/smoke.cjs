@@ -15502,7 +15502,7 @@ async function webkitOffice(browser) {
     await page.waitForFunction(() => document.querySelector('#ms-live')?.textContent, null, { timeout: 15000 });
     const open = await page.evaluate(() => ({ live: document.querySelector('#ms-live')?.textContent ?? '', night: document.querySelector('#ms-night')?.textContent ?? '',
       sound: document.querySelector('#ms-sound')?.getAttribute('aria-pressed') ?? '', modal: document.querySelector('#match-show')?.open === true }));
-    await page.waitForFunction(() => document.querySelector('#ms-bout')?.textContent, null, { timeout: 15000 });
+    await page.waitForFunction(() => document.querySelector('#ms-live')?.textContent, null, { timeout: 15000 });
     const first = await page.evaluate(() => document.querySelector('#ms-bout').textContent);
     const total = Number(/of (\d+)/.exec(open.live)?.[1] ?? 0);
     await page.waitForFunction(() => { const c = document.querySelector('#ms-canvas'); if (!c) return false; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 4 * 97) if (d[i] > 0) return true; return false; }, null, { timeout: 20000 });
@@ -15531,7 +15531,7 @@ async function webkitOffice(browser) {
   {
     const { ctx, page, errors } = await toShowRun(browser, { viewport: { width: 360, height: 800 } });
     await showUp(page);
-    await page.waitForFunction(() => document.querySelector('#ms-bout')?.textContent, null, { timeout: 15000 });
+    await page.waitForFunction(() => /^Bout 1 of/.test(document.querySelector('#ms-live')?.textContent ?? ''), null, { timeout: 15000 });
     const live = () => page.evaluate(() => document.querySelector('#ms-live')?.textContent ?? '');
     const l1 = await live();
     const box = await page.evaluate(() => {
@@ -15565,7 +15565,7 @@ async function webkitOffice(browser) {
   {
     const { ctx, page, errors } = await toShowRun(browser);
     await showUp(page);
-    await page.waitForFunction(() => document.querySelector('#ms-bout')?.textContent, null, { timeout: 15000 });
+    await page.waitForFunction(() => document.querySelector('#ms-live')?.textContent, null, { timeout: 15000 });
     const total = Number(/of (\d+)/.exec(await page.evaluate(() => document.querySelector('#ms-live').textContent))?.[1] ?? 0);
     // The earlier bouts are moved through with Next bout; the last plays as it is timed.
     for (let n = 1; n < total; n++) {
@@ -15589,7 +15589,7 @@ async function webkitOffice(browser) {
   {
     const { ctx, page, errors } = await toShowRun(browser);
     await showUp(page);
-    await page.waitForFunction(() => document.querySelector('#ms-bout')?.textContent, null, { timeout: 15000 });
+    await page.waitForFunction(() => document.querySelector('#ms-live')?.textContent, null, { timeout: 15000 });
     const total = Number(/of (\d+)/.exec(await page.evaluate(() => document.querySelector('#ms-live').textContent))?.[1] ?? 0);
     for (let n = 1; n < total; n++) {
       await page.raw.click('#ms-next');
@@ -15626,18 +15626,21 @@ async function webkitOffice(browser) {
     check(!seen.show && errors.length === 0, `an ordinary week's Run opens no match show (${JSON.stringify({ seen, errors })})`);
   }
   // 236. The flash files missing (Task 7): with /flashes/ answering 404, a first bout with nothing to show ends the show
-  // within FIRST_WAIT_MS (1.5 s from its open) and the results follow from the top.
+  // within FIRST_WAIT_MS (1.5 s from its open) and the results follow from the top. With the band playing, the hall's
+  // opening plays out first (I506), which gives slow pictures longer to arrive.
   {
     globalThis.__flashBlock = 'block';
     try {
-      const { ctx, page, errors } = await toShowRun(browser);
+      for (const muted of [true, false]) {
+      const { ctx, page, errors } = await toShowRun(browser, { muted });
       await showUp(page);
       const t0 = Date.now();
       const top = await resultsTop(page);
       const took = Date.now() - t0;
       const gone = await page.evaluate(() => !document.querySelector('#match-show'));
       await ctx.close();
-      check(gone && took <= 1500 + 800 && topOk(top) && errors.length === 0, `with the flash files missing the show ends within FIRST_WAIT_MS + 800 ms (the page's own 300 ms settle included) and the results follow from the top (${JSON.stringify({ took, gone, top, errors })})`);
+      check(gone && took <= (muted ? 1500 : 5650) + 800 && topOk(top) && errors.length === 0, `with the flash files missing${muted ? ' and Sound off' : ''} the show ends within ${muted ? 'FIRST_WAIT_MS' : 'its opening'} + 800 ms (the page's own 300 ms settle included) and the results follow from the top (${JSON.stringify({ took, gone, top, errors })})`);
+      }
     } finally { globalThis.__flashBlock = undefined; }
   }
   // 237. Free agents at 360 px (Management at 360, D227): two-line rows, no table, nothing wider than the phone; the
@@ -15956,7 +15959,7 @@ async function webkitOffice(browser) {
   {
     const { ctx, page, errors } = await toShowRun(browser, { viewport: { width: 1440, height: 900 } });
     await showUp(page);
-    await page.waitForFunction(() => document.querySelector('#ms-bout')?.textContent, null, { timeout: 15000 });
+    await page.waitForFunction(() => document.querySelector('#ms-live')?.textContent, null, { timeout: 15000 });
     const look = () => page.evaluate(() => {
       const d = document.querySelector('#match-show'), r = (s) => document.querySelector(s)?.getBoundingClientRect();
       const c = r('#ms-canvas'), res = r('#ms-result');
@@ -21270,7 +21273,7 @@ async function webkitOffice(browser) {
     const { ctx, page, errors } = await toShowRun(browser, { viewport: { width: 320, height: 720 } });
     await showUp(page);
     if (await page.evaluate(() => document.querySelector('#ms-sound').getAttribute('aria-pressed') === 'true')) await page.raw.click('#ms-sound');
-    await page.waitForFunction(() => document.querySelector('#ms-bout')?.textContent, null, { timeout: 15000 });
+    await page.waitForFunction(() => document.querySelector('#ms-live')?.textContent, null, { timeout: 15000 });
     await page.raw.click('#ms-next');
     const verdict = await page.evaluate(() => {
       const d = document.querySelector('#match-show'), t = s => d.querySelector(s).textContent;
@@ -23376,7 +23379,7 @@ async function webkitOffice(browser) {
     await p.click('#ms-sound');
     await p.waitForFunction(() => {
       const files = window.performance.getEntriesByType('resource').map(e => e.name);
-      return files.some(n => n.includes('/sounds/house-')) && files.some(n => n.includes('/sounds/bell-open.mp3'));
+      return files.some(n => /\/sounds\/(house-|hall\.)/.test(n)) && files.some(n => n.includes('/sounds/bell-open.mp3'));
     }, null, { timeout: 15000 });
     const ready = await soundFiles();
     await p.click('#ms-skip');
@@ -36798,7 +36801,7 @@ async function webkitOffice(browser) {
     await titleInfo(page, 'credits');
     const said = await page.evaluate(() => ({ first: document.querySelector('#credits p').textContent, all: document.querySelector('#credits').textContent,
       size: parseFloat(window.getComputedStyle(document.querySelector('#how-made')).fontSize), fits: document.documentElement.scrollWidth <= 320 }));
-    const words = "AI wrote Payoff's code, painted its pictures and made its music. It wrote most of the words, too. A person decided what the game should be, tested it and chose what stayed. Every name is invented.";
+    const words = "AI wrote Payoff's code, painted its pictures and made its music, its announcer and its crowd. It wrote most of the words, too. A person decided what the game should be, tested it and chose what stayed. Every name is invented.";
     check(said.first === words && /SIL Open Font License/.test(said.all) && said.size >= 16 && said.fits && !(await lowContrast(page, '#how-made')).length && !errors.length,
       `Credits say how the game was made, first and in full (${JSON.stringify(said.first)}, ${said.size} px)`);
     await ctx.close();
@@ -36830,6 +36833,114 @@ async function webkitOffice(browser) {
       await ctx.close();
     }
     check(n > 20 && !bad.length, `Every Settings control reads under the mouse, light and dark (${n} looked at; faint: ${JSON.stringify([...new Set(bad)])})`);
+  }
+  // 1750. Show night has a sound (I506): the band and the welcome under the hall, a call before each bell, and the office's music after the last of it.
+  {
+    const watchShow = () => {
+      window.__soundLog = []; window.__show = [];
+      const push = window.__soundLog.push.bind(window.__soundLog);
+      window.__soundLog.push = (e) => {
+        window.__show.push({ id: e.id, at: Math.round(window.performance.now()), frame: document.querySelector('#ms-canvas')?.dataset.frame ?? null, hall: !!document.querySelector('.ms-hall'), title: document.querySelector('#ms-bout')?.textContent ?? '' });
+        return push(e);
+      };
+    };
+    for (const [width, height] of [[1100, 900], [390, 844]]) {
+      const asked = [];
+      const { ctx, page, errors } = await toShowRun(browser, { init: watchShow, viewport: { width, height }, beforeFinish: async (p) => { p.on('request', (r) => { if (r.url().includes('/sounds/')) asked.push(r.url()); }); } });
+      await showUp(page);
+      const hall = await page.evaluate(() => {
+        const q = document.querySelector('.ms-hall')?.getBoundingClientRect(), c = document.querySelector('#ms-canvas').getBoundingClientRect();
+        return q && { same: Math.abs(q.left - c.left) < 2 && Math.abs(q.top - c.top) < 2 && Math.abs(q.width - c.width) < 2 && Math.abs(q.height - c.height) < 2, wide: Math.round(q.width), name: document.querySelector('.ms-hall svg')?.getAttribute('aria-label'), side: document.documentElement.scrollWidth <= window.innerWidth };
+      });
+      await page.waitForFunction(() => window.__show.some((x) => x.id === 'bell-finish') && window.__show.at(-1).id.startsWith('say-'), null, { timeout: 40000 });
+      const s = await page.evaluate(() => window.__show);
+      const ids = s.map((x) => x.id), at = (id) => s.find((x) => x.id === id);
+      const start = s.filter((x) => /^(band|say-|bell-)/.test(x.id)).slice(0, 5).map((x) => x.id).join();
+      check(start === 'band,say-port-quinlan,say-one-fall,bell-open,bell-finish' && at('band').title === 'Port Quinlan Memorial Hall' && at('say-port-quinlan').hall && !at('bell-open').hall
+        && at('bell-open').frame === 'bell' && at('bell-open').at - at('say-one-fall').at > 3800, `at ${width} px the band and the welcome play under the hall, and the first bell waits for the call ${JSON.stringify(s.slice(0, 5))}`);
+      check(hall?.same && hall.side && /before the first bell/.test(hall.name ?? ''), `the hall stands where the matches will, at ${width} px ${JSON.stringify(hall)}`);
+      const bell = at('bell-finish').at, verdict = s.find((x) => x.at > bell && x.id.startsWith('say-'));
+      check(verdict?.id === 'say-winner' && verdict.at - bell >= 900 && verdict.at - bell < 1500, `the verdict comes a second after the bell ${JSON.stringify([bell, verdict])}`);
+      check(asked.some((u) => /\/sounds\/hall\.mp3$/.test(u)) && !asked.some((u) => /champion|classic/.test(u)), `a night asks only for its own recordings ${asked.map((u) => u.split('/').pop()).filter((u) => !/^(chop|bump|rope|mat|slam|count)/.test(u)).join()}`);
+      // Double speed is quiet, and nothing waits for a call there.
+      await page.raw.click('#ms-speed');
+      const from = await page.evaluate(() => window.__show.length);
+      await page.waitForFunction(() => /^Bout 3 of/.test(document.querySelector('#ms-live')?.textContent ?? ''), null, { timeout: 30000 });
+      const more = await page.evaluate((n) => window.__show.slice(n).map((x) => x.id), from);
+      check(!more.length, `double speed says nothing ${JSON.stringify(more)} after ${ids.length}`);
+      await page.raw.click('#ms-skip');
+      await page.waitForFunction(() => !document.querySelector('#match-show'));
+      check(!errors.length, `the show ends without a fault ${JSON.stringify(errors)}`);
+      await ctx.close();
+    }
+  }
+  // 1751. With Sound off, show night asks for no recordings and keeps its old pace; the setting says what it covers.
+  {
+    const asked = [];
+    const { ctx, page, errors } = await toShowRun(browser, { muted: true, init: () => { window.__soundLog = []; }, beforeFinish: async (p) => { p.on('request', (r) => { if (r.url().includes('/sounds/')) asked.push(r.url()); }); } });
+    const t = Date.now();
+    await showUp(page);
+    await page.raw.waitForSelector('#ms-canvas[data-frame]', { timeout: 8000 });
+    const wait = Date.now() - t;
+    await page.waitForFunction(() => /^Bout 2 of/.test(document.querySelector('#ms-live')?.textContent ?? ''), null, { timeout: 25000 });
+    const log = await page.evaluate(() => window.__soundLog.length);
+    check(!asked.length && !log && wait < 3000, `Sound off: nothing asked for, nothing played, the first match after a second ${JSON.stringify({ asked, log, wait })}`);
+    await page.raw.click('#ms-skip');
+    await page.waitForFunction(() => !document.querySelector('#match-show'));
+    check(!errors.length, 'and no fault ' + JSON.stringify(errors));
+    await ctx.close();
+    const s = await fresh(browser);
+    await titleInfo(s.page);
+    const note = await s.page.textContent('#sound-toggle-note');
+    check(note === 'The announcer, the band and the crowd on show night.', `the Sound setting says what it covers: ${note}`);
+    await s.ctx.close();
+  }
+  // 1752. A new champion gets the band's piece once, it carries on over the results, and the office's music waits for it.
+  {
+    deployment = musicSite('one.mp3 two.mp3 three.mp3');
+    const { ctx, page, errors } = await fresh(browser, () => { window.__soundLog = []; window.__SOUND_AT = []; window.__long = []; const later = window.setTimeout.bind(window); window.setTimeout = (f, ms, ...a) => { if (ms > 25000) window.__long.push(ms); return later(f, ms, ...a); }; if (!localStorage.getItem('payoff-music')) localStorage.setItem('payoff-music', 'off'); const push = window.__soundLog.push.bind(window.__soundLog); window.__soundLog.push = (e) => { window.__SOUND_AT.push([e.id, window.performance.now()]); return push(e); }; }, { show: true });
+    await sandboxRun(page);
+    deployment = null;
+    await listenForMusic(page);
+    await page.evaluate(() => localStorage.setItem('payoff-music', 'on'));
+    await page.keyboard.press('Shift');
+    await page.click('#play-ahead summary');
+    await page.click('#play-go');
+    await page.waitForSelector('#recap');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#card-tab-big', { timeout: 60000 });
+    await page.click('#card-tab-big');
+    await page.waitForSelector('#big-card .bout.main');
+    await page.selectOption('#big-card .bout.main select[id$="-finish"]', 'clean');
+    await page.waitForFunction(() => window.musicTrace.starts.length > 0, null, { timeout: 15000 });
+    await runCards(page);
+    await showUp(page);
+    await page.waitForFunction(() => document.querySelector('#ms-live')?.textContent, null, { timeout: 20000 });
+    await page.raw.click('#ms-main');
+    await page.waitForFunction(() => window.__soundLog.some((x) => x.id === 'champion'), null, { timeout: 90000 });
+    const after = await page.evaluate(() => window.__SOUND_AT.map((x) => x[0]).filter((x) => /^(say-|champion|bell-f)/.test(x)).slice(-4).join());
+    check(/^bell-finish,(say-winner|say-dq),say-new,champion$/.test(after), `a new champion: the bell, the verdict, "and new champion", then the band ${after}`);
+    const held = await page.evaluate(() => !!document.querySelector('#match-show'));
+    await page.waitForFunction(() => !document.querySelector('#match-show'), null, { timeout: 20000 });
+    const done = await page.evaluate(() => ({ at: window.performance.now(), starts: window.musicTrace.starts.length, piece: window.__SOUND_AT.find((x) => x[0] === 'champion')[1] }));
+    await page.waitForTimeout(3000);
+    const quiet = await page.evaluate(() => window.musicTrace.starts.length);
+    check(held && done.at - done.piece > 3300 && done.at - done.piece < 6000 && quiet === done.starts, `the belt is held up while it plays, and the office's music waits ${JSON.stringify({ held, ms: done.at - done.piece, quiet, starts: done.starts })}`);
+    // The page's own timer for the music's return: a second after the last of a 37-second piece.
+    const back = await page.evaluate(() => window.__long.at(-1)) + done.at - done.piece;
+    check(back > 37000 && back < 39000, `the office's music is due back when the band is done, ${Math.round(back)} ms after it began`);
+    // Leave the page while the band plays on: it stops, and the office's music is there on the way back.
+    const left = await page.evaluate(async () => {
+      const n = window.musicTrace.starts.length, see = (hidden) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden }); document.dispatchEvent(new window.Event('visibilitychange')); };
+      see(true);
+      await new Promise((r) => setTimeout(r, 300));
+      const away = window.musicTrace.starts.length;
+      see(false);
+      await new Promise((r) => setTimeout(r, 2500));
+      return [n, away, window.musicTrace.starts.length];
+    });
+    check(left[1] === left[0] && left[2] === left[0] + 1 && !errors.length, `leaving the page ends the piece, and the office's music is there on the way back ${left} ${JSON.stringify(errors)}`);
+    await ctx.close();
   }
 
   await browser.close();

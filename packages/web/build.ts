@@ -245,9 +245,8 @@ function ship(name: string, files: { src: string; name: string }[]): number {
 }
 checkPortraitBudget(ship('portraits', portraits.files));
 checkSceneBudget(ship('scenes', scenes.files));
-for (const [name, dir, ext] of [['finishes', 'art/finishes/derived', '.webp'], ['flashes', 'art/flashes/derived', '.webp'], ['sounds', 'art/sounds/b', '.mp3'], ['intro', 'art/intro/derived', '.webp'], ['streets', 'art/streets/derived', '.webp']] as const) {
-  const src = join(here, dir);
-  const bytes = ship(name, readdirSync(src).filter(f => f.endsWith(ext)).map(f => ({ src: join(src, f), name: f })));
+for (const [name, dir, ext] of [['finishes', 'art/finishes/derived', '.webp'], ['flashes', 'art/flashes/derived', '.webp'], ['sounds', 'art/sounds/b art/sounds/show', '.mp3'], ['intro', 'art/intro/derived', '.webp'], ['streets', 'art/streets/derived', '.webp']] as const) {
+  const bytes = ship(name, dir.split(' ').map(d => join(here, d)).flatMap(src => readdirSync(src).filter(f => f.endsWith(ext)).map(f => ({ src: join(src, f), name: f }))));
   if (name === 'intro') checkIntroBudget(bytes);
 }
 // The optional matching cels share the finish cache. Only the packed copies ship.

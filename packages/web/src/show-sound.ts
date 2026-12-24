@@ -46,12 +46,26 @@ export interface Mixer {
   play(id: string, gain?: number, limitMs?: number): void;
   bed(id: string | null): void;
   mute(on: boolean): void;
-  /** Fade only the current sounds, or cut them immediately on a skip. */
+  /** Fade only the current sounds, or cut them immediately on a skip. The band plays on: only `band` or Sound off ends it. */
   stop(fadeMs?: number): void;
+  /** How long these take one after another, in ms: 0 when any of them can't play now. */
+  length(ids: readonly string[]): number;
+  /** The announcer: one call. The house and the band drop under him for `underMs`. */
+  say(id: string, underMs: number): void;
+  /** The band: one piece, once. Null fades out what it's playing. */
+  band(id: string | null, fadeMs?: number): void;
+  /** What's left of the band's piece, in ms. */
+  bandLeft(): number;
 }
 
 const BED_GAIN = 0.25, FADE_S = 0.5;
 export const SHOW_GAIN = 0.63; // room for the referee, the ring and the house together
+/** The announcer over the house, the band under its title, and the share of their level both keep while he speaks. */
+const SAY_GAIN = 0.8, BAND_GAIN = 0.5, UNDER = 0.4;
+/** Every file the announcer, the band and the crowd recordings add (backlog 170), as art/derive-show-sounds.ts cuts them. */
+export const SHOW_SOUNDS = ['say-ladies', 'say-one-fall', 'say-falls', 'say-main', 'say-winner', 'say-dq', 'say-draw', 'say-new', 'say-still',
+  'say-llt', 'say-cage', 'say-nodq', 'say-classic', 'say-title', 'say-port-quinlan', 'say-millbrook', 'say-fairview', 'say-cedar-falls', 'say-lone-pine',
+  'band', 'classic', 'champion', 'cheer', 'boo', 'gasp', 'hall', 'roar'] as const;
 
 /** The browser checks' hook: record only one-shots whose source actually started. */
 function logSound(id: string, gain: number): void {
@@ -60,7 +74,7 @@ function logSound(id: string, gain: number): void {
     if (Array.isArray(log)) log.push({ id, gain });
   } catch { /* never in the way */ }
 }
-const SILENT: Mixer = { ready: async () => {}, play() {}, bed() {}, mute() {}, stop() {} };
+const SILENT: Mixer = { ready: async () => {}, play() {}, bed() {}, mute() {}, stop() {}, length: () => 0, say() {}, band() {}, bandLeft: () => 0 };
 
 /** A mixer over `${base}${id}.mp3`; a null context gives a silent one. */
 export function makeMixer(base: string, ctx: AudioContext | null): Mixer {
@@ -86,6 +100,32 @@ export function makeMixer(base: string, ctx: AudioContext | null): Mixer {
   }
   let shots = output(SHOW_GAIN), direct = output(1);
   let bedNow: { id: string; src: AudioBufferSourceNode; gain: GainNode } | null = null;
+  let bandNow: { src: AudioBufferSourceNode; gain: GainNode; end: number } | null = null;
+  /** Hold a level down for a while, then bring it back. */
+  function under(node: GainNode | null | undefined, level: number, ms: number): void {
+    if (!node) return;
+    try {
+      const t = audio.currentTime, back = t + ms / 1000;
+      node.gain.cancelScheduledValues(t);
+      node.gain.setValueAtTime(level, t);
+      node.gain.linearRampToValueAtTime(level * UNDER, t + 0.15);
+      node.gain.setValueAtTime(level * UNDER, back);
+      node.gain.linearRampToValueAtTime(level, back + 0.15);
+    } catch { /* it stays at its level */ }
+  }
+  function endBand(fadeMs: number): void {
+    const b = bandNow;
+    bandNow = null;
+    if (!b) return;
+    try {
+      const t = audio.currentTime;
+      if (fadeMs <= 0) { b.src.stop(); return; }
+      b.gain.gain.cancelScheduledValues(t);
+      b.gain.gain.setValueAtTime(b.gain.gain.value, t);
+      b.gain.gain.linearRampToValueAtTime(0, t + fadeMs / 1000);
+      b.src.stop(t + fadeMs / 1000);
+    } catch { /* already finished */ }
+  }
   function stop(fadeMs = 0) {
     generation++;
     const now = audio.currentTime, end = now + fadeMs / 1000;
@@ -104,7 +144,11 @@ export function makeMixer(base: string, ctx: AudioContext | null): Mixer {
     for (const src of active) {
       try { if (fadeMs > 0) src.stop(end); else src.stop(); } catch { /* already finished */ }
     }
-    if (!fadeMs) active.clear();
+    if (!fadeMs) {
+      active.clear();
+      // A call cut short leaves nothing turned down behind it.
+      try { shots?.gain.cancelScheduledValues(now); shots?.gain.setValueAtTime(SHOW_GAIN, now); } catch { /* it comes back on its own */ }
+    }
     bedNow = null;
   }
 
@@ -179,9 +223,56 @@ export function makeMixer(base: string, ctx: AudioContext | null): Mixer {
     },
     mute(on) {
       muted = on;
-      if (on) stop();
+      if (on) { stop(); endBand(0); }
     },
     stop,
+    length(ids) {
+      if (muted) return 0;
+      let ms = 0;
+      for (const id of ids) {
+        const buf = buffers.get(id);
+        if (!buf) return 0;
+        ms += buf.duration * 1000;
+      }
+      return Math.round(ms);
+    },
+    say(id, underMs) {
+      try {
+        const buf = buffers.get(id);
+        if (!buf || muted) return;
+        resume();
+        under(shots, SHOW_GAIN, underMs);
+        under(bandNow?.gain, BAND_GAIN, underMs);
+        const level = audio.createGain();
+        level.gain.value = SAY_GAIN;
+        level.connect(audio.destination);
+        const src = audio.createBufferSource();
+        src.buffer = buf;
+        src.connect(level);
+        start(src);
+        logSound(id, SAY_GAIN);
+      } catch { /* silent */ }
+    },
+    band(id, fadeMs = 900) {
+      try {
+        endBand(fadeMs);
+        const buf = id ? buffers.get(id) : undefined;
+        if (!id || !buf || muted) return;
+        resume();
+        const gain = audio.createGain();
+        gain.gain.value = BAND_GAIN;
+        gain.connect(audio.destination);
+        const src = audio.createBufferSource();
+        src.buffer = buf;
+        src.connect(gain);
+        src.start();
+        bandNow = { src, gain, end: audio.currentTime + buf.duration };
+        logSound(id, BAND_GAIN);
+      } catch { /* silent */ }
+    },
+    bandLeft() {
+      return bandNow ? Math.max(0, Math.round((bandNow.end - audio.currentTime) * 1000)) : 0;
+    },
   };
 }
 
