@@ -369,8 +369,9 @@ function shimResults(page) {
     }
     if (sel === '#intro-close' && opened && (await $('dialog.panel[open]'))) { const was = opened; await shut(); await click(sel, opts); await toStep(was); return; }
     await panelLast(sel); await openMenu(sel); await openRowFor(sel);
-    // A Lock that stays grey says why under it: the reason belongs in the failure (Version 368: check 305 stuck once on GitHub and never again).
-    return click(sel, opts).catch(async (e) => { throw sel === '#lock-bout' ? new Error(`${e.message}\nthe page's reason: ${await page.evaluate(() => document.querySelector('#why-lock-bout')?.textContent ?? 'none shown')}`) : e; });
+    // A Lock that stays grey says why under it: the reason belongs in the failure, with the last presses the page saw
+    // (Version 368: check 305 stuck once on GitHub and never again; Version 370: the call's Lock did, in check 94).
+    return click(sel, opts).catch(async (e) => { throw sel === '#lock-bout' || sel === '#call-lock' ? new Error(`${e.message}\n${await stuckLock(page)}`) : e; });
   };
   // A tap on a panel's control waits out the panel's first 600 ms, when it ignores taps (A3c), however it came to be open.
   const tap = page.tap.bind(page);
@@ -697,6 +698,15 @@ async function fresh(browser, init, opts = {}) {
   if (init) await ctx.addInitScript(init);
   // The match show is off in every check but its own ({ show: true }), as a player's Run would otherwise open it first.
   if (!opts.show) await ctx.addInitScript(() => { try { localStorage.setItem('payoff-match-show', 'off'); } catch { /* none */ } });
+  // The last presses, for `stuckLock`: which event, on what, in which choice.
+  await ctx.addInitScript(() => {
+    const seen = window.__presses = [];
+    for (const type of ['mousedown', 'mouseup', 'click']) window.addEventListener(type, (e) => {
+      const on = e.target instanceof window.Element ? e.target : null;
+      seen.push(`${Math.round(window.performance.now())} ${type} ${on?.id || on?.className || on?.tagName || '?'} in ${on?.closest('[id]')?.id ?? '?'}`);
+      if (seen.length > 15) seen.shift();
+    }, true);
+  });
   const page = shimResults(await ctx.newPage());
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -1505,11 +1515,20 @@ const saved = (page) => page.evaluate(() => {
   const raw = localStorage.getItem(key);
   return JSON.parse(key === 'payoff-road-to-december' ? raw : window.__payoffExpand(window.__payoffUnpack(raw.slice(raw.indexOf('\n') + 1))));
 });
+/** Why a Lock is grey, for a failure's message: its reason on the page, what is picked, and the last presses the page saw. */
+const stuckLock = (page) => page.evaluate(() => `the page's reason: ${JSON.stringify({
+  why: (document.querySelector('#why-lock-bout') ?? document.querySelector('#call-status'))?.textContent ?? 'none shown',
+  picked: [...document.querySelectorAll('.step-opt[aria-pressed="true"]')].map(b => b.id),
+  presses: window.__presses ?? [] })}`);
 /** Tests of the lineup editor start from the booker's proposal (the week opens on it, D131 J1; a loop builder is left). */
 /** The week opens on the call of its main event (BACKLOG 78): take Stan's winner and finish and lock, leaving his card. */
 async function takeCall(page) {
   if (await page.$('#finish-draw .booker-call') && !(await page.$('#step-finish .step-opt[aria-pressed="true"]'))) await page.click('#finish-draw');
-  else for (const st of ['winner', 'finish']) if (!(await page.$(`#step-${st} .step-opt[aria-pressed="true"]`))) await page.click(`#step-${st} .step-opt:not(.idea):has(.booker-call)`);
+  else for (const st of ['winner', 'finish']) if (!(await page.$(`#step-${st} .step-opt[aria-pressed="true"]`))) {
+    await page.click(`#step-${st} .step-opt:not(.idea):has(.booker-call)`);
+    await page.raw.waitForSelector(`#step-${st} .step-opt[aria-pressed="true"], #call-lock:not([disabled])`, { timeout: 10000 })
+      .catch(async () => { throw new Error(`the press on the booker's ${st} did not take\n${await stuckLock(page)}`); });
+  }
   await page.click('#call-lock');
   await page.waitForSelector('#approve-run:not([hidden])');
 }
