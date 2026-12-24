@@ -6673,7 +6673,7 @@ A station review with no counting shows is an early look. In the deciding week t
 - **One warning.** If the player's own cards, or a feud they planned to end or dropped, would leave nothing to settle at the Classic, he says so once before the week runs: *Run anyway*, *Change the cards* or *Not yet*. He's silent while a new feud can still be ready, and silent the next week. The rule is `leavesClassicBare` in `ai/december.ts`, read from the cards and never from how the week comes out.
 - **Measured** on territories 101–300: nobody reaches the Classic without a feud ready (35 of 200 today), and 198 of 200 settle one there (161 today). The [report](queue/reports/Q117.md) has the table and the two that don't.
 - **The story gets easier.** With the booker making every choice, the season is won in 130 of 200 territories, up from 93. That's 18.5 points, past the brief's 15. The goals are unchanged and the owner decides whether they should be harder.
-- *Checks.* `december-feud.test.ts` and `rules-december.test.ts` in the engine and the command line, new cases in the booker, hub, save and scenario tests, and browser checks 1590 and 1591.
+- *Checks.* `december-feud.test.ts` and `rules-december.test.ts` in the engine and the command line, new cases in the booker, hub, save and scenario tests, and browser checks 1590 and 1591. Check 178 moved to another territory, because Stan now settles its old feud in a cage.
 
 **I487 (2026-12-24). The office music (Version 354, Q114, backlog 143).** Page and build only. The owner's nine office tunes are in (D240), and music starts on (D244). No engine, save or story changes.
 

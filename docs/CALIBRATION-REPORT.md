@@ -1,6 +1,6 @@
 # Payoff M1a — calibration report
 
-Scenario `standard-1950s`, engine 0.76.0, ruleset formula-spec-0.3, constants `09e9f2f3dafbf3802dd9d063624c7593bbcbbd70dbe47de3ea1a165666e190e4`.
+Scenario `standard-1950s`, engine 0.77.0, ruleset formula-spec-0.3, constants `09e9f2f3dafbf3802dd9d063624c7593bbcbbd70dbe47de3ea1a165666e190e4`.
 100 seeds × 30 years on the real AI (owner pricing), 2699 territory-years; 20 fixed-price runs; controlled reruns on 100 seeds each. Fixed staff (spec §2.4).
 
 **Summary:** 21 measures meet their target, 2 miss, 11 are reported without a numeric target, 1 are unavailable (each with its reason). Meeting the targets is not part of M1a's definition of done (brief §10): this report is the starting point for tuning with the designer.
@@ -106,7 +106,7 @@ Each rerun changes the constants listed, on the same seeds, everything else equa
 
 ## Benchmark
 
-220 runs on 4 worker threads in 326 s wall time; median 6.44 s per 30-year world per worker, summary mode (Intel(R) Xeon(R) Processor @ 2.10GHz, 4 cores, Node v22.23.5). Target: 1–2 s per 30-year world (brief §7).
+220 runs on 2 worker threads in 654 s wall time; median 5.85 s per 30-year world per worker, summary mode (Intel(R) Xeon(R) Processor @ 2.10GHz, 4 cores, Node v22.23.5). Target: 1–2 s per 30-year world (brief §7).
 
 ## Version 271 (I404) · opening trade after the Star Power merge
 
@@ -145,3 +145,9 @@ The standard worlds run without the market and the new draw. The [market report]
 Engine 0.76.0 repeated the 220 runs on the same seeds. All 35 measures, their counts and the controlled comparisons match the 0.75.0 tables exactly. No constants changed. The two medians that moved by one floating-point step in Version 295 have moved back, with the run on Intel again.
 
 The standard worlds run without the offers. The [broadcast report](BROADCAST-REPORT.md) measures them on new careers and Channel 6.
+
+## Version 356 (I489) · a payoff in December
+
+Engine 0.77.0 repeated the 220 runs on the same seeds. All 35 measures, their counts and the controlled comparisons match the 0.76.0 tables exactly. No constants changed.
+
+The standard worlds run without the December rule, which only a new Road to December game takes. The [report](queue/reports/Q117.md) measures it on 200 territories.

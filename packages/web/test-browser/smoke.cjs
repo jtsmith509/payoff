@@ -13169,10 +13169,11 @@ async function webkitOffice(browser) {
   }
   // 178. Call the main event (BACKLOG 78): a big week calls Saturday's main event and Lock fills both cards, the loop as
   // Stan proposed it; Stan's blowoff shows on the call with Keep it going (a blowoff needs a winner, so the draw opens
-  // only once it's kept going); a feud the player laid out opens ticked as their plan.
+  // only once it's kept going); a feud the player laid out opens ticked as their plan. Territory 5's November main event is
+  // an ordinary fall: the usual territory now settles that feud in a cage (I489), where there's no DQ to warn about.
   {
     const { ctx, page, errors } = await fresh(browser);
-    await newRun(page);
+    await newRun(page, 5);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.$eval('#intro-close', (b) => b.click());
     await page.click('#play-ahead summary');
