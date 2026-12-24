@@ -31,8 +31,9 @@ The owner sent one on 2026-12-24 and chose it as **the sound for the whole set**
 | 2 | 2:29 | 65 beats a minute, F minor, exactly as loud as the first, darker, and the lead sits further back. The bass drops out for about ten seconds at two minutes, then the band comes back and it rings to a close | 5 |
 | 3 | 2:27 | 89 beats a minute, B flat, an easy walk, very even. Sounds closest to tune 2. It stops for half a second near the end, then one last chord | 3 |
 | 4 | 2:28 | 86 beats a minute, C major, steady, with a quiet last 25 seconds. It has the speed and key of the waltz but it's in four, not three | 4, without the waltz |
+| 5 | 2:29 | 60 beats a minute with a slow swing, F major. The lead waits 24 seconds. It's the furthest from the others in sound, and it grows: the middle is about 6 dB louder than the opening | 12 |
 
-Four of twelve, eight and a half minutes of music. All four are in four, so the waltz (4) is still worth asking for, with "three beats to the bar" in the words. The most different from these would be 7 (no drums), 10 (the organ) and 11 (piano alone). None is in the repository. That waits for the license terms. All four are recorded hot enough to clip, tune 3 the most, so a WAV or a quieter export is worth having if the generator offers one.
+Five tunes, eleven minutes of music. **The owner's free credits cover one more, so the first set is six,** which is enough to switch music on. The sixth should be the piano alone (11): all five so far are the whole band, between 60 and 89 beats a minute, and a tune without bass or drums is the biggest change in one try. The other prompts wait for more credits. None is in the repository. That waits for the license terms. All five are recorded hot enough to clip, tune 3 the most, so a WAV or a quieter export is worth having if the generator offers one.
 
 ## Paste this
 
@@ -83,7 +84,7 @@ Keep the ones you forgot were on.
 
 - Each whole file, WAV if the generator offers it, or the best MP3. A link that runs out in an hour is fine if it comes while we're talking.
 - The generator's name, the date and the plan you're on.
-- **Its license terms, once, saved as a page or a PDF.** They have to allow music in a game that's sold. Free plans often don't, so check before you make all twelve. No tune goes into the game or its repository until we have this.
+- **Its license terms, once, saved as a page or a PDF.** They have to allow music in a game that's sold. Free plans often don't, and paying later may not cover tunes already made, so check before making more. **These five were made on free credits, so this is the open question.** No tune goes into the game or its repository until we have this.
 
 ## What happens next
 
