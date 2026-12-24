@@ -15,6 +15,14 @@ const base: WeekListInput = {
   deals: [], pool: [], previous: [], plans: [], plan: p => 'Protect ' + names[p.who[0]!] + ' through October',
 };
 describe('the week before approval', () => {
+  it('names the booker’s time changes after the one choice the player made', () => {
+    const matches = proposal.loop.matches.map(m => ({ ...m, minutes: 10 }));
+    const list = weekList({ ...base, cards: { loop: { ...proposal.loop, matches } }, mine: m => m.id === 'two' });
+    expect(list.summary).toBe('This week: 1 bout');
+    expect(list.rows.map(r => r.text)).toEqual([expect.stringContaining('Cal Crane')]);
+    expect(list.staff).toContain('Johnny Pike books the other bout.');
+    expect(list.adjustments).toEqual(['Road · Al Archer vs Bob Birch · 8 min → 10 min']);
+  });
   it('lists the calls in the weekly record, keeping staff work together at the end', () => {
     const cards: WeekCards = { loop: { ...proposal.loop,
       matches: [{ ...proposal.loop.matches[0]!, plannedWinner: 'b', minutes: 12 }, proposal.loop.matches[1]!],

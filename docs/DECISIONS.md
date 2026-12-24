@@ -6458,3 +6458,34 @@ A station review with no counting shows is an early look. In the deciding week t
 - *Count.* The same twenty careers now have drawings in both views of all 1,920 finishes, up from 1,804. The additions are 71 decisions, 23 called off and 22 belts. The ten new files take 871,614 bytes beside a 2,897,195-byte page on release-next at `7bcb2a23`.
 
 *Checks.* `ringside-poses` covers all nine pairings, placement, colours and files. `finish-load` checks a late giant across visits. Browser 1250–1253 check both views in motion and held at 320 px, including two giants, a mask, the cage and a missing layer. Browser 1070–1075 still cover the earlier builds, a late official and the named championship.
+
+**I463 (2026-12-23). Then and now in the Books and on a feud (Version 330, Q80, BACKLOG 138).** Page only. No new saved figures or engine changes.
+
+- Weekly accounts compare closing cash and mean weekly gate and paid attendance, including Saturdays. Name the weeks and years. Show Current alone through four weeks, then compare with the opening four until all four corresponding weeks a year earlier are on the books. A gap shortens the current reading or removes the comparison.
+- An open feud uses only meetings since that feud began. Compare the first and last two matches, or the first and latest below four. A single match stands alone. Each appearance contributes its house and the critic’s rating. Heat is the booker’s estimate at the close of the last week in each group. On Champion keep the letter grade and the critic’s stars and leave out crowds.
+- Reuse the roster table and subtract the rounded readings. Earlier careers can use billed names without IDs. Mark inherited openings as the first on file. Leave an unknown figure blank with a dash and omit a measure missing on both sides.
+- *Checks.* `books-feud-comparison.test.ts` covers weekly and annual windows, gaps, restarts, single matches, old papers, rounding and grades. Browser 1330 checks both tables against the saved weeks after reload, 1331 checks Champion on phones and 1332 opens a 0.63.0 career.
+
+**I464 (2026-12-23). Six corrections from the first hour and Channel 6 (Version 331, Q85, backlog 156).** Page only. No change to the engine, attendance, bookings, prices, broadcast results or return dates.
+
+- The call records the town IDs in the road forecast. The Courier averages the matching houses before rounding, then gives each other town its own attendance. A call saved without those IDs keeps the old sentence. Champion still gives no counts.
+- On Champion the proposal under the finish choices names the booker or the plan. When a call changes lengths underneath, keep those bookings with the booker. This week lists the adjusted lengths after the booker’s name. A later edit by the player counts as a choice.
+- On the last broadcast of a fixed story the older desk describes the audience and fee. There is no later paid date. A continuing promotion can still sell tickets across New Year.
+- Both Play ahead recaps share one table. The date and heading can wrap. Each signed amount stays together.
+- If Loser leaves town runs past the last week of a story, the paper and its copy in the Books say the wrestler is out for the rest of the season. A return in the last week still has a date. The Roster, the Talent File and the booker's warnings follow the same rule (`awayWords`): "away for the rest of the season". They still named a week in the next year until check 157 failed on the joined release.
+
+*Checks.* Unit tests in `call-lead`, `week-list` and `report`. Browser 1340–1343 cover two forecasts, one call with three adjustments, switching finishes and calling again, the last broadcast and the 320 px recap. Check 880 still compares the quoted finish with the marked proposal, excluding the new attribution. Check 157 reads both wordings on the paper and the Roster.
+
+**I462 (2026-12-23). Quicker weeks, second pass (Version 329, Q79).** Engine performance only. Same rules, save format and engine version 0.75.0.
+
+- People working elsewhere share the fixed opponents. Carry their grades through an absence, keeping each week’s age, four development draws, longevity draw and retirement check in order.
+- For scouting, keep lookup positions outside the save. Update the records of those who worked, reuse unchanged entries and rebuild the positions after a load or a change of keys. A single appearance never counts as an observation of a pair.
+- Keep the results page as it is. Skipping the header measurement moved the layout work to focus. See the [timings and comparison](MARKET-REPORT.md#quicker-weeks-in-version-329).
+- *Checks.* No test changed. Existing `market-tick`, `week-lookups`, `ai` and browser 970–977 and 1240. The same 8,320 weekly worlds, 20 midpoint saves and 1,040 reloaded weeks as `ae9d78f0`.
+
+**I459 (2026-12-23). Split the page file, part 5 (Version 326, Q72).** Page structure only. The engine, saves, player choices and screen text stay the same.
+
+- `screens/bout-steps.ts` builds Winner, Stipulation, Finish, Minutes and the length plot for the call and the full card. The builder supplies the slot, the booker’s suggestion and the actions. It keeps editing, validation, undo and commit.
+- `screens/broadcast-panels.ts` builds the earlier pick desk and connects the offers desk to its controls. The page still owns the draft, the marked bout, the warning about a missing wrestler and the answer.
+- `week-money.ts` works out other costs in cents, keeps the Books’ signed dollars and flags when the printed parts round differently. Removed the unused calculation that assigned the rounding difference to other costs.
+- *Checks.* Migrated the six weekly money cases and added the Channel 6 week 38 half-dollar loss and a case where the rounded parts agree. No browser check changed. See [the report](queue/reports/Q72.md) for the four-width comparison and page size.

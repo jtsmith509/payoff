@@ -89,6 +89,7 @@ export function weekList(x: WeekListInput) {
       + (town.next ? ` → ${town.next} next week` : ''));
   }
 
+  const adjustments: string[] = [];
   let other = 0;
   for (const which of ['loop', 'big'] as const) {
     const card = cards[which], base = x.proposal?.[which];
@@ -96,8 +97,14 @@ export function weekList(x: WeekListInput) {
     const night = which === 'loop' ? 'Road' : 'Saturday';
     const bout = (m: MatchBooking) => `${m.wrestlers.map(name).join(' vs ')} · ${x.result(m)} · ${m.minutes} min${m.title ? ' · title' : ''}${m.blowoff ? ' · blowoff' : ''}`;
     for (const m of card.matches) {
-      if (!x.mine(m, base, which)) { other++; continue; }
       const before = base?.matches.find(b => b.id === m.id);
+      if (!x.mine(m, base, which)) {
+        other++;
+        if (before && before.minutes !== m.minutes && before.wrestlers.every(id => m.wrestlers.includes(id))) {
+          adjustments.push(`${night} · ${m.wrestlers.map(name).join(' vs ')} · ${before.minutes} min → ${m.minutes} min`);
+        }
+        continue;
+      }
       add('bout', { kind: 'bout', which, id: m.id }, `${night} · ${changed(before ? bout(before) : '', bout(m))}`);
     }
     const promo = (s: SegmentBooking, c: Card) => {
@@ -124,6 +131,6 @@ export function weekList(x: WeekListInput) {
   }
   if (stays) staff.push(`Prices stay in ${count(stays, 'town')}.`);
   const summary = [...counts].map(([key, n]) => key === 'bout' && n > 1 ? `${n} of your bouts` : count(n, key));
-  return { rows, staff: staff.join(' ') || 'All the bouts and prices are yours.',
+  return { rows, adjustments, staff: staff.join(' ') || 'All the bouts and prices are yours.',
     summary: rows.length ? 'This week: ' + summary.join(', ') : 'You haven’t changed anything this week.' };
 }

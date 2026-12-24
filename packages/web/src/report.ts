@@ -212,10 +212,16 @@ export interface WeekAir extends Omit<EpisodeOffer, 'voices'> {
 export function backWeek(x: { readonly status: string; readonly awayWeeksLeft?: number }, week: number): number | null {
   return x.status === 'away' ? week + (x.awayWeeksLeft ?? 0) + 1 : null;
 }
+/** Whether somebody run out of town is back before the story ends. A career that goes on has no such week. */
+const missesSeason = (back: number, seasonEnd: number): boolean => back > seasonEnd;
+/** The status of somebody run out of town, for the Roster, the Talent File and the booker: the same rule as the paper's line. */
+export const awayWords = (back: number, seasonEnd: number): string =>
+  missesSeason(back, seasonEnd) ? 'away for the rest of the season' : `away, back week ${calendarWeek(back).weekOfYear}`;
 /** The week's loser-leaves-town lines (D207): who left, and when they're back; who came back. */
-export function townLines(after: World, events: readonly SimEvent[]): string[] {
+export function townLines(after: World, events: readonly SimEvent[], seasonEnd = Infinity): string[] {
+  const returnLine = (week: number) => missesSeason(week, seasonEnd) ? 'out for the rest of the season' : `back week ${calendarWeek(week).weekOfYear}`;
   return events.flatMap((e) => e.type === 'left_town' && typeof e.payload.wrestlerId === 'string'
-    ? [`${nameIn(after, e.payload.wrestlerId)} leaves town after the loss to ${nameIn(after, String(e.payload.winnerId))}, back week ${calendarWeek(Number(e.payload.returnWeek)).weekOfYear}.`]
+    ? [`${nameIn(after, e.payload.wrestlerId)} leaves town after the loss to ${nameIn(after, String(e.payload.winnerId))}, ${returnLine(Number(e.payload.returnWeek))}.`]
     : e.type === 'returned' && e.participants[0] ? [`${nameIn(after, e.participants[0])} is back in town.`] : []);
 }
 /** A week's payroll under personal deals: cents paid in guarantees and in payoffs; renewals by outcome; who jumped (by name). */
@@ -471,8 +477,9 @@ function crowdLines(reactions: readonly Reaction[], nights: readonly NightLine[]
 }
 
 /** The report of a played week. Names come from the world after. Rebuilding leaves later presentation facts out. */
-export function weekReport(before: World, r: TickResult, mode: 'live' | 'rebuild' = 'live', crowd?: CrowdReport, turns: Readonly<Record<string, Turn>> = {}): WeekReport {
+export function weekReport(before: World, r: TickResult, mode: 'live' | 'rebuild' = 'live', crowd?: CrowdReport, turns: Readonly<Record<string, Turn>> = {}, seasonEnd = Infinity): WeekReport {
   const after = r.world, seed = before.identity.seed;
+  const town = townLines(after, r.events, seasonEnd);
   const nights: NightLine[] = r.summary.nights.map((n) => {
     const show = r.events.find((e) => e.type === 'show' && e.day === n.day);
     const results = r.events.filter((e) => e.type === 'match_result' && e.day === n.day).sort((x, y) => (x.payload.index as number) - (y.payload.index as number));
@@ -561,7 +568,7 @@ export function weekReport(before: World, r: TickResult, mode: 'live' | 'rebuild
     ...(title.length ? { title } : {}),
     ...(visitor.length ? { visitor } : {}),
     ...(bids.length ? { bids } : {}),
-    ...(townLines(after, r.events).length ? { town: townLines(after, r.events) } : {}),
+    ...(town.length ? { town } : {}),
     ...(payroll ? { payroll } : {}),
     ...(tv ? { tv: tv.week } : {}),
     ...(champ ? { champ } : {}),

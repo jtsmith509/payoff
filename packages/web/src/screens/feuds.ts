@@ -13,6 +13,7 @@ import { pairKey, scriptActive, type FeudScript } from '../plans';
 import { startItems } from '../phone-rows';
 import { phoneNow, simTable, type SimCol } from './table';
 import { feudRows, plannerView, type FeudRow, payoffDate, heatBar, builtBar, statusChip, slotsThisWeek, decemberWords } from './board-rows';
+import { comparisonBlock, feudComparison } from '../then-now';
 import { board as page, type CardsDecision } from './board-page';
 
 // ---- kept from Book a Feud (D160): the first match, the booker's payoff show ---------------------------------------
@@ -358,7 +359,9 @@ function feudFold(r: FeudRow, tags: FeudTags): HTMLElement {
   const end = page.noClassic() ? Math.min(page.classicWeek(), page.horizon()) : page.classicWeek();
   const call = feudPlan(r, r.path, end, tags.saved.has(r.key));
   const dropped = calledOn('drop', a, b);
-  const last = r.last ? h('p', { class: 'note' }, `Last time: ${r.last.text}`, r.last.id ? [' ', page.boutLink(r.last.week, r.last.id, `feud-last-${r.key}`)] : null) : null;
+  const comparison = prog && feudComparison(g.reports, prog.startWeek, r.key, pairKey(page.nameOf(a), page.nameOf(b)), page.blind());
+  const last = [r.last ? h('p', { class: 'note' }, `Last time: ${r.last.text}`, r.last.id ? [' ', page.boutLink(r.last.week, r.last.id, `feud-last-${r.key}`)] : null) : null,
+    comparisonBlock('feud-then', 'This feud then and now', comparison)];
   const bookerCall = h('p', { class: `fp-plan ${call.cls}` }, h('b', {}, 'The booker\'s call: '), call.text);
   if (dropped) return h('div', { class: 'feud-fold', id: `feud-fold-${a}-${b}` },
     h('p', {}, h('b', {}, 'Dropped this week. '), 'It ends when the week runs.', ' ', h('button', { class: 'link', id: `feud-undrop-${a}-${b}`, onclick: () => undoFeudCall('drop', a, b) }, 'Undo')), last);

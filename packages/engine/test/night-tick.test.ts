@@ -2,6 +2,7 @@
  * The night in the ring (I411): the roll moves a match's length and its rating together, a card that runs long cuts its
  * main event, a cause is named only when it made the difference, and a world without the rules plays exactly as before.
  */
+import { expectReplay } from './fixtures/replay';
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
@@ -18,7 +19,6 @@ const draft = (night: boolean): World => withTvMarket(createDraftWorld(pool, off
   title: true, economy, style: { featureStyle: 'balanced', rosterStyle: 'mixed' }, premises: true, presence: true, townMemory: true, styleFit: true, settledMemory: true,
   halls: true, admission: true, finishes: true, feuds: true, promos: true, promoEnds: true, starPowerRules: 'walk-v1', repeatRules: 'rotate-v1', ...(night ? { nightRules: 'night-v1' as const } : {}),
 }));
-const bare = (w: World): string => worldHash({ ...w, identity: { ...w.identity, engineVersion: 'x' } } as World);
 /** The same seed-7 career without the rules after 4, 8 and 12 weeks, hashed on the commit before the night (c6633cc5). */
 const BEFORE = {
   4: 'b5374e5d6e1e133bdc1611d361f989472a73e2baee8cdb04ce555462ca1eb2ad',
@@ -36,7 +36,8 @@ describe('a week under the night’s rules', () => {
       const r = tick(w, { constants: c, hooks: DEFAULT_HOOKS });
       for (const m of rows(r.events)) { expect(m.minutes).toBe(m.booked.minutes); expect(m).not.toHaveProperty('night'); }
       w = r.world;
-      if (BEFORE[k]) expect(bare(w)).toBe(BEFORE[k]);
+      const expected = BEFORE[k];
+      if (expected) expectReplay({ ...w, identity: { ...w.identity, engineVersion: 'x' } }, expected);
     }
   });
 

@@ -12007,8 +12007,9 @@ async function webkitOffice(browser) {
       `a falls main event on a big show: four stipulations on a blowoff, the cage closes the DQ, lengths from 20 up, and a 2–0 reads "straight falls" from the builder to the receipt, the results and the Courier (${JSON.stringify({ pair, stips, cage, lens, minutes, summary: summary.slice(0, 120), booked: booked && { stip: booked.stip, falls: booked.falls, finish: booked.finish }, receipt: receipt.slice(0, 300), results: results.match(/.{0,80}falls.{0,40}/)?.[0] ?? results.slice(0, 160), clip: clip.slice(0, 200), errors })})`);
   }
   // 157. Loser leaves town (D207): a new game's first Saturday, its main event a feud the owner ends with the loser
-  // leaving town. The results say he leaves and when he's back; the Roster shows him away until then. Set to come back
-  // at the next week's start, one week on he is back in town.
+  // leaving town. Twelve weeks take him past December, so the results and the Roster both say he's out for the rest of
+  // the season (I464). With a week left the Roster names the week he's due. Set to come back at the next week's start,
+  // one week on he is back.
   {
     const { ctx, page, errors } = await fresh(browser);
     await newRun(page, 1);
@@ -12034,20 +12035,26 @@ async function webkitOffice(browser) {
     const roster = await viewText(page, 'roster');
     await toWeek(page);
     const s2 = await saved(page);
-    for (const id of away) s2.world.wrestlers[id].awayWeeksLeft = 0;
-    await page.evaluate((t) => localStorage.setItem('payoff-road-to-december', t), JSON.stringify(s2));
-    await page.reload();
-    await continueRun(page);
-    await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+    const backIn = async (weeks) => {
+      for (const id of away) s2.world.wrestlers[id].awayWeeksLeft = weeks;
+      await page.evaluate((t) => localStorage.setItem('payoff-road-to-december', t), JSON.stringify(s2));
+      await page.reload();
+      await continueRun(page);
+      await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+    };
+    await backIn(1);
+    const soon = await viewText(page, 'roster');
+    await backIn(0);
     if (await page.$('#intro-close')) await page.$eval('#intro-close', (b) => b.click());
     await page.click('#confirm-owner');
     await untilResults(page);
     const back = await page.evaluate(() => document.querySelector('#town-lines')?.textContent?.replace(/\s+/g, ' ') ?? '');
     const s3 = await saved(page);
     await ctx.close();
-    check(pair && row.filter((x) => /Loser leaves town/.test(x)).length === 1 && away.length === 1 && /leaves town after the loss to .+, back week \d+\./.test(town) && /away, back week \d+/.test(roster)
+    check(pair && row.filter((x) => /Loser leaves town/.test(x)).length === 1 && away.length === 1 && /leaves town after the loss to .+, out for the rest of the season\./.test(town)
+      && /away for the rest of the season/.test(roster) && !/away, back week/.test(roster) && /away, back week \d+/.test(soon)
       && /is back in town\./.test(back) && s3.world.wrestlers[away[0]].status !== 'away' && errors.length === 0,
-      `loser leaves town: the loser's away line and the Roster's "away, back week N", then back in town (${JSON.stringify({ pair, row, away, town: town.slice(0, 200), roster: roster.match(/away[^.·]{0,30}/)?.[0] ?? null, back: back.slice(0, 200), errors })})`);
+      `loser leaves town: the loser is out for the rest of the season in the results and on the Roster, then "away, back week N", then back in town (${JSON.stringify({ pair, row, away, town: town.slice(0, 200), roster: roster.match(/away[ ,][^.·]{0,30}/)?.[0] ?? null, soon: soon.match(/away[ ,][^.·]{0,20}/)?.[0] ?? null, back: back.slice(0, 200), errors })})`);
   }
   // 158. A save from before the rules (D207): the genuine 0.61.0 save of check 153, a Road run without the finishes
   // rules. Its loop main event's builder has no Stipulation step and no draw among the finishes.
@@ -29413,7 +29420,7 @@ async function webkitOffice(browser) {
           const get = s => document.querySelector(s);
           const w = get('#step-winner .step-opt:has(.booker-call)'), f = get('#step-finish .step-opt:has(.booker-call)');
           return { winner: w?.querySelector('b')?.textContent, finish: f?.id, winnerLine: get('#step-winner .booker-why')?.textContent,
-            finishLine: get('#step-finish .booker-why')?.textContent, quote: get('#booking-intro .intro-stakes')?.textContent, why: get('#call-why')?.textContent };
+            finishLine: get('#step-finish .booker-why span')?.textContent, quote: get('#booking-intro .intro-stakes')?.textContent, why: get('#call-why')?.textContent };
         });
         const draw = seed === 13 && week !== 8;
         const expected = draw ? 'draw' : week === 1 ? 'dq' : 'clean';
@@ -33166,6 +33173,240 @@ async function webkitOffice(browser) {
     await ctx.close();
     check(g.world.week === 14 && g.world.tv.episodes.at(-1)?.offer?.reason === pick && !/booker picked/.test(text)
       && !errors.length, `The owner's choice of ${pick} at the desk goes on the air unchanged (${text})`);
+  }
+
+  // 1330. Compare two four-week ledgers and a running pair's nights with the saved paper after a reload.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 24);
+    await page.waitForSelector('#confirm-owner');
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await playAheadTo(page, 'Week 45 ', '#recap');
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner');
+    const g = await saved(page);
+    const read = id => page.$$eval(id + ' tbody tr', rows => rows.map(tr => [...tr.cells].slice(1)
+      .map(c => Number(c.textContent.replace('−', '-').replace(/[$,★]/g, '')))));
+    const matches = (actual, a, b) => actual.length === 3 && actual.every((row, i) => row.length === 3
+      && row.every((n, k) => Math.abs(n - (i === 0 ? a[k] : i === 1 ? b[k] : b[k] - a[k])) < 1e-6));
+    const fits = async (id, widths) => {
+      for (const width of widths) {
+        await page.setViewportSize({ width, height: 844 });
+        await page.evaluate(async () => { document.documentElement.dataset.text = 'largest'; await document.fonts.ready; });
+        if (!await page.evaluate(sel => {
+          const t = document.querySelector(sel + ' table');
+          return t && t.getBoundingClientRect().right <= window.innerWidth && t.getBoundingClientRect().left >= 0
+            && [...t.querySelectorAll('td, th')].every(c => c.scrollWidth <= c.clientWidth + 1);
+        }, id)) return false;
+      }
+      return true;
+    };
+    await page.click('#tab-books');
+    const accounts = group => {
+      const nights = group.flatMap(w => w.nights);
+      return [Math.round(group.at(-1).cashAfter / 100), Math.round(nights.reduce((s, n) => s + n.gate, 0) / 400),
+        Number((nights.reduce((s, n) => s + n.attendance, 0) / 4).toFixed(1))];
+    };
+    const books = await read('#books-then');
+    check(g.reports.length === 5 && matches(books, accounts(g.reports.slice(0, 4)), accounts(g.reports.slice(1)))
+      && await fits('#books-then', [320, 390, 430, 1280]), 'The Books agree with all five saved weeks ' + JSON.stringify(books));
+    await page.click('#tab-feuds');
+    const pair = g.world.relationships.find(r => r.program && r.a === 'C0006' && r.b === 'C0010');
+    await page.click('#feud-toggle-' + pair.a + '-' + pair.b);
+    const bouts = [];
+    for (const w of g.reports) for (const n of w.nights) for (const m of n.matches) {
+      if (m.ids.includes(pair.a) && m.ids.includes(pair.b)) bouts.push({ ...m, paid: n.attendance });
+    }
+    const figures = (a, b, last) => [Number(last.weekly.heat[1].toFixed(2)), (a.paid + b.paid) / 2,
+      Number(((a.critic + b.critic) / 2).toFixed(2))];
+    const feud = await read('#feud-then');
+    check(bouts.length === 10 && matches(feud, figures(bouts[0], bouts[1], bouts[4]), figures(bouts[8], bouts[9], bouts[9]))
+      && await fits('#feud-then', [1280]) && !errors.length, 'The feud uses the first and last two nights, with weekly heat ' + JSON.stringify({ feud, errors }));
+    await ctx.close();
+  }
+
+  // 1331. On Champion a phone sheet keeps the grade and the critic's rating. No exact heat or house figures.
+  {
+    const { ctx, page, errors } = await fresh(browser, null, { touch: true });
+    await newRun(page, 24);
+    await page.waitForSelector('#confirm-owner');
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await playOfficeWeek(page);
+    const g = await saved(page);
+    g.difficulty = 'hard';
+    await page.evaluate(s => localStorage.setItem('payoff-road-to-december', JSON.stringify(s)), g);
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner');
+    await page.click('#tab-feuds');
+    await page.click('#feud-toggle-C0005-C0014');
+    await page.waitForSelector('#feud-sheet');
+    const cells = await page.$$eval('#feud-then tbody tr', rows => rows.map(tr => [...tr.cells].map(c => c.textContent)));
+    const bad = [];
+    for (const width of [320, 390, 430]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.evaluate(async () => { document.documentElement.dataset.text = 'largest'; await document.fonts.ready; });
+      if (!await page.evaluate(() => {
+        const sheet = document.querySelector('#feud-sheet');
+        return sheet.scrollWidth <= sheet.clientWidth && [...sheet.querySelectorAll('#feud-then td')].every(c => c.scrollWidth <= c.clientWidth + 1);
+      })) bad.push(width);
+    }
+    check(cells.length === 3 && cells.every(c => c.length === 3 && c[2].includes('★'))
+      && cells.slice(0, 2).every(c => /^[A-F][+−]?$/.test(c[1])) && cells[2][1] === '=' && !bad.length && !errors.length,
+      'Champion keeps the public figures at every phone width ' + JSON.stringify({ cells, bad, errors }));
+    await ctx.close();
+  }
+
+  // 1332. The older Road papers lack weekly heat. Their two weeks and the pair's houses and stars remain usable.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const raw = fs.readFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'road-0.63.0.json'), 'utf8');
+    await page.evaluate(s => localStorage.setItem('payoff-road-to-december', s), raw);
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner');
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#tab-books');
+    const books = await page.$$eval('#books-then tbody tr', rows => rows.map(tr => tr.innerText));
+    await page.click('#tab-feuds');
+    await page.click('#feud-toggle-C0004-C0011');
+    const headers = await page.$$eval('#feud-then thead th', cells => cells.map(c => c.textContent));
+    const rows = await page.$$eval('#feud-then tbody tr', trs => trs.map(t => t.innerText));
+    check(books.length === 1 && books[0].includes('Weeks 40–41, 1952') && rows.length === 3
+      && rows.every(r => r.includes('★') && !/NaN|undefined/.test(r)) && headers.join() === 'Matches,Avg. crowd,Avg. rating'
+      && !errors.length, 'Older reports keep every recorded figure ' + JSON.stringify({ books, headers, rows, errors }));
+    await ctx.close();
+  }
+
+  // 1340. One call stays one change when Stan fits the rest. The next paper compares only the four forecast houses.
+  for (const [seed, level, width, winner, next, avg, price] of [[2, 'easy', 1280, 'Oakes', 'Tully', '882', 150], [46, 'standard', 390, 'Zane', 'Bud Maddox', '756', 125]]) {
+    const { ctx, page, errors } = await fresh(browser, null, { touch: width === 390 });
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 800 });
+    await page.click('#new-game');
+    await page.click('label[for="difficulty-' + level + '"]');
+    await page.click('#advanced summary');
+    if (seed === 46) await page.click('label[for="feature-style-feud"]');
+    await page.fill('#seed', String(seed));
+    await page.click('#start-promotion');
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await pickPrice(page, '#price', price);
+    const call = async (who, finish) => {
+      await page.click('#confirm-owner');
+      await page.waitForSelector('#call-lock');
+      await page.click('#step-winner .step-opt:has-text("' + who + '")');
+      await page.click('#finish-' + finish);
+      await page.click('#call-lock');
+    };
+    await call(winner, seed === 2 ? 'clean' : 'dq');
+    if (seed === 2) {
+      await page.raw.click('#week-list-summary');
+      const changes = await page.locator('#week-list').innerText();
+      check(/This week: 1 bout\b/.test(changes) && /Stan.*books the other 5 bouts/.test(changes) && /30 min → 20 min/.test(changes.split('Stan Colter books').at(-1)),
+        'Stan gets credit for fitting the other five bouts around one call · ' + changes);
+      await page.raw.click('#week-list-summary');
+    }
+    await finishWeek(page);
+    await call(next, seed === 2 ? 'dq' : 'clean');
+    await page.click('#approve-run');
+    await page.waitForSelector('#courier-call', { timeout: 60000 });
+    const paper = await page.locator('#courier-call').innerText();
+    check(paper.includes('drew ' + avg) && /Port Quinlan drew 4,000/.test(paper) && !errors.length,
+      'The four forecast houses and the first Port Quinlan gate are separate · ' + paper);
+    await ctx.close();
+  }
+
+  // 1341. A Champion can change a draw and return to it without mistaking the booker's proposed result for the call.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.click('#new-game');
+    await page.click('label[for="difficulty-hard"]');
+    await page.click('#advanced summary');
+    await page.click('label[for="roster-style-develop"]');
+    await page.fill('#seed', '79');
+    await page.click('#start-promotion');
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    for (const price of [200, 150]) {
+      await pickPrice(page, '#price', price);
+      await page.click('#confirm-owner');
+      await page.waitForSelector('#call-lock');
+      for (const pick of price === 200 ? ['draw', 'clean', 'draw'] : ['clean']) {
+        await page.click('#finish-' + pick);
+        if (pick === 'clean') await page.click('#step-winner .step-opt:has-text("Kowalski")');
+        const line = await page.locator('#step-finish .booker-why').innerText();
+        check(/Irv.*Kowalski wins by DQ/.test(line) && await page.locator('#finish-' + pick).getAttribute('aria-pressed') === 'true' && !errors.length,
+          'Irv owns the DQ proposal beside the selected ' + pick + ' · ' + line);
+      }
+      if (price === 200) {
+        await page.click('#call-lock');
+        await finishWeek(page);
+      }
+    }
+    await ctx.close();
+  }
+
+  // 1342. On the last night of Channel 6 the shortlist, the speakers and the full bill promise no more tickets.
+  // In a season begun before the offers, whose desk still picks a bout and a voice (I439).
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-channel-6');
+    await page.click('#advanced summary');
+    await page.fill('#seed', '2');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const older = await saved(page);
+    delete older.world.tvRules;
+    await marketPosition(page, older);
+    for (let k = 0; k < 10 && (await saved(page)).world.week + 1 < 38; k++) await playAheadTo(page, 'Week 38', '#recap');
+    await toWeek(page);
+    await takeRenewals(page);
+    await page.click('#confirm-owner');
+    await runCards(page);
+    await page.waitForSelector('#broadcast-air', { timeout: 60000 });
+    await page.click('#bc-option-talk');
+    const desk = await page.locator('#broadcast').textContent();
+    const pitch = await page.locator('#bc-option-talk').innerText();
+    check(/reaches no paid date/.test(desk) && /net income/.test(pitch) && /audience/i.test(pitch) &&
+      !/sells |pay less|pay as much|later gates|toward their rematch/i.test(desk) && !errors.length,
+      'The last broadcast still earns its fee and draws viewers without offering to sell tickets · ' + pitch);
+    await ctx.close();
+  }
+
+  // 1343. A narrow Play ahead recap wraps the date before the sign on a loss. Check the rendered lines.
+  {
+    const { ctx, page, errors } = await fresh(browser, null, { touch: true });
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.click('#new-game');
+    await page.click('#scenario-channel-6');
+    await page.click('#difficulty-hard');
+    await page.click('#advanced summary');
+    await page.fill('#seed', '149');
+    await page.click('#start-scenario');
+    await championPlay1(page);
+    await playAheadTo(page, 'Week 13 ', '#recap');
+    const money = await page.evaluate(() => {
+      const cells = [...document.querySelectorAll('#recap td.num, #recap + .scroll td.num')];
+      return cells.map(cell => {
+        const range = document.createRange();
+        range.selectNodeContents(cell);
+        const box = cell.closest('table').getBoundingClientRect();
+        const amount = range.getClientRects().length === 1;
+        const date = cell.parentElement.cells[0].firstChild;
+        range.setStart(date, 0);
+        range.setEnd(date, 4);
+        return { value: cell.textContent, fits: amount && range.getClientRects().length === 1 && box.left >= 0 && box.right <= window.innerWidth };
+      });
+    });
+    check(money.some(c => /^−\$[\d,]+,\d{3}/.test(c.value)) && money.every(c => c.fits) && !errors.length,
+      'Every sign stays with its amount on a 320 px phone · ' + JSON.stringify(money.slice(0, 8)));
+    await ctx.close();
   }
 
   await browser.close();

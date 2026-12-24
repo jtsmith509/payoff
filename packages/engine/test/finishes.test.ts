@@ -3,8 +3,8 @@
  * straight-falls sweep, falls that don't fade on the loop, and what can change a booked score. Without the rules a world
  * plays exactly as 0.62 did.
  */
+import { expectReplay } from './fixtures/replay';
 import { describe, expect, it } from 'vitest';
-import { createHash } from 'node:crypto';
 import { earlierWorldJSON } from './fixtures/earlier-world';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
@@ -217,14 +217,14 @@ describe('the rules on every new game', () => {
 
 describe('without the rules', () => {
   // Recorded on 0.62.1 before the rules existed: twenty weeks of the sandbox and of Road to December, the identity left out.
-  const hash = ({ identity: _i, ...x }: World) => createHash('sha256').update(earlierWorldJSON(x)).digest('hex');
+  const record = ({ identity: _i, ...x }: World) => earlierWorldJSON(x);
   it('a sandbox and Road to December play exactly as 0.62.1 did', () => {
     const pool = generateDraftPool(id(3), c);
     let w: World = createDraftWorld(pool, officeDraft(pool, 'booker'), c, { title: true, halls: true, admission: true, moves: true });
     for (let k = 0; k < 20; k++) w = tick(w, { constants: c, hooks: DEFAULT_HOOKS }).world;
     let r = startRoadToDecember(id(1), c, { halls: true, admission: true, moves: true }).world;
     for (let k = 0; k < 20; k++) r = tick(r, { constants: c, hooks: DEFAULT_HOOKS }).world;
-    expect(hash(w)).toBe('7f5b6b78609e034444df423eb5fc0e1ab0f52d756f618df12995dfe0ff6b8588');
-    expect(hash(r)).toBe('cc693829392aed0209231689a9042e629159a8559987b5279c376ee1c2ddce8e');
+    expectReplay(record(w), '7f5b6b78609e034444df423eb5fc0e1ab0f52d756f618df12995dfe0ff6b8588');
+    expectReplay(record(r), 'cc693829392aed0209231689a9042e629159a8559987b5279c376ee1c2ddce8e');
   });
 });

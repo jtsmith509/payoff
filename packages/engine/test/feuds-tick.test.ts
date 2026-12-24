@@ -3,8 +3,9 @@
  * departure ends one, a premise can open on a declared pair that isn't booked, and a world without the rules plays as
  * before.
  */
+import { expectReplay } from './fixtures/replay';
 import { describe, expect, it } from 'vitest';
-import { earlierWorldHash } from './fixtures/earlier-world';
+import { earlierWorldJSON } from './fixtures/earlier-world';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, createDraftWorld, generateDraftPool, greedyBooker,
@@ -118,7 +119,13 @@ describe('feuds in the week', () => {
     let w = draft(7);
     for (let k = 0; k < 10; k++) w = step(w).world;
     const { identity: _i, ...x } = w;
-    expect(earlierWorldHash(x)).toBe('e18ef020167fd2a6267ffddac78850a2ecb6bc4e4e8d485f41e597911886d2cd');
+    const digest = 'e18ef020167fd2a6267ffddac78850a2ecb6bc4e4e8d485f41e597911886d2cd';
+    const recorded = earlierWorldJSON(x);
+    expectReplay(recorded, digest);
+    // A one-cent price change must fail the same comparison on both platforms.
+    const dearer = JSON.parse(recorded);
+    dearer.promotion.ticketPrice += 1;
+    expect(() => expectReplay(dearer, digest)).toThrow(/week 10 at world\.promotion\.ticketPrice: expected 100, received 101/);
   });
 
   it('a week one of them is hurt out for the week does not count toward the lapse', () => {

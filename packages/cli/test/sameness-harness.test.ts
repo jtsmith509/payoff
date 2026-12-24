@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadPinnedConstants, sha256Hex } from '@payoff/constants';
 import { careerOpening, createDraftWorld, DEFAULT_HOOKS, draftContracts, generateDraftPool, officeDraft, stepWeek, takeProposal, tick, withTvMarket, weeklyReactions, type WeekAnswers } from '@payoff/engine';
+import { expectReplay } from '../../engine/test/fixtures/replay';
 import { runIdentity } from '../src/run';
 import { measureSeed, PLANS, repeatedUpsets, report, sandbox, townMeasures } from '../src/sameness-harness';
 
@@ -189,7 +190,7 @@ describe('the night mode (I411)', () => {
       world = result.world;
       history.push([result.events.flatMap(e => (e.type === 'match_result' ? [[e.payload.minutes, e.payload.starsRaw]] : [])), world.promotion!.roster.map(id => world.wrestlers[id]!.starPower)]);
     }
-    expect(sha256Hex(JSON.stringify(history))).toBe('6aa8ff23a92c4d4423687b85eb102da1964f22e2974fbae8056befadaa244b6e');
+    expectReplay(history, '6aa8ff23a92c4d4423687b85eb102da1964f22e2974fbae8056befadaa244b6e');
   });
 
   it('measures the night’s lengths and stars, and today’s column with the same code', () => {
@@ -221,7 +222,7 @@ describe('towns with tastes (I418)', () => {
     expect(report([night])).not.toHaveProperty('towns');
     // The night's first year on seed 7, recorded on cc95b0c with the main Node before this mode was added.
     if (!process.versions.node.startsWith('22.')) return;
-    expect(sha256Hex(JSON.stringify(report([night]))).slice(0, 16)).toBe('8edce8a02204d207');
+    expectReplay(report([night]), '8edce8a02204d207');
     expect(report([towns])).toHaveProperty('towns');
   });
 

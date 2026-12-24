@@ -166,12 +166,12 @@ The release owner edits this table. Everyone else reads it.
 | [Q64 · The women's finishes, inked](queue/Q64-inked-women.md) · **shipped** | 323 | I456 | 1260–1269 |
 | [Q65 · Split the page file, part 4](queue/Q65-split-page-4.md) · **shipped** | 324 | I457 | 1270–1279 |
 | [What the last two playtests found](queue/Q68-play-318-fixes.md) · **shipped** | 325 | I458 | 1280–1289 |
-| [Split the page file, part 5](queue/Q72-split-page-5.md) | 326 | I459 | 1290–1299 |
+| [Split the page file, part 5](queue/Q72-split-page-5.md) · **shipped** | 326 | I459 | 1290–1299 |
 | [A damaged save says so](queue/Q73-damaged-saves.md) · **shipped** | 327 | I460 | 1300–1309 |
 | [Three small gaps around the broadcast](queue/Q76-broadcast-gaps.md) (BACKLOG 133) · **shipped** inside Version 306 | 328 | I461 | 1310–1319 |
-| [Quicker weeks, second pass](queue/Q79-quicker-weeks-2.md) (BACKLOG 154) | 329 | I462 | 1320–1329 |
-| [Then and now, in the Books and on a feud](queue/Q80-then-and-now-in-the-books.md) (BACKLOG 138) | 330 | I463 | 1330–1339 |
-| [Six things the last two playtests found](queue/Q85-first-hour-fixes.md) (BACKLOG 156) | 331 | I464 | 1340–1349 |
+| [Quicker weeks, second pass](queue/Q79-quicker-weeks-2.md) (BACKLOG 154) · **shipped** | 329 | I462 | 1320–1329 |
+| [Then and now, in the Books and on a feud](queue/Q80-then-and-now-in-the-books.md) (BACKLOG 138) · **shipped** | 330 | I463 | 1330–1339 |
+| [Six things the last two playtests found](queue/Q85-first-hour-fixes.md) (BACKLOG 156) · **shipped** | 331 | I464 | 1340–1349 |
 | [A payoff the visitor can reach](queue/Q86-payoff-in-reach.md) (BACKLOG 157) | 332 | I465 | 1350–1359 |
 | [The show's controls](queue/Q87-show-controls.md) (BACKLOG 93) | 333 | I466 | 1360–1369 |
 | [The booker and the paper remember](queue/Q88-booker-remembers.md) (BACKLOG 59, 52 and 57) | 334 | I467 | 1370–1379 |

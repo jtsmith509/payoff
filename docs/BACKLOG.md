@@ -303,32 +303,6 @@ The owner, on the broadcast sketch: "Once its done, I want to explore whether we
 
 **On Hard,** recommended: keep the reasons and the results, and hide the forecast ranges and the odds. To settle with 133's design, since the broadcast is the first screen to need it.
 
-### 138. Then and now, on more pages (raised 2026-12-23)
-
-**Built, not yet live:** [Q80](queue/Q80-then-and-now-in-the-books.md), Version 330, puts then and now in Weekly accounts and on open feuds.
-
-**Status:** partly built. Version 310 (I443) aligns the numeric averages and changes to one decimal on every roster comparison. Version 316 (I449) brings Opening, Current and Change to each town in the Circuit and each signed wrestler in the Talent File. [Q59](queue/Q59-last-of-the-old-art.md) replaces the masked face (101).
-
-**Open:** The comparisons below the town and wrestler rows remain design suggestions.
-
-The owner, on the roster's averages (Opening, Current, Change): "This Opening and Current comparison is great, and I'd like to find ways to incorporate the ideas elsewhere as appropriate."
-
-**Why it works:** the same few numbers twice, one under the other, with the change worked out. No chart to read, and no advice.
-
-**Where it would help:**
-
-| Page | Then | Now |
-| --- | --- | --- |
-| Circuit, each town | Opening feeling and average paid attendance and gate over the first four visits | Current feeling and the last four visits (I449) |
-| Talent File | Opening day or the latest signing | Current Star Power, Ring, Talk, Look, age and weekly pay (I449) |
-| Books | The same week last year, or the opening month | Cash, average gate and average crowd |
-| A feud | Its first match | Its heat, crowds and ratings now |
-| The results page | What you expected | What happened, as in 130 and 133 |
-
-**Where it wouldn't:** pages where the player is choosing, such as Matchups. There, 135's "what it should do" is the better tool.
-
-**Small fixes on the page the owner likes:** I443 keeps the decimal on whole numbers ("55.0" under "54.8", "+3.0" beside "+48.2"). A masked free agent (The Iron Challenger) still has the old drawn face, which is one for 101's list of old art.
-
 ### 139. A living talent market, and a share of the gate you set (raised 2026-12-23)
 
 **Status:** release 1 shipped in Version 295 (I428, [Q24](queue/Q24-living-market.md) and [Q25](queue/Q25-living-market-page.md)). New Promotion Mode careers have a living market and names that draw. [Measurements](MARKET-REPORT.md) and [the page report](queue/reports/Q25.md) cover the owner's [approved design](superpowers/specs/2026-12-23-talent-market-design.md). This item takes over the wider market in 88. Release 2, the share of the gate (Version 296, [Q50](queue/Q50-gate-share.md)), is built and switched off: a player who keeps swapping for bigger names earns about $29,000 more over two years than the best steady share. [Q50's second look](SHARE-REPORT.md) found it's the new rule, not the market: under today's pay the same player loses to the ordinary office in 33 of 40 territories. A price for breaking a deal shrinks the lead, and by the time it's gone it has closed offices that did nothing unusual. **With the owner:** what should stop constant swapping.
@@ -590,29 +564,6 @@ The owner: "We need a better 'onboarding' experience. Right now, the player draf
 Nobody needed the locked storylines, the list of openings or another reminder that it's the 1950s.
 
 **From 122** (2026-12-24): a line each for ring name, side, tier and what the wrestler is good for; ambition and ties to others on the roster; and the same view kept in reach from the Roster.
-
-### 154. How long a week takes (raised 2026-12-23)
-
-**Status:** [Q56](queue/Q56-where-a-week-goes.md) studied it. [Q62](queue/reports/Q62.md) built three changes, live in Version 321 (I454). On the same 20 careers every weekly save matched through two seasons and a reload. Delegate went from six to four engine calls and eight weeks of Play ahead from 34 to 25.
-
-**Built, not yet live:** [Q79](queue/Q79-quicker-weeks-2.md), Version 329. A living week costs 12.15% and 14.92% more in the two samples, inside the 15% limit.
-
-**Open:** [Q71](MARKET-REPORT.md) repeated the original test after Q62. Weeks still cost 15.88% and 17.88% more against a 15% allowance. [Eight weeks in the browser](WEEK-TIME-REPORT.md#q71--two-shipped-markets-in-the-browser) fell from 411 to 365 ms since Version 295, one week rose from 197 to 206 ms. Try reusing the inputs for time away and touching fewer unchanged scouting records. Check identical weekly saves and repeat both samples.
-
-### 156. Six things the last two playtests found (raised 2026-12-23)
-
-**Status:** built in [Q85](queue/Q85-first-hour-fixes.md), Version 331. Not yet live.
-
-From [the first hour, by three newcomers](queue/reports/Q81.md) and [the Version 325 playtest](queue/reports/play-325.md).
-
-- **Different towns compared.** The paper sets a forecast for four towns against the crowd in all five, so the first trip to Port Quinlan looks like double the forecast.
-- **A draw chosen, a win described.** The booker's proposal stays under the choices without his name on it.
-- **One finish, "4 of your bouts".** The booker's own changes to lengths are counted as the player's.
-- **A last broadcast that can't sell anything** still offers to, in the older Wrestling on Channel 6.
-- **A minus on its own line.** At 320 px a loss in the Play ahead recap reads as a gain.
-- **Back in week 51** of a story that ends in week 38.
-
-**Kept for other items:** why a main event with a best guess of 4★ came in below the low end of 3★, and how many seats the promotion money bought (130); five of seven broadcasts between the same two (133, where the new offers should help).
 
 ### 157. A payoff booked after the visitor has gone (raised 2026-12-24, from the Version 327 playtest)
 
@@ -2977,6 +2928,30 @@ The owner, on the Card tab after both cards are approved: "I'm not sure what we 
 
 **Checked:** browser check 960 reopens and changes each card in turn. The other card and its call stay as approved.
 
+### 138. Then and now, on more pages (raised 2026-12-23)
+
+**Shipped:** in Versions 310, 316 and 330 (I443, I449, I463). The results page, the last row below, goes with 130.
+
+Version 310 (I443) aligns the numeric averages and changes to one decimal on every roster comparison. Version 316 (I449) brings Opening, Current and Change to each town in the Circuit and each signed wrestler in the Talent File. Version 330 (I463) compares four weeks in the Books and the first and latest matches of an open feud. [Q59](queue/Q59-last-of-the-old-art.md) replaces the masked face (101).
+
+The owner, on the roster's averages (Opening, Current, Change): "This Opening and Current comparison is great, and I'd like to find ways to incorporate the ideas elsewhere as appropriate."
+
+**Why it works:** the same few numbers twice, one under the other, with the change worked out. No chart to read, and no advice.
+
+**Where it would help:**
+
+| Page | Then | Now |
+| --- | --- | --- |
+| Circuit, each town | Opening feeling and average paid attendance and gate over the first four visits | Current feeling and the last four visits (I449) |
+| Talent File | Opening day or the latest signing | Current Star Power, Ring, Talk, Look, age and weekly pay (I449) |
+| Books | The opening four weeks or the same four last year | Closing cash, average weekly gate and crowd over the last four weeks (I463) |
+| A feud | Its first two matches, or its first in a short run | Heat at week’s end, average crowd and rating over the last two or the latest (I463) |
+| The results page | What you expected | What happened, as in 130 and 133 |
+
+**Where it wouldn't:** pages where the player is choosing, such as Matchups. There, 135's "what it should do" is the better tool.
+
+**Small fixes on the page the owner likes:** I443 keeps the decimal on whole numbers ("55.0" under "54.8", "+3.0" beside "+48.2"). A masked free agent (The Iron Challenger) still has the old drawn face, which is one for 101's list of old art.
+
 ### 145. The same game in every browser (raised 2026-12-23, from Q18)
 
 **Shipped:** in Version 297 (I430, [Q26](queue/Q26-draft-check.md)).
@@ -3031,6 +3006,14 @@ In [the playtest](queue/reports/play-299.md), a feud plan called for a disqualif
 
 It also found stretches of three to five weeks with little to decide: 13–16 and 26–29 in Promotion Mode, 48–50 in Road to December, 31–33 and 35–37 on Channel 6. The TV offers (133) should help the last. See 123 for the rest.
 
+### 154. How long a week takes (raised 2026-12-23)
+
+**Shipped:** in Versions 321 and 329 (I454, I462). A living week now costs 12.15% and 14.92% more than an older one in the two samples, inside the 15% limit. A repeat gave 14.97% and 14.00%.
+
+[Q56](queue/Q56-where-a-week-goes.md) studied it. [Q62](queue/reports/Q62.md) built three changes, live in Version 321 (I454). On the same 20 careers every weekly save matched through two seasons and a reload. Delegate went from six to four engine calls and eight weeks of Play ahead from 34 to 25.
+
+[Q71](MARKET-REPORT.md) repeated the original test after Q62. Weeks still cost 15.88% and 17.88% more against a 15% allowance. [Eight weeks in the browser](WEEK-TIME-REPORT.md#q71--two-shipped-markets-in-the-browser) fell from 411 to 365 ms since Version 295, one week rose from 197 to 206 ms. Version 329 closed the gap.
+
 ### 155. Matchups as a face-off, not a table (raised 2026-12-23)
 
 **Shipped:** in Version 319 (I452, Q60) from the [approved sketch](../design/matchups/matchups.html). Champion keeps the booker's pairing, as agreed in Q60.
@@ -3042,3 +3025,18 @@ Matchups suggests matches. Pick wrestlers starts with a wrestler. Both show the 
 The wall shows ten tiles and a button for the rest. Best rating and Most heat order the best 25 plus every running feud. Feuds only and Hide warnings narrow the list. Champion lists every pairing with the feuds first, shows current heat and hides ratings and forecasts.
 
 Related: the owner also wants to see whether the broadcast offers' cards can be used elsewhere (135).
+
+### 156. Six things the last two playtests found (raised 2026-12-23)
+
+**Shipped:** in Version 331 (I464, [Q85](queue/reports/Q85.md)).
+
+From [the first hour, by three newcomers](queue/reports/Q81.md) and [the Version 325 playtest](queue/reports/play-325.md).
+
+- **Different towns compared.** The paper sets a forecast for four towns against the crowd in all five, so the first trip to Port Quinlan looks like double the forecast.
+- **A draw chosen, a win described.** The booker's proposal stays under the choices without his name on it.
+- **One finish, "4 of your bouts".** The booker's own changes to lengths are counted as the player's.
+- **A last broadcast that can't sell anything** still offers to, in the older Wrestling on Channel 6.
+- **A minus on its own line.** At 320 px a loss in the Play ahead recap reads as a gain.
+- **Back in week 51** of a story that ends in week 38.
+
+**Kept for other items:** why a main event with a best guess of 4★ came in below the low end of 3★, and how many seats the promotion money bought (130); five of seven broadcasts between the same two (133, where the new offers should help).
