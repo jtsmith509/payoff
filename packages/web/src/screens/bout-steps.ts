@@ -151,7 +151,7 @@ export function boutSteps(slot: Slot, minutesBox: HTMLElement): Array<HTMLElemen
     const file = page.who(w);
     file.setAttribute('aria-label', `Talent File for ${name(w)}`);
     file.title = `Open ${name(w)}’s Talent File`;
-    file.replaceChildren(page.face(w, 36), h('span', { class: 'sr' }, name(w)));
+    file.replaceChildren(page.face(w, 36), h('span', { class: 'visually-hidden' }, name(w)));
     const pick = () => {
       page.focusAfter = s.finish && !draw ? `winner-${w}` : `finish-${markFinish && markFinish !== 'draw' ? markFinish : 'clean'}`;
       const next = { ...live(), plannedWinner: w };

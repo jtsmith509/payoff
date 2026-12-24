@@ -13875,13 +13875,20 @@ async function webkitOffice(browser) {
       backArt = await watchArt(lr.page, 3000);
       back = { ...(await state(lr.page)), errors: [...lr.errors, ...lw.errors], notes: lw.notes };
       await lr.ctx.close();
-      // Behind the Show File: the files 5 s each, the Show File held open 9 s with the picture in place behind it. The
-      // wait starts once the picture can be seen, after it closes: the painted finish, no swap.
-      hook(5000);
+      // Hold every answer across the Show File, including the booking desk's new stills.
+      // A per-file delay multiplies by the number of batches on a six-connection host.
+      const covered = Promise.withResolvers();
+      hook(covered.promise);
       const sf = await fresh(browser);
       const sw = watch(sf.page);
-      await toRing(sf.page, false, 9000);
-      heldArt = await watchArt(sf.page, 5500);
+      try {
+        await toRing(sf.page, false, 9000);
+        heldArt = await watchArt(sf.page, 4500);
+      } finally {
+        covered.resolve();
+      }
+      await until(sf.page, '#ring-moment[data-art="painted"]', 8000);
+      heldArt.push(...await watchArt(sf.page, 300));
       held = { ...(await state(sf.page)), behind, errors: [...sf.errors, ...sw.errors], notes: sw.notes };
       await sf.ctx.close();
       // The art missing on a first visit (the pixel shot in view), back by the next: leave the results and open them
@@ -25146,8 +25153,9 @@ async function webkitOffice(browser) {
       if (guide) await r.click('#confirm-replace');
       await r.waitForSelector('#call #step-winner', { timeout: 60000 });
       const ids = await page.$$eval('#call [data-introduce]', rows => rows.map(x => x.dataset.introduce));
-      const actual = await page.$$eval('#call [data-wrestler]', rows => rows.map(x => x.dataset.wrestler));
-      if (ids.length === 2 && ids.join() === actual.join() && !!await r.$('#guide-coach') === guide) meetings.push(ids.join());
+      const actual = await page.$$eval('#call .demo-pair [data-wrestler]', rows => rows.map(x => x.dataset.wrestler));
+      const picks = await page.$$eval('#step-winner [data-wrestler]', rows => rows.map(x => x.dataset.wrestler));
+      if (ids.length === 2 && ids.join() === actual.join() && ids.join() === picks.join() && !!await r.$('#guide-coach') === guide) meetings.push(ids.join());
       await page.click('#to-menu');
     }
     check(meetings.length === 2 && meetings[0] === meetings[1], 'The same suggested main event gets fresh introductions in a new demo career with or without the guide');
@@ -25176,7 +25184,7 @@ async function webkitOffice(browser) {
     await page.raw.click('#play-demo');
     await page.raw.waitForSelector('#mast-week', { state: 'attached', timeout: 60000 });
     const opening = await page.evaluate(() => ({
-      faces: document.querySelectorAll('#call .name[data-wrestler]').length,
+      faces: document.querySelectorAll('#call .demo-pair .name[data-wrestler]').length,
       intro: document.querySelector('#demo-intro')?.textContent,
       prior: document.querySelector('#call-history')?.textContent,
       clear: !document.querySelector('#price, #guide-coach, #step-winner [aria-pressed=true], #step-finish [aria-pressed=true]'),
@@ -26773,6 +26781,8 @@ async function webkitOffice(browser) {
     await championPlay1(page);
     const older = await saved(page);
     delete older.world.tvRules;
+    // Home can load the guest on the finished bill. Hold the portrait from the reload, before any card can cache it.
+    const guest = await delayPictures(page, /\/portraits\/.*\.bust\./);
     await marketPosition(page, older);
     for (let i = 0; i < 2; i++) {
       await toWeek(page);
@@ -26790,7 +26800,6 @@ async function webkitOffice(browser) {
     await page.click('#broadcast-air');
     await page.waitForSelector('#run-week');
     const room = await delayPictures(page, '**/scenes/tv-parlor.*');
-    const guest = await delayPictures(page, /\/portraits\/.*\.bust\./);
     await page.click('#run-week');
     await page.waitForSelector('#see-results, #results-continue', { timeout: 60000 });
     if (await page.$('#results-continue')) await page.click('#results-continue');
@@ -33761,6 +33770,135 @@ async function webkitOffice(browser) {
       JSON.stringify({ level, width, text, errors }));
     await ctx.close();
   }
+
+  // 1500. The finished card shows the same estimates as the running order and links straight to each match (I480).
+  for (const difficulty of ['easy', 'standard', 'hard']) {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-road-to-december');
+    await page.click('#difficulty-' + difficulty);
+    await page.click('#advanced summary');
+    await page.fill('#seed', '2');
+    await page.click('#start-scenario');
+    await championPlay1(page);
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#call-lock');
+    const change = await page.evaluate(() => {
+      const winner = document.querySelector('#step-winner .step-opt[aria-pressed=true], #step-winner .step-opt:has(.booker-call)');
+      const finish = document.querySelector('#step-finish .step-opt[aria-pressed=true], #step-finish .step-opt:has(.booker-call)');
+      return winner && finish && finish.id !== 'finish-draw' ? finish.querySelector('.sp-side')?.textContent.split(' ').at(-1) : null;
+    });
+    await takeCall(page);
+    await toWeek(page);
+    const card = page.locator('#home .finished-card');
+    const bouts = await card.locator('[data-bout]').evaluateAll(rows => rows.map(x => ({
+      key: x.dataset.bout, power: x.querySelector('.fc-power')?.textContent.split(' ').at(-1), stars: x.querySelector('.fc-stars')?.textContent, heat: x.querySelector('.fc-heat')?.textContent,
+    })));
+    check(bouts.length > 1 && await card.locator('.ring-still[data-shot="lockup"]').count() === 1 &&
+      await card.locator('.fc-stop').count() > 1 && await card.locator('.fc-stake').count() <= 3,
+      difficulty + ' shows the lockup, the rest of the bill, the stakes and the trip');
+    if (bouts.length > 1) {
+      const blind = difficulty === 'hard';
+      check(blind ? !/heat|Star Power|★|Loves|Hates/i.test(await card.innerText()) : bouts.every(x => x.stars && x.heat),
+        difficulty + ' respects the level on the whole finished card');
+      if (!blind) check(!!change && bouts[0].power === change, 'Winner’s Star Power matches the picked finish on ' + difficulty + ' (' + change + ', ' + bouts[0].power + ')');
+      await page.setViewportSize({ width: 320, height: 800 });
+      await page.waitForTimeout(200);
+      check(await page.evaluate(() => document.documentElement.scrollWidth <= 320) && await card.locator('.fc-stop').first().isVisible(), 'The bill fits at 320');
+      const opener = bouts.at(-1);
+      await card.locator('[data-bout]').last().click();
+      const rows = await page.locator('#loop-card .bout-row').evaluateAll(nodes => nodes.map(n => ({
+        key: n.id.slice(0, -4), open: n.getAttribute('aria-expanded') === 'true',
+        forecast: document.getElementById(n.id.slice(0, -4) + '-fc')?.textContent,
+      })));
+      check(rows.at(-1)?.key === opener.key && rows.at(-1)?.open && rows.length === bouts.length &&
+        rows.every(({ key, forecast }, i) => key === bouts[i].key && (blind || [bouts[i].stars, bouts[i].heat].every(v => forecast?.includes(v)))),
+        difficulty + ' opens the opener and agrees with every rating and heat forecast on the card');
+    }
+    check(!errors.length, 'No errors reviewing the ' + difficulty + ' card');
+    await ctx.close();
+  }
+
+  // 1501. Saturday opens first. Switching cards changes the hall, matches and prices without changing a booking.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 2);
+    await championPlay1(page);
+    await playAheadTo(page, 'Week 43 ', '#recap');
+    await page.click('#confirm-owner');
+    await takeCall(page);
+    await toWeek(page);
+    const bill = page.locator('.finished-card');
+    const read = () => bill.evaluate(el => ({
+      which: el.dataset.card, keys: [...el.querySelectorAll('[data-bout]')].map(x => x.dataset.bout),
+      towns: el.querySelectorAll('.fc-stop').length, price: el.querySelector('.fc-price').textContent,
+    }));
+    const sat = await read(), before = JSON.stringify((await saved(page)).draft);
+    await page.raw.click('#fc-loop');
+    const road = await read();
+    await page.raw.click('#fc-stop-0');
+    check(!!await page.raw.$('#venue-card') && await page.locator('#venue-card').isVisible(), 'A town opens its own booking sheet');
+    await page.keyboard.press('Escape');
+    await page.raw.click('#fc-big');
+    check(sat.which === 'big' && sat.towns === 1 && sat.keys.every(k => k.startsWith('big-')) &&
+      road.which === 'loop' && road.towns === 4 && road.keys.every(k => k.startsWith('loop-')) &&
+      sat.price !== road.price && JSON.stringify(await read()) === JSON.stringify(sat) &&
+      JSON.stringify((await saved(page)).draft) === before && !(await dupIds(page)).length,
+      'Saturday and the road keep their own matches, ticket prices and halls');
+    await bill.locator('.fc-main').click();
+    check(await page.locator('#big-card .bout.main.open').isVisible() && !errors.length, 'The pictured main event opens on the right Saturday card');
+    await ctx.close();
+  }
+
+  // 1502. A loss the booker flags. Leave the whole card set and come back to the same warning at the receipt.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#advanced summary');
+    await page.fill('#seed', '1075');
+    await page.click('#start-promotion');
+    await page.waitForSelector('#draft-start', { timeout: 60000 });
+    await page.click('#draft-start');
+    await championPlay1(page);
+    await page.click('#confirm-owner');
+    await bookLoopMain(page, 'C0013', 'C0006', 'clean');
+    await toWeek(page);
+    const risk = page.locator('.fc-stake').first();
+    const before = await risk.textContent();
+    check(await risk.getAttribute('data-stake') === 'risk' && /Dunbar may refuse the loss/.test(before) &&
+      await page.locator('.fc-stop').count() === 4 && await page.locator('.fc-stop .fc-crowd').evaluateAll(xs => xs.length === 4 && xs.every(x => x.textContent === 'Your first visit')),
+      'The refusal warning leads and the four first visits have no invented crowd');
+    await page.raw.click('#tab-card');
+    if (await page.raw.$('#cards-more:not([open])')) await page.raw.click('#cards-more > summary');
+    await page.raw.click('#approve-cards');
+    await toWeek(page);
+    check(!!await page.raw.$('.big-receipt') && await risk.textContent() === before && !!await page.raw.$('#home-change-card'),
+      'The receipt keeps the same card, its warning and Change the card');
+    await page.locator('.fc-main').click();
+    check(await page.locator('#loop-card .bout.main.open').isVisible() && !errors.length,
+      'The main event reopens from the receipt with the booking in place');
+    await ctx.close();
+  }
+
+  // 1503. The Classic's own colours, seats and sellout. The road has a separate bill.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 2);
+    await championPlay1(page);
+    await playAheadTo(page, 'Week 51 ', '#recap');
+    await page.click('#confirm-owner');
+    await takeCall(page);
+    await toWeek(page);
+    const price = await page.locator('.finished-card .fc-price').textContent();
+    check(!!await page.raw.$('.fc-classic') && (price.match(/at a sellout/gi) ?? []).length === 1 &&
+      /4,000 seats/.test(await page.locator('.fc-stop').innerText()) && !(await page.raw.$('.fc-stop .fc-crowd')),
+      'The Classic shows its seats and one sellout amount (' + price + ')');
+    await page.raw.click('#fc-loop');
+    check(!await page.raw.$('.fc-classic') && !/sellout/i.test(await page.locator('.fc-price').textContent()) && !errors.length,
+      'The road has its own colours and price');
+    await ctx.close();
+  }
+
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }
