@@ -781,7 +781,7 @@ The tester: "During my final season, I repeatedly had to resolve conflicts betwe
 
 ### 191. The station says the same thing every time (raised 2026-12-24, from a tester's eight seasons)
 
-**Status:** ready to build. The words need the owner's eye.
+**Status:** **Built as Version 366** (I499): 180 remarks in place of 20, and a career hears every one it has for a result before any comes back. Waits for the owner to read [the words](writing/STATION-LINES.md).
 
 The tester: "Channel 6 blaming disappointing ratings on a rival puppet show was hilarious the first time. By the third consecutive appearance, the illusion was wearing thin."
 
@@ -853,7 +853,7 @@ Tully's retirement was only in his file. A cancellation was only in the Inbox. B
 
 ### 198. Five smaller things from the owner's testing (raised 2026-12-24)
 
-**Status:** 1 to 4 are being built as Version 369 (I502). 5 waits for the owner's choice.
+**Status:** 1 to 4 are **built as Version 369** (I502) and wait for the owner's go-ahead. 5 waits for the owner's choice.
 
 1. **Contract memos with no text.** A *Contract up this week* memo is made with an empty body. It should say who, what he asks and by when.
 2. **Undoing a feud keeps its old premise.** Start one, undo it, and *Cut Him Down to Size* is still there the next time. The premise also made the tester's hero the cheat: check who it casts.
