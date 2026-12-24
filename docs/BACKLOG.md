@@ -414,11 +414,13 @@ The belt had about 8 reigns in two years, close to a new champion every three mo
 
 ### 143. Music (raised 2026-12-23)
 
-**Status:** the owner wants "enough music so it's not noticeably repetitive" (2026-12-24, D240). [The brief](MUSIC-BRIEF.md) now plans twelve tunes by one small band, about 40 minutes before a repeat. The first arrived on 2026-12-24. The player is queued as [Q114](queue/Q114-the-office-music.md) (Version 354). **With the owner:** the other eleven, and the generator's license terms.
+**Status:** the owner wants "enough music so it's not noticeably repetitive" (2026-12-24, D240). [The brief](MUSIC-BRIEF.md) now plans twelve tunes by one small band, about 40 minutes before a repeat. Three arrived on 2026-12-24. The first is the sound for the whole set. I487 builds the player and the import command in [Q114](queue/Q114-the-office-music.md) (Version 354). The switch stays off by default. **With the owner:** the other nine, and the generator's license terms.
 
 **What the owner asked for:** "high quality but synthetic era appropriate music. I'm thinking just instrumentals, maybe slow jazz or big band, something that repeats simply so we're not having to make massive amounts of music."
 
-**What exists:** the show has a bell, a crowd and impacts, all recorded (89). One Sound switch covers them. The opening montage uses the same sounds. Nothing in the game is music.
+**What exists:** the show has a bell, a crowd and impacts, all recorded (89). One Sound switch covers them. The opening montage uses the same sounds. The separate Music switch and volume appear on the site only when the library has licensed tunes.
+
+**Open after I487.** Supply the licensed recordings. Once there are six, decide whether a new player starts with Music on. The standalone file remains without music.
 
 **Direction**
 - **The office first:** twelve tunes for most of the week, slow and quiet, with a minute of silence after each. This replaces the single loop first planned.
