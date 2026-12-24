@@ -667,7 +667,7 @@ A part of the website that tells how the game was made and says outright where A
 
 - **One disclosure, word for word the same everywhere:** the site, Credits (165), any store page, the profiles and every post. Write it first; the rest quotes it. It names each part and who did what: what the owner decided, wrote and tested, and what the tools made. A short version may leave detail out, never a whole use of AI.
 - **Start from [the forum scan](PHONE-REVIEW.md#what-players-complain-about):** each common complaint, what Payoff did about it, and what's still open.
-- **Score ourselves on VibeCodingScore before anybody else does.** GM Games, which also keeps [a list of games credited with AI](https://gmgames.org/developer/artificial-intelligence-ai/), posts one under new games on r/gmgames. It says a high score isn't held against a game, so the two to win are Transparency and Product Maturity. Its headings, read on 2026-12-24 from a report on another game:
+- **Score ourselves on VibeCodingScore before anybody else does.** GM Games, which also keeps [a list of games credited with AI](https://gmgames.org/developer/artificial-intelligence-ai/), posts one under new games on r/gmgames. It says a high score isn't held against a game, so the two to win are Transparency and Product Maturity. Its headings, read on 2026-12-24 from reports on two other games:
 
   | Heading | What it looks for | What we can show |
   | --- | --- | --- |
@@ -680,6 +680,12 @@ A part of the website that tells how the game was made and says outright where A
   | Estimated Footprint | a guess at the AI use, and what testing it should have bought | a real figure if we have one, and the simulations we ran |
 
   It also asks whether the process burdens players: testing, old bugs coming back, odd cases, and saves. Each needs something a stranger can check.
+
+  Both games got a "NO" on transparency and "Some Volatility" on maturity, for reasons we can avoid:
+
+  - **The announcement is read by itself.** One studio had owned up to its AI use elsewhere and still got the "NO", because the release post didn't say so. Every post carries the disclosure in its own text, with the code named first. A link isn't enough.
+  - **Saying less in one place than another counts against you.** The other maker named the tools for tests and statistics in one post, and called all the code human-written on the store page.
+  - **Bugs fixed after launch count as volatility,** even with good reviews: rules that treated the player and the computer differently, sums that were wrong, slow or broken long saves, and a phone version out after six days of testing. Before launch we show what we tested for each of those, and for how long. For ours that means the same rules for the player and the booker, the money, saves over many years, and the phone.
 - **Show the work, not only the claim:** a few decisions with the pictures that were turned down, a study that changed the game, a bug and how it was found.
 
 ### 176. The promotional kit (raised 2026-12-24)
