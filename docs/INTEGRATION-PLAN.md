@@ -218,6 +218,7 @@ The release owner edits this table. Everyone else reads it.
 | Portraits on the finished card (BACKLOG 182, the quick step) | 373 | I507 | 1760–1769 |
 | How Payoff was made, in Credits (BACKLOG 165) | 374 | I508 | 1770–1779 |
 | Road to December's goals (BACKLOG 161, D249) | 375 | I509 | 1780–1789 |
+| Pages that fit the window (BACKLOG 205) | 376 | I510 | 1790–1799 |
 | Next free | 376 | I510 | 1790 onward |
 
 ## Shared files

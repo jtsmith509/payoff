@@ -695,6 +695,14 @@ Most of this was read through search results, because the sites themselves are b
 
 Shows went out live then, so the page's words stay live: no tape (`era-words.test.ts` holds this).
 
+### 205. Pages that fit the window (raised 2026-12-24)
+
+**Status:** being built as Version 376 (I510). The owner, on Home in week four: "I want to see if we can avoid getting away from the bottom cutting off pages unnecessarily. There's not much below the line, so we should be able to fix this."
+
+**What pushed pages past the bottom:** in a big show's week the top bar wrapped onto a second row; Home stacked three notices over its own panel; and every page ended in up to 88 px of empty paper.
+
+**Left for their own items:** the Card (200), the Roster (202), the Books' week (186) and the finished card on Home (164) hold more than one screen of real content.
+
 ## Long term
 
 Bigger directions for later: other eras and territories (the 1960s, Japan, the prequel), new systems still at the idea or design stage, expansions, and work the owner has parked or deferred. An item moves to Short term when the owner picks it up.
