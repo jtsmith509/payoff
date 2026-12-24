@@ -1871,7 +1871,13 @@ From [the first hour, by three newcomers](queue/reports/Q81.md) and [the Version
 
 **Status:** Built for Version 346 in Q105 (I479). Both the call and the full builder start with the two faces, the booker's ideas and an illustrated choice of endings. The kind of match and the length follow, with a rating strip where the level allows it.
 
-**Open:** The finished card and the paper use the same stills in Q106 and Q108.
+**Open:** The finished card uses the same stills in Q106. The paper follows in Q108.
+
+### 159. A finished card worth looking at (raised 2026-12-24)
+
+**Status:** Built for Version 347 in Q106 (I480). Home shows the main event, the stakes, the rest of the bill, each stop on the trip and the microphone spots. On a big Saturday the road card is one press away.
+
+**Open:** None on the finished card. The paper follows in Q108.
 
 ## Long term
 
