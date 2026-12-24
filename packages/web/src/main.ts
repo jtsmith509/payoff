@@ -100,7 +100,7 @@ import { drawReason, markedAdvice, ideaLine, ideaReason, jobTitle, reasonAdds, t
 import { guideBout, guideCard, guidePrice, guideResult } from './guide-copy';
 import { handoffLabel, lengthLine, lockTarget, type LockKey, type LockWhy, type PitchNote } from './builder-copy';
 import { afterRunOf, bidsAskOf, bidsDraftOf, bidsOpen, marketOpen, type BidsDraft } from './bids';
-import { asMail, backWeek, biggestPromo, buzzLine, directory, FINISH_TEXT, mailPaper, nameIn, newestFirst, nightRows, ownsMail, promoNightLine, townIn, weekLabel as reportWeekLabel, weekReport, type MailItem, type PromoNight, type MatchLine, type WeekForecast, type WeekReport, type WeekTv, type WeekAir } from './report';
+import { asMail, awayWords, backWeek, biggestPromo, buzzLine, directory, FINISH_TEXT, mailPaper, nameIn, newestFirst, nightRows, ownsMail, promoNightLine, townIn, weekLabel as reportWeekLabel, weekReport, type MailItem, type PromoNight, type MatchLine, type WeekForecast, type WeekReport, type WeekTv, type WeekAir } from './report';
 import type { HallRate, SettledTune, Weekday } from '@payoff/engine';
 import { DRAW_MIN_MINUTES, STIPULATION_RULES, fallScoreOf, pacedMatch, type StipulationKind } from '@payoff/engine';
 import { type BidsPlanId } from '@payoff/engine';
@@ -281,6 +281,8 @@ const weekLabel = (week: number, withYear = true): string => reportWeekLabel(wee
 const spanOf = (week: number): string => weekSpan(week, calendarWeek(week).quietMonday);
 /** A run judged by a yearly scorecard, not a verdict: the sandbox (D135). */
 const scorecard = (): boolean => runDef().goals === 'scorecard';
+/** The last week a story reaches; a career that goes on has none. */
+const seasonEnd = (): number => (scorecard() ? Infinity : game!.scenario.endWeek);
 /** The First Champion (D168): a run that announces, crowns and defends its promotion's first belt. */
 const champRun = (): boolean => game?.scenario.id === FIRST_CHAMPION.id;
 /** A run whose goal is judged in official stars (the copy deck §5): Road to December and The First Champion. */
@@ -3254,7 +3256,7 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers, office
   const rep = weekReport(g.world, result, rebuilding ? 'rebuild' : 'live', {
     difficulty: level(), priorNights: id => townNights(id).length, constants: C,
     estimate: (world, key) => bookerOf(world)?.pairs.get(key)?.estHeat,
-  }, turnsNow(g.townBooks, result.summary.towns, result.world.week), scorecard() ? Infinity : g.scenario.endWeek);
+  }, turnsNow(g.townBooks, result.summary.towns, result.world.week), seasonEnd());
   if (forecast) rep.forecast = forecast;
   if (rep.tv?.offer) rep.tv = { ...rep.tv, offer: airReport(rep.tv.offer, g.world, result.world) };
   // Keep the writers as they appeared on the desk, before a raise, release or change of market ends a complaint.
@@ -8960,7 +8962,7 @@ function unavailableWhy(id: string, available: ReadonlySet<string>): string | nu
   if (ov && !ov.roster.some((r) => r.id === id)) return 'is leaving the promotion this week';
   if (namesFor(game!.answers.owner, 'release').includes(id)) return 'is being released this week';
   if (x.status === 'suspended' || ov?.roster.find((r) => r.id === id)?.status === 'suspended') return 'is suspended';
-  if (x.status === 'away') return `is out of town, ${statusWord(id, 'away').replace(/^away, /, '')}`;
+  if (x.status === 'away') return `is out of town${statusWord(id, 'away').replace(/^away/, '')}`;
   if (!available.has(id)) return 'isn\'t fit to work this week';
   return null;
 }
@@ -15617,7 +15619,7 @@ function bidsLines(r: WeekReport, id: string): HTMLElement | null {
 /** A wrestler's status in a word, with the week of the return for one away after loser leaves town (D207). */
 function statusWord(id: string, status: string): string {
   const x = game?.world.wrestlers[id], wk = x ? backWeek(x, game!.world.week) : null;
-  return wk === null ? status : `away, back week ${calendarWeek(wk).weekOfYear}`;
+  return wk === null ? status : awayWords(wk, seasonEnd());
 }
 /** Loser leaves town's lines in the week's results (D207): who left and when they're back, and who came back. */
 function townLines(r: WeekReport, id: string): HTMLElement | null {

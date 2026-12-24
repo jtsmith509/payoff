@@ -537,6 +537,13 @@ describe('loser leaves town on the page (D207)', () => {
     expect(townLines(start, [left], 38)).toEqual([lead + ', out for the rest of the season.']);
     expect(townLines(start, [left], 51)).toEqual([lead + ', back week 51.']);
   });
+  it('words a status the way the paper does: a week the story reaches, or the rest of the season', async () => {
+    const { awayWords } = await import('../src/report');
+    expect(awayWords(54, 52)).toBe('away for the rest of the season');
+    expect(awayWords(52, 52)).toBe('away, back week 52');
+    // A career that goes on into the next year names the week it comes round to.
+    expect(awayWords(54, Infinity)).toBe('away, back week 2');
+  });
   it('says who left, when they are back, and who came back', async () => {
     const { townLines, backWeek } = await import('../src/report');
     const [x, y] = Object.keys(start.wrestlers) as [string, string];

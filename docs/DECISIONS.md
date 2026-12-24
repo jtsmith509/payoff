@@ -6472,9 +6472,9 @@ A station review with no counting shows is an early look. In the deciding week t
 - On Champion the proposal under the finish choices names the booker or the plan. When a call changes lengths underneath, keep those bookings with the booker. This week lists the adjusted lengths after the booker’s name. A later edit by the player counts as a choice.
 - On the last broadcast of a fixed story the older desk describes the audience and fee. There is no later paid date. A continuing promotion can still sell tickets across New Year.
 - Both Play ahead recaps share one table. The date and heading can wrap. Each signed amount stays together.
-- If Loser leaves town runs past the last week of a story, the paper and its copy in the Books say the wrestler is out for the rest of the season. A return in the last week still has a date.
+- If Loser leaves town runs past the last week of a story, the paper and its copy in the Books say the wrestler is out for the rest of the season. A return in the last week still has a date. The Roster, the Talent File and the booker's warnings follow the same rule (`awayWords`): "away for the rest of the season". They still named a week in the next year until check 157 failed on the joined release.
 
-*Checks.* Unit tests in `call-lead`, `week-list` and `report`. Browser 1340–1343 cover two forecasts, one call with three adjustments, switching finishes and calling again, the last broadcast and the 320 px recap. Check 880 still compares the quoted finish with the marked proposal, excluding the new attribution.
+*Checks.* Unit tests in `call-lead`, `week-list` and `report`. Browser 1340–1343 cover two forecasts, one call with three adjustments, switching finishes and calling again, the last broadcast and the 320 px recap. Check 880 still compares the quoted finish with the marked proposal, excluding the new attribution. Check 157 reads both wordings on the paper and the Roster.
 
 **I462 (2026-12-23). Quicker weeks, second pass (Version 329, Q79).** Engine performance only. Same rules, save format and engine version 0.75.0.
 

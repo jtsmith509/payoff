@@ -12007,8 +12007,9 @@ async function webkitOffice(browser) {
       `a falls main event on a big show: four stipulations on a blowoff, the cage closes the DQ, lengths from 20 up, and a 2–0 reads "straight falls" from the builder to the receipt, the results and the Courier (${JSON.stringify({ pair, stips, cage, lens, minutes, summary: summary.slice(0, 120), booked: booked && { stip: booked.stip, falls: booked.falls, finish: booked.finish }, receipt: receipt.slice(0, 300), results: results.match(/.{0,80}falls.{0,40}/)?.[0] ?? results.slice(0, 160), clip: clip.slice(0, 200), errors })})`);
   }
   // 157. Loser leaves town (D207): a new game's first Saturday, its main event a feud the owner ends with the loser
-  // leaving town. The results say he leaves and when he's back; the Roster shows him away until then. Set to come back
-  // at the next week's start, one week on he is back in town.
+  // leaving town. Twelve weeks take him past December, so the results and the Roster both say he's out for the rest of
+  // the season (I464). With a week left the Roster names the week he's due. Set to come back at the next week's start,
+  // one week on he is back.
   {
     const { ctx, page, errors } = await fresh(browser);
     await newRun(page, 1);
@@ -12034,20 +12035,26 @@ async function webkitOffice(browser) {
     const roster = await viewText(page, 'roster');
     await toWeek(page);
     const s2 = await saved(page);
-    for (const id of away) s2.world.wrestlers[id].awayWeeksLeft = 0;
-    await page.evaluate((t) => localStorage.setItem('payoff-road-to-december', t), JSON.stringify(s2));
-    await page.reload();
-    await continueRun(page);
-    await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+    const backIn = async (weeks) => {
+      for (const id of away) s2.world.wrestlers[id].awayWeeksLeft = weeks;
+      await page.evaluate((t) => localStorage.setItem('payoff-road-to-december', t), JSON.stringify(s2));
+      await page.reload();
+      await continueRun(page);
+      await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+    };
+    await backIn(1);
+    const soon = await viewText(page, 'roster');
+    await backIn(0);
     if (await page.$('#intro-close')) await page.$eval('#intro-close', (b) => b.click());
     await page.click('#confirm-owner');
     await untilResults(page);
     const back = await page.evaluate(() => document.querySelector('#town-lines')?.textContent?.replace(/\s+/g, ' ') ?? '');
     const s3 = await saved(page);
     await ctx.close();
-    check(pair && row.filter((x) => /Loser leaves town/.test(x)).length === 1 && away.length === 1 && /leaves town after the loss to .+, back week \d+\./.test(town) && /away, back week \d+/.test(roster)
+    check(pair && row.filter((x) => /Loser leaves town/.test(x)).length === 1 && away.length === 1 && /leaves town after the loss to .+, out for the rest of the season\./.test(town)
+      && /away for the rest of the season/.test(roster) && !/away, back week/.test(roster) && /away, back week \d+/.test(soon)
       && /is back in town\./.test(back) && s3.world.wrestlers[away[0]].status !== 'away' && errors.length === 0,
-      `loser leaves town: the loser's away line and the Roster's "away, back week N", then back in town (${JSON.stringify({ pair, row, away, town: town.slice(0, 200), roster: roster.match(/away[^.·]{0,30}/)?.[0] ?? null, back: back.slice(0, 200), errors })})`);
+      `loser leaves town: the loser is out for the rest of the season in the results and on the Roster, then "away, back week N", then back in town (${JSON.stringify({ pair, row, away, town: town.slice(0, 200), roster: roster.match(/away[ ,][^.·]{0,30}/)?.[0] ?? null, soon: soon.match(/away[ ,][^.·]{0,20}/)?.[0] ?? null, back: back.slice(0, 200), errors })})`);
   }
   // 158. A save from before the rules (D207): the genuine 0.61.0 save of check 153, a Road run without the finishes
   // rules. Its loop main event's builder has no Stipulation step and no draw among the finishes.
