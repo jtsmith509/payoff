@@ -521,7 +521,7 @@ Two more from the playtest are already fixed on the next release: what happened 
 
 ### 169. Five smaller things from the test of the next release (raised 2026-12-24, from Q116)
 
-**Status:** being built here as Version 358, from [Q118's brief](queue/Q118-reasons-you-can-act-on.md), while the Codex queue is paused.
+**Status:** **built for Version 358** on `build/reasons-358`, from [Q118's brief](queue/Q118-reasons-you-can-act-on.md); it ships after Version 355, with the owner's go-ahead.
 
 [Q116](queue/reports/Q116.md) played the next release for three 12-week careers. It found seven problems. The two serious ones are fixed in Version 357: taking over the card wiped the main event just chosen, and the paper could picture the wrong match under a new champion's headline. The rest:
 
