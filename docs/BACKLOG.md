@@ -266,7 +266,7 @@ The owner's playtest: "it is clear that we need a lot of help writing. Our stori
 
 ### 130. A results page you can act on (raised 2026-12-23)
 
-**Status:** approved by the owner on 2026-12-24 and queued as [Q107](queue/Q107-why-it-went-that-way.md), which saves why each result happened, and [Q108](queue/Q108-the-paper-in-pictures.md), which builds the page. They approved the second sketch: [page 3 of A week in pictures](../design/week-in-pictures/week-in-pictures.html) ([still](../design/week-in-pictures/paper.webp)). See [the design](superpowers/specs/2026-12-24-week-in-pictures-design.md).
+**Status:** the reasons behind each result are built for Version 348 ([Q107](queue/Q107-why-it-went-that-way.md)) and joined to the next release. The page itself is [Q108](queue/Q108-the-paper-in-pictures.md), finished by Codex and in review. They approved the second sketch: [page 3 of A week in pictures](../design/week-in-pictures/week-in-pictures.html) ([still](../design/week-in-pictures/paper.webp)). See [the design](superpowers/specs/2026-12-24-week-in-pictures-design.md).
 
 The owner, on the page after a week is run: "This page, especially its layout, and especially its art placement, need review. It also needs to be more practical, about what worked, what didn't, and why, so its actionable." On 2026-12-24, on the Courier after week 1: "Same thing with this page. No graphics, no visuals, nothing to engage the player."
 
@@ -540,7 +540,7 @@ The owner, on the screen that sets a bout's winner, stipulation and finish: "Thi
 
 ### 159. A finished card worth looking at (raised 2026-12-24)
 
-**Status:** approved by the owner on 2026-12-24 and queued as [Q106](queue/Q106-the-finished-card.md), after Q105. The sketch is [page 2 of A week in pictures](../design/week-in-pictures/week-in-pictures.html) ([still](../design/week-in-pictures/finished-card.webp)). See [the design](superpowers/specs/2026-12-24-week-in-pictures-design.md).
+**Status:** built for Version 347 ([Q106](queue/Q106-the-finished-card.md)) and joined to the next release, waiting to ship. Home shows the main event drawn in the ring, what's at stake, the rest of the matches as photo pairs, each stop on the trip and the microphone spots. The sketch is [page 2 of A week in pictures](../design/week-in-pictures/week-in-pictures.html) ([still](../design/week-in-pictures/finished-card.webp)). See [the design](superpowers/specs/2026-12-24-week-in-pictures-design.md).
 
 The owner, on Home with the whole card set and not yet run: "This page also needs a UI/UX upgrade. We just selected a whole card, and we just show two photos and a bit of info. We need to get people excited about the card, about the circuit, about the matchups, about the impact the matches will have on the feuds and the wrestlers, etc."
 
