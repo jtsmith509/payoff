@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MOMENTS, pronouns, type AirFact, type AirForm, type AirMeasure, type AirOffer, type AirOption, type AirReason, type AirResult, type AirWhy, type Cents, type EpisodeOffer, type FinishType } from '@payoff/engine';
-import { MOMENT_WORDS, aboutText, adviceText, alsoText, doingText, flopWords, hatesText, heldText, hotText, leanText, learnedOf, lessonLine, momentText, movedText, oddsText, offerTitle, promiseText, rangeText, signed, soldLine, stampText, ticketText, unitText, wentText } from '../src/air-words';
+import { MOMENT_WORDS, aboutText, adviceText, alsoText, doingText, flopWords, hatesText, heldText, hotText, leanText, learnedOf, lessonLine, momentResult, momentText, movedText, oddsText, offerTitle, promiseText, rangeText, signed, soldLine, stampText, ticketText, unitText, wentText } from '../src/air-words';
 import type { Difficulty } from '../src/save';
 
 const NAMES: Record<string, string> = { a: 'Boyle', b: 'Becker' }, TOWNS: Record<string, string> = { 'T-A': 'Port Quinlan', 'T-B': 'Millbrook', 'T-C': 'Fairview' };
@@ -202,6 +202,25 @@ describe('the live moment', () => {
       expect(line, `${id} ${form}`).not.toMatch(/[{}]|undefined|'/);
       expect(line, `${id} ${form}`).toMatch(/^\S.*\S$/);
     }
+  });
+
+  it('reports what reached the set for each call, with the match and microphone kept distinct', () => {
+    for (const { id, form } of all) {
+      const line = (answer: 'bold' | 'safe', result: AirResult) => momentResult(did('star', { form, result, moment: { id, answer } }));
+      const ends = [line('bold', 'fire'), line('bold', 'flop'), line('safe', 'fair')];
+      expect(new Set(ends).size, id).toBe(3);
+      for (const text of ends) expect(text).toMatch(/^[^{}.!?]+[.]$/);
+      expect(line('bold', 'good')).toBe(ends[0]);
+      expect(line('safe', 'flop')).toBe(ends[2]);
+    }
+    const long = { id: 'running-long', answer: 'bold' as const };
+    expect(momentResult(did('audience', { moment: long, result: 'fire' }))).toMatch(/saw the finish/);
+    expect(momentResult(did('audience', { moment: long, result: 'flop' }))).toMatch(/cut.*before/);
+    expect(momentResult(did('audience', { moment: long, missing: 'a' }))).toBeNull();
+    expect(momentResult(did('star'))).toBeNull();
+    const frozen = { id: 'frozen', answer: 'safe' as const };
+    expect(momentResult(did('star', { form: 'interview', moment: frozen }))).toMatch(/ring/);
+    expect(momentResult(did('star', { form: 'match', moment: frozen }))).toMatch(/crowd/);
   });
 
   it('never has two buttons that read alike', () => {

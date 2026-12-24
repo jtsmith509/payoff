@@ -6489,3 +6489,10 @@ A station review with no counting shows is an early look. In the deciding week t
 - `screens/broadcast-panels.ts` builds the earlier pick desk and connects the offers desk to its controls. The page still owns the draft, the marked bout, the warning about a missing wrestler and the answer.
 - `week-money.ts` works out other costs in cents, keeps the Books’ signed dollars and flags when the printed parts round differently. Removed the unused calculation that assigned the rounding difference to other costs.
 - *Checks.* Migrated the six weekly money cases and added the Channel 6 week 38 half-dollar loss and a case where the rounded parts agree. No browser check changed. See [the report](queue/reports/Q72.md) for the four-width comparison and page size.
+
+**I478 (2026-12-24). Keep a pinned ending and tell the live result (Version 345, Q104, backlog 160).** Page only. The feud rules, broadcast roll and save format stay as they were.
+
+- Pinning End it at on a running office feud takes it over on this week's card, like Make it the headliner (I348). The dialog tells the player before the pin. It keeps the weeks built and adds no script.
+- A booker drop that would break a Keep or End plan takes priority over a script edit. The card and the approval question both offer Take it over. The check reads the drops on the actual cards, including Play ahead's answer. It works on earlier saves. The approved bouts and the date stand.
+- The first line below the broadcast figures tells what the player called and what went out. The saved answer and result supply the words. A safe answer gets its own account, a bold one goes wrong on a flop, and a show that never went out gets no line.
+- *Checks.* Unit tests in `plans` and `air-words` cover the drop, Keep's last week, the owner's own choice, all twelve live situations and missing broadcasts. Browser 1480 plays the Cobra and Landry through week 49 and rescues a prior pin at approval. Browser 1481 follows Channel 6 in weeks 22, 25 and 26, including both answers on the last broadcast.

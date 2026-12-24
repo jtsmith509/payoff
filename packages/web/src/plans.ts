@@ -66,7 +66,7 @@ export interface PlanContext {
 /** One bout's change, by its match ID, applied to whatever the cards are when the fix is clicked (Codex, I141). */
 export interface BoutEdit { id: string; set: Partial<Pick<MatchBooking, 'wrestlers' | 'plannedWinner' | 'finish' | 'minutes' | 'blowoff' | 'stip' | 'falls'>> }
 /** A way to keep the plan with one click: edits to named bouts, or (when the feud isn't booked) a pair to book. */
-export type PlanFix = { label: string; edits: BoutEdit[] } | { label: string; book: [string, string]; /** Start the feud (a loop bout), rather than book its blowoff. */ start?: boolean }
+export type PlanFix = { label: string; take: [string, string] } | { label: string; edits: BoutEdit[] } | { label: string; book: [string, string]; /** Start the feud (a loop bout), rather than book its blowoff. */ start?: boolean }
   | { label: string; /** Move a feud script's blowoff to the next show the feud can reach (D135 H). */ reschedule: string }
   | { label: string; /** Keep this week's booked result and lay out the script's later weeks from it (D209). */ replan: { script: string; week: number; beat: ScriptBeat } };
 
@@ -153,6 +153,15 @@ function earlyPayoff(plan: Plan, week: number, ends: MatchBooking[]): PlanConfli
   return { plan, text, fix: { label: 'Keep it going', edits } };
 }
 
+/** A booked match doesn't save a feud the office has marked to drop (I478). Keep is fulfilled on its date. */
+export function officeDrop(plan: Plan, cards: WeekCards | null, week: number, ctx: Pick<PlanContext, 'name'>): PlanConflict | null {
+  if (plan.kind !== 'end' && !(plan.kind === 'keep' && week < plan.until)) return null;
+  const a = plan.who[0]!, b = plan.who[1]!;
+  if (!cards?.feuds?.drop?.some(d => d.by === 'booker' && pairKey(d.a, d.b) === pairKey(a, b))) return null;
+  return { plan, text: `The office will drop the feud between ${ctx.name(a)} and ${ctx.name(b)} this week.`,
+    fix: { label: 'Take it over', take: [a, b] } };
+}
+
 /**
  * Where this week's cards break a running plan, each with a one-click fix when there is one. `week` is the week the
  * cards are for (absolute).
@@ -165,6 +174,8 @@ export function planConflicts(plans: readonly Plan[], cards: WeekCards, week: nu
   const available = ctx.available ?? (() => true);
   const protectedHere = new Set(live.filter((p) => p.kind === 'protect').map((p) => p.who[0]!));
   for (const p of live) {
+    const drop = officeDrop(p, cards, week, ctx);
+    if (drop) { out.push(drop); continue; }
     const [x, y] = p.who.map(ctx.name);
     const gone = unavailableConflict(p, ctx);
     if (gone) { out.push(gone); continue; }
@@ -438,8 +449,11 @@ export function scriptConflicts(scripts: readonly FeudScript[], plans: readonly 
  */
 export function withScriptConflicts(plan: readonly PlanConflict[], script: readonly PlanConflict[]): PlanConflict[] {
   // One commitment, one warning (Codex R10): a script's own warning, with its fix, stands for its End plan's.
-  const explained = new Set(script.map((c) => c.plan.id));
-  return [...plan.filter((c) => !explained.has(c.plan.id)), ...script];
+  // A script edit can't save a feud the office drops. Check the script again after the takeover.
+  const drops = new Set(plan.filter(c => c.fix && 'take' in c.fix).map(c => c.plan.id));
+  const beats = script.filter(c => !drops.has(c.plan.id));
+  const explained = new Set(beats.map(c => c.plan.id));
+  return [...plan.filter(c => !explained.has(c.plan.id)), ...beats];
 }
 
 /**

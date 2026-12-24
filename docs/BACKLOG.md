@@ -1867,6 +1867,12 @@ From [the first hour, by three newcomers](queue/reports/Q81.md) and [the Version
 
 **Kept for other items:** why a main event with a best guess of 4★ came in below the low end of 3★, and how many seats the promotion money bought (130); five of seven broadcasts between the same two (133, where the new offers should help).
 
+### 160. The dropped feud and the silent call (raised 2026-12-24, from the Version 306 playtest)
+
+**Status:** Built in Version 345 (I478, Q104), awaiting review. Pinning an ending takes the running feud over. A proposed office drop warns on the card and at approval, including on an earlier save. The broadcast result says what reached the people at home.
+
+**Open:** None for the two findings. The office's drop rule and the value of live answers stay the same.
+
 ## Long term
 
 Bigger directions for later: other eras and territories (the 1960s, Japan, the prequel), new systems still at the idea or design stage, expansions, and work the owner has parked or deferred. An item moves to Short term when the owner picks it up.

@@ -437,3 +437,22 @@ describe('headlinerOut', () => {
     expect(headlinerOut(['b', 'h'], name, why({}))).toBeNull();
   });
 });
+
+describe('Road to December 317, week 49 (I478)', () => {
+  const who = ['C0008', 'C0016'];
+  const loop = card('loop', [m('C49-L-5', who[0]!, who[1]!, { finish: 'clean' })]);
+  const cards: WeekCards = { loop, feuds: { drop: [{ a: 'C0016', b: 'C0008', by: 'booker' }] } };
+  it('warns even when the pair works together and offers to keep the same date', () => {
+    for (const p of [plan('end', who, 51, { made: 42 }), plan('keep', who, 51), plan('end', who, 51, { headliner: true })]) {
+      const [warning] = planConflicts([p], cards, 49, ctx);
+      expect(warning?.text).toMatch(/office.*drop/i);
+      expect(warning?.fix).toMatchObject({ label: 'Take it over', take: who });
+      expect(planConflicts([p], { loop }, 49, ctx)).toEqual([]);
+    }
+  });
+  it('leaves an owner drop alone and lets a keep plan reach its last week', () => {
+    const own: WeekCards = { loop, feuds: { drop: [{ a: 'C0008', b: 'C0016', by: 'owner' }] } };
+    expect(planConflicts([plan('end', who, 51)], own, 49, ctx)).toEqual([]);
+    expect(planConflicts([plan('keep', who, 49)], cards, 49, ctx)).toEqual([]);
+  });
+});
