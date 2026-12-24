@@ -35456,6 +35456,37 @@ async function webkitOffice(browser) {
     }
     check(!issues.length, `1695. Champion and a week played ahead make no comparison (${JSON.stringify(issues)})`);
   }
+  // 1696. The forecast never breaks a word (I500): on the narrowest phone and at the largest text, the names take a line of
+  // their own before they're squeezed, and the bar leaves the page more than half the screen.
+  {
+    const issues = [], seen = [];
+    for (const [width, height, size] of [[320, 568, 'standard'], [320, 568, 'largest'], [390, 844, 'largest'], [390, 844, 'standard'], [360, 740, 'large']]) {
+      const { ctx, page, errors } = await fresh(browser);
+      await page.setViewportSize({ width, height });
+      await scratchRun(page, { seed: 3 });
+      await page.click('#confirm-owner');
+      await page.waitForSelector('#step-winner', { timeout: 60000 });
+      await page.evaluate((s) => { document.documentElement.dataset.text = s; }, size);
+      await page.waitForTimeout(200);
+      const read = () => page.evaluate(() => {
+        const broken = [], strip = document.querySelector('.action-bar .result-strip'), bar = strip.closest('.action-bar').getBoundingClientRect();
+        const walk = document.createTreeWalker(strip, window.NodeFilter.SHOW_TEXT);
+        for (let n = walk.nextNode(); n; n = walk.nextNode()) for (const m of n.data.matchAll(/[^\s–→-]+/g)) {
+          const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length);
+          if (new Set([...r.getClientRects()].map((b) => Math.round(b.top))).size > 1) broken.push(m[0]);
+        }
+        return { broken, bar: Math.round(bar.height), share: bar.height / window.innerHeight, wide: strip.scrollWidth - strip.clientWidth };
+      });
+      const first = await read();
+      await page.click('#step-winner [id^="winner-"]');
+      const then = await read();
+      seen.push([width, size, first, then]);
+      for (const x of [first, then]) if (x.broken.length || x.wide > 1 || x.share > (size === 'largest' && width === 320 ? 0.5 : 0.36)) issues.push([width, size, x]);
+      if (errors.length) issues.push([width, size, errors]);
+      await ctx.close();
+    }
+    check(!issues.length, `no word of the forecast is broken at the narrowest widths and largest text (${JSON.stringify(issues.length ? issues : seen)})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

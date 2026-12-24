@@ -4017,7 +4017,7 @@ select, input[type="number"], input[type="search"], #seed { box-shadow: var(--fi
 :root:has(.action-bar.with-result) { scroll-padding-bottom:calc(var(--dock-h,0px) + var(--bar-h,96px) + 8px); }
 .panel-body:has(.action-bar.with-result) { scroll-padding-bottom:calc(var(--bar-h,96px) + 8px); }
 dialog.panel .action-bar.with-result { bottom:-28px; margin-bottom:-28px; }
-.result-strip { display:flex; align-items:flex-start; gap:2px clamp(14px,2.2vw,30px); }
+.result-strip { display:flex; align-items:flex-start; gap:2px clamp(14px,2.2vw,30px); overflow-wrap:break-word; }
 .rs-whose { flex:none; max-width:92px; margin:0; font-size:13px; line-height:1.3; font-weight:700; color:var(--accent-text); }
 .result-strip dl { flex:1 1 auto; display:flex; flex-wrap:wrap; gap:2px clamp(16px,2.8vw,40px); margin:0; min-width:0; }
 .rs-fact { min-width:0; }
@@ -4191,6 +4191,10 @@ dialog.panel #call #step-winner .pick-side { align-items:stretch; }
   .result-strip dl { flex-wrap:wrap; gap:3px 8px; }
   .rs-power { flex:1 1 0; min-width:min-content; }
   .rs-crowd { flex:1 1 100%; display:flex; gap:5px; align-items:baseline; }
+}
+/* The largest text on the narrowest phone: the names take a line of their own too, before a word is broken. */
+@container result (max-width: 16.5em) {
+  .rs-power { flex:1 1 100%; display:flex; flex-wrap:wrap; gap:0 5px; align-items:baseline; }
 }
 /* A phone on its side: the same, so a whole choice fits between the bars. */
 @media (max-height: 480px) {
