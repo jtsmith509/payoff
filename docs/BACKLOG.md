@@ -26,7 +26,9 @@ What comes next on the 1952 game: jobs already queued, fixes from playtests, and
 
 **Status:** open — checked 2026-12-15: the Vacant Belt's price lesson is built (the price ladder beside the choice: "$1.75 needs a sellout · $2.00 needs 3,500 paid"); the others are not, and `credibleNewcomer` still picks before checking for a free opponent · I245
 
-**Shipped in Version 334 (I467):** [the booker and the paper remember](queue/Q88-booker-remembers.md) (Q88). **Queued:** [Three small leftovers](queue/Q94-three-leftovers.md) (Q94).
+**Shipped in Version 334 (I467):** [the booker and the paper remember](queue/Q88-booker-remembers.md) (Q88).
+
+**Built for Version 340** on `build/leftovers-340`, from [Q94's brief](queue/Q94-three-leftovers.md); it ships after Version 335, with the owner's go-ahead.
 
 The review's findings are fixed in I245. These are its suggestions that change how styled runs play, or that are new features, so each needs its own decision:
 
@@ -43,7 +45,7 @@ The review's findings are fixed in I245. These are its suggestions that change h
 
 **Status:** partly built — items 1–2 are built (I256, with the station's letters in I257); items 3–5 remain · D184
 
-**Queued:** [What the Classic must gross](queue/Q90-what-the-classic-must-gross.md) (Q90).
+**Built for Version 336** on `build/classic-gross-336`, from [Q90's brief](queue/Q90-what-the-classic-must-gross.md); it ships after Version 340, with the owner's go-ahead. Item 3's one TV effect went with the old desk: Version 306's offers each say what they do to tickets.
 
 A playtest of Wrestling on Channel 6 (0.45.0): put the answers beside the decisions; let the letters, Stan and the box-office slips carry the period voice.
 
@@ -96,7 +98,7 @@ A playtest of Wrestling on Channel 6 (0.45.0): put the answers beside the decisi
 
 **Status:** open — checked 2026-12-15: the money plan's Classic figure and the last-call advice are not built; of the browser cases, check 128 moves a Three Saturdays date by hand through the Office, and the rest were not found · I297
 
-**Queued:** [What the Classic must gross](queue/Q90-what-the-classic-must-gross.md) (Q90).
+**Built for Version 336** on `build/classic-gross-336`, from [Q90's brief](queue/Q90-what-the-classic-must-gross.md); it ships after Version 340, with the owner's go-ahead. With it this item is finished: the house split and the outside offer are kept in 51, and the keyboard pass shipped (61).
 
 - **The money plan's projection:** the money plan's checkpoint projects the deal's money and the guaranteed weeks; say on the page what the Classic must gross on top, and whether the new market's Saturday helps or risks it.
 - **Booking the new market below target at the last call:** the row says how short the house falls; whether the Office should advise booking it anyway (a smaller second ending, the money it brings) is a design question for the user.
@@ -2754,7 +2756,7 @@ Facts in the interface, judgment in the characters' voices, mechanics on demand 
 
 **Shipped:** partly built — Saturday's price apart from the road's is built (D199, I289, item 67); the prospect's plan, booking Saturday from the shortlist and the champion's rise remain · D186
 
-**What was left** moved on 2026-12-24: the prospect's plan to 59, the crowning shortlist to [Q94](queue/Q94-three-leftovers.md), and the champion's rise to [Q98](queue/Q98-career-record.md).
+**What was left** moved on 2026-12-24: the prospect's plan to 59, the crowning shortlist to [Q94](queue/Q94-three-leftovers.md) (already there; Version 340 checks it), and the champion's rise to [Q98](queue/Q98-career-record.md).
 
 - **A prospect's plan from Stan, with a checkpoint:** who he works with, who talks, where, for how long, and what to look for; afterwards what changed, and the player's call to move him up. One tool with backlog 59's development assignment. Run the authored prospect route over several starts before changing the 500 target.
 - **Price Saturday apart from the road:** one ticket price covers the week, so a Saturday priced for 4,000 seats prices the road's small halls out (Lone Pine 189 of 600 at $2). An engine change: the owner's decision, the forecast, the ledger and the AI owner's pricing.
@@ -2939,7 +2941,7 @@ The title painting is a 3.8:1 strip. Since D226, wide screens show it edge to ed
 
 **Shipped:** pass 1 shipped (D229, D230; I349, I350), and Home on a laptop (D231, I351, from the owner's screenshot); pass 2 shipped (D232, I352: replies on the letters, the Office report, empty Feuds, every greyed control says why). Pass 3 shipped: release 1 (D233, I353: Your decision and Other business, the printed running order, promos from the open row, the segment slip, the booker's main event; Version 220) and release 2 (D234, I355: Talent's views, the picked wrestler's panel and phone sheet, no row actions; Version 222), with the audit bugs (BACKLOG 95) between them as Version 221. Next: pass 4, signature moments. The four follow-ups from I353's final review are fixed (I357, Version 224). Follow-ups from I352: Stan's price memo has one browser test that runs only when a delegated week changes the price (the Go back path is pinned by unit tests); a native option in a picker can't carry a link, so the card editor's finish options and the pairing pickers say why in the option text and in a line beside them. Follow-up: a challenge rating per campaign (spec call: length only for now). Follow-up from I351: remember a dismissed takeover across a reload (a browser flag keyed by the run; no save-format change). The owner approved Load Game with a mockup ("Yes, build it"). From the owner's audit of every screen outside the match show. The guiding question for every screen: *what would the promoter actually be looking at or doing in this moment?*
 
-**What was left** moved on 2026-12-24: signature moments (pass 4) to 93, and the dismissed takeover to [Q94](queue/Q94-three-leftovers.md).
+**What was left** moved on 2026-12-24: signature moments (pass 4) to 93, and the dismissed takeover to [Q94](queue/Q94-three-leftovers.md), built for Version 340 on `build/leftovers-340`.
 
 **The screens, by priority:**
 - **Critical:** Load Game, Inbox, the Office when closed, Talent, Championship creation.
