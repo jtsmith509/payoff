@@ -196,7 +196,8 @@ The release owner edits this table. Everyone else reads it.
 | [A stub from Millbrook](queue/Q113-a-stub-from-millbrook.md) (BACKLOG 111) | 353 | I486 | 1560–1569 |
 | [The office music](queue/Q114-the-office-music.md) (BACKLOG 143) | 354 | I487 | 1570–1579 |
 | [One answer on every page](queue/Q115-one-answer.md) (BACKLOG 168) | 355 | I488 | 1580–1589 |
-| Next free | 356 | I489 | 1590 onward |
+| [A payoff at every December Classic](queue/Q117-a-payoff-in-december.md) (BACKLOG 161) | 356 | I489 | 1590–1599 |
+| Next free | 357 | I490 | 1600 onward |
 
 ## Shared files
 

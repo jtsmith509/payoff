@@ -559,7 +559,7 @@ From [the first playtest of the new broadcast](queue/reports/play-306.md), where
 
 ### 161. A payoff at every December Classic (raised 2026-12-24, from Q100)
 
-**Status:** measured; needs the owner's yes. Nothing is built.
+**Status:** the owner said yes on 2026-12-24 (D241). Queued as [Q117](queue/Q117-a-payoff-in-december.md) (Version 356).
 
 In Road to December, 26 of 100 territories still reach the Lamplight Classic with no feud ready to settle. [Q100](queue/reports/Q100.md) found one cause for 23 of them: the booker settles every feud he has in November, and a new one can't be ready in the weeks left. An ordinary career doesn't have the problem. All 100 had a feud ready for their first December.
 
@@ -567,7 +567,7 @@ In Road to December, 26 of 100 territories still reach the Lamplight Classic wit
 
 **The catch:** the same two people headline November and December in 38 territories, up from 21.
 
-**Recommended:** build both for Road to December only. The final night of a story called Road to December should have a payoff on it.
+**Decided:** build both, for Road to December only. The final night of a story called Road to December should have a payoff on it.
 
 ### 162. Repair the phone (raised 2026-12-24, by the owner)
 

@@ -18,6 +18,7 @@ Each lane works from the top.
 | [Q115 · One answer on every page](Q115-one-answer.md) | Build | `queue/q115-one-answer` | 355 · I488 · 1580–1589 |
 | [Q87 · The show's controls](Q87-show-controls.md) | Build | `queue/q87-show-controls` | 333 · I466 · 1360–1369 |
 | [Q88 · The booker and the paper remember](Q88-booker-remembers.md) | Build | `queue/q88-booker-remembers` | 334 · I467 · 1370–1379 |
+| [Q117 · A payoff at every December Classic](Q117-a-payoff-in-december.md) · follows Q88 | Build | `queue/q117-a-payoff-in-december` | 356 · I489 · 1590–1599 |
 | [Q89 · Theme, Back and safe keys](Q89-theme-back-and-keys.md) | Build | `queue/q89-theme-back-and-keys` | 335 · I468 · 1380–1389 |
 | [Q90 · What the Classic must gross](Q90-what-the-classic-must-gross.md) | Build | `queue/q90-what-the-classic-must-gross` | 336 · I469 · 1390–1399 |
 | [Q91 · A career's last edition](Q91-last-edition.md) | Build | `queue/q91-last-edition` | 337 · I470 · 1400–1409 |

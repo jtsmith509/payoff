@@ -508,6 +508,13 @@ The designer answered 52 questions through a Codex interview chat while travelin
 - *A phone:* one column; the poster opens in place under its row. At 900 px and up, the list is the left column and the poster stays beside it (my call: the poster is inside its row in the page, laid beside the list with `display: contents`, so one tree serves both widths and a screen reader meets it after its row).
 
 
+**D241. Every Road to December ends with a feud to settle** (the owner, 2026-12-24: "Yes", to "Should the booker make sure every Road to December ends with a feud to settle?"). BACKLOG 161, from [Q100](queue/reports/Q100.md).
+
+- *What changes:* in new Road to December games the booker starts a third feud in the weeks before December when both of his will be too old, and in November he saves the hottest one if his card would settle them all.
+- *What it's worth:* seasons that reach the Classic with nothing ready fall from 26 in 100 to none, for about the same December gate.
+- *What it costs:* November's main event is back at the Classic in 38 of 100 seasons, up from 21. The owner was told this before saying yes.
+- *What stays:* ordinary careers, games already under way, the story's goals, and the player's own plans, which always come first.
+
 **D240. The office gets a set of tunes** (the owner, 2026-12-24: "I want enough music so it's not noticeably repetitive."). Amends D239's one looping tune (BACKLOG 143).
 - Twelve original tunes of two to three minutes by one small 1952 band, each with its own speed, key and lead instrument. A minute of quiet follows each, so the first repeat comes after about 40 minutes. The order changes each round and no tune comes back in under about 25. The number and the quiet are the release owner's call from what the owner asked for.
 - The owner makes them from [the brief](MUSIC-BRIEF.md) and they go in one at a time. The first arrived with this decision, and the owner chose it as the sound for the whole set. None goes into the repository until its license is on file.
