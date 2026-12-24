@@ -2470,6 +2470,32 @@ The owner wants a second circuit, or a circuit that varies from world to world b
 
 **From 118** (2026-12-24): trade offers at renewal, on raises or for later hires, and any change to sandbox or storyline pay.
 
+### 188. Two opponents with the same numbers shouldn't be the same opponent (raised 2026-12-24)
+
+**Status:** raised, for later. A second engine audit, before rival promotions (131) add a new set of wrestlers to face.
+
+The owner: "We also need to make sure, at some point, the styles and personalities of the wrestlers all interact. A wrestler facing Opponent A and Opponent B might have different outcomes, despite A and B having similar stats, because of other factors like style or background. It shouldn't dominate, but I think we'll need to do an engine audit at some point, focused on whether we have enough variables, the right variables, and whether they interact properly as the game matures."
+
+**Where the game stands** ([the first audit](ENGINE-AUDIT.md), on Version 273, item 128):
+
+- **Two like opponents already differ, mostly by luck.** Each pair gets a hidden draw when they first meet, and it sets most of how hot their feud can run. Talk and Look explain only 3.5% of the spread. The player can't see a reason for it, because there isn't one.
+- **Ring styles barely show.** Three pairs of styles suit each other (Brawler and Technical, Technical and Aerial, Power and Aerial), for about 5% of a match's quality. That changed the printed rating in 5.9% of matches. Every other pairing gets nothing, and no two styles clash.
+- **Personality is hidden.** Ego and loyalty decide who refuses to lose, who asks for more money and who leaves. How much two wrestlers like each other moves a match by 0.06★ at most.
+- **Background is only words.** A former strongman and a former schoolteacher with the same grades wrestle the same match.
+
+Towns with tastes came later (Version 285). They do read styles, so a town that wants a fight is one place where Opponent A and Opponent B differ.
+
+**What the audit should answer**
+
+1. For one wrestler against pairs of opponents with matching grades: how far apart are the rating, the heat and the gate, and how much of that has a reason the player could name?
+2. Which facts about a wrestler change nothing? Give each one a job, or stop showing it as if it mattered.
+3. Which are missing? Candidates: styles that clash, size against speed, two egos in one main event, a shared past, experience beside a beginner.
+4. Do two or more of them ever combine, or does each act alone?
+
+**The limit:** these are a nudge. The better wrestlers in the better spot should still have the better match. Set the largest share they may explain before changing anything, and check that no one type of roster wins more for it.
+
+**Fits with:** 140 (Ring, Talk and Look, and clear types), 142 (who could win a real fight), 125 (a wrestler generator), 129 (stories need reasons to tell).
+
 ## Shipped
 
 Built in full, or built in part with the rest folded into another item, which it names. Kept here with their numbers so old references still resolve.
