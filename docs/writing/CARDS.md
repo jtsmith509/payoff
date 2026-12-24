@@ -6,7 +6,7 @@ A hundred wrestler cards for backlog 129, in the voice of [the keeper of the fil
 
 **What each line means.** Opening wrestlers are 26 to 41 years old, with at least 1,500 matches behind them. "Over forty" and "Over thirty-eight" start at 38, "Under twenty-five" and "Under twenty-seven" are under 27, "Twenty years" is 37 years old and "Fifteen years" 34, both with 1,500 matches. "First year in the business" is for newcomers who join later.
 
-Not in the game yet: dealing a card by its line needs its own version.
+**In the game.** Version 363 (I496) deals them, from `packages/web/src/office-cards.ts`. A saved career keeps a card by its number, so new cards go at the end and none is removed. Over twelve careers of three years, all 167 wrestlers hired had one. A card goes back in the pack only when a stranger leaves without ever working for the promotion.
 
 1. **Smilin'.** The studio man waited twenty minutes while {Name} practiced {his} grin in the washroom. The poster still looks like somebody squinting into headlights.
 2. **Over forty.** {Name} put thirty-six on the hiring sheet. Nobody in the office asked to see the license.
@@ -32,7 +32,7 @@ Not in the game yet: dealing a card by its line needs its own version.
 22. **Dirty.** The woman at the steam laundry says {Name} folds {his} shirts before {he} drops them off.
 23. **Anybody.** When the soup is slow, {Name} takes out a harmonica and plays the first bar of a hymn. Nobody has ever heard the second bar. The soup comes.
 24. **Over six foot four.** {Name} ducks under every doorway, even the double doors at the courthouse. {He} sleeps with a bench at the foot of the bed for {his} ankles. {Last} tells the front desk any room will do.
-25. **Doc.** When anybody sneezes, {Name} diagnoses a chill of the liver and prescribes sliced turnips taped to the feet. Two ushers tried it last winter to stop the lecture.
+25. **Doc.** When anybody sneezes, {Name} diagnoses a chill of the liver and prescribes sliced turnips tied to the feet. Two ushers tried it last winter to stop the lecture.
 26. **Anybody.** {Name} rides the night bus with an alarm clock wound up in {his} lap. It goes off at three in the morning, and half the passengers jump out of their skins. {Last} nods to the driver and gets off.
 27. **Masked, booed.** The typist asked {Name} where to send the spring schedule. {He} gave her the post office box of a lumber yard two towns over, and told her not to write unless the roof caved in.
 28. **Farmer.** The car broke down beside a pasture last May, and {Name} asked whether the spotted one was the kind that gave buttermilk. {Last} looked out the side window for the next twenty miles.
