@@ -36010,6 +36010,164 @@ async function webkitOffice(browser) {
     await ctx.close();
   }
 
+  // 1380. Theme: Settings offers System, Light and Dark. The choice shows at once, wins over the device, is on before
+  // the page's first paint after a reload, and System follows the device again (I468).
+  {
+    const watch = () => {
+      window.__first = null;
+      new window.MutationObserver((_, o) => { if (document.getElementById('app')) { window.__first = document.documentElement.dataset.theme ?? 'system'; o.disconnect(); } }).observe(document, { childList: true, subtree: true });
+    };
+    const { ctx, page, errors } = await fresh(browser, watch);
+    await page.emulateMedia({ colorScheme: 'light' });
+    await titleInfo(page);
+    const look = () => page.evaluate(() => {
+      const s = document.querySelector('#theme-example'), bars = [...document.querySelectorAll('meta[name="theme-color"]')].map((m) => m.content);
+      return { paper: s && window.getComputedStyle(s).backgroundColor, bars: bars.join(), on: document.querySelector('[id^="theme-"][aria-pressed="true"]')?.id ?? null };
+    });
+    const has = !!await page.$('#theme-dark');
+    const out = { system: await look() };
+    if (has) {
+      await page.click('#theme-dark');
+      out.dark = await look();
+      await page.reload();
+      out.first = await page.evaluate(() => window.__first);
+      await scratchRun(page, { seed: 3 });
+      out.desk = await page.evaluate(() => window.getComputedStyle(document.documentElement).colorScheme);
+      out.faint = (await lowContrast(page, '#home')).length;
+      await page.reload();
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await titleInfo(page);
+      await page.click('#theme-light');
+      out.light = await look();
+      await page.click('#theme-system');
+      out.back = await look();
+    }
+    check(has && out.system.on === 'theme-system' && out.dark.on === 'theme-dark' && out.dark.paper !== out.system.paper && out.first === 'dark' && out.desk === 'dark' && !out.faint
+      && out.light.paper === out.system.paper && out.back.paper === out.dark.paper && new Set(out.dark.bars.split(',')).size === 1 && new Set(out.light.bars.split(',')).size === 1
+      && out.back.bars === out.system.bars && !errors.length, `the theme is the player's to choose, on before the first paint (${JSON.stringify({ out, errors })})`);
+    await ctx.close();
+  }
+
+  // 1381. Back closes a help card, the show and a question over New Game, one layer at a time, and stays in the game (I468).
+  {
+    const out = {};
+    const run = await fresh(browser);
+    const at = () => run.ctx.pages()[0];
+    await scratchRun(run.page, { seed: 3 });
+    await run.page.click('#tab-roster');
+    await run.page.click('#talent-help-open');
+    await run.page.waitForTimeout(100);
+    const url = at().url();
+    out.card = await at().evaluate(() => !!document.querySelector('.help-card:popover-open'));
+    await at().goBack().catch(() => {});
+    await at().waitForTimeout(150);
+    out.shut = at().url() === url && await at().evaluate(() => !document.querySelector('.help-card:popover-open') && !!document.querySelector('#roster-board') && document.activeElement.id);
+    if (at().url() !== url) await at().goto(PAGE);
+    // Closed by its own button, the card leaves no step behind: with a file opened after it, one Back shuts the file.
+    else {
+      await run.page.click('#talent-help-open');
+      await run.page.click('#talent-help-close');
+      await at().waitForFunction(() => !window.history.state?.payoffDepth);
+      await run.page.click('#roster-board button.name');
+      await run.page.waitForSelector('#file-dialog[open]');
+      await at().goBack().catch(() => {});
+      await at().waitForTimeout(150);
+      out.file = at().url() === url && await at().evaluate(() => !document.querySelector('dialog[open]') && !window.history.state?.payoffDepth);
+    }
+    await run.ctx.close();
+    const show = await toShowRun(browser);
+    await showUp(show.page);
+    const tab = show.ctx.pages()[0], from = tab.url();
+    out.show = !!await tab.$('#match-show');
+    await tab.goBack().catch(() => {});
+    out.paper = await tab.waitForFunction(() => !document.querySelector('#match-show') && !!document.querySelector('#results-screen'), null, { timeout: 20000 }).then(() => tab.url() === from).catch(() => false);
+    await show.ctx.close();
+    check(out.card && out.shut === 'talent-help-open' && out.file && out.show && out.paper && !run.errors.length && !show.errors.length,
+      `Back shuts what's open and stays in the game (${JSON.stringify({ out, errors: [run.errors, show.errors] })})`);
+  }
+
+  // 1382. A held key presses once: leaning on Enter or Space at the week's call opens it and picks nothing. It used to go
+  // on through the winner to a disqualification (I468).
+  {
+    const out = {};
+    for (const key of ['Enter', ' ']) {
+      const { ctx, page, errors } = await fresh(browser);
+      const P = ctx.pages()[0];
+      const hold = async (sel, ms) => {
+        await P.focus(sel);
+        for (const end = Date.now() + ms; Date.now() < end;) { await P.keyboard.down(key); await P.waitForTimeout(33); }
+        await P.keyboard.up(key);
+        await P.waitForTimeout(300);
+      };
+      await scratchRun(page, { seed: 3 });
+      await page.click('#confirm-owner');
+      await toWeek(page);
+      await P.waitForSelector('#week-call');
+      await hold('#week-call', 1500);
+      const picked = await P.evaluate(() => ({ open: !!document.querySelector('#step-winner'), picks: document.querySelectorAll('#step-winner [aria-pressed="true"], .finish-cards [aria-pressed="true"]').length }));
+      out[key === ' ' ? 'space' : key] = { ...picked, errors: errors.length };
+      await ctx.close();
+    }
+    check([out.Enter, out.space].every((o) => o.open && o.picks === 0 && !o.errors), `a held key opens the call and answers nothing (${JSON.stringify(out)})`);
+  }
+
+  // 1383. A dialog gives the focus back even when the page was redrawn under it: Save As, and the letter's First Champion (I468).
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const P = ctx.pages()[0], out = {};
+    await scratchRun(page, { seed: 3 });
+    await page.click('#delegate-run');
+    await page.raw.waitForSelector('#front-page');
+    await P.click('#results-continue');
+    await P.waitForSelector('#home');
+    await page.click('#tab-inbox');
+    const letter = await P.$('#belt-play') ?? await (async () => {
+      for (const id of await P.$$eval('[id^="inbox-row-"]', (els) => els.map((e) => e.id))) { await P.click(`#${id}`); if (await P.$('#belt-play')) return P.$('#belt-play'); }
+      return null;
+    })();
+    out.letter = !!letter;
+    for (const how of ['Escape', 'Back']) {
+      if (!letter) break;
+      await P.focus('#belt-play');
+      await P.keyboard.press('Enter');
+      await P.waitForSelector('#file-dialog[open]');
+      if (how === 'Back') await P.goBack(); else await P.keyboard.press('Escape');
+      await P.waitForTimeout(150);
+      out[how] = await P.evaluate(() => `${!!document.querySelector('dialog[open]')} ${document.activeElement?.id}`);
+    }
+    check(out.letter && out.Escape === 'false belt-play' && out.Back === 'false belt-play' && !errors.length,
+      `the question from a letter hands the focus back to its button (${JSON.stringify({ out, errors })})`);
+    await ctx.close();
+  }
+
+  // 1384. A turned picture card is big enough to read: nothing on its back under 12 px, whole and inside the screen at 320
+  // and 390 px, with the largest text too (I468).
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await playTo(page, 44);
+    if (await page.$('#file-dialog[open]')) await page.keyboard.press('Escape');
+    await page.click('#tab-books');
+    await page.click('#rec-card-1-show');
+    await page.waitForSelector('#file-dialog.show-file[open] #sf-cards');
+    await page.click('#pc-1');
+    const seen = [];
+    for (const [width, size] of [[390, 'standard'], [320, 'standard'], [320, 'largest'], [1100, 'standard']]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.evaluate((s) => { if (s === 'standard') delete document.documentElement.dataset.text; else document.documentElement.dataset.text = s; }, size);
+      await page.waitForTimeout(200);
+      if (!await page.$('#pc-back-1')) await page.click('#pc-1');
+      seen.push({ width, size, ...await page.$eval('#pc-back-1', (b) => {
+        const r = b.getBoundingClientRect(), d = b.closest('dialog');
+        const parts = [...b.children].map((c) => ({ px: parseFloat(window.getComputedStyle(c).fontSize), cut: c.scrollHeight > c.clientHeight + 1 || c.scrollWidth > c.clientWidth + 1, box: c.getBoundingClientRect() }));
+        return { least: Math.min(...parts.map((p) => p.px)), cut: parts.some((p) => p.cut || p.box.bottom > r.bottom + 1), wide: Math.round(r.width), inside: r.left >= 0 && r.right <= window.innerWidth + 1, sideways: d.scrollWidth > d.clientWidth + 1 };
+      }) });
+    }
+    check(seen.every((s) => s.least >= 12 && !s.cut && s.inside && !s.sideways) && !errors.length, `a picture card's back can be read on a phone (${JSON.stringify({ seen, errors })})`);
+    await ctx.close();
+  }
+
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

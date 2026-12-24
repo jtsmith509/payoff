@@ -76,6 +76,7 @@ import { planShow } from './show-plan';
 import { playShow, type PlayOpts } from './show-play';
 import { browserSwitch } from './browser-switch';
 import { readingSettings } from './reading';
+import { guardHeldKeys } from './held-keys';
 import { officeMusic } from './office-music';
 import { SOUND_SETTING_TEXT, firstForWeek, makeMixer, playDesk, sound, soundBase, type Mixer } from './show-sound';
 import { introBase, introDue, readIntroIndex } from './intro';
@@ -924,6 +925,8 @@ function backToCall(): void {
 let dialogFor: { kind: 'order'; back: string } | { kind: 'wrestler'; id: string; back?: string; at?: number } | { kind: 'week'; week: number; night?: string; back?: string } | { kind: 'save' } | { kind: 'detour' } | { kind: 'plan'; who: string[] } | { kind: 'show'; week: number; back?: string } | { kind: 'pay'; id: string; week: number; back?: string } | { kind: 'bout'; week: number; id: string; day?: string; why?: string; back?: string } | WorldCard | null = null;
 /** What each file was drawn for: a redraw can tell the file the player has just closed from a new one opened in its place. */
 const fileDrawnFor = new WeakMap<HTMLDialogElement, object>();
+/** What had the focus when the open dialog was first drawn, by id. The page under it may be redrawn before it shuts (I468). */
+let fileOpener: string | null = null;
 /** The world cards (D161 second slice): the promotion's letterhead, the circuit's itinerary, a building's booking sheet. */
 type WorldCard = { kind: 'promotion'; back?: string } | { kind: 'circuit'; back?: string } | { kind: 'venue'; townId: string; back?: string };
 /** The Show File's printed piece on view (I202): the wall poster or the handbill. */
@@ -3577,17 +3580,17 @@ function refreshFrame(): void {
   if (game.guide) refreshCoach(cardCoach(frame.week));
 }
 
-// Only the number of in-game layers belongs in history. Files, filters and edits stay in the live page.
-// A redraw may replace every dialog node without opening another layer.
-function gameDialogs(): HTMLDialogElement[] {
-  if (screen === 'draft') return [...document.querySelectorAll<HTMLDialogElement>('dialog.talent-file[open]')];
-  if (screen !== 'play' && screen !== 'end') return [];
-  return [...document.querySelectorAll<HTMLDialogElement>('dialog[open]:is(.panel, .file-dialog, #talent-sheet, #feud-sheet, #roster-sheet)')];
+// Only the number of layers over the page belongs in history. Files, filters and edits stay in the live page.
+// A redraw may replace every dialog node without opening another layer. Every dialog counts, the show among them, on every
+// screen; a help card always lies on top of them (I468).
+function layers(): HTMLElement[] {
+  const cards = ((): HTMLElement[] => { try { return [...document.querySelectorAll<HTMLElement>('.help-card:popover-open')]; } catch { return []; } })();
+  return [...document.querySelectorAll<HTMLElement>('dialog[open]'), ...cards];
 }
 let returning = false;
 function syncDialogHistory(): void {
   if (returning) return;
-  const depth = gameDialogs().length;
+  const depth = layers().length;
   const current = history.state?.payoffDepth ?? 0;
   if (depth < current) {
     // Close, Escape, a completed action or a reload. Wait for the traversal before adding another entry.
@@ -3603,17 +3606,23 @@ window.addEventListener('popstate', () => {
     syncDialogHistory();
     return;
   }
-  const dialogs = gameDialogs();
-  if (dialogs.length <= (history.state?.payoffDepth ?? 0)) return;
+  const open = layers();
+  if (open.length <= (history.state?.payoffDepth ?? 0)) return;
   // Run the same cancel/close handlers as Escape, including the sheet underneath a file.
-  const top = dialogs.at(-1)!;
-  if (top.dispatchEvent(new Event('cancel', { cancelable: true }))) top.close();
+  const top = open.at(-1)!;
+  if (!(top instanceof HTMLDialogElement)) top.hidePopover();
+  else if (top.dispatchEvent(new Event('cancel', { cancelable: true }))) top.close();
 });
 // Native files can close without a render. Goals and the booker's report can also mount separately.
 document.addEventListener('close', syncDialogHistory, true);
 document.addEventListener('beforetoggle', e => {
   if (e.target instanceof HTMLDialogElement) queueMicrotask(syncDialogHistory);
 }, true);
+// A help card says so once it has opened or shut.
+document.addEventListener('toggle', e => {
+  if (e.target instanceof Element && e.target.matches('.help-card')) syncDialogHistory();
+}, true);
+guardHeldKeys();
 
 /** Draw the screen, then mark any export still waiting on the file-save service (`runExport`) on its rebuilt button. */
 function render(): void {
@@ -3629,6 +3638,7 @@ function renderScreen(): void {
   const closing = document.getElementById('file-dialog') as HTMLDialogElement | null;
   if (closing && !closing.open && dialogFor && fileDrawnFor.get(closing) === dialogFor) dialogFor = null;
   const focusedId = document.activeElement instanceof HTMLElement && document.activeElement.id ? document.activeElement.id : null;
+  if (!dialogFor) fileOpener = null; else fileOpener ??= focusedId ?? '';
   // Opening a file rebuilds the sheet underneath it. Keep the sheet where the player left it.
   const behind = dialogFor ? document.querySelector('dialog#feud-sheet[open], dialog#talent-sheet[open]') : null;
   const sheetTop = behind?.scrollTop;
@@ -3752,7 +3762,9 @@ function renderScreen(): void {
       // A wrestler card opened from the feud planner goes back to its View profile link (D161); one opened from his
       // name goes back to that name (I201).
       const named = file && !back && file.at !== undefined ? document.querySelectorAll<HTMLElement>(`button.name[data-wrestler="${file.id}"]`)[file.at] ?? null : null;
-      const to = back ? document.getElementById(back) ?? document.getElementById('trend-occupancy') : named;
+      // The page may have been redrawn under the dialog, its opener with it, and then nothing holds the focus (I468).
+      const lost = !document.activeElement || document.activeElement === document.body;
+      const to = back ? document.getElementById(back) ?? document.getElementById('trend-occupancy') : named ?? (lost && fileOpener ? document.getElementById(fileOpener) : null);
       // After the dialog hands focus back to whatever opened it (a chart cell can't hold it).
       // The results' heading is not the top of the results: the night scene and the finish picture sit above it. So that target
       // scrolls to the top of the page (below nothing but the sticky header), the finish in view, and takes focus unscrolled (proposal A).

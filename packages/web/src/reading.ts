@@ -18,7 +18,7 @@ function relativeType(rules: CSSRuleList): void {
   }
 }
 
-function choice(key: string, values: string[]) {
+function choice(key: string, values: string[], then?: (at: number) => void) {
   const storageKey = 'payoff-' + key;
   let current = values[0]!;
   let temporary = false;
@@ -29,6 +29,7 @@ function choice(key: string, values: string[]) {
   const apply = () => {
     if (current === values[0]) delete document.documentElement.dataset[key];
     else document.documentElement.dataset[key] = current.toLowerCase();
+    then?.(values.indexOf(current));
   };
   apply();
   return {
@@ -49,8 +50,15 @@ function choice(key: string, values: string[]) {
   };
 }
 
+/** The browser's own bar takes the theme's colour too. The site ships one colour for light and one for dark. */
+function barColours() {
+  const bars = [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')], own = bars.map(m => m.content);
+  return (at: number) => bars.forEach((m, i) => { m.content = own[at ? at - 1 : i] ?? own[i]!; });
+}
+
 export function readingSettings() {
   for (const { sheet } of document.querySelectorAll('style')) if (sheet) relativeType(sheet.cssRules);
+  const theme = choice('theme', ['System', 'Light', 'Dark'], barColours());
   const text = choice('text', ['Standard', 'Large', 'Largest']);
   const tables = choice('tables', ['Comfortable', 'Compact']);
 
@@ -69,8 +77,10 @@ export function readingSettings() {
     });
   });
   return {
-    temporary: () => text.temporary() || tables.temporary(),
+    temporary: () => theme.temporary() || text.temporary() || tables.temporary(),
     rows: (refresh: (id: string) => void) => [
+      // Settings is navy in both, so the choice shows on a scrap of the desk's own paper.
+      theme.row('Theme', h('span', { id: 'theme-example', class: 'theme-example' }, 'Your desk'), refresh),
       text.row('Text size', h('span', { id: 'text-example', class: 'note' }, 'The bell rings at eight.'), refresh),
       tables.row('Tables', h('table', { id: 'table-example', 'aria-label': 'Example gate' },
         h('tbody', {}, h('tr', {}, h('td', {}, 'Paid'), h('td', { class: 'r' }, '1,250')))), refresh),
