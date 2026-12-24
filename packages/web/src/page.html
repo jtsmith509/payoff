@@ -2379,6 +2379,8 @@ button, summary, .tab, .running-order, .slots, .slot-row, .lineup, .price-steppe
   .bout-nights td:nth-child(3), .night td:nth-child(2) { flex-basis: 100%; }
   .bout-nights td[data-label]::before { content: attr(data-label) " "; color: var(--muted); }
   .night > .scroll tr { justify-content: space-between; gap: 2px 12px; padding-block: 6px; }
+  /* A name's touch target reaches 4px beyond its ink. Keep it inside the night report. */
+  .night > .scroll tr td.res { padding-inline-end: 4px; }
   .night td.res + td::before { content: "Finish "; }
   .night td.r:not(.stars)::after { content: " min"; }
   .night td.stars::before { content: "Official "; }
@@ -3348,7 +3350,8 @@ button.link:hover, a:hover { text-decoration-thickness: 2px; }
 .bout-body { display: grid; gap: 10px; padding: 2px 12px 12px 96px; }
 .bout-body .bout-files { margin: 0; }
 .bout-fields { display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 150px) 90px auto; gap: 8px 14px; align-items: end; }
-.bout-fields > * { grid-area: auto; }
+/* The folded editor has its own tracks, independent of the lineup's named areas. */
+.bout .bout-fields > * { grid-area: auto; }
 .bout-body .cell-label { display: block; font-size: 11.5px; color: var(--muted); margin-bottom: 2px; }
 .bout-acts { gap: 6px; flex-wrap: wrap; }
 .bout-acts button { min-height: 36px; padding: 4px 10px; font-size: 13px; }
@@ -3518,7 +3521,6 @@ select, input[type="number"], input[type="search"], #seed { box-shadow: var(--fi
 #price-row table.price-halls .num { text-align: right; white-space: nowrap; }
 @media (max-width: 640px) {
   #price-row .price-more, #sat-row .price-more { grid-column: 1 / -1; }
-  #talent-row .label #open-talent { height: 44px; min-height: 44px; }
   /* Joined, the status runs to three lines at 390px: each part keeps its own line (TEXT-PLAN §3, the builder's call). */
   .office-status .sep { display: none; }
   .office-status .sp, .office-status #payroll-receipt { display: block; }
@@ -3913,7 +3915,6 @@ select, input[type="number"], input[type="search"], #seed { box-shadow: var(--fi
 }
 :root[data-text] #report-dismiss { flex: none; }
 @media (max-width: 760px) {
-  :root[data-text] .more .sheet-body { max-height: calc(100dvh - var(--dock-h, 0px) - 8px); }
   :root[data-text] .week-dock .week-button button.primary { padding-inline: 6px; }
 }
 @media (max-width: 360px) {
@@ -4182,6 +4183,34 @@ select, input[type="number"], input[type="search"], #seed { box-shadow: var(--fi
 @container paper (max-width:475px) {
   .ink-grid { grid-template-columns:1fr }
   .ink-movers { grid-template-columns:repeat(2,1fr) }
+}
+@container lineup (max-width: 470px) {
+  .bout-fields { grid-template-columns: minmax(0, 1fr) 76px; }
+  .bout .bout-fields > .c-win { grid-column: 1 / -1; }
+}
+/* I483. Keep the reading size on touch screens, with a floor for Safari focus zoom. */
+@media (max-width: 760px), (pointer: coarse) {
+  :root :is(select, textarea, input:not([type=checkbox], [type=radio], [type=range], [type=file], [type=hidden])) {
+    font-size: max(16px, 1em) !important; min-height: 44px !important; min-width: 44px;
+  }
+  /* WebKit sizes a native menu to its font despite min-height. Keep a long option inside the closed box. */
+  :root select:not([multiple], [size]) { height: max(44px, 2em); overflow: hidden; text-overflow: ellipsis; }
+  #talent-row .label #open-talent { height: 44px; min-height: 44px; }
+  :is(#app, dialog) :is(button:not(.link, .name), summary):where(:not(.tab, .crest, #more-open)),
+  :is(#app, dialog) :is(.feud-toggle, .business-line .link, .pay-open, .tw-ring .name, .feud-names .name, .wc-town button, [id^="office-reopen"]),
+  .draft-table th button.sort, .draft-table button.name, #fp-records,
+  #next-show, #change-office, #office-change, #priority-go, .draft-table td label {
+    min-height: 44px; min-width: 44px; align-content: center;
+  }
+  .draft-table td label { display: inline-grid; justify-content: center; }
+  /* Borrow space only on a compact row. Keep the target above the legal name. Compare has room for both. */
+  .phone-rows .tw-ring .name { position: relative; margin-block: -10px; }
+  /* The booked marker must leave the portrait (40), gap (8) and name (44) their own space. */
+  .sim-table .tw-cell { min-width: 92px; }
+  .phone-rows .cell-stack { min-width: 0; }
+  .feud-names { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 4px; align-items: center; }
+  .feud-names .name { overflow-wrap: anywhere; line-height: 1.15; }
+  #feud-start-table .phone-row { padding-block: 4px; }
 }
 </style>
 <div id="app" class="wrap"><p class="busy">Loading the office…</p></div>

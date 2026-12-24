@@ -12685,6 +12685,13 @@ async function webkitOffice(browser) {
       await page.waitForSelector('#confirm-owner', { timeout: 60000 });
       if (await page.$('#intro-close')) await page.$eval('#intro-close', (x) => x.click());
       await page.click('#confirm-owner');
+      // Set up the promo card by keyboard so the opening portraits can settle without moving a pointer target.
+      await page.waitForSelector('#call-lock', { timeout: 60000 });
+      for (const step of ['winner', 'finish']) {
+        const chosen = '#step-' + step + ' .step-opt[aria-pressed="true"]';
+        if (!(await page.$(chosen))) await page.locator('#step-' + step + ' .step-opt:has(.booker-call)').press('Enter');
+        await page.waitForSelector(chosen);
+      }
       await lineup(page);
       await page.waitForSelector('#loop-add-promo');
       // A four-bout card leaves wrestlers free to speak without a bout.
@@ -34509,6 +34516,162 @@ async function webkitOffice(browser) {
     const extra = await page.evaluate(() => !!document.querySelector('#match-show, #watch-again, #file-dialog'));
     await ctx.close();
     check(topOk(top) && !extra && !errors.length, `Results only opens the paper directly (${JSON.stringify({ top, extra, errors })})`);
+  }
+
+  // 1530. Walk a touch week at both reading sizes. Measure the rendered controls, including the ones off screen.
+  for (const [width, height] of [[320, 568], [393, 659], [667, 375]]) for (const largest of [false, true]) {
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
+    const r = page.raw;
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width, height });
+    const visit = async name => {
+      const measure = await page.evaluate(async () => {
+        await document.fonts.ready;
+        await new Promise(resolve => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)));
+        const root = document.querySelector('dialog[open]') ?? document.body;
+        const problems = new Set(), boxes = [];
+        const rect = el => el.getBoundingClientRect();
+        const touches = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > .5 &&
+          Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > .5;
+        if (document.documentElement.scrollWidth > window.innerWidth + 1) problems.add('sideways');
+        for (const el of root.querySelectorAll('a[href],button,summary,[role=button],input,select,textarea')) {
+          if (!el.checkVisibility({ visibilityProperty: true }) || !rect(el).width || !rect(el).height) continue;
+          const key = el.id || el.className || el.tagName;
+          const text = el.matches('select,textarea,input:not([type=checkbox],[type=radio],[type=range],[type=file])');
+          if (text && parseFloat(getComputedStyle(el).fontSize) < 16) problems.add(key + ' text');
+          // Inline words in a sentence keep the paragraph's line height. The label is the target of a radio or check.
+          if (el.matches('a,button.link,button.name') && el.id !== 'fp-records' && el.closest('p,li') && el.parentElement.childNodes.length > 1 &&
+              [...el.parentElement.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) continue;
+          const target = el.matches('input[type=radio],input[type=checkbox]') ? el.labels[0] ?? el : el;
+          const b = rect(target);
+          if (b.width < 43.99 || b.height < 43.99) problems.add(key + ' ' + Math.round(b.width) + '×' + Math.round(b.height));
+          // Compare controls on the same scrolling surface. Fixed and sticky bars float over scrolling content.
+          let layer = target;
+          while (layer && !['fixed', 'sticky'].includes(getComputedStyle(layer).position)) layer = layer.parentElement;
+          for (const [other, box, group, id] of boxes) {
+            // The file icon is an inset button on the winner portrait.
+            if (el.matches('#step-winner .pick-side .name') && other === el.parentElement.querySelector('.step-opt')) continue;
+            if (group === layer && !target.contains(other) && !other.contains(target) && touches(b, box)) problems.add(key + ' overlaps ' + id);
+          }
+          boxes.push([target, b, layer, key]);
+        }
+        for (const mark of root.querySelectorAll('nav.bottombar .tab .mark')) {
+          const label = mark.parentElement.querySelector('.tab-label');
+          if (label && touches(rect(mark), rect(label))) problems.add('bell on ' + label.textContent);
+        }
+        const sheet = root.querySelector('.more[open] .sheet-body');
+        if (sheet && (rect(sheet.querySelector('button')).top < rect(root.querySelector('header.topbar')).bottom - .5 ||
+            rect(sheet.querySelector('button')).bottom > rect(sheet).bottom + .5 ||
+            rect(sheet).bottom > rect(root.querySelector('.week-dock')).top + 1)) problems.add('More under a bar');
+        return { count: boxes.length, length: document.documentElement.scrollHeight, problems: [...problems] };
+      });
+      check(!measure.problems.length, `${name} at ${width} ${largest ? 'Largest' : 'Standard'} has room to tap and type ${JSON.stringify(measure)}`);
+    };
+    await titleInfo(page);
+    if (largest) await page.click('#text-largest');
+    await visit('Settings');
+    await settingsBack(page);
+    await visit('Title');
+    await page.click('#new-game');
+    await page.click('#advanced summary');
+    await visit('New Game');
+    await page.fill('#seed', '2');
+    await page.click('#start-promotion');
+    await r.waitForSelector('#draft-start', { timeout: 60000 });
+    await visit('Draft');
+    await r.click('#draft-start');
+    await r.waitForSelector('#home-title', { state: 'attached', timeout: 60000 });
+    if (await r.$('#intro-close')) await r.click('#intro-close');
+    for (const tab of ['home', 'card', 'roster', 'feuds', 'inbox', 'office']) {
+      await page.click('#tab-' + tab);
+      await r.waitForSelector('#tab-' + tab + '[aria-pressed=true]', { state: 'attached' });
+      await visit(tab);
+      if (tab === 'home') {
+        await r.click('#more-open');
+        await visit('More');
+        await r.click('#more-open');
+      }
+      if (tab === 'roster') {
+        await page.click('#talent-tab-free');
+        await r.waitForSelector('#free-agents-search');
+        await visit('Free agents');
+      }
+      if (tab === 'feuds') {
+        await page.click('#feud-start');
+        await page.click('#feud-start-table button[id^="feud-start-pick-"]');
+        await r.waitForSelector('#feud-start-form');
+        await visit('Start a feud');
+        await page.click('#feud-start-close');
+      }
+    }
+    await page.click('#tab-home');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#call-lock');
+    await visit('First call');
+    await page.click('#tab-office');
+    await visit('Receipt');
+    await page.click('[id^="office-reopen"]');
+    await page.waitForSelector('#confirm-owner');
+    await page.click('#delegate-run');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#tab-inbox');
+    await page.waitForSelector('#belt-actions');
+    await visit('Invitation');
+    await page.click('#mast-crest');
+    await r.waitForSelector('#promo-records');
+    await visit('Promotion');
+    await r.click('#dialog-close');
+    await page.click('#tab-feuds');
+    await visit('Week two');
+    await page.click('#tab-circuit');
+    await visit('Circuit');
+    await page.click('#tab-books');
+    await visit('Books');
+    await page.click('#tab-home');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#call-lock');
+    await visit('Call');
+    await lineup(page);
+    await page.click('#tab-card');
+    await r.click('#loop-card .bout-row');
+    await r.waitForSelector('.bout-fields');
+    await visit('Open bout');
+    check(!errors.length, 'Touch week has no page errors ' + errors.join());
+    await page.reload();
+    await newRun(page, 2);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#tab-feuds');
+    await r.waitForSelector('#feuds-board');
+    await visit('Feuds board');
+    await page.click('#feuds-board .feud-toggle');
+    await visit('Open feud');
+    await page.click('button[id^="feud-take-"]');
+    await visit('Take it over');
+    check(!errors.length, 'Road to December has no page errors ' + errors.join());
+    await ctx.close();
+  }
+  // 1531. The editor follows the panel width, including narrow desktop windows.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 2);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    await lineup(page);
+    await page.click('#tab-card');
+    await page.raw.click('#loop-card .bout-row');
+    for (const width of [320, 393, 768, 1024]) {
+      await page.setViewportSize({ width, height: 800 });
+      const fit = await page.evaluate(() => {
+        const fields = ['win', 'fin', 'min'].map(k => document.querySelector('.bout-fields .c-' + k + ' :is(input,select)').getBoundingClientRect());
+        return fields.every((a, i) => a.width && a.left >= 0 && a.right <= window.innerWidth &&
+          fields.slice(i + 1).every(b => a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom));
+      });
+      check(fit && !errors.length, 'Winner, Finish and Minutes have separate boxes at ' + width);
+    }
+    await ctx.close();
   }
   await browser.close();
   server.close();

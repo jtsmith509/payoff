@@ -569,9 +569,9 @@ In Road to December, 26 of 100 territories still reach the Lamplight Classic wit
 
 ### 162. Repair the phone (raised 2026-12-24, by the owner)
 
-**Status:** approved by the owner on 2026-12-24 and queued as [Q110](queue/Q110-repair-the-phone.md). The findings are in [the phone review](PHONE-REVIEW.md).
+**Status:** built in Version 350 (I483, [Q110](queue/reports/Q110.md)). The Card fields stay apart, the bell clears Home and More fits between the bars. Touch controls have room for a thumb and the text in boxes stays at least 16 px.
 
-"Let's do an audit of the iPhone mobile layout. The buttons and text are still a little confusing, and haven't adapted perfectly." This is the first of three releases: the Card tab's overlapping boxes, the bell over HOME, the More sheet's cut row, the boxes that make Safari zoom, and buttons too small for a thumb.
+**Open:** nothing for this repair. The next two phone releases cover labels and the first screen of each view (163 and 164).
 
 ### 163. One look, one name on the phone (raised 2026-12-24, from the phone review)
 
