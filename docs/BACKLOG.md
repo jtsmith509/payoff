@@ -266,7 +266,7 @@ The owner's playtest: "it is clear that we need a lot of help writing. Our stori
 
 ### 130. A results page you can act on (raised 2026-12-23)
 
-**Status:** the reasons behind each result are built for Version 348 ([Q107](queue/Q107-why-it-went-that-way.md)) and joined to the next release. The page itself is [Q108](queue/Q108-the-paper-in-pictures.md), finished by Codex and in review. They approved the second sketch: [page 3 of A week in pictures](../design/week-in-pictures/week-in-pictures.html) ([still](../design/week-in-pictures/paper.webp)). See [the design](superpowers/specs/2026-12-24-week-in-pictures-design.md).
+**Status:** the reasons behind each result are built for Version 348 ([Q107](queue/Q107-why-it-went-that-way.md)) and joined to the next release. The page itself is built for Version 349 ([Q108](queue/Q108-the-paper-in-pictures.md)) and joined to the next release. They approved the second sketch: [page 3 of A week in pictures](../design/week-in-pictures/week-in-pictures.html) ([still](../design/week-in-pictures/paper.webp)). See [the design](superpowers/specs/2026-12-24-week-in-pictures-design.md).
 
 The owner, on the page after a week is run: "This page, especially its layout, and especially its art placement, need review. It also needs to be more practical, about what worked, what didn't, and why, so its actionable." On 2026-12-24, on the Courier after week 1: "Same thing with this page. No graphics, no visuals, nothing to engage the player."
 
@@ -414,7 +414,7 @@ The belt had about 8 reigns in two years, close to a new champion every three mo
 
 ### 143. Music (raised 2026-12-23)
 
-**Status:** the owner wants "enough music so it's not noticeably repetitive" (2026-12-24, D240). [The brief](MUSIC-BRIEF.md) now plans twelve tunes by one small band, about 40 minutes before a repeat. The first arrived on 2026-12-24 and is the sound for the whole set. The player is queued as [Q114](queue/Q114-the-office-music.md) (Version 354). **With the owner:** the other eleven, and the generator's license terms.
+**Status:** the owner wants "enough music so it's not noticeably repetitive" (2026-12-24, D240). [The brief](MUSIC-BRIEF.md) now plans twelve tunes by one small band, about 40 minutes before a repeat. Two arrived on 2026-12-24. The first is the sound for the whole set. The player is queued as [Q114](queue/Q114-the-office-music.md) (Version 354). **With the owner:** the other ten, and the generator's license terms.
 
 **What the owner asked for:** "high quality but synthetic era appropriate music. I'm thinking just instrumentals, maybe slow jazz or big band, something that repeats simply so we're not having to make massive amounts of music."
 
@@ -440,7 +440,7 @@ The belt had about 8 reigns in two years, close to a new champion every three mo
 
 ### 144. A good early match can steal the show (raised 2026-12-22, from Q6)
 
-**Status:** the owner said yes on 2026-12-24 (D239). Queued as [Q112](queue/Q112-the-opener-can-steal-it.md), which measures it again on today’s rules first.
+**Status:** on hold, with the owner. They said yes on 2026-12-24 (D239), when the measured cost was 1.8% of weekly profit. [Q112](queue/Q112-the-opener-can-steal-it.md) measured it again on today’s rules first and stopped: the cost is 7.8% (likely between 15.8% and none), over the 5% limit in its brief. Nothing in the game changed. **Recommended:** keep today’s split and close this.
 
 The main event is the best match on 71% of nights, so the card's order rarely surprises anyone. [Q6](EARLY-MATCH-REPORT.md) tried moving some of the main event's production money to the opener. [Q19](OPENER-SHARE-REPORT.md) checked the answer on 200 fresh territories.
 
@@ -612,6 +612,20 @@ It joins 163 on a phone. See [the scan](PHONE-REVIEW.md#what-players-complain-ab
 **Status:** on the list at the owner’s request. Ready to sketch.
 
 People assume an AI-made game was made in a weekend and left. Payoff has had more than 300 versions, but a new player can't see that anybody is minding it. One short page, reached from the title and Settings: dated entries in plain words, three or four lines each, about what changed for the player and why. Newest first, small fixes left out, no version numbers a player wouldn't use. It opens by itself for nobody. Entries come from the releases that shipped, and each release adds its own.
+
+### 168. Five places where two pages disagree (raised 2026-12-24, from Q109 and the Version 331 playtest)
+
+**Status:** queued as [Q115](queue/Q115-one-answer.md) (Version 355).
+
+[Q109](queue/reports/Q109.md) compared 6,663 pairs of readings of the same fact on Version 331 and found four disagreements. [The playtest of the same version](queue/reports/play-331.md) met one of them in another career and added another. A fifth turned up on 2026-12-24 while joining the new paper.
+
+- Home calls a feud the hottest when the face-off above it is hotter (33 of 59 weeks).
+- The broadcast result puts $868 down to a 25¢ rise that brought in $833.25. The rest came from ticket sales.
+- The booker pitches a new feud without counting a turn already waiting in the Office.
+- The paper says to keep building a feud after the visitor's last date.
+- In a career's first week the paper can blame four weeks of heavy bookings.
+
+Two more from the playtest are already fixed on the next release: what happened after your live television call (160, Version 345), and a loss whose minus sign broke away from the figure (the new paper, checked over five losing weeks at 320 px).
 
 ## Long term
 

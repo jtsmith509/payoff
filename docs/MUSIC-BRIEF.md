@@ -23,6 +23,15 @@ The owner sent one on 2026-12-24 and chose it as **the sound for the whole set**
 - What looks like a horn leads the first 40 seconds and is the strongest thing in it. The piano leads from there. The owner likes it that way. Keep the horn at that level in the tunes that have one, and no louder.
 - It has a proper ending, so it doesn't need to loop. **It's short for the set.** If the generator has an *extend* button, take it to about two and a half minutes.
 
+## In hand
+
+| Tune | Length | What we measured | Closest to |
+|---|---|---|---|
+| 1 | 1:16 | 75 beats a minute, B flat, a horn then the piano | 1 |
+| 2 | 2:29 | 65 beats a minute, F minor, exactly as loud as the first, darker, and the lead sits further back. The bass drops out for about ten seconds at two minutes, then the band comes back and it rings to a close | 5 |
+
+Two of twelve, 3 minutes 45 seconds of music. Neither is in the repository. That waits for the license terms.
+
 ## Paste this
 
 **If the generator can start from a tune you already have,** start each one from the first tune. That holds the band and the room together better than words can. Then paste the first block and add one line from the list under it. If the words you used for the first tune were different, send them and this block will be rewritten to match.
@@ -37,7 +46,7 @@ Instrumental only. Early 1950s small-group jazz, after hours in a small wooden r
 | 2 | Slow ballad, 64 BPM, D flat major, piano leads, a few notes at a time. |
 | 3 | Easy walking blues, 92 BPM, G major, soft vibraphone leads. |
 | 4 | Slow waltz in three, 84 BPM, C major, piano leads, no horn. |
-| 5 | Minor blues, 70 BPM, C minor, muted trumpet, a little lonely. |
+| 5 | Minor blues, 70 BPM, C minor, muted trumpet, a little lonely. *(The second one sent is closest to this.)* |
 | 6 | Light easy swing, 104 BPM, E flat major, clarinet in its low register, very soft. |
 | 7 | Trio with no drums, 80 BPM, A minor, hollow-body jazz guitar leads, played gently. |
 | 8 | Slow rumba, 88 BPM, F minor, soft hand drum in place of the brushes, piano leads. |

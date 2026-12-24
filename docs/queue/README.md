@@ -12,12 +12,11 @@ Each lane works from the top.
 
 | Job | Lane | Branch | Version · decision · browser checks |
 |---|---|---|---|
-| [Q108 · The paper in pictures](Q108-the-paper-in-pictures.md) | Build | `queue/q108-the-paper-in-pictures` | 349 · I482 · 1520–1529 |
 | [Q110 · Repair the phone](Q110-repair-the-phone.md) | Build | `queue/q110-repair-the-phone` | 350 · I483 · 1530–1539 |
-| [Q111 · Drawing Power](Q111-drawing-power.md) · follows Q108 and Q110 | Build | `queue/q111-drawing-power` | 351 · I484 · 1540–1549 |
-| [Q112 · The opener can steal the show](Q112-the-opener-can-steal-it.md) | Build | `queue/q112-the-opener-can-steal-it` | 352 · I485 · 1550–1559 |
+| [Q111 · Drawing Power](Q111-drawing-power.md) · follows Q110 | Build | `queue/q111-drawing-power` | 351 · I484 · 1540–1549 |
 | [Q113 · A stub from Millbrook](Q113-a-stub-from-millbrook.md) | Build | `queue/q113-a-stub-from-millbrook` | 353 · I486 · 1560–1569 |
 | [Q114 · The office music](Q114-the-office-music.md) | Build | `queue/q114-the-office-music` | 354 · I487 · 1570–1579 |
+| [Q115 · One answer on every page](Q115-one-answer.md) | Build | `queue/q115-one-answer` | 355 · I488 · 1580–1589 |
 | [Q87 · The show's controls](Q87-show-controls.md) | Build | `queue/q87-show-controls` | 333 · I466 · 1360–1369 |
 | [Q88 · The booker and the paper remember](Q88-booker-remembers.md) | Build | `queue/q88-booker-remembers` | 334 · I467 · 1370–1379 |
 | [Q89 · Theme, Back and safe keys](Q89-theme-back-and-keys.md) | Build | `queue/q89-theme-back-and-keys` | 335 · I468 · 1380–1389 |
@@ -30,7 +29,7 @@ Each lane works from the top.
 | [Q96 · When a pairing wears thin](Q96-when-a-pairing-wears-thin.md) | Build | `queue/q96-when-a-pairing-wears-thin` | 342 · I475 · 1450–1459 |
 | [Q97 · Compare two periods](Q97-compare-two-periods.md) | Build | `queue/q97-compare-two-periods` | 343 · I476 · 1460–1469 |
 | [Q98 · A wrestler's career record](Q98-career-record.md) | Build | `queue/q98-career-record` | 344 · I477 · 1470–1479 |
-| [Q109 · Does the game agree with itself?](Q109-agree-with-itself.md) | Test | `queue/q109-agree-with-itself` | None |
+| [Q116 · Play the next release before it ships](Q116-play-the-next-release.md) | Test | `queue/q116-play-the-next-release` | None |
 | [Q102 · Cheating in full view, and a photograph](Q102-cheats-and-a-photograph.md) | Art | `queue/q102-cheats-and-a-photograph` | None |
 | [Q103 · A slip, a telephone and a dark set](Q103-slip-phone-and-set.md) | Art | `queue/q103-slip-phone-and-set` | None |
 
