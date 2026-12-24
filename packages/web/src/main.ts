@@ -17,7 +17,7 @@ import type { PaperPick } from './recap-notes';
 import { ringStill, type RingShot, type StillNight } from './ring-still';
 import { boutSteps as renderBoutSteps } from './screens/bout-steps';
 import { connectBoards, type BoardPage } from './screens/board-page';
-import { slotTitle, q4, dollars, cashFigure, price, countRange, grade, starText, FINISH_WORDS, worded, Cap, whenText, whenFile, domId, airName, score2, saturdayWords, cents2, cardLabel, billingOf, taglineOf, posterDate, slotName, countWord, listNames, pointsText, airedFinish, nightId } from './screens/formatters';
+import { slotTitle, q4, dollars, cashFigure, price, countRange, grade, starText, FINISH_WORDS, worded, Cap, whenText, whenFile, domId, airName, score2, saturdayWords, cents2, cardLabel, cardNames, billingOf, taglineOf, posterDate, slotName, countWord, listNames, pointsText, airedFinish, nightId } from './screens/formatters';
 import { type Build, type Builds, type FeudAsk, type FeudPage } from './screens/feud-actions';
 import { bookkeeper, memoSchedule, memoFigure, memoLines, type MemoNight, type OfficeMemo } from './bookkeeper';
 import { weekList, type WeekSource } from './week-list';
@@ -122,7 +122,7 @@ import { awardRun, earnedFeatures, settleLoad, grantWin, progressFile, readWins,
 import { verdictBand } from './verdict-band';
 import { amount, beltHeading, cashCell, championHeading, moneyResult, points, resultMargin, tourHeadliner, tourResult, tvHeading } from './ending-copy';
 import { FEATURE_ORDER, FEATURE_WORDS, ROSTER_ORDER, ROSTER_WORDS, TASTE_READ_NIGHTS, crowdField, crowdHeard, crowdLine, crowdReply, crowdSay, tasteOf, posterSlogan, styleDrawText, styleLabel, styleSentence, type StyleWords } from './styles';
-import { cardFrontSvg, championCard, guestCard, nextCard, openingSeries, seriesInk, sponsorLine, CARD_CREAM, type CardNight, type CardSubject, type PictureCard } from './cards';
+import { cardFrontSvg, cardsWith, championCard, classicCard, guestCard, newPortraits, nextCard, openingSeries, pictureInk, seriesInk, sponsorLine, CARD_CREAM, type CardNight, type CardSubject, type PictureCard } from './cards';
 import { admission, billChanges, billFromReport, billOf, type BillBout, type BillChange, type BillSource, type ShowBill, venueOf } from './bill';
 import { refundLine } from './allowance-copy';
 import { keptFalls } from './finish-words';
@@ -14539,24 +14539,29 @@ function issueCards(g: NonNullable<typeof game>, result: TickResult, rep: WeekRe
       if (nc) cards = [...cards, nc];
     }
   }
+  // The Classic's two rivals on one card (I472).
+  const pair = classicCard(cards, night, bill, rep, cardSubject);
+  if (pair) cards = [...cards, pair];
+  // Anybody who has turned or changed names since his last card (I472).
+  cards = [...cards, ...newPortraits(cards, night, subjects(roster))];
   if (cards.length) g.cards = cards;
 }
 const cardsOfWeek = (week: number): PictureCard[] => (game?.cards ?? []).filter((c) => c.week === week);
-const cardsOf = (id: string): PictureCard[] => (game?.cards ?? []).filter((c) => c.id === id);
+const cardsOf = (id: string): PictureCard[] => cardsWith(game?.cards ?? [], id);
 /** A card's front, drawn from what was printed: the portrait as it was then, in its series' ink. */
 function cardFront(c: PictureCard, cls = 'pc-card'): HTMLElement {
   const stock = sceneOf('card-stock')?.base;
-  return sceneSvg(() => cardFrontSvg(c, inkPortraitSvg(c.id, 112, c.portrait, seriesInk(c.series), CARD_CREAM),
-    cardLabel(c), stock && sceneReady(stock) ? stock : undefined), cls);
+  const ink = (who: Pick<PictureCard, 'id' | 'portrait'>) => inkPortraitSvg(who.id, 112, who.portrait, pictureInk(c), CARD_CREAM);
+  return sceneSvg(() => cardFrontSvg(c, ink(c), cardLabel(c), stock && sceneReady(stock) ? stock : undefined, c.other && ink(c.other)), cls);
 }
 /** A card's back, in the promotion's public voice: the billing, the pitch, the issue and the sponsor. */
 function cardBack(c: PictureCard): HTMLElement {
   const g = game!;
   return h('span', { class: 'pc-back', id: `pc-back-${c.no}`, style: `--pc-ink:${seriesInk(c.series)}` },
     h('span', { class: 'pc-b-mast' }, `${g.world.promotion?.name ?? HOME_PROMOTION} · Picture Card No. ${c.no}`),
-    h('span', { class: 'pc-b-name' }, c.name),
+    h('span', { class: 'pc-b-name' }, cardNames(c)),
     h('span', { class: 'pc-b-line' }, c.kind === 'champion' ? `${c.line} Champion` : c.line),
-    h('span', { class: 'pc-b-bill' }, `${c.from} · ${c.height} · ${c.weight}`),
+    c.other ? null : h('span', { class: 'pc-b-bill' }, `${c.from} · ${c.height} · ${c.weight}`),
     h('span', { class: 'pc-b-pitch' }, c.pitch.join(' ')),
     h('span', { class: 'pc-b-issue' }, `Issued ${dateLong(fromIsoDay(c.date))}, ${c.venue}. Series ${c.series}.`),
     h('span', { class: 'pc-b-sponsor' }, sponsorLine(g.world.identity.seed, c.town)));
@@ -14568,13 +14573,16 @@ const cardsLink = (c: PictureCard, bid: string, text: string): HTMLElement =>
 /** The Show File's picture cards (D194): the week's issue, each front with its back on request. */
 function cardsSheet(week: number): HTMLElement {
   const list = cardsOfWeek(week);
-  const champ = list.find((c) => c.kind === 'champion'), guest = list.find((c) => c.kind === 'guest'), masters = list.filter((c) => c.move);
+  const champ = list.find((c) => c.kind === 'champion'), guest = list.find((c) => c.kind === 'guest'), masters = list.filter((c) => c.move), rivals = list.find((c) => c.kind === 'rivals'), changed = list.filter((c) => c.change);
   const specials = [champ ? `a champion's card for ${champ.name}` : null, guest ? `a guest card for ${guest.name}` : null,
+    rivals ? `${rivals.name} and ${rivals.other!.name} together` : null, changed.length ? `${changed.length > 1 ? 'new portraits' : 'a new portrait'} of ${listNames(changed.map((c) => c.name))}` : null,
     ...masters.map((c) => `${c.name} as the ${c.line}`)].filter((x): x is string => !!x);
   const special = specials.length ? listNames(specials) : null;
+  // The Classic's card says how the match came out, so it's for the way out.
+  const when = rivals ? 'on the way out' : 'at the door';
   return h('div', { class: 'pc-sheet', id: 'sf-cards' },
-    h('p', { class: 'note pc-lede' }, special && list.length === 1 ? `Handed out at the door: ${special}.`
-      : `Handed out at the door: ${list.length} picture card${list.length === 1 ? '' : 's'}${special ? `, with ${special}` : ''}.`),
+    h('p', { class: 'note pc-lede' }, special && list.length === 1 ? `Handed out ${when}: ${special}.`
+      : `Handed out ${when}: ${list.length} picture card${list.length === 1 ? '' : 's'}${special ? `, with ${special}` : ''}.`),
     h('ul', { class: 'pc-grid plain' }, list.map((c) => h('li', { class: 'pc-item' },
       h('button', { class: 'pc-turn', id: `pc-${c.no}`, 'aria-pressed': String(pcTurned === c.no), 'aria-label': `${cardLabel(c)}. ${pcTurned === c.no ? 'Show the front' : 'Turn it over'}`,
         onclick: () => { pcTurned = pcTurned === c.no ? null : c.no; dialogFocus = `pc-${c.no}`; render(); } },
@@ -14587,7 +14595,7 @@ function cardPrintings(id: string): HTMLElement | null {
   if (!list.length) return null;
   return h('ul', { class: 'pc-prints plain', id: 'card-printings' }, list.map((c) => h('li', { class: 'pc-print' },
     cardFront(c, 'pc-card pc-small'),
-    h('span', { class: 'pc-cap' }, h('b', {}, `No. ${c.no}${c.kind === 'champion' ? ' · Champion' : c.kind === 'guest' ? ' · Guest' : ''}`), h('small', { class: 'note' }, cardsLink(c, `card-print-${c.no}`, `${dateShort(fromIsoDay(c.date))}, ${c.town}`))))));
+    h('span', { class: 'pc-cap' }, h('b', {}, `No. ${c.no}${c.kind === 'champion' ? ' · Champion' : c.kind === 'guest' ? ' · Guest' : c.other ? ` · ${c.line}` : c.change ? ' · New portrait' : ''}`), h('small', { class: 'note' }, cardsLink(c, `card-print-${c.no}`, `${dateShort(fromIsoDay(c.date))}, ${c.town}`))))));
 }
 
 /** A week's bill: as advertised when its week committed, set from the night for an older save, or this week's proof. */

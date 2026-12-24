@@ -36445,6 +36445,63 @@ async function webkitOffice(browser) {
       && easy.averages.slice(1, 4).every((x) => /^[A-F][+−]? \d+\.\d$/.test(x)) && !easy.errors.length && !normal.errors.length,
       `Jobber's draft gives letters with the scores they cover (${JSON.stringify({ first: flat.slice(0, 4), averages: easy.averages, letters: normal.cells.slice(0, 1), fits, errors: [easy.errors, normal.errors] })})`);
   }
+  // 1420. The Classic's card of two, and a new portrait after a turn (Version 339, I472): one card with both main eventers as they were billed, in the checklist, both wrestlers' files and an exported save. A later turn prints a new card and never touches the Classic's.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 3, level: 'easy' });
+    const toNext = async (n) => {
+      for (let k = 0; k < 12; k++) {
+        const w = (await saved(page)).world.week + 1;
+        if (w >= n) break;
+        await playAheadTo(page, `Week ${n} `, '#recap');
+        await toWeek(page); await takeRenewals(page);
+        if (await page.$('#tv-decline')) await page.click('#tv-decline');
+        if ((await saved(page)).world.week + 1 < n) { await openOffice(page); await page.click('#confirm-owner'); await finishWeek(page); }
+      }
+    };
+    await toNext(52);
+    const s = await saved(page), cards = s.cards ?? [], pair = cards.filter((c) => c.kind === 'rivals');
+    const bill = (s.bills ?? []).find((b) => b.week === 51), top = bill?.bouts[0], c = pair[0], [a, b] = top?.ids ?? [];
+    check(pair.length === 1 && c.week === 51 && c.no === cards.length && c.id === a && c.other.id === b && c.name === top.a && c.other.name === top.b && c.venue === bill.venue.name && / won /.test(c.pitch[0]),
+      `the Classic prints one card with both main eventers as they were billed (${JSON.stringify([c?.no, c?.name, c?.other?.name, c?.line, c?.pitch])})`);
+    // The checklist names both, and the Show File gives the card its front and back.
+    if (await page.$('#file-dialog[open]')) await page.keyboard.press('Escape');
+    await page.click('#tab-books'); await page.waitForSelector('#rec-cards');
+    const row = await page.evaluate((n) => { const r = document.querySelector(`#rec-card-${n}-name`).closest('.rec-row'); return { text: r.textContent.replace(/\s+/g, ' ').trim(), names: [...r.querySelectorAll(`#rec-card-${n}-name, #rec-card-${n}-other`)].map((x) => x.textContent) }; }, c.no);
+    check(row.names.join('|') === `${c.name}|${c.other.name}` && row.text.includes(`${c.name} vs. ${c.other.name}`), `the checklist opens either wrestler from the card (${row.text})`);
+    await page.click(`#rec-card-${c.no}-show`); await page.waitForSelector('#file-dialog.show-file[open] #sf-cards');
+    const front = await page.evaluate((n) => { const f = document.querySelector(`#pc-${n} svg.pc-front`); return { label: f.getAttribute('aria-label'), faces: f.querySelectorAll('g[clip-path] image, g[clip-path] svg').length, lede: document.querySelector('.pc-lede').textContent, fits: [...f.querySelectorAll('text')].every((t) => { const x = t.getBBox(); return x.x >= 2 && x.x + x.width <= 126; }), words: [...f.querySelectorAll('text')].map((t) => t.textContent) }; }, c.no);
+    await page.click(`#pc-${c.no}`);
+    const back = await page.textContent(`#pc-back-${c.no}`);
+    check(front.label.startsWith(`Picture card No. ${c.no}: ${c.name} vs. ${c.other.name}`) && front.faces >= 2 && front.fits && back.includes(c.pitch[0]) && back.includes(bill.venue.name) && /on the way out/.test(front.lede),
+      `its front shows both faces with every word inside the frame, and its back says who won and where (${JSON.stringify(front)} | ${back.replace(/\s+/g, ' ').slice(0, 260)})`);
+    await page.keyboard.press('Escape'); if (await page.$('#file-dialog[open]')) await page.keyboard.press('Escape');
+    // Both wrestlers' files hold it.
+    const prints = [];
+    for (const which of ['name', 'other']) {
+      await page.click(`#rec-card-${c.no}-${which}`); await page.waitForSelector('#card-printings');
+      prints.push(await page.textContent('#card-printings')); await page.keyboard.press('Escape');
+    }
+    check(prints.every((x) => x.includes(`No. ${c.no} · ${c.line}`)), `and both wrestlers' files hold it (${prints.map((x) => x.replace(/\s+/g, ' ').slice(0, 120)).join(' | ')})`);
+    // A turn the week after: the next Saturday report prints him again, and the Classic's card stays as it was issued.
+    const roster = s.world.promotion.roster, solo = cards.filter((x) => x.kind === 'portrait' && roster.includes(x.id)).map((x) => x.id);
+    const id = [a, b].find((x) => solo.includes(x)) ?? solo[0], was = s.world.wrestlers[id].alignment, no = cards.filter((x) => x.id === id && x.kind === 'portrait').at(-1).no;
+    await openOffice(page); await page.click('#tab-roster'); await page.click('#talent-tab-roster'); await talentRow(page, id); await page.click(`#turn-${id}`); await talentClose(page);
+    // Week 52, the year's review, then on to January's big show.
+    await page.click('#confirm-owner'); await page.click('#delegate-run'); await page.raw.waitForSelector('#front-page', { timeout: 60000 });
+    await page.click('#results-continue'); await page.raw.waitForSelector('#year-review', { timeout: 60000 }); await page.click('[data-week-button]'); await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    for (let k = 0; k < 6 && !((await saved(page)).cards ?? []).some((x) => x.change); k++) { await playAheadTo(page, 'Week 5 ', '#recap'); await toWeek(page); await takeRenewals(page); if (await page.$('#tv-decline')) await page.click('#tv-decline'); await openOffice(page); }
+    const t = await saved(page), again = t.cards.filter((x) => x.change);
+    check(again.length === 1 && again[0].id === id && again[0].change !== was && again[0].portrait.alignment === t.world.wrestlers[id].alignment && again[0].pitch[0].includes(`card No. ${no}`), `the next Saturday prints him again (${JSON.stringify(again.map((x) => [x.no, x.week, x.name, x.change, x.pitch]))})`);
+    check(JSON.stringify(t.cards.slice(0, cards.length)) === JSON.stringify(cards), 'and every earlier card, the Classic\'s included, stays exactly as it was issued');
+    // The exported save carries them.
+    await page.click('#to-menu'); await page.click('#load-game'); await page.waitForSelector('#slot-list');
+    const out = await page.$eval('#slot-list [id^="export-"]', (x) => x.id), [dl] = await Promise.all([page.waitForEvent('download'), page.click('#' + out)]);
+    const file = fs.readFileSync(await dl.path(), 'utf8');
+    check(file.includes(JSON.stringify(pair[0])) && file.includes(JSON.stringify(again[0])), `an exported save carries both (${dl.suggestedFilename()})`);
+    check(errors.length === 0, `and nothing on the page fails (${errors.join('; ')})`);
+    await ctx.close();
+  }
 
   await browser.close();
   server.close();

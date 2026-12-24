@@ -79,7 +79,9 @@ export const quarterStars = (x: number): string => { const q = Math.round(x * 4)
 /** Dollars and cents, as a check and a slip write them. */
 export const cents2 = (c: number) => `$${(c / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-export const cardLabel = (c: PictureCard): string => `Picture card No. ${c.no}: ${c.name}, ${c.kind === 'champion' ? `champion, ${c.line}` : c.kind === 'guest' ? 'guest star' : c.line}`;
+/** Who is on a card: one wrestler, or the Classic's two. */
+export const cardNames = (c: PictureCard): string => (c.other ? `${c.name} vs. ${c.other.name}` : c.name);
+export const cardLabel = (c: PictureCard): string => `Picture card No. ${c.no}: ${cardNames(c)}, ${c.kind === 'champion' ? `champion, ${c.line}` : c.kind === 'guest' ? 'guest star' : c.line}`;
 
 
 /** A bout's billing above its names: the title, then the stipulation. */

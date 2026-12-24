@@ -6604,6 +6604,17 @@ A station review with no counting shows is an early look. In the deciding week t
 - Watch again uses the same plan while the results are open. It gives focus back to its button, without running the week or handing over the results again. Motion off and leaving the page keep their existing behavior. Highlights stays open.
 - *Checks.* show-play and show-after cover a minute on pause, remaining time at 2×, the bells, navigation and a title change on the undercard. Browser checks 1360–1362 cover focus, keys, taps, screen sizes, the three choices, replay and the stored bytes. On a sideways phone with a two-row control bar the falls slip uses tighter line spacing. Check 772 covers a wrapped heading and result as well as the booker’s note.
 
+**I472 (2026-12-24). Two more picture cards (Version 339, backlog 63).** Page only. The first pass (D194, I265) left two later issues in the plan.
+
+- **The Classic's card of two.** The big show that is the Lamplight Classic now prints one card with both main eventers, each in his own half of the picture, under the names on the bill. The back has the date, the hall, who won and how, and the belt if it was for one. The night's cards are "handed out on the way out", because this one knows the result.
+- **It prints what was advertised.** If a substitute worked, or the match never ran, the card keeps the two who were billed and says "Printed before the change of bill. The Courier has who worked."
+- **A new portrait after a change of billing.** Anybody who is already on a card and has turned since prints again at the next big show: "Booed here when card No. 4 was printed." A new ring name would do the same ("Billed as Lefty Tully on card No. 2."), though nothing in the game renames a working wrestler yet. A guest's card and a card of two don't count as his own, and nobody without a card gets one this way.
+- **It can't be mistaken for the old one.** The portraits don't change when a wrestler turns, so the new card is a closer picture, facing the other way, in black instead of the year's colour.
+- **The old cards stay as issued.** A turn after the Classic prints a new card and leaves the Classic's alone.
+- **Both join the rest:** the Books' checklist, where either rival opens from the card of two, both wrestlers' files and an exported save.
+- **No new art.** Both are drawn from the portraits already in the game. The page grew by 2,983 bytes, against a limit of 6 KB.
+- **Checks:** `cards.test.ts`; browser check 1420.
+
 **I471 (2026-12-24). The town's card (Version 338, backlog 65).** Page only. Quantities get numbers and judgments get letters, on the venue sheet and on Jobber (D195).
 
 - **Local appetite.** Each hall's sheet now ends with a letter for how much the town wants to see you today, when it was judged, and which way it's going: "Local appetite B+. Judged June 14: up from B− on April 19." It looks back up to eight weeks, as the mood line does.

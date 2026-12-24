@@ -18,7 +18,7 @@
 
 - **The opening series:** six wrestlers, at the run's first Saturday: the six the promotion bills highest that night (the advertised bouts, then Star Power), numbered 1–6.
 - **A champion's card:** when someone wins the belt, the next Saturday's issue is his champion's card (the first pass's variant).
-- **Later issues (not in the first pass):** a two-shot of the marquee rivals at the Lamplight Classic; a new portrait after a wrestler changes his billing (a turn or a new ring name); a guest card for a visiting star (Three Saturdays, D192: Jack Vane's guest card and the local's next card).
+- **Later issues, all built now:** a two-shot of the marquee rivals at the Lamplight Classic and a new portrait after a wrestler changes his billing (a turn or a new ring name), both in Version 339 (I472); a guest card for a visiting star (Three Saturdays, D192: Jack Vane's guest card and the local's next card).
 
 ## Where the player finds them
 

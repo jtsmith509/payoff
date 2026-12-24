@@ -463,7 +463,8 @@ function recordsSection(): HTMLElement | null {
       h('p', { class: 'note rec-what' }, 'The printer\'s checklist: every card handed out, by number, as it was printed.'),
       h('ol', { class: 'rec-list pc-checklist' }, g.cards.map((c) => h('li', { class: 'rec-row', id: `rec-card-${c.no}` },
         h('span', { class: 'rec-rank' }, String(c.no)), page.cardFront(c, 'pc-card pc-thumb'),
-        h('span', { class: 'rec-what' }, billedName(c.id, c.name, `rec-card-${c.no}-name`), h('small', {}, c.kind === 'champion' ? `Champion · ${c.line}` : c.line)),
+        h('span', { class: 'rec-what' }, billedName(c.id, c.name, `rec-card-${c.no}-name`), c.other ? [' vs. ', billedName(c.other.id, c.other.name, `rec-card-${c.no}-other`)] : null,
+          h('small', {}, c.kind === 'champion' ? `Champion · ${c.line}` : c.change ? `${c.line} · New portrait` : c.line)),
         h('span', { class: 'rec-when note' }, page.cardsLink(c, `rec-card-${c.no}-show`, `${dateShort(fromIsoDay(c.date))}, ${c.town}`)))))) : null,
     notes.length ? h('p', { class: 'note', id: 'records-notes' }, notes.join(' ')) : null);
 }
