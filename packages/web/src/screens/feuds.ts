@@ -10,6 +10,7 @@ import { h } from '../dom';
 import { dateShort, nightDate } from '../civil';
 import { feudsHelp } from '../help-copy';
 import { pairKey, scriptActive, type FeudScript } from '../plans';
+import { withoutFactor } from '../running-order';
 import { payoffLimit, payoffWarning, reachableEnds } from '../plan-status';
 import { startItems } from '../phone-rows';
 import { phoneNow, simTable, type SimCol } from './table';
@@ -325,7 +326,7 @@ function feudChoices(f: FeudForm, act: { id: string; label: string; go: () => vo
   // The main event's own warning, given while the pair is easy to change (I488), and the turn behind it named.
   const same = pv ? sameSide(pv, f.a, f.b) : null, turning = [f.a, f.b].filter((id) => turnsThisWeek().includes(id)).map(page.nameOf);
   return h('div', { class: 'feud-choices stack' },
-    same ? h('p', { class: 'warn-line booking-warn', id: `feud-side-${f.a}-${f.b}` }, page.ic('alert', 12), ` ${same.text(turning.length ? `once ${turning.join(' and ')} turn${turning.length === 1 ? 's' : ''}` : undefined)}`) : null,
+    same ? h('p', { class: 'warn-line booking-warn', id: `feud-side-${f.a}-${f.b}` }, page.ic('alert', 12), ' ', ((said) => (page.blind() ? withoutFactor(said) : said))(same.text(turning.length ? `once ${turning.join(' and ')} turn${turning.length === 1 ? 's' : ''}` : undefined))) : null,
     h('div', {}, h('span', { class: 'label' }, 'Storyline'), routeButtons(f.a, f.b, f.route, f.end, (r) => { f.route = r; page.focusAfter = `feud-route-${f.a}-${f.b}-${r}`; page.render(); })),
     endSelect(`feud-end-${f.a}-${f.b}`, f.a, f.b, f.end, ends, (wk) => { f.end = wk; page.focusAfter = `feud-end-${f.a}-${f.b}`; page.render(); }),
     f.start !== undefined && !feudRulesOn() ? h('p', { class: 'note' }, `Starts week ${page.wkNo(f.start)}, the shortlist's best start: started sooner, it runs stale by ${page.classicShort()}.`) : null,
