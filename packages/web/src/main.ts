@@ -159,7 +159,7 @@ import { bookingBelt, canBeTitleBout, carriesTitle, keepTitleLegal, legacyDqLine
 import { buildingOf, companyOf, townPrefix } from './places';
 import { bestMatches, biggestCrowds, newRunId, recordSeasons, runWeek, sampleStars, startRun, validRunRecord, type RunRecord } from './records';
 import { PROMOTION, ROAD, SANDBOX, SCENARIOS, VACANT, menuListed, nextTentpole, runIdentity, savedCareer, scenarioDef, scenarioIds, yearEnd, type Drafted, type ScenarioDef } from './scenarios';
-import { activePlans, applyEdits, departedOf, feudEndOf, headlinerOut, unavailableConflict, pairKey, planConflicts, planText, replanScript, scriptActive, scriptBeats, scriptConflicts, settlePlans, settleScripts, validPlans, withScriptConflicts, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
+import { activePlans, applyEdits, departedOf, feudEndOf, headlinerOut, officeDrop, unavailableConflict, pairKey, planConflicts, planText, replanScript, scriptActive, scriptBeats, scriptConflicts, settlePlans, settleScripts, validPlans, withScriptConflicts, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
 import { gameKey, groupSaves, playedWhen } from './load-list';
 import { campaignLength, careerSaves, continueLine, keptName, tabStep } from './front';
 import { recoveryWeek, separateCareer } from './recovery';
@@ -193,7 +193,7 @@ import {
 } from './screens/television-bids';
 import { airPanel as renderOffers, broadcastPanel as renderPicks, samePairs } from './screens/broadcast-panels';
 import { type AirDraft, airStart, broadcastMoment, broadcastResult, chosenAir } from './screens/broadcast-desk';
-import { type AirKnown, doingText, heldText, leanText, learnedOf, lessonLine, momentText, offerTitle, promiseText, soldLine, stampText, ticketText } from './air-words';
+import { type AirKnown, doingText, heldText, leanText, learnedOf, lessonLine, momentResult, momentText, offerTitle, promiseText, soldLine, stampText, ticketText } from './air-words';
 import { type AirRow, airBooks, gotText, hopedText, REASON_TITLE, seasonTotals, totalText } from './air-books';
 
 const C = loadPinnedConstants();
@@ -2983,7 +2983,7 @@ function playAhead(target: number, pause: boolean, prep: (a: WeekAnswers) => Wee
         : `Stopped in ${weekLabel(game.world.week + 1)}. The game couldn’t run this week.`;
       break;
     }
-    if (planStops(s.result)) { stop = `Paused in ${weekLabel(game.world.week + 1)}: this week's cards break your plan. Its decisions are kept for you to fix or run.`; break; }
+    if (planStops(s.result, a)) { stop = `Paused in ${weekLabel(game.world.week + 1)}: this week's cards break your plan. Its decisions are kept for you to fix or run.`; break; }
     planAck = null;
     const rep = applyWeek(s.result, a, office);
     office = undefined;
@@ -5195,7 +5195,7 @@ function planClashes(): PlanConflict[] {
   const building = !!(builds.week === wk && (touched(builds.loop) || touched(builds.big)));
   const cards = step.kind === 'decision' && step.decision.kind === 'cards' && !building ? cardsForPlans() : null;
   return step.kind === 'done' ? runConflicts(step.result) : cards ? withScriptConflicts(planConflicts(live, cards, wk, ctx), scriptConflicts(g.scripts ?? [], live, cards, wk, ctx))
-    : live.map((p) => unavailableConflict(p, ctx)).filter((x): x is PlanConflict => x !== null);
+    : live.map((p) => officeDrop(p, weekCardsNow(), wk, ctx) ?? unavailableConflict(p, ctx)).filter((x): x is PlanConflict => x !== null);
 }
 /**
  * A broadcast picked before the cards were changed stands while the cards as they are now can put it on (I439), so the
@@ -9017,17 +9017,18 @@ function cardsRun(result: TickResult): WeekCards {
   return { loop: { ...loop, segments: segs }, ...(big ? { big } : {}) };
 }
 /** The plans a played week would break, from what it will actually run. */
-function runConflicts(result: TickResult): PlanConflict[] {
+function runConflicts(result: TickResult, answers = game!.answers): PlanConflict[] {
   if (!game?.plans?.length) return [];
-  // The feuds the week started count as declared on its cards (the rebuilt cards carry no feud calls).
+  // Use the actual starts and the approved drops. Play ahead holds its answers locally until it pauses.
   const run = cardsRun(result), started = startedThisWeek(game.world.relationships, result.world.relationships);
-  const wk = game.world.week + 1, cards: WeekCards = started.length ? { ...run, feuds: { declare: started } } : run, ctx = planCtx();
+  const wk = game.world.week + 1, drop = answers.cards?.feuds?.drop, ctx = planCtx();
+  const cards: WeekCards = { ...run, feuds: { declare: started, ...(drop ? { drop } : {}) } };
   return withScriptConflicts(planConflicts(game.plans, cards, wk, ctx), scriptConflicts(game.scripts ?? [], activePlans(game.plans, wk), cards, wk, ctx));
 }
 /** What a "Run anyway" covers: this save, this week, the cards that run and the plans (I141). Anything else asks again. */
-function planKey(result: TickResult): string {
+function planKey(result: TickResult, answers = game!.answers): string {
   const wk = game!.world.week + 1;
-  return JSON.stringify([game!.world.identity.seed, game!.world.week, cardsRun(result), activePlans(game!.plans ?? [], wk), scriptBeats(game!.scripts ?? [], wk).map((x) => [x.script.id, x.beat, x.blowoff])]);
+  return JSON.stringify([game!.world.identity.seed, game!.world.week, cardsRun(result), answers.cards?.feuds?.drop, activePlans(game!.plans ?? [], wk), scriptBeats(game!.scripts ?? [], wk).map((x) => [x.script.id, x.beat, x.blowoff])]);
 }
 /** A week that breaks a plan, waiting on the owner's word. Not saved: a reload asks again. */
 let planAsk: { key: string; conflicts: PlanConflict[] } | null = null;
@@ -9037,10 +9038,10 @@ let planAck: string | null = null;
  * The one plan check (Codex, I141): a week about to commit is checked against the plans, from the cards it will
  * actually run, whichever button got it here. True when it stops to ask: the week's decisions stay as they are.
  */
-function planStops(result: TickResult): boolean {
-  const conflicts = runConflicts(result);
+function planStops(result: TickResult, answers = game!.answers): boolean {
+  const conflicts = runConflicts(result, answers);
   if (!conflicts.length) return false;
-  const key = planKey(result);
+  const key = planKey(result, answers);
   if (planAck === key) return false;
   planAsk = { key, conflicts };
   return true;
@@ -9121,6 +9122,12 @@ function applyPlanFix(c0: PlanConflict): void {
     save(); render();
     return;
   }
+  if ('take' in fix) {
+    takeOfficeFeud(...fix.take);
+    focusAfter = 'plans-strip';
+    save(); render();
+    return;
+  }
   if ('reschedule' in fix) { rescheduleScript(fix.reschedule); return; }
   if ('replan' in fix) { replanFrom(fix.replan); return; }
   if (fix.start) {
@@ -9166,7 +9173,7 @@ function plansStrip(withAsk = false): HTMLElement | null {
     // Reschedule only when there's somewhere to move it; otherwise say why (Codex R9).
     if ('reschedule' in c.fix) { const r = reschedulePlan(c.fix.reschedule); if ('why' in r) return h('span', { class: 'note', id: `${at}-why-${c.plan.id}` }, r.why); }
     const alt = c.alt ? h('button', { class: 'link', id: `${at}-alt-${c.plan.id}`, onclick: () => applyPlanFix({ ...c, fix: c.alt! }) }, c.alt.label) : null;
-    return ('edits' in c.fix) || ('reschedule' in c.fix) || atCards ? [h('button', { class: 'link', id: `${at}-${c.plan.id}`, onclick: () => applyPlanFix(c) }, c.fix.label), alt ? [' · ', alt] : null] : null;
+    return ('take' in c.fix) || ('edits' in c.fix) || ('reschedule' in c.fix) || atCards ? [h('button', { class: 'take' in c.fix ? 'link tap44' : 'link', id: `${at}-${c.plan.id}`, onclick: () => applyPlanFix(c) }, c.fix.label), alt ? [' · ', alt] : null] : null;
   };
   // The question asks only in the plans' own panel (hub T5, A5).
   const ask = withAsk && planAsk && step.kind === 'done' && planAsk.key === planKey(step.result) ? planAsk : null;
@@ -9337,6 +9344,20 @@ function headlinerOutOf(p: Plan | undefined): string | null {
   const why = planCtx().unavailable;
   return why ? headlinerOut(p.who, nameOf, why) : null;
 }
+function officeFeud(a: string, b: string): boolean {
+  const prog = programNow(a, b);
+  return feudRulesOn() && !!prog && prog.by !== 'owner' && !calledOn('declare', a, b);
+}
+/** Preserve the booked bouts and the feud's built weeks, even at the approval stop (I478). */
+function takeOfficeFeud(a: string, b: string): void {
+  if (!officeFeud(a, b)) return;
+  const g = game!;
+  setFeudCall('declare', a, b, true);
+  if (g.answers.cards) {
+    g.answers = { ...g.answers, cards: feudDeskCards(g.answers.cards, feudDeskNow(), g.world.week + 1) };
+    afterChange();
+  }
+}
 /** Make a pairing the Classic's headliner: one end plan for the Classic, replacing any earlier headliner or plan for the pair. */
 function pinHeadliner(a: string, b: string): void {
   const g = game!, now = g.world.week + 1, end = classicWeek();
@@ -9346,8 +9367,7 @@ function pinHeadliner(a: string, b: string): void {
   focusAfter = 'headliner';
   // A running feud of the office's is taken over (the 0.67.0 review): the office drops its own at MAX_RUN weeks, and it
   // dropped a headliner on week 50. The owner's feuds are the owner's to drop, and a take-over keeps the weeks built.
-  const prog = g.world.relationships.find((r) => pairKey(r.a, r.b) === pairKey(a, b))?.program;
-  if (feudRulesOn() && prog && prog.by !== 'owner') setFeudCall('declare', a, b, true);
+  takeOfficeFeud(a, b);
   if (!scriptClash([a, b], start, end)) { g.scripts = (g.scripts ?? []).filter((x) => !x.headliner); addScript(a, b, start, end, true); return; }
   const p: Plan = { id: `headliner-${a}-${b}`, kind: 'end', who: [a, b], until: end, made: now, headliner: true };
   g.plans = [...(g.plans ?? []).filter((x) => x.result || !(x.headliner || (x.who.length === 2 && pairKey(x.who[0]!, x.who[1]!) === pairKey(a, b)))), p];
@@ -10638,6 +10658,7 @@ function planDialog(who: string[]): HTMLElement {
     const p: Plan = { id: `${f.kind}-${who.join('-')}-${f.until}`, kind: f.kind, who: [...who], until: f.until, made: now };
     const same = (x: Plan) => (feud && x.who.length === 2 ? pairKey(x.who[0]!, x.who[1]!) === pairKey(p.who[0]!, p.who[1]!) : x.who.join() === p.who.join());
     g.plans = [...(g.plans ?? []).filter((x) => x.id !== p.id && !(same(x) && !x.result && (x.kind === p.kind || (feud && (x.kind === 'keep' || x.kind === 'end'))))), p];
+    if (p.kind === 'end') takeOfficeFeud(who[0]!, who[1]!);
     // A new keep or end plan for a pair replaces its laid-out script too (Codex R9), so the booker stops following it.
     if (feud) g.scripts = (g.scripts ?? []).filter((x) => !scriptActive(x) || pairKey(x.who[0], x.who[1]) !== pairKey(p.who[0]!, p.who[1]!));
     planForm = null;
@@ -10651,6 +10672,8 @@ function planDialog(who: string[]): HTMLElement {
     h('label', { class: 'label', for: 'plan-until' }, 'Show'),
     options.length ? h('select', { id: 'plan-until', onchange: (e: Event) => { f.until = Number((e.target as HTMLSelectElement).value); } }, options.map((wk) => h('option', { value: wk, selected: wk === f.until }, `${showName(wk)} (week ${wkNo(wk)})`)))
       : h('p', { class: 'note', id: 'plan-none' }, f.kind === 'end' ? `This feud can't be blown off at a big show before the end: it needs ${C.BLOWOFF_MIN_WEEKS} completed weeks${g.world.repeatRules ? ' and two weeknight matches' : ''}.` : 'No big shows are left.'),
+    f.kind === 'end' && options.length && officeFeud(who[0]!, who[1]!)
+      ? h('p', { class: 'note' }, 'Pin this ending and you take over the feud. The office won’t drop it.') : null,
     h('p', { class: 'note' }, 'Your plans show at the Office and the Cards. When a card would break one, you\'re told why with a one-click fix, and asked before it runs or is handed off.'),
     options.length ? h('div', { class: 'row' }, h('button', { class: 'primary', id: 'plan-pin', onclick: pin }, ic('flag', 14), 'Pin this plan')) : null,
     mine.length ? h('div', { class: 'stack', style: 'gap: 4px' }, h('span', { class: 'label' }, 'Pinned'),
@@ -14862,7 +14885,7 @@ function airResult(r: WeekReport): HTMLElement | null {
   return broadcastResult({
     offer: o, level: level(), station: t.station, need: RENEW_BAR, audience: t.episode.audience, ...(town ? { town } : {}), nameOf, townName: townNameOf, c: C,
     head: airHead(t.station, r.week), who: `${bout ? airedResult(bout) : doingText(o, null, nameOf)}.`, stamp: stampText(o), said: lessonLine(o, bout?.stars ?? null, o.learned, { ...say, nameOf }),
-    lines: [heldText(o), ticketText(o, { ...say, nameOf }), moved ? blind() ? `${moved.name} is ${moodOf(moved.popularity).toLowerCase()} ${moodOf(moved.popularity) === 'Hot' ? 'on' : 'to'} you.` : moreLine(moved, moved.usual, C) : null,
+    lines: [momentResult(o), heldText(o), ticketText(o, { ...say, nameOf }), moved ? blind() ? `${moved.name} is ${moodOf(moved.popularity).toLowerCase()} ${moodOf(moved.popularity) === 'Hot' ? 'on' : 'to'} you.` : moreLine(moved, moved.usual, C) : null,
       cooled.length ? `They didn’t like it in ${listNames(cooled)}.` : null, ...before].filter((x) => x !== null),
     bust: bustOf, room: sceneBackground('tv-parlor'),
   });

@@ -33507,6 +33507,121 @@ async function webkitOffice(browser) {
     await ctx.close();
   }
 
+  // 1480. Road to December 317 on Jobber. Pin the Classic in week 42 and keep the Cobra and Landry together through week 49.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-road-to-december');
+    await page.click('#difficulty-easy');
+    await page.click('#advanced summary');
+    await page.fill('#seed', '317');
+    await page.click('#start-scenario');
+    await championPlay1(page);
+    await playAheadTo(page, 'Week 42 ', '#recap');
+    await page.reload();
+    await continueRun(page);
+    await championPlay1(page);
+    const pair = 'C0008-C0016';
+    await page.click('#tab-feuds');
+    await page.click('#feud-toggle-' + pair);
+    await page.click('#pin-' + pair);
+    await page.click('#plan-kind-end');
+    await page.selectOption('#plan-until', '51');
+    const told = await page.textContent('.plan-dialog');
+    await page.click('#plan-pin');
+    const g = await saved(page);
+    const program = s => s.world.relationships.find(r => r.key === 'C0008|C0016').program;
+    const kept = s => program(s)?.by === 'owner' && s.plans.some(p => p.kind === 'end' && p.made === 42 && p.until === 51 && !p.result);
+    await page.reload();
+    await continueRun(page);
+    await championPlay1(page);
+    const calls = [['C0016', 'dq'], ['C0008', 'dirty'], [null, 'draw'], ['C0008', 'dirty'],
+      ['C0016', 'clean'], ['C0008', 'clean'], ['C0016', 'dirty'], ['C0008', 'clean']];
+    let old;
+    for (const [i, [winner, finish]] of calls.entries()) {
+      if (i) await page.click('#confirm-owner');
+      await page.waitForSelector('#call');
+      if (i === 7) old = await saved(page);
+      if (await page.$('#call-keep')) await page.click('#call-keep');
+      if (winner) await page.click('#winner-' + winner);
+      await page.click('#finish-' + finish);
+      await page.click('#call-lock');
+      await finishWeek(page);
+    }
+    const after = await saved(page);
+    check(g.world.week === 41 && /take over/i.test(told) && kept(after) && after.world.week === 49 &&
+      program(after).weeks === 11 && !errors.length, '1480. The pinned ending takes over the feud and it reaches week 50 with eleven weeks built ' +
+      JSON.stringify({ program: program(after), errors }));
+
+    // Before I478 the same pin left the grown feud in the office's hands. Load that position with its ten weeks built.
+    old.world.relationships.find(r => r.key === 'C0008|C0016').program = { startWeek: 39, weeks: 10 };
+    delete old.feudDesk;
+    delete old.build;
+    old.draft = null;
+    await page.setViewportSize({ width: 320, height: 740 });
+    await marketPosition(page, old);
+    const warning = await page.textContent('#plans-strip');
+    await takeCall(page);
+    const draft = (await saved(page)).draft.value;
+    await page.click('#approve-run');
+    if (await page.$('#refusal-card')) await page.click('button[id^="refusal-"].suggested');
+    if (await page.$('#run-week')) await page.click('#run-week');
+    await page.waitForSelector('#plan-ask');
+    const ask = await page.textContent('#plan-ask');
+    const tap = await page.$eval('#plan-ask button[id^="plan-askfix-"]', b =>
+      b.offsetWidth >= 44 && b.offsetHeight >= 44 && document.documentElement.scrollWidth <= window.innerWidth);
+    await page.click('#plan-ask button[id^="plan-askfix-"]');
+    const fixed = (await saved(page)).answers.cards;
+    await toWeek(page);
+    await finishWeek(page);
+    const rescued = await saved(page);
+    check(tap && [warning, ask].every(s => /office will drop/.test(s) && /Take it over/.test(s) && !/on track/.test(s)) &&
+      draft.feuds.drop.some(d => d.by === 'booker' && d.a === 'C0008') && JSON.stringify(draft.loop) === JSON.stringify(fixed.loop) &&
+      kept(rescued) && rescued.world.week === 49 && program(rescued).weeks === 11 && !errors.length,
+      '1480. A prior pin warns on the call and at approval, then keeps the bouts and date ' + JSON.stringify({ warning, ask, errors }));
+    await ctx.close();
+  }
+
+  // 1481. Channel 6, territory 339 on Champion. Show each call once with the audience, including both answers to the last one.
+  {
+    const { ctx, page, errors } = await fresh(browser, null, { touch: true });
+    await page.click('#new-game');
+    await page.click('#scenario-channel-6');
+    await page.click('#difficulty-hard');
+    await page.click('#advanced summary');
+    await page.fill('#seed', '339');
+    await page.click('#start-scenario');
+    await championPlay1(page);
+    for (const [week, reason, id, width] of [[22, 'audience', 'crowd-cuts-in', 320], [25, 'feud', 'wont-stop', 390], [26, 'audience', 'running-long', 430]]) {
+      for (let k = 0; k < 8 && (await saved(page)).world.week < week - 1; k++) {
+        await playAheadTo(page, 'Week ' + week + ' ', '#recap');
+        await page.reload();
+        await continueRun(page);
+        await championPlay1(page);
+      }
+      const before = await saved(page);
+      await page.setViewportSize({ width, height: 740 });
+      for (const bold of week === 26 ? [false, true] : [week === 22]) {
+        await marketPosition(page, before);
+        await page.click('#confirm-owner');
+        await toAir(page);
+        await airWeek(page, reason, bold);
+        const ep = (await saved(page)).world.tv.episodes.at(-1);
+        const lines = await page.$$eval('#air-result-rows + .ad-line', els => els.map(e => e.textContent));
+        const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+        const shown = await page.textContent('#air-result');
+        const action = week === 22 ? /sent the camera in close/ : week === 25 ? /rang the bell/ :
+          bold ? /stayed with the match/ : /called for a quick finish/;
+        check(ep.week === week && ep.offer.moment?.id === id && ep.offer.moment.answer === (bold ? 'bold' : 'safe') &&
+          lines.length === 1 && action.test(lines[0]) && shown.split(lines[0]).length === 2 && shown.includes(ep.audience.toFixed(1)) && fits && !errors.length,
+          '1481. The call reaches the paper with the audience ' + JSON.stringify({ week, id, bold, lines, errors }));
+      }
+      await page.click('#results-continue');
+      await championPlay1(page);
+    }
+    await ctx.close();
+  }
+
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

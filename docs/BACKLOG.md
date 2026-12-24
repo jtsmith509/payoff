@@ -596,7 +596,7 @@ The owner, on Home with the whole card set and not yet run: "This page also need
 
 ### 160. The dropped feud and the silent call (raised 2026-12-24, from the Version 306 playtest)
 
-**Status:** queued as [Q104](queue/Q104-the-dropped-feud.md), Version 345.
+**Status:** both built in Version 345 (I478, [Q104](queue/reports/Q104.md)). *End it at* takes the office's feud over and says so. If the office means to drop a feud a plan needs, the card and the approval both say it, with *Take it over* beside it. The first line under a broadcast's figures says what the live call sent out.
 
 From [the first playtest of the new broadcast](queue/reports/play-306.md), where the offers earned their place: the last sales pitch was the difference between a September gate of $10,000 and one of $9,425, against a goal of $9,500.
 
