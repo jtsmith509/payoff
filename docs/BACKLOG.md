@@ -758,7 +758,7 @@ The results page is about 4,200 px tall. The newspaper takes the first 3,150. Un
 
 ### 190. The office works against the December main event you pinned (raised 2026-12-24, from a tester's eight seasons)
 
-**Status:** a bug, reproduced and understood. Being fixed as Version 365 (I498).
+**Status:** **Built for Version 365 and joined to the next release** (I498). All four replayed careers now reach the Classic with the pinned main event and no stops. Waits for the owner's go-ahead.
 
 The tester: "During my final season, I repeatedly had to resolve conflicts between my planned December main event and the office's proposed bookings."
 
@@ -803,7 +803,7 @@ The tester: "After eight years of championships, betrayals, financial recoveries
 
 ### 193. The office's refusal loop on a pinned plan (raised 2026-12-24, from the owner's testing)
 
-**Status:** a bug. **Fix first.** Next after Version 365, with 194, 195, 196 and 197. Not reproduced yet.
+**Status:** **Built for Version 368 and joined to the next release** (I501). A change in mid-story is taken as it went, and a plan that needs the win stops at the refusal, where it can still be settled. Waits for the owner's go-ahead.
 
 A wrestler refuses a finish. The office settles it by changing the finish, and that breaks the plan you pinned, so Play ahead stops. *Book it as scripted* puts the refused finish back, he refuses again, and it goes round. Only *Run anyway* got the tester out. Version 365 doesn't cover this: it keeps the office's own bookings on the plan, and a refusal comes after them.
 
@@ -813,7 +813,7 @@ A wrestler refuses a finish. The office settles it by changing the finish, and t
 
 ### 194. The December list recommends a start it calls stale (raised 2026-12-24, from the owner's testing)
 
-**Status:** a bug, seen in our own check. **Fix first.**
+**Status:** **Built for Version 368 and joined to the next release** (I501). All 1,724 possible pairings in 24 seasons had been called stale from the start the page itself recommended; none was past its peak. Waits for the owner's go-ahead.
 
 The list says "best start Week 41 · last start Week 47. Stale by December." for one pair. The best start is the week that builds the most, and nothing weighs that against the feud going stale by the Classic.
 
@@ -823,7 +823,7 @@ The list says "best start Week 41 · last start Week 47. Stale by December." for
 
 ### 195. Low-cash warnings that aren't true (raised 2026-12-24, from the owner's testing)
 
-**Status:** a bug, cause found. **Fix first.**
+**Status:** **Built for Version 368 and joined to the next release** (I501). The old rule fired 102 times in 36 healthy careers and never in the last half year of 23 that went broke. The new one: none, and all 23. Waits for the owner's go-ahead.
 
 Play ahead paused again and again over low cash, once with $141,113 in the bank. The warning divides cash by the last four weeks' costs and ignores what those weeks brought in, so a promotion making money every week is told that it's running short. Costs of about $17,700 a week are enough to set it off at that balance. It also comes back each time cash crosses the line.
 
@@ -833,7 +833,7 @@ Play ahead paused again and again over low cash, once with $141,113 in the bank.
 
 ### 196. The crowd estimate doesn't move with the match type (raised 2026-12-24, from the owner's testing)
 
-**Status:** a bug to reproduce. **Fix first.** Close to 168 and to 185.
+**Status:** **Built for Version 368 and joined to the next release** (I501). The estimate now moves with the match type, and the option says what it adds to the whole house instead of to that one match. Waits for the owner's go-ahead.
 
 *Loser leaves town* promises 30% more, and the crowd estimate stayed at 2,182–3,372. The night sold 4,000. The engine does count the match type when tickets sell, so the estimate and the night are using different facts, or the page isn't asking again.
 
@@ -843,7 +843,7 @@ Play ahead paused again and again over low cash, once with $141,113 in the bank.
 
 ### 197. Big news is buried (raised 2026-12-24, from the owner's testing)
 
-**Status:** ready to build. **Fix first.**
+**Status:** **Built for Version 368 and joined to the next release** (I501). Over 21 four-year careers all 299 exits are in that week's lines on the paper, on Home and in Play ahead's summary. Waits for the owner's go-ahead.
 
 Tully's retirement was only in his file. A cancellation was only in the Inbox. Both change what you can book.
 
@@ -853,7 +853,7 @@ Tully's retirement was only in his file. A cancellation was only in the Inbox. B
 
 ### 198. Five smaller things from the owner's testing (raised 2026-12-24)
 
-**Status:** ready to build, after 193–197.
+**Status:** 1 to 4 are being built as Version 369 (I502). 5 waits for the owner's choice.
 
 1. **Contract memos with no text.** A *Contract up this week* memo is made with an empty body. It should say who, what he asks and by when.
 2. **Undoing a feud keeps its old premise.** Start one, undo it, and *Cut Him Down to Size* is still there the next time. The premise also made the tester's hero the cheat: check who it casts.
