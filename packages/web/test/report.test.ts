@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import { DEFAULT_HOOKS, ENGINE_VERSION, HARBOR_STYLE, RULESET_VERSION, STANDARD_SCENARIO, startChannelSix, startRoadToDecember, stepWeek, takeProposal, withStyle, type InboxItem, type SimEvent, type SimHooks, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
-import { UPSET_SHARE, buzzLine, criticStars, mailPaper, newestFirst, matchLine, nameIn, ownsMail, recoverTv, tvOf, weekReport, type MatchLine, type NightLine, type WeekReport } from '../src/report';
+import { packRating, readRating, UPSET_SHARE, buzzLine, criticStars, mailPaper, newestFirst, matchLine, nameIn, ownsMail, recoverTv, tvOf, weekReport, type MatchLine, type NightLine, type WeekReport } from '../src/report';
 import { boutGroups, loopLead } from '../src/courier';
 import type { LetterPaper } from '@payoff/media';
 import { dateFull, dateShort, nightDate } from '../src/civil';
@@ -27,6 +27,36 @@ function play(world: World, base: SimHooks = DEFAULT_HOOKS, owner?: (p: import('
   }
   throw new Error('too many decisions');
 }
+
+describe('one cause at a time (I481)', () => {
+  it('keeps each recorded rating with its bout and public power changes with their wrestler', () => {
+    const r = play(start), paper = weekReport(start, r);
+    const causes = paper.forecast!.causes!;
+    expect(causes.nights.map(([house, ...rows]) => ({ house, ratings: rows.map(readRating) }))).toEqual(r.causes);
+    expect(causes.nights.map(row => row.length - 1)).toEqual(paper.nights.map(n => n.matches.length));
+    expect(causes.power).toEqual(Object.fromEntries(Object.entries(start.wrestlers).flatMap(([id, w]) => {
+      const a = Math.round(w.starPower), b = Math.round(r.world.wrestlers[id]!.starPower);
+      return a === b ? [] : [[id, [a, b]]];
+    })));
+    const row = { heat: 25, time: -25, cut: 500, partner: -500, sides: 37, luck: -86, pace: 137, repeat: -42 };
+    expect(readRating(packRating(row))).toEqual(row);
+    for (const invalid of [[0], [1010], [25, -25], [-7501], [8000], [30.2]]) expect(readRating(invalid)).toBeNull();
+  });
+
+  it('compares the same town at its previous price and keeps both gate and paid', () => {
+    const first = play(start, DEFAULT_HOOKS, p => ({ ...p, ticketPrice: 225 as typeof p.ticketPrice }));
+    const next = play(first.world, DEFAULT_HOOKS, p => ({ ...p, ticketPrice: 125 as typeof p.ticketPrice }));
+    const priced = next.causes.filter(n => n.house.price !== undefined);
+    expect(priced.length).toBeGreaterThan(0);
+    next.causes.forEach(({ house }, i) => {
+      if (house.price === undefined) return;
+      const n = next.summary.nights[i]!;
+      const prior = first.summary.nights.findLast(x => x.townId === n.townId)!;
+      expect(house.price * 20).toBeGreaterThanOrEqual(n.attendance);
+      expect(house.gate).toBe(n.gate - (n.attendance - house.price) * prior.price);
+    });
+  });
+});
 
 describe('the ringside critic', () => {
   it('is deterministic, on quarter stars within 0–5, and judges each night of a loop match on its own', () => {
@@ -422,6 +452,25 @@ describe('Channel 6 in a saved run (Codex, channel-6 review)', () => {
   const money = (rs: readonly WeekReport[]) => rs.filter((r) => r.tv?.episode).reduce((a, r) => ({ n: a.n + 1, net: a.net + r.tv!.episode!.rights - r.tv!.episode!.production }), { n: 0, net: 0 });
   const id = { engine: ENGINE_VERSION, compatible: [] as string[], constantsHash: constantsHash(C), rulesetVersion: RULESET_VERSION, scenarioIds: [CHANNEL_SIX.id as string] };
   const saveOf = (rs: WeekReport[]): Save => ({ v: 2, engine: ENGINE_VERSION, world, scenario, answers: {}, answersWeek: world.week + 1, reports: rs, verdict: null, draft: null });
+
+  it('keeps the comparisons only with full reports, including rounded changes in Star Power', () => {
+    const rs = compactReports(structuredClone(reports));
+    const saved = rs.at(-1)!.forecast?.causes;
+    expect(saved?.power).toBeDefined();
+    expect(rs[0]?.forecast).toBeUndefined();
+    expect(Object.values(saved!.power).every(([a, b]) => Number.isInteger(a) && Number.isInteger(b) && a !== b)).toBe(true);
+    const loaded = checkSave(JSON.parse(saveText(saveOf(rs))), id);
+    if (typeof loaded === 'string') throw new Error(loaded);
+    expect(loaded.reports.at(-1)?.forecast?.causes).toEqual(saved);
+    const withHouse = (house: unknown) => ({ ...saved, nights: saved!.nights.map(([, ...r]) => [house, ...r]) });
+    for (const broken of [null, {}, withHouse({ price: 25 }), withHouse({ gate: 123 }), withHouse({ unknown: 300 }),
+      withHouse({ price: 1, gate: 'free' }), withHouse({ heat: 0 }), { ...saved, power: { C0004: [22, 22] } }, { ...saved, power: { C0004: [2.3, 8] } },
+      { ...saved, nights: [] },
+      { ...saved, nights: saved!.nights.map(([h, ...r]) => [h, ...r.map(() => [7013])]) }]) {
+      Object.assign(rs.at(-1)!.forecast!, { causes: broken });
+      expect(checkSave(JSON.parse(saveText(saveOf(rs))), id)).toMatch(/causes/);
+    }
+  });
 
   it('keeps all the repeat towns with the printed week and rejects a damaged list', () => {
     const rs = compactReports(structuredClone(reports));
