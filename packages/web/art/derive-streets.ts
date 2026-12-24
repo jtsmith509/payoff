@@ -23,6 +23,13 @@ for (const [id, { name, alt }] of Object.entries(streets)) {
 }
 writeFileSync(join(out, 'index.json'), JSON.stringify(index, null, 2) + '\n');
 const live = new Set(Object.values(index).map(entry => entry.file));
+// The Millbrook ticket travels with its venue. The standalone file prints the same fields on plain stock.
+const ticket = await sharp(join(here, '../../../../design/town-keepsakes/masters/millbrook-ticket.webp'))
+  .resize(600).webp({ quality: 82 }).toBuffer();
+const stub = 'millbrook-ticket.' + createHash('sha256').update(ticket).digest('hex').slice(0, 8) + '.webp';
+writeFileSync(join(out, stub), ticket);
+writeFileSync(join(out, 'ticket.json'), JSON.stringify(stub) + '\n');
+live.add(stub);
 for (const file of readdirSync(out)) {
   if (file.endsWith('.webp') && !live.has(file)) rmSync(join(out, file));
 }

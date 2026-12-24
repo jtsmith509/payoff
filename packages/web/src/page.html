@@ -1232,6 +1232,21 @@ details[open] > summary.tf-line .tf-when::before { content: "▾"; }
 .wc-building .wc-pic svg { display: block; width: 100%; height: auto; aspect-ratio: 280 / 90; border: 1px solid var(--tf-rule); image-rendering: pixelated; }
 .wc-building .wc-pic svg.painted { image-rendering: auto; }
 .wc-building figcaption { line-height: 1.4; padding: 6px 10px 0; font-style: italic; }
+.wc-kept { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 222px), 1fr)); align-items: start; gap: 18px; }
+#venue-kept .stub { background: transparent; border: 0; box-shadow: none; display: grid; gap: 7px; width: 100%; max-width: 318px; text-align: left; padding: 0; white-space: normal; color: var(--tf-navy); font: 15px/1.35 var(--serif); }
+.stub-caption { text-decoration: underline; text-underline-offset: 3px; }
+.stub:hover .stub-caption { color: var(--tf-ox); }
+.stub-print { container-type: inline-size; position: relative; width: 100%; aspect-ratio: 3 / 2; display: grid; grid-template-columns: 46% 24% 22%; padding-left: 2%; align-items: end; background: #ffd39e; box-shadow: 0 2px 5px #2d1d1238; color: #142034; text-align: center; text-transform: uppercase; }
+.stub-print img { position: absolute; width: 100%; height: 100%; inset: 0; }
+.stub-print span { position: relative; white-space: nowrap; font: bold 5.3cqi/1 "Courier New", monospace; margin-bottom: 4.7cqi; }
+.stub-print span:nth-of-type(2) { color: #862517; }
+.stub-print b { position: absolute; inset: 5%; border: 3px double; font: bold 7cqi/1.4 var(--serif); padding-top: 6%; }
+.stub-print small { display: block; font: bold 4.6cqi/2 var(--body); color: #862517; }
+.stub-print img + b { display: none; }
+.stub-print:not(:has(img)) { aspect-ratio: 2.2; }
+.stub-print:not(:has(img)) b { padding-top: 1%; }
+.stub-print:not(:has(img)) span { margin-bottom: 5cqi; border-top: 1px dashed; padding-top: 2cqi; }
+.stub-print:not(:has(img)) .stub-seat::before { content: "Seat "; font-size: 3cqi; }
 .wc-houses { margin: 6px 0 0; padding: 0; list-style: none; }
 .wc-houses li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-bottom: 1px dotted var(--tf-rule); font-size: 13.5px; }
 .venue-link.small { font-size: 12.5px; font-weight: 500; }

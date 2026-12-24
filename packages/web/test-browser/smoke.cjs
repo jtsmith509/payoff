@@ -33737,6 +33737,79 @@ async function webkitOffice(browser) {
       'On a phone the main event opens on its question with both faces under it (' + view + '): ' + JSON.stringify(at));
     await ctx.close();
   }
+  // 1560. The Millbrook keepsakes come from played shows. A new high replaces only the second ticket.
+  {
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
+    const requests = new Set();
+    page.on('request', r => { if (r.url().includes('millbrook-ticket.')) requests.add(r.url()); });
+    await scratchRun(page, { seed: 27 });
+    const open = async () => {
+      await page.click('#mast-crest');
+      await page.raw.click('#promo-circuit');
+      await page.raw.click('#circuit-T-B-venue');
+      await page.raw.waitForSelector('#venue-card');
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        const section = document.querySelector('#venue-kept');
+        if (section) {
+          section.scrollIntoView({ block: 'center', behavior: 'instant' });
+          await Promise.all([...section.querySelectorAll('img')].map(img => img.decode().catch(() => {})));
+        }
+      });
+    };
+    const read = () => page.evaluate(() => [...document.querySelectorAll('#venue-kept button')].map(b => ({
+      line: b.getAttribute('aria-label'), seat: b.querySelector('.stub-seat').textContent,
+      image: !!b.querySelector('img')?.naturalWidth,
+      fits: b.getBoundingClientRect().height >= 44 && b.scrollWidth <= b.clientWidth + 1 &&
+        [...b.querySelectorAll('.stub-print span')].every(s => s.scrollWidth <= s.clientWidth + 1)
+        && document.querySelector('#venue-card').scrollWidth <= document.querySelector('#venue-card').clientWidth + 1,
+    })));
+    const close = () => page.raw.click('#dialog-close');
+    await open();
+    const empty = !await page.raw.$('#venue-kept') && !requests.size;
+    await close();
+    await playOfficeWeek(page);
+    const g = await saved(page), first = g.reports.at(-1).nights.find(n => n.town === 'Millbrook');
+    const lazy = !requests.size;
+    await open();
+    const one = await read();
+    await close();
+    await playOfficeWeek(page);
+    const twoWeeks = await saved(page);
+    // A record night with a long price, keeping its own main event.
+    const second = twoWeeks.reports.at(-1).nights.find(n => n.town === 'Millbrook');
+    Object.assign(twoWeeks.reports[0].nights.find(n => n.town === 'Millbrook'), { attendance: 345, gate: 345 * 150 });
+    second.attendance = 1234; second.gate = 1234 * 1050;
+    await promotionRun(page, twoWeeks);
+    await open();
+    const two = await read();
+    let fit = true;
+    for (const [width, height] of [[320, 568], [390, 844], [430, 932], [1280, 800]]) {
+      await page.setViewportSize({ width, height });
+      fit &&= (await read()).every(row => row.fits);
+    }
+    let linked = false;
+    if (two.length === 2) {
+      await page.raw.click('#venue-kept button:last-child');
+      linked = !!await page.raw.$('dialog[open] .report');
+    }
+    await page.raw.click('#dialog-close');
+    await page.route('**/streets/millbrook-ticket.*', route => route.abort());
+    twoWeeks.reports.shift();
+    await promotionRun(page, twoWeeks);
+    await open();
+    const old = await read();
+    await ctx.close();
+    check(old.length === 1 && old[0].line.startsWith('Oldest on file') && !old[0].image && old[0].fits
+      && old[0].line.includes('$10.50') && old[0].seat === one[0]?.seat,
+      `An older Millbrook file names the oldest surviving ticket and prints it without its picture (${JSON.stringify(old)})`);
+    check(empty && lazy && one.length === 1 && one[0].image && one[0].line.includes(first.matches.at(-1).winner ?? 'Main event')
+      && two.length === 2 && two[0].seat === one[0].seat && two[1].seat === two[0].seat && requests.size === 1
+      && two[0].line.includes('$1.50') && two[0].line.includes('345 paid') && two[1].line.includes('$10.50')
+      && two[1].line.includes('1,234 paid') && two[1].line.includes(second.matches.at(-1).winner ?? 'Main event')
+      && fit && linked && !errors.length,
+      `Millbrook keeps the first stub and best house in the same seat, with a way back to the week (${JSON.stringify({ empty, lazy, one, two, fit, linked, errors })})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

@@ -187,9 +187,9 @@ An outside audit played all six storylines and proposed Promotion Mode: an eight
 
 ### 111. A Circuit worth revisiting (raised 2026-12-18)
 
-**Status:** Millbrook Armory approved as the visual reference under 101. The owner wants more pictures, local writing and memorabilia for each stop. Version 312 (I445) adds a [painted street for each stop](../design/five-streets/README.md) above the hall on the booking sheet. The practical details stay on the first phone screen. See 41, 44, 53, 99 and 100.
+**Status:** Millbrook Armory approved as the visual reference under 101. The owner wants more pictures, local writing and memorabilia for each stop. Version 312 (I445) adds a [painted street for each stop](../design/five-streets/README.md) above the hall on the booking sheet. The practical details stay on the first phone screen. Version 353 (I486) adds the first and record-house Millbrook tickets to that town’s sheet. See 41, 44, 53, 99 and 100.
 
-**Open:** Give each stop its own interior, local voices and memorabilia. Try an illustrated route and a scrapbook of tickets, bills, clippings and gate tallies drawn from shows the promotion actually ran. Start with Millbrook Armory under 101.
+**Open:** Review the Millbrook stub before adding other towns or a scrapbook. The illustrated route, interiors, local voices, bills, clippings and gate tallies remain open.
 
 ### 123. A simulation, not a set of levers (raised 2026-12-22)
 
