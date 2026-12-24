@@ -717,6 +717,30 @@ Somebody who has never heard of Payoff needs one page that shows what it is: the
 - **The disclosure is on the page,** in the same words as everywhere else, with a link to How Payoff was made (175).
 - Questions for the design: does it replace today's front door at payoffwrestling.com or sit beside it, and does the page collect anything, such as an email address for launch news? My advice is to collect nothing.
 
+### 178. More controls for setting up the universe (raised 2026-12-24)
+
+**Status:** the owner asked for it. It needs a design and a yes before anything is built.
+
+The owner, on New Game's Career setup in Promotion Mode: "Let's put more controls for setting up the universe on the to-do list."
+
+Today it has five controls: difficulty, what you feature, how you build the roster, a first-week guide and a territory number. The first four are about you and the help you get. Only the territory number changes the world, and it's a number with nothing said about what it brings.
+
+- **Everyone gets the same world unless they open Advanced.** An empty territory means number 2, every time. *Random territory* is a link inside Advanced. That works against the owner's aim that each world be truly unique (131).
+- **Settings to consider,** from what already changes between worlds or is fixed in one place today:
+  - *The money:* opening cash and hall rent.
+  - *The roster:* how big it is, how good, and how old.
+  - *The free agents:* how many pass through, and how good they are.
+  - *The towns:* what each one loves and hates, and how strongly.
+  - *Television:* whether a station comes calling, and when.
+  - *Belts and visiting stars:* on from the start, or earned.
+  - *Later, when they exist:* more towns, a different map, rival promotions (131) and the year it begins.
+- **A few named worlds first, the dials behind them.** A boom town, a lean year, a young roster: one press for most players, and *Change it yourself* for the rest. The card says in a line or two what this world has and what makes it hard.
+- **Kept fair.** Difficulty stays about information. A world that's easier or harder than the standard one says so, and a finished career names the settings it was played with.
+
+**To settle first:** which settings matter to the owner most; whether a new career should deal a random world unless asked not to; whether changed settings still earn unlocks. Each setting needs a measured range, so none of them makes a career that can't be lost or can't be won.
+
+**Fits with:** 37 (Create a Promotion and a small editor), 71 (one open sandbox), 131 (rivals and a different map), 150 (the introduction, which can show what the settings made).
+
 ## Long term
 
 Bigger directions for later: other eras and territories (the 1960s, Japan, the prequel), new systems still at the idea or design stage, expansions, and work the owner has parked or deferred. An item moves to Short term when the owner picks it up.
