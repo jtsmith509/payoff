@@ -573,7 +573,7 @@ In [Road to December](queue/reports/play-327.md) (territory 333, Jobber) the boo
 
 ### 158. Book the bout face to face (raised 2026-12-24)
 
-**Status:** approved by the owner on 2026-12-24 and queued as [Q105](queue/Q105-book-the-bout.md). The sketch is [page 1 of A week in pictures](../design/week-in-pictures/week-in-pictures.html) ([still](../design/week-in-pictures/book-the-bout.webp), [the phone](../design/week-in-pictures/phone.webp)). See [the design](superpowers/specs/2026-12-24-week-in-pictures-design.md).
+**Status:** built in Version 346 (I479, [Q105](queue/reports/Q105.md)), on `release-next`, waiting to ship. The sketch is [page 1 of A week in pictures](../design/week-in-pictures/week-in-pictures.html). See [the design](superpowers/specs/2026-12-24-week-in-pictures-design.md).
 
 The owner, on the screen that sets a bout's winner, stipulation and finish: "This page needs a UI/UX enhancement like the other booking pages. It's still a text screen/spreadsheet/table." The wall of faces (132) and Matchups (155) show the way: two large portraits, the key facts between them and one choice at a time. The screenshot is week 1, the main event of a new Promotion Mode career, with The Phantom Terror against Bob Tully.
 
