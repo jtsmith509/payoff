@@ -1,4 +1,5 @@
 /** The printed week. Every line and picture refers to the night actually played. */
+import type { Constants } from '@payoff/constants';
 import { h, type Child } from '../dom';
 import { business, boutGroups, newsBout, weeklyLine, storyNight } from '../courier';
 import { bigNews, type NewsLine } from '../big-news';
@@ -17,6 +18,7 @@ import { SLOT_TITLES, starText, price } from './formatters';
 
 interface Paper {
   level: Difficulty;
+  constants: Constants;
   /** The share of a printed range this level shows (I500). */
   narrow: number;
   /** What the booker says made a match go the way it did, if the night gave a reason. */
@@ -55,7 +57,8 @@ interface Paper {
   newsLink(x: NewsLine, id: string): HTMLElement | null;
 }
 
-function paperPhoto(r: WeekReport, p: Paper): HTMLElement | null {
+/** The match on the cover, with its finish and what the night adds: the paper draws it, and so does Home's Courier tile (I491). */
+export function coverShot(r: WeekReport, p: Pick<Paper, 'town' | 'featuredBout' | 'idByName'>) {
   const big = r.nights.find(n => n.kind !== 'loop');
   const loop = r.nights.filter(n => n.kind === 'loop');
   // The photograph shows the match the headline is about, even one below the main event (I490).
@@ -69,12 +72,19 @@ function paperPhoto(r: WeekReport, p: Paper): HTMLElement | null {
   if (!a || !b) return null;
   const top = m.winnerId ?? (m.winner === m.b ? b : a);
   const shot = m.winner === null ? 'draw' : news?.change ? 'belt' : m.finish === 'dirty' || m.finish === 'dq' || m.finish === 'draw' ? m.finish : 'clean';
+  return { n, m, a, b, top, news, stole: !!feature?.stole, shot, night: { cage: m.stip === 'cage', thin: venueState(n.attendance, n.capacity) === 'light' } } as const;
+}
+
+function paperPhoto(r: WeekReport, p: Paper): HTMLElement | null {
+  const cover = coverShot(r, p);
+  if (!cover) return null;
+  const { n, m, a, b, top, news, stole, shot, night } = cover;
   const date = nightDate(r.week, n.day as Weekday);
-  const caption = feature?.stole ? `${m.a} and ${m.b} stole the show on the undercard${m.critic !== null ? ', ' + starText(m.critic) + ' by our critic' : ''}`
+  const caption = stole ? `${m.a} and ${m.b} stole the show on the undercard${m.critic !== null ? ', ' + starText(m.critic) + ' by our critic' : ''}`
     : m.slot !== 'main' ? `${m.a} and ${m.b}${news?.change ? ', the title match,' : ''} on the undercard`
     : `${m.a} and ${m.b}, ${n.kind === 'tentpole' ? p.classicShort() + "'s " : 'the '}main event`;
   return h('figure', { class: 'fp-photo', id: 'fp-photo' },
-    p.still(a, b, top, shot, { cage: m.stip === 'cage', thin: venueState(n.attendance, n.capacity) === 'light' }), p.again,
+    p.still(a, b, top, shot, night), p.again,
     h('figcaption', {}, caption + '. ' + (m.broken ? 'Broken finish. ' : '') + (!m.winner && m.finish !== 'draw' ? 'No contest. ' : '') + dayName(date) + ' in ' + n.town + ', ' + dateLong(date) + '.'));
 }
 
@@ -176,13 +186,13 @@ function hall(r: WeekReport, n: NightLine, paper: Paper) {
 }
 
 function findings(r: WeekReport, paper: Paper) {
-  const { up, down } = paperPicks(r, paper.history, paper.level === 'hard');
+  const { up, down } = paperPicks(r, paper.history, paper.level === 'hard', paper.constants);
   const group = (title: string, side: string, rows: PaperPick[]) => !rows.length ? null :
     h('section', { class: 'ink-' + side }, heading(title), rows.map((x, i) => {
       const id = 'ink-' + side + '-' + i;
       return h('div', { class: 'ink-pick' },
         h('span', { class: 'ink-thumb', 'aria-hidden': 'true' }, x.match?.ids ? x.match.ids.map(paper.face) : paper.street(x.night)),
-        h('div', {}, h('strong', {}, x.fact), x.reason && h('div', { class: 'ink-reason' }, x.reason)),
+        h('div', {}, h('strong', x.lost ? { class: 'lost' } : {}, x.fact), x.reason && h('div', { class: 'ink-reason' }, x.reason)),
         paper.action(x, id));
     }));
   return !up.length && !down.length ? null : h('div', { class: 'ink-findings' },

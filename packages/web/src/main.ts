@@ -12,9 +12,9 @@ import { restoreRosterPlace, withMoves, officeStep, moveNames, talentScreen, pay
 import { draftFiles, wrestlerFile, draftPayLine, decidingFinish, counted, presenceLine } from './screens/talent-file';
 import { pickWrestlers, type PairPicker } from './screens/pick-wrestlers';
 import { matchups } from './screens/matchups';
-import { illustratedPaper } from './screens/paper';
+import { coverShot, illustratedPaper } from './screens/paper';
 import type { PaperPick } from './recap-notes';
-import { ringStill } from './ring-still';
+import { ringStill, type RingShot, type StillNight } from './ring-still';
 import { boutSteps as renderBoutSteps } from './screens/bout-steps';
 import { connectBoards, type BoardPage } from './screens/board-page';
 import { slotTitle, q4, dollars, cashFigure, price, countRange, grade, starText, FINISH_WORDS, worded, Cap, whenText, whenFile, domId, airName, score2, saturdayWords, cents2, cardLabel, billingOf, taglineOf, posterDate, slotName, countWord, listNames, pointsText, airedFinish, nightId } from './screens/formatters';
@@ -50,7 +50,7 @@ import { cashProgress, goalLabels, goalState, roadEvidence } from './campaign-go
 import { blockedStarts, blockedWords, bookedDeclarations, headlinerStart, startedThisWeek, feudBlockers, feudDeskCards, needsEveryWeek, type FeudDesk } from './feud-table';
 import { blowoffReady, matchesNeeded, repeatFor, weeksToward } from '@payoff/engine';
 import { freshNote, matchesShort, repeatNote, withRepeat } from './repeat-words';
-import { gambleLine, likelyMinutes, minutesText, nightLine, tiredLine } from './night-words';
+import { gambleLine, lastMinutes, likelyMinutes, minutesText, nightLine, tiredLine } from './night-words';
 import { FIT_WORD, deskCards, premiseOpened, openingWords, optionMark, premiseFor, premiseReads, premiseTaglines } from './premise';
 import { boutRepeat, lastRoadShow, meetingWords, repeatAdvice, visitName, type RoadVisit } from './towns';
 import { fitLine, fitOf } from './fit';
@@ -113,7 +113,7 @@ import { type BidsPlanId } from '@payoff/engine';
 import { SATURDAYS_PLANS, saturdaysAdvice, saturdaysFiguresOf, type SaturdaysAdvice, type SaturdaysBout, type SaturdaysFigures, type SaturdaysPlanAdvice, type SaturdaysPlanId } from '@payoff/engine';
 import { pickRoute, routeBeats, routeLead, type FeudRoute, type RoutePick, type RouteWeek } from '@payoff/engine';
 import { officeReportRows } from './office-report';
-import { incidentNight, cardsBefore, MONTH_NAMES, civilYear, dateFull, dateLong, dateLongLocal, dateShort, dayDate, dayName, fromIsoDay, isoDay, morningAfter, nightDate, nightLabel, saturdayOf, weekSpan, yearName } from './civil';
+import { DAY_NAMES, incidentNight, cardsBefore, MONTH_NAMES, civilYear, dateFull, dateLong, dateLongLocal, dateShort, dayDate, dayName, fromIsoDay, isoDay, morningAfter, nightDate, nightLabel, saturdayOf, weekSpan, yearName } from './civil';
 import { closeLines } from './career-close';
 import { featureRows, FEATURE_FOOTER } from './feature-list';
 import { awardRun, earnedFeatures, settleLoad, grantWin, progressFile, readWins, storyGate, stripStamp, type PlayerRecord, type Win } from './wins';
@@ -154,7 +154,7 @@ import { recordTowns, turnsNow, yearLine, yearMovers } from './town-years';
 import { EMERGENCY_WEEKS, emergency, runway, under, weeklyCost, weeklyLoss } from './ahead';
 import { airedBouts, airNote, airSlot, renewalLine, trialLine } from './broadcast-copy';
 import { airedCell, episodeParts as partsOf } from './episode-parts';
-import { audienceComparison, firstCause, restingCauses, recapNotes, stationTerms } from './recap-notes';
+import { audienceComparison, firstCause, markedNight, priceWait, restingCauses, recapNotes, stationTerms } from './recap-notes';
 import { signedFixed } from './signed';
 import { compareHouses } from './card-advice';
 import { plainName } from './plain-name';
@@ -920,7 +920,7 @@ function backToCall(): void {
   if (builds.loop?.call || builds.big?.call) focusAfter = 'call-title';
 }
 /** A file opened over the page: one wrestler, or one past week's report (D119 item 11). */
-let dialogFor: { kind: 'order'; back: string } | { kind: 'wrestler'; id: string; back?: string; at?: number } | { kind: 'week'; week: number; night?: string; back?: string } | { kind: 'save' } | { kind: 'detour' } | { kind: 'plan'; who: string[] } | { kind: 'show'; week: number; back?: string } | { kind: 'pay'; id: string; week: number; back?: string } | { kind: 'bout'; week: number; id: string; day?: string; back?: string } | WorldCard | null = null;
+let dialogFor: { kind: 'order'; back: string } | { kind: 'wrestler'; id: string; back?: string; at?: number } | { kind: 'week'; week: number; night?: string; back?: string } | { kind: 'save' } | { kind: 'detour' } | { kind: 'plan'; who: string[] } | { kind: 'show'; week: number; back?: string } | { kind: 'pay'; id: string; week: number; back?: string } | { kind: 'bout'; week: number; id: string; day?: string; why?: string; back?: string } | WorldCard | null = null;
 /** What each file was drawn for: a redraw can tell the file the player has just closed from a new one opened in its place. */
 const fileDrawnFor = new WeakMap<HTMLDialogElement, object>();
 /** The world cards (D161 second slice): the promotion's letterhead, the circuit's itinerary, a building's booking sheet. */
@@ -3765,7 +3765,7 @@ function renderScreen(): void {
         h('button', { class: 'tf-close', id: 'dialog-close', onclick: () => (document.getElementById('file-dialog') as HTMLDialogElement).close() }, ic('close', 18), 'Close', file ? h('kbd', { 'aria-hidden': 'true' }, 'Esc') : null)) :
       h('div', { class: nightBack ? 'row books-return' : 'row', style: 'justify-content: space-between' }, h('span', { class: 'label' }, dialogFor.kind === 'order' ? 'Private booking sheet' : dialogFor.kind === 'save' ? 'Your saves' : dialogFor.kind === 'detour' ? 'The First Champion' : dialogFor.kind === 'plan' ? 'Your plans' : dialogFor.kind === 'bout' ? 'Bout record' : 'Your books'),
         h('button', { class: 'ghost', id: 'dialog-close', onclick: () => (document.getElementById('file-dialog') as HTMLDialogElement).close() }, nightBack ? [ic('back', 14), 'Back to the Books'] : dialogFor.kind === 'bout' && dialogFor.back?.startsWith('open-bout') ? 'Back to the results' : 'Close')),
-      dialogFor.kind === 'order' ? saturdayOrder() : dialogFor.kind === 'save' ? saveAsDialog() : dialogFor.kind === 'detour' ? detourDialog() : dialogFor.kind === 'plan' ? planDialog(dialogFor.who) : dialogFor.kind === 'wrestler' ? wrestlerFile(dialogFor.id, draftFile) : dialogFor.kind === 'show' ? showFile(dialogFor.week) : dialogFor.kind === 'pay' ? payFile(dialogFor.id, dialogFor.week) : world ? worldCard(world) : dialogFor.kind === 'week' ? weekFile(dialogFor.week) : dialogFor.kind === 'bout' ? boutFile(dialogFor.week, dialogFor.id, dialogFor.day) : null) as HTMLDialogElement;
+      dialogFor.kind === 'order' ? saturdayOrder() : dialogFor.kind === 'save' ? saveAsDialog() : dialogFor.kind === 'detour' ? detourDialog() : dialogFor.kind === 'plan' ? planDialog(dialogFor.who) : dialogFor.kind === 'wrestler' ? wrestlerFile(dialogFor.id, draftFile) : dialogFor.kind === 'show' ? showFile(dialogFor.week) : dialogFor.kind === 'pay' ? payFile(dialogFor.id, dialogFor.week) : world ? worldCard(world) : dialogFor.kind === 'week' ? weekFile(dialogFor.week) : dialogFor.kind === 'bout' ? boutFile(dialogFor.week, dialogFor.id, dialogFor.day, dialogFor.why) : null) as HTMLDialogElement;
     // Consume Escape here, before the underlying screen's shortcuts. A help card above the file gets first refusal.
     if (file || show || world || pay) dlg.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || helpOpen()) return;
@@ -6487,7 +6487,6 @@ function homeProps(): HomeProps {
   const feud = m.tiles.find((t): t is Extract<Tile, { kind: 'feud' }> => t.kind === 'feud');
   const star = m.tiles.find((t): t is Extract<Tile, { kind: 'star' }> => t.kind === 'star');
   const photo = last && !guideReview ? courierPhoto(last) : null;
-  photo?.removeAttribute('id');
   const finished = ['locked', 'mine', 'booker'].includes(m.big.state) ? finishedCard(d, m.big) : null;
   const nodes: HomeNodes = {
     finished,
@@ -7746,24 +7745,13 @@ function courierPicture(a: string, b: string, label: string, cls: string): HTMLE
   const pair = [a, b].map(id => ({ id, ...portraitOpts(id) }));
   return sceneSvg(() => courierPhotoSvg(pair, label), cls);
 }
-/** The Courier's photograph of the big night's featured bout, with a dated caption. */
+/** The paper's cover picture on Home's Courier tile, after a big show: the same match in the same finish, cage and all (I491). */
 function courierPhoto(r: WeekReport): HTMLElement | null {
-  const show = r.nights.find((n) => n.kind !== 'loop');
-  // A new champion or an injury in the headline gets the picture too (I490).
-  const news = show ? newsBout(r) : null, big = news?.n ?? show;
-  const f = news ? { m: news.m, stole: false } : big ? featuredBout(big) : null;
-  if (!big || !f) return null;
-  const ids = f.m.ids ?? [idByName(f.m.a), idByName(f.m.b)];
-  if (!ids[0] || !ids[1]) return null;
-  const day = dayName(nightDate(r.week, big.day as Weekday));
-  const caption = news && news.m.slot !== 'main' ? `${f.m.a} and ${f.m.b}${news.change ? ', the title match,' : ''} on the undercard. ${day} in ${big.town}, ${dateLong(nightDate(r.week, big.day as Weekday))}.`
-    : f.stole
-    ? `${f.m.a} and ${f.m.b} stole the show on the undercard${f.m.critic !== null ? `, ${starText(f.m.critic)} by our critic` : ''}. ${day} in ${big.town}, ${dateLong(nightDate(r.week, big.day as Weekday))}.`
-    : `${f.m.a} and ${f.m.b}${big.kind === 'tentpole' ? `, ${classicShort()}'s main event` : ', the main event'}. ${day} in ${big.town}, ${dateLong(nightDate(r.week, big.day as Weekday))}.`;
-  return h('figure', { class: `fp-photo${f.stole ? ' stole' : ''}${firstReveal(`photo:${r.week}`) ? ' settle' : ''}`, id: 'fp-photo' },
-    courierPicture(ids[0], ids[1], `Photograph: ${f.m.a} and ${f.m.b}`, 'fp-photo-pic'),
-    h('figcaption', {}, caption));
+  const cover = r.nights.some((n) => n.kind !== 'loop') ? coverShot(r, { town: game!.editions?.[r.week]?.town, featuredBout, idByName }) : null;
+  return cover && h('figure', { class: `fp-photo${firstReveal(`photo:${r.week}`) ? ' settle' : ''}` }, courierStill(cover.a, cover.b, cover.top, cover.shot, cover.night));
 }
+const courierStill = (a: string, b: string, top: string, shot: RingShot, night: StillNight): HTMLElement => ringStill([paintedFighter(a), paintedFighter(b)], top, shot,
+  id => face(id, 144), () => ({ finishes: finishIndex(), flashes: flashIndex() }), night);
 
 /** The takeover (D128 H1): who the promotion is, before the first week. */
 function introPanel(): HTMLElement {
@@ -13291,6 +13279,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         // On the call the other matches are already his; in the builder they wait for the player.
         card: b.call ? { booked: 0, room, open: base.matches.length - 1, whose: `${bookerShort(bookerName())} has booked` } : { booked: otherMin, room, open },
         read: bookerWords, ...forecastParts(activeForecast()),
+        lastMinutes: ((r, pair) => (r && pair && r.week === game!.world.week ? lastMinutes(r, pair, which) : null))(game!.reports.at(-1), b.slots[b.active]?.wrestlers),
         boutCoach, tvConsider, warnings: headlinerWarn(),
         note: pickNote && pickNote.which === which && pickNote.slot === b.active ? pickNote.text : null,
         call: { advice, planned: !!planned, ideas },
@@ -15472,7 +15461,6 @@ function boutWeeks(r: WeekReport): BoutWeek[] {
 }
 /** The loop's days in week `wk`: Saturday's show in the home town takes Monday's place on a big-show week (Codex, I141). */
 const loopDays = (wk: number) => (calendarWeek(wk).isBigShowWeek ? 'Tuesday to Friday' : 'Monday to Friday');
-const DAY_NAMES: Record<string, string> = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday' };
 const daysText = (days: readonly string[], all: number) => (days.length === all && all > 1 ? 'every night' : days.map((d) => DAY_NAMES[d] ?? d).join(' and '));
 /** The booker's range as the booking page printed it, narrower on Easy (I500; it was widened here, so it never matched what was booked on). */
 const shownStars = (f: { low: number; mid: number; high: number }) => printedRange(f, level() === 'easy' ? EASY_NARROW : 1);
@@ -15597,7 +15585,7 @@ function weekReview(r: WeekReport, recapNow: Recap | null = null, opts: { headli
   if (soldLine?.repeat && soldLine.text) takeaways.push({ text: soldLine.text, links: priceLink });
   if (opts.adviceOnly) return h('div', { class: 'note' }, takeaways.slice(0, 3).map(t => h('p', {}, t.text)));
   const verdictCell = (v2: string | null) => (v2 === null ? h('span', { class: 'note' }, '—') : h('span', { class: v2 === 'below' ? 'bad' : 'good' }, v2 === 'as expected' ? '✓ as forecast' : v2 === 'above' ? '▲ above' : 'Below forecast'));
-  const cause = blind() ? null : firstCause(r, g.reports);
+  const cause = blind() ? null : firstCause(r, g.reports, C);
   const extras = takeaways.slice(opts.headline === false ? 1 : 0, 3);
   return h('section', { class: 'summary review week-head', id: 'week-review', 'aria-labelledby': 'review-title' },
     callLeadView(r, 'review-call', opts.headline === false ? 'next' : 'all'),
@@ -15785,20 +15773,24 @@ function callLines(r: WeekReport, paper = false): HTMLElement | null {
 }
 /** The first night a bout was on, in the week's report. */
 const nightOfBout = (r: WeekReport, id: string) => r.nights.find((n) => n.matches.some((m) => m.id === id));
-/** A link that opens a bout's record (D181), handing focus back to itself when the record closes. */
-function boutLink(week: number, id: string, linkId: string, label = 'Open bout', day?: string): HTMLElement {
-  return h('button', { class: 'link open-bout', id: linkId, onclick: () => { dialogFor = { kind: 'bout', week, id, ...(day ? { day } : {}), back: linkId }; dialogFocus = 'dialog-title'; render(); } }, label);
+/**
+ * A link that opens a bout's record (D181), handing focus back to itself when the record closes. With `why`, a reason
+ * from the paper ('' on Champion), the record marks the night it means and says it again there (I491).
+ */
+function boutLink(week: number, id: string, linkId: string, label = 'Open bout', day?: string, why?: string): HTMLElement {
+  return h('button', { class: 'link open-bout', id: linkId, onclick: () => { dialogFor = { kind: 'bout', week, id, ...(day ? { day } : {}), ...(why !== undefined ? { why } : {}), back: linkId }; dialogFocus = 'dialog-title'; render(); } }, label);
 }
 /**
  * A bout's record (D181): the pairing, the owner's call at the top, then every night it ran, grouped, with the town,
  * the house and the stars. Opened from the results' Open bout, and from a feud's last result; it closes back to the link.
  */
-function boutFile(week: number, id: string, day?: string): HTMLElement {
+function boutFile(week: number, id: string, day?: string, why?: string): HTMLElement {
   const r = game!.reports.find((x) => x.week === week);
   const all = r ? r.nights.flatMap((n) => n.matches.filter((m) => m.id === id).map((m) => ({ n, m }))) : [];
   // A substitute can work under the same card ID. A named matchup opens just that pair's nights.
   const selected = day ? all.find(x => x.n.day === day)?.m : null;
   const runs = selected ? all.filter(x => samePair(selected, x.m)) : all;
+  const marked = why === undefined ? undefined : runs.find(x => x.n.day === day);
   if (!r || !runs.length) return h('p', { id: 'dialog-title', tabindex: -1 }, 'That bout isn\'t in your books.');
   const first = runs[0]!.m;
   const final = !!game!.verdict && r === game!.reports.at(-1) && !r.folded;
@@ -15826,9 +15818,10 @@ function boutFile(week: number, id: string, day?: string): HTMLElement {
       : h('p', { class: 'bout-summary', id: 'bout-summary' }, h('b', {}, 'Result: '), summary,
         crit.length ? ` Critic ${starText(q4(crit.reduce((s, v) => s + v, 0) / crit.length))}${crit.length > 1 ? ' on average' : ''}.` : ''),
     estimateLine(r, first),
+    marked ? h('p', { class: 'bout-marked', id: 'bout-marked' }, markedNight(marked.n, marked.m, why!)) : null,
     h('div', { class: 'scroll' }, h('table', { class: 'bout-nights', id: 'bout-nights' },
       h('tr', {}, h('th', {}, 'Night'), h('th', { class: 'r' }, 'Paid'), h('th', {}, 'Result'), h('th', {}, 'Finish'), h('th', { class: 'r' }, 'Min'), final ? h('th', { class: 'r' }, 'Official') : null, h('th', { class: 'r' }, 'Critic')),
-      runs.map(({ n, m }) => h('tr', {},
+      runs.map(({ n, m }) => h('tr', marked?.n === n && runs.length > 1 ? { class: 'marked', 'aria-current': 'true' } : {},
         h('td', {}, `${nightLabel(week, n.day as Weekday)} · ${n.town}`),
         h('td', { class: 'r num', 'data-label': 'Paid' }, `${n.attendance.toLocaleString('en-US')} / ${n.capacity.toLocaleString('en-US')}`),
         h('td', {}, m.winner ? `${m.winner} over ${m.winner === m.a ? m.b : m.a}` : `${m.a} vs ${m.b}`, m.broken ? [' ', h('span', { class: 'badge bad' }, 'Broken finish')] : null),
@@ -15928,8 +15921,13 @@ function paperAction(r: WeekReport, p: PaperPick, id: string, past: boolean): HT
     const who = pair[0];
     return button('See ' + nameOf(who), () => paperFile(who, id));
   }
-  if (p.match?.id) return boutLink(r.week, p.match.id, id, 'Open bout', p.night.day);
-  return town ? button('See the hall', () => openWorldCard({ kind: 'venue', townId: town.id, back: id })) : null;
+  // A hall's reason opens the match behind it, and any reason marks its night (I491).
+  const bout = p.match ?? p.behind;
+  if (bout?.id) return boutLink(r.week, bout.id, id, 'Open bout', p.night.day, p.reason);
+  if (!town) return null;
+  const hall = button('See the hall', () => openWorldCard({ kind: 'venue', townId: town.id, back: id }));
+  const wait = p.action === 'price' && !past && game && screen !== 'end' ? priceWait(stepKindOf(step), !!dueReview()) : null;
+  return wait ? h('div', { class: 'ink-wait' }, hall, h('p', { class: 'note' }, wait)) : hall;
 }
 
 function frontPage(r: WeekReport, past = false): HTMLElement {
@@ -15938,6 +15936,7 @@ function frontPage(r: WeekReport, past = false): HTMLElement {
   const papers = mailOf(r).filter(it => it.channel === 'sports_page');
   const kinds = splitDecisions(r.decisions), weekBouts = boutWeeks(r);
   return illustratedPaper(r, {
+    constants: C,
     level: level(), history: game!.reports, name: nameOf, face: id => face(id, 160), file: paperFile,
     again: past ? null : watchAgain(r), headline: frontHeadline(r), story: weekHeadline(r), town: game!.editions?.[r.week]?.town, featuredBout, idByName, classicShort,
     narrow: level() === 'easy' ? EASY_NARROW : 1,
@@ -15945,8 +15944,7 @@ function frontPage(r: WeekReport, past = false): HTMLElement {
       const b = weekBouts.find(x => x.id === (m.id ?? '') && x.a === m.a && x.b === m.b && x.card === n.kind);
       return b ? boutReason(b, blind() ? undefined : r.forecast?.bouts?.[b.id]) : null;
     },
-    still: (a, b, top, shot, night) => ringStill([paintedFighter(a), paintedFighter(b)], top, shot,
-      id => face(id, 144), () => ({ finishes: finishIndex(), flashes: flashIndex() }), night),
+    still: courierStill,
     mast: h('div', { class: 'fp-mast' }, h('span', { class: 'fp-paper' }, paperName(home)), h('span', { class: 'fp-date' }, `${dayName(morningAfter(r.week))}, ${dateFull(morningAfter(r.week))} · ${big ? (big.kind === 'tentpole' ? 'the Classic edition' : 'the big-show edition') : 'weekend edition'}`)),
     money: kinds.money.map(x => h('p', { class: 'note fp-money-line' },
       x.text.startsWith('Cash ') ? (x.text.includes('December budget') ? 'December budget paid. ' : '') : x.text + ' ',

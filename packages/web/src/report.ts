@@ -3,7 +3,7 @@
  * the world as it stands after the week (so a wrestler signed this week has his name). Pure: no DOM, tested directly.
  */
 import type { Constants } from '@payoff/constants';
-import { weeklyReactions, type Cents, type EpisodeOffer, type HouseCause, type HouseEffects, type RatingCause, type RatingEffects, type NightCause, type NightResult, type Reaction, HOME_TOWN, HOME_PROMOTION, beatKind, JUDGED_EPISODES, pronounsOf, PACED_STAMINA, PREMISE_KINDS, calendarWeek, firstFallOf, pacedMatch, townFinishCost, type NightSummary, type WeekSummary, type FallScore, type FinishType, type StipulationKind, visitorDates, deliveredByStartOf, divisionOf, pairKey, type InboxItem, type PremiseKind, type PromoEffect, type PremiseVerdict, type ProgramPremise, type SimEvent, type TickResult, type Weekday, type World, returnReason } from '@payoff/engine';
+import { weeklyReactions, type Cents, type EpisodeOffer, type HouseCause, type HouseEffects, type HouseSource, type RatingCause, type RatingEffects, type NightCause, type NightResult, type Reaction, HOME_TOWN, HOME_PROMOTION, beatKind, JUDGED_EPISODES, pronounsOf, PACED_STAMINA, PREMISE_KINDS, calendarWeek, firstFallOf, pacedMatch, townFinishCost, type NightSummary, type WeekSummary, type FallScore, type FinishType, type StipulationKind, visitorDates, deliveredByStartOf, divisionOf, pairKey, type InboxItem, type PremiseKind, type PromoEffect, type PremiseVerdict, type ProgramPremise, type SimEvent, type TickResult, type Weekday, type World, returnReason } from '@payoff/engine';
 import { rematchLine } from './booker-lines';
 import { returnHeadline } from './courier';
 import { RENDERED_CLAIMS, legacyPaper, letterFrom, paperName, paperText, renderItem, type Directory, type Paper } from '@payoff/media';
@@ -270,6 +270,8 @@ export type CauseRest = [(HouseCause | RatingCause)[], (HouseCause | RatingCause
 export interface WeekCauses {
   /** Leads one and two weeks ago. Preserve the reading when the earlier forecasts leave the archive window. */
   rest?: CauseRest;
+  /** I491, absent in older reports. For each night, the matches behind each of its hall's reasons, by their place in the night's list. */
+  readonly by?: readonly HouseSource[];
   /** One row per played night, house first, then one array per bout in card order. */
   readonly nights: readonly [HouseEffects, ...number[][]][];
   /** Public whole points, before the office opens and after the last adjustment (including decay). */
@@ -284,7 +286,7 @@ function weekCauses(before: World, r: TickResult): WeekCauses {
     const a = Math.round(prior), b = Math.round(w.starPower);
     if (a !== b) power[id] = [a, b];
   }
-  return { nights: r.causes.map(({ house, ratings }) => [house, ...ratings.map(packRating)]), power };
+  return { nights: r.causes.map(({ house, ratings }) => [house, ...ratings.map(packRating)]), by: r.causes.map((n) => n.by ?? {}), power };
 }
 
 /** What the office and the booker forecast for a week: crowds by town name, and stars by match ID (I125). */

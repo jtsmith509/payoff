@@ -26408,7 +26408,7 @@ async function webkitOffice(browser) {
     check(await base.evaluate(el => el.isConnected) && await page.locator('#ap-c .ai-cheer').evaluate(el => getComputedStyle(el).opacity === '1') && !errors.length, 'Cheers join the same house without replacing the base');
     await ctx.close();
   }
-  // 730. The ring waits on its own ground in the Courier, the clipping and the next Home.
+  // 730. The ring waits on its own ground in the clipping, and the next Home shows the paper's own picture (I491).
   {
     const { ctx, page, errors } = await fresh(browser);
     await roadSaturday(page);
@@ -26417,18 +26417,19 @@ async function webkitOffice(browser) {
     await page.waitForSelector('#results-bill', { timeout: 60000 });
     await page.raw.waitForSelector('#fp-photo .ring-still img');
     await page.raw.click('#results-bill');
-    await waitingPicture(page, '.sf-clip-pic .courier-photo');
-    await page.keyboard.press('Escape');
-    await page.raw.click('#results-continue');
-    // Measure after the paper has settled. Its tilt changes the bounding box as it lands.
-    await page.locator('.tile-courier .fp-photo').evaluate(el => Promise.allSettled(el.getAnimations().map(a => a.finished)));
-    const arrives = await waitingPicture(page, '.tile-courier .courier-photo');
+    const arrives = await waitingPicture(page, '.sf-clip-pic .courier-photo');
     ring.release();
     await arrives('image[href*="courier-ring."]');
+    await page.keyboard.press('Escape');
+    const still = (sel) => page.evaluate((q) => { const { top, shot } = document.querySelector(q).dataset; return `${top} ${shot}`; }, sel);
+    const paper = await still('#fp-photo .ring-still');
+    await page.raw.click('#results-continue');
+    await page.raw.waitForSelector('.tile-courier .ring-still img');
+    const home = await still('.tile-courier .ring-still');
     await page.raw.click('#see-results');
     await page.raw.waitForSelector('#fp-photo .ring-still img');
-    check(ring.files.length === 1 && !errors.length,
-      'Reopening the paper keeps the finish and the clipping reuses its ring');
+    check(ring.files.length === 1 && home === paper && await still('#fp-photo .ring-still') === paper && !errors.length,
+      `Home and the reopened paper keep the finish, and the clipping has its ring (${paper}, ${home}, ${ring.files.length} file)`);
     await ctx.close();
   }
   // 731. A cold Show File uses the same loaded heads in the poster, program, clipping and collectible.
@@ -35836,6 +35837,179 @@ async function webkitOffice(browser) {
     } finally { letGo(); globalThis.__finishBlock = undefined; }
     await ctx.close();
   }
+  // 1610. Each reason on the paper opens the night it means, marked, with its stars and minutes (I491).
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 7, level: 'standard' });
+    await page.click('#delegate-run');
+    await page.raw.waitForSelector('#front-page', { timeout: 60000 });
+    const g = await saved(page), r = g.reports.at(-1), causes = r.forecast.causes;
+    // One road match that ran several nights with one pair, and a night of its own for each reason.
+    const loop = r.nights.map((n, i) => ({ n, i })).filter((x) => x.n.kind === 'loop');
+    const pair = (m) => [...m.ids].sort().join('|');
+    const main = loop[0].n.matches.at(-1), nights = loop.filter((x) => x.n.matches.some((m) => pair(m) === pair(main)));
+    const late = nights.at(-1), at = late.n.matches.findIndex((m) => pair(m) === pair(main)), row = late.n.matches[at];
+    // Short matches before it, so the show has room for all thirty minutes.
+    late.n.matches.forEach((m) => { if (m !== row) m.minutes = 8; });
+    Object.assign(row, { minutes: 27, booked: 30, critic: 2 });
+    delete row.night;
+    const other = loop.find((x) => x.n !== late.n), k = other.n.matches.length - 2;
+    causes.nights = r.nights.map((n) => [{}, ...n.matches.map(() => [])]);
+    causes.rest = [[], []];
+    causes.nights[late.i][at + 1] = [-4178];
+    const fewer = -Math.max(30, Math.ceil(other.n.attendance / 5));
+    causes.nights[other.i][0] = { sides: fewer };
+    if (causes.by) causes.by = r.nights.map((_, i) => (i === other.i ? { sides: [k, 0] } : {}));
+    // A contract up this week comes before the cards, so the length can't be set yet and its button opens the record too.
+    const who = Object.values(g.world.wrestlers).find((w) => w.deal && row.ids.includes(w.id));
+    who.deal.endsWeek = g.world.week;
+    await page.evaluate((d) => localStorage.setItem('payoff-road-to-december', JSON.stringify(d)), g);
+    await page.reload();
+    await continueRun(page);
+    await page.raw.waitForSelector('#front-page');
+    const said = await page.$$eval('.ink-down .ink-pick', (xs) => xs.map((x) => ({ reason: x.querySelector('.ink-reason').textContent, id: x.querySelector('button').id, button: x.querySelector('button').textContent })));
+    const time = said.find((x) => /length/.test(x.reason)), hall = said.find((x) => /roles/.test(x.reason));
+    const days = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday' };
+    const looks = {};
+    for (const [name, x] of [['time', time], ['hall', hall]]) {
+      await page.raw.click('#' + x.id);
+      await page.raw.waitForSelector('#file-dialog[open] #bout-file', { timeout: 5000 }).catch(() => {});
+      looks[name] = await page.evaluate(() => ({ title: document.querySelector('#bout-file #dialog-title')?.textContent, line: document.querySelector('#bout-marked')?.textContent,
+        row: [...document.querySelectorAll('#bout-nights tr.marked')].map((t) => t.textContent), current: document.querySelectorAll('#bout-nights [aria-current="true"]').length, rows: document.querySelectorAll('#bout-nights tr:not(.bg-total) td:first-child').length }));
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(200);
+    }
+    const behind = other.n.matches[k];
+    const ok = time.reason === 'The length, booked for 30 minutes, cost 1.78★.'
+      && looks.time.title === `${row.a} vs ${row.b}` && looks.time.line === `${days[late.n.day]}, ${late.n.town}: 2★ in 27 minutes. ${time.reason}` && looks.time.row.length === 1 && looks.time.row[0].includes(late.n.town)
+      && hall.reason === `The wrestlers’ roles meant ${Math.abs(fewer).toLocaleString('en-US')} fewer paid, ${behind.a} vs ${behind.b} most of all.`
+      && [behind.a, behind.b].every((x) => looks.hall.title.includes(x)) && looks.hall.line.startsWith(`${days[other.n.day]}, ${other.n.town}: `) && looks.hall.line.endsWith(hall.reason);
+    check(ok && !errors.length, '1610. A reason opens the night it means ' + JSON.stringify({ said, looks, errors }));
+    await ctx.close();
+  }
+  // 1611. A price gives both prices and the money; while the contract on the desk comes first, the paper says when it can be changed (I491).
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 7, level: 'standard' });
+    await page.click('#delegate-run');
+    await page.raw.waitForSelector('#front-page', { timeout: 60000 });
+    const g = await saved(page), r = g.reports.at(-1), n = r.nights[0];
+    Object.assign(n, { attendance: 367, gate: 36700 });
+    r.forecast.causes.nights = r.nights.map((x) => [{}, ...x.matches.map(() => [])]);
+    if (r.forecast.causes.by) r.forecast.causes.by = r.nights.map(() => ({}));
+    r.forecast.causes.nights[0][0] = { price: 46, gate: -3425 };
+    const read = async (d) => {
+      await page.evaluate((x) => localStorage.setItem('payoff-road-to-december', JSON.stringify(x)), d);
+      await page.reload();
+      await continueRun(page);
+      await page.raw.waitForSelector('#front-page');
+      return page.evaluate(() => { const x = document.querySelector('.ink-up .ink-pick'); return { reason: x.querySelector('.ink-reason').textContent, button: x.querySelector('button').textContent, wait: x.querySelector('.ink-wait p')?.textContent ?? null }; });
+    };
+    const free = await read(g);
+    // The same paper with a contract up this week: it's answered before the prices.
+    const held = globalThis.structuredClone(g), who = Object.values(held.world.wrestlers).find((w) => w.deal && r.nights.some((x) => x.matches.some((m) => m.ids?.includes(w.id))));
+    who.deal.endsWeek = held.world.week;
+    const busy = await read(held);
+    const line = 'At $1.00 instead of $1.25, this show sold 46 extra tickets and took $34.25 less.';
+    check(free.reason === line && free.button === 'Ticket price' && free.wait === null && busy.reason === line && busy.button === 'See the hall'
+      && busy.wait === 'You can change the price once the contract on your desk is settled.' && !errors.length, '1611. A price against the one before it ' + JSON.stringify({ free, busy, errors }));
+    await ctx.close();
+  }
+
+  // 1612. Set minutes shows what the pair ran last week and leaves the box empty (I491).
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 7, level: 'standard' });
+    await page.click('#delegate-run');
+    await page.raw.waitForSelector('#front-page', { timeout: 60000 });
+    await page.raw.click('#results-continue');
+    await page.click('#confirm-owner').catch(() => {});
+    await page.raw.waitForSelector('#call-lock, #run-booker', { timeout: 20000 });
+    const g = await saved(page), r = g.reports.at(-1);
+    const loop = r.nights.map((n, i) => ({ n, i })).filter((x) => x.n.kind === 'loop'), main = loop[0].n.matches.at(-1);
+    const met = loop.flatMap((x) => x.n.matches.filter((m) => main.ids.every((id) => m.ids.includes(id))).map((m) => ({ day: x.n.day, m, i: x.i, k: x.n.matches.indexOf(m) })));
+    met.forEach((x, j) => Object.assign(x.m, { booked: 30, minutes: 26 + j % 3, critic: j === 1 ? 4.25 : 2 }));
+    if (r.forecast.causes.by) r.forecast.causes.by = r.nights.map(() => ({}));
+    r.forecast.causes.nights = r.nights.map((x) => [{}, ...x.matches.map(() => [])]);
+    r.forecast.causes.nights[met[0].i][met[0].k + 1] = [-4095];
+    await page.evaluate((d) => { localStorage.setItem('payoff-road-to-december', JSON.stringify(d)); }, g);
+    await page.reload();
+    await continueRun(page);
+    if (!await page.raw.$('#front-page')) await page.raw.click('#see-results');
+    await page.raw.waitForSelector('#ink-down-0');
+    const label = await page.textContent('#ink-down-0');
+    await page.raw.click('#ink-down-0');
+    await page.raw.waitForSelector('#bout-minutes', { timeout: 8000 }).catch(() => {});
+    const seen = await page.evaluate(() => ({ last: document.querySelector('#length-last')?.textContent, box: document.querySelector('#bout-minutes')?.value, best: document.querySelector('#length-best')?.textContent, focus: document.activeElement?.id }));
+    const lo = Math.min(...met.map((x) => x.m.minutes)), hi = Math.max(...met.map((x) => x.m.minutes));
+    const day = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday' }[met[1]?.day];
+    check(met.length > 1 && label === 'Set minutes' && seen.last === `Last week they were booked for 30 minutes and ran ${lo} to ${hi}. Best night: ${day}, 27 minutes, 4.25★.`
+      && seen.box === '' && /^Best at \d+$/.test(seen.best) && seen.focus === 'bout-minutes' && !errors.length, '1612. Last week beside the minutes box ' + JSON.stringify({ label, seen, met: met.length, errors }));
+    await ctx.close();
+  }
+  // 1613. Champion's halls give the seats and the night's result, and a loss is never green (I491).
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 7, level: 'hard' });
+    await page.click('#delegate-run');
+    await page.raw.waitForSelector('#front-page', { timeout: 60000 });
+    const g = await saved(page), r = g.reports.at(-1), [n, m] = r.nights;
+    Object.assign(n, { attendance: 95, gate: 9500 });
+    Object.assign(n.money, { net: -27900 });
+    Object.assign(m.money, { net: 124000 });
+    r.forecast.causes.nights = r.nights.map((x) => [{}, ...x.matches.map(() => [])]);
+    r.forecast.causes.nights[0][0] = { heat: 19 };
+    r.forecast.causes.nights[1][0] = { sides: Math.ceil(m.attendance / 10) };
+    if (r.forecast.causes.by) r.forecast.causes.by = r.nights.map((_, i) => (i === 0 ? { heat: [0] } : {}));
+    await page.evaluate((d) => localStorage.setItem('payoff-road-to-december', JSON.stringify(d)), g);
+    await page.reload();
+    await continueRun(page);
+    await page.raw.waitForSelector('#front-page');
+    const seen = await page.evaluate(() => {
+      const probe = document.createElement('i'); probe.style.color = 'var(--ok)'; document.querySelector('.ink-up').append(probe);
+      const green = window.getComputedStyle(probe).color; probe.remove();
+      return [...document.querySelectorAll('.ink-up .ink-pick')].map((x) => ({ fact: x.querySelector('strong').textContent, green: window.getComputedStyle(x.querySelector('strong')).color === green, reason: !!x.querySelector('.ink-reason'), button: x.querySelector('button').textContent }));
+    });
+    const lost = seen.find((x) => x.fact.startsWith(n.town)), made = seen.find((x) => x.fact.startsWith(m.town));
+    check(lost?.fact === `${n.town} drew 95 of ${n.capacity.toLocaleString('en-US')} and lost $279` && !lost.green && made?.fact === `${m.town} drew ${m.attendance.toLocaleString('en-US')} of ${m.capacity.toLocaleString('en-US')} and made $1,240` && made.green
+      && seen.every((x) => !x.reason && x.button === 'See the hall') && !errors.length, '1613. Champion’s halls ' + JSON.stringify({ seen, errors }));
+    await ctx.close();
+  }
+
+  // 1614. A cage match keeps its cage on the paper's cover, and Home's Courier tile shows the same picture (I491).
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 3 });
+    await playAheadTo(page, 'Week 2', '#recap');
+    const g = await saved(page), r = g.reports.at(-1), n = r.nights.at(-1), m = n.matches.at(-1);
+    n.kind = 'big';
+    n.matches.forEach((x) => { x.critic = 1; });
+    Object.assign(m, { critic: 4, finish: 'clean', winner: m.a, winnerId: m.ids[0], broken: false });
+    delete r.titleChanges; delete r.injured;
+    const files = [];
+    page.on('request', (q) => { if (/\/finishes\/cage\./.test(q.url())) files.push(q.url()); });
+    // The drawn picture at a few pixels across, so two of them can be compared.
+    const look = (sel) => page.evaluate((q) => { const i = document.querySelector(q), c = document.createElement('canvas'); c.width = 60; c.height = 36; c.getContext('2d').drawImage(i, 0, 0, 60, 36); return c.toDataURL(); }, sel);
+    const both = async (stip) => {
+      if (stip) m.stip = stip; else delete m.stip;
+      await page.evaluate((d) => localStorage.setItem('payoff-road-to-december', JSON.stringify(d)), g);
+      await page.reload();
+      await continueRun(page);
+      const home = '.tile-courier .ring-still img[data-art]', paper = '#fp-photo .ring-still img[data-art]';
+      if (await page.raw.$('#front-page')) await page.raw.click('#results-continue');
+      await page.raw.waitForSelector('.tile-courier');
+      const tile = await page.raw.waitForSelector(home, { timeout: 15000 }).then(() => look(home), () => 'no drawing');
+      const pair = await page.evaluate(() => { const s = document.querySelector('.tile-courier .ring-still'), b = s?.getBoundingClientRect(); return s && { top: s.dataset.top, shot: s.dataset.shot, wide: Math.round(b.width), high: Math.round(b.height) }; });
+      await page.raw.click('#see-results');
+      await page.raw.waitForSelector(paper, { timeout: 15000 });
+      return { tile, cover: await look(paper), pair, files: files.length };
+    };
+    const plain = await both(null), cage = await both('cage');
+    check(plain.files === 0 && cage.files > 0 && plain.tile === plain.cover && cage.tile === cage.cover && cage.tile !== plain.tile && cage.pair.top === m.ids[0] && cage.pair.shot === 'clean' && cage.pair.wide > 300 && !errors.length,
+      '1614. The cage on the cover and on Home ' + JSON.stringify({ plain: { ...plain, tile: plain.tile.length, cover: plain.cover.length }, cage: { ...cage, tile: cage.tile.length, cover: cage.cover.length }, same: [plain.tile === plain.cover, cage.tile === cage.cover], errors }));
+    await ctx.close();
+  }
+
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

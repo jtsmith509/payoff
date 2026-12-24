@@ -39,7 +39,7 @@ import { calendarOf, weekNights, type CalendarWeek, type NightPlan } from './cal
 import { cardMinutes, cardShapeProblems, checkCard, divisionProblems, legalPairCount, positionLabel, showMinutes, positionWeight, refusalStakes, significantMatches, substitutionTiers, type PositionLabel, type SubCandidate } from './card';
 import type { EventType, LedgerAccount, LedgerEntry, SimEvent } from './events';
 import type { RatingEffects, MatchRead } from '../match/resolve';
-import type { HouseEffects, HouseRead } from '../econ/attendance-model';
+import type { HouseEffects, HouseRead, HouseSource } from '../econ/attendance-model';
 import type { AttendanceResult, FrozenWeek, SimHooks } from './hooks';
 import { DecisionRejected } from './errors';
 import { scoreboard } from '../score/method-b';
@@ -170,6 +170,8 @@ const homesByWorld = new WeakMap<World, ReturnType<typeof homeLookup>>();
 
 export interface NightEffects {
   readonly house: HouseEffects;
+  /** The matches behind each of them (I491), by their place on the card. */
+  readonly by?: HouseSource;
   /** Same order as the night's results, including unrated bouts. */
   readonly ratings: readonly RatingEffects[];
 }
@@ -1413,7 +1415,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     const read: HouseRead = { compare: previous, constants: c, night, town: frozenTown, card, labels, shares, extraShows, frozen, rng: rng.draw,
       ...(crowdLift !== undefined ? { crowdLift } : {}), ...(airLift !== undefined ? { airLift } : {}) };
     const marketAt = (ticket: Cents) => marketHouse(town.capacity, card, id => tv0?.recognition[id]?.[town.id] ?? 0, world.admission ? { price: ticket, c } : undefined);
-    const drawn: number | (AttendanceResult & { effects?: HouseEffects }) = inMarket ? marketAt(price) : hooks.attendance(read);
+    const drawn: number | (AttendanceResult & { effects?: HouseEffects; by?: HouseSource }) = inMarket ? marketAt(price) : hooks.attendance(read);
     const house: HouseEffects = typeof drawn === 'number' ? {} : drawn.effects ?? {};
     if (inMarket && previous !== null && price !== previous && typeof drawn === 'number') {
       const other = marketAt(previous);
@@ -1422,7 +1424,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
         house.gate = drawn * price - other * previous;
       }
     }
-    causes.push({ house, ratings });
+    causes.push({ house, ratings, ...(typeof drawn !== 'number' && drawn.by ? { by: drawn.by } : {}) });
     const attendance = typeof drawn === 'number' ? drawn : drawn.attendance;
     const appeal = typeof drawn === 'number' ? null : drawn.appeal ?? null;
     const demandM = typeof drawn === 'number' ? null : drawn.demand ?? null;

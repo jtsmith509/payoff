@@ -266,8 +266,8 @@ button.tile-letter:hover { background: #ece4cf; }
 .tile-cols rect.now { fill: var(--p-ink); }
 .tile-courier-body { display: grid; gap: 6px; }
 .tile-courier-body .fp-photo { margin: 0 -16px; }
-.tile-courier-body .fp-photo svg { display: block; width: 100%; height: 92px; object-fit: cover; filter: sepia(.6) contrast(1.1); border-bottom: 2px solid var(--p-ink); }
-.tile-courier-body .fp-photo figcaption { display: none; }
+.tile-courier-body .fp-photo .ring-still { aspect-ratio: auto; height: 132px; border-block: 2px solid var(--p-ink); }
+.tile-courier-body .fp-photo .ring-still > img { object-position: 50% 30%; }
 .tile-courier .last-week-line { margin: 0; padding: 0; border: 0; background: none; }
 .tile-courier #lw-headline { font-family: 'Old Standard TT', Georgia, serif; font-size: 19px; }
 @media (max-width: 1000px) { .home-side, .home-tiles { display: contents; } .home-tiles > .tile { min-height: 190px; } }

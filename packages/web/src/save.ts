@@ -218,13 +218,20 @@ export function savedEditions(raw: unknown, world: World): Editions {
 
 const houseKeys = new Set(['heat', 'sides', 'settled', 'returns', 'special', 'closer', 'price', 'gate']);
 function validCauses(value: unknown, nights: readonly unknown[]): boolean {
-  if (!isObj(value) || Object.keys(value).length !== (value.rest === undefined ? 2 : 3) || !isObj(value.power) || !isArr(value.nights) || value.nights.length !== nights.length) return false;
+  if (!isObj(value) || Object.keys(value).length !== 2 + Number(value.rest !== undefined) + Number(value.by !== undefined) || !isObj(value.power) || !isArr(value.nights) || value.nights.length !== nights.length) return false;
   if (value.rest !== undefined) {
     const rest = value.rest;
     if (!isArr(rest) || rest.length !== 2 || !rest.every(row => isArr(row) && row.length <= 2)) return false;
     const keys = rest.flat();
     if (new Set(keys).size !== keys.length || keys.some(key => key === 'gate' || (!houseKeys.has(key) && !ratingKeys.includes(key)))) return false;
   }
+  // I491: for each night, the matches behind a reason its hall kept, by their place in the night's list.
+  const { by } = value, rows = value.nights;
+  if (by !== undefined && (!isArr(by) || by.length !== rows.length || !by.every((night, i) => {
+    const row = rows[i], house = isArr(row) ? row[0] : null;
+    return isObj(night) && isObj(house) && isArr(row) && Object.entries(night).every(([key, list]) => key !== 'gate' && key !== 'price' && key !== 'closer' && house[key] !== undefined
+      && isArr(list) && list.length > 0 && new Set(list).size === list.length && list.every((k) => typeof k === 'number' && Number.isInteger(k) && k >= 0 && k < row.length - 1));
+  }))) return false;
   for (const [id, pair] of Object.entries(value.power)) {
     if (!text(id) || !isArr(pair) || pair.length !== 2 || pair[0] === pair[1] || !pair.every(x => Number.isSafeInteger(x) && x >= 0)) return false;
   }

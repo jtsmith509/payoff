@@ -40,6 +40,8 @@ interface Slot {
   /** A pairing that's fresh or worn, for the strip; the booker's words for a forecast, all Champion shows. */
   fresh: string | null;
   read(forecast: BoutForecast): string;
+  /** What the pair ran last week, beside the minutes box (I491). */
+  lastMinutes: string | null;
   /** What the length on show means in words, under the line; the towns that will care, under the finishes. */
   lengthNotes: HTMLElement[];
   tastes: HTMLElement | null;
@@ -278,6 +280,7 @@ export function boutSteps(slot: Slot, minutesBox: HTMLInputElement): { steps: Ar
     limits ? h('div', { class: 'step-options', style: `--cols: ${limits.length}` }, limits) : lengthPicker(),
     h('div', { class: 'len-row' },
       h('label', { class: 'step-other' }, h('span', { class: 'note', id: 'bout-minutes-label' }, 'Minutes'), minutesBox), take,
+      slot.lastMinutes ? h('p', { class: 'len-last num', id: 'length-last' }, slot.lastMinutes) : null,
       h('p', { class: 'err error', id: 'bout-minutes-error', hidden: lockWhy?.key !== 'minutes' }, 'Whole minutes, 1 to 60.'),
       h('p', { class: `len-room num${booked !== undefined && over(booked) ? ' warn-line' : ''}`, id: 'length-room' }, roomLine({ ...card, minutes: booked }))),
     h('div', { class: 'len-notes', id: 'length-notes' },
