@@ -16,7 +16,7 @@ What comes next on the 1952 game: jobs already queued, fixes from playtests, and
 
 **Status:** partly built — Settings keeps presentation switches and supports keyboard tabs (I350, Version 217). The draft gained short-window fixes (I382, Version 249) and the Books and Office gained focus fixes (I396, Version 263). Settings also keeps text size and table spacing on this device (I437, Version 304). Colours follow the system.
 
-**Queued:** [Theme, Back and safe keys](queue/Q89-theme-back-and-keys.md) (Q89).
+**Built for Version 335** on `build/theme-back-335`, from [Q89's brief](queue/Q89-theme-back-and-keys.md); it ships after Version 358, with the owner's go-ahead.
 
 **Open:** Add a saved theme choice. Check Back, confirm and view shortcuts for consistent focus and accidental approval. Item 61 covers short windows.
 
@@ -106,7 +106,7 @@ A playtest of Wrestling on Channel 6 (0.45.0): put the answers beside the decisi
 
 **Status:** I419 ties the badge, introduction, reason and ideas to the same call or plan on every difficulty. A draw has no winner badge. Partly built — "Protect the card" shipped (I316, 2026-12-13): a stray second tap no longer runs the week, the guided main event keeps the booker's stipulation and length, and Continue returns to the unfinished bout. "The first three minutes" shipped (D214, I318, 2026-12-13): every ordinary week opens on the player's call of the main event, the Office as one line, and the Courier leads with the call. Management at 360 px shipped (D227, I344, 2026-12-15): the Roster, Underpaid, Free agents and Feuds as rows on a phone, the table kept as Compare, a Sort control, a ⋯ menu for a wrestler's actions and a feud's plan as a full-width sheet. Next: fit, the booker's one voice and the next test, each designed with the owner, one at a time, before the universe (71)
 
-**Queued:** [Theme, Back and safe keys](queue/Q89-theme-back-and-keys.md) (Q89).
+**Built for Version 335** on `build/theme-back-335`, from [Q89's brief](queue/Q89-theme-back-and-keys.md); it ships after Version 358, with the owner's go-ahead.
 
 The playtest (three campaigns at 360–430 px, Chromium and WebKit with touch) found the short session good but the player's own decision hard to find and its effect unsaid. Its release plan, after the fixes above:
 
