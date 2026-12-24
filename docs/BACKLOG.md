@@ -74,7 +74,7 @@ A playtest of Wrestling on Channel 6 (0.45.0): put the answers beside the decisi
 
 **Status:** partly built — the first pass is built (I265), and the visiting star's guest card came with Three Saturdays (I269); the Classic's two-shot and a new portrait after a change of billing remain · D194, `docs/PICTURE-CARDS-PLAN.md`
 
-**Queued:** [Two more picture cards](queue/Q93-two-more-cards.md) (Q93).
+**Built for Version 339** on `build/two-cards-339`, from [Q93's brief](queue/Q93-two-more-cards.md); it ships after Version 338, with the owner's go-ahead. With it this item is finished.
 
 - **First pass (built, I265):** the opening series of six and the champion's card; the Show File's Picture cards, the wrestler's printings and the printer's checklist (`docs/PICTURE-CARDS-PLAN.md`).
 - **Later:** the Classic's two-shot of the marquee rivals, a new portrait after a change of billing, and the visiting star's guest card (Three Saturdays, D192).
@@ -83,9 +83,9 @@ A playtest of Wrestling on Channel 6 (0.45.0): put the answers beside the decisi
 
 **Status:** partly built — venue sheets count seats and paid houses (I222), and Smart varies by difficulty (I239, engine 0.36.0). Normal roster comparisons use letters beside quantities (I380, Version 247). Item 8 already treats capacity and travel as quantities under D195. Checked 2026-12-22 on Version 278.
 
-**Queued:** [The town's card](queue/Q92-town-card-grades.md) (Q92).
+**Built for Version 338** on `build/town-card-338`, from [Q92's brief](queue/Q92-town-card-grades.md); it ships after Version 336, with the owner's go-ahead. No Atmosphere letter: no saved fact describes the room.
 
-**Open:** Add Atmosphere and Local appetite to the sheet (8), letter ranges on Easy and dated era, division and medium benchmarks on reports. Settle all-time Star Power and show dated and constant dollars with a base year before comparing eras.
+**Open:** Dated era, division and medium benchmarks on reports. Settle all-time Star Power and show dated and constant dollars with a base year before comparing eras.
 
 - **First, the venue sheet:** "600 seats · Atmosphere A · Local appetite B+", with the records showing how many paid.
 - **A benchmark for the letter bands:** grades relative to the era and division (for TV Presence, the medium), kept with each scouting report; difficulty widens or narrows the range, never moves the meaning.
@@ -863,6 +863,12 @@ Tully's retirement was only in his file. A cancellation was only in the Inbox. B
 4. **The free agents' Points column is cut off at about 1,000 pixels wide.**
 5. **The site's security policy blocks Cloudflare's visit counter,** so visits may not be counted. The page allows no outside scripts and talks only to its own address. Letting the counter in is the owner's choice, because the page would then load a script from Cloudflare on every visit. The other way is to turn the counter off in Cloudflare and count visits there from its own traffic figures, with no script.
 
+### 199. Room in the page (raised 2026-12-24)
+
+**Status:** short term. After Version 339 the page was 20,013 bytes under the 3 MiB it may weigh, and the four pages still queued from 117 (Q95–Q98) may take up to 46 KB.
+
+**Being built with Version 341** (I505): four long lists of words and figures travel squeezed beside the script, which frees 66,956 bytes. The page opens as fast, and an older browser opens it too. More files can follow, one line each: the blocked names, the office's cards, the booker's and the station's lines come to about 34 KB more.
+
 ## Long term
 
 Bigger directions for later: other eras and territories (the 1960s, Japan, the prequel), new systems still at the idea or design stage, expansions, and work the owner has parked or deferred. An item moves to Short term when the owner picks it up.
@@ -1627,7 +1633,7 @@ ideas below led to the match show and the later additions in I356, I357 and I372
 
 **Status:** Partly shipped at [Version 267](https://github.com/jtsmith509/payoff/tree/1780670d12b2ff435e0a7822f1e158d9be3dcbdf). Keep all 42 decisions numbered 00–40 and 35A. [Reviews 00–07](#117-booking-review-the-reviews-that-shipped) shipped in Versions 250–257 (I383–I390). Version 256 (I389) closed A–D with save recovery, booking controls, archived names and campaign verdicts. The opening and Goals handoffs are closed too. All 14 phone findings are covered in 259, 261 and 263 (I392, I395, I396). See the [assignment register](BOOKING-REVIEW-PLAN.md#assignment-register) for checks and branch evidence.
 
-**Queued:** [The Circuit Report](queue/Q95-circuit-report.md) (Review 24), [When a pairing wears thin](queue/Q96-when-a-pairing-wears-thin.md) (19), [Compare two periods](queue/Q97-compare-two-periods.md) (30) and [A wrestler's career record](queue/Q98-career-record.md) (34).
+**Queued:** [The Circuit Report](queue/Q95-circuit-report.md) (Review 24, being built here as Version 341), [When a pairing wears thin](queue/Q96-when-a-pairing-wears-thin.md) (19), [Compare two periods](queue/Q97-compare-two-periods.md) (30) and [A wrestler's career record](queue/Q98-career-record.md) (34).
 
 **Open:** The [remaining work from these assignments](BOOKING-REVIEW-STATUS.md) covers physical-device and player trials (35), transfers (35A), broader recovery (36), the optional campaign review and attempt comparisons (31) and the rest of the design work (40). E (historical records) and F (Millbrook and the five towns) remain unassigned. Follow the [integration gates](INTEGRATION-PLAN.md#gates-between-the-tracks) and [reservations](INTEGRATION-PLAN.md#reservations). Apply 35 and 40 to visible changes. Public discovery under 39 remains a separate decision.
 

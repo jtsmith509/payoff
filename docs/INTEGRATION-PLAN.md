@@ -183,7 +183,7 @@ The release owner edits this table. Everyone else reads it.
 | [The town's card](queue/Q92-town-card-grades.md) (BACKLOG 65) | 338 | I471 | 1410–1419 |
 | [Two more picture cards](queue/Q93-two-more-cards.md) (BACKLOG 63) | 339 | I472 | 1420–1429 |
 | [Three small leftovers](queue/Q94-three-leftovers.md) (BACKLOG 52, 60 and 94) | 340 | I473 | 1430–1439 |
-| [The Circuit Report](queue/Q95-circuit-report.md) (BACKLOG 117, Review 24) | 341 | I474 | 1440–1449 |
+| [The Circuit Report](queue/Q95-circuit-report.md) (BACKLOG 117, Review 24), with room in the page (BACKLOG 199) | 341 | I474, I505 | 1440–1449, 1740 |
 | [When a pairing wears thin](queue/Q96-when-a-pairing-wears-thin.md) (BACKLOG 117, Review 19) | 342 | I475 | 1450–1459 |
 | [Compare two periods](queue/Q97-compare-two-periods.md) (BACKLOG 117, Review 30) | 343 | I476 | 1460–1469 |
 | [A wrestler's career record](queue/Q98-career-record.md) (BACKLOG 117, Review 34) | 344 | I477 | 1470–1479 |
@@ -214,7 +214,7 @@ The release owner edits this table. Everyone else reads it.
 | Smaller fixes from the owner's testing (BACKLOG 198: contract memos, undone feuds, the hero cast as the cheat, one match in both lists, the Points column) | 369 | I502 | 1710–1719 |
 | Export or delete several saves at once (BACKLOG 179) | 370 | I503 | 1720–1729 |
 | The halls' signs are painted on (BACKLOG 184) | 371 | I504 | 1730–1739 |
-| Next free | 372 | I505 | 1740 onward |
+| Next free | 372 | I506 | 1750 onward |
 
 ## Shared files
 

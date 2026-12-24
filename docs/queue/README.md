@@ -15,9 +15,7 @@ Each lane works from the top.
 | Job | Lane | Branch | Version · decision · browser checks |
 |---|---|---|---|
 | [Q91 · A career's last edition](Q91-last-edition.md) | Build | `queue/q91-last-edition` | 337 · I470 · 1400–1409 |
-| [Q92 · The town's card](Q92-town-card-grades.md), **being built by the release owner: leave it** | Build | `build/town-card-338` | 338 · I471 · 1410–1419 |
-| [Q93 · Two more picture cards](Q93-two-more-cards.md) | Build | `queue/q93-two-more-cards` | 339 · I472 · 1420–1429 |
-| [Q95 · The Circuit Report](Q95-circuit-report.md) | Build | `queue/q95-circuit-report` | 341 · I474 · 1440–1449 |
+| [Q95 · The Circuit Report](Q95-circuit-report.md), **being built by the release owner: leave it** | Build | `build/circuit-report-341` | 341 · I474 · 1440–1449 |
 | [Q96 · When a pairing wears thin](Q96-when-a-pairing-wears-thin.md) | Build | `queue/q96-when-a-pairing-wears-thin` | 342 · I475 · 1450–1459 |
 | [Q97 · Compare two periods](Q97-compare-two-periods.md) | Build | `queue/q97-compare-two-periods` | 343 · I476 · 1460–1469 |
 | [Q98 · A wrestler's career record](Q98-career-record.md) | Build | `queue/q98-career-record` | 344 · I477 · 1470–1479 |
