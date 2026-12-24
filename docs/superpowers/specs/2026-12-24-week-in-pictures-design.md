@@ -29,7 +29,7 @@ All of them exist. Nothing new is drawn by hand.
 | Where | Picture | How the game draws it |
 |---|---|---|
 | Clean win | The winner's arm raised, the loser down | `planFinish`, kind `slam`, the result view |
-| Stolen win | The referee's back turned | `planFlash`, frame `cheat` |
+| Dirty win | The referee's back turned | `planFlash`, frame `cheat` |
 | Disqualification | The referee pointing | `planFinish`, kind `decisive`, the moment view |
 | Draw | The referee between them, arms out | `planFinish`, kind `called_off` |
 | The finished card's main event | The two locked up | `planFlash`, frame `lockup` |

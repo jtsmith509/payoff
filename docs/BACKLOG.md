@@ -567,13 +567,13 @@ Nobody needed the locked storylines, the list of openings or another reminder th
 
 ### 157. A payoff booked after the visitor has gone (raised 2026-12-24, from the Version 327 playtest)
 
-**Status:** built in Version 332 (I465, [Q86](queue/reports/Q86.md)). Start a feud and the booker offer only the shows both wrestlers can reach. If none fits, the page says why, with the last week and the dates left. An older plan warns before the first match that would break it, and offers an earlier Saturday when there is one.
+**Status:** built in Version 332 ([Q86](queue/Q86-payoff-in-reach.md)), on `release-next`, waiting to ship.
 
 In [Road to December](queue/reports/play-327.md) (territory 333, Jobber) the booker told the player to hold a feud's payoff until December 20, week 51. The opponent was a visiting star whose tour ended in week 49, with three dates left. The plan read "on track" until week 45. The booker should count the visitor's last date and the dates left before naming a payoff, and the plan should say so as soon as the two no longer fit.
 
 ### 158. Book the bout face to face (raised 2026-12-24)
 
-**Status:** approved by the owner on 2026-12-24 and queued as [Q105](queue/Q105-book-the-bout.md). The sketch is [page 1 of A week in pictures](../design/week-in-pictures/week-in-pictures.html) ([still](../design/week-in-pictures/book-the-bout.webp), [the phone](../design/week-in-pictures/phone.webp)). See [the design](superpowers/specs/2026-12-24-week-in-pictures-design.md).
+**Status:** built in Version 346 (I479, [Q105](queue/reports/Q105.md)), on `release-next`, waiting to ship. The sketch is [page 1 of A week in pictures](../design/week-in-pictures/week-in-pictures.html). See [the design](superpowers/specs/2026-12-24-week-in-pictures-design.md).
 
 The owner, on the screen that sets a bout's winner, stipulation and finish: "This page needs a UI/UX enhancement like the other booking pages. It's still a text screen/spreadsheet/table." The wall of faces (132) and Matchups (155) show the way: two large portraits, the key facts between them and one choice at a time. The screenshot is week 1, the main event of a new Promotion Mode career, with The Phantom Terror against Bob Tully.
 
@@ -596,7 +596,7 @@ The owner, on Home with the whole card set and not yet run: "This page also need
 
 ### 160. The dropped feud and the silent call (raised 2026-12-24, from the Version 306 playtest)
 
-**Status:** both built in Version 345 (I478, [Q104](queue/reports/Q104.md)). *End it at* takes the office's feud over and says so. If the office means to drop a feud a plan needs, the card and the approval both say it, with *Take it over* beside it. The first line under a broadcast's figures says what the live call sent out.
+**Status:** built in Version 345 ([Q104](queue/Q104-the-dropped-feud.md)), on `release-next`, waiting to ship.
 
 From [the first playtest of the new broadcast](queue/reports/play-306.md), where the offers earned their place: the last sales pitch was the difference between a September gate of $10,000 and one of $9,425, against a goal of $9,500.
 

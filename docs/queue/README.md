@@ -12,8 +12,6 @@ Each lane works from the top.
 
 | Job | Lane | Branch | Version · decision · browser checks |
 |---|---|---|---|
-| [Q86 · A payoff the visitor can reach](Q86-payoff-in-reach.md) | Build | `queue/q86-payoff-in-reach` | 332 · I465 · 1350–1359 |
-| [Q104 · A date you pinned is a date he keeps](Q104-the-dropped-feud.md) | Build | `queue/q104-the-dropped-feud` | 345 · I478 · 1480–1489 |
 | [Q105 · Book the bout face to face](Q105-book-the-bout.md) | Build | `queue/q105-book-the-bout` | 346 · I479 · 1490–1499 |
 | [Q107 · Why it went that way](Q107-why-it-went-that-way.md) | Build | `queue/q107-why-it-went-that-way` | 348 · I481 · 1510–1519 |
 | [Q106 · A finished card worth looking at](Q106-the-finished-card.md) · follows Q105 | Build | `queue/q106-the-finished-card` | 347 · I480 · 1500–1509 |
