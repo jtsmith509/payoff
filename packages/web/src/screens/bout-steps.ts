@@ -104,7 +104,7 @@ export function boutSteps(slot: Slot, minutesBox: HTMLElement): Array<HTMLElemen
   // A closed option keeps its reason in its own words, and points at them (audit pass 2).
   const opt = (id: string, on: boolean, booker: boolean, label: string, detail: string | null, pick: () => void, enabled = true, body?: HTMLElement) =>
     h('button', { class: `step-opt${on ? ' on' : ''}`, id, 'aria-pressed': String(on), disabled: !enabled, onclick: pick, ...(enabled ? { title: detail ? `${label}: ${detail}` : undefined } : { 'aria-describedby': `${id}-why` }) },
-      h('span', { class: 'so-top' }, h('b', {}, label), booker ? h('span', { class: 'badge booker-call' }, id.startsWith('winner-') ? markText : 'booker’s call') : null),
+      h('span', { class: 'so-top' }, h('b', {}, label), booker ? h('span', { class: 'badge booker-call' }, id.startsWith('winner-') ? markText : "booker's call") : null),
       body ?? h('span', { class: 'note so-detail', ...(enabled ? {} : { id: `${id}-why` }) }, detail ?? ''));
   /** What opens a closed stipulation or finish (audit pass 2): the words and the step they link to. */
   const unlock = (off: string, of: 'stip' | 'finish'): [string, string] | null =>
@@ -151,7 +151,7 @@ export function boutSteps(slot: Slot, minutesBox: HTMLElement): Array<HTMLElemen
     const file = page.who(w);
     file.setAttribute('aria-label', `Talent File for ${name(w)}`);
     file.title = `Open ${name(w)}’s Talent File`;
-    file.replaceChildren(page.face(w, 36), h('span', { class: 'sr' }, name(w)));
+    file.replaceChildren(page.face(w, 36), h('span', { class: 'visually-hidden' }, name(w)));
     const pick = () => {
       page.focusAfter = s.finish && !draw ? `winner-${w}` : `finish-${markFinish && markFinish !== 'draw' ? markFinish : 'clean'}`;
       const next = { ...live(), plannedWinner: w };
