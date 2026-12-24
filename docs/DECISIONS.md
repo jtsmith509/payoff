@@ -541,7 +541,7 @@ The designer answered 52 questions through a Codex interview chat while travelin
 - *What stays:* ordinary careers, games already under way, the story's goals, and the player's own plans, which always come first.
 
 **D240. The office gets a set of tunes** (the owner, 2026-12-24: "I want enough music so it's not noticeably repetitive."). Amends D239's one looping tune (BACKLOG 143).
-- Twelve original tunes of two to three minutes by one small 1952 band, each with its own speed, key and lead instrument. A minute of quiet follows each, so the first repeat comes after about 40 minutes. The order changes each round and no tune comes back in under about 25. The number and the quiet are the release owner's call from what the owner asked for.
+- Twelve original tunes of two to three minutes by one small 1952 band, each with its own speed, key and lead instrument. A minute of quiet follows each, so the first repeat comes after about 40 minutes. (Three seconds since Version 364: the quiet sounded like the music had stopped.) The order changes each round and no tune comes back in under about 25. The number and the quiet are the release owner's call from what the owner asked for.
 - The owner makes them from [the brief](MUSIC-BRIEF.md) and they go in one at a time. The first arrived with this decision, and the owner chose it as the sound for the whole set. None goes into the repository until its license is on file.
 - [Q114](queue/Q114-the-office-music.md) builds the player now. Music stays off until there are six, and the owner then decides whether a new player hears it.
 
@@ -6604,6 +6604,14 @@ A station review with no counting shows is an early look. In the deciding week t
 - Watch again uses the same plan while the results are open. It gives focus back to its button, without running the week or handing over the results again. Motion off and leaving the page keep their existing behavior. Highlights stays open.
 - *Checks.* show-play and show-after cover a minute on pause, remaining time at 2×, the bells, navigation and a title change on the undercard. Browser checks 1360–1362 cover focus, keys, taps, screen sizes, the three choices, replay and the stored bytes. On a sideways phone with a two-row control bar the falls slip uses tighter line spacing. Check 772 covers a wrapped heading and result as well as the booker’s note.
 
+**I497 (2026-12-24). The music plays on (Version 364, backlog 187).** Page and build only. The owner: "The second song doesn't seem to play automatically.", then "It did, it's just choppy".
+
+- *The wait:* D240's minute of quiet after each tune sounded like the music had stopped. On the live site the second tune started 47 seconds after the first ended. Now it's three seconds. The nine tunes come round after about 22 minutes instead of 30.
+- *The stutter:* not reproduced here. Chromium played on without a gap with the computer overloaded and the page frozen. Tunes went through the show's real-time mixer, which keeps only a sliver of sound ready so that bells and falls land on time. WebKit's bug list has several reports of Safari glitching there. Tunes now play through the browser's audio player, which reads well ahead. Safari itself isn't tested.
+- *How:* one player serves every tune, because Safari lets a player that a press has started go on by itself. If a browser still refuses, the tune waits for the next press. The page fetches each file whole and plays that copy: Safari's player asks for parts of a file, which the site doesn't serve. The content policy therefore allows `blob:` for media. An iPhone won't let a page set the player's volume, so there the mixer still sets the level.
+- *Unchanged:* the round, the switch and volume, the two-second fade for a show, the pause while the page is hidden, and the next tune at the results.
+- *Checks.* The office music tests cover a round with nothing pressed, a missing tune, a refused start, the fade, the pause and an iPhone's volume. Browser 1573 times the gap past a missing file. 1570–1577 read the audio player in place of the mixer.
+
 **I496 (2026-12-24). A card for every wrestler (Version 363, backlog 129).** Page only; no result changes. The owner: "I also want to break the formulaic nature of the wrestler bios." In a new career, a file's Background now holds one of a hundred cards from the keeper of the files: a short, odd, repeatable thing about that wrestler, about 26 words. The old lives ran to five sentences, with a job, a way in and a matching ring style. The heading above it is now "What the office knows".
 
 - **A card has to be true.** Each one says who it fits: a side, a mask, a word in the billed name, age, experience, weight, height, or a Talk or Look letter. The letters are the ones the player can see. The draft reads its own, and a career reads the owner's estimates. Without an estimate those cards don't fit.
@@ -6654,6 +6662,18 @@ A station review with no counting shows is an early look. In the deciding week t
 - The Show File clips its own night. When the week's headline happened somewhere else, the clipping takes the headline the show earned from its own main event.
 - Weeks saved before the short paper keep the words they had.
 - *Checks.* Four unit tests cover the headline's match and its sentence. Browser check 1600 changes a main event on the call, books the rest by hand, and books the same pair again from the list. Check 1601 reads the paper, its picture and the Show File in a week when the belt changes hands below the main event.
+
+**I489 (2026-12-24). A payoff at every December Classic (Version 356, Q117, backlog 161, D241).** Engine 0.77.0 and the page. New Road to December games only.
+
+- **The rule** is `decemberRules: 'feud-v1'` on the world, saved with the game like `nightRules` and `townRules`. Without it the booker books exactly as before. A Road to December game already under way, every other story and every ordinary career are untouched.
+- **He starts an extra feud** in weeks 44 to 47, while he runs two or more and none of them would still be inside his ten-week limit at the Classic. The usual pairing rules apply, and none starts after week 47.
+- **He saves one.** At November's show, if his card would settle every feud he has, the hottest waits for December. His ten-week limit stretches for that pair alone, and only as far as the Classic. A settled feud can still headline November.
+- **One step past the brief.** In week 47, the last week a feud can start and still be ready, he starts a second one when only one could reach the Classic. Without it an injury or a refusal in the last four weeks still left the final night empty.
+- **He says why** where he already explains his card: in *Why he proposed this*, and under the match when its row is open. Nine lines for the feud that waits and nine for the one he starts, picked by territory and week so none returns within eight weeks. On Champion he keeps both to himself.
+- **One warning.** If the player's own cards, or a feud they planned to end or dropped, would leave nothing to settle at the Classic, he says so once before the week runs: *Run anyway*, *Change the cards* or *Not yet*. He's silent while a new feud can still be ready, and silent the next week. The rule is `leavesClassicBare` in `ai/december.ts`, read from the cards and never from how the week comes out.
+- **Measured** on territories 101–300: nobody reaches the Classic without a feud ready (35 of 200 today), and 198 of 200 settle one there (161 today). The [report](queue/reports/Q117.md) has the table and the two that don't.
+- **The story gets easier.** With the booker making every choice, the season is won in 130 of 200 territories, up from 93. That's 18.5 points, past the brief's 15. The goals are unchanged and the owner decides whether they should be harder.
+- *Checks.* `december-feud.test.ts` and `rules-december.test.ts` in the engine and the command line, new cases in the booker, hub, save and scenario tests, and browser checks 1590 and 1591. Check 178 moved to another territory, because Stan now settles its old feud in a cage. Check 1480 loads its older game without this rule, because with it the office keeps the feud and has nothing to warn about.
 
 **I487 (2026-12-24). The office music (Version 354, Q114, backlog 143).** Page and build only. The owner's nine office tunes are in (D240), and music starts on (D244). No engine, save or story changes.
 

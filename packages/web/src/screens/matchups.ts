@@ -42,7 +42,7 @@ export function matchups(
   // On the main event the booker's pairing is the one he called (audit pass 3), while it can still be booked.
   const mine = suggestBout(assist, b.slots, b.active, page.C);
   const his = bookersPair(b.active, base.matches.at(-1), usable, mine?.wrestlers as readonly [string, string] | undefined);
-  const reasons = proposalLines(page.game!.world, base.kind === 'loop' ? d.proposal.loop : d.proposal.big!, page.nameOf);
+  const reasons = proposalLines(page.game!.world, base.kind === 'loop' ? d.proposal.loop : d.proposal.big!, page.nameOf, page.decemberReasons(d)[base.kind === 'loop' ? 'loop' : 'big']);
   const project = projectPair();
   const rows: MatchOption[] = [];
   const byPair = new Map(feuds.map(p => [page.pairKeyOf(p.a, p.b), p]));

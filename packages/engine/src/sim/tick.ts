@@ -1053,6 +1053,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     ...(world.repeatRules ? { repeatRules: world.repeatRules } : {}),
     ...(world.career?.draw ? { draw: world.career.draw } : {}),
     ...(world.nightRules ? { nightRules: world.nightRules } : {}),
+    ...(world.decemberRules ? { decemberRules: world.decemberRules } : {}),
     ...leaningView(world, cal),
     ...airView(world, activeRoster, (id) => book.record(bookerId, id, 'storytelling').nObs),
     ...(saturdays ? { saturdays } : {}),

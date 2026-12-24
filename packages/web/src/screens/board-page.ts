@@ -1,3 +1,4 @@
+import type { PairReason } from '../booker-main';
 import type { loadPinnedConstants } from '@payoff/constants';
 import type { calendarOf, OwnerRosterEntry, OwnerView, weeksToward } from '@payoff/engine';
 import type { Attraction, Cents, OwnerDecisions, PromotionProfile, Pronouns, Town, WrestlerProfile } from '@payoff/engine';
@@ -43,6 +44,8 @@ export interface BoardPage extends FeudPage, TalentPage {
   pairKeyOf(a: string, b: string): string;
   nameOf(id: string | null | undefined): string;
   towardBlowoff(p: FeudProgram): number;
+  /** His reasons about the Classic for the proposed cards (I489); none on Champion. */
+  decemberReasons(d: CardsDecision): Record<'loop' | 'big', PairReason[]>;
   blind(): boolean;
   deskRoster(): { entries: OwnerRosterEntry[]; available: Set<string> } | null;
   weekLabel(week: number, withYear?: boolean): string;

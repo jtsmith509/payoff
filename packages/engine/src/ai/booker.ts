@@ -1,7 +1,7 @@
 import { settledValue } from '../rel/settled';
 import { BOOKER_SELF_PUSH_GAP, PROMO_AFTER_LOSS_TERM, PROMO_BEFORE_LIFT, focusOf } from '../rel/promos';
 import { heatForecast, repeatFor } from './forecast';
-import { blowoffReady } from '../rel/repeat';
+import { blowoffReady, weeksToward } from '../rel/repeat';
 import { PROMO_FORECAST_STARS } from './promo-forecast';
 import type { Constants } from '@payoff/constants';
 import { RngRecorder, RngReplay, type RngSource } from '../core/rng';
@@ -181,13 +181,14 @@ function bookWeek(view: BookerView, c: Constants, rng: RngSource, lean?: Lean): 
       if (cost && score(p) < score(chosen) && score(p) > settledValue(score(chosen), cost)) skipped.push([a, b]);
     }
   };
-  if (programs.length < c.PROGRAMS_MIN) {
+  const wanted = feudsWanted(view, c);
+  if (programs.length < wanted) {
     const starts = candidates(true).filter(([a, b]) => !byId.get(a)!.attraction && !byId.get(b)!.attraction && mayStart(a, b)).map(([a, b, v]) => [a, b, v * (view.pairs.get(pairKey(a, b))?.estBase ?? 1)] as const).sort((p, q) => q[2] - p[2] || (p[0] < q[0] ? -1 : 1));
     for (const pick of starts) {
       const [a, b] = pick;
-      if (programs.length >= c.PROGRAMS_MIN) break;
+      if (programs.length >= wanted) break;
       if (used.has(a) || used.has(b)) continue;
-      observe(starts, used, pick, programs.length + 1 === c.PROGRAMS_MIN);
+      observe(starts, used, pick, programs.length + 1 === wanted);
       programs.push({ a, b, weeks: 0, blowoff: false });
       used.add(a).add(b);
     }
@@ -218,7 +219,7 @@ function bookWeek(view: BookerView, c: Constants, rng: RngSource, lean?: Lean): 
   // 2. Fill the card: a Special Attraction the booker isn't holding goes on first, against his best-valued opponent
   // (across the alignments if he can, D164 step 5), so a date he's spending is never left off. His opponent is someone
   // not in a feud, a stale one included, so a touring date never breaks up a story; anyone, if everyone is feuding.
-  const pairs: Array<{ a: string; b: string; program: boolean; blowoff: boolean }> = [];
+  const pairs: Array<{ a: string; b: string; program: boolean; blowoff: boolean; waits?: true }> = [];
   const feuding = new Set([...view.pairs.values()].filter((p) => p.program).flatMap((p) => [p.a, p.b]));
   const usedBefore = new Set(used);
   const startLosses = skipped.length;
@@ -347,6 +348,11 @@ function bookWeek(view: BookerView, c: Constants, rng: RngSource, lean?: Lean): 
     if (featured >= 0 && featured < n - 3) order.splice(n - 3, 0, ...order.splice(featured, 1));
     const promised = kind === 'loop' ? -1 : order.findIndex(isSold);
     if (promised >= 0) order.push(...order.splice(promised, 1));
+    // The feud he's saving for December doesn't headline November over one he's settling (I489).
+    if (kind !== 'loop' && order[n - 1]?.waits) {
+      const top = order.findLastIndex((p) => p.blowoff);
+      if (top >= 0) order.push(...order.splice(top, 1));
+    }
     return { order, decided, moved };
   };
   // Feud-first's feuds run on past a due blowoff this week (D158), named in the booker's line.
@@ -582,7 +588,58 @@ export function heldAttractions(view: BookerView, c: Pick<Constants, 'MIN_CARD_M
  * the tentpole ≤ MAX_RUN); every other feud due a blowoff gets it on schedule. Saved feuds keep their promos. Draws
  * nothing: the same view always gives the same programs.
  */
-export function runningPrograms(view: BookerView, c: Constants): Array<{ a: string; b: string; weeks: number; blowoff: boolean; runsOn?: true }> {
+export function runningPrograms(view: BookerView, c: Constants): RunningProgram[] {
+  const programs = programsOf(view, c, null);
+  if (!decemberNear(view, c)) return programs;
+  // November's show would settle everything he has: he keeps the hottest for the Classic (I489).
+  if (view.calendar.isBigShowWeek) {
+    if (!programs.length || !programs.every((p) => p.blowoff)) return programs;
+    const heat = (p: RunningProgram) => view.pairs.get(pairKey(p.a, p.b))?.estHeat ?? 0;
+    const hottest = programs.reduce((best, p) => (heat(p) > heat(best) ? p : best));
+    return programs.map((p) => (p === hottest ? { ...p, blowoff: false, waits: true as const } : p));
+  }
+  const old = agedForDecember(view, c);
+  return old ? programsOf(view, c, old) : programs;
+}
+
+/** A feud on his running order: `runsOn`, to the next big show (D158); `waits`, for the Classic when it would have been settled or dropped (I489). */
+export interface RunningProgram { a: string; b: string; weeks: number; blowoff: boolean; runsOn?: true; waits?: true }
+
+/** Under the December rules (I489), from November's big show to the week before the Classic: too late for a new feud to be ready. */
+const decemberNear = (view: BookerView, c: Constants): boolean => {
+  if (!view.decemberRules || view.calendar.isTentpole) return false;
+  return weeksToTentpole(view.calendar.week) <= c.BLOWOFF_MIN_WEEKS;
+};
+
+/**
+ * The one feud past his usual limit he carries from November to the Classic (I489): his hottest, if it can be settled there.
+ * The owner's feuds have no such limit, so a hotter one of theirs leaves his to be dropped as usual.
+ */
+function agedForDecember(view: BookerView, c: Constants): string | null {
+  if (!decemberNear(view, c) || view.calendar.isBigShowWeek) return null;
+  const division = new Map(view.roster.map((r) => [r.id, r.division] as const)), left = weeksToTentpole(view.calendar.week);
+  const [k, p] = [...view.pairs].filter(([, q]) => q.program && division.has(q.a) && division.has(q.b) && sameDivision(division.get(q.a), division.get(q.b))
+    && weeksToward(q.program, view.repeatRules, c) + left >= c.BLOWOFF_MIN_WEEKS)
+    .sort(([k, q], [l, r]) => r.estHeat - q.estHeat || (k < l ? -1 : 1))[0] ?? [];
+  return k && p!.program!.by !== 'owner' && p!.program!.weeks >= c.MAX_RUN ? k : null;
+}
+
+/**
+ * How many feuds he keeps going this week. Under the December rules (I489) it's one more than usual in the weeks before
+ * November's big show, while he runs his usual number and every one would be past MAX_RUN by the Classic. The week of
+ * that show is the last that leaves a new feud time: with one feud or none for December, he starts one then.
+ */
+export function feudsWanted(view: BookerView, c: Constants): number {
+  if (!view.decemberRules || view.calendar.isTentpole) return c.PROGRAMS_MIN;
+  const left = weeksToTentpole(view.calendar.week);
+  if (left >= 2 * c.BLOWOFF_MIN_WEEKS || left < c.BLOWOFF_MIN_WEEKS) return c.PROGRAMS_MIN;
+  const running = runningPrograms(view, c);
+  if (left === c.BLOWOFF_MIN_WEEKS) return running.filter((p) => !p.blowoff).length < 2 ? running.length + 1 : c.PROGRAMS_MIN;
+  return running.length === c.PROGRAMS_MIN && running.every((p) => p.weeks + left > c.MAX_RUN) ? c.PROGRAMS_MIN + 1 : c.PROGRAMS_MIN;
+}
+
+/** The feuds he keeps by his usual rules, and `aged`, one he keeps past MAX_RUN for the Classic. */
+function programsOf(view: BookerView, c: Constants, aged: string | null): RunningProgram[] {
   const cal = view.calendar;
   const division = new Map(view.roster.map((r) => [r.id, r.division] as const));
   const used = new Set<string>();
@@ -591,9 +648,9 @@ export function runningPrograms(view: BookerView, c: Constants): Array<{ a: stri
   const owned = (p: BookerPair) => view.feuds === true && p.program?.by === 'owner';
   const running = [...view.pairs.values()]
     .filter((p) => p.program && division.has(p.a) && division.has(p.b) && sameDivision(division.get(p.a), division.get(p.b)))
-    .filter((p) => owned(p) || p.program!.weeks < c.MAX_RUN || (cal.isBigShowWeek && blowoffReady(p.program, view.repeatRules, c)))
+    .filter((p) => owned(p) || p.program!.weeks < c.MAX_RUN || pairKey(p.a, p.b) === aged || (cal.isBigShowWeek && blowoffReady(p.program, view.repeatRules, c)))
     .sort((p, q) => Number(owned(q)) - Number(owned(p)) || q.estHeat - p.estHeat || (p.a < q.a ? -1 : p.a > q.a ? 1 : p.b < q.b ? -1 : 1));
-  const programs: Array<{ a: string; b: string; weeks: number; blowoff: boolean; runsOn?: true }> = [];
+  const programs: RunningProgram[] = [];
   const building = cal.isBigShowWeek && !cal.isTentpole && cal.month > 12 - c.TENTPOLE_BUILD_MONTHS - 1 && cal.month < 12;
   const toTentpole = building ? weeksToTentpole(cal.week) : 0;
   let saved = 0;
@@ -605,7 +662,7 @@ export function runningPrograms(view: BookerView, c: Constants): Array<{ a: stri
     if (save) saved++;
     // Feud-first (D158): a proven feud runs on to the next big show instead of blowing off, while it stays fresh.
     const runsOn = due && !save && feudRunsOn(view, p, c);
-    programs.push({ a: p.a, b: p.b, weeks: p.program!.weeks, blowoff: due && !save && !runsOn, ...(runsOn ? { runsOn: true as const } : {}) });
+    programs.push({ a: p.a, b: p.b, weeks: p.program!.weeks, blowoff: due && !save && !runsOn, ...(runsOn ? { runsOn: true as const } : {}), ...(pairKey(p.a, p.b) === aged ? { waits: true as const } : {}) });
     used.add(p.a).add(p.b);
   }
   return programs;
@@ -624,9 +681,9 @@ function soldPair(view: BookerView, held: ReadonlySet<string>): readonly [string
  */
 export function feudDrops(view: BookerView, c: Constants): FeudDrop[] {
   if (!view.feuds) return [];
-  const cal = view.calendar;
+  const cal = view.calendar, aged = agedForDecember(view, c);
   return [...view.pairs.values()]
-    .filter((p) => p.program && p.program.by !== 'owner' && p.program.weeks >= c.MAX_RUN && !(cal.isBigShowWeek && blowoffReady(p.program, view.repeatRules, c)))
+    .filter((p) => p.program && p.program.by !== 'owner' && p.program.weeks >= c.MAX_RUN && pairKey(p.a, p.b) !== aged && !(cal.isBigShowWeek && blowoffReady(p.program, view.repeatRules, c)))
     .map((p) => ({ a: p.a, b: p.b, by: 'booker' as const }));
 }
 

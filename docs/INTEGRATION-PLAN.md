@@ -198,7 +198,7 @@ The release owner edits this table. Everyone else reads it.
 | [A stub from Millbrook](queue/Q113-a-stub-from-millbrook.md) (BACKLOG 111) · **shipped** | 353 | I486 | 1560–1569 |
 | [The office music](queue/Q114-the-office-music.md) (BACKLOG 143) · **shipped** | 354 | I487 | 1570–1579 |
 | [One answer on every page](queue/Q115-one-answer.md) (BACKLOG 168) | 355 | I488 | 1580–1589 |
-| [A payoff at every December Classic](queue/Q117-a-payoff-in-december.md) (BACKLOG 161) | 356 | I489 | 1590–1599 |
+| [A payoff at every December Classic](queue/Q117-a-payoff-in-december.md) (BACKLOG 161) · **shipped** | 356 | I489 | 1590–1599 |
 | Your main event stays, and the paper pictures its headline (from [Q116](queue/reports/Q116.md)) · **shipped** | 357 | I490 | 1600–1609 |
 | [Reasons you can act on](queue/Q118-reasons-you-can-act-on.md) (BACKLOG 169) | 358 | I491 | 1610–1619 |
 | Heat as a number in the list of matches (BACKLOG 171) · **shipped** | 359 | I492 | 1620–1629 |
@@ -206,7 +206,7 @@ The release owner edits this table. Everyone else reads it.
 | Results that open on the headline (BACKLOG 173) · **shipped** | 361 | I494 | 1640–1649 |
 | Advice that follows the match you tap (BACKLOG 174) · **shipped** | 362 | I495 | 1650–1659 |
 | A card for every wrestler (BACKLOG 129) · **shipped** | 363 | I496 | 1660–1669 |
-| The music plays on (BACKLOG 187) | 364 | I497 | 1573 changed |
+| The music plays on (BACKLOG 187) · **shipped** | 364 | I497 | 1573 changed |
 | The office follows the December plan (BACKLOG 190) | 365 | I498 | 1670–1679 |
 | The station has more to say (BACKLOG 191) | 366 | I499 | 1680–1689 |
 | The booking page on one screen (BACKLOG 180, 181, 185) | 367 | I500 | 1690–1699 |

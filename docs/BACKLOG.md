@@ -465,18 +465,6 @@ Nobody needed the locked storylines, the list of openings or another reminder th
 
 **From 122** (2026-12-24): a line each for ring name, side, tier and what the wrestler is good for; ambition and ties to others on the roster; and the same view kept in reach from the Roster.
 
-### 161. A payoff at every December Classic (raised 2026-12-24, from Q100)
-
-**Status:** the owner said yes on 2026-12-24 (D241). **Built for Version 356 and joined to the next release** (I489, [the report](queue/reports/Q117.md)). It lifts the season's win rate with the booker making every choice from 46.5% to 65%, more than the 15 points the brief allowed, so the owner decides whether the story's goals should be harder.
-
-In Road to December, 26 of 100 territories still reach the Lamplight Classic with no feud ready to settle. [Q100](queue/reports/Q100.md) found one cause for 23 of them: the booker settles every feud he has in November, and a new one can't be ready in the weeks left. An ordinary career doesn't have the problem. All 100 had a feud ready for their first December.
-
-**Tested:** he starts a third feud in weeks 44 to 47 when both of his would be past ten weeks by December. If November would still use up every feud, he saves the hottest one. Together these gave all 100 territories a payoff at the Classic, for about the same gate.
-
-**The catch:** the same two people headline November and December in 38 territories, up from 21.
-
-**Decided:** build both, for Road to December only. The final night of a story called Road to December should have a payoff on it.
-
 ### 163. One look, one name on the phone (raised 2026-12-24, from the phone review)
 
 **Status:** on the list at the owner’s request (2026-12-24). It needs a sketch and the owner’s yes before anything is built.
@@ -767,18 +755,6 @@ The results page is about 4,200 px tall. The newspaper takes the first 3,150. Un
 - **On a phone** the tiles stack two across and nothing scrolls sideways.
 
 **Fits with:** 185. "Crowds against the forecast" and "Bouts against the booker's forecast" are already on this page, folded shut under *The week's numbers*. They belong on the tiles and cards.
-
-### 187. The music stops, and it's choppy (raised 2026-12-24)
-
-**Status:** **built for Version 364 and joined to the next release** (I497). The stutter wasn't reproduced, so the owner's ear on Safari decides whether it's gone.
-
-**What the owner said:** "The second song doesn't seem to play automatically.", then "It did, it's just choppy".
-
-**What was wrong:** the game left 45 to 75 seconds of silence between songs on purpose, which sounded like the music had stopped. Songs also played through the mixer that keeps the show's bells and falls on time, which holds only a sliver of sound ready.
-
-**Now:** three seconds between songs, played through the browser's own audio player, which reads well ahead.
-
-**If it still sounds choppy:** after a show the music starts a new song instead of finishing the one it was on. In a quick week that cuts every song short. It could pick up where it left off.
 
 ### 190. The office works against the December main event you pinned (raised 2026-12-24, from a tester's eight seasons)
 
@@ -3522,6 +3498,18 @@ From [the first playtest of the new broadcast](queue/reports/play-306.md), where
 1. The office dropped its own feud in week 49 while the player's pinned December ending read "on track". Pinning an ending should take the feud over, as *Make it the headliner* does, and the card should warn before approval.
 2. After a live call, nothing says what reached the people at home. One sentence belongs beside the audience figure.
 
+### 161. A payoff at every December Classic (raised 2026-12-24, from Q100)
+
+**Shipped:** in Version 356 (I489, checks 1590 and 1591, [the report](queue/reports/Q117.md)). The owner said yes on 2026-12-24 (D241). With the booker making every choice, the season is won in 65% of territories, up from 46.5%, more than the 15 points the brief allowed. **Still for the owner:** should the story's goals be harder?
+
+In Road to December, 26 of 100 territories still reach the Lamplight Classic with no feud ready to settle. [Q100](queue/reports/Q100.md) found one cause for 23 of them: the booker settles every feud he has in November, and a new one can't be ready in the weeks left. An ordinary career doesn't have the problem. All 100 had a feud ready for their first December.
+
+**Tested:** he starts a third feud in weeks 44 to 47 when both of his would be past ten weeks by December. If November would still use up every feud, he saves the hottest one. Together these gave all 100 territories a payoff at the Classic, for about the same gate.
+
+**The catch:** the same two people headline November and December in 38 territories, up from 21.
+
+**Decided:** build both, for Road to December only. The final night of a story called Road to December should have a payoff on it.
+
 ### 162. Repair the phone (raised 2026-12-24, by the owner)
 
 **Shipped:** in Version 350 (I483, [Q110's report](queue/reports/Q110.md)). The findings are in [the phone review](PHONE-REVIEW.md). The next two releases are 163 and 164.
@@ -3551,3 +3539,15 @@ The owner: "This layout is not very useful. Three images stacked on top of each 
 **Shipped:** in Version 362 (I495, check 1650). While a list is open, the match on show says its own notes and the pinned advice stays away.
 
 The owner, on the Matchups list in week 5: "The "met last week" banner does not update properly." The advice above the list is about the pair already in the slot. Tapping another match changes only the face-off, so the advice goes on about the old pair, and because it's pinned to the top it covers the names. While a list is open, the match you've tapped already carries its own notes.
+
+### 187. The music stops, and it's choppy (raised 2026-12-24)
+
+**Shipped:** in Version 364 (I497, checks 1570 to 1577). The stutter wasn't reproduced, so the owner's ear on Safari decides whether it's gone.
+
+**What the owner said:** "The second song doesn't seem to play automatically.", then "It did, it's just choppy".
+
+**What was wrong:** the game left 45 to 75 seconds of silence between songs on purpose, which sounded like the music had stopped. Songs also played through the mixer that keeps the show's bells and falls on time, which holds only a sliver of sound ready.
+
+**Now:** three seconds between songs, played through the browser's own audio player, which reads well ahead.
+
+**If it still sounds choppy:** after a show the music starts a new song instead of finishing the one it was on. In a quick week that cuts every song short. It could pick up where it left off.

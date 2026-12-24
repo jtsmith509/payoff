@@ -152,6 +152,8 @@ export interface BookerView {
   readonly keep?: readonly string[];
   /** The night decides (I411): his forecast gives a likely length, a gamble's wider range and a stipulation's lift. */
   readonly nightRules?: 'night-v1';
+  /** A payoff at every December Classic (I489): he makes sure a feud is ready for it. */
+  readonly decemberRules?: 'feud-v1';
   /** The broadcast's offers (I439), with a deal: the office's read of each face on the air, and how far off (0–1) its read of their Talk could be. */
   readonly presence?: Readonly<Record<string, PresenceRead>>;
   readonly talkDoubt?: Readonly<Record<string, number>>;
@@ -313,7 +315,7 @@ export function bookerViewOf(world: World, c: Constants): BookerView | null {
   const onRoster = new Set(p.roster);
   const feuding = world.feuds ? [...new Set(world.relationships.filter((r) => r.program && onRoster.has(r.a) && onRoster.has(r.b)).flatMap((r) => [r.a, r.b]))].sort() : [];
   const style = styleOf(world), rosterStyle = rosterStyleOf(world);
-  return { calendar: cal, roster, pairs, booker: g, ...(world.saturdays ? { saturdays: world.saturdays } : {}), ...(style ? { style } : {}), ...(rosterStyle ? { rosterStyle } : {}), ...(world.premises ? { premises: true as const } : {}), ...(world.feuds ? { feuds: true as const, feuding } : {}), ...(world.promos ? { promos: true as const } : {}), ...((e) => (e ? { promoEnds: e } : {}))(promoLifts(world)), ...(world.townMemory ? { townMemory: true as const } : {}), ...(world.settledMemory && world.settledMemory.booker !== false ? { settledMemory: true as const } : {}), ...(world.styleFit ? { styleFit: true as const } : {}), ...(world.repeatRules ? { repeatRules: world.repeatRules } : {}), ...(world.career?.draw ? { draw: world.career.draw } : {}), ...(world.nightRules ? { nightRules: world.nightRules } : {}), ...leaningView(world, cal), ...airView(world, roster.map((r) => r.id), (id) => idx.get(estimateKey(bookerId, id, 'storytelling'))?.nObs ?? 0), ...finishesView(world, cal.week) };
+  return { calendar: cal, roster, pairs, booker: g, ...(world.saturdays ? { saturdays: world.saturdays } : {}), ...(style ? { style } : {}), ...(rosterStyle ? { rosterStyle } : {}), ...(world.premises ? { premises: true as const } : {}), ...(world.feuds ? { feuds: true as const, feuding } : {}), ...(world.promos ? { promos: true as const } : {}), ...((e) => (e ? { promoEnds: e } : {}))(promoLifts(world)), ...(world.townMemory ? { townMemory: true as const } : {}), ...(world.settledMemory && world.settledMemory.booker !== false ? { settledMemory: true as const } : {}), ...(world.styleFit ? { styleFit: true as const } : {}), ...(world.repeatRules ? { repeatRules: world.repeatRules } : {}), ...(world.career?.draw ? { draw: world.career.draw } : {}), ...(world.nightRules ? { nightRules: world.nightRules } : {}), ...(world.decemberRules ? { decemberRules: world.decemberRules } : {}), ...leaningView(world, cal), ...airView(world, roster.map((r) => r.id), (id) => idx.get(estimateKey(bookerId, id, 'storytelling'))?.nObs ?? 0), ...finishesView(world, cal.week) };
 }
 
 /** The office's own read of a wrestler's Talk as it stands between weeks (I439), the one its roster shows. Null: it hasn't read them. */

@@ -22,6 +22,8 @@ export interface WeekFacts {
   /** What the results page continues to (continueLabel's branches); name = the next week, short ("Week 12"), or the year. */
   resultsNext: { kind: 'week' | 'review' | 'verdict' | 'ended' | 'back'; name: string } | null;
   planAsk: boolean;                     // a plan stop is waiting for an answer (#plan-ask)
+  /** The stop is for the Classic alone: the cards would leave it no feud to settle (I489). */
+  classicAsk?: boolean;
   /** The first plan the stop conflicts with, in the plans strip's words, or null (Review plan). */
   planConflict: string | null;
   cardsBlocked: { reason: string; focus: string } | null; // the card rules refuse the card: #card-status's text, the blocking row's id

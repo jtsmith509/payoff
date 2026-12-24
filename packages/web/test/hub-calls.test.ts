@@ -139,6 +139,10 @@ describe('callsFor', () => {
     const c = callsFor(f({ step: 'run', call: 'called', planAsk: true, planWarnings: 0 }));
     expect(c.find((x) => x.kind === 'plans')).toMatchObject({ key: 'plans', stamp: 'owed', title: 'Your plans', line: 'Play ahead stopped: answer your plans', panel: 'plans' });
   });
+  it('a stop for the Classic is owed under its own name (I489)', () => {
+    const c = callsFor(f({ step: 'run', call: 'mine', planAsk: true, classicAsk: true }));
+    expect(c.find((x) => x.kind === 'plans')).toMatchObject({ stamp: 'owed', title: 'The Classic', line: 'Nothing left to settle there', panel: 'plans' });
+  });
   it('plans with warnings and no stop: the row stays optional', () => {
     const c = callsFor(f({ step: 'run', call: 'called', planAsk: false, planWarnings: 2 }));
     expect(c.find((x) => x.kind === 'plans')).toMatchObject({ stamp: 'optional', line: '2 plans need a look' });

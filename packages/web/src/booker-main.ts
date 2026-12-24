@@ -4,8 +4,8 @@
  * and finish on it, instead of asking him afresh and getting a different answer. Every other slot, and a pair the call
  * did not name, keeps the fresh ask. Slot 0 is the main event in the builder.
  */
-import { bookingReasons, pairKey, returnReason, type Card, type FinishType, type MatchBooking, type World } from '@payoff/engine';
-import { rematchLine } from './booker-lines';
+import { bookingReasons, pairKey, returnReason, type Card, type DecemberNote, type FinishType, type MatchBooking, type WeekCards, type World } from '@payoff/engine';
+import { forDecember, rematchLine, thisWeek, waitForDecember } from './booker-lines';
 
 const samePair = (x: readonly string[], y: readonly string[]) => x.length === 2 && y.length === 2 && ((x[0] === y[0] && x[1] === y[1]) || (x[0] === y[1] && x[1] === y[0]));
 
@@ -44,9 +44,24 @@ export function bookersSuggestion<T extends Suggestable>(active: number, cur: T 
   return { ...sg, plannedWinner: cur?.plannedWinner ?? m.winner, finish: cur?.finish ?? m.finish };
 }
 
+/** A line of his about one pair on the proposed cards. */
+export interface PairReason { readonly pair: readonly [string, string]; readonly text: string }
+
+/** Why one feud waits for the Classic and why he starts another (I489): each said once, on the card where it shows. */
+export function decemberReasons(notes: readonly DecemberNote[], cards: WeekCards, seed: number, week: number, name: (id: string) => string): Record<'loop' | 'big', PairReason[]> {
+  const out: Record<'loop' | 'big', PairReason[]> = { loop: [], big: [] };
+  for (const { why, pair } of notes) {
+    const on = (card: Card | undefined) => !!card?.matches.some(m => samePair(m.wrestlers, pair));
+    const which = why === 'waits' ? (on(cards.big) ? 'big' : 'loop') : on(cards.loop) || !on(cards.big) ? 'loop' : 'big';
+    const words: Record<string, string> = { X: name(pair[0]), Y: name(pair[1]) };
+    out[which].push({ pair, text: thisWeek(why === 'waits' ? waitForDecember : forDecember, seed, week).replace(/\b[XY]\b/g, token => words[token]!) });
+  }
+  return out;
+}
+
 /** Index the live proposal by pair. A missing bout alone never proves he passed it over.
  * The played result gets its own reading from the actual bill in report.ts. */
-export function proposalLines(world: World, card: Card, name: (id: string) => string) {
+export function proposalLines(world: World, card: Card, name: (id: string) => string, december: readonly PairReason[] = []) {
   const { choices, skipped } = bookingReasons(card);
   const byPair = new Map<string, string[]>();
   const add = (key: string, text: string) => {
@@ -56,6 +71,7 @@ export function proposalLines(world: World, card: Card, name: (id: string) => st
   };
   for (const { pair, text } of choices) add(pairKey(...pair), text);
   const memory: string[] = [];
+  for (const { pair, text } of december) { memory.push(text); add(pairKey(...pair), text); }
   if (world.settledMemory) {
     const week = world.week + 1, title = world.promotion?.title;
     const reign = title?.holder ? title.lineage.at(-1) : undefined;
