@@ -22714,7 +22714,7 @@ async function webkitOffice(browser) {
           const close = dlg.querySelector('#dialog-close').getBoundingClientRect();
           return box.width === window.innerWidth && box.height === window.innerHeight && dlg.scrollWidth <= dlg.clientWidth
             && close.top >= 0 && close.height >= 44 && close.bottom <= window.innerHeight
-            && dlg.querySelector('#card-biography p').textContent.length > 100
+            && dlg.querySelector('#card-biography p').textContent.length > 40
             && dlg.querySelector('#card-terms').getBoundingClientRect().bottom <= window.innerHeight + 1;
         });
         check(fits, 'The full-width phone file has a generated biography, reachable terms and a pinned Close at ' + width + 'px');
@@ -25293,7 +25293,7 @@ async function webkitOffice(browser) {
       && !errors.length, 'Both the signing and release remain on file after reloading (' + errors + ')');
     await ctx.close();
   }
-  // 397. Generated wrestlers in a mixed promotion start with equally detailed, individual lives.
+  // 397. Generated wrestlers in a mixed promotion start with a card each, in either division (I496).
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.evaluate(() => localStorage.setItem('payoff-dev', 'mixed'));
@@ -25315,11 +25315,11 @@ async function webkitOffice(browser) {
       const life = await page.textContent('#card-biography p');
       const words = life.split(/\s+/).length;
       const program = await page.textContent('#card-program');
-      if (words >= 45 && words <= 125 && program.length > 35 && (await page.textContent('#card-assessment')).length > 30
+      if (words >= 8 && words <= 60 && program.length > 35 && (await page.textContent('#card-assessment')).length > 30
         && /No career milestones/.test(await page.textContent('#card-history'))) lives.add(life);
       await page.keyboard.press('Escape');
     }
-    check(lives.size === 2 && !errors.length, 'Both divisions start with personal histories, public programs and a booker waiting to see the first bout (' + errors + ')');
+    check(lives.size === 2 && !errors.length, 'Both divisions start with a card of their own, public programs and a booker waiting to see the first bout (' + errors + ')');
     await ctx.close();
   }
   // 398. The demo explains the live selection, the actual Office proposal and the final call, even after a change.
@@ -34685,6 +34685,53 @@ async function webkitOffice(browser) {
     await bookMatch(page, '#' + other.id);
     if (/Met last week/.test(await banner())) issues.push(['another match booked', await banner()]);
     check(!issues.length && !errors.length, `1650. The advice above a bout follows the match it is about (${JSON.stringify({ met: met.names, other: other.names, issues, errors })})`);
+    await ctx.close();
+  }
+  // 1660. The office's cards (I496): every file in a new career holds one short card of its own. Signing a wrestler and a reload keep it.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-promotion-1952');
+    await page.click('#advanced summary');
+    await page.fill('#seed', '7');
+    await page.click('#start-scenario, #start-promotion');
+    await page.waitForSelector('#draft-start', { timeout: 60000 });
+    const ids = await page.$$eval('#draft-table button.name[data-wrestler]', (xs) => xs.map((x) => x.dataset.wrestler));
+    const read = async (board, id) => {
+      await page.raw.click(`${board} button.name[data-wrestler="${id}"]`);
+      const story = await page.textContent('#card-biography p');
+      await page.keyboard.press('Escape');
+      await page.raw.waitForSelector('#file-dialog', { state: 'hidden' });
+      return story;
+    };
+    const draft = {};
+    for (const id of ids) draft[id] = await read('#draft-table', id);
+    const texts = Object.values(draft), words = texts.map((x) => x.split(/\s+/).length);
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const g = await saved(page), signed = g.world.promotion.roster.slice(0, 5);
+    const office = async () => { await page.click('#tab-roster'); const out = {}; for (const id of signed) out[id] = await read('#roster-board', id); return out; };
+    const before = await office();
+    await page.reload(); await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const after = await office(), rows = Object.values(g.fileChoices).filter((x) => x.length === 3).map((x) => x[2]);
+    check(ids.length === 28 && new Set(texts).size === 28 && Math.max(...words) <= 60 && Math.min(...words) >= 8 && !/[{}]|undefined/.test(texts.join(' '))
+      && signed.length === 5 && signed.every((id) => before[id] === draft[id] && after[id] === draft[id])
+      && rows.length >= 28 && new Set(rows).size === rows.length && ids.every((id) => g.fileChoices[id][2] >= 1000) && !errors.length,
+      `every wrestler in the pool has one short card of their own, and it stays through signing and a reload: ${ids.length} files, ${new Set(texts).size} cards, ${Math.min(...words)} to ${Math.max(...words)} words. "${texts[0]}" (${errors})`);
+    // 1660b. The owner turns the whole roster. A card about the crowd's side gives way, and turning back brings it back.
+    const flip = (x) => { for (const id of x.world.promotion.roster) { const w = x.world.wrestlers[id]; w.alignment = w.alignment === 'face' ? 'heel' : 'face'; } return x; };
+    const all = async () => { await page.click('#tab-roster'); const out = {}; for (const id of g.world.promotion.roster) out[id] = await read('#roster-board', id); return out; };
+    const first = await all();
+    await promotionRun(page, flip(JSON.parse(JSON.stringify(g))));
+    const turned = await all();
+    await promotionRun(page, g);
+    const back = await all();
+    const moved = Object.keys(first).filter((id) => turned[id] !== first[id]);
+    check(moved.length >= 1 && moved.length < Object.keys(first).length && new Set(Object.values(turned)).size === Object.keys(turned).length
+      && moved.every((id) => !texts.includes(turned[id])) && JSON.stringify(back) === JSON.stringify(first) && !errors.length,
+      `a turn changes only the cards about the crowd's side, and turning back returns them: ${moved.length} of ${Object.keys(first).length}. "${first[moved[0]]}" became "${turned[moved[0]]}" (${errors})`);
     await ctx.close();
   }
   await browser.close();

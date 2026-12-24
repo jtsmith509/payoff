@@ -32,7 +32,7 @@ import { batch, choices, namesFor, sampleWeek, contractsDue, type RosterMoves } 
 import { fitHeldPromos, mergeHeld, restoreEditedCard } from './held-cards';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
-  DRAFT, DRAFT_POOL_VERSION, ageAt, traitValue, divisionOf, type Division, type Pronouns, heightText, isDraftRecipe, type DraftRecipe, pronounsOf, RING_STYLE_WORDS, styleLine, type ProfileSubject, type ProfileRole, type WrestlerProfile, draftProblem, draftSpend, draftContracts, draftPoints, HALL_OPENING_CASH, type DraftContracts, generateDraftPool, officeDraft, type DraftPool, type DraftTier,
+  DRAFT, DRAFT_POOL_VERSION, ageAt, traitValue, divisionOf, type Division, type Pronouns, heightText, isDraftRecipe, type DraftRecipe, pronounsOf, RING_STYLE_WORDS, styleLine, type ProfileRole, type WrestlerProfile, draftProblem, draftSpend, draftContracts, draftPoints, HALL_OPENING_CASH, type DraftContracts, generateDraftPool, officeDraft, type DraftPool, type DraftTier,
   ENGINE_VERSION, worldHash, careerAllows, FIRST_CHAMPION, VACANT_BELT, THREE_SATURDAYS, TV_BIDS, SECOND_BOUT, classicFloorGate, type SaturdayHouse, townAtIndex, type Town, visitorDates, firstChampionCommission, promotionProfile, HOME_TOWN, HOME_PROMOTION, ROAD_TO_DECEMBER, RULESET_VERSION, barsOf, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
   retainer, hallFee, rent as hallRent, seedSaturdayHouses, officeSaturday, soldExtra, calendarWeek as monthlyWeek, calendarOf, checkRecoveryPlan, isEventBudgetWeek, townFinishCost, weekNights, isValidPrice, letterBand, occasionLift, positionLabel,
   mainCutChance, cardTaste, cardMinutes, boutDrawEstimate, defaultAllocation, fHype, isMaskedRingName, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutForecast, bookerViewOf, heatPath, premisePaidOff, eventAdjustRates, eventWeeks, bookingWarnings, boutsToMatches, priceForecast, drawFactor, buildProblem, cardSizes, completeCard, feudGrade, feudOptions, freshness, heatForecast, keptSegments, promoHeatPart, promoCount, ringMinutes, suggestBout, boutIdeas,
@@ -60,7 +60,7 @@ import { DIFFICULTIES, levelName } from './levels';
 import { approvedCard } from './approved-cards';
 import { comparisonTable, recordOpenings, townComparisonRows } from './then-now';
 import { yearAverages } from './roster-profile';
-import { averages, measureName, measures, readingText, recordRosterWeek, startHistory } from './roster-history';
+import { averages, measureName, measures, readingText, recordRosterWeek, startHistory, weeklyRatings } from './roster-history';
 import { draftRow, draftScroll, draftSides } from './draft-controls';
 import { draftChange } from './draft-store';
 import { coverLine, draftOpeningPay, openingEconomy, womenWarning } from './scenarios';
@@ -1453,13 +1453,14 @@ const fileCache = new WeakMap<World, ReturnType<typeof dealFiles>['files']>();
 function printedFiles(g: PrintedSave, legacy = false) {
   const w = g.world, cached = fileCache.get(w);
   if (cached) return cached;
-  const roles = openingRoles(g), signed = new Set(w.promotion?.roster);
+  const roles = openingRoles(g), signed = new Set(w.promotion?.roster), read = weeklyRatings(w);
   const ids = Object.keys(w.wrestlers).sort().sort((a, b) => Number(signed.has(b)) - Number(signed.has(a)));
-  const people = ids.flatMap((id): (ProfileSubject & { careerMatches?: number })[] => {
+  const people = ids.flatMap((id): Parameters<typeof dealFiles>[0][number][] => {
     const character = w.characters[id], wrestler = w.wrestlers[id]!;
     if (!character) return [];
     const role = roles.get(id) ?? (wrestler.attraction?.kind === 'giant' ? { kind: 'giant' as const } : undefined);
-    return [{ seed: w.identity.seed, character, billedName: nameIn(w, id), careerMatches: legacy ? undefined : wrestler.careerMatches, alignment: wrestler.alignment, ...(role ? { role } : {}) }];
+    const { talk, look } = read(id);
+    return [{ seed: w.identity.seed, character, billedName: nameIn(w, id), careerMatches: legacy ? undefined : wrestler.careerMatches, week: w.week, talk, look, alignment: wrestler.alignment, ...(role ? { role } : {}) }];
   });
   const { files, choices } = dealFiles(people, g.fileChoices);
   g.fileChoices = choices;

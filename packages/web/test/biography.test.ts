@@ -1,4 +1,5 @@
 import { LIVES, MORE_TRADES } from '../src/lives';
+import { CARD_AT } from '../src/office-cards';
 import { describe, expect, it } from 'vitest';
 import { experienceBand, type Character, type ProfileSubject, RING_STYLES, wrestlerProfile } from '@payoff/engine';
 import { loadPinnedConstants } from '@payoff/constants';
@@ -121,7 +122,7 @@ describe('whole lives and first trades', () => {
       }
     }
   });
-  it('deals a life once, keeps it after experience changes and retains the original generated files', () => {
+  it('deals a life once when the cards run out, keeps it after experience changes and retains the original generated files', () => {
     const people = Array.from({ length: 120 }, (_, i) => ({
       seed: 334, character: { ...person, id: 'tester' + i }, billedName: i % 9 ? 'Val Vale' : 'The Iron Cobra',
       alignment: 'face' as const, careerMatches: [0, 80, 900][i % 3]!,
@@ -135,7 +136,7 @@ describe('whole lives and first trades', () => {
       if (old.files.has(id)) expect(entry).toEqual(old.files.get(id));
       expect(restored.files.get(id)).toEqual(entry);
       const row = first.choices[id]!;
-      if (row.length !== 3) continue;
+      if (row.length !== 3 || row[2]! >= CARD_AT) continue;
       const index = row[2]!, life = LIVES[index]!;
       expect(seen.has(index)).toBe(false);
       seen.add(index);

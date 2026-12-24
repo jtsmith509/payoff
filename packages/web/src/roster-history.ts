@@ -85,7 +85,7 @@ interface ResultNight {
 }
 
 /** Read the completed week with the Office's existing observations, without creating estimates or drawing again. */
-function weeklyRatings(world: World) {
+export function weeklyRatings(world: World) {
   const { week } = world;
   const owner = world.promotion?.staff.owner, index = estimateIndex(world.estimates);
   return (id: string): Ratings => {

@@ -1,9 +1,10 @@
 /** A background belongs to the original person. The current office, persona, estimates and results never seed it. */
-import { experienceBand, isMaskedRingName, pronounsOf, wrestlerProfile, type Character, type ProfileSubject, type RingStyle, type WrestlerProfile } from '@payoff/engine';
+import { ageAt, experienceBand, isMaskedRingName, pronounsOf, wrestlerProfile, type Character, type ProfileSubject, type RingStyle, type WrestlerProfile } from '@payoff/engine';
 import { seeded } from './art';
 import { CAST_STORIES, type Background } from './cast-biographies';
 import { castKey } from './portraits';
 import { LIVES, MORE_TRADES } from './lives';
+import { CARD_AT, cardHolds, CARDS, dealCards, type CardFacts } from './office-cards';
 
 export function fillLife(text: string, name: string, ch: Pick<Character, 'division'>): string {
   const Last = name.startsWith('The ') || isMaskedRingName(name) ? name : name.split(' ').at(-1)!;
@@ -95,16 +96,18 @@ export function readChoices(raw: unknown): FileChoices {
 /**
  * Deal to the opening roster first, then the other candidates. Count returning people before dealing to a newcomer.
  * Each saved row holds style, second program line, then trade, training, origin, reason, habit and (under a mask) disguise.
- * A three-number row instead holds the two profile choices and the index of a complete life (I424).
+ * A three-number row instead holds the two profile choices and the index of a complete life (I424) or, from `CARD_AT` up,
+ * one of the office's cards (I496). A fourth number is the card taken up after a turn.
  * A turn reads the same slot on the new side. A habit's second slot means silence.
  */
-type Subject = ProfileSubject & { careerMatches?: number };
+type Subject = ProfileSubject & { careerMatches?: number; week?: number; talk?: number | null; look?: number | null };
+const isWhole = (row: readonly number[]) => row.length === 3 || row.length === 4;
 export function dealFiles(people: readonly Subject[], previous: FileChoices = {}, draftOrder?: readonly string[]) {
   // Count even people no longer in the office. A released wrestler still owns the story.
-  const taken = new Set(Object.values(previous).filter(r => r.length === 3).map(r => r[2]!));
+  const taken = new Set(Object.values(previous).filter(isWhole).flatMap(r => r.slice(2)));
   const counts = new Map<string, number[]>(), files = new Map<string, PrintedFile>();
   const choices = { ...previous };
-  for (const person of [...people].sort((a, b) => Number(!!previous[b.character.id]) - Number(!!previous[a.character.id]))) {
+  const hands = [...people].sort((a, b) => Number(!!previous[b.character.id]) - Number(!!previous[a.character.id])).map(person => {
     const { seed, character: ch } = person;
     const saved = previous[ch.id], row: number[] = [];
     const draw = seeded(`files/${seed}/${ch.id}/${ch.birthWeek}`);
@@ -127,10 +130,55 @@ export function dealFiles(people: readonly Subject[], previous: FileChoices = {}
     };
     const profile = wrestlerProfile(person, deal);
     const key = castKey(seed, ch, profile.masked);
-    const fixed = key && CAST_STORIES[key];
+    const facts: CardFacts = { name: person.billedName, side: person.alignment, masked: profile.masked, age: ageAt(ch, person.week ?? 0),
+      matches: person.careerMatches ?? 0, weightLb: profile.weightLb, heightIn: profile.heightIn, talk: person.talk ?? null, look: person.look ?? null };
+    return { person, saved, row, draw, deal, profile, facts, fixed: !!(key && CAST_STORIES[key]), whole: saved && isWhole(saved) ? saved.slice(2) : [], dealt: false };
+  });
+  const isNew = (x: typeof hands[number]) => !x.fixed && x.person.careerMatches !== undefined && (!x.saved || x.saved.length === 2);
+  // The unread cards in this career's own order. After those, the ones whose owners moved on without working here,
+  // the longest gone first. Anyone who did work here is still among the people, and keeps theirs.
+  const shuffle = seeded(`cards/${people[0]?.seed}`), here = new Set(people.map(x => x.character.id));
+  const unread = CARDS.map((_, i) => ({ i, at: shuffle() })).sort((a, b) => a.at - b.at || a.i - b.i).flatMap(({ i }) => taken.has(CARD_AT + i) ? [] : [i]);
+  const returned = new Map(Object.entries(previous).flatMap(([id, r]) => here.has(id) || !isWhole(r) ? [] : r.slice(2).flatMap(n => CARDS[n - CARD_AT] ? [[n - CARD_AT, id] as const] : [])));
+  const handOut = (to: typeof hands) => {
+    for (const pack of [unread, [...returned.keys()]]) {
+      const short = to.filter(x => !x.dealt), got = dealCards(short.map(x => x.facts), pack);
+      short.forEach((x, i) => {
+        const n = got[i];
+        if (n === undefined) return;
+        x.dealt = true;
+        x.whole.push(CARD_AT + n);
+        taken.add(CARD_AT + n);
+        if (pack === unread) unread.splice(unread.indexOf(n), 1);
+        // The old owner's file keeps its other lines, and takes a new card if they ever come back.
+        const old = returned.get(n);
+        if (old !== undefined) choices[old] = choices[old]!.slice(0, 2);
+        returned.delete(n);
+      });
+    }
+  };
+  // Everybody new gets a card before anybody falls back on a whole life.
+  handOut(hands.filter(isNew));
+  // A turn can leave a card untrue. Take up another, and keep the first for a turn back.
+  handOut(hands.filter(({ whole, facts }) => {
+    const card = whole.length === 1 && CARDS[whole[0]! - CARD_AT];
+    return card && !cardHolds(card, facts);
+  }));
+  for (const x of hands) {
+    const { person, row, draw, deal, profile, facts, fixed, whole } = x;
+    const { seed, character: ch } = person;
+    const fill = (text: string) => fillLife(text, person.billedName, ch);
+    const cards = whole.flatMap(n => CARDS[n - CARD_AT] ?? []);
+    const card = cards.find(c => cardHolds(c, facts)) ?? cards[0];
+    if (!fixed && card) {
+      row.push(...whole);
+      files.set(ch.id, { profile, background: { authored: true, hook: '', story: fill(card.text) } });
+      choices[ch.id] = row;
+      continue;
+    }
     const expanded = person.careerMatches !== undefined;
-    let index = saved?.length === 3 ? saved[2] : undefined;
-    if (!fixed && !saved && expanded) {
+    let index = whole[0];
+    if (isNew(x)) {
       const style = profile.masked ? 'masked' : profile.style;
       const band = experienceBand(person.careerMatches!);
       const pool = LIVES.flatMap((life, i) => life.style === style && (!life.experience || life.experience === band) && !taken.has(i) ? [i] : []);
@@ -140,7 +188,6 @@ export function dealFiles(people: readonly Subject[], previous: FileChoices = {}
     if (!fixed && life && index !== undefined) {
       taken.add(index);
       row.push(index);
-      const fill = (text: string) => fillLife(text, person.billedName, ch);
       files.set(ch.id, { profile, background: { authored: true, hook: fill(life.hook), story: fill(life.story) } });
     } else {
       files.set(ch.id, { profile, background: biography(seed, ch, profile, deal, expanded) });
