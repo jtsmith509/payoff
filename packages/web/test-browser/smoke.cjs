@@ -32649,7 +32649,7 @@ async function webkitOffice(browser) {
       return { recap: (await page.textContent('#recap')).replace(/\s+/g, ' '), after: await saved(page) };
     };
     // Set only the starting reserve and recent costs in a copy. The office earns both gains.
-    const earning = structuredClone(g), losing = structuredClone(g);
+    const earning = globalThis.structuredClone(g), losing = globalThis.structuredClone(g);
     earning.world.promotion.cash = 4200000;
     for (const w of earning.world.history.slice(-4)) w.outflow = 80000;
     await promotionRun(page, earning);
@@ -34989,7 +34989,7 @@ async function webkitOffice(browser) {
     check(after.world.week + 1 === wk + 1 && mid.includes(`${nm(lose)} refused to lose clean to ${nm(win)}, so ${nm(win)} won by DQ instead. The storyline goes on from there.`), `a refusal in the middle of a storyline doesn't stop the run, and the recap says how it went (${mid.slice(-300)})`);
     check(after.scripts[0].beats[wk].finish === 'dq' && !after.scripts[0].state && Object.keys(beats).slice(1).every((w) => JSON.stringify(after.scripts[0].beats[w]) === JSON.stringify(beats[w])), 'and that week alone changes: every other week stands as it was laid out');
     // A clean win due tonight, which only this match gives him.
-    const need = structuredClone(g); for (const x of need.answers.cards.loop.matches) if (x.plannedWinner === win && x.finish === 'clean') x.finish = 'dirty';
+    const need = globalThis.structuredClone(g); for (const x of need.answers.cards.loop.matches) if (x.plannedWinner === win && x.finish === 'clean') x.finish = 'dirty';
     await load({ ...need, plans: [{ id: 'clean', kind: 'clean-win', who: [win], until: wk, made: wk - 3 }] });
     const stop = await press(false);
     check(stop.includes(`${nm(lose)} refuses to lose to ${nm(win)}, and your plan needs it. Settle it, then play on.`) && !!(await page.$('#refusal-pay')), `a plan that needs the win stops the run at the refusal, for the owner to settle (${stop.slice(-260)})`);
