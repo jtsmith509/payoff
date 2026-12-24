@@ -146,7 +146,7 @@ import { recordTowns, turnsNow, yearLine, yearMovers } from './town-years';
 import { EMERGENCY_WEEKS, emergency, recurring, under, weeklyCost } from './ahead';
 import { airedBouts, airNote, airSlot, renewalLine, trialLine } from './broadcast-copy';
 import { airedCell, episodeParts as partsOf } from './episode-parts';
-import { audienceComparison, recapNotes, stationTerms } from './recap-notes';
+import { audienceComparison, firstCause, recapNotes, stationTerms } from './recap-notes';
 import { signedFixed } from './signed';
 import { compareHouses } from './card-advice';
 import { plainName } from './plain-name';
@@ -3257,7 +3257,7 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers, office
     difficulty: level(), priorNights: id => townNights(id).length, constants: C,
     estimate: (world, key) => bookerOf(world)?.pairs.get(key)?.estHeat,
   }, turnsNow(g.townBooks, result.summary.towns, result.world.week), seasonEnd());
-  if (forecast) rep.forecast = forecast;
+  if (forecast) rep.forecast = { ...forecast, ...rep.forecast };
   if (rep.tv?.offer) rep.tv = { ...rep.tv, offer: airReport(rep.tv.offer, g.world, result.world) };
   // Keep the writers as they appeared on the desk, before a raise, release or change of market ends a complaint.
   const letters = underpaidGroups(payWriters(rep.week)).map(({ people }) => people.map(({ id, name }) => ({ id, name, raised: used.owner?.raises?.includes(id) === true })));
@@ -15180,6 +15180,7 @@ function weekReview(r: WeekReport, recapNow: Recap | null = null, opts: { headli
   if (under) takeaways.push({ text: `${under.b.a} vs ${under.b.b} fell short of the booker's read all week: a different pairing may serve better.` });
   if (soldLine?.repeat && soldLine.text) takeaways.push({ text: soldLine.text, links: priceLink });
   const verdictCell = (v2: string | null) => (v2 === null ? h('span', { class: 'note' }, '—') : h('span', { class: v2 === 'below' ? 'bad' : 'good' }, v2 === 'as expected' ? '✓ as forecast' : v2 === 'above' ? '▲ above' : 'Below forecast'));
+  const cause = blind() ? null : firstCause(r);
   const extras = takeaways.slice(opts.headline === false ? 1 : 0, 3);
   return h('section', { class: 'summary review week-head', id: 'week-review', 'aria-labelledby': 'review-title' },
     callLeadView(r, 'review-call', opts.headline === false ? 'next' : 'all'),
@@ -15193,8 +15194,10 @@ function weekReview(r: WeekReport, recapNow: Recap | null = null, opts: { headli
     ((p) => (opts.headline === false || !p ? null : h('p', { class: 'note', id: 'week-promo' }, h('b', {}, 'On the microphone: '), `${promoNightLine(p, level())}.`)))(biggestPromo(r)),
     Array.isArray(r.plans) && r.plans.length ? h('p', { class: 'plan-results', id: 'plan-results' }, h('b', {}, 'Your plans: '), r.plans.map((p, k) => [k ? ' ' : '', h('span', { class: p.met ? 'good' : 'bad' }, p.met ? '✓ ' : '✗ '), `${p.text}. ${p.why}`])) : null,
     // Offer gate history only when there's an earlier visit.
-    takeaways[0] ? h('div', { class: 'note lead-take', id: 'lead-take' }, takeaways[0].text, takeLinks(takeaways[0].links, 'lead'),
-      takeaways[0].detail ? h('details', { class: 'note', id: 'lead-take-why' }, h('summary', {}, 'Gate history'), h('p', {}, takeaways[0].detail)) : null) : null,
+    cause || takeaways[0] ? h('div', { class: 'note lead-take', id: 'lead-take' },
+      cause ? h('p', { class: 'week-cause' }, cause) : null,
+      takeaways[0]?.text ?? '', takeLinks(takeaways[0]?.links, 'lead'),
+      takeaways[0]?.detail ? h('details', { class: 'note', id: 'lead-take-why' }, h('summary', {}, 'Gate history'), h('p', {}, takeaways[0].detail)) : null) : null,
     recapNow ? h('div', { class: 'recap-line', id: 'recap' }, h('span', {}, `Played ${recapNow.rows.length} week${recapNow.rows.length === 1 ? '' : 's'} ahead. `, h('span', { class: 'note' }, recapNow.stop)), ' ',
       h('button', { class: 'link', id: 'recap-close', onclick: () => { recap = null; render(); } }, 'Dismiss'), beltRecapLine(), recapOffer(recapNow)) : null,
     h('details', { class: 'week-details', id: 'week-details' }, h('summary', {}, 'The week\'s numbers'),

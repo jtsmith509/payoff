@@ -1,5 +1,6 @@
+import { packRating } from '../src/report';
 import { describe, expect, it } from 'vitest';
-import { audienceText, stationTerms, recapNotes, type RecapWeek } from '../src/recap-notes';
+import { firstCause, audienceText, stationTerms, recapNotes, type RecapWeek } from '../src/recap-notes';
 
 /** A played week with nothing in it but what a test gives it. */
 const week = (x: Partial<RecapWeek> = {}): RecapWeek => ({ nights: [], feudsEnded: [], cancelled: [], ...x });
@@ -77,4 +78,15 @@ it('uses the station’s own counting window, even after later broadcasts', () =
   expect(stationTerms({ reviews, episodes }, 20)).toEqual({ trial: true });
   expect(stationTerms({ reviews, episodes }, 26)).toEqual({ needed: 19.5 });
   expect(stationTerms({ reviews, episodes }, 25)).toEqual({});
+});
+
+describe('the first takeaway (I481)', () => {
+  it('keeps gate and crowd together, and gives a quarter-star loss to luck only in the absence of a booking cause', () => {
+    const night = { town: 'Millbrook', day: 'Tue', attendance: 500, matches: [bout('Sid Tully', 'The Midnight Condor')] };
+    const read = (house: {price?: number; gate?: number}, ratings: { luck: number; heat?: number }[]) =>
+      firstCause({ nights: [night], forecast: { causes: { nights: [[house, ...ratings.map(packRating)]], power: {} } } });
+    expect(read({ price: 100, gate: -20000 }, [{ luck: -40 }])).toMatch(/Millbrook.*100 more.*\$200 less/);
+    expect(read({}, [{ luck: -40 }])).toMatch(/Tully.*Condor.*luck.*0.40/);
+    expect(read({}, [{ luck: -40, heat: 28 }])).toMatch(/feud.*0.28/);
+  });
 });

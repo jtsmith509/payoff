@@ -27,7 +27,7 @@ import type { PromoDraft } from './promos';
 import type { CareerFeature, CareerOpening, ScenarioVerdict, ScenarioState, WeekAnswers, World } from '@payoff/engine';
 import { STANDARD_LOOP, MARKET_TOWN, TRAIT_NAMES, TASTE_OF, readMarketSave, writeMarketSave, ECONOMY_VERSIONS, PREMISE_KINDS, isFallScore, isStipulation, isValidPrice, type Cents, type HallRate, type SettledTune } from '@payoff/engine';
 import { loadPinnedConstants } from '@payoff/constants';
-import { recoverTv, type WeekReport } from './report';
+import { readRating, recoverTv, type WeekReport } from './report';
 import { airOk, packReports, payrollOk, reviewDue, tvOk, unpackReports, validFacts, validReviews, type YearFacts, type YearReview } from './year';
 import { CHANNEL6, BIDS, MISSING_DRAFT, PROMOTION, ROAD, scenarioDef, type Drafted } from './scenarios';
 import { closeDate } from './career-close';
@@ -216,6 +216,27 @@ export function savedEditions(raw: unknown, world: World): Editions {
   }));
 }
 
+const houseKeys = new Set(['heat', 'sides', 'settled', 'returns', 'special', 'closer', 'price', 'gate']);
+function validCauses(value: unknown, nights: readonly unknown[]): boolean {
+  if (!isObj(value) || Object.keys(value).length !== 2 || !isObj(value.power) || !isArr(value.nights) || value.nights.length !== nights.length) return false;
+  for (const [id, pair] of Object.entries(value.power)) {
+    if (!text(id) || !isArr(pair) || pair.length !== 2 || pair[0] === pair[1] || !pair.every(x => Number.isSafeInteger(x) && x >= 0)) return false;
+  }
+  return value.nights.every((row, i) => {
+    const night = nights[i];
+    if (!isObj(night) || !isNum(night.attendance) || !isNum(night.capacity) || !isArr(night.matches)
+      || !isArr(row) || row.length !== night.matches.length + 1) return false;
+    const [house, ...ratings] = row;
+    if (!isObj(house) || (house.price === undefined) !== (house.gate === undefined)) return false;
+    for (const [key, delta] of Object.entries(house)) {
+      if (!houseKeys.has(key) || !isNum(delta) || !Number.isSafeInteger(delta)) return false;
+      if (key !== 'gate' && (!delta || Math.abs(delta) * 20 < night.attendance
+        || night.attendance - delta < 0 || night.attendance - delta > night.capacity)) return false;
+    }
+    return ratings.every(r => isArr(r) && readRating(r) !== null);
+  });
+}
+
 function checkReport(r: unknown, k: number): void {
   const bad = (what: string) => new Error(`week report ${k + 1} is damaged (${what})`);
   if (!isObj(r)) throw bad('not a report');
@@ -257,6 +278,8 @@ function checkReport(r: unknown, k: number): void {
       if (m.ids !== undefined && !(isArr(m.ids) && m.ids.length === 2 && m.ids.every(isStr))) throw bad('a match\'s wrestlers');
     }
   }
+  if (r.forecast !== undefined && (!isObj(r.forecast) || (r.forecast.causes !== undefined &&
+    (r.archived || !validCauses(r.forecast.causes, r.nights))))) throw bad('causes');
   // An item's paper (Parking lot 73) is optional (older reports have only the text) but must be whole when present.
   if (r.payLetters !== undefined && !(isArr(r.payLetters) && r.payLetters.every((group) => isArr(group) && group.length
     && group.every((p) => isObj(p) && isStr(p.id) && isStr(p.name) && typeof p.raised === 'boolean')))) throw bad('a pay letter');
