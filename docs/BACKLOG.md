@@ -704,6 +704,19 @@ A part of the website that tells how the game was made and says outright where A
 
 Payoff needs a logo, its social profiles and the artwork to go with them before anybody is invited in. The logo comes first, because the profile picture, the banners and the store art are cut from it. Then: the r/PayoffWrestlingGame page and the other profiles in the game's own voice, a short and a long description, screenshots taken at the right sizes, and a press page. The disclosure in 175 goes on every one of them. The older lists are under Reviews 37 to 39 in the long-term section.
 
+### 177. The page that sells the game (raised 2026-12-24)
+
+**Status:** the owner asked for it. It needs a design and a yes, after the logo (176) and with the disclosure's wording (175).
+
+Somebody who has never heard of Payoff needs one page that shows what it is: the feature list, screenshots, maybe a video walkthrough, and a way to play. The owner's words: "a marketing page that shows the feature list, screenshots, maybe a video walkthrough, etc."
+
+- **Open with a decision, not a feature.** Two wrestlers, one of them has to lose, and the player finds out why that's hard. The demo is the best argument, so Play is on the first screen.
+- **Only the real game.** Every picture is a screenshot of a page a player can reach, on a computer and on a phone, taken from the build that's live and retaken when a page changes. No mock-ups and no painting passed off as play.
+- **A short feature list with the proof beside it.** Each line gets the screenshot that shows it. What isn't built yet is on its own line and says so. The VibeCodingScore reports in 175 marked games down for long lists with nothing behind them.
+- **The video, if we make one:** one week from the price to the paper, played for real, with captions, and no sound until somebody asks for it. The office music and the show sounds are already ours to use.
+- **The disclosure is on the page,** in the same words as everywhere else, with a link to How Payoff was made (175).
+- Questions for the design: does it replace today's front door at payoffwrestling.com or sit beside it, and does the page collect anything, such as an email address for launch news? My advice is to collect nothing.
+
 ## Long term
 
 Bigger directions for later: other eras and territories (the 1960s, Japan, the prequel), new systems still at the idea or design stage, expansions, and work the owner has parked or deferred. An item moves to Short term when the owner picks it up.
