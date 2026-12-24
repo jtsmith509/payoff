@@ -6604,6 +6604,15 @@ A station review with no counting shows is an early look. In the deciding week t
 - Watch again uses the same plan while the results are open. It gives focus back to its button, without running the week or handing over the results again. Motion off and leaving the page keep their existing behavior. Highlights stays open.
 - *Checks.* show-play and show-after cover a minute on pause, remaining time at 2×, the bells, navigation and a title change on the undercard. Browser checks 1360–1362 cover focus, keys, taps, screen sizes, the three choices, replay and the stored bytes. On a sideways phone with a two-row control bar the falls slip uses tighter line spacing. Check 772 covers a wrapped heading and result as well as the booker’s note.
 
+**I473 (2026-12-24). Three small leftovers (Version 340, backlog 52, 60 and 94).** Three ends of finished features, left since early December.
+
+- **The next newcomer.** Under Develop prospects the booker keeps one regular spot for the newcomer he rates best. When that newcomer had nobody to work with, the spot was lost and a second newcomer who could have used it sat out. The spot now goes to the best one who can be booked. If the first is already on the card, the second gets no extra bout. The booker's note names the newcomer who has it.
+- **How often.** Almost never, so nothing needed the owner's say. `sim style` on 40 territories gives the same report before and after, to the byte. In 20 three-year careers from the draft the first newcomer was never left off (281 cards). With women on the roster it was 2 cards in 1,073. Every other philosophy books as before.
+- **Booking from the shortlist** was already there. In The Vacant Belt, *Book this pairing* opens Saturday's main event with both names in, and the winner, finish and time are ready to set. Two men the crowd likes bring the warning. Check 115 now holds it to that.
+- **The opening letter stays closed.** Dismissed, it came back on the next reload until the first week had been played. The browser now remembers the last twenty careers it was dismissed in. The save isn't touched.
+- **Engine 0.79.0.** Saves from 0.78.0 load as they are.
+- **Checks:** `style.test.ts`, `opening-letter.test.ts`; browser checks 1430 and 115.
+
 **I468 (2026-12-24). Theme, Back and safe keys (Version 335, backlog 29 and 78).** Page only. What was left of two old lists: a theme that can be chosen, a Back button that shuts what's open, and shortcuts that can't approve anything by accident.
 
 - **A theme.** Settings offers System, Light and Dark, kept in this browser with the text size and the table spacing. Settings is navy either way, so a scrap of the desk's paper beside the choice shows it. It goes on before the page is drawn, so a dark room never flashes cream, and the browser's own bar follows it.

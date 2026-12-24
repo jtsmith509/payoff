@@ -9449,13 +9449,17 @@ async function webkitOffice(browser) {
     const booked = pairBtn ? await pairBtn.getAttribute('id') : null;
     // The prospect's strategy: he takes the vacant belt from the veteran, clean, on top of April's card.
     const proName0 = (start.pro.match(/^(.+) is the newcomer/) ?? [])[1] ?? '?';
-    let picked = '';
+    let picked = '', shortlisted = null;
     if (pairBtn) {
       await pairBtn.click();
       await page.waitForSelector('#big-card.builder #step-winner', { timeout: 30000 });
       const winId = await page.$$eval('#step-winner [id^="winner-"]', (bs, nm) => (bs.find((b) => b.textContent.trim().startsWith(nm)) ?? bs[0]).id, proName0);
       picked = (await page.textContent(`#${winId}`)) ?? '';
+      // The bout opens from the shortlist with both names in, and two men the crowd likes bring the warning (I473).
+      const both = await page.$$eval('#step-winner [id^="winner-"]', (bs) => bs.map((b) => b.id.replace('winner-', '')).sort().join('-'));
       await page.click(`#${winId}`);
+      await page.waitForSelector('#bout-warnings');
+      shortlisted = { both: `book-title-${both}` === booked, warned: /Two faces in the main event/.test(await page.textContent('#bout-warnings')) };
       if (await page.$('#change-finish')) await page.click('#change-finish');
       await page.click('#finish-clean');
       await lengthAtLeast(page, 1);
@@ -9498,13 +9502,13 @@ async function webkitOffice(browser) {
       && panel.head === 'The Heavyweight Championship is vacant' && /took it to the .+ office\. It's won in the main event of a big show: week 17's or week 21's\./.test(panel.lead)
       && panel.vet.includes(vetName) && /the veteran, Drawing Power/.test(panel.vet) && panel.pro.includes(proName) && /the prospect, Drawing Power \d+ · a newcomer, \d+ short of the 500 May needs/.test(panel.pro)
       && panel.cands >= 3
-      && april.week === '17' && /^To April's Saturday/.test(april.mast) && booked !== null && picked.startsWith(proName)
+      && april.week === '17' && /^To April's Saturday/.test(april.mast) && booked !== null && picked.startsWith(proName) && shortlisted.both && shortlisted.warned
       && holder === `${proName} holds the Heavyweight Championship` && ring.shot === 'belt' && ring.news.includes(proName) && /new champion/.test(ring.news) && !/first champion/.test(ring.news)
       && /^(You won .+ holds the belt\. May drew \$[\d,.]+|You lost (The belt is still vacant|May’s gate fell \$[\d,.]+ short|.+ needed [\d.]+ more Drawing Power))\.$/.test(end.heading)
       && end.goals.length === 3 && /^.Crown a new champion: /.test(end.goals[0]) && /^.May's Saturday grosses \$7,000 or more: /.test(end.goals[1]) && /^.A champion with Drawing Power 500 or more: /.test(end.goals[2])
       && /^May's Saturday\$[\d,]+(?:\.\d\d)?[\d,]+ of 4,000 · March's: \$4,000$/.test(end.house) && /^The champion's Drawing Power([\d.]+(, [\d.]+ short of 500)?against 500|no champion)$/.test(end.star)
       && errors.length === 0,
-      `the Vacant Belt: New Game on Port Quinlan's philosophy, the takeover's slip and its two men, the belt and the two men on This week, the owner books their pairing for April's belt and the prospect wins it, and May's finale (${JSON.stringify({ ng, sandbox, start, panel, april, booked, picked, ring, holder, end, errors })})`);
+      `the Vacant Belt: New Game on Port Quinlan's philosophy, the takeover's slip and its two men, the belt and the two men on This week, the owner books their pairing for April's belt and the prospect wins it, and May's finale (${JSON.stringify({ ng, sandbox, start, panel, april, booked, shortlisted, picked, ring, holder, end, errors })})`);
   }
   // 116. Feud premises on the page (D178, the leverage plan's slice 1b), in a sandbox (territory 3) on Veteran. At the
   // Cards, Premises this week lists the booker's picks. Start a feud (D209) offers a pair's three premises with their fits;
@@ -36165,6 +36169,30 @@ async function webkitOffice(browser) {
       }) });
     }
     check(seen.every((s) => s.least >= 12 && !s.cut && s.inside && !s.sideways) && !errors.length, `a picture card's back can be read on a phone (${JSON.stringify({ seen, errors })})`);
+    await ctx.close();
+  }
+
+  // 1430. The opening letter, dismissed, stays closed after a reload for that career and opens again for the next (I473).
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const out = {};
+    const up = () => page.evaluate(() => !!document.querySelector('#intro'));
+    const start = async () => {
+      await page.click('#new-game'); await page.click('#scenario-promotion-1952'); await page.click('#start-promotion');
+      await page.waitForSelector('#draft-start', { timeout: 60000 }); await page.click('#draft-start');
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    };
+    const again = async () => { await page.reload(); await continueRun(page); await page.waitForSelector('#home, #confirm-owner'); };
+    await start();
+    out.new = await up();
+    await again();
+    out.unread = await up();
+    if (out.unread) await page.$eval('#intro-close', (b) => b.click());
+    await again();
+    out.read = await up();
+    await page.reload(); await start();
+    out.next = await up();
+    check(out.new && out.unread && !out.read && out.next && !errors.length, `the opening letter stays closed for its career (${JSON.stringify({ out, errors })})`);
     await ctx.close();
   }
 

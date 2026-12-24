@@ -77,6 +77,7 @@ import { playShow, type PlayOpts } from './show-play';
 import { browserSwitch } from './browser-switch';
 import { readingSettings } from './reading';
 import { guardHeldKeys } from './held-keys';
+import { putAway, wasPutAway } from './opening-letter';
 import { officeMusic } from './office-music';
 import { SOUND_SETTING_TEXT, firstForWeek, makeMixer, playDesk, sound, soundBase, type Mixer } from './show-sound';
 import { introBase, introDue, readIntroIndex } from './intro';
@@ -6504,7 +6505,7 @@ function homeProps(): HomeProps {
   const nodes: HomeNodes = {
     finished,
     turn: folded(weekTurn()),
-    strips: [!introDismissed && !g.reports.length ? introPanel() : null, recap ? recapPanel(recap) : null,
+    strips: [!introDismissed && !g.reports.length && !wasPutAway(g.run?.id) ? introPanel() : null, recap ? recapPanel(recap) : null,
       // While the first-week guide shows how it went, the full review is on Home (D140); otherwise the Courier has it.
       ...(guideReview ? [weekReview(last, recap), resultCoach()] : []),
       g.guide && d && !panel && !builds.loop && !builds.big ? cardCoach(weekAction(wf, calls)) : null, homeCommit(), reportEntry()].filter((x): x is HTMLElement => x !== null),
@@ -7768,7 +7769,7 @@ const courierStill = (a: string, b: string, top: string, shot: RingShot, night: 
 
 /** The takeover (D128 H1): who the promotion is, before the first week. */
 function introPanel(): HTMLElement {
-  const dismiss = () => { introDismissed = true; focusAfter = 'home-title'; render(); };
+  const dismiss = () => { introDismissed = true; putAway(game!.run?.id); focusAfter = 'home-title'; render(); };
   const p = profile(), w = game!.world;
   if (scorecard()) {
     const roster = w.promotion?.roster.length ?? 0, first = (() => { for (let wk = w.week + 1; wk <= horizon(); wk++) if (calendarWeek(wk).isBigShowWeek) return wk; return 0; })();

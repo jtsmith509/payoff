@@ -20,7 +20,7 @@ import { freeWinner, heldPairs, leanPromos, leanValues, leanedWeek, leansOn, res
 import { boutIdeas, protectedStarsOf, type BoutIdea, type IdeaWhyCode } from './judgment';
 import { finishLine, finishesPass, fitFinishes } from './finishes';
 import { PREMISE_TITLE, bookerPremise, openPremise, premiseIdea, type PremiseChoice, type PremiseKind, type PremiseSubject, type ProgramPremise } from '../rel/premise';
-import { FEUD_SPEAKER_MARGIN, credibleNewcomer, featuredSlots, feudRunsOn, newcomerBout, promoSpeaker, rosterLift, styleNote, styledOrder } from './style';
+import { FEUD_SPEAKER_MARGIN, featuredSlots, feudRunsOn, newcomerSpot, promoSpeaker, rosterLift, styleNote, styledOrder } from './style';
 
 /**
  * The M1a greedy booker (spec §7.2), a pure function of its view (brief §3.9).
@@ -260,11 +260,8 @@ function bookWeek(view: BookerView, c: Constants, rng: RngSource, lean?: Lean): 
     const taken = new Set(used);
     const out: typeof pairs = [];
     // Develop prospects keeps the credible newcomer's regular spot first (D158, I240), across the alignments if he can.
-    const nc = lifted && view.rosterStyle === 'develop' ? credibleNewcomer(view) : null;
-    if (nc && !taken.has(nc.id) && pairs.length < c.MAX_CARD_MATCHES) {
-      const spot = newcomerBout(view, nc, candidates(true, taken)) ?? newcomerBout(view, nc, candidates(false, taken));
-      if (spot) { out.push({ a: spot[0], b: spot[1], program: false, blowoff: false }); taken.add(spot[0]).add(spot[1]); }
-    }
+    const spot = lifted && pairs.length < c.MAX_CARD_MATCHES ? newcomerSpot(view, (id) => !taken.has(id), (opposite) => candidates(opposite, taken)) : null;
+    if (spot) { out.push({ a: spot[0], b: spot[1], program: false, blowoff: false }); taken.add(spot[0]).add(spot[1]); }
     for (const opposite of [true, false]) {
       const weigh = ([a, b, v]: readonly [string, string, number]) => (lifted ? v * rosterLift(view, byId.get(a)!, byId.get(b)!) : v);
       const fill = candidates(opposite, taken).sort((p, q) => weigh(q) - weigh(p) || (p[0] < q[0] ? -1 : p[0] > q[0] ? 1 : p[1] < q[1] ? -1 : 1));
