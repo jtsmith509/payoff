@@ -189,6 +189,8 @@ An outside audit played all six storylines and proposed Promotion Mode: an eight
 
 **Status:** Millbrook Armory approved as the visual reference under 101. The owner wants more pictures, local writing and memorabilia for each stop. Version 312 (I445) adds a [painted street for each stop](../design/five-streets/README.md) above the hall on the booking sheet. The practical details stay on the first phone screen. See 41, 44, 53, 99 and 100.
 
+**Queued:** the first keepsake, a ticket stub from a Millbrook show the player ran ([Q113](queue/Q113-a-stub-from-millbrook.md), D239). The other six drawings are in [Q75’s study](../design/town-keepsakes/README.md).
+
 **Open:** Give each stop its own interior, local voices and memorabilia. Try an illustrated route and a scrapbook of tickets, bills, clippings and gate tallies drawn from shows the promotion actually ran. Start with Millbrook Armory under 101.
 
 ### 123. A simulation, not a set of levers (raised 2026-12-22)
@@ -260,6 +262,8 @@ The owner's playtest: "it is clear that we need a lot of help writing. Our stori
 
 **Bios** (the owner, 2026-12-24): "I also want to break the formulaic nature of the wrestler bios." Of the 60 complete lives, 52 have exactly five sentences, 50 give a job, 44 a way into wrestling and 54 a ring style to match. The [approved voice](writing/VOICES.md) for the files drops that pattern. Vary the length and the form too, and use facts from the wrestler's own file.
 
+**From the forum scan** (2026-12-24): players name the same voice everywhere and lines that repeat as signs of a machine. Ringside still repeats. In the reading test one cheer came back 636 times. Give the crowd’s lines the same rest the booker’s have.
+
 ### 130. A results page you can act on (raised 2026-12-23)
 
 **Status:** approved by the owner on 2026-12-24 and queued as [Q107](queue/Q107-why-it-went-that-way.md), which saves why each result happened, and [Q108](queue/Q108-the-paper-in-pictures.md), which builds the page. They approved the second sketch: [page 3 of A week in pictures](../design/week-in-pictures/week-in-pictures.html) ([still](../design/week-in-pictures/paper.webp)). See [the design](superpowers/specs/2026-12-24-week-in-pictures-design.md).
@@ -283,7 +287,7 @@ The second sketch replaced this one.
 
 ### 134. Rename Star Power (raised 2026-12-23)
 
-**Status:** the owner is deciding the name. Nothing is changed.
+**Status:** the owner chose Drawing Power on 2026-12-24 (D239). Queued as [Q111](queue/Q111-drawing-power.md). The tier called Star keeps its name.
 
 The owner: "I'm also afraid 'Star Power' of a wrestler is too similar to 'star rating' of a match. Should we change 'Star Power' to 'Draw Power'?" **Recommended:** Drawing Power. "Draw" already means a match nobody wins, on about 135 lines.
 
@@ -302,58 +306,6 @@ The owner, on the broadcast sketch: "Once its done, I want to explore whether we
 **First to look at:** booking the main event, starting a feud, and ticket prices.
 
 **On Hard,** recommended: keep the reasons and the results, and hide the forecast ranges and the odds. To settle with 133's design, since the broadcast is the first screen to need it.
-
-### 139. A living talent market, and a share of the gate you set (raised 2026-12-23)
-
-**Status:** release 1 shipped in Version 295 (I428, [Q24](queue/Q24-living-market.md) and [Q25](queue/Q25-living-market-page.md)). New Promotion Mode careers have a living market and names that draw. [Measurements](MARKET-REPORT.md) and [the page report](queue/reports/Q25.md) cover the owner's [approved design](superpowers/specs/2026-12-23-talent-market-design.md). This item takes over the wider market in 88. Release 2, the share of the gate (Version 296, [Q50](queue/Q50-gate-share.md)), is built and switched off: a player who keeps swapping for bigger names earns about $29,000 more over two years than the best steady share. [Q50's second look](SHARE-REPORT.md) found it's the new rule, not the market: under today's pay the same player loses to the ordinary office in 33 of 40 territories. A price for breaking a deal shrinks the lead, and by the time it's gone it has closed offices that did nothing unusual. **With the owner:** what should stop constant swapping.
-
-**Speed (Version 321, I454).** In [14 paired Q56 rounds](queue/reports/Q62.md) the living week fell from 3.61 to 3.08 ms of main-thread CPU time, a median saving of 13.6% per round. The older market sped up too. Against that faster week the living market still cost 18.1% extra in a separate 16-round comparison, above the 15% target. See 154.
-
-**Open:** release 2 lets the player set the wrestlers' share of the gate. [Q50](queue/Q50-gate-share.md) and [Q51](queue/Q51-gate-share-page.md) follow [the Version 296 plan](superpowers/plans/2026-12-23-gate-share.md).
-
-**What the owner asked for**
-- Hiring and firing from day 1.
-- A pool that doesn't dwindle: new wrestlers turn up at random, and others sign elsewhere and leave. "Only having one mediocre wrestler left after a few months doesn't work."
-- New wrestlers coming in, "especially to experience booms and busts".
-- "The primary budget constraint needs to be a percentage of the gate allocated to wrestlers." That share is a hard cap on the points you can promise. Guarantees then have to be balanced against costs, revenue and margin.
-
-**Before release 1** (100 worlds, two years, the computer running the office; economy 1, whose pool rules are the same)
-- The pool opens with the 14 wrestlers nobody drafted. They leave between weeks 6 and 16, best first (`DRAFT.LEAVE_FROM`, `LEAVE_TO`).
-- After that, newcomers arrive at 0.4 a week and stay eight weeks (`ARRIVAL_SCHOOL_RATE`, `ARRIVAL_OTHER_RATE`, `UNSIGNED_WEEKS`). All of them are beginners with no Star Power.
-
-| Week | Free agents, middle world | Worlds with two or fewer |
-| --- | --- | --- |
-| 1 | 14 | 0% |
-| 10 | 12 | 0% |
-| 14 | 7 | 0% |
-| 21 | 3 | 49% |
-| 52 | 3 | 41% |
-
-- From week 17 on, the best free agent is no better than anyone on the roster 54% of the time, and better than half of it under 1% of the time.
-- Signing and releasing already work in week 1, at the Office (browser check 356). The booker suggests nothing until he has four weeks of results.
-- Someone you release leaves the game. They never go back on the market.
-- The limit is a fixed 75 points, 1% of the gate each. In the owner's week 21, pay came to $8,255 on a $13,511 gate, 61%.
-
-**The history, as far as search excerpts show** (the pages themselves weren't read)
-- Promoters usually set aside 30 to 40% of the gate for wrestlers, and Fred Kohler set aside 60% ([Pro Wrestling Stories](https://prowrestlingstories.com/pro-wrestling-stories/1950s-wrestling-gimmicks-changed-business/)). That's one website, with no source given.
-- The undercard was usually paid a flat fee. Main eventers were usually paid a share of the gate ([an LSU dissertation](https://repository.lsu.edu/cgi/viewcontent.cgi?article=3328&context=gradschool_dissertations)).
-
-**Three ways to run the market**
-1. **Top it up.** Keep about a dozen on the list, replaced at random. Simple, but it feels like a shop.
-2. **A living market (recommended).** About a dozen on average, swinging between a rich stretch and a thin one. Everyone has a reason to be there and is only around for so long: a name between territories, a veteran on the way down, a beginner, someone you let go. The good ones get signed first.
-3. **Real rivals with real rosters.** The truest version. It needs 131 first.
-
-**The share of the gate**
-- You set it, between about 30% and 60%, starting at 40%. Points can never add up to more. Raising it brings bigger names to the market and costs you on every show. You can't lower it past what you've already promised.
-- The points wrestlers ask for come down to fit, since a fixed 75 is more than even Kohler's figure.
-- The lever: points for the names who draw, flat money for the undercard. Version 271's trade between guarantee and points already works per wrestler.
-- **Measured on 2026-12-23** (a throwaway copy, 16 worlds, two years): with Star Power selling what it sells today, 30% is best in all 16. Star Power barely sells tickets: 200 more for the whole roster raises the gate 3%. With names that draw (11%) and guarantees that fall as the share rises, a steady office does best at 50% in 9 worlds and at each other share in 2 or 3. An office that keeps swapping people for bigger names does best at 60% in 15.
-
-**Booms and busts, two kinds:** stretches when the market is rich or thin, and newcomers whose future is uncertain, so a few become stars and most don't.
-
-**Ties:** 70 and 88 (money and hiring), 108 (the 75 points), 131 (rivals), 134 (Star Power's name).
-
-**From 118** (2026-12-24): trade offers at renewal, on raises or for later hires, and any change to sandbox or storyline pay.
 
 ### 140. Ring, Talk and Look, and clear types of wrestler (raised 2026-12-23)
 
@@ -462,7 +414,7 @@ The belt had about 8 reigns in two years, close to a new champion every three mo
 
 ### 143. Music (raised 2026-12-23)
 
-**Status:** open. The next step is a brief for a music generator, written with the owner's agreement on where music plays.
+**Status:** the owner chose one slow office tune with its own switch on 2026-12-24 (D239). [The brief](MUSIC-BRIEF.md) is written. **With the owner:** make a few tries and pick one. The switch gets its Build job when there’s a tune.
 
 **What the owner asked for:** "high quality but synthetic era appropriate music. I'm thinking just instrumentals, maybe slow jazz or big band, something that repeats simply so we're not having to make massive amounts of music."
 
@@ -488,7 +440,7 @@ The belt had about 8 reigns in two years, close to a new champion every three mo
 
 ### 144. A good early match can steal the show (raised 2026-12-22, from Q6)
 
-**Status:** measured twice; needs the owner's yes. Nothing is built.
+**Status:** the owner said yes on 2026-12-24 (D239). Queued as [Q112](queue/Q112-the-opener-can-steal-it.md), which measures it again on today’s rules first.
 
 The main event is the best match on 71% of nights, so the card's order rarely surprises anyone. [Q6](EARLY-MATCH-REPORT.md) tried moving some of the main event's production money to the opener. [Q19](OPENER-SHARE-REPORT.md) checked the answer on 200 fresh territories.
 
@@ -500,6 +452,8 @@ The main event is the best match on 71% of nights, so the card's order rarely su
 ### 148. One trick beats the booker (raised 2026-12-23, from Q28)
 
 **Status:** open. [Q34](STOP-THE-TRICK-REPORT.md) tried three small rules in 60 new territories, and none stopped it: draws still won 47 to 53, disqualifications 53 or 54, and never settling 49 to 54. Today's rules stay for now. [Q49](STOP-THE-TRICK-REPORT.md#part-two--where-does-a-trick-stop-paying) tried rules about a run of the same finish. The best pair cut what draws add from $47,045 to $17,543 and disqualifications from $27,536 to $9,834. Never settling still won 45 of 47 and kept $69,659, so today’s rules stay. [Q58](STOP-THE-TRICK-REPORT.md#part-three--what-does-settling-a-feud-cost) asked what a player loses by settling: $2,255 at the gate over four weeks and $5,941 over 26, because the next feud starts cold. Stopping a feud’s growth after six weeks cut the gap from $75,473 to $41,061, and never settling still won 32 of 40. [Q101](STOP-THE-TRICK-REPORT.md#part-four--a-quicker-start-after-a-payoff) tried the other half, a quicker start for the feud that follows a payoff. Never settling still won 31 to 37 of 40, because fewer than seven of the booker's 24 feuds a year are declared and only a declared one gets the help. Today's rules stay.
+
+**From the forum scan** (2026-12-24): "exploits that just rendered the game boring" is on players’ short list of what’s wrong with AI-made games, and fans of management sims care most about balance.
 
 **Next:** a design with the owner. Five studies of small rules have not stopped it, so the answer is a bigger idea about what a crowd does with a feud that never ends.
 
@@ -623,21 +577,41 @@ In Road to December, 26 of 100 territories still reach the Lamplight Classic wit
 
 ### 163. One look, one name on the phone (raised 2026-12-24, from the phone review)
 
-**Status:** proposed to the owner. Not approved yet.
+**Status:** on the list at the owner’s request (2026-12-24). It needs a sketch and the owner’s yes before anything is built.
 
-An outline only on what you can press, three button styles, one name for each step, a small × in place of *Dismiss*, and no words under 12 px. It also answers "it looks like everything else": fewer left bars, all-caps labels and dots. See [the phone review](PHONE-REVIEW.md).
+An outline only on what you can press, three button styles, one name for each step, a small × in place of *Dismiss*, and no words under 12 px. The same clean-up on every screen size is 166. See [the phone review](PHONE-REVIEW.md).
 
 ### 164. Shorter first screens on the phone (raised 2026-12-24, from the phone review)
 
-**Status:** proposed to the owner. Not approved yet. It waits for the three pages in pictures (Q105, Q106 and Q108), which change the same screens.
+**Status:** on the list at the owner’s request (2026-12-24). It needs a sketch and the owner’s yes, and it waits for the three pages in pictures (Q105, Q106 and Q108), which change the same screens.
 
 One line for the week, one row above the tabs, a Card tab that opens on the match, Draft and Roster rows rebuilt for a phone, and one note at a time on Home. See [the phone review](PHONE-REVIEW.md).
 
 ### 165. Say how the game is made (raised 2026-12-24, from the forum scan)
 
-**Status:** needs the owner's words. Nothing is built.
+**Status:** on the list at the owner’s request (2026-12-24). It needs the owner’s words. Nothing is built.
 
-Players' angriest complaint is finding AI pictures nobody told them about. Credits lists the typefaces and says every name is invented, but not that the pictures were made with AI. One plain line in Credits, and the same on the store page if there is one. Steam asks for it there.
+Players' angriest complaint is finding AI pictures nobody told them about. Credits lists the typefaces and says every name is invented, but not that the pictures were made with AI. One plain line in Credits, and the same on the store page if there is one. Steam asks for it there. Music (143) belongs in the same line.
+
+### 166. Look like nobody else (raised 2026-12-24, from the forum scan)
+
+**Status:** on the list at the owner’s request. It needs a sketch and the owner’s yes before anything is built.
+
+"It all looks the same" is one of the two most common complaints about AI-made sites and apps. Payoff's posters, halls and faces are its own. Around them, the page uses the marks people have learned to spot. Its styles hold about 50 rules for a coloured bar down the left of a box and 104 for all-caps labels, and there are about 650 middle dots in the code, as in "Heel · Power · 29".
+
+- Keep the paper, which fits 1952, and the poster type for things that really are printed.
+- Drop the left bars. Say what a box is some other way, or leave it plain.
+- All caps only where a printer would have set them: posters, tickets, mastheads.
+- Half the dots. Two facts can take a line each, or a sentence.
+- Sketch four screens first, before and after: Home, Roster, the bout and the results.
+
+It joins 163 on a phone. See [the scan](PHONE-REVIEW.md#what-players-complain-about).
+
+### 167. What's new (raised 2026-12-24, from the forum scan)
+
+**Status:** on the list at the owner’s request. Ready to sketch.
+
+People assume an AI-made game was made in a weekend and left. Payoff has had more than 300 versions, but a new player can't see that anybody is minding it. One short page, reached from the title and Settings: dated entries in plain words, three or four lines each, about what changed for the player and why. Newest first, small fixes left out, no version numbers a player wouldn't use. It opens by itself for nobody. Entries come from the releases that shipped, and each release adds its own.
 
 ## Long term
 
@@ -2280,6 +2254,58 @@ The owner wants a second circuit, or a circuit that varies from world to world b
 **When:** with the first national title or outside office that books your champion (131, 51's slice 5). Until then it would be a number that does nothing.
 
 **Ties:** 6, 18, 49 and 60, 51, 98, 131, 140, 141.
+
+### 139. A share of the gate you set (raised 2026-12-23)
+
+**Status:** release 1 shipped in Version 295 (I428, [Q24](queue/Q24-living-market.md) and [Q25](queue/Q25-living-market-page.md)). New Promotion Mode careers have a living market and names that draw. [Measurements](MARKET-REPORT.md) and [the page report](queue/reports/Q25.md) cover the owner's [approved design](superpowers/specs/2026-12-23-talent-market-design.md). This item takes over the wider market in 88. Release 2, the share of the gate (Version 296, [Q50](queue/Q50-gate-share.md)), is built and switched off: a player who keeps swapping for bigger names earns about $29,000 more over two years than the best steady share. [Q50's second look](SHARE-REPORT.md) found it's the new rule, not the market: under today's pay the same player loses to the ordinary office in 33 of 40 territories. A price for breaking a deal shrinks the lead, and by the time it's gone it has closed offices that did nothing unusual. **Shelved by the owner on 2026-12-24 (D239)** until rival promotions arrive (131): pay stays as it is. The branch `queue/q50-gate-share` is kept.
+
+**Speed (Version 321, I454).** In [14 paired Q56 rounds](queue/reports/Q62.md) the living week fell from 3.61 to 3.08 ms of main-thread CPU time, a median saving of 13.6% per round. The older market sped up too. Against that faster week the living market still cost 18.1% extra in a separate 16-round comparison, above the 15% target. See 154.
+
+**When it comes back:** release 2 lets the player set the wrestlers' share of the gate. [Q50](queue/Q50-gate-share.md) and [Q51](queue/Q51-gate-share-page.md) follow [the Version 296 plan](superpowers/plans/2026-12-23-gate-share.md).
+
+**What the owner asked for**
+- Hiring and firing from day 1.
+- A pool that doesn't dwindle: new wrestlers turn up at random, and others sign elsewhere and leave. "Only having one mediocre wrestler left after a few months doesn't work."
+- New wrestlers coming in, "especially to experience booms and busts".
+- "The primary budget constraint needs to be a percentage of the gate allocated to wrestlers." That share is a hard cap on the points you can promise. Guarantees then have to be balanced against costs, revenue and margin.
+
+**Before release 1** (100 worlds, two years, the computer running the office; economy 1, whose pool rules are the same)
+- The pool opens with the 14 wrestlers nobody drafted. They leave between weeks 6 and 16, best first (`DRAFT.LEAVE_FROM`, `LEAVE_TO`).
+- After that, newcomers arrive at 0.4 a week and stay eight weeks (`ARRIVAL_SCHOOL_RATE`, `ARRIVAL_OTHER_RATE`, `UNSIGNED_WEEKS`). All of them are beginners with no Star Power.
+
+| Week | Free agents, middle world | Worlds with two or fewer |
+| --- | --- | --- |
+| 1 | 14 | 0% |
+| 10 | 12 | 0% |
+| 14 | 7 | 0% |
+| 21 | 3 | 49% |
+| 52 | 3 | 41% |
+
+- From week 17 on, the best free agent is no better than anyone on the roster 54% of the time, and better than half of it under 1% of the time.
+- Signing and releasing already work in week 1, at the Office (browser check 356). The booker suggests nothing until he has four weeks of results.
+- Someone you release leaves the game. They never go back on the market.
+- The limit is a fixed 75 points, 1% of the gate each. In the owner's week 21, pay came to $8,255 on a $13,511 gate, 61%.
+
+**The history, as far as search excerpts show** (the pages themselves weren't read)
+- Promoters usually set aside 30 to 40% of the gate for wrestlers, and Fred Kohler set aside 60% ([Pro Wrestling Stories](https://prowrestlingstories.com/pro-wrestling-stories/1950s-wrestling-gimmicks-changed-business/)). That's one website, with no source given.
+- The undercard was usually paid a flat fee. Main eventers were usually paid a share of the gate ([an LSU dissertation](https://repository.lsu.edu/cgi/viewcontent.cgi?article=3328&context=gradschool_dissertations)).
+
+**Three ways to run the market**
+1. **Top it up.** Keep about a dozen on the list, replaced at random. Simple, but it feels like a shop.
+2. **A living market (recommended).** About a dozen on average, swinging between a rich stretch and a thin one. Everyone has a reason to be there and is only around for so long: a name between territories, a veteran on the way down, a beginner, someone you let go. The good ones get signed first.
+3. **Real rivals with real rosters.** The truest version. It needs 131 first.
+
+**The share of the gate**
+- You set it, between about 30% and 60%, starting at 40%. Points can never add up to more. Raising it brings bigger names to the market and costs you on every show. You can't lower it past what you've already promised.
+- The points wrestlers ask for come down to fit, since a fixed 75 is more than even Kohler's figure.
+- The lever: points for the names who draw, flat money for the undercard. Version 271's trade between guarantee and points already works per wrestler.
+- **Measured on 2026-12-23** (a throwaway copy, 16 worlds, two years): with Star Power selling what it sells today, 30% is best in all 16. Star Power barely sells tickets: 200 more for the whole roster raises the gate 3%. With names that draw (11%) and guarantees that fall as the share rises, a steady office does best at 50% in 9 worlds and at each other share in 2 or 3. An office that keeps swapping people for bigger names does best at 60% in 15.
+
+**Booms and busts, two kinds:** stretches when the market is rich or thin, and newcomers whose future is uncertain, so a few become stars and most don't.
+
+**Ties:** 70 and 88 (money and hiring), 108 (the 75 points), 131 (rivals), 134 (Star Power's name).
+
+**From 118** (2026-12-24): trade offers at renewal, on raises or for later hires, and any change to sandbox or storyline pay.
 
 ## Shipped
 

@@ -29,23 +29,25 @@
 
 ## What players complain about
 
-| Complaint | Payoff |
-|---|---|
-| AI pictures that nobody told them about | Weak. Credits doesn't say. |
-| It looks like everything else | Mixed. The posters and halls are its own. All-caps labels, left bars and dots are the familiar marks. |
-| Low effort, made in a weekend | Good, though a new player can't see the work. |
-| Writing that sounds like a machine | Weak. 52 of 60 biographies have exactly five sentences. |
-| Broken screens and not knowing what to press | Mixed. Solid on a computer, not yet on a phone. |
-| One trick beats the game | Mixed. Never settling a feud beat the booker in 56 of 60 worlds. |
-| Nothing moves | Mixed. Big nights do. |
-| Too much to read | Weak. The evidence for this one is thin. |
+| Complaint | Payoff | The fix, by [backlog](BACKLOG.md) number |
+|---|---|---|
+| AI pictures that nobody told them about | Weak. Credits doesn't say. | 165, a plain line in Credits |
+| It looks like everything else | Mixed. The posters and halls are its own. All-caps labels, left bars and dots are the familiar marks. | 166, and 163 on a phone |
+| Low effort, made in a weekend | Good, though a new player can't see the work. | 167, What's new |
+| Writing that sounds like a machine | Weak. 52 of 60 biographies have exactly five sentences. | 129, the writing plan, the biographies and the crowd's lines |
+| Broken screens and not knowing what to press | Mixed. Solid on a computer, not yet on a phone. | 162 (queued), then 163 |
+| One trick beats the game | Mixed. Never settling a feud beat the booker in 56 of 60 worlds. | 148, a design with the owner |
+| Nothing moves | Mixed. Big nights do. | 158, 159 and 130, the three pages in pictures, then 143, music |
+| Too much to read | Weak. The evidence for this one is thin. | 164, and 150, the introduction |
+
+The owner asked for all of these on the list on 2026-12-24.
 
 The most useful sources: [a player who tried the demos on Reddit's AI game-making group](https://news.ycombinator.com/item?id=48541318), [another on why sports management sims are the hardest to get right](https://news.ycombinator.com/item?id=48541521), [a study of 3.2 million Reddit posts](https://github.com/iamneilroberts/claude-skills/blob/main/skills/unslop-ui/SKILL.md) about sites and apps, and [players on games that hide it](https://news.ssbcrack.com/players-frustrated-by-games-hiding-ai-generated-content-despite-steams-disclosure-policy/).
 
 ## The plan
 
 1. **Repair the phone** (backlog 162): the broken things, the zooming and the small targets. Approved, [Q110](queue/Q110-repair-the-phone.md).
-2. **One look, one name** (163): an outline only on what you can press, three button styles, one name for each step, a small × in place of *Dismiss*, nothing under 12 px. Not approved yet.
-3. **Shorter first screens** (164): one line for the week, one row above the tabs, the Card tab opens on the match, Draft and Roster rows rebuilt, one note at a time on Home. Not approved yet.
+2. **One look, one name** (163): an outline only on what you can press, three button styles, one name for each step, a small × in place of *Dismiss*, nothing under 12 px. Needs a sketch and the owner's yes.
+3. **Shorter first screens** (164): one line for the week, one row above the tabs, the Card tab opens on the match, Draft and Roster rows rebuilt, one note at a time on Home. Needs a sketch and the owner's yes.
 
 The honest line in Credits (165) joins whichever release is next once the owner has picked the words.
