@@ -4450,8 +4450,7 @@ async function webkitOffice(browser) {
   // Week 43: End Sid Tully vs The Midnight Condor (C0013, C0015) tonight with their bout taken off the cards, and End
   // Hale vs Boyle (C0006, C0017) tonight with Boyle released. The feud left off the cards misses its plan (not credited
   // as the scheduled ending), and "Book it as the main event" isn't offered for a released wrestler. Under the feud rules
-  // (D209) a week apart no longer ends a feud, so the miss reads "didn't end at the show" (it read "ended because they
-  // weren't booked together" when a week apart ended it).
+  // (D209) a week apart no longer ends a feud, so the miss says the payoff was missed and offers another date (I467).
   {
     const { ctx, page, errors } = await fresh(browser);
     await newRun(page);
@@ -4503,7 +4502,7 @@ async function webkitOffice(browser) {
     await page.click('#plan-anyway');
     await page.waitForSelector('#week-headline', { timeout: 60000 });
     const result = await page.textContent('#plan-results').catch(() => '');
-    check(/isn't booked to end tonight/.test(tully) && /Book it as the main event/.test(tullyFix) && !boyleFix && /✗ End Sid Tully vs The Midnight Condor .+ Sid Tully vs The Midnight Condor didn't end at the show\./.test(result) && errors.length === 0,
+    check(/isn't booked to end tonight/.test(tully) && /Book it as the main event/.test(tullyFix) && !boyleFix && /✗ End Sid Tully vs The Midnight Condor .+ Sid Tully and The Midnight Condor missed the payoff\. Give /.test(result) && errors.length === 0,
       `an End plan whose feud is left off the cards misses (not credited); no booking fix for a released wrestler (${week43}; ${result.trim().slice(0, 140)})`);
     await ctx.close();
   }
