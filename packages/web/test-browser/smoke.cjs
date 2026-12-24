@@ -12223,7 +12223,8 @@ async function webkitOffice(browser) {
     const end = (opts.find(([, t]) => /Classic/.test(t)) ?? opts.filter(([, t]) => /big show/.test(t)).at(-1))[0];
     const laid = await page.evaluate((E) => {
       const s = JSON.parse(localStorage.getItem('payoff-road-to-december'));
-      const roster = s.world.promotion.roster.filter((x) => s.world.wrestlers[x]?.status === 'active');
+      // Keep the test about the clashing feud. The visitor cannot work every week through the Classic (I465).
+      const roster = s.world.promotion.roster.filter((x) => s.world.wrestlers[x]?.status === 'active' && !s.world.wrestlers[x].attraction);
       const feudOf = (x) => s.world.relationships.find((r) => r.program && (r.a === x || r.b === x));
       const a = roster.find((x) => feudOf(x)), r = feudOf(a), other = r.a === a ? r.b : r.a;
       const b = roster.find((y) => y !== a && y !== other && !feudOf(y)) ?? roster.find((y) => y !== a && y !== other);
