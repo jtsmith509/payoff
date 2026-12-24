@@ -21,7 +21,7 @@ export interface Painting {
   id: string; hit: number; order: ('a' | 'b' | 'ref')[]; base: Layer; thin?: Layer; react: Layer; ropes: Layer; cage?: Layer;
   ref: Layer; figures: { a: Partial<Record<Build, FigureBuild>>; b: Partial<Record<Build, FigureBuild>> };
 }
-export interface Head { file: string; src: Rect; chin: [number, number]; crown: [number, number]; skin: string; mask?: string; side?: 'a' | 'b' }
+export interface Head { file: string; src: Rect; chin: [number, number]; crown: [number, number]; skin: string; mask?: string; side?: 'a' | 'b'; /** The skin tone an inked head was painted in. */ tone?: string }
 /** Each side has its own drawing. Keep the portrait's skin and mask swatches on either side. */
 export const inkHead = (head: Head, ink: FlashHead, side: 'a' | 'b'): Head => ({ ...head, ...ink, src: ink.src[side], side });
 export interface FinishIndex { version: 1; size: [720, 432]; paintings: Record<string, Painting | { same: string; hit: number }>; heads: Record<string, Head> }
@@ -30,7 +30,7 @@ export interface Fighter { id: string; build: Build; head: string /* portrait st
 export interface FinishInput { kind: MomentKind; a: Fighter; b: Fighter; house: House; cage: boolean }
 export type DrawStep =
   | { op: 'layer'; layer: Layer; fadeAt?: number }
-  | { op: 'tint'; layer: Layer; colour: string }
+  | { op: 'tint'; layer: Layer; colour: string; skin?: true }
   | { op: 'head'; head: Head; fallback?: Head; inkRotate?: number; place: FigureBuild['head'] };
 export interface PaintingPlan { id: string; steps: DrawStep[]; pose?: Pose }
 /** What a painting shows, as a string: the reveal key with the two plans' draw steps (fighters, heads, trunks, house, cage), so two bouts that share a reveal key but not a picture never share a cache entry. */
@@ -90,13 +90,13 @@ function paint(r: Resolved, input: FinishInput, who: { a: Dressed; b: Dressed },
     if (!f) return `no ${s} ${d.fighter.build} in ${p.id}`;
     const tone = who[f.tone ?? s];
     steps.push({ op: 'layer', layer: f.ink });
-    if (f.skin) { steps.push({ op: 'layer', layer: f.skin }); steps.push({ op: 'tint', layer: f.skin, colour: d.head.skin }); }
+    if (f.skin) { steps.push({ op: 'layer', layer: f.skin }); steps.push({ op: 'tint', layer: f.skin, colour: d.head.skin, skin: true }); }
     if (f.trunks) { steps.push({ op: 'layer', layer: f.trunks }); steps.push({ op: 'tint', layer: f.trunks, colour: d.trunks }); }
     steps.push({ op: 'head', place: f.head, ...(d.strip
       ? { head: inkHead(d.head, d.strip, s), inkRotate: inkTurn(p.id, s, d.fighter.build, f.head.rotate), fallback: d.head }
       : { head: d.head }) });
     if (f.over) steps.push({ op: 'layer', layer: f.over });
-    if (f.overSkin) { steps.push({ op: 'layer', layer: f.overSkin }); steps.push({ op: 'tint', layer: f.overSkin, colour: tone.head.skin }); }
+    if (f.overSkin) { steps.push({ op: 'layer', layer: f.overSkin }); steps.push({ op: 'tint', layer: f.overSkin, colour: tone.head.skin, skin: true }); }
     if (f.overTrunks) { steps.push({ op: 'layer', layer: f.overTrunks }); steps.push({ op: 'tint', layer: f.overTrunks, colour: tone.trunks }); }
   }
   steps.push({ op: 'layer', layer: p.ropes });

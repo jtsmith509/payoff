@@ -10,6 +10,8 @@
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isSkin } from '../src/finish-draw';
+import { facePixels, mainTone } from './skin-tone';
 import { FINISH_SCALE, FINISH_SIZE, packBuilds, rasterTools, scaled, type Build, type ManifestBuild, type Pt } from './raster';
 
 interface ManifestHead { file: string; portrait: string; chin: Pt; crown: Pt }
@@ -73,7 +75,10 @@ export async function deriveFlashes(root: string): Promise<{ files: number; byte
       return { pixels: { data, w, h: heightOut }, at: [0, 0] as Pt };
     }));
     const [a, b] = await pack(`ink-${key}`, parts);
-    heads[key] = { file: a!.file, src: { a: a!.src, b: b!.src }, chin: scaled(h.chin), crown: scaled(h.crown) };
+    // The tone its skin is painted in, so the game can bring it to the wrestler's own colour. A mask that hides the skin has none.
+    const chin = scaled(h.chin), crown = scaled(h.crown);
+    const tone = mainTone(parts.flatMap((p) => facePixels(p.pixels.data, w, chin, crown, isSkin)));
+    heads[key] = { file: a!.file, src: { a: a!.src, b: b!.src }, chin, crown, ...(tone ? { tone: `#${tone.map((v) => v.toString(16).padStart(2, '0')).join('')}` } : {}) };
   }
 
   writeFileSync(join(out, 'index.json'), `${JSON.stringify({ version: 1, size: FINISH_SIZE, frames, heads }, null, 1)}\n`);
