@@ -19818,7 +19818,7 @@ async function webkitOffice(browser) {
     const sandboxId = moved.keys[0];
     const sandboxRaw = await page.evaluate((k) => localStorage.getItem(k), sandboxId);
     const sandboxSave = JSON.parse(nodeUnpack(sandboxRaw.slice(sandboxRaw.indexOf('\n') + 1)));
-    check(moved.story === null && moved.keys.length === 1 && moved.last === sandboxId && listed.heads[0] === 'Promotions' && listed.rows[0] === 'Port Quinlan Wrestling' && /^Sandbox · Week 1, 1952 · /.test(listed.line)
+    check(moved.story === null && moved.keys.length === 1 && moved.last === sandboxId && listed.heads[0] === 'Promotions' && listed.rows[0] === 'Port Quinlan Wrestling' && /^A year from scratch · Week 1, 1952 · /.test(listed.line)
       && /Heavyweight Championship/.test(vacant) && /Vacant/.test(vacant) && sandboxSave.scenario.id === 'sandbox-year' && !sandboxSave.promo && errors.length === 0,
       `a sandbox autosave moves beside the promotions, is listed there, and Continue plays it on its own rules with its belt vacant (${JSON.stringify({ moved: { story: moved.story === null, keys: moved.keys.length, last: moved.last === sandboxId }, listed, vacant: vacant.replace(/\s+/g, ' ').slice(0, 80), errors })})`);
     // 1b. The sandbox loaded from its backup (the final fix wave, F9) plays on under its own promotion key: the story's key
@@ -35576,6 +35576,8 @@ async function webkitOffice(browser) {
   {
     const { ctx, page, errors } = await fresh(browser, undefined, { touch: true });
     await newRun(page, 3);
+    // The autosave is written with the first Office, a moment after New Game answers. A reload before it finds none.
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await page.evaluate(() => {
       const text = localStorage.getItem('payoff-road-to-december');
       for (let i = 0; i < 7; i++) localStorage.setItem('payoff-save-slot-m' + i, JSON.stringify({ id: 'slot-m' + i, kind: 'slot', name: 'Save number ' + (i + 1), savedAt: Date.now() - (i + 1) * 3600000 }) + '\n' + text);
