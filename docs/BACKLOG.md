@@ -737,6 +737,8 @@ Four of the five words never change: *Armory*, *Sports Arena*, *Legion Hall* and
 
 Each match card on the results says what the critic gave it, and the heat before and after. It doesn't say what the booking page promised, so a good call and a lucky one read alike.
 
+Part of it is there already, where nobody would look: *The week's numbers*, a closed fold under the paper, lists crowds and bouts against the forecast as text.
+
 - **Rating.** One line on each card: "Expected 3–3.75★ · got 3.75★". The bar under it marks the expected stretch, and the result lands inside it or outside. The game already saves this forecast with every match.
 - **Heat.** "Expected 1.25 · got 1.30". The forecast is shown while you book but isn't saved with the week, so saving it comes first.
 - **Drawing Power,** for a match where the booking page forecast a change. This needs saving too.
@@ -745,6 +747,22 @@ Each match card on the results says what the critic gave it, and the heat before
 - **On Champion** the booking page gives no numbers, so the results keep to what happened. A match changed at the last minute isn't judged against the old forecast.
 
 **Fits with:** 180, so the numbers you see while choosing are the ones you're judged by.
+
+### 186. The week's figures as pictures, not a wall of small text (raised 2026-12-24)
+
+**Status:** the owner, on the bottom of the results: "This data is good, but this formatting/presentation is terrible. Just a wall of small text. We need to find a better approach." A sketch comes first, then the owner's yes.
+
+The results page is about 4,200 px tall. The newspaper takes the first 3,150. Under it the page turns dark and lists the same week again as text: a line of costs, five rows of nights, a sum written out to the cent, and a table of matches that are already on the cards above.
+
+**What to build,** in place of everything under the paper:
+
+- **One answer first.** The week's profit or loss, large, with a single bar: what came in on one side, what went out on the other, split into wrestlers, halls, travel and the office.
+- **Five nights side by side.** Each is a tile with the hall's picture, seats filled as a row of heads or a bar, the money made on the night, and one mark: sold out, up on last time, or lost money. The big show's tile is larger.
+- **Press a night to open it.** Its cost bar, what helped and hurt the crowd as two or three short tags ("Closing promo +2%", "Finishes cost some buzz"), and its matches as the same cards used above, for the ones that differed that night.
+- **Say each thing once.** Match results stay on the cards. Cents, the officials' decisions and the full sum move to the Books, one press away.
+- **On a phone** the tiles stack two across and nothing scrolls sideways.
+
+**Fits with:** 185. "Crowds against the forecast" and "Bouts against the booker's forecast" are already on this page, folded shut under *The week's numbers*. They belong on the tiles and cards.
 
 ## Long term
 
