@@ -33334,6 +33334,8 @@ async function webkitOffice(browser) {
       JSON.stringify({ program: program(after), errors }));
 
     // Before I478 the same pin left the grown feud in the office's hands. Load that position with its ten weeks built.
+    // A game that old has no December rule (I489) either. With it, the office keeps the feud for the Classic and nothing needs saying.
+    delete old.world.decemberRules;
     old.world.relationships.find(r => r.key === 'C0008|C0016').program = { startWeek: 39, weeks: 10 };
     delete old.feudDesk;
     delete old.build;
