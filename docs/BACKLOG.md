@@ -622,7 +622,7 @@ Two more from the playtest are already fixed on the next release: what happened 
 
 The owner bought credits "to make more songs or sound effects. Ring announcing, etc." The office music (143) stops when a show starts, and the show has only a bell, a crowd and impacts.
 
-**In hand** ([originals and notes](../design/show-sounds/README.md)): a big band for before the bell, a short piece for a new champion, an opening for the December Classic, and nineteen calls by a ring announcer, with a welcome for each of the five towns. Six crowd recordings came on 2026-12-24: waiting, a cheer, a boo, a gasp, an uneasy murmur and a swell. A level roar for a hot match is still to come. Today's crowd is built from cloth, footsteps and filtered instruments, because no free recording of a real crowd was found (89).
+**In hand** ([originals and notes](../design/show-sounds/README.md)): a big band for before the bell, a short piece for a new champion, an opening for the December Classic, and nineteen calls by a ring announcer, with a welcome for each of the five towns. The crowd came on 2026-12-24: waiting, a cheer, a boo, a gasp, an uneasy murmur, a swell and a level roar. Today's crowd is built from cloth, footsteps and filtered instruments, because no free recording of a real crowd was found (89).
 
 **Proposed**
 - *Before the first bell:* the band plays under the night's title. The Classic has its own opening. The announcer welcomes the town.

@@ -38,5 +38,7 @@ Made with ElevenLabs Sound Effects through MegaScenes, 2026-12-24.
 | `crowd-uneasy.mp3` | A tense moment, under a close count | 0:05 | −16.6 LUFS. Asked for as a gasp, but it is one level murmur with no hush. It stops mid-sound, so fade the last half second |
 | `crowd-gasp.mp3` | A shock: a foul the referee missed, a stolen win | 0:05 | −9.0 LUFS, peaking at 0.4 dBFS: turn it down about 5 dB. One sharp gasp at 0.3 seconds, gone by 2.5. Cut the silence after that |
 | `crowd-swell.mp3` | The build to a main event's finish | 0:22 | −16.9 LUFS. Low for fifteen seconds, then a swell that peaks at sixteen and eases off. Asked for as a steady roar, and it isn't one |
+| `crowd-two-peaks.mp3` | Not used alone | 0:15 | −10.6 LUFS, peaking at 1.1 dBFS. Loud at both ends and 14 dB lower in the middle |
+| `crowd-roar.mp3` | Under a hot match or a main event | 0:10, loops | −10.0 LUFS, level to 0.4 dB. Made here by [roar.py](roar.py) from the loud parts of the cheer, the swell and the two peaks |
 
 Terms: https://megascenes.com/legal/terms, https://ai.google.dev/gemini-api/terms and https://elevenlabs.io/terms-of-use
