@@ -457,6 +457,7 @@ describe('Channel 6 in a saved run (Codex, channel-6 review)', () => {
     const rs = compactReports(structuredClone(reports));
     const saved = rs.at(-1)!.forecast?.causes;
     expect(saved?.power).toBeDefined();
+    saved!.rest = [['heat', 'time'], ['price']];
     expect(rs[0]?.forecast).toBeUndefined();
     expect(Object.values(saved!.power).every(([a, b]) => Number.isInteger(a) && Number.isInteger(b) && a !== b)).toBe(true);
     const loaded = checkSave(JSON.parse(saveText(saveOf(rs))), id);
@@ -465,7 +466,8 @@ describe('Channel 6 in a saved run (Codex, channel-6 review)', () => {
     const withHouse = (house: unknown) => ({ ...saved, nights: saved!.nights.map(([, ...r]) => [house, ...r]) });
     for (const broken of [null, {}, withHouse({ price: 25 }), withHouse({ gate: 123 }), withHouse({ unknown: 300 }),
       withHouse({ price: 1, gate: 'free' }), withHouse({ heat: 0 }), { ...saved, power: { C0004: [22, 22] } }, { ...saved, power: { C0004: [2.3, 8] } },
-      { ...saved, nights: [] },
+      { ...saved, nights: [] }, { ...saved, rest: [['gate'], []] }, { ...saved, rest: [['time', 'time'], []] },
+      { ...saved, rest: [['time'], ['time']] }, { ...saved, rest: ['price'] }, { ...saved, rest: [[], [], []] },
       { ...saved, nights: saved!.nights.map(([h, ...r]) => [h, ...r.map(() => [7013])]) }]) {
       Object.assign(rs.at(-1)!.forecast!, { causes: broken });
       expect(checkSave(JSON.parse(saveText(saveOf(rs))), id)).toMatch(/causes/);

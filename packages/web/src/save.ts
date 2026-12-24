@@ -27,7 +27,7 @@ import type { PromoDraft } from './promos';
 import type { CareerFeature, CareerOpening, ScenarioVerdict, ScenarioState, WeekAnswers, World } from '@payoff/engine';
 import { STANDARD_LOOP, MARKET_TOWN, TRAIT_NAMES, TASTE_OF, readMarketSave, writeMarketSave, ECONOMY_VERSIONS, PREMISE_KINDS, isFallScore, isStipulation, isValidPrice, type Cents, type HallRate, type SettledTune } from '@payoff/engine';
 import { loadPinnedConstants } from '@payoff/constants';
-import { readRating, recoverTv, type WeekReport } from './report';
+import { ratingKeys, readRating, recoverTv, type WeekReport } from './report';
 import { airOk, packReports, payrollOk, reviewDue, tvOk, unpackReports, validFacts, validReviews, type YearFacts, type YearReview } from './year';
 import { CHANNEL6, BIDS, MISSING_DRAFT, PROMOTION, ROAD, scenarioDef, type Drafted } from './scenarios';
 import { closeDate } from './career-close';
@@ -218,7 +218,13 @@ export function savedEditions(raw: unknown, world: World): Editions {
 
 const houseKeys = new Set(['heat', 'sides', 'settled', 'returns', 'special', 'closer', 'price', 'gate']);
 function validCauses(value: unknown, nights: readonly unknown[]): boolean {
-  if (!isObj(value) || Object.keys(value).length !== 2 || !isObj(value.power) || !isArr(value.nights) || value.nights.length !== nights.length) return false;
+  if (!isObj(value) || Object.keys(value).length !== (value.rest === undefined ? 2 : 3) || !isObj(value.power) || !isArr(value.nights) || value.nights.length !== nights.length) return false;
+  if (value.rest !== undefined) {
+    const rest = value.rest;
+    if (!isArr(rest) || rest.length !== 2 || !rest.every(row => isArr(row) && row.length <= 2)) return false;
+    const keys = rest.flat();
+    if (new Set(keys).size !== keys.length || keys.some(key => key === 'gate' || (!houseKeys.has(key) && !ratingKeys.includes(key)))) return false;
+  }
   for (const [id, pair] of Object.entries(value.power)) {
     if (!text(id) || !isArr(pair) || pair.length !== 2 || pair[0] === pair[1] || !pair.every(x => Number.isSafeInteger(x) && x >= 0)) return false;
   }

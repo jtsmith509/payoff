@@ -5,7 +5,7 @@
  */
 import { doingText, stampText } from './air-words';
 import type { HouseCause, RatingCause } from '@payoff/engine';
-import { readRating, type WeekCauses, type WeekTv } from './report';
+import { readRating, type WeekReport, type CauseRest, type NightLine, type MatchLine, type WeekTv } from './report';
 
 /** The parts of a week's report the notes read. */
 export interface RecapWeek {
@@ -100,39 +100,126 @@ const ratingWords: Record<RatingCause, string> = {
   cut: 'the cut for time', luck: 'bad luck',
 };
 
-/** Compare in multiples of the two thresholds. Ties stay in show order. Never add overlapping effects. */
-export function firstCause(r: {
-  nights: readonly { town: string; attendance: number; matches: readonly { a: string; b: string }[] }[];
-  forecast?: { causes?: WeekCauses };
-}): string | null {
-  let best = 0, line: string | null = null, loss = 0, unlucky: string | null = null;
-  r.forecast?.causes?.nights.forEach(([house, ...ratings], i) => {
-    const night = r.nights[i]!;
+export interface PaperPick {
+  key: HouseCause | RatingCause;
+  subject: string;
+  night: NightLine;
+  match?: MatchLine;
+  fact: string;
+  reason: string;
+  action: 'price' | 'time' | 'pair' | 'town' | 'file' | null;
+  score: number;
+}
+
+const pairing = (m: MatchLine) => [...(m.ids ?? [m.a, m.b])].sort().join('|');
+
+/** Heat is measured for the whole bill. Name a feud on it without assigning the entire house to one match.
+ * The before/after reading is kept on the last appearance of the pair, which can be in another town. */
+function heatLine(night: NightLine, heat: Map<string, number>, delta: number, people: string): string {
+  const effect = (m: MatchLine) => ((heat.get(pairing(m)) ?? 1) - 1) * Math.sign(delta);
+  const top = night.matches.filter(m => effect(m) > 0).sort((a, b) => effect(b) - effect(a))[0];
+  return top ? `With ${top.a} vs ${top.b} on the bill, the feuds meant ${people} paid.`
+    : `The feuds on the bill meant ${people} paid.`;
+}
+
+type Candidate = Pick<PaperPick, 'subject' | 'score' | 'night'> & { delta: number } & (
+  { key: HouseCause; gate: number; match?: undefined } | { key: RatingCause; match: MatchLine }
+);
+
+// When the office plays ahead it needs only the keys. Leave the copy and number formatting to the page.
+function candidates(report: WeekReport): Candidate[] {
+  const rows: Candidate[] = [];
+  report.forecast?.causes?.nights.forEach(([house, ...ratings], i) => {
+    const night = report.nights[i]!;
     for (const key of Object.keys(house) as (HouseCause | 'gate')[]) {
       if (key === 'gate') continue;
-      const delta = house[key]!, score = Math.abs(delta) * 20 / Math.max(1, night.attendance);
-      if (score <= best) continue;
-      best = score;
-      line = `In ${night.town}, ${houseWords[key]} meant ${Math.abs(delta).toLocaleString('en-US')} ${delta > 0 ? 'more' : 'fewer'} paid`;
-      if (key === 'price') {
-        const gate = house.gate!;
-        const dollars = (Math.abs(gate) / 100).toLocaleString('en-US', { minimumFractionDigits: gate % 100 ? 2 : 0 });
-        line += gate ? ` and $${dollars} ${gate > 0 ? 'more' : 'less'} at the gate` : ' and the same gate';
-      }
-      line += '.';
+      const delta = house[key]!;
+      rows.push({ key, subject: night.townId ?? night.town, night, delta, gate: house.gate ?? 0,
+        score: 20 * delta / Math.max(1, night.attendance) });
     }
     ratings.forEach((row, j) => {
-      const effects = readRating(row)!;
+      if (!row.length) return;
       const match = night.matches[j]!;
+      const effects = readRating(row)!;
       for (const key of Object.keys(effects) as RatingCause[]) {
-        const value = effects[key]!, score = Math.abs(value) / 25;
-        if (key === 'luck' ? value >= loss : score <= best) continue;
-        const reason = key === 'repeat' ? (value > 0 ? 'a fresh pairing' : 'repeating the pairing') : ratingWords[key];
-        const result = `${match.a} vs ${match.b} in ${night.town}. ${reason[0]!.toUpperCase() + reason.slice(1)} ${value > 0 ? 'added' : 'cost'} ${(Math.abs(value) / 100).toFixed(2)}★.`;
-        if (key === 'luck') { loss = value; unlucky = result; }
-        else { best = score; line = result; }
+        const delta = effects[key]!;
+        if (key === 'luck' && (delta > 0 || row.length > 1)) continue;
+        rows.push({ key, subject: pairing(match), night, match, delta, score: delta / 25 });
       }
     });
   });
-  return line ?? unlucky;
+  return rows;
+}
+
+function explain(row: Candidate, report: WeekReport, blind: boolean): PaperPick {
+  const { key, night, match, delta } = row;
+  if (match) {
+    const words = key === 'repeat' ? delta > 0 ? 'a fresh pairing' : 'the repeat' : ratingWords[key];
+    const reason = `${words[0]!.toUpperCase() + words.slice(1)} ${delta > 0 ? 'added' : 'cost'} ${(Math.abs(delta) / 100).toFixed(2)}★.`;
+    const mark = match.critic == null ? '' : ` (${match.critic}★)`;
+    return { ...row, fact: `${match.a} vs ${match.b} in ${night.town}${mark}`, reason: blind ? '' : reason,
+      action: key === 'luck' ? null : key === 'time' || key === 'cut' || key === 'pace' ? 'time' : key === 'partner' ? 'file' : 'pair' };
+  }
+  const people = Math.abs(delta).toLocaleString('en-US') + (delta > 0 ? ' more' : ' fewer');
+  let reason = `${houseWords[key][0]!.toUpperCase() + houseWords[key].slice(1)} meant ${people} paid.`;
+  if (key === 'price') {
+    const gate = row.gate;
+    const dollars = (Math.abs(gate) / 100).toLocaleString('en-US', { minimumFractionDigits: gate % 100 ? 2 : 0 });
+    const ticket = gate ? `$${dollars} ${gate > 0 ? 'more' : 'less'} at the gate` : 'the same gate';
+    reason = `At the new price, ${people} paid and the office took ${ticket}.`;
+  } else if (key === 'heat' && !blind) {
+    const heat = new Map<string, number>();
+    for (const n of report.nights) for (const m of n.matches) if (m.weekly?.heat) heat.set(pairing(m), m.weekly.heat[0]);
+    reason = heatLine(night, heat, delta, people);
+  }
+  return { ...row, fact: `${night.town} drew ${night.attendance.toLocaleString('en-US')}`, reason: blind ? '' : reason,
+    action: key === 'price' ? 'price' : 'town' };
+}
+
+// Reserve luck for a fall with no booking explanation. Within each class compare multiples
+// of 5% of the house and a quarter star. Ties retain the earlier night and match.
+type Ranked = Pick<PaperPick, 'key' | 'score'>;
+function order(a: Ranked, b: Ranked): number {
+  return Number(a.key === 'luck') - Number(b.key === 'luck') || Math.abs(b.score) - Math.abs(a.score);
+}
+
+/** Both lists use the same two-week rest, regardless of town, pair or sign. */
+function choose(r: WeekReport, rest: CauseRest) {
+  const up: Candidate[] = [], down: Candidate[] = [];
+  const led = new Set(rest.flat());
+  for (const row of candidates(r).sort(order)) {
+    if (led.has(row.key)) continue;
+    const side = row.score > 0 ? up : down;
+    if (side.length === 3 || side.some(x => x.subject === row.subject || x.key === row.key)) continue;
+    side.push(row);
+    if (side.length === 1) led.add(row.key);
+    if (up.length === 3 && down.length === 3) break;
+  }
+  return { up, down };
+}
+
+/** Calculate before packing. The archive drops the ninth-oldest forecast, which would otherwise
+ * change the leaders of every later week. Reports without this field replay in publication order. */
+export function restingCauses(week: number, history: readonly WeekReport[]): CauseRest {
+  const previous = history.findLast(r => r.week < week && r.forecast?.causes);
+  if (!previous || previous.week < week - 2) return [[], []];
+  const rest = previous.forecast!.causes!.rest ?? restingCauses(previous.week, history);
+  const { up, down } = choose(previous, rest);
+  const keys = [...up.slice(0, 1), ...down.slice(0, 1)].map(x => x.key);
+  return previous.week === week - 2 ? [[], keys] : [keys, rest[0]];
+}
+
+export function paperPicks(report: WeekReport, history: readonly WeekReport[], blind: boolean) {
+  if (!report.forecast?.causes) return { up: [], down: [] };
+  const { up, down } = choose(report, report.forecast.causes.rest ?? restingCauses(report.week, history));
+  const print = (row: Candidate) => explain(row, report, blind);
+  return { up: up.map(print), down: down.map(print) };
+}
+
+export function firstCause(r: WeekReport, history: readonly WeekReport[] = []): string | null {
+  const { up, down } = paperPicks(r, history, false);
+  const top = [...up, ...down].sort(order)[0];
+  if (!top) return null;
+  const place = top.match ? `${top.match.a} vs ${top.match.b} in ${top.night.town}` : top.night.town;
+  return `${place}. ${top.reason}`;
 }

@@ -1,6 +1,6 @@
-import { packRating } from '../src/report';
+import { packRating, type WeekReport } from '../src/report';
 import { describe, expect, it } from 'vitest';
-import { firstCause, audienceText, stationTerms, recapNotes, type RecapWeek } from '../src/recap-notes';
+import { restingCauses, paperPicks, firstCause, audienceText, stationTerms, recapNotes, type RecapWeek } from '../src/recap-notes';
 
 /** A played week with nothing in it but what a test gives it. */
 const week = (x: Partial<RecapWeek> = {}): RecapWeek => ({ nights: [], feudsEnded: [], cancelled: [], ...x });
@@ -84,9 +84,48 @@ describe('the first takeaway (I481)', () => {
   it('keeps gate and crowd together, and gives a quarter-star loss to luck only in the absence of a booking cause', () => {
     const night = { town: 'Millbrook', day: 'Tue', attendance: 500, matches: [bout('Sid Tully', 'The Midnight Condor')] };
     const read = (house: {price?: number; gate?: number}, ratings: { luck: number; heat?: number }[]) =>
-      firstCause({ nights: [night], forecast: { causes: { nights: [[house, ...ratings.map(packRating)]], power: {} } } });
+      firstCause({ week: 1, nights: [night], forecast: { causes: { nights: [[house, ...ratings.map(packRating)]], power: {} } } } as unknown as WeekReport);
     expect(read({ price: 100, gate: -20000 }, [{ luck: -40 }])).toMatch(/Millbrook.*100 more.*\$200 less/);
     expect(read({}, [{ luck: -40 }])).toMatch(/Tully.*Condor.*luck.*0.40/);
     expect(read({}, [{ luck: -40, heat: 28 }])).toMatch(/feud.*0.28/);
   });
+});
+
+describe('the two-week rest (I481)', () => {
+  const reported = (week: number, house: Record<string, number>, rows: Parameters<typeof packRating>[0][]) => ({
+    week, nights: [{ day: 'Tue', town: 'Fairview', attendance: 500, capacity: 800,
+      matches: rows.map((_, i) => ({ ...bout('Sid Tully', 'Rival ' + i), critic: 2.5, ids: ['A', 'B' + i] })) }],
+    forecast: { causes: { nights: [[house, ...rows.map(packRating)]], power: {} } },
+  } as unknown as WeekReport);
+  it('takes one cause and one subject per side, rests the lead in both columns and never totals lifts', () => {
+    const a = reported(4, { price: 100, gate: -22500, sides: 30 }, [{ heat: 85, sides: 40 }, { heat: 70, pace: 35 }]);
+    const b = reported(5, { price: 100, gate: -22500, sides: 30 }, [{ heat: 85, sides: 40 }]);
+    const top = paperPicks(a, [], false);
+    expect(top.up.map(x => x.key)).toEqual(['price', 'heat', 'pace']);
+    expect(top.up[0]!.reason).toMatch(/100 more.*\$225 less/);
+    expect(paperPicks(b, [a], false).up.map(x => x.key)).toEqual(['heat', 'sides']);
+    expect(paperPicks({ ...b, week: 7 }, [a], false).up[0]?.key).toBe('price');
+  });
+  it('gives bad luck no remedy, hides all explanations on Champion and never invents one on an old paper', () => {
+    const a = reported(1, {}, [{ luck: -95, time: -40 }, { luck: -36 }]);
+    expect(paperPicks(a, [], false).down.map(x => x.action)).toEqual(['time', null]);
+    expect(paperPicks(a, [], true).down.every(x => !x.reason && !/heat|luck/i.test(x.fact))).toBe(true);
+    expect(paperPicks({ ...a, forecast: undefined }, [], false)).toEqual({ up: [], down: [] });
+  });
+});
+
+it('rests both leads across the circuit even if every pairing changes, and falls back when nothing else qualifies', () => {
+  const make = (week: number) => ({
+    week, nights: [{ town: 'Town ' + week, attendance: 500, matches: [
+      { a: 'First ' + week, b: 'Second', weekly: { heat: [1.5, 1.8] } }] }],
+    forecast: { causes: { nights: [[{ heat: 120 }, packRating({ time: -75 })]], power: {} } },
+  } as unknown as WeekReport);
+  const g = [1, 2, 3, 4].map(make);
+  for (const r of g) r.forecast!.causes!.rest = restingCauses(r.week, g);
+  expect(firstCause(g[2]!, [g[1]!])).toBeNull(); // The first report is now archived.
+  expect(firstCause(g[0]!, [])).toMatch(/Town 1.*First 1.*Second.*120 more paid/);
+  expect(firstCause(g[1]!, g)).toBeNull();
+  expect(firstCause(g[2]!, g)).toBeNull();
+  expect(firstCause(g[3]!, g)).toMatch(/Town 4.*First 4.*Second/);
+  expect(paperPicks(g[1]!, g, false)).toEqual({ up: [], down: [] });
 });
