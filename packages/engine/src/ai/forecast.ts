@@ -234,7 +234,10 @@ export interface HeatPathWeek {
   /** A big show (or the tentpole) this week, where it could be blown off once it's built enough. */
   readonly big: boolean;
   readonly canEnd: boolean;
+  /** It drains heat this week, if it isn't paid off here. */
   readonly stale: boolean;
+  /** It was past MAX_RUN before this week: a payoff here comes after its peak. What a show's reading asks (I501). */
+  readonly staleIn: boolean;
 }
 
 /**
@@ -253,7 +256,7 @@ export function heatPath(view: BookerView, a: string, b: string, fromWeek: numbe
     const n = Math.max(1, nightsOf(wk));
     const r = heatWeek(rel, wk, { matches: Array.from({ length: n }, (_, k) => ({ stars, finish: 'dirty' as const, blowoff: false, townId: `town-${k}` })), segment: false }, { longTermPlanning: view.booker.longTermPlanning, framing: 50 }, c);
     const built = (r.program?.weeks ?? (rel.program?.weeks ?? 0) + 1);
-    out.push({ week: wk, built, heatIn: heatValue(pair.estBase, rel.heat.exponent), heat: heatValue(pair.estBase, r.heat.exponent), big: cal.isBigShowWeek, canEnd: cal.isBigShowWeek && blowoffReady(rel.program && { ...rel.program, loopMeetings: met }, view.repeatRules, c), stale: r.stale });
+    out.push({ week: wk, built, heatIn: heatValue(pair.estBase, rel.heat.exponent), heat: heatValue(pair.estBase, r.heat.exponent), big: cal.isBigShowWeek, canEnd: cal.isBigShowWeek && blowoffReady(rel.program && { ...rel.program, loopMeetings: met }, view.repeatRules, c), stale: r.stale, staleIn: (rel.program?.weeks ?? 0) > c.MAX_RUN });
     met++;
     rel = { heat: r.heat, program: r.program ?? rel.program, storyAngleWeeksLeft: 0 };
   }
@@ -291,7 +294,7 @@ export function scriptedHeatPath(view: BookerView, a: string, b: string, weeks: 
     const n = Math.max(1, w.nights);
     const r = heatWeek(rel, w.week, { matches: Array.from({ length: n }, (_, k) => ({ stars: w.stars, finish: w.finish, blowoff: w.blowoff && k === n - 1, townId: `town-${k}` })), segment: false }, { longTermPlanning: view.booker.longTermPlanning, framing: 50 }, c);
     const built = r.program?.weeks ?? (rel.program?.weeks ?? 0) + 1;
-    out.push({ week: w.week, built, heatIn: heatValue(pair.estBase, rel.heat.exponent), heat: heatValue(pair.estBase, r.heat.exponent), big: cal.isBigShowWeek, canEnd: cal.isBigShowWeek && blowoffReady(rel.program && { ...rel.program, loopMeetings: met }, view.repeatRules, c), stale: r.stale });
+    out.push({ week: w.week, built, heatIn: heatValue(pair.estBase, rel.heat.exponent), heat: heatValue(pair.estBase, r.heat.exponent), big: cal.isBigShowWeek, canEnd: cal.isBigShowWeek && blowoffReady(rel.program && { ...rel.program, loopMeetings: met }, view.repeatRules, c), stale: r.stale, staleIn: (rel.program?.weeks ?? 0) > c.MAX_RUN });
     met++;
     if (w.blowoff) break;
     rel = { heat: r.heat, program: r.program ?? rel.program, storyAngleWeeksLeft: 0 };

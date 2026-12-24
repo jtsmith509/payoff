@@ -12,7 +12,7 @@ import { payoffWarning } from './plan-status';
 import { minutesFloor, planFits } from './finishes';
 import { dateShort, saturdayOf } from './civil';
 import { matchesShort } from './repeat-words';
-import { FEUD_LAPSE_WEEKS, pronouns, type Card, type MatchBooking, type Pronouns, type WeekCards } from '@payoff/engine';
+import { FEUD_LAPSE_WEEKS, pronouns, type Card, type MatchBooking, type Pronouns, type RefusalResponse, type WeekCards } from '@payoff/engine';
 
 export type PlanKind = 'keep' | 'end' | 'protect' | 'clean-win';
 export const PLAN_KINDS: readonly PlanKind[] = ['keep', 'end', 'protect', 'clean-win'];
@@ -70,7 +70,8 @@ export interface BoutEdit { id: string; set: Partial<Pick<MatchBooking, 'wrestle
 export type PlanFix = { label: string; take: [string, string] } | { label: string; edits: BoutEdit[] } | { label: string; book: [string, string]; /** Start the feud (a loop bout), rather than book its blowoff. */ start?: boolean }
   | { label: string; /** End the owner's feuds that keep this pair's from starting (I498). */ clear: [string, string] }
   | { label: string; /** Move a feud script's blowoff to the next show the feud can reach (D135 H). */ reschedule: string }
-  | { label: string; /** Keep this week's booked result and lay out the script's later weeks from it (D209). */ replan: { script: string; week: number; beat: ScriptBeat } };
+  | { label: string; /** Keep this week's booked result and lay out the script's later weeks from it (D209). */ replan: { script: string; week: number; beat: ScriptBeat } }
+  | { label: string; /** Take back the answer to this refusal, which changed the finish the plan needs (I501). */ settle: string };
 
 /** Apply a fix's bout edits to the cards as they are now; bouts the edits don't name are left exactly as they are. A field set to undefined comes off. */
 export function applyEdits(cards: WeekCards, edits: readonly BoutEdit[]): WeekCards {
@@ -488,6 +489,45 @@ export function withScriptConflicts(plan: readonly PlanConflict[], script: reado
   const beats = script.filter(c => !drops.has(c.plan.id));
   const explained = new Set(beats.map(c => c.plan.id));
   return [...plan.filter(c => !explained.has(c.plan.id)), ...beats];
+}
+
+/** A refusal answered by changing the finish: its key (`refusal:BOUT:WRESTLER`), the bout, and who wouldn't lose it. */
+export interface ChangedFinish { readonly key: string; readonly bout: string; readonly who: string }
+export const changedFinishes = (refusals: Readonly<Record<string, RefusalResponse>> | undefined): ChangedFinish[] =>
+  Object.entries(refusals ?? {}).filter(([, r]) => r === 'change_finish').map(([key]) => ({ key, bout: key.split(':')[1] ?? '', who: key.split(':')[2] ?? '' }));
+const bookedBout = (cards: WeekCards, id: string): MatchBooking | undefined => cardsOf(cards).flatMap(([, cd]) => cd.matches).find((m) => m.id === id);
+const refusedWords = (m: MatchBooking, who: string, name: (id: string) => string): string =>
+  `${name(who)} refused to lose${m.finish === 'clean' ? ' clean' : m.finish === 'dq' ? ' by DQ' : ''} to ${name(m.wrestlers[0] === who ? m.wrestlers[1] : m.wrestlers[0])}`;
+
+/**
+ * What a changed finish did to the plans (I501, the owner's testing): `found` is where the week that will run breaks one,
+ * `before` where the cards as approved already did. A plan only the refusal broke says so, and its fix is to settle the
+ * refusal another way: the cards were right, so booking them again brought the same refusal round for ever.
+ */
+export function refusedConflicts(found: readonly PlanConflict[], before: readonly PlanConflict[], approved: WeekCards, changed: readonly ChangedFinish[], name: (id: string) => string): PlanConflict[] {
+  return found.map((c) => {
+    if (before.some((b) => b.plan.id === c.plan.id && b.text === c.text)) return c;
+    const hit = changed.map((x) => ({ x, m: bookedBout(approved, x.bout) })).find(({ m }) => m && c.plan.who.every((id) => m.wrestlers.includes(id)));
+    if (!hit?.m) return c;
+    const text = c.text.replace(/^The card strays from the script: this/, 'This');
+    return { plan: c.plan, text: `${refusedWords(hit.m, hit.x.who, name)}, so the finish was changed. ${text}`, fix: { label: 'Settle the refusal another way', settle: hit.x.key },
+      ...(c.alt && 'replan' in c.alt ? { alt: c.alt } : {}) };
+  });
+}
+
+/**
+ * The storylines that can take a changed finish as it went (I501): before the payoff, that week's beat becomes what ran
+ * and every other week stands as it was laid out. A payoff, a clean win or a protected wrestler can't: the owner settles it.
+ */
+export function refusedStories(scripts: readonly FeudScript[], found: readonly PlanConflict[], name: (id: string) => string): { scripts: FeudScript[]; notes: string[] } {
+  const notes: string[] = [];
+  return { notes, scripts: scripts.map((s) => {
+    const c = found.find((x) => x.fix && 'settle' in x.fix && x.alt && 'replan' in x.alt && x.alt.replan.script === s.id);
+    if (!c?.alt || !('replan' in c.alt)) return s;
+    const { week, beat } = c.alt.replan;
+    notes.push(`${c.text.split(', so the finish was changed.')[0]}, so ${name(beat.winner)} won${beat.finish === 'dq' ? ' by DQ' : ''} instead. The storyline goes on from there.`);
+    return { ...s, beats: { ...s.beats, [String(week)]: beat } };
+  }) };
 }
 
 /**

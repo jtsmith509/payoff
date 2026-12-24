@@ -1,4 +1,4 @@
-import { type BoutForecast, type BoutIdea, type BoutPlan, type Card, type WinTransferInput, type FinishType, premisePaidOff, PREMISE_TITLE, bookingWarnings, type HeatForecast, MATCH_MINUTES_MIN, STIPULATION_RULES, MATCH_MINUTES_MAX, type StipulationKind } from '@payoff/engine';
+import { type BoutForecast, type BoutIdea, type BoutPlan, type Card, type WinTransferInput, type FinishType, premisePaidOff, PREMISE_TITLE, bookingWarnings, type HeatForecast, MATCH_MINUTES_MIN, STIPULATION_RULES, matchTypeLift, MATCH_MINUTES_MAX, type StipulationKind } from '@payoff/engine';
 import { askFor, finishOptions, pickFinish, pickFalls, drawMinutes, pickMinutes, stipOptions, pickStip } from '../finishes';
 import { bookingBelt, titleOf, canBeTitleBout, carriesTitle } from '../title';
 import { h } from '../dom';
@@ -284,12 +284,21 @@ export function boutSteps(slot: Slot, minutesBox: HTMLElement): Array<HTMLElemen
   const sopts = stipOptions(base.kind, s, rules);
   const stipName = (k: StipulationKind | null | undefined) => (k ? STIPULATION_RULES[k].name : 'None');
   const fresh = (k: StipulationKind) => d.view.stipFresh?.[k] ?? 1;
+  // What a type adds to the night's whole house, on the card as it stands (I501): it used to print the lift to its own match.
+  const deep = b.slots.length > 1 ? b.slots.length : base.matches.length;
+  const standing: Card = { ...base, matches: Array.from({ length: deep }, (_, i) => {
+    const m = base.matches[base.matches.length - deep + i] ?? base.matches[0]!, x = b.slots[deep - 1 - i];
+    if (!x?.wrestlers) return m;
+    const { stip: his, ...bare } = m, stip = x.stip === undefined ? his : x.stip ?? undefined;
+    return { ...bare, wrestlers: x.wrestlers, ...(stip ? { stip } : {}) };
+  }) };
+  const house = (k: StipulationKind) => matchTypeLift(d.view, standing, deep - 1 - b.active, k, C);
   const stipDetail = (k: StipulationKind | null): string | null => {
     if (k === null) return blind() ? null : 'a straight match';
     const r = STIPULATION_RULES[k];
     if (blind()) return k === 'falls' ? 'a longer, paced match' : k === 'llt' ? 'the loser is gone for months' : 'a wilder fight; more risk of injury';
     const f = k === 'falls' && rules ? 1 : fresh(k), pct = (x: number) => `${Math.round(100 * x)}%`;
-    const pays = [r.stars > 1 ? `stars +${pct((r.stars - 1) * f)}` : null, r.appeal > 0 ? `house +${pct(r.appeal * (k === 'falls' && base.kind === 'loop' ? 0 : fresh(k)))}` : null].filter(Boolean).join(', ');
+    const pays = [r.stars > 1 ? `stars +${pct((r.stars - 1) * f)}` : null, house(k) >= 0.005 ? `house +${pct(house(k))}` : null].filter(Boolean).join(', ');
     const costs = [r.injury > 1 ? 'more injuries' : null, k === 'llt' ? 'the loser leaves for 12 weeks' : r.reset > 1 ? 'spends more of the feud' : null, r.minMinutes > 1 ? `${r.minMinutes} min or more` : null, fresh(k) < 1 && !(k === 'falls' && base.kind === 'loop') ? 'ran recently' : null].filter(Boolean).join(', ');
     return [pays, costs].filter(Boolean).join('; ');
   };

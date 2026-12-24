@@ -1,6 +1,7 @@
 /** The printed week. Every line and picture refers to the night actually played. */
 import { h, type Child } from '../dom';
 import { business, boutGroups, newsBout, weeklyLine, storyNight } from '../courier';
+import { bigNews, type NewsLine } from '../big-news';
 import { paperPicks, type PaperPick } from '../recap-notes';
 import type { WeekReport, NightLine, MatchLine } from '../report';
 import type { Difficulty } from '../save';
@@ -44,6 +45,8 @@ interface Paper {
   visitLine(prev: RoadVisit<WeekReport, NightLine>): string;
   soldOutNight(n: NightLine): boolean;
   promos(nights: NightLine[]): string[];
+  /** To a line's own story: the wrestler's file, or the station's letter. */
+  newsLink(x: NewsLine, id: string): HTMLElement | null;
 }
 
 function paperPhoto(r: WeekReport, p: Paper): HTMLElement | null {
@@ -156,6 +159,15 @@ function movers(r: WeekReport, p: Paper) {
     })));
 }
 
+/** Who left, a show called off, a program dropped (I501): beside the lead, never in place of it, so the picture still fits the headline. */
+function alsoNews(r: WeekReport, p: Paper) {
+  const lines = bigNews(r, p.name);
+  return !lines.length ? null : h('section', { class: 'ink-also', id: 'fp-also' }, heading('Also in the news'), lines.map((x, i) =>
+    h('div', { class: 'ink-pick' + (x.id ? '' : ' no-face') },
+      x.id ? h('span', { class: 'ink-thumb', 'aria-hidden': 'true' }, p.face(x.id)) : null,
+      h('div', {}, h('b', { class: 'ink-stamp' }, x.stamp), ' ', h('strong', {}, x.text)), p.newsLink(x, `fp-also-${i}`))));
+}
+
 export function illustratedPaper(r: WeekReport, p: Paper) {
   const photograph = paperPhoto(r, p);
   const road = r.nights.filter(n => n.kind === 'loop');
@@ -173,7 +185,7 @@ export function illustratedPaper(r: WeekReport, p: Paper) {
             const [figure, label] = item.split(' ');
             return [i ? h('span', { class: 'sr' }, ' · ') : null, h('span', {}, h('b', { class: i === 2 && net < 0 ? 'bad' : '' }, figure), ' ', label)];
           })), p.money), p.lead)),
-    p.air, findings(r, p), p.calls, p.news,
+    alsoNews(r, p), p.air, findings(r, p), p.calls, p.news,
     h('div', { class: 'fp-nights', id: 'fp-nights' },
       cards.length ? heading('The matches', 'The critic’s stars') : null, cards.map(group => matches(r, p, group)),
       cards.length ? heading('Around the circuit', 'Color shows how full each hall was') : null,

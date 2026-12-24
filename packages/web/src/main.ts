@@ -68,7 +68,7 @@ import { buildOf, castKey, withArrivals, paintedRef, readPortraitData, type Port
 import { pictureIn } from './image-load';
 import { portraitBase, portraitLoader, repaintPortraits, withBust } from './portrait-load';
 import { cageLayer, fightersOf, planFinish, readFinishIndex, type Build as PaintedBuild, type Fighter as PaintedFighter, type FinishFiles, type FinishIndex, type FinishInput, type PaintingPlan } from './finish-plan';
-import { type WinTransferInput } from '@payoff/engine';
+import { changeFinish, type WinTransferInput } from '@payoff/engine';
 import { powerForecast, spSigned, spMoved } from './sp-numbers';
 import { flashBase, readFlashIndex, type FlashId, type FlashIndex } from './flash-index';
 import { planFlash, type FlashPlan } from './flash-plan';
@@ -126,6 +126,7 @@ import { refundLine } from './allowance-copy';
 import { keptFalls } from './finish-words';
 import { closerNightLine, defaultPlace, fitTargets, spotLine, flipPlace, insertPromo, newPromoId, orderRows, pairPromoOf, promoReady, promoRowWords, remapPromos, seedDrafts, segmentsOf, starPowerText, timeWithPromos, toSegment, type BoutRef, type PromoDraft } from './promos';
 import { crewLine, FALL_WORDS, officialResult } from './official';
+import { bigNews, type NewsLine } from './big-news';
 import { finishOffer, reviewBooking, undoFinish, type FinishEdit } from './finish-change';
 import { finishReview, omissions, addIndex, boutResult, displayRows, groupWarnings, promoAnchorMissing, promoMoves } from './running-order';
 import { slipEffect, slipKind, slipQuote } from './promo-slip';
@@ -149,7 +150,7 @@ import { homeNames } from './port-quinlan';
 import { callRecordOk, savedEditions, careerFields, checkBuild, checkSave, describer, hallRateOf, settledTuneOf, rulesProblem, validTurn, winOverOf, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type PlanId, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog, type WinOverRecord } from './save';
 import { afterShow, crowdFrom, homeLine, mayName, moodLine, moodOf, moreLine, tasteField, tasteKnown, tasteSentence, turnLine, suiting, boutReaction, underBout, underClock, winOverNote, TOWN_HOT } from './town-tastes';
 import { recordTowns, turnsNow, yearLine, yearMovers } from './town-years';
-import { EMERGENCY_WEEKS, emergency, recurring, under, weeklyCost } from './ahead';
+import { EMERGENCY_WEEKS, emergency, runway, under, weeklyCost, weeklyLoss } from './ahead';
 import { airedBouts, airNote, airSlot, renewalLine, trialLine } from './broadcast-copy';
 import { airedCell, episodeParts as partsOf } from './episode-parts';
 import { audienceComparison, firstCause, restingCauses, recapNotes, stationTerms } from './recap-notes';
@@ -166,7 +167,7 @@ import { bookingBelt, canBeTitleBout, carriesTitle, keepTitleLegal, legacyDqLine
 import { buildingOf, companyOf, townPrefix } from './places';
 import { bestMatches, biggestCrowds, newRunId, recordSeasons, runWeek, sampleStars, startRun, validRunRecord, type RunRecord } from './records';
 import { PROMOTION, ROAD, SANDBOX, SCENARIOS, VACANT, menuListed, nextTentpole, runIdentity, savedCareer, scenarioDef, scenarioIds, yearEnd, type Drafted, type ScenarioDef } from './scenarios';
-import { activePlans, applyEdits, departedOf, feudEndOf, followBeats, headlinerOut, officeDrop, unavailableConflict, pairKey, planConflicts, planText, replanScript, scriptActive, scriptBeats, scriptConflicts, settlePlans, settleScripts, validPlans, withScriptConflicts, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
+import { activePlans, applyEdits, departedOf, feudEndOf, followBeats, headlinerOut, officeDrop, unavailableConflict, pairKey, planConflicts, planText, replanScript, scriptActive, scriptBeats, scriptConflicts, settlePlans, settleScripts, validPlans, withScriptConflicts, changedFinishes, refusedConflicts, refusedStories, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
 import { gameKey, groupSaves, playedWhen } from './load-list';
 import { campaignLength, careerSaves, continueLine, keptName, tabStep } from './front';
 import { recoveryWeek, separateCareer } from './recovery';
@@ -1057,6 +1058,8 @@ let receiptCache: { key: string; rows: ReceiptRow[] } | null = null;
  * The office's ticket-price forecast for the chosen price (D125 E1): each loop town's expected crowd and gate as a range,
  * the week's totals and take, against the current price and last week's books.
  */
+/** How much more this card should draw than the booker's by his estimates (`drawFactor`), match types counted (I501). */
+const cardDraw = (d: CardRead, mine: Card, his: Card): number => drawFactor(d.view, mine, his, C, true);
 /** This week's loop towns, from the calendar: a big-show week's loop skips Saturday's town (I126). */
 function loopTowns(cal: OwnerView['calendar']): string[] {
   return game ? weekNights(cal).filter((n) => n.card === 'loop').map((n) => townAtIndex(game!.world, n.townIndex)!.id) : [];
@@ -1084,7 +1087,7 @@ function cardCrowdFigures(d: CardsDecision, mine: Card): CallRecord['crowd'] {
   const ov = lastOwnerView && lastOwnerView.calendar.week === d.view.calendar.week ? lastOwnerView : null;
   const pr = (game!.answers.owner?.ticketPrice ?? game!.world.promotion?.ticketPrice) as Cents | undefined;
   if (!ov || pr === undefined || blind()) return null;
-  const f = priceForecast(ov, pr, C, loopTowns(ov.calendar), drawFactor(d.view, mine, d.proposal.loop, C));
+  const f = priceForecast(ov, pr, C, loopTowns(ov.calendar), cardDraw(d, mine, d.proposal.loop));
   if (!f || !f.towns.length) return null;
   // The forecast is the week's loop, summed over its towns; the lead sets it against the house a night.
   const n = f.towns.length, x = { low: f.crowd.low / n, mid: f.crowd.mid / n, high: f.crowd.high / n };
@@ -1099,7 +1102,7 @@ function cardForecasts(d: CardRead, mine: Card): { k: number; same: boolean; fMi
   const ov = lastOwnerView && lastOwnerView.calendar.week === d.view.calendar.week ? lastOwnerView : null;
   const pr = (game!.answers.owner?.ticketPrice ?? game!.world.promotion?.ticketPrice) as Cents | undefined;
   if (!ov || pr === undefined) return null;
-  const k = drawFactor(d.view, mine, d.proposal.loop, C);
+  const k = cardDraw(d, mine, d.proposal.loop);
   const same = JSON.stringify(mine.matches) === JSON.stringify(d.proposal.loop.matches);
   if (blind()) return { k, same, fMine: null, fBase: null };
   const towns = loopTowns(ov.calendar);
@@ -1289,11 +1292,14 @@ function saturdayLines(pr: number, v: OwnerView): { line: string; expected: stri
 }
 /**
  * A Saturday's paid house against its seats and its gate at `pr`, for Home's chips: the Office's Saturday forecast
- * (`saturdayLines`) at each level's precision. Null on Hard or with no Saturday there on the office's record.
+ * (`saturdayLines`) at each level's precision. Null on Hard or with no Saturday there on the office's record. The office
+ * takes the booker's card to draw like its recent Saturdays; `on` is this Saturday's card as it stands, set against his,
+ * so a loser-leaves-town main event or a weaker pair moves the estimate as it moves the road's (I501).
  */
-function saturdayHouse(town: Town, pr: number): { house: string; take: string } | null {
+function saturdayHouse(town: Town, pr: number, on?: { d: CardRead; card: Card }): { house: string; take: string } | null {
   if (blind() || !lastOwnerView) return null;
-  const next = nextSaturday(), f = saturdayForecast(saturdayHousesIn(town.id), pr, town.capacity, C, lastOwnerView.owner.financialMgmt, next?.town.id === town.id ? soldDraw(next.week, lastOwnerView) : 1);
+  const his = on?.d.proposal.big, k = on && his ? cardDraw(on.d, on.card, his) : 1;
+  const next = nextSaturday(), f = saturdayForecast(saturdayHousesIn(town.id), pr, town.capacity, C, lastOwnerView.owner.financialMgmt, next?.town.id === town.id ? k * soldDraw(next.week, lastOwnerView) : 1);
   if (!f) return null;
   const n = (x: number) => x.toLocaleString('en-US'), of = ` of ${n(town.capacity)}`;
   if (level() === 'easy') return { house: `~${n(f.mid)}${of}`, take: `~${dollars(f.mid * pr)}` };
@@ -2939,16 +2945,14 @@ function playAhead(target: number, pause: boolean, prep: (a: WeekAnswers) => Wee
     if (!p) return null;
     const active = p.roster.filter((id) => game!.world.wrestlers[id]?.status === 'active').length;
     if (active < C.ROSTER_FLOOR) return { kind: 'roster', text: `your roster is down to ${active} active wrestlers` };
-    // On recurring costs (the 0.53.0 review): a one-time payment doesn't make the runway look shorter than it is.
-    if (under(p.cash, weeklyCost(game!.world.history), C.FLOOR_RUNWAY_WEEKS)) return { kind: 'cash', text: cashCover(p.cash, C.FLOOR_RUNWAY_WEEKS) };
+    // At the rate it's being lost (I501), one-time payments left out: a promotion that's making money is never short.
+    const left = runway(p.cash, game!.world.history);
+    if (left !== null && left < C.FLOOR_RUNWAY_WEEKS) return { kind: 'cash', text: `you're losing about ${dollars(weeklyLoss(game!.world.history))} a week, and the ${dollars(p.cash)} in the bank ${left ? `covers about ${countWord(left)} more week${left === 1 ? '' : 's'}` : "won't cover another one"}` };
     return null;
   };
-  let shortAtStart = scorecard() ? shortOf() : null;
-  // Pressed before any week has run, there are no costs yet to judge the runway by: the first week's stand in, against
-  // the cash at the press, so a runway that was short from the opening (the hall rules' $50,000, I286) isn't news.
-  const cashAtPress = game.world.promotion?.cash ?? 0, unseen = game.world.history.length === 0;
-  // The emergency (the 0.53.0 review) isn't excused by that stand-in: only cash already under two weeks of costs at the
-  // press is old news, and a severe drop always stops.
+  const shortAtStart = scorecard() ? shortOf() : null, cashAtPress = game.world.promotion?.cash ?? 0;
+  // The emergency (the 0.53.0 review): only cash already under two weeks of costs at the press is old news, and a severe
+  // drop always stops.
   // After each week, whether it ended thin: a run that climbs back over two weeks and falls under again stops again.
   let wasThin = under(cashAtPress, weeklyCost(game.world.history), EMERGENCY_WEEKS);
   // A storyline that can't start because one of its pair is still in another feud (the 0.64.0 playtest) stops the run
@@ -2966,10 +2970,6 @@ function playAhead(target: number, pause: boolean, prep: (a: WeekAnswers) => Wee
   };
   for (let guard = 0; guard < 600; guard++) {
     if (screen === 'end') { stop = game.world.status === 'folded' ? 'The promotion folded.' : 'The scenario ended.'; break; }
-    if (unseen && rows.length === 1 && !shortAtStart) {
-      const w = game.world.history.at(-1);
-      if (w && under(cashAtPress, recurring(w), C.FLOOR_RUNWAY_WEEKS)) shortAtStart = { kind: 'cash', text: '' };
-    }
     if (scorecard() && rows.length) { const short = shortOf(); if (short && short.kind !== shortAtStart?.kind) { stop = `Paused before ${weekLabel(game.world.week + 1)}: ${short.text}.`; break; } }
     // December's budget is committed in its own week: Play ahead stops for it rather than let the office decide it (Codex R10).
     if (rows.length && isEventBudgetWeek(calendarWeek(game.world.week + 1), C)) { stop = `Stopped at ${weekLabel(game.world.week + 1)}: December's budget is committed this week.`; break; }
@@ -3025,6 +3025,8 @@ function playAhead(target: number, pause: boolean, prep: (a: WeekAnswers) => Wee
     }
     if (s.kind === 'decision') {
       if (pause && (s.decision.kind === 'refusal' || s.decision.kind === 'recovery')) { stop = `Paused in ${weekLabel(game.world.week + 1)}: ${s.decision.kind === 'refusal' ? 'a wrestler refuses' : 'a broken finish'} for you to decide.`; break; }
+      // A finish a plan can't do without isn't the office's to change (I501): the run stops at the refusal, not at a broken plan.
+      if (s.decision.kind === 'refusal' && refusalNeedsOwner(s.decision, a)) { stop = `Paused in ${weekLabel(game.world.week + 1)}: ${nameOf(s.decision.situation.wrestlerId)} refuses to lose to ${nameOf(s.decision.situation.opponentId)}, and your plan needs it. Settle it, then play on.`; break; }
       if (s.decision.kind === 'owner') office = s.decision;
       a = withProposal(a, s.decision);
       continue;
@@ -3034,13 +3036,17 @@ function playAhead(target: number, pause: boolean, prep: (a: WeekAnswers) => Wee
         : `Stopped in ${weekLabel(game.world.week + 1)}. The game couldn’t run this week.`;
       break;
     }
-    if (planStops(s.result, a)) { stop = `Paused in ${weekLabel(game.world.week + 1)}: ${classicOnly() ? 'this week\'s cards leave nothing to settle at the Classic' : 'this week\'s cards break your plan'}. Its decisions are kept for you to fix or run.`; break; }
+    // A refusal that changed a storyline's match before its payoff doesn't stop the run: the storyline takes it as it went (I501).
+    const found = runConflicts(s.result, a), went = refusedStories(game.scripts ?? [], found, nameOf);
+    const took = went.notes.length > 0 && went.notes.length === found.length && !classicBare(a);
+    if (!took && planStops(s.result, a)) { stop = `Paused in ${weekLabel(game.world.week + 1)}: ${classicOnly() ? 'this week\'s cards leave nothing to settle at the Classic' : 'this week\'s cards break your plan'}. Its decisions are kept for you to fix or run.`; break; }
     planAck = null;
     const rep = applyWeek(s.result, a, office);
     office = undefined;
     a = {};
     // What broke or ended, and what the television and the market did (Version 225: it said nothing of the TV market).
     const after = s.result.world, notes = recapNotes(rep, RENEW_BAR, stationTerms(game.world.tv, rep.week), (id) => nameIn(after, id));
+    if (took) { game.scripts = went.scripts; rep.decisions = [...went.notes.map((text) => ({ kind: 'booker' as const, text })), ...(rep.decisions ?? [])]; notes.push(...went.notes); }
     if (replacedAir) {
       const text = 'The cards changed, so the booker picked a new broadcast.';
       rep.decisions = [{ kind: 'booker', text }, ...(rep.decisions ?? [])];
@@ -5311,6 +5317,7 @@ function weekFacts(): WeekFacts {
     underpaid: payWriters(wk).map(({ r, ...p }) => ({ ...p, ...underpaidNow(r, wk) })),
     pricesDiffer: g.officeAuto === wk && !!g.answers.owner && !!promo && g.answers.owner.ticketPrice !== promo.ticketPrice,
     pricesKept: !!pricesAnswer()?.kept,
+    news: !results && last?.week === w.week ? bigNews(last, nameOf) : [],
     headliner: headlinerRow(),
     planWarnings: new Set(planClashes().map((c) => c.plan.id)).size,
     officeAnswered: !!g.answers.owner,
@@ -5576,6 +5583,12 @@ function callButtonId(c: Call): string {
 function openCallCard(c: Call, opener = callButtonId(c)): void {
   if (c.tab === 'card') { toCard(); return; }
   if (c.letter) { openLetter(c.letter); return; }
+  if (c.kind === 'news') {
+    if (c.who && c.act === 'Open file') paperFile(c.who, opener);
+    else if (c.act === 'Read letter') openFile('inbox');
+    else { resultsOpen = true; render(); document.getElementById('fp-also')?.scrollIntoView({ block: 'center' }); }
+    return;
+  }
   // The underpaid and the prices are the Office's: its desk while the Office is the step, else the Office as answered.
   const k: PanelKey = c.panel === 'office' && step?.kind === 'decision' && step.decision.kind === 'owner' ? 'step' : c.panel;
   if (k === 'call' && view === 'card' && atCardsStep()) { toCard(); return; }
@@ -5682,7 +5695,7 @@ function panelProps(): FrameProps['panel'] {
 }
 /** A call's portrait: the wrestler it's about, when one is named (the underpaid by id, a renewal or refusal by name). */
 function callFace(c: Call): Node | null {
-  const id = c.key.startsWith('underpaid:') ? c.key.slice('underpaid:'.length) : c.who ? idByName(c.who) : null;
+  const id = c.key.startsWith('underpaid:') ? c.key.slice('underpaid:'.length) : c.kind === 'news' ? c.who ?? null : c.who ? idByName(c.who) : null;
   return id ? face(id, 48) : null;
 }
 /**
@@ -6064,7 +6077,7 @@ function hubFacts(wf: WeekFacts, calls: readonly Call[]): HubFacts {
   const words = hard && d && cards ? cardCrowd(d, cards.loop).short.replace(/^ · /, '') : '';
   const fig = !hard && d && cards ? cardCrowdRange(d, cards.loop) : null;
   const road: HubFacts['road'] = words ? { kind: 'words', text: `${words[0]!.toUpperCase()}${words.slice(1)}` } : fig ? { kind: 'range', ...fig } : null;
-  const sh = which === 'big' && night.kind === 'big' && town ? saturdayHouse(town, satPriceOf(o, promo)) : null;
+  const sh = which === 'big' && night.kind === 'big' && town ? saturdayHouse(town, satPriceOf(o, promo), d && cards?.big ? { d, card: cards.big } : undefined) : null;
   const classicHall = which === 'big' && night.kind === 'tentpole' && town ? classicChips(town.capacity, satPriceOf(o, promo)) : null;
   const rec = cards && g.called?.week === wk ? callRecordOf(d, cards, wk) : null;
   // The tiles: the Roster's Star Power, the Feuds view's heat, the Office's gate lately.
@@ -6230,7 +6243,7 @@ function billStops(d: CardRead, card: Card, which: 'loop' | 'big') {
     const t = townAtIndex(g.world, n.townIndex)!, v = venueOf(t.id, t.name), past = townNights(t.id).length;
     const taste = t.taste && tasteKnown(level(), past) ? t.taste : null;
     const forecast = houses?.find(y => y.townId === t.id);
-    const sat = card.kind === 'big' ? saturdayHouse(t, satPriceOf(g.answers.owner, g.world.promotion)) : null;
+    const sat = card.kind === 'big' ? saturdayHouse(t, satPriceOf(g.answers.owner, g.world.promotion), { d, card }) : null;
     const crowd = forecast ? `${crowdRange(forecast)} expected` : sat ? `${sat.house} expected` : !past ? 'Your first visit' : null;
     let response: string | null = null;
     if (taste) {
@@ -9058,9 +9071,23 @@ function runConflicts(result: TickResult, answers = game!.answers): PlanConflict
   if (!game?.plans?.length) return [];
   // Use the actual starts and the approved drops. Play ahead holds its answers locally until it pauses.
   const run = cardsRun(result), started = startedThisWeek(game.world.relationships, result.world.relationships);
-  const wk = game.world.week + 1, drop = answers.cards?.feuds?.drop, ctx = planCtx();
-  const cards: WeekCards = { ...run, feuds: { declare: started, ...(drop ? { drop } : {}) } };
-  return withScriptConflicts(planConflicts(game.plans, cards, wk, ctx), scriptConflicts(game.scripts ?? [], activePlans(game.plans, wk), cards, wk, ctx));
+  const drop = answers.cards?.feuds?.drop;
+  const found = conflictsOn({ ...run, feuds: { declare: started, ...(drop ? { drop } : {}) } }), changed = changedFinishes(answers.refusals);
+  // A finish changed over a refusal is told apart from a card booked off the plan (I501).
+  return found.length && changed.length && answers.cards ? refusedConflicts(found, conflictsOn(answers.cards), answers.cards, changed, nameOf) : found;
+}
+/** Where these cards break the plans and the storylines this week. */
+function conflictsOn(cards: WeekCards): PlanConflict[] {
+  const g = game!, wk = g.world.week + 1, ctx = planCtx(), plans = g.plans ?? [];
+  return withScriptConflicts(planConflicts(plans, cards, wk, ctx), scriptConflicts(g.scripts ?? [], activePlans(plans, wk), cards, wk, ctx));
+}
+/** The office would settle this refusal by changing a finish a plan can't do without (I501): a payoff, a clean win, a protected wrestler. */
+function refusalNeedsOwner(d: Extract<Decision, { kind: 'refusal' }>, answers: WeekAnswers): boolean {
+  const cards = answers.cards;
+  if (d.proposal !== 'change_finish' || !cards || !game?.plans?.length) return false;
+  const { matchId, wrestlerId } = d.situation, turn = (cd: Card): Card => ({ ...cd, matches: cd.matches.map((m) => (m.id === matchId ? changeFinish(m, wrestlerId) : m)) });
+  const found = refusedConflicts(conflictsOn({ ...cards, loop: turn(cards.loop), ...(cards.big ? { big: turn(cards.big) } : {}) }), conflictsOn(cards), cards, [{ key: d.key, bout: matchId, who: wrestlerId }], nameOf);
+  return found.some((c) => c.fix && 'settle' in c.fix && !(c.alt && 'replan' in c.alt));
 }
 /** What a "Run anyway" covers: this save, this week, the cards that run and the plans (I141). Anything else asks again. */
 function planKey(result: TickResult, answers = game!.answers): string {
@@ -9104,9 +9131,7 @@ function conflictsNow(): PlanConflict[] {
   if (!game?.plans?.length) return [];
   if (step?.kind === 'done') return runConflicts(step.result);
   const cards = cardsForPlans();
-  if (!cards) return [];
-  const wk = game.world.week + 1, ctx = planCtx();
-  return withScriptConflicts(planConflicts(game.plans, cards, wk, ctx), scriptConflicts(game.scripts ?? [], activePlans(game.plans, wk), cards, wk, ctx));
+  return cards ? conflictsOn(cards) : [];
 }
 /**
  * Re-plan from here (D209): this week's bout stands as booked, and the booker lays out the script's later weeks along
@@ -9194,6 +9219,8 @@ function applyPlanFix(c0: PlanConflict): void {
     return;
   }
   if ('reschedule' in fix) { rescheduleScript(fix.reschedule); return; }
+  // The refusal is on the desk again, to be settled another way (I501).
+  if ('settle' in fix) { changeAnswer(fix.settle); return; }
   if ('replan' in fix) { replanFrom(fix.replan); return; }
   if (fix.start) {
     // Under the feud rules a pairing starts only when declared (Version 229): declare it, and book it only if it isn't on
@@ -9240,7 +9267,7 @@ function plansStrip(withAsk = false): HTMLElement | null {
     // Reschedule only when there's somewhere to move it; otherwise say why (Codex R9).
     if ('reschedule' in c.fix) { const r = reschedulePlan(c.fix.reschedule); if ('why' in r) return h('span', { class: 'note', id: `${at}-why-${c.plan.id}` }, r.why); }
     const alt = c.alt ? h('button', { class: 'link', id: `${at}-alt-${c.plan.id}`, onclick: () => applyPlanFix({ ...c, fix: c.alt! }) }, c.alt.label) : null;
-    return ('take' in c.fix) || ('edits' in c.fix) || ('reschedule' in c.fix) || ('clear' in c.fix) || atCards ? [h('button', { class: 'take' in c.fix ? 'link tap44' : 'link', id: `${at}-${c.plan.id}`, onclick: () => applyPlanFix(c) }, c.fix.label), alt ? [' · ', alt] : null] : null;
+    return ('take' in c.fix) || ('edits' in c.fix) || ('settle' in c.fix) || ('reschedule' in c.fix) || ('clear' in c.fix) || atCards ? [h('button', { class: 'take' in c.fix ? 'link tap44' : 'link', id: `${at}-${c.plan.id}`, onclick: () => applyPlanFix(c) }, c.fix.label), alt ? [' · ', alt] : null] : null;
   };
   const only = !!ask && classicOnly();
   return h('aside', { class: 'plans-strip', id: 'plans-strip', tabindex: -1, 'aria-label': only ? 'The Classic' : 'Your plans' },
@@ -9378,7 +9405,7 @@ function headlinerCandidates(): Headliner[] {
     const f0 = forecastBout({ view }, 'tentpole', [pair.a, pair.b], 0, 6, 20);
     const stars = f0 ? forecastBout({ view }, 'tentpole', [pair.a, pair.b], 0, 6, f0.recommended)?.stars.mid ?? null : null;
     const draw = boutDrawEstimate(view, [pair.a, pair.b], mainLabel, fHype(mainHype, 6, pair.storyAngle === true), C);
-    evals.push({ a: pair.a, b: pair.b, running, weeks: pair.program?.weeks ?? 0, start, lastStart: end - C.BLOWOFF_MIN_WEEKS, stale: at.stale, stars, heatIn: at.heatIn, heatNow: running ? pair.estHeat : null, draw, tags: [] });
+    evals.push({ a: pair.a, b: pair.b, running, weeks: pair.program?.weeks ?? 0, start, lastStart: end - C.BLOWOFF_MIN_WEEKS, stale: at.staleIn, stars, heatIn: at.heatIn, heatNow: running ? pair.estHeat : null, draw, tags: [] });
   }
   // A new pairing can displace the feuds its wrestlers are in now: each keeps only while its pair works together every
   // week. Every one of them is named (a wrestler can be in two, kept by a promo), Codex R8.
@@ -9600,7 +9627,7 @@ function headlinerPanel(): HTMLElement | null {
       path.length ? h('ul', { class: 'plain hl-steps', id: 'headliner-steps' }, path.map((x) => h('li', { class: x.week === now ? 'now' : '' },
         h('b', {}, x.week === end ? Cap(classicShort().replace(/^the /, '')) : `Week ${wkNo(x.week)}`), ' · ',
         x.canEnd ? `${x.week === end ? 'the payoff' : 'a payoff date'} · ${payoffDate(x.week)}` : `${payoffDate(x.week)} · still building (${x.built - 1} of ${C.BLOWOFF_MIN_WEEKS} weeks)`,
-        x.stale ? h('span', { class: 'bad' }, ' · stale') : null, !blind() && x.week === end ? h('span', { class: 'note' }, ` · heat about ${x.heatIn.toFixed(2)} going in`) : null))) : null,
+        x.staleIn ? h('span', { class: 'bad' }, ' · stale') : null, !blind() && x.week === end ? h('span', { class: 'note' }, ` · heat about ${x.heatIn.toFixed(2)} going in`) : null))) : null,
       held || block || start === null ? null : bookBtn(a, b, start));
   }
   const list = headlinerCandidates();
@@ -13358,6 +13385,12 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       render();
     };
     const lastOpen = !b.slots.some((s, k) => k !== b.active && !s?.locked);
+    /** The night's card with the main event as the call has it now: who's in it and its match type. */
+    const withCall = (card: Card, s: BoutPlan): Card => ({ ...card, matches: card.matches.map((m, i) => {
+      if (i !== card.matches.length - 1 || !s.wrestlers) return m;
+      const { stip: his, ...bare } = m, stip = s.stip === undefined ? his : s.stip;
+      return { ...bare, wrestlers: s.wrestlers, ...(stip ? { stip } : {}) };
+    }) });
     const callEstimate = () => {
       const s = live(), pair = s.wrestlers!;
       const est: string[] = [];
@@ -13371,7 +13404,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
         ? ((short, r) => (short && r ? `${short} · ${roadCover(r)}` : short))(cardCrowd(d, cardOf('loop')).short.replace(/^ · /, ''), cardCrowdRange(d, cardOf('loop')))
         : !callTown ? ''
         : base.kind === 'tentpole' ? ((c) => `${c.seats} · ${c.take}`)(classicChips(callTown.capacity, satPrice))
-        : ((sh) => (sh ? `${sh.house} expected` : ''))(saturdayHouse(callTown, satPrice));
+        : ((sh) => (sh ? `${sh.house} expected` : ''))(saturdayHouse(callTown, satPrice, { d, card: withCall(cardOf('big'), s) }));
       if (crowd) est.push(crowd[0]!.toUpperCase() + crowd.slice(1));
       if (s.plannedWinner && s.finish && !blind()) {
         const hf = pairHeat(s.blowoff === true, s.finish);
@@ -15671,6 +15704,12 @@ function paperFile(id: string, back: string): void {
   render();
 }
 
+/** From a line of the week's other news (I501) to the wrestler's file or the station's letter; a show called off has neither. */
+function newsLink(x: NewsLine, id: string): HTMLElement | null {
+  return x.id ? h('button', { id, class: 'ink-action link', onclick: () => paperFile(x.id!, id) }, 'Open the file')
+    : x.letter ? h('button', { id, class: 'ink-action link', onclick: () => openFile('inbox') }, 'Read the letter') : null;
+}
+
 /** A direct route only when the desk is available and no draft would be displaced. */
 function paperAction(r: WeekReport, p: PaperPick, id: string, past: boolean): HTMLElement | null {
   const button = (label: string, onclick: () => void) => h('button', { id, class: 'ink-action', onclick }, label);
@@ -15742,13 +15781,12 @@ function frontPage(r: WeekReport, past = false): HTMLElement {
     },
     action: (pick, id) => paperAction(r, pick, id, past),
     bout: (m, n, id, label) => boutLink(r.week, m.id!, id, label, n.day),
-    promos: groupPromoLines, lastVisit, visitLine, visitPrice, nightSaid, soldOutNight,
+    promos: groupPromoLines, newsLink, lastVisit, visitLine, visitPrice, nightSaid, soldOutNight,
     show: n => showNight(nightId(r, n.day, past ? 'past' : 'night')),
     extra: [recordLine(r), ringsideNotes(r, 'paper'),
       big ? h('p', { class: 'fp-bill' }, h('button', { class: 'link', id: 'results-bill', onclick: () => openShow(r.week, 'results-bill') }, ic('ticket', 13), ((bl) => (bl && billChanges(bl, r).length ? 'Show File: the change of bill, the house and the clipping' : 'Show File: the bill, the house and the clipping'))(billOfWeek(r.week)))) : null,
       kinds.territory.map(x => h('p', { class: 'note fp-territory-line' }, x.text, ' ', h('button', { class: 'link', onclick: () => openFile('inbox') }, 'Open the Inbox'))),
       endedSection(r),
-      r.cancelled.length ? h('p', { class: 'msg warn' }, h('b', {}, 'Cancelled: '), `${r.cancelled.join(', ')}, for want of wrestlers.`) : null,
       papers.length ? h('details', { class: 'fp-col' }, h('summary', { class: 'fp-kicker' }, 'From the papers'),
         papers.slice(0, 4).map(it => paperEl(mailPaper(it, r.week, firstNight(r.week)), { compact: true, channel: it.channel }))) : null],
   });

@@ -186,6 +186,7 @@ export function callAction(c: Call): string | null {
     case 'headliner': return c.act ?? 'Choose headliner';
     case 'plans': return 'Check your plans';
     case 'fault': return 'Fix it';
+    case 'news': return c.act ?? 'Read the paper';
   }
 }
 

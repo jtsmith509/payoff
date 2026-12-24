@@ -213,13 +213,13 @@ export function statusWords(status: 'now' | 'december' | 'late' | 'hold' | 'bloc
 }
 
 /** A feud may be eligible at an earlier show yet already stale at the Classic. Read both facts at the Classic. */
-export function classicField<T extends { status: string; path: readonly Pick<HeatPathWeek, 'week' | 'canEnd' | 'stale'>[] }>(rows: readonly T[], end: number) {
+export function classicField<T extends { status: string; path: readonly Pick<HeatPathWeek, 'week' | 'canEnd' | 'staleIn'>[] }>(rows: readonly T[], end: number) {
   const eligible: T[] = [], fresh: T[] = [], stale: T[] = [];
   for (const r of rows) {
     const show = r.path.find((p) => p.week === end);
     if (r.status === 'hold' || !show?.canEnd) continue;
     eligible.push(r);
-    (show.stale ? stale : fresh).push(r);
+    (show.staleIn ? stale : fresh).push(r);
   }
   return { eligible, fresh, stale };
 }

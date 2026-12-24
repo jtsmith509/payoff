@@ -6,7 +6,7 @@
  * view only and draws nothing, so the simulation is unchanged.
  */
 import type { Constants } from '@payoff/constants';
-import type { Card } from '../model/types';
+import type { Card, StipulationKind } from '../model/types';
 import { ADVERTISED_MATCHES, matchAppeal } from '../econ/draw';
 import { alignMult, fHype } from '../match/quality';
 import { defaultAllocation } from '../match/allocation';
@@ -14,20 +14,22 @@ import { positionLabel, type PositionLabel } from '../sim/card';
 import { pairKey } from '../rel/relationships';
 import type { BookerView } from './view';
 import { ATTRACTION_APPEAL, withAttraction } from '../sim/attraction';
+import { stipAppealMult } from '../sim/stipulation';
 
 /** The exponent on appeal in demand (§5.3). */
 const DEMAND_APPEAL_EXP = 0.8;
 
 /**
  * A card's draw by the booker's estimates: the sum of its three most appealing matches' appeal (§5.2). Matches are in
- * card order, opener first; a wrestler the booker doesn't have on his roster adds nothing.
+ * card order, opener first; a wrestler the booker doesn't have on his roster adds nothing. `types` counts each match's
+ * type as the sale does (I501); the booker's own comparisons are by who's on the card, and leave it out.
  */
-export function cardDrawEstimate(view: BookerView, card: Card, c: Constants): number {
+export function cardDrawEstimate(view: BookerView, card: Card, c: Constants, types = false): number {
   const n = card.matches.length;
   if (n === 0) return 0;
   const labels = card.matches.map((_, i) => positionLabel(i, n));
   const shares = card.allocation ?? defaultAllocation(labels, c);
-  const raw = card.matches.map((m, k) => boutAppeal(view, m.wrestlers, labels[k]!, fHype(shares[k]!.hype, n, view.pairs.get(pairKey(m.wrestlers[0], m.wrestlers[1]))?.storyAngle === true), c));
+  const raw = card.matches.map((m, k) => (types ? stipAppealMult(m, view.stipFresh, view.finishes, card.kind) : 1) * boutAppeal(view, m.wrestlers, labels[k]!, fHype(shares[k]!.hype, n, view.pairs.get(pairKey(m.wrestlers[0], m.wrestlers[1]))?.storyAngle === true), c));
   // A Special Attraction (D164 step 5): one lift per card, on its most appealing match with one.
   const lifted = card.matches.map((m) => attractionLiftIn(view, m.wrestlers));
   const appeals = lifted.some((x) => x > 0) ? withAttraction(raw, lifted) : raw;
@@ -77,8 +79,18 @@ function boutAppeal(view: BookerView, wrestlers: readonly [string, string], labe
 /**
  * How much more (above 1) or less (below 1) a card should draw than another the same week, by the booker's estimates:
  * (draw ÷ base draw)^0.8. Multiplies a crowd forecast made for cards like the base one. 1 when either has no draw.
+ * `types` counts both cards' match types.
  */
-export function drawFactor(view: BookerView, card: Card, base: Card, c: Constants): number {
-  const a = cardDrawEstimate(view, card, c), b = cardDrawEstimate(view, base, c);
+export function drawFactor(view: BookerView, card: Card, base: Card, c: Constants, types = false): number {
+  const a = cardDrawEstimate(view, card, c, types), b = cardDrawEstimate(view, base, c, types);
   return a > 0 && b > 0 ? Math.pow(a / b, DEMAND_APPEAL_EXP) : 1;
+}
+
+/**
+ * What a match type on one bout adds to the whole house (I501; 0.1 = +10%), against the same card with that bout plain.
+ * A type lifts its own match's appeal, one of the three that sell a night, so the house gains a good deal less.
+ */
+export function matchTypeLift(view: BookerView, card: Card, bout: number, type: StipulationKind | null, c: Constants): number {
+  const as = (k: StipulationKind | null): Card => ({ ...card, matches: card.matches.map((m, i) => { if (i !== bout) return m; const { stip: _s, falls: _f, ...plain } = m; return k ? { ...plain, stip: k } : plain; }) });
+  return drawFactor(view, as(type), as(null), c, true) - 1;
 }

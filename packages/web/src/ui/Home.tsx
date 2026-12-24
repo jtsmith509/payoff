@@ -13,7 +13,7 @@ import { Legacy } from './legacy';
 /** Each kind's icon, where no wrestler's portrait stands for the call. */
 const ICON: Record<CallKind, string> = {
   renewal: 'edit', recovery: 'alert', office: 'desk', call: 'ticket', broadcast: 'tv', refusal: 'hand',
-  underpaid: 'cash', prices: 'ticket', headliner: 'trophy', plans: 'flag', fault: 'alert',
+  underpaid: 'cash', prices: 'ticket', headliner: 'trophy', plans: 'flag', fault: 'alert', news: 'memo',
 };
 
 /** A row's id (its button's): `call-open-<kind>`, and one underpaid wrestler's own call `call-open-underpaid-<id>` (the group's is `call-open-underpaid`). */

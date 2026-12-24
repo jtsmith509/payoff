@@ -4,6 +4,7 @@
  * which the week's report held and the recap left out. Pure, so the words can be tested on their own.
  */
 import { doingText, stampText } from './air-words';
+import { bigNews } from './big-news';
 import type { HouseCause, RatingCause } from '@payoff/engine';
 import { readRating, type WeekReport, type CauseRest, type NightLine, type MatchLine, type WeekTv } from './report';
 
@@ -15,6 +16,7 @@ export interface RecapWeek {
   title?: readonly string[];
   plans?: ReadonlyArray<{ met: boolean; why: string }>;
   tv?: WeekTv;
+  rosterEvents?: WeekReport['rosterEvents'];
   bids?: readonly string[];
   visitor?: readonly string[];
   town?: readonly string[];
@@ -77,14 +79,15 @@ function airedNote(t: WeekTv, bar: number, terms: StationTerms, nameOf?: (id: st
 export function recapNotes(rep: RecapWeek, bar: number, terms: StationTerms = {}, nameOf?: (id: string) => string): string[] {
   const t = rep.tv, rv = t?.review;
   return [
+    // Who left, a show called off and a program that won't be renewed come first (I501), in the paper's words.
+    ...bigNews({ ...rep, cancelled: [...rep.cancelled] }, nameOf ?? ((id) => id)).map((x) => bare(x.text)),
     ...rep.nights.flatMap((n) => n.matches.filter((m) => m.broken).map((m) => `${n.day}: ${m.a} vs ${m.b}, broken finish`)),
     ...rep.feudsEnded.map((f) => `${f.a} vs ${f.b} ${f.how === 'blowoff' ? 'blown off' : 'ended'}`),
-    ...rep.cancelled.map((c) => `cancelled: ${c}`),
     ...(rep.title ?? []),
     ...(rep.plans ?? []).map((p) => `your plan ${p.met ? 'kept' : 'missed'}: ${p.why}`),
     ...(t ? [airedNote(t, bar, terms, nameOf)] : []),
     ...(t && rv && terms.trial ? [`${t.station}’s early look averaged ${two(rv.score)}. Trial broadcasts have no effect on renewal`]
-      : t && rv ? [`${t.station}'s ${rv.kind}: ${two(rv.score)} against the ${two(rv.bar)} it wants, ${rv.ok ? 'met' : 'missed'}`] : []),
+      : t && rv && !(rv.kind === 'renewal' && !rv.ok) ? [`${t.station}'s ${rv.kind}: ${two(rv.score)} against the ${two(rv.bar)} it wants, ${rv.ok ? 'met' : 'missed'}`] : []),
     ...[...(rep.bids ?? []), ...(rep.visitor ?? []), ...(rep.town ?? [])].map(bare),
   ].filter((x): x is string => !!x);
 }

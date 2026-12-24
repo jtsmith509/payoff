@@ -13,9 +13,9 @@ describe('Play Ahead\'s notes for a skipped week (Version 225: it said nothing o
     const r = week({
       nights: [{ day: 'Tue', matches: [{ a: 'A', b: 'B', broken: true }, { a: 'C', b: 'D', broken: false }] }],
       feudsEnded: [{ a: 'A', b: 'B', how: 'blowoff' }, { a: 'E', b: 'F', how: 'apart' }],
-      cancelled: ['Fri in Lone Pine'], title: ['The Weasel is champion'], plans: [{ met: true, why: 'a clean win' }],
+      cancelled: ['Fri · Lone Pine'], title: ['The Weasel is champion'], plans: [{ met: true, why: 'a clean win' }],
     });
-    expect(recapNotes(r, 20.5)).toEqual(['Tue: A vs B, broken finish', 'A vs B blown off', 'E vs F ended', 'cancelled: Fri in Lone Pine', 'The Weasel is champion', 'your plan kept: a clean win']);
+    expect(recapNotes(r, 20.5)).toEqual(['Friday’s show in Lone Pine was called off, for want of wrestlers', 'Tue: A vs B, broken finish', 'A vs B blown off', 'E vs F ended', 'The Weasel is champion', 'your plan kept: a clean win']);
   });
   it('says what a station aired and how it drew against the station\'s bar', () => {
     expect(recapNotes(week({ tv: { station: 'Channel 6', episode: ep() } }), 20.5)).toEqual(['Channel 6 aired Sid Tully vs The Midnight Condor: audience 18.0, under the 20.50 it wants']);
@@ -34,7 +34,8 @@ describe('Play Ahead\'s notes for a skipped week (Version 225: it said nothing o
   });
   it('gives the station\'s review or renewal', () => {
     const review = { kind: 'renewal' as const, score: 19.8, bar: 20.5, ok: false, episodes: 6, early: 0, late: 0 };
-    expect(recapNotes(week({ tv: { station: 'Channel 6', review } }), 20.5)).toEqual(['Channel 6\'s renewal: 19.80 against the 20.50 it wants, missed']);
+    expect(recapNotes(week({ tv: { station: 'Channel 6', review } }), 20.5)).toEqual(['Channel 6 isn’t renewing. The audience averaged 19.80 against the 20.50 it asked for, and this week’s broadcast was the last']);
+    expect(recapNotes(week({ tv: { station: 'Channel 6', review: { ...review, score: 21, ok: true } } }), 20.5)).toEqual(['Channel 6\'s renewal: 21.00 against the 20.50 it wants, met']);
     expect(recapNotes(week({ tv: { station: 'Channel 6', review: { ...review, kind: 'review', score: 21, ok: true } } }), 20.5)).toEqual(['Channel 6\'s review: 21.00 against the 20.50 it wants, met']);
   });
   it('carries the networks\', the visitor\'s and the town\'s lines, without their full stops', () => {

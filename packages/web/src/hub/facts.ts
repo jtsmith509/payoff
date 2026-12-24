@@ -1,6 +1,7 @@
 /** Plain types the game hub's frame reads. No logic: main.ts gathers these, the view models in this folder decide from them. */
 import type { UnderpayFix } from '../underpay-copy';
 import type { RoadCrowd } from '../crowd-scope';
+import type { NewsLine } from '../big-news';
 
 export type View = 'home' | 'card' | 'roster' | 'feuds' | 'circuit' | 'books' | 'inbox' | 'office';
 /** What a panel hosts: the current step's desk, the call, the Office as answered, or a standalone section. */
@@ -38,6 +39,8 @@ export interface WeekFacts {
   underpaid: ReadonlyArray<{ id: string; name: string; sore: boolean; champ: boolean; state?: NonNullable<UnderpayFix> | 'none'; renewalWeek?: string }>;
   pricesDiffer: boolean;                // the office's suggested price differs from last week's
   pricesKept: boolean;                  // the promoter answered the price letter with Keep: no call for it (final review)
+  /** Last week's big news (I501): who left, a show called off, a program dropped. */
+  news?: readonly NewsLine[];
   /** The Classic's headliner row: week 40+ with no plan, or the plan's wrestler out (`out`, their name). */
   headliner: { label: string; weeks: number; out: string | null } | null;
   planWarnings: number;                 // plans with a warning or a fix
@@ -48,7 +51,7 @@ export interface WeekFacts {
   refusalKey: string | null;
 }
 
-export type CallKind = 'renewal' | 'recovery' | 'office' | 'call' | 'broadcast' | 'refusal' | 'underpaid' | 'prices' | 'headliner' | 'plans' | 'fault';
+export type CallKind = 'renewal' | 'recovery' | 'office' | 'call' | 'broadcast' | 'refusal' | 'underpaid' | 'prices' | 'headliner' | 'plans' | 'fault' | 'news';
 /**
  * One call on the week's list; `tab` opens that tab rather than a panel (the card in progress opens the Card tab);
  * `letter` opens that Inbox letter (audit pass 2: a question someone put to the promoter is answered on its letter).

@@ -89,6 +89,13 @@ export function callsFor(f: WeekFacts): Call[] {
     owed.push({ key: 'refusal', kind: 'refusal', stamp: 'owed', title: f.who ? `Refusal — ${f.who}` : 'A refusal', line: 'A wrestler turned the booking down', panel: 'step', ...(f.who ? { who: f.who } : {}), ...(f.refusalKey ? { letter: f.refusalKey } : {}) });
   }
 
+  // Last week's big news (I501) changes what can be booked, so it comes first: one row, to the file, the letter or the paper.
+  const [news, ...more] = f.news ?? [];
+  if (news) {
+    optional.push({ key: 'news', kind: 'news', stamp: 'optional', title: news.head, panel: 'step', ...(news.id ? { who: news.id } : {}),
+      line: !more.length ? news.brief : more.length === 1 ? `And ${more[0]!.head}` : `And ${countWord(more.length)} more stories in the paper`,
+      act: more.length ? 'Read the paper' : news.id ? 'Open file' : news.letter ? 'Read letter' : 'Read the paper' });
+  }
   // The underpaid (the 0.66.0 playtest: six identical calls by week 28): the champion's own call, then one wrestler's
   // own, or the rest as one call to the Office's list. Each row says what can be done now (copy audit §1, Version 231: a
   // "Review pay" opened a complaint that had to wait for the renewal), and a row with nothing to do is left off.

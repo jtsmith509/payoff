@@ -9,22 +9,29 @@ const notices = {
   hire: 'Signed with the promotion', release: 'Released by the office', retirement: 'Retired',
   departure: 'Departed the territory', left_town: 'Left town under the terms of the bout', returned: 'Returned to town',
 };
-type Notice = { id: string; kind: keyof typeof notices };
+/** A departure's own reason and where to, and a retirement's age, are public (I501); older saves have none of them. */
+type Notice = { id: string; kind: keyof typeof notices; why?: 'jumped' | 'not_renewed' | 'tour_ended'; to?: string; age?: number };
 
-/** Retain no event payloads. In particular, a retirement never brings a private grade into the file. */
+/** Retain only what the public could know. In particular, a retirement never brings a private grade into the file. */
 export function rosterEvents(events: readonly Pick<SimEvent, 'type' | 'participants' | 'payload'>[]): Notice[] {
   const result: Notice[] = [];
   for (const e of events) {
     const kind = e.type;
     if (kind !== 'hire' && kind !== 'release' && kind !== 'departure' && kind !== 'retirement' && kind !== 'returned' && kind !== 'left_town') continue;
     const id = kind === 'hire' || kind === 'release' || kind === 'left_town' ? e.payload.wrestlerId : e.participants[0];
-    if (typeof id === 'string') result.push({ id, kind });
+    if (typeof id !== 'string') continue;
+    const { reason, office, age } = e.payload;
+    result.push({ id, kind,
+      ...(kind === 'departure' && (reason === 'jumped' || reason === 'not_renewed' || reason === 'tour_ended') ? { why: reason } : {}),
+      ...(kind === 'departure' && reason === 'jumped' && typeof office === 'string' ? { to: office } : {}),
+      ...(kind === 'retirement' && typeof age === 'number' ? { age } : {}) });
   }
   return result;
 }
 
 export function validRosterEvents(value: unknown): value is Notice[] {
-  return Array.isArray(value) && value.every(x => x && typeof x.id === 'string' && typeof x.kind === 'string' && Object.hasOwn(notices, x.kind));
+  return Array.isArray(value) && value.every(x => x && typeof x.id === 'string' && typeof x.kind === 'string' && Object.hasOwn(notices, x.kind)
+    && (x.why === undefined || ['jumped', 'not_renewed', 'tour_ended'].includes(x.why)) && (x.to === undefined || typeof x.to === 'string') && (x.age === undefined || Number.isFinite(x.age)));
 }
 
 interface FileInput {

@@ -52,7 +52,7 @@ function feudTiming(program: NonNullable<FeudProgram>, path: readonly HeatPathWe
   let next = path.find((p) => p.canEnd)?.week ?? null;
   if (next === null && !path.length) for (let wk = now; wk <= end; wk++) if (board.calendarWeek(wk).isBigShowWeek && toward + (wk - now) >= board.C.BLOWOFF_MIN_WEEKS) { next = wk; break; }
   const atEnd = path.find((p) => p.week === end);
-  return { eligible: o.now, next, december: atEnd ? atEnd.canEnd : o.december, staleDecember: atEnd ? atEnd.canEnd && atEnd.stale : o.december && o.stale };
+  return { eligible: o.now, next, december: atEnd ? atEnd.canEnd : o.december, staleDecember: atEnd ? atEnd.canEnd && atEnd.staleIn : o.december && o.stale };
 }
 /** A payoff date as the desk says it: the big show's Saturday, "Oct. 25", "this Saturday, Oct. 25" in its own week. */
 export const payoffDate = (wk: number) => `${wk === board.game!.world.week + 1 ? 'this Saturday, ' : ''}${dateShort(nightDate(wk, 'Sat'))}`;

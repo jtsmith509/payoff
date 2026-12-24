@@ -397,6 +397,53 @@ describe('feud scripts (D134 M2)', () => {
   });
 });
 
+describe('a finish changed over a refusal (I501)', () => {
+  const story = async (end: number) => {
+    const { changedFinishes, refusedConflicts, refusedStories, scriptConflicts, withScriptConflicts } = await import('../src/plans');
+    const beats = Object.fromEntries(Array.from({ length: end - 40 }, (_, k) => [String(41 + k), { winner: k % 2 ? 'a' : 'b', finish: 'dirty' as const }]));
+    const s = { id: 'a-b', who: ['a', 'b'] as [string, string], start: 41, end, beats: { ...beats, 44: { winner: 'a', finish: 'clean' as const } } };
+    const p = plan('end', ['a', 'b'], end, { id: 'script-a-b' });
+    const on = (cards: WeekCards) => withScriptConflicts(planConflicts([p], cards, 44, { ...ctx, running: () => true }), scriptConflicts([s], [p], cards, 44, ctx));
+    return { s, p, on, changedFinishes, refusedConflicts, refusedStories };
+  };
+  const approved: WeekCards = { loop: card('loop', [m('l1', 'c', 'd')]), big: card('big', [m('b1', 'a', 'b', { finish: 'clean' })]) };
+  const ran: WeekCards = { ...approved, big: card('big', [m('b1', 'a', 'b', { finish: 'dq' })]) };
+  const refusals = { 'refusal:b1:b': 'change_finish' as const, 'refusal:l1:d': 'pay' as const };
+  it('is told from a card that strays: the way out is to settle the refusal another way, never to book it as scripted again', async () => {
+    const { on, changedFinishes, refusedConflicts } = await story(48);
+    expect(changedFinishes(refusals)).toEqual([{ key: 'refusal:b1:b', bout: 'b1', who: 'b' }]);
+    const [c, ...rest] = refusedConflicts(on(ran), on(approved), approved, changedFinishes(refusals), ctx.name);
+    expect(rest).toEqual([]);
+    expect(c!.text).toBe('B refused to lose clean to A, so the finish was changed. This week\'s script has A beat B clean.');
+    expect(c!.fix).toEqual({ label: 'Settle the refusal another way', settle: 'refusal:b1:b' });
+    expect(c!.alt).toMatchObject({ label: 'Re-plan from here', replan: { week: 44, beat: { winner: 'a', finish: 'dq' } } });
+  });
+  it('a card that strayed before anybody refused keeps its own fix', async () => {
+    const { on, changedFinishes, refusedConflicts } = await story(48);
+    const off: WeekCards = { ...approved, big: card('big', [m('b1', 'a', 'b', { finish: 'dq' })]) };
+    expect(refusedConflicts(on(off), on(off), off, changedFinishes(refusals), ctx.name)).toEqual(on(off));
+    // and somebody else's refusal has nothing to do with it
+    expect(refusedConflicts(on(ran), on(approved), approved, [{ key: 'refusal:l1:d', bout: 'l1', who: 'd' }], ctx.name)).toEqual(on(ran));
+  });
+  it('before the payoff the storyline can take it as it went: that week\'s result, and every other week as laid out', async () => {
+    const { s, on, changedFinishes, refusedConflicts, refusedStories } = await story(48);
+    const found = refusedConflicts(on(ran), on(approved), approved, changedFinishes(refusals), ctx.name);
+    const took = refusedStories([s], found, ctx.name);
+    expect(took.scripts[0]!.beats).toEqual({ ...s.beats, 44: { winner: 'a', finish: 'dq' } });
+    expect(took.notes).toEqual(['B refused to lose clean to A, so A won by DQ instead. The storyline goes on from there.']);
+    // nothing refused, nothing taken
+    expect(refusedStories([s], on(ran), ctx.name)).toEqual({ scripts: [s], notes: [] });
+  });
+  it('the payoff can\'t be taken as it went: it has to be settled', async () => {
+    const { s, on, changedFinishes, refusedConflicts, refusedStories } = await story(44);
+    const pay: WeekCards = { ...approved, big: card('big', [m('b1', 'a', 'b', { finish: 'clean', blowoff: true })]) };
+    const found = refusedConflicts(on(ran), on(pay), pay, changedFinishes(refusals), ctx.name);
+    expect(found.map((c) => c.fix)).toEqual([{ label: 'Settle the refusal another way', settle: 'refusal:b1:b' }]);
+    expect(found[0]!.text).toBe('B refused to lose clean to A, so the finish was changed. A vs B is booked tonight but not as its blowoff.');
+    expect(refusedStories([s], found, ctx.name)).toEqual({ scripts: [s], notes: [] });
+  });
+});
+
 describe('a script that slips (D135 H)', () => {
   const script = (o: Partial<import('../src/plans').FeudScript> = {}): import('../src/plans').FeudScript =>
     ({ id: 'bh', who: ['b', 'h'], start: 44, end: 46, beats: { 44: { winner: 'h', finish: 'dirty' }, 45: { winner: 'b', finish: 'clean' }, 46: { winner: 'h', finish: 'clean' } }, ...o });

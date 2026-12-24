@@ -19,6 +19,22 @@ describe('callsFor', () => {
     expect(c[1]).toMatchObject({ kind: 'call', stamp: 'waiting', line: 'After the deals' });
   });
 
+  it('last week’s big news comes before the other business, one row however much there is (I501)', () => {
+    const gone = { stamp: 'Gone', text: 'Milt Sutter has left the promotion.', head: 'Milt Sutter · Gone', brief: 'Left the promotion last week', id: 'C0009' };
+    const off = { stamp: 'Off the air', text: 'Channel 6 isn’t renewing.', head: 'Channel 6 · Off the air', brief: 'The station isn’t renewing', letter: true as const };
+    const one = callsFor(f({ news: [gone], pricesDiffer: true }));
+    expect(one.map((c) => c.kind)).toEqual(['call', 'news', 'prices']);
+    expect(one[1]).toMatchObject({ stamp: 'optional', title: 'Milt Sutter · Gone', line: 'Left the promotion last week' });
+    expect(callAction(one[1]!)).toBe('Open file');
+    expect(callAction(callsFor(f({ news: [off] }))[1]!)).toBe('Read letter');
+    const two = callsFor(f({ news: [gone, off] })).filter((c) => c.kind === 'news');
+    expect(two).toHaveLength(1);
+    expect(two[0]).toMatchObject({ title: 'Milt Sutter · Gone', line: 'And Channel 6 · Off the air' });
+    expect(callAction(two[0]!)).toBe('Read the paper');
+    expect(callsFor(f({ news: [gone, off, gone] }))[1]!.line).toBe('And two more stories in the paper');
+    expect(callsFor(f({ news: [] })).some((c) => c.kind === 'news')).toBe(false);
+  });
+
   it('recovery step: owed, panel step', () => {
     const c = callsFor(f({ step: 'recovery' }));
     expect(c[0]).toMatchObject({ kind: 'recovery', stamp: 'owed', panel: 'step' });

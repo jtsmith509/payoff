@@ -4068,6 +4068,11 @@ select, input[type="number"], input[type="search"], #seed { box-shadow: var(--fi
 .ink-pick strong { font-size:15px; color:var(--ok) }
 .ink-down strong { color:var(--print-red) }
 .ink-reason { padding-top:3px; color:var(--ink-2) }
+.ink-also { margin-top:16px }
+.ink-also .ink-pick { grid-template-columns:84px 1fr auto }
+.ink-also .ink-pick.no-face { grid-template-columns:1fr auto }
+.ink-also strong { color:var(--press); font-size:16px }
+.ink-also .ink-stamp { position:static; display:inline-block; margin-right:7px; font-size:15px; transform:rotate(-3deg) }
 .ink-pick button, .ink-pick button.link { min-height:44px; min-width:44px; max-width:132px; font:800 16px/1.1 var(--display); text-transform:uppercase; background:#fcf4db; color:var(--press); border:2px solid; border-radius:0; padding:6px 9px; text-decoration:none; white-space:normal; box-shadow:none; overflow-wrap:anywhere }
 .ink-thumb, .ink-photo { display:flex; overflow:hidden; position:relative; align-items:stretch; background:#344052 }
 .ink-thumb { aspect-ratio:1.35; border:1px solid var(--press) }
@@ -4130,6 +4135,9 @@ select, input[type="number"], input[type="search"], #seed { box-shadow: var(--fi
   .ink-rule { flex-wrap:wrap; gap:4px }
   .ink-rule small { width:100% }
   .ink-pick { grid-template-columns:64px 1fr; gap:5px 10px }
+  .ink-also .ink-pick { grid-template-columns:64px 1fr }
+  .ink-also .ink-pick.no-face { grid-template-columns:1fr }
+  .ink-also .ink-pick.no-face button { grid-column:1 }
   .ink-pick button, .ink-pick button.link { grid-column:2; justify-self:start; max-width:100% }
   .ink-mover span:not(.pt) { font-size:16px }
 }

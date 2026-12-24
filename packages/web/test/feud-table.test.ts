@@ -262,8 +262,8 @@ describe('the Feuds screen when it has little to show (audit pass 2)', () => {
 
 describe('the Classic shortlist', () => {
   it('judges freshness at the show, ignoring a held or ineligible pair, an earlier show and a missing projection', () => {
-    const row = (stale: boolean, canEnd = true, status = 'now') => ({ status, path: [
-      { week: 47, canEnd: true, stale: false }, { week: 51, canEnd, stale },
+    const row = (staleIn: boolean, canEnd = true, status = 'now') => ({ status, path: [
+      { week: 47, canEnd: true, staleIn: false }, { week: 51, canEnd, staleIn },
     ] });
     const hot = row(false), late = row(true);
     expect(classicField([hot, late, row(false, false), row(false, true, 'hold'), { status: 'now', path: [] }], 51))

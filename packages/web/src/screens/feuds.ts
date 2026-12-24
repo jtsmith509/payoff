@@ -71,7 +71,7 @@ function fbPlanShows(pv: BookerView, a: string, b: string, ends: number[]): FbPl
   const p = fbPair(pv, a, b), running = !!pv.pairs.get(page.pairKeyOf(a, b))?.program;
   const path = running ? heatPath(pv, a, b, pv.calendar.week, ends.at(-1)!, p.f?.stars.mid ?? 2.25, page.C, page.loopNightsOf)
     : heatPath(page.startedView(pv, a, b, now), a, b, now, ends.at(-1)!, p.f?.stars.mid ?? 2.25, page.C, page.loopNightsOf);
-  return ends.map((wk) => ({ wk, heatIn: path.find((q) => q.week === wk)?.heatIn ?? 0, stale: path.find((q) => q.week === wk - 1)?.stale ?? false }));
+  return ends.map((wk) => ({ wk, heatIn: path.find((q) => q.week === wk)?.heatIn ?? 0, stale: path.find((q) => q.week === wk)?.staleIn ?? false }));
 }
 /** The booker's payoff show (the designer's choice): the most heat going in before it goes stale; ties go to the sooner show. */
 function fbBookerEnd(shows: readonly FbPlanShow[]): number | null {
@@ -226,7 +226,7 @@ function feudTags(rows: readonly FeudRow[]): FeudTags {
   const classicOf = (r: FeudRow) => r.path.find((p) => p.week === end);
   const heatRank = (r: FeudRow) => (page.blind() ? GRADE_ORDER.indexOf(feudGrade(r.heat ?? 1)) : classicOf(r)?.heatIn ?? 0);
   const atClassic = live.filter((r) => classicOf(r)?.canEnd).sort((x, y) => heatRank(y) - heatRank(x) || (page.nameOf(x.a) < page.nameOf(y.a) ? -1 : 1));
-  const saved = new Set((now === end ? atClassic : atClassic.filter((r) => !classicOf(r)!.stale)).slice(0, 2).map((r) => r.key));
+  const saved = new Set((now === end ? atClassic : atClassic.filter((r) => !classicOf(r)!.staleIn)).slice(0, 2).map((r) => r.key));
   return { ...(hottest ? { hottest: hottest.key } : {}), ...(paper ? { paper: paper.r.key } : {}), eligible: new Set(live.filter((r) => r.timing.eligible).map((r) => r.key)), saved };
 }
 /** Heat grades low to high, for orders on Hard by what the office can see. */
@@ -693,20 +693,21 @@ function feudPlan(r: FeudRow, path: readonly HeatPathWeek[], end: number, saved:
   const limit = !first && payoffLimit(r.a, r.b, page.game!.world.week + 1, end);
   if (limit) return { text: `${limit.why} No big show fits. I'd give them one match and move on.`, cls: 'warn' };
   const atClassic = path.find((p) => p.week === end);
-  const staleFrom = path.find((p) => p.stale)?.week;
-  const earlier = ends.filter((p) => !p.stale && p.week !== end);
+  // A payoff at the Classic itself is no later than its peak while it goes in fresh (I501).
+  const staleFrom = path.find((p) => p.stale && !(p.week === end && p.canEnd && !p.staleIn))?.week;
+  const earlier = ends.filter((p) => !p.staleIn && p.week !== end);
   const best = earlier.reduce<HeatPathWeek | null>((b, p) => (!b || p.heatIn > b.heatIn ? p : b), null);
   const ready = r.timing.eligible, short = r.weeks >= page.C.BLOWOFF_MIN_WEEKS ? matchesShort(page.matchesOwed(page.programNow(r.a, r.b))) : null;
   const from = first && !ready && first.week !== end ? `Next payoff date: ${payoffDate(first.week)}, ${show(first.week)}. ` : '';
   let text: string;
   if (!path.length) text = 'No read yet: the booker projects feuds once he has a read on both wrestlers.';
   else if (path[0]!.week === end) text = !first ? `Not eligible for a payoff tonight: it ${short ?? `needs ${page.C.BLOWOFF_MIN_WEEKS} completed weeks`}.`
-    : `Eligible for a payoff tonight at ${page.classicShort()}${path[0]!.stale ? ', and should: it\'s stale and its heat is draining' : ''}.${saved ? ' The booker would end it tonight.' : ' The booker would give the featured bouts to hotter feuds.'}`;
+    : `Eligible for a payoff tonight at ${page.classicShort()}${path[0]!.staleIn ? ', and should: it\'s stale and its heat is draining' : ''}.${saved ? ' The booker would end it tonight.' : ' The booker would give the featured bouts to hotter feuds.'}`;
   else if (!first) text = `Not eligible ${page.byEnd()} (${r.weeks} wk built): ${page.noClassic() ? 'it can still build heat, but it can\'t be paid off before the run ends' : 'use it to build heat for next year, or let it go'}.`;
   else if (path[0]!.stale) text = `Past its peak at ${r.weeks} weeks: its heat is draining. End it at ${show(first.week)}.`;
-  else if (atClassic?.canEnd && !atClassic.stale && saved) text = `${from}Save it for ${page.classicShort()}: it's eligible there and fresh ${page.atEnd()}${at(atClassic)}.`;
-  else if (best) text = `${from}Blow it off at ${show(best.week)}${at(best)}${staleFrom ? `, before it goes stale in week ${wk(staleFrom)}` : atClassic?.canEnd && !atClassic.stale ? `: ${page.classicShort()}'s featured bouts go to hotter feuds` : ''}.`;
-  else if (atClassic?.canEnd && !atClassic.stale) text = `${from}It's eligible at ${page.classicShort()} too, lower on the card${at(atClassic)}.`;
+  else if (atClassic?.canEnd && !atClassic.staleIn && saved) text = `${from}Save it for ${page.classicShort()}: it's eligible there and fresh ${page.atEnd()}${at(atClassic)}.`;
+  else if (best) text = `${from}Blow it off at ${show(best.week)}${at(best)}${staleFrom ? `, before it goes stale in week ${wk(staleFrom)}` : atClassic?.canEnd && !atClassic.staleIn ? `: ${page.classicShort()}'s featured bouts go to hotter feuds` : ''}.`;
+  else if (atClassic?.canEnd && !atClassic.staleIn) text = `${from}It's eligible at ${page.classicShort()} too, lower on the card${at(atClassic)}.`;
   else text = `It goes stale${staleFrom ? ` from week ${wk(staleFrom)}` : ''}: end it at ${show(first.week)}.`;
   return { text: warn + text, cls: warn ? 'bad' : '' };
 }
