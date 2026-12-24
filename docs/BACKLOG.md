@@ -716,6 +716,36 @@ The game can do this today, and hardly anyone will find it. The full card has a 
 
 Managers and valets as speakers stay in 75.
 
+### 184. The halls' signs look stuck on (raised 2026-12-24)
+
+**Status:** ready to build here. The owner, on the Millbrook Armory's sheet: "The way the word "Armory" is pasted on looks cheap. And the problem is persistent across the other venues."
+
+All five halls have it. Each picture was painted with a blank sign, and the page sets the word on top in its own headline typeface: flat, dead level, one colour, with clean edges on a soft painting. The Armory's wall runs away at an angle and its letters don't. All five signs also share one typeface, so a stone lintel, a wartime hut and a farmers' hall look lettered by the same hand.
+
+Four of the five words never change: *Armory*, *Sports Arena*, *Legion Hall* and *Grange*, and the skating board beside the arena. They can go into the pictures.
+
+- **Give each sign its own lettering.** Cut capitals in the Armory's stone, painted block letters on the arena's board, gold on the Legion's navy board, and a sign painter's hand at the Grange.
+- **Fit it to the building.** Follow the wall's angle. Take the light, snow and grain of the paint around it. Wear it a little.
+- **Port Quinlan's marquee does change,** so it stays lettered by the page. Make it real marquee letters: separate tiles on the rails, slightly uneven, lit from behind. The upright ARENA sign goes into the painting.
+- **Then check the same words elsewhere:** the marquee on Home, the show, Load Game and the title page, and the blank signs in the town pictures above.
+
+**Done when** each hall is looked at twice its page size and the word looks painted with the rest.
+
+### 185. What you expected, beside what you got (raised 2026-12-24)
+
+**Status:** ready to build here. The owner, on the results: "This page should show projected and actual, so you know if your bouts lived up to your plans or not. Otherwise, this page is much better now."
+
+Each match card on the results says what the critic gave it, and the heat before and after. It doesn't say what the booking page promised, so a good call and a lucky one read alike.
+
+- **Rating.** One line on each card: "Expected 3–3.75★ · got 3.75★". The bar under it marks the expected stretch, and the result lands inside it or outside. The game already saves this forecast with every match.
+- **Heat.** "Expected 1.25 · got 1.30". The forecast is shown while you book but isn't saved with the week, so saving it comes first.
+- **Drawing Power,** for a match where the booking page forecast a change. This needs saving too.
+- **One verdict for the week,** at the top: "3 of 5 matches did as well as you expected, or better." Then the biggest hit and the biggest miss, each a link to its card.
+- **Why it missed,** where the game knows: tired, too short, no feud behind it, or the night went against them. The card already has a place for this on some weeks.
+- **On Champion** the booking page gives no numbers, so the results keep to what happened. A match changed at the last minute isn't judged against the old forecast.
+
+**Fits with:** 180, so the numbers you see while choosing are the ones you're judged by.
+
 ## Long term
 
 Bigger directions for later: other eras and territories (the 1960s, Japan, the prequel), new systems still at the idea or design stage, expansions, and work the owner has parked or deferred. An item moves to Short term when the owner picks it up.
