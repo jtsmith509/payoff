@@ -4140,6 +4140,9 @@ select, input[type="number"], input[type="search"], #seed { box-shadow: var(--fi
 .hall-bottom { display:flex; justify-content:space-between; gap:4px; flex-wrap:wrap; padding-top:6px; border-top:1px solid var(--line-2) }
 .ink-movers { grid-template-columns:repeat(6,1fr) }
 .ink-paper .ink-mover { display:flex; flex-direction:column; padding:0; gap:4px; background:none; color:var(--press); border:none; min-height:44px; border-radius:0; white-space:normal; box-shadow:none; justify-content:start }
+/* At the larger reading sizes, keep the display face and the arrow glyph inside their buttons. */
+:root[data-text] .ink-grid .fp-pair button.link { line-height:1.3; padding-block:.12em }
+:root[data-text] .ink-paper .ink-mover { padding-bottom:.3em }
 .ink-mover .pt { aspect-ratio:1.4; border:2px solid var(--press); background:#344052 }
 .ink-paper .pt-svg > g { clip-path:none }
 .ink-paper .pt-svg > circle { display:none }
