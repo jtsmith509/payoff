@@ -28478,7 +28478,7 @@ async function webkitOffice(browser) {
     await page.click('#see-results');
     await page.raw.waitForSelector('.crowd-reaction');
     const after = (await saved(page)).world.wrestlers.C0009.crowd;
-    check((await page.locator('.crowd-reaction').first().textContent()) === printed && printed === r.crowd[0].line.replace('The Phantom Terror', 'the Terror') && JSON.stringify(before) === JSON.stringify(after) && !errors.length,
+    check((await page.locator('.crowd-reaction').first().textContent()) === printed && printed === 'Lone Pine went quiet for the Terror. The town had seen plenty of that act before you took over.' && r.crowd[0].line === 'Lone Pine went quiet for The Phantom Terror after four weeks of heavy bookings.' && JSON.stringify(before) === JSON.stringify(after) && !errors.length,
       'The saved crowd response survives Continue');
     await ctx.close();
   }
@@ -35806,6 +35806,36 @@ async function webkitOffice(browser) {
     const said = Object.fromEntries(Object.entries(pages).map(([k, t]) => [k, (t.match(/★ ?\(?about \d\.\d\d|About \d\.\d\d★/) ?? [null])[0]]));
     check(!british.length && Object.values(said).every(Boolean) && errors.length === 0, `Jobber's likeliest figures say "about" on three pages (${JSON.stringify({ british, said, errors })})`);
     await ctx.close();  }
+  // 1586. A picture that arrives under a press doesn't swallow it (I488): the drawing replaces the two portraits inside the
+  // button between the press and the let-go, and the pick still takes. Every picture in a button leaves the press to the button.
+  {
+    let letGo = () => {};
+    const { ctx, page, errors } = await fresh(browser);
+    const mouse = ctx.pages()[0].mouse;
+    const press = async (sel) => { const b = await page.locator(sel).first().boundingBox(); await mouse.move(b.x + b.width / 4, b.y + b.height / 2); await mouse.down(); };
+    await scratchRun(page, { seed: 3 });
+    globalThis.__finishBlock = new Promise((resolve) => { letGo = resolve; });
+    try {
+      await page.click('#confirm-owner');
+      await page.waitForSelector('#step-winner', { timeout: 60000 });
+      await page.click('#step-winner [id^="winner-"]');
+      await page.waitForSelector('#finish-dq .ring-still > .down');
+      await page.locator('#finish-dq').scrollIntoViewIfNeeded();
+      await page.waitForTimeout(700);
+      await press('#finish-dq .ring-still');
+      letGo();
+      await page.raw.waitForSelector('#finish-dq .ring-still > img');
+      await mouse.up();
+      await page.waitForTimeout(300);
+      const taken = await page.getAttribute('#finish-dq', 'aria-pressed');
+      const under = await page.evaluate(() => [...document.querySelectorAll('button :is(img, svg, .ring-still)')].filter((e) => {
+        const r = e.getBoundingClientRect(), hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+        return r.width > 0 && hit && e.contains(hit);
+      }).map((e) => `${e.closest('button').id} ${e.tagName}`));
+      check(taken === 'true' && !under.length && !errors.length, `a press holds while its picture arrives (finish ${taken}; pictures that take the press: ${under.join(', ') || 'none'})${errors.join(' | ')}`);
+    } finally { letGo(); globalThis.__finishBlock = undefined; }
+    await ctx.close();
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

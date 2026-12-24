@@ -2357,6 +2357,9 @@ button.link:active:not(:disabled) { color: var(--accent); }
 /* ---- the UI polish pass (spec §1–2): selection follows intent; one pressed look for quiet controls; the type rule ---- */
 /* A control, a tab, a disclosure's summary and a drag surface never select text; reports, tables, figures and names do. */
 button, summary, .tab, .running-order, .slots, .slot-row, .lineup, .price-stepper, .step-options { -webkit-user-select: none; user-select: none; }
+/* A press belongs to the button, never to a picture in it (I488): portraits and ringside drawings replace themselves when
+   they arrive, and a browser drops a press whose picture went away between the finger going down and coming up. */
+:is(button, summary, label, a) :is(img, svg, .ring-still, [data-wait-bust]) { pointer-events: none; }
 /* A field inside a no-select row stays typeable and selectable (iOS Safari honours an ancestor's none; the final review). */
 :is(.running-order, .slots, .slot-row, .lineup, .step-options) :is(input, textarea, select) { -webkit-user-select: text; user-select: text; }
 .tab:active:not(:disabled) { background: var(--pressed); }
