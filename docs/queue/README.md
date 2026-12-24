@@ -13,6 +13,7 @@ Each lane works from the top.
 | Job | Lane | Branch | Version · decision · browser checks |
 |---|---|---|---|
 | [Q86 · A payoff the visitor can reach](Q86-payoff-in-reach.md) | Build | `queue/q86-payoff-in-reach` | 332 · I465 · 1350–1359 |
+| [Q104 · A date you pinned is a date he keeps](Q104-the-dropped-feud.md) | Build | `queue/q104-the-dropped-feud` | 345 · I478 · 1480–1489 |
 | [Q87 · The show's controls](Q87-show-controls.md) | Build | `queue/q87-show-controls` | 333 · I466 · 1360–1369 |
 | [Q88 · The booker and the paper remember](Q88-booker-remembers.md) | Build | `queue/q88-booker-remembers` | 334 · I467 · 1370–1379 |
 | [Q89 · Theme, Back and safe keys](Q89-theme-back-and-keys.md) | Build | `queue/q89-theme-back-and-keys` | 335 · I468 · 1380–1389 |

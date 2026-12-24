@@ -262,15 +262,17 @@ The owner's playtest: "it is clear that we need a lot of help writing. Our stori
 
 ### 130. A results page you can act on (raised 2026-12-23)
 
-**Status:** sketched on 2026-12-23 and with the owner. Nothing is built.
+**Status:** a second sketch, with far more pictures, is with the owner: [page 3 of A week in pictures](../design/week-in-pictures/week-in-pictures.html) ([still](../design/week-in-pictures/paper.webp)). It replaces the first one. Nothing is built.
 
-The owner, on the page after a week is run: "This page, especially its layout, and especially its art placement, need review. It also needs to be more practical, about what worked, what didn't, and why, so its actionable."
+The owner, on the page after a week is run: "This page, especially its layout, and especially its art placement, need review. It also needs to be more practical, about what worked, what didn't, and why, so its actionable." On 2026-12-24, on the Courier after week 1: "Same thing with this page. No graphics, no visuals, nothing to engage the player."
+
+**The second sketch** keeps the first one's order and shows it: the finish as the front-page photograph, what worked and what didn't with a face or a hall and one button each, every match as a photo result with the loser in shadow, the halls coloured in as far as they filled, and the wrestlers whose Star Power moved.
 
 - [Q20's study](WHAT-WORKED-REPORT.md) ranks the causes on 15,600 nights. Over 12 weeks, today's page never named the biggest thing the player could have changed. The causes worth a line, in order: feud heat (moved 85% of houses and 31% of ratings), the ticket price (63% of houses), the weaker partner (27% of ratings), sides and roles (22% of houses, 13% of ratings), and a pairing that needs a rest (16% of ratings). Chance alone moved 31% of ratings by more than a quarter star, so one bad night shouldn't be blamed on the booking. The report has a line written for each of the 12 weeks.
 - [Q15](queue/Q15-last-time-here.md) adds what each town saw last time, inside the rows the page has now.
 - See 24 and 117 (Reviews 19, 24, 29 and 30) for earlier requests along the same lines, and 124 for the art.
 
-**The sketch** (`design/results-page/`, the owner's own week 14; the changes since last time and some stars are stand-ins):
+**The first sketch** (`design/results-page/`, the owner's own week 14; the changes since last time and some stars are stand-ins):
 
 1. The Courier's story with the main event's finish beside it, and the week's money once. Today the page gives the money three or four times and puts its largest picture, the couple watching television, halfway down.
 2. *What worked* and *What didn't*, at most three each. Each has the fact, the reason and one button that goes to the place to act on it. Today the clearest lesson ("Another sellout at $1.25, up from $1.00") is a small grey line where the paper ends.
@@ -620,7 +622,7 @@ In [Road to December](queue/reports/play-327.md) (territory 333, Jobber) the boo
 
 ### 158. Book the bout face to face (raised 2026-12-24)
 
-**Status:** to be sketched for the owner before anything is built.
+**Status:** sketched and with the owner: [page 1 of A week in pictures](../design/week-in-pictures/week-in-pictures.html) ([still](../design/week-in-pictures/book-the-bout.webp), [the phone](../design/week-in-pictures/phone.webp)). Nothing is built.
 
 The owner, on the screen that sets a bout's winner, stipulation and finish: "This page needs a UI/UX enhancement like the other booking pages. It's still a text screen/spreadsheet/table." The wall of faces (132) and Matchups (155) show the way: two large portraits, the key facts between them and one choice at a time. The screenshot is week 1, the main event of a new Promotion Mode career, with The Phantom Terror against Bob Tully.
 
@@ -628,6 +630,27 @@ The owner, on the screen that sets a bout's winner, stipulation and finish: "Thi
 - The finish is a table of heat, Star Power and the crowd's reaction, one tall row each.
 - The booker's two ideas, the way the match is sold and the first choice all say who might win, one after another.
 - Keep every figure the screen shows today, the keyboard order, Easy's narrower ranges and what Champion hides.
+
+**The sketch:** tap the face of the wrestler who wins, then one of four drawn endings of this very match. Each ending carries its heat, Star Power, the crowd's reaction and what it does to the story. The kind of match, the length and the booker's two ideas follow, and *Lock & next* stays beside the result.
+
+### 159. A finished card worth looking at (raised 2026-12-24)
+
+**Status:** sketched and with the owner: [page 2 of A week in pictures](../design/week-in-pictures/week-in-pictures.html) ([still](../design/week-in-pictures/finished-card.webp)). Nothing is built.
+
+The owner, on Home with the whole card set and not yet run: "This page also needs a UI/UX upgrade. We just selected a whole card, and we just show two photos and a bit of info. We need to get people excited about the card, about the circuit, about the matchups, about the impact the matches will have on the feuds and the wrestlers, etc."
+
+- Today the page shows one road painting with the main event's two faces, the ticket price, the top star and the date of the next big show. The other five matches, the towns ahead and what each match could change aren't there.
+- **The sketch:** the main event drawn in the ring, with what's riding on it: whose Star Power moves, how hot the feud gets and what happens to the story. Then the other five matches as photo pairs, the four towns with what each one likes and whether this card gives it to them, the microphone spots, and the weeks left to the next big show.
+- Keep *Approve & Run* as the page's one main button, and keep *Change the card*, *Undo*, the booker's report and the week's notices. Every figure comes from forecasts the game already makes. A town shows an expected crowd only after its first show, and Champion hides the figures and the tastes.
+
+### 160. The dropped feud and the silent call (raised 2026-12-24, from the Version 306 playtest)
+
+**Status:** queued as [Q104](queue/Q104-the-dropped-feud.md), Version 345.
+
+From [the first playtest of the new broadcast](queue/reports/play-306.md), where the offers earned their place: the last sales pitch was the difference between a September gate of $10,000 and one of $9,425, against a goal of $9,500.
+
+1. The office dropped its own feud in week 49 while the player's pinned December ending read "on track". Pinning an ending should take the feud over, as *Make it the headliner* does, and the card should warn before approval.
+2. After a live call, nothing says what reached the people at home. One sentence belongs beside the audience figure.
 
 ## Long term
 

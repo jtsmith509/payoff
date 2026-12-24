@@ -185,7 +185,8 @@ The release owner edits this table. Everyone else reads it.
 | [When a pairing wears thin](queue/Q96-when-a-pairing-wears-thin.md) (BACKLOG 117, Review 19) | 342 | I475 | 1450–1459 |
 | [Compare two periods](queue/Q97-compare-two-periods.md) (BACKLOG 117, Review 30) | 343 | I476 | 1460–1469 |
 | [A wrestler's career record](queue/Q98-career-record.md) (BACKLOG 117, Review 34) | 344 | I477 | 1470–1479 |
-| Next free | 345 | I478 | 1480 onward |
+| [A date you pinned is a date he keeps](queue/Q104-the-dropped-feud.md) (BACKLOG 160) | 345 | I478 | 1480–1489 |
+| Next free | 346 | I479 | 1490 onward |
 
 ## Shared files
 
