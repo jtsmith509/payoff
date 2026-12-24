@@ -1,4 +1,5 @@
-import { BLOWOFF_MIN_MEETINGS, type WeekCards } from '@payoff/engine';
+import { dateLong, saturdayOf } from './civil';
+import { BLOWOFF_MIN_MEETINGS, calendarOf, matchesNeeded, pairKey, weeksToward, type WeekCards, type World } from '@payoff/engine';
 import { payoffProblem, type PayoffProblem } from './book-feud';
 import { namesFor } from './contracts';
 import type { Plan } from './plans';
@@ -66,6 +67,32 @@ export function nextPayoff(a: string, b: string, week: number, missed: number, a
   const when = [`Saturday of week ${label(next)}`, `the Saturday show in week ${label(next)}`, `the Saturday bill in week ${label(next)}`];
   const call = [`Settle ${a} and ${b}`, `Give ${a} and ${b} a winner`, `Finish it between ${a} and ${b}`];
   return `${call[week % 3]} on ${when[(week + Math.floor(week / 3)) % 3]}.`;
+}
+
+// A missed date is settled against the completed week, before the next Office opens.
+export function afterMiss(world: World, a: string, b: string, last: number, name: (id: string) => string,
+  c: { BLOWOFF_MIN_WEEKS: number }): string {
+  const now = world.week + 1, pair = name(a) + ' and ' + name(b);
+  const program = world.relationships.find(r => r.key === pairKey(a, b))?.program;
+  const build = Math.max(0, c.BLOWOFF_MIN_WEEKS - weeksToward(program, world.repeatRules, c));
+  const owed = !program && world.repeatRules ? BLOWOFF_MIN_MEETINGS : matchesNeeded(program, world.repeatRules);
+  const people = [world.wrestlers[a], world.wrestlers[b]];
+  const turn = world.week % 3;
+  const call = ['Settle ' + pair, 'Give ' + pair + ' a winner', 'Finish it between ' + pair];
+  for (let end = now + build; end <= last; end++) {
+    if (!calendarOf(world, end).isBigShowWeek) continue;
+    if (people.some((w, i) => !w || w.leaving || w.pendingRetirement || payoffProblem({
+      tour: w.attraction, suspended: w.suspendedWeeksLeft, away: w.awayWeeksLeft,
+    }, name(i ? b : a), now, end - owed, end, String))) continue;
+    const date = dateLong(saturdayOf(end));
+    const when = ['on Saturday, ' + date, 'on the Saturday bill for ' + date, 'at the Saturday show on ' + date];
+    return call[turn] + ' ' + when[(turn + Math.floor(world.week / 3)) % 3] + '.';
+  }
+  const tour = people.findIndex(w => w?.attraction);
+  const word = (turn + Math.floor(world.week / 3)) % 3;
+  const why = tour < 0 ? ['the remaining dates', 'the shows left to us', 'the dates still open'][word]!
+    : name(tour ? b : a) + ['’s tour', '’s remaining tour dates', '’s tour schedule'][word]!;
+  return ['We can’t keep that plan with ', 'There’s no room for that payoff on ', 'We can’t fit the payoff into '][turn]! + why + '.';
 }
 
 /** Only the current save supplies dates. Historical plans and independent simulations have no live desk. */

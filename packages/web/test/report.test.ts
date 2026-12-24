@@ -4,8 +4,9 @@
  */
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
-import { tick, generateWorld, pairKey, withSettledMemory, DEFAULT_HOOKS, ENGINE_VERSION, HARBOR_STYLE, RULESET_VERSION, STANDARD_SCENARIO, startChannelSix, startRoadToDecember, stepWeek, takeProposal, withStyle, type InboxItem, type SimEvent, type SimHooks, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
+import { bookingReasons, greedyBooker, openStreams, syntheticBookerView, tick, generateWorld, pairKey, withSettledMemory, DEFAULT_HOOKS, ENGINE_VERSION, HARBOR_STYLE, RULESET_VERSION, STANDARD_SCENARIO, startChannelSix, startRoadToDecember, stepWeek, takeProposal, withStyle, type InboxItem, type SimEvent, type SimHooks, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
 import { UPSET_SHARE, buzzLine, criticStars, mailPaper, newestFirst, matchLine, nameIn, ownsMail, recoverTv, tvOf, weekReport, type MatchLine, type NightLine, type WeekReport } from '../src/report';
+import { proposalLines } from '../src/booker-main';
 import { boutGroups, loopLead, majorNews } from '../src/courier';
 import type { LetterPaper } from '@payoff/media';
 import { dateFull, dateShort, nightDate } from '../src/civil';
@@ -698,6 +699,27 @@ describe('a pair’s week in the Courier', () => {
 });
 
 describe('the booker and the paper remember', () => {
+  it('names the lost pairing from the actual choice and the clean result from the record alone', () => {
+    const seen = new Set<string>();
+    for (let week = 10; week < 19; week++) {
+      const view = syntheticBookerView({ week, roster: [['face', 60, 60, 60], ['heel', 55, 60, 60], ['face', 30, 60, 50], ['heel', 25, 60, 50]] });
+      const [a, b] = ['W10', 'W11'] as const, key = pairKey(a, b);
+      const pairs = new Map([...view.pairs].map(([k, p]) => [k, k === key ? { ...p, settledCost: 0.9 } : p] as const));
+      const card = greedyBooker({ ...view, pairs, settledMemory: true }, C, openStreams(generateWorld({ ...start.identity, seed: 1 }, C).rng).ai).loop;
+      expect(bookingReasons(card).skipped).toEqual([[a, b]]);
+      const rel = { ...start.relationships[0]!, a, b, key, settled: { week: week - 2, winner: b, holder: null } };
+      const before = withSettledMemory({ ...start, week: week - 1, relationships: [rel] });
+      const note = proposalLines(before, card, String);
+      const line = note.memory[0]!;
+      expect(line).toMatch(/W11 (beat|took a clean win over) W10|W10 lost clean to W11/);
+      expect(line).toContain('2 weeks ago');
+      expect(note.forPair(b, a)).toEqual([line]);
+      expect(proposalLines({ ...before, relationships: [] }, card, String).memory).toEqual([]);
+      expect(proposalLines(before, structuredClone(card), String).memory).toEqual([]);
+      seen.add(line);
+    }
+    expect(seen.size).toBe(9);
+  });
   it('plays eight weeks in four territories, checking every return against the record before Run', () => {
     // Let each territory build and settle its own pairings before reading weeks 28 through 35.
     for (const seed of [1, 2, 5, 6]) {

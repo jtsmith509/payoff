@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { planStatus, sentences, nextPayoff } from '../src/plan-status';
+import { planStatus, sentences, nextPayoff, afterMiss } from '../src/plan-status';
 
 describe('planStatus', () => {
   it("says the plan's name and its state", () => {
@@ -37,4 +37,15 @@ it('names the first reachable Saturday after a slip and makes no promise without
     seen.add(line);
   }
   expect(nextPayoff('Radford', 'Logan', 9, 12, [8, 12], String)).toBeNull();
+});
+
+it('uses the updated calendar and rules out a visitor who leaves before the next show', () => {
+  const date = (to: number, away = 0, last = 51) => afterMiss({
+    week: 44, saturdays: [{ week: 46, townIndex: 1 }], relationships: [{ key: 'a|b', program: { weeks: 5 } }],
+    wrestlers: { a: { attraction: { from: 41, to } }, b: { awayWeeksLeft: away } },
+  } as unknown as import('@payoff/engine').World, 'a', 'b', last, String, { BLOWOFF_MIN_WEEKS: 4 });
+  expect(date(49)).toContain('Nov. 15');
+  expect(date(49, 2)).toContain('Nov. 22');
+  expect(date(45)).toContain('tour');
+  expect(date(49, 2, 46)).not.toContain('Nov. 22');
 });

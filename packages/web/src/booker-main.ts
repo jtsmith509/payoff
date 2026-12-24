@@ -4,7 +4,8 @@
  * and finish on it, instead of asking him afresh and getting a different answer. Every other slot, and a pair the call
  * did not name, keeps the fresh ask. Slot 0 is the main event in the builder.
  */
-import type { FinishType, MatchBooking } from '@payoff/engine';
+import { bookingReasons, pairKey, returnReason, type Card, type FinishType, type MatchBooking, type World } from '@payoff/engine';
+import { rematchLine } from './booker-lines';
 
 const samePair = (x: readonly string[], y: readonly string[]) => x.length === 2 && y.length === 2 && ((x[0] === y[0] && x[1] === y[1]) || (x[0] === y[1] && x[1] === y[0]));
 
@@ -41,4 +42,37 @@ export function bookersSuggestion<T extends Suggestable>(active: number, cur: T 
   if (!sg) return null;
   const m = bookersMarks(active, pair, proposalMain, null);
   return { ...sg, plannedWinner: cur?.plannedWinner ?? m.winner, finish: cur?.finish ?? m.finish };
+}
+
+/** Index the live proposal by pair. A missing bout alone never proves he passed it over.
+ * The played result gets its own reading from the actual bill in report.ts. */
+export function proposalLines(world: World, card: Card, name: (id: string) => string) {
+  const { choices, skipped } = bookingReasons(card);
+  const byPair = new Map<string, string[]>();
+  const add = (key: string, text: string) => {
+    const lines = byPair.get(key) ?? [];
+    if (!lines.includes(text)) lines.push(text);
+    byPair.set(key, lines);
+  };
+  for (const { pair, text } of choices) add(pairKey(...pair), text);
+  const memory: string[] = [];
+  if (world.settledMemory) {
+    const week = world.week + 1, title = world.promotion?.title;
+    const reign = title?.holder ? title.lineage.at(-1) : undefined;
+    const booked = new Set(card.matches.map(m => pairKey(...m.wrestlers)));
+    const passed = new Set(skipped.map(pair => pairKey(...pair)));
+    for (const rel of world.relationships) {
+      const leftOut = passed.has(rel.key);
+      if (!leftOut && !booked.has(rel.key)) continue;
+      const reason = leftOut ? rel.settled && { ...rel.settled, kind: 'passed' as const }
+        : returnReason(rel, week, world.settledMemory, id => world.wrestlers[id]?.turnedWeek,
+          reign && reign.holder === title?.holder ? reign : undefined);
+      if (!reason || reason.week >= week || (reason.winner !== rel.a && reason.winner !== rel.b)) continue;
+      const text = rematchLine(week, reason.week, name(reason.winner), name(reason.winner === rel.a ? rel.b : rel.a),
+        reason.kind, 'who' in reason ? name(reason.who) : '');
+      memory.push(text);
+      add(rel.key, text);
+    }
+  }
+  return { memory, forPair: (a: string, b: string) => byPair.get(pairKey(a, b)) ?? [] };
 }
