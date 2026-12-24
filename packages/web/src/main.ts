@@ -146,7 +146,7 @@ import { recordTowns, turnsNow, yearLine, yearMovers } from './town-years';
 import { EMERGENCY_WEEKS, emergency, recurring, under, weeklyCost } from './ahead';
 import { airedBouts, airNote, airSlot, renewalLine, trialLine } from './broadcast-copy';
 import { airedCell, episodeParts as partsOf } from './episode-parts';
-import { audienceComparison, firstCause, recapNotes, stationTerms } from './recap-notes';
+import { audienceComparison, firstCause, restingCauses, recapNotes, stationTerms } from './recap-notes';
 import { signedFixed } from './signed';
 import { compareHouses } from './card-advice';
 import { plainName } from './plain-name';
@@ -3314,6 +3314,7 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers, office
     const edition = chooseEdition(rep.nights, rep.week, Object.values(g.editions), g.reports.at(-1), resting, g.world.identity.seed);
     if (edition) g.editions[rep.week] = edition;
   }
+  if (rep.forecast?.causes) rep.forecast.causes.rest = restingCauses(rep.week, g.reports);
   g.reports.push(rep);
   // A rebuild or a delegated start can reach the first commit without opening the Office.
   let officeView = !rebuilding && lastOwnerView?.calendar.week === rep.week ? lastOwnerView : undefined;
@@ -15180,7 +15181,7 @@ function weekReview(r: WeekReport, recapNow: Recap | null = null, opts: { headli
   if (under) takeaways.push({ text: `${under.b.a} vs ${under.b.b} fell short of the booker's read all week: a different pairing may serve better.` });
   if (soldLine?.repeat && soldLine.text) takeaways.push({ text: soldLine.text, links: priceLink });
   const verdictCell = (v2: string | null) => (v2 === null ? h('span', { class: 'note' }, '—') : h('span', { class: v2 === 'below' ? 'bad' : 'good' }, v2 === 'as expected' ? '✓ as forecast' : v2 === 'above' ? '▲ above' : 'Below forecast'));
-  const cause = blind() ? null : firstCause(r);
+  const cause = blind() ? null : firstCause(r, g.reports);
   const extras = takeaways.slice(opts.headline === false ? 1 : 0, 3);
   return h('section', { class: 'summary review week-head', id: 'week-review', 'aria-labelledby': 'review-title' },
     callLeadView(r, 'review-call', opts.headline === false ? 'next' : 'all'),
