@@ -615,6 +615,30 @@ In Road to December, 26 of 100 territories still reach the Lamplight Classic wit
 
 **Recommended:** build both for Road to December only. The final night of a story called Road to December should have a payoff on it.
 
+### 162. Repair the phone (raised 2026-12-24, by the owner)
+
+**Status:** approved by the owner on 2026-12-24 and queued as [Q110](queue/Q110-repair-the-phone.md). The findings are in [the phone review](PHONE-REVIEW.md).
+
+"Let's do an audit of the iPhone mobile layout. The buttons and text are still a little confusing, and haven't adapted perfectly." This is the first of three releases: the Card tab's overlapping boxes, the bell over HOME, the More sheet's cut row, the boxes that make Safari zoom, and buttons too small for a thumb.
+
+### 163. One look, one name on the phone (raised 2026-12-24, from the phone review)
+
+**Status:** proposed to the owner. Not approved yet.
+
+An outline only on what you can press, three button styles, one name for each step, a small × in place of *Dismiss*, and no words under 12 px. It also answers "it looks like everything else": fewer left bars, all-caps labels and dots. See [the phone review](PHONE-REVIEW.md).
+
+### 164. Shorter first screens on the phone (raised 2026-12-24, from the phone review)
+
+**Status:** proposed to the owner. Not approved yet. It waits for the three pages in pictures (Q105, Q106 and Q108), which change the same screens.
+
+One line for the week, one row above the tabs, a Card tab that opens on the match, Draft and Roster rows rebuilt for a phone, and one note at a time on Home. See [the phone review](PHONE-REVIEW.md).
+
+### 165. Say how the game is made (raised 2026-12-24, from the forum scan)
+
+**Status:** needs the owner's words. Nothing is built.
+
+Players' angriest complaint is finding AI pictures nobody told them about. Credits lists the typefaces and says every name is invented, but not that the pictures were made with AI. One plain line in Credits, and the same on the store page if there is one. Steam asks for it there.
+
 ## Long term
 
 Bigger directions for later: other eras and territories (the 1960s, Japan, the prequel), new systems still at the idea or design stage, expansions, and work the owner has parked or deferred. An item moves to Short term when the owner picks it up.

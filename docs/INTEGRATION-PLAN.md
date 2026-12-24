@@ -190,7 +190,8 @@ The release owner edits this table. Everyone else reads it.
 | [A finished card worth looking at](queue/Q106-the-finished-card.md) (BACKLOG 159) | 347 | I480 | 1500–1509 |
 | [Why it went that way](queue/Q107-why-it-went-that-way.md) (BACKLOG 130) | 348 | I481 | 1510–1519 |
 | [The paper in pictures](queue/Q108-the-paper-in-pictures.md) (BACKLOG 130) | 349 | I482 | 1520–1529 |
-| Next free | 350 | I483 | 1530 onward |
+| [Repair the phone](queue/Q110-repair-the-phone.md) (BACKLOG 162) | 350 | I483 | 1530–1539 |
+| Next free | 351 | I484 | 1540 onward |
 
 ## Shared files
 
