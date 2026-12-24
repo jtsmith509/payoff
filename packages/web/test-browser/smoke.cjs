@@ -28749,7 +28749,7 @@ async function webkitOffice(browser) {
     await page.raw.click('#confirm-owner');
     await page.waitForSelector('#step-finish');
     await page.raw.waitForSelector('#finish-sp-note');
-    check(!(await saved(page)).world.starPowerRules && /before what the match itself earns/.test(await page.locator('#finish-sp-note').textContent()) && !errors.length,
+    check(!(await saved(page)).world.starPowerRules && await page.locator('#finish-sp-note').textContent() === 'Drawing Power before gains from the match itself.' && !errors.length,
       'The written Road opening still uses the original transfer');
     await ctx.close();
   }
