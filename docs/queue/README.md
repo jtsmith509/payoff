@@ -14,7 +14,6 @@ Each lane works from the top.
 |---|---|---|---|
 | [Q110 · Repair the phone](Q110-repair-the-phone.md) | Build | `queue/q110-repair-the-phone` | 350 · I483 · 1530–1539 |
 | [Q111 · Drawing Power](Q111-drawing-power.md) · follows Q110 | Build | `queue/q111-drawing-power` | 351 · I484 · 1540–1549 |
-| [Q113 · A stub from Millbrook](Q113-a-stub-from-millbrook.md) | Build | `queue/q113-a-stub-from-millbrook` | 353 · I486 · 1560–1569 |
 | [Q114 · The office music](Q114-the-office-music.md) | Build | `queue/q114-the-office-music` | 354 · I487 · 1570–1579 |
 | [Q115 · One answer on every page](Q115-one-answer.md) | Build | `queue/q115-one-answer` | 355 · I488 · 1580–1589 |
 | [Q87 · The show's controls](Q87-show-controls.md) | Build | `queue/q87-show-controls` | 333 · I466 · 1360–1369 |

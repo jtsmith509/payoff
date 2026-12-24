@@ -189,7 +189,7 @@ An outside audit played all six storylines and proposed Promotion Mode: an eight
 
 **Status:** Millbrook Armory approved as the visual reference under 101. The owner wants more pictures, local writing and memorabilia for each stop. Version 312 (I445) adds a [painted street for each stop](../design/five-streets/README.md) above the hall on the booking sheet. The practical details stay on the first phone screen. See 41, 44, 53, 99 and 100.
 
-**Queued:** the first keepsake, a ticket stub from a Millbrook show the player ran ([Q113](queue/Q113-a-stub-from-millbrook.md), D239). The other six drawings are in [Q75’s study](../design/town-keepsakes/README.md).
+**Built for Version 353 and joined to the next release:** the first keepsake, a ticket stub from a Millbrook show the player ran ([Q113](queue/Q113-a-stub-from-millbrook.md), D239). The other six drawings are in [Q75’s study](../design/town-keepsakes/README.md).
 
 **Open:** Give each stop its own interior, local voices and memorabilia. Try an illustrated route and a scrapbook of tickets, bills, clippings and gate tallies drawn from shows the promotion actually ran. Start with Millbrook Armory under 101.
 
