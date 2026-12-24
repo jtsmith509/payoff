@@ -1867,6 +1867,12 @@ From [the first hour, by three newcomers](queue/reports/Q81.md) and [the Version
 
 **Kept for other items:** why a main event with a best guess of 4★ came in below the low end of 3★, and how many seats the promotion money bought (130); five of seven broadcasts between the same two (133, where the new offers should help).
 
+### 157. A payoff booked after the visitor has gone (raised 2026-12-24, from the Version 327 playtest)
+
+**Status:** Built for Version 332 (Q86, I465). Start a feud and the booker offer only reachable shows. In Road 333 the three dates left in week 42 cannot cover the six weeks to November, let alone the ten to the Classic. An older plan now warns about week 45 before the first match.
+
+**Open:** None. Payoffs remain big-show matches.
+
 ## Long term
 
 Bigger directions for later: other eras and territories (the 1960s, Japan, the prequel), new systems still at the idea or design stage, expansions, and work the owner has parked or deferred. An item moves to Short term when the owner picks it up.

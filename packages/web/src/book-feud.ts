@@ -1,7 +1,7 @@
 /**
  * Book this feud (D209): a feud's match this week, put into the builder's card. Pure; main.ts owns the builder.
  */
-import { pairKey, type BoutPlan, type MatchBooking } from '@payoff/engine';
+import { attractionDatesLeft, pairKey, type Attraction, type BoutPlan, type MatchBooking } from '@payoff/engine';
 import type { ScriptBeat } from './plans';
 
 export type BookFeudResult =
@@ -86,4 +86,42 @@ export function keepBouts(slots: ReadonlyArray<BoutPlan | null>, matches: readon
     out[k] = bout;
   }
   return out;
+}
+
+/** Known limits only. An expiring contract can still be renewed. The world ends at the previous Saturday. */
+interface PayoffDates {
+  tour?: Attraction;
+  last?: number;
+  suspended?: number;
+  away?: number;
+  booked?: boolean;
+}
+
+export interface PayoffProblem { week: number; why: string; saveDate: boolean }
+
+/**
+ * A storyline needs one date each week, including its ending. A pinned payoff with no storyline
+ * reserves just the outstanding weeknight meetings and the payoff. A booking before the first
+ * required match spends one more date, however many nights or cards the visitor works that week.
+ */
+export function payoffProblem(d: PayoffDates, name: string, now: number, start: number, end: number, wk: (w: number) => string): PayoffProblem | null {
+  const { tour, last, suspended = 0, away = 0 } = d;
+  const first = Math.max(now, start);
+  const problem = (week: number, why: string, saveDate = false) => ({ week, why, saveDate });
+  if (last !== undefined && last < end) return problem(Math.max(first, last + 1), `${name} leaves after week ${wk(last)}.`);
+  if (now + suspended > first) return problem(first, `${name} is suspended through week ${wk(now + suspended - 1)}.`);
+  if (now + away > first) return problem(first, `${name} is out of town through week ${wk(now + away - 1)}.`);
+  if (!tour) return null;
+  const left = attractionDatesLeft(tour, now);
+  const dates = (n: number) => `${n} date${n === 1 ? '' : 's'}`;
+  const terms = left === null ? `${name}'s tour ends in week ${wk(tour.to)}.` : `${name} has ${dates(left)} left through week ${wk(tour.to)}.`;
+  if (first < tour.from) return problem(first, `${name} arrives in week ${wk(tour.from)}.`);
+  const extra = d.booked && now < first ? 1 : 0;
+  const need = end - first + 1;
+  const missed = first + Math.max(0, (left ?? Infinity) - extra);
+  if (missed <= end && missed <= tour.to + 1) {
+    const saveDate = need === left && end <= tour.to;
+    return problem(missed, `${terms} The plan needs ${dates(need)} through week ${wk(end)}.`, saveDate);
+  }
+  return end > tour.to ? problem(Math.max(first, tour.to + 1), terms) : null;
 }

@@ -33402,6 +33402,101 @@ async function webkitOffice(browser) {
     await ctx.close();
   }
 
+  // 1350. Road to December, Jobber, 333. The week 42 offer in the Version 327 playtest (I465).
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-road-to-december');
+    await page.click('#difficulty-easy');
+    await page.click('#advanced summary');
+    await page.fill('#seed', '333');
+    await page.click('#start-scenario');
+    await championPlay1(page);
+    await pickPrice(page, '#price', 250);
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#call-lock');
+    await page.click('#finish-draw');
+    await page.click('#call-lock');
+    await page.waitForSelector('#approve-run:not([hidden])');
+    await finishWeek(page);
+    await openOffice(page);
+    await page.click('#confirm-owner');
+    await lineup(page);
+    const game = await saved(page);
+    // Restore the reviewer's five finishes in the draft, opener first.
+    game.draft.value.loop.matches = [
+      ['C0021', 'C0014', 'clean', 10], ['C0013', 'C0008', 'dirty', 13],
+      ['C0004', 'C0011', 'clean', 17], ['C0029', 'C0010', 'dq', 12], ['C0005', 'C0017', 'dirty', 24],
+    ].map(([a, b, finish, minutes], i) => ({ id: 'C41-L-' + (i + 1), wrestlers: [a, b], plannedWinner: a, finish, minutes }));
+    await page.evaluate(g => localStorage.setItem('payoff-road-to-december', JSON.stringify(g)), game);
+    await page.reload(); await continueRun(page);
+    await finishWeek(page);
+    await openOffice(page);
+    await pickPrice(page, '#price', 175);
+    await page.click('#open-talent');
+    await page.click('#talent-tab-roster');
+    await talentRow(page, 'C0017');
+    await page.click('#turn-C0017');
+    await talentClose(page);
+    await page.click('#tab-feuds');
+    await page.click('#feud-start');
+    await page.waitForSelector('#feud-start-table');
+    await page.click('#feud-start-pick-C0014-C0032');
+    const form = await page.innerText('#feud-start-form');
+    const cancel = await page.locator('#feud-start-cancel').boundingBox();
+    check(cancel.height >= 44 && /Kincaid/.test(form) && /week 49/.test(form) && /3 dates left/.test(form) && /no big show/i.test(form)
+      && !/Dec\. 20|booker's pick/i.test(form) && !await page.$('#feud-start-go, #feud-start-form select[id^="feud-end-"]') && !errors.length,
+    'Ed offers neither six dates nor ten when Kincaid can work three, through week 49');
+    // With six dates left only November fits. Check a save with the old December pick on the same desk.
+    const reopen = async save => {
+      await page.evaluate(g => localStorage.setItem('payoff-road-to-december', JSON.stringify(g)), save);
+      await page.reload(); await continueRun(page);
+    };
+    const office = await saved(page);
+    office.world.wrestlers.C0032.attraction.dates = 6;
+    await reopen(office);
+    await page.waitForSelector('#confirm-owner');
+    await page.click('#tab-feuds');
+    await page.click('#feud-start');
+    await page.click('#feud-start-pick-C0014-C0032');
+    const ends = await page.$$eval('#feud-end-C0014-C0032 option', os => os.map(o => [o.value, o.textContent]));
+    check(ends.length === 1 && ends[0][0] === '47' && /booker's pick/.test(ends[0][1]) && !/Dec\. 20/.test(await page.innerText('#feud-start-form')),
+      'Six remaining dates make November the only choice and the booker picks it');
+    await page.click('#feud-start-go');
+    await toWeek(page);
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#call-lock');
+    const old = await saved(page), script = old.scripts[0], pin = old.plans[0];
+    const bill = JSON.stringify(old.draft);
+    old.world.wrestlers.C0032.attraction.dates = 3;
+    script.id = 'C0014-C0032-51';
+    pin.id = 'script-' + script.id;
+    pin.until = script.end = 51;
+    for (let w = 47; w <= 51; w++) script.beats[w] = { winner: w === 51 ? 'C0014' : 'C0032', finish: w === 51 ? 'clean' : 'dirty' };
+    await reopen(old);
+    await page.waitForSelector('#call-lock');
+    const strip = await page.innerText('#plans-strip');
+    await page.click('#tab-feuds');
+    const row = await page.innerText('#feud-row-C0014-C0032');
+    check([strip, row].every(t => /Week 45/.test(t) && /3 dates left through week 49/.test(t) && /drop the plan/.test(t)
+      && !/on track/i.test(t) && (t.match(/out of reach/g) || []).length === 1) && JSON.stringify((await saved(page)).draft) === bill && !errors.length,
+      'An older plan keeps the bill and warns once on the call and the feud row before the first missed date');
+
+    // A five-week script starting next week uses all five dates. This week's draft already books the visitor.
+    old.world.wrestlers.C0032.attraction.dates = 5;
+    script.start = 43;
+    script.end = pin.until = 47;
+    for (const w of [42, 48, 49, 50, 51]) delete script.beats[w];
+    await reopen(old);
+    await page.waitForSelector('#call-lock');
+    const card = await page.innerText('#plans-strip');
+    await page.click('#tab-feuds');
+    const feud = await page.innerText('#feud-row-C0014-C0032');
+    check([card, feud].every(t => /week 47 payoff/.test(t) && /Save this week's date/.test(t)) && !errors.length,
+      'Before the player confirms a fifth date, the call and feud both say which payoff it costs');
+    await ctx.close();
+  }
+
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }
