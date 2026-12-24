@@ -46,6 +46,7 @@ export * from './ai/announcer';
 export * from './ai/view';
 export * from './ai/owner';
 export * from './ai/booker';
+export * from './ai/december';
 export * from './ai/style';
 export * from './ai/judgment';
 export * from './ai/finishes';

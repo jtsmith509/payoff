@@ -34734,6 +34734,91 @@ async function webkitOffice(browser) {
       `a turn changes only the cards about the crowd's side, and turning back returns them: ${moved.length} of ${Object.keys(first).length}. "${first[moved[0]]}" became "${turned[moved[0]]}" (${errors})`);
     await ctx.close();
   }
+  // 1590. Under the December rules (I489) the booker says why a finished feud waits for the Classic, and why he starts
+  // another. Territory 2 in November's show week: both, once each, beside the card they're about; a 390 px page holds them.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await newRun(page, '2');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await playAheadTo(page, 'Week 47', '#recap');
+    await toWeek(page); await takeRenewals(page);
+    await page.click('#confirm-owner'); await page.waitForSelector('#call-lock', { timeout: 60000 });
+    const held = await page.evaluate(() => localStorage.getItem('payoff-road-to-december'));
+    const v = JSON.parse(held), nm = (id) => v.world.wrestlers[id].ringName ?? v.world.wrestlers[id].name;
+    const running = v.world.relationships.filter((r) => r.program);
+    check(v.world.decemberRules === 'feud-v1' && v.world.week === 46, 'a new Road to December takes the December rules');
+    // Read the closed fold's own words: `innerText` leaves them out.
+    const reasons = async () => { await takeCall(page); await page.click('#card-tab-big'); return page.$eval('#style-call', (e) => [...e.querySelectorAll('p')].map((p) => p.textContent)).catch(() => []); };
+    const lines = await reasons();
+    const december = lines.filter((l) => /Classic|December/.test(l));
+    const waiting = running.filter((r) => december.some((l) => l.includes(nm(r.a)) && l.includes(nm(r.b))));
+    check(december.length === 2 && waiting.length === 1, 'he names one running feud he is holding for the Classic, and one he starts for it');
+    check(!(await page.textContent('#planned-ends')).includes(`${nm(waiting[0]?.a)} vs ${nm(waiting[0]?.b)}`), 'the feud he holds is not one he ends this week');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.$eval('#big-details', (e) => { e.open = true; });
+    check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.querySelector('#style-call').getBoundingClientRect().right <= innerWidth), 'the reasons fit a phone');
+    // On Champion he keeps them to himself; in a game from before the rule he has none.
+    for (const [what, change] of [['On Champion', (s) => { s.difficulty = 'hard'; }], ['A game begun before the rule', (s) => { delete s.world.decemberRules; s.engine = '0.76.0'; s.world.identity.engineVersion = '0.76.0'; }]]) {
+      const save = JSON.parse(held); change(save);
+      await page.evaluate((t) => localStorage.setItem('payoff-road-to-december', t), JSON.stringify(save));
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await page.reload(); await continueRun(page);
+      await page.waitForSelector('#call-lock, #confirm-owner', { timeout: 60000 });
+      if (await page.$('#confirm-owner')) await page.click('#confirm-owner');
+      await page.waitForSelector('#call-lock');
+      check(!(await reasons()).some((l) => /December|for the Classic|at the Classic/.test(l)), `${what}, no word of December in his reasons`);
+    }
+    check(errors.length === 0, 'no page errors in November');
+    await ctx.close();
+  }
+  // 1591. Leave the Classic with nothing to settle, and the booker says so once before the week runs. Territory 101 in
+  // week 48, the week after the last start: the player drops both his feuds.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await newRun(page, '101');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await playAheadTo(page, 'Week 48', '#recap');
+    await toWeek(page); await takeRenewals(page);
+    await page.click('#confirm-owner'); await page.waitForSelector('#call-lock', { timeout: 60000 });
+    const feuds = (await saved(page)).world.relationships.filter((r) => r.program);
+    await page.click('#tab-feuds');
+    for (const { a, b } of feuds) {
+      if (!(await page.$(`#feud-drop-${a}-${b}`))) await page.click(`#feud-toggle-${a}-${b}`);
+      await page.click(`#feud-drop-${a}-${b}`);
+    }
+    await toWeek(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    if (await page.$('#call-lock')) await takeCall(page);
+    if (await page.$('#approve-run')) await page.click('#approve-run'); else await page.click('#run-week');
+    await page.waitForSelector('#plan-ask', { timeout: 60000 });
+    check(/nothing left to settle at the Classic\. It’s too late/.test(await page.textContent('#classic-bare')), 'he warns that nothing is left for the Classic, and that it is too late to build it');
+    check(!/one of your plans/.test(await page.textContent('#plan-ask')) && await page.getAttribute('#plans-strip', 'aria-label') === 'The Classic', 'the warning stands alone, with no plan of the player\'s broken');
+    check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'the warning fits a phone');
+    await page.click('#plan-cancel');
+    check(!(await page.$('#plan-ask')) && (await saved(page)).world.week === 47, 'Not yet closes it and nothing has run');
+    await page.click('#run-week');
+    await page.waitForSelector('#plan-ask');
+    await page.click('#plan-change-cards');
+    await page.waitForSelector('#call-lock, #approve-run:not([hidden])', { timeout: 60000 });
+    check(!(await page.$('#plan-ask')) && (await saved(page)).world.week === 47, 'Change the cards goes back to them');
+    if (await page.$('#call-lock')) await takeCall(page);
+    await page.click('#approve-run');
+    await page.waitForSelector('#plan-anyway', { timeout: 60000 });
+    await page.click('#plan-anyway');
+    await finishWeek(page);
+    check((await saved(page)).world.week === 48, 'Run anyway runs the week');
+    await toWeek(page);
+    await page.click('#confirm-owner'); await page.waitForSelector('#call-lock', { timeout: 60000 }); await takeCall(page);
+    await page.click('#approve-run');
+    await page.waitForSelector('#refusal-card, #run-week, #results-continue, #plan-ask, #ms-canvas', { timeout: 120000 });
+    check(!(await page.$('#classic-bare')), 'he says it once: the next week runs without it');
+    check(errors.length === 0, 'no page errors after the warning');
+    await ctx.close();
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

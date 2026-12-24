@@ -74,6 +74,11 @@ describe('nextAction', () => {
     expect(next({ step: 'run', call: 'called', planAsk: true, planConflict: 'Hale vs Boyle: keep it going' }))
       .toEqual({ label: 'Review conflict', sub: 'Hale vs Boyle: keep it going', id: 'week-answer', act: 'panel', panel: 'plans' });
   });
+  it('a card that leaves the Classic nothing: said on the button, on its own or under a plan (I489)', () => {
+    expect(next({ step: 'run', call: 'mine', planAsk: true, classicAsk: true }))
+      .toEqual({ label: 'Check the card', sub: 'Nothing left for the Classic', id: 'week-answer', act: 'panel', panel: 'plans' });
+    expect(next({ step: 'run', call: 'mine', planAsk: true, classicAsk: true, planConflict: 'Hale vs Boyle: keep it going' })).toMatchObject({ label: 'Review conflict' });
+  });
   it('the engine refused an answer: Fix the step that refused, with its message', () => {
     expect(next({ fault: { key: 'cards', message: 'X is booked twice' } })).toEqual({ label: 'Fix the card', sub: 'X is booked twice', id: 'week-answer', act: 'panel', panel: 'step' });
     expect(next({ step: 'renewal', fault: { key: 'renewal:1:a', message: 'No such offer' } })).toMatchObject({ label: 'Fix the offer', sub: 'No such offer' });

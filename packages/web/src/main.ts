@@ -35,7 +35,7 @@ import {
   DRAFT, DRAFT_POOL_VERSION, ageAt, traitValue, divisionOf, type Division, type Pronouns, heightText, isDraftRecipe, type DraftRecipe, pronounsOf, RING_STYLE_WORDS, styleLine, type ProfileRole, type WrestlerProfile, draftProblem, draftSpend, draftContracts, draftPoints, HALL_OPENING_CASH, type DraftContracts, generateDraftPool, officeDraft, type DraftPool, type DraftTier,
   ENGINE_VERSION, worldHash, careerAllows, FIRST_CHAMPION, VACANT_BELT, THREE_SATURDAYS, TV_BIDS, SECOND_BOUT, classicFloorGate, type SaturdayHouse, townAtIndex, type Town, visitorDates, firstChampionCommission, promotionProfile, HOME_TOWN, HOME_PROMOTION, ROAD_TO_DECEMBER, RULESET_VERSION, barsOf, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
   retainer, hallFee, rent as hallRent, seedSaturdayHouses, officeSaturday, soldExtra, calendarWeek as monthlyWeek, calendarOf, checkRecoveryPlan, isEventBudgetWeek, townFinishCost, weekNights, isValidPrice, letterBand, occasionLift, positionLabel,
-  mainCutChance, cardTaste, cardMinutes, boutDrawEstimate, defaultAllocation, fHype, isMaskedRingName, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutForecast, bookerViewOf, heatPath, premisePaidOff, eventAdjustRates, eventWeeks, bookingWarnings, boutsToMatches, priceForecast, drawFactor, buildProblem, cardSizes, completeCard, feudGrade, feudOptions, freshness, heatForecast, keptSegments, promoHeatPart, promoCount, ringMinutes, suggestBout, boutIdeas,
+  mainCutChance, cardTaste, cardMinutes, boutDrawEstimate, defaultAllocation, fHype, isMaskedRingName, showMinutes, stepWeek, decemberNotes, leavesClassicBare, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutForecast, bookerViewOf, heatPath, premisePaidOff, eventAdjustRates, eventWeeks, bookingWarnings, boutsToMatches, priceForecast, drawFactor, buildProblem, cardSizes, completeCard, feudGrade, feudOptions, freshness, heatForecast, keptSegments, promoHeatPart, promoCount, ringMinutes, suggestBout, boutIdeas,
   type BookingWarning, type BoutForecast, type HeatPathWeek, type HeatForecast,
   type AssistCard, type BookerView, type SegmentBooking, type BoutPlan, type Card, type CardFix, type Cents, type Decision, type FinishType, type MatchBooking, type PositionLabel, type OwnerDecisions, type OwnerRosterEntry, type OwnerView, type RecoveryPlan,
   type RefusalResponse, type StepResult, type TickResult, type WeekAnswers, type WeekCards, type World, type WrestlerState, officeTalk, presenceRead, styleChoiceOf, type StyleChoice, PREMISE_TITLE, PREMISE_KINDS as PREMISE_KINDS_PAGE, premiseOf, type PremiseChoice, type PremiseKind, type ProgramPremise,
@@ -130,7 +130,7 @@ import { finishOffer, reviewBooking, undoFinish, type FinishEdit } from './finis
 import { finishReview, omissions, addIndex, boutResult, displayRows, groupWarnings, promoAnchorMissing, promoMoves } from './running-order';
 import { slipEffect, slipKind, slipQuote } from './promo-slip';
 import { alternativePair, matchupWarning } from './matchup-warnings';
-import { bookersMarks, bookersSuggestion, proposalLines } from './booker-main';
+import { bookersMarks, bookersSuggestion, decemberReasons, proposalLines } from './booker-main';
 import { MARKET_INDEX, bookerPromoCall, openerStars, promoForecast, promoLifts, promoSpot } from '@payoff/engine';
 import { callShortfall, applyCall, asBlowoff, callSlot, keepCall, finishOptions, minutesFloor, notBlowoff, pickFinish, pickStip, planStipNote } from './finishes';
 import { canMoveUp, planDates, callLead, nextCall, type CallRecord } from './call-lead';
@@ -2156,12 +2156,12 @@ function rebuildSave(raw: Record<string, unknown>, retry?: PrintedSave): (Printe
     // Its promo rules (D211), likewise.
     const promos = !!(raw.world as { promos?: unknown }).promos;
     // Its promo ends (D218), likewise.
-    const { starPowerRules, repeatRules, nightRules, townRules, tvRules } = raw.world as World;
+    const { starPowerRules, repeatRules, nightRules, townRules, tvRules, decemberRules } = raw.world as World;
     const promoEnds = !!(raw.world as { promoEnds?: unknown }).promoEnds;
     const style = styleChoiceOf(raw.world as World);
     // Road's opening (D164): the run's own, so the rebuilt roster is the one its decisions were made on; none is opening 1.
     const opening = (raw.scenario as { opening?: unknown } | undefined)?.opening;
-    const { world, scenario, drafted } = def.start(w.identity.seed, C, { drafted: raw.drafted as Drafted | undefined }, { ...(economy ? { economy: economy as Economy } : {}), opening: typeof opening === 'number' ? opening : 1, tvOffers: !!(raw.world as { tvMarket?: unknown }).tvMarket, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}), ...(styleFit ? { styleFit } : {}), ...(settledMemory ? { settledMemory } : {}), ...(moves ? { moves } : {}), ...(halls ? { halls } : {}), ...(admission ? { admission } : {}), ...(finishes ? { finishes } : {}), ...(feuds ? { feuds } : {}), ...(promos ? { promos } : {}), ...(promoEnds ? { promoEnds } : {}), ...(starPowerRules ? { starPowerRules } : {}), ...(repeatRules ? { repeatRules } : {}), ...(nightRules ? { nightRules } : {}), ...(townRules ? { townRules } : {}), ...(tvRules ? { tvRules } : {}) });
+    const { world, scenario, drafted } = def.start(w.identity.seed, C, { drafted: raw.drafted as Drafted | undefined }, { ...(economy ? { economy: economy as Economy } : {}), opening: typeof opening === 'number' ? opening : 1, tvOffers: !!(raw.world as { tvMarket?: unknown }).tvMarket, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}), ...(styleFit ? { styleFit } : {}), ...(settledMemory ? { settledMemory } : {}), ...(moves ? { moves } : {}), ...(halls ? { halls } : {}), ...(admission ? { admission } : {}), ...(finishes ? { finishes } : {}), ...(feuds ? { feuds } : {}), ...(promos ? { promos } : {}), ...(promoEnds ? { promoEnds } : {}), ...(starPowerRules ? { starPowerRules } : {}), ...(repeatRules ? { repeatRules } : {}), ...(nightRules ? { nightRules } : {}), ...(townRules ? { townRules } : {}), ...(tvRules ? { tvRules } : {}), ...(decemberRules ? { decemberRules } : {}) });
     const difficulty: Difficulty = raw.difficulty === 'easy' || raw.difficulty === 'hard' ? raw.difficulty : 'standard';
     const plans = validPlans(raw.plans) ? raw.plans.map(({ result: _r, ...p }) => p) : [];
     const scripts = validScripts(raw.scripts) ? raw.scripts : [];
@@ -2467,8 +2467,8 @@ const thinTowns = (r: WeekReport): string[] => [...new Set(r.nights.filter((n) =
  * A run's own rules, as a choice to inherit (D160, D158): its pay rules (null: the legacy economy) and its style (null:
  * the legacy booker).
  */
-interface RunRules { careerRecord?: Drafted['careerRecord']; economy: Economy | null; style: StyleChoice | null; /** The premise rules (D178). */ premises: boolean; /** The Presence rules (D178 slice 2). */ presence: boolean; /** The town rules (D182 release 2). */ townMemory: boolean; /** The style rules for the ring (D182 release 3). */ styleFit: boolean; /** The settled rules (D187), with the run's tuning. */ settledMemory: boolean | SettledTune; /** The move rules (D196). */ moves: boolean; /** The hall rules (D198), at the run's rate. */ halls: true | HallRate | null; /** The admission rules (D199). */ admission: boolean; /** The finishes rules (D207). */ finishes: boolean; /** The feud rules (D209). */ feuds: boolean; /** The promo rules (D211). */ promos: boolean; /** The promo ends (D218). */ promoEnds: boolean; starPowerRules?: World['starPowerRules']; /** The rotate loop (I410). */ repeatRules?: World['repeatRules']; /** The night decides (I411). */ nightRules?: World['nightRules']; /** Towns with tastes (I418). */ townRules?: World['townRules']; /** The broadcast's offers (I439). */ tvRules?: World['tvRules'] }
-const rulesOf = (w: Partial<Pick<World, 'career' | 'economy' | 'style' | 'promotion' | 'premises' | 'presence' | 'townMemory' | 'styleFit' | 'settledMemory' | 'moves' | 'halls' | 'admission' | 'finishes' | 'feuds' | 'promos' | 'promoEnds' | 'starPowerRules' | 'repeatRules' | 'nightRules' | 'townRules' | 'tvRules'>> | null | undefined, drafted?: Drafted): RunRules => ({ careerRecord: savedCareer(drafted) ?? w?.career, economy: w?.economy ?? null, style: styleChoiceOf(w as World | undefined), premises: !!w?.premises, presence: !!w?.presence, townMemory: !!w?.townMemory, styleFit: !!w?.styleFit, settledMemory: settledTuneOf(w?.settledMemory) ?? false, moves: !!w?.moves, halls: hallRateOf(w?.halls), admission: !!w?.admission, finishes: !!w?.finishes, feuds: !!w?.feuds, promos: !!w?.promos, promoEnds: !!w?.promoEnds, ...(w?.starPowerRules ? { starPowerRules: w.starPowerRules } : {}), ...(w?.repeatRules ? { repeatRules: w.repeatRules } : {}), ...(w?.nightRules ? { nightRules: w.nightRules } : {}), ...(w?.townRules ? { townRules: w.townRules } : {}), ...(w?.tvRules ? { tvRules: w.tvRules } : {}) });
+interface RunRules { careerRecord?: Drafted['careerRecord']; economy: Economy | null; style: StyleChoice | null; /** The premise rules (D178). */ premises: boolean; /** The Presence rules (D178 slice 2). */ presence: boolean; /** The town rules (D182 release 2). */ townMemory: boolean; /** The style rules for the ring (D182 release 3). */ styleFit: boolean; /** The settled rules (D187), with the run's tuning. */ settledMemory: boolean | SettledTune; /** The move rules (D196). */ moves: boolean; /** The hall rules (D198), at the run's rate. */ halls: true | HallRate | null; /** The admission rules (D199). */ admission: boolean; /** The finishes rules (D207). */ finishes: boolean; /** The feud rules (D209). */ feuds: boolean; /** The promo rules (D211). */ promos: boolean; /** The promo ends (D218). */ promoEnds: boolean; starPowerRules?: World['starPowerRules']; /** The rotate loop (I410). */ repeatRules?: World['repeatRules']; /** The night decides (I411). */ nightRules?: World['nightRules']; /** Towns with tastes (I418). */ townRules?: World['townRules']; /** The broadcast's offers (I439). */ tvRules?: World['tvRules']; /** A feud for the Classic (I489). */ decemberRules?: World['decemberRules'] }
+const rulesOf = (w: Partial<Pick<World, 'career' | 'economy' | 'style' | 'promotion' | 'premises' | 'presence' | 'townMemory' | 'styleFit' | 'settledMemory' | 'moves' | 'halls' | 'admission' | 'finishes' | 'feuds' | 'promos' | 'promoEnds' | 'starPowerRules' | 'repeatRules' | 'nightRules' | 'townRules' | 'tvRules' | 'decemberRules'>> | null | undefined, drafted?: Drafted): RunRules => ({ careerRecord: savedCareer(drafted) ?? w?.career, economy: w?.economy ?? null, style: styleChoiceOf(w as World | undefined), premises: !!w?.premises, presence: !!w?.presence, townMemory: !!w?.townMemory, styleFit: !!w?.styleFit, settledMemory: settledTuneOf(w?.settledMemory) ?? false, moves: !!w?.moves, halls: hallRateOf(w?.halls), admission: !!w?.admission, finishes: !!w?.finishes, feuds: !!w?.feuds, promos: !!w?.promos, promoEnds: !!w?.promoEnds, ...(w?.starPowerRules ? { starPowerRules: w.starPowerRules } : {}), ...(w?.repeatRules ? { repeatRules: w.repeatRules } : {}), ...(w?.nightRules ? { nightRules: w.nightRules } : {}), ...(w?.townRules ? { townRules: w.townRules } : {}), ...(w?.tvRules ? { tvRules: w.tvRules } : {}), ...(w?.decemberRules ? { decemberRules: w.decemberRules } : {}) });
 /** The draft keeps the rules in force when it opened, including the pay rules on an older unfinished draft.
  * A restart or replay takes the original run's rules instead. Moves stay parked (D203). */
 function openingRules(def: ScenarioDef, oldDraft = false): RunRules {
@@ -2480,6 +2480,7 @@ function openingRules(def: ScenarioDef, oldDraft = false): RunRules {
     promos: STYLE_ON, promoEnds: STYLE_ON,
     ...(def.drafts && !oldDraft && STYLE_ON ? { starPowerRules: 'walk-v1' as const, repeatRules: 'rotate-v1' as const, nightRules: 'night-v1' as const, townRules: 'tastes-v1' as const } : {}),
     ...((def.drafts || def.id === CHANNEL_SIX.id) && !oldDraft && STYLE_ON ? { tvRules: 'offers-v1' as const } : {}),
+    ...(def === ROAD && STYLE_ON ? { decemberRules: 'feud-v1' as const } : {}),
   };
 }
 
@@ -2515,8 +2516,8 @@ function newGame(seed: number, drafted?: Drafted, inherit?: RunRules, started?: 
     try {
       const def = scenarioDef(setup.scenarioId) ?? ROAD;
       if (testId === null) { if (def === PROMOTION) { promoId = newPromotionId(); usePromotion(promoId); } else useStory(); }
-      const { economy, style, premises, presence, townMemory, styleFit, settledMemory, moves, halls, admission, finishes, feuds, promos, promoEnds, starPowerRules, repeatRules, nightRules, townRules, tvRules } = inherit ?? openingRules(def);
-      const { world, scenario, drafted } = def.start(seed, C, drafted0 ? { drafted: drafted0 } : undefined, { ...(economy ? { economy } : {}), ...(def === ROAD && OPENING_DEV !== null ? { opening: OPENING_DEV } : {}), ...(def === PROMOTION ? { career: earnedFeatures(winsNow()) } : {}), tvOffers: true, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}), ...(styleFit ? { styleFit } : {}), ...(settledMemory ? { settledMemory } : {}), ...(moves ? { moves } : {}), ...(halls ? { halls } : {}), ...(admission ? { admission } : {}), ...(finishes ? { finishes } : {}), ...(feuds ? { feuds } : {}), ...(promos ? { promos } : {}), ...(promoEnds ? { promoEnds } : {}), ...(starPowerRules ? { starPowerRules } : {}), ...(repeatRules ? { repeatRules } : {}), ...(nightRules ? { nightRules } : {}), ...(townRules ? { townRules } : {}), ...(tvRules ? { tvRules } : {}) });
+      const { economy, style, premises, presence, townMemory, styleFit, settledMemory, moves, halls, admission, finishes, feuds, promos, promoEnds, starPowerRules, repeatRules, nightRules, townRules, tvRules, decemberRules } = inherit ?? openingRules(def);
+      const { world, scenario, drafted } = def.start(seed, C, drafted0 ? { drafted: drafted0 } : undefined, { ...(economy ? { economy } : {}), ...(def === ROAD && OPENING_DEV !== null ? { opening: OPENING_DEV } : {}), ...(def === PROMOTION ? { career: earnedFeatures(winsNow()) } : {}), tvOffers: true, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}), ...(styleFit ? { styleFit } : {}), ...(settledMemory ? { settledMemory } : {}), ...(moves ? { moves } : {}), ...(halls ? { halls } : {}), ...(admission ? { admission } : {}), ...(finishes ? { finishes } : {}), ...(feuds ? { feuds } : {}), ...(promos ? { promos } : {}), ...(promoEnds ? { promoEnds } : {}), ...(starPowerRules ? { starPowerRules } : {}), ...(repeatRules ? { repeatRules } : {}), ...(nightRules ? { nightRules } : {}), ...(townRules ? { townRules } : {}), ...(tvRules ? { tvRules } : {}), ...(decemberRules ? { decemberRules } : {}) });
       // The game being replaced is kept as a backup first; if it can't be, nothing is replaced (Codex, I141).
       const old = promoId ? null : readAuto();
       const kept = old ? backUp(old, heldBackups) : null;
@@ -3017,7 +3018,7 @@ function playAhead(target: number, pause: boolean, prep: (a: WeekAnswers) => Wee
         : `Stopped in ${weekLabel(game.world.week + 1)}. The game couldn’t run this week.`;
       break;
     }
-    if (planStops(s.result, a)) { stop = `Paused in ${weekLabel(game.world.week + 1)}: this week's cards break your plan. Its decisions are kept for you to fix or run.`; break; }
+    if (planStops(s.result, a)) { stop = `Paused in ${weekLabel(game.world.week + 1)}: ${classicOnly() ? 'this week\'s cards leave nothing to settle at the Classic' : 'this week\'s cards break your plan'}. Its decisions are kept for you to fix or run.`; break; }
     planAck = null;
     const rep = applyWeek(s.result, a, office);
     office = undefined;
@@ -5282,6 +5283,7 @@ function weekFacts(): WeekFacts {
     closing: screen === 'end',
     resultsNext: results && last ? resultsNextOf(last) : null,
     planAsk: !!planAsk && s?.kind === 'done' && planAsk.key === planKey(s.result),
+    classicAsk: classicOnly() && s?.kind === 'done' && planAsk!.key === planKey(s.result),
     planConflict: planAsk && s?.kind === 'done' && planAsk.key === planKey(s.result) && planAsk.conflicts[0] ? planText(planAsk.conflicts[0].plan, planCtx(), showName) : null,
     // The card rules' own refusal, as #card-status says it: only while no call or build holds the card (they say so themselves).
     cardsBlocked: rules && !rules.calling() && !rules.building().length ? rules.problem() : null,
@@ -5644,7 +5646,7 @@ function panelContent(k: PanelKey): { title: string; nodes: Node[] } {
     // The big date's panels (spec §2): the headliner's shortlist leads while no plan exists, then the goals; each carries
     // this week's feud panels (the scenario's goal, the Classic strip) and the goals, today's This week content.
     case 'headliner': return { title: t ?? 'December headliner', nodes: some(weekFeudPanels(), goalsPanel()) };
-    case 'plans': return { title: 'Your plans', nodes: some(plansStrip(true)) };
+    case 'plans': return { title: classicOnly() ? 'The Classic' : 'Your plans', nodes: some(plansStrip(true)) };
     case 'goals': {
       if (!blind() || scorecard()) return { title: 'Goals', nodes: some(goalsPanel(), weekFeudPanels()) };
       // Keep the station, title and tour records reachable. The headliner planner is a separate decision on Hard.
@@ -9048,19 +9050,34 @@ function planKey(result: TickResult, answers = game!.answers): string {
   return JSON.stringify([game!.world.identity.seed, game!.world.week, cardsRun(result), answers.cards?.feuds?.drop, activePlans(game!.plans ?? [], wk), scriptBeats(game!.scripts ?? [], wk).map((x) => [x.script.id, x.beat, x.blowoff])]);
 }
 /** A week that breaks a plan, waiting on the owner's word. Not saved: a reload asks again. */
-let planAsk: { key: string; conflicts: PlanConflict[] } | null = null;
+let planAsk: { key: string; conflicts: PlanConflict[]; classic?: 'last-start' | 'too-late' } | null = null;
+/** The stop is for the Classic alone, with no plan broken. */
+const classicOnly = (): boolean => !!planAsk?.classic && !planAsk.conflicts.length;
 /** The run the owner said to go ahead with in spite of a plan; any change to it asks again. */
 let planAck: string | null = null;
+/** His reasons for the feud that waits for the Classic and the one he starts for it (I489); on Champion he keeps them to himself. */
+function decemberSaid(d: Extract<Decision, { kind: 'cards' }>): ReturnType<typeof decemberReasons> {
+  const g = game!, notes = blind() ? [] : decemberNotes(d.view, d.proposal, C);
+  return decemberReasons(notes, d.proposal, g.world.identity.seed, g.world.week + 1, nameOf);
+}
+/** The player's own cards, or a feud they planned to end tonight, would leave the Classic nothing to settle (I489). */
+function classicBare(answers = game!.answers): ReturnType<typeof leavesClassicBare> {
+  const g = game!, wk = g.world.week + 1, cards = answers.cards;
+  if (!cards || !g.world.decemberRules) return null;
+  const own = (g.mine?.week === wk && g.mine.ids.length > 0) || !!cards.feuds?.drop?.length
+    || activePlans(g.plans ?? [], wk).some((p) => p.kind === 'end' && p.until === wk);
+  return own ? leavesClassicBare(g.world, cards, C) : null;
+}
 /**
  * The one plan check (Codex, I141): a week about to commit is checked against the plans, from the cards it will
  * actually run, whichever button got it here. True when it stops to ask: the week's decisions stay as they are.
  */
 function planStops(result: TickResult, answers = game!.answers): boolean {
-  const conflicts = runConflicts(result, answers);
-  if (!conflicts.length) return false;
+  const conflicts = runConflicts(result, answers), classic = classicBare(answers);
+  if (!conflicts.length && !classic) return false;
   const key = planKey(result, answers);
   if (planAck === key) return false;
-  planAsk = { key, conflicts };
+  planAsk = { key, conflicts, ...(classic ? { classic } : {}) };
   return true;
 }
 /** Apply a plan's fix to the cards as they are now (I141): the draft at the Cards step, or the approved cards after. */
@@ -9178,7 +9195,9 @@ function plansStrip(withAsk = false): HTMLElement | null {
   const g = game;
   if (!g || !step || screen !== 'play') return null;
   const wk = g.world.week + 1, live = activePlans(g.plans ?? [], wk);
-  if (!live.length) return null;
+  // The question asks only in the plans' own panel (hub T5, A5).
+  const ask = withAsk && planAsk && step.kind === 'done' && planAsk.key === planKey(step.result) ? planAsk : null;
+  if (!live.length && !ask) return null;
   const ctx = planCtx();
   const building = !!(builds.week === wk && (touched(builds.loop) || touched(builds.big)));
   const atCards = step.kind === 'decision' && step.decision.kind === 'cards';
@@ -9192,12 +9211,14 @@ function plansStrip(withAsk = false): HTMLElement | null {
     const alt = c.alt ? h('button', { class: 'link', id: `${at}-alt-${c.plan.id}`, onclick: () => applyPlanFix({ ...c, fix: c.alt! }) }, c.alt.label) : null;
     return ('take' in c.fix) || ('edits' in c.fix) || ('reschedule' in c.fix) || atCards ? [h('button', { class: 'take' in c.fix ? 'link tap44' : 'link', id: `${at}-${c.plan.id}`, onclick: () => applyPlanFix(c) }, c.fix.label), alt ? [' · ', alt] : null] : null;
   };
-  // The question asks only in the plans' own panel (hub T5, A5).
-  const ask = withAsk && planAsk && step.kind === 'done' && planAsk.key === planKey(step.result) ? planAsk : null;
-  return h('aside', { class: 'plans-strip', id: 'plans-strip', tabindex: -1, 'aria-label': 'Your plans' },
+  const only = !!ask && classicOnly();
+  return h('aside', { class: 'plans-strip', id: 'plans-strip', tabindex: -1, 'aria-label': only ? 'The Classic' : 'Your plans' },
     ask ? h('div', { class: 'msg warn plan-ask', id: 'plan-ask', tabindex: -1, role: 'alert' },
-      h('p', {}, h('b', {}, 'Before this week runs: '), ask.conflicts.length === 1 ? 'it breaks one of your plans.' : `it breaks ${ask.conflicts.length} of your plans.`),
-      h('ul', { class: 'plain' }, ask.conflicts.map((c) => h('li', {}, h('b', {}, planText(c.plan, ctx, showName)), ': ', c.text, ' ', fixBtn(c, 'plan-askfix')))),
+      ask.classic ? h('p', { id: 'classic-bare' }, h('b', {}, `${Cap(bookerShort(bookerName()))}: `), ask.classic === 'last-start'
+        ? '“Run this and there’s nothing left to settle at the Classic. A new feud has to start this week.”'
+        : '“Run this and there’s nothing left to settle at the Classic. It’s too late to build another.”') : null,
+      only ? null : h('p', {}, h('b', {}, 'Before this week runs: '), ask.conflicts.length === 1 ? 'it breaks one of your plans.' : `it breaks ${ask.conflicts.length} of your plans.`),
+      only ? null : h('ul', { class: 'plain' }, ask.conflicts.map((c) => h('li', {}, h('b', {}, planText(c.plan, ctx, showName)), ': ', c.text, ' ', fixBtn(c, 'plan-askfix')))),
       h('div', { class: 'row' },
         h('button', { class: 'ghost', id: 'plan-anyway', onclick: () => {
           // Revalidated on acceptance: what runs now must be what was asked about (Codex, I141).
@@ -9207,7 +9228,12 @@ function plansStrip(withAsk = false): HTMLElement | null {
           planAck = key; planAsk = null; runReadyWeek();
         } }, 'Run anyway'),
         g.answers.cards ? h('button', { id: 'plan-change-cards', onclick: () => { planAsk = null; changeAnswer('cards'); } }, 'Change the cards') : null,
-        h('button', { class: 'link', id: 'plan-cancel', onclick: () => { planAsk = null; focusAfter = 'plans-strip'; render(); } }, 'Not yet'))) : null,
+        h('button', { class: 'link', id: 'plan-cancel', onclick: () => {
+          planAsk = null;
+          // With no plan of theirs to show, the panel has nothing left to say.
+          if (live.length) focusAfter = 'plans-strip'; else { dropPanel(); view = 'home'; focusAfter = nextFocus(); }
+          render();
+        } }, 'Not yet'))) : null,
     ask ? null : h('div', { class: 'row plans-head' }, h('b', {}, ic('flag', 14), 'Your plans'), building ? h('span', { class: 'note' }, 'checked when you finish the card or hand it off') : null),
     ask ? null : h('ul', { class: 'plain' }, live.map((p) => {
       const c = clashes.find((x) => x.plan.id === p.id);
@@ -11979,9 +12005,10 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
   const undo = () => h('div', { id: 'card-undo-place' }, undoCardButton());
   const roster = d.view.roster;
   const programOf = (a: string, b: string) => d.view.pairs.get(pairKeyOf(a, b))?.program ?? null;
+  const forClassic = decemberSaid(d);
   const reasons = {
-    loop: proposalLines(game!.world, d.proposal.loop, nameOf),
-    big: d.proposal.big && proposalLines(game!.world, d.proposal.big, nameOf),
+    loop: proposalLines(game!.world, d.proposal.loop, nameOf, forClassic.loop),
+    big: d.proposal.big && proposalLines(game!.world, d.proposal.big, nameOf, forClassic.big),
   };
   const choiceLines = (which: 'loop' | 'big', pair: readonly string[]) =>
     reasons[which]?.forPair(pair[0]!, pair[1]!).map(text => h('p', { class: 'note choice-reason' }, text)) ?? [];
@@ -16548,7 +16575,7 @@ const feudPage: BoardPage = {
     hideMatchupWarnings = hide;
     try { localStorage.setItem(warningFilterKey, hide ? '1' : '0'); } catch { /* session only */ }
   },
-  C, calendarWeek, pairKeyOf, nameOf, towardBlowoff, blind, deskRoster, weekLabel, calledOn,
+  C, calendarWeek, pairKeyOf, nameOf, decemberReasons: decemberSaid, towardBlowoff, blind, deskRoster, weekLabel, calledOn,
   feudEndWeek, buildWeek, byEnd, feudOutlook, matchesOwed, atEnd,
   set step(value: StepResult | null) { step = value; },
   get view() { return view; }, set view(value: View) { view = value; },

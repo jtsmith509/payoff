@@ -22,6 +22,14 @@ describe('the scenario registry and the calendar dates', () => {
     expect(scenarioDef('nope')).toBeUndefined();
     expect(ROAD).toMatchObject({ goals: 'verdict', firstWeek: 40, guide: true });
   });
+  it('keeps a feud for the Classic in a new Road to December, and nowhere else (I489)', () => {
+    expect(ROAD.start(2, C, undefined, { decemberRules: 'feud-v1' }).world.decemberRules).toBe('feud-v1');
+    expect(ROAD.start(2, C).world.decemberRules).toBeUndefined();
+    expect(NEW_GAME).not.toHaveProperty('decemberRules');
+    for (const def of [FIRST, CHANNEL6, VACANT, SATURDAYS, BIDS]) {
+      expect(def.start(2, C, undefined, { ...NEW_GAME, decemberRules: 'feud-v1' }).world.decemberRules, def.id).toBeUndefined();
+    }
+  });
   it('registers the Vacant Belt (D177): Port Quinlan in April with its belt vacant, the style the player\'s, Port Quinlan\'s to start', () => {
     const a = VACANT.start(2, C, undefined, { economy: { version: 1 }, style: VACANT.defaultStyle! });
     expect(a.world.week).toBe(13);

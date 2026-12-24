@@ -121,7 +121,9 @@ export function callsFor(f: WeekFacts): Call[] {
   }
   // A Play ahead stop on a plan is owed, as the week button says (the 0.66.0 playtest (proposal A): the list called it
   // optional). Stopgap: proposal B's plan check replaces this.
-  if (f.planAsk) {
+  if (f.planAsk && f.classicAsk) {
+    owed.push({ key: 'plans', kind: 'plans', stamp: 'owed', title: 'The Classic', line: 'Nothing left to settle there', panel: 'plans' });
+  } else if (f.planAsk) {
     owed.push({ key: 'plans', kind: 'plans', stamp: 'owed', title: 'Your plans', line: 'Play ahead stopped: answer your plans', panel: 'plans' });
   } else if (f.planWarnings > 0) {
     optional.push({ key: 'plans', kind: 'plans', stamp: 'optional', title: 'Your plans', line: f.planWarnings === 1 ? '1 plan needs a look' : `${f.planWarnings} plans need a look`, panel: 'plans' });

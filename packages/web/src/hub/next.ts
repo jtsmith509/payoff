@@ -65,6 +65,7 @@ export function nextAction(f: WeekFacts, calls: readonly Call[]): NextAction | n
   if (f.planAsk && (f.step === 'run' || f.step === 'cards')) {
     return f.planConflict
       ? { label: 'Review conflict', sub: f.planConflict, id: 'week-answer', act: 'panel', panel: 'plans' }
+      : f.classicAsk ? { label: 'Check the card', sub: 'Nothing left for the Classic', id: 'week-answer', act: 'panel', panel: 'plans' }
       : { label: 'Review plan', sub: null, id: 'week-answer', act: 'panel', panel: 'plans' };
   }
   if (f.step === 'run') return { label: 'Run week ▶', sub: null, id: 'run-week', act: 'run' };

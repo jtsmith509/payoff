@@ -326,6 +326,32 @@ export const reply = [
   "That's five nights and one match. I'll live with it.",
 ] as const;
 
+/** Under the December rules (I489), X and Y are the feud he'd have settled or dropped, kept for the Classic. */
+export const waitForDecember = [
+  "I'm holding X and Y back. The Classic needs a fight.",
+  "X and Y aren't finished. That's for December.",
+  "Finish X and Y now and what do I sell at the Classic?",
+  "X and Y stay mad till the Classic.",
+  "I know X and Y are ready. I'd rather have them in December.",
+  "Let X and Y stew. I want them sore at the Classic.",
+  "X and Y get the last word at the Classic, not before.",
+  "I could end X and Y this week and regret it in December.",
+  "The Classic can't be a card full of strangers. X and Y wait.",
+] as const;
+
+/** X and Y are the feud he starts on top of his usual number, so the Classic has one (I489). */
+export const forDecember = [
+  "X and Y start now, so they can be ready for the Classic.",
+  "The Classic wants a grudge. X and Y have time to grow one.",
+  "X and Y won't mean much yet. Ask me again at the Classic.",
+  "I don't want to walk into December short. X and Y start now.",
+  "Somebody has to be angry in December. I picked X and Y.",
+  "I'd sooner have one feud too many at the Classic. Start X and Y.",
+  "X and Y are for December. Be patient with them.",
+  "Count the weeks to the Classic. X and Y had better get started.",
+  "I want another one cooking for December. X and Y.",
+] as const;
+
 /** A slot never returns within eight weeks, even across December. */
 export function thisWeek(choices: readonly string[], seed: number, week: number): string {
   return choices[((seed >>> 0) + week) % 9]!;

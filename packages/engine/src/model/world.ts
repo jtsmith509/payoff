@@ -167,6 +167,11 @@ export interface World {
   /** The broadcast's offers (I439): each broadcast is for one thing, and can flop or catch fire. Absent: a match and an interview are picked, as before. */
   readonly tvRules?: 'offers-v1';
   /**
+   * A payoff at every December Classic (D241, I489): the booker starts a third feud in time for it, or keeps one of his past
+   * the usual ten weeks. Absent: he settles and drops feuds as before, which keeps every older world's hashes.
+   */
+  readonly decemberRules?: 'feud-v1';
+  /**
    * The feud rules (D209): absent keeps every older world's hashes, where any pair that works together is a program and a
    * week apart ends it; version 1 makes a feud something declared or grown past a heat line.
    */
