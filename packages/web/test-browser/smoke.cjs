@@ -22812,14 +22812,21 @@ async function webkitOffice(browser) {
   {
     const { ctx, page, errors } = await fresh(browser);
     const html = fs.readFileSync(path.join(__dirname, '../dist/site/index.html'), 'utf8');
-    const blank = html.replace(/The Logan children[^"]+handbill\./, '');
+    // The backgrounds are in the squeezed lists (I505): open them, blank the one, and squeeze them again.
+    const { deflateRawSync, inflateRawSync } = require('zlib');
+    let cut = false;
+    const blank = html.replace(/(id="table-data"[^>]*>)([^<]+)/, (_all, tag, data) => {
+      const lists = inflateRawSync(globalThis.Buffer.from(data, 'base64')).toString('utf8'), less = lists.replace(/The Logan children[^"]+handbill\./, '');
+      cut = less !== lists;
+      return tag + deflateRawSync(less).toString('base64');
+    });
     deployment = { html: blank };
     try { await page.reload(); } finally { deployment = null; }
     await page.click('#new-game');
     await page.click('#start-promotion');
     await page.click('#draft-table button.name[data-wrestler="C0008"]');
     await page.waitForSelector('#file-dialog[open]');
-    check(html !== blank && !await page.locator('#card-biography').count()
+    check(cut && !await page.locator('#card-biography').count()
       && await page.locator('#file-dialog section').evaluateAll(xs => xs.map(x => x.id).join()) === 'card-program,card-assessment,card-terms'
       && !errors.length, 'Without a biography the program follows the billing with no empty heading');
     await ctx.close();
