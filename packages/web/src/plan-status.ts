@@ -59,6 +59,15 @@ export function reachableEnds(a: string, b: string, start = board.game!.world.we
     && !payoffLimit(a, b, start, end));
 }
 
+/** Never suggest a past show or a date outside the pair's available Saturdays. */
+export function nextPayoff(a: string, b: string, week: number, missed: number, available: number[], label: (end: number) => string): string | null {
+  const next = available.find(w => w >= week && w > missed);
+  if (!next) return null;
+  const when = [`Saturday of week ${label(next)}`, `the Saturday show in week ${label(next)}`, `the Saturday bill in week ${label(next)}`];
+  const call = [`Settle ${a} and ${b}`, `Give ${a} and ${b} a winner`, `Finish it between ${a} and ${b}`];
+  return `${call[week % 3]} on ${when[(week + Math.floor(week / 3)) % 3]}.`;
+}
+
 /** Only the current save supplies dates. Historical plans and independent simulations have no live desk. */
 export function payoffWarning(p: Plan, cards?: WeekCards): string | null {
   const g = board?.game;
@@ -73,6 +82,15 @@ export function payoffWarning(p: Plan, cards?: WeekCards): string | null {
   const why = `Week ${board.wkNo(issue.week)} is out of reach. ${issue.why}`;
   if (issue.saveDate) return `This booking costs the week ${board.wkNo(issue.week)} payoff. ${issue.why} Save this week's date.`;
   const earlier = !p.headliner && reachableEnds(a, b, script?.start).find(end => end < p.until);
-  return earlier ? `${why} Move the payoff to week ${board.wkNo(earlier)} or drop the plan.`
-    : `${why} Choose another opponent or drop the plan.`;
+  if (earlier) return `${why} Move the payoff to week ${board.wkNo(earlier)} or drop the plan.`;
+  if (!p.headliner && !script) {
+    // Allow enough dates to start again even if the old pairing lapses during an absence.
+    const dates = board.endOptions(a, b).filter(end => {
+      const first = end - Math.max(board.C.BLOWOFF_MIN_WEEKS, owed);
+      return end > p.until && first >= now && !payoffLimit(a, b, first, end, cards);
+    });
+    const next = nextPayoff(board.nameOf(a), board.nameOf(b), now, p.until, dates, board.wkNo);
+    if (next) return `${issue.why} ${next}`;
+  }
+  return `${why} Choose another opponent or drop the plan.`;
 }

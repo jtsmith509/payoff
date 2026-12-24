@@ -239,48 +239,60 @@ export interface StyleDecision {
   readonly roster?: ReadonlyArray<readonly [string, string]>;
 }
 
-/**
- * The booker's one line for what his philosophy decided on a card (D158): the factor that actually decided it, from the
- * view and the decision (nothing stored, nothing drawn). Null when the style changed nothing on it.
- */
+/** Each decision carries the names it affected. Three openings and three reasons
+ * give each kind nine turns without drawing on a simulation stream. */
 export function styleNote(view: BookerView, decision: StyleDecision): string | null {
   if (!view.style && !view.rosterStyle) return null;
-  const byId = new Map(view.roster.map((r) => [r.id, r] as const));
+  const byId = new Map(view.roster.map(r => [r.id, r] as const));
   const name = (id: string) => byId.get(id)?.name ?? id;
-  if (view.style === 'feud' && decision.extended.length) {
-    const [a, b] = decision.extended[0]!;
-    return `One more month for ${name(a)} and ${name(b)}: the feud's still drawing, so I'd hold the blowoff for the next big show.`;
-  }
-  const top = decision.featured[0];
-  if (top) {
-    const [a, b] = top;
-    if (view.style === 'ring') return `A better-working pair on top: ${name(a)} and ${name(b)} should have the best match on the card.`;
-    if (view.style === 'feud') return `I'd keep the feud on top: ${name(a)} and ${name(b)} have the heat, and the crowd wants the next chapter.`;
-    if (!view.style) return `Proven hands on top: ${name(a)} and ${name(b)} have been here before.`;
+  const lines = new Set<string>();
+  const turn = (view.calendar.week - 1) % 9;
+  const say = (choice: [string, string, string], why: [string, string, string]) =>
+    lines.add(`${choice[turn % 3]}. ${why[(turn + Math.floor(turn / 3)) % 3]}.`);
+  for (const [a, b] of decision.featured) {
+    const pair = `${name(a)} and ${name(b)}`;
+    const slot: [string, string, string] = [`Feature ${pair}`, `Give ${pair} the billing`, `Put ${pair} up the bill`];
+    if (view.style === 'ring') say(slot, [
+      'I want the best match we can give them', 'Let the wrestling sell the next ticket', 'Those two know how to work together',
+    ]);
+    if (view.style === 'feud') say(slot, [
+      'Make them pay to see the next round', 'The house still wants a winner between those two', 'We can sell another night on that score',
+    ]);
+    if (!view.style && view.rosterStyle === 'veteran') say(slot, [
+      'I want experience up there', 'Give me two steady hands for that spot', 'That spot calls for a pair who know the ropes',
+    ]);
     const x = byId.get(a), y = byId.get(b);
-    if (x && y) {
+    if (view.style === 'attraction' && x && y) {
       const [star, other] = billedStar(x, y);
-      return `${star.name} is the name on the poster, and ${other.name} can carry the match.`;
+      say([`Put ${star.name} on the poster`, `Sell the house on ${star.name}`, `Bill ${star.name} in big type`],
+        [`${other.name} can carry the match`, `Let ${other.name} do the work`, `Count on ${other.name} to hold it together`]);
     }
   }
-  if (view.style === 'feud' && decision.speakers.length) {
-    const [s, t] = decision.speakers[0]!;
-    return `${name(s)} takes the microphone against ${name(t)}: the better talker sells the feud.`;
+  if (view.style === 'feud') {
+    for (const [a, b] of decision.extended) {
+      const pair = `${name(a)} and ${name(b)}`;
+      say([`Save ${pair} for the next big show`, `Give ${pair} another month`, `Hold off on settling ${pair}`],
+        ['Those two still sell tickets', 'There’s another gate in that quarrel', 'I can still draw a house on that score']);
+    }
+    for (const [a, b] of decision.speakers) {
+      say([`Give ${name(a)} the microphone against ${name(b)}`, `Let ${name(a)} call out ${name(b)}`, `Have ${name(a)} do the talking against ${name(b)}`],
+        ['I want the better talker selling it', 'A mouth like that sells tickets', 'That voice can bring them to the window']);
+    }
   }
-  const roster = decision.roster ?? [];
-  if (roster.length && view.rosterStyle === 'develop') {
-    const nc = credibleNewcomer(view);
-    const [a, b] = roster.find((p) => nc && p.includes(nc.id)) ?? roster[0]!;
-    const [young, other] = nc && b === nc.id ? [b, a] : [a, b];
-    const vet = byId.get(other) && experienceBand(byId.get(other)!.careerMatches) === 'veteran';
-    return vet ? `${name(young)} gets a regular spot, with ${name(other)} across the ring: a veteran to bring the newcomer along.`
-      : `${name(young)} gets a regular spot on the undercard, against ${name(other)}.`;
+  const nc = view.rosterStyle === 'develop' ? credibleNewcomer(view) : null;
+  for (const [a, b] of decision.roster ?? []) {
+    const [young, other] = nc?.id === b ? [b, a] : [a, b];
+    const pair = `${name(young)} and ${name(other)}`;
+    const slot: [string, string, string] = [`Book ${pair}`, `Give ${pair} a spot`, `Find room for ${pair}`];
+    if (view.rosterStyle === 'veteran') say(slot, ['Take experience first', 'I want steady hands here', 'Let the regulars earn the gate']);
+    if (view.rosterStyle === 'develop') {
+      const vet = byId.get(other);
+      say(slot, vet && experienceBand(vet.careerMatches) === 'veteran'
+        ? [`${name(other)} can teach the newcomer`, `A steady hand for ${name(young)} to learn from`, `Let ${name(other)} show the youngster the ropes`]
+        : ['A newcomer needs dates', 'Give the new blood some work', 'We need fresh names on this bill']);
+    }
   }
-  if (roster.length && view.rosterStyle === 'veteran') {
-    const [a, b] = roster[0]!;
-    return `Proven hands first: ${name(a)} and ${name(b)} get the spot ahead of a newcomer.`;
-  }
-  return null;
+  return lines.size ? [...lines].join('\n') : null;
 }
 
 /** A promotion's two style choices (D158) as a run starts with them: what it features and how it builds its roster. */

@@ -4,9 +4,9 @@
  */
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
-import { DEFAULT_HOOKS, ENGINE_VERSION, HARBOR_STYLE, RULESET_VERSION, STANDARD_SCENARIO, startChannelSix, startRoadToDecember, stepWeek, takeProposal, withStyle, type InboxItem, type SimEvent, type SimHooks, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
+import { tick, generateWorld, pairKey, withSettledMemory, DEFAULT_HOOKS, ENGINE_VERSION, HARBOR_STYLE, RULESET_VERSION, STANDARD_SCENARIO, startChannelSix, startRoadToDecember, stepWeek, takeProposal, withStyle, type InboxItem, type SimEvent, type SimHooks, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
 import { UPSET_SHARE, buzzLine, criticStars, mailPaper, newestFirst, matchLine, nameIn, ownsMail, recoverTv, tvOf, weekReport, type MatchLine, type NightLine, type WeekReport } from '../src/report';
-import { boutGroups, loopLead } from '../src/courier';
+import { boutGroups, loopLead, majorNews } from '../src/courier';
 import type { LetterPaper } from '@payoff/media';
 import { dateFull, dateShort, nightDate } from '../src/civil';
 import { compactReports, packReports, tvOk, unpackReports } from '../src/year';
@@ -694,5 +694,48 @@ describe('a pair’s week in the Courier', () => {
       expect(notes(issued([{ ...heat, payload: { paidOff } }, settled]))).toEqual([{ ended: true,
         note: paidOff ? 'The crowd got the finish it wanted.' : 'The crowd wanted a different finish.' }]);
     }
+  });
+});
+
+describe('the booker and the paper remember', () => {
+  it('plays eight weeks in four territories, checking every return against the record before Run', () => {
+    // Let each territory build and settle its own pairings before reading weeks 28 through 35.
+    for (const seed of [1, 2, 5, 6]) {
+      let world = withSettledMemory(generateWorld({ ...start.identity, seed }, C));
+      const lines = new Set<string>();
+      for (let i = 0; i < 35; i++) {
+        const before = world;
+        const ran = tick(before, { constants: C, hooks: DEFAULT_HOOKS });
+        world = ran.world;
+        if (i < 27) continue;
+        const rep = weekReport(before, ran);
+        for (const m of rep.nights.flatMap(n => n.matches)) {
+          if (!m.weekly?.rematch) continue;
+          const rel = before.relationships.find(r => m.ids?.includes(r.a) && m.ids.includes(r.b))!;
+          const settled = rel.settled ?? rel.meetings!.slice(0, -1).reverse().find(x => x.blowoff && x.finish === 'clean')!;
+          const line = m.weekly.rematch;
+          expect(line).toContain(nameIn(before, settled.winner!));
+          expect(line).toContain(nameIn(before, settled.winner === rel.a ? rel.b : rel.a));
+          const age = world.week - settled.week;
+          expect(line).toContain(age === 1 ? 'last week' : `${age} weeks ago`);
+          expect(lines.has(line)).toBe(false);
+          lines.add(line);
+        }
+      }
+      expect(lines.size).toBeGreaterThan(0);
+    }
+  });
+
+  it('prints a change of sides only on a played return and keeps silent without evidence', () => {
+    const ran = play(start);
+    const m = weekReport(start, ran).nights[0]!.matches.at(-1)!;
+    const [a, b] = m.ids!;
+    const rel = start.relationships.find(r => [a, b].includes(r.a) && [a, b].includes(r.b))!;
+    const before = withSettledMemory({ ...start, relationships: [{ ...rel, a, b, key: pairKey(a, b), meetings: [],
+      settled: { week: start.week - 2, winner: a, holder: null } }], wrestlers: { ...start.wrestlers, [b]: { ...start.wrestlers[b]!, turnedWeek: start.week } } });
+    const rep = weekReport(before, ran);
+    expect(rep.returnNews).toContain(nameIn(before, b));
+    expect(majorNews(rep, null)).toContain(rep.returnNews);
+    expect(weekReport(start, ran).returnNews).toBeUndefined();
   });
 });

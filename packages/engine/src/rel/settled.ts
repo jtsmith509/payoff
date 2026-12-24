@@ -55,7 +55,7 @@ export function settlementOf(week: number, finish: string, winner: string | null
 }
 
 /** Whether a settlement has run its course by `week` (the pair can forget it). */
-export function settlementExpired(s: Settlement, week: number, rules: SettledRules): boolean {
+export function settlementExpired(s: Pick<Settlement, 'week'>, week: number, rules: SettledRules): boolean {
   return week - s.week >= (rules.weeks ?? SETTLED_WEEKS);
 }
 
@@ -80,4 +80,39 @@ export function settledCost(s: Settlement | undefined, week: number, rules: Sett
 /** What a settled pair is worth to the booker (D187): his value less the share the crowd withholds (`BookerPair.settledCost`). */
 export function settledValue(value: number, cost: number | undefined): number {
   return cost ? value * (1 - cost) : value;
+}
+
+/** Public evidence for the next meeting, read before the cards run. A disputed
+ * payoff clears settled, so both dates must still be in the meeting record. */
+interface ReturnPair {
+  a: string; b: string; settled?: Settlement;
+  meetings?: readonly { week: number; blowoff: boolean; winner: string | null; finish: string }[];
+}
+export type ReturnReason = { week: number; winner: string } & (
+  { kind: 'turn'; who: string } | { kind: 'title'; who: string } | { kind: 'dispute'; finish: string } | { kind: 'settled' }
+);
+
+export function returnReason(pair: ReturnPair, week: number, rules: SettledRules | undefined,
+  turned: (id: string) => number | undefined, title?: { holder: string; won: number }): ReturnReason | null {
+  if (!rules) return null;
+  const ids: [string, string] = [pair.a, pair.b];
+  const last = pair.meetings?.at(-1);
+  const s = pair.settled;
+  if (!s) {
+    if (!last?.blowoff || last.week >= week || last.finish === 'clean') return null;
+    const paid = pair.meetings?.slice(0, -1).reverse().find(m => m.blowoff);
+    if (!paid || paid.finish !== 'clean' || !paid.winner || !ids.includes(paid.winner) ||
+        last.week <= paid.week || settlementExpired(paid, week, rules)) return null;
+    return { kind: 'dispute', week: paid.week, winner: paid.winner, finish: last.finish };
+  }
+  if (!ids.includes(s.winner) || week <= s.week || settlementExpired(s, week, rules)) return null;
+  const fact = { week: s.week, winner: s.winner };
+  const since = Math.max(s.week, last?.week ?? 0);
+  const who = ids.find(id => (turned(id) ?? 0) > since && (turned(id) ?? 0) <= week);
+  if (who) return { ...fact, kind: 'turn', who };
+  if (title && title.won > since && title.won < week && reopened(s, ids, () => undefined, title.holder) === 'title') {
+    return { ...fact, kind: 'title', who: title.holder };
+  }
+  // Never sell the same change again after the two have already met.
+  return since === s.week && !reopened(s, ids, turned, title?.holder ?? null) ? { ...fact, kind: 'settled' } : null;
 }

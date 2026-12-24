@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, SETTLED_COST, SETTLED_WEEKS, STANDARD_SCENARIO,
-  boutDrawEstimate, generateWorld, greedyBooker, openStreams, pairKey, reopened, settledCost, settledValue, settlementExpired, settlementOf, startRoadToDecember, startThreeSaturdays, syntheticBookerView, tick, withSettledMemory,
+  boutDrawEstimate, generateWorld, greedyBooker, openStreams, pairKey, reopened, returnReason, settledCost, settledValue, settlementExpired, settlementOf, startRoadToDecember, startThreeSaturdays, syntheticBookerView, tick, withSettledMemory,
   type BookerView, type SettledRules, type SimEvent, type World,
 } from '../src';
 
@@ -102,5 +102,27 @@ describe('the crowd and the booker under the settled rules', () => {
     const main = (v: BookerView) => greedyBooker(v, C, openStreams(generateWorld({ seed: 1, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(C) }, C).rng).ai).loop.matches.at(-1)!.wrestlers;
     expect([...main(base)].sort()).toEqual(['W10', 'W11']);
     expect([...main(settledView(0.9))].sort()).not.toEqual(['W10', 'W11']);
+  });
+});
+
+describe('what brought the pair back', () => {
+  const s = { week: 4, winner: 'A', holder: null };
+  const pair = { a: 'A', b: 'B', settled: s };
+  const title = { holder: 'B', won: 6 };
+  it('names the turn before the title and never invents one for an ordinary return', () => {
+    expect(returnReason(pair, 7, RULES, id => id === 'A' ? 5 : undefined, title)).toMatchObject({ kind: 'turn', who: 'A', winner: 'A', week: 4 });
+    expect(returnReason(pair, 7, RULES, never, title)).toMatchObject({ kind: 'title', who: 'B' });
+    expect(returnReason(pair, 7, RULES, never)).toMatchObject({ kind: 'settled' });
+    expect(returnReason(pair, 30, RULES, never, title)).toBeNull();
+    expect(returnReason(pair, 7, undefined, never, title)).toBeNull();
+  });
+  it('needs both a clean payoff and a later disputed payoff in the record', () => {
+    const clean = { week: 4, blowoff: true, finish: 'clean', winner: 'A' };
+    const dispute = { week: 6, blowoff: true, finish: 'draw', winner: null };
+    const reason = (meetings: (typeof clean | typeof dispute)[]) =>
+      returnReason({ a: 'A', b: 'B', meetings }, 7, RULES, never);
+    expect(reason([clean, dispute])).toMatchObject({ kind: 'dispute', week: 4, winner: 'A', finish: 'draw' });
+    expect(reason([dispute])).toBeNull();
+    expect(reason([clean, { ...dispute, blowoff: false }])).toBeNull();
   });
 });

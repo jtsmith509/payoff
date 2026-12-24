@@ -36,7 +36,7 @@ What comes next on the 1952 game: jobs already queued, fixes from playtests, and
 
 ### 52. After the 0.38.0 review (raised 2026-12-05, I245)
 
-**Status:** open — checked 2026-12-15: the Vacant Belt's price lesson is built (the price ladder beside the choice: "$1.75 needs a sellout · $2.00 needs 3,500 paid"); the others are not, and `credibleNewcomer` still picks before checking for a free opponent · I245
+**Status:** partly built. I467 gives every style choice its reason on the proposal. The Vacant Belt already shows its price ladder beside the choice. The other work below remains open, including checking for a free opponent before `credibleNewcomer` makes a pick (I245).
 
 **Queued:** [The booker and the paper remember](queue/Q88-booker-remembers.md) (Q88) and [Three small leftovers](queue/Q94-three-leftovers.md) (Q94).
 
@@ -45,7 +45,7 @@ The review's findings are fixed in I245. These are its suggestions that change h
 - **Develop's second newcomer:** `credibleNewcomer` picks the best-rated newcomer before checking that he has a legal, free opponent; when he can't be used, a bookable second newcomer is skipped that week. Fixing it changes Develop runs, so rerun `sim style` with it.
 - **Feud-first, measured apart:** the style report's Feud-first floor credits nearly any change (1,202 of 1,229 changed sandbox weeks were the promo speaker). Count speaker changes, headline changes and blowoff timing separately, and decide whether Feud-first should sometimes protect a headliner or carry a feud to the better date.
 - **The style harness on the shipping game:** run it with personal deals (New Game's default) and add an explicit Smart 50 arm. For literal neutral parity, route a factor of 1 through the legacy buzz arithmetic and test events, ledger and the normalized world separately.
-- **The booker's line names the change it made:** `styleNote` picks one reason by priority, so an extension can hide a changed main event or speaker. For the assistant and owner edits, put the explanation beside the choice it influenced (a style reason beside Suggest this bout and Booker finishes card), and use the settled finishes after the show.
+- **The booker's line names the change it made.** I467 names all changes on the proposal. Placement at the controls remains open. For the assistant and owner edits, put the explanation beside the choice it influenced (a style reason beside Suggest this bout and Booker finishes card), and use the settled finishes after the show.
 - **Attraction-led's trade, beside the headliner:** show "better draw / weaker match outlook" next to the proposed headliner when that is the trade.
 - **The Vacant Belt's price lesson:** teach it outright ($1.75 needs a sellout for $7,000; $2.00 needs 3,500 tickets). The reviewer's policy sweep: the office at its own price won 0%, raising the price 40%, the veteran 48%, crowning the prospect in May at $1.75 45%.
 - **A second circuit with one difference:** smaller regular halls and a scarce large Saturday date, the weekly schedule kept. The owner decides which feud gets the room, how long to build it and what price the gate can stand. Defer per-town loop cards, changing the number or order of shows, the scenario editor, a Mark grade and crowd drift until players can explain Millbrook against Harbor City from the booking screen.
@@ -66,7 +66,7 @@ A playtest of Wrestling on Channel 6 (0.45.0): put the answers beside the decisi
 
 ### 59. A year from scratch: the booking's memory and the office's screens (raised 2026-12-05, D185)
 
-**Status:** partly built — the settled rules are built for new sandbox runs (D187, D188, I260, I261); the booker's and the Courier's lines, the authored scenarios and the other items remain · D185, `docs/SETTLED-PLAN.md`
+**Status:** partly built. New sandbox runs use the settled rules (D187, D188, I260, I261). I467 dates a played return and gives the Courier its recorded cause. The passed-over pair, credit for a move, the authored scenarios and other items remain · D185, `docs/SETTLED-PLAN.md`
 
 **Queued:** [The booker and the paper remember](queue/Q88-booker-remembers.md) (Q88) and [A career's last edition](queue/Q91-last-edition.md) (Q91).
 
@@ -2373,6 +2373,8 @@ Two reviews: the planner books every feud the same way, and the engine reads lit
 ### 57. Who says it (raised 2026-12-05, D183)
 
 **Shipped:** partly built — the text pilot shipped (`docs/TEXT-PLAN.md`, I300), and the Office's plans said once (I301); rollout slice 2 (the other scenarios' opening screens: Road to December, Channel 6, First Champion, Vacant Belt, Television Bids) is paused mid-design: the Bids letters option (a) chosen; still open whether the scenarios share one layout or get per-scenario rewrites · `docs/TEXT-PLAN.md`, I300, I301
+
+**Open after I467.** The proposal gives the reason for each changed choice. A date lost to an absence can suggest a later Saturday. The follow-up after a missed payoff still needs the completed week's plan.
 
 **What was left** moved on 2026-12-24: the reasons in the week's own terms and the slipped payoff are in [Q88](queue/Q88-booker-remembers.md). The other storylines' opening screens and the accountant's voice are in 129.
 

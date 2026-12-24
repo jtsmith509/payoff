@@ -9304,7 +9304,7 @@ async function webkitOffice(browser) {
       return out;
     };
     const dev = await develop('develop'), mix = await develop('mixed');
-    check(ring.main && feud.main && ring.main.join() !== feud.main.join() && ring.call.toUpperCase().includes(`A better-working pair on top: ${ra} and ${rb} should have the best match on the card.`.toUpperCase())
+    check(ring.main && feud.main && ring.main.join() !== feud.main.join() && ring.call.toUpperCase().includes(`Feature ${ra} and ${rb}. I want the best match we can give them.`.toUpperCase())
       && ring.run && feud.run
       && dev.bout && dev.opponentMatches >= 1500 && !dev.office.includes(`release ${dev.name}`) && !mix.bout && mix.office.includes(`release ${mix.name}`) && /^\d+ on roster · \d+ free agents?$/.test(mix.summary)
       && mb > mbPlain && hc < hcPlain && mbPlain === hcPlain && what(ring.crowds['crowd-T-B']) === what(ring.crowds['crowd-T-A'])
@@ -33622,6 +33622,35 @@ async function webkitOffice(browser) {
     await ctx.close();
   }
 
+  // 1370. Replay a fixture week with a saved clean payoff and a turn since it. A rematch makes the paper.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 2);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const prior = await saved(page);
+    await page.click('#confirm-owner');
+    await runCards(page);
+    await untilResults(page);
+    const first = (await saved(page)).reports.at(-1);
+    const pair = first.nights[0].matches.at(-1).ids;
+    const w = prior.world, rel = w.relationships.find(r => pair.includes(r.a) && pair.includes(r.b));
+    w.settledMemory = { version: 1 };
+    rel.settled = { week: w.week - 2, winner: pair[0], holder: w.promotion.title?.holder ?? null };
+    rel.meetings = (rel.meetings ?? []).filter(m => m.week <= w.week - 2);
+    w.wrestlers[pair[1]].turnedWeek = w.week;
+    await marketPosition(page, prior);
+    await page.click('#confirm-owner');
+    await runCards(page);
+    await untilResults(page);
+    const rep = (await saved(page)).reports.at(-1);
+    const title = await page.textContent('#results-title');
+    const played = rep.nights.flatMap(n => n.matches).find(m => m.weekly?.rematch);
+    await ctx.close();
+    check(!first.returnNews && rep.returnNews && title === rep.returnNews && /sides|aisle/.test(title)
+      && played?.ids.every(id => pair.includes(id)) && /3 weeks ago/.test(played.weekly.rematch) && !errors.length,
+      `The paper names a turn only on a played return, with the clean win dated on the bout (${JSON.stringify({ title, note: played?.weekly.rematch, errors })})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

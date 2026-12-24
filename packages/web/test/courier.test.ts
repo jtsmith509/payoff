@@ -316,3 +316,9 @@ describe('the editor in each promotion (I453)', () => {
     expect(printStory(column, shared).lead).toBe('Professor Pruitt lost to Lefty Logan. Lefty Logan beat Professor Pruitt.');
   });
 });
+
+it('keeps the title change on the front page beside the reason for a return', () => {
+  const news = majorNews({ cancelled: [], title: ['Oakes won the vacant championship'], returnNews: 'Sutter switched sides. Sutter and Irwin meet again' }, null)!;
+  expect(news).toContain('Oakes is champion');
+  expect(news).toContain('Sutter switched sides');
+});
