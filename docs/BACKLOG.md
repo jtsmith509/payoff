@@ -638,6 +638,29 @@ Next to it: 183 (choose who talks) changes the promos here, and 164 (shorter fir
 
 It should share its parts with *Pick wrestlers* and Matchups, which already work this way.
 
+### 202. A roster page as good as the best (raised 2026-12-24)
+
+**Status:** the owner, on the Roster tab: "This screen I would describe as "serviceable" - it works, and it feels fairly standard. But let's look at the best in class management sim games to see if there's any other best practices we can adopt." Looked up on 2026-12-24; the five below are recommended. A sketch comes first, then the owner's yes.
+
+**What the best do:**
+
+- **Football Manager plans ahead.** Its [Squad Planner](https://community.sports-interactive.com/sigames-manual/football-manager-2023/your-squad-team-report-and-dynamics-r4727/) shows this season, the next and the one after, by who is still under contract, and later versions [mark where depth is short](https://www.footballmanager.com/features/recruitment-revamp). Its Experience Matrix sorts a squad into developing, emerging, peak and experienced, colored by how much each matters.
+- **Out of the Park Baseball colors its ratings** [from blue down to red](https://manuals.ootpdevelopments.com/index.php?man=ootp19&page=ratings_overview). One player said of its lists, against a rival's, that [views plus color make a massive difference](https://forums.ootpdevelopments.com/showthread.php?t=258912). Where the color isn't explained, players [complain](https://forums.ootpdevelopments.com/showthread.php?t=256861).
+- **Basketball GM compares and acts in bulk.** [Tick several players in any table](https://zengm.com/blog/2025/01/bulk-actions/) to compare them. It has a panel for what a roster is made of, and [brought the old table back](https://zengm.com/blog/2026/12/old-roster-composition/) beside the new one.
+- **The warning:** Football Manager 26 swapped its dense tables for tiles, and a [review](https://www.galaxus.de/en/page/football-manager-26-is-floundering-in-an-interface-labyrinth-40507) says it shows fewer figures at a glance and hides the rest behind icons. So the table stays.
+
+Most of this was read through search results, because the sites themselves are blocked from this workspace.
+
+**Worth borrowing, in this order:**
+
+1. **The shape of the roster, above the table.** Who can top a card, who fills the middle, who opens, with faces on one side and heels on the other, so a hole shows as an empty space: "Only one face can carry a main event."
+2. **Color behind the grades,** strong to weak, with the letter always there and a key.
+3. **What's coming.** Contracts by the month they end, who is still improving and who is past the best years, so a hole is seen before it opens.
+4. **Compare two or three wrestlers** side by side.
+5. **Use the empty panel.** *Select a wrestler* fills a quarter of the page with nothing. Show the first name on the list, or the shape of the roster.
+
+**And take away:** "Booked" on every row (mark who *isn't*), the pay trade under each name outside the Contracts view, and a Release button on every row (it belongs with the wrestler it's about).
+
 ## Long term
 
 Bigger directions for later: other eras and territories (the 1960s, Japan, the prequel), new systems still at the idea or design stage, expansions, and work the owner has parked or deferred. An item moves to Short term when the owner picks it up.
