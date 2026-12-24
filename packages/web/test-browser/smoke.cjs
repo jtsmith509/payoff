@@ -1224,7 +1224,7 @@ async function championFinish(page) {
   await page.click(`#winner-${pair[0]}`);
   if (await page.$('#change-finish')) await page.click('#change-finish');
   await page.click('#finish-clean');
-  await page.click('#step-minutes .step-opt:has(.booker-call)');
+  await lengthAtLeast(page, 1);
   await callFeud(page);
   await page.click('#lock-bout');
   await page.click('#complete-card');
@@ -1474,7 +1474,7 @@ async function octoberReview(browser) {
   await page.waitForSelector('#recap', { timeout: 120000 });
   if (await page.$('#confirm-owner')) await page.click('#confirm-owner');
   await page.waitForSelector('#call', { timeout: 60000 });
-  await page.click('#step-winner .step-opt:has(.booker-call)');
+  await page.click('#step-winner [id^="winner-"]:has(.booker-call)');
   await page.click('#finish-dq');
   await page.click('#call-lock');
   await page.waitForSelector('#approve-run:not([hidden])');
@@ -1509,7 +1509,7 @@ const saved = (page) => page.evaluate(() => {
 /** The week opens on the call of its main event (BACKLOG 78): take Stan's winner and finish and lock, leaving his card. */
 async function takeCall(page) {
   if (await page.$('#finish-draw .booker-call') && !(await page.$('#step-finish .step-opt[aria-pressed="true"]'))) await page.click('#finish-draw');
-  else for (const st of ['winner', 'finish']) if (!(await page.$(`#step-${st} .step-opt[aria-pressed="true"]`))) await page.click(`#step-${st} .step-opt:has(.booker-call)`);
+  else for (const st of ['winner', 'finish']) if (!(await page.$(`#step-${st} .step-opt[aria-pressed="true"]`))) await page.click(`#step-${st} .step-opt:not(.idea):has(.booker-call)`);
   await page.click('#call-lock');
   await page.waitForSelector('#approve-run:not([hidden])');
 }
@@ -1695,8 +1695,9 @@ function pricesOf(s, wk) { const shows = s.world.history.find((x) => x.week === 
 /** D129: a bout's winner and finish are chosen step by step; take the booker's call on each that isn't chosen yet. */
 async function pickDetails(page) {
   for (const st of ['winner', 'finish']) {
-    if (await page.$(`#step-${st}.done`) || await page.$(`#step-${st} .step-opt[aria-pressed="true"]`)) continue;
-    const btn = (await page.$(`#step-${st} .step-opt:has(.booker-call)`)) ?? (await page.$(`#step-${st} .step-opt`));
+    const opt = st === 'winner' ? '#step-winner [id^="winner-"]' : '#step-finish .step-opt';
+    if (await page.$(`#step-${st}.done`) || await page.$(`${opt}[aria-pressed="true"]`)) continue;
+    const btn = (await page.$(`${opt}:has(.booker-call)`)) ?? (await page.$(opt));
     await btn.click();
   }
 }
@@ -1741,7 +1742,7 @@ async function feudMain(page) {
   for (const id of ids) {
     if (!(await page.$('#matchups'))) { await page.click('#change-feud'); await openList(page); }
     await bookMatch(page, '#' + id);
-    await page.click('#step-winner .step-opt');
+    await page.click('#step-winner [id^="winner-"]');
     if (await page.$('#feud-call')) return id;
   }
   return null;
@@ -1758,13 +1759,30 @@ async function untilResults(page) {
   }
   return receipt;
 }
+/** From this week's question to the wall of matches, with the whole card open to fill (I500). */
+async function toWallOfMatches(page) {
+  await page.click('#confirm-owner');
+  await page.waitForSelector('#call-lock');
+  await page.click('#call-book-all');
+  await page.waitForSelector('#complete-card');
+  if (await page.$('#book-next')) await page.click('#book-next');
+  await page.waitForSelector('.mu-tile');
+}
+/** The open match's length as booked, 0 for none: the field, or a draw's pressed limit (I500). */
+async function bookedLength(page) {
+  await page.waitForSelector('#step-minutes');
+  return page.evaluate(() => Number(document.querySelector('#bout-minutes')?.value
+    || document.querySelector('#step-minutes .step-opt[aria-pressed="true"]')?.id.replace('minutes-', '') || 0));
+}
+/** Give the open match a length of at least `floor` minutes: the booker's when it's long enough. */
 async function lengthAtLeast(page, floor) {
-  const on = await page.$eval('#step-minutes .step-opt[aria-pressed="true"]', (b) => Number(b.id.replace('minutes-', ''))).catch(() => 0);
-  if (on >= floor) return on;
-  const ms = await page.$$eval('#step-minutes .step-opt', (os) => os.map((o) => Number(o.id.replace('minutes-', ''))));
-  const m = ms.find((x) => x >= floor) ?? ms.at(-1);
-  await page.click(`#minutes-${m}`);
-  return m;
+  const on = await bookedLength(page);
+  if (on >= floor && on) return on;
+  const his = await page.evaluate(() => Number(/(\d+) min/.exec(document.querySelector('#minutes-booker')?.textContent ?? '')?.[1] ?? 0));
+  if (his >= floor && his) await page.click('#minutes-booker');
+  else if (await page.$('#step-minutes .step-opt')) await page.click('#step-minutes .step-opt');
+  else await page.fill('#bout-minutes', String(Math.max(floor, 12)));
+  return bookedLength(page);
 }
 /** Play on the office's proposals until the desk shows `week` of the year; throws if it never gets there. */
 async function playTo(page, week) {
@@ -1790,7 +1808,7 @@ async function bookLoopMain(page, winner, loser, finish) {
   await page.click(`#winner-${winner}`);
   if (await page.$('#change-finish')) await page.click('#change-finish');
   await page.click(`#finish-${finish}`);
-  if (!(await page.$('#step-minutes .step-opt[aria-pressed="true"]'))) await page.click('#step-minutes .step-opt:has(.booker-call), #step-minutes .step-opt');
+  await lengthAtLeast(page, 1);
   await callFeud(page);
   await page.click('#lock-bout');
   await page.click('#complete-card');
@@ -1845,7 +1863,7 @@ async function auditPhone(browser, width, height, colorScheme = 'light') {
   };
   const play = async () => {
     await road();
-    await tap('#week-answer', 670, '#confirm-owner', '#week-call', 670, '#step-winner .step-opt', '#finish-clean',
+    await tap('#week-answer', 670, '#confirm-owner', '#week-call', 670, '#step-winner [id^="winner-"]', '#finish-clean',
       670, '#call-lock', 670, '#approve-run', 800, '#results-continue');
   };
   await page.goto(PAGE);
@@ -1883,7 +1901,7 @@ async function auditOpening(browser, promotion = false) {
   return { ...game, tap, size };
 }
 async function roadPaper(tap) {
-  await tap('#confirm-owner', '#week-call', 670, '#step-winner .step-opt', '#finish-clean', 670, '#call-lock', 670, '#approve-run');
+  await tap('#confirm-owner', '#week-call', 670, '#step-winner [id^="winner-"]', '#finish-clean', 670, '#call-lock', 670, '#approve-run');
 }
 // A neighbour intercepting even one point of the 44px square fails the target.
 const missedTargets = (elements) => {
@@ -2762,7 +2780,7 @@ async function webkitOffice(browser) {
     const folded = { list: !(await page.$('#matchups')), change: !!(await page.$('#change-feud')), focus: await page.evaluate(() => (document.activeElement?.closest('#step-winner') ? 'step-winner' : document.activeElement?.id)) };
     const firstWhy = await page.textContent('#lock-why');
     // D146: Time is a direct control, open from the start beside Winner and Finish.
-    const minutesOpen = (await page.$$('#step-minutes .step-opt:not([disabled])')).length >= 3;
+    const minutesOpen = !!(await page.$('#minutes-line:not([disabled])')) && (await page.$$('#length-chart .len-band')).length >= 3;
     await pickDetails(page);
     await page.fill('#bout-minutes', '45');
     const longAdvice = await page.textContent('#length-advice').catch(() => '');
@@ -2771,10 +2789,10 @@ async function webkitOffice(browser) {
     const callWhy = await page.textContent('#lock-why');
     const lockWaits = await page.$eval('#lock-bout', (b) => b.disabled);
     await callFeud(page, true);
-    const forecast = await page.textContent('#bout-forecast');
+    const forecast = await page.textContent('#bout-forecast'), bestAt = await page.textContent('#length-best');
     const summary = await page.textContent('#bout-summary');
     check(folded.list && folded.change && folded.focus === 'step-winner' && /Choose winner\./.test(firstWhy) && minutesOpen && /Choose whether the feud continues/.test(callWhy) && lockWaits
-      && /Long for this pair: they'll tire after about \d+ minutes/.test(longAdvice) && /The booker's forecast: [\d.–]+★ · heat [\d.]+ → [\d.]+ · ends the feud/.test(forecast) && /Best around \d+ min · Fatigue after about \d+/.test(forecast) && calmAgain
+      && /Long for this pair: they'll tire after about \d+ minutes/.test(longAdvice) && /^Expected rating[\d.–]+★Heat[\d.]+, then the feud endsDrawing Power.+Crowd/.test(forecast) && /^Best at \d+$/.test(bestAt) && calmAgain
       && /wins · .* · 16 min · ends the feud/.test(summary),
       `picking a feud folds the list; the feud call is required; the forecast, the booker's length and a long-bout warning show (${JSON.stringify(folded)} | ${forecast.trim()} | ${longAdvice.trim().slice(0, 70)} | ${summary.trim()})`);
     const time = await page.textContent('#big-time');
@@ -2795,7 +2813,7 @@ async function webkitOffice(browser) {
     // O106: a continuing feud's heat forecast depends on the finish: a clean one settles it, a DQ builds it.
     if (await page.$('#change-finish')) await page.click('#change-finish');
     const finishWas = await page.$eval('#step-finish .step-opt[aria-pressed="true"]', (b) => b.id);
-    const heatOf = async (fin) => { if (await page.$('#change-finish')) await page.click('#change-finish'); await page.click(`#finish-${fin}`); return Number(((await page.textContent('#bout-forecast')).match(/heat [\d.]+ → ([\d.]+)/) || [])[1]); };
+    const heatOf = async (fin) => { if (await page.$('#change-finish')) await page.click('#change-finish'); await page.click(`#finish-${fin}`); return Number(((await page.textContent('#bout-forecast .rs-heat')).match(/[\d.]+ → ([\d.]+)/) || [])[1]); };
     const [clean, dq] = [await heatOf('clean'), await heatOf('dq')];
     if (await page.$('#change-finish')) await page.click('#change-finish');
     await page.click('#' + finishWas);
@@ -3043,8 +3061,8 @@ async function webkitOffice(browser) {
     await page.click('#complete-card');
     const refused = /needs a length/.test(await page.textContent('#build-problems').catch(() => ''));
     await page.click('#minutes-booker');
-    const back = { value: await page.inputValue('#bout-minutes'), label: await page.$eval('#step-minutes .step-opt[aria-pressed="true"]', (b) => b.textContent).catch(() => ''), focus: await page.evaluate(() => document.activeElement?.id) };
-    check(refused && /^\d+$/.test(back.value) && /booker's/.test(back.label) && back.focus === 'bout-minutes', `unreadable text is refused, and Use the booker's length brings his back (${JSON.stringify(back)})`);
+    const back = { value: await page.inputValue('#bout-minutes'), his: await page.$eval('#minutes-booker', (b) => b.hidden && b.textContent.includes(` ${document.querySelector('#bout-minutes').value} min`)), focus: await page.evaluate(() => document.activeElement?.id) };
+    check(refused && /^\d+$/.test(back.value) && back.his && back.focus === 'minutes-line', `unreadable text is refused, and Use the booker's length brings his back (${JSON.stringify(back)})`);
     await page.click('#lock-bout');
     await page.click('#suggest-bout');
     await page.click('#slot-0-edit');
@@ -3091,11 +3109,12 @@ async function webkitOffice(browser) {
     await page.waitForSelector('#results-screen', { timeout: 60000 });
     await page.waitForSelector('.ran-long', { timeout: 60000 }).catch(() => null);
     const ranLong = await page.$$eval('.ran-long', (els) => els.map((e) => e.textContent));
-    // The week in review (D125 E5), on the results screen: crowds against the forecast the player saw, the bout with its
-    // main reason, and a takeaway that points at this week's decisions.
+    // The week in review (D125 E5), on the results screen: crowds against the forecast the player saw, the bout's main
+    // reason on its own card (I500), and a takeaway that points at this week's decisions.
+    const why = await page.$$eval('#fp-nights .ink-why', (els) => els.map((e) => e.textContent));
     await page.waitForSelector('#week-review', { timeout: 60000 });
     const review = (await page.textContent('#week-review')).replace(/\s+/g, ' ');
-    check(/Crowds against the forecast/.test(review) && /\d[\d,]*(–[\d,]+|\+)\s?(✓ as forecast|▼ below|▲ above)/.test(review) && /It ran long for this pair; the booker would have booked \d+ minutes/.test(review)
+    check(/Crowds against the forecast/.test(review) && /\d[\d,]*(–[\d,]+|\+)\s?(✓ as forecast|▼ below|▲ above)/.test(review) && why.some((t) => /It ran long for this pair; the booker would have booked \d+ minutes/.test(t))
       && /What to try this week.*ran long\. Book them nearer the booker's \d+ minutes/.test(review),
       `the week in review sets crowds against the forecast, explains the bout that ran long, and says what to try (${review.slice(0, 160)}…)`);
     check(/Lock & fill \w+ bouts/.test(label) && /est\. [\d.–]+★/.test(meta) && /heat [\d.]+ → [\d.]+/.test(meta) && /best bout about [\d.]+★ · average about [\d.]+★/.test(cardFc)
@@ -3337,7 +3356,7 @@ async function webkitOffice(browser) {
     const forecast = await page.textContent('#bout-forecast');
     check(top && rows.length > 5 && rows.length <= 25 + feudsOnly.length && rows.every(x => x.rating && x.heat)
       && feudsOnly.length > 0 && feudsOnly.every(r => /Feud in week/.test(r.reason))
-      && /The booker's forecast: [\d.–]+★/.test(forecast) && !!(await page.$('#change-feud')) && errors.length === 0,
+      && /^(?:If you go with \w+)?Expected rating[\d.–]+★/.test(forecast) && !!(await page.$('#change-feud')) && errors.length === 0,
       `The loop offers ${rows.length} ranked matches, ${feudsOnly.length} feuds and a bookable new pairing (${fresh0.names})`);
     await ctx.close();
   }
@@ -3403,10 +3422,10 @@ async function webkitOffice(browser) {
     await page.click('#mu-book');
     const forecast = await page.textContent('#bout-forecast');
     if (lvl === 'hard') {
-      check(/Champion level/.test(mast) && /^last week [\d,]+ at \$\d\.\d\d$/.test(price) && !/–/.test(price) && /doesn't guess the crowd/.test(assume) && heads.length === 0 && !/★|→/.test(first.text) && /The booker's read: /.test(forecast) && !/★|heat \d/.test(forecast) && errors.length === 0,
+      check(/Champion level/.test(mast) && /^last week [\d,]+ at \$\d\.\d\d$/.test(price) && !/–/.test(price) && /doesn't guess the crowd/.test(assume) && heads.length === 0 && !/★|→/.test(first.text) && /^If you go with \w+\w+'s read/.test(forecast) && !/★|\d/.test(forecast) && errors.length === 0,
         `Champion: no attendance forecast, no projected stars in the matchups, and the booker's read in words (${price.trim()} | ${forecast.trim().slice(0, 80)})`);
     } else {
-      check(/Jobber level/.test(mast) && /^~[\d,]+ paid · \$[\d,]+–\$[\d,]+ at the gate$/.test(price) && /central planning range of [\d,]+–[\d,]+ on the loop \(centre [\d,]+\)/.test(assume) && /^Centre \d\.\d\d★$/.test(first.centre) && !/centre/.test(first.text) && /The booker's forecast: .*\(centre/.test(forecast) && errors.length === 0,
+      check(/Jobber level/.test(mast) && /^~[\d,]+ paid · \$[\d,]+–\$[\d,]+ at the gate$/.test(price) && /central planning range of [\d,]+–[\d,]+ on the loop \(centre [\d,]+\)/.test(assume) && /^Centre \d\.\d\d★$/.test(first.centre) && !/centre/.test(first.text) && /Expected rating[\d.–]+★(centre \d\.\d\d)/.test(forecast) && errors.length === 0,
         `Jobber: a central planning range for the crowd with its centre and the gate; the matchup's centre on the rating in the ring, the forecast's in words (${price.trim().slice(0, 90)})`);
     }
     await ctx.close();
@@ -3432,29 +3451,29 @@ async function webkitOffice(browser) {
     const start = { pressed: (await page.$$('.bout-step .step-opt[aria-pressed="true"]')).length, finishOpen: (await page.$$('#step-finish .step-opt:not([disabled])')).length === 4, why: await page.textContent('#lock-why') };
     const whys = [];
     const why = async () => whys.push(...(await page.$$eval('.booker-why', (els) => els.map((e) => e.textContent))));
-    const winners = await page.$$eval('#step-winner .step-opt', (els) => els.map((e) => e.textContent));
+    const winners = await page.$$eval('#step-winner [id^="winner-"]', (els) => els.map((e) => e.textContent));
     await why();
-    await page.click('#step-winner .step-opt');
+    await page.click('#step-winner [id^="winner-"]');
     const finishes = await page.$$eval('#step-finish .step-opt', (els) => els.map((e) => e.textContent));
     await why();
     await page.click('#finish-dirty');
     // D146: the steps stay open; the choices stay pressed in place.
-    const folded = !!(await page.$('#step-winner .step-opt[aria-pressed="true"]')) && !!(await page.$('#finish-dirty[aria-pressed="true"]'));
-    const lengths = await page.$$eval('#step-minutes .step-opt', (els) => els.map((e) => e.textContent));
+    const folded = !!(await page.$('#step-winner [id^="winner-"][aria-pressed="true"]')) && !!(await page.$('#finish-dirty[aria-pressed="true"]'));
+    const lengths = await page.$$eval('#length-chart .len-band', (els) => els.map((e) => e.getAttribute('data-shown')));
     // His reasons follow the owner's choices (BACKLOG 77): before the finish he'd call falls and say what falls need;
     // once the owner's finish is in, each step carries one reason.
     const last = await page.$$eval('.booker-why', (els) => els.map((e) => e.textContent));
     whys.push(...last);
-    const pick = await page.$eval('#step-minutes .step-opt', (b) => b.id);
-    await page.click('#' + pick);
+    await page.focus('#minutes-line');
+    await page.keyboard.press('Home');
     const ready = !(await page.$eval('#lock-bout', (b) => b.disabled));
-    const calls = (await page.$$('.bout-step .booker-call')).length;
+    const calls = (await page.$$('.bout-step .booker-call')).length + (await page.$$('#minutes-booker')).length, strip = await page.textContent('#bout-forecast');
     const base = start.pressed === 0 && start.finishOpen && /Choose winner\./.test(start.why) && winners.length === 2 && finishes.length === 4 && /Time-limit draw/.test(finishes[3]) && steps === 'step-winner,step-finish,step-stip,step-minutes' && lengths.length >= 3 && calls >= 1 && folded && ready && errors.length === 0;
     if (lvl === 'hard') {
-      check(base && !lengths.some((t) => /★/.test(t)) && !finishes.some((t) => /heat|Drawing Power/.test(t)) && whys.length >= 3 && last.length === 3 && new Set(last).size === 3 && !whys.some((t) => /★/.test(t)),
+      check(base && !lengths.some((t) => /★/.test(t)) && !finishes.some((t) => /heat|Drawing Power/.test(t)) && whys.length >= 2 && last.length === 2 && new Set(last).size === 2 && !whys.some((t) => /★/.test(t)),
         `Champion: the three steps show no projections, only the booker's call and his reasons (${last.join(' | ').slice(0, 120)})`);
     } else {
-      check(base && winners.every((t) => /Drawing Power \d/.test(t)) && finishes.every((t) => /Heat.+Drawing Power.+Crowd/.test(t)) && lengths.every((t) => /★/.test(t)) && finishes.some((t) => /Heat ?\d\.\d\d \([+−]\d\.\d\d\)|Heat ?ends the feud/.test(t)) && (lvl === 'easy' ? lengths.some((t) => /centre/.test(t)) : !lengths.some((t) => /centre/.test(t))),
+      check(base && winners.every((t) => /Drawing Power \d/.test(t)) && finishes.every((t) => /Heat.+Drawing Power.+Crowd/.test(t)) && lengths.every((t) => /★$/.test(t)) && new Set(lengths).size > 2 && lengths.every((t, k) => t !== lengths[k - 1]) && finishes.some((t) => /Heat ?\d\.\d\d \([+−]\d\.\d\d\)|Heat ?ends the feud/.test(t)) && /centre/.test(strip) === (lvl === 'easy'),
         `${lvl}: winner, finish and minutes are chosen in turn, chosen steps stay pressed, each option with its outcome (${finishes[1].replace(/\s+/g, ' ')} | ${lengths[0]})`);
     }
     await ctx.close();
@@ -3640,7 +3659,7 @@ async function webkitOffice(browser) {
     // Pressing it reaches the call itself (hub T4 fix round 1, spec §6): from the top of the page, the call's next pick
     // while Lock waits on one, then, with the booker's picks taken, Lock, in view with the focus.
     const first = await pressWeek(page);
-    for (const st of ['winner', 'finish']) if (!(await page.$(`#step-${st} .step-opt[aria-pressed="true"]`))) await page.click(`#step-${st} .step-opt:has(.booker-call)`);
+    for (const st of ['winner', 'finish']) if (!(await page.$(`#step-${st} .step-opt[aria-pressed="true"]`))) await page.click(`#step-${st} .step-opt:not(.idea):has(.booker-call)`);
     const lock = await pressWeek(page);
     check(((first.in ?? '').startsWith('step-') || first.id === 'call-lock') && first.onScreen && lock.id === 'call-lock' && lock.onScreen && errors.length === 0,
       `${w}px: the week button reading Call the main event brings the call's next pick, then Lock, into view with the focus (${JSON.stringify({ first, lock })})`);
@@ -3677,7 +3696,7 @@ async function webkitOffice(browser) {
     await pickDetails(page).catch(() => null);
     if (!(await page.$('#step-winner'))) { await bookMatch(page, '#matchups button[id^="match-"]'); await pickDetails(page); }
     await callFeud(page);
-    if (!(await page.$('#step-minutes .step-opt[aria-pressed="true"]'))) await page.click('#step-minutes .step-opt:has(.booker-call), #step-minutes .step-opt');
+    await lengthAtLeast(page, 1);
     await page.click('#lock-bout');
     await page.waitForSelector('#complete-card');
     const finish = await page.$eval('#complete-card', (b) => ({ text: b.textContent, primary: b.classList.contains('primary') }));
@@ -3701,10 +3720,10 @@ async function webkitOffice(browser) {
     await bookMatch(page, '#matchups button[id^="match-"]');
     await page.waitForTimeout(300);
     const tray = await page.$eval('#action-bar', (e) => ({ h: Math.round(e.getBoundingClientRect().height), primaries: e.querySelectorAll('button.primary').length }));
-    await page.click('#step-winner .step-opt');
+    await page.click('#step-winner [id^="winner-"]');
     await page.waitForTimeout(300);
     const fin = await page.$eval('#step-finish', (e) => { const r = e.getBoundingClientRect(); const bar = document.getElementById('action-bar').getBoundingClientRect(); return r.top >= 0 && r.bottom <= bar.top; });
-    const folded = !!(await page.$('#step-winner .step-opt[aria-pressed="true"]'));
+    const folded = !!(await page.$('#step-winner [id^="winner-"][aria-pressed="true"]'));
     check(tray.h <= 160 && tray.primaries === 1 && fin && folded && errors.length === 0, `phone: the tray takes ${tray.h} px with one primary; the winner stays pressed and Finish is in view above the bar`);
     await ctx.close();
   }
@@ -3949,7 +3968,7 @@ async function webkitOffice(browser) {
     // The guide's main-event step is the call itself (BACKLOG 78): its winner outlined, then its finish, then Lock.
     await page.waitForSelector('#call #step-winner');
     const s2 = { text: await page.textContent('#guide-coach'), target: await page.$eval('#step-winner', (e) => e.classList.contains('coach-target')), inCall: !!(await page.$('#call #guide-coach')) };
-    await page.click('#step-winner .step-opt:has(.booker-call)');
+    await page.click('#step-winner [id^="winner-"]:has(.booker-call)');
     const finish = await page.textContent('#guide-coach p') === 'Choose a finish.' && !!(await page.raw.$('#step-finish.coach-target'));
     await page.click('#step-finish .step-opt:has(.booker-call)');
     const s3 = { text: await page.textContent('#guide-coach p'), target: await page.$eval('.coach-target', (e) => e.id).catch(() => null) };
@@ -4261,7 +4280,7 @@ async function webkitOffice(browser) {
     const rows = await page.$$eval('#matchups button[id^="match-"]', (bs) => bs.map((b) => b.id));
     await bookMatch(page, '#' + rows[rows.length > 1 ? 1 : 0]);
     await pickDetails(page);
-    if (!(await page.$('#step-minutes .step-opt[aria-pressed="true"]'))) await page.click('#step-minutes .step-opt');
+    await lengthAtLeast(page, 1);
     await callFeud(page);
     const mine = await page.textContent('#bout-summary');
     await page.click('#lock-bout');
@@ -6369,11 +6388,8 @@ async function webkitOffice(browser) {
       return { beside: ro.right <= ed.left + 1 && ro.top < ed.bottom, current: first.getAttribute('aria-current'), now: /Booking now/.test(first.textContent) };
     });
     await page.click('#loop-card #mu-book');
-    for (const st of ['winner', 'finish', 'minutes']) {
-      if (await page.$(`#step-${st} .step-opt[aria-pressed="true"]`)) continue;
-      const btn = (await page.$(`#step-${st} .step-opt:has(.booker-call)`)) ?? (await page.$(`#step-${st} .step-opt`));
-      await btn.click();
-    }
+    await pickDetails(page);
+    await lengthAtLeast(page, 1);
     const building = { ...(await barState()), suggest: await page.isVisible('#suggest-bout'), complete: await page.isVisible('#complete-card'), lock: await page.textContent('#lock-bout') };
     await page.click('#lock-bout');
     const locked = { ...(await barState()), slot: await page.$eval('#slot-0', (e) => ({ cls: e.className, text: e.textContent })), nextCurrent: await page.getAttribute('#slot-1', 'aria-current') };
@@ -6420,13 +6436,13 @@ async function webkitOffice(browser) {
     await page.click('#book-main');
     await page.waitForSelector('#loop-card.builder');
     await page.click('#loop-card #mu-book');
-    await page.waitForSelector('#step-minutes .step-opt');
+    await page.waitForSelector('#minutes-line');
     if (await page.isVisible('#order-toggle')) await page.click('#order-toggle');
     const m = await page.evaluate(() => {
       const r = (e) => e.getBoundingClientRect();
       const rows = (els) => { const by = new Map(); for (const e of els) { const k = Math.round(r(e).top); by.set(k, [...(by.get(k) ?? []), e]); } return [...by.values()]; };
-      const steps = ['winner', 'finish', 'minutes'].map((st) => {
-        const opts = [...document.querySelectorAll(`#step-${st} .step-opt`)];
+      const steps = ['winner', 'finish', 'stip'].map((st) => {
+        const opts = [...document.querySelectorAll(st === 'winner' ? '#step-winner [id^="winner-"]' : `#step-${st} .step-opt`)];
         // I479: four illustrated endings on desktop, two across on a phone. Compare alignment within each row.
         if (st === 'finish') {
           const lines = rows(opts);
@@ -6440,12 +6456,12 @@ async function webkitOffice(browser) {
           heights: new Set(row.map((e) => Math.round(r(e).height))).size,
           titles: new Set(row.map((e) => Math.round(r(e.querySelector('b')).top))).size,
           // a Winner card's one line is its star power now and after (D221, the owner's phone fit); the other steps keep .so-detail
-          details: new Set(row.map((e) => Math.round(r(e.querySelector('.so-detail, .so-sp')).top))).size,
+          details: new Set(row.map((e) => e.querySelector('.so-detail, .so-sp')).filter((d) => d?.textContent).map((d) => Math.round(r(d).top))).size,
         }));
         const spill = opts.filter((e) => [...e.querySelectorAll('*')].some((c) => { const a = r(c), b = r(e); return a.width > 0 && (a.right > b.right + 1 || a.left < b.left - 1); })).length;
-        return { st, ok: rs.every((x) => x.widths === 1 && x.heights === 1 && x.titles === 1 && x.details === 1), spill, rows: rs.length, rs };
+        return { st, ok: rs.every((x) => x.widths === 1 && x.heights === 1 && x.titles === 1 && x.details <= 1), spill, rows: rs.length, rs };
       });
-      const slotHeights = new Set([...document.querySelectorAll('.running-order .slot-row')].map((e) => Math.round(r(e).height)));
+      const slotHeights = new Set([...document.querySelectorAll('.running-order .slot-row:not(.active)')].map((e) => Math.round(r(e).height)));
       return { steps, slotHeights: [...slotHeights], width: document.documentElement.scrollWidth };
     });
     // A locked slot shows its winner, finish and length in full on its own line, at either width.
@@ -6514,10 +6530,8 @@ async function webkitOffice(browser) {
     await page.waitForSelector('#loop-card #mu-book');
     const picks = await primariesIn(page, 'body');
     await page.click('#loop-card #mu-book');
-    for (const st of ['winner', 'finish', 'minutes']) {
-      if (await page.$(`#step-${st} .step-opt[aria-pressed="true"]`)) continue;
-      await (await page.$(`#step-${st} .step-opt`)).click();
-    }
+    await pickDetails(page);
+    await lengthAtLeast(page, 1);
     await page.click('#lock-bout');
     if (await page.isVisible('#order-toggle')) await page.click('#order-toggle');
     await page.click('#slot-0-edit');
@@ -6540,7 +6554,7 @@ async function webkitOffice(browser) {
         return clear();
       };
       const behindBar = () => page.evaluate(() => { const f = document.getElementById('bout-minutes').getBoundingClientRect(), bar = document.getElementById('action-bar').getBoundingClientRect(); window.scrollBy(0, f.top - (bar.top + 8)); });
-      await page.focus('#step-minutes .step-opt >> nth=-1');
+      await page.focus('#minutes-line');
       await behindBar();
       await page.keyboard.press('Tab');
       const tab = await settled();
@@ -6614,10 +6628,8 @@ async function webkitOffice(browser) {
     });
     const start = await look();
     await page.click('#loop-card #mu-book');
-    for (const st of ['winner', 'finish', 'minutes']) {
-      if (await page.$(`#step-${st} .step-opt[aria-pressed="true"]`)) continue;
-      await (await page.$(`#step-${st} .step-opt`)).click();
-    }
+    await pickDetails(page);
+    await lengthAtLeast(page, 1);
     await page.click('#lock-bout');
     const locked = await look();
     let opened = null, closed = null;
@@ -6653,10 +6665,8 @@ async function webkitOffice(browser) {
     await page.focus('#step-finish .step-opt');
     await page.keyboard.press('Control+Enter');
     const stillOpen = await page.$eval('#slot-0', (e) => !e.classList.contains('locked'));
-    for (const st of ['winner', 'finish', 'minutes']) {
-      if (await page.$(`#step-${st} .step-opt[aria-pressed="true"]`)) continue;
-      await (await page.$(`#step-${st} .step-opt`)).click();
-    }
+    await pickDetails(page);
+    await lengthAtLeast(page, 1);
     // From a focused choice: the key locks, and doesn't also press the choice.
     const finishWas = await page.$eval('#step-finish .step-opt[aria-pressed="true"]', b => b.id.slice(7));
     await page.focus('#step-finish .step-opt:not([aria-pressed="true"])');
@@ -6699,10 +6709,8 @@ async function webkitOffice(browser) {
     await a.page.waitForSelector('#loop-card.builder');
     await a.page.click('#loop-card #mu-book');
     await a.page.waitForSelector('#lock-bout:not([hidden])');
-    for (const st of ['winner', 'finish', 'minutes']) {
-      if (await a.page.$(`#step-${st} .step-opt[aria-pressed="true"]`)) continue;
-      await (await a.page.$(`#step-${st} .step-opt`)).click();
-    }
+    await pickDetails(a.page);
+    await lengthAtLeast(a.page, 1);
     const built = { chosen: await bg(a.page, '#step-finish .step-opt[aria-pressed="true"]'), lock: await bg(a.page, '#lock-bout'), order: await bg(a.page, '.running-order'),
       check: await a.page.$eval('#step-finish .step-opt[aria-pressed="true"] .ft-picked', b => b.innerText),
       edge: await a.page.$eval('#step-finish .step-opt[aria-pressed="true"]', (e) => window.getComputedStyle(e).boxShadow !== 'none') };
@@ -7889,20 +7897,21 @@ async function webkitOffice(browser) {
     const FIN = { 'wins clean': 'Clean win', 'ends it clean': 'Clean win', 'wins dirty': 'Dirty win', 'ends it dirty': 'Dirty win', 'by DQ': 'Disqualification', 'ends it by DQ': 'Disqualification' };
     const parse = (b) => { const m = b.match(/^(.+?) (wins clean|wins dirty|by DQ|ends it clean|ends it by DQ|ends it dirty) · (\d+) min$/); return m ? { winner: m[1], finish: FIN[m[2]], minutes: Number(m[3]) } : null; };
     const [b0, b1] = [parse(i0.booking), parse(i1.booking)];
-    const calls = await page.$$eval('.step-opt:has(.booker-call)', (xs) => xs.map((x) => x.querySelector('b').textContent));
-    check(!!b0 && !!b1 && (b0.winner !== b1.winner || b0.finish !== b1.finish) && calls.includes(b0.winner) && calls.includes(b0.finish) && [i0, i1].every((i) => i.why === null || i.why.length > 20),
+    const calls = await page.$$eval('.step-opt:not(.idea):has(.booker-call)', (xs) => xs.map((x) => x.querySelector('b').textContent));
+    // An idea is short, so it says the name a fan would (I500).
+    check(!!b0 && !!b1 && (b0.winner !== b1.winner || b0.finish !== b1.finish) && calls[0].endsWith(b0.winner) && calls.includes(b0.finish) && [i0, i1].every((i) => i.why === null || i.why.length > 20),
       `the builder shows the booker's two ideas, differing in winner or finish, his pick matching his call (${JSON.stringify({ i0, i1, calls })})`);
     await page.click('#idea-1');
     await page.waitForSelector('#idea-1[aria-pressed="true"]');
-    const on = await page.$$eval('#step-winner .step-opt.on b, #step-finish .step-opt.on b', (xs) => xs.map((x) => x.textContent));
+    const on = await page.$$eval('#step-winner [id^="winner-"].on .so-top b, #step-finish .step-opt.on b', (xs) => xs.map((x) => x.textContent));
     const minutes = await page.$eval('#bout-minutes', (e) => e.value).catch(() => '');
     const summary = await page.textContent('#builder-bar, .action-bar').catch(() => '');
-    check(on[0] === b1.winner && on[1] === b1.finish && (minutes === String(b1.minutes) || summary.includes(`${b1.minutes} min`)) && errors.length === 0,
+    check(on[0].endsWith(b1.winner) && on[1] === b1.finish && (minutes === String(b1.minutes) || summary.includes(`${b1.minutes} min`)) && errors.length === 0,
       `choosing his other idea fills the winner, finish and time (${JSON.stringify({ on, minutes, b1 })})`);
     // The desk review's first pass: the bout has one header (the two wrestlers, the feud on one line, Change matchup) and
     // the matchup tabs fold away; the pitches are titled by the decision, not the job; the finishes are one table with its
     // head once; the forecast gives the pair's best length apart from the pitch's.
-    const desk = await page.evaluate(() => ({ heads: document.querySelectorAll('#bout-details .bout-head').length, faces: document.querySelectorAll('.bout-editor .versus').length, modes: !!document.querySelector('.bout-editor .modes'),
+    const desk = await page.evaluate(() => ({ heads: document.querySelectorAll('.bout-editor .bout-head').length, faces: document.querySelectorAll('.bout-editor .versus').length, modes: !!document.querySelector('.bout-editor .modes'),
       feud: document.querySelector('#bout-feud')?.textContent ?? '', change: !!document.querySelector('#bout-feud #change-feud'),
       titles: [...document.querySelectorAll('#booker-ideas .idea .so-top b')].map((b) => b.textContent), pick: document.querySelector('#idea-0 .booker-call')?.textContent ?? '',
       tableHead: [...document.querySelectorAll('#step-finish .ft-head span')].map((s) => s.textContent), length: document.querySelector('#forecast-length')?.textContent ?? '' }));
@@ -8004,8 +8013,8 @@ async function webkitOffice(browser) {
       `the hand-off is the routine week's default; the paper's Your calls are the owner's alone, the approval kept on the bout (${JSON.stringify({ lock, took: { receipt: took.receipt, calls: took.calls, approved: took.approved, nights: took.nights }, booker: { calls: booker.calls, approved: booker.approved, nights: booker.nights } })})`);
   }
   // 95. Results that teach (D166 polish 3, I207). At a top ticket price the loop runs thin: the takeaway says why as far as
-  // the office's forecast can tell, and offers the price and the towns' visits; the review names whose stars are whose and
-  // sets them on one basis. Open the Books shows the first visit on those towns, focused, with a row a visit; a second thin
+  // the office's forecast can tell, and offers the price and the towns' visits; every card on the paper sets the critic's
+  // stars beside the booking page's own range (I500). Open the Books shows the first visit on those towns, focused, with a row a visit; a second thin
   // week's Office priority lands there too, with the visit before beside it; Show all the circuit widens to last week's towns.
   {
     const { ctx, page, errors } = await fresh(browser);
@@ -8017,13 +8026,12 @@ async function webkitOffice(browser) {
     await runCards(page);
     await page.waitForSelector('#results-screen', { timeout: 60000 });
     const take = await page.textContent('#lead-take').catch(() => '');
-    const key = await page.textContent('#review-stars-key').catch(() => '');
-    const rows = await page.$$eval('.review-bouts li', (els) => els.map((e) => e.textContent));
+    const rows = await page.$$eval('#fp-nights .ink-expected', (els) => els.map((e) => e.textContent.trim()));
     const visits = await page.raw.$('#take-visits-lead');
     if (visits) await visits.click(); else await page.raw.click('#results-books');
     await page.waitForSelector('#books-visits', { timeout: 10000 }).catch(() => {});
     const first = {
-      take: take.trim(), key: key.trim(), row: rows.find((t) => /booker's range/.test(t)) ?? null,
+      take: take.trim(), rows95: rows,
       panel: (await page.textContent('#books-visits').catch(() => '')).slice(0, 300), focus: await page.evaluate(() => document.activeElement?.id),
       rows: (await page.$$('#books-visits .visits-table tr.town-row')).length, said: await page.textContent('#books-visits-said').catch(() => ''),
     };
@@ -8055,11 +8063,10 @@ async function webkitOffice(browser) {
     }
     await ctx.close();
     check(!visits && /^[^·]+ · [\d,]+ of [\d,]+/.test(first.take) && !/One visit|partly foreseen|Compare visits/.test(first.take)
-      && /Stars are the critic's, averaged over the nights a bout ran\. The booker's range is his forecast before the week/.test(first.key)
-      && /booker's range [\d.]+–[\d.]+★: (within|under|over)/.test(first.row ?? '')
+      && first.rows95.length > 2 && first.rows95.every((t) => /^Expected (about )?[\d.]+(–[\d.]+)?★( · (beat it|fell short))?$/.test(t))
       && /^Circuit returns/.test(first.panel) && first.focus === 'books-visits-title' && first.rows >= 2 && /^.+ (drew (below|above) the office's forecast|drew as the office forecast|sold out)/.test(first.said) && /drew the lightest house|sold out/.test(first.said) && !/\d+%.*\d+%.*\d+%/.test(first.said)
       && (second.prio.kind !== 'thin' || second.prio.go === 'See the gate') && /^.+ ((each )?(gained|lost) \d+ percentage points? on the visit before|drew the same house as the visit before|sold out)/.test(second.line ?? '') && !/Against the visit before/.test(second.line ?? '') && second.history >= 1 && second.expanded === 'true' && second.gone && errors.length === 0,
-      `the review reports each thin house and offers comparisons on returning to town; the stars are labelled on one basis (${JSON.stringify({ first, second })})`);
+      `the review reports each thin house and offers comparisons on returning to town; each card sets its rating beside the one expected (${JSON.stringify({ first, second })})`);
   }
   // 96. The house you drew (D167 slice 1): the arena preview draws one shot at three houses with the numbers hidden. The
   // light house leaves the far stand's back rows empty and the sellout fills every seat and stands a row at the rail;
@@ -8284,7 +8291,7 @@ async function webkitOffice(browser) {
     await page.click(`#winner-${pair[0]}`);
     if (await page.$('#change-finish')) await page.click('#change-finish');
     await page.click('#finish-clean');
-    await page.click('#step-minutes .step-opt:has(.booker-call)');
+    await lengthAtLeast(page, 1);
     await callFeud(page);
     await page.click('#lock-bout');
     await page.click('#complete-card');
@@ -8448,10 +8455,8 @@ async function webkitOffice(browser) {
       await page.waitForSelector('#tv-consider');
       await page.click('#tv-consider');
       const flag = await page.evaluate(() => ({ pressed: document.querySelector('#tv-consider')?.getAttribute('aria-pressed'), effect: document.querySelector('#tv-consider-effect')?.textContent ?? '', pair: document.querySelector('#bout-details .bout-head')?.textContent ?? '' }));
-      for (const st of ['winner', 'finish', 'minutes']) {
-        if (await page.$(`#step-${st} .step-opt[aria-pressed="true"]`)) continue;
-        await ((await page.$(`#step-${st} .step-opt:has(.booker-call)`)) ?? (await page.$(`#step-${st} .step-opt`))).click();
-      }
+      await pickDetails(page);
+      await lengthAtLeast(page, 1);
       await page.click('#lock-bout');
       await page.click('#complete-card');
       await page.waitForSelector('#loop-card:not(.builder)');
@@ -9431,7 +9436,7 @@ async function webkitOffice(browser) {
       await page.click(`#${winId}`);
       if (await page.$('#change-finish')) await page.click('#change-finish');
       await page.click('#finish-clean');
-      await page.click('#step-minutes .step-opt:has(.booker-call)');
+      await lengthAtLeast(page, 1);
       await callFeud(page);
       await page.click('#lock-bout');
       await page.click('#complete-card');
@@ -9563,8 +9568,8 @@ async function webkitOffice(browser) {
     check(desk.rows.length >= 1 && desk.rows.every((r) => /sold as .+(Strong|Fair) fit· the booker's pick/.test(r.text))
       && opts.length === 5 && opts.filter((o) => / · (strong|fair|weak) fit$/.test(o.text)).length === 3 && weak !== null
       && chosen !== null && chosen.value === weak && chosen.focus === `feud-premise-${a}-${b}`
-      && bout !== null && /^Sold as (Cut Him Down to Size|Last Word|The Old Guard)\. /.test(bout.line) && bout.win.length === 2 && [...bout.win, ...fin].every((x) => MARK.test(x))
-      && fin.length === 4 && fin.some((x) => /on its route/.test(x)) && [...bout.win, ...fin].some((x) => /^(stalls|doesn't move) /.test(x)) && /on its route/.test(placed.winner) && /on its route/.test(placed.finish)
+      && bout !== null && /^Sold as (Cut Him Down to Size|Last Word|The Old Guard)\. /.test(bout.line) && [0, 2].includes(bout.win.length) && [...bout.win, ...fin].every((x) => MARK.test(x))
+      && fin.length === 4 && fin.some((x) => /on its route/.test(x)) && [...bout.win, ...fin].some((x) => /^(stalls|doesn't move) /.test(x)) && (!bout.win.length || /on its route/.test(placed.winner)) && /on its route/.test(placed.finish)
       && /Weak fit· your pick/.test(mine.text) && /^A weak fit opens weaker/.test(mine.open)
       && rep.some((x) => x.opened && x.verdict === 'route' && x.ids.includes(a) && x.ids.includes(b)) && label.length > 0
       && strip.some((s) => s.id === `fp-premise-${a}-${b}` && /^Sold as .+ · weak fit · \d+ weeks? on its route/.test(s.head) && s.weeks.length >= 3 && /route/.test(s.weeks[0]) && s.weeks.every((w) => /^premise-mark (route|stall|neither)$/.test(w)))
@@ -9731,7 +9736,7 @@ async function webkitOffice(browser) {
     const pair = await page.$eval('[id^="match-"]', (b) => b.id);
     await bookMatch(page, '#' + pair);
     await pickDetails(page);
-    if (!(await page.$('#step-minutes .step-opt[aria-pressed="true"]'))) await page.click('#step-minutes .step-opt:has(.booker-call), #step-minutes .step-opt');
+    await lengthAtLeast(page, 1);
     await callFeud(page);
     await page.click('#lock-bout');
     const week = (await saved(page)).world.week;
@@ -9793,7 +9798,7 @@ async function webkitOffice(browser) {
     const pair = await page.$eval('[id^="match-"]', (b) => b.id);
     await bookMatch(page, '#' + pair);
     await pickDetails(page);
-    if (!(await page.$('#step-minutes .step-opt[aria-pressed="true"]'))) await page.click('#step-minutes .step-opt:has(.booker-call), #step-minutes .step-opt');
+    await lengthAtLeast(page, 1);
     await callFeud(page);
     await page.click('#lock-bout');
     const after = (await page.textContent('#complete-card').catch(() => '')).trim();
@@ -9860,7 +9865,7 @@ async function webkitOffice(browser) {
   }
   // 122. Ring styles that fit (D182 release 3, I253): a fresh Road run's loop card, The Phantom Terror (Power) against
   // "Flash" Earl Radford (Aerial). The booker's forecast names the fit and what the length gives it (none at 6 minutes,
-  // time for it at 18), and the finish step carries it whichever finish; a pair whose styles don't fit shows neither.
+  // time for it at 18), once, beside the length (I500); a pair whose styles don't fit shows nothing.
   {
     const { ctx, page, errors } = await fresh(browser);
     await newRun(page);
@@ -9873,17 +9878,16 @@ async function webkitOffice(browser) {
     const short = await page.textContent('#bout-fit').catch(() => '');
     await page.fill('#bout-minutes', '18');
     const full = await page.textContent('#bout-fit').catch(() => '');
-    const fin = await page.textContent('#fit-finish').catch(() => '');
     if (await page.$('#change-feud')) await page.click('#change-feud');
     await openList(page);
     await bookMatch(page, '#match-C0004-C0011');
     await pickDetails(page);
-    const other = { fit: !!(await page.$('#bout-fit')), fin: !!(await page.$('#fit-finish')) };
+    const other = !!(await page.$('#bout-fit'));
     await ctx.close();
     const words = /Their styles fit: The Phantom Terror's power against "Flash" Earl Radford's speed should make the finish a moment/;
     check(words.test(short) && /6 minutes gives it no room\.$/.test(short.trim()) && words.test(full) && /there's time for it\.$/.test(full.trim())
-      && words.test(fin) && /whichever finish you choose/.test(fin) && !other.fit && !other.fin && errors.length === 0,
-      `a pair whose styles fit: the forecast names it and what the length gives it, the finish step carries it, and a pair that doesn't fit shows neither (${short.trim()} | ${full.trim()} | ${JSON.stringify(other)})`);
+      && !other && errors.length === 0,
+      `a pair whose styles fit: the length's notes name it and what the length gives it, and a pair that doesn't fit shows nothing (${short.trim()} | ${full.trim()} | ${JSON.stringify(other)})`);
   }
 
   // 123. A payoff settles something (D187, I260): a new sandbox run carries the settled rules. Played ahead show by show
@@ -10219,12 +10223,11 @@ async function webkitOffice(browser) {
       await page.click(`#winner-${winner}`);
       if (await page.$('#change-finish')) await page.click('#change-finish');
       await page.click(`#finish-${finish}`);
-      // The booker's length (a selector list would click whichever option comes first on the page).
-      const callOpt = await page.$('#step-minutes .step-opt:has(.booker-call)');
-      const call = callOpt ? await callOpt.getAttribute('id') : null;
-      if (!(await page.$('#step-minutes .step-opt[aria-pressed="true"]'))) await page.click(call ? `#${call}` : '#step-minutes .step-opt');
+      // The booker's length, read before it's taken.
+      const call = await page.$eval('#minutes-booker', (b) => Number(/(\d+) min/.exec(b.textContent)?.[1] ?? 0)).catch(() => null);
+      await lengthAtLeast(page, 1);
       // The stipulation the booker would leave with the owner's finish, and the length he'd book with it (BACKLOG 77).
-      if (first) seen.first = { call, ...(await page.evaluate(() => ({ stip: document.querySelector('#step-stip summary .note')?.textContent ?? '', minutes: document.querySelector('#step-minutes .step-opt[aria-pressed="true"]')?.id ?? '' }))) };
+      if (first) seen.first = { call, minutes: await bookedLength(page), stip: await page.$eval('#step-stip summary .note', (e) => e.textContent).catch(() => '') };
       await callFeud(page);
       await page.click('#lock-bout');
       await page.click('#complete-card');
@@ -10259,7 +10262,7 @@ async function webkitOffice(browser) {
     const routeOk = end.goals === 3 && end.miss === 0 && end.other.length === 2 && end.other.every((t) => /^·Another route: /.test(t)) && /^Won through /.test(end.route) && (approach !== 'town' || /Millbrook/.test(end.route));
     const want = { money: /Tour net after the visitor’s cut · \$4,500 over three sellouts/, star: /A local who faced the visitor headlines/, town: /A Millbrook Saturday of its own/ }[approach];
     const heading = { money: /^You won The tour beat three sellouts by \$[\d,.]+\.$/, star: /^You won .+ headlined for [\d,]+\.$/, town: /^You won Millbrook drew [\d,]+ without .+\.$/ }[approach];
-    const firstMin = Number((seen.first?.minutes ?? '').replace('minutes-', ''));
+    const firstMin = seen.first?.minutes ?? 0;
     check(top === '$4.00' && end.met.length === 1 && want.test(end.met[0]) && heading.test(end.heading) && routeOk && (approach !== 'star' || /manager agreed/.test(seen.reply)) && errors.length === 0
       && (approach !== 'star' || (/the booker's call: None/.test(seen.first?.stip ?? '') && seen.first?.minutes === seen.first?.call && firstMin > 0 && firstMin < 20)),
       `Three Saturdays' ${approach} approach, played through the page on territory 2, meets its own ending and no other (${JSON.stringify({ top, end, seen })})`);
@@ -10296,7 +10299,7 @@ async function webkitOffice(browser) {
     const pair = await page.$$eval('[id^="match-"]', (els) => els.map((e) => e.id).find((x) => /^match-[^-]+-[^-]+$/.test(x)) ?? '');
     await bookMatch(page, `#${pair}`);
     await pickDetails(page);
-    if (!(await page.$('#step-minutes .step-opt[aria-pressed="true"]'))) await page.click('#step-minutes .step-opt:has(.booker-call), #step-minutes .step-opt');
+    await lengthAtLeast(page, 1);
     const step = !!(await page.$('#step-moves'));
     await callFeud(page);
     await page.click('#lock-bout');
@@ -11914,7 +11917,7 @@ async function webkitOffice(browser) {
     await page.click('#confirm-owner');
     await buildLoop(page);
     await bookMatch(page, '#matchups button[id^="match-"]');
-    await page.click('#step-winner .step-opt');
+    await page.click('#step-winner [id^="winner-"]');
     await callFeud(page);
     const stips = await page.$$eval('#step-stip .step-opt', (os) => os.map((o) => `${o.id}${o.disabled ? '-' : '+'}${/big shows only/.test(o.textContent) ? ' big shows only' : ''}`));
     const folded = await page.$eval('#step-stip', (d) => !d.open);
@@ -11957,8 +11960,8 @@ async function webkitOffice(browser) {
     if (await page.$('#change-finish')) await page.click('#change-finish');
     await page.click('#finish-clean');
     await page.click('#falls-2-0');
-    // Under falls no length under 20 is offered or called ideal (the 0.64.0 review).
-    const lens = await page.$$eval('#step-minutes .step-opt', (os) => os.map((o) => [Number(o.id.replace('minutes-', '')), /ideal/.test(o.textContent)]));
+    // Under falls no length under 20 is offered or called best (the 0.64.0 review).
+    const lens = await page.evaluate(() => [Number(document.querySelector('#minutes-line').min), Number(/\d+/.exec(document.querySelector('#length-best').textContent)[0])]);
     const minutes = await lengthAtLeast(page, 20);
     const summary = ((await page.textContent('#bout-summary').catch(() => '')) ?? '').replace(/\s+/g, ' ');
     await page.click('#lock-bout');
@@ -11974,7 +11977,7 @@ async function webkitOffice(browser) {
     const clip = await page.evaluate(() => document.querySelector('#sf-clip')?.textContent?.replace(/\s+/g, ' ') ?? '');
     await ctx.close();
     check(pair && stips === 'stip-none+,stip-falls+,stip-nodq+,stip-cage+,stip-llt+' && cage.off && /no disqualification in a cage/.test(cage.why) && minutes >= 20
-      && lens.length > 0 && lens.every(([m]) => m >= 20) && lens.some(([m, i]) => i && m >= 20)
+      && lens.every((m) => m >= 20)
       && /straight falls/.test(summary) && /straight falls/.test(receipt) && /straight falls/.test(results) && /straight falls/.test(clip) && errors.length === 0,
       `a falls main event on a big show: four stipulations on a blowoff, the cage closes the DQ, lengths from 20 up, and a 2–0 reads "straight falls" from the builder to the receipt, the results and the Courier (${JSON.stringify({ pair, stips, cage, lens, minutes, summary: summary.slice(0, 120), booked: booked && { stip: booked.stip, falls: booked.falls, finish: booked.finish }, receipt: receipt.slice(0, 300), results: results.match(/.{0,80}falls.{0,40}/)?.[0] ?? results.slice(0, 160), clip: clip.slice(0, 200), errors })})`);
   }
@@ -12045,7 +12048,7 @@ async function webkitOffice(browser) {
     if (await page.$('#card-tab-loop')) await page.click('#card-tab-loop');
     await buildLoop(page);
     await bookMatch(page, '#matchups button[id^="match-"]');
-    await page.click('#step-winner .step-opt');
+    await page.click('#step-winner [id^="winner-"]');
     if (await page.$('#change-finish')) await page.click('#change-finish');
     const got = await page.evaluate(() => ({ stip: !!document.querySelector('#step-stip'), draw: !!document.querySelector('#finish-draw'), finishes: [...document.querySelectorAll('#step-finish .step-opt')].map((b) => b.id).join() }));
     await ctx.close();
@@ -12278,19 +12281,19 @@ async function webkitOffice(browser) {
     }));
     // The playtest's Critical (BACKLOG 95): pick the other winner and a clean finish, and the crowd note follows the pick on
     // screen, not Stan's call. His reason is one line under his name, at the head of his ideas (I479).
-    const opts = await page.$$eval('#step-winner .step-opt', (els) => els.map((e) => ({ id: e.id, text: e.querySelector('.so-top b')?.textContent.trim() ?? '', on: e.getAttribute('aria-pressed') === 'true' })));
-    const stanWins = await page.textContent('#step-winner .step-opt:has(.booker-call) .so-top b');
+    const opts = await page.$$eval('#step-winner [id^="winner-"]', (els) => els.map((e) => ({ id: e.id, text: e.querySelector('.so-top b')?.textContent.trim() ?? '', on: e.getAttribute('aria-pressed') === 'true' })));
+    const stanWins = await page.textContent('#step-winner [id^="winner-"]:has(.booker-call) .so-top b');
     const stans = opts.find((o) => o.text === stanWins), other = opts.find((o) => o.text !== stanWins);
     if (other) await page.click(`#${other.id}`);
     if (await page.$('#finish-clean')) await page.click('#finish-clean');
     const mine = await page.evaluate(() => ({ why: document.querySelector('#booker-reason')?.textContent ?? '', say: document.querySelector('#booker-crowds')?.textContent ?? '',
-      est: document.querySelector('#call-estimate')?.textContent ?? '' }));
+      power: document.querySelector('#bout-forecast .rs-power dd')?.textContent ?? '' }));
     await ctx.close();
     const sameSide = got.warns.filter((w) => /^Two faces in the main event/.test(w));
     check(sameSide.length === 1 && / books it anyway: it's a running feud, and he keeps feuds on the card\.$/.test(sameSide[0])
       // I453. The town gets a warning. His reason runs once in the adjacent call.
       && /Millbrook/.test(got.say) && !/had enough|keeping it anyway/.test(got.say) && got.why.includes(stanWins)
-      && !!other && !!stans && mine.est.includes(`Drawing Power to ${other.text}`) && !/keeping it anyway|holler|booing|doing it anyway|worth it|sore for a week|regardless|hear about it|answer for it|live with it/.test(mine.say) && /^Stan · /.test(mine.why)
+      && !!other && !!stans && new RegExp(`^${other.text.split(' ').at(-1)} \\+`).test(mine.power) && !/keeping it anyway|holler|booing|doing it anyway|worth it|sore for a week|regardless|hear about it|answer for it|live with it/.test(mine.say) && /^Stan · /.test(mine.why)
       && errors.length === 0,
       `Stan's warning and crowd note give his reason for keeping his own call; with the other winner and a clean finish picked, the note follows the pick and his reason stays under his name (${JSON.stringify({ ...got, opts, mine, errors })})`);
   }
@@ -12448,35 +12451,31 @@ async function webkitOffice(browser) {
       await bookMatch(page, '#matchups button[id^="match-"]');
       await page.waitForSelector('#step-minutes', { timeout: 60000 });
       const t = await page.evaluate(() => ({
-        plot: !!document.querySelector('#step-minutes .min-plot'),
-        cols: [...document.querySelectorAll('#step-minutes .min-plot g[data-min]')].map((g) => g.getAttribute('data-min')),
-        buttons: [...document.querySelectorAll('#step-minutes .step-opt')].map((b) => b.id.replace('minutes-', '')),
-        dots: document.querySelectorAll('#step-minutes .min-plot [data-dot]').length,
+        bands: [...document.querySelectorAll('#length-chart .len-band')].map((b) => [Number(b.dataset.from), Number(b.dataset.to), b.dataset.shown]),
+        marks: ['#length-best', '#length-tire'].map((q) => document.querySelector(q)?.textContent ?? ''),
         bars: [...document.querySelectorAll('#step-finish .ft-row')].map((r) => [r.id.replace('finish-', ''), Number(r.querySelector('.sp-bar')?.getAttribute('data-w') ?? NaN)]),
         anyBar: document.querySelectorAll('.sp-bar').length,
         // A typed length stays typeable inside a no-select control row (the final review: iOS and user-select).
-        typeIn: (() => { const i = document.querySelector('#step-minutes input'); return i ? window.getComputedStyle(i).userSelect : 'missing'; })(),
+        typeIn: (() => { const i = document.querySelector('#bout-minutes'); return i ? window.getComputedStyle(i).userSelect : 'missing'; })(),
       }));
-      if (t.cols.length) {
-        const pick = t.cols[t.cols.length - 1];
-        await page.click(`#step-minutes .min-plot g[data-min="${pick}"] .mp-hit`, { force: true });
-        await page.waitForSelector(`#minutes-${pick}[aria-pressed="true"]`, { timeout: 10000 }).catch(() => {});
-        t.pressed = await page.$eval(`#minutes-${pick}`, (b) => b.getAttribute('aria-pressed')).catch(() => null);
-        t.picked = pick;
-      }
+      await page.focus('#minutes-line');
+      await page.keyboard.press('End');
+      const last = t.bands.at(-1);
+      t.ended = await page.waitForFunction(([from, to]) => { const m = Number(document.querySelector('#bout-minutes').value); return from <= m && m <= to && document.querySelector('.len-band:last-of-type.on, .len-band.on')?.dataset.from === String(from); }, last, { timeout: 5000 }).then(() => true, () => false);
       t.errors = errors;
       seen[lvl] = t;
       await ctx.close();
     }
     const n = seen.standard, e = seen.easy, hd = seen.hard;
     const clean = (t) => t.bars.find(([f]) => f === 'clean')?.[1];
-    check(n.plot && n.cols.length > 0 && n.cols.join() === n.buttons.join() && n.dots === 0 && n.pressed === 'true'
-      && e.plot && e.dots === e.cols.length && e.dots > 0 && e.pressed === 'true'
-      && !hd.plot && hd.anyBar === 0
+    // One line of lengths (I500): its stretches meet end to end, and no two beside each other promise the same.
+    const whole = (t) => t.bands.length > 2 && t.bands.every(([from, to, shown], k) => from <= to && (k === 0 || (from === t.bands[k - 1][1] + 1 && (t === hd || shown !== t.bands[k - 1][2]))));
+    check([n, e, hd].every((t) => whole(t) && t.ended && /^Best at \d+$/.test(t.marks[0])) && n.bands.every(([, , s]) => /★$/.test(s)) && e.bands.every(([, , s]) => /★$/.test(s))
+      && hd.bands.every(([, , s]) => s === '') && hd.anyBar === 0
       && n.bars.length >= 3 && clean(n) === 1 && n.bars.every(([, w]) => w <= 1)
-      && n.typeIn === 'text'
+      && n.typeIn !== 'none'
       && [n, e, hd].every((t) => t.errors.length === 0),
-      `the minutes plot and the Drawing Power bar by level (${JSON.stringify(seen)})`);
+      `the length line and the Drawing Power bar by level (${JSON.stringify(seen)})`);
   }
   // 167. Marks and Lock's focus (the UI polish pass, spec §7): locking a bout moves focus into the bout the builder opens
   // next, and the running order marks the locked row "Locked" (who wins is its detail). In week 42 the renewal due in week 45 (inside four weeks)
@@ -12623,7 +12622,7 @@ async function webkitOffice(browser) {
       await page.waitForSelector('#call-lock', { timeout: 60000 });
       for (const step of ['winner', 'finish']) {
         const chosen = '#step-' + step + ' .step-opt[aria-pressed="true"]';
-        if (!(await page.$(chosen))) await page.locator('#step-' + step + ' .step-opt:has(.booker-call)').press('Enter');
+        if (!(await page.$(chosen))) await page.locator('#step-' + step + ' .step-opt:not(.idea):has(.booker-call)').press('Enter');
         await page.waitForSelector(chosen);
       }
       await lineup(page);
@@ -12856,7 +12855,7 @@ async function webkitOffice(browser) {
     let ran = null;
     if (await onCards()) {
       // A deliberate tap on Lock takes the call; a moment later, one on Run.
-      if (await page.$('#call-lock')) { for (const st of ['winner', 'finish']) if (!(await page.$(`#step-${st} .step-opt[aria-pressed="true"]`))) await page.click(`#step-${st} .step-opt:has(.booker-call)`); await page.tap('#call-lock'); await page.waitForSelector('#approve-run:not([hidden])'); await page.waitForTimeout(700); }
+      if (await page.$('#call-lock')) { for (const st of ['winner', 'finish']) if (!(await page.$(`#step-${st} .step-opt[aria-pressed="true"]`))) await page.click(`#step-${st} .step-opt:not(.idea):has(.booker-call)`); await page.tap('#call-lock'); await page.waitForSelector('#approve-run:not([hidden])'); await page.waitForTimeout(700); }
       const r = await at(runSel);
       await page.touchscreen.tap(r.x, r.y);
       await page.waitForTimeout(220);
@@ -12881,7 +12880,7 @@ async function webkitOffice(browser) {
     // The guided main event is the call (BACKLOG 78): the format line carries his stipulation and length, marked his.
     await page.waitForSelector('#call #step-winner');
     const format = ((await page.textContent('#call-format')) ?? '').replace(/\s+/g, ' ').trim();
-    await page.click('#step-winner .step-opt:has(.booker-call)');
+    await page.click('#step-winner [id^="winner-"]:has(.booker-call)');
     await page.click('#finish-dq');
     await page.click('#call-lock');
     await page.waitForSelector('#approve-run:not([hidden])');
@@ -12916,7 +12915,7 @@ async function webkitOffice(browser) {
     if (await page.$('#intro-close')) await page.click('#intro-close');
     await page.click('#confirm-owner');
     await page.waitForSelector('#step-winner', { timeout: 60000 }); // the guide's step 2 is the call (BACKLOG 78)
-    await page.click('#step-winner .step-opt:not(:has(.booker-call))');
+    await page.click('#step-winner [id^="winner-"]:not(:has(.booker-call))');
     await page.click('#finish-clean');
     const where = () => page.evaluate(() => {
       const f = document.getElementById('finish-clean')?.getBoundingClientRect();
@@ -13111,8 +13110,8 @@ async function webkitOffice(browser) {
       await toWeek(page);
       await page.waitForSelector('#call', { timeout: 60000 });
     };
-    const marks = (page) => page.$$eval('#step-winner .step-opt, #step-finish .step-opt', (es) => es.filter((e) => e.querySelector('.booker-call')).map((e) => ({ id: e.id, text: e.querySelector('.booker-call').textContent.trim() })));
-    const pressed = (page) => page.$$eval('#step-winner .step-opt[aria-pressed="true"], #step-finish .step-opt[aria-pressed="true"]', (es) => es.map((e) => e.id).sort().join(','));
+    const marks = (page) => page.$$eval('#step-winner [id^="winner-"], #step-finish .step-opt', (es) => es.filter((e) => e.querySelector('.booker-call')).map((e) => ({ id: e.id, text: e.querySelector('.booker-call').textContent.trim() })));
+    const pressed = (page) => page.$$eval('#step-winner [id^="winner-"][aria-pressed="true"], #step-finish .step-opt[aria-pressed="true"]', (es) => es.map((e) => e.id).sort().join(','));
     const a = await fresh(browser);
     await toWeek2(a.page);
     const opened = { call: await a.page.isVisible('#call'), pressed: await pressed(a.page) };
@@ -13120,7 +13119,7 @@ async function webkitOffice(browser) {
     const stanW = m.filter((x) => x.id.startsWith('winner-')), stanF = m.filter((x) => x.id.startsWith('finish-'));
     const lock0 = await a.page.$eval('#call-lock', (e) => ({ disabled: e.disabled, text: e.textContent.trim() }));
     const noRun = !(await a.page.$('#run-booker'));
-    const other = await a.page.$$eval('#step-winner .step-opt', (es, w) => es.map((e) => e.id).find((id) => id !== w), stanW[0]?.id);
+    const other = await a.page.$$eval('#step-winner [id^="winner-"]', (es, w) => es.map((e) => e.id).find((id) => id !== w), stanW[0]?.id);
     await a.page.click(`#${other}`);
     await a.page.click(`#${stanF[0].id}`);
     const want = [other, stanF[0].id].sort().join(',');
@@ -13192,7 +13191,7 @@ async function webkitOffice(browser) {
     await page.waitForSelector('#call', { timeout: 60000 });
     const head = (await page.textContent('#call header')).replace(/\s+/g, ' ');
     const lockText = (await page.textContent('#call-lock')).trim();
-    await page.click('#step-winner .step-opt:has(.booker-call)');
+    await page.click('#step-winner [id^="winner-"]:has(.booker-call)');
     const before = (await saved(page)).draft.value;
     if (!(await page.$('#step-finish .step-opt[aria-pressed="true"]'))) await page.click('#step-finish .step-opt:has(.booker-call)');
     await page.click('#call-lock');
@@ -13219,7 +13218,7 @@ async function webkitOffice(browser) {
         await page.click('#call-keep');
         await page.waitForSelector('#call-end');
         const drawOpen = await page.$eval('#finish-draw', (b) => !b.disabled).catch(() => null);
-        for (const st of ['winner', 'finish']) if (!(await page.$(`#step-${st} .step-opt[aria-pressed="true"]`))) await page.click(`#step-${st} .step-opt:has(.booker-call)`);
+        for (const st of ['winner', 'finish']) if (!(await page.$(`#step-${st} .step-opt[aria-pressed="true"]`))) await page.click(`#step-${st} .step-opt:not(.idea):has(.booker-call)`);
         await page.click('#call-lock');
         await page.waitForSelector('#approve-run:not([hidden])');
         const v = (await saved(page)).draft.value, card = v.big ?? v.loop;
@@ -13241,7 +13240,7 @@ async function webkitOffice(browser) {
     await q.page.click('#confirm-owner');
     await q.page.waitForSelector('#call', { timeout: 60000 });
     const pair = await q.page.$$eval('#call header button.name', (bs) => bs.map((b) => b.dataset.wrestler));
-    const stan = await q.page.$eval('#step-winner .step-opt:has(.booker-call)', (b) => b.id.replace(/^winner-/, ''));
+    const stan = await q.page.$eval('#step-winner [id^="winner-"]:has(.booker-call)', (b) => b.id.replace(/^winner-/, ''));
     const mine = pair.find((x) => x !== stan);
     await q.page.evaluate(([who, winner]) => {
       const s = JSON.parse(localStorage.getItem('payoff-road-to-december')), wk = s.world.week + 1;
@@ -13307,8 +13306,8 @@ async function webkitOffice(browser) {
       && desk.turn?.shown && desk.last?.shown && desk.folds === 0 && errors.length === 0,
       `on a phone the week turn and last week fold to one line each and open in place; on a desk both show whole (${JSON.stringify(r)})`);
   }
-  // 180. Call the main event (BACKLOG 78): the Courier leads with the call: what was called, what happened, the house
-  // and the heat; the week in review under it opens on next week's decision. A delegated week keeps today's paper.
+  // 180. Call the main event (BACKLOG 78): the Courier leads with the call: what was called, what happened and the house;
+  // its card gives the heat, once (I500); the week in review under it opens on next week's decision. A delegated week keeps today's paper.
   {
     const toResults = async (page) => {
       for (let k = 0; k < 14; k++) {
@@ -13331,7 +13330,7 @@ async function webkitOffice(browser) {
     const courier = ((await a.page.textContent('#courier-call').catch(() => '')) ?? '').replace(/\s+/g, ' ').trim();
     const review = ((await a.page.textContent('#review-call').catch(() => '')) ?? '').replace(/\s+/g, ' ').trim();
     const main = await a.page.locator('#fp-nights .fp-bout').first().innerText();
-    const once = courier.includes("Their feud's heat went from") && !main.includes('Heat this week');
+    const once = main.includes('Heat this week') && !courier.includes("Their feud's heat went from");
     // Reloaded, the paper still leads with the call: the lead is kept with the week's report.
     await a.page.reload();
     await continueRun(a.page);
@@ -13419,7 +13418,7 @@ async function webkitOffice(browser) {
     if (await q.page.$('#intro-close')) await q.page.click('#intro-close');
     await q.page.click('#confirm-owner');
     await q.page.waitForSelector('#call', { timeout: 60000 });
-    await q.page.click('#step-winner .step-opt:not(:has(.booker-call))');
+    await q.page.click('#step-winner [id^="winner-"]:not(:has(.booker-call))');
     if (!(await q.page.$('#step-finish .step-opt[aria-pressed="true"]'))) await q.page.click('#step-finish .step-opt:has(.booker-call)');
     await q.page.click('#call-lock');
     await q.page.waitForSelector('#approve-run:not([hidden])');
@@ -13527,7 +13526,7 @@ async function webkitOffice(browser) {
       await page.waitForSelector('#step-finish .ft-row', { timeout: 60000 });
       const read = () => page.evaluate(() => {
         const last = (el) => (el?.querySelector('b')?.textContent ?? '').replace(/["“”]/g, '').trim().split(/\s+/).at(-1) ?? '';
-        const opts = [...document.querySelectorAll('#step-winner .step-opt')];
+        const opts = [...document.querySelectorAll('#step-winner [id^="winner-"]')];
         const booker = opts.find((o) => o.querySelector('.booker-call')), other = opts.find((o) => o !== booker);
         return {
           W: last(booker), L: last(other), otherId: other?.id ?? '', bookerId: booker?.id ?? '',
@@ -14285,7 +14284,7 @@ async function webkitOffice(browser) {
     if (await R.$('#book-next')) await R.click('#book-next');
     const pair = await page.$eval('#view-card [id^="match-"]:not([disabled])', (b) => b.id).catch(() => null);
     if (pair) await bookMatch(page, '#' + pair);
-    await R.click('#step-winner .step-opt').catch(() => {});
+    await R.click('#step-winner [id^="winner-"]').catch(() => {});
     await page.waitForTimeout(200);
     const build0 = JSON.stringify((await saved(page)).build ?? null);
     const lands = [];
@@ -14349,9 +14348,10 @@ async function webkitOffice(browser) {
     const finishOf = (s) => { const c = s.called; const m = c ? s.draft?.value?.[c.which]?.matches?.find((x) => x.id === c.id) : null; return m ? { finish: m.finish ?? null, winner: m.plannedWinner ?? null } : null; };
     await part('call', async (page) => {
       await R0(page);
-      await page.raw.click('dialog.panel[open] #step-winner .step-opt');
+      await page.raw.click('dialog.panel[open] #step-winner [id^="winner-"]');
       await page.raw.click('dialog.panel[open] #finish-dirty');
-      for (const st of ['stip', 'minutes']) if (await page.raw.$(`dialog.panel[open] #step-${st} .step-opt:has(.booker-call)`) && !(await page.raw.$(`dialog.panel[open] #step-${st} .step-opt[aria-pressed="true"]`))) await page.raw.click(`dialog.panel[open] #step-${st} .step-opt:has(.booker-call)`);
+      if (await page.raw.$('dialog.panel[open] #step-stip .step-opt:has(.booker-call)') && !(await page.raw.$('dialog.panel[open] #step-stip .step-opt[aria-pressed="true"]'))) await page.raw.click('dialog.panel[open] #step-stip .step-opt:has(.booker-call)');
+      if (await page.raw.$('dialog.panel[open] #minutes-booker:not([hidden])')) await page.raw.click('dialog.panel[open] #minutes-booker');
       await page.raw.click('dialog.panel[open] #call-lock');
       await page.waitForTimeout(400);
       const s0 = await saved(page), locked = { wb: await weekButton(page), panel: !!(await page.raw.$('dialog.panel[open]')), focus: await page.evaluate(() => document.activeElement?.id ?? null) };
@@ -14438,11 +14438,11 @@ async function webkitOffice(browser) {
       await page.raw.waitForSelector('dialog.panel[open][data-kind="call"] #call-lock', { timeout: 10000 });
       await page.waitForTimeout(250);
       if (finish === 'draw' && (await page.raw.$('dialog.panel[open] #call-keep'))) await page.raw.click('dialog.panel[open] #call-keep');
-      if (!(await page.raw.$('dialog.panel[open] #step-winner .step-opt[aria-pressed="true"]'))) await page.raw.click('dialog.panel[open] #step-winner .step-opt:has(.booker-call)');
+      if (!(await page.raw.$('dialog.panel[open] #step-winner [id^="winner-"][aria-pressed="true"]'))) await page.raw.click('dialog.panel[open] #step-winner [id^="winner-"]:has(.booker-call)');
       if (finish === 'draw') await page.raw.click('dialog.panel[open] #finish-draw');
       else if (!(await page.raw.$('dialog.panel[open] #step-finish .step-opt[aria-pressed="true"]'))) await page.raw.click('dialog.panel[open] #step-finish .step-opt:has(.booker-call)');
       const pair = await page.evaluate(() => [...document.querySelectorAll('dialog.panel[open] .face-off .fo-side .name')].map((b) => b.textContent.trim()));
-      const winner = await page.evaluate(() => document.querySelector('dialog.panel[open] #step-winner .step-opt[aria-pressed="true"]')?.id.replace(/^winner-/, '') ?? null);
+      const winner = await page.evaluate(() => document.querySelector('dialog.panel[open] #step-winner [id^="winner-"][aria-pressed="true"]')?.id.replace(/^winner-/, '') ?? null);
       await page.raw.click('dialog.panel[open] #call-lock');
       await page.waitForTimeout(400);
       return { pair, winner };
@@ -14509,7 +14509,7 @@ async function webkitOffice(browser) {
       if (await page.raw.$('#book-next')) await page.raw.click('#book-next');
       const pairBtn = await page.$eval('#view-card [id^="match-"]:not([disabled])', (b) => b.id).catch(() => null);
       if (pairBtn) await bookMatch(page, '#' + pairBtn);
-      await page.raw.click('#step-winner .step-opt').catch(() => {});
+      await page.raw.click('#step-winner [id^="winner-"]').catch(() => {});
       await page.waitForTimeout(200);
       const left = await page.evaluate(() => ({ slot: document.querySelector('#view-card .slot-row[aria-current="step"]')?.id ?? null }));
       const build0 = JSON.stringify((await saved(page)).build ?? null);
@@ -14877,7 +14877,7 @@ async function webkitOffice(browser) {
     await page.raw.click('[data-week-button]');
     await page.raw.waitForSelector('dialog.panel[open] #step-winner', { timeout: 10000 });
     s.push(await at());
-    await page.raw.click('#step-winner .step-opt:has(.booker-call)');
+    await page.raw.click('#step-winner [id^="winner-"]:has(.booker-call)');
     await page.raw.click('#step-finish .step-opt:has(.booker-call)');
     await page.raw.click('#call-lock');
     await page.raw.waitForSelector('#approve-run', { timeout: 60000 });
@@ -14948,14 +14948,14 @@ async function webkitOffice(browser) {
       if (await page.$('#intro-close')) await page.click('#intro-close');
       await page.click('#confirm-owner');
       await page.waitForSelector('#call-lock', { timeout: 60000 });
-      await page.click('#step-winner .step-opt:not(:has(.booker-call))');
-      const winner = await page.$eval('#step-winner .step-opt[aria-pressed="true"]', (e) => e.id);
+      await page.click('#step-winner [id^="winner-"]:not(:has(.booker-call))');
+      const winner = await page.$eval('#step-winner [id^="winner-"][aria-pressed="true"]', (e) => e.id);
       await reopen(page);
       const at = await landed(page);
       await page.raw.click('[data-week-button]');
       await page.raw.waitForSelector('#step-winner', { timeout: 60000 });
       await page.waitForTimeout(300);
-      const back = await page.evaluate(() => ({ winner: document.querySelector('#step-winner .step-opt[aria-pressed="true"]')?.id ?? null, focus: document.activeElement?.closest('fieldset[id]')?.id ?? document.activeElement?.id ?? null }));
+      const back = await page.evaluate(() => ({ winner: document.querySelector('#step-winner [id^="winner-"][aria-pressed="true"]')?.id ?? null, focus: document.activeElement?.closest('fieldset[id]')?.id ?? document.activeElement?.id ?? null }));
       return { ...at, winner, back };
     });
     const { renewal: r, results: rs, build: b } = out;
@@ -15163,8 +15163,9 @@ async function webkitOffice(browser) {
       await page.raw.waitForSelector('dialog.panel[open]', { state: 'detached', timeout: 10000 }).catch(() => {});
       await page.raw.click('#tab-card');
       await page.raw.waitForSelector('#view-card #call-lock', { timeout: 10000 });
-      await page.raw.click('#view-card #step-winner .step-opt');
-      for (const st of ['finish', 'stip', 'minutes']) if (await page.raw.$(`#view-card #step-${st} .step-opt:has(.booker-call)`) && !(await page.raw.$(`#view-card #step-${st} .step-opt[aria-pressed="true"]`))) await page.raw.click(`#view-card #step-${st} .step-opt:has(.booker-call)`);
+      await page.raw.click('#view-card #step-winner [id^="winner-"]');
+      for (const st of ['finish', 'stip']) if (await page.raw.$(`#view-card #step-${st} .step-opt:not(.idea):has(.booker-call)`) && !(await page.raw.$(`#view-card #step-${st} .step-opt[aria-pressed="true"]`))) await page.raw.click(`#view-card #step-${st} .step-opt:not(.idea):has(.booker-call)`);
+      if (await page.raw.$('#view-card #minutes-booker:not([hidden])')) await page.raw.click('#view-card #minutes-booker');
       await page.raw.click('#view-card #call-lock');
       await page.waitForTimeout(400);
       const locked = { called: !!(await saved(page)).called, ...(await home(page)) };
@@ -15883,10 +15884,9 @@ async function webkitOffice(browser) {
       && menu?.clear && !/Can.t start yet/.test(menu.after) && errors.length === 0,
       `a storyline that can't start fits 360 px, says why on line 2, and its End button is in the row's ⋯ menu (${JSON.stringify({ laid, row, menu, errors })})`);
   }
-  // 241. Lock & next above the booker’s ideas (I479): between the faces, a second Lock & next
-  // that follows the bar's: the same label, off while the bar's is off (a bad length turns both off as it's typed), and
-  // on once an idea is chosen (his idea books at least the stipulation's minutes, so taking it is enough: 2 out of 3 falls
-  // needs 20); pressing it locks the bout and moves to the next, as the bar's does.
+  // 241. One Lock & next, always in reach (I500; it was a second button between the faces before that): on a phone it stands
+  // with the expected result at the foot of the window. Off as soon as a bad length is typed, on once an idea is chosen (his
+  // idea books at least the stipulation's minutes: 2 out of 3 falls needs 20); it locks the bout and moves to the next.
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.setViewportSize({ width: 390, height: 844 });
@@ -15899,24 +15899,23 @@ async function webkitOffice(browser) {
     await page.waitForSelector('#suggest-bout');
     await page.click('#suggest-bout');
     await page.waitForSelector('#booker-ideas');
-    const pair = () => page.evaluate(() => {
-      const a = document.getElementById('ideas-lock'), b = document.getElementById('lock-bout');
-      return { betweenFaces: !!a?.closest('#step-winner .pick-vs'), a: a ? { off: a.disabled, text: a.textContent.replace(/\s+/g, ' ').trim() } : null, b: b ? { off: b.disabled, text: b.textContent.replace(/\s+/g, ' ').trim() } : null,
-        ids: document.querySelectorAll('#lock-bout').length, why: document.getElementById('lock-why')?.textContent ?? '' };
+    const lock = () => page.evaluate(() => {
+      const b = document.getElementById('lock-bout'), r = b.getBoundingClientRect(), s = document.getElementById('bout-forecast').getBoundingClientRect();
+      return { off: b.disabled, text: b.textContent.replace(/\s+/g, ' ').trim(), seen: r.top >= 0 && r.bottom <= window.innerHeight && s.top >= 0 && s.bottom <= window.innerHeight,
+        ids: document.querySelectorAll('#lock-bout').length };
     });
     await page.fill('#bout-minutes', '61');
-    const bad = await pair();
+    const bad = await lock();
     await page.click('#idea-0');
     await page.waitForSelector('#idea-0[aria-pressed="true"]');
-    const good = await pair();
+    const good = await lock();
     const title = await page.textContent('#bout-title').catch(() => '');
-    await page.click('#ideas-lock').catch(() => {});
+    await page.click('#lock-bout');
     await page.waitForFunction((t) => (document.getElementById('bout-title')?.textContent ?? '') !== t, title, { timeout: 5000 }).catch(() => {});
-    const after = await page.evaluate(() => ({ title: document.getElementById('bout-title')?.textContent ?? '', focus: document.activeElement?.id ?? '', note: document.querySelector('.commit-note, #commit-note')?.textContent ?? '' }));
-    check(bad.betweenFaces && bad.a?.off === true && bad.b?.off === true && bad.ids === 1
-      && good.a?.off === false && good.b?.off === false && good.a.text === good.b.text.replace(/\s*(Ctrl\+↵|⌘↵)$/, '') && /^Lock & (next|finish card)/.test(good.a.text)
+    const after = await page.evaluate(() => ({ title: document.getElementById('bout-title')?.textContent ?? '', focus: document.activeElement?.id ?? '' }));
+    check(bad.off && bad.seen && bad.ids === 1 && !good.off && good.seen && /^Lock & (next|finish card)/.test(good.text)
       && after.title !== title && after.focus === 'bout-title' && errors.length === 0,
-      `the space between the faces has its own Lock & next, off and on with the bar's, and it locks the bout and moves on (${JSON.stringify({ bad, good, title, after })})`);
+      `Lock & next and the expected result stay in view on a phone, and it locks the bout and moves on (${JSON.stringify({ bad, good, title, after })})`);
     await ctx.close();
   }
 
@@ -16573,7 +16572,7 @@ async function webkitOffice(browser) {
       if (await page.$('#intro-close')) await page.click('#intro-close');
       await page.click('#confirm-owner');
       await page.waitForSelector('#call-lock', { timeout: 60000 });
-      await page.click('#step-winner .step-opt');
+      await page.click('#step-winner [id^="winner-"]');
       await page.click('#finish-dirty');
       await page.waitForTimeout(200);
       const was = await callPair(page), wasPick = (await saved(page)).build?.loop?.slots?.[0] ?? null, pinned = await pinOther(page, was);
@@ -20336,7 +20335,7 @@ async function webkitOffice(browser) {
     await page.click(`#winner-${pair[0]}`);
     if (await page.$('#change-finish')) await page.click('#change-finish');
     await page.click('#finish-clean');
-    await page.click('#step-minutes .step-opt:has(.booker-call)');
+    await lengthAtLeast(page, 1);
     await callFeud(page);
     await page.click('#lock-bout');
     await page.click('#complete-card');
@@ -21130,7 +21129,7 @@ async function webkitOffice(browser) {
     if (await page.$('#confirm-owner')) await page.click('#confirm-owner');
     await page.waitForSelector('#call', { timeout: 60000 });
     const untouched = await saved(page);
-    await page.click('#step-winner .step-opt:has(.booker-call)');
+    await page.click('#step-winner [id^="winner-"]:has(.booker-call)');
     await page.click('#finish-dq');
     await page.click('#call-lock');
     await page.waitForSelector('#approve-run:not([hidden])');
@@ -21599,7 +21598,7 @@ async function webkitOffice(browser) {
         await page.waitForSelector('#big-card.builder #step-finish');
         await callFeud(page);
         await page.click('#finish-draw');
-        const draw = await page.evaluate(() => ({ text: document.querySelector('#step-finish')?.textContent ?? '', winner: !!document.querySelector('#step-winner .step-opt[aria-pressed="true"], .winner-photo.down, .pick-side .wins'), fit: document.documentElement.scrollWidth <= window.innerWidth }));
+        const draw = await page.evaluate(() => ({ text: document.querySelector('#step-finish')?.textContent ?? '', winner: !!document.querySelector('#step-winner [id^="winner-"][aria-pressed="true"], .winner-photo.down, .pick-side .wins'), fit: document.documentElement.scrollWidth <= window.innerWidth }));
         if (!draw.text.includes(hint) || draw.winner || !draw.fit) bad.push(['builder', draw]);
         await page.click('#lock-bout');
         await page.click('#complete-card');
@@ -22877,7 +22876,14 @@ async function webkitOffice(browser) {
         });
         await page.fill('#bout-minutes', '61');
         if (!await typing()) issues.push([width, 'blocked typing']);
-        await visible([width, colorScheme, 'blocked'], /whole minutes/);
+        // What's wrong with the number is said under it, clear of the bar; the advice stays above (I500).
+        const told = await page.waitForFunction(() => {
+          const e = document.querySelector('#bout-minutes-error'), r = e.getBoundingClientRect();
+          return !e.hidden && /whole minutes/i.test(e.textContent) && r.height > 0 && r.bottom <= document.querySelector('#action-bar').getBoundingClientRect().top + 1 &&
+            e.contains(document.elementFromPoint(r.left + 4, r.top + r.height / 2));
+        }, null, { timeout: 1500 }).catch(() => null);
+        if (!told) issues.push([width, colorScheme, 'the bad length is not said in view']);
+        await visible([width, colorScheme, 'blocked'], same);
         if (!await page.isDisabled('#lock-bout')) issues.push('invalid length');
         await page.fill('#bout-minutes', '13');
         await visible([width, colorScheme, 'length'], same);
@@ -22914,7 +22920,7 @@ async function webkitOffice(browser) {
     const issues = [];
     const lead = await page.locator('#courier-call').allTextContents();
     const inLead = lead.filter(t => t.includes("Their feud's heat went from")).length;
-    if (!reads.length || new Set(reads).size !== reads.length || actual.filter(t => t.includes('Heat this week')).length + inLead !== reads.length) issues.push(['weekly', reads.length, actual.length, inLead]);
+    if (!reads.length || new Set(reads).size !== reads.length || actual.filter(t => t.includes('Heat this week')).length !== reads.length || inLead) issues.push(['weekly', reads.length, actual.length, inLead]);
     const portraitIds = r.nights[0].matches[0].ids;
     r.nights = r.nights.slice(1);
     delete r.call; delete r.forecast; delete r.decisions;
@@ -22964,7 +22970,7 @@ async function webkitOffice(browser) {
     const changed = await text();
     if (!changed.some(t => /Rourke.*DQ/i.test(t)) || changed.some(t => /Heat this week|four times/.test(t))
       || !changed.some(t => /Lone Pine/i.test(t)) || !/Monday’s show in Port Quinlan was called off, for want of wrestlers/.test(await page.textContent('#fp-also'))) issues.push(changed);
-    const reviewed = await page.textContent('.review-bouts');
+    const reviewed = (await page.locator('#fp-nights .fp-grade').allTextContents()).join(' ');
     if (!reviewed.includes('unrated') || reviewed.includes('0★')) issues.push(['review', reviewed]);
     if (changed.length) {
       await page.setViewportSize({ width: 320, height: 800 });
@@ -24821,7 +24827,7 @@ async function webkitOffice(browser) {
       const hard = await page.textContent('#booking-intro');
       check((await met()).join() === pair.join() && hard === note && !/forecast|odds|→|%/.test(hard),
         'An earlier Champion save introduces both names with the same public record and no forecast');
-      await r.click('#step-winner .step-opt');
+      await r.click('#step-winner [id^="winner-"]');
       check(!!await r.$('#step-winner [aria-pressed="true"]'), 'A winner can be picked without dismissing the introduction');
     }
     check(!errors.length, 'The first call and reload run without page errors (' + errors + ')');
@@ -24872,7 +24878,7 @@ async function webkitOffice(browser) {
     await page.click('#confirm-owner');
     await page.waitForSelector('#call #step-winner');
     const pair = await page.$$eval('.face-off [data-wrestler]', xs => xs.map(x => x.dataset.wrestler));
-    await page.click('#step-winner .step-opt');
+    await page.click('#step-winner [id^="winner-"]');
     await page.click('#finish-clean');
     await page.click('#call-lock');
     await page.waitForSelector('#approve-run:not([hidden])');
@@ -24990,7 +24996,7 @@ async function webkitOffice(browser) {
         await raw.waitForSelector('#call', { timeout: 60000 });
         check(!!await raw.$('#guide-coach') === (route === 'guide'), 'Coaching follows the cover choice on ' + route);
       }
-      await raw.click('#step-winner .step-opt');
+      await raw.click('#step-winner [id^="winner-"]');
       await raw.click('#finish-dirty');
       if (route === 'guide') {
         check(/Step 2 of 4/.test(await page.textContent('#guide-coach')), 'The second lesson follows the finish before the review');
@@ -25026,9 +25032,11 @@ async function webkitOffice(browser) {
       await raw.waitForSelector('#results-screen', { timeout: 60000 });
       const done = await saved(page);
       const lead = await page.locator('#courier-call').textContent();
-      if (route !== 'new') check(/dirty/.test(lead) && /[Hh]eat/.test(lead) && /Drawing Power/.test(lead)
+      // The feud's heat, expected beside actual, stands on the main event's own card (I500).
+      const feud = await page.locator('#fp-nights .fp-bout .fp-weekly').allTextContents();
+      if (route !== 'new') check(/dirty/.test(lead) && feud.some(t => /Heat this week [\d.]+ → [\d.]+/.test(t)) && /Drawing Power/.test(lead)
         && ['Port Quinlan', 'Millbrook', 'Fairview', 'Cedar Falls', 'Lone Pine'].every(t => lead.includes(t)),
-        'The Courier follows the call, wrestlers, feud and paid houses on ' + route + ' ' + lead);
+        'The Courier follows the call, wrestlers, feud and paid houses on ' + route + ' ' + lead + ' ' + JSON.stringify(feud));
       await raw.click('#results-continue');
       check(!await raw.$('#demo-review, #demo-intro, #guide-coach') && !done.demoOpening && done.log.length === 1
         && done.world.week === 40 && !errors.length, 'One approval runs once and returns to ordinary management on ' + route + ' ' + errors);
@@ -25108,7 +25116,7 @@ async function webkitOffice(browser) {
     check(pick, 'Change matchup offers other opponents immediately');
     if (pick) {
       await bookMatch(page, '#' + pick);
-      await raw.click('#step-winner .step-opt');
+      await raw.click('#step-winner [id^="winner-"]');
       await raw.click('#finish-clean');
       await page.fill('#bout-minutes', '15');
       await callFeud(page);
@@ -25135,7 +25143,7 @@ async function webkitOffice(browser) {
     await raw.waitForSelector('#call');
     const id = (await saved(page)).build.loop.slots[0].wrestlers[0];
     const name = await page.locator('#call .name').first().textContent();
-    await raw.click('#step-winner .step-opt');
+    await raw.click('#step-winner [id^="winner-"]');
     await raw.click('#finish-clean');
     await raw.click('#call-lock');
     await raw.click('#demo-edit');
@@ -25187,7 +25195,7 @@ async function webkitOffice(browser) {
     }
     await page.keyboard.press('Escape');
     await r.waitForSelector('#file-dialog', { state: 'hidden' });
-    await page.click('#step-winner .step-opt');
+    await page.click('#step-winner [id^="winner-"]');
     await page.click('#finish-clean');
     await page.click('#call-lock');
     await page.waitForSelector('#approve-run:not([hidden])');
@@ -25226,7 +25234,7 @@ async function webkitOffice(browser) {
       await page.keyboard.press('Escape');
       await r.waitForSelector('#file-dialog', { state: 'hidden' });
     }
-    await page.click('#step-winner .step-opt');
+    await page.click('#step-winner [id^="winner-"]');
     await page.click('#finish-clean');
     await page.click('#call-lock');
     await page.waitForSelector('#approve-run:not([hidden])');
@@ -25341,7 +25349,7 @@ async function webkitOffice(browser) {
     await page.check('#guide-on');
     await r.click('#play-demo');
     await r.waitForSelector('#call', { timeout: 60000 });
-    await r.click('#step-winner .step-opt');
+    await r.click('#step-winner [id^="winner-"]');
     await r.click('#finish-clean');
     await page.focus('#guide-finish summary');
     await page.keyboard.press('Enter');
@@ -25406,7 +25414,7 @@ async function webkitOffice(browser) {
     const after = await page.textContent('#guide-price-help');
     await page.click('#confirm-owner');
     await page.waitForSelector('#call #step-winner', { timeout: 60000 });
-    await r.click('#step-winner .step-opt');
+    await r.click('#step-winner [id^="winner-"]');
     await r.click('#finish-clean');
     const finish = await page.textContent('#guide-finish');
     await r.click('#call-lock');
@@ -28577,7 +28585,7 @@ async function webkitOffice(browser) {
     const both = (t) => met.some(([a, b]) => t.includes(a) && t.includes(b));
     const noted = rows.filter(r => /Met last week · −4%/.test(r.text)), wrong = rows.filter(r => /Met last week/.test(r.text) !== both(r.names));
     const open = async (id) => {
-      await bookMatch(page, '#' + id); await page.click('#step-winner .step-opt');
+      await bookMatch(page, '#' + id); await page.click('#step-winner [id^="winner-"]');
       const r = await page.evaluate(() => ({ note: document.querySelector('#bout-repeat')?.textContent.trim() ?? '', forecast: document.querySelector('#bout-forecast')?.textContent.replace(/\s+/g, ' ') ?? '' }));
       await page.click('#change-feud'); await openList(page);
       return r;
@@ -28596,8 +28604,7 @@ async function webkitOffice(browser) {
     const g = await saved(page), repeated = g.reports.at(-1).nights.map(n => n.matches.filter(m => m.repeat).map(m => m.slot)).flat();
     await page.click('#see-results');
     await page.raw.waitForSelector('#results-screen');
-    await page.click('#week-details summary');
-    const said = (await page.innerText('#week-review')).split('The crowd saw them last week too.').length - 1;
+    const said = (await page.locator('#fp-nights .ink-why').allTextContents()).filter(t => t.includes('The crowd saw them last week too.')).length;
     const forecasts = async (save) => {
       await promotionRun(page, save);
       await page.click('#confirm-owner');
@@ -28699,7 +28706,7 @@ async function webkitOffice(browser) {
     });
     const pick = async () => {
       await bookMatch(page, '#matchups button[id^="match-"]');
-      await page.click('#step-winner .step-opt');
+      await page.click('#step-winner [id^="winner-"]');
       if (await page.$('#change-finish')) await page.click('#change-finish');
       await page.click('#finish-clean');
       await page.fill('#bout-minutes', '18');
@@ -28835,14 +28842,14 @@ async function webkitOffice(browser) {
     await old.page.click('#confirm-owner');
     await buildLoop(old.page);
     await bookMatch(old.page, '#matchups button[id^="match-"]');
-    await old.page.click('#step-winner .step-opt');
+    await old.page.click('#step-winner [id^="winner-"]');
     const editor = await old.page.evaluate(() => [!!document.querySelector('#bout-forecast'), !!document.querySelector('#bout-likely'), /How long a match runs/.test(document.querySelector('#forecast-help')?.textContent ?? '')]);
     await old.ctx.close();
     check(JSON.stringify(first) === JSON.stringify(again) && moved > 0 && lines > 0 && kept === 0 && said === 0 && editor.join() === 'true,false,false' && !errors.length && !old.errors.length,
       `Older saves keep the old game, and a new career's week replays the same (${JSON.stringify({ same: JSON.stringify(first) === JSON.stringify(again), moved, lines, kept, said, editor, errors, old: old.errors })})`);
   }
-  // 770. In the weekly review (I411) a match that ran one night gives the booker's line in place of "Under the booker's read
-  // this once", on Champion too. The Courier doesn't print it.
+  // 770. A match that ran one night and went wrong gets the night's cause on its own card (I411, I500), on Champion too,
+  // and only when the night had one.
   {
     const { ctx, page, errors } = await fresh(browser);
     await scratchRun(page);
@@ -28857,15 +28864,14 @@ async function webkitOffice(browser) {
       await promotionRun(page, save);
       await page.click('#see-results');
       await page.raw.waitForSelector('#results-screen');
-      return page.evaluate(() => ({ bouts: document.querySelector('.review-bouts').textContent, paper: document.querySelector('#front-page')?.textContent ?? '' }));
+      return page.evaluate(() => ({ bouts: document.querySelector('#fp-nights').textContent, why: [...document.querySelectorAll('#fp-nights .ink-why')].map((e) => e.textContent.trim()), expected: document.querySelectorAll('.ink-expected').length }));
     };
-    const LINE = 'It never got going in front of a thin house.', READ = 'Under the booker\'s read this once';
+    const LINE = 'It never got going in front of a thin house.';
     const plain = await review(g);
     Object.assign(main, { minutes: 11, booked: 20, night: { turn: -1, cause: 'thin' } });
     const said = await review(g), hard = await review({ ...g, difficulty: 'hard' });
-    check(plain.bouts.includes(READ) && !plain.bouts.includes(LINE) && said.bouts.includes(LINE) && !said.bouts.includes(READ) && hard.bouts.includes(LINE)
-      && plain.paper.length > 0 && !said.paper.includes(LINE) && !hard.paper.includes(LINE) && !errors.length,
-      `The weekly review gives a one-night match the booker's line (${JSON.stringify({ plain: plain.bouts.slice(0, 200), said: said.bouts.slice(0, 200), hard: hard.bouts.slice(0, 200), errors })})`);
+    check(!plain.why.length && plain.bouts.length > 0 && said.why.join() === LINE && hard.why.join() === LINE && said.expected > 0 && hard.expected === 0 && !errors.length,
+      `A one-night match's card says why it went wrong, at every level (${JSON.stringify({ plain: plain.bouts.slice(0, 200), said: said.bouts.slice(0, 200), hard: hard.bouts.slice(0, 200), errors })})`);
     await ctx.close();
   }
   // 771. At 360 px the longest line and "(booked 18)" leave the results no wider than they were (I411).
@@ -29211,7 +29217,7 @@ async function webkitOffice(browser) {
       if (week === 1 || week === 8 || (seed === 13 && week === 6)) {
         const facts = await page.evaluate(() => {
           const get = s => document.querySelector(s);
-          const w = get('#step-winner .step-opt:has(.booker-call)'), f = get('#step-finish .step-opt:has(.booker-call)');
+          const w = get('#step-winner [id^="winner-"]:has(.booker-call)'), f = get('#step-finish .step-opt:has(.booker-call)');
           return { winner: w?.querySelector('b')?.textContent, finish: f?.id, winnerLine: get('#step-winner .booker-why')?.textContent,
             finishLine: get('#step-finish .booker-why span')?.textContent, quote: get('#booking-intro .intro-stakes')?.textContent, why: get('#booker-reason')?.textContent };
         });
@@ -29436,7 +29442,7 @@ async function webkitOffice(browser) {
       await open(first.world, [prior], null);
       await buildLoop(page);
       await bookMatch(page, `#match-${a}-${b}, #match-${b}-${a}`);
-      await page.click('#step-winner .step-opt');
+      await page.click('#step-winner [id^="winner-"]');
       const last = await page.locator('#step-finish .last-meeting').allTextContents();
       check(/Last week · Moose Malloy won dirty on all five nights/.test(last.join()) && /dirty win or DQ/.test(last.join()), difficulty + ' shows the winner and the same escape beside Finish ' + last);
       await open(first.world, [prior], 'dq');
@@ -29696,7 +29702,7 @@ async function webkitOffice(browser) {
       await page.waitForSelector('#confirm-owner');
       await page.click('#confirm-owner');
       await page.waitForSelector('#call #step-winner');
-      await raw.click('#step-winner .step-opt:has(.booker-call)');
+      await raw.click('#step-winner [id^="winner-"]:has(.booker-call)');
       const finish = first.finish === 'clean' ? 'dirty' : 'clean';
       await raw.click('#finish-' + finish);
       await raw.click('#call-lock');
@@ -30053,14 +30059,14 @@ async function webkitOffice(browser) {
     const call = async () => {
       const at = [];
       for (const k of [0, 1]) {
-        const who = await page.evaluate((n) => { const e = document.querySelectorAll('#step-winner .step-opt')[n]; e?.click(); return e?.id.replace('winner-', ''); }, k);
+        const who = await page.evaluate((n) => { const e = document.querySelectorAll('#step-winner [id^="winner-"]')[n]; e?.click(); return e?.id.replace('winner-', ''); }, k);
         if (!who) break;
         at.push({ side: (await saved(page)).world.wrestlers[who]?.alignment ?? null, says: await wordsAt(page, '#call-tastes') });
       }
       return at;
     };
     // Before a winner is picked the call reads with the one marked for him, so the line never argues with the booker's.
-    const marked = () => page.evaluate(() => { const opts = [...document.querySelectorAll('#step-winner .step-opt')]; return { at: opts.findIndex((o) => o.querySelector('.booker-call')), says: document.querySelector('#call-tastes')?.textContent ?? null, picked: opts.some((o) => o.getAttribute('aria-pressed') === 'true') }; });
+    const marked = () => page.evaluate(() => { const opts = [...document.querySelectorAll('#step-winner [id^="winner-"]')]; return { at: opts.findIndex((o) => o.querySelector('.booker-call')), says: document.querySelector('#call-tastes')?.textContent ?? null, picked: opts.some((o) => o.getAttribute('aria-pressed') === 'true') }; });
     const week = async () => { await townCards(page); const mark = await marked(), calls = await call(); await lineup(page); return { mark, calls, card: await read() }; };
     const early = await week();
     await finishWeek(page);
@@ -30323,17 +30329,17 @@ async function webkitOffice(browser) {
     const pick = selector => edit(() => page.click(selector));
     const pairs = await page.$$eval('#matchups button[id^="match-"]', bs => bs.filter(b => !b.disabled).map(b => '#' + b.id));
     await edit(() => bookMatch(page, pairs[0]));
-    await pick('#step-winner .step-opt');
+    await pick('#step-winner [id^="winner-"]');
     await pick('#finish-clean');
     await edit(() => page.fill('#bout-minutes', '26'));
     if (!(await page.$('#step-stip[open]'))) await page.click('#step-stip > summary');
     await pick('#stip-falls');
     await pick('#falls-2-0');
-    await pick('#step-minutes .step-opt:not([disabled])');
+    await edit(() => page.fill('#bout-minutes', '24'));
     await page.click('#change-feud');
     await openList(page);
     await edit(() => bookMatch(page, pairs[1]));
-    await pick('#step-winner .step-opt');
+    await pick('#step-winner [id^="winner-"]');
     await pick('#finish-dirty');
     const bad = [];
     for (let i = earlier.length - 1; i >= 0; --i) {
@@ -33102,7 +33108,7 @@ async function webkitOffice(browser) {
     const call = async (who, finish) => {
       await page.click('#confirm-owner');
       await page.waitForSelector('#call-lock');
-      await page.click('#step-winner .step-opt:has-text("' + who + '")');
+      await page.click('#step-winner [id^="winner-"]:has-text("' + who + '")');
       await page.click('#finish-' + finish);
       await page.click('#call-lock');
     };
@@ -33143,7 +33149,7 @@ async function webkitOffice(browser) {
       await page.waitForSelector('#call-lock');
       for (const pick of price === 200 ? ['draw', 'clean', 'draw'] : ['clean']) {
         await page.click('#finish-' + pick);
-        if (pick === 'clean') await page.click('#step-winner .step-opt:has-text("Kowalski")');
+        if (pick === 'clean') await page.click('#step-winner [id^="winner-"]:has-text("Kowalski")');
         const line = await page.locator('#step-finish .booker-why').innerText();
         check(/Irv.*Kowalski wins by DQ/.test(line) && await page.locator('#finish-' + pick).getAttribute('aria-pressed') === 'true' && !errors.length,
           'Irv owns the DQ proposal beside the selected ' + pick + ' · ' + line);
@@ -33730,7 +33736,7 @@ async function webkitOffice(browser) {
         await page.waitForSelector('#bout-title');
         if (!await page.$('#bout-details')) { await openList(page); await bookMatch(page); }
       }
-      const ids = await page.$$eval('#step-winner .step-opt', xs => xs.map(x => x.id.slice(7)));
+      const ids = await page.$$eval('#step-winner [id^="winner-"]', xs => xs.map(x => x.id.slice(7)));
       const order = await page.$$eval('.bout-step', xs => xs.map(x => x.id).join());
       const ready = await page.$$eval('#step-finish .ring-still', xs => xs.length);
       check(ids.length === 2 && ready === 4 && order === 'step-winner,step-finish,step-stip,step-minutes' && !!await page.$('#idea-1'),
@@ -33762,32 +33768,32 @@ async function webkitOffice(browser) {
     await championPlay1(page);
     await page.click('#confirm-owner');
     await page.waitForSelector('#step-winner');
-    const first = await page.$eval('#step-winner .step-opt', x => x.id);
+    const first = await page.$eval('#step-winner [id^="winner-"]', x => x.id);
     await page.focus('#' + first);
     await page.keyboard.press('Enter');
     const ending = await page.evaluate(() => document.activeElement?.id);
     await page.keyboard.press('Enter');
     await page.focus('#stip-none');
     await page.keyboard.press('Enter');
-    const label = await page.$eval('#step-minutes .step-opt', x => x.id);
-    await page.focus('#' + label);
-    await page.keyboard.press('Enter');
+    await page.focus('#minutes-line');
+    await page.keyboard.press('ArrowRight');
     const readings = [];
     for (const length of ['10', '60']) {
       await page.fill('#bout-minutes', length);
       readings.push(await page.evaluate(() => ({
-        header: document.querySelector('.pick-heat')?.textContent.split(' → ')[1],
-        total: document.querySelector('#call-estimate')?.textContent
+        length: document.querySelector('#bout-minutes').value, line: document.querySelector('#minutes-line').value, most: document.querySelector('#minutes-line').max,
+        stretch: document.querySelector('.len-band.on')?.dataset.shown, strip: document.querySelector('#bout-forecast .rs-rating dd')?.textContent
       })));
     }
-    check(readings.every(x => x.header && x.total.includes('heat ' + x.header)), 'Typed lengths keep the summary and the heat between the faces in step ' + JSON.stringify(readings));
+    check(readings.length === 2 && readings.every(x => x.line === String(Math.min(x.length, x.most)) && x.strip && (!x.stretch || x.stretch === x.strip)) && readings[0].stretch && readings[0].strip !== readings[1].strip,
+      'Typed lengths move the line and the expected rating with them ' + JSON.stringify(readings));
     await page.fill('#bout-minutes', '61');
-    const held = (await page.$eval('#call-lock', b => b.disabled)) && (await page.$eval('#face-lock', b => b.disabled));
+    const held = await page.$eval('#call-lock', b => b.disabled);
     await page.fill('#bout-minutes', '19');
     const view = await page.evaluate(() => ({
       time: document.querySelector('#call-format').textContent,
-      plan: document.querySelector('.picked-plan').textContent,
-      strip: [...document.querySelectorAll('#step-minutes .step-opt')].every(b => !!b.querySelector('.mp-range')),
+      line: document.querySelector('#minutes-line').value,
+      strip: document.querySelectorAll('#bout-forecast .rs-fact').length > 2,
       pairs: document.querySelectorAll('.ring-still > span').length,
       fit: document.documentElement.scrollWidth <= window.innerWidth
     }));
@@ -33796,7 +33802,7 @@ async function webkitOffice(browser) {
     await page.waitForSelector('#approve-run:not([hidden])');
     const card = (await saved(page)).draft?.value?.loop?.matches.at(-1);
     check(/^finish-/.test(ending) && held && view.fit && view.pairs === 8 && view.strip && attempts > 0
-      && view.time.includes('19 min') && view.plan.includes('19 min') && card?.minutes === 19 && card.plannedWinner === first.slice(7)
+      && view.time.includes('19 min') && view.line === '19' && card?.minutes === 19 && card.plannedWinner === first.slice(7)
       && !errors.length, 'The keys book the whole card without pictures, including a typed length (' + JSON.stringify({ending, held, view, attempts, errors}) + ')');
     await ctx.close();
   }
@@ -33813,7 +33819,7 @@ async function webkitOffice(browser) {
     const at = await page.evaluate(() => {
       const legend = document.querySelector('#step-winner legend').getBoundingClientRect();
       const bar = (document.querySelector('dialog.panel[open] .panel-head') ?? document.querySelector('header.topbar')).getBoundingClientRect();
-      return { top: Math.round(legend.top), under: Math.max(0, Math.round(bar.bottom)), faces: [...document.querySelectorAll('#step-winner .step-opt')].map(x => Math.round(x.getBoundingClientRect().top)), focus: document.activeElement?.closest('#step-winner') !== null, tall: window.innerHeight };
+      return { top: Math.round(legend.top), under: Math.max(0, Math.round(bar.bottom)), faces: [...document.querySelectorAll('#step-winner [id^="winner-"]')].map(x => Math.round(x.getBoundingClientRect().top)), focus: document.activeElement?.closest('#step-winner') !== null, tall: window.innerHeight };
     });
     check(at.top >= at.under && at.top < at.tall / 2 && at.faces.every(y => y < at.tall / 2) && at.focus && !errors.length,
       'On a phone the main event opens on its question with both faces under it (' + view + '): ' + JSON.stringify(at));
@@ -33853,7 +33859,7 @@ async function webkitOffice(browser) {
     await page.click('#confirm-owner');
     await page.waitForSelector('#call-lock');
     const change = await page.evaluate(() => {
-      const winner = document.querySelector('#step-winner .step-opt[aria-pressed=true], #step-winner .step-opt:has(.booker-call)');
+      const winner = document.querySelector('#step-winner [id^="winner-"][aria-pressed=true], #step-winner [id^="winner-"]:has(.booker-call)');
       const finish = document.querySelector('#step-finish .step-opt[aria-pressed=true], #step-finish .step-opt:has(.booker-call)');
       return winner && finish && finish.id !== 'finish-draw' ? finish.querySelector('.sp-side')?.textContent.split(' ').at(-1) : null;
     });
@@ -34503,9 +34509,9 @@ async function webkitOffice(browser) {
     await p.click('#confirm-owner');
     await p.waitForSelector('#call-lock');
     const mine = async () => (await saved(p)).build?.loop?.slots?.[0] ?? null;
-    const on = () => p.$$eval('#step-winner .step-opt[aria-pressed="true"], #step-finish .step-opt[aria-pressed="true"]', es => es.map(e => e.id).sort().join(','));
+    const on = () => p.$$eval('#step-winner [id^="winner-"][aria-pressed="true"], #step-finish .step-opt[aria-pressed="true"]', es => es.map(e => e.id).sort().join(','));
     const pair = opened.wrestlers;
-    const other = await p.$$eval('#step-winner .step-opt', es => es.find(e => !e.querySelector('.booker-call')).id);
+    const other = await p.$$eval('#step-winner [id^="winner-"]', es => es.find(e => !e.querySelector('.booker-call')).id);
     await p.click('#' + other);
     await p.click('#finish-dirty');
     await p.fill('#bout-minutes', '36');
@@ -34605,9 +34611,9 @@ async function webkitOffice(browser) {
       const picks = [rows.find(r => r.reason.includes('Feud in week')), rows.find(r => r.reason.includes('A new pairing')), rows.at(-1)];
       for (const r of picks.filter(Boolean)) {
         await bookMatch(page, '#' + r.id);
-        if (await page.$('#step-winner .step-opt')) await page.click('#step-winner .step-opt');
+        if (await page.$('#step-winner [id^="winner-"]')) await page.click('#step-winner [id^="winner-"]');
         if (await page.$('#finish-clean')) await page.click('#finish-clean');
-        const [, now, after] = /heat ([\d.]+) → ([\d.]+)/.exec(await page.textContent('#bout-forecast')) ?? [];
+        const [, now, after] = /^([\d.]+) → ([\d.]+)/.exec(await page.textContent('#bout-forecast .rs-heat dd')) ?? [];
         const moved = Number(after) - Number(now), want = `${Math.abs(moved) < 0.005 ? '±' : moved > 0 ? '▲' : '▼'}${Math.abs(moved).toFixed(2)}`;
         if (by(r.tileHeat) !== want) issues.push(['match sheet', r.tileHeat, now, after]);
         await page.click('#change-feud');
@@ -35216,6 +35222,239 @@ async function webkitOffice(browser) {
     check(new Set(said).size === 10 && said.every((t) => /^“[^{}]+/.test(t)) && (again === null || again === heard[9]) && errors.length === 0,
       `ten broadcasts, ten remarks from the station (${JSON.stringify({ said, again, errors })})`);
     await ctx.close();
+  }
+  // 1690. Every choice on the booking page is made with the rating and the heat in view, at the sizes the owner reported,
+  // and a winner and all four endings stand on one screen (I500, backlog 180).
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await scratchRun(page, { seed: 4 });
+    await toWallOfMatches(page);
+    await bookMatch(page);
+    await page.waitForSelector('#step-winner');
+    const issues = [], seen = {};
+    for (const [width, height] of [[1373, 771], [1280, 720], [390, 844]]) {
+      await page.setViewportSize({ width, height });
+      await page.waitForTimeout(350);
+      // One screen: the faces down to the last ending, with the strip under them.
+      await page.evaluate(() => document.getElementById('step-winner').scrollIntoView({ block: 'start' }));
+      await page.waitForTimeout(120);
+      const one = await page.evaluate(() => {
+        const r = (q) => document.querySelector(q).getBoundingClientRect(), bar = r('#action-bar').top;
+        const head = window.getComputedStyle(document.querySelector('header.topbar')).position === 'sticky' ? r('header.topbar').bottom : 0;
+        return { faces: r('#step-winner [id^="winner-"]').top - head, ends: bar - Math.max(...[...document.querySelectorAll('#step-finish .step-opt')].map((e) => e.getBoundingClientRect().bottom)), wide: document.documentElement.scrollWidth - window.innerWidth };
+      });
+      if (width > 640 && (one.faces < -1 || one.ends < -1)) issues.push([width, 'winner and finish on one screen', one]);
+      if (one.wide > 0) issues.push([width, 'sideways', one.wide]);
+      // Every control in the bout's steps, brought into view the way the keyboard brings it.
+      const covered = await page.evaluate(async () => {
+        const out = [], frame = () => new Promise((done) => window.requestAnimationFrame(() => window.requestAnimationFrame(done)));
+        const controls = [...document.querySelectorAll('#step-winner button, #step-finish button, #step-stip button, #step-minutes input, #step-minutes button')].filter((e) => !e.disabled && e.offsetParent);
+        for (const el of controls) {
+          el.focus();
+          await frame();
+          const b = el.getBoundingClientRect(), bar = document.querySelector('#action-bar').getBoundingClientRect();
+          const shown = ['.rs-rating dd', '.rs-heat dd'].every((q) => {
+            const s = document.querySelector(`#bout-forecast ${q}`), c = s?.getBoundingClientRect();
+            return c && c.height > 0 && c.top >= 0 && c.bottom <= window.innerHeight && s.contains(document.elementFromPoint((c.left + c.right) / 2, (c.top + c.bottom) / 2));
+          });
+          if (!shown || b.bottom > bar.top + 1 || b.top < -1) out.push([el.id, Math.round(b.top), Math.round(b.bottom), Math.round(bar.top), shown]);
+        }
+        return { n: controls.length, out };
+      });
+      seen[width] = covered.n;
+      if (covered.n < 8 || covered.out.length) issues.push([width, covered.out.slice(0, 4)]);
+    }
+    check(!issues.length && !errors.length, `1690. Every choice in a match is made with its rating and heat in view, and the winner and the endings share one screen (${JSON.stringify({ seen, issues, errors })})`);
+
+    // 1691: the strip follows every pick, in place, and says nothing that's said again under it.
+    await page.setViewportSize({ width: 1280, height: 720 });
+    const strip = () => page.evaluate(() => {
+      const t = (q) => [...document.querySelectorAll(`#bout-forecast ${q}`)].map((e) => e.textContent.trim()).join(' / ');
+      return { rating: t('.rs-rating dd:not(.rs-note)'), heat: t('.rs-heat dd:not(.rs-note)'), power: t('.rs-power dd'), crowd: t('.rs-crowd dd') };
+    });
+    const wins = await page.$$eval('#step-winner [id^="winner-"]', (es) => es.map((e) => e.id));
+    await page.click('#' + wins[0]);
+    await page.click('#finish-clean');
+    const a = await strip();
+    await page.click('#' + wins[1]);
+    const b = await strip();
+    await page.click('#finish-dirty');
+    const c = await strip();
+    await page.fill('#bout-minutes', '5');
+    const short = await strip();
+    await page.click('#minutes-booker').catch(() => {});
+    const strips = await page.$$eval('.result-strip', (es) => es.length), old = await page.$$eval('.pick-heat, #ideas-lock, .min-plot, .pick-stars', (es) => es.length);
+    check([a, b, c, short].every((x) => /★/.test(x.rating) && /^\d\.\d\d( → \d\.\d\d)?/.test(x.heat) && x.crowd) && a.power !== b.power && b.power !== c.power && b.heat !== c.heat && short.rating !== c.rating && strips === 1 && !old && !errors.length,
+      `1691. One strip follows the winner, the finish and the length, and nothing else on the page repeats it (${JSON.stringify({ a, b, c, short, strips, old, errors })})`);
+    await ctx.close();
+  }
+  // 1692. The length is one line from short to long: it marks where the pair is best and where they tire, stops only where the
+  // rating changes, takes the arrow keys, and says what the rest of the card has left (I500, backlog 181).
+  for (const level of ['standard', 'hard']) {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await scratchRun(page, { seed: 4, level });
+    await toWallOfMatches(page);
+    await bookMatch(page);
+    await page.click('#step-winner [id^="winner-"]');
+    await page.click('#finish-clean');
+    const read = () => page.evaluate(() => {
+      const t = (q) => document.querySelector(q)?.textContent.trim() ?? '';
+      const bands = [...document.querySelectorAll('#length-chart .len-band')].map((e) => ({ from: Number(e.dataset.from), to: Number(e.dataset.to), shown: e.dataset.shown, on: e.classList.contains('on') }));
+      return { bands, best: t('#length-best'), tire: t('#length-tire'), room: t('#length-room'), minutes: Number(document.querySelector('#bout-minutes').value), line: Number(document.querySelector('#minutes-line').value),
+        says: document.querySelector('#minutes-line').getAttribute('aria-valuetext'), rating: document.querySelector('#bout-forecast .rs-rating dd')?.textContent.trim() ?? '', focus: document.activeElement?.id };
+    });
+    const issues = [];
+    await page.focus('#minutes-line');
+    await page.keyboard.press('Home');
+    const walk = [await read()];
+    for (let i = 0; i < 30; i++) {
+      await page.keyboard.press('ArrowRight');
+      const now = await read();
+      if (now.minutes === walk.at(-1).minutes) break;
+      walk.push(now);
+    }
+    const bands = walk[0].bands;
+    // The stretches meet end to end, and the walk stops once in each.
+    if (bands.length < 3 || bands.slice(1).some((x, i) => x.from !== bands[i].to + 1)) issues.push(['bands', bands]);
+    if (walk.length !== bands.length || walk.some((x, i) => x.minutes !== x.line || x.minutes < bands[i].from || x.minutes > bands[i].to || x.focus !== 'minutes-line' || !x.says.startsWith(`${x.minutes} minutes`))) issues.push(['walk', walk.map((x) => [x.minutes, x.line, x.focus, x.says])]);
+    if (walk.some((x, i) => x.bands.findIndex((y) => y.on) !== i)) issues.push('the stretch it stands in');
+    const best = Number(/^Best at (\d+)$/.exec(walk[0].best)?.[1]), tire = Number(/^Tire at (\d+)$/.exec(walk[0].tire)?.[1]);
+    if (!(best >= 10 && best <= 20 && tire > best)) issues.push(['marks', walk[0].best, walk[0].tire]);
+    if (level === 'hard') {
+      if (bands.some((x) => x.shown) || walk.some((x) => /★/.test(x.rating + x.says))) issues.push('a rating on Champion');
+    } else {
+      if (bands.slice(1).some((x, i) => x.shown === bands[i].shown)) issues.push(['neighbours that rate the same', bands]);
+      if (walk.some((x, i) => x.rating !== x.bands[i].shown)) issues.push(['the strip and the line', walk.map((x, i) => [x.rating, x.bands[i].shown])]);
+    }
+    if (!walk.every((x) => /\d+ min|Leaves nothing/.test(x.room))) issues.push(['room', walk.map((x) => x.room)]);
+    // Back to the other end, and the booker's own length in one press.
+    await page.keyboard.press('ArrowLeft');
+    if ((await read()).minutes !== walk.at(-2).minutes) issues.push('ArrowLeft');
+    const his = Number(/(\d+) min/.exec(await page.textContent('#minutes-booker'))?.[1]);
+    await page.click('#minutes-booker');
+    const taken = await read();
+    if (taken.minutes !== his || taken.line !== his || !(await page.$eval('#minutes-booker', (e) => e.hidden || e.disabled))) issues.push(['his length', his, taken.minutes, taken.line]);
+    // A typed length moves the line with it, and a bad one is said beside the field and once in the bar.
+    await page.fill('#bout-minutes', '9');
+    if ((await read()).line !== 9) issues.push('a typed length');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.fill('#bout-minutes', '0');
+    await page.waitForTimeout(200);
+    const bad = await page.evaluate(() => {
+      const r = (q) => document.querySelector(q).getBoundingClientRect(), f = r('#bout-minutes'), e = r('#bout-minutes-error'), bar = r('#action-bar');
+      const said = [...document.querySelectorAll('#action-bar *')].filter((x) => !x.children.length && /whole minutes/.test(x.textContent) && x.getBoundingClientRect().width > 2).length;
+      return { near: e.height > 0 && e.top - f.bottom < 60 && e.bottom <= bar.top, said };
+    });
+    if (!bad.near || bad.said !== 1) issues.push(['a bad length', bad]);
+    check(!issues.length && !errors.length, `1692. ${level}: the length is one line that stops only where the rating changes (${JSON.stringify({ stops: walk.map((x) => x.minutes), best, tire, room: walk.at(-1).room, issues, errors })})`);
+    await ctx.close();
+  }
+  // 1693. The card stays beside the wall of matches while you look down it, and on a phone what isn't the match folds to one line (I500).
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await scratchRun(page, { seed: 4 });
+    await toWallOfMatches(page);
+    await page.waitForSelector('.mu-tile');
+    await page.evaluate(() => window.scrollTo(0, 520));
+    await page.waitForTimeout(200);
+    const wall = await page.evaluate(() => { const b = document.querySelector('.running-order').getBoundingClientRect(); return { y: window.scrollY, top: Math.round(b.top), bottom: Math.round(b.bottom), head: Math.round(document.querySelector('header.topbar').getBoundingClientRect().bottom) }; });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await bookMatch(page);
+    await page.waitForSelector('#build-more-toggle');
+    const fold = () => page.evaluate(() => ({ open: document.querySelector('#build-more-toggle').getAttribute('aria-expanded'), body: document.querySelector('#build-more-body').getBoundingClientRect().height, tap: document.querySelector('#build-more-toggle').getBoundingClientRect().height }));
+    const shut = await fold();
+    await page.click('#build-more-toggle');
+    const open = await fold();
+    check(wall.y > 400 && wall.top >= wall.head && wall.bottom <= 720 && shut.open === 'false' && shut.body === 0 && shut.tap >= 44 && open.open === 'true' && open.body > 40 && !errors.length,
+      `1693. The card stays in view beside the wall of matches, and a phone folds the price and the premises to one line (${JSON.stringify({ wall, shut, open, errors })})`);
+    await ctx.close();
+  }
+  // 1694. The paper sets what was expected beside what happened: each card's range, one verdict for the week with its best and
+  // worst, the heat, and a mover the forecast missed. A reload keeps it (I500, backlog 185).
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await scratchRun(page, { seed: 4 });
+    const issues = [], weeks = [];
+    const read = () => page.evaluate(() => {
+      const text = (e) => e?.textContent.replace(/\s+/g, ' ').trim() ?? '';
+      return {
+        cards: [...document.querySelectorAll('#fp-nights .fp-bout')].map((b) => ({ id: b.querySelector('button[id], a[id]')?.id ?? '', got: Number(/([\d.]+)★/.exec(text(b.querySelector('.fp-grade')))?.[1]), expected: text(b.querySelector('.ink-expected')),
+          landed: ['above', 'in', 'below'].find((x) => b.querySelector('.ink-expected')?.classList.contains(x)) ?? null, heat: text(b.querySelector('.fp-weekly')), why: text(b.querySelector('.ink-why')) })),
+        verdict: text(document.querySelector('#fp-verdict')), best: text(document.querySelector('#fp-best')), worst: text(document.querySelector('#fp-worst')), movers: [...document.querySelectorAll('.ink-mover small')].map(text),
+      };
+    });
+    for (let week = 0; week < 4; week++) {
+      await playOfficeWeek(page);
+      await page.click('#see-results');
+      await page.raw.waitForSelector('#results-screen');
+      await page.raw.waitForSelector('#fp-verdict');
+      const now = await read();
+      const told = now.cards.filter((c) => c.expected);
+      weeks.push(now);
+      if (told.length < 4) issues.push([week, 'cards with a forecast', told.length, now.cards.length]);
+      for (const c of told) {
+        const m = /^Expected (?:about )?([\d.]+)(?:–([\d.]+))?★(?: · (.+))?$/.exec(c.expected), low = Number(m?.[1]), high = Number(m?.[2] ?? m?.[1]);
+        const landed = !m ? null : c.got > high ? 'above' : c.got < low ? 'below' : 'in';
+        if (!m || landed !== c.landed) issues.push([week, c.expected, c.got, c.landed]);
+      }
+      const words = ['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+      const count = (x) => told.filter((c) => c.landed === x).length;
+      for (const [n, said] of [[count('in'), 'came out as expected'], [count('above'), 'did better'], [count('below'), 'fell short']]) {
+        const there = now.verdict.includes(said);
+        if (there !== n > 0 || (n > 0 && n < told.length && !now.verdict.toLowerCase().includes(words[n]))) issues.push([week, now.verdict, n, said]);
+      }
+      if (!!now.best !== told.some((c) => c.landed === 'above') || !!now.worst !== told.some((c) => c.landed === 'below')) issues.push([week, 'best and worst', now.best, now.worst]);
+      if (now.cards.some((c) => c.heat && !/(, as expected|, expected \d\.\d\d)/.test(c.heat) && /Heat this week/.test(c.heat))) issues.push([week, 'heat', now.cards.map((c) => c.heat)]);
+      if (now.movers.some((x) => !/^(Expected [+−]\d+ in the ring|No change expected)$/.test(x))) issues.push([week, 'movers', now.movers]);
+      if (week === 0) {
+        await page.raw.click(now.best ? '#fp-best' : now.worst ? '#fp-worst' : '#fp-verdict');
+        if (now.best || now.worst) {
+          await page.waitForTimeout(250);
+          if (!(await page.evaluate(() => !!document.activeElement?.closest('.fp-bout, dialog[open]')))) issues.push('the verdict opens its match');
+          if (await page.evaluate(() => !!document.querySelector('dialog[open]'))) await page.keyboard.press('Escape');
+        }
+      }
+      if (week === 3) {
+        await page.reload();
+        await continueRun(page);
+        if (await page.$('#last-week-line')) await page.click('#last-week-line');
+        const after = await page.raw.waitForSelector('#fp-verdict', { timeout: 6000 }).then(read, () => null);
+        if (after && JSON.stringify(after.cards.map((c) => c.expected)) !== JSON.stringify(now.cards.map((c) => c.expected))) issues.push('a reload loses it');
+        if (!after) issues.push('no paper after a reload');
+      } else { await page.click('#results-continue'); await toWeek(page); }
+    }
+    const some = weeks.flatMap((w) => w.cards);
+    check(!issues.length && some.some((c) => c.landed === 'in') && !errors.length,
+      `1694. Every card says what was expected beside what happened, and the week gets one verdict (${JSON.stringify({ verdicts: weeks.map((w) => w.verdict), landed: ['above', 'in', 'below'].map((x) => some.filter((c) => c.landed === x).length), movers: weeks.flatMap((w) => w.movers).slice(0, 3), issues: issues.slice(0, 5), errors })})`);
+    await ctx.close();
+  }
+  // 1695. Champion compares nothing, and neither does a week played ahead, whose cards nobody saw a forecast for (I500).
+  {
+    const issues = [];
+    for (const level of ['hard', 'standard']) {
+      const { ctx, page, errors } = await fresh(browser);
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await scratchRun(page, { seed: 4, level });
+      if (level === 'hard') {
+        await playOfficeWeek(page);
+        await page.click('#see-results');
+      } else {
+        await playAheadTo(page, 'Week 3 ', '#recap');
+        await page.click('#recap-close').catch(() => {});
+        await page.click('#see-results');
+      }
+      await page.raw.waitForSelector('#fp-nights .fp-bout');
+      const said = await page.$$eval('.ink-expected, #fp-verdict, .ink-mover small', (es) => es.map((e) => e.textContent.trim()));
+      const heat = await page.$$eval('.fp-weekly', (es) => es.map((e) => e.textContent).filter((x) => /expected/.test(x)));
+      if (said.length || heat.length || errors.length) issues.push([level, said.slice(0, 3), heat.slice(0, 2), errors]);
+      await ctx.close();
+    }
+    check(!issues.length, `1695. Champion and a week played ahead make no comparison (${JSON.stringify(issues)})`);
   }
   await browser.close();
   server.close();

@@ -100,6 +100,9 @@ describe('every pairing in the Courier', () => {
     expect(boutGroups(road.slice(0, 2))[1]!.critic).toBe('Critic · 2.5★ both nights');
     const varied = road.map((n, i) => ({ ...n, matches: [n.matches[0]!, { ...top, critic: [2, 2.5, 3, 2][i]! }] }));
     expect(boutGroups(varied)[1]!.critic).toBe('Critic · 2.5★ average, best 3★ in Cedar Falls');
+    // An average that rounds up to the best night is told as the average.
+    const near = road.map((n, i) => ({ ...n, matches: [n.matches[0]!, { ...top, critic: [2.5, 2.5, 2.25, 2.5][i]! }] }));
+    expect(boutGroups(near)[1]!.critic).toBe('Critic · 2.5★ average');
     const late = road.map((n, i) => i < 2 ? { ...n, matches: [n.matches[0]!] } : n);
     expect(boutGroups(late).find(g => g.runs[0]!.m.slot === 'main')!.decision).toBe('Lefty Logan won by DQ each night it ran');
     expect(boutGroups(late).find(g => g.runs[0]!.m.slot === 'main')!.critic).toBe('Critic · 2.5★ each night it ran');

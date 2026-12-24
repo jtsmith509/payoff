@@ -173,6 +173,19 @@ describe('records on the way into Load Game', () => {
     expect(saveInfo(long, id, calendarWeek).status).toBe('damaged');
   });
 
+  it('refuses a forecast the paper cannot set beside its result (I500)', () => {
+    const raw = read(join(__dirname, 'fixtures/road-0.63.0.json'));
+    const week = raw.reports[0], bout = { low: 2, mid: 2.5, high: 3, recommended: 14, pair: ['A', 'B'] };
+    const status = (forecast: object) => saveInfo({ ...raw, reports: [{ ...week, forecast }] }, id, calendarWeek).status;
+    expect(status({ bouts: { x: bout }, after: { 'a|b': 1.2 }, power: { a: 12, b: -4 }, moved: { a: 9.5 } })).toBe('ok');
+    // Reports from before the pair was named keep loading.
+    expect(status({ bouts: { x: { low: 2, mid: 2.5, high: 3, recommended: 14 } } })).toBe('ok');
+    for (const part of [{ after: 3 }, { after: { 'a|b': 'warm' } }, { power: [1] }, { power: { a: null } }, { moved: { a: {} } },
+      { bouts: { x: { ...bout, low: 'two' } } }, { bouts: { x: null } }, { bouts: { x: { ...bout, pair: ['A'] } } }, { bouts: [] }]) {
+      expect.soft(status(part), JSON.stringify(part)).toBe('damaged');
+    }
+  });
+
   for (const dir of ['fixtures', '../test-browser/fixtures']) {
     const folder = join(__dirname, dir);
     for (const file of readdirSync(folder).filter(f => f.endsWith('.json'))) it(`keeps the load path for ${file}`, () => {

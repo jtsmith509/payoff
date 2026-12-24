@@ -295,6 +295,12 @@ export interface WeekForecast {
   bouts?: Record<string, { low: number; mid: number; high: number; recommended: number; pair?: [string, string] }>;
   /** The booker's heat estimate for each running feud, by pair key, as the week's cards were decided (for the Feuds board's change). */
   heat?: Record<string, number>;
+  /** I500, absent in older reports. The heat each booked pair should reach by the week's end, by pair key; none for a feud due to end. */
+  after?: Record<string, number>;
+  /** I500, absent in older reports. How far the week's matches should move each wrestler's Drawing Power, by wrestler ID. */
+  power?: Record<string, number>;
+  /** Beside `power`, what those matches did. */
+  moved?: Record<string, number>;
 }
 
 export function nameIn(w: World, id: string | null | undefined): string {

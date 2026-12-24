@@ -243,6 +243,12 @@ function validCauses(value: unknown, nights: readonly unknown[]): boolean {
   });
 }
 
+const numbers = (x: unknown): boolean => x === undefined || (isObj(x) && Object.values(x).every(isNum));
+/** The parts of a forecast the paper sets beside the results (I500). Every one is optional: older reports have fewer. */
+function comparable(f: Record<string, unknown>): boolean {
+  return numbers(f.after) && numbers(f.power) && numbers(f.moved) && (f.bouts === undefined || (isObj(f.bouts) && Object.values(f.bouts).every((b) =>
+    isObj(b) && isNum(b.low) && isNum(b.mid) && isNum(b.high) && (b.pair === undefined || (isArr(b.pair) && b.pair.length === 2 && b.pair.every(isStr))))));
+}
 function checkReport(r: unknown, k: number): void {
   const bad = (what: string) => new Error(`week report ${k + 1} is damaged (${what})`);
   if (!isObj(r)) throw bad('not a report');
@@ -286,6 +292,7 @@ function checkReport(r: unknown, k: number): void {
   }
   if (r.forecast !== undefined && (!isObj(r.forecast) || (r.forecast.causes !== undefined &&
     (r.archived || !validCauses(r.forecast.causes, r.nights))))) throw bad('causes');
+  if (r.forecast !== undefined && !comparable(r.forecast)) throw bad('the forecast');
   // An item's paper (Parking lot 73) is optional (older reports have only the text) but must be whole when present.
   if (r.payLetters !== undefined && !(isArr(r.payLetters) && r.payLetters.every((group) => isArr(group) && group.length
     && group.every((p) => isObj(p) && isStr(p.id) && isStr(p.name) && typeof p.raised === 'boolean')))) throw bad('a pay letter');
@@ -827,7 +834,7 @@ export function checkSave(input: unknown, id: SaveIdentity): (Save & { dropped?:
       ...(validScripts(raw.scripts) ? { scripts: raw.scripts.filter((x) => x.who.every((id) => id in (w.wrestlers as object))) } : {}),
       ...(isObj(raw.guide) && ['price', 'book', 'details', 'finish', 'result'].includes(raw.guide.step as string) ? { guide: { step: raw.guide.step as GuideStep } } : {}),
       ...(isObj(raw.rebuilt) && isStr(raw.rebuilt.from) && isNum(raw.rebuilt.fallbacks) ? { rebuilt: { from: raw.rebuilt.from, fallbacks: raw.rebuilt.fallbacks, ...(raw.rebuilt.seen === true ? { seen: true } : {}) } } : {}),
-      ...(answersFit && isObj(raw.forecast) && raw.forecast.week === thisWeek && isObj(raw.forecast.value) ? { forecast: raw.forecast as { week: number; value: WeekForecast } } : {}),
+      ...(answersFit && isObj(raw.forecast) && raw.forecast.week === thisWeek && isObj(raw.forecast.value) && comparable(raw.forecast.value) ? { forecast: raw.forecast as { week: number; value: WeekForecast } } : {}),
       ...(validFacts(raw.year) ? { year: raw.year } : {}),
       ...(isObj(raw.seen) && Object.values(raw.seen).every(isNum) ? { seen: raw.seen as Record<string, number> } : {}),
       ...(validPayBook(raw.pay) ? { pay: raw.pay } : {}),
