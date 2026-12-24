@@ -3762,8 +3762,9 @@ function renderScreen(): void {
       // A wrestler card opened from the feud planner goes back to its View profile link (D161); one opened from his
       // name goes back to that name (I201).
       const named = file && !back && file.at !== undefined ? document.querySelectorAll<HTMLElement>(`button.name[data-wrestler="${file.id}"]`)[file.at] ?? null : null;
-      // The page may have been redrawn under the dialog, its opener with it, and then nothing holds the focus (I468).
-      const lost = !document.activeElement || document.activeElement === document.body;
+      // The page may have been redrawn under the dialog, its opener with it, and then nothing holds the focus (I468). An
+      // older Chrome (153) still counts it as held by the closed dialog's own button here, and drops it a moment later.
+      const lost = !document.activeElement || document.activeElement === document.body || dlg.contains(document.activeElement);
       const to = back ? document.getElementById(back) ?? document.getElementById('trend-occupancy') : named ?? (lost && fileOpener ? document.getElementById(fileOpener) : null);
       // After the dialog hands focus back to whatever opened it (a chart cell can't hold it).
       // The results' heading is not the top of the results: the night scene and the finish picture sit above it. So that target
