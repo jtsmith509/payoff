@@ -1938,12 +1938,17 @@ async function delayPictures(page, pattern, block = false) {
   return { release, files };
 }
 
-const pictureSize = node => [node.getBoundingClientRect().width, node.getBoundingClientRect().height].map(Math.round);
+const pictureSize = node => (node.isConnected ? [node.getBoundingClientRect().width, node.getBoundingClientRect().height].map(Math.round) : null);
+/** A locator finds its frame, then measures it in a second trip. The page may have drawn it again between the two: look again. */
+async function sizeOnPage(frame) {
+  for (let i = 0; i < 20; i++) { const size = await frame.evaluate(pictureSize); if (size) return size; }
+  throw new Error('The picture never stayed on the page long enough to measure');
+}
 // Inspect the actual frame, including nested ink portraits. A missing picture or an empty SVG fails too.
 async function waitingPicture(page, selector, kind = 'scene') {
   const frame = page.locator(selector).first();
   await frame.waitFor({ state: 'attached' });
-  const size = await frame.evaluate(pictureSize);
+  const size = await sizeOnPage(frame);
   const clean = await frame.evaluate((node, kind) => {
     if (kind === 'bust') return !!node.querySelector('[data-wait-bust]') && !node.querySelector('svg, img') &&
       getComputedStyle(node).backgroundColor !== 'rgba(0, 0, 0, 0)';
@@ -1955,7 +1960,7 @@ async function waitingPicture(page, selector, kind = 'scene') {
   check(clean && size.every(Boolean), selector + ' holds its space with ' + kind + ' loading and no old drawing ' + size);
   return async (loaded = 'image') => {
     await frame.locator(loaded).first().waitFor({ state: 'attached', timeout: 8000 });
-    const now = await frame.evaluate(pictureSize);
+    const now = await sizeOnPage(frame);
     check(size.every((n, i) => n === now[i]), selector + ' fills the same frame ' + size + ' → ' + now);
   };
 }
@@ -1978,12 +1983,12 @@ async function watchPictureFades(page) {
 async function waitingBackground(page, selector, file, off = false) {
   await watchPictureFades(page);
   const frame = page.locator(selector).first();
-  const before = await frame.evaluate(pictureSize);
+  const before = await sizeOnPage(frame);
   check(before.every(Boolean) && await frame.evaluate(el => getComputedStyle(el).backgroundImage === 'none'),
     selector + ' starts on plain ground');
   return async () => {
     await page.waitForFunction(([sel, name]) => getComputedStyle(document.querySelector(sel)).backgroundImage.includes(name + '.'), [selector, file]);
-    const after = await frame.evaluate(pictureSize);
+    const after = await sizeOnPage(frame);
     const fade = await frame.evaluate(el => window.__fades.has(el));
     check(before.join() === after.join() && fade !== off, selector + ' keeps its dimensions and respects Motion ' +
       JSON.stringify({ before, after, fade, off }));
