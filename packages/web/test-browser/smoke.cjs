@@ -33464,7 +33464,7 @@ async function webkitOffice(browser) {
     await page.waitForSelector('#plan-ask');
     const ask = await page.textContent('#plan-ask');
     const tap = await page.$eval('#plan-ask button[id^="plan-askfix-"]', b =>
-      b.offsetWidth >= 44 && b.offsetHeight >= 44 && document.documentElement.scrollWidth <= innerWidth);
+      b.offsetWidth >= 44 && b.offsetHeight >= 44 && document.documentElement.scrollWidth <= window.innerWidth);
     await page.click('#plan-ask button[id^="plan-askfix-"]');
     const fixed = (await saved(page)).answers.cards;
     await toWeek(page);
@@ -33503,7 +33503,7 @@ async function webkitOffice(browser) {
         await airWeek(page, reason, bold);
         const ep = (await saved(page)).world.tv.episodes.at(-1);
         const lines = await page.$$eval('#air-result-rows + .ad-line', els => els.map(e => e.textContent));
-        const fits = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+        const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
         const shown = await page.textContent('#air-result');
         const action = week === 22 ? /sent the camera in close/ : week === 25 ? /rang the bell/ :
           bold ? /stayed with the match/ : /called for a quick finish/;
