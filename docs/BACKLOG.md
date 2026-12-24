@@ -782,15 +782,17 @@ The results page is about 4,200 px tall. The newspaper takes the first 3,150. Un
 
 ### 190. The office works against the December main event you pinned (raised 2026-12-24, from a tester's eight seasons)
 
-**Status:** a bug, reproduced in Version 364's build. Next to fix.
+**Status:** a bug, reproduced and understood. Being fixed as Version 365 (I498).
 
 The tester: "During my final season, I repeatedly had to resolve conflicts between my planned December main event and the office's proposed bookings."
 
 **Tried in four new careers** (territories 1, 4, 5 and 7, Veteran). Play ahead to week 40, press *Make it the headliner* on a pair from the December list, then take the office's cards every week.
 
 - **All four hit a conflict in week 47, November's big show.** In 4 and 5 the booker suggested a different winner or finish from the one his own plan set down. In 7 he settled the feud that night, a month before the date you pinned.
-- **In 1 the plan never had a chance.** One of the pair was in a feud of the office's. The office never ended it, so yours never started. Home said *on track* from week 41 to 46, and the first warning came in the last week it could start, with nothing to press.
-- After that it asked you to stop the week four more times about a plan that was already lost.
+- **In 1 the plan never had a chance.** One of the pair was in a feud of the office's. The office never ended it, so yours never started. The December list and the Feuds tab named the feud in the way. The Card page, where you run the week, said *on track* from week 41 to 46. Its first warning came in the last week yours could start, with nothing to press.
+- After that it stopped the week four more times over a plan that was already lost.
+
+**Cause of the first:** in a big show's week the plan's result went onto the road card only. Saturday's card kept the booker's own version.
 
 **What it should do**
 

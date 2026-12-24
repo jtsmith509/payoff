@@ -207,7 +207,10 @@ The release owner edits this table. Everyone else reads it.
 | Advice that follows the match you tap (BACKLOG 174) · **shipped** | 362 | I495 | 1650–1659 |
 | A card for every wrestler (BACKLOG 129) · **shipped** | 363 | I496 | 1660–1669 |
 | The music plays on (BACKLOG 187) | 364 | I497 | 1573 changed |
-| Next free | 365 | I498 | 1670 onward |
+| The office follows the December plan (BACKLOG 190) | 365 | I498 | 1670–1679 |
+| The station has more to say (BACKLOG 191) | 366 | I499 | 1680–1689 |
+| The booking page on one screen (BACKLOG 180, 181, 185) | 367 | I500 | 1690–1699 |
+| Next free | 368 | I501 | 1700 onward |
 
 ## Shared files
 
