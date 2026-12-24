@@ -33344,11 +33344,22 @@ async function webkitOffice(browser) {
   }
 
   // 1342. On the last night of Channel 6 the shortlist, the speakers and the full bill promise no more tickets.
+  // In a season begun before the offers, whose desk still picks a bout and a voice (I439).
   {
     const { ctx, page, errors } = await fresh(browser);
-    await page.click('#playtests summary');
-    await page.click('#playtest-open-c6-w38');
-    await page.waitForSelector('#price-goal', { timeout: 240000 });
+    await page.click('#new-game');
+    await page.click('#scenario-channel-6');
+    await page.click('#advanced summary');
+    await page.fill('#seed', '2');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const older = await saved(page);
+    delete older.world.tvRules;
+    await marketPosition(page, older);
+    for (let k = 0; k < 10 && (await saved(page)).world.week + 1 < 38; k++) await playAheadTo(page, 'Week 38', '#recap');
+    await toWeek(page);
+    await takeRenewals(page);
     await page.click('#confirm-owner');
     await runCards(page);
     await page.waitForSelector('#broadcast-air', { timeout: 60000 });
