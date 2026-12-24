@@ -14,13 +14,15 @@ Two test runs on Version 331 compared what different pages say about the same fa
 4. **"Keep building" stops at a visitor's last date.** Version 332 (I465) taught the pitch and the plan about a visitor's dates. The paper's line for next week (`nextCall` in `packages/web/src/call-lead.ts`) still says "Next week: keep building" after the visitor has worked the last one. Say the visitor has gone, and what that leaves: a new opponent for the one who stays.
 5. **Heavy bookings in week one.** In a new career's first week the paper can say "Lone Pine went quiet for the Terror after four weeks of heavy bookings." The dates behind it are from before the player arrived. In the first four weeks, say the town had seen plenty of the wrestler before you took over. The same goes for the *Lately* line in the Talent File, which uses the same reason.
 
+6. **Two small ones on the booking page (Version 345).** Each big portrait has a small copy of the same face in its corner. It opens the Talent File, and nothing says so. Use the file mark the game already has for that, or a short word, at the same 44 px. And a rating's range says "(centre 2.50)", which is British spelling in an American town. Say "about 2.50" or drop it where the range is enough. Look for the same word in the crowd's range and in Matchups' tooltips.
+
 Then one line, not a rule: on Champion, *Then and now* leaves the average crowd out, and one press away each night's crowd is public. Keep both. Say in the comparison's note that the crowds are in each night's report.
 
 Start from `origin/release-next`.
 
 ## Files
 
-`packages/web/src/hub/model.ts`, `packages/web/src/ui/Home.tsx`, `packages/web/src/air-words.ts`, `packages/web/src/call-lead.ts`, `packages/web/src/main.ts`, `packages/web/src/screens/board-rows.ts`, the tests beside them, `packages/web/test-browser/smoke.cjs`, `docs/DECISIONS.md`, `docs/BACKLOG.md`. For item 5 you may also change `reactionLine` in `packages/engine/src/sim/crowd.ts` and its callers, if that changes only words. If it would change a saved world or a replay, fix the words on the page and leave the engine alone.
+`packages/web/src/hub/model.ts`, `packages/web/src/ui/Home.tsx`, `packages/web/src/air-words.ts`, `packages/web/src/call-lead.ts`, `packages/web/src/main.ts`, `packages/web/src/screens/board-rows.ts`, `packages/web/src/screens/bout-steps.ts`, `packages/web/src/match-wall.ts`, the tests beside them, `packages/web/test-browser/smoke.cjs`, `docs/DECISIONS.md`, `docs/BACKLOG.md`. For item 5 you may also change `reactionLine` in `packages/engine/src/sim/crowd.ts` and its callers, if that changes only words. If it would change a saved world or a replay, fix the words on the page and leave the engine alone.
 
 ## You decide
 
