@@ -156,8 +156,8 @@ export function boutSteps(slot: Slot, minutesBox: HTMLInputElement): { steps: Ar
     const file = page.who(w);
     file.setAttribute('aria-label', `Talent File for ${name(w)}`);
     file.title = `Open ${name(w)}’s Talent File`;
-    // The portrait beside it has the face. This says what the corner opens (I488).
-    file.replaceChildren(h('span', { class: 'file-mark', 'aria-hidden': 'true' }, page.ic('files', 18), 'File'), h('span', { class: 'visually-hidden' }, name(w)));
+    // The portrait beside it has the face. This says what the corner opens (I488); the word is drawn by the styles, so the button's text stays the name.
+    file.replaceChildren(h('span', { class: 'file-mark', 'aria-hidden': 'true' }, page.ic('files', 18)), h('span', { class: 'visually-hidden' }, name(w)));
     const pick = () => {
       page.focusAfter = s.finish && !draw ? `winner-${w}` : `finish-${markFinish && markFinish !== 'draw' ? markFinish : 'clean'}`;
       const next = { ...live(), plannedWinner: w };

@@ -35778,9 +35778,9 @@ async function webkitOffice(browser) {
       await page.click('#confirm-owner');
       await page.waitForSelector('#step-winner', { timeout: 60000 });
       await page.evaluate((s) => { document.documentElement.dataset.text = s; }, size);
-      const marks = await page.$$eval('#step-winner .pick-side .name', (els) => els.map((e) => { const r = e.getBoundingClientRect(), m = e.querySelector('.file-mark'), t = m?.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), text: m?.textContent ?? null, icon: !!m?.querySelector('svg'), inside: !!t && t.left >= r.left - 1 && t.right <= r.right + 1 && t.top >= r.top - 1 && t.bottom <= r.bottom + 1, name: e.textContent }; }));
+      const marks = await page.$$eval('#step-winner .pick-side .name', (els) => els.map((e) => { const r = e.getBoundingClientRect(), m = e.querySelector('.file-mark'), t = m?.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), text: m && window.getComputedStyle(m, '::after').content, named: e.textContent !== '' && !/^File/.test(e.textContent), icon: !!m?.querySelector('svg'), inside: !!t && t.left >= r.left - 1 && t.right <= r.right + 1 && t.top >= r.top - 1 && t.bottom <= r.bottom + 1, name: e.textContent }; }));
       seen.push([width, marks]);
-      if (marks.length !== 2 || marks.some((m) => m.w < 44 || m.h < 44 || m.text !== 'File' || !m.icon || !m.inside)) issues.push([width, marks]);
+      if (marks.length !== 2 || marks.some((m) => m.w < 44 || m.h < 44 || m.text !== '"File"' || !m.named || !m.icon || !m.inside)) issues.push([width, marks]);
       await page.$eval('#step-winner', (e) => e.scrollIntoView({ block: 'center' }));
       await page.raw.click('#step-winner .pick-side .name');
       if (!(await page.raw.waitForSelector('#file-dialog[open], dialog[open] #card-biography', { timeout: 10000 }).catch(() => null))) issues.push([width, 'no file']);

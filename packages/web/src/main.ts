@@ -128,7 +128,7 @@ import { closerNightLine, defaultPlace, fitTargets, spotLine, flipPlace, insertP
 import { crewLine, FALL_WORDS, officialResult } from './official';
 import { bigNews, type NewsLine } from './big-news';
 import { finishOffer, reviewBooking, undoFinish, type FinishEdit } from './finish-change';
-import { finishReview, omissions, addIndex, boutResult, displayRows, groupWarnings, promoAnchorMissing, promoMoves } from './running-order';
+import { finishReview, omissions, addIndex, boutResult, displayRows, groupWarnings, promoAnchorMissing, promoMoves, withoutFactor } from './running-order';
 import { slipEffect, slipKind, slipQuote } from './promo-slip';
 import { alternativePair, matchupWarning } from './matchup-warnings';
 import { bookersMarks, bookersSuggestion, decemberReasons, proposalLines } from './booker-main';
@@ -398,6 +398,7 @@ const setup: { scenarioId: string; seedText: string; difficulty: Difficulty; gui
 const level = (): Difficulty => game?.difficulty ?? 'standard';
 /** Hard: no projected numbers anywhere. */
 const blind = () => level() === 'hard';
+const warnText = (text: string): string => (blind() ? withoutFactor(text) : text);
 /** Easy shows the middle half of a forecast instead of its middle 80% (a normal approximation: z 0.674 against 1.282). */
 const EASY_NARROW = 0.674 / 1.2816;
 /** Why the last takeover failed, shown beside the territory field. */
@@ -12589,7 +12590,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     if (!his || !d.view.pairs.get(k)?.program) return w;
     return { ...w, text: `${w.text} ${Cap(bookerName())} books it anyway: it's a running feud, and he keeps feuds on the card.` };
   };
-  const warnNodes = (ws: readonly BookingWarning[] | undefined) => (ws ?? []).map((w) => h('p', { class: 'warn-line booking-warn' }, ic('alert', 12), ` ${w.text}`));
+  const warnNodes = (ws: readonly BookingWarning[] | undefined) => (ws ?? []).map((w) => h('p', { class: 'warn-line booking-warn' }, ic('alert', 12), ` ${warnText(w.text)}`));
   /** The card's warnings once each, above the running order (audit pass 3), each naming the rows it's about as links that open them. */
   const warnBox = (which: 'loop' | 'big', warns = cardWarnings(which)): HTMLElement => {
     const ms = cardOf(which).matches;
@@ -12599,7 +12600,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     const sold = which === 'big' ? promiseNote('sold-warning', 'li', ms.at(-1)?.wrestlers) : null;
     return h('ul', { class: 'plain card-warnings', id: `${which}-warnings`, 'aria-live': 'polite', hidden: !groups.length && !sold },
       sold,
-      groups.map((g, gi) => h('li', { class: 'warn-line booking-warn' }, ic('alert', 12), ` ${g.text} `,
+      groups.map((g, gi) => h('li', { class: 'warn-line booking-warn' }, ic('alert', 12), ` ${warnText(g.text)} `,
         h('span', { class: 'warn-on' }, '(', g.rows.map((key, j) => [j ? ', ' : null,
           h('button', { type: 'button', class: 'link', id: `${which}-warn-${gi}-${j}`, 'data-row': `${which}-${key}-row`,
             onclick: () => { openRow = { which, key }; rowChange = null; focusAfter = `${which}-${key}-row`; render(); } }, name(key))]), ')'))));
@@ -13377,7 +13378,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
       const settled = settledWords(d.view, s.wrestlers[0], s.wrestlers[1], name);
       return [
         block ? h('p', { class: 'error' }, ic('lock', 13), ' ', block.text) : null,
-        ...ws.map((w) => h('p', { class: 'warn-line booking-warn' }, ic('alert', 12), ` ${w.text}`)),
+        ...ws.map((w) => h('p', { class: 'warn-line booking-warn' }, ic('alert', 12), ` ${warnText(w.text)}`)),
         towns,
         ((met) => (met ? h('p', { class: 'warn-line', id: 'bout-repeat' }, ic('alert', 12), ` ${met}`) : null))(metNote(base.kind, s.wrestlers[0], s.wrestlers[1])),
         settled ? h('p', { class: 'warn-line', id: 'bout-settled' }, ic('alert', 12), ` ${settled}`) : null,

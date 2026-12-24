@@ -31,6 +31,9 @@ export function boutResult(
 /** "the main event", "the main event and the opener", "the main event, the third bout and the opener". */
 const listed = (xs: readonly string[]): string => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
 
+/** A warning for Champion, which shows no figures: the same words without how much the crowd holds back (I488). */
+export const withoutFactor = (text: string): string => text.replace(/ \(×[\d.]+\)/, '');
+
 /** The engine's same-side warning names its bout ("Two faces in the opener: …"); grouped, it names every bout once. */
 const SAME_SIDE = /^(Two (?:faces|heels)) in (the [^:]+): (.*)$/s;
 
