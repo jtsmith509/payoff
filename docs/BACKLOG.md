@@ -402,7 +402,7 @@ The belt had about 8 reigns in two years, close to a new champion every three mo
 
 ### 143. Music (raised 2026-12-23)
 
-**Status:** the owner wants "enough music so it's not noticeably repetitive" (2026-12-24, D240). [The brief](MUSIC-BRIEF.md) now plans twelve tunes by one small band, about 40 minutes before a repeat. The first six arrived on 2026-12-24, about 20 minutes before a repeat, which is enough to switch music on. More can follow. The player is queued as [Q114](queue/Q114-the-office-music.md) (Version 354). **With the owner:** the generator's license terms, which need one written yes from MegaScenes: they were made with Google's Lyria 3 Pro ([the brief](MUSIC-BRIEF.md)).
+**Status:** the owner wants "enough music so it's not noticeably repetitive" (2026-12-24, D240). [The brief](MUSIC-BRIEF.md) now plans twelve tunes by one small band, about 40 minutes before a repeat. **The player and the first six tunes are built for Version 354 and joined to the next release** ([Q114's report](queue/reports/Q114.md)): about 20 minutes before a repeat, on for a new player and easy to turn off (D244). The owner confirmed the tunes can be used. **With the owner:** more tunes, one prompt at a time, from 1,000 credits.
 
 **What the owner asked for:** "high quality but synthetic era appropriate music. I'm thinking just instrumentals, maybe slow jazz or big band, something that repeats simply so we're not having to make massive amounts of music."
 
@@ -416,7 +416,7 @@ The belt had about 8 reigns in two years, close to a new champion every three mo
   - The year's biggest night: its own opening, for item 93.
 - **One small band through all of them,** so many tunes still sound like one game.
 - **Quiet during matches.** The crowd and the bell carry those.
-- **Its own switch and volume,** apart from Sound. It starts only after the player presses something, as browsers require. Whether it's on by default is the owner's call.
+- **Its own switch and volume,** apart from Sound. It starts only after the player presses something, as browsers require. It's on for a new player (D244).
 - **Separate files, loaded when needed.** The page has almost no room left under its 3 MiB limit. A tune is about 2 MB. The offline single file plays without music.
 - **How it gets made:** the owner runs a generator from a brief we write, then picks from a few tries. Ask for an original tune, never a named song, band or player. Keep the generator's license terms with the files, and check they allow a game that's sold.
 

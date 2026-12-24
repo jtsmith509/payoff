@@ -14,7 +14,6 @@ Each lane works from the top.
 |---|---|---|---|
 | [Q110 · Repair the phone](Q110-repair-the-phone.md) | Build | `queue/q110-repair-the-phone` | 350 · I483 · 1530–1539 |
 | [Q111 · Drawing Power](Q111-drawing-power.md) · follows Q110 | Build | `queue/q111-drawing-power` | 351 · I484 · 1540–1549 |
-| [Q114 · The office music](Q114-the-office-music.md) | Build | `queue/q114-the-office-music` | 354 · I487 · 1570–1579 |
 | [Q115 · One answer on every page](Q115-one-answer.md) | Build | `queue/q115-one-answer` | 355 · I488 · 1580–1589 |
 | [Q117 · A payoff at every December Classic](Q117-a-payoff-in-december.md) | Build | `queue/q117-a-payoff-in-december` | 356 · I489 · 1590–1599 |
 | [Q89 · Theme, Back and safe keys](Q89-theme-back-and-keys.md) | Build | `queue/q89-theme-back-and-keys` | 335 · I468 · 1380–1389 |

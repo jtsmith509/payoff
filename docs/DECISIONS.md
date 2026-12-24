@@ -508,6 +508,11 @@ The designer answered 52 questions through a Codex interview chat while travelin
 - *A phone:* one column; the poster opens in place under its row. At 900 px and up, the list is the left column and the poster stays beside it (my call: the poster is inside its row in the page, laid beside the list with `display: contents`, so one tree serves both widths and a screen reader meets it after its row).
 
 
+**D244. Music is on for a new player, and easy to turn off** (the owner, 2026-12-24: "Yes. On, and easy to turn off."; then "Confirmed we can use the songs."). Settles the question D239 and D240 left open, and clears the first six tunes for the game. Version 354.
+- *The first tune brings its own off button:* a small note, *Music is on*, with *Turn it off* and *Keep it*. It shows once in a browser.
+- *After that:* the menu in a game has *Turn music off*. The switch and volume are in Settings too, which only opens from the title page.
+- *More music is coming:* the owner bought 1,000 credits, about 43 tunes. Three more office tunes come first, then show night. Ring announcing and sound effects go to other makers ([the brief](MUSIC-BRIEF.md)).
+
 **D243. The first year stays as it is** (the owner, 2026-12-24: "Yes, leave the first year as it is"). Closes BACKLOG 28.
 
 - *The miss, accepted:* Promotion Mode fills 83.5% of its seats in year one, over the 40–80% target (D78). Sandbox fills 77.1%. Port Quinlan does it alone, selling out 94% of its nights. By year three Promotion is at 69.3%.
