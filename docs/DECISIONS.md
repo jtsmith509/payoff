@@ -6482,3 +6482,10 @@ A station review with no counting shows is an early look. In the deciding week t
 - For scouting, keep lookup positions outside the save. Update the records of those who worked, reuse unchanged entries and rebuild the positions after a load or a change of keys. A single appearance never counts as an observation of a pair.
 - Keep the results page as it is. Skipping the header measurement moved the layout work to focus. See the [timings and comparison](MARKET-REPORT.md#quicker-weeks-in-version-329).
 - *Checks.* No test changed. Existing `market-tick`, `week-lookups`, `ai` and browser 970–977 and 1240. The same 8,320 weekly worlds, 20 midpoint saves and 1,040 reloaded weeks as `ae9d78f0`.
+
+**I459 (2026-12-23). Split the page file, part 5 (Version 326, Q72).** Page structure only. The engine, saves, player choices and screen text stay the same.
+
+- `screens/bout-steps.ts` builds Winner, Stipulation, Finish, Minutes and the length plot for the call and the full card. The builder supplies the slot, the booker’s suggestion and the actions. It keeps editing, validation, undo and commit.
+- `screens/broadcast-panels.ts` builds the earlier pick desk and connects the offers desk to its controls. The page still owns the draft, the marked bout, the warning about a missing wrestler and the answer.
+- `week-money.ts` works out other costs in cents, keeps the Books’ signed dollars and flags when the printed parts round differently. Removed the unused calculation that assigned the rounding difference to other costs.
+- *Checks.* Migrated the six weekly money cases and added the Channel 6 week 38 half-dollar loss and a case where the rounded parts agree. No browser check changed. See [the report](queue/reports/Q72.md) for the four-width comparison and page size.

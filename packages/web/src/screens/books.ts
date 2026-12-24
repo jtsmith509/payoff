@@ -1,3 +1,4 @@
+import { signedDollars } from '../week-money';
 import { q4, dollars, price, countRange, starText, FINISH_WORDS, worded, Cap, countWord, listNames } from './formatters';
 import { HOME_PROMOTION, isMaskedRingName, PREMISE_TITLE, type Weekday } from '@payoff/engine';
 import { h, type Child } from '../dom';
@@ -155,7 +156,6 @@ function occupancyGrid(reports: readonly WeekReport[]): HTMLElement | null {
   return h('figure', { class: 'trend-chart tone-crowd', id: 'trend-occupancy', onclick: pick }, h('figcaption', { class: 'label' }, 'Occupancy by town: open a cell for its night'), page.raw(svg, 'tc-svg'),
     h('div', { class: 'tc-scale', 'aria-hidden': 'true' }, h('span', { class: 'note' }, 'Empty'), h('span', { class: 'tc-ramp' }), h('span', { class: 'note' }, 'Full')), table);
 }
-export const signedDollars = (c: number) => `${c >= 0 ? '+' : '−'}${dollars(Math.abs(c))}`;
 /**
  * Dollars for figures shown to be added up (the 0.54.0 packet): whole dollars when every figure is whole, else all to the
  * cent, so "$689.50 − $810.00 = −$120.50" and never "$690 − $810 = −$121".

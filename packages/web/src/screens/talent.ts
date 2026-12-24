@@ -15,7 +15,7 @@ import { type TalentView, rememberedView, TALENT_VIEW_KEY, TALENT_VIEWS, FREE_VI
 import { titleOf } from '../title';
 import { raiseRange, RAISE_HELP, fixLine, raiseCostLine } from '../underpay-copy';
 import { weekCardsNow, rosterRows, powerCell, type RosterRow, crowdMark } from './board-rows';
-import { signedDollars } from './books';
+import { signedDollars } from '../week-money';
 import { whyPair, whyNote, startPairs } from './feuds';
 import { listNames, slotTitle, pointsText, dollars, grade, Cap, cellText } from './formatters';
 import { freeAgents } from './free-agents';
