@@ -8,11 +8,11 @@ It's a weekday night in 1952. The show's over in the next town, the phone has st
 
 ## How it stays fresh
 
-- **Twelve tunes of two to three minutes,** with about a minute of quiet after each. That's roughly 40 minutes before you hear anything twice.
-- **The order changes every time round.** Every tune plays once before a new round starts, and a tune from the end of one round never opens the next. After the first 40 minutes no tune comes back in less than about 25. The game remembers where it was between sessions.
+- **Twelve tunes of two to three minutes,** three seconds apart. That's roughly 28 minutes before you hear anything twice. (Until Version 364 a minute of quiet followed each. It sounded like the music had stopped.)
+- **The order changes every time round.** Every tune plays once before a new round starts, and a tune from the end of one round never opens the next. With twelve, no tune comes back until at least six others have played. The game remembers where it was between sessions.
 - **Each has its own speed, key and lead instrument,** so two in a row don't sound like the same tune.
 - **One small band plays them all,** so it still sounds like one game.
-- Tunes can be added one at a time. Six is enough to switch music on, at about 20 minutes before a repeat.
+- Tunes can be added one at a time. Six is enough to switch music on, at about 14 minutes before a repeat.
 
 ## The first tune
 
@@ -38,7 +38,7 @@ The owner sent one on 2026-12-24 and chose it as **the sound for the whole set**
 | 8 | 2:37 | 74 beats a minute, E major, the organ blues. The steadiest of the set. Closest in sound to tune 1 | 10 |
 | 9 | 2:28 | 108 beats a minute, D, a light swing with a clarinet. The quickest of the nine, and very quiet for its first eight seconds. Closest in sound to tune 1 | 6 |
 
-**Nine office tunes, 21 minutes of music.** With a minute of quiet after each, about 30 minutes pass before a repeat. All nine are in the repository for Version 354, trimmed and brought to one loudness. Most are recorded hot enough to clip, tune 3 the most, so a WAV or a quieter export is worth having if the generator offers one.
+**Nine office tunes, 21 minutes of music.** Three seconds apart, about 22 minutes pass before a repeat. All nine are in the repository for Version 354, trimmed and brought to one loudness. Most are recorded hot enough to clip, tune 3 the most, so a WAV or a quieter export is worth having if the generator offers one.
 
 **Show night (backlog 170).** Three pieces and the ring announcer are in hand. The originals are in [design/show-sounds](../design/show-sounds/README.md). Nothing plays them yet.
 

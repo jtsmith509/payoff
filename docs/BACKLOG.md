@@ -371,7 +371,7 @@ The belt had about 8 reigns in two years, close to a new champion every three mo
 
 ### 143. Music (raised 2026-12-23)
 
-**Status:** the owner wants "enough music so it's not noticeably repetitive" (2026-12-24, D240). [The brief](MUSIC-BRIEF.md) now plans twelve tunes by one small band, about 40 minutes before a repeat. **The player and nine tunes shipped in Version 354** (I487, [Q114's report](queue/reports/Q114.md)): about 30 minutes before a repeat, on for a new player and easy to turn off (D244). The owner confirmed the tunes can be used. Music for show night is item 170.
+**Status:** the owner wants "enough music so it's not noticeably repetitive" (2026-12-24, D240). [The brief](MUSIC-BRIEF.md) now plans twelve tunes by one small band, about 40 minutes before a repeat. **The player and nine tunes shipped in Version 354** (I487, [Q114's report](queue/reports/Q114.md)), on for a new player and easy to turn off (D244). Since Version 364 they're three seconds apart (187), about 22 minutes before a repeat. The owner confirmed the tunes can be used. Music for show night is item 170.
 
 **What the owner asked for:** "high quality but synthetic era appropriate music. I'm thinking just instrumentals, maybe slow jazz or big band, something that repeats simply so we're not having to make massive amounts of music."
 
@@ -467,7 +467,7 @@ Nobody needed the locked storylines, the list of openings or another reminder th
 
 ### 161. A payoff at every December Classic (raised 2026-12-24, from Q100)
 
-**Status:** the owner said yes on 2026-12-24 (D241). Queued as [Q117](queue/Q117-a-payoff-in-december.md) (Version 356).
+**Status:** the owner said yes on 2026-12-24 (D241). **Built for Version 356 and joined to the next release** (I489, [the report](queue/reports/Q117.md)). It lifts the season's win rate with the booker making every choice from 46.5% to 65%, more than the 15 points the brief allowed, so the owner decides whether the story's goals should be harder.
 
 In Road to December, 26 of 100 territories still reach the Lamplight Classic with no feud ready to settle. [Q100](queue/reports/Q100.md) found one cause for 23 of them: the booker settles every feud he has in November, and a new one can't be ready in the weeks left. An ordinary career doesn't have the problem. All 100 had a feud ready for their first December.
 
@@ -763,6 +763,18 @@ The results page is about 4,200 px tall. The newspaper takes the first 3,150. Un
 - **On a phone** the tiles stack two across and nothing scrolls sideways.
 
 **Fits with:** 185. "Crowds against the forecast" and "Bouts against the booker's forecast" are already on this page, folded shut under *The week's numbers*. They belong on the tiles and cards.
+
+### 187. The music stops, and it's choppy (raised 2026-12-24)
+
+**Status:** **built for Version 364 and joined to the next release** (I497). The stutter wasn't reproduced, so the owner's ear on Safari decides whether it's gone.
+
+**What the owner said:** "The second song doesn't seem to play automatically.", then "It did, it's just choppy".
+
+**What was wrong:** the game left 45 to 75 seconds of silence between songs on purpose, which sounded like the music had stopped. Songs also played through the mixer that keeps the show's bells and falls on time, which holds only a sliver of sound ready.
+
+**Now:** three seconds between songs, played through the browser's own audio player, which reads well ahead.
+
+**If it still sounds choppy:** after a show the music starts a new song instead of finishing the one it was on. In a quick week that cuts every song short. It could pick up where it left off.
 
 ## Long term
 

@@ -715,7 +715,7 @@ async function fresh(browser, init, opts = {}) {
   }
   return { ctx, page, errors };
 }
-// I487. A short test signal followed by silence, long enough to exercise a pause and fade.
+// I487, I497. A short test signal followed by silence, long enough that only a check that moves to its end hears it end.
 // The two paths have distinct names. No recordings or test hooks ship in the page.
 function musicSite(files) {
   const html = fs.readFileSync(path.join(__dirname, '../dist/site/index.html'), 'utf8').replace(/<meta name="office-music"[^>]*>/, '');
@@ -725,7 +725,7 @@ function musicSite(files) {
 const musicLater = () => { if (!localStorage.getItem('payoff-music')) localStorage.setItem('payoff-music', 'off'); };
 async function listenForMusic(page, missAt = 0) {
   const requests = [];
-  const wav = require('node:buffer').Buffer.alloc(44 + 8000 * 2 * 17);
+  const wav = require('node:buffer').Buffer.alloc(44 + 8000 * 2 * 90);
   wav.write('RIFF'); wav.writeUInt32LE(wav.length - 8, 4); wav.write('WAVEfmt ', 8);
   wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22);
   wav.writeUInt32LE(8000, 24); wav.writeUInt32LE(16000, 28); wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34);
@@ -736,20 +736,19 @@ async function listenForMusic(page, missAt = 0) {
     return r.fulfill(requests.length === missAt ? { status: 404, body: '' } : { contentType: 'audio/wav', body: wav });
   });
   await page.evaluate(() => {
-    const events = window.musicTrace = { starts: [], stops: [], fades: [] };
-    const p = window.AudioBufferSourceNode.prototype, start = p.start, stop = p.stop;
-    const ramp = window.AudioParam.prototype.linearRampToValueAtTime;
-    p.start = function (...args) {
-      if (Math.abs(this.buffer?.duration - 17) < .02) { events.starts.push(args[1] || 0); window.tone = this; window.lastStart = this.context.currentTime; }
-      return start.apply(this, args);
+    const events = window.musicTrace = { starts: [], stops: [], levels: [] };
+    const p = window.HTMLMediaElement.prototype, play = p.play, pause = p.pause;
+    p.play = function () {
+      if (window.tone !== this) {
+        window.tone = this;
+        this.addEventListener('volumechange', () => events.levels.push([window.performance.now(), this.volume]));
+      }
+      events.starts.push({ at: window.performance.now(), from: this.currentTime });
+      return play.call(this);
     };
-    p.stop = function (...args) {
-      if (this === window.tone) events.stops.push((args[0] ?? this.context.currentTime) - this.context.currentTime);
-      return stop.apply(this, args);
-    };
-    window.AudioParam.prototype.linearRampToValueAtTime = function (value, end) {
-      if (window.tone && value === 0) events.fades.push(end - window.tone.context.currentTime);
-      return ramp.call(this, value, end);
+    p.pause = function () {
+      if (this === window.tone && !this.paused) events.stops.push(window.performance.now());
+      return pause.call(this);
     };
   });
   return requests;
@@ -33492,7 +33491,7 @@ async function webkitOffice(browser) {
     const on = await checked('#music-toggle') === 'true';
     const sound = await checked('#sound-toggle');
     await page.locator('#music-volume').press('ArrowRight');
-    const active = await page.evaluate(() => localStorage.getItem('payoff-music-volume') === '5' && window.tone.context.state === 'running');
+    const active = await page.evaluate(() => localStorage.getItem('payoff-music-volume') === '5' && !window.tone.paused && window.tone.volume === .5);
     await page.click('#music-off');
     const stopped = await page.evaluate(() => window.musicTrace.stops.length === 1 && localStorage.getItem('payoff-music') === 'off' && !document.getElementById('music-note'));
     const separate = sound === await checked('#sound-toggle') && await checked('#music-toggle') === 'false';
@@ -33514,7 +33513,7 @@ async function webkitOffice(browser) {
     const requests = await listenForMusic(page);
     const quiet = await page.evaluate(() => !localStorage.getItem('payoff-music-round'));
     await titleInfo(page);
-    await page.waitForFunction(() => window.tone?.context.currentTime > window.lastStart + .1);
+    await page.waitForFunction(() => window.tone?.currentTime > .1);
     const hide = hidden => page.evaluate(value => {
       Object.defineProperty(document, 'hidden', { configurable: true, value });
       document.dispatchEvent(new window.Event('visibilitychange'));
@@ -33525,7 +33524,7 @@ async function webkitOffice(browser) {
     await page.waitForFunction(() => window.musicTrace.starts.length === 2);
     const trace = await page.evaluate(() => window.musicTrace);
     await ctx.close();
-    check(quiet && paused && trace.starts[1] > 0 && requests.length === 1 && !errors.length,
+    check(quiet && paused && trace.starts[1].from > 0 && requests.length === 1 && !errors.length,
       'The first press starts the office and returning resumes the same tune ' + JSON.stringify({ quiet, paused, trace, requests, errors }));
   }
 
@@ -33541,38 +33540,38 @@ async function webkitOffice(browser) {
     } });
     deployment = null;
     await page.raw.waitForSelector('#ms-skip');
-    const fade = await page.evaluate(() => window.musicTrace);
+    await page.waitForFunction(() => window.musicTrace.stops.length === 1);
+    const fade = await page.evaluate(() => {
+      const { starts, stops, levels } = window.musicTrace, down = levels.filter(([, x]) => x < .4);
+      return { starts: starts.length, took: stops[0] - down[0][0], falls: down.every(([, x], i) => !i || x <= down[i - 1][1]), last: down.at(-1)[1], steps: down.length };
+    });
     await page.raw.click('#ms-skip');
     await page.waitForFunction(() => window.musicTrace.starts.length === 2);
     const results = !!(await page.raw.$('#results-screen'));
     await ctx.close();
-    const two = t => Math.abs(t - 2) < .1;
-    check(fade.fades.some(two) && fade.stops.some(two) && fade.starts.length === 1 && results && new Set(requests).size === 2 && !errors.length,
+    check(fade.took > 1500 && fade.took < 4000 && fade.falls && fade.last < .1 && fade.steps > 5 && fade.starts === 1 && results && new Set(requests).size === 2 && !errors.length,
       'The show fades the office for two seconds and results bring up the next tune ' + JSON.stringify({ fade, requests, results, errors }));
   }
 
-  // 1573. A broken prefetch must not spend the quiet minute. Only the following tune waits in memory.
+  // 1573. Each tune leads to the next in a few seconds with nothing pressed, even past a file that will not load (I497).
   {
     deployment = musicSite('one.mp3 two.mp3 three.mp3');
     const { ctx, page, errors } = await fresh(browser);
     deployment = null;
     const requests = await listenForMusic(page, 2);
     await titleInfo(page);
-    await page.waitForFunction(() => !!window.tone);
+    await page.waitForFunction(() => window.tone?.currentTime > .1);
     await page.evaluate(() => {
-      const later = window.setTimeout;
-      window.setTimeout = function (fn, wait, ...args) {
-        if (wait >= 44000 && wait <= 75000) window.waitForTune = wait;
-        return later.call(this, fn, wait, ...args);
-      };
-      window.tone.stop();
+      window.tone.addEventListener('ended', () => { window.overAt = window.performance.now(); });
+      window.tone.currentTime = window.tone.duration - .2;
     });
-    await page.waitForFunction(() => !!window.waitForTune || window.musicTrace.starts.length > 1);
-    const gap = await page.evaluate(() => ({ wait: window.waitForTune, plays: window.musicTrace.starts.length }));
+    await page.waitForFunction(() => window.musicTrace.starts.length === 2, null, { timeout: 15000 });
+    const gap = await page.evaluate(() => window.musicTrace.starts[1].at - window.overAt);
+    await page.waitForFunction(() => window.tone.currentTime > .1 && !window.tone.paused);
     await page.click('#music-toggle');
     await ctx.close();
-    check(gap.wait >= 44000 && gap.wait <= 75000 && gap.plays === 1 && requests.length === 3 && !errors.length,
-      'The next good tune waits out the quiet after a failed prefetch ' + JSON.stringify({ gap, requests, errors }));
+    check(gap > 2500 && gap < 8000 && requests.length === 3 && new Set(requests).size === 3 && !errors.length,
+      'The next good tune follows in a few seconds by itself ' + JSON.stringify({ gap, requests, errors }));
   }
 
   // 1574. The opening owns its sound. The desk waits for the title and its controls fit on a phone.
@@ -33684,7 +33683,8 @@ async function webkitOffice(browser) {
     const stops = await page.evaluate(() => window.musicTrace.stops.length);
     await page.click('#watch-again');
     await page.raw.waitForSelector('#ms-skip');
-    const aside = await page.evaluate(n => window.musicTrace.stops.length === n + 1 && window.musicTrace.starts.length === 2, stops);
+    await page.waitForFunction(n => window.musicTrace.stops.length === n + 1, stops);
+    const aside = await page.evaluate(() => window.musicTrace.starts.length === 2);
     await page.raw.click('#ms-skip');
     await page.waitForFunction(() => window.musicTrace.starts.length === 3);
     await ctx.close();
@@ -34758,7 +34758,7 @@ async function webkitOffice(browser) {
     check(!(await page.textContent('#planned-ends')).includes(`${nm(waiting[0]?.a)} vs ${nm(waiting[0]?.b)}`), 'the feud he holds is not one he ends this week');
     await page.setViewportSize({ width: 390, height: 844 });
     await page.$eval('#big-details', (e) => { e.open = true; });
-    check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.querySelector('#style-call').getBoundingClientRect().right <= innerWidth), 'the reasons fit a phone');
+    check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth && document.querySelector('#style-call').getBoundingClientRect().right <= window.innerWidth), 'the reasons fit a phone');
     // On Champion he keeps them to himself; in a game from before the rule he has none.
     for (const [what, change] of [['On Champion', (s) => { s.difficulty = 'hard'; }], ['A game begun before the rule', (s) => { delete s.world.decemberRules; s.engine = '0.76.0'; s.world.identity.engineVersion = '0.76.0'; }]]) {
       const save = JSON.parse(held); change(save);
@@ -34797,7 +34797,7 @@ async function webkitOffice(browser) {
     await page.waitForSelector('#plan-ask', { timeout: 60000 });
     check(/nothing left to settle at the Classic\. It’s too late/.test(await page.textContent('#classic-bare')), 'he warns that nothing is left for the Classic, and that it is too late to build it');
     check(!/one of your plans/.test(await page.textContent('#plan-ask')) && await page.getAttribute('#plans-strip', 'aria-label') === 'The Classic', 'the warning stands alone, with no plan of the player\'s broken');
-    check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'the warning fits a phone');
+    check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'the warning fits a phone');
     await page.click('#plan-cancel');
     check(!(await page.$('#plan-ask')) && (await saved(page)).world.week === 47, 'Not yet closes it and nothing has run');
     await page.click('#run-week');

@@ -3,6 +3,8 @@ import { browserSwitch } from './browser-switch';
 
 // On for a new player, and one press turns it off (D244).
 const DEFAULT_ON = true;
+/** The silence between two tunes. */
+const BREATH = 3000;
 const ROUND = 'payoff-music-round', VOLUME = 'payoff-music-volume', TOLD = 'payoff-music-told';
 export interface Round { order: string[]; index: number }
 
@@ -37,7 +39,9 @@ function write(key: string, value: unknown) {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* this tab only */ }
 }
 
-/** Only the hosted page carries the list. Share the unlocked context, never the show's gain.
+/** Only the hosted page carries the list. The tunes play through the browser's own audio player, which reads well ahead
+ * and so keeps going while the page is busy drawing. One player serves every tune: once a press has started it, Safari
+ * lets it go on to the next by itself. An iPhone fixes a player's volume, so there the page's mixer sets the level.
  * `first` runs once in a browser, as the first tune starts, unless the player has already used the switch. */
 export function officeMusic(context: () => AudioContext | null, first: () => void = () => {}) {
   const files = document.querySelector<HTMLMetaElement>('meta[name="office-music"]')?.content.split(' ').filter(x => /^[a-z0-9-]+\.mp3$/.test(x));
@@ -53,95 +57,105 @@ export function officeMusic(context: () => AudioContext | null, first: () => voi
     write(ROUND, round);
     pending = undefined;
   }
-  let audio: AudioContext | null = null, gain: GainNode | null = null;
-  let source: AudioBufferSourceNode | undefined, buffer: AudioBuffer | undefined;
-  let fading: AudioBufferSourceNode | undefined;
-  let request: AbortController | undefined, timer = 0, failures = 0;
-  let held = false, offset = 0, started = 0, quiet = 0, pressed = false;
+  let audio: HTMLAudioElement | null = null, gain: GainNode | null = null;
+  let loaded = false, url = '';
+  let request: AbortController | undefined, timer = 0, fading = 0, failures = 0;
+  let held = false, quiet = 0, pressed = false;
   let told = !!read(TOLD);
   const tell = () => { told = true; write(TOLD, true); };
   const level = () => volume / 10;
+  const loud = (x: number) => { if (gain) gain.gain.value = x; else if (audio) audio.volume = x; };
   const eligible = () => pressed && !held && !document.hidden && setting.on();
 
+  function unload() {
+    clearInterval(fading);
+    fading = 0;
+    audio?.pause();
+    loaded = false;
+    quiet = 0;
+  }
+
+  /** Pause keeps the tune and its place. Otherwise the tune is over, at once or after a two-second fade. */
   function stop(fade: boolean, pause = false) {
-    fading?.stop();
-    fading = undefined;
     request?.abort();
     request = undefined;
     clearTimeout(timer);
-    if (source && gain && audio) {
-      const now = audio.currentTime;
-      if (pause) offset += now - started;
-      source.onended = null;
-      if (fade) {
-        fading = source;
-        gain.gain.setValueAtTime(gain.gain.value, now);
-        gain.gain.linearRampToValueAtTime(0, now + 2);
-      }
-      source.stop(now + (fade ? 2 : 0));
-      source = undefined;
-      gain = null;
-    }
-    if (!pause) { buffer = undefined; quiet = offset = 0; }
+    if (pause && !fading) audio?.pause();
+    else if (fade && loaded && audio && !audio.paused) {
+      clearInterval(fading);
+      const from = Date.now();
+      fading = window.setInterval(() => {
+        const left = 1 - (Date.now() - from) / 2000;
+        if (left > 0) loud(level() * left);
+        else unload();
+      }, 50);
+    } else unload();
   }
 
   async function play() {
-    if (!eligible() || !audio || source || request || failures >= library.length) return;
-    const ctx = audio;
+    if (!eligible() || !audio || request || (loaded && !audio.paused) || failures >= library.length) return;
     const controller = request = new AbortController();
     try {
-      if (!buffer) {
+      if (!loaded) {
         const next = pending ??= nextTrack(library, round);
         const response = await fetch('/music/' + next.order[next.index], { signal: controller.signal });
         if (!response.ok) throw Error();
-        const decoded = await ctx.decodeAudioData(await response.arrayBuffer());
+        // Safari's player asks a server for part of a file, which ours doesn't serve. It reads a local copy happily.
+        const tune = await response.blob();
         if (controller.signal.aborted) return;
-        buffer = decoded;
+        if (url) URL.revokeObjectURL(url);
+        audio.src = url = URL.createObjectURL(tune);
+        loaded = true;
       }
       if (!eligible()) return;
       const delay = quiet - Date.now();
       if (delay > 0) { clearTimeout(timer); timer = window.setTimeout(play, delay); return; }
-      gain = ctx.createGain();
-      gain.gain.value = level();
-      gain.connect(ctx.destination);
-      source = ctx.createBufferSource();
-      source.buffer = buffer;
-      source.connect(gain);
-      source.onended = () => {
-        source = buffer = undefined;
-        gain = null;
-        offset = 0;
-        quiet = Date.now() + 45000 + Math.random() * 30000;
-        void play();
-      };
-      started = ctx.currentTime;
-      source.start(0, offset);
+      loud(level());
+      await audio.play();
+      if (controller.signal.aborted) return;
       advance();
       failures = 0;
       if (!told) { tell(); first(); }
-    } catch {
-      if (controller.signal.aborted) return;
+    } catch (e) {
+      // Not allowed yet: the tune stays loaded for the next press.
+      if (controller.signal.aborted || (e as Error).name === 'NotAllowedError') return;
       advance();
-      // A missing file during prefetch skips that file, never the rest between tracks.
+      // A missing file skips that file, never the breath between tunes.
       const until = quiet;
-      stop(false);
+      unload();
       quiet = until;
       if (++failures < library.length) timer = window.setTimeout(play, 0);
     } finally {
       if (request === controller) request = undefined;
     }
   }
+  function player() {
+    try {
+      const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+      if (session) session.type = 'ambient';
+    } catch { /* older browsers */ }
+    const el = new Audio();
+    el.addEventListener('ended', () => {
+      loaded = false;
+      quiet = Date.now() + BREATH;
+      void play();
+    });
+    el.load();
+    el.volume = .5;
+    const ctx = el.volume === .5 ? null : context();
+    if (ctx) {
+      gain = ctx.createGain();
+      gain.connect(ctx.destination);
+      ctx.createMediaElementSource(el).connect(gain);
+    }
+    return el;
+  }
   function wake() {
     pressed = true;
     if (!setting.on()) return;
     try {
-      if (!audio) {
-        try {
-          const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
-          if (session) session.type = 'ambient';
-        } catch { /* older browsers */ }
-      }
-      audio = context();
+      audio ??= player();
+      if (gain) context();
       void play();
     } catch { /* no audio available */ }
   }
@@ -163,14 +177,13 @@ export function officeMusic(context: () => AudioContext | null, first: () => voi
     adjust(n: number) {
       volume = n;
       write(VOLUME, n);
-      if (gain) gain.gain.value = level();
+      if (!fading) loud(level());
     },
     hold(on: boolean) {
       held = on;
       if (on) stop(true);
       else {
-        fading?.stop();
-        fading = undefined;
+        if (fading) unload();
         if (eligible()) void play();
       }
     },
