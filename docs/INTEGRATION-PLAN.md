@@ -72,6 +72,8 @@ Continue the booking review's ranked list, ranks 1–12 first: save safety (36),
 
 ## Track 2 · World history
 
+**Where it stands, 24 December 2026.** Step 1 is done. Step 2 has trial code on `study/history-on-255` but no written result, and nothing has been pushed to it since 20 December. Steps 3 to 5 haven't started. Backlog 189 holds the next steps.
+
 The world-history chat leads this track. The design is the frozen [V4.2](https://github.com/jtsmith509/payoff/blob/study/angle-p2/docs/superpowers/specs/2026-12-20-world-history-v4-2-design.md). It closes every open decision from the V4.1 review.
 
 1. **Put the reference on `main`.** Copy the V4.2 brief, its three parts, the field guide, the roadmap and the storage trial plan to `main`, documents only, in their existing `docs/superpowers/` paths. Earlier editions stay on `study/angle-p2`. The release owner merges it like any other branch.

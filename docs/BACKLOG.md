@@ -2496,6 +2496,35 @@ Towns with tastes came later (Version 285). They do read styles, so a town that 
 
 **Fits with:** 140 (Ring, Talk and Look, and clear types), 142 (who could win a real fight), 125 (a wrestler generator), 129 (stories need reasons to tell).
 
+### 189. Build the career database (raised 2026-12-24)
+
+**Status:** the design is finished and the plan is written. The work stopped on 20 December, after the first trial, and nothing from it is in the game. It had no backlog entry until now. The next step can start whenever the owner wants it.
+
+The owner: "Is the new database design complete? If so, is its implementation on the road map? If not, is completion on the road map?"
+
+**What exists**
+
+- **The design:** [V4.2](superpowers/specs/2026-12-20-world-history-v4-2-design.md), frozen on 20 December. It settles all the conditions from the V4.1 review.
+- **The order of work:** [eight phases, P0 to P7](superpowers/plans/2026-12-20-world-history-roadmap.md), and [Track 2 of the integration plan](INTEGRATION-PLAN.md#track-2--world-history), which the owner approved the same day.
+- **The trial:** test code on the branch `study/history-on-255` that saves the same career in a desktop database and in a browser one, then interrupts it at seven points. It has never been written up as a result, and it's pinned to Version 255.
+
+**Why it matters, and how soon**
+
+- Today's saves have room: three careers of eight years each, with their backups, use about 57% of what the browser allows ([Q66](queue/reports/Q66.md)).
+- Saves aren't the main reason, then. The record book, year ends, feud files and accounts all wait for it, and so do ambitions, promises and negotiations ([the gates](INTEGRATION-PLAN.md#gates-between-the-tracks)).
+- A rival promotion (131) roughly doubles what a career has to remember. The database should come first.
+
+**Next steps**
+
+1. **Finish the trial (P0 and P1).** Bring it up to the current version, run it on this container's browser and in Safari and Firefox where it can be, and write one page: does a browser keep a long career safe, how big does it get, and how fast does it open. It touches no game file.
+2. **The owner picks a storage layout** from that page, or stops here.
+3. **Record the world (P2),** as its own release that changes nothing the player sees.
+4. P3 onward follow the roadmap, one release decision each.
+
+**One thing to settle first:** the design spends a lot on converting careers made before it. The owner has since said "We can delete and scrub old saves, if necessary." If old careers don't have to come along, part of P3 and P7 falls away. The design is frozen, so that needs a written change to it.
+
+**Where it goes:** after the short-term list, before rival promotions (131).
+
 ## Shipped
 
 Built in full, or built in part with the rest folded into another item, which it names. Kept here with their numbers so old references still resolve.
