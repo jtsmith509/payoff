@@ -34759,6 +34759,106 @@ async function webkitOffice(browser) {
       'Only the printed crowd line changes its wording ' + printed);
     await ctx.close();
   }
+  // 1600. Taking over the card keeps the main event you called: the pair, winner, finish, falls and length all stay, and
+  // booking the same pair again leaves them alone. A call you haven't touched still opens an empty card (I490).
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await scratchRun(page, { seed: 2, level: 'standard' });
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#call-lock');
+    const slot = async () => (await saved(page)).build?.loop?.slots?.[0] ?? null;
+    const opened = await slot();
+    await page.click('#call-book-all');
+    await page.waitForSelector('#bout-title');
+    const empty = await slot();
+    check(!empty?.wrestlers, 'A call left alone opens an empty card ' + JSON.stringify(empty));
+    await ctx.close();
+    const b = await fresh(browser);
+    const p = b.page;
+    await scratchRun(p, { seed: 2, level: 'standard' });
+    await p.click('#confirm-owner');
+    await p.waitForSelector('#call-lock');
+    const mine = async () => (await saved(p)).build?.loop?.slots?.[0] ?? null;
+    const on = () => p.$$eval('#step-winner .step-opt[aria-pressed="true"], #step-finish .step-opt[aria-pressed="true"]', es => es.map(e => e.id).sort().join(','));
+    const pair = opened.wrestlers;
+    const other = await p.$$eval('#step-winner .step-opt', es => es.find(e => !e.querySelector('.booker-call')).id);
+    await p.click('#' + other);
+    await p.click('#finish-dirty');
+    await p.fill('#bout-minutes', '36');
+    await p.press('#bout-minutes', 'Tab');
+    const called = await mine(), calledOn = await on();
+    await p.click('#call-book-all');
+    await p.waitForSelector('#bout-title');
+    const taken = await mine(), takenOn = await on();
+    if (await p.$('#change-feud')) await p.click('#change-feud');
+    await openList(p);
+    await bookMatch(p, `#match-${pair[0]}-${pair[1]}, #match-${pair[1]}-${pair[0]}`);
+    const again = await mine(), againOn = await on();
+    const same = x => !!x && called.wrestlers.every(w => x.wrestlers?.includes(w)) && x.plannedWinner === called.plannedWinner && x.finish === called.finish && x.minutes === 36
+      && JSON.stringify(x.falls ?? null) === JSON.stringify(called.falls ?? null);
+    check(called.minutes === 36 && calledOn.split(',').length === 2, 'The call holds a winner, a finish and 36 minutes ' + JSON.stringify(called));
+    check(same(taken) && takenOn === calledOn, 'Booking every bout yourself keeps the main event you called ' + JSON.stringify({ taken, takenOn }));
+    check(same(again) && againOn === calledOn, 'Booking the same pair again keeps its winner, finish and length ' + JSON.stringify({ again, againOn }));
+    await p.reload();
+    await continueRun(p);
+    check(same(await mine()), 'The kept main event survives a reload ' + JSON.stringify(await mine()));
+    // A different pair is a new match: nothing carries over to it.
+    await buildLoop(p);
+    if (await p.$('#change-feud')) await p.click('#change-feud');
+    await openList(p);
+    const elsewhere = await p.$$eval('.mu-tile', (es, ids) => es.map(e => e.id).find(id => !ids.some(x => id.split('-').includes(x))), pair);
+    await bookMatch(p, '#' + elsewhere);
+    const fresh1 = await mine();
+    check(!!fresh1?.wrestlers && !fresh1.plannedWinner && !fresh1.finish, 'A different pair starts with nothing chosen ' + JSON.stringify(fresh1));
+    check(!errors.length && !b.errors.length, 'No errors taking over the card ' + [...errors, ...b.errors].join());
+    await b.ctx.close();
+  }
+  // 1601. A belt that changes hands in an earlier match leads the paper: its photograph, its caption and the first sentence.
+  // An injury that leads the paper is what its first sentence is about (I490).
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await walkPaper(page, 1);
+    const g = await saved(page);
+    const paper = async page => {
+      await page.click('#see-results');
+      await page.raw.waitForSelector('#results-title');
+      return page.evaluate(() => ({
+        head: document.querySelector('#results-title').textContent,
+        story: document.querySelector('#week-headline').textContent,
+        photo: document.querySelector('#fp-photo figcaption')?.textContent ?? '',
+      }));
+    };
+    const r = g.reports.at(-1), night = r.nights.at(-1), main = night.matches.at(-1), under = night.matches.find(m => m !== main && m.winner && m.winnerId);
+    for (const n of r.nights) for (const m of n.matches) delete m.belt;
+    night.kind = 'saturday'; night.day = 'Sat';
+    r.champ = { kind: 'new', name: under.winner, title: 'Heavyweight Championship' };
+    r.title = [`${under.winner} won the vacant Heavyweight Championship, beating ${under.winner === under.a ? under.b : under.a} in ${night.town}: a new champion.`];
+    r.titleChanges = [{ matchId: under.id, day: 'Sat', to: under.winnerId, from: null, finish: under.finish, title: 'Heavyweight Championship' }];
+    delete r.injured;
+    const loser = under.winner === under.a ? under.b : under.a;
+    await promotionRun(page, g);
+    const title = await paper(page);
+    check(title.head === under.winner + ' is champion' && title.photo.includes(under.winner) && title.photo.includes(loser) && !title.photo.includes('the main event'),
+      '1601. The new champion is in the photograph under the headline ' + JSON.stringify(title));
+    const last = name => name.split(' ').at(-1), first = title.story.split(/(?<=\.)\s/)[0];
+    check(first.includes(last(under.winner)) && first.includes(last(loser)) && /championship/i.test(first) && title.story.includes(main.a.split(' ').at(-1)),
+      '1601. The story opens on the title and still reports the main event ' + JSON.stringify(title.story));
+    // The injury: the road week as it ran, with a loser on the last night's undercard hurt.
+    const h = JSON.parse(JSON.stringify(g)), hr = h.reports.at(-1), stop = hr.nights.at(-1), bout = stop.matches.find(m => m.winner && m !== stop.matches.at(-1));
+    const hurt = bout.winner === bout.a ? bout.b : bout.a;
+    for (const key of ['champ', 'title', 'titleChanges']) delete hr[key];
+    hr.nights.at(-1).kind = 'loop'; hr.nights.at(-1).day = 'Fri';
+    hr.injured = hurt;
+    await ctx.close();
+    const b = await fresh(browser);
+    await promotionRun(b.page, h);
+    const injury = await paper(b.page);
+    const lead = injury.story.split(/(?<=\.)\s/)[0];
+    check(injury.head === hurt + ' injured in the ring' && injury.photo.includes(hurt) && /hurt|injured/i.test(lead) && lead.includes(last(hurt)) && lead.includes(stop.town),
+      '1601. The first sentence tells the injury the headline names ' + JSON.stringify(injury));
+    check(!errors.length && !b.errors.length, 'No errors printing the title and the injury ' + [...errors, ...b.errors].join());
+    await b.ctx.close();
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

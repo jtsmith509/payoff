@@ -82,7 +82,7 @@ export interface ReignFact { holder: string; won: number; day: string; from: str
  * change, or for an older report by the reign the lineage dates to the night. Either way the bout must have been won
  * decisively (clean or dirty) by the new holder, by wrestler ID, and he must not be the man he took it from.
  */
-export function titleBout(r: WeekReport, night: NightLine, reigns: readonly ReignFact[] = []): { bout: Bout; change: Pick<TitleChange, 'to' | 'from' | 'title'> } | null {
+export function titleBout(r: Pick<WeekReport, 'week' | 'champ' | 'titleChanges'>, night: NightLine, reigns: readonly ReignFact[] = []): { bout: Bout; change: Pick<TitleChange, 'to' | 'from' | 'title'> } | null {
   const decisive = (m: Bout) => m.finish === 'clean' || m.finish === 'dirty';
   for (const c of r.titleChanges ?? []) {
     if (c.day !== night.day || c.to === c.from) continue;

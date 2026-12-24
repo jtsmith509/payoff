@@ -6596,6 +6596,15 @@ A station review with no counting shows is an early look. In the deciding week t
 - Watch again uses the same plan while the results are open. It gives focus back to its button, without running the week or handing over the results again. Motion off and leaving the page keep their existing behavior. Highlights stays open.
 - *Checks.* show-play and show-after cover a minute on pause, remaining time at 2×, the bells, navigation and a title change on the undercard. Browser checks 1360–1362 cover focus, keys, taps, screen sizes, the three choices, replay and the stored bytes. On a sideways phone with a two-row control bar the falls slip uses tighter line spacing. Check 772 covers a wrapped heading and result as well as the booker’s note.
 
+**I490 (2026-12-24). Your main event stays yours, and the headline gets its match (Version 357, Q116).** Page only. The two serious problems from the test of the next release. No engine, save or booking changes.
+
+- A main event changed on the call now goes with the player into *Book every bout myself*, with its pair, winner, finish and length. The list folds to say it's booked. The booker's own pick, left alone, still leaves the slot open, so nobody inherits a match they didn't choose. A call that no longer fits this week's card is left behind, by the same rule the call itself uses.
+- In the matchups list, booking the pair that's already in the slot keeps its winner, finish and length. It used to replace them with the booker's.
+- When a new champion or an injury is the headline, the paper's story opens with that match: who beat whom, for which belt, where and when. A match below the main event is called one. The photograph and its caption show the same match. A headline about the main event reads as before.
+- The Show File clips its own night. When the week's headline happened somewhere else, the clipping takes the headline the show earned from its own main event.
+- Weeks saved before the short paper keep the words they had.
+- *Checks.* Four unit tests cover the headline's match and its sentence. Browser check 1600 changes a main event on the call, books the rest by hand, and books the same pair again from the list. Check 1601 reads the paper, its picture and the Show File in a week when the belt changes hands below the main event.
+
 **I487 (2026-12-24). The office music (Version 354, Q114, backlog 143).** Page and build only. The owner's nine office tunes are in (D240), and music starts on (D244). No engine, save or story changes.
 
 - The owner keeps each WAV or MP3 beside a license note. The import command checks every note before encoding. It trims the two edges, matches loudness and writes a small index and 96 kbps MP3 copies. Only the hosted page names the copies and only a library with tunes shows the Music switch and volume. The service worker leaves the music folder outside the offline store.

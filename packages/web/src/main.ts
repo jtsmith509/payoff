@@ -157,7 +157,7 @@ import { signedFixed } from './signed';
 import { compareHouses } from './card-advice';
 import { plainName } from './plain-name';
 import { faceLine, faceProgress, markPct, knownTier } from './face-goal';
-import { airNews, chooseEdition, readEditions, mentions, onBill, type Editions, loopLead, majorNews, samePair, sameResult, repeatSpan, turnNews } from './courier';
+import { airNews, chooseEdition, readEditions, mentions, newsBout, newsLine, onBill, type Editions, loopLead, majorNews, samePair, sameResult, repeatSpan, turnNews } from './courier';
 import { feudEndLine, ownerCalls, priceCallText, rosterCallText, soldCommon, soldTake, splitDecisions, thinTake } from './results-copy';
 import { classicReviewLine, closeYear, closesYear, compactReports, recordWeek, reviewDue, type YearFacts, type YearImproved, type YearReview } from './year';
 import { estimatedHeadline, potentialOf, potentialSortKey, potentialText, type Level, type Potential } from './potential';
@@ -5484,11 +5484,19 @@ function showBuilder(): void {
   dropPanel();
   view = atCardsStep() ? 'card' : 'home';
 }
-/** Book every bout myself (the call's, the big panel's): an empty builder for the card, on the Card tab. */
+/** Book every bout myself (the call's, the big panel's): a builder for the card on the Card tab, with any main event already called. */
 function startBuildOf(d: CardsDecision, which: 'loop' | 'big'): void {
   // From the call's panel or Home the build goes to the Card tab (A2: the builder never goes in a panel).
   showBuilder();
-  builds[which] = { slots: new Array<BoutPlan | null>(baseCardOf(d, which).matches.length).fill(null), active: 0, pick: 'feuds', problems: [], fixes: [] };
+  const base = baseCardOf(d, which), call = builds[which]?.call ? builds[which]!.slots[0] : null;
+  // The card the call opened on, as openCall and dropStaleCall read it: the demo's kept edits, else the booker's.
+  const cards = game?.draft?.key === d.key ? game.draft.value as WeekCards : d.proposal;
+  const main = (which === 'big' ? cards.big : cards.loop)?.matches.at(-1);
+  // What the player chose in the call comes with them (I490). The booker's own pick, left alone, still leaves the slot open.
+  const mine = call && main && keepCall(call, main) && JSON.stringify(call) !== JSON.stringify(openingCall(main)) ? call : null;
+  const slots = new Array<BoutPlan | null>(base.matches.length).fill(null);
+  if (mine) slots[0] = mine;
+  builds[which] = { slots, active: 0, pick: 'feuds', problems: [], fixes: [], ...(mine ? { listOpen: false } : {}) };
   clearBadMinutes(which);
   committed = null; // the Office's receipt has done its job once booking starts; the bar is the bout's now (D146)
   cardTab = which; focusAfter = 'bout-title'; save(); render();
@@ -7817,13 +7825,16 @@ function courierPicture(a: string, b: string, label: string, cls: string): HTMLE
 }
 /** The Courier's photograph of the big night's featured bout, with a dated caption. */
 function courierPhoto(r: WeekReport): HTMLElement | null {
-  const big = r.nights.find((n) => n.kind !== 'loop');
-  const f = big ? featuredBout(big) : null;
+  const show = r.nights.find((n) => n.kind !== 'loop');
+  // A new champion or an injury in the headline gets the picture too (I490).
+  const news = show ? newsBout(r) : null, big = news?.n ?? show;
+  const f = news ? { m: news.m, stole: false } : big ? featuredBout(big) : null;
   if (!big || !f) return null;
   const ids = f.m.ids ?? [idByName(f.m.a), idByName(f.m.b)];
   if (!ids[0] || !ids[1]) return null;
-  const day = big.day === 'Sat' ? 'Saturday' : big.day;
-  const caption = f.stole
+  const day = dayName(nightDate(r.week, big.day as Weekday));
+  const caption = news && news.m.slot !== 'main' ? `${f.m.a} and ${f.m.b}${news.change ? ', the title match,' : ''} on the undercard. ${day} in ${big.town}, ${dateLong(nightDate(r.week, big.day as Weekday))}.`
+    : f.stole
     ? `${f.m.a} and ${f.m.b} stole the show on the undercard${f.m.critic !== null ? `, ${starText(f.m.critic)} by our critic` : ''}. ${day} in ${big.town}, ${dateLong(nightDate(r.week, big.day as Weekday))}.`
     : `${f.m.a} and ${f.m.b}${big.kind === 'tentpole' ? `, ${classicShort()}'s main event` : ', the main event'}. ${day} in ${big.town}, ${dateLong(nightDate(r.week, big.day as Weekday))}.`;
   return h('figure', { class: `fp-photo${f.stole ? ' stole' : ''}${firstReveal(`photo:${r.week}`) ? ' settle' : ''}`, id: 'fp-photo' },
@@ -12989,6 +13000,13 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>, mode: 'desk' | 'cal
     };
     /** Picking a pairing fills the booker's details for it (his length, his blowoff call), which the owner then edits. */
     const pickPair = (a: string, bb: string) => {
+      // The pair already in the slot keeps its winner, finish and length (I490).
+      if (cur.wrestlers && pairKeyOf(...cur.wrestlers) === pairKeyOf(a, bb)) {
+        b.listOpen = false; boutIntoView = true;
+        focusAfter = nextDecision(live()) ?? 'bout-details';
+        render();
+        return;
+      }
       const with_ = [...b.slots];
       with_[b.active] = { wrestlers: [a, bb] };
       // The booker fills in his details, but the feud call is the owner's to make (D126 F5).
@@ -14877,12 +14895,14 @@ function settlementSlip(week: number): HTMLElement | null {
 }
 /** The Courier's clipping of the night (I202): the morning's headline and lead, with its photograph. */
 function clipping(r: WeekReport, night: Night): HTMLElement {
-  const f = featuredBout(night);
+  // The clipping is this night's: its title match when a belt changed hands, and never another night's injury (I490).
+  const news = newsBout(r), here = news?.n === night ? news : null;
+  const f = here ? { m: here.m, stole: here.m !== night.matches.at(-1) } : featuredBout(night);
   const ids = f ? f.m.ids ?? [idByName(f.m.a), idByName(f.m.b)] : null;
-  const sun = morningAfter(r.week);
+  const sun = morningAfter(r.week), main = night.matches.at(-1);
   return h('figure', { class: 'sf-clip', id: 'sf-clip' },
     h('p', { class: 'sf-clip-mast' }, paperName(game!.world.towns[0]?.name ?? HOME_TOWN), h('span', {}, `${dayName(sun)}, ${dateFull(sun)}`)),
-    h('p', { class: 'sf-clip-head' }, frontHeadline(r)),
+    h('p', { class: 'sf-clip-head' }, news && !here && main ? showHeadline(r, night, main) : frontHeadline(r)),
     ((x) => (x ? h('p', { class: 'sf-clip-kick', id: 'sf-clip-visitor' }, x) : null))(visitorCourier(r.week, night.town, night.attendance)),
     ids?.[0] && ids[1] ? courierPicture(ids[0], ids[1], `Photograph: ${f!.m.a} and ${f!.m.b}`, 'sf-clip-pic') : null,
     h('figcaption', {}, night.crew && f ? officialResult(f.m, 'press') : weekHeadline(r)),
@@ -15620,8 +15640,11 @@ function weekHeadline(r: WeekReport): string {
     } else say.push('No matches this week.');
   }
   if (r.nights.some((n) => n.matches.some((m) => m.broken))) say.push('A finish broke down: it\'s on your desk.');
-  if (big && !oldCopy(r)) {
-    const read = mentions(onBill(big));
+  // What the headline promises comes first, then the main event or the week's best house (I490).
+  const news = oldCopy(r) ? null : newsBout(r), first = news && newsLine(r, news);
+  if (first) say.unshift(first);
+  if ((big || first) && !oldCopy(r)) {
+    const read = mentions([...(big ? onBill(big) : []), ...(first ? [news.m.a, news.m.b] : [])]);
     read(frontHeadline(r));
     return read(say.join(' '));
   }
@@ -15640,13 +15663,16 @@ function frontHeadline(r: WeekReport): string {
   const series = r.cancelled.length ? null : loopLead(r.nights, r.week, game?.editions?.[r.week], [], oldCopy(r));
   if (series) return series.headline;
   const big = r.nights.find((n) => n.kind !== 'loop'), main = big?.matches.at(-1);
-  if (main) return main.winner === null ? (main.finish === 'draw' && !main.broken ? `${main.minutes}-minute draw at ${big!.town}` : `No decision at ${big!.town}`) : bigLead(r, big!, main);
+  if (main) return showHeadline(r, big!, main);
   const mains = r.nights.filter((n) => n.kind === 'loop').map((n) => n.matches.at(-1)).filter((m): m is NonNullable<typeof m> => !!m);
   const wins = new Map<string, number>();
   for (const m of mains) if (m.winner) wins.set(m.winner, (wins.get(m.winner) ?? 0) + 1);
   const top = [...wins].sort((a, b) => b[1] - a[1])[0];
   return top && [...wins.values()].filter(n => n === top[1]).length === 1 ? `${top[0]} tops the loop` : 'Wrestling on the loop';
 }
+/** The headline a big show earns by itself, from its main event. */
+const showHeadline = (r: WeekReport, big: Night, main: Night['matches'][number]): string => main.winner !== null ? bigLead(r, big, main)
+  : main.finish === 'draw' && !main.broken ? `${main.minutes}-minute draw at ${big.town}` : `No decision at ${big.town}`;
 /**
  * The paper's lead on a big night's main event (D182): by how the feud got here, from the pair's earlier results the
  * office's reports printed (one a week, the last they had), worded by the event's key so a reload reads the same.

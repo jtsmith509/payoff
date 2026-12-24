@@ -1,6 +1,6 @@
 import { STORIES } from '../src/road-stories';
 import { describe, expect, it } from 'vitest';
-import { airNews, readEditions, printStory, chooseEdition, type RoadEdition, boutGroups, weeklyLine, business, loopLead, majorNews, seriesOf, storyNight, turnNews } from '../src/courier';
+import { newsBout, newsLine, airNews, readEditions, printStory, chooseEdition, type RoadEdition, boutGroups, weeklyLine, business, loopLead, majorNews, seriesOf, storyNight, turnNews } from '../src/courier';
 import type { MatchLine, NightLine } from '../src/report';
 import { pronouns, type AirReason, type EpisodeOffer } from '@payoff/engine';
 
@@ -321,4 +321,40 @@ it('keeps the title change on the front page beside the reason for a return', ()
   const news = majorNews({ cancelled: [], title: ['Oakes won the vacant championship'], returnNews: 'Sutter switched sides. Sutter and Irwin meet again' }, null)!;
   expect(news).toContain('Oakes is champion');
   expect(news).toContain('Sutter switched sides');
+});
+
+describe('the match behind the headline', () => {
+  const semi: MatchLine = { ...top, id: 'card-5', slot: 'semi', a: 'Rocky Oakes', b: 'Bob Tully', ids: ['O', 'T'], winnerId: 'O', winner: 'Rocky Oakes', finish: 'clean' };
+  const week = nights.map(n => ({ ...n, matches: [semi, top] }));
+  const sat: NightLine = { ...nights[0]!, day: 'Sat', kind: 'saturday', matches: [semi, top] };
+  const change = { matchId: 'card-5', day: 'Sat', to: 'O', from: null as string | null, finish: 'clean', title: 'Heavyweight Championship' };
+  const base = { week: 9, cancelled: [] as string[] };
+  const crowned = { ...base, nights: [...week, sat], champ: { kind: 'new' as const, name: 'Rocky Oakes', title: 'Heavyweight Championship' }, titleChanges: [change] };
+  it('finds the match that made the champion, and says who lost and where it ran', () => {
+    const hit = newsBout(crowned)!;
+    expect([hit.n.day, hit.m.id]).toEqual(['Sat', 'card-5']);
+    expect(newsLine(crowned, hit)).toBe('Rocky Oakes beat Bob Tully for the vacant Heavyweight Championship on Saturday’s undercard.');
+    expect(newsLine(crowned, { ...hit, change: { ...change, from: 'T' } })).toBe('Rocky Oakes beat Bob Tully for the Heavyweight Championship on Saturday’s undercard.');
+    const road = { ...crowned, nights: week, titleChanges: [{ ...change, day: 'Wed' }] };
+    expect(newsLine(road, newsBout(road)!)).toBe('Rocky Oakes beat Bob Tully for the vacant Heavyweight Championship in Fairview on Wednesday.');
+  });
+  it('leaves a title won in the big show’s main event to the main event’s own sentence', () => {
+    const main = { ...crowned, champ: { ...crowned.champ, name: 'Lefty Logan' }, nights: [...week, { ...sat, matches: [semi, { ...top, finish: 'clean' }] }], titleChanges: [{ ...change, matchId: 'card-6', to: 'L' }] };
+    expect(newsBout(main)?.m.id).toBe('card-6');
+    expect(newsLine(main, newsBout(main)!)).toBeNull();
+  });
+  it('finds the last match of the wrestler who was hurt, and says whether they missed any nights', () => {
+    const hurt = { ...base, injured: 'Bob Tully', nights: week.map((n, i) => i > 2 ? { ...n, matches: [top] } : n) };
+    const hit = newsBout(hurt)!;
+    expect(hit.n.day).toBe('Wed');
+    expect(newsLine(hurt, hit)).toBe('Bob Tully was hurt against Rocky Oakes in Fairview on Wednesday and missed the rest of the week.');
+    const late = { ...base, injured: 'Bob Tully', nights: week };
+    expect(newsLine(late, newsBout(late)!)).toBe('Bob Tully was hurt against Rocky Oakes in Lone Pine on Friday.');
+  });
+  it('stays quiet when something else is the headline, or an older report does not say which match it was', () => {
+    expect(newsBout({ ...base, nights: week })).toBeNull();
+    expect(newsBout({ ...base, cancelled: ['Sat · Fairview'], injured: 'Bob Tully', nights: week })).toBeNull();
+    expect(newsBout({ ...crowned, titleChanges: undefined })).toBeNull();
+    expect(newsBout({ ...crowned, champ: { kind: 'vacant', name: null, title: 'Heavyweight Championship' }, injured: 'Bob Tully' })).toBeNull();
+  });
 });

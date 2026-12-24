@@ -1,6 +1,6 @@
 /** The printed week. Every line and picture refers to the night actually played. */
 import { h, type Child } from '../dom';
-import { business, boutGroups, weeklyLine, storyNight } from '../courier';
+import { business, boutGroups, newsBout, weeklyLine, storyNight } from '../courier';
 import { paperPicks, type PaperPick } from '../recap-notes';
 import type { WeekReport, NightLine, MatchLine } from '../report';
 import type { Difficulty } from '../save';
@@ -44,12 +44,12 @@ interface Paper {
 function paperPhoto(r: WeekReport, p: Paper): HTMLElement | null {
   const big = r.nights.find(n => n.kind !== 'loop');
   const loop = r.nights.filter(n => n.kind === 'loop');
-  const hurt = (m: MatchLine) => m.a === r.injured || m.b === r.injured;
-  const lastSeen = r.injured ? loop.findLast(n => n.matches.some(hurt)) : null;
-  const n = big ?? lastSeen ?? loop.find(n => n.town === p.town) ?? storyNight(loop) ?? loop[0];
+  // The photograph shows the match the headline is about, even one below the main event (I490).
+  const news = newsBout(r);
+  const n = news?.n ?? big ?? loop.find(n => n.town === p.town) ?? storyNight(loop) ?? loop[0];
   if (!n) return null;
-  const feature = big ? p.featuredBout(n) : null;
-  const m = feature?.m ?? (lastSeen ? lastSeen.matches.find(hurt) : n.matches.at(-1));
+  const feature = big && !news ? p.featuredBout(n) : null;
+  const m = news?.m ?? feature?.m ?? n.matches.at(-1);
   if (!m) return null;
   const [a, b] = m.ids ?? [p.idByName(m.a), p.idByName(m.b)];
   if (!a || !b) return null;
@@ -57,7 +57,7 @@ function paperPhoto(r: WeekReport, p: Paper): HTMLElement | null {
   const shot = m.winner === null ? 'draw' : m.finish === 'dirty' || m.finish === 'dq' || m.finish === 'draw' ? m.finish : 'clean';
   const date = nightDate(r.week, n.day as Weekday);
   const caption = feature?.stole ? `${m.a} and ${m.b} stole the show on the undercard${m.critic !== null ? ', ' + starText(m.critic) + ' by our critic' : ''}`
-    : m.slot !== 'main' ? `${m.a} and ${m.b} on the undercard`
+    : m.slot !== 'main' ? `${m.a} and ${m.b}${news?.change ? ', the title match,' : ''} on the undercard`
     : `${m.a} and ${m.b}, ${n.kind === 'tentpole' ? p.classicShort() + "'s " : 'the '}main event`;
   return h('figure', { class: 'fp-photo', id: 'fp-photo' },
     p.still(a, b, top, shot),
