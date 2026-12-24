@@ -73,7 +73,7 @@ export function issueReport(b: Brief): Issue {
   const notes: ReportNote[] = [];
   const say = (easy: string, normal: string, hard: string) => b.level === 'easy' ? easy : b.level === 'standard' ? normal : hard;
   if (star && (takeover || b.newDraw)) {
-    const lead = b.level === 'hard' ? 'Top of the active list.' : `${star.power} Star Power, ${takeover ? '' : 'now '}the best on the active list.`;
+    const lead = b.level === 'hard' ? 'Top of the active list.' : `${star.power} Drawing Power, ${takeover ? '' : 'now '}the best on the active list.`;
     notes.push({ title: 'The draw', to: 'file', who: [star.id], text: prose(say(
       `I’d put ${star.name} on the big bill.`, `${star.name} could draw on Saturday.`, `${star.name} can carry a bill.`), lead) });
   }

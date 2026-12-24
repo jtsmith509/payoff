@@ -4,7 +4,7 @@ import type { WeekReport } from './report';
 import type { Difficulty } from './save';
 
 export const basics = {
-  finish: ['Call the main event', 'A clean win can build a name. Dirty wins and disqualifications cost goodwill and leave room for a rematch. A time-limit draw moves no Star Power between the pair and leaves a return open. Feud heat measures interest in the pair. It can change even when neither wrestler wins.'],
+  finish: ['Call the main event', 'A clean win can build a name. Dirty wins and disqualifications cost goodwill and leave room for a rematch. When time runs out, neither wrestler takes Drawing Power from the other. A rematch can settle it. Feud heat measures interest in the pair. It can change even when neither wrestler wins.'],
   price: ['Admission and expenses', 'A higher price earns more per seat but usually draws fewer people. Multiply paid attendance by admission for the gate. Add concessions and deduct payroll, rent, travel and other expenses to get net income. December money comes out when committed.'],
   card: ['Complete the card', 'The undercard gives newcomers experience without risking the main event. Booking a special attraction uses up a date. The booker fills the open slots around your locked bouts. Check the running order before approval.'],
   result: ['Read the results', 'Compare the call with the decision in the ring. Stars rate a bout. A draw and a clean win can earn the same stars and leave different business for next week. Check Goals for the result that counts.'],
@@ -25,17 +25,17 @@ export function finishLesson(finish: FinishType | undefined, level: Difficulty, 
   const { winner, gain, heat } = facts;
   if (!finish) return basics.finish[1];
   const result = facts.walk ? {
-    clean: 'A clean win gives the crowd a clear answer. An upset can make a name. A wrestler who loses well gives up little Star Power.',
-    dirty: 'A dirty win gives the winner less Star Power than a clean fall. The loser has grounds for a rematch.',
+    clean: 'A clean win gives the crowd a clear answer. An upset can make a name. A wrestler who loses well gives up little Drawing Power.',
+    dirty: 'A dirty win gives the winner less Drawing Power than a clean fall. The loser has grounds for a rematch.',
     dq: 'A disqualification settles little. The decision counts less for both wrestlers than a clean fall.',
-    draw: 'A draw leaves room for a return. Both wrestlers can still earn Star Power from the match and the crowd.',
-  }[finish] : finish === 'draw' ? 'A draw moves no Star Power between the two. The crowd gets no winner, leaving the door open for a return.'
-    : finish === 'dq' ? 'A disqualification gives a winner but settles little. The crowd takes a dim view of it. Less Star Power changes hands than on a clean fall.'
-    : finish === 'dirty' ? 'A dirty win costs some goodwill with the crowd. The winner gains less Star Power than on a clean fall and the loser has grounds for a rematch.'
-    : 'A clean win gives the crowd a clear answer. It can build the winner’s Star Power at the loser’s expense. A rematch may draw less interest.';
+    draw: 'A draw leaves room for a return. Both wrestlers can still gain Drawing Power from their work and the crowd’s reaction.',
+  }[finish] : finish === 'draw' ? 'With no winner, neither wrestler takes Drawing Power from the other. The crowd may want a return.'
+    : finish === 'dq' ? 'A disqualification gives a winner but settles little. The crowd takes a dim view of it. Less Drawing Power changes hands than on a clean fall.'
+    : finish === 'dirty' ? 'A dirty win costs some goodwill with the crowd. The winner gains less Drawing Power than on a clean fall and the loser has grounds for a rematch.'
+    : 'A clean win gives the crowd a clear answer. It can build the winner’s Drawing Power at the loser’s expense. Fewer people may want a rematch.';
   const swing = level === 'easy' && winner && gain !== undefined && finish !== 'draw'
-    ? facts.walk ? `I expect ${winner} to ${gain < 0 ? 'lose' : 'gain'} about ${Math.abs(gain).toFixed(1)} Star Power this week, counting the crowd.`
-      : `${winner} stands to gain about ${gain.toFixed(1)} Star Power from the wins alone this week.` : '';
+    ? facts.walk ? `I expect ${winner} to ${gain < 0 ? 'lose' : 'gain'} about ${Math.abs(gain).toFixed(1)} Drawing Power this week, counting the crowd.`
+      : `${winner} stands to gain about ${gain.toFixed(1)} Drawing Power from the wins alone this week.` : '';
   const interest = heat?.ends ? 'A blowoff ends the feud.' : heat && level === 'easy'
     ? `I expect feud heat to go from ${heat.now.toFixed(2)} to ${heat.after.toFixed(2)}.`
     : heat && level === 'standard' && Math.abs(heat.after - heat.now) > 0.05
@@ -85,10 +85,10 @@ export function reviewLesson(r: WeekReport, level: Difficulty): string[] {
     }
     if (m.broken) lines.push('The finish broke down. The decision in the ring counts.');
     if (m.blowoff) lines.push('That was the feud payoff. The feud is over.');
-    else if (m.finish === 'draw') lines.push('The draw left the issue open for a return. Neither wrestler took Star Power from the other. Both can still earn it from the match itself.');
+    else if (m.finish === 'draw') lines.push('The crowd saw no winner. A return could settle it. Neither wrestler took Drawing Power from the other, though both can earn it from the match itself.');
     else if (m.finish === 'clean' && m.winner) lines.push('A clean fall gave the crowd an answer. Demand for a return can cool even after a fine match.');
     else if (m.winner) lines.push('That finish leaves room for a rematch.');
-    else lines.push('There was no winner to take Star Power from the opponent.');
+    else lines.push('There was no winner to take Drawing Power from the opponent.');
   }
   const change = r.cashAfter - r.cashBefore;
   const spent = r.budget && !r.budget.adjusted ? `, including ${cash(r.budget.production + r.budget.promotion)} paid toward December` : '';

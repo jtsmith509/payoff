@@ -16,13 +16,13 @@ const files = [
   join(root, 'engine', 'src', 'play', 'scenario.ts'),
 ];
 
-/** The text of every string and template part in a file that holds a space: words a person reads, not keys or ids. */
+/** Include single-word labels, template parts and JSX text as well as whole sentences. */
 function shownStrings(file: string): string[] {
   const src = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
   const out: string[] = [];
   const visit = (n: ts.Node) => {
-    if (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n) || ts.isTemplateHead(n) || ts.isTemplateMiddle(n) || ts.isTemplateTail(n)) {
-      if (/\s/.test(n.text)) out.push(n.text);
+    if (ts.isStringLiteral(n) || ts.isJsxText(n) || ts.isNoSubstitutionTemplateLiteral(n) || ts.isTemplateHead(n) || ts.isTemplateMiddle(n) || ts.isTemplateTail(n)) {
+      out.push(n.text);
     }
     n.forEachChild(visit);
   };
@@ -32,7 +32,24 @@ function shownStrings(file: string): string[] {
 
 describe('the page\'s television words fit 1952', () => {
   it('no string the page shows says taped, audition, pilot fee or episode', () => {
-    const found = files.flatMap((f) => shownStrings(f).filter((s) => MODERN.test(s)).map((s) => `${f.split('/').slice(-2).join('/')}: ${s.trim().slice(0, 90)}`));
+    const found = files.flatMap((f) => shownStrings(f).filter((s) => /\s/.test(s) && MODERN.test(s)).map((s) => `${f.split('/').slice(-2).join('/')}: ${s.trim().slice(0, 90)}`));
     expect(found).toEqual([]);
   });
+});
+
+// Q111. Include the nested views, accessible names, table abbreviations and both engine sources of player copy.
+it('calls a wrestler’s ability to sell tickets Drawing Power or DP', () => {
+  const web = join(root, 'web', 'src');
+  const sources = [
+    ...readdirSync(web, { recursive: true, encoding: 'utf8' }).filter(f => /\.(?:tsx?|html|css)$/.test(f)).map(f => join(web, f)),
+    join(root, 'engine', 'src', 'play', 'scenario.ts'),
+    join(root, 'engine', 'src', 'sim', 'crowd.ts'),
+  ];
+  const old = (s: string) => /\bstar\s+power\b/i.test(s) || /\bSP\b/.test(s);
+  const found = sources.flatMap(file => {
+    const copy = /\.tsx?$/.test(file) ? shownStrings(file)
+      : readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->/g, '').split('\n');
+    return copy.filter(old).map(s => `${file.slice(root.length + 1)}: ${s.trim().slice(0, 100)}`);
+  });
+  expect(found).toEqual([]);
 });

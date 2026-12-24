@@ -59,7 +59,7 @@ Isn't one person. These are the notes under **At ringside**: what you'd have see
 - **Wants** to have been right about somebody.
 - **Finds funny** nothing. The crowd is serious, which is why it's funny.
 - **Sounds like** one small thing somebody did, in one town, in a sentence or two.
-- **Never** mentions Star Power or a forecast, or says "nobody can say why". Never cheers "after" something. If there's no reason, there's no note.
+- **Never** mentions Drawing Power or a forecast, or says "nobody can say why". Never cheers "after" something. If there's no reason, there's no note.
 
 | What happened | The line |
 |---|---|

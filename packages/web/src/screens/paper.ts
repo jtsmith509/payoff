@@ -143,10 +143,10 @@ function findings(r: WeekReport, paper: Paper) {
 function movers(r: WeekReport, p: Paper) {
   const people = Object.entries(r.forecast?.causes?.power ?? {}).map(([id, [a, b]]) => ({ id, a, b, change: b - a }))
     .sort((x, y) => Math.abs(y.change) - Math.abs(x.change)).slice(0, 6);
-  return !people.length ? null : h('section', {}, heading('Who’s moving', 'Star Power this week'),
+  return !people.length ? null : h('section', {}, heading('Who’s moving', 'Drawing Power this week'),
     h('div', { class: 'ink-movers' }, people.map(({ id, a, b, change }) => {
       const back = 'ink-mover-' + id, name = p.name(id);
-      return h('button', { id: back, class: 'ink-mover', 'aria-label': name + ', Star Power ' + a + ' to ' + b, onclick: () => p.file(id, back) },
+      return h('button', { id: back, class: 'ink-mover', 'aria-label': name + ', Drawing Power ' + a + ' to ' + b, onclick: () => p.file(id, back) },
         p.face(id), h('span', {}, name), h('b', { class: change < 0 ? 'bad' : 'good' }, change < 0 ? '▼ ' : '▲ ', Math.abs(change)));
     })));
 }

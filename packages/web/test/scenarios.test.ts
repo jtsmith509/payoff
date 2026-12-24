@@ -489,7 +489,7 @@ describe('the New Game rules state the bars a new game is judged on (copy audit 
   });
   it('names Three Saturdays\' star bars for a new game (The Vacant Belt has no rule layers)', () => {
     const s = barsOf(THREE_SATURDAYS, NEW_GAME);
-    expect(SATURDAYS.victory.join(' ')).toContain(`${s.starGain} Star Power since takeover and headline the return before ${s.starHouse.toLocaleString('en-US')} or more`);
+    expect(SATURDAYS.victory.join(' ')).toContain(`${s.starGain} Drawing Power since takeover and headline the return before ${s.starHouse.toLocaleString('en-US')} or more`);
   });
 });
 

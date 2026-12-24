@@ -251,7 +251,7 @@ function TileBody({ t, nodes }: { t: Tile; nodes: HomeNodes }) {
     case 'star': return <>
       <span class="tile-head">Top star</span>
       <span class="tile-row">{nodes.starFace ? <span class="tile-face" aria-hidden="true"><Legacy nodes={[nodes.starFace]} /></span> : null}
-        <span><b class="tile-name">{t.name}</b><span class="tile-figure">{t.power}</span><small>Star Power</small></span></span>
+        <span><b class="tile-name">{t.name}</b><span class="tile-figure">{t.power}</span><small>Drawing Power</small></span></span>
     </>;
     // The belt letter (Ringside A04): an envelope from the booker, while it waits unopened.
     case 'letter': return <>

@@ -1847,7 +1847,7 @@ async function checkNightWidths(page, size, count) {
           const last = range.getBoundingClientRect();
           // The last word can fit on a short line while the Star Power change on the first line is clipped.
           range.selectNodeContents(cell);
-          return /Star Power [−+]\d/.test(text) && text.endsWith('nights)') && fits(last)
+          return /Drawing Power [−+]\d/.test(text) && text.endsWith('nights)') && fits(last)
             && last.bottom <= cell.getBoundingClientRect().bottom + 1 && [...range.getClientRects()].every(fits);
         });
     }));
@@ -3377,10 +3377,10 @@ async function webkitOffice(browser) {
     const calls = (await page.$$('.bout-step .booker-call')).length;
     const base = start.pressed === 0 && start.finishOpen && /Choose winner\./.test(start.why) && winners.length === 2 && finishes.length === 4 && /Time-limit draw/.test(finishes[3]) && steps === 'step-winner,step-finish,step-stip,step-minutes' && lengths.length >= 3 && calls >= 1 && folded && ready && errors.length === 0;
     if (lvl === 'hard') {
-      check(base && !lengths.some((t) => /★/.test(t)) && !finishes.some((t) => /heat|star power/.test(t)) && whys.length >= 3 && last.length === 3 && new Set(last).size === 3 && !whys.some((t) => /★/.test(t)),
+      check(base && !lengths.some((t) => /★/.test(t)) && !finishes.some((t) => /heat|Drawing Power/.test(t)) && whys.length >= 3 && last.length === 3 && new Set(last).size === 3 && !whys.some((t) => /★/.test(t)),
         `Champion: the three steps show no projections, only the booker's call and his reasons (${last.join(' | ').slice(0, 120)})`);
     } else {
-      check(base && winners.every((t) => /[Ss]tar power \d/.test(t)) && finishes.every((t) => /Heat.+Star Power.+Crowd/.test(t)) && lengths.every((t) => /★/.test(t)) && finishes.some((t) => /Heat ?\d\.\d\d \([+−]\d\.\d\d\)|Heat ?ends the feud/.test(t)) && (lvl === 'easy' ? lengths.some((t) => /centre/.test(t)) : !lengths.some((t) => /centre/.test(t))),
+      check(base && winners.every((t) => /Drawing Power \d/.test(t)) && finishes.every((t) => /Heat.+Drawing Power.+Crowd/.test(t)) && lengths.every((t) => /★/.test(t)) && finishes.some((t) => /Heat ?\d\.\d\d \([+−]\d\.\d\d\)|Heat ?ends the feud/.test(t)) && (lvl === 'easy' ? lengths.some((t) => /centre/.test(t)) : !lengths.some((t) => /centre/.test(t))),
         `${lvl}: winner, finish and minutes are chosen in turn, chosen steps stay pressed, each option with its outcome (${finishes[1].replace(/\s+/g, ' ')} | ${lengths[0]})`);
     }
     await ctx.close();
@@ -6947,7 +6947,7 @@ async function webkitOffice(browser) {
     // The finishes are a comparison table (the desk review): every row's cells line up under the same columns.
     const fin = await b.page.$$eval('#step-finish .step-opt', (els) => els.map((e) => ({ keys: [...e.querySelectorAll('.so-k')].map((k) => k.textContent.trim()), tops: [...e.querySelectorAll('.ft-cell')].map((k) => Math.round(e.getBoundingClientRect().right - k.getBoundingClientRect().right)) })));
     await b.ctx.close();
-    const sameRows = fin.length >= 3 && fin.every((x) => x.keys.join('|') === 'Heat|Star Power|Crowd') && [0, 1, 2].every((i) => new Set(fin.map((x) => x.tops[i])).size === 1);
+    const sameRows = fin.length >= 3 && fin.every((x) => x.keys.join('|') === 'Heat|Drawing Power|Crowd') && [0, 1, 2].every((i) => new Set(fin.map((x) => x.tops[i])).size === 1);
     check(/Your calls/.test(first.text) && /Your loop main event: .+ (beat|won) .+ (all week|both nights|each night it ran)[^.]*\. Critic [\d.]+★ average( · (Below|Above) the booker's [\d.–]+★ estimate for the week's average)?/.test(first.text) && !/allowing for|critic's stars vary/.test(first.text)
       && /^Critic [\d.]+★ · booker's estimate ([\d.]+–[\d.]+★|about [\d.]+★) for one night$/.test(estimate) && first.before && first.lists === 1 && landed
       && /Usually keeps the booked finish\. He can still go off-script\./.test(pay) && /refused his loss: you changed the finish/.test(refusal[0] ?? '') && /Open bout/.test(refusal[0] ?? '')
@@ -7024,7 +7024,7 @@ async function webkitOffice(browser) {
       && rows.keys.join('|') === 'Rating outlook|Heat|Timing risk' && new Set(rows.tops).size === 1 && backTo === cand
       && office43.kind === 'main-event' && /This week · /.test(office43.text) && /Saturday's main event: .+ vs .+ is on the bill\./.test(cards43) && builder
       && night.includes(`past-${cell.week}-${cell.day}`) && close === 'Back to the Books' && returned === `books-week-${cell.week}`
-      && ['Ring', 'Talk', 'Look', 'Star Power'].every((w) => heads.includes(w)) && named.includes('Sort by Ring') && named.includes('Sort by Star Power')
+      && ['Ring', 'Talk', 'Look', 'Drawing Power'].every((w) => heads.includes(w)) && named.includes('Sort by Ring') && named.includes('Sort by Drawing Power')
       && (scene.size === 'strip' || (scene.size === 'tall' && scene.champ)) && errors.length === 0,
       `pass 2: one Office line (week 43: ${office43.text.trim().slice(0, 80)}), the bar's new names, the shortlist's lined-up rows and the way back, an occupancy cell to its night and back, named Roster headers, and the short strip (${JSON.stringify({ lines40, bar, rows, backTo, kind43: office43.kind, cards43: cards43.slice(0, 80), builder, cell, night, close, returned, heads, scene })})`);
   }
@@ -7518,7 +7518,7 @@ async function webkitOffice(browser) {
       && s0.stars?.since === s0.world.week && Object.keys(season0).length === roster0
       && s1.run.id === s0.run.id && s1.run.first === 40 && s1.run.last === 40 && Object.values(s1.stars.seasons)[0][s0.scenario.attraction]?.sp > 0
       && rep.nights.every((n) => typeof n.townId === 'string' && n.matches.every((m) => m.ids?.length === 2)) && s2.run.id === s0.run.id && errors.length === 0,
-      `a run keeps its record: its ID and start, its weeks, the roster's Star Power at each checkpoint, and each bout's wrestlers and night's town (${JSON.stringify({ run: s1.run, since: s1.stars?.since })})`);
+      `a run keeps its record: its ID and start, its weeks, the roster's Drawing Power at each checkpoint, and each bout's wrestlers and night's town (${JSON.stringify({ run: s1.run, since: s1.stars?.since })})`);
     // an older save: no run record, no Star Power book
     await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); delete s.run; delete s.stars; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
     await page.reload();
@@ -7527,7 +7527,7 @@ async function webkitOffice(browser) {
     await playTo(page, 42);
     const s3 = await saved(page);
     check(s3.run?.origin === 'older_save' && s3.run.id !== s0.run.id && s3.run.first === 40 && s3.run.last === 41 && s3.stars?.since === 40 && errors.length === 0,
-      `an older save starts its record where it's opened: its weeks from its reports, Star Power from that checkpoint (${JSON.stringify({ run: s3.run, since: s3.stars?.since })})`);
+      `an older save starts its record where it's opened: its weeks from its reports, Drawing Power from that checkpoint (${JSON.stringify({ run: s3.run, since: s3.stars?.since })})`);
     await ctx.close();
   }
   {
@@ -7583,7 +7583,7 @@ async function webkitOffice(browser) {
     await page.waitForTimeout(50);
     const back = await page.evaluate(() => ({ id: document.activeElement?.dataset?.wrestler ?? null, search: document.querySelector('#roster-board-search')?.value ?? null }));
     check(file.focus === 'dialog-title' && file.tab === 'PQW · Talent File' && file.name === name && file.fields.join('|') === 'Billed from|Height|Weight'
-      && file.record.slice(0, 5).join('|') === 'Legal name|Age|Alignment|Record|Star Power' && /^\d+$/.test(file.power) && file.scout.map((x) => x[0]).slice(0, 3).join('|') === 'Ring|Talk|Look' && !file.scout.some(([k]) => k === 'Star Power')
+      && file.record.slice(0, 5).join('|') === 'Legal name|Age|Alignment|Record|Drawing Power' && /^\d+$/.test(file.power) && file.scout.map((x) => x[0]).slice(0, 3).join('|') === 'Ring|Talk|Look' && !file.scout.some(([k]) => k === 'Drawing Power')
       && file.scout.every(([, v]) => /^([A-F][+−-]?( to [A-F][+−-]?)?|\d+)$/.test(v)) && file.loop && file.loop.nights >= 2 && new RegExp(`${file.loop.nights} nights`).test(file.loop.text) && file.loopsSayBig === 0
       && back.id === id && back.search === name.slice(0, 5).toLowerCase() && errors.length === 0,
       `a name opens his talent file on its heading: billing, office record, a scouting strip, the loop folded into one row; Escape goes back to the same name (${JSON.stringify({ file, back })})`);
@@ -7844,7 +7844,7 @@ async function webkitOffice(browser) {
       titles: [...document.querySelectorAll('#booker-ideas .idea .so-top b')].map((b) => b.textContent), pick: document.querySelector('#idea-0 .booker-call')?.textContent ?? '',
       tableHead: [...document.querySelectorAll('#step-finish .ft-head span')].map((s) => s.textContent), length: document.querySelector('#forecast-length')?.textContent ?? '' }));
     check(desk.heads === 1 && desk.faces === 1 && !desk.modes && /^(Feud \S+ · week \d+ · |A new pairing)/.test(desk.feud) && desk.change && desk.titles.length === 2 && desk.titles[0] !== desk.titles[1]
-      && desk.titles.every((t) => !/^(Build the feud|Settle the score|Put .+ over)$/.test(t)) && /^\w+'s pick$/.test(desk.pick) && !/^Booker's/.test(desk.pick) && /^Finish\|Heat\|Star Power, if .+ wins\|Crowd$/.test(desk.tableHead.join('|'))
+      && desk.titles.every((t) => !/^(Build the feud|Settle the score|Put .+ over)$/.test(t)) && /^\w+'s pick$/.test(desk.pick) && !/^Booker's/.test(desk.pick) && /^Finish\|Heat\|Drawing Power, if .+ wins\|Crowd$/.test(desk.tableHead.join('|'))
       && /^Best around \d+ min · Fatigue after about \d+/.test(desk.length),
       `the bout has one header, pitches titled by the decision, the finishes as one table, and the best length apart from the pitch (${JSON.stringify(desk)})`);
     // The forecast's help card (the copy deck §5) replaces the one-time range note: who estimates, and that the critic's
@@ -9402,18 +9402,18 @@ async function webkitOffice(browser) {
       house: document.querySelector('#end-house')?.textContent ?? '', star: document.querySelector('#end-star')?.textContent ?? '', champ: document.querySelector('#end-champion')?.textContent ?? '' }));
     await ctx.close();
     const vetName = (start.vet.match(/^(.+) is the veteran/) ?? [])[1] ?? '?', proName = (start.pro.match(/^(.+) is the newcomer/) ?? [])[1] ?? '?';
-    check(ng.title === 'The Vacant Belt' && ng.feature === 'feud' && ng.roster === 'mixed' && sandbox === 'balanced' && ng.victory.length === 3 && /\$7,000/.test(ng.victory[1]) && /500 Star Power/.test(ng.victory[2])
+    check(ng.title === 'The Vacant Belt' && ng.feature === 'feud' && ng.roster === 'mixed' && sandbox === 'balanced' && ng.victory.length === 3 && /\$7,000/.test(ng.victory[1]) && /500 Drawing Power/.test(ng.victory[2])
       && /^.+ has gone to the .+ office, and the Heavyweight Championship is vacant\./.test(start.belt) && /The books: January's sold out at \$1\.50 for \$6,000; February's sold out at \$1\.25 for \$5,000; and March's sold out at \$1\.00 for \$4,000\./.test(start.belt) && /each cut took less money for the same house/.test(start.belt)
-      && /is the veteran who does business, Star Power \d+/.test(start.vet) && /is the newcomer worth building, Star Power \d+/.test(start.pro)
-      && start.goals.length === 3 && /Have a champion by the end of the Week 21 show\. Sat\. May 24/.test(start.goals[0]) && /\$7,000/.test(start.goals[1]) && /500 Star Power or higher/.test(start.goals[2]) && /^To April's Saturday ?4 wk$/.test(start.mast) && /Feud-first/.test(start.style)
+      && /is the veteran who does business, Drawing Power \d+/.test(start.vet) && /is the newcomer worth building\. With Drawing Power at \d+, .+ already sells tickets/.test(start.pro)
+      && start.goals.length === 3 && /Have a champion by the end of the Week 21 show\. Sat\. May 24/.test(start.goals[0]) && /\$7,000/.test(start.goals[1]) && /500 Drawing Power or higher/.test(start.goals[2]) && /^To April's Saturday ?4 wk$/.test(start.mast) && /Feud-first/.test(start.style)
       && panel.head === 'The Heavyweight Championship is vacant' && /took it to the .+ office\. It's won in the main event of a big show: week 17's or week 21's\./.test(panel.lead)
-      && panel.vet.includes(vetName) && /the veteran, Star Power/.test(panel.vet) && panel.pro.includes(proName) && /the prospect, Star Power \d+ · a newcomer, \d+ short of the 500 May needs/.test(panel.pro)
+      && panel.vet.includes(vetName) && /the veteran, Drawing Power/.test(panel.vet) && panel.pro.includes(proName) && /the prospect, Drawing Power \d+ · a newcomer, \d+ short of the 500 May needs/.test(panel.pro)
       && panel.cands >= 3
       && april.week === '17' && /^To April's Saturday/.test(april.mast) && booked !== null && picked.startsWith(proName)
       && holder === `${proName} holds the Heavyweight Championship` && ring.kind === 'belt' && ring.label === 'A new champion'
-      && /^(You won .+ holds the belt\. May drew \$[\d,.]+|You lost (The belt is still vacant|May’s gate fell \$[\d,.]+ short|.+ needed [\d.]+ more Star Power))\.$/.test(end.heading)
-      && end.goals.length === 3 && /^.Crown a new champion: /.test(end.goals[0]) && /^.May's Saturday grosses \$7,000 or more: /.test(end.goals[1]) && /^.A champion with Star Power 500 or more: /.test(end.goals[2])
-      && /^May's Saturday\$[\d,]+(?:\.\d\d)?[\d,]+ of 4,000 · March's: \$4,000$/.test(end.house) && /^The champion's Star Power([\d.]+(, [\d.]+ short of 500)?against 500|no champion)$/.test(end.star)
+      && /^(You won .+ holds the belt\. May drew \$[\d,.]+|You lost (The belt is still vacant|May’s gate fell \$[\d,.]+ short|.+ needed [\d.]+ more Drawing Power))\.$/.test(end.heading)
+      && end.goals.length === 3 && /^.Crown a new champion: /.test(end.goals[0]) && /^.May's Saturday grosses \$7,000 or more: /.test(end.goals[1]) && /^.A champion with Drawing Power 500 or more: /.test(end.goals[2])
+      && /^May's Saturday\$[\d,]+(?:\.\d\d)?[\d,]+ of 4,000 · March's: \$4,000$/.test(end.house) && /^The champion's Drawing Power([\d.]+(, [\d.]+ short of 500)?against 500|no champion)$/.test(end.star)
       && errors.length === 0,
       `the Vacant Belt: New Game on Port Quinlan's philosophy, the takeover's slip and its two men, the belt and the two men on This week, the owner books their pairing for April's belt and the prospect wins it, and May's finale (${JSON.stringify({ ng, sandbox, start, panel, april, booked, picked, ring, holder, end, errors })})`);
   }
@@ -12315,7 +12315,7 @@ async function webkitOffice(browser) {
     check(sameSide.length === 1 && / books it anyway: it's a running feud, and he keeps feuds on the card\.$/.test(sameSide[0])
       // I453. The town gets a warning. His reason runs once in the adjacent call.
       && /Millbrook/.test(got.say) && !/had enough|keeping it anyway/.test(got.say) && got.why.includes(stanWins)
-      && !!other && !!stans && mine.est.includes(`star power to ${other.text}`) && !/keeping it anyway|holler|booing|doing it anyway|worth it|sore for a week|regardless|hear about it|answer for it|live with it/.test(mine.say) && /^Stan · /.test(mine.why)
+      && !!other && !!stans && mine.est.includes(`Drawing Power to ${other.text}`) && !/keeping it anyway|holler|booing|doing it anyway|worth it|sore for a week|regardless|hear about it|answer for it|live with it/.test(mine.say) && /^Stan · /.test(mine.why)
       && errors.length === 0,
       `Stan's warning and crowd note give his reason for keeping his own call; with the other winner and a clean finish picked, the note follows the pick and his reason stays under his name (${JSON.stringify({ ...got, opts, mine, errors })})`);
   }
@@ -12501,7 +12501,7 @@ async function webkitOffice(browser) {
       && n.bars.length >= 3 && clean(n) === 1 && n.bars.every(([, w]) => w <= 1)
       && n.typeIn === 'text'
       && [n, e, hd].every((t) => t.errors.length === 0),
-      `the minutes plot and the Star Power bar by level (${JSON.stringify(seen)})`);
+      `the minutes plot and the Drawing Power bar by level (${JSON.stringify(seen)})`);
   }
   // 167. Marks and Lock's focus (the UI polish pass, spec §7): locking a bout moves focus into the bout the builder opens
   // next, and the running order marks the locked row "Locked" (who wins is its detail). In week 42 the renewal due in week 45 (inside four weeks)
@@ -12767,8 +12767,8 @@ async function webkitOffice(browser) {
         && !/needs a place/.test(r.replaced.p2) && !r.replaced.held
         && lines(r.names[0]) && lines(r.names[1])
         && /Week \d+/.test(r.file.list) && /Face [A-F]/.test(r.file.grades)
-        && (hard ? r.steps.calls >= 1 && !!r.steps.why && r.steps.details.every((x) => !/\d/.test(x)) && !/[+−-]\d/.test(r.file.grades) && r.results.rows.every((x) => !/Star Power [+−]\d/.test(x))
-          : r.steps.details.some((x) => /Star Power [+−]\d/.test(x)) && r.steps.why === null)
+        && (hard ? r.steps.calls >= 1 && !!r.steps.why && r.steps.details.every((x) => !/\d/.test(x)) && !/[+−-]\d/.test(r.file.grades) && r.results.rows.every((x) => !/Drawing Power [+−]\d/.test(x))
+          : r.steps.details.some((x) => /Drawing Power [+−]\d/.test(x)) && r.steps.why === null)
         && r.errors.length === 0;
     };
     const normal = await run('standard');
@@ -13558,11 +13558,11 @@ async function webkitOffice(browser) {
       const t = { first: await read() };
       if (lvl !== 'hard') {
         await page.click(`#${t.first.otherId}`);
-        await page.waitForFunction((L) => (document.querySelectorAll('#step-finish .ft-head span')[2]?.textContent ?? '') === `Star Power, if ${L} wins`, t.first.L, { timeout: 10000 }).catch(() => {});
+        await page.waitForFunction((L) => (document.querySelectorAll('#step-finish .ft-head span')[2]?.textContent ?? '') === `Drawing Power, if ${L} wins`, t.first.L, { timeout: 10000 }).catch(() => {});
         t.second = await read();
         // Changing back to the booker's winner: the header and the numbers follow the pick each time.
         await page.click(`#${t.first.bookerId}`);
-        await page.waitForFunction((W) => (document.querySelectorAll('#step-finish .ft-head span')[2]?.textContent ?? '') === `Star Power, if ${W} wins`, t.first.W, { timeout: 10000 }).catch(() => {});
+        await page.waitForFunction((W) => (document.querySelectorAll('#step-finish .ft-head span')[2]?.textContent ?? '') === `Drawing Power, if ${W} wins`, t.first.W, { timeout: 10000 }).catch(() => {});
         t.third = await read();
       }
       if (lvl === 'standard') {
@@ -13613,11 +13613,11 @@ async function webkitOffice(browser) {
       && !!t.sides.draw && t.sides.draw[0] === `${t.W} 0` && t.sides.draw[1] === `${t.L} 0`
       && Object.values(t.sides).flat().every((x) => !/[+−]0$/.test(x));
     const amt = (s) => Number((s ?? '').split(' ').at(-1).replace('+', '').replace('−', '-'));
-    check(f1.head === `Star Power, if ${f1.W} wins` && sidesOk(f1) && amt(f1.sides.dirty?.[0]) <= amt(f1.sides.clean[0])
-      && f1.note === 'Star power before what the match itself earns them.'
-      && f1.cards.length === 2 && f1.cards.every((c) => c.length === 1 && /^Star power \d+( → \d+ with a clean win)?$/.test(c[0]))
-      && n.second.head === `Star Power, if ${f1.L} wins` && n.second.sides.clean[0].startsWith(`${f1.L} `)
-      && n.third.head === `Star Power, if ${f1.W} wins` && JSON.stringify(n.third.sides) === JSON.stringify(f1.sides) && sidesOk(n.third)
+    check(f1.head === `Drawing Power, if ${f1.W} wins` && sidesOk(f1) && amt(f1.sides.dirty?.[0]) <= amt(f1.sides.clean[0])
+      && f1.note === 'Drawing Power before gains from the match itself.'
+      && f1.cards.length === 2 && f1.cards.every((c) => c.length === 1 && /^Drawing Power \d+( → \d+ with a clean win)?$/.test(c[0]))
+      && n.second.head === `Drawing Power, if ${f1.L} wins` && n.second.sides.clean[0].startsWith(`${f1.L} `)
+      && n.third.head === `Drawing Power, if ${f1.W} wins` && JSON.stringify(n.third.sides) === JSON.stringify(f1.sides) && sidesOk(n.third)
       && cg.off === true && cg.dq.length === 2 && /^\S+ [+−]?\d+$/.test(cg.dq[0]) && /^\S+ [−+]?\d+$|^\S+ 0$/.test(cg.dq[1])
       && cg.f21.length === 2 && Math.abs(num(cg.f20[0]) - 1.25 * num(cg.f21[0])) <= 1 && num(cg.f20[0]) > num(cg.f21[0])
       && cg.errors.length === 0
@@ -13625,7 +13625,7 @@ async function webkitOffice(browser) {
       && Object.values(e.first.sides).every((s) => s.length === 2 && s.every((x) => /^\S+ ([+−]\d+\.\d|0)$/.test(x)))
       && hd.first.anySide === 0 && hd.first.anyCard === 0 && hd.first.note === null
       && [n, e, hd].every((t) => t.errors.length === 0),
-      `star power in numbers by level, a turned-away finish and the 2–0 sweep (${JSON.stringify({ seen, cg })})`);
+      `Drawing Power in numbers by level, a turned-away finish and the 2–0 sweep (${JSON.stringify({ seen, cg })})`);
   }
   // 187. The running order's locked rows (the owner's screenshot, 2026-12-13): at a desktop width with the editor beside
   // it, a locked row's label reads "Locked" and stays clear of its Change button (the winner is on the line beneath it,
@@ -14912,7 +14912,7 @@ async function webkitOffice(browser) {
         await page.raw.waitForSelector('#roster-board', { timeout: 10000 });
         res.star = await page.evaluate((name) => {
           const tbl = document.getElementById('roster-board'), heads = [...tbl.querySelectorAll('thead th')].map((th) => th.textContent.trim());
-          const col = heads.findIndex((x) => /Star Power/.test(x));
+          const col = heads.findIndex((x) => /Drawing Power/.test(x));
           const row = [...tbl.querySelectorAll('tbody tr')].find((tr) => tr.textContent.includes(name));
           return row ? row.children[col]?.textContent.trim() ?? null : null;
         }, t.star.name);
@@ -15924,7 +15924,7 @@ async function webkitOffice(browser) {
       const rb = document.getElementById('roster-board');
       const lis = [...rb.querySelectorAll('.phone-rows > li')];
       const lines = lis.map((l) => l.querySelector('.pr-line')?.textContent ?? '');
-      return { doc: document.documentElement.scrollWidth, rb: rb.scrollWidth, lines: lines.slice(0, 3), linesOk: lines.length > 0 && lines.every((l) => /^(face|heel)/.test(l) && /Ring /.test(l) && /Talk /.test(l) && /Look /.test(l) && /SP /.test(l)),
+      return { doc: document.documentElement.scrollWidth, rb: rb.scrollWidth, lines: lines.slice(0, 3), linesOk: lines.length > 0 && lines.every((l) => /^(face|heel)/.test(l) && /Ring /.test(l) && /Talk /.test(l) && /Look /.test(l) && /DP /.test(l)),
         ids: lis.map((l) => l.id.replace(/^roster-board-row-/, '')), menus: rb.querySelectorAll('.row-menu-btn').length };
     });
     // Audit pass 3: no ⋯ on the rows; a tap opens the wrestler's sheet, which holds Turn and Release.
@@ -15987,7 +15987,7 @@ async function webkitOffice(browser) {
     const ok = a.doc <= 360 && a.rb <= 360 && a.linesOk && a.menus === 0 && tall >= 44 && opened.sheet && opened.turn && opened.rel && !esc.sheet && esc.focus === `roster-board-row-${first}`
       && /^(face → heel|heel → face) this week/.test(turned.line) && turned.focus === `roster-board-row-${first}`
       && !!under && /^\$/.test(under.line) && /pts · to week/.test(under.line) && /Underpaid/.test(under.line) && under.inSheet === 1 && under.pressed === 'true' && under.sw[0] <= 360 && under.sw[1] <= 360
-      && offStep.acts === 0 && offStep.held && offStep.closed && !!cells.Ring && bits.Ring === cells.Ring && bits.Talk === cells.Talk && bits.SP === cells.SP;
+      && offStep.acts === 0 && offStep.held && offStep.closed && !!cells.Ring && bits.Ring === cells.Ring && bits.Talk === cells.Talk && bits.DP === cells.SP;
     check(ok && errors.length === 0 && hardErrors.length === 0, `the Roster at 360 px: the row's sheet holds its buttons, Underpaid puts Raise in it (${JSON.stringify({ a, first, tall, opened, esc, turned, under, offStep, bits, cells, errors, hardErrors })})`);
   }
   // 239. Feuds at 360 px (Management at 360, D227): no sideways scroll; line 2 heat, weeks built, status and where it's
@@ -18236,7 +18236,7 @@ async function webkitOffice(browser) {
     const feuding = out.feuds.filter((f) => f.feud && f.feud !== 'None');
     const ok3 = feuding.length > 0 && feuding.every((f) => !f.btn && !!f.why) && out.feuds.some((f) => f.btn);
     check(ok1 && ok2 && ok3 && out.errors.length === 0,
-      `Talent's views show their own sort: roster Scouting by Potential ${ok1}, free agents Booking by Star Power ${ok2}; no Start a feud for a feuding wrestler, with why ${ok3} (${JSON.stringify(out)})`);
+      `Talent's views show their own sort: roster Scouting by Potential ${ok1}, free agents Booking by Drawing Power ${ok2}; no Start a feud for a feuding wrestler, with why ${ok3} (${JSON.stringify(out)})`);
   }
   // 266. A phone's Start a feud leaves Talent with nothing picked (audit pass 3 review, territory 24): coming back to
   // Talent shows the rows, not the sheet.
@@ -21803,8 +21803,8 @@ async function webkitOffice(browser) {
         legacy: /Week 51.*Dec\. 20/.test(home) && text.includes('4 official stars') && !text.includes('3.25 official stars'),
         'first-champion': /Week 17 · Announce · Sat\. April 26/.test(home) && /Week 21 · Crown.*May 24.*Week 25 · Defend.*June 21/.test(text) && text.includes('3 official stars') && text.includes('A June title change counts.'),
         'channel-6': /Week 12.*March 17/.test(home) && text.includes('20.50 average over the last six broadcasts, Weeks 21–26') && text.includes('$9,500'),
-        'vacant-belt': /Week 17.*April 26/.test(home) && /end of the Week 21 show.*\$7,000.*500 Star Power/.test(text),
-        'three-saturdays': /Week 25.*June 21/.test(home) && /Any one in Week 28.*July 12.*original price.*\$4,500.*10 Star Power since takeover.*3,000 or more.*2,400/.test(text),
+        'vacant-belt': /Week 17.*April 26/.test(home) && /end of the Week 21 show.*\$7,000.*500 Drawing Power/.test(text),
+        'three-saturdays': /Week 25.*June 21/.test(home) && /Any one in Week 28.*July 12.*original price.*\$4,500.*10 Drawing Power since takeover.*3,000 or more.*2,400/.test(text),
         'tv-bids': /Week 41.*Oct\. 11/.test(home) && /Required in Week 51.*Dec\. 20/.test(text)
           && text.includes('$' + (sc.classicLine / 100).toLocaleString('en-US')) && /full house.*Also meet one target.*\$26,500.*guaranteed.*45%.*three other towns.*1,300.*Port Adair/.test(text),
       };
@@ -22025,7 +22025,7 @@ async function webkitOffice(browser) {
     await compareSheet();
     const marks = await page.evaluate(() => [...document.querySelectorAll('#end-goals .goal')].map(e => e.className + e.querySelector('i').textContent));
     if (both.heading !== 'You won Bell headlined for 3,100.' || both.route !== 'Won through the money and a local star' ||
-        marks.join() !== 'goal met✓,goal met✓,goal other·' || !both.goals.includes('Bell · +12 Star Power') || !both.goals.includes('No tour date in Millbrook.')) bad.push([both, marks]);
+        marks.join() !== 'goal met✓,goal met✓,goal other·' || !both.goals.includes('Bell · +12 Drawing Power') || !both.goals.includes('No tour date in Millbrook.')) bad.push([both, marks]);
 
     const bids = fixture('tv-bids-0.54.0-classic');
     bids.world.week = 51;
@@ -22284,7 +22284,7 @@ async function webkitOffice(browser) {
           no: Number(t('#card-pay-last[open] .pp-no b')), checks: document.querySelectorAll('#card-pay .pp-check').length };
       });
       if (!file.profile.endsWith('bounces off the ropes faster than the eye can follow.') || !/^\d+$/.test(file.sp) || file.scout !== 'Scouting estimates'
-        || !file.help.includes('Star Power measures how much the crowd cares about ' + file.name + ' today.')
+        || !file.help.includes('Drawing Power shows how well ' + file.name + '’s name sells tickets.')
         || !file.line.endsWith(' · Little room to improve.') || !/^Progress \d+–\d+ of 100\.$/.test(file.progress)
         || !file.slip.includes('Latest and largest · $' + (pay.total / 100).toFixed(2)) || file.no !== pay.no || file.checks !== 1) bad.push([width, file]);
       await fit('file');
@@ -22311,7 +22311,7 @@ async function webkitOffice(browser) {
     }
     await ctx.close();
     check(goal.includes('Finish above $178,853.08.') && /^Sign/.test(sign) && save.world.premises && !bad.length && !errors.length,
-      'Roster totals survive filtering, Sign stays available, the file explains Star Power and opens one check, and the circuit and closed Books keep their dates, crowds and official ratings ' + JSON.stringify({ goal, sign, bad, errors }));
+      'Roster totals survive filtering, Sign stays available, the file explains Drawing Power and opens one check, and the circuit and closed Books keep their dates, crowds and official ratings ' + JSON.stringify({ goal, sign, bad, errors }));
   }
   // 327. Feud timing and the Classic (copy deck §7). In the same October save one feud is ready, another needs
   // three more weeks, a third is held on its first eligible date, and a fourth can't start until a wrestler is free.
@@ -25011,7 +25011,7 @@ async function webkitOffice(browser) {
     const met = () => page.$$eval('#booking-intro [data-introduce]', xs => xs.map(x => x.dataset.introduce));
     const first = await met();
     const note = await page.evaluate(() => document.querySelector('#booking-intro')?.textContent ?? '');
-    check(!before.introductions && first.length === 2 && first.join() === pair.join() && /Stan Colter/.test(note) && /Star Power/.test(note),
+    check(!before.introductions && first.length === 2 && first.join() === pair.join() && /Stan Colter/.test(note) && /Drawing Power/.test(note),
       'Only opening the booking introduces both wrestlers and gives Stan the stakes');
     if (first.length) {
       for (const [width, height] of [[320, 648], [390, 844], [430, 930], [1280, 800]]) {
@@ -25185,11 +25185,11 @@ async function webkitOffice(browser) {
     check(opening.clear && opening.faces === 2 && /Logan.*dirty/.test(opening.prior) && opening.buttons && /Port Quinlan Wrestling.*Stan Colter.*main event/.test(opening.intro)
       && !errors.length, 'The opening introduces the pairing and offers a free call, change, full booking and Office ' + JSON.stringify({ opening, errors }));
     const powers = () => page.evaluate(() => [...document.querySelectorAll('#call .pick-faces, #call #booking-intro')]
-      .reduce((n, el) => n + (el.innerText.match(/Star power/gi) || []).length, 0));
+      .reduce((n, el) => n + (el.innerText.match(/Drawing Power/gi) || []).length, 0));
     const first = await powers();
     await page.raw.click('#booking-intro button');
     check(first === 2 && await powers() === 2 && await page.evaluate(() => !!document.activeElement.closest('#step-winner')),
-      'The opening shows Star Power once for each wrestler and keeps it after Skip (' + first + ')');
+      'The opening shows Drawing Power once for each wrestler and keeps it after Skip (' + first + ')');
     await page.raw.click('#finish-draw');
     await page.raw.click('#goals-open');
     await page.raw.waitForSelector('#campaign-goals[open] #road-goals');
@@ -25260,7 +25260,7 @@ async function webkitOffice(browser) {
       await raw.waitForSelector('#results-screen', { timeout: 60000 });
       const done = await saved(page);
       const lead = await page.locator('#courier-call').textContent();
-      if (route !== 'new') check(/dirty/.test(lead) && /[Hh]eat/.test(lead) && /Star power/.test(lead)
+      if (route !== 'new') check(/dirty/.test(lead) && /[Hh]eat/.test(lead) && /Drawing Power/.test(lead)
         && ['Port Quinlan', 'Millbrook', 'Fairview', 'Cedar Falls', 'Lone Pine'].every(t => lead.includes(t)),
         'The Courier follows the call, wrestlers, feud and paid houses on ' + route + ' ' + lead);
       await raw.click('#results-continue');
@@ -25411,7 +25411,7 @@ async function webkitOffice(browser) {
     const before = await read();
     check(/dock tally clerk/.test(note) && /tally clerk/.test(before.life) && /Otto Rourke/.test(before.view)
       && /No career milestones/.test(before.record) && /Backbreaker/.test(before.program)
-      && !/Hal Logan|Star Power|tally clerk/.test(before.program), 'Logan’s dock work is in the introduction and private biography, the signature is in the program and the blank record makes no claims');
+      && !/Hal Logan|Drawing Power|tally clerk/.test(before.program), 'Logan’s dock work is in the introduction and private biography, the signature is in the program and the blank record makes no claims');
     for (const [width, height] of [[320, 650], [390, 844], [430, 930], [1280, 800]]) {
       await page.setViewportSize({ width, height });
       await page.emulateMedia({ colorScheme: width === 320 || width === 430 ? 'dark' : 'light' });
@@ -25438,7 +25438,7 @@ async function webkitOffice(browser) {
     await page.keyboard.press('Escape');
     await page.click('#roster-board button.name[data-wrestler="C0015"]');
     const masked = await read();
-    check(masked.life.split(/\s+/).length >= 75 && masked.program.length > 30 && !/Curt Stroud|Legal name|Star Power|Stan Colter/.test(masked.program)
+    check(masked.life.split(/\s+/).length >= 75 && masked.program.length > 30 && !/Curt Stroud|Legal name|Drawing Power|Stan Colter/.test(masked.program)
       && !errors.length, 'The Midnight Condor gets a full biography without private details in the program (' + errors + ')');
     await ctx.close();
   }
@@ -25491,7 +25491,7 @@ async function webkitOffice(browser) {
     const history = await page.textContent('#card-history');
     const program = await page.textContent('#card-program');
     check(lives[champion] === await page.textContent('#card-biography p') && (history.match(/Won the Heavyweight Championship/g) ?? []).length === 1
-      && /Holder of the Heavyweight Championship/.test(program) && !/Star Power|Stan Colter|Legal name/.test(program),
+      && /Holder of the Heavyweight Championship/.test(program) && !/Drawing Power|Stan Colter|Legal name/.test(program),
       'An older promotion keeps the champion’s original biography, records the win once and prints only public honors');
     await page.keyboard.press('Escape');
     await ctx.close();
@@ -25582,7 +25582,7 @@ async function webkitOffice(browser) {
     const clean = await page.innerText('#guide-finish');
     await r.click('#finish-draw');
     const draw = await page.innerText('#guide-finish');
-    check(/Stan.*clean win.*gain about [0-9.]+ Star Power.*heat/.test(clean) && /draw moves no Star Power.*return.*heat/.test(draw)
+    check(/Stan.*clean win.*gain about [0-9.]+ Drawing Power.*heat/.test(clean) && /no winner.*neither wrestler takes Drawing Power.*return.*heat/.test(draw)
       && !draw.includes('gain about'), 'Stan explains how a clean fall builds a name and how a draw can keep the same pair in demand');
     for (const width of [320, 390, 430]) {
       await page.setViewportSize({ width, height: 840 });
@@ -25609,7 +25609,7 @@ async function webkitOffice(browser) {
     await r.click('#guide-results summary');
     const review = await page.textContent('#guide-results');
     const call = (await saved(page)).reports.at(-1).call;
-    check(/You called a draw.*Forecast.*they drew.*heat.*Star power this week.*return/.test(review) && call.lead.every(x => review.includes(x)),
+    check(/You called a draw.*Forecast.*they drew.*heat.*Drawing Power this week.*return/.test(review) && call.lead.every(x => review.includes(x)),
       'The first results compare the final call with the approved forecast, paid houses and the pair’s weekly change');
     await r.click('#guide-done');
     check(!await r.$('#guide-coach') && !(await saved(page)).guide, 'The four steps end with the first results');
@@ -25649,7 +25649,7 @@ async function webkitOffice(browser) {
     await r.waitForSelector('#guide-done', { timeout: 60000 });
     const review = await page.textContent('#guide-results');
     check(before !== after && /admission.*concessions.*payroll.*December/.test(after) && /attendance at [\d,]+–/.test(after) !== hard
-      && /clean win.*crowd.*Star Power/.test(finish) && !/I’d|gain about/.test(finish) && review.includes('You called')
+      && /clean win.*crowd.*Drawing Power/.test(finish) && !/I’d|gain about/.test(finish) && review.includes('You called')
       && review.includes('Forecast') !== hard && !errors.length, 'The Office updates and the finish and results respect ' + (hard ? 'Champion' : 'Veteran') + ' (' + errors + ')');
     await ctx.close();
   }
@@ -25993,7 +25993,7 @@ async function webkitOffice(browser) {
       await r.waitForSelector('#report-home');
       const g = await saved(page), letter = g.bookerMail[0], id = letter.draw;
       const words = letter.notes.map(n => n.text).join(' ');
-      const fit = level === 'hard' ? !/★|centre|I’d|forecast|Star Power/.test(words) : /★/.test(words) && !/I’d|centre/.test(words);
+      const fit = level === 'hard' ? !/★|centre|I’d|forecast|Drawing Power/.test(words) : /★/.test(words) && !/I’d|centre/.test(words);
       let filed = false;
       if (id) {
         await r.click('#report-home');
@@ -27195,8 +27195,8 @@ async function webkitOffice(browser) {
     });
     const star = page.locator('#tile-star');
     check(whole && await star.evaluate(tile => tile.scrollWidth <= tile.clientWidth) && await star.locator('.tile-face').isVisible()
-      && await star.locator('.tile-figure').isVisible() && (await star.innerText()).includes('Star Power'),
-      'The Iron Stranger reads in whole words with portrait and Star Power at 320px');
+      && await star.locator('.tile-figure').isVisible() && (await star.innerText()).includes('Drawing Power'),
+      'The Iron Stranger reads in whole words with portrait and Drawing Power at 320px');
     await tap(670, '#approve-run', '#fp-night-Tue');
     await page.locator('#night-1-Tue[open]').waitFor();
     await checkNightWidths(page, size, 1);
@@ -28493,7 +28493,7 @@ async function webkitOffice(browser) {
     const { ctx, page, errors } = await fresh(browser);
     await scratchRun(page);
     check((await saved(page)).world.starPowerRules === 'walk-v1' && !errors.length,
-      'Promotion Mode opens under the new Star Power rules');
+      'Promotion Mode opens under the new Drawing Power rules');
     await ctx.close();
   }
   // 681. Resume an unfinished draft with the rules it opened under.
@@ -28573,7 +28573,7 @@ async function webkitOffice(browser) {
     if (await page.$('#intro-close')) await page.click('#intro-close');
     await page.raw.click('#confirm-owner');
     await page.waitForSelector('#step-finish');
-    check(!await page.raw.$('#finish-sp-note, .sp-side, .so-sp') && !errors.length, 'Champion keeps both Star Power predictions off the call');
+    check(!await page.raw.$('#finish-sp-note, .sp-side, .so-sp') && !errors.length, 'Champion keeps both Drawing Power predictions off the call');
     await ctx.close();
   }
   // 687. Print a reason immediately under the result from its actual night.
@@ -28644,7 +28644,7 @@ async function webkitOffice(browser) {
     const running = Object.values((await saved(page)).world.wrestlers).filter(w => w.crowd?.mark).map(w => [w.id, w.crowd.mark.direction]);
     check(running.some(([, d]) => d === 'hot') && marks.length === running.length && running.every(([id, d]) => marks.some(([row, power, name]) => row === id
       && (d === 'hot' ? /\d+ ↑/ : /\d+ ↓/).test(power) && (d === 'hot' ? /Hot/ : /Cold/).test(name))) && !errors.length,
-      `Each run marks its own Star Power cell and no other, with an accessible name (${JSON.stringify(marks)})`);
+      `Each run marks its own Drawing Power cell and no other, with an accessible name (${JSON.stringify(marks)})`);
     await ctx.close();
   }
   // 692. A cold night leaves the matching down mark and a quiet night in the file.
@@ -28759,7 +28759,7 @@ async function webkitOffice(browser) {
     await walkRoster(page);
     const row = '#roster-board-row-C0009';
     await page.raw.waitForSelector(row);
-    const roster = await fits() && /SP \d+ ↑/.test(await page.textContent(row)) && await page.raw.$(row + ' .power-mark.hot');
+    const roster = await fits() && /DP \d+ ↑/.test(await page.textContent(row)) && await page.raw.$(row + ' .power-mark.hot');
     await page.raw.click(row + ' button.name');
     await page.raw.waitForSelector('#card-lately');
     check(paper && roster && await fits() && !errors.length, 'At 390 px the paper, hot arrow and Lately line fit without sideways scroll');
@@ -29733,7 +29733,7 @@ async function webkitOffice(browser) {
     await page.click('#wall-pick');
     const other = page.locator('#wall-face-' + a);
     const label = await other.getAttribute('aria-label');
-    if (!label.includes('Star Power') || !/Face|Heel/.test(label)) issues.push('label');
+    if (!label.includes('Drawing Power') || !/Face|Heel/.test(label)) issues.push('label');
     await other.click();
     if (difficulty === 'hard') {
       if (await page.$('#wall-stars, .ww-choice') || await page.$eval('#wrestler-wall', el => el.outerHTML.includes('★'))) issues.push('projection on Champion');
@@ -31522,7 +31522,7 @@ async function webkitOffice(browser) {
     if (!(await raw.$('#week-list:not([open])'))) problems.push('missing closed list');
     else {
       const lines = await page.$$eval('#week-list button', xs => xs.map(x => x.textContent));
-      if (!lines.some(x => x.includes(priceText(amount))) || /star power|estimate|forecast|rating|worth|potential|heat [0-9]|%/i.test(lines.join(' '))) problems.push(lines);
+      if (!lines.some(x => x.includes(priceText(amount))) || /Drawing Power|estimate|forecast|rating|worth|potential|heat [0-9]|%/i.test(lines.join(' '))) problems.push(lines);
       const paths = ['office', 'bout', 'bout'];
       for (const keyboard of [false, true]) {
         for (const [i, path] of paths.entries()) {
@@ -33774,9 +33774,9 @@ async function webkitOffice(browser) {
       difficulty + ' shows the lockup, the rest of the bill, the stakes and the trip');
     if (bouts.length > 1) {
       const blind = difficulty === 'hard';
-      check(blind ? !/heat|Star Power|★|Loves|Hates/i.test(await card.innerText()) : bouts.every(x => x.stars && x.heat),
+      check(blind ? !/heat|Drawing Power|★|Loves|Hates/i.test(await card.innerText()) : bouts.every(x => x.stars && x.heat),
         difficulty + ' respects the level on the whole finished card');
-      if (!blind) check(!!change && bouts[0].power === change, 'Winner’s Star Power matches the picked finish on ' + difficulty + ' (' + change + ', ' + bouts[0].power + ')');
+      if (!blind) check(!!change && bouts[0].power === change, 'Winner’s Drawing Power matches the picked finish on ' + difficulty + ' (' + change + ', ' + bouts[0].power + ')');
       await page.setViewportSize({ width: 320, height: 800 });
       await page.waitForTimeout(200);
       check(await page.evaluate(() => document.documentElement.scrollWidth <= 320) && await card.locator('.fc-stop').first().isVisible(), 'The bill fits at 320');
@@ -34153,6 +34153,87 @@ async function webkitOffice(browser) {
       });
       check(fit && !errors.length, 'Winner, Finish and Minutes have separate boxes at ' + width);
     }
+    await ctx.close();
+  }
+  // 1540. Draft through the first booking, including the file’s help and the record book.
+  for (const width of [390, 1280]) {
+    const { ctx, page, errors } = await fresh(browser, undefined, { touch: width === 390 });
+    const r = page.raw;
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const visit = async (name, focus) => {
+      await r.waitForSelector(focus, { timeout: 30000 });
+      await page.locator(focus).first().evaluate(el => el.scrollIntoView({ block: 'center' }));
+      const results = await page.evaluate(async () => {
+        await document.fonts.ready;
+        await new Promise(resolve => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)));
+        const panel = document.querySelector('.help-card:popover-open') ?? document.querySelector('dialog[open]') ?? document.body;
+        const visible = [...panel.querySelectorAll('*')].filter(el => el instanceof window.HTMLElement &&
+          el.checkVisibility({ visibilityProperty: true }) && el.offsetWidth && el.offsetHeight);
+        const names = visible.flatMap(el => [el.title, el.getAttribute('aria-label') || '', ...[...el.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent)]);
+        const labels = names.filter(t => /\bdrawing power\b/i.test(t) || /\bDP\b/.test(t));
+        const old = names.filter(t => /\bstar power\b/i.test(t) || /\bSP\b/.test(t));
+        const overflow = document.documentElement.scrollWidth > window.innerWidth + 1 || panel.scrollWidth > panel.clientWidth + 1;
+        const wrapped = [];
+        for (const el of visible.filter(x => x.matches('h1,h2,h3,h4,th,legend,button.sort,.th-word,.ww-stat'))) {
+          for (const node of el.childNodes) {
+            if (node.nodeType !== 3 || !/Drawing Power/.test(node.textContent)) continue;
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            if (range.getClientRects().length > 1) wrapped.push(node.textContent);
+          }
+        }
+        return { labels: labels.slice(0, 4), old: old.slice(0, 4), overflow, wrapped };
+      });
+      check(!results.old.length && !results.overflow && !results.wrapped.length && results.labels.length > 0,
+        name + ' shows the ticket-selling measure at ' + width + ' px ' + JSON.stringify(results));
+    };
+    await page.click('#new-game');
+    await page.click('#advanced summary');
+    await page.fill('#seed', '2');
+    await page.click('#start-promotion');
+    await visit('Draft', '#draft-sort-sp');
+    await r.click('#draft-start');
+    await r.waitForSelector('#home-title', { state: 'attached', timeout: 60000 });
+    if (await r.$('#intro-close')) await r.click('#intro-close');
+    await page.click('#tab-roster');
+    await visit('Roster', '#roster-board .name');
+    await page.click('#roster-board button.name');
+    await page.click('#file-help-open');
+    await visit('Help', '#file-help');
+    check(/how well .*name sells tickets/i.test(await page.innerText('#file-help p')), 'File help explains what sells tickets');
+    await r.click('#file-help-close');
+    await r.click('#dialog-close');
+    await page.click('#tab-home');
+    await page.click('#delegate-run');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#tab-books');
+    await visit('Records', '#rec-stars');
+    await page.click('#tab-home');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#call-lock');
+    await visit('Bout', '#step-winner');
+    await page.click('#call-book-all');
+    await page.waitForSelector('#bout-title');
+    await openList(page);
+    await visit('Matchups', '.ww-stat');
+    check(!errors.length, 'Drawing Power screens have no page errors ' + errors.join());
+    await ctx.close();
+  }
+  // 1541. A saved report keeps its original crowd line. The page uses today's name.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await walkPaper(page, 1);
+    const g = await saved(page);
+    const line = 'The Phantom Terror moved up in Star Power after the upset.';
+    g.reports.at(-1).crowd[0].line = line;
+    await promotionRun(page, g);
+    await page.click('#see-results');
+    await page.raw.waitForSelector('.crowd-reaction');
+    const printed = await page.locator('.crowd-reaction').first().textContent();
+    check(printed.includes('moved up in Drawing Power after the upset.') && (await saved(page)).reports.at(-1).crowd[0].line === line && !errors.length,
+      'Only the printed crowd line changes its wording ' + printed);
     await ctx.close();
   }
   await browser.close();

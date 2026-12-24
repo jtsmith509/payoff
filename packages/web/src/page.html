@@ -1425,7 +1425,8 @@ button.crest:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
   .avg-trends { grid-template-columns: repeat(2, 1fr); }
   .avg-table { display: block; }
   .avg-table thead, .avg-table tbody { display: block; }
-  .avg-table tr { display: grid; grid-template-columns: 1.3fr repeat(4, 1fr); align-items: end; }
+  /* Drawing Power gets room for both words in the same column as its figures. */
+  .avg-table tr { display: grid; grid-template-columns: minmax(min(7.25em, 44%), 1.3fr) repeat(4, minmax(0, 1fr)); align-items: end; }
   .avg-table th, .avg-table td { padding: 2px 0; font-size: 13px; text-align: center; overflow-wrap: anywhere; }
   .avg-table th:first-child { grid-column: 1 / -1; width: auto; border: 0; }
   .avg-table thead th:first-child { display: none; }
@@ -2363,6 +2364,8 @@ button, summary, .tab, .running-order, .slots, .slot-row, .lineup, .price-steppe
   .bout-nights td:nth-child(3), .night td:nth-child(2) { flex-basis: 100%; }
   .bout-nights td[data-label]::before { content: attr(data-label) " "; color: var(--muted); }
   .night > .scroll tr { justify-content: space-between; gap: 2px 12px; padding-block: 6px; }
+  /* A name's touch target reaches 4px beyond its ink. Keep it inside the night report. */
+  .night > .scroll tr td.res { padding-inline-end: 4px; }
   .night td.res + td::before { content: "Finish "; }
   .night td.r:not(.stars)::after { content: " min"; }
   .night td.stars::before { content: "Official "; }
@@ -4003,7 +4006,7 @@ select, input[type="number"], input[type="search"], #seed { box-shadow: var(--fi
 #step-minutes .step-other { align-self:center; }
 #step-minutes input, #minutes-booker, #step-stip summary, #falls-score .chip, #call-change, #change-feud { min-height:44px; }
 #step-finish .ft-row .ft-cell .so-k.sr { color:inherit; }
-#step-finish .ft-row .ft-cell:has(.sp-side) { display:grid; grid-template-columns:auto 1fr; align-items:center; }
+#step-finish .ft-row .ft-cell:has(.sp-side) { display:grid; grid-template-columns:max-content minmax(0,1fr); align-items:center; }
 #step-finish .ft-row .ft-cell:has(.sp-side) .so-v { grid-column:1/-1; width:100%; }
 #step-finish .ft-row .ft-cell:has(.sp-side) .sp-bar { max-width:100%; justify-self:end; }
 
@@ -4026,6 +4029,11 @@ select, input[type="number"], input[type="search"], #seed { box-shadow: var(--fi
 .running-order .slot-row .ghost { min-height:44px; }
 .slot-faces { grid-area:faces; display:inline-flex; align-items:center; }
 .slot-faces .pair-faces { margin:0; }
+/* At larger reading sizes keep the whole bar below Drawing Power on the smallest cards. */
+@container bout (max-width: 350px) {
+  :root[data-text] #step-finish .ft-row .ft-cell:has(.sp-side) { grid-template-columns: minmax(0,1fr); }
+  :root[data-text] #step-finish .ft-row .ft-cell:has(.sp-side) :is(.so-k,.sp-bar) { justify-self: start; }
+}
 @container bout (max-width: 710px) {
   #step-winner header.pick-faces { grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
   .pick-side:nth-child(2) { grid-column:2; }

@@ -83,7 +83,7 @@ describe('the bout-step marks', () => {
     expect(markWords('route', 'Cut Him Down to Size', true)).toMatch(/× 1\.2/);
     expect(markWords('stall', 'Cut Him Down to Size', true)).toMatch(/× 0\.75/);
     expect(markWords('stall', 'Cut Him Down to Size', false)).toBe('stalls Cut Him Down to Size');
-    expect(markWords('payoff', 'X', true)).toMatch(/15% more Star Power/);
+    expect(markWords('payoff', 'X', true)).toMatch(/15% more Drawing Power/);
   });
 });
 

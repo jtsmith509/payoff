@@ -225,7 +225,7 @@ export function wrestlerFile(id: string, draft: DraftForFile | null): HTMLElemen
     r ? talentSection('card-file', 'Office record', h('dl', { class: 'tf-fields tf-record' },
       talentField('Legal name', r.legalName ?? name, 'card-legal'), talentField('Age', r.age !== undefined ? String(r.age) : '—', 'card-age'),
       talentField('Alignment', r.alignment ? Cap(r.alignment) : 'Unsigned', 'card-alignment'), talentField('Record', r.record ? Cap(r.record === 'doubts' ? 'mixed' : r.record) : '—', 'card-record'),
-      talentField('Star Power', String(Math.round(r.starPower)), 'card-sp'),
+      talentField('Drawing Power', String(Math.round(r.starPower)), 'card-sp'),
       r.status !== 'active' ? talentField('Status', Cap(page.statusWord(id, r.status)), 'card-status') : null),
       page.helpCard('file-help', 'How to read this file', fileHelp(name)))
       : talentSection('card-file', 'Office record', h('p', { class: 'tf-note' }, `${he.He} isn't on your books.`)),

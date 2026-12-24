@@ -57,7 +57,7 @@ describe('ranges and odds', () => {
   });
 
   it('says what the number is', () => {
-    expect(REASONS.map(unitText)).toEqual(['Audience', 'Feud heat', 'Star Power', 'More who want in', 'More each night']);
+    expect(REASONS.map(unitText)).toEqual(['Audience', 'Feud heat', 'Drawing Power', 'More who want in', 'More each night']);
   });
 
   it('gives the chance of a flop as the nearest plain odds', () => {
@@ -146,7 +146,7 @@ describe('a feud with no room left', () => {
 describe('what it does besides', () => {
   it('lists it with its units, and gives Champion none', () => {
     const o = option({ also: { heat: [-0.18, -0.12], power: [0.4, 3.2], want: [-0.08, -0.08] } });
-    expect(alsoText('audience', o, 'standard')).toBe('Also: feud heat −0.18 to −0.12, Star Power 0 to +3, tickets to see them again this week −8%.');
+    expect(alsoText('audience', o, 'standard')).toBe('Also: feud heat −0.18 to −0.12, Drawing Power 0 to +3, tickets to see them again this week −8%.');
     expect(alsoText('audience', option({ also: { want: [-0.12, -0.12], saturday: [-0.15, -0.15] } }), 'standard')).toBe('Also: tickets to see them again this week −12%, and at the next big Saturday −15%.');
     expect(alsoText('audience', option({ also: { saturday: [-0.2, -0.2] } }), 'standard')).toBe('Also: tickets to see them at the next big Saturday −20%.');
     expect(alsoText('feud', option({ also: { want: [0, 0.03] } }), 'standard')).toBe('Also: tickets to see them on Saturday 0% to +3%.');

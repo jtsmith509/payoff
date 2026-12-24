@@ -97,7 +97,7 @@ export function markWords(m: OptionMark, title: string, easy: boolean): string {
     case 'route': return easy ? `on ${title}'s route: this week's heat × ${PREMISE_ROUTE}` : `keeps ${title} on its route`;
     case 'stall': return easy ? `stalls ${title}: this week's heat × ${PREMISE_STALL}` : `stalls ${title}`;
     case 'neither': return easy ? `neither builds nor stalls ${title}` : `doesn't move ${title}`;
-    case 'payoff': return easy ? `the payoff the crowd wants: the winner takes ${Math.round(PREMISE_PAYOFF * 100)}% more Star Power` : 'the payoff the crowd wants';
+    case 'payoff': return easy ? `the payoff the crowd wants: the winner takes ${Math.round(PREMISE_PAYOFF * 100)}% more Drawing Power` : 'the payoff the crowd wants';
     case 'nopayoff': return `not the payoff the crowd wants`;
   }
 }

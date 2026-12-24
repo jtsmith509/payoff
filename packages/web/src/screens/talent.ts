@@ -348,7 +348,7 @@ export function talentScreen(): HTMLElement {
     { key: 'look', label: [page.ic('eye', 14), h('span', { class: 'th-word' }, 'Look')], name: 'Look', title: 'Look', cls: 'r', sort: g<T>('persona'), cell: (x) => grade(x.r.est.persona) },
     { key: 'pot', label: 'Potential', title: 'Potential: how good a wrestler can become, as your booker reads it, then progress: how close the wrestler is now (100: at the peak)', cls: 'r', missing: (x) => !page.potentialFor(x.r.id, page.game?.world, x.r), sort: (x, y) => potentialSortKey(page.potentialFor(x.r.id, page.game?.world, x.r) ?? page.noPotential, page.level(), 'grade') - potentialSortKey(page.potentialFor(y.r.id, page.game?.world, y.r) ?? page.noPotential, page.level(), 'grade'), cell: (x) => { const p = page.potentialFor(x.r.id, page.game?.world, x.r); return p ? h('b', { title: `${Cap(p.pace)}.` }, potentialText(p, page.level()).grade) : h('span', { class: 'note', title: 'Not yet scouted' }, '?'); } },
     { key: 'prog', label: 'Progress', title: 'Progress toward the wrestler\'s potential', cls: 'r wide-only', missing: (x) => !page.potentialFor(x.r.id, page.game?.world, x.r), sort: (x, y) => potentialSortKey(page.potentialFor(x.r.id, page.game?.world, x.r) ?? page.noPotential, page.level(), 'progress') - potentialSortKey(page.potentialFor(y.r.id, page.game?.world, y.r) ?? page.noPotential, page.level(), 'progress'), cell: (x) => { const p = page.potentialFor(x.r.id, page.game?.world, x.r); return p ? potentialText(p, page.level(), page.divOfId(x.r.id)).progress : '—'; } },
-    { key: 'star', label: [page.ic('spark', 14), h('span', { class: 'th-word' }, 'Star Power')], name: 'Star Power', title: 'Star Power', cls: 'r num', sort: (x, y) => x.r.starPower - y.r.starPower, cell: (x) => powerCell(x.r) },
+    { key: 'star', label: [page.ic('spark', 14), h('span', { class: 'th-word' }, 'Drawing Power')], name: 'Drawing Power', title: 'Drawing Power', cls: 'r num', sort: (x, y) => x.r.starPower - y.r.starPower, cell: (x) => powerCell(x.r) },
     { key: 'record', label: 'Record', sort: (x, y) => ['trouble', 'doubts', 'reliable'].indexOf(x.r.record ?? 'doubts') - ['trouble', 'doubts', 'reliable'].indexOf(y.r.record ?? 'doubts'), cell: (x) => (x.r.record ? page.recordShort[x.r.record] ?? x.r.record : '—') },
   ];
   // While the sandbox's opening allowance lasts (D135), a signing draws its charge from it and can't overdraw it.
@@ -430,7 +430,7 @@ export function talentScreen(): HTMLElement {
       h('dl', { class: 'tp-facts' },
         fact('Style', page.styleShort(id)),
         fact('Ring · Talk · Look', `${grade(r.est.physicality)} · ${grade(r.est.storytelling)} · ${grade(r.est.persona)}`),
-        fact('Star Power', powerCell(r)),
+        fact('Drawing Power', powerCell(r)),
         row ? fact('This week', row.out ? h('span', { class: 'bad' }, page.statusWord(id, r.status)) : row.slot ?? 'Not on the cards') : null,
         row ? fact('Feud', row.feud ?? 'None') : null,
         !free && r.deal ? fact('Deal', [page.dealText(r, true), page.tradeLine(r.deal)]) : null,
@@ -499,7 +499,7 @@ export function talentScreen(): HTMLElement {
         title: (x) => (booked.has(x.r.id) ? h('span', { class: 'row', style: 'gap: 6px; flex-wrap: nowrap' }, wrestlerCell(x.r, x.name), page.mark('booked')) : wrestlerCell(x.r, x.name)),
         items: (x, on) => {
           const grades = gradeCols<RosterRow>().filter((c) => ['ring', 'talk', 'look', 'pot'].includes(c.key)).map((c) => ({ key: c.key, label: c.key === 'pot' ? 'Pot' : c.name ?? c.key, text: cellText(c.cell(x)) }));
-          const sp = { key: 'star', label: 'SP', text: String(Math.round(x.r.starPower)), crowd: crowdMark(x.r.id)?.direction };
+          const sp = { key: 'star', label: 'DP', text: String(Math.round(x.r.starPower)), crowd: crowdMark(x.r.id)?.direction };
           if (on.includes('short') && x.r.deal) return [{ key: 'deal', label: '', text: page.dealText(x.r, true) }, sp];
           if (shownView === 'contracts') {
             const deal = x.r.deal;

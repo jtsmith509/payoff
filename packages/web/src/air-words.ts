@@ -41,7 +41,7 @@ export function doingText(x: Pick<AirOption, 'form' | 'names'>, finish: FinishTy
   }
 }
 
-const UNIT: Readonly<Record<AirReason, string>> = { audience: 'Audience', feud: 'Feud heat', star: 'Star Power', show: 'More who want in', town: 'More each night' };
+const UNIT: Readonly<Record<AirReason, string>> = { audience: 'Audience', feud: 'Feud heat', star: 'Drawing Power', show: 'More who want in', town: 'More each night' };
 /** What an offer's own number counts. */
 export const unitText = (reason: AirReason): string => UNIT[reason];
 
@@ -137,7 +137,7 @@ export function alsoText(reason: AirReason, x: AirOption, level: Difficulty): st
   if (level === 'hard') return null;
   const parts = [
     heat ? `feud heat ${rangeText('heat', heat, level)}` : null,
-    power ? `Star Power ${rangeText('power', power, level)}` : null,
+    power ? `Drawing Power ${rangeText('power', power, level)}` : null,
     want ? `tickets to see them ${reason === 'feud' ? 'on Saturday' : 'again this week'} ${both(want)}` : null,
     saturday ? `${want ? 'and' : 'tickets to see them'} at the next big Saturday ${both(saturday)}` : null,
   ].filter((p): p is string => p !== null);

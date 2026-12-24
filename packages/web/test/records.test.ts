@@ -85,7 +85,7 @@ describe('occurrence keys', () => {
   });
 });
 
-describe('Star Power peaks', () => {
+describe('Drawing Power peaks', () => {
   const book0 = sampleStars(undefined, start, start.week);
   it('sample the whole roster at the takeover, a peak per wrestler in its season', () => {
     expect(book0.since).toBe(start.week);
@@ -132,7 +132,7 @@ describe('the run record', () => {
   it('is a new run for a new game on the same seed', () => {
     expect(startRun(base).id).not.toBe(startRun(base).id);
   });
-  it('travels with the save: a reload keeps it and the Star Power book; a damaged one is dropped', () => {
+  it('travels with the save: a reload keeps it and the Drawing Power book; a damaged one is dropped', () => {
     const id = { engine: ENGINE_VERSION, compatible: [] as string[], constantsHash: constantsHash(C), rulesetVersion: RULESET_VERSION, scenarioIds: [ROAD_TO_DECEMBER.id as string] };
     const run = startRun(base), stars = sampleStars(undefined, start, start.week);
     const save = { v: 2, engine: ENGINE_VERSION, world: start, scenario, answers: {}, answersWeek: start.week + 1, reports: [rep], verdict: null, draft: null, run, stars };
@@ -199,7 +199,7 @@ describe('the boards (D162 part 2)', () => {
     delete (old.nights[0]!.matches[0] as { ids?: unknown }).ids;
     expect(bestMatches([old])[0]!.ids).toBeUndefined();
   });
-  it('list Peak Star Power once a wrestler, kept after he leaves, by season or all time', () => {
+  it('list Peak Drawing Power once a wrestler, kept after he leaves, by season or all time', () => {
     const book: StarBook = { v: 1, since: 0, seasons: {
       1: { w1: { sp: 60, week: 3, name: 'Ace' }, w2: { sp: 70, week: 5, name: 'Bo' }, w3: { sp: 60, week: 1, name: 'Cy' } },
       2: { w1: { sp: 80, week: 60, name: 'The Ace' }, w2: { sp: 40, week: 53, name: 'Bo' } } } };

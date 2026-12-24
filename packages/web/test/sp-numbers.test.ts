@@ -6,7 +6,7 @@ import { powerForecast, SP_NOTE, spHead, spMoved, spNowAfter, spNum, spSides, sp
 
 const C = loadPinnedConstants();
 
-describe('star power in numbers', () => {
+describe('Drawing Power in numbers', () => {
   it('signs a change with a plus or the heat column\'s minus, and reads zero bare', () => {
     expect(spSigned(10.46, true)).toBe('+10.5');
     expect(spSigned(-10.46, true)).toBe('−10.5');
@@ -25,22 +25,22 @@ describe('star power in numbers', () => {
     expect(spSides('Reilly', 'Mangler', 0.3, false)).toEqual(['Reilly 0', 'Mangler 0']);
   });
   it('heads the column with whose win it assumes', () => {
-    expect(spHead('Reilly')).toBe('Star Power, if Reilly wins');
-    expect(spHead(null)).toBe('Star Power');
+    expect(spHead('Reilly')).toBe('Drawing Power, if Reilly wins');
+    expect(spHead(null)).toBe('Drawing Power');
   });
-  it('shows a wrestler\'s star power now and after the win', () => {
-    expect(spNowAfter(38, 10.5, 'clean', true)).toBe('Star power 38.0 → 48.5 with a clean win');
-    expect(spNowAfter(38.4, 2.1, 'dq', false)).toBe('Star power 38 → 41 winning by DQ');
-    expect(spNowAfter(38, 3, 'dirty', false)).toBe('Star power 38 → 41 with a dirty win');
-    expect(spNowAfter(38, 0, 'draw', false)).toBe('Star power 38');
-    expect(spNowAfter(38, 0.01, 'clean', false)).toBe('Star power 38');
+  it('shows a wrestler\'s Drawing Power now and after the win', () => {
+    expect(spNowAfter(38, 10.5, 'clean', true)).toBe('Drawing Power 38.0 → 48.5 with a clean win');
+    expect(spNowAfter(38.4, 2.1, 'dq', false)).toBe('Drawing Power 38 → 41 winning by DQ');
+    expect(spNowAfter(38, 3, 'dirty', false)).toBe('Drawing Power 38 → 41 with a dirty win');
+    expect(spNowAfter(38, 0, 'draw', false)).toBe('Drawing Power 38');
+    expect(spNowAfter(38, 0.01, 'clean', false)).toBe('Drawing Power 38');
   });
   it('keeps the exact note', () => {
-    expect(SP_NOTE).toBe('Star power before what the match itself earns them.');
+    expect(SP_NOTE).toBe('Drawing Power before gains from the match itself.');
   });
   it('rounds the card as the table does: no arrow when both ends read the same', () => {
-    expect(spNowAfter(38, 0.3, 'clean', false)).toBe('Star power 38');
-    expect(spNowAfter(38, 0.3, 'clean', true)).toBe('Star power 38.0 → 38.3 with a clean win');
+    expect(spNowAfter(38, 0.3, 'clean', false)).toBe('Drawing Power 38');
+    expect(spNowAfter(38, 0.3, 'clean', true)).toBe('Drawing Power 38.0 → 38.3 with a clean win');
   });
   describe('the figure is the week\'s own', () => {
     const x = { sWinner: 30, sLoser: 50, finish: 'clean', kind: 'loop', blowoff: false, paidOff: false } as const;

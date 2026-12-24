@@ -12,7 +12,7 @@ describe('a sort for each view (Version 226: Contracts\' Pay/wk order followed i
   it('legacy state: a Version 225 list kept no view sorts', () => {
     expect(viewSort(undefined, 'booking', ['star'], TALENT_SORT_DEFAULTS.booking)).toEqual(TALENT_SORT_DEFAULTS.booking);
   });
-  it('the defaults: Star Power for Booking, Performance and All; Potential for Scouting', () => {
+  it('the defaults: Drawing Power for Booking, Performance and All; Potential for Scouting', () => {
     expect(TALENT_SORT_DEFAULTS.booking).toEqual({ sort: 'star', dir: -1 });
     expect(TALENT_SORT_DEFAULTS.performance).toEqual({ sort: 'star', dir: -1 });
     expect(TALENT_SORT_DEFAULTS.all).toEqual({ sort: 'star', dir: -1 });
